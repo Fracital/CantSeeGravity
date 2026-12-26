@@ -1143,10 +1143,13 @@ export function renderActiveChatHtml(activeChat) {
                 return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-secondary text-foreground text-xs" data-testid="user-message-document-chip">${escapeHtml(filename)}</span>`;
               }
               const fbUrl = rawPath ? `/api/attachments?path=${encodeURIComponent(rawPath)}` : "";
-              const onErr = fbUrl
-                ? `if(!this.dataset.csgFb){this.dataset.csgFb='1';this.src='${escapeHtml(fbUrl)}';return;}this.parentElement&&this.parentElement.remove();`
-                : `this.parentElement&&this.parentElement.remove();`;
-              return `<span class="csg-att-thumb-btn inline-block"><img class="csg-att-thumb" src="${escapeHtml(src)}" alt="${escapeHtml(filename)}" decoding="async" onerror="${onErr}" /></span>`;
+              const fbAttr = fbUrl ? ` data-att-fb-src="${escapeHtml(fbUrl)}"` : "";
+              return (
+                `<span class="csg-att-thumb-btn inline-block">` +
+                `<img class="csg-att-thumb" src="${escapeHtml(src)}" alt="${escapeHtml(filename)}" decoding="async" ` +
+                `data-csg-att-fallback="1" data-att-label="${escapeHtml(filename)}"${fbAttr} />` +
+                `</span>`
+              );
             })
             .filter(Boolean)
             .join("")

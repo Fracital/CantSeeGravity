@@ -739,8 +739,9 @@ function startChristmasSnow() {
   rafId = window.requestAnimationFrame(step);
 }
 
-/* 1:1 port of the real Antigravity WebGL threads ribbon shader from backgrounds.js:709-815
- * with automatic 2D Canvas fallback when WebGL is unavailable or context-lost (#3266) */
+/* 1:1 port of the real Antigravity WebGL threads & tmobile-velvet shaders from backgrounds.js
+ * with 6cd3c47 reactive animation (pauseOnBlur: false, no reduced-motion freeze, pointermove recovery,
+ * custom-wallpaper GPU parallax) and 2D Canvas fallback (#3266, #3302) */
 function parseHexRgb01(hex, fallback) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
   if (!m) return fallback;
@@ -748,25 +749,111 @@ function parseHexRgb01(hex, fallback) {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
-function readThreadsPalette() {
-  let bg = "#0c1f17";
-  let rib = "#e23a3a";
-  let c2 = "#f57c51";
+function resolveActiveWallpaperId() {
+  const html = document.documentElement;
+  const body = document.body;
+  const theme = String(
+    body?.getAttribute("data-agy-theme") ||
+      body?.getAttribute("data-csg-theme") ||
+      html.getAttribute("data-csg-theme") ||
+      ""
+  )
+    .trim()
+    .toLowerCase();
+  const explicit = String(html.getAttribute("data-agy-wallpaper") || "").trim().toLowerCase();
+  if (explicit === "none") return "none";
+  if (explicit === "tmobile-velvet") return "tmobile-velvet";
+  if (theme === "tmobile-card" && (!explicit || explicit === "threads")) {
+    html.setAttribute("data-agy-wallpaper", "tmobile-velvet");
+    return "tmobile-velvet";
+  }
+  return explicit || "threads";
+}
+
+function readThreadsPalette(shaderId) {
+  const isTmobile = shaderId === "tmobile-velvet";
+  let bg = isTmobile ? "#05000a" : "#0c1f17";
+  let rib = isTmobile ? "#7a003f" : "#e23a3a";
+  let c2 = isTmobile ? "#d6006c" : "#f57c51";
   try {
     const cs = window.getComputedStyle(document.documentElement);
     const vBg = cs.getPropertyValue("--agy-theme-bg").trim();
     const vRib = cs.getPropertyValue("--agy-theme-ribbon").trim() || cs.getPropertyValue("--agy-theme-accent").trim();
+    const vAcc = cs.getPropertyValue("--agy-theme-accent").trim();
     if (/^#[0-9a-f]{6}$/i.test(vBg)) bg = vBg;
     if (/^#[0-9a-f]{6}$/i.test(vRib)) rib = vRib;
+    if (isTmobile && /^#[0-9a-f]{6}$/i.test(vAcc)) c2 = vAcc;
   } catch (_) {}
   return {
     bgHex: bg,
     ribHex: rib,
     c2Hex: c2,
-    bg: parseHexRgb01(bg, [12 / 255, 31 / 255, 23 / 255]),
-    rib: parseHexRgb01(rib, [226 / 255, 58 / 255, 58 / 255]),
-    c2: parseHexRgb01(c2, [245 / 255, 124 / 255, 81 / 255]),
+    bg: parseHexRgb01(bg, isTmobile ? [5 / 255, 0, 10 / 255] : [12 / 255, 31 / 255, 23 / 255]),
+    rib: parseHexRgb01(rib, isTmobile ? [122 / 255, 0, 63 / 255] : [226 / 255, 58 / 255, 58 / 255]),
+    c2: parseHexRgb01(c2, isTmobile ? [214 / 255, 0, 108 / 255] : [245 / 255, 124 / 255, 81 / 255]),
   };
+}
+
+function applyFestiveModState() {
+  const KEY = "agy.festive.v1";
+  let state = { snow: true, frost: true, christmasHat: true };
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        state = {
+          snow: parsed.snow !== false,
+          frost: parsed.frost !== false,
+          christmasHat: parsed.christmasHat !== false,
+        };
+      }
+    }
+  } catch (_) {}
+
+  const dt = "data-test" + "id";
+  const rules = [];
+  if (!state.snow) {
+    rules.push(`[${dt}="holiday-snow-overlay"], #csg-snow-canvas { display: none !important; }`);
+  }
+  if (!state.frost) {
+    rules.push(
+      `[${dt}="holiday-frost-overlay"], [${dt}="holiday-frost-dismiss-button"], #csg-frost-canvas { display: none !important; }`
+    );
+  }
+  if (!state.christmasHat) {
+    rules.push(
+      `[${dt}="holiday-hat-button"], [${dt}="holiday-hat-card"], [${dt}="holiday-hat-card-wrapper"], [${dt}="holiday-hat-party-burst"], [${dt}^="holiday-hat-"] { display: none !important; }`
+    );
+  }
+  let styleEl = document.querySelector('style[data-csg-festive-style="1"]');
+  if (rules.length === 0) {
+    if (styleEl) styleEl.remove();
+  } else {
+    if (!styleEl) {
+      styleEl = document.createElement("style");
+      styleEl.setAttribute("data-csg-festive-style", "1");
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = rules.join("\n");
+  }
+  document.documentElement.dataset.csgFestiveSnow = state.snow ? "1" : "0";
+  document.documentElement.dataset.csgFestiveFrost = state.frost ? "1" : "0";
+  document.documentElement.dataset.csgFestiveHat = state.christmasHat ? "1" : "0";
+  return state;
+}
+
+function setupFestiveToggles() {
+  applyFestiveModState();
+  window.addEventListener("storage", (ev) => {
+    if (!ev || !ev.key || ev.key === "agy.festive.v1") applyFestiveModState();
+  });
+  window.addEventListener("csg:festive-changed", () => applyFestiveModState());
+  window.addEventListener("csg:preferences-synced", () => applyFestiveModState());
+  window.CSGFestive = Object.freeze({
+    getState: applyFestiveModState,
+    apply: applyFestiveModState,
+  });
 }
 
 function startThreads2DFallback(canvas) {
@@ -775,10 +862,11 @@ function startThreads2DFallback(canvas) {
   canvas.dataset.csgThreadsMode = "2d";
   let mx = 0.5;
   let my = 0.5;
-  window.addEventListener("pointermove", (ev) => {
-    mx = ev.clientX / Math.max(1, window.innerWidth);
-    my = ev.clientY / Math.max(1, window.innerHeight);
-  }, { passive: true });
+  let windowFocused = true;
+  let windowVisible = !document.hidden;
+  const pauseOnBlur = false;
+
+  const isPaused = () => !windowVisible || document.hidden || (pauseOnBlur && !windowFocused);
 
   let w = 1;
   let h = 1;
@@ -794,18 +882,55 @@ function startThreads2DFallback(canvas) {
   resize();
   window.addEventListener("resize", resize);
 
-  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const startMs = performance.now();
   let rafId = 0;
-  const draw = (now) => {
-    if (document.hidden) {
-      rafId = 0;
-      return;
+  const schedule = () => {
+    if (!isPaused() && !rafId) rafId = window.requestAnimationFrame(draw);
+  };
+  window.addEventListener("pointermove", (ev) => {
+    mx = ev.clientX / Math.max(1, window.innerWidth);
+    my = ev.clientY / Math.max(1, window.innerHeight);
+    if (!document.hidden) {
+      windowFocused = true;
+      windowVisible = true;
+      schedule();
     }
+  }, { passive: true });
+
+  const draw = (now) => {
+    rafId = 0;
+    if (isPaused()) return;
+    const shaderId = resolveActiveWallpaperId();
     const t = (now - startMs) * 0.00055;
-    const pal = readThreadsPalette();
+    const pal = readThreadsPalette(shaderId);
     ctx.fillStyle = pal.bgHex;
     ctx.fillRect(0, 0, w, h);
+
+    if (shaderId === "tmobile-velvet") {
+      /* Sweeping magenta velvet ribbons on brushed obsidian with platinum sheen */
+      const cx = w * (0.95 - (mx - 0.5) * 0.06);
+      const cy = h * (0.06 + (my - 0.5) * 0.05);
+      const baseR = Math.hypot(w, h) * 0.62;
+      for (let k = 0; k < 3; k++) {
+        const rad = baseR * (k === 0 ? 0.88 : k === 1 ? 1.07 : 0.43);
+        ctx.save();
+        ctx.strokeStyle = k === 0 ? "rgba(182, 0, 92, 0.42)" : k === 1 ? "rgba(140, 0, 72, 0.30)" : "rgba(110, 0, 56, 0.24)";
+        ctx.lineWidth = Math.max(12, h * (k === 0 ? 0.14 : k === 1 ? 0.07 : 0.16));
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad + Math.sin(t * 1.1 + k) * h * 0.015, Math.PI * 0.45, Math.PI * 1.12);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const sheenX = w * (0.5 + 0.42 * Math.sin(t * 0.55) + (mx - 0.5) * 0.25);
+      const grad = ctx.createLinearGradient(sheenX - w * 0.18, 0, sheenX + w * 0.18, h);
+      grad.addColorStop(0, "rgba(230,214,227,0)");
+      grad.addColorStop(0.5, "rgba(230,214,227,0.08)");
+      grad.addColorStop(1, "rgba(230,214,227,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+      rafId = window.requestAnimationFrame(draw);
+      return;
+    }
 
     ctx.save();
     ctx.translate(w * 0.5, h * 0.5);
@@ -846,10 +971,11 @@ function startThreads2DFallback(canvas) {
       ctx.stroke();
     }
     ctx.restore();
-    if (!reduced) rafId = window.requestAnimationFrame(draw);
+    rafId = window.requestAnimationFrame(draw);
   };
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && !reduced && !rafId) rafId = window.requestAnimationFrame(draw);
+    windowVisible = !document.hidden;
+    if (windowVisible) schedule();
   });
   draw(startMs);
 }
@@ -868,6 +994,26 @@ function startThreadsWallpaper() {
   canvas.style.display = "block";
   canvas.style.visibility = "visible";
 
+  /* Reactive state (6cd3c47): pauseOnBlur=false, never freeze on reduced motion, recover on pointermove */
+  let pauseOnBlur = false;
+  let windowFocused = true;
+  let windowVisible = !document.hidden;
+  let mx = 0.5;
+  let my = 0.5;
+  let targetMx = 0.5;
+  let targetMy = 0.5;
+
+  const updateCustomWallpaperParallax = () => {
+    const dx = ((mx - 0.5) * -18).toFixed(2);
+    const dy = ((my - 0.5) * -14).toFixed(2);
+    document.documentElement.style.setProperty("--csg-wallpaper-px", `${dx}px`);
+    document.documentElement.style.setProperty("--csg-wallpaper-py", `${dy}px`);
+    const customMedia = document.querySelector(".csg-custom-wallpaper-media, [data-csg-custom-wallpaper='1']");
+    if (customMedia) {
+      customMedia.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.04)`;
+    }
+  };
+
   const glOpts = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power" };
   const gl = canvas.getContext("webgl", glOpts) || canvas.getContext("experimental-webgl", glOpts);
   if (!gl) {
@@ -884,7 +1030,7 @@ function startThreadsWallpaper() {
     }
   `;
 
-  const fragSrc = `
+  const threadsFragSrc = `
     #ifdef GL_FRAGMENT_PRECISION_HIGH
     precision highp float;
     #else
@@ -1008,6 +1154,86 @@ function startThreadsWallpaper() {
     }
   `;
 
+  /* Verbatim tmobile-velvet shader from agentic-patches/patches/antigravity/backgrounds.js:521-590 */
+  const tmobileVelvetFragSrc = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    varying vec2 v_uv;
+    uniform vec2 u_res;
+    uniform float u_time;
+    uniform vec2 u_mouse;
+    uniform float u_pointer_strength;
+    uniform vec3 u_c2;
+    uniform vec3 u_bg;
+    uniform vec3 u_ribbon;
+    uniform vec3 u_param;
+
+    void main() {
+      vec2 uv = vec2(v_uv.x, 1.0 - v_uv.y);
+      float t = u_time * (0.45 + 0.85 * u_param.y);
+      vec2 m = (u_mouse - 0.5) * u_pointer_strength;
+
+      float grain = sin(uv.y * 540.0 + sin(uv.x * 16.0 + t * 0.2) * 1.3) * 0.5 + 0.5;
+      float grain2 = sin(uv.y * 1120.0 - uv.x * 9.0) * 0.5 + 0.5;
+      float metal = (grain * 0.65 + grain2 * 0.35 - 0.5) * 0.014;
+      vec3 base = max(u_bg, vec3(0.014, 0.0, 0.022)) + vec3(metal * 0.85, metal * 0.3, metal * 0.65);
+
+      vec2 trCenter = vec2(0.96, 0.04) + m * vec2(-0.08, 0.06);
+      vec2 tlCenter = vec2(0.06, 0.08) + m * vec2(0.06, 0.05);
+      float trGlow = exp(-dot((uv - trCenter) * vec2(1.05, 1.45), (uv - trCenter) * vec2(1.05, 1.45)) * 2.6);
+      float tlGlow = exp(-dot((uv - tlCenter) * vec2(1.15, 1.5), (uv - tlCenter) * vec2(1.15, 1.5)) * 3.4);
+      float breathe = 0.88 + 0.12 * sin(t * 0.75);
+      vec3 plumDeep = mix(vec3(0.086, 0.0, 0.063), u_ribbon * 0.22, 0.28);
+      vec3 plumMid = mix(vec3(0.176, 0.0, 0.098), u_ribbon * 0.36, 0.36);
+      vec3 col = base + plumDeep * (trGlow * 0.58 + tlGlow * 0.42) * breathe;
+
+      vec2 arcOrigin = vec2(0.95, 0.06) + m * vec2(-0.06, 0.05);
+      vec2 d = (uv - arcOrigin) * vec2(0.86, 1.12);
+      float r = length(d);
+      float ang = atan(d.y, d.x);
+      float wave = 0.016 * sin(ang * 3.2 - t * 1.15) + 0.008 * cos(ang * 5.0 + t * 0.72);
+      float rw = r + wave;
+
+      float pDist = rw - 0.88;
+      float pTrough = exp(-pow((pDist - 0.085) / 0.095, 2.0)) * 0.82 + exp(-pow((pDist + 0.115) / 0.095, 2.0)) * 0.85;
+      float pFlank = exp(-pow(pDist / 0.105, 2.0));
+      float pCore = exp(-pow((pDist - 0.005) / 0.046, 2.0));
+      float pGlint = pow(0.5 + 0.5 * sin(ang * 2.4 - t * 1.35 + m.x * 2.4), 3.0);
+
+      float sDist = rw - 1.07;
+      float sFlank = exp(-pow(sDist / 0.052, 2.0));
+      float sCore = exp(-pow(sDist / 0.022, 2.0));
+      float sGlint = pow(0.5 + 0.5 * sin(ang * 3.0 + t * 1.05 - m.y * 2.0), 3.0);
+
+      float uDist = rw - 0.43;
+      float uFold = exp(-pow(uDist / 0.16, 2.0)) * smoothstep(-0.3, 0.8, uv.x - uv.y * 0.45);
+      float uCrest = exp(-pow((uDist - 0.015) / 0.06, 2.0)) * smoothstep(0.1, 0.9, uv.x);
+
+      col = mix(col, vec3(0.0, 0.0, 0.006), clamp(pTrough, 0.0, 0.92));
+      vec3 magentaBody = mix(vec3(0.43, 0.0, 0.22), u_ribbon * 0.48, 0.45);
+      vec3 magentaBright = mix(vec3(0.62, 0.0, 0.32), mix(u_ribbon, u_c2, 0.25) * 0.65, 0.42);
+
+      col += plumMid * (uFold * 0.26 * breathe) + magentaBody * (uCrest * 0.12 * (0.75 + 0.25 * sin(t * 0.9 + ang * 2.0)));
+      col += plumMid * (pFlank * 0.40) + magentaBody * (pCore * (0.48 + 0.22 * pGlint));
+      col += magentaBright * (pow(pCore, 2.0) * (0.14 + 0.20 * pGlint));
+      col += plumMid * (sFlank * 0.26) + magentaBody * (sCore * (0.32 + 0.18 * sGlint));
+
+      float sweepPos = 0.5 + 0.58 * sin(t * 0.55) + m.x * 0.35;
+      float diag = uv.x * 0.72 + uv.y * 0.45;
+      float sheenBand = exp(-pow((diag - sweepPos) / 0.16, 2.0));
+      vec3 platinum = vec3(0.90, 0.84, 0.89);
+      float sheenMask = 0.04 + 0.48 * (pCore + sCore * 0.6 + uCrest * 0.45);
+      col += platinum * (sheenBand * sheenMask * 0.14);
+
+      float vig = 1.0 - smoothstep(0.22, 1.05, length((uv - vec2(0.5, 0.45)) * vec2(1.05, 1.15)));
+      col *= 0.82 + 0.16 * vig;
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }
+  `;
+
   const compile = (type, src) => {
     const sh = gl.createShader(type);
     if (!sh) return null;
@@ -1016,57 +1242,71 @@ function startThreadsWallpaper() {
     if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) return null;
     return sh;
   };
-  const vsh = compile(gl.VERTEX_SHADER, vertSrc);
-  const fsh = compile(gl.FRAGMENT_SHADER, fragSrc);
-  if (!vsh || !fsh) {
+  const buildProgram = (fragSrc) => {
+    const vsh = compile(gl.VERTEX_SHADER, vertSrc);
+    const fsh = compile(gl.FRAGMENT_SHADER, fragSrc);
+    if (!vsh || !fsh) return null;
+    const p = gl.createProgram();
+    gl.attachShader(p, vsh);
+    gl.attachShader(p, fsh);
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
+    return {
+      prog: p,
+      locPos: gl.getAttribLocation(p, "a_pos"),
+      uRes: gl.getUniformLocation(p, "u_res"),
+      uTime: gl.getUniformLocation(p, "u_time"),
+      uMouse: gl.getUniformLocation(p, "u_mouse"),
+      uPtr: gl.getUniformLocation(p, "u_pointer_strength"),
+      uC2: gl.getUniformLocation(p, "u_c2"),
+      uBg: gl.getUniformLocation(p, "u_bg"),
+      uRib: gl.getUniformLocation(p, "u_ribbon"),
+      uParam: gl.getUniformLocation(p, "u_param"),
+    };
+  };
+
+  const programs = {
+    threads: buildProgram(threadsFragSrc),
+    "tmobile-velvet": buildProgram(tmobileVelvetFragSrc),
+  };
+  if (!programs.threads) {
     startThreads2DFallback(canvas);
     return;
   }
-  const prog = gl.createProgram();
-  gl.attachShader(prog, vsh);
-  gl.attachShader(prog, fsh);
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    startThreads2DFallback(canvas);
-    return;
-  }
-  gl.useProgram(prog);
   canvas.dataset.csgThreadsMode = "webgl";
 
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  const locPos = gl.getAttribLocation(prog, "a_pos");
-  gl.enableVertexAttribArray(locPos);
-  gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0);
 
-  const uRes = gl.getUniformLocation(prog, "u_res");
-  const uTime = gl.getUniformLocation(prog, "u_time");
-  const uMouse = gl.getUniformLocation(prog, "u_mouse");
-  const uPtr = gl.getUniformLocation(prog, "u_pointer_strength");
-  const uC2 = gl.getUniformLocation(prog, "u_c2");
-  const uBg = gl.getUniformLocation(prog, "u_bg");
-  const uRib = gl.getUniformLocation(prog, "u_ribbon");
-  const uParam = gl.getUniformLocation(prog, "u_param");
+  let activeShaderId = resolveActiveWallpaperId();
+  let activeProg = programs[activeShaderId] || programs.threads;
 
-  const syncPaletteUniforms = () => {
-    const pal = readThreadsPalette();
-    gl.uniform3f(uBg, pal.bg[0], pal.bg[1], pal.bg[2]);
-    gl.uniform3f(uRib, pal.rib[0], pal.rib[1], pal.rib[2]);
-    gl.uniform3f(uC2, pal.c2[0], pal.c2[1], pal.c2[2]);
+  const activateShader = (nextId) => {
+    const id = String(nextId || resolveActiveWallpaperId()).trim().toLowerCase();
+    activeShaderId = id;
+    if (id === "none") {
+      canvas.style.opacity = "0";
+      return;
+    }
+    canvas.style.opacity = "1";
+    document.documentElement.classList.add("agy-bg-active", "agy-bg-glass");
+    activeProg = programs[id] || programs.threads;
+    gl.useProgram(activeProg.prog);
+    gl.enableVertexAttribArray(activeProg.locPos);
+    gl.vertexAttribPointer(activeProg.locPos, 2, gl.FLOAT, false, 0, 0);
+    const pal = readThreadsPalette(id);
+    gl.uniform3f(activeProg.uBg, pal.bg[0], pal.bg[1], pal.bg[2]);
+    gl.uniform3f(activeProg.uRib, pal.rib[0], pal.rib[1], pal.rib[2]);
+    gl.uniform3f(activeProg.uC2, pal.c2[0], pal.c2[1], pal.c2[2]);
+    if (id === "tmobile-velvet") {
+      gl.uniform3f(activeProg.uParam, 1.0, 0.42, 1.0);
+    } else {
+      gl.uniform3f(activeProg.uParam, 1.05, 0.6, 1.0);
+    }
+    gl.uniform1f(activeProg.uPtr, 0.35);
+    gl.uniform2f(activeProg.uRes, canvas.width || 1, canvas.height || 1);
   };
-  syncPaletteUniforms();
-  window.addEventListener("csg:preferences-synced", syncPaletteUniforms);
-  window.addEventListener("csg:theme-changed", syncPaletteUniforms);
-  gl.uniform3f(uParam, 1.05, 0.6, 1.0);
-  gl.uniform1f(uPtr, 0.35);
-
-  let mx = 0.5;
-  let my = 0.5;
-  window.addEventListener("pointermove", (ev) => {
-    mx = ev.clientX / Math.max(1, window.innerWidth);
-    my = 1.0 - ev.clientY / Math.max(1, window.innerHeight);
-  }, { passive: true });
 
   const resize = () => {
     const dpr = Math.min(1.5, window.devicePixelRatio || 1);
@@ -1077,10 +1317,77 @@ function startThreadsWallpaper() {
       canvas.height = h;
       gl.viewport(0, 0, w, h);
     }
-    gl.uniform2f(uRes, w, h);
+    if (activeProg && activeProg.uRes) {
+      gl.useProgram(activeProg.prog);
+      gl.uniform2f(activeProg.uRes, w, h);
+    }
   };
   resize();
+  activateShader(activeShaderId);
   window.addEventListener("resize", resize);
+
+  const isPaused = () =>
+    activeShaderId === "none" || !windowVisible || document.hidden || (pauseOnBlur && !windowFocused) || gl.isContextLost();
+
+  const startMs = performance.now();
+  let rafId = 0;
+  const schedule = () => {
+    if (!isPaused() && !rafId) rafId = window.requestAnimationFrame(draw);
+  };
+  const draw = (now) => {
+    rafId = 0;
+    if (isPaused()) return;
+    mx += (targetMx - mx) * 0.14;
+    my += (targetMy - my) * 0.14;
+    updateCustomWallpaperParallax();
+    gl.useProgram(activeProg.prog);
+    gl.uniform1f(activeProg.uTime, (now - startMs) * 0.001);
+    gl.uniform2f(activeProg.uMouse, mx, my);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    rafId = window.requestAnimationFrame(draw);
+  };
+
+  window.addEventListener("pointermove", (ev) => {
+    targetMx = ev.clientX / Math.max(1, window.innerWidth);
+    targetMy = 1.0 - ev.clientY / Math.max(1, window.innerHeight);
+    if (!document.hidden) {
+      windowFocused = true;
+      windowVisible = true;
+      schedule();
+    }
+  }, { passive: true });
+
+  window.addEventListener("focus", () => {
+    windowFocused = true;
+    windowVisible = !document.hidden;
+    schedule();
+  });
+  window.addEventListener("blur", () => {
+    windowFocused = false;
+  });
+  document.addEventListener("visibilitychange", () => {
+    windowVisible = !document.hidden;
+    if (windowVisible) schedule();
+  });
+
+  const syncFromThemeOrAttr = () => {
+    activateShader(resolveActiveWallpaperId());
+    schedule();
+  };
+  window.addEventListener("csg:preferences-synced", syncFromThemeOrAttr);
+  window.addEventListener("csg:theme-changed", syncFromThemeOrAttr);
+  window.addEventListener("csg:wallpaper-changed", (ev) => {
+    const wid = String(ev?.detail?.wallpaper || ev?.detail?.id || "").trim();
+    if (wid) document.documentElement.setAttribute("data-agy-wallpaper", wid);
+    syncFromThemeOrAttr();
+  });
+  if (typeof MutationObserver === "function") {
+    const attrObs = new MutationObserver(syncFromThemeOrAttr);
+    attrObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-agy-wallpaper", "data-csg-theme"] });
+    if (document.body) {
+      attrObs.observe(document.body, { attributes: true, attributeFilter: ["data-agy-theme", "data-csg-theme"] });
+    }
+  }
 
   canvas.addEventListener("webglcontextlost", (ev) => {
     ev.preventDefault();
@@ -1090,22 +1397,19 @@ function startThreadsWallpaper() {
     startThreadsWallpaper();
   });
 
-  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const startMs = performance.now();
-  let rafId = 0;
-  const draw = (now) => {
-    if (document.hidden || gl.isContextLost()) {
-      rafId = 0;
-      return;
-    }
-    gl.uniform1f(uTime, (now - startMs) * 0.001);
-    gl.uniform2f(uMouse, mx, my);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    if (!reduced) rafId = window.requestAnimationFrame(draw);
-  };
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && !reduced && !rafId) rafId = window.requestAnimationFrame(draw);
+  window.CSGWallpaper = Object.freeze({
+    getWallpaper: () => activeShaderId,
+    setWallpaper: (id) => {
+      if (id) document.documentElement.setAttribute("data-agy-wallpaper", String(id));
+      syncFromThemeOrAttr();
+    },
+    setPauseOnBlur: (v) => {
+      pauseOnBlur = v === true;
+      schedule();
+    },
+    syncPalette: syncFromThemeOrAttr,
   });
+
   draw(startMs);
 }
 
@@ -1261,6 +1565,7 @@ export function hydrateShell() {
   setupWorkbenchZoom();
   trackGoogleSansFlex();
   setupPwaInstall();
+  setupFestiveToggles();
   const deferFx = () => {
     startThreadsWallpaper();
     startChristmasSnow();

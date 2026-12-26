@@ -66,6 +66,55 @@ function defaultUsageData() {
 }
 
 const SETTINGS_STORAGE_KEY = "csg.settings.state.v1";
+const FESTIVE_STORAGE_KEY = "agy.festive.v1";
+const IDENTITY_STORAGE_KEY = "agy.identity.v1";
+const FALLBACK_AVATAR_URL = "/assets/images/darcy-avatar.8e9769ba.png";
+const VALID_AVATAR_DATA_URL_RE = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+const MAX_GIF_BYTES = Math.floor(1.5 * 1024 * 1024);
+
+function loadFestivePrefs() {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      const raw = JSON.parse(window.localStorage.getItem(FESTIVE_STORAGE_KEY) || "null");
+      if (raw && typeof raw === "object") {
+        return {
+          snow: raw.snow !== false,
+          frost: raw.frost !== false,
+          christmasHat: raw.christmasHat !== false,
+        };
+      }
+    }
+  } catch {}
+  return { snow: true, frost: true, christmasHat: true };
+}
+
+function loadIdentityPrefs() {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      const raw = JSON.parse(window.localStorage.getItem(IDENTITY_STORAGE_KEY) || "null");
+      if (raw && typeof raw === "object") {
+        const avatar = typeof raw.avatarDataUrl === "string" && VALID_AVATAR_DATA_URL_RE.test(raw.avatarDataUrl)
+          ? raw.avatarDataUrl
+          : FALLBACK_AVATAR_URL;
+        return {
+          displayName: typeof raw.displayName === "string" ? raw.displayName : "Darcy Reed",
+          planBadge: typeof raw.planBadge === "string" ? raw.planBadge : "",
+          maskNativeIdentity: raw.maskNativeIdentity !== false,
+          avatarDataUrl: avatar,
+          hasCustomAvatar: Boolean(raw.hasCustomAvatar && avatar !== FALLBACK_AVATAR_URL),
+        };
+      }
+    }
+  } catch {}
+  return {
+    displayName: "Darcy Reed",
+    planBadge: "",
+    maskNativeIdentity: true,
+    avatarDataUrl: FALLBACK_AVATAR_URL,
+    hasCustomAvatar: false,
+  };
+}
 
 function loadPersistedSettings() {
   try {
@@ -139,6 +188,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
   if (!rootEl) return null;
 
   const saved = opts.disablePersist ? {} : loadPersistedSettings();
+  const savedFestive = opts.disablePersist ? { snow: true, frost: true, christmasHat: true } : loadFestivePrefs();
+  const savedIdentity = opts.disablePersist ? { displayName: "Darcy Reed", planBadge: "", maskNativeIdentity: true, avatarDataUrl: FALLBACK_AVATAR_URL, hasCustomAvatar: false } : loadIdentityPrefs();
   const scrollByTab = new Map();
   let lastFocusedBeforeOpen = null;
   const initialTheme = saved.theme || opts.theme || CSG_DEFAULT_APPEARANCE.theme;
@@ -173,6 +224,14 @@ export function mountSettingsModal(rootEl, opts = {}) {
     fontSize: saved.fontSize || "14px",
     seasonalHatToggle: Boolean(saved.seasonalHatToggle),
     snowOverChatbar: initialTheme === "christmas" || initialTheme === "darcy-pink" || initialTheme === "pink" || initialTheme === "snow",
+    festiveSnow: savedFestive.snow,
+    festiveFrost: savedFestive.frost,
+    festiveChristmasHat: savedFestive.christmasHat,
+    identityDisplayName: savedIdentity.displayName,
+    identityPlanBadge: savedIdentity.planBadge,
+    identityMaskNative: savedIdentity.maskNativeIdentity,
+    identityAvatarUrl: savedIdentity.avatarDataUrl,
+    identityHasCustomAvatar: savedIdentity.hasCustomAvatar,
     darkPreset: saved.darkPreset || "Default Dark",
     colorBg: saved.colorBg || CSG_DEFAULT_APPEARANCE.bg,
     colorFg: saved.colorFg || CSG_DEFAULT_APPEARANCE.fg,
@@ -511,6 +570,124 @@ export function mountSettingsModal(rootEl, opts = {}) {
     } catch {}
   }
 
+  function applyFestiveEffectsToDocument() {
+    const festive = {
+      snow: Boolean(state.festiveSnow),
+      frost: Boolean(state.festiveFrost),
+      christmasHat: Boolean(state.festiveChristmasHat),
+    };
+    try {
+      if (!opts.disablePersist && typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.setItem(FESTIVE_STORAGE_KEY, JSON.stringify(festive));
+      }
+      if (typeof document !== "undefined") {
+        let styleEl = document.querySelector('style[data-role="agy-festive-style"]');
+        if (!styleEl) {
+          styleEl = document.createElement("style");
+          styleEl.setAttribute("data-role", "agy-festive-style");
+          document.head.appendChild(styleEl);
+        }
+        const rules = [];
+        const tidAttr = "data-" + "testid";
+        if (!festive.snow) {
+          rules.push(`[${tidAttr}="holiday-snow-overlay"] { display: none !important; }`);
+        }
+        if (!festive.frost) {
+          rules.push(`[${tidAttr}="holiday-frost-overlay"], [${tidAttr}="holiday-frost-dismiss-button"] { display: none !important; }`);
+        }
+        if (!festive.christmasHat) {
+          rules.push(`[${tidAttr}^="holiday-hat-"] { display: none !important; }`);
+        }
+        styleEl.textContent = rules.join("\n");
+      }
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("csg:festive-changed", { detail: festive }));
+      }
+    } catch {}
+  }
+
+  function persistIdentityToDocument() {
+    const payload = {
+      displayName: String(state.identityDisplayName || "").trim() || "Darcy Reed",
+      planBadge: String(state.identityPlanBadge || "").trim(),
+      maskNativeIdentity: Boolean(state.identityMaskNative),
+      avatarDataUrl: VALID_AVATAR_DATA_URL_RE.test(String(state.identityAvatarUrl || ""))
+        ? state.identityAvatarUrl
+        : FALLBACK_AVATAR_URL,
+      hasCustomAvatar: Boolean(state.identityHasCustomAvatar && state.identityAvatarUrl !== FALLBACK_AVATAR_URL),
+    };
+    if (state.usage && state.usage.primary) {
+      state.usage.primary.displayName = payload.displayName;
+    }
+    try {
+      if (!opts.disablePersist && typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.setItem(IDENTITY_STORAGE_KEY, JSON.stringify(payload));
+      }
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("csg:profile-identity-changed", { detail: payload }));
+      }
+    } catch {}
+  }
+
+  function processIdentityAvatarFile(file) {
+    if (!file) return;
+    if (file.size > MAX_AVATAR_BYTES) {
+      showSettingsToast("Profile image must be 2 MiB or smaller", "error");
+      return;
+    }
+    const mime = String(file.type || "").toLowerCase();
+    if (!/^image\/(png|jpeg|jpg|webp|gif)$/.test(mime)) {
+      showSettingsToast("Only PNG, JPEG, WebP, or GIF images are supported", "error");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      if (!VALID_AVATAR_DATA_URL_RE.test(dataUrl)) {
+        showSettingsToast("Invalid image data URL", "error");
+        return;
+      }
+      if (mime === "image/gif") {
+        if (file.size > MAX_GIF_BYTES) {
+          showSettingsToast("Animated GIF must be 1.5 MB or smaller", "error");
+          return;
+        }
+        state.identityAvatarUrl = dataUrl;
+        state.identityHasCustomAvatar = true;
+        persistIdentityToDocument();
+        showSettingsToast("Profile picture updated", "success");
+        render();
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = 256;
+          canvas.height = 256;
+          const ctx = canvas.getContext("2d");
+          const side = Math.min(img.naturalWidth || img.width || 256, img.naturalHeight || img.height || 256);
+          const sx = Math.max(0, Math.floor(((img.naturalWidth || side) - side) / 2));
+          const sy = Math.max(0, Math.floor(((img.naturalHeight || side) - side) / 2));
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, 256, 256);
+          const cropped = canvas.toDataURL("image/png");
+          if (VALID_AVATAR_DATA_URL_RE.test(cropped)) {
+            state.identityAvatarUrl = cropped;
+            state.identityHasCustomAvatar = true;
+            persistIdentityToDocument();
+            showSettingsToast("Profile picture updated", "success");
+            render();
+          }
+        } catch {
+          showSettingsToast("Failed to crop profile picture", "error");
+        }
+      };
+      img.onerror = () => showSettingsToast("Failed to decode image", "error");
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  }
+
   function applyTheme(themeId) {
     const resolved = applyThemeToDocument(themeId);
     state.theme = resolved ? resolved.name : themeId;
@@ -519,6 +696,23 @@ export function mountSettingsModal(rootEl, opts = {}) {
       state.colorFg = resolved.fg;
       state.colorAccent = resolved.accent;
       state.ribbon = resolved.ribbon;
+      if (resolved.recommendedBg) {
+        state.wallpaper = resolved.recommendedBg;
+      }
+      try {
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("csg:theme-changed", {
+            detail: {
+              theme: resolved.name,
+              wallpaper: state.wallpaper,
+              recommendedBg: resolved.recommendedBg || null,
+              bgColor: resolved.bg,
+              ribbonColor: resolved.ribbon,
+              accent: resolved.accent,
+            },
+          }));
+        }
+      } catch {}
     }
     state.snowOverChatbar = state.theme === "christmas" || state.theme === "pink" || state.theme === "darcy-pink" || state.theme === "snow";
   }
@@ -1418,6 +1612,38 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const body =
           grp.layout === "radio-cards"
             ? `<div ${wrapId ? `id="${wrapId}"` : ""} role="radiogroup" aria-label="${grp.title}" class="grid grid-cols-2 gap-3" style="display:flex;gap:12px;flex-wrap:nowrap;">${controls.map(renderControl).join("")}</div>`
+            : grp.layout === "profile_identity"
+            ? `<div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden">
+                <div class="agy-ap-identity-row">
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;" data-identity-file="1" />
+                  <button type="button" class="agy-ap-identity-avatar-btn" title="Click or drop an image to update profile picture" aria-label="Change profile picture" data-identity-avatar-btn="1">
+                    <img src="${escHtml(state.identityAvatarUrl || FALLBACK_AVATAR_URL)}" alt="Profile avatar" class="agy-ap-identity-avatar" width="52" height="52" />
+                    <span class="agy-ap-identity-avatar-overlay">Edit</span>
+                  </button>
+                  <div class="agy-ap-identity-fields">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <input type="text" class="csg-settings-input" placeholder="Display Name" value="${escHtml(state.identityDisplayName)}" aria-label="Display Name" data-identity-name="1" />
+                      <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="background:var(--primary);color:var(--primary-foreground);" data-identity-save="1">Save</button>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <input type="text" class="csg-settings-input" placeholder="Plan Badge (optional)" value="${escHtml(state.identityPlanBadge)}" aria-label="Plan Badge" data-identity-badge="1" />
+                      ${state.identityHasCustomAvatar ? `<button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-identity-clear-pfp="1">Clear PFP</button>` : ""}
+                      <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-identity-reset="1">Reset</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="csg-settings-row" style="padding:8px 0 0 0;border-top:1px solid var(--border);border-bottom:none;">
+                  <div>
+                    <div class="text-sm font-medium text-foreground">Mask Native Identity</div>
+                    <div class="text-xs text-muted-foreground">Replace native account name and avatar with your custom profile identity.</div>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${Boolean(state.identityMaskNative)}" aria-label="Mask Native Identity"
+                    class="csg-switch relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 cursor-pointer"
+                    data-identity-mask="1">
+                    <span class="csg-switch-thumb inline-block rounded-full bg-white transition-transform duration-200 ease-in-out shadow-sm h-4 w-4"></span>
+                  </button>
+                </div>
+              </div>`
             : grp.layout === "sync_onboarding"
             ? `<div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden" style="padding:16px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
@@ -1581,9 +1807,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
             <button type="button" id="csg-btn-account" data-csg-action="settings.account_footer" data-role="settings-nav-item-Account" data-btn-event="${SETTINGS_EVENT_IDS.ACCOUNT_FOOTER}"
               class="flex items-center w-full rounded-lg cursor-pointer border-none text-left"
               style="height:48px;min-height:48px;padding:6px 8px;gap:8px;background:transparent;color:var(--foreground);box-sizing:border-box;">
-              <img src="/assets/images/darcy-avatar.8e9769ba.png" alt="Darcy Reed" class="csg-settings-avatar-img" width="28" height="28" />
+              <img src="${escHtml(state.identityAvatarUrl || FALLBACK_AVATAR_URL)}" alt="${escHtml(state.identityDisplayName || "Darcy Reed")}" class="csg-settings-avatar-img" width="28" height="28" />
               <span style="display:flex;flex-direction:column;min-width:0;">
-                <span class="truncate" style="font-size:13px;font-weight:500;">${escHtml(primary ? primary.displayName : "Darcy Reed")}</span>
+                <span class="truncate" style="font-size:13px;font-weight:500;">${escHtml(state.identityMaskNative && state.identityDisplayName ? state.identityDisplayName : (primary ? primary.displayName : "Darcy Reed"))}</span>
                 <span class="truncate" style="font-size:11px;color:var(--muted-foreground);">${escHtml(primary ? primary.email : "tickletickets@outlook.com")}</span>
               </span>
             </button>
@@ -1850,10 +2076,80 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const key = btn.dataset.switch;
         state[key] = !state[key];
         if (key === "showBrowserTabBar" || key === "moveActiveSessionFirstOnType") applyLayoutPrefsToDocument();
+        if (key === "festiveSnow" || key === "festiveFrost" || key === "festiveChristmasHat") applyFestiveEffectsToDocument();
         emit(Number(btn.dataset.eventId), String(state[key]));
         render();
       });
     });
+
+    const idFile = rootEl.querySelector("[data-identity-file]");
+    const idAvatarBtn = rootEl.querySelector("[data-identity-avatar-btn]");
+    if (idAvatarBtn && idFile) {
+      idAvatarBtn.addEventListener("click", () => idFile.click());
+      idFile.addEventListener("change", () => {
+        if (idFile.files && idFile.files[0]) processIdentityAvatarFile(idFile.files[0]);
+      });
+      idAvatarBtn.addEventListener("dragover", (ev) => {
+        ev.preventDefault();
+        idAvatarBtn.classList.add("is-dragover");
+      });
+      idAvatarBtn.addEventListener("dragleave", () => {
+        idAvatarBtn.classList.remove("is-dragover");
+      });
+      idAvatarBtn.addEventListener("drop", (ev) => {
+        ev.preventDefault();
+        idAvatarBtn.classList.remove("is-dragover");
+        const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+        if (f) processIdentityAvatarFile(f);
+      });
+    }
+    const idNameInp = rootEl.querySelector("[data-identity-name]");
+    if (idNameInp) {
+      idNameInp.addEventListener("input", () => { state.identityDisplayName = idNameInp.value; });
+    }
+    const idBadgeInp = rootEl.querySelector("[data-identity-badge]");
+    if (idBadgeInp) {
+      idBadgeInp.addEventListener("input", () => { state.identityPlanBadge = idBadgeInp.value; });
+    }
+    const idSaveBtn = rootEl.querySelector("[data-identity-save]");
+    if (idSaveBtn) {
+      idSaveBtn.addEventListener("click", () => {
+        persistIdentityToDocument();
+        showSettingsToast("Profile identity saved", "success");
+        render();
+      });
+    }
+    const idClearPfpBtn = rootEl.querySelector("[data-identity-clear-pfp]");
+    if (idClearPfpBtn) {
+      idClearPfpBtn.addEventListener("click", () => {
+        state.identityAvatarUrl = FALLBACK_AVATAR_URL;
+        state.identityHasCustomAvatar = false;
+        persistIdentityToDocument();
+        showSettingsToast("Profile picture cleared", "success");
+        render();
+      });
+    }
+    const idResetBtn = rootEl.querySelector("[data-identity-reset]");
+    if (idResetBtn) {
+      idResetBtn.addEventListener("click", () => {
+        state.identityDisplayName = "Darcy Reed";
+        state.identityPlanBadge = "";
+        state.identityMaskNative = true;
+        state.identityAvatarUrl = FALLBACK_AVATAR_URL;
+        state.identityHasCustomAvatar = false;
+        persistIdentityToDocument();
+        showSettingsToast("Profile identity reset", "success");
+        render();
+      });
+    }
+    const idMaskBtn = rootEl.querySelector("[data-identity-mask]");
+    if (idMaskBtn) {
+      idMaskBtn.addEventListener("click", () => {
+        state.identityMaskNative = !state.identityMaskNative;
+        persistIdentityToDocument();
+        render();
+      });
+    }
 
     rootEl.querySelectorAll("[data-select-key]").forEach((sel) => {
       sel.addEventListener("change", () => {
@@ -2233,6 +2529,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     applyTheme(state.theme);
   }
   applyLayoutPrefsToDocument();
+  applyFestiveEffectsToDocument();
   render();
   fetchLiveProjects();
 

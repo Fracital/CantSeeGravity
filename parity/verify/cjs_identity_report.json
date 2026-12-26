@@ -1279,7 +1279,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 84,
+        "js_listener_count": 85,
         "matched": 13
       },
       "token_diff": {
@@ -8004,7 +8004,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 41,
+        "js_listener_count": 52,
         "matched": 42
       },
       "token_diff": {
@@ -8238,7 +8238,7 @@
       "c_node_count": 192,
       "js_node_count": 192,
       "c_token_count": 41,
-      "js_token_count": 487,
+      "js_token_count": 489,
       "c_event_count": 11,
       "node_diff": {
         "c_only": [],
@@ -8247,7 +8247,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 221,
+        "js_listener_count": 227,
         "matched": 11
       },
       "token_diff": {

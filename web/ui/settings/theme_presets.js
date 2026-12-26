@@ -116,6 +116,7 @@ export const ACCENT_SWATCHES = Object.freeze([
   Object.freeze({ name: "Cyan", hex: "#4cc9f0" }),
   Object.freeze({ name: "Violet", hex: "#a855f7" }),
   Object.freeze({ name: "Pink", hex: "#ff2a6d" }),
+  Object.freeze({ name: "T-Mobile Magenta", hex: "#e20074" }),
   Object.freeze({ name: "Emerald", hex: "#7bd389" }),
   Object.freeze({ name: "Amber", hex: "#fabd2f" }),
   Object.freeze({ name: "Coral", hex: "#ff7a45" }),
@@ -123,6 +124,7 @@ export const ACCENT_SWATCHES = Object.freeze([
 
 export const BG_SWATCHES = Object.freeze([
   Object.freeze({ name: "Obsidian", hex: "#08080a" }),
+  Object.freeze({ name: "Obsidian Plum", hex: "#05000a" }),
   Object.freeze({ name: "Midnight Navy", hex: "#0a1026" }),
   Object.freeze({ name: "Deep Plum", hex: "#1a0e24" }),
   Object.freeze({ name: "Dark Rose", hex: "#2b1020" }),
@@ -136,6 +138,7 @@ export const RIBBON_SWATCHES = Object.freeze([
   Object.freeze({ name: "Crisp White", hex: "#ffffff" }),
   Object.freeze({ name: "Soft Pink", hex: "#ff7eb6" }),
   Object.freeze({ name: "Hot Pink", hex: "#ff2a6d" }),
+  Object.freeze({ name: "T-Mobile Magenta", hex: "#e20074" }),
   Object.freeze({ name: "Cyan", hex: "#4cc9f0" }),
   Object.freeze({ name: "Violet", hex: "#a855f7" }),
   Object.freeze({ name: "Blue", hex: "#5b8cff" }),
@@ -143,9 +146,10 @@ export const RIBBON_SWATCHES = Object.freeze([
   Object.freeze({ name: "Mint", hex: "#7bd389" }),
 ]);
 
-/* All 37 real Antigravity theme presets verbatim from themePresets.js */
+/* All 38 real Antigravity theme presets verbatim from themePresets.js */
 export const RAW_THEME_PRESETS = Object.freeze([
   { name: "abstract", label: "Abstract", description: "Abstract homepage obsidian and crisp white.", background: "#08080a", accent: "#f4f5f6", fg: "#f4f5f6", sidebar: "#0c0c0f", card: "#111114", secondary: "#18181d", muted: "#141418", composerBg: "#111114", inputBg: "#0d0d10", inputFocusBg: "#16161b", border: "#26262e" },
+  { name: "tmobile-card", label: "T-Mobile Card", description: "Brushed obsidian metal, animated sweeping magenta velvet ribbons, and brushed platinum silver.", background: "#05000a", accent: "#d6006c", fg: "#ececef", sidebar: "#09000c", card: "#0f0011", secondary: "#170013", muted: "#120010", composerBg: "#0c000e", inputBg: "#08000a", inputFocusBg: "#150013", border: "#260019", ribbon: "#7a003f", recommendedBg: "tmobile-velvet" },
   { name: "default", label: "Default", description: "Native Antigravity theme.", native: true, background: "#141418", accent: "#f4f5f6", fg: "#f3f3f7" },
   { name: "pink", label: "Hot Pink", description: "Luminous bright pink with crisp white text and hot-pink accents.", background: "#d9468f", accent: "#ff2e93", ribbon: "#ffffff", fg: "#ffffff", sidebar: "#c2317a", sidebarActive: "#85134d", hoverBg: "#8e1854", selectedBg: "#7a1046", card: "#bc2e75", secondary: "#a82466", muted: "#b22a6e", composerBg: "#b82d72", inputBg: "#9f1e5f", inputFocusBg: "#8d1753", border: "#f39bc5" },
   { name: "dark", label: "Dark", description: "Black and white.", background: "#000000", accent: "#ffffff", fg: "#f2f2f2" },
@@ -200,6 +204,7 @@ export const SETTINGS_WALLPAPERS = Object.freeze([
   { id: "none", title: "None", shader: "none" },
   { id: "custom-wallpaper", title: "Custom Wallpaper (Image / GIF / Video)", shader: "wallpaper" },
   { id: "threads", title: "Threads", shader: "threads" },
+  { id: "tmobile-velvet", title: "T-Mobile Velvet", shader: "tmobile-velvet" },
   { id: "acid-squares", title: "Acid Squares", shader: "dither" },
   { id: "aero-shards", title: "Aero Shards", shader: "silk" },
   { id: "antigravity", title: "Antigravity", shader: "2d-antigravity" },
@@ -357,7 +362,8 @@ export function derivePresetTokens(raw, overrides) {
     accent,
     accentFg,
     ribbon,
-    wallpaper: raw.name === "christmas" ? "threads" : "threads",
+    recommendedBg: raw.recommendedBg || null,
+    wallpaper: raw.recommendedBg || "threads",
     pointer: "subtle",
     glass: true,
     browserTabs: "top",

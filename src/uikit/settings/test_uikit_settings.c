@@ -63,7 +63,11 @@ static void test_descriptor_rects_and_tables(void) {
 
 	size_t theme_count = 0;
 	const csg_theme_preset_desc_t *themes = csg_uikit_settings_theme_presets(&theme_count);
-	CHECK(themes != NULL && theme_count == 37u);
+	CHECK(themes != NULL && theme_count == 38u);
+	const csg_theme_preset_desc_t *tm = csg_uikit_settings_find_theme("tmobile-card");
+	CHECK(tm != NULL && strcmp(tm->name, "tmobile-card") == 0);
+	CHECK(strcmp(tm->bg, "#05000a") == 0 && strcmp(tm->accent, "#d6006c") == 0);
+	CHECK(strcmp(tm->wallpaper, "tmobile-velvet") == 0);
 	const csg_theme_preset_desc_t *xmas = csg_uikit_settings_find_theme("christmas");
 	const csg_theme_preset_desc_t *pink = csg_uikit_settings_find_theme("pink");
 	const csg_theme_preset_desc_t *tokyo = csg_uikit_settings_find_theme("tokyo");

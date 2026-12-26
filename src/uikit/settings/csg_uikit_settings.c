@@ -520,6 +520,7 @@ static const csg_default_appearance_t k_default_appearance = {
  */
 static const csg_theme_preset_desc_t k_theme_presets[] = {
 	{ "abstract",    "Abstract",    "Abstract homepage obsidian and crisp white.",                    "#08080a", "#f4f5f6", "#f4f5f6", "#f4f5f6", "threads", "subtle", true, "top", "left", false, false },
+	{ "tmobile-card","T-Mobile Card","Brushed obsidian metal, animated sweeping magenta velvet ribbons, and brushed platinum silver.", "#05000a", "#d6006c", "#ececef", "#7a003f", "tmobile-velvet", "subtle", true, "top", "left", false, false },
 	{ "default",     "Default",     "Native Antigravity theme.",                                      "#141418", "#f4f5f6", "#f3f3f7", "#f4f5f6", "threads", "subtle", true, "top", "left", false, true  },
 	{ "pink",        "Hot Pink",    "Luminous bright pink with crisp white text and hot-pink accents.", "#d9468f", "#ff2e93", "#ffffff", "#ffffff", "threads", "subtle", true, "top", "left", false, false },
 	{ "dark",        "Dark",        "Black and white.",                                               "#000000", "#ffffff", "#f2f2f2", "#ffffff", "threads", "subtle", true, "top", "left", false, false },
@@ -587,14 +588,14 @@ const csg_theme_preset_desc_t *csg_uikit_settings_theme_presets(size_t *out_coun
 const csg_theme_preset_desc_t *csg_uikit_settings_find_theme(const char *name) {
 	size_t n = sizeof(k_theme_presets) / sizeof(k_theme_presets[0]);
 	if (!name || name[0] == '\0') {
-		return &k_theme_presets[35]; /* christmas */
+		return &k_theme_presets[36]; /* christmas */
 	}
 	for (size_t i = 0; i < n; i++) {
 		if (strcmp(k_theme_presets[i].name, name) == 0) {
 			return &k_theme_presets[i];
 		}
 	}
-	return &k_theme_presets[35]; /* christmas */
+	return &k_theme_presets[36]; /* christmas */
 }
 
 static void copy_query_bounded(char *dst, size_t cap, const char *src) {

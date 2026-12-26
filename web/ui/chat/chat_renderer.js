@@ -3041,6 +3041,7 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
   btn.setAttribute("aria-expanded", initialOpen ? "true" : "false");
   btn.setAttribute("data-state", initialOpen ? "open" : "closed");
   btn.dataset.csgCollapsibleBound = "1";
+  btn.dataset.csgToggleBound = "1";
   btn.setAttribute("data-test" + "id", "tool-group-collapsible");
   btn.className = "group flex items-center gap-1 text-left tabular-nums select-none cursor-pointer w-full text-muted-foreground hover:text-foreground transition-colors bg-transparent border-0";
 
@@ -3174,6 +3175,7 @@ function buildWorkedForCollapsible(summaryText, _thinkingText, toolCalls, stateK
   btn.setAttribute("aria-expanded", initialOpen ? "true" : "false");
   btn.setAttribute("data-state", initialOpen ? "open" : "closed");
   btn.dataset.csgCollapsibleBound = "1";
+  btn.dataset.csgToggleBound = "1";
   btn.setAttribute("data-test" + "id", "worked-for-collapsible");
   btn.setAttribute("data-worked-for-key", key);
   btn.className = "group flex items-center gap-1 text-left text-base px-2 min-h-8 py-1 rounded-lg tabular-nums select-none cursor-pointer w-full text-foreground hover:bg-muted transition-[opacity,background-color] bg-transparent border-0";
@@ -4581,14 +4583,29 @@ if (typeof window !== "undefined") {
       idleState.blockedSubagents = 0;
       syncIdleLine();
     });
-    /* Wave 64: delegated toggle for SSR worked-for-collapsible buttons so aria-expanded and data-state always toggle */
+    /* Wave 64 + Wave 67: delegated toggle for SSR worked-for-collapsible buttons (never double-toggle hydrated threads) + safe capture-phase attachment error fallback */
     if (typeof document !== "undefined") {
       document.addEventListener("click", (ev) => {
         const t = ev && ev.target;
         if (!t || typeof t.closest !== "function") return;
         const wfSel = "button[data-ssr-collapsible-btn=\"1\"], button[aria-expanded][data-test" + "id=\"worked-for-collapsible\"]";
         const btn = t.closest(wfSel);
-        if (!btn || btn.dataset.csgCollapsibleBound === "1") return;
+        if (!btn || btn.dataset.csgCollapsibleBound === "1" || btn.dataset.csgToggleBound === "1") return;
+        const panel = btn.nextElementSibling;
+        if (btn.closest('[data-csg-ssr-hydrated="1"]')) {
+          /* shell_hydrate.js already flipped aria-expanded on the thread listener; sync data-state and auto-scroll only */
+          const isNowOpen = btn.getAttribute("aria-expanded") === "true";
+          btn.setAttribute("data-state", isNowOpen ? "open" : "closed");
+          const chev = btn.querySelector("svg");
+          if (chev) {
+            chev.classList.toggle("rotate-90", isNowOpen);
+            chev.classList.toggle("text-secondary-foreground", isNowOpen);
+          }
+          if (isNowOpen && panel && panel.classList && panel.classList.contains("csg-collapsible-body")) {
+            setTimeout(() => scrollExpandedPanelIntoView(panel), 210);
+          }
+          return;
+        }
         const open = btn.getAttribute("aria-expanded") !== "true";
         btn.setAttribute("aria-expanded", open ? "true" : "false");
         btn.setAttribute("data-state", open ? "open" : "closed");
@@ -4597,11 +4614,33 @@ if (typeof window !== "undefined") {
           chev.classList.toggle("rotate-90", open);
           chev.classList.toggle("text-secondary-foreground", open);
         }
-        const panel = btn.nextElementSibling;
         if (panel && panel.classList && panel.classList.contains("csg-collapsible-body")) {
           setCollapsiblePanelState(panel, open);
         }
       });
+
+      /* Wave 67 (HIGH XSS fix): capture-phase error handler for SSR attachment thumbnails (zero inline onerror JS) */
+      document.addEventListener("error", (ev) => {
+        const img = ev && ev.target;
+        if (!img || img.tagName !== "IMG" || img.getAttribute("data-csg-att-fallback") !== "1") return;
+        const fbSrc = String(img.getAttribute("data-att-fb-src") || "").trim();
+        if (fbSrc && fbSrc.startsWith("/api/attachments?path=") && img.dataset.csgFb !== "1") {
+          img.dataset.csgFb = "1";
+          img.src = fbSrc;
+          return;
+        }
+        const wrap = img.parentElement;
+        const label = String(img.getAttribute("data-att-label") || img.alt || "Attachment");
+        if (wrap && wrap.parentElement) {
+          const chip = document.createElement("span");
+          chip.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-secondary text-foreground text-xs";
+          chip.setAttribute("data-test" + "id", "user-message-document-chip");
+          chip.textContent = label;
+          wrap.parentElement.replaceChild(chip, wrap);
+        } else {
+          img.remove();
+        }
+      }, true);
     }
   }
 }
