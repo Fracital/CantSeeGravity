@@ -1335,24 +1335,38 @@
 
   function extractUsageRows(data) {
     const out = [];
+    const seen = new Set();
+    function pushRow(group, label, pct, reset, familyId) {
+      const g = String(group || "").trim();
+      const l = String(label || "").trim();
+      const key = g.toLowerCase() + "::" + l.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ group: g, label: l, pct: pct, reset: reset, familyId: familyId });
+    }
     if (data && typeof data === "object") {
       const quotas = Array.isArray(data.quotas) ? data.quotas : (Array.isArray(data.models) ? data.models : []);
       for (let i = 0; i < quotas.length; i++) {
         const q = quotas[i];
         if (!q || typeof q !== "object") continue;
         const label = String(q.label || q.displayName || q.name || q.model || q.id || "Model");
+        const group = String(q.account || q.provider || (quotas.length > 0 ? "Model Quotas" : ""));
         const rawPct = q.remainingFraction != null ? q.remainingFraction * 100
           : (q.remaining_pct != null ? q.remaining_pct : (q.pct != null ? q.pct : q.remaining));
         const pct = typeof rawPct === "number" && Number.isFinite(rawPct)
           ? Math.max(0, Math.min(100, Math.round(rawPct > 0 && rawPct <= 1 ? rawPct * 100 : rawPct)))
           : 100;
         const reset = formatResetLabel(q.resetTime || q.reset_at || q.resetsIn || q.reset_in || "");
-        out.push({ label: label, pct: pct, reset: reset, familyId: classifyFamily(label, label, q.provider || "") });
+        pushRow(group, label, pct, reset, classifyFamily(label, label, q.provider || ""));
       }
       const agyList = Array.isArray(data.antigravity) ? data.antigravity : [];
       for (let i = 0; i < agyList.length; i++) {
         const a = agyList[i];
         if (!a || typeof a !== "object") continue;
+        const acctName = String(
+          a.label || a.account || a.email || a.name ||
+          (agyList.length > 1 ? ("Antigravity Account " + (i + 1)) : "Antigravity")
+        ).trim();
         const pairs = [
           { label: (a.brand || "Gemini") + " (5h)", val: a.g_5h != null ? a.g_5h : a.g5h, fam: "gemini" },
           { label: (a.brand || "Gemini") + " (Weekly)", val: a.g_wk != null ? a.g_wk : a.gWk, fam: "gemini" },
@@ -1369,7 +1383,7 @@
           if (typeof rawPct !== "number" || !Number.isFinite(rawPct)) continue;
           const pct = Math.max(0, Math.min(100, Math.round(rawPct > 0 && rawPct <= 1 ? rawPct * 100 : rawPct)));
           const reset = formatResetLabel(vObj && (vObj.resetTime || vObj.reset_at || vObj.resetsIn));
-          out.push({ label: item.label, pct: pct, reset: reset, familyId: item.fam });
+          pushRow(acctName, item.label, pct, reset, item.fam);
         }
       }
       const provList = Array.isArray(data.providers) ? data.providers : [];
@@ -1385,15 +1399,15 @@
         if (typeof rawPct !== "number" || !Number.isFinite(rawPct)) continue;
         const pct = Math.max(0, Math.min(100, Math.round(rawPct > 0 && rawPct <= 1 ? rawPct * 100 : rawPct)));
         const reset = formatResetLabel((vObj && (vObj.resetTime || vObj.reset_at)) || p.resetTime || p.reset_at);
-        out.push({ label: label, pct: pct, reset: reset, familyId: classifyFamily(label, label, p.id || "") });
+        pushRow("Providers", label, pct, reset, classifyFamily(label, label, p.id || ""));
       }
     }
     if (out.length === 0) {
       return [
-        { label: "Gemini Neon", pct: 100, reset: "5h rolling window", familyId: "gemini" },
-        { label: "Claude Sonnet 5.5", pct: 100, reset: "5h rolling window", familyId: "claude" },
-        { label: "Gemini Helium", pct: 100, reset: "5h rolling window", familyId: "gemini" },
-        { label: "MiniMax", pct: 100, reset: "Active pool", familyId: "minimax" }
+        { group: "Antigravity", label: "Gemini Neon", pct: 100, reset: "5h rolling window", familyId: "gemini" },
+        { group: "Antigravity", label: "Claude Sonnet 5.5", pct: 100, reset: "5h rolling window", familyId: "claude" },
+        { group: "Antigravity", label: "Gemini Helium", pct: 100, reset: "5h rolling window", familyId: "gemini" },
+        { group: "Providers", label: "MiniMax", pct: 100, reset: "Active pool", familyId: "minimax" }
       ];
     }
     return out;
@@ -1402,14 +1416,22 @@
   function renderUsageFlyoutHtml(usageData, opts) {
     const rows = extractUsageRows(usageData);
     let body = "";
+    let lastGroup = null;
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
+      if (r.group && r.group !== lastGroup) {
+        if (lastGroup !== null) {
+          body += '<div class="csg-model-sep h-px bg-border my-1" role="separator" aria-orientation="horizontal"></div>';
+        }
+        body += '<div class="csg-usage-group-head">' + escapeHtml(r.group) + "</div>";
+        lastGroup = r.group;
+      }
       const barCls = r.pct < 15 ? "csg-usage-bar-red" : (r.pct < 35 ? "csg-usage-bar-amber" : "csg-usage-bar-green");
       body +=
         '<div class="csg-usage-row">' +
-        '<div class="csg-usage-row-top">' +
-        '<span class="csg-family-row">' + renderFamilyIconHtml(r.familyId) + '<span class="csg-usage-label">' + escapeHtml(r.label) + "</span></span>" +
-        '<span class="csg-usage-pct">' + r.pct + "%</span>" +
+        '<div class="csg-usage-row-top flex items-center justify-between gap-3">' +
+        '<span class="csg-family-row flex items-center gap-1.5 min-w-0 flex-1">' + renderFamilyIconHtml(r.familyId) + '<span class="csg-usage-label truncate">' + escapeHtml(r.label) + "</span></span>" +
+        ' <span class="csg-usage-pct shrink-0">' + r.pct + "%</span>" +
         "</div>" +
         '<div class="csg-usage-track"><div class="csg-usage-fill ' + barCls + '" data-pct="' + r.pct + '"></div></div>' +
         (r.reset ? '<div class="csg-usage-reset">' + escapeHtml(r.reset) + "</div>" : "") +
@@ -1418,7 +1440,7 @@
     const statusText = opts && opts.refreshing ? "Refreshing..." : (usageData ? "Live quota" : "Pool status");
     return (
       '<div role="menu" data-agy-usage-flyout="1" data-side="right" data-align="start" data-open="" aria-label="Model Usage" ' +
-      'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-usage-flyout min-w-64 max-w-80">' +
+      'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-usage-flyout min-w-64 max-w-80 max-h-[min(360px,calc(100vh-120px))] overflow-y-auto">' +
       '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '">' +
       "<span>Model Usage</span>" +
       '<span class="csg-usage-status">' + escapeHtml(statusText) + "</span>" +
@@ -1900,14 +1922,17 @@
     if (!flyEl || typeof window === "undefined") return;
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 800;
+    const isUsage = flyEl.hasAttribute("data-agy-usage-flyout");
     const rowRect = rowEl && rowEl.getBoundingClientRect
       ? rowEl.getBoundingClientRect()
       : { left: 0, right: 200, top: 80, bottom: 112 };
     const popRect = popEl && popEl.getBoundingClientRect ? popEl.getBoundingClientRect() : rowRect;
-    flyEl.style.maxHeight = "calc(100vh - 96px)";
+    const maxH = isUsage ? Math.min(360, Math.max(180, vh - 120)) : Math.max(180, vh - 96);
+    flyEl.style.maxHeight = isUsage ? "min(360px, calc(100vh - 120px))" : "calc(100vh - 96px)";
+    flyEl.style.overflowY = "auto";
     const flyRect = flyEl.getBoundingClientRect();
-    const flyW = Math.min(vw - 24, Math.max(flyEl.offsetWidth || 0, flyRect.width || 220));
-    const flyH = Math.min(vh - 96, Math.max(flyEl.offsetHeight || 0, flyRect.height || 180));
+    const flyW = Math.min(vw - 24, Math.max(flyEl.offsetWidth || 0, flyRect.width || (isUsage ? 272 : 220)));
+    const flyH = Math.min(maxH, Math.max(flyEl.offsetHeight || 0, flyRect.height || 180));
     let left = popRect.right - 2;
     let side = "right";
     if (left + flyW > vw - 12) {
@@ -1919,7 +1944,18 @@
         left = Math.max(12, vw - flyW - 12);
       }
     }
-    const top = Math.max(12, Math.min(rowRect.top - 5, vh - flyH - 12));
+    let maxBottom = vh - 12;
+    if (isUsage) {
+      const composerBox = typeof document !== "undefined" ? document.getElementById("agent-input-box") : null;
+      const composerTop = composerBox && composerBox.getBoundingClientRect ? composerBox.getBoundingClientRect().top : 0;
+      if (composerTop > 160) {
+        maxBottom = Math.min(maxBottom, composerTop - 8);
+      } else if (popRect.bottom > 160) {
+        maxBottom = Math.min(maxBottom, popRect.bottom);
+      }
+    }
+    const desiredTop = isUsage ? (popRect.bottom - flyH) : (rowRect.top - 5);
+    const top = Math.max(12, Math.min(desiredTop, maxBottom - flyH));
     flyEl.setAttribute("data-side", side);
     flyEl.style.position = "fixed";
     flyEl.style.left = Math.round(left) + "px";

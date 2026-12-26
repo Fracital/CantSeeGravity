@@ -638,5 +638,9 @@ delete globalThis.window.__CSG_SSR_STATE__;
 const pdSrc = fs.readFileSync(path.join(__dirname, "../accounts/profile_dropdown.js"), "utf8");
 assert.ok(pdSrc.includes('apiBase + "/api/usage", "https://cantseegravity.env.int.eli.gift/api/usage", "/api/usage"'), "profile_dropdown.js must try env /api/usage before 404 origin /api/usage");
 assert.ok(pdSrc.includes('csg:usage-render-request'), "profile_dropdown.js must handle csg:usage-render-request");
+assert.ok(pdSrc.includes('__CSG_USAGE_CACHE__') && pdSrc.includes('csg:usage-updated'), "profile_dropdown.js must publish shared usage cache + event");
+const ovW68Src = fs.readFileSync(path.join(__dirname, "overview_panel.js"), "utf8");
+assert.ok(ovW68Src.includes('(url, init) => fetch(url, init)'), "overview_panel.js must wrap global fetch to avoid detached Illegal invocation");
+assert.ok(ovW68Src.includes('window.addEventListener("csg:usage-updated", onUsageUpdated)'), "overview_panel.js must sync right-sidebar usage host on csg:usage-updated");
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok wave56=ok wave57b=ok wave60=ok wave61d=ok wave62=ok wave66=ok");
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok wave56=ok wave57b=ok wave60=ok wave61d=ok wave62=ok wave66=ok wave68=ok");

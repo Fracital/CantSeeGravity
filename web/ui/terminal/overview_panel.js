@@ -827,7 +827,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
 
   const fetchImpl = typeof options.fetchFn === "function"
     ? options.fetchFn
-    : (typeof fetch === "function" ? fetch : null);
+    : (typeof fetch === "function" ? (url, init) => fetch(url, init) : null);
   let refreshTimer = null;
   let convEpoch = 0;
   let overviewAbort = null;
@@ -841,8 +841,37 @@ export function mountOverviewPanel(containerEl, options = {}) {
     }
   };
 
+  const readSharedUsageCache = () => {
+    try {
+      const shared = typeof window !== "undefined" ? window.__CSG_USAGE_CACHE__ : null;
+      if (shared && shared.data && typeof shared.data === "object") {
+        if (!cachedOverviewUsageData || (Number(shared.at) || 0) > cachedOverviewUsageAt) {
+          cachedOverviewUsageData = shared.data;
+          cachedOverviewUsageAt = Number(shared.at) || Date.now();
+        }
+      }
+    } catch {}
+    return cachedOverviewUsageData;
+  };
+
+  const writeSharedUsageCache = (data) => {
+    if (!data || typeof data !== "object") return;
+    const now = Date.now();
+    cachedOverviewUsageData = data;
+    cachedOverviewUsageAt = now;
+    try {
+      if (typeof window !== "undefined") {
+        window.__CSG_USAGE_CACHE__ = { data, at: now };
+        if (typeof window.dispatchEvent === "function") {
+          window.dispatchEvent(new CustomEvent("csg:usage-updated", { detail: data }));
+        }
+      }
+    } catch {}
+  };
+
   const fetchUsageData = async (forceRefresh = false) => {
     const now = Date.now();
+    readSharedUsageCache();
     if (!forceRefresh && cachedOverviewUsageData && (now - cachedOverviewUsageAt) < 15000) {
       return cachedOverviewUsageData;
     }
@@ -850,24 +879,18 @@ export function mountOverviewPanel(containerEl, options = {}) {
       return inFlightOverviewUsage;
     }
     const run = (async () => {
-      const panelApi = typeof window !== "undefined" ? window.CSGUsagePanel : null;
-      if (panelApi && typeof panelApi.fetchUsage === "function") {
-        try {
-          const d = await panelApi.fetchUsage(forceRefresh);
-          if (d && typeof d === "object") {
-            cachedOverviewUsageData = d;
-            cachedOverviewUsageAt = Date.now();
-            return d;
-          }
-        } catch {}
-      }
       if (!fetchImpl) return cachedOverviewUsageData;
-      const urls = [`${remoteBase}/api/usage`, "/api/usage"];
+      const base = String(remoteBase || "https://cantseegravity.env.int.eli.gift").replace(/\/+$/, "");
+      const urls = Array.from(new Set([
+        `${base}/api/usage`,
+        "https://cantseegravity.env.int.eli.gift/api/usage",
+        "/api/usage"
+      ]));
       for (const u of urls) {
         let timer = null;
         try {
           const ctrl = typeof AbortController === "function" ? new AbortController() : null;
-          if (ctrl) timer = setTimeout(() => { try { ctrl.abort(); } catch {} }, 6000);
+          if (ctrl) timer = setTimeout(() => { try { ctrl.abort(); } catch {} }, 5000);
           const opts = ctrl
             ? { credentials: "include", cache: "no-store", signal: ctrl.signal }
             : { credentials: "include", cache: "no-store" };
@@ -876,8 +899,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
           if (!res || !res.ok) continue;
           const json = await res.json().catch(() => null);
           if (json && typeof json === "object" && (json.ok || Array.isArray(json.antigravity) || Array.isArray(json.providers) || Array.isArray(json.quotas))) {
-            cachedOverviewUsageData = json;
-            cachedOverviewUsageAt = Date.now();
+            writeSharedUsageCache(json);
             return json;
           }
         } catch {
@@ -894,37 +916,47 @@ export function mountOverviewPanel(containerEl, options = {}) {
     }
   };
 
+  const paintUsageHost = (data) => {
+    const liveHost = containerEl.querySelector?.('[data-agy-usage-host="right-sidebar"]');
+    if (!liveHost) return;
+    const panelApi = typeof window !== "undefined" ? window.CSGUsagePanel : null;
+    if (panelApi && typeof panelApi.renderMatrix === "function" && data) {
+      try {
+        panelApi.renderMatrix(liveHost, data);
+        if (liveHost.querySelector?.(".agy-usage-matrix")) return;
+      } catch {}
+    }
+    liveHost.innerHTML = renderUsageMatrixFallbackHtml(data);
+  };
+
   const renderUsageInsideOverview = (forceRefresh = false) => {
     const usageHost = containerEl.querySelector?.('[data-agy-usage-host="right-sidebar"]');
     if (!usageHost) return;
-    const paintHost = (data) => {
-      const liveHost = containerEl.querySelector?.('[data-agy-usage-host="right-sidebar"]') || usageHost;
-      if (!liveHost) return;
-      const panelApi = typeof window !== "undefined" ? window.CSGUsagePanel : null;
-      if (panelApi && typeof panelApi.renderMatrix === "function" && data) {
-        panelApi.renderMatrix(liveHost, data);
-      } else {
-        liveHost.innerHTML = renderUsageMatrixFallbackHtml(data);
-      }
-    };
+    readSharedUsageCache();
     if (cachedOverviewUsageData && !forceRefresh) {
-      paintHost(cachedOverviewUsageData);
+      paintUsageHost(cachedOverviewUsageData);
     }
     if (options.fetchLive === false) return;
-    fetchUsageData(forceRefresh).then((data) => {
-      if (destroyed) return;
-      paintHost(data);
-      if (data && typeof window !== "undefined" && !window.CSGUsagePanel && typeof location !== "undefined" && /^https?:/.test(location.protocol || "")) {
-        import("/ui/accounts/usage_modal.js")
-          .then(() => {
-            if (!destroyed && window.CSGUsagePanel && typeof window.CSGUsagePanel.renderMatrix === "function") {
-              const liveHost = containerEl.querySelector?.('[data-agy-usage-host="right-sidebar"]');
-              if (liveHost) window.CSGUsagePanel.renderMatrix(liveHost, data);
-            }
-          })
-          .catch(() => {});
-      }
-    });
+    fetchUsageData(forceRefresh)
+      .then((data) => {
+        if (destroyed) return;
+        paintUsageHost(data);
+        if (data && typeof window !== "undefined" && !window.CSGUsagePanel && typeof location !== "undefined" && /^https?:/.test(location.protocol || "")) {
+          import("/ui/accounts/usage_modal.js")
+            .then(() => {
+              if (!destroyed && window.CSGUsagePanel && typeof window.CSGUsagePanel.renderMatrix === "function") {
+                const liveHost = containerEl.querySelector?.('[data-agy-usage-host="right-sidebar"]');
+                if (liveHost) {
+                  try { window.CSGUsagePanel.renderMatrix(liveHost, data); } catch {}
+                }
+              }
+            })
+            .catch(() => {});
+        }
+      })
+      .catch(() => {
+        if (!destroyed) paintUsageHost(cachedOverviewUsageData);
+      });
   };
 
   const setOpen = (next, { fromSync = false } = {}) => {
@@ -1317,6 +1349,14 @@ export function mountOverviewPanel(containerEl, options = {}) {
     }
   };
 
+  const onUsageUpdated = (ev) => {
+    const data = ev?.detail;
+    if (destroyed || !data || typeof data !== "object") return;
+    cachedOverviewUsageData = data;
+    cachedOverviewUsageAt = Date.now();
+    paintUsageHost(data);
+  };
+
   paint();
   syncExternalToggles();
   fetchOverview();
@@ -1328,6 +1368,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
   }
   if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
     window.addEventListener("csg:thread-snapshot", onThreadSnapshot);
+    window.addEventListener("csg:usage-updated", onUsageUpdated);
   }
 
   const handle = {
@@ -1370,6 +1411,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
       }
       if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
         window.removeEventListener("csg:thread-snapshot", onThreadSnapshot);
+        window.removeEventListener("csg:usage-updated", onUsageUpdated);
       }
     }
   };

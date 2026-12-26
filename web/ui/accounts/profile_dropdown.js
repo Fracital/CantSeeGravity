@@ -206,6 +206,10 @@
           if (json && typeof json === "object" && (json.ok || Array.isArray(json.antigravity) || Array.isArray(json.providers) || Array.isArray(json.quotas))) {
             cachedUsageData = json;
             cachedUsageAt = Date.now();
+            try {
+              window.__CSG_USAGE_CACHE__ = { data: json, at: cachedUsageAt };
+              window.dispatchEvent(new CustomEvent("csg:usage-updated", { detail: json }));
+            } catch (_e) {}
             return json;
           }
         } catch (_e) {

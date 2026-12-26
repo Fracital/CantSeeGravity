@@ -257,4 +257,19 @@ const fallbackUsageHtml = api.renderUsageFlyoutHtml(null);
 assert.ok(fallbackUsageHtml.includes("Gemini Neon") && !fallbackUsageHtml.includes("Loading usage"),
   "Usage flyout fallback must never be empty or stuck on Loading usage");
 
-console.log("[PASS] test_modelpop.mjs (11 providers, 16 families, 10 verbatim UI glyphs, 1:1 AG live rows, full-color icons, View Usage flyout, /api/providers hydration, all 26 checklist anchors verified)");
+/* 11. Verify Wave 68 grouped multi-account usage headers, label/pct flex gap, and height clamp */
+const multiAcctUsage = api.renderUsageFlyoutHtml({
+  antigravity: [
+    { label: "Primary Account", brand: "Gemini", g_5h: 1.0, g_wk: 0.73, c_5h: 0.9 },
+    { label: "Secondary Account", brand: "Gemini", g_5h: 0.55, c_5h: 0.4 }
+  ],
+  providers: [
+    { id: "minimax", label: "MiniMax", h5: 0.88 }
+  ]
+});
+assert.ok(multiAcctUsage.includes("Primary Account") && multiAcctUsage.includes("Secondary Account") && multiAcctUsage.includes("Providers"),
+  "Usage flyout must group repeated Gemini/Claude rows under clear account/provider headers");
+assert.ok(multiAcctUsage.includes("justify-between gap-3"), "Usage row header must separate label and percentage cleanly");
+assert.ok(multiAcctUsage.includes("max-h-[min(360px,calc(100vh-120px))]"), "Usage flyout must clamp height and scroll");
+
+console.log("[PASS] test_modelpop.mjs (11 providers, 16 families, 10 verbatim UI glyphs, 1:1 AG live rows, full-color icons, grouped View Usage flyout, /api/providers hydration, all 26 checklist anchors verified)");

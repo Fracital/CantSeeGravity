@@ -977,6 +977,19 @@ function startThreads2DFallback(canvas) {
     windowVisible = !document.hidden;
     if (windowVisible) schedule();
   });
+  window.CSGWallpaper = Object.freeze({
+    getWallpaper: () => resolveActiveWallpaperId(),
+    setWallpaper: (id) => {
+      if (id) document.documentElement.setAttribute("data-agy-wallpaper", String(id));
+      schedule();
+    },
+    setPauseOnBlur: () => {
+      schedule();
+    },
+    syncPalette: () => {
+      schedule();
+    },
+  });
   draw(startMs);
 }
 
@@ -3617,6 +3630,46 @@ function setupShellDropdownsAndProjects() {
   };
 
   /* Zero-flash in-place SSR thread hydration (#3106): attach listeners directly to byte-1 SSR DOM */
+  const toggleSsrCollapsibleBtn = (toggleBtn) => {
+    if (!toggleBtn) return;
+    const next = toggleBtn.getAttribute("aria-expanded") !== "true";
+    toggleBtn.setAttribute("aria-expanded", next ? "true" : "false");
+    toggleBtn.setAttribute("data-state", next ? "open" : "closed");
+    const body = toggleBtn.nextElementSibling;
+    if (body && body.classList.contains("csg-collapsible-body")) {
+      if (next) {
+        body.hidden = false;
+        body.setAttribute("data-open", "true");
+        body.setAttribute("aria-hidden", "false");
+        if (typeof body.scrollIntoView === "function") {
+          window.requestAnimationFrame(() => {
+            try { body.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (_) {}
+          });
+        }
+      } else {
+        body.setAttribute("data-open", "false");
+        body.setAttribute("aria-hidden", "true");
+        window.setTimeout(() => {
+          if (body.getAttribute("data-open") === "false") body.hidden = true;
+        }, 200);
+      }
+    }
+    const chev = toggleBtn.querySelector("svg");
+    if (chev) chev.style.transform = next ? "rotate(90deg)" : "";
+  };
+
+  if (document.documentElement.dataset.csgSsrCollapsibleDelegated !== "1") {
+    document.documentElement.dataset.csgSsrCollapsibleDelegated = "1";
+    document.addEventListener("click", (ev) => {
+      const target = ev.target && ev.target.nodeType === 1 ? ev.target : null;
+      if (!target) return;
+      const btn = target.closest('button[data-ssr-collapsible-btn="1"]');
+      if (!btn || btn.dataset.csgToggleBound === "1" || btn.closest('[data-csg-ssr-hydrated="1"]')) return;
+      ev.preventDefault();
+      toggleSsrCollapsibleBtn(btn);
+    });
+  }
+
   const hydrateSsrThreadInPlace = (chatSlot, thread, cid) => {
     if (!thread) return;
     if (thread.dataset.csgSsrHydrated !== "1") {
@@ -3651,26 +3704,9 @@ function setupShellDropdownsAndProjects() {
           }
           return;
         }
-        const toggleBtn = target.closest(`button[aria-expanded][${tid}="worked-for-collapsible"], button[aria-expanded][${tid}="tool-group-collapsible"], button.csg-collapsible-trigger[aria-expanded], [data-ssr-collapsible="1"] > button[aria-expanded]`);
+        const toggleBtn = target.closest(`button[data-ssr-collapsible-btn="1"], button[aria-expanded][${tid}="worked-for-collapsible"], button[aria-expanded][${tid}="tool-group-collapsible"], button.csg-collapsible-trigger[aria-expanded], [data-ssr-collapsible="1"] > button[aria-expanded]`);
         if (toggleBtn && !toggleBtn.dataset.csgToggleBound) {
-          const next = toggleBtn.getAttribute("aria-expanded") !== "true";
-          toggleBtn.setAttribute("aria-expanded", next ? "true" : "false");
-          const body = toggleBtn.nextElementSibling;
-          if (body && body.classList.contains("csg-collapsible-body")) {
-            if (next) {
-              body.hidden = false;
-              window.requestAnimationFrame(() => {
-                window.requestAnimationFrame(() => { body.setAttribute("data-open", "true"); });
-              });
-            } else {
-              body.setAttribute("data-open", "false");
-              window.setTimeout(() => {
-                if (body.getAttribute("data-open") === "false") body.hidden = true;
-              }, 200);
-            }
-          }
-          const chev = toggleBtn.querySelector("svg");
-          if (chev) chev.style.transform = next ? "rotate(90deg)" : "";
+          toggleSsrCollapsibleBtn(toggleBtn);
         }
       });
     }
@@ -4536,15 +4572,67 @@ function setupShellDropdownsAndProjects() {
     }
     activeBottomLockCleanup = null;
   };
+  const ensureScrollToBottomPill = (chatSlot) => {
+    if (!chatSlot) return null;
+    const dt = "data-test" + "id";
+    let pill = document.querySelector(".agy-scroll-bottom") || document.querySelector(`[${dt}="scroll-to-bottom-button"]`);
+    const composerOuter = document.getElementById("antigravity.agentSidePanelInputBox") || document.getElementById("csg-slot-composer");
+    if (!pill && composerOuter) {
+      pill = document.createElement("button");
+      pill.type = "button";
+      pill.setAttribute(dt, "scroll-to-bottom-button");
+      pill.setAttribute("aria-label", "Scroll to bottom");
+      pill.className = "agy-scroll-bottom agy-button agy-button-icon-md inline-flex items-center justify-center h-8 w-8 rounded-full border border-border bg-card/90 text-foreground shadow-md backdrop-blur-md hover:bg-secondary cursor-pointer transition-opacity opacity-0 pointer-events-none";
+      pill.style.transform = "translateX(-50%)";
+      pill.innerHTML = `<svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-200 240-440l56-56 184 183 184-183 56 56-240 240Zm0-240L240-680l56-56 184 183 184-183 56 56-240 240Z"/></svg>`;
+      pill.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        chatSlot.scrollTo({ top: chatSlot.scrollHeight, behavior: "smooth" });
+      });
+      composerOuter.appendChild(pill);
+    } else if (pill && composerOuter && pill.parentElement !== composerOuter) {
+      composerOuter.appendChild(pill);
+    }
+    if (pill) {
+      if (activeSyncAtBottomFn) {
+        chatSlot.removeEventListener("scroll", activeSyncAtBottomFn);
+        activeSyncAtBottomFn = null;
+      }
+      const syncAtBottom = () => {
+        const sh = chatSlot.scrollHeight || 0;
+        const ch = chatSlot.clientHeight || 0;
+        const st = chatSlot.scrollTop || 0;
+        const dist = Math.max(0, sh - ch - st);
+        const atBottom = sh <= ch + 48 || dist <= 48;
+        pill.setAttribute("data-at-bottom", atBottom ? "1" : "0");
+        pill.classList.toggle("opacity-0", atBottom);
+        pill.classList.toggle("pointer-events-none", atBottom);
+        pill.setAttribute("aria-hidden", atBottom ? "true" : "false");
+        pill.tabIndex = atBottom ? -1 : 0;
+      };
+      activeSyncAtBottomFn = syncAtBottom;
+      chatSlot.addEventListener("scroll", syncAtBottom, { passive: true });
+      syncAtBottom();
+    }
+    return pill;
+  };
+
   const pinChatToBottom = (chatSlot, thread, settleMs = 2500) => {
     cancelBottomLock();
     if (!chatSlot || !thread) return;
+    let snapping = false;
     const snap = () => {
+      snapping = true;
       chatSlot.scrollTop = chatSlot.scrollHeight;
+      snapping = false;
       const pill = document.querySelector(".agy-scroll-bottom");
       if (pill) {
         const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
-        pill.setAttribute("data-at-bottom", dist <= 24 ? "1" : "0");
+        const atBottom = dist <= 48;
+        pill.setAttribute("data-at-bottom", atBottom ? "1" : "0");
+        pill.classList.toggle("opacity-0", atBottom);
+        pill.classList.toggle("pointer-events-none", atBottom);
       }
     };
     snap();
@@ -4555,6 +4643,7 @@ function setupShellDropdownsAndProjects() {
       chatSlot.removeEventListener("wheel", onUserInteract);
       chatSlot.removeEventListener("touchstart", onUserInteract);
       chatSlot.removeEventListener("pointerdown", onUserInteract);
+      chatSlot.removeEventListener("scroll", onProgrammaticScrollUp);
       chatSlot.removeEventListener("load", onMediaLoad, true);
       window.removeEventListener("load", onMediaLoad);
       if (ro) { try { ro.disconnect(); } catch (_) {} }
@@ -4564,12 +4653,18 @@ function setupShellDropdownsAndProjects() {
       if (ev.type === "wheel" && ev.deltaY >= 0) return;
       stop();
     };
+    const onProgrammaticScrollUp = () => {
+      if (snapping || cancelled) return;
+      const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
+      if (dist > 120) stop();
+    };
     const onMediaLoad = () => {
       if (!cancelled) snap();
     };
     chatSlot.addEventListener("wheel", onUserInteract, { passive: true });
     chatSlot.addEventListener("touchstart", onUserInteract, { passive: true });
     chatSlot.addEventListener("pointerdown", onUserInteract, { passive: true });
+    chatSlot.addEventListener("scroll", onProgrammaticScrollUp, { passive: true });
     chatSlot.addEventListener("load", onMediaLoad, true);
     window.addEventListener("load", onMediaLoad, { once: true });
     let ro = null;
@@ -4819,25 +4914,8 @@ function setupShellDropdownsAndProjects() {
           return { hasMore: nextHasMore && nodes.length > 0 };
         },
       });
-      /* Relocate scroll-to-bottom button above composer and keep strictly hidden within 24px of bottom (#2440 item 1) */
-      const pill = document.querySelector(".agy-scroll-bottom");
-      const composerOuter = document.getElementById("antigravity.agentSidePanelInputBox");
-      if (pill && composerOuter && pill.parentElement !== composerOuter) {
-        composerOuter.appendChild(pill);
-      }
-      if (pill) {
-        if (activeSyncAtBottomFn) {
-          chatSlot.removeEventListener("scroll", activeSyncAtBottomFn);
-          activeSyncAtBottomFn = null;
-        }
-        const syncAtBottom = () => {
-          const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
-          pill.setAttribute("data-at-bottom", dist <= 24 ? "1" : "0");
-        };
-        activeSyncAtBottomFn = syncAtBottom;
-        chatSlot.addEventListener("scroll", syncAtBottom, { passive: true });
-        syncAtBottom();
-      }
+      /* Relocate scroll-to-bottom button above composer and keep strictly hidden within 48px of bottom (#2440, #3340) */
+      ensureScrollToBottomPill(chatSlot);
     };
 
     /* Zero-CLS instant 0ms paint from CSGChatStore (or fallback LRU cache) via single DocumentFragment (#1993, #2012, #2051, #2084) */
@@ -6530,6 +6608,7 @@ function setupShellDropdownsAndProjects() {
         if (hasSsrPreRendered) {
           /* Wave 61 (#3106): zero-flash in-place SSR hydration, NEVER wipe or replaceChildren() */
           hydrateSsrThreadInPlace(chatSlot, ssrThread, ssrCid);
+          ensureScrollToBottomPill(chatSlot);
           observeChatScrollbarCompensation();
           if (typeof window.requestAnimationFrame === "function") {
             window.requestAnimationFrame(syncChatScrollbarCompensation);

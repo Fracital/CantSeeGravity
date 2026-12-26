@@ -687,8 +687,11 @@ svg.agy-model-logo {
 }
 
 .csg-usage-flyout {
-  min-width: 248px;
+  min-width: 256px;
   max-width: min(320px, calc(100vw - 24px));
+  max-height: min(360px, calc(100vh - 120px)) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
 }
 
 .csg-usage-status {
@@ -704,6 +707,16 @@ svg.agy-model-logo {
   padding: 4px 8px 6px 8px;
 }
 
+.csg-usage-group-head {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  letter-spacing: 0.02em;
+  color: var(--muted-foreground, #87888f);
+  padding: 2px 0 0 0;
+  user-select: none;
+}
+
 .csg-usage-row {
   display: flex;
   flex-direction: column;
@@ -714,9 +727,17 @@ svg.agy-model-logo {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   font-size: 12px;
   line-height: 16px;
+}
+
+.csg-usage-row-top .csg-family-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .csg-usage-label {
@@ -728,17 +749,20 @@ svg.agy-model-logo {
 }
 
 .csg-usage-pct {
+  margin-left: auto;
+  padding-left: 12px;
   font-variant-numeric: tabular-nums;
   font-size: 11px;
+  font-weight: 500;
   color: var(--secondary-foreground, #bcbdc6);
   flex-shrink: 0;
 }
 
 .csg-usage-track {
   width: 100%;
-  height: 4px;
+  height: 5px;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
 }
 
