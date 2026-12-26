@@ -226,19 +226,7 @@ export function anonymousSsrState() {
 }
 
 export function formatRelativeAge(raw) {
-  if (!raw) return "";
-  let ms = 0;
-  if (typeof raw === "number") {
-    ms = raw < 1e12 ? raw * 1000 : raw;
-  } else {
-    const num = Number(raw);
-    if (Number.isFinite(num) && num > 1e8) {
-      ms = num < 1e12 ? num * 1000 : num;
-    } else {
-      const parsed = Date.parse(String(raw));
-      if (!Number.isNaN(parsed)) ms = parsed;
-    }
-  }
+  const ms = parseTimestampMs(raw);
   if (!ms) return "";
   const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
   if (diffSec < 60) return "now";
@@ -323,7 +311,8 @@ function parseTimestampMs(raw) {
   if (Number.isFinite(num) && num > 1e8) {
     return num < 1e12 ? num * 1000 : num;
   }
-  const parsed = Date.parse(String(raw));
+  const normalized = String(raw).trim().replace(" ", "T").replace(/(\.\d{3})\d+/, "$1");
+  const parsed = Date.parse(normalized);
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 

@@ -3413,6 +3413,8 @@ export class CsgChatBarSwitchersController {
 
   handleStopIfStreaming(sendBtn, ev) {
     const isRunning = sendBtn.dataset.streaming === "true"
+      || sendBtn.dataset.running === "true"
+      || sendBtn.classList.contains("is-running")
       || sendBtn.getAttribute("aria-label") === "Stop"
       || Boolean(window.csgComposerPalette && window.csgComposerPalette.streaming);
     if (!isRunning) return false;
@@ -3431,6 +3433,8 @@ export class CsgChatBarSwitchersController {
       }).catch(() => {});
     }
     sendBtn.dataset.streaming = "false";
+    sendBtn.dataset.running = "false";
+    sendBtn.classList.remove("is-running");
     sendBtn.setAttribute("aria-label", "Send message");
     return true;
   }
@@ -3551,10 +3555,12 @@ export class CsgChatBarSwitchersController {
     st.dataset.csgComposerParity = "1";
     st.textContent = [
       `#agent-input-box, #agent-input-box [${t}="input-box-bottom-toolbar"], #agent-input-box [${t}="model-selector-trigger"], #agent-input-box [${t}="model-selector-trigger-label"], #agent-input-box [${t}="permissions-selector-trigger"], [${t}="holiday-snow-overlay"], [${t}="holiday-frost-overlay"], [${t}="holiday-snow-ridge-hit"] { font-weight: 350; }`,
-      `#agent-input-box [${t}="add-context-button"] { background-color: transparent !important; color: var(--foreground, rgb(251, 243, 228)); font-size: 14px; line-height: 20px; font-weight: 350; }`,
-      `#agent-input-box [${t}="add-context-button"]:hover { background-color: var(--secondary, rgba(255, 255, 255, 0.08)) !important; }`,
+      `#agent-input-box [${t}="add-context-button"] { background-color: var(--primary, #e23a3a) !important; color: #ffffff !important; border-radius: 9999px; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; padding: 6px; font-size: 14px; line-height: 20px; font-weight: 350; }`,
+      `#agent-input-box [${t}="add-context-button"]:hover { background-color: var(--primary, #e23a3a) !important; color: #ffffff !important; opacity: 0.92; }`,
       `#agent-input-box [${t}="send-button"] { font-size: 14px; line-height: 20px; font-weight: 350; }`,
-      `#agent-input-box [${t}="send-button"][data-empty="1"], #agent-input-box [${t}="send-button"]:disabled { background-color: color(srgb 0.461373 0.201569 0.182157) !important; opacity: 1; }`,
+      `#agent-input-box [${t}="send-button"][data-empty="1"]:not(.is-running):not([data-running="true"]):not([data-streaming="true"]), #agent-input-box [${t}="send-button"]:disabled:not(.is-running):not([data-running="true"]):not([data-streaming="true"]) { background-color: color(srgb 0.461373 0.201569 0.182157) !important; opacity: 1; }`,
+      `#agent-input-box [${t}="send-button"].is-running, #agent-input-box [${t}="send-button"][data-running="true"], #agent-input-box [${t}="send-button"][data-streaming="true"] { background-color: var(--primary, var(--accent, #e23a3a)) !important; color: #ffffff !important; opacity: 1 !important; cursor: pointer !important; border-radius: 9999px; }`,
+      `#agent-input-box [${t}="send-button"].is-running:hover, #agent-input-box [${t}="send-button"][data-running="true"]:hover, #agent-input-box [${t}="send-button"][data-streaming="true"]:hover { opacity: 0.92 !important; }`,
       `[${t}="project-selector-trigger"] { font-size: 14px; line-height: 20px; }`,
       `button[${t}="holiday-frost-dismiss-button"] > svg { color: var(--muted-foreground, rgb(203, 201, 187)); width: 12px; height: 12px; font-size: 14px; line-height: 20px; font-weight: 350; }`,
       `button[${t}="holiday-hat-close-button"] { font-weight: 450; }`,

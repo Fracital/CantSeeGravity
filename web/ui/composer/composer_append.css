@@ -241,20 +241,39 @@ body {
   color: #ffffff;
 }
 
-#csg-composer-send-btn[data-ready="true"] {
-  background-color: var(--agy-theme-accent, var(--accent, #e23a3a));
+#csg-composer-send-btn[data-ready="true"],
+#csg-composer-send-btn.is-running,
+#csg-composer-send-btn[data-running="true"],
+#csg-composer-send-btn[data-streaming="true"],
+.agy-send-button.is-running,
+.agy-send-button[data-running="true"],
+.agy-send-button[data-streaming="true"] {
+  background-color: var(--primary, var(--agy-theme-accent, var(--accent, #e23a3a)));
   color: var(--agy-theme-accent-fg, #ffffff);
   opacity: 1;
+  border-radius: 9999px;
   box-shadow: none !important;
   cursor: pointer;
 }
 
-#csg-composer-send-btn[data-ready="true"]:hover {
+#csg-composer-send-btn[data-ready="true"]:hover,
+#csg-composer-send-btn.is-running:hover,
+#csg-composer-send-btn[data-running="true"]:hover,
+#csg-composer-send-btn[data-streaming="true"]:hover,
+.agy-send-button.is-running:hover,
+.agy-send-button[data-running="true"]:hover,
+.agy-send-button[data-streaming="true"]:hover {
   box-shadow: none !important;
   opacity: 0.92;
 }
 
-#csg-composer-send-btn[data-ready="true"] svg {
+#csg-composer-send-btn[data-ready="true"] svg,
+#csg-composer-send-btn.is-running svg,
+#csg-composer-send-btn[data-running="true"] svg,
+#csg-composer-send-btn[data-streaming="true"] svg,
+.agy-send-button.is-running svg,
+.agy-send-button[data-running="true"] svg,
+.agy-send-button[data-streaming="true"] svg {
   color: #ffffff;
 }
 
@@ -269,7 +288,7 @@ body {
   background-color: var(--secondary);
 }
 
-/* Add Context (+) button matching live_rip/composer.json verbatim (transparent bg, secondary-foreground glyph, hover:bg-secondary) */
+/* Red circular Add Context (+) button matching Christmas Antigravity */
 #csg-composer-plus-btn {
   display: inline-flex;
   align-items: center;
@@ -277,16 +296,17 @@ body {
   width: 28px;
   height: 28px;
   padding: 6px;
-  background-color: transparent;
-  color: var(--secondary-foreground, #bcbdc6);
+  background-color: var(--primary, #e23a3a);
+  color: #ffffff;
   border: 0;
   border-radius: 9999px;
   box-shadow: none !important;
 }
 
 #csg-composer-plus-btn:hover {
-  background-color: var(--secondary, rgba(255, 255, 255, 0.08));
-  color: var(--foreground, #ffffff);
+  background-color: var(--primary, #e23a3a);
+  color: #ffffff;
+  opacity: 0.92;
   box-shadow: none !important;
 }
 

@@ -3146,6 +3146,34 @@ function setupShellDropdownsAndProjects() {
   let lastOverviewReconcileAt = 0;
   let statusEpoch = 0;
 
+  const syncSendButtonRunningState = (running) => {
+    const sendBtn = document.getElementById("csg-shell-send") || document.querySelector('[data-testid="send-button"]');
+    if (!sendBtn) return;
+    const isRun = Boolean(running);
+    if (isRun) {
+      sendBtn.setAttribute("data-running", "true");
+      sendBtn.classList.add("is-running");
+      sendBtn.setAttribute("aria-label", "Stop");
+      sendBtn.removeAttribute("data-empty");
+      if (sendBtn.dataset.csgStopIcon !== "1") {
+        sendBtn.dataset.csgStopIcon = "1";
+        sendBtn.innerHTML =
+          '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M240-240v-480h480v480H240Z"></path></svg>';
+      }
+    } else {
+      sendBtn.removeAttribute("data-running");
+      sendBtn.classList.remove("is-running");
+      sendBtn.setAttribute("aria-label", "Send message");
+      if (sendBtn.dataset.csgStopIcon === "1") {
+        sendBtn.dataset.csgStopIcon = "0";
+        sendBtn.innerHTML = '<svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-84" /></svg>';
+      }
+      const promptEl = document.getElementById("csg-shell-prompt");
+      const hasText = Boolean(promptEl && String(promptEl.value ?? promptEl.textContent ?? "").trim());
+      if (!hasText) sendBtn.setAttribute("data-empty", "1");
+    }
+  };
+
   const resetActiveStatusState = () => {
     statusEpoch++;
     stopStatusTick();
@@ -3158,6 +3186,7 @@ function setupShellDropdownsAndProjects() {
     activeIdleMisses = 0;
     activeCoordRunning = false;
     lastOverviewReconcileAt = 0;
+    syncSendButtonRunningState(false);
   };
   window.addEventListener("csg:new-conversation", () => resetActiveStatusState());
 
@@ -3214,6 +3243,7 @@ function setupShellDropdownsAndProjects() {
       String(status || "").toLowerCase() === "running" ||
       String(status || "").toLowerCase() === "streaming";
     activeCoordRunning = running;
+    syncSendButtonRunningState(running);
     if (opts && opts.subagentsRunning != null) {
       activeSubagentsRunning = Math.max(0, Number(opts.subagentsRunning) || 0);
     }
@@ -3253,13 +3283,14 @@ function setupShellDropdownsAndProjects() {
       const row = document.createElement("div");
       row.setAttribute("data-csg-live-status", "1");
       row.setAttribute("data-csg-working-glimmer", "1");
-      row.className = "flex items-center gap-1.5 px-2 py-0.5 text-sm leading-5 font-normal text-muted-foreground select-none";
+      row.className = "flex items-center text-muted-foreground select-none";
+      row.style.cssText = "font-size: 14px; font-weight: 350; line-height: 20px; padding: 4px 8px; gap: 6px;";
       row.innerHTML =
-        `<span class="animate-shimmer-text text-muted-foreground text-sm leading-5 font-normal">` +
+        `<span class="animate-shimmer-text text-muted-foreground" style="font-size:14px;font-weight:350;line-height:20px;">` +
         `<span class="shimmer-text-mask"><span class="shimmer-text-track">` +
         `<span class="shimmer-text-content">${escapeChatHtml(labelText)}</span>` +
         `</span></span></span>` +
-        `<span data-csg-status-elapsed="1" class="text-xs tabular-nums text-muted-foreground/75">${escapeChatHtml(formatStatusElapsed(activeStatusStartedAt))}</span>` +
+        `<span data-csg-status-elapsed="1" class="tabular-nums text-muted-foreground/75" style="font-size:14px;font-weight:350;line-height:20px;">${escapeChatHtml(formatStatusElapsed(activeStatusStartedAt))}</span>` +
         STATUS_CHEVRON_SVG;
       activeStatusEl = row;
     } else {
@@ -4901,13 +4932,14 @@ function setupShellDropdownsAndProjects() {
     if (!s) return 0;
     const num = Number(s);
     if (Number.isFinite(num) && num > 0) return num < 1e12 ? num * 1000 : num;
-    const parsed = Date.parse(s);
+    const norm = s.replace(" ", "T").replace(/(\.\d{3})\d+/, "$1");
+    const parsed = Date.parse(norm);
     return Number.isFinite(parsed) ? parsed : 0;
   };
 
   const renderPinnedTabs = (tabs) => {
     const strip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs") || document.getElementById("agy-tabstrip-tabs");
-    if (!strip || !Array.isArray(tabs)) return;
+    if (!strip || !Array.isArray(tabs) || tabs.length === 0) return;
     const rawPinned = tabs.filter((t) => {
       if (!t || t.pinned === false) return false;
       const cid = String(t.conversation_id || t.id || "").trim();
@@ -4915,6 +4947,7 @@ function setupShellDropdownsAndProjects() {
       const title = String(t.title || t.name || cid || "").trim();
       return Boolean(cid && title);
     });
+    if (rawPinned.length === 0) return;
     rawPinned.sort((a, b) => {
       const aLx = isLilXanPinnedTab(a) ? 1 : 0;
       const bLx = isLilXanPinnedTab(b) ? 1 : 0;

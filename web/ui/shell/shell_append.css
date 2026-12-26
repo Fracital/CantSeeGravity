@@ -1295,3 +1295,22 @@ button[aria-label^="Agent permissions"] > span {
   overflow: hidden;
   min-height: 0;
 }
+
+/* Wave 50e (#2766): Exact 14px/350/20px live status row & red circular Stop button */
+[data-csg-live-status="1"] {
+  font-size: 14px !important;
+  font-weight: 350 !important;
+  line-height: 20px !important;
+  padding: 4px 8px !important;
+  gap: 6px !important;
+}
+
+#csg-shell-send[data-running="true"],
+button[data-testid="send-button"][data-running="true"],
+button[data-testid="send-button"].is-running {
+  background: var(--primary, #e23a3a) !important;
+  background-color: var(--primary, #e23a3a) !important;
+  color: #ffffff !important;
+  border-radius: 9999px !important;
+  cursor: pointer !important;
+}
