@@ -902,9 +902,12 @@ static void inspect_transcript_live(
 
 			if (!found_focus && !found_user_turn &&
 			    (strstr(ttype, "COMPACT") != NULL || strstr(ttype, "CHECKPOINT") != NULL || strstr(ttype, "SUMMAR") != NULL)) {
-				if (out_focus && focus_cap > 0u) snprintf(out_focus, focus_cap, "Compacting");
-				if (out_status_msg && smsg_cap > 0u) snprintf(out_status_msg, smsg_cap, "Compacting");
-				found_focus = true;
+				bool compact_is_fresh = (step_ms <= 0) || (newest_step_ms <= 0) || ((newest_step_ms - step_ms) <= 30000LL);
+				if (compact_is_fresh) {
+					if (out_focus && focus_cap > 0u) snprintf(out_focus, focus_cap, "Compacting");
+					if (out_status_msg && smsg_cap > 0u) snprintf(out_status_msg, smsg_cap, "Compacting");
+					found_focus = true;
+				}
 			}
 
 			if (!found_focus && !found_user_turn && strstr(line_buf, "\"update_focus\"") != NULL) {

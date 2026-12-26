@@ -427,7 +427,7 @@ function main() {
       `  font-family: '${face.family}';`,
       `  font-style: ${face.style};`,
       `  font-weight: ${face.weight};`,
-      `  font-display: swap;`,
+      `  font-display: block;`,
       `  src: url('${face.url}') format('woff2');`,
       face.unicodeRange ? `  unicode-range: ${face.unicodeRange};` : "",
       `}`,
