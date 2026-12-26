@@ -58,7 +58,8 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function renderTokensHtml(line, lang) {
@@ -119,6 +120,44 @@
     var compact = !!(opts && opts.compact);
     var fileIdx = (opts && opts.fileIndex) || 0;
     var isPrimary = fileIdx === 0 && !compact;
+
+    /* Normalize chat_renderer.js compact TurnDiff shape { path, additions, deletions, hunk } */
+    if (!fileDiff) fileDiff = {};
+    if (!Array.isArray(fileDiff.chunks)) {
+      var hunkStr = String(fileDiff.hunk || '');
+      var normChunks = [];
+      if (hunkStr) {
+        var hunkLines = hunkStr.split('\n');
+        var curBucket = null;
+        for (var hi = 0; hi < hunkLines.length; hi++) {
+          var hl = hunkLines[hi];
+          if (hl.indexOf('@@') === 0 || hl.indexOf('--- ') === 0 || hl.indexOf('+++ ') === 0) continue;
+          var isAdd = hl[0] === '+' && hl.indexOf('+++') !== 0;
+          var isDel = hl[0] === '-' && hl.indexOf('---') !== 0;
+          var content = (isAdd || isDel) ? hl.slice(1) : (hl[0] === ' ' ? hl.slice(1) : hl);
+          if (!curBucket || curBucket.added !== isAdd || curBucket.removed !== isDel) {
+            curBucket = { value: [content], count: 1, added: isAdd, removed: isDel };
+            normChunks.push(curBucket);
+          } else {
+            curBucket.value.push(content);
+            curBucket.count++;
+          }
+        }
+      }
+      var normUri = fileDiff.uri || fileDiff.path || '';
+      fileDiff = {
+        uri: normUri,
+        chunks: normChunks,
+        stats: fileDiff.stats || {
+          additions: Number(fileDiff.additions) || 0,
+          deletions: Number(fileDiff.deletions) || 0
+        },
+        status: fileDiff.status || 'M',
+        language: fileDiff.language || E.detectLanguage(normUri),
+        lineNumberWidth: fileDiff.lineNumberWidth || '3ch',
+        modifiedContent: fileDiff.modifiedContent != null ? fileDiff.modifiedContent : hunkStr
+      };
+    }
 
     var blocks = E.buildDiffBlocks(fileDiff.chunks, renderSideBySide);
     var rows = E.buildVisibleRows(blocks, expansionState, expandAll);
@@ -236,7 +275,7 @@
           ' <span style="font-family:var(--editor-font-family);color:var(--foreground)">' + escHtml(fileDiff.uri) + '</span>' +
         '</button>' +
         '<div' + (isPrimary ? ' id="csg-diff-file-meta-0"' : '') + ' style="display:flex;align-items:center;gap:8px">' +
-          '<span' + (isPrimary ? ' id="diff-line-count" data-testid="diff-line-count"' : '') + ' style="display:inline-flex;gap:4px">' +
+          '<span' + (isPrimary ? ' id="diff-line-count" data-testid="diff-line-count"' : '') + ' class="text-sm flex flex-row gap-1 whitespace-nowrap">' +
             '<span class="csg-stat-add">+' + fileDiff.stats.additions + '</span>' +
             '<span class="csg-stat-del">-' + fileDiff.stats.deletions + '</span>' +
           '</span>' +
@@ -477,7 +516,13 @@
       });
     }
 
+    var lastRenderedTab = null;
+
     function render() {
+      var prevScrollEl = container.querySelector('#csg-diff-scroll');
+      var prevScrollTop = (prevScrollEl && lastRenderedTab === state.activeTab) ? prevScrollEl.scrollTop : 0;
+      var sameTab = lastRenderedTab === state.activeTab;
+      lastRenderedTab = state.activeTab;
       var diffs = getDiffs();
       var totalAdd = 0, totalDel = 0;
       for (var i = 0; i < diffs.length; i++) {
@@ -531,14 +576,15 @@
             if (firstIcon) emittedNodeIcon = true;
             var firstDot = !emittedVcsDot;
             if (firstDot) emittedVcsDot = true;
-            var dotColor = fd.status === 'A' ? 'bg-emerald-500' : (fd.status === 'D' ? 'bg-rose-500' : 'bg-amber-500');
+            var dotColor = fd.status === 'A' ? 'bg-emerald-500' : (fd.status === 'D' ? 'bg-rose-500' : (fd.status === 'U' ? 'bg-teal-400' : 'bg-amber-500'));
+            var vcsTitle = fd.status === 'A' ? 'Added' : (fd.status === 'D' ? 'Deleted' : (fd.status === 'U' ? 'Untracked' : 'Modified'));
             treeHtml += '<button class="csg-tree-row' + isAct + '" style="padding-left:22px" data-action="editor.tree.open_file" data-uri="' + escHtml(fd.uri) + '">' +
               '<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;flex:1">' +
                 '<div' + (firstIcon ? ' id="file-tree-node-icon" data-testid="file-tree-node-icon"' : '') + ' class="shrink-0 h-4 w-4 flex items-center justify-center">' + svgGlyph('draft', 14) + '</div>' +
                 '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(fd.uri.split('/').pop()) + '</span>' +
               '</span>' +
               '<span style="display:inline-flex;align-items:center;gap:4px">' +
-                '<span' + (firstDot ? ' id="file-tree-vcs-dot" data-testid="file-tree-vcs-dot"' : '') + ' data-vcs-status="' + fd.status + '" class="h-2 w-2 shrink-0 rounded-full ' + dotColor + '"></span>' +
+                '<span' + (firstDot ? ' id="file-tree-vcs-dot" data-testid="file-tree-vcs-dot"' : '') + ' data-vcs-status="' + fd.status + '" title="' + vcsTitle + '" aria-label="' + vcsTitle + '" class="h-2 w-2 shrink-0 rounded-full ' + dotColor + '"></span>' +
                 '<span class="csg-tree-badge csg-tree-badge--' + fd.status + '">' + fd.status + '</span>' +
               '</span></button>';
           });
@@ -585,7 +631,7 @@
             '<span id="diff-source-label" data-testid="diff-source-label" class="text-sm text-muted-foreground shrink-0">' + sourceLabel + '</span>' +
           '</div>' +
           '<div id="csg-diff-controls" style="position:relative;display:flex;align-items:center;gap:6px">' +
-            '<button id="diff-view-mode-trigger" data-testid="diff-view-mode-trigger" class="csg-ed-toolbtn" data-action="editor.diff.select_mode">' + modeLabel + ' ' + svgGlyph('keyboard_arrow_down', 12) + '</button>' +
+            '<button id="diff-view-mode-trigger" data-testid="diff-view-mode-trigger" data-current-mode-id="' + escHtml(state.diffViewMode) + '" class="csg-ed-toolbtn" data-action="editor.diff.select_mode">' + modeLabel + ' ' + svgGlyph('keyboard_arrow_down', 12) + '</button>' +
             '<div id="diff-view-mode-option" data-testid="diff-view-mode-option" class="csg-diff-mode-opt" data-mode="' + (state.diffViewMode === 'working-tree' ? 'turn-diff' : 'working-tree') + '" data-mode-pick="true" data-action="editor.diff.select_mode" style="' + (state.diffModeMenuOpen ? '' : 'display:none') + '">' + modeOptLabel + ' <span id="diff-view-mode-detail" data-testid="diff-view-mode-detail" class="text-muted-foreground truncate">' + modeOptDetail + '</span></div>' +
             '<div id="code-block-preview-toggle" data-testid="code-block-preview-toggle" style="display:none">' +
               '<button id="code-block-preview-button" data-testid="code-block-preview-button" data-action="editor.code.preview_toggle">Preview</button>' +
@@ -623,11 +669,11 @@
             '</div>' +
             '<div id="artifact-loading-spinner" data-testid="artifact-loading-spinner"></div>' +
             '<div id="artifact-pdf-view" data-testid="artifact-pdf-view"></div>' +
-            '<button id="artifact-review-trigger" data-testid="artifact-review-trigger" data-action="editor.artifact.review_toggle">Review</button>' +
+            '<button id="artifact-review-trigger" data-testid="artifact-review-trigger" data-count="0" data-action="editor.artifact.review_toggle">Review</button>' +
             '<div id="artifact-review-popup" data-testid="artifact-review-popup">' +
               '<button id="artifact-review-submit" data-testid="artifact-review-submit" data-action="editor.artifact.review_submit">Submit Review</button>' +
             '</div>' +
-            '<div id="artifact-update-notice" data-testid="artifact-update-notice" data-visible="' + state.artifactUpdated + '">Artifact updated</div>' +
+            '<div id="artifact-update-notice" data-testid="artifact-update-notice" aria-hidden="' + (!state.artifactUpdated) + '" data-visible="' + state.artifactUpdated + '">Artifact updated</div>' +
           '</div>' +
         '</div>';
       } else {
@@ -648,8 +694,8 @@
           '<div class="csg-editor-main">' +
             '<aside class="csg-file-tree">' +
               '<div style="padding:8px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:4px">' +
-                '<input id="file-tree-filter-input" data-testid="file-tree-filter-input" class="csg-file-tree-filter" data-action="editor.tree.filter" type="text" placeholder="Filter files..." value="' + escHtml(state.treeFilter) + '" />' +
-                '<button id="file-tree-filter-clear" data-testid="file-tree-filter-clear" data-action="editor.tree.clear_filter" style="' + (state.treeFilter.length > 0 ? '' : 'display:none') + '">Clear</button>' +
+                '<input id="file-tree-filter-input" data-testid="file-tree-filter-input" aria-label="Filter files" class="csg-file-tree-filter" data-action="editor.tree.filter" type="text" placeholder="Filter files..." value="' + escHtml(state.treeFilter) + '" />' +
+                '<button type="button" id="file-tree-filter-clear" data-testid="file-tree-filter-clear" aria-label="Clear filter" title="Clear filter" class="flex items-center justify-center rounded p-0.5 text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer border-none bg-transparent" data-action="editor.tree.clear_filter" style="' + (state.treeFilter.length > 0 ? '' : 'display:none') + '">' + svgGlyph('close', 14) + '</button>' +
               '</div>' +
               '<div id="file-tree-filter-error" data-testid="file-tree-filter-error" role="status" class="px-2 pt-2 pb-0.5 text-xs text-muted-foreground" style="' + (filterErr ? '' : 'display:none') + '">' + escHtml(filterErr) + '</div>' +
               '<div id="file-tree-filter-empty" data-testid="file-tree-filter-empty" role="status" class="px-2 pt-2 pb-0.5 text-sm text-muted-foreground" style="' + (!filterErr && matchedCount === 0 ? '' : 'display:none') + '">No matching files</div>' +
@@ -663,7 +709,7 @@
           '</div>' +
         '</div>';
 
-      /* Bind filter input */
+      /* Bind filter input (matches main.js @11823600 Escape-to-clear) */
       var filterEl = container.querySelector('#file-tree-filter-input');
       if (filterEl) {
         filterEl.addEventListener('input', function (ev) {
@@ -673,6 +719,16 @@
           if (nextFilter) {
             nextFilter.focus();
             nextFilter.setSelectionRange(state.treeFilter.length, state.treeFilter.length);
+          }
+        });
+        filterEl.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Escape' && state.treeFilter) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            state.treeFilter = '';
+            render();
+            var nextFilter = container.querySelector('#file-tree-filter-input');
+            if (nextFilter) nextFilter.focus();
           }
         });
       }
@@ -700,6 +756,11 @@
             }
           });
         }
+      }
+
+      var nextScrollEl = container.querySelector('#csg-diff-scroll');
+      if (nextScrollEl) {
+        nextScrollEl.scrollTop = sameTab ? prevScrollTop : 0;
       }
     }
 
@@ -754,11 +815,14 @@
         render();
       }
     }
+    if (container.__csgEditorCleanup) {
+      container.__csgEditorCleanup();
+    }
     if (typeof document !== 'undefined') {
       document.addEventListener('keydown', onKeyDown);
     }
 
-    container.addEventListener('click', function (ev) {
+    function onClick(ev) {
       var btn = ev.target.closest('[data-action]');
       if (!btn) return;
       var act = btn.getAttribute('data-action');
@@ -787,6 +851,12 @@
       } else if (act === 'editor.view.toggle_find') {
         state.findVisible = !state.findVisible;
         if (!state.findVisible) { state.findQuery = ''; state.findMatchCount = 0; }
+        render();
+        if (state.findVisible) {
+          var findFocus = container.querySelector('[data-find-input="true"]');
+          if (findFocus) { findFocus.focus(); findFocus.select(); }
+        }
+        return;
       } else if (act === 'editor.find.next') {
         stepFindMatch(1);
         return;
@@ -889,7 +959,16 @@
         return;
       }
       render();
-    });
+    }
+
+    container.addEventListener('click', onClick);
+
+    function destroy() {
+      if (typeof document !== 'undefined') document.removeEventListener('keydown', onKeyDown);
+      container.removeEventListener('click', onClick);
+      if (container.__csgEditorCleanup === destroy) container.__csgEditorCleanup = null;
+    }
+    container.__csgEditorCleanup = destroy;
 
     render();
     return {
@@ -910,9 +989,7 @@
         state.activeTab = uri;
         render();
       },
-      destroy: function () {
-        if (typeof document !== 'undefined') document.removeEventListener('keydown', onKeyDown);
-      }
+      destroy: destroy
     };
   }
 

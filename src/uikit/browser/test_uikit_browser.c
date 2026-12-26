@@ -75,11 +75,26 @@ int main(void) {
 		return 1;
 	}
 
-	/* Verify parent_id integrity for every node */
+	/* Verify parent_id integrity and zero VDOM class/text/id truncation for every node */
 	for (size_t i = 0; i < s->node_count; i++) {
 		uint16_t pid = s->nodes[i].parent_id;
 		if (pid != 0 && csg_uikit_browser_find_node(pid) == NULL) {
 			fprintf(stderr, "FAIL dangling parent_id=%u on node=%u\n", pid, s->nodes[i].id);
+			return 1;
+		}
+		if (s->nodes[i].classes && strlen(s->nodes[i].classes) >= CSG_VDOM_VAL_MAX) {
+			fprintf(stderr, "FAIL classes truncated on node=%u (%s) len=%zu max=%u\n",
+			        s->nodes[i].id, s->nodes[i].dom_id, strlen(s->nodes[i].classes), CSG_VDOM_VAL_MAX - 1u);
+			return 1;
+		}
+		if (s->nodes[i].dom_id && strlen(s->nodes[i].dom_id) >= CSG_VDOM_VAL_MAX) {
+			fprintf(stderr, "FAIL dom_id truncated on node=%u len=%zu max=%u\n",
+			        s->nodes[i].id, strlen(s->nodes[i].dom_id), CSG_VDOM_VAL_MAX - 1u);
+			return 1;
+		}
+		if (s->nodes[i].text && strlen(s->nodes[i].text) >= CSG_VDOM_TEXT_MAX) {
+			fprintf(stderr, "FAIL text truncated on node=%u len=%zu max=%u\n",
+			        s->nodes[i].id, strlen(s->nodes[i].text), CSG_VDOM_TEXT_MAX - 1u);
 			return 1;
 		}
 	}

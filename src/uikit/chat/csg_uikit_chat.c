@@ -45,7 +45,6 @@ static const csg_uikit_event_binding_t k_conversation_events[] = {
 	{ CSG_CHAT_EV_FEEDBACK_UP,       "click", "chat.feedback.up" },
 	{ CSG_CHAT_EV_FEEDBACK_DOWN,     "click", "chat.feedback.down" },
 	{ CSG_CHAT_EV_UNDO_TURN,         "click", "chat.turn.undo" },
-	{ CSG_CHAT_EV_TOGGLE_THINKING,   "click", "chat.thinking.toggle" },
 	{ CSG_CHAT_EV_OPEN_ARTIFACT,     "click", "chat.artifact.open" },
 	{ CSG_CHAT_EV_SCROLL_BOTTOM,     "click", "chat.scroll.bottom" },
 	{ CSG_CHAT_EV_DISMISS_BANNER,    "click", "chat.banner.dismiss" },
@@ -79,7 +78,7 @@ static const csg_uikit_event_binding_t k_files_events[] = {
 static const csg_uikit_node_t k_conversation_nodes[] = {
 	/* Captured main content pane + viewbar + scroll region */
 	{ 100,   0, "section", "csg-chat-pane",
-	  "flex-1 min-h-0 flex flex-col relative rounded-xl bg-background",
+	  "flex-1 min-h-0 flex flex-col relative rounded-xl",
 	  NULL, 257.0f, 40.0f, 1564.0f, 935.0f, 0, 0 },
 	{ 101, 100, "div", "csg-chat-scroller",
 	  "csg-chat-scroller w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center px-4",
@@ -93,7 +92,7 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	/* Centered 48rem (768px) conversation thread */
 	{ 102, 101, "div", "csg-chat-thread",
 	  "csg-chat-thread w-full flex flex-col gap-6 pt-6 pb-8",
-	  NULL, 647.5f, 104.0f, 768.0f, 3512.59f, 0, 0 },
+	  NULL, 647.5f, 104.0f, 768.0f, 3319.75f, 0, 0 },
 
 	/* Surface view bar: Conversation / TurnDiff / ConversationFiles (DESIGN) */
 	{ 104, 100, "div", "csg-chat-viewbar",
@@ -115,17 +114,13 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	/* Assistant turn (DESIGN inner rects; classes grounded in live.css + main.js) */
 	{ 110, 102, "article", "csg-msg-assistant-0",
 	  "csg-msg csg-msg-assistant flex flex-col gap-3 w-full",
-	  NULL, 647.5f, 663.55f, 768.0f, 464.81f, 0, 0 },
-	{ 111, 110, "button", "csg-thinking-toggle-0",
-	  "csg-thinking-toggle text-xs text-muted-foreground flex items-center gap-1.5",
-	  "Thought Process", 659.5f, 664.55f, 99.16f, 21.14f,
-	  CSG_CHAT_EV_TOGGLE_THINKING, CHAT_EV_CLICK_MASK },
+	  NULL, 647.5f, 663.55f, 768.0f, 433.00f, 0, 0 },
 	{ 112, 110, "div", "csg-msg-body-0",
 	  "prose markdown csg-msg-body text-foreground",
-	  NULL, 647.5f, 695.69f, 768.0f, 400.25f, 0, 0 },
+	  NULL, 647.5f, 663.55f, 768.0f, 400.58f, 0, 0 },
 	{ 113, 112, "code", "csg-inline-code-0",
 	  "csg-inline-code",
-	  "src/web/csg_uikit.h", 647.5f, 753.47f, 70.22f, 17.0f, 0, 0 },
+	  "src/web/csg_uikit.h", 647.5f, 721.33f, 70.22f, 17.0f, 0, 0 },
 
 	/* Code block with language chip + copy control (DESIGN) */
 	{ 114, 110, "div", "csg-codeblock-0",
@@ -161,22 +156,22 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	/* Assistant action bar (Copy, Fork, Thumbs Up, Thumbs Down, Timestamp - 00_live_antigravity_main.png) */
 	{ 122, 110, "div", "csg-msg-actions-0",
 	  "csg-msg-actions flex items-center gap-2 text-xs text-muted-foreground",
-	  NULL, 647.5f, 1105.94f, 768.0f, 22.42f, 0, 0 },
+	  NULL, 647.5f, 1074.13f, 768.0f, 22.42f, 0, 0 },
 	{ 123, 122, "button", "csg-act-copy-0",
-	  "csg-action-btn", "Copy", 647.5f, 1105.94f, 43.17f, 22.42f,
+	  "csg-action-btn", "Copy", 647.5f, 1074.13f, 43.17f, 22.42f,
 	  CSG_CHAT_EV_COPY_MESSAGE, CHAT_EV_CLICK_MASK },
 	{ 124, 122, "button", "csg-act-fork-0",
-	  "csg-action-btn", "Fork Conversation", 698.67f, 1105.94f, 118.33f, 22.42f,
+	  "csg-action-btn", "Fork Conversation", 698.67f, 1074.13f, 118.33f, 22.42f,
 	  CSG_CHAT_EV_FORK_TURN, CHAT_EV_CLICK_MASK },
 	{ 125, 122, "button", "csg-act-up-0",
-	  "csg-action-btn", "Good Response", 825.0f, 1105.94f, 103.17f, 22.42f,
+	  "csg-action-btn", "Good Response", 825.0f, 1074.13f, 103.17f, 22.42f,
 	  CSG_CHAT_EV_FEEDBACK_UP, CHAT_EV_CLICK_MASK },
 	{ 126, 122, "button", "csg-act-down-0",
-	  "csg-action-btn", "Bad Response", 936.17f, 1105.94f, 95.13f, 22.42f,
+	  "csg-action-btn", "Bad Response", 936.17f, 1074.13f, 95.13f, 22.42f,
 	  CSG_CHAT_EV_FEEDBACK_DOWN, CHAT_EV_CLICK_MASK },
 	{ 127, 122, "span", "csg-act-time-0",
 	  "csg-msg-time text-xs text-muted-foreground",
-	  "just now", 1039.3f, 1108.91f, 201.52f, 17.14f, 0, 0 },
+	  "just now", 1039.3f, 1076.77f, 201.52f, 17.14f, 0, 0 },
 
 	/* User message bubble (right-aligned rounded-2xl card - 00_live_antigravity_main.png) */
 	{ 130, 102, "article", "csg-msg-user-1",
@@ -201,13 +196,13 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	/* Streaming shimmer state (verbatim DOM from parity/reverse/bundles/main.js @4099477) */
 	{ 136, 102, "span", "csg-streaming-shimmer",
 	  "animate-shimmer-text text-sm text-muted-foreground",
-	  NULL, 647.5f, 3596.59f, 84.0f, 20.0f, 0, 0 },
+	  NULL, 647.5f, 3403.75f, 84.0f, 20.0f, 0, 0 },
 	{ 137, 136, "span", "csg-shimmer-mask",
-	  "shimmer-text-mask", NULL, 647.5f, 3596.59f, 84.0f, 20.0f, 0, 0 },
+	  "shimmer-text-mask", NULL, 647.5f, 3403.75f, 84.0f, 20.0f, 0, 0 },
 	{ 138, 137, "span", "csg-shimmer-track",
-	  "shimmer-text-track", NULL, 647.5f, 3596.59f, 84.0f, 20.0f, 0, 0 },
+	  "shimmer-text-track", NULL, 647.5f, 3403.75f, 84.0f, 20.0f, 0, 0 },
 	{ 139, 138, "span", "csg-shimmer-content",
-	  "shimmer-text-content", "Working", 647.5f, 3596.59f, 21.0f, 20.0f, 0, 0 },
+	  "shimmer-text-content", "Working", 647.5f, 3403.75f, 21.0f, 20.0f, 0, 0 },
 
 	/* Connection status banner (visual truth: 00_live_antigravity_main.png) */
 	{ 140, 102, "div", "csg-status-banner",
@@ -233,7 +228,7 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
  */
 static const csg_uikit_node_t k_turn_diff_nodes[] = {
 	{ 200,   0, "section", "csg-turndiff-pane",
-	  "flex-1 min-h-0 flex flex-col relative rounded-xl bg-background",
+	  "flex-1 min-h-0 flex flex-col relative rounded-xl",
 	  NULL, 257.0f, 40.0f, 1564.0f, 935.0f, 0, 0 },
 	{ 201, 200, "div", "csg-turndiff-wrap",
 	  "csg-turndiff-wrap w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center px-4",
@@ -270,7 +265,7 @@ static const csg_uikit_node_t k_turn_diff_nodes[] = {
  */
 static const csg_uikit_node_t k_files_nodes[] = {
 	{ 300,   0, "section", "csg-files-pane",
-	  "flex-1 min-h-0 flex flex-col relative rounded-xl bg-background",
+	  "flex-1 min-h-0 flex flex-col relative rounded-xl",
 	  NULL, 257.0f, 40.0f, 1564.0f, 935.0f, 0, 0 },
 	{ 301, 300, "div", "csg-files-wrap",
 	  "w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center px-4",
@@ -308,7 +303,7 @@ static const csg_uikit_node_t k_files_nodes[] = {
  */
 static const csg_uikit_node_t k_empty_nodes[] = {
 	{ 400,   0, "section", "csg-chat-empty-pane",
-	  "flex-1 min-h-0 flex flex-col rounded-xl bg-background",
+	  "flex-1 min-h-0 flex flex-col rounded-xl",
 	  NULL, 257.0f, 40.0f, 1564.0f, 935.0f, 0, 0 },
 	{ 401, 400, "div", "csg-chat-empty-home",
 	  "agy-home relative isolate w-full h-full flex",

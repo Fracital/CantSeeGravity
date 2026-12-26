@@ -241,13 +241,17 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
+}
+
+.agy-pad-x {
+  min-width: 0;
   padding: 0 12px;
 }
 
 .agy-page-title {
   margin: 0;
-  font-size: 20px;
-  font-weight: 500;
+  font-size: 18px;
+  font-weight: 450;
   line-height: 28px;
   color: var(--foreground);
   user-select: none;
@@ -268,11 +272,11 @@ html, body {
   gap: 6px;
   height: 32px;
   padding: 0 12px 0 10px;
-  border-radius: 8px;
+  border-radius: 9999px;
   border: 0 none;
   font-family: inherit;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 450;
   line-height: 20px;
   cursor: pointer;
   user-select: none;

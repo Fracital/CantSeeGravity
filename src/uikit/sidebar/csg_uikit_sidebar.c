@@ -112,18 +112,6 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 		"agy-button agy-button-icon-sm h-5 w-5 shrink-0 rounded-md hover:bg-sidebar-secondary", "",
 		0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_PINNED_ACTIONS, CSG_SIDEBAR_EVMASK_CLICK
 	},
-	/* controls[3] main.js:L22609 data-testid=customize-sidebar-button (shell-sidebar-0003, 0009) */
-	{
-		CSG_SIDEBAR_NODE_CUSTOMIZE_BTN, CSG_SIDEBAR_NODE_PINNED_HEADER, "button", "customize-sidebar-button",
-		"agy-button agy-button-icon-sm h-5 w-5 shrink-0 rounded-md hover:bg-sidebar-secondary", "",
-		223.5f, 179.25f, 17.5f, 17.5f, CSG_SIDEBAR_EV_CUSTOMIZE_MENU, CSG_SIDEBAR_EVMASK_CLICK
-	},
-	/* Pinned rows data container (hidden unless inboxMode=true) */
-	{
-		CSG_SIDEBAR_NODE_PINNED_ROWS, CSG_SIDEBAR_NODE_LIST_SCROLL, "div", "sidebar-pinned-rows",
-		"flex flex-col gap-px", "",
-		0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_SELECT_ROW, CSG_SIDEBAR_EVMASK_CLICK
-	},
 	/* geom[333] Unread section header (hidden unless inboxMode=true) */
 	{
 		CSG_SIDEBAR_NODE_UNREAD_HEADER, CSG_SIDEBAR_NODE_LIST_SCROLL, "div", "unread-section-header",
@@ -136,12 +124,6 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 		"flex min-w-0 items-center border-none bg-transparent p-0 text-left cursor-pointer",
 		"Unread",
 		0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_TOGGLE_UNREAD, CSG_SIDEBAR_EVMASK_CLICK
-	},
-	/* geom[342] data-testid=sidebar-add-project-button (shell-sidebar-0035) */
-	{
-		CSG_SIDEBAR_NODE_ADD_PROJECT_BTN, CSG_SIDEBAR_NODE_UNREAD_HEADER, "button", "sidebar-add-project-button",
-		"agy-button agy-button-icon-sm h-5 w-5 shrink-0 rounded-md hover:bg-sidebar-secondary", "",
-		202.5f, 179.25f, 17.5f, 17.5f, CSG_SIDEBAR_EV_ADD_PROJECT, CSG_SIDEBAR_EVMASK_CLICK
 	},
 	/* Unread rows data container (hidden unless inboxMode=true) */
 	{
@@ -330,12 +312,30 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 		"flex flex-col gap-3 p-4", "",
 		0.0f, 0.0f, 0.0f, 0.0f, 0, 0
 	},
+	/* Pinned rows data container (hidden unless inboxMode=true) */
+	{
+		CSG_SIDEBAR_NODE_PINNED_ROWS, CSG_SIDEBAR_NODE_LIST_SCROLL, "div", "sidebar-pinned-rows",
+		"flex flex-col gap-px", "",
+		0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_SELECT_ROW, CSG_SIDEBAR_EVMASK_CLICK
+	},
 	/* Real runtime Projects section header + data-driven project rows container */
 	{
 		CSG_SIDEBAR_NODE_PROJECTS_HEADER, CSG_SIDEBAR_NODE_LIST_SCROLL, "div", "projects-section-header",
 		"group/section-header flex items-center justify-between select-none pl-2 py-1 pr-1 bg-sidebar",
 		"Projects",
 		7.0f, 174.0f, 242.0f, 26.0f, 0, 0
+	},
+	/* geom[342] data-testid=sidebar-add-project-button (shell-sidebar-0035) */
+	{
+		CSG_SIDEBAR_NODE_ADD_PROJECT_BTN, CSG_SIDEBAR_NODE_PROJECTS_HEADER, "button", "sidebar-add-project-button",
+		"agy-button agy-button-icon-sm h-5 w-5 shrink-0 rounded-md hover:bg-sidebar-secondary", "",
+		202.5f, 179.25f, 17.5f, 17.5f, CSG_SIDEBAR_EV_ADD_PROJECT, CSG_SIDEBAR_EVMASK_CLICK
+	},
+	/* controls[3] main.js:L22609 data-testid=customize-sidebar-button (shell-sidebar-0003, 0009) */
+	{
+		CSG_SIDEBAR_NODE_CUSTOMIZE_BTN, CSG_SIDEBAR_NODE_PROJECTS_HEADER, "button", "customize-sidebar-button",
+		"agy-button agy-button-icon-sm h-5 w-5 shrink-0 rounded-md hover:bg-sidebar-secondary", "",
+		223.5f, 179.25f, 17.5f, 17.5f, CSG_SIDEBAR_EV_CUSTOMIZE_MENU, CSG_SIDEBAR_EVMASK_CLICK
 	},
 	{
 		CSG_SIDEBAR_NODE_PROJECTS_ROWS, CSG_SIDEBAR_NODE_LIST_SCROLL, "div", "sidebar-projects-rows",
@@ -362,8 +362,8 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 	/* Additional parity DOM nodes (dynamic templates carry 0,0,0,0 rects in empty state) */
 	{ CSG_SIDEBAR_NODE_ROOT, 0, "div", "sidebar-root", "h-full w-full", "", 0.0f, 0.0f, 1829.0f, 983.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_DRAG_PLACEHOLDER, CSG_SIDEBAR_NODE_LIST_SCROLL, "div", "sidebar-agent-drag-placeholder", "csg-hidden h-8 rounded-md border border-dashed border-border", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
-	{ CSG_SIDEBAR_NODE_CONV_ARCHIVE_BTN, CSG_SIDEBAR_NODE_CONVERSATIONS_ROWS, "button", "conversation-archive-button", "csg-icon-btn h-6 w-6", "", 0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_ARCHIVE_ROW, CSG_SIDEBAR_EVMASK_CLICK },
-	{ CSG_SIDEBAR_NODE_CONV_KEBAB_BTN, CSG_SIDEBAR_NODE_CONVERSATIONS_ROWS, "button", "conversation-kebab", "csg-icon-btn h-6 w-6", "", 0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_ROW_MORE_OPTIONS, CSG_SIDEBAR_EVMASK_CLICK },
+	{ CSG_SIDEBAR_NODE_CONV_ARCHIVE_BTN, CSG_SIDEBAR_NODE_CONVERSATIONS_ROWS, "button", "conversation-archive-button", "agy-button agy-button-icon h-6 w-6 shrink-0 rounded-md", "", 0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_ARCHIVE_ROW, CSG_SIDEBAR_EVMASK_CLICK },
+	{ CSG_SIDEBAR_NODE_CONV_KEBAB_BTN, CSG_SIDEBAR_NODE_CONVERSATIONS_ROWS, "button", "conversation-kebab", "agy-button agy-button-icon h-6 w-6 shrink-0 rounded-md", "", 0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_ROW_MORE_OPTIONS, CSG_SIDEBAR_EVMASK_CLICK },
 	{ CSG_SIDEBAR_NODE_SCROLL_UNREAD_BADGE, CSG_SIDEBAR_NODE_LIST_SCROLL, "button", "scroll-to-bottom-unread-badge", "csg-hidden absolute bottom-2 right-3 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground", "Unread", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_OVERVIEW_BACKDROP, CSG_SIDEBAR_NODE_OVERVIEW_PANEL_HOST, "div", "overview-panel-overlay-backdrop", "csg-hidden", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_OVERVIEW_SENTINEL, CSG_SIDEBAR_NODE_OVERVIEW_PANEL_HOST, "div", "overview-panel-settled-sentinel", "csg-hidden", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
@@ -402,9 +402,9 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 	{ CSG_SIDEBAR_NODE_STATUS_LOADING_SPINNER, CSG_SIDEBAR_NODE_CONV_ROW_SIDEBAR, "span", "status-loading-spinner", "grid place-content-center shrink-0 opacity-70", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_PROJ_NAME_INPUT, CSG_SIDEBAR_NODE_PROJECT_FOLDER_STEP, "input", "project-folder-name-input", "w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground outline-none", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_PROJ_PATH_INPUT, CSG_SIDEBAR_NODE_PROJECT_FOLDER_STEP, "input", "project-folder-path-input", "w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground outline-none", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
-	{ CSG_SIDEBAR_NODE_NEW_CONV_SHORTCUT, CSG_SIDEBAR_NODE_BTN_NEW_CONV, "kbd", "new-conversation-shortcut", "agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans ml-auto -mr-0.5 shrink-0 items-center justify-center hidden", "Ctrl+N", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_SIDEBAR_NODE_NEW_CONV_SHORTCUT, CSG_SIDEBAR_NODE_BTN_NEW_CONV, "kbd", "new-conversation-shortcut", "agy-sidebar-shortcut-hint hidden group-hover/sidebar-button:inline-flex", "Ctrl+Shift+O", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_SECTION_HEADER, CSG_SIDEBAR_NODE_LIST_SCROLL, "div", "section-header", "", "", 7.0f, 174.0f, 242.0f, 26.0f, 0, 0 },
-	{ CSG_SIDEBAR_NODE_SECTION_HOVER_REVEAL, CSG_SIDEBAR_NODE_PROJECTS_HEADER, "span", "section-hover-reveal", "flex items-center gap-1 transition-opacity duration-100 opacity-0", "", 202.5f, 179.25f, 17.5f, 17.5f, 0, 0 },
+	{ CSG_SIDEBAR_NODE_SECTION_HOVER_REVEAL, CSG_SIDEBAR_NODE_PROJECTS_HEADER, "span", "section-hover-reveal", "flex items-center gap-1 opacity-0 group-hover/section-header:opacity-100", "", 202.5f, 179.25f, 17.5f, 17.5f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_STATUS_TASK_RUNNING, CSG_SIDEBAR_NODE_CONV_ROW_SIDEBAR, "svg", "status-task-running", "shrink-0 opacity-70", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 }
 };
 

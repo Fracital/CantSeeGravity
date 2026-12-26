@@ -238,7 +238,7 @@ body {
 }
 
 .csg-menu-surface .agy-overlay-item:hover:not([aria-disabled="true"]),
-.csg-menu-surface .agy-overlay-item[data-highlighted="true"]:not([aria-disabled="true"]),
+.csg-menu-surface .agy-overlay-item[data-highlighted]:not([aria-disabled="true"]),
 .csg-menu-surface .agy-overlay-item:focus-visible:not([aria-disabled="true"]) {
   background-color: var(--secondary, rgba(255, 255, 255, 0.06)) !important;
   color: var(--foreground, #ffffff) !important;

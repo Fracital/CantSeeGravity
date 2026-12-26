@@ -308,8 +308,26 @@ static int h_control_browser_tab(csg_bv_rpc_state_t *st, const uint8_t *req, siz
 	if (!parse_req_fields(req, req_len, &pr)) return CSG_BV_CONNECT_BAD;
 	csg_bv_tab_t *tab = find_tab(st, pr.s[2]);
 	if (!tab) return CSG_BV_CONNECT_404;
-	if (pr.u[3] == (uint64_t)CSG_BV_ACTION_NAVIGATE && pr.s[4][0] != '\0') {
-		copy_str(tab->url, CSG_BV_STR_MAX, pr.s[4], strlen(pr.s[4]));
+	switch ((csg_bv_control_action_t)pr.u[3]) {
+		case CSG_BV_ACTION_NAVIGATE:
+			if (pr.s[4][0] != '\0') {
+				copy_str(tab->url, CSG_BV_STR_MAX, pr.s[4], strlen(pr.s[4]));
+			}
+			tab->loading = true;
+			break;
+		case CSG_BV_ACTION_STOP:
+			tab->loading = false;
+			break;
+		case CSG_BV_ACTION_BACK:
+		case CSG_BV_ACTION_FORWARD:
+		case CSG_BV_ACTION_RELOAD:
+			tab->loading = true;
+			break;
+		case CSG_BV_ACTION_INPUT_EVENT:
+			break;
+		case CSG_BV_ACTION_UNSPECIFIED:
+		default:
+			break;
 	}
 	st->control_ops++;
 	csg_pb_writer_t w;
@@ -326,12 +344,17 @@ static int h_control_browser_tab(csg_bv_rpc_state_t *st, const uint8_t *req, siz
 /* ReadBrowserFrameResponse: #1 bytes image_data, #2 string mime_type, #3 uint32 width_px, #4 uint32 height_px, #5 BrowserTabInfo tab */
 static int h_read_browser_frame(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
                                 uint8_t *resp, size_t cap, size_t *len_out) {
-	/* Minimal 1x1 PNG header bytes (real PNG signature + IHDR/IDAT/IEND) */
+	/* Valid 69-byte 1x1 RGB PNG (signature + IHDR + IDAT + IEND with valid CRCs) */
 	static const uint8_t k_min_png[] = {
 		0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
 		0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
 		0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-		0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53, 0xDE
+		0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
+		0xDE, 0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41,
+		0x54, 0x08, 0xD7, 0x63, 0xF8, 0xCF, 0xC0, 0x00,
+		0x00, 0x03, 0x01, 0x01, 0x00, 0x18, 0xDD, 0x8D,
+		0xB0, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E,
+		0x44, 0xAE, 0x42, 0x60, 0x82
 	};
 	parsed_req_t pr;
 	if (!parse_req_fields(req, req_len, &pr)) return CSG_BV_CONNECT_BAD;

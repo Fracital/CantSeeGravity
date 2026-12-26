@@ -37,7 +37,7 @@ extern "C" {
 #define CSG_SIDEBAR_VIEWPORT_W     1829.0f
 #define CSG_SIDEBAR_VIEWPORT_H     983.0f
 
-/* Node IDs (1..52) for the workbench sidebar, rail, controls, and dynamic panels */
+/* Node IDs (1..101) for the workbench sidebar, rail, controls, and dynamic panels */
 enum {
 	CSG_SIDEBAR_NODE_SPLIT                   = 1,
 	CSG_SIDEBAR_NODE_PANE                    = 2,
@@ -142,7 +142,7 @@ enum {
 	CSG_SIDEBAR_NODE_STATUS_TASK_RUNNING     = 101
 };
 
-/* Event handler IDs (2101..2124 reserved for sidebar surface) */
+/* Event handler IDs (2101..2130 reserved for sidebar surface) */
 enum {
 	CSG_SIDEBAR_EV_TOGGLE_SIDEBAR       = 2101,
 	CSG_SIDEBAR_EV_OPEN_SEARCH          = 2102,

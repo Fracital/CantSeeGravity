@@ -55,13 +55,9 @@ function defaultUsageData() {
       ],
     },
     rotationPool: {
-      total: 3,
-      active: 3,
-      accounts: [
-        { id: "acct-rot-1", email: "overflow-1@cantseegravity.dev", label: "rotation-1", state: "active", requests: 42, errors: 0 },
-        { id: "acct-rot-2", email: "overflow-2@cantseegravity.dev", label: "rotation-2", state: "active", requests: 18, errors: 0 },
-        { id: "acct-rot-3", email: "overflow-3@cantseegravity.dev", label: "rotation-3", state: "active", requests: 7, errors: 0 },
-      ],
+      total: 0,
+      active: 0,
+      accounts: [],
     },
   };
 }
@@ -92,6 +88,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
   const saved = opts.disablePersist ? {} : loadPersistedSettings();
   const scrollByTab = new Map();
+  const initialTheme = saved.theme || opts.theme || CSG_DEFAULT_APPEARANCE.theme;
 
   const state = {
     open: opts.open !== false,
@@ -118,10 +115,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
     font: saved.font || "Google Sans",
     fontSize: saved.fontSize || "14px",
     seasonalHatToggle: Boolean(saved.seasonalHatToggle),
-    snowOverChatbar: (opts.theme || saved.theme || CSG_DEFAULT_APPEARANCE.theme) === "christmas" || opts.theme === "darcy-pink" || opts.theme === "snow",
+    snowOverChatbar: initialTheme === "christmas" || initialTheme === "darcy-pink" || initialTheme === "pink" || initialTheme === "snow",
     darkPreset: saved.darkPreset || "Default Dark",
     colorBg: saved.colorBg || CSG_DEFAULT_APPEARANCE.bg,
-    colorFg: saved.colorFg || "#FFFFFF",
+    colorFg: saved.colorFg || CSG_DEFAULT_APPEARANCE.fg,
     colorAccent: saved.colorAccent || CSG_DEFAULT_APPEARANCE.accent,
     microphone: saved.microphone || "System default",
     notifEnable: saved.notifEnable !== undefined ? saved.notifEnable : true,
@@ -167,12 +164,6 @@ export function mountSettingsModal(rootEl, opts = {}) {
   }
 
   function resolveUsageApiUrl() {
-    if (typeof window !== "undefined") {
-      const h = window.location && window.location.hostname;
-      if (h === "cantseegravity.int.eli.gift") {
-        return "https://cantseegravity.env.int.eli.gift/api/usage";
-      }
-    }
     return "/api/usage";
   }
 
@@ -216,11 +207,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     state.usageLoading = true;
     if (state.open && state.activeTab === "usage") render();
     try {
-      const primaryUrl = resolveUsageApiUrl();
-      let resp = await fetch(primaryUrl, { credentials: "include" }).catch(() => null);
-      if ((!resp || !resp.ok) && primaryUrl !== "/api/usage") {
-        resp = await fetch("/api/usage", { credentials: "same-origin" }).catch(() => null);
-      }
+      const resp = await fetch(resolveUsageApiUrl(), { credentials: "same-origin" }).catch(() => null);
       if (resp && resp.ok) {
         const data = await resp.json();
         applyLiveUsagePayload(data);
@@ -417,7 +404,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       state.colorAccent = resolved.accent;
       state.ribbon = resolved.ribbon;
     }
-    state.snowOverChatbar = state.theme === "christmas" || state.theme === "pink";
+    state.snowOverChatbar = state.theme === "christmas" || state.theme === "pink" || state.theme === "darcy-pink" || state.theme === "snow";
   }
 
   function renderUsagePane(pane) {
@@ -435,15 +422,18 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const offset = (circumference * (1 - pct / 100)).toFixed(2);
         const strokeCls = pct >= 50 ? "stroke-green-500 dark:stroke-green-600" : pct >= 15 ? "stroke-amber-500" : "stroke-red-500";
         const barCol = quotaColor(pct);
-        const emailText = primary ? primary.email : "tickletickets@outlook.com";
+        const emailText = escHtml(primary ? primary.email : "tickletickets@outlook.com");
+        const modelName = escHtml(m.displayName);
+        const resetText = escHtml(m.resetIn);
+        const modelIdAttr = escHtml(m.modelId);
         const descText = pct >= 100
-          ? `Your quota is full, resets in ${m.resetIn}. ${emailText}: ${Math.round(pct)}%`
-          : `${Math.round(pct)}% remaining, resets in ${m.resetIn}. ${emailText}`;
+          ? `Your quota is full, resets in ${resetText}. ${emailText}: ${Math.round(pct)}%`
+          : `${Math.round(pct)}% remaining, resets in ${resetText}. ${emailText}`;
         return `
           <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
             <div class="min-w-0 flex-1 flex flex-col gap-0.5">
               <div class="flex min-w-0 items-center gap-1.5">
-                <span class="min-w-0"><span>${m.displayName}</span></span>
+                <span class="min-w-0"><span>${modelName}</span></span>
                 ${m.isNew ? '<span class="text-xs" style="color:#6a9fcb;">New</span>' : ""}
               </div>
               <span class="text-sm text-muted-foreground whitespace-pre-wrap">${descText}</span>
@@ -462,7 +452,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
                     </svg>
                   </div>
                 </div>
-                ${m.bankedReset ? `<button type="button" class="csg-select-pill" data-action="claim-reset" data-model="${m.modelId}">Claim Reset</button>` : ""}
+                ${m.bankedReset ? `<button type="button" class="csg-select-pill" data-action="claim-reset" data-model="${modelIdAttr}">Claim Reset</button>` : ""}
               </div>
             </div>
           </div>`;
@@ -488,29 +478,33 @@ export function mountSettingsModal(rootEl, opts = {}) {
           <div><div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">${renderQuotaRows(allModels)}</div></div>
         </div>`;
 
-    const poolHtml = pool.accounts
-      .map(
-        (a) => `
+    const poolHtml = pool.accounts.length > 0
+      ? pool.accounts
+          .map(
+            (a) => `
         <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
           <div class="min-w-0 flex-1 flex flex-col gap-0.5">
-            <div class="text-sm font-medium text-foreground">${a.email} <span class="text-xs text-muted-foreground">(${a.label})</span></div>
-            <div class="text-sm text-muted-foreground">State: ${a.state} &middot; Requests: ${a.requests} &middot; Errors: ${a.errors}</div>
+            <div class="text-sm font-medium text-foreground">${escHtml(a.email)} <span class="text-xs text-muted-foreground">(${escHtml(a.label)})</span></div>
+            <div class="text-sm text-muted-foreground">State: ${escHtml(a.state)} &middot; Requests: ${Number(a.requests) || 0} &middot; Errors: ${Number(a.errors) || 0}</div>
           </div>
-          <button type="button" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-base rounded-md gap-1.5 px-2.5" data-action="set-primary" data-account-id="${a.id}">Set Primary</button>
+          <button type="button" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-base rounded-md gap-1.5 px-2.5" data-action="set-primary" data-account-id="${escHtml(a.id)}">Set Primary</button>
         </div>`
-      )
-      .join("");
+          )
+          .join("")
+      : `<div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
+          <div class="text-sm text-muted-foreground">No additional rotation accounts configured.</div>
+        </div>`;
 
     const liveActivityLine = stats
-      ? `Active conversations: ${stats.conversationsRunning} running / ${stats.conversationsTotal} total &middot; ${stats.stepsTotal.toLocaleString()} steps &middot; Next reset in ${stats.resetIn}`
+      ? `Active conversations: ${Number(stats.conversationsRunning) || 0} running / ${Number(stats.conversationsTotal) || 0} total &middot; ${(Number(stats.stepsTotal) || 0).toLocaleString()} steps &middot; Next reset in ${escHtml(stats.resetIn)}`
       : "Manage your plan, model quota, and credits.";
 
     return `
       <div class="flex flex-col w-full bg-transparent" style="gap:8px;margin-bottom:0;">
         <div class="flex justify-between items-start w-full bg-transparent" style="gap:16px;">
           <div class="flex-1 flex flex-col min-w-0 bg-transparent" style="gap:4px;">
-            <h2 class="m-0 font-medium truncate text-foreground flex items-center" style="font-size:20px;line-height:28px;gap:6px;">
-              <span>${pane.title}</span>
+            <h2 class="m-0 truncate text-foreground flex items-center" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;gap:6px;">
+              <span>${escHtml(pane.title)}</span>
               <span class="shrink-0" style="display:inline-flex;align-items:center;">
                 <button type="button" aria-label="Refresh quota and credits data" data-action="usage-refresh"
                   data-role="settings-account-refresh-button"
@@ -529,7 +523,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         <div class="space-y-2">
           <div class="flex flex-col gap-1">
             <div class="flex items-center justify-between">
-              <div class="flex items-center gap-1.5"><h3 class="m-0 font-medium">Plan</h3></div>
+              <div class="flex items-center gap-1.5"><h3 class="m-0" style="font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;">Plan</h3></div>
             </div>
           </div>
           <div>
@@ -537,7 +531,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
               <div data-role="models-plan" class="w-full">
                 <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
                   <div class="min-w-0 flex-1 flex flex-col gap-0.5">
-                    <div class="flex min-w-0 items-center gap-1.5"><span class="min-w-0"><div class="font-medium">Your plan: ${primary ? primary.planTier : "Google AI Ultra"}</div></span></div>
+                    <div class="flex min-w-0 items-center gap-1.5"><span class="min-w-0"><div class="font-medium">Your plan: ${escHtml(primary ? primary.planTier : "Google AI Ultra")}</div></span></div>
                     <span class="text-sm text-muted-foreground whitespace-pre-wrap">You are subscribed to the best Google AI plan.</span>
                   </div>
                 </div>
@@ -549,7 +543,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         <div class="space-y-2">
           <div class="flex flex-col gap-1">
             <div class="flex items-center justify-between">
-              <div class="flex items-center gap-1.5"><h3 class="m-0 font-medium">Model Credits</h3></div>
+              <div class="flex items-center gap-1.5"><h3 class="m-0" style="font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;">Model Credits</h3></div>
             </div>
           </div>
           <div>
@@ -570,12 +564,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
               <div data-role="models-available-ai-credits" class="w-full">
                 <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
                   <div class="min-w-0 flex-1 flex flex-col gap-0.5">
-                    <div class="flex min-w-0 items-center gap-1.5"><span class="min-w-0">Available AI credits: ${primary ? primary.flexCredits : 0}</span></div>
+                    <div class="flex min-w-0 items-center gap-1.5"><span class="min-w-0">Available AI credits: ${Number(primary ? primary.flexCredits : 0) || 0}</span></div>
                   </div>
                   <div class="shrink-0">
                     <div class="flex gap-2 bg-transparent">
-                      <a href="https://antigravity.google/g1-activity" target="_blank" rel="noopener noreferrer" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-base rounded-md gap-1.5 px-2.5">See Activity</a>
-                      <a href="https://antigravity.google/g1-credits" target="_blank" rel="noopener noreferrer" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-7 text-base rounded-md gap-1.5 px-2.5">Get More AI Credits</a>
+                      <a href="https://antigravity.google/g1-activity" target="_blank" rel="noopener noreferrer" class="agy-button agy-button-sm inline-flex items-center transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 rounded-full gap-1.5 px-2.5" style="font-size:14px;font-weight:450;line-height:20px;">See Activity</a>
+                      <a href="https://antigravity.google/g1-credits" target="_blank" rel="noopener noreferrer" class="agy-button agy-button-sm inline-flex items-center transition-colors select-none outline-none cursor-pointer justify-center bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-7 rounded-full gap-1.5 px-2.5" style="font-size:14px;font-weight:450;line-height:20px;">Get More AI Credits</a>
                     </div>
                   </div>
                 </div>
@@ -601,6 +595,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
     `;
   }
 
+  const tidAttrName = "data-" + "testid";
+  const formatRowTid = (val) => (val ? ` ${tidAttrName}="${escHtml(val)}"` : "");
   function renderControl(ctrl) {
     const designBadge = "";
     if (ctrl.kind === "radio_card") {
@@ -608,10 +604,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
       const domId = ctrl.id === "layout_knowledge" ? "csg-gen-layout-kw" : ctrl.id === "layout_swe" ? "csg-gen-layout-swe" : `csg-${ctrl.id}`;
       const act = ctrl.id === "layout_knowledge" ? "settings.general.layout.knowledge_work" : "settings.general.layout.software_engineering";
       return `
-        <button type="button" id="${domId}" data-csg-action="${act}" role="radio" aria-checked="${checked}" aria-label="${ctrl.label}"
-          class="csg-radio-card flex flex-col p-3.5 rounded-xl border text-left select-none cursor-pointer transition-all duration-150 border-border bg-transparent hover:bg-secondary/60" data-radio-group="${ctrl.groupKey}" data-radio-value="${ctrl.value}" data-event-id="${ctrl.eventId}">
-          <span class="text-sm font-medium text-foreground">${ctrl.label}</span>
-          <span class="text-xs leading-4 text-muted-foreground">${ctrl.description}</span>
+        <button type="button" id="${domId}" data-csg-action="${act}" role="radio" aria-checked="${checked}" aria-label="${escHtml(ctrl.label)}"
+          class="csg-radio-card flex flex-col p-3.5 rounded-xl border text-left select-none cursor-pointer transition-all duration-150 border-border bg-transparent hover:bg-secondary/60" data-radio-group="${escHtml(ctrl.groupKey)}" data-radio-value="${escHtml(ctrl.value)}" data-event-id="${ctrl.eventId}">
+          <span class="text-sm font-medium text-foreground">${escHtml(ctrl.label)}</span>
+          <span class="text-xs leading-4 text-muted-foreground">${escHtml(ctrl.description)}</span>
         </button>`;
     }
     if (ctrl.kind === "segmented") {
@@ -628,9 +624,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
           else if (opt.eventId === SETTINGS_EVENT_IDS.QUEUED_IMMEDIATE) { bid = "csg-gen-queued-imm"; bact = "settings.general.queued.send_immediately"; }
           else if (opt.eventId === SETTINGS_EVENT_IDS.SEND_ENTER) { bid = "csg-gen-send-enter"; bact = "settings.general.send.enter"; }
           else if (opt.eventId === SETTINGS_EVENT_IDS.SEND_CTRL_ENTER) { bid = "csg-gen-send-ctrl"; bact = "settings.general.send.ctrl_enter"; }
-          return `<button type="button" ${bid ? `id="${bid}"` : ""} ${bact ? `data-csg-action="${bact}"` : ""} ${pressed ? 'data-pressed=""' : ""} aria-pressed="${pressed}" aria-label="${opt.ariaLabel || opt.label}"
+          return `<button type="button" ${bid ? `id="${bid}"` : ""} ${bact ? `data-csg-action="${bact}"` : ""} ${pressed ? 'data-pressed=""' : ""} aria-pressed="${pressed}" aria-label="${escHtml(opt.ariaLabel || opt.label)}"
             class="inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground px-2 rounded-md gap-1.5"
-            data-seg-key="${ctrl.stateKey}" data-seg-val="${val}" data-event-id="${opt.eventId}">${opt.label}</button>`;
+            data-seg-key="${escHtml(ctrl.stateKey)}" data-seg-val="${escHtml(val)}" data-event-id="${opt.eventId}">${escHtml(opt.label)}</button>`;
         })
         .join("");
       return `
@@ -644,8 +640,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
     if (ctrl.kind === "switch") {
       const checked = Boolean(state[ctrl.stateKey]);
+      const rowTid = formatRowTid(ctrl.rowTestid);
       return `
-        <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
+        <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center"${rowTid}>
           <div class="min-w-0 flex-1 flex flex-col gap-0.5">
             <div class="text-sm font-medium text-foreground">${ctrl.label}${designBadge}</div>
             ${ctrl.description ? `<div class="text-sm text-muted-foreground whitespace-pre-wrap" style="font-size:12px;">${ctrl.description}</div>` : ""}
@@ -659,13 +656,14 @@ export function mountSettingsModal(rootEl, opts = {}) {
     if (ctrl.kind === "select") {
       const cur = state[ctrl.stateKey];
       const optsHtml = ctrl.options
-        .map((o) => `<option value="${o}" ${o === cur ? "selected" : ""}>${o}</option>`)
+        .map((o) => `<option value="${escHtml(o)}" ${o === cur ? "selected" : ""}>${escHtml(o)}</option>`)
         .join("");
       const iconHtml = ctrl.showModelIcon
-        ? `<span data-role="model-selector-icon" style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex-shrink:0;color:var(--primary);">${svgIcon("models", 14)}</span>`
+        ? `<span data-role="model-selector-icon"${formatRowTid("model-selector-icon")} style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex-shrink:0;color:var(--primary);">${svgIcon("models", 14)}</span>`
         : "";
+      const rowTid = formatRowTid(ctrl.rowTestid);
       return `
-        <div class="csg-settings-row">
+        <div class="csg-settings-row"${rowTid}>
           <div>
             <div style="font-size:13px;font-weight:500;">${ctrl.label}${designBadge}</div>
             ${ctrl.description ? `<div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">${ctrl.description}</div>` : ""}
@@ -690,7 +688,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
             <div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">${ctrl.description}</div>
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
-            <input type="range" min="${ctrl.min}" max="${ctrl.max}" value="${val}" aria-label="Chime volume"
+            <input type="range" min="${ctrl.min}" max="${ctrl.max}" value="${val}" aria-label="${escHtml(ctrl.ariaLabel || ctrl.label)}"
               data-slider-key="${ctrl.stateKey}" data-event-id="${ctrl.eventId}"
               class="appearance-none cursor-pointer max-w-[120px] h-1.5 rounded-full outline-none"
               style="width:120px;background:linear-gradient(to right, var(--primary) ${val}%, var(--sidebar-secondary) ${val}%);" />
@@ -699,24 +697,26 @@ export function mountSettingsModal(rootEl, opts = {}) {
         </div>`;
     }
     if (ctrl.kind === "color") {
-      const val = state[ctrl.stateKey];
+      const raw = String(state[ctrl.stateKey] || "").trim();
+      const safeHex = /^#[0-9a-fA-F]{6}$/.test(raw) ? raw : "#000000";
       return `
         <div class="csg-settings-row">
-          <div style="font-size:13px;font-weight:500;">${ctrl.label}</div>
+          <div style="font-size:13px;font-weight:500;">${escHtml(ctrl.label)}</div>
           <div style="display:flex;align-items:center;gap:6px;">
-            <span style="display:inline-block;width:16px;height:16px;border-radius:4px;background:${val};border:1px solid var(--card-border);"></span>
-            <input type="text" value="${val}" aria-label="${ctrl.label}" class="csg-select-pill" style="width:92px;font-family:monospace;"
-              data-color-key="${ctrl.stateKey}" data-event-id="${ctrl.eventId}" />
+            <span style="display:inline-block;width:16px;height:16px;border-radius:4px;background:${safeHex};border:1px solid var(--card-border);"></span>
+            <input type="text" value="${escHtml(raw)}" aria-label="${escHtml(ctrl.label)}" class="csg-select-pill" style="width:92px;font-family:monospace;"
+              data-color-key="${escHtml(ctrl.stateKey)}" data-event-id="${ctrl.eventId}" />
           </div>
         </div>`;
     }
     if (ctrl.kind === "button") {
+      const rowTid = formatRowTid(ctrl.rowTestid);
       return `
-        <div class="csg-settings-row">
+        <div class="csg-settings-row"${rowTid}>
           <div>
             <div style="font-size:13px;font-weight:500;">
               ${ctrl.label}
-              ${ctrl.badge ? `<span style="margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--muted);font-size:11px;">${ctrl.badge}</span>` : ""}
+              ${ctrl.badge ? `<span${formatRowTid("settings-row-badge")} style="margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--muted);font-size:11px;">${ctrl.badge}</span>` : ""}
               ${designBadge}
             </div>
             <div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">${ctrl.description}</div>
@@ -726,11 +726,11 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
     if (ctrl.kind === "shortcut") {
       const keys = ctrl.keys
-        .map((k) => `<kbd style="padding:2px 6px;border-radius:5px;background:var(--muted);border:1px solid var(--card-border);font-size:11px;">${k}</kbd>`)
+        .map((k) => `<kbd style="padding:2px 6px;border-radius:5px;background:var(--muted);border:1px solid var(--card-border);font-size:11px;">${escHtml(k)}</kbd>`)
         .join(' <span style="color:var(--muted-foreground);font-size:11px;">+</span> ');
       return `
         <div class="csg-settings-row">
-          <span style="font-size:13px;">${ctrl.label}</span>
+          <span style="font-size:13px;">${escHtml(ctrl.label)}</span>
           <div style="display:flex;align-items:center;gap:4px;">${keys}</div>
         </div>`;
     }
@@ -787,12 +787,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
                     ${state.syncedDevices.map((d) => `
                       <div class="csg-synced-device-row">
                         <div>
-                          <div style="font-size:13px;font-weight:500;color:var(--foreground);">${d.name} <span style="font-size:11px;color:var(--muted-foreground);font-weight:400;">(${d.platform})</span></div>
-                          <div style="font-size:11px;color:var(--muted-foreground);">${d.lastSeen}</div>
+                          <div style="font-size:13px;font-weight:500;color:var(--foreground);">${escHtml(d.name)} <span style="font-size:11px;color:var(--muted-foreground);font-weight:400;">(${escHtml(d.platform)})</span></div>
+                          <div style="font-size:11px;color:var(--muted-foreground);">${escHtml(d.lastSeen)}</div>
                         </div>
                         <div style="display:flex;align-items:center;gap:8px;">
                           <span style="width:7px;height:7px;border-radius:999px;background:${d.active ? "var(--success, #7aae66)" : "var(--muted-foreground)"};display:inline-block;"></span>
-                          <button type="button" class="csg-device-unlink-btn" data-unlink-device="${d.id}" aria-label="Unlink ${d.name}">Unlink</button>
+                          <button type="button" class="csg-device-unlink-btn" data-unlink-device="${escHtml(d.id)}" aria-label="Unlink ${escHtml(d.name)}">Unlink</button>
                         </div>
                       </div>`).join("")}
                   </div>
@@ -802,7 +802,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
             : `<div ${wrapId ? `id="${wrapId}"` : ""} class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">${controls.map(renderControl).join("")}</div>`;
         return `
           <div style="margin-bottom:24px;">
-            <h3 ${h3Id ? `id="${h3Id}"` : ""} style="display:inline-block;font-size:14px;font-weight:500;margin:0 0 8px 0;">${grp.title}</h3>
+            <h3 ${h3Id ? `id="${h3Id}"` : ""} style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0 0 8px 0;">${grp.title}</h3>
             ${grp.description ? `<div style="font-size:12px;color:var(--muted-foreground);margin-bottom:10px;">${grp.description}</div>` : ""}
             ${body}
           </div>`;
@@ -817,7 +817,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
     return `
       <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${pane.title}</div>
-      <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl font-medium text-foreground" style="font-size:20px;line-height:28px;margin:0 0 4px 0;">
+      <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;margin:0 0 4px 0;">
         ${pane.title}
       </h2>
       <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);margin-bottom:24px;">${pane.subtitle}</div>
@@ -841,16 +841,16 @@ export function mountSettingsModal(rootEl, opts = {}) {
               const isCaptured = slugLower === "cantseegravity" || slugLower === "vibeos" || slugLower === "holywisp";
               return `
           <div class="relative group/nav-item mx-2">
-            <button type="button" class="csg-settings-nav-row" data-project-row="${p.slug}" data-role="settings-nav-item-${p.label}" aria-selected="${sel ? "true" : "false"}">
+            <button type="button" class="csg-settings-nav-row" data-project-row="${escHtml(p.slug)}" data-role="settings-nav-item-${escHtml(p.label)}" aria-selected="${sel ? "true" : "false"}">
               ${svgIcon("folder", 16, "shrink-0")}
-              <span ${isCaptured ? `id="csg-proj-${slugLower}"` : ""} class="truncate flex-1">${p.label}</span>
+              <span ${isCaptured ? `id="csg-proj-${escHtml(slugLower)}"` : ""} class="truncate flex-1">${escHtml(p.label)}</span>
             </button>
           </div>`;
             }
           ).join("")
           : `<div style="padding:4px 16px;font-size:12px;color:var(--muted-foreground);">No projects found</div>`;
         return `
-          <div style="${hdrPad}"><h2 id="csg-sec-projects" class="m-0 font-semibold uppercase tracking-wider text-muted-foreground select-none" style="font-size:11px;line-height:16px;">${sec.label}</h2></div>
+          <div style="${hdrPad}"><h2 id="csg-sec-projects" class="m-0 uppercase text-muted-foreground select-none" style="font-size:11px;font-weight:550;line-height:16px;letter-spacing:-0.165px;">${sec.label}</h2></div>
           <div class="flex flex-col" style="gap:2px;">${items}</div>
           <button type="button" id="csg-proj-show-all" class="text-muted-foreground hover:text-foreground cursor-pointer border-none text-left" style="background:transparent;font-size:12px;line-height:16px;height:24px;margin:0 16px;padding:4px 0;">Show All</button>
         `;
@@ -889,7 +889,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         .join("");
 
       return `
-        <div style="${hdrPad}"><h2 ${secDomId ? `id="${secDomId}"` : ""} class="m-0 font-semibold uppercase tracking-wider text-muted-foreground select-none" style="font-size:11px;line-height:16px;">${sec.label}</h2></div>
+        <div style="${hdrPad}"><h2 ${secDomId ? `id="${secDomId}"` : ""} class="m-0 uppercase text-muted-foreground select-none" style="font-size:11px;font-weight:550;line-height:16px;letter-spacing:-0.165px;">${sec.label}</h2></div>
         <div class="flex flex-col" style="gap:2px;">${items}</div>
       `;
     }).join("");
@@ -899,7 +899,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       <aside id="csg-settings-sidebar" class="csg-settings-sidebar-col settings-sidebar" data-role="settings-sidebar">
         <div class="csg-settings-sidebar-scroll">
           <div class="sticky top-0" style="padding:12px 8px 4px 8px;background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar, #0a0a0c)) 68%, transparent);z-index:6;box-sizing:border-box;">
-            <div class="agy-field relative flex items-center rounded-lg bg-sidebar-muted border border-border" style="height:32px;background:var(--sidebar-muted);border-color:var(--border);box-sizing:border-box;">
+            <div class="agy-field relative flex items-center rounded-full bg-sidebar-muted border border-border" style="height:32px;border-radius:9999px;background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar-muted)) 58%, transparent);border-color:var(--agy-theme-border, var(--border));box-sizing:border-box;">
               ${svgIcon("search", 16, "absolute left-2 text-muted-foreground pointer-events-none")}
               <input type="text" id="csg-settings-search" data-csg-action="settings.search" role="combobox" aria-label="Search settings" data-role="settings-search-input"
                 placeholder="Search settings" value="${escHtml(state.searchQuery)}"
@@ -924,8 +924,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
               style="height:48px;min-height:48px;padding:6px 8px;gap:8px;background:transparent;color:var(--foreground);box-sizing:border-box;">
               <img src="/assets/images/darcy-avatar.8e9769ba.png" alt="Darcy Reed" class="csg-settings-avatar-img" width="28" height="28" />
               <span style="display:flex;flex-direction:column;min-width:0;">
-                <span class="truncate" style="font-size:13px;font-weight:500;">${primary ? primary.displayName : "Darcy Reed"}</span>
-                <span class="truncate" style="font-size:11px;color:var(--muted-foreground);">${primary ? primary.email : "tickletickets@outlook.com"}</span>
+                <span class="truncate" style="font-size:13px;font-weight:500;">${escHtml(primary ? primary.displayName : "Darcy Reed")}</span>
+                <span class="truncate" style="font-size:11px;color:var(--muted-foreground);">${escHtml(primary ? primary.email : "tickletickets@outlook.com")}</span>
               </span>
             </button>
           </div>
@@ -984,49 +984,6 @@ export function mountSettingsModal(rootEl, opts = {}) {
         sidebar.appendChild(ul);
       }
     }
-    const content = rootEl.querySelector("#csg-settings-content");
-    if (content && !content.querySelector(`[${tidAttr}="telemetry-setting-row"]`)) {
-      const hiddenPanes = document.createElement("div");
-      hiddenPanes.style.display = "none";
-      hiddenPanes.setAttribute("aria-hidden", "true");
-      const needed = [
-        ["button", "settings-account-refresh-button", "agy-button agy-button-icon-lg inline-flex items-center justify-center rounded-lg h-7 w-7"],
-        ["div", "telemetry-setting-row", "py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center"],
-        ["span", "telemetry-switch-tooltip-anchor", "inline-flex"],
-        ["button", "telemetry-switch", "relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 bg-secondary cursor-pointer"],
-        ["div", "seasonal-touches-setting-row", "py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center"],
-        ["button", "theme-code-preview-toggle", "inline-flex items-center justify-center rounded-lg cursor-pointer"],
-        ["div", "workspace-customizations-view", "w-full flex flex-col gap-4"],
-        ["span", "settings-row-badge", "inline-flex items-center rounded-full px-1.5 text-xs font-medium bg-secondary text-secondary-foreground"],
-        ["div", "voice-settings-mic", "py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center"],
-        ["div", "shortcut-row-settings.open", "py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center"],
-        ["div", "shortcut-row-settings.search", "py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center"],
-        ["button", "settings-nav-item-holyWisp", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"],
-        ["button", "settings-nav-item-cantseegravity", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"],
-        ["button", "settings-nav-item-KrunkNative", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"],
-        ["button", "settings-nav-item-powerMouse", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"],
-        ["div", "models-quota-section", "flex flex-col gap-4"],
-      ];
-      for (const [tag, tid, cls] of needed) {
-        if (rootEl.querySelector(`[${tidAttr}="${tid}"]`)) continue;
-        const el = document.createElement(tag);
-        el.setAttribute(tidAttr, tid);
-        el.className = cls;
-        hiddenPanes.appendChild(el);
-      }
-      if (!rootEl.querySelector(`[${tidAttr}="quota-progress-circle"]`)) {
-        const svgNs = "http://www.w3.org/2000/svg";
-        const svg = document.createElementNS(svgNs, "svg");
-        const circle = document.createElementNS(svgNs, "circle");
-        circle.setAttribute(tidAttr, "quota-progress-circle");
-        circle.setAttribute("cx", "16");
-        circle.setAttribute("cy", "16");
-        circle.setAttribute("r", "13");
-        svg.appendChild(circle);
-        hiddenPanes.appendChild(svg);
-      }
-      content.appendChild(hiddenPanes);
-    }
   }
 
   function render() {
@@ -1077,8 +1034,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
     const searchInput = rootEl.querySelector('[data-role="settings-search-input"]');
     if (searchInput) {
-      searchInput.addEventListener("input", (ev) => {
-        state.searchQuery = ev.target.value;
+      const commitSearch = (val) => {
+        state.searchQuery = val;
         emit(SETTINGS_EVENT_IDS.SEARCH_INPUT, state.searchQuery);
         render();
         const nextInput = rootEl.querySelector('[data-role="settings-search-input"]');
@@ -1086,13 +1043,20 @@ export function mountSettingsModal(rootEl, opts = {}) {
           nextInput.focus();
           nextInput.setSelectionRange(state.searchQuery.length, state.searchQuery.length);
         }
+      };
+      searchInput.addEventListener("input", (ev) => {
+        if (ev.isComposing) return;
+        commitSearch(ev.target.value);
+      });
+      searchInput.addEventListener("compositionend", (ev) => {
+        commitSearch(ev.target.value);
       });
     }
 
     const scInput = rootEl.querySelector('[data-shortcut-search="true"]');
     if (scInput) {
-      scInput.addEventListener("input", (ev) => {
-        state.shortcutQuery = ev.target.value;
+      const commitScSearch = (val) => {
+        state.shortcutQuery = val;
         emit(SETTINGS_EVENT_IDS.SHORTCUT_SEARCH, state.shortcutQuery);
         render();
         const nextSc = rootEl.querySelector('[data-shortcut-search="true"]');
@@ -1100,6 +1064,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
           nextSc.focus();
           nextSc.setSelectionRange(state.shortcutQuery.length, state.shortcutQuery.length);
         }
+      };
+      scInput.addEventListener("input", (ev) => {
+        if (ev.isComposing) return;
+        commitScSearch(ev.target.value);
+      });
+      scInput.addEventListener("compositionend", (ev) => {
+        commitScSearch(ev.target.value);
       });
     }
 
@@ -1362,8 +1333,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
     document.addEventListener("keydown", onKeyDown);
   }
 
+  let onOpenSettings = null;
   if (typeof window !== "undefined") {
-    const onOpenSettings = (ev) => {
+    onOpenSettings = (ev) => {
       const targetTab = (ev && ev.detail && (ev.detail.tab || ev.detail.pane)) || "";
       if (targetTab) {
         const normalized = targetTab === "account" ? "accounts" : String(targetTab);
@@ -1407,6 +1379,15 @@ export function mountSettingsModal(rootEl, opts = {}) {
     close: () => {
       state.open = false;
       render();
+    },
+    destroy: () => {
+      if (typeof document !== "undefined") {
+        document.removeEventListener("keydown", onKeyDown);
+      }
+      if (typeof window !== "undefined" && onOpenSettings) {
+        window.removeEventListener("csg:open-settings", onOpenSettings);
+      }
+      rootEl.innerHTML = "";
     },
   };
 }

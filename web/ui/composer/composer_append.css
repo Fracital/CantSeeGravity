@@ -223,11 +223,11 @@ body {
   --composer-outer-bg: #12241c;
 }
 
-/* Filled red circular send button with white arrow; empty muted bg matches live Christmas ref color(srgb 0.461373 0.201569 0.182157) */
+/* Filled accent circular send button matching live.css:2320-2345 (disabled uses 45% accent mixed over card, opacity 0.72) */
 #csg-composer-send-btn {
-  background-color: color(srgb 0.461373 0.201569 0.182157);
-  color: #ffffff;
-  opacity: 1;
+  background-color: color-mix(in srgb, var(--agy-theme-accent, var(--accent, #e23a3a)) 45%, var(--agy-theme-card, var(--card, #101f19)));
+  color: var(--agy-theme-accent-fg, #ffffff);
+  opacity: 0.72;
   font-size: 14px;
   line-height: 20px;
   font-weight: 350;
@@ -242,8 +242,8 @@ body {
 }
 
 #csg-composer-send-btn[data-ready="true"] {
-  background-color: var(--accent, #e23a3a);
-  color: #ffffff;
+  background-color: var(--agy-theme-accent, var(--accent, #e23a3a));
+  color: var(--agy-theme-accent-fg, #ffffff);
   opacity: 1;
   box-shadow: none !important;
   cursor: pointer;
@@ -269,8 +269,7 @@ body {
   background-color: var(--secondary);
 }
 
-/* Add Context (+) button: filled accent red circle in active theme (5c832def.jpg (488,806) rgb(241,57,65) / live.css:2321),
-   28x28 rounded-full, white glyph, zero glow */
+/* Add Context (+) button matching live_rip/composer.json verbatim (transparent bg, secondary-foreground glyph, hover:bg-secondary) */
 #csg-composer-plus-btn {
   display: inline-flex;
   align-items: center;
@@ -278,23 +277,22 @@ body {
   width: 28px;
   height: 28px;
   padding: 6px;
-  background-color: var(--accent, #f13941);
-  color: #ffffff;
+  background-color: transparent;
+  color: var(--secondary-foreground, #bcbdc6);
   border: 0;
   border-radius: 9999px;
   box-shadow: none !important;
 }
 
 #csg-composer-plus-btn:hover {
-  background-color: color-mix(in srgb, var(--accent, #f13941) 88%, #ffffff);
-  color: #ffffff;
+  background-color: var(--secondary, rgba(255, 255, 255, 0.08));
+  color: var(--foreground, #ffffff);
   box-shadow: none !important;
 }
 
 #csg-composer-plus-btn:focus-visible {
-  outline: 2px solid var(--accent, #f13941);
-  outline-offset: 2px;
-  box-shadow: none !important;
+  outline: none;
+  box-shadow: 0 0 0 1px var(--focus-ring-offset-color, rgb(255 255 255 / 0.25)), 0 0 0 3px var(--focus-ring-color, rgb(255 255 255 / 0.10));
 }
 
 /* Baseline and gap alignment for composer footer controls (computed_styles[856,858,865,871,879]) */
@@ -327,6 +325,8 @@ body {
   display: inline-flex;
   align-items: center;
   height: 28px;
+  font-size: 12px;
+  font-weight: 350;
   line-height: 16px;
   gap: 4px;
   border-radius: 9999px;

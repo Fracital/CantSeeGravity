@@ -35,7 +35,7 @@ static const csg_uikit_node_t k_auto_nodes[] = {
 	/* 5: Main Automations inset view (CAPTURED: geo[781] 257,40,1564,935; main.js pLe) */
 	{
 		CSG_AUTO_NODE_VIEW, CSG_AUTO_NODE_ROOT, "div", "sidecars-view",
-		"flex-1 flex flex-row overflow-hidden h-full min-h-0 min-w-0 bg-background",
+		"@container/sidecars flex-1 flex flex-row overflow-hidden h-full min-h-0 min-w-0 bg-background",
 		NULL, 257.0f, 40.0f, 1564.0f, 935.0f, 0, 0
 	},
 	/* 6: Header row (CAPTURED: 02_automations.png; max-w-[880px] centered in 1564px) */
@@ -48,7 +48,7 @@ static const csg_uikit_node_t k_auto_nodes[] = {
 	{
 		CSG_AUTO_NODE_TITLE, CSG_AUTO_NODE_HEADER, "h1", "automations-title",
 		"text-xl font-medium text-foreground select-none m-0",
-		"Automations", 643.0f, 75.0f, 126.91f, 28.0f, 0, 0
+		"Automations", 643.0f, 75.0f, 114.22f, 28.0f, 0, 0
 	},
 	/* 8: Create with Prompt button (CAPTURED: 02_automations.png, main.js pLe) */
 	{
@@ -75,7 +75,7 @@ static const csg_uikit_node_t k_auto_nodes[] = {
 	{
 		CSG_AUTO_NODE_EMPTY_STATE, CSG_AUTO_NODE_VIEW, "div", "sidecar-list-empty",
 		"px-2.5 py-16",
-		"No automations yet", 643.0f, 198.0f, 448.0f, 72.0f, 0, 0
+		"No automations yet", 631.0f, 137.0f, 816.0f, 196.0f, 0, 0
 	},
 	/* 12: Automation list container (CAPTURED markup: main.js SKe) */
 	{

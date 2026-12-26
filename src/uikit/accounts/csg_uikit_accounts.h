@@ -167,7 +167,7 @@ enum {
 	CSG_ACCT_NODE_DELETE_DATA_BTN       = 58,
 
 	/* Main Sidebar Footer Account Row (CAPTURED: real Antigravity screenshot, rect 8,943 240x32)
-	 * Replaces old Settings gear row with round avatar + "Darcy Reed · Ultra" + chevron */
+	 * Replaces old Settings gear row with round avatar + "Darcy Reed - Ultra" + chevron */
 	CSG_ACCT_NODE_SIDEBAR_FOOTER_ROW    = 59,
 	CSG_ACCT_NODE_SIDEBAR_FOOTER_AVATAR = 60,
 	CSG_ACCT_NODE_SIDEBAR_FOOTER_NAME   = 61,

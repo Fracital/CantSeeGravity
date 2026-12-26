@@ -18,18 +18,26 @@ for (const marker of [
   'data-testid="bottom-terminal-panel-title"',
   'data-testid="bottom-terminal-panel-active-shell"',
   'data-testid="bottom-terminal-panel-menu-split"',
+  'data-testid="bottom-terminal-panel-menu-kill"',
   'data-testid="bottom-terminal-panel-new"',
   'data-testid="bottom-terminal-panel-close"',
+  'data-testid="bottom-terminal-panel-starting"',
+  'data-testid="bottom-terminal-panel-empty"',
   'data-testid="bottom-terminal-panel-sidebar"',
   'data-testid="terminal-split-container"',
   'data-testid="terminal-output-card"',
   'data-testid="terminal-card-copy-button"',
   'data-testid="terminal-selection-popup-quote-button"',
-  'data-testid="terminal-selection-popup-side-question-button"',
-  'data-testid="csg-terminal-clear-design"',
-  'data-testid="csg-terminal-maximize-design"'
+  'data-testid="terminal-selection-popup-side-question-button"'
 ]) {
   assert.ok(html.includes(marker), `Missing marker in index.html: ${marker}`);
+}
+for (const forbidden of [
+  "csg-terminal-clear-design",
+  "csg-terminal-maximize-design",
+  "csg-terminal-running-spinner-design"
+]) {
+  assert.ok(!html.includes(forbidden), `Invented DESIGN element must not be in index.html: ${forbidden}`);
 }
 
 const cssExpected = {

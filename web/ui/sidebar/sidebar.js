@@ -155,7 +155,7 @@ const AGY_ROW_STATUS =
   "agy-row-status items-center gap-1.5 flex group-hover:opacity-0 group-has-[:focus-visible]:opacity-0 has-[:focus-visible]:opacity-0";
 
 const AGY_STATUS_TASK_RUNNING_SVG =
-  '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 opacity-70" data-testid="status-task-running" aria-label="Task running"><path d="M3.7 5.2L6.7 8L3.7 10.8"></path><path data-agent-state-caret="" d="M8.3 10.8H12.3" style="animation: 2.8s ease-in-out 0s infinite normal none running agentStateCaret;"></path></svg>';
+  '<svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 opacity-70" data-testid="status-task-running"><path d="M3.7 5.2L6.7 8L3.7 10.8"></path><path data-agent-state-caret="" d="M8.3 10.8H12.3" style="animation: 2.8s ease-in-out 0s infinite normal none running agentStateCaret;"></path></svg>';
 const AGY_STATUS_LOADING_SPINNER_HTML =
   '<span aria-hidden="true" class="grid place-content-center shrink-0 opacity-70" data-testid="status-loading-spinner" style="width:16px;height:16px;grid-template-columns:repeat(2,4px);gap:2px;"><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out 0s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -1.05s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -0.35s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -0.7s infinite normal none running agentStateDot;"></span></span>';
 const AGY_STATUS_UNREAD_DOT_HTML =
@@ -173,7 +173,8 @@ function escapeHtml(str) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 const SIDEBAR_ORDER_STORAGE_KEY = "agy.sidebar.order.v1";
@@ -299,7 +300,7 @@ export function mountSidebar(container, initialData = {}) {
       .map((proj) => {
         const active = proj.id === state.activeProjectId ? ' data-active="true"' : "";
         return `
-          <div class="pb-[1px]" data-project-id="${escapeHtml(proj.id)}">
+          <div class="pb-[1px]" data-project-row="true" data-project-id="${escapeHtml(proj.id)}">
             <div class="${AGY_SIDEBAR_ROW}" style="--row-bg: var(--sidebar);"${active}>
               <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" draggable="false"></a>
               <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
@@ -370,7 +371,7 @@ export function mountSidebar(container, initialData = {}) {
                 <div class="relative flex items-center min-h-[1lh]">
                   <div class="${AGY_ROW_ACTIONS}" style="background: linear-gradient(to right, transparent 0%, var(--row-bg) 25%);">
                     <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-archive-button" data-action="archive" data-row-id="${escapeHtml(row.id)}" aria-label="Archive conversation">${svgHtml("archive", 16)}</button>
-                    <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options">${svgHtml("moreVert", 16)}</button>
+                    <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options" tabindex="0" aria-haspopup="menu" data-no-drag="" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
                   </div>
                   ${statusIndicator}
                 </div>
@@ -449,9 +450,9 @@ export function mountSidebar(container, initialData = {}) {
 
             <div class="px-2">
               <div class="flex flex-col gap-1" data-testid="sidebar-navigation-items">
-                <a href="/" id="new-conversation-button" data-testid="new-conversation-button" class="${AGY_NAV_BTN_RAISED}">${svgHtml("add", 16)}<span class="truncate">New Conversation</span><kbd data-testid="new-conversation-shortcut" class="agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex group-focus-visible/sidebar-button:inline-flex">Ctrl+N</kbd></a>
+                <a href="/" id="new-conversation-button" data-testid="new-conversation-button" class="${AGY_NAV_BTN_RAISED}">${svgHtml("add", 16)}<span class="truncate">New Conversation</span><kbd aria-hidden="true" data-testid="new-conversation-shortcut" class="agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex group-focus-visible/sidebar-button:inline-flex">Ctrl+Shift+O</kbd></a>
                 <button type="button" id="automations-button" data-testid="automations-button" class="${AGY_NAV_BTN_GHOST}">${svgHtml("schedule", 16)}<span class="truncate">Automations</span></button>
-                <a href="/plugins" id="plugins-button" data-testid="plugins-button" class="${AGY_NAV_BTN_GHOST}">${svgHtml("plugins", 16)}<span class="truncate">Plugins</span></a>
+                <a href="/customizations" id="plugins-button" data-testid="plugins-button" class="${AGY_NAV_BTN_GHOST}">${svgHtml("plugins", 16)}<span class="truncate">Plugins</span></a>
               </div>
             </div>
 
@@ -473,7 +474,7 @@ export function mountSidebar(container, initialData = {}) {
                       </h2>
                     </div>
                     <div class="flex items-center justify-end shrink-0 gap-1 -my-1">
-                      <span data-testid="section-hover-reveal" class="flex items-center gap-1 transition-opacity duration-100 opacity-0 group-hover/section-header:opacity-100 group-focus-within/section-header:opacity-100">
+                      <span data-testid="section-hover-reveal" data-section-active="false" class="flex items-center gap-1 transition-opacity duration-100 opacity-0 group-hover/section-header:opacity-100 group-focus-within/section-header:opacity-100">
                         <button type="button" class="${AGY_ICON_BTN_SM}" data-testid="sidebar-add-project-button" data-action="open-project-modal" aria-label="Create New Project">${svgHtml("createFolder", 16)}</button>
                       </span>
                       <button type="button" class="${AGY_ICON_BTN_SM}" data-testid="customize-sidebar-button" data-action="toggle-customize" aria-label="Customize Sidebar" aria-expanded="${state.customizeOpen ? "true" : "false"}">${svgHtml("tune", 14)}</button>
@@ -1715,7 +1716,7 @@ if (typeof document !== "undefined") {
                 <div class="relative flex items-center min-h-[1lh]" style="gap:6px;min-height:16px;">
                   <div class="${AGY_ROW_ACTIONS}" style="background: linear-gradient(to right, transparent 0%, var(--row-bg) 25%);">
                     <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-archive-button" data-action="archive" data-row-id="${escapeHtml(row.id)}" aria-label="Archive conversation">${svgHtml("archive", 16)}</button>
-                    <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options" aria-haspopup="menu" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
+                    <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options" tabindex="0" aria-haspopup="menu" data-no-drag="" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
                   </div>
                   ${statusHtml}
                 </div>
@@ -1854,7 +1855,7 @@ if (typeof document !== "undefined") {
               }
             }
             return `
-              <div class="pb-[1px]" data-project-id="${escapeHtml(proj.id)}">
+              <div class="pb-[1px]" data-project-row="true" data-project-id="${escapeHtml(proj.id)}">
                 <div class="${AGY_SIDEBAR_ROW}" data-selected="${isSel ? "true" : "false"}" data-expanded="${isExpanded ? "true" : "false"}" style="${selStyle}">
                   <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" aria-expanded="${isExpanded ? "true" : "false"}" draggable="false"></a>
                   <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">

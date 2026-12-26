@@ -57,15 +57,10 @@
     <!-- Verbatim top drag resize handle -->
     <div id="bottom-terminal-panel-resize-handle" data-testid="bottom-terminal-panel-resize-handle" class="absolute -top-1 left-0 right-0 h-2 cursor-row-resize z-10 touch-none" title="Resize Terminal Panel"></div>
 
-    <!-- Verbatim h-9 (36px) header bar -->
-    <header id="bottom-terminal-panel-header" data-testid="bottom-terminal-panel-header" class="shrink-0 h-9 flex items-center gap-0.5 pl-3 pr-2 border-b border-border">
+    <!-- Verbatim h-9 (36px) header bar (SCe @11794394: no bottom border, no invented clear/maximize buttons) -->
+    <header id="bottom-terminal-panel-header" data-testid="bottom-terminal-panel-header" class="shrink-0 h-9 flex items-center gap-0.5 pl-3 pr-2">
       <span id="bottom-terminal-panel-title" data-testid="bottom-terminal-panel-title" class="text-muted-foreground truncate min-w-0 text-sm">Terminal</span>
       <span id="terminal-cwd-breadcrumb" data-testid="terminal-cwd-breadcrumb" class="ml-2 text-xs font-mono text-muted-foreground truncate max-w-[260px]" title="Working directory: ~/src/cantseegravity">~/src/cantseegravity</span>
-      <!-- DESIGN: running spinner in header -->
-      <span id="csg-terminal-running-spinner-design" data-testid="csg-terminal-running-spinner-design" class="csg-term-hidden ml-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
-        <span class="csg-term-spinner" aria-hidden="true"></span>
-        <span>Running...</span>
-      </span>
       <span id="terminal-exit-code" data-testid="terminal-exit-code" class="ml-2 text-xs font-mono text-muted-foreground"></span>
       <span id="terminal-password-warning" data-testid="terminal-password-warning" role="note" aria-label="Password prompts are blocked" class="csg-term-hidden ml-2 inline-flex items-center text-xs text-muted-foreground"></span>
 
@@ -82,40 +77,19 @@
           <span data-csg-role="active-shell-label" class="truncate font-normal">bash</span>
         </button>
         <div data-csg-role="active-shell-menu" class="csg-term-dropdown-menu" role="menu">
-          <button type="button" data-csg-role="menu-split-btn" class="csg-term-menu-item" role="menuitem">
+          <button id="bottom-terminal-panel-menu-split" type="button" data-testid="bottom-terminal-panel-menu-split" data-csg-role="menu-split-btn" class="csg-term-menu-item" role="menuitem">
             <span>Split Terminal</span>
           </button>
-          <button type="button" data-csg-role="menu-kill-btn" class="csg-term-menu-item destructive" role="menuitem">
+          <button id="bottom-terminal-panel-menu-kill" type="button" data-testid="bottom-terminal-panel-menu-kill" data-csg-role="menu-kill-btn" class="csg-term-menu-item destructive" role="menuitem">
             <span>Kill Terminal</span>
           </button>
         </div>
       </div>
 
-      <!-- Split Terminal shortcut button -->
-      <button id="bottom-terminal-panel-menu-split" type="button" aria-label="Split Terminal" title="Split Terminal" data-testid="bottom-terminal-panel-menu-split" class="csg-term-icon-btn">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0">
-          <path d="M760-760h-0.62q-73.62,0-122.96,0t-49.35,0t0.92,0t2.15,0h-2.46q0,0 3.46,0t8.85,0H747.69q5.39,0 8.85,0t3.46,0ZM527.69-747.69q0-30.31 21-51.31T600-820H747.69Q778-820 799-799t21,51.31v375.38q-8.08,0-16.15,0t-16.15,0q-7.54,0-14.46,0t-13.23,0V-747.69q0-5.39-3.46-8.85T747.69-760H600q-5.39,0-8.85,3.46t-3.46,8.85v604.61q-25.69-3.08-42.85-22.73t-17.15-46.5V-747.69ZM212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H360.38q30.31,0 51.31,21t21,51.31v535.38q0,30.31-21,51.31t-51.31,21H212.31ZM372.69-747.69q0-5.39-3.46-8.85T360.38-760H212.31q-5.39,0-8.85,3.46T200-747.69v535.38q0,5.39 3.46,8.85t8.85,3.46H360.38q5.39,0 8.85-3.46t3.46-8.85V-747.69Zm0-12.31q0,0-3.46,0t-8.85,0H212.31q-5.39,0-8.85,0T200-760t3.46,0t8.85,0H360.38q5.39,0 8.85,0t3.46,0ZM760-55.39V-140H675.38v-60H760v-84.62h60V-200h84.62v60H820v84.62H760Z"></path>
-        </svg>
-      </button>
-
       <!-- Verbatim SCe @11794654: New Terminal (+) -->
       <button id="bottom-terminal-panel-new" type="button" aria-label="New Terminal" title="New Terminal" data-testid="bottom-terminal-panel-new" class="csg-term-icon-btn">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0">
           <path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"></path>
-        </svg>
-      </button>
-
-      <!-- DESIGN: Clear scrollback button -->
-      <button id="csg-terminal-clear-design" type="button" aria-label="Clear Terminal" title="Clear Terminal (Ctrl+L) [DESIGN]" data-testid="csg-terminal-clear-design" class="csg-term-icon-btn">
-        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0">
-          <path d="M292.31-140q-29.92,0-51.11-21.19T220-212.31V-720H180v-60H360v-35.38H600V-780H780v60H740v507.69Q740-182 719-161t-51.31,21H292.31ZM680-720H280v507.69q0,5.39 3.46,8.85t8.85,3.46H667.69q4.62,0 8.46-3.85t3.85-8.46V-720ZM376.16-280h60V-640h-60v360Zm147.69,0h60V-640h-60v360ZM280-720v507.69q0,5.39 0,8.85t0,3.46t0-3.46t0-8.85V-720Z"></path>
-        </svg>
-      </button>
-
-      <!-- DESIGN: Maximize panel toggle -->
-      <button id="csg-terminal-maximize-design" type="button" aria-label="Maximize Panel" title="Maximize Panel [DESIGN]" aria-pressed="false" data-testid="csg-terminal-maximize-design" class="csg-term-icon-btn">
-        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 -rotate-90">
-          <path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"></path>
         </svg>
       </button>
 
@@ -144,8 +118,13 @@
       <!-- Verbatim rLe @12212831: /terminal-standalone route host -->
       <div id="standalone-terminal-view" data-testid="standalone-terminal-view" class="csg-term-hidden flex h-[100dvh] w-screen flex-col overflow-hidden bg-background"></div>
 
-      <!-- Verbatim SCe empty state -->
-      <div data-csg-role="empty-state" class="csg-term-hidden absolute inset-0 flex flex-col items-center justify-center gap-3 text-muted-foreground bg-background">
+      <!-- Verbatim SCe @11795550: starting state -->
+      <div id="bottom-terminal-panel-starting" data-testid="bottom-terminal-panel-starting" class="csg-term-hidden absolute inset-0 h-full flex items-center justify-center gap-2 text-muted-foreground bg-background">
+        <span>Starting terminal...</span>
+      </div>
+
+      <!-- Verbatim SCe @11795700: empty state -->
+      <div id="bottom-terminal-panel-empty" data-testid="bottom-terminal-panel-empty" data-csg-role="empty-state" class="csg-term-hidden absolute inset-0 h-full flex flex-col items-center justify-center gap-3 text-muted-foreground bg-background">
         <span>No active terminals</span>
         <button type="button" data-csg-role="empty-new-btn" class="px-3 py-1.5 rounded-md bg-secondary text-foreground text-sm cursor-pointer border-0 hover:opacity-90">New Terminal</button>
       </div>

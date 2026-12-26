@@ -37,11 +37,14 @@
           <div id="agy-browser-tabstrip" role="tablist" aria-label="Browser tabs">
             <button class="agy-tab" role="tab" aria-selected="true" data-tab-key="tab-1" type="button">
               <span id="browser-tab-favicon-agent" data-testid="browser-tab-favicon-agent" data-agent-favicon-mode="cursor+ring" style="position:relative;display:inline-flex;width:16px;height:16px;align-items:center;justify-content:center;">
-                <svg id="browser-tab-favicon-agent-cursor" data-testid="browser-tab-favicon-agent-cursor" width="16" height="16" viewBox="1.3 1.3 20.5 20.5" aria-hidden="true" class="agy-fav-cursor-svg">
-                  <path fill="currentColor" d="M5.34 4.77 Q5 3 6.4 4.13 L17.8 13.27 Q19.2 14.4 17.41 14.56 L13.6 14.89 Q12.4 15 11.72 15.99 L9.42 19.32 Q8.4 20.8 8.06 19.03 Z"></path>
-                </svg>
-                <svg id="browser-tab-favicon-agent-ring" data-testid="browser-tab-favicon-agent-ring" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;">
-                  <circle cx="8" cy="8" r="7" fill="none" stroke="#3B82F6" stroke-width="1.2" opacity="0.7"></circle>
+                <span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;line-height:1;transform:scale(0.62);transform-origin:center;transition:transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);">
+                  <svg id="browser-tab-favicon-agent-cursor" data-testid="browser-tab-favicon-agent-cursor" width="16" height="16" viewBox="1.3 1.3 20.5 20.5" aria-hidden="true" class="agy-fav-cursor-svg">
+                    <path class="agy-fav-cursor-fill" d="M5.34 4.77 Q5 3 6.4 4.13 L17.8 13.27 Q19.2 14.4 17.41 14.56 L13.6 14.89 Q12.4 15 11.72 15.99 L9.42 19.32 Q8.4 20.8 8.06 19.03 Z"></path>
+                  </svg>
+                </span>
+                <svg id="browser-tab-favicon-agent-ring" data-testid="browser-tab-favicon-agent-ring" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;overflow:visible;">
+                  <circle cx="8" cy="8" r="7.1" fill="none" class="agy-fav-ring-track" stroke-width="1.6"></circle>
+                  <circle cx="8" cy="8" r="7.1" fill="none" class="agy-fav-ring-spin" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="13 31.6"></circle>
                 </svg>
               </span>
               <span>Sandbox Preview</span>
@@ -62,15 +65,16 @@
 
           <div id="browser-omnibox-pill" data-testid="browser-omnibox-pill" class="@container/omnibox">
             <span class="omnibox-security-badge" data-security-badge data-state="neutral"></span>
-            <span id="browser-url-dangerous-scheme" data-testid="browser-url-dangerous-scheme" hidden></span>
-            <input id="browser-url-input" data-testid="browser-url-input" type="text" placeholder="Enter URL (e.g. about:srcdoc or https://...)" spellcheck="false" />
-            <span id="browser-url-display" data-testid="browser-url-display" hidden></span>
+            <input id="browser-url-input" data-testid="browser-url-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" placeholder="Enter URL (e.g. about:srcdoc or https://...)" spellcheck="false" />
+            <span id="browser-url-display" data-testid="browser-url-display" hidden>
+              <span id="browser-url-dangerous-scheme" data-testid="browser-url-dangerous-scheme" hidden></span>
+            </span>
 
-            <div id="browser-autocomplete-dropdown" data-testid="browser-autocomplete-dropdown" data-open="false">
+            <div id="browser-autocomplete-dropdown" data-testid="browser-autocomplete-dropdown" role="listbox" data-open="false">
               <div class="browser-autocomplete-row">
-                <button id="browser-autocomplete-option" data-testid="browser-autocomplete-option" type="button">
+                <div id="browser-autocomplete-option" data-testid="browser-autocomplete-option" role="option" aria-selected="false">
                   <span>http://127.0.0.1:3000</span>
-                </button>
+                </div>
                 <button id="browser-history-delete-item" data-testid="browser-history-delete-item" type="button" style="margin-left:auto;">Remove</button>
               </div>
             </div>
@@ -197,7 +201,7 @@
           </div>
 
           <!-- Computer Live Pane (main.js L30306..L30826) -->
-          <section id="computer-live-pane" data-testid="computer-live-pane" class="bg-computer-live-stage" data-active="false">
+          <div id="computer-live-pane" data-testid="computer-live-pane" data-agy-agents-pane="" class="bg-computer-live-stage" data-active="false">
             <div id="computer-live-window-strip" data-testid="computer-live-window-strip">
               <button class="btn btn-secondary" id="computer-live-window-tab" data-testid="computer-live-window-tab" type="button">Desktop Window</button>
               <button class="btn btn-danger" id="computer-live-stop-button" data-testid="computer-live-stop-button" type="button" style="margin-left:auto;">Stop computer control</button>
@@ -233,7 +237,7 @@
                 <span class="muted">No app policies configured.</span>
               </div>
             </div>
-          </section>
+          </div>
 
         </div>
       </div>

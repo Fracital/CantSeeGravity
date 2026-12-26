@@ -610,7 +610,7 @@ export function renderMenu(def, opts = {}) {
     el.addEventListener("pointerenter", () => {
       if (item.disabled) return;
       for (const other of itemEls) other.removeAttribute("data-highlighted");
-      el.setAttribute("data-highlighted", "true");
+      el.setAttribute("data-highlighted", "");
       dispatchMenuEvent(def.id, item.id, item.eventId, "hover");
     });
 
@@ -651,18 +651,18 @@ export function renderMenu(def, opts = {}) {
   panel.addEventListener("keydown", (ev) => {
     const enabled = itemEls.filter((e) => e.getAttribute("aria-disabled") !== "true" && e.style.display !== "none");
     if (!enabled.length) return;
-    const cur = enabled.findIndex((e) => e.getAttribute("data-highlighted") === "true");
+    const cur = enabled.findIndex((e) => e.hasAttribute("data-highlighted"));
     if (ev.key === "ArrowDown") {
       ev.preventDefault();
       const next = enabled[(cur + 1) % enabled.length];
       enabled.forEach((e) => e.removeAttribute("data-highlighted"));
-      next.setAttribute("data-highlighted", "true");
+      next.setAttribute("data-highlighted", "");
       next.focus();
     } else if (ev.key === "ArrowUp") {
       ev.preventDefault();
       const prev = enabled[(cur - 1 + enabled.length) % enabled.length];
       enabled.forEach((e) => e.removeAttribute("data-highlighted"));
-      prev.setAttribute("data-highlighted", "true");
+      prev.setAttribute("data-highlighted", "");
       prev.focus();
     } else if (ev.key === "Escape") {
       panel.setAttribute("data-open", "false");

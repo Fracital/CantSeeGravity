@@ -164,6 +164,54 @@ body[data-has-browser-hole="true"] .agy-inset-shell .agy-sheet[data-sheet-inset]
   border-color: var(--border);
 }
 
+/* Verbatim agent favicon cursor & ring CSS from parity/assets/fetched/main.js L13131 */
+@keyframes agy-fav-dcspin {
+  to { transform: rotate(360deg); }
+}
+.agy-fav-cursor-svg {
+  filter: drop-shadow(0 1px 1.5px rgba(10, 12, 20, 0.25));
+}
+.dark .agy-fav-cursor-svg,
+[data-theme="dark"] .agy-fav-cursor-svg {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+.agy-fav-cursor-fill {
+  fill: #111317;
+  stroke: #FFFFFF;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  transition: fill 200ms ease, stroke 200ms ease;
+}
+.dark .agy-fav-cursor-fill,
+[data-theme="dark"] .agy-fav-cursor-fill {
+  fill: #FFFFFF;
+  stroke: #0B0C0F;
+}
+.agy-fav-ring-track {
+  stroke: #111317;
+  stroke-opacity: 0.2;
+}
+.dark .agy-fav-ring-track,
+[data-theme="dark"] .agy-fav-ring-track {
+  stroke: #FFFFFF;
+  stroke-opacity: 0.24;
+}
+.agy-fav-ring-spin {
+  stroke: #111317;
+  animation: agy-fav-dcspin 1s linear infinite;
+  transform-box: view-box;
+  transform-origin: 8px 8px;
+}
+.dark .agy-fav-ring-spin,
+[data-theme="dark"] .agy-fav-ring-spin {
+  stroke: #FFFFFF;
+}
+@media (prefers-reduced-motion: reduce) {
+  .agy-fav-ring-spin {
+    animation: none;
+  }
+}
+
 .agy-mode-switcher {
   display: inline-flex;
   align-items: center;

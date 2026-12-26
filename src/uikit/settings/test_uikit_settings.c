@@ -90,7 +90,34 @@ static void test_vdom_mount_zero_alloc(void) {
 
 	CHECK(bytes > 0u);
 	CHECK(vdom.alloc_count == 0u);
-	CHECK(csg_vdom_front(&vdom)->count == csg_uikit_settings_surface()->node_count);
+	const csg_uikit_surface_t *surf = csg_uikit_settings_surface();
+	CHECK(csg_vdom_front(&vdom)->count == surf->node_count);
+	for (size_t i = 0; i < surf->node_count; i++) {
+		const csg_uikit_node_t *src = &surf->nodes[i];
+		if (src->classes) {
+			CHECK(strlen(src->classes) < CSG_VDOM_VAL_MAX);
+		}
+		bool matched = false;
+		const csg_vdom_tree_t *tree = csg_vdom_front(&vdom);
+		for (uint16_t j = 0; j < tree->count; j++) {
+			if (tree->nodes[j].id == src->id) {
+				matched = true;
+				if (src->classes) {
+					bool class_ok = false;
+					for (uint8_t a = 0; a < tree->nodes[j].attr_count; a++) {
+						if (strcmp(tree->nodes[j].attrs[a].key, "class") == 0 &&
+						    strcmp(tree->nodes[j].attrs[a].val, src->classes) == 0) {
+							class_ok = true;
+							break;
+						}
+					}
+					CHECK(class_ok);
+				}
+				break;
+			}
+		}
+		CHECK(matched);
+	}
 	CHECK(csg_vdom_idle_tick(&vdom) == 0u);
 	CHECK(vdom.alloc_count == 0u);
 }
@@ -141,6 +168,39 @@ static void test_theme_and_account_usage_wiring(void) {
 	CHECK(csg_uikit_settings_handle_event(&st, &store, 1700000000, CSG_SET_EV_ACCOUNT_SET_PRIMARY, "acct-rot-1"));
 	const csg_account_t *primary = csg_accounts_select_for_ide(&store);
 	CHECK(primary != NULL && strcmp(primary->id, "acct-rot-1") == 0);
+
+	/* Synced C/JS event enum IDs */
+	CHECK(CSG_SET_EV_BROWSER_INTEGRATED_TOGGLE == 612);
+	CHECK(CSG_SET_EV_BROWSER_STREAM_MODE == 613);
+	CHECK(CSG_SET_EV_SYNC_OPEN_QR == 624);
+	CHECK(CSG_SET_EV_ENV_CONNECT_DEVBOX == 628);
+	CHECK(CSG_SET_EV_TAB_ACCOUNTS == 632);
+	CHECK(CSG_SET_EV_TAB_MODS == 633);
+	CHECK(CSG_SET_EV_TAB_MULTIMONITOR == 634);
+	CHECK(CSG_SET_EV_TAB_COS == 635);
+	CHECK(CSG_SET_EV_TAB_ENVIRONMENTS == 636);
+
+	/* Additional event handler transitions & boundary checks */
+	CHECK(csg_uikit_settings_handle_event(NULL, &store, 1700000000, CSG_SET_EV_CLOSE, NULL) == false);
+	CHECK(csg_uikit_settings_handle_event(&st, &store, 1700000000, CSG_SET_EV_TAB_APPEARANCE, NULL));
+	CHECK(st.active_tab == CSG_SET_TAB_APPEARANCE);
+	CHECK(csg_uikit_settings_handle_event(&st, &store, 1700000000, CSG_SET_EV_SEARCH_INPUT, "theme"));
+	CHECK(strcmp(st.search_query, "theme") == 0);
+	bool prev_seasonal = st.seasonal_hat_toggle;
+	CHECK(csg_uikit_settings_handle_event(&st, &store, 1700000000, CSG_SET_EV_SEASONAL_TOGGLE, NULL));
+	CHECK(st.seasonal_hat_toggle == !prev_seasonal);
+	bool prev_snow = st.snow_over_chatbar;
+	CHECK(csg_uikit_settings_handle_event(&st, &store, 1700000000, CSG_SET_EV_SNOW_TOGGLE, NULL));
+	CHECK(st.snow_over_chatbar == !prev_snow);
+	bool prev_idle = st.low_idle_memory_mode;
+	CHECK(csg_uikit_settings_handle_event(&st, &store, 1700000000, CSG_SET_EV_SYNC_LOW_IDLE, NULL));
+	CHECK(st.low_idle_memory_mode == !prev_idle);
+	bool prev_udp = st.udp_transport_primary;
+	CHECK(csg_uikit_settings_handle_event(&st, &store, 1700000000, CSG_SET_EV_SYNC_UDP_PRIMARY, NULL));
+	CHECK(st.udp_transport_primary == !prev_udp);
+	CHECK(csg_uikit_settings_handle_event(&st, &store, 1700000000, CSG_SET_EV_CLOSE, NULL));
+	CHECK(st.open == false);
+	CHECK(strcmp(csg_uikit_settings_find_theme(NULL)->name, "christmas") == 0);
 }
 
 int main(void) {

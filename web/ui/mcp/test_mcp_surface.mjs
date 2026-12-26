@@ -173,8 +173,6 @@ await send("Emulation.setDeviceMetricsOverride", {
   deviceScaleFactor: 1,
   mobile: false,
 });
-await new Promise((r) => setTimeout(r, 300));
-
 const evalJs = async (expression) => {
   const r = await send("Runtime.evaluate", { expression, returnByValue: true });
   if (r.exceptionDetails) {
@@ -182,6 +180,14 @@ const evalJs = async (expression) => {
   }
   return r.result.value;
 };
+
+let ready = false;
+for (let i = 0; i < 50; i++) {
+  ready = await evalJs('!!document.querySelector(\'[data-testid="marketplace-bundles-banner"]\')');
+  if (ready) break;
+  await new Promise((r) => setTimeout(r, 100));
+}
+assert(ready, "timed out waiting for mcp surface mount");
 
 const flow = await evalJs(`(() => {
   const out = {};
@@ -234,10 +240,13 @@ const flow = await evalJs(`(() => {
   document.querySelector('[data-action="skill-filter"][data-filter="local"]').click();
   out.skillsLocal = document.querySelectorAll('[data-testid="skill-location-icons"]').length;
 
-  // 6. Permissions tab: revoke all preserves included defaults
+  // 6. Permissions tab: grant-preview works, revoke all preserves included defaults
   document.querySelector('[data-action="tab"][data-tab="permissions"]').click();
   out.permAllowedBefore = document.querySelectorAll('[data-testid="plugin-permission-row"]').length;
   out.permIncluded = document.querySelectorAll('[data-testid="plugin-permission-default-row"]').length;
+  document.querySelector('[data-action="grant-preview"]').click();
+  out.permPreviewGranted = !!document.querySelector('[data-testid="plugin-permission-row"][title="firebase.deploy.preview"]') &&
+    document.querySelector('[data-testid="plugin-permission-row"][title="firebase.deploy.preview"]').textContent.includes("Revoke");
   document.querySelector('[data-action="open-revoke-all"]').click();
   out.revokeModalOpen = !!document.querySelector('[data-testid="plugin-permission-revoke-all-modal"]');
   document.querySelector('[data-testid="confirm-revoke-all"]').click();
@@ -294,7 +303,8 @@ assert(
 assert(flow.configModalOpen === true && flow.configModalClosed === true, "config modal failed");
 assert(flow.elicitSubmitted === true, "elicitation submit failed");
 assert(flow.skillsAll === 5 && flow.skillsLocal === 4, `skills counts wrong: ${flow.skillsAll}/${flow.skillsLocal}`);
-assert(flow.permAllowedBefore === 4 && flow.permIncluded === 2, `perm counts wrong: ${flow.permAllowedBefore}/${flow.permIncluded}`);
+assert(flow.permAllowedBefore === 5 && flow.permIncluded === 2, `perm counts wrong: ${flow.permAllowedBefore}/${flow.permIncluded}`);
+assert(flow.permPreviewGranted === true, "grant-preview handler did not grant firebase.deploy.preview");
 assert(flow.revokeModalOpen === true && flow.revokeModalClosed === true, "revoke-all modal failed");
 assert(flow.updatesVisible === true, "updates popover failed");
 assert(flow.popoverBackdrop && flow.popoverBackdrop.includes("blur(12px)"), `popover glass missing: ${flow.popoverBackdrop}`);
@@ -372,6 +382,6 @@ try {
 assert(rejectedQuery === true, "query string endpoint was not rejected");
 
 console.log(
-  `PASS test_mcp_surface: rows=130/130 css_sha256=3/3 store=10 servers=9 holywisp_env_rpc=6/6 same_origin=ok holywisp_toggle=${flow.hwStatusBefore}->${flow.hwStatusDisabled}->${flow.hwStatusReenabled} skills=5/4 perms=4+2 modals=ok bridge_guard=ok pane_rect=${flow.mainRectBefore.join(",")} resized=${flow.mainRectResized.join(",")} scroll=${flow.scrollTopSaved} persist=ok http_errors=0 page_errors=0`
+  `PASS test_mcp_surface: rows=130/130 css_sha256=3/3 store=10 servers=9 holywisp_env_rpc=6/6 same_origin=ok holywisp_toggle=${flow.hwStatusBefore}->${flow.hwStatusDisabled}->${flow.hwStatusReenabled} skills=5/4 perms=${flow.permAllowedBefore}+${flow.permIncluded} modals=ok bridge_guard=ok pane_rect=${flow.mainRectBefore.join(",")} resized=${flow.mainRectResized.join(",")} scroll=${flow.scrollTopSaved} persist=ok http_errors=0 page_errors=0`
 );
 process.exit(0);

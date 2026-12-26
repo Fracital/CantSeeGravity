@@ -535,7 +535,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Worktree Selector",
     targetAttr: "jj-worktree",
     role: "menu",
-    testid: POPUP_TESTID,
+    testid: "jj-worktree-menu",
     cls: CLS_CTX_PANEL + " w-80",
     itemCls: CLS_DROPDOWN_ITEM,
     submenuTriggerCls: CLS_DROPDOWN_SUBMENU_TRIGGER,
@@ -544,13 +544,43 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     panelRect: Object.freeze({ x: 0, y: 0, w: 320, h: 108 }),
     zIndex: MENU_Z_INDEX,
     items: Object.freeze([
-      { id: "wt_local", kind: "action", label: "Local Checkout", iconId: "folder_project", checked: true, action: "worktree:select_local", eventId: 1540 },
-      { id: "wt_new", kind: "action", label: "New Worktree", iconId: "git_fork", action: "worktree:create_new", eventId: 1541 },
+      { id: "wt_local", kind: "action", label: "Local Checkout", iconId: "computer", checked: true, action: "worktree:select_local", eventId: 1540 },
+      { id: "wt_new", kind: "action", label: "New Worktree", iconId: "call_split", action: "worktree:create_new", eventId: 1541 },
       { id: "wt_sep_1", kind: "separator" },
-      { id: "wt_previous", kind: "action", label: "Previous Worktrees", iconId: "refresh", hasSubmenu: true, submenuId: "jj_previous_worktrees_menu", action: "worktree:list_previous", eventId: 1542 }
+      { id: "wt_previous", testid: "jj-previous-worktrees-trigger", kind: "action", label: "Previous Worktrees", iconId: "history", hasSubmenu: true, submenuId: "jj_previous_worktrees_menu", action: "worktree:list_previous", eventId: 1542 }
     ])
   })
 ]);
+
+export const JJ_PREVIOUS_WORKTREES_MENU = Object.freeze({
+  id: "jj_previous_worktrees_menu",
+  title: "Previous Worktrees",
+  targetAttr: "jj-previous-worktrees-sub",
+  role: "menu",
+  testid: "jj-previous-worktrees-menu",
+  cls: CLS_CTX_PANEL + " w-80 max-h-96",
+  itemCls: CLS_DROPDOWN_ITEM,
+  dropdownStyle: true,
+  panelRect: Object.freeze({ x: 0, y: 0, w: 320, h: 36 }),
+  zIndex: MENU_Z_INDEX,
+  items: Object.freeze([
+    { id: "wt_prev_empty", kind: "header", label: "No previous worktrees" }
+  ])
+});
+
+export const WSL_DISTROS_SUBMENU = Object.freeze({
+  id: "wsl_distros_submenu",
+  title: "Connect to WSL",
+  targetAttr: "wsl-distros-sub",
+  role: "menu",
+  testid: SUBMENU_POPUP_TESTID,
+  cls: CLS_CTX_PANEL,
+  panelRect: Object.freeze({ x: 0, y: 0, w: 204, h: 36 }),
+  zIndex: MENU_Z_INDEX,
+  items: Object.freeze([
+    { id: "wsl_empty", kind: "header", label: "No WSL distributions" }
+  ])
+});
 
 const EXTRA_CONTEXT_MENUS = Object.freeze([
   CONVERSATION_CONTEXT_MENU,
@@ -561,7 +591,9 @@ const EXTRA_CONTEXT_MENUS = Object.freeze([
   PLUGINS_SUBMENU,
   TITLEBAR_MORE_MENU,
   APP_LOGO_FILE_SUBMENU,
-  APP_LOGO_ZOOM_SUBMENU
+  APP_LOGO_ZOOM_SUBMENU,
+  JJ_PREVIOUS_WORKTREES_MENU,
+  WSL_DISTROS_SUBMENU
 ]);
 
 export const ALL_MENUS = Object.freeze([
@@ -731,7 +763,7 @@ function buildVerbatimMenuPopup(def, opts = {}) {
   popup.setAttribute("data-base-ui-focusable", "");
   popup.setAttribute("role", def.role || "menu");
   popup.setAttribute("aria-orientation", "vertical");
-  const tid = isNested ? SUBMENU_POPUP_TESTID : (def.testid || POPUP_TESTID);
+  const tid = def.testid || (isNested ? SUBMENU_POPUP_TESTID : POPUP_TESTID);
   if (tid) popup.setAttribute(TESTID_ATTR, tid);
   popup.className = def.cls || CLS_CTX_PANEL;
   popup.dataset.menuId = def.id;

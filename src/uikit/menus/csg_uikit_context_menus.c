@@ -154,10 +154,10 @@ static const csg_ctx_menu_item_t k_ctx_agent_row[] = {
 
 /* 16. JJ Worktree / Environment Selector Menu (main.js @10516142 jj-worktree-menu) */
 static const csg_ctx_menu_item_t k_ctx_jj_worktree[] = {
-	{ "wt_local",    "Local Checkout",     NULL, "folder_project", "menuitem", NULL, "worktree:select_local", 1540u, CSG_MENU_ITEM_ACTION,    CSG_MENU_FLAG_CHECKED },
-	{ "wt_new",      "New Worktree",       NULL, "git_fork",       "menuitem", NULL, "worktree:create_new",   1541u, CSG_MENU_ITEM_ACTION,    CSG_MENU_FLAG_NONE },
+	{ "wt_local",    "Local Checkout",     NULL, "computer",       "menuitem", NULL, "worktree:select_local", 1540u, CSG_MENU_ITEM_ACTION,    CSG_MENU_FLAG_CHECKED },
+	{ "wt_new",      "New Worktree",       NULL, "call_split",     "menuitem", NULL, "worktree:create_new",   1541u, CSG_MENU_ITEM_ACTION,    CSG_MENU_FLAG_NONE },
 	{ "wt_sep_1",    NULL,                 NULL, NULL,             "separator",NULL, NULL,                    0u,    CSG_MENU_ITEM_SEPARATOR, CSG_MENU_FLAG_NONE },
-	{ "wt_previous", "Previous Worktrees", NULL, "refresh",        "menuitem", "jj_previous_worktrees_menu", "worktree:list_previous", 1542u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_HAS_SUBMENU }
+	{ "wt_previous", "Previous Worktrees", NULL, "history",        "menuitem", "jj_previous_worktrees_menu", "worktree:list_previous", 1542u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_HAS_SUBMENU }
 };
 
 static const csg_ctx_menu_def_t k_context_menus[CSG_CTX_TARGET_COUNT] = {

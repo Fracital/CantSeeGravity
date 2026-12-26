@@ -65,6 +65,26 @@ int main(void) {
 		return 1;
 	}
 
+	/* Verify live_rip/sidebar.html 1:1 classes and shortcut hint fit inside CSG_VDOM_VAL_MAX */
+	const csg_uikit_node_t *kbd = csg_uikit_sidebar_find_node(CSG_SIDEBAR_NODE_NEW_CONV_SHORTCUT);
+	const csg_uikit_node_t *rev = csg_uikit_sidebar_find_node(CSG_SIDEBAR_NODE_SECTION_HOVER_REVEAL);
+	const csg_uikit_node_t *arc = csg_uikit_sidebar_find_node(CSG_SIDEBAR_NODE_CONV_ARCHIVE_BTN);
+	const csg_uikit_node_t *keb = csg_uikit_sidebar_find_node(CSG_SIDEBAR_NODE_CONV_KEBAB_BTN);
+	if (!kbd || strcmp(kbd->text, "Ctrl+Shift+O") != 0 ||
+	    strlen(kbd->classes) >= CSG_VDOM_VAL_MAX ||
+	    !strstr(kbd->classes, "hidden") ||
+	    !strstr(kbd->classes, "group-hover/sidebar-button:inline-flex") ||
+	    !rev || strlen(rev->classes) >= CSG_VDOM_VAL_MAX ||
+	    !strstr(rev->classes, "opacity-0") ||
+	    !strstr(rev->classes, "group-hover/section-header:opacity-100") ||
+	    !arc || strlen(arc->classes) >= CSG_VDOM_VAL_MAX ||
+	    !strstr(arc->classes, "agy-button-icon") ||
+	    !keb || strlen(keb->classes) >= CSG_VDOM_VAL_MAX ||
+	    !strstr(keb->classes, "agy-button-icon")) {
+		fprintf(stderr, "FAIL live_rip parity class/text/len check\n");
+		return 1;
+	}
+
 	/* Verify zero hardcoded projects or rows (all driven from real runtime state) */
 	size_t project_count = 99u;
 	const csg_sidebar_project_t *projects = csg_uikit_sidebar_projects(&project_count);
@@ -114,6 +134,32 @@ int main(void) {
 		fprintf(stderr, "FAIL idle: idle_bytes=%u allocs=%llu\n",
 		        idle_bytes, (unsigned long long)vdom.alloc_count);
 		return 1;
+	}
+
+	/* Verify mounted VDOM class attributes are not truncated for updated nodes */
+	const csg_vdom_tree_t *front = csg_vdom_front(&vdom);
+	const uint16_t check_ids[4] = {
+		CSG_SIDEBAR_NODE_NEW_CONV_SHORTCUT,
+		CSG_SIDEBAR_NODE_SECTION_HOVER_REVEAL,
+		CSG_SIDEBAR_NODE_CONV_ARCHIVE_BTN,
+		CSG_SIDEBAR_NODE_CONV_KEBAB_BTN
+	};
+	for (size_t c = 0; c < 4u; c++) {
+		const csg_uikit_node_t *spec = csg_uikit_sidebar_find_node(check_ids[c]);
+		const char *got_class = NULL;
+		for (uint16_t i = 0; i < front->count; i++) {
+			if (!front->nodes[i].in_use || front->nodes[i].id != check_ids[c]) continue;
+			for (uint8_t a = 0; a < front->nodes[i].attr_count; a++) {
+				if (strcmp(front->nodes[i].attrs[a].key, "class") == 0) {
+					got_class = front->nodes[i].attrs[a].val;
+					break;
+				}
+			}
+		}
+		if (!spec || !got_class || strcmp(got_class, spec->classes) != 0) {
+			fprintf(stderr, "FAIL mounted VDOM class mismatch/truncation on node=%u\n", check_ids[c]);
+			return 1;
+		}
 	}
 
 	printf("PASS test_uikit_sidebar nodes=%zu tokens=%zu events=%zu projects=%zu rows=%zu parity=%zu patch_bytes=%u allocs=%llu\n",

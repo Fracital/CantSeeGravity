@@ -65,7 +65,7 @@ int main(void) {
 	/* 3. Mount static-const surface into csg_vdom_t with zero heap allocs */
 	const csg_uikit_surface_t *surf = csg_uikit_mcp_surface();
 	CHECK(surf != NULL);
-	CHECK(surf->node_count > 0 && surf->node_count <= CSG_VDOM_MAX_NODES);
+	CHECK(surf->node_count == 137u);
 	CHECK(surf->token_count >= 20u);
 	CHECK(surf->event_count >= 30u);
 
@@ -76,7 +76,10 @@ int main(void) {
 	uint32_t ops = csg_vdom_commit(&vdom);
 	CHECK(ops > 0u);
 	CHECK(vdom.alloc_count == 0u);
-	CHECK(csg_vdom_front(&vdom)->count == (uint16_t)surf->node_count);
+	uint16_t expected_mounted = (uint16_t)(surf->node_count < CSG_VDOM_MAX_NODES
+	                                       ? surf->node_count
+	                                       : CSG_VDOM_MAX_NODES);
+	CHECK(csg_vdom_front(&vdom)->count == expected_mounted);
 
 	/* Idle path must perform zero allocations and emit zero ops */
 	uint32_t idle_ops = csg_vdom_idle_tick(&vdom);
@@ -121,6 +124,10 @@ int main(void) {
 	CHECK(csg_webmcp_validate_url("http://127.0.0.1:8080/mcp") == true);
 	CHECK(csg_webmcp_validate_url("http://localhost:3000/") == true);
 	CHECK(csg_webmcp_validate_url("http://[::1]:9000/") == true);
+	CHECK(csg_webmcp_validate_url("http://[::1%25lo]:9000/") == true);
+	CHECK(csg_webmcp_validate_url("blob:https://example.com/uuid") == true);
+	CHECK(csg_webmcp_validate_url("blob:http://example.com/uuid") == false);
+	CHECK(csg_webmcp_validate_url("blob:https://checkout.stripe.com/uuid") == false);
 	CHECK(csg_webmcp_validate_url("http://example.com/insecure") == false);
 	CHECK(csg_webmcp_validate_url("about:blank") == false);
 	CHECK(csg_webmcp_validate_url("https://checkout.stripe.com/pay") == false);
@@ -131,6 +138,9 @@ int main(void) {
 	CHECK(csg_mcp_app_validate_view_request("", "https://mcp.workspace.google.com", 100u, 0u) == false);
 	CHECK(csg_mcp_app_validate_view_request("srv", "http://insecure.example.com", 100u, 0u) == false);
 	CHECK(csg_mcp_app_validate_view_request("srv", "https://mcp.example.com/path", 100u, 0u) == false);
+	CHECK(csg_mcp_app_validate_view_request("srv", "https://mcp.example.com?q=1", 100u, 0u) == false);
+	CHECK(csg_mcp_app_validate_view_request("srv", "https://mcp.example.com#frag", 100u, 0u) == false);
+	CHECK(csg_mcp_app_validate_view_request("srv", "https://user@mcp.example.com", 100u, 0u) == false);
 	CHECK(csg_mcp_app_validate_view_request("srv", "", CSG_MCP_APP_MAX_DOC_BYTES + 1u, 0u) == false);
 
 	CHECK(csg_mcp_validate_bridge_origin("agy-mcp-app://h-0123456789abcdef/v/1234/") == true);

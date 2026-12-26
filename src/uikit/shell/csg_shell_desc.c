@@ -55,7 +55,7 @@ static const csg_shell_node_t k_shell_nodes[] = {
     {
         .id = 8, .parent_id = 7, .tag = "header", .dom_id = "csg-topbar",
         .classes = "flex items-center justify-between px-4 shrink-0",
-        .text = "Darcy Reed · Ultra",
+        .text = NULL,
         .x = 257.0f, .y = 0.0f, .w = 1572.0f, .h = 40.0f, .event_id = CSG_EVT_NONE,
     },
     {

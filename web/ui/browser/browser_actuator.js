@@ -573,16 +573,28 @@ export class BrowserActuatorController {
       if (check.dangerous && this.dangerousSchemeEl) {
         this.dangerousSchemeEl.textContent = check.scheme;
         this.dangerousSchemeEl.hidden = false;
+        if (this.dangerousSchemeEl.parentElement?.id === 'browser-url-display') {
+          this.dangerousSchemeEl.parentElement.hidden = false;
+        }
       }
       this._log('wcv:navigate', { status: 'blocked', reason: 'invalid-or-dangerous-scheme', rawUrl });
       return { ok: false, impl: 'REAL', blocked: true, scheme: check.scheme };
     }
-    if (this.dangerousSchemeEl) this.dangerousSchemeEl.hidden = true;
+    if (this.dangerousSchemeEl) {
+      this.dangerousSchemeEl.hidden = true;
+      if (this.dangerousSchemeEl.parentElement?.id === 'browser-url-display') {
+        this.dangerousSchemeEl.parentElement.hidden = true;
+      }
+    }
     if (this.securityBadgeEl) {
       this.securityBadgeEl.dataset.state = check.security;
       this.securityBadgeEl.textContent = POPUP_TITLE_SECURITY_LABELS[check.security] || '';
     }
-    const tab = this.tabs.get(tabKey) || this.tabs.get(this.activeTabKey);
+    const tab = this.tabs.get(tabKey);
+    if (!tab) {
+      this._log('wcv:navigate', { status: 'error', reason: 'tab-not-found', tabKey });
+      return { ok: false, impl: 'REAL', error: 'tab_not_found' };
+    }
     tab.url = check.normalized;
     tab.history = tab.history.slice(0, tab.historyIndex + 1);
     tab.history.push(check.normalized);
@@ -614,7 +626,11 @@ export class BrowserActuatorController {
 
   /** REAL: wcv:control */
   control(tabKey, action) {
-    const tab = this.tabs.get(tabKey) || this.tabs.get(this.activeTabKey);
+    const tab = this.tabs.get(tabKey);
+    if (!tab) {
+      this._log('wcv:control', { impl: 'REAL', status: 'error', reason: 'tab-not-found', tabKey, action });
+      return { ok: false, impl: 'REAL', error: 'tab_not_found' };
+    }
     if (this._isDevboxRemote()) {
       if ((action === 'goBack' || action === 'back') && tab.historyIndex > 0) {
         tab.historyIndex--;
@@ -674,6 +690,18 @@ export class BrowserActuatorController {
     return { ok: true, impl: 'REAL', action };
   }
 
+  _getTargetOrigin(tabKey) {
+    const tab = this.tabs.get(tabKey);
+    if (!tab || !tab.url) return null;
+    try {
+      const u = new URL(tab.url);
+      if (u.protocol === 'http:' || u.protocol === 'https:') return u.origin;
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
   /** REAL: wcv:send-mouse (click, move, wheel/scroll) */
   async sendMouse(tabKey, params) {
     const { type = 'click', x = 60, y = 110, deltaX = 0, deltaY = 0, button = 0 } = params || {};
@@ -695,7 +723,9 @@ export class BrowserActuatorController {
     const doc = this._getDoc();
     const win = this._getWin();
     if (!doc || !win) {
-      win?.postMessage({ channel: 'wcv:send-mouse', tabKey, params }, '*');
+      const origin = this._getTargetOrigin(tabKey);
+      if (!origin) return { ok: false, impl: 'REAL', reason: 'cross-origin-no-target-origin' };
+      win?.postMessage({ channel: 'wcv:send-mouse', tabKey, params }, origin);
       this._log('wcv:send-mouse', { impl: 'REAL', transport: 'postMessage-cross-origin', ...params });
       return { ok: true, impl: 'REAL', transport: 'postMessage' };
     }
@@ -742,7 +772,9 @@ export class BrowserActuatorController {
     }
     const doc = this._getDoc();
     if (!doc) {
-      this._getWin()?.postMessage({ channel: 'wcv:send-key', tabKey, params }, '*');
+      const origin = this._getTargetOrigin(tabKey);
+      if (!origin) return { ok: false, impl: 'REAL', reason: 'cross-origin-no-target-origin' };
+      this._getWin()?.postMessage({ channel: 'wcv:send-key', tabKey, params }, origin);
       return { ok: true, impl: 'REAL', transport: 'postMessage' };
     }
     const target = doc.activeElement || doc.body;
@@ -766,7 +798,9 @@ export class BrowserActuatorController {
     }
     const doc = this._getDoc();
     if (!doc) {
-      this._getWin()?.postMessage({ channel: 'wcv:insert-text', tabKey, text }, '*');
+      const origin = this._getTargetOrigin(tabKey);
+      if (!origin) return { ok: false, impl: 'REAL', reason: 'cross-origin-no-target-origin' };
+      this._getWin()?.postMessage({ channel: 'wcv:insert-text', tabKey, text }, origin);
       return { ok: true, impl: 'REAL', transport: 'postMessage' };
     }
     let target = doc.activeElement;
@@ -791,6 +825,11 @@ export class BrowserActuatorController {
 
   /** REAL: wcv:capture-page */
   async capturePage(tabKey) {
+    if (this._isDevboxRemote()) {
+      const remoteRes = await this.fetchRemoteFrame(tabKey);
+      const dataUrl = remoteRes.data?.dataUrl || remoteRes.data?.frame || null;
+      return { ok: Boolean(remoteRes.ok && dataUrl), impl: 'REAL', mode: 'devbox-remote', dataUrl, status: remoteRes.status };
+    }
     const doc = this._getDoc();
     const w = Math.max(320, Math.round(this.iframe.clientWidth || 620));
     const h = Math.max(240, Math.round(this.iframe.clientHeight || 480));
@@ -989,20 +1028,48 @@ function init() {
   };
 
   // All 31 C-descriptor event bindings wired 1:1 to their canonical dom_ids
+  const acDropdown = byId('browser-autocomplete-dropdown');
+  const setDropdownOpen = (open) => {
+    if (acDropdown) acDropdown.dataset.open = open ? 'true' : 'false';
+    if (urlInput) urlInput.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
   byId('browser-url-bar')?.addEventListener('submit', (e) => {
     e.preventDefault();
+    setDropdownOpen(false);
     void ctrl.navigate('tab-1', urlInput.value);
   });
+  byId('browser-url-input')?.addEventListener('focus', (e) => {
+    e.currentTarget.select?.();
+  });
   byId('browser-url-input')?.addEventListener('keydown', (e) => {
+    const isOpen = acDropdown?.dataset.open === 'true';
     if (e.key === 'Enter') {
       e.preventDefault();
+      setDropdownOpen(false);
       void ctrl.navigate('tab-1', urlInput.value);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      setDropdownOpen(true);
+    } else if (e.key === 'Delete' && e.shiftKey && isOpen) {
+      e.preventDefault();
+      ctrl._log('browser:history-delete', { ok: true, source: 'keyboard' });
+      setDropdownOpen(false);
+    } else if (e.key === 'Escape') {
+      if (isOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        setDropdownOpen(false);
+      } else {
+        urlInput.blur();
+      }
     }
   });
   byId('browser-url-input')?.addEventListener('input', () => {
+    setDropdownOpen(urlInput.value.trim().length > 0);
     ctrl._log('browser:omnibox-input', { value: urlInput.value });
   });
   byId('browser-autocomplete-option')?.addEventListener('click', () => {
+    setDropdownOpen(false);
     ctrl._log('browser:autocomplete-select', { url: 'http://127.0.0.1:3000' });
     void ctrl.navigate('tab-1', 'http://127.0.0.1:3000');
   });

@@ -107,6 +107,8 @@ typedef enum csg_settings_event_id {
 
 	CSG_SET_EV_BROWSER_JS_POLICY   = 610,
 	CSG_SET_EV_BROWSER_RULES       = 611,
+	CSG_SET_EV_BROWSER_INTEGRATED_TOGGLE = 612,
+	CSG_SET_EV_BROWSER_STREAM_MODE = 613,
 
 	CSG_SET_EV_CONV_BREAKDOWN      = 615,
 
@@ -114,12 +116,19 @@ typedef enum csg_settings_event_id {
 	CSG_SET_EV_SYNC_LEAVE          = 621,
 	CSG_SET_EV_SYNC_LOW_IDLE       = 622,
 	CSG_SET_EV_SYNC_UDP_PRIMARY    = 623,
+	CSG_SET_EV_SYNC_OPEN_QR        = 624,
 	CSG_SET_EV_IMPORT_SUBMIT       = 625,
 	CSG_SET_EV_DEBUG_UPLOAD        = 626,
 	CSG_SET_EV_MEMORY_MANAGE       = 627,
+	CSG_SET_EV_ENV_CONNECT_DEVBOX  = 628,
 
 	CSG_SET_EV_FEEDBACK            = 630,
-	CSG_SET_EV_ACCOUNT_FOOTER      = 631
+	CSG_SET_EV_ACCOUNT_FOOTER      = 631,
+	CSG_SET_EV_TAB_ACCOUNTS        = 632,
+	CSG_SET_EV_TAB_MODS            = 633,
+	CSG_SET_EV_TAB_MULTIMONITOR    = 634,
+	CSG_SET_EV_TAB_COS             = 635,
+	CSG_SET_EV_TAB_ENVIRONMENTS    = 636
 } csg_settings_event_id_t;
 
 typedef enum csg_settings_control_kind {

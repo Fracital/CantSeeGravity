@@ -72,7 +72,7 @@ static const csg_uikit_node_t k_terminal_nodes[] = {
 		.classes    = "text-muted-foreground truncate min-w-0",
 		.text       = "Terminal",
 		.x          = 12.0f,
-		.y          = 673.5f,
+		.y          = 674.0f,
 		.w          = 45.09f,
 		.h          = 16.0f,
 		.event_id   = 0,
@@ -87,8 +87,8 @@ static const csg_uikit_node_t k_terminal_nodes[] = {
 		.classes    = "flex-1",
 		.text       = "",
 		.x          = 211.11f,
-		.y          = 681.5f,
-		.w          = 1395.97f,
+		.y          = 682.0f,
+		.w          = 1485.97f,
 		.h          = 0.0f,
 		.event_id   = 0,
 		.event_mask = 0
@@ -101,25 +101,25 @@ static const csg_uikit_node_t k_terminal_nodes[] = {
 		.dom_id     = "bottom-terminal-panel-active-shell",
 		.classes    = "agy-button agy-button-ghost inline-flex items-center gap-1.5 min-w-0 h-7 px-2 rounded-md text-sm",
 		.text       = "bash",
-		.x          = 1609.08f,
-		.y          = 667.5f,
+		.x          = 1699.08f,
+		.y          = 668.0f,
 		.w          = 61.92f,
 		.h          = 28.0f,
 		.event_id   = CSG_TERM_EV_SELECT_PROCESS,
 		.event_mask = CSG_TERM_EVMASK_CLICK
 	},
-	/* 7: Split Terminal button - YBe/XBe @11746282, i18n 7157333437274052442 */
+	/* 7: Split Terminal menu item inside YBe dropdown - YBe @11746282, i18n 7157333437274052442 */
 	{
 		.id         = CSG_TERM_NODE_BTN_SPLIT,
-		.parent_id  = CSG_TERM_NODE_HEADER,
+		.parent_id  = CSG_TERM_NODE_ACTIVE_SHELL,
 		.tag        = "button",
 		.dom_id     = "bottom-terminal-panel-menu-split",
-		.classes    = "agy-button agy-button-icon inline-flex items-center justify-center w-7 h-7 rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary",
+		.classes    = "flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-sm text-foreground hover:bg-secondary",
 		.text       = "Split Terminal",
-		.x          = 1673.0f,
-		.y          = 667.5f,
-		.w          = 28.0f,
-		.h          = 28.0f,
+		.x          = 0.0f,
+		.y          = 0.0f,
+		.w          = 0.0f,
+		.h          = 0.0f,
 		.event_id   = CSG_TERM_EV_SPLIT_TERMINAL,
 		.event_mask = CSG_TERM_EVMASK_CLICK
 	},
@@ -131,41 +131,11 @@ static const csg_uikit_node_t k_terminal_nodes[] = {
 		.dom_id     = "bottom-terminal-panel-new",
 		.classes    = "agy-button agy-button-icon inline-flex items-center justify-center w-7 h-7 rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary",
 		.text       = "New Terminal",
-		.x          = 1703.0f,
-		.y          = 667.5f,
-		.w          = 28.0f,
-		.h          = 28.0f,
-		.event_id   = CSG_TERM_EV_NEW_TERMINAL,
-		.event_mask = CSG_TERM_EVMASK_CLICK
-	},
-	/* 9: DESIGN - Clear scrollback button (not in real SCe header; uses Ctrl+L in real app) */
-	{
-		.id         = CSG_TERM_NODE_BTN_CLEAR,
-		.parent_id  = CSG_TERM_NODE_HEADER,
-		.tag        = "button",
-		.dom_id     = "csg-terminal-clear-design",
-		.classes    = "agy-button agy-button-icon inline-flex items-center justify-center w-7 h-7 rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary",
-		.text       = "Clear Terminal",
-		.x          = 1733.0f,
-		.y          = 667.5f,
-		.w          = 28.0f,
-		.h          = 28.0f,
-		.event_id   = CSG_TERM_EV_CLEAR_SCROLLBACK,
-		.event_mask = CSG_TERM_EVMASK_CLICK
-	},
-	/* 10: DESIGN - Maximize panel toggle (real app has toggleMaximizeAuxPane, not bottom panel max) */
-	{
-		.id         = CSG_TERM_NODE_BTN_MAXIMIZE,
-		.parent_id  = CSG_TERM_NODE_HEADER,
-		.tag        = "button",
-		.dom_id     = "csg-terminal-maximize-design",
-		.classes    = "agy-button agy-button-icon inline-flex items-center justify-center w-7 h-7 rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary",
-		.text       = "Maximize Panel",
 		.x          = 1763.0f,
 		.y          = 667.5f,
 		.w          = 28.0f,
 		.h          = 28.0f,
-		.event_id   = CSG_TERM_EV_TOGGLE_MAXIMIZE,
+		.event_id   = CSG_TERM_EV_NEW_TERMINAL,
 		.event_mask = CSG_TERM_EVMASK_CLICK
 	},
 	/* 11: Close Panel button - SCe @11794654, i18n 1065037192160241236 */
@@ -288,13 +258,13 @@ static const csg_uikit_node_t k_terminal_nodes[] = {
 		.event_id   = 0,
 		.event_mask = 0
 	},
-	/* 19: DESIGN - Running command spinner */
+	/* 19: Starting terminal state - SCe @11795550 */
 	{
-		.id         = CSG_TERM_NODE_RUNNING_SPINNER,
-		.parent_id  = CSG_TERM_NODE_PANE_PRIMARY,
-		.tag        = "span",
-		.dom_id     = "csg-terminal-running-spinner-design",
-		.classes    = "inline-flex items-center gap-1.5 text-muted-foreground font-mono text-xs",
+		.id         = CSG_TERM_NODE_STARTING,
+		.parent_id  = CSG_TERM_NODE_BODY,
+		.tag        = "div",
+		.dom_id     = "bottom-terminal-panel-starting",
+		.classes    = "h-full flex items-center justify-center gap-2 text-muted-foreground",
 		.text       = "Starting terminal...",
 		.x          = 0.0f,
 		.y          = 0.0f,
@@ -622,7 +592,12 @@ static const csg_uikit_node_t k_terminal_nodes[] = {
 	{ .id = CSG_TERM_NODE_OV_REV_DIFF_STATS, .parent_id = CSG_TERM_NODE_OV_ROW_REV_DETAIL, .tag = "span",   .dom_id = "overview-panel-row-review-diff-stats", .classes = "inline-flex items-center gap-1 tabular-nums whitespace-nowrap text-sm", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
 	{ .id = CSG_TERM_NODE_REV_LOADING,       .parent_id = CSG_TERM_NODE_ROOT,             .tag = "div",    .dom_id = "review-changes-loading",               .classes = "flex items-center justify-center h-full w-full bg-background", .text = "Loading review changes...", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
 	{ .id = CSG_TERM_NODE_REV_SECTION_EDITS, .parent_id = CSG_TERM_NODE_ROOT,             .tag = "div",    .dom_id = "review-changes-section-agentEdits",    .classes = "w-full flex flex-col gap-2", .text = "Changed Files", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
-	{ .id = CSG_TERM_NODE_REV_FILE_ROW,      .parent_id = CSG_TERM_NODE_REV_SECTION_EDITS,.tag = "button", .dom_id = "changed-file-row",                     .classes = "flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none py-1.5 px-2", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 }
+	{ .id = CSG_TERM_NODE_REV_FILE_ROW,      .parent_id = CSG_TERM_NODE_REV_SECTION_EDITS,.tag = "button", .dom_id = "changed-file-row",                     .classes = "flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none py-1.5 px-2", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	/* 58..61: Wave 50b synced terminal menu/sidebar/empty-state nodes */
+	{ .id = CSG_TERM_NODE_BTN_KILL,          .parent_id = CSG_TERM_NODE_ACTIVE_SHELL,     .tag = "button", .dom_id = "bottom-terminal-panel-menu-kill",      .classes = "csg-term-menu-item destructive", .text = "Kill Terminal", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = CSG_TERM_EV_KILL_TERMINAL, .event_mask = CSG_TERM_EVMASK_CLICK },
+	{ .id = CSG_TERM_NODE_SIDEBAR_SPLIT_0,   .parent_id = CSG_TERM_NODE_SIDEBAR_ROW_0,    .tag = "button", .dom_id = "bottom-terminal-panel-split-0",        .classes = "flex items-center justify-center w-5 h-5 rounded shrink-0", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = CSG_TERM_EV_SPLIT_TERMINAL, .event_mask = CSG_TERM_EVMASK_CLICK },
+	{ .id = CSG_TERM_NODE_SIDEBAR_KILL_0,    .parent_id = CSG_TERM_NODE_SIDEBAR_ROW_0,    .tag = "button", .dom_id = "bottom-terminal-panel-kill-0",         .classes = "flex items-center justify-center w-5 h-5 rounded shrink-0", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = CSG_TERM_EV_KILL_TERMINAL, .event_mask = CSG_TERM_EVMASK_CLICK },
+	{ .id = CSG_TERM_NODE_EMPTY_STATE,       .parent_id = CSG_TERM_NODE_BODY,             .tag = "div",    .dom_id = "bottom-terminal-panel-empty",          .classes = "csg-term-hidden absolute inset-0 h-full flex flex-col items-center justify-center gap-3 text-muted-foreground bg-background", .text = "No active terminals", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 }
 };
 
 /* Exact CSS custom properties from parity/css/custom_properties.json & compiled_tailwind.css */
@@ -655,8 +630,6 @@ static const csg_uikit_event_binding_t k_terminal_events[] = {
 	{ CSG_TERM_EV_SPLIT_TERMINAL,   "click",   "terminal.split" },
 	{ CSG_TERM_EV_KILL_TERMINAL,    "click",   "terminal.kill" },
 	{ CSG_TERM_EV_CLOSE_PANEL,      "click",   "terminal.close_panel" },
-	{ CSG_TERM_EV_CLEAR_SCROLLBACK, "click",   "terminal.clear_design" },
-	{ CSG_TERM_EV_TOGGLE_MAXIMIZE,  "click",   "terminal.maximize_design" },
 	{ CSG_TERM_EV_SELECT_PROCESS,   "click",   "terminal.select_process" },
 	{ CSG_TERM_EV_COMMAND_INPUT,    "input",   "terminal.command_input" },
 	{ CSG_TERM_EV_COMMAND_SUBMIT,   "submit",  "terminal.command_submit" },

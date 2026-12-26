@@ -157,7 +157,7 @@ function ensureMenuStyles() {
 .csg-menu-surface .agy-overlay-item:has(> span:first-child > svg) { padding-left: 6px; }
 .csg-menu-surface .agy-overlay-item:has(.csg-menu-item-body > .csg-menu-item-sub) { min-height: 46.5625px; padding: 6px 8px; align-items: flex-start; }
 .csg-menu-surface .agy-overlay-item:hover:not([aria-disabled="true"]),
-.csg-menu-surface .agy-overlay-item[data-highlighted="true"]:not([aria-disabled="true"]) {
+.csg-menu-surface .agy-overlay-item[data-highlighted]:not([aria-disabled="true"]) {
   background-color: var(--secondary, rgba(255, 255, 255, 0.06)) !important;
   color: var(--foreground, #ffffff) !important;
 }

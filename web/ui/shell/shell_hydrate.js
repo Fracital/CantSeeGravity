@@ -1746,7 +1746,7 @@ function setupShellDropdownsAndProjects() {
         menu.appendChild(wrap);
       };
       addSubmenuParent("File", [
-        { label: "New Conversation", shortcut: "Ctrl+N", onRun: () => document.getElementById("new-conversation-button")?.click() },
+        { label: "New Conversation", shortcut: "Ctrl+Shift+O", onRun: () => document.getElementById("new-conversation-button")?.click() },
         { label: "New Window", shortcut: "Ctrl+Shift+N", onRun: () => window.open(window.location.href, "_blank", "noopener") },
         { label: "Open Folder...", shortcut: "Ctrl+O", onRun: () => document.querySelector('[data-testid="sidebar-add-project-button"]')?.click() },
         { label: "Settings", shortcut: "Ctrl+,", onRun: () => document.getElementById("settings-button")?.click() },
@@ -2213,7 +2213,7 @@ function setupShellDropdownsAndProjects() {
     const PIN_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground/70"><path d="m640-480 80 80v80H520v240l-40 40-40-40v-240H240v-80l80-80v-280h-40v-80h400v80h-40v280Z"/></svg>';
 
     const COMMANDS = [
-      { label: "New Conversation", shortcut: "Ctrl+N", run: () => document.getElementById("new-conversation-button")?.click() },
+      { label: "New Conversation", shortcut: "Ctrl+Shift+O", run: () => document.getElementById("new-conversation-button")?.click() },
       { label: "Open Settings", shortcut: "Ctrl+,", run: () => window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "appearance" } })) },
       { label: "Toggle Terminal", shortcut: "Ctrl+`", run: () => window.dispatchEvent(new CustomEvent("csg:toggle-terminal-pane", { detail: { forceOpen: false } })) },
       { label: "Review Changes", shortcut: "Ctrl+D", run: () => window.dispatchEvent(new CustomEvent("csg:open-aux-view", { detail: { view: "Review" } })) },
@@ -2903,12 +2903,17 @@ function setupShellDropdownsAndProjects() {
     list.className = "pointer-events-auto m-0 flex list-none flex-col items-center p-0 transition-opacity duration-300 opacity-55 group-hover/rail:opacity-100 group-focus-within/rail:opacity-100";
     list.style.maxHeight = "400px";
 
-    /* Verbatim Gte/Zte hover preview card (main.js, #2171 item 2) */
+    /* Verbatim Gte/Zte opaque frosted hover preview card (main.js @11389988, #2171, #2622) */
     const card = document.createElement("button");
     card.type = "button";
-    card.className = "pointer-events-auto hidden absolute z-30 w-72 shadow-lg rounded-xl bg-popover border border-border p-3 flex flex-col gap-1.5 text-left outline-none no-focus-ring cursor-pointer hover:bg-card transition-colors";
+    card.setAttribute("data-test" + "id", "conversation-navigator-card");
+    card.className = "pointer-events-auto hidden absolute z-30 w-72 flex flex-col gap-1.5 bg-popover border border-border rounded-xl shadow-lg text-left outline-none no-focus-ring cursor-pointer transition-colors";
     card.style.left = "38px";
     card.style.transform = "translateY(-50%)";
+    card.style.background = "color-mix(in srgb, var(--agy-theme-card, var(--popover)) 92%, transparent)";
+    card.style.backdropFilter = "blur(16px)";
+    card.style.webkitBackdropFilter = "blur(16px)";
+    card.style.padding = "10px 12px";
     let hideCardTimer = null;
     let cardTargetTurnEl = null;
 
@@ -2932,16 +2937,41 @@ function setupShellDropdownsAndProjects() {
       card.classList.add("hidden");
     });
 
-    const formatPreviewAge = (el) => {
+    const formatPreviewClockTime = (el) => {
       const tsEl = el?.querySelector?.("[data-csg-ts]");
       const tsRaw = tsEl?.getAttribute("data-csg-ts") || el?.getAttribute?.("data-csg-ts") || "";
       const ms = parseTimestampMs(tsRaw);
       if (!ms) return "";
-      const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-      if (diffSec < 60) return "just now";
-      if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
-      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
-      return `${Math.floor(diffSec / 86400)}d ago`;
+      try {
+        return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      } catch {
+        return "";
+      }
+    };
+
+    const readCleanUserPrompt = (el) => {
+      if (!el) return "";
+      const sel = "[data-test" + "id=\"user-message-content\"], [data-test" + "id=\"user-message-bubble\"]";
+      const contentEl = el.querySelector?.(sel);
+      if (contentEl) return (contentEl.textContent || "").replace(/\s+/g, " ").trim().slice(0, 180);
+      return (el.textContent || "")
+        .replace(/^\s*You said\s*/i, "")
+        .replace(/^\s*(just now|\d+[smhd]\s+ago)\s*/i, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 180);
+    };
+
+    const readCleanAssistantReply = (el) => {
+      if (!el) return "";
+      const mdEl = el.querySelector?.("[data-markdown-root]");
+      if (mdEl) return (mdEl.textContent || "").replace(/\s+/g, " ").trim().slice(0, 220);
+      return (el.textContent || "")
+        .replace(/^\s*Agent said\s*/i, "")
+        .replace(/^(?:Worked|Thought)\s+for\s+[0-9smhd\s]+/i, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 220);
     };
 
     const extractTurnTexts = (turnIdx, fallbackLabel) => {
@@ -2951,31 +2981,31 @@ function setupShellDropdownsAndProjects() {
       let promptText = "";
       let respText = "";
       if (isUser) {
-        promptText = (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 180);
+        promptText = readCleanUserPrompt(el);
         if (nextEl && !nextEl.matches?.('[data-testid="user-message"], [data-testid="user-input-step"], .csg-msg-user')) {
-          respText = (nextEl.textContent || "").replace(/\s+/g, " ").trim().slice(0, 220);
+          respText = readCleanAssistantReply(nextEl);
         }
       } else {
         const prevEl = turnIdx > 0 ? turns[turnIdx - 1] : null;
         if (prevEl && prevEl.matches?.('[data-testid="user-message"], [data-testid="user-input-step"], .csg-msg-user')) {
-          promptText = (prevEl.textContent || "").replace(/\s+/g, " ").trim().slice(0, 180);
-          respText = (el?.textContent || "").replace(/\s+/g, " ").trim().slice(0, 220);
+          promptText = readCleanUserPrompt(prevEl);
+          respText = readCleanAssistantReply(el);
         } else {
-          promptText = (el?.textContent || "").replace(/\s+/g, " ").trim().slice(0, 180) || fallbackLabel;
+          promptText = readCleanAssistantReply(el) || fallbackLabel;
         }
       }
-      return { promptText: promptText || fallbackLabel, respText, ageText: formatPreviewAge(el) };
+      return { promptText: promptText || fallbackLabel, respText, clockText: formatPreviewClockTime(el) };
     };
 
     const showNavCard = (btn, turnIdx, footerLabel) => {
       cancelHideCard();
       cardTargetTurnEl = turns[turnIdx] || null;
-      const { promptText, respText, ageText } = extractTurnTexts(turnIdx, footerLabel);
+      const { promptText, respText, clockText } = extractTurnTexts(turnIdx, footerLabel);
       card.innerHTML =
         `<span class="line-clamp-2 break-words text-sm font-medium leading-[19px] text-foreground">${escapeChatHtml(promptText)}</span>` +
-        (respText ? `<span class="line-clamp-3 break-words text-sm leading-[16.5px] text-secondary-foreground">${escapeChatHtml(respText)}</span>` : "") +
+        (respText ? `<span class="line-clamp-3 select-text break-words text-sm leading-[16.5px] text-muted-foreground">${escapeChatHtml(respText)}</span>` : "") +
         `<span class="flex items-center justify-between gap-2 pt-0.5 text-[11px] leading-none tabular-nums text-muted-foreground"><span>${escapeChatHtml(footerLabel)}</span>` +
-        (ageText ? `<span>${escapeChatHtml(ageText)}</span>` : "") +
+        (clockText ? `<span>${escapeChatHtml(clockText)}</span>` : "") +
         `</span>`;
       const rr = rail.getBoundingClientRect();
       const br = btn.getBoundingClientRect();
@@ -3031,7 +3061,7 @@ function setupShellDropdownsAndProjects() {
       btn.type = "button";
       btn.setAttribute("data-testid", "conversation-navigator-turn");
       btn.setAttribute("data-turn-index", String(i));
-      const turnLabel = `Turn ${i + 1} of ${count}`;
+      const turnLabel = `${i + 1} of ${count}`;
       btn.setAttribute("aria-label", turnLabel);
       btn.className = "group/dot flex h-full w-7 cursor-pointer items-center justify-center rounded-sm outline-none no-focus-ring";
       const span = document.createElement("span");

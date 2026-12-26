@@ -13,7 +13,6 @@
 
 import {
   getChatMessage,
-  formatThinkingLabel,
   formatScrollToBottomLabel,
   formatBoardReadStatus
 } from "./chat_i18n.js";
@@ -165,7 +164,7 @@ const ICON_UNDO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height
 const ICON_MD_BADGE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2.5" stroke="#58a6ff" stroke-width="1.7"/><path d="M5.5 15V9l2.5 3 2.5-3v6M16 9v6m0 0-2-2m2 2 2-2" stroke="#58a6ff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON_CODE_FILE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z"/></svg>';
 
-export function formatWorkedForLabel({ seconds = null, toolCount = 0, hasTools = false, hasThinking = false, isRunning = false } = {}) {
+export function formatWorkedForLabel({ seconds = null, toolCount = 0, isRunning = false } = {}) {
   if (isRunning) return "Exploring";
   const rawSec = typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0
     ? Math.round(seconds)
@@ -176,7 +175,6 @@ export function formatWorkedForLabel({ seconds = null, toolCount = 0, hasTools =
     const rem = rawSec % 60;
     durStr = rem > 0 ? `${mins}m ${rem}s` : `${mins}m`;
   }
-  if (!hasTools && hasThinking) return `Thought for ${durStr}`;
   return `Worked for ${durStr}`;
 }
 
@@ -1397,17 +1395,26 @@ export function buildCompactionDivider(summaryText = "", label = "Conversation c
     wrap.appendChild(row);
 
     const panel = document.createElement("div");
-    panel.className = "csg-compaction-summary text-xs text-muted-foreground whitespace-pre-wrap px-3 py-2 rounded-lg border border-border/60 bg-muted/30";
-    panel.style.display = "none";
-    panel.textContent = cleanSummary;
+    panel.className = "csg-collapsible-body";
+    panel.setAttribute("data-open", "false");
+    const panelInner = document.createElement("div");
+    panelInner.className = "csg-collapsible-inner";
+    const summaryEl = document.createElement("div");
+    summaryEl.className = "csg-compaction-summary text-xs text-muted-foreground whitespace-pre-wrap px-3 py-2 rounded-lg border border-border/60 bg-muted/30";
+    summaryEl.textContent = cleanSummary;
+    panelInner.appendChild(summaryEl);
+    panel.appendChild(panelInner);
     wrap.appendChild(panel);
 
     const chevSvg = btn.querySelector("svg");
     btn.addEventListener("click", () => {
-      const open = panel.style.display === "none";
-      panel.style.display = open ? "block" : "none";
+      const open = panel.getAttribute("data-open") !== "true";
+      panel.setAttribute("data-open", open ? "true" : "false");
       btn.setAttribute("aria-expanded", open ? "true" : "false");
-      if (chevSvg) chevSvg.classList.toggle("rotate-90", open);
+      if (chevSvg) {
+        chevSvg.classList.toggle("rotate-90", open);
+        chevSvg.classList.toggle("text-secondary-foreground", open);
+      }
     });
   } else {
     const span = document.createElement("span");
@@ -2167,30 +2174,7 @@ export class ChatSurfaceController {
         actions.appendChild(undoBtn);
         art.appendChild(actions);
       } else {
-        if (turn.thinking) {
-          const tbox = document.createElement("div");
-          tbox.className = "csg-thinking-box";
-          const tbtn = document.createElement("button");
-          tbtn.type = "button";
-          if (isFirstAssistant) tbtn.id = "csg-thinking-toggle-0";
-          tbtn.setAttribute("data-csg-action", "chat.thinking.toggle");
-          tbtn.className = "csg-thinking-toggle";
-          tbtn.textContent = formatThinkingLabel({
-            isRunning: turn.status === "RUNNING",
-            seconds: typeof turn.thinking_seconds === "number" ? turn.thinking_seconds : null
-          });
-          const tbody = document.createElement("div");
-          tbody.className = "csg-thinking-body";
-          tbody.style.display = "none";
-          tbody.textContent = turn.thinking;
-          tbtn.addEventListener("click", () => {
-            tbody.style.display = tbody.style.display === "none" ? "block" : "none";
-          });
-          tbox.appendChild(tbtn);
-          tbox.appendChild(tbody);
-          art.appendChild(tbox);
-        }
-
+        /* Wave 49b addendum (#2625) + Wave 50: never render Thinking/Thought Process rows */
         if (turn.tool_calls && turn.tool_calls.length > 0) {
           const pills = document.createElement("div");
           pills.className = "csg-tool-pills";
@@ -2698,16 +2682,18 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
   chevWrap.className = "inline-flex shrink-0 items-center";
   chevWrap.innerHTML = ICON_WORKED_FOR_CHEVRON_SVG;
   const chevSvg = chevWrap.firstElementChild;
-  if (chevSvg) {
-    chevSvg.style.transform = initialOpen ? "rotate(90deg)" : "rotate(0deg)";
-    if (initialOpen) chevSvg.classList.add("rotate-90", "text-secondary-foreground");
+  if (chevSvg && initialOpen) {
+    chevSvg.classList.add("rotate-90", "text-secondary-foreground");
   }
   btn.appendChild(chevWrap);
   wrap.appendChild(btn);
 
   const subPanel = document.createElement("div");
-  subPanel.className = "flex flex-col gap-0.5 pl-4 py-0.5";
-  subPanel.style.display = initialOpen ? "flex" : "none";
+  subPanel.className = "csg-collapsible-body";
+  subPanel.setAttribute("data-open", initialOpen ? "true" : "false");
+
+  const subPanelInner = document.createElement("div");
+  subPanelInner.className = "csg-collapsible-inner flex flex-col gap-0.5 pl-4 py-0.5";
 
   for (const tc of group.items) {
     const pres = formatStepRowPresentation(tc);
@@ -2732,39 +2718,43 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
 
     if (hasDrawer) {
       const drawer = document.createElement("div");
-      drawer.className = "csg-worked-for-drawer flex flex-col gap-1 pl-3 py-1";
-      drawer.style.display = "none";
+      drawer.className = "csg-collapsible-body";
+      drawer.setAttribute("data-open", "false");
+      const drawerInner = document.createElement("div");
+      drawerInner.className = "csg-collapsible-inner csg-worked-for-drawer flex flex-col gap-1 pl-3 py-1";
       if (argsPreview) {
         const pre = document.createElement("pre");
         pre.className = "csg-worked-for-args font-mono text-[11px] text-muted-foreground whitespace-pre-wrap m-0";
         pre.textContent = argsPreview;
-        drawer.appendChild(pre);
+        drawerInner.appendChild(pre);
       }
       if (resultPreview) {
         const resEl = document.createElement("div");
         resEl.className = "csg-worked-for-result font-mono text-[11px] text-muted-foreground whitespace-pre-wrap";
         resEl.textContent = resultPreview;
-        drawer.appendChild(resEl);
+        drawerInner.appendChild(resEl);
       }
+      drawer.appendChild(drawerInner);
       head.addEventListener("click", () => {
-        const isOpen = drawer.style.display === "none";
-        drawer.style.display = isOpen ? "flex" : "none";
+        const isOpen = drawer.getAttribute("data-open") !== "true";
+        drawer.setAttribute("data-open", isOpen ? "true" : "false");
         head.setAttribute("aria-expanded", isOpen ? "true" : "false");
       });
       rowWrap.appendChild(drawer);
     }
 
-    subPanel.appendChild(rowWrap);
+    subPanelInner.appendChild(rowWrap);
   }
 
+  subPanel.appendChild(subPanelInner);
+
   btn.addEventListener("click", () => {
-    const isOpen = subPanel.style.display === "none";
-    subPanel.style.display = isOpen ? "flex" : "none";
+    const isOpen = subPanel.getAttribute("data-open") !== "true";
+    subPanel.setAttribute("data-open", isOpen ? "true" : "false");
     btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
     if (chevSvg) {
       chevSvg.classList.toggle("rotate-90", isOpen);
       chevSvg.classList.toggle("text-secondary-foreground", isOpen);
-      chevSvg.style.transform = isOpen ? "rotate(90deg)" : "rotate(0deg)";
     }
     if (isOpen) recordExpandedWorkedForKey(subKey);
     else expandedWorkedForKeys.delete(subKey);
@@ -2774,8 +2764,13 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
   return wrap;
 }
 
-function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKey = "") {
-  /* Verbatim parity/dom/live_rip/chat_thread.html worked-for-collapsible */
+function isThinkingToolCall(tc) {
+  const n = typeof tc === "string" ? tc : String(tc?.name || tc?.tool || tc?.kind || "");
+  return /^(?:thinking|thought)$/i.test(n.trim());
+}
+
+function buildWorkedForCollapsible(summaryText, _thinkingText, toolCalls, stateKey = "") {
+  /* Verbatim parity/dom/live_rip/chat_thread.html worked-for-collapsible + main.js J0 animation */
   const key = stateKey || `${summaryText}`;
   const initialOpen = expandedWorkedForKeys.has(key);
 
@@ -2798,43 +2793,34 @@ function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKe
   chevWrap.className = "inline-flex shrink-0 items-center";
   chevWrap.innerHTML = ICON_WORKED_FOR_CHEVRON_SVG;
   const chevSvg = chevWrap.firstElementChild;
-  if (chevSvg) {
-    chevSvg.style.transform = initialOpen ? "rotate(90deg)" : "rotate(0deg)";
-    if (initialOpen) {
-      chevSvg.classList.add("rotate-90", "text-secondary-foreground");
-    }
+  if (chevSvg && initialOpen) {
+    chevSvg.classList.add("rotate-90", "text-secondary-foreground");
   }
   btn.appendChild(chevWrap);
   wrap.appendChild(btn);
 
-  /* Verbatim expanded container from parity/dom/live_rip/chat_thread.html */
+  /* Verbatim expanded container from parity/dom/live_rip/chat_thread.html with smooth J0/grid transition */
   const panel = document.createElement("div");
-  panel.className = "overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-ring rounded bleed-contain pl-3 pt-0.5 csg-worked-for-panel";
-  panel.style.display = initialOpen ? "block" : "none";
+  panel.className = "csg-collapsible-body overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-ring rounded bleed-contain pl-3 pt-0.5 csg-worked-for-panel";
+  panel.setAttribute("data-open", initialOpen ? "true" : "false");
 
   const panelInner = document.createElement("div");
+  panelInner.className = "csg-collapsible-inner";
   const stepRows = document.createElement("div");
   stepRows.setAttribute("data-step-rows", "true");
   stepRows.className = "flex flex-col gap-0.5";
 
-  let hasDetails = false;
-  if (thinkingText && thinkingText.trim()) {
-    hasDetails = true;
-    const tb = document.createElement("div");
-    tb.className = "csg-worked-for-thought text-sm text-muted-foreground whitespace-pre-wrap py-0.5 px-2";
-    tb.textContent = thinkingText.trim();
-    stepRows.appendChild(tb);
-  }
+  /* Wave 49b addendum (#2625): NEVER render raw thinking prose or Thinking step rows */
+  const filteredTools = Array.isArray(toolCalls)
+    ? toolCalls.filter((tc) => tc && !isThinkingToolCall(tc))
+    : [];
 
-  if (Array.isArray(toolCalls) && toolCalls.length > 0) {
-    hasDetails = true;
-    const groups = groupToolCallsForSummary(toolCalls);
+  if (filteredTools.length > 0) {
+    const groups = groupToolCallsForSummary(filteredTools);
     for (const grp of groups) {
       stepRows.appendChild(buildNestedToolGroupRow(grp, key));
     }
-  }
-
-  if (!hasDetails) {
+  } else {
     const fallback = document.createElement("div");
     fallback.className = "text-xs text-muted-foreground px-2 py-1";
     fallback.textContent = summaryText;
@@ -2845,13 +2831,12 @@ function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKe
   panel.appendChild(panelInner);
 
   btn.addEventListener("click", () => {
-    const open = panel.style.display === "none";
-    panel.style.display = open ? "block" : "none";
+    const open = panel.getAttribute("data-open") !== "true";
+    panel.setAttribute("data-open", open ? "true" : "false");
     btn.setAttribute("aria-expanded", open ? "true" : "false");
     if (chevSvg) {
       chevSvg.classList.toggle("rotate-90", open);
       chevSvg.classList.toggle("text-secondary-foreground", open);
-      chevSvg.style.transform = open ? "rotate(90deg)" : "rotate(0deg)";
     }
     if (open) recordExpandedWorkedForKey(key);
     else expandedWorkedForKeys.delete(key);
@@ -2936,13 +2921,24 @@ export function buildConversationViewShell(conversationId = "") {
 
 export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const turn = normalizeStreamTurn(rawTurn, opts.index || 0);
+  /* Wave 49b addendum (#2625): drop all thinking/thought turns completely */
+  const rawKind = String(turn.kind || rawTurn?.kind || "").trim().toLowerCase();
+  const rawTitle = String(turn.title || rawTurn?.title || "").trim().toLowerCase();
+  if (rawKind === "thinking" || rawKind === "thought" || (rawKind === "status" && rawTitle === "thinking")) {
+    return null;
+  }
   /* Wave 42b: handle <CONTEXT_SUMMARY> and explicit compaction turns without raw tag dumps */
   const ctxSummary = extractContextSummary(turn.content);
   const cleanContent = ctxSummary.hasSummary ? ctxSummary.remainder : turn.content;
   const trimmedText = (cleanContent || "").trim();
   const hasAttachments = turn.attachments && turn.attachments.length > 0;
-  const hasTools = turn.tool_calls && turn.tool_calls.length > 0;
-  const hasThinking = Boolean(turn.thinking && turn.thinking.trim());
+  const nonThinkingTools = Array.isArray(turn.tool_calls)
+    ? turn.tool_calls.filter((tc) => tc && !isThinkingToolCall(tc))
+    : [];
+  const hasTools = nonThinkingTools.length > 0;
+  if (!trimmedText && !hasAttachments && !hasTools && !turn.error && !ctxSummary.hasSummary && turn.role !== "user") {
+    return null;
+  }
   const hasStatusTitle = Boolean(turn.title && turn.title.trim()) &&
     (turn.kind === "status" || turn.kind === "agent_message" || turn.kind === "scheduled" || turn.kind === "automation" || turn.kind === "system" || !trimmedText);
   const compactedIndices = Array.isArray(opts.compactedAtStepIndices) ? opts.compactedAtStepIndices : null;
@@ -2952,7 +2948,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     (compactedIndices && compactedIndices.includes(turn.step_index))
   );
 
-  if (isCompactedStep && !trimmedText && !hasTools && !hasThinking && !hasAttachments && !turn.error && !hasStatusTitle) {
+  if (isCompactedStep && !trimmedText && !hasTools && !hasAttachments && !turn.error && !hasStatusTitle) {
     const divOuter = document.createElement("div");
     divOuter.className = "w-full";
     divOuter.dataset.stepIndex = String(turn.step_index);
@@ -3110,9 +3106,20 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
 
   /* Wave 42b + Wave 44: render Edge Uptime, Message from <sender>, and scheduled/system collapsible rows verbatim */
   if (hasStatusTitle && (!trimmedText || turn.kind === "agent_message") && !turn.error && !hasAttachments) {
-    const statusBody = [turn.body, trimmedText, turn.thinking].filter((s) => s && s.trim()).join("\n\n");
+    const statusBody = [turn.body, trimmedText].filter((s) => s && s.trim()).join("\n\n");
     const stateKey = `${convPrefix}${turn.step_index}:${turn.kind || "status"}`;
-    stepList.appendChild(buildWorkedForCollapsible(turn.title.trim(), statusBody, hasTools ? turn.tool_calls : [], stateKey));
+    const statusRow = buildWorkedForCollapsible(turn.title.trim(), "", hasTools ? nonThinkingTools : [], stateKey);
+    if (statusBody) {
+      const srRows = statusRow.querySelector('[data-step-rows="true"]');
+      if (srRows) {
+        srRows.innerHTML = "";
+        const bodyEl = document.createElement("div");
+        bodyEl.className = "text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1";
+        bodyEl.textContent = statusBody;
+        srRows.appendChild(bodyEl);
+      }
+    }
+    stepList.appendChild(statusRow);
     turnOuter.setAttribute("data-csg-status-row", "1");
     turnOuter.setAttribute("data-csg-status-kind", turn.kind || "status");
     turnOuter.setAttribute("data-csg-status-title", turn.title.trim());
@@ -3121,20 +3128,19 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     return turnOuter;
   }
 
-  /* Wave 32: single combined worked-for-collapsible row per turn (never stacked, real duration label) */
-  if (hasTools || hasThinking) {
-    const thoughts = hasThinking ? [turn.thinking.trim()] : [];
-    const tools = hasTools ? [...turn.tool_calls] : [];
+  /* Wave 32 + Wave 49b (#2625): single combined worked-for-collapsible row for real tool calls only (zero Thinking rows) */
+  if (hasTools) {
+    const tools = [...nonThinkingTools];
     const isWorkedOnly = !trimmedText && !turn.error && !hasAttachments;
     const label = formatWorkedForLabel({
       seconds: durSec > 0 ? durSec : null,
       toolCount: tools.length,
-      hasTools,
-      hasThinking,
+      hasTools: true,
+      hasThinking: false,
       isRunning: turn.status === "RUNNING"
     });
     const stateKey = `${convPrefix}${turn.step_index}:worked`;
-    stepList.appendChild(buildWorkedForCollapsible(label, thoughts.join("\n\n"), tools, stateKey));
+    stepList.appendChild(buildWorkedForCollapsible(label, "", tools, stateKey));
     turnOuter._csgWorkedMeta = {
       isWorkedOnly,
       convPrefix,
@@ -3142,7 +3148,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       startMs: Number.isNaN(createdMs) ? null : createdMs,
       endMs: Number.isNaN(createdMs) ? null : createdMs,
       durationSec: durSec,
-      thoughts,
+      thoughts: [],
       toolCalls: tools,
       isRunning: turn.status === "RUNNING"
     };
@@ -3372,7 +3378,6 @@ export function mergeConsecutiveWorkedRows(threadEl) {
     const target = canAttachToFollower ? follower : run[0];
     const sources = canAttachToFollower ? [...run, follower] : run;
 
-    const allThoughts = [];
     const allTools = [];
     let sumDur = 0;
     let minMs = null;
@@ -3382,9 +3387,6 @@ export function mergeConsecutiveWorkedRows(threadEl) {
     for (const s of sources) {
       const m = s._csgWorkedMeta;
       if (!m) continue;
-      if (Array.isArray(m.thoughts)) {
-        for (const t of m.thoughts) if (t) allThoughts.push(t);
-      }
       if (Array.isArray(m.toolCalls)) {
         for (const tc of m.toolCalls) allTools.push(tc);
       }
@@ -3402,18 +3404,14 @@ export function mergeConsecutiveWorkedRows(threadEl) {
       ? Math.round((maxMs - minMs) / 1000)
       : 0;
     const totalSec = Math.max(sumDur, spanSec);
-    const hasTools = allTools.length > 0;
-    const hasThinking = allThoughts.length > 0;
     const label = formatWorkedForLabel({
       seconds: totalSec > 0 ? totalSec : null,
       toolCount: allTools.length,
-      hasTools,
-      hasThinking,
       isRunning: anyRunning
     });
     const tMeta = target._csgWorkedMeta;
     const stateKey = `${tMeta.convPrefix}${run[0]._csgWorkedMeta.stepIndex}:worked`;
-    const newCollapsible = buildWorkedForCollapsible(label, allThoughts.join("\n\n"), allTools, stateKey);
+    const newCollapsible = buildWorkedForCollapsible(label, "", allTools, stateKey);
 
     const stepList = target.querySelector('[data-step-list="true"]');
     if (stepList) {
@@ -3433,7 +3431,7 @@ export function mergeConsecutiveWorkedRows(threadEl) {
       startMs: minMs,
       endMs: maxMs,
       durationSec: totalSec,
-      thoughts: allThoughts,
+      thoughts: [],
       toolCalls: allTools,
       isRunning: anyRunning
     };

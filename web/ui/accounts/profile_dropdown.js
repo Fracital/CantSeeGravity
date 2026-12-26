@@ -124,6 +124,7 @@
       "}" +
       "#agy-account-menu .agy-menu-item:focus-visible{outline:none !important;box-shadow:0 0 0 1px var(--focus-ring-offset-color,rgb(255 255 255 / 0.25)),0 0 0 3px var(--focus-ring-color,rgb(255 255 255 / 0.10)) !important;}" +
       "#agy-account-menu .agy-menu-item-left{display:inline-flex;align-items:center;gap:8px;min-width:0;}" +
+      "#agy-account-menu .agy-menu-check{display:inline-flex;align-items:center;justify-content:center;width:14px;flex:0 0 14px;font-size:12px;line-height:1;opacity:0.95;}" +
       "#agy-account-menu .agy-menu-item-right{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;color:var(--agy-theme-fg-muted,rgba(243,244,246,0.7));font-size:11.5px;}" +
       "#agy-account-menu .agy-menu-item-chev{font-size:14px;line-height:1;opacity:0.75;}" +
       "#agy-account-menu .agy-menu-submenu{" +
@@ -526,7 +527,26 @@
       }
     }
 
-    function makeSimpleRow(label, onClick, testId) {
+    let openSubmenuKey = null;
+    let submenuCloseTimer = null;
+
+    function clearSubmenuTimer() {
+      if (submenuCloseTimer) {
+        clearTimeout(submenuCloseTimer);
+        submenuCloseTimer = null;
+      }
+    }
+
+    function positionSubmenu(wrap, sub) {
+      if (!wrap || !sub) return;
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const r = wrap.getBoundingClientRect();
+      const subW = Math.max(216, Math.round(sub.getBoundingClientRect().width || 216));
+      const side = (r.right + subW + 12 > vw && r.left >= subW + 12) ? "left" : "right";
+      sub.setAttribute("data-side", side);
+    }
+
+    function makeSimpleRow(label, onClick, testId, check) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "agy-menu-item";
@@ -534,6 +554,12 @@
 
       const left = document.createElement("span");
       left.className = "agy-menu-item-left";
+      if (check !== undefined && check !== null) {
+        const ck = document.createElement("span");
+        ck.className = "agy-menu-check";
+        ck.textContent = check ? "\u2713" : "";
+        left.appendChild(ck);
+      }
       const lbl = document.createElement("span");
       lbl.textContent = label;
       left.appendChild(lbl);
@@ -541,13 +567,12 @@
 
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        closeMenu();
-        onClick();
+        if (typeof onClick === "function") onClick(btn);
       });
       return btn;
     }
 
-    function makeSubmenuRow(key, rightMeta, submenuClass, buildSubmenu, onClick, testId) {
+    function makeSubmenuRow(key, rightMeta, submenuClass, buildSubmenu, testId, onOpen) {
       const wrap = document.createElement("div");
       wrap.className = "agy-menu-item-wrap";
       wrap.setAttribute("data-submenu-key", key);
@@ -586,10 +611,60 @@
       sub.setAttribute("data-side", "right");
       if (typeof buildSubmenu === "function") buildSubmenu(sub);
 
+      if (openSubmenuKey === key) {
+        wrap.dataset.open = "1";
+        btn.setAttribute("aria-expanded", "true");
+      }
+
+      const closeOthers = () => {
+        for (const other of menu.querySelectorAll('.agy-menu-item-wrap[data-open="1"]')) {
+          if (other !== wrap) {
+            other.dataset.open = "0";
+            const ob = other.querySelector("button.agy-menu-item");
+            if (ob) ob.setAttribute("aria-expanded", "false");
+          }
+        }
+      };
+
+      const openThisSub = () => {
+        clearSubmenuTimer();
+        closeOthers();
+        openSubmenuKey = key;
+        wrap.dataset.open = "1";
+        btn.setAttribute("aria-expanded", "true");
+        positionSubmenu(wrap, sub);
+        if (typeof onOpen === "function") onOpen(sub);
+      };
+
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        closeMenu();
-        onClick();
+        clearSubmenuTimer();
+        const isOpen = wrap.dataset.open === "1";
+        closeOthers();
+        openSubmenuKey = isOpen ? null : key;
+        wrap.dataset.open = isOpen ? "0" : "1";
+        btn.setAttribute("aria-expanded", isOpen ? "false" : "true");
+        if (!isOpen) {
+          positionSubmenu(wrap, sub);
+          if (typeof onOpen === "function") onOpen(sub);
+        }
+      });
+
+      wrap.addEventListener("mouseenter", openThisSub);
+      wrap.addEventListener("focusin", openThisSub);
+      sub.addEventListener("mouseenter", openThisSub);
+      wrap.addEventListener("mouseleave", () => {
+        clearSubmenuTimer();
+        submenuCloseTimer = setTimeout(() => {
+          submenuCloseTimer = null;
+          const hovered =
+            (typeof wrap.matches === "function" && wrap.matches(":hover")) ||
+            (typeof sub.matches === "function" && sub.matches(":hover"));
+          if (hovered) return;
+          if (openSubmenuKey === key) openSubmenuKey = null;
+          wrap.dataset.open = "0";
+          btn.setAttribute("aria-expanded", "false");
+        }, 280);
       });
 
       wrap.appendChild(btn);
@@ -600,6 +675,29 @@
     function renderMenu() {
       const active = getActive();
       const planKey = active.planKey || String(active.shortTier || "ultra").toLowerCase();
+      const mmState = window.__agyMultiMonitorUi && typeof window.__agyMultiMonitorUi.getState === "function"
+        ? window.__agyMultiMonitorUi.getState()
+        : null;
+      const mmEnabled = Boolean(mmState && mmState.config && mmState.config.enabled);
+      const mmMode = (mmState && mmState.config && mmState.config.workflowMode) || "active-vs-inactive";
+      const tabState = window.__agyTabStrip && typeof window.__agyTabStrip.getState === "function"
+        ? window.__agyTabStrip.getState()
+        : null;
+      const curTabBarEnabled = tabState ? tabState.tabBarEnabled !== false : true;
+      const curTabBarPos = tabState && tabState.tabBarPosition === "bottom" ? "bottom" : "top";
+      const curSidebarVisible = tabState ? tabState.sidebarVisible !== false : true;
+      const curSidebarSide = tabState && tabState.sidebarPosition === "right" ? "right" : "left";
+      const tabsSummary = curTabBarEnabled ? (curTabBarPos === "bottom" ? "Bottom" : "Top") : "Off";
+
+      const prevActive = document.activeElement;
+      const hadFocusInMenu = Boolean(prevActive && menu.contains(prevActive));
+      const prevSubWrap = hadFocusInMenu && typeof prevActive.closest === "function"
+        ? prevActive.closest(".agy-menu-item-wrap")
+        : null;
+      const prevSubKey = prevSubWrap ? prevSubWrap.getAttribute("data-submenu-key") : null;
+      const prevInSub = Boolean(hadFocusInMenu && prevActive.closest && prevActive.closest(".agy-menu-submenu"));
+      const prevLabel = hadFocusInMenu ? String(prevActive.textContent || "").replace(/\u2713/g, "").trim() : "";
+
       menu.textContent = "";
 
       /* Verbatim compact header: .agy-menu-compact-head */
@@ -625,9 +723,11 @@
       list1.className = "agy-menu-compact-list";
 
       list1.appendChild(makeSimpleRow("Accounts", () => {
+        closeMenu();
         openSettingsTab("accounts");
       }));
 
+      let usageHost = null;
       const usageRow = makeSubmenuRow(
         "View Usage",
         "",
@@ -640,45 +740,133 @@
           loading.textContent = "Loading usage...";
           host.appendChild(loading);
           sub.appendChild(host);
+          usageHost = host;
         },
+        "account-menu-usage-button",
         () => {
-          openSettingsTab("usage");
-        },
-        "account-menu-usage-button"
+          if (usageHost) hydrateUsageHost(usageHost, false);
+        }
       );
       const usageBtn = usageRow.querySelector("button.agy-menu-item");
       if (usageBtn) usageBtn.setAttribute("data-testid", "account-menu-usage-button");
-      const usageHost = usageRow.querySelector('[data-agy-usage-host="sidebar-menu"]');
-      usageRow.addEventListener("mouseenter", () => {
-        if (usageBtn) usageBtn.setAttribute("aria-expanded", "true");
-        hydrateUsageHost(usageHost, false);
-      });
-      usageRow.addEventListener("mouseleave", () => {
-        if (usageBtn) usageBtn.setAttribute("aria-expanded", "false");
-      });
-      usageRow.addEventListener("focusin", () => {
-        if (usageBtn) usageBtn.setAttribute("aria-expanded", "true");
-        hydrateUsageHost(usageHost, false);
-      });
       list1.appendChild(usageRow);
 
+      /* Multi-Monitor submenu (verbatim live.js:27620-27700) */
+      const getMmBridge = () =>
+        window.agyMultiMonitorBridge ||
+        (window.__agyMultiMonitorUi && window.__agyMultiMonitorUi.bridge) ||
+        null;
       list1.appendChild(makeSubmenuRow(
         "Multi-Monitor",
+        mmEnabled ? "On" : "",
         "",
-        "",
-        null,
-        () => {
-          openSettingsTab("multimonitor");
+        (sub) => {
+          sub.appendChild(makeSimpleRow("Multi-Monitor Bridge", () => {
+            const bridge = getMmBridge();
+            if (bridge && typeof bridge.setEnabled === "function") {
+              Promise.resolve(bridge.setEnabled(!mmEnabled))
+                .then(() => { if (!menu.hidden) renderMenu(); })
+                .catch(() => {});
+            } else {
+              closeMenu();
+              openSettingsTab("multimonitor");
+            }
+          }, null, mmEnabled));
+          const md1 = document.createElement("div");
+          md1.className = "agy-m3-divider";
+          sub.appendChild(md1);
+          const modes = [
+            ["active-vs-inactive", "Active / Inactive Split"],
+            ["even-split", "Even Bridge (50/50)"],
+            ["focused-primary", "Focus + Dashboard"]
+          ];
+          for (const [modeId, modeLabel] of modes) {
+            sub.appendChild(makeSimpleRow(modeLabel, () => {
+              const bridge = getMmBridge();
+              if (bridge && typeof bridge.updateConfig === "function") {
+                Promise.resolve(bridge.updateConfig({ workflowMode: modeId }))
+                  .then(() => { if (!menu.hidden) renderMenu(); })
+                  .catch(() => {});
+              } else {
+                closeMenu();
+                openSettingsTab("multimonitor");
+              }
+            }, null, mmMode === modeId));
+          }
+          const md2 = document.createElement("div");
+          md2.className = "agy-m3-divider";
+          sub.appendChild(md2);
+          sub.appendChild(makeSimpleRow("Swap Monitors", () => {
+            const bridge = getMmBridge();
+            if (bridge && typeof bridge.swapMonitors === "function") {
+              Promise.resolve(bridge.swapMonitors()).catch(() => {});
+            }
+            closeMenu();
+          }));
+          sub.appendChild(makeSimpleRow("Re-snap Windows", () => {
+            const bridge = getMmBridge();
+            const fn = bridge && (bridge.resnapWindows || bridge.resnap);
+            if (typeof fn === "function") {
+              Promise.resolve(fn.call(bridge)).catch(() => {});
+            }
+            closeMenu();
+          }));
+          sub.appendChild(makeSimpleRow("Multi-Monitor Settings...", () => {
+            closeMenu();
+            openSettingsTab("multimonitor");
+          }));
         }
       ));
 
+      /* Tabs & Sidebar submenu (verbatim live.js:27702-27762) */
       list1.appendChild(makeSubmenuRow(
         "Tabs & Sidebar",
-        "Top",
+        tabsSummary,
         "",
-        null,
-        () => {
-          openSettingsTab("appearance");
+        (sub) => {
+          sub.appendChild(makeSimpleRow("Browser Tabs (Pinned)", () => {
+            if (window.__agyTabStrip && typeof window.__agyTabStrip.toggleTabBar === "function") {
+              window.__agyTabStrip.toggleTabBar();
+              renderMenu();
+            } else {
+              closeMenu();
+              openSettingsTab("appearance");
+            }
+          }, null, curTabBarEnabled));
+          for (const [id, label] of [["top", "Tabs on Top"], ["bottom", "Tabs on Bottom"]]) {
+            sub.appendChild(makeSimpleRow(label, () => {
+              if (window.__agyTabStrip && typeof window.__agyTabStrip.setTabBarPosition === "function") {
+                window.__agyTabStrip.setTabBarPosition(id);
+                renderMenu();
+              } else {
+                closeMenu();
+                openSettingsTab("appearance");
+              }
+            }, null, curTabBarEnabled && curTabBarPos === id));
+          }
+          const td1 = document.createElement("div");
+          td1.className = "agy-m3-divider";
+          sub.appendChild(td1);
+          sub.appendChild(makeSimpleRow("Sidebar", () => {
+            if (window.__agyTabStrip && typeof window.__agyTabStrip.toggleSidebar === "function") {
+              window.__agyTabStrip.toggleSidebar();
+              renderMenu();
+            } else {
+              closeMenu();
+              openSettingsTab("appearance");
+            }
+          }, null, curSidebarVisible));
+          for (const [id, label] of [["left", "Sidebar Left"], ["right", "Sidebar Right"]]) {
+            sub.appendChild(makeSimpleRow(label, () => {
+              if (window.__agyTabStrip && typeof window.__agyTabStrip.setSidebarPosition === "function") {
+                window.__agyTabStrip.setSidebarPosition(id);
+                renderMenu();
+              } else {
+                closeMenu();
+                openSettingsTab("appearance");
+              }
+            }, null, curSidebarVisible && curSidebarSide === id));
+          }
         }
       ));
 
@@ -693,16 +881,19 @@
       list2.className = "agy-menu-compact-list";
 
       list2.appendChild(makeSimpleRow("Appearance", () => {
+        closeMenu();
         openSettingsTab("appearance");
       }));
 
       const settingsBtn = makeSimpleRow("Settings", () => {
+        closeMenu();
         openSettingsTab("general");
       }, "account-menu-settings-button");
       settingsBtn.setAttribute("data-testid", "account-menu-settings-button");
       list2.appendChild(settingsBtn);
 
       list2.appendChild(makeSimpleRow("SSH / Remote", () => {
+        closeMenu();
         if (typeof window.csgOpenRemoteHub === "function") {
           window.csgOpenRemoteHub();
         } else {
@@ -712,12 +903,57 @@
       }));
 
       const syncBtn = makeSimpleRow("Sync", () => {
+        closeMenu();
         openQrSyncSafe("account-menu");
       }, "account-menu-sync-button");
       syncBtn.setAttribute("data-testid", "account-menu-sync-button");
       list2.appendChild(syncBtn);
 
       menu.appendChild(list2);
+
+      if (openSubmenuKey) {
+        for (const wrap of menu.querySelectorAll(".agy-menu-item-wrap[data-submenu-key]")) {
+          if (wrap.getAttribute("data-submenu-key") === openSubmenuKey) {
+            const sub = wrap.querySelector(".agy-menu-submenu");
+            if (sub) positionSubmenu(wrap, sub);
+            break;
+          }
+        }
+      }
+
+      if (hadFocusInMenu) {
+        let nextFocus = null;
+        if (prevSubKey) {
+          for (const wrap of menu.querySelectorAll(".agy-menu-item-wrap[data-submenu-key]")) {
+            if (wrap.getAttribute("data-submenu-key") === prevSubKey) {
+              if (prevInSub) {
+                const subBtns = wrap.querySelectorAll(".agy-menu-submenu button.agy-menu-item");
+                for (const b of subBtns) {
+                  if (String(b.textContent || "").replace(/\u2713/g, "").trim() === prevLabel) {
+                    nextFocus = b;
+                    break;
+                  }
+                }
+              }
+              if (!nextFocus) nextFocus = wrap.querySelector(":scope > button.agy-menu-item");
+              break;
+            }
+          }
+        }
+        if (!nextFocus && prevLabel) {
+          for (const b of menu.querySelectorAll("button.agy-menu-item")) {
+            if (String(b.textContent || "").replace(/\u2713/g, "").trim() === prevLabel) {
+              nextFocus = b;
+              break;
+            }
+          }
+        }
+        if (nextFocus && typeof nextFocus.focus === "function") {
+          nextFocus.focus();
+        } else if (typeof trigger.focus === "function") {
+          trigger.focus();
+        }
+      }
     }
 
     function positionMenu() {
@@ -749,6 +985,8 @@
     }
 
     function closeMenu() {
+      clearSubmenuTimer();
+      openSubmenuKey = null;
       menu.hidden = true;
       trigger.setAttribute("aria-expanded", "false");
     }

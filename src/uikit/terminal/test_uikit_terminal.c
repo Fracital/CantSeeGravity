@@ -21,7 +21,7 @@ int main(void) {
 		fprintf(stderr, "FAIL surface name\n");
 		return 1;
 	}
-	if (s->node_count != 57u || s->token_count != 21u || s->event_count != 16u) {
+	if (s->node_count != 59u || s->token_count != 21u || s->event_count != 14u) {
 		fprintf(stderr, "FAIL counts: nodes=%zu tokens=%zu events=%zu\n",
 		        s->node_count, s->token_count, s->event_count);
 		return 1;
@@ -219,7 +219,45 @@ int main(void) {
 		return 1;
 	}
 
-	printf("PASS test_uikit_terminal nodes=%zu tokens=%zu events=%zu patch_bytes=%u allocs=%llu csg1_roundtrip=ok shell_env_wsl=ok\n",
+	/* Verify >4KB login shell env parses without truncation (streaming ANSI strip) */
+	char big_env[8192];
+	size_t boff = 0;
+	boff += (size_t)snprintf(big_env + boff, sizeof(big_env) - boff, "_AGY_SHELL_ENV_DELIMITER_\n");
+	for (int i = 0; i < 40; i++) {
+		boff += (size_t)snprintf(big_env + boff, sizeof(big_env) - boff,
+		                         "\x1b[32mPAD_%02d=", i);
+		memset(big_env + boff, 'x', 120);
+		boff += 120;
+		boff += (size_t)snprintf(big_env + boff, sizeof(big_env) - boff, "\x1b[0m\n");
+	}
+	boff += (size_t)snprintf(big_env + boff, sizeof(big_env) - boff,
+	                         "AFTER_4KB=ok_val\n_AGY_SHELL_ENV_DELIMITER_\n");
+	csg_shell_env_result_t big_res;
+	if (!csg_parse_shell_env_output(big_env, boff, &big_res) ||
+	    !big_res.valid || big_res.count != 41u ||
+	    strcmp(big_res.entries[40].key, "AFTER_4KB") != 0 ||
+	    strcmp(big_res.entries[40].val, "ok_val") != 0) {
+		fprintf(stderr, "FAIL >4KB parseShellEnvOutput: boff=%zu count=%zu last=%s\n",
+		        boff, big_res.count, big_res.count > 0 ? big_res.entries[big_res.count - 1].key : "");
+		return 1;
+	}
+
+	/* Verify exact CSG_TERM_WIRE_MAX_DATA (1024B) boundary round-trip */
+	csg_term_wire_msg_t max_msg, max_dec;
+	memset(&max_msg, 0, sizeof(max_msg));
+	max_msg.op = CSG_TERM_OP_OUTPUT;
+	max_msg.term_id = 3u;
+	max_msg.data_len = CSG_TERM_WIRE_MAX_DATA;
+	memset(max_msg.data, 'Z', CSG_TERM_WIRE_MAX_DATA);
+	uint8_t wire_buf[CSG_TERM_WIRE_HEADER_LEN + CSG_TERM_WIRE_MAX_DATA];
+	size_t wlen = csg_term_wire_encode(wire_buf, sizeof(wire_buf), &max_msg);
+	if (wlen != sizeof(wire_buf) || !csg_term_wire_decode(wire_buf, wlen, &max_dec) ||
+	    max_dec.data_len != CSG_TERM_WIRE_MAX_DATA || max_dec.data[1023] != 'Z') {
+		fprintf(stderr, "FAIL CSG_TERM_WIRE_MAX_DATA round-trip: wlen=%zu\n", wlen);
+		return 1;
+	}
+
+	printf("PASS test_uikit_terminal nodes=%zu tokens=%zu events=%zu patch_bytes=%u allocs=%llu csg1_roundtrip=ok shell_env_wsl=ok env_gt4k=ok max_wire_1024=ok\n",
 	       s->node_count, s->token_count, s->event_count, patch_bytes,
 	       (unsigned long long)vdom.alloc_count);
 	return 0;

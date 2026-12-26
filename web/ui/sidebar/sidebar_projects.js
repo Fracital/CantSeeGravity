@@ -31,7 +31,8 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   const CHEVRON_ICON_PATH =
@@ -52,7 +53,7 @@
     listEl.innerHTML = visible
       .map(
         (p) => `
-      <div class="pb-[1px]" data-project-id="${escapeHtml(p.id)}">
+      <div class="pb-[1px]" data-project-row="true" data-project-id="${escapeHtml(p.id)}">
         <div class="relative w-full select-none [-webkit-touch-callout:none] cursor-pointer flex flex-row justify-between rounded-lg agy-sidebar-row group rounded-[7px] px-2 py-1.5 items-center hover:bg-sidebar-muted hover:![--row-bg:var(--sidebar-muted)]" style="--row-bg: var(--sidebar);">
           <a href="${escapeHtml(p.href || "/p/" + encodeURIComponent(p.name))}" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 absolute inset-0 no-underline focus-visible:![--tw-ring-inset:inset] rounded-lg" aria-label="${escapeHtml(p.name)}" draggable="false"></a>
           <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
@@ -81,7 +82,7 @@
     dlg.setAttribute("role", "dialog");
     dlg.setAttribute("aria-label", "Create New Project");
     dlg.style.cssText =
-      "position:fixed;top:120px;left:268px;z-index:8000;width:320px;padding:10px;border-radius:12px;border:1px solid var(--card-border,rgba(255,255,255,0.086));background:var(--card,#131317);color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);display:none;";
+      "position:fixed;z-index:8000;width:320px;padding:10px;border-radius:12px;border:1px solid var(--card-border,rgba(255,255,255,0.086));background:var(--card,#131317);color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);display:none;";
     dlg.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
         <span style="font-size:13px;font-weight:500;">Create New Project</span>

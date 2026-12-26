@@ -137,13 +137,13 @@ body:not([data-csg-destination]) {
   width: min(1024px, 94vw);
   height: min(786px, 88dvh);
   background-color: color-mix(in srgb, var(--agy-theme-bg, var(--card, #0a0a0c)) 74%, transparent);
-  backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px));
-  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px));
+  backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 10px));
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 10px));
   color: var(--foreground);
   font-weight: 350;
   border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14));
-  border-radius: 16px;
-  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
+  border-radius: 24px;
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
   overflow: hidden;
   display: flex;
   isolation: isolate;
@@ -157,10 +157,11 @@ body:not([data-csg-destination]) {
   z-index: 10;
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: 9999px;
   background: transparent;
   border: none;
   color: var(--muted-foreground);
+  font-weight: 450;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -301,9 +302,9 @@ body:not([data-csg-destination]) {
   padding: 2px;
   height: 32px;
   box-sizing: border-box;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--sidebar-secondary, rgb(255 255 255 / 0.09)) 22%, transparent);
-  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--agy-theme-surface-2, var(--sidebar-secondary, rgb(255 255 255 / 0.09))) 58%, transparent);
+  border: 1px solid var(--agy-theme-border, var(--border));
   user-select: none;
 }
 
@@ -311,11 +312,11 @@ body:not([data-csg-destination]) {
   border: none;
   background: transparent;
   color: var(--secondary-foreground);
-  font-size: 13px;
-  font-weight: 500;
-  height: 100%;
+  font-size: 14px;
+  font-weight: 350;
+  height: 26px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 9999px;
   cursor: pointer;
   white-space: nowrap;
   display: inline-flex;
@@ -330,7 +331,7 @@ body:not([data-csg-destination]) {
 
 .csg-segmented button[aria-pressed="true"],
 .csg-segmented button[data-pressed=""] {
-  background: var(--sidebar-secondary);
+  background: color-mix(in srgb, var(--agy-theme-surface-2, var(--sidebar-secondary)) 85%, transparent);
   color: var(--foreground);
 }
 
@@ -381,8 +382,8 @@ body:not([data-csg-destination]) {
   padding: 14px;
   box-sizing: border-box;
   border-radius: 12px;
-  border: 1px solid var(--border);
-  background: transparent;
+  border: 1px solid var(--agy-theme-border, var(--border));
+  background: color-mix(in srgb, var(--agy-theme-card, var(--card, #141418)) 58%, transparent);
   color: var(--foreground);
   text-align: left;
   cursor: pointer;
@@ -422,12 +423,13 @@ body:not([data-csg-destination]) {
 .csg-select-pill {
   appearance: none;
   -webkit-appearance: none;
-  background: var(--muted);
+  background: color-mix(in srgb, var(--agy-theme-surface-2, var(--sidebar-secondary, var(--muted))) 58%, transparent);
   color: var(--foreground);
-  border: 1px solid var(--card-border);
-  border-radius: 8px;
+  border: none;
+  border-radius: 9999px;
   padding: 4px 26px 4px 10px;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 350;
   height: 28px;
   cursor: pointer;
 }

@@ -688,8 +688,10 @@ function renderListView(forceEmpty) {
   return `
     <div class="agy-container">
       <div class="agy-header-row" id="automations-header">
-        <h1 class="agy-page-title" id="automations-title">Automations</h1>
-        <div class="agy-header-actions">
+        <div class="agy-pad-x">
+          <h1 class="agy-page-title" id="automations-title">Automations</h1>
+        </div>
+        <div class="agy-header-actions agy-pad-x">
           <button type="button" class="agy-btn agy-btn-secondary" data-testid="sidecar-create-with-prompt" data-action="create-with-prompt">
             <span class="shrink-0 flex items-center">${iconSvg("auto_awesome", 14)}</span>Create with Prompt
           </button>
@@ -698,15 +700,15 @@ function renderListView(forceEmpty) {
           </button>
         </div>
       </div>
-      ${items.length > 0 ? `
-        <div class="agy-search-wrap">
+      <div class="agy-search-wrap">
+        ${items.length > 0 ? `
           <div class="agy-search-box">
             <span class="agy-search-icon">${iconSvg("search", 16)}</span>
             <input type="text" class="agy-search-input" data-testid="sidecars-search-input" placeholder="Search" value="${esc(state.searchQuery)}" />
           </div>
-        </div>
-      ` : ""}
-      ${listHtml}
+        ` : ""}
+      </div>
+      <div>${listHtml}</div>
       ${!forceEmpty ? renderGoalsSection() : ""}
     </div>
   `;
@@ -992,11 +994,31 @@ function getScheduleRef(scope) {
   return scope === "create" ? state.createDraft.schedule : state.draftSchedule;
 }
 
-document.addEventListener("click", (ev) => {
+function isInAutomationsScope(target) {
+  if (!(target instanceof Element)) return false;
   const mount = resolveMount();
+  if (!mount) return false;
+  return mount.contains(target) || Boolean(target.closest("#csg-automations-sidebar"));
+}
+
+function rerenderSearchInput(target, selStart, selEnd) {
+  const root = resolveMount();
+  state.searchQuery = target.value;
+  render();
+  const inp = root ? root.querySelector('[data-testid="sidecars-search-input"]') : null;
+  if (inp) {
+    inp.focus();
+    const len = inp.value.length;
+    const s = typeof selStart === "number" ? Math.min(selStart, len) : len;
+    const e = typeof selEnd === "number" ? Math.min(selEnd, len) : s;
+    inp.setSelectionRange(s, e);
+  }
+}
+
+document.addEventListener("click", (ev) => {
+  if (!(ev.target instanceof Element)) return;
   const target = ev.target.closest("[data-action]");
-  if (!target) return;
-  if (mount && !mount.contains(target) && !target.closest("#csg-automations-sidebar")) return;
+  if (!target || !isInAutomationsScope(target)) return;
   const action = target.dataset.action;
   const id = target.dataset.id;
 
@@ -1262,6 +1284,7 @@ document.addEventListener("click", (ev) => {
 
 document.addEventListener("change", (ev) => {
   const t = ev.target;
+  if (!(t instanceof Element) || !isInAutomationsScope(t)) return;
   const action = t.dataset.action;
   if (!action) return;
   const s = getScheduleRef(t.dataset.scope);
@@ -1294,30 +1317,52 @@ document.addEventListener("change", (ev) => {
 });
 
 document.addEventListener("input", (ev) => {
-  if (ev.target.dataset.testid === "sidecars-search-input") {
-    state.searchQuery = ev.target.value;
-    render();
-    const inp = document.querySelector('[data-testid="sidecars-search-input"]');
-    if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
-  } else if (ev.target.dataset.testid === "new-sidecar-name") {
-    state.createDraft.name = ev.target.value;
-    const btn = document.querySelector('[data-testid="new-sidecar-submit"]');
+  const t = ev.target;
+  if (!(t instanceof Element) || !isInAutomationsScope(t)) return;
+  if (t.dataset.testid === "sidecars-search-input") {
+    state.searchQuery = t.value;
+    if (ev.isComposing) return;
+    rerenderSearchInput(t, t.selectionStart, t.selectionEnd);
+  } else if (t.dataset.testid === "new-sidecar-name") {
+    state.createDraft.name = t.value;
+    const btn = resolveMount()?.querySelector('[data-testid="new-sidecar-submit"]');
     if (btn) btn.disabled = !state.createDraft.name.trim() || !state.createDraft.prompt.trim();
-  } else if (ev.target.dataset.testid === "new-sidecar-prompt") {
-    state.createDraft.prompt = ev.target.value;
-    const btn = document.querySelector('[data-testid="new-sidecar-submit"]');
+  } else if (t.dataset.testid === "new-sidecar-prompt") {
+    state.createDraft.prompt = t.value;
+    const btn = resolveMount()?.querySelector('[data-testid="new-sidecar-submit"]');
     if (btn) btn.disabled = !state.createDraft.name.trim() || !state.createDraft.prompt.trim();
   }
 });
 
+document.addEventListener("compositionend", (ev) => {
+  const t = ev.target;
+  if (!(t instanceof Element) || !isInAutomationsScope(t)) return;
+  if (t.dataset.testid === "sidecars-search-input") {
+    rerenderSearchInput(t, t.selectionStart, t.selectionEnd);
+  }
+});
+
 document.addEventListener("keydown", (ev) => {
-  if (ev.target.dataset.role === "title-input" && ev.key === "Enter") {
+  const t = ev.target;
+  if (!(t instanceof Element) || !isInAutomationsScope(t)) return;
+  if (t.dataset.role === "title-input" && ev.key === "Enter") {
     const item = state.automations.find(a => a.id === state.selectedId);
-    if (item && ev.target.value.trim()) {
-      item.name = ev.target.value.trim();
+    if (item && t.value.trim()) {
+      item.name = t.value.trim();
       state.editingTitle = false;
       render();
     }
+    return;
+  }
+  if ((ev.key === "Enter" || ev.key === " ") && t.dataset.action === "open-detail" && !t.closest("button")) {
+    ev.preventDefault();
+    state.selectedId = t.dataset.id;
+    state.viewMode = "detail";
+    state.editingSettings = false;
+    state.editingInstructions = false;
+    state.editingTitle = false;
+    state.showAllRuns = false;
+    render();
   }
 });
 

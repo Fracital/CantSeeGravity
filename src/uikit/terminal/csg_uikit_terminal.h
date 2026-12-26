@@ -57,10 +57,8 @@ enum {
 	CSG_TERM_NODE_TITLE              = 4,  /* bottom-terminal-panel-title ("Terminal") */
 	CSG_TERM_NODE_HEADER_SPACER      = 5,  /* flex-1 */
 	CSG_TERM_NODE_ACTIVE_SHELL       = 6,  /* bottom-terminal-panel-active-shell */
-	CSG_TERM_NODE_BTN_SPLIT          = 7,  /* bottom-terminal-panel-menu-split */
+	CSG_TERM_NODE_BTN_SPLIT          = 7,  /* bottom-terminal-panel-menu-split (inside YBe dropdown) */
 	CSG_TERM_NODE_BTN_NEW            = 8,  /* bottom-terminal-panel-new */
-	CSG_TERM_NODE_BTN_CLEAR          = 9,  /* DESIGN: clear scrollback button */
-	CSG_TERM_NODE_BTN_MAXIMIZE       = 10, /* DESIGN: maximize panel toggle */
 	CSG_TERM_NODE_BTN_CLOSE          = 11, /* bottom-terminal-panel-close */
 	CSG_TERM_NODE_BODY               = 12, /* flex-1 flex-row body */
 	CSG_TERM_NODE_SPLIT_CONTAINER    = 13, /* terminal-split-container */
@@ -69,7 +67,7 @@ enum {
 	CSG_TERM_NODE_PROMPT             = 16, /* "$" shell prompt */
 	CSG_TERM_NODE_COMMAND_INPUT      = 17, /* interactive command input */
 	CSG_TERM_NODE_XTERM_VIEWPORT     = 18, /* .xterm .xterm-viewport scrollback */
-	CSG_TERM_NODE_RUNNING_SPINNER    = 19, /* DESIGN: running indicator */
+	CSG_TERM_NODE_STARTING           = 19, /* bottom-terminal-panel-starting (SCe @11795550) */
 	CSG_TERM_NODE_EXIT_BADGE         = 20, /* exit code display */
 	CSG_TERM_NODE_SPLIT_DIVIDER      = 21, /* terminal-split-divider-0 */
 	CSG_TERM_NODE_PANE_SECONDARY     = 22, /* terminal-pane-1 (split) */
@@ -110,7 +108,12 @@ enum {
 	CSG_TERM_NODE_OV_REV_DIFF_STATS  = 54, /* overview-panel-row-review-diff-stats */
 	CSG_TERM_NODE_REV_LOADING        = 55, /* review-changes-loading */
 	CSG_TERM_NODE_REV_SECTION_EDITS  = 56, /* review-changes-section-agentEdits */
-	CSG_TERM_NODE_REV_FILE_ROW       = 57  /* changed-file-row */
+	CSG_TERM_NODE_REV_FILE_ROW       = 57, /* changed-file-row */
+	/* Wave 50b synced terminal menu/sidebar/empty-state nodes */
+	CSG_TERM_NODE_BTN_KILL           = 58, /* bottom-terminal-panel-menu-kill */
+	CSG_TERM_NODE_SIDEBAR_SPLIT_0    = 59, /* bottom-terminal-panel-split-0 */
+	CSG_TERM_NODE_SIDEBAR_KILL_0     = 60, /* bottom-terminal-panel-kill-0 */
+	CSG_TERM_NODE_EMPTY_STATE        = 61  /* bottom-terminal-panel-empty */
 };
 
 /* Event handler IDs (5001..5016 reserved for terminal surface) */
@@ -119,8 +122,6 @@ enum {
 	CSG_TERM_EV_SPLIT_TERMINAL    = 5002,
 	CSG_TERM_EV_KILL_TERMINAL     = 5003,
 	CSG_TERM_EV_CLOSE_PANEL       = 5004,
-	CSG_TERM_EV_CLEAR_SCROLLBACK  = 5005, /* DESIGN */
-	CSG_TERM_EV_TOGGLE_MAXIMIZE   = 5006, /* DESIGN */
 	CSG_TERM_EV_SELECT_PROCESS    = 5007,
 	CSG_TERM_EV_COMMAND_INPUT     = 5008,
 	CSG_TERM_EV_COMMAND_SUBMIT    = 5009,

@@ -739,9 +739,32 @@ export class CsgComposerController {
     if (this.sendBtn) {
       this.sendBtn.dataset.streaming = this.streaming ? "true" : "false";
       this.sendBtn.setAttribute("aria-label", this.streaming ? "Stop" : "Send message");
-      this.sendBtn.innerHTML = this.streaming
-        ? '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"></rect></svg>'
-        : '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4"><path d="M665.08-450H180v-60H665.08L437.23-737.85L480-780L780-480L480-180l-42.77-42.15L665.08-450Z"></path></svg>';
+      const ns = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("xmlns", ns);
+      svg.setAttribute("fill", "currentColor");
+      svg.setAttribute("aria-hidden", "true");
+      if (this.streaming) {
+        svg.setAttribute("width", "14");
+        svg.setAttribute("height", "14");
+        svg.setAttribute("viewBox", "0 0 16 16");
+        const rect = document.createElementNS(ns, "rect");
+        rect.setAttribute("x", "3");
+        rect.setAttribute("y", "3");
+        rect.setAttribute("width", "10");
+        rect.setAttribute("height", "10");
+        rect.setAttribute("rx", "2");
+        svg.appendChild(rect);
+      } else {
+        svg.setAttribute("width", "16");
+        svg.setAttribute("height", "16");
+        svg.setAttribute("viewBox", "0 -960 960 960");
+        svg.setAttribute("class", "w-4 h-4");
+        const path = document.createElementNS(ns, "path");
+        path.setAttribute("d", "M665.08-450H180v-60H665.08L437.23-737.85L480-780L780-480L480-180l-42.77-42.15L665.08-450Z");
+        svg.appendChild(path);
+      }
+      this.sendBtn.replaceChildren(svg);
     }
     this._syncInputState();
   }
@@ -2255,13 +2278,17 @@ function createFourColorGeminiSparkleSvg(size = 14) {
     b: `csg-gem-b-${uid}`
   };
   const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("data-icon", "");
+  svg.setAttribute("data-agy-model-logo", "gemini");
+  svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("width", String(size));
   svg.setAttribute("height", String(size));
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("fill", "none");
-  svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("class", "shrink-0 select-none agy-model-logo agy-gemini-logo");
-  svg.dataset.agyModelLogo = "gemini";
+  svg.style.display = "block";
+  svg.style.width = `${size}px`;
+  svg.style.height = `${size}px`;
 
   const defs = document.createElementNS(SVG_NS, "defs");
   const mkStop = (offset, color, opacity) => {
@@ -2349,12 +2376,16 @@ function createMiniMaxLogoSvg(size = 14) {
   const uid = ++csgGeminiGradientSeq;
   const gradId = `csg-mm-g-${uid}`;
   const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("data-icon", "");
+  svg.setAttribute("data-agy-model-logo", "minimax");
+  svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("width", String(size));
   svg.setAttribute("height", String(size));
   svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("class", "shrink-0 select-none");
-  svg.dataset.agyModelLogo = "minimax";
+  svg.style.display = "block";
+  svg.style.width = `${size}px`;
+  svg.style.height = `${size}px`;
   const defs = document.createElementNS(SVG_NS, "defs");
   const lg = document.createElementNS(SVG_NS, "linearGradient");
   lg.setAttribute("id", gradId);
@@ -2423,14 +2454,19 @@ const VERBATIM_PROVIDER_PATHS = Object.freeze({
 function createVerbatimProviderSvg(spec, size = 14) {
   const SVG_NS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("data-icon", "");
+  svg.setAttribute("data-agy-model-logo", spec.logo);
+  svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("width", String(size));
   svg.setAttribute("height", String(size));
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("fill", spec.fill);
   if (spec.fillRule) svg.setAttribute("fill-rule", spec.fillRule);
-  svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("class", spec.cls);
-  svg.dataset.agyModelLogo = spec.logo;
+  svg.style.display = "block";
+  svg.style.width = `${size}px`;
+  svg.style.height = `${size}px`;
+  svg.style.color = spec.fill;
   const p = document.createElementNS(SVG_NS, "path");
   p.setAttribute("d", spec.d);
   svg.appendChild(p);
@@ -3281,7 +3317,10 @@ export class CsgChatBarSwitchersController {
 
   _showMicTooltip(anchorEl, text) {
     if (this.tooltipEl) this.tooltipEl.remove();
-    if (this._tooltipTimer) clearTimeout(this._tooltipTimer);
+    if (this._tooltipTimer) {
+      clearTimeout(this._tooltipTimer);
+      this._tooltipTimer = null;
+    }
     const tip = document.createElement("div");
     tip.setAttribute("role", "status");
     tip.className = "agy-overlay surface-glass bg-card text-foreground border border-border rounded-lg px-2.5 py-1.5 text-xs shadow-md";
@@ -3294,12 +3333,21 @@ export class CsgChatBarSwitchersController {
     tip.style.left = `${Math.round(Math.max(8, r.right - tr.width))}px`;
     tip.style.top = `${Math.round(Math.max(8, r.top - tr.height - 6))}px`;
     this.tooltipEl = tip;
-    this._tooltipTimer = window.setTimeout(() => {
+    const dismiss = () => {
+      if (this._tooltipTimer) {
+        clearTimeout(this._tooltipTimer);
+        this._tooltipTimer = null;
+      }
       if (this.tooltipEl === tip) {
         tip.remove();
         this.tooltipEl = null;
       }
-    }, 2600);
+      anchorEl.removeEventListener("mouseleave", dismiss);
+      anchorEl.removeEventListener("blur", dismiss);
+    };
+    anchorEl.addEventListener("mouseleave", dismiss, { once: true });
+    anchorEl.addEventListener("blur", dismiss, { once: true });
+    this._tooltipTimer = window.setTimeout(dismiss, 2600);
   }
 
   toggleVoiceMic(micBtn) {

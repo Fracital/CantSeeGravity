@@ -351,9 +351,9 @@ export function startTerminalPtyServer({
             sendTerm(TERM_OP_CWD, msg.termId, enc.encode(res.cwd));
           }
           if (res.output) {
-            /* Chunk output into <= 32 KiB TR frames so 16-bit payload lengths never overflow */
+            /* Chunk output into <= 1024B TR frames matching C CSG_TERM_WIRE_MAX_DATA */
             const bytes = enc.encode(res.output);
-            const CHUNK = 32768;
+            const CHUNK = 1024;
             for (let off = 0; off < bytes.byteLength; off += CHUNK) {
               sendTerm(TERM_OP_OUTPUT, msg.termId, bytes.subarray(off, Math.min(off + CHUNK, bytes.byteLength)));
             }

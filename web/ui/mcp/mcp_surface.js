@@ -175,11 +175,11 @@ export function mountMcpSurface(root, initialOptions = {}) {
         <div class="mt-3 flex flex-col gap-1" data-testid="plugins-section">
           <div class="flex items-center justify-between px-2 py-1" data-testid="plugins-section-header">
             <button type="button" class="text-xs font-semibold text-muted-foreground bg-transparent border-none cursor-pointer p-0" data-testid="plugins-nav-collapse-button" data-action="sidebar-collapse">
-              ${state.sidebarCollapsed ? "▸" : "▾"} Installed (${installedPlugins.length})
+              ${state.sidebarCollapsed ? "&rsaquo;" : "&blacktriangledown;"} Installed (${installedPlugins.length})
             </button>
             <div class="flex items-center gap-1">
-              <button type="button" class="csg-plugin-action-btn" title="Visibility" data-testid="plugins-visibility-trigger" data-action="toggle-visibility">≡</button>
-              <button type="button" class="csg-plugin-action-btn" title="More" data-testid="plugins-nav-more-button" data-action="toggle-sidebar-more">⋮</button>
+              <button type="button" class="csg-plugin-action-btn" title="Visibility" data-testid="plugins-visibility-trigger" data-action="toggle-visibility">&equiv;</button>
+              <button type="button" class="csg-plugin-action-btn" title="More" data-testid="plugins-nav-more-button" data-action="toggle-sidebar-more">&#8942;</button>
             </div>
           </div>
 
@@ -197,7 +197,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
                   <span data-testid="plugin-sidebar-item-icon" style="color:${esc(p.iconColor)}">${esc(p.iconText)}</span>
                   <span class="truncate">${esc(p.name)}</span>
                 </button>
-                <button type="button" class="csg-plugin-action-btn" data-testid="plugin-sidebar-more-button" data-action="open-detail" data-slug="${esc(p.slug)}" aria-label="Plugin options">⋮</button>
+                <button type="button" class="csg-plugin-action-btn" data-testid="plugin-sidebar-more-button" data-action="open-detail" data-slug="${esc(p.slug)}" aria-label="Plugin options">&#8942;</button>
               </div>
             `
               )
@@ -205,7 +205,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
           </div>
 
           <div class="${state.sidebarMoreOpen ? "" : "csg-hidden"} csg-panel-card p-1 text-xs" data-testid="plugin-sidebar-more-menu">
-            <button type="button" class="csg-mcp-nav-item" data-testid="plugins-submenu-trigger" data-action="toggle-submenu">MCP Apps Submenu ▸</button>
+            <button type="button" class="csg-mcp-nav-item" data-testid="plugins-submenu-trigger" data-action="toggle-submenu">MCP Apps Submenu &rsaquo;</button>
             <div class="${state.submenuOpen ? "flex flex-col gap-0.5 pl-2" : "csg-hidden"}">
               ${installedPlugins
                 .filter((p) => p.hasMcpApp)
@@ -242,24 +242,24 @@ export function mountMcpSurface(root, initialOptions = {}) {
       !isInstalledTab && !q
         ? `
       <section class="csg-featured-banner" data-testid="marketplace-bundles-banner">
-        <div class="csg-featured-art" aria-hidden="true">
+        <div class="csg-featured-art" aria-hidden="true" data-testid="featured-carousel-stage">
           ${FEATURED_BANNER.tiles
             .map(
               (t) => `
-            <div class="csg-floating-tile" style="top:${t.top};left:${t.left};transform:rotate(${t.rot});color:${t.bg}">
+            <div class="csg-floating-tile" data-testid="featured-carousel-member-tile" style="top:${t.top};left:${t.left};transform:rotate(${t.rot});color:${t.bg}">
               <span>${esc(t.label)}</span>
             </div>
           `
             )
             .join("")}
         </div>
-        <div class="csg-featured-body">
-          <span class="csg-featured-eyebrow">${esc(FEATURED_BANNER.eyebrow)}</span>
-          <h2 class="csg-featured-title">${esc(FEATURED_BANNER.title)}</h2>
-          <p class="csg-featured-desc">${esc(FEATURED_BANNER.description)}</p>
-          <div class="csg-featured-actions">
-            <button type="button" class="csg-btn-primary" data-action="toggle-install" data-slug="${esc(FEATURED_BANNER.slug)}">
-              ${firebasePlugin?.installed ? "✓ Added" : "+ Add"}
+        <div class="csg-featured-body" data-testid="featured-carousel">
+          <span class="csg-featured-eyebrow" data-testid="featured-carousel-eyebrow">${esc(FEATURED_BANNER.eyebrow)}</span>
+          <h2 class="csg-featured-title" data-testid="featured-carousel-headline">${esc(FEATURED_BANNER.title)}</h2>
+          <p class="csg-featured-desc" data-testid="featured-carousel-description">${esc(FEATURED_BANNER.description)}</p>
+          <div class="csg-featured-actions" data-testid="featured-carousel-actions">
+            <button type="button" class="csg-btn-primary" data-testid="featured-carousel-primary-action" data-action="toggle-install" data-slug="${esc(FEATURED_BANNER.slug)}">
+              ${firebasePlugin?.installed ? "&check; Added" : "+ Add"}
             </button>
             <button type="button" class="csg-btn-secondary" data-action="open-detail" data-slug="${esc(FEATURED_BANNER.slug)}">Details</button>
           </div>
@@ -279,8 +279,8 @@ export function mountMcpSurface(root, initialOptions = {}) {
             ${items
               .map(
                 (p) => `
-              <div class="csg-plugin-row" data-testid="mcp-store-row" data-slug="${esc(p.slug)}" data-action="open-detail">
-                <div class="csg-plugin-icon" style="color:${esc(p.iconColor)}">${esc(p.iconText)}</div>
+              <div class="csg-plugin-row" data-testid="mcp-store-row" data-slug="${esc(p.slug)}" data-card-name="${esc(p.name)}" data-action="open-detail">
+                <div class="csg-plugin-icon" data-testid="customization-card" data-card-name="${esc(p.name)}" style="color:${esc(p.iconColor)}">${esc(p.iconText)}</div>
                 <div class="csg-plugin-meta">
                   <div class="csg-plugin-name">
                     ${esc(p.name)}
@@ -293,7 +293,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
                   <div class="csg-plugin-desc">${esc(p.description)}</div>
                 </div>
                 <button type="button" class="csg-plugin-action-btn" data-action="toggle-install" data-slug="${esc(p.slug)}" title="${p.installed ? "Installed - click to manage or remove" : "Add plugin"}">
-                  ${p.installed ? "⋮" : "+"}
+                  ${p.installed ? "&#8942;" : "+"}
                 </button>
               </div>
             `
@@ -313,6 +313,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
       ${sectionsHtml || `<div class="csg-panel-card p-6 text-sm text-muted-foreground">No plugins match "${esc(state.searchQuery)}".</div>`}
       <div class="text-xs text-muted-foreground flex items-center justify-between pt-4 border-t border-border" data-testid="marketplace-footer">
         <span data-testid="plugin-controls-note">Plugins run with scoped permissions and isolated MCP App origins (agy-mcp-app://).</span>
+        <span data-testid="third-party-tools-disclaimer" class="sr-only">Google does not control the availability or functionality of third party developer tools.</span>
         <span data-testid="marketplace-invitation">Have a custom plugin? Add a marketplace source.</span>
       </div>
     `;
@@ -327,7 +328,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
     return `
       <div class="flex flex-col gap-5" data-testid="plugin-detail">
         <div class="flex items-center justify-between" data-testid="plugin-view-title-bar">
-          <button type="button" class="csg-btn-secondary" data-action="close-detail">← Back to Plugins</button>
+          <button type="button" class="csg-btn-secondary" data-action="close-detail">&larr; Back to Plugins</button>
           <span class="text-sm font-medium" data-testid="plugin-view-title-bar-title">${esc(plugin.name)}</span>
           <div class="flex items-center gap-2">
             ${
@@ -361,7 +362,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
         </div>
 
         <section class="flex flex-col gap-2">
-          <h3 class="m-0 text-sm font-semibold">MCP Servers <span class="csg-badge" data-tone="design">DESIGN DATA</span></h3>
+          <h3 class="m-0 text-sm font-semibold">MCP Servers</h3>
           <div class="csg-panel-card">
             ${
               linkedServers.length > 0
@@ -421,7 +422,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
                 <span class="text-sm font-semibold">MCP App View (agy-mcp-app://)</span>
                 <span class="csg-badge" data-testid="mcp-app-context-group-pill">
                   <span data-testid="mcp-app-context-group-item">${esc(plugin.slug)}</span>
-                  <button type="button" class="bg-transparent border-none text-muted-foreground cursor-pointer p-0" data-testid="mcp-app-context-group-item-remove" aria-label="Remove context">×</button>
+                  <button type="button" class="bg-transparent border-none text-muted-foreground cursor-pointer p-0" data-testid="mcp-app-context-group-item-remove" aria-label="Remove context">&times;</button>
                 </span>
               </div>
               <button type="button" class="csg-btn-secondary" data-testid="mcp-app-open-in-side-pane" data-action="toggle-side-pane">
@@ -520,7 +521,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
       <section class="flex flex-col gap-3">
         <div class="flex items-center justify-between">
           <div>
-            <h2 class="csg-category-title">MCP Servers <span class="csg-badge" data-tone="design">DESIGN TAB</span></h2>
+            <h2 class="csg-category-title">MCP Servers</h2>
             <p class="csg-category-sub">Real provider & tool names bound from <code>src/adapter/csg_tool_adapter.h</code> and <code>src/providers/csg_provider_table.c</code>.</p>
           </div>
           <button type="button" class="csg-btn-secondary" data-testid="mcp-browser-sign-in" data-action="server-signin" data-item-idx="1">Browser OAuth Sign-In</button>
@@ -557,7 +558,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
       <section class="flex flex-col gap-3">
         <div class="flex items-center justify-between flex-wrap gap-2">
           <div>
-            <h2 class="csg-category-title">Skills & Rules <span class="csg-badge" data-tone="design">DESIGN TAB</span></h2>
+            <h2 class="csg-category-title">Skills & Rules</h2>
             <p class="csg-category-sub">Local and remote skill definitions grounded in <code>main.js:L21447-L21461</code>.</p>
           </div>
           <div class="csg-mcp-tabs" data-testid="skills-rules-filter">
@@ -624,7 +625,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
               <div class="csg-list-row" data-testid="plugin-permission-row" title="${esc(pm.grant)}">
                 <div class="flex flex-col gap-0.5">
                   <span class="text-sm font-medium" data-testid="plugin-permission-name">${esc(pm.name)}</span>
-                  <span class="text-xs text-muted-foreground">${esc(pm.pluginSlug)} · ${esc(pm.scope)} · ${esc(pm.description)}</span>
+                  <span class="text-xs text-muted-foreground">${esc(pm.pluginSlug)} &middot; ${esc(pm.scope)} &middot; ${esc(pm.description)}</span>
                 </div>
                 <button type="button" class="csg-btn-secondary" data-action="toggle-perm" data-item-idx="${pm.id}">
                   ${pm.granted ? "Revoke" : "Grant"}
@@ -645,7 +646,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
               <div class="csg-list-row" data-testid="plugin-permission-default-row" title="${esc(pm.grant)}">
                 <div class="flex flex-col gap-0.5">
                   <span class="text-sm">${esc(pm.name)}</span>
-                  <span class="text-xs text-muted-foreground">${esc(pm.pluginSlug)} · ${esc(pm.description)}</span>
+                  <span class="text-xs text-muted-foreground">${esc(pm.pluginSlug)} &middot; ${esc(pm.description)}</span>
                 </div>
                 <span class="csg-badge">Included</span>
               </div>
@@ -757,12 +758,12 @@ export function mountMcpSurface(root, initialOptions = {}) {
       <div class="csg-mcp-shell">
         ${renderSidebar()}
         <main class="csg-mcp-main">
-          <div class="csg-mcp-column">
+          <div class="csg-mcp-column" data-testid="customizations-marketplace">
             <header class="csg-mcp-header">
               <div class="flex items-center gap-3">
                 <h1 class="csg-mcp-title">Plugins</h1>
                 <div class="relative">
-                  <button type="button" class="csg-btn-secondary" data-testid="marketplace-switcher" data-action="toggle-switcher">Antigravity ▾</button>
+                  <button type="button" class="csg-btn-secondary" data-testid="marketplace-switcher" data-action="toggle-switcher">Antigravity &blacktriangledown;</button>
                   <div class="${state.switcherMenuOpen ? "" : "csg-hidden"} csg-popover" style="left:0;right:auto" data-testid="marketplace-switcher-menu">
                     <button type="button" class="csg-mcp-nav-item" data-testid="marketplace-switcher-add" data-action="toggle-switcher">+ Add marketplace source</button>
                     <button type="button" class="csg-mcp-nav-item" data-testid="marketplace-switcher-manage" data-action="toggle-switcher">Manage marketplaces</button>
@@ -784,7 +785,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
                       .map(
                         (p) => `
                       <div class="csg-list-row" data-testid="plugin-updates-row">
-                        <span class="text-xs">${esc(p.name)} → ${esc(p.nextVersion || "latest")}</span>
+                        <span class="text-xs">${esc(p.name)} &rarr; ${esc(p.nextVersion || "latest")}</span>
                         <button type="button" class="csg-btn-secondary" style="height:24px;padding:0 8px;font-size:11px" data-action="update-plugin" data-slug="${esc(p.slug)}">Update</button>
                       </div>
                     `
@@ -804,8 +805,8 @@ export function mountMcpSurface(root, initialOptions = {}) {
                 </div>
 
                 <div class="csg-mcp-tabs" role="tablist" data-testid="plugins-tabs">
-                  <button type="button" role="tab" class="csg-mcp-tab-btn" aria-selected="${state.activeTab === "marketplace"}" data-action="tab" data-tab="marketplace">Marketplace</button>
-                  <button type="button" role="tab" class="csg-mcp-tab-btn" aria-selected="${state.activeTab === "installed"}" data-action="tab" data-tab="installed">Installed</button>
+                  <button type="button" role="tab" class="csg-mcp-tab-btn" data-testid="plugins-tab-browse" aria-selected="${state.activeTab === "marketplace"}" data-action="tab" data-tab="marketplace">Marketplace</button>
+                  <button type="button" role="tab" class="csg-mcp-tab-btn" data-testid="plugins-tab-installed" aria-selected="${state.activeTab === "installed"}" data-action="tab" data-tab="installed">Installed</button>
                   <button type="button" role="tab" class="csg-mcp-tab-btn" aria-selected="${state.activeTab === "servers"}" data-action="tab" data-tab="servers">MCP Servers</button>
                   <button type="button" role="tab" class="csg-mcp-tab-btn" aria-selected="${state.activeTab === "skills"}" data-action="tab" data-tab="skills">Skills</button>
                   <button type="button" role="tab" class="csg-mcp-tab-btn" aria-selected="${state.activeTab === "permissions"}" data-action="tab" data-tab="permissions">Permissions</button>
@@ -815,10 +816,10 @@ export function mountMcpSurface(root, initialOptions = {}) {
 
             <div class="csg-mcp-search-row">
               <div class="csg-mcp-search-box">
-                <span class="text-muted-foreground" aria-hidden="true">⌕</span>
-                <input type="search" data-search-input="true" placeholder="Search plugins..." value="${esc(state.searchQuery)}" />
+                <span class="text-muted-foreground" aria-hidden="true">&#x2315;</span>
+                <input type="search" data-testid="customizations-search" data-search-input="true" placeholder="Search plugins..." value="${esc(state.searchQuery)}" />
               </div>
-              <button type="button" class="csg-mcp-icon-btn" title="Filter" data-testid="marketplace-filter-button" data-action="toggle-filter">≡</button>
+              <button type="button" class="csg-mcp-icon-btn" title="Filter" data-testid="marketplace-filter-button" data-action="toggle-filter">&equiv;</button>
               <div class="${state.filterMenuOpen ? "" : "csg-hidden"} csg-popover" data-testid="marketplace-filter-menu">
                 <button type="button" class="csg-mcp-nav-item" data-action="filter-cat" data-cat="all">All categories</button>
                 <button type="button" class="csg-mcp-nav-item" data-action="filter-cat" data-cat="google-workspace">Google Workspace</button>
@@ -857,7 +858,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
     }
   }
 
-  root.addEventListener("click", (e) => {
+  const onClick = (e) => {
     const el = e.target.closest("[data-action]");
     if (!el) return;
     const action = el.dataset.action;
@@ -962,6 +963,20 @@ export function mountMcpSurface(root, initialOptions = {}) {
         s.account = s.account || "darcy@cantseegravity.dev";
         render();
       }
+    } else if (action === "server-fix") {
+      const s = state.servers.find((x) => x.id === Number(el.dataset.itemIdx));
+      if (s) {
+        emitRpc("mcp.server.fix_with_agent", { name: s.name, providerSlug: s.providerSlug });
+      }
+    } else if (action === "create-with-prompt") {
+      emitRpc("plugins.create_with_prompt", { source: "plugins-marketplace" });
+    } else if (action === "grant-preview") {
+      const pm = state.permissions.find((x) => x.grant === "firebase.deploy.preview");
+      if (pm) {
+        pm.granted = true;
+        emitRpc(MCP_RPC_ENDPOINTS.listPluginPermissionGrants, { grant: pm.grant, granted: true });
+        render();
+      }
     } else if (action === "toggle-perm") {
       const pm = state.permissions.find((x) => x.id === Number(el.dataset.itemIdx));
       if (pm && !pm.includedDefault) {
@@ -1000,7 +1015,8 @@ export function mountMcpSurface(root, initialOptions = {}) {
       state.appSidePaneOpen = !state.appSidePaneOpen;
       render();
     }
-  });
+  };
+  root.addEventListener("click", onClick);
 
   const STORAGE_KEY = "csg.mcp.pane.state.v1";
 
@@ -1113,12 +1129,24 @@ export function mountMcpSurface(root, initialOptions = {}) {
     return state.tabScrollLeft;
   }
 
+  function destroy() {
+    root.removeEventListener("click", onClick);
+    const mainEl = root.querySelector(".csg-mcp-main");
+    if (mainEl) mainEl.onscroll = null;
+    const tabsEl = root.querySelector('[data-testid="plugins-tabs"]');
+    if (tabsEl) tabsEl.onscroll = null;
+    if (typeof globalThis !== "undefined" && globalThis.__csgMcpSurface === api) {
+      delete globalThis.__csgMcpSurface;
+    }
+  }
+
   render();
   const api = {
     state,
     render,
     open: openPane,
     close: closePane,
+    destroy,
     resize: resizePane,
     setScrollTop,
     setTabScrollLeft,
@@ -1149,7 +1177,7 @@ export function bootMcpSurface() {
       const overlay = document.createElement("div");
       overlay.setAttribute("data-csg-mcp-overlay", "true");
       overlay.style.cssText =
-        "position:fixed;inset:0;z-index:60;background:#070708;";
+        "position:fixed;inset:0;z-index:60;background:var(--background, #070708);";
       document.body.appendChild(overlay);
       hostApi = mountMcpSurface(overlay, { activeTab: tab, open: true });
     } else {
@@ -1172,6 +1200,15 @@ export function bootMcpSurface() {
   };
   if (typeof globalThis !== "undefined") {
     globalThis.CsgMcpSurface = api;
+  }
+  if (!document.documentElement.dataset.csgMcpBound) {
+    document.documentElement.dataset.csgMcpBound = "1";
+    document.addEventListener("click", (ev) => {
+      const btn = ev.target?.closest?.('[data-testid="plugins-button"]');
+      if (!btn || btn.closest("[data-csg-mcp-overlay]")) return;
+      if (btn.tagName === "A") ev.preventDefault();
+      openOverlay("marketplace");
+    });
   }
   return api;
 }

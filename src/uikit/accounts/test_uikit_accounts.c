@@ -73,7 +73,7 @@ static void test_surface_geometry_and_tokens(void) {
 	CHECK(nav_usage && feq(nav_usage->x, 442.0f) && feq(nav_usage->y, 401.0f) &&
 	      feq(nav_usage->w, 170.0f) && feq(nav_usage->h, 20.0f));
 
-	/* Verify sidebar footer account row (live.css:3969-4090: Darcy Reed · Ultra + chevron, 240x36) */
+	/* Verify sidebar footer account row (live.css:3969-4090: Darcy Reed - Ultra + chevron, 240x36) */
 	const csg_uikit_node_t *sfoot = find_node(s, CSG_ACCT_NODE_SIDEBAR_FOOTER_ROW);
 	CHECK(sfoot && feq(sfoot->x, 8.0f) && feq(sfoot->y, 939.0f) &&
 	      feq(sfoot->w, 240.0f) && feq(sfoot->h, 36.0f));

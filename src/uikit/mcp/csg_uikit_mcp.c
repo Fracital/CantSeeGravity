@@ -78,7 +78,7 @@ static const csg_mcp_server_desc_t k_mcp_servers[] = {
 	},
 	{
 		1, "google-drive-mcp", "Google Drive MCP",
-		"https://mcp.workspace.google.com/drive", "google-drive",
+		"https://mcp.workspace.google.com", "google-drive",
 		CSG_PROVIDER_ANTIGRAVITY, CSG_MCP_TRANSPORT_CLOUD, CSG_MCP_STATUS_CONNECTED,
 		true, true,
 		"list_resources,read_resource,search_web",
@@ -94,7 +94,7 @@ static const csg_mcp_server_desc_t k_mcp_servers[] = {
 	},
 	{
 		3, "ai-studio-mcp", "Google AI Studio MCP",
-		"https://aistudio.googleapis.com/mcp", "gemini-api",
+		"https://aistudio.googleapis.com", "gemini-api",
 		CSG_PROVIDER_AI_STUDIO, CSG_MCP_TRANSPORT_HTTPS, CSG_MCP_STATUS_NEEDS_AUTH,
 		false, true,
 		"read_file,write_file,edit_file,run_command,grep_search,find_by_name,list_dir,search_web,read_url_content",
@@ -170,19 +170,19 @@ static const csg_mcp_permission_desc_t k_mcp_permissions[] = {
 	{ 2, "gemini-api",      "mcp.tool.invoke",          "Invoke Gemini API MCP tools",        "Execute model inference and workflow tools.",                CSG_PERM_SCOPE_GLOBAL,  false, true,  false },
 	{ 3, "android-cli",     "shell.exec.adb",           "Run Android CLI & ADB commands",     "Execute gradle and adb commands inside the workspace.",      CSG_PERM_SCOPE_PROJECT, false, true,  false },
 	{ 4, "firebase",        "firebase.deploy.preview",  "Deploy Firebase preview channels",   "Create ephemeral preview deployments for this project.",     CSG_PERM_SCOPE_PROJECT, false, false, true  },
-	{ 5, "google-drive",    "ui.clipboard-write",       "Clipboard sanitized write",          "Included default permission from mcpAppViews.js.",           CSG_PERM_SCOPE_GLOBAL,  true,  true,  false },
+	{ 5, "google-drive",    "ui.clipboard-sanitized-write", "Clipboard sanitized write",          "Included default permission from mcpAppViews.js.",           CSG_PERM_SCOPE_GLOBAL,  true,  true,  false },
 	{ 6, "chrome-devtools", "ui.fullscreen",            "Fullscreen MCP App frame",           "Included default permission from mcpAppViews.js.",           CSG_PERM_SCOPE_GLOBAL,  true,  true,  false },
 };
 
 /*
  * Static-const VDOM node tree for the Plugins / MCP / Extensions / Skills
- * surface. Fits well within CSG_VDOM_MAX_NODES (128): 48 nodes total.
+ * surface. Fits within CSG_VDOM_MAX_NODES (128): 123 nodes total (200..322).
  * Sidebar trigger rect (8,112,240,32) and viewport (1829x983) are verbatim
  * from parity/dom/geometry.json; interior layout rects are measured from
  * parity/screenshots/03_plugins.png.
  */
 static const csg_uikit_node_t k_mcp_nodes[] = {
-	{ 200, 0, "div", "csg-mcp-mount", NULL, NULL, 0.00f, 0.00f, 1829.00f, 983.00f, 0, 0 },
+	{ 200, 0, "div", "csg-mcp-mount", NULL, NULL, 0.00f, 0.00f, 1814.00f, 983.00f, 0, 0 },
 	{ 201, 200, "a", "plugins-button", NULL, NULL, 8.00f, 118.00f, 239.00f, 32.00f, CSG_MCP_EV_OPEN_VIEW, EV_MASK_CLICK },
 	{ 202, 200, "div", "confirm-revoke-all", NULL, NULL, 0.00f, 0.00f, 0.00f, 0.00f, CSG_MCP_EV_PERM_REVOKE_ALL, EV_MASK_CLICK },
 	{ 203, 200, "div", "marketplace-auto-load-skeleton", NULL, NULL, 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
@@ -261,7 +261,7 @@ static const csg_uikit_node_t k_mcp_nodes[] = {
 	{ 276, 200, "div", "plugin-permissions-row", NULL, NULL, 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
 	{ 277, 200, "div", "plugin-sidebar-drag-overlay", NULL, NULL, 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
 	{ 278, 200, "div", "plugin-sidebar-drag-placeholder", NULL, NULL, 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
-	{ 279, 200, "span", "plugin-sidebar-item-icon", NULL, NULL, 18.00f, 214.72f, 10.00f, 18.56f, 0, 0 },
+	{ 279, 200, "span", "plugin-sidebar-item-icon", NULL, NULL, 18.00f, 214.72f, 10.91f, 18.56f, 0, 0 },
 	{ 280, 200, "button", "plugin-sidebar-more-button", NULL, NULL, 222.17f, 210.00f, 24.83f, 28.00f, 0, 0 },
 	{ 281, 200, "div", "plugin-sidebar-more-menu", NULL, NULL, 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
 	{ 282, 200, "div", "plugin-sidebar-sortable-item", NULL, NULL, 8.00f, 208.00f, 239.00f, 32.00f, 0, 0 },
@@ -305,6 +305,20 @@ static const csg_uikit_node_t k_mcp_nodes[] = {
 	{ 320, 200, "div", "skill-location-local", NULL, NULL, 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
 	{ 321, 200, "div", "skill-location-remote", NULL, NULL, 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
 	{ 322, 200, "div", "skills-rules-filter", NULL, NULL, 0.00f, 0.00f, 0.00f, 0.00f, CSG_MCP_EV_SKILL_FILTER_ALL, EV_MASK_CLICK },
+	{ 323, 200, "div", "customizations-marketplace", NULL, NULL, 615.00f, 0.00f, 840.00f, 1177.78f, 0, 0 },
+	{ 324, 200, "button", "plugins-tab-browse", NULL, NULL, 761.41f, 116.00f, 107.67f, 28.56f, CSG_MCP_EV_TAB_MARKETPLACE, EV_MASK_CLICK },
+	{ 325, 200, "button", "plugins-tab-installed", NULL, NULL, 871.08f, 116.00f, 83.39f, 28.56f, CSG_MCP_EV_TAB_INSTALLED, EV_MASK_CLICK },
+	{ 326, 200, "input", "customizations-search", NULL, NULL, 670.44f, 178.28f, 697.56f, 18.56f, CSG_MCP_EV_SEARCH_INPUT, EV_MASK_INPUT },
+	{ 327, 200, "div", "featured-carousel-stage", NULL, NULL, 640.00f, 227.56f, 443.50f, 236.00f, 0, 0 },
+	{ 328, 200, "div", "featured-carousel-member-tile", NULL, NULL, 671.91f, 273.48f, 66.17f, 66.17f, 0, 0 },
+	{ 329, 200, "div", "featured-carousel", NULL, NULL, 1083.50f, 227.56f, 346.50f, 236.00f, 0, 0 },
+	{ 330, 200, "span", "featured-carousel-eyebrow", NULL, NULL, 1115.50f, 264.48f, 286.50f, 17.14f, 0, 0 },
+	{ 331, 200, "h2", "featured-carousel-headline", NULL, NULL, 1115.50f, 289.63f, 286.50f, 25.00f, 0, 0 },
+	{ 332, 200, "p", "featured-carousel-description", NULL, NULL, 1115.50f, 322.63f, 286.50f, 54.00f, 0, 0 },
+	{ 333, 200, "div", "featured-carousel-actions", NULL, NULL, 1115.50f, 394.63f, 286.50f, 32.00f, 0, 0 },
+	{ 334, 200, "button", "featured-carousel-primary-action", NULL, NULL, 1115.50f, 394.63f, 75.30f, 32.00f, CSG_MCP_EV_FEATURED_ADD, EV_MASK_CLICK },
+	{ 335, 200, "div", "customization-card", NULL, NULL, 649.00f, 617.83f, 40.00f, 40.00f, 0, 0 },
+	{ 336, 200, "span", "third-party-tools-disclaimer", NULL, NULL, 638.00f, 1089.28f, 1.00f, 1.00f, 0, 0 },
 };
 
 static const csg_uikit_event_binding_t k_mcp_events[] = {
@@ -802,6 +816,11 @@ static bool is_ipv4_loopback(const char *host) {
 
 bool csg_webmcp_validate_url(const char *url) {
 	if (!url || !url[0]) return false;
+	/* Unwrap leading whitespace and optional blob: wrapper (guestWebMcpController.js:L39-L44) */
+	while (*url && isspace((unsigned char)*url)) url++;
+	if (strncmp(url, "blob:", 5) == 0) {
+		url += 5;
+	}
 	bool is_https = (strncmp(url, "https://", 8) == 0);
 	bool is_http  = (strncmp(url, "http://", 7) == 0);
 	if (!is_https && !is_http) return false;
@@ -826,7 +845,12 @@ bool csg_webmcp_validate_url(const char *url) {
 	host[n] = '\0';
 	if (n == 0) return false;
 
-	/* Strip trailing dots and leading www. for blocklist matching */
+	/* Strip IPv6 zone ID (%...) and trailing dots (guestWebMcpController.js:L36-L38) */
+	char *pct = strchr(host, '%');
+	if (pct) {
+		*pct = '\0';
+		n = (size_t)(pct - host);
+	}
 	while (n > 0 && host[n - 1u] == '.') host[--n] = '\0';
 	if (n == 0) return false;
 
@@ -860,8 +884,10 @@ bool csg_mcp_app_validate_view_request(
 		size_t olen = strlen(server_origin);
 		if (olen > CSG_MCP_APP_MAX_SERVER_ORIGIN_LEN) return false;
 		if (strncmp(server_origin, "https://", 8) != 0) return false;
-		/* Origin must not contain a path segment after authority */
-		if (strchr(server_origin + 8, '/') != NULL) return false;
+		const char *auth = server_origin + 8;
+		if (!auth[0]) return false;
+		/* Origin must not contain path, query, fragment, userinfo, or whitespace */
+		if (strpbrk(auth, "/?#@ \t\r\n") != NULL) return false;
 	}
 	return true;
 }

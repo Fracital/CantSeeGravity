@@ -430,7 +430,7 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 	{
 		CSG_ACCT_NODE_SIDEBAR_FOOTER_TIER, CSG_ACCT_NODE_SIDEBAR_FOOTER_ROW, "span", "sidebar-account-tier",
 		"agy-sidebar-profile-plan text-muted-foreground shrink-0",
-		" · Ultra", 131.0f, 949.0f, 48.0f, 16.0f, 0, 0
+		" \xc2\xb7 Ultra", 131.0f, 949.0f, 48.0f, 16.0f, 0, 0
 	},
 	/* 63: Right-aligned downward chevron (live.css:4070 12x12, margin-left 4px) */
 	{

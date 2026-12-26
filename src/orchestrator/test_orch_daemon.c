@@ -345,6 +345,8 @@ int main(void) {
 	memset(big_edge, 'X', 560u);
 	big_edge[560] = '\0';
 	fprintf(wf, "{\"step_index\":51,\"type\":\"SYSTEM_MESSAGE\",\"content\":\"<SYSTEM_MESSAGE>sender=system content=[EDGE HTTP RECOVERED] %s</SYSTEM_MESSAGE>\"}\n", big_edge);
+	/* Wave 49b addendum: pure thinking step must NOT appear in turns[], only in live focus */
+	fputs("{\"step_index\":52,\"type\":\"PLANNER_RESPONSE\",\"status\":\"RUNNING\",\"thinking\":\"internal chain of thought\",\"content\":\"\"}\n", wf);
 	fclose(wf);
 
 	/* Wave 48: artifact file under bad_cid and another under other_cid */
@@ -414,15 +416,49 @@ int main(void) {
 	                      resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "\"preserved_count\":2") != NULL);
 
-	/* Wave 48 regression: conversation-scoped artifact auth on GET /api/file */
+	/* Wave 49b addendum: snapshot drops kind:"thinking" turns while keeping live focus:"Thinking" */
 	char art_q[384];
+	snprintf(art_q, sizeof(art_q), "/api/thread/snapshot?id=%s&limit=20", bad_cid);
+	assert(http_get_local(port2, art_q, resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"focus\":\"Thinking\"") != NULL);
+	char *turns_end = strstr(resp, ",\"subagents\":");
+	assert(turns_end != NULL);
+	*turns_end = '\0';
+	assert(strstr(resp, "\"kind\":\"thinking\"") == NULL);
+	assert(strstr(resp, "\"title\":\"Thinking\"") == NULL);
+	assert(strstr(resp, "internal chain of thought") == NULL);
+
+	/* Wave 48/49b regression: conversation-scoped artifact auth & rel_path on GET /api/file */
 	snprintf(art_q, sizeof(art_q), "/api/file?id=%s&path=%s/%s/note.md", bad_cid, tmp_brain, bad_cid);
 	assert(http_get_local(port2, art_q, resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "Hello Wave 48") != NULL);
+	char expect_rel[128];
+	snprintf(expect_rel, sizeof(expect_rel), "\"rel_path\":\"%s/note.md\"", bad_cid);
+	assert(strstr(resp, expect_rel) != NULL);
 	/* Cross-conversation artifact path -> 403 */
 	snprintf(art_q, sizeof(art_q), "/api/file?id=%s&path=%s/%s/other.md", bad_cid, tmp_brain, other_cid);
 	assert(http_get_local(port2, art_q, resp, sizeof(resp)) == 403);
 	assert(strstr(resp, "cross_conversation_artifact_forbidden") != NULL);
+
+	/* Wave 49b regression: ordinary file branch rejects FIFO & directory with 403 not_regular_file (non-blocking) */
+	char ord_fifo[256];
+	char ord_dir[256];
+	snprintf(ord_fifo, sizeof(ord_fifo), "/home/dev/.cache/csg_w49b_fifo_%d", (int)getpid());
+	snprintf(ord_dir, sizeof(ord_dir), "/home/dev/.cache/csg_w49b_dir_%d", (int)getpid());
+	(void)mkdir("/home/dev/.cache", 0755);
+	unlink(ord_fifo);
+	assert(mkfifo(ord_fifo, 0600) == 0);
+	snprintf(art_q, sizeof(art_q), "/api/file?path=%s", ord_fifo);
+	assert(http_get_local(port2, art_q, resp, sizeof(resp)) == 403);
+	assert(strstr(resp, "not_regular_file") != NULL);
+	unlink(ord_fifo);
+
+	rmdir(ord_dir);
+	assert(mkdir(ord_dir, 0700) == 0);
+	snprintf(art_q, sizeof(art_q), "/api/file?path=%s", ord_dir);
+	assert(http_get_local(port2, art_q, resp, sizeof(resp)) == 403);
+	assert(strstr(resp, "not_regular_file") != NULL);
+	rmdir(ord_dir);
 
 	/* Wave 47 regression: two caller messages differing only after byte 255 BOTH survive dedupe */
 	char long_body[1600];
@@ -491,6 +527,23 @@ int main(void) {
 	deep_json[dp++] = '}';
 	deep_json[dp] = '\0';
 	assert(is_valid_json_object(deep_json, dp) == false);
+
+	/* Wave 49 regression: derive_step_focus_from_line strips escaped/trailing quotes */
+	{
+		char fbuf[160];
+		derive_step_focus_from_line(
+			"{\"tool\":\"edit_file\",\"arguments\":\"{\\\"Path\\\":\\\"/a/b/foo.ts\\\",\\\"Target\\\":\\\"x\\\"}\"}",
+			fbuf, sizeof(fbuf));
+		assert(strcmp(fbuf, "Editing foo.ts") == 0);
+		derive_step_focus_from_line(
+			"{\"tool\":\"read_file\",\"args\":{\"Path\":\"\\\"/home/dev/src/cantseegravity/bar.c\\\"\"}}",
+			fbuf, sizeof(fbuf));
+		assert(strcmp(fbuf, "Reading bar.c") == 0);
+		derive_step_focus_from_line(
+			"{\"tool\":\"write_file\",\"args\":{\"Path\":\"/a/b/baz.md\\\"}\"}}",
+			fbuf, sizeof(fbuf));
+		assert(strcmp(fbuf, "Editing baz.md") == 0);
+	}
 
 	/* Distinct step_index messages with same title/text survive dedupe */
 	assert(http_req_local(port, "POST", "/api/conversations/revert", NULL, post_hdrs,

@@ -152,28 +152,29 @@ bool csg_parse_shell_env_output(const char *stdout_buf, size_t stdout_len,
 	if (!end) return false;
 
 	size_t frame_len = (size_t)(end - after_start);
-	char stripped[4096];
-	size_t slen = csg_shell_strip_ansi(after_start, frame_len, stripped, sizeof(stripped));
+	/* Stream line-by-line ANSI stripping to avoid fixed 4KB whole-buffer truncation */
+	char line_buf[CSG_SHELL_ENV_KEY_MAX + CSG_SHELL_ENV_VAL_MAX + 64u];
 
 	bool any = false;
 	size_t pos = 0;
-	while (pos < slen) {
+	while (pos < frame_len) {
 		size_t nl = pos;
-		while (nl < slen && stripped[nl] != '\n') nl++;
-		size_t line_len = nl - pos;
-		if (line_len > 0 && stripped[pos + line_len - 1u] == '\r') line_len--;
+		while (nl < frame_len && after_start[nl] != '\n') nl++;
+		size_t raw_line_len = nl - pos;
+		if (raw_line_len > 0 && after_start[pos + raw_line_len - 1u] == '\r') raw_line_len--;
 
+		size_t line_len = csg_shell_strip_ansi(after_start + pos, raw_line_len, line_buf, sizeof(line_buf));
 		const char *eq = NULL;
 		for (size_t k = 0; k < line_len; k++) {
-			if (stripped[pos + k] == '=') { eq = stripped + pos + k; break; }
+			if (line_buf[k] == '=') { eq = line_buf + k; break; }
 		}
-		if (eq && eq > stripped + pos) {
+		if (eq && eq > line_buf) {
 			any = true;
-			size_t klen = (size_t)(eq - (stripped + pos));
+			size_t klen = (size_t)(eq - line_buf);
 			size_t vlen = line_len - klen - 1u;
 			if (klen < CSG_SHELL_ENV_KEY_MAX) {
 				char key[CSG_SHELL_ENV_KEY_MAX];
-				memcpy(key, stripped + pos, klen);
+				memcpy(key, line_buf, klen);
 				key[klen] = '\0';
 				if (!csg_login_shell_is_skipped_var(key) && out->count < CSG_SHELL_ENV_MAX_ENTRIES) {
 					csg_shell_env_entry_t *e = &out->entries[out->count++];

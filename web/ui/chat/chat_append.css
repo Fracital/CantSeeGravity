@@ -1153,30 +1153,71 @@ body[data-agy-theme] .csg-live-chat-thread [data-testid="user-message-bubble"],
   color: var(--agy-theme-fg, rgb(251, 243, 228));
 }
 
+/* Wave 49: single CSS rotate property (0deg collapsed '>' -> 90deg expanded 'v', never double-rotated 180deg '<') */
+svg.csg-wf-chevron,
 [data-testid="worked-for-collapsible"] svg.csg-wf-chevron,
 [data-testid="tool-group-collapsible"] svg.csg-wf-chevron {
-  transform: rotate(0deg);
-  transition: transform 180ms ease;
+  transform: none;
+  rotate: 0deg;
+  transition: rotate 200ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease;
 }
 
+svg.csg-wf-chevron.rotate-90,
 [data-testid="worked-for-collapsible"][aria-expanded="true"] svg.csg-wf-chevron,
 [data-testid="tool-group-collapsible"][aria-expanded="true"] svg.csg-wf-chevron,
 [data-testid="worked-for-collapsible"] svg.rotate-90,
 [data-testid="tool-group-collapsible"] svg.rotate-90 {
-  transform: rotate(90deg);
+  transform: none;
+  rotate: 90deg;
+}
+
+/* Wave 49: verbatim Antigravity J0 + grid-rows collapsible animation (0fr -> 1fr + opacity + translateY(-6px) -> 0) */
+.csg-collapsible-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition: grid-template-rows 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 150ms ease-out, transform 150ms ease-out;
+}
+
+.csg-collapsible-body[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.csg-collapsible-inner {
+  overflow: hidden;
+  min-height: 0;
 }
 
 .csg-worked-for-panel {
+  margin-top: 0;
+  margin-bottom: 0;
+  padding-left: 12px;
+  padding-top: 0;
+}
+
+.csg-worked-for-panel[data-open="true"] {
   margin-top: 2px;
   margin-bottom: 4px;
-  padding-left: 12px;
   padding-top: 2px;
 }
 
 .csg-worked-for-thought {
   background: transparent;
   border: 0;
-  line-height: 1.45;
+  line-height: 1.5;
+}
+
+.csg-worked-for-thought-p {
+  margin: 0;
+}
+
+.csg-worked-for-thought-p + .csg-worked-for-thought-p {
+  margin-top: 6px;
 }
 
 .csg-worked-for-tool-row {
@@ -1387,11 +1428,18 @@ body[data-agy-theme] .csg-live-chat-thread [data-testid="user-message-bubble"],
   background-color: var(--secondary, rgb(255 255 255 / 0.08));
 }
 
-/* Wave 34f (#2144 item 4): tight ~6px Antigravity vertical rhythm inside chat thread */
+/* Wave 34f (#2144 item 4) + Wave 49: tight ~6px Antigravity vertical rhythm & 0px-exact alignment with #agent-input-box */
 .csg-live-chat-thread {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  max-width: max(30vw, var(--max-conversation-width, 48rem));
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 0;
+  padding-right: 0;
+  box-sizing: border-box;
 }
 
 .csg-live-chat-thread [data-testid="agent-response"] {
@@ -1442,18 +1490,26 @@ body[data-agy-theme] .csg-live-chat-thread [data-testid="user-message-bubble"],
   padding: 0;
 }
 
-/* Wave 46 + Wave 47: verbatim ref/dot_hover_preview.json conversation-navigator-card and narrow-mode dot-bar auto-hide */
+/* Wave 46 + Wave 47 + Wave 49b: verbatim ref/dot_hover_preview.json opaque frosted conversation-navigator-card & narrow-mode auto-hide */
+[data-testid="conversation-navigator"] > button,
 [data-testid="conversation-navigator-card"] {
-  padding: 6px;
+  background: color-mix(in srgb, var(--agy-theme-card, #111f19) 92%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  padding: 10px 12px;
   gap: 6px;
-  border-radius: 8px;
   font-size: 14px;
   font-weight: 350;
   line-height: 20px;
 }
 
 [data-testid="conversation-navigator-card"] > span:nth-of-type(2) {
-  display: flow-root;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   font-size: 12px;
   line-height: 16.5px;
   overflow: hidden;

@@ -650,29 +650,79 @@ static int64_t parse_iso8601_utc_ms(const char *iso) {
 	return secs * 1000;
 }
 
+static bool extract_clean_focus_basename(const char *line, char *out, size_t cap) {
+	if (!line || !out || cap == 0u) return false;
+	out[0] = '\0';
+	char pbuf[256] = "";
+	if (!extract_json_str(line, "Path", pbuf, sizeof(pbuf)) || pbuf[0] == '\0') {
+		/* Handle escaped JSON inside tool arguments: \"Path\":\"/a/b/foo.ts\" */
+		const char *p = strstr(line, "\\\"Path\\\"");
+		if (!p) return false;
+		p += 8;
+		while (*p == ' ' || *p == '\t' || *p == ':') p++;
+		if (p[0] == '\\' && p[1] == '"') {
+			p += 2;
+		} else if (*p == '"') {
+			p++;
+		} else {
+			return false;
+		}
+		size_t w = 0u;
+		while (*p) {
+			if (p[0] == '\\' && p[1] == '"') break;
+			if (*p == '"') break;
+			char c = *p++;
+			if (c == '\\' && *p) {
+				char esc = *p++;
+				if (esc == 'n') c = '\n';
+				else if (esc == 'r') c = '\r';
+				else if (esc == 't') c = '\t';
+				else c = esc;
+			}
+			if (w + 1u < sizeof(pbuf)) pbuf[w++] = c;
+		}
+		pbuf[w] = '\0';
+		if (pbuf[0] == '\0') return false;
+	}
+	const char *base = strrchr(pbuf, '/');
+	base = base ? (base + 1) : pbuf;
+	while (*base == '"' || *base == '\'' || *base == '\\' ||
+	       *base == ' ' || *base == '\t' || *base == '\r' || *base == '\n') {
+		base++;
+	}
+	size_t len = strlen(base);
+	while (len > 0u) {
+		char tc = base[len - 1u];
+		if (tc == '"' || tc == '\'' || tc == '\\' || tc == ',' ||
+		    tc == '}' || tc == ']' || tc == ' ' || tc == '\t' ||
+		    tc == '\r' || tc == '\n') {
+			len--;
+		} else {
+			break;
+		}
+	}
+	if (len == 0u) return false;
+	if (len >= cap) len = cap - 1u;
+	memcpy(out, base, len);
+	out[len] = '\0';
+	return true;
+}
+
 static void derive_step_focus_from_line(const char *line, char *out, size_t cap) {
 	if (!line || !out || cap == 0u) return;
 	out[0] = '\0';
 	if (strstr(line, "\"read_file\"") != NULL) {
-		char pbuf[256] = "";
-		if (extract_json_str(line, "Path", pbuf, sizeof(pbuf)) && pbuf[0] != '\0') {
-			const char *base = strrchr(pbuf, '/');
-			base = base ? (base + 1) : pbuf;
-			if (base[0] != '\0') {
-				snprintf(out, cap, "Reading %.120s", base);
-				return;
-			}
+		char base[128] = "";
+		if (extract_clean_focus_basename(line, base, sizeof(base))) {
+			snprintf(out, cap, "Reading %.120s", base);
+			return;
 		}
 		snprintf(out, cap, "Reading file");
 	} else if (strstr(line, "\"edit_file\"") != NULL || strstr(line, "\"write_file\"") != NULL) {
-		char pbuf[256] = "";
-		if (extract_json_str(line, "Path", pbuf, sizeof(pbuf)) && pbuf[0] != '\0') {
-			const char *base = strrchr(pbuf, '/');
-			base = base ? (base + 1) : pbuf;
-			if (base[0] != '\0') {
-				snprintf(out, cap, "Editing %.120s", base);
-				return;
-			}
+		char base[128] = "";
+		if (extract_clean_focus_basename(line, base, sizeof(base))) {
+			snprintf(out, cap, "Editing %.120s", base);
+			return;
 		}
 		snprintf(out, cap, "Editing file");
 	} else if (strstr(line, "\"run_command\"") != NULL) {
@@ -687,6 +737,8 @@ static void derive_step_focus_from_line(const char *line, char *out, size_t cap)
 		snprintf(out, cap, "Thinking");
 	}
 }
+
+static const char *get_brain_root_dir(void);
 
 static void inspect_transcript_live(
 	const char *conv_id,
@@ -707,8 +759,8 @@ static void inspect_transcript_live(
 
 	char tpath[384];
 	snprintf(tpath, sizeof(tpath),
-	         "/home/dev/.gemini/antigravity/brain/%.80s/.system_generated/logs/transcript.jsonl",
-	         conv_id);
+	         "%.240s/%.80s/.system_generated/logs/transcript.jsonl",
+	         get_brain_root_dir(), conv_id);
 	struct stat st;
 	if (stat(tpath, &st) != 0 || st.st_size <= 0) return;
 
@@ -2847,8 +2899,8 @@ static void stream_conversation_sse(
 
 	char tpath[384];
 	snprintf(tpath, sizeof(tpath),
-	         "/home/dev/.gemini/antigravity/brain/%s/.system_generated/logs/transcript.jsonl",
-	         conv_id);
+	         "%.240s/%.80s/.system_generated/logs/transcript.jsonl",
+	         get_brain_root_dir(), conv_id);
 	FILE *f = fopen(tpath, "rb");
 	int streamed = 0;
 	bool has_more = false;
@@ -2963,9 +3015,8 @@ static void stream_conversation_sse(
 					} else {
 						snprintf(ct->role, sizeof(ct->role), "assistant");
 						extract_json_str(raw_line, "content", ct->text, sizeof(ct->text));
-						extract_json_str(raw_line, "thinking", ct->thinking, sizeof(ct->thinking));
 						extract_tool_call_names_json(raw_line, ct->tool_calls, sizeof(ct->tool_calls));
-						if (ct->text[0] != '\0' || ct->thinking[0] != '\0' || strcmp(ct->tool_calls, "[]") != 0) {
+						if (ct->text[0] != '\0' || strcmp(ct->tool_calls, "[]") != 0) {
 							turn_count++;
 							next_before = start_off + (long)line_start;
 						}
@@ -3639,17 +3690,21 @@ static void handle_api_file(int cfd, const char *conv_id_in, const char *req_pat
 
 	const char *brain_root = get_brain_root_dir();
 	size_t br_len = strlen(brain_root);
+	while (br_len > 1u && brain_root[br_len - 1u] == '/') br_len--;
 	static const char k_def_brain[] = "/home/dev/.gemini/antigravity/brain";
 	size_t dbr_len = sizeof(k_def_brain) - 1u;
 
 	const char *matched_brain = NULL;
+	size_t matched_brain_len = 0u;
 	const char *after_brain = NULL;
 	if (req_path[0] == '/') {
 		if (strncmp(req_path, brain_root, br_len) == 0 && req_path[br_len] == '/') {
 			matched_brain = brain_root;
+			matched_brain_len = br_len;
 			after_brain = req_path + br_len + 1u;
 		} else if (strncmp(req_path, k_def_brain, dbr_len) == 0 && req_path[dbr_len] == '/') {
 			matched_brain = k_def_brain;
+			matched_brain_len = dbr_len;
 			after_brain = req_path + dbr_len + 1u;
 		}
 	}
@@ -3692,7 +3747,8 @@ static void handle_api_file(int cfd, const char *conv_id_in, const char *req_pat
 			rd += (size_t)r;
 		}
 		close(afd);
-		snprintf(resolved, sizeof(resolved), "%s/%s/%s", matched_brain, conv_id_in, rel_under_cid);
+		snprintf(resolved, sizeof(resolved), "%.*s/%s/%s",
+		         (int)matched_brain_len, matched_brain, conv_id_in, rel_under_cid);
 	} else {
 		char cand[1024];
 		if (req_path[0] == '/') {
@@ -3761,10 +3817,18 @@ static void handle_api_file(int cfd, const char *conv_id_in, const char *req_pat
 		if (binary) lines = 0u;
 	}
 
-	const char *rel_path = resolved + 10;
-	size_t rlen = strlen(repo_dir);
-	if (rlen > 0u && strncmp(resolved, repo_dir, rlen) == 0 && resolved[rlen] == '/') {
-		rel_path = resolved + rlen + 1u;
+	const char *rel_path = resolved;
+	if (matched_brain && after_brain) {
+		rel_path = after_brain;
+	} else {
+		size_t rlen = strlen(repo_dir);
+		if (rlen > 0u && strncmp(resolved, repo_dir, rlen) == 0 && resolved[rlen] == '/') {
+			rel_path = resolved + rlen + 1u;
+		} else if (strncmp(resolved, "/home/dev/", 10u) == 0) {
+			rel_path = resolved + 10u;
+		} else if (resolved[0] == '/') {
+			rel_path = resolved + 1u;
+		}
 	}
 	const char *name = strrchr(resolved, '/');
 	name = name ? (name + 1) : resolved;
@@ -5355,8 +5419,8 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 
 	char tpath[384];
 	snprintf(tpath, sizeof(tpath),
-	         "/home/dev/.gemini/antigravity/brain/%s/.system_generated/logs/transcript.jsonl",
-	         conv_id);
+	         "%.240s/%.80s/.system_generated/logs/transcript.jsonl",
+	         get_brain_root_dir(), conv_id);
 	struct stat tst;
 	int64_t cur_mtime = 0, cur_size = 0;
 	if (stat(tpath, &tst) == 0) {
@@ -5532,7 +5596,6 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 					} else {
 						snprintf(ct->role, sizeof(ct->role), "assistant");
 						extract_json_str(raw_line, "content", ct->text, sizeof(ct->text));
-						extract_json_str(raw_line, "thinking", ct->thinking, sizeof(ct->thinking));
 						extract_tool_call_names_json(raw_line, ct->tool_calls, sizeof(ct->tool_calls));
 						if (ct->text[0] != '\0') {
 							snprintf(ct->kind, sizeof(ct->kind), "assistant");
@@ -5540,12 +5603,8 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 							snprintf(ct->kind, sizeof(ct->kind), "tool");
 							snprintf(ct->title, sizeof(ct->title), "Tool execution");
 							ct->collapsible = true;
-						} else if (ct->thinking[0] != '\0') {
-							snprintf(ct->kind, sizeof(ct->kind), "thinking");
-							snprintf(ct->title, sizeof(ct->title), "Thinking");
-							ct->collapsible = true;
 						}
-						if (ct->text[0] != '\0' || ct->thinking[0] != '\0' || strcmp(ct->tool_calls, "[]") != 0) {
+						if (ct->text[0] != '\0' || strcmp(ct->tool_calls, "[]") != 0) {
 							turn_count++;
 							oldest_seq = start_off + (long)line_start;
 						}

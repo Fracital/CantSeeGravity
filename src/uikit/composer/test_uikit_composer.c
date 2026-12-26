@@ -80,6 +80,34 @@ int main(void) {
 	assert(vdom.alloc_count == 0u);
 	assert(csg_vdom_front(&vdom)->count == surf->node_count);
 
+	/* Ensure zero silent VDOM attribute truncation across all mounted nodes */
+	const csg_vdom_tree_t *front = csg_vdom_front(&vdom);
+	for (size_t i = 0; i < surf->node_count; i++) {
+		const csg_uikit_node_t *spec = &surf->nodes[i];
+		size_t cls_len = spec->classes ? strlen(spec->classes) : 0u;
+		assert(cls_len < CSG_VDOM_VAL_MAX);
+		bool found_node = false;
+		for (uint32_t j = 0; j < front->count; j++) {
+			const csg_vdom_node_t *vn = &front->nodes[j];
+			if (vn->id == spec->id) {
+				found_node = true;
+				if (cls_len > 0u) {
+					bool found_cls = false;
+					for (uint8_t k = 0; k < vn->attr_count; k++) {
+						if (strcmp(vn->attrs[k].key, "class") == 0) {
+							assert(strcmp(vn->attrs[k].val, spec->classes) == 0);
+							found_cls = true;
+							break;
+						}
+					}
+					assert(found_cls);
+				}
+				break;
+			}
+		}
+		assert(found_node);
+	}
+
 	for (int i = 0; i < 100; i++) {
 		assert(csg_vdom_idle_tick(&vdom) == 0u);
 	}

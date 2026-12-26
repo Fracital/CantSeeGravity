@@ -28,7 +28,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	},
 	{
 		CSG_SHELL_NODE_AGY_SHELL, CSG_SHELL_NODE_THEME_ROOT, "div", "agy-shell",
-		"agy-shell self-start h-full w-full flex flex-col bg-background", "",
+		"agy-shell self-start h-full w-full flex flex-col", "",
 		0.00f, 36.00f, 1829.00f, 947.00f, 0, 0
 	},
 	{
@@ -113,7 +113,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	},
 	{
 		CSG_SHELL_NODE_BTN_MORE_ACTIONS, CSG_SHELL_NODE_TITLEBAR_TOOLBAR, "button", "titlebar-more-actions",
-		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-full", "",
+		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
 		0.00f, 0.00f, 0.00f, 0.00f, CSG_SHELL_EV_MORE_ACTIONS, CSG_SHELL_EVMASK_CLICK
 	},
 	{
@@ -182,7 +182,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		0.00f, 0.00f, 1829.00f, 36.00f, 0, 0
 	},
 	{
-		CSG_SHELL_NODE_BTN_AUX_TOGGLE, CSG_SHELL_NODE_TITLEBAR_TOOLBAR, "button", "toggle-aux-sidebar",
+		CSG_SHELL_NODE_BTN_AUX_TOGGLE, CSG_SHELL_NODE_MAIN_SHEET, "button", "toggle-aux-sidebar",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
 		1793.00f, 42.00f, 28.00f, 28.00f, CSG_SHELL_EV_TOGGLE_AUX_PANEL, CSG_SHELL_EVMASK_CLICK
 	},
@@ -347,8 +347,8 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		226.00f, 951.00f, 12.00f, 12.00f, 0, 0
 	},
 	{
-		69u, CSG_SHELL_NODE_ROOT, "button", "titlebar-edit-button",
-		"", "",
+		69u, CSG_SHELL_NODE_TITLEBAR_TOOLBAR, "button", "titlebar-edit-button",
+		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
@@ -367,8 +367,8 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		73u, CSG_SHELL_NODE_ROOT, "button", "titlebar-history-button",
-		"", "",
+		73u, CSG_SHELL_NODE_TITLEBAR_TOOLBAR, "button", "titlebar-history-button",
+		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
 		1761.00f, 42.00f, 28.00f, 28.00f, 0, 0
 	},
 	{

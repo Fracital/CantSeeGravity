@@ -42,8 +42,6 @@ export const CSG_TERM_ACTIONS = Object.freeze({
   SPLIT: "terminal.split",
   KILL: "terminal.kill",
   CLOSE_PANEL: "terminal.close_panel",
-  CLEAR: "terminal.clear_design",
-  MAXIMIZE: "terminal.maximize_design",
   SELECT_PROCESS: "terminal.select_process",
   COMMAND_INPUT: "terminal.command_input",
   COMMAND_SUBMIT: "terminal.command_submit",
@@ -354,8 +352,7 @@ const state = {
   activeGroupId: null,
   activePaneId: null,
   panelHeight: PANEL_DEFAULT_H,
-  preMaxHeight: PANEL_DEFAULT_H,
-  maximized: false
+  initializing: false
 };
 
 const qRole = (r) => (typeof document.querySelector === "function" ? document.querySelector(`[data-csg-role="${r}"]`) : null);
@@ -373,14 +370,11 @@ const els = {
   activeShellMenu: qRole("active-shell-menu"),
   menuSplitBtn: qRole("menu-split-btn"),
   menuKillBtn: qRole("menu-kill-btn"),
-  btnSplit: document.getElementById("bottom-terminal-panel-menu-split"),
   btnNew: document.getElementById("bottom-terminal-panel-new"),
-  btnClear: document.getElementById("csg-terminal-clear-design"),
-  btnMaximize: document.getElementById("csg-terminal-maximize-design"),
   btnClose: document.getElementById("bottom-terminal-panel-close"),
   btnEmptyNew: qRole("empty-new-btn"),
   panelCwdPill: document.getElementById("terminal-cwd-breadcrumb"),
-  panelSpinner: document.getElementById("csg-terminal-running-spinner-design"),
+  panelStarting: document.getElementById("bottom-terminal-panel-starting"),
   panelExitBadge: document.getElementById("terminal-exit-code"),
   transportPill: qRole("transport-status"),
   cardCwd: qRole("card-cwd"),
@@ -596,9 +590,13 @@ function renderSidebar() {
       render();
     });
 
+    const actionsWrap = document.createElement("div");
+    actionsWrap.className = "can-hover:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-0.5 shrink-0";
+
     const splitBtn = document.createElement("button");
     splitBtn.type = "button";
     splitBtn.title = "Split Terminal";
+    splitBtn.dataset.testid = `bottom-terminal-panel-split-${g.anchorId}`;
     splitBtn.className = "flex items-center justify-center w-5 h-5 rounded shrink-0 border-none bg-transparent cursor-pointer text-muted-foreground hover:text-foreground";
     splitBtn.textContent = "+";
     splitBtn.addEventListener("click", (ev) => { ev.stopPropagation(); splitGroup(g); });
@@ -606,18 +604,22 @@ function renderSidebar() {
     const killBtn = document.createElement("button");
     killBtn.type = "button";
     killBtn.title = "Kill Terminal";
+    killBtn.dataset.testid = `bottom-terminal-panel-kill-${g.anchorId}`;
     killBtn.className = "flex items-center justify-center w-5 h-5 rounded shrink-0 border-none bg-transparent cursor-pointer text-muted-foreground hover:text-foreground";
     killBtn.textContent = "x";
     killBtn.addEventListener("click", (ev) => { ev.stopPropagation(); killGroup(g); });
 
-    row.append(labelBtn, splitBtn, killBtn);
+    actionsWrap.append(splitBtn, killBtn);
+    row.append(labelBtn, actionsWrap);
     els.sidebarList.appendChild(row);
   }
 }
 
 function render() {
   const group = getActiveGroup();
-  els.emptyState.classList.toggle("csg-term-hidden", !!group);
+  const showStarting = !group && state.initializing;
+  if (els.panelStarting) els.panelStarting.classList.toggle("csg-term-hidden", !showStarting);
+  els.emptyState.classList.toggle("csg-term-hidden", !!group || showStarting);
   renderSidebar();
   els.splitContainer.textContent = "";
 
@@ -631,7 +633,7 @@ function render() {
   const activePane = group.panes.find((p) => p.id === state.activePaneId) || group.panes[0];
   els.panelCwdPill.textContent = activePane.cwd;
   els.panelCwdPill.title = `Working directory: ${activePane.cwd}`;
-  els.panelSpinner.classList.toggle("csg-term-hidden", !activePane.running);
+  if (els.panelStarting) els.panelStarting.classList.toggle("csg-term-hidden", true);
   if (activePane.exitCode === null) {
     els.panelExitBadge.textContent = "";
   } else {
@@ -764,7 +766,7 @@ function render() {
       pwAlert.id = "terminal-password-prompt-blocked";
       pwAlert.dataset.testid = "terminal-password-prompt-blocked";
       pwAlert.setAttribute("role", "alert");
-      pwAlert.className = `absolute inset-x-3 top-2 z-20 rounded-lg border bg-card p-3 shadow-lg flex flex-col gap-2 text-sm text-foreground ${pane.passwordBlocked ? "" : "csg-term-hidden"}`;
+      pwAlert.className = `absolute inset-x-3 top-2 z-20 rounded-lg border border-amber-500/40 bg-card p-3 shadow-lg flex flex-col gap-2 text-sm text-foreground ${pane.passwordBlocked ? "" : "csg-term-hidden"}`;
       pwAlert.addEventListener("keydown", (ev) => {
         if (ev.key === "Escape") {
           ev.stopPropagation();
@@ -772,6 +774,29 @@ function render() {
           render();
         }
       });
+
+      const pwHeader = document.createElement("div");
+      pwHeader.className = "flex items-start gap-2";
+
+      const pwIcon = document.createElement("span");
+      pwIcon.className = "text-amber-500 shrink-0 mt-0.5 font-semibold";
+      pwIcon.setAttribute("aria-hidden", "true");
+      pwIcon.textContent = "!";
+
+      const pwTextCol = document.createElement("div");
+      pwTextCol.className = "flex-1 min-w-0 flex flex-col gap-1";
+
+      const pwTitle = document.createElement("div");
+      pwTitle.className = "font-semibold text-foreground";
+      pwTitle.textContent = "Password Prompt Blocked";
+
+      const pwBody = document.createElement("p");
+      pwBody.className = "text-muted-foreground leading-relaxed m-0";
+      pwBody.textContent = "Entering your corp password in the web terminal triggers a Chrome Password Alert (Watchword) forced password reset, so this prompt was automatically cancelled.";
+
+      pwTextCol.append(pwTitle, pwBody);
+      pwHeader.append(pwIcon, pwTextCol);
+      pwAlert.appendChild(pwHeader);
 
       const pwBtnRow = document.createElement("div");
       pwBtnRow.className = "flex flex-wrap items-center gap-2";
@@ -848,28 +873,8 @@ els.menuKillBtn?.addEventListener("click", () => {
   els.activeShellMenu.classList.remove("open");
   killGroup(getActiveGroup());
 });
-els.btnSplit?.addEventListener("click", () => splitGroup(getActiveGroup()));
 els.btnNew?.addEventListener("click", () => addNewGroup());
 els.btnEmptyNew?.addEventListener("click", () => addNewGroup());
-els.btnClear?.addEventListener("click", () => {
-  const pane = getPaneById(state.activePaneId);
-  if (pane) {
-    pane.lines = [];
-    transport.sendTerm(TERM_OP_CLEAR, pane.id);
-    render();
-  }
-});
-els.btnMaximize?.addEventListener("click", () => {
-  state.maximized = !state.maximized;
-  els.btnMaximize.setAttribute("aria-pressed", state.maximized ? "true" : "false");
-  if (state.maximized) {
-    state.preMaxHeight = state.panelHeight;
-    state.panelHeight = Math.floor(window.innerHeight * 0.7);
-  } else {
-    state.panelHeight = state.preMaxHeight;
-  }
-  els.panel.style.height = `${state.panelHeight}px`;
-});
 els.btnClose?.addEventListener("click", () => {
   els.panel.classList.add("csg-term-hidden");
 });
@@ -903,27 +908,7 @@ els.resizeHandle?.addEventListener("pointerdown", (ev) => {
   els.resizeHandle.addEventListener("pointercancel", onUp);
 });
 
-/* Verbatim jCe selection popup + copy-selection action */
-if (els.selPopup && typeof document.createElement === "function" && !els.selPopup.querySelector?.('[data-csg-role="selection-copy-button"]')) {
-  const copySelBtn = document.createElement("button");
-  copySelBtn.type = "button";
-  copySelBtn.setAttribute("data-csg-role", "selection-copy-button");
-  copySelBtn.className = "flex items-center gap-1 justify-center px-2 py-1 transition-colors cursor-pointer hover:bg-secondary text-sm border-0 border-l border-border bg-transparent text-foreground";
-  const copySpan = document.createElement("span");
-  copySpan.className = "whitespace-nowrap";
-  copySpan.textContent = "Copy";
-  copySelBtn.appendChild(copySpan);
-  copySelBtn.addEventListener("click", () => {
-    const copied = copyTerminalSelection();
-    if (copied) {
-      copySpan.textContent = "Copied";
-      setTimeout(() => { copySpan.textContent = "Copy"; }, 1000);
-    }
-    els.selPopup.classList.add("csg-term-hidden");
-  });
-  els.selPopup.appendChild(copySelBtn);
-}
-
+/* Verbatim jCe @11750562 selection popup: Quote and Side Question only (Copy via Ctrl+Shift+C / Ctrl+C) */
 els.splitContainer?.addEventListener("mouseup", (ev) => {
   const sel = window.getSelection();
   const txt = sel ? sel.toString().trim() : "";

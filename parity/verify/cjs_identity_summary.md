@@ -14,7 +14,7 @@ Verdicts: identical=43, differing=0, missing=0
 | automations | @ui-automations | 77 | 77 | 0 / 0 | 0 / 22 | 0 / 0 / 0 | 0 | identical |
 | brand | @ui-brand | 11 | 11 | 0 / 0 | 0 / 2 | 0 / 0 / 0 | 0.02 | identical |
 | browser | @ui-browser | 72 | 72 | 0 / 0 | 0 / 31 | 0 / 0 / 0 | 0 | identical |
-| chat | @ui-chat | 39 | 39 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 0.33 | identical |
+| chat | @ui-chat | 38 | 38 | 0 / 0 | 0 / 13 | 0 / 0 / 0 | 0 | identical |
 | chat-runtime | @chat-runtime | 36 | 36 | 0 / 0 | 0 / 26 | 0 / 0 / 0 | 0.01 | identical |
 | chrome | @ui-chrome | 87 | 87 | 0 / 0 | 0 / 22 | 0 / 0 / 0 | 0 | identical |
 | composer | @ui-composer | 40 | 45 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 1 | identical |
@@ -32,7 +32,7 @@ Verdicts: identical=43, differing=0, missing=0
 | hmr | @hmr | 4 | 4 | 0 / 0 | 0 / 1 | 0 / 0 / 0 | 0 | identical |
 | ipc | @ui-ipc | 26 | 26 | 0 / 0 | 0 / 10 | 0 / 0 / 0 | 0 | identical |
 | kali | @ui-kali | 41 | 41 | 0 / 0 | 0 / 12 | 0 / 0 / 0 | 0 | identical |
-| mcp | @ui-mcp | 123 | 123 | 0 / 0 | 0 / 35 | 0 / 0 / 0 | 0 | identical |
+| mcp | @ui-mcp | 137 | 137 | 0 / 0 | 0 / 35 | 0 / 0 / 0 | 0 | identical |
 | menus | @ui-menus | 128 | 133 | 0 / 0 | 0 / 52 | 0 / 0 / 0 | 0 | identical |
 | modelpop | @ui-modelpop | 67 | 92 | 0 / 0 | 0 / 25 | 0 / 0 / 0 | 0.01 | identical |
 | mods | @ui-mods | 49 | 49 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
@@ -50,7 +50,7 @@ Verdicts: identical=43, differing=0, missing=0
 | sidebar | @ui-sidebar | 101 | 101 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
 | sidebar-port | @sidebar-port | 60 | 60 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0.01 | identical |
 | tabstrip-port | @tabstrip-port | 11 | 11 | 0 / 0 | 0 / 8 | 0 / 0 / 0 | 0 | identical |
-| terminal | @ui-terminal | 57 | 57 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
+| terminal | @ui-terminal | 59 | 59 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 0.5 | identical |
 
 ## Per-Pair Mismatch Details
 

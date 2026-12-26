@@ -18,24 +18,24 @@ static const csg_uikit_node_t k_browser_nodes[] = {
 	{ CSG_BROWSER_NODE_HEADER_STRIP,           2, "div", "browser-header-strip", "agy-layout-vars shrink-0 flex items-center gap-0.5 border-b pl-1.5", "", 1201.20f, 0.00f, 627.80f, 40.00f, 0, 0 },
 	{ CSG_BROWSER_NODE_TAB_STRIP,              3, "div", "agy-browser-tabstrip", "flex items-center overflow-x-auto select-none scrollbar-none min-w-0 gap-px py-1", "", 1207.20f, 5.50f, 483.16f, 28.00f, 0, 0 },
 	{ CSG_BROWSER_NODE_TAB_FAVICON_AGENT,      4, "span", "browser-tab-favicon-agent", "relative flex items-center justify-center shrink-0 leading-none", "", 1218.20f, 11.50f, 16.00f, 16.00f, 0, 0 },
-	{ CSG_BROWSER_NODE_TAB_FAVICON_CURSOR,     5, "svg", "browser-tab-favicon-agent-cursor", "agy-fav-cursor-svg shrink-0 block", "", 1218.20f, 11.50f, 16.00f, 16.00f, 0, 0 },
+	{ CSG_BROWSER_NODE_TAB_FAVICON_CURSOR,     5, "svg", "browser-tab-favicon-agent-cursor", "agy-fav-cursor-svg shrink-0 block", "", 1221.24f, 14.54f, 9.92f, 9.92f, 0, 0 },
 	{ CSG_BROWSER_NODE_TAB_FAVICON_RING,       5, "svg", "browser-tab-favicon-agent-ring", "absolute inset-0 pointer-events-none", "", 1218.20f, 11.50f, 16.00f, 16.00f, 0, 0 },
 
 	/* Browser URL bar & omnibox pill (main.js L13246..L13254) */
 	{ CSG_BROWSER_NODE_URL_BAR,                2, "form", "browser-url-bar", "flex items-center gap-1 w-full min-w-0 @container/browser-bar", "", 1201.20f, 40.00f, 627.80f, 36.00f, CSG_BROWSER_EV_NAVIGATE, CSG_BROWSER_EVMASK_SUBMIT },
-	{ CSG_BROWSER_NODE_OMNIBOX_PILL,           8, "div", "browser-omnibox-pill", "relative flex-1 min-w-0 h-7 pl-1 pr-1.5 flex items-center gap-1 transition-colors @container/omnibox", "", 1303.20f, 43.50f, 310.45f, 28.00f, 0, 0 },
-	{ CSG_BROWSER_NODE_URL_INPUT,              9, "input", "browser-url-input", "w-full bg-transparent border-0 focus:outline-none px-1 text-foreground", "", 1316.20f, 44.50f, 290.45f, 26.00f, CSG_BROWSER_EV_URL_INPUT, CSG_BROWSER_EVMASK_INPUT | CSG_BROWSER_EVMASK_KEYDOWN },
-	{ CSG_BROWSER_NODE_URL_DISPLAY,            9, "span", "browser-url-display", "pointer-events-none select-none absolute inset-y-0 left-1 right-1 flex items-center truncate text-foreground", "", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
+	{ CSG_BROWSER_NODE_OMNIBOX_PILL,           8, "div", "browser-omnibox-pill", "relative flex-1 min-w-0 h-7 pl-1 pr-1.5 @container/omnibox rounded-full bg-secondary/50 border", "", 1303.20f, 43.50f, 310.45f, 28.00f, 0, 0 },
+	{ CSG_BROWSER_NODE_URL_INPUT,              9, "input", "browser-url-input", "w-full min-w-0 bg-transparent border-0 no-focus-ring focus:outline-none px-1 text-foreground", "", 1316.20f, 44.50f, 290.45f, 26.00f, CSG_BROWSER_EV_URL_INPUT, CSG_BROWSER_EVMASK_INPUT | CSG_BROWSER_EVMASK_KEYDOWN },
+	{ CSG_BROWSER_NODE_URL_DISPLAY,            9, "span", "browser-url-display", "pointer-events-none select-none absolute inset-y-0 left-1 right-1 flex items-center truncate", "", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
 	{ CSG_BROWSER_NODE_URL_DANGEROUS_SCHEME,  11, "span", "browser-url-dangerous-scheme", "text-error line-through shrink-0", "", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
 	{ CSG_BROWSER_NODE_AUTOCOMPLETE_DROPDOWN,  9, "div", "browser-autocomplete-dropdown", "absolute left-0 right-0 top-full mt-1 rounded-lg border bg-card z-40", "", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
-	{ CSG_BROWSER_NODE_AUTOCOMPLETE_OPTION,   13, "button", "browser-autocomplete-option", "w-full flex items-center gap-2 px-2.5 py-1.5 text-left hover:bg-secondary", "", 0.00f, 0.00f, 0.00f, 0.00f, CSG_BROWSER_EV_AUTOCOMPLETE_SELECT, CSG_BROWSER_EVMASK_CLICK },
+	{ CSG_BROWSER_NODE_AUTOCOMPLETE_OPTION,   13, "div", "browser-autocomplete-option", "group flex items-center gap-1.5 px-2 py-1 rounded text-sm font-normal cursor-pointer", "", 0.00f, 0.00f, 0.00f, 0.00f, CSG_BROWSER_EV_AUTOCOMPLETE_SELECT, CSG_BROWSER_EVMASK_CLICK },
 	{ CSG_BROWSER_NODE_HISTORY_DELETE_ITEM,   14, "button", "browser-history-delete-item", "ml-auto text-muted-foreground hover:text-error", "Remove", 0.00f, 0.00f, 0.00f, 0.00f, CSG_BROWSER_EV_HISTORY_DELETE, CSG_BROWSER_EVMASK_CLICK },
 
 	/* Webview URL bar actions (main.js L13585..L13603) */
 	{ CSG_BROWSER_NODE_BAR_DOWNLOADS,          8, "button", "webview-url-bar-downloads", "agy-button agy-button-icon-sm h-7 w-7 rounded-lg", "Downloads", 1617.66f, 43.50f, 28.00f, 28.00f, CSG_BROWSER_EV_TOGGLE_DOWNLOADS, CSG_BROWSER_EVMASK_CLICK },
-	{ CSG_BROWSER_NODE_BAR_DRAFT_CAPSULE,      8, "div", "webview-url-bar-draft-capsule", "inline-flex items-center gap-1 rounded-full px-2 h-6 bg-secondary", "", 1649.66f, 45.50f, 77.34f, 24.00f, 0, 0 },
-	{ CSG_BROWSER_NODE_BAR_DRAFT_REOPEN,      17, "button", "webview-url-bar-draft-reopen", "text-xs text-foreground", "Draft", 1655.66f, 47.50f, 39.84f, 20.00f, CSG_BROWSER_EV_DRAFT_REOPEN, CSG_BROWSER_EVMASK_CLICK },
-	{ CSG_BROWSER_NODE_BAR_DRAFT_DISCARD,     17, "button", "webview-url-bar-draft-discard", "text-xs text-muted-foreground hover:text-error", "x", 1699.50f, 47.50f, 21.50f, 20.00f, CSG_BROWSER_EV_DRAFT_DISCARD, CSG_BROWSER_EVMASK_CLICK },
+	{ CSG_BROWSER_NODE_BAR_DRAFT_CAPSULE,      8, "div", "webview-url-bar-draft-capsule", "flex items-center h-6 rounded bg-primary/15 text-primary shrink-0", "", 1649.66f, 45.50f, 77.34f, 24.00f, 0, 0 },
+	{ CSG_BROWSER_NODE_BAR_DRAFT_REOPEN,      17, "button", "webview-url-bar-draft-reopen", "flex items-center gap-1 h-full pl-1.5 pr-1 rounded-l text-xs font-medium cursor-pointer", "Draft", 1655.66f, 47.50f, 39.84f, 20.00f, CSG_BROWSER_EV_DRAFT_REOPEN, CSG_BROWSER_EVMASK_CLICK },
+	{ CSG_BROWSER_NODE_BAR_DRAFT_DISCARD,     17, "button", "webview-url-bar-draft-discard", "flex items-center justify-center h-full px-1 rounded-r hover:bg-primary/20 cursor-pointer", "x", 1699.50f, 47.50f, 21.50f, 20.00f, CSG_BROWSER_EV_DRAFT_DISCARD, CSG_BROWSER_EVMASK_CLICK },
 	{ CSG_BROWSER_NODE_BAR_INSPECT,            8, "button", "webview-url-bar-inspect-button", "agy-button agy-button-icon-sm h-7 w-7 rounded-lg", "Inspect", 1731.00f, 43.50f, 28.00f, 28.00f, CSG_BROWSER_EV_TOGGLE_INSPECT, CSG_BROWSER_EVMASK_CLICK },
 	{ CSG_BROWSER_NODE_BAR_OPEN_EXTERNAL,      8, "button", "webview-url-bar-open-external", "agy-button agy-button-icon-sm h-7 w-7 rounded-lg", "Open external", 1763.00f, 43.50f, 28.00f, 28.00f, CSG_BROWSER_EV_OPEN_EXTERNAL, CSG_BROWSER_EVMASK_CLICK },
 	{ CSG_BROWSER_NODE_BAR_SCREENSHOT,         8, "button", "webview-url-bar-screenshot", "agy-button agy-button-icon-sm h-7 w-7 rounded-lg", "Screenshot", 1795.00f, 43.50f, 28.00f, 28.00f, CSG_BROWSER_EV_CAPTURE_SCREENSHOT, CSG_BROWSER_EVMASK_CLICK },
@@ -64,7 +64,7 @@ static const csg_uikit_node_t k_browser_nodes[] = {
 	{ CSG_BROWSER_NODE_CURSOR_OVERLAY,        23, "div", "webview-agent-cursor-overlay", "absolute inset-0 pointer-events-none z-30", "", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
 	{ CSG_BROWSER_NODE_CURSOR_POINTER,        39, "div", "webview-agent-cursor-pointer", "absolute top-0 left-0 will-change-transform", "", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
 	{ CSG_BROWSER_NODE_CURSOR_RIPPLE,         40, "div", "webview-agent-cursor-ripple", "absolute rounded-full border border-primary", "", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
-	{ CSG_BROWSER_NODE_CURSOR_PILL,           39, "div", "webview-agent-cursor-pill", "absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full bg-card border px-3 py-1.5 pointer-events-auto", "Agent controlling browser", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
+	{ CSG_BROWSER_NODE_CURSOR_PILL,           39, "div", "webview-agent-cursor-pill", "absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full bg-card border", "Agent controlling browser", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
 	{ CSG_BROWSER_NODE_CURSOR_STOP_BTN,       42, "button", "webview-agent-cursor-stop-button", "rounded-full bg-error text-white px-2.5 py-0.5 text-xs", "Stop", 0.00f, 0.00f, 0.00f, 0.00f, CSG_BROWSER_EV_AGENT_STOP, CSG_BROWSER_EVMASK_CLICK },
 
 	/* Downloads drawer (main.js L13586..L13595) */
@@ -89,10 +89,10 @@ static const csg_uikit_node_t k_browser_nodes[] = {
 	{ CSG_BROWSER_NODE_CLEAR_DATA_CONFIRM,     58, "button", "browser-clear-data-confirm", "rounded bg-error text-white px-2.5 py-1 text-xs", "Confirm clear", 0.00f, 0.00f, 0.00f, 0.00f, CSG_BROWSER_EV_CLEAR_DATA_CONFIRM, CSG_BROWSER_EVMASK_CLICK },
 
 	/* Computer Live Pane & Actuator Policies (main.js L30306..L30826) */
-	{ CSG_BROWSER_NODE_COMPUTER_LIVE_PANE,     23, "section", "computer-live-pane", "flex flex-col h-full w-full bg-computer-live-stage", "", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
-	{ CSG_BROWSER_NODE_COMPUTER_WINDOW_STRIP,  61, "div", "computer-live-window-strip", "flex items-center gap-1 px-2 py-1.5 border-b overflow-x-auto", "", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
+	{ CSG_BROWSER_NODE_COMPUTER_LIVE_PANE,     23, "div", "computer-live-pane", "flex h-full min-h-0 w-full flex-col overflow-hidden bg-background text-foreground", "", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
+	{ CSG_BROWSER_NODE_COMPUTER_WINDOW_STRIP,  61, "div", "computer-live-window-strip", "relative flex min-h-10 shrink-0 items-center gap-1 border-b border-border bg-background px-2", "", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
 	{ CSG_BROWSER_NODE_COMPUTER_WINDOW_TAB,    62, "button", "computer-live-window-tab", "inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs bg-secondary", "Desktop Window", 0.00f, 0.00f, 0.00f, 0.00f, CSG_BROWSER_EV_COMPUTER_SELECT_WINDOW, CSG_BROWSER_EVMASK_CLICK },
-	{ CSG_BROWSER_NODE_COMPUTER_LIVE_STAGE,    61, "div", "computer-live-stage", "relative flex-1 flex items-center justify-center overflow-hidden bg-computer-live-stage", "", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
+	{ CSG_BROWSER_NODE_COMPUTER_LIVE_STAGE,    61, "div", "computer-live-stage", "no-focus-ring relative min-h-0 flex-1 overflow-hidden bg-computer-live-stage outline-none", "", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
 	{ CSG_BROWSER_NODE_COMPUTER_VIEWPORT_RING, 64, "div", "computer-live-viewport-ring", "relative rounded-xl border border-border overflow-hidden", "", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
 	{ CSG_BROWSER_NODE_COMPUTER_STOP_BTN,      61, "button", "computer-live-stop-button", "rounded-lg bg-error text-white px-3 py-1 text-xs font-medium", "Stop computer control", 0.00f, 0.00f, 0.00f, 0.00f, CSG_BROWSER_EV_COMPUTER_STOP, CSG_BROWSER_EVMASK_CLICK },
 	{ CSG_BROWSER_NODE_COMPUTER_RECONNECT_BTN, 61, "button", "computer-live-reconnect-button", "rounded-lg bg-secondary text-secondary-foreground px-3 py-1 text-xs", "Reconnect", 0.00f, 0.00f, 0.00f, 0.00f, CSG_BROWSER_EV_COMPUTER_RECONNECT, CSG_BROWSER_EVMASK_CLICK },

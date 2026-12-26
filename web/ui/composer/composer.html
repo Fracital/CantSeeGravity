@@ -99,6 +99,7 @@
                             <div id="csg-composer-workspace-wrap" class="flex items-center gap-0.5 min-w-0">
                               <button id="csg-composer-workspace-btn"
                                       type="button"
+                                      data-project-selection="project"
                                       aria-haspopup="menu"
                                       aria-expanded="false"
                                       aria-label="Select project, current: cantseegravity"
@@ -112,7 +113,7 @@
                               </button>
                             </div>
 
-                            <!-- Branch Picker Trigger (geom[841], controls[76]: 805.7, 838, 138.5x28; real chip shows "main ⌄") -->
+                            <!-- Branch Picker Trigger (geom[841], controls[76]: 805.7, 838, 138.5x28; real chip shows "main v") -->
                             <div id="csg-composer-env-wrap" class="flex items-center gap-1 min-w-0">
                               <div class="flex items-center gap-0.5 min-w-0">
                                 <button id="csg-composer-env-btn"
@@ -144,6 +145,7 @@
 
                 <!-- Inner Frost Canvas (geom[848..849]: 656, 870, 766x80) -->
                 <div id="csg-composer-frost-wrap"
+                     aria-hidden="true"
                      class="pointer-events-none absolute inset-0 -z-[1] overflow-hidden rounded-[inherit]">
                   <canvas id="csg-composer-frost-canvas"
                           class="absolute left-0 top-0 block"
@@ -164,13 +166,20 @@
                     <div class="relative w-full">
                       <div id="csg-composer-input"
                            role="combobox"
+                           aria-autocomplete="list"
+                           aria-expanded="false"
                            aria-label="Message input"
                            aria-multiline="true"
                            contenteditable="true"
-                           spellcheck="true"
+                           autocapitalize="off"
+                           autocorrect="off"
+                           autocomplete="off"
+                           spellcheck="false"
+                           data-lexical-editor="true"
                            data-action="composer.input.keydown"
                            class="max-h-[300px] rounded-md cursor-text overflow-x-hidden overflow-y-auto leading-6 p-2 outline-none transition-all duration-100"></div>
                       <p id="csg-composer-placeholder"
+                         data-lexical-placeholder="true"
                          class="pointer-events-none absolute left-2 right-2 top-2 z-0 select-none overflow-hidden text-ellipsis whitespace-nowrap leading-6 text-foreground opacity-60">Ask anything, @ to mention, / for actions</p>
                     </div>
                   </div>
@@ -178,6 +187,7 @@
 
                 <!-- Composer Footer (geom[856..881]: 660, 914, 758x32) -->
                 <div id="csg-composer-footer"
+                     data-agent-composer-root=""
                      class="agy-composer-footer @container/input-footer flex w-full items-center justify-between gap-1 p-0.5">
 
                   <!-- Left Controls: Add Context (+) & Model Picker -->
@@ -216,6 +226,7 @@
                                     class="flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors min-w-0 max-w-full">
                               <svg id="csg-composer-model-icon" data-role="model-selector-icon" data-agy-model-logo="gemini" data-model-family="gemini" class="csg-family-icon agy-model-logo agy-gemini-logo shrink-0 select-none" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="agy-gem-base" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient><radialGradient id="agy-gem-r" cx="50%" cy="6%" r="46%"><stop offset="0%" stop-color="#EA4335"/><stop offset="45%" stop-color="#EA4335" stop-opacity="0.85"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-y" cx="6%" cy="50%" r="46%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="45%" stop-color="#FBBC04" stop-opacity="0.85"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-g" cx="50%" cy="94%" r="46%"><stop offset="0%" stop-color="#34A853"/><stop offset="45%" stop-color="#34A853" stop-opacity="0.85"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-b" cx="94%" cy="50%" r="46%"><stop offset="0%" stop-color="#4285F4"/><stop offset="45%" stop-color="#4285F4" stop-opacity="0.85"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-base)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-b)"/></svg>
                               <span id="csg-composer-model-label" data-role="model-selector-trigger-label" class="min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap">Orchestrator <span id="csg-composer-model-sublabel" class="opacity-70">Gemini Neon Medium</span></span>
+                              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z"></path></svg>
                             </button>
                           </div>
                         </div>
@@ -365,9 +376,9 @@
                 <button type="button" class="csg-menu-item" role="menuitem" data-workspace="No Project"><span>No Project</span></button>
               </div>
 
-              <!-- 5. DESIGN: Branch Picker (12_checkout_picker returned not_found in capture) -->
-              <div data-composer-menu="checkout_picker" class="csg-composer-menu agy-overlay surface-glass" role="menu" data-design="true" hidden>
-                <div class="csg-menu-header" role="presentation">Branch (DESIGN)</div>
+              <!-- Branch Picker Menu (populated from live state) -->
+              <div data-composer-menu="checkout_picker" class="csg-composer-menu agy-overlay surface-glass" role="menu" hidden>
+                <div class="csg-menu-header" role="presentation">Branch</div>
                 <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="true" data-env-value="main">
                   <span>main</span>
                   <span class="csg-check">&#x2713;</span>

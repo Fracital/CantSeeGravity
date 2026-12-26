@@ -136,12 +136,13 @@ try {
     const hits = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).map(e => e.id);
     const head = menu.querySelector(".agy-menu-compact-head");
     const plan = menu.querySelector(".agy-menu-plan");
-    const dividers = menu.querySelectorAll(".agy-m3-divider").length;
-    const lists = menu.querySelectorAll(".agy-menu-compact-list").length;
-    const items = Array.from(menu.querySelectorAll("button.agy-menu-item")).map(el => {
+    const dividers = menu.querySelectorAll(":scope > .agy-m3-divider").length;
+    const lists = menu.querySelectorAll(":scope > .agy-menu-compact-list").length;
+    const items = Array.from(menu.querySelectorAll(":scope > .agy-menu-compact-list > button.agy-menu-item, :scope > .agy-menu-compact-list > .agy-menu-item-wrap > button.agy-menu-item")).map(el => {
       const ir = el.getBoundingClientRect();
       return { testid: el.dataset.testid || "", text: el.textContent.trim(), x: ir.left + ir.width / 2, y: ir.top + ir.height / 2 };
     });
+    const submenuItems = menu.querySelectorAll(".agy-menu-submenu button.agy-menu-item").length;
     return {
       open: true,
       menuCount,

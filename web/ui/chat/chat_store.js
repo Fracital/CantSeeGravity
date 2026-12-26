@@ -15,7 +15,7 @@ const DEFAULT_MAX_BYTES = 8 * 1024 * 1024;
 const DEFAULT_MAX_SCROLL_STATES = 64;
 const DEFAULT_PREWARM_CONCURRENCY = 2;
 const DEFAULT_PREWARM_LIMIT = 30;
-const BOTTOM_THRESHOLD_PX = 48;
+const BOTTOM_THRESHOLD_PX = 25;
 
 function estimateTurnBytes(turn) {
   if (!turn || typeof turn !== "object") return 64;
