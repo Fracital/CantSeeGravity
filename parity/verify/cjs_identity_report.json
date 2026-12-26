@@ -5804,7 +5804,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 17,
+        "js_listener_count": 19,
         "matched": 52
       },
       "token_diff": {
@@ -8247,7 +8247,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 183,
+        "js_listener_count": 184,
         "matched": 11
       },
       "token_diff": {
@@ -8834,7 +8834,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 72,
+        "js_listener_count": 76,
         "matched": 30
       },
       "token_diff": {

@@ -184,7 +184,11 @@ async function main() {
             const r = s.getBoundingClientRect();
             return r.width === 0 && r.height === 0 && s.offsetParent !== null;
           }).length;
-          const chatText = document.querySelector("#csg-slot-chat")?.textContent || "";
+          const chatClone = document.querySelector("#csg-slot-chat")?.cloneNode(true);
+          if (chatClone) {
+            chatClone.querySelectorAll("code, pre").forEach(el => el.remove());
+          }
+          const chatText = chatClone ? (chatClone.textContent || "") : "";
           const rawTokens = {
             rawSticker: /<sticker\\b/i.test(chatText),
             rawGoalComplete: /<goal_complete\\b/i.test(chatText),
@@ -413,10 +417,15 @@ async function main() {
     })()`);
     record("@ui-menus", "stress", "Tabstrip context menu has Move Active Session First on Type", ctxRes.count >= 9 && ctxRes.hasMoveFirst, JSON.stringify({ count: ctxRes.count, hasMoveFirst: ctxRes.hasMoveFirst }));
 
-    // B13: Live Swarm UI (clicking Open the Swarm UI opens real Swarm tab with Overview/Board/Members/Graph + non-zero counts)
+    // B13: Live Swarm UI (re-select cantseegravity c83b9aa3-... then click Open the Swarm UI)
     const swarmRes = await evalJs(`(async () => {
+      const csgTab = document.querySelector("#agy-browser-tabstrip .agy-tab[data-conversation-id='c83b9aa3-e36d-495d-989c-24b829f94229'], #agy-browser-tabstrip .agy-tab[data-conv-id='c83b9aa3-e36d-495d-989c-24b829f94229']");
+      if (csgTab && csgTab.getAttribute("data-active") !== "1") {
+        csgTab.click();
+        await new Promise(r => setTimeout(r, 900));
+      }
       const link = Array.from(document.querySelectorAll("#csg-slot-chat a, #csg-slot-chat button")).find(el => /Open the Swarm UI/i.test(el.textContent || "") || /sidecar:\\/\\/swarm/i.test(el.getAttribute("href") || ""));
-      if (!link) return { err: "no_swarm_link" };
+      if (!link) return { err: "no_swarm_link", activeSearch: location.search };
       link.click();
       for (let i = 0; i < 20; i++) {
         const aux = document.getElementById("aux-side-panel");

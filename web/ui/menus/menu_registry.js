@@ -628,10 +628,16 @@ export function renderMenu(def, opts = {}) {
           }
         }
         if (MENU_ICONS.check) {
+          let tr = el.querySelector(".csg-menu-trailing");
+          if (!tr) {
+            tr = document.createElement("span");
+            tr.className = "csg-menu-trailing";
+            el.appendChild(tr);
+          }
           const ck = document.createElement("span");
           ck.className = "csg-menu-check";
           ck.innerHTML = MENU_ICONS.check;
-          el.appendChild(ck);
+          tr.appendChild(ck);
         }
       }
       dispatchMenuEvent(def.id, item.id, item.eventId, "click");

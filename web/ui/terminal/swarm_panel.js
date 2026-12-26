@@ -4,6 +4,10 @@
  * Exposes window.csgRenderSwarmPanel(hostEl, conversationId, options) for
  * #aux-side-panel and sidecar://swarm/swarm_board/ ("Open the Swarm UI").
  *
+ * Non-destructive polling: preserves active tab, Board search input DOM node/focus/selection,
+ * scrollTop, guards overlapping fetches with AbortController + epoch, auto-tears down when
+ * unmounted (hostEl.isConnected === false), and preserves valid state on malformed/non-200 replies.
+ *
  * Plain ASCII only, zero npm packages, zero unmodeled static id/data-testid literals.
  */
 
@@ -12,6 +16,15 @@ const SVG_SWARM = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16
 
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+function isValidSwarmPayload(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return false;
+  if (typeof data.ok === "boolean" && !data.ok) return false;
+  if (data.active === false) return true;
+  if (data.members !== undefined && typeof data.members !== "object") return false;
+  if (data.board !== undefined && !Array.isArray(data.board)) return false;
+  return Boolean(data.active === true || data.members || data.plan || Array.isArray(data.board));
 }
 
 function normalizeMemberState(m) {
@@ -147,7 +160,7 @@ function renderOverviewTab({ data, members, board, showAllRunning }) {
   );
 }
 
-function renderBoardTab({ board, filter }) {
+function renderBoardRowsHtml({ board, filter }) {
   const q = String(filter || "").trim().toLowerCase();
   const filtered = q
     ? board.filter((m) =>
@@ -157,7 +170,7 @@ function renderBoardTab({ board, filter }) {
       )
     : board;
 
-  const rows = filtered.length
+  return filtered.length
     ? [...filtered]
         .reverse()
         .map((m) => (
@@ -172,11 +185,13 @@ function renderBoardTab({ board, filter }) {
         ))
         .join("")
     : '<div class="px-2 py-4 text-xs text-muted-foreground text-center">No matching board messages</div>';
+}
 
+function renderBoardTab({ board, filter }) {
   return (
     '<div class="flex flex-col gap-2 p-3 overflow-y-auto flex-1 min-h-0" data-swarm-tab-panel="board">' +
     `<input type="search" data-swarm-board-filter="true" value="${escapeHtml(filter)}" placeholder="Filter board messages..." class="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary" />` +
-    `<div class="flex flex-col gap-1.5">${rows}</div>` +
+    `<div class="flex flex-col gap-1.5" data-swarm-board-list="true">${renderBoardRowsHtml({ board, filter })}</div>` +
     "</div>"
   );
 }
@@ -307,13 +322,13 @@ export function renderSwarmPanelHtml({
 
   return (
     '<div class="flex flex-col h-full w-full min-h-0 bg-background text-foreground overflow-hidden" data-swarm-panel="true">' +
-    '<div class="flex items-center gap-2 px-3 py-2 border-b border-border shrink-0">' +
+    '<div class="flex items-center gap-2 px-3 py-2 border-b border-border shrink-0" data-swarm-header="true">' +
     SVG_SWARM +
-    `<span class="text-sm font-medium text-foreground truncate flex-1" title="${escapeHtml(title)}">${escapeHtml(title)}</span>` +
-    `<span class="inline-flex items-center gap-1 text-[11px] shrink-0 ${isLive ? "text-green-500" : "text-muted-foreground"}"><span class="w-1.5 h-1.5 rounded-full ${isLive ? "bg-green-500" : "bg-muted-foreground"}"></span>${isLive ? "Live" : "Idle"}</span>` +
+    `<span class="text-sm font-medium text-foreground truncate flex-1" data-swarm-title="true" title="${escapeHtml(title)}">${escapeHtml(title)}</span>` +
+    `<span class="inline-flex items-center gap-1 text-[11px] shrink-0 ${isLive ? "text-green-500" : "text-muted-foreground"}" data-swarm-live="true"><span class="w-1.5 h-1.5 rounded-full ${isLive ? "bg-green-500" : "bg-muted-foreground"}"></span>${isLive ? "Live" : "Idle"}</span>` +
     "</div>" +
-    `<div class="flex items-center gap-1 px-2 border-b border-border shrink-0 overflow-x-auto" role="tablist">${tabBtns}</div>` +
-    body +
+    `<div class="flex items-center gap-1 px-2 border-b border-border shrink-0 overflow-x-auto" role="tablist" data-swarm-tablist="true">${tabBtns}</div>` +
+    `<div class="flex flex-col flex-1 min-h-0 overflow-hidden" data-swarm-body="true">${body}</div>` +
     "</div>"
   );
 }
@@ -327,62 +342,64 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
 
   const remoteBase = options.remoteBase || "https://cantseegravity.env.int.eli.gift";
   const boardLimit = Number(options.boardLimit || 50);
+  const fetchImpl = typeof options.fetchFn === "function"
+    ? options.fetchFn
+    : (typeof fetch === "function" ? fetch : null);
   const state = {
     loading: !options.initialData,
     data: options.initialData || null,
     activeTab: options.activeTab || "overview",
     boardFilter: "",
-    showAllRunning: false
+    showAllRunning: false,
+    renderedMode: "",
+    renderedTab: ""
   };
 
   let timer = null;
   let destroyed = false;
+  let fetchEpoch = 0;
+  let activeAbort = null;
 
-  const paint = () => {
-    if (destroyed) return;
-    hostEl.innerHTML = renderSwarmPanelHtml(state);
-    for (const btn of hostEl.querySelectorAll("[data-swarm-tab]")) {
-      btn.addEventListener("click", () => {
-        state.activeTab = btn.getAttribute("data-swarm-tab") || "overview";
-        paint();
-      });
+  const isDetached = () => hostEl.isConnected === false;
+
+  const destroy = () => {
+    destroyed = true;
+    fetchEpoch++;
+    if (activeAbort) {
+      try { activeAbort.abort(); } catch {}
+      activeAbort = null;
     }
-    const moreBtn = hostEl.querySelector('[data-swarm-running-more="true"]');
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+  };
+
+  const bindBodyActions = (scopeEl) => {
+    if (!scopeEl || typeof scopeEl.querySelectorAll !== "function") return;
+    const moreBtn = scopeEl.querySelector('[data-swarm-running-more="true"]');
     if (moreBtn) {
       moreBtn.addEventListener("click", () => {
         state.showAllRunning = !state.showAllRunning;
         paint();
       });
     }
-    const compareBtn = hostEl.querySelector('[data-swarm-compare="true"]');
+    const compareBtn = scopeEl.querySelector('[data-swarm-compare="true"]');
     if (compareBtn) {
       compareBtn.addEventListener("click", () => {
-        if (typeof window !== "undefined") {
+        if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
           window.dispatchEvent(new CustomEvent("csg:open-review-diff", {
             detail: { conversation_id: conversationId, remoteBase }
           }));
         }
       });
     }
-    const filterInput = hostEl.querySelector('[data-swarm-board-filter="true"]');
-    if (filterInput) {
-      filterInput.addEventListener("input", () => {
-        state.boardFilter = filterInput.value || "";
-        const pos = filterInput.selectionStart;
-        paint();
-        const nextInput = hostEl.querySelector('[data-swarm-board-filter="true"]');
-        if (nextInput) {
-          nextInput.focus();
-          if (typeof pos === "number") nextInput.setSelectionRange(pos, pos);
-        }
-      });
-    }
-    for (const row of hostEl.querySelectorAll("[data-swarm-member-cid]")) {
+    for (const row of scopeEl.querySelectorAll("[data-swarm-member-cid]")) {
       row.addEventListener("click", () => {
         const cid = row.getAttribute("data-swarm-member-cid") || "";
         const name = row.getAttribute("data-swarm-member-name") || "";
         if (!cid) return;
-        if (typeof window !== "undefined") {
+        if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
           window.dispatchEvent(new CustomEvent("csg:open-conversation", {
             detail: { id: cid, conversation_id: cid, title: `Swarm Worker (${name})` }
           }));
@@ -391,25 +408,176 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
     }
   };
 
+  const bindShellControls = () => {
+    if (typeof hostEl.querySelectorAll !== "function") return;
+    for (const btn of hostEl.querySelectorAll("[data-swarm-tab]")) {
+      btn.addEventListener("click", () => {
+        state.activeTab = btn.getAttribute("data-swarm-tab") || "overview";
+        paint();
+      });
+    }
+  };
+
+  const bindBoardFilter = (filterInput) => {
+    if (!filterInput || filterInput.__csgBound) return;
+    filterInput.__csgBound = true;
+    filterInput.addEventListener("input", () => {
+      state.boardFilter = filterInput.value || "";
+      const boardList = hostEl.querySelector?.('[data-swarm-board-list="true"]');
+      if (boardList && state.data) {
+        const board = Array.isArray(state.data.board) ? state.data.board : [];
+        boardList.innerHTML = renderBoardRowsHtml({ board, filter: state.boardFilter });
+      }
+    });
+  };
+
+  const paint = () => {
+    if (destroyed) return;
+    if (isDetached()) {
+      destroy();
+      return;
+    }
+
+    const mode = state.loading ? "loading" : (!state.data || state.data.active === false ? "empty" : "active");
+    if (mode !== "active") {
+      hostEl.innerHTML = renderSwarmPanelHtml(state);
+      state.renderedMode = mode;
+      state.renderedTab = "";
+      return;
+    }
+
+    const members = extractMembersArray(state.data);
+    const board = Array.isArray(state.data.board) ? state.data.board : [];
+    const boardTotal = Number(state.data.board_total ?? board.length);
+    const title = state.data?.members?.title || state.data?.plan?.goal?.title || "Swarm";
+
+    /* First active mount: build stable shell once */
+    const bodyHost = typeof hostEl.querySelector === "function"
+      ? hostEl.querySelector('[data-swarm-body="true"]')
+      : null;
+    if (state.renderedMode !== "active" || !bodyHost) {
+      hostEl.innerHTML = renderSwarmPanelHtml(state);
+      state.renderedMode = "active";
+      state.renderedTab = state.activeTab;
+      bindShellControls();
+      bindBodyActions(hostEl);
+      if (state.activeTab === "board") {
+        bindBoardFilter(hostEl.querySelector?.('[data-swarm-board-filter="true"]'));
+      }
+      return;
+    }
+
+    /* Non-destructive in-place header & tablist update */
+    const titleEl = hostEl.querySelector('[data-swarm-title="true"]');
+    if (titleEl) {
+      titleEl.textContent = title;
+      if (typeof titleEl.setAttribute === "function") titleEl.setAttribute("title", title);
+    }
+    const labels = {
+      overview: "Overview",
+      board: `Board ${boardTotal}`,
+      members: `Members ${members.length}`,
+      graph: "Graph"
+    };
+    for (const btn of hostEl.querySelectorAll("[data-swarm-tab]")) {
+      const id = btn.getAttribute("data-swarm-tab") || "";
+      const on = state.activeTab === id;
+      if (labels[id]) btn.textContent = labels[id];
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+      btn.className = `px-2.5 py-1.5 text-xs font-medium border-b-2 transition-colors cursor-pointer bg-transparent ${on ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`;
+    }
+
+    /* Preserve scrollTop across updates */
+    const prevPanel = bodyHost.querySelector?.("[data-swarm-tab-panel]");
+    const prevScrollTop = prevPanel ? Number(prevPanel.scrollTop || 0) : 0;
+
+    /* On Board tab: keep input DOM node, focus, and cursor selection completely untouched */
+    if (state.activeTab === "board" && state.renderedTab === "board") {
+      const boardList = bodyHost.querySelector?.('[data-swarm-board-list="true"]');
+      const filterInput = bodyHost.querySelector?.('[data-swarm-board-filter="true"]');
+      if (boardList && filterInput) {
+        bindBoardFilter(filterInput);
+        boardList.innerHTML = renderBoardRowsHtml({ board, filter: state.boardFilter });
+        if (prevPanel) prevPanel.scrollTop = prevScrollTop;
+        return;
+      }
+    }
+
+    /* Render current tab into bodyHost only (header + tablist stay intact) */
+    if (state.activeTab === "board") {
+      bodyHost.innerHTML = renderBoardTab({ board, filter: state.boardFilter });
+      bindBoardFilter(bodyHost.querySelector?.('[data-swarm-board-filter="true"]'));
+    } else if (state.activeTab === "members") {
+      bodyHost.innerHTML = renderMembersTab({ members, board });
+      bindBodyActions(bodyHost);
+    } else if (state.activeTab === "graph") {
+      bodyHost.innerHTML = renderGraphTab({ members });
+    } else {
+      bodyHost.innerHTML = renderOverviewTab({ data: state.data, members, board, showAllRunning: state.showAllRunning });
+      bindBodyActions(bodyHost);
+    }
+    state.renderedTab = state.activeTab;
+
+    const nextPanel = bodyHost.querySelector?.("[data-swarm-tab-panel]");
+    if (nextPanel && prevScrollTop > 0) nextPanel.scrollTop = prevScrollTop;
+  };
+
   const fetchSwarm = () => {
-    if (destroyed || options.fetchLive === false || typeof fetch !== "function") return Promise.resolve();
-    if (typeof document !== "undefined" && document.hidden) return Promise.resolve();
+    if (destroyed || options.fetchLive === false || !fetchImpl) return Promise.resolve(false);
+    if (isDetached()) {
+      destroy();
+      return Promise.resolve(false);
+    }
+    if (typeof document !== "undefined" && document.hidden) return Promise.resolve(false);
+
+    if (activeAbort) {
+      try { activeAbort.abort(); } catch {}
+    }
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    activeAbort = controller;
+    const myEpoch = ++fetchEpoch;
+
     const qs = new URLSearchParams();
     if (conversationId) qs.set("id", conversationId);
     qs.set("board_limit", String(boardLimit));
-    return fetch(`${remoteBase}/api/swarm?${qs.toString()}`, { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : { ok: false, active: false }))
+    const fetchOpts = controller
+      ? { credentials: "include", signal: controller.signal }
+      : { credentials: "include" };
+
+    return fetchImpl(`${remoteBase}/api/swarm?${qs.toString()}`, fetchOpts)
+      .then((r) => {
+        if (!r || !r.ok) return null;
+        return typeof r.json === "function" ? r.json().catch(() => null) : null;
+      })
       .then((data) => {
-        if (destroyed) return;
+        if (destroyed || myEpoch !== fetchEpoch || isDetached()) {
+          if (isDetached()) destroy();
+          return false;
+        }
+        if (activeAbort === controller) activeAbort = null;
+        if (!isValidSwarmPayload(data)) {
+          /* Preserve existing valid state on transient non-200 or malformed response */
+          if (!state.data) {
+            state.loading = false;
+            state.data = { ok: false, active: false };
+            paint();
+          }
+          return false;
+        }
         state.loading = false;
         state.data = data;
         paint();
+        return true;
       })
       .catch(() => {
-        if (destroyed) return;
-        state.loading = false;
-        if (!state.data) state.data = { ok: false, active: false };
-        paint();
+        if (destroyed || myEpoch !== fetchEpoch) return false;
+        if (activeAbort === controller) activeAbort = null;
+        if (!state.data) {
+          state.loading = false;
+          state.data = { ok: false, active: false };
+          paint();
+        }
+        return false;
       });
   };
 
@@ -422,10 +590,14 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
   const handle = {
     refresh: fetchSwarm,
     setTab: (tab) => { state.activeTab = tab; paint(); },
-    destroy: () => {
-      destroyed = true;
-      if (timer) { clearInterval(timer); timer = null; }
-    }
+    getState: () => ({
+      activeTab: state.activeTab,
+      boardFilter: state.boardFilter,
+      loading: state.loading,
+      hasData: Boolean(state.data && state.data.active !== false),
+      destroyed
+    }),
+    destroy
   };
   hostHandles.set(hostEl, handle);
   return handle;

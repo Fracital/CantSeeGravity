@@ -1096,13 +1096,36 @@ export function hydrateShell() {
       const homeScroll = document.getElementById("home-scroll");
       const chatSlot = document.getElementById("csg-slot-chat");
       if (homeScroll) homeScroll.classList.remove("hidden");
-      if (chatSlot) chatSlot.classList.add("hidden");
+      if (chatSlot) {
+        chatSlot.classList.add("hidden");
+        chatSlot.innerHTML = "";
+      }
       window.dispatchEvent(new CustomEvent("csg:new-conversation"));
       const input = document.getElementById("csg-shell-prompt");
       if (input) input.focus();
       notifyCore(SHELL_EVENTS.newConversation, "NewRun");
     });
   }
+  window.addEventListener("csg:new-conversation", () => {
+    const chatSlot = document.getElementById("csg-slot-chat");
+    if (chatSlot) {
+      chatSlot.classList.add("hidden");
+      chatSlot.innerHTML = "";
+    }
+  });
+  try {
+    const bootUrl = new URL(window.location.href);
+    if (bootUrl.searchParams.get("new") === "1") {
+      body.dataset.csgDestination = "NewRun";
+      const homeScroll = document.getElementById("home-scroll");
+      const chatSlot = document.getElementById("csg-slot-chat");
+      if (homeScroll) homeScroll.classList.remove("hidden");
+      if (chatSlot) {
+        chatSlot.classList.add("hidden");
+        chatSlot.innerHTML = "";
+      }
+    }
+  } catch (_) {}
 
   const tabstripNewTab = document.getElementById("tabstrip-new-tab");
   if (tabstripNewTab) {
@@ -6122,7 +6145,7 @@ function setupShellDropdownsAndProjects() {
     if (d.actionId) handleShellShortcutAction(d.actionId);
   });
 
-  document.addEventListener("keydown", (ev) => {
+  window.addEventListener("keydown", (ev) => {
     const k = String(ev.key || "");
     const kl = k.toLowerCase();
     const mod = ev.ctrlKey || ev.metaKey;

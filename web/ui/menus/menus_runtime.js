@@ -52,10 +52,27 @@ function ensureMenuStyles() {
   st.textContent = `
 .agy-overlay .agy-overlay-item {
   border-color: var(--border, rgba(255, 255, 255, 0.06));
+  font-weight: 350;
+  font-size: 13px;
+  line-height: 18.5714px;
 }
-.agy-overlay .agy-overlay-item:hover:not([aria-disabled="true"]) {
+.agy-overlay .agy-overlay-item:has(> svg:first-child),
+.agy-overlay .agy-overlay-item:has(> span:first-child > svg:first-child),
+.agy-overlay .agy-overlay-item:has(> div:first-child > span:first-child > svg:first-child) {
+  padding-left: 6px;
+}
+.agy-overlay .agy-overlay-item:hover:not([aria-disabled="true"]),
+.agy-overlay .agy-overlay-item[data-highlighted]:not([aria-disabled="true"]) {
   background-color: var(--secondary, rgba(255, 255, 255, 0.06));
   color: var(--foreground, #ffffff);
+}
+@media (pointer: coarse) {
+  .agy-overlay .agy-overlay-item {
+    min-height: 40px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    font-size: 16px;
+  }
 }
 .csg-menu-surface.agy-overlay {
   position: fixed;

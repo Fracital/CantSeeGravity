@@ -542,14 +542,14 @@ body[data-sidebar-collapsed="true"] #agy-sidebar {
 }
 
 body[data-aux-open="true"] #aux-side-panel-wrap {
-  width: min(420px, 34vw);
-  min-width: 280px;
+  width: min(420px, 34vw) !important;
+  min-width: 280px !important;
   border-left: 1px solid var(--border);
 }
 
 body[data-aux-open="true"] #aux-side-panel {
-  width: 100%;
-  min-width: 280px;
+  width: 100% !important;
+  min-width: 280px !important;
 }
 
 body[data-aux-open="true"][data-aux-maximized="true"] #aux-side-panel-wrap {

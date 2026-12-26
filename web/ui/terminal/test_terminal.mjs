@@ -261,4 +261,91 @@ const swGraph = swarmMod.renderSwarmPanelHtml({ data: sampleSwarm, activeTab: "g
 assert.ok(swGraph.includes("<svg"));
 assert.ok(swGraph.includes("coordinator"));
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok");
+/* 10. Verify Wave 45 non-destructive Swarm polling: async refresh, malformed response, search focus/node preservation, teardown */
+const makeMockHost = () => {
+  const boardList = { innerHTML: "" };
+  const filterInput = { value: "ui-terminal", selectionStart: 4, selectionEnd: 4, addEventListener() {} };
+  const tabPanel = { scrollTop: 142 };
+  const titleEl = { textContent: "", setAttribute() {} };
+  const tabBtns = ["overview", "board", "members", "graph"].map((id) => ({
+    textContent: id,
+    className: "",
+    getAttribute: (k) => (k === "data-swarm-tab" ? id : null),
+    setAttribute() {},
+    addEventListener() {}
+  }));
+  const bodyHost = {
+    innerHTML: "",
+    querySelector: (sel) => {
+      if (sel === '[data-swarm-board-list="true"]') return boardList;
+      if (sel === '[data-swarm-board-filter="true"]') return filterInput;
+      if (sel === "[data-swarm-tab-panel]") return tabPanel;
+      return null;
+    },
+    querySelectorAll: () => []
+  };
+  const host = {
+    isConnected: true,
+    innerHTML: "",
+    querySelector: (sel) => {
+      if (sel === '[data-swarm-body="true"]') return bodyHost;
+      if (sel === '[data-swarm-title="true"]') return titleEl;
+      if (sel === '[data-swarm-board-filter="true"]') return filterInput;
+      if (sel === '[data-swarm-board-list="true"]') return boardList;
+      return null;
+    },
+    querySelectorAll: (sel) => (sel === "[data-swarm-tab]" ? tabBtns : [])
+  };
+  return { host, bodyHost, boardList, filterInput, tabPanel, titleEl };
+};
+
+const mh = makeMockHost();
+let fetchCount = 0;
+let abortCount = 0;
+const mockFetch = async (_url, opts) => {
+  fetchCount++;
+  if (opts?.signal) {
+    opts.signal.addEventListener("abort", () => { abortCount++; });
+  }
+  if (fetchCount <= 2) {
+    return { ok: true, json: async () => ({ ...sampleSwarm, board_total: 2511, board: [{ seq: 2511, agent: "ui-terminal", time: "20:31", text: "Wave 45 live tick" }] }) };
+  }
+  if (fetchCount === 3) {
+    return { ok: false, status: 502, json: async () => ({ error: "bad gateway" }) };
+  }
+  return { ok: true, json: async () => "malformed-not-an-object" };
+};
+
+const swHandle = swarmMod.renderSwarmPanel(mh.host, "c83b9aa3-e36d-495d-989c-24b829f94229", {
+  initialData: sampleSwarm,
+  activeTab: "board",
+  fetchFn: mockFetch,
+  pollMs: 60_000
+});
+const inputBefore = mh.bodyHost.querySelector('[data-swarm-board-filter="true"]');
+const ok1 = await swHandle.refresh();
+assert.equal(ok1, true);
+assert.ok(abortCount >= 1, "Overlapping refresh must abort prior in-flight fetch");
+assert.strictEqual(mh.bodyHost.querySelector('[data-swarm-board-filter="true"]'), inputBefore, "Board search input DOM node must be preserved");
+assert.equal(mh.filterInput.value, "ui-terminal");
+assert.equal(mh.filterInput.selectionStart, 4);
+assert.equal(mh.tabPanel.scrollTop, 142);
+assert.ok(mh.boardList.innerHTML.includes("#2511"));
+
+/* Malformed / non-200 responses must NOT wipe valid state */
+const ok2 = await swHandle.refresh();
+assert.equal(ok2, false);
+assert.equal(swHandle.getState().hasData, true);
+assert.ok(mh.boardList.innerHTML.includes("#2511"));
+const ok3 = await swHandle.refresh();
+assert.equal(ok3, false);
+assert.equal(swHandle.getState().hasData, true);
+
+/* Unmounted host auto-teardown */
+mh.host.isConnected = false;
+const ok4 = await swHandle.refresh();
+assert.equal(ok4, false);
+assert.equal(swHandle.getState().destroyed, true);
+swHandle.destroy();
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok");

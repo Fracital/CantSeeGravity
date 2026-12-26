@@ -272,16 +272,20 @@ int main(void) {
 	assert(strstr(resp, "\"branches\":[") != NULL);
 
 	assert(http_req_local(port, "POST", "/api/conversations/revert", NULL, post_hdrs,
-	                      "{\"id\":\"wave40-test-conv\",\"turn_index\":3,\"included_messages\":[{\"kind\":\"agent_message\",\"title\":\"Message from web\",\"text\":\"keep me\"}]}",
+	                      "{\"id\":\"wave40-test-conv\",\"turn_index\":3,\"included_messages\":["
+	                      "{\"kind\":\"agent_message\",\"title\":\"Message from web\",\"text\":\"keep me\"},"
+	                      "{\"kind\":\"agent_message\",\"title\":\"Message from web\",\"text\":\"keep me\"}"
+	                      "]}",
 	                      resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "\"turn_index\":3") != NULL);
 	assert(strstr(resp, "\"included_messages\":[") != NULL);
 	assert(strstr(resp, "Message from web") != NULL);
-	assert(strstr(resp, "\"preserved_events\":[") != NULL);
+	assert(strstr(resp, "\"preserved_count\":1") != NULL);
+	assert(strstr(resp, "\"truncated\":false") != NULL);
 	assert(http_req_local(port, "POST", "/api/conversations/revert", NULL, post_hdrs,
 	                      "{\"id\":\"../bad\",\"turn_index\":3}", resp, sizeof(resp)) == 400);
 
-	/* 12. Wave 44 GET /api/swarm real files + traversal rejection */
+	/* 12. Wave 44/45 GET /api/swarm real files + traversal rejection + malformed/large board */
 	assert(http_get_local(port, "/api/swarm?id=c83b9aa3-e36d-495d-989c-24b829f94229&board_limit=5", snap_resp, sizeof(snap_resp)) == 200);
 	assert(strstr(snap_resp, "\"ok\":true") != NULL);
 	assert(strstr(snap_resp, "\"active\":true") != NULL);
@@ -291,6 +295,85 @@ int main(void) {
 	assert(strstr(snap_resp, "\"board_total\":") != NULL);
 	assert(strstr(snap_resp, "\"board\":[") != NULL);
 	assert(http_get_local(port, "/api/swarm?id=../../etc/passwd", resp, sizeof(resp)) == 400);
+
+	/* Wave 45 regression: malformed swarm files & >300KiB board.jsonl with partial lines */
+	const char *tmp_brain = "/tmp/csg_test_brain_w45";
+	const char *bad_cid = "11111111-2222-3333-4444-555555555555";
+	char pbuf[256];
+	mkdir(tmp_brain, 0700);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s", tmp_brain, bad_cid);
+	mkdir(pbuf, 0700);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated", tmp_brain, bad_cid);
+	mkdir(pbuf, 0700);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/swarm", tmp_brain, bad_cid);
+	mkdir(pbuf, 0700);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/swarm/swarm.json", tmp_brain, bad_cid);
+	FILE *wf = fopen(pbuf, "wb");
+	assert(wf != NULL);
+	fputs("{\"broken\": ", wf);
+	fclose(wf);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/swarm/plan.json", tmp_brain, bad_cid);
+	wf = fopen(pbuf, "wb");
+	assert(wf != NULL);
+	fputs("{\"goal\":{\"title\":\"Valid Plan\"}}", wf);
+	fclose(wf);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/swarm/members.json", tmp_brain, bad_cid);
+	wf = fopen(pbuf, "wb");
+	assert(wf != NULL);
+	fputs("not-json-at-all", wf);
+	fclose(wf);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/swarm/board.jsonl", tmp_brain, bad_cid);
+	wf = fopen(pbuf, "wb");
+	assert(wf != NULL);
+	for (int bi = 1; bi <= 2600; bi++) {
+		fprintf(wf, "{\"seq\":%d,\"agent\":\"w\",\"text\":\"padding_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}\n", bi);
+	}
+	fputs("{\"seq\":2601,\"agent\":\"w\",\"text\":\"truncated_line_without_close\n", wf);
+	fputs("{\"seq\":2602,\"agent\":\"w\",\"text\":\"final_valid_msg\"}\n", wf);
+	fclose(wf);
+
+	uint16_t port2 = pick_free_port();
+	char port2_str[16];
+	snprintf(port2_str, sizeof(port2_str), "%u", (unsigned)port2);
+	pid_t child2 = fork();
+	assert(child2 >= 0);
+	if (child2 == 0) {
+		setenv("CSG_BRAIN_ROOT", tmp_brain, 1);
+		int dn = open("/dev/null", O_WRONLY);
+		if (dn >= 0) {
+			dup2(dn, STDOUT_FILENO);
+			dup2(dn, STDERR_FILENO);
+			close(dn);
+		}
+		char *argv_d2[6] = {"csg_orch_daemon", "--bind", "127.0.0.1", "--port", port2_str, NULL};
+		_exit(csg_orch_daemon_main(5, argv_d2));
+	}
+	int ready2 = 0;
+	for (int i = 0; i < 40; i++) {
+		if (http_get_local(port2, "/health", resp, sizeof(resp)) == 200) { ready2 = 1; break; }
+		struct timespec ts = {0, 50000000};
+		nanosleep(&ts, NULL);
+	}
+	assert(ready2 == 1);
+	assert(http_get_local(port2, "/api/swarm?id=11111111-2222-3333-4444-555555555555&board_limit=5", snap_resp, sizeof(snap_resp)) == 200);
+	assert(strstr(snap_resp, "\"swarm\":{}") != NULL);
+	assert(strstr(snap_resp, "\"members\":{}") != NULL);
+	assert(strstr(snap_resp, "\"title\":\"Valid Plan\"") != NULL);
+	assert(strstr(snap_resp, "\"board_total\":2602") != NULL);
+	assert(strstr(snap_resp, "final_valid_msg") != NULL);
+	assert(strstr(snap_resp, "truncated_line_without_close") == NULL);
+
+	kill(child2, SIGTERM);
+	int st2 = 0;
+	waitpid(child2, &st2, 0);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/swarm/swarm.json", tmp_brain, bad_cid); unlink(pbuf);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/swarm/plan.json", tmp_brain, bad_cid); unlink(pbuf);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/swarm/members.json", tmp_brain, bad_cid); unlink(pbuf);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/swarm/board.jsonl", tmp_brain, bad_cid); unlink(pbuf);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/swarm", tmp_brain, bad_cid); rmdir(pbuf);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated", tmp_brain, bad_cid); rmdir(pbuf);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s", tmp_brain, bad_cid); rmdir(pbuf);
+	rmdir(tmp_brain);
 
 	assert(http_req_local(port, "POST", "/api/conversations/feedback", NULL, post_hdrs,
 	                      "{\"id\":\"wave40-test-conv\",\"turn_index\":2,\"rating\":\"up\"}", resp, sizeof(resp)) == 200);

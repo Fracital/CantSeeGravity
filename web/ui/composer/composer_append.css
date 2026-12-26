@@ -223,11 +223,14 @@ body {
   --composer-outer-bg: #12241c;
 }
 
-/* Filled red circular send button with white arrow; empty muted bg matches live Christmas ref color(srgb 0.461 0.202 0.182) */
+/* Filled red circular send button with white arrow; empty muted bg matches live Christmas ref color(srgb 0.461373 0.201569 0.182157) */
 #csg-composer-send-btn {
-  background-color: color-mix(in srgb, var(--accent, #e23a3a) 42%, var(--agy-theme-bg, #0c1f17));
+  background-color: color(srgb 0.461373 0.201569 0.182157);
   color: #ffffff;
   opacity: 1;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 350;
   border: 0;
   box-shadow: none !important;
   filter: none;

@@ -48,9 +48,24 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Verbatim Base UI context-menu-popup items: inherit Tailwind border-color token */
+/* Verbatim Base UI context-menu-popup items: inherit Tailwind border-color, pl-1.5, and coarse touch targets */
 .agy-overlay .agy-overlay-item {
   border-color: var(--border, rgba(255, 255, 255, 0.06));
+}
+
+.agy-overlay .agy-overlay-item:has(> svg:first-child),
+.agy-overlay .agy-overlay-item:has(> span:first-child > svg:first-child),
+.agy-overlay .agy-overlay-item:has(> div:first-child > span:first-child > svg:first-child) {
+  padding-left: 6px;
+}
+
+@media (pointer: coarse) {
+  .agy-overlay .agy-overlay-item {
+    min-height: 40px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    font-size: 16px;
+  }
 }
 
 /* Captured .agy-overlay / .surface-glass exact geometry, thickness & glass surface */
@@ -241,22 +256,6 @@ body {
   background: rgba(255, 255, 255, 0.08);
   color: rgb(188, 189, 198);
   flex-shrink: 0;
-}
-
-.csg-menu-surface .csg-menu-shortcut {
-  font-size: 11px;
-  color: rgb(135, 136, 143);
-  margin-left: auto;
-  flex-shrink: 0;
-}
-
-.csg-menu-surface .csg-menu-trailing {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  flex-shrink: 0;
-  color: rgb(135, 136, 143);
 }
 
 .csg-menu-surface .csg-menu-check {

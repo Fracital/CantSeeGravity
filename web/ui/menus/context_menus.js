@@ -759,6 +759,12 @@ function buildVerbatimMenuPopup(def, opts = {}) {
   const pinnedCount = def.id === "tabstrip_context_menu" ? getPinnedTabCount() : 0;
   const moveFirstEnabled = def.id === "tabstrip_context_menu" ? getMoveActiveFirstOnType() : false;
   const focusableItems = [];
+  const setHighlighted = (targetRow) => {
+    for (const el of focusableItems) {
+      if (el === targetRow) el.setAttribute("data-highlighted", "");
+      else el.removeAttribute("data-highlighted");
+    }
+  };
 
   for (const item of def.items || []) {
     if (item.kind === "separator") {
@@ -947,15 +953,41 @@ function buildVerbatimMenuPopup(def, opts = {}) {
         row.setAttribute("aria-expanded", "true");
       };
 
-      row.addEventListener("pointerenter", openThisSubmenu);
+      row.addEventListener("pointerenter", () => {
+        setHighlighted(row);
+        openThisSubmenu();
+      });
       row.addEventListener("click", (ev) => {
         ev.stopPropagation();
+        setHighlighted(row);
         openThisSubmenu();
+      });
+      row.addEventListener("keydown", (ev) => {
+        if (ev.key === "ArrowRight") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          setHighlighted(row);
+          openThisSubmenu();
+          const firstSub = subPopup.querySelector("[role='menuitem']:not([aria-disabled='true'])");
+          if (firstSub) firstSub.focus({ preventScroll: true });
+        }
+      });
+      subPopup.addEventListener("keydown", (ev) => {
+        if (ev.key === "ArrowLeft") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          closeAllSubmenus();
+          row.focus({ preventScroll: true });
+          setHighlighted(row);
+        }
       });
     } else {
       row.addEventListener("pointerenter", () => {
         closeAllSubmenus();
-        if (!item.disabled) row.focus({ preventScroll: true });
+        if (!item.disabled) {
+          setHighlighted(row);
+          row.focus({ preventScroll: true });
+        }
       });
       row.addEventListener("click", (ev) => {
         ev.stopPropagation();
@@ -980,10 +1012,14 @@ function buildVerbatimMenuPopup(def, opts = {}) {
     const cur = enabled.indexOf(document.activeElement);
     if (ev.key === "ArrowDown") {
       ev.preventDefault();
-      enabled[(cur + 1) % enabled.length].focus({ preventScroll: true });
+      const next = enabled[(cur + 1) % enabled.length];
+      setHighlighted(next);
+      next.focus({ preventScroll: true });
     } else if (ev.key === "ArrowUp") {
       ev.preventDefault();
-      enabled[(cur - 1 + enabled.length) % enabled.length].focus({ preventScroll: true });
+      const prev = enabled[(cur - 1 + enabled.length) % enabled.length];
+      setHighlighted(prev);
+      prev.focus({ preventScroll: true });
     } else if (ev.key === "Enter" || ev.key === " ") {
       if (cur >= 0) {
         ev.preventDefault();

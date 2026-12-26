@@ -3495,8 +3495,29 @@ export class CsgChatBarSwitchersController {
     }
   }
 
+  _injectParityStyles() {
+    if (typeof document === "undefined" || document.querySelector("style[data-csg-composer-parity]")) return;
+    if (!document.getElementById("agent-input-box")) return;
+    const t = PERM_TESTID_ATTR;
+    const st = document.createElement("style");
+    st.dataset.csgComposerParity = "1";
+    st.textContent = [
+      `#agent-input-box, #agent-input-box [${t}="input-box-bottom-toolbar"], #agent-input-box [${t}="model-selector-trigger"], #agent-input-box [${t}="model-selector-trigger-label"], #agent-input-box [${t}="permissions-selector-trigger"], [${t}="holiday-snow-overlay"], [${t}="holiday-frost-overlay"], [${t}="holiday-snow-ridge-hit"] { font-weight: 350; }`,
+      `#agent-input-box [${t}="add-context-button"] { background-color: transparent !important; color: var(--foreground, rgb(251, 243, 228)); font-size: 14px; line-height: 20px; font-weight: 350; }`,
+      `#agent-input-box [${t}="add-context-button"]:hover { background-color: var(--secondary, rgba(255, 255, 255, 0.08)) !important; }`,
+      `#agent-input-box [${t}="send-button"] { font-size: 14px; line-height: 20px; font-weight: 350; }`,
+      `#agent-input-box [${t}="send-button"][data-empty="1"], #agent-input-box [${t}="send-button"]:disabled { background-color: color(srgb 0.461373 0.201569 0.182157) !important; opacity: 1; }`,
+      `[${t}="project-selector-trigger"] { font-size: 14px; line-height: 20px; }`,
+      `button[${t}="holiday-frost-dismiss-button"] > svg { color: var(--muted-foreground, rgb(203, 201, 187)); width: 12px; height: 12px; font-size: 14px; line-height: 20px; font-weight: 350; }`,
+      `button[${t}="holiday-hat-close-button"] { font-weight: 450; }`,
+      `button[${t}="holiday-hat-close-button"] > svg { color: var(--muted-foreground, rgb(203, 201, 187)); width: 14px; height: 14px; font-size: 14px; line-height: 20px; font-weight: 450; }`
+    ].join("\n");
+    document.head.appendChild(st);
+  }
+
   attach() {
     if (typeof document === "undefined") return this;
+    this._injectParityStyles();
     try {
       const savedProj = window.localStorage?.getItem(SWITCHER_PROJECT_KEY);
       if (savedProj) this.setProject(savedProj, { persist: false, notify: false });
