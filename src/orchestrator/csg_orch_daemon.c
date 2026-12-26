@@ -3807,7 +3807,7 @@ static bool http_local_proxy_req(
 		sent += (size_t)w;
 	}
 
-	char raw_resp[262144];
+	static _Thread_local char raw_resp[262144];
 	size_t total = 0u;
 	while (total + 1u < sizeof(raw_resp)) {
 		ssize_t r = recv(fd, raw_resp + total, sizeof(raw_resp) - 1u - total, 0);
@@ -4003,7 +4003,7 @@ static uint64_t now_mono_ms(void) {
 	return (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)(ts.tv_nsec / 1000000L);
 }
 
-static void usage_proxy_lkg_sync(
+static bool usage_proxy_lkg_sync(
 	usage_proxy_lkg_t *slot,
 	bool *live_io,
 	char *buf,
@@ -4011,9 +4011,11 @@ static void usage_proxy_lkg_sync(
 	size_t *len_io,
 	uint64_t now_ms
 ) {
-	if (!slot || !live_io || !buf || cap == 0u || !len_io) return;
+	if (!slot || !live_io || !buf || cap == 0u || !len_io) return false;
+	bool used_lkg = false;
+	bool looks_json = (*live_io && *len_io > 0u && (buf[0] == '{' || buf[0] == '['));
 	pthread_mutex_lock(&g_usage_swr_mu);
-	if (*live_io && *len_io > 0u) {
+	if (looks_json) {
 		size_t cp = *len_io < (sizeof(slot->buf) - 1u) ? *len_io : (sizeof(slot->buf) - 1u);
 		memcpy(slot->buf, buf, cp);
 		slot->buf[cp] = '\0';
@@ -4021,15 +4023,20 @@ static void usage_proxy_lkg_sync(
 		if (now_ms >= slot->mono_ms) {
 			slot->mono_ms = now_ms;
 		}
-	} else if (slot->len > 0u && now_ms >= slot->mono_ms &&
-	           (now_ms - slot->mono_ms) <= CSG_USAGE_LKG_TTL_MS) {
-		size_t cp = slot->len < (cap - 1u) ? slot->len : (cap - 1u);
-		memcpy(buf, slot->buf, cp);
-		buf[cp] = '\0';
-		*len_io = cp;
-		*live_io = true;
+	} else {
+		*live_io = false;
+		if (slot->len > 0u && now_ms >= slot->mono_ms &&
+		    (now_ms - slot->mono_ms) <= CSG_USAGE_LKG_TTL_MS) {
+			size_t cp = slot->len < (cap - 1u) ? slot->len : (cap - 1u);
+			memcpy(buf, slot->buf, cp);
+			buf[cp] = '\0';
+			*len_io = cp;
+			*live_io = true;
+			used_lkg = true;
+		}
 	}
 	pthread_mutex_unlock(&g_usage_swr_mu);
+	return used_lkg;
 }
 
 static size_t render_usage_json_uncached(char *out, size_t cap) {
@@ -4061,9 +4068,9 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 		if (pv > 0 && pv <= 65535) proxy_port = (uint16_t)pv;
 	}
 
-	char qsum_buf[65536];
-	char pstate_buf[196608];
-	char persona_buf[196608];
+	static _Thread_local char qsum_buf[65536];
+	static _Thread_local char pstate_buf[196608];
+	static _Thread_local char persona_buf[196608];
 	size_t qsum_len = 0u, pstate_len = 0u, persona_len = 0u;
 	bool live_ag = http_local_proxy_req(proxy_port, "POST", "/v1internal:retrieveUserQuotaSummary", "{}",
 	                                    qsum_buf, sizeof(qsum_buf), &qsum_len);
@@ -4073,9 +4080,16 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 	                                      persona_buf, sizeof(persona_buf), &persona_len);
 
 	uint64_t lkg_now_ms = now_mono_ms();
-	usage_proxy_lkg_sync(&g_usage_lkg_qsum, &live_ag, qsum_buf, sizeof(qsum_buf), &qsum_len, lkg_now_ms);
-	usage_proxy_lkg_sync(&g_usage_lkg_pstate, &live_prov, pstate_buf, sizeof(pstate_buf), &pstate_len, lkg_now_ms);
-	usage_proxy_lkg_sync(&g_usage_lkg_persona, &live_pers, persona_buf, sizeof(persona_buf), &persona_len, lkg_now_ms);
+	bool used_lkg = false;
+	if (usage_proxy_lkg_sync(&g_usage_lkg_qsum, &live_ag, qsum_buf, sizeof(qsum_buf), &qsum_len, lkg_now_ms)) {
+		used_lkg = true;
+	}
+	if (usage_proxy_lkg_sync(&g_usage_lkg_pstate, &live_prov, pstate_buf, sizeof(pstate_buf), &pstate_len, lkg_now_ms)) {
+		used_lkg = true;
+	}
+	if (usage_proxy_lkg_sync(&g_usage_lkg_persona, &live_pers, persona_buf, sizeof(persona_buf), &persona_len, lkg_now_ms)) {
+		used_lkg = true;
+	}
 
 	ag_usage_acct_t ag_accts[16];
 	int ag_count = 0;
@@ -4192,13 +4206,14 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 
 	char epacct[160];
 	json_escape_into(primary_acct, epacct, sizeof(epacct));
+	const char *usage_src = used_lkg ? "lkg_cache" : (live_ag ? "live_proxy" : "unavailable");
 	int n = snprintf(
 		out + pos, cap - pos,
-		"{\"ok\":true,\"source\":\"%s\",\"fetched_at_epoch\":%llu,"
+		"{\"ok\":true,\"source\":\"%s\",\"stale\":%s,\"fetched_at_epoch\":%llu,"
 		"\"account\":\"%s\",\"plan\":\"Ultra\","
 		"\"conversations_total\":%d,\"conversations_running\":%d,\"steps_total\":%d,"
 		"\"antigravity\":[",
-		live_ag ? "live_proxy" : "unavailable",
+		usage_src, used_lkg ? "true" : "false",
 		(unsigned long long)now_s, epacct,
 		total_convs, running_convs, total_steps
 	);
