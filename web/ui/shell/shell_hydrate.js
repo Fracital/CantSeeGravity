@@ -1933,16 +1933,38 @@ function setupShellDropdownsAndProjects() {
     const d = ev?.detail || {};
     const cid = String(d.conversationId || d.id || activeConversationId || "").trim();
     const turnIndex = Number.isFinite(Number(d.turnIndex)) ? Number(d.turnIndex) : -1;
+    /* Wave 44: collect inter-agent ("Message from ..."), subscribed/status ("Edge Uptime"), and posted messages
+       attached to or following the rewound turn so rewind preserves them in included_messages */
+    const includedMessages = [];
+    const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
+    if (thread) {
+      for (const child of Array.from(thread.children)) {
+        if (!child || child.nodeType !== 1) continue;
+        const stepIdx = Number(child.dataset?.stepIndex ?? -1);
+        if (turnIndex >= 0 && stepIdx >= 0 && stepIdx < turnIndex) continue;
+        if (child.getAttribute("data-csg-status-row") === "1") {
+          includedMessages.push({
+            step_index: stepIdx,
+            kind: child.getAttribute("data-csg-status-kind") || "status",
+            title: child.getAttribute("data-csg-status-title") || "",
+            body: child.getAttribute("data-csg-status-body") || ""
+          });
+        }
+      }
+    }
     if (cid) {
       fetch(`${ENV_API_BASE}/api/conversations/revert`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: cid, turn_index: turnIndex }),
+        body: JSON.stringify({ id: cid, turn_index: turnIndex, included_messages: includedMessages }),
       }).catch(() => null);
     }
     if (typeof window.csgToast === "function") {
-      try { window.csgToast({ message: "Turn revert requested" }); } catch (_) {}
+      try {
+        const suffix = includedMessages.length > 0 ? ` (${includedMessages.length} preserved)` : "";
+        window.csgToast({ message: `Turn revert requested${suffix}` });
+      } catch (_) {}
     }
   });
 
@@ -2646,36 +2668,35 @@ function setupShellDropdownsAndProjects() {
     return uploaded;
   };
 
-  /* Wire sidecar://swarm/swarm_board/ to right aux panel Overview / Swarms (#1650 item 3) */
+  /* Wire sidecar://swarm/swarm_board/ to real Antigravity Swarm UI tab (#2497 item 2) */
   window.addEventListener("csg:open-sidecar", (ev) => {
     const uri = String(ev?.detail?.uri || ev?.detail || "");
-    document.body.dataset.auxOpen = "true";
-    const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
-    if (auxToggleBtn) auxToggleBtn.setAttribute("aria-expanded", "true");
-    const overviewBtn = document.querySelector('#side-panel-tab-strip-scroller button[data-aux-tab="Overview"]');
-    if (overviewBtn) overviewBtn.click();
-    const auxSlot = document.getElementById("csg-slot-aux");
-    if (auxSlot && (!uri || uri.includes("swarm"))) {
-      auxSlot.innerHTML = `<div style="padding:12px;font-size:12px;color:var(--muted-foreground,#87888f);">Loading Swarm Board...</div>`;
-      fetch(`${ENV_API_BASE}/api/swarms`, { credentials: "include" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          const list = Array.isArray(data?.swarms) ? data.swarms : (Array.isArray(data) ? data : []);
-          const rows = list.length
-            ? list
-                .map(
-                  (s) =>
-                    `<div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);display:flex;flex-direction:column;gap:2px;">` +
-                    `<span style="font-size:13px;font-weight:500;color:var(--foreground,#fbf3e4);">${escapeChatHtml(s.title || s.name || s.id || "Swarm")}</span>` +
-                    `<span style="font-size:11px;color:var(--muted-foreground,#87888f);">${escapeChatHtml(s.status || s.state || "active")}</span></div>`
-                )
-                .join("")
-            : `<div style="font-size:12px;color:var(--muted-foreground,#87888f);">No active swarms reported by /api/swarms.</div>`;
-          auxSlot.innerHTML = `<div style="padding:12px;display:flex;flex-direction:column;gap:8px;"><div style="font-size:12px;font-weight:500;color:var(--foreground,#fbf3e4);">Overview / Swarms</div>${rows}</div>`;
-        })
-        .catch(() => {
-          auxSlot.innerHTML = `<div style="padding:12px;font-size:12px;color:var(--muted-foreground,#87888f);">Overview / Swarms ready.</div>`;
-        });
+    if (!uri || uri.includes("swarm")) {
+      if (typeof openAuxTabByKind === "function") {
+        openAuxTabByKind("Swarm", "Swarm");
+        return;
+      }
+      document.body.dataset.auxOpen = "true";
+      const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
+      if (auxToggleBtn) auxToggleBtn.setAttribute("aria-expanded", "true");
+      const auxSlotEl = document.getElementById("csg-slot-aux");
+      if (auxSlotEl) {
+        const cid = activeConversationId || getInitialConversationId() || "";
+        if (typeof window.csgRenderSwarmPanel === "function") {
+          window.csgRenderSwarmPanel(auxSlotEl, cid);
+        } else {
+          import("/ui/terminal/swarm_panel.js")
+            .then((mod) => {
+              const fn = window.csgRenderSwarmPanel || mod?.renderSwarmPanel || mod?.csgRenderSwarmPanel;
+              if (typeof fn === "function") fn(auxSlotEl, cid);
+            })
+            .catch(() => {});
+        }
+      }
+      return;
+    }
+    if (typeof openAuxTabByKind === "function") {
+      openAuxTabByKind("Overview", "Overview");
     }
   });
 
@@ -5617,6 +5638,24 @@ function setupShellDropdownsAndProjects() {
           `<iframe src="/ui/terminal/index.html" title="Integrated Terminal" class="w-full h-full border-0 flex-1 min-h-0"></iframe></div>`;
         return;
       }
+      if (tab.kind === "Swarm") {
+        activeAuxTabId = tab.id;
+        renderAuxTabStrip();
+        auxSlot.innerHTML = `<div class="flex flex-col h-full w-full overflow-hidden" data-csg-swarm-host="1"></div>`;
+        const swarmHost = auxSlot.firstElementChild;
+        const cid = activeConversationId || getInitialConversationId() || "";
+        if (typeof window.csgRenderSwarmPanel === "function") {
+          window.csgRenderSwarmPanel(swarmHost, cid);
+        } else {
+          import("/ui/terminal/swarm_panel.js")
+            .then((mod) => {
+              const fn = window.csgRenderSwarmPanel || mod?.renderSwarmPanel || mod?.csgRenderSwarmPanel;
+              if (typeof fn === "function") fn(swarmHost, cid);
+            })
+            .catch(() => {});
+        }
+        return;
+      }
       if (tab.kind === "Files") return renderAuxFilesBrowser(tab);
       if (tab.kind === "Review") return renderAuxReviewTab(tab);
       if (tab.kind === "Subagents" || tab.kind === "Tasks") return renderAuxListTab(tab);
@@ -5885,9 +5924,17 @@ function setupShellDropdownsAndProjects() {
         (document.getElementById("toggle-left-sidebar") || document.getElementById("sidebar-toggle"))?.click();
         return true;
       case "toggleAuxSidebar":
-      case "toggleSidePanel":
-        document.getElementById("toggle-aux-sidebar")?.click();
+      case "toggleSidePanel": {
+        const now = Date.now();
+        if (now - (handleShellShortcutAction._lastAuxToggleMs || 0) < 80) return true;
+        handleShellShortcutAction._lastAuxToggleMs = now;
+        const nextOpen = document.body.dataset.auxOpen !== "true";
+        document.body.dataset.auxOpen = nextOpen ? "true" : "false";
+        const auxBtn = document.getElementById("toggle-aux-sidebar");
+        if (auxBtn) auxBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+        notifyCore(SHELL_EVENTS.toggleAuxPanel, document.body.dataset.auxOpen);
         return true;
+      }
       case "maximizeAuxSidebar":
       case "toggleMaximizeSidePanel":
         document.body.dataset.auxMaximized = document.body.dataset.auxMaximized === "true" ? "false" : "true";
@@ -6091,13 +6138,13 @@ function setupShellDropdownsAndProjects() {
     }
     if (!mod) return;
 
-    if (ev.altKey && !ev.shiftKey && kl === "b") { ev.preventDefault(); handleShellShortcutAction("toggleAuxSidebar"); return; }
+    if (ev.altKey && !ev.shiftKey && kl === "b") { ev.preventDefault(); ev.stopImmediatePropagation(); handleShellShortcutAction("toggleAuxSidebar"); return; }
     if (ev.altKey && !ev.shiftKey && kl === "o") { ev.preventDefault(); handleShellShortcutAction("toggleOverview"); return; }
     if (ev.altKey) return;
 
     if (ev.shiftKey) {
       if (kl === "t") { if (handleShellShortcutAction("reopenClosedTab")) ev.preventDefault(); return; }
-      if (kl === "b") { ev.preventDefault(); handleShellShortcutAction("toggleAuxSidebar"); return; }
+      if (kl === "b") { ev.preventDefault(); ev.stopImmediatePropagation(); handleShellShortcutAction("toggleAuxSidebar"); return; }
       if (kl === "m") { ev.preventDefault(); handleShellShortcutAction("maximizeAuxSidebar"); return; }
       if (kl === "d") { ev.preventDefault(); handleShellShortcutAction("openReview"); return; }
       if (kl === "l") { ev.preventDefault(); handleShellShortcutAction("openNewConversation"); return; }

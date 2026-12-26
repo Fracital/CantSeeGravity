@@ -61,7 +61,7 @@ export function renderStickerHtml(index) {
     : `this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'`;
   return (
     `<span class="csg-sticker-card" data-sticker-index="${n}">` +
-    `<img class="csg-sticker-img" src="${gifSrc}" alt="Sticker ${n}" loading="lazy" ` +
+    `<img class="csg-sticker-img" src="${gifSrc}" alt="Sticker ${n}" decoding="async" ` +
     `onerror="${onError}">` +
     `<span class="csg-sticker-pill" style="display:none"><span class="csg-sticker-gif-tag">GIF</span><span>Sticker ${n}</span></span>` +
     `</span>`
@@ -2605,7 +2605,7 @@ function classifyToolCallCategory(tc) {
 export function groupToolCallsForSummary(toolCalls) {
   const list = Array.isArray(toolCalls) ? toolCalls : [];
   if (list.length === 0) return [];
-  /* Group consecutive tool calls into verbatim Antigravity nested collapsible summaries */
+  /* Group consecutive tool calls into verbatim Antigravity nested collapsible summaries with accurate counts */
   const groups = [];
   for (const tc of list) {
     const cat = classifyToolCallCategory(tc);
@@ -2618,39 +2618,66 @@ export function groupToolCallsForSummary(toolCalls) {
       groups.push({ bucket, cats: new Set([cat]), items: [tc] });
     }
   }
-  return groups.map((g) => {
+  return groups.map((g, idx) => {
     const n = g.items.length;
     let label = "";
     if (g.bucket === "explore_cmd") {
-      const hasExplore = g.cats.has("explore");
-      const hasCmd = g.cats.has("command");
-      if (hasExplore && hasCmd) {
-        label = "Explored files, ran commands";
-      } else if (hasCmd) {
-        label = n === 1 ? "Ran 1 command" : `Ran ${n} commands`;
-      } else {
-        label = n === 1 ? "Explored 1 file" : `Explored ${n} files`;
+      let exploreFiles = 0;
+      let searches = 0;
+      let cmds = 0;
+      const seenPaths = new Set();
+      for (const item of g.items) {
+        const c = classifyToolCallCategory(item);
+        if (c === "command") {
+          cmds++;
+        } else {
+          const nm = String((typeof item === "string" ? item : (item?.name || item?.tool)) || "").toLowerCase();
+          const args = (item && typeof item === "object" && (item.args || item.arguments || item.input)) || {};
+          const p = (item && typeof item === "object" && item.path) || args.Path || args.path || args.TargetFile || args.AbsolutePath || "";
+          if (nm.includes("grep") || nm.includes("search") || nm.includes("find")) {
+            searches++;
+          } else {
+            if (p) seenPaths.add(String(p));
+            exploreFiles++;
+          }
+        }
       }
+      const uniqueFiles = seenPaths.size > 0 ? seenPaths.size : exploreFiles;
+      const parts = [];
+      if (uniqueFiles > 0) parts.push(uniqueFiles === 1 ? "Explored 1 file" : `Explored ${uniqueFiles} files`);
+      if (searches > 0) parts.push(searches === 1 ? (parts.length ? "1 search" : "Searched 1 query") : (parts.length ? `${searches} searches` : `Searched ${searches} queries`));
+      if (cmds > 0) parts.push(cmds === 1 ? (parts.length ? "ran 1 command" : "Ran 1 command") : (parts.length ? `ran ${cmds} commands` : `Ran ${cmds} commands`));
+      label = parts.length > 0 ? parts.join(", ") : `Explored ${n} steps`;
     } else if (g.bucket === "edit") {
-      label = n === 1 ? "Edited 1 file" : `Edited ${n} files`;
+      const seenEditPaths = new Set();
+      for (const item of g.items) {
+        const args = (item && typeof item === "object" && (item.args || item.arguments || item.input)) || {};
+        const p = (item && typeof item === "object" && item.path) || args.Path || args.path || args.TargetFile || "";
+        if (p) seenEditPaths.add(String(p));
+      }
+      const cnt = seenEditPaths.size > 0 ? seenEditPaths.size : n;
+      label = cnt === 1 ? "Edited 1 file" : `Edited ${cnt} files`;
     } else if (g.bucket === "swarm") {
-      label = n === 1 ? "Swarm action" : `Swarm actions (${n})`;
+      label = n === 1 ? formatStepRowPresentation(g.items[0]).label : `Swarm actions (${n})`;
     } else {
       label = n === 1 ? formatStepRowPresentation(g.items[0]).label : `Tool actions (${n})`;
     }
-    return { label, items: g.items };
+    return { label, items: g.items, groupIndex: idx };
   });
 }
 
-function buildNestedToolGroupRow(group) {
-  /* Verbatim parity/dom/live_rip/chat_thread.html tool-group-collapsible */
+function buildNestedToolGroupRow(group, parentStateKey = "") {
+  /* Verbatim parity/dom/live_rip/chat_thread.html tool-group-collapsible with preserved expansion state */
+  const subKey = `${parentStateKey}:grp:${group.groupIndex ?? 0}:${group.label}`;
+  const initialOpen = expandedWorkedForKeys.has(subKey);
+
   const wrap = document.createElement("div");
   wrap.className = "relative";
 
   const btn = document.createElement("button");
   btn.type = "button";
   btn.setAttribute("aria-label", group.label);
-  btn.setAttribute("aria-expanded", "false");
+  btn.setAttribute("aria-expanded", initialOpen ? "true" : "false");
   btn.setAttribute("data-test" + "id", "tool-group-collapsible");
   btn.className = "group flex items-center gap-1 text-left text-sm px-2 min-h-7 py-0.5 rounded-lg tabular-nums select-none cursor-pointer w-full text-foreground hover:bg-muted transition-[opacity,background-color] bg-transparent border-0";
 
@@ -2663,13 +2690,16 @@ function buildNestedToolGroupRow(group) {
   chevWrap.className = "inline-flex shrink-0 items-center";
   chevWrap.innerHTML = ICON_WORKED_FOR_CHEVRON_SVG;
   const chevSvg = chevWrap.firstElementChild;
-  if (chevSvg) chevSvg.style.transform = "rotate(0deg)";
+  if (chevSvg) {
+    chevSvg.style.transform = initialOpen ? "rotate(90deg)" : "rotate(0deg)";
+    if (initialOpen) chevSvg.classList.add("rotate-90", "text-secondary-foreground");
+  }
   btn.appendChild(chevWrap);
   wrap.appendChild(btn);
 
   const subPanel = document.createElement("div");
   subPanel.className = "flex flex-col gap-0.5 pl-4 py-0.5";
-  subPanel.style.display = "none";
+  subPanel.style.display = initialOpen ? "flex" : "none";
 
   for (const tc of group.items) {
     const pres = formatStepRowPresentation(tc);
@@ -2728,6 +2758,8 @@ function buildNestedToolGroupRow(group) {
       chevSvg.classList.toggle("text-secondary-foreground", isOpen);
       chevSvg.style.transform = isOpen ? "rotate(90deg)" : "rotate(0deg)";
     }
+    if (isOpen) recordExpandedWorkedForKey(subKey);
+    else expandedWorkedForKeys.delete(subKey);
   });
 
   wrap.appendChild(subPanel);
@@ -2790,7 +2822,7 @@ function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKe
     hasDetails = true;
     const groups = groupToolCallsForSummary(toolCalls);
     for (const grp of groups) {
-      stepRows.appendChild(buildNestedToolGroupRow(grp));
+      stepRows.appendChild(buildNestedToolGroupRow(grp, key));
     }
   }
 
@@ -2904,7 +2936,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const hasTools = turn.tool_calls && turn.tool_calls.length > 0;
   const hasThinking = Boolean(turn.thinking && turn.thinking.trim());
   const hasStatusTitle = Boolean(turn.title && turn.title.trim()) &&
-    (turn.kind === "status" || turn.kind === "scheduled" || turn.kind === "automation" || turn.kind === "system" || !trimmedText);
+    (turn.kind === "status" || turn.kind === "agent_message" || turn.kind === "scheduled" || turn.kind === "automation" || turn.kind === "system" || !trimmedText);
   const compactedIndices = Array.isArray(opts.compactedAtStepIndices) ? opts.compactedAtStepIndices : null;
   const isCompactedStep = Boolean(
     turn.compacted ||
@@ -3068,12 +3100,15 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     ? turn.duration_seconds
     : (typeof turn.thinking_seconds === "number" && turn.thinking_seconds > 0 ? turn.thinking_seconds : 0);
 
-  /* Wave 42b: render Edge Uptime / scheduled / automation / system collapsible status rows verbatim */
-  if (hasStatusTitle && !trimmedText && !turn.error && !hasAttachments) {
-    const statusBody = [turn.body, turn.thinking].filter((s) => s && s.trim()).join("\n\n");
-    const stateKey = `${convPrefix}${turn.step_index}:status`;
+  /* Wave 42b + Wave 44: render Edge Uptime, Message from <sender>, and scheduled/system collapsible rows verbatim */
+  if (hasStatusTitle && (!trimmedText || turn.kind === "agent_message") && !turn.error && !hasAttachments) {
+    const statusBody = [turn.body, trimmedText, turn.thinking].filter((s) => s && s.trim()).join("\n\n");
+    const stateKey = `${convPrefix}${turn.step_index}:${turn.kind || "status"}`;
     stepList.appendChild(buildWorkedForCollapsible(turn.title.trim(), statusBody, hasTools ? turn.tool_calls : [], stateKey));
     turnOuter.setAttribute("data-csg-status-row", "1");
+    turnOuter.setAttribute("data-csg-status-kind", turn.kind || "status");
+    turnOuter.setAttribute("data-csg-status-title", turn.title.trim());
+    turnOuter.setAttribute("data-csg-status-body", statusBody.slice(0, 500));
     turnOuter.appendChild(row);
     return turnOuter;
   }
