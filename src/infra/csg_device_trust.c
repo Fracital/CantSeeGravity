@@ -1,9 +1,50 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include "infra/csg_device_trust.h"
 
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
+#if defined(__linux__)
+#include <sys/random.h>
+#endif
+
+static bool os_csprng_bytes(uint8_t *buf, size_t len) {
+    if (!buf || len == 0u) return false;
+    size_t got = 0u;
+#if defined(__linux__)
+    while (got < len) {
+        ssize_t n = getrandom(buf + got, len - got, 0);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        got += (size_t)n;
+    }
+    if (got == len) return true;
+#endif
+    int fd = open("/dev/urandom", O_RDONLY);
+    if (fd < 0) return false;
+    while (got < len) {
+        ssize_t n = read(fd, buf + got, len - got);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            close(fd);
+            return false;
+        }
+        if (n == 0) {
+            close(fd);
+            return false;
+        }
+        got += (size_t)n;
+    }
+    close(fd);
+    return true;
+}
 
 static void tcopy(char *dst, size_t cap, const char *src) {
     if (!dst || cap == 0) return;
@@ -148,15 +189,23 @@ bool csg_trust_approve_device(csg_device_trust_store_t *store,
     if (!d || d->state == CSG_DEVICE_STATE_REVOKED) return false;
 
     uint64_t ttl = ttl_sec > 0 ? ttl_sec : CSG_TRUST_DEFAULT_TTL_SEC;
-    uint64_t n = store->challenge_nonce++;
-    char seed[160];
-    snprintf(seed, sizeof(seed), "%s|%s|%llu|%llu",
-             d->device_id, d->pubkey_hex,
-             (unsigned long long)now_sec, (unsigned long long)n);
+    store->challenge_nonce++;
 
+    /* Generate 32 bytes (256 bits) of OS CSPRNG entropy; fail closed if RNG unavailable. */
+    uint8_t rnd[32];
+    if (!os_csprng_bytes(rnd, sizeof(rnd))) {
+        return false;
+    }
+    static const char k_hex[] = "0123456789abcdef";
     char raw_tok[CSG_TRUST_TOKEN_HASH_LEN];
-    hash_token_hex(store->host, seed, raw_tok);
+    for (size_t i = 0; i < sizeof(rnd); ++i) {
+        raw_tok[i * 2u] = k_hex[(rnd[i] >> 4u) & 0x0fu];
+        raw_tok[i * 2u + 1u] = k_hex[rnd[i] & 0x0fu];
+    }
+    raw_tok[64] = '\0';
+    memset(rnd, 0, sizeof(rnd));
     snprintf(out_cookie_token, out_token_cap, "csgdt_%s", raw_tok);
+    memset(raw_tok, 0, sizeof(raw_tok));
 
     /* Store ONLY the salted hash, never the raw bearer/cookie token */
     hash_token_hex(d->device_id, out_cookie_token, d->token_hash);

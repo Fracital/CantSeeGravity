@@ -20,6 +20,9 @@ const SHELL_EVENTS = {
   sshSwitchToThisComputer: 1011,
 };
 
+/* Module-scoped aux tab switcher shared by hydrateShell() and setupShellDropdownsAndProjects() (#2304 item 1) */
+let openAuxTabByKind = null;
+
 function notifyCore(eventId, detail = "") {
   const rt = window.csgRuntime;
   if (rt && typeof rt.dispatchEvent === "function") {
@@ -4225,43 +4228,55 @@ function setupShellDropdownsAndProjects() {
       ? "agy-pill inline-flex items-center justify-center h-full px-2.5 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary bg-secondary text-link active"
       : "agy-pill inline-flex items-center justify-center h-full px-2.5 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary text-link opacity-75 hover:opacity-100";
 
-    host.innerHTML =
-      `<div class="flex-1 overflow-y-auto min-h-0 [scrollbar-gutter:stable]">` +
-      `<div class="sticky top-0 z-20 bg-background"><div class="w-full max-w-4xl mx-auto px-4 sm:px-8 pt-8 pb-4 flex flex-col gap-4">` +
-      `<div class="flex flex-wrap items-center justify-between gap-2 sm:gap-4">` +
-      `<h1 class="text-xl font-medium text-foreground select-none sm:px-3 m-0">Plugins</h1>` +
-      `<div class="flex items-center gap-2.5"><div class="contents"><nav aria-label="Plugins views" class="agy-pill inline-flex items-center h-8 rounded-lg border border-border bg-secondary/20 p-0.5 gap-0.5 select-none" data-testid="plugins-tabs">` +
-      `<a data-testid="plugins-tab-browse" class="${browseCls}" style="color:var(--agy-theme-link,#d8716c);" href="#plugins">Marketplace</a>` +
-      `<a data-testid="plugins-tab-installed" class="${installedCls}" style="color:var(--agy-theme-link,#d8716c);" href="#plugins-installed">Installed</a>` +
-      `</nav></div></div></div>` +
-      `<div class="contents"><div class="flex items-center gap-2"><div class="min-w-0 flex-1"><div class="flex items-center">` +
-      `<div class="agy-field focus-within-ring relative flex items-center h-8 grow rounded-lg bg-muted border border-border transition-colors">` +
-      `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="absolute left-2 text-muted-foreground"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"/></svg>` +
-      `<input type="text" placeholder="Search plugins..." data-testid="customizations-search" class="w-full h-full !pl-7 pr-3 placeholder:text-placeholder bg-transparent outline-none no-focus-ring text-foreground select-text" value="${escapeChatHtml(pluginsQuery)}" />` +
-      `</div></div></div>` +
-      `<button class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 bg-muted border border-border text-secondary-foreground hover:text-foreground agy-pill h-8 w-8 shrink-0 flex items-center justify-center rounded-lg" aria-label="Filter plugins" data-testid="marketplace-filter-button" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M441.15-260q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T441.15-320h77.31q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T518.46-260H441.15Zm-155-190q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T286.15-510H673.46q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T673.46-450H286.15ZM170-640q-12.75,0-21.37-8.63T140-670.01t8.62-21.37T170-700H790q12.75,0 21.37,8.63T820-669.99t-8.62,21.37T790-640H170Z"/></svg></button>` +
-      `</div></div></div></div>` +
-      `<div class="w-full max-w-4xl mx-auto px-4 sm:px-8 pt-2 pb-6"><div class="flex flex-col gap-6" data-testid="customizations-marketplace">` +
-      bodyHtml +
-      `</div></div></div>`;
+    if (host.dataset.csgPluginsShell !== "1") {
+      host.dataset.csgPluginsShell = "1";
+      host.innerHTML =
+        `<div class="flex-1 overflow-y-auto min-h-0 [scrollbar-gutter:stable]">` +
+        `<div class="sticky top-0 z-20 bg-background"><div class="w-full max-w-4xl mx-auto px-4 sm:px-8 pt-8 pb-4 flex flex-col gap-4">` +
+        `<div class="flex flex-wrap items-center justify-between gap-2 sm:gap-4">` +
+        `<h1 class="text-xl font-medium text-foreground select-none sm:px-3 m-0">Plugins</h1>` +
+        `<div class="flex items-center gap-2.5"><div class="contents"><nav aria-label="Plugins views" class="agy-pill inline-flex items-center h-8 rounded-lg border border-border bg-secondary/20 p-0.5 gap-0.5 select-none" data-testid="plugins-tabs">` +
+        `<a data-testid="plugins-tab-browse" class="${browseCls}" style="color:var(--agy-theme-link,#d8716c);" href="#plugins">Marketplace</a>` +
+        `<a data-testid="plugins-tab-installed" class="${installedCls}" style="color:var(--agy-theme-link,#d8716c);" href="#plugins-installed">Installed</a>` +
+        `</nav></div></div></div>` +
+        `<div class="contents"><div class="flex items-center gap-2"><div class="min-w-0 flex-1"><div class="flex items-center">` +
+        `<div class="agy-field focus-within-ring relative flex items-center h-8 grow rounded-lg bg-muted border border-border transition-colors">` +
+        `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="absolute left-2 text-muted-foreground"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"/></svg>` +
+        `<input type="text" placeholder="Search plugins..." data-testid="customizations-search" class="w-full h-full !pl-7 pr-3 placeholder:text-placeholder bg-transparent outline-none no-focus-ring text-foreground select-text" value="${escapeChatHtml(pluginsQuery)}" />` +
+        `</div></div></div>` +
+        `<button class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 bg-muted border border-border text-secondary-foreground hover:text-foreground agy-pill h-8 w-8 shrink-0 flex items-center justify-center rounded-lg" aria-label="Filter plugins" data-testid="marketplace-filter-button" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M441.15-260q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T441.15-320h77.31q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T518.46-260H441.15Zm-155-190q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T286.15-510H673.46q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T673.46-450H286.15ZM170-640q-12.75,0-21.37-8.63T140-670.01t8.62-21.37T170-700H790q12.75,0 21.37,8.63T820-669.99t-8.62,21.37T790-640H170Z"/></svg></button>` +
+        `</div></div></div></div>` +
+        `<div class="w-full max-w-4xl mx-auto px-4 sm:px-8 pt-2 pb-6"><div class="flex flex-col gap-6" data-testid="customizations-marketplace"></div></div></div>`;
 
-    host.querySelector('[data-testid="plugins-tab-browse"]')?.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      pluginsActiveTab = "browse";
-      renderPluginsView();
-    });
-    host.querySelector('[data-testid="plugins-tab-installed"]')?.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      pluginsActiveTab = "installed";
-      renderPluginsView();
-    });
-    const searchInput = host.querySelector('[data-testid="customizations-search"]');
-    if (searchInput) {
-      searchInput.addEventListener("input", (ev) => {
-        pluginsQuery = String(ev.target.value || "");
+      host.querySelector('[data-testid="plugins-tab-browse"]')?.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        pluginsActiveTab = "browse";
         renderPluginsView();
       });
+      host.querySelector('[data-testid="plugins-tab-installed"]')?.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        pluginsActiveTab = "installed";
+        renderPluginsView();
+      });
+      const searchInput = host.querySelector('[data-testid="customizations-search"]');
+      if (searchInput) {
+        searchInput.addEventListener("input", (ev) => {
+          pluginsQuery = String(ev.target.value || "");
+          renderPluginsView();
+        });
+      }
+    } else {
+      const browseTab = host.querySelector('[data-testid="plugins-tab-browse"]');
+      if (browseTab) browseTab.className = browseCls;
+      const installedTab = host.querySelector('[data-testid="plugins-tab-installed"]');
+      if (installedTab) installedTab.className = installedCls;
+      const searchInput = host.querySelector('[data-testid="customizations-search"]');
+      if (searchInput && document.activeElement !== searchInput && searchInput.value !== pluginsQuery) {
+        searchInput.value = pluginsQuery;
+      }
     }
+    const cardsHost = host.querySelector('[data-testid="customizations-marketplace"]');
+    if (cardsHost) cardsHost.innerHTML = bodyHtml;
   };
   const hidePluginsView = () => {
     const host = document.getElementById("csg-plugins-view");
@@ -5010,7 +5025,6 @@ function setupShellDropdownsAndProjects() {
   const auxOpenHost = document.querySelector("[data-aux-pane-open]");
   let openFileInAuxPane = () => {};
   let openAuxLauncherAndFocus = () => {};
-  let openAuxTabByKind = () => {};
   let closeActiveAuxTab = () => false;
   let reopenClosedAuxTab = () => false;
 
@@ -6107,10 +6121,12 @@ function setupShellDropdownsAndProjects() {
         if (!btn) return;
         const act = btn.getAttribute("data-menu-action");
         closeAccountMenu();
-        if (act === "settings") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { pane: "general" } }));
-        else if (act === "appearance") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { pane: "appearance" } }));
-        else if (act === "accounts") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { pane: "account" } }));
-        else if (act === "usage") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { pane: "usage" } }));
+        if (act === "settings") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "general", pane: "general" } }));
+        else if (act === "appearance") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "appearance", pane: "appearance" } }));
+        else if (act === "accounts") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "account", pane: "account" } }));
+        else if (act === "usage") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage", pane: "usage" } }));
+        else if (act === "multimonitor") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "multimonitor", pane: "multimonitor" } }));
+        else if (act === "tabs") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "appearance", pane: "appearance" } }));
         else if (act === "remote") renderRemoteTrustDialog();
         else if (act === "sync") {
           if (typeof window.csgOpenQrSync === "function") window.csgOpenQrSync();

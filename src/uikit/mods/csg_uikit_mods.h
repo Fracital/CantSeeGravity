@@ -168,14 +168,14 @@ typedef struct csg_mods_state {
 
 /* Static-const surfaces consumable by csg_vdom_mount_surface() */
 const csg_uikit_surface_t *csg_uikit_mods_surface(void);
-const csg_uikit_surface_t *csg_uikit_kali_surface(void);
+const csg_uikit_surface_t *csg_uikit_mods_kali_surface(void);
 
 /* Static-const data tables */
 const csg_known_mod_desc_t       *csg_uikit_mods_table(size_t *out_count);
 const csg_known_mod_desc_t       *csg_uikit_mods_find(const char *mod_key);
 const csg_mod_anchor_desc_t      *csg_uikit_mods_anchors(size_t *out_count);
 const csg_kali_surface_desc_t    *csg_uikit_kali_surfaces(size_t *out_count);
-const csg_kali_tool_route_desc_t *csg_uikit_kali_routes(size_t *out_count);
+const csg_kali_tool_route_desc_t *csg_uikit_mods_kali_routes(size_t *out_count);
 
 /* Pure zero-alloc state machine */
 void     csg_uikit_mods_state_init(csg_mods_state_t *st);

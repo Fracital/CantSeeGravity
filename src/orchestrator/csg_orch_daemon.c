@@ -53,6 +53,7 @@
 #include <strings.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -3203,6 +3204,20 @@ static void handle_api_file(int cfd, const char *conv_id_in, const char *req_pat
 	send_json(cfd, 200, "OK", file_json_buf);
 }
 
+static void clamp_snprintf_pos(size_t *pos, size_t cap, int n) {
+	if (!pos || cap == 0u || n <= 0) return;
+	if (*pos >= cap) {
+		*pos = cap - 1u;
+		return;
+	}
+	size_t rem = cap - *pos;
+	if ((size_t)n >= rem) {
+		*pos = cap - 1u;
+	} else {
+		*pos += (size_t)n;
+	}
+}
+
 static size_t render_diff_json(const char *conv_id_in, const char *file_filter, char *out, size_t cap) {
 	char conv_id[80] = "";
 	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
@@ -3307,12 +3322,14 @@ static size_t render_diff_json(const char *conv_id_in, const char *file_filter, 
 
 	char ecid[112];
 	json_escape_into(conv_id, ecid, sizeof(ecid));
-	size_t pos = (size_t)snprintf(
-		out, cap,
+	size_t pos = 0u;
+	if (cap > 0u) out[0] = '\0';
+	clamp_snprintf_pos(&pos, cap, snprintf(
+		out + pos, cap - pos,
 		"{\"ok\":true,\"conversation_id\":\"%s\",\"file_count\":%zu,"
 		"\"total_additions\":%d,\"total_deletions\":%d,\"files\":[",
 		ecid, fcount, total_add, total_del
-	);
+	));
 
 	bool want_hunks_all = (file_filter && file_filter[0] != '\0') || fcount <= 8u;
 	for (size_t i = 0u; i < fcount && pos + 512u < cap; i++) {
@@ -3327,15 +3344,19 @@ static size_t render_diff_json(const char *conv_id_in, const char *file_filter, 
 			run_git_capture(h_argv, hunks_buf, hcap);
 			json_escape_into(hunks_buf, ehunks, sizeof(ehunks));
 		}
-		pos += (size_t)snprintf(
+		clamp_snprintf_pos(&pos, cap, snprintf(
 			out + pos, cap - pos,
 			"%s{\"path\":\"%s\",\"additions\":%d,\"deletions\":%d,"
 			"\"status\":\"%s\",\"hunks\":\"%s\"}",
 			i ? "," : "", epath, files[i].additions, files[i].deletions,
 			files[i].status, ehunks
-		);
+		));
 	}
-	pos += (size_t)snprintf(out + pos, cap - pos, "]}");
+	if (pos + 2u < cap) {
+		out[pos++] = ']';
+		out[pos++] = '}';
+		out[pos] = '\0';
+	}
 	return pos;
 }
 
@@ -4039,8 +4060,10 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		}
 	}
 
-	size_t pos = (size_t)snprintf(
-		snap_out, cap,
+	size_t pos = 0u;
+	snap_out[0] = '\0';
+	clamp_snprintf_pos(&pos, cap, snprintf(
+		snap_out + pos, cap - pos,
 		"{\"ok\":true,\"conversation_id\":\"%s\",\"status\":\"%s\",\"is_running\":%s,"
 		"\"subagents_running\":%d,\"focus\":\"%s\",\"status_message\":\"%s\",\"turn_started_at_ms\":%lld,"
 		"\"has_more\":%s,\"truncated\":%s,\"oldest_seq\":%ld,\"last_seq\":%ld,\"turn_count\":%d,\"turns\":[",
@@ -4048,7 +4071,7 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		sub_running_top, efocus, esmsg, (long long)live_info.turn_started_at_ms,
 		has_more ? "true" : "false", truncated ? "true" : "false",
 		oldest_seq, last_seq, keep_count
-	);
+	));
 
 	int emitted = 0;
 	for (int i = keep_count - 1; i >= 0 && pos + 36864u < cap; i--) {
@@ -4057,17 +4080,20 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		json_escape_into(ct->thinking, ethink, sizeof(ethink));
 		char ecat[80];
 		json_escape_into(ct->created_at, ecat, sizeof(ecat));
-		pos += (size_t)snprintf(
+		clamp_snprintf_pos(&pos, cap, snprintf(
 			snap_out + pos, cap - pos,
 			"%s{\"seq\":%ld,\"step_index\":%d,\"conversation_id\":\"%s\","
 			"\"role\":\"%s\",\"text\":\"%s\",\"thinking\":\"%s\","
 			"\"tool_calls\":%s,\"attachments\":%s,\"created_at\":\"%s\",\"status\":\"%s\"}",
 			emitted ? "," : "", ct->seq, ct->step_index, ecid, ct->role,
 			etext, ethink, ct->tool_calls, ct->attachments, ecat, live_status
-		);
+		));
 		emitted++;
 	}
-	pos += (size_t)snprintf(snap_out + pos, cap - pos, "]");
+	if (pos + 1u < cap) {
+		snap_out[pos++] = ']';
+		snap_out[pos] = '\0';
+	}
 
 	/* subagents + background_tasks from cached overview */
 	const char *ov_buf = NULL;
@@ -4075,70 +4101,73 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	const char *slice = NULL;
 	size_t slen = 0u;
 	if (extract_json_value_slice(ov_buf, "subagents", &slice, &slen) && pos + slen + 32u < cap) {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"subagents\":%.*s", (int)slen, slice);
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"subagents\":%.*s", (int)slen, slice));
 	} else {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"subagents\":{\"items\":[],\"total\":0,\"running\":0}");
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"subagents\":{\"items\":[],\"total\":0,\"running\":0}"));
 	}
 	if (extract_json_value_slice(ov_buf, "backgroundTasks", &slice, &slen) && pos + slen + 32u < cap) {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"background_tasks\":%.*s", (int)slen, slice);
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"background_tasks\":%.*s", (int)slen, slice));
 	} else {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"background_tasks\":{\"items\":[],\"total\":0,\"running\":0}");
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"background_tasks\":{\"items\":[],\"total\":0,\"running\":0}"));
 	}
 
 	/* goals */
 	render_goals_json(sub_buf, sizeof(sub_buf));
 	if (extract_json_value_slice(sub_buf, "goals", &slice, &slen) && pos + slen + 32u < cap) {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"goals\":%.*s", (int)slen, slice);
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"goals\":%.*s", (int)slen, slice));
 	} else {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"goals\":[]");
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"goals\":[]"));
 	}
 
 	/* diff (cached) */
 	const char *diff_buf = NULL;
 	size_t dlen = get_cached_diff_json(conv_id, &diff_buf);
 	if (dlen > 2u && pos + dlen + 32u < cap) {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"diff\":%.*s", (int)dlen, diff_buf);
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"diff\":%.*s", (int)dlen, diff_buf));
 	} else {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"diff\":{\"files\":[],\"totals\":{\"files\":0,\"additions\":0,\"deletions\":0}}");
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"diff\":{\"files\":[],\"totals\":{\"files\":0,\"additions\":0,\"deletions\":0}}"));
 	}
 
 	/* pinned (cached) */
 	const char *pinned_buf = NULL;
 	get_cached_pinned_json(&pinned_buf);
 	if (extract_json_value_slice(pinned_buf, "pinned", &slice, &slen) && pos + slen + 32u < cap) {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"pinned\":%.*s", (int)slen, slice);
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"pinned\":%.*s", (int)slen, slice));
 	} else {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"pinned\":[]");
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"pinned\":[]"));
 	}
 
 	/* projects (cached) */
 	const char *proj_buf = NULL;
 	get_cached_projects_json(&proj_buf);
 	if (extract_json_value_slice(proj_buf, "projects", &slice, &slen) && pos + slen + 32u < cap) {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"projects\":%.*s", (int)slen, slice);
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"projects\":%.*s", (int)slen, slice));
 	} else {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"projects\":[]");
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"projects\":[]"));
 	}
 
 	/* conversations (cached) */
 	const char *conv_buf = NULL;
 	get_cached_conversations_json(60, &conv_buf);
 	if (extract_json_value_slice(conv_buf, "conversations", &slice, &slen) && pos + slen + 32u < cap) {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"conversations\":%.*s", (int)slen, slice);
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"conversations\":%.*s", (int)slen, slice));
 	} else {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"conversations\":[]");
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"conversations\":[]"));
 	}
 
 	/* models (cached) */
 	const char *mod_buf = NULL;
 	get_cached_models_json(&mod_buf);
 	if (extract_json_value_slice(mod_buf, "models", &slice, &slen) && pos + slen + 32u < cap) {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"models\":%.*s", (int)slen, slice);
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"models\":%.*s", (int)slen, slice));
 	} else {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"models\":[]");
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"models\":[]"));
 	}
 
-	pos += (size_t)snprintf(snap_out + pos, cap - pos, "}");
+	if (pos + 1u < cap) {
+		snap_out[pos++] = '}';
+		snap_out[pos] = '\0';
+	}
 	g_cache_snapshot.ts_ms = now_epoch_ms();
 	g_cache_snapshot.limit = limit;
 	g_cache_snapshot.f_mtime = cur_mtime;
@@ -4283,6 +4312,11 @@ int main(int argc, char **argv) {
 			if (errno == EINTR) continue;
 			break;
 		}
+		struct timeval sock_tv;
+		sock_tv.tv_sec = 5;
+		sock_tv.tv_usec = 0;
+		setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &sock_tv, sizeof(sock_tv));
+		setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &sock_tv, sizeof(sock_tv));
 
 		ssize_t n = recv(cfd, req_buf, sizeof(req_buf) - 1u, 0);
 		if (n <= 0) {

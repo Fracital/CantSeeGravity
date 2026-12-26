@@ -125,7 +125,12 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req, { cache: "no-store" }).catch(async () => {
         const cache = await caches.open(CSG_CACHE_NAME);
-        return cache.match(req, { ignoreSearch: false });
+        const cached = await cache.match(req, { ignoreSearch: false });
+        if (cached) return cached;
+        return new Response("Offline", {
+          status: 503,
+          headers: { "Content-Type": "text/plain" },
+        });
       })
     );
     return;

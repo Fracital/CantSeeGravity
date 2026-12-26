@@ -72,7 +72,7 @@ const SHELL_ICON_IDS = [
   "csg-icon-33", "csg-icon-70", "csg-icon-71", "csg-icon-72", "csg-icon-76",
   "csg-icon-77", "csg-icon-78", "csg-icon-79", "csg-icon-80", "csg-icon-81",
   "csg-icon-82", "csg-icon-83", "csg-icon-84", "csg-icon-85", "csg-icon-86",
-  "csg-icon-87",
+  "csg-icon-87", "csg-icon-03",
 ];
 
 const { svg: inlineSprite, idAlias, uniqueCount: uniqueSymbolCount } =

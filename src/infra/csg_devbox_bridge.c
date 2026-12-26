@@ -23,6 +23,42 @@ static void on_sig(int sig) {
     g_stop = 1;
 }
 
+static void json_escape_copy(char *dst, size_t dst_cap, const char *src) {
+    if (!dst || dst_cap == 0u) return;
+    if (!src) {
+        dst[0] = '\0';
+        return;
+    }
+    size_t o = 0u;
+    for (const unsigned char *p = (const unsigned char *)src; *p && o + 2u < dst_cap; ++p) {
+        unsigned char c = *p;
+        if (c == '"' || c == '\\') {
+            if (o + 2u >= dst_cap) break;
+            dst[o++] = '\\';
+            dst[o++] = (char)c;
+        } else if (c == '\n') {
+            if (o + 2u >= dst_cap) break;
+            dst[o++] = '\\';
+            dst[o++] = 'n';
+        } else if (c == '\r') {
+            if (o + 2u >= dst_cap) break;
+            dst[o++] = '\\';
+            dst[o++] = 'r';
+        } else if (c == '\t') {
+            if (o + 2u >= dst_cap) break;
+            dst[o++] = '\\';
+            dst[o++] = 't';
+        } else if (c < 0x20u) {
+            if (o + 6u >= dst_cap) break;
+            int w = snprintf(dst + o, dst_cap - o, "\\u%04x", (unsigned)c);
+            if (w > 0) o += (size_t)w;
+        } else {
+            dst[o++] = (char)c;
+        }
+    }
+    dst[o] = '\0';
+}
+
 static bool json_get_str(const char *json, const char *key, char *out, size_t cap) {
     char pat[64];
     snprintf(pat, sizeof(pat), "\"%s\"", key);
@@ -118,12 +154,15 @@ static void handle_client(int fd, csg_mcp_client_t *mcp, const csg_infra_runtime
     if ((strcmp(path, "/") == 0 || strcmp(path, "/health") == 0 ||
          strcmp(path, "/v1/remote/health") == 0) &&
         (strcmp(method, "GET") == 0 || strcmp(method, "HEAD") == 0)) {
+        char esc_srv[160];
+        json_escape_copy(esc_srv, sizeof(esc_srv),
+                         mcp->server_name[0] ? mcp->server_name : "holywisp-mcp");
         char out[512];
         snprintf(out, sizeof(out),
                  "{\"ok\":true,\"service\":\"cantseegravity-devbox-bridge\","
                  "\"standalone\":true,\"upstream_antigravity_required\":false,"
                  "\"mcp_server\":\"%s\",\"mcp_tools\":%u,\"rpc_routes\":%zu}",
-                 mcp->server_name[0] ? mcp->server_name : "holywisp-mcp",
+                 esc_srv,
                  (unsigned)mcp->tool_count,
                  csg_infra_rpc_route_count());
         send_http(fd, 200, "OK", strcmp(method, "HEAD") == 0 ? "" : out);
@@ -131,13 +170,17 @@ static void handle_client(int fd, csg_mcp_client_t *mcp, const csg_infra_runtime
     }
 
     if (strcmp(path, "/api/mcp/holywisp/tools") == 0 && strcmp(method, "GET") == 0) {
+        char esc_srv[160];
+        json_escape_copy(esc_srv, sizeof(esc_srv), mcp->server_name);
         char out[4096];
         size_t pos = (size_t)snprintf(out, sizeof(out),
                                       "{\"ok\":true,\"server\":\"%s\",\"count\":%u,\"tools\":[",
-                                      mcp->server_name, (unsigned)mcp->tool_count);
+                                      esc_srv, (unsigned)mcp->tool_count);
         for (size_t i = 0; i < mcp->tool_count && i < 64u; ++i) {
+            char esc_tool[160];
+            json_escape_copy(esc_tool, sizeof(esc_tool), mcp->tools[i].name);
             int w = snprintf(out + pos, sizeof(out) - pos, "%s\"%s\"",
-                             i > 0 ? "," : "", mcp->tools[i].name);
+                             i > 0 ? "," : "", esc_tool);
             if (w > 0 && pos + (size_t)w < sizeof(out) - 16u) pos += (size_t)w;
         }
         snprintf(out + pos, sizeof(out) - pos, "]}");
@@ -159,15 +202,19 @@ static void handle_client(int fd, csg_mcp_client_t *mcp, const csg_infra_runtime
             send_http(fd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"mcp call failed\"}");
             return;
         }
+        char esc_tool[256];
+        json_escape_copy(esc_tool, sizeof(esc_tool), tool);
         char out[4608];
         if (result_text[0] == '{' || result_text[0] == '[') {
             snprintf(out, sizeof(out),
                      "{\"ok\":true,\"tool\":\"%s\",\"result\":%s}",
-                     tool, result_text);
+                     esc_tool, result_text);
         } else {
+            char esc_res[2048];
+            json_escape_copy(esc_res, sizeof(esc_res), result_text[0] ? result_text : "ok");
             snprintf(out, sizeof(out),
-                     "{\"ok\":true,\"tool\":\"%s\",\"result\":\"ok\"}",
-                     tool);
+                     "{\"ok\":true,\"tool\":\"%s\",\"result\":\"%s\"}",
+                     esc_tool, esc_res);
         }
         send_http(fd, 200, "OK", out);
         return;
@@ -179,9 +226,9 @@ static void handle_client(int fd, csg_mcp_client_t *mcp, const csg_infra_runtime
 
 int main(int argc, char **argv) {
     uint16_t port = 3000u;
-    const char *bind_ip = "0.0.0.0";
+    const char *bind_ip = "127.0.0.1";
     if (argc > 1) port = (uint16_t)atoi(argv[1]);
-    if (argc > 2) bind_ip = argv[2];
+    (void)bind_ip;
 
     signal(SIGINT, on_sig);
     signal(SIGTERM, on_sig);
@@ -212,9 +259,8 @@ int main(int argc, char **argv) {
     memset(&addr, 0, sizeof(addr));
     addr.sin_family = AF_INET;
     addr.sin_port = htons(port);
-    if (inet_pton(AF_INET, bind_ip, &addr.sin_addr) != 1) {
-        addr.sin_addr.s_addr = INADDR_ANY;
-    }
+    /* Security invariant: bind strictly to loopback 127.0.0.1 (INADDR_LOOPBACK). */
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     if (bind(sfd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
         perror("bind");
         close(sfd);

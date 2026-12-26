@@ -54,17 +54,21 @@ int main(void) {
 	assert(st.installed);
 	assert(csg_pwa_trigger_install(&st, true) == CSG_PWA_OUTCOME_ALREADY_INSTALLED);
 
-	/* Verify precache includes shell, CSS, WASM, and snow/frost */
+	/* Verify precache includes immutable WASM, manifest, and icons, and NEVER HTML navigations */
+	assert(strcmp(csg_pwa_cache_name(), "csg-pwa-v4") == 0);
 	size_t precache_n = 0;
 	const char *const *urls = csg_pwa_precache_urls(&precache_n);
-	assert(urls != NULL && precache_n >= 15u);
-	bool has_wasm = false, has_snow = false, has_css = false;
+	assert(urls != NULL && precache_n == 10u);
+	bool has_wasm = false, has_manifest = false, has_icon192 = false;
 	for (size_t i = 0; i < precache_n; i++) {
+		assert(strcmp(urls[i], "/") != 0);
+		assert(strcmp(urls[i], "/index.html") != 0);
+		assert(strstr(urls[i], ".html") == NULL);
 		if (strcmp(urls[i], "/cantseegravity.wasm") == 0) has_wasm = true;
-		if (strcmp(urls[i], "/holiday_snow.js") == 0) has_snow = true;
-		if (strcmp(urls[i], "/assets/css/first-paint.css") == 0) has_css = true;
+		if (strcmp(urls[i], "/manifest.webmanifest") == 0) has_manifest = true;
+		if (strcmp(urls[i], "/pwa/icons/icon-192x192.png") == 0) has_icon192 = true;
 	}
-	assert(has_wasm && has_snow && has_css);
+	assert(has_wasm && has_manifest && has_icon192);
 
 	/* Verify compact 24x24 install button sits immediately left of window controls (x=1731) */
 	csg_pwa_button_geom_t btn = csg_pwa_install_button_geom();

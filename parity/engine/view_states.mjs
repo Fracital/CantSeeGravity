@@ -322,6 +322,44 @@ class CdpClient {
   }
 }
 
+export function sanitizeSnapshotUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return "";
+  const sensitiveKeys = new Set([
+    "t",
+    "token",
+    "access_token",
+    "auth_token",
+    "bootstrap_token",
+    "csrf",
+    "csrf_token",
+    "session_token",
+    "secret",
+    "api_key",
+  ]);
+  try {
+    const u = new URL(rawUrl);
+    for (const key of [...u.searchParams.keys()]) {
+      const lower = key.toLowerCase();
+      if (sensitiveKeys.has(lower) || lower.includes("token") || lower.includes("secret") || lower.includes("csrf")) {
+        u.searchParams.delete(key);
+      }
+    }
+    if (u.hash) {
+      if (/(?:^|[#&?])(t|token|access_token|auth_token|bootstrap_token|csrf|csrf_token|secret)=/i.test(u.hash)) {
+        u.hash = "";
+      }
+    }
+    return u.toString();
+  } catch {
+    return rawUrl
+      .replace(/#(?:.*(?:^|[&?])(?:t|token|access_token|auth_token|bootstrap_token|csrf|csrf_token|secret)=.*|t=.*)$/i, "")
+      .replace(/([?&])(t|token|access_token|auth_token|bootstrap_token|csrf|csrf_token|secret)=[^&#]*/gi, "$1")
+      .replace(/[?&]+(?=#|$)/g, "")
+      .replace(/\?&/g, "?")
+      .replace(/&&+/g, "&");
+  }
+}
+
 function buildBaseUrl(inputUrl) {
   try {
     const u = new URL(inputUrl);
@@ -836,7 +874,7 @@ export async function captureAllStates({
     : buildBaseUrl(resolvedUrl);
   const ctx = {
     target: normalizedTarget,
-    url: buildBaseUrl(resolvedUrl).replace(/#.*$/, ""),
+    url: sanitizeSnapshotUrl(buildBaseUrl(resolvedUrl)),
     navUrl,
     chatId,
     viewport,
@@ -864,13 +902,14 @@ export async function captureAllStates({
           target: normalizedTarget,
           viewport: activeVp,
         });
-        const treePayload = tree && typeof tree === "object" && !Array.isArray(tree) ? tree : { elements: tree || [] };
+        const treePayload = tree && typeof tree === "object" && !Array.isArray(tree) ? { ...tree } : { elements: tree || [] };
+        const safeSnapshotUrl = sanitizeSnapshotUrl(treePayload.url || ctx.url);
+        delete treePayload.url;
         const capturedCount = Array.isArray(treePayload.elements) ? treePayload.elements.length : 0;
         const captureComplete = capturedCount >= 25;
         const snapshot = {
           capturedAt: new Date().toISOString(),
           target: normalizedTarget,
-          url: ctx.url,
           chatId,
           state: stateName,
           viewport: activeVp,
@@ -878,6 +917,7 @@ export async function captureAllStates({
           captureComplete,
           diag,
           ...treePayload,
+          url: safeSnapshotUrl,
         };
         const outPath = path.join(outDir, `${stateName}.json`);
         fs.writeFileSync(outPath, JSON.stringify(snapshot, null, 2));

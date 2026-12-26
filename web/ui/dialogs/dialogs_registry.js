@@ -711,10 +711,10 @@ export function installGlobalDialogBridge(controller) {
         return Promise.resolve(false);
       }
       return new Promise((resolve) => {
-        const existing = document.getElementById("csg-confirm-modal-host");
+        const existing = document.querySelector('[data-role="csg-confirm-modal-host"]');
         if (existing) existing.remove();
         const host = document.createElement("div");
-        host.id = "csg-confirm-modal-host";
+        host.dataset.role = "csg-confirm-modal-host";
         host.setAttribute("data-modal-shell", "");
         const backdrop = document.createElement("div");
         backdrop.className = "agy-modal-backdrop animate-backdropFadeIn";

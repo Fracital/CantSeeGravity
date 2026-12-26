@@ -109,6 +109,7 @@ typedef struct {
 	uint64_t               rng_state;
 
 	uint16_t               next_send_seq;
+	uint16_t               next_ordered_send_seq;
 	uint16_t               next_msg_id;
 	uint16_t               remote_seq;
 	bool                   has_remote_seq;

@@ -669,12 +669,29 @@ export function executeMenuAction(action, detail = {}) {
     action === "page:copy" ||
     action.endsWith(":copy") ||
     action.endsWith(":copy_message") ||
+    action.endsWith(":copy_markdown") ||
     action.endsWith(":copy_url") ||
+    action.endsWith(":copy_output") ||
     action === "conv:copy_name" ||
     action === "conv:copy_id" ||
     action === "conv:copy_project"
   ) {
-    const text = detail.text || (typeof window !== "undefined" ? String(window.getSelection?.() || "") : "");
+    let text = "";
+    if (action === "conv:copy_id") {
+      text = detail.conversationId || detail.text || detail.targetText || "";
+    } else if (action === "conv:copy_project") {
+      text = detail.projectName || detail.text || detail.targetText || "";
+    } else if (action === "conv:copy_name") {
+      text = detail.conversationTitle || detail.text || detail.targetText || "";
+    } else if (action.endsWith(":copy_url")) {
+      text = detail.href || detail.text || detail.targetText || "";
+    } else {
+      text =
+        detail.text ||
+        (typeof window !== "undefined" ? String(window.getSelection?.() || "") : "") ||
+        detail.targetText ||
+        "";
+    }
     if (text && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(text).catch(() => {});
     }
@@ -1081,9 +1098,24 @@ export function bindContextMenus(rootEl = document.body) {
     if (!resolved || !resolved.def) return;
     ev.preventDefault();
     const fileInfo = resolved.def === FILE_LINK_CONTEXT_MENU ? parseFileLinkTarget(resolved.host) : {};
+    const targetText = (resolved.host.textContent || "").trim().slice(0, 4096);
+    const convId = resolved.host.getAttribute("data-conversation-id") || resolved.host.getAttribute("data-id") || "";
+    const convTitle =
+      resolved.host.getAttribute("data-conversation-title") ||
+      resolved.host.getAttribute("title") ||
+      targetText.slice(0, 120);
+    const projectName =
+      resolved.host.getAttribute("data-project-name") ||
+      resolved.host.getAttribute("data-project") ||
+      "";
+    const href = resolved.host.getAttribute("href") || "";
     open(resolved.def, ev.clientX, ev.clientY, {
-      targetText: (resolved.host.textContent || "").trim().slice(0, 120),
-      conversationId: resolved.host.getAttribute("data-conversation-id") || resolved.host.getAttribute("data-id") || "",
+      text: targetText,
+      targetText: targetText.slice(0, 120),
+      conversationId: convId,
+      conversationTitle: convTitle,
+      projectName,
+      href,
       ...fileInfo
     });
   });

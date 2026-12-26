@@ -39,6 +39,7 @@ endif()
 set(CSG_NET_SOURCES
   src/net/csg_socket.c
   src/net/csg_transport.c
+  src/net/csg_knwp2.c
 )
 
 add_library(csg_net STATIC ${CSG_NET_SOURCES})
@@ -104,6 +105,13 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
     target_link_libraries(csg_test_net PRIVATE ws2_32)
   endif()
   add_test(NAME csg_test_net COMMAND csg_test_net WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/net/test_knwp2_net.c")
+    add_executable(csg_test_knwp2_net src/net/test_knwp2_net.c)
+    target_compile_options(csg_test_knwp2_net PRIVATE -UNDEBUG)
+    target_link_libraries(csg_test_knwp2_net PRIVATE csg_net)
+    add_test(NAME csg_test_knwp2_net COMMAND csg_test_knwp2_net WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
 
   add_executable(csg_test_web tests/test_web.c)
   target_link_libraries(csg_test_web PRIVATE csg_web)

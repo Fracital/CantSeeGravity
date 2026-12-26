@@ -87,7 +87,7 @@ int main(void) {
 		return 1;
 	}
 
-	/* 6. Verify AnalyticsService RPC encoders (updater-onboarding-0039..0040) */
+	/* 6. Verify AnalyticsService RPC encoders + JSON escaping + truncation clamping */
 	char rpc_buf[512];
 	size_t r1 = csg_analytics_encode_command_usage("onboarding.complete", 1u, rpc_buf, sizeof(rpc_buf));
 	if (r1 == 0u || strstr(rpc_buf, "RecordCommandUsage") == NULL) {
@@ -99,8 +99,19 @@ int main(void) {
 		fprintf(stderr, "FAIL RecordCortexTrajectory\n");
 		return 1;
 	}
+	size_t r3 = csg_analytics_encode_command_usage("a\"b\\c\nd\x01", 2u, rpc_buf, sizeof(rpc_buf));
+	if (r3 == 0u || strstr(rpc_buf, "a\\\"b\\\\c\\nd\\u0001") == NULL) {
+		fprintf(stderr, "FAIL JSON escape in RecordCommandUsage: %s\n", rpc_buf);
+		return 1;
+	}
+	char tiny_buf[24];
+	size_t r_trunc = csg_analytics_encode_cortex_trajectory("traj_overflow_test", 99u, true, tiny_buf, sizeof(tiny_buf));
+	if (r_trunc >= sizeof(tiny_buf) || tiny_buf[sizeof(tiny_buf) - 1u] != '\0') {
+		fprintf(stderr, "FAIL JSON truncation clamp: len=%zu cap=%zu\n", r_trunc, sizeof(tiny_buf));
+		return 1;
+	}
 
-	/* 7. Verify WSL provisioning splash (updater-onboarding-0042) */
+	/* 7. Verify WSL provisioning splash + HTML/XSS escaping + truncation clamping */
 	csg_provision_splash_t splash;
 	csg_provision_splash_init(&splash, "Ubuntu", true);
 	csg_provision_splash_set_status(&splash, "Downloading language server...");
@@ -110,6 +121,21 @@ int main(void) {
 	    strstr(splash_html, "Setting up WSL: Ubuntu") == NULL ||
 	    strstr(splash_html, "#131313") == NULL) {
 		fprintf(stderr, "FAIL provision splash\n");
+		return 1;
+	}
+	csg_provision_splash_t xss_splash;
+	csg_provision_splash_init(&xss_splash, "<img src=x onerror=\"alert(1)\">", true);
+	csg_provision_splash_set_status(&xss_splash, "<script>x&'y'</script>");
+	size_t sh_xss = csg_provision_splash_render_html(&xss_splash, splash_html, sizeof(splash_html));
+	if (sh_xss == 0u || strstr(splash_html, "<script>") != NULL || strstr(splash_html, "<img") != NULL ||
+	    strstr(splash_html, "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;") == NULL ||
+	    strstr(splash_html, "&lt;script&gt;x&amp;&#39;y&#39;&lt;/script&gt;") == NULL) {
+		fprintf(stderr, "FAIL HTML escape in provision splash: %s\n", splash_html);
+		return 1;
+	}
+	size_t sh_trunc = csg_provision_splash_render_html(&xss_splash, tiny_buf, sizeof(tiny_buf));
+	if (sh_trunc >= sizeof(tiny_buf) || tiny_buf[sizeof(tiny_buf) - 1u] != '\0') {
+		fprintf(stderr, "FAIL HTML truncation clamp: len=%zu cap=%zu\n", sh_trunc, sizeof(tiny_buf));
 		return 1;
 	}
 	csg_provision_splash_close(&splash);

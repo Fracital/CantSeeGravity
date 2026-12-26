@@ -159,6 +159,9 @@ int main(void) {
 	}
 	CHECK(csg_mods_kali_scope_validate("api.staging.local", "staging.local"));
 	CHECK(!csg_mods_kali_scope_validate("evil.com", "staging.local"));
+	CHECK(!csg_mods_kali_scope_validate("evil:80.staging.local", "staging.local"));
+	CHECK(!csg_mods_kali_scope_validate("*.staging.local", "staging.local"));
+	CHECK(!csg_mods_kali_scope_validate("", "staging.local"));
 
 	/* 10. Verify runtime state & VDOM surface registration (id 11, events 2200-2299) with zero heap allocation */
 	csg_mp_runtime_t rt;
@@ -168,6 +171,8 @@ int main(void) {
 	CHECK(!csg_mods_runtime_is_stock_mode(&rt, NULL));
 	CHECK(csg_mods_runtime_handle_event(&rt, CSG_MP_EV_RESET_TO_STOCK, 0u));
 	CHECK(csg_mods_runtime_is_stock_mode(&rt, NULL));
+	CHECK(!csg_mods_runtime_handle_event(&rt, CSG_MP_EV_KALI_VERIFY_SCOPE, 0u));
+	CHECK(!rt.kali_scope_verified);
 
 	static csg_vdom_t vdom;
 	csg_vdom_init(&vdom, NULL, NULL);

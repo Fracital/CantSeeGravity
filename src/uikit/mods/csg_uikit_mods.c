@@ -520,7 +520,7 @@ const csg_uikit_surface_t *csg_uikit_mods_surface(void) {
 	return &k_mods_surface;
 }
 
-const csg_uikit_surface_t *csg_uikit_kali_surface(void) {
+const csg_uikit_surface_t *csg_uikit_mods_kali_surface(void) {
 	return &k_kali_surface;
 }
 
@@ -557,7 +557,7 @@ const csg_kali_surface_desc_t *csg_uikit_kali_surfaces(size_t *out_count) {
 	return k_kali_surfaces;
 }
 
-const csg_kali_tool_route_desc_t *csg_uikit_kali_routes(size_t *out_count) {
+const csg_kali_tool_route_desc_t *csg_uikit_mods_kali_routes(size_t *out_count) {
 	if (out_count != NULL) {
 		*out_count = CSG_KALI_TOOL_ROUTE_COUNT;
 	}
@@ -724,9 +724,26 @@ bool csg_uikit_mods_handle_event(csg_mods_state_t *st, uint16_t event_id, const 
 	case CSG_MODS_EV_TAB_KALI:
 		st->active_tab = 2u;
 		return true;
-	case CSG_KALI_EV_VERIFY_SCOPE:
-		st->kali_scope_verified = csg_uikit_kali_scope_validate(payload, "127.0.0.1");
+	case CSG_KALI_EV_VERIFY_SCOPE: {
+		/* Fail closed: require explicit "target|authorized_scope" payload. */
+		st->kali_scope_verified = false;
+		if (payload == NULL || payload[0] == '\0') {
+			return false;
+		}
+		const char *sep = strchr(payload, '|');
+		if (sep == NULL || sep == payload || sep[1] == '\0') {
+			return false;
+		}
+		size_t tlen = (size_t)(sep - payload);
+		if (tlen > 253u) {
+			return false;
+		}
+		char target_buf[254];
+		memcpy(target_buf, payload, tlen);
+		target_buf[tlen] = '\0';
+		st->kali_scope_verified = csg_uikit_kali_scope_validate(target_buf, sep + 1);
 		return st->kali_scope_verified;
+	}
 	case CSG_KALI_EV_TOGGLE_DIFF:
 		st->kali_diff_open = !st->kali_diff_open;
 		return true;
@@ -737,10 +754,31 @@ bool csg_uikit_mods_handle_event(csg_mods_state_t *st, uint16_t event_id, const 
 	}
 }
 
+static bool is_valid_scope_hostname(const char *s, size_t len) {
+	if (s == NULL || len == 0u || len > 253u) {
+		return false;
+	}
+	if (s[0] == '.' || s[0] == '-' || s[len - 1u] == '.' || s[len - 1u] == '-') {
+		return false;
+	}
+	for (size_t i = 0u; i < len; ++i) {
+		char c = s[i];
+		bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+		          (c >= '0' && c <= '9') || c == '.' || c == '-';
+		if (!ok) {
+			return false;
+		}
+		if (c == '.' && i > 0u && s[i - 1u] == '.') {
+			return false;
+		}
+	}
+	return true;
+}
+
 /*
  * Exact-match or leading-subdomain scope check (zero heap allocation).
  * Accepts target == authorized_scope, or target ending with ".<authorized_scope>".
- * Rejects empty strings, wildcards, scheme injections, and path traversal.
+ * Rejects empty strings, wildcards, colons, scheme injections, and path traversal.
  */
 bool csg_uikit_kali_scope_validate(const char *target_host, const char *authorized_scope) {
 	if (target_host == NULL || authorized_scope == NULL) {
@@ -748,16 +786,9 @@ bool csg_uikit_kali_scope_validate(const char *target_host, const char *authoriz
 	}
 	size_t tlen = strlen(target_host);
 	size_t slen = strlen(authorized_scope);
-	if (tlen == 0u || slen == 0u || tlen > 253u || slen > 253u) {
+	if (!is_valid_scope_hostname(target_host, tlen) ||
+	    !is_valid_scope_hostname(authorized_scope, slen)) {
 		return false;
-	}
-	for (size_t i = 0u; i < tlen; ++i) {
-		char c = target_host[i];
-		bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-		          (c >= '0' && c <= '9') || c == '.' || c == '-' || c == ':';
-		if (!ok) {
-			return false;
-		}
 	}
 	if (tlen == slen && strcmp(target_host, authorized_scope) == 0) {
 		return true;

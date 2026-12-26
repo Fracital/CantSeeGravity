@@ -660,6 +660,115 @@ bool csg_updater_quit_and_install(csg_updater_machine_t *u) {
 	return true;
 }
 
+/* --- Zero-alloc bounded JSON/HTML escape & append helpers --- */
+
+static size_t csg_buf_append_lit(char *out_buf, size_t out_cap, size_t pos, const char *lit) {
+	if (!out_buf || out_cap == 0u || pos >= out_cap - 1u || !lit) {
+		return pos;
+	}
+	while (*lit != '\0' && pos < out_cap - 1u) {
+		out_buf[pos++] = *lit++;
+	}
+	out_buf[pos] = '\0';
+	return pos;
+}
+
+static size_t csg_buf_append_json_escaped(char *out_buf, size_t out_cap, size_t pos, const char *src) {
+	if (!out_buf || out_cap == 0u || pos >= out_cap - 1u) {
+		return pos;
+	}
+	if (!src) {
+		out_buf[pos] = '\0';
+		return pos;
+	}
+	for (const unsigned char *p = (const unsigned char *)src; *p != '\0' && pos < out_cap - 1u; p++) {
+		unsigned char c = *p;
+		const char *esc = NULL;
+		char hex_buf[7];
+		if (c == '"') {
+			esc = "\\\"";
+		} else if (c == '\\') {
+			esc = "\\\\";
+		} else if (c == '\b') {
+			esc = "\\b";
+		} else if (c == '\f') {
+			esc = "\\f";
+		} else if (c == '\n') {
+			esc = "\\n";
+		} else if (c == '\r') {
+			esc = "\\r";
+		} else if (c == '\t') {
+			esc = "\\t";
+		} else if (c < 0x20u) {
+			int hn = snprintf(hex_buf, sizeof(hex_buf), "\\u%04x", (unsigned)c);
+			if (hn > 0 && (size_t)hn < sizeof(hex_buf)) {
+				esc = hex_buf;
+			}
+		}
+		if (esc) {
+			size_t elen = strlen(esc);
+			if (pos + elen >= out_cap) {
+				break;
+			}
+			memcpy(out_buf + pos, esc, elen);
+			pos += elen;
+		} else {
+			out_buf[pos++] = (char)c;
+		}
+	}
+	out_buf[pos] = '\0';
+	return pos;
+}
+
+static size_t csg_buf_append_html_escaped(char *out_buf, size_t out_cap, size_t pos, const char *src) {
+	if (!out_buf || out_cap == 0u || pos >= out_cap - 1u) {
+		return pos;
+	}
+	if (!src) {
+		out_buf[pos] = '\0';
+		return pos;
+	}
+	for (const char *p = src; *p != '\0' && pos < out_cap - 1u; p++) {
+		const char *ent = NULL;
+		if (*p == '&') {
+			ent = "&amp;";
+		} else if (*p == '<') {
+			ent = "&lt;";
+		} else if (*p == '>') {
+			ent = "&gt;";
+		} else if (*p == '"') {
+			ent = "&quot;";
+		} else if (*p == '\'') {
+			ent = "&#39;";
+		}
+		if (ent) {
+			size_t elen = strlen(ent);
+			if (pos + elen >= out_cap) {
+				break;
+			}
+			memcpy(out_buf + pos, ent, elen);
+			pos += elen;
+		} else {
+			out_buf[pos++] = *p;
+		}
+	}
+	out_buf[pos] = '\0';
+	return pos;
+}
+
+static size_t csg_buf_append_uint(char *out_buf, size_t out_cap, size_t pos, uint32_t val) {
+	if (!out_buf || out_cap == 0u || pos >= out_cap - 1u) {
+		return pos;
+	}
+	size_t rem = out_cap - pos;
+	int n = snprintf(out_buf + pos, rem, "%u", (unsigned)val);
+	if (n > 0) {
+		pos += ((size_t)n >= rem) ? (rem - 1u) : (size_t)n;
+	}
+	out_buf[pos] = '\0';
+	return pos;
+}
+
 /* --- AnalyticsService RPC Encoders (updater-onboarding-0039..0040) --- */
 
 size_t csg_analytics_encode_command_usage(
@@ -671,11 +780,15 @@ size_t csg_analytics_encode_command_usage(
 	if (!out_buf || out_cap == 0u) {
 		return 0u;
 	}
-	int n = snprintf(out_buf, out_cap,
-	                 "{\"rpc\":\"/exa.analytics_pb.AnalyticsService/RecordCommandUsage\","
-	                 "\"command\":\"%s\",\"count\":%u}",
-	                 command_name ? command_name : "", count);
-	return n > 0 ? (size_t)n : 0u;
+	out_buf[0] = '\0';
+	size_t pos = 0u;
+	pos = csg_buf_append_lit(out_buf, out_cap, pos,
+	                         "{\"rpc\":\"/exa.analytics_pb.AnalyticsService/RecordCommandUsage\",\"command\":\"");
+	pos = csg_buf_append_json_escaped(out_buf, out_cap, pos, command_name ? command_name : "");
+	pos = csg_buf_append_lit(out_buf, out_cap, pos, "\",\"count\":");
+	pos = csg_buf_append_uint(out_buf, out_cap, pos, count);
+	pos = csg_buf_append_lit(out_buf, out_cap, pos, "}");
+	return pos;
 }
 
 size_t csg_analytics_encode_cortex_trajectory(
@@ -688,12 +801,17 @@ size_t csg_analytics_encode_cortex_trajectory(
 	if (!out_buf || out_cap == 0u) {
 		return 0u;
 	}
-	int n = snprintf(out_buf, out_cap,
-	                 "{\"rpc\":\"/exa.analytics_pb.AnalyticsService/RecordCortexTrajectory\","
-	                 "\"trajectoryId\":\"%s\",\"steps\":%u,\"completed\":%s}",
-	                 trajectory_id ? trajectory_id : "", step_count,
-	                 completed ? "true" : "false");
-	return n > 0 ? (size_t)n : 0u;
+	out_buf[0] = '\0';
+	size_t pos = 0u;
+	pos = csg_buf_append_lit(out_buf, out_cap, pos,
+	                         "{\"rpc\":\"/exa.analytics_pb.AnalyticsService/RecordCortexTrajectory\",\"trajectoryId\":\"");
+	pos = csg_buf_append_json_escaped(out_buf, out_cap, pos, trajectory_id ? trajectory_id : "");
+	pos = csg_buf_append_lit(out_buf, out_cap, pos, "\",\"steps\":");
+	pos = csg_buf_append_uint(out_buf, out_cap, pos, step_count);
+	pos = csg_buf_append_lit(out_buf, out_cap, pos, ",\"completed\":");
+	pos = csg_buf_append_lit(out_buf, out_cap, pos, completed ? "true" : "false");
+	pos = csg_buf_append_lit(out_buf, out_cap, pos, "}");
+	return pos;
 }
 
 /* --- First-Run Provisioning Splash (updater-onboarding-0042, dist/provisionSplash.js) --- */
@@ -729,17 +847,30 @@ size_t csg_provision_splash_render_html(const csg_provision_splash_t *s, char *o
 	if (!s || !out_buf || out_cap == 0u) {
 		return 0u;
 	}
+	out_buf[0] = '\0';
 	const char *bg  = s->dark_theme ? "#131313" : "#FAFAFA";
 	const char *fg  = s->dark_theme ? "#FAFAFA" : "#383A42";
 	const char *sub = s->dark_theme ? "#9A9A9A" : "#6B6E76";
-	int n = snprintf(out_buf, out_cap,
+	size_t pos = 0u;
+	size_t rem = out_cap - pos;
+	int n = snprintf(out_buf + pos, rem,
 	                 "<div id=\"provision-splash-overlay\" style=\"width:%upx;height:%upx;background:%s;color:%s;\">"
-	                 "<div>Setting up WSL: %s</div>"
-	                 "<div id=\"provision-splash-status\" style=\"color:%s;\">%s</div>"
-	                 "</div>",
-	                 (unsigned)s->width, (unsigned)s->height, bg, fg,
-	                 s->distro, sub, s->status);
-	return n > 0 ? (size_t)n : 0u;
+	                 "<div>Setting up WSL: ",
+	                 (unsigned)s->width, (unsigned)s->height, bg, fg);
+	if (n > 0) {
+		pos += ((size_t)n >= rem) ? (rem - 1u) : (size_t)n;
+	}
+	pos = csg_buf_append_html_escaped(out_buf, out_cap, pos, s->distro);
+	if (pos < out_cap - 1u) {
+		rem = out_cap - pos;
+		n = snprintf(out_buf + pos, rem, "</div><div id=\"provision-splash-status\" style=\"color:%s;\">", sub);
+		if (n > 0) {
+			pos += ((size_t)n >= rem) ? (rem - 1u) : (size_t)n;
+		}
+	}
+	pos = csg_buf_append_html_escaped(out_buf, out_cap, pos, s->status);
+	pos = csg_buf_append_lit(out_buf, out_cap, pos, "</div></div>");
+	return pos;
 }
 
 /* --- Thin zero-alloc bindings to @infra src/accounts/ --- */

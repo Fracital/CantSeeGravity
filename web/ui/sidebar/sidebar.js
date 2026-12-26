@@ -176,6 +176,69 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+const SIDEBAR_ORDER_STORAGE_KEY = "agy.sidebar.order.v1";
+const SIDEBAR_ARCHIVED_STORAGE_KEY = "agy.sidebar.archived.v1";
+const SIDEBAR_PINNED_STORAGE_KEY = "agy.sidebar.pinned.v1";
+const SIDEBAR_PREFS_STORAGE_KEY = "agy.sidebar.prefs.v1";
+
+function loadStoredJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed !== null && parsed !== undefined ? parsed : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function saveStoredJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (_) {}
+}
+
+function sortAndFilterRows(rows, sortMode, filterMode, manualOrder) {
+  let out = rows.slice();
+  const f = String(filterMode || "all").toLowerCase();
+  if (f === "pinned") {
+    out = out.filter((r) => Boolean(r.pinned || r.section === "pinned"));
+  } else if (f === "unread") {
+    out = out.filter((r) => Boolean(r.has_unread || r.hasUnread || r.unread));
+  } else if (f === "24h" || f === "7d" || f === "30d") {
+    const days = f === "24h" ? 1 : f === "7d" ? 7 : 30;
+    const cutoff = Date.now() - days * 86400 * 1000;
+    out = out.filter((r) => !r.tsMs || r.tsMs >= cutoff);
+  }
+  const s = String(sortMode || "last_updated").toLowerCase();
+  if (s === "custom" && Array.isArray(manualOrder) && manualOrder.length > 0) {
+    const idxMap = new Map(manualOrder.map((id, i) => [id, i]));
+    out.sort((a, b) => {
+      const ia = idxMap.has(a.id) ? idxMap.get(a.id) : Number.MAX_SAFE_INTEGER;
+      const ib = idxMap.has(b.id) ? idxMap.get(b.id) : Number.MAX_SAFE_INTEGER;
+      if (ia !== ib) return ia - ib;
+      return (b.tsMs || 0) - (a.tsMs || 0);
+    });
+  } else if (s === "last_user_prompt") {
+    out.sort((a, b) => (b.lastPromptMs || b.tsMs || 0) - (a.lastPromptMs || a.tsMs || 0));
+  } else {
+    out.sort((a, b) => (b.tsMs || 0) - (a.tsMs || 0));
+  }
+  return out;
+}
+
+function moveIdInOrder(currentIds, draggedId, targetId, insertAfter) {
+  if (!draggedId || !targetId || draggedId === targetId) return currentIds.slice();
+  const next = currentIds.filter((id) => id !== draggedId);
+  const targetIdx = next.indexOf(targetId);
+  if (targetIdx === -1) {
+    next.push(draggedId);
+  } else {
+    next.splice(insertAfter ? targetIdx + 1 : targetIdx, 0, draggedId);
+  }
+  return next;
+}
+
 function notifyCore(eventId, detail = "") {
   const rt = window.csgRuntime;
   if (rt && typeof rt.dispatchEvent === "function") {
@@ -209,6 +272,7 @@ export function mountSidebar(container, initialData = {}) {
     showAgents: false,
     sortMode: "last_updated",
     filterActivity: "all",
+    manualOrder: loadStoredJson(SIDEBAR_ORDER_STORAGE_KEY, []),
     badgeTone: "primary",
     customizeOpen: false,
     projectModalOpen: false,
@@ -260,7 +324,7 @@ export function mountSidebar(container, initialData = {}) {
   const STANDALONE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   function renderRowList(sectionKey) {
-    const items = state.rows.filter(
+    const baseItems = state.rows.filter(
       (r) =>
         r &&
         r.section === sectionKey &&
@@ -272,6 +336,7 @@ export function mountSidebar(container, initialData = {}) {
         r.title &&
         !STANDALONE_UUID_RE.test(String(r.title).trim())
     );
+    const items = sortAndFilterRows(baseItems, state.sortMode, state.filterActivity, state.manualOrder);
     if (items.length === 0) {
       return `<div class="px-2 py-2 text-xs text-muted-foreground select-none" data-empty-section="${sectionKey}">No ${sectionKey} conversations</div>`;
     }
@@ -887,7 +952,7 @@ export function mountSidebar(container, initialData = {}) {
     const filterBtn = container.querySelector('[data-action="cycle-filter"]');
     if (filterBtn) {
       filterBtn.addEventListener("click", () => {
-        const order = ["all", "24h", "7d", "30d"];
+        const order = ["all", "pinned", "unread", "24h", "7d", "30d"];
         state.filterActivity = order[(order.indexOf(state.filterActivity) + 1) % order.length];
         notifyCore(SIDEBAR_EVENTS.filterActivity, state.filterActivity);
         render();
@@ -912,10 +977,47 @@ export function mountSidebar(container, initialData = {}) {
         const rowId = wrap ? wrap.dataset.rowId : "";
         state.activeId = rowId;
         const row = state.rows.find((r) => r.id === rowId) || null;
-        if (row) row.unread = false;
+        if (row) {
+          row.unread = false;
+          row.has_unread = false;
+        }
         notifyCore(SIDEBAR_EVENTS.selectRow, rowId);
         window.dispatchEvent(new CustomEvent("csg:open-conversation", { detail: { conversationId: rowId, row } }));
         render();
+      });
+    });
+
+    let draggedStandaloneRowId = "";
+    container.querySelectorAll('[data-testid="conversation-row-sidebar"][draggable="true"]').forEach((rowEl) => {
+      rowEl.addEventListener("dragstart", (ev) => {
+        draggedStandaloneRowId = rowEl.dataset.rowId || "";
+        if (ev.dataTransfer) {
+          ev.dataTransfer.effectAllowed = "move";
+          ev.dataTransfer.setData("text/plain", draggedStandaloneRowId);
+        }
+        rowEl.style.opacity = "0.5";
+      });
+      rowEl.addEventListener("dragover", (ev) => {
+        ev.preventDefault();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+      });
+      rowEl.addEventListener("drop", (ev) => {
+        ev.preventDefault();
+        const srcId = draggedStandaloneRowId || (ev.dataTransfer && ev.dataTransfer.getData("text/plain")) || "";
+        const dstId = rowEl.dataset.rowId || "";
+        if (!srcId || !dstId || srcId === dstId) return;
+        const rect = rowEl.getBoundingClientRect();
+        const insertAfter = ev.clientY > rect.top + rect.height / 2;
+        const currentIds = state.rows.map((r) => r.id);
+        state.manualOrder = moveIdInOrder(currentIds, srcId, dstId, insertAfter);
+        state.sortMode = "custom";
+        saveStoredJson(SIDEBAR_ORDER_STORAGE_KEY, state.manualOrder);
+        notifyCore(SIDEBAR_EVENTS.sortCustom, state.manualOrder.join(","));
+        render();
+      });
+      rowEl.addEventListener("dragend", () => {
+        draggedStandaloneRowId = "";
+        rowEl.style.opacity = "";
       });
     });
 
@@ -970,11 +1072,18 @@ export function mountSidebar(container, initialData = {}) {
           notifyCore(SIDEBAR_EVENTS.selectRow, id);
         } else if (action === "row-toggle-pin") {
           const row = state.rows.find((r) => r.id === id);
-          if (row) row.section = row.section === "pinned" ? "conversations" : "pinned";
+          if (row) {
+            row.pinned = !row.pinned;
+            row.section = row.pinned ? "pinned" : "conversations";
+          }
           notifyCore(SIDEBAR_EVENTS.pinnedActions, id);
         } else if (action === "row-toggle-unread") {
           const row = state.rows.find((r) => r.id === id);
-          if (row) row.unread = !row.unread;
+          if (row) {
+            const nextUnread = !(row.has_unread || row.unread);
+            row.unread = nextUnread;
+            row.has_unread = nextUnread;
+          }
           notifyCore(SIDEBAR_EVENTS.selectRow, id);
         } else if (action === "row-archive") {
           const row = state.rows.find((r) => r.id === id);
@@ -1217,6 +1326,7 @@ if (typeof document !== "undefined") {
 
         const rawTs = c.last_modified_time ?? c.updated_at ?? c.updated ?? c.timestamp ?? "";
         const tsMs = parseEpochMs(rawTs);
+        const lastPromptMs = parseEpochMs(c.last_user_prompt_time ?? c.last_prompt_at ?? rawTs);
         const stStr = String(c.status || c.run_status || "").toLowerCase();
         const taskRunning = Boolean(
           c.taskRunning ||
@@ -1230,14 +1340,20 @@ if (typeof document !== "undefined") {
             c.running === true ||
             (!taskRunning && /running|active|in_progress|working/.test(stStr))
         );
-        const pinned = Boolean(c.pinned);
+        const convId = id || title;
+        if (archivedIds.has(convId)) return null;
+        const pinned =
+          Object.prototype.hasOwnProperty.call(pinnedOverrides, convId)
+            ? Boolean(pinnedOverrides[convId])
+            : Boolean(c.pinned);
         const hasUnread = c.has_unread === true;
         return {
-          id: id || title,
+          id: convId,
           title,
-          href: c.href || `/c/${encodeURIComponent(id || title)}`,
+          href: c.href || `/c/${encodeURIComponent(convId)}`,
           age: formatRelativeAge(rawTs),
           tsMs,
+          lastPromptMs,
           hasUnread,
           unread: hasUnread,
           loading,
@@ -1267,11 +1383,56 @@ if (typeof document !== "undefined") {
       let activeProjId = "";
       let cachedProjects = [];
       let cachedConversations = [];
+      let shellSortMode = loadStoredJson(SIDEBAR_PREFS_STORAGE_KEY, {}).sortMode || "last_updated";
+      let shellFilterMode = loadStoredJson(SIDEBAR_PREFS_STORAGE_KEY, {}).filterMode || "all";
+      let shellManualOrder = loadStoredJson(SIDEBAR_ORDER_STORAGE_KEY, []);
+      const archivedIds = new Set(loadStoredJson(SIDEBAR_ARCHIVED_STORAGE_KEY, []));
+      const pinnedOverrides = loadStoredJson(SIDEBAR_PINNED_STORAGE_KEY, {});
+      let draggedShellRowId = "";
       const expandedProjects = new Set();
       const expandedProjectShowAll = new Set();
       try {
         activeConvId = new URLSearchParams(window.location.search).get("c") || "";
       } catch (_) {}
+
+      const persistShellPrefs = () => {
+        saveStoredJson(SIDEBAR_PREFS_STORAGE_KEY, { sortMode: shellSortMode, filterMode: shellFilterMode });
+      };
+
+      const syncPinnedToTabstrip = (row, isPinned) => {
+        if (!row) return;
+        pinnedOverrides[row.id] = Boolean(isPinned);
+        saveStoredJson(SIDEBAR_PINNED_STORAGE_KEY, pinnedOverrides);
+        window.dispatchEvent(
+          new CustomEvent("csg:conversation-pin-toggled", {
+            detail: { conversationId: row.id, pinned: Boolean(isPinned), title: row.title, row },
+          })
+        );
+        if (window.csgShell && typeof window.csgShell.syncPinnedTab === "function") {
+          window.csgShell.syncPinnedTab(row.id, Boolean(isPinned), row);
+        }
+      };
+
+      const archiveShellConversation = (rid) => {
+        if (!rid) return;
+        archivedIds.add(rid);
+        saveStoredJson(SIDEBAR_ARCHIVED_STORAGE_KEY, Array.from(archivedIds));
+        notifyCore(SIDEBAR_EVENTS.archiveRow, rid);
+        window.dispatchEvent(
+          new CustomEvent("csg:conversation-archived", { detail: { conversationId: rid } })
+        );
+        cachedConversations = cachedConversations.filter((x) => x.id !== rid);
+        renderIntoShell(cachedConversations);
+      };
+
+      const togglePinShellConversation = (rid) => {
+        const row = cachedConversations.find((x) => x.id === rid);
+        if (!row) return;
+        row.pinned = !row.pinned;
+        syncPinnedToTabstrip(row, row.pinned);
+        notifyCore(SIDEBAR_EVENTS.pinnedActions, rid);
+        renderIntoShell(cachedConversations);
+      };
 
       const syncActiveRowHighlight = (convId) => {
         activeConvId = String(convId || "");
@@ -1389,6 +1550,27 @@ if (typeof document !== "undefined") {
           </div>`;
       };
 
+      const openShellConversationContextMenu = (row, x, y, triggerEl) => {
+        if (!row) return;
+        const ctxApi = window.CsgContextMenus;
+        if (ctxApi && typeof ctxApi.renderContextMenu === "function" && ctxApi.CONVERSATION_CONTEXT_MENU) {
+          ctxApi.renderContextMenu(ctxApi.CONVERSATION_CONTEXT_MENU, x, y, {
+            conversationId: row.id,
+            title: row.title,
+            pinned: Boolean(row.pinned),
+            unread: Boolean(row.hasUnread),
+            project: row.project || "",
+            triggerEl,
+          });
+          return;
+        }
+        window.dispatchEvent(
+          new CustomEvent("csg:conversation-context-menu", {
+            detail: { conversationId: row.id, row, x, y, triggerEl },
+          })
+        );
+      };
+
       const bindConversationRowActions = (rootEl) => {
         if (!rootEl) return;
         rootEl.querySelectorAll('[data-testid="conversation-row-sidebar"] a').forEach((a) => {
@@ -1405,10 +1587,58 @@ if (typeof document !== "undefined") {
           btn.addEventListener("click", (ev) => {
             ev.preventDefault();
             ev.stopPropagation();
+            archiveShellConversation(btn.dataset.rowId);
+          });
+        });
+        rootEl.querySelectorAll('[data-testid="conversation-kebab"]').forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
             const rid = btn.dataset.rowId;
-            notifyCore(SIDEBAR_EVENTS.archiveRow, rid);
-            cachedConversations = cachedConversations.filter((x) => x.id !== rid);
+            const row = cachedConversations.find((x) => x.id === rid) || null;
+            const rect = btn.getBoundingClientRect();
+            notifyCore(SIDEBAR_EVENTS.rowMoreOptions, rid);
+            openShellConversationContextMenu(row, Math.round(rect.right + 4), Math.round(rect.top), btn);
+          });
+        });
+        rootEl.querySelectorAll('[data-testid="conversation-row-sidebar"]').forEach((rowEl) => {
+          rowEl.addEventListener("contextmenu", (ev) => {
+            ev.preventDefault();
+            const rid = rowEl.dataset.rowId;
+            const row = cachedConversations.find((x) => x.id === rid) || null;
+            notifyCore(SIDEBAR_EVENTS.rowMoreOptions, rid);
+            openShellConversationContextMenu(row, Math.round(ev.clientX), Math.round(ev.clientY), rowEl);
+          });
+          rowEl.addEventListener("dragstart", (ev) => {
+            draggedShellRowId = rowEl.dataset.rowId || "";
+            if (ev.dataTransfer) {
+              ev.dataTransfer.effectAllowed = "move";
+              ev.dataTransfer.setData("text/plain", draggedShellRowId);
+            }
+            rowEl.style.opacity = "0.5";
+          });
+          rowEl.addEventListener("dragover", (ev) => {
+            ev.preventDefault();
+            if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+          });
+          rowEl.addEventListener("drop", (ev) => {
+            ev.preventDefault();
+            const srcId = draggedShellRowId || (ev.dataTransfer && ev.dataTransfer.getData("text/plain")) || "";
+            const dstId = rowEl.dataset.rowId || "";
+            if (!srcId || !dstId || srcId === dstId) return;
+            const rect = rowEl.getBoundingClientRect();
+            const insertAfter = ev.clientY > rect.top + rect.height / 2;
+            const currentIds = cachedConversations.map((r) => r.id);
+            shellManualOrder = moveIdInOrder(currentIds, srcId, dstId, insertAfter);
+            shellSortMode = "custom";
+            saveStoredJson(SIDEBAR_ORDER_STORAGE_KEY, shellManualOrder);
+            persistShellPrefs();
+            notifyCore(SIDEBAR_EVENTS.sortCustom, shellManualOrder.join(","));
             renderIntoShell(cachedConversations);
+          });
+          rowEl.addEventListener("dragend", () => {
+            draggedShellRowId = "";
+            rowEl.style.opacity = "";
           });
         });
       };
@@ -1523,13 +1753,30 @@ if (typeof document !== "undefined") {
         if (!shellConvList || !Array.isArray(rows)) return;
         const norm = rows.map(normalizeRow).filter(Boolean);
         cachedConversations = norm;
-        const nonProjectUnpinned = norm.filter((r) => !r.project && !r.pinned);
-        shellConvList.innerHTML = nonProjectUnpinned.map(renderConversationRowHtml).join("");
+        const base =
+          shellFilterMode === "pinned"
+            ? norm.filter((r) => r.pinned)
+            : shellFilterMode === "unread"
+              ? norm.filter((r) => r.hasUnread)
+              : norm.filter((r) => !r.project && !r.pinned);
+        const visible = sortAndFilterRows(base, shellSortMode, shellFilterMode, shellManualOrder);
+        shellConvList.innerHTML = visible.map(renderConversationRowHtml).join("");
         bindConversationRowActions(shellConvList);
         if (cachedProjects.length > 0 && expandedProjects.size > 0) {
           renderProjectsIntoShell(cachedProjects);
         }
       };
+
+      window.addEventListener("csg:context-menu-action", (ev) => {
+        const d = ev.detail || {};
+        const cid = d.conversationId || (d.context && d.context.conversationId) || "";
+        if (!cid) return;
+        if (d.action === "conversation_archive" || d.action === "archive") {
+          archiveShellConversation(cid);
+        } else if (d.action === "conversation_pin" || d.action === "pin") {
+          togglePinShellConversation(cid);
+        }
+      });
 
       window.addEventListener("csg:open-conversation", (ev) => {
         const d = ev.detail || {};
@@ -1581,6 +1828,27 @@ if (typeof document !== "undefined") {
         renderRows: renderIntoShell,
         renderProjects: renderProjectsIntoShell,
         applyPayload,
+        setSortMode(mode) {
+          shellSortMode = String(mode || "last_updated");
+          persistShellPrefs();
+          renderIntoShell(cachedConversations);
+        },
+        setFilterMode(mode) {
+          shellFilterMode = String(mode || "all");
+          persistShellPrefs();
+          renderIntoShell(cachedConversations);
+        },
+        archiveConversation: archiveShellConversation,
+        togglePinConversation: togglePinShellConversation,
+        getState() {
+          return {
+            sortMode: shellSortMode,
+            filterMode: shellFilterMode,
+            manualOrder: shellManualOrder.slice(),
+            archivedIds: Array.from(archivedIds),
+            pinnedOverrides: { ...pinnedOverrides },
+          };
+        },
       };
     }
   };

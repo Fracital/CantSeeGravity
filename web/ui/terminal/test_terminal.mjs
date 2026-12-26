@@ -170,4 +170,36 @@ assert.ok(withGoalsArtHtml.includes("plan.md"));
 assert.equal(typeof ovMod.openAuxSidePanel, "function");
 assert.equal(typeof ovMod.openOrToggleInlineTerminal, "function");
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok");
+/* 6. Verify Wave 39b ANSI SGR parsing, Ctrl+C interrupt, copy selection, and event bridge */
+const segs = mod.parseAnsiSegments("\x1b[1;31mERR\x1b[22;32mOK\x1b[37mW\x1b[2;36mC\x1b[0m plain\x1b]0;title\x07\x1b[2K");
+assert.equal(segs.length, 5);
+assert.deepEqual(segs[0], { text: "ERR", classes: ["csg-ansi-bold", "csg-ansi-red"] });
+assert.deepEqual(segs[1], { text: "OK", classes: ["csg-ansi-green"] });
+assert.deepEqual(segs[2], { text: "W", classes: ["csg-ansi-white"] });
+assert.deepEqual(segs[3], { text: "C", classes: ["csg-ansi-dim", "csg-ansi-cyan"] });
+assert.deepEqual(segs[4], { text: " plain", classes: [] });
+
+const mockPane = { id: 9, cwd: "~/repo", lines: [], running: true, exitCode: 0, draft: "sleep 10" };
+assert.equal(mod.interruptPane(mockPane, "sleep 10"), true);
+assert.equal(mockPane.running, false);
+assert.equal(mockPane.exitCode, 130);
+assert.equal(mockPane.draft, "");
+assert.ok(mockPane.lines.some((l) => l.includes("^C")));
+
+const dispatched = [];
+globalThis.window.dispatchEvent = (ev) => { dispatched.push(ev); };
+const qRes = mod.handleTerminalBridgeEvent("quote", { text: "PASS 24/24", cwd: "~/repo", termId: 1 });
+assert.equal(qRes.ok, true);
+assert.equal(qRes.formatted, "```\nPASS 24/24\n```");
+const sqRes = mod.handleTerminalBridgeEvent("side-question", { text: "why failed?", cwd: "~/repo", termId: 1 });
+assert.equal(sqRes.ok, true);
+const artRes = mod.handleTerminalBridgeEvent("open-artifact", { id: "a1", uri: "file:///plan.md", line: 12 });
+assert.equal(artRes.ok, true);
+assert.equal(artRes.line, 12);
+assert.deepEqual(dispatched.map((e) => e.type), [
+  "csg:terminal-quote-result",
+  "csg:terminal-side-question-result",
+  "csg:terminal-open-artifact-result"
+]);
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok");

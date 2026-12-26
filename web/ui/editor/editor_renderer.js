@@ -446,7 +446,12 @@
       ignoreWhitespace: false,
       wordWrap: true,
       findVisible: false,
+      findQuery: '',
+      findMatchIndex: 0,
+      findMatchCount: 0,
       expandAll: false,
+      apiBase: '',
+      convId: '',
       diffViewMode: 'working-tree',
       diffModeMenuOpen: false,
       codePreviewMode: 'raw',
@@ -546,6 +551,19 @@
         }).join('') + '</nav>';
 
       /* 4. Main content (Review Diff or Code File Viewer + stock artifact & review anchors) */
+      var findBarHtml = state.findVisible
+        ? '<div class="csg-diff-toolbar" data-find-bar="true" style="height:34px;background:var(--card);border-bottom:1px solid var(--border)">' +
+            '<div style="display:flex;align-items:center;gap:6px;flex:1;min-width:0">' +
+              '<input class="csg-file-tree-filter" data-find-input="true" type="text" placeholder="Find in diff..." value="' + escHtml(state.findQuery) + '" style="max-width:260px;height:24px" />' +
+              '<span data-find-count="true" style="font-size:11px;color:var(--muted-foreground);font-family:var(--editor-font-family)">' + (state.findQuery ? (state.findMatchCount > 0 ? ((state.findMatchIndex + 1) + '/' + state.findMatchCount) : '0/0') : '') + '</span>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:4px">' +
+              '<button class="csg-ed-toolbtn" data-action="editor.find.prev" aria-label="Previous match" title="Previous match">&#9650;</button>' +
+              '<button class="csg-ed-toolbtn" data-action="editor.find.next" aria-label="Next match" title="Next match">&#9660;</button>' +
+              '<button class="csg-ed-toolbtn" data-action="editor.find.close" aria-label="Close find" title="Close find">' + svgGlyph('close', 12) + '</button>' +
+            '</div>' +
+          '</div>'
+        : '';
       var contentHtml = '';
       if (state.activeTab === 'review' || state.activeTab === 'files') {
         var expandAction = state.expandAll ? 'editor.diff.collapse_all' : 'editor.diff.expand_all';
@@ -571,6 +589,7 @@
             '<button id="csg-diff-btn-expand" class="csg-ed-toolbtn" title="' + (state.expandAll ? I18N.collapseAll : I18N.expandAll) + '" data-action="' + expandAction + '" aria-pressed="' + state.expandAll + '">' + (state.expandAll ? I18N.collapseAll : I18N.expandAll) + '</button>' +
           '</div>' +
         '</div>' +
+        findBarHtml +
         '<div id="review-changes-loading" data-testid="review-changes-loading" style="' + (state.loadingChanges ? '' : 'display:none') + '">Loading changes...</div>' +
         '<button id="review-plugin-source-caution" data-testid="review-plugin-source-caution" data-action="editor.review.plugin_source_caution" style="display:none">Review plugin source</button>' +
         '<div id="csg-diff-scroll" style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px">' +
@@ -602,7 +621,7 @@
         '</div>';
       } else {
         var activeFile = diffs.find(function (f) { return f.uri === state.activeTab; }) || diffs[0];
-        contentHtml = '<div id="csg-diff-scroll" style="flex:1 1 auto;min-height:0;overflow-y:auto">' +
+        contentHtml = findBarHtml + '<div id="csg-diff-scroll" style="flex:1 1 auto;min-height:0;overflow-y:auto">' +
           renderCodeViewerHtml(activeFile, { wordWrap: state.wordWrap }) +
         '</div>';
       }
@@ -646,6 +665,85 @@
           }
         });
       }
+
+      /* Apply find highlights & bind find input when Find bar is visible */
+      if (state.findVisible) {
+        applyFindHighlights();
+        var findInput = container.querySelector('[data-find-input="true"]');
+        if (findInput) {
+          findInput.addEventListener('input', function (ev) {
+            state.findQuery = ev.target.value;
+            state.findMatchIndex = 0;
+            applyFindHighlights();
+          });
+          findInput.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Escape') {
+              ev.preventDefault();
+              state.findVisible = false;
+              state.findQuery = '';
+              state.findMatchCount = 0;
+              render();
+            } else if (ev.key === 'Enter') {
+              ev.preventDefault();
+              stepFindMatch(ev.shiftKey ? -1 : 1);
+            }
+          });
+        }
+      }
+    }
+
+    function applyFindHighlights() {
+      var cells = container.querySelectorAll('.csg-line-cell');
+      var matches = [];
+      var q = state.findQuery.toLowerCase();
+      for (var i = 0; i < cells.length; i++) {
+        cells[i].style.outline = '';
+        cells[i].removeAttribute('data-find-match');
+        if (q && (cells[i].textContent || '').toLowerCase().indexOf(q) !== -1) {
+          cells[i].setAttribute('data-find-match', 'true');
+          cells[i].style.outline = '1px solid var(--editor-find-match-background, #528BFF3D)';
+          matches.push(cells[i]);
+        }
+      }
+      state.findMatchCount = matches.length;
+      if (matches.length > 0) {
+        if (state.findMatchIndex >= matches.length) state.findMatchIndex = 0;
+        if (state.findMatchIndex < 0) state.findMatchIndex = matches.length - 1;
+        var cur = matches[state.findMatchIndex];
+        cur.style.outline = '2px solid var(--primary, #2F71E3)';
+        if (typeof cur.scrollIntoView === 'function') {
+          cur.scrollIntoView({ block: 'nearest' });
+        }
+      }
+      var countEl = container.querySelector('[data-find-count="true"]');
+      if (countEl) {
+        countEl.textContent = q ? (matches.length > 0 ? ((state.findMatchIndex + 1) + '/' + matches.length) : '0/0') : '';
+      }
+    }
+
+    function stepFindMatch(delta) {
+      if (state.findMatchCount <= 0) return;
+      state.findMatchIndex = (state.findMatchIndex + delta + state.findMatchCount) % state.findMatchCount;
+      applyFindHighlights();
+    }
+
+    function onKeyDown(ev) {
+      if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && (ev.key === 'f' || ev.key === 'F')) {
+        ev.preventDefault();
+        state.findVisible = true;
+        render();
+        var fi = container.querySelector('[data-find-input="true"]');
+        if (fi) { fi.focus(); fi.select(); }
+      } else if (ev.key === 'Escape' && state.findVisible) {
+        ev.preventDefault();
+        state.findVisible = false;
+        state.findQuery = '';
+        state.findMatchCount = 0;
+        render();
+      }
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('keydown', onKeyDown);
     }
 
     container.addEventListener('click', function (ev) {
@@ -676,6 +774,17 @@
         state.wordWrap = !state.wordWrap;
       } else if (act === 'editor.view.toggle_find') {
         state.findVisible = !state.findVisible;
+        if (!state.findVisible) { state.findQuery = ''; state.findMatchCount = 0; }
+      } else if (act === 'editor.find.next') {
+        stepFindMatch(1);
+        return;
+      } else if (act === 'editor.find.prev') {
+        stepFindMatch(-1);
+        return;
+      } else if (act === 'editor.find.close') {
+        state.findVisible = false;
+        state.findQuery = '';
+        state.findMatchCount = 0;
       } else if (act === 'editor.diff.expand_all') {
         state.expandAll = true;
       } else if (act === 'editor.diff.collapse_all') {
@@ -733,7 +842,93 @@
     });
 
     render();
-    return { render: render, state: state };
+    return {
+      render: render,
+      state: state,
+      setPayloads: function (nextPayloads) {
+        rawPayloads = Array.isArray(nextPayloads) && nextPayloads.length > 0 ? nextPayloads : SAMPLE_TURN_DIFFS;
+        render();
+      },
+      openFilePayload: function (uri, content) {
+        var existing = rawPayloads.find(function (p) { return p.uri === uri; });
+        if (existing) {
+          existing.modifiedContent = content;
+        } else {
+          rawPayloads.push({ uri: uri, originalContent: content, modifiedContent: content, hasModelEdited: false });
+        }
+        if (state.openTabs.indexOf(uri) === -1) state.openTabs.push(uri);
+        state.activeTab = uri;
+        render();
+      },
+      destroy: function () {
+        if (typeof document !== 'undefined') document.removeEventListener('keydown', onKeyDown);
+      }
+    };
+  }
+
+  /* Live API loaders for GET /api/diff and GET /api/file (fallback to SAMPLE_TURN_DIFFS only offline) */
+  function normalizeDiffResponse(data) {
+    if (!data) return null;
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data.files)) {
+      return data.files.map(function (f) {
+        return {
+          uri: f.uri || f.path || f.file || 'untitled',
+          originalContent: f.originalContent != null ? f.originalContent : (f.original || ''),
+          modifiedContent: f.modifiedContent != null ? f.modifiedContent : (f.modified || f.content || ''),
+          hasModelEdited: !!f.hasModelEdited
+        };
+      });
+    }
+    if (data.fileDiffs && typeof data.fileDiffs === 'object') {
+      return Object.keys(data.fileDiffs).map(function (uri) {
+        var d = data.fileDiffs[uri] || {};
+        return {
+          uri: uri,
+          originalContent: d.originalContent != null ? d.originalContent : (d.originalContents || ''),
+          modifiedContent: d.modifiedContent != null ? d.modifiedContent : (d.modifiedContents || ''),
+          hasModelEdited: !!d.hasModelEdited
+        };
+      });
+    }
+    return null;
+  }
+
+  function loadLiveDiff(apiBase, convId) {
+    var base = String(apiBase || '').replace(/\/+$/, '');
+    var qs = convId ? ('?id=' + encodeURIComponent(convId)) : '';
+    var url = base + '/api/diff' + qs;
+    if (typeof fetch !== 'function') return Promise.resolve(SAMPLE_TURN_DIFFS);
+    return fetch(url, { credentials: 'include' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        var norm = normalizeDiffResponse(data);
+        return (norm && norm.length > 0) ? norm : SAMPLE_TURN_DIFFS;
+      })
+      .catch(function () { return SAMPLE_TURN_DIFFS; });
+  }
+
+  function loadLiveFile(apiBase, filePath, convId) {
+    var base = String(apiBase || '').replace(/\/+$/, '');
+    var params = ['path=' + encodeURIComponent(filePath || '')];
+    if (convId) params.push('id=' + encodeURIComponent(convId));
+    var url = base + '/api/file?' + params.join('&');
+    if (typeof fetch !== 'function') return Promise.resolve({ uri: filePath, content: '' });
+    return fetch(url, { credentials: 'include' })
+      .then(function (r) {
+        if (!r.ok) return null;
+        var ct = (r.headers && r.headers.get('content-type')) || '';
+        if (ct.indexOf('application/json') !== -1) return r.json();
+        return r.text().then(function (t) { return { uri: filePath, content: t }; });
+      })
+      .then(function (data) {
+        if (!data) return { uri: filePath, content: '' };
+        return {
+          uri: data.uri || data.path || filePath,
+          content: data.content != null ? data.content : (data.modifiedContent || '')
+        };
+      })
+      .catch(function () { return { uri: filePath, content: '' }; });
   }
 
   /* Public API (also consumable by @ui-chat for inline message diffs and shell Review/Files pane) */
@@ -742,6 +937,8 @@
     mountFromRealFiles: function (container, filePairs) {
       return mountEditorApp(container, filePairs);
     },
+    loadLiveDiff: loadLiveDiff,
+    loadLiveFile: loadLiveFile,
     renderDiffCardHtml: renderDiffCardHtml,
     renderCodeViewerHtml: renderCodeViewerHtml,
     SAMPLE_TURN_DIFFS: SAMPLE_TURN_DIFFS

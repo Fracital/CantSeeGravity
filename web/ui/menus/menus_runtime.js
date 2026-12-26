@@ -295,11 +295,35 @@ export function openMenuForTrigger(menuId, triggerEl, side, align) {
   return panel;
 }
 
+const LIVE_SHELL_OWNED_MENUS = new Set([
+  "app_logo_menu",
+  "header_more_menu",
+  "titlebar_more_menu",
+  "workspace_picker",
+  "jj_worktree_menu",
+  "composer_plus_menu",
+  "model_picker",
+  "execution_mode_menu",
+  "search_modal"
+]);
+
+function isLiveShellDocument(root = document) {
+  if (!root || typeof root.querySelector !== "function") return false;
+  return !!(
+    root.querySelector("#agy-shell") ||
+    root.querySelector("#csg-shell-prompt") ||
+    (typeof window !== "undefined" && (window.csgRemoteHub || window.csgComposerPalette))
+  );
+}
+
 export function installMenusRuntime(root = document) {
   if (typeof window === "undefined" || window.__csgMenusRuntimeInstalled) return;
   window.__csgMenusRuntimeInstalled = true;
   ensureMenuStyles();
-  restorePersistedState(root);
+  const liveShell = isLiveShellDocument(root);
+  if (!liveShell) {
+    restorePersistedState(root);
+  }
 
   const prevDispatch = window.CsgMenuDispatch;
   window.CsgMenuDispatch = (ev) => {
@@ -323,7 +347,9 @@ export function installMenusRuntime(root = document) {
     if (!target) return;
     if (activeMenuEl && activeMenuEl.contains(target)) return;
 
+    const isLive = isLiveShellDocument(root);
     for (const entry of TRIGGER_MAP) {
+      if (isLive && LIVE_SHELL_OWNED_MENUS.has(entry.menuId)) continue;
       const btn = target.closest(entry.selector);
       if (btn) {
         ev.preventDefault();

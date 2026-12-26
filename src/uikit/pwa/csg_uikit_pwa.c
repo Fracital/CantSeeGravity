@@ -68,19 +68,13 @@ static const csg_pwa_manifest_spec_t CSG_PWA_MANIFEST = {
 	sizeof(CSG_PWA_ICONS) / sizeof(CSG_PWA_ICONS[0])
 };
 
+/*
+ * Static immutable precache list synced 1:1 with web/ui/pwa/sw.js (csg-pwa-v4).
+ * HTML navigations ("/", "/index.html", "/c/...") and mutable unhashed scripts/CSS
+ * are strictly excluded per zero-leak SSR policy.
+ */
 static const char *const CSG_PWA_PRECACHE[] = {
-	"/",
-	"/index.html",
-	"/shell_append.css",
-	"/shell_hydrate.js",
-	"/styles.css",
-	"/csg_runtime.js",
 	"/cantseegravity.wasm",
-	"/holiday_snow.js",
-	"/pwa/pwa_install.js",
-	"/pwa/pwa_install.css",
-	"/assets/css/first-paint.css",
-	"/assets/css/jetbox.css",
 	"/manifest.webmanifest",
 	"/favicon.ico",
 	"/apple-touch-icon.png",
@@ -149,7 +143,7 @@ const csg_pwa_manifest_spec_t *csg_pwa_manifest_spec(void) {
 }
 
 const char *csg_pwa_cache_name(void) {
-	return "csg-pwa-v3";
+	return "csg-pwa-v4";
 }
 
 const char *const *csg_pwa_precache_urls(size_t *out_count) {

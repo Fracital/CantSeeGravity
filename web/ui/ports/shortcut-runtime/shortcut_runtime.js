@@ -276,6 +276,28 @@
     return SCOPE_PRIORITY[bindingScope] || 0;
   }
 
+  function detectActiveDomScope(ev) {
+    if (typeof document === "undefined") return "global";
+    var el = (ev && ev.target && typeof ev.target.closest === "function")
+      ? ev.target
+      : (document.activeElement && typeof document.activeElement.closest === "function" ? document.activeElement : null);
+    if (el) {
+      if (el.closest("#csg-fastpick-backdrop, #csg-fastpick, .agy-fastpick, [role='dialog'][aria-label='Command Palette']")) return "palette";
+      if (el.closest("#csg-settings-dialog, #csg-settings-backdrop, .settings-modal-container, [aria-label='Settings']")) return "settings";
+      if (el.closest("#csg-terminal-panel, .csg-terminal-panel, .xterm, [data-csg-surface='terminal']")) return "terminal";
+      if (el.closest("#csg-editor-panel, .csg-editor-surface, .monaco-editor, [data-csg-surface='editor']")) return "editor";
+      if (el.closest("#agent-input-box, #csg-shell-prompt, #csg-slot-composer, .surface-composer")) return "composer";
+      if (el.closest("#csg-slot-chat, .csg-chat-scroller, [data-csg-surface='chat']")) return "conversation";
+    }
+    if (typeof document.querySelector === "function") {
+      var settingsOpen = document.querySelector("#csg-settings-dialog:not([hidden])");
+      if (settingsOpen && settingsOpen.offsetParent !== null) return "settings";
+      var chatVisible = document.querySelector("#csg-slot-chat:not(.hidden)");
+      if (chatVisible) return "conversation";
+    }
+    return "window";
+  }
+
   function createShortcutRuntime(registry, options) {
     var opts = options || {};
     var rows = Array.isArray(registry) ? registry : (registry && registry.rows ? registry.rows : []);
@@ -410,6 +432,10 @@
       }
 
       if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+        var shortcutCombo = isMacOS ? (row.macCombo || row.winCombo || "") : (row.winCombo || row.macCombo || "");
+        window.dispatchEvent(new CustomEvent("csg:shortcut", {
+          detail: { actionId: row.actionId, shortcut: shortcutCombo, target: target, scope: row.scope }
+        }));
         window.dispatchEvent(new CustomEvent("csg:shortcut-dispatch", { detail: result }));
         result.delivered = true;
       }
@@ -575,6 +601,7 @@
     ZOOM_STORAGE_KEY: ZOOM_STORAGE_KEY,
     readStoredZoomLevel: readStoredZoomLevel,
     applyHubZoomAction: applyHubZoomAction,
+    detectActiveDomScope: detectActiveDomScope,
     createShortcutRuntime: createShortcutRuntime
   };
 
@@ -583,7 +610,7 @@
     window.__csgShortcutRuntimeAutoInstalled = true;
     var autoBoot = function () {
       if (window.__csgShortcutRuntimeInstance) return;
-      var activeRt = createShortcutRuntime([], { bindWebDisabled: true });
+      var activeRt = createShortcutRuntime([], { bindWebDisabled: true, getActiveScope: detectActiveDomScope });
       var activeUninstall = activeRt.install(window);
       window.__csgShortcutRuntimeInstance = activeRt;
       if (typeof fetch === "function") {
@@ -592,7 +619,7 @@
           .then(function (reg) {
             if (!reg || !Array.isArray(reg.rows)) return;
             if (typeof activeUninstall === "function") activeUninstall();
-            var hydrated = createShortcutRuntime(reg, { bindWebDisabled: true });
+            var hydrated = createShortcutRuntime(reg, { bindWebDisabled: true, getActiveScope: detectActiveDomScope });
             hydrated.install(window);
             window.__csgShortcutRuntimeInstance = hydrated;
           })

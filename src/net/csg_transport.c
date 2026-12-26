@@ -1,7 +1,24 @@
+#if !defined(_WIN32) && !defined(CSG_WASM) && !defined(__EMSCRIPTEN__)
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+#endif
+
 #include "csg_transport.h"
 
 #include <string.h>
 
+#if defined(__linux__) && !defined(CSG_WASM) && !defined(__EMSCRIPTEN__)
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/random.h>
+#include <unistd.h>
+#elif (defined(__APPLE__) || defined(__unix__)) && !defined(CSG_WASM) && !defined(__EMSCRIPTEN__)
+#include <fcntl.h>
+#include <unistd.h>
+#endif
+
+/* Fallback PRNG used only in WASM or if OS CSPRNG is unavailable. */
 static uint64_t xorshift64(uint64_t *s) {
 	uint64_t x = *s ? *s : 0x9E3779B97F4A7C15ULL;
 	x ^= x << 13;
@@ -11,10 +28,66 @@ static uint64_t xorshift64(uint64_t *s) {
 	return x;
 }
 
+static bool os_csprng_fill(uint8_t *dst, size_t n) {
+#if defined(__linux__) && !defined(CSG_WASM) && !defined(__EMSCRIPTEN__)
+	size_t off = 0;
+	while (off < n) {
+		ssize_t r = getrandom(dst + off, n - off, 0);
+		if (r > 0) {
+			off += (size_t)r;
+			continue;
+		}
+		if (r < 0 && errno == EINTR) continue;
+		break;
+	}
+	if (off == n) return true;
+	int fd = open("/dev/urandom", O_RDONLY);
+	if (fd >= 0) {
+		off = 0;
+		while (off < n) {
+			ssize_t r = read(fd, dst + off, n - off);
+			if (r > 0) {
+				off += (size_t)r;
+			} else if (r < 0 && errno == EINTR) {
+				continue;
+			} else {
+				break;
+			}
+		}
+		close(fd);
+		if (off == n) return true;
+	}
+	return false;
+#elif (defined(__APPLE__) || defined(__unix__)) && !defined(CSG_WASM) && !defined(__EMSCRIPTEN__)
+	int fd = open("/dev/urandom", O_RDONLY);
+	if (fd < 0) return false;
+	size_t off = 0;
+	while (off < n) {
+		ssize_t r = read(fd, dst + off, n - off);
+		if (r <= 0) break;
+		off += (size_t)r;
+	}
+	close(fd);
+	return off == n;
+#else
+	(void)dst;
+	(void)n;
+	return false;
+#endif
+}
+
 static void fill_random(csg_transport_t *t, uint8_t *dst, size_t n) {
+	if (os_csprng_fill(dst, n)) return;
 	for (size_t i = 0; i < n; i++) {
 		dst[i] = (uint8_t)(xorshift64(&t->rng_state) & 0xFFu);
 	}
+}
+
+static uint32_t next_random_u32(csg_transport_t *t) {
+	uint8_t buf[4];
+	fill_random(t, buf, sizeof(buf));
+	return ((uint32_t)buf[0] << 24) | ((uint32_t)buf[1] << 16) |
+	       ((uint32_t)buf[2] << 8) | (uint32_t)buf[3];
 }
 
 static uint16_t compute_local_window(const csg_transport_t *t) {
@@ -118,7 +191,10 @@ static void handle_fragment(csg_transport_t *t, uint8_t channel, const uint8_t *
 	uint64_t bit = 1ULL << fh.frag_idx;
 	if (slot->frag_mask & bit) return; /* Duplicate fragment */
 
-	size_t offset = (size_t)fh.frag_idx * CSG_FRAG_DATA_MAX;
+	size_t frag_data_max = (channel == CSG_CHAN_RELIABLE_ORDERED)
+	                           ? (CSG_FRAG_DATA_MAX - 2u)
+	                           : CSG_FRAG_DATA_MAX;
+	size_t offset = (size_t)fh.frag_idx * frag_data_max;
 	if (offset + chunk_len > slot->total_len || offset + chunk_len > CSG_MAX_MESSAGE_SIZE) return;
 
 	memcpy(slot->buf + offset, chunk, chunk_len);
@@ -250,8 +326,9 @@ void csg_transport_init(csg_transport_t *t, csg_socket_t *sock, csg_role_t role,
 	t->srtt_ms     = 100u;
 	t->rttvar_ms   = 50u;
 	t->rto_ms      = 200u;
-	t->next_send_seq = 1u;
-	t->next_msg_id   = 1u;
+	t->next_send_seq         = 1u;
+	t->next_ordered_send_seq = 1u;
+	t->next_msg_id           = 1u;
 }
 
 csg_err_t csg_transport_connect(csg_transport_t *t, const csg_addr_t *server_addr) {
@@ -312,6 +389,23 @@ static csg_err_t send_one_data_packet(csg_transport_t *t, csg_channel_t channel,
 		}
 		if (!slot) return CSG_ERR_WOULD_BLOCK;
 
+		/*
+		 * For RELIABLE_ORDERED, prepend a 2-byte per-channel ordered sequence
+		 * number so mixed UNRELIABLE/RELIABLE_UNORDERED packets sharing
+		 * next_send_seq never create sequence holes in drain_ordered_queue.
+		 */
+		uint8_t ord_buf[CSG_MTU_PAYLOAD];
+		const uint8_t *wire_payload = payload;
+		uint16_t wire_len = payload_len;
+		if (channel == CSG_CHAN_RELIABLE_ORDERED) {
+			if ((size_t)payload_len + 2u > CSG_MTU_PAYLOAD) return CSG_ERR_TOO_LARGE;
+			uint16_t ord_seq = t->next_ordered_send_seq++;
+			csg_put_u16(ord_buf, ord_seq);
+			if (payload_len > 0) memcpy(ord_buf + 2u, payload, payload_len);
+			wire_payload = ord_buf;
+			wire_len = (uint16_t)(payload_len + 2u);
+		}
+
 		uint16_t seq = t->next_send_seq++;
 		memset(slot, 0, sizeof(*slot));
 		slot->in_use        = true;
@@ -319,14 +413,14 @@ static csg_err_t send_one_data_packet(csg_transport_t *t, csg_channel_t channel,
 		slot->type          = CSG_PKT_DATA;
 		slot->flags         = flags;
 		slot->channel       = (uint8_t)channel;
-		slot->payload_len   = payload_len;
-		if (payload_len > 0) memcpy(slot->payload, payload, payload_len);
+		slot->payload_len   = wire_len;
+		if (wire_len > 0) memcpy(slot->payload, wire_payload, wire_len);
 		slot->first_sent_ms = now_ms;
 		slot->last_sent_ms  = now_ms;
 		slot->rto_ms        = t->rto_ms;
 		t->in_flight++;
 
-		send_raw_packet(t, CSG_PKT_DATA, flags, (uint8_t)channel, seq, payload, payload_len, now_ms);
+		send_raw_packet(t, CSG_PKT_DATA, flags, (uint8_t)channel, seq, wire_payload, wire_len, now_ms);
 		return CSG_OK;
 	}
 
@@ -344,12 +438,18 @@ csg_err_t csg_transport_send(csg_transport_t *t, csg_channel_t channel,
 	if (len > CSG_MAX_MESSAGE_SIZE) return CSG_ERR_TOO_LARGE;
 
 	uint64_t now = csg_now_ms();
-	if (len <= CSG_MTU_PAYLOAD) {
+	size_t max_single = (channel == CSG_CHAN_RELIABLE_ORDERED)
+	                        ? (CSG_MTU_PAYLOAD - 2u)
+	                        : CSG_MTU_PAYLOAD;
+	if (len <= max_single) {
 		return send_one_data_packet(t, channel, CSG_FLAG_NONE, data, (uint16_t)len, now);
 	}
 
 	/* Fragmentation */
-	size_t frag_count = (len + CSG_FRAG_DATA_MAX - 1u) / CSG_FRAG_DATA_MAX;
+	size_t frag_data_max = (channel == CSG_CHAN_RELIABLE_ORDERED)
+	                           ? (CSG_FRAG_DATA_MAX - 2u)
+	                           : CSG_FRAG_DATA_MAX;
+	size_t frag_count = (len + frag_data_max - 1u) / frag_data_max;
 	if (frag_count > CSG_MAX_FRAGMENTS) return CSG_ERR_TOO_LARGE;
 	if (channel != CSG_CHAN_UNRELIABLE && t->in_flight + frag_count > effective_window(t)) {
 		return CSG_ERR_WOULD_BLOCK;
@@ -358,9 +458,9 @@ csg_err_t csg_transport_send(csg_transport_t *t, csg_channel_t channel,
 	uint16_t msg_id = t->next_msg_id++;
 	uint8_t frag_buf[CSG_MTU_PAYLOAD];
 	for (size_t i = 0; i < frag_count; i++) {
-		size_t off = i * CSG_FRAG_DATA_MAX;
+		size_t off = i * frag_data_max;
 		size_t chunk = len - off;
-		if (chunk > CSG_FRAG_DATA_MAX) chunk = CSG_FRAG_DATA_MAX;
+		if (chunk > frag_data_max) chunk = frag_data_max;
 
 		csg_frag_header_t fh;
 		fh.msg_id     = msg_id;
@@ -395,7 +495,7 @@ static void handle_packet(csg_transport_t *t, const csg_addr_t *from, const uint
 		if (hdr.payload_len != CSG_NONCE_LEN) return;
 		t->peer_addr = *from;
 		if (t->session_id == 0) {
-			uint32_t sid = (uint32_t)(xorshift64(&t->rng_state) & 0xFFFFFFFFu);
+			uint32_t sid = next_random_u32(t);
 			t->session_id = sid ? sid : 1u;
 			fill_random(t, t->resume_token, CSG_RESUME_TOKEN_LEN);
 		}
@@ -480,23 +580,27 @@ static void handle_packet(csg_transport_t *t, const csg_addr_t *from, const uint
 		if (is_dup) return;
 
 		if (hdr.channel == CSG_CHAN_RELIABLE_ORDERED && (hdr.flags & CSG_FLAG_ORDERED)) {
+			if (hdr.payload_len < 2u || !payload) return;
+			uint16_t ord_seq = csg_get_u16(payload);
+			const uint8_t *ord_payload = payload + 2u;
+			uint16_t ord_len = (uint16_t)(hdr.payload_len - 2u);
 			if (!t->has_ordered_seq) {
 				t->has_ordered_seq = true;
-				t->next_ordered_seq = hdr.seq;
+				t->next_ordered_seq = ord_seq;
 			}
-			if (hdr.seq == t->next_ordered_seq) {
-				deliver_data_unit(t, hdr.flags, hdr.channel, payload, hdr.payload_len, now_ms);
+			if (ord_seq == t->next_ordered_seq) {
+				deliver_data_unit(t, hdr.flags, hdr.channel, ord_payload, ord_len, now_ms);
 				t->next_ordered_seq++;
 				drain_ordered_queue(t, now_ms);
-			} else if (csg_seq_gt(hdr.seq, t->next_ordered_seq)) {
+			} else if (csg_seq_gt(ord_seq, t->next_ordered_seq)) {
 				for (size_t i = 0; i < CSG_WINDOW_MAX; i++) {
 					if (!t->reorder_slots[i].in_use) {
 						csg_reorder_slot_t *s = &t->reorder_slots[i];
 						s->in_use  = true;
-						s->seq     = hdr.seq;
+						s->seq     = ord_seq;
 						s->channel = (uint8_t)(hdr.channel | ((hdr.flags & CSG_FLAG_FRAGMENT) ? 0x80u : 0u));
-						s->len     = hdr.payload_len;
-						if (hdr.payload_len > 0) memcpy(s->data, payload, hdr.payload_len);
+						s->len     = ord_len;
+						if (ord_len > 0) memcpy(s->data, ord_payload, ord_len);
 						break;
 					}
 				}

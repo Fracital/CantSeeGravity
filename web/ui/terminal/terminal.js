@@ -244,43 +244,88 @@ class CsgTerminalTransport {
   }
 }
 
-/* --- Minimal ANSI SGR -> DOM span renderer (zero innerHTML / XSS-safe) --- */
-function renderAnsiLine(text) {
-  const row = document.createElement("div");
-  row.className = "csg-term-line";
+/* --- Clean ANSI SGR -> DOM span renderer (zero innerHTML / XSS-safe) --- */
+const ANSI_FG_COLORS = Object.freeze({
+  30: "csg-ansi-muted",
+  31: "csg-ansi-red",
+  32: "csg-ansi-green",
+  33: "csg-ansi-yellow",
+  34: "csg-ansi-blue",
+  35: "csg-ansi-magenta",
+  36: "csg-ansi-cyan",
+  37: "csg-ansi-white",
+  90: "csg-ansi-muted",
+  91: "csg-ansi-red",
+  92: "csg-ansi-green",
+  93: "csg-ansi-yellow",
+  94: "csg-ansi-blue",
+  95: "csg-ansi-magenta",
+  96: "csg-ansi-cyan",
+  97: "csg-ansi-white"
+});
+
+export function parseAnsiSegments(text) {
+  const cleaned = String(text || "")
+    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
+    .replace(/\x1b\[[0-9;?]*[A-Za-ln-z]/g, "");
   const re = /\x1b\[([0-9;]*)m/g;
+  const segments = [];
   let lastIdx = 0;
-  let classes = [];
+  let bold = false;
+  let dim = false;
+  let fg = "";
   let m;
-  const pushSpan = (chunk) => {
+
+  const pushSeg = (chunk) => {
     if (!chunk) return;
-    if (classes.length === 0) {
-      row.appendChild(document.createTextNode(chunk));
-    } else {
-      const sp = document.createElement("span");
-      sp.className = classes.join(" ");
-      sp.textContent = chunk;
-      row.appendChild(sp);
-    }
+    const classes = [];
+    if (bold) classes.push("csg-ansi-bold");
+    if (dim) classes.push("csg-ansi-dim");
+    if (fg) classes.push(fg);
+    segments.push({ text: chunk, classes });
   };
-  while ((m = re.exec(text)) !== null) {
-    pushSpan(text.slice(lastIdx, m.index));
+
+  while ((m = re.exec(cleaned)) !== null) {
+    pushSeg(cleaned.slice(lastIdx, m.index));
     const codes = m[1] ? m[1].split(";").map(Number) : [0];
     for (const c of codes) {
-      if (c === 0) classes = [];
-      else if (c === 1) classes.push("csg-ansi-bold");
-      else if (c === 2) classes.push("csg-ansi-dim");
-      else if (c === 31 || c === 91) classes.push("csg-ansi-red");
-      else if (c === 32 || c === 92) classes.push("csg-ansi-green");
-      else if (c === 33 || c === 93) classes.push("csg-ansi-yellow");
-      else if (c === 34 || c === 94) classes.push("csg-ansi-blue");
-      else if (c === 35 || c === 95) classes.push("csg-ansi-magenta");
-      else if (c === 36 || c === 96) classes.push("csg-ansi-cyan");
-      else if (c === 90) classes.push("csg-ansi-muted");
+      if (c === 0 || Number.isNaN(c)) {
+        bold = false;
+        dim = false;
+        fg = "";
+      } else if (c === 1) {
+        bold = true;
+      } else if (c === 2) {
+        dim = true;
+      } else if (c === 22) {
+        bold = false;
+        dim = false;
+      } else if (c === 39) {
+        fg = "";
+      } else if (ANSI_FG_COLORS[c]) {
+        fg = ANSI_FG_COLORS[c];
+      }
     }
     lastIdx = re.lastIndex;
   }
-  pushSpan(text.slice(lastIdx));
+  pushSeg(cleaned.slice(lastIdx));
+  return segments;
+}
+
+export function renderAnsiLine(text) {
+  const row = document.createElement("div");
+  row.className = "csg-term-line";
+  const segments = parseAnsiSegments(text);
+  for (const seg of segments) {
+    if (seg.classes.length === 0) {
+      row.appendChild(document.createTextNode(seg.text));
+    } else {
+      const sp = document.createElement("span");
+      sp.className = seg.classes.join(" ");
+      sp.textContent = seg.text;
+      row.appendChild(sp);
+    }
+  }
   return row;
 }
 
@@ -408,11 +453,40 @@ function updateOutputCard(pane, cmd, outputText, exitCode) {
   els.cardCwd.textContent = pane.cwd;
   els.cardCwd.title = `Working directory: ${pane.cwd}`;
   els.cardCommand.textContent = cmd;
-  els.cardOutputBody.textContent = outputText;
+  els.cardOutputBody.textContent = "";
+  for (const ln of String(outputText || "").replace(/\r\n/g, "\n").split("\n")) {
+    els.cardOutputBody.appendChild(renderAnsiLine(ln));
+  }
   els.cardExitBadge.textContent = `exit ${exitCode}`;
   els.cardExitBadge.className = exitCode === 0
     ? "inline-flex items-center px-1.5 h-6 rounded font-mono text-xs text-muted-foreground"
     : "inline-flex items-center px-1.5 h-6 rounded font-mono text-xs text-error";
+}
+
+export function interruptPane(pane, currentInput = "") {
+  if (!pane) return false;
+  const hadRunning = !!pane.running;
+  transport.sendTerm(TERM_OP_INPUT, pane.id, new Uint8Array([0x03]));
+  appendLine(pane, `\x1b[90m${pane.cwd} $\x1b[0m ${currentInput}\x1b[31m^C\x1b[0m`);
+  pane.draft = "";
+  pane.running = false;
+  pane.exitCode = 130;
+  if (hadRunning) {
+    appendLine(pane, "\x1b[2mCommand interrupted (SIGINT).\x1b[0m");
+  }
+  return true;
+}
+
+export function copyTerminalSelection(fallbackText = "") {
+  const sel = typeof window !== "undefined" && typeof window.getSelection === "function"
+    ? (window.getSelection()?.toString() || "")
+    : "";
+  const text = sel || fallbackText || "";
+  if (!text) return "";
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(text).catch(() => {});
+  }
+  return text;
 }
 
 function runCommand(pane, rawCmd) {
@@ -618,6 +692,7 @@ function render() {
     input.className = "csg-term-input";
     input.autocomplete = "off";
     input.spellcheck = false;
+    input.value = pane.draft || "";
     input.setAttribute("aria-label", `Terminal command input (${pane.title})`);
     input.addEventListener("focus", () => {
       if (state.activePaneId !== pane.id) {
@@ -632,27 +707,46 @@ function render() {
       ev.preventDefault();
       const v = input.value;
       input.value = "";
+      pane.draft = "";
       runCommand(pane, v);
     });
     input.addEventListener("keydown", (ev) => {
+      const keyLower = String(ev.key || "").toLowerCase();
       if (ev.key === "Enter") {
         ev.preventDefault();
         const v = input.value;
         input.value = "";
+        pane.draft = "";
         runCommand(pane, v);
-      } else if (ev.ctrlKey && ev.key.toLowerCase() === "l") {
+      } else if (ev.ctrlKey && !ev.shiftKey && keyLower === "l") {
         ev.preventDefault();
         pane.lines = [];
         transport.sendTerm(TERM_OP_CLEAR, pane.id);
         render();
+      } else if (ev.ctrlKey && !ev.shiftKey && keyLower === "c") {
+        const selected = window.getSelection()?.toString() || "";
+        if (selected) {
+          copyTerminalSelection(selected);
+          return;
+        }
+        ev.preventDefault();
+        const cur = input.value;
+        input.value = "";
+        interruptPane(pane, cur);
+        render();
+      } else if (ev.ctrlKey && ev.shiftKey && keyLower === "c") {
+        const copied = copyTerminalSelection();
+        if (copied) ev.preventDefault();
       } else if (ev.key === "ArrowUp" && pane.history.length > 0) {
         ev.preventDefault();
         pane.historyIdx = Math.max(0, pane.historyIdx - 1);
         input.value = pane.history[pane.historyIdx] || "";
+        pane.draft = input.value;
       } else if (ev.key === "ArrowDown" && pane.history.length > 0) {
         ev.preventDefault();
         pane.historyIdx = Math.min(pane.history.length, pane.historyIdx + 1);
         input.value = pane.history[pane.historyIdx] || "";
+        pane.draft = input.value;
       }
     });
 
@@ -809,7 +903,27 @@ els.resizeHandle?.addEventListener("pointerdown", (ev) => {
   els.resizeHandle.addEventListener("pointercancel", onUp);
 });
 
-/* Verbatim jCe selection popup */
+/* Verbatim jCe selection popup + copy-selection action */
+if (els.selPopup && typeof document.createElement === "function" && !els.selPopup.querySelector?.('[data-csg-role="selection-copy-button"]')) {
+  const copySelBtn = document.createElement("button");
+  copySelBtn.type = "button";
+  copySelBtn.setAttribute("data-csg-role", "selection-copy-button");
+  copySelBtn.className = "flex items-center gap-1 justify-center px-2 py-1 transition-colors cursor-pointer hover:bg-secondary text-sm border-0 border-l border-border bg-transparent text-foreground";
+  const copySpan = document.createElement("span");
+  copySpan.className = "whitespace-nowrap";
+  copySpan.textContent = "Copy";
+  copySelBtn.appendChild(copySpan);
+  copySelBtn.addEventListener("click", () => {
+    const copied = copyTerminalSelection();
+    if (copied) {
+      copySpan.textContent = "Copied";
+      setTimeout(() => { copySpan.textContent = "Copy"; }, 1000);
+    }
+    els.selPopup.classList.add("csg-term-hidden");
+  });
+  els.selPopup.appendChild(copySelBtn);
+}
+
 els.splitContainer?.addEventListener("mouseup", (ev) => {
   const sel = window.getSelection();
   const txt = sel ? sel.toString().trim() : "";
@@ -818,22 +932,82 @@ els.splitContainer?.addEventListener("mouseup", (ev) => {
     return;
   }
   const rect = els.panel.getBoundingClientRect();
-  els.selPopup.style.left = `${Math.max(8, Math.min(ev.clientX - rect.left, rect.width - 190))}px`;
+  els.selPopup.style.left = `${Math.max(8, Math.min(ev.clientX - rect.left, rect.width - 250))}px`;
   els.selPopup.style.top = `${Math.max(40, ev.clientY - rect.top - 36)}px`;
   els.selPopup.classList.remove("csg-term-hidden");
 });
 
 els.btnSelQuote?.addEventListener("click", () => {
+  const pane = getPaneById(state.activePaneId);
   const txt = window.getSelection()?.toString() || "";
-  window.dispatchEvent(new CustomEvent("csg:terminal-quote", { detail: { text: txt } }));
+  window.dispatchEvent(new CustomEvent("csg:terminal-quote", {
+    detail: { text: txt, cwd: pane?.cwd || "", termId: pane?.id ?? 0 }
+  }));
   els.selPopup.classList.add("csg-term-hidden");
 });
 
 els.btnSelSideQ?.addEventListener("click", () => {
+  const pane = getPaneById(state.activePaneId);
   const txt = window.getSelection()?.toString() || "";
-  window.dispatchEvent(new CustomEvent("csg:terminal-side-question", { detail: { text: txt } }));
+  window.dispatchEvent(new CustomEvent("csg:terminal-side-question", {
+    detail: { text: txt, cwd: pane?.cwd || "", termId: pane?.id ?? 0 }
+  }));
   els.selPopup.classList.add("csg-term-hidden");
 });
+
+/* Shell CustomEvent bridge: listen for quote, side-question, and open-artifact events */
+function relayResultToShell(resultEvent, payload) {
+  if (typeof window === "undefined") return;
+  if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+    window.dispatchEvent(new CustomEvent(resultEvent, { detail: payload }));
+  }
+  if (window.parent && window.parent !== window && typeof window.parent.postMessage === "function") {
+    try {
+      window.parent.postMessage({ type: resultEvent, detail: payload }, "*");
+    } catch {}
+  }
+}
+
+export function handleTerminalBridgeEvent(kind, detail = {}) {
+  const pane = getPaneById(state.activePaneId) || getActiveGroup()?.panes[0] || null;
+  const cwd = detail.cwd || pane?.cwd || "~/src/cantseegravity";
+  const termId = detail.termId ?? pane?.id ?? 0;
+
+  if (kind === "quote") {
+    const rawText = String(detail.text || copyTerminalSelection() || "").trim();
+    const formatted = rawText ? `\`\`\`\n${rawText}\n\`\`\`` : "";
+    const payload = { ok: Boolean(rawText), action: "quote", text: rawText, formatted, cwd, termId };
+    relayResultToShell("csg:terminal-quote-result", payload);
+    return payload;
+  }
+  if (kind === "side-question") {
+    const rawText = String(detail.text || copyTerminalSelection() || "").trim();
+    const payload = { ok: Boolean(rawText), action: "side-question", text: rawText, cwd, termId };
+    relayResultToShell("csg:terminal-side-question-result", payload);
+    return payload;
+  }
+  if (kind === "open-artifact") {
+    const uri = String(detail.uri || detail.path || detail.id || "").trim();
+    const line = Number.isFinite(Number(detail.line)) ? Number(detail.line) : null;
+    const payload = { ok: Boolean(uri), action: "open-artifact", id: detail.id || uri, uri, line, cwd, termId };
+    relayResultToShell("csg:terminal-open-artifact-result", payload);
+    return payload;
+  }
+  return { ok: false, action: kind };
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function" && !window.__csgTermBridgeBound) {
+  window.__csgTermBridgeBound = true;
+  window.addEventListener("csg:terminal-quote", (ev) => {
+    handleTerminalBridgeEvent("quote", ev?.detail || {});
+  });
+  window.addEventListener("csg:terminal-side-question", (ev) => {
+    handleTerminalBridgeEvent("side-question", ev?.detail || {});
+  });
+  window.addEventListener("csg:terminal-open-artifact", (ev) => {
+    handleTerminalBridgeEvent("open-artifact", ev?.detail || {});
+  });
+}
 
 /* /terminal-standalone route hydration (terminal-0006, main.js rLe @12212831) */
 export function resolveStandaloneRoute(locationLike = window.location) {

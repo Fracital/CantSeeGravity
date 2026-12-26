@@ -94,5 +94,10 @@ for (const a of requiredAnchors) {
   assert.ok(rendererSrc.includes(`data-testid="${a}"`), `missing stock anchor: ${a}`);
 }
 assert.ok(rendererSrc.includes("route: '/files'"), 'missing /files route hydration');
+assert.ok(rendererSrc.includes('function loadLiveDiff('), 'missing loadLiveDiff');
+assert.ok(rendererSrc.includes('function loadLiveFile('), 'missing loadLiveFile');
+assert.ok(rendererSrc.includes("'/api/diff'"), 'missing /api/diff endpoint');
+assert.ok(rendererSrc.includes("'/api/file?'"), 'missing /api/file endpoint');
+assert.ok(rendererSrc.includes('data-find-bar="true"'), 'missing Find bar');
 
-console.log('test_diff_engine.mjs PASS: myers=ok ignoreWhitespace=ok >4000lines=ok collapse+10=ok intraline=ok turnDiffPayload=ok tokenizer=ok anchors=30/30 route=/files');
+console.log('test_diff_engine.mjs PASS: myers=ok ignoreWhitespace=ok >4000lines=ok collapse+10=ok intraline=ok turnDiffPayload=ok tokenizer=ok anchors=30/30 route=/files liveApi=ok findBar=ok');

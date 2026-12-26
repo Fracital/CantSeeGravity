@@ -1,7 +1,71 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include "providers/csg_auth_connectrpc.h"
 
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
+#if defined(__linux__)
+#include <sys/random.h>
+#endif
+
+static bool auth_csprng_bytes(uint8_t *buf, size_t len) {
+    if (!buf || len == 0u) return false;
+    size_t got = 0u;
+#if defined(__linux__)
+    while (got < len) {
+        ssize_t n = getrandom(buf + got, len - got, 0);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        got += (size_t)n;
+    }
+    if (got == len) return true;
+#endif
+    int fd = open("/dev/urandom", O_RDONLY);
+    if (fd < 0) return false;
+    while (got < len) {
+        ssize_t n = read(fd, buf + got, len - got);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            close(fd);
+            return false;
+        }
+        if (n == 0) {
+            close(fd);
+            return false;
+        }
+        got += (size_t)n;
+    }
+    close(fd);
+    return true;
+}
+
+static bool auth_csprng_b64url(char *out, size_t out_cap, size_t raw_bytes) {
+    static const char k_b64[] =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    uint8_t rnd[48];
+    if (!out || raw_bytes == 0u || raw_bytes > sizeof(rnd)) return false;
+    size_t need = ((raw_bytes * 4u) + 2u) / 3u;
+    if (out_cap <= need) return false;
+    if (!auth_csprng_bytes(rnd, raw_bytes)) return false;
+    size_t o = 0u;
+    for (size_t i = 0u; i < raw_bytes; i += 3u) {
+        uint32_t v = ((uint32_t)rnd[i]) << 16u;
+        if (i + 1u < raw_bytes) v |= ((uint32_t)rnd[i + 1u]) << 8u;
+        if (i + 2u < raw_bytes) v |= (uint32_t)rnd[i + 2u];
+        out[o++] = k_b64[(v >> 18u) & 0x3fu];
+        out[o++] = k_b64[(v >> 12u) & 0x3fu];
+        if (i + 1u < raw_bytes) out[o++] = k_b64[(v >> 6u) & 0x3fu];
+        if (i + 2u < raw_bytes) out[o++] = k_b64[v & 0x3fu];
+    }
+    out[o] = '\0';
+    memset(rnd, 0, sizeof(rnd));
+    return true;
+}
 
 static bool pb_write_varint_field(csg_pb_writer_t *w, uint32_t field_num, uint64_t v) {
     if (v == 0u) return true;
@@ -628,10 +692,19 @@ csg_auth_rpc_status_t csg_auth_rpc_dispatch(
                 }
             }
             if (!srv[0]) return CSG_AUTH_RPC_INVALID_ARG;
+            char pkce_verifier[64];
+            char oauth_state[48];
+            if (!auth_csprng_b64url(pkce_verifier, sizeof(pkce_verifier), 32u) ||
+                !auth_csprng_b64url(oauth_state, sizeof(oauth_state), 24u)) {
+                return CSG_AUTH_RPC_INVALID_ARG;
+            }
             csg_oauth_auth_request_t oreq;
-            if (csg_oauth_build_auth_request(
-                    CSG_PROVIDER_ANTIGRAVITY, 29413u, srv,
-                    "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", NULL, &oreq) != 0) {
+            int rc = csg_oauth_build_auth_request(
+                CSG_PROVIDER_ANTIGRAVITY, 29413u, oauth_state,
+                pkce_verifier, NULL, &oreq);
+            memset(pkce_verifier, 0, sizeof(pkce_verifier));
+            memset(oauth_state, 0, sizeof(oauth_state));
+            if (rc != 0) {
                 return CSG_AUTH_RPC_INVALID_ARG;
             }
             csg_mcp_oauth_slot_t *slot = find_or_alloc_mcp_slot(st, srv, true);
@@ -664,10 +737,21 @@ csg_auth_rpc_status_t csg_auth_rpc_dispatch(
             csg_plugin_auth_slot_t *slot = find_or_alloc_plugin_slot(st, plugin, prov, aid, true);
             if (!slot) return CSG_AUTH_RPC_INVALID_ARG;
             slot->sign_in_pending = true;
+            char pkce_verifier[64];
+            char oauth_state[48];
+            if (!auth_csprng_b64url(pkce_verifier, sizeof(pkce_verifier), 32u) ||
+                !auth_csprng_b64url(oauth_state, sizeof(oauth_state), 24u)) {
+                return CSG_AUTH_RPC_INVALID_ARG;
+            }
             csg_oauth_auth_request_t oreq;
-            csg_oauth_build_auth_request(
-                CSG_PROVIDER_ANTIGRAVITY, 29413u, slot->account_id,
-                "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", NULL, &oreq);
+            int rc = csg_oauth_build_auth_request(
+                CSG_PROVIDER_ANTIGRAVITY, 29413u, oauth_state,
+                pkce_verifier, NULL, &oreq);
+            memset(pkce_verifier, 0, sizeof(pkce_verifier));
+            memset(oauth_state, 0, sizeof(oauth_state));
+            if (rc != 0) {
+                return CSG_AUTH_RPC_INVALID_ARG;
+            }
             csg_pb_write_string(&w, 1u, oreq.auth_url);
             csg_pb_write_string(&w, 2u, slot->account_id);
             pb_write_varint_field(&w, 3u, mode);
@@ -699,10 +783,21 @@ csg_auth_rpc_status_t csg_auth_rpc_dispatch(
         }
 
         case 26: { /* SwitchLoginToAuthCode: req #1 open_browser -> resp #1 active, #2 auth_url, #3 mode */
+            char pkce_verifier[64];
+            char oauth_state[48];
+            if (!auth_csprng_b64url(pkce_verifier, sizeof(pkce_verifier), 32u) ||
+                !auth_csprng_b64url(oauth_state, sizeof(oauth_state), 24u)) {
+                return CSG_AUTH_RPC_INVALID_ARG;
+            }
             csg_oauth_auth_request_t oreq;
-            csg_oauth_build_auth_request(
-                CSG_PROVIDER_ANTIGRAVITY, 29413u, "authcode",
-                "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", NULL, &oreq);
+            int rc = csg_oauth_build_auth_request(
+                CSG_PROVIDER_ANTIGRAVITY, 29413u, oauth_state,
+                pkce_verifier, NULL, &oreq);
+            memset(pkce_verifier, 0, sizeof(pkce_verifier));
+            memset(oauth_state, 0, sizeof(oauth_state));
+            if (rc != 0) {
+                return CSG_AUTH_RPC_INVALID_ARG;
+            }
             st->login_active = true;
             st->login_mode = 2u; /* auth-code mode */
             snprintf(st->login_auth_url, sizeof(st->login_auth_url), "%s", oreq.auth_url);

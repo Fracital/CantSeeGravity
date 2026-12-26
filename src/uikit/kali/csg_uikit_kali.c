@@ -479,13 +479,54 @@ static bool match_cidr(const char *target, size_t tlen, const char *rule, size_t
 			return false;
 		}
 	}
+	/* Fail closed: reject /0 wildcard CIDR that matches all IPv4 targets */
+	if (prefix == 0u) {
+		return false;
+	}
 
-	uint32_t mask = (prefix == 0u) ? 0u : (0xFFFFFFFFu << (32u - prefix));
+	uint32_t mask = 0xFFFFFFFFu << (32u - prefix);
 	return (target_ip & mask) == (net_ip & mask);
 }
 
+static bool is_valid_host_span(const char *s, size_t len) {
+	if (!s || len == 0u || len > 253u) {
+		return false;
+	}
+	if (s[0] == '.' || s[0] == '-' || s[len - 1u] == '.' || s[len - 1u] == '-') {
+		return false;
+	}
+	for (size_t i = 0u; i < len; i++) {
+		char c = s[i];
+		bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+		          (c >= '0' && c <= '9') || c == '.' || c == '-';
+		if (!ok) {
+			return false;
+		}
+		if (c == '.' && i > 0u && s[i - 1u] == '.') {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool match_wildcard(const char *target, size_t tlen, const char *rule, size_t rlen) {
-	if (rlen < 3u || rule[0] != '*' || rule[1] != '.') {
+	if (rlen < 5u || rule[0] != '*' || rule[1] != '.') {
+		return false;
+	}
+	const char *domain = rule + 2u;
+	size_t dlen = rlen - 2u;
+	if (!is_valid_host_span(domain, dlen)) {
+		return false;
+	}
+	/* Require at least one dot in wildcard base domain (reject "*.com") */
+	bool has_dot = false;
+	for (size_t i = 0u; i < dlen; i++) {
+		if (domain[i] == '.') {
+			has_dot = true;
+			break;
+		}
+	}
+	if (!has_dot) {
 		return false;
 	}
 	const char *suffix = rule + 1u; /* includes leading '.' */
@@ -500,7 +541,7 @@ static bool match_scope_rule(const char *target, size_t tlen, const char *rule, 
 	if (rlen == 0 || tlen == 0) {
 		return false;
 	}
-	if (ascii_ieq_n(target, tlen, rule, rlen)) {
+	if (is_valid_host_span(rule, rlen) && ascii_ieq_n(target, tlen, rule, rlen)) {
 		return true;
 	}
 	if (match_wildcard(target, tlen, rule, rlen)) {
@@ -528,7 +569,7 @@ csg_kali_gate_state_t csg_kali_verify_scope(
 		return CSG_KALI_GATE_INVALID_INPUT;
 	}
 
-	/* Strip optional http:// or https:// scheme and trailing path/port for host match */
+	/* Strip optional http:// or https:// scheme, then extract strict authority */
 	const char *t = target + t_start;
 	if (t_len > 7u && ascii_ieq_n(t, 7u, "http://", 7u)) {
 		t += 7u;
@@ -537,13 +578,42 @@ csg_kali_gate_state_t csg_kali_verify_scope(
 		t += 8u;
 		t_len -= 8u;
 	}
+	/* Stop authority at '/', '?', or '#' */
 	for (size_t i = 0; i < t_len; i++) {
-		if (t[i] == '/' || t[i] == ':') {
+		if (t[i] == '/' || t[i] == '?' || t[i] == '#') {
 			t_len = i;
 			break;
 		}
 	}
 	if (t_len == 0) {
+		return CSG_KALI_GATE_INVALID_INPUT;
+	}
+	/* Reject userinfo '@' and parse optional numeric ':port' strictly */
+	size_t colon_pos = t_len;
+	for (size_t i = 0; i < t_len; i++) {
+		if (t[i] == '@') {
+			return CSG_KALI_GATE_INVALID_INPUT;
+		}
+		if (t[i] == ':') {
+			if (colon_pos != t_len) {
+				return CSG_KALI_GATE_INVALID_INPUT;
+			}
+			colon_pos = i;
+		}
+	}
+	if (colon_pos < t_len) {
+		size_t port_len = t_len - colon_pos - 1u;
+		if (port_len == 0u || port_len > 5u) {
+			return CSG_KALI_GATE_INVALID_INPUT;
+		}
+		for (size_t i = colon_pos + 1u; i < t_len; i++) {
+			if (t[i] < '0' || t[i] > '9') {
+				return CSG_KALI_GATE_INVALID_INPUT;
+			}
+		}
+		t_len = colon_pos;
+	}
+	if (!is_valid_host_span(t, t_len)) {
 		return CSG_KALI_GATE_INVALID_INPUT;
 	}
 

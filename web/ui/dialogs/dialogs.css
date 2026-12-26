@@ -947,3 +947,28 @@
   overflow-wrap: anywhere;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
+
+/* Wave 39 P0 mobile responsive dialogs: center QR sync & dialogs within narrow viewports */
+@media (max-width: 768px) {
+  .agy-overlay-root,
+  #modal-dialog-standard,
+  #modal-backdrop,
+  #modal-positioner,
+  #qr-sync-backdrop {
+    width: 100vw !important;
+    height: 100dvh !important;
+  }
+
+  #qr-sync-modal,
+  #qr-sync-frame,
+  .agy-dialog,
+  #modal-dialog-frame,
+  #ssh-connect-dialog {
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: calc(100dvh - 24px) !important;
+    overflow-y: auto;
+  }
+}

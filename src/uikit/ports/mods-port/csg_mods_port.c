@@ -874,19 +874,28 @@ bool csg_mods_decode_seasonal_touches(const char *stored_val) {
 	return strcmp(stored_val, "false") != 0;
 }
 
+static bool is_valid_mp_hostname(const char *s, size_t len) {
+	size_t i;
+	if (!s || len == 0u || len > 253u) return false;
+	if (s[0] == '.' || s[0] == '-' || s[len - 1u] == '.' || s[len - 1u] == '-') return false;
+	for (i = 0u; i < len; ++i) {
+		unsigned char c = (unsigned char)s[i];
+		if (!(isalnum(c) || c == '.' || c == '-')) return false;
+		if (c == '.' && i > 0u && s[i - 1u] == '.') return false;
+	}
+	return true;
+}
+
 bool csg_mods_kali_scope_validate(const char *target_host, const char *authorized_scope) {
 	size_t tlen;
 	size_t slen;
-	size_t i;
 
 	if (!target_host || !authorized_scope) return false;
 	tlen = strlen(target_host);
 	slen = strlen(authorized_scope);
-	if (tlen == 0u || slen == 0u || tlen > 253u || slen > 253u) return false;
-
-	for (i = 0u; i < tlen; ++i) {
-		unsigned char c = (unsigned char)target_host[i];
-		if (!(isalnum(c) || c == '.' || c == '-' || c == ':')) return false;
+	if (!is_valid_mp_hostname(target_host, tlen) ||
+	    !is_valid_mp_hostname(authorized_scope, slen)) {
+		return false;
 	}
 	if (strcmp(target_host, authorized_scope) == 0) return true;
 	if (tlen > slen + 1u &&
@@ -985,8 +994,9 @@ bool csg_mods_runtime_handle_event(csg_mp_runtime_t *rt, uint16_t event_id, uint
 		rt->holiday_hat_dismissed = true;
 		return true;
 	case CSG_MP_EV_KALI_VERIFY_SCOPE:
-		rt->kali_scope_verified = csg_mods_kali_scope_validate("127.0.0.1", "127.0.0.1");
-		return true;
+		/* Fail closed: event carries no explicit target/scope strings. */
+		rt->kali_scope_verified = false;
+		return false;
 	default:
 		return false;
 	}

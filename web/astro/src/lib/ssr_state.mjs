@@ -592,7 +592,7 @@ export function injectSsrIntoShellHtml(state) {
   }
 
   if (!safeState.authenticated) {
-    /* Zero-leak anonymous SSR: strip personal account name & email from unauthenticated HTML (#1981 item 4, #2043 item 2) */
+    /* Zero-leak anonymous SSR: strip personal account, host, and workspace metadata from unauthenticated HTML (#1981, #2043, #2305) */
     html = html
       .replace(/tickletickets@outlook\.com/g, "")
       .replace(/Welcome back, Darcy\./g, "Welcome back.")
@@ -601,7 +601,11 @@ export function injectSsrIntoShellHtml(state) {
       .replace(/alt="Darcy Reed"/g, 'alt="Guest"')
       .replace(/Darcy Reed Ultra Footer/g, "Account Footer")
       .replace(/>Darcy Reed</g, ">Sign in<")
-      .replace(/>&middot; Ultra</g, ">Guest<");
+      .replace(/>&middot; Ultra</g, ">Guest<")
+      .replace(/<img[^>]*darcy-avatar[^>]*>/gi, '<span class="agy-sidebar-profile-avatar h-full w-full flex items-center justify-center text-[11px] font-medium text-muted-foreground">?</span>')
+      .replace(/SSH: devbox/g, "Connect Remote")
+      .replace(/\s*data-active-account="acct-primary"/g, "")
+      .replace(/(<span id="csg-workspace-label"[^>]*>)cantseegravity(<\/span>)/g, "$1No Project$2");
   }
 
   const safeJson = JSON.stringify(safeState).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");

@@ -60,7 +60,7 @@ int main(void) {
 	}
 
 	size_t route_count = 0u;
-	const csg_kali_tool_route_desc_t *routes = csg_uikit_kali_routes(&route_count);
+	const csg_kali_tool_route_desc_t *routes = csg_uikit_mods_kali_routes(&route_count);
 	assert(routes != NULL && route_count == CSG_TOOL_COUNT);
 	assert(strcmp(routes[CSG_TOOL_RUN_COMMAND].generic_name, "run_command") == 0);
 	assert(strcmp(routes[CSG_TOOL_RUN_COMMAND].provider_slug, "antigravity") == 0);
@@ -90,7 +90,7 @@ int main(void) {
 	assert(g_event_hits == 1 && g_last_handler == CSG_MODS_EV_RESET_TO_STOCK);
 
 	/* 5. Mount uikit.kali DESIGN surface into csg_vdom_t */
-	const csg_uikit_surface_t *kali_surf = csg_uikit_kali_surface();
+	const csg_uikit_surface_t *kali_surf = csg_uikit_mods_kali_surface();
 	assert(kali_surf != NULL);
 	assert(kali_surf->node_count > 0u && kali_surf->node_count <= CSG_VDOM_MAX_NODES);
 
@@ -136,12 +136,18 @@ int main(void) {
 	assert(csg_uikit_mods_handle_event(&st, CSG_MODS_EV_HOLIDAY_HAT_HIDE, NULL) == true);
 	assert(st.holiday_hat_visible == false);
 
-	/* 7. Kali target scope gate validator */
+	/* 7. Kali target scope gate validator (fail-closed) */
 	assert(csg_uikit_kali_scope_validate("127.0.0.1", "127.0.0.1") == true);
 	assert(csg_uikit_kali_scope_validate("lab.example.local", "example.local") == true);
 	assert(csg_uikit_kali_scope_validate("evil-example.local", "example.local") == false);
+	assert(csg_uikit_kali_scope_validate("evil:80.127.0.0.1", "127.0.0.1") == false);
+	assert(csg_uikit_kali_scope_validate("*.example.local", "example.local") == false);
 	assert(csg_uikit_kali_scope_validate("http://127.0.0.1/x", "127.0.0.1") == false);
 	assert(csg_uikit_kali_scope_validate("", "127.0.0.1") == false);
+	assert(csg_uikit_mods_handle_event(&st, CSG_KALI_EV_VERIFY_SCOPE, "127.0.0.1") == false);
+	assert(st.kali_scope_verified == false);
+	assert(csg_uikit_mods_handle_event(&st, CSG_KALI_EV_VERIFY_SCOPE, "lab.example.local|example.local") == true);
+	assert(st.kali_scope_verified == true);
 
 	printf("test_uikit_mods: all assertions passed (%zu mods, %zu anchors, %zu kali routes)\n",
 	       mod_count, anchor_count, route_count);

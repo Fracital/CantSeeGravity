@@ -114,6 +114,37 @@ int main(void) {
 		fprintf(stderr, "FAIL missing auth_ref must fail closed\n");
 		return 1;
 	}
+	/* P0-4 fail-closed regressions: query/userinfo/fragment spoof, /0 CIDR, wildcard target */
+	if (csg_kali_verify_scope("http://evil.com?x=.lab.internal", "*.lab.internal", "ENG-2026-01") !=
+	    CSG_KALI_GATE_BLOCKED_OUT_OF_SCOPE) {
+		fprintf(stderr, "FAIL query spoof must fail closed\n");
+		return 1;
+	}
+	if (csg_kali_verify_scope("http://evil.com@.lab.internal", "*.lab.internal", "ENG-2026-01") !=
+	    CSG_KALI_GATE_INVALID_INPUT) {
+		fprintf(stderr, "FAIL userinfo @ spoof must fail closed\n");
+		return 1;
+	}
+	if (csg_kali_verify_scope("http://evil.com#.lab.internal", "*.lab.internal", "ENG-2026-01") !=
+	    CSG_KALI_GATE_BLOCKED_OUT_OF_SCOPE) {
+		fprintf(stderr, "FAIL fragment spoof must fail closed\n");
+		return 1;
+	}
+	if (csg_kali_verify_scope("1.2.3.4", "0.0.0.0/0", "ENG-2026-01") !=
+	    CSG_KALI_GATE_BLOCKED_OUT_OF_SCOPE) {
+		fprintf(stderr, "FAIL /0 CIDR must fail closed\n");
+		return 1;
+	}
+	if (csg_kali_verify_scope("*.lab.internal", "*.lab.internal", "ENG-2026-01") !=
+	    CSG_KALI_GATE_INVALID_INPUT) {
+		fprintf(stderr, "FAIL wildcard target must fail closed\n");
+		return 1;
+	}
+	if (csg_kali_verify_scope("foo.com", "*.com", "ENG-2026-01") !=
+	    CSG_KALI_GATE_BLOCKED_OUT_OF_SCOPE) {
+		fprintf(stderr, "FAIL single-label wildcard must fail closed\n");
+		return 1;
+	}
 
 	/* Mount into csg_vdom_t and verify zero heap allocations + zero idle patch bytes */
 	csg_vdom_t vdom;

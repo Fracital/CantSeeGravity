@@ -220,6 +220,7 @@
 .csg-ansi-blue    { color: var(--primary); }
 .csg-ansi-cyan    { color: var(--link); }
 .csg-ansi-magenta { color: #c084fc; }
+.csg-ansi-white   { color: var(--foreground); }
 .csg-ansi-muted   { color: var(--muted-foreground); }
 
 /* --- DESIGN: running spinner animation --- */
