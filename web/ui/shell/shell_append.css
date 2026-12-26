@@ -1162,7 +1162,7 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   margin-right: 0;
   font-size: var(--font-size, 14px);
   overflow-y: auto;
-  padding-left: var(--csg-chat-sbw, 0px);
+  padding-left: var(--csg-chat-sbw, 0px) !important;
   padding-right: 0;
   scrollbar-width: thin;
   scrollbar-gutter: auto;

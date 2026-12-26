@@ -175,7 +175,7 @@ ${tabsHtml}
                         </button>
 
                         <div class="group relative flex w-full items-center">
-                          <a id="plugins-button" href="/customizations" data-testid="plugins-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 group/sidebar-button @container/sidebar-button select-none font-normal rounded-lg py-1.5 flex-grow w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="height: 32px;">
+                          <a id="plugins-button" href="/plugins" data-testid="plugins-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 group/sidebar-button @container/sidebar-button select-none font-normal rounded-lg py-1.5 flex-grow w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="height: 32px;">
                             <span class="shrink-0 flex items-center"><span class="flex shrink-0 [&_svg]:size-4">${iconUse("csg-icon-02", 16)}</span></span>
                             <span class="truncate">Plugins</span>
                           </a>

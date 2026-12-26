@@ -391,12 +391,15 @@ export function renderAttachmentsStrip(attachments) {
     const rawPath = String(att.path || "").trim();
     const rawUrl = String(att.url || att.dataUrl || att.uri || att.src || "").trim();
     let url = rawUrl;
+    if (url && url.startsWith("/api/") && apiBase) {
+      url = `${apiBase}${url}`;
+    }
     if (!url && rawPath) {
       if (/^(?:https?:|data:)/i.test(rawPath)) {
         url = rawPath;
       } else if (rawPath.startsWith("/api/")) {
         url = `${apiBase}${rawPath}`;
-      } else if (rawPath.startsWith("/")) {
+      } else {
         url = `${apiBase}/api/attachments?path=${encodeURIComponent(rawPath)}`;
       }
     }
@@ -3321,15 +3324,52 @@ export function buildConversationViewShell(conversationId = "") {
 const SSR_CI_FIREHOSE_RE = /(?:^|\n)\s*###\s*`Fracital\/|\|\s*Verdict\s*\|\s*Risk\s*\|\s*Safe to Ship\s*\||\[CI RED\]|\[CI GREEN\]/i;
 const SSR_SYSTEM_MSG_RE = /\[Cross-project message\]|\[board\]|<SYSTEM_MESSAGE>/i;
 
-export function getCollapsedSystemLabel(turn, rawText) {
+export function resolveSenderUuidLabel(label, titleMap = null) {
+  const s = String(label || "").trim();
+  const m = s.match(/^(Message from\s+)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+  if (!m) return s;
+  const uuid = m[2].toLowerCase();
+  if (titleMap && typeof titleMap.get === "function") {
+    const hit = titleMap.get(uuid);
+    if (hit) return `${m[1]}${hit}`;
+  } else if (titleMap && typeof titleMap === "object" && titleMap[uuid]) {
+    return `${m[1]}${titleMap[uuid]}`;
+  }
+  if (typeof window !== "undefined") {
+    const lists = [
+      window.__CSG_SSR_STATE__ && window.__CSG_SSR_STATE__.pinned,
+      window.__CSG_SSR_STATE__ && window.__CSG_SSR_STATE__.conversations,
+      window.csgSyncedConversations
+    ];
+    for (const arr of lists) {
+      if (!Array.isArray(arr)) continue;
+      for (const c of arr) {
+        if (!c) continue;
+        const cid = String(c.conversation_id || c.id || "").trim().toLowerCase();
+        const title = String(c.title || "").trim();
+        if (cid === uuid && title) return `${m[1]}${title}`;
+      }
+    }
+  }
+  if (typeof document !== "undefined" && typeof document.querySelector === "function") {
+    const el = document.querySelector(`[data-conversation-id="${uuid}"]`);
+    if (el) {
+      const t = String(el.getAttribute("data-title") || el.getAttribute("title") || "").trim();
+      if (t) return `${m[1]}${t}`;
+    }
+  }
+  return `${m[1]}${uuid.slice(0, 8)}`;
+}
+
+export function getCollapsedSystemLabel(turn, rawText, titleMap = null) {
   const text = String(rawText || "");
   const role = String(turn?.role || "").trim().toLowerCase();
   const kind = String(turn?.kind || "").trim().toLowerCase();
   if (SSR_CI_FIREHOSE_RE.test(text)) {
-    return { kind: "ci_firehose", label: String(turn?.title || "").trim() || "CI Firehose" };
+    return { kind: "ci_firehose", label: resolveSenderUuidLabel(String(turn?.title || "").trim() || "CI Firehose", titleMap) };
   }
   if (SSR_SYSTEM_MSG_RE.test(text) || role === "system" || kind === "system") {
-    return { kind: "system", label: String(turn?.title || "").trim() || "Message from system" };
+    return { kind: "system", label: resolveSenderUuidLabel(String(turn?.title || "").trim() || "Message from system", titleMap) };
   }
   return null;
 }
@@ -3373,7 +3413,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   }
 
   /* Wave 52 + Wave 66: mirror SSR CI Firehose / system message collapse (no ghost agent-response wrapper) */
-  const collapsedSys = !turn.error ? getCollapsedSystemLabel(turn, cleanContent || rawTurn?.content || "") : null;
+  const collapsedSys = !turn.error ? getCollapsedSystemLabel(turn, cleanContent || rawTurn?.content || "", opts.convTitleMap || null) : null;
   if (collapsedSys) {
     const turnOuter = document.createElement("div");
     turnOuter.className = "flex flex-col gap-0.5 w-full scroll-mt-4 text-left";
@@ -3552,12 +3592,13 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     ? turn.duration_seconds
     : (typeof turn.thinking_seconds === "number" && turn.thinking_seconds > 0 ? turn.thinking_seconds : 0);
 
-  /* Wave 42b + Wave 44 + Wave 66: render Edge Uptime, Message from <sender>, and scheduled/system collapsible rows without ghost agent-response */
+  /* Wave 42b + Wave 44 + Wave 66 + Wave 69: render Edge Uptime, Message from <title>, and scheduled/system collapsible rows without ghost agent-response */
   if (hasStatusTitle && (!trimmedText || turn.kind === "agent_message") && !turn.error && !hasAttachments) {
     row.removeAttribute("data-test" + "id");
+    const resolvedTitle = resolveSenderUuidLabel(turn.title.trim(), opts.convTitleMap || null);
     const statusBody = [turn.body, trimmedText].filter((s) => s && s.trim()).join("\n\n");
     const stateKey = `${convPrefix}${turn.step_index}:${turn.kind || "status"}`;
-    const statusRow = buildWorkedForCollapsible(turn.title.trim(), "", hasTools ? nonThinkingTools : [], stateKey);
+    const statusRow = buildWorkedForCollapsible(resolvedTitle, "", hasTools ? nonThinkingTools : [], stateKey);
     if (statusBody) {
       const srRows = statusRow.querySelector('[data-step-rows="true"]');
       if (srRows) {
@@ -3571,7 +3612,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     stepList.appendChild(statusRow);
     turnOuter.setAttribute("data-csg-status-row", "1");
     turnOuter.setAttribute("data-csg-status-kind", turn.kind || "status");
-    turnOuter.setAttribute("data-csg-status-title", turn.title.trim());
+    turnOuter.setAttribute("data-csg-status-title", resolvedTitle);
     turnOuter.setAttribute("data-csg-status-body", statusBody.slice(0, 500));
     turnOuter.appendChild(row);
     return turnOuter;
@@ -4619,15 +4660,18 @@ if (typeof window !== "undefined") {
         }
       });
 
-      /* Wave 67 (HIGH XSS fix): capture-phase error handler for SSR attachment thumbnails (zero inline onerror JS) */
-      document.addEventListener("error", (ev) => {
-        const img = ev && ev.target;
-        if (!img || img.tagName !== "IMG" || img.getAttribute("data-csg-att-fallback") !== "1") return;
+      /* Wave 67 + Wave 69 (HIGH XSS fix + pre-hydration sweep): capture-phase error handler for SSR attachment thumbnails */
+      const handleAttachmentImgError = (img) => {
+        if (!img || img.tagName !== "IMG") return;
         const fbSrc = String(img.getAttribute("data-att-fb-src") || "").trim();
-        if (fbSrc && fbSrc.startsWith("/api/attachments?path=") && img.dataset.csgFb !== "1") {
+        const isSafeFb = fbSrc.startsWith("/api/attachments?path=") ||
+          fbSrc.startsWith("https://cantseegravity.env.int.eli.gift/api/attachments?path=");
+        if (isSafeFb && img.dataset.csgFb !== "1") {
           img.dataset.csgFb = "1";
-          img.src = fbSrc;
-          return;
+          if (img.src !== fbSrc) {
+            img.src = fbSrc;
+            return;
+          }
         }
         const wrap = img.parentElement;
         const label = String(img.getAttribute("data-att-label") || img.alt || "Attachment");
@@ -4640,7 +4684,22 @@ if (typeof window !== "undefined") {
         } else {
           img.remove();
         }
+      };
+      document.addEventListener("error", (ev) => {
+        const img = ev && ev.target;
+        if (!img || img.tagName !== "IMG" || img.getAttribute("data-csg-att-fallback") !== "1") return;
+        handleAttachmentImgError(img);
       }, true);
+      const sweepBrokenFallbackImgs = () => {
+        const imgs = document.querySelectorAll('img[data-csg-att-fallback="1"], img.csg-att-thumb');
+        for (const img of imgs) {
+          if (img.complete && img.naturalWidth === 0) {
+            handleAttachmentImgError(img);
+          }
+        }
+      };
+      sweepBrokenFallbackImgs();
+      setTimeout(sweepBrokenFallbackImgs, 1200);
     }
   }
 }

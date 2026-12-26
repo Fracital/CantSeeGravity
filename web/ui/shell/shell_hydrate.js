@@ -3195,23 +3195,77 @@ function setupShellDropdownsAndProjects() {
   };
 
   let chatSbwObserved = false;
+  let chatSbwRo = null;
+  let chatSbwObservedThread = null;
+  let lastChatSlotClientH = 0;
   const syncChatScrollbarCompensation = () => {
     const slot = document.getElementById("csg-slot-chat");
     if (!slot) return;
     const sbw = Math.max(0, Math.round(slot.offsetWidth - slot.clientWidth));
     slot.style.setProperty("--csg-chat-sbw", `${sbw}px`);
   };
-  const observeChatScrollbarCompensation = () => {
-    if (chatSbwObserved) return;
+  const maybeRepinChatOnResize = () => {
+    const slot = document.getElementById("csg-slot-chat");
+    if (!slot || document.body.dataset.csgDestination !== "Conversation") return;
+    const curH = slot.clientHeight || 0;
+    const prevH = lastChatSlotClientH;
+    lastChatSlotClientH = curH;
+    if (slot.dataset.csgStickyBottom === "1" && (prevH === 0 || curH !== prevH)) {
+      slot.scrollTop = slot.scrollHeight;
+      if (typeof window.requestAnimationFrame === "function") {
+        window.requestAnimationFrame(() => {
+          if (slot.dataset.csgStickyBottom === "1") slot.scrollTop = slot.scrollHeight;
+        });
+      }
+    }
+  };
+  const observeChatScrollbarCompensation = (optThread) => {
     const slot = document.getElementById("csg-slot-chat");
     if (!slot) return;
-    chatSbwObserved = true;
-    syncChatScrollbarCompensation();
-    if (typeof ResizeObserver === "function") {
-      const ro = new ResizeObserver(syncChatScrollbarCompensation);
-      ro.observe(slot);
+    const thread = optThread || slot.querySelector(".csg-live-chat-thread");
+    if (!chatSbwObserved) {
+      chatSbwObserved = true;
+      lastChatSlotClientH = slot.clientHeight || 0;
+      if (!slot.dataset.csgStickyBottom) slot.dataset.csgStickyBottom = "1";
+      slot.addEventListener(
+        "scroll",
+        () => {
+          const dist = Math.max(0, (slot.scrollHeight || 0) - (slot.clientHeight || 0) - (slot.scrollTop || 0));
+          slot.dataset.csgStickyBottom = dist <= 120 ? "1" : "0";
+          syncChatScrollbarCompensation();
+        },
+        { passive: true }
+      );
+      if (typeof ResizeObserver === "function") {
+        chatSbwRo = new ResizeObserver(() => {
+          syncChatScrollbarCompensation();
+          maybeRepinChatOnResize();
+        });
+        chatSbwRo.observe(slot);
+      }
+      if (typeof MutationObserver === "function") {
+        const mo = new MutationObserver(() => {
+          syncChatScrollbarCompensation();
+        });
+        mo.observe(slot, { childList: true, subtree: true });
+      }
+      window.addEventListener(
+        "resize",
+        () => {
+          syncChatScrollbarCompensation();
+          maybeRepinChatOnResize();
+        },
+        { passive: true }
+      );
     }
-    window.addEventListener("resize", syncChatScrollbarCompensation, { passive: true });
+    if (chatSbwRo && thread && thread !== chatSbwObservedThread) {
+      if (chatSbwObservedThread) {
+        try { chatSbwRo.unobserve(chatSbwObservedThread); } catch (_) {}
+      }
+      chatSbwObservedThread = thread;
+      chatSbwRo.observe(thread);
+    }
+    syncChatScrollbarCompensation();
   };
 
   const ensureChatThreadContainer = () => {
@@ -4625,7 +4679,9 @@ function setupShellDropdownsAndProjects() {
     const snap = () => {
       snapping = true;
       chatSlot.scrollTop = chatSlot.scrollHeight;
+      chatSlot.dataset.csgStickyBottom = "1";
       snapping = false;
+      syncChatScrollbarCompensation();
       const pill = document.querySelector(".agy-scroll-bottom");
       if (pill) {
         const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
@@ -4656,7 +4712,10 @@ function setupShellDropdownsAndProjects() {
     const onProgrammaticScrollUp = () => {
       if (snapping || cancelled) return;
       const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
-      if (dist > 120) stop();
+      if (dist > 120) {
+        chatSlot.dataset.csgStickyBottom = "0";
+        stop();
+      }
     };
     const onMediaLoad = () => {
       if (!cancelled) snap();
@@ -5320,11 +5379,12 @@ function setupShellDropdownsAndProjects() {
   let resumedInitialConv = false;
   const parseShellRoute = (pathname, search) => {
     const p = String(pathname || window.location.pathname || "/").replace(/\/+$/, "") || "/";
-    if (p === "/plugins" || p.startsWith("/plugins/")) {
-      const rawSlug = p.length > "/plugins".length ? p.slice("/plugins/".length) : "";
+    if (p === "/plugins" || p.startsWith("/plugins/") || p === "/customizations" || p.startsWith("/customizations/")) {
+      const prefix = p.startsWith("/customizations") ? "/customizations" : "/plugins";
+      const rawSlug = p.length > prefix.length ? p.slice(prefix.length + 1) : "";
       let slug = rawSlug;
       try { slug = decodeURIComponent(rawSlug); } catch (_) {}
-      return { view: "plugins", slug: slug.trim(), cid: "" };
+      return { view: "plugins", slug: slug === "installed" ? "" : slug.trim(), cid: "" };
     }
     if (p === "/automations" || p.startsWith("/automations/")) {
       return { view: "automations", slug: "", cid: "" };

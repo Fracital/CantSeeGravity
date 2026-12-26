@@ -887,14 +887,41 @@ const SSR_CHEVRON_RIGHT_SVG =
 const SSR_CI_FIREHOSE_RE = /(?:^|\n)\s*###\s*`Fracital\/|\|\s*Verdict\s*\|\s*Risk\s*\|\s*Safe to Ship\s*\||\[CI RED\]|\[CI GREEN\]/i;
 const SSR_SYSTEM_MSG_RE = /\[Cross-project message\]|\[board\]|<SYSTEM_MESSAGE>/i;
 
-function getSsrCollapsedLabel(t, raw) {
+function buildConvTitleMap(state) {
+  const map = new Map();
+  if (!state || typeof state !== "object") return map;
+  const addList = (arr) => {
+    if (!Array.isArray(arr)) return;
+    for (const c of arr) {
+      if (!c || typeof c !== "object") continue;
+      const id = String(c.conversation_id || c.id || "").trim().toLowerCase();
+      const title = String(c.title || "").trim();
+      if (id && title) map.set(id, title);
+    }
+  };
+  addList(state.pinned);
+  addList(state.conversations);
+  return map;
+}
+
+function resolveSsrSenderUuidLabel(label, convTitleMap) {
+  const s = String(label || "").trim();
+  const m = s.match(/^(Message from\s+)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+  if (!m) return s;
+  const uuid = m[2].toLowerCase();
+  const resolved = convTitleMap && typeof convTitleMap.get === "function" ? convTitleMap.get(uuid) : "";
+  if (resolved) return `${m[1]}${resolved}`;
+  return `${m[1]}${uuid.slice(0, 8)}`;
+}
+
+function getSsrCollapsedLabel(t, raw, convTitleMap = null) {
   const role = String(t.role || "").toLowerCase();
   const kind = String(t.kind || "").toLowerCase();
   if (SSR_CI_FIREHOSE_RE.test(raw)) {
-    return String(t.title || "").trim() || "CI Firehose";
+    return resolveSsrSenderUuidLabel(String(t.title || "").trim() || "CI Firehose", convTitleMap);
   }
   if (SSR_SYSTEM_MSG_RE.test(raw) || role === "system" || kind === "system") {
-    return String(t.title || "").trim() || "Message from system";
+    return resolveSsrSenderUuidLabel(String(t.title || "").trim() || "Message from system", convTitleMap);
   }
   const isCollapsibleStatus =
     role === "status" ||
@@ -903,7 +930,8 @@ function getSsrCollapsedLabel(t, raw) {
     kind === "agent_message" ||
     t.collapsible === true;
   if (isCollapsibleStatus) {
-    return String(t.title || "").trim() || (kind === "agent_message" ? "Agent message" : "Status");
+    const base = String(t.title || "").trim() || (kind === "agent_message" ? "Agent message" : "Status");
+    return resolveSsrSenderUuidLabel(base, convTitleMap);
   }
   return "";
 }
@@ -1067,7 +1095,7 @@ function renderSsrCollapsibleRow(label, bodyHtml, stepIndex, extraAttrs = "") {
   );
 }
 
-export function renderActiveChatHtml(activeChat) {
+export function renderActiveChatHtml(activeChat, convTitleMap = null) {
   if (!activeChat || !Array.isArray(activeChat.turns) || activeChat.turns.length === 0) return "";
   const turns = activeChat.turns;
   const out = [];
@@ -1108,7 +1136,7 @@ export function renderActiveChatHtml(activeChat) {
       continue;
     }
 
-    const collapsedLabel = getSsrCollapsedLabel(t, raw);
+    const collapsedLabel = getSsrCollapsedLabel(t, raw, convTitleMap);
     if (collapsedLabel) {
       const bodyHtml = raw
         ? `<div class="text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1">${escapeHtml(raw.slice(0, 1200))}</div>`
@@ -1133,16 +1161,19 @@ export function renderActiveChatHtml(activeChat) {
               const isImg = mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif)$/i.test(filename);
               let src = rawUrl;
               if (!src && rawPath) {
-                src = rawPath.startsWith("/") ? `/api/attachments?path=${encodeURIComponent(rawPath)}` : "";
+                src = `/api/attachments?path=${encodeURIComponent(rawPath)}`;
               }
               if (src && rawPath && /\/api\/attachments\?path=/i.test(src) && !/%2F/i.test(src)) {
                 const basePrefix = src.split("/api/attachments?")[0];
                 src = `${basePrefix}/api/attachments?path=${encodeURIComponent(rawPath)}`;
               }
+              if (src && src.startsWith("/api/attachments")) {
+                src = `https://cantseegravity.env.int.eli.gift${src}`;
+              }
               if (!isImg || !src || !/^(?:https?:\/\/|\/)/i.test(src)) {
                 return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-secondary text-foreground text-xs" data-testid="user-message-document-chip">${escapeHtml(filename)}</span>`;
               }
-              const fbUrl = rawPath ? `/api/attachments?path=${encodeURIComponent(rawPath)}` : "";
+              const fbUrl = rawPath ? `https://cantseegravity.env.int.eli.gift/api/attachments?path=${encodeURIComponent(rawPath)}` : "";
               const fbAttr = fbUrl ? ` data-att-fb-src="${escapeHtml(fbUrl)}"` : "";
               return (
                 `<span class="csg-att-thumb-btn inline-block">` +
@@ -1279,7 +1310,8 @@ export function injectSsrIntoShellHtml(state) {
       `$1${modelPrimary}$2${modelSub}$3`
     );
 
-    const chatHtml = renderActiveChatHtml(safeState.active_chat);
+    const convTitleMap = buildConvTitleMap(safeState);
+    const chatHtml = renderActiveChatHtml(safeState.active_chat, convTitleMap);
     const ssrTurnCount = Array.isArray(safeState.active_chat?.turns) ? safeState.active_chat.turns.length : 0;
     if (activeId && chatHtml) {
       const safeActiveId = escapeHtml(activeId);

@@ -1947,9 +1947,16 @@
     let maxBottom = vh - 12;
     if (isUsage) {
       const composerBox = typeof document !== "undefined" ? document.getElementById("agent-input-box") : null;
+      const snowRim = typeof document !== "undefined"
+        ? document.querySelector('[data-' + 'testid="holiday-snow-ridge-hit"]')
+        : null;
       const composerTop = composerBox && composerBox.getBoundingClientRect ? composerBox.getBoundingClientRect().top : 0;
-      if (composerTop > 160) {
-        maxBottom = Math.min(maxBottom, composerTop - 8);
+      const rimTop = snowRim && snowRim.getBoundingClientRect ? snowRim.getBoundingClientRect().top : 0;
+      const effectiveTop = (composerTop > 160 && rimTop > 160)
+        ? Math.min(composerTop, rimTop)
+        : (composerTop > 160 ? composerTop : rimTop);
+      if (effectiveTop > 160) {
+        maxBottom = Math.min(maxBottom, effectiveTop - 16);
       } else if (popRect.bottom > 160) {
         maxBottom = Math.min(maxBottom, popRect.bottom);
       }
@@ -2210,6 +2217,13 @@
             flyEl.innerHTML = nextInner.innerHTML;
             applyUsageBarWidths(flyEl);
             positionFlyout(flyEl, rowEl, panelEl);
+            if (typeof requestAnimationFrame === "function") {
+              requestAnimationFrame(function () {
+                if (activeLiveSession === session && session.flyEl === flyEl && flyEl.isConnected) {
+                  positionFlyout(flyEl, rowEl, panelEl);
+                }
+              });
+            }
           }
         });
       }
