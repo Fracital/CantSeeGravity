@@ -57,7 +57,7 @@ True open-state totals on live `7afdaa5` (Wave 30 + 30b live on `edge`, all `16`
 | `settings` | `VERIFIED_LIVE` | `8656475` | `53/53` PASS, `1024x786` centered at `(403,99)`, `Ctrl+,` preload, C11/UI settings sync, zero MCP leak |
 | `aux_panel` | `VERIFIED_LIVE` | `8656475` | `53/53` PASS, `28x28` Hotbox + Aux Toggle with `4px` gap, Aux Pane Home 3-item list, `aux-pane-review` + `aux-pane-plugins` marketplace tabs, Overview anti-overlap |
 | `context_menu` | `VERIFIED_LIVE` | `8656475` | `53/53` PASS, `38/38` menu glyphs exact, `chat_message_context_menu` + tab/sidebar menus verified live |
-| `plugins` | `DEPLOYED` | `8656475` | `All categories` dropdown default-closed, Featured `64%` tile + `48x48` icons + Google Workspace first; Wave 79 finalizing Featured Hero right panel visibility |
+| `plugins` | `VERIFIED_LIVE` | `09fc01a` | `53/53` PASS, `mae_rgb=17.70`, `All categories` dropdown default-closed, Featured Hero right panel (`opacity:1`) + 6 tiles + Google Workspace `48x48` icons all visually verified 1:1 (`verify-a #4120`) |
 | `ssr_zero_leak` | `VERIFIED_LIVE` | `8656475` | `HTTP 200` unauth shell (`X-CSG-SSR-Auth: 0`, `6` `no-store` headers + HSTS + Permissions-Policy, `ANON_DARCY=0`, `UNAUTH_ONERROR_HITS=0`), `7/7` `/api/*` `401` unauth / `200` auth, `TOTAL_SECRET_LEAKS=0` |
 
 ## Wave 30c-d side-by-side visual review and `--raw-chat` diff (`0c0f111` / `7a77fbd`)

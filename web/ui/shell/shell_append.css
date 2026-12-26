@@ -1225,7 +1225,9 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   word-break: break-word;
 }
 
-.csg-live-chat-thread .csg-msg-assistant {
+.csg-live-chat-thread .csg-msg-assistant,
+.csg-msg.csg-msg-assistant {
+  display: block !important;
   align-self: flex-start;
   width: 100%;
   padding: 0;
@@ -1235,6 +1237,10 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   font-size: 14px;
   line-height: 1.6;
   word-break: break-word;
+}
+
+.csg-msg code:not(pre code) {
+  display: inline !important;
 }
 
 .csg-live-chat-thread .csg-tool-group-collapsible,

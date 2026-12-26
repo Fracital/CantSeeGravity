@@ -3164,15 +3164,16 @@ function setupShellDropdownsAndProjects() {
 
   const renderMarkdownFallback = (md) => {
     if (window.CSGChatRenderer && typeof window.CSGChatRenderer.renderMarkdown === "function") {
-      return window.CSGChatRenderer.renderMarkdown(md);
+      return `<div class="prose markdown" style="display:block;">${window.CSGChatRenderer.renderMarkdown(md)}</div>`;
     }
     const esc = escapeChatHtml(md);
-    return esc
+    const html = esc
       .replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => `<pre style="padding:10px 12px;border-radius:8px;background:rgba(0,0,0,0.32);overflow-x:auto;font-size:12px;margin:8px 0;"><code style="display:block;padding:0;background:transparent;border:0;">${code}</code></pre>`)
       .replace(/\[([^\]]+)\]\((sidecar:\/\/[^)\s]+)\)/g, '<button type="button" data-sidecar-uri="$2" class="bg-transparent border-0 text-primary cursor-pointer inline-flex items-center gap-1 p-0 font-medium hover:underline" style="color:var(--primary,#e23a3a);background:transparent;border:0;padding:0;">$1</button>')
       .replace(/`([^`]+)`/g, '<code style="display:inline;width:auto;padding:1px 5px;border-radius:5px;border:0;background:rgba(255,255,255,0.07);color:var(--foreground,#fbf3e4);font-size:12.5px;">$1</code>')
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
       .replace(/\n/g, "<br />");
+    return `<div class="prose markdown" style="display:block;">${html}</div>`;
   };
 
   let chatSbwObserved = false;
@@ -3295,7 +3296,11 @@ function setupShellDropdownsAndProjects() {
     }
     document.body.dataset.csgDestination = "Conversation";
     if (!chatSlot) return null;
-    let thread = chatSlot.querySelector(".csg-live-chat-thread");
+    const existingThreads = Array.from(chatSlot.querySelectorAll(".csg-live-chat-thread"));
+    let thread = existingThreads[0] || null;
+    for (let i = 1; i < existingThreads.length; i++) {
+      try { existingThreads[i].remove(); } catch (_) {}
+    }
     if (!thread) {
       thread = document.createElement("div");
       thread.className = "csg-live-chat-thread";
@@ -3317,6 +3322,8 @@ function setupShellDropdownsAndProjects() {
     if (!thread) return null;
     const bubble = document.createElement("div");
     bubble.className = role === "user" ? "csg-msg csg-msg-user" : "csg-msg csg-msg-assistant";
+    bubble.setAttribute("data-ctx-target", "chat-message");
+    if (role !== "user") bubble.style.display = "block";
     bubble.innerHTML = renderMarkdownFallback(text);
     thread.appendChild(bubble);
     const chatSlot = document.getElementById("csg-slot-chat");
@@ -4422,6 +4429,8 @@ function setupShellDropdownsAndProjects() {
     parts.push(renderMarkdownFallback(text));
     const bubble = document.createElement("div");
     bubble.className = role === "user" ? "csg-msg csg-msg-user" : "csg-msg csg-msg-assistant";
+    bubble.setAttribute("data-ctx-target", "chat-message");
+    if (role !== "user") bubble.style.display = "block";
     bubble.innerHTML = parts.join("");
     thread.appendChild(bubble);
     if (!batch) {
@@ -5112,11 +5121,13 @@ function setupShellDropdownsAndProjects() {
         }
       }, 10000);
 
-      const streamUrl = cached && activeLastSeq > 0
+      const hasSinceSeq = Boolean(cached && activeLastSeq > 0);
+      const streamUrl = hasSinceSeq
         ? `${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=30&since_seq=${activeLastSeq}`
         : `${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=30`;
 
-      const initialFrag = !cached ? document.createDocumentFragment() : null;
+      const initialFrag = !hasSinceSeq ? document.createDocumentFragment() : null;
+      const streamedTurns = [];
       let pendingStatusPayload = null;
       let pendingStatusExplicitDone = false;
 
@@ -5131,10 +5142,13 @@ function setupShellDropdownsAndProjects() {
           return readSseStream(resp, (evName, payload) => {
             if (gen !== activeOpenGen || cid !== activeConversationId) return;
             if (evName === "turn" && payload) {
-              collectedTurns.push(payload);
+              const turnSeq = Number(payload.seq ?? payload.step_index ?? 0);
+              if (hasSinceSeq && turnSeq > 0 && turnSeq <= activeLastSeq) return;
               if (initialFrag) {
-                appendStructuredTurn(initialFrag, payload, turnIdx++, true);
+                streamedTurns.push(payload);
+                appendStructuredTurn(initialFrag, payload, streamedTurns.length - 1, true);
               } else {
+                collectedTurns.push(payload);
                 appendStructuredTurn(thread, payload, turnIdx++);
               }
               if (payload.status) pendingStatusPayload = payload;
@@ -5170,6 +5184,11 @@ function setupShellDropdownsAndProjects() {
           }
           if (gen !== activeOpenGen || cid !== activeConversationId) return;
           if (initialFrag) {
+            if (streamedTurns.length) {
+              collectedTurns.length = 0;
+              for (const t of streamedTurns) collectedTurns.push(t);
+              turnIdx = streamedTurns.length;
+            }
             thread.replaceChildren(initialFrag);
             if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
               window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
@@ -6461,13 +6480,15 @@ function setupShellDropdownsAndProjects() {
     const pinnedIds = new Set(orderedIds);
     const currentCid = activeConversationId || getInitialConversationId();
 
-    /* Reconcile: remove any unpinned/placeholder tab not in the pinned set, preserving active transient tab (#1681, #3193, #3253) */
+    /* Reconcile: remove any unpinned/placeholder/duplicate tab not in the pinned set, preserving active transient tab (#1681, #3193, #3253, #4122) */
+    const seenExisting = new Set();
     for (const existing of Array.from(strip.querySelectorAll(".agy-tab"))) {
       const ecid = String(existing.getAttribute("data-conversation-id") || "").trim();
-      if (!ecid) {
+      if (!ecid || seenExisting.has(ecid)) {
         existing.remove();
         continue;
       }
+      seenExisting.add(ecid);
       if (!pinnedIds.has(ecid)) {
         if (currentCid && ecid === currentCid) {
           existing.setAttribute("data-pinned", "0");
