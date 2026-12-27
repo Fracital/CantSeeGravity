@@ -820,6 +820,7 @@ function renderSsrInlineMarkdown(raw) {
     htmlSlots.push(snippet);
     return `\x00SLOT${idx}\x00`;
   };
+  out = out.replace(/`(\[sticker:[^\[\]\s`]{1,32}\])`/gi, "$1");
   /* Protect backtick inline code spans first so bold/italic/links never corrupt code */
   out = out.replace(/(`+)([^`]+?)\1/g, (_, _ticks, inner) =>
     stashHtml(`<code class="csg-inline-code">${inner.trim()}</code>`)
@@ -1481,7 +1482,7 @@ function renderSsrChangedFilesCardHtml(diffObj) {
   const label = `${fileCount} ${fileCount === 1 ? "file" : "files"} changed`;
   return (
     `<div data-testid="changed-files-card" class="flex flex-col w-full select-none csg-changed-files-card" data-ssr="1">` +
-    `<div data-testid="changed-files-card-header" class="flex flex-wrap items-center justify-between pl-3 p-2 border border-border files-changed-header gap-1 transition-colors duration-200 cursor-pointer hover:bg-muted active:bg-secondary/80 rounded-xl">` +
+    `<div data-testid="changed-files-card-header" class="flex flex-nowrap items-center justify-between pl-3 p-2 border border-border files-changed-header gap-1 transition-colors duration-200 cursor-pointer hover:bg-muted active:bg-secondary/80 rounded-xl">` +
     `<div class="flex items-center gap-1.5 overflow-hidden">` +
     `<span class="text-secondary-foreground truncate">${escapeHtml(label)}</span>` +
     `<div class="flex items-center gap-0.5">` +

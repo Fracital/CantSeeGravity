@@ -3852,6 +3852,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
       </section>
     `;
     const existingSplit = rootEl.querySelector("#csg-settings-split");
+    const prevSidebarScroll = rootEl.querySelector(".csg-settings-sidebar-scroll");
+    const prevSidebarScrollTop = prevSidebarScroll ? prevSidebarScroll.scrollTop : 0;
     const prevScroller = rootEl.querySelector("#csg-settings-content");
     const prevScrollTop = prevScroller ? prevScroller.scrollTop : 0;
     const prevThemeGrid = rootEl.querySelector(".agy-theme-grid");
@@ -3861,6 +3863,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
     let freshlyMounted = false;
     if (existingSplit && rootEl.querySelector("#csg-settings-dialog")) {
       existingSplit.innerHTML = splitHtml;
+      const nextSidebarScroll = rootEl.querySelector(".csg-settings-sidebar-scroll");
+      if (nextSidebarScroll && prevSidebarScrollTop > 0) nextSidebarScroll.scrollTop = prevSidebarScrollTop;
       const nextScroller = rootEl.querySelector("#csg-settings-content");
       if (nextScroller && prevScrollTop > 0) nextScroller.scrollTop = prevScrollTop;
       const nextThemeGrid = rootEl.querySelector(".agy-theme-grid");

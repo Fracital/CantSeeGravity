@@ -384,6 +384,7 @@ main#agy-home {
 #csg-slot-composer {
   flex: 0 0 auto;
   flex-shrink: 0;
+  padding-top: 14px;
   padding-bottom: 16px !important;
 }
 
@@ -1437,6 +1438,8 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   scrollbar-width: thin;
   scrollbar-gutter: stable both-edges;
   box-sizing: border-box;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 18px), transparent 100%);
 }
 
 /* 1:1 chat thread margins & bubbles aligned 0px with #agent-input-box (#1616, #1658, #2944, #3157, #3193, #3253) */
@@ -1446,8 +1449,8 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   max-width: 768px !important;
   margin-inline: auto !important;
   padding-top: 24px;
-  padding-left: 8px !important;
-  padding-right: 8px !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
   display: flex !important;
   flex-direction: column !important;
   align-items: stretch;

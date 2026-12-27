@@ -650,6 +650,7 @@ function renderInlineMarkdown(text, opts = null) {
   let out = escapeHtml(prepared);
   /* Protect single and multi-backtick inline code spans first so markdown never corrupts literal code */
   const codeSlots = [];
+  out = out.replace(/`(\[sticker:[^\[\]\s`]{1,32}\])`/gi, "$1");
   out = protectInlineCodeSpans(out, codeSlots);
   out = out.replace(/\[sticker:([^\[\]\s]{1,32})\]/gi, (full, tok) => {
     const id = resolveStickerTokenId(tok);
@@ -4735,7 +4736,7 @@ export function renderChangedFilesCard(diffPayload, opts = {}) {
 
   const header = document.createElement("div");
   header.setAttribute("data-test" + "id", "changed-files-card-header");
-  const headerBaseCls = "flex flex-wrap items-center justify-between pl-3 p-2 border border-border files-changed-header gap-1 transition-colors duration-200 cursor-pointer hover:bg-muted active:bg-secondary/80";
+  const headerBaseCls = "flex flex-nowrap items-center justify-between pl-3 p-2 border border-border files-changed-header gap-1 transition-colors duration-200 cursor-pointer hover:bg-muted active:bg-secondary/80";
   header.className = `${headerBaseCls} ${expanded ? "rounded-t-xl" : "rounded-xl"}`;
 
   const left = document.createElement("div");

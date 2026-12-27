@@ -738,8 +738,7 @@ export function renderOverviewPanelHtml({
     const nm = String(a.title || a.name || "").toLowerCase();
     return isActive && !nm.includes("(self)");
   });
-  const previewSubs = activeRealSubs.length > 0 ? activeRealSubs.slice(0, 6) : allSubs.filter((a) => !String(a?.title || a?.name || "").toLowerCase().includes("(self)")).slice(0, 3);
-  const visibleSubs = showAllSubagents ? allSubs : (previewSubs.length > 0 ? previewSubs : allSubs.slice(0, 2));
+  const visibleSubs = showAllSubagents ? allSubs : activeRealSubs.slice(0, 6);
   const subagentRows = visibleSubs.length
     ? visibleSubs.map(renderSubagentRowHtml).join("")
     : '<div class="text-muted-foreground text-sm px-2">No active subagents</div>';

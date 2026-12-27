@@ -4904,7 +4904,7 @@ function setupShellDropdownsAndProjects() {
       `<span class="shimmer-text-content">${escapeChatHtml(label)}</span>` +
       `</span></span></span>`;
     btn.addEventListener("click", () => {
-      if (typeof openAuxTabByKind === "function") openAuxTabByKind("Subagents", "Subagents");
+      if (typeof openAuxTabByKind === "function") openAuxTabByKind("Overview", "Overview");
     });
     activeStatusEl = btn;
     mountStatusAboveLastToolbar(thread, activeStatusEl);
@@ -8863,41 +8863,65 @@ function setupShellDropdownsAndProjects() {
       activeAuxTabId = tab.id;
       renderAuxTabStrip();
       const isSub = tab.kind === "Subagents";
-      const cidParam = activeConversationId ? `?id=${encodeURIComponent(activeConversationId)}` : "";
+      const cid = activeConversationId || getInitialConversationId() || "";
+      tab.conversationId = cid;
+      const cidParam = cid ? `?id=${encodeURIComponent(cid)}` : "";
       auxSlot.innerHTML =
-        `<div data-testid="aux-pane-overview" class="flex flex-col h-full w-full overflow-y-auto p-4 gap-2 text-sm">` +
-        `<div class="flex items-center justify-between"><span class="font-medium text-foreground">${esc(tab.label)}</span><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
+        `<div data-testid="aux-pane-overview" data-aux-list-conv-id="${esc(cid)}" class="flex flex-col h-full w-full overflow-y-auto p-4 gap-2 text-sm">` +
+        `<div class="flex items-center justify-between gap-2"><span class="font-medium text-foreground">${esc(tab.label)}</span><div class="flex items-center gap-1.5 shrink-0"><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span>${auxPaneCloseBtnHtml(tab.id, tab.label)}</div></div>` +
         `<div data-aux-list class="flex flex-col gap-1"></div></div>`;
+      bindAuxPaneCloseBtn(tab.id);
       const listEl = auxSlot.querySelector("[data-aux-list]");
       const statusEl = auxSlot.querySelector("[data-aux-status]");
-      fetch(`${remoteBase}/api/overview${cidParam}`, { credentials: "include" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (!listEl || activeAuxTabId !== tab.id) return;
-          const items = isSub
-            ? (Array.isArray(data?.subagents?.items) ? data.subagents.items : Array.isArray(data?.subagents) ? data.subagents : [])
-            : (Array.isArray(data?.background_tasks) ? data.background_tasks : Array.isArray(data?.tasks) ? data.tasks : []);
-          if (statusEl) statusEl.textContent = `${items.length} total`;
-          if (!items.length) {
-            listEl.innerHTML = `<div class="text-xs text-muted-foreground">None active.</div>`;
-            return;
-          }
-          listEl.innerHTML = items.map((it) => {
-            const sid = String(it.id || it.conversation_id || "");
-            const title = String(it.title || it.command || it.name || sid || "Item");
-            const st = String(it.status || it.state || "");
-            return isSub
-              ? `<button type="button" data-aux-subagent-id="${esc(sid)}" class="flex items-center justify-between gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left"><span class="truncate">${esc(title)}</span><span class="text-muted-foreground shrink-0">${esc(st)}</span></button>`
-              : `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-secondary-foreground"><span class="truncate">${esc(title)}</span><span class="text-muted-foreground shrink-0">${esc(st)}</span></div>`;
-          }).join("");
-          listEl.querySelectorAll("[data-aux-subagent-id]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const sid = btn.getAttribute("data-aux-subagent-id");
-              if (sid && typeof openDevboxConversation === "function") openDevboxConversation(sid);
-            });
+      const overviewUrls = Array.from(new Set([
+        `/api/overview${cidParam}`,
+        ...(remoteBase ? [`${remoteBase}/api/overview${cidParam}`] : [])
+      ]));
+      (async () => {
+        let data = null;
+        for (const u of overviewUrls) {
+          try {
+            const r = await fetch(u, { credentials: "include", cache: "no-store" });
+            if (r && r.ok) {
+              const j = await r.json().catch(() => null);
+              if (j && typeof j === "object") { data = j; break; }
+            }
+          } catch (_) {}
+        }
+        if (!listEl || activeAuxTabId !== tab.id || tab.conversationId !== (activeConversationId || getInitialConversationId() || "")) return;
+        if (!data) { if (statusEl) statusEl.textContent = "offline"; return; }
+        const rawItems = isSub
+          ? (Array.isArray(data?.subagents?.items) ? data.subagents.items : Array.isArray(data?.subagents) ? data.subagents : [])
+          : (Array.isArray(data?.background_tasks) ? data.background_tasks : Array.isArray(data?.tasks) ? data.tasks : []);
+        const activeItems = isSub
+          ? rawItems.filter((it) => {
+              const st = String(it?.status || it?.state || "").toLowerCase();
+              const nm = String(it?.title || it?.name || "").toLowerCase();
+              return (st === "running" || st === "working" || st === "waiting") && !nm.includes("(self)");
+            })
+          : rawItems;
+        const items = isSub ? (activeItems.length > 0 ? activeItems : rawItems.filter((it) => !String(it?.title || it?.name || "").toLowerCase().includes("(self)"))) : rawItems;
+        if (statusEl) statusEl.textContent = isSub ? `${rawItems.length} total` : `${items.length} total`;
+        if (!items.length) {
+          listEl.innerHTML = `<div class="text-xs text-muted-foreground">${isSub ? "No active subagents" : "None active."}</div>`;
+          return;
+        }
+        const swarmIconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-70"><circle cx="5" cy="5" r="1.5"/><circle cx="11" cy="5" r="1.5"/><circle cx="5" cy="11" r="1.5"/><circle cx="11" cy="11" r="1.5"/></svg>';
+        listEl.innerHTML = items.map((it) => {
+          const sid = String(it.id || it.conversation_id || "");
+          const title = String(it.title || it.command || it.name || sid || "Item");
+          const st = String(it.status || it.state || "");
+          return isSub
+            ? `<button type="button" data-aux-subagent-id="${esc(sid)}" class="flex items-center justify-between gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left"><span class="inline-flex items-center gap-2 min-w-0">${swarmIconSvg}<span class="truncate">${esc(title)}</span></span><span class="text-muted-foreground shrink-0">${esc(st)}</span></button>`
+            : `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-secondary-foreground"><span class="truncate">${esc(title)}</span><span class="text-muted-foreground shrink-0">${esc(st)}</span></div>`;
+        }).join("");
+        listEl.querySelectorAll("[data-aux-subagent-id]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const sid = btn.getAttribute("data-aux-subagent-id");
+            if (sid && typeof openDevboxConversation === "function") openDevboxConversation(sid);
           });
-        })
-        .catch(() => { if (statusEl) statusEl.textContent = "offline"; });
+        });
+      })();
     };
 
     const activateAuxTab = (tab) => {

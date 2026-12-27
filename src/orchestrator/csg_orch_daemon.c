@@ -5689,7 +5689,7 @@ static void count_swarm_members_states(
 		if (!is_self && !killed && strcmp(phase, "KILLED") != 0 && strcmp(phase, "STOPPED") != 0) {
 			if (strcmp(wake, "working") == 0 || strcmp(state, "working") == 0 || strcmp(state, "running") == 0) {
 				working++;
-			} else if (strcmp(phase, "RUNNING") == 0 || strcmp(wake, "mentions") == 0 || strcmp(state, "waiting") == 0) {
+			} else if (strcmp(phase, "RUNNING") == 0) {
 				waiting++;
 			}
 		}
@@ -5883,8 +5883,8 @@ static size_t render_overview_json_ext(
 		sqlite3_busy_timeout(db, 100);
 		const char *cnt_sql =
 			"SELECT COUNT(*), "
-			"SUM(CASE WHEN status LIKE '%RUNNING%' THEN 1 ELSE 0 END), "
-			"SUM(CASE WHEN status NOT LIKE '%RUNNING%' AND not_fully_idle = 1 THEN 1 ELSE 0 END) "
+			"SUM(CASE WHEN status LIKE '%RUNNING%' AND COALESCE(killed, 0) = 0 THEN 1 ELSE 0 END), "
+			"SUM(CASE WHEN status NOT LIKE '%RUNNING%' AND not_fully_idle = 1 AND COALESCE(killed, 0) = 0 THEN 1 ELSE 0 END) "
 			"FROM conversation_summaries WHERE parent_conversation_id = ?;";
 		sqlite3_stmt *cstmt = NULL;
 		if (sqlite3_prepare_v2(db, cnt_sql, -1, &cstmt, NULL) == SQLITE_OK && cstmt) {
@@ -5897,9 +5897,9 @@ static size_t render_overview_json_ext(
 			sqlite3_finalize(cstmt);
 		}
 		const char *sql =
-			"SELECT conversation_id, COALESCE(agent_name,''), COALESCE(title,''), COALESCE(status,''), COALESCE(not_fully_idle,0) "
+			"SELECT conversation_id, COALESCE(agent_name,''), COALESCE(title,''), COALESCE(status,''), COALESCE(not_fully_idle,0), COALESCE(killed,0) "
 			"FROM conversation_summaries WHERE parent_conversation_id = ? "
-			"ORDER BY CASE WHEN status LIKE '%RUNNING%' THEN 0 WHEN not_fully_idle = 1 THEN 1 ELSE 2 END, last_modified_time DESC LIMIT 128;";
+			"ORDER BY CASE WHEN status LIKE '%RUNNING%' AND COALESCE(killed,0) = 0 THEN 0 WHEN not_fully_idle = 1 AND COALESCE(killed,0) = 0 THEN 1 ELSE 2 END, last_modified_time DESC LIMIT 128;";
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
 			sqlite3_bind_text(stmt, 1, conv_id, -1, SQLITE_STATIC);
@@ -5909,8 +5909,9 @@ static size_t render_overview_json_ext(
 				const char *title = (const char *)sqlite3_column_text(stmt, 2);
 				const char *st = (const char *)sqlite3_column_text(stmt, 3);
 				int nfi = sqlite3_column_int(stmt, 4);
-				bool is_run = (st && strstr(st, "RUNNING") != NULL);
-				bool is_wait = (!is_run && nfi != 0);
+				int is_killed = sqlite3_column_int(stmt, 5);
+				bool is_run = (!is_killed && st && strstr(st, "RUNNING") != NULL);
+				bool is_wait = (!is_killed && !is_run && nfi != 0);
 				if (is_run) sub_running++;
 				else if (is_wait) sub_waiting++;
 				const char *state_str = is_run ? "running" : (is_wait ? "waiting" : "done");
