@@ -1560,7 +1560,7 @@ function renderSsrChangedFilesCardHtml(diffObj) {
   );
 }
 
-function buildSsrActionBarHtml(rawTimestamp) {
+function buildSsrActionBarHtml(rawTimestamp, suppressInProgress = false) {
   const epochMs = parseTimestampMs(rawTimestamp);
   const relAge = rawTimestamp ? formatRelativeTime(rawTimestamp) : "";
   const ageHtml = relAge
@@ -1568,7 +1568,9 @@ function buildSsrActionBarHtml(rawTimestamp) {
         epochMs ? ` data-csg-ts="${epochMs}" title="${escapeHtml(new Date(epochMs).toISOString())}"` : ` title="${escapeHtml(String(rawTimestamp))}"`
       }>${escapeHtml(relAge)}</span>`
     : "";
+  const hiddenAttrs = suppressInProgress ? ' hidden data-csg-inprogress-hidden="1"' : "";
   return (
+    `<fieldset aria-label="Response actions" class="min-w-0 border-0 p-0 m-0"${hiddenAttrs}>` +
     `<div class="flex flex-col px-2" data-testid="cascade-system-message-toolbar" data-ssr="1">` +
     `<div class="-mx-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 pt-3">` +
     `<div class="flex shrink-0 items-center">` +
@@ -1576,7 +1578,7 @@ function buildSsrActionBarHtml(rawTimestamp) {
     `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.fork" aria-label="Fork Conversation" title="Fork Conversation">${SSR_FORK_SVG}</button>` +
     `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.thumb_up" aria-label="Good response" title="Good response">${SSR_THUMB_UP_SVG}</button>` +
     `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.thumb_down" aria-label="Bad response" title="Bad response">${SSR_THUMB_DOWN_SVG}</button>` +
-    `</div>${ageHtml}</div></div>`
+    `</div>${ageHtml}</div></div></fieldset>`
   );
 }
 
@@ -1585,14 +1587,8 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConv
   const turns = activeChat.turns;
   const out = [];
   let hasTurnDiffCard = false;
-  let pendingGroupHasProse = false;
-  let pendingGroupTimestamp = "";
-  const flushAssistantActionBar = () => {
-    if (!pendingGroupHasProse) return;
-    out.push(buildSsrActionBarHtml(pendingGroupTimestamp));
-    pendingGroupHasProse = false;
-    pendingGroupTimestamp = "";
-  };
+  let lastAssistantToolbarOutIdx = -1;
+  let lastAssistantTimestamp = "";
   for (let i = 0; i < turns.length; i++) {
     const t = turns[i];
     if (!t) continue;
@@ -1653,7 +1649,8 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConv
     if (!raw && !hasAtts) continue;
 
     if (role === "user") {
-      flushAssistantActionBar();
+      lastAssistantToolbarOutIdx = -1;
+      lastAssistantTimestamp = "";
       const userHtml = raw ? renderSsrInlineMarkdown(raw).replace(/\n/g, "<br />") : "";
       const seenAtt = new Set();
       const attItems = hasAtts
@@ -1739,6 +1736,7 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConv
       ? `<div data-testid="turn-cards-container" class="flex flex-col py-1 gap-1.5 [&:not(:empty)]:pb-2">${turnDiffHtml}</div>`
       : "";
 
+    const turnTs = t.created_at || t.timestamp || t.updated_at || t.ts || "";
     out.push(
       `<div class="flex flex-col gap-0.5 w-full scroll-mt-4 text-left" data-step-index="${Number(t.step_index) || 0}" data-turn-seq="${Number(t.seq ?? t.step_index) || 0}" data-ssr="1">` +
       `<div data-testid="agent-response" data-quotable="true">` +
@@ -1747,11 +1745,9 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConv
       turnCardsHtml +
       `</div>`
     );
-    pendingGroupHasProse = true;
-    const turnTs = t.created_at || t.timestamp || t.updated_at || t.ts || "";
-    if (turnTs) {
-      pendingGroupTimestamp = turnTs;
-    }
+    out.push(buildSsrActionBarHtml(turnTs, false));
+    lastAssistantToolbarOutIdx = out.length - 1;
+    lastAssistantTimestamp = turnTs;
   }
   if (!hasTurnDiffCard) {
     const convDiffHtml = renderSsrChangedFilesCardHtml(extractSsrDiffPayload(activeChat));
@@ -1764,8 +1760,8 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConv
   const isChatRunning =
     activeChat?.is_running === true ||
     /^(?:running|streaming)$/i.test(String(activeChat?.status || "").trim());
-  if (!isChatRunning) {
-    flushAssistantActionBar();
+  if (isChatRunning && lastAssistantToolbarOutIdx >= 0) {
+    out[lastAssistantToolbarOutIdx] = buildSsrActionBarHtml(lastAssistantTimestamp, true);
   }
   const items = out.join("");
   const cidAttrs = activeConvId

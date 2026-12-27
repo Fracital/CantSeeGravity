@@ -3801,6 +3801,10 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     msgWrap.setAttribute("data-test" + "id", "user-message");
     msgWrap.className = "w-full";
     msgWrap.dataset.stepIndex = String(turn.step_index);
+    const userSeq = Number(rawTurn?.seq ?? turn.seq);
+    if (Number.isFinite(userSeq) && userSeq >= 0) {
+      msgWrap.setAttribute("data-turn-seq", String(userSeq));
+    }
 
     const sr = document.createElement("h5");
     sr.className = "sr-only select-none m-0";
@@ -3921,6 +3925,10 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const turnOuter = document.createElement("div");
   turnOuter.className = "flex flex-col gap-0.5 w-full scroll-mt-4 text-left";
   turnOuter.dataset.stepIndex = String(turn.step_index);
+  const assistantSeq = Number(rawTurn?.seq ?? turn.seq);
+  if (Number.isFinite(assistantSeq) && assistantSeq >= 0) {
+    turnOuter.setAttribute("data-turn-seq", String(assistantSeq));
+  }
   turnOuter.setAttribute("data-ctx-target", "chat-message");
 
   const row = document.createElement("div");
@@ -4397,7 +4405,7 @@ export function sweepChatThreadIntegrity(rootEl) {
       }
     }
   }
-  /* 4. Keep response action bar ONLY on the final assistant message in each response group */
+  /* 4. Preserve visible 4-icon toolbars on every completed assistant turn; suppress ONLY the single trailing turn while actively streaming */
   const uMsgAttr = "data-test" + "id";
   const isUserBoundary = (el) => {
     if (!el || typeof el.getAttribute !== "function") return false;
@@ -4408,58 +4416,40 @@ export function sweepChatThreadIntegrity(rootEl) {
   };
   if (rootEl.children && rootEl.children.length > 0) {
     const kids = Array.from(rootEl.children);
-    let groupToolbars = [];
-    let groupLatestTs = "";
     let lastGroupKeeper = null;
-    const flushGroup = () => {
-      if (groupToolbars.length > 0) {
-        const keeper = groupToolbars[groupToolbars.length - 1];
-        lastGroupKeeper = keeper;
-        for (let gi = 0; gi < groupToolbars.length - 1; gi++) {
-          removeToolbarEl(groupToolbars[gi]);
-        }
-        if (keeper && groupLatestTs && typeof keeper.querySelector === "function" && !keeper.querySelector("[data-csg-ts], [data-screenshot-volatile='true']")) {
-          const barEl = keeper.querySelector("div.flex.flex-wrap") || keeper;
-          const epochMs = parseEpochMs(groupLatestTs);
-          const ts = document.createElement("span");
-          ts.setAttribute("data-screenshot-volatile", "true");
-          ts.className = "text-xs leading-4 text-muted-foreground px-1 select-none";
-          if (!Number.isNaN(epochMs)) {
-            ts.setAttribute("data-csg-ts", String(epochMs));
-            ts.title = new Date(epochMs).toISOString();
-          } else {
-            ts.title = String(groupLatestTs);
-          }
-          ts.textContent = formatRelativeTime(groupLatestTs);
-          barEl.appendChild(ts);
-        }
-      }
-      groupToolbars = [];
-      groupLatestTs = "";
-    };
     for (const child of kids) {
       if (isUserBoundary(child)) {
-        flushGroup();
         lastGroupKeeper = null;
         continue;
       }
       if (typeof child.matches === "function" && child.matches(tbSel)) {
-        groupToolbars.push(child);
-        const tsEl = typeof child.querySelector === "function" ? child.querySelector("[data-csg-ts]") : null;
-        if (tsEl && tsEl.getAttribute("data-csg-ts")) groupLatestTs = tsEl.getAttribute("data-csg-ts");
+        lastGroupKeeper = child;
         continue;
       }
       if (typeof child.querySelector === "function") {
-        const tsEl = child.querySelector("[data-csg-ts]");
-        if (tsEl) {
-          const val = tsEl.getAttribute("data-csg-ts");
-          if (val) groupLatestTs = val;
-        }
         const tb = child.querySelector(tbSel);
-        if (tb) groupToolbars.push(tb);
+        if (tb) {
+          lastGroupKeeper = tb;
+          const tsEl = child.querySelector("[data-csg-ts]");
+          const rawTs = tsEl ? tsEl.getAttribute("data-csg-ts") : "";
+          if (rawTs && typeof tb.querySelector === "function" && !tb.querySelector("[data-csg-ts], [data-screenshot-volatile='true']")) {
+            const barEl = tb.querySelector("div.flex.flex-wrap") || tb;
+            const epochMs = parseEpochMs(rawTs);
+            const ts = document.createElement("span");
+            ts.setAttribute("data-screenshot-volatile", "true");
+            ts.className = "text-xs leading-4 text-muted-foreground px-1 select-none";
+            if (!Number.isNaN(epochMs)) {
+              ts.setAttribute("data-csg-ts", String(epochMs));
+              ts.title = new Date(epochMs).toISOString();
+            } else {
+              ts.title = String(rawTs);
+            }
+            ts.textContent = formatRelativeTime(rawTs);
+            barEl.appendChild(ts);
+          }
+        }
       }
     }
-    flushGroup();
 
     const runningNow = isConversationCurrentlyRunning(rootEl);
     for (const prevHidden of rootEl.querySelectorAll('[data-csg-inprogress-hidden="1"]')) {

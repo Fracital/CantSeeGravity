@@ -4380,6 +4380,7 @@ function setupShellDropdownsAndProjects() {
       0,
       targetEl.getBoundingClientRect().top - chatSlot.getBoundingClientRect().top + chatSlot.scrollTop - 16
     );
+    chatSlot.scrollTop = top;
     chatSlot.scrollTo({ top, behavior: "auto" });
     if (timelinePulseAnim && typeof timelinePulseAnim.cancel === "function") {
       timelinePulseAnim.cancel();
@@ -4400,7 +4401,11 @@ function setupShellDropdownsAndProjects() {
     const targetSeq = Number(entry.seq);
     const thread = ensureChatThreadContainer();
     if (!thread) return;
-    const beforeParam = targetSeq + 1024;
+    stickyRepinActive = false;
+    if (activeScrollCtrl && typeof activeScrollCtrl.stopAutoScroll === "function") {
+      activeScrollCtrl.stopAutoScroll();
+    }
+    const beforeParam = Math.max(targetSeq + 65536, 65536);
     fetch(`${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&before=${beforeParam}&limit=60`, {
       credentials: "include",
     })
@@ -4408,25 +4413,44 @@ function setupShellDropdownsAndProjects() {
       .then((text) => {
         if (cid !== activeConversationId || !text) return;
         const turns = [];
-        for (const line of text.split("\n")) {
+        let curEvent = "";
+        for (const rawLine of text.split("\n")) {
+          const line = rawLine.trim();
+          if (!line) {
+            curEvent = "";
+            continue;
+          }
+          if (line.startsWith("event:")) {
+            curEvent = line.slice(6).trim();
+            continue;
+          }
           if (!line.startsWith("data:")) continue;
           try {
             const evt = JSON.parse(line.slice(5).trim());
-            if (evt && evt.type === "turn") turns.push(evt);
-            else if (evt && Array.isArray(evt.turns)) turns.push(...evt.turns);
+            if (!evt) continue;
+            if (curEvent === "turn" || evt.type === "turn") {
+              turns.push(evt);
+            } else if (Array.isArray(evt.turns)) {
+              turns.push(...evt.turns);
+            }
           } catch {}
         }
         if (!turns.length) return;
         const frag = document.createDocumentFragment();
         let idx = 0;
-        for (const t of turns) appendStructuredTurn(frag, t, idx++, true);
+        for (const t of turns) appendStructuredTurn(frag, t, idx++, true, true);
         if (frag.childNodes.length > 0) {
           thread.replaceChildren(frag);
           if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
             window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
           }
-          const found = findDomTurnByNavEntry(thread, entry);
-          if (found) scrollChatAndPulse(found);
+          const found = findDomTurnByNavEntry(thread, entry) || getUserMessageEls(thread)[0] || thread.firstElementChild;
+          if (found) {
+            scrollChatAndPulse(found);
+          } else {
+            const chatSlot = document.getElementById("csg-slot-chat");
+            if (chatSlot) chatSlot.scrollTop = 0;
+          }
           timelineActiveTurnIdx = turnIdx;
           renderChatTimeline(thread, timelineNavTurns);
         }
@@ -5124,10 +5148,10 @@ function setupShellDropdownsAndProjects() {
   };
   ensureChatRendererReady();
 
-  const appendStructuredTurn = (thread, payload, index, batch = false) => {
+  const appendStructuredTurn = (thread, payload, index, batch = false, allowOlderSeq = false) => {
     if (!thread || !payload) return;
     const seq = Number(payload.seq ?? payload.step_index ?? 0);
-    if (seq > 0 && seq <= activeLastSeq) return;
+    if (!allowOlderSeq && seq > 0 && seq <= activeLastSeq) return;
     if (seq > activeLastSeq) activeLastSeq = seq;
     if (seq > 0 && (activeOldestSeq === 0 || seq < activeOldestSeq)) activeOldestSeq = seq;
     if (window.CSGChatRenderer && typeof window.CSGChatRenderer.renderStreamTurnToElement === "function") {
@@ -5156,8 +5180,11 @@ function setupShellDropdownsAndProjects() {
       outer.setAttribute("data-ctx-target", "chat-message");
       outer.innerHTML =
         `<div class="flex flex-col w-full group/user-input-step items-end gap-1" ${tid}="user-input-step">` +
-        `<div class="agy-user-bubble-frame relative min-w-0 max-w-[80%]"><div class="agy-user-bubble relative flex flex-col gap-2 bg-card overflow-hidden whitespace-pre-wrap" ${tid}="user-message-bubble">${escapeChatHtml(text).replace(/\n/g, "<br />")}</div></div>` +
-        `</div>`;
+        `<div class="agy-user-bubble-frame relative min-w-0 max-w-[80%]"><div class="agy-user-bubble relative flex flex-col gap-2 bg-card overflow-hidden whitespace-pre-wrap" ${tid}="user-message-bubble">${escapeChatHtml(text).replace(/\n/g, "<br />")}</div>` +
+        `<div ${tid}="user-message-actions" data-no-scroll-jump="true" class="flex flex-row items-center justify-end gap-0.5 px-1 select-none shrink-0 opacity-0 pointer-events-none group-hover/user-input-step:opacity-100 group-hover/user-input-step:pointer-events-auto transition-opacity">` +
+        `<button type="button" data-csg-action="chat.user.copy" aria-label="Copy" title="Copy" class="text-muted-foreground p-1 hover:text-secondary-foreground cursor-pointer bg-transparent border-0">Copy</button>` +
+        `<button type="button" ${tid}="revert-button" data-csg-action="chat.user.revert" aria-label="Undo to this point" title="Undo to this point" class="text-muted-foreground p-1 hover:text-secondary-foreground cursor-pointer bg-transparent border-0">Undo</button>` +
+        `</div></div></div>`;
     } else {
       outer.className = "flex flex-col gap-0.5 w-full scroll-mt-4 text-left";
       outer.setAttribute("data-step-index", String(Number(payload.step_index) || 0));

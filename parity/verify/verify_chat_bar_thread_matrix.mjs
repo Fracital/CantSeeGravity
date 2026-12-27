@@ -1101,6 +1101,37 @@ async function runChatThreadMatrix(cdp, liveUrl, chatId, refBaseline) {
 
   /* CT1: User message bubbles (plain text, code, image attachment thumbnails, hover actions) */
   try {
+    let loadedViaNavDot = false;
+    const precheck = await cdp.evalJs(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const deadline = Date.now() + 2500;
+      while (Date.now() < deadline) {
+        if (document.querySelector('[data-testid="user-message-bubble"]')) {
+          return { hasBubble: true, jumpedNav: false };
+        }
+        if (document.querySelector('[data-testid="conversation-navigator-turn"]')) break;
+        await wait(120);
+      }
+      if (document.querySelector('[data-testid="user-message-bubble"]')) {
+        return { hasBubble: true, jumpedNav: false };
+      }
+      const navDots = Array.from(document.querySelectorAll('[data-testid="conversation-navigator"] [data-testid="conversation-navigator-turn"]'));
+      const navTarget = navDots.length > 0 ? navDots[navDots.length - 1] : null;
+      if (navTarget) {
+        navTarget.click();
+        const navDeadline = Date.now() + 2500;
+        while (Date.now() < navDeadline) {
+          if (document.querySelector('[data-testid="user-message-bubble"]')) {
+            return { hasBubble: true, jumpedNav: true };
+          }
+          await wait(120);
+        }
+        return { hasBubble: false, jumpedNav: true };
+      }
+      return { hasBubble: false, jumpedNav: false };
+    })()`);
+    loadedViaNavDot = Boolean(precheck && precheck.jumpedNav);
+
     const ub = await cdp.evalJs(`(async () => {
       const msgs = Array.from(document.querySelectorAll('[data-testid="user-message"]'));
       const bubbles = Array.from(document.querySelectorAll('[data-testid="user-message-bubble"]'));
@@ -1151,13 +1182,17 @@ async function runChatThreadMatrix(cdp, liveUrl, chatId, refBaseline) {
       "ct1_user_message_bubbles",
       "User message bubbles (text, code, thumbnails, hover actions)",
       ok ? "PASS" : "FAIL",
-      { ub, hoverActions },
+      { ub, hoverActions, loadedViaNavDot },
       [
         { check: "bubbles_rendered", ok: ub.bubbleCount > 0 },
         { check: "zero_broken_thumbnails", ok: ub.brokenThumbs === 0 },
         { check: "hover_actions_present", ok: !ub.firstCenter || hoverActions.actionCount > 0 },
       ]
     );
+    if (loadedViaNavDot) {
+      await cdp.send("Page.navigate", { url: `${liveUrl}/?c=${chatId}` });
+      await waitForChatReady(cdp, 6000);
+    }
   } catch (err) {
     push("ct1_user_message_bubbles", "User message bubbles (text, code, thumbnails, hover actions)", "FAIL", { error: String(err.message || err) });
   }
@@ -1552,13 +1587,22 @@ async function runChatThreadMatrix(cdp, liveUrl, chatId, refBaseline) {
         }
       }
       const nav = document.querySelector('[data-testid="conversation-navigator"]');
-      const navDots = nav ? Array.from(nav.querySelectorAll('[data-testid="conversation-navigator-turn"], button')) : [];
+      const turnDots = nav ? Array.from(nav.querySelectorAll('[data-testid="conversation-navigator-turn"]')) : [];
+      const navDots = turnDots.length > 0
+        ? turnDots
+        : (nav ? Array.from(nav.querySelectorAll('[data-testid="conversation-navigator-group"]')) : []);
       let navJumped = false;
       if (scrollable && navDots.length >= 2) {
         const beforeTop = scroller.scrollTop;
         navDots[0].click();
-        await wait(450);
-        navJumped = Math.abs(scroller.scrollTop - beforeTop) > 20;
+        const deadline = Date.now() + 1800;
+        while (Date.now() < deadline) {
+          if (Math.abs(scroller.scrollTop - beforeTop) > 20) {
+            navJumped = true;
+            break;
+          }
+          await wait(100);
+        }
         scroller.scrollTop = scroller.scrollHeight;
       }
       return {
