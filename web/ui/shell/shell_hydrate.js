@@ -8783,7 +8783,12 @@ function setupShellDropdownsAndProjects() {
         .then((data) => {
           if (myReviewEpoch !== auxFileEpoch || activeAuxTabId !== tab.id) return;
           if (auxFileAbort === ctrl) auxFileAbort = null;
-          applyDiffPayload(data || { files: [] });
+          if (!data) {
+            if (statusEl) statusEl.textContent = "unavailable";
+            if (diffEl) diffEl.innerHTML = `<div class="text-xs text-muted-foreground p-2">Unable to load diff right now. Click Review again to retry.</div>`;
+            return;
+          }
+          applyDiffPayload(data);
         })
         .catch((err) => {
           if (err && err.name === "AbortError") return;

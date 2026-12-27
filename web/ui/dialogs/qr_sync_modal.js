@@ -434,8 +434,11 @@ export class QrSyncModalController {
     }
     if (payloadJson && typeof window !== "undefined") {
       import("/assets/qr_render.mjs")
-        .then((renderMod) => {
+        .then(async (renderMod) => {
           if (!renderMod || !this.payload) return;
+          if (window.CSGRuntime && window.CSGRuntime.ready && typeof window.CSGRuntime.ready.then === "function") {
+            await window.CSGRuntime.ready.catch(() => {});
+          }
           let fn = null;
           if (
             typeof renderMod.createC11QrSvgRenderer === "function" &&
@@ -446,8 +449,6 @@ export class QrSyncModalController {
               (pj) => window.CSGRuntime.encodeQr(pj, { ecc: 3, centerBrandHole: true }),
               { centerMarkVerified: true }
             );
-          } else if (typeof renderMod.renderQrSvg === "function") {
-            fn = (pj) => renderMod.renderQrSvg(pj);
           }
           if (fn) {
             this.onRenderQrSvg = fn;

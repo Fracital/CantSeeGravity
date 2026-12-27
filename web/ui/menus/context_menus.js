@@ -286,7 +286,7 @@ export const APP_LOGO_FILE_SUBMENU = Object.freeze({
   panelRect: Object.freeze({ x: 192, y: 38, w: 210, h: 120 }),
   zIndex: MENU_Z_INDEX,
   items: Object.freeze([
-    { id: "app_new_conv", kind: "action", label: "New Conversation", shortcut: "Ctrl+N", action: "conv:new", eventId: 1401 },
+    { id: "app_new_conv", kind: "action", label: "New Conversation", shortcut: "Ctrl+Shift+O", action: "conv:new", eventId: 1401 },
     { id: "app_new_window", kind: "action", label: "New Window", shortcut: "Ctrl+Shift+N", action: "ipc:window.new", eventId: 1402 },
     { id: "app_open_folder", kind: "action", label: "Open Folder...", shortcut: "Ctrl+O", action: "ipc:dialog.open_folder", eventId: 1403 },
     { id: "app_settings", kind: "action", label: "Settings", shortcut: "Ctrl+,", action: "route:/settings", eventId: 1404 }
