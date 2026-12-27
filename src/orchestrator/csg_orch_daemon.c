@@ -47,7 +47,9 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <poll.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <netinet/in.h>
 #include <signal.h>
 #include <sqlite3.h>
@@ -471,13 +473,17 @@ typedef struct {
 } csg_bv_session_t;
 
 static csg_bv_session_t g_bv_sessions[CSG_BV_MAX_SESSIONS];
+static _Atomic uint32_t g_bv_active_cnt = 0u;
 
 static void bv_reap_expired(uint64_t now_ms) {
+	uint32_t c = 0u;
 	for (size_t i = 0u; i < CSG_BV_MAX_SESSIONS; i++) {
 		if (g_bv_sessions[i].active && now_ms > g_bv_sessions[i].expires_ms) {
 			memset(&g_bv_sessions[i], 0, sizeof(g_bv_sessions[i]));
 		}
+		if (g_bv_sessions[i].active) c++;
 	}
+	atomic_store_explicit(&g_bv_active_cnt, c, memory_order_relaxed);
 }
 
 static csg_bv_session_t *bv_find_session(const char *sid) {
@@ -495,6 +501,7 @@ static uint32_t bv_active_count(void) {
 	for (size_t i = 0u; i < CSG_BV_MAX_SESSIONS; i++) {
 		if (g_bv_sessions[i].active) c++;
 	}
+	atomic_store_explicit(&g_bv_active_cnt, c, memory_order_relaxed);
 	return c;
 }
 
@@ -645,7 +652,7 @@ static void extract_first_user_snippet(const char *conv_id, char *out, size_t ca
 	         conv_id);
 	FILE *f = fopen(tpath, "rb");
 	if (!f) return;
-	static char line_buf[8192];
+	static _Thread_local char line_buf[8192];
 	int checked = 0;
 	while (fgets(line_buf, sizeof(line_buf), f) && checked < 25) {
 		checked++;
@@ -813,7 +820,7 @@ static void inspect_transcript_live(
 	FILE *f = fopen(tpath, "rb");
 	if (!f) return;
 
-	static char live_tail[65536];
+	static _Thread_local char live_tail[65536];
 	long fsize = (long)st.st_size;
 	if (fsize <= 0) {
 		fclose(f);
@@ -837,7 +844,7 @@ static void inspect_transcript_live(
 		cursor--;
 	}
 
-	static char line_buf[32768];
+	static _Thread_local char line_buf[32768];
 	bool checked_last = false;
 	bool turn_in_progress = false;
 	bool found_focus = false;
@@ -1110,9 +1117,35 @@ typedef struct {
 	char title[160];
 } csg_conv_override_t;
 
+static pthread_mutex_t g_conv_ov_mu = PTHREAD_MUTEX_INITIALIZER;
 static csg_conv_override_t g_conv_overrides[128];
 static size_t g_conv_overrides_len = 0u;
 static bool g_conv_overrides_loaded = false;
+
+static bool copy_conv_override_safe(const char *id, csg_conv_override_t *out) {
+	if (!id || id[0] == '\0' || !out) return false;
+	bool found = false;
+	pthread_mutex_lock(&g_conv_ov_mu);
+	for (size_t i = 0u; i < g_conv_overrides_len; i++) {
+		if (g_conv_overrides[i].active && strcmp(g_conv_overrides[i].id, id) == 0) {
+			*out = g_conv_overrides[i];
+			found = true;
+			break;
+		}
+	}
+	pthread_mutex_unlock(&g_conv_ov_mu);
+	return found;
+}
+
+static size_t snapshot_conv_overrides_safe(csg_conv_override_t *out, size_t max_n) {
+	if (!out || max_n == 0u) return 0u;
+	pthread_mutex_lock(&g_conv_ov_mu);
+	size_t n = g_conv_overrides_len;
+	if (n > max_n) n = max_n;
+	if (n > 0u) memcpy(out, g_conv_overrides, n * sizeof(csg_conv_override_t));
+	pthread_mutex_unlock(&g_conv_ov_mu);
+	return n;
+}
 
 static bool ensure_owner_dir_0700(const char *dir) {
 	if (!dir || dir[0] != '/') return false;
@@ -1489,7 +1522,7 @@ static size_t render_conversations_json_filtered(char *out, size_t cap, int req_
 				bool has_unread;
 				int group_rank; /* 0=Pinned, 1=Unread, 2=Idle */
 			} conv_row_t;
-			static conv_row_t rows[200];
+			static _Thread_local conv_row_t rows[200];
 			size_t n = 0u;
 			size_t max_primary = (size_t)req_limit;
 			if (max_primary > 180u) max_primary = 180u;
@@ -1512,7 +1545,8 @@ static size_t render_conversations_json_filtered(char *out, size_t cap, int req_
 				int64_t view_sec = 0;
 				parse_annotation_pbtxt(cid, &is_pinned, ann_title, sizeof(ann_title), &view_sec);
 
-				const csg_conv_override_t *ov = find_conv_override(cid);
+				csg_conv_override_t ov_copy;
+				const csg_conv_override_t *ov = copy_conv_override_safe(cid, &ov_copy) ? &ov_copy : NULL;
 				if (ov && (ov->deleted || ov->archived == 1)) continue;
 				if (ov && ov->pinned != -1) is_pinned = (ov->pinned == 1);
 
@@ -1532,7 +1566,8 @@ static size_t render_conversations_json_filtered(char *out, size_t cap, int req_
 				}
 
 				bool recent_active = false;
-				if (!killed && !status_is_running(st) && not_idle == 0 && active_children == 0) {
+				if (!killed && !status_is_running(st) && not_idle == 0 && active_children == 0 &&
+				    (mod_sec == 0 || (now_sec - mod_sec) <= 300)) {
 					inspect_transcript_live(cid, &recent_active, NULL, NULL, NULL, 0u, NULL, 0u);
 				}
 				bool is_run = !killed && (status_is_running(st) || not_idle != 0 || active_children > 0 || recent_active);
@@ -1587,7 +1622,8 @@ static size_t render_conversations_json_filtered(char *out, size_t cap, int req_
 					int64_t view_sec = 0;
 					parse_annotation_pbtxt(cid, &is_pinned, ann_title, sizeof(ann_title), &view_sec);
 
-					const csg_conv_override_t *ov = find_conv_override(cid);
+					csg_conv_override_t ov_copy2;
+					const csg_conv_override_t *ov = copy_conv_override_safe(cid, &ov_copy2) ? &ov_copy2 : NULL;
 					if (ov && (ov->deleted || ov->archived == 1)) continue;
 					if (ov && ov->pinned != -1) is_pinned = (ov->pinned == 1);
 
@@ -1604,7 +1640,8 @@ static size_t render_conversations_json_filtered(char *out, size_t cap, int req_
 					if (resolved_title[0] == '\0' || is_uuid_like(resolved_title)) continue;
 
 					bool recent_active = false;
-					if (!killed && !status_is_running(st) && not_idle == 0 && active_children == 0) {
+					if (!killed && !status_is_running(st) && not_idle == 0 && active_children == 0 &&
+					    (mod_sec == 0 || (now_sec - mod_sec) <= 300)) {
 						inspect_transcript_live(cid, &recent_active, NULL, NULL, NULL, 0u, NULL, 0u);
 					}
 					bool is_run = !killed && (status_is_running(st) || not_idle != 0 || active_children > 0 || recent_active);
@@ -1769,7 +1806,9 @@ static size_t render_pinned_json(char *out, size_t cap) {
 		bool is_running;
 	} pinned_row_t;
 
-	static pinned_row_t rows[64];
+	static _Thread_local pinned_row_t rows[64];
+	static _Thread_local csg_conv_override_t ov_snap[128];
+	size_t ov_snap_len = snapshot_conv_overrides_safe(ov_snap, 128u);
 	size_t n = 0u;
 
 	const char *adir = "/home/dev/.gemini/antigravity/annotations";
@@ -1788,7 +1827,13 @@ static size_t render_pinned_json(char *out, size_t cap) {
 			char title[160] = "";
 			int64_t view_sec = 0;
 			if (parse_annotation_pbtxt(cid, &pinned, title, sizeof(title), &view_sec) && pinned) {
-				const csg_conv_override_t *ov = find_conv_override(cid);
+				const csg_conv_override_t *ov = NULL;
+				for (size_t oi = 0u; oi < ov_snap_len; oi++) {
+					if (ov_snap[oi].active && strcmp(ov_snap[oi].id, cid) == 0) {
+						ov = &ov_snap[oi];
+						break;
+					}
+				}
 				if (ov && (ov->deleted || ov->archived == 1 || ov->pinned == 0)) continue;
 				memset(&rows[n], 0, sizeof(rows[n]));
 				snprintf(rows[n].id, sizeof(rows[n].id), "%s", cid);
@@ -1805,8 +1850,8 @@ static size_t render_pinned_json(char *out, size_t cap) {
 	}
 
 	/* Include any conversations newly pinned via POST /api/conversations/pin */
-	for (size_t oi = 0u; oi < g_conv_overrides_len && n < 64u; oi++) {
-		const csg_conv_override_t *ov = &g_conv_overrides[oi];
+	for (size_t oi = 0u; oi < ov_snap_len && n < 64u; oi++) {
+		const csg_conv_override_t *ov = &ov_snap[oi];
 		if (!ov->active || ov->deleted || ov->archived == 1 || ov->pinned != 1) continue;
 		bool exists = false;
 		for (size_t k = 0u; k < n; k++) {
@@ -4827,14 +4872,48 @@ static size_t run_git_capture(const char *const argv_list[], char *out, size_t c
 		_exit(127);
 	}
 	close(pipefd[1]);
+	int fl = fcntl(pipefd[0], F_GETFL, 0);
+	if (fl >= 0) (void)fcntl(pipefd[0], F_SETFL, fl | O_NONBLOCK);
 	size_t tot = 0u;
+	uint64_t deadline_ms = now_mono_ms() + 2000ULL;
+	bool timed_out = false;
 	while (tot + 1u < cap) {
+		uint64_t cur_ms = now_mono_ms();
+		if (cur_ms >= deadline_ms) {
+			timed_out = true;
+			break;
+		}
+		int rem_ms = (int)(deadline_ms - cur_ms);
+		if (rem_ms < 1) rem_ms = 1;
+		struct pollfd pfd;
+		pfd.fd = pipefd[0];
+		pfd.events = POLLIN;
+		pfd.revents = 0;
+		int pr = poll(&pfd, 1, rem_ms);
+		if (pr < 0) {
+			if (errno == EINTR) continue;
+			break;
+		}
+		if (pr == 0) {
+			timed_out = true;
+			break;
+		}
 		ssize_t r = read(pipefd[0], out + tot, cap - 1u - tot);
-		if (r <= 0) break;
-		tot += (size_t)r;
+		if (r > 0) {
+			tot += (size_t)r;
+		} else if (r == 0) {
+			break;
+		} else if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
+			continue;
+		} else {
+			break;
+		}
 	}
 	out[tot] = '\0';
 	close(pipefd[0]);
+	if (timed_out) {
+		(void)kill(pid, SIGKILL);
+	}
 	int st = 0;
 	waitpid(pid, &st, 0);
 	return tot;
@@ -5307,7 +5386,7 @@ static size_t render_git_branches_json(const char *conv_id_in, char *out, size_t
 		cur_buf[--clen] = '\0';
 	}
 
-	static char br_buf[8192];
+	static _Thread_local char br_buf[8192];
 	br_buf[0] = '\0';
 	const char *br_argv[] = {
 		"/usr/bin/git", "-C", repo_dir, "branch", "--format=%(refname:short)", NULL
@@ -5363,10 +5442,10 @@ static size_t render_diff_json(const char *conv_id_in, const char *file_filter, 
 	char repo_dir[256] = "";
 	resolve_conv_workspace_dir(conv_id, repo_dir, sizeof(repo_dir));
 
-	static char numstat_buf[32768];
-	static char name_status_buf[16384];
-	static char hunks_buf[16384];
-	static char ehunks[24576];
+	static _Thread_local char numstat_buf[32768];
+	static _Thread_local char name_status_buf[16384];
+	static _Thread_local char hunks_buf[16384];
+	static _Thread_local char ehunks[24576];
 
 	const char *ns_argv[8];
 	int nsa = 0;
@@ -5404,7 +5483,7 @@ static size_t render_diff_json(const char *conv_id_in, const char *file_filter, 
 		int additions;
 		int deletions;
 	} diff_file_t;
-	static diff_file_t files[64];
+	static _Thread_local diff_file_t files[64];
 	size_t fcount = 0u;
 	int total_add = 0, total_del = 0;
 
@@ -5728,20 +5807,28 @@ static bool detect_active_transcript_goal(const char *conv_id, char *out_text, s
 
 static size_t get_cached_diff_json(const char *conv_id, const char **out_ptr);
 
-static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap) {
+static size_t render_overview_json_ext(
+	const char *conv_id_in,
+	const char *cached_diff_opt,
+	char *out,
+	size_t cap
+) {
 	char conv_id[80] = "";
 	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
 		snprintf(conv_id, sizeof(conv_id), "%.79s", conv_id_in);
 	}
 	int rev_files = 0, rev_added = 0, rev_deleted = 0;
-	const char *cached_diff = NULL;
-	if (get_cached_diff_json(conv_id, &cached_diff) > 2u && cached_diff) {
+	const char *cached_diff = cached_diff_opt;
+	if (!cached_diff) {
+		(void)get_cached_diff_json(conv_id, &cached_diff);
+	}
+	if (cached_diff && cached_diff[0] != '\0') {
 		extract_json_int(cached_diff, "file_count", &rev_files);
 		extract_json_int(cached_diff, "total_additions", &rev_added);
 		extract_json_int(cached_diff, "total_deletions", &rev_deleted);
 	}
 
-	static char members_buf[524288];
+	static _Thread_local char members_buf[524288];
 	members_buf[0] = '\0';
 	if (conv_id[0]) {
 		char mpath[384];
@@ -6162,6 +6249,10 @@ static size_t cancel_goal_idempotent_json(const char *gid, uint64_t now_ms, char
 	);
 }
 
+static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap) {
+	return render_overview_json_ext(conv_id_in, NULL, out, cap);
+}
+
 static size_t render_overview_goals_array(char *out, size_t cap, uint32_t *out_active_count) {
 	if (out_active_count) *out_active_count = 0u;
 	if (!out || cap == 0u) return 0u;
@@ -6265,6 +6356,8 @@ static struct {
 	char conv_id[80];
 } g_cache_snapshot;
 
+static void swr_snap_mark_stale(bool pinned_mutated);
+
 static void invalidate_read_caches(void) {
 	g_cache_pinned.ts_ms = 0u;
 	g_cache_conversations.ts_ms = 0u;
@@ -6276,6 +6369,7 @@ static void invalidate_read_caches(void) {
 	}
 	g_cache_branches.ts_ms = 0u;
 	g_cache_snapshot.ts_ms = 0u;
+	swr_snap_mark_stale(false);
 }
 
 static size_t get_cached_branches_json(const char *conv_id, const char **out_ptr) {
@@ -6387,6 +6481,542 @@ static size_t get_cached_diff_json(const char *conv_id, const char **out_ptr) {
 	}
 	if (out_ptr) *out_ptr = slot->buf;
 	return slot->len;
+}
+
+/* =========================================================================
+ * Lock-free SWR Snapshot Cache + Background Refresher Thread
+ *
+ * Serves /api/remote/info, /api/projects, /api/pinned, /api/conversations,
+ * /api/models, and /api/overview in <1ms without ever acquiring g_daemon_mu.
+ * ========================================================================= */
+
+#define CSG_SWR_CONV_SLOTS 3u
+#define CSG_SWR_OV_SLOTS   8u
+
+typedef struct {
+	bool valid;
+	bool dirty;
+	bool mutated;
+	bool refreshing;
+	uint64_t mono_ms;
+	size_t len;
+	char buf[32768];
+} csg_swr_buf32_t;
+
+typedef struct {
+	bool valid;
+	bool dirty;
+	bool refreshing;
+	int limit;
+	uint64_t mono_ms;
+	size_t len;
+	char buf[131072];
+} csg_swr_conv_slot_t;
+
+typedef struct {
+	bool valid;
+	bool dirty;
+	bool refreshing;
+	uint64_t mono_ms;
+	size_t len;
+	char conv_id[80];
+	char buf[32768];
+} csg_swr_ov_slot_t;
+
+typedef struct {
+	bool valid;
+	uint64_t mono_ms;
+	size_t len;
+	char conv_id[80];
+	char buf[65536];
+} csg_swr_diff_slot_t;
+
+static pthread_mutex_t g_swr_snap_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t  g_swr_snap_cv = PTHREAD_COND_INITIALIZER;
+static bool g_swr_snap_started = false;
+static bool g_swr_snap_stop = false;
+static pthread_t g_swr_snap_tid;
+
+static csg_swr_buf32_t     g_swr_projects;
+static csg_swr_buf32_t     g_swr_pinned;
+static csg_swr_buf32_t     g_swr_models;
+static char                g_swr_active_cid[80] = "";
+static csg_swr_conv_slot_t g_swr_convs[CSG_SWR_CONV_SLOTS];
+static size_t              g_swr_convs_next = 0u;
+static csg_swr_ov_slot_t   g_swr_ov[CSG_SWR_OV_SLOTS];
+static size_t              g_swr_ov_next = 0u;
+static csg_swr_diff_slot_t g_swr_diff[CSG_SWR_OV_SLOTS];
+static size_t              g_swr_diff_next = 0u;
+
+static void swr_snap_mark_stale(bool pinned_mutated) {
+	pthread_mutex_lock(&g_swr_snap_mu);
+	g_swr_pinned.dirty = true;
+	if (pinned_mutated) g_swr_pinned.mutated = true;
+	for (size_t i = 0u; i < CSG_SWR_CONV_SLOTS; i++) {
+		if (g_swr_convs[i].valid) g_swr_convs[i].dirty = true;
+	}
+	if (pinned_mutated) {
+		for (size_t i = 0u; i < CSG_SWR_OV_SLOTS; i++) {
+			if (g_swr_ov[i].valid) g_swr_ov[i].dirty = true;
+		}
+	}
+	if (g_swr_snap_started && !g_swr_snap_stop) {
+		pthread_cond_signal(&g_swr_snap_cv);
+	}
+	pthread_mutex_unlock(&g_swr_snap_mu);
+}
+
+static void swr_update_active_cid_from_pinned_locked(const char *pinned_json) {
+	if (!pinned_json || pinned_json[0] == '\0') return;
+	char cid[80] = "";
+	if (extract_json_str(pinned_json, "active_conversation_id", cid, sizeof(cid)) && cid[0] != '\0') {
+		snprintf(g_swr_active_cid, sizeof(g_swr_active_cid), "%.79s", cid);
+	}
+}
+
+static size_t swr_render_diff_for_overview(const char *conv_id, char *out, size_t cap) {
+	const char *cid = (conv_id && conv_id[0]) ? conv_id : "";
+	uint64_t now_ms = now_mono_ms();
+	pthread_mutex_lock(&g_swr_snap_mu);
+	for (size_t i = 0u; i < CSG_SWR_OV_SLOTS; i++) {
+		if (g_swr_diff[i].valid && strcmp(g_swr_diff[i].conv_id, cid) == 0 &&
+		    now_ms >= g_swr_diff[i].mono_ms && (now_ms - g_swr_diff[i].mono_ms) < CSG_CONV_CACHE_TTL_MS) {
+			size_t cp = g_swr_diff[i].len < (cap - 1u) ? g_swr_diff[i].len : (cap - 1u);
+			memcpy(out, g_swr_diff[i].buf, cp);
+			out[cp] = '\0';
+			pthread_mutex_unlock(&g_swr_snap_mu);
+			return cp;
+		}
+	}
+	pthread_mutex_unlock(&g_swr_snap_mu);
+
+	size_t n = render_diff_json(cid, "", out, cap);
+	uint64_t fetched_ms = now_mono_ms();
+	pthread_mutex_lock(&g_swr_snap_mu);
+	csg_swr_diff_slot_t *slot = NULL;
+	for (size_t i = 0u; i < CSG_SWR_OV_SLOTS; i++) {
+		if (g_swr_diff[i].valid && strcmp(g_swr_diff[i].conv_id, cid) == 0) {
+			slot = &g_swr_diff[i];
+			break;
+		}
+	}
+	if (!slot) {
+		slot = &g_swr_diff[g_swr_diff_next];
+		g_swr_diff_next = (g_swr_diff_next + 1u) % CSG_SWR_OV_SLOTS;
+	}
+	size_t cp = n < (sizeof(slot->buf) - 1u) ? n : (sizeof(slot->buf) - 1u);
+	memcpy(slot->buf, out, cp);
+	slot->buf[cp] = '\0';
+	slot->len = cp;
+	snprintf(slot->conv_id, sizeof(slot->conv_id), "%.79s", cid);
+	slot->mono_ms = fetched_ms;
+	slot->valid = true;
+	pthread_mutex_unlock(&g_swr_snap_mu);
+	return n;
+}
+
+static void *swr_snap_refresh_worker(void *arg) {
+	(void)arg;
+	static _Thread_local char scratch32[32768];
+	static _Thread_local char scratch128[131072];
+	static _Thread_local char scratch_diff[65536];
+
+	for (;;) {
+		int job_kind = 0; /* 1=projects, 2=pinned, 3=models, 4=convs, 5=overview */
+		size_t job_idx = 0u;
+		int job_limit = 60;
+		char job_cid[80] = "";
+
+		pthread_mutex_lock(&g_swr_snap_mu);
+		for (;;) {
+			if (g_swr_snap_stop) {
+				pthread_mutex_unlock(&g_swr_snap_mu);
+				return NULL;
+			}
+			if (g_swr_projects.dirty && !g_swr_projects.refreshing) {
+				g_swr_projects.dirty = false;
+				g_swr_projects.refreshing = true;
+				job_kind = 1;
+				break;
+			}
+			if (g_swr_pinned.dirty && !g_swr_pinned.refreshing) {
+				g_swr_pinned.dirty = false;
+				g_swr_pinned.refreshing = true;
+				job_kind = 2;
+				break;
+			}
+			if (g_swr_models.dirty && !g_swr_models.refreshing) {
+				g_swr_models.dirty = false;
+				g_swr_models.refreshing = true;
+				job_kind = 3;
+				break;
+			}
+			for (size_t i = 0u; i < CSG_SWR_CONV_SLOTS; i++) {
+				if (g_swr_convs[i].dirty && !g_swr_convs[i].refreshing && g_swr_convs[i].limit > 0) {
+					g_swr_convs[i].dirty = false;
+					g_swr_convs[i].refreshing = true;
+					job_kind = 4;
+					job_idx = i;
+					job_limit = g_swr_convs[i].limit;
+					break;
+				}
+			}
+			if (job_kind != 0) break;
+			for (size_t i = 0u; i < CSG_SWR_OV_SLOTS; i++) {
+				if (g_swr_ov[i].dirty && !g_swr_ov[i].refreshing) {
+					g_swr_ov[i].dirty = false;
+					g_swr_ov[i].refreshing = true;
+					job_kind = 5;
+					job_idx = i;
+					snprintf(job_cid, sizeof(job_cid), "%.79s", g_swr_ov[i].conv_id);
+					break;
+				}
+			}
+			if (job_kind != 0) break;
+			pthread_cond_wait(&g_swr_snap_cv, &g_swr_snap_mu);
+		}
+		pthread_mutex_unlock(&g_swr_snap_mu);
+
+		if (job_kind == 1) {
+			size_t n = render_projects_json(scratch32, sizeof(scratch32));
+			uint64_t ts = now_mono_ms();
+			pthread_mutex_lock(&g_swr_snap_mu);
+			if (!g_swr_snap_stop && n > 0u) {
+				size_t cp = n < (sizeof(g_swr_projects.buf) - 1u) ? n : (sizeof(g_swr_projects.buf) - 1u);
+				memcpy(g_swr_projects.buf, scratch32, cp);
+				g_swr_projects.buf[cp] = '\0';
+				g_swr_projects.len = cp;
+				g_swr_projects.mono_ms = ts;
+				g_swr_projects.valid = true;
+			}
+			g_swr_projects.refreshing = false;
+			pthread_mutex_unlock(&g_swr_snap_mu);
+		} else if (job_kind == 2) {
+			size_t n = render_pinned_json(scratch32, sizeof(scratch32));
+			uint64_t ts = now_mono_ms();
+			pthread_mutex_lock(&g_swr_snap_mu);
+			if (!g_swr_snap_stop && n > 0u) {
+				size_t cp = n < (sizeof(g_swr_pinned.buf) - 1u) ? n : (sizeof(g_swr_pinned.buf) - 1u);
+				memcpy(g_swr_pinned.buf, scratch32, cp);
+				g_swr_pinned.buf[cp] = '\0';
+				g_swr_pinned.len = cp;
+				g_swr_pinned.mono_ms = ts;
+				g_swr_pinned.valid = true;
+				swr_update_active_cid_from_pinned_locked(g_swr_pinned.buf);
+			}
+			g_swr_pinned.refreshing = false;
+			pthread_mutex_unlock(&g_swr_snap_mu);
+		} else if (job_kind == 3) {
+			size_t n = render_models_json(scratch32, sizeof(scratch32));
+			uint64_t ts = now_mono_ms();
+			pthread_mutex_lock(&g_swr_snap_mu);
+			if (!g_swr_snap_stop && n > 0u) {
+				size_t cp = n < (sizeof(g_swr_models.buf) - 1u) ? n : (sizeof(g_swr_models.buf) - 1u);
+				memcpy(g_swr_models.buf, scratch32, cp);
+				g_swr_models.buf[cp] = '\0';
+				g_swr_models.len = cp;
+				g_swr_models.mono_ms = ts;
+				g_swr_models.valid = true;
+			}
+			g_swr_models.refreshing = false;
+			pthread_mutex_unlock(&g_swr_snap_mu);
+		} else if (job_kind == 4) {
+			size_t n = render_conversations_json(scratch128, sizeof(scratch128), job_limit);
+			uint64_t ts = now_mono_ms();
+			pthread_mutex_lock(&g_swr_snap_mu);
+			if (!g_swr_snap_stop && n > 0u && job_idx < CSG_SWR_CONV_SLOTS && g_swr_convs[job_idx].limit == job_limit) {
+				size_t cp = n < (sizeof(g_swr_convs[job_idx].buf) - 1u) ? n : (sizeof(g_swr_convs[job_idx].buf) - 1u);
+				memcpy(g_swr_convs[job_idx].buf, scratch128, cp);
+				g_swr_convs[job_idx].buf[cp] = '\0';
+				g_swr_convs[job_idx].len = cp;
+				g_swr_convs[job_idx].mono_ms = ts;
+				g_swr_convs[job_idx].valid = true;
+			}
+			if (job_idx < CSG_SWR_CONV_SLOTS) g_swr_convs[job_idx].refreshing = false;
+			pthread_mutex_unlock(&g_swr_snap_mu);
+		} else if (job_kind == 5) {
+			scratch_diff[0] = '\0';
+			(void)swr_render_diff_for_overview(job_cid, scratch_diff, sizeof(scratch_diff));
+			size_t n = render_overview_json_ext(job_cid, scratch_diff, scratch32, sizeof(scratch32));
+			uint64_t ts = now_mono_ms();
+			pthread_mutex_lock(&g_swr_snap_mu);
+			if (!g_swr_snap_stop && n > 0u && job_idx < CSG_SWR_OV_SLOTS &&
+			    strcmp(g_swr_ov[job_idx].conv_id, job_cid) == 0) {
+				size_t cp = n < (sizeof(g_swr_ov[job_idx].buf) - 1u) ? n : (sizeof(g_swr_ov[job_idx].buf) - 1u);
+				memcpy(g_swr_ov[job_idx].buf, scratch32, cp);
+				g_swr_ov[job_idx].buf[cp] = '\0';
+				g_swr_ov[job_idx].len = cp;
+				g_swr_ov[job_idx].mono_ms = ts;
+				g_swr_ov[job_idx].valid = true;
+			}
+			if (job_idx < CSG_SWR_OV_SLOTS) g_swr_ov[job_idx].refreshing = false;
+			pthread_mutex_unlock(&g_swr_snap_mu);
+		}
+	}
+	return NULL;
+}
+
+static void swr_snap_start(void) {
+	pthread_mutex_lock(&g_swr_snap_mu);
+	if (g_swr_snap_started) {
+		pthread_cond_signal(&g_swr_snap_cv);
+		pthread_mutex_unlock(&g_swr_snap_mu);
+		return;
+	}
+	g_swr_snap_stop = false;
+	g_swr_projects.dirty = true;
+	g_swr_pinned.dirty = true;
+	g_swr_models.dirty = true;
+	/* Pre-warm standard conversation limits (60 for SSR/sidebar, 40 for polling) */
+	g_swr_convs[0].limit = 60;
+	g_swr_convs[0].dirty = true;
+	g_swr_convs[1].limit = 40;
+	g_swr_convs[1].dirty = true;
+	g_swr_convs_next = 2u;
+
+	pthread_attr_t attr;
+	pthread_attr_init(&attr);
+	(void)pthread_attr_setstacksize(&attr, 4u * 1024u * 1024u);
+	if (pthread_create(&g_swr_snap_tid, &attr, swr_snap_refresh_worker, NULL) == 0) {
+		g_swr_snap_started = true;
+	} else {
+		g_swr_snap_started = false;
+	}
+	pthread_attr_destroy(&attr);
+	pthread_mutex_unlock(&g_swr_snap_mu);
+}
+
+static void swr_snap_shutdown(void) {
+	pthread_mutex_lock(&g_swr_snap_mu);
+	bool started = g_swr_snap_started;
+	g_swr_snap_stop = true;
+	pthread_cond_broadcast(&g_swr_snap_cv);
+	pthread_mutex_unlock(&g_swr_snap_mu);
+	if (started) {
+		pthread_join(g_swr_snap_tid, NULL);
+		pthread_mutex_lock(&g_swr_snap_mu);
+		g_swr_snap_started = false;
+		pthread_mutex_unlock(&g_swr_snap_mu);
+	}
+}
+
+static size_t swr_get_projects_json(char *out, size_t cap) {
+	uint64_t now_ms = now_mono_ms();
+	pthread_mutex_lock(&g_swr_snap_mu);
+	if (g_swr_projects.valid && g_swr_projects.len > 0u) {
+		size_t cp = g_swr_projects.len < (cap - 1u) ? g_swr_projects.len : (cap - 1u);
+		memcpy(out, g_swr_projects.buf, cp);
+		out[cp] = '\0';
+		if (now_ms >= g_swr_projects.mono_ms && (now_ms - g_swr_projects.mono_ms) >= 30000ULL) {
+			g_swr_projects.dirty = true;
+			if (g_swr_snap_started && !g_swr_snap_stop) pthread_cond_signal(&g_swr_snap_cv);
+		}
+		pthread_mutex_unlock(&g_swr_snap_mu);
+		return cp;
+	}
+	pthread_mutex_unlock(&g_swr_snap_mu);
+
+	size_t n = render_projects_json(out, cap);
+	uint64_t ts = now_mono_ms();
+	pthread_mutex_lock(&g_swr_snap_mu);
+	if (n > 0u) {
+		size_t cp = n < (sizeof(g_swr_projects.buf) - 1u) ? n : (sizeof(g_swr_projects.buf) - 1u);
+		memcpy(g_swr_projects.buf, out, cp);
+		g_swr_projects.buf[cp] = '\0';
+		g_swr_projects.len = cp;
+		g_swr_projects.mono_ms = ts;
+		g_swr_projects.valid = true;
+		g_swr_projects.dirty = false;
+	}
+	pthread_mutex_unlock(&g_swr_snap_mu);
+	return n;
+}
+
+static size_t swr_get_models_json(char *out, size_t cap) {
+	uint64_t now_ms = now_mono_ms();
+	pthread_mutex_lock(&g_swr_snap_mu);
+	if (g_swr_models.valid && g_swr_models.len > 0u) {
+		size_t cp = g_swr_models.len < (cap - 1u) ? g_swr_models.len : (cap - 1u);
+		memcpy(out, g_swr_models.buf, cp);
+		out[cp] = '\0';
+		if (now_ms >= g_swr_models.mono_ms && (now_ms - g_swr_models.mono_ms) >= 30000ULL) {
+			g_swr_models.dirty = true;
+			if (g_swr_snap_started && !g_swr_snap_stop) pthread_cond_signal(&g_swr_snap_cv);
+		}
+		pthread_mutex_unlock(&g_swr_snap_mu);
+		return cp;
+	}
+	pthread_mutex_unlock(&g_swr_snap_mu);
+
+	size_t n = render_models_json(out, cap);
+	uint64_t ts = now_mono_ms();
+	pthread_mutex_lock(&g_swr_snap_mu);
+	if (n > 0u) {
+		size_t cp = n < (sizeof(g_swr_models.buf) - 1u) ? n : (sizeof(g_swr_models.buf) - 1u);
+		memcpy(g_swr_models.buf, out, cp);
+		g_swr_models.buf[cp] = '\0';
+		g_swr_models.len = cp;
+		g_swr_models.mono_ms = ts;
+		g_swr_models.valid = true;
+		g_swr_models.dirty = false;
+	}
+	pthread_mutex_unlock(&g_swr_snap_mu);
+	return n;
+}
+
+static size_t swr_get_pinned_json(char *out, size_t cap) {
+	uint64_t now_ms = now_mono_ms();
+	pthread_mutex_lock(&g_swr_snap_mu);
+	if (g_swr_pinned.valid && !g_swr_pinned.mutated && g_swr_pinned.len > 0u) {
+		size_t cp = g_swr_pinned.len < (cap - 1u) ? g_swr_pinned.len : (cap - 1u);
+		memcpy(out, g_swr_pinned.buf, cp);
+		out[cp] = '\0';
+		if (now_ms >= g_swr_pinned.mono_ms && (now_ms - g_swr_pinned.mono_ms) >= 10000ULL) {
+			g_swr_pinned.dirty = true;
+			if (g_swr_snap_started && !g_swr_snap_stop) pthread_cond_signal(&g_swr_snap_cv);
+		}
+		pthread_mutex_unlock(&g_swr_snap_mu);
+		return cp;
+	}
+	pthread_mutex_unlock(&g_swr_snap_mu);
+
+	size_t n = render_pinned_json(out, cap);
+	uint64_t ts = now_mono_ms();
+	pthread_mutex_lock(&g_swr_snap_mu);
+	if (n > 0u) {
+		size_t cp = n < (sizeof(g_swr_pinned.buf) - 1u) ? n : (sizeof(g_swr_pinned.buf) - 1u);
+		memcpy(g_swr_pinned.buf, out, cp);
+		g_swr_pinned.buf[cp] = '\0';
+		g_swr_pinned.len = cp;
+		g_swr_pinned.mono_ms = ts;
+		g_swr_pinned.valid = true;
+		g_swr_pinned.dirty = false;
+		g_swr_pinned.mutated = false;
+		swr_update_active_cid_from_pinned_locked(g_swr_pinned.buf);
+	}
+	pthread_mutex_unlock(&g_swr_snap_mu);
+	return n;
+}
+
+static void swr_get_active_cid(char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	out[0] = '\0';
+	uint64_t now_ms = now_mono_ms();
+	pthread_mutex_lock(&g_swr_snap_mu);
+	snprintf(out, cap, "%.79s", g_swr_active_cid);
+	if (!g_swr_pinned.valid || (now_ms >= g_swr_pinned.mono_ms && (now_ms - g_swr_pinned.mono_ms) >= 10000ULL)) {
+		g_swr_pinned.dirty = true;
+		if (g_swr_snap_started && !g_swr_snap_stop) pthread_cond_signal(&g_swr_snap_cv);
+	}
+	pthread_mutex_unlock(&g_swr_snap_mu);
+}
+
+static size_t swr_get_conversations_json(int req_limit, char *out, size_t cap) {
+	if (req_limit <= 0) req_limit = 60;
+	if (req_limit > 180) req_limit = 180;
+	uint64_t now_ms = now_mono_ms();
+	pthread_mutex_lock(&g_swr_snap_mu);
+	csg_swr_conv_slot_t *slot = NULL;
+	for (size_t i = 0u; i < CSG_SWR_CONV_SLOTS; i++) {
+		if (g_swr_convs[i].limit == req_limit) {
+			slot = &g_swr_convs[i];
+			break;
+		}
+	}
+	if (slot && slot->valid && slot->len > 0u) {
+		size_t cp = slot->len < (cap - 1u) ? slot->len : (cap - 1u);
+		memcpy(out, slot->buf, cp);
+		out[cp] = '\0';
+		if (now_ms >= slot->mono_ms && (now_ms - slot->mono_ms) >= 10000ULL) {
+			slot->dirty = true;
+			if (g_swr_snap_started && !g_swr_snap_stop) pthread_cond_signal(&g_swr_snap_cv);
+		}
+		pthread_mutex_unlock(&g_swr_snap_mu);
+		return cp;
+	}
+	pthread_mutex_unlock(&g_swr_snap_mu);
+
+	size_t n = render_conversations_json(out, cap, req_limit);
+	uint64_t ts = now_mono_ms();
+	pthread_mutex_lock(&g_swr_snap_mu);
+	slot = NULL;
+	for (size_t i = 0u; i < CSG_SWR_CONV_SLOTS; i++) {
+		if (g_swr_convs[i].limit == req_limit) {
+			slot = &g_swr_convs[i];
+			break;
+		}
+	}
+	if (!slot) {
+		slot = &g_swr_convs[g_swr_convs_next];
+		g_swr_convs_next = (g_swr_convs_next + 1u) % CSG_SWR_CONV_SLOTS;
+	}
+	if (n > 0u) {
+		size_t cp = n < (sizeof(slot->buf) - 1u) ? n : (sizeof(slot->buf) - 1u);
+		memcpy(slot->buf, out, cp);
+		slot->buf[cp] = '\0';
+		slot->len = cp;
+		slot->limit = req_limit;
+		slot->mono_ms = ts;
+		slot->valid = true;
+		slot->dirty = false;
+	}
+	pthread_mutex_unlock(&g_swr_snap_mu);
+	return n;
+}
+
+static size_t swr_get_overview_json(const char *conv_id, char *out, size_t cap) {
+	const char *cid = (conv_id && conv_id[0]) ? conv_id : "";
+	uint64_t now_ms = now_mono_ms();
+	pthread_mutex_lock(&g_swr_snap_mu);
+	csg_swr_ov_slot_t *slot = NULL;
+	for (size_t i = 0u; i < CSG_SWR_OV_SLOTS; i++) {
+		if (g_swr_ov[i].valid && strcmp(g_swr_ov[i].conv_id, cid) == 0) {
+			slot = &g_swr_ov[i];
+			break;
+		}
+	}
+	if (slot && slot->len > 0u) {
+		size_t cp = slot->len < (cap - 1u) ? slot->len : (cap - 1u);
+		memcpy(out, slot->buf, cp);
+		out[cp] = '\0';
+		if (now_ms >= slot->mono_ms && (now_ms - slot->mono_ms) >= CSG_CONV_CACHE_TTL_MS) {
+			slot->dirty = true;
+			if (g_swr_snap_started && !g_swr_snap_stop) pthread_cond_signal(&g_swr_snap_cv);
+		}
+		pthread_mutex_unlock(&g_swr_snap_mu);
+		return cp;
+	}
+	pthread_mutex_unlock(&g_swr_snap_mu);
+
+	static _Thread_local char diff_tmp[65536];
+	diff_tmp[0] = '\0';
+	(void)swr_render_diff_for_overview(cid, diff_tmp, sizeof(diff_tmp));
+	size_t n = render_overview_json_ext(cid, diff_tmp, out, cap);
+	uint64_t ts = now_mono_ms();
+	pthread_mutex_lock(&g_swr_snap_mu);
+	slot = NULL;
+	for (size_t i = 0u; i < CSG_SWR_OV_SLOTS; i++) {
+		if (g_swr_ov[i].valid && strcmp(g_swr_ov[i].conv_id, cid) == 0) {
+			slot = &g_swr_ov[i];
+			break;
+		}
+	}
+	if (!slot) {
+		slot = &g_swr_ov[g_swr_ov_next];
+		g_swr_ov_next = (g_swr_ov_next + 1u) % CSG_SWR_OV_SLOTS;
+	}
+	if (n > 0u) {
+		size_t cp = n < (sizeof(slot->buf) - 1u) ? n : (sizeof(slot->buf) - 1u);
+		memcpy(slot->buf, out, cp);
+		slot->buf[cp] = '\0';
+		slot->len = cp;
+		snprintf(slot->conv_id, sizeof(slot->conv_id), "%.79s", cid);
+		slot->mono_ms = ts;
+		slot->valid = true;
+		slot->dirty = false;
+	}
+	pthread_mutex_unlock(&g_swr_snap_mu);
+	return n;
 }
 
 static bool extract_json_value_slice(
@@ -7947,7 +8577,7 @@ static pthread_mutex_t g_daemon_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t g_pool_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  g_pool_cv = PTHREAD_COND_INITIALIZER;
 
-#define CSG_POOL_WORKERS 16
+#define CSG_POOL_WORKERS 32
 #define CSG_POOL_QMAX    128
 
 static int g_pool_q[CSG_POOL_QMAX];
@@ -8018,8 +8648,103 @@ static int resolve_attachment_path(const char *p_dec, char *resolved, size_t cap
 	return 200;
 }
 
+static csg_mcp_client_t   g_main_mcp;
+static csg_orch_rpc_ctx_t g_main_rpc_ctx;
+static csg_orch_client_t  g_main_orch_cli;
+static csg_orch_server_t  g_main_orch_srv;
+
 static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char *raw_path, const char *query_str) {
 	if (strcmp(method, "GET") != 0) return false;
+
+	if (strcmp(raw_path, "/") == 0 || strcmp(raw_path, "/health") == 0) {
+		char health_out[512];
+		uint32_t bv_cnt = atomic_load_explicit(&g_bv_active_cnt, memory_order_relaxed);
+		snprintf(health_out, sizeof(health_out),
+		         "{\"ok\":true,\"service\":\"csg_orch_daemon\",\"standalone\":true,"
+		         "\"upstream_antigravity_deps\":0,\"mcp_connected\":%s,"
+		         "\"mcp_server\":\"%.63s\",\"mcp_version\":\"%.31s\","
+		         "\"mcp_tools\":%u,\"mcp_calls\":%u,\"connectrpc_routes\":307,"
+		         "\"browser_sessions\":%u}",
+		         g_main_mcp.connected ? "true" : "false",
+		         g_main_mcp.server_name, g_main_mcp.server_version,
+		         g_main_mcp.tool_count, g_main_mcp.calls_completed, bv_cnt);
+		send_json(cfd, 200, "OK", health_out);
+		return true;
+	}
+
+	if (strcmp(raw_path, "/api/remote/info") == 0) {
+		char active_cid[80] = "", eactive[112];
+		swr_get_active_cid(active_cid, sizeof(active_cid));
+		json_escape_into(active_cid, eactive, sizeof(eactive));
+		char info_out[512];
+		snprintf(info_out, sizeof(info_out),
+		         "{\"ok\":true,\"authority\":\"ssh-remote+devbox\",\"label\":\"SSH: devbox\","
+		         "\"host\":\"devbox\",\"user\":\"dev\",\"os\":\"linux\",\"arch\":\"x86_64\","
+		         "\"home\":\"/home/dev\",\"transport\":\"ssh-tunnel\","
+		         "\"sidecar_scheme\":\"plugin://\",\"active_conversation_id\":\"%s\","
+		         "\"mcp_tools\":%u}",
+		         eactive, g_main_mcp.tool_count);
+		send_json(cfd, 200, "OK", info_out);
+		return true;
+	}
+
+	if (strcmp(raw_path, "/api/projects") == 0) {
+		static _Thread_local char proj_out[32768];
+		swr_get_projects_json(proj_out, sizeof(proj_out));
+		send_json(cfd, 200, "OK", proj_out);
+		return true;
+	}
+
+	if (strcmp(raw_path, "/api/pinned") == 0) {
+		static _Thread_local char pin_out[32768];
+		swr_get_pinned_json(pin_out, sizeof(pin_out));
+		send_json(cfd, 200, "OK", pin_out);
+		return true;
+	}
+
+	if (strcmp(raw_path, "/api/models") == 0) {
+		static _Thread_local char mod_out[32768];
+		swr_get_models_json(mod_out, sizeof(mod_out));
+		send_json(cfd, 200, "OK", mod_out);
+		return true;
+	}
+
+	if (strcmp(raw_path, "/api/conversations") == 0) {
+		char proj_s[96] = "";
+		extract_query_param(query_str, "project", proj_s, sizeof(proj_s));
+		if (proj_s[0] == '\0') {
+			char lim_s[16] = "";
+			extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
+			int lim = lim_s[0] ? atoi(lim_s) : 60;
+			static _Thread_local char conv_out[131072];
+			swr_get_conversations_json(lim, conv_out, sizeof(conv_out));
+			send_json(cfd, 200, "OK", conv_out);
+			return true;
+		}
+	}
+
+	if (strcmp(raw_path, "/api/overview") == 0) {
+		char cid[80] = "";
+		extract_query_param(query_str, "id", cid, sizeof(cid));
+		static _Thread_local char ov_out[32768];
+		swr_get_overview_json(cid, ov_out, sizeof(ov_out));
+		send_json(cfd, 200, "OK", ov_out);
+		return true;
+	}
+
+	if (strncmp(raw_path, "/api/conversations/", 19u) == 0 &&
+	    strlen(raw_path) > 28u && strcmp(raw_path + strlen(raw_path) - 9u, "/overview") == 0) {
+		size_t cid_len = strlen(raw_path) - 19u - 9u;
+		char cid[80] = "";
+		if (cid_len > 0u && cid_len < sizeof(cid)) {
+			memcpy(cid, raw_path + 19u, cid_len);
+			cid[cid_len] = '\0';
+		}
+		static _Thread_local char ov_out[32768];
+		swr_get_overview_json(cid, ov_out, sizeof(ov_out));
+		send_json(cfd, 200, "OK", ov_out);
+		return true;
+	}
 
 	if (strcmp(raw_path, "/api/usage") == 0) {
 		char force_s[16] = "";
@@ -8147,11 +8872,6 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 
 	return false;
 }
-
-static csg_mcp_client_t   g_main_mcp;
-static csg_orch_rpc_ctx_t g_main_rpc_ctx;
-static csg_orch_client_t  g_main_orch_cli;
-static csg_orch_server_t  g_main_orch_srv;
 
 static void handle_client_fd_locked(int cfd, const char *method, const char *raw_path, const char *query_str, const char *body, size_t body_len, bool is_mutating);
 
@@ -9555,6 +10275,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
 					} else {
 						invalidate_read_caches();
+						swr_snap_mark_stale(true);
 						char ecid[112];
 						json_escape_into(cid, ecid, sizeof(ecid));
 						snprintf(out_buf, sizeof(out_buf),
@@ -9584,6 +10305,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
 					} else {
 						invalidate_read_caches();
+						swr_snap_mark_stale(true);
 						char ecid[112];
 						json_escape_into(cid, ecid, sizeof(ecid));
 						snprintf(out_buf, sizeof(out_buf),
@@ -9611,6 +10333,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
 					} else {
 						invalidate_read_caches();
+						swr_snap_mark_stale(true);
 						char ecid[112], etitle[224];
 						json_escape_into(cid, ecid, sizeof(ecid));
 						json_escape_into(title, etitle, sizeof(etitle));
@@ -9639,6 +10362,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
 					} else {
 						invalidate_read_caches();
+						swr_snap_mark_stale(true);
 						char ecid[112];
 						json_escape_into(cid, ecid, sizeof(ecid));
 						snprintf(out_buf, sizeof(out_buf),
@@ -11731,10 +12455,11 @@ int main(int argc, char **argv) {
 	load_plugin_states();
 	load_automations();
 	usage_swr_start();
+	swr_snap_start();
 
 	pthread_attr_t w_attr;
 	pthread_attr_init(&w_attr);
-	(void)pthread_attr_setstacksize(&w_attr, 8u * 1024u * 1024u);
+	(void)pthread_attr_setstacksize(&w_attr, 4u * 1024u * 1024u);
 
 	pthread_t workers[CSG_POOL_WORKERS];
 	int started_workers = 0;
@@ -11761,6 +12486,7 @@ int main(int argc, char **argv) {
 	for (int i = 0; i < started_workers; i++) {
 		pthread_join(workers[i], NULL);
 	}
+	swr_snap_shutdown();
 	usage_swr_shutdown();
 
 	close(lfd);

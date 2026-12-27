@@ -17,7 +17,32 @@ const AUTH_VERIFY_URL = process.env.CSG_AUTH_VERIFY_URL || ORCH_URL;
 const AUTH_CACHE_TTL_MS = 5000;
 const AUTH_CACHE_MAX_ENTRIES = 64;
 const verifiedAuthCache = new Map();
+const ORCH_HEALTHY_TTL_MS = 60000;
+const ORCH_STALE_GRACE_MS = 300000;
 let orchHealthyUntilMs = 0;
+let orchLastHealthyMs = 0;
+let orchBgProbeInFlight = false;
+
+function markOrchHealthy(nowMs = Date.now()) {
+  orchLastHealthyMs = nowMs;
+  orchHealthyUntilMs = nowMs + ORCH_HEALTHY_TTL_MS;
+}
+
+function triggerBgOrchHealthProbe() {
+  if (orchBgProbeInFlight) return;
+  orchBgProbeInFlight = true;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 2500);
+  fetch(`${ORCH_URL}/health`, { method: "GET", signal: ac.signal })
+    .then((r) => {
+      if (r && r.status === 200) markOrchHealthy();
+    })
+    .catch(() => {})
+    .finally(() => {
+      clearTimeout(timer);
+      orchBgProbeInFlight = false;
+    });
+}
 
 const QR_ENROLL_HOST = process.env.CSG_PUBLIC_HOST || "cantseegravity.int.eli.gift";
 const QR_ENROLL_DEFAULT_TTL_SEC = 1800;
@@ -212,27 +237,26 @@ const server = http.createServer(async (req, res) => {
       }
       const nowMs = Date.now();
       let orchOk = nowMs < orchHealthyUntilMs;
+      const probePaths = ["/api/remote/info", "/health", "/api/remote/info"];
       for (let attempt = 0; attempt < 3 && !orchOk; attempt++) {
         const ac = new AbortController();
-        const timer = setTimeout(() => ac.abort(), 10000);
+        const timer = setTimeout(() => ac.abort(), 2500);
         try {
-          const r = await fetch(`${ORCH_URL}/api/remote/info`, { method: "GET", signal: ac.signal });
+          const r = await fetch(`${ORCH_URL}${probePaths[attempt]}`, { method: "GET", signal: ac.signal });
           orchOk = r.status === 200;
-          if (orchOk) orchHealthyUntilMs = Date.now() + 15000;
+          if (orchOk) markOrchHealthy();
         } catch (err) {
           orchOk = false;
-          const code = String(err?.cause?.code || err?.code || "");
-          if (attempt < 2 && (code === "ECONNREFUSED" || code === "ECONNRESET" || /ECONNREFUSED|ECONNRESET/i.test(String(err?.message || "")))) {
-            clearTimeout(timer);
-            await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
-            continue;
-          }
         } finally {
           clearTimeout(timer);
         }
         if (!orchOk && attempt < 2) {
-          await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+          await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
         }
+      }
+      if (!orchOk && orchLastHealthyMs > 0 && (Date.now() - orchLastHealthyMs) < ORCH_STALE_GRACE_MS) {
+        orchOk = true;
+        triggerBgOrchHealthProbe();
       }
       if (!orchOk) {
         const errBody = JSON.stringify({ ok: false, error: "orchestrator_unavailable" });
@@ -280,6 +304,7 @@ const server = http.createServer(async (req, res) => {
           method: "GET",
           signal: ac.signal,
         });
+        if (upstream.status === 200) markOrchHealthy();
         const bodyBuf = Buffer.from(await upstream.arrayBuffer());
         res.writeHead(upstream.status, {
           ...NO_STORE_HEADERS,
@@ -515,6 +540,7 @@ const server = http.createServer(async (req, res) => {
           body: reqBody && reqBody.length > 0 ? reqBody : undefined,
           signal: ac.signal,
         });
+        if (upstream.status === 200) markOrchHealthy();
         const upstreamBuf = Buffer.from(await upstream.arrayBuffer());
         res.writeHead(upstream.status, {
           ...NO_STORE_HEADERS,

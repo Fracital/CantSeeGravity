@@ -424,12 +424,41 @@ export class QrSyncModalController {
       box.innerHTML = svgMarkup;
       return;
     }
-    if (this.onRenderQrSvg && this.payload) {
-      const rendered = this.onRenderQrSvg(JSON.stringify(this.payload));
+    const payloadJson = this.payload ? JSON.stringify(this.payload) : "";
+    if (this.onRenderQrSvg && payloadJson) {
+      const rendered = this.onRenderQrSvg(payloadJson);
       if (typeof rendered === "string" && rendered.trim().startsWith("<svg")) {
         box.innerHTML = rendered;
         return;
       }
+    }
+    if (payloadJson && typeof window !== "undefined") {
+      import("/assets/qr_render.mjs")
+        .then((renderMod) => {
+          if (!renderMod || !this.payload) return;
+          let fn = null;
+          if (
+            typeof renderMod.createC11QrSvgRenderer === "function" &&
+            window.CSGRuntime &&
+            typeof window.CSGRuntime.encodeQr === "function"
+          ) {
+            fn = renderMod.createC11QrSvgRenderer(
+              (pj) => window.CSGRuntime.encodeQr(pj, { ecc: 3, centerBrandHole: true }),
+              { centerMarkVerified: true }
+            );
+          } else if (typeof renderMod.renderQrSvg === "function") {
+            fn = (pj) => renderMod.renderQrSvg(pj);
+          }
+          if (fn) {
+            this.onRenderQrSvg = fn;
+            const svg = fn(JSON.stringify(this.payload));
+            const target = this.getRoot()?.querySelector("#qr-sync-svg-slot");
+            if (target && typeof svg === "string" && svg.trim().startsWith("<svg")) {
+              target.innerHTML = svg;
+            }
+          }
+        })
+        .catch(() => {});
     }
     box.textContent = "Awaiting C11 QR SVG renderer";
   }

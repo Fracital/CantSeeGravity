@@ -7603,30 +7603,61 @@ function setupShellDropdownsAndProjects() {
     }
     syncSshFooterVisibility();
   };
+  const SSR_SESSION_RETRY_DELAYS_MS = [300, 600, 1200, 1200];
+  let ssrSessionRetryCount = 0;
+  let ssrSessionRetryTimer = null;
+  let ssrSessionInFlight = false;
   const bootstrapSsrSessionOnce = () => {
-    if (ssrSessionBootstrapped) return;
+    if (ssrSessionBootstrapped || ssrSessionInFlight) return;
     const ssr = window.__CSG_SSR_STATE__;
     if (ssr && ssr.authenticated) {
       ssrSessionBootstrapped = true;
       return;
     }
-    ssrSessionBootstrapped = true;
+    ssrSessionInFlight = true;
+    const scheduleSessionRetry = () => {
+      if (ssrSessionBootstrapped || ssrSessionRetryCount >= SSR_SESSION_RETRY_DELAYS_MS.length) {
+        syncSshFooterVisibility();
+        return;
+      }
+      const delay = SSR_SESSION_RETRY_DELAYS_MS[ssrSessionRetryCount++];
+      if (ssrSessionRetryTimer !== null) window.clearTimeout(ssrSessionRetryTimer);
+      ssrSessionRetryTimer = window.setTimeout(() => {
+        ssrSessionRetryTimer = null;
+        bootstrapSsrSessionOnce();
+      }, delay);
+    };
     fetch("/api/ssr/session", { method: "POST", credentials: "include", headers: { "X-CSG-CSRF": "1" } })
       .then((r) => {
+        ssrSessionInFlight = false;
         if (!r || !r.ok) {
-          ssrSessionBootstrapped = false;
+          const status = r ? Number(r.status) : 0;
+          if (status === 502 || status === 503 || status === 504 || status === 0) {
+            scheduleSessionRetry();
+            return;
+          }
           syncSshFooterVisibility();
           return;
+        }
+        ssrSessionBootstrapped = true;
+        ssrSessionRetryCount = 0;
+        if (ssrSessionRetryTimer !== null) {
+          window.clearTimeout(ssrSessionRetryTimer);
+          ssrSessionRetryTimer = null;
         }
         window.__CSG_SSR_STATE__ = { ...(window.__CSG_SSR_STATE__ || {}), authenticated: true };
         syncSignedInGreetingAndFooter();
         if (typeof triggerPostAuthHydration === "function") {
           triggerPostAuthHydration();
+        } else {
+          window.queueMicrotask(() => {
+            if (typeof triggerPostAuthHydration === "function") triggerPostAuthHydration();
+          });
         }
       })
       .catch(() => {
-        ssrSessionBootstrapped = false;
-        syncSshFooterVisibility();
+        ssrSessionInFlight = false;
+        scheduleSessionRetry();
       });
   };
   syncSshFooterVisibility();
@@ -8123,7 +8154,14 @@ function setupShellDropdownsAndProjects() {
     });
   };
 
-  triggerPostAuthHydration = runBootHydrationAttempt;
+  triggerPostAuthHydration = () => {
+    bootRetryAttempt = 0;
+    if (bootRetryTimer !== null) {
+      window.clearTimeout(bootRetryTimer);
+      bootRetryTimer = null;
+    }
+    runBootHydrationAttempt();
+  };
   window.setTimeout(runBootHydrationAttempt, ssrState?.authenticated ? 600 : 120);
 
   /* Verbatim Antigravity 2.43.1 Multi-Tab Right Side Panel + Chat Link Wiring + Shortcuts (#2032, #2076, #2123) */
