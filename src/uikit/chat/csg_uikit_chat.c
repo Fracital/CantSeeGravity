@@ -92,7 +92,7 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	/* Centered 48rem (768px) conversation thread */
 	{ 102, 101, "div", "csg-chat-thread",
 	  "csg-chat-thread w-full flex flex-col gap-6 pt-6 pb-8",
-	  NULL, 647.5f, 104.0f, 768.0f, 3321.75f, 0, 0 },
+	  NULL, 647.5f, 104.0f, 768.0f, 3248.14f, 0, 0 },
 
 	/* Surface view bar: Conversation / TurnDiff / ConversationFiles (DESIGN) */
 	{ 104, 100, "div", "csg-chat-viewbar",
@@ -196,13 +196,13 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	/* Streaming shimmer state (verbatim DOM from parity/reverse/bundles/main.js @4099477) */
 	{ 136, 102, "span", "csg-streaming-shimmer",
 	  "animate-shimmer-text text-sm text-muted-foreground",
-	  NULL, 647.5f, 3409.75f, 768.0f, 16.0f, 0, 0 },
+	  NULL, 647.5f, 3336.14f, 768.0f, 16.0f, 0, 0 },
 	{ 137, 136, "span", "csg-shimmer-mask",
-	  "shimmer-text-mask", NULL, -888.5f, 3409.75f, 3072.0f, 16.0f, 0, 0 },
+	  "shimmer-text-mask", NULL, -888.5f, 3336.14f, 3072.0f, 16.0f, 0, 0 },
 	{ 138, 137, "span", "csg-shimmer-track",
-	  "shimmer-text-track", NULL, 647.5f, 3409.75f, 3072.0f, 16.0f, 0, 0 },
+	  "shimmer-text-track", NULL, 647.5f, 3336.14f, 3072.0f, 16.0f, 0, 0 },
 	{ 139, 138, "span", "csg-shimmer-content",
-	  "shimmer-text-content", "Working", 647.5f, 3409.75f, 48.95f, 16.0f, 0, 0 },
+	  "shimmer-text-content", "Working", 647.5f, 3336.14f, 48.95f, 16.0f, 0, 0 },
 
 	/* Connection status banner (visual truth: 00_live_antigravity_main.png) */
 	{ 140, 102, "div", "csg-status-banner",
@@ -217,7 +217,10 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	{ 142, 100, "button", "csg-scroll-bottom-btn",
 	  "csg-scroll-bottom-btn rounded-full border border-card-border bg-card shadow-md",
 	  "Scroll to Bottom", 849.19f, 927.16f, 130.63f, 31.84f,
-	  CSG_CHAT_EV_SCROLL_BOTTOM, CHAT_EV_CLICK_MASK }
+	  CSG_CHAT_EV_SCROLL_BOTTOM, CHAT_EV_CLICK_MASK },
+	/* Inline file link title chip (chat_renderer.js:4804) */
+	{ 143, 112, "span", "file-title-name",
+	  "truncate", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 }
 };
 
 /*

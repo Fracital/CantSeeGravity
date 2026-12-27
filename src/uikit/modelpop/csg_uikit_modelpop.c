@@ -623,7 +623,7 @@ static const csg_uikit_token_t k_modelpop_tokens[] = {
 	{ "--radius-sm",            "4px" },
 	{ "--radius-md",            "6px" },
 	{ "--overlay-radius",       "12px" },
-	{ "--overlay-backdrop",     "blur(20px) saturate(1.6)" },
+	{ "--overlay-backdrop",     "none" },
 	{ "--overlay-shadow",       "rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.376) 0px 20px 44px -12px, rgba(0, 0, 0, 0.275) 0px 3px 10px -2px" }
 };
 

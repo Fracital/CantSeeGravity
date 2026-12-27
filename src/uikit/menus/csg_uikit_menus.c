@@ -58,12 +58,12 @@ static const csg_uikit_token_t k_menu_tokens[] = {
 	{ "--glass-border",      "rgb(255 255 255 / 0.085)" },
 	{ "--muted",             "rgb(255 255 255 / 0.042)" },
 	{ "--sidebar-muted",     "rgb(255 255 255 / 0.048)" },
-	{ "--focus-ring-color",  "rgb(0 0 0 / 0.10)" },
-	{ "--focus-ring-offset-color", "rgb(0 0 0 / 0.20)" },
-	{ "--font-sans",         "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif" },
-	{ "--font-weight-normal","400" },
-	{ "--font-weight-medium","500" },
-	{ "--font-weight-semibold", "600" },
+	{ "--focus-ring-color",  "rgb(255 255 255 / 0.10)" },
+	{ "--focus-ring-offset-color", "rgb(255 255 255 / 0.25)" },
+	{ "--font-sans",         "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif" },
+	{ "--font-weight-normal","350" },
+	{ "--font-weight-medium","450" },
+	{ "--font-weight-semibold", "550" },
 	{ "--nux-overlay-inset", "5px" },
 	{ "--nux-radius-md",     "12px" }
 };

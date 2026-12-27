@@ -221,10 +221,10 @@ static const csg_uikit_node_t k_terminal_nodes[] = {
 		.dom_id     = "terminal-prompt",
 		.classes    = "shrink-0 text-muted-foreground font-mono",
 		.text       = "$",
-		.x          = 12.0f,
-		.y          = 744.38f,
-		.w          = 171.61f,
-		.h          = 18.19f,
+		.x          = 0.0f,
+		.y          = 740.0f,
+		.w          = 138.89f,
+		.h          = 20.0f,
 		.event_id   = 0,
 		.event_mask = 0
 	},
@@ -236,9 +236,9 @@ static const csg_uikit_node_t k_terminal_nodes[] = {
 		.dom_id     = "terminal-command-input",
 		.classes    = "min-w-0 flex-1 bg-transparent text-foreground font-mono outline-none",
 		.text       = "",
-		.x          = 189.61f,
-		.y          = 744.38f,
-		.w          = 1627.39f,
+		.x          = 144.89f,
+		.y          = 742.0f,
+		.w          = 1669.11f,
 		.h          = 18.19f,
 		.event_id   = CSG_TERM_EV_COMMAND_INPUT,
 		.event_mask = CSG_TERM_EVMASK_INPUT | CSG_TERM_EVMASK_SUBMIT | CSG_TERM_EVMASK_KEYDOWN
@@ -613,7 +613,10 @@ static const csg_uikit_node_t k_terminal_nodes[] = {
 	{ .id = CSG_TERM_NODE_HB_ARROW_SPURT,    .parent_id = CSG_TERM_NODE_ROOT,             .tag = "marker",         .dom_id = "hb-arrow-spurt",    .classes = "", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
 	/* 73..74: Wave 52 Overview background task row + deadline remaining */
 	{ .id = CSG_TERM_NODE_BG_TASK_ROW,       .parent_id = CSG_TERM_NODE_OV_PANEL,         .tag = "div",            .dom_id = "background-task-row",     .classes = "flex w-full items-center gap-1.5 rounded-lg py-1.5 px-2 text-xs", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
-	{ .id = CSG_TERM_NODE_TASK_DEADLINE_REM, .parent_id = CSG_TERM_NODE_BG_TASK_ROW,      .tag = "span",           .dom_id = "task-deadline-remaining", .classes = "text-muted-foreground tabular-nums shrink-0", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 }
+	{ .id = CSG_TERM_NODE_TASK_DEADLINE_REM, .parent_id = CSG_TERM_NODE_BG_TASK_ROW,      .tag = "span",           .dom_id = "task-deadline-remaining", .classes = "text-muted-foreground tabular-nums shrink-0", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	/* 75..76: Wave 121 Overview goal row + artifact row */
+	{ .id = CSG_TERM_NODE_GOAL_ROW,          .parent_id = CSG_TERM_NODE_OV_PANEL,         .tag = "button",         .dom_id = "accumulated-item-all_goals", .classes = "flex w-full items-center gap-1.5 rounded-lg py-1.5 px-2 text-left", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	{ .id = CSG_TERM_NODE_ARTIFACT_ROW,      .parent_id = CSG_TERM_NODE_OV_PANEL,         .tag = "button",         .dom_id = "artifact-row",            .classes = "flex w-full items-center gap-1.5 rounded-lg py-1.5 px-2 text-left", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 }
 };
 
 /* Exact CSS custom properties from parity/css/custom_properties.json & compiled_tailwind.css */

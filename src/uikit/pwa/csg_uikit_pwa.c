@@ -16,7 +16,7 @@ static const csg_uikit_node_t k_pwa_nodes[] = {
 	{
 		CSG_PWA_NODE_INSTALL_GLYPH, CSG_PWA_NODE_INSTALL_BTN, "svg", "csg-pwa-install-glyph",
 		"csg-pwa-install-glyph", "",
-		1694.0f, 11.0f, 14.0f, 14.0f, 0, 0
+		1696.0f, 10.0f, 10.0f, 16.0f, 0, 0
 	},
 	{
 		CSG_PWA_NODE_INSTALL_TESTID, CSG_PWA_NODE_ROOT, "button", "window-control-install",
