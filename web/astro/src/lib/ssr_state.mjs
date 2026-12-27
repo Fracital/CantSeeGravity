@@ -1731,7 +1731,7 @@ export function injectSsrIntoShellHtml(state) {
       )
       .replace(
         /(<span[^>]*id="sidebar-account-tier"[^>]*>)Guest(<\/span>)/,
-        `$1${acctTier}$2`
+        `$1&middot; ${acctTier}$2`
       );
 
     const tabsHtml = renderPinnedTabsHtml(safeState.pinned, activeId);
@@ -1745,8 +1745,8 @@ export function injectSsrIntoShellHtml(state) {
     const projHtml = renderProjectsHtml(safeState.projects);
     if (projHtml) {
       html = html.replace(
-        '<div id="csg-projects-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5 mb-3"></div>',
-        () => `<div id="csg-projects-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5 mb-3">${projHtml}</div>`
+        /<div id="csg-projects-list" data-state-driven="1" class="relative z-\[1\] flex flex-col gap-0\.5(?: mt-1\.5)? mb-3"><\/div>/,
+        () => `<div id="csg-projects-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5 mt-1.5 mb-3">${projHtml}</div>`
       );
     }
 
@@ -1886,7 +1886,12 @@ export function injectSsrIntoShellHtml(state) {
       .replace(/>Darcy Reed</g, ">Sign in<")
       .replace(/>&middot; Ultra</g, ">Guest<")
       .replace(/<img[^>]*darcy-avatar[^>]*>/gi, '<span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;line-height:1;font-size:12px;font-weight:500;">?</span>')
-      .replace(/SSH: devbox/g, "Connect Remote")
+      .replace(
+        /<button([^>]*\bid="csg-ssh-footer-btn"[^>]*?)style="([^"]*)"/i,
+        '<button$1hidden style="display:none;$2"'
+      )
+      .replace(/Remote host switcher: SSH: devbox/g, "Remote host switcher")
+      .replace(/SSH: devbox/g, "")
       .replace(/\s*data-active-account="acct-primary"/g, "")
       .replace(/(<span id="csg-workspace-label"[^>]*>)cantseegravity(<\/span>)/g, "$1No Project$2")
       .replace(/aria-label="Select model, current: [^"]*"/g, 'aria-label="Select model"')

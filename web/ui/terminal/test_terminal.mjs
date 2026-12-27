@@ -551,7 +551,7 @@ const ovW61dHtml = ovMod.renderOverviewPanelHtml({
 assert.ok(ovW61dHtml.includes('data-agent-state-grid="idle"'), "Waiting subagent must use 4-dot grid icon, not white circle");
 assert.ok(!ovW61dHtml.includes("w-2 h-2 rounded-full bg-muted-foreground"), "Must not render single dot for waiting subagent");
 assert.ok(ovW61dHtml.includes("data-overview-artifacts-count>2<"), "Artifacts count must use Math.max(artifactsCount, artifacts.length)");
-assert.ok(ovW61dHtml.includes('viewBox="0 -960 960 960"') && ovW61dHtml.includes("M480-80q-82,0-155-31.5"), "Active goal must use 16px Material progress_activity SVG");
+assert.ok(ovW61dHtml.includes('viewBox="0 -960 960 960"') && ovW61dHtml.includes("M332.55-129.9q-69.29-29.9"), "Active goal must use 16px Material progress_activity SVG");
 assert.ok(ovW61dHtml.includes('role="button" tabindex="0" class="flex w-full items-center'));
 
 /* 20. Verify Wave 62 + 62b Hotbox header nowrap, 0 tab badges, N working pill, and Overview smooth collapsible sections + Plugins submenu */

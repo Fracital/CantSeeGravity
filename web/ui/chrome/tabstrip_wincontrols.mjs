@@ -29,6 +29,8 @@ export const TABSTRIP_WIN_GLYPHS = Object.freeze({
   /* Verbatim Material Symbols HYa ArrowBackIcon & JYa ArrowForwardIcon from parity/reverse/bundles/main.js:L4010 */
   arrowBack: '<path d="M294.92-450L522.77-222.15L480-180L180-480L480-780l42.77,42.15L294.92-510H780v60H294.92Z"/>',
   arrowForward: '<path d="M665.08-450H180v-60H665.08L437.23-737.85L480-780L780-480L480-180l-42.77-42.15L665.08-450Z"/>',
+  /* Material Symbols download arrow (24px grid, 0 -960 960 960) */
+  download: '<path d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"/>',
 });
 
 export function getOpenEditorButtonHtml() {
@@ -282,6 +284,9 @@ html[data-agy-sidebar-visible="1"] .agy-tabstrip-actions:not(:has(> .agy-tabstri
 export function getTabstripWinControlsHtml() {
   return (
     '<div class="agy-tabstrip-actions">' +
+    '<button id="tabstrip-downloads-btn" type="button" class="agy-tabstrip-action" data-testid="tabstrip-downloads-button" aria-label="Downloads" aria-haspopup="menu" aria-expanded="false" title="Downloads">' +
+    `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor">${TABSTRIP_WIN_GLYPHS.download}</svg>` +
+    "</button>" +
     '<div class="agy-tabstrip-wincontrols" data-window-controls="">' +
     '<button type="button" class="agy-tabstrip-winbtn agy-tabstrip-winbtn--min" data-testid="window-control-minimize" aria-label="Minimize" title="Minimize">' +
     `<svg aria-hidden="true" width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${TABSTRIP_WIN_GLYPHS.minimize}</svg>` +

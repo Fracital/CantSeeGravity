@@ -509,7 +509,7 @@ export function mountSidebar(container, initialData = {}) {
                     </div>
                   </div>
                 </div>
-                <div data-testid="sidebar-projects-rows" class="flex flex-col gap-px">${projectsHtml}</div>
+                <div data-testid="sidebar-projects-rows" class="flex flex-col gap-px mt-1.5">${projectsHtml}</div>
 
                 <div data-testid="conversations-section-header" class="${AGY_SECTION_HEADER} mt-3">
                   <div class="flex min-w-0 flex-1 items-center gap-1.5">
@@ -1582,6 +1582,9 @@ if (typeof document !== "undefined") {
         scrollHost.style.paddingLeft = "8px";
         scrollHost.style.paddingRight = "8px";
         const projHeading = document.getElementById("projects-section-header");
+        if (shellProjList) {
+          shellProjList.classList.add("mt-1.5");
+        }
         const projHdrRow = projHeading ? projHeading.closest(".group\\/section-header") : null;
         if (projHdrRow && !scrollHost.querySelector('[data-testid="section-header"]')) {
           const wrap = document.createElement("div");

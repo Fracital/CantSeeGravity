@@ -69,13 +69,25 @@ const BTN_PRIMARY_CLASS =
 const BTN_SECONDARY_CLASS =
   "agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-base rounded-md gap-1.5 px-2.5";
 
+const ICON_CONTENT_COPY_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg>';
+
+const ICON_CHECK_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg>';
+
+const ICON_CLOSE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg>';
+
 const QR_MODAL_HTML = `<div id="qr-sync-modal" hidden data-qr-state="generating" data-qr-mode="present" aria-hidden="true">
-  <div id="qr-sync-backdrop" role="presentation" data-modal-shell="" data-closed="" data-testid="modal-backdrop" hidden class="fixed inset-0 animate-backdropFadeIn bg-black/25 z-[5000]" style="user-select: none; -webkit-user-select: none;"></div>
-  <div id="qr-sync-positioner" class="flex items-center justify-center p-4 animate-modalFadeIn z-[5000] fixed inset-0">
-    <div id="qr-sync-frame" role="dialog" aria-modal="true" aria-labelledby="qr-sync-title" tabindex="-1" data-modal-shell="" data-closed="" data-base-ui-focusable="" hidden class="agy-dialog relative shadow-lg max-h-full bg-card border border-border rounded-xl flex flex-col outline-none w-full p-4 max-w-lg animate-modalScaleIn">
-      <div id="qr-sync-header" class="flex items-center mb-4 justify-between">
+  <div id="qr-sync-backdrop" role="presentation" data-modal-shell="" data-closed="" data-testid="modal-backdrop" hidden class="fixed inset-0 animate-backdropFadeIn bg-black/50 z-[5000]" style="user-select: none; -webkit-user-select: none;"></div>
+  <div id="qr-sync-positioner" class="flex items-center justify-center p-4 animate-modalFadeIn z-[5000] fixed inset-0 pointer-events-none">
+    <div id="qr-sync-frame" role="dialog" aria-modal="true" aria-labelledby="qr-sync-title" tabindex="-1" data-modal-shell="" data-closed="" data-base-ui-focusable="" hidden class="agy-dialog relative pointer-events-auto shadow-2xl max-h-full bg-card border border-card-border rounded-2xl flex flex-col outline-none w-full p-5 max-w-lg animate-modalScaleIn">
+      <div id="qr-sync-header" class="flex items-center mb-4 justify-between gap-2">
         <h2 id="qr-sync-title" class="text-lg font-medium text-foreground">Link Device with Sync Chain</h2>
-        <button id="qr-sync-close" type="button" data-autofocus="true" class="agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg></button>
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="qr-copy-all-words" type="button" class="agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-7 w-7 shrink-0 rounded-md" title="Copy 25 sync words" aria-label="Copy 25 sync words">${ICON_CONTENT_COPY_SVG}</button>
+          <button id="qr-sync-close" type="button" data-autofocus="true" class="agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-7 w-7 shrink-0 rounded-md" title="Close" aria-label="Close">${ICON_CLOSE_SVG}</button>
+        </div>
       </div>
       <div class="overflow-y-auto flex-1 min-h-0">
         <div role="tablist" class="flex items-center gap-2 mb-3">
@@ -86,15 +98,18 @@ const QR_MODAL_HTML = `<div id="qr-sync-modal" hidden data-qr-state="generating"
         <div id="qr-panel-present" role="tabpanel" aria-labelledby="qr-tab-present" class="flex flex-col gap-3">
           <div id="qr-sync-svg-slot" class="mx-auto flex h-[240px] w-[240px] items-center justify-center overflow-hidden rounded-xl bg-white text-[#0d0d11] shadow-md" aria-label="Enrollment QR code"></div>
           <div id="qr-sync-ttl" class="text-center text-sm text-muted-foreground tabular-nums">Expires in 30:00</div>
-          <div id="qr-sync-words-grid" class="grid grid-cols-5 gap-2 w-full" aria-label="25 sync chain words"></div>
-          <div class="flex items-center justify-end gap-2">
+          <div class="flex items-center justify-center gap-2">
+            <button id="qr-toggle-words" type="button" class="${BTN_SECONDARY_CLASS}" aria-expanded="false" aria-controls="qr-sync-words-grid">Can't scan?</button>
             <button id="qr-sync-regenerate" type="button" class="${BTN_SECONDARY_CLASS}" hidden>Regenerate</button>
-            <button id="qr-copy-all-words" type="button" class="${BTN_PRIMARY_CLASS}">Copy all 25 words</button>
           </div>
+          <div id="qr-sync-words-grid" class="grid grid-cols-5 gap-2 w-full" aria-label="25 sync chain words" hidden></div>
         </div>
         <div id="qr-panel-scan" role="tabpanel" aria-labelledby="qr-tab-scan" class="flex flex-col gap-3" hidden>
           <video id="qr-scan-video" class="mx-auto h-[240px] w-[240px] rounded-xl bg-black object-cover" playsinline muted></video>
           <div id="qr-scan-camera-status" class="text-center text-sm text-secondary-foreground">Point camera at the Antigravity enrollment QR code</div>
+          <div class="flex items-center justify-center">
+            <button id="qr-scan-capture" type="button" class="${BTN_SECONDARY_CLASS}" hidden>Capture / Decode</button>
+          </div>
           <textarea id="qr-scan-manual-input" class="w-full h-24 p-3 rounded-md bg-muted text-foreground border border-border focus:outline-none focus:ring-1 resize-none font-mono text-sm" placeholder="Paste QR JSON payload or 25 space-separated sync chain words..." aria-label="Manual sync code or 25 words"></textarea>
           <div class="flex items-center justify-end gap-2">
             <button id="qr-scan-manual-submit" type="button" class="${BTN_PRIMARY_CLASS}">Link Device</button>
@@ -198,6 +213,8 @@ export class QrSyncModalController {
     this.cameraStatus = "idle"; // "idle" | "requesting" | "active" | "denied" | "unsupported"
     this.mediaStream = null;
     this.scanRaf = 0;
+    this._scanCanvas = null;
+    this.wordsVisible = false;
     this.countdownTimer = 0;
     this.copiedTimer = 0;
     this.returnFocusEl = null;
@@ -206,9 +223,11 @@ export class QrSyncModalController {
     this.onMintEnrollment = opts.onMintEnrollment || null;
     this.onRenderQrSvg = opts.onRenderQrSvg || null;
     this.onApprovePayload = opts.onApprovePayload || null;
+    this.onDecodeFrame = opts.onDecodeFrame || null;
 
     this._onKeyDown = this._onKeyDown.bind(this);
     this._onBackdropClick = this._onBackdropClick.bind(this);
+    this._onPositionerClick = this._onPositionerClick.bind(this);
   }
 
   getRoot() {
@@ -252,6 +271,7 @@ export class QrSyncModalController {
     }
 
     const backdrop = root.querySelector("#qr-sync-backdrop");
+    const positioner = root.querySelector("#qr-sync-positioner");
     const dialog = root.querySelector("#qr-sync-frame");
     root.hidden = false;
     root.removeAttribute("data-closed");
@@ -266,7 +286,9 @@ export class QrSyncModalController {
 
     document.addEventListener("keydown", this._onKeyDown, true);
     backdrop?.addEventListener("click", this._onBackdropClick);
+    positioner?.addEventListener("click", this._onPositionerClick);
 
+    this.toggleWords(false);
     this.switchMode("present");
     const firstFocusable = root.querySelector('[data-autofocus="true"]') || root.querySelector(FOCUSABLE_SEL);
     if (firstFocusable instanceof HTMLElement) firstFocusable.focus({ preventScroll: true });
@@ -285,6 +307,7 @@ export class QrSyncModalController {
     this._clearTimers();
     if (root) {
       const backdrop = root.querySelector("#qr-sync-backdrop");
+      const positioner = root.querySelector("#qr-sync-positioner");
       const dialog = root.querySelector("#qr-sync-frame");
       for (const el of [backdrop, dialog]) {
         if (!el) continue;
@@ -297,6 +320,7 @@ export class QrSyncModalController {
       root.setAttribute("aria-hidden", "true");
       root.hidden = true;
       backdrop?.removeEventListener("click", this._onBackdropClick);
+      positioner?.removeEventListener("click", this._onPositionerClick);
     }
     if (typeof document !== "undefined") {
       document.removeEventListener("keydown", this._onKeyDown, true);
@@ -306,6 +330,21 @@ export class QrSyncModalController {
     }
     this.returnFocusEl = null;
     return true;
+  }
+
+  toggleWords(force) {
+    const next = typeof force === "boolean" ? force : !this.wordsVisible;
+    this.wordsVisible = next;
+    const root = this.getRoot();
+    if (!root) return next;
+    const grid = root.querySelector("#qr-sync-words-grid");
+    const btn = root.querySelector("#qr-toggle-words");
+    if (grid) grid.hidden = !next;
+    if (btn) {
+      btn.textContent = next ? "Hide 25 words" : "Can't scan?";
+      btn.setAttribute("aria-expanded", next ? "true" : "false");
+    }
+    return next;
   }
 
   switchMode(mode) {
@@ -475,22 +514,89 @@ export class QrSyncModalController {
     this.countdownTimer = setInterval(tick, 1000);
   }
 
+  _tryDecodeCanvasFrame(videoEl) {
+    if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth || !videoEl.videoHeight) {
+      return null;
+    }
+    if (typeof document === "undefined") return null;
+    if (!this._scanCanvas) {
+      this._scanCanvas = document.createElement("canvas");
+    }
+    const canvas = this._scanCanvas;
+    canvas.width = videoEl.videoWidth;
+    canvas.height = videoEl.videoHeight;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    if (typeof this.onDecodeFrame === "function") {
+      const res = this.onDecodeFrame(imgData, canvas);
+      if (typeof res === "string" && res.trim()) return res.trim();
+    }
+    if (typeof window !== "undefined") {
+      if (window.CSGRuntime && typeof window.CSGRuntime.decodeQr === "function") {
+        const res = window.CSGRuntime.decodeQr(imgData.data, canvas.width, canvas.height);
+        if (typeof res === "string" && res.trim()) return res.trim();
+      }
+      if (typeof window.jsQR === "function") {
+        const res = window.jsQR(imgData.data, canvas.width, canvas.height);
+        if (res && typeof res.data === "string" && res.data.trim()) return res.data.trim();
+      }
+    }
+    return null;
+  }
+
+  async captureFrame() {
+    const root = this.getRoot();
+    const videoEl = root?.querySelector("#qr-scan-video");
+    const statusEl = root?.querySelector("#qr-scan-camera-status");
+    const manualInput = root?.querySelector("#qr-scan-manual-input");
+    if (!videoEl || !this.mediaStream) {
+      return false;
+    }
+    try {
+      if (typeof window !== "undefined" && "BarcodeDetector" in window) {
+        const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+        const codes = await detector.detect(videoEl);
+        if (codes && codes.length > 0 && codes[0].rawValue) {
+          this.stopScanner();
+          await this.submitScannedRaw(codes[0].rawValue);
+          return true;
+        }
+      }
+      const decoded = this._tryDecodeCanvasFrame(videoEl);
+      if (decoded) {
+        this.stopScanner();
+        await this.submitScannedRaw(decoded);
+        return true;
+      }
+    } catch {}
+    if (statusEl) {
+      statusEl.textContent = "Frame captured - no QR detected yet. Align QR or paste code below.";
+    }
+    if (manualInput instanceof HTMLElement) {
+      manualInput.focus({ preventScroll: true });
+    }
+    return false;
+  }
+
   async startScanner() {
     this.switchMode("scan");
     this.setState("scanning");
     const root = this.getRoot();
     const statusEl = root?.querySelector("#qr-scan-camera-status");
     const videoEl = root?.querySelector("#qr-scan-video");
+    const captureBtn = root?.querySelector("#qr-scan-capture");
 
     const hasCamera = typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
     const hasDetector = typeof window !== "undefined" && "BarcodeDetector" in window;
 
-    if (!hasCamera || !hasDetector) {
+    if (!hasCamera) {
       this.cameraStatus = "unsupported";
+      if (captureBtn) captureBtn.hidden = true;
       if (statusEl) {
-        statusEl.textContent = !hasCamera
-          ? "Camera unavailable in this context. Paste the QR JSON or 25 sync chain words below."
-          : "BarcodeDetector API is not supported by this browser. Paste the QR JSON or 25 sync chain words below.";
+        statusEl.textContent =
+          "Camera unavailable in this context. Paste the QR JSON or 25 sync chain words below.";
       }
       return false;
     }
@@ -503,28 +609,52 @@ export class QrSyncModalController {
         audio: false,
       });
       this.cameraStatus = "active";
-      if (statusEl) statusEl.textContent = "Point camera at the Antigravity enrollment QR code";
       if (videoEl) {
         videoEl.srcObject = this.mediaStream;
         await videoEl.play();
       }
-      const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
-      const loop = async () => {
-        if (this.state !== "scanning" || !this.mediaStream) return;
-        try {
-          const codes = videoEl ? await detector.detect(videoEl) : [];
-          if (codes && codes.length > 0 && codes[0].rawValue) {
-            this.stopScanner();
-            await this.submitScannedRaw(codes[0].rawValue);
-            return;
-          }
-        } catch {}
+      if (hasDetector) {
+        if (captureBtn) captureBtn.hidden = true;
+        if (statusEl) statusEl.textContent = "Point camera at the Antigravity enrollment QR code";
+        const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+        const loop = async () => {
+          if (this.state !== "scanning" || !this.mediaStream) return;
+          try {
+            const codes = videoEl ? await detector.detect(videoEl) : [];
+            if (codes && codes.length > 0 && codes[0].rawValue) {
+              this.stopScanner();
+              await this.submitScannedRaw(codes[0].rawValue);
+              return;
+            }
+          } catch {}
+          this.scanRaf = requestAnimationFrame(loop);
+        };
         this.scanRaf = requestAnimationFrame(loop);
-      };
-      this.scanRaf = requestAnimationFrame(loop);
+      } else {
+        if (captureBtn) captureBtn.hidden = false;
+        if (statusEl) statusEl.textContent = "Camera active - scan QR or paste code below";
+        let lastCaptureMs = 0;
+        const canvasLoop = async (ts) => {
+          if (this.state !== "scanning" || !this.mediaStream) return;
+          if (!lastCaptureMs || ts - lastCaptureMs >= 250) {
+            lastCaptureMs = ts;
+            try {
+              const decoded = this._tryDecodeCanvasFrame(videoEl);
+              if (decoded) {
+                this.stopScanner();
+                await this.submitScannedRaw(decoded);
+                return;
+              }
+            } catch {}
+          }
+          this.scanRaf = requestAnimationFrame(canvasLoop);
+        };
+        this.scanRaf = requestAnimationFrame(canvasLoop);
+      }
       return true;
     } catch (err) {
       this.cameraStatus = "denied";
+      if (captureBtn) captureBtn.hidden = true;
       const msg =
         err && err.name === "NotAllowedError"
           ? "Camera permission denied. Use the manual paste fallback below."
@@ -544,8 +674,11 @@ export class QrSyncModalController {
       for (const track of this.mediaStream.getTracks()) track.stop();
       this.mediaStream = null;
     }
-    const videoEl = this.getRoot()?.querySelector("#qr-scan-video");
+    const root = this.getRoot();
+    const videoEl = root?.querySelector("#qr-scan-video");
     if (videoEl) videoEl.srcObject = null;
+    const captureBtn = root?.querySelector("#qr-scan-capture");
+    if (captureBtn) captureBtn.hidden = true;
   }
 
   async submitScannedRaw(rawText) {
@@ -601,7 +734,15 @@ export class QrSyncModalController {
     }
     const copyBtn = root.querySelector("#qr-copy-all-words");
     if (copyBtn) {
-      copyBtn.textContent = this.state === "copied" ? "Copied 25 words" : "Copy all 25 words";
+      const isCopied = this.state === "copied";
+      copyBtn.innerHTML = isCopied ? ICON_CHECK_SVG : ICON_CONTENT_COPY_SVG;
+      copyBtn.setAttribute("title", isCopied ? "Copied 25 sync words" : "Copy 25 sync words");
+      copyBtn.setAttribute("aria-label", isCopied ? "Copied 25 sync words" : "Copy 25 sync words");
+      if (isCopied) {
+        copyBtn.setAttribute("data-copied", "true");
+      } else {
+        copyBtn.removeAttribute("data-copied");
+      }
     }
     const regenBtn = root.querySelector("#qr-sync-regenerate");
     if (regenBtn) {
@@ -619,6 +760,12 @@ export class QrSyncModalController {
 
   _onBackdropClick() {
     this.close();
+  }
+
+  _onPositionerClick(ev) {
+    if (ev && ev.target === ev.currentTarget) {
+      this.close();
+    }
   }
 
   _onKeyDown(ev) {
@@ -658,15 +805,24 @@ export function createEdgeQrHandlers({ baseUrl = "", getOwnerBearer = null, rend
       const headers = { "Content-Type": "application/json" };
       const bearer = typeof getOwnerBearer === "function" ? await getOwnerBearer() : null;
       if (bearer) headers.Authorization = `Bearer ${bearer}`;
-      const res = await fetch(`${baseUrl}/v1/trust/qr-code`, {
+      const body = JSON.stringify({ ttl_sec: QR_SPEC_LIMITS.DEFAULT_TTL_SEC });
+      let res = await fetch(`${baseUrl}/api/sync/qr-code`, {
         method: "POST",
         credentials: "include",
         headers,
-        body: JSON.stringify({ ttl_sec: QR_SPEC_LIMITS.DEFAULT_TTL_SEC }),
+        body,
       });
+      if (!res.ok && (res.status === 404 || res.status === 405 || res.status === 502 || res.status === 503)) {
+        res = await fetch(`${baseUrl}/v1/trust/qr-code`, {
+          method: "POST",
+          credentials: "include",
+          headers,
+          body,
+        });
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.payload) {
-        throw new Error(data.error || `POST /v1/trust/qr-code failed (${res.status})`);
+        throw new Error(data.error || `POST /api/sync/qr-code failed (${res.status})`);
       }
       const payload = typeof data.payload === "string" ? JSON.parse(data.payload) : data.payload;
       const words = Array.isArray(data.words) ? data.words : [];
@@ -680,15 +836,24 @@ export function createEdgeQrHandlers({ baseUrl = "", getOwnerBearer = null, rend
     },
     onRenderQrSvg: renderQrSvg,
     async onApprovePayload(payloadOrWords) {
-      const res = await fetch(`${baseUrl}/v1/trust/qr-redeem`, {
+      const body = JSON.stringify(payloadOrWords);
+      let res = await fetch(`${baseUrl}/api/sync/qr-redeem`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payloadOrWords),
+        body,
       });
+      if (!res.ok && (res.status === 404 || res.status === 405 || res.status === 502 || res.status === 503)) {
+        res = await fetch(`${baseUrl}/v1/trust/qr-redeem`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.ok === false) {
-        throw new Error(data.error || `POST /v1/trust/qr-redeem failed (${res.status})`);
+        throw new Error(data.error || `POST /api/sync/qr-redeem failed (${res.status})`);
       }
       return data;
     },
@@ -708,7 +873,9 @@ export function wireQrSyncModal(opts = {}) {
     root.querySelector("#qr-tab-present")?.addEventListener("click", () => ctrl.switchMode("present"));
     root.querySelector("#qr-tab-scan")?.addEventListener("click", () => ctrl.startScanner());
     root.querySelector("#qr-copy-all-words")?.addEventListener("click", () => ctrl.copyAllWords());
+    root.querySelector("#qr-toggle-words")?.addEventListener("click", () => ctrl.toggleWords());
     root.querySelector("#qr-sync-regenerate")?.addEventListener("click", () => ctrl.generate());
+    root.querySelector("#qr-scan-capture")?.addEventListener("click", () => ctrl.captureFrame());
     root.querySelector("#qr-scan-manual-submit")?.addEventListener("click", () => {
       const input = root.querySelector("#qr-scan-manual-input");
       ctrl.submitScannedRaw(input?.value || "");

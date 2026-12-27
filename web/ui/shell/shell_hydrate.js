@@ -7101,25 +7101,29 @@ function setupShellDropdownsAndProjects() {
 
   /* Restore signed-in Darcy greeting & sidebar account footer + auto-bootstrap HMAC SSR cookie (#2043, #2153 item 1, #3040, #3389) */
   let ssrSessionBootstrapped = false;
-  const bootstrapSsrSessionOnce = () => {
-    if (ssrSessionBootstrapped) return;
-    const ssr = window.__CSG_SSR_STATE__;
-    if (ssr && ssr.authenticated) {
-      ssrSessionBootstrapped = true;
-      return;
+  let triggerPostAuthHydration = null;
+  const isSshConnectedOrAuthed = () =>
+    Boolean(window.__CSG_SSR_STATE__?.authenticated === true || remoteState.connected === true);
+  const syncSshFooterVisibility = () => {
+    const sshFooterBtn = document.getElementById("csg-ssh-footer-btn");
+    if (!sshFooterBtn) return;
+    if (isSshConnectedOrAuthed()) {
+      sshFooterBtn.hidden = false;
+      sshFooterBtn.style.display = "";
+      const sshLbl = sshFooterBtn.querySelector('[data-ssh-label="1"]');
+      const curTxt = (sshLbl?.textContent || "").trim();
+      if (sshLbl && (!curTxt || curTxt === "Connect Remote")) {
+        sshLbl.textContent = "SSH: devbox";
+        sshFooterBtn.setAttribute("aria-label", "Remote host switcher: SSH: devbox");
+      }
+    } else {
+      sshFooterBtn.hidden = true;
+      sshFooterBtn.style.display = "none";
     }
-    ssrSessionBootstrapped = true;
-    fetch("/api/ssr/session", { method: "POST", credentials: "include", headers: { "X-CSG-CSRF": "1" } })
-      .then((r) => {
-        if (!r || !r.ok) ssrSessionBootstrapped = false;
-      })
-      .catch(() => {
-        ssrSessionBootstrapped = false;
-      });
   };
-  bootstrapSsrSessionOnce();
   const syncSignedInGreetingAndFooter = () => {
     bootstrapSsrSessionOnce();
+    syncSshFooterVisibility();
     if (!window.__CSG_SSR_STATE__ || window.__CSG_SSR_STATE__.authenticated !== true) {
       return;
     }
@@ -7136,21 +7140,52 @@ function setupShellDropdownsAndProjects() {
         avatarEl.innerHTML =
           '<img class="agy-sidebar-profile-avatar h-full w-full object-cover" src="/assets/images/darcy-avatar.8e9769ba.png" alt="Darcy Reed" draggable="false" referrerpolicy="no-referrer" width="24" height="24" />';
       }
+      const nameEl = document.getElementById("sidebar-account-name");
+      if (nameEl) {
+        const nameTxt = (nameEl.textContent || "").trim();
+        if (!nameTxt || nameTxt === "Sign in") nameEl.textContent = "Darcy Reed";
+      }
+      const tierEl = document.getElementById("sidebar-account-tier");
+      if (tierEl) {
+        const tierTxt = (tierEl.textContent || "").trim();
+        if (!tierTxt || tierTxt === "Guest" || tierTxt === "Ultra") tierEl.innerHTML = "&middot; Ultra";
+      }
       for (const span of acctBtn.querySelectorAll("span")) {
         const txt = (span.textContent || "").trim();
         if (txt === "Sign in") span.textContent = "Darcy Reed";
         else if (txt === "Guest") span.innerHTML = "&middot; Ultra";
       }
     }
-    const sshFooterBtn = document.getElementById("csg-ssh-footer-btn");
-    if (sshFooterBtn) {
-      const sshLbl = sshFooterBtn.querySelector('[data-ssh-label="1"]');
-      if (sshLbl && (sshLbl.textContent || "").trim() === "Connect Remote") {
-        sshLbl.textContent = "SSH: devbox";
-        sshFooterBtn.setAttribute("aria-label", "Remote host switcher: SSH: devbox");
-      }
-    }
+    syncSshFooterVisibility();
   };
+  const bootstrapSsrSessionOnce = () => {
+    if (ssrSessionBootstrapped) return;
+    const ssr = window.__CSG_SSR_STATE__;
+    if (ssr && ssr.authenticated) {
+      ssrSessionBootstrapped = true;
+      return;
+    }
+    ssrSessionBootstrapped = true;
+    fetch("/api/ssr/session", { method: "POST", credentials: "include", headers: { "X-CSG-CSRF": "1" } })
+      .then((r) => {
+        if (!r || !r.ok) {
+          ssrSessionBootstrapped = false;
+          syncSshFooterVisibility();
+          return;
+        }
+        window.__CSG_SSR_STATE__ = { ...(window.__CSG_SSR_STATE__ || {}), authenticated: true };
+        syncSignedInGreetingAndFooter();
+        if (typeof triggerPostAuthHydration === "function") {
+          triggerPostAuthHydration();
+        }
+      })
+      .catch(() => {
+        ssrSessionBootstrapped = false;
+        syncSshFooterVisibility();
+      });
+  };
+  syncSshFooterVisibility();
+  bootstrapSsrSessionOnce();
 
   /* Dynamically load /ui/shell/tabstrip_dnd.js after first paint (#2043 item 3) */
   const loadTabstripDnd = () => {
@@ -7634,6 +7669,7 @@ function setupShellDropdownsAndProjects() {
     });
   };
 
+  triggerPostAuthHydration = runBootHydrationAttempt;
   window.setTimeout(runBootHydrationAttempt, ssrState?.authenticated ? 600 : 120);
 
   /* Verbatim Antigravity 2.43.1 Multi-Tab Right Side Panel + Chat Link Wiring + Shortcuts (#2032, #2076, #2123) */
@@ -9107,6 +9143,7 @@ function setupShellDropdownsAndProjects() {
         `<span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true"><svg width="12" height="12" fill="currentColor" aria-hidden="true"><use href="#csg-icon-77" /></svg></span>`;
       footer.insertBefore(row, acctBtn);
     }
+    syncSshFooterVisibility();
     if (row.dataset.csgSshBound === "1") return;
     row.dataset.csgSshBound = "1";
     row.addEventListener("click", (ev) => {
@@ -9168,6 +9205,71 @@ function setupShellDropdownsAndProjects() {
     });
   };
   mountSshFooterRow();
+
+  /* Top-right tabstrip Downloads popover (#tabstrip-downloads-btn) */
+  const setupTabstripDownloadsButton = () => {
+    const downloadsBtn = document.getElementById("tabstrip-downloads-btn");
+    if (!downloadsBtn || downloadsBtn.dataset.csgDownloadsBound === "1") return;
+    downloadsBtn.dataset.csgDownloadsBound = "1";
+    const DL_ICON_SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+      '<path d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"/>' +
+      "</svg>";
+    const EXPORT_ICON_SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+      '<path d="M240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z"/>' +
+      "</svg>";
+    const exportActiveTranscript = () => {
+      const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
+      const text = thread ? (thread.innerText || "").trim() : "";
+      if (!text) {
+        if (typeof window.csgOpenInstallModal === "function") window.csgOpenInstallModal();
+        return;
+      }
+      const cid = activeConversationId || "conversation";
+      const blob = new Blob([text + "\n"], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `cantseegravity-${cid.slice(0, 12)}.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    downloadsBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const hasThread = Boolean(document.querySelector("#csg-slot-chat .csg-live-chat-thread"));
+      const items = [
+        {
+          label: "CantSeeGravity Desktop & CLI",
+          desc: "Install native desktop shell and CLI",
+          iconHtml: DL_ICON_SVG,
+          onSelect: () => {
+            if (typeof window.csgOpenInstallModal === "function") window.csgOpenInstallModal();
+          },
+        },
+        {
+          label: "Install Web App (PWA)",
+          desc: "Run as a standalone app window",
+          iconHtml: TRUST_ICONS.computer,
+          onSelect: () => {
+            if (typeof window.csgOpenInstallModal === "function") window.csgOpenInstallModal();
+          },
+        },
+        {
+          label: hasThread ? "Export Active Chat (.md)" : "Recent Exports",
+          desc: hasThread ? "Download current transcript as Markdown" : "Open a conversation to export Markdown",
+          iconHtml: EXPORT_ICON_SVG,
+          onSelect: () => exportActiveTranscript(),
+        },
+      ];
+      const pop = openPopover(downloadsBtn, "tabstrip-downloads", items, { alignRight: true });
+      if (pop) pop.style.zIndex = "2147482150";
+    });
+  };
+  setupTabstripDownloadsButton();
 
   /* Verbatim Darcy Reed profile dropdown (parity/dom/live_rip/profile_dropdown.html, #1828 item 1) */
   const setupVerbatimProfileDropdown = () => {

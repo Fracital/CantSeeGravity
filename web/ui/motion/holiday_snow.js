@@ -72,14 +72,18 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  /* Tce(canvas, w, h, dpr): resize backing store & CSS size with DPR transform */
+  /* Tce(canvas, w, h, dpr): resize backing store & CSS size with DPR transform (skip redundant clears) */
   function setupCanvasDpr(canvas, w, h, dpr) {
     w = Math.max(0, w);
     h = Math.max(0, h);
-    canvas.width = Math.max(1, Math.round(w * dpr));
-    canvas.height = Math.max(1, Math.round(h * dpr));
-    canvas.style.width = w + "px";
-    canvas.style.height = h + "px";
+    var pxW = Math.max(1, Math.round(w * dpr));
+    var pxH = Math.max(1, Math.round(h * dpr));
+    if (canvas.width !== pxW) canvas.width = pxW;
+    if (canvas.height !== pxH) canvas.height = pxH;
+    var cssW = w + "px";
+    var cssH = h + "px";
+    if (canvas.style.width !== cssW) canvas.style.width = cssW;
+    if (canvas.style.height !== cssH) canvas.style.height = cssH;
     var ctx = canvas.getContext("2d");
     if (!ctx) return null;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -300,6 +304,18 @@
   /* ade(): render both frost corners (top-right seed=7, bottom-left seed=23) */
   function renderHolidayFrost(opts) {
     var ctx = opts.ctx;
+    if (!ctx) return;
+    if (
+      !opts._fromComposer &&
+      ctx.canvas &&
+      ctx.canvas.dataset &&
+      ctx.canvas.dataset.csgFrostOwner === "composer"
+    ) {
+      if (root && root.csgShellSnow && typeof root.csgShellSnow.reclaimExclusiveCanvases === "function") {
+        root.csgShellSnow.reclaimExclusiveCanvases({ frostOnly: true });
+      }
+      return;
+    }
     var w = opts.width;
     var h = opts.height;
     var grow = opts.grow;
@@ -358,6 +374,9 @@
     }
   }
 
+  var activeFrostMounts = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+  var activeSnowMounts = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+
   function mountHolidayFrost(hostEl, opts) {
     if (!hostEl || typeof document === "undefined") return null;
     opts = opts || {};
@@ -368,6 +387,17 @@
     if (isSnowDismissed()) {
       unmountOverlayElement(existingOverlay);
       return null;
+    }
+    if (existingOverlay) {
+      var existingCanvas = existingOverlay.querySelector("canvas");
+      if (existingCanvas && existingCanvas.dataset && existingCanvas.dataset.csgFrostOwner === "composer") {
+        return null;
+      }
+      if (activeFrostMounts && activeFrostMounts.has(existingOverlay)) {
+        var prevFrost = activeFrostMounts.get(existingOverlay);
+        activeFrostMounts.delete(existingOverlay);
+        if (prevFrost && typeof prevFrost.stopOnly === "function") prevFrost.stopOnly();
+      }
     }
     var overlay = existingOverlay;
     if (!overlay) {
@@ -555,9 +585,23 @@
     document.addEventListener("visibilitychange", onVisChange);
     canvas.addEventListener("contextrestored", onContextRestored);
 
-    return {
+    function cleanupFrostListeners() {
+      destroyed = true;
+      stopAnim();
+      if (ro) ro.disconnect();
+      if (themeMo) themeMo.disconnect();
+      if (typeof unsubTextLen === "function") unsubTextLen();
+      if (!unsubTextLen && inputEl) {
+        inputEl.removeEventListener("input", onFrostInput);
+      }
+      document.removeEventListener("visibilitychange", onVisChange);
+      canvas.removeEventListener("contextrestored", onContextRestored);
+    }
+
+    var frostHandle = {
       overlay: overlay,
       canvas: canvas,
+      stopOnly: cleanupFrostListeners,
       setGrow: function (g) {
         targetGrow = clamp01(g);
         if (reducedMotion) {
@@ -568,23 +612,18 @@
         }
       },
       destroy: function () {
-        destroyed = true;
-        stopAnim();
-        if (ro) ro.disconnect();
-        if (themeMo) themeMo.disconnect();
-        if (typeof unsubTextLen === "function") unsubTextLen();
-        if (!unsubTextLen && inputEl) {
-          inputEl.removeEventListener("input", onFrostInput);
-        }
-        document.removeEventListener("visibilitychange", onVisChange);
-        canvas.removeEventListener("contextrestored", onContextRestored);
+        cleanupFrostListeners();
+        if (activeFrostMounts) activeFrostMounts.delete(overlay);
         unmountOverlayElement(overlay);
       },
     };
+    if (activeFrostMounts) activeFrostMounts.set(overlay, frostHandle);
+    return frostHandle;
   }
 
   /* jde(): real Antigravity snow particle, ridge drift, and puff simulation */
-  function createSnowSim() {
+  function createSnowSim(simOpts) {
+    var ownedByComposer = Boolean(simOpts && simOpts.owner === "composer");
     var rand = createPrng();
     var flakes = [];
     var puffs = [];
@@ -731,6 +770,16 @@
       },
 
       stepAndDraw: function (ctx, tSec, dt, palette) {
+        if (!ctx) return;
+        if (!ownedByComposer && ctx.canvas) {
+          if (ctx.canvas.isConnected === false) return;
+          if (ctx.canvas.dataset && ctx.canvas.dataset.csgSnowOwner === "composer") {
+            if (root && root.csgShellSnow && typeof root.csgShellSnow.reclaimExclusiveCanvases === "function") {
+              root.csgShellSnow.reclaimExclusiveCanvases({ snowOnly: true });
+            }
+            return;
+          }
+        }
         var len = driftH.length;
         ctx.clearRect(0, 0, canvasW, canvasH);
         if (canvasW <= 0 || canvasH <= 0 || len <= edgeMargin * 2) return;
@@ -909,6 +958,17 @@
     if (isSnowDismissed()) {
       unmountOverlayElement(existingOverlay);
       return null;
+    }
+    if (existingOverlay) {
+      var existingSnowCanvas = existingOverlay.querySelector("canvas");
+      if (existingSnowCanvas && existingSnowCanvas.dataset && existingSnowCanvas.dataset.csgSnowOwner === "composer") {
+        return null;
+      }
+      if (activeSnowMounts && activeSnowMounts.has(existingOverlay)) {
+        var prevSnow = activeSnowMounts.get(existingOverlay);
+        activeSnowMounts.delete(existingOverlay);
+        if (prevSnow && typeof prevSnow.stopOnly === "function") prevSnow.stopOnly();
+      }
     }
 
     var initialFraction = opts.contextFraction != null ? clamp01(opts.contextFraction) : 0;
@@ -1366,11 +1426,15 @@
       document.documentElement.addEventListener("pointerleave", onPointerLeave);
     }
 
-    return {
+    var snowHandle = {
       sim: sim,
       overlay: overlay,
       canvas: canvas,
       dismissBtn: dismissBtn,
+      stopOnly: function () {
+        destroyed = true;
+        cleanupListeners();
+      },
       setContextFraction: function (frac, fracOpts) {
         if (dismissed) return;
         var clamped = clamp01(frac);
@@ -1386,9 +1450,12 @@
       destroy: function () {
         destroyed = true;
         cleanupListeners();
+        if (activeSnowMounts) activeSnowMounts.delete(overlay);
         unmountOverlayElement(overlay);
       },
     };
+    if (activeSnowMounts) activeSnowMounts.set(overlay, snowHandle);
+    return snowHandle;
   }
 
   var api = {

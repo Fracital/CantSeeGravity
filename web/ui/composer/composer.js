@@ -131,7 +131,8 @@ function renderAdaptiveFrostCanvas(canvas, cssW, cssH, dpr, timeSec, cacheState 
             grow: 1,
             topRightRadius: 21,
             bottomLeftRadius: 21,
-            palette: isLight ? snowLib.FROST_LIGHT_PALETTE : snowLib.FROST_DARK_PALETTE
+            palette: isLight ? snowLib.FROST_LIGHT_PALETTE : snowLib.FROST_DARK_PALETTE,
+            _fromComposer: true
           });
         }
         const topGrad = octx.createLinearGradient(0, 0, 0, topDepth);
@@ -212,6 +213,10 @@ export class CsgComposerController {
     this.snowDpr = 1;
     this.snowCssW = 800;
     this.snowCssH = 124;
+    this._snowSized = false;
+    this._cardCssW = 766;
+    this._cardCssH = 80;
+    this._frostCache = { canvas: null, key: "" };
     this.attachments = [];
     this.openMenuId = null;
     this.streaming = false;
@@ -419,16 +424,22 @@ export class CsgComposerController {
     const pxH = Math.round(cssH * dpr);
     if (this.snowCanvas.width !== pxW) this.snowCanvas.width = pxW;
     if (this.snowCanvas.height !== pxH) this.snowCanvas.height = pxH;
+    if (this.frostCanvas) {
+      const cardEl = this.rootEl?.querySelector("#csg-composer-card") || this.frostCanvas.parentElement;
+      this._cardCssW = cardEl ? (cardEl.offsetWidth || cardEl.clientWidth || 766) : 766;
+      this._cardCssH = cardEl ? (cardEl.offsetHeight || cardEl.clientHeight || 80) : 80;
+    }
+    this._snowSized = true;
   }
 
   _renderSnowFromC(timeSec = 0) {
     if (!this.wasm || !this.snowCanvas) return;
-    this._syncSnowCanvasDpr();
+    const curDpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (!this._snowSized || curDpr !== this.snowDpr) {
+      this._syncSnowCanvasDpr();
+    }
     if (this.frostCanvas) {
-      const cardEl = this.rootEl?.querySelector("#csg-composer-card") || this.frostCanvas.parentElement;
-      const fw = cardEl ? (cardEl.offsetWidth || cardEl.clientWidth || 766) : 766;
-      const fh = cardEl ? (cardEl.offsetHeight || cardEl.clientHeight || 80) : 80;
-      renderAdaptiveFrostCanvas(this.frostCanvas, fw, fh, this.snowDpr, timeSec);
+      renderAdaptiveFrostCanvas(this.frostCanvas, this._cardCssW, this._cardCssH, this.snowDpr, timeSec, this._frostCache);
     }
     const ctx = this.snowCanvas.getContext("2d");
     if (!ctx) return;
@@ -4182,6 +4193,7 @@ export class CsgShellSnowController {
     this._started = false;
     this._destroyed = false;
     this._claimedCanvases = false;
+    this._fallbackSim = null;
     this._frostCache = { canvas: null, key: "" };
     this._onVis = this._handleVisibility.bind(this);
     this._onInput = this._handlePromptInput.bind(this);
@@ -4190,28 +4202,40 @@ export class CsgShellSnowController {
   _isDismissed() {
     try {
       return window.localStorage?.getItem("csg.holiday.snow.dismissed") === "1" ||
-        window.localStorage?.getItem("csg_snow_dismissed") === "1";
+        window.localStorage?.getItem("csg_snow_dismissed") === "1" ||
+        window.localStorage?.getItem("jetski.seasonalTouches.enabled") === "false";
     } catch {
       return false;
     }
   }
 
-  /* Replace canvas elements once so any legacy rAF loop from shell_hydrate.js
+  /* Replace canvas elements so any legacy rAF loop from shell_hydrate.js
    * draws harmlessly into its detached off-DOM canvas instead of flickering. */
-  _claimExclusiveCanvases() {
-    if (this._claimedCanvases) return;
+  _claimExclusiveCanvases(force = false, { snowOnly = false, frostOnly = false } = {}) {
+    if (!force && this._claimedCanvases) return;
     this._claimedCanvases = true;
-    if (this.snowCanvas && this.snowCanvas.parentNode && this.snowCanvas.dataset.csgSnowOwner !== "composer") {
+    const claimSnow = !frostOnly;
+    const claimFrost = !snowOnly;
+    if (claimSnow && this.snowCanvas && this.snowCanvas.parentNode && (force || this.snowCanvas.dataset.csgSnowOwner !== "composer")) {
       const freshSnow = this.snowCanvas.cloneNode(false);
       freshSnow.dataset.csgSnowOwner = "composer";
       this.snowCanvas.replaceWith(freshSnow);
       this.snowCanvas = freshSnow;
     }
-    if (this.frostCanvas && this.frostCanvas.parentNode && this.frostCanvas.dataset.csgFrostOwner !== "composer") {
+    if (claimFrost && this.frostCanvas && this.frostCanvas.parentNode && (force || this.frostCanvas.dataset.csgFrostOwner !== "composer")) {
       const freshFrost = this.frostCanvas.cloneNode(false);
       freshFrost.dataset.csgFrostOwner = "composer";
       this.frostCanvas.replaceWith(freshFrost);
       this.frostCanvas = freshFrost;
+    }
+  }
+
+  reclaimExclusiveCanvases(opts = {}) {
+    if (this._destroyed) return;
+    this._claimExclusiveCanvases(true, opts);
+    this.resize();
+    if (this.enabled) {
+      this._drawFrame(performance.now() * 0.001, 0);
     }
   }
 
@@ -4266,10 +4290,18 @@ export class CsgShellSnowController {
         changed = true;
       }
     }
+    if (this._fallbackSim && changed) {
+      this._fallbackSim.resize(snowW, snowH, {
+        x: 16 - ea,
+        y: 96,
+        w: w + ea * 2,
+        cornerRadiusPx: 21 + ea
+      });
+    }
     return changed;
   }
 
-  _drawFrame(timeSec) {
+  _drawFrame(timeSec, dt = 0) {
     if (!this.enabled || this._destroyed) return;
     if (this.frostCanvas) {
       renderAdaptiveFrostCanvas(this.frostCanvas, this.boxCssW, this.boxCssH, this.dpr, timeSec, this._frostCache);
@@ -4284,6 +4316,28 @@ export class CsgShellSnowController {
     const spanW = Math.max(1, this.snowCssW - 32);
     const scaleX = spanW / 768.0;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (!this.wasm && this._fallbackSim) {
+      const snowLib = typeof window !== "undefined" ? window.CSGHolidaySnow : null;
+      const isLight =
+        document.documentElement.classList.contains("light") ||
+        document.body?.getAttribute("data-agy-theme") === "stock-light";
+      const pal = snowLib
+        ? (isLight ? snowLib.LIGHT_PALETTE : snowLib.DARK_PALETTE)
+        : {
+            flakeRgb: "255,255,255",
+            flakeAlphaScale: 1,
+            puffRgb: "255,255,255",
+            puffAlphaScale: 0.85,
+            driftTopRgba: "rgba(255,255,255,0.98)",
+            driftBottomRgba: "rgba(206,224,246,0.95)",
+            driftStrokeRgba: null
+          };
+      this._fallbackSim.stepAndDraw(ctx, timeSec, dt, pal);
+      return;
+    }
+    if (!this.wasm) return;
+
     ctx.clearRect(0, 0, this.snowCssW, this.snowCssH);
 
     if (this.wasm) {
@@ -4367,7 +4421,7 @@ export class CsgShellSnowController {
   _startLoop() {
     if (this.rafId || !this.enabled || document.hidden) return;
     if (prefersReducedMotion()) {
-      this._drawFrame(0);
+      this._drawFrame(0, 0);
       return;
     }
     this.lastTs = performance.now();
@@ -4377,7 +4431,7 @@ export class CsgShellSnowController {
       const dt = Math.min(0.1, Math.max(0.001, (ts - this.lastTs) / 1000));
       this.lastTs = ts;
       if (this.wasm) this.wasm.csg_composer_snow_step(dt);
-      this._drawFrame(ts * 0.001);
+      this._drawFrame(ts * 0.001, dt);
       this.rafId = requestAnimationFrame(tick);
     };
     this.rafId = requestAnimationFrame(tick);
@@ -4418,14 +4472,18 @@ export class CsgShellSnowController {
   }
 
   _handlePromptInput() {
-    if (!this.wasm || !this.enabled || typeof this.wasm.csg_composer_snow_puff !== "function") return;
+    if (!this.enabled) return;
+    const hasWasmPuff = Boolean(this.wasm && typeof this.wasm.csg_composer_snow_puff === "function");
+    if (!hasWasmPuff && !this._fallbackSim) return;
     const len = serializeComposerPrompt(this.promptEl).trim().length;
     const now = performance.now();
     if (len === 0 && this.lastLen >= 2) {
-      this.wasm.csg_composer_snow_puff(22, 0.04);
+      if (hasWasmPuff) this.wasm.csg_composer_snow_puff(22, 0.04);
+      else if (this._fallbackSim) this._fallbackSim.puff(22, 0.04);
     } else if (len > 0 && len !== this.lastLen && now - this.lastPuffTs > 90) {
       this.lastPuffTs = now;
-      this.wasm.csg_composer_snow_puff(5, 0.74);
+      if (hasWasmPuff) this.wasm.csg_composer_snow_puff(5, 0.74);
+      else if (this._fallbackSim) this._fallbackSim.puff(5, 0.74);
     }
     this.lastLen = len;
   }
@@ -4470,19 +4528,51 @@ export class CsgShellSnowController {
     } catch {}
 
     if (this._destroyed) return false;
+    if (!this.wasm) {
+      const snowLib = typeof window !== "undefined" ? window.CSGHolidaySnow : null;
+      if (snowLib && typeof snowLib.createSnowSim === "function") {
+        this._fallbackSim = snowLib.createSnowSim({ owner: "composer" });
+        this._fallbackSim.setContextFraction(0.25, { snap: true });
+      } else {
+        this.enabled = false;
+        return false;
+      }
+    }
     this._claimExclusiveCanvases();
     this.resize();
+    if (this._fallbackSim) {
+      const ea = document.body.hasAttribute("data-agy-theme") ? 5 : 0;
+      this._fallbackSim.resize(this.snowCssW, this.snowCssH, {
+        x: 16 - ea,
+        y: 96,
+        w: this.boxCssW + ea * 2,
+        cornerRadiusPx: 21 + ea
+      });
+    }
     if (typeof ResizeObserver === "function" && !this._ro) {
       this._ro = new ResizeObserver(() => {
         if (!this._destroyed && this.resize() && this.enabled) {
-          this._drawFrame(performance.now() * 0.001);
+          this._drawFrame(performance.now() * 0.001, 0);
         }
       });
       this._ro.observe(this.boxEl);
     }
+    if (typeof MutationObserver === "function" && !this._mo) {
+      this._mo = new MutationObserver(() => {
+        if (this._destroyed || !this.enabled) return;
+        this.resize();
+        this._drawFrame(performance.now() * 0.001, 0);
+      });
+      if (document.body) {
+        this._mo.observe(document.body, { attributes: true, attributeFilter: ["data-agy-theme"] });
+      }
+      if (document.documentElement) {
+        this._mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
+      }
+    }
 
     if (this.enabled) {
-      this._drawFrame(performance.now() * 0.001);
+      this._drawFrame(performance.now() * 0.001, 0);
       this._startLoop();
     }
     return this.enabled;

@@ -18,6 +18,95 @@ const AUTH_CACHE_TTL_MS = 5000;
 const AUTH_CACHE_MAX_ENTRIES = 64;
 const verifiedAuthCache = new Map();
 
+const QR_ENROLL_HOST = process.env.CSG_PUBLIC_HOST || "cantseegravity.int.eli.gift";
+const QR_ENROLL_DEFAULT_TTL_SEC = 1800;
+const QR_ENROLL_MIN_TTL_SEC = 60;
+const QR_ENROLL_MAX_TTL_SEC = 3600;
+const QR_ENROLL_MAX_PENDING = 256;
+const pendingQrEnrollments = new Map();
+
+const SYNC_WORD_LIST = [
+  "able", "about", "above", "absent", "absorb", "abstract", "absurd", "abuse",
+  "access", "accident", "account", "accuse", "achieve", "acid", "acoustic", "acquire",
+  "across", "act", "action", "actor", "actress", "actual", "adapt", "add",
+  "addict", "address", "adjust", "admit", "adult", "advance", "advice", "aerobic",
+  "affair", "afford", "afraid", "again", "age", "agent", "agree", "ahead",
+  "aim", "air", "airport", "aisle", "alarm", "album", "alcohol", "alert",
+  "alien", "all", "alley", "allow", "almost", "alone", "alpha", "already",
+  "also", "alter", "always", "amateur", "amazing", "among", "amount", "amused",
+  "analyst", "anchor", "ancient", "anger", "angle", "angry", "animal", "ankle",
+  "announce", "annual", "another", "answer", "antenna", "antique", "anxiety", "any",
+  "apart", "apology", "appear", "apple", "approve", "april", "arch", "arctic",
+  "area", "arena", "argue", "arm", "armed", "armor", "army", "around",
+  "arrange", "arrest", "arrive", "arrow", "art", "artefact", "artist", "artwork",
+  "ask", "aspect", "assault", "asset", "assist", "assume", "asthma", "athlete",
+  "atom", "attack", "attend", "attitude", "attract", "auction", "audit", "august",
+  "aunt", "author", "auto", "autumn", "average", "avocado", "avoid", "awake",
+  "aware", "away", "awesome", "awful", "awkward", "axis", "baby", "bachelor",
+  "bacon", "badge", "bag", "balance", "balcony", "ball", "bamboo", "banana",
+  "banner", "bar", "barely", "bargain", "barrel", "base", "basic", "basket",
+  "battle", "beach", "bean", "beauty", "because", "become", "beef", "before",
+  "begin", "behave", "behind", "believe", "below", "belt", "bench", "benefit",
+  "best", "betray", "better", "between", "beyond", "bicycle", "bid", "bike",
+  "bind", "biology", "bird", "birth", "bitter", "black", "blade", "blame",
+  "blanket", "blast", "bleak", "bless", "blind", "blood", "blossom", "blouse",
+  "blue", "blur", "blush", "board", "boat", "body", "boil", "bomb",
+  "bone", "bonus", "book", "boost", "border", "boring", "borrow", "boss",
+  "bottom", "bounce", "box", "boy", "bracket", "brain", "brand", "brass",
+  "brave", "bread", "breeze", "brick", "bridge", "brief", "bright", "bring",
+  "brisk", "broccoli", "broken", "bronze", "broom", "brother", "brown", "brush",
+  "bubble", "buddy", "budget", "buffalo", "build", "bulb", "bulk", "bullet",
+  "bundle", "bunker", "burden", "burger", "burst", "bus", "business", "busy",
+  "butter", "buyer", "buzz", "cabbage", "cabin", "cable", "cactus", "cage",
+];
+
+function purgeExpiredQrEnrollments(nowSec = Math.floor(Date.now() / 1000)) {
+  for (const [code, entry] of pendingQrEnrollments) {
+    if (!entry || entry.exp <= nowSec) {
+      pendingQrEnrollments.delete(code);
+    }
+  }
+}
+
+function deriveSyncWords(chainSeed, enrollCode) {
+  const digest = crypto.createHash("sha256").update(`${chainSeed}:${enrollCode}`).digest();
+  const words = [];
+  for (let i = 0; i < 25; i++) {
+    words.push(SYNC_WORD_LIST[digest[i] % SYNC_WORD_LIST.length]);
+  }
+  return words;
+}
+
+async function readJsonBody(req, maxBytes = 65536) {
+  const chunks = [];
+  let totalBytes = 0;
+  for await (const chunk of req) {
+    totalBytes += chunk.length;
+    if (totalBytes > maxBytes) {
+      return { ok: false, status: 413, error: "payload_too_large" };
+    }
+    chunks.push(chunk);
+  }
+  const raw = Buffer.concat(chunks).toString("utf8").trim();
+  if (!raw) return { ok: true, data: {} };
+  try {
+    const parsed = JSON.parse(raw);
+    return { ok: true, data: parsed && typeof parsed === "object" ? parsed : {} };
+  } catch {
+    return { ok: false, status: 400, error: "invalid_json" };
+  }
+}
+
+function sendJson(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    ...NO_STORE_HEADERS,
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": String(Buffer.byteLength(body)),
+  });
+  res.end(body);
+}
+
 function getAuthCacheKey(req) {
   const cookie = String(req?.headers?.cookie || "");
   const auth = String(req?.headers?.authorization || "").trim();
@@ -172,6 +261,114 @@ const server = http.createServer(async (req, res) => {
         "Set-Cookie": cookieAttrs,
       });
       res.end(okBody);
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/sync/qr-code") {
+      const authenticated = await verifyRequestAuthCached(req);
+      if (!authenticated) {
+        sendJson(res, 401, { ok: false, error: "unauthorized" });
+        return;
+      }
+      const bodyRes = await readJsonBody(req, 16384);
+      if (!bodyRes.ok) {
+        sendJson(res, bodyRes.status, { ok: false, error: bodyRes.error });
+        return;
+      }
+      const reqData = bodyRes.data || {};
+      const nowSec = Math.floor(Date.now() / 1000);
+      purgeExpiredQrEnrollments(nowSec);
+      const rawTtl = Number(reqData.ttl_sec);
+      const ttlSec = Number.isFinite(rawTtl)
+        ? Math.min(QR_ENROLL_MAX_TTL_SEC, Math.max(QR_ENROLL_MIN_TTL_SEC, Math.floor(rawTtl)))
+        : QR_ENROLL_DEFAULT_TTL_SEC;
+      const chainSeed = crypto.randomBytes(32).toString("hex");
+      const enrollCode = crypto.randomBytes(16).toString("hex");
+      const exp = nowSec + ttlSec;
+      const payload = {
+        v: 2,
+        host: QR_ENROLL_HOST,
+        chain_seed: chainSeed,
+        enroll_code: enrollCode,
+        exp,
+      };
+      const words = deriveSyncWords(chainSeed, enrollCode);
+      if (pendingQrEnrollments.size >= QR_ENROLL_MAX_PENDING) {
+        const oldestKey = pendingQrEnrollments.keys().next().value;
+        if (oldestKey !== undefined) pendingQrEnrollments.delete(oldestKey);
+      }
+      pendingQrEnrollments.set(enrollCode, {
+        enroll_code: enrollCode,
+        wordsKey: words.join(" "),
+        exp,
+        created_at: nowSec,
+      });
+      sendJson(res, 200, { ok: true, payload, words });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/sync/qr-redeem") {
+      const authenticated = await verifyRequestAuthCached(req);
+      if (!authenticated) {
+        sendJson(res, 401, { ok: false, error: "unauthorized" });
+        return;
+      }
+      const bodyRes = await readJsonBody(req, 16384);
+      if (!bodyRes.ok) {
+        sendJson(res, bodyRes.status, { ok: false, error: bodyRes.error });
+        return;
+      }
+      const reqData = bodyRes.data || {};
+      const nowSec = Math.floor(Date.now() / 1000);
+      purgeExpiredQrEnrollments(nowSec);
+
+      let matchedKey = "";
+      const enrollCode = typeof reqData.enroll_code === "string" ? reqData.enroll_code.trim().toLowerCase() : "";
+      if (enrollCode && /^[0-9a-f]{32}$/.test(enrollCode)) {
+        const entry = pendingQrEnrollments.get(enrollCode);
+        if (entry) {
+          if (entry.exp <= nowSec) {
+            pendingQrEnrollments.delete(enrollCode);
+            sendJson(res, 400, { ok: false, error: "enrollment_expired" });
+            return;
+          }
+          matchedKey = enrollCode;
+        }
+      } else {
+        let wordsArr = null;
+        if (Array.isArray(reqData.words)) {
+          wordsArr = reqData.words.map((w) => String(w || "").trim().toLowerCase()).filter(Boolean);
+        } else if (typeof reqData.words === "string") {
+          wordsArr = reqData.words.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        }
+        if (wordsArr && wordsArr.length === 25) {
+          const wordsKey = wordsArr.join(" ");
+          for (const [code, entry] of pendingQrEnrollments) {
+            if (entry.wordsKey === wordsKey) {
+              if (entry.exp <= nowSec) {
+                pendingQrEnrollments.delete(code);
+                sendJson(res, 400, { ok: false, error: "enrollment_expired" });
+                return;
+              }
+              matchedKey = code;
+              break;
+            }
+          }
+        }
+      }
+
+      if (!matchedKey) {
+        sendJson(res, 400, { ok: false, error: "invalid_or_expired_enrollment" });
+        return;
+      }
+
+      pendingQrEnrollments.delete(matchedKey);
+      const rawDeviceId = typeof reqData.device_id === "string" ? reqData.device_id.trim() : "";
+      const deviceId =
+        rawDeviceId && /^[a-zA-Z0-9._-]{1,64}$/.test(rawDeviceId)
+          ? rawDeviceId
+          : `dev-${crypto.randomBytes(6).toString("hex")}`;
+      sendJson(res, 200, { ok: true, state: "trusted", device_id: deviceId });
       return;
     }
 

@@ -212,7 +212,7 @@ ${tabsHtml}
                             </span>
                           </div>
                         </div>
-                        <div id="csg-projects-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5 mb-3"></div>
+                        <div id="csg-projects-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5 mt-1.5 mb-3"></div>
 
                         <div class="group/section-header flex items-center justify-between select-none pl-2 py-1 pr-1">
                           <div class="flex min-w-0 flex-1 items-center gap-1.5">

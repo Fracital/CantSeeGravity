@@ -98,12 +98,12 @@ function ensureSurfaceContrast(surfaceHex, fgHex, minRatio, fallbackTarget) {
 }
 
 export const CSG_DEFAULT_APPEARANCE = Object.freeze({
-  theme: "christmas",
-  wallpaper: "threads",
-  accent: "#e23a3a",
-  bg: "#0c1f17",
-  fg: "#fbf3e4",
-  ribbon: "#e23a3a",
+  theme: "tmobile-card",
+  wallpaper: "tmobile-velvet",
+  accent: "#d6006c",
+  bg: "#05000a",
+  fg: "#ececef",
+  ribbon: "#7a003f",
   pointer: "subtle",
   glass: true,
   browserTabs: "top",
@@ -492,19 +492,122 @@ export function buildThemeCss(presetOrName, customOpts) {
 
 export function applyThemeToDocument(presetOrName, customOpts) {
   if (typeof document === "undefined") return null;
-  const t = resolveThemeTokens(presetOrName, customOpts);
+  const opts = customOpts && typeof customOpts === "object" ? customOpts : {};
+  const t = resolveThemeTokens(presetOrName, opts);
   let styleEl = document.getElementById("agy-theme-style") || document.querySelector('style[data-role="agy-theme-style"]');
   if (!styleEl) {
     styleEl = document.createElement("style");
+    styleEl.id = "agy-theme-style";
     styleEl.setAttribute("data-role", "agy-theme-style");
     document.head.appendChild(styleEl);
   }
-  styleEl.textContent = buildThemeCss(t, customOpts);
-  document.documentElement.classList.add("agy-custom-theme-active", "agy-bg-active", "agy-bg-glass");
+  styleEl.textContent = buildThemeCss(t, opts);
+  const useGlass = opts.glass !== undefined ? Boolean(opts.glass) : true;
+  document.documentElement.classList.add("agy-custom-theme-active", "agy-bg-active");
+  document.documentElement.classList.toggle("agy-bg-glass", useGlass);
   document.documentElement.classList.toggle("dark", !t.light);
+  document.documentElement.classList.toggle("agy-theme-dark", !t.light);
+  document.documentElement.classList.toggle("agy-theme-light", t.light);
   document.documentElement.style.colorScheme = t.light ? "light" : "dark";
   document.documentElement.setAttribute("data-csg-theme", t.name);
-  document.documentElement.style.setProperty("--agy-panel-blur", "10px");
-  document.body?.setAttribute("data-agy-theme", t.name);
+  document.documentElement.setAttribute("data-agy-theme", t.name);
+  document.documentElement.style.setProperty("--agy-panel-blur", useGlass ? "10px" : "0px");
+  if (document.body) {
+    document.body.setAttribute("data-agy-theme", t.name);
+    document.body.setAttribute("data-csg-theme", t.name);
+  }
   return t;
+}
+
+export function applySavedAppearanceFromStorage() {
+  if (typeof window === "undefined" || typeof document === "undefined") return null;
+  let saved = {};
+  try {
+    if (window.localStorage) {
+      const raw = window.localStorage.getItem("csg.settings.state.v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") saved = parsed;
+      }
+    }
+  } catch {}
+
+  const themeName = saved.theme || CSG_DEFAULT_APPEARANCE.theme;
+  const customOpts = {
+    bgOverride: saved.bgOverride || "",
+    accentOverride: saved.accentOverride || "",
+    ribbonOverride: saved.ribbonOverride || "",
+    glass: saved.glass !== undefined ? Boolean(saved.glass) : CSG_DEFAULT_APPEARANCE.glass,
+  };
+  const resolved = applyThemeToDocument(themeName, customOpts);
+  const wallpaper = saved.wallpaper || (resolved && resolved.recommendedBg) || CSG_DEFAULT_APPEARANCE.wallpaper;
+  if (wallpaper) {
+    document.documentElement.setAttribute("data-agy-wallpaper", String(wallpaper));
+  }
+  const tabPos = String(saved.browserTabs || CSG_DEFAULT_APPEARANCE.browserTabs || "top");
+  const tabbarEnabled = (saved.showBrowserTabBar !== undefined ? Boolean(saved.showBrowserTabBar) : true) && tabPos !== "off";
+  const sidebarPos = String(saved.sidebarPosition || CSG_DEFAULT_APPEARANCE.sidebar || "left");
+  const sidebarVisible = saved.sidebarVisible !== undefined ? Boolean(saved.sidebarVisible) : true;
+  document.documentElement.setAttribute("data-agy-tabbar-enabled", tabbarEnabled ? "1" : "0");
+  document.documentElement.setAttribute("data-agy-tabbar-pos", tabPos);
+  document.documentElement.setAttribute("data-agy-browser-tabs", tabPos);
+  document.documentElement.setAttribute("data-agy-sidebar", sidebarPos);
+  document.documentElement.setAttribute("data-agy-sidebar-visible", sidebarVisible ? "1" : "0");
+
+  try {
+    if (window.localStorage) {
+      const rawFestive = JSON.parse(window.localStorage.getItem("agy.festive.v1") || "null");
+      if (rawFestive && typeof rawFestive === "object") {
+        let festiveStyle = document.querySelector('style[data-role="agy-festive-style"]');
+        if (!festiveStyle) {
+          festiveStyle = document.createElement("style");
+          festiveStyle.setAttribute("data-role", "agy-festive-style");
+          document.head.appendChild(festiveStyle);
+        }
+        const rules = [];
+        const tidAttr = "data-" + "testid";
+        if (rawFestive.snow === false) {
+          rules.push(`html body [${tidAttr}="holiday-snow-overlay"] { display: none; }`);
+        }
+        if (rawFestive.frost === false) {
+          rules.push(`html body [${tidAttr}="holiday-frost-overlay"], html body [${tidAttr}="holiday-frost-dismiss-button"] { display: none; }`);
+        }
+        if (rawFestive.christmasHat === false) {
+          rules.push(`html body [${tidAttr}^="holiday-hat-"] { display: none; }`);
+        }
+        festiveStyle.textContent = rules.join("\n");
+      }
+    }
+  } catch {}
+
+  try {
+    if (resolved) {
+      window.dispatchEvent(new CustomEvent("csg:theme-changed", {
+        detail: {
+          theme: resolved.name,
+          wallpaper,
+          recommendedBg: resolved.recommendedBg || null,
+          bgColor: resolved.bg,
+          ribbonColor: resolved.ribbon,
+          accent: resolved.accent,
+          glass: customOpts.glass,
+          pointer: saved.pointer || CSG_DEFAULT_APPEARANCE.pointer,
+        },
+      }));
+      window.dispatchEvent(new CustomEvent("csg:wallpaper-changed", {
+        detail: { id: wallpaper, wallpaper },
+      }));
+    }
+  } catch {}
+  return resolved;
+}
+
+if (typeof window !== "undefined" && typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => {
+      applySavedAppearanceFromStorage();
+    }, { once: true });
+  } else {
+    applySavedAppearanceFromStorage();
+  }
 }

@@ -365,14 +365,21 @@ export function createRemoteHubController(options = {}) {
   }
 
   async function mintQrEnrollment(ttlSec = 1800) {
-    const res = await secureFetchJson("/v1/trust/qr-code", {
-      method: "POST",
-      body: JSON.stringify({
-        device_id: state.deviceId,
-        label: "cantseegravity-web",
-        ttl_sec: Math.min(3600, Math.max(60, Number(ttlSec) || 1800)),
-      }),
+    const body = JSON.stringify({
+      device_id: state.deviceId,
+      label: "cantseegravity-web",
+      ttl_sec: Math.min(3600, Math.max(60, Number(ttlSec) || 1800)),
     });
+    let res = await secureFetchJson("/api/sync/qr-code", {
+      method: "POST",
+      body,
+    });
+    if (!res.ok && (res.status === 404 || res.status === 405 || res.status === 502 || res.status === 503)) {
+      res = await secureFetchJson("/v1/trust/qr-code", {
+        method: "POST",
+        body,
+      });
+    }
     if (!res.ok || !res.data || !res.data.payload) {
       const msg = (res.data && res.data.error) || `HTTP ${res.status}`;
       throw new Error(`QR mint failed: ${msg}`);
@@ -386,23 +393,33 @@ export function createRemoteHubController(options = {}) {
 
   async function approveQrPayload(scanned) {
     const enrollCode = scanned && typeof scanned.enroll_code === "string" ? scanned.enroll_code : "";
-    const redeemBody = {
+    const redeemBody = JSON.stringify({
       device_id: state.deviceId,
       label: "cantseegravity-web",
       ...(enrollCode ? { enroll_code: enrollCode } : {}),
       ...(scanned && Array.isArray(scanned.words) ? { words: scanned.words } : {}),
-    };
-    const redeemRes = await secureFetchJson("/v1/trust/qr-redeem", {
-      method: "POST",
-      body: JSON.stringify(redeemBody),
     });
+    let redeemRes = await secureFetchJson("/api/sync/qr-redeem", {
+      method: "POST",
+      body: redeemBody,
+    });
+    if (
+      !redeemRes.ok &&
+      (redeemRes.status === 404 || redeemRes.status === 405 || redeemRes.status === 502 || redeemRes.status === 503)
+    ) {
+      redeemRes = await secureFetchJson("/v1/trust/qr-redeem", {
+        method: "POST",
+        body: redeemBody,
+      });
+    }
     if (!redeemRes.ok) {
       const msg = (redeemRes.data && redeemRes.data.error) || `HTTP ${redeemRes.status}`;
       throw new Error(`QR redeem failed: ${msg}`);
     }
     state.deviceTrust = "trusted";
     state.sync.joined = true;
-    return { ok: true, state: "trusted", deviceId: state.deviceId };
+    const deviceId = (redeemRes.data && redeemRes.data.device_id) || state.deviceId;
+    return { ok: true, state: "trusted", deviceId };
   }
 
   let qrModalCtrl = null;

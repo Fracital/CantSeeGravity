@@ -672,12 +672,54 @@
     }
 
     function openSettingsTab(tab) {
+      const targetTab = String(tab || "general");
       if (opts && typeof opts.onOpenSettings === "function") {
-        opts.onOpenSettings(tab);
-      } else {
-        window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab } }));
-        window.dispatchEvent(new CustomEvent("csg:accounts:open-settings", { detail: { tab } }));
+        opts.onOpenSettings(targetTab);
+        return;
       }
+      if (window.__csgSettingsCtrl && typeof window.__csgSettingsCtrl.open === "function") {
+        window.__csgSettingsCtrl.open(targetTab);
+        return;
+      }
+      window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: targetTab, pane: targetTab } }));
+      window.setTimeout(() => {
+        if (window.__csgSettingsCtrl && typeof window.__csgSettingsCtrl.open === "function") {
+          const st = typeof window.__csgSettingsCtrl.getState === "function" ? window.__csgSettingsCtrl.getState() : null;
+          const norm = targetTab === "account" ? "accounts" : targetTab;
+          if (!st || !st.open || st.activeTab !== norm || !document.getElementById("csg-settings-dialog")) {
+            window.__csgSettingsCtrl.open(targetTab);
+          }
+          return;
+        }
+        if (document.getElementById("csg-settings-dialog")) return;
+        try {
+          if (!document.querySelector('link[data-csg-settings-css="1"]')) {
+            const link = document.createElement("link");
+            link.dataset.csgSettingsCss = "1";
+            link.rel = "stylesheet";
+            link.href = "/ui/settings/settings_append.css?v=57";
+            document.head.appendChild(link);
+          }
+          import("/ui/settings/settings_modal.js")
+            .then((mod) => {
+              if (!mod || typeof mod.mountSettingsModal !== "function") return;
+              if (document.getElementById("csg-settings-dialog")) {
+                if (window.__csgSettingsCtrl && typeof window.__csgSettingsCtrl.open === "function") {
+                  window.__csgSettingsCtrl.open(targetTab);
+                }
+                return;
+              }
+              let slot = document.getElementById("csg-slot-settings");
+              if (!slot) {
+                slot = document.createElement("div");
+                slot.id = "csg-slot-settings";
+                document.body.appendChild(slot);
+              }
+              mod.mountSettingsModal(slot, { open: true, activeTab: targetTab });
+            })
+            .catch(() => {});
+        } catch (_e) {}
+      }, 120);
     }
 
     let openSubmenuKey = null;
@@ -1429,12 +1471,26 @@
     window.csgOpenQrSync = lazyOpenQr;
   }
 
+  function bootSavedAppearance() {
+    try {
+      import("/ui/settings/theme_presets.js")
+        .then((mod) => {
+          if (mod && typeof mod.applySavedAppearanceFromStorage === "function") {
+            mod.applySavedAppearanceFromStorage();
+          }
+        })
+        .catch(() => {});
+    } catch (_e) {}
+  }
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
+      bootSavedAppearance();
       mountProfileDropdown();
       bindTitlebarUsageClock();
     });
   } else {
+    bootSavedAppearance();
     mountProfileDropdown();
     bindTitlebarUsageClock();
   }

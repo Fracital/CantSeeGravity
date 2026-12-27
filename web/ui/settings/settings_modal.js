@@ -19,7 +19,108 @@ import {
   SETTINGS_PROVIDERS_DEFAULT,
   SETTINGS_SECTIONS,
 } from "./settings_data.js";
-import { applyThemeToDocument } from "./theme_presets.js";
+import {
+  ACCENT_SWATCHES,
+  BG_SWATCHES,
+  RIBBON_SWATCHES,
+  SETTINGS_WALLPAPERS,
+  THEME_PRESETS,
+  applySavedAppearanceFromStorage,
+  applyThemeToDocument,
+  resolvePreset,
+  resolveThemeTokens,
+} from "./theme_presets.js";
+
+const BG_PREVIEW_STYLES = Object.freeze({
+  none: "linear-gradient(135deg, rgba(128,128,140,0.14) 0%, rgba(128,128,140,0.05) 100%)",
+  "custom-wallpaper": "radial-gradient(circle at 75% 28%, rgba(251,191,36,0.75), transparent 42%), linear-gradient(160deg, #1e1b4b 0%, #7c3aed 48%, #f472b6 100%)",
+  "acid-squares": "repeating-conic-gradient(from 0deg, rgba(163,230,53,0.45) 0% 25%, rgba(6,182,212,0.28) 0% 50%) 0 0 / 12px 12px, radial-gradient(circle at 30% 35%, #84cc16, #052e16 80%)",
+  "aero-shards": "linear-gradient(125deg, #0c192c 0%, #0284c7 35%, rgba(224,242,254,0.85) 50%, #0369a1 64%, #082f49 100%)",
+  antigravity: "radial-gradient(circle at 50% 50%, transparent 22%, rgba(168,85,247,0.85) 34%, rgba(56,189,248,0.55) 44%, transparent 56%), radial-gradient(circle at 20% 25%, #fff 1px, transparent 2px), #09071a",
+  aurora: "radial-gradient(ellipse at 25% 25%, rgba(52,211,153,0.82), transparent 60%), radial-gradient(ellipse at 75% 30%, rgba(139,92,246,0.78), transparent 58%), linear-gradient(180deg, #07131f 0%, #0b1026 100%)",
+  balatro: "conic-gradient(from 40deg at 50% 50%, #dc2626, #2563eb, #f59e0b, #7c3aed, #dc2626)",
+  ballpit: "radial-gradient(circle at 24% 40%, #fb7185 0%, #be123c 18%, transparent 22%), radial-gradient(circle at 56% 58%, #38bdf8 0%, #0284c7 18%, transparent 22%), radial-gradient(circle at 78% 34%, #fbbf24 0%, #d97706 16%, transparent 20%), #111322",
+  beams: "repeating-linear-gradient(118deg, transparent 0 10px, rgba(192,132,252,0.5) 10px 13px, rgba(255,255,255,0.75) 13px 15px, transparent 15px 26px), linear-gradient(180deg, #090812, #1b1035)",
+  "color-bends": "linear-gradient(115deg, #ec4899 0%, #8b5cf6 32%, #06b6d4 66%, #f59e0b 100%)",
+  "crt-warp": "repeating-linear-gradient(0deg, rgba(0,0,0,0.35) 0 2px, transparent 2px 4px), radial-gradient(ellipse at 50% 50%, #22c55e 0%, #0f766e 48%, #042f2e 100%)",
+  "dark-veil": "radial-gradient(ellipse at 65% 35%, rgba(139,92,246,0.58), transparent 62%), radial-gradient(ellipse at 30% 75%, rgba(59,130,246,0.38), transparent 58%), #07070c",
+  dither: "radial-gradient(rgba(255,255,255,0.3) 1px, transparent 1px) 0 0 / 4px 4px, linear-gradient(135deg, #3b0764 0%, #a21caf 50%, #1d4ed8 100%)",
+  "dot-field": "radial-gradient(rgba(196,181,253,0.72) 1.2px, transparent 1.5px) 0 0 / 7px 7px, radial-gradient(circle at 50% 50%, rgba(124,58,237,0.75), #090915 72%)",
+  "dot-grid": "radial-gradient(rgba(56,189,248,0.75) 1.3px, transparent 1.6px) 0 0 / 8px 8px, linear-gradient(145deg, #0f172a, #1e1b4b)",
+  "faulty-terminal": "repeating-linear-gradient(0deg, rgba(0,0,0,0.42) 0 2px, transparent 2px 4px), linear-gradient(90deg, #052e16 0%, #16a34a 22%, #052e16 40%, #22c55e 68%, #022c22 100%)",
+  ferrofluid: "radial-gradient(circle at 35% 45%, #e2e8f0 0%, #475569 24%, #09090b 54%), radial-gradient(circle at 72% 60%, #94a3b8 0%, #18181b 38%, #030712 72%)",
+  "floating-lines": "repeating-linear-gradient(164deg, transparent 0 5px, rgba(56,189,248,0.68) 5px 6.5px, transparent 6.5px 11px), linear-gradient(135deg, #061326, #1e1b4b)",
+  "flux-lines": "repeating-radial-gradient(circle at 50% 50%, rgba(232,121,249,0.55) 0 1.5px, transparent 1.5px 6px), linear-gradient(135deg, #1e1b4b, #312e81)",
+  galaxy: "radial-gradient(circle at 20% 30%, #fff 1px, transparent 2px), radial-gradient(circle at 74% 26%, #fde68a 1.2px, transparent 2.2px), radial-gradient(circle at 52% 68%, #7dd3fc 1px, transparent 2px), radial-gradient(ellipse at 55% 45%, rgba(124,58,237,0.62), #050510 74%)",
+  "ghost-fibers": "repeating-linear-gradient(142deg, transparent 0 4px, rgba(165,243,252,0.42) 4px 5px, transparent 5px 10px), radial-gradient(ellipse at 40% 50%, #1e293b, #090b14)",
+  "gradient-ascii": "repeating-linear-gradient(90deg, rgba(16,185,129,0.32) 0 4px, transparent 4px 7px), repeating-linear-gradient(0deg, rgba(6,182,212,0.28) 0 4px, transparent 4px 7px), linear-gradient(135deg, #042f2e, #0f172a)",
+  "gradient-blinds": "repeating-linear-gradient(90deg, rgba(255,255,255,0.2) 0 6px, rgba(0,0,0,0.28) 6px 12px), radial-gradient(circle at 55% 40%, #f472b6, #312e81 75%)",
+  "gradient-waves": "linear-gradient(170deg, #1e1b4b 0%, #9333ea 45%, #fb7185 78%, #fde68a 100%)",
+  grainient: "radial-gradient(circle at 25% 30%, #fb923c, transparent 58%), radial-gradient(circle at 78% 70%, #6366f1, transparent 60%), linear-gradient(135deg, #3b0764, #1e1b4b)",
+  "grid-distortion": "linear-gradient(rgba(168,85,247,0.42) 1px, transparent 1px) 0 0 / 11px 11px, linear-gradient(90deg, rgba(45,212,191,0.42) 1px, transparent 1px) 0 0 / 11px 11px, #0f1021",
+  "grid-motion": "repeating-linear-gradient(135deg, rgba(99,102,241,0.32) 0 8px, rgba(15,23,42,0.85) 8px 16px), radial-gradient(circle at 60% 45%, #818cf8, #0f172a 65%)",
+  "grid-scan": "linear-gradient(180deg, transparent 40%, rgba(34,211,238,0.85) 48%, transparent 56%), linear-gradient(rgba(34,211,238,0.35) 1px, transparent 1px) 0 0 / 10px 10px, linear-gradient(90deg, rgba(34,211,238,0.35) 1px, transparent 1px) 0 0 / 10px 10px, #06121e",
+  hyperspeed: "conic-gradient(from 0deg at 50% 50%, #090616 0deg, #ec4899 18deg, #090616 36deg, #38bdf8 82deg, #090616 108deg, #f59e0b 195deg, #090616 225deg, #a855f7 305deg, #090616 360deg)",
+  iridescence: "linear-gradient(125deg, #f9a8d4 0%, #c4b5fd 28%, #93c5fd 54%, #6ee7b7 78%, #fde68a 100%)",
+  "letter-glitch": "repeating-linear-gradient(90deg, rgba(34,197,94,0.45) 0 3px, rgba(6,182,212,0.3) 3px 6px, rgba(236,72,153,0.28) 6px 9px, transparent 9px 14px), #0a0c10",
+  lightfall: "repeating-linear-gradient(90deg, transparent 0 8px, rgba(147,197,253,0.65) 8px 10px, transparent 10px 18px), linear-gradient(180deg, #1e1b4b, #020617)",
+  lightning: "linear-gradient(128deg, #090b1a 38%, #38bdf8 48%, #ffffff 50%, #818cf8 53%, #090b1a 64%)",
+  "light-pillar": "linear-gradient(90deg, #090714 18%, rgba(168,85,247,0.75) 42%, #fef08a 50%, rgba(168,85,247,0.75) 58%, #090714 82%)",
+  "light-rays": "conic-gradient(from 140deg at 50% -10%, transparent 0deg, rgba(253,224,71,0.62) 22deg, transparent 40deg, rgba(255,255,255,0.5) 62deg, transparent 84deg), #111827",
+  "light-tunnel": "repeating-radial-gradient(circle at 50% 50%, #38bdf8 0 2px, #312e81 2px 6px, #090718 6px 10px)",
+  "line-waves": "repeating-linear-gradient(172deg, transparent 0 3px, rgba(196,181,253,0.55) 3px 4px, transparent 4px 8px), radial-gradient(ellipse at 50% 50%, rgba(168,85,247,0.45), #0c0a1a 75%)",
+  "liquid-chrome": "linear-gradient(135deg, #111827 0%, #e5e7eb 28%, #374151 50%, #f9fafb 72%, #0f172a 100%)",
+  "liquid-ether": "radial-gradient(circle at 30% 40%, #2dd4bf, transparent 55%), radial-gradient(circle at 72% 60%, #8b5cf6, transparent 58%), #0a1026",
+  "magic-rings": "repeating-radial-gradient(circle at 50% 50%, transparent 0 4px, rgba(192,132,252,0.78) 4px 5.5px, transparent 5.5px 10px), #0d071c",
+  "magnet-lines": "repeating-linear-gradient(45deg, rgba(96,165,250,0.55) 0 2px, transparent 2px 9px), radial-gradient(circle at 68% 45%, rgba(168,85,247,0.5), #0f172a 70%)",
+  "micro-slats": "repeating-linear-gradient(0deg, rgba(255,255,255,0.22) 0 1px, transparent 1px 3px), linear-gradient(135deg, #0f172a 0%, #6366f1 50%, #0f172a 100%)",
+  "molten-metal": "radial-gradient(circle at 35% 50%, #fde047 0%, #f97316 32%, #991b1b 65%, #1c0a0a 100%)",
+  orb: "radial-gradient(circle at 50% 50%, #090714 26%, #c084fc 38%, #f472b6 48%, #38bdf8 56%, #090714 70%)",
+  particles: "radial-gradient(circle at 22% 35%, #fde68a 1.5px, transparent 2.5px), radial-gradient(circle at 48% 62%, #93c5fd 1.8px, transparent 3px), radial-gradient(circle at 76% 32%, #f9a8d4 1.6px, transparent 2.8px), radial-gradient(circle at 64% 72%, #fff 1.2px, transparent 2px), #0b1020",
+  "pattern-waves": "radial-gradient(rgba(255,255,255,0.28) 1px, transparent 1px) 0 0 / 5px 5px, linear-gradient(145deg, #312e81 0%, #9333ea 55%, #1e293b 100%)",
+  "pixel-blast": "repeating-conic-gradient(rgba(244,114,182,0.35) 0% 25%, rgba(56,189,248,0.28) 0% 50%) 0 0 / 8px 8px, radial-gradient(circle at 50% 50%, #f59e0b, #1e1b4b 78%)",
+  "pixel-snow": "radial-gradient(#ffffff 1.2px, transparent 1.5px) 0 0 / 12px 12px, radial-gradient(#bfdbfe 1px, transparent 1.3px) 6px 6px / 12px 12px, linear-gradient(180deg, #0f172a, #1e3a5f)",
+  plasma: "radial-gradient(ellipse at 30% 35%, #ec4899, transparent 55%), radial-gradient(ellipse at 70% 65%, #f59e0b, transparent 55%), #2e1065",
+  "plasma-wave": "linear-gradient(135deg, #090718 0%, #06b6d4 35%, #ec4899 65%, #090718 100%)",
+  prism: "linear-gradient(120deg, #090910 26%, #ef4444 40%, #eab308 48%, #22c55e 54%, #3b82f6 60%, #a855f7 68%, #090910 82%)",
+  "prismatic-burst": "conic-gradient(from 20deg at 35% 50%, #f43f5e, #f59e0b, #10b981, #3b82f6, #8b5cf6, #f43f5e)",
+  radar: "conic-gradient(from 220deg at 50% 50%, rgba(34,197,94,0.82) 0deg, transparent 70deg), repeating-radial-gradient(circle at 50% 50%, transparent 0 5px, rgba(34,197,94,0.4) 5px 6px, transparent 6px 11px), #041c0d",
+  "ripple-grid": "radial-gradient(circle at 50% 50%, rgba(56,189,248,0.6) 0 18%, transparent 24%, rgba(129,140,248,0.45) 36%, transparent 48%), linear-gradient(rgba(148,163,184,0.22) 1px, transparent 1px) 0 0 / 9px 9px, linear-gradient(90deg, rgba(148,163,184,0.22) 1px, transparent 1px) 0 0 / 9px 9px, #0b1120",
+  scanner: "linear-gradient(180deg, transparent 42%, rgba(244,63,94,0.88) 49%, rgba(56,189,248,0.85) 53%, transparent 60%), repeating-linear-gradient(0deg, rgba(255,255,255,0.08) 0 1px, transparent 1px 3px), #0a0a12",
+  "shape-grid": "repeating-linear-gradient(90deg, rgba(129,140,248,0.26) 0 1px, transparent 1px 12px), repeating-linear-gradient(0deg, rgba(129,140,248,0.26) 0 1px, transparent 1px 12px), radial-gradient(circle at 55% 45%, rgba(232,121,249,0.55), #111322 65%)",
+  "shape-waves": "linear-gradient(140deg, #1e1b4b 0%, #6366f1 38%, #2dd4bf 72%, #0f172a 100%)",
+  "side-rays": "conic-gradient(from 55deg at 0% 50%, transparent 0deg, rgba(56,189,248,0.65) 18deg, transparent 36deg, rgba(167,139,250,0.55) 56deg, transparent 78deg), #0c1222",
+  silk: "linear-gradient(130deg, #1f1028 0%, #7e22ce 34%, #f472b6 54%, #4c1d95 76%, #130b1c 100%)",
+  "sliced-waves": "repeating-linear-gradient(90deg, transparent 0 4px, rgba(56,189,248,0.55) 4px 7px, rgba(168,85,247,0.45) 7px 10px, transparent 10px 14px), #090b1a",
+  "soft-aurora": "radial-gradient(ellipse at 30% 35%, rgba(167,243,208,0.72), transparent 60%), radial-gradient(ellipse at 72% 60%, rgba(196,181,253,0.72), transparent 60%), #171a2b",
+  threads: "radial-gradient(circle at 22% 28%, rgba(244,245,246,0.55) 0 1px, transparent 2px), radial-gradient(circle at 78% 72%, rgba(244,245,246,0.45) 0 1px, transparent 2px), repeating-linear-gradient(155deg, transparent 0 5px, rgba(244,245,246,0.52) 5px 6px, rgba(212,212,216,0.28) 6px 7.5px, transparent 7.5px 12px), #08080a",
+  "tmobile-velvet": "radial-gradient(ellipse 90% 90% at 96% 6%, rgba(56,0,34,0.55) 0%, rgba(16,0,12,0.5) 42%, transparent 66%), radial-gradient(circle 120% at 95% 6%, transparent 54%, #000 59%, #4c0029 64%, #76003c 66%, #2b0018 69%, #000 74%, #3d0021 77%, #5c0030 79%, #05000a 84%), #05000a",
+  topography: "repeating-radial-gradient(ellipse at 45% 55%, transparent 0 4px, rgba(52,211,153,0.55) 4px 5px, transparent 5px 10px), #071714",
+  waves: "repeating-linear-gradient(168deg, rgba(59,130,246,0.42) 0 4px, rgba(30,58,138,0.55) 4px 9px), linear-gradient(180deg, #0b1120, #1d4ed8)",
+  "web-threads": "radial-gradient(circle at 30% 40%, rgba(255,255,255,0.78) 0 2px, transparent 10px), radial-gradient(circle at 72% 55%, rgba(192,132,252,0.85) 0 2px, transparent 12px), repeating-linear-gradient(32deg, transparent 0 7px, rgba(167,139,250,0.4) 7px 8px, transparent 8px 15px), #0c081c",
+});
+
+function getBgPreviewStyle(opt, customUrl) {
+  if (opt.id === "custom-wallpaper" && customUrl && !/\.(mp4|webm|ogg|mov)(\?|$)/i.test(customUrl)) {
+    return `url("${String(customUrl).replace(/"/g, '\\"')}") center / cover no-repeat`;
+  }
+  return BG_PREVIEW_STYLES[opt.id] || "linear-gradient(135deg, #1e1b4b 0%, #6d28d9 52%, #0ea5e9 100%)";
+}
+
+function normalizeHexInput(val) {
+  const raw = String(val || "").trim().replace(/^#/, "");
+  if (/^[0-9a-f]{6}$/i.test(raw)) return `#${raw.toLowerCase()}`;
+  if (/^[0-9a-f]{3}$/i.test(raw)) {
+    return `#${raw.split("").map((c) => c + c).join("").toLowerCase()}`;
+  }
+  return null;
+}
+
+if (typeof window !== "undefined" && typeof document !== "undefined") {
+  try {
+    applySavedAppearanceFromStorage();
+  } catch {}
+}
 
 function escHtml(v) {
   return String(v == null ? "" : v)
@@ -150,6 +251,8 @@ function savePersistedSettings(state) {
         open,
         searchQuery,
         shortcutQuery,
+        themeFilter,
+        bgSearchQuery,
         promptsLoaded,
         promptsLoading,
         promptsSaving,
@@ -220,7 +323,14 @@ export function mountSettingsModal(rootEl, opts = {}) {
     glass: opts.glass !== undefined ? opts.glass : (saved.glass !== undefined ? saved.glass : CSG_DEFAULT_APPEARANCE.glass),
     showBrowserTabBar: saved.showBrowserTabBar !== undefined ? Boolean(saved.showBrowserTabBar) : true,
     browserTabs: opts.browserTabs || saved.browserTabs || CSG_DEFAULT_APPEARANCE.browserTabs,
+    sidebarVisible: saved.sidebarVisible !== undefined ? Boolean(saved.sidebarVisible) : true,
     sidebarPosition: opts.sidebar || saved.sidebarPosition || CSG_DEFAULT_APPEARANCE.sidebar,
+    themeFilter: "all",
+    bgSearchQuery: "",
+    bgCustomUrl: saved.bgCustomUrl || "",
+    accentOverride: saved.accentOverride || "",
+    bgOverride: saved.bgOverride || "",
+    ribbonOverride: saved.ribbonOverride || "",
     moveActiveSessionFirstOnType: saved.moveActiveSessionFirstOnType !== undefined
       ? Boolean(saved.moveActiveSessionFirstOnType)
       : (typeof window !== "undefined" && window.localStorage && window.localStorage.getItem("csg.tabstrip.moveActiveFirstOnType") === "1"),
@@ -546,14 +656,19 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const root = document.documentElement;
     const tabPos = String(state.browserTabs || "top");
     const tabbarEnabled = Boolean(state.showBrowserTabBar) && tabPos !== "off";
+    const sbPos = String(state.sidebarPosition || "left");
+    const sbVisible = state.sidebarVisible !== false;
     if (root) {
       root.setAttribute("data-agy-tabbar-enabled", tabbarEnabled ? "1" : "0");
       root.setAttribute("data-agy-tabbar-pos", tabPos);
       root.setAttribute("data-agy-browser-tabs", tabPos);
+      root.setAttribute("data-agy-sidebar", sbPos);
+      root.setAttribute("data-agy-sidebar-visible", sbVisible ? "1" : "0");
       if (root.dataset) {
         root.dataset.csgTabBarVisible = tabbarEnabled ? "true" : "false";
         root.dataset.csgBrowserTabs = tabPos;
-        root.dataset.csgSidebarPosition = String(state.sidebarPosition || "left");
+        root.dataset.csgSidebarPosition = sbPos;
+        root.dataset.csgSidebarVisible = sbVisible ? "true" : "false";
         root.dataset.csgMoveActiveFirstOnType = state.moveActiveSessionFirstOnType ? "true" : "false";
       }
     }
@@ -563,18 +678,26 @@ export function mountSettingsModal(rootEl, opts = {}) {
       tabstrip.style.display = tabbarEnabled ? "" : "none";
     }
     try {
+      if (typeof window !== "undefined" && window.__agyTabStrip) {
+        if (typeof window.__agyTabStrip.setTabBarEnabled === "function") window.__agyTabStrip.setTabBarEnabled(tabbarEnabled);
+        if (typeof window.__agyTabStrip.setTabBarPosition === "function") window.__agyTabStrip.setTabBarPosition(tabPos === "bottom" ? "bottom" : "top");
+        if (typeof window.__agyTabStrip.setSidebarVisible === "function") window.__agyTabStrip.setSidebarVisible(sbVisible);
+        if (typeof window.__agyTabStrip.setSidebarPosition === "function") window.__agyTabStrip.setSidebarPosition(sbPos === "right" ? "right" : "left");
+      }
       if (typeof window !== "undefined" && window.localStorage) {
         window.localStorage.setItem("csg.tabstrip.moveActiveFirstOnType", state.moveActiveSessionFirstOnType ? "1" : "0");
         window.localStorage.setItem("csg.tabstrip.position", tabPos);
         window.localStorage.setItem("csg.tabstrip.visible", tabbarEnabled ? "1" : "0");
-        window.localStorage.setItem("csg.sidebar.side", String(state.sidebarPosition || "left"));
+        window.localStorage.setItem("csg.sidebar.side", sbPos);
+        window.localStorage.setItem("csg.sidebar.visible", sbVisible ? "1" : "0");
       }
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("csg:appearance-layout-changed", {
           detail: {
             showBrowserTabBar: tabbarEnabled,
             browserTabs: tabPos,
-            sidebarPosition: state.sidebarPosition,
+            sidebarVisible: sbVisible,
+            sidebarPosition: sbPos,
             moveActiveSessionFirstOnType: state.moveActiveSessionFirstOnType,
           },
         }));
@@ -700,16 +823,55 @@ export function mountSettingsModal(rootEl, opts = {}) {
     reader.readAsDataURL(file);
   }
 
-  function applyTheme(themeId) {
-    const resolved = applyThemeToDocument(themeId);
+  function applyWallpaperToDocument(wallpaperId) {
+    if (wallpaperId !== undefined) state.wallpaper = String(wallpaperId || "none");
+    const wid = String(state.wallpaper || CSG_DEFAULT_APPEARANCE.wallpaper);
+    if (typeof document !== "undefined") {
+      document.documentElement.setAttribute("data-agy-wallpaper", wid);
+      document.documentElement.classList.toggle("agy-bg-glass", state.glass !== false);
+      document.documentElement.style.setProperty("--agy-panel-blur", state.glass !== false ? "10px" : "0px");
+    }
+    try {
+      if (typeof window !== "undefined") {
+        if (window.CSGWallpaper && typeof window.CSGWallpaper.setWallpaper === "function") {
+          window.CSGWallpaper.setWallpaper(wid);
+        }
+        window.dispatchEvent(new CustomEvent("csg:wallpaper-changed", {
+          detail: {
+            id: wid,
+            wallpaper: wid,
+            panelGlass: state.glass !== false,
+            pointerMode: state.pointer || "subtle",
+            customMediaUrl: state.bgCustomUrl || "",
+          },
+        }));
+      }
+    } catch {}
+  }
+
+  function applyTheme(themeId, themeOpts = {}) {
+    const customOpts = {
+      bgOverride: state.bgOverride || "",
+      accentOverride: state.accentOverride || "",
+      ribbonOverride: state.ribbonOverride || "",
+      glass: state.glass !== false,
+    };
+    const resolved = applyThemeToDocument(themeId, customOpts);
     state.theme = resolved ? resolved.name : themeId;
     if (resolved) {
       state.colorBg = resolved.bg;
       state.colorFg = resolved.fg;
       state.colorAccent = resolved.accent;
       state.ribbon = resolved.ribbon;
-      if (resolved.recommendedBg) {
-        state.wallpaper = resolved.recommendedBg;
+      if (themeOpts.syncRecommendedBg) {
+        if (resolved.recommendedBg) {
+          state.wallpaper = resolved.recommendedBg;
+        } else if (state.wallpaper === "tmobile-velvet") {
+          state.wallpaper = "aurora";
+        }
+      }
+      if (typeof document !== "undefined" && state.wallpaper) {
+        document.documentElement.setAttribute("data-agy-wallpaper", String(state.wallpaper));
       }
       try {
         if (typeof window !== "undefined") {
@@ -721,12 +883,285 @@ export function mountSettingsModal(rootEl, opts = {}) {
               bgColor: resolved.bg,
               ribbonColor: resolved.ribbon,
               accent: resolved.accent,
+              glass: state.glass !== false,
+              pointer: state.pointer || "subtle",
             },
           }));
+          if (themeOpts.syncRecommendedBg) {
+            window.dispatchEvent(new CustomEvent("csg:wallpaper-changed", {
+              detail: { id: state.wallpaper, wallpaper: state.wallpaper },
+            }));
+          }
         }
       } catch {}
     }
     state.snowOverChatbar = state.theme === "christmas" || state.theme === "pink" || state.theme === "darcy-pink" || state.theme === "snow";
+  }
+
+  function renderAppearancePane(pane) {
+    const canonicalTheme = resolvePreset(state.theme).name;
+    const activeTokens = resolveThemeTokens(canonicalTheme, {
+      bgOverride: state.bgOverride || "",
+      accentOverride: state.accentOverride || "",
+      ribbonOverride: state.ribbonOverride || "",
+    });
+    const activeAccent = String(state.accentOverride || activeTokens.accent || "#d6006c").toLowerCase();
+    const activeBg = String(state.bgOverride || activeTokens.bg || activeTokens.background || "#05000a").toLowerCase();
+    const activeRibbon = String(state.ribbonOverride || activeTokens.ribbon || activeAccent || "#7a003f").toLowerCase();
+    const hasAnyOverride = Boolean(state.accentOverride || state.bgOverride || state.ribbonOverride);
+
+    const tbOn = state.showBrowserTabBar !== false;
+    const tbPos = state.browserTabs === "bottom" ? "bottom" : "top";
+    const sbOn = state.sidebarVisible !== false;
+    const sbPos = state.sidebarPosition === "right" ? "right" : "left";
+    const curBadge = String(state.identityPlanBadge || "");
+    const maskOn = state.identityMaskNative !== false;
+    const curFilter = state.themeFilter || "all";
+
+    const themeCardsHtml = THEME_PRESETS.filter((preset) => {
+      if (curFilter === "light" && !preset.light && preset.name !== "custom") return false;
+      if (curFilter === "dark" && preset.light) return false;
+      return true;
+    }).map((preset) => {
+      const isSelected = canonicalTheme === preset.name;
+      const t = resolveThemeTokens(preset);
+      const swatchStyle = [
+        `--swatch-bg:${t.bg || t.background || "#141418"}`,
+        `--swatch-sidebar:${t.sidebar || t.bg || "#141418"}`,
+        `--swatch-sidebar-active:${t.sidebarActive || t.secondary || t.bg || "#141418"}`,
+        `--swatch-new-chat-bg:${t.newChatBg || t.accent || "#9333ea"}`,
+        `--swatch-new-chat-border:${t.newChatBorder || t.border || t.accent || "#9333ea"}`,
+        `--swatch-composer-bg:${t.composerBg || t.card || t.bg || "#141418"}`,
+        `--swatch-composer-border:${t.composerBorder || t.border || "rgba(128,128,140,0.35)"}`,
+        `--swatch-ssh-pill-bg:${t.sshPillBg || t.sidebarActive || "#1c1829"}`,
+        `--swatch-ssh-pill-border:${t.sshPillBorder || t.border || "transparent"}`,
+        `--swatch-card:${t.card || t.composerBg || t.bg || "#141418"}`,
+        `--swatch-border:${t.border || "rgba(128,128,140,0.28)"}`,
+        `--swatch-fg:${t.fg || (t.light ? "#141414" : "#f3f3f7")}`,
+        `--swatch-fg-muted:${t.fgMuted || t.fg || "#f3f3f7"}`,
+        `--swatch-accent:${t.accent || "#9333ea"}`,
+      ].join(";");
+      return `
+        <button type="button" class="agy-theme-card${isSelected ? " is-selected" : ""}" data-ap-theme-card="${escHtml(preset.name)}" title="${escHtml(preset.label)}" style="${swatchStyle}">
+          <div class="agy-theme-preview">
+            <div class="agy-theme-preview-rail">
+              <div class="agy-theme-preview-newchat"><span></span></div>
+              <div class="agy-theme-preview-row-active"></div>
+              <div class="agy-theme-preview-row-muted"></div>
+              <div class="agy-theme-preview-row-muted is-short"></div>
+              <div class="agy-theme-preview-ssh"></div>
+            </div>
+            <div class="agy-theme-preview-main">
+              <div class="agy-theme-preview-bubble">
+                <div class="agy-theme-preview-bar"></div>
+                <div class="agy-theme-preview-line"></div>
+              </div>
+              <div class="agy-theme-preview-composer">
+                <span class="agy-theme-preview-composer-line"></span>
+                <span class="agy-theme-preview-send"></span>
+              </div>
+            </div>
+          </div>
+          <div class="agy-theme-meta-top">
+            <span class="agy-theme-name">${escHtml(preset.label)}</span>
+            <span class="agy-theme-radio"></span>
+          </div>
+        </button>`;
+    }).join("");
+
+    const renderColorRow = (role, label, activeHex, isOverridden, swatches) => {
+      const safeHex = /^#[0-9a-f]{6}$/i.test(activeHex) ? activeHex.toLowerCase() : "#ffffff";
+      const dots = swatches.map((sw) => {
+        const hexLower = sw.hex.toLowerCase();
+        return `<button type="button" class="agy-color-swatch${safeHex === hexLower ? " is-active" : ""}" title="${escHtml(sw.name)}" aria-label="${escHtml(label)} ${escHtml(sw.name)}" data-ap-swatch-role="${role}" data-ap-swatch-hex="${hexLower}" style="background-color:${hexLower};"></button>`;
+      }).join("");
+      return `
+        <div class="agy-color-row" data-color-role="${role}">
+          <span class="agy-color-label">${escHtml(label)}</span>
+          <div class="agy-color-controls">
+            <div class="agy-color-swatches">${dots}</div>
+            <div class="agy-color-picker-wrap">
+              <span class="agy-color-swatch-btn" title="Pick ${escHtml(label.toLowerCase())} color" style="background-color:${safeHex};">
+                <input type="color" class="agy-color-native-input" aria-label="${escHtml(label)} color picker" data-ap-color-picker="${role}" value="${safeHex}" />
+              </span>
+              <input type="text" class="agy-color-hex-input" aria-label="${escHtml(label)} hex color" data-ap-color-hex="${role}" maxlength="7" spellcheck="false" value="${safeHex}" />
+            </div>
+            <button type="button" class="agy-bg-seg-btn agy-color-reset" data-ap-color-reset="${role}" style="${isOverridden ? "" : "display:none;"}">Reset</button>
+          </div>
+        </div>`;
+    };
+
+    const bgQuery = String(state.bgSearchQuery || "").trim().toLowerCase();
+    const bgCardsHtml = SETTINGS_WALLPAPERS.filter((opt) => {
+      if (!bgQuery) return true;
+      return opt.title.toLowerCase().includes(bgQuery) || opt.id.toLowerCase().includes(bgQuery);
+    }).map((opt) => {
+      const selected = String(state.wallpaper || CSG_DEFAULT_APPEARANCE.wallpaper) === opt.id;
+      const previewStyle = getBgPreviewStyle(opt, state.bgCustomUrl);
+      const label = opt.id === "custom-wallpaper" ? "Custom Wallpaper" : opt.title;
+      return `
+        <button type="button" class="agy-bg-card${selected ? " is-selected" : ""}" data-ap-bg-id="${escHtml(opt.id)}" title="${escHtml(opt.title)}">
+          <div class="agy-bg-preview" style="background:${escHtml(previewStyle)};"></div>
+          <div class="agy-bg-card-title">${escHtml(label)}</div>
+        </button>`;
+    }).join("");
+
+    const curPointer = String(state.pointer || "subtle");
+    const pointerBtnsHtml = [
+      ["off", "Off"],
+      ["subtle", "Subtle"],
+      ["normal", "Normal"],
+      ["reactive", "Reactive"],
+    ].map(([k, lbl]) => `<button type="button" class="agy-bg-seg-btn${curPointer === k ? " is-active" : ""}" data-ap-pointer="${k}">${lbl}</button>`).join("");
+
+    const festiveRowsHtml = [
+      ["festiveSnow", "Holiday Snow", ""],
+      ["festiveFrost", "Composer Frost", ""],
+      ["festiveChristmasHat", "Christmas Hat", formatRowTid("seasonal-touches-setting-row")],
+    ].map(([key, lbl, tid]) => `
+      <div class="agy-ap-sidebar-row"${tid}>
+        <span class="agy-ap-sidebar-row-label">${lbl}</span>
+        <div class="agy-bg-seg">
+          <button type="button" class="agy-bg-seg-btn${state[key] ? " is-active" : ""}" data-ap-festive-key="${key}" data-ap-festive-val="1">On</button>
+          <button type="button" class="agy-bg-seg-btn${!state[key] ? " is-active" : ""}" data-ap-festive-key="${key}" data-ap-festive-val="0">Off</button>
+        </div>
+      </div>`).join("");
+
+    const badgeBtnsHtml = [
+      ["", "Auto"],
+      ["Ultra", "Ultra"],
+      ["Pro", "Pro"],
+      ["Max", "Max"],
+    ].map(([val, lbl]) => `<button type="button" class="agy-bg-seg-btn${curBadge === val ? " is-active" : ""}" data-identity-badge-preset="${escHtml(val)}">${lbl}</button>`).join("");
+
+    return `
+      <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${escHtml(pane.title)}</div>
+      <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;margin:0 0 4px 0;">${escHtml(pane.title)}</h2>
+      <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);margin-bottom:20px;">${escHtml(pane.subtitle)}</div>
+
+      <div id="agy-appearance-panel">
+        <div class="agy-ap-sidebar-section" data-agy-appearance-sidebar="1">
+          <div class="agy-bg-title">Sidebar &amp; Tab Bar</div>
+          <div class="agy-ap-sidebar-row">
+            <span class="agy-ap-sidebar-row-label">Browser Tabs (Pinned)</span>
+            <div class="agy-ap-sidebar-controls">
+              <div class="agy-bg-seg">
+                <button type="button" class="agy-bg-seg-btn${tbOn ? " is-active" : ""}" data-ap-tb-enabled="1">On</button>
+                <button type="button" class="agy-bg-seg-btn${!tbOn ? " is-active" : ""}" data-ap-tb-enabled="0">Off</button>
+              </div>
+              <div class="agy-bg-seg">
+                <button type="button" class="agy-bg-seg-btn${tbOn && tbPos === "top" ? " is-active" : ""}" data-ap-tb-pos="top">Top</button>
+                <button type="button" class="agy-bg-seg-btn${tbOn && tbPos === "bottom" ? " is-active" : ""}" data-ap-tb-pos="bottom">Bottom</button>
+              </div>
+            </div>
+          </div>
+          <div class="agy-ap-sidebar-row">
+            <span class="agy-ap-sidebar-row-label">Sidebar</span>
+            <div class="agy-ap-sidebar-controls">
+              <div class="agy-bg-seg">
+                <button type="button" class="agy-bg-seg-btn${sbOn ? " is-active" : ""}" data-ap-sb-visible="1">On</button>
+                <button type="button" class="agy-bg-seg-btn${!sbOn ? " is-active" : ""}" data-ap-sb-visible="0">Off</button>
+              </div>
+              <div class="agy-bg-seg">
+                <button type="button" class="agy-bg-seg-btn${sbOn && sbPos === "left" ? " is-active" : ""}" data-ap-sb-pos="left">Left</button>
+                <button type="button" class="agy-bg-seg-btn${sbOn && sbPos === "right" ? " is-active" : ""}" data-ap-sb-pos="right">Right</button>
+              </div>
+            </div>
+          </div>
+          <div class="agy-ap-sidebar-hint">Browser tabs show your pinned conversations. Sidebar can be toggled and docked left or right independently.</div>
+        </div>
+
+        <div class="agy-ap-sidebar-section agy-ap-identity-section" data-agy-appearance-identity="1">
+          <div class="agy-bg-title">Profile Identity</div>
+          <div class="agy-ap-identity-row">
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;" data-identity-file="1" />
+            <button type="button" class="agy-ap-identity-avatar-btn" title="Click or drop an image to update profile picture" aria-label="Change profile picture" data-identity-avatar-btn="1">
+              <img src="${escHtml(state.identityAvatarUrl || FALLBACK_AVATAR_URL)}" alt="Profile avatar" class="agy-ap-identity-avatar" width="52" height="52" />
+              <span class="agy-ap-identity-avatar-overlay">Edit</span>
+            </button>
+            <div class="agy-ap-identity-fields">
+              <div class="agy-ap-identity-name-row">
+                <input type="text" class="agy-ap-identity-input" maxLength="80" placeholder="Display Name" value="${escHtml(state.identityDisplayName)}" aria-label="Profile display name" data-identity-name="1" />
+                <button type="button" class="agy-bg-seg-btn is-active" data-identity-save="1">Save</button>
+                ${state.identityHasCustomAvatar ? `<button type="button" class="agy-bg-seg-btn" data-identity-clear-pfp="1">Clear PFP</button>` : ""}
+                <button type="button" class="agy-bg-seg-btn" data-identity-reset="1">Reset</button>
+              </div>
+              <div class="agy-ap-sidebar-row">
+                <span class="agy-ap-sidebar-row-label">Plan Badge</span>
+                <div class="agy-ap-sidebar-controls">
+                  <div class="agy-bg-seg">${badgeBtnsHtml}</div>
+                  <input type="text" class="agy-ap-identity-input agy-ap-identity-badge-input" maxLength="24" placeholder="Auto" value="${escHtml(state.identityPlanBadge)}" aria-label="Profile plan badge" data-identity-badge="1" />
+                </div>
+              </div>
+              <div class="agy-ap-sidebar-row">
+                <span class="agy-ap-sidebar-row-label">Mask Native Identity</span>
+                <div class="agy-bg-seg">
+                  <button type="button" class="agy-bg-seg-btn${maskOn ? " is-active" : ""}" data-identity-mask-val="1">On</button>
+                  <button type="button" class="agy-bg-seg-btn${!maskOn ? " is-active" : ""}" data-identity-mask-val="0">Off</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="agy-ap-sidebar-section agy-ap-festive-section" data-agy-appearance-festive="1">
+          <div class="agy-bg-title">Festive Effects</div>
+          ${festiveRowsHtml}
+        </div>
+
+        <div class="agy-ap-head">
+          <div class="agy-bg-title">Theme</div>
+          <div style="display:inline-flex;align-items:center;gap:8px;">
+            <button type="button" class="agy-bg-seg-btn" data-ap-theme-default="1" title="Reset to default T-Mobile Card + T-Mobile Velvet theme">Default</button>
+            <div class="agy-bg-seg">
+              <button type="button" class="agy-bg-seg-btn${curFilter === "all" ? " is-active" : ""}" data-ap-theme-filter="all">All</button>
+              <button type="button" class="agy-bg-seg-btn${curFilter === "light" ? " is-active" : ""}" data-ap-theme-filter="light">Light</button>
+              <button type="button" class="agy-bg-seg-btn${curFilter === "dark" ? " is-active" : ""}" data-ap-theme-filter="dark">Dark</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="agy-theme-grid">${themeCardsHtml}</div>
+
+        <div class="agy-colors-section">
+          <div class="agy-colors-head">
+            <span class="agy-colors-title">Colors</span>
+            ${hasAnyOverride ? `<button type="button" class="agy-bg-seg-btn agy-color-reset" data-ap-color-reset-all="1">Reset all</button>` : ""}
+          </div>
+          ${renderColorRow("accent", "Accent", activeAccent, Boolean(state.accentOverride), ACCENT_SWATCHES)}
+          ${renderColorRow("bg", "Background", activeBg, Boolean(state.bgOverride), BG_SWATCHES)}
+          ${renderColorRow("ribbon", "Ribbon / Shader", activeRibbon, Boolean(state.ribbonOverride), RIBBON_SWATCHES)}
+        </div>
+
+        <div class="agy-ap-head agy-ap-head-bg">
+          <div class="agy-bg-title-wrap">
+            <div class="agy-bg-title">Background</div>
+          </div>
+          <div class="agy-bg-inline">
+            <input type="file" accept="image/*,video/*" style="display:none;" data-ap-bg-file="1" />
+            <button type="button" class="agy-bg-seg-btn is-active" data-ap-bg-upload="1">Upload</button>
+            <label class="agy-bg-check">
+              <input type="checkbox" data-ap-glass="1" ${state.glass !== false ? "checked" : ""} />
+              Glass
+            </label>
+            <button type="button" class="agy-bg-seg-btn" data-ap-bg-clear="1" style="${state.wallpaper === "none" ? "display:none;" : ""}">Reset</button>
+          </div>
+        </div>
+
+        <div class="agy-bg-row agy-bg-pointer-row">
+          <span class="agy-bg-pointer-label">Pointer</span>
+          <div class="agy-bg-seg">${pointerBtnsHtml}</div>
+        </div>
+
+        <div class="agy-ap-inputs">
+          <input type="text" class="agy-bg-input" placeholder="Wallpaper image/GIF/video URL..." value="${escHtml(state.bgCustomUrl && !state.bgCustomUrl.startsWith("data:") ? state.bgCustomUrl : "")}" data-ap-bg-url="1" />
+          <input type="search" class="agy-bg-input" placeholder="Search ${SETTINGS_WALLPAPERS.length} shaders..." value="${escHtml(state.bgSearchQuery)}" data-ap-bg-search="1" />
+        </div>
+
+        <div class="agy-bg-grid agy-bg-grid-compact" data-ap-bg-grid="1">${bgCardsHtml}</div>
+      </div>
+      <div aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">${escHtml(pane.title)} settings loaded</div>
+    `;
   }
 
   function renderUsagePane(pane) {
@@ -1591,6 +2026,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
   }
 
   function renderPaneContent(pane) {
+    if (pane.slug === "appearance") {
+      return renderAppearancePane(pane);
+    }
     if (pane.slug === "usage") {
       return renderUsagePane(pane);
     }
@@ -1942,9 +2380,21 @@ export function mountSettingsModal(rootEl, opts = {}) {
       </section>
     `;
     const existingSplit = rootEl.querySelector("#csg-settings-split");
+    const prevScroller = rootEl.querySelector("#csg-settings-content");
+    const prevScrollTop = prevScroller ? prevScroller.scrollTop : 0;
+    const prevThemeGrid = rootEl.querySelector(".agy-theme-grid");
+    const prevThemeGridLeft = prevThemeGrid ? prevThemeGrid.scrollLeft : 0;
+    const prevBgGrid = rootEl.querySelector("[data-ap-bg-grid]");
+    const prevBgGridTop = prevBgGrid ? prevBgGrid.scrollTop : 0;
     let freshlyMounted = false;
     if (existingSplit && rootEl.querySelector("#csg-settings-dialog")) {
       existingSplit.innerHTML = splitHtml;
+      const nextScroller = rootEl.querySelector("#csg-settings-content");
+      if (nextScroller && prevScrollTop > 0) nextScroller.scrollTop = prevScrollTop;
+      const nextThemeGrid = rootEl.querySelector(".agy-theme-grid");
+      if (nextThemeGrid && prevThemeGridLeft > 0) nextThemeGrid.scrollLeft = prevThemeGridLeft;
+      const nextBgGrid = rootEl.querySelector("[data-ap-bg-grid]");
+      if (nextBgGrid && prevBgGridTop > 0) nextBgGrid.scrollTop = prevBgGridTop;
     } else {
       freshlyMounted = true;
       if (typeof document !== "undefined" && document.activeElement && !rootEl.contains(document.activeElement)) {
@@ -2165,6 +2615,268 @@ export function mountSettingsModal(rootEl, opts = {}) {
         render();
       });
     }
+    rootEl.querySelectorAll("[data-identity-mask-val]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.identityMaskNative = btn.dataset.identityMaskVal === "1";
+        persistIdentityToDocument();
+        render();
+      });
+    });
+    rootEl.querySelectorAll("[data-identity-badge-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.identityPlanBadge = btn.dataset.identityBadgePreset || "";
+        persistIdentityToDocument();
+        render();
+      });
+    });
+
+    /* Appearance panel 1:1 controls */
+    rootEl.querySelectorAll("[data-ap-tb-enabled]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.showBrowserTabBar = btn.dataset.apTbEnabled === "1";
+        applyLayoutPrefsToDocument();
+        emit(SETTINGS_EVENT_IDS.DARK_PRESET, String(state.showBrowserTabBar));
+        render();
+      });
+    });
+    rootEl.querySelectorAll("[data-ap-tb-pos]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.showBrowserTabBar = true;
+        state.browserTabs = btn.dataset.apTbPos === "bottom" ? "bottom" : "top";
+        applyLayoutPrefsToDocument();
+        emit(SETTINGS_EVENT_IDS.DARK_PRESET, state.browserTabs);
+        render();
+      });
+    });
+    rootEl.querySelectorAll("[data-ap-sb-visible]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.sidebarVisible = btn.dataset.apSbVisible === "1";
+        applyLayoutPrefsToDocument();
+        emit(SETTINGS_EVENT_IDS.DARK_PRESET, String(state.sidebarVisible));
+        render();
+      });
+    });
+    rootEl.querySelectorAll("[data-ap-sb-pos]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.sidebarVisible = true;
+        state.sidebarPosition = btn.dataset.apSbPos === "right" ? "right" : "left";
+        applyLayoutPrefsToDocument();
+        emit(SETTINGS_EVENT_IDS.DARK_PRESET, state.sidebarPosition);
+        render();
+      });
+    });
+    rootEl.querySelectorAll("[data-ap-festive-key]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.apFestiveKey;
+        state[key] = btn.dataset.apFestiveVal === "1";
+        applyFestiveEffectsToDocument();
+        emit(SETTINGS_EVENT_IDS.SNOW_TOGGLE, `${key}:${state[key]}`);
+        render();
+      });
+    });
+    rootEl.querySelectorAll("[data-ap-theme-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.themeFilter = btn.dataset.apThemeFilter || "all";
+        render();
+      });
+    });
+    const apDefaultBtn = rootEl.querySelector("[data-ap-theme-default]");
+    if (apDefaultBtn) {
+      apDefaultBtn.addEventListener("click", () => {
+        state.accentOverride = "";
+        state.bgOverride = "";
+        state.ribbonOverride = "";
+        state.glass = CSG_DEFAULT_APPEARANCE.glass;
+        state.pointer = CSG_DEFAULT_APPEARANCE.pointer;
+        state.wallpaper = CSG_DEFAULT_APPEARANCE.wallpaper;
+        applyTheme(CSG_DEFAULT_APPEARANCE.theme, { syncRecommendedBg: true });
+        applyWallpaperToDocument(CSG_DEFAULT_APPEARANCE.wallpaper);
+        emit(SETTINGS_EVENT_IDS.DARK_PRESET, CSG_DEFAULT_APPEARANCE.theme);
+        render();
+      });
+    }
+    rootEl.querySelectorAll("[data-ap-theme-card]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const name = btn.dataset.apThemeCard;
+        state.accentOverride = "";
+        state.bgOverride = "";
+        state.ribbonOverride = "";
+        applyTheme(name, { syncRecommendedBg: true });
+        emit(SETTINGS_EVENT_IDS.DARK_PRESET, name);
+        render();
+      });
+    });
+    const applyColorOverride = (role, hex) => {
+      const clean = normalizeHexInput(hex);
+      if (!clean) return;
+      if (role === "accent") state.accentOverride = clean;
+      else if (role === "bg") state.bgOverride = clean;
+      else if (role === "ribbon") state.ribbonOverride = clean;
+      applyTheme(state.theme);
+      emit(SETTINGS_EVENT_IDS.COLOR_ACCENT, `${role}:${clean}`);
+    };
+    const apColorResetAll = rootEl.querySelector("[data-ap-color-reset-all]");
+    if (apColorResetAll) {
+      apColorResetAll.addEventListener("click", () => {
+        state.accentOverride = "";
+        state.bgOverride = "";
+        state.ribbonOverride = "";
+        applyTheme(state.theme);
+        emit(SETTINGS_EVENT_IDS.COLOR_ACCENT, "reset-all");
+        render();
+      });
+    }
+    rootEl.querySelectorAll("[data-ap-swatch-role]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyColorOverride(btn.dataset.apSwatchRole, btn.dataset.apSwatchHex);
+        render();
+      });
+    });
+    rootEl.querySelectorAll("[data-ap-color-picker]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const role = inp.dataset.apColorPicker;
+        const clean = inp.value.toLowerCase();
+        applyColorOverride(role, clean);
+        const row = inp.closest(".agy-color-row");
+        if (row) {
+          const sw = row.querySelector(".agy-color-swatch-btn");
+          if (sw) sw.style.backgroundColor = clean;
+          const hexInp = row.querySelector(`[data-ap-color-hex="${role}"]`);
+          if (hexInp && document.activeElement !== hexInp) hexInp.value = clean;
+          row.querySelectorAll(".agy-color-swatch").forEach((d) => {
+            d.classList.toggle("is-active", d.dataset.apSwatchHex === clean);
+          });
+          const rst = row.querySelector(`[data-ap-color-reset="${role}"]`);
+          if (rst) rst.style.display = "";
+        }
+      });
+    });
+    rootEl.querySelectorAll("[data-ap-color-hex]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const role = inp.dataset.apColorHex;
+        const clean = normalizeHexInput(inp.value);
+        if (!clean) return;
+        applyColorOverride(role, clean);
+        const row = inp.closest(".agy-color-row");
+        if (row) {
+          const sw = row.querySelector(".agy-color-swatch-btn");
+          if (sw) sw.style.backgroundColor = clean;
+          const pick = row.querySelector(`[data-ap-color-picker="${role}"]`);
+          if (pick) pick.value = clean;
+          row.querySelectorAll(".agy-color-swatch").forEach((d) => {
+            d.classList.toggle("is-active", d.dataset.apSwatchHex === clean);
+          });
+          const rst = row.querySelector(`[data-ap-color-reset="${role}"]`);
+          if (rst) rst.style.display = "";
+        }
+      });
+      inp.addEventListener("blur", () => {
+        const clean = normalizeHexInput(inp.value);
+        if (clean) inp.value = clean;
+      });
+    });
+    rootEl.querySelectorAll("[data-ap-color-reset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const role = btn.dataset.apColorReset;
+        if (role === "accent") state.accentOverride = "";
+        else if (role === "bg") state.bgOverride = "";
+        else if (role === "ribbon") state.ribbonOverride = "";
+        applyTheme(state.theme);
+        emit(SETTINGS_EVENT_IDS.COLOR_ACCENT, `${role}:reset`);
+        render();
+      });
+    });
+    const apBgFile = rootEl.querySelector("[data-ap-bg-file]");
+    const apBgUpload = rootEl.querySelector("[data-ap-bg-upload]");
+    if (apBgUpload && apBgFile) {
+      apBgUpload.addEventListener("click", () => apBgFile.click());
+      apBgFile.addEventListener("change", () => {
+        const file = apBgFile.files && apBgFile.files[0];
+        if (!file) return;
+        if (String(file.type || "").startsWith("video/")) {
+          state.bgCustomUrl = URL.createObjectURL(file);
+          applyWallpaperToDocument("custom-wallpaper");
+          emit(SETTINGS_EVENT_IDS.DARK_PRESET, "custom-wallpaper");
+          render();
+        } else {
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === "string") {
+              state.bgCustomUrl = reader.result;
+              applyWallpaperToDocument("custom-wallpaper");
+              emit(SETTINGS_EVENT_IDS.DARK_PRESET, "custom-wallpaper");
+              render();
+            }
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+    }
+    const apGlass = rootEl.querySelector("[data-ap-glass]");
+    if (apGlass) {
+      apGlass.addEventListener("change", () => {
+        state.glass = Boolean(apGlass.checked);
+        applyTheme(state.theme);
+        applyWallpaperToDocument(state.wallpaper);
+        emit(SETTINGS_EVENT_IDS.DARK_PRESET, `glass:${state.glass}`);
+      });
+    }
+    const apBgClear = rootEl.querySelector("[data-ap-bg-clear]");
+    if (apBgClear) {
+      apBgClear.addEventListener("click", () => {
+        state.bgCustomUrl = "";
+        applyWallpaperToDocument("none");
+        emit(SETTINGS_EVENT_IDS.DARK_PRESET, "none");
+        render();
+      });
+    }
+    rootEl.querySelectorAll("[data-ap-pointer]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.pointer = btn.dataset.apPointer || "subtle";
+        applyWallpaperToDocument(state.wallpaper);
+        emit(SETTINGS_EVENT_IDS.DARK_PRESET, `pointer:${state.pointer}`);
+        render();
+      });
+    });
+    const apBgUrl = rootEl.querySelector("[data-ap-bg-url]");
+    if (apBgUrl) {
+      apBgUrl.addEventListener("change", () => {
+        const val = apBgUrl.value.trim();
+        if (!val) return;
+        state.bgCustomUrl = val;
+        applyWallpaperToDocument("custom-wallpaper");
+        emit(SETTINGS_EVENT_IDS.DARK_PRESET, "custom-wallpaper");
+        render();
+      });
+    }
+    const apBgSearch = rootEl.querySelector("[data-ap-bg-search]");
+    if (apBgSearch) {
+      apBgSearch.addEventListener("input", () => {
+        state.bgSearchQuery = apBgSearch.value;
+        const pos = apBgSearch.selectionStart;
+        render();
+        const nextInp = rootEl.querySelector("[data-ap-bg-search]");
+        if (nextInp) {
+          nextInp.focus();
+          if (typeof pos === "number") nextInp.setSelectionRange(pos, pos);
+        }
+      });
+    }
+    rootEl.querySelectorAll("[data-ap-bg-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const wid = btn.dataset.apBgId || "none";
+        applyWallpaperToDocument(wid);
+        emit(SETTINGS_EVENT_IDS.DARK_PRESET, wid);
+        const gridEl = rootEl.querySelector("[data-ap-bg-grid]");
+        if (gridEl) {
+          gridEl.querySelectorAll(".agy-bg-card").forEach((c) => {
+            c.classList.toggle("is-selected", c.dataset.apBgId === wid);
+          });
+        }
+        const clr = rootEl.querySelector("[data-ap-bg-clear]");
+        if (clr) clr.style.display = wid === "none" ? "none" : "";
+      });
+    });
 
     rootEl.querySelectorAll("[data-select-key]").forEach((sel) => {
       sel.addEventListener("change", () => {
@@ -2523,37 +3235,36 @@ export function mountSettingsModal(rootEl, opts = {}) {
     document.addEventListener("keydown", onKeyDown);
   }
 
+  const openModal = (tabSlug) => {
+    if (tabSlug) {
+      const normalized = tabSlug === "account" ? "accounts" : String(tabSlug);
+      const found = SETTINGS_PANES.find((p) => p.slug === normalized);
+      if (found) state.activeTab = found.slug;
+    }
+    state.open = true;
+    render();
+  };
+
   let onOpenSettings = null;
   if (typeof window !== "undefined") {
     onOpenSettings = (ev) => {
       const targetTab = (ev && ev.detail && (ev.detail.tab || ev.detail.pane)) || "";
-      if (targetTab) {
-        const normalized = targetTab === "account" ? "accounts" : String(targetTab);
-        const found = SETTINGS_PANES.find((p) => p.slug === normalized);
-        if (found) {
-          state.activeTab = found.slug;
-          state.open = true;
-          render();
-        }
-      }
+      openModal(targetTab || null);
     };
     window.addEventListener("csg:open-settings", onOpenSettings);
+    window.addEventListener("csg:accounts:open-settings", onOpenSettings);
   }
 
-  if (typeof document === "undefined" || document.documentElement.dataset.agyTheme !== state.theme) {
-    applyTheme(state.theme);
-  }
+  applyTheme(state.theme);
   applyLayoutPrefsToDocument();
   applyFestiveEffectsToDocument();
   render();
   fetchLiveProjects();
 
-  return {
+  const api = {
     getState: () => ({ ...state }),
     setTab: (slug) => {
-      const normalized = slug === "account" ? "accounts" : String(slug || "general");
-      state.activeTab = normalized;
-      render();
+      openModal(slug || "general");
     },
     setTheme: (themeId) => {
       applyTheme(themeId);
@@ -2563,9 +3274,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
       state.usage = typeof usageJson === "string" ? JSON.parse(usageJson) : usageJson;
       render();
     },
-    open: () => {
-      state.open = true;
-      render();
+    open: (tabSlug) => {
+      openModal(tabSlug || null);
     },
     close: () => {
       closeModal();
@@ -2576,8 +3286,16 @@ export function mountSettingsModal(rootEl, opts = {}) {
       }
       if (typeof window !== "undefined" && onOpenSettings) {
         window.removeEventListener("csg:open-settings", onOpenSettings);
+        window.removeEventListener("csg:accounts:open-settings", onOpenSettings);
+      }
+      if (typeof window !== "undefined" && window.__csgSettingsCtrl === api) {
+        window.__csgSettingsCtrl = null;
       }
       rootEl.innerHTML = "";
     },
   };
+  if (typeof window !== "undefined") {
+    window.__csgSettingsCtrl = api;
+  }
+  return api;
 }
