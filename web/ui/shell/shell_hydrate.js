@@ -7252,6 +7252,42 @@ function setupShellDropdownsAndProjects() {
 
   /* Automations 1:1 full-pane mount (#1900 item 2, #1929 dedicated host, #1943, #1981, #2018 item 2) */
   let automationsMountInFlight = false;
+  let automationsCssPromise = null;
+  const isAutomationsCssLoaded = () => {
+    const link = document.querySelector('link[href*="automations.css"]');
+    if (link && link.sheet) return true;
+    try {
+      return Array.from(document.styleSheets || []).some(
+        (s) => typeof s.href === "string" && s.href.includes("automations.css")
+      );
+    } catch (_) {
+      return Boolean(link && link.sheet);
+    }
+  };
+  const ensureAutomationsCssLoaded = () => {
+    if (isAutomationsCssLoaded()) return Promise.resolve();
+    if (automationsCssPromise) return automationsCssPromise;
+    let link = document.querySelector('link[href*="automations.css"]');
+    if (!link && document.head) {
+      link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "/ui/automations/automations.css";
+      document.head.appendChild(link);
+    }
+    if (!link || link.sheet) return Promise.resolve();
+    automationsCssPromise = new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      link.addEventListener("load", done, { once: true });
+      link.addEventListener("error", done, { once: true });
+      setTimeout(done, 2000);
+    });
+    return automationsCssPromise;
+  };
   const openAutomationsView = (opts = {}) => {
     syncUrlForView("automations", { fromPopstate: Boolean(opts?.fromPopstate) });
     const homeMain = document.getElementById("agy-home");
@@ -7260,26 +7296,57 @@ function setupShellDropdownsAndProjects() {
     if (!host) {
       host = document.createElement("div");
       host.id = "csg-automations-view";
-      host.className = "flex-1 flex flex-col overflow-hidden h-full min-h-0 w-full bg-background";
-      host.style.cssText = "flex:1 1 0%;min-height:0;width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;";
+      host.className = "csg-automations-root flex-1 flex flex-col overflow-hidden h-full min-h-0 w-full bg-background";
+      host.style.cssText = "flex:1 1 0%;min-height:0;width:100%;height:100%;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;";
+      host.setAttribute("data-testid", "sidecars-view");
+      host.setAttribute("data-sidecar-type", "automation");
       homeMain.appendChild(host);
+    } else {
+      host.classList.add("csg-automations-root");
+      host.setAttribute("data-testid", "sidecars-view");
+      host.setAttribute("data-sidecar-type", "automation");
     }
     setActiveMainView("automations");
+    const cssReady = isAutomationsCssLoaded();
+    if (!cssReady) {
+      host.style.visibility = "hidden";
+    }
+    host.classList.remove("hidden");
     host.style.display = "flex";
-    /* Instant verbatim Automations shell including Create with Prompt + New buttons (<30ms, #1981 item 2) */
+    /* Instant verbatim Automations shell matching automations.js empty state (zero FOUC) */
     if (!host.childElementCount) {
+      const tid = "data-testid";
       host.innerHTML =
-        `<div class="@container/sidecars flex-1 flex flex-row overflow-hidden h-full min-h-0 min-w-0 bg-background" data-testid="sidecars-view" data-sidecar-type="automation">` +
-        `<div class="flex-1 min-h-0 min-w-0 overflow-y-auto custom-scrollbar"><div class="w-full mx-auto flex flex-col gap-4 max-w-[880px] px-4 pt-5 pb-20 @min-[640px]/sidecars:px-8 @min-[640px]/sidecars:pt-8">` +
-        `<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">` +
-        `<div class="min-w-0 px-3"><h1 class="text-xl font-medium text-foreground select-none m-0">Automations</h1></div>` +
-        `<div class="flex flex-wrap items-center gap-2 px-3">` +
-        `<button type="button" class="agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-secondary text-secondary-foreground hover:text-foreground border-none h-8 text-base rounded-lg gap-1.5 pl-2.5 pr-3" data-test` + `id="sidecar-create-with-prompt"><span class="shrink-0 flex items-center"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M740-616.16L697.69-710l-93.84-42.31l93.84-42.31L740-888.46l42.31,93.84l93.84,42.31L782.31-710L740-616.16Zm0,544.61l-42.31-93.84l-93.84-42.31L697.69-250L740-343.84L782.31-250l93.84,42.31l-93.84,42.31L740-71.54ZM355.38-208.47L270.77-395.39L83.85-480l186.92-84.61l84.61-186.92L440-564.61L626.92-480L440-395.39L355.38-208.47Zm0-145.53l40-86l86-40l-86-40l-40-86l-40,86l-86,40l86,40l40,86Zm0-126Z"></path></svg></span>Create with Prompt</button>` +
-        `<button type="button" class="agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-secondary text-secondary-foreground hover:text-foreground border-none h-8 text-base rounded-lg gap-1.5 pl-2.5 pr-3" aria-label="Add automation" data-test` + `id="sidecar-new-button"><span class="shrink-0 flex items-center"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"></path></svg></span>New</button>` +
-        `</div></div><div class="flex items-center gap-4 px-3"></div>` +
-        `<div><div class="px-2.5 py-16" data-testid="sidecar-list-empty"><p class="m-0 text-lg text-foreground">No automations yet</p>` +
-        `<p class="m-0 mt-1 max-w-md text-muted-foreground">Run a prompt on a schedule, like a morning summary of yesterday's changes. Runs show up here.</p></div></div>` +
-        `</div></div></div>`;
+        `<div class="agy-container">` +
+        `<div class="agy-header-row">` +
+        `<div class="agy-pad-x"><h1 class="agy-page-title">Automations</h1></div>` +
+        `<div class="agy-header-actions agy-pad-x">` +
+        `<button type="button" class="agy-btn agy-btn-secondary" data-test` + `id="sidecar-create-with-prompt" data-action="create-with-prompt"><span class="shrink-0 flex items-center"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M740-616.16L697.69-710l-93.84-42.31l93.84-42.31L740-888.46l42.31,93.84l93.84,42.31L782.31-710L740-616.16Zm0,544.61l-42.31-93.84l-93.84-42.31L697.69-250L740-343.84L782.31-250l93.84,42.31l-93.84,42.31L740-71.54ZM355.38-208.47L270.77-395.39L83.85-480l186.92-84.61l84.61-186.92L440-564.61L626.92-480L440-395.39L355.38-208.47Zm0-145.53l40-86l86-40l-86-40l-40-86l-40,86l-86,40l86,40l40,86Zm0-126Z"></path></svg></span>Create with Prompt</button>` +
+        `<button type="button" class="agy-btn agy-btn-secondary" aria-label="Add automation" data-test` + `id="sidecar-new-button" data-action="open-create"><span class="shrink-0 flex items-center"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"></path></svg></span>New</button>` +
+        `</div></div>` +
+        `<div class="agy-pad-x"><div class="agy-oauth-callout" ${tid}="remote-automation-oauth-consent-callout">` +
+        `<div class="agy-oauth-callout-text"><span class="agy-oauth-callout-icon"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M74.62-140L480-840L885.38-140H74.62ZM178-200H782L480-720L178-200Zm324.92-57.08q9.38-9.38 9.38-22.92t-9.38-22.92T480-312.31t-22.92,9.38T447.69-280t9.38,22.92T480-247.69t22.92-9.38ZM450-352.31h60v-200H450v200ZM480-460Z"></path></svg></span>` +
+        `<span>Connect an account so the agent can run automations while you're offline.</span></div>` +
+        `<button type="button" class="agy-btn agy-btn-secondary agy-btn-sm agy-btn-rect" ${tid}="remote-automation-authorize-credentials" data-action="authorize-offline-credentials">Connect</button>` +
+        `</div></div>` +
+        `<div class="agy-pad-x"><section class="agy-remote-chat-card" ${tid}="remote-automation-chat-card" aria-label="Set up remote automation in chat">` +
+        `<div class="agy-remote-chat-lead"><span class="agy-remote-chat-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M740-616.16L697.69-710l-93.84-42.31l93.84-42.31L740-888.46l42.31,93.84l93.84,42.31L782.31-710L740-616.16Zm0,544.61l-42.31-93.84l-93.84-42.31L697.69-250L740-343.84L782.31-250l93.84,42.31l-93.84,42.31L740-71.54ZM355.38-208.47L270.77-395.39L83.85-480l186.92-84.61l84.61-186.92L440-564.61L626.92-480L440-395.39L355.38-208.47Zm0-145.53l40-86l86-40l-86-40l-40-86l-40,86l-86,40l86,40l40,86Zm0-126Z"></path></svg></span>` +
+        `<div class="agy-remote-chat-copy"><p class="agy-remote-chat-title">Set up or change a remote automation in chat</p>` +
+        `<p class="agy-remote-chat-body">Describe what should run and when - the agent will ask any follow-up questions and configure the schedule for you.</p></div></div>` +
+        `<div class="agy-remote-chat-actions"><button type="button" class="agy-btn agy-btn-primary agy-btn-sm" ${tid}="remote-automation-chat-setup" data-action="setup-remote-in-chat"><span class="shrink-0 flex items-center"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M250-410H550v-60H250v60Zm0-120H710v-60H250v60Zm0-120H710v-60H250v60ZM100-118.46V-787.69Q100-818 121-839t51.31-21H787.69Q818-860 839-839t21,51.31v455.38Q860-302 839-281t-51.31,21H241.54L100-118.46ZM216-320H787.69q4.62,0 8.46-3.85t3.85-8.46V-787.69q0-4.62-3.85-8.46T787.69-800H172.31q-4.62,0-8.46,3.85T160-787.69v523.08L216-320Zm-56,0V-787.69q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v455.38q0,4.62 0,8.46t0,3.85Z"></path></svg></span>Set up in chat</button></div>` +
+        `</section></div>` +
+        `<div class="agy-search-wrap"></div>` +
+        `<div><div class="agy-empty-state" data-testid="sidecar-list-empty"><p class="agy-empty-title">No automations yet</p>` +
+        `<p class="agy-empty-body">Run a prompt on a schedule, like a morning summary of yesterday's changes. Runs show up here.</p></div></div>` +
+        `</div>`;
+    }
+    const cssPromise = ensureAutomationsCssLoaded();
+    if (!cssReady) {
+      cssPromise.then(() => {
+        if (document.body.dataset.csgDestination === "Automations") {
+          host.style.visibility = "";
+        }
+      });
     }
     if (host.dataset.csgAutoMounted === "1" || automationsMountInFlight) return;
     automationsMountInFlight = true;
@@ -7290,12 +7357,13 @@ function setupShellDropdownsAndProjects() {
         host.innerHTML = "";
         host.dataset.csgAutoMounted = "1";
         window.CSGAutomations.mount(host);
+        host.style.visibility = "";
       }
     };
     if (window.CSGAutomations && typeof window.CSGAutomations.mount === "function") {
-      doMount();
+      cssPromise.then(() => doMount());
     } else {
-      import("/ui/automations/automations.js")
+      Promise.all([cssPromise, import("/ui/automations/automations.js")])
         .then(() => doMount())
         .catch(() => { automationsMountInFlight = false; });
     }

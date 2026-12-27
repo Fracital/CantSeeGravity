@@ -25,3 +25,20 @@ Entries are append-only, plain ASCII, and short. Record one entry per distinct m
 - Root cause: Killed `feat-sbs-gaps` before checking patch apply success, committed without auditing `git diff --cached --stat` against the commit message, and relied on `curl` instead of real Chrome checks for live UI claims.
 - Fix or rule: Re-implement `/automations` Connect banner/Set up in chat card and Overview Goals section in a dedicated builder, and verify every live UI fix in headless Chrome before claiming it fixed.
 - Prevention: Verify `git diff --cached --stat` matches every item in the commit message before committing, never kill a builder until its patch is cleanly applied and verified, and verify live fixes in headless Chrome before claiming them fixed.
+
+## 2026-12-27: feat-auto-fouc exceeded maxElapsedMs (923s vs 900s)
+
+- What went wrong: `feat-auto-fouc` ran `923000ms` against `maxElapsedMs=900000ms` with 0 board posts before `#7883` (`policer` cut `#7882`) while re-running `verify_cjs_identity.mjs` a third time.
+- Symptom: Delayed Wave 140 merge past the 15-minute ceiling, triggering a policer cut flag.
+- Root cause: Worker spent multiple full `make wasm`/`verify_cjs_identity.mjs` cycles instead of running a single final verification pass before posting `[done]`.
+- Fix or rule: Salvaged and applied the verified 5-file patch cleanly (`152 insertions, 37 deletions`), then killed `feat-auto-fouc`.
+- Prevention: For small CSS/HTML fixes, brief workers to run `verify_cjs_identity.mjs` once after editing and post `[done]` immediately instead of re-running full audits in a loop.
+
+
+## 2026-12-27: feat-auto-fouc exceeded maxElapsedMs (923s vs 900s)
+
+- What went wrong: `feat-auto-fouc` (briefed at #7868 for `[P1 #17]` `/automations` pre-mount FOUC) exceeded `maxElapsedMs=900000` without finishing or posting a board report.
+- Symptom: elapsed=923000ms (15m23s from 17:17:26 to 17:32:49) vs threshold 900000ms (15m), 0 board posts even after coordinator status check #7880; ran `verify_cjs_identity.mjs` a 3rd time (pid 2621211).
+- Root cause: Builder repeatedly re-ran full `make wasm && make lint && verify_cjs_identity.mjs` cycles instead of posting its diff and finishing once verified.
+- Fix or rule: Posted `[POLICER CUT] @coordinator kill feat-auto-fouc` (#7882) with worktree path for salvage before kill.
+- Prevention: Replacement briefs must state to run the verification command once, post exact diff/results immediately on pass, and avoid redundant full rebuild/identity loops.

@@ -1599,33 +1599,76 @@ document.addEventListener("keydown", (ev) => {
   }
 });
 
+function isStylesheetLoaded() {
+  if (typeof document === "undefined") return true;
+  const link = document.querySelector('link[href*="automations.css"]');
+  if (link && link.sheet) return true;
+  try {
+    return Array.from(document.styleSheets || []).some(
+      s => typeof s.href === "string" && s.href.includes("automations.css")
+    );
+  } catch (_) {
+    return Boolean(link && link.sheet);
+  }
+}
+
+let stylesheetLoadPromise = null;
 function ensureStylesheetLoaded() {
-  if (typeof document === "undefined" || !document.head) return;
-  if (document.querySelector('link[href*="automations.css"]')) return;
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = "/ui/automations/automations.css";
-  document.head.appendChild(link);
+  if (typeof document === "undefined" || !document.head) return Promise.resolve();
+  if (isStylesheetLoaded()) return Promise.resolve();
+  if (stylesheetLoadPromise) return stylesheetLoadPromise;
+  let link = document.querySelector('link[href*="automations.css"]');
+  if (!link) {
+    link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/ui/automations/automations.css";
+    document.head.appendChild(link);
+  }
+  if (link.sheet) return Promise.resolve();
+  stylesheetLoadPromise = new Promise((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    link.addEventListener("load", done, { once: true });
+    link.addEventListener("error", done, { once: true });
+    setTimeout(done, 2000);
+  });
+  return stylesheetLoadPromise;
 }
 
 /* Host / Orchestrator integration hook */
 window.CSGAutomations = {
   actions: CSG_ACTIONS,
+  ensureStylesheetLoaded,
   mount: (el) => {
     mountContainer = el || null;
-    if (mountContainer) {
-      ensureStylesheetLoaded();
-      mountContainer.classList.add("csg-automations-root");
-      mountContainer.innerHTML = "";
-      mountContainer.setAttribute("data-testid", "sidecars-view");
-      mountContainer.setAttribute("data-sidecar-type", "automation");
-      /* Match live_rip/automations.html empty state until live /api/automations responds */
-      state.automations = [];
-      state.viewMode = "empty";
+    const finishMount = () => {
+      if (mountContainer) {
+        mountContainer.classList.add("csg-automations-root");
+        mountContainer.innerHTML = "";
+        mountContainer.setAttribute("data-testid", "sidecars-view");
+        mountContainer.setAttribute("data-sidecar-type", "automation");
+        /* Match live_rip/automations.html empty state until live /api/automations responds */
+        state.automations = [];
+        state.viewMode = "empty";
+      }
+      render();
+      if (mountContainer && mountContainer.style.visibility === "hidden") {
+        mountContainer.style.visibility = "";
+      }
+      fetchLiveGoals();
+      fetchLiveSchedules();
+    };
+    if (mountContainer && !isStylesheetLoaded()) {
+      mountContainer.style.visibility = "hidden";
+      ensureStylesheetLoaded().then(finishMount);
+      return;
     }
-    render();
-    fetchLiveGoals();
-    fetchLiveSchedules();
+    ensureStylesheetLoaded();
+    finishMount();
   },
   unmount: () => {
     mountContainer = null;

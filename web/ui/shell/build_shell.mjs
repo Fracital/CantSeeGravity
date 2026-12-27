@@ -112,6 +112,7 @@ const html = `<!doctype html>
   <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/woff2/google-sans-flex-85.6d0e3e0d.woff2" crossorigin />
 ${headTags}
   <link rel="stylesheet" href="shell_append.css" />
+  <link rel="stylesheet" href="/ui/automations/automations.css" />
   <style id="agy-theme-style">${defaultThemeCss}</style>
   <style>${winControlsCss}</style>
   <script>(function(){try{var r=document.documentElement;var raw=localStorage.getItem("csg.settings.state.v1");if(raw){var s=JSON.parse(raw);if(s&&typeof s.theme==="string"&&s.theme){r.setAttribute("data-csg-theme",s.theme);r.setAttribute("data-agy-theme",s.theme);}if(s&&typeof s.wallpaper==="string"&&s.wallpaper){r.setAttribute("data-agy-wallpaper",s.wallpaper);}if(s&&s.showBrowserTabBar===false){r.setAttribute("data-agy-tabbar-enabled","0");}}if(localStorage.getItem("csg.tabstrip.visible")==="0"){r.setAttribute("data-agy-tabbar-enabled","0");}}catch(_){}})();</script>

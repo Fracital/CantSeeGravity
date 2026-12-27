@@ -7,7 +7,8 @@
  */
 
 .csg-automations-root,
-#csg-automations-root {
+#csg-automations-root,
+#csg-automations-view.csg-automations-root {
   --background: #070708;
   --foreground: #FFFFFF;
   --card: #131317;
@@ -319,8 +320,9 @@ body:has(> #csg-automations-root.agy-shell) {
 }
 
 .agy-btn-primary {
-  background-color: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--primary, #2F71E3);
+  background-color: var(--primary, #2F71E3);
+  color: var(--primary-foreground, #FFFFFF);
   border-radius: 8px;
 }
 
