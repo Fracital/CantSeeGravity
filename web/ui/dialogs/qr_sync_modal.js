@@ -102,7 +102,7 @@ const QR_MODAL_HTML = `<div id="qr-sync-modal" hidden data-qr-state="generating"
             <button id="qr-toggle-words" type="button" class="${BTN_SECONDARY_CLASS}" aria-expanded="false" aria-controls="qr-sync-words-grid">Can't scan?</button>
             <button id="qr-sync-regenerate" type="button" class="${BTN_SECONDARY_CLASS}" hidden>Regenerate</button>
           </div>
-          <div id="qr-sync-words-grid" class="grid grid-cols-5 gap-2 w-full" aria-label="25 sync chain words" hidden></div>
+          <div id="qr-sync-words-grid" class="grid grid-cols-5 gap-2 w-full" style="grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-height:240px;overflow-y:auto;" aria-label="25 sync chain words" hidden></div>
         </div>
         <div id="qr-panel-scan" role="tabpanel" aria-labelledby="qr-tab-scan" class="flex flex-col gap-3" hidden>
           <video id="qr-scan-video" class="mx-auto h-[240px] w-[240px] rounded-xl bg-black object-cover" playsinline muted></video>
@@ -348,7 +348,7 @@ export class QrSyncModalController {
   }
 
   switchMode(mode) {
-    this.mode = mode === "scan" ? "scan" : "present";
+    this.mode = (mode === "scan" || mode === "join") ? "scan" : "present";
     if (this.mode !== "scan") {
       this.stopScanner();
     }
@@ -799,21 +799,22 @@ export class QrSyncModalController {
   }
 }
 
-export function createEdgeQrHandlers({ baseUrl = "", getOwnerBearer = null, renderQrSvg = null } = {}) {
+export function createEdgeQrHandlers({ baseUrl = "", apiBase = "", getOwnerBearer = null, renderQrSvg = null } = {}) {
+  const effectiveBase = baseUrl || apiBase || "";
   return {
     async onMintEnrollment() {
       const headers = { "Content-Type": "application/json" };
       const bearer = typeof getOwnerBearer === "function" ? await getOwnerBearer() : null;
       if (bearer) headers.Authorization = `Bearer ${bearer}`;
       const body = JSON.stringify({ ttl_sec: QR_SPEC_LIMITS.DEFAULT_TTL_SEC });
-      let res = await fetch(`${baseUrl}/api/sync/qr-code`, {
+      let res = await fetch(`${effectiveBase}/api/sync/qr-code`, {
         method: "POST",
         credentials: "include",
         headers,
         body,
       });
       if (!res.ok && (res.status === 404 || res.status === 405 || res.status === 502 || res.status === 503)) {
-        res = await fetch(`${baseUrl}/v1/trust/qr-code`, {
+        res = await fetch(`${effectiveBase}/v1/trust/qr-code`, {
           method: "POST",
           credentials: "include",
           headers,
@@ -837,14 +838,14 @@ export function createEdgeQrHandlers({ baseUrl = "", getOwnerBearer = null, rend
     onRenderQrSvg: renderQrSvg,
     async onApprovePayload(payloadOrWords) {
       const body = JSON.stringify(payloadOrWords);
-      let res = await fetch(`${baseUrl}/api/sync/qr-redeem`, {
+      let res = await fetch(`${effectiveBase}/api/sync/qr-redeem`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body,
       });
       if (!res.ok && (res.status === 404 || res.status === 405 || res.status === 502 || res.status === 503)) {
-        res = await fetch(`${baseUrl}/v1/trust/qr-redeem`, {
+        res = await fetch(`${effectiveBase}/v1/trust/qr-redeem`, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
@@ -892,7 +893,7 @@ export async function openQrSyncModal(opts = {}) {
   const ctrl = existing && typeof existing.open === "function" ? existing : wireQrSyncModal(opts);
   const opener = opts && opts.openerEl ? opts.openerEl : null;
   await ctrl.open(opener);
-  if (opts && opts.mode === "scan") {
+  if (opts && (opts.mode === "scan" || opts.mode === "join")) {
     await ctrl.startScanner();
   }
   return ctrl;
@@ -900,8 +901,11 @@ export async function openQrSyncModal(opts = {}) {
 
 if (typeof window !== "undefined") {
   window.csgOpenQrSync = (openerEl = null, opts = {}) => {
-    const merged = opts && typeof opts === "object" ? { ...opts } : {};
-    if (openerEl && !merged.openerEl) merged.openerEl = openerEl;
+    const isPlainOpts = openerEl && typeof openerEl === "object" && !(typeof HTMLElement !== "undefined" && openerEl instanceof HTMLElement);
+    const merged = isPlainOpts
+      ? { ...openerEl, ...(opts && typeof opts === "object" ? opts : {}) }
+      : { ...(opts && typeof opts === "object" ? opts : {}) };
+    if (!isPlainOpts && openerEl && !merged.openerEl) merged.openerEl = openerEl;
     return openQrSyncModal(merged);
   };
   if (!window.__csgQrSyncEventBound) {

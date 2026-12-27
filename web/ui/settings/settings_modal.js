@@ -1035,10 +1035,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
     try {
       if (typeof window !== "undefined" && window.__agyTabStrip) {
-        if (typeof window.__agyTabStrip.setTabBarEnabled === "function") window.__agyTabStrip.setTabBarEnabled(tabbarEnabled);
         if (typeof window.__agyTabStrip.setTabBarPosition === "function") window.__agyTabStrip.setTabBarPosition(tabPos === "bottom" ? "bottom" : "top");
-        if (typeof window.__agyTabStrip.setSidebarVisible === "function") window.__agyTabStrip.setSidebarVisible(sbVisible);
+        if (typeof window.__agyTabStrip.setTabBarEnabled === "function") window.__agyTabStrip.setTabBarEnabled(tabbarEnabled);
         if (typeof window.__agyTabStrip.setSidebarPosition === "function") window.__agyTabStrip.setSidebarPosition(sbPos === "right" ? "right" : "left");
+        if (typeof window.__agyTabStrip.setSidebarVisible === "function") window.__agyTabStrip.setSidebarVisible(sbVisible);
       }
       if (typeof window !== "undefined" && window.localStorage) {
         window.localStorage.setItem("csg.tabstrip.moveActiveFirstOnType", state.moveActiveSessionFirstOnType ? "1" : "0");
@@ -3533,11 +3533,21 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
     const primary = state.usage.primary;
     const ssrAcct = extractSsrAccount();
+    const isGenericLabel = (v) => !v || /^default$/i.test(String(v).trim());
+    const domFooterName = (() => {
+      if (typeof document === "undefined") return "";
+      const raw = String(document.querySelector("#sidebar-account-footer-button")?.textContent || "").trim();
+      const cleaned = raw.replace(/\s*\u00b7\s*(Ultra|Pro|Free|Guest)\b.*$/i, "").replace(/\s+(Ultra|Pro|Free|Guest)\b.*$/i, "").trim();
+      return cleaned && !/^sign in$/i.test(cleaned) ? cleaned : "";
+    })();
+    const resolvedDisplayName = !isGenericLabel(ssrAcct && ssrAcct.displayName)
+      ? ssrAcct.displayName
+      : (domFooterName || (!isGenericLabel(state.identityDisplayName) ? state.identityDisplayName : (!isGenericLabel(primary && primary.displayName) ? primary.displayName : ((primary && primary.email) || "Account"))));
     const footerName = state.hideNameAndEmail
       ? "Account"
       : (state.identityMaskNative && state.identityDisplayName
         ? state.identityDisplayName
-        : ((ssrAcct && ssrAcct.displayName) || (primary && primary.displayName) || (primary && primary.email) || "Account"));
+        : resolvedDisplayName);
     const footerEmail = state.hideNameAndEmail
       ? ""
       : ((ssrAcct && ssrAcct.email) || (primary && primary.email) || "");
@@ -3718,7 +3728,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       rootEl.innerHTML = `
         <div id="csg-settings-backdrop" role="presentation" class="csg-settings-backdrop">
           <div id="csg-settings-dialog" role="dialog" aria-modal="true" aria-label="Settings" data-modal-shell=""
-            class="agy-dialog bg-background w-full h-full overflow-hidden flex flex-col relative settings-modal-container outline-none animate-modalScaleIn max-w-5xl max-h-[80vh] rounded-2xl shadow-2xl border csg-settings-dialog-frame">
+            class="agy-dialog bg-background w-full h-full overflow-hidden flex flex-col relative settings-modal-container outline-none animate-modalScaleIn max-h-[80vh] rounded-2xl shadow-2xl border csg-settings-dialog-frame">
             <button type="button" id="csg-settings-close" data-csg-action="settings.close" aria-label="Close" data-action="close"
               class="agy-button agy-button-icon-lg csg-settings-close-btn rounded-lg absolute z-30 top-4 right-4">
               ${svgIcon("close", 20)}

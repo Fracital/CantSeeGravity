@@ -160,7 +160,7 @@ body:not([data-csg-destination]) {
 #csg-settings-dialog {
   position: relative;
   width: min(1024px, 94vw);
-  max-width: 64rem;
+  max-width: 1024px;
   height: min(786px, 80vh);
   max-height: 80vh;
   background-color: color-mix(in srgb, var(--agy-theme-bg, var(--card, #0a0a0c)) 74%, transparent);

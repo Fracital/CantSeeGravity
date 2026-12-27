@@ -174,13 +174,22 @@ function applyOverviewPayload(state, data) {
   } else if (data.subagents && Array.isArray(data.subagents.items)) {
     state.subagents = data.subagents.items;
     if (typeof data.subagents.total === "number") state.subagentsTotal = data.subagents.total;
+    else if (typeof data.subagents.count === "number") state.subagentsTotal = data.subagents.count;
   }
+  if (typeof data.subagents_count === "number") state.subagentsTotal = data.subagents_count;
   if (typeof data.subagents_total === "number") state.subagentsTotal = data.subagents_total;
   if (Array.isArray(data.background_tasks)) {
     state.backgroundTasks = data.background_tasks;
+  } else if (data.background_tasks && Array.isArray(data.background_tasks.items)) {
+    state.backgroundTasks = data.background_tasks.items;
+    if (typeof data.background_tasks.total === "number") state.backgroundTasksTotal = data.background_tasks.total;
+    else if (typeof data.background_tasks.count === "number") state.backgroundTasksTotal = data.background_tasks.count;
+  } else if (Array.isArray(data.backgroundTasks)) {
+    state.backgroundTasks = data.backgroundTasks;
   } else if (data.backgroundTasks && Array.isArray(data.backgroundTasks.items)) {
     state.backgroundTasks = data.backgroundTasks.items;
     if (typeof data.backgroundTasks.total === "number") state.backgroundTasksTotal = data.backgroundTasks.total;
+    else if (typeof data.backgroundTasks.count === "number") state.backgroundTasksTotal = data.backgroundTasks.count;
   }
   if (typeof data.background_tasks_count === "number") state.backgroundTasksTotal = data.background_tasks_count;
   if (typeof data.background_tasks_total === "number") state.backgroundTasksTotal = data.background_tasks_total;
@@ -189,14 +198,17 @@ function applyOverviewPayload(state, data) {
   } else if (data.goals && Array.isArray(data.goals.items)) {
     state.goals = data.goals.items;
     if (typeof data.goals.total === "number") state.goalsTotal = data.goals.total;
+    else if (typeof data.goals.count === "number") state.goalsTotal = data.goals.count;
   }
-  if (typeof data.active_goals_count === "number" && state.goalsTotal === null) state.goalsTotal = data.active_goals_count;
+  if (typeof data.goals_count === "number") state.goalsTotal = data.goals_count;
+  if (typeof data.active_goals_count === "number" && (state.goalsTotal === null || state.goalsTotal === 0)) state.goalsTotal = data.active_goals_count;
   if (typeof data.goals_total === "number") state.goalsTotal = data.goals_total;
   if (Array.isArray(data.artifacts)) {
     state.artifacts = data.artifacts;
   } else if (data.artifacts && Array.isArray(data.artifacts.items)) {
     state.artifacts = data.artifacts.items;
     if (typeof data.artifacts.total === "number") state.artifactsTotal = data.artifacts.total;
+    else if (typeof data.artifacts.count === "number") state.artifactsTotal = data.artifacts.count;
   }
   if (typeof data.artifacts_count === "number") state.artifactsTotal = data.artifacts_count;
   if (typeof data.artifacts_total === "number") state.artifactsTotal = data.artifacts_total;
@@ -789,7 +801,7 @@ export function renderOverviewPanelHtml({
     '<div data-testid="overview-panel-host" tabindex="-1" class="relative flex h-full w-full min-h-0 min-w-0 outline-none">' +
     '<div aria-hidden="true" class="pointer-events-none absolute left-0 top-0 h-0 w-0 overflow-hidden">' +
     '<div data-testid="overview-panel-settled-sentinel" class="agy-layout-vars invisible h-0" style="width: var(--settled-content-width);"></div></div>' +
-    `<div data-testid="overview-panel-host-gutter" role="region" aria-label="Overview" data-open="${open ? "true" : "false"}" aria-hidden="${open ? "false" : "true"}" class="animate-overview-panel origin-top-right absolute top-2 right-2 flex flex-col overflow-hidden max-h-[calc(100%-1rem)] rounded-xl border border-border bg-card z-30 shadow-md" style="width: 320px; max-width: calc(100% - 16px);">` +
+    `<div data-testid="overview-panel-host-gutter" role="region" aria-label="Overview" data-open="${open ? "true" : "false"}" aria-hidden="${open ? "false" : "true"}" class="animate-overview-panel ${open ? "pointer-events-auto" : "pointer-events-none"} origin-top-right absolute top-2 right-2 flex flex-col overflow-hidden max-h-[calc(100%-1rem)] rounded-xl border border-border bg-card z-30 shadow-md" style="width: 320px; max-width: calc(100% - 16px);">` +
     '<div data-testid="overview-panel" data-layout="single" class="flex flex-auto w-full min-h-0 flex-col">' +
     '<div class="flex shrink-0 flex-col px-1 pt-1 pb-px">' +
     '<div class="flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring bg-transparent py-1 pl-2 pr-1.5">' +
@@ -991,6 +1003,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
   };
 
   const setOpen = (next, { fromSync = false, persist = true } = {}) => {
+    const wasOpen = state.open;
     if (!fromSync) userToggledInSession = true;
     state.open = !!next;
     if (persist) writeOverviewOpenPref(state.open);
@@ -998,10 +1011,17 @@ export function mountOverviewPanel(containerEl, options = {}) {
     if (gutter) {
       gutter.setAttribute("data-open", state.open ? "true" : "false");
       gutter.setAttribute("aria-hidden", state.open ? "false" : "true");
+      if (gutter.classList) {
+        gutter.classList.toggle("pointer-events-auto", state.open);
+        gutter.classList.toggle("pointer-events-none", !state.open);
+      }
     } else {
       paint();
     }
     syncExternalToggles();
+    if (state.open && !wasOpen) {
+      fetchOverview();
+    }
     if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
       window.dispatchEvent(new CustomEvent("csg:overview-toggle", { detail: { open: state.open } }));
     }
@@ -1338,7 +1358,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
     const loadOverviewJson = () => fetchImpl(primaryUrl, fetchOpts)
       .then((r) => (r && r.ok ? r.json().catch(() => null) : null))
       .then((data) => {
-        if (data || !fallbackUrl || isStale()) return data;
+        if ((data && data.ok !== false) || !fallbackUrl || isStale()) return data;
         return fetchImpl(fallbackUrl, fetchOpts).then((r2) => (r2 && r2.ok ? r2.json().catch(() => null) : null));
       });
 
@@ -1485,6 +1505,12 @@ export function mountOverviewPanel(containerEl, options = {}) {
     toggle: () => setOpen(!state.open),
     toggleUsageSection,
     refresh: fetchOverview,
+    applyData: (data) => {
+      if (destroyed || !data || typeof data !== "object") return false;
+      applyOverviewPayload(state, data);
+      paint();
+      return true;
+    },
     setArtifacts: (list) => {
       state.artifacts = Array.isArray(list) ? list : [];
       state.artifactsTotal = state.artifacts.length;

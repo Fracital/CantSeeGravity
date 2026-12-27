@@ -405,12 +405,12 @@
     const activeFilter = String(o.filterCategory || "all");
     const browseCls =
       activeTab === "browse"
-        ? "agy-pill inline-flex items-center justify-center h-full px-2 rounded-full shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none bg-secondary text-foreground active"
-        : "agy-pill inline-flex items-center justify-center h-full px-2 rounded-full shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none text-secondary-foreground hover:text-foreground";
+        ? "agy-pill inline-flex items-center justify-center h-full px-2.5 rounded-full shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary bg-secondary text-foreground active"
+        : "agy-pill inline-flex items-center justify-center h-full px-2.5 rounded-full shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary text-secondary-foreground hover:text-foreground";
     const installedCls =
       activeTab === "installed"
-        ? "agy-pill inline-flex items-center justify-center h-full px-2 rounded-full shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none bg-secondary text-foreground active"
-        : "agy-pill inline-flex items-center justify-center h-full px-2 rounded-full shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none text-secondary-foreground hover:text-foreground";
+        ? "agy-pill inline-flex items-center justify-center h-full px-2.5 rounded-full shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary bg-secondary text-foreground active"
+        : "agy-pill inline-flex items-center justify-center h-full px-2.5 rounded-full shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary text-secondary-foreground hover:text-foreground";
 
     const filterItems = [
       { id: "all", label: "All categories" },

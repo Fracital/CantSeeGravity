@@ -117,6 +117,7 @@ ${headTags}
   <script>(function(){try{var r=document.documentElement;var raw=localStorage.getItem("csg.settings.state.v1");if(raw){var s=JSON.parse(raw);if(s&&typeof s.theme==="string"&&s.theme){r.setAttribute("data-csg-theme",s.theme);r.setAttribute("data-agy-theme",s.theme);}if(s&&typeof s.wallpaper==="string"&&s.wallpaper){r.setAttribute("data-agy-wallpaper",s.wallpaper);}if(s&&s.showBrowserTabBar===false){r.setAttribute("data-agy-tabbar-enabled","0");}}if(localStorage.getItem("csg.tabstrip.visible")==="0"){r.setAttribute("data-agy-tabbar-enabled","0");}}catch(_){}})();</script>
 </head>
 <body class="dark overlay-scrollbars" data-agy-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-csg-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-agy-font="google-sans" data-csg-destination="NewRun">
+  <script>(function(){try{var r=document.documentElement,b=document.body;var t=r.getAttribute("data-csg-theme");if(t&&b){b.setAttribute("data-csg-theme",t);b.setAttribute("data-agy-theme",t);}}catch(_){}})();</script>
   <!-- Full-viewport byte-1 wallpaper + WebGL threads ribbon shader canvas behind frosted glass panels (#1564) -->
   <div class="csg-threads-wallpaper" aria-hidden="true"></div>
   <canvas id="agy-bg-canvas" aria-hidden="true"></canvas>
@@ -240,8 +241,8 @@ ${tabsHtml}
                 </div>
 
                 <!-- 8px invisible drag sash (parity/dom/live_dom.json #sidebar-sash) + 1px layout spacer -->
-                <div id="sidebar-sash" data-testid="sidebar-sash" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" class="absolute top-0 w-2 h-full cursor-col-resize z-10" style="left: 252px;"></div>
-                <div class="relative z-30 w-px shrink-0 h-full"></div>
+                <div id="sidebar-sash" data-testid="sidebar-sash" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" class="absolute top-0 w-2 h-full cursor-col-resize z-40" style="left: 252px;"></div>
+                <div class="relative z-30 w-px shrink-0 h-full pointer-events-none"></div>
 
                 <!-- Aux Pane Split Wrapper (#aux-pane-split) - verbatim live_rip/aux_panel.html -->
                 <div id="aux-pane-split" data-split-root="true" data-split-three-layer-slide="true" data-testid="aux-pane-split" class="relative flex w-full h-full outline-none">
