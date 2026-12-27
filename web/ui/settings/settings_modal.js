@@ -544,29 +544,36 @@ export function mountSettingsModal(rootEl, opts = {}) {
   function applyLayoutPrefsToDocument() {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
-    if (root && root.dataset) {
-      root.dataset.csgTabBarVisible = state.showBrowserTabBar ? "true" : "false";
-      root.dataset.csgBrowserTabs = String(state.browserTabs || "top");
-      root.dataset.csgSidebarPosition = String(state.sidebarPosition || "left");
-      root.dataset.csgMoveActiveFirstOnType = state.moveActiveSessionFirstOnType ? "true" : "false";
+    const tabPos = String(state.browserTabs || "top");
+    const tabbarEnabled = Boolean(state.showBrowserTabBar) && tabPos !== "off";
+    if (root) {
+      root.setAttribute("data-agy-tabbar-enabled", tabbarEnabled ? "1" : "0");
+      root.setAttribute("data-agy-tabbar-pos", tabPos);
+      root.setAttribute("data-agy-browser-tabs", tabPos);
+      if (root.dataset) {
+        root.dataset.csgTabBarVisible = tabbarEnabled ? "true" : "false";
+        root.dataset.csgBrowserTabs = tabPos;
+        root.dataset.csgSidebarPosition = String(state.sidebarPosition || "left");
+        root.dataset.csgMoveActiveFirstOnType = state.moveActiveSessionFirstOnType ? "true" : "false";
+      }
     }
     const tabstrip = document.getElementById("agy-browser-tabstrip");
     if (tabstrip) {
-      tabstrip.dataset.position = String(state.browserTabs || "top");
-      tabstrip.style.display = state.showBrowserTabBar ? "" : "none";
+      tabstrip.dataset.position = tabPos;
+      tabstrip.style.display = tabbarEnabled ? "" : "none";
     }
     try {
       if (typeof window !== "undefined" && window.localStorage) {
         window.localStorage.setItem("csg.tabstrip.moveActiveFirstOnType", state.moveActiveSessionFirstOnType ? "1" : "0");
-        window.localStorage.setItem("csg.tabstrip.position", String(state.browserTabs || "top"));
-        window.localStorage.setItem("csg.tabstrip.visible", state.showBrowserTabBar ? "1" : "0");
+        window.localStorage.setItem("csg.tabstrip.position", tabPos);
+        window.localStorage.setItem("csg.tabstrip.visible", tabbarEnabled ? "1" : "0");
         window.localStorage.setItem("csg.sidebar.side", String(state.sidebarPosition || "left"));
       }
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("csg:appearance-layout-changed", {
           detail: {
-            showBrowserTabBar: state.showBrowserTabBar,
-            browserTabs: state.browserTabs,
+            showBrowserTabBar: tabbarEnabled,
+            browserTabs: tabPos,
             sidebarPosition: state.sidebarPosition,
             moveActiveSessionFirstOnType: state.moveActiveSessionFirstOnType,
           },

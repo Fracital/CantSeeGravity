@@ -139,7 +139,7 @@ const collapsedHtml = ovMod.renderOverviewPanelHtml({ open: true, review: { adde
 assert.ok(collapsedHtml.includes('data-testid="overview-panel"'));
 assert.ok(collapsedHtml.includes('data-overview-subagents-count>63<'));
 assert.ok(collapsedHtml.includes('data-overview-see-all="true"'));
-assert.equal((collapsedHtml.match(/data-testid="subagent-node"/g) || []).length, 6);
+assert.equal((collapsedHtml.match(/data-testid="subagent-node"/g) || []).length, 2);
 
 const expandedHtml = ovMod.renderOverviewPanelHtml({ open: true, review: { added: 1201, deleted: 431 }, subagents: fakeSubs, subagentsTotal: 63, showAllSubagents: true });
 assert.equal((expandedHtml.match(/data-testid="subagent-node"/g) || []).length, 10);

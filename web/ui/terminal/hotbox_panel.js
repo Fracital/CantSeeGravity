@@ -125,7 +125,7 @@ const HOTBOX_CSS = `
 }
 
 .csg-hotbox-root *, .csg-hotbox-root *::before, .csg-hotbox-root *::after { box-sizing: border-box; }
-.csg-hotbox-root .hb-hidden { display: none !important; }
+.csg-hotbox-root .hb-hidden.hb-hidden.hb-hidden { display: none; }
 .csg-hotbox-root .tabular { font-variant-numeric: tabular-nums; }
 .csg-hotbox-root button, .csg-hotbox-root input, .csg-hotbox-root select, .csg-hotbox-root textarea {
   font: inherit;

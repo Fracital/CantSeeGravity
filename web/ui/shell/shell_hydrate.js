@@ -9644,6 +9644,93 @@ function setupWorkbenchZoom() {
     zoomOut: () => applyZoomLevel(level - ZOOM_STEP, true),
     resetZoom: () => applyZoomLevel(0, true),
   });
+
+  /* Browser Tabs & Sidebar live controller (matches agentic-patches window.__agyTabStrip) */
+  if (!window.__agyTabStrip) {
+    const readTabStripState = () => {
+      const root = document.documentElement;
+      const enabledAttr = root ? root.getAttribute("data-agy-tabbar-enabled") : "1";
+      const posAttr = root ? (root.getAttribute("data-agy-tabbar-pos") || root.getAttribute("data-agy-browser-tabs") || "top") : "top";
+      const sbVisAttr = root ? root.getAttribute("data-agy-sidebar-visible") : "1";
+      const sbSideAttr = root ? (root.getAttribute("data-agy-sidebar") || "left") : "left";
+      return {
+        tabBarEnabled: enabledAttr !== "0" && posAttr !== "off",
+        tabBarPosition: posAttr === "bottom" ? "bottom" : "top",
+        sidebarVisible: sbVisAttr !== "0" && document.body.dataset.sidebarCollapsed !== "true",
+        sidebarPosition: sbSideAttr === "right" ? "right" : "left",
+      };
+    };
+    const applyTabStripState = (next) => {
+      const root = document.documentElement;
+      const tabstrip = document.getElementById("agy-browser-tabstrip");
+      const enabled = Boolean(next.tabBarEnabled);
+      const pos = next.tabBarPosition === "bottom" ? "bottom" : "top";
+      const sbVis = Boolean(next.sidebarVisible);
+      const sbSide = next.sidebarPosition === "right" ? "right" : "left";
+      if (root) {
+        root.setAttribute("data-agy-tabbar-enabled", enabled ? "1" : "0");
+        root.setAttribute("data-agy-tabbar-pos", pos);
+        root.setAttribute("data-agy-browser-tabs", enabled ? pos : "off");
+        root.setAttribute("data-agy-sidebar-visible", sbVis ? "1" : "0");
+        root.setAttribute("data-agy-sidebar", sbSide);
+        if (root.dataset) {
+          root.dataset.csgTabBarVisible = enabled ? "true" : "false";
+          root.dataset.csgBrowserTabs = enabled ? pos : "off";
+          root.dataset.csgSidebarPosition = sbSide;
+        }
+      }
+      if (tabstrip) {
+        tabstrip.dataset.position = pos;
+        tabstrip.classList.toggle("agy-tabstrip--top", pos === "top");
+        tabstrip.classList.toggle("agy-tabstrip--bottom", pos === "bottom");
+        tabstrip.style.display = enabled ? "" : "none";
+      }
+      document.body.dataset.sidebarCollapsed = sbVis ? "false" : "true";
+      try {
+        window.localStorage.setItem("csg.tabstrip.visible", enabled ? "1" : "0");
+        window.localStorage.setItem("csg.tabstrip.position", pos);
+        window.localStorage.setItem("csg.sidebar.side", sbSide);
+      } catch (_) {}
+      window.dispatchEvent(new CustomEvent("csg:appearance-layout-changed", {
+        detail: {
+          showBrowserTabBar: enabled,
+          browserTabs: enabled ? pos : "off",
+          sidebarPosition: sbSide,
+        },
+      }));
+    };
+    try {
+      const savedVis = window.localStorage.getItem("csg.tabstrip.visible");
+      const savedPos = window.localStorage.getItem("csg.tabstrip.position");
+      if (savedVis === "0" || savedPos === "bottom") {
+        const cur = readTabStripState();
+        applyTabStripState({
+          ...cur,
+          tabBarEnabled: savedVis === "0" ? false : cur.tabBarEnabled,
+          tabBarPosition: savedPos === "bottom" ? "bottom" : cur.tabBarPosition,
+        });
+      }
+    } catch (_) {}
+    window.__agyTabStrip = {
+      getState: readTabStripState,
+      toggleTabBar() {
+        const cur = readTabStripState();
+        applyTabStripState({ ...cur, tabBarEnabled: !cur.tabBarEnabled });
+      },
+      setTabBarPosition(pos) {
+        const cur = readTabStripState();
+        applyTabStripState({ ...cur, tabBarEnabled: true, tabBarPosition: pos === "bottom" ? "bottom" : "top" });
+      },
+      toggleSidebar() {
+        const cur = readTabStripState();
+        applyTabStripState({ ...cur, sidebarVisible: !cur.sidebarVisible });
+      },
+      setSidebarPosition(side) {
+        const cur = readTabStripState();
+        applyTabStripState({ ...cur, sidebarVisible: true, sidebarPosition: side === "right" ? "right" : "left" });
+      },
+    };
+  }
 }
 
 if (typeof document !== "undefined") {

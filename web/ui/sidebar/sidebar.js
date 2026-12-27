@@ -1433,19 +1433,37 @@ if (typeof document !== "undefined") {
       const expandedProjects = new Set();
       const expandedProjectShowAll = new Set();
       const projectConversationsCache = new Map();
+      const projectConversationsControllers = new Map();
       const fetchProjectConversations = (projName) => {
         const key = String(projName || "").trim().toLowerCase();
         if (!key) return;
+        const prevCtrl = projectConversationsControllers.get(key);
+        if (prevCtrl) {
+          try { prevCtrl.abort(); } catch (_) {}
+        }
+        const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+        if (ctrl) projectConversationsControllers.set(key, ctrl);
         const apiBase = (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string") ? window.__CSG_API_BASE__ : "";
-        fetch(`${apiBase}/api/conversations?project=${encodeURIComponent(projName)}&limit=60`, { credentials: "include" })
+        fetch(`${apiBase}/api/conversations?project=${encodeURIComponent(projName)}&limit=60`, {
+          credentials: "include",
+          signal: ctrl ? ctrl.signal : undefined,
+        })
           .then((r) => (r.ok ? r.json() : null))
           .then((data) => {
+            if (ctrl && projectConversationsControllers.get(key) === ctrl) {
+              projectConversationsControllers.delete(key);
+            }
+            if (!data) return;
             const list = Array.isArray(data?.conversations) ? data.conversations : Array.isArray(data) ? data : [];
             const normalized = list.map(normalizeConversation).filter((c) => c && !archivedIds.has(c.id));
             projectConversationsCache.set(key, normalized);
             renderProjectsIntoShell(cachedProjects);
           })
-          .catch(() => {});
+          .catch(() => {
+            if (ctrl && projectConversationsControllers.get(key) === ctrl) {
+              projectConversationsControllers.delete(key);
+            }
+          });
       };
       try {
         activeConvId = new URLSearchParams(window.location.search).get("c") || "";
@@ -1711,16 +1729,34 @@ if (typeof document !== "undefined") {
           });
         }
         applyShowProjectFolders();
-        if (!scrollHost.querySelector('[data-testid="pinned-section-header"]')) {
-          const sr = scrollHost.querySelector(".sr-only");
-          if (sr) {
-            const pinnedHdr = document.createElement("div");
-            pinnedHdr.setAttribute("data-testid", "pinned-section-header");
-            pinnedHdr.className = AGY_SECTION_HEADER.replace(" bg-sidebar", "");
-            pinnedHdr.style.backgroundColor = "transparent";
-            pinnedHdr.style.paddingBottom = "4px";
-            sr.appendChild(pinnedHdr);
+        /* Separate collapsible Pinned section above Projects (shown only when Browser Tabs are disabled) */
+        let pinnedSectionEl = document.getElementById("csg-pinned-section");
+        if (!pinnedSectionEl) {
+          pinnedSectionEl = document.createElement("div");
+          pinnedSectionEl.id = "csg-pinned-section";
+          pinnedSectionEl.setAttribute("data-testid", "pinned-section");
+          pinnedSectionEl.className = "mb-3";
+          pinnedSectionEl.style.display = "none";
+          pinnedSectionEl.innerHTML = `
+            <div data-testid="section-header" data-title="Pinned" data-collapsed="false">
+              <div id="pinned-section-header" data-testid="pinned-section-header" class="${AGY_SECTION_HEADER.replace(" bg-sidebar", "")}" style="background-color:transparent;padding-bottom:4px;font-size:12px;font-weight:450;line-height:16px;">
+                <button type="button" data-section-toggle="pinned" aria-expanded="true" class="flex items-center gap-1 text-xs font-[450] leading-4 text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent p-0" style="font-size:12px;font-weight:450;line-height:16px;">
+                  <span>Pinned</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="opacity-0 transition-all duration-150"><path d="M480-361q-8 0-15-2.5t-13-8.5L268-556q-11-11-11-28t11-28q11-11 28-11t28 11l156 156 156-156q11-11 28-11t28 11q11 11 11 28t-11 28L508-372q-6 6-13 8.5t-15 2.5Z"/></svg>
+                </button>
+              </div>
+            </div>
+            <div id="csg-pinned-list" class="flex flex-col gap-0.5"></div>`;
+          const projAnchor =
+            scrollHost.querySelector('[data-testid="section-header"][data-title="Projects"]') ||
+            (projHdrRow ? projHdrRow.closest('[data-testid="section-header"]') || projHdrRow : null);
+          if (projAnchor && projAnchor.parentNode) {
+            projAnchor.parentNode.insertBefore(pinnedSectionEl, projAnchor);
+          } else {
+            scrollHost.prepend(pinnedSectionEl);
           }
+          const pinnedListEl = pinnedSectionEl.querySelector("#csg-pinned-list");
+          if (pinnedListEl) bindSectionToggle("pinned", pinnedListEl);
         }
         const settingsBtn = document.querySelector('#sidebar-footer [data-testid="settings-button"]');
         if (settingsBtn && !settingsBtn.classList.contains("flex-grow")) {
@@ -1945,12 +1981,17 @@ if (typeof document !== "undefined") {
             let childrenHtml = "";
             if (isExpanded) {
               const pnameLower = proj.name.toLowerCase();
+              const isRowPinned = (r) => {
+                if (!r) return false;
+                if (Object.prototype.hasOwnProperty.call(pinnedOverrides, r.id)) return Boolean(pinnedOverrides[r.id]);
+                return Boolean(r.pinned);
+              };
               const cachedProjConvs = projectConversationsCache.get(pnameLower) || null;
               const fallbackConvs = cachedConversations.filter(
-                (r) => r.project && r.project.toLowerCase() === pnameLower
+                (r) => r.project && r.project.toLowerCase() === pnameLower && !isRowPinned(r)
               );
               const projConvs = (Array.isArray(cachedProjConvs) && cachedProjConvs.length > 0)
-                ? cachedProjConvs
+                ? cachedProjConvs.filter((r) => !isRowPinned(r))
                 : fallbackConvs;
               if (projConvs.length > 0) {
                 const showAll = expandedProjectShowAll.has(proj.id);
@@ -2045,6 +2086,39 @@ if (typeof document !== "undefined") {
         bindConversationRowActions(shellProjList);
       };
 
+      const isBrowserTabsDisabled = () => {
+        const root = document.documentElement;
+        if (root) {
+          if (root.getAttribute("data-agy-tabbar-enabled") === "0") return true;
+          if (root.dataset && root.dataset.csgTabBarVisible === "false") return true;
+          if (root.dataset && root.dataset.csgBrowserTabs === "off") return true;
+        }
+        const tabstrip = document.getElementById("agy-browser-tabstrip");
+        if (tabstrip && tabstrip.style.display === "none") return true;
+        return false;
+      };
+
+      const renderPinnedSectionIntoShell = () => {
+        const sectionEl = document.getElementById("csg-pinned-section");
+        const listEl = document.getElementById("csg-pinned-list");
+        if (!sectionEl || !listEl) return;
+        const tabsDisabled = isBrowserTabsDisabled();
+        const pinnedRows = cachedConversations.filter((r) => {
+          if (!r || archivedIds.has(r.id)) return false;
+          if (Object.prototype.hasOwnProperty.call(pinnedOverrides, r.id)) return Boolean(pinnedOverrides[r.id]);
+          return Boolean(r.pinned);
+        });
+        if (!tabsDisabled || pinnedRows.length === 0) {
+          sectionEl.style.display = "none";
+          listEl.innerHTML = "";
+          return;
+        }
+        sectionEl.style.display = "";
+        const sortedPinned = sortAndFilterRows(pinnedRows, shellSortMode, "pinned", shellManualOrder);
+        listEl.innerHTML = sortedPinned.map(renderConversationRowHtml).join("");
+        bindConversationRowActions(listEl);
+      };
+
       const renderIntoShell = (rows = []) => {
         if (!shellConvList || !Array.isArray(rows)) return;
         const norm = rows.map(normalizeRow).filter(Boolean);
@@ -2060,10 +2134,24 @@ if (typeof document !== "undefined") {
           ? visible.map(renderConversationRowHtml).join("")
           : `<div class="px-2 py-2 text-xs text-muted-foreground select-none" data-empty-section="conversations">No conversations</div>`;
         bindConversationRowActions(shellConvList);
+        renderPinnedSectionIntoShell();
         if (cachedProjects.length > 0 && expandedProjects.size > 0) {
           renderProjectsIntoShell(cachedProjects);
         }
       };
+
+      window.addEventListener("csg:appearance-layout-changed", () => {
+        renderPinnedSectionIntoShell();
+      });
+      if (typeof MutationObserver === "function" && document.documentElement) {
+        const tabbarObs = new MutationObserver(() => {
+          renderPinnedSectionIntoShell();
+        });
+        tabbarObs.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ["data-agy-tabbar-enabled", "data-csg-tab-bar-visible", "data-csg-browser-tabs"],
+        });
+      }
 
       const handleSidebarContextMenuAction = (ev) => {
         const d = ev.detail || {};
