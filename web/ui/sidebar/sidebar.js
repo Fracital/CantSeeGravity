@@ -2106,11 +2106,42 @@ if (typeof document !== "undefined") {
         const listEl = document.getElementById("csg-pinned-list");
         if (!sectionEl || !listEl) return;
         const tabsDisabled = isBrowserTabsDisabled();
-        const pinnedRows = cachedConversations.filter((r) => {
-          if (!r || archivedIds.has(r.id)) return false;
-          if (Object.prototype.hasOwnProperty.call(pinnedOverrides, r.id)) return Boolean(pinnedOverrides[r.id]);
-          return Boolean(r.pinned);
-        });
+        const pinnedById = new Map();
+        for (const r of cachedConversations) {
+          if (!r || archivedIds.has(r.id)) continue;
+          const isPin = Object.prototype.hasOwnProperty.call(pinnedOverrides, r.id)
+            ? Boolean(pinnedOverrides[r.id])
+            : Boolean(r.pinned);
+          if (isPin) pinnedById.set(r.id, r);
+        }
+        /* Seed from __CSG_SSR_STATE__.pinned and #agy-browser-tabstrip so Pinned section populates immediately even before full conversation list fetch */
+        try {
+          let ssrState = window.__CSG_SSR_STATE__;
+          if (!ssrState) {
+            const ssrEl = document.getElementById("__CSG_SSR_STATE__");
+            if (ssrEl && ssrEl.textContent) ssrState = JSON.parse(ssrEl.textContent);
+          }
+          const ssrPinned = Array.isArray(ssrState?.pinned) ? ssrState.pinned : [];
+          for (const raw of ssrPinned) {
+            const row = normalizeRow(raw);
+            if (!row || archivedIds.has(row.id) || pinnedById.has(row.id)) continue;
+            if (Object.prototype.hasOwnProperty.call(pinnedOverrides, row.id) && !pinnedOverrides[row.id]) continue;
+            row.pinned = true;
+            pinnedById.set(row.id, row);
+          }
+        } catch (_) {}
+        if (pinnedById.size === 0) {
+          document.querySelectorAll("#agy-browser-tabstrip .agy-tab[data-conversation-id]").forEach((tabEl) => {
+            const cid = tabEl.getAttribute("data-conversation-id") || "";
+            if (!cid || archivedIds.has(cid) || pinnedById.has(cid)) return;
+            if (Object.prototype.hasOwnProperty.call(pinnedOverrides, cid) && !pinnedOverrides[cid]) return;
+            const title = (tabEl.querySelector(".agy-tab-title")?.textContent || tabEl.getAttribute("title") || cid).trim();
+            const age = (tabEl.querySelector(".agy-tab-age")?.textContent || "").trim();
+            const row = normalizeRow({ id: cid, title, age, pinned: true, running: tabEl.getAttribute("data-running") === "1" });
+            if (row) pinnedById.set(row.id, row);
+          });
+        }
+        const pinnedRows = Array.from(pinnedById.values());
         if (!tabsDisabled || pinnedRows.length === 0) {
           sectionEl.style.display = "none";
           listEl.innerHTML = "";
@@ -2121,6 +2152,7 @@ if (typeof document !== "undefined") {
         listEl.innerHTML = sortedPinned.map(renderConversationRowHtml).join("");
         bindConversationRowActions(listEl);
       };
+      renderPinnedSectionIntoShell();
 
       const renderIntoShell = (rows = []) => {
         if (!shellConvList || !Array.isArray(rows)) return;

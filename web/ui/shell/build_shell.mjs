@@ -114,6 +114,7 @@ ${headTags}
   <link rel="stylesheet" href="shell_append.css" />
   <style id="agy-theme-style">${defaultThemeCss}</style>
   <style>${winControlsCss}</style>
+  <script>(function(){try{var r=document.documentElement;var raw=localStorage.getItem("csg.settings.state.v1");if(raw){var s=JSON.parse(raw);if(s&&typeof s.theme==="string"&&s.theme){r.setAttribute("data-csg-theme",s.theme);r.setAttribute("data-agy-theme",s.theme);}if(s&&typeof s.wallpaper==="string"&&s.wallpaper){r.setAttribute("data-agy-wallpaper",s.wallpaper);}if(s&&s.showBrowserTabBar===false){r.setAttribute("data-agy-tabbar-enabled","0");}}if(localStorage.getItem("csg.tabstrip.visible")==="0"){r.setAttribute("data-agy-tabbar-enabled","0");}}catch(_){}})();</script>
 </head>
 <body class="dark overlay-scrollbars" data-agy-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-csg-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-agy-font="google-sans" data-csg-destination="NewRun">
   <!-- Full-viewport byte-1 wallpaper + WebGL threads ribbon shader canvas behind frosted glass panels (#1564) -->

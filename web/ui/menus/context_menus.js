@@ -1413,6 +1413,10 @@ function resolveContextMenuForElement(el) {
       }
     }
     const tid = cur.getAttribute(TESTID_ATTR) || "";
+    if (cur.hasAttribute("data-project-row") || cur.getAttribute("data-action") === "project-kebab" || (cur.closest && cur.closest('[data-project-row="true"]'))) {
+      const projHost = cur.closest ? (cur.closest('[data-project-row="true"]') || cur) : cur;
+      return { def: findContextMenuById("project_row_context_menu"), host: projHost };
+    }
     if (tid === "conversation-row-sidebar" || cur.classList.contains("agy-sidebar-row") || cur.classList.contains("csg-sidebar-row")) {
       return { def: CONVERSATION_CONTEXT_MENU, host: cur };
     }
@@ -1425,7 +1429,7 @@ function resolveContextMenuForElement(el) {
     if (cur.id === "agy-browser-tabstrip" || cur.classList.contains("agy-tabstrip-tabs")) {
       return { def: TABSTRIP_BAR_CONTEXT_MENU, host: cur };
     }
-    if (cur.hasAttribute("data-project-row") || (cur.tagName === "BUTTON" && cur.closest("#csg-projects-list"))) {
+    if (cur.tagName === "BUTTON" && cur.closest("#csg-projects-list")) {
       return { def: findContextMenuById("project_row_context_menu"), host: cur };
     }
     if (

@@ -685,8 +685,7 @@
       window.setTimeout(() => {
         if (window.__csgSettingsCtrl && typeof window.__csgSettingsCtrl.open === "function") {
           const st = typeof window.__csgSettingsCtrl.getState === "function" ? window.__csgSettingsCtrl.getState() : null;
-          const norm = targetTab === "account" ? "accounts" : targetTab;
-          if (!st || !st.open || st.activeTab !== norm || !document.getElementById("csg-settings-dialog")) {
+          if (!st || !st.open || st.activeTab !== targetTab || !document.getElementById("csg-settings-dialog")) {
             window.__csgSettingsCtrl.open(targetTab);
           }
           return;
@@ -697,7 +696,7 @@
             const link = document.createElement("link");
             link.dataset.csgSettingsCss = "1";
             link.rel = "stylesheet";
-            link.href = "/ui/settings/settings_append.css?v=57";
+            link.href = "/ui/settings/settings_append.css";
             document.head.appendChild(link);
           }
           import("/ui/settings/settings_modal.js")

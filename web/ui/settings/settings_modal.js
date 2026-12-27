@@ -143,17 +143,230 @@ function quotaColor(pct) {
   return "#de5555";
 }
 
-function defaultUsageData() {
-  const ssr = typeof window !== "undefined" ? window.__CSG_SSR_STATE__ : null;
-  const acct = (ssr && ssr.authenticated === true && ssr.account && typeof ssr.account === "object")
-    ? ssr.account
-    : null;
-  const planTier = acct ? String(acct.planTier || acct.plan_tier || acct.plan || "Free") : "Free";
+function extractSsrAccount() {
+  if (typeof window === "undefined") return null;
+  const ssr = window.__CSG_SSR_STATE__;
+  if (!ssr || typeof ssr !== "object") return null;
+  const acct = ssr.account && typeof ssr.account === "object" ? ssr.account : null;
+  if (!acct) return null;
+  const hasInfo = Boolean(acct.email || acct.displayName || acct.display_name || acct.name || acct.id);
+  if (ssr.authenticated !== true && !hasInfo) return null;
+  const rawPlan = String(acct.planTier || acct.plan_tier || acct.plan || "").trim();
+  const planTier = rawPlan
+    ? (rawPlan.includes("Google") ? rawPlan : `Google AI ${rawPlan}`)
+    : "Free";
   return {
+    id: acct.id ? String(acct.id) : "",
+    email: acct.email ? String(acct.email) : "",
+    displayName: String(acct.displayName || acct.display_name || acct.name || ""),
+    planTier,
+    avatarUrl: String(acct.avatarUrl || acct.avatar_url || ""),
+  };
+}
+
+function formatPlanTierLabel(rawPlan, fallback = "Free") {
+  const s = String(rawPlan || "").trim();
+  if (!s) return fallback;
+  return s.includes("Google") ? s : `Google AI ${s}`;
+}
+
+function extractQuotaPct(win) {
+  if (win === null || win === undefined) return null;
+  if (typeof win === "number" && Number.isFinite(win)) return Math.max(0, Math.min(100, win));
+  if (typeof win === "object") {
+    const raw = win.remainingPct ?? win.remaining_pct ?? win.pct ?? win.percent ?? win.remaining;
+    if (raw !== undefined && raw !== null && Number.isFinite(Number(raw))) {
+      return Math.max(0, Math.min(100, Number(raw)));
+    }
+  }
+  return null;
+}
+
+function applyUsagePayloadToTarget(usageObj, data, formatResetFn) {
+  if (!usageObj || !data || typeof data !== "object") return false;
+  if (data.ok === false) return false;
+  const fmtReset = typeof formatResetFn === "function" ? formatResetFn : (() => "Ready");
+  const ssrAcct = extractSsrAccount();
+
+  const rawAgy = Array.isArray(data.antigravity)
+    ? data.antigravity
+    : (Array.isArray(data.profiles)
+      ? data.profiles
+      : (Array.isArray(data.agy_accounts) ? data.agy_accounts : []));
+
+  const poolAccounts = [];
+  for (let i = 0; i < rawAgy.length; i += 1) {
+    const p = rawAgy[i];
+    if (!p || typeof p !== "object") continue;
+    const statusStr = String(p.status || "").toLowerCase();
+    const paused = p.paused === true || p.inPool === false || p.in_pool === false || statusStr === "off" || statusStr === "paused";
+    const suspended = p.suspended === true || statusStr === "suspended";
+    const isActive = !paused && !suspended && (p.active !== false);
+    const email = String(p.email || p.label || p.brand || "").trim();
+    const label = String(p.label || p.displayName || p.display_name || p.plan || p.tier || "default").trim();
+    const plan = String(p.plan || p.tier || "").trim();
+    poolAccounts.push({
+      id: String(p.id || email || `agy-${i + 1}`),
+      email,
+      label,
+      plan,
+      state: suspended ? "suspended" : (paused ? "paused" : (isActive ? "active" : "ready")),
+      active: isActive,
+      isPrimary: Boolean(p.active && !paused && !suspended),
+      requests: Number(p.requests) || 0,
+      errors: Number(p.errors) || 0,
+      raw: p,
+    });
+  }
+
+  const providerAccounts = [];
+  const rawProv = data.providers;
+  if (Array.isArray(rawProv)) {
+    for (let i = 0; i < rawProv.length; i += 1) {
+      const pr = rawProv[i];
+      if (!pr || typeof pr !== "object") continue;
+      const statusStr = String(pr.status || "").toLowerCase();
+      const paused = pr.paused === true || pr.inPool === false || pr.in_pool === false || statusStr === "paused" || statusStr === "off";
+      const suspended = pr.suspended === true || statusStr === "suspended";
+      const brand = String(pr.brand || pr.label || pr.name || pr.provider || "Provider").trim();
+      providerAccounts.push({
+        id: String(pr.id || `prov-${pr.provider || brand}-${i + 1}`),
+        email: String(pr.email || brand),
+        label: String(pr.plan || pr.tier || brand),
+        state: suspended ? "suspended" : (paused ? "paused" : (pr.active !== false ? "active" : "ready")),
+        active: !paused && !suspended && pr.active !== false,
+        isPrimary: false,
+        requests: Number(pr.requests) || 0,
+        errors: Number(pr.errors) || 0,
+      });
+    }
+  } else if (rawProv && typeof rawProv === "object") {
+    for (const [key, entry] of Object.entries(rawProv)) {
+      if (!entry) continue;
+      const list = Array.isArray(entry) ? entry : (Array.isArray(entry.accounts) ? entry.accounts : [entry]);
+      for (let i = 0; i < list.length; i += 1) {
+        const pr = list[i];
+        if (!pr || typeof pr !== "object") continue;
+        const statusStr = String(pr.status || "").toLowerCase();
+        const paused = pr.paused === true || pr.inPool === false || pr.in_pool === false || statusStr === "paused" || statusStr === "off";
+        const suspended = pr.suspended === true || statusStr === "suspended";
+        const brand = String(pr.brand || pr.label || key).trim();
+        providerAccounts.push({
+          id: String(pr.id || `prov-${key}-${i + 1}`),
+          email: String(pr.email || brand),
+          label: String(pr.plan || pr.planType || brand),
+          state: suspended ? "suspended" : (paused ? "paused" : (pr.active !== false ? "active" : "ready")),
+          active: !paused && !suspended && pr.active !== false,
+          isPrimary: false,
+          requests: Number(pr.requests) || 0,
+          errors: Number(pr.errors) || 0,
+        });
+      }
+    }
+  }
+
+  const activeAgy = poolAccounts.find((a) => a.isPrimary) || poolAccounts.find((a) => a.active) || poolAccounts[0] || null;
+  const accountEmail = (activeAgy && activeAgy.email)
+    || (typeof data.account === "string" ? data.account : "")
+    || (ssrAcct && ssrAcct.email)
+    || (usageObj.primary && usageObj.primary.email)
+    || "";
+  const accountName = (ssrAcct && ssrAcct.displayName)
+    || (activeAgy && activeAgy.raw && (activeAgy.raw.displayName || activeAgy.raw.display_name || activeAgy.raw.name))
+    || (usageObj.primary && usageObj.primary.displayName)
+    || (activeAgy && activeAgy.label)
+    || "";
+  const planLabel = formatPlanTierLabel(
+    (activeAgy && activeAgy.plan) || data.plan || (ssrAcct && ssrAcct.planTier),
+    (usageObj.primary && usageObj.primary.planTier) || "Free"
+  );
+
+  const quotas = Array.isArray(data.quotas) ? data.quotas : [];
+  let models = quotas.map((q) => {
+    const pct = Number.isFinite(Number(q.remaining_pct)) ? Math.max(0, Math.min(100, Number(q.remaining_pct))) : 100;
+    const resetSec = q.reset_in_seconds !== undefined ? q.reset_in_seconds : data.reset_in_seconds;
+    return {
+      modelId: String(q.id || q.label || "model"),
+      displayName: String(q.label || q.id || "Model"),
+      tier: planLabel,
+      remainingPct: pct,
+      usedPct: Number.isFinite(Number(q.used_pct)) ? Number(q.used_pct) : Math.max(0, 100 - pct),
+      resetIn: fmtReset(resetSec),
+      resetSeconds: Number(resetSec) || 0,
+      bankedReset: false,
+      isNew: false,
+    };
+  });
+
+  if (models.length === 0 && activeAgy && activeAgy.raw) {
+    const r = activeAgy.raw;
+    const gWk = extractQuotaPct(r.gWk ?? r.g_wk ?? r.geminiWk ?? r.gemini_wk);
+    const g5h = extractQuotaPct(r.g5h ?? r.g_5h ?? r.gemini5h ?? r.gemini_5h);
+    const cWk = extractQuotaPct(r.cWk ?? r.c_wk ?? r.claudeWk ?? r.claude_wk);
+    const c5h = extractQuotaPct(r.c5h ?? r.c_5h ?? r.claude5h ?? r.claude_5h);
+    const derived = [];
+    if (gWk !== null) derived.push({ modelId: "gemini-neon", displayName: "Gemini Models - Weekly Limit Remaining", tier: planLabel, remainingPct: gWk, resetIn: String(r.g_wk_reset || r.gWkReset || "Ready"), bankedReset: false, isNew: true });
+    if (g5h !== null) derived.push({ modelId: "gemini-5h", displayName: "Gemini Models - Five Hour Limit Remaining", tier: planLabel, remainingPct: g5h, resetIn: String(r.g_5h_reset || r.g5hReset || "Ready"), bankedReset: false, isNew: false });
+    if (cWk !== null) derived.push({ modelId: "claude-gpt-wk", displayName: "Claude and GPT models - Weekly Limit Remaining", tier: "Partner", remainingPct: cWk, resetIn: String(r.c_wk_reset || r.cWkReset || "Ready"), bankedReset: false, isNew: false });
+    if (c5h !== null) derived.push({ modelId: "claude-gpt-5h", displayName: "Claude and GPT models - Five Hour Limit Remaining", tier: "Partner", remainingPct: c5h, resetIn: String(r.c_5h_reset || r.c5hReset || "Ready"), bankedReset: false, isNew: false });
+    if (derived.length > 0) models = derived;
+  }
+
+  if (usageObj.primary) {
+    if (activeAgy && activeAgy.id) usageObj.primary.id = activeAgy.id;
+    if (accountEmail) usageObj.primary.email = accountEmail;
+    if (accountName) usageObj.primary.displayName = accountName;
+    usageObj.primary.planTier = planLabel;
+    if (accountEmail || accountName) usageObj.primary.state = "active";
+    if (models.length > 0) usageObj.primary.models = models;
+  }
+
+  const combinedPool = poolAccounts.length > 0
+    ? poolAccounts.map(({ raw: _raw, ...rest }) => rest)
+    : (accountEmail || accountName
+      ? [{
+          id: (usageObj.primary && usageObj.primary.id) || "primary",
+          email: accountEmail || accountName,
+          label: accountName || "primary",
+          plan: planLabel,
+          state: "active",
+          active: true,
+          isPrimary: true,
+          requests: 0,
+          errors: 0,
+        }]
+      : []);
+
+  usageObj.rotationPool = {
+    total: combinedPool.length,
+    active: combinedPool.filter((a) => a.active).length,
+    accounts: combinedPool,
+  };
+  usageObj.providers = providerAccounts;
+  return true;
+}
+
+function defaultUsageData() {
+  const acct = extractSsrAccount();
+  const planTier = acct ? acct.planTier : "Free";
+  const baseAccounts = acct
+    ? [{
+        id: acct.id || "primary",
+        email: acct.email || acct.displayName || "Account",
+        label: acct.displayName || "primary",
+        plan: planTier,
+        state: "active",
+        active: true,
+        isPrimary: true,
+        requests: 0,
+        errors: 0,
+      }]
+    : [];
+  const usage = {
     primary: {
-      id: acct && acct.id ? String(acct.id) : "",
-      email: acct && acct.email ? String(acct.email) : "",
-      displayName: acct ? String(acct.displayName || acct.display_name || acct.name || "") : "",
+      id: acct && acct.id ? acct.id : "",
+      email: acct && acct.email ? acct.email : "",
+      displayName: acct ? acct.displayName : "",
       planTier,
       state: acct ? "active" : "signed_out",
       flexCredits: 0,
@@ -165,11 +378,50 @@ function defaultUsageData() {
       ],
     },
     rotationPool: {
-      total: 0,
-      active: 0,
-      accounts: [],
+      total: baseAccounts.length,
+      active: baseAccounts.length,
+      accounts: baseAccounts,
     },
+    providers: [],
   };
+  try {
+    const shared = typeof window !== "undefined" ? window.__CSG_USAGE_CACHE__ : null;
+    if (shared && shared.data && typeof shared.data === "object") {
+      applyUsagePayloadToTarget(usage, shared.data);
+    }
+  } catch {}
+  return usage;
+}
+
+function getInitialProjects(optProjects) {
+  if (Array.isArray(optProjects) && optProjects.length > 0) return optProjects;
+  try {
+    const ssr = typeof window !== "undefined" ? window.__CSG_SSR_STATE__ : null;
+    const ssrList = ssr && Array.isArray(ssr.projects) ? ssr.projects : null;
+    if (ssrList && ssrList.length > 0) {
+      const mapped = ssrList.map((p) => {
+        const name = typeof p === "string" ? p : ((p && (p.name || p.label || p.slug || p.title)) || "");
+        return { slug: name, label: name };
+      }).filter((p) => p.label);
+      if (mapped.length > 0) return mapped;
+    }
+    if (typeof document !== "undefined") {
+      const domRows = document.querySelectorAll("[data-project-slug], [data-project-name]");
+      if (domRows.length > 0) {
+        const seen = new Set();
+        const fromDom = [];
+        domRows.forEach((el) => {
+          const name = (el.getAttribute("data-project-name") || el.getAttribute("data-project-slug") || "").trim();
+          if (name && !seen.has(name.toLowerCase())) {
+            seen.add(name.toLowerCase());
+            fromDom.push({ slug: name, label: name });
+          }
+        });
+        if (fromDom.length > 0) return fromDom;
+      }
+    }
+  } catch {}
+  return SETTINGS_PROJECTS;
 }
 
 const SETTINGS_STORAGE_KEY = "csg.settings.state.v1";
@@ -368,12 +620,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
     executorModel: saved.executorModel || "Gemini Helium Medium",
     creditOverages: saved.creditOverages !== undefined ? saved.creditOverages : true,
     permPreset: saved.permPreset || "Turbo",
+    permSandboxMode: Boolean(saved.permSandboxMode),
     browserJsPolicy: saved.browserJsPolicy || "Always Proceed",
     browserIntegrated: saved.browserIntegrated !== undefined ? saved.browserIntegrated : true,
     browserStreamMode: saved.browserStreamMode || "SSH Stream (devbox)",
     lowIdleMemoryMode: saved.lowIdleMemoryMode !== undefined ? saved.lowIdleMemoryMode : true,
     udpTransportPrimary: saved.udpTransportPrimary !== undefined ? saved.udpTransportPrimary : true,
-    projects: Array.isArray(opts.projects) ? opts.projects : SETTINGS_PROJECTS,
+    projects: getInitialProjects(opts.projects),
     projectsLoaded: false,
     projectsExpanded: false,
     telemetryEnabled: saved.telemetryEnabled !== undefined ? saved.telemetryEnabled : false,
@@ -525,53 +778,47 @@ export function mountSettingsModal(rootEl, opts = {}) {
   }
 
   function applyLiveUsagePayload(data) {
-    if (!data || !data.ok) return;
-    const accountEmail = data.account || (state.usage.primary && state.usage.primary.email) || "";
-    const planLabel = data.plan ? (String(data.plan).includes("Google") ? String(data.plan) : `Google AI ${data.plan}`) : ((state.usage.primary && state.usage.primary.planTier) || "Free");
-    const quotas = Array.isArray(data.quotas) ? data.quotas : [];
-    const models = quotas.map((q) => {
-      const pct = Number.isFinite(Number(q.remaining_pct)) ? Math.max(0, Math.min(100, Number(q.remaining_pct))) : 100;
-      const resetSec = q.reset_in_seconds !== undefined ? q.reset_in_seconds : data.reset_in_seconds;
-      return {
-        modelId: String(q.id || q.label || "model"),
-        displayName: String(q.label || q.id || "Model"),
-        tier: planLabel,
-        remainingPct: pct,
-        usedPct: Number.isFinite(Number(q.used_pct)) ? Number(q.used_pct) : Math.max(0, 100 - pct),
-        resetIn: formatResetCountdown(resetSec),
-        resetSeconds: Number(resetSec) || 0,
-        bankedReset: false,
-        isNew: false,
+    if (!applyUsagePayloadToTarget(state.usage, data, formatResetCountdown)) return;
+    if (data && (data.conversations_total !== undefined || data.steps_total !== undefined || data.reset_in_seconds !== undefined)) {
+      state.usageLiveStats = {
+        conversationsTotal: Number(data.conversations_total) || 0,
+        conversationsRunning: Number(data.conversations_running) || 0,
+        stepsTotal: Number(data.steps_total) || 0,
+        resetIn: formatResetCountdown(data.reset_in_seconds),
+        resetAtEpoch: Number(data.reset_at_epoch) || 0,
       };
-    });
-    if (state.usage.primary) {
-      state.usage.primary.email = accountEmail;
-      state.usage.primary.planTier = planLabel;
-      if (models.length > 0) state.usage.primary.models = models;
     }
-    state.usageLiveStats = {
-      conversationsTotal: Number(data.conversations_total) || 0,
-      conversationsRunning: Number(data.conversations_running) || 0,
-      stepsTotal: Number(data.steps_total) || 0,
-      resetIn: formatResetCountdown(data.reset_in_seconds),
-      resetAtEpoch: Number(data.reset_at_epoch) || 0,
-    };
   }
 
   async function fetchLiveUsage(force = false) {
-    if ((!force && state.usageLoaded) || typeof fetch !== "function" || opts.disableFetch) return;
+    if ((!force && state.usageLoaded) || opts.disableFetch) return;
+    const shared = typeof window !== "undefined" ? window.__CSG_USAGE_CACHE__ : null;
+    if (!force && shared && shared.data && typeof shared.data === "object") {
+      applyLiveUsagePayload(shared.data);
+      if (Date.now() - (Number(shared.at) || 0) < 15000) {
+        state.usageLoaded = true;
+        if (state.open) render();
+        return;
+      }
+    }
+    if (typeof fetch !== "function") return;
     state.usageLoaded = true;
     state.usageLoading = true;
     if (state.open && state.activeTab === "usage") render();
     try {
-      const resp = await fetch(resolveUsageApiUrl(), { credentials: "same-origin" }).catch(() => null);
+      const resp = await fetch(resolveUsageApiUrl(), { credentials: "include", cache: "no-store" }).catch(() => null);
       if (resp && resp.ok) {
         const data = await resp.json();
-        applyLiveUsagePayload(data);
+        if (data && typeof data === "object") {
+          if (typeof window !== "undefined") {
+            window.__CSG_USAGE_CACHE__ = { data, at: Date.now() };
+          }
+          applyLiveUsagePayload(data);
+        }
       }
     } catch {}
     state.usageLoading = false;
-    if (state.open && state.activeTab === "usage") render();
+    if (state.open) render();
   }
 
   function openQrSyncModal(mode) {
@@ -2536,21 +2783,32 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const pool = (state.usage && state.usage.rotationPool && Array.isArray(state.usage.rotationPool.accounts))
       ? state.usage.rotationPool.accounts
       : [];
+    const providerAccts = (state.usage && Array.isArray(state.usage.providers)) ? state.usage.providers : [];
     const allAccts = [];
+    const seenKeys = new Set();
+    const pushAcct = (item) => {
+      const key = String(item.email || item.id || "").trim().toLowerCase();
+      if (!key || seenKeys.has(key)) return;
+      seenKeys.add(key);
+      allAccts.push(item);
+    };
     if (primary.email || primary.displayName) {
-      allAccts.push({
+      pushAcct({
         id: primary.id || "primary",
-        email: primary.email || "Primary Account",
+        email: primary.email || primary.displayName || "Primary Account",
         label: primary.displayName || "primary",
         isPrimary: true,
         state: primary.state || "active",
       });
     }
     for (const a of pool) {
-      allAccts.push({ ...a, isPrimary: false });
+      pushAcct({ ...a, isPrimary: Boolean(a.isPrimary) && allAccts.length === 0 });
+    }
+    for (const pr of providerAccts) {
+      pushAcct({ ...pr, isPrimary: false });
     }
     for (const p of state.accountsProfiles) {
-      if (!allAccts.some((x) => x.id === p.id)) allAccts.push(p);
+      pushAcct(p);
     }
     const acctRows = allAccts.length > 0
       ? allAccts.map((a) => {
@@ -2982,20 +3240,23 @@ export function mountSettingsModal(rootEl, opts = {}) {
     if (!q) return [];
     const out = [];
     const seen = new Set();
-    const pushItem = (paneSlug, paneLabel, label) => {
+    const sectionLabels = new Map(SETTINGS_SECTIONS.map((s) => [s.id, s.label]));
+    const pushItem = (paneSlug, paneLabel, label, breadcrumb) => {
       const key = `${paneSlug}::${label}`;
       if (seen.has(key)) return;
       seen.add(key);
-      out.push({ paneSlug, paneLabel, label });
+      out.push({ paneSlug, paneLabel, label, breadcrumb: breadcrumb || `${paneLabel} > ${label}` });
     };
     for (const p of SETTINGS_PANES) {
+      const secLabel = sectionLabels.get(p.section) || p.label;
       if (p.label.toLowerCase().includes(q) || p.title.toLowerCase().includes(q) || (p.subtitle || "").toLowerCase().includes(q)) {
-        pushItem(p.slug, p.label, p.title);
+        pushItem(p.slug, p.label, p.title, `${secLabel} > ${p.title}`);
       }
       for (const g of p.groups || []) {
+        const grpTitle = g.title || p.label;
         for (const c of g.controls || []) {
           if ((c.label || "").toLowerCase().includes(q) || (c.description || "").toLowerCase().includes(q)) {
-            pushItem(p.slug, p.label, c.label);
+            pushItem(p.slug, p.label, c.label, `${p.label} > ${grpTitle}`);
           }
         }
       }
@@ -3018,11 +3279,11 @@ export function mountSettingsModal(rootEl, opts = {}) {
       ["cos", "COS", "COS Status / Roots / Capabilities / Plugins / Tunnel & MCP"],
     ];
     for (const [slug, plbl, lbl] of extraEntries) {
-      if (lbl.toLowerCase().includes(q)) pushItem(slug, plbl, lbl);
+      if (lbl.toLowerCase().includes(q)) pushItem(slug, plbl, lbl, `${plbl} > ${lbl}`);
     }
     for (const m of SETTINGS_MOD_DEFINITIONS) {
       if (m.title.toLowerCase().includes(q) || m.description.toLowerCase().includes(q)) {
-        pushItem("mods", "Mods", m.title);
+        pushItem("mods", "Mods", m.title, `Mods > ${m.title}`);
       }
     }
     return out.slice(0, 24);
@@ -3205,7 +3466,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       const hdrPad = secIdx === 0 ? "padding:4px 16px 2px 16px;" : "padding:16px 16px 2px 16px;";
       if (sec.id === "projects") {
         const projList = Array.isArray(state.projects) ? state.projects : [];
-        const visibleProjects = state.projectsExpanded ? projList : projList.slice(0, 5);
+        const visibleProjects = state.projectsExpanded ? projList : projList.slice(0, 3);
         const items = visibleProjects.length > 0
           ? visibleProjects.map(
             (p) => {
@@ -3222,8 +3483,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
             }
           ).join("")
           : `<div style="padding:4px 16px;font-size:12px;color:var(--muted-foreground);">No projects found</div>`;
-        const showToggleBtn = projList.length > 5
-          ? `<button type="button" id="csg-proj-show-all" class="text-muted-foreground hover:text-foreground cursor-pointer border-none text-left" style="background:transparent;font-size:12px;line-height:16px;height:24px;margin:0 16px;padding:4px 0;">${state.projectsExpanded ? "Show less" : "Show all"}</button>`
+        const showToggleBtn = projList.length > 3
+          ? `<button type="button" id="csg-proj-show-all" class="text-muted-foreground hover:text-foreground cursor-pointer border-none text-left" style="background:transparent;font-size:12px;line-height:16px;height:24px;margin:0 16px;padding:4px 0;">${state.projectsExpanded ? "Show Less" : "Show All"}</button>`
           : "";
         return `
           <div style="${hdrPad}"><h2 id="csg-sec-projects" class="m-0 uppercase text-muted-foreground select-none" style="font-size:11px;font-weight:550;line-height:16px;letter-spacing:-0.165px;">${sec.label}</h2></div>
@@ -3271,16 +3532,26 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }).join("");
 
     const primary = state.usage.primary;
+    const ssrAcct = extractSsrAccount();
+    const footerName = state.hideNameAndEmail
+      ? "Account"
+      : (state.identityMaskNative && state.identityDisplayName
+        ? state.identityDisplayName
+        : ((ssrAcct && ssrAcct.displayName) || (primary && primary.displayName) || (primary && primary.email) || "Account"));
+    const footerEmail = state.hideNameAndEmail
+      ? ""
+      : ((ssrAcct && ssrAcct.email) || (primary && primary.email) || "");
+    const footerAvatar = state.identityHasCustomAvatar
+      ? state.identityAvatarUrl
+      : ((ssrAcct && ssrAcct.avatarUrl) || state.identityAvatarUrl || FALLBACK_AVATAR_URL);
     const searchMatches = collectSearchResults(state.searchQuery);
     const hasSearchQuery = Boolean(state.searchQuery.trim());
     const searchResultsHtml = hasSearchQuery
       ? (searchMatches.length > 0
           ? searchMatches.map((m) => `
-              <li role="option">
-                <button type="button" class="csg-settings-search-item" data-search-jump="${escHtml(m.paneSlug)}">
-                  <span class="truncate">${escHtml(m.label)}</span>
-                  <span class="csg-settings-search-pane-tag">${escHtml(m.paneLabel)}</span>
-                </button>
+              <li role="option" tabindex="0" class="csg-settings-search-item" data-search-jump="${escHtml(m.paneSlug)}">
+                <span class="truncate font-medium">${escHtml(m.label)}</span>
+                <span class="csg-settings-search-pane-tag truncate">${escHtml(m.breadcrumb)}</span>
               </li>`).join("")
           : `<li role="option" class="text-xs text-muted-foreground" style="padding:6px 8px;">No matching settings</li>`)
       : "";
@@ -3288,7 +3559,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const accountActive = state.activeTab === "account";
     return `
       <aside id="csg-settings-sidebar" class="csg-settings-sidebar-col settings-sidebar" data-role="settings-sidebar">
-        <div class="csg-settings-sidebar-scroll">
+        <div class="csg-settings-sidebar-scroll flex-1 min-h-0 overflow-y-auto">
           <div class="sticky top-0" style="padding:12px 8px 4px 8px;background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar, #0a0a0c)) 68%, transparent);z-index:6;box-sizing:border-box;">
             <div class="agy-field relative flex items-center rounded-lg bg-sidebar-muted border border-border" style="height:32px;border-radius:8px;background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar-muted)) 58%, transparent);border-color:var(--agy-theme-border, var(--border));box-sizing:border-box;">
               ${svgIcon("search", 16, "absolute left-2 text-muted-foreground pointer-events-none")}
@@ -3301,8 +3572,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
           </div>
           ${secHtml}
         </div>
-        <div style="margin-top:auto;flex-shrink:0;padding:0;">
-          <div style="padding:0 8px 12px 8px;">
+        <div class="shrink-0" style="flex-shrink:0;padding:0;position:relative;z-index:2;">
+          <div style="padding:8px 8px 12px 8px;">
             <button type="button" id="csg-btn-feedback" data-csg-action="settings.feedback" data-btn-event="${SETTINGS_EVENT_IDS.FEEDBACK}"
               aria-current="${feedbackActive ? "page" : "false"}"
               class="flex items-center w-full rounded-lg cursor-pointer border-none text-left"
@@ -3316,12 +3587,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
               aria-current="${accountActive ? "page" : "false"}"
               class="flex items-center w-full rounded-lg cursor-pointer border-none text-left"
               style="height:48px;min-height:48px;padding:6px 8px;gap:8px;background:${accountActive ? "var(--secondary, #262629)" : "transparent"};color:var(--foreground);box-sizing:border-box;">
-              ${(state.identityAvatarUrl || FALLBACK_AVATAR_URL)
-                ? `<img src="${escHtml(state.identityAvatarUrl || FALLBACK_AVATAR_URL)}" alt="${escHtml(state.identityDisplayName || (primary && primary.displayName) || "Account")}" class="csg-settings-avatar-img" width="28" height="28" />`
+              ${footerAvatar
+                ? `<img src="${escHtml(footerAvatar)}" alt="${escHtml(footerName)}" class="csg-settings-avatar-img" width="28" height="28" />`
                 : `<span class="csg-settings-avatar-img inline-flex items-center justify-center rounded-full bg-secondary text-foreground" style="width:28px;height:28px;font-size:12px;font-weight:500;">?</span>`}
               <span style="display:flex;flex-direction:column;min-width:0;">
-                <span class="truncate" style="font-size:13px;font-weight:500;">${escHtml(state.identityMaskNative && state.identityDisplayName ? state.identityDisplayName : ((primary && primary.displayName) || "Account"))}</span>
-                <span class="truncate" style="font-size:11px;color:var(--muted-foreground);">${escHtml((primary && primary.email) || "")}</span>
+                <span class="truncate" style="font-size:13px;font-weight:500;">${escHtml(footerName)}</span>
+                <span class="truncate" style="font-size:11px;color:var(--muted-foreground);">${escHtml(footerEmail)}</span>
               </span>
             </button>
           </div>
@@ -3427,7 +3698,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const prevScroller = rootEl.querySelector("#csg-settings-content");
     const prevScrollTop = prevScroller ? prevScroller.scrollTop : 0;
     const prevThemeGrid = rootEl.querySelector(".agy-theme-grid");
-    const prevThemeGridLeft = prevThemeGrid ? prevThemeGrid.scrollLeft : 0;
+    const prevThemeGridTop = prevThemeGrid ? prevThemeGrid.scrollTop : 0;
     const prevBgGrid = rootEl.querySelector("[data-ap-bg-grid]");
     const prevBgGridTop = prevBgGrid ? prevBgGrid.scrollTop : 0;
     let freshlyMounted = false;
@@ -3436,7 +3707,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       const nextScroller = rootEl.querySelector("#csg-settings-content");
       if (nextScroller && prevScrollTop > 0) nextScroller.scrollTop = prevScrollTop;
       const nextThemeGrid = rootEl.querySelector(".agy-theme-grid");
-      if (nextThemeGrid && prevThemeGridLeft > 0) nextThemeGrid.scrollLeft = prevThemeGridLeft;
+      if (nextThemeGrid && prevThemeGridTop > 0) nextThemeGrid.scrollTop = prevThemeGridTop;
       const nextBgGrid = rootEl.querySelector("[data-ap-bg-grid]");
       if (nextBgGrid && prevBgGridTop > 0) nextBgGrid.scrollTop = prevBgGridTop;
     } else {
@@ -3458,6 +3729,20 @@ export function mountSettingsModal(rootEl, opts = {}) {
           </div>
         </div>
       `;
+    }
+    const themeGridEl = rootEl.querySelector("#agy-appearance-panel .agy-theme-grid");
+    if (themeGridEl && themeGridEl.style && typeof themeGridEl.style.setProperty === "function") {
+      themeGridEl.style.setProperty("display", "grid", "important");
+      themeGridEl.style.setProperty("grid-template-columns", "repeat(auto-fill, minmax(126px, 1fr))", "important");
+      themeGridEl.style.setProperty("gap", "8px", "important");
+      themeGridEl.style.setProperty("overflow-x", "visible", "important");
+      themeGridEl.style.setProperty("overflow-y", "auto", "important");
+      themeGridEl.querySelectorAll(".agy-theme-card").forEach((cardEl) => {
+        if (cardEl && cardEl.style && typeof cardEl.style.setProperty === "function") {
+          cardEl.style.setProperty("width", "100%", "important");
+          cardEl.style.setProperty("min-width", "0", "important");
+        }
+      });
     }
     applyLiveShellTestids();
     wireDomEvents();
@@ -3972,15 +4257,22 @@ export function mountSettingsModal(rootEl, opts = {}) {
       });
     }
 
-    rootEl.querySelectorAll("[data-search-jump]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const slug = btn.dataset.searchJump;
+    rootEl.querySelectorAll("[data-search-jump]").forEach((item) => {
+      const jump = () => {
+        const slug = item.dataset.searchJump;
         if (slug) {
           state.activeTab = slug;
           state.permSubview = "";
           state.browserSubview = "";
           state.searchQuery = "";
           render();
+        }
+      };
+      item.addEventListener("click", jump);
+      item.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          jump();
         }
       });
     });
@@ -4122,11 +4414,15 @@ export function mountSettingsModal(rootEl, opts = {}) {
             state.activeTab = "accounts";
             render();
           }
-        } else if (evId === SETTINGS_EVENT_IDS.PERM_TOOLS) {
+        } else if (evId === SETTINGS_EVENT_IDS.PERM_TOOLS || evId === SETTINGS_EVENT_IDS.PERM_OUTSIDE_SANDBOX) {
           state.permSubview = "tools";
           render();
         } else if (evId === SETTINGS_EVENT_IDS.PERM_NETWORK) {
           state.permSubview = "network";
+          render();
+        } else if (evId === SETTINGS_EVENT_IDS.PERM_BROWSER_RULES) {
+          state.activeTab = "browser";
+          state.browserSubview = "rules";
           render();
         } else if (evId === SETTINGS_EVENT_IDS.BROWSER_RULES) {
           state.browserSubview = "rules";
@@ -4843,6 +5139,27 @@ export function mountSettingsModal(rootEl, opts = {}) {
       return;
     }
     if (ev.key === "Escape") {
+      if (typeof document !== "undefined") {
+        const settingsDlg = rootEl.querySelector("#csg-settings-dialog");
+        const qrModal = document.querySelector("#qr-sync-modal, #csg-qr-sync-modal");
+        if (qrModal) {
+          const qrOpen = qrModal.hasAttribute("data-open") ||
+            (!qrModal.hasAttribute("hidden") && qrModal.getAttribute("aria-hidden") !== "true");
+          if (qrOpen) return;
+        }
+        const openDialogs = document.querySelectorAll('[role="dialog"]');
+        for (const dlg of openDialogs) {
+          if (dlg === settingsDlg || (settingsDlg && settingsDlg.contains(dlg))) continue;
+          if (dlg.hasAttribute("hidden") || dlg.hasAttribute("data-closed") || dlg.getAttribute("aria-hidden") === "true") continue;
+          const host = dlg.closest("#qr-sync-modal, #csg-qr-sync-modal");
+          if (host && (host.hasAttribute("hidden") || host.getAttribute("aria-hidden") === "true")) continue;
+          if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+            const cs = window.getComputedStyle(dlg);
+            if (cs.display === "none" || cs.visibility === "hidden") continue;
+          }
+          return;
+        }
+      }
       ev.preventDefault();
       ev.stopPropagation();
       closeModal();
@@ -4909,14 +5226,25 @@ export function mountSettingsModal(rootEl, opts = {}) {
   };
 
   let onOpenSettings = null;
+  let onUsageUpdated = null;
   if (typeof window !== "undefined") {
     onOpenSettings = (ev) => {
       const det = (ev && ev.detail) || {};
       const targetTab = det.targetScreen || det.tab || det.pane || "";
       openModal(targetTab || "general");
     };
+    onUsageUpdated = (ev) => {
+      const payload = (ev && ev.detail && (ev.detail.data || ev.detail))
+        || (window.__CSG_USAGE_CACHE__ && window.__CSG_USAGE_CACHE__.data)
+        || null;
+      if (payload && typeof payload === "object") {
+        applyLiveUsagePayload(payload);
+        if (state.open) render();
+      }
+    };
     window.addEventListener("csg:open-settings", onOpenSettings);
     window.addEventListener("csg:accounts:open-settings", onOpenSettings);
+    window.addEventListener("csg:usage-updated", onUsageUpdated);
   }
 
   applyTheme(state.theme);
@@ -4925,6 +5253,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
   applyFestiveEffectsToDocument();
   render();
   fetchLiveProjects();
+  fetchLiveUsage(false);
 
   const api = {
     getState: () => ({ ...state }),
@@ -4952,6 +5281,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
       if (typeof window !== "undefined" && onOpenSettings) {
         window.removeEventListener("csg:open-settings", onOpenSettings);
         window.removeEventListener("csg:accounts:open-settings", onOpenSettings);
+      }
+      if (typeof window !== "undefined" && onUsageUpdated) {
+        window.removeEventListener("csg:usage-updated", onUsageUpdated);
       }
       if (typeof window !== "undefined" && window.__csgSettingsCtrl === api) {
         window.__csgSettingsCtrl = null;

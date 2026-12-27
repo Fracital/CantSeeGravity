@@ -264,6 +264,34 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && url.pathname === "/api/conversations") {
+      const authenticated = await verifyRequestAuthCached(req);
+      if (!authenticated) {
+        sendJson(res, 401, { ok: false, error: "unauthorized" });
+        return;
+      }
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 8000);
+      try {
+        const upstream = await fetch(`${ORCH_URL}/api/conversations${url.search || ""}`, {
+          method: "GET",
+          signal: ac.signal,
+        });
+        const bodyBuf = Buffer.from(await upstream.arrayBuffer());
+        res.writeHead(upstream.status, {
+          ...NO_STORE_HEADERS,
+          "Content-Type": upstream.headers.get("content-type") || "application/json; charset=utf-8",
+          "Content-Length": String(bodyBuf.length),
+        });
+        res.end(bodyBuf);
+      } catch {
+        sendJson(res, 502, { ok: false, error: "orchestrator_unavailable" });
+      } finally {
+        clearTimeout(timer);
+      }
+      return;
+    }
+
     if (req.method === "POST" && url.pathname === "/api/sync/qr-code") {
       const authenticated = await verifyRequestAuthCached(req);
       if (!authenticated) {

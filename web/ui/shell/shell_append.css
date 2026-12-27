@@ -136,6 +136,10 @@ body[data-font-loaded="google-sans-flex"] #root {
   font-weight: 350;
 }
 
+html[data-agy-tabbar-enabled="0"] #agy-browser-tabstrip {
+  display: none;
+}
+
 .agy-layout-vars {
   --sidebar-width: min(256px, max(0px, 100vw - 309px));
   --aux-pane-width: 0px;

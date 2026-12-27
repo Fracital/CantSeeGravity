@@ -39,7 +39,7 @@ const TRIGGER_MAP = Object.freeze([
   { selector: "[aria-label^='Agent permissions']", menuId: "execution_mode_menu", side: "top", align: "end" },
   { selector: "[aria-label='Customize Sidebar']", menuId: "customize_sidebar", side: "bottom", align: "start" },
   { selector: "[aria-label='Pinned Actions']", menuId: "pinned_actions", side: "bottom", align: "start" },
-  { selector: "[aria-label='More options'], [aria-label='Conversation options'], .conversation-kebab", menuId: "conversation_context_menu", side: "bottom", align: "start", verbatimCtx: true },
+  { selector: "[aria-label='More options']:not([data-action='project-kebab']), [aria-label='Conversation options'], .conversation-kebab", menuId: "conversation_context_menu", side: "bottom", align: "start", verbatimCtx: true },
   { selector: "[aria-label='Search Conversations']", menuId: "search_modal", side: "center", align: "center" }
 ]);
 

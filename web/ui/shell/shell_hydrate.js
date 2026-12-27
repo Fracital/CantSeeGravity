@@ -2466,13 +2466,20 @@ function setupShellDropdownsAndProjects() {
         const sub = document.createElement("div");
         sub.setAttribute("role", "menu");
         sub.className = "hidden bg-popover border border-border rounded-xl shadow-lg p-1";
-        sub.style.cssText = "position:absolute;left:100%;top:-4px;margin-left:4px;min-width:204px;z-index:99996;";
+        sub.style.cssText = "display:none;position:absolute;left:100%;top:-4px;margin-left:4px;min-width:204px;z-index:99996;";
         for (const it of items) sub.appendChild(buildSubmenuRow(it.label, it.shortcut, it.onRun, closePopover));
         wrap.addEventListener("mouseenter", () => {
-          menu.querySelectorAll('[data-logo-sub="1"]').forEach((s) => s.classList.add("hidden"));
+          menu.querySelectorAll('[data-logo-sub="1"]').forEach((s) => {
+            s.classList.add("hidden");
+            s.style.display = "none";
+          });
           sub.classList.remove("hidden");
+          sub.style.display = "block";
         });
-        wrap.addEventListener("mouseleave", () => sub.classList.add("hidden"));
+        wrap.addEventListener("mouseleave", () => {
+          sub.classList.add("hidden");
+          sub.style.display = "none";
+        });
         sub.setAttribute("data-logo-sub", "1");
         wrap.appendChild(trigger);
         wrap.appendChild(sub);
@@ -2795,7 +2802,17 @@ function setupShellDropdownsAndProjects() {
   let settingsCtrl = null;
   let settingsLoading = null;
   let settingsModulePromise = null;
+  const ensureSettingsStylesheet = () => {
+    if (!document.querySelector('link[data-csg-settings-css="1"]')) {
+      const link = document.createElement("link");
+      link.dataset.csgSettingsCss = "1";
+      link.rel = "stylesheet";
+      link.href = "/ui/settings/settings_append.css?v=56";
+      document.head.appendChild(link);
+    }
+  };
   const preloadSettingsModule = () => {
+    ensureSettingsStylesheet();
     if (!settingsModulePromise) {
       settingsModulePromise = import("/ui/settings/settings_modal.js").catch(() => {
         settingsModulePromise = null;
@@ -2804,21 +2821,12 @@ function setupShellDropdownsAndProjects() {
     }
     return settingsModulePromise;
   };
-  if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(() => { preloadSettingsModule(); }, { timeout: 1500 });
-  } else {
-    window.setTimeout(() => { preloadSettingsModule(); }, 600);
-  }
+  /* Eagerly preload settings module + CSS on boot so cold Ctrl+, opens under 100ms */
+  queueMicrotask(() => { preloadSettingsModule(); });
   const openRealSettingsModal = async () => {
     const slot = document.getElementById("csg-slot-settings");
     if (!slot) return;
-    if (!document.querySelector('link[data-csg-settings-css="1"]')) {
-      const link = document.createElement("link");
-      link.dataset.csgSettingsCss = "1";
-      link.rel = "stylesheet";
-      link.href = "/ui/settings/settings_append.css?v=56";
-      document.head.appendChild(link);
-    }
+    ensureSettingsStylesheet();
     if (settingsCtrl && document.getElementById("csg-settings-dialog")) {
       settingsCtrl.open();
       return;
@@ -7102,8 +7110,20 @@ function setupShellDropdownsAndProjects() {
   /* Restore signed-in Darcy greeting & sidebar account footer + auto-bootstrap HMAC SSR cookie (#2043, #2153 item 1, #3040, #3389) */
   let ssrSessionBootstrapped = false;
   let triggerPostAuthHydration = null;
-  const isSshConnectedOrAuthed = () =>
-    Boolean(window.__CSG_SSR_STATE__?.authenticated === true || remoteState.connected === true);
+  const isSshConnectedOrAuthed = () => {
+    if (window.__CSG_SSR_STATE__?.authenticated === true || remoteState.connected === true) return true;
+    try {
+      const ssrEl = document.getElementById("__CSG_SSR_STATE__");
+      if (ssrEl && ssrEl.textContent) {
+        const parsed = JSON.parse(ssrEl.textContent);
+        if (parsed && parsed.authenticated === true) {
+          window.__CSG_SSR_STATE__ = parsed;
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  };
   const syncSshFooterVisibility = () => {
     const sshFooterBtn = document.getElementById("csg-ssh-footer-btn");
     if (!sshFooterBtn) return;
