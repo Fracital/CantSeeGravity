@@ -835,17 +835,23 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const raiseAboveSettings = () => {
       if (typeof document === "undefined") return;
       const modal = document.getElementById("qr-sync-modal");
-      if (modal) modal.style.zIndex = "2147482100";
+      if (modal) {
+        modal.style.position = "fixed";
+        modal.style.inset = "0";
+        modal.style.zIndex = "2147482100";
+      }
     };
     const openNow = () => {
       if (typeof window.csgOpenQrSync === "function") {
-        window.csgOpenQrSync({ mode });
+        const res = window.csgOpenQrSync({ mode });
         raiseAboveSettings();
+        if (res && typeof res.then === "function") res.then(raiseAboveSettings, () => {});
         return true;
       }
       if (window.csgQrSyncModal && typeof window.csgQrSyncModal.open === "function") {
-        window.csgQrSyncModal.open(null, mode);
+        const res = window.csgQrSyncModal.open(null, mode);
         raiseAboveSettings();
+        if (res && typeof res.then === "function") res.then(raiseAboveSettings, () => {});
         return true;
       }
       return false;
@@ -3855,11 +3861,61 @@ export function mountSettingsModal(rootEl, opts = {}) {
   }
 
   let savedSidebarScrollTop = 0;
+  let lastSidebarKey = "";
+
+  function computeSidebarKey() {
+    const primary = state.usage && state.usage.primary ? state.usage.primary : null;
+    const projSlugs = Array.isArray(state.projects)
+      ? state.projects.map((p) => (p && p.slug ? p.slug : "")).join(",")
+      : "";
+    return JSON.stringify([
+      state.searchQuery,
+      Boolean(state.projectsExpanded),
+      projSlugs,
+      Boolean(state.hideNameAndEmail),
+      Boolean(state.identityMaskNative),
+      state.identityDisplayName || "",
+      Boolean(state.identityHasCustomAvatar),
+      state.identityAvatarUrl || "",
+      (primary && primary.displayName) || "",
+      (primary && primary.email) || "",
+    ]);
+  }
+
+  function syncSidebarActiveStates(sidebarEl) {
+    if (!sidebarEl) return;
+    sidebarEl.querySelectorAll("[data-tab]").forEach((btn) => {
+      const active = btn.dataset.tab === state.activeTab;
+      btn.setAttribute("aria-current", active ? "page" : "false");
+      btn.classList.toggle("bg-sidebar-secondary", active);
+      btn.classList.toggle("hover:bg-sidebar-muted", !active);
+      btn.style.background = active ? "var(--secondary, #262629)" : "transparent";
+      btn.style.color = active ? "var(--foreground)" : "var(--secondary-foreground)";
+    });
+    const feedbackBtn = sidebarEl.querySelector("#csg-btn-feedback");
+    if (feedbackBtn) {
+      const feedbackActive = state.activeTab === "feedback";
+      feedbackBtn.setAttribute("aria-current", feedbackActive ? "page" : "false");
+      feedbackBtn.style.background = feedbackActive ? "var(--secondary, #262629)" : "transparent";
+      feedbackBtn.style.color = feedbackActive ? "var(--foreground)" : "var(--secondary-foreground)";
+    }
+    const accountBtn = sidebarEl.querySelector("#csg-btn-account");
+    if (accountBtn) {
+      const accountActive = state.activeTab === "account";
+      accountBtn.setAttribute("aria-current", accountActive ? "page" : "false");
+      accountBtn.style.background = accountActive ? "var(--secondary, #262629)" : "transparent";
+    }
+    sidebarEl.querySelectorAll("[data-project-row]").forEach((btn) => {
+      const sel = state.selectedProject === btn.dataset.projectRow;
+      btn.setAttribute("aria-selected", sel ? "true" : "false");
+    });
+  }
 
   function closeModal() {
     if (!state.open) return;
     state.open = false;
     savedSidebarScrollTop = 0;
+    lastSidebarKey = "";
     emit(SETTINGS_EVENT_IDS.CLOSE);
     render();
     if (lastFocusedBeforeOpen && lastFocusedBeforeOpen.isConnected && typeof lastFocusedBeforeOpen.focus === "function") {
@@ -3892,6 +3948,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
   function render() {
     if (!state.open) {
       rootEl.innerHTML = "";
+      lastSidebarKey = "";
       return;
     }
     const existingSplit = rootEl.querySelector("#csg-settings-split");
@@ -3905,20 +3962,29 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const prevBgGrid = rootEl.querySelector("[data-ap-bg-grid]");
     const prevBgGridTop = prevBgGrid ? prevBgGrid.scrollTop : 0;
     const activePane = SETTINGS_PANES.find((p) => p.slug === state.activeTab) || SETTINGS_PANES[0];
-    const splitHtml = `
-      ${renderSidebar()}
-      <section id="csg-settings-content" class="csg-settings-content-col" data-role="settings-main-scroller">
-        <div data-role="settings-content">${renderPaneContent(activePane)}</div>
-      </section>
-    `;
+    const sidebarKey = computeSidebarKey();
     let freshlyMounted = false;
     if (existingSplit && rootEl.querySelector("#csg-settings-dialog")) {
-      existingSplit.innerHTML = splitHtml;
-      const nextSidebarScroll = rootEl.querySelector(".csg-settings-sidebar-scroll");
-      const restoreSidebarTop = prevSidebarScrollTop > 0 ? prevSidebarScrollTop : savedSidebarScrollTop;
-      if (nextSidebarScroll && restoreSidebarTop > 0) {
-        void nextSidebarScroll.offsetHeight;
-        nextSidebarScroll.scrollTop = restoreSidebarTop;
+      const existingSidebar = existingSplit.querySelector("#csg-settings-sidebar");
+      const existingContent = existingSplit.querySelector("#csg-settings-content");
+      if (existingSidebar && existingContent && sidebarKey === lastSidebarKey) {
+        /* Keep .csg-settings-sidebar-scroll mounted so scrollTop never flashes to 0 on pane switches */
+        existingContent.innerHTML = `<div data-role="settings-content">${renderPaneContent(activePane)}</div>`;
+        syncSidebarActiveStates(existingSidebar);
+      } else {
+        const splitHtml = `
+          ${renderSidebar()}
+          <section id="csg-settings-content" class="csg-settings-content-col" data-role="settings-main-scroller">
+            <div data-role="settings-content">${renderPaneContent(activePane)}</div>
+          </section>
+        `;
+        existingSplit.innerHTML = splitHtml;
+        const nextSidebarScroll = rootEl.querySelector(".csg-settings-sidebar-scroll");
+        const restoreSidebarTop = prevSidebarScrollTop > 0 ? prevSidebarScrollTop : savedSidebarScrollTop;
+        if (nextSidebarScroll && restoreSidebarTop > 0) {
+          void nextSidebarScroll.offsetHeight;
+          nextSidebarScroll.scrollTop = restoreSidebarTop;
+        }
       }
       const nextScroller = rootEl.querySelector("#csg-settings-content");
       if (nextScroller && prevScrollTop > 0) nextScroller.scrollTop = prevScrollTop;
@@ -3928,6 +3994,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
       if (nextBgGrid && prevBgGridTop > 0) nextBgGrid.scrollTop = prevBgGridTop;
     } else {
       freshlyMounted = true;
+      const splitHtml = `
+        ${renderSidebar()}
+        <section id="csg-settings-content" class="csg-settings-content-col" data-role="settings-main-scroller">
+          <div data-role="settings-content">${renderPaneContent(activePane)}</div>
+        </section>
+      `;
       if (typeof document !== "undefined" && document.activeElement && !rootEl.contains(document.activeElement)) {
         lastFocusedBeforeOpen = document.activeElement;
       }
@@ -3946,6 +4018,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         </div>
       `;
     }
+    lastSidebarKey = sidebarKey;
     const themeGridEl = rootEl.querySelector("#agy-appearance-panel .agy-theme-grid");
     if (themeGridEl && themeGridEl.style && typeof themeGridEl.style.setProperty === "function") {
       themeGridEl.style.setProperty("display", "grid", "important");
@@ -3988,7 +4061,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
 
     const searchInput = rootEl.querySelector('[data-role="settings-search-input"]');
-    if (searchInput) {
+    if (searchInput && !searchInput.dataset.csgBound) {
+      searchInput.dataset.csgBound = "1";
       const commitSearch = (val) => {
         state.searchQuery = val;
         emit(SETTINGS_EVENT_IDS.SEARCH_INPUT, state.searchQuery);
@@ -4030,6 +4104,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
 
     rootEl.querySelectorAll("[data-tab]").forEach((btn) => {
+      if (btn.dataset.csgTabBound) return;
+      btn.dataset.csgTabBound = "1";
       btn.addEventListener("click", () => {
         const scroller = rootEl.querySelector("#csg-settings-content");
         if (scroller) scrollByTab.set(state.activeTab, scroller.scrollTop);
@@ -4474,7 +4550,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
 
     const showAllProjBtn = rootEl.querySelector("#csg-proj-show-all");
-    if (showAllProjBtn) {
+    if (showAllProjBtn && !showAllProjBtn.dataset.csgBound) {
+      showAllProjBtn.dataset.csgBound = "1";
       showAllProjBtn.addEventListener("click", () => {
         state.projectsExpanded = !state.projectsExpanded;
         render();
@@ -4482,6 +4559,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
 
     rootEl.querySelectorAll("[data-search-jump]").forEach((item) => {
+      if (item.dataset.csgBound) return;
+      item.dataset.csgBound = "1";
       const jump = () => {
         const slug = item.dataset.searchJump;
         if (slug) {
@@ -4523,6 +4602,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
     });
 
     rootEl.querySelectorAll("[data-project-row]").forEach((btn) => {
+      if (btn.dataset.csgProjBound) return;
+      btn.dataset.csgProjBound = "1";
       btn.addEventListener("click", () => {
         state.selectedProject = btn.dataset.projectRow;
         render();
@@ -4592,6 +4673,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
 
     rootEl.querySelectorAll("[data-btn-event]").forEach((btn) => {
+      if (btn.dataset.csgBtnBound) return;
+      btn.dataset.csgBtnBound = "1";
       btn.addEventListener("click", () => {
         const evId = Number(btn.dataset.btnEvent);
         if (evId === SETTINGS_EVENT_IDS.SYNC_OPEN_QR) {
@@ -5400,43 +5483,63 @@ export function mountSettingsModal(rootEl, opts = {}) {
       render();
       return;
     }
-    if (ev.key === "Escape") {
+    const isEsc = ev.key === "Escape" || ev.key === "Esc" || ev.code === "Escape" || ev.keyCode === 27;
+    if (isEsc) {
       if (typeof document !== "undefined") {
         const settingsDlg = rootEl.querySelector("#csg-settings-dialog");
+        const qrCtrl = typeof window !== "undefined" ? window.csgQrSyncModal : null;
         const qrModal = document.querySelector("#qr-sync-modal, #csg-qr-sync-modal");
-        if (qrModal) {
-          const qrOpen = qrModal.hasAttribute("data-open") ||
-            (!qrModal.hasAttribute("hidden") && qrModal.getAttribute("aria-hidden") !== "true");
-          if (qrOpen) {
-            ev.preventDefault();
-            ev.stopPropagation();
-            if (typeof window !== "undefined" && window.csgQrSyncModal && typeof window.csgQrSyncModal.close === "function") {
-              window.csgQrSyncModal.close();
-            } else {
-              qrModal.setAttribute("data-closed", "");
-              qrModal.removeAttribute("data-open");
-              qrModal.setAttribute("aria-hidden", "true");
-              qrModal.hidden = true;
-              qrModal.style.display = "none";
-            }
-            return;
+        const qrOpenByCtrl = Boolean(qrCtrl && typeof qrCtrl.isOpen === "function" && qrCtrl.isOpen());
+        const qrOpenByDom = Boolean(
+          qrModal &&
+          !qrModal.hasAttribute("hidden") &&
+          !qrModal.hasAttribute("data-closed") &&
+          qrModal.getAttribute("aria-hidden") !== "true" &&
+          qrModal.style.display !== "none"
+        );
+        if (qrOpenByCtrl || qrOpenByDom) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (typeof ev.stopImmediatePropagation === "function") {
+            ev.stopImmediatePropagation();
           }
+          if (qrCtrl && typeof qrCtrl.close === "function") {
+            qrCtrl.close();
+          } else if (qrModal) {
+            qrModal.setAttribute("data-closed", "");
+            qrModal.removeAttribute("data-open");
+            qrModal.setAttribute("aria-hidden", "true");
+            qrModal.hidden = true;
+            qrModal.setAttribute("hidden", "");
+            qrModal.style.setProperty("display", "none", "important");
+            if (qrModal.dataset && qrModal.dataset.csgDynamicRoot === "1" && qrModal.parentNode) {
+              qrModal.parentNode.removeChild(qrModal);
+            }
+          }
+          return;
         }
         const openDialogs = document.querySelectorAll('[role="dialog"]');
         for (const dlg of openDialogs) {
           if (dlg === settingsDlg || (settingsDlg && settingsDlg.contains(dlg))) continue;
           if (dlg.hasAttribute("hidden") || dlg.hasAttribute("data-closed") || dlg.getAttribute("aria-hidden") === "true") continue;
           const host = dlg.closest("#qr-sync-modal, #csg-qr-sync-modal");
-          if (host && (host.hasAttribute("hidden") || host.getAttribute("aria-hidden") === "true")) continue;
+          if (host && (host.hasAttribute("hidden") || host.hasAttribute("data-closed") || host.getAttribute("aria-hidden") === "true")) continue;
           if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
             const cs = window.getComputedStyle(dlg);
             if (cs.display === "none" || cs.visibility === "hidden") continue;
+          }
+          if (typeof dlg.getBoundingClientRect === "function") {
+            const rect = dlg.getBoundingClientRect();
+            if (rect.width === 0 && rect.height === 0) continue;
           }
           return;
         }
       }
       ev.preventDefault();
       ev.stopPropagation();
+      if (typeof ev.stopImmediatePropagation === "function") {
+        ev.stopImmediatePropagation();
+      }
       closeModal();
       return;
     }
@@ -5467,7 +5570,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
       }
     }
   };
-  if (typeof document !== "undefined") {
+  if (typeof window !== "undefined") {
+    window.addEventListener("keydown", onKeyDown, true);
+  } else if (typeof document !== "undefined") {
     document.addEventListener("keydown", onKeyDown, true);
   }
 
@@ -5557,6 +5662,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
       closeModal();
     },
     destroy: () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("keydown", onKeyDown, true);
+      }
       if (typeof document !== "undefined") {
         document.removeEventListener("keydown", onKeyDown, true);
       }

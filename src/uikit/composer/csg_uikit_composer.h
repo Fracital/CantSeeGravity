@@ -86,7 +86,8 @@ typedef enum csg_composer_node_id {
 	CSG_COMPOSER_NODE_VOICE_DOCK         = 250, /* voice-dock */
 	CSG_COMPOSER_NODE_VOICE_MUTE         = 251, /* voice-mute-button */
 	CSG_COMPOSER_NODE_VOICE_DOCK_MUTE    = 252, /* voice-dock-mute */
-	CSG_COMPOSER_NODE_VOICE_SPEED        = 253  /* voice-speed-button */
+	CSG_COMPOSER_NODE_VOICE_SPEED        = 253, /* voice-speed-button */
+	CSG_COMPOSER_NODE_SEND_BTN_TID       = 254  /* send-button */
 } csg_composer_node_id_t;
 
 /* Event IDs (range 1201..1214, coordinated with @ui-menus) */

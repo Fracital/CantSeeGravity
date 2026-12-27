@@ -618,6 +618,17 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
+	},
+	{
+		.id         = CSG_COMPOSER_NODE_SEND_BTN_TID,
+		.parent_id  = CSG_COMPOSER_NODE_SEND_WRAP,
+		.tag        = "button",
+		.dom_id     = "send-button",
+		.classes    = "agy-send-button flex items-center justify-center w-7 h-7 p-1.5 rounded-full",
+		.text       = "",
+		.x = 1389.0f, .y = 915.0f, .w = 28.0f, .h = 28.0f,
+		.event_id   = CSG_COMPOSER_EV_SEND_SUBMIT,
+		.event_mask = EV_BIT(CSG_EV_CLICK) | EV_BIT(CSG_EV_SUBMIT)
 	}
 };
 

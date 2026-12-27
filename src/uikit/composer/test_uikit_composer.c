@@ -27,7 +27,7 @@ int main(void) {
 	assert(desc != NULL);
 	assert(surf == &desc->surface);
 	assert(strcmp(surf->name, "composer") == 0);
-	assert(surf->node_count == 54u);
+	assert(surf->node_count == 55u);
 	assert(surf->token_count == 16u);
 	assert(surf->event_count == 14u);
 	assert(desc->menu_count == 5u);

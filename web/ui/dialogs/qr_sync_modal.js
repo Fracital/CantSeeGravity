@@ -139,7 +139,10 @@ export function ensureQrModalRoot(rootId = "qr-sync-modal") {
   tpl.innerHTML = QR_MODAL_HTML.trim();
   root = tpl.content.firstElementChild;
   if (root && rootId !== "qr-sync-modal") root.id = rootId;
-  if (root) document.body.appendChild(root);
+  if (root) {
+    root.dataset.csgDynamicRoot = "1";
+    document.body.appendChild(root);
+  }
   return root;
 }
 
@@ -218,6 +221,8 @@ export class QrSyncModalController {
     this.countdownTimer = 0;
     this.copiedTimer = 0;
     this.returnFocusEl = null;
+    this._root = null;
+    this._isOpen = false;
 
     // Injectable hooks for @Main Worker (edge routes) and @ui-assets / @orchestrator (C11 QR renderer)
     this.onMintEnrollment = opts.onMintEnrollment || null;
@@ -231,7 +236,27 @@ export class QrSyncModalController {
   }
 
   getRoot() {
-    return ensureQrModalRoot(this.rootId);
+    if (typeof document === "undefined") return null;
+    const inDoc = document.getElementById(this.rootId);
+    if (inDoc) {
+      this._root = inDoc;
+      return inDoc;
+    }
+    if (this._root) return this._root;
+    const created = ensureQrModalRoot(this.rootId);
+    if (created) this._root = created;
+    return created;
+  }
+
+  isOpen() {
+    if (!this._isOpen) return false;
+    const root = typeof document !== "undefined" ? document.getElementById(this.rootId) : this._root;
+    if (!root || !root.isConnected) return false;
+    if (root.hidden || root.hasAttribute("data-closed") || root.getAttribute("aria-hidden") === "true") {
+      return false;
+    }
+    if (root.style && root.style.display === "none") return false;
+    return true;
   }
 
   setState(nextState, detail = "") {
@@ -257,7 +282,10 @@ export class QrSyncModalController {
   async open(openerEl = null, initialMode = "present") {
     const root = this.getRoot();
     if (!root) return false;
-    const alreadyOpen = root.hasAttribute("data-open") && !root.hidden;
+    if (!root.isConnected && typeof document !== "undefined" && document.body) {
+      document.body.appendChild(root);
+    }
+    const alreadyOpen = this.isOpen();
     if (!alreadyOpen || !this.returnFocusEl) {
       const candidate =
         openerEl instanceof HTMLElement
@@ -270,26 +298,37 @@ export class QrSyncModalController {
       }
     }
 
+    this._isOpen = true;
     const backdrop = root.querySelector("#qr-sync-backdrop");
     const positioner = root.querySelector("#qr-sync-positioner");
     const dialog = root.querySelector("#qr-sync-frame");
     root.hidden = false;
-    root.style.display = "";
+    root.removeAttribute("hidden");
+    root.style.removeProperty("display");
+    root.style.position = "fixed";
+    root.style.inset = "0";
+    root.style.zIndex = "2147482100";
     root.removeAttribute("data-closed");
     root.setAttribute("data-open", "");
     root.setAttribute("aria-hidden", "false");
     for (const el of [backdrop, positioner, dialog]) {
       if (!el) continue;
       el.hidden = false;
-      el.style.display = "";
+      el.removeAttribute("hidden");
+      el.style.removeProperty("display");
       el.removeAttribute("data-closed");
       el.setAttribute("data-open", "");
     }
+    if (backdrop) backdrop.style.zIndex = "2147482100";
+    if (positioner) positioner.style.zIndex = "2147482101";
 
     if (typeof window !== "undefined") {
+      window.removeEventListener("keydown", this._onKeyDown, true);
       window.addEventListener("keydown", this._onKeyDown, true);
+    } else if (typeof document !== "undefined") {
+      document.removeEventListener("keydown", this._onKeyDown, true);
+      document.addEventListener("keydown", this._onKeyDown, true);
     }
-    document.addEventListener("keydown", this._onKeyDown, true);
     backdrop?.addEventListener("click", this._onBackdropClick);
     positioner?.addEventListener("click", this._onPositionerClick);
 
@@ -312,7 +351,8 @@ export class QrSyncModalController {
   }
 
   close() {
-    const root = this.getRoot();
+    this._isOpen = false;
+    const root = typeof document !== "undefined" ? (document.getElementById(this.rootId) || this._root) : this._root;
     this.stopScanner();
     this._clearTimers();
     if (root) {
@@ -324,15 +364,21 @@ export class QrSyncModalController {
         el.setAttribute("data-closed", "");
         el.removeAttribute("data-open");
         el.hidden = true;
-        el.style.display = "none";
+        el.setAttribute("hidden", "");
+        el.style.setProperty("display", "none", "important");
       }
       root.setAttribute("data-closed", "");
       root.removeAttribute("data-open");
       root.setAttribute("aria-hidden", "true");
       root.hidden = true;
-      root.style.display = "none";
+      root.setAttribute("hidden", "");
+      root.style.setProperty("display", "none", "important");
       backdrop?.removeEventListener("click", this._onBackdropClick);
       positioner?.removeEventListener("click", this._onPositionerClick);
+      if (root.dataset && root.dataset.csgDynamicRoot === "1" && root.parentNode) {
+        this._root = root;
+        root.parentNode.removeChild(root);
+      }
     }
     if (typeof window !== "undefined") {
       window.removeEventListener("keydown", this._onKeyDown, true);
@@ -814,7 +860,9 @@ export class QrSyncModalController {
   }
 
   _onKeyDown(ev) {
-    if (ev.key === "Escape") {
+    const isEsc = ev.key === "Escape" || ev.key === "Esc" || ev.code === "Escape" || ev.keyCode === 27;
+    if (isEsc) {
+      if (!this.isOpen()) return;
       ev.preventDefault();
       ev.stopPropagation();
       if (typeof ev.stopImmediatePropagation === "function") {
