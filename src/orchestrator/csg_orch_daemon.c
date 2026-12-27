@@ -8577,8 +8577,11 @@ static pthread_mutex_t g_daemon_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t g_pool_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  g_pool_cv = PTHREAD_COND_INITIALIZER;
 
-#define CSG_POOL_WORKERS 32
-#define CSG_POOL_QMAX    128
+#define CSG_POOL_WORKERS 64
+#define CSG_POOL_QMAX    512
+#define CSG_MAX_LOCKED_WAITERS 16
+
+static _Atomic int g_locked_waiters = 0;
 
 static int g_pool_q[CSG_POOL_QMAX];
 static int g_pool_head = 0;
@@ -8986,8 +8989,16 @@ static void *daemon_worker_thread(void *arg) {
 			continue;
 		}
 
+		/* Never allow slow locked routes to starve the 64-worker pool: cap waiters at 16 so >=48 workers always serve lock-free fastpath */
+		if (atomic_fetch_add_explicit(&g_locked_waiters, 1, memory_order_acq_rel) >= CSG_MAX_LOCKED_WAITERS) {
+			atomic_fetch_sub_explicit(&g_locked_waiters, 1, memory_order_acq_rel);
+			send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"daemon_busy\"}");
+			close(cfd);
+			continue;
+		}
 		/* Acquire daemon mutex for routes using shared static buffers / mutable state */
 		pthread_mutex_lock(&g_daemon_mu);
+		atomic_fetch_sub_explicit(&g_locked_waiters, 1, memory_order_acq_rel);
 		static char req_buf[12 * 1024 * 1024];
 		memcpy(req_buf, small_req, (size_t)n);
 		req_buf[n] = '\0';
@@ -12436,7 +12447,7 @@ int main(int argc, char **argv) {
 		close(lfd);
 		return 1;
 	}
-	if (listen(lfd, 64) != 0) {
+	if (listen(lfd, 256) != 0) {
 		perror("listen");
 		close(lfd);
 		return 1;
