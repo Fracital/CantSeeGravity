@@ -55,7 +55,7 @@ function walk(dir, relPrefix = "") {
       if (SKIP_DIRS.has(ent.name)) continue;
       walk(full, rel);
     } else if (ent.isFile()) {
-      if (!isProductionFile(ent.name)) continue;
+      if (!isProductionFile(ent.name) && rel !== "terminal/index.html") continue;
       // Skip duplicate sw.js under brand/ (web/ui/pwa/sw.js is canonical)
       if (rel === "brand/sw.js") continue;
       const dst = path.join(uiDstRoot, rel);

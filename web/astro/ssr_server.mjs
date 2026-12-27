@@ -493,7 +493,11 @@ const server = http.createServer(async (req, res) => {
         url.pathname === "/api/mentions" ||
         url.pathname === "/api/slash-commands" ||
         url.pathname === "/api/personas" ||
-        url.pathname === "/api/projects");
+        url.pathname === "/api/projects" ||
+        url.pathname === "/api/files" ||
+        url.pathname === "/api/file" ||
+        url.pathname === "/api/diff" ||
+        url.pathname === "/api/overview");
     if (isWriteApiProxy || isReadApiProxy) {
       const authenticated = await verifyRequestAuthCached(req);
       if (!authenticated) {

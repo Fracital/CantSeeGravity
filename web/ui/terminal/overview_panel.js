@@ -690,6 +690,8 @@ export function openOrToggleInlineTerminal({ forceOpen = false } = {}) {
   if (nextOpen) {
     if (termBtn && typeof termBtn.click === "function") {
       termBtn.click();
+    } else if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("csg:open-aux-tab", { detail: { tab: "Terminal", label: "Terminal" } }));
     } else {
       const auxSlot = document.getElementById("csg-slot-aux");
       if (auxSlot && !auxSlot.querySelector('iframe[src*="/ui/terminal/"]')) {
