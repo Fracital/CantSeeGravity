@@ -301,19 +301,22 @@
     ctx.restore();
   }
 
+  /* bde(style, prop, fallback): parse positive border radius verbatim from main.js:20741 */
+  function readBorderRadius(cs, prop, fallback) {
+    var val = cs ? parseFloat(cs[prop]) : NaN;
+    return Number.isFinite(val) && val > 0 ? val : fallback != null ? fallback : 20;
+  }
+
   /* ade(): render both frost corners (top-right seed=7, bottom-left seed=23) */
   function renderHolidayFrost(opts) {
     var ctx = opts.ctx;
     if (!ctx) return;
     if (
-      !opts._fromComposer &&
+      !opts._fromMount &&
       ctx.canvas &&
-      ctx.canvas.dataset &&
-      ctx.canvas.dataset.csgFrostOwner === "composer"
+      activeFrostCanvases &&
+      activeFrostCanvases.has(ctx.canvas)
     ) {
-      if (root && root.csgShellSnow && typeof root.csgShellSnow.reclaimExclusiveCanvases === "function") {
-        root.csgShellSnow.reclaimExclusiveCanvases({ frostOnly: true });
-      }
       return;
     }
     var w = opts.width;
@@ -353,7 +356,9 @@
     try {
       return (
         typeof localStorage !== "undefined" &&
-        localStorage.getItem(SEASONAL_TOUCHES_KEY) === "false"
+        (localStorage.getItem(SEASONAL_TOUCHES_KEY) === "false" ||
+          localStorage.getItem("csg_snow_dismissed") === "1" ||
+          localStorage.getItem("csg.holiday.snow.dismissed") === "1")
       );
     } catch (_) {
       return false;
@@ -364,6 +369,8 @@
     try {
       if (typeof localStorage !== "undefined") {
         localStorage.setItem(SEASONAL_TOUCHES_KEY, dismissed ? "false" : "true");
+        localStorage.setItem("csg_snow_dismissed", dismissed ? "1" : "0");
+        localStorage.setItem("csg.holiday.snow.dismissed", dismissed ? "1" : "0");
       }
     } catch (_) {}
   }
@@ -375,6 +382,7 @@
   }
 
   var activeFrostMounts = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+  var activeFrostCanvases = typeof WeakSet !== "undefined" ? new WeakSet() : null;
   var activeSnowMounts = typeof WeakMap !== "undefined" ? new WeakMap() : null;
 
   function mountHolidayFrost(hostEl, opts) {
@@ -389,10 +397,6 @@
       return null;
     }
     if (existingOverlay) {
-      var existingCanvas = existingOverlay.querySelector("canvas");
-      if (existingCanvas && existingCanvas.dataset && existingCanvas.dataset.csgFrostOwner === "composer") {
-        return null;
-      }
       if (activeFrostMounts && activeFrostMounts.has(existingOverlay)) {
         var prevFrost = activeFrostMounts.get(existingOverlay);
         activeFrostMounts.delete(existingOverlay);
@@ -436,10 +440,11 @@
     }
     var targetGrow =
       opts.grow != null ? clamp01(opts.grow) : frostGrowFromTextLength(readTextLength());
-    var curGrow = reducedMotion ? 1 : 0;
+    var curGrow = reducedMotion ? 1 : targetGrow;
     var animRaf = 0;
     var animLastTs = 0;
     var destroyed = false;
+    if (activeFrostCanvases) activeFrostCanvases.add(canvas);
 
     function currentFrostPalette() {
       var isLight = document.documentElement.classList.contains("light");
@@ -463,6 +468,7 @@
           topRightRadius: trRadius,
           bottomLeftRadius: blRadius,
           palette: currentFrostPalette(),
+          _fromMount: true,
         });
       }
     }
@@ -519,10 +525,8 @@
       var nh = overlay.clientHeight || hostEl.clientHeight;
       if (nw <= 0 || nh <= 0) return;
       var cs = window.getComputedStyle(hostEl);
-      var tr = parseFloat(cs.borderTopRightRadius);
-      var bl = parseFloat(cs.borderBottomLeftRadius);
-      trRadius = Number.isFinite(tr) && tr > 0 ? tr : 20;
-      blRadius = Number.isFinite(bl) && bl > 0 ? bl : 20;
+      trRadius = readBorderRadius(cs, "borderTopRightRadius", 20);
+      blRadius = readBorderRadius(cs, "borderBottomLeftRadius", 20);
       w = nw;
       h = nh;
       dpr = getDpr();
@@ -588,6 +592,7 @@
     function cleanupFrostListeners() {
       destroyed = true;
       stopAnim();
+      if (activeFrostCanvases) activeFrostCanvases.delete(canvas);
       if (ro) ro.disconnect();
       if (themeMo) themeMo.disconnect();
       if (typeof unsubTextLen === "function") unsubTextLen();
@@ -622,8 +627,7 @@
   }
 
   /* jde(): real Antigravity snow particle, ridge drift, and puff simulation */
-  function createSnowSim(simOpts) {
-    var ownedByComposer = Boolean(simOpts && simOpts.owner === "composer");
+  function createSnowSim() {
     var rand = createPrng();
     var flakes = [];
     var puffs = [];
@@ -771,15 +775,7 @@
 
       stepAndDraw: function (ctx, tSec, dt, palette) {
         if (!ctx) return;
-        if (!ownedByComposer && ctx.canvas) {
-          if (ctx.canvas.isConnected === false) return;
-          if (ctx.canvas.dataset && ctx.canvas.dataset.csgSnowOwner === "composer") {
-            if (root && root.csgShellSnow && typeof root.csgShellSnow.reclaimExclusiveCanvases === "function") {
-              root.csgShellSnow.reclaimExclusiveCanvases({ snowOnly: true });
-            }
-            return;
-          }
-        }
+        if (ctx.canvas && ctx.canvas.isConnected === false) return;
         var len = driftH.length;
         ctx.clearRect(0, 0, canvasW, canvasH);
         if (canvasW <= 0 || canvasH <= 0 || len <= edgeMargin * 2) return;
@@ -960,10 +956,6 @@
       return null;
     }
     if (existingOverlay) {
-      var existingSnowCanvas = existingOverlay.querySelector("canvas");
-      if (existingSnowCanvas && existingSnowCanvas.dataset && existingSnowCanvas.dataset.csgSnowOwner === "composer") {
-        return null;
-      }
       if (activeSnowMounts && activeSnowMounts.has(existingOverlay)) {
         var prevSnow = activeSnowMounts.get(existingOverlay);
         activeSnowMounts.delete(existingOverlay);
@@ -1064,10 +1056,16 @@
         return false;
       }
       var parent = overlay.parentElement;
-      var rawRadius = parent
-        ? parseFloat(window.getComputedStyle(parent).borderTopLeftRadius)
-        : NaN;
-      var cr = (Number.isFinite(rawRadius) ? rawRadius : hasTheme ? 21 : 16) + ea;
+      var cr =
+        (parent
+          ? readBorderRadius(
+              window.getComputedStyle(parent),
+              "borderTopLeftRadius",
+              hasTheme ? 21 : 16
+            )
+          : hasTheme
+          ? 21
+          : 16) + ea;
       lastW = w;
       lastOffset = ea;
       lastCr = cr;
@@ -1458,6 +1456,63 @@
     return snowHandle;
   }
 
+  function mountShellComposer(opts) {
+    if (typeof document === "undefined") return null;
+    opts = opts || {};
+    if (
+      api.shellController &&
+      api.shellController.snow &&
+      api.shellController.snow.overlay &&
+      api.shellController.snow.overlay.isConnected
+    ) {
+      return api.shellController;
+    }
+    var boxEl = opts.boxEl || document.getElementById("agent-input-box");
+    var outerEl =
+      opts.outerEl ||
+      document.getElementById("antigravity.agentSidePanelInputBox") ||
+      (boxEl && boxEl.closest ? boxEl.closest(".surface-composer") : null);
+    if (!outerEl && !boxEl) return null;
+    var inputEl =
+      opts.inputEl ||
+      document.getElementById("csg-shell-prompt") ||
+      (boxEl ? boxEl.querySelector("input, textarea, [contenteditable]") : null);
+    var snow = outerEl
+      ? mountHolidaySnow(outerEl, {
+          inputEl: inputEl,
+          contextFraction: opts.contextFraction != null ? opts.contextFraction : 0,
+        })
+      : null;
+    var frost = boxEl
+      ? mountHolidayFrost(boxEl, {
+          inputEl: inputEl,
+        })
+      : null;
+    if (!snow && !frost) return null;
+    var ctrl = {
+      snow: snow,
+      frost: frost,
+      setContextFraction: function (frac, fracOpts) {
+        if (snow) snow.setContextFraction(frac, fracOpts);
+      },
+      puff: function (count, scale) {
+        if (snow) snow.puff(count, scale);
+      },
+      dismiss: function () {
+        if (snow) snow.dismiss();
+        if (frost) frost.destroy();
+        api.shellController = null;
+      },
+      destroy: function () {
+        if (snow) snow.destroy();
+        if (frost) frost.destroy();
+        api.shellController = null;
+      },
+    };
+    api.shellController = ctrl;
+    return ctrl;
+  }
+
   var api = {
     SNOW_DISMISSED_KEY: SNOW_DISMISSED_KEY,
     isSnowDismissed: isSnowDismissed,
@@ -1467,16 +1522,34 @@
     FROST_DARK_PALETTE: FROST_DARK_PALETTE,
     FROST_LIGHT_PALETTE: FROST_LIGHT_PALETTE,
     getThemeOffsetPx: getThemeOffsetPx,
+    readBorderRadius: readBorderRadius,
     createPrng: createPrng,
     createSnowSim: createSnowSim,
     renderHolidayFrost: renderHolidayFrost,
     mountHolidaySnow: mountHolidaySnow,
     mountHolidayFrost: mountHolidayFrost,
+    mountShellComposer: mountShellComposer,
+    shellController: null,
   };
 
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
   } else {
     root.CSGHolidaySnow = api;
+    if (typeof document !== "undefined") {
+      var autoMountShell = function () {
+        if (
+          document.getElementById("antigravity.agentSidePanelInputBox") ||
+          document.getElementById("csg-snow-canvas")
+        ) {
+          mountShellComposer();
+        }
+      };
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", autoMountShell, { once: true });
+      } else {
+        autoMountShell();
+      }
+    }
   }
 })(typeof globalThis !== "undefined" ? globalThis : window);

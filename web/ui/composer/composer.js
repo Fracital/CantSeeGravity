@@ -93,7 +93,7 @@ function setStyleIfChanged(el, prop, val) {
   if (el && el.style[prop] !== val) el.style[prop] = val;
 }
 
-function renderAdaptiveFrostCanvas(canvas, cssW, cssH, dpr, timeSec, cacheState = null) {
+function renderAdaptiveFrostCanvas(canvas, cssW, cssH, dpr, _timeSec, cacheState = null) {
   if (!canvas || cssW <= 0 || cssH <= 0) return;
   const pxW = Math.max(1, Math.round(cssW * dpr));
   const pxH = Math.max(1, Math.round(cssH * dpr));
@@ -106,15 +106,25 @@ function renderAdaptiveFrostCanvas(canvas, cssW, cssH, dpr, timeSec, cacheState 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
 
-  const topDepth = Math.min(34, Math.max(18, cssH * 0.34));
   const isLight =
     typeof document !== "undefined" &&
     (document.documentElement.classList.contains("light") ||
       document.body?.getAttribute("data-agy-theme") === "stock-light");
   const snowLib = typeof window !== "undefined" ? window.CSGHolidaySnow : null;
+  if (!snowLib || typeof snowLib.renderHolidayFrost !== "function") return;
+
+  const hostEl = canvas.parentElement?.parentElement || canvas.parentElement;
+  const cs = hostEl && typeof window !== "undefined" ? window.getComputedStyle(hostEl) : null;
+  const parseRad = (prop) => {
+    const v = cs ? parseFloat(cs[prop]) : NaN;
+    return Number.isFinite(v) && v > 0 ? v : 20;
+  };
+  const trRadius = parseRad("borderTopRightRadius");
+  const blRadius = parseRad("borderBottomLeftRadius");
+  const pal = isLight ? snowLib.FROST_LIGHT_PALETTE : snowLib.FROST_DARK_PALETTE;
 
   if (cacheState && typeof document !== "undefined") {
-    const key = `${pxW}x${pxH}:${isLight ? "L" : "D"}:${snowLib && typeof snowLib.renderHolidayFrost === "function" ? "1" : "0"}`;
+    const key = `${pxW}x${pxH}:${isLight ? "L" : "D"}:${trRadius.toFixed(1)}:${blRadius.toFixed(1)}`;
     if (cacheState.key !== key || !cacheState.canvas) {
       const off = cacheState.canvas || document.createElement("canvas");
       off.width = pxW;
@@ -123,24 +133,16 @@ function renderAdaptiveFrostCanvas(canvas, cssW, cssH, dpr, timeSec, cacheState 
       if (octx) {
         octx.setTransform(dpr, 0, 0, dpr, 0, 0);
         octx.clearRect(0, 0, cssW, cssH);
-        if (snowLib && typeof snowLib.renderHolidayFrost === "function") {
-          snowLib.renderHolidayFrost({
-            ctx: octx,
-            width: cssW,
-            height: cssH,
-            grow: 1,
-            topRightRadius: 21,
-            bottomLeftRadius: 21,
-            palette: isLight ? snowLib.FROST_LIGHT_PALETTE : snowLib.FROST_DARK_PALETTE,
-            _fromComposer: true
-          });
-        }
-        const topGrad = octx.createLinearGradient(0, 0, 0, topDepth);
-        topGrad.addColorStop(0, "rgba(226, 240, 255, 0.14)");
-        topGrad.addColorStop(0.55, "rgba(206, 224, 246, 0.05)");
-        topGrad.addColorStop(1, "rgba(206, 224, 246, 0)");
-        octx.fillStyle = topGrad;
-        octx.fillRect(0, 0, cssW, topDepth);
+        snowLib.renderHolidayFrost({
+          ctx: octx,
+          width: cssW,
+          height: cssH,
+          grow: 1,
+          topRightRadius: trRadius,
+          bottomLeftRadius: blRadius,
+          palette: pal,
+          _fromMount: true
+        });
       }
       cacheState.canvas = off;
       cacheState.key = key;
@@ -150,45 +152,17 @@ function renderAdaptiveFrostCanvas(canvas, cssW, cssH, dpr, timeSec, cacheState 
       ctx.drawImage(cacheState.canvas, 0, 0, cssW, cssH);
     }
   } else {
-    /* Top crystalline frost rim + corner frost blooms */
-    const topGrad = ctx.createLinearGradient(0, 0, 0, topDepth);
-    topGrad.addColorStop(0, "rgba(226, 240, 255, 0.16)");
-    topGrad.addColorStop(0.55, "rgba(206, 224, 246, 0.06)");
-    topGrad.addColorStop(1, "rgba(206, 224, 246, 0)");
-    ctx.fillStyle = topGrad;
-    ctx.fillRect(0, 0, cssW, topDepth);
-
-    const cornerR = Math.min(84, cssW * 0.14);
-    const pulse = 0.92 + 0.08 * Math.sin(timeSec * 0.9);
-    const drawCorner = (cx, cy, r, a) => {
-      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-      g.addColorStop(0, `rgba(235, 245, 255, ${(a * pulse).toFixed(4)})`);
-      g.addColorStop(1, "rgba(235, 245, 255, 0)");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, cssW, cssH);
-    };
-    drawCorner(0, 0, cornerR, 0.14);
-    drawCorner(cssW, 0, cornerR, 0.14);
+    snowLib.renderHolidayFrost({
+      ctx,
+      width: cssW,
+      height: cssH,
+      grow: 1,
+      topRightRadius: trRadius,
+      bottomLeftRadius: blRadius,
+      palette: pal,
+      _fromMount: true
+    });
   }
-
-  /* Subtle drifting frost crystal glint dots */
-  const count = Math.max(8, Math.min(28, Math.floor(cssW / 32)));
-  ctx.fillStyle = "rgba(248, 252, 255, 1)";
-  for (let i = 0; i < count; i++) {
-    const seed = (i * 2654435761) >>> 0;
-    const u = ((seed % 1000) / 1000);
-    const v = (((seed >>> 10) % 1000) / 1000);
-    const x = 10 + u * Math.max(1, cssW - 20);
-    const y = 2 + v * (topDepth * 0.72);
-    const twinkle = 0.5 + 0.5 * Math.sin(timeSec * (1.1 + (i % 5) * 0.28) + i * 1.7);
-    const alpha = 0.06 + 0.14 * twinkle;
-    const radius = 0.7 + (i % 3) * 0.35;
-    ctx.globalAlpha = alpha;
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
 }
 
 function revokeBlobUrl(url) {
@@ -449,12 +423,35 @@ export class CsgComposerController {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, this.snowCssW, this.snowCssH);
 
+    const isLight =
+      document.documentElement.classList.contains("light") ||
+      document.body?.getAttribute("data-agy-theme") === "stock-light";
+    const pal = isLight
+      ? {
+          flakeRgb: "110,162,218",
+          flakeAlphaScale: 0.85,
+          puffRgb: "92,152,216",
+          puffAlphaScale: 0.78,
+          driftTopRgba: "rgba(235,245,255,0.98)",
+          driftBottomRgba: "rgba(168,204,240,0.92)",
+          driftStrokeRgba: "rgba(92,152,216,0.38)"
+        }
+      : {
+          flakeRgb: "255,255,255",
+          flakeAlphaScale: 1,
+          puffRgb: "255,255,255",
+          puffAlphaScale: 0.85,
+          driftTopRgba: "rgba(255,255,255,0.98)",
+          driftBottomRgba: "rgba(206,224,246,0.95)",
+          driftStrokeRgba: null
+        };
+
     /* 1. Falling flakes packed by C engine csg_snow_pack_vertices() */
     const count = this.wasm.csg_composer_snow_pack_vertices();
     const ptr = this.wasm.csg_composer_snow_vertices_ptr();
     const xyra = new Float32Array(this.wasm.memory.buffer, ptr, count * 4);
 
-    ctx.fillStyle = "rgb(248, 250, 252)";
+    ctx.fillStyle = `rgb(${pal.flakeRgb})`;
     for (let i = 0; i < count; i++) {
       const x = xyra[i * 4 + 0] - SNOW_CANVAS_X;
       const y = xyra[i * 4 + 1] - SNOW_CANVAS_Y;
@@ -462,9 +459,9 @@ export class CsgComposerController {
       const baseA = xyra[i * 4 + 3];
       const topFade = Math.max(0, Math.min(1, y / 22));
       const botFade = y > ridgeY + 4 ? Math.max(0, Math.min(1, 1 - (y - (ridgeY + 4)) / 18)) : 1;
-      const a = baseA * topFade * botFade;
+      const a = baseA * pal.flakeAlphaScale * topFade * botFade;
       if (a > 0.01) {
-        ctx.globalAlpha = a;
+        ctx.globalAlpha = Math.max(0, Math.min(1, a));
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
@@ -477,7 +474,7 @@ export class CsgComposerController {
       if (pCount > 0) {
         const pPtr = this.wasm.csg_composer_snow_puffs_ptr();
         const pXyra = new Float32Array(this.wasm.memory.buffer, pPtr, pCount * 4);
-        ctx.fillStyle = "rgb(240, 249, 255)";
+        ctx.fillStyle = `rgb(${pal.puffRgb})`;
         for (let i = 0; i < pCount; i++) {
           const px = pXyra[i * 4 + 0] - SNOW_CANVAS_X;
           const py = pXyra[i * 4 + 1] - SNOW_CANVAS_Y;
@@ -493,43 +490,60 @@ export class CsgComposerController {
       }
     }
 
-    /* 3. Snowdrift ridge with corner_profile + main.js linear gradient + 0.75px highlight */
+    /* 3. Snowdrift ridge verbatim from main.js:20748-20752 (cornerRadiusPx, edgeMargin taper, fde/gde gradient) */
     ctx.globalAlpha = 1;
     const bins = this.wasm.csg_composer_snow_drift_bins();
     const driftPtr = this.wasm.csg_composer_snow_drift_ptr();
     const drift = new Float32Array(this.wasm.memory.buffer, driftPtr, bins);
-    const profPtr = typeof this.wasm.csg_composer_snow_corner_profile_ptr === "function"
-      ? this.wasm.csg_composer_snow_corner_profile_ptr()
-      : 0;
-    const prof = profPtr ? new Float32Array(this.wasm.memory.buffer, profPtr, bins) : null;
 
-    const startX = 16;
-    const spanW = this.snowCssW - 32;
-    const grad = ctx.createLinearGradient(0, ridgeY - 14.4, 0, ridgeY + 3);
-    grad.addColorStop(0, "rgba(248, 252, 255, 0.94)");
-    grad.addColorStop(1, "rgba(218, 232, 246, 0.76)");
+    const hasTheme = document.body.hasAttribute("data-agy-theme");
+    const ea = hasTheme ? 5 : 0;
+    const hostW = Math.max(2, this.snowCssW - 32);
+    const parentEl = this.snowOverlay?.parentElement || this.rootEl;
+    const rawRad = parentEl ? parseFloat(window.getComputedStyle(parentEl).borderTopLeftRadius) : NaN;
+    const cr = (Number.isFinite(rawRad) && rawRad > 0 ? rawRad : (hasTheme ? 21 : 16)) + ea;
+    const edgeMargin = Math.min(16, Math.max(8, Math.round(cr * 0.62)));
+    const ridgeX = 16 - ea;
+    const ridgeW = Math.max(2, Math.round(hostW + ea * 2));
+    if (ridgeW <= edgeMargin * 2) return;
+
+    const cornerDropAt = (xPos) => {
+      const d = Math.min(xPos, ridgeW - 1 - xPos);
+      if (d >= cr) return 0;
+      const dx = cr - d;
+      return cr - Math.sqrt(Math.max(0, cr * cr - dx * dx));
+    };
+    const driftAt = (xPos) => {
+      const u = xPos / (ridgeW - 1);
+      const fIdx = u * (bins - 1);
+      const i0 = Math.max(0, Math.min(bins - 1, Math.floor(fIdx)));
+      const i1 = Math.max(0, Math.min(bins - 1, i0 + 1));
+      const frac = fIdx - i0;
+      const raw = drift[i0] * (1 - frac) + drift[i1] * frac;
+      const taper = Math.max(0, Math.min(1, (Math.min(xPos, ridgeW - 1 - xPos) - edgeMargin) / 22));
+      return raw * taper;
+    };
+
+    const grad = ctx.createLinearGradient(0, ridgeY - 12 - 2.4, 0, ridgeY + 3);
+    grad.addColorStop(0, pal.driftTopRgba);
+    grad.addColorStop(1, pal.driftBottomRgba);
 
     ctx.beginPath();
-    const p0 = prof ? prof[0] : 0;
-    ctx.moveTo(startX, ridgeY + p0 + 0.6);
-    for (let i = 0; i < bins; i++) {
-      const u = i / (bins - 1);
-      const px = startX + u * spanW;
-      const py = ridgeY + (prof ? prof[i] : 0) - Math.max(0.8, drift[i]);
-      ctx.lineTo(px, py);
+    ctx.moveTo(ridgeX + edgeMargin, ridgeY + cornerDropAt(edgeMargin) + 0.6);
+    for (let x = edgeMargin; x < ridgeW - edgeMargin; x++) {
+      ctx.lineTo(ridgeX + x, ridgeY + cornerDropAt(x) - driftAt(x));
     }
-    for (let i = bins - 1; i >= 0; i--) {
-      const u = i / (bins - 1);
-      const px = startX + u * spanW;
-      const py = ridgeY + (prof ? prof[i] : 0) + 0.6;
-      ctx.lineTo(px, py);
+    for (let x = ridgeW - edgeMargin - 1; x >= edgeMargin; x--) {
+      ctx.lineTo(ridgeX + x, ridgeY + cornerDropAt(x) + 0.6);
     }
     ctx.closePath();
     ctx.fillStyle = grad;
     ctx.fill();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.52)";
-    ctx.lineWidth = 0.75;
-    ctx.stroke();
+    if (pal.driftStrokeRgba) {
+      ctx.strokeStyle = pal.driftStrokeRgba;
+      ctx.lineWidth = 0.75;
+      ctx.stroke();
+    }
   }
 
   _bindEvents() {
@@ -4168,426 +4182,6 @@ export class CsgChatBarSwitchersController {
  * + requestAnimationFrame, pausing cleanly on document.hidden or reduced motion.
  * ============================================================================ */
 
-export class CsgShellSnowController {
-  constructor(opts = {}) {
-    this.wasmUrl = opts.wasmUrl || "/ui/composer/csg_composer_snow.wasm";
-    this.boxEl = opts.boxEl || document.getElementById("agent-input-box");
-    this.outerEl = opts.outerEl || this.boxEl?.closest(".surface-composer") || this.boxEl;
-    this.snowOverlay = this.outerEl?.querySelector(`[${PERM_TESTID_ATTR}="holiday-snow-overlay"]`) || null;
-    this.snowCanvas = document.getElementById("csg-snow-canvas") || this.snowOverlay?.querySelector("canvas") || null;
-    this.frostCanvas = document.getElementById("csg-frost-canvas") || this.boxEl?.querySelector(`[${PERM_TESTID_ATTR}="holiday-frost-overlay"] canvas`) || null;
-    this.promptEl = document.getElementById("csg-shell-prompt");
-    this.wasm = null;
-    this.enabled = true;
-    this.rafId = 0;
-    this.lastTs = 0;
-    this.lastLen = 0;
-    this.lastPuffTs = 0;
-    this.dpr = 1;
-    this.snowCssW = 800;
-    this.snowCssH = 124;
-    this.boxCssW = 768;
-    this.boxCssH = 80;
-    this._ro = null;
-    this._mo = null;
-    this._started = false;
-    this._destroyed = false;
-    this._claimedCanvases = false;
-    this._fallbackSim = null;
-    this._frostCache = { canvas: null, key: "" };
-    this._onVis = this._handleVisibility.bind(this);
-    this._onInput = this._handlePromptInput.bind(this);
-  }
-
-  _isDismissed() {
-    try {
-      return window.localStorage?.getItem("csg.holiday.snow.dismissed") === "1" ||
-        window.localStorage?.getItem("csg_snow_dismissed") === "1" ||
-        window.localStorage?.getItem("jetski.seasonalTouches.enabled") === "false";
-    } catch {
-      return false;
-    }
-  }
-
-  /* Replace canvas elements so any legacy rAF loop from shell_hydrate.js
-   * draws harmlessly into its detached off-DOM canvas instead of flickering. */
-  _claimExclusiveCanvases(force = false, { snowOnly = false, frostOnly = false } = {}) {
-    if (!force && this._claimedCanvases) return;
-    this._claimedCanvases = true;
-    const claimSnow = !frostOnly;
-    const claimFrost = !snowOnly;
-    if (claimSnow && this.snowCanvas && this.snowCanvas.parentNode && (force || this.snowCanvas.dataset.csgSnowOwner !== "composer")) {
-      const freshSnow = this.snowCanvas.cloneNode(false);
-      freshSnow.dataset.csgSnowOwner = "composer";
-      this.snowCanvas.replaceWith(freshSnow);
-      this.snowCanvas = freshSnow;
-    }
-    if (claimFrost && this.frostCanvas && this.frostCanvas.parentNode && (force || this.frostCanvas.dataset.csgFrostOwner !== "composer")) {
-      const freshFrost = this.frostCanvas.cloneNode(false);
-      freshFrost.dataset.csgFrostOwner = "composer";
-      this.frostCanvas.replaceWith(freshFrost);
-      this.frostCanvas = freshFrost;
-    }
-  }
-
-  reclaimExclusiveCanvases(opts = {}) {
-    if (this._destroyed) return;
-    this._claimExclusiveCanvases(true, opts);
-    this.resize();
-    if (this.enabled) {
-      this._drawFrame(performance.now() * 0.001, 0);
-    }
-  }
-
-  resize() {
-    if (!this.boxEl) return false;
-    const rect = this.boxEl.getBoundingClientRect();
-    if (rect.width < 1 || rect.height < 1) return false;
-    const w = Math.max(120, Math.round(rect.width));
-    const h = Math.max(48, Math.round(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const ea = document.body.hasAttribute("data-agy-theme") ? 5 : 0;
-    const snowW = w + 32;
-    const snowH = 124;
-    const pxW = Math.round(snowW * dpr);
-    const pxH = Math.round(snowH * dpr);
-    const fpxW = Math.round(w * dpr);
-    const fpxH = Math.round(h * dpr);
-    let changed = w !== this.boxCssW || h !== this.boxCssH || dpr !== this.dpr || snowW !== this.snowCssW;
-    this.boxCssW = w;
-    this.boxCssH = h;
-    this.dpr = dpr;
-    this.snowCssW = snowW;
-    this.snowCssH = snowH;
-
-    if (this.snowOverlay) {
-      const ridgeTop = `${-ea - 3}px`;
-      const dismissTop = `${-(ea + 96) + 4}px`;
-      if (this.snowOverlay.style.getPropertyValue("--snow-ridge-top") !== ridgeTop) {
-        this.snowOverlay.style.setProperty("--snow-ridge-top", ridgeTop);
-      }
-      if (this.snowOverlay.style.getPropertyValue("--snow-dismiss-top") !== dismissTop) {
-        this.snowOverlay.style.setProperty("--snow-dismiss-top", dismissTop);
-      }
-    }
-    if (this.snowCanvas) {
-      setStyleIfChanged(this.snowCanvas, "left", "-16px");
-      setStyleIfChanged(this.snowCanvas, "top", `${-ea - 96}px`);
-      setStyleIfChanged(this.snowCanvas, "width", `${snowW}px`);
-      setStyleIfChanged(this.snowCanvas, "height", `${snowH}px`);
-      if (this.snowCanvas.width !== pxW || this.snowCanvas.height !== pxH) {
-        this.snowCanvas.width = pxW;
-        this.snowCanvas.height = pxH;
-        changed = true;
-      }
-    }
-    if (this.frostCanvas) {
-      setStyleIfChanged(this.frostCanvas, "width", `${w}px`);
-      setStyleIfChanged(this.frostCanvas, "height", `${h}px`);
-      if (this.frostCanvas.width !== fpxW || this.frostCanvas.height !== fpxH) {
-        this.frostCanvas.width = fpxW;
-        this.frostCanvas.height = fpxH;
-        changed = true;
-      }
-    }
-    if (this._fallbackSim && changed) {
-      this._fallbackSim.resize(snowW, snowH, {
-        x: 16 - ea,
-        y: 96,
-        w: w + ea * 2,
-        cornerRadiusPx: 21 + ea
-      });
-    }
-    return changed;
-  }
-
-  _drawFrame(timeSec, dt = 0) {
-    if (!this.enabled || this._destroyed) return;
-    if (this.frostCanvas) {
-      renderAdaptiveFrostCanvas(this.frostCanvas, this.boxCssW, this.boxCssH, this.dpr, timeSec, this._frostCache);
-    }
-    if (!this.snowCanvas) return;
-    const ctx = this.snowCanvas.getContext("2d");
-    if (!ctx) return;
-
-    const dpr = this.dpr;
-    const ridgeY = 96;
-    const startX = 16;
-    const spanW = Math.max(1, this.snowCssW - 32);
-    const scaleX = spanW / 768.0;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    if (!this.wasm && this._fallbackSim) {
-      const snowLib = typeof window !== "undefined" ? window.CSGHolidaySnow : null;
-      const isLight =
-        document.documentElement.classList.contains("light") ||
-        document.body?.getAttribute("data-agy-theme") === "stock-light";
-      const pal = snowLib
-        ? (isLight ? snowLib.LIGHT_PALETTE : snowLib.DARK_PALETTE)
-        : {
-            flakeRgb: "255,255,255",
-            flakeAlphaScale: 1,
-            puffRgb: "255,255,255",
-            puffAlphaScale: 0.85,
-            driftTopRgba: "rgba(255,255,255,0.98)",
-            driftBottomRgba: "rgba(206,224,246,0.95)",
-            driftStrokeRgba: null
-          };
-      this._fallbackSim.stepAndDraw(ctx, timeSec, dt, pal);
-      return;
-    }
-    if (!this.wasm) return;
-
-    ctx.clearRect(0, 0, this.snowCssW, this.snowCssH);
-
-    if (this.wasm) {
-      const count = this.wasm.csg_composer_snow_pack_vertices();
-      const ptr = this.wasm.csg_composer_snow_vertices_ptr();
-      const xyra = new Float32Array(this.wasm.memory.buffer, ptr, count * 4);
-      ctx.fillStyle = "rgb(248, 250, 252)";
-      for (let i = 0; i < count; i++) {
-        const rawX = xyra[i * 4 + 0] - SNOW_CANVAS_X;
-        const x = startX + (rawX - 16) * scaleX;
-        const y = xyra[i * 4 + 1] - SNOW_CANVAS_Y;
-        const r = xyra[i * 4 + 2];
-        const baseA = xyra[i * 4 + 3];
-        const topFade = Math.max(0, Math.min(1, y / 22));
-        const botFade = y > ridgeY + 4 ? Math.max(0, Math.min(1, 1 - (y - (ridgeY + 4)) / 18)) : 1;
-        const a = baseA * topFade * botFade;
-        if (a > 0.01) {
-          ctx.globalAlpha = a;
-          ctx.beginPath();
-          ctx.arc(x, y, r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      if (typeof this.wasm.csg_composer_snow_pack_puffs === "function") {
-        const pCount = this.wasm.csg_composer_snow_pack_puffs();
-        if (pCount > 0) {
-          const pPtr = this.wasm.csg_composer_snow_puffs_ptr();
-          const pXyra = new Float32Array(this.wasm.memory.buffer, pPtr, pCount * 4);
-          ctx.fillStyle = "rgb(240, 249, 255)";
-          for (let i = 0; i < pCount; i++) {
-            const px = startX + ((pXyra[i * 4 + 0] - SNOW_CANVAS_X) - 16) * scaleX;
-            const py = pXyra[i * 4 + 1] - SNOW_CANVAS_Y;
-            const pr = pXyra[i * 4 + 2];
-            const pa = pXyra[i * 4 + 3];
-            if (pa > 0.01) {
-              ctx.globalAlpha = Math.max(0, Math.min(1, pa));
-              ctx.beginPath();
-              ctx.arc(px, py, pr, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-        }
-      }
-
-      ctx.globalAlpha = 1;
-      const bins = this.wasm.csg_composer_snow_drift_bins();
-      const driftPtr = this.wasm.csg_composer_snow_drift_ptr();
-      const drift = new Float32Array(this.wasm.memory.buffer, driftPtr, bins);
-      const profPtr = typeof this.wasm.csg_composer_snow_corner_profile_ptr === "function"
-        ? this.wasm.csg_composer_snow_corner_profile_ptr()
-        : 0;
-      const prof = profPtr ? new Float32Array(this.wasm.memory.buffer, profPtr, bins) : null;
-
-      const grad = ctx.createLinearGradient(0, ridgeY - 14.4, 0, ridgeY + 3);
-      grad.addColorStop(0, "rgba(248, 252, 255, 0.94)");
-      grad.addColorStop(1, "rgba(218, 232, 246, 0.76)");
-      ctx.beginPath();
-      ctx.moveTo(startX, ridgeY + (prof ? prof[0] : 0) + 0.6);
-      for (let i = 0; i < bins; i++) {
-        const u = i / (bins - 1);
-        const px = startX + u * spanW;
-        const py = ridgeY + (prof ? prof[i] : 0) - Math.max(0.8, drift[i]);
-        ctx.lineTo(px, py);
-      }
-      for (let i = bins - 1; i >= 0; i--) {
-        const u = i / (bins - 1);
-        const px = startX + u * spanW;
-        const py = ridgeY + (prof ? prof[i] : 0) + 0.6;
-        ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fillStyle = grad;
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.52)";
-      ctx.lineWidth = 0.75;
-      ctx.stroke();
-    }
-  }
-
-  _startLoop() {
-    if (this.rafId || !this.enabled || document.hidden) return;
-    if (prefersReducedMotion()) {
-      this._drawFrame(0, 0);
-      return;
-    }
-    this.lastTs = performance.now();
-    const tick = (ts) => {
-      this.rafId = 0;
-      if (!this.enabled || document.hidden || prefersReducedMotion()) return;
-      const dt = Math.min(0.1, Math.max(0.001, (ts - this.lastTs) / 1000));
-      this.lastTs = ts;
-      if (this.wasm) this.wasm.csg_composer_snow_step(dt);
-      this._drawFrame(ts * 0.001, dt);
-      this.rafId = requestAnimationFrame(tick);
-    };
-    this.rafId = requestAnimationFrame(tick);
-  }
-
-  _stopLoop() {
-    if (this.rafId) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = 0;
-    }
-  }
-
-  _clear() {
-    for (const c of [this.snowCanvas, this.frostCanvas]) {
-      if (!c) continue;
-      const ctx = c.getContext("2d");
-      if (ctx) ctx.clearRect(0, 0, c.width, c.height);
-    }
-  }
-
-  setEnabled(next) {
-    this.enabled = Boolean(next);
-    if (this.wasm) this.wasm.csg_composer_snow_set_enabled(this.enabled ? 1 : 0);
-    if (this.snowOverlay) this.snowOverlay.style.display = this.enabled ? "" : "none";
-    if (this.enabled && !document.hidden) {
-      this.resize();
-      this._startLoop();
-    } else {
-      this._stopLoop();
-      this._clear();
-    }
-  }
-
-  _handleVisibility() {
-    if (this.wasm) this.wasm.csg_composer_snow_set_idle(document.hidden ? 1 : 0);
-    if (document.hidden) this._stopLoop();
-    else if (this.enabled) this._startLoop();
-  }
-
-  _handlePromptInput() {
-    if (!this.enabled) return;
-    const hasWasmPuff = Boolean(this.wasm && typeof this.wasm.csg_composer_snow_puff === "function");
-    if (!hasWasmPuff && !this._fallbackSim) return;
-    const len = serializeComposerPrompt(this.promptEl).trim().length;
-    const now = performance.now();
-    if (len === 0 && this.lastLen >= 2) {
-      if (hasWasmPuff) this.wasm.csg_composer_snow_puff(22, 0.04);
-      else if (this._fallbackSim) this._fallbackSim.puff(22, 0.04);
-    } else if (len > 0 && len !== this.lastLen && now - this.lastPuffTs > 90) {
-      this.lastPuffTs = now;
-      if (hasWasmPuff) this.wasm.csg_composer_snow_puff(5, 0.74);
-      else if (this._fallbackSim) this._fallbackSim.puff(5, 0.74);
-    }
-    this.lastLen = len;
-  }
-
-  async start() {
-    if (this._started || this._destroyed) return this.enabled;
-    this._started = true;
-    if (!this.boxEl || (!this.snowCanvas && !this.frostCanvas)) return false;
-    if (this._isDismissed()) {
-      this.setEnabled(false);
-      return false;
-    }
-    document.addEventListener("visibilitychange", this._onVis);
-    if (this.promptEl) this.promptEl.addEventListener("input", this._onInput);
-
-    const dismissBtn = this.outerEl?.querySelector(`[${PERM_TESTID_ATTR}="holiday-frost-dismiss-button"]`);
-    if (dismissBtn && dismissBtn.dataset.csgSnowDismissBound !== "1") {
-      dismissBtn.dataset.csgSnowDismissBound = "1";
-      dismissBtn.addEventListener("click", (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        try {
-          window.localStorage?.setItem("csg.holiday.snow.dismissed", "1");
-          window.localStorage?.setItem("csg_snow_dismissed", "1");
-        } catch {}
-        this.setEnabled(false);
-      });
-    }
-
-    try {
-      const resp = await fetch(this.wasmUrl);
-      if (resp.ok) {
-        const bytes = await resp.arrayBuffer();
-        const { instance } = await WebAssembly.instantiate(bytes, createWasiStubs());
-        if (typeof instance.exports._initialize === "function") instance.exports._initialize();
-        this.wasm = instance.exports;
-        const themeName = document.body.getAttribute("data-agy-theme") || document.documentElement.dataset.theme || "christmas";
-        const themeId = THEME_IDS[themeName] ?? THEME_IDS.snow;
-        const active = this.wasm.csg_composer_snow_init(themeId, 0x20261225 >>> 0) !== 0;
-        this.enabled = active;
-      }
-    } catch {}
-
-    if (this._destroyed) return false;
-    if (!this.wasm) {
-      const snowLib = typeof window !== "undefined" ? window.CSGHolidaySnow : null;
-      if (snowLib && typeof snowLib.createSnowSim === "function") {
-        this._fallbackSim = snowLib.createSnowSim({ owner: "composer" });
-        this._fallbackSim.setContextFraction(0.25, { snap: true });
-      } else {
-        this.enabled = false;
-        return false;
-      }
-    }
-    this._claimExclusiveCanvases();
-    this.resize();
-    if (this._fallbackSim) {
-      const ea = document.body.hasAttribute("data-agy-theme") ? 5 : 0;
-      this._fallbackSim.resize(this.snowCssW, this.snowCssH, {
-        x: 16 - ea,
-        y: 96,
-        w: this.boxCssW + ea * 2,
-        cornerRadiusPx: 21 + ea
-      });
-    }
-    if (typeof ResizeObserver === "function" && !this._ro) {
-      this._ro = new ResizeObserver(() => {
-        if (!this._destroyed && this.resize() && this.enabled) {
-          this._drawFrame(performance.now() * 0.001, 0);
-        }
-      });
-      this._ro.observe(this.boxEl);
-    }
-    if (typeof MutationObserver === "function" && !this._mo) {
-      this._mo = new MutationObserver(() => {
-        if (this._destroyed || !this.enabled) return;
-        this.resize();
-        this._drawFrame(performance.now() * 0.001, 0);
-      });
-      if (document.body) {
-        this._mo.observe(document.body, { attributes: true, attributeFilter: ["data-agy-theme"] });
-      }
-      if (document.documentElement) {
-        this._mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
-      }
-    }
-
-    if (this.enabled) {
-      this._drawFrame(performance.now() * 0.001, 0);
-      this._startLoop();
-    }
-    return this.enabled;
-  }
-
-  destroy() {
-    this._destroyed = true;
-    this._stopLoop();
-    if (this._ro) { this._ro.disconnect(); this._ro = null; }
-    if (this._mo) { this._mo.disconnect(); this._mo = null; }
-    document.removeEventListener("visibilitychange", this._onVis);
-    if (this.promptEl) this.promptEl.removeEventListener("input", this._onInput);
-  }
-}
-
 if (typeof window !== "undefined" && typeof document !== "undefined") {
   const bootComposerAndPalette = () => {
     const apiBase = window.location.hostname === "cantseegravity.int.eli.gift"
@@ -4616,13 +4210,14 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
       const palette = new CsgComposerPalette({ apiBase });
       palette.attach(shellPrompt, boxEl);
       window.csgComposerPalette = palette;
-      if (boxEl && (document.getElementById("csg-snow-canvas") || document.getElementById("csg-frost-canvas"))) {
-        if (window.csgShellSnow && typeof window.csgShellSnow.destroy === "function") {
-          window.csgShellSnow.destroy();
-        }
-        const shellSnow = new CsgShellSnowController({ boxEl });
-        window.csgShellSnow = shellSnow;
-        shellSnow.start().catch(() => {});
+      /* Single snow owner: delegate shell snow + frost exclusively to window.CSGHolidaySnow */
+      if (
+        boxEl &&
+        window.CSGHolidaySnow &&
+        typeof window.CSGHolidaySnow.mountShellComposer === "function" &&
+        !window.CSGHolidaySnow.shellController
+      ) {
+        window.CSGHolidaySnow.mountShellComposer({ boxEl, inputEl: shellPrompt });
       }
     }
   };

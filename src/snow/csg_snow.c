@@ -18,12 +18,17 @@ static float rand_mulberry32(uint32_t *state) {
     return (float)(b ^ (b >> 14)) / 4294967296.0f;
 }
 
+static float snow_edge_margin(float corner_radius_px) {
+    float margin = roundf(corner_radius_px * 0.62f);
+    if (margin < 8.0f) margin = 8.0f;
+    if (margin > 16.0f) margin = 16.0f;
+    return margin;
+}
+
 static void recompute_drift_targets(csg_snow_state_t *s) {
     float h = clamp01(s->context_fraction);
     float base_h = 3.2f + 8.8f * powf(h, 1.8f);
-    float margin = s->corner_radius_px * 0.62f;
-    if (margin < 8.0f) margin = 8.0f;
-    if (margin > 16.0f) margin = 16.0f;
+    float margin = snow_edge_margin(s->corner_radius_px);
     float w = s->composer_rect.w > 1.0f ? s->composer_rect.w : 768.0f;
 
     for (int i = 0; i < CSG_SNOW_DRIFT_BINS; ++i) {
@@ -82,7 +87,7 @@ void csg_snow_init(csg_snow_state_t *s, csg_snow_rect_t composer_rect, float fal
     s->composer_rect = composer_rect;
     s->fall_zone_h = fall_zone_h > 16.0f ? fall_zone_h : CSG_SNOW_RIDGE_Y;
     s->corner_radius_px = 26.0f; /* 21px composer radius + 5px agy theme inset */
-    s->context_fraction = 0.25f;
+    s->context_fraction = 0.0f;
     s->rng_state = seed ? seed : 5u;
     s->flake_count = CSG_SNOW_MAX_FLAKES;
     s->active_flakes = (uint32_t)lroundf(20.0f + 24.0f * powf(clamp01(s->context_fraction), 1.5f));
@@ -187,10 +192,18 @@ bool csg_snow_step(csg_snow_state_t *s, float dt_sec) {
     float relax = dt_sec * 4.0f;
     if (relax > 1.0f) relax = 1.0f;
 
-    /* Relax drift height toward [target, target + 2.4] matching main.js:20750. */
+    /* Relax drift height toward [target, target + 2.4 * taper] matching main.js:20750. */
+    float margin = snow_edge_margin(s->corner_radius_px);
     for (int i = 0; i < CSG_SNOW_DRIFT_BINS; ++i) {
+        float px = ((float)i / (float)(CSG_SNOW_DRIFT_BINS - 1)) * (w - 1.0f);
+        float edge = px < (w - 1.0f - px) ? px : (w - 1.0f - px);
+        if (edge < margin) {
+            s->drift_height[i] = 0.0f;
+            continue;
+        }
+        float taper = clamp01((edge - margin) / 22.0f);
         float target = s->drift_target[i];
-        float cap = target + 2.4f;
+        float cap = target + 2.4f * taper;
         if (s->drift_height[i] < target - 0.02f) {
             s->drift_height[i] += (target - s->drift_height[i]) * relax;
         } else if (s->drift_height[i] > cap + 0.02f) {
@@ -214,7 +227,10 @@ bool csg_snow_step(csg_snow_state_t *s, float dt_sec) {
                     for (int off = -2; off <= 2; ++off) {
                         int b = bin + off;
                         if (b >= 0 && b < CSG_SNOW_DRIFT_BINS) {
-                            float cap = s->drift_target[b] + 2.4f;
+                            float bpx = ((float)b / (float)(CSG_SNOW_DRIFT_BINS - 1)) * (w - 1.0f);
+                            float bedge = bpx < (w - 1.0f - bpx) ? bpx : (w - 1.0f - bpx);
+                            float btaper = clamp01((bedge - margin) / 22.0f);
+                            float cap = s->drift_target[b] + 2.4f * btaper;
                             float inc = s->drift_height[b] + 0.3f * f->radius * expf(-(float)(off * off) / 2.0f);
                             if (inc > cap) inc = cap;
                             if (inc > s->drift_height[b]) s->drift_height[b] = inc;

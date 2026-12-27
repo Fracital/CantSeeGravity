@@ -3408,7 +3408,13 @@ function setupShellDropdownsAndProjects() {
   const syncChatScrollbarCompensation = () => {
     const slot = document.getElementById("csg-slot-chat");
     if (!slot) return;
-    if (typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("scrollbar-gutter", "stable both-edges")) {
+    let gutter = "";
+    try {
+      if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+        gutter = String(window.getComputedStyle(slot).scrollbarGutter || "");
+      }
+    } catch (_) {}
+    if (gutter.includes("both-edges")) {
       slot.style.setProperty("--csg-chat-sbw", "0px");
       return;
     }
@@ -5879,12 +5885,25 @@ function setupShellDropdownsAndProjects() {
     const loadSnapshotFallback = async (signal) => {
       if (gen !== activeOpenGen || cid !== activeConversationId) return false;
       try {
-        const resp = await fetch(`${ENV_API_BASE}/api/thread/snapshot?id=${encodeURIComponent(cid)}&limit=60`, {
-          credentials: "include",
-          signal
-        });
-        if (!resp.ok || gen !== activeOpenGen || cid !== activeConversationId) return false;
-        const snap = await resp.json();
+        const snapUrls = Array.from(new Set([
+          `/api/thread/snapshot?id=${encodeURIComponent(cid)}&limit=60`,
+          ...(ENV_API_BASE ? [`${ENV_API_BASE}/api/thread/snapshot?id=${encodeURIComponent(cid)}&limit=60`] : [])
+        ]));
+        let snap = null;
+        for (const u of snapUrls) {
+          if (gen !== activeOpenGen || cid !== activeConversationId) return false;
+          try {
+            const resp = await fetch(u, { credentials: "include", signal });
+            if (!resp || !resp.ok) continue;
+            const parsed = await resp.json().catch(() => null);
+            if (parsed && typeof parsed === "object" && Array.isArray(parsed.turns) && parsed.turns.length > 0) {
+              snap = parsed;
+              break;
+            }
+          } catch (err) {
+            if (err && err.name === "AbortError") throw err;
+          }
+        }
         if (!snap || typeof snap !== "object" || gen !== activeOpenGen || cid !== activeConversationId) return false;
         await ensureChatRendererReady();
         if (gen !== activeOpenGen || cid !== activeConversationId) return false;
@@ -5939,22 +5958,41 @@ function setupShellDropdownsAndProjects() {
       }, 10000);
 
       const hasSinceSeq = Boolean(cached && activeLastSeq > 0);
-      const streamUrl = hasSinceSeq
-        ? `${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=30&since_seq=${activeLastSeq}`
-        : `${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=30`;
+      const streamPath = hasSinceSeq
+        ? `/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=30&since_seq=${activeLastSeq}`
+        : `/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=30`;
+      const streamUrls = Array.from(new Set([
+        streamPath,
+        ...(ENV_API_BASE ? [`${ENV_API_BASE}${streamPath}`] : [])
+      ]));
 
       const initialFrag = !hasSinceSeq ? document.createDocumentFragment() : null;
       const streamedTurns = [];
       let pendingStatusPayload = null;
       let pendingStatusExplicitDone = false;
 
-      fetch(streamUrl, {
-        credentials: "include",
-        headers: { Accept: "text/event-stream" },
-        signal: controller ? controller.signal : undefined,
-      })
+      const fetchStreamResp = async () => {
+        let lastErr = null;
+        for (const u of streamUrls) {
+          try {
+            const r = await fetch(u, {
+              credentials: "include",
+              headers: { Accept: "text/event-stream" },
+              signal: controller ? controller.signal : undefined,
+            });
+            if (r && r.ok) return r;
+            lastErr = new Error(`HTTP ${r ? r.status : 0}`);
+          } catch (err) {
+            if (err && err.name === "AbortError") throw err;
+            lastErr = err;
+          }
+        }
+        throw lastErr || new Error("stream_failed");
+      };
+
+      fetchStreamResp()
         .then((resp) => {
-          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          if (!resp || !resp.ok) throw new Error(`HTTP ${resp ? resp.status : 0}`);
           if (gen !== activeOpenGen || cid !== activeConversationId) return null;
           return ensureChatRendererReady().then(() => {
             if (gen !== activeOpenGen || cid !== activeConversationId) return null;
@@ -6848,12 +6886,18 @@ function setupShellDropdownsAndProjects() {
         `<a ${pluginsActiveTab === "browse" ? 'aria-current="page" data-status="active" ' : ""}data-testid="plugins-tab-browse" class="${browseCls}" href="/customizations">Marketplace</a>` +
         `<a ${pluginsActiveTab === "installed" ? 'aria-current="page" data-status="active" ' : ""}data-testid="plugins-tab-installed" class="${installedCls}" href="/customizations/installed">Installed</a>` +
         `</nav></div></div></div>` +
-        `<div class="contents"><div class="flex items-center gap-2"><div class="min-w-0 flex-1"><div class="flex items-center">` +
+        `<div class="contents"><div class="relative flex items-center gap-2"><div class="min-w-0 flex-1"><div class="flex items-center">` +
         `<div class="agy-field focus-within-ring relative flex items-center h-8 grow rounded-lg bg-muted border border-border transition-colors">` +
         `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="absolute left-2 text-muted-foreground"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"/></svg>` +
         `<input type="text" placeholder="Search plugins..." data-testid="customizations-search" class="w-full h-full !pl-7 pr-3 placeholder:text-placeholder bg-transparent outline-none no-focus-ring text-foreground select-text" value="${escapeChatHtml(pluginsQuery)}" />` +
         `</div></div></div>` +
-        `<button class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 bg-muted border border-border text-secondary-foreground hover:text-foreground agy-pill h-8 w-8 shrink-0 flex items-center justify-center rounded-lg" aria-label="Filter plugins" data-testid="marketplace-filter-button" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M441.15-260q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T441.15-320h77.31q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T518.46-260H441.15Zm-155-190q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T286.15-510H673.46q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T673.46-450H286.15ZM170-640q-12.75,0-21.37-8.63T140-670.01t8.62-21.37T170-700H790q12.75,0 21.37,8.63T820-669.99t-8.62,21.37T790-640H170Z"/></svg></button>` +
+        `<button class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 bg-muted border border-border text-secondary-foreground hover:text-foreground agy-pill h-8 w-8 shrink-0 flex items-center justify-center rounded-lg" aria-label="Filter plugins" aria-haspopup="menu" aria-expanded="false" data-testid="marketplace-filter-button" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M441.15-260q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T441.15-320h77.31q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T518.46-260H441.15Zm-155-190q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T286.15-510H673.46q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T673.46-450H286.15ZM170-640q-12.75,0-21.37-8.63T140-670.01t8.62-21.37T170-700H790q12.75,0 21.37,8.63T820-669.99t-8.62,21.37T790-640H170Z"/></svg></button>` +
+        `<div data-testid="marketplace-filter-menu" role="menu" data-open="false" hidden style="display:none;flex-direction:column;position:absolute;right:0;top:calc(100% + 6px);z-index:30;" class="hidden min-w-[210px] rounded-xl border border-border bg-card p-1.5 shadow-xl">` +
+        `<button type="button" role="menuitemradio" aria-checked="true" data-filter-id="all" class="w-full text-left px-2.5 py-1.5 rounded-lg text-sm border-0 bg-secondary text-foreground font-medium cursor-pointer">All categories</button>` +
+        `<button type="button" role="menuitemradio" aria-checked="false" data-filter-id="google-workspace" class="w-full text-left px-2.5 py-1.5 rounded-lg text-sm border-0 bg-transparent text-secondary-foreground hover:bg-secondary/60 hover:text-foreground cursor-pointer">Google Workspace</button>` +
+        `<button type="button" role="menuitemradio" aria-checked="false" data-filter-id="build-with-google" class="w-full text-left px-2.5 py-1.5 rounded-lg text-sm border-0 bg-transparent text-secondary-foreground hover:bg-secondary/60 hover:text-foreground cursor-pointer">Build with Google</button>` +
+        `<button type="button" role="menuitemradio" aria-checked="false" data-filter-id="developer-tools" class="w-full text-left px-2.5 py-1.5 rounded-lg text-sm border-0 bg-transparent text-secondary-foreground hover:bg-secondary/60 hover:text-foreground cursor-pointer">Developer Tools</button>` +
+        `</div>` +
         `</div></div></div></div>` +
         `<div class="w-full max-w-4xl mx-auto px-4 sm:px-8 pt-2 pb-6"><div class="flex flex-col gap-6" data-testid="customizations-marketplace"></div></div></div>`;
 
@@ -6867,6 +6911,42 @@ function setupShellDropdownsAndProjects() {
         pluginsActiveTab = "installed";
         renderPluginsView();
       });
+      const filterBtn = host.querySelector('[data-testid="marketplace-filter-button"]');
+      const filterMenu = host.querySelector('[data-testid="marketplace-filter-menu"]');
+      if (filterBtn && filterMenu) {
+        const setFilterMenuOpen = (open) => {
+          filterMenu.classList.toggle("hidden", !open);
+          if (open) {
+            filterMenu.removeAttribute("hidden");
+            filterMenu.hidden = false;
+          } else {
+            filterMenu.setAttribute("hidden", "");
+            filterMenu.hidden = true;
+          }
+          filterMenu.setAttribute("data-open", open ? "true" : "false");
+          filterMenu.style.display = open ? "flex" : "none";
+          filterBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        };
+        filterBtn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const isOpen = filterMenu.getAttribute("data-open") === "true";
+          setFilterMenuOpen(!isOpen);
+        });
+        filterMenu.querySelectorAll("[data-filter-id]").forEach((optBtn) => {
+          optBtn.addEventListener("click", () => {
+            const fid = optBtn.getAttribute("data-filter-id") || "all";
+            pluginsQuery = fid === "all" ? "" : fid.replace(/-/g, " ");
+            setFilterMenuOpen(false);
+            renderPluginsView();
+          });
+        });
+        document.addEventListener("click", (ev) => {
+          if (!filterMenu.contains(ev.target) && !filterBtn.contains(ev.target)) {
+            setFilterMenuOpen(false);
+          }
+        });
+      }
       const searchInput = host.querySelector('[data-testid="customizations-search"]');
       if (searchInput) {
         searchInput.addEventListener("input", (ev) => {
@@ -8324,13 +8404,15 @@ function setupShellDropdownsAndProjects() {
     const renderAuxFilesBrowser = (tab) => {
       activeAuxTabId = tab.id;
       renderAuxTabStrip();
+      const cid = tab.conversationId || activeConversationId || "";
+      const existingPane = auxSlot.querySelector('[data-testid="aux-pane-files"]');
       const existingFilter = auxSlot.querySelector('[data-aux-files-filter="1"]');
-      if (existingFilter) {
+      if (existingPane && existingFilter && existingPane.dataset.auxFilesConvId === cid) {
         return;
       }
-      const cidParam = activeConversationId ? `?id=${encodeURIComponent(activeConversationId)}` : "";
+      const cidParam = cid ? `?id=${encodeURIComponent(cid)}` : "";
       auxSlot.innerHTML =
-        `<div data-testid="aux-pane-files" class="flex flex-col h-full w-full overflow-hidden p-3 gap-2 text-sm">` +
+        `<div data-testid="aux-pane-files" data-aux-files-conv-id="${esc(cid)}" class="flex flex-col h-full w-full overflow-hidden p-3 gap-2 text-sm">` +
         `<div class="flex items-center justify-between gap-2"><span class="font-medium text-foreground">Files</span><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
         `<div class="flex items-center gap-2 h-9 px-3 rounded-lg border border-border bg-secondary/40 text-sm text-foreground transition-colors">` +
         `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"/></svg>` +
@@ -8347,21 +8429,39 @@ function setupShellDropdownsAndProjects() {
         const items = allFiles.filter((f) => !nq || f.toLowerCase().includes(nq));
         if (statusEl) statusEl.textContent = `${items.length} files`;
         listEl.innerHTML = items.slice(0, 200).map((f) =>
-          `<button type="button" data-aux-open-file="${esc(f)}" class="w-full text-left px-2 py-1 rounded hover:bg-secondary truncate text-secondary-foreground hover:text-foreground cursor-pointer border-0 bg-transparent">${esc(f)}</button>`
+          `<button type="button" data-testid="aux-file-row" data-aux-open-file="${esc(f)}" class="w-full text-left px-2 py-1 rounded hover:bg-secondary truncate text-secondary-foreground hover:text-foreground cursor-pointer border-0 bg-transparent">${esc(f)}</button>`
         ).join("") || `<div class="text-muted-foreground px-2 py-2">No matching files.</div>`;
         listEl.querySelectorAll("[data-aux-open-file]").forEach((b) => {
           b.addEventListener("click", () => openFileInAuxPane(b.getAttribute("data-aux-open-file")));
         });
       };
       if (filterEl) filterEl.addEventListener("input", () => drawFiles(filterEl.value));
-      fetch(`${remoteBase}/api/files${cidParam}`, { credentials: "include" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          const raw = Array.isArray(data?.files) ? data.files : [];
-          allFiles = raw.map((f) => (typeof f === "string" ? f : String(f.path || f.name || ""))).filter(Boolean);
+      const filesUrls = Array.from(new Set([
+        `/api/files${cidParam}`,
+        ...(remoteBase ? [`${remoteBase}/api/files${cidParam}`] : [])
+      ]));
+      (async () => {
+        let loaded = false;
+        for (const u of filesUrls) {
+          try {
+            const r = await fetch(u, { credentials: "include", cache: "no-store" });
+            if (!r || !r.ok) continue;
+            const data = await r.json().catch(() => null);
+            const raw = Array.isArray(data)
+              ? data
+              : (Array.isArray(data?.files) ? data.files : (Array.isArray(data?.items) ? data.items : []));
+            allFiles = raw.map((f) => (typeof f === "string" ? f : String(f.path || f.name || ""))).filter(Boolean);
+            loaded = true;
+            if (allFiles.length > 0) break;
+          } catch (_) {}
+        }
+        if (activeAuxTabId !== tab.id) return;
+        if (loaded) {
           drawFiles(filterEl ? filterEl.value : "");
-        })
-        .catch(() => { if (statusEl) statusEl.textContent = "offline"; });
+        } else if (statusEl) {
+          statusEl.textContent = "offline";
+        }
+      })();
     };
 
     const fetchAuxDiffJson = async (cid, filePath = "", signal = null) => {
@@ -9766,6 +9866,9 @@ function setupShellDropdownsAndProjects() {
   toggleFloatingOverviewCard = () => {
     if (overviewHandle && typeof overviewHandle.toggle === "function") {
       overviewHandle.toggle();
+      if (typeof overviewHandle.isOpen === "function") {
+        document.body.dataset.overviewOpen = overviewHandle.isOpen() ? "true" : "false";
+      }
       return;
     }
     if (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.toggle === "function") {
@@ -9850,7 +9953,6 @@ function setupShellDropdownsAndProjects() {
         const hLabel = h.label || `SSH: ${hid}`;
         hostItems.push({
           label: hLabel,
-          desc: h.authority || `ssh-remote+${hid}`,
           iconHtml: TRUST_ICONS.computer,
           active: hid === current,
           onSelect: () => connectSshHost(hid, hLabel),
@@ -9859,7 +9961,6 @@ function setupShellDropdownsAndProjects() {
       if (!seen.has("devbox")) {
         hostItems.unshift({
           label: "SSH: devbox",
-          desc: "ssh-remote+devbox",
           iconHtml: TRUST_ICONS.computer,
           active: current === "devbox",
           onSelect: () => connectSshHost("devbox", "SSH: devbox"),
@@ -9872,20 +9973,17 @@ function setupShellDropdownsAndProjects() {
           ...hostItems,
           {
             label: "Local",
-            desc: "This Computer",
             icon: "csg-icon-76",
             active: current === "local",
             onSelect: () => connectSshHost("local", "This Computer"),
           },
           {
             label: "Connect to Host...",
-            desc: "Open SSH remote host dialog",
             icon: "csg-icon-00",
             onSelect: () => renderRemoteTrustDialog(),
           },
           {
             label: "Manage Remotes",
-            desc: `${remoteState.cloudEnvs.length} cloud envs and device trust`,
             icon: "csg-icon-02",
             onSelect: () => renderRemoteTrustDialog(),
           },

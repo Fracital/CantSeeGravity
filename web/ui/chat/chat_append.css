@@ -1263,8 +1263,8 @@ body[data-agy-theme] .csg-live-chat-thread [data-testid="user-message-bubble"],
 #csg-slot-chat [data-testid="autoscroll-viewport"] {
   container-type: size;
   scrollbar-gutter: auto;
-  padding-left: 16px;
-  padding-right: 16px;
+  padding-left: var(--csg-chat-sbw, 0px);
+  padding-right: var(--csg-overview-reserve, 0px);
   box-sizing: border-box;
 }
 
@@ -1472,27 +1472,32 @@ svg.csg-wf-chevron.rotate-90,
 /* .agy-scroll-bottom is styled verbatim in compiled_tailwind.css:15146-15155 */
 
 /* Wave 31b + Wave 32f + Wave 46b: verbatim full-width dark rounded changed-files-card */
-.csg-changed-files-card {
+.csg-changed-files-card,
+[data-testid="changed-files-card"] {
   margin-top: 6px;
   margin-bottom: 4px;
   width: 100%;
   background: transparent;
 }
 
-.csg-changed-files-card .files-changed-header {
+.csg-changed-files-card .files-changed-header,
+[data-testid="changed-files-card"] .files-changed-header,
+[data-testid="changed-files-card-header"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
   width: 100%;
   padding: 8px 14px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.10);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.06));
   background: transparent;
   color: var(--agy-theme-fg, rgb(251, 243, 228));
   box-sizing: border-box;
 }
 
-.csg-changed-files-card .files-changed-header.rounded-t-xl {
+.csg-changed-files-card .files-changed-header.rounded-t-xl,
+[data-testid="changed-files-card"] .files-changed-header.rounded-t-xl,
+[data-testid="changed-files-card-header"].rounded-t-xl {
   border-radius: 12px 12px 0 0;
 }
 

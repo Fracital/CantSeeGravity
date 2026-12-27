@@ -1377,14 +1377,20 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
   function syncLoadOlderBtn() {
     if (!loadOlderBtn) return;
     const wrap = loadOlderBtn.parentElement;
+    const isDedicatedWrap = Boolean(
+      wrap &&
+      wrap !== threadEl &&
+      wrap !== viewportEl &&
+      !(wrap.classList && wrap.classList.contains("csg-live-chat-thread"))
+    );
     if (hasMore) {
-      if (wrap) wrap.className = "flex w-full justify-center pt-3 pb-1";
-      loadOlderBtn.className = "not-sr-only agy-pill min-h-8 max-w-full scroll-mt-4 gap-1.5 rounded-full px-3.5 py-1.5 text-sm shadow-sm hover:bg-secondary active:opacity-90 inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50";
+      if (isDedicatedWrap) wrap.className = "flex w-full justify-center pt-3 pb-1";
+      loadOlderBtn.className = "not-sr-only agy-pill min-h-8 max-w-full scroll-mt-4 gap-1.5 rounded-full px-3.5 py-1.5 text-sm shadow-sm hover:bg-secondary active:opacity-90 inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 mx-auto";
       loadOlderBtn.setAttribute("aria-disabled", loadingOlder ? "true" : "false");
       loadOlderBtn.disabled = loadingOlder;
       loadOlderBtn.textContent = loadingOlder ? "Loading older messages..." : "Load older messages";
     } else {
-      if (wrap) wrap.className = "relative h-0 w-full overflow-visible";
+      if (isDedicatedWrap) wrap.className = "relative h-0 w-full overflow-visible";
       loadOlderBtn.className = "sr-only opacity-0 pointer-events-none";
       loadOlderBtn.setAttribute("aria-disabled", "true");
       loadOlderBtn.disabled = true;
@@ -3640,6 +3646,10 @@ export function getCollapsedSystemLabel(turn, rawText, titleMap = null) {
   const text = String(rawText || "");
   const role = String(turn?.role || "").trim().toLowerCase();
   const kind = String(turn?.kind || "").trim().toLowerCase();
+  /* Never collapse genuine assistant or user replies into CI Firehose / system disclosures */
+  if ((role === "assistant" || role === "user") && kind !== "system" && kind !== "status" && kind !== "agent_message" && turn?.collapsible !== true) {
+    return null;
+  }
   const rawTitle = String(turn?.title || "").trim();
   const isGenericWatchdog = /^ci\s+watchdog$/i.test(rawTitle);
   const auditMatch = text.match(/(holyWisp\s+Audit:\s*[^\n\r|]+)/i);
@@ -4737,7 +4747,7 @@ export function renderChangedFilesCard(diffPayload, opts = {}) {
 
   const header = document.createElement("div");
   header.setAttribute("data-test" + "id", "changed-files-card-header");
-  const headerBaseCls = "flex flex-wrap items-center justify-between pl-3 p-2 border files-changed-header gap-1 transition-colors duration-200 cursor-pointer hover:bg-muted active:bg-secondary/80";
+  const headerBaseCls = "flex flex-wrap items-center justify-between pl-3 p-2 border border-border files-changed-header gap-1 transition-colors duration-200 cursor-pointer hover:bg-muted active:bg-secondary/80";
   header.className = `${headerBaseCls} ${expanded ? "rounded-t-xl" : "rounded-xl"}`;
 
   const left = document.createElement("div");

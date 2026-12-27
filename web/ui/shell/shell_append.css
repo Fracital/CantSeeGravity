@@ -520,17 +520,24 @@ body[data-csg-destination="NewRun"] #home-scroll {
 }
 
 #new-conversation-button,
-#new-conversation-button:hover,
 #new-conversation-button:focus-visible {
   background-color: var(--onyx-raised, #15151A);
-  color: var(--foreground, #ffffff);
+  color: var(--agy-theme-accent, var(--primary, #d6006c));
   text-shadow: none;
   text-decoration: none;
 }
 
+#new-conversation-button:hover {
+  background-color: var(--onyx-raised, #15151A);
+  color: var(--agy-theme-accent, var(--primary, #d6006c));
+  text-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 #new-conversation-button:hover svg,
 #new-conversation-button:focus-visible svg {
-  color: var(--foreground, #ffffff);
+  color: var(--agy-theme-accent, var(--primary, #d6006c));
 }
 
 #agy-browser-tabstrip .agy-tab[data-active="1"] {
@@ -583,18 +590,25 @@ body[data-csg-destination="NewRun"] #home-scroll {
   max-width: none;
 }
 
-/* Real Antigravity christmas theme: #plugins-button inherits coral-salmon #ea7873, #new-conversation-button uses onyx-raised #15151A + foreground */
+/* Real Antigravity themed <a> links: #plugins-button and #new-conversation-button inherit theme accent */
 html.agy-custom-theme-active #plugins-button {
-  color: #ea7873;
+  color: var(--agy-theme-accent, var(--primary, #d6006c));
   font-size: 14px;
 }
 
 html.agy-custom-theme-active #new-conversation-button,
-html.agy-custom-theme-active #new-conversation-button:hover,
 html.agy-custom-theme-active #new-conversation-button:focus-visible {
   background-color: var(--onyx-raised, #15151A);
-  color: var(--foreground, #ffffff);
+  color: var(--agy-theme-accent, var(--primary, #d6006c));
   font-size: 14px;
+}
+
+html.agy-custom-theme-active #new-conversation-button:hover {
+  background-color: var(--onyx-raised, #15151A);
+  color: var(--agy-theme-accent, var(--primary, #d6006c));
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 html.agy-custom-theme-active #automations-button,

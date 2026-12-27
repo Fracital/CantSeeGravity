@@ -642,7 +642,7 @@ export function openArtifactInAuxPanel({
   return true;
 }
 
-export function openAuxSidePanel(tab) {
+export function openAuxSidePanel(tab, opts = null) {
   if (typeof document === "undefined") return false;
   if (document.body) document.body.dataset.auxOpen = "true";
   const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
@@ -660,7 +660,8 @@ export function openAuxSidePanel(tab) {
     return true;
   }
   if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-    window.dispatchEvent(new CustomEvent("csg:open-aux-tab", { detail: { tab } }));
+    const extra = opts && typeof opts === "object" ? opts : {};
+    window.dispatchEvent(new CustomEvent("csg:open-aux-tab", { detail: { ...extra, tab } }));
   }
   return true;
 }
@@ -833,7 +834,7 @@ export function renderOverviewPanelHtml({
     '<div data-testid="overview-panel-host" tabindex="-1" class="relative flex h-full w-full min-h-0 min-w-0 outline-none">' +
     '<div aria-hidden="true" class="pointer-events-none absolute left-0 top-0 h-0 w-0 overflow-hidden">' +
     '<div data-testid="overview-panel-settled-sentinel" class="agy-layout-vars invisible h-0" style="width: var(--settled-content-width);"></div></div>' +
-    `<div data-testid="overview-panel-host-gutter" role="region" aria-label="Overview" data-open="${open ? "true" : "false"}" aria-hidden="${open ? "false" : "true"}" class="animate-overview-panel ${open ? "pointer-events-auto" : "pointer-events-none"} origin-top-right absolute top-2 right-2 flex flex-col overflow-hidden max-h-[calc(100%-1rem)] rounded-xl border border-border bg-card z-30 shadow-md" style="width: 320px; max-width: calc(100% - 16px);">` +
+    `<div data-testid="overview-panel-host-gutter" role="region" aria-label="Overview" data-open="${open ? "true" : "false"}" aria-hidden="${open ? "false" : "true"}" class="animate-overview-panel ${open ? "pointer-events-auto" : "pointer-events-none"} origin-top-right absolute top-2 right-2 flex flex-col overflow-hidden max-h-[calc(100%-1rem)] rounded-xl border border-border bg-card z-30 shadow-md" style="width: 320px; max-width: calc(100% - 16px); opacity: ${open ? "1" : "0"}; visibility: ${open ? "visible" : "hidden"}; pointer-events: ${open ? "auto" : "none"}; transform: ${open ? "translateY(0) scale(1)" : "translateY(-8px) scale(0.95)"};">` +
     '<div data-testid="overview-panel" data-layout="single" class="flex flex-auto w-full min-h-0 flex-col">' +
     '<div class="flex shrink-0 flex-col px-1 pt-1 pb-px">' +
     '<div class="flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring bg-transparent py-1 pl-2 pr-1.5">' +
@@ -1048,6 +1049,12 @@ export function mountOverviewPanel(containerEl, options = {}) {
       if (gutter.classList) {
         gutter.classList.toggle("pointer-events-auto", state.open);
         gutter.classList.toggle("pointer-events-none", !state.open);
+      }
+      if (gutter.style) {
+        gutter.style.opacity = state.open ? "1" : "0";
+        gutter.style.visibility = state.open ? "visible" : "hidden";
+        gutter.style.pointerEvents = state.open ? "auto" : "none";
+        gutter.style.transform = state.open ? "translateY(0) scale(1)" : "translateY(-8px) scale(0.95)";
       }
     } else {
       paint();
@@ -1549,6 +1556,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
   const onDocToggle = (ev) => {
     const t = ev.target?.closest?.('[data-testid="toggle-overview-panel"]');
     if (t && !containerEl.contains(t)) {
+      if (t.dataset && t.dataset.csgEditorBound === "1") return;
       setOpen(!state.open);
       return;
     }

@@ -1177,6 +1177,10 @@ function extractSsrTriggerHeader(t, raw, convTitleMap) {
 function getSsrCollapsedLabel(t, raw, convTitleMap = null) {
   const role = String(t.role || "").toLowerCase();
   const kind = String(t.kind || "").toLowerCase();
+  /* Never collapse genuine assistant or user replies into CI Firehose / system disclosures */
+  if ((role === "assistant" || role === "user") && kind !== "system" && kind !== "status" && kind !== "agent_message" && t.collapsible !== true) {
+    return "";
+  }
   const rawTitle = String(t.title || "").trim();
   const specificTitle = rawTitle && !SSR_GENERIC_TITLE_RE.test(rawTitle) ? rawTitle : "";
   if (SSR_CI_FIREHOSE_RE.test(raw)) {
@@ -1476,8 +1480,8 @@ function renderSsrChangedFilesCardHtml(diffObj) {
   ) || 0;
   const label = `${fileCount} ${fileCount === 1 ? "file" : "files"} changed`;
   return (
-    `<div data-testid="changed-files-card" class="flex flex-col w-full select-none" data-ssr="1">` +
-    `<div data-testid="changed-files-card-header" class="flex flex-wrap items-center justify-between pl-3 p-2 border files-changed-header gap-1 transition-colors duration-200 cursor-pointer hover:bg-muted active:bg-secondary/80 rounded-xl">` +
+    `<div data-testid="changed-files-card" class="flex flex-col w-full select-none csg-changed-files-card" data-ssr="1">` +
+    `<div data-testid="changed-files-card-header" class="flex flex-wrap items-center justify-between pl-3 p-2 border border-border files-changed-header gap-1 transition-colors duration-200 cursor-pointer hover:bg-muted active:bg-secondary/80 rounded-xl">` +
     `<div class="flex items-center gap-1.5 overflow-hidden">` +
     `<span class="text-secondary-foreground truncate">${escapeHtml(label)}</span>` +
     `<div class="flex items-center gap-0.5">` +

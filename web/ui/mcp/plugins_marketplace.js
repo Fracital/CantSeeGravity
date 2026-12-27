@@ -422,7 +422,9 @@
     ];
 
     const filterMenuHtml =
-      '<div data-testid="marketplace-filter-menu" role="menu"' +
+      '<div data-testid="marketplace-filter-menu" role="menu" data-open="' +
+      (filterOpen ? "true" : "false") +
+      '"' +
       (filterOpen ? "" : " hidden") +
       ' style="display:' +
       (filterOpen ? "flex" : "none") +
@@ -661,14 +663,27 @@
           return;
         }
         if (act === "toggle-filter") {
+          ev.preventDefault();
           ev.stopPropagation();
           const menu = host.querySelector('[data-testid="marketplace-filter-menu"]');
           if (menu) {
-            const isHidden = menu.classList.toggle("hidden");
-            menu.hidden = isHidden;
-            menu.style.display = isHidden ? "none" : "flex";
-            actEl.setAttribute("aria-expanded", isHidden ? "false" : "true");
-            if (typeof cb.onFilterToggle === "function") cb.onFilterToggle(!isHidden);
+            const wasOpen =
+              !menu.classList.contains("hidden") &&
+              !menu.hasAttribute("hidden") &&
+              menu.style.display !== "none";
+            const nextOpen = !wasOpen;
+            menu.classList.toggle("hidden", !nextOpen);
+            if (nextOpen) {
+              menu.removeAttribute("hidden");
+              menu.hidden = false;
+            } else {
+              menu.setAttribute("hidden", "");
+              menu.hidden = true;
+            }
+            menu.setAttribute("data-open", nextOpen ? "true" : "false");
+            menu.style.display = nextOpen ? "flex" : "none";
+            actEl.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+            if (typeof cb.onFilterToggle === "function") cb.onFilterToggle(nextOpen);
           }
           return;
         }
@@ -678,7 +693,9 @@
           const btn = host.querySelector('[data-testid="marketplace-filter-button"]');
           if (menu) {
             menu.classList.add("hidden");
+            menu.setAttribute("hidden", "");
             menu.hidden = true;
+            menu.setAttribute("data-open", "false");
             menu.style.display = "none";
           }
           if (btn) btn.setAttribute("aria-expanded", "false");
