@@ -20,253 +20,251 @@ static const csg_uikit_node_t k_grid_nodes[] = {
 	{
 		CSG_GRID_NODE_VIEWPORT, CSG_GRID_NODE_ROOT, "div", "grid-viewport",
 		"relative w-screen h-[100dvh] overflow-hidden", "",
-		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+		0.0f, 0.0f, 1829.0f, 59.5f, 0, 0
 	},
 	{
 		CSG_GRID_NODE_THEME_ROOT, CSG_GRID_NODE_VIEWPORT, "div", "grid-theme-root",
 		"h-full w-full dark", "",
-		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+		0.0f, 0.0f, 1829.0f, 59.5f, 0, 0
 	},
 	/* geom[5] agy-shell */
 	{
 		CSG_GRID_NODE_AGY_SHELL, CSG_GRID_NODE_THEME_ROOT, "div", "agy-shell",
 		"agy-shell self-start h-full w-full flex flex-col bg-background browser-hole-ancestor", "",
-		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+		0.0f, 0.0f, 1829.0f, 59.5f, 0, 0
 	},
 	/* geom[6] agy-inset-shell */
 	{
 		CSG_GRID_NODE_INSET_SHELL, CSG_GRID_NODE_AGY_SHELL, "div", "agy-inset-shell",
 		"flex-1 flex min-w-0 min-h-0 relative agy-inset-shell browser-hole-ancestor", "",
-		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+		0.0f, 0.0f, 1829.0f, 59.5f, 0, 0
 	},
 	/* geom[7] sidebar-split */
 	{
 		CSG_GRID_NODE_SIDEBAR_SPLIT, CSG_GRID_NODE_INSET_SHELL, "div", "sidebar-split",
 		"relative flex w-full h-full outline-none", "",
-		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+		0.0f, 0.0f, 124.91f, 59.5f, 0, 0
 	},
 	/* geom[8] sidebar outer wrapper */
 	{
 		CSG_GRID_NODE_SIDEBAR_WRAP, CSG_GRID_NODE_SIDEBAR_SPLIT, "div", "sidebar-pane-wrap",
 		"flex relative", "",
-		0.0f, 0.0f, 256.0f, 983.0f, 0, 0
+		0.0f, 0.0f, 124.91f, 38.5f, 0, 0
 	},
 	/* geom[10] sidebar pane role="navigation" */
 	{
 		CSG_GRID_NODE_SIDEBAR_PANE, CSG_GRID_NODE_SIDEBAR_WRAP, "aside", "sidebar-pane",
 		"h-full w-full flex flex-col pb-2 bg-sidebar", "",
-		0.0f, 0.0f, 256.0f, 983.0f, 0, 0
+		0.0f, 0.0f, 124.91f, 38.5f, 0, 0
 	},
 	/* geom[11] sidebar top drag spacer */
 	{
 		CSG_GRID_NODE_SIDEBAR_TOP_SPACER, CSG_GRID_NODE_SIDEBAR_PANE, "div", "sidebar-top-spacer",
 		"shrink-0 flex items-center pr-2", "",
-		0.0f, 0.0f, 256.0f, 40.0f, 0, 0
+		0.0f, 0.0f, 124.91f, 0.0f, 0, 0
 	},
 	/* geom[13] sidebar-navigation-items */
 	{
 		CSG_GRID_NODE_SIDEBAR_NAV, CSG_GRID_NODE_SIDEBAR_PANE, "nav", "sidebar-navigation-items",
 		"flex flex-col gap-1 px-2", "",
-		8.0f, 40.0f, 240.0f, 104.0f, 0, 0
+		0.0f, 0.0f, 124.91f, 21.0f, 0, 0
 	},
 	/* geom[14] new-conversation-button */
 	{
 		CSG_GRID_NODE_NEW_CONVERSATION_BTN, CSG_GRID_NODE_SIDEBAR_NAV, "button", "new-conversation-button",
 		"agy-sidebar-nav-btn agy-sidebar-raised", "New Conversation",
-		8.0f, 40.0f, 240.0f, 32.0f, CSG_GRID_EV_NEW_CONVERSATION, CSG_GRID_EVMASK_CLICK
+		0.0f, 0.0f, 124.91f, 21.0f, CSG_GRID_EV_NEW_CONVERSATION, CSG_GRID_EVMASK_CLICK
 	},
 	/* geom[33] divider */
 	{
 		CSG_GRID_NODE_SIDEBAR_DIVIDER, CSG_GRID_NODE_SIDEBAR_PANE, "div", "sidebar-divider",
 		"mt-3 h-px shrink-0", "",
-		0.0f, 156.0f, 256.0f, 1.0f, 0, 0
+		0.0f, 21.0f, 124.91f, 0.0f, 0, 0
 	},
 	/* geom[34] scroll host */
 	{
 		CSG_GRID_NODE_SIDEBAR_SCROLL_HOST, CSG_GRID_NODE_SIDEBAR_PANE, "div", "sidebar-scroll-host",
 		"relative flex-1 min-h-0 overflow-y-auto outline-none flex flex-col py-3", "",
-		0.0f, 157.0f, 256.0f, 777.0f, 0, 0
+		0.0f, 21.0f, 124.91f, 17.5f, 0, 0
 	},
 	/* geom[37] conversation-list-sidebar */
 	{
 		CSG_GRID_NODE_CONV_LIST_SIDEBAR, CSG_GRID_NODE_SIDEBAR_SCROLL_HOST, "div", "conversation-list-sidebar",
 		"relative w-full h-full overflow-y-auto overscroll-none outline-none px-2", "",
-		0.0f, 169.0f, 256.0f, 753.0f, CSG_GRID_EV_TREE_KEYDOWN, CSG_GRID_EVMASK_KEYDOWN
+		0.0f, 21.0f, 124.91f, 17.5f, CSG_GRID_EV_TREE_KEYDOWN, CSG_GRID_EVMASK_KEYDOWN
 	},
 	/* main.js L20257 real empty state rendered when no live conversations exist */
 	{
 		CSG_GRID_NODE_CONV_LIST_EMPTY, CSG_GRID_NODE_CONV_LIST_SIDEBAR, "div", "conversation-list-empty",
 		"flex items-center justify-center p-8 text-muted-foreground select-none",
 		"No conversations",
-		8.0f, 169.0f, 240.0f, 84.0f, CSG_GRID_EV_OPEN_ROW, CSG_GRID_EVMASK_CLICK
+		0.0f, 21.0f, 124.91f, 17.5f, CSG_GRID_EV_OPEN_ROW, CSG_GRID_EVMASK_CLICK
 	},
 	/* main.js L20208 bottom-sticky-shelves */
 	{
 		CSG_GRID_NODE_BOTTOM_STICKY_SHELVES, CSG_GRID_NODE_SIDEBAR_SCROLL_HOST, "div", "bottom-sticky-shelves",
 		"absolute bottom-0 left-0 right-0 flex flex-col border-t border-border/40 px-2 pt-1 bg-sidebar", "",
-		0.0f, 922.0f, 256.0f, 0.0f, 0, 0
+		0.0f, 38.5f, 124.91f, 0.0f, 0, 0
 	},
 	/* geom[743] Sidebar footer */
 	{
 		CSG_GRID_NODE_SIDEBAR_FOOTER, CSG_GRID_NODE_SIDEBAR_PANE, "div", "sidebar-footer",
 		"flex flex-col gap-px pt-2 px-2", "",
-		0.0f, 935.0f, 256.0f, 40.0f, 0, 0
+		0.0f, 38.5f, 124.91f, 0.0f, 0, 0
 	},
-	/* geom[750] Sidebar sash container (1x983 at x=256) */
+	/* geom[750] Sidebar sash container */
 	{
 		CSG_GRID_NODE_SASH_CONTAINER, CSG_GRID_NODE_SIDEBAR_SPLIT, "div", "sidebar-sash-container",
 		"flex-shrink-0 relative z-30 bg-transparent w-[1px] h-full", "",
-		256.0f, 0.0f, 1.0f, 983.0f, 0, 0
+		0.0f, 38.5f, 124.91f, 0.0f, 0, 0
 	},
-	/* geom[752] sidebar-sash (8x983 hit target centered at 256) */
+	/* geom[752] sidebar-sash */
 	{
 		CSG_GRID_NODE_SIDEBAR_SASH, CSG_GRID_NODE_SASH_CONTAINER, "div", "sidebar-sash",
 		"absolute z-10 bg-transparent flex items-center justify-center touch-none flex-row top-0 h-full cursor-col-resize", "",
-		252.5f, 0.0f, 8.0f, 983.0f, CSG_GRID_EV_SASH_DRAG_START, CSG_GRID_EVMASK_CLICK
+		0.0f, 38.5f, 124.91f, 0.0f, CSG_GRID_EV_SASH_DRAG_START, CSG_GRID_EVMASK_CLICK
 	},
 	/* geom[754] Sash hairline visual indicator */
 	{
 		CSG_GRID_NODE_SASH_HAIRLINE, CSG_GRID_NODE_SASH_CONTAINER, "div", "sidebar-sash-hairline",
 		"bg-border transition-all opacity-0 group-hover:opacity-50 w-[1px] h-full", "",
-		256.0f, 0.0f, 1.0f, 983.0f, CSG_GRID_EV_SASH_RESET, CSG_GRID_EVMASK_CLICK
+		0.0f, 38.5f, 124.91f, 0.0f, 0, 0
 	},
-	/* geom[755] Main sheet outer wrapper (1572x983 at x=257) */
+	/* geom[755] Main sheet outer wrapper */
 	{
 		CSG_GRID_NODE_MAIN_SHEET_WRAP, CSG_GRID_NODE_SIDEBAR_SPLIT, "div", "main-sheet-wrap",
 		"flex-1 flex min-w-0 min-h-0", "",
-		257.0f, 0.0f, 1572.0f, 983.0f, 0, 0
+		0.0f, 38.5f, 124.91f, 21.0f, 0, 0
 	},
-	/* geom[757] aux-pane-split wrapping main sheet (1572x983 at x=257) */
+	/* geom[757] aux-pane-split wrapping main sheet */
 	{
 		CSG_GRID_NODE_AUX_PANE_SPLIT, CSG_GRID_NODE_MAIN_SHEET_WRAP, "div", "aux-pane-split",
 		"relative flex w-full h-full outline-none", "",
-		257.0f, 0.0f, 1572.0f, 983.0f, 0, 0
+		0.0f, 38.5f, 124.91f, 21.0f, 0, 0
 	},
 	/* geom[756] agy-sheet */
 	{
 		CSG_GRID_NODE_MAIN_SHEET, CSG_GRID_NODE_AUX_PANE_SPLIT, "main", "agy-sheet",
 		"agy-sheet browser-hole-ancestor relative z-0 flex-1 flex min-w-0 min-h-0 overflow-x-clip h-full bg-transparent", "",
-		257.0f, 0.0f, 1572.0f, 983.0f, 0, 0
+		0.0f, 38.5f, 124.91f, 21.0f, 0, 0
 	},
 	/* geom[757] Inner tiling split container (main.js L23634) */
 	{
 		CSG_GRID_NODE_TILING_SPLIT, CSG_GRID_NODE_MAIN_SHEET, "div", "tiling-grid",
 		"relative flex w-full h-full outline-none", "",
-		257.0f, 0.0f, 1572.0f, 983.0f, 0, 0
+		0.0f, 38.5f, 83.97f, 21.0f, 0, 0
 	},
 	/* geom[759] Primary tiling pane */
 	{
 		CSG_GRID_NODE_TILING_PANE_PRIMARY, CSG_GRID_NODE_TILING_SPLIT, "div", "tiling-pane-primary",
 		"flex-1 flex flex-col min-w-0 h-full browser-hole-opaque", "",
-		257.0f, 0.0f, 1572.0f, 983.0f, 0, 0
+		0.0f, 38.5f, 83.97f, 21.0f, 0, 0
 	},
-	/* main.js L23635 tiling-splitter (0w in single-pane mode) */
+	/* main.js L23635 tiling-splitter */
 	{
 		CSG_GRID_NODE_TILING_SPLITTER, CSG_GRID_NODE_TILING_SPLIT, "div", "tiling-splitter",
 		"absolute z-10 cursor-col-resize", "",
-		1043.0f, 0.0f, 0.0f, 983.0f, CSG_GRID_EV_TILING_SPLITTER_DRAG, CSG_GRID_EVMASK_CLICK
+		0.0f, 59.5f, 83.97f, 0.0f, CSG_GRID_EV_TILING_SPLITTER_DRAG, CSG_GRID_EVMASK_CLICK
 	},
-	/* Secondary tiling pane (0w when unsplit) */
+	/* Secondary tiling pane */
 	{
 		CSG_GRID_NODE_TILING_PANE_SECONDARY, CSG_GRID_NODE_TILING_SPLIT, "div", "tiling-pane-secondary",
 		"flex flex-col min-w-0 h-full overflow-hidden", "",
-		1829.0f, 0.0f, 0.0f, 983.0f, 0, 0
+		0.0f, 59.5f, 83.97f, 0.0f, 0, 0
 	},
-	/* geom[761] Main pane top toolbar (1572x40) */
+	/* geom[761] Main pane top toolbar */
 	{
 		CSG_GRID_NODE_MAIN_TOOLBAR, CSG_GRID_NODE_TILING_PANE_PRIMARY, "div", "main-toolbar",
 		"shrink-0 flex w-full min-w-0 select-none items-center justify-between overflow-hidden", "",
-		257.0f, 0.0f, 1572.0f, 40.0f, 0, 0
+		0.0f, 38.5f, 83.97f, 21.0f, 0, 0
 	},
-	/* geom[763] Left toolbar cluster (.agy-layout-vars) */
+	/* geom[763] Left toolbar cluster */
 	{
 		CSG_GRID_NODE_TOOLBAR_LEFT_CLUSTER, CSG_GRID_NODE_MAIN_TOOLBAR, "div", "toolbar-left-cluster",
 		"agy-layout-vars flex items-center gap-1 min-w-0 pl-2 text-secondary-foreground", "",
-		257.0f, 20.0f, 8.0f, 0.0f, 0, 0
+		0.0f, 38.5f, 83.97f, 0.0f, 0, 0
 	},
 	/* geom[764] Center drag spacer */
 	{
 		CSG_GRID_NODE_TOOLBAR_DRAG_SPACER, CSG_GRID_NODE_MAIN_TOOLBAR, "div", "toolbar-drag-spacer",
 		"flex-1 min-w-0 py-0.5", "",
-		265.0f, 18.0f, 1464.0f, 4.0f, 0, 0
+		0.0f, 38.5f, 83.97f, 0.0f, 0, 0
 	},
-	/* geom[765] Right toolbar cluster (.agy-layout-vars, 100x28 at 1729,6) */
+	/* geom[765] Right toolbar cluster */
 	{
 		CSG_GRID_NODE_TOOLBAR_RIGHT_CLUSTER, CSG_GRID_NODE_MAIN_TOOLBAR, "div", "toolbar-right-cluster",
 		"agy-layout-vars flex items-center justify-end shrink-0 gap-1", "",
-		1729.0f, 6.0f, 100.0f, 28.0f, 0, 0
+		0.0f, 38.5f, 83.97f, 21.0f, 0, 0
 	},
-	/* controls.json[69] More actions (28x28 at 1729,6) */
+	/* controls.json[69] More actions */
 	{
 		CSG_GRID_NODE_BTN_MORE_ACTIONS, CSG_GRID_NODE_TOOLBAR_RIGHT_CLUSTER, "button", "more-actions-button",
 		"agy-button agy-button-icon-lg", "More actions",
-		1729.0f, 6.0f, 28.0f, 28.0f, CSG_GRID_EV_MORE_ACTIONS, CSG_GRID_EVMASK_CLICK
+		0.0f, 38.5f, 27.11f, 21.0f, 0, 0
 	},
-	/* controls.json[70] Hotbox (28x28 at 1761,6) */
+	/* controls.json[70] Hotbox */
 	{
 		CSG_GRID_NODE_BTN_HOTBOX, CSG_GRID_NODE_TOOLBAR_RIGHT_CLUSTER, "button", "hotbox-button",
 		"agy-button agy-button-icon-lg", "Hotbox",
-		1761.0f, 6.0f, 28.0f, 28.0f, CSG_GRID_EV_OPEN_HOTBOX, CSG_GRID_EVMASK_CLICK
+		31.02f, 38.5f, 25.64f, 21.0f, 0, 0
 	},
-	/* controls.json[85] Toggle Side Panel (28x28 at 1793,6) */
+	/* controls.json[85] Toggle Side Panel */
 	{
 		CSG_GRID_NODE_BTN_TOGGLE_SIDE_PANEL, CSG_GRID_NODE_TOOLBAR_RIGHT_CLUSTER, "button", "toggle-side-panel-button",
 		"agy-button agy-button-icon-lg", "Toggle Side Panel",
-		1793.0f, 6.0f, 28.0f, 28.0f, CSG_GRID_EV_TOGGLE_SIDE_PANEL, CSG_GRID_EVMASK_CLICK
+		60.56f, 38.5f, 23.41f, 21.0f, CSG_GRID_EV_TOGGLE_SIDE_PANEL, CSG_GRID_EVMASK_CLICK
 	},
 	/* main.js L17224 page-container */
 	{
 		CSG_GRID_NODE_PAGE_CONTAINER, CSG_GRID_NODE_TILING_PANE_PRIMARY, "div", "page-container",
 		"flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden", "",
-		257.0f, 40.0f, 1572.0f, 943.0f, 0, 0
+		0.0f, 59.5f, 83.97f, 0.0f, 0, 0
 	},
-	/* Aux side panel resize sash (0w when aux panel closed) */
+	/* Aux side panel resize sash */
 	{
 		CSG_GRID_NODE_AUX_SASH, CSG_GRID_NODE_MAIN_SHEET, "div", "aux-panel-sash",
 		"flex-shrink-0 relative z-30 bg-transparent cursor-col-resize", "",
-		1829.0f, 0.0f, 0.0f, 983.0f, CSG_GRID_EV_AUX_SASH_DRAG, CSG_GRID_EVMASK_CLICK
+		83.97f, 38.5f, 0.0f, 21.0f, 0, 0
 	},
-	/* Aux side panel container (--aux-pane-width: 0px default) */
+	/* Aux side panel container */
 	{
 		CSG_GRID_NODE_AUX_PANEL, CSG_GRID_NODE_MAIN_SHEET, "aside", "aux-side-panel-wrap",
 		"shrink-0 h-full overflow-hidden bg-background", "",
-		1829.0f, 0.0f, 0.0f, 983.0f, 0, 0
+		83.97f, 38.5f, 0.0f, 21.0f, 0, 0
+	},
+	/* Dynamic layout vars style node (grid_tree.js:156) */
+	{
+		CSG_GRID_NODE_LAYOUT_VARS_STYLE, CSG_GRID_NODE_ROOT, "style", "agy-layout-vars-style",
+		"", "",
+		0.0f, 0.0f, 0.0f, 0.0f, 0, 0
 	}
 };
 
-/* Recycled verbatim from parity/css/custom_properties.json and .agy-layout-vars */
+/* Synced with web/ui/grid/grid_append.css and parity/css/custom_properties.json */
 static const csg_uikit_token_t k_grid_tokens[] = {
-	{ "--sidebar-width",          "min(256px, max(0px, 100vw - 309px))" },
-	{ "--aux-pane-width",         "0px" },
-	{ "--settled-content-width",  "calc(100vw - var(--sidebar-width) - var(--aux-pane-width))" },
-	{ "--background",             "#070708" },
-	{ "--foreground",             "#FFFFFF" },
-	{ "--sidebar",                "#111114" },
-	{ "--sidebar-secondary",      "rgb(255 255 255 / 0.09)" },
-	{ "--sidebar-muted",          "rgb(255 255 255 / 0.048)" },
-	{ "--shell",                  "#111114" },
+	{ "--sidebar-width",          "0px !important" },
+	{ "--background",             "#101010" },
+	{ "--foreground",             "#cccccc" },
+	{ "--sidebar",                "#151515" },
+	{ "--sidebar-secondary",      "#1b1b1b" },
+	{ "--sidebar-muted",          "#151515" },
+	{ "--shell",                  "#101010" },
 	{ "--shell-canvas",           "var(--sidebar)" },
-	{ "--border",                 "rgb(255 255 255 / 0.06)" },
-	{ "--primary",                "#2F71E3" },
-	{ "--secondary-foreground",   "#BCBDC6" },
-	{ "--muted-foreground",       "#87888F" },
+	{ "--border",                 "#191919" },
+	{ "--primary",                "#007acc" },
+	{ "--secondary-foreground",   "#9d9d9d" },
+	{ "--muted-foreground",       "#6e6e6e" },
 	{ "--ease-expo-out",          "cubic-bezier(0.16, 1, 0.3, 1)" },
 	{ "--ease-cubic-out",         "cubic-bezier(0.23, 1, 0.32, 1)" },
 	{ "--max-conversation-width", "48rem" },
-	{ "--max-artifact-width",     "56rem" },
-	{ "--row-bg",                 "var(--onyx-selected, #1F1F24)" },
-	{ "--static-cluster-width",   "168px" }
+	{ "--max-artifact-width",     "56rem" }
 };
 
 static const csg_uikit_event_binding_t k_grid_events[] = {
 	{ CSG_GRID_EV_NEW_CONVERSATION,     "click",     "grid.new_conversation" },
 	{ CSG_GRID_EV_SASH_DRAG_START,      "mousedown", "grid.sidebar_sash_drag" },
-	{ CSG_GRID_EV_SASH_RESET,           "dblclick",  "grid.sidebar_sash_reset" },
 	{ CSG_GRID_EV_TILING_SPLITTER_DRAG, "mousedown", "grid.tiling_splitter_drag" },
-	{ CSG_GRID_EV_MORE_ACTIONS,         "click",     "grid.toolbar_more_actions" },
-	{ CSG_GRID_EV_OPEN_HOTBOX,          "click",     "grid.toolbar_hotbox" },
 	{ CSG_GRID_EV_TOGGLE_SIDE_PANEL,    "click",     "grid.toggle_side_panel" },
-	{ CSG_GRID_EV_AUX_SASH_DRAG,        "mousedown", "grid.aux_sash_drag" },
 	{ CSG_GRID_EV_TREE_KEYDOWN,         "keydown",   "grid.tree_keyboard_nav" },
 	{ CSG_GRID_EV_OPEN_ROW,             "click",     "grid.open_row" }
 };

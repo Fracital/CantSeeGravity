@@ -36,7 +36,7 @@ int main(void) {
 		fprintf(stderr, "FAIL surface name\n");
 		return 1;
 	}
-	if (s->node_count != 72u || s->node_count > CSG_VDOM_MAX_NODES) {
+	if (s->node_count != 78u || s->node_count > CSG_VDOM_MAX_NODES) {
 		fprintf(stderr, "FAIL node_count=%zu (max=%u)\n", s->node_count, CSG_VDOM_MAX_NODES);
 		return 1;
 	}
@@ -45,7 +45,7 @@ int main(void) {
 		return 1;
 	}
 
-	/* Verify captured aux-panel / browser-hole geometry from parity/dom/geometry.json[884..891] */
+	/* Verify synced rects against web/ui/browser/index.html at 1829x983 */
 	const csg_uikit_node_t *root = csg_uikit_browser_find_node(CSG_BROWSER_NODE_PANEL_ROOT);
 	const csg_uikit_node_t *hdr  = csg_uikit_browser_find_node(CSG_BROWSER_NODE_HEADER_STRIP);
 	const csg_uikit_node_t *body = csg_uikit_browser_find_node(CSG_BROWSER_NODE_BODY_STAGE);
@@ -53,13 +53,13 @@ int main(void) {
 		fprintf(stderr, "FAIL missing root/header/body nodes\n");
 		return 1;
 	}
-	if (assert_f("root.x", root->x, 1200.2f) ||
-	    assert_f("root.w", root->w, 628.8f) ||
-	    assert_f("root.h", root->h, 983.0f) ||
-	    assert_f("hdr.h", hdr->h, 40.0f) ||
-	    assert_f("body.y", body->y, 76.0f) ||
-	    assert_f("body.w", body->w, 620.8f) ||
-	    assert_f("body.h", body->h, 907.0f)) {
+	if (assert_f("root.x", root->x, 0.0f) ||
+	    assert_f("root.w", root->w, 1829.0f) ||
+	    assert_f("root.h", root->h, 836.0f) ||
+	    assert_f("hdr.h", hdr->h, 836.0f) ||
+	    assert_f("body.y", body->y, 100.0f) ||
+	    assert_f("body.w", body->w, 644.75f) ||
+	    assert_f("body.h", body->h, 836.0f)) {
 		return 1;
 	}
 

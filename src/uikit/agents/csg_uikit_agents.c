@@ -19,75 +19,49 @@ static const csg_uikit_node_t k_agents_nodes[] = {
 	{
 		CSG_AGENTS_NODE_ROOT, 0, "div", "agy-agents-root",
 		"agy-shell relative w-screen h-[100dvh] flex bg-background text-foreground",
-		NULL, 0.00f, 0.00f, 1829.00f, 983.00f, 0, 0
+		NULL, 0.00f, 0.00f, 1814.00f, 2525.50f, 0, 0
 	},
 	/* 2: Sidebar container (CAPTURED: geometry.json[10]) */
 	{
 		CSG_AGENTS_NODE_SIDEBAR, CSG_AGENTS_NODE_ROOT, "aside", "agy-agents-sidebar",
 		"h-full flex flex-col pb-2 bg-sidebar",
-		NULL, 0.00f, 0.00f, 256.00f, 983.00f, 0, 0
+		NULL, 0.00f, 0.00f, 1814.00f, 492.00f, 0, 0
 	},
 	/* 3: Conversation/agent list scroll area (CAPTURED: live_dom.json dom#43) */
 	{
 		CSG_AGENTS_NODE_SIDEBAR_LIST, CSG_AGENTS_NODE_SIDEBAR, "div", "conversation-list-sidebar",
 		"relative w-full h-full overflow-y-auto overscroll-none outline-none px-2",
-		NULL, 0.00f, 148.00f, 255.00f, 827.00f, 0, 0
+		NULL, 0.00f, 48.00f, 1814.00f, 444.00f, 0, 0
 	},
 	/* 4: Pinned section header (CAPTURED: geometry.json[43], live_dom.json dom#49) */
 	{
 		CSG_AGENTS_NODE_SECTION_PINNED, CSG_AGENTS_NODE_SIDEBAR_LIST, "div", "pinned-section-header",
 		"group/section-header flex items-center justify-between select-none pl-2 py-1 pr-1 bg-sidebar",
-		"Pinned", 8.00f, 156.00f, 239.00f, 24.00f, 0, 0
-	},
-	/* 5: Active running agent row (CAPTURED: live_dom.json dom#87) */
-	{
-		CSG_AGENTS_NODE_ROW_ACTIVE, CSG_AGENTS_NODE_SIDEBAR_LIST, "div", "conversation-row-active",
-		"agy-sidebar-row relative w-full select-none cursor-pointer flex flex-row items-center",
-		"cantseegravity", 8.00f, 279.00f, 240.00f, 32.00f,
-		CSG_AGENTS_EV_SELECT_SESSION, CSG_AGENTS_EVMASK_CLICK
-	},
-	/* 6: Row status slot (CAPTURED: geometry.json[96], live_dom.json dom#102) */
-	{
-		CSG_AGENTS_NODE_ROW_ACTIVE_STATUS, CSG_AGENTS_NODE_ROW_ACTIVE, "div", "agy-row-status-active",
-		"agy-row-status items-center gap-1.5 flex",
-		NULL, 224.00f, 287.00f, 16.00f, 16.00f, 0, 0
+		"Pinned", 8.00f, 48.00f, 1798.00f, 36.00f, 0, 0
 	},
 	/* 7: 4-dot loading spinner (CAPTURED: live_dom.json dom#103, main.js @8599700) */
 	{
-		CSG_AGENTS_NODE_STATUS_SPINNER, CSG_AGENTS_NODE_ROW_ACTIVE_STATUS, "span", "status-loading-spinner",
+		CSG_AGENTS_NODE_STATUS_SPINNER, CSG_AGENTS_NODE_SIDEBAR_LIST, "span", "status-loading-spinner",
 		"grid place-content-center shrink-0 opacity-70",
-		NULL, 224.00f, 221.00f, 16.00f, 16.00f, 0, 0
-	},
-	/* 8: Unread agent row (CAPTURED: geometry.json[103], live_dom.json dom#111) */
-	{
-		CSG_AGENTS_NODE_ROW_UNREAD, CSG_AGENTS_NODE_SIDEBAR_LIST, "div", "conversation-row-unread",
-		"agy-sidebar-row relative w-full select-none cursor-pointer flex flex-row items-center",
-		"holyWisp", 8.00f, 246.00f, 240.00f, 32.00f,
-		CSG_AGENTS_EV_SELECT_SESSION, CSG_AGENTS_EVMASK_CLICK
+		NULL, 16.00f, 174.00f, 16.00f, 16.00f, 0, 0
 	},
 	/* 9: Unread dot indicator (CAPTURED: geometry.json[120], live_dom.json dom#127) */
 	{
-		CSG_AGENTS_NODE_STATUS_UNREAD_DOT, CSG_AGENTS_NODE_ROW_UNREAD, "div", "status-unread-dot",
+		CSG_AGENTS_NODE_STATUS_UNREAD_DOT, CSG_AGENTS_NODE_SIDEBAR_LIST, "div", "status-unread-dot",
 		"relative flex items-center justify-center",
-		NULL, 224.00f, 254.00f, 16.00f, 16.00f, 0, 0
+		NULL, 16.00f, 226.00f, 16.00f, 16.00f, 0, 0
 	},
 	/* 10: Main agent detail pane (CAPTURED: geometry.json[781] when aux closed) */
 	{
 		CSG_AGENTS_NODE_DETAIL_PANE, CSG_AGENTS_NODE_ROOT, "main", "agy-agent-detail-pane",
 		"flex-1 min-h-0 flex flex-col bg-background",
-		NULL, 256.00f, 0.00f, 1233.00f, 983.00f, 0, 0
+		NULL, 0.00f, 492.00f, 1814.00f, 1136.25f, 0, 0
 	},
 	/* 11: Agent detail header bar (CAPTURED: 40px titlebar cadence, geo#889) */
 	{
 		CSG_AGENTS_NODE_DETAIL_HEADER, CSG_AGENTS_NODE_DETAIL_PANE, "header", "agy-agent-detail-header",
 		"flex items-center justify-between px-4 border-b border-border",
-		"infra / lil xan", 256.00f, 0.00f, 1233.00f, 40.00f, 0, 0
-	},
-	/* 12: Streaming phase pill (CAPTURED: 00_live_antigravity_main.png & ipc_channels.json phase:working) */
-	{
-		CSG_AGENTS_NODE_PHASE_PILL, CSG_AGENTS_NODE_DETAIL_HEADER, "span", "agy-agent-phase-pill",
-		"inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-sm text-secondary-foreground",
-		"Working", 623.53f, 62.00f, 109.86f, 24.00f, 0, 0
+		"infra / lil xan", 0.00f, 492.00f, 1814.00f, 102.00f, 0, 0
 	},
 	/* 13: Primary/rotation account & quota pill (DESIGN, bound to @infra csg_accounts) */
 	{
@@ -99,485 +73,472 @@ static const csg_uikit_node_t k_agents_nodes[] = {
 	{
 		CSG_AGENTS_NODE_DETAIL_SCROLL, CSG_AGENTS_NODE_DETAIL_PANE, "div", "agy-agent-detail-scroll",
 		"flex-1 min-h-0 overflow-y-auto flex flex-col gap-3 px-6 py-4",
-		NULL, 256.00f, 40.00f, 1233.00f, 843.00f, 0, 0
+		NULL, 0.00f, 594.00f, 1814.00f, 562.25f, 0, 0
 	},
 	/* 15: Task & Implementation Plan card (DESIGN rect, CAPTURED card/border tokens) */
 	{
 		CSG_AGENTS_NODE_PLAN_CARD, CSG_AGENTS_NODE_DETAIL_SCROLL, "section", "agy-plan-card",
 		"rounded-2xl border border-card-border bg-card p-3 flex flex-col gap-2",
-		NULL, 536.50f, 271.00f, 672.00f, 167.00f, 0, 0
+		NULL, 0.00f, 776.25f, 1814.00f, 149.00f, 0, 0
 	},
 	/* 16: Plan heading (DESIGN rect, CAPTURED i18n artifact label) */
 	{
 		CSG_AGENTS_NODE_PLAN_TITLE, CSG_AGENTS_NODE_PLAN_CARD, "h2", "agy-plan-title",
 		"text-sm font-medium text-foreground",
-		"Implementation Plan & Checklist", 551.50f, 285.50f, 228.86f, 20.00f, 0, 0
+		"Implementation Plan & Checklist", 0.00f, 776.25f, 1814.00f, 21.00f, 0, 0
 	},
 	/* 17: Todo / checklist list (DESIGN rect, CAPTURED class contains-task-list main.js @3247593) */
 	{
 		CSG_AGENTS_NODE_TODO_LIST, CSG_AGENTS_NODE_PLAN_CARD, "ul", "agy-todo-list",
 		"contains-task-list flex flex-col gap-1",
-		NULL, 551.50f, 317.00f, 642.00f, 108.00f, 0, 0
-	},
-	/* 18: Todo checklist row 1 (DESIGN rect) */
-	{
-		CSG_AGENTS_NODE_TODO_ITEM_1, CSG_AGENTS_NODE_TODO_LIST, "li", "agy-todo-item-1",
-		"flex items-center gap-2 text-sm text-secondary-foreground",
-		"Enumerate captured agent surfaces and geometry rects", 551.50f, 317.00f, 642.00f, 32.00f,
-		CSG_AGENTS_EV_TOGGLE_TODO, CSG_AGENTS_EVMASK_CLICK
-	},
-	/* 19: Todo checklist row 2 (DESIGN rect) */
-	{
-		CSG_AGENTS_NODE_TODO_ITEM_2, CSG_AGENTS_NODE_TODO_LIST, "li", "agy-todo-item-2",
-		"flex items-center gap-2 text-sm text-foreground",
-		"Wire provider tool names and account quota approval surface", 551.50f, 355.00f, 642.00f, 32.00f,
+		NULL, 0.00f, 853.25f, 1814.00f, 72.00f,
 		CSG_AGENTS_EV_TOGGLE_TODO, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 20: Proceed with implementation plan button (CAPTURED i18n 580546874816463195) */
 	{
 		CSG_AGENTS_NODE_BTN_PROCEED_PLAN, CSG_AGENTS_NODE_PLAN_CARD, "button", "agy-proceed-plan",
 		"text-sm cursor-pointer rounded px-2 py-1 bg-primary text-primary-foreground font-medium",
-		"Proceed with implementation plan", 950.42f, 284.00f, 243.08f, 23.00f,
+		"Proceed with implementation plan", 0.00f, 821.25f, 264.23f, 32.00f,
 		CSG_AGENTS_EV_PROCEED_PLAN, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 21: Tool call & tool result list (DESIGN rect, @oauth native tool names) */
 	{
 		CSG_AGENTS_NODE_TOOL_LIST, CSG_AGENTS_NODE_DETAIL_SCROLL, "section", "agy-tool-call-list",
 		"flex flex-col gap-2",
-		NULL, 536.50f, 478.00f, 672.00f, 212.00f, 0, 0
-	},
-	/* 22: Tool call row (DESIGN rect) */
-	{
-		CSG_AGENTS_NODE_TOOL_ROW_1, CSG_AGENTS_NODE_TOOL_LIST, "div", "agy-tool-row-1",
-		"rounded-lg border border-border bg-card p-2 flex flex-col gap-1",
-		NULL, 536.50f, 478.00f, 672.00f, 77.00f,
+		NULL, 0.00f, 957.25f, 1814.00f, 127.00f,
 		CSG_AGENTS_EV_TOGGLE_TOOL_RESULT, CSG_AGENTS_EVMASK_CLICK
-	},
-	/* 23: Tool native name (Antigravity native name from src/adapter/csg_tool_adapter.c) */
-	{
-		CSG_AGENTS_NODE_TOOL_ROW_1_NAME, CSG_AGENTS_NODE_TOOL_ROW_1, "span", "agy-tool-row-1-name",
-		"text-sm font-medium text-foreground",
-		"run_command", 549.50f, 489.00f, 67.52f, 20.00f, 0, 0
-	},
-	/* 24: Tool status pill (CAPTURED CortexStepStatus: RUNNING / DONE / WAITING / ERROR) */
-	{
-		CSG_AGENTS_NODE_TOOL_ROW_1_STATUS, CSG_AGENTS_NODE_TOOL_ROW_1, "span", "agy-tool-row-1-status",
-		"rounded-full px-2 py-0.5 text-sm bg-success/10 text-success",
-		"DONE", 1138.25f, 487.00f, 57.25f, 24.00f, 0, 0
-	},
-	/* 25: Tool result preview (DESIGN rect) */
-	{
-		CSG_AGENTS_NODE_TOOL_ROW_1_RESULT, CSG_AGENTS_NODE_TOOL_ROW_1, "pre", "agy-tool-row-1-result",
-		"text-sm text-muted-foreground truncate",
-		"PASS test_uikit_agents", 537.50f, 519.00f, 670.00f, 35.00f, 0, 0
-	},
-	/* 26: Inline approval card (CAPTURED classes: main.js @11182600) */
-	{
-		CSG_AGENTS_NODE_APPROVAL_CARD, CSG_AGENTS_NODE_DETAIL_SCROLL, "div", "agy-approval-card",
-		"flex flex-col gap-0.5 mt-0.5 mb-1 bg-yellow-500/5 border border-yellow-500/10 p-2 rounded-lg",
-		NULL, 536.50f, 702.00f, 672.00f, 103.00f, 0, 0
-	},
-	/* 27: Needs attention label (CAPTURED i18n 1286420360117702189) */
-	{
-		CSG_AGENTS_NODE_APPROVAL_LABEL, CSG_AGENTS_NODE_APPROVAL_CARD, "span", "agy-approval-label",
-		"text-sm text-muted-foreground truncate",
-		"Needs attention", 549.50f, 715.00f, 104.19f, 20.00f, 0, 0
-	},
-	/* 28: Account/provider/tool approval metadata (bound to @infra + @oauth) */
-	{
-		CSG_AGENTS_NODE_APPROVAL_META, CSG_AGENTS_NODE_APPROVAL_CARD, "span", "agy-approval-meta",
-		"text-sm text-secondary-foreground truncate",
-		"antigravity: run_command (PRIMARY)", 868.69f, 713.00f, 326.81f, 24.00f, 0, 0
 	},
 	/* 29: Approve button (CAPTURED: main.js @11182929 subagent-approve) */
 	{
-		CSG_AGENTS_NODE_BTN_APPROVE, CSG_AGENTS_NODE_APPROVAL_CARD, "button", "subagent-approve",
+		CSG_AGENTS_NODE_BTN_APPROVE, CSG_AGENTS_NODE_DETAIL_SCROLL, "button", "subagent-approve",
 		"text-sm cursor-pointer rounded px-1.5 py-0.5 bg-primary text-primary-foreground font-medium",
-		"Approve", 549.50f, 771.00f, 74.11f, 23.00f,
+		"Approve", 0.00f, 1137.25f, 49.66f, 15.00f,
 		CSG_AGENTS_EV_STEP_APPROVE, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 30: Deny button (CAPTURED: main.js @11183215 subagent-deny) */
 	{
-		CSG_AGENTS_NODE_BTN_DENY, CSG_AGENTS_NODE_APPROVAL_CARD, "button", "subagent-deny",
+		CSG_AGENTS_NODE_BTN_DENY, CSG_AGENTS_NODE_DETAIL_SCROLL, "button", "subagent-deny",
 		"text-sm cursor-pointer rounded px-1.5 py-0.5 bg-secondary text-secondary-foreground font-medium",
-		"Deny", 629.61f, 771.00f, 53.95f, 23.00f,
+		"Deny", 49.66f, 1137.25f, 31.13f, 15.00f,
 		CSG_AGENTS_EV_STEP_DENY, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 31: Composer footer bar (CAPTURED: geometry.json[856]) */
 	{
 		CSG_AGENTS_NODE_FOOTER_BAR, CSG_AGENTS_NODE_DETAIL_PANE, "div", "agy-composer-footer",
 		"agy-composer-footer flex w-full items-center justify-between",
-		NULL, 500.50f, 930.00f, 744.00f, 32.00f, 0, 0
+		NULL, 0.00f, 1180.25f, 768.00f, 35.00f, 0, 0
 	},
 	/* 32: Orchestrator model selector trigger (CAPTURED: geometry.json[865], controls.json[80]) */
 	{
 		CSG_AGENTS_NODE_BTN_ORCHESTRATOR_MODEL, CSG_AGENTS_NODE_FOOTER_BAR, "button", "agy-btn-orchestrator-model",
 		"flex cursor-pointer items-center h-7 gap-1 rounded-full pl-2 pr-1 text-sm text-secondary-foreground",
-		"Orchestrator Gemini Neon Medium", 500.50f, 932.00f, 279.28f, 28.00f,
+		"Orchestrator Gemini Neon Medium", 2.00f, 1182.25f, 217.08f, 31.00f,
 		CSG_AGENTS_EV_OPEN_MODEL_PICKER, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 33: Agent permissions preset selector trigger (CAPTURED: geometry.json[871], controls.json[81]) */
 	{
 		CSG_AGENTS_NODE_BTN_PERMISSIONS_PRESET, CSG_AGENTS_NODE_FOOTER_BAR, "button", "agy-btn-permissions-preset",
 		"flex cursor-pointer items-center h-7 gap-1 rounded-full pl-2 pr-1 text-sm text-secondary-foreground",
-		"Turbo", 1153.97f, 932.00f, 90.53f, 28.00f,
+		"Turbo", 640.42f, 1190.25f, 125.58f, 15.00f,
 		CSG_AGENTS_EV_OPEN_PERM_MENU, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 34: Local Permissions menu overlay (CAPTURED: diffs/10_execution_mode_menu.json) */
 	{
 		CSG_AGENTS_NODE_PERM_MENU, CSG_AGENTS_NODE_ROOT, "div", "agy-local-permissions-menu",
 		"agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md p-1",
-		"Local Permissions", 980.00f, 737.00f, 406.00f, 173.00f, 0, 0
+		"Local Permissions", 0.00f, 1498.25f, 1814.00f, 130.00f, 0, 0
 	},
 	/* 35: Request Review option (CAPTURED: diffs/10_execution_mode_menu.json) */
 	{
 		CSG_AGENTS_NODE_PERM_OPT_REVIEW, CSG_AGENTS_NODE_PERM_MENU, "button", "agy-perm-request-review",
 		"flex flex-col text-left px-2 py-1.5 rounded hover:bg-secondary",
-		"Request Review", 985.00f, 774.00f, 396.00f, 41.00f,
+		"Request Review", 5.00f, 1528.25f, 1804.00f, 23.00f,
 		CSG_AGENTS_EV_SET_PERM_REVIEW, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 36: Auto option (CAPTURED: diffs/10_execution_mode_menu.json) */
 	{
 		CSG_AGENTS_NODE_PERM_OPT_AUTO, CSG_AGENTS_NODE_PERM_MENU, "button", "agy-perm-auto",
 		"flex flex-col text-left px-2 py-1.5 rounded hover:bg-secondary",
-		"Auto", 985.00f, 817.00f, 396.00f, 41.00f,
+		"Auto", 5.00f, 1552.25f, 1804.00f, 23.00f,
 		CSG_AGENTS_EV_SET_PERM_AUTO, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 37: Turbo option (CAPTURED: diffs/10_execution_mode_menu.json) */
 	{
 		CSG_AGENTS_NODE_PERM_OPT_TURBO, CSG_AGENTS_NODE_PERM_MENU, "button", "agy-perm-turbo",
 		"flex flex-col text-left px-2 py-1.5 rounded hover:bg-secondary",
-		"Turbo", 985.00f, 860.00f, 396.00f, 41.00f,
+		"Turbo", 5.00f, 1576.25f, 1804.00f, 23.00f,
 		CSG_AGENTS_EV_SET_PERM_TURBO, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 38: Orchestrator model picker overlay (CAPTURED: 05_model_picker.json) */
 	{
 		CSG_AGENTS_NODE_ORCH_MENU, CSG_AGENTS_NODE_ROOT, "div", "agy-model-picker-menu",
 		"agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md p-1",
-		"Model", 690.00f, 716.00f, 354.00f, 302.00f, 0, 0
+		"Model", 0.00f, 1215.25f, 1814.00f, 283.00f, 0, 0
 	},
 	/* 39: Orchestrator mode toggle (CAPTURED: main.js orchestrator-mode) */
 	{
 		CSG_AGENTS_NODE_ORCH_MODE_TOGGLE, CSG_AGENTS_NODE_ORCH_MENU, "button", "orchestrator-mode",
 		"flex items-center justify-between px-2 py-1 rounded text-sm text-secondary-foreground",
-		"Orchestrator", 910.72f, 728.00f, 118.28f, 18.00f,
+		"Orchestrator", 53.05f, 1225.25f, 121.50f, 15.00f,
 		CSG_AGENTS_EV_TOGGLE_ORCH_MODE, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 40: Orchestrator Gemini Neon Medium row (CAPTURED: 05_model_picker.json, unified 32px row) */
 	{
 		CSG_AGENTS_NODE_ORCH_ROW_NEON, CSG_AGENTS_NODE_ORCH_MENU, "button", "orchestrator-picker-row-neon",
 		"csg-family-row flex items-center justify-between px-2.5 rounded text-sm text-foreground hover:bg-secondary",
-		"Orchestrator Gemini Neon Medium", 695.00f, 861.00f, 344.00f, 38.00f,
+		"Orchestrator Gemini Neon Medium", 5.00f, 1334.25f, 1804.00f, 39.00f,
 		CSG_AGENTS_EV_PICK_ORCH_MODEL, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 41: Claude Sonnet 5.5 Medium row (CAPTURED: 05_model_picker.json, unified 32px row) */
 	{
 		CSG_AGENTS_NODE_ORCH_ROW_SONNET, CSG_AGENTS_NODE_ORCH_MENU, "button", "orchestrator-picker-row-sonnet",
 		"csg-family-row flex items-center justify-between px-2.5 rounded text-sm text-foreground hover:bg-secondary",
-		"Claude Sonnet 5.5 Medium", 695.00f, 901.00f, 344.00f, 35.00f,
+		"Claude Sonnet 5.5 Medium", 5.00f, 1374.25f, 1804.00f, 39.00f,
 		CSG_AGENTS_EV_PICK_ORCH_MODEL, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 42: Right Aux / Overview panel (CAPTURED: geometry.json[884], main.js overview-panel) */
 	{
 		CSG_AGENTS_NODE_AUX_PANEL, CSG_AGENTS_NODE_ROOT, "aside", "overview-panel",
 		"flex flex-auto min-h-0 flex-col bg-sidebar border-l border-border",
-		NULL, 1489.00f, 0.00f, 340.00f, 983.00f, 0, 0
+		NULL, 0.00f, 1628.25f, 1814.00f, 897.25f, 0, 0
 	},
 	/* 43: Aux panel header (CAPTURED: geometry.json[889]) */
 	{
 		CSG_AGENTS_NODE_AUX_HEADER, CSG_AGENTS_NODE_AUX_PANEL, "div", "overview-panel-host-header",
 		"agy-layout-vars shrink-0 flex items-center justify-between border-b border-border px-2",
-		"Overview", 1490.00f, 0.00f, 339.00f, 40.00f, 0, 0
+		"Overview", 0.00f, 1628.25f, 1814.00f, 24.00f, 0, 0
 	},
 	/* 44: Aux panel toggle button (CAPTURED: geometry.json[911]) */
 	{
 		CSG_AGENTS_NODE_BTN_AUX_TOGGLE, CSG_AGENTS_NODE_ROOT, "button", "agy-btn-aux-toggle",
 		"agy-button agy-button-icon-lg inline-flex items-center justify-center",
-		NULL, 1445.00f, 5.50f, 28.00f, 28.00f,
+		NULL, 294.44f, 575.00f, 12.59f, 15.00f,
 		CSG_AGENTS_EV_TOGGLE_AUX_PANEL, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 45: Subagents section (CAPTURED: 00_live_antigravity_main.png, main.js SubagentNode) */
 	{
 		CSG_AGENTS_NODE_SUBAGENTS_SECTION, CSG_AGENTS_NODE_AUX_PANEL, "section", "overview-subagents-section",
 		"flex flex-col gap-1 rounded-2xl border border-border bg-card p-1.5",
-		"Subagents", 1500.00f, 236.00f, 304.00f, 451.00f, 0, 0
+		"Subagents", 0.00f, 1772.25f, 1814.00f, 472.00f, 0, 0
 	},
 	/* 46: Subagent tree node (CAPTURED: main.js @11180452 subagent-node, unified 32px row) */
 	{
 		CSG_AGENTS_NODE_SUBAGENT_NODE_1, CSG_AGENTS_NODE_SUBAGENTS_SECTION, "div", "subagent-node",
 		"csg-family-row flex w-full items-center min-w-0",
-		"Goal Command Clear Researcher", 1509.00f, 271.00f, 286.00f, 32.00f,
+		"Goal Command Clear Researcher", 0.00f, 1800.25f, 1814.00f, 36.00f,
 		CSG_AGENTS_EV_SELECT_SUBAGENT, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 47: Subagent expand chevron (CAPTURED: main.js @11181000 subagent-expand) */
 	{
 		CSG_AGENTS_NODE_SUBAGENT_EXPAND, CSG_AGENTS_NODE_SUBAGENT_NODE_1, "button", "subagent-expand",
 		"w-5 h-5 inline-flex items-center justify-center rounded hover:bg-border/50",
-		">", 1765.00f, 277.00f, 20.00f, 20.00f,
+		">", 364.19f, 1806.25f, 14.00f, 24.00f,
 		CSG_AGENTS_EV_EXPAND_SUBAGENT, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 48: Subagent stop button (CAPTURED: main.js @11181500 subagent-stop) */
 	{
 		CSG_AGENTS_NODE_SUBAGENT_STOP, CSG_AGENTS_NODE_SUBAGENT_NODE_1, "button", "subagent-stop",
 		"w-5 h-5 inline-flex items-center justify-center rounded hover:bg-border/50",
-		"Stop Subagent", 1765.00f, 412.00f, 20.00f, 20.00f,
+		"Stop Subagent", 343.59f, 1928.75f, 16.00f, 19.00f,
 		CSG_AGENTS_EV_STOP_SUBAGENT, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 49: Subagent children overflow toggle (>8 children, CAPTURED: main.js @11185067) */
 	{
 		CSG_AGENTS_NODE_SUBAGENT_CHILDREN_MORE, CSG_AGENTS_NODE_SUBAGENTS_SECTION, "button", "subagent-node-children-toggle",
 		"text-sm text-muted-foreground hover:text-secondary-foreground cursor-pointer select-none py-1 text-left",
-		"See all", 1509.00f, 630.00f, 160.47f, 23.00f,
+		"See all", 0.00f, 2201.25f, 137.08f, 15.00f,
 		CSG_AGENTS_EV_TOGGLE_SUBAGENT_ALL, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 50: Background Tasks section (CAPTURED: 00_live_antigravity_main.png, main.js aux-pane-background-tasks-section) */
 	{
 		CSG_AGENTS_NODE_BG_TASKS_SECTION, CSG_AGENTS_NODE_AUX_PANEL, "section", "aux-pane-background-tasks-section",
 		"flex items-center justify-between rounded-2xl border border-border bg-card p-2",
-		"Background Tasks", 1500.00f, 813.00f, 304.00f, 78.00f,
+		"Background Tasks", 0.00f, 2326.25f, 1814.00f, 49.25f,
 		CSG_AGENTS_EV_TOGGLE_BG_TASKS, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 51: Kali workspace panel (DESIGN: 0 matches in captured baseline) */
 	{
 		CSG_AGENTS_NODE_KALI_PANEL, CSG_AGENTS_NODE_AUX_PANEL, "section", "agy-kali-panel-design",
 		"flex flex-col gap-1.5 rounded-2xl border border-border bg-card p-2",
-		"Kali Workspace [DESIGN]", 1500.00f, 1063.00f, 304.00f, 132.00f,
+		"Kali Workspace [DESIGN]", 0.00f, 2471.50f, 1814.00f, 54.00f,
 		CSG_AGENTS_EV_TOGGLE_KALI_PANEL, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 52: Kali status pill (DESIGN) */
 	{
 		CSG_AGENTS_NODE_KALI_STATUS_PILL, CSG_AGENTS_NODE_KALI_PANEL, "span", "agy-kali-status-pill",
 		"inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm bg-warning/15 text-warning",
-		"SANDBOX", 1712.73f, 1074.00f, 76.27f, 20.00f, 0, 0
+		"SANDBOX", 200.22f, 2480.50f, 54.27f, 13.00f, 0, 0
 	},
 	/* 53..84: Wave 8 agents-swarm-0001..0037 captured main.js testid anchors */
 	{
 		CSG_AGENTS_NODE_CROSS_WINDOW_BANNER, CSG_AGENTS_NODE_DETAIL_SCROLL, "div", "agent-browser-cross-window-banner",
 		"shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-card text-sm text-secondary-foreground",
-		"Browser agent active in another window", 536.50f, 104.00f, 672.00f, 38.00f, 0, 0
+		"Browser agent active in another window", 0.00f, 676.00f, 1814.00f, 34.75f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_AGENT_EMBED, CSG_AGENTS_NODE_DETAIL_SCROLL, "div", "agent-embed",
 		"relative rounded-xl border border-border bg-card p-3",
-		NULL, 551.50f, 205.00f, 642.00f, 41.00f, 0, 0
+		NULL, 0.00f, 730.25f, 1814.00f, 46.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_AGENT_EMBED_FALLBACK, CSG_AGENTS_NODE_AGENT_EMBED, "div", "agent-embed-fallback",
 		"md-block-card my-2 p-3 bg-muted/30 rounded-xl border border-dashed border-border text-sm text-muted-foreground",
-		"Embedded artifact preview", 562.50f, 215.50f, 162.66f, 20.00f, 0, 0
+		"Embedded artifact preview", 11.00f, 744.25f, 162.66f, 18.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_AGENT_EMBED_OPEN_BTN, CSG_AGENTS_NODE_AGENT_EMBED, "button", "agent-embed-open-button",
 		"agy-btn-secondary text-sm",
-		"Open", 1127.77f, 214.00f, 54.73f, 23.00f,
+		"Open", 1745.59f, 739.25f, 57.41f, 28.00f,
 		CSG_AGENTS_EV_OPEN_EMBED, CSG_AGENTS_EVMASK_CLICK
 	},
 	{
 		CSG_AGENTS_NODE_INLINE_CARD_SLOT, CSG_AGENTS_NODE_DETAIL_SCROLL, "div", "agent-inline-card-slot",
 		"flex flex-col gap-1",
-		NULL, 551.50f, 193.00f, 642.00f, 0.00f, 0, 0
+		NULL, 0.00f, 730.25f, 1814.00f, 0.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_INPUT_BOX, CSG_AGENTS_NODE_DETAIL_PANE, "div", "agent-input-box",
 		"agy-composer-card",
-		NULL, 489.50f, 891.00f, 766.00f, 78.00f, 0, 0
+		NULL, 0.00f, 1156.25f, 768.00f, 59.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_AGENT_LOADING, CSG_AGENTS_NODE_DETAIL_SCROLL, "div", "agent-loading",
 		"flex items-center whitespace-nowrap px-2 py-1 text-sm text-muted-foreground",
-		"Loading", 840.06f, 64.00f, 47.34f, 20.00f, 0, 0
+		"Loading", 0.00f, 634.00f, 1814.00f, 18.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_MEDIA_SLOT, CSG_AGENTS_NODE_DETAIL_SCROLL, "div", "agent-media-slot",
 		"flex flex-col gap-1",
-		NULL, 551.50f, 199.00f, 642.00f, 0.00f, 0, 0
+		NULL, 0.00f, 730.25f, 1814.00f, 0.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_MESSAGE_BUBBLE, CSG_AGENTS_NODE_DETAIL_SCROLL, "div", "agent-message-bubble",
 		"min-w-0 w-full px-2 py-1 text-foreground",
-		NULL, 536.50f, 154.00f, 672.00f, 105.00f, 0, 0
+		NULL, 0.00f, 710.75f, 1814.00f, 65.50f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_AGENT_RESPONSE, CSG_AGENTS_NODE_MESSAGE_BUBBLE, "div", "agent-response",
 		"flex flex-col gap-1 w-full",
-		"Agent response stream ready.", 551.50f, 167.00f, 642.00f, 20.00f, 0, 0
+		"Agent response stream ready.", 0.00f, 710.75f, 1814.00f, 19.50f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_SELECTOR_SUBMENU, CSG_AGENTS_NODE_ORCH_MENU, "div", "agent-selector-submenu",
 		"flex items-center justify-between gap-2 px-2 py-1 rounded text-sm",
-		NULL, 695.00f, 753.00f, 344.00f, 28.00f, 0, 0
+		NULL, 5.00f, 1245.25f, 1804.00f, 24.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_SELECTOR_LABEL, CSG_AGENTS_NODE_SELECTOR_SUBMENU, "span", "agent-selector-label",
 		"text-sm flex-1 truncate text-secondary-foreground",
-		"Agent", 705.00f, 757.00f, 35.53f, 20.00f, 0, 0
+		"Agent", 5.00f, 1247.25f, 47.36f, 19.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_SELECTOR_OPTION, CSG_AGENTS_NODE_SELECTOR_SUBMENU, "span", "agent-selector-option",
 		"truncate min-w-0 text-sm text-foreground",
-		"Antigravity Orchestrator", 883.25f, 757.00f, 145.75f, 20.00f, 0, 0
+		"Antigravity Orchestrator", 52.36f, 1247.25f, 194.33f, 19.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_STATUS_CANCELED, CSG_AGENTS_NODE_DETAIL_HEADER, "span", "agent-status-canceled",
 		"agy-pill",
-		"Canceled", 707.63f, 7.50f, 77.66f, 24.00f, 0, 0
+		"Canceled", 58.28f, 542.00f, 74.20f, 19.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_STATUS_DONE, CSG_AGENTS_NODE_DETAIL_HEADER, "span", "agent-status-done",
 		"agy-pill success",
-		"Done", 646.05f, 7.50f, 53.58f, 24.00f, 0, 0
+		"Done", 11.09f, 542.00f, 42.09f, 19.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_STATUS_DOT, CSG_AGENTS_NODE_DETAIL_HEADER, "span", "agent-status-dot",
 		"h-1.5 w-1.5 shrink-0 rounded-full bg-primary",
-		NULL, 632.05f, 16.50f, 6.00f, 6.00f, 0, 0
+		NULL, 0.00f, 551.00f, 6.00f, 6.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_STATUS_KILLED, CSG_AGENTS_NODE_DETAIL_HEADER, "span", "agent-status-killed",
 		"agy-pill error",
-		"Killed", 793.28f, 7.50f, 54.88f, 24.00f, 0, 0
+		"Killed", 137.58f, 542.00f, 43.83f, 19.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_BG_TASK_CMD, CSG_AGENTS_NODE_BG_TASKS_SECTION, "code", "background-task-command",
 		"min-w-0 flex-1 whitespace-pre-wrap break-words font-mono text-sm",
-		"csg_vdom zero-alloc soak check", 1515.00f, 858.00f, 226.00f, 20.00f, 0, 0
+		"csg_vdom zero-alloc soak check", 6.00f, 2354.25f, 1777.30f, 17.25f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_BG_TASK_CMD_COPY, CSG_AGENTS_NODE_BG_TASKS_SECTION, "button", "background-task-command-copy",
 		"subagent-mini-btn",
-		"Copy", 1745.00f, 858.00f, 20.00f, 20.00f,
+		"Copy", 1787.30f, 2355.38f, 10.00f, 15.00f,
 		CSG_AGENTS_EV_BG_TASK_COPY, CSG_AGENTS_EVMASK_CLICK
 	},
 	{
 		CSG_AGENTS_NODE_BG_TASK_CMD_EXPAND, CSG_AGENTS_NODE_BG_TASKS_SECTION, "button", "background-task-command-expand-toggle",
 		"subagent-mini-btn",
-		"Expand", 1769.00f, 858.00f, 20.00f, 20.00f,
+		"Expand", 1801.30f, 2355.38f, 6.70f, 15.00f,
 		CSG_AGENTS_EV_BG_TASK_EXPAND, CSG_AGENTS_EVMASK_CLICK
 	},
 	{
 		CSG_AGENTS_NODE_ORCH_PICKER_DEFAULT, CSG_AGENTS_NODE_ORCH_MENU, "button", "orchestrator-picker-default",
 		"agy-menu-item",
-		"Default", 695.00f, 783.00f, 344.00f, 36.00f,
+		"Default", 5.00f, 1270.25f, 1804.00f, 23.00f,
 		CSG_AGENTS_EV_TOGGLE_ORCH_MODE, CSG_AGENTS_EVMASK_CLICK
 	},
 	{
 		CSG_AGENTS_NODE_ORCH_PICKER_EFFORT, CSG_AGENTS_NODE_ORCH_MENU, "span", "orchestrator-picker-effort",
 		"agy-pill",
-		"Medium", 959.02f, 789.00f, 69.98f, 24.00f, 0, 0
+		"Medium", 140.48f, 1274.25f, 47.41f, 15.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_ORCH_PICKER_ROW, CSG_AGENTS_NODE_ORCH_MENU, "button", "orchestrator-picker-row",
 		"agy-menu-item",
-		"Gemini Neon Medium", 695.00f, 821.00f, 344.00f, 38.00f,
+		"Gemini Neon Medium", 5.00f, 1294.25f, 1804.00f, 39.00f,
 		CSG_AGENTS_EV_PICK_ORCH_MODEL, CSG_AGENTS_EVMASK_CLICK
 	},
 	{
-		CSG_AGENTS_NODE_SUBAGENT_PERM_SOURCE, CSG_AGENTS_NODE_APPROVAL_CARD, "button", "subagent-permission-source",
+		CSG_AGENTS_NODE_SUBAGENT_PERM_SOURCE, CSG_AGENTS_NODE_DETAIL_SCROLL, "button", "subagent-permission-source",
 		"agy-btn-secondary text-sm",
-		"Local Permissions", 689.56f, 771.00f, 134.72f, 23.00f,
+		"Local Permissions", 80.78f, 1136.25f, 121.16f, 16.00f,
 		CSG_AGENTS_EV_SUBAGENT_PERM_SRC, CSG_AGENTS_EVMASK_CLICK
 	},
 	{
 		CSG_AGENTS_NODE_SUBAGENT_STEPS_TOGGLE, CSG_AGENTS_NODE_SUBAGENT_NODE_1, "button", "subagent-steps-toggle",
 		"subagent-mini-btn",
-		"Steps", 1739.00f, 412.00f, 20.00f, 20.00f,
+		"Steps", 0.00f, 1957.25f, 16.00f, 19.00f,
 		CSG_AGENTS_EV_SUBAGENT_STEPS, CSG_AGENTS_EVMASK_CLICK
 	},
 	{
 		CSG_AGENTS_NODE_SUBAGENT_TAB_CONTENT, CSG_AGENTS_NODE_AUX_PANEL, "section", "subagent-tab-content",
 		"agy-overview-card",
-		NULL, 1500.00f, 697.00f, 304.00f, 106.00f, 0, 0
+		NULL, 0.00f, 2244.25f, 1814.00f, 82.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_SUBAGENT_TAB_SIDEBAR, CSG_AGENTS_NODE_SUBAGENT_TAB_CONTENT, "div", "subagent-tab-sidebar",
 		"flex flex-col w-full min-w-0",
-		NULL, 1509.00f, 706.00f, 286.00f, 24.00f, 0, 0
+		NULL, 0.00f, 2244.25f, 1814.00f, 32.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_SUBAGENT_TAB_HEADER, CSG_AGENTS_NODE_SUBAGENT_TAB_SIDEBAR, "span", "subagent-tab-header-title",
 		"min-w-0 truncate font-medium text-sm",
-		"Goal Command Clear Researcher", 1513.00f, 708.00f, 177.33f, 20.00f, 0, 0
+		"Goal Command Clear Researcher", 4.00f, 2248.25f, 265.59f, 24.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_SUBAGENT_TAB_OPEN_FULL, CSG_AGENTS_NODE_SUBAGENT_TAB_SIDEBAR, "button", "subagent-tab-open-full-view",
 		"agy-btn-secondary text-sm",
-		"Open full view", 1696.33f, 709.50f, 94.67f, 17.00f,
+		"Open full view", 1715.33f, 2246.25f, 94.67f, 28.00f,
 		CSG_AGENTS_EV_SUBAGENT_OPEN_FULL, CSG_AGENTS_EVMASK_CLICK
 	},
 	{
 		CSG_AGENTS_NODE_SUBAGENT_TAB_CONV, CSG_AGENTS_NODE_SUBAGENT_TAB_CONTENT, "div", "subagent-tab-conversation",
 		"relative flex-grow basis-0 min-h-0 w-full text-sm text-secondary-foreground",
-		"Subagent conversation stream", 1509.00f, 736.00f, 286.00f, 28.00f, 0, 0
+		"Subagent conversation stream", 0.00f, 2276.25f, 1814.00f, 26.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_SUBAGENT_TAB_COMPOSER, CSG_AGENTS_NODE_SUBAGENT_TAB_CONTENT, "div", "subagent-tab-composer",
 		"w-full",
-		NULL, 1509.00f, 770.00f, 286.00f, 24.00f, 0, 0
+		NULL, 0.00f, 2302.25f, 1814.00f, 24.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_SUBAGENTS_SEE_MORE, CSG_AGENTS_NODE_SUBAGENTS_SECTION, "button", "subagents-see-more-toggle",
 		"subagent-see-all",
-		"See all", 1509.00f, 655.00f, 286.00f, 23.00f,
+		"See all", 0.00f, 2225.25f, 40.77f, 15.00f,
 		CSG_AGENTS_EV_SUBAGENTS_SEE_MORE, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 85..89: Wave 19 Swarms & Skills live panel (/api/swarms, /api/skills, sidecar://swarm/swarm_board/) */
 	{
 		CSG_AGENTS_NODE_SWARMS_SKILLS_SECTION, CSG_AGENTS_NODE_AUX_PANEL, "section", "overview-swarms-skills-section",
 		"agy-overview-card",
-		"Swarms & Skills", 1500.00f, 901.00f, 304.00f, 152.00f, 0, 0
+		"Swarms & Skills", 0.00f, 2375.50f, 1814.00f, 96.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_SWARMS_LIST, CSG_AGENTS_NODE_SWARMS_SKILLS_SECTION, "div", "agy-swarms-list",
 		"flex flex-col gap-1",
-		NULL, 1509.00f, 936.00f, 286.00f, 28.00f, 0, 0
+		NULL, 0.00f, 2403.50f, 1814.00f, 22.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_SWARM_BOARD_LINK, CSG_AGENTS_NODE_SWARMS_SKILLS_SECTION, "a", "agy-swarm-board-link",
 		"subagent-see-all",
-		"Open Swarm Board", 1509.00f, 966.00f, 286.00f, 48.00f,
+		"Open Swarm Board", 0.00f, 2427.50f, 417.48f, 19.00f,
 		CSG_AGENTS_EV_OPEN_SWARM_BOARD, CSG_AGENTS_EVMASK_CLICK
 	},
 	{
 		CSG_AGENTS_NODE_SKILLS_LIST, CSG_AGENTS_NODE_SWARMS_SKILLS_SECTION, "div", "agy-skills-list",
 		"flex flex-col gap-1",
-		NULL, 1509.00f, 1016.00f, 286.00f, 28.00f, 0, 0
+		NULL, 0.00f, 2449.50f, 1814.00f, 22.00f, 0, 0
 	},
 	{
 		CSG_AGENTS_NODE_SWARMS_REFRESH_BTN, CSG_AGENTS_NODE_SWARMS_SKILLS_SECTION, "button", "agy-swarms-refresh-btn",
 		"subagent-mini-btn",
-		"Refresh", 1769.00f, 912.00f, 20.00f, 20.00f,
+		"Refresh", 154.30f, 2382.50f, 11.17f, 15.00f,
 		CSG_AGENTS_EV_REFRESH_SWARMS, CSG_AGENTS_EVMASK_CLICK
+	},
+	/* 90..97: Synced live JS DOM anchors from web/ui/agents/ */
+	{
+		CSG_AGENTS_NODE_SECTION_HEADER, CSG_AGENTS_NODE_SIDEBAR_LIST, "div", "section-header",
+		"group/section-header flex items-center justify-between",
+		NULL, 8.00f, 48.00f, 1798.00f, 36.00f, 0, 0
+	},
+	{
+		CSG_AGENTS_NODE_ROW_SIDEBAR, CSG_AGENTS_NODE_SIDEBAR_LIST, "div", "conversation-row-sidebar",
+		"agy-sidebar-row",
+		NULL, 8.00f, 84.00f, 1798.00f, 60.00f,
+		CSG_AGENTS_EV_SELECT_SESSION, CSG_AGENTS_EVMASK_CLICK
+	},
+	{
+		CSG_AGENTS_NODE_BREADCRUMB_SEGMENT, CSG_AGENTS_NODE_DETAIL_HEADER, "span", "breadcrumb-segment",
+		"text-sm text-secondary-foreground",
+		NULL, 0.00f, 494.00f, 97.66f, 19.00f, 0, 0
+	},
+	{
+		CSG_AGENTS_NODE_CONVERSATION_NAVIGATOR, CSG_AGENTS_NODE_ROOT, "div", "conversation-navigator",
+		"flex flex-col",
+		NULL, 0.00f, 0.00f, 28.00f, 983.00f, 0, 0
+	},
+	{
+		CSG_AGENTS_NODE_USAGE_TOGGLE_BTN, CSG_AGENTS_NODE_DETAIL_HEADER, "button", "agy-sidebar-usage-toggle-btn",
+		"agy-button agy-button-icon-lg",
+		NULL, 266.44f, 564.00f, 28.00f, 28.00f, 0, 0
+	},
+	{
+		CSG_AGENTS_NODE_EXTENSION_SHORTCUT, CSG_AGENTS_NODE_DETAIL_HEADER, "button", "titlebar-extension-shortcut",
+		"agy-button agy-button-icon-lg",
+		NULL, 312.13f, 564.00f, 28.00f, 28.00f, 0, 0
+	},
+	{
+		CSG_AGENTS_NODE_STATUS_TASK_RUNNING, CSG_AGENTS_NODE_DETAIL_SCROLL, "svg", "status-task-running",
+		"shrink-0",
+		NULL, 0.00f, 1009.75f, 16.00f, 16.00f, 0, 0
+	},
+	{
+		CSG_AGENTS_NODE_PERM_OPT_SANDBOX, CSG_AGENTS_NODE_PERM_MENU, "button", "agy-perm-sandbox",
+		"flex flex-col text-left px-2 py-1.5 rounded hover:bg-secondary",
+		"Sandbox", 5.00f, 1600.25f, 1804.00f, 23.00f, 0, 0
 	}
 };
 
 /*
- * Exact CSS custom properties from parity/css/custom_properties.json.
+ * Exact CSS custom properties synced with web/ui/agents/agents.css & parity/css/.
  */
 static const csg_uikit_token_t k_agents_tokens[] = {
-	{ "--background",              "#070708" },
-	{ "--foreground",              "#FFFFFF" },
-	{ "--sidebar",                 "#111114" },
-	{ "--sidebar-secondary",       "rgb(255 255 255 / 0.09)" },
-	{ "--sidebar-muted",           "rgb(255 255 255 / 0.048)" },
-	{ "--card",                    "#131317" },
-	{ "--card-border",             "rgb(255 255 255 / 0.08)" },
-	{ "--glass",                   "#131317" },
-	{ "--glass-border",            "rgb(255 255 255 / 0.085)" },
-	{ "--border",                  "rgb(255 255 255 / 0.06)" },
-	{ "--muted",                   "rgb(255 255 255 / 0.042)" },
-	{ "--secondary",               "rgb(255 255 255 / 0.075)" },
-	{ "--secondary-foreground",    "#BCBDC6" },
-	{ "--muted-foreground",        "#87888F" },
-	{ "--placeholder",             "#636470" },
-	{ "--primary",                 "#2F71E3" },
+	{ "--background",              "#101010" },
+	{ "--foreground",              "#cccccc" },
+	{ "--sidebar",                 "#151515" },
+	{ "--sidebar-secondary",       "#1b1b1b" },
+	{ "--sidebar-muted",           "#151515" },
+	{ "--card",                    "#191919" },
+	{ "--card-border",             "#222222" },
+	{ "--glass",                   "#191919" },
+	{ "--glass-border",            "#191919" },
+	{ "--border",                  "#191919" },
+	{ "--muted",                   "#151515" },
+	{ "--secondary",               "#272727" },
+	{ "--secondary-foreground",    "#9d9d9d" },
+	{ "--muted-foreground",        "#6e6e6e" },
+	{ "--placeholder",             "#484848" },
+	{ "--primary",                 "#007acc" },
 	{ "--primary-foreground",      "#FFFFFF" },
 	{ "--success",                 "#7aae66" },
-	{ "--warning",                 "#f3c949" },
+	{ "--warning",                 "#e8975f" },
 	{ "--error",                   "#de5555" },
 	{ "--link",                    "#6a9fcb" },
 	{ "--cta",                     "#007acc" },
 	{ "--cta-foreground",          "#ffffff" },
-	{ "--scrim",                   "rgb(0 0 0 / 0.64)" },
+	{ "--scrim",                   "rgb(0 0 0 / 0.3)" },
 	{ "--ease-expo-out",           "cubic-bezier(0.16, 1, 0.3, 1)" },
 	{ "--ease-cubic-out",          "cubic-bezier(0.23, 1, 0.32, 1)" },
 	{ "--max-conversation-width",  "48rem" },

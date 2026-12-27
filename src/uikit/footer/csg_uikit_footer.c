@@ -17,7 +17,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "csg-workbench-footer-root",
 		.classes = "z-[1] shrink-0 w-full flex flex-col items-center px-4 pb-6",
 		.text = "",
-		.x = 257.0f, .y = 833.0f, .w = 1564.0f, .h = 142.0f,
+		.x = 0.0f, .y = 0.0f, .w = 1829.0f, .h = 130.0f,
 		.event_id = 0, .event_mask = 0
 	},
 	{
@@ -27,7 +27,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "csg-footer-announcements",
 		.classes = "w-full flex flex-col",
 		.text = "",
-		.x = 655.0f, .y = 817.0f, .w = 768.0f, .h = 0.0f,
+		.x = 0.0f, .y = 0.0f, .w = 1829.0f, .h = 76.0f,
 		.event_id = 0, .event_mask = 0
 	},
 	{
@@ -37,7 +37,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "holiday-hat-card-wrapper",
 		.classes = "rounded-t-2xl border border-border border-b-0 bg-card text-foreground",
 		.text = "",
-		.x = 669.0f, .y = 833.0f, .w = 740.0f, .h = 104.0f,
+		.x = 0.0f, .y = 0.0f, .w = 1829.0f, .h = 76.0f,
 		.event_id = 0, .event_mask = 0
 	},
 	{
@@ -47,7 +47,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "holiday-hat-card-title",
 		.classes = "text-sm font-medium text-foreground",
 		.text = "A holiday reset, on us",
-		.x = 726.0f, .y = 848.0f, .w = 634.0f, .h = 16.0f,
+		.x = 0.0f, .y = 16.0f, .w = 1829.0f, .h = 20.0f,
 		.event_id = 0, .event_mask = 0
 	},
 	{
@@ -57,7 +57,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "holiday-hat-card-subtitle",
 		.classes = "mt-0.5 text-xs text-muted-foreground",
 		.text = "Your Gemini usage limits have been reset!",
-		.x = 726.0f, .y = 866.0f, .w = 634.0f, .h = 16.0f,
+		.x = 0.0f, .y = 36.0f, .w = 1829.0f, .h = 20.0f,
 		.event_id = 0, .event_mask = 0
 	},
 	{
@@ -67,7 +67,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "holiday-hat-dismiss",
 		.classes = "agy-button agy-button-icon-sm inline-flex items-center font-medium",
 		.text = "x",
-		.x = 1372.0f, .y = 848.0f, .w = 20.0f, .h = 20.0f,
+		.x = 0.0f, .y = 56.0f, .w = 8.3f, .h = 20.0f,
 		.event_id = CSG_FOOTER_EV_DISMISS_HOLIDAY, .event_mask = CSG_FOOTER_EVMASK_CLICK
 	},
 	{
@@ -77,7 +77,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "holiday-hat-got-it",
 		.classes = "agy-button agy-button-xs inline-flex items-center font-medium",
 		.text = "Got it",
-		.x = 726.0f, .y = 894.0f, .w = 52.3f, .h = 24.0f,
+		.x = 12.75f, .y = 56.0f, .w = 38.73f, .h = 20.0f,
 		.event_id = CSG_FOOTER_EV_ACK_HOLIDAY, .event_mask = CSG_FOOTER_EVMASK_CLICK
 	},
 	{
@@ -167,7 +167,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "csg-workspace-context-bar",
 		.classes = "relative z-[1] flex w-full items-center justify-between py-1 gap-2 text-sm pl-1 pr-2",
 		.text = "",
-		.x = 656.0f, .y = 834.0f, .w = 766.0f, .h = 36.0f,
+		.x = 0.0f, .y = 76.0f, .w = 1829.0f, .h = 34.0f,
 		.event_id = 0, .event_mask = 0
 	},
 	{
@@ -177,7 +177,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "project-selector-trigger",
 		.classes = "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none",
 		.text = "cantseegravity",
-		.x = 660.0f, .y = 838.0f, .w = 143.7f, .h = 28.0f,
+		.x = 0.0f, .y = 76.0f, .w = 104.34f, .h = 34.0f,
 		.event_id = CSG_FOOTER_EV_SELECT_PROJECT, .event_mask = CSG_FOOTER_EVMASK_CLICK
 	},
 	{
@@ -187,7 +187,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "project-selector-trigger-badge",
 		.classes = "relative inline-flex shrink-0",
 		.text = "local",
-		.x = 668.0f, .y = 844.0f, .w = 16.0f, .h = 16.0f,
+		.x = 0.0f, .y = 76.0f, .w = 104.34f, .h = 14.0f,
 		.event_id = 0, .event_mask = 0
 	},
 	{
@@ -197,7 +197,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "environment-selector-trigger",
 		.classes = "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none",
 		.text = "Local Checkout",
-		.x = 805.7f, .y = 838.0f, .w = 138.5f, .h = 28.0f,
+		.x = 108.8f, .y = 90.0f, .w = 106.23f, .h = 20.0f,
 		.event_id = CSG_FOOTER_EV_SELECT_ENVIRONMENT, .event_mask = CSG_FOOTER_EVMASK_CLICK
 	},
 	{
@@ -207,7 +207,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "branch-list-status",
 		.classes = "text-xs text-muted-foreground truncate",
 		.text = "main",
-		.x = 948.0f, .y = 842.0f, .w = 120.0f, .h = 20.0f,
+		.x = 219.48f, .y = 92.0f, .w = 34.98f, .h = 16.0f,
 		.event_id = 0, .event_mask = 0
 	},
 	{
@@ -217,7 +217,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "agy-composer-footer",
 		.classes = "agy-composer-footer @container/input-footer flex w-full items-center justify-between gap-1 p-0.5",
 		.text = "",
-		.x = 660.0f, .y = 914.0f, .w = 758.0f, .h = 32.0f,
+		.x = 0.0f, .y = 110.0f, .w = 1829.0f, .h = 20.0f,
 		.event_id = 0, .event_mask = 0
 	},
 	{
@@ -227,7 +227,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "composer-add-context-btn",
 		.classes = "p-1.5 rounded-full text-secondary-foreground hover:bg-secondary cursor-pointer",
 		.text = "+",
-		.x = 662.0f, .y = 916.0f, .w = 28.0f, .h = 28.0f,
+		.x = 0.0f, .y = 110.0f, .w = 11.73f, .h = 20.0f,
 		.event_id = CSG_FOOTER_EV_ADD_CONTEXT, .event_mask = CSG_FOOTER_EVMASK_CLICK
 	},
 	{
@@ -237,7 +237,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "composer-model-selector",
 		.classes = "flex cursor-pointer items-center h-7 gap-1 rounded-full pl-2 pr-1.5 text-secondary-foreground",
 		.text = "",
-		.x = 690.0f, .y = 916.0f, .w = 227.7f, .h = 28.0f,
+		.x = 16.19f, .y = 110.0f, .w = 244.19f, .h = 20.0f,
 		.event_id = CSG_FOOTER_EV_SELECT_MODEL, .event_mask = CSG_FOOTER_EVMASK_CLICK
 	},
 	{
@@ -247,7 +247,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "composer-model-label",
 		.classes = "min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap",
 		.text = "Orchestrator Gemini Neon Medium",
-		.x = 698.0f, .y = 925.7f, .w = 197.7f, .h = 8.6f,
+		.x = 16.19f, .y = 112.0f, .w = 244.19f, .h = 16.0f,
 		.event_id = 0, .event_mask = 0
 	},
 	{
@@ -257,7 +257,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "composer-mode-selector",
 		.classes = "flex cursor-pointer items-center h-7 gap-1 rounded-full pl-2 pr-1.5 text-secondary-foreground",
 		.text = "",
-		.x = 1307.3f, .y = 916.0f, .w = 78.7f, .h = 28.0f,
+		.x = 264.83f, .y = 110.0f, .w = 38.52f, .h = 20.0f,
 		.event_id = CSG_FOOTER_EV_SELECT_MODE, .event_mask = CSG_FOOTER_EVMASK_CLICK
 	},
 	{
@@ -267,7 +267,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "composer-mode-label",
 		.classes = "min-w-0 whitespace-nowrap",
 		.text = "Turbo",
-		.x = 1331.3f, .y = 925.7f, .w = 32.7f, .h = 8.6f,
+		.x = 264.83f, .y = 112.0f, .w = 38.52f, .h = 16.0f,
 		.event_id = 0, .event_mask = 0
 	},
 	{
@@ -277,7 +277,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "composer-send-button",
 		.classes = "agy-send-button flex items-center justify-center w-7 h-7 p-1.5 rounded-full text-muted-foreground bg-secondary",
 		.text = "Send",
-		.x = 1388.0f, .y = 916.0f, .w = 28.0f, .h = 28.0f,
+		.x = 307.8f, .y = 111.0f, .w = 14.0f, .h = 14.0f,
 		.event_id = CSG_FOOTER_EV_SEND_MESSAGE, .event_mask = CSG_FOOTER_EVMASK_CLICK
 	},
 	{
@@ -287,98 +287,8 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "csg-workbench-statusbar",
 		.classes = "csg-statusbar flex w-full items-center justify-between border-t border-border bg-sidebar px-3 h-7 text-xs text-secondary-foreground",
 		.text = "",
-		.x = 257.0f, .y = 955.0f, .w = 1572.0f, .h = 28.0f,
+		.x = 0.0f, .y = 130.0f, .w = 1829.0f, .h = 0.0f,
 		.event_id = 0, .event_mask = 0
-	},
-	{
-		.id = CSG_FOOTER_NODE_STATUS_BRANCH,
-		.parent_id = CSG_FOOTER_NODE_STATUS_BAR,
-		.tag = "button",
-		.dom_id = "status-branch-repo",
-		.classes = "csg-status-item inline-flex items-center gap-1 px-1.5 h-6 rounded hover:bg-secondary",
-		.text = "cantseegravity / main",
-		.x = 265.0f, .y = 957.0f, .w = 156.0f, .h = 24.0f,
-		.event_id = CSG_FOOTER_EV_OPEN_BRANCH_PICKER, .event_mask = CSG_FOOTER_EVMASK_CLICK
-	},
-	{
-		.id = CSG_FOOTER_NODE_STATUS_SYNC,
-		.parent_id = CSG_FOOTER_NODE_STATUS_BAR,
-		.tag = "button",
-		.dom_id = "status-sync-indicator",
-		.classes = "csg-status-item inline-flex items-center gap-1 px-1.5 h-6 rounded hover:bg-secondary",
-		.text = "Synced",
-		.x = 425.0f, .y = 957.0f, .w = 72.0f, .h = 24.0f,
-		.event_id = CSG_FOOTER_EV_TRIGGER_SYNC, .event_mask = CSG_FOOTER_EVMASK_CLICK
-	},
-	{
-		.id = CSG_FOOTER_NODE_STATUS_MODEL,
-		.parent_id = CSG_FOOTER_NODE_STATUS_BAR,
-		.tag = "button",
-		.dom_id = "status-model-mode",
-		.classes = "csg-status-item inline-flex items-center gap-1 px-1.5 h-6 rounded hover:bg-secondary",
-		.text = "Orchestrator Gemini Neon Medium | Turbo",
-		.x = 505.0f, .y = 957.0f, .w = 260.0f, .h = 24.0f,
-		.event_id = CSG_FOOTER_EV_SELECT_MODEL, .event_mask = CSG_FOOTER_EVMASK_CLICK
-	},
-	{
-		.id = CSG_FOOTER_NODE_STATUS_QUOTA,
-		.parent_id = CSG_FOOTER_NODE_STATUS_BAR,
-		.tag = "button",
-		.dom_id = "status-quota-usage",
-		.classes = "csg-status-item inline-flex items-center gap-1 px-1.5 h-6 rounded hover:bg-secondary tabular-nums",
-		.text = "Quota: 100%",
-		.x = 773.0f, .y = 957.0f, .w = 148.0f, .h = 24.0f,
-		.event_id = CSG_FOOTER_EV_OPEN_USAGE_VIEW, .event_mask = CSG_FOOTER_EVMASK_CLICK
-	},
-	{
-		.id = CSG_FOOTER_NODE_STATUS_CONN,
-		.parent_id = CSG_FOOTER_NODE_STATUS_BAR,
-		.tag = "button",
-		.dom_id = "status-connection-latency",
-		.classes = "csg-status-item inline-flex items-center gap-1.5 px-1.5 h-6 rounded hover:bg-secondary tabular-nums",
-		.text = "Connected 12ms",
-		.x = 1320.0f, .y = 957.0f, .w = 124.0f, .h = 24.0f,
-		.event_id = CSG_FOOTER_EV_OPEN_CONN_STATUS, .event_mask = CSG_FOOTER_EVMASK_CLICK
-	},
-	{
-		.id = CSG_FOOTER_NODE_STATUS_PROBLEMS,
-		.parent_id = CSG_FOOTER_NODE_STATUS_BAR,
-		.tag = "button",
-		.dom_id = "status-problems-counter",
-		.classes = "csg-status-item inline-flex items-center gap-1.5 px-1.5 h-6 rounded hover:bg-secondary tabular-nums",
-		.text = "0 err 0 warn",
-		.x = 1450.0f, .y = 957.0f, .w = 96.0f, .h = 24.0f,
-		.event_id = CSG_FOOTER_EV_OPEN_PROBLEMS, .event_mask = CSG_FOOTER_EVMASK_CLICK
-	},
-	{
-		.id = CSG_FOOTER_NODE_STATUS_VERSION,
-		.parent_id = CSG_FOOTER_NODE_STATUS_BAR,
-		.tag = "button",
-		.dom_id = "app-version",
-		.classes = "csg-status-item inline-flex items-center gap-1 px-1.5 h-6 rounded hover:bg-secondary font-mono",
-		.text = "v2.42.0",
-		.x = 1552.0f, .y = 957.0f, .w = 64.0f, .h = 24.0f,
-		.event_id = CSG_FOOTER_EV_OPEN_ABOUT_VERSION, .event_mask = CSG_FOOTER_EVMASK_CLICK
-	},
-	{
-		.id = CSG_FOOTER_NODE_STATUS_TRAY,
-		.parent_id = CSG_FOOTER_NODE_STATUS_BAR,
-		.tag = "button",
-		.dom_id = "status-tray-agents",
-		.classes = "csg-status-item inline-flex items-center gap-1 px-1.5 h-6 rounded hover:bg-secondary",
-		.text = "No agents running",
-		.x = 1622.0f, .y = 957.0f, .w = 126.0f, .h = 24.0f,
-		.event_id = CSG_FOOTER_EV_OPEN_TRAY_MENU, .event_mask = CSG_FOOTER_EVMASK_CLICK
-	},
-	{
-		.id = CSG_FOOTER_NODE_STATUS_NOTIF_BTN,
-		.parent_id = CSG_FOOTER_NODE_STATUS_BAR,
-		.tag = "button",
-		.dom_id = "status-notifications-trigger",
-		.classes = "csg-status-item inline-flex items-center gap-1 px-1.5 h-6 rounded hover:bg-secondary",
-		.text = "0",
-		.x = 1754.0f, .y = 957.0f, .w = 64.0f, .h = 24.0f,
-		.event_id = CSG_FOOTER_EV_TOGGLE_NOTIFICATIONS, .event_mask = CSG_FOOTER_EVMASK_CLICK
 	},
 	{
 		.id = CSG_FOOTER_NODE_STICKY_SHELVES,
@@ -397,7 +307,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "toast-viewport",
 		.classes = "z-[7000] toast-viewport fixed bottom-3 right-3 left-3 sm:left-auto sm:w-full max-w-sm ml-auto pointer-events-none",
 		.text = "",
-		.x = 1433.0f, .y = 867.0f, .w = 384.0f, .h = 80.0f,
+		.x = 0.0f, .y = 130.0f, .w = 1829.0f, .h = 0.0f,
 		.event_id = 0, .event_mask = 0
 	},
 	{
@@ -407,7 +317,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "toast-notification",
 		.classes = "toast-root agy-toast surface-glass bg-card text-foreground rounded-xl border border-border shadow-md p-3 pointer-events-auto",
 		.text = "Ready",
-		.x = 1433.0f, .y = 867.0f, .w = 384.0f, .h = 80.0f,
+		.x = 0.0f, .y = 110.0f, .w = 1829.0f, .h = 20.0f,
 		.event_id = 0, .event_mask = 0
 	},
 	{
@@ -417,7 +327,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "toast-notification-dismiss",
 		.classes = "agy-button agy-button-icon-sm inline-flex items-center",
 		.text = "x",
-		.x = 1785.0f, .y = 879.0f, .w = 20.0f, .h = 20.0f,
+		.x = 47.92f, .y = 110.0f, .w = 8.3f, .h = 20.0f,
 		.event_id = CSG_FOOTER_EV_DISMISS_TOAST, .event_mask = CSG_FOOTER_EVMASK_CLICK
 	},
 	{
@@ -427,13 +337,13 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.dom_id = "toast-notification-action",
 		.classes = "agy-button agy-button-xs inline-flex items-center font-medium",
 		.text = "View Usage",
-		.x = 1445.0f, .y = 911.0f, .w = 88.0f, .h = 24.0f,
+		.x = 60.67f, .y = 110.0f, .w = 81.3f, .h = 20.0f,
 		.event_id = CSG_FOOTER_EV_TOAST_ACTION, .event_mask = CSG_FOOTER_EVMASK_CLICK
 	},
 	{
 		.id = CSG_FOOTER_NODE_BOTTOM_TERMINAL,
 		.parent_id = CSG_FOOTER_NODE_ROOT,
-		.tag = "div",
+		.tag = "section",
 		.dom_id = "bottom-terminal-panel",
 		.classes = "relative flex flex-col border-t border-border bg-card",
 		.text = "",
@@ -493,27 +403,27 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 };
 
 /*
- * Exact Stock Dark CSS custom properties from parity/css/custom_properties.json.
+ * Synced with web/ui/footer/index.html stylesheets and parity/css/custom_properties.json.
  */
 static const csg_uikit_token_t k_footer_tokens[] = {
-	{ "--background",           "#070708" },
-	{ "--foreground",           "#FFFFFF" },
-	{ "--primary",              "#2F71E3" },
+	{ "--background",           "#101010" },
+	{ "--foreground",           "#cccccc" },
+	{ "--primary",              "#007acc" },
 	{ "--primary-foreground",   "#FFFFFF" },
-	{ "--secondary",            "rgb(255 255 255 / 0.075)" },
-	{ "--secondary-foreground", "#BCBDC6" },
-	{ "--muted",                "rgb(255 255 255 / 0.042)" },
-	{ "--muted-foreground",     "#87888F" },
-	{ "--placeholder",          "#636470" },
-	{ "--border",               "rgb(255 255 255 / 0.06)" },
-	{ "--card",                 "#131317" },
-	{ "--card-border",          "rgb(255 255 255 / 0.08)" },
-	{ "--sidebar",              "#111114" },
-	{ "--sidebar-secondary",    "rgb(255 255 255 / 0.09)" },
-	{ "--glass",                "#131317" },
-	{ "--glass-border",         "rgb(255 255 255 / 0.085)" },
+	{ "--secondary",            "#272727" },
+	{ "--secondary-foreground", "#9d9d9d" },
+	{ "--muted",                "var(--foreground)" },
+	{ "--muted-foreground",     "#6e6e6e" },
+	{ "--placeholder",          "#484848" },
+	{ "--border",               "#191919" },
+	{ "--card",                 "#191919" },
+	{ "--card-border",          "#222222" },
+	{ "--sidebar",              "#151515" },
+	{ "--sidebar-secondary",    "#1b1b1b" },
+	{ "--glass",                "#191919" },
+	{ "--glass-border",         "#191919" },
 	{ "--success",              "#7aae66" },
-	{ "--warning",              "#f3c949" },
+	{ "--warning",              "#e8975f" },
 	{ "--error",                "#de5555" },
 	{ "--link",                 "#6a9fcb" },
 	{ "--ease-expo-out",        "cubic-bezier(0.16, 1, 0.3, 1)" },
@@ -521,24 +431,10 @@ static const csg_uikit_token_t k_footer_tokens[] = {
 };
 
 static const csg_uikit_event_binding_t k_footer_events[] = {
-	{ CSG_FOOTER_EV_DISMISS_HOLIDAY,      "click", "footer.holiday.dismiss" },
-	{ CSG_FOOTER_EV_ACK_HOLIDAY,          "click", "footer.holiday.acknowledge" },
 	{ CSG_FOOTER_EV_TRUST_WORKSPACE,      "click", "footer.workspace.trust" },
 	{ CSG_FOOTER_EV_DISMISS_RESET_BANNER, "click", "footer.quota.dismiss_reset_banner" },
 	{ CSG_FOOTER_EV_SELECT_PROJECT,       "click", "footer.workspace.select_project" },
 	{ CSG_FOOTER_EV_SELECT_ENVIRONMENT,   "click", "footer.workspace.select_env" },
-	{ CSG_FOOTER_EV_ADD_CONTEXT,          "click", "footer.composer.add_context" },
-	{ CSG_FOOTER_EV_SELECT_MODEL,         "click", "footer.composer.select_model" },
-	{ CSG_FOOTER_EV_SELECT_MODE,          "click", "footer.composer.select_mode" },
-	{ CSG_FOOTER_EV_SEND_MESSAGE,         "click", "footer.composer.send" },
-	{ CSG_FOOTER_EV_OPEN_BRANCH_PICKER,   "click", "footer.status.open_branch" },
-	{ CSG_FOOTER_EV_TRIGGER_SYNC,         "click", "footer.status.sync" },
-	{ CSG_FOOTER_EV_OPEN_USAGE_VIEW,      "click", "footer.status.open_usage" },
-	{ CSG_FOOTER_EV_OPEN_CONN_STATUS,     "click", "footer.status.open_connection" },
-	{ CSG_FOOTER_EV_OPEN_PROBLEMS,        "click", "footer.status.open_problems" },
-	{ CSG_FOOTER_EV_OPEN_ABOUT_VERSION,   "click", "footer.status.open_version" },
-	{ CSG_FOOTER_EV_OPEN_TRAY_MENU,       "click", "footer.status.open_tray" },
-	{ CSG_FOOTER_EV_TOGGLE_NOTIFICATIONS, "click", "footer.status.toggle_notifications" },
 	{ CSG_FOOTER_EV_DISMISS_TOAST,        "click", "footer.toast.dismiss" },
 	{ CSG_FOOTER_EV_TOAST_ACTION,         "click", "footer.toast.primary_action" },
 	{ CSG_FOOTER_EV_TERM_SELECT_SHELL,    "click", "footer.terminal.select_shell" }
@@ -912,8 +808,6 @@ void csg_uikit_footer_mount_live(
 
 	/* Live branch & repo indicator */
 	if (branch_name && branch_name[0]) {
-		snprintf(buf, sizeof(buf), "cantseegravity / %s", branch_name);
-		csg_vdom_text(v, CSG_FOOTER_NODE_STATUS_BRANCH, buf);
 		csg_vdom_text(v, CSG_FOOTER_NODE_BRANCH_STATUS, branch_name);
 	}
 
@@ -921,7 +815,6 @@ void csg_uikit_footer_mount_live(
 	csg_uikit_footer_format_model_status(
 		provider_id, store, model_id, mode_label, now_sec, buf, sizeof(buf)
 	);
-	csg_vdom_text(v, CSG_FOOTER_NODE_STATUS_MODEL, buf);
 
 	const csg_account_t *primary = store ? csg_accounts_select_for_ide(store) : NULL;
 	const csg_model_quota_t *quota = NULL;
@@ -935,30 +828,14 @@ void csg_uikit_footer_mount_live(
 		if (quota->display_name[0] != '\0') {
 			csg_vdom_text(v, CSG_FOOTER_NODE_MODEL_LABEL, quota->display_name);
 		}
-		snprintf(
-			buf, sizeof(buf),
-			"Quota %.0f%% (%u/%u) | %s",
-			quota->remaining_pct,
-			quota->used_requests,
-			quota->limit_requests,
-			primary->plan_tier[0] ? primary->plan_tier : "Ultra"
-		);
-		csg_vdom_text(v, CSG_FOOTER_NODE_STATUS_QUOTA, buf);
 	}
 
 	if (mode_label && mode_label[0]) {
 		csg_vdom_text(v, CSG_FOOTER_NODE_MODE_LABEL, mode_label);
 	}
 
-	/* Live connection latency indicator */
-	snprintf(buf, sizeof(buf), "Connected %ums", latency_ms);
-	csg_vdom_text(v, CSG_FOOTER_NODE_STATUS_CONN, buf);
-
-	/* Live error/warning indicator */
-	snprintf(buf, sizeof(buf), "%u err %u warn", error_count, warning_count);
-	csg_vdom_text(v, CSG_FOOTER_NODE_STATUS_PROBLEMS, buf);
-
-	/* Live tray running agent label (tray.js parity) */
-	csg_uikit_footer_format_tray_label(running_agents, buf, sizeof(buf));
-	csg_vdom_text(v, CSG_FOOTER_NODE_STATUS_TRAY, buf);
+	(void)latency_ms;
+	(void)error_count;
+	(void)warning_count;
+	(void)running_agents;
 }

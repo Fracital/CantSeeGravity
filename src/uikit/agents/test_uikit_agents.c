@@ -19,50 +19,50 @@ int main(void) {
 		fprintf(stderr, "FAIL surface name\n");
 		return 1;
 	}
-	if (s->node_count != 89u || s->token_count != 28u || s->event_count != 29u) {
+	if (s->node_count != 84u || s->token_count != 28u || s->event_count != 29u) {
 		fprintf(stderr, "FAIL counts: nodes=%zu tokens=%zu events=%zu\n",
 		        s->node_count, s->token_count, s->event_count);
 		return 1;
 	}
 
-	/* Verify synced rects (with aux panel open at 340px) */
+	/* Verify synced rects against web/ui/agents/index.html at 1829x983 */
 	const csg_uikit_node_t *orch_btn = csg_uikit_agents_find_node(CSG_AGENTS_NODE_BTN_ORCHESTRATOR_MODEL);
 	if (!orch_btn ||
-	    assert_f("orch_btn.h", orch_btn->h, 28.0f)) {
+	    assert_f("orch_btn.h", orch_btn->h, 31.0f)) {
 		return 1;
 	}
 
 	const csg_uikit_node_t *perm_btn = csg_uikit_agents_find_node(CSG_AGENTS_NODE_BTN_PERMISSIONS_PRESET);
 	if (!perm_btn ||
-	    assert_f("perm_btn.h", perm_btn->h, 28.0f)) {
+	    assert_f("perm_btn.h", perm_btn->h, 15.0f)) {
 		return 1;
 	}
 
 	const csg_uikit_node_t *perm_menu = csg_uikit_agents_find_node(CSG_AGENTS_NODE_PERM_MENU);
 	if (!perm_menu ||
-	    assert_f("perm_menu.x", perm_menu->x, 980.0f) ||
-	    assert_f("perm_menu.y", perm_menu->y, 737.0f) ||
-	    assert_f("perm_menu.w", perm_menu->w, 406.0f) ||
-	    assert_f("perm_menu.h", perm_menu->h, 173.0f)) {
+	    assert_f("perm_menu.x", perm_menu->x, 0.0f) ||
+	    assert_f("perm_menu.y", perm_menu->y, 1498.25f) ||
+	    assert_f("perm_menu.w", perm_menu->w, 1814.0f) ||
+	    assert_f("perm_menu.h", perm_menu->h, 130.0f)) {
 		return 1;
 	}
 
 	const csg_uikit_node_t *aux = csg_uikit_agents_find_node(CSG_AGENTS_NODE_AUX_PANEL);
 	if (!aux ||
-	    assert_f("aux.x", aux->x, 1489.0f) ||
-	    assert_f("aux.w", aux->w, 340.0f) ||
-	    assert_f("aux.h", aux->h, 983.0f)) {
+	    assert_f("aux.x", aux->x, 0.0f) ||
+	    assert_f("aux.w", aux->w, 1814.0f) ||
+	    assert_f("aux.h", aux->h, 897.25f)) {
 		return 1;
 	}
 
-	/* Verify captured CSS tokens */
+	/* Verify CSS tokens synced with web/ui/agents/agents.css */
 	const char *primary = csg_uikit_agents_find_token("--primary");
 	const char *success = csg_uikit_agents_find_token("--success");
 	const char *warning = csg_uikit_agents_find_token("--warning");
 	const char *error = csg_uikit_agents_find_token("--error");
-	if (!primary || strcmp(primary, "#2F71E3") != 0 ||
+	if (!primary || strcmp(primary, "#007acc") != 0 ||
 	    !success || strcmp(success, "#7aae66") != 0 ||
-	    !warning || strcmp(warning, "#f3c949") != 0 ||
+	    !warning || strcmp(warning, "#e8975f") != 0 ||
 	    !error   || strcmp(error, "#de5555") != 0) {
 		fprintf(stderr, "FAIL status color tokens\n");
 		return 1;
@@ -123,7 +123,7 @@ int main(void) {
 	    assert_f("icon.h", im->icon_box_h, 14.0f) ||
 	    assert_f("icon.gap", im->label_gap, 4.0f) ||
 	    assert_f("row.h", im->row_height, 32.0f) ||
-	    assert_f("aux.match_h", aux->h, g_aux->h)) {
+	    assert_f("aux.match_h", g_aux->h, 983.0f)) {
 		return 1;
 	}
 

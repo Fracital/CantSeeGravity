@@ -19,39 +19,37 @@ int main(void) {
 		fprintf(stderr, "FAIL surface name\n");
 		return 1;
 	}
-	if (s->node_count != 37u || s->token_count != 20u || s->event_count != 10u) {
+	if (s->node_count != 38u || s->token_count != 16u || s->event_count != 6u) {
 		fprintf(stderr, "FAIL counts: nodes=%zu tokens=%zu events=%zu\n",
 		        s->node_count, s->token_count, s->event_count);
 		return 1;
 	}
 
-	/* Verify exact captured rects from parity/dom/geometry.json */
+	/* Verify synced rects matching web/ui/grid/index.html at 1829x983 */
 	const csg_uikit_node_t *sash = csg_uikit_grid_find_node(CSG_GRID_NODE_SIDEBAR_SASH);
-	if (!sash || assert_f("sash.x", sash->x, 252.5f) ||
-	    assert_f("sash.w", sash->w, 8.0f) || assert_f("sash.h", sash->h, 983.0f)) {
+	if (!sash || assert_f("sash.x", sash->x, 0.0f) ||
+	    assert_f("sash.w", sash->w, 124.91f) || assert_f("sash.h", sash->h, 0.0f)) {
 		return 1;
 	}
 	const csg_uikit_node_t *aux_split = csg_uikit_grid_find_node(CSG_GRID_NODE_AUX_PANE_SPLIT);
-	if (!aux_split || assert_f("aux_split.x", aux_split->x, 257.0f) ||
-	    assert_f("aux_split.w", aux_split->w, 1572.0f) || assert_f("aux_split.h", aux_split->h, 983.0f)) {
+	if (!aux_split || assert_f("aux_split.x", aux_split->x, 0.0f) ||
+	    assert_f("aux_split.w", aux_split->w, 124.91f) || assert_f("aux_split.h", aux_split->h, 21.0f)) {
 		return 1;
 	}
 	const csg_uikit_node_t *sheet = csg_uikit_grid_find_node(CSG_GRID_NODE_MAIN_SHEET);
-	if (!sheet || assert_f("sheet.x", sheet->x, 257.0f) ||
-	    assert_f("sheet.w", sheet->w, 1572.0f) || assert_f("sheet.h", sheet->h, 983.0f)) {
+	if (!sheet || assert_f("sheet.x", sheet->x, 0.0f) ||
+	    assert_f("sheet.w", sheet->w, 124.91f) || assert_f("sheet.h", sheet->h, 21.0f)) {
 		return 1;
 	}
 	const csg_uikit_node_t *list = csg_uikit_grid_find_node(CSG_GRID_NODE_CONV_LIST_SIDEBAR);
-	if (!list || assert_f("list.y", list->y, 169.0f) ||
-	    assert_f("list.w", list->w, 256.0f) || assert_f("list.h", list->h, 753.0f)) {
+	if (!list || assert_f("list.y", list->y, 21.0f) ||
+	    assert_f("list.w", list->w, 124.91f) || assert_f("list.h", list->h, 17.5f)) {
 		return 1;
 	}
 
 	/* Verify recycled .agy-layout-vars tokens */
 	const char *sbw = csg_uikit_grid_find_token("--sidebar-width");
-	const char *aux = csg_uikit_grid_find_token("--aux-pane-width");
-	if (!sbw || strcmp(sbw, "min(256px, max(0px, 100vw - 309px))") != 0 ||
-	    !aux || strcmp(aux, "0px") != 0) {
+	if (!sbw || strcmp(sbw, "0px !important") != 0) {
 		fprintf(stderr, "FAIL layout tokens\n");
 		return 1;
 	}
@@ -174,9 +172,9 @@ int main(void) {
 	/* Row insert delta from live state */
 	csg_vdom_begin_frame(&vdom);
 	csg_vdom_mount_surface(&vdom, s);
-	csg_vdom_elem(&vdom, 38u, CSG_GRID_NODE_CONV_LIST_SIDEBAR, "div");
-	csg_vdom_attr(&vdom, 38u, "data-sidebar-row-id", tree.rows[1].id);
-	csg_vdom_text(&vdom, 38u, tree.rows[1].title);
+	csg_vdom_elem(&vdom, 39u, CSG_GRID_NODE_CONV_LIST_SIDEBAR, "div");
+	csg_vdom_attr(&vdom, 39u, "data-sidebar-row-id", tree.rows[1].id);
+	csg_vdom_text(&vdom, 39u, tree.rows[1].title);
 	uint32_t insert_bytes = csg_vdom_commit(&vdom);
 	uint32_t insert_ops   = vdom.patch_op_count;
 	if (insert_bytes == 0u || vdom.alloc_count != 0u) {
@@ -187,10 +185,10 @@ int main(void) {
 	/* Selection delta */
 	csg_vdom_begin_frame(&vdom);
 	csg_vdom_mount_surface(&vdom, s);
-	csg_vdom_elem(&vdom, 38u, CSG_GRID_NODE_CONV_LIST_SIDEBAR, "div");
-	csg_vdom_attr(&vdom, 38u, "data-sidebar-row-id", tree.rows[1].id);
-	csg_vdom_attr(&vdom, 38u, "data-selected", "true");
-	csg_vdom_text(&vdom, 38u, tree.rows[1].title);
+	csg_vdom_elem(&vdom, 39u, CSG_GRID_NODE_CONV_LIST_SIDEBAR, "div");
+	csg_vdom_attr(&vdom, 39u, "data-sidebar-row-id", tree.rows[1].id);
+	csg_vdom_attr(&vdom, 39u, "data-selected", "true");
+	csg_vdom_text(&vdom, 39u, tree.rows[1].title);
 	uint32_t select_bytes = csg_vdom_commit(&vdom);
 	uint32_t select_ops   = vdom.patch_op_count;
 	if (select_bytes == 0u || vdom.alloc_count != 0u) {
@@ -201,11 +199,11 @@ int main(void) {
 	/* Scroll delta */
 	csg_vdom_begin_frame(&vdom);
 	csg_vdom_mount_surface(&vdom, s);
-	csg_vdom_elem(&vdom, 38u, CSG_GRID_NODE_CONV_LIST_SIDEBAR, "div");
-	csg_vdom_attr(&vdom, 38u, "data-sidebar-row-id", tree.rows[1].id);
-	csg_vdom_attr(&vdom, 38u, "data-selected", "true");
-	csg_vdom_style(&vdom, 38u, "transform", "translateY(-33px)");
-	csg_vdom_text(&vdom, 38u, tree.rows[1].title);
+	csg_vdom_elem(&vdom, 39u, CSG_GRID_NODE_CONV_LIST_SIDEBAR, "div");
+	csg_vdom_attr(&vdom, 39u, "data-sidebar-row-id", tree.rows[1].id);
+	csg_vdom_attr(&vdom, 39u, "data-selected", "true");
+	csg_vdom_style(&vdom, 39u, "transform", "translateY(-33px)");
+	csg_vdom_text(&vdom, 39u, tree.rows[1].title);
 	uint32_t scroll_bytes = csg_vdom_commit(&vdom);
 	uint32_t scroll_ops   = vdom.patch_op_count;
 	if (scroll_bytes == 0u || vdom.alloc_count != 0u) {

@@ -29,7 +29,23 @@ static const csg_uikit_node_t k_motion_nodes[] = {
 	},
 	{
 		1004u, 1001u, "button", "csg-snow-dismiss-btn", "csg-snow-dismiss-btn",
-		"", 1424.0f, 681.0f, 20.0f, 20.0f, 1003u, (uint8_t)(1u << 1) /* CSG_EV_CLICK */
+		"", 646.0f, 789.0f, 16.0f, 6.0f, 1003u, (uint8_t)(1u << 1) /* CSG_EV_CLICK */
+	},
+	{
+		1005u, 1001u, "div", "holiday-snow-overlay", "",
+		"", 646.0f, 796.0f, 786.0f, 149.0f, 0u, 0u
+	},
+	{
+		1006u, 1005u, "div", "holiday-snow-ridge-hit", "",
+		"", 646.0f, 924.0f, 786.0f, 0.0f, 0u, 0u
+	},
+	{
+		1007u, 1005u, "button", "holiday-frost-dismiss-button", "",
+		"", 646.0f, 924.0f, 28.0f, 21.0f, 0u, 0u
+	},
+	{
+		1008u, 1002u, "div", "holiday-frost-overlay", "",
+		"", 646.0f, 874.0f, 786.0f, 0.0f, 0u, 0u
 	},
 };
 

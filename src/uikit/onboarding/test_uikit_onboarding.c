@@ -19,7 +19,7 @@ int main(void) {
 		fprintf(stderr, "FAIL surface name\n");
 		return 1;
 	}
-	if (s->node_count != 57u || s->token_count != 21u || s->event_count != 26u) {
+	if (s->node_count != 43u || s->token_count != 21u || s->event_count != 26u) {
 		fprintf(stderr, "FAIL counts: nodes=%zu tokens=%zu events=%zu\n",
 		        s->node_count, s->token_count, s->event_count);
 		return 1;
@@ -34,18 +34,18 @@ int main(void) {
 		}
 	}
 
-	/* 2. Verify captured rects: Holiday Reset Gift & Interface Layout & Account Card */
+	/* 2. Verify synced rects: Holiday Hat Card, Interface Layout, and Banked Resets */
 	const csg_uikit_node_t *holiday = csg_uikit_onboarding_find_node(CSG_ONB_NODE_HOLIDAY_CARD);
 	const csg_uikit_node_t *got_it  = csg_uikit_onboarding_find_node(CSG_ONB_NODE_HOLIDAY_GOT_IT);
 	const csg_uikit_node_t *layout  = csg_uikit_onboarding_find_node(CSG_ONB_NODE_LAYOUT_GROUP);
-	const csg_uikit_node_t *acct    = csg_uikit_onboarding_find_node(CSG_ONB_NODE_ACCOUNT_CARD);
-	if (!holiday || !got_it || !layout || !acct ||
-	    check_f("holiday.x", holiday->x, 669.0f) ||
-	    check_f("holiday.w", holiday->w, 740.0f) ||
-	    check_f("got_it.w", got_it->w, 52.3f) ||
-	    check_f("layout.x", layout->x, 715.0f) ||
-	    check_f("layout.w", layout->w, 624.0f) ||
-	    check_f("acct.w", acct->w, 208.0f)) {
+	const csg_uikit_node_t *banked  = csg_uikit_onboarding_find_node(CSG_ONB_NODE_BANKED_RESETS_CARD);
+	if (!holiday || !got_it || !layout || !banked ||
+	    check_f("holiday.x", holiday->x, 28.0f) ||
+	    check_f("holiday.w", holiday->w, 1758.0f) ||
+	    check_f("got_it.w", got_it->w, 46.56f) ||
+	    check_f("layout.x", layout->x, 14.0f) ||
+	    check_f("layout.w", layout->w, 1786.0f) ||
+	    check_f("banked.w", banked->w, 1786.0f)) {
 		return 1;
 	}
 

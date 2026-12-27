@@ -85,9 +85,9 @@ int main(void) {
 	assert(csg_vdom_idle_tick(&vdom) == 0u);
 	assert(vdom.alloc_count == 0u);
 
-	/* Dispatch click on Reset to Stock button (node 4 -> CSG_MODS_EV_RESET_TO_STOCK) */
-	assert(csg_vdom_dispatch_event(&vdom, 4u, CSG_EV_CLICK, NULL, 0u) == true);
-	assert(g_event_hits == 1 && g_last_handler == CSG_MODS_EV_RESET_TO_STOCK);
+	/* Dispatch click on mod-accountSwitcher row (node 21 -> CSG_MODS_EV_MOD_TOGGLE) */
+	assert(csg_vdom_dispatch_event(&vdom, 21u, CSG_EV_CLICK, NULL, 0u) == true);
+	assert(g_event_hits == 1 && g_last_handler == CSG_MODS_EV_MOD_TOGGLE);
 
 	/* 5. Mount uikit.kali DESIGN surface into csg_vdom_t */
 	const csg_uikit_surface_t *kali_surf = csg_uikit_mods_kali_surface();

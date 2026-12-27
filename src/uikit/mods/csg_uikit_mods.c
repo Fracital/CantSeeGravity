@@ -362,28 +362,26 @@ static const csg_kali_tool_route_desc_t k_kali_tool_routes[CSG_KALI_TOOL_ROUTE_C
 	{CSG_TOOL_END_TURN,           "end_turn",           CSG_PROVIDER_FREEBUFF,     "freebuff",     "lifecycle",   false, true}
 };
 
-/* Dark-mode CSS tokens verbatim from parity/css/custom_properties.json */
+/* Dark-mode CSS tokens synced with web/ui/mods/mods.css */
 static const csg_uikit_token_t k_mods_tokens[] = {
-	{"--background",           "#070708"},
-	{"--foreground",           "#FFFFFF"},
-	{"--sidebar",              "#111114"},
-	{"--shell",                "#111114"},
-	{"--card",                 "#131317"},
-	{"--card-border",          "rgb(255 255 255 / 0.08)"},
-	{"--border",               "rgb(255 255 255 / 0.06)"},
-	{"--muted",                "rgb(255 255 255 / 0.042)"},
-	{"--muted-foreground",     "#87888F"},
-	{"--secondary",            "rgb(255 255 255 / 0.075)"},
-	{"--secondary-foreground", "#BCBDC6"},
-	{"--primary",              "#2F71E3"},
+	{"--background",           "#101010"},
+	{"--foreground",           "#cccccc"},
+	{"--sidebar",              "#151515"},
+	{"--shell",                "#101010"},
+	{"--card",                 "#191919"},
+	{"--card-border",          "#222222"},
+	{"--border",               "#191919"},
+	{"--muted",                "#151515"},
+	{"--muted-foreground",     "#6e6e6e"},
+	{"--secondary",            "#272727"},
+	{"--secondary-foreground", "#9d9d9d"},
+	{"--primary",              "#007acc"},
 	{"--primary-foreground",   "#FFFFFF"},
 	{"--error",                "#de5555"},
-	{"--warning",              "#f3c949"},
+	{"--warning",              "#e8975f"},
 	{"--success",              "#7aae66"},
 	{"--link",                 "#6a9fcb"},
-	{"--scrim",                "rgb(0 0 0 / 0.64)"},
-	{"--snow-ridge-top",       "-8px"},
-	{"--snow-dismiss-top",     "-97px"}
+	{"--scrim",                "rgb(0 0 0 / 0.3)"}
 };
 
 /*
@@ -391,67 +389,55 @@ static const csg_uikit_token_t k_mods_tokens[] = {
  * Fits well within CSG_VDOM_MAX_NODES (128).
  */
 static const csg_uikit_node_t k_mods_nodes[] = {
-	/* Shell root & header (measured at 1829x983 in web/ui/mods/index.html) */
-	{1u,  0u, "section", "csg-mods-root",       "csg-mods-shell bg-background text-foreground", NULL, 0.0f, 0.0f, 1814.0f, 2392.67f, 0u, 0u},
-	{2u,  1u, "header",  "csg-mods-header",     "csg-mods-header", "Mods & Patch Separation (Stock vs KNOWN_MODS)", 191.0f, 20.0f, 1432.0f, 81.48f, 0u, 0u},
-	{3u,  2u, "button",  "csg-mods-master",     "csg-mod-btn csg-mod-master", "Master Patches Gate", 1371.25f, 44.73f, 116.7f, 32.0f, CSG_MODS_EV_MASTER_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{4u,  2u, "button",  "csg-mods-reset",      "csg-mod-btn csg-mod-danger", "Reset to Stock", 1497.95f, 44.73f, 104.05f, 32.0f, CSG_MODS_EV_RESET_TO_STOCK, EV_BIT(CSG_EV_CLICK)},
+	/* Shell root & settings layout (measured at 1829x983 in web/ui/mods/index.html) */
+	{1u,  0u, "div",     "csg-mods-root",                  "csg-mods-shell bg-background text-foreground", NULL, 0.0f, 0.0f, 1829.0f, 786.39f, 0u, 0u},
+	{2u,  1u, "div",     "settings-sidebar",               "csg-settings-sidebar", NULL, 403.5f, 1.0f, 224.0f, 1870.0f, 0u, 0u},
+	{3u,  1u, "div",     "settings-main-scroller",         "csg-settings-main", NULL, 627.5f, 1.0f, 798.0f, 1870.0f, 0u, 0u},
 
-	/* Navigation tabs */
-	{5u,  1u, "nav",     "csg-mods-tabs",       "csg-mods-tabs", NULL, 191.0f, 117.48f, 1432.0f, 47.0f, 0u, 0u},
-	{6u,  5u, "button",  "csg-tab-mods",        "csg-tab is-active", "KNOWN_MODS (15)", 191.0f, 117.48f, 152.8f, 34.0f, CSG_MODS_EV_TAB_MODS, EV_BIT(CSG_EV_CLICK)},
-	{7u,  5u, "button",  "csg-tab-seasonal",    "csg-tab", "Seasonal Parity Anchors", 351.8f, 117.48f, 171.64f, 34.0f, CSG_MODS_EV_TAB_SEASONAL, EV_BIT(CSG_EV_CLICK)},
-	{8u,  5u, "button",  "csg-tab-kali",        "csg-tab", "Kali Security (DESIGN)", 531.44f, 117.48f, 171.59f, 34.0f, CSG_MODS_EV_TAB_KALI, EV_BIT(CSG_EV_CLICK)},
-
-	/* Filter strip */
-	{9u,  1u, "div",     "csg-mods-filters",    "csg-mods-filters", NULL, 191.0f, 274.66f, 443.48f, 28.0f, 0u, 0u},
-	{10u, 9u, "button",  "csg-filter-all",      "csg-chip is-active", "All (15)", 191.0f, 274.66f, 62.02f, 28.0f, CSG_MODS_EV_FILTER_ALL, EV_BIT(CSG_EV_CLICK)},
-	{11u, 9u, "button",  "csg-filter-enabled",  "csg-chip", "Enabled", 261.02f, 274.66f, 86.05f, 28.0f, CSG_MODS_EV_FILTER_ENABLED, EV_BIT(CSG_EV_CLICK)},
-	{12u, 9u, "button",  "csg-filter-conflict", "csg-chip", "Conflicts", 564.47f, 274.66f, 70.02f, 28.0f, CSG_MODS_EV_FILTER_CONFLICTS, EV_BIT(CSG_EV_CLICK)},
-
-	/* 15 KNOWN_MODS rows container */
-	{20u, 1u, "div",     "csg-mods-list",       "csg-mods-list", NULL, 191.0f, 316.66f, 1432.0f, 2028.02f, 0u, 0u},
-	{21u, 20u, "button", "mod-accountSwitcher",          "csg-mod-row", "1. accountSwitcher (L59)",           191.0f, 316.66f, 1432.0f, 134.53f, CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{22u, 20u, "button", "mod-neonModelLock",            "csg-mod-row", "2. neonModelLock (L60)",             191.0f, 459.19f, 1432.0f, 123.2f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{23u, 20u, "button", "mod-darcyIdentity",            "csg-mod-row", "3. darcyIdentity (L61)",             191.0f, 590.39f, 1432.0f, 123.2f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{24u, 20u, "button", "mod-customTheme",              "csg-mod-row", "4. customTheme (L62)",               191.0f, 721.59f, 1432.0f, 134.53f, CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{25u, 20u, "button", "mod-snowEffect",               "csg-mod-row", "5. snowEffect (L63)",                191.0f, 864.13f, 1432.0f, 134.53f, CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{26u, 20u, "button", "mod-onboardingBypass",         "csg-mod-row", "6. onboardingBypass (L64)",          191.0f, 1006.66f, 1432.0f, 134.53f, CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{27u, 20u, "button", "mod-instantSettings",          "csg-mod-row", "7. instantSettings (L65)",           191.0f, 1149.19f, 1432.0f, 123.2f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{28u, 20u, "button", "mod-multiMonitor",             "csg-mod-row", "8. multiMonitor (L53,L66)",          191.0f, 1280.39f, 1432.0f, 134.53f, CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{29u, 20u, "button", "mod-browserTabBar",            "csg-mod-row", "9. browserTabBar (L67)",             191.0f, 1422.92f, 1432.0f, 123.2f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{30u, 20u, "button", "mod-tabAutocomplete",          "csg-mod-row", "10. tabAutocomplete (L68)",          191.0f, 1554.13f, 1432.0f, 123.2f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{31u, 20u, "button", "mod-personaMod",               "csg-mod-row", "11. personaMod (L69)",               191.0f, 1685.33f, 1432.0f, 134.53f, CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{32u, 20u, "button", "mod-modelFallback",            "csg-mod-row", "12. modelFallback (L70)",            191.0f, 1827.86f, 1432.0f, 123.2f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{33u, 20u, "button", "mod-orchestratorQuotaFallback","csg-mod-row", "13. orchestratorQuotaFallback (L71)",191.0f, 1959.06f, 1432.0f, 123.2f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{34u, 20u, "button", "mod-tokenmaxxing",             "csg-mod-row", "14. tokenmaxxing (L72)",             191.0f, 2090.27f, 1432.0f, 123.2f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{35u, 20u, "button", "mod-voiceAgent",               "csg-mod-row", "15. voiceAgent (L73)",               191.0f, 2221.47f, 1432.0f, 123.2f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-
-	/* Priority & order controls */
-	{36u, 21u, "button", "csg-mod-prio-up",     "csg-mod-btn", "Move Priority Up",   212.0f, 349.59f, 28.0f, 28.0f, CSG_MODS_EV_PRIORITY_UP, EV_BIT(CSG_EV_CLICK)},
-	{37u, 21u, "button", "csg-mod-prio-down",   "csg-mod-btn", "Move Priority Down", 244.0f, 349.59f, 28.0f, 28.0f, CSG_MODS_EV_PRIORITY_DOWN, EV_BIT(CSG_EV_CLICK)},
+	/* 15 KNOWN_MODS rows */
+	{21u, 3u, "div",     "mod-accountSwitcher",            "csg-mod-row", "1. accountSwitcher (L59)",           733.5f, 218.0f,  586.0f, 105.0f, CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
+	{22u, 3u, "div",     "mod-neonModelLock",              "csg-mod-row", "2. neonModelLock (L60)",             733.5f, 335.0f,  586.0f, 89.0f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
+	{23u, 3u, "div",     "mod-darcyIdentity",              "csg-mod-row", "3. darcyIdentity (L61)",             733.5f, 436.0f,  586.0f, 89.0f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
+	{24u, 3u, "div",     "mod-customTheme",                "csg-mod-row", "4. customTheme (L62)",               733.5f, 537.0f,  586.0f, 89.0f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
+	{25u, 3u, "div",     "mod-snowEffect",                 "csg-mod-row", "5. snowEffect (L63)",                733.5f, 638.0f,  586.0f, 89.0f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
+	{26u, 3u, "div",     "mod-onboardingBypass",           "csg-mod-row", "6. onboardingBypass (L64)",          733.5f, 739.0f,  586.0f, 115.0f, CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
+	{27u, 3u, "div",     "mod-instantSettings",            "csg-mod-row", "7. instantSettings (L65)",           733.5f, 866.0f,  586.0f, 89.0f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
+	{28u, 3u, "div",     "mod-multiMonitor",               "csg-mod-row", "8. multiMonitor (L53,L66)",          733.5f, 967.0f,  586.0f, 89.0f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
+	{29u, 3u, "div",     "mod-browserTabBar",              "csg-mod-row", "9. browserTabBar (L67)",             733.5f, 1068.0f, 586.0f, 89.0f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
+	{30u, 3u, "div",     "mod-tabAutocomplete",            "csg-mod-row", "10. tabAutocomplete (L68)",          733.5f, 1169.0f, 586.0f, 89.0f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
+	{31u, 3u, "div",     "mod-personaMod",                 "csg-mod-row", "11. personaMod (L69)",               733.5f, 1270.0f, 586.0f, 131.0f, CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
+	{32u, 3u, "div",     "mod-modelFallback",              "csg-mod-row", "12. modelFallback (L70)",            733.5f, 1413.0f, 586.0f, 89.0f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
+	{33u, 3u, "div",     "mod-orchestratorQuotaFallback",  "csg-mod-row", "13. orchestratorQuotaFallback (L71)",733.5f, 1514.0f, 586.0f, 115.0f, CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
+	{34u, 3u, "div",     "mod-tokenmaxxing",               "csg-mod-row", "14. tokenmaxxing (L72)",             733.5f, 1641.0f, 586.0f, 89.0f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
+	{35u, 3u, "div",     "mod-voiceAgent",                 "csg-mod-row", "15. voiceAgent (L73)",               733.5f, 1742.0f, 586.0f, 88.0f,  CSG_MODS_EV_MOD_TOGGLE, EV_BIT(CSG_EV_CLICK)},
 
 	/* Seasonal parity anchors grounded in controls.json (71,72) & main.js (L14542, L20711-L20767) */
-	{40u, 1u, "div",     "seasonal-touches-setting-row", "csg-mod-layer csg-seasonal-row", "jetski.seasonalTouches.enabled", 272.0f, 804.0f, 360.0f, 44.0f, CSG_MODS_EV_SEASONAL_TOGGLE, EV_BIT(CSG_EV_CLICK)},
-	{41u, 1u, "button",  "holiday-hat-button",           "csg-mod-layer csg-holiday-gift", "Holiday gift", CSG_MODS_HOLIDAY_GIFT_X, CSG_MODS_HOLIDAY_GIFT_Y, CSG_MODS_HOLIDAY_GIFT_W, CSG_MODS_HOLIDAY_GIFT_H, CSG_MODS_EV_HOLIDAY_GIFT_CLICK, EV_BIT(CSG_EV_CLICK)},
-	{42u, 1u, "button",  "holiday-hat-close-button",     "csg-mod-layer csg-holiday-close", "Hide holiday hat", CSG_MODS_HIDE_HAT_X, CSG_MODS_HIDE_HAT_Y, CSG_MODS_HIDE_HAT_W, CSG_MODS_HIDE_HAT_H, CSG_MODS_EV_HOLIDAY_HAT_HIDE, EV_BIT(CSG_EV_CLICK)},
-	{43u, 1u, "div",     "holiday-snow-overlay",         "csg-mod-layer holiday-snow-overlay", NULL, 656.0f, 720.0f, 726.0f, 124.0f, 0u, 0u},
-	{44u, 1u, "div",     "holiday-frost-overlay",        "csg-mod-layer holiday-frost-overlay", NULL, 656.0f, 818.0f, 726.0f, 96.0f, 0u, 0u},
-	{45u, 44u,"button",  "holiday-frost-dismiss-button", "csg-mod-layer csg-frost-dismiss", "Dismiss frost", 1362.0f, 721.0f, 20.0f, 20.0f, CSG_MODS_EV_FROST_DISMISS, EV_BIT(CSG_EV_CLICK)},
-	{46u, 1u, "button",  "holiday-hat-celebrate-button", "csg-mod-layer csg-holiday-celebrate", "Celebrate", 740.0f, 818.0f, 112.0f, 32.0f, CSG_MODS_EV_HOLIDAY_CELEBRATE, EV_BIT(CSG_EV_CLICK)},
-	{47u, 40u,"div",     "appearance-seasonal-touches",  "csg-mod-layer", NULL, 272.0f, 804.0f, 360.0f, 44.0f, 0u, 0u},
-	{48u, 1u, "a",       "holiday-hat-blog-link",        "csg-mod-layer", "Holiday blog", 860.0f, 818.0f, 96.0f, 20.0f, 0u, 0u},
-	{49u, 1u, "div",     "holiday-hat-card-wrapper",     "csg-mod-layer", NULL, 272.0f, 856.0f, 360.0f, 72.0f, 0u, 0u},
-	{50u, 49u,"div",     "holiday-hat-card",             "csg-mod-layer", NULL, 272.0f, 856.0f, 360.0f, 72.0f, 0u, 0u},
-	{51u, 50u,"div",     "holiday-hat-title",            "csg-mod-layer", "Seasonal Hat Card", 284.0f, 864.0f, 320.0f, 20.0f, 0u, 0u},
-	{52u, 50u,"div",     "holiday-hat-subtitle",         "csg-mod-layer", "Captured controls.json idx 71/72", 284.0f, 886.0f, 320.0f, 16.0f, 0u, 0u},
-	{53u, 50u,"div",     "holiday-hat-party-burst",      "csg-mod-layer", NULL, 284.0f, 856.0f, 0.0f, 0.0f, 0u, 0u},
-	{54u, 43u,"div",     "holiday-snow-ridge-hit",       "csg-mod-layer", NULL, 656.0f, 712.0f, 726.0f, 8.0f, 0u, 0u},
+	{40u, 1u, "div",     "seasonal-touches-setting-row",   "csg-mod-layer csg-seasonal-row", "jetski.seasonalTouches.enabled", 272.0f, 804.0f, 360.0f, 44.0f, CSG_MODS_EV_SEASONAL_TOGGLE, EV_BIT(CSG_EV_CLICK)},
+	{41u, 1u, "button",  "holiday-hat-button",             "csg-mod-layer csg-holiday-gift", "Holiday gift", CSG_MODS_HOLIDAY_GIFT_X, CSG_MODS_HOLIDAY_GIFT_Y, CSG_MODS_HOLIDAY_GIFT_W, CSG_MODS_HOLIDAY_GIFT_H, CSG_MODS_EV_HOLIDAY_GIFT_CLICK, EV_BIT(CSG_EV_CLICK)},
+	{42u, 1u, "button",  "holiday-hat-close-button",       "csg-mod-layer csg-holiday-close", "Hide holiday hat", CSG_MODS_HIDE_HAT_X, CSG_MODS_HIDE_HAT_Y, CSG_MODS_HIDE_HAT_W, CSG_MODS_HIDE_HAT_H, CSG_MODS_EV_HOLIDAY_HAT_HIDE, EV_BIT(CSG_EV_CLICK)},
+	{43u, 1u, "div",     "holiday-snow-overlay",           "csg-mod-layer holiday-snow-overlay", NULL, 656.0f, 720.0f, 726.0f, 124.0f, 0u, 0u},
+	{44u, 1u, "div",     "holiday-frost-overlay",          "csg-mod-layer holiday-frost-overlay", NULL, 656.0f, 818.0f, 726.0f, 96.0f, 0u, 0u},
+	{45u, 44u,"button",  "holiday-frost-dismiss-button",   "csg-mod-layer csg-frost-dismiss", "Dismiss frost", 1362.0f, 721.0f, 20.0f, 20.0f, CSG_MODS_EV_FROST_DISMISS, EV_BIT(CSG_EV_CLICK)},
+	{46u, 1u, "button",  "holiday-hat-celebrate-button",   "csg-mod-layer csg-holiday-celebrate", "Celebrate", 740.0f, 818.0f, 112.0f, 32.0f, CSG_MODS_EV_HOLIDAY_CELEBRATE, EV_BIT(CSG_EV_CLICK)},
+	{47u, 40u,"div",     "appearance-seasonal-touches",    "csg-mod-layer", NULL, 272.0f, 804.0f, 360.0f, 44.0f, 0u, 0u},
+	{48u, 1u, "a",       "holiday-hat-blog-link",          "csg-mod-layer", "Holiday blog", 860.0f, 818.0f, 96.0f, 20.0f, 0u, 0u},
+	{49u, 1u, "div",     "holiday-hat-card-wrapper",       "csg-mod-layer", NULL, 272.0f, 856.0f, 360.0f, 72.0f, 0u, 0u},
+	{50u, 49u,"div",     "holiday-hat-card",               "csg-mod-layer", NULL, 272.0f, 856.0f, 360.0f, 72.0f, 0u, 0u},
+	{51u, 50u,"div",     "holiday-hat-title",              "csg-mod-layer", "Seasonal Hat Card", 284.0f, 864.0f, 320.0f, 20.0f, 0u, 0u},
+	{52u, 50u,"div",     "holiday-hat-subtitle",           "csg-mod-layer", "Captured controls.json idx 71/72", 284.0f, 886.0f, 320.0f, 16.0f, 0u, 0u},
+	{53u, 50u,"div",     "holiday-hat-party-burst",        "csg-mod-layer", NULL, 284.0f, 856.0f, 0.0f, 0.0f, 0u, 0u},
+	{54u, 43u,"div",     "holiday-snow-ridge-hit",         "csg-mod-layer", NULL, 656.0f, 712.0f, 726.0f, 8.0f, 0u, 0u},
 	/* Kali DESIGN panel anchors mirrored in web/ui/mods/mods_surface.js */
-	{55u, 1u, "section", "kali-security-0001",           "csg-kali-card", "Security Audit Command Routing", 272.0f, 80.0f, 760.0f, 200.0f, 0u, 0u},
-	{56u, 1u, "section", "kali-security-0002",           "csg-kali-card", "Authorized Target Scope Verification Gate", 1048.0f, 80.0f, 760.0f, 200.0f, 0u, 0u},
-	{57u, 1u, "div",     "kali-security-0003",           "csg-kali-card", "Security Tool Output Panel & Diff Viewer", 272.0f, 296.0f, 760.0f, 200.0f, 0u, 0u},
-	{58u, 1u, "div",     "kali-security-0004",           "csg-kali-card", "Isolated Security Scan Execution Sandbox", 1048.0f, 296.0f, 760.0f, 200.0f, 0u, 0u}
+	{55u, 1u, "section", "kali-security-0001",             "csg-kali-card", "Security Audit Command Routing", 272.0f, 80.0f, 760.0f, 200.0f, 0u, 0u},
+	{56u, 1u, "section", "kali-security-0002",             "csg-kali-card", "Authorized Target Scope Verification Gate", 1048.0f, 80.0f, 760.0f, 200.0f, 0u, 0u},
+	{57u, 1u, "div",     "kali-security-0003",             "csg-kali-card", "Security Tool Output Panel & Diff Viewer", 272.0f, 296.0f, 760.0f, 200.0f, 0u, 0u},
+	{58u, 1u, "div",     "kali-security-0004",             "csg-kali-card", "Isolated Security Scan Execution Sandbox", 1048.0f, 296.0f, 760.0f, 200.0f, 0u, 0u},
+	/* Additional seasonal & composer anchors in web/ui/mods/mods_surface.js */
+	{59u, 40u,"span",    "seasonal-touches-label",         "csg-mod-layer", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u},
+	{60u, 40u,"span",    "seasonal-touches-desc",          "csg-mod-layer", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u},
+	{61u, 1u, "div",     "agent-input-box",                "csg-mod-layer", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u},
+	{62u, 1u, "div",     "csg-holiday-hat-card-wrapper",   "csg-mod-layer", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u},
+	{63u, 61u,"div",     "antigravity.agentSidePanelInputBox", "csg-mod-layer", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u}
 };
 
 static const csg_uikit_event_binding_t k_mods_events[] = {

@@ -33,9 +33,9 @@ int main(void) {
 	const csg_uikit_surface_t *surf = csg_uikit_footer_surface();
 	assert(surf != NULL);
 	assert(strcmp(surf->name, "workbench-footer") == 0);
-	assert(surf->node_count == 48);
+	assert(surf->node_count == 39);
 	assert(surf->token_count == 22);
-	assert(surf->event_count == 21);
+	assert(surf->event_count == 7);
 
 	/* 2. Validate data-driven status bar items */
 	size_t status_count = 0;
@@ -126,11 +126,11 @@ int main(void) {
 	assert(vdom.alloc_count == 0);
 
 	assert(csg_vdom_dispatch_event(
-		&vdom, CSG_FOOTER_NODE_STATUS_QUOTA, CSG_EV_CLICK, NULL, 0
+		&vdom, CSG_FOOTER_NODE_TRUST_BTN, CSG_EV_CLICK, NULL, 0
 	));
 	assert(cap.count == 1);
-	assert(cap.last_node == CSG_FOOTER_NODE_STATUS_QUOTA);
-	assert(cap.last_handler == CSG_FOOTER_EV_OPEN_USAGE_VIEW);
+	assert(cap.last_node == CSG_FOOTER_NODE_TRUST_BTN);
+	assert(cap.last_handler == CSG_FOOTER_EV_TRUST_WORKSPACE);
 
 	printf(
 		"PASS test_uikit_footer nodes=%zu tokens=%zu events=%zu status_items=%zu anchors=%zu patch_bytes=%u allocs=%llu usage_json=%zu usage_html=%zu\n",

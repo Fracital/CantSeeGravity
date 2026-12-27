@@ -20,25 +20,25 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 	{
 		CSG_ACCT_NODE_ROOT, 0, "div", "agy-accounts-root",
 		"relative w-screen h-[100dvh] bg-background text-foreground",
-		NULL, 0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+		NULL, 0.00f, 0.00f, 1829.00f, 983.00f, 0, 0
 	},
 	/* 2: Modal presentation scrim (CAPTURED: 08_settings_modal.json diff.added[0]) */
 	{
 		CSG_ACCT_NODE_SCRIM, CSG_ACCT_NODE_ROOT, "div", "agy-accounts-scrim",
 		"fixed inset-0 bg-scrim flex items-center justify-center",
-		NULL, 0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+		NULL, 0.00f, 0.00f, 1829.00f, 983.00f, 0, 0
 	},
 	/* 3: Settings/Accounts dialog container (CAPTURED: 08_settings_modal.json diff.added[1]) */
 	{
 		CSG_ACCT_NODE_DIALOG, CSG_ACCT_NODE_SCRIM, "div", "agy-accounts-dialog",
 		"agy-dialog relative flex rounded-2xl border border-card-border bg-card overflow-hidden",
-		NULL, 403.0f, 98.0f, 1024.0f, 786.0f, 0, 0
+		NULL, 402.50f, 98.50f, 1024.00f, 786.00f, 0, 0
 	},
 	/* 4: Dialog close button (CAPTURED: 08_settings_modal.json diff.added[2]) */
 	{
 		CSG_ACCT_NODE_BTN_CLOSE, CSG_ACCT_NODE_DIALOG, "button", "agy-accounts-close",
 		"agy-button agy-button-icon-sm absolute rounded-md text-muted-foreground hover:text-foreground",
-		"Close", 1382.0f, 115.0f, 28.0f, 28.0f,
+		"Close", 1381.50f, 115.50f, 28.00f, 28.00f,
 		CSG_ACCT_EV_CLOSE, CSG_ACCT_EVMASK_CLICK
 	},
 
@@ -46,92 +46,92 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 	{
 		CSG_ACCT_NODE_SIDEBAR, CSG_ACCT_NODE_DIALOG, "aside", "agy-accounts-sidebar",
 		"flex flex-col bg-sidebar border-r border-border",
-		NULL, 404.0f, 99.0f, 224.0f, 784.0f, 0, 0
+		NULL, 403.50f, 99.50f, 224.00f, 784.00f, 0, 0
 	},
 	/* 6: Search settings combobox (CAPTURED: 08_settings_modal.json diff.added[3]) */
 	{
 		CSG_ACCT_NODE_SEARCH_INPUT, CSG_ACCT_NODE_SIDEBAR, "input", "agy-accounts-search",
 		"rounded-lg bg-muted border border-border text-sm text-foreground placeholder:text-placeholder",
-		NULL, 413.0f, 112.0f, 206.0f, 30.0f,
+		NULL, 412.50f, 112.50f, 206.00f, 32.00f,
 		CSG_ACCT_EV_SEARCH_INPUT, CSG_ACCT_EVMASK_INPUT
 	},
 	/* 7: Usage nav item (CAPTURED: 08_settings_modal.json diff.added[12]) */
 	{
 		CSG_ACCT_NODE_NAV_USAGE, CSG_ACCT_NODE_SIDEBAR, "button", "settings-nav-item-Usage",
 		"flex items-center gap-2 mx-2 px-2 py-1.5 rounded-lg text-sm text-secondary-foreground hover:bg-sidebar-muted",
-		"Usage", 411.5f, 214.44f, 207.0f, 28.0f,
+		"Usage", 411.50f, 220.44f, 207.00f, 28.00f,
 		CSG_ACCT_EV_TAB_USAGE, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 8: Account nav item (DESIGN slot inside sidebar, CAPTURED testid main.js L14302) */
 	{
 		CSG_ACCT_NODE_NAV_ACCOUNT, CSG_ACCT_NODE_SIDEBAR, "button", "settings-nav-item-Account-tab",
 		"flex items-center gap-2 mx-2 px-2 py-1.5 rounded-lg text-sm bg-sidebar-secondary text-foreground",
-		"Accounts", 412.0f, 183.94f, 207.0f, 28.0f,
+		"Accounts", 411.50f, 188.44f, 207.00f, 28.00f,
 		CSG_ACCT_EV_TAB_ACCOUNT, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 9: Providers sign-in nav item (DESIGN slot inside sidebar) */
 	{
 		CSG_ACCT_NODE_NAV_PROVIDERS, CSG_ACCT_NODE_SIDEBAR, "button", "settings-nav-item-Providers",
 		"flex items-center gap-2 mx-2 px-2 py-1.5 rounded-lg text-sm text-secondary-foreground hover:bg-sidebar-muted",
-		"Providers", 411.5f, 244.44f, 207.0f, 28.0f,
+		"Providers", 411.50f, 252.44f, 207.00f, 28.00f,
 		CSG_ACCT_EV_TAB_PROVIDERS, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 10: Security, BeyondCorp PAC & WebAuthn nav item (DESIGN slot inside sidebar) */
 	{
 		CSG_ACCT_NODE_NAV_SECURITY, CSG_ACCT_NODE_SIDEBAR, "button", "settings-nav-item-Security",
 		"flex items-center gap-2 mx-2 px-2 py-1.5 rounded-lg text-sm text-secondary-foreground hover:bg-sidebar-muted",
-		"Security & PAC", 411.5f, 274.44f, 207.0f, 28.0f,
+		"Security & PAC", 411.50f, 284.44f, 207.00f, 28.00f,
 		CSG_ACCT_EV_TAB_SECURITY, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 11: Sidebar footer profile button (CAPTURED: 08_settings_modal.json diff.moved[0].after & main.js L14302) */
 	{
 		CSG_ACCT_NODE_PROFILE_BTN, CSG_ACCT_NODE_SIDEBAR, "button", "settings-nav-item-Account",
 		"flex items-center gap-2 group mx-2 px-2 py-1.5 rounded-lg cursor-pointer border-none text-left bg-sidebar-secondary",
-		NULL, 412.0f, 828.0f, 208.0f, 48.0f,
+		NULL, 411.50f, 828.50f, 208.00f, 48.00f,
 		CSG_ACCT_EV_TAB_ACCOUNT, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 12: Profile 28x28 avatar (CAPTURED: main.js $Gc size:28) */
 	{
 		CSG_ACCT_NODE_PROFILE_AVATAR, CSG_ACCT_NODE_PROFILE_BTN, "div", "agy-profile-avatar",
 		"flex-none flex items-center justify-center rounded-full bg-sidebar-secondary text-secondary-foreground",
-		"TT", 420.0f, 838.0f, 28.0f, 28.0f, 0, 0
+		"TT", 419.50f, 838.50f, 28.00f, 28.00f, 0, 0
 	},
 	/* 13: Profile display name (CAPTURED: 08_settings_modal.json diff.added[21]) */
 	{
 		CSG_ACCT_NODE_PROFILE_NAME, CSG_ACCT_NODE_PROFILE_BTN, "span", "agy-profile-name",
 		"text-foreground truncate select-none",
-		"Tickle Tipson", 456.0f, 834.0f, 156.0f, 20.0f, 0, 0
+		"Tickle Tipson", 455.50f, 834.50f, 156.00f, 20.00f, 0, 0
 	},
 	/* 14: Profile email (CAPTURED: 08_settings_modal.json diff.added[22]) */
 	{
 		CSG_ACCT_NODE_PROFILE_EMAIL, CSG_ACCT_NODE_PROFILE_BTN, "span", "agy-profile-email",
 		"text-sm text-muted-foreground truncate select-none",
-		"tickletickets@outlook.com", 456.0f, 854.0f, 156.0f, 16.0f, 0, 0
+		"tickletickets@outlook.com", 455.50f, 854.50f, 156.00f, 16.00f, 0, 0
 	},
 
 	/* 15: Main scrollable content pane (CAPTURED: 08_settings_modal.json inside 1px dialog border) */
 	{
 		CSG_ACCT_NODE_CONTENT, CSG_ACCT_NODE_DIALOG, "main", "agy-accounts-content",
 		"flex-1 h-full overflow-y-auto p-6 flex flex-col gap-6",
-		NULL, 628.0f, 99.0f, 798.0f, 784.0f, 0, 0
+		NULL, 627.50f, 99.50f, 798.00f, 784.00f, 0, 0
 	},
 	/* 16: Pane header container (CAPTURED: 08_settings_modal.json diff.added[23]) */
 	{
 		CSG_ACCT_NODE_HEADER, CSG_ACCT_NODE_CONTENT, "header", "agy-accounts-header",
 		"flex flex-col gap-1 w-full",
-		NULL, 707.5f, 124.0f, 624.0f, 72.0f, 0, 0
+		NULL, 707.00f, 124.50f, 624.00f, 72.00f, 0, 0
 	},
 	/* 17: Pane heading (CAPTURED: 08_settings_modal.json diff.added[23]) */
 	{
 		CSG_ACCT_NODE_TITLE, CSG_ACCT_NODE_HEADER, "h2", "agy-accounts-title",
 		"text-2xl m-0 font-medium truncate text-foreground",
-		"Account", 707.5f, 124.0f, 88.83f, 28.0f, 0, 0
+		"Account", 707.00f, 124.50f, 88.83f, 28.00f, 0, 0
 	},
 	/* 18: Refresh button (CAPTURED: main.js L14535 settings-account-refresh-button) */
 	{
 		CSG_ACCT_NODE_REFRESH_BTN, CSG_ACCT_NODE_HEADER, "button", "settings-account-refresh-button",
 		"agy-button agy-button-icon-lg rounded-md text-muted-foreground hover:text-foreground",
-		"Refresh", 804.33f, 124.0f, 28.0f, 28.0f,
+		"Refresh", 803.83f, 124.50f, 28.00f, 28.00f,
 		CSG_ACCT_EV_REFRESH_USAGE, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 19: Pane subtitle (CAPTURED: 08_settings_modal.json diff.added[24]) */
@@ -139,78 +139,78 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 		CSG_ACCT_NODE_SUBTITLE, CSG_ACCT_NODE_HEADER, "div", "agy-accounts-subtitle",
 		"text-muted-foreground text-sm",
 		"Manage your primary Antigravity account, rotation pool, provider sign-ins, and quota.",
-		707.5f, 156.0f, 624.0f, 40.0f, 0, 0
+		707.00f, 156.50f, 624.00f, 40.00f, 0, 0
 	},
 
 	/* 20: Primary Antigravity Account & Plan card (CAPTURED: main.js vKc #account-plan & #account-email) */
 	{
 		CSG_ACCT_NODE_PRIMARY_SECTION, CSG_ACCT_NODE_CONTENT, "section", "account-plan",
 		"rounded-xl border border-card-border bg-card flex flex-col divide-y divide-border",
-		NULL, 707.5f, 255.34f, 624.0f, 208.09f, 0, 0
+		NULL, 707.00f, 255.34f, 624.00f, 208.09f, 0, 0
 	},
 	/* 21: Plan row */
 	{
 		CSG_ACCT_NODE_PRIMARY_PLAN_ROW, CSG_ACCT_NODE_PRIMARY_SECTION, "div", "account-plan-row",
 		"flex items-center justify-between px-4 py-3",
-		"Your plan: Google AI Ultra", 708.5f, 256.34f, 622.0f, 80.63f, 0, 0
+		"Your plan: Google AI Ultra", 708.00f, 256.34f, 622.00f, 80.63f, 0, 0
 	},
 	/* 22: Primary role indicator badge (@infra CSG_ROLE_PRIMARY) */
 	{
 		CSG_ACCT_NODE_PRIMARY_ROLE_BADGE, CSG_ACCT_NODE_PRIMARY_PLAN_ROW, "span", "account-primary-badge",
 		"inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-primary text-primary-foreground",
-		"IDE PRIMARY", 1217.59f, 286.19f, 96.91f, 19.94f,
+		"IDE PRIMARY", 1217.09f, 286.19f, 96.91f, 19.94f,
 		CSG_ACCT_EV_SELECT_FOR_IDE, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 23: Primary email & sign-out row (CAPTURED: main.js vKc #account-email) */
 	{
 		CSG_ACCT_NODE_PRIMARY_EMAIL_ROW, CSG_ACCT_NODE_PRIMARY_SECTION, "div", "account-email",
 		"flex items-center justify-between px-4 py-3",
-		"tickletickets@outlook.com", 708.5f, 336.97f, 622.0f, 63.23f, 0, 0
+		"tickletickets@outlook.com", 708.00f, 336.97f, 622.00f, 63.23f, 0, 0
 	},
 	/* 24: Sign out button */
 	{
 		CSG_ACCT_NODE_PRIMARY_SIGNOUT_BTN, CSG_ACCT_NODE_PRIMARY_EMAIL_ROW, "button", "account-signout-button",
 		"agy-button rounded px-3 py-1 text-sm bg-secondary text-foreground hover:bg-muted",
-		"Sign out", 1246.45f, 354.08f, 68.05f, 28.0f,
+		"Sign out", 1245.95f, 354.08f, 68.05f, 28.00f,
 		CSG_ACCT_EV_SIGN_OUT, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 25: Referral row (CAPTURED: main.js vKc #account-referral) */
 	{
 		CSG_ACCT_NODE_REFERRAL_ROW, CSG_ACCT_NODE_PRIMARY_SECTION, "div", "account-referral",
 		"flex items-center justify-between px-4 py-3",
-		"Invite colleagues to Google AI Ultra", 708.5f, 400.2f, 622.0f, 62.23f, 0, 0
+		"Invite colleagues to Google AI Ultra", 708.00f, 400.20f, 622.00f, 62.23f, 0, 0
 	},
 	/* 26: Referral button (CAPTURED: main.js L14537 g1-referral-invite-button) */
 	{
 		CSG_ACCT_NODE_REFERRAL_BTN, CSG_ACCT_NODE_REFERRAL_ROW, "button", "g1-referral-invite-button",
 		"agy-button rounded px-3 py-1 text-sm bg-secondary text-foreground",
-		"Invite", 1261.81f, 417.31f, 52.69f, 28.0f, 0, 0
+		"Invite", 1261.31f, 417.31f, 52.69f, 28.00f, 0, 0
 	},
 
 	/* 27: Account Switcher & Rotation Pool (DESIGN inside captured 624px content column) */
 	{
 		CSG_ACCT_NODE_SWITCHER_SECTION, CSG_ACCT_NODE_CONTENT, "section", "agy-account-switcher",
 		"rounded-xl border border-card-border bg-card flex flex-col gap-2 p-4",
-		NULL, 707.0f, 516.28f, 624.0f, 622.19f, 0, 0
+		NULL, 707.00f, 516.28f, 624.00f, 106.63f, 0, 0
 	},
 	/* 28: Auto-switch toggle row (CAPTURED bridge: agyAccountBridge.setAutoSwitch) */
 	{
 		CSG_ACCT_NODE_AUTO_SWITCH_ROW, CSG_ACCT_NODE_SWITCHER_SECTION, "div", "agy-auto-switch-row",
 		"flex items-center justify-between",
-		"Auto-rotate inference quota below floor (5%)", 708.0f, 517.28f, 622.0f, 80.63f, 0, 0
+		"Auto-rotate inference quota below floor (5%)", 708.00f, 517.28f, 622.00f, 80.63f, 0, 0
 	},
 	/* 29: Auto-switch toggle button */
 	{
 		CSG_ACCT_NODE_AUTO_SWITCH_TOGGLE, CSG_ACCT_NODE_AUTO_SWITCH_ROW, "button", "agy-auto-switch-toggle",
 		"agy-switch rounded-full bg-primary",
-		"On", 1276.0f, 546.09f, 38.0f, 22.0f,
+		"On", 1276.00f, 546.09f, 38.00f, 22.00f,
 		CSG_ACCT_EV_TOGGLE_AUTO_SWITCH, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 30: Data-driven account pool list */
 	{
 		CSG_ACCT_NODE_POOL_LIST, CSG_ACCT_NODE_SWITCHER_SECTION, "div", "agy-account-pool-list",
 		"flex flex-col gap-2",
-		NULL, 708.0f, 597.91f, 622.0f, 539.56f, 0, 0
+		NULL, 708.00f, 597.91f, 622.00f, 24.00f, 0, 0
 	},
 	/* 31: Primary account pool row */
 	{
@@ -257,62 +257,62 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 	{
 		CSG_ACCT_NODE_PROVIDERS_SECTION, CSG_ACCT_NODE_CONTENT, "section", "agy-providers-grid",
 		"grid grid-cols-2 gap-3 w-full",
-		NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+		NULL, 707.00f, 1523.92f, 624.00f, 550.92f, 0, 0
 	},
 	/* 38: Google Antigravity OAuth sign-in */
 	{
 		CSG_ACCT_NODE_PROV_ANTIGRAVITY, CSG_ACCT_NODE_PROVIDERS_SECTION, "button", "provider-signin-antigravity",
 		"agy-provider-card rounded-xl border border-card-border bg-card p-3 text-left",
-		"Google Antigravity (Loopback PKCE S256)", 0.0f, 0.0f, 0.0f, 0.0f,
+		"Google Antigravity (Loopback PKCE S256)", 707.00f, 1523.92f, 306.00f, 133.08f,
 		CSG_ACCT_EV_SIGN_IN_ANTIGRAVITY, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 39: Gemini CLI OAuth sign-in */
 	{
 		CSG_ACCT_NODE_PROV_GEMINI_CLI, CSG_ACCT_NODE_PROVIDERS_SECTION, "button", "provider-signin-gemini-cli",
 		"agy-provider-card rounded-xl border border-card-border bg-card p-3 text-left",
-		"Gemini CLI (Loopback PKCE S256)", 0.0f, 0.0f, 0.0f, 0.0f,
+		"Gemini CLI (Loopback PKCE S256)", 1025.00f, 1523.92f, 306.00f, 133.08f,
 		CSG_ACCT_EV_SIGN_IN_GEMINI_CLI, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 40: Google AI Studio sign-in / web session capture */
 	{
 		CSG_ACCT_NODE_PROV_AI_STUDIO, CSG_ACCT_NODE_PROVIDERS_SECTION, "button", "provider-signin-ai-studio",
 		"agy-provider-card rounded-xl border border-card-border bg-card p-3 text-left",
-		"Google AI Studio (API Key / Web Session)", 0.0f, 0.0f, 0.0f, 0.0f,
+		"Google AI Studio (API Key / Web Session)", 707.00f, 1669.00f, 306.00f, 133.08f,
 		CSG_ACCT_EV_SIGN_IN_AI_STUDIO, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 41: Claude Code / Desktop OAuth sign-in */
 	{
 		CSG_ACCT_NODE_PROV_CLAUDE, CSG_ACCT_NODE_PROVIDERS_SECTION, "button", "provider-signin-claude-code",
 		"agy-provider-card rounded-xl border border-card-border bg-card p-3 text-left",
-		"Claude Code & Desktop (Code-Copy PKCE)", 0.0f, 0.0f, 0.0f, 0.0f,
+		"Claude Code & Desktop (Code-Copy PKCE)", 1025.00f, 1669.00f, 306.00f, 133.08f,
 		CSG_ACCT_EV_SIGN_IN_CLAUDE, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 42: ChatGPT Web sign-in (preload.js signInChatGptWeb) */
 	{
 		CSG_ACCT_NODE_PROV_CHATGPT, CSG_ACCT_NODE_PROVIDERS_SECTION, "button", "provider-signin-chatgpt-web",
 		"agy-provider-card rounded-xl border border-card-border bg-card p-3 text-left",
-		"ChatGPT Web (Browser Session Capture)", 0.0f, 0.0f, 0.0f, 0.0f,
+		"ChatGPT Web (Browser Session Capture)", 707.00f, 1814.08f, 306.00f, 133.08f,
 		CSG_ACCT_EV_SIGN_IN_CHATGPT, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 43: MiniMax Agent device-code PKCE sign-in */
 	{
 		CSG_ACCT_NODE_PROV_MINIMAX, CSG_ACCT_NODE_PROVIDERS_SECTION, "button", "provider-signin-minimax-code",
 		"agy-provider-card rounded-xl border border-card-border bg-card p-3 text-left",
-		"MiniMax Agent (Device Code PKCE)", 0.0f, 0.0f, 0.0f, 0.0f,
+		"MiniMax Agent (Device Code PKCE)", 1025.00f, 1814.08f, 306.00f, 133.08f,
 		CSG_ACCT_EV_SIGN_IN_MINIMAX, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 44: OpenCode sign-in */
 	{
 		CSG_ACCT_NODE_PROV_OPENCODE, CSG_ACCT_NODE_PROVIDERS_SECTION, "button", "provider-signin-opencode",
 		"agy-provider-card rounded-xl border border-card-border bg-card p-3 text-left",
-		"OpenCode (API Key / Bearer)", 0.0f, 0.0f, 0.0f, 0.0f,
+		"OpenCode (API Key / Bearer)", 707.00f, 1959.16f, 306.00f, 115.69f,
 		CSG_ACCT_EV_SIGN_IN_OPENCODE, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 45: Freebuff sign-in */
 	{
 		CSG_ACCT_NODE_PROV_FREEBUFF, CSG_ACCT_NODE_PROVIDERS_SECTION, "button", "provider-signin-freebuff",
 		"agy-provider-card rounded-xl border border-card-border bg-card p-3 text-left",
-		"Freebuff (API Key / Bearer)", 0.0f, 0.0f, 0.0f, 0.0f,
+		"Freebuff (API Key / Bearer)", 1025.00f, 1959.16f, 306.00f, 115.69f,
 		CSG_ACCT_EV_SIGN_IN_FREEBUFF, CSG_ACCT_EVMASK_CLICK
 	},
 
@@ -320,27 +320,27 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 	{
 		CSG_ACCT_NODE_QUOTA_SECTION, CSG_ACCT_NODE_CONTENT, "section", "agy-quota-section",
 		"rounded-xl border border-card-border bg-card flex flex-col divide-y divide-border",
-		NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+		NULL, 707.00f, 1081.77f, 624.00f, 134.63f, 0, 0
 	},
 	/* 47: AI credit overages toggle (CAPTURED: pane_usage.png) */
 	{
 		CSG_ACCT_NODE_QUOTA_OVERAGES_TOGGLE, CSG_ACCT_NODE_QUOTA_SECTION, "button", "agy-quota-overages-toggle",
 		"flex items-center justify-between px-4 py-3 text-left",
-		"Enable AI credit overages", 0.0f, 0.0f, 0.0f, 0.0f,
+		"Enable AI credit overages", 1276.00f, 1111.58f, 38.00f, 22.00f,
 		CSG_ACCT_EV_TOGGLE_OVERAGES, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 48: Gemini Models weekly/5h quota row (CAPTURED: pane_usage.png) */
 	{
 		CSG_ACCT_NODE_QUOTA_GEMINI_ROW, CSG_ACCT_NODE_QUOTA_SECTION, "div", "agy-quota-gemini-row",
 		"flex items-center justify-between px-4 py-3",
-		"Gemini Models: Weekly Limit Remaining 100%", 0.0f, 0.0f, 0.0f, 0.0f,
+		"Gemini Models: Weekly Limit Remaining 100%", 708.00f, 1270.23f, 622.00f, 47.00f,
 		CSG_ACCT_EV_SELECT_FOR_INFERENCE, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 49: Claude & GPT models weekly/5h quota row (CAPTURED: pane_usage.png) */
 	{
 		CSG_ACCT_NODE_QUOTA_CLAUDE_ROW, CSG_ACCT_NODE_QUOTA_SECTION, "div", "agy-quota-claude-row",
 		"flex items-center justify-between px-4 py-3",
-		"Claude and GPT models: Weekly Limit Remaining 100%", 0.0f, 0.0f, 0.0f, 0.0f,
+		"Claude and GPT models: Weekly Limit Remaining 100%", 708.00f, 1418.08f, 622.00f, 46.00f,
 		CSG_ACCT_EV_SELECT_FOR_INFERENCE, CSG_ACCT_EVMASK_CLICK
 	},
 
@@ -348,20 +348,20 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 	{
 		CSG_ACCT_NODE_PAC_SECTION, CSG_ACCT_NODE_CONTENT, "section", "agy-beyondcorp-pac",
 		"rounded-xl border border-card-border bg-card p-4 flex items-center justify-between",
-		NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+		NULL, 707.00f, 2133.69f, 624.00f, 116.41f, 0, 0
 	},
 	/* 51: BeyondCorp PAC status readout */
 	{
 		CSG_ACCT_NODE_PAC_STATUS_ROW, CSG_ACCT_NODE_PAC_SECTION, "div", "agy-beyondcorp-pac-status",
 		"flex flex-col gap-0.5 text-sm",
 		"BeyondCorp PAC: beyondcorp_bundled.pac.js (persist:hub-browser-anonymous)",
-		0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+		708.00f, 2134.69f, 622.00f, 114.41f, 0, 0
 	},
 	/* 52: BeyondCorp PAC rescan button */
 	{
 		CSG_ACCT_NODE_PAC_RELOAD_BTN, CSG_ACCT_NODE_PAC_SECTION, "button", "agy-beyondcorp-pac-reload",
 		"agy-button rounded px-3 py-1 text-sm bg-secondary text-foreground",
-		"Rescan PAC", 0.0f, 0.0f, 0.0f, 0.0f,
+		"Rescan PAC", 1222.19f, 2177.89f, 91.81f, 28.00f,
 		CSG_ACCT_EV_PAC_RELOAD, CSG_ACCT_EVMASK_CLICK
 	},
 
@@ -369,20 +369,20 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 	{
 		CSG_ACCT_NODE_WEBAUTHN_SECTION, CSG_ACCT_NODE_CONTENT, "section", "agy-webauthn-section",
 		"rounded-xl border border-card-border bg-card flex flex-col divide-y divide-border",
-		NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+		NULL, 707.00f, 2302.94f, 624.00f, 225.48f, 0, 0
 	},
 	/* 54: caBLEv2 Hybrid Transport row */
 	{
 		CSG_ACCT_NODE_WEBAUTHN_CABLE_ROW, CSG_ACCT_NODE_WEBAUTHN_SECTION, "div", "agy-webauthn-cable-row",
 		"flex items-center justify-between px-4 py-3",
 		"WebAuthn Passkey (caBLEv2 FIDO:/ Hybrid Transport)",
-		0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+		708.00f, 2303.94f, 622.00f, 80.63f, 0, 0
 	},
 	/* 55: Show caBLEv2 QR modal button */
 	{
 		CSG_ACCT_NODE_WEBAUTHN_QR_BTN, CSG_ACCT_NODE_WEBAUTHN_CABLE_ROW, "button", "agy-webauthn-qr-btn",
 		"agy-button rounded px-3 py-1 text-sm bg-secondary text-foreground",
-		"Show Passkey QR", 0.0f, 0.0f, 0.0f, 0.0f,
+		"Show Passkey QR", 1189.95f, 2329.75f, 124.05f, 28.00f,
 		CSG_ACCT_EV_WEBAUTHN_CABLE_QR, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 56: Chrome Cookie Import row (CAPTURED: chromeCookieImporter.js) */
@@ -390,20 +390,20 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 		CSG_ACCT_NODE_COOKIE_IMPORT_ROW, CSG_ACCT_NODE_WEBAUTHN_SECTION, "div", "agy-cookie-import-row",
 		"flex items-center justify-between px-4 py-3 text-sm text-secondary-foreground",
 		"Chrome Cookie Import (CDP / SQLite decryptor)",
-		0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+		708.00f, 2447.80f, 622.00f, 79.63f, 0, 0
 	},
 
 	/* 57: Account Privacy & Delete Data (CAPTURED: main.js L14523-14545) */
 	{
 		CSG_ACCT_NODE_PRIVACY_SECTION, CSG_ACCT_NODE_CONTENT, "section", "account-delete-data",
 		"rounded-xl border border-card-border bg-card p-4 flex items-center justify-between",
-		"Delete all user data", 708.0f, 1318.78f, 622.0f, 62.23f, 0, 0
+		"Delete all user data", 708.00f, 803.22f, 622.00f, 62.23f, 0, 0
 	},
 	/* 58: Delete all user data button (CAPTURED: main.js L14523 delete-all-user-data-button) */
 	{
 		CSG_ACCT_NODE_DELETE_DATA_BTN, CSG_ACCT_NODE_PRIVACY_SECTION, "button", "delete-all-user-data-button",
 		"agy-button rounded px-3 py-1 text-sm bg-error text-primary-foreground",
-		"Delete Data", 1226.63f, 1335.89f, 87.38f, 28.0f,
+		"Delete Data", 1226.63f, 820.33f, 87.38f, 28.00f,
 		CSG_ACCT_EV_DELETE_ALL_DATA, CSG_ACCT_EVMASK_CLICK
 	},
 
@@ -467,6 +467,32 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 		CSG_ACCT_NODE_ACCOUNT_MENU_SYNC_BTN, CSG_ACCT_NODE_ACCOUNT_MENU, "button", "account-menu-sync-button",
 		"agy-menu-item",
 		"Sync", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+	},
+	/* 69..73: Gemini CLI SVG gradient defs in web/ui/accounts/index.html */
+	{
+		CSG_ACCT_NODE_GCLI_BASE, CSG_ACCT_NODE_PROV_GEMINI_CLI, "lineargradient", "agy-gcli-base",
+		"", NULL, 0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		CSG_ACCT_NODE_GCLI_R, CSG_ACCT_NODE_PROV_GEMINI_CLI, "radialgradient", "agy-gcli-r",
+		"", NULL, 0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		CSG_ACCT_NODE_GCLI_Y, CSG_ACCT_NODE_PROV_GEMINI_CLI, "radialgradient", "agy-gcli-y",
+		"", NULL, 0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		CSG_ACCT_NODE_GCLI_G, CSG_ACCT_NODE_PROV_GEMINI_CLI, "radialgradient", "agy-gcli-g",
+		"", NULL, 0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		CSG_ACCT_NODE_GCLI_B, CSG_ACCT_NODE_PROV_GEMINI_CLI, "radialgradient", "agy-gcli-b",
+		"", NULL, 0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	/* 74: Settings slot target referenced by web/ui/accounts/profile_dropdown.js */
+	{
+		CSG_ACCT_NODE_SLOT_SETTINGS, CSG_ACCT_NODE_ROOT, "div", "csg-slot-settings",
+		"", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0
 	}
 };
 

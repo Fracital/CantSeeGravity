@@ -20,26 +20,8 @@ static const csg_uikit_token_t k_motion_tokens[] = {
 	{ "--sdk-transition-fast", "150ms cubic-bezier(0.4, 0, 0.2, 1)" }, /* jetbox.css:802 */
 	{ "--sdk-transition-normal", "150ms cubic-bezier(0.4, 0, 0.2, 1)" }, /* jetbox.css:808 */
 	{ "--sdk-transition-slow", "250ms cubic-bezier(0.4, 0, 0.2, 1)" }, /* jetbox.css:809 */
-	{ "--focus-ring-offset-color", "rgb(255 255 255 / 0.25)" }, /* compiled_tailwind.css:13872; custom_properties.json */
-	{ "--focus-ring-color", "rgb(255 255 255 / 0.10)" }, /* compiled_tailwind.css:13873; custom_properties.json */
-	{ "--tw-duration-10", "10ms" }, /* compiled_tailwind.css:6911 */
-	{ "--tw-duration-50", "50ms" }, /* compiled_tailwind.css:6915 */
-	{ "--tw-duration-100", "100ms" }, /* compiled_tailwind.css:6919 */
-	{ "--tw-duration-150", "150ms" }, /* compiled_tailwind.css:6923 */
-	{ "--tw-duration-200", "200ms" }, /* compiled_tailwind.css:6927 */
-	{ "--tw-duration-240", "240ms" }, /* compiled_tailwind.css:6931 */
-	{ "--tw-duration-250", "250ms" }, /* compiled_tailwind.css:6947 */
-	{ "--tw-duration-300", "300ms" }, /* compiled_tailwind.css:6935 */
-	{ "--tw-duration-500", "500ms" }, /* compiled_tailwind.css:6939 */
-	{ "--tw-duration-700", "700ms" }, /* compiled_tailwind.css:6943 */
-	{ "--tw-duration-3000", "3000ms" }, /* compiled_tailwind.css:6951 */
-	{ "--snow-ridge-top", "-8px" }, /* parity/reverse/bundles/main.js:20761,20767 */
-	{ "--snow-dismiss-top", "-97px" }, /* parity/reverse/bundles/main.js:20761,20767 */
-	{ "--snow-canvas-height", "124px" }, /* parity/reverse/bundles/main.js:20761 Tce(T,Aa+32,124,dpr) */
-	{ "--snow-canvas-left", "-16px" }, /* parity/reverse/bundles/main.js:20761 T.style.left=-16px */
-	{ "--snow-canvas-top-themed", "-101px" }, /* parity/reverse/bundles/main.js:20761 -Ea-96 (Ea=5) */
-	{ "--snow-flake-pool", "44" }, /* parity/reverse/bundles/main.js:20748 jde() 44 flakes */
-	{ "--snow-idle-frame-ms", "70ms" }, /* parity/reverse/bundles/main.js:20760 setTimeout(...,70) */
+	{ "--focus-ring-offset-color", "rgb(0 0 0 / 0.20)" }, /* compiled_tailwind.css; motion.css */
+	{ "--focus-ring-color", "rgb(0 0 0 / 0.10)" }, /* compiled_tailwind.css; motion.css */
 };
 
 static const csg_motion_keyframe_t k_motion_keyframes[] = {

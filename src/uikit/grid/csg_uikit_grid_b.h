@@ -45,9 +45,9 @@ extern "C" {
 #define CSG_GRID_B_CARD_GAP            8.0f
 #define CSG_GRID_B_CARD_RADIUS        12.0f
 
-#define CSG_GRID_B_NODE_COUNT         48u
-#define CSG_GRID_B_TOKEN_COUNT        36u
-#define CSG_GRID_B_EVENT_COUNT        20u
+#define CSG_GRID_B_NODE_COUNT         56u
+#define CSG_GRID_B_TOKEN_COUNT        30u
+#define CSG_GRID_B_EVENT_COUNT        17u
 #define CSG_GRID_B_CONTROL_COUNT       2u
 #define CSG_GRID_B_ANCHOR_COUNT      331u
 #define CSG_GRID_B_CHECKLIST_TOTAL   333u
@@ -103,7 +103,15 @@ enum {
 	CSG_GRID_B_NODE_RC_PAIRING_MODAL      = 45,
 	CSG_GRID_B_NODE_WS_TRUST_MODAL        = 46,
 	CSG_GRID_B_NODE_UNAUTH_OVERLAY        = 47,
-	CSG_GRID_B_NODE_ZOOMABLE_VIEWPORT     = 48
+	CSG_GRID_B_NODE_ZOOMABLE_VIEWPORT     = 48,
+	CSG_GRID_B_NODE_SIDE_PANEL_SASH       = 49,
+	CSG_GRID_B_NODE_PERMS_TRIGGER         = 50,
+	CSG_GRID_B_NODE_SIDE_QUESTION_ANSWER  = 51,
+	CSG_GRID_B_NODE_PERMS_MENU            = 52,
+	CSG_GRID_B_NODE_PDF_VIEWPORT          = 53,
+	CSG_GRID_B_NODE_VSCROLL_THUMB         = 54,
+	CSG_GRID_B_NODE_MEDIA_TRANSFORM       = 55,
+	CSG_GRID_B_NODE_MEDIA_STAGE           = 56
 };
 
 /* Event handler IDs (3201..3220 reserved for grid-b; grid-a uses 3100..3199) */

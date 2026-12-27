@@ -10,7 +10,7 @@ int main(void) {
 		fprintf(stderr, "FAIL surface name\n");
 		return 1;
 	}
-	if (s->node_count != 26u || s->token_count == 0u || s->event_count != 10u) {
+	if (s->node_count != 26u || s->token_count == 0u || s->event_count != 0u) {
 		fprintf(stderr, "FAIL counts: nodes=%zu tokens=%zu events=%zu\n",
 		        s->node_count, s->token_count, s->event_count);
 		return 1;

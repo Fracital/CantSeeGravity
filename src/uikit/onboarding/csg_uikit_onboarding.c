@@ -124,306 +124,230 @@ static const csg_uikit_node_t k_onboarding_nodes[] = {
 		"h-full w-full bg-background text-foreground", "",
 		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
 	},
+	/* Brand shell & logo */
 	{
-		CSG_ONB_NODE_SHELL, CSG_ONB_NODE_ROOT, "div", "onboarding-shell",
-		"onboarding-shell flex flex-col items-center", "",
-		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
-	},
-	/* Step 2: Welcome & Account Sign-In */
-	{
-		CSG_ONB_NODE_ENTRANCE_TITLE, CSG_ONB_NODE_SHELL, "h1", "entrance-title",
-		"entrance-title text-3xl font-normal text-center",
-		"Welcome to Antigravity!",
-		48.0f, 56.0f, 332.0f, 36.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_ENTRANCE_SUBTITLE, CSG_ONB_NODE_SHELL, "div", "onboarding-welcome-subtitle",
-		"entrance-body mt-2 text-sm text-muted-foreground text-center",
-		"Sign in with your Google account or enterprise SSO to get started.",
-		48.0f, 98.0f, 332.0f, 36.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_AUTH_PANEL, CSG_ONB_NODE_SHELL, "div", "entrance-auth-panel",
-		"entrance-auth-panel w-full flex flex-col items-center gap-2", "",
-		48.0f, 144.0f, 332.0f, 236.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_BTN_GOOGLE_SIGNIN, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-unified-sign-in",
-		"pl-3 pr-4 h-9 flex items-center gap-1.5 rounded-lg bg-muted hover:bg-secondary font-medium text-foreground",
-		"Continue with Google",
-		48.0f, 144.0f, 260.0f, 36.0f, CSG_ONB_EV_GOOGLE_SIGNIN, CSG_ONB_EVMASK_CLICK
-	},
-	{
-		CSG_ONB_NODE_BTN_SSO_TOGGLE, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-enterprise-sso-toggle",
-		"text-sm text-muted-foreground hover:text-foreground",
-		"Use Google Cloud project instead",
-		48.0f, 188.0f, 260.0f, 36.0f, CSG_ONB_EV_TOGGLE_SSO, CSG_ONB_EVMASK_CLICK
-	},
-	{
-		CSG_ONB_NODE_INPUT_SSO_URL, CSG_ONB_NODE_AUTH_PANEL, "input", "onboarding-sso-input",
-		"w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground",
-		"",
-		48.0f, 232.0f, 260.0f, 36.0f, CSG_ONB_EV_SSO_URL_INPUT, CSG_ONB_EVMASK_INPUT
-	},
-	{
-		CSG_ONB_NODE_BTN_SSO_SUBMIT, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-sso-submit",
-		"w-full rounded-lg font-medium bg-foreground text-background",
-		"Sign In with SSO",
-		48.0f, 276.0f, 260.0f, 36.0f, CSG_ONB_EV_SSO_SUBMIT, CSG_ONB_EVMASK_CLICK
-	},
-	{
-		CSG_ONB_NODE_BTN_COPY_SIGNIN_LINK, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-copy-sign-in-link",
-		"text-sm text-secondary-foreground hover:text-foreground underline",
-		"Copy sign-in link",
-		48.0f, 320.0f, 140.0f, 20.0f, CSG_ONB_EV_COPY_SIGNIN_LINK, CSG_ONB_EVMASK_CLICK
-	},
-	/* Step 9: Interface Layout (CAPTURED, parity/dom/menus/diffs/08_settings_modal.json) */
-	{
-		CSG_ONB_NODE_LAYOUT_GROUP, CSG_ONB_NODE_SHELL, "div", "interface-layout-group",
-		"csg-layout-radiogroup", "",
-		715.0f, 227.0f, 624.0f, 112.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_LAYOUT_KNOWLEDGE, CSG_ONB_NODE_LAYOUT_GROUP, "button", "layout-knowledge-work",
-		"csg-layout-card", "",
-		715.0f, 227.0f, 306.0f, 112.0f, CSG_ONB_EV_SELECT_LAYOUT_KNOWLEDGE, CSG_ONB_EVMASK_CLICK
-	},
-	{
-		CSG_ONB_NODE_LAYOUT_KNOWLEDGE_LBL, CSG_ONB_NODE_LAYOUT_KNOWLEDGE, "span", "layout-knowledge-work-label",
-		"font-semibold text-foreground", "Knowledge Work",
-		730.0f, 269.0f, 110.0f, 18.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_LAYOUT_KNOWLEDGE_DESC, CSG_ONB_NODE_LAYOUT_KNOWLEDGE, "div", "layout-knowledge-work-desc",
-		"text-xs text-muted-foreground",
-		"Simplified interface for research, writing, and everyday tasks.",
-		730.0f, 291.0f, 276.0f, 33.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_LAYOUT_SWE, CSG_ONB_NODE_LAYOUT_GROUP, "button", "layout-software-engineering",
-		"csg-layout-card", "",
-		1033.0f, 227.0f, 306.0f, 112.0f, CSG_ONB_EV_SELECT_LAYOUT_SWE, CSG_ONB_EVMASK_CLICK
-	},
-	{
-		CSG_ONB_NODE_LAYOUT_SWE_LBL, CSG_ONB_NODE_LAYOUT_SWE, "span", "layout-software-engineering-label",
-		"font-semibold text-foreground", "Software Engineering",
-		1048.0f, 269.0f, 139.0f, 18.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_LAYOUT_SWE_DESC, CSG_ONB_NODE_LAYOUT_SWE, "div", "layout-software-engineering-desc",
-		"text-xs text-muted-foreground",
-		"Full interface for coding, developer tools, and managing agents.",
-		1048.0f, 291.0f, 276.0f, 33.0f, 0, 0
-	},
-	/* Step 7: Terms & Telemetry Opt-In */
-	{
-		CSG_ONB_NODE_TERMS_BODY, CSG_ONB_NODE_SHELL, "div", "post-onboarding-terms-body",
-		"flex-1 min-h-0 overflow-y-auto", "Terms of Service & Data Use",
-		715.0f, 368.0f, 624.0f, 152.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_TELEMETRY_ROW, CSG_ONB_NODE_TERMS_BODY, "div", "account-telemetry",
-		"csg-setting-row", "Enable telemetry",
-		715.0f, 404.0f, 624.0f, 52.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_TELEMETRY_SWITCH, CSG_ONB_NODE_TELEMETRY_ROW, "button", "account-telemetry-switch",
-		"csg-switch", "",
-		1289.0f, 420.0f, 36.0f, 20.0f, CSG_ONB_EV_TOGGLE_TELEMETRY, CSG_ONB_EVMASK_CLICK
-	},
-	{
-		CSG_ONB_NODE_MARKETING_ROW, CSG_ONB_NODE_TERMS_BODY, "div", "account-marketing-emails",
-		"csg-setting-row", "Marketing emails",
-		715.0f, 464.0f, 624.0f, 52.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_MARKETING_SWITCH, CSG_ONB_NODE_MARKETING_ROW, "button", "account-marketing-switch",
-		"csg-switch", "",
-		1289.0f, 480.0f, 36.0f, 20.0f, CSG_ONB_EV_TOGGLE_MARKETING, CSG_ONB_EVMASK_CLICK
-	},
-	/* Holiday Reset Gift Banner (CAPTURED, parity/dom/geometry.json[803..816]) */
-	{
-		CSG_ONB_NODE_HOLIDAY_REGION, CSG_ONB_NODE_ROOT, "div", "holiday-reset-gift-region",
-		"relative overflow-hidden", "",
-		669.0f, 833.0f, 740.0f, 104.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_HOLIDAY_CARD, CSG_ONB_NODE_HOLIDAY_REGION, "div", "holiday-reset-gift-card",
-		"rounded-t-2xl border border-border border-b-0 bg-card text-foreground", "",
-		669.0f, 833.0f, 740.0f, 104.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_HOLIDAY_TITLE, CSG_ONB_NODE_HOLIDAY_CARD, "div", "holiday-reset-gift-title",
-		"text-sm font-medium text-foreground", "A holiday reset, on us",
-		726.0f, 848.0f, 634.0f, 16.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_HOLIDAY_SUBTITLE, CSG_ONB_NODE_HOLIDAY_CARD, "div", "holiday-reset-gift-subtitle",
-		"mt-0.5 text-xs text-muted-foreground", "Your Gemini usage limits have been reset!",
-		726.0f, 866.0f, 634.0f, 16.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_HOLIDAY_DISMISS, CSG_ONB_NODE_HOLIDAY_CARD, "button", "holiday-reset-gift-dismiss",
-		"agy-button agy-button-icon-sm bg-transparent text-muted-foreground", "",
-		1372.0f, 848.0f, 20.0f, 20.0f, CSG_ONB_EV_DISMISS_HOLIDAY, CSG_ONB_EVMASK_CLICK
-	},
-	{
-		CSG_ONB_NODE_HOLIDAY_GOT_IT, CSG_ONB_NODE_HOLIDAY_CARD, "button", "holiday-reset-gift-got-it",
-		"agy-button agy-button-xs bg-primary text-primary-foreground rounded-md", "Got it",
-		726.0f, 894.0f, 52.3f, 24.0f, CSG_ONB_EV_CLAIM_BANKED_RESET, CSG_ONB_EVMASK_CLICK
-	},
-	/* Account Card & Usage Triggers (CAPTURED, 08_settings_modal.json & 05_model_picker.json) */
-	{
-		CSG_ONB_NODE_ACCOUNT_CARD, CSG_ONB_NODE_ROOT, "button", "settings-account-card",
-		"csg-account-card", "",
-		412.0f, 828.0f, 208.0f, 48.0f, CSG_ONB_EV_SWITCH_PRIMARY_ACCOUNT, CSG_ONB_EVMASK_CLICK
-	},
-	{
-		CSG_ONB_NODE_ACCOUNT_NAME, CSG_ONB_NODE_ACCOUNT_CARD, "span", "settings-account-name",
-		"text-sm font-medium text-foreground", "Tickle Tipson",
-		456.0f, 834.0f, 156.0f, 20.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_ACCOUNT_EMAIL, CSG_ONB_NODE_ACCOUNT_CARD, "span", "settings-account-email",
-		"text-xs text-muted-foreground", "tickletickets@outlook.com",
-		456.0f, 854.0f, 156.0f, 16.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_USAGE_MENU_TRIGGER, CSG_ONB_NODE_ROOT, "div", "model-picker-view-usage",
-		"agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border",
-		"View Usage",
-		690.0f, 716.0f, 354.0f, 196.0f, CSG_ONB_EV_OPEN_VIEW_USAGE, CSG_ONB_EVMASK_CLICK
-	},
-	{
-		CSG_ONB_NODE_USAGE_REFRESH_BTN, CSG_ONB_NODE_USAGE_MENU_TRIGGER, "button", "settings-account-refresh-button",
-		"agy-button bg-secondary text-secondary-foreground rounded-md",
-		"Refresh plan and quota",
-		1004.0f, 728.0f, 28.0f, 28.0f, CSG_ONB_EV_REFRESH_PLAN_QUOTA, CSG_ONB_EVMASK_CLICK
-	},
-	{
-		CSG_ONB_NODE_BANKED_RESETS_CARD, CSG_ONB_NODE_ROOT, "div", "banked-resets-section",
-		"banked-vault-card", "Banked Resets",
-		1440.0f, 227.0f, 340.0f, 96.0f, CSG_ONB_EV_CLAIM_BANKED_RESET, CSG_ONB_EVMASK_CLICK
-	},
-	/* Update Nudge & Changelog */
-	{
-		CSG_ONB_NODE_UPDATE_NUDGE_BTN, CSG_ONB_NODE_ROOT, "button", "manual-update-button",
-		"csg-update-pill bg-primary text-primary-foreground rounded-full",
-		"Update Available",
-		1440.0f, 340.0f, 150.0f, 24.0f, CSG_ONB_EV_TRIGGER_UPDATE, CSG_ONB_EVMASK_CLICK
-	},
-	{
-		CSG_ONB_NODE_CHANGELOG_LINK, CSG_ONB_NODE_ROOT, "a", "onboarding-changelog-link",
-		"text-link hover:underline",
-		"Open Changelog",
-		1440.0f, 376.0f, 140.0f, 20.0f, CSG_ONB_EV_OPEN_CHANGELOG, CSG_ONB_EVMASK_CLICK
-	},
-	{
-		CSG_ONB_NODE_COMPLETE_BTN, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-complete-btn",
-		"csg-btn-primary",
-		"Open Antigravity Home",
-		48.0f, 348.0f, 200.0f, 32.0f, CSG_ONB_EV_COMPLETE_TO_HOME, CSG_ONB_EVMASK_CLICK
-	},
-	/* Stock onboarding brand/auth-code/telemetry/update-modal/splash anchors (0015..0038, 0042) */
-	{
-		CSG_ONB_NODE_BRAND_SHELL, CSG_ONB_NODE_SHELL, "div", "onboarding-brand-shell",
+		CSG_ONB_NODE_BRAND_SHELL, CSG_ONB_NODE_ROOT, "div", "onboarding-brand-shell",
 		"flex flex-col items-center", "",
-		48.0f, 12.0f, 332.0f, 40.0f, 0, 0
+		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
 	},
 	{
 		CSG_ONB_NODE_BRAND_GLOW, CSG_ONB_NODE_BRAND_SHELL, "div", "onboarding-brand-glow",
 		"pointer-events-none", "",
-		48.0f, 12.0f, 332.0f, 40.0f, 0, 0
+		0.0f, 0.0f, 1814.0f, 983.0f, 0, 0
 	},
 	{
 		CSG_ONB_NODE_LOGO, CSG_ONB_NODE_BRAND_SHELL, "div", "onboarding-logo",
 		"flex items-center justify-center", "Antigravity",
-		48.0f, 14.0f, 120.0f, 20.0f, 0, 0
+		886.0f, 28.0f, 42.0f, 42.0f, 0, 0
 	},
 	{
-		CSG_ONB_NODE_LOGO_CAPTION, CSG_ONB_NODE_BRAND_SHELL, "span", "onboarding-logo-caption",
+		CSG_ONB_NODE_LOGO_CAPTION, CSG_ONB_NODE_BRAND_SHELL, "div", "onboarding-logo-caption",
 		"text-xs text-muted-foreground", "Google Antigravity",
-		176.0f, 16.0f, 140.0f, 16.0f, 0, 0
+		886.0f, 80.5f, 42.0f, 21.0f, 0, 0
+	},
+	/* Step 2: Welcome & Account Sign-In */
+	{
+		CSG_ONB_NODE_ENTRANCE_SUBTITLE, CSG_ONB_NODE_BRAND_SHELL, "div", "onboarding-welcome-subtitle",
+		"entrance-body mt-2 text-sm text-muted-foreground text-center",
+		"Sign in with your Google account or enterprise SSO to get started.",
+		718.59f, 171.5f, 376.81f, 17.5f, 0, 0
 	},
 	{
-		CSG_ONB_NODE_LAST_USED_BADGE, CSG_ONB_NODE_AUTH_PANEL, "span", "onboarding-last-used-badge",
+		CSG_ONB_NODE_BACK, CSG_ONB_NODE_BRAND_SHELL, "button", "onboarding-back",
+		"csg-btn-secondary", "Back",
+		685.5f, 239.0f, 21.0f, 21.0f, CSG_ONB_EV_BACK, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_BTN_GOOGLE_SIGNIN, CSG_ONB_NODE_BRAND_SHELL, "button", "onboarding-unified-sign-in",
+		"pl-3 pr-4 h-9 flex items-center gap-1.5 rounded-lg bg-muted hover:bg-secondary font-medium text-foreground",
+		"Continue with Google",
+		689.0f, 239.0f, 421.0f, 31.5f, CSG_ONB_EV_GOOGLE_SIGNIN, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_LAST_USED_BADGE, CSG_ONB_NODE_BRAND_SHELL, "span", "onboarding-last-used-badge",
 		"px-1.5 py-0.5 rounded-full bg-background border border-border text-[10px]", "Last used",
-		314.0f, 152.0f, 64.0f, 18.0f, 0, 0
+		1056.44f, 232.0f, 60.56f, 15.5f, 0, 0
 	},
 	{
-		CSG_ONB_NODE_OTHER_OPTIONS_TOGGLE, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-other-options-toggle",
+		CSG_ONB_NODE_BTN_SSO_TOGGLE, CSG_ONB_NODE_BRAND_SHELL, "button", "onboarding-enterprise-sso-toggle",
+		"text-sm text-muted-foreground hover:text-foreground",
+		"Use Google Cloud project instead",
+		689.0f, 295.0f, 421.0f, 27.0f, CSG_ONB_EV_TOGGLE_SSO, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_INPUT_SSO_URL, CSG_ONB_NODE_BRAND_SHELL, "input", "onboarding-sso-input",
+		"w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground",
+		"",
+		689.0f, 330.75f, 421.0f, 31.5f, CSG_ONB_EV_SSO_URL_INPUT, CSG_ONB_EVMASK_INPUT
+	},
+	{
+		CSG_ONB_NODE_BTN_SSO_SUBMIT, CSG_ONB_NODE_BRAND_SHELL, "button", "onboarding-sso-submit",
+		"w-full rounded-lg font-medium bg-foreground text-background",
+		"Sign In with SSO",
+		689.0f, 383.25f, 421.0f, 31.5f, CSG_ONB_EV_SSO_SUBMIT, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_OTHER_OPTIONS_TOGGLE, CSG_ONB_NODE_BRAND_SHELL, "button", "onboarding-other-options-toggle",
 		"text-sm text-muted-foreground hover:text-foreground", "Other sign-in options",
-		48.0f, 392.0f, 200.0f, 24.0f, CSG_ONB_EV_OTHER_OPTIONS_TOGGLE, CSG_ONB_EVMASK_CLICK
+		818.64f, 428.75f, 161.72f, 21.0f, CSG_ONB_EV_OTHER_OPTIONS_TOGGLE, CSG_ONB_EVMASK_CLICK
 	},
 	{
-		CSG_ONB_NODE_SWITCH_AUTH_CODE, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-switch-to-auth-code",
+		CSG_ONB_NODE_BTN_COPY_SIGNIN_LINK, CSG_ONB_NODE_BRAND_SHELL, "button", "onboarding-copy-sign-in-link",
+		"text-sm text-secondary-foreground hover:text-foreground underline",
+		"Copy sign-in link",
+		856.02f, 467.25f, 86.95f, 14.0f, CSG_ONB_EV_COPY_SIGNIN_LINK, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_SWITCH_AUTH_CODE, CSG_ONB_NODE_BRAND_SHELL, "button", "onboarding-switch-to-auth-code",
 		"text-sm text-muted-foreground hover:text-foreground underline", "Enter auth code",
-		48.0f, 424.0f, 140.0f, 20.0f, CSG_ONB_EV_SWITCH_AUTH_CODE, CSG_ONB_EVMASK_CLICK
+		784.02f, 495.25f, 230.95f, 14.0f, CSG_ONB_EV_SWITCH_AUTH_CODE, CSG_ONB_EVMASK_CLICK
 	},
 	{
-		CSG_ONB_NODE_AUTH_CODE_PANEL, CSG_ONB_NODE_SHELL, "div", "onboarding-auth-code-panel",
+		CSG_ONB_NODE_AUTH_CODE_PANEL, CSG_ONB_NODE_BRAND_SHELL, "div", "onboarding-auth-code-panel",
 		"flex flex-col gap-2", "",
-		48.0f, 456.0f, 332.0f, 112.0f, 0, 0
+		719.5f, 526.75f, 360.0f, 130.38f, 0, 0
 	},
 	{
 		CSG_ONB_NODE_AUTH_CODE_INPUT, CSG_ONB_NODE_AUTH_CODE_PANEL, "input", "onboarding-auth-code-input",
 		"w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground", "",
-		48.0f, 456.0f, 260.0f, 36.0f, CSG_ONB_EV_AUTH_CODE_INPUT, CSG_ONB_EVMASK_INPUT
+		719.5f, 587.13f, 360.0f, 31.5f, CSG_ONB_EV_AUTH_CODE_INPUT, CSG_ONB_EVMASK_INPUT
 	},
 	{
 		CSG_ONB_NODE_AUTH_CODE_ERROR, CSG_ONB_NODE_AUTH_CODE_PANEL, "div", "onboarding-auth-code-error",
 		"text-xs text-error", "",
-		48.0f, 496.0f, 260.0f, 16.0f, 0, 0
+		0.0f, 0.0f, 0.0f, 0.0f, 0, 0
 	},
 	{
 		CSG_ONB_NODE_AUTH_CODE_SUBMIT, CSG_ONB_NODE_AUTH_CODE_PANEL, "button", "onboarding-auth-code-submit",
 		"csg-btn-primary", "Submit code",
-		48.0f, 516.0f, 140.0f, 32.0f, CSG_ONB_EV_AUTH_CODE_SUBMIT, CSG_ONB_EVMASK_CLICK
+		719.5f, 625.63f, 360.0f, 31.5f, CSG_ONB_EV_AUTH_CODE_SUBMIT, CSG_ONB_EVMASK_CLICK
 	},
 	{
-		CSG_ONB_NODE_CANCEL_SIGN_IN, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-cancel-sign-in",
+		CSG_ONB_NODE_CANCEL_SIGN_IN, CSG_ONB_NODE_BRAND_SHELL, "button", "onboarding-cancel-sign-in",
 		"text-sm text-muted-foreground", "Cancel sign-in",
-		48.0f, 576.0f, 120.0f, 24.0f, CSG_ONB_EV_CANCEL_SIGN_IN, CSG_ONB_EVMASK_CLICK
+		881.7f, 671.13f, 35.58f, 14.0f, CSG_ONB_EV_CANCEL_SIGN_IN, CSG_ONB_EVMASK_CLICK
+	},
+	/* Step 9: Interface Layout */
+	{
+		CSG_ONB_NODE_LAYOUT_GROUP, CSG_ONB_NODE_BRAND_SHELL, "div", "general-interface-layout",
+		"csg-layout-radiogroup", "",
+		14.0f, 685.0f, 1786.0f, 88.69f, 0, 0
 	},
 	{
-		CSG_ONB_NODE_BACK, CSG_ONB_NODE_SHELL, "button", "onboarding-back",
-		"csg-btn-secondary", "Back",
-		176.0f, 576.0f, 80.0f, 24.0f, CSG_ONB_EV_BACK, CSG_ONB_EVMASK_CLICK
+		CSG_ONB_NODE_LAYOUT_KNOWLEDGE, CSG_ONB_NODE_LAYOUT_GROUP, "div", "project4kMode",
+		"csg-layout-card", "",
+		14.0f, 685.0f, 1786.0f, 88.69f, 0, 0
 	},
 	{
-		CSG_ONB_NODE_TELEMETRY_ROW_ANCHOR, CSG_ONB_NODE_TERMS_BODY, "div", "telemetry-setting-row",
+		CSG_ONB_NODE_LAYOUT_KNOWLEDGE_LBL, CSG_ONB_NODE_LAYOUT_KNOWLEDGE, "span", "mode-option-non-technical",
+		"font-semibold text-foreground", "Knowledge Work",
+		14.0f, 685.0f, 887.75f, 88.69f, CSG_ONB_EV_SELECT_LAYOUT_KNOWLEDGE, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_LAYOUT_SWE_LBL, CSG_ONB_NODE_LAYOUT_KNOWLEDGE, "span", "mode-option-developer",
+		"font-semibold text-foreground", "Software Engineering",
+		912.25f, 685.0f, 887.75f, 88.69f, CSG_ONB_EV_SELECT_LAYOUT_SWE, CSG_ONB_EVMASK_CLICK
+	},
+	/* Step 7: Terms & Telemetry Opt-In */
+	{
+		CSG_ONB_NODE_TERMS_BODY, CSG_ONB_NODE_BRAND_SHELL, "div", "post-onboarding-terms-body",
+		"flex-1 min-h-0 overflow-y-auto", "Terms of Service & Data Use",
+		14.0f, 794.69f, 1786.0f, 14.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_TELEMETRY_ROW, CSG_ONB_NODE_TERMS_BODY, "div", "account-telemetry",
 		"csg-setting-row", "Enable telemetry",
-		715.0f, 532.0f, 624.0f, 48.0f, 0, 0
+		33.0f, 846.69f, 1748.0f, 50.75f, 0, 0
 	},
 	{
-		CSG_ONB_NODE_TELEMETRY_SW_ANCHOR, CSG_ONB_NODE_TELEMETRY_ROW_ANCHOR, "button", "telemetry-switch",
-		"csg-switch", "",
-		1289.0f, 546.0f, 36.0f, 20.0f, CSG_ONB_EV_TELEMETRY_SWITCH_ANCHOR, CSG_ONB_EVMASK_CLICK
+		CSG_ONB_NODE_TELEMETRY_ROW_ANCHOR, CSG_ONB_NODE_TELEMETRY_ROW, "div", "telemetry-setting-row",
+		"csg-setting-row", "Enable telemetry",
+		33.0f, 846.69f, 1748.0f, 49.75f, 0, 0
 	},
 	{
 		CSG_ONB_NODE_TELEMETRY_TOOLTIP, CSG_ONB_NODE_TELEMETRY_ROW_ANCHOR, "span", "telemetry-switch-tooltip-anchor",
 		"text-xs text-muted-foreground", "Telemetry preference",
-		1120.0f, 548.0f, 156.0f, 16.0f, 0, 0
+		1732.0f, 861.06f, 38.5f, 21.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_TELEMETRY_SW_ANCHOR, CSG_ONB_NODE_TELEMETRY_ROW_ANCHOR, "button", "telemetry-switch",
+		"csg-switch", "",
+		1732.0f, 861.06f, 38.5f, 21.0f, CSG_ONB_EV_TELEMETRY_SWITCH_ANCHOR, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_MARKETING_ROW, CSG_ONB_NODE_TERMS_BODY, "div", "account-marketing-emails",
+		"csg-setting-row", "Marketing emails",
+		33.0f, 909.44f, 1748.0f, 49.75f, 0, 0
+	},
+	/* Holiday Hat Card */
+	{
+		CSG_ONB_NODE_HOLIDAY_REGION, CSG_ONB_NODE_ROOT, "div", "holiday-hat-card-wrapper",
+		"relative overflow-hidden", "",
+		28.0f, 997.19f, 1758.0f, 95.25f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_HOLIDAY_CARD, CSG_ONB_NODE_HOLIDAY_REGION, "div", "holiday-hat-card",
+		"rounded-t-2xl border border-border border-b-0 bg-card text-foreground", "",
+		28.0f, 997.19f, 1758.0f, 95.25f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_HOLIDAY_TITLE, CSG_ONB_NODE_HOLIDAY_CARD, "div", "holiday-hat-title",
+		"text-sm font-medium text-foreground", "A holiday reset, on us",
+		80.0f, 1012.19f, 1661.0f, 14.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_HOLIDAY_SUBTITLE, CSG_ONB_NODE_HOLIDAY_CARD, "div", "holiday-hat-subtitle",
+		"mt-0.5 text-xs text-muted-foreground", "Your Gemini usage limits have been reset!",
+		80.0f, 1027.94f, 1661.0f, 14.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_HOLIDAY_DISMISS, CSG_ONB_NODE_HOLIDAY_CARD, "button", "holiday-hat-close-button",
+		"agy-button agy-button-icon-sm bg-transparent text-muted-foreground", "",
+		1751.5f, 1012.19f, 17.5f, 17.5f, CSG_ONB_EV_DISMISS_HOLIDAY, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_HOLIDAY_GOT_IT, CSG_ONB_NODE_HOLIDAY_CARD, "button", "holiday-hat-celebrate-button",
+		"agy-button agy-button-xs bg-primary text-primary-foreground rounded-md", "Got it",
+		80.0f, 1052.44f, 46.56f, 21.0f, CSG_ONB_EV_CLAIM_BANKED_RESET, CSG_ONB_EVMASK_CLICK
+	},
+	/* Banked Resets & Usage */
+	{
+		CSG_ONB_NODE_BANKED_RESETS_CARD, CSG_ONB_NODE_ROOT, "div", "banked-resets-section",
+		"banked-vault-card", "Banked Resets",
+		14.0f, 1113.44f, 1786.0f, 133.75f, CSG_ONB_EV_CLAIM_BANKED_RESET, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_ACCOUNT_NAME, CSG_ONB_NODE_BANKED_RESETS_CARD, "div", "banked-resets-count",
+		"text-sm font-medium text-foreground", "0",
+		41.75f, 1139.19f, 77.27f, 45.5f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_ACCOUNT_EMAIL, CSG_ONB_NODE_BANKED_RESETS_CARD, "button", "banked-resets-use-button",
+		"agy-button bg-secondary text-secondary-foreground rounded-md", "Use reset",
+		41.75f, 1196.94f, 75.31f, 24.5f, CSG_ONB_EV_CLAIM_BANKED_RESET, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_USAGE_REFRESH_BTN, CSG_ONB_NODE_BANKED_RESETS_CARD, "button", "settings-account-refresh-button",
+		"agy-button bg-secondary text-secondary-foreground rounded-md",
+		"Refresh plan and quota",
+		0.0f, 0.0f, 0.0f, 0.0f, CSG_ONB_EV_REFRESH_PLAN_QUOTA, CSG_ONB_EVMASK_CLICK
+	},
+	/* Update Nudge & Confirm Modal */
+	{
+		CSG_ONB_NODE_UPDATE_NUDGE_BTN, CSG_ONB_NODE_ROOT, "div", "manual-update-button",
+		"csg-update-pill bg-primary text-primary-foreground rounded-full",
+		"Update Available",
+		14.0f, 1271.69f, 150.0f, 21.0f, CSG_ONB_EV_TRIGGER_UPDATE, CSG_ONB_EVMASK_CLICK
 	},
 	{
 		CSG_ONB_NODE_UPDATE_MODAL_CANCEL, CSG_ONB_NODE_ROOT, "button", "update-confirm-modal-cancel",
 		"csg-btn-secondary", "Cancel",
-		1440.0f, 408.0f, 96.0f, 32.0f, CSG_ONB_EV_UPDATE_CONFIRM_CANCEL, CSG_ONB_EVMASK_CLICK
+		272.59f, 1268.19f, 62.5f, 28.0f, CSG_ONB_EV_UPDATE_CONFIRM_CANCEL, CSG_ONB_EVMASK_CLICK
 	},
 	{
 		CSG_ONB_NODE_UPDATE_MODAL_CONFIRM, CSG_ONB_NODE_ROOT, "button", "update-confirm-modal-confirm",
 		"csg-btn-primary", "Restart to Update",
-		1548.0f, 408.0f, 148.0f, 32.0f, CSG_ONB_EV_UPDATE_CONFIRM_APPLY, CSG_ONB_EVMASK_CLICK
-	},
-	{
-		CSG_ONB_NODE_PROVISION_SPLASH, CSG_ONB_NODE_ROOT, "div", "provision-splash-overlay",
-		"csg-provision-splash", "Setting up WSL: Ubuntu",
-		1420.0f, 464.0f, 380.0f, 150.0f, 0, 0
-	},
-	{
-		CSG_ONB_NODE_PROVISION_STATUS, CSG_ONB_NODE_PROVISION_SPLASH, "div", "provision-splash-status",
-		"text-xs text-muted-foreground", "Ready",
-		1440.0f, 554.0f, 340.0f, 20.0f, 0, 0
+		345.59f, 1268.19f, 129.48f, 28.0f, CSG_ONB_EV_UPDATE_CONFIRM_APPLY, CSG_ONB_EVMASK_CLICK
 	}
 };
 

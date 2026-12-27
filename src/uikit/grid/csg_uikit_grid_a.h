@@ -132,7 +132,12 @@ enum {
 	CSG_GRID_A_NODE_CLOUD_TRIGGER_PANEL     = 65, /* data-testid=cloud-trigger-editor-panel */
 	CSG_GRID_A_NODE_COORDINATOR_HOVER_CARD  = 66, /* data-testid=coordinator-hover-card */
 	CSG_GRID_A_NODE_CREDENTIAL_MODAL        = 67, /* data-testid=credential-modal */
-	CSG_GRID_A_NODE_MODAL_BACKDROP          = 68  /* data-testid=modal-backdrop */
+	CSG_GRID_A_NODE_MODAL_BACKDROP          = 68, /* data-testid=modal-backdrop */
+	CSG_GRID_A_NODE_CONV_ROW_SIDEBAR        = 69, /* data-testid=conversation-row-sidebar */
+	CSG_GRID_A_NODE_CONV_ARCHIVE_BTN        = 70, /* data-testid=conversation-archive-button */
+	CSG_GRID_A_NODE_CONV_KEBAB              = 71, /* data-testid=conversation-kebab */
+	CSG_GRID_A_NODE_APP_LOGO_MENU           = 72, /* data-testid=app-logo-menu */
+	CSG_GRID_A_NODE_PANE_TITLE_BAR          = 73  /* data-testid=pane-title-bar */
 };
 
 /* Event handler IDs (3100..3199 reserved for ui-grid-a) */

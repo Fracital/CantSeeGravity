@@ -22,7 +22,7 @@ int main(void) {
 		fprintf(stderr, "FAIL: invalid surface\n");
 		return 1;
 	}
-	if (surf->node_count != 60u || surf->token_count != 20u || surf->event_count != 16u) {
+	if (surf->node_count != 113u || surf->token_count != 20u || surf->event_count != 16u) {
 		fprintf(stderr, "FAIL: unexpected counts nodes=%zu tokens=%zu events=%zu\n",
 		        surf->node_count, surf->token_count, surf->event_count);
 		return 1;

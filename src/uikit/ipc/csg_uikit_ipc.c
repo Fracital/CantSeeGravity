@@ -15,32 +15,32 @@
  */
 
 static const csg_uikit_node_t k_ipc_nodes[] = {
-	{ 1u, 0u, "div", "ipc-surfaces-root", "ipc-harness-shell", "", 434.50f, 0.00f, 960.00f, 947.38f, 0, 0 },
-	{ 2u, 1u, "div", "toast-viewport", "toast-viewport fixed bottom-3 right-3 max-w-sm z-[7000]", "", 1481.00f, 971.00f, 336.00f, 0.00f, 0, 0 },
-	{ 3u, 2u, "div", "toast-notification", "toast-root agy-toast surface-glass bg-card text-foreground rounded-xl border border-border shadow-lg", "", 1481.00f, 879.00f, 336.00f, 92.00f, 0, 0 },
-	{ 4u, 3u, "div", "toast-notification-content", "toast-content toast-content--avatar-overflow p-3 flex flex-col gap-2", "", 1482.00f, 880.00f, 334.00f, 142.75f, 0, 0 },
-	{ 5u, 4u, "div", "toast-notification-agent-avatar", "toast-agent-avatar relative mt-0.5 flex size-8 shrink-0 items-center justify-center", "", 1494.00f, 894.00f, 32.00f, 32.00f, 0, 0 },
-	{ 6u, 4u, "div", "toast-notification-title", "toast-title font-medium leading-normal select-text", "Agent finished running checks", 1536.00f, 892.00f, 240.00f, 19.50f, 0, 0 },
-	{ 7u, 4u, "button", "toast-notification-dismiss", "toast-close text-secondary-foreground hover:text-foreground p-0.5", "Dismiss", 1784.00f, 892.00f, 20.00f, 20.00f, CSG_IPC_EV_TOAST_DISMISS, CSG_IPC_EVMASK_CLICK },
-	{ 8u, 4u, "p", "toast-notification-desc", "toast-description text-secondary-foreground leading-snug select-text", "All parity checks completed with 0 errors.", 1536.00f, 916.00f, 268.00f, 35.75f, 0, 0 },
-	{ 9u, 4u, "button", "toast-notification-action", "toast-btn toast-btn--secondary", "Open", 1494.00f, 982.75f, 51.36f, 28.00f, CSG_IPC_EV_TOAST_ACTION, CSG_IPC_EVMASK_CLICK },
-	{ 10u, 4u, "button", "toast-notification-secondary-action", "toast-btn toast-btn--secondary", "View Diff", 1553.36f, 982.75f, 68.92f, 28.00f, CSG_IPC_EV_TOAST_ACTION2, CSG_IPC_EVMASK_CLICK },
-	{ 11u, 2u, "div", "toast-permission", "toast-root agy-toast surface-glass bg-card text-foreground rounded-xl border border-border shadow-lg", "", 1489.40f, 867.00f, 319.20f, 87.40f, 0, 0 },
-	{ 12u, 11u, "div", "toast-permission-title", "toast-title font-medium leading-normal select-text", "Allow microphone access?", 1501.75f, 879.35f, 294.50f, 18.53f, 0, 0 },
-	{ 13u, 11u, "p", "toast-permission-desc", "toast-description text-secondary-foreground leading-snug select-text", "Voice input requires OS microphone permission.", 1501.75f, 901.67f, 294.50f, 33.96f, 0, 0 },
-	{ 14u, 11u, "button", "toast-permission-allow", "toast-btn toast-btn--primary", "Allow", 1501.75f, 947.04f, 48.15f, 26.60f, CSG_IPC_EV_PERM_ALLOW, CSG_IPC_EVMASK_CLICK },
-	{ 15u, 11u, "button", "toast-permission-deny", "toast-btn toast-btn--secondary", "Don't Allow", 1557.50f, 947.04f, 76.95f, 26.60f, CSG_IPC_EV_PERM_DENY, CSG_IPC_EVMASK_CLICK },
+	{ 1u, 0u, "main", "ipc-surfaces-root", "ipc-harness-shell", "", 0.00f, 15.25f, 1814.00f, 726.69f, 0, 0 },
+	{ 2u, 1u, "div", "toast-viewport", "toast-viewport fixed bottom-3 right-3 max-w-sm z-[7000]", "", 1466.00f, 971.00f, 336.00f, 0.00f, 0, 0 },
+	{ 3u, 2u, "div", "toast-notification", "toast-root agy-toast surface-glass bg-card text-foreground rounded-xl border border-border shadow-lg", "", 1466.00f, 879.00f, 336.00f, 92.00f, 0, 0 },
+	{ 4u, 3u, "div", "toast-notification-content", "toast-content toast-content--avatar-overflow p-3 flex flex-col gap-2", "", 1467.00f, 880.00f, 334.00f, 166.72f, 0, 0 },
+	{ 5u, 4u, "div", "toast-notification-agent-avatar", "toast-agent-avatar relative mt-0.5 flex size-8 shrink-0 items-center justify-center", "", 1479.00f, 894.00f, 32.00f, 32.00f, 0, 0 },
+	{ 6u, 4u, "div", "toast-notification-title", "toast-title font-medium leading-normal select-text", "Agent finished running checks", 1479.00f, 926.00f, 310.00f, 18.38f, 0, 0 },
+	{ 7u, 4u, "button", "toast-notification-dismiss", "toast-close text-secondary-foreground hover:text-foreground p-0.5", "Dismiss", 1479.00f, 944.38f, 20.00f, 22.33f, CSG_IPC_EV_TOAST_DISMISS, CSG_IPC_EVMASK_CLICK },
+	{ 8u, 4u, "p", "toast-notification-desc", "toast-description text-secondary-foreground leading-snug select-text", "All parity checks completed with 0 errors.", 1479.00f, 967.88f, 310.00f, 16.84f, 0, 0 },
+	{ 9u, 4u, "button", "toast-notification-action", "toast-btn toast-btn--secondary", "Open", 1479.00f, 1010.22f, 47.47f, 24.50f, CSG_IPC_EV_TOAST_ACTION, CSG_IPC_EVMASK_CLICK },
+	{ 10u, 4u, "button", "toast-notification-secondary-action", "toast-btn toast-btn--secondary", "View Diff", 1530.38f, 1010.22f, 65.39f, 24.50f, CSG_IPC_EV_TOAST_ACTION2, CSG_IPC_EVMASK_CLICK },
+	{ 11u, 2u, "div", "toast-permission", "toast-root agy-toast surface-glass bg-card text-foreground rounded-xl border border-border shadow-lg", "", 1474.40f, 867.00f, 319.20f, 87.40f, 0, 0 },
+	{ 12u, 11u, "div", "toast-permission-title", "toast-title font-medium leading-normal select-text", "Allow microphone access?", 1486.75f, 879.35f, 294.50f, 17.46f, 0, 0 },
+	{ 13u, 11u, "p", "toast-permission-desc", "toast-description text-secondary-foreground leading-snug select-text", "Voice input requires OS microphone permission.", 1486.75f, 896.81f, 294.50f, 16.00f, 0, 0 },
+	{ 14u, 11u, "button", "toast-permission-allow", "toast-btn toast-btn--primary", "Allow", 1486.75f, 920.41f, 44.44f, 23.27f, CSG_IPC_EV_PERM_ALLOW, CSG_IPC_EVMASK_CLICK },
+	{ 15u, 11u, "button", "toast-permission-deny", "toast-btn toast-btn--secondary", "Don't Allow", 1534.90f, 920.41f, 73.83f, 23.27f, CSG_IPC_EV_PERM_DENY, CSG_IPC_EVMASK_CLICK },
 	{ 16u, 1u, "div", "nux-toast", "nux-toast z-[7000] fixed bottom-3 right-3 max-w-sm bg-card text-foreground rounded-xl border border-border shadow-lg", "", 0.00f, 0.00f, 0.00f, 0.00f, 0, 0 },
-	{ 17u, 1u, "section", "mic-permission-panel", "ipc-panel design-surface", "Desktop Microphone Bridge", 458.50f, 24.00f, 912.00f, 367.00f, 0, 0 },
-	{ 18u, 17u, "span", "mic-status-badge", "ipc-badge ipc-badge--unknown", "unknown", 1289.28f, 41.00f, 64.22f, 22.50f, 0, 0 },
-	{ 19u, 17u, "button", "btn-mic-request", "toast-btn toast-btn--primary", "Request Microphone Access", 475.50f, 346.00f, 174.09f, 28.00f, CSG_IPC_EV_MIC_REQUEST, CSG_IPC_EVMASK_CLICK },
-	{ 20u, 17u, "button", "btn-mic-prefs", "toast-btn toast-btn--secondary", "Open System Preferences", 657.59f, 346.00f, 162.73f, 28.00f, CSG_IPC_EV_MIC_OPEN_PREFS, CSG_IPC_EVMASK_CLICK },
-	{ 21u, 1u, "section", "native-storage-panel", "ipc-panel design-surface", "Native Storage Bridge", 458.50f, 407.00f, 912.00f, 516.38f, 0, 0 },
-	{ 22u, 21u, "span", "storage-quota-badge", "ipc-badge", "app_storage.json", 1190.27f, 424.00f, 163.23f, 22.50f, 0, 0 },
-	{ 23u, 21u, "button", "btn-storage-refresh", "toast-btn toast-btn--secondary", "Refresh Items", 475.50f, 878.38f, 96.70f, 28.00f, CSG_IPC_EV_STORAGE_REFRESH, CSG_IPC_EVMASK_CLICK },
-	{ 24u, 21u, "button", "btn-notif-prefs", "toast-btn toast-btn--secondary", "Notification Preferences", 726.06f, 878.38f, 149.41f, 28.00f, CSG_IPC_EV_NOTIF_OPEN_PREFS, CSG_IPC_EVMASK_CLICK },
-	{ 25u, 21u, "div", "storage-kv-list", "ipc-kv-list", "", 475.50f, 830.38f, 878.00f, 32.00f, 0, 0 },
-	{ 26u, 21u, "button", "btn-toast-demo", "toast-btn toast-btn--secondary", "Send Test Notification", 580.20f, 878.38f, 137.86f, 28.00f, CSG_IPC_EV_TOAST_DEMO, CSG_IPC_EVMASK_CLICK },
+	{ 17u, 1u, "section", "mic-permission-panel", "ipc-panel design-surface", "Desktop Microphone Bridge", 0.00f, 15.25f, 1814.00f, 305.28f, 0, 0 },
+	{ 18u, 17u, "span", "mic-status-badge", "ipc-badge ipc-badge--unknown", "unknown", 0.00f, 57.75f, 55.67f, 14.00f, 0, 0 },
+	{ 19u, 17u, "button", "btn-mic-request", "toast-btn toast-btn--primary", "Request Microphone Access", 0.00f, 299.53f, 184.92f, 21.00f, CSG_IPC_EV_MIC_REQUEST, CSG_IPC_EVMASK_CLICK },
+	{ 20u, 17u, "button", "btn-mic-prefs", "toast-btn toast-btn--secondary", "Open System Preferences", 188.83f, 299.53f, 172.31f, 21.00f, CSG_IPC_EV_MIC_OPEN_PREFS, CSG_IPC_EVMASK_CLICK },
+	{ 21u, 1u, "section", "native-storage-panel", "ipc-panel design-surface", "Native Storage Bridge", 0.00f, 335.78f, 1814.00f, 406.16f, 0, 0 },
+	{ 22u, 21u, "span", "storage-quota-badge", "ipc-badge", "app_storage.json", 0.00f, 378.28f, 136.44f, 14.00f, 0, 0 },
+	{ 23u, 21u, "button", "btn-storage-refresh", "toast-btn toast-btn--secondary", "Refresh Items", 0.00f, 720.94f, 98.97f, 21.00f, CSG_IPC_EV_STORAGE_REFRESH, CSG_IPC_EVMASK_CLICK },
+	{ 24u, 21u, "button", "btn-notif-prefs", "toast-btn toast-btn--secondary", "Notification Preferences", 251.45f, 720.94f, 157.50f, 21.00f, CSG_IPC_EV_NOTIF_OPEN_PREFS, CSG_IPC_EVMASK_CLICK },
+	{ 25u, 21u, "div", "storage-kv-list", "ipc-kv-list", "", 0.00f, 703.44f, 1814.00f, 17.50f, 0, 0 },
+	{ 26u, 21u, "button", "btn-toast-demo", "toast-btn toast-btn--secondary", "Send Test Notification", 102.88f, 720.94f, 144.67f, 21.00f, CSG_IPC_EV_TOAST_DEMO, CSG_IPC_EVMASK_CLICK },
 };
 
 static const csg_uikit_token_t k_ipc_tokens[] = {
@@ -62,23 +62,10 @@ static const csg_uikit_token_t k_ipc_tokens[] = {
 	{ "--glass", "#131317" },
 	{ "--glass-border", "rgb(255 255 255 / 0.085)" },
 	{ "--glass-highlight", "rgb(255 255 255 / 0.085)" },
-	{ "--glass-shadow", "0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.4)" },
+	{ "--glass-shadow", "0 20px 44px -12px rgb(0 0 0 / 0.375), 0 3px 10px -2px rgb(0 0 0 / 0.275)" },
 	{ "--nux-radius-lg", "16px" },
 	{ "--ease-expo-out", "cubic-bezier(0.16, 1, 0.3, 1)" },
 	{ "--ease-cubic-out", "cubic-bezier(0.23, 1, 0.32, 1)" },
-};
-
-static const csg_uikit_event_binding_t k_ipc_events[] = {
-	{ CSG_IPC_EV_TOAST_DISMISS, "click", "ipc.toast.dismiss" },
-	{ CSG_IPC_EV_TOAST_ACTION, "click", "ipc.toast.action" },
-	{ CSG_IPC_EV_TOAST_ACTION2, "click", "ipc.toast.secondary_action" },
-	{ CSG_IPC_EV_PERM_ALLOW, "click", "ipc.permission.allow" },
-	{ CSG_IPC_EV_PERM_DENY, "click", "ipc.permission.deny" },
-	{ CSG_IPC_EV_MIC_REQUEST, "click", "ipc.mic.request_access" },
-	{ CSG_IPC_EV_MIC_OPEN_PREFS, "click", "ipc.mic.open_system_preferences" },
-	{ CSG_IPC_EV_STORAGE_REFRESH, "click", "ipc.storage.get_items" },
-	{ CSG_IPC_EV_NOTIF_OPEN_PREFS, "click", "ipc.notification.open_system_preferences" },
-	{ CSG_IPC_EV_TOAST_DEMO, "click", "ipc.toast.demo" },
 };
 
 static const csg_uikit_surface_t k_ipc_surface = {
@@ -87,8 +74,8 @@ static const csg_uikit_surface_t k_ipc_surface = {
 	.node_count  = sizeof(k_ipc_nodes) / sizeof(k_ipc_nodes[0]),
 	.tokens      = k_ipc_tokens,
 	.token_count = sizeof(k_ipc_tokens) / sizeof(k_ipc_tokens[0]),
-	.events      = k_ipc_events,
-	.event_count = sizeof(k_ipc_events) / sizeof(k_ipc_events[0]),
+	.events      = NULL,
+	.event_count = 0u,
 };
 
 static const csg_ipc_preload_global_t k_preload_globals[] = {

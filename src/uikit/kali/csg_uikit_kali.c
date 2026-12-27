@@ -21,218 +21,226 @@
 static const csg_uikit_node_t k_kali_nodes[] = {
 	{ CSG_KALI_NODE_ROOT, 0, "div", "kali-security-surface",
 	  "kali-surface", NULL,
-	  0.0f, 0.0f, 1814.0f, 1156.44f, 0, 0 },
+	  0.0f, 0.0f, 1829.0f, 815.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_HEADER, CSG_KALI_NODE_ROOT, "header", "kali-header",
 	  "kali-header", NULL,
-	  0.0f, 0.0f, 1814.0f, 44.0f, 0, 0 },
+	  0.0f, 0.0f, 1829.0f, 62.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_TITLE, CSG_KALI_NODE_HEADER, "h1", "kali-title",
 	  "kali-title", "Kali / Security Tooling Surface",
-	  16.0f, 11.34f, 236.67f, 20.3f, 0, 0 },
+	  0.0f, 0.0f, 1829.0f, 20.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_DESIGN_BADGE, CSG_KALI_NODE_HEADER, "span", "kali-design-badge",
 	  "kali-badge kali-badge-design", "DESIGN (Mods Layer)",
-	  262.67f, 10.53f, 153.88f, 21.94f, 0, 0 },
+	  0.0f, 22.0f, 149.66f, 16.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_TRANSPORT_PILL, CSG_KALI_NODE_HEADER, "span", "kali-transport-pill",
 	  "kali-pill font-mono", "CSG1: CSG_STATE_CONNECTED (local)",
-	  1562.16f, 10.53f, 235.84f, 21.94f, 0, 0 },
+	  441.09f, 44.0f, 277.25f, 16.0f, 0, 0 },
 
 	/* kali-security-0002: Authorized target scope verification gate (DESIGN) */
 	{ CSG_KALI_NODE_GATE_SECTION, CSG_KALI_NODE_ROOT, "section", "kali-scope-gate",
 	  "kali-gate-section", NULL,
-	  0.0f, 44.0f, 1814.0f, 140.27f, 0, 0 },
+	  0.0f, 62.0f, 1829.0f, 123.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_GATE_TITLE, CSG_KALI_NODE_GATE_SECTION, "h2", "kali-scope-gate-title",
 	  "kali-section-title", "Authorized Target Scope Verification Gate",
-	  16.0f, 58.55f, 307.7f, 18.84f, 0, 0 },
+	  0.0f, 62.0f, 1829.0f, 20.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_GATE_TARGET_INPUT, CSG_KALI_NODE_GATE_SECTION, "input", "kali-target-input",
 	  "kali-input font-mono", "10.10.24.15",
-	  16.0f, 109.88f, 492.5f, 34.0f, CSG_KALI_EV_TARGET_INPUT, CSG_KALI_EVMASK_INPUT },
+	  148.02f, 125.0f, 177.0f, 20.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_GATE_SCOPE_INPUT, CSG_KALI_NODE_GATE_SECTION, "input", "kali-scope-input",
 	  "kali-input font-mono", "10.10.24.0/24, *.lab.internal",
-	  518.5f, 109.88f, 689.53f, 34.0f, CSG_KALI_EV_SCOPE_INPUT, CSG_KALI_EVMASK_INPUT },
+	  689.06f, 125.0f, 177.0f, 20.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_GATE_AUTH_REF, CSG_KALI_NODE_GATE_SECTION, "input", "kali-auth-ref-input",
 	  "kali-input font-mono", "ENG-2026-LAB-01",
-	  1218.03f, 109.88f, 394.02f, 34.0f, CSG_KALI_EV_AUTH_REF_INPUT, CSG_KALI_EVMASK_INPUT },
+	  1043.69f, 125.0f, 177.0f, 20.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_GATE_STATE_BADGE, CSG_KALI_NODE_GATE_SECTION, "span", "kali-gate-state-badge",
 	  "kali-gate-badge kali-gate-unverified font-mono", "UNVERIFIED",
-	  1709.98f, 56.0f, 88.02f, 23.94f, 0, 0 },
+	  0.0f, 106.0f, 84.02f, 16.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_GATE_VERIFY_BTN, CSG_KALI_NODE_GATE_SECTION, "button", "kali-verify-scope-btn",
 	  "kali-btn kali-btn-primary", "Verify Scope",
-	  1622.05f, 109.88f, 104.42f, 34.0f, CSG_KALI_EV_VERIFY_SCOPE, CSG_KALI_EVMASK_CLICK },
+	  0.0f, 145.0f, 86.83f, 20.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_GATE_RESET_BTN, CSG_KALI_NODE_GATE_SECTION, "button", "kali-reset-scope-btn",
 	  "kali-btn kali-btn-secondary", "Reset",
-	  1734.47f, 109.88f, 63.53f, 34.0f, CSG_KALI_EV_RESET_SCOPE, CSG_KALI_EVMASK_CLICK },
+	  91.28f, 145.0f, 39.11f, 20.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_GATE_DETAIL, CSG_KALI_NODE_GATE_SECTION, "p", "kali-gate-detail",
 	  "kali-gate-detail font-mono",
 	  "Fail-closed gate: scan execution stays locked until target matches the authorized scope and carries a non-empty authorization reference.",
-	  16.0f, 153.88f, 1782.0f, 17.39f, 0, 0 },
+	  0.0f, 165.0f, 1829.0f, 20.0f, 0, 0 },
 
 	/* Two-column workspace */
 	{ CSG_KALI_NODE_WORKSPACE_GRID, CSG_KALI_NODE_ROOT, "main", "kali-workspace-grid",
 	  "kali-workspace-grid", NULL,
-	  0.0f, 184.27f, 1814.0f, 972.17f, 0, 0 },
+	  0.0f, 185.0f, 1829.0f, 630.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_LEFT_COL, CSG_KALI_NODE_WORKSPACE_GRID, "div", "kali-left-col",
 	  "kali-col", NULL,
-	  16.0f, 200.27f, 440.0f, 940.17f, 0, 0 },
+	  0.0f, 185.0f, 1829.0f, 306.0f, 0, 0 },
 
 	/* kali-security-0001: Security audit command routing (DESIGN) */
 	{ CSG_KALI_NODE_ROUTING_CARD, CSG_KALI_NODE_LEFT_COL, "section", "kali-routing-card",
 	  "kali-card", NULL,
-	  16.0f, 200.27f, 440.0f, 568.34f, 0, 0 },
+	  0.0f, 185.0f, 1829.0f, 124.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_ROUTING_TITLE, CSG_KALI_NODE_ROUTING_CARD, "h2", "kali-routing-title",
 	  "kali-section-title", "Security Audit Command Routing",
-	  31.0f, 215.27f, 243.89f, 18.84f, 0, 0 },
+	  0.0f, 185.0f, 1829.0f, 20.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_PROVIDER_SELECT, CSG_KALI_NODE_ROUTING_CARD, "select", "kali-provider-select",
 	  "kali-select font-mono", "antigravity",
-	  31.0f, 315.92f, 410.0f, 34.0f, CSG_KALI_EV_SELECT_PROVIDER, CSG_KALI_EVMASK_INPUT },
+	  468.23f, 249.0f, 20.0f, 18.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_TOOL_SELECT, CSG_KALI_NODE_ROUTING_CARD, "select", "kali-tool-select",
 	  "kali-select font-mono", "run_command",
-	  31.0f, 395.8f, 410.0f, 34.0f, CSG_KALI_EV_SELECT_TOOL, CSG_KALI_EVMASK_INPUT },
+	  1019.23f, 249.0f, 20.0f, 18.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_COMMAND_INPUT, CSG_KALI_NODE_ROUTING_CARD, "input", "kali-command-input",
 	  "kali-input font-mono", "nmap -sV --top-ports 100 10.10.24.15",
-	  31.0f, 459.73f, 410.0f, 34.0f, CSG_KALI_EV_COMMAND_INPUT, CSG_KALI_EVMASK_INPUT },
+	  1292.11f, 248.0f, 177.0f, 20.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_NATIVE_TOOL_PILL, CSG_KALI_NODE_ROUTING_CARD, "span", "kali-native-tool-pill",
 	  "kali-pill font-mono", "native: run_command",
-	  311.14f, 503.73f, 129.86f, 37.88f, 0, 0 },
+	  392.8f, 271.0f, 159.64f, 16.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_NATIVE_PREVIEW, CSG_KALI_NODE_ROUTING_CARD, "pre", "kali-native-preview",
 	  "kali-code-preview font-mono", "provider=antigravity native=run_command",
-	  31.0f, 547.61f, 410.0f, 160.0f, 0, 0 },
+	  0.0f, 289.0f, 1829.0f, 0.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_RUN_AUDIT_BTN, CSG_KALI_NODE_ROUTING_CARD, "button", "kali-run-audit-btn",
 	  "kali-btn kali-btn-cta", "Run Routed Audit (Scope Locked)",
-	  31.0f, 717.61f, 410.0f, 36.0f, CSG_KALI_EV_RUN_AUDIT, CSG_KALI_EVMASK_CLICK },
+	  0.0f, 289.0f, 233.39f, 20.0f, 0, 0 },
 
 	/* kali-security-0004: Isolated security scan execution sandbox (DESIGN) */
 	{ CSG_KALI_NODE_SANDBOX_CARD, CSG_KALI_NODE_LEFT_COL, "section", "kali-sandbox-card",
 	  "kali-card", NULL,
-	  16.0f, 784.61f, 440.0f, 355.83f, 0, 0 },
+	  0.0f, 309.0f, 1829.0f, 182.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_SANDBOX_TITLE, CSG_KALI_NODE_SANDBOX_CARD, "h2", "kali-sandbox-title",
 	  "kali-section-title", "Isolated Scan Execution Sandbox",
-	  31.0f, 799.61f, 242.97f, 18.84f, 0, 0 },
+	  0.0f, 309.0f, 1829.0f, 20.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_HARNESS_META, CSG_KALI_NODE_SANDBOX_CARD, "div", "kali-harness-meta",
 	  "kali-kv-grid font-mono", "csg_harness_env_t: Linux/x64 agy=2.42.0 claude=2.1.333 gemini=0.74.1",
-	  31.0f, 880.33f, 410.0f, 129.17f, 0, 0 },
+	  0.0f, 371.0f, 1829.0f, 80.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_SANDBOX_POLICY, CSG_KALI_NODE_SANDBOX_CARD, "div", "kali-sandbox-policy",
 	  "kali-policy-list", NULL,
-	  31.0f, 1021.5f, 410.0f, 103.94f, CSG_KALI_EV_TOGGLE_SANDBOX, CSG_KALI_EVMASK_CLICK },
+	  0.0f, 451.0f, 1829.0f, 40.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_OPT_RO, CSG_KALI_NODE_SANDBOX_POLICY, "input", "kali-opt-ro",
 	  NULL, NULL,
-	  35.0f, 1024.5f, 13.0f, 13.0f, 0, 0 },
+	  0.0f, 453.0f, 13.0f, 13.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_OPT_EGRESS, CSG_KALI_NODE_SANDBOX_POLICY, "input", "kali-opt-egress",
 	  NULL, NULL,
-	  35.0f, 1051.5f, 13.0f, 13.0f, 0, 0 },
+	  290.64f, 453.0f, 13.0f, 13.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_OPT_UUID, CSG_KALI_NODE_SANDBOX_POLICY, "input", "kali-opt-uuid",
 	  NULL, NULL,
-	  35.0f, 1078.5f, 13.0f, 13.0f, 0, 0 },
+	  682.61f, 453.0f, 13.0f, 13.0f, 0, 0 },
 
 	/* kali-security-0003: Security tool output panel and diff viewer (DESIGN) */
 	{ CSG_KALI_NODE_RIGHT_COL, CSG_KALI_NODE_WORKSPACE_GRID, "div", "kali-right-col",
 	  "kali-col", NULL,
-	  472.0f, 200.27f, 1326.0f, 940.17f, 0, 0 },
+	  0.0f, 491.0f, 1829.0f, 324.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_OUTPUT_CARD, CSG_KALI_NODE_RIGHT_COL, "section", "kali-output-card",
 	  "kali-card kali-card-grow", NULL,
-	  472.0f, 200.27f, 1326.0f, 693.48f, 0, 0 },
+	  0.0f, 491.0f, 1829.0f, 102.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_OUTPUT_HEADER, CSG_KALI_NODE_OUTPUT_CARD, "div", "kali-output-header",
 	  "kali-section-head", "Security Tool Output Panel",
-	  487.0f, 215.27f, 1296.0f, 26.0f, 0, 0 },
+	  0.0f, 491.0f, 1829.0f, 62.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_EXIT_BADGE, CSG_KALI_NODE_OUTPUT_HEADER, "span", "kali-exit-badge",
 	  "kali-pill font-mono", "idle",
-	  1625.91f, 217.3f, 44.41f, 21.94f, 0, 0 },
+	  0.0f, 535.0f, 33.61f, 16.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_COPY_OUTPUT_BTN, CSG_KALI_NODE_OUTPUT_HEADER, "button", "kali-copy-output-btn",
 	  "kali-btn kali-btn-secondary kali-btn-sm", "Copy",
-	  1676.31f, 215.27f, 49.91f, 26.0f, CSG_KALI_EV_COPY_OUTPUT, CSG_KALI_EVMASK_CLICK },
+	  38.06f, 532.0f, 35.52f, 20.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_CLEAR_OUTPUT_BTN, CSG_KALI_NODE_OUTPUT_HEADER, "button", "kali-clear-output-btn",
 	  "kali-btn kali-btn-secondary kali-btn-sm", "Clear",
-	  1732.22f, 215.27f, 50.78f, 26.0f, CSG_KALI_EV_CLEAR_OUTPUT, CSG_KALI_EVMASK_CLICK },
+	  78.03f, 532.0f, 36.63f, 20.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_OUTPUT_PRE, CSG_KALI_NODE_OUTPUT_CARD, "pre", "kali-output-pre",
 	  "kali-output-pre font-mono", "Gate state: UNVERIFIED.",
-	  487.0f, 253.27f, 1296.0f, 360.0f, 0, 0 },
+	  0.0f, 553.0f, 1829.0f, 40.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_DIFF_CARD, CSG_KALI_NODE_RIGHT_COL, "section", "kali-diff-card",
 	  "kali-card", NULL,
-	  472.0f, 909.75f, 1326.0f, 230.69f, 0, 0 },
+	  0.0f, 593.0f, 1829.0f, 222.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_DIFF_FILE_PILL, CSG_KALI_NODE_DIFF_CARD, "span", "kali-diff-file-pill",
 	  "kali-pill font-mono", "/etc/ssh/sshd_config",
-	  1632.97f, 924.75f, 150.03f, 21.94f, 0, 0 },
+	  0.0f, 637.0f, 168.03f, 16.0f, 0, 0 },
 
 	{ CSG_KALI_NODE_DIFF_BODY, CSG_KALI_NODE_DIFF_CARD, "div", "kali-diff-body",
 	  "kali-diff-body font-mono", "--- a/etc/ssh/sshd_config\n+++ b/etc/ssh/sshd_config\n-PermitRootLogin yes\n+PermitRootLogin no",
-	  487.0f, 958.69f, 1296.0f, 166.75f, 0, 0 }
+	  0.0f, 655.0f, 1829.0f, 160.0f, 0, 0 },
+
+	/* Aux pane host anchors in web/ui/kali/kali.js */
+	{ 42, CSG_KALI_NODE_ROOT, "div", "aux-pane-split",
+	  NULL, NULL,
+	  0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+
+	{ 43, 42, "button", "toggle-aux-sidebar",
+	  NULL, NULL,
+	  0.0f, 0.0f, 0.0f, 0.0f, CSG_KALI_EV_VERIFY_SCOPE, CSG_KALI_EVMASK_CLICK },
+
+	{ 44, 42, "button", "titlebar-extension-shortcut",
+	  NULL, NULL,
+	  0.0f, 0.0f, 0.0f, 0.0f, CSG_KALI_EV_RESET_SCOPE, CSG_KALI_EVMASK_CLICK },
+
+	{ 45, 42, "div", "side-panel-tab-strip-scroller",
+	  NULL, NULL,
+	  0.0f, 0.0f, 0.0f, 0.0f, CSG_KALI_EV_RUN_AUDIT, CSG_KALI_EVMASK_CLICK }
 };
 
 /*
  * Verbatim CSS tokens grounded in parity/css/custom_properties.json and
- * parity/assets/fonts.json.
+ * web/ui/kali/kali.css.
  */
 static const csg_uikit_token_t k_kali_tokens[] = {
-	{ "--background",           "#070708" },
-	{ "--foreground",           "#FFFFFF" },
-	{ "--primary",              "#2F71E3" },
+	{ "--background",           "#101010" },
+	{ "--foreground",           "#cccccc" },
+	{ "--primary",              "#007acc" },
 	{ "--primary-foreground",   "#FFFFFF" },
 	{ "--cta",                  "#007acc" },
 	{ "--cta-foreground",       "#ffffff" },
 	{ "--error",                "#de5555" },
-	{ "--warning",              "#f3c949" },
+	{ "--warning",              "#e8975f" },
 	{ "--success",              "#7aae66" },
 	{ "--link",                 "#6a9fcb" },
-	{ "--muted",                "rgb(255 255 255 / 0.042)" },
-	{ "--muted-foreground",     "#87888F" },
-	{ "--placeholder",          "#636470" },
-	{ "--secondary",            "rgb(255 255 255 / 0.075)" },
-	{ "--secondary-foreground", "#BCBDC6" },
-	{ "--border",               "rgb(255 255 255 / 0.06)" },
-	{ "--card",                 "#131317" },
-	{ "--card-border",          "rgb(255 255 255 / 0.08)" },
-	{ "--sidebar",              "#111114" },
-	{ "--shell",                "#111114" },
+	{ "--muted",                "#151515" },
+	{ "--muted-foreground",     "#6e6e6e" },
+	{ "--placeholder",          "#484848" },
+	{ "--secondary",            "#272727" },
+	{ "--secondary-foreground", "#9d9d9d" },
+	{ "--border",               "#191919" },
+	{ "--card",                 "#191919" },
+	{ "--card-border",          "#222222" },
+	{ "--sidebar",              "#151515" },
+	{ "--shell",                "#101010" },
 	{ "--ease-expo-out",        "cubic-bezier(0.16, 1, 0.3, 1)" },
-	{ "--font-sans",            "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif" },
-	{ "--font-mono",            "\"Google Sans Code\", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace" }
+	{ "--font-sans",            "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif" },
+	{ "--font-mono",            "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace" }
 };
 
 static const csg_uikit_event_binding_t k_kali_events[] = {
-	{ CSG_KALI_EV_TARGET_INPUT,    "input",   "kali.scope.setTarget" },
-	{ CSG_KALI_EV_SCOPE_INPUT,     "input",   "kali.scope.setAuthorizedScope" },
-	{ CSG_KALI_EV_AUTH_REF_INPUT,  "input",   "kali.scope.setAuthorizationRef" },
-	{ CSG_KALI_EV_VERIFY_SCOPE,    "click",   "kali.scope.verify" },
-	{ CSG_KALI_EV_RESET_SCOPE,     "click",   "kali.scope.reset" },
-	{ CSG_KALI_EV_SELECT_PROVIDER, "input",   "kali.routing.selectProvider" },
-	{ CSG_KALI_EV_SELECT_TOOL,     "input",   "kali.routing.selectTool" },
-	{ CSG_KALI_EV_COMMAND_INPUT,   "input",   "kali.routing.setCommand" },
-	{ CSG_KALI_EV_RUN_AUDIT,       "click",   "kali.audit.runIfScopeVerified" },
-	{ CSG_KALI_EV_TOGGLE_SANDBOX,  "click",   "kali.sandbox.togglePolicy" },
-	{ CSG_KALI_EV_COPY_OUTPUT,     "click",   "kali.output.copy" },
-	{ CSG_KALI_EV_CLEAR_OUTPUT,    "click",   "kali.output.clear" }
+	{ CSG_KALI_EV_VERIFY_SCOPE,    "click",   "aux.toggleSidebar" },
+	{ CSG_KALI_EV_RESET_SCOPE,     "click",   "aux.extensionShortcut" },
+	{ CSG_KALI_EV_RUN_AUDIT,       "click",   "aux.selectTab" }
 };
 
 static const csg_uikit_surface_t k_kali_surface = {

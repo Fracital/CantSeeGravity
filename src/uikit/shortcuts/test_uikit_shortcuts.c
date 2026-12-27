@@ -35,7 +35,7 @@ int main(void) {
 		fprintf(stderr, "FAIL surface name\n");
 		return 1;
 	}
-	if (s->node_count != 16u || s->token_count != 20u || s->event_count != 114u) {
+	if (s->node_count != 21u || s->token_count != 20u || s->event_count != 110u) {
 		fprintf(stderr, "FAIL counts: nodes=%zu tokens=%zu events=%zu\n",
 		        s->node_count, s->token_count, s->event_count);
 		return 1;
@@ -48,14 +48,14 @@ int main(void) {
 		fprintf(stderr, "FAIL missing dialog or listbox node\n");
 		return 1;
 	}
-	if (assert_f("dialog.x", dlg->x, 595.0f) ||
-	    assert_f("dialog.y", dlg->y, 246.0f) ||
-	    assert_f("dialog.w", dlg->w, 640.0f) ||
-	    assert_f("dialog.h", dlg->h, 531.0f) ||
-	    assert_f("listbox.x", lb->x, 596.0f) ||
-	    assert_f("listbox.y", lb->y, 284.0f) ||
-	    assert_f("listbox.w", lb->w, 638.0f) ||
-	    assert_f("listbox.h", lb->h, 492.0f)) {
+	if (assert_f("dialog.x", dlg->x, 8.0f) ||
+	    assert_f("dialog.y", dlg->y, 97.0f) ||
+	    assert_f("dialog.w", dlg->w, 1813.0f) ||
+	    assert_f("dialog.h", dlg->h, 117.0f) ||
+	    assert_f("listbox.x", lb->x, 9.0f) ||
+	    assert_f("listbox.y", lb->y, 179.0f) ||
+	    assert_f("listbox.w", lb->w, 640.0f) ||
+	    assert_f("listbox.h", lb->h, 20.0f)) {
 		return 1;
 	}
 

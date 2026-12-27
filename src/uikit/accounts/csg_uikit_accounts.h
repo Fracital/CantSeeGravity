@@ -180,7 +180,14 @@ enum {
 	/* Account dropdown compact action rows (Wave 26c: verbatim live_rip/profile_dropdown.html) */
 	CSG_ACCT_NODE_ACCOUNT_MENU_SETTINGS = 66,
 	CSG_ACCT_NODE_ACCOUNT_MENU_USAGE    = 67,
-	CSG_ACCT_NODE_ACCOUNT_MENU_SYNC_BTN = 68
+	CSG_ACCT_NODE_ACCOUNT_MENU_SYNC_BTN = 68,
+	/* Inline SVG gradient defs & profile dropdown settings slot (C-vs-JS identity sync) */
+	CSG_ACCT_NODE_GCLI_BASE             = 69,
+	CSG_ACCT_NODE_GCLI_R                = 70,
+	CSG_ACCT_NODE_GCLI_Y                = 71,
+	CSG_ACCT_NODE_GCLI_G                = 72,
+	CSG_ACCT_NODE_GCLI_B                = 73,
+	CSG_ACCT_NODE_SLOT_SETTINGS         = 74
 };
 
 /* Event handler IDs (8001..8024 reserved for accounts surface) */

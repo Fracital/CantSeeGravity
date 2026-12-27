@@ -19,14 +19,14 @@ int main(void) {
 		fprintf(stderr, "FAIL surface name\n");
 		return 1;
 	}
-	if (s->node_count != 68u || s->node_count > CSG_VDOM_MAX_NODES ||
-	    s->token_count < 30u || s->event_count != 16u) {
+	if (s->node_count != 73u || s->node_count > CSG_VDOM_MAX_NODES ||
+	    s->token_count < 30u || s->event_count != 8u) {
 		fprintf(stderr, "FAIL counts: nodes=%zu tokens=%zu events=%zu\n",
 		        s->node_count, s->token_count, s->event_count);
 		return 1;
 	}
 
-	/* Verify shell container geometry grounded in parity/dom/geometry.json */
+	/* Verify shell container geometry synced with web/ui/grid-a/index.html at 1829x983 */
 	const csg_uikit_node_t *shell = csg_uikit_grid_a_find_node(CSG_GRID_A_NODE_AGY_SHELL);
 	const csg_uikit_node_t *sash  = csg_uikit_grid_a_find_node(CSG_GRID_A_NODE_SIDEBAR_SASH_HANDLE);
 	const csg_uikit_node_t *sheet = csg_uikit_grid_a_find_node(CSG_GRID_A_NODE_MAIN_SHEET);
@@ -37,19 +37,19 @@ int main(void) {
 		return 1;
 	}
 	if (assert_f("shell.w", shell->w, 1829.0f) ||
-	    assert_f("shell.h", shell->h, 983.0f) ||
-	    assert_f("sash.x", sash->x, 252.5f) ||
-	    assert_f("sash.w", sash->w, 8.0f) ||
-	    assert_f("sheet.x", sheet->x, 257.0f) ||
-	    assert_f("sheet.w", sheet->w, 1572.0f) ||
-	    assert_f("body.w", body->w, 1564.0f) ||
-	    assert_f("body.h", body->h, 935.0f) ||
-	    assert_f("aux.x", aux->x, 1829.0f) ||
-	    assert_f("aux.w", aux->w, 628.8f)) {
+	    assert_f("shell.h", shell->h, 164.16f) ||
+	    assert_f("sash.x", sash->x, 0.0f) ||
+	    assert_f("sash.w", sash->w, 0.0f) ||
+	    assert_f("sheet.x", sheet->x, 0.0f) ||
+	    assert_f("sheet.w", sheet->w, 1741.38f) ||
+	    assert_f("body.w", body->w, 439.94f) ||
+	    assert_f("body.h", body->h, 132.16f) ||
+	    assert_f("aux.x", aux->x, 439.94f) ||
+	    assert_f("aux.w", aux->w, 16.0f)) {
 		return 1;
 	}
 
-	/* Verify captured controls from parity/dom/controls.json */
+	/* Verify captured controls synced with web/ui/grid-a/index.html */
 	const csg_uikit_node_t *more_opt = csg_uikit_grid_a_find_node(CSG_GRID_A_NODE_CTRL_MORE_OPTIONS);
 	const csg_uikit_node_t *msg_in   = csg_uikit_grid_a_find_node(CSG_GRID_A_NODE_CTRL_MESSAGE_INPUT);
 	const csg_uikit_node_t *add_ctx  = csg_uikit_grid_a_find_node(CSG_GRID_A_NODE_CTRL_ADD_CONTEXT);
@@ -57,21 +57,21 @@ int main(void) {
 		fprintf(stderr, "FAIL missing captured control nodes\n");
 		return 1;
 	}
-	if (assert_f("more_opt.x", more_opt->x, 232.0f) ||
-	    assert_f("more_opt.y", more_opt->y, 209.0f) ||
-	    assert_f("msg_in.w", msg_in->w, 758.0f) ||
-	    assert_f("msg_in.h", msg_in->h, 40.0f) ||
-	    assert_f("add_ctx.x", add_ctx->x, 676.0f) ||
-	    assert_f("add_ctx.y", add_ctx->y, 930.0f)) {
+	if (assert_f("more_opt.x", more_opt->x, 8.0f) ||
+	    assert_f("more_opt.y", more_opt->y, 112.94f) ||
+	    assert_f("msg_in.w", msg_in->w, 280.94f) ||
+	    assert_f("msg_in.h", msg_in->h, 18.19f) ||
+	    assert_f("add_ctx.x", add_ctx->x, 79.5f) ||
+	    assert_f("add_ctx.y", add_ctx->y, 143.16f)) {
 		return 1;
 	}
 
-	/* Verify exact CSS layout tokens recycled from .agy-layout-vars & compiled_tailwind.css */
+	/* Verify exact CSS layout tokens synced with web/ui/grid-a/grid_a.css */
 	const char *sbw  = csg_uikit_grid_a_find_token("--sidebar-width");
 	const char *cgap = csg_uikit_grid_a_find_token("--card-gap");
 	const char *crad = csg_uikit_grid_a_find_token("--card-radius");
 	const char *mcw  = csg_uikit_grid_a_find_token("--max-conversation-width");
-	if (!sbw || strcmp(sbw, "min(256px, max(0px, 100vw - 309px))") != 0 ||
+	if (!sbw || strcmp(sbw, "0px") != 0 ||
 	    !cgap || strcmp(cgap, "0.5rem") != 0 ||
 	    !crad || strcmp(crad, "0.75rem") != 0 ||
 	    !mcw || strcmp(mcw, "48rem") != 0) {

@@ -49,16 +49,10 @@ int main(void) {
 	CHECK(tok != NULL && strcmp(tok->value, "150ms") == 0);
 	tok = csg_uikit_motion_find_token("--default-transition-timing-function");
 	CHECK(tok != NULL && strcmp(tok->value, "cubic-bezier(0.4, 0, 0.2, 1)") == 0);
-	tok = csg_uikit_motion_find_token("--snow-ridge-top");
-	CHECK(tok != NULL && strcmp(tok->value, "-8px") == 0);
-	tok = csg_uikit_motion_find_token("--snow-dismiss-top");
-	CHECK(tok != NULL && strcmp(tok->value, "-97px") == 0);
-	tok = csg_uikit_motion_find_token("--snow-canvas-height");
-	CHECK(tok != NULL && strcmp(tok->value, "124px") == 0);
-	tok = csg_uikit_motion_find_token("--snow-flake-pool");
-	CHECK(tok != NULL && strcmp(tok->value, "44") == 0);
-	tok = csg_uikit_motion_find_token("--snow-idle-frame-ms");
-	CHECK(tok != NULL && strcmp(tok->value, "70ms") == 0);
+	tok = csg_uikit_motion_find_token("--focus-ring-offset-color");
+	CHECK(tok != NULL && strcmp(tok->value, "rgb(0 0 0 / 0.20)") == 0);
+	tok = csg_uikit_motion_find_token("--focus-ring-color");
+	CHECK(tok != NULL && strcmp(tok->value, "rgb(0 0 0 / 0.10)") == 0);
 
 	/* Verify keyframes across all three stylesheets */
 	kf = csg_uikit_motion_find_keyframe("agentStateDot");

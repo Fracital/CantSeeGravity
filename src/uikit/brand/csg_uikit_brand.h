@@ -36,7 +36,25 @@ typedef enum csg_brand_node_id {
 	CSG_BRAND_NODE_LOADING_SPLASH        = 8,
 	CSG_BRAND_NODE_LOADING_SPLASH_LOGO   = 9,
 	CSG_BRAND_NODE_PROVISION_SPLASH      = 10,
-	CSG_BRAND_NODE_PROVISION_SPINNER     = 11
+	CSG_BRAND_NODE_PROVISION_SPINNER     = 11,
+	/* Synced live JS DOM anchors from web/ui/brand/surfaces.html & brand_surfaces.js */
+	CSG_BRAND_NODE_SVG_MASK0             = 12,
+	CSG_BRAND_NODE_SVG_FILTER0           = 13,
+	CSG_BRAND_NODE_SVG_FILTER1           = 14,
+	CSG_BRAND_NODE_SVG_FILTER2           = 15,
+	CSG_BRAND_NODE_SVG_FILTER3           = 16,
+	CSG_BRAND_NODE_SVG_FILTER4           = 17,
+	CSG_BRAND_NODE_SVG_FILTER5           = 18,
+	CSG_BRAND_NODE_SVG_FILTER6           = 19,
+	CSG_BRAND_NODE_SVG_FILTER7           = 20,
+	CSG_BRAND_NODE_SVG_FILTER8           = 21,
+	CSG_BRAND_NODE_SVG_FILTER9           = 22,
+	CSG_BRAND_NODE_SVG_FILTER10          = 23,
+	CSG_BRAND_NODE_SVG_CLIP0             = 24,
+	CSG_BRAND_NODE_STATUS                = 25,
+	CSG_BRAND_NODE_APP_LOGO_MENU         = 26,
+	CSG_BRAND_NODE_NEW_CONVERSATION_BTN  = 27,
+	CSG_BRAND_NODE_SIDEBAR_HEADER_LOGO   = 28
 } csg_brand_node_id_t;
 
 typedef enum csg_brand_event_id {

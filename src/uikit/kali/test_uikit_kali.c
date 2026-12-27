@@ -11,7 +11,7 @@ int main(void) {
 		fprintf(stderr, "FAIL surface name\n");
 		return 1;
 	}
-	if (s->node_count != 41u || s->token_count != 23u || s->event_count != 12u) {
+	if (s->node_count != 45u || s->token_count != 23u || s->event_count != 3u) {
 		fprintf(stderr, "FAIL counts: nodes=%zu tokens=%zu events=%zu\n",
 		        s->node_count, s->token_count, s->event_count);
 		return 1;
@@ -34,13 +34,13 @@ int main(void) {
 	const char *ok   = csg_uikit_kali_find_token("--success");
 	const char *card = csg_uikit_kali_find_token("--card");
 	const char *mono = csg_uikit_kali_find_token("--font-mono");
-	if (!bg || strcmp(bg, "#070708") != 0 ||
-	    !fg || strcmp(fg, "#FFFFFF") != 0 ||
+	if (!bg || strcmp(bg, "#101010") != 0 ||
+	    !fg || strcmp(fg, "#cccccc") != 0 ||
 	    !err || strcmp(err, "#de5555") != 0 ||
-	    !warn || strcmp(warn, "#f3c949") != 0 ||
+	    !warn || strcmp(warn, "#e8975f") != 0 ||
 	    !ok || strcmp(ok, "#7aae66") != 0 ||
-	    !card || strcmp(card, "#131317") != 0 ||
-	    !mono || strstr(mono, "Google Sans Code") == NULL) {
+	    !card || strcmp(card, "#191919") != 0 ||
+	    !mono || strstr(mono, "ui-monospace") == NULL) {
 		fprintf(stderr, "FAIL kali tokens\n");
 		return 1;
 	}

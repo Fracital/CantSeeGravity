@@ -89,7 +89,8 @@ enum {
 	CSG_GRID_NODE_BTN_TOGGLE_SIDE_PANEL = 34,
 	CSG_GRID_NODE_PAGE_CONTAINER        = 35,
 	CSG_GRID_NODE_AUX_SASH              = 36,
-	CSG_GRID_NODE_AUX_PANEL             = 37
+	CSG_GRID_NODE_AUX_PANEL             = 37,
+	CSG_GRID_NODE_LAYOUT_VARS_STYLE     = 38
 };
 
 /* Event handler IDs (1501..1510 reserved for grid surface) */

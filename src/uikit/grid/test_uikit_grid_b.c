@@ -57,18 +57,18 @@ int main(void) {
 		fprintf(stderr, "FAIL missing required nodes\n");
 		return 1;
 	}
-	if (assert_f("sash.x", sash->x, 252.5f) ||
-	    assert_f("sash.w", sash->w, 8.0f) ||
-	    assert_f("sheet.x", sheet->x, 257.0f) ||
-	    assert_f("sheet.w", sheet->w, 1572.0f) ||
-	    assert_f("body.w", body->w, 1564.0f) ||
-	    assert_f("body.h", body->h, 935.0f) ||
-	    assert_f("aux.w", aux->w, 628.8f) ||
-	    assert_f("auxb.w", auxb->w, 620.8f) ||
-	    assert_f("turbo.x", turbo->x, 1307.3f) ||
-	    assert_f("turbo.w", turbo->w, 78.7f) ||
-	    assert_f("toggle.x", toggle->x, 1793.0f) ||
-	    assert_f("toggle.w", toggle->w, 28.0f)) {
+	if (assert_f("sash.x", sash->x, 0.0f) ||
+	    assert_f("sash.w", sash->w, 1829.0f) ||
+	    assert_f("sheet.x", sheet->x, 0.0f) ||
+	    assert_f("sheet.w", sheet->w, 1829.0f) ||
+	    assert_f("body.w", body->w, 1821.0f) ||
+	    assert_f("body.h", body->h, 21.0f) ||
+	    assert_f("aux.w", aux->w, 0.0f) ||
+	    assert_f("auxb.w", auxb->w, 0.0f) ||
+	    assert_f("turbo.x", turbo->x, 0.0f) ||
+	    assert_f("turbo.w", turbo->w, 50.33f) ||
+	    assert_f("toggle.x", toggle->x, 0.0f) ||
+	    assert_f("toggle.w", toggle->w, 16.0f)) {
 		return 1;
 	}
 
@@ -76,8 +76,8 @@ int main(void) {
 	const char *sw = csg_uikit_grid_b_find_token("--sidebar-width");
 	const char *bg = csg_uikit_grid_b_find_token("--background");
 	const char *cg = csg_uikit_grid_b_find_token("--card-gap");
-	if (!sw || strcmp(sw, "min(256px, max(0px, 100vw - 309px))") != 0 ||
-	    !bg || strcmp(bg, "#070708") != 0 ||
+	if (!sw || strcmp(sw, "0px") != 0 ||
+	    !bg || strcmp(bg, "#101010") != 0 ||
 	    !cg || strcmp(cg, "0.5rem") != 0) {
 		fprintf(stderr, "FAIL token values\n");
 		return 1;

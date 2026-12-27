@@ -28,8 +28,8 @@ static void verify_surface(const csg_uikit_surface_t *s) {
 	CHECK(s != NULL);
 	CHECK(s->name != NULL);
 	CHECK(s->nodes != NULL && s->node_count > 0 && s->node_count <= CSG_VDOM_MAX_NODES);
-	CHECK(s->tokens != NULL && s->token_count == 34u);
-	CHECK(s->events != NULL && s->event_count == 24u);
+	CHECK(s->tokens != NULL && s->token_count == 26u);
+	CHECK(s->events != NULL && s->event_count == 20u);
 
 	/* Validate every node fits VDOM fixed buffers and references an earlier parent */
 	for (size_t i = 0; i < s->node_count; i++) {
@@ -81,7 +81,7 @@ int main(void) {
 	verify_surface(tree);
 	verify_surface(in_dif);
 
-	/* Verify event routing: Split toggle (510), Whitespace (511), Word Wrap (512), Expand Context (523), Copy (521) */
+	/* Verify event routing: Diff mode trigger (537), Filter clear (544), Gutter comment (566) */
 	csg_vdom_t v;
 	csg_vdom_init(&v, on_editor_event, NULL);
 	csg_vdom_begin_frame(&v);
@@ -89,16 +89,16 @@ int main(void) {
 	(void)csg_vdom_commit(&v);
 
 	g_last_handler = 0;
-	CHECK(csg_vdom_dispatch_event(&v, 510, CSG_EV_CLICK, "", 0));
-	CHECK(g_last_handler == CSG_EDITOR_EV_TOGGLE_SPLIT);
+	CHECK(csg_vdom_dispatch_event(&v, 537, CSG_EV_CLICK, "", 0));
+	CHECK(g_last_handler == CSG_EDITOR_EV_SELECT_DIFF_MODE);
 
 	g_last_handler = 0;
-	CHECK(csg_vdom_dispatch_event(&v, 511, CSG_EV_CLICK, "", 0));
-	CHECK(g_last_handler == CSG_EDITOR_EV_TOGGLE_WHITESPACE);
+	CHECK(csg_vdom_dispatch_event(&v, 544, CSG_EV_CLICK, "", 0));
+	CHECK(g_last_handler == CSG_EDITOR_EV_CLEAR_FILTER);
 
 	g_last_handler = 0;
-	CHECK(csg_vdom_dispatch_event(&v, 523, CSG_EV_CLICK, "", 0));
-	CHECK(g_last_handler == CSG_EDITOR_EV_EXPAND_CONTEXT_ALL);
+	CHECK(csg_vdom_dispatch_event(&v, 566, CSG_EV_CLICK, "", 0));
+	CHECK(g_last_handler == CSG_EDITOR_EV_ADD_LINE_COMMENT);
 
 	/* Verify input event on file tree filter (702) */
 	csg_vdom_begin_frame(&v);

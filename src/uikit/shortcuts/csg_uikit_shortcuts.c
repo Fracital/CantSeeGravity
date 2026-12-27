@@ -10,22 +10,27 @@
  *   - listbox: x=596, y=284, w=638, h=492
  */
 static const csg_uikit_node_t g_shortcuts_nodes[] = {
-	{ CSG_SHORTCUTS_NODE_BACKDROP, 0, "div", "csg-fastpick-backdrop", "agy-fastpick-backdrop", "", 0.0f, 0.0f, CSG_SHORTCUTS_VIEWPORT_W, CSG_SHORTCUTS_VIEWPORT_H, CSG_SHORTCUTS_EV_BACKDROP_CLOSE, CSG_SHORTCUTS_EVMASK_CLICK | CSG_SHORTCUTS_EVMASK_KEYDOWN },
-	{ CSG_SHORTCUTS_NODE_DIALOG, CSG_SHORTCUTS_NODE_BACKDROP, "div", "csg-fastpick-dialog", "agy-fastpick-dialog outline-none", "", CSG_PALETTE_DIALOG_X, CSG_PALETTE_DIALOG_Y, CSG_PALETTE_DIALOG_W, CSG_PALETTE_DIALOG_H, 0, 0 },
-	{ CSG_SHORTCUTS_NODE_FASTPICK, CSG_SHORTCUTS_NODE_DIALOG, "div", "csg-fastpick", "agy-fastpick surface-glass bg-muted rounded-xl border border-border", "", CSG_PALETTE_DIALOG_X, CSG_PALETTE_DIALOG_Y, CSG_PALETTE_DIALOG_W, CSG_PALETTE_DIALOG_H, 0, 0 },
-	{ CSG_SHORTCUTS_NODE_HEADER, CSG_SHORTCUTS_NODE_FASTPICK, "div", "csg-fastpick-header", "agy-fastpick-header flex items-center w-full h-9 p-1", "", 596.0f, 247.0f, 638.0f, 36.0f, 0, 0 },
-	{ CSG_SHORTCUTS_NODE_PREFIX_BTN, CSG_SHORTCUTS_NODE_HEADER, "button", "csg-fastpick-prefix", "agy-fastpick-prefix-btn", "Conversations", 599.5f, 250.75f, 119.59f, 28.0f, CSG_SHORTCUTS_EV_PREFIX_TOGGLE, CSG_SHORTCUTS_EVMASK_CLICK },
-	{ CSG_SHORTCUTS_NODE_INPUT_WRAP, CSG_SHORTCUTS_NODE_HEADER, "div", "csg-fastpick-input-wrap", "agy-fastpick-input-wrap relative flex items-center w-full", "", 723.09f, 254.95f, 474.41f, 19.59f, 0, 0 },
-	{ CSG_SHORTCUTS_NODE_INPUT, CSG_SHORTCUTS_NODE_INPUT_WRAP, "input", "csg-fastpick-input", "agy-fastpick-input w-full bg-transparent text-foreground border-none outline-none px-2 py-0", "", 723.09f, 254.95f, 474.41f, 19.59f, CSG_SHORTCUTS_EV_PALETTE_INPUT, CSG_SHORTCUTS_EVMASK_INPUT | CSG_SHORTCUTS_EVMASK_KEYDOWN | CSG_SHORTCUTS_EVMASK_SUBMIT },
-	{ CSG_SHORTCUTS_NODE_FILTER_BTN, CSG_SHORTCUTS_NODE_HEADER, "button", "csg-fastpick-filter", "agy-fastpick-filter-btn", "", 1201.5f, 250.75f, 28.0f, 28.0f, CSG_SHORTCUTS_EV_FILTER_TOGGLE, CSG_SHORTCUTS_EVMASK_CLICK },
-	{ CSG_SHORTCUTS_NODE_BODY, CSG_SHORTCUTS_NODE_FASTPICK, "div", "csg-fastpick-body", "agy-fastpick-body border-t border-border h-fit rounded-b-xl overflow-hidden", "", CSG_PALETTE_LISTBOX_X, CSG_PALETTE_LISTBOX_Y, CSG_PALETTE_LISTBOX_W, CSG_PALETTE_LISTBOX_H, 0, 0 },
-	{ CSG_SHORTCUTS_NODE_LISTBOX, CSG_SHORTCUTS_NODE_BODY, "div", "csg-fastpick-listbox", "agy-fastpick-listbox flex flex-col gap-1 overflow-y-auto max-h-[50vh] p-1", "", CSG_PALETTE_LISTBOX_X, CSG_PALETTE_LISTBOX_Y, CSG_PALETTE_LISTBOX_W, CSG_PALETTE_LISTBOX_H, CSG_SHORTCUTS_EV_LISTBOX_ACTIVATE, CSG_SHORTCUTS_EVMASK_CLICK | CSG_SHORTCUTS_EVMASK_KEYDOWN },
+	{ CSG_SHORTCUTS_NODE_BACKDROP, 0, "div", "csg-fastpick-backdrop", "agy-fastpick-backdrop", "", 8.0f, 97.0f, 1813.0f, 117.0f, CSG_SHORTCUTS_EV_BACKDROP_CLOSE, CSG_SHORTCUTS_EVMASK_CLICK | CSG_SHORTCUTS_EVMASK_KEYDOWN },
+	{ CSG_SHORTCUTS_NODE_DIALOG, CSG_SHORTCUTS_NODE_BACKDROP, "div", "csg-fastpick-dialog", "agy-fastpick-dialog outline-none", "", 8.0f, 97.0f, 1813.0f, 117.0f, 0, 0 },
+	{ CSG_SHORTCUTS_NODE_FASTPICK, CSG_SHORTCUTS_NODE_DIALOG, "div", "csg-fastpick", "agy-fastpick surface-glass bg-muted rounded-xl border border-border", "", 8.0f, 97.0f, 642.0f, 117.0f, 0, 0 },
+	{ CSG_SHORTCUTS_NODE_HEADER, CSG_SHORTCUTS_NODE_FASTPICK, "div", "csg-fastpick-header", "agy-fastpick-header flex items-center w-full h-9 p-1", "", 9.0f, 98.0f, 640.0f, 67.0f, 0, 0 },
+	{ CSG_SHORTCUTS_NODE_PREFIX_BTN, CSG_SHORTCUTS_NODE_HEADER, "button", "csg-fastpick-prefix", "agy-fastpick-prefix-btn", "Conversations", 9.0f, 98.0f, 118.91f, 23.0f, CSG_SHORTCUTS_EV_PREFIX_TOGGLE, CSG_SHORTCUTS_EVMASK_CLICK },
+	{ CSG_SHORTCUTS_NODE_INPUT_WRAP, CSG_SHORTCUTS_NODE_HEADER, "div", "csg-fastpick-input-wrap", "agy-fastpick-input-wrap relative flex items-center w-full", "", 9.0f, 121.0f, 640.0f, 21.0f, 0, 0 },
+	{ CSG_SHORTCUTS_NODE_INPUT, CSG_SHORTCUTS_NODE_INPUT_WRAP, "input", "csg-fastpick-input", "agy-fastpick-input w-full bg-transparent text-foreground border-none outline-none px-2 py-0", "", 9.0f, 121.0f, 185.0f, 21.0f, CSG_SHORTCUTS_EV_PALETTE_INPUT, CSG_SHORTCUTS_EVMASK_INPUT | CSG_SHORTCUTS_EVMASK_KEYDOWN | CSG_SHORTCUTS_EVMASK_SUBMIT },
+	{ CSG_SHORTCUTS_NODE_FILTER_BTN, CSG_SHORTCUTS_NODE_HEADER, "button", "csg-fastpick-filter", "agy-fastpick-filter-btn", "", 9.0f, 142.0f, 30.0f, 23.0f, CSG_SHORTCUTS_EV_FILTER_TOGGLE, CSG_SHORTCUTS_EVMASK_CLICK },
+	{ CSG_SHORTCUTS_NODE_BODY, CSG_SHORTCUTS_NODE_FASTPICK, "div", "csg-fastpick-body", "agy-fastpick-body border-t border-border h-fit rounded-b-xl overflow-hidden", "", 9.0f, 165.0f, 640.0f, 48.0f, 0, 0 },
+	{ CSG_SHORTCUTS_NODE_LISTBOX, CSG_SHORTCUTS_NODE_BODY, "div", "csg-fastpick-listbox", "agy-fastpick-listbox flex flex-col gap-1 overflow-y-auto max-h-[50vh] p-1", "", 9.0f, 179.0f, 640.0f, 20.0f, CSG_SHORTCUTS_EV_LISTBOX_ACTIVATE, CSG_SHORTCUTS_EVMASK_CLICK | CSG_SHORTCUTS_EVMASK_KEYDOWN },
 	{ CSG_SHORTCUTS_NODE_GROUP_PRIMARY, CSG_SHORTCUTS_NODE_LISTBOX, "div", "csg-fastpick-group-0", "agy-fastpick-group flex flex-col gap-0.5", "", 599.5f, 287.75f, 630.0f, 471.14f, 0, 0 },
 	{ CSG_SHORTCUTS_NODE_SHOW_MORE, CSG_SHORTCUTS_NODE_GROUP_PRIMARY, "div", "csg-fastpick-show-more", "agy-fastpick-show-more text-muted-foreground px-2.5 py-1.5 cursor-pointer rounded", "Show more...", 599.5f, 729.75f, 630.0f, 29.14f, CSG_SHORTCUTS_EV_GROUP_EXPAND, CSG_SHORTCUTS_EVMASK_CLICK },
 	{ CSG_SHORTCUTS_NODE_EMPTY_STATE, CSG_SHORTCUTS_NODE_LISTBOX, "div", "csg-fastpick-empty", "agy-fastpick-empty flex items-center justify-center p-3", "No results found", 600.0f, 288.0f, 630.0f, 40.0f, 0, 0 },
-	{ CSG_SHORTCUTS_NODE_OVERLAY_ROOT, 0, "div", "csg-shortcuts-overlay", "agy-shortcuts-overlay", "", 0.0f, 0.0f, CSG_SHORTCUTS_VIEWPORT_W, CSG_SHORTCUTS_VIEWPORT_H, CSG_SHORTCUTS_EV_OVERLAY_CLOSE, CSG_SHORTCUTS_EVMASK_CLICK | CSG_SHORTCUTS_EVMASK_KEYDOWN },
-	{ CSG_SHORTCUTS_NODE_OVERLAY_MODAL, CSG_SHORTCUTS_NODE_OVERLAY_ROOT, "div", "csg-shortcuts-modal", "agy-shortcuts-modal surface-glass", "Keyboard Shortcuts", 562.5f, 108.0f, 704.0f, 766.0f, 0, 0 },
-	{ CSG_SHORTCUTS_NODE_OVERLAY_CLOSE, CSG_SHORTCUTS_NODE_OVERLAY_MODAL, "button", "csg-shortcuts-close", "agy-shortcut-keycap", "Esc", 1207.06f, 121.13f, 42.44f, 30.0f, CSG_SHORTCUTS_EV_OVERLAY_CLOSE, CSG_SHORTCUTS_EVMASK_CLICK }
+	{ CSG_SHORTCUTS_NODE_OVERLAY_ROOT, 0, "div", "csg-shortcuts-overlay", "agy-shortcuts-overlay", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_SHORTCUTS_NODE_OVERLAY_MODAL, CSG_SHORTCUTS_NODE_OVERLAY_ROOT, "div", "csg-shortcuts-modal", "agy-shortcuts-modal surface-glass", "Keyboard Shortcuts", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_SHORTCUTS_NODE_OVERLAY_CLOSE, CSG_SHORTCUTS_NODE_OVERLAY_MODAL, "button", "csg-shortcuts-close", "agy-shortcut-keycap", "Esc", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ 617, CSG_SHORTCUTS_NODE_BACKDROP, "div", "fast-pick-viewport", "", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ 618, 617, "div", "fastpick", "", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ 619, 618, "button", "fastpick-prefix-trigger", "", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ 620, 618, "div", "fastpick-prefix-menu", "", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ 621, 618, "input", "fastpick-input", "", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 }
 };
 
 static const csg_uikit_token_t g_shortcuts_tokens[] = {
@@ -63,7 +68,6 @@ static const csg_uikit_event_binding_t g_shortcuts_events[] = {
 	{ CSG_SHORTCUTS_EV_FILTER_TOGGLE, "click", "palette.toggleSortFilter" },
 	{ CSG_SHORTCUTS_EV_LISTBOX_ACTIVATE, "click", "palette.executeSelected" },
 	{ CSG_SHORTCUTS_EV_GROUP_EXPAND, "click", "palette.expandGroup" },
-	{ CSG_SHORTCUTS_EV_OVERLAY_CLOSE, "click", "overlay.closeShortcuts" },
 	{ 6010u, "keydown", "acceptAgentStep" },
 	{ 6011u, "keydown", "rejectAgentStep" },
 	{ 6012u, "keydown", "toggleModelSelector" },
@@ -162,9 +166,6 @@ static const csg_uikit_event_binding_t g_shortcuts_events[] = {
 	{ 6105u, "click", "submitPrompt" },
 	{ 6106u, "keydown", "proceedPlanArtifact" },
 	{ 6107u, "keydown", "electron.toggleDevTools" },
-	{ 6108u, "keydown", "electron.zoomReset" },
-	{ 6109u, "keydown", "electron.zoomIn" },
-	{ 6110u, "keydown", "electron.zoomOut" },
 	{ 6111u, "keydown", "composer.sendMessage" },
 	{ 6112u, "keydown", "composer.insertNewline" },
 	{ 6113u, "keydown", "palette.navigate" },

@@ -40,37 +40,37 @@ static void test_surface_geometry_and_tokens(void) {
 	const csg_uikit_surface_t *s = csg_uikit_accounts_surface();
 	CHECK(s != NULL);
 	CHECK(strcmp(s->name, "accounts") == 0);
-	CHECK(s->node_count == 68);
+	CHECK(s->node_count == 74);
 	CHECK(s->node_count < CSG_VDOM_MAX_NODES);
 	CHECK(s->token_count == 22);
 	CHECK(s->event_count == 28);
 
-	/* Verify exact captured rects from geometry.json & 08_settings_modal.json */
+	/* Verify exact captured rects synced with web/ui/accounts/index.html */
 	const csg_uikit_node_t *root = find_node(s, CSG_ACCT_NODE_ROOT);
 	CHECK(root && feq(root->w, 1829.0f) && feq(root->h, 983.0f));
 
 	const csg_uikit_node_t *dlg = find_node(s, CSG_ACCT_NODE_DIALOG);
-	CHECK(dlg && feq(dlg->x, 403.0f) && feq(dlg->y, 98.0f) &&
+	CHECK(dlg && feq(dlg->x, 402.5f) && feq(dlg->y, 98.5f) &&
 	      feq(dlg->w, 1024.0f) && feq(dlg->h, 786.0f));
 
 	const csg_uikit_node_t *cls = find_node(s, CSG_ACCT_NODE_BTN_CLOSE);
-	CHECK(cls && feq(cls->x, 1382.0f) && feq(cls->y, 115.0f) &&
+	CHECK(cls && feq(cls->x, 1381.5f) && feq(cls->y, 115.5f) &&
 	      feq(cls->w, 28.0f) && feq(cls->h, 28.0f));
 
 	const csg_uikit_node_t *prof = find_node(s, CSG_ACCT_NODE_PROFILE_BTN);
-	CHECK(prof && feq(prof->x, 412.0f) && feq(prof->y, 828.0f) &&
+	CHECK(prof && feq(prof->x, 411.5f) && feq(prof->y, 828.5f) &&
 	      feq(prof->w, 208.0f) && feq(prof->h, 48.0f));
 
 	const csg_uikit_node_t *pname = find_node(s, CSG_ACCT_NODE_PROFILE_NAME);
-	CHECK(pname && feq(pname->x, 456.0f) && feq(pname->y, 834.0f) &&
+	CHECK(pname && feq(pname->x, 455.5f) && feq(pname->y, 834.5f) &&
 	      feq(pname->w, 156.0f) && feq(pname->h, 20.0f));
 
 	const csg_uikit_node_t *pemail = find_node(s, CSG_ACCT_NODE_PROFILE_EMAIL);
-	CHECK(pemail && feq(pemail->x, 456.0f) && feq(pemail->y, 854.0f) &&
+	CHECK(pemail && feq(pemail->x, 455.5f) && feq(pemail->y, 854.5f) &&
 	      feq(pemail->w, 156.0f) && feq(pemail->h, 16.0f));
 
 	const csg_uikit_node_t *nav_usage = find_node(s, CSG_ACCT_NODE_NAV_USAGE);
-	CHECK(nav_usage && feq(nav_usage->x, 411.5f) && feq(nav_usage->y, 214.44f) &&
+	CHECK(nav_usage && feq(nav_usage->x, 411.5f) && feq(nav_usage->y, 220.44f) &&
 	      feq(nav_usage->w, 207.0f) && feq(nav_usage->h, 28.0f));
 
 	/* Verify sidebar footer account row (live.css:3969-4090: Darcy Reed - Ultra + chevron, 240x36) */
