@@ -60,7 +60,7 @@ int main(void) {
 	CHECK(s != NULL);
 	CHECK(strcmp(s->name, "ctx-chat") == 0);
 	CHECK(s->nodes != NULL && s->node_count > 0 && s->node_count <= CSG_VDOM_MAX_NODES);
-	CHECK(s->tokens != NULL && s->token_count == 25u);
+	CHECK(s->tokens != NULL && s->token_count == 15u);
 	CHECK(s->events != NULL && s->event_count == 97u);
 
 	/* Validate VDOM node field bounds and parent topological ordering */

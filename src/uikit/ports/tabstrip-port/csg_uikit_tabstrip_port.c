@@ -34,8 +34,7 @@ static const csg_uikit_token_t g_tabstrip_tokens[] = {
 	{ "--agy-tabstrip-border",        "rgba(255, 255, 255, 0.16)" },
 	{ "--agy-tabstrip-fg",            "var(--agy-theme-fg, #f3f4f6)" },
 	{ "--agy-tabstrip-muted",         "color-mix(in srgb, var(--agy-theme-fg, #f3f4f6) 76%, transparent)" },
-	{ "--agy-tabstrip-accent",        "var(--agy-theme-accent, #8ab4f8)" },
-	{ "--agy-tabstrip-close-hover",   "#e81123" }
+	{ "--agy-tabstrip-accent",        "var(--agy-theme-accent, #8ab4f8)" }
 };
 
 /*
@@ -159,17 +158,17 @@ static const csg_tabstrip_rect_t g_tabstrip_rects[] = {
  * Static-const UIKit node tree for the drop-in tabstrip surface.
  */
 static const csg_uikit_node_t g_tabstrip_nodes[] = {
-	{ CSG_TS_NODE_BAR,          0u,                      "div",    "agy-browser-tabstrip",        "agy-tabstrip agy-tabstrip--top", "", 0.0f,    0.0f,  1829.0f, 36.0f, 0u,                    0u },
-	{ CSG_TS_NODE_VIEWPORT,     CSG_TS_NODE_BAR,         "div",    "agy-tabstrip-viewport",       "agy-tabstrip-viewport",          "", 10.0f,   4.5f,  1700.0f, 26.0f, 0u,                    0u },
-	{ CSG_TS_NODE_SCROLL_LEFT,  CSG_TS_NODE_VIEWPORT,    "button", "agy-tabstrip-scroll-left",    "agy-tabstrip-scroll-btn agy-tabstrip-scroll-btn--left",  "", 10.0f, 6.5f, 22.0f, 22.0f, CSG_TS_EV_SCROLL_LEFT,  CSG_TS_EVMASK_CLICK },
-	{ CSG_TS_NODE_TABS_TRACK,   CSG_TS_NODE_VIEWPORT,    "div",    "agy-tabstrip-tabs",           "agy-tabstrip-tabs",              "", 10.0f,   17.5f, 0.0f,    0.0f,  0u,                    0u },
-	{ CSG_TS_NODE_SCROLL_RIGHT, CSG_TS_NODE_VIEWPORT,    "button", "agy-tabstrip-scroll-right",   "agy-tabstrip-scroll-btn agy-tabstrip-scroll-btn--right", "", 1658.0f, 6.5f, 22.0f, 22.0f, CSG_TS_EV_SCROLL_RIGHT, CSG_TS_EVMASK_CLICK },
-	{ CSG_TS_NODE_NEW_BTN,      CSG_TS_NODE_VIEWPORT,    "button", "agy-tabstrip-new-btn",        "agy-tabstrip-new",               "+", 13.0f,   4.5f,  26.0f,   26.0f, CSG_TS_EV_NEW_TAB,      CSG_TS_EVMASK_CLICK },
-	{ CSG_TS_NODE_ACTIONS,      CSG_TS_NODE_BAR,         "div",    "agy-tabstrip-actions",        "agy-tabstrip-actions",           "", 1718.0f, 5.5f,  101.0f,  24.0f, 0u,                    0u },
-	{ CSG_TS_NODE_WINCONTROLS,  CSG_TS_NODE_ACTIONS,     "div",    "agy-tabstrip-wincontrols",    "agy-tabstrip-wincontrols",       "", 1724.0f, 5.5f,  95.0f,   24.0f, 0u,                    0u },
-	{ CSG_TS_NODE_WIN_MINIMIZE, CSG_TS_NODE_WINCONTROLS, "button", "agy-tabstrip-winbtn-minimize","agy-tabstrip-winbtn agy-tabstrip-winbtn--minimize", "", 1731.0f, 5.5f, 28.0f, 24.0f, CSG_TS_EV_WIN_MINIMIZE, CSG_TS_EVMASK_CLICK },
-	{ CSG_TS_NODE_WIN_MAXIMIZE, CSG_TS_NODE_WINCONTROLS, "button", "agy-tabstrip-winbtn-maximize","agy-tabstrip-winbtn agy-tabstrip-winbtn--maximize", "", 1761.0f, 5.5f, 28.0f, 24.0f, CSG_TS_EV_WIN_MAXIMIZE, CSG_TS_EVMASK_CLICK },
-	{ CSG_TS_NODE_WIN_CLOSE,    CSG_TS_NODE_WINCONTROLS, "button", "agy-tabstrip-winbtn-close",   "agy-tabstrip-winbtn agy-tabstrip-winbtn--close",    "", 1791.0f, 5.5f, 28.0f, 24.0f, CSG_TS_EV_WIN_CLOSE,    CSG_TS_EVMASK_CLICK }
+	{ CSG_TS_NODE_BAR,          0u,                      "div",    "",                           "agy-tabstrip agy-tabstrip--top", "", 0.0f,    0.0f,  1829.0f, 36.0f, 0u,                    0u },
+	{ CSG_TS_NODE_VIEWPORT,     CSG_TS_NODE_BAR,         "div",    "",                           "agy-tabstrip-viewport",          "", 10.0f,   4.5f,  1700.0f, 26.0f, 0u,                    0u },
+	{ CSG_TS_NODE_SCROLL_LEFT,  CSG_TS_NODE_VIEWPORT,    "button", "",                           "agy-tabstrip-scroll-btn agy-tabstrip-scroll-btn--left",  "", 10.0f, 6.5f, 22.0f, 22.0f, CSG_TS_EV_SCROLL_LEFT,  CSG_TS_EVMASK_CLICK },
+	{ CSG_TS_NODE_TABS_TRACK,   CSG_TS_NODE_VIEWPORT,    "div",    "",                           "agy-tabstrip-tabs",              "", 10.0f,   17.5f, 0.0f,    0.0f,  0u,                    0u },
+	{ CSG_TS_NODE_SCROLL_RIGHT, CSG_TS_NODE_VIEWPORT,    "button", "",                           "agy-tabstrip-scroll-btn agy-tabstrip-scroll-btn--right", "", 1658.0f, 6.5f, 22.0f, 22.0f, CSG_TS_EV_SCROLL_RIGHT, CSG_TS_EVMASK_CLICK },
+	{ CSG_TS_NODE_NEW_BTN,      CSG_TS_NODE_VIEWPORT,    "button", "",                           "agy-tabstrip-new",               "+", 13.0f,   4.5f,  26.0f,   26.0f, CSG_TS_EV_NEW_TAB,      CSG_TS_EVMASK_CLICK },
+	{ CSG_TS_NODE_ACTIONS,      CSG_TS_NODE_BAR,         "div",    "",                           "agy-tabstrip-actions",           "", 1718.0f, 5.5f,  101.0f,  24.0f, 0u,                    0u },
+	{ CSG_TS_NODE_WINCONTROLS,  CSG_TS_NODE_ACTIONS,     "div",    "custom-window-controls",     "agy-tabstrip-wincontrols",       "", 9.0f,    94.0f, 87.0f,   22.0f, 0u,                    0u },
+	{ CSG_TS_NODE_WIN_MINIMIZE, CSG_TS_NODE_WINCONTROLS, "button", "window-control-minimize",    "agy-tabstrip-winbtn agy-tabstrip-winbtn--minimize", "", 9.0f,  94.0f, 29.0f, 22.0f, CSG_TS_EV_WIN_MINIMIZE, CSG_TS_EVMASK_CLICK },
+	{ CSG_TS_NODE_WIN_MAXIMIZE, CSG_TS_NODE_WINCONTROLS, "button", "window-control-maximize",    "agy-tabstrip-winbtn agy-tabstrip-winbtn--maximize", "", 38.0f, 94.0f, 29.0f, 22.0f, CSG_TS_EV_WIN_MAXIMIZE, CSG_TS_EVMASK_CLICK },
+	{ CSG_TS_NODE_WIN_CLOSE,    CSG_TS_NODE_WINCONTROLS, "button", "window-control-close",       "agy-tabstrip-winbtn agy-tabstrip-winbtn--close",    "", 67.0f, 94.0f, 29.0f, 22.0f, CSG_TS_EV_WIN_CLOSE,    CSG_TS_EVMASK_CLICK }
 };
 
 static const csg_uikit_event_binding_t g_tabstrip_events[] = {

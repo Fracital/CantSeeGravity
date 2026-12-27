@@ -36,9 +36,9 @@ static const csg_uikit_token_t k_ctx_app_tokens[] = {
 	{ "--glass-border",            "rgb(255 255 255 / 0.085)" },
 	{ "--muted",                   "rgb(255 255 255 / 0.042)" },
 	{ "--sidebar-muted",           "rgb(255 255 255 / 0.048)" },
-	{ "--focus-ring-color",        "rgb(0 0 0 / 0.10)" },
-	{ "--focus-ring-offset-color", "rgb(0 0 0 / 0.20)" },
-	{ "--font-sans",               "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif" },
+	{ "--focus-ring-color",        "rgb(255 255 255 / 0.10)" },
+	{ "--focus-ring-offset-color", "rgb(255 255 255 / 0.25)" },
+	{ "--font-sans",               "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif" },
 	{ "--font-weight-normal",      "400" },
 	{ "--font-weight-medium",      "500" },
 	{ "--font-weight-semibold",    "600" },
@@ -738,127 +738,21 @@ static const csg_ctx_app_menu_t k_ctx_app_menus[] = {
 #define CTX_CLS_HDR     "px-2 py-1 text-xs text-muted-foreground select-none"
 
 static const csg_uikit_node_t k_ctx_app_nodes[] = {
-	{ 5000u, 0u, "div", "csg-ctx-app-root", "fixed inset-0 pointer-events-none", "", 0.0f, 0.0f, 1829.0f, 983.0f, 0u, 0u },
-
-	/* app_logo_menu */
-	{ 5001u, 5000u, "div", "app-logo-menu", CTX_CLS_OVERLAY, "Application Menu", 8.0f, 70.0f, 192.0f, 122.0f, 2300u, CSG_CTX_APP_EV_OPEN },
-	{ 5002u, 5001u, "div", "logo_file", CTX_CLS_ITEM, "File", 12.0f, 74.0f, 180.0f, 27.0f, 2301u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER | CSG_CTX_APP_EV_OPEN) },
-	{ 5003u, 5001u, "div", "logo_zoom", CTX_CLS_ITEM, "Zoom", 12.0f, 102.0f, 180.0f, 27.0f, 2302u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER | CSG_CTX_APP_EV_OPEN) },
-	{ 5004u, 5001u, "div", "logo_sep_1", CTX_CLS_SEP, "", 12.0f, 132.0f, 180.0f, 1.0f, 0u, 0u },
-	{ 5005u, 5001u, "div", "logo_version", CTX_CLS_HDR, "Version 1.24.0", 12.0f, 136.0f, 180.0f, 22.0f, 0u, 0u },
-	{ 5006u, 5001u, "div", "logo_check_updates", CTX_CLS_ITEM, "Check for Updates", 12.0f, 159.0f, 180.0f, 27.0f, 2303u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-
-	/* app_logo_file_submenu */
-	{ 5007u, 5000u, "div", "app-logo-menu-file-submenu", CTX_CLS_OVERLAY, "File", 192.0f, 70.0f, 248.0f, 92.0f, 2301u, CSG_CTX_APP_EV_OPEN },
-	{ 5008u, 5007u, "div", "logo_file_new_convo", CTX_CLS_ITEM, "New Conversation", 196.0f, 74.0f, 240.0f, 27.0f, 2304u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5009u, 5007u, "div", "logo_file_create_project", CTX_CLS_ITEM, "Create Project", 196.0f, 102.0f, 240.0f, 27.0f, 2305u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5010u, 5007u, "div", "logo_file_cmd_palette", CTX_CLS_ITEM, "Open Command Palette", 196.0f, 130.0f, 240.0f, 27.0f, 2306u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-
-	/* app_logo_zoom_submenu */
-	{ 5011u, 5000u, "div", "app-logo-menu-zoom-submenu", CTX_CLS_OVERLAY, "Zoom", 192.0f, 98.0f, 188.0f, 92.0f, 2302u, CSG_CTX_APP_EV_OPEN },
-	{ 5012u, 5011u, "div", "logo_zoom_in", CTX_CLS_ITEM, "Zoom In", 196.0f, 102.0f, 180.0f, 27.0f, 2307u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5013u, 5011u, "div", "logo_zoom_out", CTX_CLS_ITEM, "Zoom Out", 196.0f, 130.0f, 180.0f, 27.0f, 2308u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5014u, 5011u, "div", "logo_zoom_reset", CTX_CLS_ITEM, "Reset Zoom", 196.0f, 158.0f, 180.0f, 27.0f, 2309u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-
-	/* title_menu_bar */
-	{ 5015u, 5000u, "div", "title-menu-bar", "flex items-center gap-0.5 pl-[11px] pr-1.5 h-full w-full", "Title Menu Bar", 0.0f, 0.0f, 300.0f, 36.0f, 2360u, CSG_CTX_APP_EV_OPEN },
-	{ 5016u, 5015u, "button", "tmb_app", CTX_CLS_ITEM, "Antigravity", 11.0f, 4.0f, 84.0f, 28.0f, 2310u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_OPEN) },
-	{ 5017u, 5015u, "button", "tmb_workspace", CTX_CLS_ITEM, "Workspace", 97.0f, 4.0f, 78.0f, 28.0f, 2311u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_OPEN) },
-	{ 5018u, 5015u, "button", "tmb_view", CTX_CLS_ITEM, "View", 177.0f, 4.0f, 48.0f, 28.0f, 2312u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_OPEN) },
-	{ 5019u, 5015u, "button", "tmb_window", CTX_CLS_ITEM, "Window", 227.0f, 4.0f, 64.0f, 28.0f, 2313u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_OPEN) },
-
-	/* app_menu_antigravity */
-	{ 5020u, 5000u, "div", "app-menu-antigravity", CTX_CLS_OVERLAY, "Antigravity", 11.0f, 32.0f, 208.0f, 150.0f, 2310u, CSG_CTX_APP_EV_OPEN },
-	{ 5021u, 5020u, "div", "ag_version", CTX_CLS_HDR, "Version 1.24.0", 11.0f, 36.0f, 200.0f, 22.0f, 0u, 0u },
-	{ 5022u, 5020u, "div", "ag_check_updates", CTX_CLS_ITEM, "Check for Updates", 11.0f, 59.0f, 200.0f, 27.0f, 2314u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5023u, 5020u, "div", "ag_restart_update", CTX_CLS_ITEM, "Restart to Update", 11.0f, 87.0f, 200.0f, 27.0f, 2315u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5024u, 5020u, "div", "ag_relaunch", CTX_CLS_ITEM, "Relaunch", 11.0f, 115.0f, 200.0f, 27.0f, 2316u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5025u, 5020u, "div", "ag_sep_1", CTX_CLS_SEP, "", 11.0f, 145.0f, 200.0f, 1.0f, 0u, 0u },
-	{ 5026u, 5020u, "div", "ag_quit", CTX_CLS_ITEM, "Quit Antigravity", 11.0f, 149.0f, 200.0f, 27.0f, 2317u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-
-	/* app_menu_workspace */
-	{ 5027u, 5000u, "div", "app-menu-workspace", CTX_CLS_OVERLAY, "Workspace", 97.0f, 32.0f, 248.0f, 150.0f, 2311u, CSG_CTX_APP_EV_OPEN },
-	{ 5028u, 5027u, "div", "ws_new_convo", CTX_CLS_ITEM, "New Conversation", 97.0f, 36.0f, 240.0f, 27.0f, 2318u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5029u, 5027u, "div", "ws_create_project", CTX_CLS_ITEM, "Create Project", 97.0f, 64.0f, 240.0f, 27.0f, 2319u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5030u, 5027u, "div", "ws_stop_ssh", CTX_CLS_ITEM, "Stop SSH Server...", 97.0f, 92.0f, 240.0f, 27.0f, 2320u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5031u, 5027u, "div", "ws_switch_local", CTX_CLS_ITEM, "Switch to This Computer", 97.0f, 120.0f, 240.0f, 27.0f, 2321u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5032u, 5027u, "div", "ws_cmd_palette", CTX_CLS_ITEM, "Command Palette", 97.0f, 148.0f, 240.0f, 27.0f, 2322u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-
-	/* app_menu_file */
-	{ 5033u, 5000u, "div", "app-menu-file", CTX_CLS_OVERLAY, "File", 11.0f, 32.0f, 228.0f, 156.0f, 2361u, CSG_CTX_APP_EV_OPEN },
-	{ 5034u, 5033u, "div", "file_new_window", CTX_CLS_ITEM, "New Window", 11.0f, 36.0f, 220.0f, 27.0f, 2323u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5035u, 5033u, "div", "file_connect_wsl", CTX_CLS_ITEM, "Connect to WSL", 11.0f, 64.0f, 220.0f, 27.0f, 2324u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER | CSG_CTX_APP_EV_OPEN) },
-	{ 5036u, 5033u, "div", "file_reopen_locally", CTX_CLS_ITEM, "Reopen Locally", 11.0f, 92.0f, 220.0f, 27.0f, 2325u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5037u, 5033u, "div", "file_sep_1", CTX_CLS_SEP, "", 11.0f, 122.0f, 220.0f, 1.0f, 0u, 0u },
-	{ 5038u, 5033u, "div", "file_close_window", CTX_CLS_ITEM, "Close Window", 11.0f, 126.0f, 220.0f, 27.0f, 2326u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5039u, 5033u, "div", "file_quit", CTX_CLS_ITEM, "Quit", 11.0f, 154.0f, 220.0f, 27.0f, 2327u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-
-	/* app_menu_edit */
-	{ 5040u, 5000u, "div", "app-menu-edit", CTX_CLS_OVERLAY, "Edit", 65.0f, 32.0f, 228.0f, 246.0f, 2362u, CSG_CTX_APP_EV_OPEN },
-	{ 5041u, 5040u, "div", "edit_undo", CTX_CLS_ITEM, "Undo", 65.0f, 36.0f, 220.0f, 27.0f, 2328u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5042u, 5040u, "div", "edit_redo", CTX_CLS_ITEM, "Redo", 65.0f, 64.0f, 220.0f, 27.0f, 2329u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5043u, 5040u, "div", "edit_sep_1", CTX_CLS_SEP, "", 65.0f, 94.0f, 220.0f, 1.0f, 0u, 0u },
-	{ 5044u, 5040u, "div", "edit_cut", CTX_CLS_ITEM, "Cut", 65.0f, 98.0f, 220.0f, 27.0f, 2330u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5045u, 5040u, "div", "edit_copy", CTX_CLS_ITEM, "Copy", 65.0f, 126.0f, 220.0f, 27.0f, 2331u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5046u, 5040u, "div", "edit_paste", CTX_CLS_ITEM, "Paste", 65.0f, 154.0f, 220.0f, 27.0f, 2332u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5047u, 5040u, "div", "edit_paste_match", CTX_CLS_ITEM, "Paste and Match Style", 65.0f, 182.0f, 220.0f, 27.0f, 2333u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5048u, 5040u, "div", "edit_delete", CTX_CLS_ITEM, "Delete", 65.0f, 210.0f, 220.0f, 27.0f, 2334u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5049u, 5040u, "div", "edit_sep_2", CTX_CLS_SEP, "", 65.0f, 240.0f, 220.0f, 1.0f, 0u, 0u },
-	{ 5050u, 5040u, "div", "edit_select_all", CTX_CLS_ITEM, "Select All", 65.0f, 244.0f, 220.0f, 27.0f, 2335u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-
-	/* app_menu_view */
-	{ 5051u, 5000u, "div", "app-menu-view", CTX_CLS_OVERLAY, "View", 177.0f, 32.0f, 238.0f, 220.0f, 2312u, CSG_CTX_APP_EV_OPEN },
-	{ 5052u, 5051u, "div", "view_reload", CTX_CLS_ITEM, "Reload", 177.0f, 36.0f, 230.0f, 27.0f, 2336u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5053u, 5051u, "div", "view_force_reload", CTX_CLS_ITEM, "Force Reload", 177.0f, 64.0f, 230.0f, 27.0f, 2337u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5054u, 5051u, "div", "view_toggle_devtools", CTX_CLS_ITEM, "Toggle Developer Tools", 177.0f, 92.0f, 230.0f, 27.0f, 2338u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5055u, 5051u, "div", "view_sep_1", CTX_CLS_SEP, "", 177.0f, 122.0f, 230.0f, 1.0f, 0u, 0u },
-	{ 5056u, 5051u, "div", "hub-reset-zoom", CTX_CLS_ITEM, "Actual Size", 177.0f, 126.0f, 230.0f, 27.0f, 2339u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5057u, 5051u, "div", "hub-zoom-in", CTX_CLS_ITEM, "Zoom In", 177.0f, 154.0f, 230.0f, 27.0f, 2340u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5058u, 5051u, "div", "hub-zoom-in-equal", "hidden", "Zoom In", 177.0f, 154.0f, 0.0f, 0.0f, 2341u, CSG_CTX_APP_EV_KEYDOWN },
-	{ 5059u, 5051u, "div", "hub-zoom-out", CTX_CLS_ITEM, "Zoom Out", 177.0f, 182.0f, 230.0f, 27.0f, 2342u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5060u, 5051u, "div", "view_sep_2", CTX_CLS_SEP, "", 177.0f, 212.0f, 230.0f, 1.0f, 0u, 0u },
-	{ 5061u, 5051u, "div", "view_toggle_fullscreen", CTX_CLS_ITEM, "Toggle Full Screen", 177.0f, 216.0f, 230.0f, 27.0f, 2343u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-
-	/* app_menu_window_help */
-	{ 5062u, 5000u, "div", "app-menu-window-help", CTX_CLS_OVERLAY, "Window", 227.0f, 32.0f, 208.0f, 156.0f, 2313u, CSG_CTX_APP_EV_OPEN },
-	{ 5063u, 5062u, "div", "win_minimize", CTX_CLS_ITEM, "Minimize", 227.0f, 36.0f, 200.0f, 27.0f, 2344u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5064u, 5062u, "div", "win_maximize", CTX_CLS_ITEM, "Maximize", 227.0f, 64.0f, 200.0f, 27.0f, 2345u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5065u, 5062u, "div", "win_close", CTX_CLS_ITEM, "Close", 227.0f, 92.0f, 200.0f, 27.0f, 2346u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5066u, 5062u, "div", "win_sep_1", CTX_CLS_SEP, "", 227.0f, 122.0f, 200.0f, 1.0f, 0u, 0u },
-	{ 5067u, 5062u, "div", "help_docs", CTX_CLS_ITEM, "Docs", 227.0f, 126.0f, 200.0f, 27.0f, 2347u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5068u, 5062u, "div", "dock_new_window", CTX_CLS_ITEM, "Dock: New Window", 227.0f, 154.0f, 200.0f, 27.0f, 2348u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-
-	/* tray_menu */
-	{ 5069u, 5000u, "div", "csg-tray-menu", CTX_CLS_OVERLAY, "System Tray", 1576.0f, 36.0f, 248.0f, 240.0f, 2363u, CSG_CTX_APP_EV_OPEN },
-	{ 5070u, 5069u, "div", "computer-stop-all", CTX_CLS_ITEM, "Stop all desktop agents", 1580.0f, 40.0f, 240.0f, 27.0f, 2349u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5071u, 5069u, "div", "tray_review_in_hub", CTX_CLS_ITEM, "Review in Hub", 1580.0f, 68.0f, 240.0f, 27.0f, 2350u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5072u, 5069u, "div", "tray_deny_stop", CTX_CLS_ITEM, "Deny & Stop", 1580.0f, 96.0f, 240.0f, 27.0f, 2351u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5073u, 5069u, "div", "tray_sep_computer", CTX_CLS_SEP, "", 1580.0f, 126.0f, 240.0f, 1.0f, 0u, 0u },
-	{ 5074u, 5069u, "div", "running-agents", CTX_CLS_HDR, "No agents running", 1580.0f, 130.0f, 240.0f, 22.0f, 0u, 0u },
-	{ 5075u, 5069u, "div", "tray_sep_1", CTX_CLS_SEP, "", 1580.0f, 155.0f, 240.0f, 1.0f, 0u, 0u },
-	{ 5076u, 5069u, "div", "tray_connect_wsl", CTX_CLS_ITEM, "Connect to WSL", 1580.0f, 159.0f, 240.0f, 27.0f, 2352u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER | CSG_CTX_APP_EV_OPEN) },
-	{ 5077u, 5069u, "div", "tray_reopen_locally", CTX_CLS_ITEM, "Reopen Locally", 1580.0f, 187.0f, 240.0f, 27.0f, 2353u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5078u, 5069u, "div", "tray_toggle_app", CTX_CLS_ITEM, "Toggle Antigravity", 1580.0f, 215.0f, 240.0f, 27.0f, 2354u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5079u, 5069u, "div", "tray_quit", CTX_CLS_ITEM, "Quit", 1580.0f, 243.0f, 240.0f, 27.0f, 2355u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-
-	/* app_menu_wsl_submenu */
-	{ 5080u, 5000u, "div", "app-menu-wsl-submenu", CTX_CLS_OVERLAY, "Connect to WSL", 231.0f, 60.0f, 188.0f, 92.0f, 2324u, CSG_CTX_APP_EV_OPEN },
-	{ 5081u, 5080u, "div", "wsl_distro_ubuntu", CTX_CLS_ITEM, "Ubuntu", 235.0f, 64.0f, 180.0f, 27.0f, 2356u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5082u, 5080u, "div", "wsl_distro_debian", CTX_CLS_ITEM, "Debian", 235.0f, 92.0f, 180.0f, 27.0f, 2357u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-	{ 5083u, 5080u, "div", "wsl_reopen_local", CTX_CLS_ITEM, "Reopen Locally", 235.0f, 120.0f, 180.0f, 27.0f, 2358u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER) },
-
-	/* header_more_menu */
-	{ 5084u, 5000u, "div", "header-more-menu", CTX_CLS_OVERLAY, "More actions", 1577.0f, 38.0f, 180.0f, 37.0f, 2364u, CSG_CTX_APP_EV_OPEN },
-	{ 5085u, 5084u, "div", "hdr_more_plugins", CTX_CLS_ITEM, "Plugins", 1582.0f, 43.0f, 170.0f, 27.0f, 2359u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_HOVER | CSG_CTX_APP_EV_OPEN) }
+	/* title_menu_bar + triggers matching mountCtxAppSurface() in ctx_app_menus.js */
+	{ 5015u, 0u,    "div",    "title-menu-bar",        "flex items-center gap-0.5 pl-[11px] pr-1.5 h-full w-full", "Title Menu Bar", 0.0f,  0.0f, 1829.0f, 84.0f, 2360u, CSG_CTX_APP_EV_OPEN },
+	{ 5016u, 5015u, "button", "tmb_app",               CTX_CLS_ITEM, "Antigravity", 0.0f,  0.0f, 78.23f, 21.0f, 2310u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_OPEN) },
+	{ 5017u, 5015u, "button", "tmb_workspace",         CTX_CLS_ITEM, "Workspace",   0.0f, 21.0f, 82.42f, 21.0f, 2311u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_OPEN) },
+	{ 5018u, 5015u, "button", "tmb_view",              CTX_CLS_ITEM, "View",        0.0f, 42.0f, 44.66f, 21.0f, 2312u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_OPEN) },
+	{ 5019u, 5015u, "button", "tmb_window",            CTX_CLS_ITEM, "Window",      0.0f, 63.0f, 63.41f, 21.0f, 2313u, (uint8_t)(CSG_CTX_APP_EV_CLICK | CSG_CTX_APP_EV_OPEN) },
+	{ 5020u, 5015u, "button", "title-menu-bar-item",   CTX_CLS_ITEM, "",            0.0f,  0.0f, 78.23f, 21.0f,    0u, 0u },
+	{ 5021u, 5015u, "button", "title-menu-bar-option", CTX_CLS_ITEM, "",            0.0f,  0.0f,  0.0f,  0.0f,    0u, 0u },
+	{ 5022u, 5015u, "button", "titlebar-more-actions", CTX_CLS_ITEM, "",            0.0f,  0.0f,  0.0f,  0.0f, 2364u, CSG_CTX_APP_EV_OPEN }
 };
 
 /* --------------------------------------------------------------------------
  * 5. Event binding table (65 bindings, 1:1 with JS dispatcher)
  * -------------------------------------------------------------------------- */
 static const csg_uikit_event_binding_t k_ctx_app_events[] = {
-	{ 2300u, "click",   "menu:open:app_logo_menu" },
-	{ 2301u, "click",   "menu:open-submenu:app_logo_file_submenu" },
-	{ 2302u, "click",   "menu:open-submenu:app_logo_zoom_submenu" },
 	{ 2303u, "click",   "updater:check-for-updates" },
 	{ 2304u, "click",   "command:openNewConversation" },
 	{ 2305u, "click",   "dialog:open-workspace" },
@@ -871,8 +765,6 @@ static const csg_uikit_event_binding_t k_ctx_app_events[] = {
 	{ 2312u, "click",   "menu:open-submenu:app_menu_view" },
 	{ 2313u, "click",   "menu:open-submenu:app_menu_window_help" },
 	{ 2314u, "click",   "updater:check-for-updates" },
-	{ 2315u, "click",   "updater:quit-and-install" },
-	{ 2316u, "click",   "app:relaunch" },
 	{ 2317u, "click",   "app:quit" },
 	{ 2318u, "click",   "command:openNewConversation" },
 	{ 2319u, "click",   "dialog:open-workspace" },
@@ -880,7 +772,6 @@ static const csg_uikit_event_binding_t k_ctx_app_events[] = {
 	{ 2321u, "click",   "command:sshRemote.switchToThisComputer" },
 	{ 2322u, "click",   "command:openCommandPaletteWithPrefix" },
 	{ 2323u, "click",   "window:new" },
-	{ 2324u, "click",   "menu:open-submenu:app_menu_wsl_submenu" },
 	{ 2325u, "click",   "wsl:relaunch-distro" },
 	{ 2326u, "click",   "window:close" },
 	{ 2327u, "click",   "app:quit" },
@@ -908,18 +799,13 @@ static const csg_uikit_event_binding_t k_ctx_app_events[] = {
 	{ 2349u, "click",   "computer:stop-all" },
 	{ 2350u, "click",   "computer:review-in-hub" },
 	{ 2351u, "click",   "computer:stop-agent" },
-	{ 2352u, "click",   "menu:open-submenu:app_menu_wsl_submenu" },
 	{ 2353u, "click",   "wsl:relaunch-distro" },
 	{ 2354u, "click",   "tray:toggle-window" },
 	{ 2355u, "click",   "app:quit" },
 	{ 2356u, "click",   "wsl:relaunch-distro" },
 	{ 2357u, "click",   "wsl:relaunch-distro" },
 	{ 2358u, "click",   "wsl:relaunch-distro" },
-	{ 2359u, "click",   "menu:open-submenu:plugins_submenu" },
 	{ 2360u, "click",   "menu:open:title_menu_bar" },
-	{ 2361u, "click",   "menu:open:app_menu_file" },
-	{ 2362u, "click",   "menu:open:app_menu_edit" },
-	{ 2363u, "click",   "menu:open:tray_menu" },
 	{ 2364u, "click",   "menu:open:header_more_menu" }
 };
 

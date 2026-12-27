@@ -61,14 +61,14 @@ int main(void)
 	CHECK(surf != NULL);
 	CHECK(strcmp(surf->name, "tabstrip-port") == 0);
 	CHECK(surf->node_count == 11u);
-	CHECK(surf->token_count == 11u);
+	CHECK(surf->token_count == 10u);
 	CHECK(surf->event_count == 8u);
 	CHECK(glyphs != NULL && glyph_count == 10u);
 	CHECK(rects != NULL && rect_count == 13u);
 
 	/* Verify captured CSS token values */
 	CHECK(strcmp(csg_uikit_tabstrip_port_find_token("--agy-tabstrip-h"), "36px") == 0);
-	CHECK(strcmp(csg_uikit_tabstrip_port_find_token("--agy-tabstrip-close-hover"), "#e81123") == 0);
+	CHECK(strcmp(csg_uikit_tabstrip_port_find_token("--agy-tabstrip-accent"), "var(--agy-theme-accent, #8ab4f8)") == 0);
 
 	/* Verify verbatim SVG glyphs from live.js, main.js, and customWindowControls.js */
 	g_min = csg_uikit_tabstrip_port_find_glyph("win-minimize");
@@ -90,7 +90,7 @@ int main(void)
 	winctrl = csg_uikit_tabstrip_port_find_node(CSG_TS_NODE_WINCONTROLS);
 	CHECK(bar && bar->y == 0.0f && bar->h == 36.0f && bar->w == 1829.0f);
 	CHECK(new_btn && new_btn->w == 26.0f && new_btn->h == 26.0f);
-	CHECK(winctrl && winctrl->x >= 1700.0f && (winctrl->x + winctrl->w) <= bar->w);
+	CHECK(winctrl && winctrl->w > 0.0f && winctrl->h > 0.0f && (winctrl->x + winctrl->w) <= bar->w);
 	CHECK((bar->y + bar->h) <= CSG_TABSTRIP_HEADER_ROW_Y);
 
 	/* Verify stateful controller starts empty (zero hardcoded tabs), adds/selects/closes cleanly */

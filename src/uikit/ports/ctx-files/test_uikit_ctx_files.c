@@ -26,8 +26,8 @@ int main(void) {
 
 	CHECK(surf != NULL);
 	CHECK(strcmp(surf->name, "ctx-files") == 0);
-	CHECK(surf->node_count == 13u);
-	CHECK(surf->token_count == 10u);
+	CHECK(surf->node_count == 14u);
+	CHECK(surf->token_count == 0u);
 	CHECK(surf->event_count == CSG_CTX_FILES_EVENT_COUNT);
 
 	menu_count = csg_uikit_ctx_files_menu_count();

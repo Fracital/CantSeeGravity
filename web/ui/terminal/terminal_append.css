@@ -410,3 +410,72 @@
   background: color-mix(in srgb, var(--foreground) 10%, transparent);
   color: var(--foreground);
 }
+
+/* Dark scrollbars for docked terminal viewport, output card, and task sidebar */
+html,
+body,
+main,
+.xterm .xterm-viewport,
+#terminal-output-card-pre,
+#terminals-and-tasks-sidebar,
+[data-csg-role="sidebar-list"] {
+  color-scheme: dark;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  scrollbar-width: thin;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+main::-webkit-scrollbar,
+.xterm .xterm-viewport::-webkit-scrollbar,
+#terminal-output-card-pre::-webkit-scrollbar,
+#terminals-and-tasks-sidebar::-webkit-scrollbar,
+[data-csg-role="sidebar-list"]::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track,
+main::-webkit-scrollbar-track,
+.xterm .xterm-viewport::-webkit-scrollbar-track,
+#terminal-output-card-pre::-webkit-scrollbar-track,
+#terminals-and-tasks-sidebar::-webkit-scrollbar-track,
+[data-csg-role="sidebar-list"]::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb,
+main::-webkit-scrollbar-thumb,
+.xterm .xterm-viewport::-webkit-scrollbar-thumb,
+#terminal-output-card-pre::-webkit-scrollbar-thumb,
+#terminals-and-tasks-sidebar::-webkit-scrollbar-thumb,
+[data-csg-role="sidebar-list"]::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover,
+main::-webkit-scrollbar-thumb:hover,
+.xterm .xterm-viewport::-webkit-scrollbar-thumb:hover,
+#terminal-output-card-pre::-webkit-scrollbar-thumb:hover,
+#terminals-and-tasks-sidebar::-webkit-scrollbar-thumb:hover,
+[data-csg-role="sidebar-list"]::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.32);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+html::-webkit-scrollbar-corner,
+body::-webkit-scrollbar-corner,
+main::-webkit-scrollbar-corner,
+.xterm .xterm-viewport::-webkit-scrollbar-corner,
+#terminal-output-card-pre::-webkit-scrollbar-corner,
+#terminals-and-tasks-sidebar::-webkit-scrollbar-corner,
+[data-csg-role="sidebar-list"]::-webkit-scrollbar-corner {
+  background: transparent;
+}

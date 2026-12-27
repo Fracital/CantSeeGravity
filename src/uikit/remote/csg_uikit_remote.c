@@ -4,29 +4,59 @@
 
 static const csg_uikit_node_t k_remote_nodes[] = {
 	{
-		CSG_REMOTE_UIKIT_NODE_DIALOG, 0, "section", "csg-remote-hub-dialog",
-		"agy-overlay csg-modal", "Remote Hosts & holyWisp Environment",
-		609.5f, 266.5f, 610.0f, 450.0f, 0, 0
+		CSG_REMOTE_UIKIT_NODE_BACKDROP, 0, "div", "modal-backdrop",
+		"fixed inset-0 animate-backdropFadeIn bg-black/25 z-[5000]", NULL,
+		0.0f, 19.91f, 1829.0f, 0.0f, 0, 0
 	},
 	{
-		CSG_REMOTE_UIKIT_NODE_TESTID, CSG_REMOTE_UIKIT_NODE_DIALOG, "section", "remote-devbox-hub",
-		"agy-overlay csg-modal", "Remote Hosts & holyWisp Environment",
-		609.5f, 266.5f, 610.0f, 450.0f, 0, 0
+		CSG_REMOTE_UIKIT_NODE_DIALOG, CSG_REMOTE_UIKIT_NODE_BACKDROP, "div", "ssh-connect-dialog",
+		"flex flex-col gap-3", NULL,
+		0.0f, 108.81f, 1829.0f, 161.0f, 0, 0
 	},
 	{
-		CSG_REMOTE_UIKIT_NODE_TRUST_BAR, CSG_REMOTE_UIKIT_NODE_DIALOG, "div", "csg-device-trust-bar",
-		"", "Device & Trust",
-		624.5f, 632.5f, 580.0f, 69.0f, CSG_REMOTE_UIKIT_EV_TRUST_DEVICE, 1u
+		CSG_REMOTE_UIKIT_NODE_HOST_INPUT, CSG_REMOTE_UIKIT_NODE_DIALOG, "input", "ssh-connect-host-input",
+		"flex-1 min-w-0 rounded-md border border-border bg-background", NULL,
+		0.0f, 143.81f, 185.0f, 21.0f, 0, 0
 	},
 	{
-		CSG_REMOTE_UIKIT_NODE_SYNC_BAR, CSG_REMOTE_UIKIT_NODE_DIALOG, "div", "csg-sync-state-bar",
-		"", "Sync (holyWisp unified auth)",
-		624.5f, 577.5f, 580.0f, 43.0f, CSG_REMOTE_UIKIT_EV_SYNC_REFRESH, 1u
+		CSG_REMOTE_UIKIT_NODE_CONNECT_BTN, CSG_REMOTE_UIKIT_NODE_DIALOG, "button", "ssh-connect-button",
+		"agy-button agy-button-md inline-flex items-center justify-center", "Connect",
+		185.0f, 143.81f, 65.66f, 21.0f, CSG_REMOTE_UIKIT_EV_TRUST_DEVICE, 1u
 	},
 	{
-		CSG_REMOTE_UIKIT_NODE_MCP_TOOLS, CSG_REMOTE_UIKIT_NODE_DIALOG, "div", "csg-holywisp-mcp-tools",
-		"", "",
-		624.5f, 452.5f, 580.0f, 113.0f, CSG_REMOTE_UIKIT_EV_MCP_CALL, 1u
+		CSG_REMOTE_UIKIT_NODE_CONFIG_FILE, CSG_REMOTE_UIKIT_NODE_DIALOG, "div", "ssh-config-file",
+		"flex items-center gap-1 min-w-0 text-sm text-muted-foreground", NULL,
+		0.0f, 164.81f, 1829.0f, 19.0f, 0, 0
+	},
+	{
+		CSG_REMOTE_UIKIT_NODE_CONFIG_FILE_NAME, CSG_REMOTE_UIKIT_NODE_CONFIG_FILE, "span", "ssh-config-file-name",
+		"min-w-0 truncate text-foreground", "~/.ssh/config",
+		61.81f, 164.81f, 105.05f, 19.0f, 0, 0
+	},
+	{
+		CSG_REMOTE_UIKIT_NODE_HOST_GROUP_LABEL, CSG_REMOTE_UIKIT_NODE_DIALOG, "div", "ssh-connect-host-group-label",
+		"px-2 pb-1 text-sm font-medium text-muted-foreground", "Configured Hosts",
+		0.0f, 183.81f, 1829.0f, 19.0f, 0, 0
+	},
+	{
+		CSG_REMOTE_UIKIT_NODE_HOST_OPTION, CSG_REMOTE_UIKIT_NODE_DIALOG, "button", "ssh-connect-host-option",
+		"agy-button agy-button-sm inline-flex items-center font-medium", "devbox",
+		0.0f, 202.81f, 74.98f, 25.0f, CSG_REMOTE_UIKIT_EV_SYNC_REFRESH, 1u
+	},
+	{
+		CSG_REMOTE_UIKIT_NODE_SWITCHER_STATUS, CSG_REMOTE_UIKIT_NODE_DIALOG, "div", "ssh-machine-switcher-status",
+		"flex items-center gap-1.5 px-2 py-1 text-sm text-muted-foreground", NULL,
+		0.0f, 227.81f, 1829.0f, 19.0f, 0, 0
+	},
+	{
+		CSG_REMOTE_UIKIT_NODE_THIS_COMPUTER, CSG_REMOTE_UIKIT_NODE_DIALOG, "button", "ssh-machine-switcher-this-computer",
+		"agy-button agy-button-sm inline-flex items-center font-medium", "This Computer",
+		0.0f, 246.81f, 117.41f, 23.0f, CSG_REMOTE_UIKIT_EV_MCP_CALL, 1u
+	},
+	{
+		CSG_REMOTE_UIKIT_NODE_HOST_LABEL, CSG_REMOTE_UIKIT_NODE_DIALOG, "span", "ssh-host-label",
+		NULL, NULL,
+		0.0f, 0.0f, 0.0f, 0.0f, 0, 0
 	}
 };
 

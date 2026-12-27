@@ -1248,17 +1248,37 @@ body[data-agy-theme] #agent-input-box,
   justify-content: center;
   width: 28px;
   height: 28px;
-  background: var(--primary);
-  color: #ffffff;
+  background: transparent;
+  color: var(--secondary-foreground);
   border: 0;
+  border-radius: 9999px;
   padding: 6px;
   box-shadow: none !important;
-  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms ease;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms ease;
 }
 
 [data-testid="add-context-button"]:hover,
 .csg-add-context-btn:hover {
-  background: var(--accent);
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+#csg-shell-mic {
+  background: transparent;
+  color: var(--secondary-foreground);
+  border: 0;
+  border-radius: 9999px;
+  box-shadow: none !important;
+}
+
+#csg-shell-mic:hover {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+#csg-shell-mic[data-recording="true"] {
+  background: var(--secondary);
+  color: var(--agy-theme-accent, var(--primary));
 }
 
 #csg-shell-send,
@@ -1305,17 +1325,21 @@ body[data-agy-theme] #agent-input-box,
 /* Bright Christmas red send button (#1740 item 4) and muted empty state (#2376 item 3) */
 .surface-composer-card #csg-shell-send.csg-send-btn:not([data-empty="1"]),
 body[data-agy-theme] #csg-shell-send.csg-send-btn:not([data-empty="1"]),
-#csg-shell-send:not([data-empty="1"]) {
-  background: var(--primary, #e23a3a);
-  background-color: var(--primary, #e23a3a);
+#csg-shell-send:not([data-empty="1"]),
+#csg-shell-send[data-running="true"],
+#csg-shell-send.is-running {
+  background: var(--agy-theme-accent, var(--primary, #e23a3a));
+  background-color: var(--agy-theme-accent, var(--primary, #e23a3a));
   color: #ffffff;
+  opacity: 1;
+  cursor: pointer;
 }
 
-.surface-composer-card #csg-shell-send[data-empty="1"],
-body[data-agy-theme] #csg-shell-send[data-empty="1"],
-button[data-testid="send-button"][data-empty="1"],
-#csg-shell-send[data-empty="1"],
-.csg-send-btn[data-empty="1"] {
+.surface-composer-card #csg-shell-send[data-empty="1"]:not([data-running="true"]):not(.is-running),
+body[data-agy-theme] #csg-shell-send[data-empty="1"]:not([data-running="true"]):not(.is-running),
+button[data-testid="send-button"][data-empty="1"]:not([data-running="true"]):not(.is-running),
+#csg-shell-send[data-empty="1"]:not([data-running="true"]):not(.is-running),
+.csg-send-btn[data-empty="1"]:not([data-running="true"]):not(.is-running) {
   background: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 45%, var(--agy-theme-card, var(--card)));
   background-color: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 45%, var(--agy-theme-card, var(--card)));
   opacity: 0.72;

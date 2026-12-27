@@ -349,11 +349,106 @@ body:has(> #csg-automations-root.agy-shell) {
   font-size: 12px;
 }
 
+.agy-btn-sm {
+  height: 28px;
+  padding: 0 12px 0 10px;
+  font-size: 13px;
+}
+
 .agy-btn-icon {
   width: 28px;
   height: 28px;
   padding: 0;
   border-radius: 8px;
+}
+
+/* Offline Connect banner (main.js FKe) */
+.agy-oauth-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: rgb(255 255 255 / 0.03);
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.agy-oauth-callout-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: left;
+}
+
+.agy-oauth-callout-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--warning);
+  flex-shrink: 0;
+}
+
+/* Remote automation "Set up in chat" card (main.js pLe) */
+.agy-remote-chat-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgb(47 113 227 / 0.30);
+  background-color: rgb(47 113 227 / 0.05);
+}
+
+.agy-remote-chat-lead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.agy-remote-chat-icon {
+  margin-top: 2px;
+  display: flex;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background-color: rgb(47 113 227 / 0.10);
+  color: var(--primary);
+}
+
+.agy-remote-chat-copy {
+  min-width: 0;
+}
+
+.agy-remote-chat-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--foreground);
+}
+
+.agy-remote-chat-body {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
+.agy-remote-chat-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
 }
 
 /* Empty state: parity/dom/live_rip/automations.html */
@@ -1195,6 +1290,19 @@ body:has(> #csg-automations-root.agy-shell) {
   .agy-header-actions {
     flex-wrap: wrap;
     justify-content: flex-start;
+  }
+
+  .agy-oauth-callout {
+    flex-wrap: wrap;
+  }
+
+  .agy-remote-chat-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .agy-remote-chat-actions {
+    padding-left: 44px;
   }
 }
 }

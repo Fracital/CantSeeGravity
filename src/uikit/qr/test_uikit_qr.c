@@ -7,7 +7,7 @@
 
 int main(void) {
 	const csg_uikit_surface_t *s = csg_uikit_qr_surface();
-	assert(s != NULL && s->node_count == 8u && s->token_count == 6u && s->event_count == 3u);
+	assert(s != NULL && s->node_count == 20u && s->token_count == 6u && s->event_count == 3u);
 
 	static csg_vdom_t vdom;
 	csg_vdom_init(&vdom, NULL, NULL);

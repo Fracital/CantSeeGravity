@@ -876,7 +876,25 @@ function renderSsrInlineMarkdown(raw) {
       );
     }
     if (/^file:\/\//i.test(decodedHref)) {
-      return stashHtml(`<a class="csg-file-link" href="${safeHref}" data-file-uri="${safeHref}" data-file-url="${safeHref}" title="${safeHref}">${formattedLabel}</a>`);
+      const rawWithoutScheme = decodedHref.replace(/^file:\/\//i, "");
+      const hashIdx = rawWithoutScheme.indexOf("#");
+      const cleanPath = hashIdx >= 0 ? rawWithoutScheme.slice(0, hashIdx) : rawWithoutScheme;
+      const hashFrag = hashIdx >= 0 ? rawWithoutScheme.slice(hashIdx + 1) : "";
+      const lineMatch = hashFrag.match(/^L(\d+)(?:-L(\d+))?$/i);
+      const lineBadge = lineMatch
+        ? `<span class="csg-file-lines text-xs text-muted-foreground font-mono">:${lineMatch[1]}${lineMatch[2] ? "-" + lineMatch[2] : ""}</span>`
+        : "";
+      const badgeSvg = getSsrFileExtensionIconSvg(cleanPath);
+      const titleVal = escapeHtml(`${cleanPath}${lineMatch ? "#" + hashFrag : ""}`);
+      return stashHtml(
+        `<a href="${safeHref}" class="csg-file-link inline-pill select-none inline-flex items-baseline align-baseline gap-1 rounded-md px-1 py-0.5 text-link font-medium no-underline hover:bg-secondary transition-[background-color]" ` +
+        `style="text-decoration: none; color: var(--agy-theme-link, #d8716c);" ` +
+        `data-quotable-inline="true" data-file-uri="${safeHref}" data-file-url="${safeHref}" title="${titleVal}">` +
+        `<span class="inline-flex self-center shrink-0 items-center justify-center">${badgeSvg}</span>` +
+        `<bdi class="context-scope-mention break-all leading-tight text-left">${formattedLabel}</bdi>` +
+        `${lineBadge}` +
+        `</a>`
+      );
     }
     if (/^conversation:\/\//i.test(decodedHref)) {
       const convId = escapeHtml(decodedHref.replace(/^conversation:\/\//i, ""));
@@ -897,6 +915,35 @@ function renderSsrInlineMarkdown(raw) {
   /* Resolve any nested inline code placeholders inside link labels */
   out = out.replace(/\x00SLOT(\d+)\x00/g, (_, idx) => htmlSlots[Number(idx)] || "");
   return out;
+}
+
+const SSR_MD_BADGE_SVG =
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2.5" stroke="#58a6ff" stroke-width="1.7"/><path d="M5.5 15V9l2.5 3 2.5-3v6M16 9v6m0 0-2-2m2 2 2-2" stroke="#58a6ff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SSR_CODE_FILE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z"/></svg>';
+
+function makeSsrExtGlyphSvg(color, glyph) {
+  return (
+    `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0">` +
+    `<rect x="1" y="2" width="14" height="12" rx="2.5" stroke="${color}" stroke-width="1.35"/>` +
+    `<text x="8" y="10.8" text-anchor="middle" fill="${color}" font-family="ui-monospace,monospace" font-size="6.8" font-weight="700">${glyph}</text>` +
+    `</svg>`
+  );
+}
+
+function getSsrFileExtensionIconSvg(filePath) {
+  const p = String(filePath || "").toLowerCase();
+  if (/\.mdx?$/.test(p)) return SSR_MD_BADGE_SVG;
+  if (/\.(?:c|h|cc|cpp|hpp)$/.test(p)) return makeSsrExtGlyphSvg("#60a5fa", p.endsWith(".h") || p.endsWith(".hpp") ? "H" : "C");
+  if (/\.(?:mjs|cjs|js|jsx)$/.test(p)) return makeSsrExtGlyphSvg("#eab308", "JS");
+  if (/\.tsx?$/.test(p)) return makeSsrExtGlyphSvg("#3b82f6", "TS");
+  if (/\.s?css$/.test(p)) return makeSsrExtGlyphSvg("#38bdf8", "#");
+  if (/\.jsonc?$/.test(p)) return makeSsrExtGlyphSvg("#f59e0b", "{}");
+  if (/\.html?$/.test(p)) return makeSsrExtGlyphSvg("#f97316", "<>");
+  if (/\.rs$/.test(p)) return makeSsrExtGlyphSvg("#fb923c", "RS");
+  if (/\.py$/.test(p)) return makeSsrExtGlyphSvg("#60a5fa", "PY");
+  if (/\.(?:sh|bash|zsh)$/.test(p)) return makeSsrExtGlyphSvg("#4ade80", "$");
+  return SSR_CODE_FILE_SVG;
 }
 
 const SSR_COPY_SVG =
@@ -1422,14 +1469,26 @@ function renderSsrStepsChecklistHtml(steps) {
         : (status === "failed" || status === "skipped")
           ? SSR_STEP_CANCEL_SVG
           : SSR_STEP_PENDING_SVG;
+    const iconColorCls = status === "failed"
+      ? "text-error"
+      : status === "done"
+        ? "text-secondary-foreground"
+        : status === "in_progress"
+          ? "text-foreground"
+          : "text-muted-foreground";
+    const titleCls = status === "skipped"
+      ? "min-w-0 text-muted-foreground line-through opacity-70"
+      : status === "done" || status === "pending"
+        ? "min-w-0 text-muted-foreground"
+        : "min-w-0 text-foreground";
     rows.push(
-      `<li data-testid="step-plan-item" class="flex items-start gap-2 text-sm text-secondary-foreground" data-step-status="${status}">` +
-      `<span class="inline-flex shrink-0 items-center justify-center mt-0.5">${iconSvg}</span>` +
-      `<span class="min-w-0">${escapeHtml(title)}</span></li>`
+      `<li data-testid="step-plan-item" class="flex min-w-0 items-center gap-3 text-base" data-status="${status}" data-step-status="${status}">` +
+      `<span class="inline-flex shrink-0 items-center justify-center ${iconColorCls}">${iconSvg}</span>` +
+      `<span class="${titleCls}">${escapeHtml(title)}</span></li>`
     );
   }
   if (!rows.length) return "";
-  return `<ol data-testid="step-plan" class="flex flex-col gap-1.5 list-none m-0 p-2 rounded-xl border bg-muted">${rows.join("")}</ol>`;
+  return `<div data-testid="step-plan" data-csg-steps-card="1" class="rounded-xl border border-border px-3 py-2 my-1.5"><ol class="m-0 flex list-none flex-col gap-2 p-0">${rows.join("")}</ol></div>`;
 }
 
 function extractSsrDiffPayload(obj) {
@@ -1584,20 +1643,34 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConv
       continue;
     }
 
-    const hasAtts = Array.isArray(t.attachments) && t.attachments.length > 0;
+    const rawAttList = [
+      ...(Array.isArray(t.attachments) ? t.attachments : []),
+      ...(Array.isArray(t.media) ? t.media : []),
+    ];
+    const hasAtts = rawAttList.length > 0;
     if (!raw && !hasAtts) continue;
 
     if (role === "user") {
       flushAssistantActionBar();
       const userHtml = raw ? renderSsrInlineMarkdown(raw).replace(/\n/g, "<br />") : "";
+      const seenAtt = new Set();
       const attItems = hasAtts
-        ? t.attachments
+        ? rawAttList
             .map((a) => {
               if (!a) return "";
-              const rawPath = String(a.path || "").trim();
-              const rawUrl = String(a.url || a.src || "").trim();
+              let rawPath = String(a.path || "").trim();
+              let rawUrl = String(a.url || a.uri || a.src || "").trim();
+              const brainRe = /^(?:file:\/\/)?\/home\/[^/\s]+\/\.gemini\/antigravity\/brain\/(.+)$/;
+              const bm = (rawUrl || rawPath).match(brainRe);
+              if (bm) {
+                rawPath = `brain/${bm[1]}`;
+                rawUrl = `/api/attachments?path=${encodeURIComponent(rawPath)}`;
+              }
+              const dedupKey = rawPath || rawUrl;
+              if (!dedupKey || seenAtt.has(dedupKey)) return "";
+              seenAtt.add(dedupKey);
               const filename = String(a.filename || a.name || (rawPath ? rawPath.split("/").pop() : "Attachment"));
-              const mime = String(a.mime || a.mimeType || "").toLowerCase();
+              const mime = String(a.mime || a.mimeType || a.mime_type || "").toLowerCase();
               const isImg = mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif)$/i.test(filename);
               let src = rawUrl;
               if (!src && rawPath) {
@@ -1613,17 +1686,17 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConv
               const fbUrl = rawPath ? `/api/attachments?path=${encodeURIComponent(rawPath)}` : "";
               const fbAttr = fbUrl && fbUrl !== src ? ` data-att-fb-src="${escapeHtml(fbUrl)}"` : "";
               return (
-                `<span class="inline-block">` +
-                `<img class="rounded-lg object-cover max-h-32 max-w-[16rem]" src="${escapeHtml(src)}" alt="${escapeHtml(filename)}" decoding="async" ` +
+                `<button type="button" class="csg-att-thumb-btn flex shrink-0 h-16 w-16 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-gray-500/25 transition-opacity hover:opacity-80" data-no-scroll-jump="true" aria-label="Preview ${escapeHtml(filename)}">` +
+                `<img class="csg-att-thumb h-16 w-16 object-cover" src="${escapeHtml(src)}" alt="${escapeHtml(filename)}" decoding="async" ` +
                 `data-csg-att-fallback="1" data-att-label="${escapeHtml(filename)}"${fbAttr} />` +
-                `</span>`
+                `</button>`
               );
             })
             .filter(Boolean)
             .join("")
         : "";
       const attHtml = attItems
-        ? `<div class="flex flex-wrap items-center justify-end gap-1.5" data-testid="user-message-media-scroll">${attItems}</div>`
+        ? `<div class="csg-attachments-strip flex flex-wrap items-center justify-end gap-1.5" data-testid="user-message-media-scroll">${attItems}</div>`
         : "";
       const bubbleHtml = userHtml
         ? `<div class="flex items-center justify-end gap-1.5 w-full"><div class="flex flex-col items-end gap-1 min-w-0 max-w-[80%] relative"><div class="agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-full"><div class="agy-user-bubble relative flex flex-col gap-2 p-1.5 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden" data-testid="user-message-bubble"><div data-testid="user-message-content" class="relative min-w-0 p-0.5">${userHtml}</div></div></div></div></div>`
@@ -1672,7 +1745,12 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConv
   }
   const stepsHtml = renderSsrStepsChecklistHtml(activeChat?.steps);
   if (stepsHtml) out.push(stepsHtml);
-  flushAssistantActionBar();
+  const isChatRunning =
+    activeChat?.is_running === true ||
+    /^(?:running|streaming)$/i.test(String(activeChat?.status || "").trim());
+  if (!isChatRunning) {
+    flushAssistantActionBar();
+  }
   const items = out.join("");
   const cidAttrs = activeConvId
     ? ` data-conversation-id="${escapeHtml(activeConvId)}" data-cascade-id="${escapeHtml(activeConvId)}"`
@@ -1764,7 +1842,25 @@ export function injectSsrIntoShellHtml(state) {
     }
 
     const modelsList = Array.isArray(safeState.models) ? safeState.models : [];
+    const convModelHint = String(
+      safeState.active_chat?.model_label ||
+      safeState.active_chat?.model ||
+      safeState.active_chat?.active_model ||
+      safeState.active_chat?.selected_model ||
+      safeState.active_model ||
+      ""
+    ).trim();
+    const matchedConvModel = convModelHint
+      ? modelsList.find((m) => {
+          if (!m) return false;
+          const hintLow = convModelHint.toLowerCase();
+          return [m.id, m.model_id, m.name, m.label, m.display_name]
+            .some((v) => v && String(v).trim().toLowerCase() === hintLow);
+        }) || null
+      : null;
     const activeModel =
+      matchedConvModel ||
+      (convModelHint ? { label: convModelHint } : null) ||
       modelsList.find((m) => m && (m.default === true || m.selected === true || m.active === true)) ||
       modelsList.find((m) => m && /orchestrator|neon/i.test(String(m.label || m.name || m.id || ""))) ||
       modelsList[0] ||
@@ -1772,17 +1868,26 @@ export function injectSsrIntoShellHtml(state) {
     const rawModelLabel = String(
       activeModel?.label || activeModel?.display_name || activeModel?.name || "Orchestrator"
     )
-      .replace(/^(?:antigravity|gemini|claude|openai|minimax|deepseek|grok)\s+/i, "")
+      .replace(/^(?:antigravity)\s+/i, "")
       .trim();
-    const isOrchestrator = !rawModelLabel || /orchestrator/i.test(rawModelLabel);
-    const modelPrimary = escapeHtml(isOrchestrator ? "Orchestrator" : rawModelLabel);
-    const modelSub = escapeHtml(
-      isOrchestrator
-        ? String(activeModel?.sublabel || activeModel?.subtitle || "Gemini Neon Medium")
-            .replace(/^(?:antigravity)\s+/i, "")
-            .trim()
-        : ""
-    );
+    const isOrchestrator = !rawModelLabel || /^orchestrator(?:\b|\s)/i.test(rawModelLabel);
+    let primaryRaw = rawModelLabel || "Orchestrator";
+    let subRaw = String(activeModel?.sublabel || activeModel?.subtitle || "")
+      .replace(/^(?:antigravity)\s+/i, "")
+      .trim();
+    if (isOrchestrator) {
+      primaryRaw = "Orchestrator";
+      const rest = rawModelLabel.replace(/^orchestrator\s*/i, "").trim();
+      subRaw = rest || subRaw || "Gemini Neon Medium";
+    } else if (!subRaw) {
+      const mEffort = primaryRaw.match(/^(.+?)\s+(Low|Medium|High|Max|Flash|Pro)$/i);
+      if (mEffort) {
+        primaryRaw = mEffort[1].trim();
+        subRaw = mEffort[2].trim();
+      }
+    }
+    const modelPrimary = escapeHtml(primaryRaw);
+    const modelSub = escapeHtml(subRaw);
     html = html.replace(
       /(<span data-testid="model-selector-trigger-label"[^>]*>)[^<]*((?:\s*<\/span>)?\s*<span class="opacity-70">)[^<]*(<\/span>)/,
       (m, a, b, c) => a + modelPrimary + b + (modelSub ? (b.trimStart().startsWith("</") ? modelSub : ` ${modelSub}`) : "") + c
@@ -1790,7 +1895,7 @@ export function injectSsrIntoShellHtml(state) {
     const fullModelAria = modelSub ? `${modelPrimary} ${modelSub}` : modelPrimary;
     html = html.replace(
       /aria-label="Select model, current: [^"]*"/,
-      `aria-label="Select model, current: ${fullModelAria}"`
+      `aria-label="Select model, current: ${fullModelAria}" data-model-selected="true" data-model-label="${fullModelAria}"`
     );
 
     const convTitleMap = buildConvTitleMap(safeState);

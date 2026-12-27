@@ -16,7 +16,7 @@
   --warning: #f3c949;
   --link: #6a9fcb;
   --success: #7aae66;
-  --code-foreground: color-mix(in oklab, #BCBDC6 65%, #2F71E3);
+  --code-foreground: color-mix(in srgb, var(--foreground, #fbf3e4) 88%, transparent);
   --secondary: rgb(255 255 255 / 0.075);
   --secondary-foreground: #BCBDC6;
   --muted: rgb(255 255 255 / 0.042);
@@ -289,10 +289,10 @@ body {
   line-height: 20.475px;
   vertical-align: baseline;
   white-space: pre-wrap;
-  color: var(--code-foreground, color-mix(in oklab, #BCBDC6 65%, #2F71E3));
-  background-color: var(--agy-theme-code-bg, color-mix(in srgb, var(--foreground, #fbf3e4) 7%, transparent));
+  color: var(--agy-theme-code-fg, color-mix(in srgb, var(--agy-theme-fg, var(--foreground, #fbf3e4)) 88%, transparent));
+  background-color: var(--agy-theme-code-bg, color-mix(in srgb, var(--foreground, #fbf3e4) 8%, transparent));
   border: 0;
-  padding: 2px 4px;
+  padding: 1px 4px;
   border-radius: 4px;
 }
 
@@ -302,11 +302,11 @@ body {
   font-family: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 400;
   font-size: calc(12.5px * var(--app-font-scale, 1));
-  color: var(--code-foreground, color-mix(in oklab, #BCBDC6 65%, #2F71E3));
-  background-color: var(--agy-theme-code-bg, color-mix(in oklab, var(--muted) 75%, transparent));
+  color: var(--agy-theme-code-fg, color-mix(in srgb, var(--agy-theme-fg, var(--foreground, #fbf3e4)) 88%, transparent));
+  background-color: var(--agy-theme-code-bg, color-mix(in srgb, var(--foreground, #fbf3e4) 8%, transparent));
   border: 0;
   border-radius: 4px;
-  padding: 2px 4px;
+  padding: 1px 4px;
 }
 
 .csg-live-chat-thread pre,
@@ -1641,6 +1641,10 @@ svg.csg-wf-chevron.rotate-90,
   font-size: 14px;
   font-weight: 350;
   line-height: 20px;
+}
+
+[data-csg-inprogress-hidden="1"] {
+  display: none !important;
 }
 
 #csg-slot-chat [data-testid="cascade-system-message-toolbar"] > div,

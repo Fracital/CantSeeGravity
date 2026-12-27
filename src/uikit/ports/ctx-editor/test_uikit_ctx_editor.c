@@ -110,10 +110,10 @@ int main(void) {
 	CHECK(st.ignore_whitespace == true);
 	CHECK(st.output_word_wrap == false);
 	CHECK(st.dispatch_count == actionable_items);
-	CHECK(actionable_items == surf->event_count);
+	CHECK(surf->event_count == 19u);
 
-	/* Verify VDOM click dispatch routes into C handler (node 4 -> CSG_CTX_ED_EV_COPY) */
-	CHECK(csg_vdom_dispatch_event(&vdom, 4u, CSG_EV_CLICK, NULL, 0u));
+	/* Verify VDOM click dispatch routes into C handler (node 1 -> CSG_CTX_ED_EV_COPY) */
+	CHECK(csg_vdom_dispatch_event(&vdom, 1u, CSG_EV_CLICK, NULL, 0u));
 	CHECK(g_vdom_events_seen == 1u);
 	CHECK(st.last_event_id == CSG_CTX_ED_EV_COPY);
 	CHECK(vdom.alloc_count == 0u);

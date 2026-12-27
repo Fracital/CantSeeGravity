@@ -3454,8 +3454,9 @@ static void extract_user_attachments_json(const char *raw_content, char *out, si
 	size_t pos = 0u;
 	out[pos++] = '[';
 	uint32_t count = 0u;
+	char seen[8][320];
 	const char *p = raw_content;
-	while ((p = strstr(p, prefix)) != NULL && count < 8u && pos + 512u < cap) {
+	while ((p = strstr(p, prefix)) != NULL && count < 8u && pos + 384u < cap) {
 		const char *end = p + plen;
 		while (*end && !isspace((unsigned char)*end) && *end != '"' && *end != '\'' &&
 		       *end != ')' && *end != '>' && *end != ',') {
@@ -3466,6 +3467,18 @@ static void extract_user_attachments_json(const char *raw_content, char *out, si
 			char apath[320];
 			memcpy(apath, p, path_len);
 			apath[path_len] = '\0';
+			bool dup = false;
+			for (uint32_t si = 0u; si < count; si++) {
+				if (strcmp(seen[si], apath) == 0) {
+					dup = true;
+					break;
+				}
+			}
+			if (dup) {
+				p = end;
+				continue;
+			}
+			snprintf(seen[count], sizeof(seen[count]), "%s", apath);
 			/* Emit relative brain/<conv>/... token so SSR zero-leak path redaction never rewrites it to [redacted-path] */
 			char rel_att[320];
 			if (strncmp(apath, prefix, plen) == 0) {
@@ -3804,7 +3817,7 @@ static void stream_conversation_sse(
 			char text[32768];
 			char thinking[2048];
 			char tool_calls[4096];
-			char attachments[1024];
+			char attachments[4096];
 			char created_at[48];
 		} clean_turn_t;
 		typedef struct {
@@ -5600,7 +5613,7 @@ static size_t render_diff_json(const char *conv_id_in, const char *file_filter, 
 }
 
 static size_t render_conv_artifacts_json(const char *conv_id, char *out, size_t cap);
-static size_t render_overview_goals_array(char *out, size_t cap, uint32_t *out_active_count);
+static size_t render_overview_goals_array(char *out, size_t cap, uint32_t *out_total_count, uint32_t *out_active_count);
 
 static void format_niche_status_summary(
 	uint32_t running_sub,
@@ -5697,23 +5710,36 @@ static void count_swarm_members_states(
 	if (out_waiting) *out_waiting = waiting;
 }
 
-static bool detect_active_transcript_goal(const char *conv_id, char *out_text, size_t cap) {
-	if (out_text && cap > 0u) out_text[0] = '\0';
-	if (!conv_id || conv_id[0] == '\0') return false;
+static void scan_transcript_goals(
+	const char *conv_id,
+	char *out_arr,
+	size_t cap,
+	size_t *io_pos,
+	uint32_t *io_total,
+	uint32_t *io_active
+) {
+	if (!conv_id || conv_id[0] == '\0' || !out_arr || !io_pos) return;
 	char tpath[384];
 	snprintf(tpath, sizeof(tpath), "%.240s/%.80s/.system_generated/logs/transcript.jsonl",
 	         get_brain_root_dir(), conv_id);
 	struct stat tst;
-	if (stat(tpath, &tst) != 0 || tst.st_size <= 0) return false;
+	if (stat(tpath, &tst) != 0 || tst.st_size <= 0) return;
 
-	/* Fast 8-slot per-conversation (mtime, size) cache so repeated calls take <0.01ms */
+	/* Fast 8-slot per-conversation (mtime, size) incremental full-transcript cache */
+	typedef struct {
+		char text[256];
+		bool active;
+	} transcript_goal_item_t;
+
 	typedef struct {
 		char conv_id[80];
 		int64_t mtime;
 		int64_t size;
-		bool active;
-		char text[256];
+		int64_t scanned_off;
+		uint32_t count;
+		transcript_goal_item_t items[16];
 	} goal_cache_slot_t;
+
 	static goal_cache_slot_t g_goal_cache[8];
 	static size_t g_goal_next = 0u;
 
@@ -5724,99 +5750,122 @@ static bool detect_active_transcript_goal(const char *conv_id, char *out_text, s
 			break;
 		}
 	}
-	if (slot && slot->mtime == (int64_t)tst.st_mtime && slot->size == (int64_t)tst.st_size) {
-		if (slot->active && out_text && cap > 0u) {
-			snprintf(out_text, cap, "%s", slot->text);
+
+	bool cache_hit = (slot && slot->mtime == (int64_t)tst.st_mtime && slot->size == (int64_t)tst.st_size);
+	if (!cache_hit) {
+		if (!slot) {
+			slot = &g_goal_cache[g_goal_next];
+			g_goal_next = (g_goal_next + 1u) % 8u;
+			memset(slot, 0, sizeof(*slot));
+			snprintf(slot->conv_id, sizeof(slot->conv_id), "%.79s", conv_id);
 		}
-		return slot->active;
-	}
+		FILE *f = fopen(tpath, "rb");
+		if (!f) return;
+		static char io_buf[65536];
+		setvbuf(f, io_buf, _IOFBF, sizeof(io_buf));
 
-	FILE *f = fopen(tpath, "rb");
-	if (!f) return false;
-	long fsize = (long)tst.st_size;
-	/* Tail-seek last 256 KiB only so transcript scan stays <2ms and never blocks accept() */
-	static char tail_buf[262145];
-	long start_off = (fsize > 262144L) ? (fsize - 262144L) : 0L;
-	if (start_off > 0L && fseek(f, start_off, SEEK_SET) != 0) { fclose(f); return false; }
+		if (slot->scanned_off > 0 && slot->scanned_off <= (int64_t)tst.st_size) {
+			if (fseek(f, (long)slot->scanned_off, SEEK_SET) != 0) {
+				slot->count = 0u;
+				slot->scanned_off = 0;
+				rewind(f);
+			}
+		} else {
+			slot->count = 0u;
+			slot->scanned_off = 0;
+		}
 
-	size_t got = fread(tail_buf, 1u, 262144u, f);
-	fclose(f);
-	tail_buf[got] = '\0';
+		static char lbuf[16384];
+		bool in_long_line = false;
+		bool long_line_is_planner = false;
 
-	bool goal_active = false;
-	char latest_goal[256] = "";
-	/* If we already saw a genuine /goal on this conv earlier, keep it unless cleared in tail */
-	if (slot && slot->active) {
-		goal_active = true;
-		snprintf(latest_goal, sizeof(latest_goal), "%s", slot->text);
-	}
-
-	const char *p = tail_buf;
-	if (start_off > 0L) {
-		const char *nl = strchr(p, '\n');
-		if (nl) p = nl + 1;
-	}
-	while (*p) {
-		const char *nl = strchr(p, '\n');
-		size_t llen = nl ? (size_t)(nl - p) : strlen(p);
-		if (llen > 4u) {
-			static char lbuf[16384];
-			size_t cp = llen < (sizeof(lbuf) - 1u) ? llen : (sizeof(lbuf) - 1u);
-			memcpy(lbuf, p, cp);
-			lbuf[cp] = '\0';
-			if (strstr(lbuf, "\"USER_INPUT\"") != NULL && strstr(lbuf, "/goal") != NULL) {
-				char raw_c[4096] = "", clean_c[512] = "";
-				if (extract_json_str(lbuf, "content", raw_c, sizeof(raw_c))) {
-					strip_user_request_xml(raw_c, clean_c, sizeof(clean_c));
-					const char *gp = clean_c;
-					while (*gp == ' ' || *gp == '\t' || *gp == '\r' || *gp == '\n') gp++;
-					if (strncmp(gp, "/goal", 5u) == 0 &&
-					    (gp[5] == '\0' || gp[5] == ' ' || gp[5] == '\t' || gp[5] == '\n')) {
-						gp += 5;
-						while (*gp == ' ' || *gp == '\t') gp++;
-						if (*gp == '\0') {
-							goal_active = false;
-							latest_goal[0] = '\0';
-						} else {
-							size_t gl = 0u;
-							while (gp[gl] && gp[gl] != '\n' && gp[gl] != '\r' && gl + 1u < sizeof(latest_goal)) {
-								latest_goal[gl] = gp[gl];
-								gl++;
+		while (fgets(lbuf, (int)sizeof(lbuf), f) != NULL) {
+			size_t llen = strlen(lbuf);
+			if (!in_long_line) {
+				if (strstr(lbuf, "\"USER_INPUT\"") != NULL && strstr(lbuf, "/goal") != NULL) {
+					long_line_is_planner = false;
+					char raw_c[4096] = "", clean_c[512] = "";
+					if (extract_json_str(lbuf, "content", raw_c, sizeof(raw_c))) {
+						strip_user_request_xml(raw_c, clean_c, sizeof(clean_c));
+						const char *gp = clean_c;
+						while (*gp == ' ' || *gp == '\t' || *gp == '\r' || *gp == '\n') gp++;
+						if (strncmp(gp, "/goal", 5u) == 0 &&
+						    (gp[5] == '\0' || gp[5] == ' ' || gp[5] == '\t' || gp[5] == '\n' || gp[5] == '\r')) {
+							gp += 5;
+							while (*gp == ' ' || *gp == '\t') gp++;
+							for (uint32_t k = 0u; k < slot->count; k++) {
+								slot->items[k].active = false;
 							}
-							latest_goal[gl] = '\0';
-							goal_active = true;
+							if (*gp != '\0') {
+								char goal_txt[256];
+								size_t gl = 0u;
+								while (gp[gl] && gp[gl] != '\n' && gp[gl] != '\r' && gl + 1u < sizeof(goal_txt)) {
+									goal_txt[gl] = gp[gl];
+									gl++;
+								}
+								while (gl > 0u && (goal_txt[gl - 1u] == ' ' || goal_txt[gl - 1u] == '\t')) {
+									gl--;
+								}
+								goal_txt[gl] = '\0';
+								if (goal_txt[0] != '\0') {
+									if (slot->count >= 16u) {
+										memmove(&slot->items[0], &slot->items[1], 15u * sizeof(slot->items[0]));
+										slot->count = 15u;
+									}
+									snprintf(slot->items[slot->count].text, sizeof(slot->items[slot->count].text), "%s", goal_txt);
+									slot->items[slot->count].active = true;
+									slot->count++;
+								}
+							}
 						}
 					}
+				} else if (strstr(lbuf, "\"PLANNER_RESPONSE\"") != NULL) {
+					long_line_is_planner = true;
+					if (strstr(lbuf, "<!-- GOAL_COMPLETE -->") != NULL ||
+					    strstr(lbuf, "<!-- GOAL_CANCELLED -->") != NULL) {
+						for (uint32_t k = 0u; k < slot->count; k++) {
+							slot->items[k].active = false;
+						}
+					}
+				} else {
+					long_line_is_planner = false;
 				}
-			} else if (goal_active && strstr(lbuf, "\"PLANNER_RESPONSE\"") != NULL) {
-				char raw_c[8192] = "";
-				if (extract_json_str(lbuf, "content", raw_c, sizeof(raw_c)) && raw_c[0] != '\0') {
-					if (strstr(raw_c, "<!-- GOAL_COMPLETE -->") != NULL ||
-					    strstr(raw_c, "<!-- GOAL_CANCELLED -->") != NULL) {
-						goal_active = false;
-						latest_goal[0] = '\0';
+			} else if (long_line_is_planner) {
+				if (strstr(lbuf, "<!-- GOAL_COMPLETE -->") != NULL ||
+				    strstr(lbuf, "<!-- GOAL_CANCELLED -->") != NULL) {
+					for (uint32_t k = 0u; k < slot->count; k++) {
+						slot->items[k].active = false;
 					}
 				}
 			}
+			in_long_line = (llen > 0u && lbuf[llen - 1u] != '\n');
 		}
-		if (!nl) break;
-		p = nl + 1;
+		long end_off = ftell(f);
+		fclose(f);
+		slot->mtime = (int64_t)tst.st_mtime;
+		slot->size = (int64_t)tst.st_size;
+		slot->scanned_off = (end_off >= 0L) ? (int64_t)end_off : (int64_t)tst.st_size;
 	}
 
-	if (!slot) {
-		slot = &g_goal_cache[g_goal_next];
-		g_goal_next = (g_goal_next + 1u) % 8u;
-	}
-	snprintf(slot->conv_id, sizeof(slot->conv_id), "%.79s", conv_id);
-	slot->mtime = (int64_t)tst.st_mtime;
-	slot->size = (int64_t)tst.st_size;
-	slot->active = goal_active;
-	snprintf(slot->text, sizeof(slot->text), "%s", latest_goal);
+	if (!slot || slot->count == 0u) return;
 
-	if (goal_active && out_text && cap > 0u) {
-		snprintf(out_text, cap, "%s", latest_goal);
+	for (uint32_t i = 0u; i < slot->count && *io_pos + 448u < cap; i++) {
+		char egtxt[384];
+		json_escape_into(slot->items[i].text, egtxt, sizeof(egtxt));
+		/* Avoid duplicating an in-memory goal with identical text */
+		char needle[400];
+		snprintf(needle, sizeof(needle), "\"text\":\"%s\"", egtxt);
+		if (strstr(out_arr, needle) != NULL) continue;
+		bool is_act = slot->items[i].active;
+		clamp_snprintf_pos(io_pos, cap, snprintf(
+			out_arr + *io_pos, cap - *io_pos,
+			"%s{\"id\":\"goal-transcript-%u\",\"text\":\"%s\",\"goal\":\"%s\",\"active\":%s,\"done\":%s}",
+			*io_pos > 0u ? "," : "", i + 1u, egtxt, egtxt,
+			is_act ? "true" : "false", is_act ? "false" : "true"
+		));
+		if (io_total) (*io_total)++;
+		if (is_act && io_active) (*io_active)++;
 	}
-	return goal_active;
 }
 
 static size_t get_cached_diff_json(const char *conv_id, const char **out_ptr);
@@ -6023,27 +6072,18 @@ static size_t render_overview_json_ext(
 		bg_items_buf, task_total, task_running, task_total, bg_items_buf
 	));
 
-	/* Goals (in-memory /goal registry + active /goal detected from transcript.jsonl) */
+	/* Goals (in-memory /goal registry + full transcript.jsonl /goal scan) */
+	uint32_t total_goals = 0u;
 	uint32_t active_goals = 0u;
-	static char goals_arr[4096];
-	size_t g_arr_len = render_overview_goals_array(goals_arr, sizeof(goals_arr), &active_goals);
-	if (active_goals == 0u && conv_id[0]) {
-		char tr_goal[256] = "";
-		if (detect_active_transcript_goal(conv_id, tr_goal, sizeof(tr_goal)) && tr_goal[0] != '\0') {
-			char egtxt[384];
-			json_escape_into(tr_goal, egtxt, sizeof(egtxt));
-			clamp_snprintf_pos(&g_arr_len, sizeof(goals_arr), snprintf(
-				goals_arr + g_arr_len, sizeof(goals_arr) - g_arr_len,
-				"%s{\"id\":\"goal-transcript\",\"text\":\"%s\",\"goal\":\"%s\",\"active\":true,\"done\":false}",
-				g_arr_len > 0u ? "," : "", egtxt, egtxt
-			));
-			active_goals = 1u;
-		}
+	static char goals_arr[8192];
+	size_t g_arr_len = render_overview_goals_array(goals_arr, sizeof(goals_arr), &total_goals, &active_goals);
+	if (conv_id[0]) {
+		scan_transcript_goals(conv_id, goals_arr, sizeof(goals_arr), &g_arr_len, &total_goals, &active_goals);
 	}
 	clamp_snprintf_pos(&pos, cap, snprintf(
 		out + pos, cap - pos,
-		"\"active_goals_count\":%u,\"goals\":[%s],",
-		active_goals, goals_arr
+		"\"goals_count\":%u,\"active_goals_count\":%u,\"goals\":[%s],",
+		total_goals, active_goals, goals_arr
 	));
 
 	/* Artifacts */
@@ -6268,14 +6308,22 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 	return render_overview_json_ext(conv_id_in, NULL, out, cap);
 }
 
-static size_t render_overview_goals_array(char *out, size_t cap, uint32_t *out_active_count) {
+static size_t render_overview_goals_array(
+	char *out,
+	size_t cap,
+	uint32_t *out_total_count,
+	uint32_t *out_active_count
+) {
+	if (out_total_count) *out_total_count = 0u;
 	if (out_active_count) *out_active_count = 0u;
 	if (!out || cap == 0u) return 0u;
 	out[0] = '\0';
 	size_t gpos = 0u;
+	uint32_t tot = 0u;
 	uint32_t act = 0u;
 	for (size_t i = 0u; i < g_goals_len && gpos + 384u < cap; i++) {
 		bool is_act = g_goals[i].active && strcmp(g_goals[i].status, "active") == 0;
+		tot++;
 		if (is_act) act++;
 		char egid[64], egtxt[256];
 		json_escape_into(g_goals[i].id, egid, sizeof(egid));
@@ -6287,6 +6335,7 @@ static size_t render_overview_goals_array(char *out, size_t cap, uint32_t *out_a
 			is_act ? "true" : "false", is_act ? "false" : "true"
 		));
 	}
+	if (out_total_count) *out_total_count = tot;
 	if (out_active_count) *out_active_count = act;
 	return gpos;
 }
@@ -8112,7 +8161,7 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		char text[16384];
 		char thinking[1024];
 		char tool_calls[4096];
-		char attachments[1024];
+		char attachments[4096];
 		char created_at[48];
 	} snap_turn_t;
 	static snap_turn_t turns[120];
@@ -8413,11 +8462,12 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	} else {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"background_tasks\":{\"items\":[],\"total\":0,\"running\":0}"));
 	}
-	int ov_run_sub = 0, ov_wait_sub = 0, ov_act_goals = 0, ov_bg_cnt = 0, ov_art_cnt = 0;
+	int ov_run_sub = 0, ov_wait_sub = 0, ov_goals_cnt = 0, ov_act_goals = 0, ov_bg_cnt = 0, ov_art_cnt = 0;
 	char ov_status_sum[256] = "";
 	if (ov_buf) {
 		extract_json_int(ov_buf, "running_subagents_count", &ov_run_sub);
 		extract_json_int(ov_buf, "waiting_subagents_count", &ov_wait_sub);
+		extract_json_int(ov_buf, "goals_count", &ov_goals_cnt);
 		extract_json_int(ov_buf, "active_goals_count", &ov_act_goals);
 		extract_json_int(ov_buf, "background_tasks_count", &ov_bg_cnt);
 		extract_json_int(ov_buf, "artifacts_count", &ov_art_cnt);
@@ -8428,17 +8478,21 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	clamp_snprintf_pos(&pos, cap, snprintf(
 		snap_out + pos, cap - pos,
 		",\"running_subagents_count\":%d,\"waiting_subagents_count\":%d,"
-		"\"active_goals_count\":%d,\"background_tasks_count\":%d,"
+		"\"goals_count\":%d,\"active_goals_count\":%d,\"background_tasks_count\":%d,"
 		"\"artifacts_count\":%d,\"status_summary\":\"%s\"",
-		ov_run_sub, ov_wait_sub, ov_act_goals, ov_bg_cnt, ov_art_cnt, eov_sum
+		ov_run_sub, ov_wait_sub, ov_goals_cnt, ov_act_goals, ov_bg_cnt, ov_art_cnt, eov_sum
 	));
 
-	/* goals */
-	render_goals_json(sub_buf, sizeof(sub_buf));
-	if (extract_json_value_slice(sub_buf, "goals", &slice, &slen) && pos + slen + 32u < cap) {
+	/* goals (prefer overview's full transcript + registry list, fallback to registry) */
+	if (ov_buf && extract_json_value_slice(ov_buf, "goals", &slice, &slen) && pos + slen + 32u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"goals\":%.*s", (int)slen, slice));
 	} else {
-		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"goals\":[]"));
+		render_goals_json(sub_buf, sizeof(sub_buf));
+		if (extract_json_value_slice(sub_buf, "goals", &slice, &slen) && pos + slen + 32u < cap) {
+			clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"goals\":%.*s", (int)slen, slice));
+		} else {
+			clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"goals\":[]"));
+		}
 	}
 
 	/* artifacts (*.md under brain/<cid>/) */

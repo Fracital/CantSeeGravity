@@ -2248,7 +2248,7 @@ function setupShellDropdownsAndProjects() {
   }
 
   /* 3. Model selector dropdown */
-  const modelBtn = document.querySelector('button[aria-label^="Select model"]');
+  const modelBtn = document.querySelector('#csg-model-selector-trigger, [data-testid="model-selector-trigger"], button[aria-label^="Select model"]');
   if (modelBtn) {
     let models = [
       { family: "Orchestrator", variant: "Gemini Neon Medium" },
@@ -2259,20 +2259,46 @@ function setupShellDropdownsAndProjects() {
     ];
     let currentModel = "Orchestrator Gemini Neon Medium";
     const cleanModelPrefix = (s) => String(s || "").trim().replace(/^antigravity\s+/i, "");
+    const isPlaceholderModel = (txt) => {
+      const s = String(txt || "").replace(/\s+/g, " ").trim();
+      return !s || /^(?:select model|no model selected)$/i.test(s);
+    };
+    const applyModelLabelToBtn = (fullStr) => {
+      const cleaned = cleanModelPrefix(fullStr);
+      if (!cleaned || isPlaceholderModel(cleaned)) return;
+      currentModel = cleaned;
+      const parts = cleaned.split(" ");
+      const spans = modelBtn.querySelectorAll("span");
+      if (spans[0] && parts.length > 1) {
+        spans[0].textContent = parts[0];
+        if (spans[1]) spans[1].textContent = parts.slice(1).join(" ");
+      } else if (spans[0]) {
+        spans[0].textContent = cleaned;
+        if (spans[1]) spans[1].textContent = "";
+      }
+      modelBtn.setAttribute("aria-label", `Select model, current: ${cleaned}`);
+      modelBtn.setAttribute("data-model-selected", "true");
+      modelBtn.setAttribute("data-model-label", cleaned);
+    };
     try {
       const savedModel = cleanModelPrefix(window.localStorage.getItem("csg_active_model"));
       if (savedModel) {
-        currentModel = savedModel;
-        const parts = currentModel.split(" ");
-        const spans = modelBtn.querySelectorAll("span");
-        if (spans[0] && parts.length > 1) {
-          spans[0].textContent = parts[0];
-          if (spans[1]) spans[1].textContent = parts.slice(1).join(" ");
-        } else if (spans[0]) {
-          spans[0].textContent = currentModel;
-          if (spans[1]) spans[1].textContent = "";
+        applyModelLabelToBtn(savedModel);
+      } else {
+        const ssrEl = document.getElementById("__CSG_SSR_STATE__");
+        const ssrData = ssrEl ? JSON.parse(ssrEl.textContent || "{}") : null;
+        const convHint = cleanModelPrefix(
+          ssrData?.active_chat?.model_label ||
+          ssrData?.active_chat?.model ||
+          ssrData?.active_chat?.active_model ||
+          ssrData?.active_model ||
+          ""
+        );
+        if (convHint) {
+          applyModelLabelToBtn(convHint);
+        } else if (ssrData?.authenticated && isPlaceholderModel(modelBtn.textContent)) {
+          applyModelLabelToBtn(currentModel);
         }
-        modelBtn.setAttribute("aria-label", `Select model, current: ${currentModel}`);
       }
     } catch (_) {}
     const syncModelsFromList = (list) => {
@@ -2282,9 +2308,23 @@ function setupShellDropdownsAndProjects() {
         const label = m.label || m.name || m.id || "";
         const family = m.family || m.provider || (label.startsWith("Orchestrator") ? "Orchestrator" : "Model");
         const variant = m.variant || (label.startsWith(family + " ") ? label.slice(family.length + 1) : label);
-        return { family, variant, id: m.id || label };
+        return { family, variant, id: m.id || label, isDefault: Boolean(m.default || m.selected || m.active) };
       }).filter((m) => m.variant);
-      if (mapped.length) models = mapped;
+      if (mapped.length) {
+        models = mapped;
+        if (isPlaceholderModel(modelBtn.textContent)) {
+          const def =
+            mapped.find((m) => m.isDefault) ||
+            mapped.find((m) => /orchestrator|neon/i.test(`${m.family} ${m.variant}`)) ||
+            mapped[0];
+          if (def) {
+            const full = def.family && def.variant && def.family !== def.variant && def.family !== "Model"
+              ? `${def.family} ${def.variant}`
+              : (def.variant || def.family);
+            applyModelLabelToBtn(full);
+          }
+        }
+      }
     };
     if (Array.isArray(window.csgSyncedModels) && window.csgSyncedModels.length) {
       syncModelsFromList(window.csgSyncedModels);
@@ -4911,6 +4951,38 @@ function setupShellDropdownsAndProjects() {
     notifyStreamAutoscroll();
   };
 
+  const syncTrailingActionBarForRunningState = (thread, running) => {
+    if (!thread) return;
+    for (const prevHidden of thread.querySelectorAll('[data-csg-inprogress-hidden="1"]')) {
+      prevHidden.hidden = false;
+      prevHidden.removeAttribute("data-csg-inprogress-hidden");
+    }
+    if (!running) return;
+    const kids = Array.from(thread.children || []);
+    let trailingTb = null;
+    for (let i = kids.length - 1; i >= 0; i--) {
+      const k = kids[i];
+      if (!k) continue;
+      if (k.getAttribute?.("data-testid") === "user-message" || k.classList?.contains("csg-msg-user")) {
+        break;
+      }
+      if (k.getAttribute?.("data-testid") === "cascade-system-message-toolbar") {
+        trailingTb = k;
+        break;
+      }
+      const nestedTb = typeof k.querySelector === "function" ? k.querySelector('[data-testid="cascade-system-message-toolbar"]') : null;
+      if (nestedTb) {
+        trailingTb = nestedTb;
+        break;
+      }
+    }
+    if (trailingTb) {
+      const host = trailingTb.closest?.('fieldset[aria-label="Response actions"]') || trailingTb;
+      host.hidden = true;
+      host.setAttribute("data-csg-inprogress-hidden", "1");
+    }
+  };
+
   const updateChatStatusPill = (status, opts = {}) => {
     const prevCoordRunning = activeCoordRunning;
     const running =
@@ -4932,6 +5004,7 @@ function setupShellDropdownsAndProjects() {
       for (const idleEl of thread.querySelectorAll('[data-csg-idle-status="1"]')) {
         idleEl.hidden = running;
       }
+      syncTrailingActionBarForRunningState(thread, running);
     }
 
     if (!running) {
@@ -5438,7 +5511,7 @@ function setupShellDropdownsAndProjects() {
       pill.setAttribute("aria-label", "Scroll to bottom");
       pill.className = "agy-scroll-bottom agy-button agy-button-icon-md inline-flex items-center justify-center h-8 w-8 rounded-full border border-border bg-card/90 text-foreground shadow-md backdrop-blur-md hover:bg-secondary cursor-pointer transition-opacity opacity-0 pointer-events-none";
       pill.style.transform = "translate(-50%, 16px)";
-      pill.innerHTML = `<svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-200 240-440l56-56 184 183 184-183 56 56-240 240Zm0-240L240-680l56-56 184 183 184-183 56 56-240 240Z"/></svg>`;
+      pill.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z"/></svg>`;
       pill.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -6458,8 +6531,13 @@ function setupShellDropdownsAndProjects() {
   const promptEl = document.getElementById("csg-shell-prompt");
   syncSendBtnEmptyState = () => {
     if (!sendBtn || !promptEl) return;
+    const isRunningNow = sendBtn.getAttribute("data-running") === "true" || sendBtn.classList.contains("is-running");
     const hasText = String(promptEl.value ?? promptEl.textContent ?? "").trim().length > 0 || pendingAttachments.length > 0;
-    sendBtn.setAttribute("data-empty", hasText ? "0" : "1");
+    if (isRunningNow) {
+      sendBtn.removeAttribute("data-empty");
+    } else {
+      sendBtn.setAttribute("data-empty", hasText ? "0" : "1");
+    }
     sendBtn.style.removeProperty("background");
     sendBtn.style.removeProperty("background-color");
     sendBtn.style.removeProperty("color");
@@ -10701,18 +10779,33 @@ function setupWorkbenchZoom() {
         tabstrip.dataset.position = pos;
         tabstrip.classList.toggle("agy-tabstrip--top", pos === "top");
         tabstrip.classList.toggle("agy-tabstrip--bottom", pos === "bottom");
-        tabstrip.style.display = enabled ? "" : "none";
+        if (enabled) {
+          tabstrip.hidden = false;
+          tabstrip.style.removeProperty("display");
+        } else {
+          tabstrip.style.display = "none";
+        }
       }
       document.body.dataset.sidebarCollapsed = sbVis ? "false" : "true";
       try {
         window.localStorage.setItem("csg.tabstrip.visible", enabled ? "1" : "0");
         window.localStorage.setItem("csg.tabstrip.position", pos);
         window.localStorage.setItem("csg.sidebar.side", sbSide);
+        const rawSettings = window.localStorage.getItem("csg.settings.state.v1");
+        const parsedSettings = rawSettings ? JSON.parse(rawSettings) : {};
+        if (parsedSettings && typeof parsedSettings === "object") {
+          parsedSettings.showBrowserTabBar = enabled;
+          parsedSettings.browserTabs = pos;
+          parsedSettings.sidebarVisible = sbVis;
+          parsedSettings.sidebarPosition = sbSide;
+          window.localStorage.setItem("csg.settings.state.v1", JSON.stringify(parsedSettings));
+        }
       } catch (_) {}
       window.dispatchEvent(new CustomEvent("csg:appearance-layout-changed", {
         detail: {
           showBrowserTabBar: enabled,
           browserTabs: enabled ? pos : "off",
+          sidebarVisible: sbVis,
           sidebarPosition: sbSide,
         },
       }));
@@ -10720,11 +10813,11 @@ function setupWorkbenchZoom() {
     try {
       const savedVis = window.localStorage.getItem("csg.tabstrip.visible");
       const savedPos = window.localStorage.getItem("csg.tabstrip.position");
-      if (savedVis === "0" || savedPos === "bottom") {
+      if (savedVis === "0" || savedVis === "1" || savedPos === "bottom") {
         const cur = readTabStripState();
         applyTabStripState({
           ...cur,
-          tabBarEnabled: savedVis === "0" ? false : cur.tabBarEnabled,
+          tabBarEnabled: savedVis === "0" ? false : (savedVis === "1" ? true : cur.tabBarEnabled),
           tabBarPosition: savedPos === "bottom" ? "bottom" : cur.tabBarPosition,
         });
       }

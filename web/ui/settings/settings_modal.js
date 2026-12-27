@@ -582,7 +582,16 @@ export function mountSettingsModal(rootEl, opts = {}) {
     ribbon: opts.ribbon || saved.ribbon || CSG_DEFAULT_APPEARANCE.ribbon,
     pointer: opts.pointer || saved.pointer || CSG_DEFAULT_APPEARANCE.pointer,
     glass: opts.glass !== undefined ? opts.glass : (saved.glass !== undefined ? saved.glass : CSG_DEFAULT_APPEARANCE.glass),
-    showBrowserTabBar: saved.showBrowserTabBar !== undefined ? Boolean(saved.showBrowserTabBar) : true,
+    showBrowserTabBar: (() => {
+      try {
+        if (typeof window !== "undefined" && window.localStorage) {
+          const vis = window.localStorage.getItem("csg.tabstrip.visible");
+          if (vis === "0") return false;
+          if (vis === "1") return true;
+        }
+      } catch {}
+      return saved.showBrowserTabBar !== undefined ? Boolean(saved.showBrowserTabBar) : true;
+    })(),
     browserTabs: opts.browserTabs || saved.browserTabs || CSG_DEFAULT_APPEARANCE.browserTabs,
     sidebarVisible: saved.sidebarVisible !== undefined ? Boolean(saved.sidebarVisible) : true,
     sidebarPosition: opts.sidebar || saved.sidebarPosition || CSG_DEFAULT_APPEARANCE.sidebar,
@@ -835,7 +844,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         return true;
       }
       if (window.csgQrSyncModal && typeof window.csgQrSyncModal.open === "function") {
-        window.csgQrSyncModal.open({ mode });
+        window.csgQrSyncModal.open(null, mode);
         raiseAboveSettings();
         return true;
       }
@@ -860,56 +869,82 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
   async function fetchHolywispTools() {
     if (typeof fetch !== "function" || opts.disableFetch) {
-      return { ok: false, tools: [] };
+      return { ok: false, status: 0, tools: [] };
     }
-    const resp = await fetch("/api/mcp/holywisp/tools", {
-      method: "GET",
-      credentials: "same-origin",
-      headers: { Accept: "application/json" },
-    });
-    const text = await resp.text();
-    let parsed = null;
-    try { parsed = JSON.parse(text); } catch {}
-    if (!resp.ok || !parsed || !parsed.ok) {
-      return { ok: false, status: resp.status, tools: [] };
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+    try {
+      const resp = await fetch("/api/mcp/holywisp/tools", {
+        method: "GET",
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+      const text = await resp.text();
+      let parsed = null;
+      try { parsed = JSON.parse(text); } catch {}
+      if (!resp.ok || !parsed || !parsed.ok) {
+        return { ok: false, status: resp.status, tools: [] };
+      }
+      return { ok: true, status: resp.status, tools: Array.isArray(parsed.tools) ? parsed.tools : [] };
+    } catch {
+      return { ok: false, status: 0, tools: [] };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
-    return { ok: true, tools: Array.isArray(parsed.tools) ? parsed.tools : [] };
   }
 
   async function callHolywispMcp(toolName, args = {}) {
     if (typeof fetch !== "function" || opts.disableFetch) {
-      return { ok: false, error: "fetch_unavailable" };
+      return { ok: false, status: 0, error: "fetch_unavailable" };
     }
-    const resp = await fetch("/api/mcp/holywisp/call", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ name: toolName, arguments: args }),
-    });
-    const text = await resp.text();
-    let parsed = null;
-    try { parsed = JSON.parse(text); } catch {}
-    if (!resp.ok || (parsed && parsed.ok === false) || (parsed && parsed.error)) {
-      return { ok: false, status: resp.status, error: (parsed && parsed.error && (parsed.error.message || parsed.error)) || text || ("HTTP " + resp.status) };
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+    try {
+      const resp = await fetch("/api/mcp/holywisp/call", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ name: toolName, arguments: args }),
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+      const text = await resp.text();
+      let parsed = null;
+      try { parsed = JSON.parse(text); } catch {}
+      if (!resp.ok || (parsed && parsed.ok === false) || (parsed && parsed.error)) {
+        return { ok: false, status: resp.status, error: (parsed && parsed.error && (parsed.error.message || parsed.error)) || text || ("HTTP " + resp.status) };
+      }
+      let inner = parsed && parsed.result !== undefined ? parsed.result : parsed;
+      if (inner && Array.isArray(inner.content) && inner.content[0] && typeof inner.content[0].text === "string") {
+        try { inner = JSON.parse(inner.content[0].text); } catch { inner = inner.content[0].text; }
+      }
+      return { ok: true, status: resp.status, result: inner };
+    } catch {
+      return { ok: false, status: 0, error: "timeout_or_offline" };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
-    let inner = parsed && parsed.result !== undefined ? parsed.result : parsed;
-    if (inner && Array.isArray(inner.content) && inner.content[0] && typeof inner.content[0].text === "string") {
-      try { inner = JSON.parse(inner.content[0].text); } catch { inner = inner.content[0].text; }
-    }
-    return { ok: true, result: inner };
   }
 
-  async function refreshHolywispEnvs() {
-    if (opts.disableFetch || typeof fetch !== "function") return;
+  async function refreshHolywispEnvs(fromRender = false) {
+    if (opts.disableFetch || typeof fetch !== "function") {
+      state.holywispEnvsLoaded = true;
+      state.holywispEnvStatus = "No active holyWisp environments available offline.";
+      return;
+    }
     state.holywispEnvsLoaded = true;
     state.holywispEnvStatus = "Loading environments...";
-    if (state.open && state.activeTab === "environments") render();
+    if (!fromRender && state.open && state.activeTab === "environments") render();
     try {
       const toolsInfo = await fetchHolywispTools();
       if (!toolsInfo.ok) {
-        state.holywispEnvStatus = toolsInfo.status === 401
-          ? "Connect to a trusted device to manage holyWisp environments."
-          : "holyWisp MCP bridge is not connected right now.";
+        if (toolsInfo.status === 401) {
+          state.holywispEnvStatus = "Connect to a trusted device to manage holyWisp environments.";
+        } else if (toolsInfo.status === 404) {
+          state.holywispEnvStatus = "No holyWisp environments configured on this host.";
+        } else {
+          state.holywispEnvStatus = "holyWisp MCP bridge is not connected right now.";
+        }
         if (state.open && state.activeTab === "environments") render();
         return;
       }
@@ -919,10 +954,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.environments) ? raw.environments : (raw && Array.isArray(raw.envs) ? raw.envs : []));
         state.holywispEnvs = list;
         state.holywispEnvStatus = list.length ? `${list.length} environment(s) loaded` : "No active holyWisp environments";
+      } else if (res.status === 401) {
+        state.holywispEnvStatus = "Connect to a trusted device to manage holyWisp environments.";
+      } else if (res.status === 404) {
+        state.holywispEnvStatus = "No holyWisp environments configured on this host.";
       } else {
-        state.holywispEnvStatus = res.status === 401
-          ? "Connect to a trusted device to manage holyWisp environments."
-          : "No active holyWisp environments available right now.";
+        state.holywispEnvStatus = "No active holyWisp environments available right now.";
       }
     } catch {
       state.holywispEnvStatus = "Unable to reach holyWisp environments right now.";
@@ -3471,7 +3508,17 @@ export function mountSettingsModal(rootEl, opts = {}) {
       return renderBrowserSubview();
     }
     if (pane.slug === "environments") {
-      if (!state.holywispEnvsLoaded) refreshHolywispEnvs();
+      if (!state.holywispEnvsLoaded) {
+        state.holywispEnvsLoaded = true;
+        if (opts.disableFetch || typeof fetch !== "function") {
+          state.holywispEnvStatus = "No active holyWisp environments available offline.";
+        } else {
+          state.holywispEnvStatus = "No holyWisp environments configured on this host.";
+          queueMicrotask(() => {
+            refreshHolywispEnvs(true);
+          });
+        }
+      }
       return renderEnvironmentsPane(pane);
     }
     if (pane.slug === "prompts") {
@@ -3807,9 +3854,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
     });
   }
 
+  let savedSidebarScrollTop = 0;
+
   function closeModal() {
     if (!state.open) return;
     state.open = false;
+    savedSidebarScrollTop = 0;
     emit(SETTINGS_EVENT_IDS.CLOSE);
     render();
     if (lastFocusedBeforeOpen && lastFocusedBeforeOpen.isConnected && typeof lastFocusedBeforeOpen.focus === "function") {
@@ -3844,6 +3894,16 @@ export function mountSettingsModal(rootEl, opts = {}) {
       rootEl.innerHTML = "";
       return;
     }
+    const existingSplit = rootEl.querySelector("#csg-settings-split");
+    const prevSidebarScroll = rootEl.querySelector(".csg-settings-sidebar-scroll");
+    const prevSidebarScrollTop = prevSidebarScroll ? prevSidebarScroll.scrollTop : savedSidebarScrollTop;
+    if (prevSidebarScroll) savedSidebarScrollTop = prevSidebarScroll.scrollTop;
+    const prevScroller = rootEl.querySelector("#csg-settings-content");
+    const prevScrollTop = prevScroller ? prevScroller.scrollTop : 0;
+    const prevThemeGrid = rootEl.querySelector(".agy-theme-grid");
+    const prevThemeGridTop = prevThemeGrid ? prevThemeGrid.scrollTop : 0;
+    const prevBgGrid = rootEl.querySelector("[data-ap-bg-grid]");
+    const prevBgGridTop = prevBgGrid ? prevBgGrid.scrollTop : 0;
     const activePane = SETTINGS_PANES.find((p) => p.slug === state.activeTab) || SETTINGS_PANES[0];
     const splitHtml = `
       ${renderSidebar()}
@@ -3851,20 +3911,15 @@ export function mountSettingsModal(rootEl, opts = {}) {
         <div data-role="settings-content">${renderPaneContent(activePane)}</div>
       </section>
     `;
-    const existingSplit = rootEl.querySelector("#csg-settings-split");
-    const prevSidebarScroll = rootEl.querySelector(".csg-settings-sidebar-scroll");
-    const prevSidebarScrollTop = prevSidebarScroll ? prevSidebarScroll.scrollTop : 0;
-    const prevScroller = rootEl.querySelector("#csg-settings-content");
-    const prevScrollTop = prevScroller ? prevScroller.scrollTop : 0;
-    const prevThemeGrid = rootEl.querySelector(".agy-theme-grid");
-    const prevThemeGridTop = prevThemeGrid ? prevThemeGrid.scrollTop : 0;
-    const prevBgGrid = rootEl.querySelector("[data-ap-bg-grid]");
-    const prevBgGridTop = prevBgGrid ? prevBgGrid.scrollTop : 0;
     let freshlyMounted = false;
     if (existingSplit && rootEl.querySelector("#csg-settings-dialog")) {
       existingSplit.innerHTML = splitHtml;
       const nextSidebarScroll = rootEl.querySelector(".csg-settings-sidebar-scroll");
-      if (nextSidebarScroll && prevSidebarScrollTop > 0) nextSidebarScroll.scrollTop = prevSidebarScrollTop;
+      const restoreSidebarTop = prevSidebarScrollTop > 0 ? prevSidebarScrollTop : savedSidebarScrollTop;
+      if (nextSidebarScroll && restoreSidebarTop > 0) {
+        void nextSidebarScroll.offsetHeight;
+        nextSidebarScroll.scrollTop = restoreSidebarTop;
+      }
       const nextScroller = rootEl.querySelector("#csg-settings-content");
       if (nextScroller && prevScrollTop > 0) nextScroller.scrollTop = prevScrollTop;
       const nextThemeGrid = rootEl.querySelector(".agy-theme-grid");
@@ -3916,6 +3971,14 @@ export function mountSettingsModal(rootEl, opts = {}) {
   }
 
   function wireDomEvents() {
+    const sidebarScrollEl = rootEl.querySelector(".csg-settings-sidebar-scroll");
+    if (sidebarScrollEl && !sidebarScrollEl.dataset.csgScrollBound) {
+      sidebarScrollEl.dataset.csgScrollBound = "1";
+      sidebarScrollEl.addEventListener("scroll", () => {
+        savedSidebarScrollTop = sidebarScrollEl.scrollTop;
+      }, { passive: true });
+    }
+
     const closeBtn = rootEl.querySelector('[data-action="close"]');
     if (closeBtn && !closeBtn.dataset.csgBound) {
       closeBtn.dataset.csgBound = "1";
@@ -5344,7 +5407,20 @@ export function mountSettingsModal(rootEl, opts = {}) {
         if (qrModal) {
           const qrOpen = qrModal.hasAttribute("data-open") ||
             (!qrModal.hasAttribute("hidden") && qrModal.getAttribute("aria-hidden") !== "true");
-          if (qrOpen) return;
+          if (qrOpen) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (typeof window !== "undefined" && window.csgQrSyncModal && typeof window.csgQrSyncModal.close === "function") {
+              window.csgQrSyncModal.close();
+            } else {
+              qrModal.setAttribute("data-closed", "");
+              qrModal.removeAttribute("data-open");
+              qrModal.setAttribute("aria-hidden", "true");
+              qrModal.hidden = true;
+              qrModal.style.display = "none";
+            }
+            return;
+          }
         }
         const openDialogs = document.querySelectorAll('[role="dialog"]');
         for (const dlg of openDialogs) {
@@ -5444,6 +5520,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
     window.addEventListener("csg:open-settings", onOpenSettings);
     window.addEventListener("csg:accounts:open-settings", onOpenSettings);
     window.addEventListener("csg:usage-updated", onUsageUpdated);
+    window.addEventListener("csg:appearance-layout-changed", (ev) => {
+      const d = (ev && ev.detail) || {};
+      if (typeof d.showBrowserTabBar === "boolean") state.showBrowserTabBar = d.showBrowserTabBar;
+      if (d.browserTabs === "top" || d.browserTabs === "bottom") state.browserTabs = d.browserTabs;
+      if (typeof d.sidebarVisible === "boolean") state.sidebarVisible = d.sidebarVisible;
+      if (d.sidebarPosition === "left" || d.sidebarPosition === "right") state.sidebarPosition = d.sidebarPosition;
+    });
   }
 
   applyTheme(state.theme);

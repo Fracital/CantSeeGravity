@@ -3355,11 +3355,13 @@ export class CsgChatBarSwitchersController {
     if (typeof window !== "undefined") {
       window.__csgSelectedModel = norm.full;
     }
-    const triggers = document.querySelectorAll(`${this._sel("model-selector-trigger")}, button[aria-label^="Select model"]`);
+    const triggers = document.querySelectorAll(`#csg-model-selector-trigger, ${this._sel("model-selector-trigger")}, button[aria-label^="Select model"]`);
     triggers.forEach((btn) => {
       btn.dataset.selectedModel = norm.full;
+      btn.setAttribute("data-model-selected", "true");
+      btn.setAttribute("data-model-label", norm.full);
       btn.setAttribute("aria-label", `Select model, current: ${norm.full}`);
-      const leadingIcon = btn.querySelector("[data-agy-model-logo], svg");
+      const leadingIcon = btn.querySelector("[data-agy-model-logo]");
       const nextIcon = createModelFamilyBadgeSvg(norm.family, norm.full);
       if (leadingIcon && nextIcon) leadingIcon.replaceWith(nextIcon);
       const labelById = document.getElementById("model-selector-trigger-label");
@@ -3374,6 +3376,7 @@ export class CsgChatBarSwitchersController {
       } else if (primary) {
         primary.textContent = norm.label;
       }
+      this.ensureModelTriggerChevron(btn);
     });
     if (persist) {
       try {
@@ -3690,12 +3693,68 @@ export class CsgChatBarSwitchersController {
     this.activeKind = "add-context";
   }
 
-  stripModelTriggerChevron(btn) {
-    if (!btn) return;
+  ensureModelTriggerChevron(btn) {
+    if (!btn || typeof document === "undefined") return;
     const svgs = Array.from(btn.querySelectorAll("svg"));
-    if (svgs.length > 1) {
-      const last = svgs[svgs.length - 1];
-      if (!last.dataset.agyModelLogo) last.remove();
+    const hasTrailingChevron = svgs.some((s) => s.dataset.csgModelChevron === "1" || (!s.dataset.agyModelLogo && !s.classList.contains("agy-model-logo")));
+    if (hasTrailingChevron) return;
+    const NS = "http://www.w3.org/2000/svg";
+    const chev = document.createElementNS(NS, "svg");
+    chev.setAttribute("width", "14");
+    chev.setAttribute("height", "14");
+    chev.setAttribute("viewBox", "0 -960 960 960");
+    chev.setAttribute("fill", "currentColor");
+    chev.setAttribute("aria-hidden", "true");
+    chev.setAttribute("class", "shrink-0");
+    chev.dataset.csgModelChevron = "1";
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", "M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z");
+    chev.appendChild(p);
+    btn.appendChild(chev);
+  }
+
+  stripModelTriggerChevron(btn) {
+    /* Kept as a compatibility method; real Antigravity composer.html renders a trailing 14x14 chevron. */
+    this.ensureModelTriggerChevron(btn);
+  }
+
+  _hydrateActiveModelIfNeeded(convModelHint = "") {
+    if (typeof document === "undefined") return;
+    const triggers = document.querySelectorAll(`#csg-model-selector-trigger, ${this._sel("model-selector-trigger")}, button[aria-label^="Select model"]`);
+    if (!triggers.length) return;
+    const firstBtn = triggers[0];
+    const currentText = String(firstBtn.textContent || "").replace(/\s+/g, " ").trim();
+    const isPlaceholder = !currentText || /^(?:select model|no model selected)$/i.test(currentText);
+    const hint = String(convModelHint || "").trim();
+    if (!hint && !isPlaceholder) return;
+    if (hint && this.modelLocked && !isPlaceholder) return;
+
+    const known = this._collectKnownModels();
+    const ssr = this._readSsrState();
+    const ssrHint = String(
+      ssr?.active_chat?.model_label ||
+      ssr?.active_chat?.model ||
+      ssr?.active_chat?.active_model ||
+      ssr?.active_model ||
+      ""
+    ).trim();
+    const effectiveHint = hint || ssrHint;
+    let chosen = null;
+    if (effectiveHint) {
+      const low = effectiveHint.toLowerCase();
+      chosen = known.find((m) => m && (
+        String(m.id || "").toLowerCase() === low ||
+        String(m.full || "").toLowerCase() === low ||
+        String(m.label || "").toLowerCase() === low
+      )) || normalizeModelRecord(effectiveHint);
+    }
+    if (!chosen && known.length) {
+      chosen =
+        known.find((m) => m && /orchestrator|neon/i.test(String(m.full || m.label || ""))) ||
+        known[0];
+    }
+    if (chosen) {
+      this.setModel(chosen, { persist: false, notify: false });
     }
   }
 
@@ -4204,16 +4263,18 @@ export class CsgChatBarSwitchersController {
         let parsed = savedModelRaw;
         try { parsed = JSON.parse(savedModelRaw); } catch {}
         this.setModel(parsed, { persist: false, notify: false });
+      } else {
+        this._hydrateActiveModelIfNeeded();
       }
       const savedEffort = window.localStorage?.getItem(SWITCHER_EFFORT_KEY);
       if (savedEffort) this.setThinkingEffort(savedEffort, { persist: false, notify: false });
       else window.__csgThinkingEffort = this.activeEffort;
       const savedLock = window.localStorage?.getItem(SWITCHER_MODEL_LOCK_KEY);
       if (savedLock === "1") this.setModelLocked(true, { persist: false, notify: false });
-      document.querySelectorAll(`${this._sel("model-selector-trigger")}, #csg-model-btn, button[aria-label^="Select model"]`).forEach((btn) => {
-        this.stripModelTriggerChevron(btn);
+      document.querySelectorAll(`#csg-model-selector-trigger, ${this._sel("model-selector-trigger")}, #csg-model-btn, button[aria-label^="Select model"]`).forEach((btn) => {
+        this.ensureModelTriggerChevron(btn);
         if (btn.closest("#csg-composer-root")) return;
-        const leading = btn.querySelector("svg");
+        const leading = btn.querySelector("svg[data-agy-model-logo]");
         if (leading && (leading.getAttribute("data-agy-model-logo") === "gemini" || leading.classList.contains("agy-gemini-logo"))) {
           leading.replaceWith(createFourColorGeminiSparkleSvg(14));
         }
@@ -4224,10 +4285,19 @@ export class CsgChatBarSwitchersController {
       document.addEventListener("click", this._onCaptureClick, true);
       document.addEventListener("click", this._onDocOutsideClick);
       document.addEventListener("keydown", this._onDocKeydown);
-      window.addEventListener("csg:open-conversation", () => {
+      window.addEventListener("csg:open-conversation", (ev) => {
         if (this.modelLocked && this.activeModel) {
           this.setModel(this.activeModel, { persist: false, notify: false });
+        } else {
+          const hint = ev?.detail?.model_label || ev?.detail?.model || ev?.detail?.active_model || "";
+          this._hydrateActiveModelIfNeeded(hint);
         }
+      });
+      window.addEventListener("csg:models-updated", () => {
+        this._hydrateActiveModelIfNeeded();
+      });
+      window.addEventListener("csg:remote-hydrated", () => {
+        this._hydrateActiveModelIfNeeded();
       });
       window.addEventListener("csg:project-selected", (ev) => {
         const name = ev?.detail?.name;

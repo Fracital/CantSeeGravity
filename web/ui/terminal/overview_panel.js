@@ -513,11 +513,11 @@ export function renderBackgroundTaskRowHtml(task) {
 
 export function renderGoalRowHtml(goal) {
   const id = escapeHtml(goal.id || "goal");
-  const title = escapeHtml(goal.text || goal.title || goal.name || goal.summary || id);
-  const done = goal.done === true || goal.completed === true || goal.status === "done" || goal.status === "completed";
-  const active = goal.active === true || !done;
+  const title = escapeHtml(goal.text || goal.goal || goal.title || goal.name || goal.summary || id);
+  const done = goal.done === true || goal.completed === true || goal.status === "done" || goal.status === "completed" || goal.status === "cancelled" || goal.active === false;
+  const active = !done;
   return (
-    `<button type="button" data-testid="accumulated-item-all_goals" data-goal-id="${id}" title="${title}" class="${ROW_CLASS}">` +
+    `<button type="button" data-testid="accumulated-item-all_goals" data-goal-id="${id}" data-goal-active="${active ? "true" : "false"}" title="${title}" class="${ROW_CLASS}">` +
     (active ? SVG_GOAL_RING : `<span class="shrink-0 opacity-70 inline-flex items-center">${SVG_CHECK_SM}</span>`) +
     `<span class="agy-hover-label truncate flex-1 min-w-0">${title}</span>` +
     "</button>"
@@ -759,7 +759,16 @@ export function renderOverviewPanelHtml({
   const taskChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${SECTION_CHEVRON_CLASS}${tasksExpanded ? " rotate-90" : ""}"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
   const pluginsChevron = `<div class="ml-auto flex items-center justify-center shrink-0 text-muted-foreground transition-transform duration-150${pluginsOpen ? " rotate-90" : ""}" style="width: 14px; height: 14px;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="${SVG_CHEVRON_PATH}"></path></svg></div>`;
 
-  const allGoals = Array.isArray(goals) ? goals : [];
+  const isGoalActive = (g) => {
+    if (!g) return false;
+    const done = g.done === true || g.completed === true || g.status === "done" || g.status === "completed" || g.status === "cancelled" || g.active === false;
+    return !done;
+  };
+  const allGoals = (Array.isArray(goals) ? goals.filter(Boolean) : []).slice().sort((a, b) => {
+    const aa = isGoalActive(a);
+    const ba = isGoalActive(b);
+    return aa && !ba ? -1 : (!aa && ba ? 1 : 0);
+  });
   const goalsCount = Math.max(typeof goalsTotal === "number" ? goalsTotal : 0, allGoals.length);
   const visibleGoals = showAllGoals ? allGoals : allGoals.slice(0, 5);
   const goalsChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${SECTION_CHEVRON_CLASS}${goalsExpanded ? " rotate-90" : ""}"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
@@ -769,7 +778,7 @@ export function renderOverviewPanelHtml({
   const goalsSection = sec.goals && (allGoals.length > 0 || goalsCount > 0)
     ? '<div class="p-1" data-overview-goals-section="true">' +
       `<button type="button" data-overview-goals-toggle="true" aria-expanded="${goalsExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Goals</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-goals-count>${goalsCount}</span>${goalsChevron}</button>` +
-      renderCollapsibleWrap("goals", goalsExpanded, `<div class="flex flex-col gap-px" data-overview-goals-list="true">${visibleGoals.map(renderGoalRowHtml).join("")}</div>${seeAllGoalsBtn}`) +
+      renderCollapsibleWrap("goals", goalsExpanded, `<div data-testid="overview-goals-body"><div class="flex flex-col gap-px" data-overview-goals-list="true">${visibleGoals.map(renderGoalRowHtml).join("")}</div>${seeAllGoalsBtn}</div>`) +
       "</div>"
     : "";
 

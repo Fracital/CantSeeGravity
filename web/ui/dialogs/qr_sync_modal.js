@@ -274,16 +274,21 @@ export class QrSyncModalController {
     const positioner = root.querySelector("#qr-sync-positioner");
     const dialog = root.querySelector("#qr-sync-frame");
     root.hidden = false;
+    root.style.display = "";
     root.removeAttribute("data-closed");
     root.setAttribute("data-open", "");
     root.setAttribute("aria-hidden", "false");
-    for (const el of [backdrop, dialog]) {
+    for (const el of [backdrop, positioner, dialog]) {
       if (!el) continue;
       el.hidden = false;
+      el.style.display = "";
       el.removeAttribute("data-closed");
       el.setAttribute("data-open", "");
     }
 
+    if (typeof window !== "undefined") {
+      window.addEventListener("keydown", this._onKeyDown, true);
+    }
     document.addEventListener("keydown", this._onKeyDown, true);
     backdrop?.addEventListener("click", this._onBackdropClick);
     positioner?.addEventListener("click", this._onPositionerClick);
@@ -314,18 +319,23 @@ export class QrSyncModalController {
       const backdrop = root.querySelector("#qr-sync-backdrop");
       const positioner = root.querySelector("#qr-sync-positioner");
       const dialog = root.querySelector("#qr-sync-frame");
-      for (const el of [backdrop, dialog]) {
+      for (const el of [backdrop, positioner, dialog]) {
         if (!el) continue;
         el.setAttribute("data-closed", "");
         el.removeAttribute("data-open");
         el.hidden = true;
+        el.style.display = "none";
       }
       root.setAttribute("data-closed", "");
       root.removeAttribute("data-open");
       root.setAttribute("aria-hidden", "true");
       root.hidden = true;
+      root.style.display = "none";
       backdrop?.removeEventListener("click", this._onBackdropClick);
       positioner?.removeEventListener("click", this._onPositionerClick);
+    }
+    if (typeof window !== "undefined") {
+      window.removeEventListener("keydown", this._onKeyDown, true);
     }
     if (typeof document !== "undefined") {
       document.removeEventListener("keydown", this._onKeyDown, true);
@@ -807,6 +817,9 @@ export class QrSyncModalController {
     if (ev.key === "Escape") {
       ev.preventDefault();
       ev.stopPropagation();
+      if (typeof ev.stopImmediatePropagation === "function") {
+        ev.stopImmediatePropagation();
+      }
       this.close();
       return;
     }

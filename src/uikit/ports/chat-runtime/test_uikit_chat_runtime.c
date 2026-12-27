@@ -29,18 +29,18 @@ int main(void) {
 	CHECK(surf != NULL);
 	CHECK(strcmp(surf->name, "chat-runtime") == 0);
 	CHECK(surf->node_count == 36u);
-	CHECK(surf->token_count == 16u);
+	CHECK(surf->token_count == 14u);
 	CHECK(surf->event_count == 26u);
 
-	/* Verify exact captured geometry rects from parity/dom/geometry.json */
+	/* Verify geometry rects matching web/ui/ports/chat-runtime/index.html */
 	const csg_uikit_node_t *root = csg_uikit_chat_runtime_find_node(CSG_CR_NODE_ROOT);
 	const csg_uikit_node_t *scroller = csg_uikit_chat_runtime_find_node(CSG_CR_NODE_SCROLLER);
 	const csg_uikit_node_t *comp = csg_uikit_chat_runtime_find_node(CSG_CR_NODE_COMPOSER_ROOT);
 	const csg_uikit_node_t *send_btn = csg_uikit_chat_runtime_find_node(CSG_CR_NODE_SEND_BTN);
-	CHECK(root && root->x == 257.0f && root->y == 40.0f && root->w == 1564.0f && root->h == 935.0f);
-	CHECK(scroller && scroller->h == 793.0f);
-	CHECK(comp && comp->x == 655.0f && comp->y == 833.0f && comp->w == 768.0f && comp->h == 118.0f);
-	CHECK(send_btn && send_btn->x == 1388.0f && send_btn->y == 916.0f && send_btn->w == 28.0f);
+	CHECK(root && root->x == 0.0f && root->y == 0.0f && root->w == 1829.0f && root->h == 983.0f);
+	CHECK(scroller && scroller->h == 835.0f);
+	CHECK(comp && comp->x == 530.5f && comp->y == 835.0f && comp->w == 768.0f && comp->h == 108.0f);
+	CHECK(send_btn && send_btn->x == 1127.8f && send_btn->y == 923.0f && send_btn->w == 35.27f);
 
 	/* Verify tokens */
 	CHECK(strcmp(csg_uikit_chat_runtime_find_token("--max-conversation-width"), "48rem") == 0);

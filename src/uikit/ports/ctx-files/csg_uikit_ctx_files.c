@@ -252,24 +252,14 @@ static const csg_uikit_node_t k_surface_nodes[] = {
 	{ 15009u, 15000u, "div", "csg-ctx-customize-sidebar",    "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md p-1", "Customize Sidebar",     224.0f, 195.0f, 240.0f, 157.0f, 2685u, (uint8_t)(1u << CSG_EV_CLICK) },
 	{ 15010u, 15000u, "div", "csg-ctx-sidebar-plugin-row",   "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md p-1", "Plugin Actions",        220.0f, 160.0f, 180.0f,  94.0f, 2690u, (uint8_t)(1u << CSG_EV_CLICK) },
 	{ 15011u, 15000u, "div", "csg-ctx-sidebar-agent-row",    "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md p-1", "Agent Actions",         220.0f, 120.0f, 180.0f,  94.0f, 2693u, (uint8_t)(1u << CSG_EV_CLICK) },
-	{ 15012u, 15000u, "div", "csg-ctx-electron-window-menu", "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md p-1", "Application Menu",        8.0f,  70.0f, 200.0f, 124.0f, 2696u, (uint8_t)(1u << CSG_EV_CLICK) }
+	{ 15012u, 15000u, "div", "csg-ctx-electron-window-menu", "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md p-1", "Application Menu",        8.0f,  70.0f, 200.0f, 124.0f, 2696u, (uint8_t)(1u << CSG_EV_CLICK) },
+	{ 15013u, 15000u, "div", "context-menu-submenu-popup",   "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md p-1", "",                        0.0f,   0.0f,   0.0f,   0.0f,    0u, 0u }
 };
 
 /* -------------------------------------------------------------------------
- * Design Tokens (matching parity/css/stylesheets/live.css overlay surface)
+ * Design Tokens: ctx_files.css inherits upstream Antigravity theme tokens
+ * directly from compiled_tailwind.css and live.css without custom overrides.
  * ------------------------------------------------------------------------- */
-static const csg_uikit_token_t k_surface_tokens[] = {
-	{ "--ctx-overlay-bg",          "var(--card, #11261e)" },
-	{ "--ctx-overlay-border",      "var(--border, #264036)" },
-	{ "--ctx-overlay-fg",          "var(--foreground, #eef4f1)" },
-	{ "--ctx-overlay-fg-muted",    "var(--muted-foreground, #9ab0a7)" },
-	{ "--ctx-overlay-hover-bg",    "var(--secondary, #1b362b)" },
-	{ "--ctx-overlay-destructive", "var(--destructive, #e23a3a)" },
-	{ "--ctx-overlay-radius",      "12px" },
-	{ "--ctx-overlay-item-radius", "7px" },
-	{ "--ctx-overlay-min-width",   "160px" },
-	{ "--ctx-overlay-z-index",     "2147482000" }
-};
 
 /* -------------------------------------------------------------------------
  * Canonical Event Bindings (2600..2699, 100 entries, zero gaps)
@@ -381,8 +371,8 @@ static const csg_uikit_surface_t k_surface = {
 	"ctx-files",
 	k_surface_nodes,
 	sizeof(k_surface_nodes) / sizeof(k_surface_nodes[0]),
-	k_surface_tokens,
-	sizeof(k_surface_tokens) / sizeof(k_surface_tokens[0]),
+	NULL,
+	0u,
 	k_surface_events,
 	sizeof(k_surface_events) / sizeof(k_surface_events[0])
 };

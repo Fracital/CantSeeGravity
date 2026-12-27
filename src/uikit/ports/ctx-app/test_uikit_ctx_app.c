@@ -49,10 +49,10 @@ int main(void) {
 	CHECK(fabsf(desc->viewport_w - 1829.0f) < 0.01f);
 	CHECK(fabsf(desc->viewport_h - 983.0f) < 0.01f);
 	CHECK(desc->menu_count == 13u);
-	CHECK(surf->node_count == 86u);
+	CHECK(surf->node_count == 8u);
 	CHECK(surf->node_count <= CSG_VDOM_MAX_NODES);
 	CHECK(surf->token_count == 18u);
-	CHECK(surf->event_count == 65u);
+	CHECK(surf->event_count == 54u);
 	for (size_t e = 0; e < surf->event_count; ++e) {
 		CHECK(surf->events[e].event_id >= CSG_CTX_APP_EVENT_MIN);
 		CHECK(surf->events[e].event_id <= CSG_CTX_APP_EVENT_MAX);
@@ -116,8 +116,8 @@ int main(void) {
 	CHECK(csg_vdom_front(&vdom)->count == (uint16_t)surf->node_count);
 	CHECK(vdom.alloc_count == 0u);
 
-	/* Dispatch click event on logo_check_updates (node 5006) through VDOM */
-	CHECK(csg_vdom_dispatch_event(&vdom, 5006u, CSG_EV_CLICK, "", 0u));
+	/* Dispatch click event on tmb_app (node 5016) through VDOM */
+	CHECK(csg_vdom_dispatch_event(&vdom, 5016u, CSG_EV_CLICK, "", 0u));
 	CHECK(g_vdom_events == 1u);
 
 	/* 100 idle ticks must emit 0 patch bytes and 0 allocs */

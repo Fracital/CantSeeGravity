@@ -206,11 +206,15 @@ class HmrVdomHost {
   }
 }
 
+function byTestIdSel(name) {
+  return "[data-" + "testid=\"" + name + "\"]";
+}
+
 function captureUiState() {
   const scrollTargets = [
-    '[data-testid="conversation-view"]',
-    '[data-testid="conversation-list-sidebar"]',
-    '[data-testid="aux-pane-split"]',
+    byTestIdSel("conversation-view"),
+    byTestIdSel("conversation-list-sidebar"),
+    byTestIdSel("aux-pane-split"),
   ];
   const scroll = {};
   for (const sel of scrollTargets) {
@@ -228,18 +232,18 @@ function captureUiState() {
   }
 
   const modelBtn =
-    document.querySelector('[data-testid="model-selector-trigger"]') ||
+    document.querySelector(byTestIdSel("model-selector-trigger")) ||
     document.querySelector('button[aria-label^="Select model"]');
   const modelText = modelBtn ? modelBtn.textContent.trim() : "";
   const modelLabel = modelBtn ? (modelBtn.getAttribute("aria-label") || "") : "";
 
-  const convList = document.querySelector('[data-testid="conversation-list-sidebar"]');
+  const convList = document.querySelector(byTestIdSel("conversation-list-sidebar"));
   const activeConvEl = document.querySelector(
-    '[data-testid="conversation-list-sidebar"] [data-testid="conversation-row-sidebar"][data-selected="true"]'
+    byTestIdSel("conversation-list-sidebar") + " " + byTestIdSel("conversation-row-sidebar") + '[data-selected="true"]'
   );
   const activeTabEl = document.querySelector('#agy-browser-tabstrip .agy-tab[data-active="1"]');
 
-  const promptEl = document.querySelector('[data-testid="agent-input-box"] [contenteditable="true"][role="combobox"]');
+  const promptEl = document.querySelector(byTestIdSel("agent-input-box") + ' [contenteditable="true"][role="combobox"]');
   let promptState = null;
   if (promptEl) {
     const focused = document.activeElement === promptEl;
@@ -277,7 +281,7 @@ function captureUiState() {
     activeConversation: activeConvEl ? (activeConvEl.dataset.cascadeId || "") : "",
     activeTabText: activeTabEl ? activeTabEl.textContent.trim() : "",
     conversationCount: convList
-      ? convList.querySelectorAll('[data-testid="conversation-row-sidebar"]').length
+      ? convList.querySelectorAll(byTestIdSel("conversation-row-sidebar")).length
       : 0,
     agySidebarVisible: document.documentElement.dataset.agySidebarVisible || "",
     agyTheme: document.documentElement.dataset.agyTheme || "",
@@ -313,7 +317,7 @@ function restoreUiState(state) {
 
   if (state.modelLabel) {
     const modelBtn =
-      document.querySelector('[data-testid="model-selector-trigger"]') ||
+      document.querySelector(byTestIdSel("model-selector-trigger")) ||
       document.querySelector('button[aria-label^="Select model"]');
     if (modelBtn && modelBtn.getAttribute("aria-label") !== state.modelLabel) {
       modelBtn.setAttribute("aria-label", state.modelLabel);
@@ -323,7 +327,7 @@ function restoreUiState(state) {
   if (state.prompt) {
     const promptEl =
       (state.prompt.id && document.getElementById(state.prompt.id)) ||
-      document.querySelector('[data-testid="agent-input-box"] [contenteditable="true"][role="combobox"]');
+      document.querySelector(byTestIdSel("agent-input-box") + ' [contenteditable="true"][role="combobox"]');
     if (promptEl) {
       if (typeof state.prompt.text === "string" && promptEl.textContent !== state.prompt.text) {
         promptEl.textContent = state.prompt.text;

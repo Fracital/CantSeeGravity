@@ -27,6 +27,7 @@ const ICONS = {
   bolt: "M422-232L629-480H469l29-227L313-440H452L422-232ZM343.08-102.31l40-277.69h-185L527.69-855.77h49.23L537.31-540h220l-365,437.69H343.08ZM471-470Z",
   terminal: "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H787.69Q818-780 839-759t21,51.31v455.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-640H160v387.69q0,4.62 3.85,8.46t8.46,3.85ZM300-294.23L258.23-336l103-104l-104-104L300-585.77L445.77-440L300-294.23ZM490-290v-60H710v60H490Z",
   article: "M290-290H550v-60H290v60Zm0-160H670v-60H290v60Zm0-160H670v-60H290v60ZM212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H747.69Q778-820 799-799t21,51.31v535.38Q820-182 799-161t-51.31,21H212.31Zm0-60H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85ZM200-760q0,0 0,3.46t0,8.85v535.38q0,5.39 0,8.85t0,3.46t0-3.46t0-8.85V-747.69q0-5.39 0-8.85t0-3.46Z",
+  chat: "M250-410H550v-60H250v60Zm0-120H710v-60H250v60Zm0-120H710v-60H250v60ZM100-118.46V-787.69Q100-818 121-839t51.31-21H787.69Q818-860 839-839t21,51.31v455.38Q860-302 839-281t-51.31,21H241.54L100-118.46ZM216-320H787.69q4.62,0 8.46-3.85t3.85-8.46V-787.69q0-4.62-3.85-8.46T787.69-800H172.31q-4.62,0-8.46,3.85T160-787.69v523.08L216-320Zm-56,0V-787.69q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v455.38q0,4.62 0,8.46t0,3.85Z",
   search: "M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"
 };
 
@@ -221,6 +222,10 @@ const state = {
   viewMode: new URLSearchParams(window.location.search).get("empty") === "1" ? "empty" : "list",
   selectedId: null,
   searchQuery: "",
+  oauthConsentRequired: true,
+  isAuthorizingCredentials: false,
+  pendingOptionNames: [],
+  showRemoteChatCard: true,
   editingSettings: false,
   editingInstructions: false,
   editingTitle: false,
@@ -309,6 +314,14 @@ async function fetchLiveSchedules() {
     const res = await fetch(apiUrl("/api/automations"), { credentials: "include" });
     if (!res.ok) return state.schedules;
     const data = await res.json();
+    if (typeof data.oauth_consent_required === "boolean") {
+      state.oauthConsentRequired = data.oauth_consent_required;
+    } else if (data.oauth_connected === true || data.offline_connected === true) {
+      state.oauthConsentRequired = false;
+    }
+    if (Array.isArray(data.pending_option_names)) {
+      state.pendingOptionNames = data.pending_option_names;
+    }
     const raw = Array.isArray(data.schedules) ? data.schedules : (Array.isArray(data.automations) ? data.automations : (Array.isArray(data) ? data : []));
     state.schedules = raw;
     if (mountContainer) {
@@ -645,6 +658,108 @@ function renderRunStatus(outcome) {
   return `<span class="agy-run-status" data-testid="automation-status" data-status="${esc(outcome)}" aria-hidden="true">${inner}</span>`;
 }
 
+function renderOfflineConnectBanner() {
+  if (!state.oauthConsentRequired) return "";
+  const names = Array.isArray(state.pendingOptionNames) ? state.pendingOptionNames.filter(Boolean) : [];
+  const msg = names.length > 0
+    ? `Connect an account for ${names.join(", ")} so the agent can run automations while you're offline.`
+    : "Connect an account so the agent can run automations while you're offline.";
+  const btnLabel = state.isAuthorizingCredentials ? "Refreshing credentials..." : "Connect";
+  return `
+    <div class="agy-pad-x">
+      <div class="agy-oauth-callout" data-testid="remote-automation-oauth-consent-callout">
+        <div class="agy-oauth-callout-text">
+          <span class="agy-oauth-callout-icon">${iconSvg("warning", 16)}</span>
+          <span>${esc(msg)}</span>
+        </div>
+        <button type="button" class="agy-btn agy-btn-secondary agy-btn-sm agy-btn-rect" data-testid="remote-automation-authorize-credentials" data-action="authorize-offline-credentials" ${state.isAuthorizingCredentials ? "disabled" : ""}>${esc(btnLabel)}</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderRemoteChatCard() {
+  if (!state.showRemoteChatCard) return "";
+  return `
+    <div class="agy-pad-x">
+      <section class="agy-remote-chat-card" data-testid="remote-automation-chat-card" aria-label="Set up remote automation in chat">
+        <div class="agy-remote-chat-lead">
+          <span class="agy-remote-chat-icon" aria-hidden="true">${iconSvg("auto_awesome", 18)}</span>
+          <div class="agy-remote-chat-copy">
+            <p class="agy-remote-chat-title">Set up or change a remote automation in chat</p>
+            <p class="agy-remote-chat-body">Describe what should run and when - the agent will ask any follow-up questions and configure the schedule for you.</p>
+          </div>
+        </div>
+        <div class="agy-remote-chat-actions">
+          <button type="button" class="agy-btn agy-btn-primary agy-btn-sm" data-testid="remote-automation-chat-setup" data-action="setup-remote-in-chat">
+            <span class="shrink-0 flex items-center">${iconSvg("chat", 14)}</span>Set up in chat
+          </button>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function openChatWithPrefill(prefillText) {
+  const newConvBtn = document.querySelector('[data-testid="new-conversation-button"]');
+  if (newConvBtn && !newConvBtn.closest("#csg-automations-sidebar")) {
+    newConvBtn.click();
+  } else if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("csg:new-conversation", { detail: { prefill: prefillText } }));
+  }
+  const focusComposer = () => {
+    const promptEl =
+      document.getElementById("csg-shell-prompt") ||
+      document.querySelector('#agent-input-box textarea, #agent-input-box [contenteditable="true"], textarea[aria-label*="Ask"]');
+    if (!promptEl) return false;
+    if ("value" in promptEl) {
+      promptEl.value = prefillText;
+      promptEl.focus();
+      if (typeof promptEl.setSelectionRange === "function") {
+        promptEl.setSelectionRange(promptEl.value.length, promptEl.value.length);
+      }
+    } else {
+      promptEl.textContent = prefillText;
+      promptEl.focus();
+    }
+    promptEl.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  };
+  if (!focusComposer()) setTimeout(focusComposer, 60);
+}
+
+async function authorizeOfflineCredentials() {
+  if (state.isAuthorizingCredentials) return false;
+  state.isAuthorizingCredentials = true;
+  render();
+  let connected = false;
+  try {
+    const res = await fetch(apiUrl("/api/automations/authorize"), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scope: "offline" })
+    });
+    if (res.ok) {
+      const data = await res.json().catch(() => ({ ok: true }));
+      if (data && data.ok !== false) {
+        connected = true;
+        state.oauthConsentRequired = false;
+        showToast("Account connected for offline automations");
+      }
+    }
+  } catch (_) {}
+  state.isAuthorizingCredentials = false;
+  render();
+  if (!connected) {
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+      window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { pane: "accounts", section: "accounts" } }));
+    }
+    showToast("Open Settings > Accounts to connect an account for offline automations");
+  }
+  return connected;
+}
+
 function renderListView(forceEmpty) {
   const items = forceEmpty ? [] : state.automations;
   const q = state.searchQuery.trim().toLowerCase();
@@ -756,6 +871,8 @@ function renderListView(forceEmpty) {
           </button>
         </div>
       </div>
+      ${renderOfflineConnectBanner()}
+      ${renderRemoteChatCard()}
       <div class="agy-search-wrap">
         ${items.length > 0 ? `
           <div class="agy-search-box">
@@ -1119,31 +1236,15 @@ document.addEventListener("click", (ev) => {
     return;
   }
   if (action === "create-with-prompt") {
-    const newConvBtn = document.querySelector('[data-testid="new-conversation-button"]');
-    if (newConvBtn && !newConvBtn.closest("#csg-automations-sidebar")) {
-      newConvBtn.click();
-    } else if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("csg:new-conversation", { detail: { prefill: "/automation " } }));
-    }
-    const focusComposer = () => {
-      const promptEl =
-        document.getElementById("csg-shell-prompt") ||
-        document.querySelector('#agent-input-box textarea, #agent-input-box [contenteditable="true"], textarea[aria-label*="Ask"]');
-      if (!promptEl) return false;
-      if ("value" in promptEl) {
-        promptEl.value = "/automation ";
-        promptEl.focus();
-        if (typeof promptEl.setSelectionRange === "function") {
-          promptEl.setSelectionRange(promptEl.value.length, promptEl.value.length);
-        }
-      } else {
-        promptEl.textContent = "/automation ";
-        promptEl.focus();
-      }
-      promptEl.dispatchEvent(new Event("input", { bubbles: true }));
-      return true;
-    };
-    if (!focusComposer()) setTimeout(focusComposer, 60);
+    openChatWithPrefill("/automation ");
+    return;
+  }
+  if (action === "setup-remote-in-chat") {
+    openChatWithPrefill("/schedule Help me set up a remote automation to ");
+    return;
+  }
+  if (action === "authorize-offline-credentials") {
+    authorizeOfflineCredentials();
     return;
   }
   if (action === "edit-row") {

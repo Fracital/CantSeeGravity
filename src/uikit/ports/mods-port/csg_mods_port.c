@@ -429,50 +429,35 @@ static const csg_mp_kali_surface_t k_kali_surfaces[CSG_MP_KALI_COUNT] = {
 };
 
 /* Static-const VDOM surface descriptor mirrored 1:1 in web/ui/ports/mods-port/mods_port.js */
-static const csg_uikit_node_t k_surface_nodes[30] = {
-	{ CSG_MP_NODE_ROOT,            0u,                         "main",    "mods-port-root",               "csg-mp-root",              "Mods Port",                    0.0f,   0.0f, 1829.0f, 983.0f, 0u,                          0u },
-	{ CSG_MP_NODE_HEADER,          CSG_MP_NODE_ROOT,           "header",  "mods-port-header",             "csg-mp-header",            "",                             0.0f,   0.0f, 1829.0f,  56.0f, 0u,                          0u },
-	{ CSG_MP_NODE_TITLE,           CSG_MP_NODE_HEADER,         "h1",      "mods-port-title",              "csg-mp-title",             "Mods 1:1 Port & Stock Gate",  20.0f,  14.0f,  360.0f,  28.0f, 0u,                          0u },
-	{ CSG_MP_NODE_GATE_BADGE,      CSG_MP_NODE_HEADER,         "span",    "mods-port-gate-badge",         "csg-mp-badge",             "PATCHES ACTIVE",            1000.0f,  16.0f,  180.0f,  24.0f, 0u,                          0u },
-	{ CSG_MP_NODE_STOCK_RESTORE,   CSG_MP_NODE_HEADER,         "button",  "mods-port-restore-auth",       "csg-mp-btn",               "Restore Stock Auth",        1190.0f,  14.0f,  160.0f,  28.0f, CSG_MP_EV_RESTORE_AUTH,      (1u << 1) },
-	{ CSG_MP_NODE_GATE_TOGGLE_BTN, CSG_MP_NODE_HEADER,         "button",  "mods-port-gate-toggle",        "csg-mp-btn",               "Toggle Patches Gate",       1360.0f,  14.0f,  150.0f,  28.0f, CSG_MP_EV_TOGGLE_GATE,       (1u << 1) },
-	{ CSG_MP_NODE_RESET_STOCK_BTN, CSG_MP_NODE_HEADER,         "button",  "mods-port-reset-stock",        "csg-mp-btn csg-mp-danger", "Reset to Stock",            1520.0f,  14.0f,  139.0f,  28.0f, CSG_MP_EV_RESET_TO_STOCK,    (1u << 1) },
-	{ CSG_MP_NODE_TABS,            CSG_MP_NODE_ROOT,           "nav",     "mods-port-tabs",               "csg-mp-tabs",              "",                             0.0f,  56.0f, 1829.0f,  40.0f, 0u,                          0u },
-	{ CSG_MP_NODE_TAB_MODS,        CSG_MP_NODE_TABS,           "button",  "mods-port-tab-mods",           "csg-mp-tab",               "KNOWN_MODS (15)",             20.0f,  60.0f,  160.0f,  32.0f, CSG_MP_EV_TAB_MODS,          (1u << 1) },
-	{ CSG_MP_NODE_TAB_HOOKS,       CSG_MP_NODE_TABS,           "button",  "mods-port-tab-hooks",          "csg-mp-tab",               "ASAR Hooks (12)",            188.0f,  60.0f,  160.0f,  32.0f, CSG_MP_EV_TAB_HOOKS,         (1u << 1) },
-	{ CSG_MP_NODE_TAB_SEASONAL,    CSG_MP_NODE_TABS,           "button",  "mods-port-tab-seasonal",       "csg-mp-tab",               "Stock Seasonal (14)",        356.0f,  60.0f,  176.0f,  32.0f, CSG_MP_EV_TAB_SEASONAL,      (1u << 1) },
-	{ CSG_MP_NODE_TAB_KALI,        CSG_MP_NODE_TABS,           "button",  "mods-port-tab-kali",           "csg-mp-tab",               "Kali / Security (OURS)",     540.0f,  60.0f,  196.0f,  32.0f, CSG_MP_EV_TAB_KALI,          (1u << 1) },
-	{ CSG_MP_NODE_MODS_LIST,       CSG_MP_NODE_ROOT,           "section", "mods-port-mods-list",          "csg-mp-panel",             "",                            20.0f, 108.0f, 1789.0f, 440.0f, CSG_MP_EV_TOGGLE_MOD,        (1u << 1) },
-	{ CSG_MP_NODE_HOOKS_TABLE,     CSG_MP_NODE_ROOT,           "section", "mods-port-hooks-table",        "csg-mp-panel",             "",                            20.0f, 108.0f, 1789.0f, 440.0f, 0u,                          0u },
-	{ CSG_MP_NODE_SEASONAL_ROW,    CSG_MP_NODE_ROOT,           "div",     "seasonal-touches-setting-row", "csg-mp-seasonal-row",      "jetski.seasonalTouches",      20.0f, 560.0f,  600.0f,  44.0f, CSG_MP_EV_SEASONAL_TOGGLE,   (1u << 1) },
-	{ CSG_MP_NODE_HOLIDAY_HAT_BTN, CSG_MP_NODE_ROOT,           "button",  "holiday-hat-button",           "csg-mp-holiday-btn",       "Holiday gift",               656.0f, 818.0f,   70.0f,  54.0f, CSG_MP_EV_HOLIDAY_GIFT,      (1u << 1) },
-	{ CSG_MP_NODE_HOLIDAY_CLOSE,   CSG_MP_NODE_ROOT,           "button",  "holiday-hat-close-button",     "csg-mp-holiday-close",     "Hide holiday hat",          1382.0f, 858.0f,   20.0f,  20.0f, CSG_MP_EV_HOLIDAY_HIDE,      (1u << 1) },
-	{ CSG_MP_NODE_HOLIDAY_WRAPPER, CSG_MP_NODE_ROOT,           "div",     "holiday-hat-card-wrapper",     "csg-mp-holiday-wrapper",   "",                           656.0f, 620.0f,  420.0f, 100.0f, 0u,                          0u },
-	{ CSG_MP_NODE_HOLIDAY_CARD,    CSG_MP_NODE_HOLIDAY_WRAPPER,"div",     "holiday-hat-card",             "csg-mp-holiday-card",      "",                           656.0f, 620.0f,  420.0f, 100.0f, 0u,                          0u },
-	{ CSG_MP_NODE_HOLIDAY_TITLE,   CSG_MP_NODE_HOLIDAY_CARD,   "div",     "holiday-hat-title",            "csg-mp-holiday-title",     "Holiday Hat Card",           672.0f, 632.0f,  300.0f,  20.0f, 0u,                          0u },
-	{ CSG_MP_NODE_HOLIDAY_SUB,     CSG_MP_NODE_HOLIDAY_CARD,   "div",     "holiday-hat-subtitle",         "csg-mp-holiday-sub",       "Dismissed: no",              672.0f, 656.0f,  300.0f,  18.0f, 0u,                          0u },
-	{ CSG_MP_NODE_HOLIDAY_CELEB,   CSG_MP_NODE_HOLIDAY_CARD,   "button",  "holiday-hat-celebrate-button", "csg-mp-btn",               "Celebrate",                  672.0f, 684.0f,  100.0f,  24.0f, 0u,                          0u },
-	{ CSG_MP_NODE_HOLIDAY_BLOG,    CSG_MP_NODE_HOLIDAY_CARD,   "a",       "holiday-hat-blog-link",        "csg-mp-holiday-link",      "Blog",                       784.0f, 684.0f,   60.0f,  24.0f, 0u,                          0u },
-	{ CSG_MP_NODE_HOLIDAY_BURST,   CSG_MP_NODE_HOLIDAY_CARD,   "div",     "holiday-hat-party-burst",      "csg-mp-holiday-burst",     "",                           656.0f, 620.0f,   10.0f,  10.0f, 0u,                          0u },
-	{ CSG_MP_NODE_HOLIDAY_SNOW,    CSG_MP_NODE_ROOT,           "div",     "holiday-snow-overlay",         "holiday-snow-overlay",     "",                           639.0f, 732.0f,  800.0f, 124.0f, 0u,                          0u },
-	{ CSG_MP_NODE_HOLIDAY_RIDGE,   CSG_MP_NODE_HOLIDAY_SNOW,   "div",     "holiday-snow-ridge-hit",       "csg-mp-holiday-ridge",     "",                           639.0f, 732.0f,  800.0f,   8.0f, 0u,                          0u },
-	{ CSG_MP_NODE_HOLIDAY_FROST,   CSG_MP_NODE_ROOT,           "div",     "holiday-frost-overlay",        "holiday-frost-overlay",    "",                           656.0f, 833.0f,  766.0f, 116.0f, 0u,                          0u },
-	{ CSG_MP_NODE_KALI_SECTION,    CSG_MP_NODE_ROOT,           "section", "mods-port-kali-section",       "csg-mp-kali-section",      "Kali / Security Surfaces",    20.0f, 620.0f,  600.0f, 320.0f, 0u,                          0u },
-	{ CSG_MP_NODE_KALI_BADGE,      CSG_MP_NODE_KALI_SECTION,   "span",    "mods-port-kali-origin",        "csg-mp-ours-badge",        "OURS (DESIGN)",              460.0f, 632.0f,  140.0f,  22.0f, 0u,                          0u },
-	{ CSG_MP_NODE_KALI_SCOPE_BTN,  CSG_MP_NODE_KALI_SECTION,   "button",  "mods-port-kali-verify",        "csg-mp-btn",               "Verify Scope",                36.0f, 888.0f,  130.0f,  28.0f, CSG_MP_EV_KALI_VERIFY_SCOPE, (1u << 1) }
+static const csg_uikit_node_t k_surface_nodes[19] = {
+	{ CSG_MP_NODE_MODS_VIEW,       0u,                         "div",    "agy-settings-mods-view",       "p-6 flex flex-col gap-4 w-full max-w-2xl mx-auto", "",                         571.0f,    0.0f, 672.0f, 1313.2f, 0u,                       0u },
+	{ CSG_MP_NODE_SEASONAL_WRAP,   CSG_MP_NODE_MODS_VIEW,      "div",    "appearance-seasonal-touches",  "w-full",                                           "",                           0.0f,    0.0f,   0.0f,    0.0f, 0u,                       0u },
+	{ CSG_MP_NODE_SEASONAL_ROW,    CSG_MP_NODE_SEASONAL_WRAP,  "div",    "seasonal-touches-setting-row", "w-full",                                           "jetski.seasonalTouches",     0.0f,    0.0f,   0.0f,    0.0f, CSG_MP_EV_SEASONAL_TOGGLE,(1u << 1) },
+	{ CSG_MP_NODE_SEASONAL_LABEL,  CSG_MP_NODE_SEASONAL_ROW,   "span",   "seasonal-touches-label",       "min-w-0",                                          "Seasonal touches",           0.0f,    0.0f,   0.0f,    0.0f, 0u,                       0u },
+	{ CSG_MP_NODE_SEASONAL_DESC,   CSG_MP_NODE_SEASONAL_ROW,   "span",   "seasonal-touches-description", "text-sm text-muted-foreground whitespace-pre-wrap","",                           0.0f,    0.0f,   0.0f,    0.0f, 0u,                       0u },
+	{ CSG_MP_NODE_HOLIDAY_HAT_BTN, CSG_MP_NODE_MODS_VIEW,      "button", "holiday-hat-button",           "absolute left-0 top-0 cursor-pointer select-none", "Holiday gift",             559.0f, 1243.2f,  70.0f,    0.0f, CSG_MP_EV_HOLIDAY_GIFT,   (1u << 1) },
+	{ CSG_MP_NODE_HOLIDAY_REGION,  CSG_MP_NODE_MODS_VIEW,      "div",    "holiday-hat-card-region",      "relative overflow-hidden",                         "",                         607.0f, 1285.2f, 585.0f,    0.0f, 0u,                       0u },
+	{ CSG_MP_NODE_HOLIDAY_WRAPPER, CSG_MP_NODE_HOLIDAY_REGION, "div",    "holiday-hat-card-wrapper",     "relative overflow-hidden",                         "",                         607.0f, 1285.2f, 585.0f,    0.0f, 0u,                       0u },
+	{ CSG_MP_NODE_HOLIDAY_CARD,    CSG_MP_NODE_HOLIDAY_WRAPPER,"div",    "holiday-hat-card",             "rounded-t-2xl border border-border border-b-0",    "",                         607.0f, 1285.2f, 585.0f,  108.0f, 0u,                       0u },
+	{ CSG_MP_NODE_HOLIDAY_TITLE,   CSG_MP_NODE_HOLIDAY_CARD,   "div",    "holiday-hat-title",            "text-sm font-medium text-foreground",              "Holiday Hat Card",         664.0f, 1300.2f, 479.0f,   20.0f, 0u,                       0u },
+	{ CSG_MP_NODE_HOLIDAY_SUB,     CSG_MP_NODE_HOLIDAY_CARD,   "div",    "holiday-hat-subtitle",         "mt-0.5 text-xs text-muted-foreground",             "Dismissed: no",            664.0f, 1322.2f, 479.0f,   16.0f, 0u,                       0u },
+	{ CSG_MP_NODE_HOLIDAY_CLOSE,   CSG_MP_NODE_HOLIDAY_CARD,   "button", "holiday-hat-close-button",     "agy-button agy-button-icon-sm inline-flex",        "Hide holiday hat",        1155.0f, 1300.2f,  20.0f,   20.0f, CSG_MP_EV_HOLIDAY_HIDE,   (1u << 1) },
+	{ CSG_MP_NODE_HOLIDAY_CELEB,   CSG_MP_NODE_HOLIDAY_CARD,   "button", "holiday-hat-celebrate-button", "agy-button agy-button-xs inline-flex",             "Celebrate",                664.0f, 1350.2f,  48.69f,  24.0f, 0u,                       0u },
+	{ CSG_MP_NODE_HOLIDAY_BLOG,    CSG_MP_NODE_HOLIDAY_CARD,   "a",      "holiday-hat-blog-link",        "csg-mp-holiday-link",                              "Blog",                       0.0f,    0.0f,   0.0f,    0.0f, 0u,                       0u },
+	{ CSG_MP_NODE_HOLIDAY_BURST,   CSG_MP_NODE_HOLIDAY_CARD,   "div",    "holiday-hat-party-burst",      "csg-mp-holiday-burst",                             "",                           0.0f,    0.0f,   0.0f,    0.0f, 0u,                       0u },
+	{ CSG_MP_NODE_HOLIDAY_SNOW,    CSG_MP_NODE_MODS_VIEW,      "div",    "holiday-snow-overlay",         "pointer-events-none absolute inset-0 z-[2]",       "",                         593.0f, 1285.2f, 613.0f,   10.0f, 0u,                       0u },
+	{ CSG_MP_NODE_HOLIDAY_RIDGE,   CSG_MP_NODE_HOLIDAY_SNOW,   "div",    "holiday-snow-ridge-hit",       "pointer-events-auto absolute left-4 right-4",      "",                         609.0f, 1277.2f, 581.0f,    8.0f, 0u,                       0u },
+	{ CSG_MP_NODE_HOLIDAY_FROST_X, CSG_MP_NODE_MODS_VIEW,      "button", "holiday-frost-dismiss-button", "absolute z-[3] flex h-5 w-5 cursor-pointer",       "",                        1198.0f, 1188.2f,  20.0f,   20.0f, 0u,                       0u },
+	{ CSG_MP_NODE_HOLIDAY_FROST,   CSG_MP_NODE_MODS_VIEW,      "div",    "holiday-frost-overlay",        "pointer-events-none absolute inset-0 -z-[1]",      "",                         594.0f, 1286.2f, 611.0f,    8.0f, 0u,                       0u }
 };
 
-static const csg_uikit_token_t k_surface_tokens[10] = {
-	{ "--background",       "#070708" },
-	{ "--card",             "#131317" },
-	{ "--foreground",       "#ffffff" },
-	{ "--muted-foreground", "#87888f" },
-	{ "--border",           "rgb(255 255 255 / 0.06)" },
-	{ "--primary",          "#2f71e3" },
-	{ "--destructive",      "#e23a3a" },
-	{ "--ours-badge-bg",    "#2a1d0f" },
-	{ "--ours-badge-fg",    "#f59e0b" },
-	{ "--stock-badge-fg",   "#22c55e" }
+static const csg_uikit_token_t k_surface_tokens[6] = {
+	{ "--background",       "#101010" },
+	{ "--card",             "#191919" },
+	{ "--foreground",       "#cccccc" },
+	{ "--muted-foreground", "#6e6e6e" },
+	{ "--border",           "#191919" },
+	{ "--primary",          "#007acc" }
 };
 
 static const csg_uikit_event_binding_t k_surface_events[12] = {

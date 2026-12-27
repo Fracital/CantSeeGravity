@@ -95,21 +95,18 @@ void csg_sr_init(csg_sr_runtime_t *rt, csg_sr_dispatch_fn cb, void *user_data) {
 }
 
 static const csg_uikit_node_t g_sr_nodes[] = {
-	{ 2700u, 0u, "div", "csg-shortcut-runtime", "agy-shortcut-runtime", "", 0.0f, 0.0f, 0.0f, 0.0f, 2700u, (1u << 4) }
-};
-
-static const csg_uikit_token_t g_sr_tokens[] = {
-	{ "--shortcut-surface-id", "16" },
-	{ "--shortcut-event-base", "2700" },
-	{ "--shortcut-event-max", "2899" }
+	{ 2700u, 0u,    "div", "csg-shortcut-runtime", "agy-shortcut-runtime", "", 8.0f, 8.0f, 1813.0f, 0.0f, 2700u, (1u << 4) },
+	{ 2701u, 2700u, "div", "fastpick",             "agy-fastpick",         "", 0.0f, 0.0f,    0.0f, 0.0f,    0u, 0u },
+	{ 2702u, 2700u, "div", "agent-input-box",      "surface-composer",     "", 0.0f, 0.0f,    0.0f, 0.0f,    0u, 0u },
+	{ 2703u, 2700u, "div", "conversation-view",    "csg-chat-scroller",    "", 0.0f, 0.0f,    0.0f, 0.0f,    0u, 0u }
 };
 
 static const csg_uikit_surface_t g_sr_surface = {
 	"shortcut-runtime",
 	g_sr_nodes,
 	sizeof(g_sr_nodes) / sizeof(g_sr_nodes[0]),
-	g_sr_tokens,
-	sizeof(g_sr_tokens) / sizeof(g_sr_tokens[0]),
+	NULL,
+	0u,
 	g_sr_uikit_events,
 	sizeof(g_sr_uikit_events) / sizeof(g_sr_uikit_events[0])
 };

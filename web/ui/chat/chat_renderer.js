@@ -187,6 +187,48 @@ export function normalizeStreamTurn(raw, index = 0) {
           files: Array.isArray(filesChangedRaw.files) ? filesChangedRaw.files : []
         }
       : null);
+  const normalizedAttachments = [];
+  const seenAttKeys = new Set();
+  const pushAtt = (att) => {
+    if (!att || typeof att !== "object") return;
+    let rawPath = String(att.path || "").trim();
+    let rawUrl = String(att.url || att.dataUrl || att.uri || att.src || "").trim();
+    const brainRe = /^(?:file:\/\/)?\/home\/[^/\s]+\/\.gemini\/antigravity\/brain\/(.+)$/;
+    const mUrl = rawUrl.match(brainRe);
+    if (mUrl) {
+      rawPath = `brain/${mUrl[1]}`;
+      rawUrl = `/api/attachments?path=${encodeURIComponent(rawPath)}`;
+    } else if (!rawPath && rawUrl.startsWith("file://")) {
+      rawPath = rawUrl.slice(7);
+      rawUrl = "";
+    }
+    const mPath = rawPath.match(brainRe);
+    if (mPath) {
+      rawPath = `brain/${mPath[1]}`;
+      if (!rawUrl || /^file:\/\//i.test(rawUrl)) {
+        rawUrl = `/api/attachments?path=${encodeURIComponent(rawPath)}`;
+      }
+    }
+    const key = rawPath || rawUrl;
+    if (!key || seenAttKeys.has(key)) return;
+    seenAttKeys.add(key);
+    const filename = String(att.filename || att.name || (rawPath ? rawPath.split("/").pop() : rawUrl.split("/").pop()) || "attachment");
+    const mime = String(att.mime || att.mimeType || att.mime_type || "").toLowerCase();
+    normalizedAttachments.push({ ...att, path: rawPath, url: rawUrl, filename, mime });
+  };
+  if (Array.isArray(raw.attachments)) {
+    for (const a of raw.attachments) pushAtt(a);
+  }
+  if (Array.isArray(raw.media)) {
+    for (const m of raw.media) pushAtt(m);
+  }
+  if (normalizedAttachments.length === 0 && role === "user" && typeof raw.content === "string") {
+    const imgRe = /(?:file:\/\/)?\/home\/[^/\s"'<>)]+\/\.gemini\/antigravity\/brain\/[^\s"'<>)]+\.(?:png|jpe?g|webp|gif|avif)/gi;
+    let match;
+    while ((match = imgRe.exec(raw.content)) !== null && normalizedAttachments.length < 8) {
+      pushAtt({ uri: match[0] });
+    }
+  }
   return {
     role,
     kind: String(raw.kind || raw.type || ""),
@@ -199,7 +241,7 @@ export function normalizeStreamTurn(raw, index = 0) {
     thinking_seconds: thinkingSeconds,
     duration_seconds: durationSeconds,
     tool_calls: toolCalls,
-    attachments: Array.isArray(raw.attachments) ? raw.attachments : [],
+    attachments: normalizedAttachments,
     files: Array.isArray(raw.files) ? raw.files : [],
     changed_files: changedFilesArr,
     diff: diffObj,
@@ -445,11 +487,18 @@ export function renderAttachmentsStrip(attachments) {
   };
   for (const att of list) {
     if (!att) continue;
-    const rawPath = String(att.path || "").trim();
+    let rawPath = String(att.path || "").trim();
     const rawUrl = String(att.url || att.dataUrl || att.uri || att.src || "").trim();
     let url = rawUrl;
-    if (url && url.startsWith("/api/") && apiBase) {
+    const brainMatch = (url || rawPath).match(/^(?:file:\/\/)?\/home\/[^/\s]+\/\.gemini\/antigravity\/brain\/(.+)$/);
+    if (brainMatch) {
+      rawPath = `brain/${brainMatch[1]}`;
+      url = `${apiBase}/api/attachments?path=${encodeURIComponent(rawPath)}`;
+    } else if (url && url.startsWith("/api/") && apiBase) {
       url = `${apiBase}${url}`;
+    } else if (/^file:\/\//i.test(url)) {
+      rawPath = rawPath || url.slice(7);
+      url = `${apiBase}/api/attachments?path=${encodeURIComponent(rawPath)}`;
     }
     if (!url && rawPath) {
       if (/^(?:https?:|data:)/i.test(rawPath)) {
@@ -461,7 +510,7 @@ export function renderAttachmentsStrip(attachments) {
       }
     }
     const filename = String(att.filename || att.name || (rawPath ? rawPath.split("/").pop() : "attachment"));
-    const mime = String(att.mime || att.mimeType || "").toLowerCase();
+    const mime = String(att.mime || att.mimeType || att.mime_type || "").toLowerCase();
     const isImage = mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif)$/i.test(filename) || /^data:image\//i.test(url);
     if (isImage && url) {
       /* Verbatim main.js:17628 + ref/chat_thread.json 66x66 rounded-xl thumbnail above user bubble */
@@ -4354,9 +4403,11 @@ export function sweepChatThreadIntegrity(rootEl) {
     const kids = Array.from(rootEl.children);
     let groupToolbars = [];
     let groupLatestTs = "";
+    let lastGroupKeeper = null;
     const flushGroup = () => {
       if (groupToolbars.length > 0) {
         const keeper = groupToolbars[groupToolbars.length - 1];
+        lastGroupKeeper = keeper;
         for (let gi = 0; gi < groupToolbars.length - 1; gi++) {
           removeToolbarEl(groupToolbars[gi]);
         }
@@ -4382,6 +4433,13 @@ export function sweepChatThreadIntegrity(rootEl) {
     for (const child of kids) {
       if (isUserBoundary(child)) {
         flushGroup();
+        lastGroupKeeper = null;
+        continue;
+      }
+      if (typeof child.matches === "function" && child.matches(tbSel)) {
+        groupToolbars.push(child);
+        const tsEl = typeof child.querySelector === "function" ? child.querySelector("[data-csg-ts]") : null;
+        if (tsEl && tsEl.getAttribute("data-csg-ts")) groupLatestTs = tsEl.getAttribute("data-csg-ts");
         continue;
       }
       if (typeof child.querySelector === "function") {
@@ -4395,6 +4453,17 @@ export function sweepChatThreadIntegrity(rootEl) {
       }
     }
     flushGroup();
+
+    const runningNow = isConversationCurrentlyRunning(rootEl);
+    for (const prevHidden of rootEl.querySelectorAll('[data-csg-inprogress-hidden="1"]')) {
+      prevHidden.hidden = false;
+      prevHidden.removeAttribute("data-csg-inprogress-hidden");
+    }
+    if (runningNow && lastGroupKeeper) {
+      const host = (typeof lastGroupKeeper.closest === "function" && lastGroupKeeper.closest("fieldset[aria-label='Response actions']")) || lastGroupKeeper;
+      host.hidden = true;
+      host.setAttribute("data-csg-inprogress-hidden", "1");
+    }
   }
 }
 

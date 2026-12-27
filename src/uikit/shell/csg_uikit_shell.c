@@ -124,27 +124,27 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		CSG_SHELL_NODE_HOME_SCROLL, CSG_SHELL_NODE_HOME_SURFACE, "div", "home-scroll",
 		"relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4", "",
-		258.0f, 77.0f, 1563.0f, 386.0f, 0, 0
+		258.0f, 77.0f, 1563.0f, 379.0f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_HOME_GREETING, CSG_SHELL_NODE_HOME_SCROLL, "div", "home-greeting",
 		"flex flex-col items-center select-none", "",
-		905.0f, 190.0f, 268.98f, 168.0f, 0, 0
+		905.0f, 186.5f, 268.98f, 168.0f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_HOME_GREETING_MARK, CSG_SHELL_NODE_HOME_GREETING, "svg", "home-greeting-mark",
 		"home-greeting-mark text-foreground transition-all", "",
-		983.48f, 190.0f, 112.0f, 112.0f, 0, 0
+		983.48f, 186.5f, 112.0f, 112.0f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_HOME_GREETING_TITLE, CSG_SHELL_NODE_HOME_GREETING, "h1", "home-greeting-title",
 		"home-greeting-title text-3xl font-normal tracking-tight text-center text-foreground", "Welcome back, Darcy. Where should we pick up?",
-		905.0f, 326.0f, 268.98f, 32.0f, 0, 0
+		905.0f, 322.5f, 268.98f, 32.0f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_COMPOSER_DOCK, CSG_SHELL_NODE_HOME_SURFACE, "div", "csg-slot-composer",
 		"relative z-[1] shrink-0 w-full flex flex-col items-center px-4 pb-6", "",
-		258.0f, 825.0f, 1563.0f, 158.0f, 0, 0
+		258.0f, 811.0f, 1563.0f, 172.0f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_COMPOSER_BOX, CSG_SHELL_NODE_COMPOSER_DOCK, "div", "agent-input-box",
@@ -354,7 +354,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		74u, CSG_SHELL_NODE_ROOT, "div", "csg-slot-chat",
 		"", "",
-		258.0f, 463.0f, 1563.0f, 362.0f, 0, 0
+		258.0f, 456.0f, 1563.0f, 355.0f, 0, 0
 	},
 	{
 		75u, CSG_SHELL_NODE_ROOT, "div", "holiday-snow-overlay",
