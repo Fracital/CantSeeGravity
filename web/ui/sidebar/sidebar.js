@@ -478,7 +478,7 @@ export function mountSidebar(container, initialData = {}) {
 
             <div class="px-2">
               <div class="flex flex-col gap-1" data-testid="sidebar-navigation-items">
-                <a href="/" id="new-conversation-button" data-testid="new-conversation-button" class="${AGY_NAV_BTN_RAISED}">${svgHtml("add", 16)}<span class="truncate">New Conversation</span><kbd aria-hidden="true" data-testid="new-conversation-shortcut" class="agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans text-xs text-muted-foreground ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex group-focus-visible/sidebar-button:inline-flex">Ctrl+N</kbd></a>
+                <a href="/" id="new-conversation-button" data-testid="new-conversation-button" class="${AGY_NAV_BTN_RAISED}">${svgHtml("add", 16)}<span class="truncate">New Conversation</span><kbd aria-hidden="true" data-testid="new-conversation-shortcut" class="agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans text-xs text-muted-foreground ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex group-focus-visible/sidebar-button:inline-flex">Ctrl+Shift+O</kbd></a>
                 <button type="button" id="automations-button" data-testid="automations-button" class="${AGY_NAV_BTN_GHOST}">${svgHtml("schedule", 16)}<span class="truncate">Automations</span></button>
                 <a href="/customizations" id="plugins-button" data-testid="plugins-button" class="${AGY_NAV_BTN_GHOST}">${svgHtml("plugins", 16)}<span class="truncate">Plugins</span></a>
               </div>
@@ -1457,7 +1457,7 @@ if (typeof document !== "undefined") {
             }
             if (!data) return;
             const list = Array.isArray(data?.conversations) ? data.conversations : Array.isArray(data) ? data : [];
-            const normalized = list.map(normalizeConversation).filter((c) => c && !archivedIds.has(c.id));
+            const normalized = list.map(normalizeRow).filter((c) => c && !archivedIds.has(c.id));
             projectConversationsCache.set(key, normalized);
             renderProjectsIntoShell(cachedProjects);
           })
@@ -1838,7 +1838,7 @@ if (typeof document !== "undefined") {
           } else {
             kbd.classList.add("text-xs", "text-muted-foreground");
           }
-          kbd.textContent = "Ctrl+N";
+          kbd.textContent = "Ctrl+Shift+O";
         }
         const sidebarPane = document.getElementById("sidebar-pane");
         if (sidebarPane) {

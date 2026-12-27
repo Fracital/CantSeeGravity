@@ -289,11 +289,11 @@ body {
   line-height: 20.475px;
   vertical-align: baseline;
   white-space: pre-wrap;
-  color: var(--agy-theme-code-fg, #e69d98);
+  color: var(--code-foreground, color-mix(in oklab, #BCBDC6 65%, #2F71E3));
   background-color: var(--agy-theme-code-bg, color-mix(in srgb, var(--foreground, #fbf3e4) 7%, transparent));
   border: 0;
-  padding: 1px 5px;
-  border-radius: 5px;
+  padding: 2px 4px;
+  border-radius: 4px;
 }
 
 .csg-inline-code {
@@ -302,11 +302,11 @@ body {
   font-family: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 400;
   font-size: calc(12.5px * var(--app-font-scale, 1));
-  color: var(--agy-theme-code-fg, #e69d98);
+  color: var(--code-foreground, color-mix(in oklab, #BCBDC6 65%, #2F71E3));
   background-color: color-mix(in oklab, var(--muted) 75%, transparent);
   border: 0;
-  border-radius: 0.25rem;
-  padding: 1px 5px;
+  border-radius: 4px;
+  padding: 2px 4px;
 }
 
 .csg-live-chat-thread pre,

@@ -3797,25 +3797,6 @@ static void stream_conversation_sse(
 			return;
 		}
 
-		long end_off = (before_off > 0 && before_off < fsize) ? before_off : fsize;
-		static char tail_buf[262144];
-		long win = (long)(sizeof(tail_buf) - 1u);
-		long start_off = (end_off > win) ? (end_off - win) : 0;
-		if (since_seq > 0 && since_seq > start_off && since_seq < end_off) {
-			start_off = since_seq;
-		}
-		size_t got = 0u;
-		if (end_off > start_off && fseek(f, start_off, SEEK_SET) == 0) {
-			long diff = end_off - start_off;
-			size_t to_read = (diff > 0) ? (size_t)diff : 0u;
-			if (to_read >= sizeof(tail_buf)) to_read = sizeof(tail_buf) - 1u;
-			if (to_read > 0u) {
-				got = fread(tail_buf, 1u, to_read, f);
-			}
-		}
-		tail_buf[got] = '\0';
-		fclose(f);
-
 		typedef struct {
 			long seq;
 			int step_index;
@@ -3826,7 +3807,41 @@ static void stream_conversation_sse(
 			char attachments[1024];
 			char created_at[48];
 		} clean_turn_t;
-		static clean_turn_t turns[50];
+		typedef struct {
+			char tail_buf[262144];
+			clean_turn_t turns[50];
+			char raw_line[65536];
+			char raw_content[32768];
+			char ev_data[81920];
+			char etext[65536];
+			char ethink[4096];
+		} sse_scratch_t;
+		sse_scratch_t *sc = (sse_scratch_t *)malloc(sizeof(sse_scratch_t));
+		if (!sc) {
+			fclose(f);
+			send_sse_end(fd);
+			return;
+		}
+		long end_off = (before_off > 0 && before_off < fsize) ? before_off : fsize;
+		char *tail_buf = sc->tail_buf;
+		long win = (long)(sizeof(sc->tail_buf) - 1u);
+		long start_off = (end_off > win) ? (end_off - win) : 0;
+		if (since_seq > 0 && since_seq > start_off && since_seq < end_off) {
+			start_off = since_seq;
+		}
+		size_t got = 0u;
+		if (end_off > start_off && fseek(f, start_off, SEEK_SET) == 0) {
+			long diff = end_off - start_off;
+			size_t to_read = (diff > 0) ? (size_t)diff : 0u;
+			if (to_read >= sizeof(sc->tail_buf)) to_read = sizeof(sc->tail_buf) - 1u;
+			if (to_read > 0u) {
+				got = fread(tail_buf, 1u, to_read, f);
+			}
+		}
+		tail_buf[got] = '\0';
+		fclose(f);
+
+		clean_turn_t *turns = sc->turns;
 		int turn_count = 0;
 
 		/* Scan backwards from end of tail_buf to collect up to `limit` clean turns */
@@ -3834,8 +3849,8 @@ static void stream_conversation_sse(
 		while (cursor > 0u && (tail_buf[cursor - 1u] == '\n' || tail_buf[cursor - 1u] == '\r')) {
 			cursor--;
 		}
-		static char raw_line[65536];
-		static char raw_content[32768];
+		char *raw_line = sc->raw_line;
+		char *raw_content = sc->raw_content;
 		while (cursor > 0u && turn_count < limit) {
 			size_t line_end = cursor;
 			size_t line_start = cursor;
@@ -3853,7 +3868,7 @@ static void stream_conversation_sse(
 			}
 			size_t llen = line_end - line_start;
 			if (llen > 2u) {
-				size_t copy_n = llen < (sizeof(raw_line) - 1u) ? llen : (sizeof(raw_line) - 1u);
+				size_t copy_n = llen < (sizeof(sc->raw_line) - 1u) ? llen : (sizeof(sc->raw_line) - 1u);
 				memcpy(raw_line, tail_buf + line_start, copy_n);
 				raw_line[copy_n] = '\0';
 
@@ -3871,7 +3886,7 @@ static void stream_conversation_sse(
 
 					if (strcmp(ttype, "USER_INPUT") == 0) {
 						raw_content[0] = '\0';
-						extract_json_str(raw_line, "content", raw_content, sizeof(raw_content));
+						extract_json_str(raw_line, "content", raw_content, sizeof(sc->raw_content));
 						extract_user_attachments_json(raw_content, ct->attachments, sizeof(ct->attachments));
 						strip_user_request_xml(raw_content, ct->text, sizeof(ct->text));
 						snprintf(ct->role, sizeof(ct->role), "user");
@@ -3895,16 +3910,16 @@ static void stream_conversation_sse(
 		if (next_before > 0 && since_seq == 0) has_more = true;
 
 		/* Emit in chronological order (oldest -> newest) */
-		static char ev_data[81920];
-		static char etext[65536];
-		static char ethink[4096];
+		char *ev_data = sc->ev_data;
+		char *etext = sc->etext;
+		char *ethink = sc->ethink;
 		for (int i = turn_count - 1; i >= 0; i--) {
 			const clean_turn_t *ct = &turns[i];
-			json_escape_into(ct->text, etext, sizeof(etext));
-			json_escape_into(ct->thinking, ethink, sizeof(ethink));
+			json_escape_into(ct->text, etext, sizeof(sc->etext));
+			json_escape_into(ct->thinking, ethink, sizeof(sc->ethink));
 			char ecat[80];
 			json_escape_into(ct->created_at, ecat, sizeof(ecat));
-			snprintf(ev_data, sizeof(ev_data),
+			snprintf(ev_data, sizeof(sc->ev_data),
 			         "{\"seq\":%ld,\"step_index\":%d,\"conversation_id\":\"%s\","
 			         "\"role\":\"%s\",\"text\":\"%s\",\"thinking\":\"%s\","
 			         "\"tool_calls\":%s,\"attachments\":%s,\"created_at\":\"%s\",\"status\":\"%s\"}",
@@ -3914,6 +3929,7 @@ static void stream_conversation_sse(
 			if (ct->seq > last_seq) last_seq = ct->seq;
 			streamed++;
 		}
+		free(sc);
 		if (fsize > last_seq) last_seq = fsize;
 	} else {
 		sqlite3 *db = NULL;
@@ -5028,7 +5044,7 @@ static size_t render_files_json(
 	char repo_dir[256] = "";
 	resolve_conv_workspace_dir(conv_id, repo_dir, sizeof(repo_dir));
 
-	static char ls_buf[262144];
+	static _Thread_local char ls_buf[262144];
 	ls_buf[0] = '\0';
 	const char *argv_ls[6] = {"/usr/bin/git", "-C", repo_dir, "ls-files", NULL, NULL};
 	size_t ls_len = run_git_capture(argv_ls, ls_buf, sizeof(ls_buf));
@@ -8579,7 +8595,7 @@ static pthread_cond_t  g_pool_cv = PTHREAD_COND_INITIALIZER;
 
 #define CSG_POOL_WORKERS 64
 #define CSG_POOL_QMAX    512
-#define CSG_MAX_LOCKED_WAITERS 16
+#define CSG_MAX_LOCKED_WAITERS 32
 
 static _Atomic int g_locked_waiters = 0;
 
@@ -8729,6 +8745,94 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 			send_json(cfd, 200, "OK", proj_out);
 			return true;
 		}
+	}
+
+	if (strcmp(raw_path, "/api/conversations/stream") == 0) {
+		char cid[80] = "", lim_s[16] = "", bef_s[32] = "", since_s[32] = "";
+		extract_query_param(query_str, "id", cid, sizeof(cid));
+		extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
+		if (!extract_query_param(query_str, "before_seq", bef_s, sizeof(bef_s))) {
+			extract_query_param(query_str, "before", bef_s, sizeof(bef_s));
+		}
+		extract_query_param(query_str, "since_seq", since_s, sizeof(since_s));
+		int lim = lim_s[0] ? atoi(lim_s) : 20;
+		long bef = bef_s[0] ? atol(bef_s) : 0L;
+		long sseq = since_s[0] ? atol(since_s) : 0L;
+		stream_conversation_sse(cfd, NULL, cid, lim, bef, sseq);
+		return true;
+	}
+
+	if (strcmp(raw_path, "/api/mentions") == 0) {
+		char q_raw[128] = "", q_dec[128] = "";
+		extract_query_param(query_str, "q", q_raw, sizeof(q_raw));
+		url_decode_into(q_raw, q_dec, sizeof(q_dec));
+		char *ment_out = (char *)malloc(65536u);
+		if (ment_out) {
+			render_mentions_json(q_dec, &g_main_mcp, ment_out, 65536u);
+			send_json(cfd, 200, "OK", ment_out);
+			free(ment_out);
+		} else {
+			send_json(cfd, 500, "Internal Server Error", "{\"ok\":false}");
+		}
+		return true;
+	}
+
+	if (strcmp(raw_path, "/api/files") == 0) {
+		char cid[80] = "", q_raw[256] = "", q_dec[256] = "", lim_s[16] = "";
+		extract_query_param(query_str, "id", cid, sizeof(cid));
+		if (extract_query_param(query_str, "q", q_raw, sizeof(q_raw))) {
+			url_decode_into(q_raw, q_dec, sizeof(q_dec));
+		}
+		extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
+		int lim = lim_s[0] ? atoi(lim_s) : 200;
+		char *files_out = (char *)malloc(131072u);
+		if (files_out) {
+			render_files_json(cid, q_dec, lim, files_out, 131072u);
+			send_json(cfd, 200, "OK", files_out);
+			free(files_out);
+		} else {
+			send_json(cfd, 500, "Internal Server Error", "{\"ok\":false}");
+		}
+		return true;
+	}
+
+	if (strcmp(raw_path, "/api/diff") == 0) {
+		char cid[80] = "", f_raw[256] = "", f_dec[256] = "";
+		extract_query_param(query_str, "id", cid, sizeof(cid));
+		extract_query_param(query_str, "file", f_raw, sizeof(f_raw));
+		if (f_raw[0] != '\0') {
+			url_decode_into(f_raw, f_dec, sizeof(f_dec));
+			if (!is_safe_rel_diff_path(f_dec)) {
+				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_diff_path\"}");
+				return true;
+			}
+		}
+		char *diff_out = (char *)malloc(131072u);
+		if (diff_out) {
+			render_diff_json(cid, f_dec, diff_out, 131072u);
+			send_json(cfd, 200, "OK", diff_out);
+			free(diff_out);
+		} else {
+			send_json(cfd, 500, "Internal Server Error", "{\"ok\":false}");
+		}
+		return true;
+	}
+
+	if (strncmp(raw_path, "/api/conversations/", 19u) == 0 &&
+	    strchr(raw_path + 19u, '/') == NULL && raw_path[19] != '\0') {
+		const char *cid = raw_path + 19u;
+		if (!is_safe_conv_id(cid)) {
+			send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_conversation_id\"}");
+		} else {
+			char *single_out = (char *)malloc(32768u);
+			if (single_out && render_single_conversation_json(cid, single_out, 32768u) > 0u) {
+				send_json(cfd, 200, "OK", single_out);
+			} else {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"conversation_not_found\"}");
+			}
+			free(single_out);
+		}
+		return true;
 	}
 
 	if (strcmp(raw_path, "/api/overview") == 0) {
@@ -12475,7 +12579,7 @@ int main(int argc, char **argv) {
 
 	pthread_attr_t w_attr;
 	pthread_attr_init(&w_attr);
-	(void)pthread_attr_setstacksize(&w_attr, 4u * 1024u * 1024u);
+	(void)pthread_attr_setstacksize(&w_attr, 8u * 1024u * 1024u);
 
 	pthread_t workers[CSG_POOL_WORKERS];
 	int started_workers = 0;
