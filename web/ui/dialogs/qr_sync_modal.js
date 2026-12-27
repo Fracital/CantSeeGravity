@@ -254,7 +254,7 @@ export class QrSyncModalController {
     }
   }
 
-  async open(openerEl = null) {
+  async open(openerEl = null, initialMode = "present") {
     const root = this.getRoot();
     if (!root) return false;
     const alreadyOpen = root.hasAttribute("data-open") && !root.hidden;
@@ -289,9 +289,14 @@ export class QrSyncModalController {
     positioner?.addEventListener("click", this._onPositionerClick);
 
     this.toggleWords(false);
-    this.switchMode("present");
+    const startScan = initialMode === "scan" || initialMode === "join";
+    this.switchMode(startScan ? "scan" : "present");
     const firstFocusable = root.querySelector('[data-autofocus="true"]') || root.querySelector(FOCUSABLE_SEL);
     if (firstFocusable instanceof HTMLElement) firstFocusable.focus({ preventScroll: true });
+
+    if (startScan) {
+      return this.startScanner();
+    }
 
     if (this.onMintEnrollment) {
       await this.generate();
@@ -892,10 +897,8 @@ export async function openQrSyncModal(opts = {}) {
   const existing = typeof window !== "undefined" ? window.csgQrSyncModal : null;
   const ctrl = existing && typeof existing.open === "function" ? existing : wireQrSyncModal(opts);
   const opener = opts && opts.openerEl ? opts.openerEl : null;
-  await ctrl.open(opener);
-  if (opts && (opts.mode === "scan" || opts.mode === "join")) {
-    await ctrl.startScanner();
-  }
+  const mode = opts && (opts.mode === "scan" || opts.mode === "join") ? "scan" : "present";
+  await ctrl.open(opener, mode);
   return ctrl;
 }
 

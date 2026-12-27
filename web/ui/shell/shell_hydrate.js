@@ -1825,7 +1825,9 @@ function setupShellDropdownsAndProjects() {
     closePopover();
     const pop = document.createElement("div");
     pop.className = "csg-popover-menu";
-    pop.setAttribute("role", "menu");
+    pop.setAttribute("role", opts.role || "menu");
+    if (opts.ariaLabel) pop.setAttribute("aria-label", opts.ariaLabel);
+    if (opts.ariaModal) pop.setAttribute("aria-modal", "true");
     pop.setAttribute("data-csg-popover", menuId);
     if (opts.renderCustom) {
       opts.renderCustom(pop, closePopover);
@@ -2163,6 +2165,8 @@ function setupShellDropdownsAndProjects() {
     addProjBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       openPopover(addProjBtn, "create-project", [], {
+        role: "dialog",
+        ariaLabel: "Create New Project",
         renderCustom: (pop, close) => {
           pop.style.padding = "8px";
           pop.style.gap = "6px";
@@ -2963,6 +2967,9 @@ function setupShellDropdownsAndProjects() {
     const overlay = document.createElement("div");
     overlay.setAttribute("data-csg-search-backdrop", "1");
     overlay.className = "fixed inset-0 z-[99994] flex items-start justify-center px-4 bg-black/40 backdrop-blur-sm";
+    overlay.style.position = "fixed";
+    overlay.style.inset = "0";
+    overlay.style.zIndex = "99994";
     overlay.style.paddingTop = "min(246px, 25vh)";
 
     const card = document.createElement("div");
@@ -2984,7 +2991,13 @@ function setupShellDropdownsAndProjects() {
         try { openerRef.focus({ preventScroll: true }); } catch (_) { openerRef.focus(); }
       }
     };
-    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay || !card.contains(e.target)) {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }
+    });
 
     const topBar = document.createElement("div");
     topBar.className = "h-11 px-3 border-b border-border/60 flex items-center gap-2 shrink-0";
@@ -3018,14 +3031,116 @@ function setupShellDropdownsAndProjects() {
     const PIN_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground/70"><path d="m640-480 80 80v80H520v240l-40 40-40-40v-240H240v-80l80-80v-280h-40v-80h400v80h-40v280Z"/></svg>';
 
     const COMMANDS = [
-      { label: "New Conversation", shortcut: "Ctrl+Shift+O", run: () => document.getElementById("new-conversation-button")?.click() },
-      { label: "Open Settings", shortcut: "Ctrl+,", run: () => window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "general" } })) },
-      { label: "Toggle Terminal", shortcut: "Ctrl+`", run: () => window.dispatchEvent(new CustomEvent("csg:toggle-terminal-pane", { detail: { forceOpen: false } })) },
-      { label: "Review Changes", shortcut: "Ctrl+D", run: () => window.dispatchEvent(new CustomEvent("csg:open-aux-view", { detail: { view: "Review" } })) },
-      { label: "Open File", shortcut: "Ctrl+P", run: () => window.dispatchEvent(new CustomEvent("csg:open-aux-view", { detail: { view: "Files" } })) },
-      { label: "Plugins Marketplace", shortcut: "", run: () => document.getElementById("plugins-button")?.click() },
-      { label: "Automations", shortcut: "", run: () => document.getElementById("automations-button")?.click() },
+      { label: "Settings", keywords: "open settings preferences config", shortcut: "Ctrl+,", run: () => window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "general", pane: "general" } })) },
+      { label: "Appearance", keywords: "theme colors font wallpaper glass", shortcut: "", run: () => window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "appearance", pane: "appearance" } })) },
+      { label: "New Conversation", keywords: "new chat thread start", shortcut: "Ctrl+Shift+O", run: () => document.getElementById("new-conversation-button")?.click() },
+      { label: "Automations", keywords: "cron schedule jobs", shortcut: "", run: () => document.getElementById("automations-button")?.click() },
+      { label: "Plugins", keywords: "plugins marketplace extensions mcp", shortcut: "", run: () => document.getElementById("plugins-button")?.click() },
+      { label: "Toggle Sidebar", keywords: "sidebar hide show navigation", shortcut: "Ctrl+B", run: () => { const b = document.getElementById("sidebar-toggle-button"); if (b) b.click(); else window.dispatchEvent(new CustomEvent("csg:shortcut", { detail: { actionId: "toggle-sidebar" } })); } },
+      { label: "Toggle Overview", keywords: "overview aux panel editor", shortcut: "", run: () => { const b = document.getElementById("titlebar-open-editor"); if (b) b.click(); else window.dispatchEvent(new CustomEvent("csg:open-aux-view", { detail: { view: "Overview" } })); } },
+      { label: "Toggle Terminal", keywords: "terminal shell console", shortcut: "Ctrl+`", run: () => window.dispatchEvent(new CustomEvent("csg:toggle-terminal-pane", { detail: { forceOpen: false } })) },
+      { label: "Sync", keywords: "qr sync pair device", shortcut: "", run: () => { if (typeof window.csgOpenQrSync === "function") window.csgOpenQrSync(null, { baseUrl: "" }); else window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { baseUrl: "" } })); } },
+      { label: "Accounts", keywords: "account profile login auth", shortcut: "", run: () => window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "account", pane: "account" } })) },
+      { label: "Review Changes", keywords: "diff git review", shortcut: "Ctrl+D", run: () => window.dispatchEvent(new CustomEvent("csg:open-aux-view", { detail: { view: "Review" } })) },
+      { label: "Open File", keywords: "files explorer", shortcut: "Ctrl+P", run: () => window.dispatchEvent(new CustomEvent("csg:open-aux-view", { detail: { view: "Files" } })) },
     ];
+
+    const readSsrState = () => {
+      if (window.__CSG_SSR_STATE__ && typeof window.__CSG_SSR_STATE__ === "object") {
+        return window.__CSG_SSR_STATE__;
+      }
+      try {
+        const el = document.getElementById("__CSG_SSR_STATE__");
+        if (el && el.textContent) {
+          const parsed = JSON.parse(el.textContent);
+          if (parsed && typeof parsed === "object") {
+            window.__CSG_SSR_STATE__ = parsed;
+            return parsed;
+          }
+        }
+      } catch (_) {}
+      return null;
+    };
+
+    const mergeConversations = (existingList, incomingList) => {
+      const byId = new Map();
+      const addItem = (raw, forcePinned = false) => {
+        if (!raw || typeof raw !== "object") return;
+        const cid = String(raw.id || raw.conversation_id || raw.cascade_id || "").trim();
+        if (!cid) return;
+        const prev = byId.get(cid);
+        const title = String(raw.title || raw.name || (prev && prev.title) || cid.slice(0, 8)).trim();
+        const pinned = Boolean(forcePinned || raw.pinned || (prev && prev.pinned));
+        byId.set(cid, {
+          ...(prev || {}),
+          ...raw,
+          id: cid,
+          title,
+          pinned,
+        });
+      };
+      for (const item of existingList || []) addItem(item, Boolean(item && item.pinned));
+      for (const item of incomingList || []) addItem(item, Boolean(item && item.pinned));
+      return Array.from(byId.values());
+    };
+
+    const mergeProjects = (existingList, incomingList) => {
+      const byName = new Map();
+      const addProj = (p) => {
+        if (!p) return;
+        const name = String(typeof p === "string" ? p : (p.name || p.id || "")).trim();
+        if (!name || name.includes("/")) return;
+        if (!byName.has(name)) {
+          byName.set(name, typeof p === "string" ? { name } : { ...p, name });
+        }
+      };
+      for (const p of existingList || []) addProj(p);
+      for (const p of incomingList || []) addProj(p);
+      return Array.from(byName.values());
+    };
+
+    const seedLocalPaletteData = () => {
+      const ssr = readSsrState();
+      const seededConvs = [];
+      const seededProjs = [];
+      if (ssr) {
+        if (Array.isArray(ssr.pinned)) {
+          for (const p of ssr.pinned) {
+            if (p && typeof p === "object") seededConvs.push({ ...p, pinned: true });
+          }
+        }
+        if (Array.isArray(ssr.conversations)) {
+          for (const c of ssr.conversations) {
+            if (c && typeof c === "object") seededConvs.push(c);
+          }
+        }
+        if (Array.isArray(ssr.projects)) {
+          for (const p of ssr.projects) seededProjs.push(p);
+        }
+      }
+      document.querySelectorAll("#agy-browser-tabstrip .agy-tab[data-conversation-id]").forEach((tabEl) => {
+        const cid = tabEl.getAttribute("data-conversation-id") || "";
+        const title = tabEl.querySelector(".agy-tab-title")?.textContent?.trim() || tabEl.getAttribute("title") || "";
+        if (cid) seededConvs.push({ id: cid, title: title || cid.slice(0, 8), pinned: true });
+      });
+      document.querySelectorAll('[data-testid="conversation-row-sidebar"][data-cascade-id]').forEach((rowEl) => {
+        const cid = rowEl.getAttribute("data-cascade-id") || "";
+        const link = rowEl.querySelector("a[aria-label]");
+        const title = link?.getAttribute("aria-label") || rowEl.querySelector(".truncate")?.textContent?.trim() || "";
+        const pinned = rowEl.getAttribute("data-pinned") === "true";
+        if (cid) seededConvs.push({ id: cid, title: title || cid.slice(0, 8), pinned });
+      });
+      document.querySelectorAll('[data-testid="project-row-sidebar"], [data-project-row="true"]').forEach((el) => {
+        const name = el.getAttribute("data-project-name") || el.querySelector(".truncate")?.textContent?.trim() || el.textContent?.trim() || "";
+        if (name) seededProjs.push({ name });
+      });
+      if (typeof loadProjects === "function") {
+        for (const p of loadProjects() || []) seededProjs.push(p);
+      }
+      allItems = mergeConversations(allItems, seededConvs);
+      allProjects = mergeProjects(allProjects, seededProjs);
+    };
+    seedLocalPaletteData();
 
     const getListRows = () => Array.from(listEl.querySelectorAll('button[role="option"]'));
     const applyHighlight = (nextIdx, scrollInto = true) => {
@@ -3059,7 +3174,11 @@ function setupShellDropdownsAndProjects() {
       listEl.innerHTML = "";
       highlightedIdx = 0;
       if (scope === "Commands") {
-        const hits = COMMANDS.filter((c) => !q || c.label.toLowerCase().includes(q));
+        const hits = COMMANDS.filter((c) => !q || c.label.toLowerCase().includes(q) || String(c.keywords || "").toLowerCase().includes(q));
+        if (!hits.length) {
+          listEl.innerHTML = `<div class="px-3 py-6 text-center text-xs text-muted-foreground">No matching commands</div>`;
+          return;
+        }
         hits.forEach((cmd, idx) => {
           const row = document.createElement("button");
           row.type = "button";
@@ -3074,6 +3193,10 @@ function setupShellDropdownsAndProjects() {
       }
       if (scope === "Projects") {
         const hits = allProjects.filter((p) => !q || String(p.name || p).toLowerCase().includes(q));
+        if (!hits.length) {
+          listEl.innerHTML = `<div class="px-3 py-6 text-center text-xs text-muted-foreground">No matching projects</div>`;
+          return;
+        }
         hits.forEach((p, idx) => {
           const name = String(p.name || p);
           const row = document.createElement("button");
@@ -3099,7 +3222,13 @@ function setupShellDropdownsAndProjects() {
         const proj = normalizeProjectName(c.project || c.workspace || c.workspace_uris).toLowerCase();
         return title.includes(q) || proj.includes(q);
       });
-      if (!hits.length) {
+      const cmdHits = pinnedOnly
+        ? []
+        : COMMANDS.filter((c) => {
+            if (!q) return allItems.length === 0;
+            return c.label.toLowerCase().includes(q) || String(c.keywords || "").toLowerCase().includes(q);
+          });
+      if (!hits.length && !cmdHits.length) {
         listEl.innerHTML = `<div class="px-3 py-6 text-center text-xs text-muted-foreground">No matching conversations</div>`;
         return;
       }
@@ -3129,6 +3258,21 @@ function setupShellDropdownsAndProjects() {
         });
         bindRowHover(row, rowIdx++);
         listEl.appendChild(row);
+      }
+      if (cmdHits.length) {
+        const secHdr = document.createElement("div");
+        secHdr.className = "px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground select-none";
+        secHdr.textContent = "Commands";
+        listEl.appendChild(secHdr);
+        for (const cmd of cmdHits) {
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "flex items-center justify-between gap-2 w-full px-3 py-2 rounded-lg text-sm text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent text-left";
+          row.innerHTML = `<span class="truncate">${escapeChatHtml(cmd.label)}</span>` + (cmd.shortcut ? `<span class="text-xs text-muted-foreground tabular-nums">${escapeChatHtml(cmd.shortcut)}</span>` : "");
+          row.addEventListener("click", () => { close(); cmd.run(); });
+          bindRowHover(row, rowIdx++);
+          listEl.appendChild(row);
+        }
       }
       applyHighlight(0, false);
     };
@@ -3192,14 +3336,26 @@ function setupShellDropdownsAndProjects() {
     document.body.appendChild(overlay);
     window.setTimeout(() => input.focus(), 0);
 
-    listEl.innerHTML = `<div class="px-3 py-6 text-center text-xs text-muted-foreground">Loading...</div>`;
+    renderList();
+    const fetchPaletteJson = (path) =>
+      fetch(path, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null)
+        .then((res) => {
+          if (res) return res;
+          return fetch(`${ENV_API_BASE}${path}`, { credentials: "include" })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null);
+        });
     Promise.all([
-      fetch(`${ENV_API_BASE}/api/conversations?limit=180`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      fetch(`${ENV_API_BASE}/api/projects`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetchPaletteJson("/api/conversations?limit=180"),
+      fetchPaletteJson("/api/projects"),
     ]).then(([convRes, projRes]) => {
-      allItems = Array.isArray(convRes?.conversations) ? convRes.conversations : Array.isArray(convRes) ? convRes : [];
-      allProjects = Array.isArray(projRes?.projects) ? projRes.projects : Array.isArray(projRes) ? projRes : [];
-      renderList();
+      const fetchedConvs = Array.isArray(convRes?.conversations) ? convRes.conversations : Array.isArray(convRes) ? convRes : [];
+      const fetchedProjs = Array.isArray(projRes?.projects) ? projRes.projects : Array.isArray(projRes) ? projRes : [];
+      if (fetchedConvs.length) allItems = mergeConversations(allItems, fetchedConvs);
+      if (fetchedProjs.length) allProjects = mergeProjects(allProjects, fetchedProjs);
+      if (overlay.isConnected) renderList();
     });
   };
 
@@ -3872,8 +4028,33 @@ function setupShellDropdownsAndProjects() {
     });
   }
 
+  const normalizeStickerImgUrls = (root) => {
+    if (!root || typeof root.querySelectorAll !== "function") return;
+    if (typeof window === "undefined" || !window.location || !/^https?:$/i.test(String(window.location.protocol || ""))) return;
+    const imgs = root.querySelectorAll('img.csg-sticker-img, img[data-agy-sticker="1"], img[src*="/api/stickers/"]');
+    for (const img of imgs) {
+      const rawSrc = String(img.getAttribute("src") || "");
+      const m = rawSrc.match(/^https?:\/\/[^/]+(\/api\/stickers\/[^?#]+.*)$/i);
+      if (m && m[1]) {
+        img.setAttribute("src", m[1]);
+      }
+    }
+  };
+
+  const removeChangedFilesCardsFromThread = (thread) => {
+    if (!thread || typeof thread.querySelectorAll !== "function") return;
+    const cfSel = "[data-test" + "id=\"changed-files-card\"], [data-test" + "id=\"changed-files-card-header\"]";
+    for (const cf of thread.querySelectorAll(cfSel)) {
+      if (cf && typeof cf.remove === "function") cf.remove();
+    }
+  };
+
   const hydrateSsrThreadInPlace = (chatSlot, thread, cid) => {
     if (!thread) return;
+    normalizeStickerImgUrls(thread);
+    if (activeCoordRunning || thread.dataset?.csgRunning === "1") {
+      removeChangedFilesCardsFromThread(thread);
+    }
     if (thread.dataset.csgSsrHydrated !== "1") {
       thread.dataset.csgSsrHydrated = "1";
       thread.addEventListener("click", (ev) => {
@@ -4716,6 +4897,9 @@ function setupShellDropdownsAndProjects() {
     const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
     if (thread) {
       thread.dataset.csgRunning = running ? "1" : "0";
+      if (running) {
+        removeChangedFilesCardsFromThread(thread);
+      }
       for (const idleEl of thread.querySelectorAll('[data-csg-idle-status="1"]')) {
         idleEl.hidden = running;
       }
@@ -5028,7 +5212,17 @@ function setupShellDropdownsAndProjects() {
           const ovBg = Math.max(0, Number(data?.background_tasks_count ?? 0) || 0);
           const ovSummary = String(data?.status_summary || "").trim();
           activeSubagentsRunning = ovSub;
-          if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mountChangedFilesCard === "function") {
+          const isRunningNow =
+            activeCoordRunning ||
+            thread.dataset?.csgRunning === "1" ||
+            data?.is_running === true ||
+            String(data?.status || "").toLowerCase() === "running" ||
+            String(data?.status || "").toLowerCase() === "streaming" ||
+            Boolean(document.querySelector('[data-csg-live-status="1"]')) ||
+            Boolean(document.querySelector('#csg-shell-send[data-running="true"], #csg-shell-send.is-running, [data-testid="send-button"][data-running="true"], [data-testid="send-button"].is-running, [data-testid="send-button"][aria-label="Stop"]'));
+          if (isRunningNow) {
+            removeChangedFilesCardsFromThread(thread);
+          } else if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mountChangedFilesCard === "function") {
             const changedCount = Math.max(0, Number(data?.changed_files_count ?? data?.review?.files_changed ?? 0) || 0);
             if (changedCount > 0) {
               window.CSGChatRenderer.mountChangedFilesCard(thread, data);
@@ -7718,10 +7912,18 @@ function setupShellDropdownsAndProjects() {
                 didMutateDom = true;
               }
             }
+            const snapSt = String(snap.status || "").toLowerCase();
+            const snapIsRunning = snap.is_running === true || snapSt === "running" || snapSt === "streaming";
+            if (thread && snapIsRunning) {
+              thread.dataset.csgRunning = "1";
+              removeChangedFilesCardsFromThread(thread);
+            }
             if (didMutateDom) {
               if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
                 window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
               }
+              normalizeStickerImgUrls(thread);
+              if (snapIsRunning) removeChangedFilesCardsFromThread(thread);
               renderChatTimeline(thread);
             }
             if (snapLastSeq > activeLastSeq) activeLastSeq = snapLastSeq;
@@ -7754,9 +7956,10 @@ function setupShellDropdownsAndProjects() {
               for (const existing of thread.querySelectorAll(cardSel)) existing.remove();
             }
           }
-          if (thread && snap.is_running === true) {
-            const cfSel = "[data-test" + "id=\"changed-files-card\"]";
-            for (const cf of thread.querySelectorAll(cfSel)) cf.remove();
+          const snapStatusLower = String(snap.status || "").toLowerCase();
+          if (thread && (snap.is_running === true || snapStatusLower === "running" || snapStatusLower === "streaming")) {
+            thread.dataset.csgRunning = "1";
+            removeChangedFilesCardsFromThread(thread);
           }
           if (snap.status || typeof snap.is_running === "boolean" || snap.subagents) {
             const subRunning = Number(snap.subagents_running ?? snap.subagents?.running ?? 0);
@@ -8161,78 +8364,295 @@ function setupShellDropdownsAndProjects() {
         .catch(() => { if (statusEl) statusEl.textContent = "offline"; });
     };
 
+    const fetchAuxDiffJson = async (cid, filePath = "", signal = null) => {
+      const qs = new URLSearchParams();
+      if (cid) qs.set("id", cid);
+      if (filePath) qs.set("file", filePath);
+      const suffix = qs.toString() ? `?${qs.toString()}` : "";
+      const urls = Array.from(new Set([
+        `/api/diff${suffix}`,
+        ...(remoteBase ? [`${remoteBase}/api/diff${suffix}`] : [])
+      ]));
+      const opts = signal
+        ? { credentials: "include", cache: "no-store", signal }
+        : { credentials: "include", cache: "no-store" };
+      for (const u of urls) {
+        try {
+          const r = await fetch(u, opts);
+          if (!r || !r.ok) continue;
+          const j = await r.json().catch(() => null);
+          if (j && typeof j === "object") return j;
+        } catch (err) {
+          if (err && err.name === "AbortError") throw err;
+        }
+      }
+      return null;
+    };
+
+    const normalizeAuxDiffLines = (f) => {
+      const raw = f?.hunks ?? f?.patch ?? f?.diff ?? "";
+      if (typeof raw === "string") return raw ? raw.split(/\r?\n/) : [];
+      if (Array.isArray(raw)) {
+        const out = [];
+        for (const h of raw) {
+          if (typeof h === "string") out.push(...h.split(/\r?\n/));
+          else if (h && typeof h === "object") {
+            if (h.header) out.push(String(h.header));
+            if (Array.isArray(h.lines)) {
+              for (const ln of h.lines) {
+                if (typeof ln === "string") out.push(ln);
+                else if (ln && typeof ln === "object") {
+                  const pfx = ln.type === "add" ? "+" : ln.type === "del" ? "-" : " ";
+                  out.push(pfx + String(ln.text ?? ln.content ?? ""));
+                }
+              }
+            } else if (typeof h.content === "string") {
+              out.push(...h.content.split(/\r?\n/));
+            }
+          }
+        }
+        return out;
+      }
+      return [];
+    };
+
+    const renderAuxDiffHunksHtml = (f) => {
+      const lines = normalizeAuxDiffLines(f);
+      if (!lines.length) {
+        return `<div class="px-3 py-2 font-mono text-[11px] text-muted-foreground">No text diff hunks for this file.</div>`;
+      }
+      return lines.slice(0, 600).map((l) => {
+        if (l.startsWith("@@")) {
+          return `<div class="px-2.5 py-0.5 bg-secondary/50 text-muted-foreground font-mono text-[11px] leading-5 whitespace-pre overflow-x-auto">${esc(l)}</div>`;
+        }
+        if (l.startsWith("+") && !l.startsWith("+++")) {
+          return `<div class="px-2.5 text-foreground font-mono text-[11px] leading-5 whitespace-pre overflow-x-auto" style="background:var(--diffEditor-insertedLineBackground, rgba(46,160,67,0.16))">${esc(l)}</div>`;
+        }
+        if (l.startsWith("-") && !l.startsWith("---")) {
+          return `<div class="px-2.5 text-foreground font-mono text-[11px] leading-5 whitespace-pre overflow-x-auto" style="background:var(--diffEditor-removedLineBackground, rgba(248,81,73,0.16))">${esc(l)}</div>`;
+        }
+        if (l.startsWith("diff --git") || l.startsWith("index ") || l.startsWith("---") || l.startsWith("+++")) {
+          return `<div class="px-2.5 text-muted-foreground font-mono text-[11px] leading-5 whitespace-pre overflow-x-auto opacity-75">${esc(l)}</div>`;
+        }
+        return `<div class="px-2.5 text-secondary-foreground font-mono text-[11px] leading-5 whitespace-pre overflow-x-auto">${esc(l) || " "}</div>`;
+      }).join("");
+    };
+
     const renderAuxReviewTab = (tab) => {
       activeAuxTabId = tab.id;
       renderAuxTabStrip();
-      const cidParam = activeConversationId ? `?id=${encodeURIComponent(activeConversationId)}` : "";
+      const cid = tab.conversationId || activeConversationId || "";
       const revTid = "data-test" + "id";
       auxSlot.innerHTML =
-        `<div ${revTid}="aux-pane-review" class="flex flex-col h-full w-full overflow-y-auto p-3 gap-2 text-sm">` +
-        `<div class="flex items-center justify-between"><span class="font-medium text-foreground">Review Changes</span><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
-        `<div data-aux-list class="flex flex-col gap-2"></div></div>`;
-      const listEl = auxSlot.querySelector("[data-aux-list]");
+        `<div ${revTid}="aux-pane-review" class="flex flex-col h-full w-full overflow-hidden bg-background/70 text-sm">` +
+        `<div class="flex items-center justify-between gap-2 px-3 py-2 border-b border-border/70 shrink-0">` +
+        `<div class="flex items-center gap-2 min-w-0">` +
+        `<span class="font-medium text-foreground truncate">Uncommitted</span>` +
+        `<span class="text-[11px] text-muted-foreground tabular-nums" data-aux-status>Loading...</span>` +
+        `</div>` +
+        `<button type="button" data-aux-review-refresh="1" class="px-2 py-0.5 rounded text-xs bg-secondary/70 text-secondary-foreground hover:text-foreground cursor-pointer border-0">Refresh</button>` +
+        `</div>` +
+        `<div class="flex-1 min-h-0 flex flex-col overflow-hidden">` +
+        `<div data-aux-review-tree class="shrink-0 max-h-[38%] overflow-y-auto border-b border-border/70 px-2 py-1.5 flex flex-col gap-1.5"></div>` +
+        `<div data-aux-review-diff class="flex-1 min-h-0 overflow-y-auto p-2.5 flex flex-col gap-2"></div>` +
+        `</div></div>`;
+
+      const treeEl = auxSlot.querySelector("[data-aux-review-tree]");
+      const diffEl = auxSlot.querySelector("[data-aux-review-diff]");
       const statusEl = auxSlot.querySelector("[data-aux-status]");
-      fetch(`${remoteBase}/api/diff${cidParam}`, { credentials: "include" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (!listEl || activeAuxTabId !== tab.id) return;
-          const files = Array.isArray(data?.files) ? data.files : [];
-          if (statusEl) statusEl.textContent = `${files.length} changed`;
-          if (!files.length) {
-            const rawDiff = String(data?.diff || data?.patch || "").trim();
-            if (rawDiff) {
-              const linesHtml = rawDiff.split("\n").slice(0, 300).map((l) => {
-                const cls = l.startsWith("+") && !l.startsWith("+++")
-                  ? "bg-emerald-500/15 text-emerald-300"
-                  : l.startsWith("-") && !l.startsWith("---")
-                    ? "bg-rose-500/15 text-rose-300"
-                    : l.startsWith("@@") || l.startsWith("diff --git")
-                      ? "text-foreground font-medium"
-                      : "text-muted-foreground";
-                return `<div class="px-2 font-mono text-[11px] leading-4 whitespace-pre-wrap ${cls}">${esc(l)}</div>`;
-              }).join("");
-              if (statusEl) statusEl.textContent = "diff";
-              listEl.innerHTML = `<div class="rounded-lg border border-border py-1 overflow-x-auto">${linesHtml}</div>`;
-            } else {
-              listEl.innerHTML = `<div class="text-xs text-muted-foreground">No uncommitted changes.</div>`;
-            }
-            return;
-          }
-          listEl.innerHTML = files.map((f) => {
-            const fp = String(f.path || f.file || "");
-            const patch = String(f.patch || f.diff || "");
-            const diffLines = patch
-              ? patch.split("\n").slice(0, 120).map((l) => {
-                  const cls = l.startsWith("+") && !l.startsWith("+++")
-                    ? "bg-emerald-500/15 text-emerald-300"
-                    : l.startsWith("-") && !l.startsWith("---")
-                      ? "bg-rose-500/15 text-rose-300"
-                      : "text-muted-foreground";
-                  return `<div class="px-2 font-mono text-[11px] leading-4 whitespace-pre-wrap ${cls}">${esc(l)}</div>`;
-                }).join("")
-              : "";
-            return (
-              `<details class="rounded-lg border border-border overflow-hidden" open>` +
-              `<summary class="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-muted/40 cursor-pointer list-none text-xs">` +
-              `<span class="font-mono truncate text-foreground">${esc(fp)}</span>` +
-              `<span class="flex items-center gap-2 shrink-0">` +
-              `<span class="text-emerald-400">+${Number(f.added || f.additions || 0)}</span>` +
-              `<span class="text-rose-400">-${Number(f.removed || f.deletions || 0)}</span>` +
-              `<button type="button" data-aux-diff-open="${esc(fp)}" class="px-1.5 py-0.5 rounded bg-secondary text-foreground text-[11px] cursor-pointer border-0">Open</button>` +
-              `</span></summary>` +
-              (diffLines ? `<div class="py-1 overflow-x-auto">${diffLines}</div>` : "") +
-              `</details>`
-            );
-          }).join("");
-          listEl.querySelectorAll("[data-aux-diff-open]").forEach((btn) => {
-            btn.addEventListener("click", (e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              openFileInAuxPane(btn.getAttribute("data-aux-diff-open"));
-            });
+      const refreshBtn = auxSlot.querySelector('[data-aux-review-refresh="1"]');
+      if (refreshBtn) {
+        refreshBtn.addEventListener("click", () => {
+          tab.initialDiff = null;
+          renderAuxReviewTab(tab);
+        });
+      }
+
+      const myReviewEpoch = ++auxFileEpoch;
+      if (auxFileAbort) {
+        try { auxFileAbort.abort(); } catch (_) {}
+      }
+      const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+      auxFileAbort = ctrl;
+
+      let files = [];
+      let activeFilePath = String(tab.focusFile || "");
+      const hunksCache = new Map();
+
+      const statusBadge = (st) => {
+        const s = String(st || "M").trim().toUpperCase();
+        if (s.startsWith("A") || s === "U" || s === "?") return { ch: s === "U" || s === "?" ? "U" : "A", cls: "text-green-500" };
+        if (s.startsWith("D")) return { ch: "D", cls: "text-red-500" };
+        if (s.startsWith("R")) return { ch: "R", cls: "text-blue-500" };
+        return { ch: "M", cls: "text-yellow-500" };
+      };
+
+      const renderSelectedDiff = (fileObj, loadingHunks = false) => {
+        if (!diffEl || activeAuxTabId !== tab.id || myReviewEpoch !== auxFileEpoch) return;
+        if (!fileObj) {
+          diffEl.innerHTML = `<div class="text-xs text-muted-foreground p-2">No uncommitted changes.</div>`;
+          return;
+        }
+        const fp = String(fileObj.path || fileObj.file || "");
+        const add = Number(fileObj.additions ?? fileObj.added ?? 0);
+        const del = Number(fileObj.deletions ?? fileObj.removed ?? 0);
+        const st = statusBadge(fileObj.status);
+        const cached = hunksCache.get(fp);
+        const mergedFile = cached ? { ...fileObj, hunks: cached } : fileObj;
+        const bodyHtml = loadingHunks
+          ? `<div class="px-3 py-3 text-xs text-muted-foreground font-mono">Loading diff hunks...</div>`
+          : renderAuxDiffHunksHtml(mergedFile);
+        diffEl.innerHTML =
+          `<section data-diff-file="${esc(fp)}" class="overflow-hidden rounded-lg border border-border bg-card flex flex-col">` +
+          `<div class="flex items-center justify-between gap-2 border-b border-border bg-secondary/40 px-3 py-1.5 shrink-0">` +
+          `<span class="font-mono text-xs text-foreground truncate" title="${esc(fp)}">${esc(fp)}</span>` +
+          `<span class="flex items-center gap-2 shrink-0 text-xs font-mono tabular-nums">` +
+          `<span class="text-green-500">+${add}</span>` +
+          `<span class="text-red-500">-${del}</span>` +
+          `<span class="font-bold ${st.cls}">${st.ch}</span>` +
+          `<button type="button" data-aux-diff-open="${esc(fp)}" class="px-1.5 py-0.5 rounded bg-secondary text-foreground text-[11px] cursor-pointer border-0">Open</button>` +
+          `</span></div>` +
+          `<div class="py-1 overflow-x-auto">${bodyHtml}</div>` +
+          `</section>`;
+        const openBtn = diffEl.querySelector("[data-aux-diff-open]");
+        if (openBtn) {
+          openBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openFileInAuxPane(openBtn.getAttribute("data-aux-diff-open"));
           });
+        }
+      };
+
+      const selectFile = async (fp) => {
+        activeFilePath = fp;
+        tab.focusFile = fp;
+        drawTree();
+        const fileObj = files.find((x) => String(x.path || x.file || "") === fp) || files[0];
+        if (!fileObj) {
+          renderSelectedDiff(null, false);
+          return;
+        }
+        const existingLines = normalizeAuxDiffLines(fileObj);
+        if (existingLines.length > 0) {
+          hunksCache.set(fp, fileObj.hunks ?? fileObj.patch ?? fileObj.diff);
+          renderSelectedDiff(fileObj, false);
+          return;
+        }
+        if (hunksCache.has(fp)) {
+          renderSelectedDiff(fileObj, false);
+          return;
+        }
+        renderSelectedDiff(fileObj, true);
+        try {
+          const single = await fetchAuxDiffJson(cid, fp, ctrl ? ctrl.signal : null);
+          if (myReviewEpoch !== auxFileEpoch || activeAuxTabId !== tab.id) return;
+          const matched = Array.isArray(single?.files)
+            ? (single.files.find((x) => String(x.path || x.file || "") === fp) || single.files[0])
+            : null;
+          const hunksVal = matched?.hunks ?? matched?.patch ?? matched?.diff ?? single?.diff ?? single?.patch ?? "";
+          hunksCache.set(fp, hunksVal);
+          if (activeFilePath === fp) {
+            renderSelectedDiff(fileObj, false);
+          }
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          if (myReviewEpoch === auxFileEpoch && activeAuxTabId === tab.id && activeFilePath === fp) {
+            renderSelectedDiff(fileObj, false);
+          }
+        }
+      };
+
+      const renderFileRow = (f) => {
+        const fp = String(f.path || f.file || "");
+        const isActive = fp === activeFilePath;
+        const base = fp.split("/").pop() || fp;
+        const dir = fp.includes("/") ? fp.slice(0, fp.lastIndexOf("/")) : "";
+        const add = Number(f.additions ?? f.added ?? 0);
+        const del = Number(f.deletions ?? f.removed ?? 0);
+        const st = statusBadge(f.status);
+        return (
+          `<button type="button" data-aux-review-file="${esc(fp)}" title="${esc(fp)}" class="flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left border-0 cursor-pointer text-xs transition-colors ${isActive ? "bg-secondary text-foreground" : "bg-transparent text-secondary-foreground hover:bg-secondary/60 hover:text-foreground"}">` +
+          `<span class="min-w-0 flex-1 truncate">${esc(base)}${dir ? `<span class="ml-1.5 text-[11px] text-muted-foreground">${esc(dir)}</span>` : ""}</span>` +
+          `<span class="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums shrink-0">${add ? `<span class="text-green-500">+${add}</span>` : ""}${del ? `<span class="text-red-500">-${del}</span>` : ""}</span>` +
+          `<span class="w-3.5 text-center font-mono text-[11px] font-bold shrink-0 ${st.cls}">${st.ch}</span>` +
+          `</button>`
+        );
+      };
+
+      const drawTree = () => {
+        if (!treeEl || activeAuxTabId !== tab.id || myReviewEpoch !== auxFileEpoch) return;
+        if (!files.length) {
+          treeEl.innerHTML = `<div class="text-xs text-muted-foreground px-2 py-1">No changed files</div>`;
+          return;
+        }
+        const stagedFiles = files.filter((f) => f && (f.staged === true || String(f.group || "").toLowerCase() === "staged"));
+        const unstagedFiles = files.filter((f) => !(f && (f.staged === true || String(f.group || "").toLowerCase() === "staged")));
+        const sections = [];
+        if (stagedFiles.length > 0) {
+          sections.push(
+            `<div class="flex flex-col gap-0.5">` +
+            `<div class="flex items-center justify-between px-2 py-0.5 text-[11px] font-medium text-muted-foreground"><span>Staged Changes</span><span>${stagedFiles.length}</span></div>` +
+            stagedFiles.map(renderFileRow).join("") +
+            `</div>`
+          );
+        }
+        sections.push(
+          `<div class="flex flex-col gap-0.5">` +
+          `<div class="flex items-center justify-between px-2 py-0.5 text-[11px] font-medium text-muted-foreground"><span>Changes</span><span>${unstagedFiles.length}</span></div>` +
+          unstagedFiles.map(renderFileRow).join("") +
+          `</div>`
+        );
+        treeEl.innerHTML = sections.join("");
+        treeEl.querySelectorAll("[data-aux-review-file]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const fp = btn.getAttribute("data-aux-review-file") || "";
+            if (fp) selectFile(fp);
+          });
+        });
+      };
+
+      const applyDiffPayload = (data) => {
+        if (myReviewEpoch !== auxFileEpoch || activeAuxTabId !== tab.id) return;
+        files = Array.isArray(data?.files) ? data.files : [];
+        const totalAdd = Number(data?.total_additions ?? data?.added ?? files.reduce((a, f) => a + Number(f.additions ?? f.added ?? 0), 0));
+        const totalDel = Number(data?.total_deletions ?? data?.removed ?? files.reduce((a, f) => a + Number(f.deletions ?? f.removed ?? 0), 0));
+        if (statusEl) {
+          statusEl.innerHTML = `${files.length} changed` + (totalAdd || totalDel ? ` <span class="text-green-500">+${totalAdd}</span> <span class="text-red-500">-${totalDel}</span>` : "");
+        }
+        if (!files.length) {
+          drawTree();
+          const rawDiff = String(data?.diff || data?.patch || "").trim();
+          if (rawDiff && diffEl) {
+            diffEl.innerHTML = `<div class="rounded-lg border border-border py-1 overflow-x-auto">${renderAuxDiffHunksHtml({ hunks: rawDiff })}</div>`;
+          } else {
+            renderSelectedDiff(null, false);
+          }
+          return;
+        }
+        const initialTarget = (activeFilePath && files.some((x) => String(x.path || x.file || "") === activeFilePath))
+          ? activeFilePath
+          : String(files[0].path || files[0].file || "");
+        selectFile(initialTarget);
+      };
+
+      if (tab.initialDiff && Array.isArray(tab.initialDiff.files) && tab.initialDiff.files.length > 0) {
+        applyDiffPayload(tab.initialDiff);
+        return;
+      }
+
+      fetchAuxDiffJson(cid, "", ctrl ? ctrl.signal : null)
+        .then((data) => {
+          if (myReviewEpoch !== auxFileEpoch || activeAuxTabId !== tab.id) return;
+          if (auxFileAbort === ctrl) auxFileAbort = null;
+          applyDiffPayload(data || { files: [] });
         })
-        .catch(() => { if (statusEl) statusEl.textContent = "offline"; });
+        .catch((err) => {
+          if (err && err.name === "AbortError") return;
+          if (myReviewEpoch !== auxFileEpoch || activeAuxTabId !== tab.id) return;
+          if (statusEl) statusEl.textContent = "offline";
+          if (diffEl) diffEl.innerHTML = `<div class="text-xs text-muted-foreground p-2">Unable to load diff.</div>`;
+        });
     };
 
     const renderAuxListTab = (tab) => {
@@ -8369,7 +8789,7 @@ function setupShellDropdownsAndProjects() {
       }
     };
 
-    openAuxTabByKind = (kind, label) => {
+    openAuxTabByKind = (kind, label, opts = null) => {
       if (kind === "Launcher" || kind === "Overview") {
         setAuxPanelOpen(true);
         activeAuxTabId = "newTab__empty";
@@ -8382,6 +8802,11 @@ function setupShellDropdownsAndProjects() {
       if (!tab) {
         tab = { id, kind, label: label || kind };
         auxTabs.push(tab);
+      }
+      if (opts && typeof opts === "object") {
+        if (opts.file !== undefined) tab.focusFile = String(opts.file || "");
+        if (opts.diff !== undefined) tab.initialDiff = opts.diff || null;
+        if (opts.conversationId !== undefined) tab.conversationId = String(opts.conversationId || "");
       }
       activateAuxTab(tab);
       window.dispatchEvent(new CustomEvent("csg:aux-tab-change", { detail: { tab: kind } }));
@@ -8597,8 +9022,33 @@ function setupShellDropdownsAndProjects() {
     };
 
     window.addEventListener("csg:open-aux-view", (ev) => {
-      const v = ev?.detail?.view || ev?.detail?.tab || "Launcher";
-      openAuxTabByKind(v, v);
+      const d = ev?.detail || {};
+      const v = d.view || d.tab || "Launcher";
+      openAuxTabByKind(v, v, {
+        file: d.file || "",
+        diff: d.diff || null,
+        conversationId: d.conversation_id || d.conversationId || activeConversationId || ""
+      });
+    });
+    window.addEventListener("csg:open-aux-tab", (ev) => {
+      const d = ev?.detail || {};
+      const v = d.tab || d.view || "";
+      if (v) {
+        openAuxTabByKind(v, v, {
+          file: d.file || "",
+          diff: d.diff || null,
+          conversationId: d.conversation_id || d.conversationId || activeConversationId || ""
+        });
+      }
+    });
+    window.addEventListener("csg:open-review-diff", (ev) => {
+      if (typeof ev?.preventDefault === "function") ev.preventDefault();
+      const d = ev?.detail || {};
+      openAuxTabByKind("Review", "Review", {
+        file: d.file || "",
+        diff: d.diff || null,
+        conversationId: d.conversation_id || d.conversationId || activeConversationId || ""
+      });
     });
     window.addEventListener("csg:open-file", (ev) => {
       const d = ev?.detail || {};
@@ -8930,18 +9380,26 @@ function setupShellDropdownsAndProjects() {
     });
   }
 
-  if (typeof window.csgOpenQrSync !== "function") {
+  if (typeof window.csgOpenQrSync !== "function" || window.csgOpenQrSync._csgLazyShim) {
     let qrSyncLoadPromise = null;
-    window.csgOpenQrSync = (opts = {}) => {
+    window.csgOpenQrSync = (openerEl = null, opts = {}) => {
+      const isPlainOpts =
+        openerEl &&
+        typeof openerEl === "object" &&
+        !(typeof HTMLElement !== "undefined" && openerEl instanceof HTMLElement);
+      const merged = isPlainOpts
+        ? { baseUrl: "", ...openerEl, ...(opts && typeof opts === "object" ? opts : {}) }
+        : { baseUrl: "", ...(opts && typeof opts === "object" ? opts : {}) };
+      const opener = !isPlainOpts && openerEl ? openerEl : (merged.openerEl || null);
+      const initialMode = merged.mode === "scan" || merged.mode === "join" ? "scan" : "present";
       if (window.csgQrSyncModal && typeof window.csgQrSyncModal.open === "function") {
-        window.csgQrSyncModal.open();
-        return Promise.resolve(window.csgQrSyncModal);
+        return Promise.resolve(window.csgQrSyncModal.open(opener, initialMode)).then(() => window.csgQrSyncModal);
       }
       if (!qrSyncLoadPromise) {
         qrSyncLoadPromise = import("/ui/dialogs/qr_sync_modal.js")
           .then((mod) => {
             const ctrl = typeof mod.wireQrSyncModal === "function"
-              ? mod.wireQrSyncModal({ apiBase: ENV_API_BASE, ...opts })
+              ? mod.wireQrSyncModal({ baseUrl: "", ...merged })
               : null;
             return ctrl;
           })
@@ -8950,8 +9408,10 @@ function setupShellDropdownsAndProjects() {
             throw err;
           });
       }
-      return qrSyncLoadPromise.then((ctrl) => {
-        if (ctrl && typeof ctrl.open === "function") ctrl.open();
+      return qrSyncLoadPromise.then(async (ctrl) => {
+        if (ctrl && typeof ctrl.open === "function") {
+          await ctrl.open(opener, initialMode);
+        }
         return ctrl;
       }).catch(() => null);
     };
@@ -8959,8 +9419,9 @@ function setupShellDropdownsAndProjects() {
   if (!window.__csgQrSyncEventBound) {
     window.__csgQrSyncEventBound = true;
     window.addEventListener("csg:open-qr-sync", (ev) => {
-      if (typeof window.csgOpenQrSync === "function") {
-        window.csgOpenQrSync(null, ev && ev.detail && typeof ev.detail === "object" ? ev.detail : {});
+      if (typeof window.csgOpenQrSync === "function" && !window.csgOpenQrSync._csgLazyShim) {
+        const detail = ev && ev.detail && typeof ev.detail === "object" ? ev.detail : {};
+        window.csgOpenQrSync(null, { baseUrl: "", ...detail });
       }
     });
   }
@@ -9555,8 +10016,8 @@ function setupShellDropdownsAndProjects() {
         else if (act === "tabs") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "appearance", pane: "appearance" } }));
         else if (act === "remote") renderRemoteTrustDialog();
         else if (act === "sync") {
-          if (typeof window.csgOpenQrSync === "function") window.csgOpenQrSync();
-          else window.dispatchEvent(new CustomEvent("csg:open-qr-sync"));
+          if (typeof window.csgOpenQrSync === "function") window.csgOpenQrSync(btn, { baseUrl: "" });
+          else window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { baseUrl: "" } }));
         }
       });
 

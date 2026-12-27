@@ -1423,6 +1423,7 @@
     return api;
   }
 
+  let qrSyncOpening = false;
   function openQrSyncSafe(source) {
     if (typeof window.csgOpenQrSync === "function" && !window.csgOpenQrSync._csgLazyShim) {
       window.csgOpenQrSync();
@@ -1432,19 +1433,23 @@
       window.csgQrSyncModal.open();
       return;
     }
-    window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { source: source || "account-menu" } }));
+    if (qrSyncOpening) return;
+    qrSyncOpening = true;
     try {
       import("/ui/dialogs/qr_sync_modal.js")
         .then((mod) => {
           if (mod && typeof mod.openQrSyncModal === "function") {
-            return mod.openQrSyncModal();
+            return mod.openQrSyncModal({ baseUrl: "" });
           }
           if (window.csgQrSyncModal && typeof window.csgQrSyncModal.open === "function") {
             return window.csgQrSyncModal.open();
           }
         })
-        .catch(() => {});
-    } catch (_e) {}
+        .catch(() => {})
+        .finally(() => { qrSyncOpening = false; });
+    } catch (_e) {
+      qrSyncOpening = false;
+    }
   }
 
   window.csgMountProfileDropdown = mountProfileDropdown;

@@ -44,6 +44,36 @@ const SVG_USAGE_REFRESH = '<svg xmlns="http://www.w3.org/2000/svg" width="12" he
 const SVG_GOAL_RING = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 animate-spin opacity-50"><path d="M332.55-129.9q-69.29-29.9-121.02-81.63T129.9-332.55T100-480.35t29.96-147.5t81.58-120.61t121.04-81.58T480-860q12.75,0 21.37,8.63T510-829.99t-8.62,21.37T480-800q-133,0-226.5,93.5T160-480t93.5,226.5T480-160t226.5-93.5T800-480q0-12.77 8.63-21.38T830.01-510t21.37,8.62T860-480q0,77.99-29.96,147.42T748.46-211.54T627.85-129.96T480.35-100t-147.8-29.9Z"></path></svg>';
 const SVG_CHECK_SM = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M382-253.85L168.62-467.23l42.77-42.77L382-339.38L748.62-706l42.77,42.77L382-253.85Z"></path></svg>';
 
+const DEFAULT_OVERVIEW_PLUGINS = Object.freeze([
+  { id: "android-compose-preview", title: "Android Compose Preview" },
+  { id: "android-device-hub", title: "Android Device Hub" },
+  { id: "hotbox", title: "Hotbox", auxKind: "Hotbox" },
+  { id: "swarm", title: "Swarm", auxKind: "Swarm" }
+]);
+
+function mergeOverviewPlugins(plugins) {
+  const seen = new Set();
+  const merged = [];
+  const addItem = (p) => {
+    if (!p || typeof p !== "object") return;
+    const title = String(p.title || p.name || p.id || "").trim();
+    const id = String(p.id || title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "plugin").trim();
+    const key = title.toLowerCase() || id.toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    merged.push({
+      id,
+      title: title || id,
+      auxKind: p.auxKind || (key === "hotbox" ? "Hotbox" : key === "swarm" ? "Swarm" : "")
+    });
+  };
+  for (const d of DEFAULT_OVERVIEW_PLUGINS) addItem(d);
+  if (Array.isArray(plugins)) {
+    for (const p of plugins) addItem(p);
+  }
+  return merged;
+}
+
 export const OVERVIEW_SECTION_ITEMS = Object.freeze([
   { key: "review", label: "Review" },
   { key: "files", label: "Files" },
@@ -764,15 +794,17 @@ export function renderOverviewPanelHtml({
       "</div>"
     : "";
 
-  const allPlugins = Array.isArray(plugins) ? plugins : [];
+  const allPlugins = mergeOverviewPlugins(plugins);
   const pluginsSubmenu = pluginsOpen
-    ? '<div role="menu" data-overview-plugins-menu="true" class="agy-overlay surface-glass rounded-[10px] p-1 gap-px border border-border shadow-md flex flex-col mt-1 mb-0.5">' +
+    ? '<div role="menu" aria-label="Plugins" data-overview-plugins-menu="true" class="agy-overlay surface-glass rounded-[10px] p-1 gap-px border border-border bg-card shadow-lg flex flex-col min-w-[216px] pointer-events-auto" style="position: absolute; top: 144px; right: 336px; z-index: 60;">' +
       allPlugins.map((p) => {
-        const pid = escapeHtml(p.id || p.name || "plugin");
-        const pname = escapeHtml(p.title || p.name || pid);
-        return `<button type="button" role="menuitem" data-overview-plugin-id="${pid}" class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-xs text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer border-0 bg-transparent text-left"><span class="truncate">${pname}</span></button>`;
+        const pid = escapeHtml(p.id || p.title || "plugin");
+        const pname = escapeHtml(p.title || pid);
+        const auxAttr = p.auxKind ? ` data-overview-plugin-aux="${escapeHtml(p.auxKind)}"` : "";
+        return `<button type="button" role="menuitem" data-overview-plugin-id="${pid}"${auxAttr} class="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer border-0 bg-transparent text-left transition-colors"><span class="truncate">${pname}</span></button>`;
       }).join("") +
-      '<button type="button" role="menuitem" data-overview-plugins-manage="true" class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-xs text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer border-0 bg-transparent text-left"><span>Manage Plugins</span></button>' +
+      '<div role="separator" class="my-1 h-px bg-border"></div>' +
+      '<button type="button" role="menuitem" data-overview-plugins-manage="true" class="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer border-0 bg-transparent text-left transition-colors"><span>Manage Plugins</span></button>' +
       "</div>"
     : "";
 
@@ -780,7 +812,7 @@ export function renderOverviewPanelHtml({
     sec.review ? `<button data-testid="overview-panel-row-review" data-overview-nav="Review" class="${ROW_CLASS}" type="button">${SVG_REVIEW}<span class="agy-hover-label min-w-0 flex-1 truncate">Review</span><span data-testid="overview-panel-row-review-detail" class="empty:hidden min-w-0 flex-1 basis-0 truncate text-muted-foreground">${detailHtml}</span></button>` : "",
     sec.files ? `<button data-testid="overview-panel-row-files" data-overview-nav="Files" class="${ROW_CLASS}" type="button">${SVG_FILES}<span class="agy-hover-label min-w-0 flex-1 truncate">Files</span></button>` : "",
     sec.terminal ? `<button data-testid="overview-panel-row-terminal" data-overview-nav="Terminal" class="${ROW_CLASS}" type="button">${SVG_TERMINAL}<span class="agy-hover-label min-w-0 flex-1 truncate">Terminal</span></button>` : "",
-    sec.plugins ? `<button type="button" tabindex="0" aria-haspopup="menu" data-no-drag="" data-testid="overview-panel-row-plugins" data-overview-nav="Plugins" class="${ROW_CLASS}" aria-expanded="${pluginsOpen ? "true" : "false"}">${SVG_PLUGINS}<span class="agy-hover-label min-w-0 flex-1 truncate">Plugins</span>${pluginsChevron}</button>${pluginsSubmenu}` : ""
+    sec.plugins ? `<button type="button" tabindex="0" aria-haspopup="menu" data-no-drag="" data-testid="overview-panel-row-plugins" data-overview-nav="Plugins" class="${ROW_CLASS}" aria-expanded="${pluginsOpen ? "true" : "false"}">${SVG_PLUGINS}<span class="agy-hover-label min-w-0 flex-1 truncate">Plugins</span>${pluginsChevron}</button>` : ""
   ].join("");
 
   const subagentsSection = sec.subagents
@@ -825,7 +857,9 @@ export function renderOverviewPanelHtml({
     tasksSection +
     goalsSection +
     artifactsSection +
-    "</div></div></div></div>"
+    "</div></div></div>" +
+    pluginsSubmenu +
+    "</div>"
   );
 }
 
@@ -1133,22 +1167,91 @@ export function mountOverviewPanel(containerEl, options = {}) {
     paint();
   };
 
+  let pluginsHoverCloseTimer = null;
+  const clearPluginsHoverClose = () => {
+    if (pluginsHoverCloseTimer !== null) {
+      clearTimeout(pluginsHoverCloseTimer);
+      pluginsHoverCloseTimer = null;
+    }
+  };
+  const schedulePluginsHoverClose = () => {
+    clearPluginsHoverClose();
+    pluginsHoverCloseTimer = setTimeout(() => {
+      pluginsHoverCloseTimer = null;
+      if (state.pluginsOpen) {
+        state.pluginsOpen = false;
+        paint();
+      }
+    }, 180);
+  };
+  const positionPluginsSubmenu = () => {
+    const menuEl = containerEl.querySelector?.('[data-overview-plugins-menu="true"]');
+    const rowEl = containerEl.querySelector?.('[data-testid="overview-panel-row-plugins"]');
+    const hostEl = containerEl.querySelector?.('[data-testid="overview-panel-host"]');
+    const gutterEl = containerEl.querySelector?.('[data-testid="overview-panel-host-gutter"]');
+    if (!menuEl || !rowEl || !hostEl || typeof rowEl.getBoundingClientRect !== "function" || typeof hostEl.getBoundingClientRect !== "function") {
+      return;
+    }
+    const hostRect = hostEl.getBoundingClientRect();
+    const rowRect = rowEl.getBoundingClientRect();
+    const gutterRect = gutterEl && typeof gutterEl.getBoundingClientRect === "function" ? gutterEl.getBoundingClientRect() : null;
+    if (hostRect.width > 0 && rowRect.height > 0) {
+      const topPx = Math.max(8, Math.round(rowRect.top - hostRect.top));
+      const rightPx = gutterRect && gutterRect.width > 0
+        ? Math.max(16, Math.round(hostRect.right - gutterRect.left + 8))
+        : 336;
+      menuEl.style.top = `${topPx}px`;
+      menuEl.style.right = `${rightPx}px`;
+    }
+  };
+
   const paint = () => {
     containerEl.innerHTML = renderOverviewPanelHtml(state);
+    positionPluginsSubmenu();
     for (const btn of containerEl.querySelectorAll("button[data-overview-nav]")) {
+      const tabName = btn.getAttribute("data-overview-nav");
+      if (tabName === "Plugins") {
+        btn.addEventListener("mouseenter", () => {
+          clearPluginsHoverClose();
+          if (!state.pluginsOpen) {
+            state.customizeOpen = false;
+            state.pluginsOpen = true;
+            paint();
+          }
+        });
+        btn.addEventListener("mouseleave", () => {
+          schedulePluginsHoverClose();
+        });
+      }
       btn.addEventListener("click", (ev) => {
         const tab = btn.getAttribute("data-overview-nav");
         if (tab === "Review") {
-          openReviewDiffView({
-            conversationId: state.conversationId,
-            remoteBase
-          });
+          const hasDockedAux = typeof document !== "undefined" && Boolean(document.getElementById("aux-side-panel-wrap"));
+          if (hasDockedAux && typeof window !== "undefined" && typeof CustomEvent === "function") {
+            const revEv = new CustomEvent("csg:open-review-diff", {
+              detail: { conversation_id: state.conversationId, conversationId: state.conversationId, remoteBase },
+              cancelable: true
+            });
+            window.dispatchEvent(revEv);
+            if (!revEv.defaultPrevented) {
+              window.dispatchEvent(new CustomEvent("csg:open-aux-view", {
+                detail: { view: "Review", conversationId: state.conversationId }
+              }));
+              openAuxSidePanel("Review");
+            }
+          } else {
+            openReviewDiffView({
+              conversationId: state.conversationId,
+              remoteBase
+            });
+          }
         } else if (tab === "Terminal") {
           openOrToggleInlineTerminal({ forceOpen: true });
         } else if (tab === "Files") {
           openAuxSidePanel("Files", { remoteBase, conversationId: state.conversationId });
         } else if (tab === "Plugins") {
           ev.stopPropagation();
+          clearPluginsHoverClose();
           state.customizeOpen = false;
           state.pluginsOpen = !state.pluginsOpen;
           paint();
@@ -1158,10 +1261,20 @@ export function mountOverviewPanel(containerEl, options = {}) {
         window.dispatchEvent(new CustomEvent("csg:overview-nav", { detail: { tab } }));
       });
     }
+    const plugMenuEl = containerEl.querySelector('[data-overview-plugins-menu="true"]');
+    if (plugMenuEl) {
+      plugMenuEl.addEventListener("mouseenter", () => {
+        clearPluginsHoverClose();
+      });
+      plugMenuEl.addEventListener("mouseleave", () => {
+        schedulePluginsHoverClose();
+      });
+    }
     const managePluginsBtn = containerEl.querySelector('[data-overview-plugins-manage="true"]');
     if (managePluginsBtn) {
       managePluginsBtn.addEventListener("click", (ev) => {
         ev.stopPropagation();
+        clearPluginsHoverClose();
         state.pluginsOpen = false;
         paint();
         openPluginsView();
@@ -1170,11 +1283,18 @@ export function mountOverviewPanel(containerEl, options = {}) {
     for (const plugBtn of containerEl.querySelectorAll("[data-overview-plugin-id]")) {
       plugBtn.addEventListener("click", (ev) => {
         ev.stopPropagation();
+        clearPluginsHoverClose();
         const id = plugBtn.getAttribute("data-overview-plugin-id") || "";
+        const auxKind = plugBtn.getAttribute("data-overview-plugin-aux") || "";
         state.pluginsOpen = false;
         paint();
-        openPluginsView();
-        window.dispatchEvent(new CustomEvent("csg:plugin-select", { detail: { id } }));
+        if (auxKind) {
+          window.dispatchEvent(new CustomEvent("csg:open-aux-view", { detail: { view: auxKind } }));
+          openAuxSidePanel(auxKind);
+        } else {
+          openPluginsView();
+        }
+        window.dispatchEvent(new CustomEvent("csg:plugin-select", { detail: { id, auxKind } }));
       });
     }
     const toggleBtn = containerEl.querySelector('[data-testid="toggle-overview-panel"]');
@@ -1537,6 +1657,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
     destroy: () => {
       destroyed = true;
       convEpoch++;
+      clearPluginsHoverClose();
       bumpArtifactEpoch();
       if (activeOverviewHandle === handle) activeOverviewHandle = null;
       if (overviewAbort) {

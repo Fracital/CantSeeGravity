@@ -119,6 +119,16 @@ export function resolveStickerTokenId(rawToken) {
   return null;
 }
 
+export function resolveStickerSrc(fileName) {
+  const cleanFile = String(fileName || "").replace(/^\/+/, "");
+  if (!cleanFile) return "";
+  if (typeof window !== "undefined" && window.location && /^https?:$/i.test(String(window.location.protocol || ""))) {
+    return `/api/stickers/${cleanFile}`;
+  }
+  const apiBase = resolveApiBase();
+  return apiBase ? `${apiBase}/api/stickers/${cleanFile}` : `/api/stickers/${cleanFile}`;
+}
+
 export function renderStickerHtml(index) {
   const resolved = typeof index === "number" ? (Number.isInteger(index) && index >= 0 ? (index <= STICKER_MAX_INDEX ? index : index % STICKER_FILES.length) : null) : resolveStickerTokenId(index);
   if (resolved === null || resolved < 0 || resolved >= STICKER_FILES.length) {
@@ -126,12 +136,8 @@ export function renderStickerHtml(index) {
   }
   const n = resolved;
   const fileName = STICKER_FILES[n];
-  const apiBase = resolveApiBase();
-  const gifSrc = `${apiBase}/api/stickers/${fileName}`;
-  const fallbackSrc = `/api/stickers/${fileName}`;
-  const onError = apiBase
-    ? `if(!this.dataset.csgFb){this.dataset.csgFb='1';this.src='${fallbackSrc}';return;}this.style.display='none';if(this.parentElement)this.parentElement.setAttribute('data-csg-sticker-error','1');if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'`
-    : `this.style.display='none';if(this.parentElement)this.parentElement.setAttribute('data-csg-sticker-error','1');if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'`;
+  const gifSrc = resolveStickerSrc(fileName);
+  const onError = `this.style.display='none';if(this.parentElement)this.parentElement.setAttribute('data-csg-sticker-error','1');if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'`;
   return (
     `<span class="csg-sticker-card" data-sticker-index="${n}" style="display:block;width:fit-content;max-width:104px;margin:4px 0;text-align:left;">` +
     `<img class="csg-sticker-img" data-agy-sticker="1" src="${gifSrc}" alt="Sticker ${n}" decoding="async" ` +
@@ -4018,7 +4024,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     : (Array.isArray(turn.changed_files) && turn.changed_files.length > 0
       ? { file_count: turn.changed_files.length, files: turn.changed_files }
       : null);
-  if (turnDiffPayload) {
+  if (turnDiffPayload && !isConversationCurrentlyRunning(null, opts)) {
     const cfCard = renderChangedFilesCard(turnDiffPayload, { conversationId: opts.conversationId || "" });
     if (cfCard) {
       turnCards.appendChild(cfCard);
@@ -4514,10 +4520,20 @@ export function mergeConsecutiveWorkedRows(threadEl) {
     }
   }
 
-  /* Wave 73 + Wave 75: run integrity sweep + broken-img sweep + changed-files-card mount */
+  /* Wave 73 + Wave 75: run integrity sweep + broken-img sweep + sticker URL normalization + changed-files-card mount */
   sweepChatThreadIntegrity(threadEl);
   applyLatestTurnPositioning(threadEl);
   if (typeof threadEl.querySelectorAll === "function") {
+    if (typeof window !== "undefined" && window.location && /^https?:$/i.test(String(window.location.protocol || ""))) {
+      const stickerImgs = threadEl.querySelectorAll('img.csg-sticker-img, img[data-agy-sticker="1"], img[src*="/api/stickers/"]');
+      for (const sImg of stickerImgs) {
+        const rawSrc = String(sImg.getAttribute("src") || "");
+        const m = rawSrc.match(/^https?:\/\/[^/]+(\/api\/stickers\/[^?#]+.*)$/i);
+        if (m && m[1]) {
+          sImg.setAttribute("src", m[1]);
+        }
+      }
+    }
     const imgs = threadEl.querySelectorAll("img:not(.csg-sticker-img)");
     for (const img of imgs) {
       if (img.complete && img.naturalWidth === 0) {
@@ -4538,10 +4554,10 @@ export function mergeConsecutiveWorkedRows(threadEl) {
 
   if (typeof window !== "undefined" && typeof fetch === "function" && typeof threadEl.querySelector === "function") {
     const cfSel = "[data-test" + "id=\"changed-files-card\"]";
-    const isLiveRunning = Boolean(document.querySelector('[data-csg-live-status="1"]'));
+    const isLiveRunning = isConversationCurrentlyRunning(threadEl);
     if (isLiveRunning) {
-      const existingCf = threadEl.querySelector(cfSel);
-      if (existingCf) existingCf.remove();
+      removeAllChangedFilesCards(threadEl);
+      if (threadEl.parentElement) removeAllChangedFilesCards(threadEl.parentElement);
     } else if (!threadEl.querySelector(cfSel)) {
       let cid = (typeof threadEl.getAttribute === "function" && (threadEl.getAttribute("data-cascade-id") || threadEl.getAttribute("data-conversation-id"))) || "";
       if (!cid && window.location && window.location.search) {
@@ -4763,9 +4779,16 @@ export function renderChangedFilesCard(diffPayload, opts = {}) {
     if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
     if (typeof opts.onReview === "function") opts.onReview(diffPayload);
     if (typeof window !== "undefined" && typeof CustomEvent === "function") {
-      window.dispatchEvent(new CustomEvent("csg:open-review-diff", {
-        detail: { conversation_id: conversationId, diff: diffPayload }
-      }));
+      const openEv = new CustomEvent("csg:open-review-diff", {
+        detail: { conversation_id: conversationId, conversationId, diff: diffPayload },
+        cancelable: true
+      });
+      window.dispatchEvent(openEv);
+      if (!openEv.defaultPrevented) {
+        window.dispatchEvent(new CustomEvent("csg:open-aux-view", {
+          detail: { view: "Review", conversationId, diff: diffPayload }
+        }));
+      }
     }
   });
   header.appendChild(reviewBtn);
@@ -4811,9 +4834,16 @@ export function renderChangedFilesCard(diffPayload, opts = {}) {
     const openRow = () => {
       if (typeof opts.onFileClick === "function") opts.onFileClick(filePath, diffPayload);
       if (typeof window !== "undefined" && typeof CustomEvent === "function") {
-        window.dispatchEvent(new CustomEvent("csg:open-review-diff", {
-          detail: { conversation_id: conversationId, file: filePath, diff: diffPayload }
-        }));
+        const openEv = new CustomEvent("csg:open-review-diff", {
+          detail: { conversation_id: conversationId, conversationId, file: filePath, diff: diffPayload },
+          cancelable: true
+        });
+        window.dispatchEvent(openEv);
+        if (!openEv.defaultPrevented) {
+          window.dispatchEvent(new CustomEvent("csg:open-aux-view", {
+            detail: { view: "Review", conversationId, file: filePath, diff: diffPayload }
+          }));
+        }
       }
     };
     rowBtn.addEventListener("click", openRow);
@@ -4874,10 +4904,29 @@ export async function fetchConversationDiff(conversationId, opts = {}) {
 
 let changedFilesMountGen = 0;
 
+export function isConversationCurrentlyRunning(containerEl = null, opts = {}) {
+  if (opts && (opts.isRunning === true || opts.is_running === true)) return true;
+  const st = String(opts?.status || "").toLowerCase();
+  if (st === "running" || st === "streaming") return true;
+  if (containerEl) {
+    if (containerEl.dataset?.csgRunning === "1") return true;
+    if (typeof containerEl.getAttribute === "function" && containerEl.getAttribute("data-csg-running") === "1") return true;
+  }
+  if (typeof document !== "undefined" && typeof document.querySelector === "function") {
+    if (document.querySelector('[data-csg-live-status="1"]')) return true;
+    if (document.querySelector('.csg-live-chat-thread[data-csg-running="1"]')) return true;
+    if (document.querySelector('#csg-shell-send[data-running="true"], #csg-shell-send.is-running, [data-testid="send-button"][data-running="true"], [data-testid="send-button"].is-running, [data-testid="send-button"][aria-label="Stop"]')) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function removeAllChangedFilesCards(root) {
   if (!root || typeof root.querySelectorAll !== "function") return;
   const cardSel = "[data-test" + "id=\"changed-files-card\"]";
-  const nodes = root.querySelectorAll(cardSel);
+  const hdrSel = "[data-test" + "id=\"changed-files-card-header\"]";
+  const nodes = root.querySelectorAll(`${cardSel}, ${hdrSel}`);
   for (const n of nodes) {
     if (n && typeof n.remove === "function") n.remove();
   }
@@ -4891,6 +4940,11 @@ export async function mountChangedFilesCard(containerEl, conversationIdOrOvervie
     : String(conversationIdOrOverview || "");
   const gen = ++changedFilesMountGen;
   const scopeRoot = containerEl.parentElement || containerEl;
+  if (isConversationCurrentlyRunning(containerEl, opts) || (isOverviewObj && (conversationIdOrOverview.is_running === true || String(conversationIdOrOverview.status || "").toLowerCase() === "running"))) {
+    removeAllChangedFilesCards(scopeRoot);
+    removeAllChangedFilesCards(containerEl);
+    return { card: null, diff: null, suppressed: true };
+  }
   const activeCidBefore = (typeof containerEl.getAttribute === "function" && containerEl.getAttribute("data-cascade-id")) ||
     (scopeRoot && typeof scopeRoot.getAttribute === "function" && scopeRoot.getAttribute("data-cascade-id")) ||
     "";
@@ -4911,6 +4965,11 @@ export async function mountChangedFilesCard(containerEl, conversationIdOrOvervie
     diff = await fetchConversationDiff(conversationId, opts);
   }
   if (gen !== changedFilesMountGen) return { card: null, diff, stale: true };
+  if (isConversationCurrentlyRunning(containerEl, opts)) {
+    removeAllChangedFilesCards(scopeRoot);
+    removeAllChangedFilesCards(containerEl);
+    return { card: null, diff, suppressed: true };
+  }
 
   const activeCid = (typeof containerEl.getAttribute === "function" && containerEl.getAttribute("data-cascade-id")) ||
     (scopeRoot && typeof scopeRoot.getAttribute === "function" && scopeRoot.getAttribute("data-cascade-id")) ||

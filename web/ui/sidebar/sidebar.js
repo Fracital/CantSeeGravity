@@ -1423,8 +1423,10 @@ if (typeof document !== "undefined") {
       let cachedProjects = [];
       let cachedConversations = [];
       const savedPrefs = loadStoredJson(SIDEBAR_PREFS_STORAGE_KEY, {});
+      let shellGroupBy = savedPrefs.groupBy || "status";
       let shellSortMode = savedPrefs.sortMode || "last_updated";
       let shellFilterMode = savedPrefs.filterMode || "all";
+      let shellArchivedOnly = Boolean(savedPrefs.archivedOnly);
       let shellShowProjectFolders = savedPrefs.showProjectFolders !== false;
       let shellManualOrder = loadStoredJson(SIDEBAR_ORDER_STORAGE_KEY, []);
       const archivedIds = new Set(loadStoredJson(SIDEBAR_ARCHIVED_STORAGE_KEY, []));
@@ -1471,8 +1473,10 @@ if (typeof document !== "undefined") {
 
       const persistShellPrefs = () => {
         saveStoredJson(SIDEBAR_PREFS_STORAGE_KEY, {
+          groupBy: shellGroupBy,
           sortMode: shellSortMode,
           filterMode: shellFilterMode,
+          archivedOnly: shellArchivedOnly,
           showProjectFolders: shellShowProjectFolders,
         });
       };
@@ -1638,23 +1642,36 @@ if (typeof document !== "undefined") {
             }
           }
         }
+        let activeCustomizeClose = null;
         const openCustomizePopover = (anchorEl) => {
-          let pop = document.querySelector('[data-testid="customize-sidebar-menu"]');
-          if (pop) {
-            pop.remove();
-            if (anchorEl) anchorEl.setAttribute("aria-expanded", "false");
+          const existingPop = document.querySelector('[data-testid="customize-sidebar-menu"]');
+          if (existingPop) {
+            if (typeof activeCustomizeClose === "function") {
+              activeCustomizeClose();
+            } else {
+              existingPop.remove();
+              if (anchorEl) anchorEl.setAttribute("aria-expanded", "false");
+            }
             return;
           }
-          pop = document.createElement("div");
+          const pop = document.createElement("div");
           pop.setAttribute("data-testid", "customize-sidebar-menu");
           pop.setAttribute("role", "menu");
-          pop.className = "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none p-1.5 flex flex-col gap-0.5";
-          const r = anchorEl ? anchorEl.getBoundingClientRect() : { right: 240, bottom: 180 };
-          pop.style.cssText = `position:fixed;top:${Math.round(r.bottom + 4)}px;left:${Math.max(8, Math.round(r.right - 220))}px;width:220px;z-index:8500;`;
+          pop.setAttribute("aria-label", "Customize Sidebar");
+          pop.setAttribute("aria-orientation", "vertical");
+          pop.setAttribute("data-open", "");
+          pop.className = "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none p-1 flex flex-col gap-px";
+          const r = anchorEl ? anchorEl.getBoundingClientRect() : { left: 220, right: 240, bottom: 238 };
+          pop.style.cssText = `position:fixed;top:${Math.round(r.bottom + 4)}px;left:${Math.max(8, Math.round(r.left))}px;width:240px;z-index:99990;`;
+          const groupOpts = [
+            ["status", "Status"],
+            ["project", "Projects"],
+            ["none", "None"],
+          ];
           const sortOpts = [
-            ["last_updated", "Last Updated", "folder-sort-option-last_updated"],
-            ["last_user_prompt", "Last Prompt", "folder-sort-option-last_user_prompt"],
-            ["custom", "Manual Order", "folder-sort-option-custom"],
+            ["last_updated", "Last Updated"],
+            ["last_user_prompt", "Last Prompt"],
+            ["custom", "Manual Order"],
           ];
           const filterOpts = [
             ["all", "All"],
@@ -1664,72 +1681,116 @@ if (typeof document !== "undefined") {
             ["7d", "7d"],
             ["30d", "30d"],
           ];
-          const itemCls = "agy-overlay-item flex items-center justify-between w-full rounded-md px-2 py-1.5 text-sm text-left cursor-pointer border-0 bg-transparent text-foreground hover:bg-sidebar-secondary";
-          pop.innerHTML = `
-            <div class="px-2 py-1 text-xs font-medium text-muted-foreground select-none">Sort by</div>
-            ${sortOpts.map(([val, lbl, tid]) => `<button type="button" role="menuitemradio" aria-checked="${shellSortMode === val}" data-testid="${tid}" data-shell-sort="${val}" class="${itemCls}"><span>${lbl}</span><span class="text-xs text-muted-foreground">${shellSortMode === val ? "on" : ""}</span></button>`).join("")}
-            <div role="separator" class="h-px bg-border my-1 -mx-1"></div>
-            <div class="px-2 py-1 text-xs font-medium text-muted-foreground select-none">Filter</div>
-            ${filterOpts.map(([val, lbl]) => `<button type="button" role="menuitemradio" aria-checked="${shellFilterMode === val}" data-shell-filter="${val}" class="${itemCls}"><span>${lbl}</span><span class="text-xs text-muted-foreground">${shellFilterMode === val ? "on" : ""}</span></button>`).join("")}
-            <div role="separator" class="h-px bg-border my-1 -mx-1"></div>
-            <button type="button" role="menuitemcheckbox" aria-checked="${shellShowProjectFolders}" data-shell-toggle-projects="1" class="${itemCls}"><span>Show Project Folders</span><span class="text-xs text-muted-foreground">${shellShowProjectFolders ? "On" : "Off"}</span></button>
-          `;
+          const labelOf = (list, val, fallback) => {
+            const hit = list.find(([k]) => k === val);
+            return hit ? hit[1] : fallback;
+          };
+          const chevSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-60"><path d="M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z"/></svg>';
+          const itemCls = "agy-overlay-item flex items-center justify-between gap-2 w-full rounded-md px-2 py-1 text-left cursor-pointer border-0 bg-transparent text-secondary-foreground hover:bg-secondary hover:text-foreground";
+          const renderMenuItems = () => {
+            const groupLabel = labelOf(groupOpts, shellGroupBy, "Status");
+            const sortLabel = labelOf(sortOpts, shellSortMode, "Last Updated");
+            const filterLabel = labelOf(filterOpts, shellFilterMode, "All");
+            pop.innerHTML = `
+              <button type="button" role="menuitem" data-testid="customize-group-by" data-customize-action="group-by" aria-haspopup="menu" class="${itemCls}" style="font-size:13px;line-height:19px;">
+                <span class="truncate">Group By</span>
+                <span class="inline-flex items-center gap-1 text-xs text-muted-foreground shrink-0"><span>${groupLabel}</span>${chevSvg}</span>
+              </button>
+              <button type="button" role="menuitem" data-testid="customize-sort-by" data-customize-action="sort-by" aria-haspopup="menu" class="${itemCls}" style="font-size:13px;line-height:19px;">
+                <span class="truncate">Sort By</span>
+                <span class="inline-flex items-center gap-1 text-xs text-muted-foreground shrink-0"><span>${sortLabel}</span>${chevSvg}</span>
+              </button>
+              <button type="button" role="menuitem" data-testid="customize-filters" data-customize-action="filters" aria-haspopup="menu" class="${itemCls}" style="font-size:13px;line-height:19px;">
+                <span class="truncate">Filters</span>
+                <span class="inline-flex items-center gap-1 text-xs text-muted-foreground shrink-0"><span>${filterLabel}</span>${chevSvg}</span>
+              </button>
+              <button type="button" role="menuitemcheckbox" aria-checked="${shellArchivedOnly ? "true" : "false"}" data-testid="customize-archived-only" data-customize-action="archived-only" class="${itemCls}" style="font-size:13px;line-height:19px;">
+                <span class="truncate">Archived Only</span>
+                <span class="inline-flex items-center justify-center rounded-full transition-colors shrink-0" style="width:28px;height:16px;padding:2px;background:${shellArchivedOnly ? "var(--primary, #2F71E3)" : "rgba(255,255,255,0.16)"};justify-content:${shellArchivedOnly ? "flex-end" : "flex-start"};"><span style="width:12px;height:12px;border-radius:9999px;background:#fff;display:block;"></span></span>
+              </button>
+              <div role="separator" class="h-px bg-border my-1 -mx-1"></div>
+              <button type="button" role="menuitem" data-testid="customize-advanced" data-customize-action="advanced" class="${itemCls}" style="font-size:13px;line-height:19px;">
+                <span class="truncate">Advanced</span>
+              </button>
+            `;
+          };
+          renderMenuItems();
           document.body.appendChild(pop);
           const popRect = pop.getBoundingClientRect();
           const vw = window.innerWidth || 1280;
           const vh = window.innerHeight || 800;
-          const clampedLeft = Math.max(8, Math.min(Math.round(r.right - popRect.width), Math.round(vw - popRect.width - 8)));
+          const clampedLeft = Math.max(8, Math.min(Math.round(r.left), Math.round(vw - popRect.width - 8)));
           const clampedTop = Math.max(8, Math.min(Math.round(r.bottom + 4), Math.round(vh - popRect.height - 8)));
           pop.style.left = `${clampedLeft}px`;
           pop.style.top = `${clampedTop}px`;
           if (anchorEl) anchorEl.setAttribute("aria-expanded", "true");
-          pop.querySelectorAll("[data-shell-sort]").forEach((b) => {
-            b.addEventListener("click", (ev) => {
-              ev.stopPropagation();
-              window.csgSidebarController?.setSortMode?.(b.dataset.shellSort);
-              pop.remove();
-              if (anchorEl) anchorEl.setAttribute("aria-expanded", "false");
-            });
-          });
-          pop.querySelectorAll("[data-shell-filter]").forEach((b) => {
-            b.addEventListener("click", (ev) => {
-              ev.stopPropagation();
-              window.csgSidebarController?.setFilterMode?.(b.dataset.shellFilter);
-              pop.remove();
-              if (anchorEl) anchorEl.setAttribute("aria-expanded", "false");
-            });
-          });
-          const toggleProjBtn = pop.querySelector("[data-shell-toggle-projects]");
-          if (toggleProjBtn) {
-            toggleProjBtn.addEventListener("click", (ev) => {
-              ev.stopPropagation();
-              window.csgSidebarController?.setShowProjectFolders?.(!shellShowProjectFolders);
-              pop.remove();
-              if (anchorEl) anchorEl.setAttribute("aria-expanded", "false");
-            });
-          }
-          const dismiss = (ev) => {
-            if (ev.type === "keydown" && ev.key !== "Escape") return;
-            if (ev.type === "click" && (pop.contains(ev.target) || (anchorEl && anchorEl.contains(ev.target)))) return;
+
+          const closePop = () => {
             pop.remove();
             if (anchorEl) anchorEl.setAttribute("aria-expanded", "false");
             window.removeEventListener("click", dismiss, true);
             window.removeEventListener("keydown", dismiss, true);
+            if (activeCustomizeClose === closePop) activeCustomizeClose = null;
           };
+          activeCustomizeClose = closePop;
+          const dismiss = (ev) => {
+            if (ev.type === "keydown" && ev.key !== "Escape") return;
+            if (ev.type === "click" && (pop.contains(ev.target) || (anchorEl && anchorEl.contains(ev.target)))) return;
+            if (ev.type === "keydown" && ev.key === "Escape") {
+              ev.preventDefault();
+              ev.stopPropagation();
+            }
+            closePop();
+          };
+          pop.addEventListener("click", (ev) => {
+            const btn = ev.target && ev.target.closest("[data-customize-action]");
+            if (!btn) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            const act = btn.getAttribute("data-customize-action");
+            if (act === "group-by") {
+              const idx = groupOpts.findIndex(([k]) => k === shellGroupBy);
+              const next = groupOpts[(idx + 1) % groupOpts.length][0];
+              shellGroupBy = next;
+              shellShowProjectFolders = next !== "none";
+              persistShellPrefs();
+              applyShowProjectFolders();
+              renderMenuItems();
+            } else if (act === "sort-by") {
+              const idx = sortOpts.findIndex(([k]) => k === shellSortMode);
+              const next = sortOpts[(idx + 1) % sortOpts.length][0];
+              window.csgSidebarController?.setSortMode?.(next);
+              renderMenuItems();
+            } else if (act === "filters") {
+              const idx = filterOpts.findIndex(([k]) => k === shellFilterMode);
+              const next = filterOpts[(idx + 1) % filterOpts.length][0];
+              window.csgSidebarController?.setFilterMode?.(next);
+              renderMenuItems();
+            } else if (act === "archived-only") {
+              shellArchivedOnly = !shellArchivedOnly;
+              persistShellPrefs();
+              renderIntoShell(cachedConversations);
+              renderMenuItems();
+            } else if (act === "advanced") {
+              closePop();
+              window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "appearance", pane: "appearance" } }));
+            }
+          });
           setTimeout(() => {
             window.addEventListener("click", dismiss, true);
             window.addEventListener("keydown", dismiss, true);
           }, 0);
         };
-        const activeCustomBtn = visibleCustomBtn || customBtn;
-        if (activeCustomBtn && activeCustomBtn.dataset.csgCustomBound !== "1") {
-          activeCustomBtn.dataset.csgCustomBound = "1";
-          activeCustomBtn.addEventListener("click", (ev) => {
+        if (document.body && document.body.dataset.csgCustomizeDelegated !== "1") {
+          document.body.dataset.csgCustomizeDelegated = "1";
+          document.addEventListener("click", (ev) => {
+            const btn = ev.target && ev.target.closest('[data-testid="customize-sidebar-button"]');
+            if (!btn) return;
             ev.preventDefault();
             ev.stopPropagation();
             notifyCore(SIDEBAR_EVENTS.customizeMenu, "toggle");
-            openCustomizePopover(activeCustomBtn);
-          });
+            openCustomizePopover(btn);
+          }, true);
         }
         applyShowProjectFolders();
         /* Separate collapsible Pinned section above Projects (shown only when Browser Tabs are disabled) */

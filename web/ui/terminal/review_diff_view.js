@@ -361,6 +361,7 @@ if (typeof window !== "undefined") {
   if (!window.__csgReviewDiffListenerBound && typeof window.addEventListener === "function") {
     window.__csgReviewDiffListenerBound = true;
     window.addEventListener("csg:open-review-diff", (ev) => {
+      if (ev?.defaultPrevented) return;
       const detail = ev?.detail || {};
       openReviewDiffView({
         conversationId: detail.conversation_id || detail.conversationId || "",

@@ -17,6 +17,7 @@ const AUTH_VERIFY_URL = process.env.CSG_AUTH_VERIFY_URL || ORCH_URL;
 const AUTH_CACHE_TTL_MS = 5000;
 const AUTH_CACHE_MAX_ENTRIES = 64;
 const verifiedAuthCache = new Map();
+let orchHealthyUntilMs = 0;
 
 const QR_ENROLL_HOST = process.env.CSG_PUBLIC_HOST || "cantseegravity.int.eli.gift";
 const QR_ENROLL_DEFAULT_TTL_SEC = 1800;
@@ -209,26 +210,28 @@ const server = http.createServer(async (req, res) => {
         res.end(errBody);
         return;
       }
-      let orchOk = false;
-      for (let attempt = 0; attempt < 2 && !orchOk; attempt++) {
+      const nowMs = Date.now();
+      let orchOk = nowMs < orchHealthyUntilMs;
+      for (let attempt = 0; attempt < 3 && !orchOk; attempt++) {
         const ac = new AbortController();
-        const timer = setTimeout(() => ac.abort(), 5000);
+        const timer = setTimeout(() => ac.abort(), 10000);
         try {
           const r = await fetch(`${ORCH_URL}/api/remote/info`, { method: "GET", signal: ac.signal });
           orchOk = r.status === 200;
+          if (orchOk) orchHealthyUntilMs = Date.now() + 15000;
         } catch (err) {
           orchOk = false;
           const code = String(err?.cause?.code || err?.code || "");
-          if (attempt === 0 && (code === "ECONNREFUSED" || code === "ECONNRESET" || /ECONNREFUSED|ECONNRESET/i.test(String(err?.message || "")))) {
+          if (attempt < 2 && (code === "ECONNREFUSED" || code === "ECONNRESET" || /ECONNREFUSED|ECONNRESET/i.test(String(err?.message || "")))) {
             clearTimeout(timer);
-            await new Promise((r) => setTimeout(r, 50));
+            await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
             continue;
           }
         } finally {
           clearTimeout(timer);
         }
-        if (!orchOk && attempt === 0) {
-          await new Promise((r) => setTimeout(r, 50));
+        if (!orchOk && attempt < 2) {
+          await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
         }
       }
       if (!orchOk) {
