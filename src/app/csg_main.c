@@ -11,6 +11,10 @@
  *   --snapshot <path>  Override boot_snapshot.json path for --health / boot.
  */
 
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(CSG_WASM)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "ide/csg_ide.h"
 
 #if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(CSG_WASM)
@@ -32,7 +36,7 @@
 /* Static arena & snapshot buffers: zero heap allocations on startup or tick. */
 static unsigned char g_ide_arena[CSG_IDE_DEFAULT_ARENA_BYTES];
 #if CSG_HAVE_BOOT_SNAPSHOT
-static char g_snapshot_buf[65536];
+static char g_snapshot_buf[CSG_BOOT_SNAPSHOT_MAX];
 #endif
 
 static void print_version(void) {
@@ -76,7 +80,7 @@ int main(int argc, char **argv) {
     }
     if (snap_path[0]) {
         struct stat st;
-        snap_exists = (stat(snap_path, &st) == 0);
+        snap_exists = (lstat(snap_path, &st) == 0);
         snap_hit = csg_boot_load_snapshot_sync(
             snap_path, g_snapshot_buf, sizeof(g_snapshot_buf), &snap_len);
     }

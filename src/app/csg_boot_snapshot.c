@@ -67,12 +67,16 @@ bool csg_boot_default_snapshot_path(char *out_path, size_t cap) {
     return written > 0 && (size_t)written < cap;
 }
 
+static pthread_mutex_t g_load_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t g_write_mu = PTHREAD_MUTEX_INITIALIZER;
+
 bool csg_boot_load_snapshot_sync(
     const char *snapshot_path,
     char *out_json,
     size_t out_cap,
     size_t *out_len
 ) {
+    static char s_raw_load[CSG_BOOT_SNAPSHOT_MAX];
     if (!out_json || out_cap < sizeof(k_empty_snapshot)) return false;
 
     char resolved[CSG_BOOT_PATH_MAX];
@@ -93,16 +97,23 @@ bool csg_boot_load_snapshot_sync(
         return false;
     }
     struct stat st;
-    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+    size_t max_read = out_cap < sizeof(s_raw_load) ? out_cap : sizeof(s_raw_load);
+    if (fstat(fd, &st) != 0 ||
+        !S_ISREG(st.st_mode) ||
+        (st.st_mode & 0077) != 0 ||
+        st.st_uid != geteuid() ||
+        st.st_size <= 0 ||
+        (uint64_t)st.st_size >= (uint64_t)max_read) {
         close(fd);
         memcpy(out_json, k_empty_snapshot, sizeof(k_empty_snapshot));
         if (out_len) *out_len = sizeof(k_empty_snapshot) - 1u;
         return false;
     }
 
+    pthread_mutex_lock(&g_load_mu);
     size_t total = 0;
-    while (total + 1u < out_cap) {
-        ssize_t n = read(fd, out_json + total, out_cap - 1u - total);
+    while (total + 1u < max_read) {
+        ssize_t n = read(fd, s_raw_load + total, max_read - 1u - total);
         if (n < 0) {
             if (errno == EINTR) continue;
             total = 0;
@@ -112,15 +123,21 @@ bool csg_boot_load_snapshot_sync(
         total += (size_t)n;
     }
     close(fd);
-    out_json[total] = '\0';
+    s_raw_load[total] = '\0';
 
-    if (!is_valid_json_object(out_json, total)) {
+    size_t clean_len = 0;
+    bool valid = is_valid_json_object(s_raw_load, total) &&
+                 csg_boot_scrub_secrets(s_raw_load, total, out_json, out_cap, &clean_len, NULL) &&
+                 is_valid_json_object(out_json, clean_len);
+    pthread_mutex_unlock(&g_load_mu);
+
+    if (!valid) {
         memcpy(out_json, k_empty_snapshot, sizeof(k_empty_snapshot));
         if (out_len) *out_len = sizeof(k_empty_snapshot) - 1u;
         return false;
     }
 
-    if (out_len) *out_len = total;
+    if (out_len) *out_len = clean_len;
     return true;
 }
 
@@ -192,11 +209,24 @@ static int ascii_tolower(int c) {
     return (c >= 'A' && c <= 'Z') ? (c + ('a' - 'A')) : c;
 }
 
+static bool bytes_contains(const char *hay, size_t hay_len, const char *needle) {
+    size_t nlen = strlen(needle);
+    if (nlen == 0 || nlen > hay_len) return false;
+    for (size_t i = 0; i + nlen <= hay_len; i++) {
+        if (hay[i] == needle[0] && memcmp(hay + i, needle, nlen) == 0) return true;
+    }
+    return false;
+}
+
 static bool key_is_sensitive(const char *key, size_t len) {
     static const char *const k_banned[] = {
-        "token", "cookie", "api_key", "apikey", "csrf", "sync_word", "syncword",
-        "mnemonic", "secret", "oauth", "authorization", "password", "passwd",
-        "bearer", "session_id", "private_key"
+        "token", "cookie", "api_key", "api-key", "apikey", "csrf",
+        "sync_word", "sync-word", "syncword", "mnemonic", "secret", "oauth",
+        "authorization", "password", "passwd", "bearer",
+        "session_id", "session-id", "private_key", "private-key", "credential"
+    };
+    static const char *const k_exact_banned[] = {
+        "path", "folder_uri", "workspace", "workspace_uris"
     };
     if (!key || len == 0 || len > 128u) return false;
     char lower[129];
@@ -205,17 +235,26 @@ static bool key_is_sensitive(const char *key, size_t len) {
     for (size_t i = 0; i < sizeof(k_banned) / sizeof(k_banned[0]); i++) {
         if (strstr(lower, k_banned[i]) != NULL) return true;
     }
+    for (size_t i = 0; i < sizeof(k_exact_banned) / sizeof(k_exact_banned[0]); i++) {
+        if (strcmp(lower, k_exact_banned[i]) == 0) return true;
+    }
     return false;
 }
 
-static bool value_has_secret_prefix(const char *val, size_t len) {
+static bool value_has_secret_or_private_path(const char *val, size_t len) {
     static const char *const k_prefixes[] = {
         "Bearer ", "bearer ", "ya29.", "AIza", "sk-ant-", "sk-", "ghp_", "gho_", "csgdt_", "__Host-"
+    };
+    static const char *const k_substrings[] = {
+        "/home/", "/Users/", "/root/", "C:\\\\Users\\\\", "C:\\Users\\", "C:/Users/"
     };
     if (!val || len == 0) return false;
     for (size_t i = 0; i < sizeof(k_prefixes) / sizeof(k_prefixes[0]); i++) {
         size_t plen = strlen(k_prefixes[i]);
         if (len >= plen && memcmp(val, k_prefixes[i], plen) == 0) return true;
+    }
+    for (size_t i = 0; i < sizeof(k_substrings) / sizeof(k_substrings[0]); i++) {
+        if (bytes_contains(val, len, k_substrings[i])) return true;
     }
     return false;
 }
@@ -304,8 +343,8 @@ bool csg_boot_scrub_secrets(
                 continue;
             }
 
-            /* Also scrub standalone string values carrying secret token prefixes. */
-            if (value_has_secret_prefix(json_in + key_start, key_len)) {
+            /* Also scrub standalone string values carrying secret prefixes or private paths. */
+            if (value_has_secret_or_private_path(json_in + key_start, key_len)) {
                 if (out + 2u >= json_out_cap) return false;
                 json_out[out++] = '"';
                 json_out[out++] = '"';
@@ -341,59 +380,51 @@ bool csg_boot_save_snapshot_atomic(
     if (!json || json_len == 0 || json_len >= CSG_BOOT_SNAPSHOT_MAX) return false;
     if (!is_valid_json_object(json, json_len)) return false;
 
-    size_t clean_len = 0;
-    if (!csg_boot_scrub_secrets(json, json_len, s_scrubbed, sizeof(s_scrubbed), &clean_len, NULL)) {
-        return false;
-    }
-
     char resolved[CSG_BOOT_PATH_MAX];
     const char *path = snapshot_path;
     if (!path || path[0] == '\0') {
         if (!csg_boot_default_snapshot_path(resolved, sizeof(resolved))) return false;
         path = resolved;
     }
-    if (!mkdir_p_parent(path)) return false;
 
-    /* Reject symlink destination before atomic rename to eliminate symlink TOCTOU. */
-    struct stat dst_st;
-    if (lstat(path, &dst_st) == 0 && S_ISLNK(dst_st.st_mode)) {
-        return false;
-    }
-
-    char tmp_path[CSG_BOOT_PATH_MAX];
-    int tn = snprintf(tmp_path, sizeof(tmp_path), "%s.tmp.%ld", path, (long)getpid());
-    if (tn <= 0 || (size_t)tn >= sizeof(tmp_path)) return false;
-
-    (void)unlink(tmp_path);
-    int fd = open(tmp_path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
-    if (fd < 0) return false;
-    if (fchmod(fd, 0600) != 0) {
-        close(fd);
-        unlink(tmp_path);
-        return false;
-    }
-
-    size_t written = 0;
-    while (written < clean_len) {
-        ssize_t n = write(fd, s_scrubbed + written, clean_len - written);
-        if (n < 0) {
-            if (errno == EINTR) continue;
-            close(fd);
-            unlink(tmp_path);
-            return false;
+    pthread_mutex_lock(&g_write_mu);
+    bool ok = false;
+    size_t clean_len = 0;
+    if (csg_boot_scrub_secrets(json, json_len, s_scrubbed, sizeof(s_scrubbed), &clean_len, NULL) &&
+        mkdir_p_parent(path)) {
+        /* Reject symlink destination before atomic rename to eliminate symlink TOCTOU. */
+        struct stat dst_st;
+        if (!(lstat(path, &dst_st) == 0 && S_ISLNK(dst_st.st_mode))) {
+            char tmp_path[CSG_BOOT_PATH_MAX];
+            int tn = snprintf(tmp_path, sizeof(tmp_path), "%s.tmp.%ld", path, (long)getpid());
+            if (tn > 0 && (size_t)tn < sizeof(tmp_path)) {
+                (void)unlink(tmp_path);
+                int fd = open(tmp_path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
+                if (fd >= 0) {
+                    bool io_ok = (fchmod(fd, 0600) == 0);
+                    size_t written = 0;
+                    while (io_ok && written < clean_len) {
+                        ssize_t n = write(fd, s_scrubbed + written, clean_len - written);
+                        if (n < 0) {
+                            if (errno == EINTR) continue;
+                            io_ok = false;
+                            break;
+                        }
+                        written += (size_t)n;
+                    }
+                    if (io_ok) (void)fsync(fd);
+                    if (close(fd) != 0) io_ok = false;
+                    if (io_ok && rename(tmp_path, path) == 0) {
+                        ok = true;
+                    } else {
+                        (void)unlink(tmp_path);
+                    }
+                }
+            }
         }
-        written += (size_t)n;
     }
-    (void)fsync(fd);
-    if (close(fd) != 0) {
-        unlink(tmp_path);
-        return false;
-    }
-    if (rename(tmp_path, path) != 0) {
-        unlink(tmp_path);
-        return false;
-    }
-    return true;
+    pthread_mutex_unlock(&g_write_mu);
+    return ok;
 }
 
 /* Single bounded background writer slot so the UI thread never blocks on disk I/O. */

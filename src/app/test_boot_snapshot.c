@@ -69,6 +69,10 @@ int main(void) {
         "\"api_key\":\"sk-ant-secret-key\","
         "\"cookie\":\"__Host-csg_session=deadbeef\","
         "\"sync_words\":[\"alpha\",\"beta\",\"gamma\"],"
+        "\"credential\":\"secret-cred-val\","
+        "\"folder_uri\":\"file:///home/dev/src/cantseegravity\","
+        "\"workspace\":\"/Users/alice/private-repo\","
+        "\"path_note\":\"see /home/dev/.ssh/id_ed25519 and /root/.env\","
         "\"note\":\"Bearer supersecretbearer\","
         "\"escapeTest\":\"</script><img src=x>\",\"pinned\":["
     );
@@ -129,13 +133,59 @@ int main(void) {
     CHECK(strstr(g_html_out, "sk-ant-secret-key") == NULL);
     CHECK(strstr(g_html_out, "__Host-csg_session=deadbeef") == NULL);
     CHECK(strstr(g_html_out, "supersecretbearer") == NULL);
+    CHECK(strstr(g_html_out, "secret-cred-val") == NULL);
+    CHECK(strstr(g_html_out, "/home/dev/") == NULL);
+    CHECK(strstr(g_html_out, "/Users/alice/") == NULL);
+    CHECK(strstr(g_html_out, "/root/.env") == NULL);
     CHECK(strstr(g_html_out, "\"sync_words\":null") != NULL);
+    CHECK(strstr(g_html_out, "\"folder_uri\":null") != NULL);
+    CHECK(strstr(g_html_out, "\"workspace\":null") != NULL);
 
-    /* 5. Corrupt file recovery */
+    /* 5. Mode 0644 (world-readable) rejection on load */
+    CHECK(chmod(snap_path, 0644) == 0);
+    csg_boot_timings_t t_bad_mode;
+    CHECK(csg_boot_prepare_first_frame(snap_path, g_html_tpl, tpl_len, g_html_out, sizeof(g_html_out), &t_bad_mode));
+    CHECK(!t_bad_mode.cache_hit);
+    CHECK(chmod(snap_path, 0600) == 0);
+
+    /* 6. Load-time scrubbing defense-in-depth (dirty 0600 file on disk must never leak) */
+    {
+        FILE *df = fopen(snap_path, "wb");
+        CHECK(df != NULL);
+        fputs("{\"pinned\":[],\"access_token\":\"ya29.dirty_disk_secret\",\"bio\":\"/home/dev/private\"}", df);
+        fclose(df);
+        CHECK(chmod(snap_path, 0600) == 0);
+        csg_boot_timings_t t_dirty;
+        CHECK(csg_boot_prepare_first_frame(snap_path, g_html_tpl, tpl_len, g_html_out, sizeof(g_html_out), &t_dirty));
+        CHECK(t_dirty.cache_hit);
+        CHECK(strstr(g_html_out, "ya29.dirty_disk_secret") == NULL);
+        CHECK(strstr(g_html_out, "/home/dev/private") == NULL);
+    }
+
+    /* 7. Symlink rejection on both save and load */
+    {
+        char target_path[CSG_BOOT_PATH_MAX];
+        char link_path[CSG_BOOT_PATH_MAX];
+        int tn1 = snprintf(target_path, sizeof(target_path), "%s/target.json", tmp_dir);
+        int tn2 = snprintf(link_path, sizeof(link_path), "%s/link.json", tmp_dir);
+        CHECK(tn1 > 0 && (size_t)tn1 < sizeof(target_path));
+        CHECK(tn2 > 0 && (size_t)tn2 < sizeof(link_path));
+        CHECK(csg_boot_save_snapshot_atomic(target_path, "{\"pinned\":[]}", 13));
+        CHECK(symlink(target_path, link_path) == 0);
+        CHECK(!csg_boot_save_snapshot_atomic(link_path, "{\"pinned\":[]}", 13));
+        csg_boot_timings_t t_link;
+        CHECK(csg_boot_prepare_first_frame(link_path, g_html_tpl, tpl_len, g_html_out, sizeof(g_html_out), &t_link));
+        CHECK(!t_link.cache_hit);
+        unlink(link_path);
+        unlink(target_path);
+    }
+
+    /* 8. Corrupt file recovery */
     FILE *cf = fopen(snap_path, "wb");
     CHECK(cf != NULL);
     fputs("not-valid-json", cf);
     fclose(cf);
+    CHECK(chmod(snap_path, 0600) == 0);
     csg_boot_timings_t t_corrupt;
     CHECK(csg_boot_prepare_first_frame(snap_path, g_html_tpl, tpl_len, g_html_out, sizeof(g_html_out), &t_corrupt));
     CHECK(!t_corrupt.cache_hit);
