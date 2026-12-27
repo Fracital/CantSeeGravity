@@ -33,23 +33,23 @@ int main(void) {
 		fprintf(stderr, "FAIL surface name\n");
 		return 1;
 	}
-	if (s->node_count != 101u || s->token_count != 41u || s->event_count != 30u) {
+	if (s->node_count != 109u || s->token_count != 41u || s->event_count != 30u) {
 		fprintf(stderr, "FAIL counts: nodes=%zu tokens=%zu events=%zu\n",
 		        s->node_count, s->token_count, s->event_count);
 		return 1;
 	}
 
 	/* Verify rendered 1829x983 rects matching web/ui/sidebar/index.html 1:1 */
-	if (assert_rect("sidebar-pane", CSG_SIDEBAR_NODE_PANE, 0.0f, 0.0f, 256.0f, 983.0f) ||
-	    assert_rect("sidebar-toggle", CSG_SIDEBAR_NODE_TOGGLE, 196.5f, 7.75f, 24.5f, 24.5f) ||
-	    assert_rect("sidebar-navigation-items", CSG_SIDEBAR_NODE_NAV_ITEMS, 7.0f, 40.0f, 242.0f, 100.0f) ||
-	    assert_rect("customize-sidebar-button", CSG_SIDEBAR_NODE_CUSTOMIZE_BTN, 223.5f, 179.25f, 17.5f, 17.5f) ||
-	    assert_rect("sidebar-add-project-button", CSG_SIDEBAR_NODE_ADD_PROJECT_BTN, 202.5f, 179.25f, 17.5f, 17.5f) ||
-	    assert_rect("projects-section-header", CSG_SIDEBAR_NODE_PROJECTS_HEADER, 7.0f, 174.0f, 242.0f, 26.0f) ||
-	    assert_rect("conversations-add-button", CSG_SIDEBAR_NODE_CONVERSATIONS_ADD_BTN, 223.5f, 243.75f, 17.5f, 17.5f) ||
-	    assert_rect("agy-sidebar-profile-bar", CSG_SIDEBAR_NODE_PROFILE_BAR, 7.0f, 940.0f, 214.0f, 36.0f) ||
-	    assert_rect("settings-button", CSG_SIDEBAR_NODE_BTN_SETTINGS, 224.5f, 945.75f, 24.5f, 24.5f) ||
-	    assert_rect("sidebar-sash", CSG_SIDEBAR_NODE_SASH, 252.5f, 0.0f, 8.0f, 983.0f) ||
+	if (assert_rect("sidebar-pane", CSG_SIDEBAR_NODE_PANE, 0.0f, 0.0f, 0.0f, 983.0f) ||
+	    assert_rect("sidebar-toggle", CSG_SIDEBAR_NODE_TOGGLE, 14.0f, 7.75f, 24.5f, 24.5f) ||
+	    assert_rect("sidebar-navigation-items", CSG_SIDEBAR_NODE_NAV_ITEMS, 7.0f, 40.0f, 0.0f, 100.0f) ||
+	    assert_rect("customize-sidebar-button", CSG_SIDEBAR_NODE_CUSTOMIZE_BTN, 36.0f, 179.25f, 17.5f, 17.5f) ||
+	    assert_rect("sidebar-add-project-button", CSG_SIDEBAR_NODE_ADD_PROJECT_BTN, 15.0f, 179.25f, 17.5f, 17.5f) ||
+	    assert_rect("projects-section-header", CSG_SIDEBAR_NODE_PROJECTS_HEADER, 7.0f, 174.0f, 16.0f, 26.0f) ||
+	    assert_rect("conversations-add-button", CSG_SIDEBAR_NODE_CONVERSATIONS_ADD_BTN, 15.0f, 263.0f, 17.5f, 17.5f) ||
+	    assert_rect("agy-sidebar-profile-bar", CSG_SIDEBAR_NODE_PROFILE_BAR, 7.0f, 940.0f, 12.0f, 36.0f) ||
+	    assert_rect("settings-button", CSG_SIDEBAR_NODE_BTN_SETTINGS, 22.5f, 945.75f, 24.5f, 24.5f) ||
+	    assert_rect("sidebar-sash", CSG_SIDEBAR_NODE_SASH, -3.5f, 0.0f, 8.0f, 983.0f) ||
 	    assert_rect("toggle-aux-sidebar", CSG_SIDEBAR_NODE_AUX_TOGGLE, 1797.5f, 7.25f, 24.5f, 24.5f)) {
 		return 1;
 	}

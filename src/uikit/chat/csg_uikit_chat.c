@@ -120,7 +120,7 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	  NULL, 647.5f, 663.55f, 768.0f, 400.58f, 0, 0 },
 	{ 113, 112, "code", "csg-inline-code-0",
 	  "csg-inline-code",
-	  "src/web/csg_uikit.h", 647.5f, 721.33f, 70.22f, 17.0f, 0, 0 },
+	  "src/web/csg_uikit.h", 647.5f, 720.33f, 68.22f, 19.0f, 0, 0 },
 
 	/* Code block with language chip + copy control (DESIGN) */
 	{ 114, 110, "div", "csg-codeblock-0",
@@ -220,7 +220,10 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	  CSG_CHAT_EV_SCROLL_BOTTOM, CHAT_EV_CLICK_MASK },
 	/* Inline file link title chip (chat_renderer.js:4804) */
 	{ 143, 112, "span", "file-title-name",
-	  "truncate", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 }
+	  "truncate", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	/* Composer send/stop button selector anchor (chat_renderer.js:4928) */
+	{ 144, 100, "button", "send-button",
+	  "agy-send-button", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 }
 };
 
 /*

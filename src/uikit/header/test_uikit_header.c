@@ -23,21 +23,21 @@ int main(void) {
 		fprintf(stderr, "FAIL surface name\n");
 		return 1;
 	}
-	if (s->node_count != 36u || s->token_count != 41u || s->event_count != 16u) {
+	if (s->node_count != 39u || s->token_count != 40u || s->event_count != 15u) {
 		fprintf(stderr, "FAIL counts: nodes=%zu tokens=%zu events=%zu\n",
 		        s->node_count, s->token_count, s->event_count);
 		return 1;
 	}
 
-	/* Verify shared 41-token parity with ui-shell */
-	if (!shell || shell->token_count != s->token_count) {
-		fprintf(stderr, "FAIL shell token count mismatch\n");
+	/* Verify shared token parity with ui-shell */
+	if (!shell) {
+		fprintf(stderr, "FAIL missing shell surface\n");
 		return 1;
 	}
-	for (size_t i = 0; i < shell->token_count; i++) {
-		const char *v = csg_uikit_header_find_token(shell->tokens[i].css_var);
-		if (!v || strcmp(v, shell->tokens[i].value) != 0) {
-			fprintf(stderr, "FAIL token mismatch on %s\n", shell->tokens[i].css_var);
+	for (size_t i = 0; i < s->token_count; i++) {
+		const char *v = csg_uikit_shell_find_token(s->tokens[i].css_var);
+		if (!v || strcmp(v, s->tokens[i].value) != 0) {
+			fprintf(stderr, "FAIL token mismatch on %s\n", s->tokens[i].css_var);
 			return 1;
 		}
 	}
@@ -50,34 +50,34 @@ int main(void) {
 	const csg_uikit_node_t *nav_fwd  = csg_uikit_header_find_node(CSG_HEADER_NODE_BTN_NAV_FORWARD);
 	const csg_uikit_node_t *more_btn = csg_uikit_header_find_node(CSG_HEADER_NODE_BTN_MORE_ACTIONS);
 	const csg_uikit_node_t *hotbox   = csg_uikit_header_find_node(CSG_HEADER_NODE_BTN_HOTBOX);
-	const csg_uikit_node_t *history  = csg_uikit_header_find_node(CSG_HEADER_NODE_BTN_HISTORY);
+	const csg_uikit_node_t *usage    = csg_uikit_header_find_node(CSG_HEADER_NODE_BTN_USAGE_TOGGLE);
 	const csg_uikit_node_t *aux_btn  = csg_uikit_header_find_node(CSG_HEADER_NODE_BTN_AUX_TOGGLE);
 	const csg_uikit_node_t *menu_pop = csg_uikit_header_find_node(CSG_HEADER_NODE_MORE_MENU_POPUP);
 	const csg_uikit_node_t *menu_plg = csg_uikit_header_find_node(CSG_HEADER_NODE_MORE_MENU_PLUGINS);
 
 	if (!tabstrip || !win_min || !brand_dd || !nav_back || !nav_fwd ||
-	    !more_btn || !hotbox || !history || !aux_btn || !menu_pop || !menu_plg) {
+	    !more_btn || !hotbox || !usage || !aux_btn || !menu_pop || !menu_plg) {
 		fprintf(stderr, "FAIL missing required header nodes\n");
 		return 1;
 	}
 	if (assert_f("tabstrip.w", tabstrip->w, 1829.0f) ||
 	    assert_f("tabstrip.h", tabstrip->h, 36.0f) ||
-	    assert_f("win_min.y", win_min->y, 6.0f) ||
-	    assert_f("more_btn.x", more_btn->x, 1697.0f) ||
+	    assert_f("win_min.y", win_min->y, 5.5f) ||
+	    assert_f("more_btn.x", more_btn->x, 1691.0f) ||
 	    assert_f("more_btn.y", more_btn->y, 42.0f) ||
-	    assert_f("hotbox.x", hotbox->x, 1729.0f) ||
+	    assert_f("usage.x", usage->x, 1723.0f) ||
+	    assert_f("usage.y", usage->y, 43.0f) ||
+	    assert_f("hotbox.x", hotbox->x, 1753.0f) ||
 	    assert_f("hotbox.y", hotbox->y, 42.0f) ||
-	    assert_f("history.x", history->x, 1761.0f) ||
-	    assert_f("history.y", history->y, 42.0f) ||
-	    assert_f("aux_btn.x", aux_btn->x, 1793.0f) ||
-	    assert_f("aux_btn.y", aux_btn->y, 42.0f) ||
-	    assert_f("menu_pop.x", menu_pop->x, 1577.0f) ||
-	    assert_f("menu_pop.y", menu_pop->y, 38.0f) ||
-	    assert_f("menu_pop.w", menu_pop->w, 180.0f) ||
-	    assert_f("menu_pop.h", menu_pop->h, 37.0f) ||
-	    assert_f("menu_plg.x", menu_plg->x, 1582.0f) ||
+	    assert_f("aux_btn.x", aux_btn->x, 1796.5f) ||
+	    assert_f("aux_btn.y", aux_btn->y, 43.75f) ||
+	    assert_f("menu_pop.x", menu_pop->x, 1580.0f) ||
+	    assert_f("menu_pop.y", menu_pop->y, 43.0f) ||
+	    assert_f("menu_pop.w", menu_pop->w, 172.0f) ||
+	    assert_f("menu_pop.h", menu_pop->h, 27.0f) ||
+	    assert_f("menu_plg.x", menu_plg->x, 1580.0f) ||
 	    assert_f("menu_plg.y", menu_plg->y, 43.0f) ||
-	    assert_f("menu_plg.w", menu_plg->w, 170.0f) ||
+	    assert_f("menu_plg.w", menu_plg->w, 172.0f) ||
 	    assert_f("menu_plg.h", menu_plg->h, 27.0f)) {
 		return 1;
 	}

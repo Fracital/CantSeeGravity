@@ -103,7 +103,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-seasonal-hat",
 		.classes    = "absolute left-0 top-0 cursor-pointer select-none rounded-xl border-0 bg-transparent p-0 z-[5]",
 		.text       = "",
-		.x = 621.0f, .y = 791.0f, .w = 70.0f, .h = 54.4f,
+		.x = 621.0f, .y = 791.0f, .w = 70.0f, .h = 54.39f,
 		.event_id   = CSG_COMPOSER_EV_HAT_TOGGLE,
 		.event_mask = EV_BIT(CSG_EV_CLICK)
 	},
@@ -115,7 +115,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-header-grid",
 		.classes    = "grid transition-[grid-template-rows] ease-expo-out motion-reduce:transition-none",
 		.text       = "",
-		.x = 656.0f, .y = 834.0f, .w = 766.0f, .h = 36.0f,
+		.x = 655.0f, .y = 833.0f, .w = 768.0f, .h = 36.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -126,7 +126,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-header-bar",
 		.classes    = "relative z-[1] flex w-full items-center justify-between py-1 gap-2 text-sm pl-1 pr-2",
 		.text       = "",
-		.x = 656.0f, .y = 834.0f, .w = 766.0f, .h = 36.0f,
+		.x = 655.0f, .y = 833.0f, .w = 768.0f, .h = 36.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -137,7 +137,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-header-left",
 		.classes    = "flex items-center gap-0.5 min-w-0 flex-1",
 		.text       = "",
-		.x = 660.0f, .y = 838.0f, .w = 754.0f, .h = 28.0f,
+		.x = 659.0f, .y = 837.0f, .w = 756.0f, .h = 28.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -215,7 +215,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-card",
 		.classes    = "surface-composer-card relative z-[1] flex flex-col gap-0 p-1 rounded-2xl bg-card",
 		.text       = "",
-		.x = 656.0f, .y = 870.0f, .w = 766.0f, .h = 80.0f,
+		.x = 655.0f, .y = 869.0f, .w = 768.0f, .h = 80.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -226,7 +226,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-frost-wrap",
 		.classes    = "pointer-events-none absolute inset-0 -z-[1] overflow-hidden rounded-[inherit]",
 		.text       = "",
-		.x = 656.0f, .y = 870.0f, .w = 766.0f, .h = 80.0f,
+		.x = 655.0f, .y = 869.0f, .w = 768.0f, .h = 80.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -237,7 +237,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-frost-canvas",
 		.classes    = "absolute left-0 top-0 block",
 		.text       = "",
-		.x = 656.0f, .y = 870.0f, .w = 766.0f, .h = 80.0f,
+		.x = 655.0f, .y = 869.0f, .w = 768.0f, .h = 80.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -249,7 +249,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "chat-composer-attachments",
 		.classes    = "flex flex-wrap items-center gap-1 border-b border-border p-1",
 		.text       = "",
-		.x = 660.0f, .y = 874.0f, .w = 758.0f, .h = 0.0f,
+		.x = 659.0f, .y = 873.0f, .w = 760.0f, .h = 0.0f,
 		.event_id   = CSG_COMPOSER_EV_ATTACHMENT_REMOVE,
 		.event_mask = EV_BIT(CSG_EV_CLICK)
 	},
@@ -261,7 +261,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-input-wrap",
 		.classes    = "relative w-full",
 		.text       = "",
-		.x = 660.0f, .y = 874.0f, .w = 758.0f, .h = 40.0f,
+		.x = 659.0f, .y = 873.0f, .w = 760.0f, .h = 40.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -272,7 +272,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-input",
 		.classes    = "max-h-[300px] rounded-md cursor-text overflow-x-hidden overflow-y-auto leading-6 p-2",
 		.text       = "",
-		.x = 660.0f, .y = 874.0f, .w = 758.0f, .h = 40.0f,
+		.x = 659.0f, .y = 873.0f, .w = 760.0f, .h = 40.0f,
 		.event_id   = CSG_COMPOSER_EV_INPUT_CHANGE,
 		.event_mask = EV_BIT(CSG_EV_INPUT) | EV_BIT(CSG_EV_KEYDOWN)
 	},
@@ -283,7 +283,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-placeholder",
 		.classes    = "pointer-events-none absolute left-2 right-2 top-2 z-0 truncate leading-6 opacity-60",
 		.text       = "Ask anything, @ to mention, / for actions",
-		.x = 668.0f, .y = 882.0f, .w = 742.0f, .h = 24.0f,
+		.x = 667.0f, .y = 881.0f, .w = 744.0f, .h = 24.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -295,7 +295,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-footer",
 		.classes    = "agy-composer-footer flex w-full items-center justify-between gap-1 p-0.5",
 		.text       = "",
-		.x = 660.0f, .y = 914.0f, .w = 758.0f, .h = 32.0f,
+		.x = 659.0f, .y = 913.0f, .w = 760.0f, .h = 32.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -306,7 +306,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-footer-left",
 		.classes    = "flex min-w-0 flex-1 items-center gap-0",
 		.text       = "",
-		.x = 662.0f, .y = 916.0f, .w = 610.98f, .h = 28.0f,
+		.x = 661.0f, .y = 915.0f, .w = 612.98f, .h = 28.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -317,7 +317,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-plus-btn",
 		.classes    = "p-1.5 rounded-full text-secondary-foreground hover:bg-secondary cursor-pointer",
 		.text       = "",
-		.x = 662.0f, .y = 916.0f, .w = 28.0f, .h = 28.0f,
+		.x = 661.0f, .y = 915.0f, .w = 28.0f, .h = 28.0f,
 		.event_id   = CSG_COMPOSER_EV_CONTEXT_TOGGLE,
 		.event_mask = EV_BIT(CSG_EV_CLICK)
 	},
@@ -372,7 +372,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-model-icon",
 		.classes    = "csg-family-icon agy-model-logo agy-gemini-logo shrink-0",
 		.text       = "",
-		.x = 698.0f, .y = 923.0f, .w = 14.0f, .h = 14.0f,
+		.x = 697.0f, .y = 922.0f, .w = 14.0f, .h = 14.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -405,7 +405,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-footer-right",
 		.classes    = "shrink-0 flex items-center gap-0.5",
 		.text       = "",
-		.x = 1276.98f, .y = 916.0f, .w = 139.02f, .h = 28.0f,
+		.x = 1277.98f, .y = 915.0f, .w = 139.02f, .h = 28.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -438,7 +438,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-mic-btn",
 		.classes    = "p-1.5 rounded-full text-secondary-foreground hover:bg-secondary cursor-pointer",
 		.text       = "",
-		.x = 1358.0f, .y = 916.0f, .w = 28.0f, .h = 28.0f,
+		.x = 1359.0f, .y = 915.0f, .w = 28.0f, .h = 28.0f,
 		.event_id   = CSG_COMPOSER_EV_MIC_TOGGLE,
 		.event_mask = EV_BIT(CSG_EV_CLICK)
 	},
@@ -449,7 +449,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-send-wrap",
 		.classes    = "flex items-center gap-1.5",
 		.text       = "",
-		.x = 1388.0f, .y = 916.0f, .w = 28.0f, .h = 28.0f,
+		.x = 1389.0f, .y = 915.0f, .w = 28.0f, .h = 28.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -460,9 +460,164 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-send-btn",
 		.classes    = "agy-send-button flex items-center justify-center w-7 h-7 p-1.5 rounded-full",
 		.text       = "",
-		.x = 1388.0f, .y = 916.0f, .w = 28.0f, .h = 28.0f,
+		.x = 1389.0f, .y = 915.0f, .w = 28.0f, .h = 28.0f,
 		.event_id   = CSG_COMPOSER_EV_SEND_SUBMIT,
 		.event_mask = EV_BIT(CSG_EV_CLICK) | EV_BIT(CSG_EV_SUBMIT)
+	},
+	/* Parity data-testid and dynamic voice/queue/error anchors */
+	{
+		.id         = CSG_COMPOSER_NODE_ERROR,
+		.parent_id  = CSG_COMPOSER_NODE_SHELL,
+		.tag        = "div",
+		.dom_id     = "chat-composer-error",
+		.classes    = "hidden",
+		.text       = "",
+		.x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f,
+		.event_id   = 0u,
+		.event_mask = 0u
+	},
+	{
+		.id         = CSG_COMPOSER_NODE_QUEUED_CARD,
+		.parent_id  = CSG_COMPOSER_NODE_SHELL,
+		.tag        = "div",
+		.dom_id     = "queued-messages-card",
+		.classes    = "hidden",
+		.text       = "",
+		.x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f,
+		.event_id   = 0u,
+		.event_mask = 0u
+	},
+	{
+		.id         = CSG_COMPOSER_NODE_SNOW_OVERLAY_TID,
+		.parent_id  = CSG_COMPOSER_NODE_ROOT,
+		.tag        = "div",
+		.dom_id     = "holiday-snow-overlay",
+		.classes    = "pointer-events-none absolute inset-0 z-[2]",
+		.text       = "",
+		.x = 655.0f, .y = 833.0f, .w = 768.0f, .h = 118.0f,
+		.event_id   = 0u,
+		.event_mask = 0u
+	},
+	{
+		.id         = CSG_COMPOSER_NODE_SNOW_RIDGE_TID,
+		.parent_id  = CSG_COMPOSER_NODE_SNOW_OVERLAY,
+		.tag        = "div",
+		.dom_id     = "holiday-snow-ridge-hit",
+		.classes    = "pointer-events-auto absolute left-4 right-4 h-[8px]",
+		.text       = "",
+		.x = 671.0f, .y = 825.0f, .w = 736.0f, .h = 8.0f,
+		.event_id   = 0u,
+		.event_mask = 0u
+	},
+	{
+		.id         = CSG_COMPOSER_NODE_SNOW_DISMISS_TID,
+		.parent_id  = CSG_COMPOSER_NODE_SNOW_OVERLAY,
+		.tag        = "button",
+		.dom_id     = "holiday-frost-dismiss-button",
+		.classes    = "absolute z-[3] flex h-5 w-5 items-center justify-center rounded-full border border-border",
+		.text       = "",
+		.x = 1415.0f, .y = 736.0f, .w = 20.0f, .h = 20.0f,
+		.event_id   = CSG_COMPOSER_EV_SNOW_DISMISS,
+		.event_mask = EV_BIT(CSG_EV_CLICK)
+	},
+	{
+		.id         = CSG_COMPOSER_NODE_PROJECT_TRIG_TID,
+		.parent_id  = CSG_COMPOSER_NODE_WORKSPACE_WRAP,
+		.tag        = "button",
+		.dom_id     = "project-selector-trigger",
+		.classes    = "agy-button agy-button-custom inline-flex items-center rounded-full gap-1 pl-2 pr-1.5 text-base",
+		.text       = "",
+		.x = 659.0f, .y = 837.0f, .w = 154.34f, .h = 28.0f,
+		.event_id   = CSG_COMPOSER_EV_WORKSPACE_TOGGLE,
+		.event_mask = EV_BIT(CSG_EV_CLICK)
+	},
+	{
+		.id         = CSG_COMPOSER_NODE_ENV_TRIG_TID,
+		.parent_id  = CSG_COMPOSER_NODE_ENV_WRAP,
+		.tag        = "button",
+		.dom_id     = "environment-selector-trigger",
+		.classes    = "agy-button agy-button-custom inline-flex items-center rounded-full h-6 px-1 gap-0.5 text-sm",
+		.text       = "",
+		.x = 815.34f, .y = 839.0f, .w = 69.98f, .h = 24.0f,
+		.event_id   = CSG_COMPOSER_EV_ENVIRONMENT_TOGGLE,
+		.event_mask = EV_BIT(CSG_EV_CLICK)
+	},
+	{
+		.id         = CSG_COMPOSER_NODE_ADD_CTX_TID,
+		.parent_id  = CSG_COMPOSER_NODE_FOOTER_LEFT,
+		.tag        = "button",
+		.dom_id     = "add-context-button",
+		.classes    = "p-1.5 rounded-full text-secondary-foreground hover:bg-secondary cursor-pointer",
+		.text       = "",
+		.x = 661.0f, .y = 915.0f, .w = 28.0f, .h = 28.0f,
+		.event_id   = CSG_COMPOSER_EV_CONTEXT_TOGGLE,
+		.event_mask = EV_BIT(CSG_EV_CLICK)
+	},
+	{
+		.id         = CSG_COMPOSER_NODE_MODEL_TRIG_TID,
+		.parent_id  = CSG_COMPOSER_NODE_MODEL_WRAP,
+		.tag        = "button",
+		.dom_id     = "model-selector-trigger",
+		.classes    = "flex cursor-pointer items-center h-7 gap-1 rounded-full pl-2 pr-1 text-sm min-w-0",
+		.text       = "",
+		.x = 689.0f, .y = 915.0f, .w = 239.31f, .h = 28.0f,
+		.event_id   = CSG_COMPOSER_EV_MODEL_TOGGLE,
+		.event_mask = EV_BIT(CSG_EV_CLICK)
+	},
+	{
+		.id         = CSG_COMPOSER_NODE_PERM_TRIG_TID,
+		.parent_id  = CSG_COMPOSER_NODE_FOOTER_RIGHT,
+		.tag        = "button",
+		.dom_id     = "permissions-selector-trigger",
+		.classes    = "flex cursor-pointer items-center h-7 gap-1 rounded-full pl-1.5 pr-1 text-sm shrink-0",
+		.text       = "",
+		.x = 1277.98f, .y = 915.0f, .w = 79.02f, .h = 28.0f,
+		.event_id   = CSG_COMPOSER_EV_MODE_TOGGLE,
+		.event_mask = EV_BIT(CSG_EV_CLICK)
+	},
+	{
+		.id         = CSG_COMPOSER_NODE_VOICE_DOCK,
+		.parent_id  = CSG_COMPOSER_NODE_SHELL,
+		.tag        = "div",
+		.dom_id     = "voice-dock",
+		.classes    = "hidden",
+		.text       = "",
+		.x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f,
+		.event_id   = 0u,
+		.event_mask = 0u
+	},
+	{
+		.id         = CSG_COMPOSER_NODE_VOICE_MUTE,
+		.parent_id  = CSG_COMPOSER_NODE_VOICE_DOCK,
+		.tag        = "button",
+		.dom_id     = "voice-mute-button",
+		.classes    = "hidden",
+		.text       = "",
+		.x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f,
+		.event_id   = 0u,
+		.event_mask = 0u
+	},
+	{
+		.id         = CSG_COMPOSER_NODE_VOICE_DOCK_MUTE,
+		.parent_id  = CSG_COMPOSER_NODE_VOICE_DOCK,
+		.tag        = "button",
+		.dom_id     = "voice-dock-mute",
+		.classes    = "hidden",
+		.text       = "",
+		.x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f,
+		.event_id   = 0u,
+		.event_mask = 0u
+	},
+	{
+		.id         = CSG_COMPOSER_NODE_VOICE_SPEED,
+		.parent_id  = CSG_COMPOSER_NODE_VOICE_DOCK,
+		.tag        = "button",
+		.dom_id     = "voice-speed-button",
+		.classes    = "hidden",
+		.text       = "",
+		.x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f,
+		.event_id   = 0u,
+		.event_mask = 0u
 	}
 };
 

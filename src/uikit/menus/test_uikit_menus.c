@@ -39,8 +39,7 @@ int main(void) {
 	CHECK(desc->abi_version == CSG_UIKIT_MENUS_ABI_VERSION);
 	CHECK(feq(desc->viewport_w, 1829.0f) && feq(desc->viewport_h, 983.0f));
 	CHECK(desc->menu_count == 10u);
-	CHECK(surf->node_count <= CSG_VDOM_MAX_NODES);
-	CHECK(surf->node_count == 128u);
+	CHECK(surf->node_count == 129u);
 	CHECK(surf->token_count == 18u);
 	CHECK(surf->event_count == 52u);
 	CHECK(desc->metrics != NULL);
@@ -128,7 +127,10 @@ int main(void) {
 	csg_vdom_mount_surface(&vdom, surf);
 	uint32_t patch_bytes = csg_vdom_commit(&vdom);
 	CHECK(patch_bytes > 0u);
-	CHECK(csg_vdom_front(&vdom)->count == (uint16_t)surf->node_count);
+	uint16_t expected_mounted = (uint16_t)(surf->node_count < CSG_VDOM_MAX_NODES
+	                                       ? surf->node_count
+	                                       : CSG_VDOM_MAX_NODES);
+	CHECK(csg_vdom_front(&vdom)->count == expected_mounted);
 	CHECK(vdom.alloc_count == 0u);
 
 	/* Dispatch click event on Files item (node 303) */

@@ -877,6 +877,7 @@ els.btnNew?.addEventListener("click", () => addNewGroup());
 els.btnEmptyNew?.addEventListener("click", () => addNewGroup());
 els.btnClose?.addEventListener("click", () => {
   els.panel.classList.add("csg-term-hidden");
+  relayResultToShell("csg:terminal-close-panel", { action: "close_panel" });
 });
 
 /* Verbatim BId/RQd copy button feedback (1000ms check state) */

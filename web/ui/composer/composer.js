@@ -1154,6 +1154,9 @@ export class CsgComposerPalette {
     this.selectedIndex = 0;
     this.slashCommands = BUILTIN_SLASH_COMMANDS.slice();
     this.mentionCache = [];
+    this._allMentionsCache = [];
+    this._mentionReqSeq = 0;
+    this._mentionsLoading = false;
     this.queuedMessages = [];
     this.queuedCollapsed = false;
     this.errorState = null;
@@ -1287,6 +1290,7 @@ export class CsgComposerPalette {
     });
 
     this.refreshSlashCommands().catch(() => {});
+    this.fetchMentions("").catch(() => {});
     return this;
   }
 
@@ -1462,6 +1466,20 @@ export class CsgComposerPalette {
     this.inputEl.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
+  _buildApiCandidates(pathWithQuery) {
+    const urls = [];
+    const isHttp = typeof window !== "undefined" && window.location && /^https?:$/i.test(String(window.location.protocol || ""));
+    if (isHttp) {
+      urls.push(pathWithQuery);
+    }
+    if (this.apiBase) {
+      const full = `${this.apiBase}${pathWithQuery}`;
+      if (!urls.includes(full)) urls.push(full);
+    }
+    if (urls.length === 0) urls.push(pathWithQuery);
+    return urls;
+  }
+
   async refreshSlashCommands() {
     /* Built-in slash commands always come FIRST, followed by deduplicated live skills/commands */
     const merged = [];
@@ -1473,9 +1491,18 @@ export class CsgComposerPalette {
       merged.push({ ...b });
     }
     try {
-      const res = await fetch(`${this.apiBase}/api/slash-commands`, { credentials: "include" });
-      if (res.ok) {
-        const data = await res.json();
+      const candidates = this._buildApiCandidates("/api/slash-commands");
+      let data = null;
+      for (const url of candidates) {
+        try {
+          const res = await fetch(url, { credentials: "include", headers: { Accept: "application/json" } });
+          if (res.ok) {
+            data = await res.json();
+            break;
+          }
+        } catch {}
+      }
+      if (data) {
         const rows = Array.isArray(data.commands) ? data.commands : (Array.isArray(data) ? data : []);
         for (const r of rows) {
           const cleanName = String(r.name || "").replace(/^\/+/, "").trim();
@@ -1536,26 +1563,48 @@ export class CsgComposerPalette {
   }
 
   async fetchMentions(q = "") {
+    const reqSeq = ++this._mentionReqSeq;
+    this._mentionsLoading = true;
+    const qs = q ? `?q=${encodeURIComponent(q)}` : "";
+    const candidates = this._buildApiCandidates(`/api/mentions${qs}`);
     try {
-      const url = `${this.apiBase}/api/mentions${q ? `?q=${encodeURIComponent(q)}` : ""}`;
-      const res = await fetch(url, { credentials: "include" });
-      if (!res.ok) return this.mentionCache;
-      const data = await res.json();
-      const rows = Array.isArray(data.mentions) ? data.mentions : (Array.isArray(data) ? data : []);
-      this.mentionCache = rows.map((r) => {
-        const rawLabel = r.label || r.title || r.name || r.id || "";
-        const safeLabel = this._sanitizeMentionText(rawLabel) || String(r.id || "");
-        const rawDesc = r.description || r.workspace || r.detail || r.path || "";
-        const safeDesc = this._sanitizeMentionText(rawDesc);
-        return {
-          id: r.id || r.name || "",
-          label: safeLabel,
-          kind: r.kind || r.type || "mention",
-          description: safeDesc === safeLabel ? "" : safeDesc,
-          token: r.token || this._formatMentionToken({ ...r, label: safeLabel })
-        };
-      });
+      let rows = null;
+      for (const url of candidates) {
+        try {
+          const res = await fetch(url, { credentials: "include", headers: { Accept: "application/json" } });
+          if (!res.ok) continue;
+          const data = await res.json();
+          const parsed = Array.isArray(data?.mentions)
+            ? data.mentions
+            : (Array.isArray(data?.items) ? data.items : (Array.isArray(data) ? data : null));
+          if (parsed !== null) {
+            rows = parsed;
+            if (parsed.length > 0) break;
+          }
+        } catch {}
+      }
+      if (reqSeq !== this._mentionReqSeq) return this.mentionCache;
+      if (rows !== null) {
+        const mapped = rows.map((r) => {
+          const rawLabel = r.label || r.title || r.name || r.id || "";
+          const safeLabel = this._sanitizeMentionText(rawLabel) || String(r.id || "");
+          const rawDesc = r.description || r.workspace || r.detail || r.path || "";
+          const safeDesc = this._sanitizeMentionText(rawDesc);
+          return {
+            id: r.id || r.name || "",
+            label: safeLabel,
+            kind: r.kind || r.type || "mention",
+            description: safeDesc === safeLabel ? "" : safeDesc,
+            token: r.token || this._formatMentionToken({ ...r, label: safeLabel })
+          };
+        });
+        this.mentionCache = mapped;
+        if (!q) this._allMentionsCache = mapped.slice();
+      }
     } catch {}
+    if (reqSeq === this._mentionReqSeq) {
+      this._mentionsLoading = false;
+    }
     return this.mentionCache;
   }
 
@@ -1622,9 +1671,15 @@ export class CsgComposerPalette {
   }
 
   _renderMentionsFiltered() {
-    this.items = this.mentionCache.filter((m) => {
+    const pool = this.mentionCache.length > 0 ? this.mentionCache : this._allMentionsCache;
+    this.items = pool.filter((m) => {
       if (!this.query) return true;
-      return m.label.toLowerCase().includes(this.query) || m.kind.toLowerCase().includes(this.query);
+      return (
+        m.label.toLowerCase().includes(this.query) ||
+        m.kind.toLowerCase().includes(this.query) ||
+        (m.description && m.description.toLowerCase().includes(this.query)) ||
+        (m.id && String(m.id).toLowerCase().includes(this.query))
+      );
     });
     this.selectedIndex = 0;
     this._renderPopover();
@@ -1864,7 +1919,9 @@ export class CsgComposerPalette {
       const empty = document.createElement("div");
       empty.className = "flex gap-1 text-sm py-1.5 px-2.5 text-muted-foreground";
       const emptyText = document.createElement("span");
-      emptyText.textContent = this.mode === "slash" ? "No matching commands" : "No matching mentions";
+      emptyText.textContent = this.mode === "slash"
+        ? "No matching commands"
+        : (this._mentionsLoading ? "Loading mentions..." : "No matching mentions");
       empty.appendChild(emptyText);
       list.appendChild(empty);
     } else {
@@ -3520,9 +3577,24 @@ export class CsgChatBarSwitchersController {
         : String(promptEl.textContent || "");
       const sep = cur && !/\s$/.test(cur) ? " " : "";
       const next = `${cur}${sep}${prefix}`;
-      if ("value" in promptEl && promptEl.tagName !== "DIV") promptEl.value = next;
-      else promptEl.textContent = next;
-      promptEl.focus();
+      if ("value" in promptEl && promptEl.tagName !== "DIV") {
+        promptEl.value = next;
+        promptEl.focus();
+        try { promptEl.setSelectionRange(next.length, next.length); } catch {}
+      } else {
+        promptEl.textContent = next;
+        promptEl.focus();
+        try {
+          const sel = window.getSelection?.();
+          if (sel) {
+            const r = document.createRange();
+            r.selectNodeContents(promptEl);
+            r.collapse(false);
+            sel.removeAllRanges();
+            sel.addRange(r);
+          }
+        } catch {}
+      }
       promptEl.dispatchEvent(new Event("input", { bubbles: true }));
     };
 

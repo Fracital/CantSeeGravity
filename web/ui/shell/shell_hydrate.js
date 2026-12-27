@@ -3384,7 +3384,7 @@ function setupShellDropdownsAndProjects() {
     const html = esc
       .replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => `<pre style="padding:10px 12px;border-radius:8px;background:rgba(0,0,0,0.32);overflow-x:auto;font-size:12px;margin:8px 0;"><code style="display:block;padding:0;background:transparent;border:0;">${code}</code></pre>`)
       .replace(/\[([^\]]+)\]\((sidecar:\/\/[^)\s]+)\)/g, '<button type="button" data-sidecar-uri="$2" class="bg-transparent border-0 text-primary cursor-pointer inline-flex items-center gap-1 p-0 font-medium hover:underline" style="color:var(--primary,#e23a3a);background:transparent;border:0;padding:0;">$1</button>')
-      .replace(/`([^`]+)`/g, '<code style="display:inline;width:auto;padding:1px 5px;border-radius:5px;border:0;background:rgba(255,255,255,0.07);color:var(--foreground,#fbf3e4);font-size:12.5px;">$1</code>')
+      .replace(/`([^`]+)`/g, '<code class="csg-inline-code">$1</code>')
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
       .replace(/\n/g, "<br />");
     return `<div class="prose markdown" style="display:block;">${html}</div>`;
@@ -3612,7 +3612,15 @@ function setupShellDropdownsAndProjects() {
         }
       } catch (_) {}
     }
-    if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+    if (chatSlot) {
+      const reducedMotion = typeof window !== "undefined" && typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (role === "user" && !reducedMotion && typeof chatSlot.scrollTo === "function") {
+        chatSlot.scrollTo({ top: chatSlot.scrollHeight, behavior: "smooth" });
+      } else {
+        chatSlot.scrollTop = chatSlot.scrollHeight;
+      }
+    }
     return bubble;
   };
 
@@ -4003,6 +4011,12 @@ function setupShellDropdownsAndProjects() {
     if (body && body.classList.contains("csg-collapsible-body")) {
       if (next) {
         body.hidden = false;
+        body.classList.remove("hidden");
+        if (body.classList.contains("grid-rows-[0fr]")) {
+          void body.offsetHeight;
+        }
+        body.classList.remove("grid-rows-[0fr]", "opacity-0", "pointer-events-none");
+        body.classList.add("grid-rows-[1fr]", "opacity-100");
         body.setAttribute("data-open", "true");
         body.setAttribute("aria-hidden", "false");
         if (typeof body.scrollIntoView === "function") {
@@ -4013,13 +4027,22 @@ function setupShellDropdownsAndProjects() {
       } else {
         body.setAttribute("data-open", "false");
         body.setAttribute("aria-hidden", "true");
+        body.classList.remove("grid-rows-[1fr]", "opacity-100");
+        body.classList.add("grid-rows-[0fr]", "opacity-0", "pointer-events-none");
         window.setTimeout(() => {
-          if (body.getAttribute("data-open") === "false") body.hidden = true;
+          if (body.getAttribute("data-open") === "false") {
+            body.hidden = true;
+            body.classList.add("hidden");
+          }
         }, 200);
       }
     }
     const chev = toggleBtn.querySelector("svg");
-    if (chev) chev.style.transform = next ? "rotate(90deg)" : "";
+    if (chev) {
+      chev.style.transform = "";
+      chev.classList.toggle("rotate-90", next);
+      chev.classList.toggle("text-secondary-foreground", next);
+    }
   };
 
   if (document.documentElement.dataset.csgSsrCollapsibleDelegated !== "1") {
@@ -6299,7 +6322,10 @@ function setupShellDropdownsAndProjects() {
               assistantBubble.innerHTML = `<div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(226,58,58,0.4);color:#f8b4b4;font-size:13px;">${escapeChatHtml(payload?.error || "Stream error")}</div>`;
             }
             const chatSlot = document.getElementById("csg-slot-chat");
-            if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+            if (chatSlot) {
+              const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
+              if (dist <= 120) chatSlot.scrollTop = chatSlot.scrollHeight;
+            }
           });
         })
         .catch(() => {
@@ -8210,6 +8236,22 @@ function setupShellDropdownsAndProjects() {
       Terminal: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm120-80 160-160-160-160-56 56 104 104-104 104 56 56Zm200 0h200v-80H480v80Z"/></svg>',
     };
 
+    const AUX_PANE_CLOSE_SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg>';
+
+    const auxPaneCloseBtnHtml = (tabId, label) =>
+      `<button type="button" data-aux-pane-close="${esc(tabId)}" aria-label="Close ${esc(label)}" title="Close ${esc(label)}" class="inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent transition-colors">${AUX_PANE_CLOSE_SVG}</button>`;
+
+    const bindAuxPaneCloseBtn = (tabId) => {
+      const closeBtn = auxSlot.querySelector("[data-aux-pane-close]");
+      if (closeBtn) {
+        closeBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          closeAuxTabById(tabId);
+        });
+      }
+    };
+
     const renderAuxTabStrip = () => {
       const showStrip = auxTabs.length > 0;
       if (auxStrip) {
@@ -8298,6 +8340,16 @@ function setupShellDropdownsAndProjects() {
       });
     }
 
+    if (!window.__csgAuxTermMsgBound) {
+      window.__csgAuxTermMsgBound = true;
+      window.addEventListener("message", (ev) => {
+        if (ev.origin && ev.origin !== window.location.origin) return;
+        if (ev.data && ev.data.type === "csg:terminal-close-panel") {
+          closeAuxTabById("aux-terminal");
+        }
+      });
+    }
+
     const closeAuxTabById = (tid) => {
       const idx = auxTabs.findIndex((x) => x.id === tid);
       if (idx === -1) return false;
@@ -8352,8 +8404,11 @@ function setupShellDropdownsAndProjects() {
         `<div class="flex items-center gap-1.5 shrink-0">` +
         (/\.md$/i.test(tab.path || "") ? `<button type="button" data-aux-md-toggle="1" class="px-2 py-0.5 rounded text-xs bg-secondary text-foreground hover:opacity-90 cursor-pointer border-0">Preview</button>` : "") +
         `<button type="button" data-aux-copy-path="1" class="px-2 py-0.5 rounded text-xs bg-secondary/70 text-secondary-foreground hover:text-foreground cursor-pointer border-0">Copy Path</button>` +
+        auxPaneCloseBtnHtml(tab.id, tab.label || "File") +
         `</div></div>` +
         `<div data-aux-file-body="1" class="flex-1 min-h-0 overflow-auto p-3 font-mono text-xs text-foreground">Loading...</div></div>`;
+
+      bindAuxPaneCloseBtn(tab.id);
 
       const copyBtn = auxSlot.querySelector('[data-aux-copy-path="1"]');
       if (copyBtn) {
@@ -8451,12 +8506,13 @@ function setupShellDropdownsAndProjects() {
       const cidParam = cid ? `?id=${encodeURIComponent(cid)}` : "";
       auxSlot.innerHTML =
         `<div data-testid="aux-pane-files" data-aux-files-conv-id="${esc(cid)}" class="flex flex-col h-full w-full overflow-hidden p-3 gap-2 text-sm">` +
-        `<div class="flex items-center justify-between gap-2"><span class="font-medium text-foreground">Files</span><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
+        `<div class="flex items-center justify-between gap-2"><span class="font-medium text-foreground">Files</span><div class="flex items-center gap-1.5 shrink-0"><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span>${auxPaneCloseBtnHtml(tab.id, "Files")}</div></div>` +
         `<div class="flex items-center gap-2 h-9 px-3 rounded-lg border border-border bg-secondary/40 text-sm text-foreground transition-colors">` +
         `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"/></svg>` +
         `<input type="text" data-aux-files-filter="1" placeholder="Filter files..." class="w-full h-full bg-transparent border-0 outline-none no-focus-ring text-sm text-foreground placeholder:text-placeholder" style="outline:none;box-shadow:none;" />` +
         `</div>` +
         `<div data-aux-list class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 font-mono text-xs"></div></div>`;
+      bindAuxPaneCloseBtn(tab.id);
       const listEl = auxSlot.querySelector("[data-aux-list]");
       const statusEl = auxSlot.querySelector("[data-aux-status]");
       const filterEl = auxSlot.querySelector('[data-aux-files-filter="1"]');
@@ -8588,12 +8644,17 @@ function setupShellDropdownsAndProjects() {
         `<span class="font-medium text-foreground truncate">Uncommitted</span>` +
         `<span class="text-[11px] text-muted-foreground tabular-nums" data-aux-status>Loading...</span>` +
         `</div>` +
+        `<div class="flex items-center gap-1.5 shrink-0">` +
         `<button type="button" data-aux-review-refresh="1" class="px-2 py-0.5 rounded text-xs bg-secondary/70 text-secondary-foreground hover:text-foreground cursor-pointer border-0">Refresh</button>` +
+        auxPaneCloseBtnHtml(tab.id, "Review") +
+        `</div>` +
         `</div>` +
         `<div class="flex-1 min-h-0 flex flex-col overflow-hidden">` +
         `<div data-aux-review-tree class="shrink-0 max-h-[38%] overflow-y-auto border-b border-border/70 px-2 py-1.5 flex flex-col gap-1.5"></div>` +
         `<div data-aux-review-diff class="flex-1 min-h-0 overflow-y-auto p-2.5 flex flex-col gap-2"></div>` +
         `</div></div>`;
+
+      bindAuxPaneCloseBtn(tab.id);
 
       const treeEl = auxSlot.querySelector("[data-aux-review-tree]");
       const diffEl = auxSlot.querySelector("[data-aux-review-diff]");

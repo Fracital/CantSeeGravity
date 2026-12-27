@@ -1978,13 +1978,16 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
   function compileEffectivePrompt() {
     const provKey = state.promptsProviderOverride;
+    const appendTrim = state.promptsAppend ? state.promptsAppend.trim() : "";
     if (provKey && provKey !== "global") {
       const ov = state.promptsPerProviderOverrides[provKey];
-      if (typeof ov === "string" && ov.trim().length > 0) return ov;
+      if (typeof ov === "string" && ov.trim().length > 0) {
+        return appendTrim ? `${ov.trim()}\n\n${appendTrim}` : ov.trim();
+      }
     }
     if (state.promptsCustomOverride && state.promptsCustomOverride.trim().length > 0) {
-      return state.promptsAppend && state.promptsAppend.trim().length > 0
-        ? `${state.promptsCustomOverride.trim()}\n\n${state.promptsAppend.trim()}`
+      return appendTrim
+        ? `${state.promptsCustomOverride.trim()}\n\n${appendTrim}`
         : state.promptsCustomOverride.trim();
     }
     const parts = [];
@@ -1994,10 +1997,17 @@ export function mountSettingsModal(rootEl, opts = {}) {
       if (!body) continue;
       parts.push(`<${sec.id}>\n${body}\n</${sec.id}>`);
     }
-    if (state.promptsAppend && state.promptsAppend.trim().length > 0) {
-      parts.push(state.promptsAppend.trim());
+    if (appendTrim) {
+      parts.push(appendTrim);
     }
     return parts.join("\n\n");
+  }
+
+  function syncModelsSysPromptLinesFromAppend() {
+    const raw = String(state.promptsAppend || "").trim();
+    state.modelsSysPromptLines = raw
+      ? raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+      : [];
   }
 
   function applyLivePromptsPayload(data) {
@@ -2010,6 +2020,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
     if (typeof data.append_prompt === "string") {
       state.promptsAppend = data.append_prompt;
+      syncModelsSysPromptLinesFromAppend();
     }
     if (data.per_provider_overrides && typeof data.per_provider_overrides === "object") {
       state.promptsPerProviderOverrides = { ...data.per_provider_overrides };
@@ -2022,23 +2033,30 @@ export function mountSettingsModal(rootEl, opts = {}) {
       state.promptsSections = SETTINGS_PROMPT_SECTIONS_DEFAULT.map((def) => {
         const hit = byId.get(def.id);
         if (!hit) return { ...def };
+        const content = typeof hit.content === "string" ? hit.content : (typeof hit.text === "string" ? hit.text : def.content);
+        const defaultContent = typeof hit.default_content === "string" ? hit.default_content : def.content;
         return {
           id: def.id,
-          label: hit.label || def.label,
+          label: hit.title || hit.label || def.label,
           enabled: hit.enabled !== undefined ? Boolean(hit.enabled) : def.enabled,
-          content: typeof hit.content === "string" ? hit.content : (typeof hit.text === "string" ? hit.text : def.content),
+          content,
+          default_content: defaultContent,
+          customized: hit.customized !== undefined ? Boolean(hit.customized) : (content !== defaultContent),
         };
       });
     } else if (data.sections && typeof data.sections === "object") {
       state.promptsSections = SETTINGS_PROMPT_SECTIONS_DEFAULT.map((def) => {
         const hit = data.sections[def.id];
         if (!hit) return { ...def };
-        if (typeof hit === "string") return { ...def, content: hit };
+        if (typeof hit === "string") return { ...def, content: hit, customized: hit !== def.content };
+        const content = typeof hit.content === "string" ? hit.content : (typeof hit.text === "string" ? hit.text : def.content);
         return {
           id: def.id,
-          label: hit.label || def.label,
+          label: hit.title || hit.label || def.label,
           enabled: hit.enabled !== undefined ? Boolean(hit.enabled) : def.enabled,
-          content: typeof hit.content === "string" ? hit.content : (typeof hit.text === "string" ? hit.text : def.content),
+          content,
+          default_content: def.content,
+          customized: content !== def.content,
         };
       });
     }
@@ -2048,7 +2066,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     if ((!force && state.promptsLoaded) || typeof fetch !== "function" || opts.disableFetch) return;
     state.promptsLoaded = true;
     state.promptsLoading = true;
-    if (state.open && state.activeTab === "prompts") render();
+    if (state.open && (state.activeTab === "prompts" || state.activeTab === "models")) render();
     try {
       const resp = await fetch("/api/prompts", { credentials: "same-origin", headers: { Accept: "application/json" } }).catch(() => null);
       if (resp && resp.ok) {
@@ -2057,7 +2075,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       }
     } catch {}
     state.promptsLoading = false;
-    if (state.open && state.activeTab === "prompts") render();
+    if (state.open && (state.activeTab === "prompts" || state.activeTab === "models")) render();
   }
 
   async function saveLivePrompts() {
@@ -2065,22 +2083,21 @@ export function mountSettingsModal(rootEl, opts = {}) {
     state.promptsSaving = true;
     if (state.open && state.activeTab === "prompts") render();
     try {
-      const sectionsObj = {};
-      for (const s of state.promptsSections) {
-        sectionsObj[s.id] = { enabled: Boolean(s.enabled), content: String(s.content || "") };
+      const cleanOverrides = {};
+      for (const [k, v] of Object.entries(state.promptsPerProviderOverrides || {})) {
+        const trimmed = String(v || "");
+        if (k && trimmed.trim().length > 0) cleanOverrides[k] = trimmed;
       }
       const payload = {
         active_preset: state.promptsActivePreset,
         sections: state.promptsSections.map((s) => ({
           id: s.id,
-          label: s.label,
           enabled: Boolean(s.enabled),
           content: String(s.content || ""),
         })),
-        sections_map: sectionsObj,
         custom_system_prompt: state.promptsCustomOverride,
         append_prompt: state.promptsAppend,
-        per_provider_overrides: state.promptsPerProviderOverrides,
+        per_provider_overrides: cleanOverrides,
       };
       const resp = await fetch("/api/prompts", {
         method: "PUT",
@@ -2099,27 +2116,44 @@ export function mountSettingsModal(rootEl, opts = {}) {
       showSettingsToast("Failed to save system prompts", "error");
     }
     state.promptsSaving = false;
-    if (state.open && state.activeTab === "prompts") render();
+    if (state.open && (state.activeTab === "prompts" || state.activeTab === "models")) render();
   }
 
-  async function resetLivePrompts(sectionId) {
+  async function resetLivePrompts(sectionId, presetId = "") {
     if (typeof fetch !== "function" || opts.disableFetch) {
       if (sectionId) {
         const def = SETTINGS_PROMPT_SECTIONS_DEFAULT.find((s) => s.id === sectionId);
         const cur = state.promptsSections.find((s) => s.id === sectionId);
-        if (def && cur) { cur.enabled = def.enabled; cur.content = def.content; }
+        if (def && cur) { cur.enabled = def.enabled; cur.content = def.content; cur.customized = false; }
+      } else if (presetId) {
+        const preset = SETTINGS_PROMPT_PRESETS.find((p) => p.id === presetId);
+        if (preset) {
+          state.promptsActivePreset = preset.id;
+          const mask = Number(preset.default_section_mask) || 0x3ff;
+          state.promptsSections = SETTINGS_PROMPT_SECTIONS_DEFAULT.map((s, idx) => ({
+            ...s,
+            enabled: Boolean(mask & (1 << idx)),
+            customized: false,
+          }));
+          state.promptsCustomOverride = "";
+          state.promptsAppend = "";
+          syncModelsSysPromptLinesFromAppend();
+        }
       } else {
         state.promptsActivePreset = "antigravity-gemini";
-        state.promptsSections = SETTINGS_PROMPT_SECTIONS_DEFAULT.map((s) => ({ ...s }));
+        state.promptsSections = SETTINGS_PROMPT_SECTIONS_DEFAULT.map((s) => ({ ...s, customized: false }));
         state.promptsCustomOverride = "";
         state.promptsAppend = "";
         state.promptsPerProviderOverrides = {};
+        syncModelsSysPromptLinesFromAppend();
       }
-      if (state.open && state.activeTab === "prompts") render();
+      if (state.open && (state.activeTab === "prompts" || state.activeTab === "models")) render();
       return;
     }
     try {
-      const body = sectionId ? { section: sectionId } : { all: true };
+      const body = sectionId
+        ? { section_id: sectionId }
+        : (presetId ? { preset: presetId } : { scope: "all" });
       const resp = await fetch("/api/prompts/reset", {
         method: "POST",
         credentials: "same-origin",
@@ -2133,20 +2167,24 @@ export function mountSettingsModal(rootEl, opts = {}) {
         } else {
           await fetchLivePrompts(true);
         }
-        showSettingsToast(sectionId ? `Reset ${sectionId} section to built-in default` : "Reset all system prompts to built-in Gemini default", "success");
+        const msg = sectionId
+          ? `Reset ${sectionId} section to built-in default`
+          : (presetId ? `Applied ${presetId} preset defaults` : "Reset all system prompts to built-in Gemini default");
+        showSettingsToast(msg, "success");
       } else {
         showSettingsToast(`Failed to reset prompts (HTTP ${resp.status})`, "error");
       }
     } catch {
       showSettingsToast("Failed to reset system prompts", "error");
     }
-    if (state.open && state.activeTab === "prompts") render();
+    if (state.open && (state.activeTab === "prompts" || state.activeTab === "models")) render();
   }
 
   function renderPromptsPane(pane) {
     if (!state.promptsLoaded && !opts.disableFetch) {
       fetchLivePrompts(false);
     }
+    const activePresetObj = SETTINGS_PROMPT_PRESETS.find((p) => p.id === state.promptsActivePreset) || SETTINGS_PROMPT_PRESETS[0];
     const presetOpts = SETTINGS_PROMPT_PRESETS.map(
       (p) => `<option value="${escHtml(p.id)}" ${p.id === state.promptsActivePreset ? "selected" : ""}>${escHtml(p.label)}</option>`
     ).join("");
@@ -2158,11 +2196,16 @@ export function mountSettingsModal(rootEl, opts = {}) {
     ].join("");
     const sectionCardsHtml = state.promptsSections.map((sec) => {
       const counter = formatCharTokenCount(sec.content);
+      const defContent = typeof sec.default_content === "string"
+        ? sec.default_content
+        : ((SETTINGS_PROMPT_SECTIONS_DEFAULT.find((d) => d.id === sec.id) || {}).content || "");
+      const isCustomized = String(sec.content || "") !== defContent;
       return `
         <div class="csg-settings-row" style="flex-direction:column;align-items:stretch;gap:8px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;">
               <span class="text-sm font-medium text-foreground">${escHtml(sec.label)}</span>
+              ${isCustomized ? `<span class="csg-settings-status-pill" data-status="key_set">Edited</span>` : ""}
               <span class="text-xs text-muted-foreground" data-prompt-sec-count="${escHtml(sec.id)}">${escHtml(counter)}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
@@ -2185,9 +2228,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const compiledCount = formatCharTokenCount(compiledText);
     return `
       <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${escHtml(pane.title)}</div>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px;">
-        <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;">${escHtml(pane.title)}</h2>
-        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-open-subpane="models">&larr; Models</button>
+          <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;">${escHtml(pane.title)}</h2>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap;">
+          <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prompt-reset-preset="1">Apply Preset Defaults</button>
           <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prompt-reset-all="1">Reset All to Built-in Gemini Default</button>
           <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="background:var(--primary);color:var(--primary-foreground);" data-prompt-save="1">${state.promptsSaving ? "Saving..." : "Save Prompts"}</button>
         </div>
@@ -2200,7 +2247,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
           <div class="csg-settings-row">
             <div>
               <div class="text-sm font-medium text-foreground">Prompt Preset</div>
-              <div class="text-xs text-muted-foreground">Select the base system prompt profile.</div>
+              <div class="text-xs text-muted-foreground">${escHtml(activePresetObj && activePresetObj.description ? activePresetObj.description : "Select the base system prompt profile.")}</div>
             </div>
             <span class="csg-select-wrap">
               <select class="csg-select-pill" aria-label="Prompt Preset" data-prompt-preset="1">${presetOpts}</select>
@@ -2274,40 +2321,62 @@ export function mountSettingsModal(rootEl, opts = {}) {
     `;
   }
 
-  function applyLiveProvidersPayload(data) {
+  function applyLiveProvidersPayload(data, partial = false) {
     const rawList = Array.isArray(data) ? data : (data && Array.isArray(data.providers) ? data.providers : null);
     if (!rawList || rawList.length === 0) return;
     const bySlug = new Map(rawList.map((p) => [String(p.slug || p.id || ""), p]));
-    const merged = SETTINGS_PROVIDERS_DEFAULT.map((def) => {
+    const activeDefaultSlug = (data && typeof data.active_default === "string" && data.active_default)
+      ? data.active_default
+      : (rawList.find((p) => p && p.active_default)?.slug || "");
+    const baseList = (partial && Array.isArray(state.providersList) && state.providersList.length > 0)
+      ? state.providersList
+      : SETTINGS_PROVIDERS_DEFAULT;
+    const merged = baseList.map((def) => {
       const hit = bySlug.get(def.slug);
-      if (!hit) return { ...def };
+      if (!hit) {
+        return {
+          ...def,
+          active_default: activeDefaultSlug ? (def.slug === activeDefaultSlug) : Boolean(def.active_default),
+        };
+      }
       bySlug.delete(def.slug);
       return {
         ...def,
         ...hit,
         slug: def.slug,
         display_name: hit.display_name || def.display_name,
+        wire: hit.wire || def.wire,
+        oauth_flow: hit.oauth_flow || def.oauth_flow || "api_key_or_bearer",
         default_base_url: hit.default_base_url || def.default_base_url,
         custom_base_url: typeof hit.custom_base_url === "string" ? hit.custom_base_url : (typeof hit.base_url === "string" ? hit.base_url : ""),
         auth_mode: hit.auth_mode || def.auth_mode,
+        default_model: typeof hit.default_model === "string" ? hit.default_model : (def.default_model || ""),
+        models: Array.isArray(hit.models) && hit.models.length > 0 ? hit.models : (Array.isArray(def.models) ? def.models : []),
+        extra_headers: (hit.extra_headers && typeof hit.extra_headers === "object") ? hit.extra_headers : (def.extra_headers || {}),
         enabled: hit.enabled !== undefined ? Boolean(hit.enabled) : def.enabled,
         has_credentials: Boolean(hit.has_credentials),
         connected: Boolean(hit.connected),
+        active_default: activeDefaultSlug ? (def.slug === activeDefaultSlug) : Boolean(hit.active_default),
       };
     });
     for (const extra of bySlug.values()) {
       if (extra && (extra.slug || extra.id)) {
+        const eslug = String(extra.slug || extra.id);
         merged.push({
-          slug: String(extra.slug || extra.id),
-          display_name: String(extra.display_name || extra.slug || extra.id),
-          wire: String(extra.wire || "openai"),
+          slug: eslug,
+          display_name: String(extra.display_name || eslug),
+          wire: String(extra.wire || "openai-chat"),
           auth_mode: String(extra.auth_mode || "auto"),
+          oauth_flow: String(extra.oauth_flow || "api_key_or_bearer"),
           default_base_url: String(extra.default_base_url || ""),
           custom_base_url: String(extra.custom_base_url || extra.base_url || ""),
+          default_model: String(extra.default_model || ""),
           enabled: Boolean(extra.enabled),
           has_credentials: Boolean(extra.has_credentials),
           connected: Boolean(extra.connected),
+          active_default: activeDefaultSlug ? (eslug === activeDefaultSlug) : Boolean(extra.active_default),
           models: Array.isArray(extra.models) ? extra.models : [],
+          extra_headers: (extra.extra_headers && typeof extra.extra_headers === "object") ? extra.extra_headers : {},
         });
       }
     }
@@ -2323,14 +2392,14 @@ export function mountSettingsModal(rootEl, opts = {}) {
       const resp = await fetch("/api/providers", { credentials: "same-origin", headers: { Accept: "application/json" } }).catch(() => null);
       if (resp && resp.ok) {
         const data = await resp.json();
-        applyLiveProvidersPayload(data);
+        applyLiveProvidersPayload(data, false);
       }
     } catch {}
     state.providersLoading = false;
     if (state.open && state.activeTab === "providers") render();
   }
 
-  async function saveProviderConfig(slug) {
+  async function saveProviderConfig(slug, extraBody = null) {
     if (typeof fetch !== "function" || opts.disableFetch) return;
     const prov = state.providersList.find((p) => p.slug === slug);
     if (!prov) return;
@@ -2342,8 +2411,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         enabled: Boolean(prov.enabled),
         base_url: String(prov.custom_base_url || "").trim(),
         auth_mode: String(prov.auth_mode || "auto"),
+        default_model: String(prov.default_model || "").trim(),
+        ...(extraBody && typeof extraBody === "object" ? extraBody : {}),
       };
-      if (draftKey) body.api_key = draftKey;
+      if (draftKey && !body.clear_credentials) body.api_key = draftKey;
       const resp = await fetch(`/api/providers/${encodeURIComponent(slug)}`, {
         method: "PUT",
         credentials: "same-origin",
@@ -2352,16 +2423,59 @@ export function mountSettingsModal(rootEl, opts = {}) {
       });
       if (resp.ok) {
         delete state.providerDraftKeys[slug];
-        if (draftKey) prov.has_credentials = true;
         const data = await resp.json().catch(() => null);
-        if (data && data.provider) applyLiveProvidersPayload([data.provider]);
+        if (data && data.provider) applyLiveProvidersPayload([data.provider], true);
         else await fetchLiveProviders(true);
-        showSettingsToast(`Saved ${prov.display_name} provider settings`, "success");
+        const toastMsg = body.clear_credentials
+          ? `Cleared credentials for ${prov.display_name}`
+          : (body.active_default ? `Set ${prov.display_name} as active default provider` : `Saved ${prov.display_name} provider settings`);
+        showSettingsToast(toastMsg, "success");
       } else {
-        showSettingsToast(`Failed to save ${prov.display_name} (HTTP ${resp.status})`, "error");
+        const errData = await resp.json().catch(() => ({}));
+        showSettingsToast(`Failed to save ${prov.display_name}: ${errData.error || `HTTP ${resp.status}`}`, "error");
       }
     } catch {
       showSettingsToast(`Failed to save ${prov.display_name}`, "error");
+    }
+    state.providerSavingSlug = "";
+    if (state.open && state.activeTab === "providers") render();
+  }
+
+  async function resetProviderConfig(slug) {
+    if (typeof fetch !== "function" || opts.disableFetch) {
+      const def = SETTINGS_PROVIDERS_DEFAULT.find((p) => p.slug === slug);
+      const idx = state.providersList.findIndex((p) => p.slug === slug);
+      if (def && idx >= 0) {
+        state.providersList[idx] = { ...def, has_credentials: state.providersList[idx].has_credentials };
+        delete state.providerDraftKeys[slug];
+        delete state.providerTestStatus[slug];
+        if (state.open && state.activeTab === "providers") render();
+      }
+      return;
+    }
+    const prov = state.providersList.find((p) => p.slug === slug);
+    if (!prov) return;
+    state.providerSavingSlug = slug;
+    if (state.open && state.activeTab === "providers") render();
+    try {
+      const resp = await fetch(`/api/providers/${encodeURIComponent(slug)}/reset`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({}),
+      });
+      if (resp.ok) {
+        delete state.providerDraftKeys[slug];
+        delete state.providerTestStatus[slug];
+        const data = await resp.json().catch(() => null);
+        if (data && data.provider) applyLiveProvidersPayload([data.provider], true);
+        else await fetchLiveProviders(true);
+        showSettingsToast(`Reset ${prov.display_name} to defaults`, "success");
+      } else {
+        showSettingsToast(`Failed to reset ${prov.display_name} (HTTP ${resp.status})`, "error");
+      }
+    } catch {
+      showSettingsToast(`Failed to reset ${prov.display_name}`, "error");
     }
     state.providerSavingSlug = "";
     if (state.open && state.activeTab === "providers") render();
@@ -2383,7 +2497,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
       const data = await resp.json().catch(() => ({}));
       const ms = Number.isFinite(Number(data.latency_ms)) ? `${Math.round(Number(data.latency_ms))}ms` : "";
       if (resp.ok && data.ok !== false) {
-        const msg = `Connected${ms ? ` (${ms})` : ""}`;
+        const hasCreds = Boolean(data.has_credentials);
+        const msg = hasCreds
+          ? `Connected${ms ? ` (${ms})` : ""}`
+          : `Endpoint valid, no credentials${ms ? ` (${ms})` : ""}`;
         state.providerTestStatus[slug] = { testing: false, ok: true, text: msg };
         showSettingsToast(`${prov.display_name}: ${msg}`, "success");
       } else {
@@ -2418,18 +2535,28 @@ export function mountSettingsModal(rootEl, opts = {}) {
       const testText = testInfo ? testInfo.text : "";
       const testColor = testInfo ? (testInfo.ok === true ? "var(--success, #7aae66)" : testInfo.ok === false ? "var(--error, #de5555)" : "var(--muted-foreground)") : "var(--muted-foreground)";
       const isSaving = state.providerSavingSlug === p.slug;
+      const modelList = Array.isArray(p.models) ? p.models : [];
+      const curModel = String(p.default_model || "");
+      const modelOptions = Array.from(new Set(curModel ? [curModel, ...modelList] : modelList));
+      const modelOptsHtml = modelOptions.map(
+        (m) => `<option value="${escHtml(m)}" ${m === curModel ? "selected" : ""}>${escHtml(m)}</option>`
+      ).join("");
       return `
         <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden" style="margin-bottom:14px;">
           <div class="csg-settings-row">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;">
               <span class="text-sm font-medium text-foreground">${escHtml(p.display_name)}</span>
               <span class="csg-settings-status-pill" data-status="${statusCode}">${statusLabel}</span>
+              ${p.active_default ? `<span class="csg-settings-status-pill" data-status="connected">Default</span>` : ""}
             </div>
-            <button type="button" role="switch" aria-checked="${Boolean(p.enabled)}" aria-label="Enable ${escHtml(p.display_name)}"
-              class="csg-switch relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 cursor-pointer"
-              data-prov-toggle="${slug}">
-              <span class="csg-switch-thumb inline-block rounded-full bg-white transition-transform duration-200 ease-in-out shadow-sm h-4 w-4"></span>
-            </button>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+              ${!p.active_default ? `<button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prov-set-default="${slug}">Set Default</button>` : ""}
+              <button type="button" role="switch" aria-checked="${Boolean(p.enabled)}" aria-label="Enable ${escHtml(p.display_name)}"
+                class="csg-switch relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 cursor-pointer"
+                data-prov-toggle="${slug}">
+                <span class="csg-switch-thumb inline-block rounded-full bg-white transition-transform duration-200 ease-in-out shadow-sm h-4 w-4"></span>
+              </button>
+            </div>
           </div>
           <div class="csg-settings-row">
             <div style="min-width:110px;">
@@ -2455,16 +2582,33 @@ export function mountSettingsModal(rootEl, opts = {}) {
           </div>
           <div class="csg-settings-row">
             <div style="min-width:110px;">
+              <div class="text-xs font-medium text-foreground">Default Model</div>
+              <div class="text-xs text-muted-foreground">Model used for this provider</div>
+            </div>
+            ${modelOptsHtml ? `
+            <span class="csg-select-wrap">
+              <select class="csg-select-pill" aria-label="${escHtml(p.display_name)} Default Model" data-prov-model="${slug}">${modelOptsHtml}</select>
+              ${svgIcon("chevron_down", 12, "csg-select-chevron")}
+            </span>` : `
+            <input type="text" class="csg-settings-input" style="max-width:260px;" placeholder="default"
+              value="${escHtml(curModel)}" aria-label="${escHtml(p.display_name)} Default Model" data-prov-model="${slug}" />`}
+          </div>
+          <div class="csg-settings-row">
+            <div style="min-width:110px;">
               <div class="text-xs font-medium text-foreground">API Key</div>
               <div class="text-xs text-muted-foreground">Write-only (never shown)</div>
             </div>
-            <input type="password" autocomplete="new-password" class="csg-settings-input" style="max-width:340px;"
-              placeholder="${p.has_credentials ? "Key stored (enter new key to replace)" : "Enter API key..."}"
-              value="" aria-label="${escHtml(p.display_name)} API Key" data-prov-key="${slug}" />
+            <div style="display:flex;align-items:center;gap:6px;flex:1;justify-content:flex-end;">
+              <input type="password" autocomplete="new-password" class="csg-settings-input" style="max-width:280px;"
+                placeholder="${p.has_credentials ? "Key stored (enter new key to replace)" : "Enter API key..."}"
+                value="" aria-label="${escHtml(p.display_name)} API Key" data-prov-key="${slug}" />
+              ${p.has_credentials ? `<button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="color:var(--error,#de5555);" data-prov-clear-key="${slug}">Clear Key</button>` : ""}
+            </div>
           </div>
           <div class="csg-settings-row">
-            <div class="text-xs" style="color:${testColor};">${escHtml(testText || `Wire: ${p.wire || "openai"}`)}</div>
-            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+            <div class="text-xs" style="color:${testColor};">${escHtml(testText || `Wire: ${p.wire || "openai-chat"}`)}</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap;">
+              <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prov-reset="${slug}">Reset</button>
               <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prov-test="${slug}">${testInfo && testInfo.testing ? "Testing..." : "Test Connection"}</button>
               <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="background:var(--primary);color:var(--primary-foreground);" data-prov-save="${slug}">${isSaving ? "Saving..." : "Save"}</button>
             </div>
@@ -2475,7 +2619,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
     return `
       <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${escHtml(pane.title)}</div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px;">
-        <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;">${escHtml(pane.title)}</h2>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-open-subpane="models">&larr; Models</button>
+          <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;">${escHtml(pane.title)}</h2>
+        </div>
         <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prov-refresh="1">${state.providersLoading ? "Refreshing..." : "Refresh"}</button>
       </div>
       <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);margin-bottom:24px;">${escHtml(pane.subtitle)}</div>
@@ -4661,10 +4808,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
     if (modelsSpInp) modelsSpInp.addEventListener("input", () => { state.modelsNewPromptLine = modelsSpInp.value; });
     rootEl.querySelectorAll("[data-models-sp-remove]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const i = Number(btn.dataset.modelsSpRemove);
-        if (i >= 0 && i < state.modelsSysPromptLines.length) {
-          state.modelsSysPromptLines.splice(i, 1);
+        const idx = Number(btn.dataset.modelsSpRemove);
+        if (Number.isInteger(idx) && idx >= 0 && idx < state.modelsSysPromptLines.length) {
+          state.modelsSysPromptLines.splice(idx, 1);
+          state.promptsAppend = state.modelsSysPromptLines.join("\n");
           emit(SETTINGS_EVENT_IDS.TAB_MODELS, "sp-remove");
+          saveLivePrompts();
           render();
         }
       });
@@ -4677,23 +4826,23 @@ export function mountSettingsModal(rootEl, opts = {}) {
           if (line) {
             state.modelsSysPromptLines.push(line);
             state.modelsNewPromptLine = "";
+            state.promptsAppend = state.modelsSysPromptLines.join("\n");
             emit(SETTINGS_EVENT_IDS.TAB_MODELS, "sp-add");
+            saveLivePrompts();
             render();
           }
         } else if (act === "clear") {
           state.modelsSysPromptLines = [];
+          state.promptsAppend = "";
           emit(SETTINGS_EVENT_IDS.TAB_MODELS, "sp-clear");
+          saveLivePrompts();
           render();
         } else if (act === "reset") {
-          state.modelsSysPromptLines = [
-            "Follow workspace AGENTS.md rules strictly.",
-            "Keep responses concise and link referenced files.",
-          ];
           emit(SETTINGS_EVENT_IDS.TAB_MODELS, "sp-reset");
-          render();
+          resetLivePrompts(null);
         } else if (act === "refresh") {
           fetchLivePrompts(true);
-          showSettingsToast("Refreshed system prompt lines", "info");
+          showSettingsToast("Refreshed system prompts", "info");
         }
       });
     });
@@ -4963,7 +5112,20 @@ export function mountSettingsModal(rootEl, opts = {}) {
     if (promptPresetSel) {
       promptPresetSel.addEventListener("change", () => {
         state.promptsActivePreset = promptPresetSel.value;
-        syncPromptPreviewDom();
+        const preset = SETTINGS_PROMPT_PRESETS.find((p) => p.id === state.promptsActivePreset);
+        if (preset && preset.id !== "custom" && Number.isFinite(Number(preset.default_section_mask))) {
+          const mask = Number(preset.default_section_mask);
+          state.promptsSections.forEach((sec, idx) => {
+            sec.enabled = Boolean(mask & (1 << idx));
+          });
+        }
+        render();
+      });
+    }
+    const promptResetPreset = rootEl.querySelector("[data-prompt-reset-preset]");
+    if (promptResetPreset) {
+      promptResetPreset.addEventListener("click", () => {
+        resetLivePrompts(null, state.promptsActivePreset || "antigravity-gemini");
       });
     }
     const promptProvSel = rootEl.querySelector("[data-prompt-provider-select]");
@@ -5075,10 +5237,33 @@ export function mountSettingsModal(rootEl, opts = {}) {
         if (prov) prov.auth_mode = sel.value;
       });
     });
+    rootEl.querySelectorAll("[data-prov-model]").forEach((el) => {
+      const evName = el.tagName === "SELECT" ? "change" : "input";
+      el.addEventListener(evName, () => {
+        const slug = el.dataset.provModel;
+        const prov = state.providersList.find((p) => p.slug === slug);
+        if (prov) prov.default_model = el.value;
+      });
+    });
     rootEl.querySelectorAll("[data-prov-key]").forEach((inp) => {
       inp.addEventListener("input", () => {
         const slug = inp.dataset.provKey;
         state.providerDraftKeys[slug] = inp.value;
+      });
+    });
+    rootEl.querySelectorAll("[data-prov-clear-key]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        saveProviderConfig(btn.dataset.provClearKey, { clear_credentials: true });
+      });
+    });
+    rootEl.querySelectorAll("[data-prov-set-default]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        saveProviderConfig(btn.dataset.provSetDefault, { active_default: true });
+      });
+    });
+    rootEl.querySelectorAll("[data-prov-reset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        resetProviderConfig(btn.dataset.provReset);
       });
     });
     rootEl.querySelectorAll("[data-prov-test]").forEach((btn) => {

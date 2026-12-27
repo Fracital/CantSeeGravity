@@ -96,9 +96,9 @@ int main(void) {
 	assert(sref->search_x == 413.0f && sref->search_y == 112.0f);
 
 	/* 6. Verify tokens */
-	assert(strcmp(csg_uikit_dialogs_find_token("--card"), "#131317") == 0);
-	assert(strcmp(csg_uikit_dialogs_find_token("--z-modal"), "5000") == 0);
-	assert(strcmp(csg_uikit_dialogs_find_token("--z-tooltip"), "8000") == 0);
+	assert(strcmp(csg_uikit_dialogs_find_token("--card"), "#191919") == 0);
+	assert(strcmp(csg_uikit_dialogs_find_token("--primary"), "#007acc") == 0);
+	assert(strcmp(csg_uikit_dialogs_find_token("--error"), "#de5555") == 0);
 
 	printf("test_uikit_dialogs PASS: %zu nodes, %zu tokens, %zu events, %zu overlays, %u patch ops, 0 allocs\n",
 	       surf->node_count, surf->token_count, surf->event_count, reg_count, ops);

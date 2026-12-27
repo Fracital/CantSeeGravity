@@ -69,18 +69,18 @@ static const csg_uikit_node_t k_settings_nodes[] = {
 	{ 116, 104, "button", "csg-tab-browser",       "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Browser", 411.5f, 457.5f, 208.0f, 28.0f, CSG_SET_EV_TAB_BROWSER, EV_MASK_CLICK },
 
 	/* Section: Projects */
-	{ 117, 104, "h2",     "csg-sec-projects",      "m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Projects", 419.5f, 505.5f, 192.0f, 16.0f, 0, 0 },
-	{ 118, 104, "span",   "csg-proj-cantseegravity","transition-colors select-none truncate flex-1 text-secondary-foreground", "cantseegravity", 441.5f, 531.5f, 170.0f, 20.0f, 0, 0 },
-	{ 119, 104, "span",   "csg-proj-vibeos",       "transition-colors select-none truncate flex-1 text-secondary-foreground", "vibeos", 441.5f, 561.5f, 170.0f, 20.0f, 0, 0 },
-	{ 120, 104, "span",   "csg-proj-holywisp",     "transition-colors select-none truncate flex-1 text-secondary-foreground", "holyWisp", 441.5f, 591.5f, 170.0f, 20.0f, 0, 0 },
+	{ 117, 104, "h2",     "csg-sec-projects",      "m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Projects", 419.5f, 625.5f, 192.0f, 16.0f, 0, 0 },
+	{ 118, 104, "span",   "csg-proj-cantseegravity","transition-colors select-none truncate flex-1 text-secondary-foreground", "cantseegravity", 441.5f, 651.5f, 170.0f, 20.0f, 0, 0 },
+	{ 119, 104, "span",   "csg-proj-vibeos",       "transition-colors select-none truncate flex-1 text-secondary-foreground", "vibeos", 441.5f, 681.5f, 170.0f, 20.0f, 0, 0 },
+	{ 120, 104, "span",   "csg-proj-holywisp",     "transition-colors select-none truncate flex-1 text-secondary-foreground", "holyWisp", 441.5f, 711.5f, 170.0f, 20.0f, 0, 0 },
 	{ 121, 104, "button", "csg-proj-show-all",     "text-sm text-muted-foreground hover:text-foreground mx-4 py-1 cursor-pointer border-none", "Show All", 419.5f, 619.5f, 192.0f, 24.0f, 0, 0 },
 
 	/* Section: Not in Project */
-	{ 122, 104, "h2",     "csg-sec-not-in-project","m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Not in Project", 419.5f, 663.5f, 192.0f, 16.0f, 0, 0 },
-	{ 123, 104, "button", "csg-tab-conversations", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Conversations", 411.5f, 685.5f, 208.0f, 28.0f, CSG_SET_EV_TAB_CONVERSATIONS, EV_MASK_CLICK },
+	{ 122, 104, "h2",     "csg-sec-not-in-project","m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Not in Project", 419.5f, 755.5f, 192.0f, 16.0f, 0, 0 },
+	{ 123, 104, "button", "csg-tab-conversations", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Conversations", 411.5f, 777.5f, 208.0f, 28.0f, CSG_SET_EV_TAB_CONVERSATIONS, EV_MASK_CLICK },
 
 	/* DESIGN tab: Sync Chain (not in live Antigravity capture) */
-	{ 124, 104, "button", "csg-tab-sync",          "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Sync Chain", 411.5f, 905.5f, 208.0f, 28.0f, CSG_SET_EV_TAB_SYNC, EV_MASK_CLICK },
+	{ 124, 104, "button", "csg-tab-sync",          "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Sync Chain", 411.5f, 837.5f, 208.0f, 28.0f, CSG_SET_EV_TAB_SYNC, EV_MASK_CLICK },
 
 	/* Sidebar Footer: Give Feedback + Account */
 	{ 125, 104, "button", "csg-btn-feedback",      "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Give Feedback", 411.5f, 778.5f, 208.0f, 28.0f, CSG_SET_EV_FEEDBACK, EV_MASK_CLICK },
@@ -104,10 +104,22 @@ static const csg_uikit_node_t k_settings_nodes[] = {
 	{ 137, 135, "span",   "csg-gen-queued-desc",   "text-xs text-muted-foreground", "Configure when follow-up messages are sent.", 745.5f, 434.5f, 342.27f, 16.0f, 0, 0 },
 	{ 138, 135, "button", "csg-gen-queued-queue",  "px-3 py-1 rounded-md text-xs font-medium bg-sidebar-secondary text-foreground", "Queue", 1106.77f, 420.5f, 60.83f, 26.0f, CSG_SET_EV_QUEUED_QUEUE, EV_MASK_CLICK },
 	{ 139, 135, "button", "csg-gen-queued-imm",    "px-3 py-1 rounded-md text-xs font-medium text-muted-foreground", "Send Immediately", 1169.59f, 420.5f, 134.91f, 26.0f, CSG_SET_EV_QUEUED_IMMEDIATE, EV_MASK_CLICK },
-	{ 140, 135, "span",   "csg-gen-send-lbl",      "text-sm font-medium text-foreground", "Send message", 745.5f, 499.5f, 402.20f, 16.0f, 0, 0 },
-	{ 141, 135, "span",   "csg-gen-send-desc",     "text-xs text-muted-foreground", "Choose which key sends a message in the chat composer.", 745.5f, 517.5f, 402.20f, 16.0f, 0, 0 },
-	{ 142, 135, "button", "csg-gen-send-enter",    "px-3 py-1 rounded-md text-xs font-medium bg-sidebar-secondary text-foreground", "Enter", 1166.70f, 503.5f, 51.52f, 26.0f, CSG_SET_EV_SEND_ENTER, EV_MASK_CLICK },
+	{ 140, 135, "span",   "csg-gen-send-lbl",      "text-sm font-medium text-foreground", "Send message", 745.5f, 499.5f, 402.2f, 16.0f, 0, 0 },
+	{ 141, 135, "span",   "csg-gen-send-desc",     "text-xs text-muted-foreground", "Choose which key sends a message in the chat composer.", 745.5f, 517.5f, 402.2f, 16.0f, 0, 0 },
+	{ 142, 135, "button", "csg-gen-send-enter",    "px-3 py-1 rounded-md text-xs font-medium bg-sidebar-secondary text-foreground", "Enter", 1166.7f, 503.5f, 51.52f, 26.0f, CSG_SET_EV_SEND_ENTER, EV_MASK_CLICK },
 	{ 143, 135, "button", "csg-gen-send-ctrl",     "px-3 py-1 rounded-md text-xs font-medium text-muted-foreground", "Ctrl+Enter", 1220.22f, 503.5f, 84.28f, 26.0f, CSG_SET_EV_SEND_CTRL_ENTER, EV_MASK_CLICK },
+
+	/* Dynamic settings panes, search results, and theme style nodes */
+	{ 144, 100, "style",    "agy-theme-style",                   NULL, NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ 145, 104, "ul",       "csg-settings-search-results",       NULL, NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ 146, 127, "div",      "agy-appearance-panel",              NULL, NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ 147, 127, "textarea", "csg-fb-desc",                       NULL, NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ 148, 127, "textarea", "csg-fb-steps",                      NULL, NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ 149, 127, "div",      "agy-settings-models-persona-panel", NULL, NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ 150, 127, "div",      "agy-settings-mods-view",            NULL, NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ 151, 127, "div",      "agy-settings-accounts-view",        NULL, NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ 152, 127, "div",      "agy-settings-multimonitor-view",    NULL, NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ 153, 127, "div",      "agy-settings-cos-view",             NULL, NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 };
 
 static const csg_uikit_event_binding_t k_settings_events[] = {

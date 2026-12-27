@@ -10031,8 +10031,9 @@ static void w65_render_prompts_json(const char *provider_slug, const char *conv_
 		json_escape_into(k_w65_builtin_presets[i].description, edesc, sizeof(edesc));
 		clamp_snprintf_pos(&pos, cap, snprintf(
 			out + pos, cap - pos,
-			"%s{\"id\":\"%s\",\"name\":\"%s\",\"description\":\"%s\",\"builtin\":true}",
-			i ? "," : "", k_w65_builtin_presets[i].id, ename, edesc
+			"%s{\"id\":\"%s\",\"name\":\"%s\",\"description\":\"%s\",\"default_section_mask\":%u,\"builtin\":true}",
+			i ? "," : "", k_w65_builtin_presets[i].id, ename, edesc,
+			(unsigned)k_w65_builtin_presets[i].default_section_mask
 		));
 	}
 	w65_append_lit(out, &pos, cap, "],\"sections\":[");
@@ -12187,6 +12188,61 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				         ok ? "" : "request_builder_failed");
 				send_json(cfd, ok ? 200 : 422, ok ? "OK" : "Unprocessable Entity", out_buf);
 			}
+		} else if (strcmp(method, "POST") == 0 &&
+		           strncmp(raw_path, "/api/providers/", 15u) == 0 &&
+		           strlen(raw_path) > 21u &&
+		           strcmp(raw_path + strlen(raw_path) - 6u, "/reset") == 0) {
+			w65_load_providers();
+			char slug[48] = "";
+			size_t slen = strlen(raw_path) - 15u - 6u;
+			if (slen >= sizeof(slug)) slen = sizeof(slug) - 1u;
+			memcpy(slug, raw_path + 15u, slen);
+			slug[slen] = '\0';
+			const csg_provider_spec_t *sp = csg_provider_find_by_slug(slug);
+			if (!sp) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"unknown_provider\"}");
+			} else {
+				csg_provider_id_t pid = sp->id;
+				csg_w65_provider_cfg_t *cfg = &g_w65_providers[pid];
+				memset(cfg, 0, sizeof(*cfg));
+				cfg->enabled = (pid == CSG_PROVIDER_ANTIGRAVITY ||
+				                pid == CSG_PROVIDER_GEMINI_CLI ||
+				                pid == CSG_PROVIDER_CLAUDE_CODE ||
+				                pid == CSG_PROVIDER_OPENAI ||
+				                pid == CSG_PROVIDER_ANTHROPIC);
+				cfg->auth_mode = (sp->oauth.flow_kind == CSG_OAUTH_API_KEY_OR_BEARER)
+				                 ? CSG_AUTH_API_KEY
+				                 : CSG_AUTH_AUTO;
+				snprintf(cfg->default_model, sizeof(cfg->default_model),
+				         "%s", w65_default_model_for_provider(pid));
+				snprintf(cfg->extra_headers, sizeof(cfg->extra_headers), "{}");
+				bool clear_cred = false;
+				if (extract_json_bool_field(body, "clear_credentials", &clear_cred) && clear_cred) {
+					w65_ensure_cred_store();
+					for (size_t si = 0u; si < CSG_CRED_MAX_SLOTS; si++) {
+						if (g_w65_cred_store.slots[si].in_use &&
+						    g_w65_cred_store.slots[si].provider == pid) {
+							csg_secure_zero(g_w65_cred_store.slots[si].access_token,
+							                sizeof(g_w65_cred_store.slots[si].access_token));
+							g_w65_cred_store.slots[si].revoked = true;
+							g_w65_cred_store.slots[si].in_use = false;
+						}
+					}
+					(void)w65_save_cred_vault();
+				}
+				if (!w65_save_providers()) {
+					send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"persist_failed\"}");
+				} else {
+					size_t pos = 0u;
+					clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(out_buf, sizeof(out_buf), "{\"ok\":true,\"provider\":"));
+					pos += w65_append_provider_json(pid, out_buf + pos, sizeof(out_buf) - pos);
+					if (pos + 2u < sizeof(out_buf)) {
+						out_buf[pos++] = '}';
+						out_buf[pos] = '\0';
+					}
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			}
 		} else if ((strcmp(method, "PUT") == 0 || strcmp(method, "POST") == 0) &&
 		           strncmp(raw_path, "/api/providers/", 15u) == 0 &&
 		           raw_path[15] != '\0' && strchr(raw_path + 15, '/') == NULL) {
@@ -12315,45 +12371,60 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			}
 			const char *sec_arr = strstr(body, "\"sections\"");
 			if (sec_arr) {
-				const char *p = sec_arr;
-				while ((p = strstr(p, "\"id\":\"")) != NULL) {
-					const char *obj_start = p;
-					while (obj_start > sec_arr && *obj_start != '{') obj_start--;
-					const char *obj_end = obj_start;
-					int depth = 0;
-					bool in_str = false;
-					while (*obj_end) {
-						char c = *obj_end++;
-						if (in_str) {
-							if (c == '\\' && *obj_end) obj_end++;
-							else if (c == '"') in_str = false;
-							continue;
-						}
-						if (c == '"') in_str = true;
-						else if (c == '{') depth++;
-						else if (c == '}') {
-							depth--;
-							if (depth == 0) break;
-						}
-					}
-					if (depth != 0) break;
-					static char seg[4096];
-					size_t sl = (size_t)(obj_end - obj_start);
-					if (sl >= sizeof(seg)) sl = sizeof(seg) - 1u;
-					memcpy(seg, obj_start, sl);
-					seg[sl] = '\0';
-					char item_id[48] = "";
-					if (extract_json_str(seg, "id", item_id, sizeof(item_id))) {
-						int idx = w65_find_section_index(item_id);
-						if (idx >= 0) {
-							(void)extract_json_bool_field(seg, "enabled", &g_w65_section_enabled[idx]);
-							char content[2048] = "";
-							if (extract_json_str(seg, "content", content, sizeof(content))) {
-								snprintf(g_w65_section_text[idx], sizeof(g_w65_section_text[idx]), "%s", content);
+				const char *p = strchr(sec_arr, '[');
+				if (p) {
+					p++;
+					while (*p) {
+						while (*p && *p != '{' && *p != ']') {
+							if (*p == '"') {
+								p++;
+								while (*p && *p != '"') {
+									if (*p == '\\' && p[1]) p += 2;
+									else p++;
+								}
+								if (*p == '"') p++;
+							} else {
+								p++;
 							}
 						}
+						if (*p != '{') break;
+						const char *obj_start = p;
+						const char *obj_end = obj_start;
+						int depth = 0;
+						bool in_str = false;
+						while (*obj_end) {
+							char c = *obj_end++;
+							if (in_str) {
+								if (c == '\\' && *obj_end) obj_end++;
+								else if (c == '"') in_str = false;
+								continue;
+							}
+							if (c == '"') in_str = true;
+							else if (c == '{') depth++;
+							else if (c == '}') {
+								depth--;
+								if (depth == 0) break;
+							}
+						}
+						if (depth != 0) break;
+						static char seg[4096];
+						size_t sl = (size_t)(obj_end - obj_start);
+						if (sl >= sizeof(seg)) sl = sizeof(seg) - 1u;
+						memcpy(seg, obj_start, sl);
+						seg[sl] = '\0';
+						char item_id[48] = "";
+						if (extract_json_str(seg, "id", item_id, sizeof(item_id))) {
+							int idx = w65_find_section_index(item_id);
+							if (idx >= 0) {
+								(void)extract_json_bool_field(seg, "enabled", &g_w65_section_enabled[idx]);
+								char content[2048] = "";
+								if (extract_json_str(seg, "content", content, sizeof(content))) {
+									snprintf(g_w65_section_text[idx], sizeof(g_w65_section_text[idx]), "%s", content);
+								}
+							}
+						}
+						p = obj_end;
 					}
-					p = obj_end;
 				}
 			}
 			if (strstr(body, "\"custom_system_prompt\"") != NULL) {
@@ -12371,12 +12442,14 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			if (strstr(body, "\"per_provider_overrides\"") != NULL) {
 				static char map_buf[8192];
 				if (extract_json_obj(body, "per_provider_overrides", map_buf, sizeof(map_buf))) {
+					memset(g_w65_provider_prompt_overrides, 0, sizeof(g_w65_provider_prompt_overrides));
 					w65_parse_override_map_obj(map_buf, g_w65_provider_prompt_overrides);
 				}
 			}
 			if (strstr(body, "\"per_conversation_overrides\"") != NULL) {
 				static char map_buf[8192];
 				if (extract_json_obj(body, "per_conversation_overrides", map_buf, sizeof(map_buf))) {
+					memset(g_w65_conv_prompt_overrides, 0, sizeof(g_w65_conv_prompt_overrides));
 					w65_parse_override_map_obj(map_buf, g_w65_conv_prompt_overrides);
 				}
 			}
@@ -12399,7 +12472,8 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/prompts/reset") == 0) {
 			w65_load_prompts();
 			char sid[48] = "", preset[48] = "";
-			bool has_sid = extract_json_str(body, "section_id", sid, sizeof(sid)) && sid[0] != '\0';
+			bool has_sid = (extract_json_str(body, "section_id", sid, sizeof(sid)) && sid[0] != '\0') ||
+			               (extract_json_str(body, "section", sid, sizeof(sid)) && sid[0] != '\0');
 			bool has_preset = extract_json_str(body, "preset", preset, sizeof(preset)) && preset[0] != '\0';
 			if (has_sid) {
 				int idx = w65_find_section_index(sid);

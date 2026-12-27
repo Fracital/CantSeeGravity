@@ -303,7 +303,7 @@ body {
   font-weight: 400;
   font-size: calc(12.5px * var(--app-font-scale, 1));
   color: var(--code-foreground, color-mix(in oklab, #BCBDC6 65%, #2F71E3));
-  background-color: color-mix(in oklab, var(--muted) 75%, transparent);
+  background-color: var(--agy-theme-code-bg, color-mix(in oklab, var(--muted) 75%, transparent));
   border: 0;
   border-radius: 4px;
   padding: 2px 4px;

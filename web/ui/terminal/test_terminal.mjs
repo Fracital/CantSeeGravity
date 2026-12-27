@@ -12,7 +12,7 @@ for (const marker of [
   "jetbox.css?v=4374f81b",
   "compiled_tailwind.css?v=b631f49d",
   "live.css?v=3c09bc48",
-  "Google+Sans+Code",
+  "/assets/css/fonts.css",
   'id="bottom-terminal-panel"',
   'data-testid="bottom-terminal-panel-resize-handle"',
   'data-testid="bottom-terminal-panel-title"',

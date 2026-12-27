@@ -485,7 +485,8 @@ static const csg_uikit_node_t k_menu_nodes[] = {
 	{ 424u, 331u, "div",    "model-selector-scroll-container",   "csg-menu-scroll-list", NULL,                 695.0f, 720.0f, 344.0f, 130.0f,0u,    0u },
 	{ 425u, 331u, "div",    "model-selector-scroll-fade",        "pointer-events-none", NULL,                  695.0f, 840.0f, 344.0f, 12.0f, 0u,    0u },
 	{ 426u, 331u, "span",   "model-selector-trigger-label",      "truncate",          "Orchestrator Gemini Neon Medium", 690.0f, 916.0f, 228.0f, 28.0f, 1206u, CSG_EV_ITEM_INTERACT },
-	{ 427u, 331u, "div",    "model-selector-view-usage",         CSG_CLS_MENU_ITEM,   "View Usage",            695.0f, 857.0f, 344.0f, 24.0f, 1356u, CSG_EV_SUBMENU_INTERACT }
+	{ 427u, 331u, "div",    "model-selector-view-usage",         CSG_CLS_MENU_ITEM,   "View Usage",            695.0f, 857.0f, 344.0f, 24.0f, 1356u, CSG_EV_SUBMENU_INTERACT },
+	{ 428u, 380u, "button", "conversation-kebab",                "csg-menu-icon-btn", NULL,                    0.0f,   0.0f,   0.0f,   0.0f,  0u,    0u }
 };
 
 /* --------------------------------------------------------------------------

@@ -791,25 +791,56 @@ int main(void) {
 	assert(strstr(resp, "https://estro.local:8443/v1/chat/completions") != NULL);
 	assert(strstr(resp, "sk-super-secret-wave65-never-echo") == NULL);
 
+	/* Clear credentials and reset single provider cleanly without leaking secrets */
+	assert(http_req_local(port, "PUT", "/api/providers/custom-openai", NULL, post_hdrs,
+	                      "{\"clear_credentials\":true}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"has_credentials\":false") != NULL);
+	assert(strstr(resp, "sk-super-secret-wave65-never-echo") == NULL);
+
+	assert(http_req_local(port, "POST", "/api/providers/custom-openai/reset", NULL, post_hdrs,
+	                      "{}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"ok\":true") != NULL);
+	assert(strstr(resp, "\"custom_base_url\":\"\"") != NULL);
+	assert(strstr(resp, "\"default_model\":\"estro-default\"") != NULL);
+	assert(strstr(resp, "\"enabled\":false") != NULL);
+
 	assert(http_get_local(port, "/api/prompts", resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "\"active_preset\":\"antigravity-gemini\"") != NULL);
+	assert(strstr(resp, "\"default_section_mask\":1023") != NULL);
 	assert(strstr(resp, "\"id\":\"identity\"") != NULL);
 	assert(strstr(resp, "\"id\":\"user_rules\"") != NULL);
 	assert(strstr(resp, "\"id\":\"openai-codex\"") != NULL);
 	assert(strstr(resp, "\"effective_preview\":\"") != NULL);
 
 	assert(http_req_local(port, "PUT", "/api/prompts", NULL, post_hdrs,
-	                      "{\"section_id\":\"identity\",\"content\":\"Custom Wave65 Identity\","
-	                      "\"append_prompt\":\"Always verify.\"}",
+	                      "{\"sections\":[{\"id\": \"identity\", \"enabled\": true, \"content\": \"Custom Wave65 Identity\"},"
+	                      "{\"id\": \"artifacts\", \"enabled\": false, \"content\": \"Custom Artifacts\"}],"
+	                      "\"append_prompt\":\"Always verify.\","
+	                      "\"per_provider_overrides\":{\"openai\":\"OpenAI Override\"}}",
 	                      resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "Custom Wave65 Identity") != NULL);
+	assert(strstr(resp, "Custom Artifacts") != NULL);
 	assert(strstr(resp, "Always verify.") != NULL);
+	assert(strstr(resp, "\"openai\":\"OpenAI Override\"") != NULL);
 
+	/* Clearing per_provider_overrides with {} must remove prior entries */
+	assert(http_req_local(port, "PUT", "/api/prompts", NULL, post_hdrs,
+	                      "{\"per_provider_overrides\":{}}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "OpenAI Override") == NULL);
+
+	/* Single-section reset accepts both section and section_id without wiping other sections */
 	assert(http_req_local(port, "POST", "/api/prompts/reset", NULL, post_hdrs,
-	                      "{\"section_id\":\"identity\"}",
+	                      "{\"section\":\"identity\"}",
 	                      resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "Custom Wave65 Identity") == NULL);
 	assert(strstr(resp, "You are Antigravity") != NULL);
+	assert(strstr(resp, "Custom Artifacts") != NULL);
+
+	assert(http_req_local(port, "POST", "/api/prompts/reset", NULL, post_hdrs,
+	                      "{\"section_id\":\"artifacts\"}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "Custom Artifacts") == NULL);
 
 	assert(http_req_local(port, "POST", "/api/prompts/reset", NULL, post_hdrs,
 	                      "{\"scope\":\"all\"}",

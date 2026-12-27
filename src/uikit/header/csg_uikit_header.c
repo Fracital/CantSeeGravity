@@ -27,37 +27,37 @@ static const csg_uikit_node_t k_header_nodes[] = {
 	{
 		CSG_HEADER_NODE_TABSTRIP_VIEWPORT, CSG_HEADER_NODE_TABSTRIP_BAR, "div", "agy-tabstrip-viewport",
 		"agy-tabstrip-viewport", "",
-		8.0f, 0.0f, 1715.0f, 36.0f, 0, 0
+		10.0f, 4.5f, 1691.0f, 26.0f, 0, 0
 	},
 	{
 		CSG_HEADER_NODE_TABSTRIP_TABS, CSG_HEADER_NODE_TABSTRIP_VIEWPORT, "div", "agy-tabstrip-tabs",
 		"agy-tabstrip-tabs", "",
-		8.0f, 5.0f, 1683.0f, 26.0f, CSG_HEADER_EV_SELECT_TAB, CSG_HEADER_EVMASK_CLICK
+		10.0f, 17.5f, 0.0f, 0.0f, CSG_HEADER_EV_SELECT_TAB, CSG_HEADER_EVMASK_CLICK
 	},
 	{
 		CSG_HEADER_NODE_TABSTRIP_NEW_BTN, CSG_HEADER_NODE_TABSTRIP_VIEWPORT, "button", "tabstrip-new-tab-button",
 		"agy-tabstrip-new", "+",
-		1697.0f, 5.0f, 26.0f, 26.0f, CSG_HEADER_EV_NEW_TAB, CSG_HEADER_EVMASK_CLICK
+		13.0f, 4.5f, 26.0f, 26.0f, CSG_HEADER_EV_NEW_TAB, CSG_HEADER_EVMASK_CLICK
 	},
 	{
 		CSG_HEADER_NODE_TABSTRIP_WINCONTROLS, CSG_HEADER_NODE_TABSTRIP_BAR, "div", "custom-window-controls",
 		"agy-tabstrip-wincontrols", "",
-		1727.0f, 6.0f, 97.0f, 24.0f, 0, 0
+		1724.0f, 5.5f, 95.0f, 24.0f, 0, 0
 	},
 	{
 		CSG_HEADER_NODE_WIN_MINIMIZE, CSG_HEADER_NODE_TABSTRIP_WINCONTROLS, "button", "window-control-minimize",
 		"agy-tabstrip-winbtn", "",
-		1735.0f, 6.0f, 28.0f, 24.0f, CSG_HEADER_EV_WIN_MINIMIZE, CSG_HEADER_EVMASK_CLICK
+		1731.0f, 5.5f, 28.0f, 24.0f, CSG_HEADER_EV_WIN_MINIMIZE, CSG_HEADER_EVMASK_CLICK
 	},
 	{
 		CSG_HEADER_NODE_WIN_MAXIMIZE, CSG_HEADER_NODE_TABSTRIP_WINCONTROLS, "button", "window-control-maximize",
 		"agy-tabstrip-winbtn", "",
-		1765.0f, 6.0f, 28.0f, 24.0f, CSG_HEADER_EV_WIN_MAXIMIZE, CSG_HEADER_EVMASK_CLICK
+		1761.0f, 5.5f, 28.0f, 24.0f, CSG_HEADER_EV_WIN_MAXIMIZE, CSG_HEADER_EVMASK_CLICK
 	},
 	{
 		CSG_HEADER_NODE_WIN_CLOSE, CSG_HEADER_NODE_TABSTRIP_WINCONTROLS, "button", "window-control-close",
 		"agy-tabstrip-winbtn agy-tabstrip-winbtn--close", "",
-		1795.0f, 6.0f, 28.0f, 24.0f, CSG_HEADER_EV_WIN_CLOSE, CSG_HEADER_EVMASK_CLICK
+		1791.0f, 5.5f, 28.0f, 24.0f, CSG_HEADER_EV_WIN_CLOSE, CSG_HEADER_EVMASK_CLICK
 	},
 	/* Row 2: 40px header row */
 	{
@@ -74,115 +74,130 @@ static const csg_uikit_node_t k_header_nodes[] = {
 	{
 		CSG_HEADER_NODE_BRAND_DROPDOWN, CSG_HEADER_NODE_TOP_LEFT_CLUSTER, "button", "app-logo-menu-trigger",
 		"csg-brand-dropdown-btn", "",
-		8.0f, 42.0f, 42.0f, 28.0f, CSG_HEADER_EV_BRAND_DROPDOWN, CSG_HEADER_EVMASK_CLICK
+		11.5f, 43.75f, 41.25f, 24.5f, CSG_HEADER_EV_BRAND_DROPDOWN, CSG_HEADER_EVMASK_CLICK
 	},
 	{
 		CSG_HEADER_NODE_BRAND_LOGO, CSG_HEADER_NODE_BRAND_DROPDOWN, "span", "sidebar-header-logo",
 		"shrink-0 flex items-center", "",
-		14.0f, 47.0f, 18.0f, 18.0f, 0, 0
+		15.0f, 45.0f, 22.0f, 22.0f, 0, 0
 	},
 	{
 		CSG_HEADER_NODE_BRAND_CHEVRON, CSG_HEADER_NODE_BRAND_DROPDOWN, "span", "brand-dropdown-chevron",
 		"csg-brand-dropdown-chevron", "",
-		35.0f, 50.0f, 12.0f, 12.0f, 0, 0
+		37.0f, 49.0f, 14.0f, 14.0f, 0, 0
 	},
 	{
 		CSG_HEADER_NODE_BTN_SIDEBAR_TOGGLE, CSG_HEADER_NODE_TOP_LEFT_CLUSTER, "button", "sidebar-toggle",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
-		54.0f, 42.0f, 28.0f, 28.0f, CSG_HEADER_EV_TOGGLE_SIDEBAR, CSG_HEADER_EVMASK_CLICK
+		60.25f, 43.75f, 24.5f, 24.5f, CSG_HEADER_EV_TOGGLE_SIDEBAR, CSG_HEADER_EVMASK_CLICK
 	},
 	{
 		CSG_HEADER_NODE_BTN_NAV_BACK, CSG_HEADER_NODE_TOP_LEFT_CLUSTER, "button", "header-nav-back",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
-		86.0f, 42.0f, 28.0f, 28.0f, CSG_HEADER_EV_NAV_BACK, CSG_HEADER_EVMASK_CLICK
+		88.75f, 42.0f, 28.0f, 28.0f, CSG_HEADER_EV_NAV_BACK, CSG_HEADER_EVMASK_CLICK
 	},
 	{
 		CSG_HEADER_NODE_BTN_NAV_FORWARD, CSG_HEADER_NODE_TOP_LEFT_CLUSTER, "button", "header-nav-forward",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
-		118.0f, 42.0f, 28.0f, 28.0f, CSG_HEADER_EV_NAV_FORWARD, CSG_HEADER_EVMASK_CLICK
+		120.75f, 42.0f, 28.0f, 28.0f, CSG_HEADER_EV_NAV_FORWARD, CSG_HEADER_EVMASK_CLICK
 	},
 	{
 		CSG_HEADER_NODE_BTN_SEARCH, CSG_HEADER_NODE_TOP_LEFT_CLUSTER, "button", "sidebar-search-button",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
-		150.0f, 42.0f, 28.0f, 28.0f, CSG_HEADER_EV_OPEN_SEARCH, CSG_HEADER_EVMASK_CLICK
+		152.75f, 43.75f, 24.5f, 24.5f, CSG_HEADER_EV_OPEN_SEARCH, CSG_HEADER_EVMASK_CLICK
 	},
 	/* Row 2 main content header & right toolbar (y=36..76, strictly below Row 1 tabstrip) */
 	{
 		CSG_HEADER_NODE_MAIN_CONTENT_HEADER, CSG_HEADER_NODE_HEADER_ROW, "div", "main-content-header",
 		"shrink-0", "",
-		257.0f, 36.0f, 1572.0f, 40.0f, 0, 0
+		196.0f, 36.0f, 1633.0f, 40.0f, 0, 0
 	},
 	{
 		CSG_HEADER_NODE_TITLEBAR_CONTAINER, CSG_HEADER_NODE_MAIN_CONTENT_HEADER, "div", "titlebar-container",
 		"flex w-full min-w-0 select-none items-center justify-between overflow-hidden @container/titlebar", "",
-		257.0f, 36.0f, 1572.0f, 40.0f, 0, 0
+		196.0f, 36.0f, 1633.0f, 40.0f, 0, 0
 	},
 	{
 		CSG_HEADER_NODE_TITLEBAR_LEADING, CSG_HEADER_NODE_TITLEBAR_CONTAINER, "div", "titlebar-leading",
 		"agy-layout-vars flex items-center gap-1 min-w-0 pl-2 text-secondary-foreground", "",
-		257.0f, 56.0f, 8.0f, 0.0f, 0, 0
+		196.0f, 56.0f, 8.0f, 0.0f, 0, 0
 	},
 	{
 		CSG_HEADER_NODE_ANNOUNCEMENT_SLOT, CSG_HEADER_NODE_TITLEBAR_CONTAINER, "div", "titlebar-service-announcement-slot",
 		"flex-1 min-w-0 py-0.5", "",
-		265.0f, 54.0f, 1432.0f, 4.0f, 0, 0
+		204.0f, 54.25f, 1487.0f, 3.5f, 0, 0
 	},
 	{
 		CSG_HEADER_NODE_PANE_TOOLBAR, CSG_HEADER_NODE_TITLEBAR_CONTAINER, "div", "pane-titlebar-toolbar",
 		"agy-layout-vars flex items-center justify-end shrink-0", "",
-		1697.0f, 42.0f, 124.0f, 28.0f, 0, 0
+		1691.0f, 42.0f, 130.0f, 28.0f, 0, 0
 	},
 	{
 		CSG_HEADER_NODE_PANE_TOOLBAR_GROUP, CSG_HEADER_NODE_PANE_TOOLBAR, "div", "pane-titlebar-toolbar-group",
 		"flex items-center gap-1", "",
-		1697.0f, 42.0f, 124.0f, 28.0f, 0, 0
+		1691.0f, 42.0f, 90.0f, 28.0f, 0, 0
 	},
 	/* Right group order in Row 2: 1) vertical 3-dots, 2) Hotbox joint, 3) history clock, 4) split panel */
 	{
 		CSG_HEADER_NODE_BTN_MORE_ACTIONS, CSG_HEADER_NODE_PANE_TOOLBAR_GROUP, "button", "titlebar-more-actions",
 		"agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary", "",
-		1697.0f, 42.0f, 28.0f, 28.0f, CSG_HEADER_EV_MORE_ACTIONS, CSG_HEADER_EVMASK_CLICK
+		1691.0f, 42.0f, 28.0f, 28.0f, CSG_HEADER_EV_MORE_ACTIONS, CSG_HEADER_EVMASK_CLICK
 	},
 	{
 		CSG_HEADER_NODE_BTN_HOTBOX, CSG_HEADER_NODE_PANE_TOOLBAR_GROUP, "button", "titlebar-extension-shortcut",
 		"agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary", "",
-		1729.0f, 42.0f, 28.0f, 28.0f, CSG_HEADER_EV_HOTBOX_SHORTCUT, CSG_HEADER_EVMASK_CLICK
+		1753.0f, 42.0f, 28.0f, 28.0f, CSG_HEADER_EV_HOTBOX_SHORTCUT, CSG_HEADER_EVMASK_CLICK
 	},
 	{
-		CSG_HEADER_NODE_BTN_HISTORY, CSG_HEADER_NODE_PANE_TOOLBAR_GROUP, "button", "header-history-button",
+		CSG_HEADER_NODE_BTN_USAGE_TOGGLE, CSG_HEADER_NODE_PANE_TOOLBAR_GROUP, "button", "agy-sidebar-usage-toggle-btn",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
-		1761.0f, 42.0f, 28.0f, 28.0f, CSG_HEADER_EV_OPEN_HISTORY, CSG_HEADER_EVMASK_CLICK
+		1723.0f, 43.0f, 26.0f, 26.0f, 0, 0
+	},
+	{
+		CSG_HEADER_NODE_TITLEBAR_USAGE_TOGGLE, CSG_HEADER_NODE_PANE_TOOLBAR_GROUP, "button", "titlebar-usage-toggle",
+		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
+		1723.0f, 43.0f, 26.0f, 26.0f, 0, 0
+	},
+	{
+		CSG_HEADER_NODE_BTN_OPEN_EDITOR, CSG_HEADER_NODE_PANE_TOOLBAR_GROUP, "button", "titlebar-open-editor",
+		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
+		0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+	},
+	{
+		CSG_HEADER_NODE_BTN_TOGGLE_OVERVIEW, CSG_HEADER_NODE_PANE_TOOLBAR_GROUP, "button", "toggle-overview-panel",
+		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
+		0.0f, 0.0f, 0.0f, 0.0f, 0, 0
 	},
 	{
 		CSG_HEADER_NODE_TOP_RIGHT_CLUSTER, CSG_HEADER_NODE_HEADER_ROW, "div", "top-right-cluster",
 		"absolute right-0 z-50 flex items-center shrink-0", "",
-		1793.0f, 36.0f, 36.0f, 40.0f, 0, 0
+		1796.5f, 36.0f, 32.5f, 40.0f, 0, 0
 	},
 	{
 		CSG_HEADER_NODE_BTN_AUX_TOGGLE, CSG_HEADER_NODE_TOP_RIGHT_CLUSTER, "button", "toggle-aux-sidebar",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
-		1793.0f, 42.0f, 28.0f, 28.0f, CSG_HEADER_EV_TOGGLE_AUX_PANEL, CSG_HEADER_EVMASK_CLICK
+		1796.5f, 43.75f, 24.5f, 24.5f, CSG_HEADER_EV_TOGGLE_AUX_PANEL, CSG_HEADER_EVMASK_CLICK
 	},
 	/* parity/dom/menus/diffs/13_header_more_menu.json added[0..3] (1577,38,180x37) */
 	{
 		CSG_HEADER_NODE_MORE_MENU_PRESENT, CSG_HEADER_NODE_ROOT, "div", "header-more-menu-presentation",
 		"csg-header-more-menu", "",
-		1577.0f, 38.0f, 180.0f, 37.0f, 0, 0
+		1575.0f, 38.0f, 182.0f, 37.0f, 0, 0
 	},
 	{
 		CSG_HEADER_NODE_MORE_MENU_POPUP, CSG_HEADER_NODE_MORE_MENU_PRESENT, "div", "header-more-menu-popup",
 		"csg-header-more-menu-list", "",
-		1577.0f, 38.0f, 180.0f, 37.0f, 0, 0
+		1580.0f, 43.0f, 172.0f, 27.0f, 0, 0
 	},
 	{
 		CSG_HEADER_NODE_MORE_MENU_GROUP, CSG_HEADER_NODE_MORE_MENU_POPUP, "div", "header-more-menu-group",
 		"csg-header-more-menu-group", "",
-		1582.0f, 43.0f, 170.0f, 27.0f, 0, 0
+		1580.0f, 43.0f, 172.0f, 27.0f, 0, 0
 	},
 	{
 		CSG_HEADER_NODE_MORE_MENU_PLUGINS, CSG_HEADER_NODE_MORE_MENU_GROUP, "button", "header-more-menu-plugins",
 		"csg-header-more-menuitem", "Plugins",
-		1582.0f, 43.0f, 170.0f, 27.0f, CSG_HEADER_EV_MORE_MENU_PLUGINS, CSG_HEADER_EVMASK_CLICK
+		1580.0f, 43.0f, 172.0f, 27.0f, CSG_HEADER_EV_MORE_MENU_PLUGINS, CSG_HEADER_EVMASK_CLICK
 	},
 	/* geom[889..890] aux side-panel strip */
 	{
@@ -193,12 +208,12 @@ static const csg_uikit_node_t k_header_nodes[] = {
 	{
 		CSG_HEADER_NODE_AUX_TAB_SCROLLER, CSG_HEADER_NODE_AUX_TAB_STRIP, "div", "side-panel-tab-strip-scroller",
 		"flex items-center overflow-x-auto select-none scrollbar-none min-w-0 gap-px py-1", "",
-		1835.0f, 15.5f, 0.0f, 8.0f, CSG_HEADER_EV_SELECT_TAB, CSG_HEADER_EVMASK_CLICK
+		1834.25f, 15.5f, 0.0f, 8.0f, CSG_HEADER_EV_SELECT_TAB, CSG_HEADER_EVMASK_CLICK
 	},
 	{
 		CSG_HEADER_NODE_AUX_TRAILING_TABS, CSG_HEADER_NODE_AUX_TAB_STRIP, "div", "side-panel-custom-trailing-tabs",
 		"flex items-center gap-0.5 shrink-0 border-l border-border pl-1", "",
-		1867.0f, 6.0f, 32.0f, 28.0f, 0, 0
+		1868.0f, 5.5f, 32.0f, 28.0f, 0, 0
 	}
 };
 
@@ -236,7 +251,6 @@ static const csg_uikit_token_t k_header_tokens[] = {
 	{ "--success",                 "#7aae66" },
 	{ "--ease-expo-out",           "cubic-bezier(0.16, 1, 0.3, 1)" },
 	{ "--ease-cubic-out",          "cubic-bezier(0.23, 1, 0.32, 1)" },
-	{ "--font-sans",               "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif" },
 	{ "--font-weight-light",       "300" },
 	{ "--font-weight-normal",      "400" },
 	{ "--font-weight-medium",      "500" },
@@ -262,7 +276,6 @@ static const csg_uikit_event_binding_t k_header_events[] = {
 	{ CSG_HEADER_EV_BRAND_DROPDOWN,    "click", "chrome.app_logo_menu" },
 	{ CSG_HEADER_EV_NAV_BACK,          "click", "header.nav_back" },
 	{ CSG_HEADER_EV_NAV_FORWARD,       "click", "header.nav_forward" },
-	{ CSG_HEADER_EV_OPEN_HISTORY,      "click", "header.open_history" },
 	{ CSG_HEADER_EV_WIN_MINIMIZE,      "click", "chrome.window_minimize" },
 	{ CSG_HEADER_EV_WIN_MAXIMIZE,      "click", "chrome.window_maximize" },
 	{ CSG_HEADER_EV_WIN_CLOSE,         "click", "chrome.window_close" }

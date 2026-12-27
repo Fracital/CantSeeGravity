@@ -30,18 +30,14 @@ static const csg_uikit_token_t k_pwa_tokens[] = {
 	{ "--agy-tabstrip-surface-hover", "rgba(255, 255, 255, 0.14)" }
 };
 
-static const csg_uikit_event_binding_t k_pwa_events[] = {
-	{ CSG_PWA_EV_INSTALL, "click", "chrome.pwa.install" }
-};
-
 static const csg_uikit_surface_t k_pwa_surface = {
 	"pwa",
 	k_pwa_nodes,
 	sizeof(k_pwa_nodes) / sizeof(k_pwa_nodes[0]),
 	k_pwa_tokens,
 	sizeof(k_pwa_tokens) / sizeof(k_pwa_tokens[0]),
-	k_pwa_events,
-	sizeof(k_pwa_events) / sizeof(k_pwa_events[0])
+	NULL,
+	0u
 };
 
 const csg_uikit_surface_t *csg_uikit_pwa_surface(void) {

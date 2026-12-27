@@ -1687,29 +1687,17 @@ function setCollapsiblePanelState(panel, open) {
     panel.hidden = false;
     if (panel.classList) {
       panel.classList.remove("hidden");
-    }
-    if (typeof requestAnimationFrame === "function") {
-      requestAnimationFrame(() => {
-        if (panel._csgOpenToken !== tok || panel.hidden) return;
-        requestAnimationFrame(() => {
-          if (panel._csgOpenToken !== tok || panel.hidden) return;
-          panel.setAttribute("data-open", "true");
-          if (panel.classList) {
-            panel.classList.remove("grid-rows-[0fr]", "opacity-0", "pointer-events-none");
-            panel.classList.add("grid-rows-[1fr]", "opacity-100");
-          }
-          setTimeout(() => {
-            if (panel._csgOpenToken === tok) scrollExpandedPanelIntoView(panel);
-          }, 210);
-        });
-      });
-    } else {
-      panel.setAttribute("data-open", "true");
-      if (panel.classList) {
-        panel.classList.remove("grid-rows-[0fr]", "opacity-0", "pointer-events-none");
-        panel.classList.add("grid-rows-[1fr]", "opacity-100");
+      if (panel.classList.contains("grid-rows-[0fr]")) {
+        /* Force reflow so CSS grid-template-rows animates 0fr -> 1fr without double-rAF lag */
+        void panel.offsetHeight;
       }
+      panel.classList.remove("grid-rows-[0fr]", "opacity-0", "pointer-events-none");
+      panel.classList.add("grid-rows-[1fr]", "opacity-100");
     }
+    panel.setAttribute("data-open", "true");
+    setTimeout(() => {
+      if (panel._csgOpenToken === tok) scrollExpandedPanelIntoView(panel);
+    }, 180);
     return;
   }
   panel.setAttribute("data-open", "false");

@@ -72,7 +72,21 @@ typedef enum csg_composer_node_id {
 	CSG_COMPOSER_NODE_SEASONAL_HAT_BTN   = 236, /* geom[801] controls[71] optional toggle, off by default */
 	CSG_COMPOSER_NODE_FOLDER_INPUT       = 237, /* main.js:7640 chat-composer-folder-input */
 	CSG_COMPOSER_NODE_MIC_BTN            = 238, /* real composer footer mic button (main.js:3061934 MicIcon) */
-	CSG_COMPOSER_NODE_MODEL_ICON         = 239  /* live.css:1489 14x14 inline model family SVG in composer chip */
+	CSG_COMPOSER_NODE_MODEL_ICON         = 239, /* live.css:1489 14x14 inline model family SVG in composer chip */
+	CSG_COMPOSER_NODE_ERROR              = 240, /* chat-composer-error */
+	CSG_COMPOSER_NODE_QUEUED_CARD        = 241, /* queued-messages-card */
+	CSG_COMPOSER_NODE_SNOW_OVERLAY_TID   = 242, /* holiday-snow-overlay */
+	CSG_COMPOSER_NODE_SNOW_RIDGE_TID     = 243, /* holiday-snow-ridge-hit */
+	CSG_COMPOSER_NODE_SNOW_DISMISS_TID   = 244, /* holiday-frost-dismiss-button */
+	CSG_COMPOSER_NODE_PROJECT_TRIG_TID   = 245, /* project-selector-trigger */
+	CSG_COMPOSER_NODE_ENV_TRIG_TID       = 246, /* environment-selector-trigger */
+	CSG_COMPOSER_NODE_ADD_CTX_TID        = 247, /* add-context-button */
+	CSG_COMPOSER_NODE_MODEL_TRIG_TID     = 248, /* model-selector-trigger */
+	CSG_COMPOSER_NODE_PERM_TRIG_TID      = 249, /* permissions-selector-trigger */
+	CSG_COMPOSER_NODE_VOICE_DOCK         = 250, /* voice-dock */
+	CSG_COMPOSER_NODE_VOICE_MUTE         = 251, /* voice-mute-button */
+	CSG_COMPOSER_NODE_VOICE_DOCK_MUTE    = 252, /* voice-dock-mute */
+	CSG_COMPOSER_NODE_VOICE_SPEED        = 253  /* voice-speed-button */
 } csg_composer_node_id_t;
 
 /* Event IDs (range 1201..1214, coordinated with @ui-menus) */
