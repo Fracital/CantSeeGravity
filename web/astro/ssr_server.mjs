@@ -196,6 +196,38 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if ((req.method === "GET" || req.method === "HEAD") && url.pathname === "/api/attachments") {
+      const authenticated = await verifyRequestAuthCached(req);
+      if (!authenticated) {
+        const errBody = JSON.stringify({ ok: false, error: "unauthorized" });
+        res.writeHead(401, {
+          ...NO_STORE_HEADERS,
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Length": String(Buffer.byteLength(errBody)),
+        });
+        res.end(req.method === "HEAD" ? undefined : errBody);
+        return;
+      }
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 5000);
+      try {
+        const up = await fetch(`${ORCH_URL}${url.pathname}${url.search}`, { signal: ac.signal });
+        const buf = Buffer.from(await up.arrayBuffer());
+        res.writeHead(up.status, {
+          ...NO_STORE_HEADERS,
+          "Content-Type": up.headers.get("content-type") || "application/octet-stream",
+          "Content-Length": String(buf.length),
+        });
+        res.end(req.method === "HEAD" ? undefined : buf);
+      } catch (_err) {
+        res.writeHead(502, { ...NO_STORE_HEADERS, "Content-Type": "text/plain; charset=utf-8" });
+        res.end(req.method === "HEAD" ? undefined : "attachment upstream unavailable");
+      } finally {
+        clearTimeout(timer);
+      }
+      return;
+    }
+
     const isWriteApiProxy =
       (req.method === "GET" || req.method === "PUT" || req.method === "POST") &&
       (url.pathname === "/api/providers" ||

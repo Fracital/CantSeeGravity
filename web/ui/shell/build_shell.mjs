@@ -115,7 +115,7 @@ ${headTags}
   <style id="agy-theme-style">${defaultThemeCss}</style>
   <style>${winControlsCss}</style>
 </head>
-<body class="dark" data-agy-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-csg-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-agy-font="google-sans" data-csg-destination="NewRun">
+<body class="dark overlay-scrollbars" data-agy-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-csg-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-agy-font="google-sans" data-csg-destination="NewRun">
   <!-- Full-viewport byte-1 wallpaper + WebGL threads ribbon shader canvas behind frosted glass panels (#1564) -->
   <div class="csg-threads-wallpaper" aria-hidden="true"></div>
   <canvas id="agy-bg-canvas" aria-hidden="true"></canvas>

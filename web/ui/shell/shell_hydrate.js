@@ -3203,6 +3203,10 @@ function setupShellDropdownsAndProjects() {
   const syncChatScrollbarCompensation = () => {
     const slot = document.getElementById("csg-slot-chat");
     if (!slot) return;
+    if (typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("scrollbar-gutter", "stable both-edges")) {
+      slot.style.setProperty("--csg-chat-sbw", "0px");
+      return;
+    }
     const sbw = Math.max(0, Math.round(slot.offsetWidth - slot.clientWidth));
     slot.style.setProperty("--csg-chat-sbw", `${sbw}px`);
   };

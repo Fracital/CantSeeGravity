@@ -1287,7 +1287,7 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   padding-left: var(--csg-chat-sbw, 0px) !important;
   padding-right: var(--csg-overview-reserve, 0px);
   scrollbar-width: thin;
-  scrollbar-gutter: auto;
+  scrollbar-gutter: stable both-edges;
   box-sizing: border-box;
 }
 
