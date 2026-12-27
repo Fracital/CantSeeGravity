@@ -2877,7 +2877,7 @@ function setupShellDropdownsAndProjects() {
   });
 
   window.addEventListener("csg:accounts:open-settings", (ev) => {
-    const tab = ev?.detail?.tab || "usage";
+    const tab = ev?.detail?.tab || "general";
     openRealSettingsModal().then(() => {
       if (settingsCtrl && typeof settingsCtrl.setTab === "function") {
         settingsCtrl.setTab(tab);
@@ -2970,7 +2970,7 @@ function setupShellDropdownsAndProjects() {
 
     const COMMANDS = [
       { label: "New Conversation", shortcut: "Ctrl+Shift+O", run: () => document.getElementById("new-conversation-button")?.click() },
-      { label: "Open Settings", shortcut: "Ctrl+,", run: () => window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "appearance" } })) },
+      { label: "Open Settings", shortcut: "Ctrl+,", run: () => window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "general" } })) },
       { label: "Toggle Terminal", shortcut: "Ctrl+`", run: () => window.dispatchEvent(new CustomEvent("csg:toggle-terminal-pane", { detail: { forceOpen: false } })) },
       { label: "Review Changes", shortcut: "Ctrl+D", run: () => window.dispatchEvent(new CustomEvent("csg:open-aux-view", { detail: { view: "Review" } })) },
       { label: "Open File", shortcut: "Ctrl+P", run: () => window.dispatchEvent(new CustomEvent("csg:open-aux-view", { detail: { view: "Files" } })) },
@@ -8547,7 +8547,7 @@ function setupShellDropdownsAndProjects() {
         document.getElementById("new-conversation-button")?.click();
         return true;
       case "openSettings":
-        window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "appearance" } }));
+        window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "general" } }));
         return true;
       case "openModelSelector":
         document.querySelector('[data-testid="model-selector-trigger"]')?.click();
