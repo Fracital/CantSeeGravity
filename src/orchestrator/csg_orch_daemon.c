@@ -8714,14 +8714,19 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 
 	if (strcmp(raw_path, "/api/conversations") == 0) {
 		char proj_s[96] = "";
+		char lim_s[16] = "";
 		extract_query_param(query_str, "project", proj_s, sizeof(proj_s));
+		extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
+		int lim = lim_s[0] ? atoi(lim_s) : 60;
 		if (proj_s[0] == '\0') {
-			char lim_s[16] = "";
-			extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
-			int lim = lim_s[0] ? atoi(lim_s) : 60;
 			static _Thread_local char conv_out[131072];
 			swr_get_conversations_json(lim, conv_out, sizeof(conv_out));
 			send_json(cfd, 200, "OK", conv_out);
+			return true;
+		} else {
+			static _Thread_local char proj_out[262144];
+			render_conversations_json_filtered(proj_out, sizeof(proj_out), lim, proj_s);
+			send_json(cfd, 200, "OK", proj_out);
 			return true;
 		}
 	}
