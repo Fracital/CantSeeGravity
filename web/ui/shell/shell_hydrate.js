@@ -8523,7 +8523,7 @@ function setupShellDropdownsAndProjects() {
         const items = allFiles.filter((f) => !nq || f.toLowerCase().includes(nq));
         if (statusEl) statusEl.textContent = `${items.length} files`;
         listEl.innerHTML = items.slice(0, 200).map((f) =>
-          `<button type="button" data-testid="aux-file-row" data-aux-open-file="${esc(f)}" class="w-full text-left px-2 py-1 rounded hover:bg-secondary truncate text-secondary-foreground hover:text-foreground cursor-pointer border-0 bg-transparent">${esc(f)}</button>`
+          `<button type="button" data-testid="aux-file-row" data-aux-open-file="${esc(f)}" class="w-full shrink-0 text-left px-2 py-1 rounded hover:bg-secondary truncate text-secondary-foreground hover:text-foreground cursor-pointer border-0 bg-transparent">${esc(f)}</button>`
         ).join("") || `<div class="text-muted-foreground px-2 py-2">No matching files.</div>`;
         listEl.querySelectorAll("[data-aux-open-file]").forEach((b) => {
           b.addEventListener("click", () => openFileInAuxPane(b.getAttribute("data-aux-open-file")));

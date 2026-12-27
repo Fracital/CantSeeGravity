@@ -5689,8 +5689,6 @@ static void count_swarm_members_states(
 		if (!is_self && !killed && strcmp(phase, "KILLED") != 0 && strcmp(phase, "STOPPED") != 0) {
 			if (strcmp(wake, "working") == 0 || strcmp(state, "working") == 0 || strcmp(state, "running") == 0) {
 				working++;
-			} else if (strcmp(phase, "RUNNING") == 0) {
-				waiting++;
 			}
 		}
 		p = obj_end + 1;
