@@ -173,7 +173,12 @@ enum {
 	CSG_AUTO_NODE_NEW_TRIG_SCHED        = 74, /* data-testid="new-sidecar-trigger-scheduled" */
 	CSG_AUTO_NODE_NEW_TRIG_EVENT        = 75, /* data-testid="new-sidecar-trigger-event" */
 	CSG_AUTO_NODE_NEW_INSTR_REQ         = 76, /* data-testid="new-sidecar-instructions-required" */
-	CSG_AUTO_NODE_NEW_PROMPT            = 77  /* data-testid="new-sidecar-prompt" */
+	CSG_AUTO_NODE_NEW_PROMPT            = 77, /* data-testid="new-sidecar-prompt" */
+	/* Wave 136 offline OAuth callout + remote chat setup card */
+	CSG_AUTO_NODE_OAUTH_CALLOUT         = 78, /* data-testid="remote-automation-oauth-consent-callout" */
+	CSG_AUTO_NODE_OAUTH_AUTHORIZE       = 79, /* data-testid="remote-automation-authorize-credentials" */
+	CSG_AUTO_NODE_REMOTE_CHAT_CARD      = 80, /* data-testid="remote-automation-chat-card" */
+	CSG_AUTO_NODE_REMOTE_CHAT_SETUP     = 81  /* data-testid="remote-automation-chat-setup" */
 };
 
 /* Event handler IDs (8001..8022 reserved for automations surface) */

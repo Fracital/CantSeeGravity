@@ -1007,9 +1007,17 @@ export class CsgComposerController {
     if (this.sendBtn) {
       const enabled = this.streaming || hasContent;
       this.sendBtn.dataset.ready = enabled ? "true" : "false";
-      this.sendBtn.setAttribute("data-empty", hasContent ? "0" : "1");
+      if (this.streaming) {
+        this.sendBtn.removeAttribute("data-empty");
+      } else {
+        this.sendBtn.setAttribute("data-empty", hasContent ? "0" : "1");
+      }
       this.sendBtn.disabled = !enabled;
-      this.sendBtn.setAttribute("aria-disabled", String(!enabled));
+      if (enabled) {
+        this.sendBtn.removeAttribute("aria-disabled");
+      } else {
+        this.sendBtn.setAttribute("aria-disabled", "true");
+      }
     }
   }
 
@@ -1313,10 +1321,22 @@ export class CsgComposerPalette {
 
   setStreaming(active) {
     this.streaming = Boolean(active);
-    const sendBtn = this.hostEl?.querySelector('#csg-shell-send, #csg-composer-send-btn, button[aria-label="Send message"], button[aria-label="Stop"]');
+    const sendBtn = this.hostEl?.querySelector('#csg-shell-send, #csg-composer-send-btn, [data-testid="send-button"], button[aria-label="Send message"], button[aria-label="Stop"]');
     if (sendBtn) {
       sendBtn.dataset.streaming = this.streaming ? "true" : "false";
       sendBtn.setAttribute("aria-label", this.streaming ? "Stop" : "Send message");
+      if (this.streaming) {
+        sendBtn.removeAttribute("data-empty");
+        sendBtn.disabled = false;
+        sendBtn.removeAttribute("aria-disabled");
+      } else {
+        const text = serializeComposerPrompt(this.inputEl).trim();
+        const hasContent = text.length > 0 || this.attachments.length > 0;
+        sendBtn.setAttribute("data-empty", hasContent ? "0" : "1");
+        sendBtn.disabled = !hasContent;
+        if (hasContent) sendBtn.removeAttribute("aria-disabled");
+        else sendBtn.setAttribute("aria-disabled", "true");
+      }
     }
     if (!this.streaming && this.abortController) {
       this.abortController = null;
@@ -4051,6 +4071,12 @@ export class CsgChatBarSwitchersController {
     sendBtn.dataset.running = "false";
     sendBtn.classList.remove("is-running");
     sendBtn.setAttribute("aria-label", "Send message");
+    const promptEl = document.getElementById("csg-shell-prompt") || document.getElementById("csg-composer-input");
+    const hasText = serializeComposerPrompt(promptEl).trim().length > 0;
+    sendBtn.setAttribute("data-empty", hasText ? "0" : "1");
+    sendBtn.disabled = !hasText;
+    if (hasText) sendBtn.removeAttribute("aria-disabled");
+    else sendBtn.setAttribute("aria-disabled", "true");
     return true;
   }
 

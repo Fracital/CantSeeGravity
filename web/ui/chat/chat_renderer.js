@@ -1463,14 +1463,15 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
 
   function scrollToBottom(smooth = false) {
     autoScrollEnabled = true;
+    const targetTop = Math.max(0, (viewportEl.scrollHeight || 0) - (viewportEl.clientHeight || 0));
     if (smooth && typeof viewportEl.scrollTo === "function") {
       try {
-        viewportEl.scrollTo({ top: viewportEl.scrollHeight, behavior: "smooth" });
+        viewportEl.scrollTo({ top: targetTop, behavior: "smooth" });
       } catch {
-        viewportEl.scrollTop = viewportEl.scrollHeight;
+        viewportEl.scrollTop = targetTop;
       }
     } else {
-      viewportEl.scrollTop = viewportEl.scrollHeight;
+      viewportEl.scrollTop = targetTop;
     }
     syncScrollPill();
   }
@@ -1552,7 +1553,7 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
   };
 
   const onScrollPillClick = () => {
-    scrollToBottom(true);
+    scrollToBottom(false);
   };
 
   viewportEl.addEventListener("scroll", onScroll, { passive: true });
@@ -3862,6 +3863,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
 
       const copyUserBtn = document.createElement("button");
       copyUserBtn.type = "button";
+      copyUserBtn.setAttribute("data-csg-action", "chat.user.copy");
       copyUserBtn.setAttribute("aria-label", "Copy");
       copyUserBtn.title = "Copy";
       copyUserBtn.className = "text-muted-foreground transition-opacity p-1 hover:text-secondary-foreground pointer-events-auto cursor-pointer bg-transparent border-0";
@@ -3883,6 +3885,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       const revertBtn = document.createElement("button");
       revertBtn.type = "button";
       revertBtn.setAttribute("data-test" + "id", "revert-button");
+      revertBtn.setAttribute("data-csg-action", "chat.user.revert");
       revertBtn.setAttribute("aria-label", "Undo to this point");
       revertBtn.title = "Undo to this point";
       revertBtn.className = "text-muted-foreground transition-opacity p-1 hover:text-secondary-foreground pointer-events-auto cursor-pointer bg-transparent border-0";
@@ -4124,6 +4127,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
     copyBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
+    copyBtn.setAttribute("data-csg-action", "chat.message.copy");
     copyBtn.setAttribute("aria-label", "Copy");
     copyBtn.title = "Copy";
     copyBtn.innerHTML = ICON_COPY_SVG;
@@ -4143,6 +4147,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     const forkBtn = document.createElement("button");
     forkBtn.type = "button";
     forkBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
+    forkBtn.setAttribute("data-csg-action", "chat.turn.fork");
     forkBtn.setAttribute("aria-label", "Fork Conversation");
     forkBtn.title = "Fork Conversation";
     forkBtn.innerHTML = ICON_FORK_SVG;
@@ -4158,6 +4163,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     const upBtn = document.createElement("button");
     upBtn.type = "button";
     upBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
+    upBtn.setAttribute("data-csg-action", "chat.feedback.up");
     upBtn.setAttribute("aria-label", "Good response");
     upBtn.setAttribute("aria-pressed", "false");
     upBtn.title = "Good response";
@@ -4187,6 +4193,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     const downBtn = document.createElement("button");
     downBtn.type = "button";
     downBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
+    downBtn.setAttribute("data-csg-action", "chat.feedback.down");
     downBtn.setAttribute("aria-label", "Bad response");
     downBtn.setAttribute("aria-pressed", "false");
     downBtn.title = "Bad response";

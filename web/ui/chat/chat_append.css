@@ -16,7 +16,7 @@
   --warning: #f3c949;
   --link: #6a9fcb;
   --success: #7aae66;
-  --code-foreground: color-mix(in srgb, var(--foreground, #fbf3e4) 88%, transparent);
+  --code-foreground: color-mix(in oklab, #BCBDC6 65%, #2F71E3);
   --secondary: rgb(255 255 255 / 0.075);
   --secondary-foreground: #BCBDC6;
   --muted: rgb(255 255 255 / 0.042);

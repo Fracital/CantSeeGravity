@@ -27,7 +27,7 @@ int main(void) {
 	const csg_uikit_surface_t *s = csg_uikit_automations_surface();
 	CHECK(s != NULL, "surface non-null");
 	CHECK(strcmp(s->name, "automations") == 0, "surface name");
-	CHECK(s->node_count == 77u, "node_count == 77");
+	CHECK(s->node_count == 81u, "node_count == 81");
 	CHECK(s->token_count == 20u, "token_count == 20");
 	CHECK(s->event_count == 22u, "event_count == 22");
 

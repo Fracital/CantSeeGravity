@@ -68,95 +68,95 @@ static const csg_uikit_node_t k_auto_nodes[] = {
 	{
 		CSG_AUTO_NODE_SEARCH, CSG_AUTO_NODE_VIEW, "input", "sidecars-search-input",
 		"w-full h-9 rounded-lg border border-border bg-muted px-3 text-sm text-foreground placeholder:text-placeholder",
-		NULL, 643.0f, 121.0f, 792.0f, 36.0f,
+		NULL, 643.0f, 290.0f, 792.0f, 36.0f,
 		CSG_AUTO_EV_SEARCH_INPUT, EV_BIT(CSG_EV_INPUT)
 	},
 	/* 11: Empty state (CAPTURED: 02_automations.png, main.js pLe) */
 	{
 		CSG_AUTO_NODE_EMPTY_STATE, CSG_AUTO_NODE_VIEW, "div", "sidecar-list-empty",
 		"px-2.5 py-16",
-		"No automations yet", 631.0f, 137.0f, 816.0f, 196.0f, 0, 0
+		"No automations yet", 631.0f, 306.0f, 816.0f, 196.0f, 0, 0
 	},
 	/* 12: Automation list container (CAPTURED markup: main.js SKe) */
 	{
 		CSG_AUTO_NODE_LIST, CSG_AUTO_NODE_VIEW, "section", "sidecar-list",
 		"flex flex-col",
-		NULL, 631.0f, 173.0f, 816.0f, 348.0f, 0, 0
+		NULL, 631.0f, 342.0f, 816.0f, 348.0f, 0, 0
 	},
 	/* 13: Group header (CAPTURED markup: main.js L23772, data-testid="automation-group") */
 	{
 		CSG_AUTO_NODE_GROUP_SCHEDULED, CSG_AUTO_NODE_LIST, "h2", "automation-group",
 		"m-0 grid grid-cols-[minmax(0,1fr)_150px_150px_112px] items-baseline gap-x-4 px-3 pb-1 pt-5 text-sm font-normal text-muted-foreground select-none",
-		"Scheduled", 631.0f, 173.0f, 816.0f, 44.0f, 0, 0
+		"Scheduled", 631.0f, 342.0f, 816.0f, 44.0f, 0, 0
 	},
 	/* 14: Automation row (CAPTURED markup: main.js XKe/UKe) */
 	{
 		CSG_AUTO_NODE_ROW, CSG_AUTO_NODE_LIST, "div", "sidecar-row",
 		"group grid min-h-[52px] cursor-pointer grid-cols-[minmax(0,1fr)_150px_150px_112px] items-center gap-x-4 rounded-[10px] px-3 py-2 hover:bg-muted",
-		NULL, 631.0f, 217.0f, 816.0f, 54.0f,
+		NULL, 631.0f, 386.0f, 816.0f, 54.0f,
 		CSG_AUTO_EV_OPEN_DETAIL, EV_BIT(CSG_EV_CLICK)
 	},
 	/* 15: Row automation name (CAPTURED markup: main.js L23778) */
 	{
 		CSG_AUTO_NODE_ROW_NAME, CSG_AUTO_NODE_ROW, "div", "automation-name",
 		"truncate leading-5 text-foreground",
-		"Morning bug summary", 643.0f, 225.0f, 158.3f, 20.0f, 0, 0
+		"Morning bug summary", 643.0f, 394.0f, 158.3f, 20.0f, 0, 0
 	},
 	/* 16: Row untrusted warning badge (CAPTURED markup: main.js L23774) */
 	{
 		CSG_AUTO_NODE_ROW_UNTRUSTED, CSG_AUTO_NODE_ROW, "span", "automation-untrusted-warning",
 		"flex shrink-0 items-center text-warning select-none",
-		NULL, 771.67f, 379.0f, 16.0f, 16.0f, 0, 0
+		NULL, 771.67f, 548.0f, 16.0f, 16.0f, 0, 0
 	},
 	/* 17: Row error badge (CAPTURED markup: main.js L23775) */
 	{
 		CSG_AUTO_NODE_ROW_ERROR, CSG_AUTO_NODE_ROW, "span", "automation-error",
 		"flex shrink-0 items-center text-error select-none",
-		NULL, 808.47f, 477.0f, 16.0f, 16.0f, 0, 0
+		NULL, 808.47f, 646.0f, 16.0f, 16.0f, 0, 0
 	},
 	/* 18: Row next run cell (CAPTURED markup: main.js L23782) */
 	{
 		CSG_AUTO_NODE_ROW_NEXT_RUN, CSG_AUTO_NODE_ROW, "span", "automation-next-run",
 		"whitespace-nowrap text-secondary-foreground tabular-nums",
-		"Tomorrow, 9:00 AM", 991.0f, 234.0f, 150.0f, 20.0f, 0, 0
+		"Tomorrow, 9:00 AM", 991.0f, 403.0f, 150.0f, 20.0f, 0, 0
 	},
 	/* 19: Row last run cell (CAPTURED markup: main.js L23781) */
 	{
 		CSG_AUTO_NODE_ROW_LAST_RUN, CSG_AUTO_NODE_ROW, "span", "automation-last-run",
 		"flex items-center gap-1.5 text-secondary-foreground tabular-nums",
-		"Today, 9:00 AM", 1157.0f, 234.0f, 150.0f, 20.0f, 0, 0
+		"Today, 9:00 AM", 1157.0f, 403.0f, 150.0f, 20.0f, 0, 0
 	},
 	/* 20: Row last run starting indicator (CAPTURED markup: main.js L23789) */
 	{
 		CSG_AUTO_NODE_ROW_LAST_RUN_STARTING, CSG_AUTO_NODE_ROW_LAST_RUN, "span", "automation-last-run-starting",
 		"flex items-center gap-1.5 text-muted-foreground",
-		"Starting...", 1157.0f, 234.0f, 88.0f, 20.0f, 0, 0
+		"Starting...", 1157.0f, 403.0f, 88.0f, 20.0f, 0, 0
 	},
 	/* 21: Row last run error indicator (CAPTURED markup: main.js L23790) */
 	{
 		CSG_AUTO_NODE_ROW_LAST_RUN_ERROR, CSG_AUTO_NODE_ROW_LAST_RUN, "span", "automation-last-run-error",
 		"flex items-center gap-1 text-error",
-		"Failed", 1157.0f, 484.0f, 117.3f, 20.0f, 0, 0
+		"Failed", 1157.0f, 653.0f, 117.3f, 20.0f, 0, 0
 	},
 	/* 22: Row Run Now button (CAPTURED markup: main.js L23789) */
 	{
 		CSG_AUTO_NODE_ROW_RUN_NOW, CSG_AUTO_NODE_ROW, "button", "automation-run-now",
 		"agy-button inline-flex items-center justify-center rounded-lg h-7 w-7 text-muted-foreground hover:bg-secondary",
-		NULL, 1369.0f, 230.0f, 28.0f, 28.0f,
+		NULL, 1369.0f, 399.0f, 28.0f, 28.0f,
 		CSG_AUTO_EV_RUN_NOW, EV_BIT(CSG_EV_CLICK)
 	},
 	/* 23: Row Restart button for always-on sidecars (CAPTURED markup: main.js L23788) */
 	{
 		CSG_AUTO_NODE_ROW_RESTART, CSG_AUTO_NODE_ROW, "button", "automation-restart",
 		"agy-button inline-flex items-center justify-center rounded-lg h-7 w-7 text-muted-foreground hover:bg-secondary",
-		NULL, 1369.0f, 382.0f, 28.0f, 28.0f,
+		NULL, 1369.0f, 551.0f, 28.0f, 28.0f,
 		CSG_AUTO_EV_RESTART, EV_BIT(CSG_EV_CLICK)
 	},
 	/* 24: Row enabled switch (CAPTURED markup: main.js UKe) */
 	{
 		CSG_AUTO_NODE_ROW_TOGGLE, CSG_AUTO_NODE_ROW, "button", "sidecar-enable-toggle",
 		"agy-switch inline-flex items-center rounded-full h-5 w-9 cursor-pointer",
-		NULL, 1403.0f, 235.0f, 32.0f, 18.0f,
+		NULL, 1403.0f, 404.0f, 32.0f, 18.0f,
 		CSG_AUTO_EV_TOGGLE_ENABLED, EV_BIT(CSG_EV_CLICK)
 	},
 	/* 25: Per-automation detail page (CAPTURED markup: main.js L23766) */
@@ -325,13 +325,13 @@ static const csg_uikit_node_t k_auto_nodes[] = {
 	/* 51: Cloud trigger row */
 	{
 		CSG_AUTO_NODE_CLOUD_ROW, CSG_AUTO_NODE_LIST, "div", "cloud-trigger-row",
-		"agy-row", NULL, 631.0f, 271.0f, 816.0f, 54.0f,
+		"agy-row", NULL, 631.0f, 440.0f, 816.0f, 54.0f,
 		CSG_AUTO_EV_OPEN_DETAIL, EV_BIT(CSG_EV_CLICK)
 	},
 	/* 52: Cloud trigger enable toggle */
 	{
 		CSG_AUTO_NODE_CLOUD_TOGGLE, CSG_AUTO_NODE_CLOUD_ROW, "button", "cloud-trigger-enable-toggle",
-		"agy-switch", NULL, 1403.0f, 289.0f, 32.0f, 18.0f,
+		"agy-switch", NULL, 1403.0f, 458.0f, 32.0f, 18.0f,
 		CSG_AUTO_EV_TOGGLE_ENABLED, EV_BIT(CSG_EV_CLICK)
 	},
 	/* 53..59: Schedule editor sub-controls (main.js KJe) */
@@ -451,6 +451,23 @@ static const csg_uikit_node_t k_auto_nodes[] = {
 	{
 		CSG_AUTO_NODE_NEW_PROMPT, CSG_AUTO_NODE_CREATE_MODAL, "textarea", "new-sidecar-prompt",
 		"agy-textarea", NULL, 735.0f, 412.0f, 608.0f, 96.0f, 0, 0
+	},
+	/* 78..81: Wave 136 offline OAuth callout + remote chat setup card */
+	{
+		CSG_AUTO_NODE_OAUTH_CALLOUT, CSG_AUTO_NODE_VIEW, "div", "remote-automation-oauth-consent-callout",
+		"agy-oauth-callout", NULL, 643.0f, 121.0f, 792.0f, 46.0f, 0, 0
+	},
+	{
+		CSG_AUTO_NODE_OAUTH_AUTHORIZE, CSG_AUTO_NODE_OAUTH_CALLOUT, "button", "remote-automation-authorize-credentials",
+		"agy-btn agy-btn-secondary agy-btn-sm agy-btn-rect", "Connect", 1346.23f, 130.0f, 75.77f, 28.0f, 0, 0
+	},
+	{
+		CSG_AUTO_NODE_REMOTE_CHAT_CARD, CSG_AUTO_NODE_VIEW, "section", "remote-automation-chat-card",
+		"agy-remote-chat-card", NULL, 643.0f, 183.0f, 792.0f, 91.0f, 0, 0
+	},
+	{
+		CSG_AUTO_NODE_REMOTE_CHAT_SETUP, CSG_AUTO_NODE_REMOTE_CHAT_CARD, "button", "remote-automation-chat-setup",
+		"agy-btn agy-btn-primary agy-btn-sm", "Set up in chat", 1285.45f, 214.5f, 132.55f, 28.0f, 0, 0
 	}
 };
 

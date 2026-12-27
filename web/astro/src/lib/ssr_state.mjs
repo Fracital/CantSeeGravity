@@ -954,6 +954,8 @@ const SSR_THUMB_UP_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-4 w-4"><path d="M709.23-140H288.46V-620L553.85-883.84L587.69-850q6.23,6.23 10.35,16.5t4.12,19.35V-804L559.69-620h268q28.54,0 50.42,21.88T900-547.69v64.61q0,6.23-1.62,13.46t-3.62,13.46L780.15-185.69q-8.62,19.23-28.85,32.46T709.23-140ZM348.46-200H709.23q4.23,0 8.65-2.31t6.73-7.69L840-480v-67.69q0-5.39-3.46-8.85T827.69-560H483.85L534-779.23L348.46-594.46V-200Zm0-394.46V-560q0,0 0,3.46t0,8.85V-480v270q0,5.39 0,7.69t0,2.31V-594.46Zm-60-25.54v60H160v360H288.46v60H100V-620H288.46Z"/></svg>';
 const SSR_THUMB_DOWN_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-4 w-4"><path d="M250.77-803.84H671.54v480L406.15-60L372.31-93.85q-6.23-6.23-10.35-16.5t-4.12-19.35v-10.15l42.46-184h-268q-28.54,0-50.42-21.88T60-396.15v-64.61q0-6.23 1.62-13.46t3.62-13.46L179.85-758.15q8.62-19.23 28.85-32.46t42.08-13.23Zm360.77,60H250.77q-4.23,0-8.65,2.31t-6.73,7.69L120-463.84v67.69q0,5.39 3.46,8.85t8.85,3.46H476.15L426-164.61L611.54-349.38V-743.84Zm0,394.46v-34.46q0,0 0-3.46t0-8.85v-67.69v-270q0-5.39 0-7.69t0-2.31v394.46Zm60,25.54v-60H800v-360H671.54v-60H860v480H671.54Z"/></svg>';
+const SSR_UNDO_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4"><path d="M280-200v-80h284q63 0 109.5-40T720-420q0-60-46.5-100T564-560H312l104 104-56 56-200-200 200-200 56 56-104 104h252q97 0 166.5 63T800-420q0 94-69.5 157T564-200H280Z"/></svg>';
 
 export function renderSsrMarkdown(rawText) {
   let src = String(rawText || "")
@@ -1698,8 +1700,22 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConv
       const attHtml = attItems
         ? `<div class="csg-attachments-strip flex flex-wrap items-center justify-end gap-1.5" data-testid="user-message-media-scroll">${attItems}</div>`
         : "";
+      const userTsRaw = t.created_at || t.timestamp || t.updated_at || t.ts || "";
+      const userTsMs = parseTimestampMs(userTsRaw);
+      const userRelAge = userTsRaw ? formatRelativeTime(userTsRaw) : "";
+      const userAgeHtml = userRelAge
+        ? `<span data-screenshot-volatile="true" class="text-sm me-1 self-center text-muted-foreground select-none whitespace-nowrap"${
+            userTsMs ? ` data-csg-ts="${userTsMs}" title="${escapeHtml(new Date(userTsMs).toISOString())}"` : ` title="${escapeHtml(String(userTsRaw))}"`
+          }>${escapeHtml(userRelAge)}</span>`
+        : "";
+      const userActionsHtml =
+        `<div data-testid="user-message-actions" data-no-scroll-jump="true" class="flex flex-row items-center justify-end gap-0.5 px-1 select-none shrink-0 opacity-0 pointer-events-none can-hover:absolute can-hover:end-full can-hover:top-1/2 can-hover:-translate-y-1/2 can-hover:ps-0 can-hover:pe-1.5 group-hover/user-input-step:opacity-100 group-hover/user-input-step:pointer-events-auto group-focus-within/user-input-step:opacity-100 group-focus-within/user-input-step:pointer-events-auto transition-opacity">` +
+        `${userAgeHtml}` +
+        `<button type="button" data-csg-action="chat.user.copy" aria-label="Copy" title="Copy" class="text-muted-foreground transition-opacity p-1 hover:text-secondary-foreground pointer-events-auto cursor-pointer bg-transparent border-0">${SSR_COPY_SVG}</button>` +
+        `<button type="button" data-testid="revert-button" data-csg-action="chat.user.revert" aria-label="Undo to this point" title="Undo to this point" class="text-muted-foreground transition-opacity p-1 hover:text-secondary-foreground pointer-events-auto cursor-pointer bg-transparent border-0">${SSR_UNDO_SVG}</button>` +
+        `</div>`;
       const bubbleHtml = userHtml
-        ? `<div class="flex items-center justify-end gap-1.5 w-full"><div class="flex flex-col items-end gap-1 min-w-0 max-w-[80%] relative"><div class="agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-full"><div class="agy-user-bubble relative flex flex-col gap-2 p-1.5 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden" data-testid="user-message-bubble"><div data-testid="user-message-content" class="relative min-w-0 p-0.5">${userHtml}</div></div></div></div></div>`
+        ? `<div class="flex items-center justify-end gap-1.5 w-full"><div class="flex flex-col items-end gap-1 min-w-0 max-w-[80%] relative"><div class="agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-full"><div class="agy-user-bubble relative flex flex-col gap-2 p-1.5 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden" data-testid="user-message-bubble"><div data-testid="user-message-content" class="relative min-w-0 p-0.5">${userHtml}</div></div>${userActionsHtml}</div></div></div>`
         : "";
       out.push(
         `<div class="mb-1 w-full" data-testid="user-message" data-step-index="${Number(t.step_index) || 0}" data-turn-seq="${Number(t.seq ?? t.step_index) || 0}" data-ssr="1">` +

@@ -1101,7 +1101,7 @@ async function runChatThreadMatrix(cdp, liveUrl, chatId, refBaseline) {
 
   /* CT1: User message bubbles (plain text, code, image attachment thumbnails, hover actions) */
   try {
-    const ub = await cdp.evalJs(`(() => {
+    const ub = await cdp.evalJs(`(async () => {
       const msgs = Array.from(document.querySelectorAll('[data-testid="user-message"]'));
       const bubbles = Array.from(document.querySelectorAll('[data-testid="user-message-bubble"]'));
       const withText = bubbles.filter((b) => (b.textContent || "").trim().length > 0).length;
@@ -1109,8 +1109,12 @@ async function runChatThreadMatrix(cdp, liveUrl, chatId, refBaseline) {
       const thumbs = document.querySelectorAll('[data-testid="user-message"] img.csg-att-thumb, [data-testid="user-message-media-scroll"] img').length;
       const brokenThumbs = Array.from(document.querySelectorAll('[data-testid="user-message"] img')).filter((i) => !i.complete || i.naturalWidth === 0).length;
       const docChips = document.querySelectorAll('[data-testid="user-message-document-chip"]').length;
-      const firstBubble = bubbles[0];
-      const r = firstBubble ? firstBubble.getBoundingClientRect() : null;
+      const targetBubble = bubbles[bubbles.length - 1] || bubbles[0] || null;
+      if (targetBubble && typeof targetBubble.scrollIntoView === "function") {
+        targetBubble.scrollIntoView({ block: "center" });
+        await new Promise((res) => setTimeout(res, 120));
+      }
+      const r = targetBubble ? targetBubble.getBoundingClientRect() : null;
       return {
         userMessageCount: msgs.length,
         bubbleCount: bubbles.length,
@@ -1128,7 +1132,14 @@ async function runChatThreadMatrix(cdp, liveUrl, chatId, refBaseline) {
       await cdp.mouseMove(ub.firstCenter.cx, ub.firstCenter.cy);
       await sleep(180);
       hoverActions = await cdp.evalJs(`(() => {
-        const actions = document.querySelector('[data-testid="user-message-actions"]');
+        const bubbles = Array.from(document.querySelectorAll('[data-testid="user-message-bubble"]'));
+        const targetBubble = bubbles[bubbles.length - 1] || bubbles[0] || null;
+        const scope = targetBubble ? (targetBubble.closest('[data-testid="user-message"]') || targetBubble.parentElement) : document;
+        const actions = (scope && scope.querySelector('[data-testid="user-message-actions"]'))
+          || document.querySelector('[data-testid="user-message-actions"]');
+        const scroller = document.getElementById("csg-slot-chat")
+          || document.querySelector('[data-testid="conversation-view"] .overflow-y-auto');
+        if (scroller) scroller.scrollTop = scroller.scrollHeight;
         if (!actions) return { tested: true, found: false, actionCount: 0 };
         const btns = actions.querySelectorAll("button").length;
         return { tested: true, found: true, actionCount: btns };
@@ -1429,24 +1440,33 @@ async function runChatThreadMatrix(cdp, liveUrl, chatId, refBaseline) {
   try {
     const ab = await cdp.evalJs(`(() => {
       const resps = Array.from(document.querySelectorAll('[data-testid="agent-response"]'));
+      const toolbars = Array.from(document.querySelectorAll('[data-testid="cascade-system-message-toolbar"]'));
       let ghostCopyTurns = 0;
       let duplicateConsecutive = 0;
       let actionBarCounts = [];
       let prevText = "";
       for (const r of resps) {
         const mdRoot = r.querySelector("[data-markdown-root]") || r;
-        const copyBtn = r.querySelector('[data-csg-action="chat.message.copy"], [data-csg-action="chat.msg.copy"]');
-        const forkBtn = r.querySelector('[data-csg-action="chat.turn.fork"]');
-        const upBtn = r.querySelector('[data-csg-action="chat.feedback.up"]');
-        const downBtn = r.querySelector('[data-csg-action="chat.feedback.down"]');
-        const iconCount = [copyBtn, forkBtn, upBtn, downBtn].filter(Boolean).length;
-        if (iconCount > 0) actionBarCounts.push(iconCount);
         const clone = mdRoot.cloneNode(true);
         clone.querySelectorAll("button").forEach((b) => b.remove());
         const txt = (clone.textContent || "").trim();
-        if (copyBtn && txt.length === 0) ghostCopyTurns++;
+        const turnScope = r.parentElement;
+        const localTb = turnScope ? turnScope.querySelector('[data-testid="cascade-system-message-toolbar"]') : null;
+        const localCopy = r.querySelector('[data-csg-action="chat.message.copy"], [data-csg-action="chat.msg.copy"], button[aria-label="Copy"]')
+          || (localTb ? localTb.querySelector('[data-csg-action="chat.message.copy"], [data-csg-action="chat.msg.copy"], button[aria-label="Copy"]') : null);
+        if (localCopy && txt.length === 0) ghostCopyTurns++;
         if (txt.length > 20 && txt === prevText) duplicateConsecutive++;
         if (txt.length > 0) prevText = txt;
+      }
+      for (const tb of toolbars) {
+        const host = tb.closest('fieldset[aria-label="Response actions"]') || tb;
+        if (host.hidden || tb.hidden || host.getAttribute("data-csg-inprogress-hidden") === "1") continue;
+        const copyBtn = tb.querySelector('[data-csg-action="chat.message.copy"], [data-csg-action="chat.msg.copy"], button[aria-label="Copy"]');
+        const forkBtn = tb.querySelector('[data-csg-action="chat.turn.fork"], [data-csg-action="chat.msg.fork"], button[aria-label="Fork Conversation"], button[aria-label="Retry"]');
+        const upBtn = tb.querySelector('[data-csg-action="chat.feedback.up"], [data-csg-action="chat.msg.thumb_up"], button[aria-label="Good response"]');
+        const downBtn = tb.querySelector('[data-csg-action="chat.feedback.down"], [data-csg-action="chat.msg.thumb_down"], button[aria-label="Bad response"]');
+        const iconCount = [copyBtn, forkBtn, upBtn, downBtn].filter(Boolean).length;
+        if (iconCount > 0) actionBarCounts.push(iconCount);
       }
       const has4IconBar = actionBarCounts.some((c) => c === 4);
       return {

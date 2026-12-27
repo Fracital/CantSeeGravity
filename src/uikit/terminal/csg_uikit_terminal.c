@@ -238,7 +238,7 @@ static const csg_uikit_node_t k_terminal_nodes[] = {
 		.text       = "",
 		.x          = 152.25f,
 		.y          = 742.0f,
-		.w          = 1661.75f,
+		.w          = 1666.75f,
 		.h          = 18.19f,
 		.event_id   = CSG_TERM_EV_COMMAND_INPUT,
 		.event_mask = CSG_TERM_EVMASK_INPUT | CSG_TERM_EVMASK_SUBMIT | CSG_TERM_EVMASK_KEYDOWN
@@ -616,7 +616,9 @@ static const csg_uikit_node_t k_terminal_nodes[] = {
 	{ .id = CSG_TERM_NODE_TASK_DEADLINE_REM, .parent_id = CSG_TERM_NODE_BG_TASK_ROW,      .tag = "span",           .dom_id = "task-deadline-remaining", .classes = "text-muted-foreground tabular-nums shrink-0", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
 	/* 75..76: Wave 121 Overview goal row + artifact row */
 	{ .id = CSG_TERM_NODE_GOAL_ROW,          .parent_id = CSG_TERM_NODE_OV_PANEL,         .tag = "button",         .dom_id = "accumulated-item-all_goals", .classes = "flex w-full items-center gap-1.5 rounded-lg py-1.5 px-2 text-left", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
-	{ .id = CSG_TERM_NODE_ARTIFACT_ROW,      .parent_id = CSG_TERM_NODE_OV_PANEL,         .tag = "button",         .dom_id = "artifact-row",            .classes = "flex w-full items-center gap-1.5 rounded-lg py-1.5 px-2 text-left", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 }
+	{ .id = CSG_TERM_NODE_ARTIFACT_ROW,      .parent_id = CSG_TERM_NODE_OV_PANEL,         .tag = "button",         .dom_id = "artifact-row",            .classes = "flex w-full items-center gap-1.5 rounded-lg py-1.5 px-2 text-left", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	/* 77: Wave 136 Overview goals collapsible body */
+	{ .id = CSG_TERM_NODE_OV_GOALS_BODY,     .parent_id = CSG_TERM_NODE_OV_PANEL,         .tag = "div",            .dom_id = "overview-goals-body",     .classes = "", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 }
 };
 
 /* Exact CSS custom properties from parity/css/custom_properties.json & compiled_tailwind.css */

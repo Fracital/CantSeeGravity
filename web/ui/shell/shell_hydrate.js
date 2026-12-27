@@ -4869,6 +4869,8 @@ function setupShellDropdownsAndProjects() {
       sendBtn.classList.add("is-running");
       sendBtn.setAttribute("aria-label", "Stop");
       sendBtn.removeAttribute("data-empty");
+      sendBtn.disabled = false;
+      sendBtn.removeAttribute("aria-disabled");
       if (sendBtn.dataset.csgStopIcon !== "1") {
         sendBtn.dataset.csgStopIcon = "1";
         sendBtn.innerHTML =
@@ -4883,8 +4885,16 @@ function setupShellDropdownsAndProjects() {
         sendBtn.innerHTML = '<svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-84" /></svg>';
       }
       const promptEl = document.getElementById("csg-shell-prompt");
-      const hasText = Boolean(promptEl && String(promptEl.value ?? promptEl.textContent ?? "").trim());
-      if (!hasText) sendBtn.setAttribute("data-empty", "1");
+      const hasText = Boolean(promptEl && String(promptEl.value ?? promptEl.textContent ?? "").trim()) || pendingAttachments.length > 0;
+      if (!hasText) {
+        sendBtn.setAttribute("data-empty", "1");
+        sendBtn.disabled = true;
+        sendBtn.setAttribute("aria-disabled", "true");
+      } else {
+        sendBtn.setAttribute("data-empty", "0");
+        sendBtn.disabled = false;
+        sendBtn.removeAttribute("aria-disabled");
+      }
     }
   };
 
@@ -5512,11 +5522,6 @@ function setupShellDropdownsAndProjects() {
       pill.className = "agy-scroll-bottom agy-button agy-button-icon-md inline-flex items-center justify-center h-8 w-8 rounded-full border border-border bg-card/90 text-foreground shadow-md backdrop-blur-md hover:bg-secondary cursor-pointer transition-opacity opacity-0 pointer-events-none";
       pill.style.transform = "translate(-50%, 16px)";
       pill.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z"/></svg>`;
-      pill.addEventListener("click", (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        chatSlot.scrollTo({ top: chatSlot.scrollHeight, behavior: "smooth" });
-      });
       composerOuter.appendChild(pill);
     } else if (pill && composerOuter && pill.parentElement !== composerOuter) {
       composerOuter.appendChild(pill);
@@ -5550,6 +5555,22 @@ function setupShellDropdownsAndProjects() {
         pill.setAttribute("aria-hidden", atBottom ? "true" : "false");
         pill.tabIndex = atBottom ? -1 : 0;
       };
+      if (typeof pill._csgScrollClick === "function") {
+        pill.removeEventListener("click", pill._csgScrollClick);
+      }
+      pill._csgScrollClick = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const scroller = document.getElementById("csg-slot-chat") || chatSlot;
+        if (!scroller) return;
+        const targetTop = Math.max(0, (scroller.scrollHeight || 0) - (scroller.clientHeight || 0));
+        scroller.scrollTop = targetTop;
+        scroller.dataset.csgStickyBottom = "1";
+        lastChatSlotScrollTop = scroller.scrollTop || 0;
+        lastChatSlotScrollH = scroller.scrollHeight || 0;
+        syncAtBottom();
+      };
+      pill.addEventListener("click", pill._csgScrollClick);
       activeSyncAtBottomFn = syncAtBottom;
       chatSlot.addEventListener("scroll", syncAtBottom, { passive: true });
       syncAtBottom();
@@ -6531,12 +6552,24 @@ function setupShellDropdownsAndProjects() {
   const promptEl = document.getElementById("csg-shell-prompt");
   syncSendBtnEmptyState = () => {
     if (!sendBtn || !promptEl) return;
-    const isRunningNow = sendBtn.getAttribute("data-running") === "true" || sendBtn.classList.contains("is-running");
+    const isRunningNow =
+      sendBtn.getAttribute("data-running") === "true" ||
+      sendBtn.classList.contains("is-running") ||
+      sendBtn.getAttribute("aria-label") === "Stop" ||
+      sendBtn.getAttribute("data-testid") === "send-button-loading";
     const hasText = String(promptEl.value ?? promptEl.textContent ?? "").trim().length > 0 || pendingAttachments.length > 0;
     if (isRunningNow) {
       sendBtn.removeAttribute("data-empty");
+      sendBtn.disabled = false;
+      sendBtn.removeAttribute("aria-disabled");
     } else {
       sendBtn.setAttribute("data-empty", hasText ? "0" : "1");
+      sendBtn.disabled = !hasText;
+      if (hasText) {
+        sendBtn.removeAttribute("aria-disabled");
+      } else {
+        sendBtn.setAttribute("aria-disabled", "true");
+      }
     }
     sendBtn.style.removeProperty("background");
     sendBtn.style.removeProperty("background-color");

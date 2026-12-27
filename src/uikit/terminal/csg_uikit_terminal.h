@@ -132,7 +132,9 @@ enum {
 	CSG_TERM_NODE_TASK_DEADLINE_REM  = 74, /* task-deadline-remaining */
 	/* Wave 121 Overview goal row + artifact row testids */
 	CSG_TERM_NODE_GOAL_ROW           = 75, /* accumulated-item-all_goals */
-	CSG_TERM_NODE_ARTIFACT_ROW       = 76  /* artifact-row */
+	CSG_TERM_NODE_ARTIFACT_ROW       = 76, /* artifact-row */
+	/* Wave 136 Overview goals collapsible body */
+	CSG_TERM_NODE_OV_GOALS_BODY      = 77  /* overview-goals-body */
 };
 
 /* Event handler IDs (5001..5016 reserved for terminal surface) */
