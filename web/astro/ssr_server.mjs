@@ -668,7 +668,7 @@ function renderSsrBrowserTabstripHtml(pinnedTabs, activeConvId) {
     '<button id="tabstrip-downloads-btn" type="button" data-testid="tabstrip-downloads-button" aria-label="Install CantSeeGravity" aria-haspopup="dialog" aria-expanded="false" title="Install CantSeeGravity" style="margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:rgba(236,236,239,0.78);cursor:pointer;flex-shrink:0;">' +
     '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor"><path d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"/></svg>' +
     "</button>";
-  return `<div id="agy-browser-tabstrip" data-ssr-tabstrip="1" role="tablist" style="position:fixed;top:0;left:0;right:0;height:36px;display:flex;align-items:center;gap:4px;padding:0 8px;background:#09000c;border-bottom:1px solid #260019;z-index:9990;overflow-x:auto;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12px;color:#ececef;box-sizing:border-box;">${tabsHtml}${downloadsBtnHtml}</div>`;
+  return `<div id="agy-browser-tabstrip" data-ssr-tabstrip="1" role="tablist" style="position:fixed;top:0;left:0;right:0;height:36px;display:flex;align-items:center;gap:4px;padding:0 8px;background:#09000c;border-bottom:1px solid #260019;z-index:9990;overflow-x:hidden;overflow-y:hidden;scrollbar-width:none;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12px;color:#ececef;box-sizing:border-box;">${tabsHtml}${downloadsBtnHtml}</div>`;
 }
 
 function buildAgRealBootScript(token, preload) {
@@ -1880,6 +1880,8 @@ function injectAgRealShell(rawHtml, token, preload, activeConvId) {
   const initCss = '<style id="csg-ssr-init-style">html,body{background:#05000a;color:#ececef;}</style>\n' +
     '<style id="csg-chrome-ux-style">' +
     'html.csg-platform-mac #agy-browser-tabstrip{padding-left:78px !important;}' +
+    '#agy-browser-tabstrip,#agy-browser-tabstrip .agy-tabstrip-tabs{overflow-x:hidden !important;scrollbar-width:none !important;}' +
+    '#agy-browser-tabstrip::-webkit-scrollbar,#agy-browser-tabstrip .agy-tabstrip-tabs::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important;}' +
     'html.csg-platform-mac .agy-tabstrip-wincontrols,html.csg-platform-mac [data-window-controls],html.csg-platform-mac [data-testid^="window-control-"]{display:none !important;}' +
     '[data-csg-sidebar-shell="1"]{padding-left:10px;padding-right:10px;box-sizing:border-box;}' +
     '#csg-ssh-host-bar,#agy-sidebar-profile-bar{align-items:center;padding:7px 10px;box-sizing:border-box;}' +
