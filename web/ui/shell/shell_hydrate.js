@@ -6508,6 +6508,12 @@ function setupShellDropdownsAndProjects() {
           }
         }
         if (!snap || typeof snap !== "object" || gen !== activeOpenGen || cid !== activeConversationId) return false;
+        const metaProj = normalizeProjectName(snap.project || snap.project_name || snap.workspace || snap.workspace_uris);
+        const metaTitle = String(snap.title || snap.name || "").trim();
+        if (metaProj || metaTitle) {
+          rememberConvMeta([{ id: cid, title: metaTitle || tabTitle, project: metaProj || activeProj }]);
+          updateConversationBreadcrumb(metaProj || activeProj, metaTitle || tabTitle);
+        }
         await ensureChatRendererReady();
         if (gen !== activeOpenGen || cid !== activeConversationId) return false;
         const snapTurns = Array.isArray(snap.turns) ? snap.turns : [];
@@ -6534,14 +6540,27 @@ function setupShellDropdownsAndProjects() {
         const oSeq = Number(snap.oldest_seq || 0);
         if (oSeq > 0 && (activeOldestSeq === 0 || oSeq < activeOldestSeq)) activeOldestSeq = oSeq;
         initialHasMore = Boolean(snap.has_more);
+        if (snap.status || snap.is_running != null) {
+          applyStatusWithHysteresis(snap, !snap.is_running);
+        }
         cacheSetConv(cid, {
           turns: collectedTurns.slice(-60),
           oldestSeq: activeOldestSeq,
           lastSeq: activeLastSeq,
           hasMore: initialHasMore
         });
-        if (activeScrollCtrl) activeScrollCtrl.setHasMore(initialHasMore, cid);
-        if (chatSlot) pinChatToBottom(chatSlot, thread);
+        if (activeScrollCtrl) {
+          activeScrollCtrl.setHasMore(initialHasMore, cid);
+          if (chatSlot && window.CSGChatStore && typeof window.CSGChatStore.restoreScrollState === "function") {
+            const restored = window.CSGChatStore.restoreScrollState(cid, chatSlot);
+            const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
+            if (!restored || dist <= 40) pinChatToBottom(chatSlot, thread);
+          } else if (chatSlot) {
+            pinChatToBottom(chatSlot, thread);
+          }
+        } else if (chatSlot) {
+          pinChatToBottom(chatSlot, thread);
+        }
         scheduleConversationTail();
         return true;
       } catch (_) {
@@ -6725,7 +6744,17 @@ function setupShellDropdownsAndProjects() {
           if (spinner) spinner.remove();
         });
     };
-    runStreamFetch(0);
+    if (!cached || activeLastSeq <= 0) {
+      const snapCtrl = trackChatAbort(typeof AbortController === "function" ? new AbortController() : null);
+      loadSnapshotFallback(snapCtrl ? snapCtrl.signal : undefined)
+        .then((loaded) => {
+          if (loaded || gen !== activeOpenGen || cid !== activeConversationId) return;
+          runStreamFetch(0);
+        })
+        .finally(() => releaseChatAbort(snapCtrl));
+    } else {
+      runStreamFetch(0);
+    }
   };
 
   const sendPrompt = async () => {
@@ -9792,8 +9821,7 @@ function setupShellDropdownsAndProjects() {
         sideQuestionBtnHtml +
         `<button type="button" data-aux-action="Plugins" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
         `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M380-120v-120H240q-24.75,0-42.37-17.63T180-300v-140h120q29.7,0 50.85-21.15T372-512q0-29.7-21.15-50.85T300-584H180v-136q0-24.75 17.63-42.37T240-780h140v-100q0-24.75 17.63-42.37T440-940t42.37,17.63T500-880v100h140q24.75,0 42.37,17.63T700-720v140h100q24.75,0 42.37,17.63T860-520t-17.63,42.37T800-460H700v160q0,24.75-17.63,42.37T640-240H500v120H380Z"/></svg>` +
-        `<span class="flex-1 truncate">Plugins</span>` +
-        `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-60"><path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"/></svg></button>` +
+        `<span class="flex-1 truncate">Plugins</span></button>` +
         `</div>` +
         `<div data-aux-file-matches="1" class="flex flex-col gap-0.5 empty:hidden"></div>` +
         `<div data-aux-live-sections="1" class="flex flex-col gap-4 empty:hidden"></div>` +

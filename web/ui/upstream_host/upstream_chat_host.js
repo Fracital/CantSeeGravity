@@ -906,7 +906,15 @@ export function createUpstreamChatHost(containerEl, baseOptions = {}) {
     evictJs2WasmIdle,
     getSnapshot,
     renderJs2WasmSnapshot,
+    mountUpstreamChatSurface,
   });
+}
+
+export function mountUpstreamChatSurface(containerEl, opts = {}) {
+  if (!containerEl || typeof window === "undefined") return null;
+  const client = window.CSGJs2WasmClient;
+  if (!client || typeof client.mountVdomSurface !== "function") return null;
+  return client.mountVdomSurface(containerEl, opts);
 }
 
 function bootFromLocation() {
