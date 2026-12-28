@@ -2,12 +2,15 @@
 # Pure POSIX installer for the native C11 CantSeeGravity binary (Linux / macOS / WSL).
 # Requires no Node.js, no npm, and no JavaScript runtime.
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/Fracital/CantSeeGravity/main/install.sh | sh
+#   curl -fsSL https://cantseegravity.int.eli.gift/install.sh | sh
 set -eu
 
 PROG="cantseegravity install"
+DEFAULT_RELEASE_URL="https://cantseegravity.int.eli.gift/releases/nightly"
+INSTALL_SCRIPT_URL="${CANTSEEGRAVITY_INSTALL_SCRIPT_URL:-https://cantseegravity.int.eli.gift/install.sh}"
+RELEASE_URL_EXPLICIT="${CANTSEEGRAVITY_RELEASE_URL:-}"
 REPO_SLUG="${CANTSEEGRAVITY_REPO_SLUG:-Fracital/CantSeeGravity}"
-RELEASE_BASE="${CANTSEEGRAVITY_GITHUB_RELEASE_BASE:-https://github.com}"
+RELEASE_BASE="${CANTSEEGRAVITY_GITHUB_RELEASE_BASE:-}"
 RELEASE_TAG="${CANTSEEGRAVITY_RELEASE_TAG:-latest}"
 PREFIX_DIR="${CANTSEEGRAVITY_PREFIX:-${PREFIX:-$HOME/.local}}"
 HOME_DIR="${CANTSEEGRAVITY_HOME:-$HOME/.cantseegravity}"
@@ -23,12 +26,14 @@ usage() {
 CantSeeGravity native C11 installer (Linux, macOS, WSL). No Node.js needed.
 
 Usage:
-  sh install.sh [--prefix DIR] [--home DIR] [--bin-dir DIR] [--repo OWNER/REPO]
-                [--release-base URL] [--release-tag TAG] [--source DIR] [--help]
+  sh install.sh [--prefix DIR] [--home DIR] [--bin-dir DIR] [--release-url URL]
+                [--repo OWNER/REPO] [--release-base URL] [--release-tag TAG]
+                [--source DIR] [--help]
 
-Installs the native binary to HOME_DIR/bin/cantseegravity (default
+Installs the native nightly binary to HOME_DIR/bin/cantseegravity (default
 ~/.cantseegravity/bin/cantseegravity) and a POSIX sh launcher shim at
-PREFIX/bin/cantseegravity (default ~/.local/bin/cantseegravity).
+PREFIX/bin/cantseegravity (default ~/.local/bin/cantseegravity) with
+`cantseegravity update` and background nightly auto-update checks.
 Verifies every downloaded archive against SHA256SUMS before modifying disk.
 EOF
 }
@@ -62,6 +67,11 @@ while [ "$#" -gt 0 ]; do
     --repo)
       [ "$#" -ge 2 ] || { echo "$PROG: --repo requires OWNER/REPO" >&2; exit 2; }
       REPO_SLUG="$2"
+      shift 2
+      ;;
+    --release-url)
+      [ "$#" -ge 2 ] || { echo "$PROG: --release-url requires a URL" >&2; exit 2; }
+      RELEASE_URL_EXPLICIT="$2"
       shift 2
       ;;
     --release-base)
@@ -215,11 +225,22 @@ if [ -n "$SOURCE_DIR" ]; then
   chmod 755 "$STAGED_BIN"
   ASSET_DESC="$FOUND"
 else
-  BASE_TRIMMED="${RELEASE_BASE%/}"
-  if [ "$RELEASE_TAG" = "latest" ]; then
-    RELEASE_URL="$BASE_TRIMMED/$REPO_SLUG/releases/latest/download"
+  if [ -n "$RELEASE_URL_EXPLICIT" ]; then
+    RELEASE_URL="${RELEASE_URL_EXPLICIT%/}"
+  elif [ -n "$RELEASE_BASE" ]; then
+    BASE_TRIMMED="${RELEASE_BASE%/}"
+    if [ "$RELEASE_TAG" = "latest" ]; then
+      RELEASE_URL="$BASE_TRIMMED/$REPO_SLUG/releases/latest/download"
+    else
+      RELEASE_URL="$BASE_TRIMMED/$REPO_SLUG/releases/download/$RELEASE_TAG"
+    fi
   else
-    RELEASE_URL="$BASE_TRIMMED/$REPO_SLUG/releases/download/$RELEASE_TAG"
+    RELEASE_URL="$DEFAULT_RELEASE_URL"
+  fi
+  VER_FILE="$TMP_DIR/VERSION"
+  REMOTE_VERSION=""
+  if fetch_file "$RELEASE_URL/VERSION" "$VER_FILE" 2>/dev/null; then
+    REMOTE_VERSION="$(head -n 1 "$VER_FILE" | tr -d '\r\n')"
   fi
   SUMS_FILE="$TMP_DIR/SHA256SUMS"
   echo "$PROG: fetching $RELEASE_URL/SHA256SUMS"
@@ -279,10 +300,17 @@ TMP_INSTALL="$NATIVE_DIR/.cantseegravity.tmp.$$"
 cp "$STAGED_BIN" "$TMP_INSTALL"
 chmod 755 "$TMP_INSTALL"
 mv "$TMP_INSTALL" "$NATIVE_BIN"
+if [ -n "${REMOTE_VERSION:-}" ]; then
+  printf '%s\n' "$REMOTE_VERSION" > "$HOME_DIR/VERSION"
+elif [ ! -f "$HOME_DIR/VERSION" ]; then
+  printf 'local\n' > "$HOME_DIR/VERSION"
+fi
 
 HOME_Q="$(sh_quote "$HOME_DIR")"
 BIN_Q="$(sh_quote "$BIN_DIR")"
 NATIVE_Q="$(sh_quote "$NATIVE_BIN")"
+REL_Q="$(sh_quote "${RELEASE_URL:-$DEFAULT_RELEASE_URL}")"
+SCRIPT_Q="$(sh_quote "$INSTALL_SCRIPT_URL")"
 
 SHIM_PATH="$BIN_DIR/cantseegravity"
 if [ -e "$SHIM_PATH" ] || [ -L "$SHIM_PATH" ]; then
@@ -298,7 +326,57 @@ TMP_SHIM="$SHIM_PATH.tmp.$$"
   printf '#!/bin/sh\n'
   printf "if [ -z \"\${CANTSEEGRAVITY_HOME:-}\" ]; then CANTSEEGRAVITY_HOME='%s'; fi\n" "$HOME_Q"
   printf "if [ -z \"\${CANTSEEGRAVITY_BIN_DIR:-}\" ]; then CANTSEEGRAVITY_BIN_DIR='%s'; fi\n" "$BIN_Q"
-  printf 'export CANTSEEGRAVITY_HOME CANTSEEGRAVITY_BIN_DIR\n'
+  printf "if [ -z \"\${CANTSEEGRAVITY_RELEASE_URL:-}\" ]; then CANTSEEGRAVITY_RELEASE_URL='%s'; fi\n" "$REL_Q"
+  printf "if [ -z \"\${CANTSEEGRAVITY_INSTALL_SCRIPT_URL:-}\" ]; then CANTSEEGRAVITY_INSTALL_SCRIPT_URL='%s'; fi\n" "$SCRIPT_Q"
+  printf 'export CANTSEEGRAVITY_HOME CANTSEEGRAVITY_BIN_DIR CANTSEEGRAVITY_RELEASE_URL CANTSEEGRAVITY_INSTALL_SCRIPT_URL\n'
+  cat <<'SHIM_EOF'
+csg_do_update() {
+  force=0
+  if [ "${1:-}" = "--force" ]; then force=1; fi
+  local_ver=""
+  [ -f "$CANTSEEGRAVITY_HOME/VERSION" ] && local_ver="$(head -n 1 "$CANTSEEGRAVITY_HOME/VERSION" | tr -d '\r\n')"
+  remote_ver="$(curl -fsSL "$CANTSEEGRAVITY_RELEASE_URL/VERSION" 2>/dev/null | head -n 1 | tr -d '\r\n')" || remote_ver=""
+  if [ "$force" = "0" ] && [ -n "$remote_ver" ] && [ "$remote_ver" = "$local_ver" ]; then
+    echo "cantseegravity: already up to date ($local_ver)"
+    return 0
+  fi
+  echo "cantseegravity: updating ${local_ver:-unknown} -> ${remote_ver:-nightly}"
+  curl -fsSL "$CANTSEEGRAVITY_INSTALL_SCRIPT_URL" | \
+    CANTSEEGRAVITY_HOME="$CANTSEEGRAVITY_HOME" \
+    CANTSEEGRAVITY_BIN_DIR="$CANTSEEGRAVITY_BIN_DIR" \
+    CANTSEEGRAVITY_RELEASE_URL="$CANTSEEGRAVITY_RELEASE_URL" \
+    sh
+}
+case "${1:-}" in
+  update|--update)
+    shift || true
+    csg_do_update "${1:-}"
+    exit $?
+    ;;
+esac
+case "${1:-}" in
+  --version|-V|--health|--help|-h) ;;
+  *)
+    if [ "${CANTSEEGRAVITY_NO_AUTO_UPDATE:-0}" != "1" ] && command -v curl >/dev/null 2>&1; then
+      now="$(date +%s 2>/dev/null || echo 0)"
+      last=0
+      [ -f "$CANTSEEGRAVITY_HOME/.last_update_check" ] && last="$(cat "$CANTSEEGRAVITY_HOME/.last_update_check" 2>/dev/null || echo 0)"
+      if [ "$((now - last))" -ge 3600 ]; then
+        mkdir -p "$CANTSEEGRAVITY_HOME" 2>/dev/null || true
+        printf '%s\n' "$now" > "$CANTSEEGRAVITY_HOME/.last_update_check" 2>/dev/null || true
+        (
+          local_ver=""
+          [ -f "$CANTSEEGRAVITY_HOME/VERSION" ] && local_ver="$(head -n 1 "$CANTSEEGRAVITY_HOME/VERSION" | tr -d '\r\n')"
+          remote_ver="$(curl -fsSL --max-time 3 "$CANTSEEGRAVITY_RELEASE_URL/VERSION" 2>/dev/null | head -n 1 | tr -d '\r\n')" || exit 0
+          if [ -n "$remote_ver" ] && [ "$remote_ver" != "$local_ver" ]; then
+            csg_do_update >/dev/null 2>&1 || true
+          fi
+        ) &
+      fi
+    fi
+    ;;
+esac
+SHIM_EOF
   printf "exec '%s' \"\$@\"\n" "$NATIVE_Q"
 } > "$TMP_SHIM"
 chmod 755 "$TMP_SHIM"

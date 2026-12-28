@@ -1445,7 +1445,7 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
         deferredInstallPrompt = ev;
       });
     }
-    const INSTALL_CMD = "curl -fsSL https://raw.githubusercontent.com/Fracital/CantSeeGravity/main/install.sh | sh";
+    const INSTALL_CMD = "curl -fsSL https://cantseegravity.int.eli.gift/install.sh | sh";
     const INSTALL_REPO = "https://github.com/Fracital/CantSeeGravity";
     const INSTALL_MODAL_ID = "csg-install-modal";
     const openInstallModal = () => {

@@ -104,6 +104,12 @@ release:
 	cmake -S . -B cmake-build-release -G Ninja -DCMAKE_BUILD_TYPE=Release $(CMAKE_FLAGS)
 	cmake --build cmake-build-release
 
+nightly:
+	bash scripts/build_nightly_artifacts.sh
+
+publish-nightly:
+	bash scripts/build_nightly_artifacts.sh --publish
+
 wasm:
 	mkdir -p dist/web web/ui/composer $(BUILD_DIR)/zig-cache/local $(BUILD_DIR)/zig-cache/global
 	ZIG_LOCAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/local \
