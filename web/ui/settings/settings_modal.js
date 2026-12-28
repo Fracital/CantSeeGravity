@@ -3925,7 +3925,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const feedbackActive = state.activeTab === "feedback";
     const accountActive = state.activeTab === "account";
     return `
-      <aside id="csg-settings-sidebar" class="csg-settings-sidebar-col settings-sidebar" data-role="settings-sidebar">
+      <aside id="csg-settings-sidebar" class="csg-settings-sidebar-col settings-sidebar h-full flex flex-col bg-sidebar" data-role="settings-sidebar">
         <div class="csg-settings-sidebar-scroll flex-1 min-h-0 overflow-y-auto">
           <div class="sticky top-0" style="padding:12px 8px 4px 8px;background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar, #0a0a0c)) 68%, transparent);z-index:6;box-sizing:border-box;">
             <div class="agy-field relative flex items-center rounded-lg bg-sidebar-muted border border-border" style="height:32px;background-color:rgba(255,255,255,0.043);border:1px solid rgba(255,255,255,0.14);box-sizing:border-box;">
@@ -3943,8 +3943,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
           <div style="padding:8px 8px 12px 8px;">
             <button type="button" id="csg-btn-feedback" data-csg-action="settings.feedback" data-btn-event="${SETTINGS_EVENT_IDS.FEEDBACK}"
               aria-current="${feedbackActive ? "page" : "false"}"
-              class="flex items-center w-full rounded-lg cursor-pointer border-none text-left"
-              style="height:28px;padding:4px 8px;gap:6px;background:${feedbackActive ? "var(--secondary, #262629)" : "transparent"};color:${feedbackActive ? "var(--foreground)" : "var(--secondary-foreground)"};font-size:14px;line-height:20px;box-sizing:border-box;">
+              class="flex items-center w-full rounded-lg cursor-pointer border-none text-left gap-1.5 px-2 py-1 transition-all outline-none ${feedbackActive ? "bg-sidebar-secondary text-foreground" : "bg-transparent text-secondary-foreground hover:bg-sidebar-muted"}"
+              style="height:28px;font-size:14px;line-height:20px;box-sizing:border-box;">
               ${svgIcon("conversations", 16)}
               <span>Give Feedback</span>
             </button>
@@ -3952,8 +3952,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
           <div style="padding:8px;border-top:1px solid var(--border);">
             <button type="button" id="csg-btn-account" data-csg-action="settings.account_footer" data-role="settings-nav-item-Account" data-btn-event="${SETTINGS_EVENT_IDS.ACCOUNT_FOOTER}"
               aria-current="${accountActive ? "page" : "false"}"
-              class="flex items-center w-full rounded-lg cursor-pointer border-none text-left"
-              style="height:48px;min-height:48px;padding:6px 8px;gap:8px;background:${accountActive ? "var(--secondary, #262629)" : "transparent"};color:var(--foreground);box-sizing:border-box;">
+              class="flex items-center w-full rounded-lg cursor-pointer border-none text-left gap-2 group px-2 py-1.5 transition-all outline-none text-foreground ${accountActive ? "bg-sidebar-secondary" : "bg-transparent hover:bg-sidebar-muted"}"
+              style="height:48px;min-height:48px;box-sizing:border-box;">
               ${footerAvatar
                 ? `<img src="${escHtml(footerAvatar)}" alt="${escHtml(footerName)}" class="csg-settings-avatar-img" width="28" height="28" />`
                 : `<span class="csg-settings-avatar-img inline-flex items-center justify-center rounded-full bg-secondary text-foreground" style="width:28px;height:28px;font-size:12px;font-weight:500;">?</span>`}
