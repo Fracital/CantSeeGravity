@@ -17,6 +17,13 @@
 
 import { openReviewDiffView } from "./review_diff_view.js";
 import { renderSwarmPanel } from "./swarm_panel.js";
+import {
+  renderReviewDetail as renderBridgeReviewDetail,
+  renderSubagentRow as renderBridgeSubagentRow,
+  renderBackgroundTaskRow as renderBridgeBackgroundTaskRow,
+  renderGoalRow as renderBridgeGoalRow,
+  renderArtifactRow as renderBridgeArtifactRow,
+} from "../extracted/astro_surface_bridge.js";
 
 export const OVERVIEW_TESTIDS = Object.freeze([
   "toggle-overview-panel",
@@ -457,101 +464,23 @@ function writeSidebarUsageOpenPref(open) {
 }
 
 export function renderReviewDetailHtml(review) {
-  if (!review) return "";
-  if (typeof review === "string") return escapeHtml(review);
-  const add = Number(review.additions ?? review.added ?? 0);
-  const del = Number(review.deletions ?? review.deleted ?? review.removed ?? 0);
-  if (!add && !del) return "";
-  const aria = `${add.toLocaleString("en-US")} lines added, ${del.toLocaleString("en-US")} lines removed`;
-  const addSpan = add ? `<span aria-hidden="true" class="text-green-500">+${add}</span>` : "";
-  const delSpan = del ? `<span aria-hidden="true" class="text-red-500">-${del}</span>` : "";
-  return `<span data-testid="overview-panel-row-review-diff-stats" role="img" aria-label="${escapeHtml(aria)}" class="inline-flex items-center gap-1 tabular-nums whitespace-nowrap text-sm">${addSpan}${delSpan}</span>`;
+  return renderBridgeReviewDetail(review);
 }
 
 export function renderSubagentRowHtml(agent) {
-  const id = escapeHtml(agent.id || agent.cascadeId || "subagent");
-  const rawName = agent.title || agent.name || id;
-  const label = rawName.startsWith("Swarm Worker") ? rawName : `Swarm Worker (${rawName})`;
-  const running = agent.state === "working" || agent.state === "running" || agent.status === "running" || agent.running === true;
-  const active = running || agent.state === "waiting" || agent.status === "waiting";
-  const dotGrid = running
-    ? '<span aria-hidden="true" class="grid place-content-center shrink-0 opacity-70" data-testid="status-loading-spinner" style="width: 16px; height: 16px; grid-template-columns: repeat(2, 4px); gap: 2px;">' +
-      '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px; animation: 1.4s ease-in-out 0s infinite normal none running agentStateDot;"></span>' +
-      '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px; animation: 1.4s ease-in-out -1.05s infinite normal none running agentStateDot;"></span>' +
-      '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px; animation: 1.4s ease-in-out -0.35s infinite normal none running agentStateDot;"></span>' +
-      '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px; animation: 1.4s ease-in-out -0.7s infinite normal none running agentStateDot;"></span>' +
-      "</span>"
-    : `<span aria-hidden="true" class="grid place-content-center shrink-0 ${active ? "opacity-60" : "opacity-45"}" data-agent-state-grid="idle" style="width: 16px; height: 16px; grid-template-columns: repeat(2, 4px); gap: 2px;">` +
-      '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px;"></span>' +
-      '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px;"></span>' +
-      '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px;"></span>' +
-      '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px;"></span>' +
-      "</span>";
-  const stopAction = active
-    ? '<div title="" class="shrink-0 ml-auto flex items-center gap-0.5 pl-2 z-10">' +
-      `<button type="button" data-testid="subagent-stop" data-subagent-id="${id}" aria-label="Stop Subagent" class="flex items-center justify-center cursor-pointer transition-colors rounded-md text-muted-foreground opacity-75 group-hover:opacity-100 hover:text-foreground hover:bg-border/50 p-1">${SVG_STOP}</button>` +
-      "</div>"
-    : "";
-  return (
-    '<div class="flex flex-col w-full">' +
-    '<div class="flex w-full items-center gap-0.5">' +
-    `<div data-cascade-id="${id}" data-testid="subagent-node" class="${ROW_CLASS} agy-hover-row min-w-0 overflow-hidden flex-1" role="button" tabindex="0">` +
-    dotGrid +
-    `<span class="agy-hover-label min-w-0 truncate flex-1">${escapeHtml(label)}</span>` +
-    stopAction +
-    "</div></div></div>"
-  );
+  return renderBridgeSubagentRow(agent);
 }
 
 export function renderBackgroundTaskRowHtml(task) {
-  const id = escapeHtml(task.id || "task");
-  const title = escapeHtml(task.label || task.title || task.command || task.name || id);
-  const running = task.running === true || task.status === "running";
-  const rem = typeof task.remaining_sec === "number" && Number.isFinite(task.remaining_sec)
-    ? Math.max(0, Math.ceil(task.remaining_sec))
-    : null;
-  const trailing = rem !== null ? `${rem}s left` : escapeHtml(task.status || (running ? "running" : "done"));
-  const cancelBtn = running
-    ? '<div class="can-hover:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 has-[:focus-visible]:opacity-100 agy-hover-actions absolute top-0 bottom-0 right-0 flex items-center pr-2 pl-4 rounded-r-lg z-10" style="background: linear-gradient(to right, transparent 0%, var(--secondary) 25%);">' +
-      `<button type="button" data-task-cancel-id="${id}" title="Cancel Background Task" aria-label="Cancel Background Task" class="flex items-center justify-center cursor-pointer transition-colors rounded-md text-muted-foreground hover:text-foreground hover:bg-border/50 p-1">${SVG_STOP}</button>` +
-      "</div>"
-    : "";
-  const deadlineHtml = (running && rem !== null)
-    ? `<span data-testid="task-deadline-remaining" class="text-muted-foreground whitespace-nowrap tabular-nums" data-task-remaining="${rem}">${trailing}</span>`
-    : `<span class="text-muted-foreground whitespace-nowrap tabular-nums shrink-0">${trailing}</span>`;
-  return (
-    `<div data-testid="background-task-row" data-task-id="${id}" data-task-kind="${escapeHtml(task.kind || "command")}" role="button" tabindex="0" class="${ROW_CLASS} agy-hover-row">` +
-    `<span class="shrink-0 opacity-70">${SVG_TERMINAL}</span>` +
-    `<span class="agy-hover-label truncate flex-1 min-w-0 font-mono text-compact">${title}</span>` +
-    deadlineHtml +
-    cancelBtn +
-    "</div>"
-  );
+  return renderBridgeBackgroundTaskRow(task);
 }
 
 export function renderGoalRowHtml(goal) {
-  const id = escapeHtml(goal.id || "goal");
-  const title = escapeHtml(goal.text || goal.goal || goal.title || goal.name || goal.summary || id);
-  const done = goal.done === true || goal.completed === true || goal.status === "done" || goal.status === "completed" || goal.status === "cancelled" || goal.active === false;
-  const active = !done;
-  return (
-    `<button type="button" data-testid="accumulated-item-all_goals" data-goal-id="${id}" data-goal-active="${active ? "true" : "false"}" title="${title}" class="${ROW_CLASS}">` +
-    (active ? SVG_GOAL_RING : `<span class="shrink-0 opacity-70 inline-flex items-center">${SVG_CHECK_SM}</span>`) +
-    `<span class="agy-hover-label truncate flex-1 min-w-0">${title}</span>` +
-    "</button>"
-  );
+  return renderBridgeGoalRow(goal);
 }
 
 export function renderArtifactRowHtml(art) {
-  const id = escapeHtml(art.id || art.name || art.uri || art.path || "artifact");
-  const title = escapeHtml(art.title || art.name || art.displayName || id);
-  const uri = escapeHtml(art.path || art.uri || "");
-  return (
-    `<button type="button" data-testid="artifact-row" data-artifact-id="${id}" data-artifact-uri="${uri}" data-artifact-title="${title}" title="${title}" class="${ROW_CLASS}">` +
-    SVG_DESCRIPTION +
-    `<span class="agy-hover-label truncate flex-1 min-w-0">${title}</span>` +
-    "</button>"
-  );
+  return renderBridgeArtifactRow(art);
 }
 
 export function isSafeArtifactPath(p) {
