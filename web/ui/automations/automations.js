@@ -678,6 +678,13 @@ function renderRunStatus(outcome) {
 
 function renderOfflineConnectBanner() {
   if (!state.oauthConsentRequired) return "";
+  if (typeof window !== "undefined" && window.CSGAstroSurfaces && typeof window.CSGAstroSurfaces.renderAutomationsConnectBanner === "function") {
+    return window.CSGAstroSurfaces.renderAutomationsConnectBanner({
+      oauthConsentRequired: state.oauthConsentRequired,
+      pendingOptionNames: state.pendingOptionNames,
+      isAuthorizingCredentials: state.isAuthorizingCredentials
+    });
+  }
   const names = Array.isArray(state.pendingOptionNames) ? state.pendingOptionNames.filter(Boolean) : [];
   const msg = names.length > 0
     ? `Connect an account for ${names.join(", ")} so the agent can run automations while you're offline.`
@@ -698,6 +705,11 @@ function renderOfflineConnectBanner() {
 
 function renderRemoteChatCard() {
   if (!state.showRemoteChatCard) return "";
+  if (typeof window !== "undefined" && window.CSGAstroSurfaces && typeof window.CSGAstroSurfaces.renderAutomationsSetupChatCard === "function") {
+    return window.CSGAstroSurfaces.renderAutomationsSetupChatCard({
+      showRemoteChatCard: state.showRemoteChatCard
+    });
+  }
   return `
     <div class="agy-pad-x">
       <section class="agy-remote-chat-card" data-testid="remote-automation-chat-card" aria-label="Set up remote automation in chat">

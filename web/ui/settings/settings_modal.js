@@ -31,6 +31,7 @@ import {
   resolvePreset,
   resolveThemeTokens,
 } from "./theme_presets.js";
+import "../extracted/astro_surface_bridge.js";
 
 const BG_PREVIEW_STYLES = Object.freeze({
   none: "linear-gradient(135deg, rgba(128,128,140,0.14) 0%, rgba(128,128,140,0.05) 100%)",

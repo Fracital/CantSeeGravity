@@ -201,6 +201,10 @@ wasm:
 		done; \
 	fi
 	node scripts/stage_ui_modules.mjs dist/web
+	mkdir -p dist/web/ui/components
+	for f in overview_aux_panel.mjs plugins_automations.mjs settings_dialog.mjs menus_dropdowns.mjs usage_dialogs.mjs; do \
+		if [ -f "web/astro/src/components/$$f" ]; then cp "web/astro/src/components/$$f" "dist/web/ui/components/$$f"; fi; \
+	done
 	node scripts/sanitize_shipped_css.mjs dist/web
 	node scripts/emit_spa_routes.mjs dist/web
 	if [ -f web/astro/ssr_server.mjs ] && [ -f web/astro/src/lib/ssr_state.mjs ]; then \
