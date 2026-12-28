@@ -10423,7 +10423,7 @@ static size_t render_thread_snapshot_json(
 	size_t steps_len = extract_latest_update_steps_json(sc->snap_tail, strlen(sc->snap_tail), sc->steps_buf, sizeof(sc->steps_buf));
 	if (steps_len >= 2u && pos + steps_len + 32u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"steps\":%.*s", (int)steps_len, sc->steps_buf));
-	} else {
+	} else if (pos + 16u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"steps\":[]"));
 	}
 

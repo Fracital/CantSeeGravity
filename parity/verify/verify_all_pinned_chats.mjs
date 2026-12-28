@@ -85,6 +85,19 @@ async function main() {
       { detached: true, stdio: "ignore" }
     );
 
+    const cleanup = () => {
+      if (proc && proc.pid) {
+        try {
+          process.kill(-proc.pid, "SIGKILL");
+        } catch {}
+      }
+      try {
+        fs.rmSync(profileDir, { recursive: true, force: true });
+      } catch {}
+    };
+    process.on("SIGTERM", () => { cleanup(); process.exit(143); });
+    process.on("SIGINT", () => { cleanup(); process.exit(130); });
+
     const targets = await waitForCdp(port);
     const page = targets.find((t) => t.type === "page") || targets[0];
     const ws = new WebSocket(page.webSocketDebuggerUrl);
@@ -105,16 +118,21 @@ async function main() {
       }
       if (msg.id && pending.has(msg.id)) {
         const p = pending.get(msg.id);
+        clearTimeout(p.timer);
         pending.delete(msg.id);
         if (msg.error) p.reject(msg.error);
         else p.resolve(msg.result);
       }
     };
 
-    const send = (method, params = {}) =>
+    const send = (method, params = {}, timeoutMs = 15000) =>
       new Promise((resolve, reject) => {
         const id = ++seq;
-        pending.set(id, { resolve, reject });
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          reject(new Error(`CDP timeout after ${timeoutMs}ms: ${method}`));
+        }, timeoutMs);
+        pending.set(id, { resolve, reject, timer });
         ws.send(JSON.stringify({ id, method, params }));
       });
 
@@ -208,6 +226,7 @@ async function main() {
 
       const entry = { ...tab, latencyMs, ...probe };
       results.push(entry);
+      console.error(`[tab ${tab.idx}] ${tab.title} (${latencyMs}ms) kids=${probe.childCount} maxW=${probe.maxConsecutiveWorked} timer=${probe.hasWaitingTimer} tracker=${probe.hasProjectTracker} brokenImg=${probe.brokenImgs} compB=${probe.compBottom}/${probe.vp?.[1]}`);
 
       if (probe.compBottom !== null && probe.compBottom > probe.vp[1] + 2) {
         failures.push(`${tab.title}:composer_clipped:${probe.compBottom}>${probe.vp[1]}`);
