@@ -29,6 +29,10 @@
  *   GET  /api/browser/frame            -> 200 JSON latest screencast/CDP frame metadata for session
  *   GET  /api/mcp/holywisp/tools       -> 200 JSON list of live holyWisp MCP tools
  *   POST /api/mcp/holywisp/call        -> 200 JSON live MCP tool result
+ *   GET  /api/js2wasm/status           -> 200 JSON js2wasm LRU chat host status
+ *   POST /api/js2wasm/switch           -> 200 JSON switch active js2wasm chat slot
+ *   POST /api/js2wasm/dispatch         -> 200 JSON dispatch DOM event to active js2wasm chat
+ *   POST /api/js2wasm/evict            -> 200 JSON evict idle js2wasm chat slots
  *   POST /exa.language_server_pb.LanguageServerService/<Method> -> ConnectRPC protobuf3
  */
 
@@ -40,6 +44,9 @@
 #include "providers/csg_cred_store.h"
 #include "providers/csg_provider.h"
 #include "providers/csg_request_builder.h"
+#ifdef CSG_HAVE_JS2WASM_CHAT_HOST
+#include "web/csg_js2wasm_chat_host.h"
+#endif
 
 #include <arpa/inet.h>
 #include <ctype.h>
@@ -9687,6 +9694,22 @@ static csg_orch_rpc_ctx_t g_main_rpc_ctx;
 static csg_orch_client_t  g_main_orch_cli;
 static csg_orch_server_t  g_main_orch_srv;
 
+#ifdef CSG_HAVE_JS2WASM_CHAT_HOST
+static csg_j2w_host_t g_j2w_host;
+static bool           g_j2w_host_ready = false;
+
+static void j2w_host_ensure_init(void) {
+	if (!g_j2w_host_ready) {
+		csg_j2w_host_init(&g_j2w_host,
+		                  CSG_J2W_HOST_DEFAULT_MAX_WARM,
+		                  CSG_J2W_HOST_DEFAULT_MAX_BYTES,
+		                  NULL,
+		                  NULL);
+		g_j2w_host_ready = true;
+	}
+}
+#endif
+
 static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char *raw_path, const char *query_str) {
 	if (strcmp(method, "GET") != 0) return false;
 
@@ -12508,6 +12531,109 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			const char *cached = NULL;
 			get_cached_overview_json(cid, &cached);
 			send_json(cfd, 200, "OK", cached);
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/js2wasm/status") == 0) {
+#ifdef CSG_HAVE_JS2WASM_CHAT_HOST
+			j2w_host_ensure_init();
+#ifdef CSG_HAVE_JS2WASM_RUNNER
+			const bool has_runner = true;
+#else
+			const bool has_runner = false;
+#endif
+			snprintf(out_buf, sizeof(out_buf),
+			         "{\"ok\":true,\"enabled\":true,\"warm_count\":%u,"
+			         "\"active_bytes\":%llu,\"max_warm\":%u,\"runner\":%s}",
+			         (unsigned)csg_j2w_host_warm_count(&g_j2w_host),
+			         (unsigned long long)csg_j2w_host_active_bytes(&g_j2w_host),
+			         (unsigned)g_j2w_host.max_warm,
+			         has_runner ? "true" : "false");
+			send_json(cfd, 200, "OK", out_buf);
+#else
+			send_json(cfd, 200, "OK",
+			          "{\"ok\":true,\"enabled\":false,\"warm_count\":0,"
+			          "\"active_bytes\":0,\"max_warm\":0,\"runner\":false}");
+#endif
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/js2wasm/switch") == 0) {
+#ifdef CSG_HAVE_JS2WASM_CHAT_HOST
+			char cid[CSG_J2W_CONV_ID_MAX] = "";
+			static char j2w_script[65536];
+			j2w_script[0] = '\0';
+			extract_json_str(body, "id", cid, sizeof(cid));
+			bool has_script = extract_json_str(body, "script", j2w_script, sizeof(j2w_script));
+			if (!is_safe_conv_id(cid)) {
+				send_json(cfd, 400, "Bad Request",
+				          "{\"ok\":false,\"error\":\"invalid_conversation_id\"}");
+			} else {
+				j2w_host_ensure_init();
+				bool ok = csg_j2w_host_switch_chat(&g_j2w_host, cid, has_script ? j2w_script : NULL);
+				if (!ok) {
+					send_json(cfd, 422, "Unprocessable Entity",
+					          "{\"ok\":false,\"enabled\":true,\"error\":\"switch_failed\"}");
+				} else {
+					char ecid[CSG_J2W_CONV_ID_MAX * 2u];
+					json_escape_into(cid, ecid, sizeof(ecid));
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"enabled\":true,\"active_id\":\"%s\","
+					         "\"warm_count\":%u,\"active_bytes\":%llu,\"max_warm\":%u}",
+					         ecid,
+					         (unsigned)csg_j2w_host_warm_count(&g_j2w_host),
+					         (unsigned long long)csg_j2w_host_active_bytes(&g_j2w_host),
+					         (unsigned)g_j2w_host.max_warm);
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			}
+#else
+			send_json(cfd, 501, "Not Implemented",
+			          "{\"ok\":false,\"enabled\":false,\"error\":\"js2wasm_chat_host_disabled\"}");
+#endif
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/js2wasm/dispatch") == 0) {
+#ifdef CSG_HAVE_JS2WASM_CHAT_HOST
+			int node_id_i = -1;
+			int event_mask_i = 0;
+			bool has_node = extract_json_int(body, "node_id", &node_id_i);
+			bool has_mask = extract_json_int(body, "event_mask", &event_mask_i);
+			if (!has_node || !has_mask || node_id_i < 0 || node_id_i > 65535 ||
+			    event_mask_i <= 0 || event_mask_i > 255) {
+				send_json(cfd, 400, "Bad Request",
+				          "{\"ok\":false,\"error\":\"invalid_dispatch_args\"}");
+			} else {
+				static char j2w_payload[4096];
+				j2w_payload[0] = '\0';
+				bool has_payload = extract_json_str(body, "payload", j2w_payload, sizeof(j2w_payload));
+				j2w_host_ensure_init();
+				bool dispatched = csg_j2w_host_dispatch(
+					&g_j2w_host,
+					(uint16_t)node_id_i,
+					(uint8_t)event_mask_i,
+					has_payload ? j2w_payload : NULL,
+					has_payload ? strlen(j2w_payload) : 0u
+				);
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"enabled\":true,\"dispatched\":%s,"
+				         "\"node_id\":%u,\"event_mask\":%u}",
+				         dispatched ? "true" : "false",
+				         (unsigned)node_id_i,
+				         (unsigned)event_mask_i);
+				send_json(cfd, 200, "OK", out_buf);
+			}
+#else
+			send_json(cfd, 501, "Not Implemented",
+			          "{\"ok\":false,\"enabled\":false,\"error\":\"js2wasm_chat_host_disabled\"}");
+#endif
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/js2wasm/evict") == 0) {
+#ifdef CSG_HAVE_JS2WASM_CHAT_HOST
+			j2w_host_ensure_init();
+			uint32_t evicted = csg_j2w_host_evict_idle(&g_j2w_host);
+			snprintf(out_buf, sizeof(out_buf),
+			         "{\"ok\":true,\"enabled\":true,\"evicted\":%u,"
+			         "\"warm_count\":%u,\"active_bytes\":%llu}",
+			         (unsigned)evicted,
+			         (unsigned)csg_j2w_host_warm_count(&g_j2w_host),
+			         (unsigned long long)csg_j2w_host_active_bytes(&g_j2w_host));
+			send_json(cfd, 200, "OK", out_buf);
+#else
+			send_json(cfd, 501, "Not Implemented",
+			          "{\"ok\":false,\"enabled\":false,\"error\":\"js2wasm_chat_host_disabled\"}");
+#endif
 		} else if (strcmp(method, "GET") == 0 && strncmp(raw_path, "/api/conversations/", 19u) == 0 &&
 		           strlen(raw_path) > 29u && strcmp(raw_path + strlen(raw_path) - 10u, "/nav-turns") == 0) {
 			size_t cid_len = strlen(raw_path) - 19u - 10u;
@@ -13686,6 +13812,9 @@ int main(int argc, char **argv) {
 	load_conv_overrides();
 	load_plugin_states();
 	load_automations();
+#ifdef CSG_HAVE_JS2WASM_CHAT_HOST
+	j2w_host_ensure_init();
+#endif
 	usage_swr_start();
 	swr_snap_start();
 
@@ -13720,6 +13849,12 @@ int main(int argc, char **argv) {
 	}
 	swr_snap_shutdown();
 	usage_swr_shutdown();
+#ifdef CSG_HAVE_JS2WASM_CHAT_HOST
+	if (g_j2w_host_ready) {
+		csg_j2w_host_shutdown(&g_j2w_host);
+		g_j2w_host_ready = false;
+	}
+#endif
 
 	close(lfd);
 	csg_mcp_client_disconnect(&g_main_mcp);

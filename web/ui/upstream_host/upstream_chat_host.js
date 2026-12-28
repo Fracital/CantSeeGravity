@@ -12,6 +12,9 @@
 
 const DEFAULT_CONFIG = Object.freeze({
   rpcBase: "/api/connectrpc",
+  js2wasmBase: "/api/js2wasm",
+  js2wasmEnabled: true,
+  js2wasmScript: "",
   bundleUrl: "/parity/reverse/bundles/main.js",
   prismUrl: "/parity/reverse/bundles/prism_bundle.js",
   stylesheets: Object.freeze([
@@ -42,6 +45,35 @@ function normalizeRpcBase(rawBase) {
   const s = String(rawBase || DEFAULT_CONFIG.rpcBase).trim();
   if (!s || s === "/") return "";
   return s.endsWith("/") ? s.slice(0, -1) : s;
+}
+
+function normalizeJs2WasmBase(rawBase) {
+  const s = String(rawBase || DEFAULT_CONFIG.js2wasmBase).trim();
+  if (!s) return DEFAULT_CONFIG.js2wasmBase;
+  return s.endsWith("/") ? s.slice(0, -1) : s;
+}
+
+function buildSameOriginJs2WasmUrl(rawBase, endpoint) {
+  const base = normalizeJs2WasmBase(rawBase);
+  const path = `${base}/${String(endpoint || "").replace(/^\/+/, "")}`;
+  if (typeof window !== "undefined" && window.location && window.location.origin) {
+    try {
+      const u = new URL(path, window.location.origin);
+      if (u.origin !== window.location.origin) return null;
+      return u.pathname + u.search;
+    } catch {
+      return null;
+    }
+  }
+  return path.startsWith("/") ? path : null;
+}
+
+async function parseJsonSafe(res) {
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
 }
 
 function resolveHostTheme(requested) {
@@ -434,7 +466,154 @@ export function createUpstreamChatHost(containerEl, baseOptions = {}) {
 
   let activeSession = null;
   let destroyed = false;
+  let js2wasmAvailable = null;
+  let js2wasmStatusPromise = null;
   const lifecycleListeners = new Set();
+
+  const resolvedJs2WasmBase = normalizeJs2WasmBase(
+    baseOptions && baseOptions.js2wasmBase
+  );
+  const resolvedJs2WasmEnabled =
+    baseOptions && baseOptions.js2wasmEnabled !== undefined
+      ? Boolean(baseOptions.js2wasmEnabled)
+      : DEFAULT_CONFIG.js2wasmEnabled;
+
+  function makeJs2WasmFallback(status, extra) {
+    return {
+      ok: false,
+      enabled: false,
+      fallback: true,
+      status: Number(status || 0),
+      ...(extra || {}),
+    };
+  }
+
+  async function requestJs2Wasm(method, endpoint, body, fetchOpts) {
+    if (typeof fetch !== "function") {
+      js2wasmAvailable = false;
+      return makeJs2WasmFallback(0);
+    }
+    const url = buildSameOriginJs2WasmUrl(resolvedJs2WasmBase, endpoint);
+    if (!url) {
+      js2wasmAvailable = false;
+      return makeJs2WasmFallback(0);
+    }
+
+    const headers = {
+      "X-CSG-CSRF": "1",
+    };
+    const init = {
+      method,
+      credentials: "include",
+      headers,
+    };
+    if (fetchOpts && fetchOpts.keepalive) {
+      init.keepalive = true;
+    }
+    if (method !== "GET" && body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(body);
+    }
+
+    try {
+      const res = await fetch(url, init);
+      const data = await parseJsonSafe(res);
+      if (res.status === 404 || !res.ok) {
+        if (res.status === 404 || (data && data.enabled === false)) {
+          js2wasmAvailable = false;
+        }
+        return makeJs2WasmFallback(res.status, data && typeof data === "object" ? data : null);
+      }
+      if (!data || typeof data !== "object") {
+        return {
+          ok: true,
+          enabled: true,
+          fallback: false,
+          status: res.status,
+        };
+      }
+      if (data.enabled === false) {
+        js2wasmAvailable = false;
+        return makeJs2WasmFallback(res.status, data);
+      }
+      js2wasmAvailable = true;
+      return {
+        ...data,
+        ok: data.ok !== false,
+        enabled: data.enabled !== false,
+        fallback: false,
+        status: res.status,
+      };
+    } catch {
+      js2wasmAvailable = false;
+      return makeJs2WasmFallback(0);
+    }
+  }
+
+  async function getJs2WasmStatus() {
+    const res = await requestJs2Wasm("GET", "status");
+    return {
+      ok: Boolean(res.ok),
+      enabled: Boolean(res.enabled),
+      fallback: Boolean(res.fallback),
+      status: Number(res.status || 0),
+      warm_count: Number(res.warm_count || 0),
+      active_bytes: Number(res.active_bytes || 0),
+      max_warm: Number(res.max_warm || 0),
+      runner: Boolean(res.runner),
+    };
+  }
+
+  async function switchJs2WasmChat(convId, script) {
+    if (js2wasmAvailable === false) {
+      return makeJs2WasmFallback(0);
+    }
+    const payload = { id: String(convId || "") };
+    if (typeof script === "string" && script.length > 0) {
+      payload.script = script;
+    }
+    return requestJs2Wasm("POST", "switch", payload);
+  }
+
+  async function dispatchJs2WasmEvent(nodeId, eventMask, payload) {
+    if (js2wasmAvailable === false) {
+      return makeJs2WasmFallback(0);
+    }
+    return requestJs2Wasm("POST", "dispatch", {
+      node_id: Number(nodeId) || 0,
+      event_mask: Number(eventMask) || 0,
+      payload: payload == null ? "" : String(payload),
+    });
+  }
+
+  async function evictJs2WasmIdle(opts) {
+    if (js2wasmAvailable === false) {
+      return makeJs2WasmFallback(0);
+    }
+    return requestJs2Wasm("POST", "evict", {}, opts);
+  }
+
+  function syncJs2WasmOnMount(convId, script, enabled) {
+    if (!enabled || !convId || js2wasmAvailable === false) return;
+    if (js2wasmAvailable === true) {
+      void switchJs2WasmChat(convId, script).catch(() => {});
+      return;
+    }
+    if (!js2wasmStatusPromise) {
+      js2wasmStatusPromise = getJs2WasmStatus()
+        .catch(() => makeJs2WasmFallback(0))
+        .finally(() => {
+          js2wasmStatusPromise = null;
+        });
+    }
+    void js2wasmStatusPromise
+      .then((st) => {
+        if (destroyed || !st || !st.enabled) return;
+        if (!activeSession || activeSession.conversationId !== convId) return;
+        return switchJs2WasmChat(convId, script);
+      })
+      .catch(() => {});
+  }
 
   function invokeHook(fn, detail) {
     if (typeof fn !== "function") return;
@@ -582,6 +761,13 @@ export function createUpstreamChatHost(containerEl, baseOptions = {}) {
     const state = getState();
     invokeHook(opts.onMount, state);
     emitLifecycle("mount", state);
+
+    syncJs2WasmOnMount(
+      opts.conversationId,
+      opts.js2wasmScript,
+      Boolean(opts.js2wasmEnabled)
+    );
+
     return state;
   }
 
@@ -602,6 +788,9 @@ export function createUpstreamChatHost(containerEl, baseOptions = {}) {
     unmount("destroy");
     destroyed = true;
     lifecycleListeners.clear();
+    if (resolvedJs2WasmEnabled && js2wasmAvailable !== false) {
+      void evictJs2WasmIdle({ keepalive: true }).catch(() => {});
+    }
     return true;
   }
 
@@ -634,6 +823,10 @@ export function createUpstreamChatHost(containerEl, baseOptions = {}) {
     onLifecycle,
     destroy,
     getState,
+    getJs2WasmStatus,
+    switchJs2WasmChat,
+    dispatchJs2WasmEvent,
+    evictJs2WasmIdle,
   });
 }
 
@@ -645,6 +838,8 @@ function bootFromLocation() {
   const params = new URLSearchParams(window.location.search);
   const initialOptions = {
     rpcBase: params.get("rpcBase") || DEFAULT_CONFIG.rpcBase,
+    js2wasmBase: params.get("js2wasmBase") || DEFAULT_CONFIG.js2wasmBase,
+    js2wasmEnabled: params.get("js2wasm") !== "0",
     bundleUrl: params.get("bundleUrl") || DEFAULT_CONFIG.bundleUrl,
     prismUrl: params.get("prismUrl") || DEFAULT_CONFIG.prismUrl,
     hostTheme: params.get("hostTheme") || undefined,
