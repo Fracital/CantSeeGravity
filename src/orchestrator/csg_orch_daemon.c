@@ -705,6 +705,174 @@ static int64_t parse_iso8601_utc_ms(const char *iso) {
 	return secs * 1000;
 }
 
+static bool extract_bounded_json_str(
+	const char *start,
+	const char *end,
+	const char *key,
+	char *out,
+	size_t cap
+) {
+	if (!start || !end || end <= start || !key || !out || cap == 0u) return false;
+	out[0] = '\0';
+	char needle[64];
+	int nlen = snprintf(needle, sizeof(needle), "\"%s\"", key);
+	if (nlen <= 0) return false;
+	const char *p = start;
+	while (p + (size_t)nlen < end) {
+		const char *hit = strstr(p, needle);
+		if (!hit || hit >= end) return false;
+		const char *q = hit + (size_t)nlen;
+		while (q < end && (*q == ' ' || *q == '\t')) q++;
+		if (q >= end || *q != ':') {
+			p = hit + (size_t)nlen;
+			continue;
+		}
+		q++;
+		while (q < end && (*q == ' ' || *q == '\t')) q++;
+		if (q >= end || *q != '"') {
+			p = hit + (size_t)nlen;
+			continue;
+		}
+		q++;
+		size_t w = 0u;
+		while (q < end && *q != '"') {
+			char c = *q++;
+			if (c == '\\' && q < end) {
+				char esc = *q++;
+				if (esc == 'n') c = '\n';
+				else if (esc == 'r') c = '\r';
+				else if (esc == 't') c = '\t';
+				else c = esc;
+			}
+			if (w + 1u < cap) out[w++] = c;
+		}
+		out[w] = '\0';
+		return (q < end && *q == '"');
+	}
+	return false;
+}
+
+static bool extract_bounded_json_int(
+	const char *start,
+	const char *end,
+	const char *key,
+	int *out_val
+) {
+	if (!start || !end || end <= start || !key || !out_val) return false;
+	char needle[64];
+	int nlen = snprintf(needle, sizeof(needle), "\"%s\"", key);
+	if (nlen <= 0) return false;
+	const char *p = start;
+	while (p + (size_t)nlen < end) {
+		const char *hit = strstr(p, needle);
+		if (!hit || hit >= end) return false;
+		const char *q = hit + (size_t)nlen;
+		while (q < end && (*q == ' ' || *q == '\t')) q++;
+		if (q >= end || *q != ':') {
+			p = hit + (size_t)nlen;
+			continue;
+		}
+		q++;
+		while (q < end && (*q == ' ' || *q == '\t' || *q == '"')) q++;
+		if (q >= end) return false;
+		if (*q == '-' || (*q >= '0' && *q <= '9')) {
+			char nbuf[32];
+			size_t w = 0u;
+			while (q < end && (*q == '-' || (*q >= '0' && *q <= '9')) && w + 1u < sizeof(nbuf)) {
+				nbuf[w++] = *q++;
+			}
+			nbuf[w] = '\0';
+			*out_val = atoi(nbuf);
+			return true;
+		}
+		p = hit + (size_t)nlen;
+	}
+	return false;
+}
+
+static bool extract_bounded_json_bool(
+	const char *start,
+	const char *end,
+	const char *key,
+	bool *out_val
+) {
+	if (!start || !end || end <= start || !key || !out_val) return false;
+	char needle[64];
+	int nlen = snprintf(needle, sizeof(needle), "\"%s\"", key);
+	if (nlen <= 0) return false;
+	const char *p = start;
+	while (p + (size_t)nlen < end) {
+		const char *hit = strstr(p, needle);
+		if (!hit || hit >= end) return false;
+		const char *q = hit + (size_t)nlen;
+		while (q < end && (*q == ' ' || *q == '\t')) q++;
+		if (q >= end || *q != ':') {
+			p = hit + (size_t)nlen;
+			continue;
+		}
+		q++;
+		while (q < end && (*q == ' ' || *q == '\t' || *q == '"')) q++;
+		if (q + 4 <= end && strncmp(q, "true", 4u) == 0) {
+			*out_val = true;
+			return true;
+		}
+		if (q + 5 <= end && strncmp(q, "false", 5u) == 0) {
+			*out_val = false;
+			return true;
+		}
+		p = hit + (size_t)nlen;
+	}
+	return false;
+}
+
+static void clean_single_line_label(char *s, size_t max_len) {
+	if (!s) return;
+	/* Unquote surrounding JSON-stringified quotes if present */
+	size_t len = strlen(s);
+	if (len >= 2u && s[0] == '"' && s[len - 1u] == '"') {
+		size_t w = 0u;
+		for (size_t i = 1u; i + 1u < len; i++) {
+			if (s[i] == '\\' && i + 2u < len) {
+				char nxt = s[i + 1u];
+				if (nxt == '"' || nxt == '\\' || nxt == '/') {
+					s[w++] = nxt;
+					i++;
+					continue;
+				}
+				if (nxt == 'n' || nxt == 'r' || nxt == 't') {
+					s[w++] = ' ';
+					i++;
+					continue;
+				}
+			}
+			s[w++] = s[i];
+		}
+		s[w] = '\0';
+	} else {
+		if (len > 0u && s[len - 1u] == '"') s[--len] = '\0';
+		if (len > 0u && s[0] == '"') memmove(s, s + 1u, len);
+	}
+	/* Collapse whitespace and trim */
+	size_t r = 0u, w = 0u;
+	bool prev_sp = true;
+	while (s[r] != '\0') {
+		unsigned char c = (unsigned char)s[r++];
+		if (c == '\n' || c == '\r' || c == '\t' || c == ' ') {
+			if (!prev_sp && w < max_len) {
+				s[w++] = ' ';
+				prev_sp = true;
+			}
+		} else if (c >= 0x20u && c != 0x7fu) {
+			if (w < max_len) {
+				s[w++] = (char)c;
+				prev_sp = false;
+			}
+		}
+	}
+	while (w > 0u && s[w - 1u] == ' ') w--;
+	s[w] = '\0';
+}
+
 static bool extract_clean_focus_basename(const char *line, char *out, size_t cap) {
 	if (!line || !out || cap == 0u) return false;
 	out[0] = '\0';
@@ -763,21 +931,151 @@ static bool extract_clean_focus_basename(const char *line, char *out, size_t cap
 	return true;
 }
 
-static void derive_step_focus_from_line(const char *line, char *out, size_t cap) {
-	if (!line || !out || cap == 0u) return;
+static bool derive_step_focus_from_line(const char *line, char *out, size_t cap) {
+	if (!line || !out || cap == 0u) return false;
 	out[0] = '\0';
+	const char *tc = strstr(line, "\"tool_calls\"");
+	if (tc) {
+		const char *lb = strchr(tc, '[');
+		if (lb) {
+			/* Find the last non-update_focus tool call object in tool_calls */
+			int depth = 0;
+			bool in_str = false;
+			const char *p = lb;
+			const char *arr_end = NULL;
+			for (; *p; p++) {
+				if (*p == '"') {
+					size_t bs = 0u;
+					for (const char *b = p; b > lb && b[-1] == '\\'; b--) bs++;
+					if ((bs & 1u) == 0u) in_str = !in_str;
+				} else if (!in_str) {
+					if (*p == '[') depth++;
+					else if (*p == ']') {
+						depth--;
+						if (depth == 0) {
+							arr_end = p;
+							break;
+						}
+					}
+				}
+			}
+			if (!arr_end) arr_end = lb + strlen(lb);
+			const char *last_obj_s = NULL;
+			const char *last_obj_e = NULL;
+			char last_tname[64] = "";
+			const char *scan = lb + 1;
+			while (scan < arr_end) {
+				while (scan < arr_end && *scan != '{') scan++;
+				if (scan >= arr_end) break;
+				const char *os = scan;
+				int od = 0;
+				bool ois = false;
+				const char *oe = os;
+				for (; oe < arr_end; oe++) {
+					if (*oe == '"') {
+						size_t bs = 0u;
+						for (const char *b = oe; b > os && b[-1] == '\\'; b--) bs++;
+						if ((bs & 1u) == 0u) ois = !ois;
+					} else if (!ois) {
+						if (*oe == '{') od++;
+						else if (*oe == '}') {
+							od--;
+							if (od == 0) {
+								oe++;
+								break;
+							}
+						}
+					}
+				}
+				if (od != 0) break;
+				char tn[64] = "";
+				if (extract_bounded_json_str(os, oe, "name", tn, sizeof(tn))) {
+					clean_single_line_label(tn, sizeof(tn) - 1u);
+					if (tn[0] != '\0' && strcmp(tn, "update_focus") != 0) {
+						last_obj_s = os;
+						last_obj_e = oe;
+						snprintf(last_tname, sizeof(last_tname), "%s", tn);
+					}
+				}
+				scan = oe;
+			}
+			if (last_obj_s && last_obj_e && last_tname[0] != '\0') {
+				char detail[144] = "";
+				if (!extract_bounded_json_str(last_obj_s, last_obj_e, "toolSummary", detail, sizeof(detail)) || detail[0] == '\0') {
+					if (!extract_bounded_json_str(last_obj_s, last_obj_e, "Description", detail, sizeof(detail)) || detail[0] == '\0') {
+						if (strcmp(last_tname, "run_command") == 0) {
+							extract_bounded_json_str(last_obj_s, last_obj_e, "CommandLine", detail, sizeof(detail));
+						}
+					}
+				}
+				if (detail[0] != '\0') {
+					clean_single_line_label(detail, 88u);
+					if (detail[0] != '\0') {
+						if (strncasecmp(detail, "Running ", 8u) == 0) {
+							snprintf(out, cap, "%.128s", detail);
+						} else {
+							snprintf(out, cap, "Running %.120s", detail);
+						}
+						return true;
+					}
+				}
+				if (strcmp(last_tname, "read_file") == 0) {
+					char pbuf[256] = "";
+					if (extract_bounded_json_str(last_obj_s, last_obj_e, "Path", pbuf, sizeof(pbuf))) {
+						clean_single_line_label(pbuf, sizeof(pbuf) - 1u);
+						const char *base = strrchr(pbuf, '/');
+						base = base ? (base + 1) : pbuf;
+						if (base[0] != '\0') {
+							snprintf(out, cap, "Reading %.120s", base);
+							return false;
+						}
+					}
+					snprintf(out, cap, "Reading file");
+					return false;
+				}
+				if (strcmp(last_tname, "edit_file") == 0 || strcmp(last_tname, "write_file") == 0) {
+					char pbuf[256] = "";
+					if (extract_bounded_json_str(last_obj_s, last_obj_e, "Path", pbuf, sizeof(pbuf))) {
+						clean_single_line_label(pbuf, sizeof(pbuf) - 1u);
+						const char *base = strrchr(pbuf, '/');
+						base = base ? (base + 1) : pbuf;
+						if (base[0] != '\0') {
+							snprintf(out, cap, "Editing %.120s", base);
+							return false;
+						}
+					}
+					snprintf(out, cap, "Editing file");
+					return false;
+				}
+				if (strcmp(last_tname, "run_command") == 0) {
+					snprintf(out, cap, "Running command");
+					return false;
+				}
+				if (strcmp(last_tname, "search_web") == 0) {
+					snprintf(out, cap, "Searching web");
+					return false;
+				}
+				if (strcmp(last_tname, "post_message") == 0 ||
+				    strcmp(last_tname, "read_board") == 0 ||
+				    strcmp(last_tname, "swarm") == 0) {
+					snprintf(out, cap, "Coordinating swarm");
+					return false;
+				}
+			}
+		}
+	}
 	if (strstr(line, "\"read_file\"") != NULL) {
 		char base[128] = "";
 		if (extract_clean_focus_basename(line, base, sizeof(base))) {
 			snprintf(out, cap, "Reading %.120s", base);
-			return;
+			return false;
 		}
 		snprintf(out, cap, "Reading file");
 	} else if (strstr(line, "\"edit_file\"") != NULL || strstr(line, "\"write_file\"") != NULL) {
 		char base[128] = "";
 		if (extract_clean_focus_basename(line, base, sizeof(base))) {
 			snprintf(out, cap, "Editing %.120s", base);
-			return;
+			return false;
 		}
 		snprintf(out, cap, "Editing file");
 	} else if (strstr(line, "\"run_command\"") != NULL) {
@@ -791,6 +1089,7 @@ static void derive_step_focus_from_line(const char *line, char *out, size_t cap)
 	} else if (strstr(line, "\"thinking\":") != NULL) {
 		snprintf(out, cap, "Thinking");
 	}
+	return false;
 }
 
 static const char *get_brain_root_dir(void);
@@ -863,6 +1162,7 @@ static void inspect_transcript_live(
 	int64_t last_step_ms = 0;
 	int64_t compact_step_ms = 0;
 	int64_t active_step_ms = 0;
+	bool derived_is_specific_tool = false;
 	char derived_focus[160] = "";
 	int scanned = 0;
 
@@ -911,7 +1211,7 @@ static void inspect_transcript_live(
 				if (out_recent_active && age_sec >= 0 && age_sec <= 20 && turn_in_progress) {
 					*out_recent_active = true;
 				}
-				if (turn_in_progress && step_ms > 0 && age_sec >= 0 && age_sec <= 60 &&
+				if (turn_in_progress && step_ms > 0 && age_sec >= 0 && age_sec <= 1800 &&
 				    (has_tools || (strcmp(tstatus, "DONE") != 0 && tstatus[0] != '\0'))) {
 					active_step_ms = step_ms;
 				}
@@ -919,7 +1219,18 @@ static void inspect_transcript_live(
 			}
 
 			if (derived_focus[0] == '\0' && !found_user_turn && strcmp(ttype, "PLANNER_RESPONSE") == 0) {
-				derive_step_focus_from_line(line_buf, derived_focus, sizeof(derived_focus));
+				bool is_spec = derive_step_focus_from_line(line_buf, derived_focus, sizeof(derived_focus));
+				if (derived_focus[0] != '\0') {
+					derived_is_specific_tool = is_spec;
+					if (active_step_ms == 0 && turn_in_progress && step_ms > 0 && has_tools) {
+						active_step_ms = step_ms;
+					}
+					if (is_spec && turn_in_progress && !saw_compacting && !found_focus) {
+						if (out_focus && focus_cap > 0u) snprintf(out_focus, focus_cap, "%s", derived_focus);
+						if (out_status_msg && smsg_cap > 0u) snprintf(out_status_msg, smsg_cap, "%s", derived_focus);
+						found_focus = true;
+					}
+				}
 			}
 
 			if (!saw_compacting && !found_user_turn &&
@@ -975,7 +1286,7 @@ static void inspect_transcript_live(
 	if (out_step_started_ms) {
 		if (compact_step_ms > 0) {
 			*out_step_started_ms = compact_step_ms;
-		} else if (turn_in_progress && active_step_ms > 0 && derived_focus[0] != '\0') {
+		} else if (turn_in_progress && active_step_ms > 0 && (derived_focus[0] != '\0' || derived_is_specific_tool)) {
 			*out_step_started_ms = active_step_ms;
 		} else {
 			*out_step_started_ms = 0;
@@ -3763,6 +4074,180 @@ static void extract_tool_call_names_json(const char *line, char *out, size_t cap
 	}
 }
 
+static void humanize_artifact_filename(const char *path, char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	out[0] = '\0';
+	if (!path || path[0] == '\0') return;
+	const char *base = strrchr(path, '/');
+	base = base ? (base + 1) : path;
+	size_t len = strlen(base);
+	if (len > 3u && strcasecmp(base + len - 3u, ".md") == 0) {
+		len -= 3u;
+	}
+	if (len >= cap) len = cap - 1u;
+	bool cap_next = true;
+	size_t w = 0u;
+	for (size_t i = 0u; i < len && w + 1u < cap; i++) {
+		char c = base[i];
+		if (c == '-' || c == '_') {
+			out[w++] = ' ';
+			cap_next = true;
+		} else if (cap_next) {
+			out[w++] = (char)toupper((unsigned char)c);
+			cap_next = false;
+		} else {
+			out[w++] = c;
+		}
+	}
+	out[w] = '\0';
+}
+
+static void extract_turn_artifacts_json(
+	const char *line,
+	const char *conv_id,
+	char *out,
+	size_t cap
+) {
+	if (!out || cap < 3u) return;
+	out[0] = '[';
+	out[1] = ']';
+	out[2] = '\0';
+	if (!line) return;
+	const char *tc = strstr(line, "\"tool_calls\"");
+	if (!tc) return;
+	const char *lb = strchr(tc, '[');
+	if (!lb) return;
+	int depth = 0;
+	bool in_str = false;
+	const char *end = NULL;
+	for (const char *q = lb; *q; q++) {
+		if (*q == '"' && !is_json_quote_escaped(lb, q)) in_str = !in_str;
+		else if (!in_str) {
+			if (*q == '[') depth++;
+			else if (*q == ']') {
+				depth--;
+				if (depth == 0) {
+					end = q;
+					break;
+				}
+			}
+		}
+	}
+	if (!end) return;
+
+	char brain_prefix[320] = "";
+	if (conv_id && conv_id[0] != '\0') {
+		snprintf(brain_prefix, sizeof(brain_prefix), "%.220s/%.80s/", get_brain_root_dir(), conv_id);
+	}
+
+	size_t pos = 0u;
+	out[pos++] = '[';
+	out[pos] = '\0';
+	uint32_t count = 0u;
+	const char *p = lb + 1;
+	while (p < end && count < 8u && pos + 384u < cap) {
+		while (p < end && *p != '{') p++;
+		if (p >= end) break;
+		const char *obj_start = p;
+		int odepth = 0;
+		bool oin_str = false;
+		const char *obj_end = obj_start;
+		for (; obj_end < end; obj_end++) {
+			if (*obj_end == '"' && !is_json_quote_escaped(obj_start, obj_end)) oin_str = !oin_str;
+			else if (!oin_str) {
+				if (*obj_end == '{') odepth++;
+				else if (*obj_end == '}') {
+					odepth--;
+					if (odepth == 0) {
+						obj_end++;
+						break;
+					}
+				}
+			}
+		}
+		if (odepth != 0) break;
+
+		char tname[64] = "";
+		if (extract_bounded_json_str(obj_start, obj_end, "name", tname, sizeof(tname))) {
+			unquote_json_arg_str(tname);
+		}
+		if (strcmp(tname, "write_file") == 0 || strcmp(tname, "edit_file") == 0) {
+			const char *ak = strstr(obj_start, "\"args\"");
+			if (ak && ak < obj_end) {
+				char apath[512] = "";
+				if (!extract_bounded_json_str(ak, obj_end, "Path", apath, sizeof(apath)) || apath[0] == '\0') {
+					extract_bounded_json_str(ak, obj_end, "path", apath, sizeof(apath));
+				}
+				unquote_json_arg_str(apath);
+
+				char meta_buf[1024] = "";
+				bool has_meta = extract_bounded_json_str(ak, obj_end, "ArtifactMetadata", meta_buf, sizeof(meta_buf));
+				if (!has_meta) {
+					const char *mk = strstr(ak, "\"ArtifactMetadata\"");
+					if (mk && mk < obj_end) {
+						has_meta = true;
+						const char *ob = strchr(mk, '{');
+						if (ob && ob < obj_end) {
+							size_t mlen = (size_t)(obj_end - ob);
+							if (mlen >= sizeof(meta_buf)) mlen = sizeof(meta_buf) - 1u;
+							memcpy(meta_buf, ob, mlen);
+							meta_buf[mlen] = '\0';
+						}
+					}
+				}
+
+				bool is_brain_md = false;
+				if (apath[0] != '\0' && brain_prefix[0] != '\0' &&
+				    strncmp(apath, brain_prefix, strlen(brain_prefix)) == 0 &&
+				    strstr(apath, "/.system_generated/") == NULL) {
+					size_t plen = strlen(apath);
+					if (plen > 3u && strcasecmp(apath + plen - 3u, ".md") == 0) {
+						is_brain_md = true;
+					}
+				}
+
+				if ((has_meta || is_brain_md) && apath[0] != '\0') {
+					char summary[384] = "";
+					if (meta_buf[0] != '\0') {
+						extract_json_str(meta_buf, "Summary", summary, sizeof(summary));
+						unquote_json_arg_str(summary);
+					}
+					char title[128] = "";
+					humanize_artifact_filename(apath, title, sizeof(title));
+
+					char etitle[192], esum[512], epath[640];
+					json_escape_into(title, etitle, sizeof(etitle));
+					json_escape_into(summary, esum, sizeof(esum));
+					json_escape_into(apath, epath, sizeof(epath));
+
+					/* Deduplicate same path within a single turn */
+					char needle[660];
+					snprintf(needle, sizeof(needle), "\"path\":\"%s\"", epath);
+					if (strstr(out, needle) == NULL) {
+						char item[1536];
+						int ilen = snprintf(
+							item, sizeof(item),
+							"%s{\"title\":\"%s\",\"summary\":\"%s\",\"path\":\"%s\"}",
+							count ? "," : "", etitle, esum, epath
+						);
+						if (ilen > 0 && (size_t)ilen + 2u < cap - pos) {
+							memcpy(out + pos, item, (size_t)ilen);
+							pos += (size_t)ilen;
+							out[pos] = '\0';
+							count++;
+						}
+					}
+				}
+			}
+		}
+		p = obj_end;
+	}
+	if (pos + 2u <= cap) {
+		out[pos++] = ']';
+		out[pos] = '\0';
+	}
+}
+
 static void format_worked_for_duration(int total_sec, char *out, size_t cap) {
 	if (!out || cap == 0u) return;
 	if (total_sec < 1) total_sec = 1;
@@ -3878,6 +4363,7 @@ static void stream_conversation_sse(
 			char thinking[2048];
 			char tool_calls[4096];
 			char attachments[4096];
+			char artifacts[2048];
 			char created_at[48];
 			int64_t started_at_ms;
 			int64_t ended_at_ms;
@@ -3972,6 +4458,7 @@ static void stream_conversation_sse(
 					ct->ended_at_ms = line_ms;
 					snprintf(ct->tool_calls, sizeof(ct->tool_calls), "[]");
 					snprintf(ct->attachments, sizeof(ct->attachments), "[]");
+					snprintf(ct->artifacts, sizeof(ct->artifacts), "[]");
 
 					if (strcmp(ttype, "USER_INPUT") == 0) {
 						raw_content[0] = '\0';
@@ -3989,6 +4476,7 @@ static void stream_conversation_sse(
 						snprintf(ct->role, sizeof(ct->role), "assistant");
 						extract_json_str(raw_line, "content", ct->text, sizeof(ct->text));
 						extract_tool_call_names_json(raw_line, ct->tool_calls, sizeof(ct->tool_calls));
+						extract_turn_artifacts_json(raw_line, conv_id, ct->artifacts, sizeof(ct->artifacts));
 						if (line_ms > 0 && next_non_user_ms > line_ms) {
 							ct->ended_at_ms = next_non_user_ms;
 							int64_t diff_ms = ct->ended_at_ms - ct->started_at_ms;
@@ -4072,11 +4560,11 @@ static void stream_conversation_sse(
 			snprintf(ev_data, sizeof(sc->ev_data),
 			         "{\"seq\":%ld,\"step_index\":%d,\"conversation_id\":\"%s\","
 			         "\"role\":\"%s\",\"text\":\"%s\",\"thinking\":\"%s\","
-			         "\"tool_calls\":%s,\"attachments\":%s,\"created_at\":\"%s\","
+			         "\"tool_calls\":%s,\"attachments\":%s,\"artifacts\":%s,\"created_at\":\"%s\","
 			         "\"started_at_ms\":%lld,\"ended_at_ms\":%lld,\"duration_sec\":%d,"
 			         "\"worked_for_sec\":%d,\"worked_for_label\":\"%s\",\"status\":\"%s\"}",
 			         ct->seq, ct->step_index, conv_id, ct->role, etext, ethink,
-			         ct->tool_calls, ct->attachments, ecat,
+			         ct->tool_calls, ct->attachments, ct->artifacts[0] ? ct->artifacts : "[]", ecat,
 			         (long long)ct->started_at_ms, (long long)ct->ended_at_ms,
 			         ct->duration_sec, ct->worked_for_sec, wf_lbl, live_status);
 			send_sse_event(fd, "turn", ev_data);
@@ -6266,34 +6754,316 @@ static void format_niche_status_summary(
 	uint32_t running_sub,
 	uint32_t waiting_sub,
 	uint32_t active_goals,
-	uint32_t running_bg,
+	uint32_t running_non_timer_bg,
+	uint32_t running_timers,
 	char *out,
 	size_t cap
 ) {
 	if (!out || cap == 0u) return;
 	out[0] = '\0';
 	size_t pos = 0u;
-	if (running_sub > 0u) {
-		int n = snprintf(out + pos, cap - pos, "%u %s running",
-		                 running_sub, running_sub == 1u ? "subagent" : "subagents");
+	if (running_timers > 0u) {
+		int n = (running_timers == 1u)
+			? snprintf(out + pos, cap - pos, "Waiting for timer")
+			: snprintf(out + pos, cap - pos, "Waiting for %u timers", running_timers);
+		if (n > 0 && (size_t)n < cap - pos) pos += (size_t)n;
+	}
+	uint32_t total_running = running_sub + running_non_timer_bg;
+	if (total_running > 0u) {
+		int n = 0;
+		if (running_sub > 0u && running_non_timer_bg > 0u) {
+			n = snprintf(out + pos, cap - pos, "%s%u subagents/tasks running",
+			             pos > 0u ? ", " : "", total_running);
+		} else if (running_sub > 0u) {
+			n = snprintf(out + pos, cap - pos, "%s%u %s running",
+			             pos > 0u ? ", " : "", running_sub,
+			             running_sub == 1u ? "subagent" : "subagents");
+		} else {
+			n = snprintf(out + pos, cap - pos, "%s%u %s running",
+			             pos > 0u ? ", " : "", running_non_timer_bg,
+			             running_non_timer_bg == 1u ? "task" : "tasks");
+		}
 		if (n > 0 && (size_t)n < cap - pos) pos += (size_t)n;
 	} else if (waiting_sub > 0u) {
-		int n = snprintf(out + pos, cap - pos, "Waiting on %u %s",
-		                 waiting_sub, waiting_sub == 1u ? "subagent" : "subagents");
+		int n = snprintf(out + pos, cap - pos, "%sWaiting on %u %s",
+		                 pos > 0u ? ", " : "", waiting_sub,
+		                 waiting_sub == 1u ? "subagent" : "subagents");
 		if (n > 0 && (size_t)n < cap - pos) pos += (size_t)n;
 	}
 	if (active_goals > 0u) {
 		int n = snprintf(out + pos, cap - pos, "%s%u active %s",
-		                 pos > 0u ? ", " : "",
-		                 active_goals, active_goals == 1u ? "goal" : "goals");
+		                 pos > 0u ? ", " : "", active_goals,
+		                 active_goals == 1u ? "goal" : "goals");
 		if (n > 0 && (size_t)n < cap - pos) pos += (size_t)n;
 	}
-	if (running_bg > 0u) {
-		int n = snprintf(out + pos, cap - pos, "%s%u %s running",
-		                 pos > 0u ? ", " : "",
-		                 running_bg, running_bg == 1u ? "background task" : "background tasks");
-		if (n > 0 && (size_t)n < cap - pos) pos += (size_t)n;
+}
+
+static void format_cron_label(const char *cron_expr, char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	out[0] = '\0';
+	if (!cron_expr || cron_expr[0] == '\0') return;
+	char f1[24] = "", f2[24] = "", f3[24] = "", f4[24] = "", f5[24] = "";
+	int nf = sscanf(cron_expr, "%23s %23s %23s %23s %23s", f1, f2, f3, f4, f5);
+	if (nf == 5 && strcmp(f3, "*") == 0 && strcmp(f4, "*") == 0 && strcmp(f5, "*") == 0) {
+		if (strncmp(f1, "*/", 2u) == 0 && strcmp(f2, "*") == 0) {
+			int mins = atoi(f1 + 2);
+			if (mins == 1) {
+				snprintf(out, cap, "cron (every 1 minute)");
+				return;
+			}
+			if (mins > 1) {
+				snprintf(out, cap, "cron (every %d minutes)", mins);
+				return;
+			}
+		} else if (strcmp(f1, "*") == 0 && strcmp(f2, "*") == 0) {
+			snprintf(out, cap, "cron (every minute)");
+			return;
+		} else if (strcmp(f1, "0") == 0 && strncmp(f2, "*/", 2u) == 0) {
+			int hrs = atoi(f2 + 2);
+			if (hrs == 1) {
+				snprintf(out, cap, "cron (every 1 hour)");
+				return;
+			}
+			if (hrs > 1) {
+				snprintf(out, cap, "cron (every %d hours)", hrs);
+				return;
+			}
+		} else if (strcmp(f1, "0") == 0 && strcmp(f2, "*") == 0) {
+			snprintf(out, cap, "cron (hourly)");
+			return;
+		} else if (strcmp(f1, "0") == 0 && strcmp(f2, "0") == 0) {
+			snprintf(out, cap, "cron (daily)");
+			return;
+		}
 	}
+	snprintf(out, cap, "cron (%.64s)", cron_expr);
+}
+
+static uint32_t count_active_transcript_timers(
+	const char *conv_id,
+	char *cron_label_out,
+	size_t cron_label_cap
+) {
+	if (cron_label_out && cron_label_cap > 0u) cron_label_out[0] = '\0';
+	if (!conv_id || conv_id[0] == '\0') return 0u;
+
+	char tpath[384];
+	snprintf(tpath, sizeof(tpath),
+	         "%.240s/%.80s/.system_generated/logs/transcript.jsonl",
+	         get_brain_root_dir(), conv_id);
+	struct stat tst;
+	if (stat(tpath, &tst) != 0 || tst.st_size <= 0) return 0u;
+
+	FILE *f = fopen(tpath, "rb");
+	if (!f) return 0u;
+
+	static _Thread_local char tail_buf[2097152];
+	long fsize = (long)tst.st_size;
+	long win = (long)(sizeof(tail_buf) - 1u);
+	long start_off = (fsize > win) ? (fsize - win) : 0;
+	if (start_off > 0 && fseek(f, start_off, SEEK_SET) != 0) {
+		fclose(f);
+		return 0u;
+	}
+	long diff = fsize - start_off;
+	size_t to_read = (diff > 0) ? (size_t)diff : 0u;
+	if (to_read >= sizeof(tail_buf)) to_read = sizeof(tail_buf) - 1u;
+	size_t got = (to_read > 0u) ? fread(tail_buf, 1u, to_read, f) : 0u;
+	tail_buf[got] = '\0';
+	fclose(f);
+
+	typedef struct {
+		bool active;
+		bool is_cron;
+		int64_t step_id;
+		int64_t expires_ms;
+		char label[96];
+	} transcript_timer_t;
+	transcript_timer_t timers[16];
+	uint32_t tcount = 0u;
+	int64_t now_ms = (int64_t)time(NULL) * 1000LL;
+
+	char *cur = tail_buf;
+	char *end_all = tail_buf + got;
+	if (start_off > 0) {
+		char *nl = memchr(cur, '\n', (size_t)(end_all - cur));
+		if (!nl) return 0u;
+		cur = nl + 1;
+	}
+
+	while (cur < end_all) {
+		char *nl = memchr(cur, '\n', (size_t)(end_all - cur));
+		char *line_end = nl ? nl : end_all;
+		size_t llen = (size_t)(line_end - cur);
+		if (llen > 16u) {
+			char saved = *line_end;
+			*line_end = '\0';
+			bool has_sched = (strstr(cur, "\"name\":\"schedule\"") != NULL);
+			bool has_manage = (strstr(cur, "\"name\":\"manage_task\"") != NULL);
+			if (has_sched || has_manage) {
+				char cat[48] = "";
+				int64_t line_ms = 0;
+				if (extract_bounded_json_str(cur, line_end, "created_at", cat, sizeof(cat))) {
+					line_ms = parse_iso8601_utc_ms(cat);
+				}
+				if (has_sched) {
+					const char *sp = cur;
+					while ((sp = strstr(sp, "\"name\":\"schedule\"")) != NULL && sp < line_end) {
+						const char *ak = strstr(sp, "\"args\"");
+						if (!ak || ak >= line_end) break;
+						const char *ob = strchr(ak, '{');
+						if (!ob || ob >= line_end) break;
+						int od = 0;
+						bool ois = false;
+						const char *oe = ob;
+						for (; oe < line_end; oe++) {
+							if (*oe == '"' && !is_json_quote_escaped(ob, oe)) ois = !ois;
+							else if (!ois) {
+								if (*oe == '{') od++;
+								else if (*oe == '}') {
+									od--;
+									if (od == 0) {
+										oe++;
+										break;
+									}
+								}
+							}
+						}
+						char cron_expr[96] = "";
+						bool is_daemon = false;
+						int dur_sec = 0;
+						extract_bounded_json_str(ob, oe, "CronExpression", cron_expr, sizeof(cron_expr));
+						unquote_json_arg_str(cron_expr);
+						extract_bounded_json_bool(ob, oe, "IsDaemon", &is_daemon);
+						extract_bounded_json_int(ob, oe, "DurationSeconds", &dur_sec);
+
+						bool add_entry = false;
+						transcript_timer_t entry;
+						memset(&entry, 0, sizeof(entry));
+						int sched_step = -1;
+						extract_bounded_json_int(cur, line_end, "step_index", &sched_step);
+						entry.step_id = (sched_step >= 0) ? (int64_t)sched_step : -1;
+						if (cron_expr[0] != '\0') {
+							entry.active = true;
+							entry.is_cron = true;
+							entry.expires_ms = 0;
+							format_cron_label(cron_expr, entry.label, sizeof(entry.label));
+							add_entry = true;
+						} else if (is_daemon) {
+							entry.active = true;
+							entry.is_cron = true;
+							entry.expires_ms = 0;
+							snprintf(entry.label, sizeof(entry.label), "cron (daemon)");
+							add_entry = true;
+						} else if (dur_sec > 0) {
+							int64_t base_ms = (line_ms > 0) ? line_ms : now_ms;
+							int64_t exp_ms = base_ms + (int64_t)dur_sec * 1000LL;
+							if (exp_ms > now_ms) {
+								entry.active = true;
+								entry.is_cron = false;
+								entry.expires_ms = exp_ms;
+								if (dur_sec >= 60 && (dur_sec % 60) == 0) {
+									int mins = dur_sec / 60;
+									snprintf(entry.label, sizeof(entry.label),
+									         mins == 1 ? "timer (1 minute)" : "timer (%d minutes)", mins);
+								} else {
+									snprintf(entry.label, sizeof(entry.label), "timer (%ds)", dur_sec);
+								}
+								add_entry = true;
+							}
+						}
+						if (add_entry) {
+							if (tcount < 16u) {
+								timers[tcount++] = entry;
+							} else {
+								memmove(&timers[0], &timers[1], 15u * sizeof(timers[0]));
+								timers[15] = entry;
+							}
+						}
+						sp = oe;
+					}
+				}
+				if (has_manage) {
+					const char *mp = cur;
+					while ((mp = strstr(mp, "\"name\":\"manage_task\"")) != NULL && mp < line_end) {
+						const char *ak = strstr(mp, "\"args\"");
+						if (!ak || ak >= line_end) break;
+						const char *ob = strchr(ak, '{');
+						if (!ob || ob >= line_end) break;
+						int od = 0;
+						bool ois = false;
+						const char *oe = ob;
+						for (; oe < line_end; oe++) {
+							if (*oe == '"' && !is_json_quote_escaped(ob, oe)) ois = !ois;
+							else if (!ois) {
+								if (*oe == '{') od++;
+								else if (*oe == '}') {
+									od--;
+									if (od == 0) {
+										oe++;
+										break;
+									}
+								}
+							}
+						}
+						char action[32] = "";
+						char killed_tid[128] = "";
+						extract_bounded_json_str(ob, oe, "Action", action, sizeof(action));
+						unquote_json_arg_str(action);
+						extract_bounded_json_str(ob, oe, "TaskId", killed_tid, sizeof(killed_tid));
+						unquote_json_arg_str(killed_tid);
+						if (strcmp(action, "kill") == 0) {
+							bool matched = false;
+							for (int k = (int)tcount - 1; k >= 0; k--) {
+								if (!timers[k].active) continue;
+								if (killed_tid[0] != '\0' && timers[k].step_id >= 0) {
+									char pat1[48], pat2[48];
+									snprintf(pat1, sizeof(pat1), "task-%lld", (long long)timers[k].step_id);
+									snprintf(pat2, sizeof(pat2), "task-%lld", (long long)(timers[k].step_id + 1));
+									if (strstr(killed_tid, pat1) != NULL || strstr(killed_tid, pat2) != NULL) {
+										timers[k].active = false;
+										matched = true;
+										break;
+									}
+								}
+							}
+							if (!matched && killed_tid[0] != '\0' &&
+							    (strstr(killed_tid, "timer") != NULL || strstr(killed_tid, "cron") != NULL)) {
+								for (int k = (int)tcount - 1; k >= 0; k--) {
+									if (timers[k].active) {
+										timers[k].active = false;
+										break;
+									}
+								}
+							}
+						}
+						mp = oe;
+					}
+				}
+			}
+			*line_end = saved;
+		}
+		if (!nl) break;
+		cur = nl + 1;
+	}
+
+	uint32_t active_cnt = 0u;
+	const char *best_cron = NULL;
+	const char *best_any = NULL;
+	for (uint32_t i = 0u; i < tcount; i++) {
+		if (!timers[i].active) continue;
+		if (!timers[i].is_cron && timers[i].expires_ms <= now_ms) continue;
+		active_cnt++;
+		best_any = timers[i].label;
+		if (timers[i].is_cron) best_cron = timers[i].label;
+	}
+	if (cron_label_out && cron_label_cap > 0u) {
+		const char *chosen = best_cron ? best_cron : best_any;
+		if (chosen && chosen[0] != '\0') {
+			snprintf(cron_label_out, cron_label_cap, "%s", chosen);
+		}
+	}
+	return active_cnt;
 }
 
 static void lookup_swarm_member_model(const char *members_json, const char *sid, char *out_model, size_t cap) {
@@ -6674,9 +7444,12 @@ static size_t render_overview_json_ext(
 	));
 
 	uint32_t task_total = 0u, task_running = 0u;
-	static char bg_items_buf[8192];
+	uint32_t running_non_timer_bg = 0u, file_timers_running = 0u;
+	static _Thread_local char bg_items_buf[8192];
 	size_t bg_pos = 0u;
 	bg_items_buf[0] = '\0';
+	char cron_label[96] = "";
+	uint32_t transcript_timers = count_active_transcript_timers(conv_id, cron_label, sizeof(cron_label));
 	if (conv_id[0]) {
 		char tdir[384];
 		snprintf(tdir, sizeof(tdir),
@@ -6692,19 +7465,31 @@ static size_t render_overview_json_ext(
 				struct stat tst;
 				if (stat(fpath, &tst) != 0 || !S_ISREG(tst.st_mode)) continue;
 				bool recent = (now_s - tst.st_mtime) < 120;
-				if (recent) task_running++;
 				const char *kind = "command";
-				if (strstr(ent->d_name, "timer") != NULL) kind = "timer";
-				else if (strstr(ent->d_name, "cron") != NULL) kind = "cron";
+				bool is_timer_file = false;
+				if (strstr(ent->d_name, "timer") != NULL) {
+					kind = "timer";
+					is_timer_file = true;
+				} else if (strstr(ent->d_name, "cron") != NULL) {
+					kind = "cron";
+					is_timer_file = true;
+				}
+				if (recent) {
+					task_running++;
+					if (is_timer_file) file_timers_running++;
+					else running_non_timer_bg++;
+				}
 				int rem_sec = recent ? (int)(120 - (now_s - tst.st_mtime)) : 0;
 				if (rem_sec < 0) rem_sec = 0;
-				char etid[128];
+				const char *lbl_src = (is_timer_file && recent && cron_label[0] != '\0') ? cron_label : ent->d_name;
+				char etid[128], elbl[160];
 				json_escape_into(ent->d_name, etid, sizeof(etid));
+				json_escape_into(lbl_src, elbl, sizeof(elbl));
 				clamp_snprintf_pos(&bg_pos, sizeof(bg_items_buf), snprintf(
 					bg_items_buf + bg_pos, sizeof(bg_items_buf) - bg_pos,
 					"%s{\"id\":\"%s\",\"title\":\"%s\",\"label\":\"%s\",\"kind\":\"%s\","
 					"\"remaining_sec\":%d,\"running\":%s,\"status\":\"%s\"}",
-					task_total ? "," : "", etid, etid, etid, kind,
+					task_total ? "," : "", etid, elbl, elbl, kind,
 					rem_sec, recent ? "true" : "false", recent ? "running" : "completed"
 				));
 				task_total++;
@@ -6712,11 +7497,26 @@ static size_t render_overview_json_ext(
 			closedir(td);
 		}
 	}
+	uint32_t running_timers = (transcript_timers > file_timers_running) ? transcript_timers : file_timers_running;
+	if (transcript_timers > file_timers_running && bg_pos + 320u < sizeof(bg_items_buf)) {
+		const char *lbl_src = cron_label[0] != '\0' ? cron_label : "cron";
+		const char *tkind = (strncmp(lbl_src, "cron", 4u) == 0) ? "cron" : "timer";
+		char elbl[160];
+		json_escape_into(lbl_src, elbl, sizeof(elbl));
+		clamp_snprintf_pos(&bg_pos, sizeof(bg_items_buf), snprintf(
+			bg_items_buf + bg_pos, sizeof(bg_items_buf) - bg_pos,
+			"%s{\"id\":\"transcript-%s-1\",\"title\":\"%s\",\"label\":\"%s\",\"kind\":\"%s\","
+			"\"remaining_sec\":0,\"running\":true,\"status\":\"running\"}",
+			task_total ? "," : "", tkind, elbl, elbl, tkind
+		));
+		task_total++;
+		task_running += (transcript_timers - file_timers_running);
+	}
 	clamp_snprintf_pos(&pos, cap, snprintf(
 		out + pos, cap - pos,
 		"%s],\"total\":%u,\"running\":%u},"
-		"\"background_tasks_count\":%u,\"background_tasks\":[%s],",
-		bg_items_buf, task_total, task_running, task_total, bg_items_buf
+		"\"background_tasks_count\":%u,\"running_timers_count\":%u,\"background_tasks\":[%s],",
+		bg_items_buf, task_total, task_running, task_total, running_timers, bg_items_buf
 	));
 
 	/* Goals (in-memory /goal registry + full transcript.jsonl /goal scan) */
@@ -6768,7 +7568,7 @@ static size_t render_overview_json_ext(
 
 	/* Niche status summary string */
 	char niche_sum[256];
-	format_niche_status_summary(sub_running, sub_waiting, active_goals, task_running, niche_sum, sizeof(niche_sum));
+	format_niche_status_summary(sub_running, sub_waiting, active_goals, running_non_timer_bg, running_timers, niche_sum, sizeof(niche_sum));
 	char eniche[320];
 	json_escape_into(niche_sum, eniche, sizeof(eniche));
 	clamp_snprintf_pos(&pos, cap, snprintf(
@@ -9188,6 +9988,7 @@ static size_t render_thread_snapshot_json(
 		char thinking[1024];
 		char tool_calls[4096];
 		char attachments[4096];
+		char artifacts[2048];
 		char created_at[48];
 		int64_t started_at_ms;
 		int64_t ended_at_ms;
@@ -9310,6 +10111,7 @@ static size_t render_thread_snapshot_json(
 					ct->ended_at_ms = line_ms;
 					snprintf(ct->tool_calls, sizeof(ct->tool_calls), "[]");
 					snprintf(ct->attachments, sizeof(ct->attachments), "[]");
+					snprintf(ct->artifacts, sizeof(ct->artifacts), "[]");
 					if (strcmp(ttype, "USER_INPUT") == 0) {
 						sc->raw_content[0] = '\0';
 						extract_json_str(sc->raw_line, "content", sc->raw_content, sizeof(sc->raw_content));
@@ -9403,6 +10205,7 @@ static size_t render_thread_snapshot_json(
 						snprintf(ct->role, sizeof(ct->role), "assistant");
 						extract_json_str(sc->raw_line, "content", ct->text, sizeof(ct->text));
 						extract_tool_call_names_json(sc->raw_line, ct->tool_calls, sizeof(ct->tool_calls));
+						extract_turn_artifacts_json(sc->raw_line, conv_id, ct->artifacts, sizeof(ct->artifacts));
 						if (line_ms > 0 && snap_next_non_user_ms > line_ms) {
 							ct->ended_at_ms = snap_next_non_user_ms;
 							int64_t diff_ms = ct->ended_at_ms - ct->started_at_ms;
@@ -9487,7 +10290,7 @@ static size_t render_thread_snapshot_json(
 		json_escape_into(ct->text, sc->etext, sizeof(sc->etext));
 		json_escape_into(ct->thinking, sc->ethink, sizeof(sc->ethink));
 		size_t tbytes = strlen(sc->etext) + strlen(sc->ethink) + strlen(ct->tool_calls) +
-		                strlen(ct->attachments) + 256u;
+		                strlen(ct->attachments) + strlen(ct->artifacts) + 256u;
 		if (est_bytes + tbytes > turns_budget && keep_count > 0) {
 			break;
 		}
@@ -9542,12 +10345,12 @@ static size_t render_thread_snapshot_json(
 			"%s{\"seq\":%ld,\"step_index\":%d,\"conversation_id\":\"%s\","
 			"\"role\":\"%s\",\"kind\":\"%s\",\"title\":\"%s\",\"collapsible\":%s,"
 			"\"text\":\"%s\",\"thinking\":\"%s\","
-			"\"tool_calls\":%s,\"attachments\":%s,\"created_at\":\"%s\","
+			"\"tool_calls\":%s,\"attachments\":%s,\"artifacts\":%s,\"created_at\":\"%s\","
 			"\"started_at_ms\":%lld,\"ended_at_ms\":%lld,\"duration_sec\":%d,"
 			"\"worked_for_sec\":%d,\"worked_for_label\":\"%s\",\"status\":\"%s\"}",
 			emitted ? "," : "", ct->seq, ct->step_index, ecid, ct->role,
 			ct->kind[0] ? ct->kind : ct->role, etitle, ct->collapsible ? "true" : "false",
-			sc->etext, sc->ethink, ct->tool_calls, ct->attachments, ecat,
+			sc->etext, sc->ethink, ct->tool_calls, ct->attachments, ct->artifacts[0] ? ct->artifacts : "[]", ecat,
 			(long long)ct->started_at_ms, (long long)ct->ended_at_ms,
 			ct->duration_sec, ct->worked_for_sec, wf_lbl, live_status
 		));
@@ -9574,7 +10377,7 @@ static size_t render_thread_snapshot_json(
 	} else {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"background_tasks\":{\"items\":[],\"total\":0,\"running\":0}"));
 	}
-	int ov_run_sub = 0, ov_wait_sub = 0, ov_goals_cnt = 0, ov_act_goals = 0, ov_bg_cnt = 0, ov_art_cnt = 0;
+	int ov_run_sub = 0, ov_wait_sub = 0, ov_goals_cnt = 0, ov_act_goals = 0, ov_bg_cnt = 0, ov_run_timers = 0, ov_art_cnt = 0;
 	char ov_status_sum[256] = "";
 	if (ov_buf[0] != '\0') {
 		extract_json_int(ov_buf, "running_subagents_count", &ov_run_sub);
@@ -9582,6 +10385,7 @@ static size_t render_thread_snapshot_json(
 		extract_json_int(ov_buf, "goals_count", &ov_goals_cnt);
 		extract_json_int(ov_buf, "active_goals_count", &ov_act_goals);
 		extract_json_int(ov_buf, "background_tasks_count", &ov_bg_cnt);
+		extract_json_int(ov_buf, "running_timers_count", &ov_run_timers);
 		extract_json_int(ov_buf, "artifacts_count", &ov_art_cnt);
 		extract_json_str(ov_buf, "status_summary", ov_status_sum, sizeof(ov_status_sum));
 	}
@@ -9591,8 +10395,8 @@ static size_t render_thread_snapshot_json(
 		snap_out + pos, cap - pos,
 		",\"running_subagents_count\":%d,\"waiting_subagents_count\":%d,"
 		"\"goals_count\":%d,\"active_goals_count\":%d,\"background_tasks_count\":%d,"
-		"\"artifacts_count\":%d,\"status_summary\":\"%s\"",
-		ov_run_sub, ov_wait_sub, ov_goals_cnt, ov_act_goals, ov_bg_cnt, ov_art_cnt, eov_sum
+		"\"running_timers_count\":%d,\"artifacts_count\":%d,\"status_summary\":\"%s\"",
+		ov_run_sub, ov_wait_sub, ov_goals_cnt, ov_act_goals, ov_bg_cnt, ov_run_timers, ov_art_cnt, eov_sum
 	));
 
 	/* goals (prefer overview's full transcript + registry list, fallback to registry) */

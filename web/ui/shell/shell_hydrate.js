@@ -4475,8 +4475,20 @@ function setupShellDropdownsAndProjects() {
   const hydrateSsrThreadInPlace = (chatSlot, thread, cid) => {
     if (!thread) return;
     normalizeStickerImgUrls(thread);
-    if (activeCoordRunning || thread.dataset?.csgRunning === "1") {
+    const isRunning = Boolean(activeCoordRunning || thread.dataset?.csgRunning === "1");
+    if (isRunning) {
       removeChangedFilesCardsFromThread(thread);
+    }
+    if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
+      window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread, { isRunning });
+    } else {
+      ensureChatRendererReady().then((renderer) => {
+        if (!renderer || typeof renderer.mergeConsecutiveWorkedRows !== "function") return;
+        if (!thread.isConnected || (cid && cid !== activeConversationId)) return;
+        renderer.mergeConsecutiveWorkedRows(thread, {
+          isRunning: Boolean(activeCoordRunning || thread.dataset?.csgRunning === "1"),
+        });
+      });
     }
     if (thread.dataset.csgSsrHydrated !== "1") {
       thread.dataset.csgSsrHydrated = "1";
@@ -4798,7 +4810,9 @@ function setupShellDropdownsAndProjects() {
         if (frag.childNodes.length > 0) {
           thread.replaceChildren(frag);
           if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
-            window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+            window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread, {
+              isRunning: Boolean(activeCoordRunning || thread.dataset?.csgRunning === "1"),
+            });
           }
           const found = findDomTurnByNavEntry(thread, entry) || getUserMessageEls(thread)[0] || thread.firstElementChild;
           if (found) {
@@ -5252,9 +5266,129 @@ function setupShellDropdownsAndProjects() {
 
   let activeStatusLabelText = "Working";
   let activeSubagentsRunning = 0;
+  let activeStatusSummary = "";
+  let activeRunningTimersCount = 0;
   let activeCoordRunning = false;
   let lastOverviewReconcileAt = 0;
   let statusEpoch = 0;
+
+  const isGenericLiveStatusLabel = (text) => /^(?:working|running\s+command|running)$/i.test(String(text || "").trim());
+  const resolveLiveStatusLabel = (opts = {}) => {
+    const focus = String(opts.focus || "").trim();
+    const statusMsg = String(opts.statusMessage ?? opts.status_message ?? "").trim();
+    const toolSummary = String(opts.toolSummary ?? opts.tool_summary ?? "").trim();
+    if (focus && !isGenericLiveStatusLabel(focus)) return focus;
+    if (statusMsg && !isGenericLiveStatusLabel(statusMsg)) return statusMsg;
+    if (toolSummary) return /^running\b/i.test(toolSummary) ? toolSummary : `Running ${toolSummary}`;
+    if (focus) return focus;
+    if (statusMsg) return statusMsg;
+    return "Working";
+  };
+
+  const applyIdleStatusSummary = (thread, info = {}) => {
+    if (!thread || !info || typeof info !== "object") return;
+    const ov = info.overview && typeof info.overview === "object" ? info.overview : null;
+    const rawSummary = String(
+      info.status_summary ?? info.statusSummary ?? ov?.status_summary ?? ov?.statusSummary ?? ""
+    ).trim();
+    const rawTimers =
+      info.running_timers_count ??
+      info.runningTimersCount ??
+      info.timers_running ??
+      info.timers?.running ??
+      ov?.running_timers_count ??
+      ov?.runningTimersCount ??
+      ov?.timers_running ??
+      ov?.timers?.running;
+    if (rawTimers != null) {
+      activeRunningTimersCount = Math.max(0, Number(rawTimers) || 0);
+    }
+    if (rawSummary) {
+      activeStatusSummary = rawSummary;
+    }
+    const rawSub =
+      info.running_subagents_count ??
+      info.subagents_running ??
+      info.subagentsRunning ??
+      info.subagents?.running ??
+      ov?.running_subagents_count ??
+      ov?.subagents_running ??
+      ov?.subagents?.running;
+    if (rawSub != null) {
+      activeSubagentsRunning = Math.max(0, Number(rawSub) || 0);
+    }
+    const timersCount = activeRunningTimersCount;
+    const effSub = activeSubagentsRunning;
+    const waitingSub = Math.max(
+      0,
+      Number(
+        info.waiting_subagents_count ??
+        info.waitingSubagents ??
+        info.subagents?.waiting ??
+        ov?.waiting_subagents_count ??
+        ov?.subagents?.waiting ??
+        0
+      ) || 0
+    );
+    const activeGoals = Math.max(
+      0,
+      Number(
+        info.active_goals_count ??
+        info.activeGoals ??
+        info.goals?.active ??
+        ov?.active_goals_count ??
+        ov?.goals?.active ??
+        0
+      ) || 0
+    );
+    const bgTasks = Math.max(
+      0,
+      Number(
+        info.background_tasks_count ??
+        info.backgroundTasks ??
+        ov?.background_tasks_count ??
+        0
+      ) || 0
+    );
+    const effectiveSummary = rawSummary || activeStatusSummary || (timersCount > 0 ? "Waiting for timer" : "");
+    if (activeCoordRunning || thread.dataset?.csgRunning === "1") {
+      removeAllIdleStatusNodes(thread);
+      return;
+    }
+    /* Never wipe or clear a non-empty status_summary when status === "idle" and is_running === false. */
+    if (!effectiveSummary && effSub <= 0 && timersCount <= 0 && waitingSub <= 0 && activeGoals <= 0 && bgTasks <= 0) {
+      const existingText = thread.querySelector('[data-csg-idle-status="1"] .shimmer-text-content')?.textContent?.trim() || "";
+      if (existingText) {
+        activeStatusSummary = existingText;
+      }
+      return;
+    }
+    const idlePayload = {
+      subagentsRunning: effSub,
+      running_subagents_count: effSub,
+      waitingSubagents: waitingSub,
+      waiting_subagents_count: waitingSub,
+      activeGoals,
+      active_goals_count: activeGoals,
+      backgroundTasks: bgTasks,
+      background_tasks_count: bgTasks,
+      runningTimersCount: timersCount,
+      running_timers_count: timersCount,
+      statusSummary: effectiveSummary,
+      status_summary: effectiveSummary,
+    };
+    if (window.CSGChatRenderer && typeof window.CSGChatRenderer.updateTurnIdleStatus === "function") {
+      window.CSGChatRenderer.updateTurnIdleStatus(thread, idlePayload);
+    } else {
+      const targetCid = activeConversationId;
+      ensureChatRendererReady().then((renderer) => {
+        if (!renderer || typeof renderer.updateTurnIdleStatus !== "function") return;
+        if (!thread.isConnected || targetCid !== activeConversationId) return;
+        if (activeCoordRunning || thread.dataset?.csgRunning === "1") return;
+        renderer.updateTurnIdleStatus(thread, idlePayload);
+      });
+    }
+  };
 
   const syncSendButtonRunningState = (running) => {
     const sendBtn = document.getElementById("csg-shell-send") || document.querySelector('[data-testid="send-button"]');
@@ -5303,6 +5437,8 @@ function setupShellDropdownsAndProjects() {
     activeStatusStepKey = "";
     activeStatusLabelText = "Working";
     activeSubagentsRunning = 0;
+    activeStatusSummary = "";
+    activeRunningTimersCount = 0;
     activeIdleMisses = 0;
     activeCoordRunning = false;
     lastOverviewReconcileAt = 0;
@@ -5407,8 +5543,9 @@ function setupShellDropdownsAndProjects() {
       if (prevCoordRunning && window.CSGQueuedMessages && typeof window.CSGQueuedMessages.flushNext === "function") {
         window.CSGQueuedMessages.flushNext(activeConversationId || "default");
       }
-      if (subCount > 0 && thread && window.CSGChatRenderer && typeof window.CSGChatRenderer.updateTurnIdleStatus === "function") {
-        window.CSGChatRenderer.updateTurnIdleStatus(thread, {
+      if (thread) {
+        applyIdleStatusSummary(thread, {
+          ...opts,
           subagentsRunning: subCount,
           running_subagents_count: subCount,
         });
@@ -5417,11 +5554,17 @@ function setupShellDropdownsAndProjects() {
     }
 
     if (!thread) return;
-    const rawFocus = String(opts.focus || opts.statusMessage || "").trim();
-    const labelText = rawFocus || "Working";
+    activeStatusSummary = "";
+    activeRunningTimersCount = 0;
+    let labelText = resolveLiveStatusLabel(opts);
+    if (isGenericLiveStatusLabel(labelText) && activeStatusEl && activeStatusEl.isConnected && !isGenericLiveStatusLabel(activeStatusLabelText)) {
+      labelText = activeStatusLabelText;
+    }
     const isSubagentsLabel = /^\d+\s+subagents?\s+running$/i.test(labelText);
     const isWorkingLabel = /^working$/i.test(labelText);
-    const realStepStartMs = Number(opts.stepStartedAtMs || 0);
+    const realStepStartMs = Number(
+      opts.stepStartedAtMs ?? opts.step_started_at_ms ?? opts.startedAtMs ?? opts.turn_started_at_ms ?? 0
+    );
     /* Only show an elapsed timer on Compacting or a specific running command/thinking step with a real step start timestamp */
     const allowTimer = !isWorkingLabel && !isSubagentsLabel && Number.isFinite(realStepStartMs) && realStepStartMs > 0;
 
@@ -5525,8 +5668,16 @@ function setupShellDropdownsAndProjects() {
       if (el) {
         thread.appendChild(el);
         if (!batch) {
+          const payloadSt = String(payload.status || "").toLowerCase();
+          const isRunning = Boolean(
+            activeCoordRunning ||
+            thread.dataset?.csgRunning === "1" ||
+            payload.is_running === true ||
+            payloadSt === "running" ||
+            payloadSt === "streaming"
+          );
           if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
-            window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+            window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread, { isRunning });
           }
           renderChatTimeline(thread);
           notifyStreamAutoscroll();
@@ -5748,9 +5899,29 @@ function setupShellDropdownsAndProjects() {
     if (!payload) return;
     const subRunning = extractPayloadSubagentsRunning(payload);
     if (subRunning !== null) activeSubagentsRunning = subRunning;
+    const rawSummary = String(
+      payload.status_summary ?? payload.statusSummary ?? payload.overview?.status_summary ?? payload.overview?.statusSummary ?? ""
+    ).trim();
+    const rawTimers =
+      payload.running_timers_count ??
+      payload.runningTimersCount ??
+      payload.timers_running ??
+      payload.timers?.running ??
+      payload.overview?.running_timers_count ??
+      payload.overview?.runningTimersCount;
+    if (rawSummary) activeStatusSummary = rawSummary;
+    if (rawTimers != null) activeRunningTimersCount = Math.max(0, Number(rawTimers) || 0);
     if (!payload.status && payload.is_running == null) {
-      if (subRunning !== null && !activeCoordRunning) {
-        updateChatStatusPill("idle", { isRunning: false, subagentsRunning: subRunning });
+      if ((subRunning !== null || rawSummary || rawTimers != null) && !activeCoordRunning) {
+        updateChatStatusPill("idle", {
+          isRunning: false,
+          subagentsRunning: subRunning !== null ? subRunning : activeSubagentsRunning,
+          status_summary: rawSummary,
+          running_timers_count: rawTimers != null ? Math.max(0, Number(rawTimers) || 0) : activeRunningTimersCount,
+          waiting_subagents_count: payload.waiting_subagents_count ?? payload.waitingSubagents ?? payload.subagents?.waiting,
+          active_goals_count: payload.active_goals_count ?? payload.activeGoals ?? payload.goals?.active,
+          background_tasks_count: payload.background_tasks_count ?? payload.backgroundTasks,
+        });
       }
       return;
     }
@@ -5762,7 +5933,13 @@ function setupShellDropdownsAndProjects() {
       startedAtMs: Number(payload.turn_started_at_ms || payload.started_at_ms || 0),
       focus: payload.focus || "",
       statusMessage: payload.status_message || "",
+      toolSummary: payload.tool_summary || payload.toolSummary || "",
       subagentsRunning: subRunning !== null ? subRunning : activeSubagentsRunning,
+      status_summary: rawSummary,
+      running_timers_count: rawTimers != null ? Math.max(0, Number(rawTimers) || 0) : activeRunningTimersCount,
+      waiting_subagents_count: payload.waiting_subagents_count ?? payload.waitingSubagents ?? payload.subagents?.waiting,
+      active_goals_count: payload.active_goals_count ?? payload.activeGoals ?? payload.goals?.active,
+      background_tasks_count: payload.background_tasks_count ?? payload.backgroundTasks,
     };
     if (isRun) {
       statusEpoch++;
@@ -5816,7 +5993,11 @@ function setupShellDropdownsAndProjects() {
           const ovWait = Math.max(0, Number(data?.waiting_subagents_count ?? data?.subagents?.waiting ?? 0) || 0);
           const ovGoals = Math.max(0, Number(data?.active_goals_count ?? data?.goals?.active ?? 0) || 0);
           const ovBg = Math.max(0, Number(data?.background_tasks_count ?? 0) || 0);
-          const ovSummary = String(data?.status_summary || "").trim();
+          const ovTimers = Math.max(
+            0,
+            Number(data?.running_timers_count ?? data?.runningTimersCount ?? data?.timers_running ?? data?.timers?.running ?? 0) || 0
+          );
+          const ovSummary = String(data?.status_summary || data?.statusSummary || "").trim();
           activeSubagentsRunning = ovSub;
           const isRunningNow =
             activeCoordRunning ||
@@ -5836,19 +6017,19 @@ function setupShellDropdownsAndProjects() {
                 window.CSGChatRenderer.mountChangedFilesCard(thread, data);
               }
             }
-            if (window.CSGChatRenderer && typeof window.CSGChatRenderer.updateTurnIdleStatus === "function") {
-              window.CSGChatRenderer.updateTurnIdleStatus(thread, {
-                subagentsRunning: ovSub,
-                running_subagents_count: ovSub,
-                waitingSubagents: ovWait,
-                waiting_subagents_count: ovWait,
-                activeGoals: ovGoals,
-                active_goals_count: ovGoals,
-                backgroundTasks: ovBg,
-                background_tasks_count: ovBg,
-                status_summary: ovSummary,
-              });
-            }
+            applyIdleStatusSummary(thread, {
+              subagentsRunning: ovSub,
+              running_subagents_count: ovSub,
+              waitingSubagents: ovWait,
+              waiting_subagents_count: ovWait,
+              activeGoals: ovGoals,
+              active_goals_count: ovGoals,
+              backgroundTasks: ovBg,
+              background_tasks_count: ovBg,
+              runningTimersCount: ovTimers,
+              running_timers_count: ovTimers,
+              status_summary: ovSummary,
+            });
           }
         })
         .catch(() => {})
@@ -5917,12 +6098,19 @@ function setupShellDropdownsAndProjects() {
             let idx = 0;
             for (const t of snapTurns) appendStructuredTurn(frag, t, idx++, true);
             if (frag.childNodes.length > 0) {
+              const snapSt = String(snap.status || "").toLowerCase();
+              const snapIsRunning = snap.is_running === true || snapSt === "running" || snapSt === "streaming";
               thread.replaceChildren(frag);
               if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
-                window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+                window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread, {
+                  isRunning: Boolean(snapIsRunning || activeCoordRunning || thread.dataset?.csgRunning === "1"),
+                });
               }
               renderChatTimeline(thread);
             }
+          }
+          if (snap.status || snap.is_running != null || snap.status_summary || snap.running_timers_count != null || snap.subagents) {
+            applyStatusWithHysteresis(snap, !snap.is_running);
           }
           if (snapSeq > 0) {
             if (snapSeq > activeLastSeq) activeLastSeq = snapSeq;
@@ -5970,7 +6158,9 @@ function setupShellDropdownsAndProjects() {
               appendStructuredTurn(thread, payload, thread.children.length);
               if (turnSeq > activeLastSeq) activeLastSeq = turnSeq;
               appendedAny = true;
-              if (payload.status || payload.is_running != null) applyStatusWithHysteresis(payload, false);
+              if (payload.status || payload.is_running != null || payload.focus || payload.status_message || payload.status_summary || payload.running_timers_count != null) {
+                applyStatusWithHysteresis(payload, false);
+              }
               notifyStreamAutoscroll();
             } else if (evName === "meta" && payload) {
               applyStatusWithHysteresis(payload, false);
@@ -5981,7 +6171,9 @@ function setupShellDropdownsAndProjects() {
             }
           }).then(() => {
             if (appendedAny && window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
-              window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+              window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread, {
+                isRunning: Boolean(activeCoordRunning || thread.dataset?.csgRunning === "1"),
+              });
             }
           });
         });
@@ -6308,6 +6500,9 @@ function setupShellDropdownsAndProjects() {
           lastSeq: prevLastSeq,
           oldestSeq: prevOldestSeq,
           hasMore: Boolean(activeScrollCtrl && typeof activeScrollCtrl.hasMore === "function" ? activeScrollCtrl.hasMore() : false),
+          statusSummary: activeStatusSummary,
+          runningTimersCount: activeRunningTimersCount,
+          subagentsRunning: activeSubagentsRunning,
           savedAt: Date.now(),
         });
         while (tabDomCache.size > TAB_DOM_CACHE_MAX) {
@@ -6485,6 +6680,25 @@ function setupShellDropdownsAndProjects() {
       activeOldestSeq = domHit.oldestSeq || 0;
       activeLastSeq = domHit.lastSeq || 0;
       initialHasMore = Boolean(domHit.hasMore);
+      if (domHit.statusSummary || domHit.runningTimersCount > 0 || domHit.subagentsRunning > 0) {
+        applyIdleStatusSummary(thread, {
+          status_summary: domHit.statusSummary || "",
+          running_timers_count: domHit.runningTimersCount || 0,
+          running_subagents_count: domHit.subagentsRunning || 0,
+        });
+      }
+      const domIsRunning = Boolean(activeCoordRunning || thread.dataset?.csgRunning === "1");
+      if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
+        window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread, { isRunning: domIsRunning });
+      } else {
+        ensureChatRendererReady().then((renderer) => {
+          if (!renderer || typeof renderer.mergeConsecutiveWorkedRows !== "function") return;
+          if (!thread.isConnected || cid !== activeConversationId) return;
+          renderer.mergeConsecutiveWorkedRows(thread, {
+            isRunning: Boolean(activeCoordRunning || thread.dataset?.csgRunning === "1"),
+          });
+        });
+      }
       initScrollController();
       renderChatTimeline(thread);
       syncChatScrollbarCompensation();
@@ -6509,7 +6723,9 @@ function setupShellDropdownsAndProjects() {
         }
         thread.replaceChildren(frag);
         if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
-          window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+          window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread, {
+            isRunning: Boolean(activeCoordRunning || thread.dataset?.csgRunning === "1"),
+          });
         }
         trimActiveThreadDom(thread);
         initScrollController();
@@ -6584,9 +6800,15 @@ function setupShellDropdownsAndProjects() {
           collectedTurns.push(t);
           appendStructuredTurn(frag, t, turnIdx++, true);
         }
+        const snapSt = String(snap.status || "").toLowerCase();
+        const snapIsRunning = snap.is_running === true || snapSt === "running" || snapSt === "streaming";
+        if (snapIsRunning) {
+          thread.dataset.csgRunning = "1";
+          removeChangedFilesCardsFromThread(thread);
+        }
         thread.replaceChildren(frag);
         if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
-          window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+          window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread, { isRunning: Boolean(snapIsRunning || activeCoordRunning) });
         }
         trimActiveThreadDom(thread);
         initScrollController();
@@ -6596,7 +6818,7 @@ function setupShellDropdownsAndProjects() {
         const oSeq = Number(snap.oldest_seq || 0);
         if (oSeq > 0 && (activeOldestSeq === 0 || oSeq < activeOldestSeq)) activeOldestSeq = oSeq;
         initialHasMore = Boolean(snap.has_more);
-        if (snap.status || snap.is_running != null) {
+        if (snap.status || snap.is_running != null || snap.status_summary || snap.running_timers_count != null || snap.subagents || snap.overview?.status_summary) {
           applyStatusWithHysteresis(snap, !snap.is_running);
         }
         cacheSetConv(cid, {
@@ -6669,6 +6891,22 @@ function setupShellDropdownsAndProjects() {
         throw lastErr || new Error("stream_failed");
       };
 
+      const mergeStatusPayload = (prev, next) => {
+        if (!prev) return next;
+        const merged = { ...prev, ...next };
+        if (!next.focus && prev.focus) merged.focus = prev.focus;
+        if (!next.status_message && prev.status_message) merged.status_message = prev.status_message;
+        if (!next.tool_summary && prev.tool_summary) merged.tool_summary = prev.tool_summary;
+        if (!next.step_started_at_ms && prev.step_started_at_ms) merged.step_started_at_ms = prev.step_started_at_ms;
+        if (!next.turn_started_at_ms && prev.turn_started_at_ms) merged.turn_started_at_ms = prev.turn_started_at_ms;
+        if (!next.status_summary && prev.status_summary) merged.status_summary = prev.status_summary;
+        if (next.running_timers_count == null && prev.running_timers_count != null) merged.running_timers_count = prev.running_timers_count;
+        return merged;
+      };
+      const hasStatusFields = (p) => Boolean(
+        p && (p.status || p.is_running != null || p.focus || p.status_message || p.step_started_at_ms || p.status_summary || p.running_timers_count != null)
+      );
+
       fetchStreamResp()
         .then((resp) => {
           if (!resp || !resp.ok) throw new Error(`HTTP ${resp ? resp.status : 0}`);
@@ -6687,10 +6925,10 @@ function setupShellDropdownsAndProjects() {
                   collectedTurns.push(payload);
                   appendStructuredTurn(thread, payload, turnIdx++);
                 }
-                if (payload.status) pendingStatusPayload = payload;
+                if (hasStatusFields(payload)) pendingStatusPayload = mergeStatusPayload(pendingStatusPayload, payload);
               } else if (evName === "meta" && payload) {
-                if (payload.status) {
-                  pendingStatusPayload = payload;
+                if (hasStatusFields(payload)) {
+                  pendingStatusPayload = mergeStatusPayload(pendingStatusPayload, payload);
                   pendingStatusExplicitDone = false;
                 }
                 const metaProj = normalizeProjectName(payload.project || payload.project_name || payload.workspace || payload.workspace_uris);
@@ -6700,8 +6938,8 @@ function setupShellDropdownsAndProjects() {
                   updateConversationBreadcrumb(metaProj || activeProj, metaTitle || tabTitle);
                 }
               } else if (evName === "done" && payload) {
-                if (payload.status) {
-                  pendingStatusPayload = payload;
+                if (hasStatusFields(payload)) {
+                  pendingStatusPayload = mergeStatusPayload(pendingStatusPayload, payload);
                   pendingStatusExplicitDone = true;
                 }
                 if (typeof payload.has_more === "boolean") initialHasMore = payload.has_more;
@@ -6726,8 +6964,16 @@ function setupShellDropdownsAndProjects() {
               for (const t of streamedTurns) collectedTurns.push(t);
               turnIdx = streamedTurns.length;
               thread.replaceChildren(initialFrag);
+              const pendingSt = String(pendingStatusPayload?.status || "").toLowerCase();
+              const streamIsRunning = Boolean(
+                activeCoordRunning ||
+                thread.dataset?.csgRunning === "1" ||
+                pendingStatusPayload?.is_running === true ||
+                pendingSt === "running" ||
+                pendingSt === "streaming"
+              );
               if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
-                window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+                window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread, { isRunning: streamIsRunning });
               }
               trimActiveThreadDom(thread);
               initScrollController();
@@ -6968,11 +7214,25 @@ function setupShellDropdownsAndProjects() {
               return;
             }
             if (evName === "thinking") {
-              updateChatStatusPill("running", { focus: "Thinking", stepStartedAtMs: Date.now() });
+              updateChatStatusPill("running", {
+                focus: payload?.focus || "Thinking",
+                statusMessage: payload?.status_message || "",
+                stepStartedAtMs: Number(payload?.step_started_at_ms || 0) || Date.now(),
+              });
             } else if (evName === "tool") {
-              const label = payload?.tool || payload?.rpc || "Working";
+              const toolSummary = String(payload?.toolSummary || payload?.tool_summary || "").trim();
+              const label = resolveLiveStatusLabel({
+                focus: payload?.focus || "",
+                statusMessage: payload?.status_message || "",
+                toolSummary: toolSummary || payload?.tool || payload?.rpc || "",
+              });
               const isGeneric = /^working$/i.test(String(label).trim());
-              updateChatStatusPill("running", isGeneric ? { focus: "Working" } : { focus: label, stepStartedAtMs: Date.now() });
+              updateChatStatusPill(
+                "running",
+                isGeneric
+                  ? { focus: "Working" }
+                  : { focus: label, stepStartedAtMs: Number(payload?.step_started_at_ms || 0) || Date.now() }
+              );
             } else if (evName === "delta") {
               assistantBubble.style.display = "";
               const chunk = typeof payload === "string" ? payload : (payload?.text || payload?.delta || "");
@@ -8630,8 +8890,15 @@ function setupShellDropdownsAndProjects() {
               let ssrIdx = 0;
               for (const t of ssrTurns) appendStructuredTurn(frag, t, ssrIdx++, true);
               thread.replaceChildren(frag);
+              const ssrChatSt = String(ssrState.active_chat?.status || "").toLowerCase();
+              const ssrChatRunning = Boolean(
+                ssrState.active_chat?.is_running === true ||
+                ssrChatSt === "running" ||
+                ssrChatSt === "streaming" ||
+                activeCoordRunning
+              );
               if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
-                window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+                window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread, { isRunning: ssrChatRunning });
               }
               renderChatTimeline(thread);
               const lastSeq = Number(ssrState.active_chat?.last_seq || activeLastSeq || 0);
@@ -8655,6 +8922,29 @@ function setupShellDropdownsAndProjects() {
           }
           if (ssrBootSeq > activeLastSeq) activeLastSeq = ssrBootSeq;
           hydrateSsrThreadInPlace(chatSlot, ssrThread, ssrCid);
+        }
+        /* Apply initial SSR status_summary / running_timers_count / live focus immediately on boot */
+        const ssrActiveChat = ssrState.active_chat && typeof ssrState.active_chat === "object" ? ssrState.active_chat : null;
+        const ssrOverview = ssrState.overview && typeof ssrState.overview === "object" ? ssrState.overview : null;
+        const ssrStatusPayload = {
+          ...(ssrOverview || {}),
+          ...(ssrActiveChat || {}),
+          status_summary: ssrActiveChat?.status_summary || ssrOverview?.status_summary || ssrState.status_summary || "",
+          running_timers_count:
+            ssrActiveChat?.running_timers_count ??
+            ssrOverview?.running_timers_count ??
+            ssrState.running_timers_count,
+          overview: ssrOverview || undefined,
+        };
+        if (
+          ssrStatusPayload.status ||
+          ssrStatusPayload.is_running != null ||
+          ssrStatusPayload.status_summary ||
+          ssrStatusPayload.running_timers_count != null ||
+          ssrStatusPayload.subagents_running != null ||
+          ssrStatusPayload.running_subagents_count != null
+        ) {
+          applyStatusWithHysteresis(ssrStatusPayload, !ssrStatusPayload.is_running);
         }
         /* Reconcile active tab state & mount floating Overview card on SSR boot (#3157, #3193) */
         const ssrTabTitle = ssrState.active_chat?.title || convMetaCache.get(ssrCid)?.title || "";
@@ -8814,7 +9104,7 @@ function setupShellDropdownsAndProjects() {
             }
             if (didMutateDom) {
               if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
-                window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+                window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread, { isRunning: Boolean(snapIsRunning || activeCoordRunning) });
               }
               normalizeStickerImgUrls(thread);
               if (snapIsRunning) removeChangedFilesCardsFromThread(thread);
@@ -8855,16 +9145,31 @@ function setupShellDropdownsAndProjects() {
             thread.dataset.csgRunning = "1";
             removeChangedFilesCardsFromThread(thread);
           }
-          if (snap.status || typeof snap.is_running === "boolean" || snap.subagents) {
-            const subRunning = Number(snap.subagents_running ?? snap.subagents?.running ?? 0);
+          if (
+            snap.status ||
+            typeof snap.is_running === "boolean" ||
+            snap.subagents ||
+            snap.status_summary ||
+            snap.running_timers_count != null ||
+            snap.overview?.status_summary
+          ) {
+            const subRunning = Number(snap.subagents_running ?? snap.running_subagents_count ?? snap.subagents?.running ?? 0);
             applyStatusWithHysteresis(
               {
                 status: snap.status || (snap.is_running ? "running" : "idle"),
                 is_running: Boolean(snap.is_running),
-                focus: snap.focus || snap.status_message || "",
+                focus: snap.focus || "",
+                status_message: snap.status_message || "",
+                tool_summary: snap.tool_summary || snap.toolSummary || "",
                 subagents_running: subRunning,
+                waiting_subagents_count: snap.waiting_subagents_count ?? snap.subagents?.waiting ?? 0,
+                active_goals_count: snap.active_goals_count ?? snap.goals?.active ?? 0,
+                background_tasks_count: snap.background_tasks_count ?? 0,
+                running_timers_count: snap.running_timers_count ?? snap.runningTimersCount ?? snap.timers_running ?? snap.timers?.running,
+                status_summary: snap.status_summary || snap.statusSummary || snap.overview?.status_summary || "",
                 step_started_at_ms: Number(snap.step_started_at_ms || 0),
                 turn_started_at_ms: Number(snap.turn_started_at_ms || 0),
+                overview: snap.overview,
               },
               !snap.is_running
             );
@@ -10746,9 +11051,10 @@ function setupShellDropdownsAndProjects() {
       if (opts && typeof opts.onMounted === "function") {
         try { opts.onMounted(overviewHandle); } catch (_) {}
       }
-      const updateInlineSubagentsLine = (runningCount) => {
-        const running = Math.max(0, Number(runningCount || 0) || 0);
-        activeSubagentsRunning = running;
+      const updateInlineSubagentsLine = (overviewData) => {
+        const info = overviewData && typeof overviewData === "object"
+          ? overviewData
+          : { running_subagents_count: Math.max(0, Number(overviewData || 0) || 0) };
         const stray = document.getElementById("csg-inline-subagents-status");
         if (stray) stray.remove();
         const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
@@ -10757,19 +11063,14 @@ function setupShellDropdownsAndProjects() {
           removeAllIdleStatusNodes(thread);
           return;
         }
-        if (window.CSGChatRenderer && typeof window.CSGChatRenderer.updateTurnIdleStatus === "function") {
-          window.CSGChatRenderer.updateTurnIdleStatus(thread, {
-            subagentsRunning: running,
-            running_subagents_count: running,
-          });
-        }
+        applyIdleStatusSummary(thread, info);
       };
       if (cid) {
-        fetch(`${ENV_API_BASE}/api/overview?id=${encodeURIComponent(cid)}`, { credentials: "include" })
-          .then((r) => (r.ok ? r.json() : null))
+        fetch(`${ENV_API_BASE}/api/conversations/${encodeURIComponent(cid)}/overview`, { credentials: "include" })
+          .then((r) => (r.ok ? r.json() : fetch(`${ENV_API_BASE}/api/overview?id=${encodeURIComponent(cid)}`, { credentials: "include" }).then((r2) => (r2.ok ? r2.json() : null))))
           .then((data) => {
             if (cid !== activeConversationId || !data) return;
-            updateInlineSubagentsLine(data?.subagents?.running ?? data?.runningSubagents ?? 0);
+            updateInlineSubagentsLine(data);
             if (overviewHandle && typeof overviewHandle.applyData === "function") {
               overviewHandle.applyData(data);
             }

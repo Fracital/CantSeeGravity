@@ -286,6 +286,7 @@ export function normalizeStreamTurn(raw, index = 0) {
     ended_at_ms: Number.isFinite(endedAtMs) && endedAtMs > 0 ? endedAtMs : null,
     tool_calls: toolCalls,
     attachments: normalizedAttachments,
+    artifacts: Array.isArray(raw.artifacts) ? raw.artifacts : [],
     files: Array.isArray(raw.files) ? raw.files : [],
     changed_files: changedFilesArr,
     diff: diffObj,
@@ -3443,9 +3444,10 @@ export function formatStepRowPresentation(tc) {
   const endLine = Number(obj.endLine || args.EndLine || 0) || 0;
   const lineRange = startLine > 0 ? (endLine > startLine ? ` #L${startLine}-${endLine}` : ` #L${startLine}`) : "";
   const extBadge = fileExtBadge(targetBase);
-  const summaryText = redactSecretText(unquoteArg(obj.toolSummary || args.toolSummary || obj.summary || obj.label || "")).trim();
+  const summaryText = redactSecretText(unquoteArg(obj.toolSummary || obj.tool_summary || args.toolSummary || args.tool_summary || obj.summary || obj.label || "")).trim();
   const cmd = redactSecretText(unquoteArg(summaryText || obj.command || args.CommandLine || args.command || args.cmd || "")).trim();
   const query = redactSecretText(unquoteArg(args.Query || args.query || args.Pattern || args.pattern || summaryText)).trim();
+  const isStepRunning = /^(?:running|in_progress|active)$/i.test(String(obj.status || obj.state || "").trim());
 
   /* Real Antigravity Worked-for rows have zero invented left-side icons */
   if (lower === "read_board") {
@@ -3469,7 +3471,12 @@ export function formatStepRowPresentation(tc) {
   }
   if (lower === "run_command" || lower === "bash" || lower.includes("terminal") || lower === "command") {
     const shortCmd = cmd ? (cmd.length > 72 ? `${cmd.slice(0, 69)}...` : cmd) : "";
-    return { icon: "", label: shortCmd ? `Ran ${shortCmd}` : "Ran command", filePath: "" };
+    const verb = isStepRunning ? "Running" : "Ran";
+    if (shortCmd) {
+      const hasLeadingVerb = isStepRunning && /^running\s+/i.test(shortCmd);
+      return { icon: "", label: hasLeadingVerb ? shortCmd : `${verb} ${shortCmd}`, filePath: "" };
+    }
+    return { icon: "", label: `${verb} command`, filePath: "" };
   }
   if (lower === "read_file" || lower === "view_file" || lower.startsWith("view_file") || lower === "read") {
     const bPrefix = extBadge ? `${extBadge} ` : "";
@@ -4183,11 +4190,13 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const cleanContent = stripGoalMarkers(ctxSummary.hasSummary ? ctxSummary.remainder : turn.content);
   const trimmedText = (cleanContent || "").trim();
   const hasAttachments = turn.attachments && turn.attachments.length > 0;
+  const hasArtifacts = (Array.isArray(turn.artifacts) && turn.artifacts.length > 0) ||
+    (Array.isArray(rawTurn?.artifacts) && rawTurn.artifacts.length > 0);
   const nonThinkingTools = Array.isArray(turn.tool_calls)
     ? turn.tool_calls.filter((tc) => tc && !isThinkingToolCall(tc))
     : [];
   const hasTools = nonThinkingTools.length > 0;
-  if (!trimmedText && !hasAttachments && !hasTools && !turn.error && !ctxSummary.hasSummary && turn.role !== "user") {
+  if (!trimmedText && !hasAttachments && !hasArtifacts && !hasTools && !turn.error && !ctxSummary.hasSummary && turn.role !== "user") {
     return emptyDroppedTurn();
   }
   const isToolTurn = rawKind === "tool" || (hasTools && !trimmedText && /^(?:tool execution|tool|worked)$/i.test(rawTitle));
@@ -4543,6 +4552,57 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       hasTurnCards = true;
     }
   }
+  const turnArtifacts = Array.isArray(turn.artifacts) && turn.artifacts.length > 0
+    ? turn.artifacts
+    : (Array.isArray(rawTurn?.artifacts) && rawTurn.artifacts.length > 0 ? rawTurn.artifacts : null);
+  if (turnArtifacts) {
+    for (const art of turnArtifacts) {
+      if (!art || typeof art !== "object") continue;
+      const artPath = String(art.path || art.uri || "").trim();
+      const artTitle = String(art.title || art.name || (artPath ? baseNameOfPath(artPath) : "") || "Artifact").trim();
+      const artSummary = String(art.summary || art.description || "").trim();
+      const artCard = document.createElement("div");
+      artCard.setAttribute("role", "button");
+      artCard.setAttribute("tabindex", "0");
+      artCard.setAttribute("data-test" + "id", "artifact-card");
+      artCard.setAttribute("data-csg-artifact-card", "1");
+      if (artPath) artCard.setAttribute("data-artifact-path", artPath);
+      artCard.className = "rounded-xl border border-border bg-card/40 px-3.5 py-2.5 flex flex-col gap-1 cursor-pointer hover:bg-secondary/40 text-left w-full";
+      const artHdr = document.createElement("div");
+      artHdr.className = "flex items-center gap-2 min-w-0";
+      const artIcon = document.createElement("span");
+      artIcon.className = "inline-flex shrink-0 items-center text-muted-foreground";
+      artIcon.innerHTML = STEP_ICON_FILE_SVG;
+      const artTitleEl = document.createElement("span");
+      artTitleEl.className = "font-semibold text-sm text-foreground truncate";
+      artTitleEl.textContent = artTitle;
+      artHdr.appendChild(artIcon);
+      artHdr.appendChild(artTitleEl);
+      artCard.appendChild(artHdr);
+      if (artSummary) {
+        const artSumEl = document.createElement("div");
+        artSumEl.className = "text-xs text-muted-foreground line-clamp-2";
+        artSumEl.textContent = artSummary;
+        artCard.appendChild(artSumEl);
+      }
+      const openArtifact = () => {
+        if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+          window.dispatchEvent(new CustomEvent("csg:open-artifact", {
+            detail: { path: artPath, uri: artPath, title: artTitle }
+          }));
+        }
+      };
+      artCard.addEventListener("click", openArtifact);
+      artCard.addEventListener("keydown", (ev) => {
+        if (ev && (ev.key === "Enter" || ev.key === " ")) {
+          ev.preventDefault();
+          openArtifact();
+        }
+      });
+      turnCards.appendChild(artCard);
+      hasTurnCards = true;
+    }
+  }
   const turnDiffPayload = turn.diff && (Number(turn.diff.file_count || 0) > 0 || (Array.isArray(turn.diff.files) && turn.diff.files.length > 0))
     ? turn.diff
     : (Array.isArray(turn.changed_files) && turn.changed_files.length > 0
@@ -4584,9 +4644,10 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       compacting: Boolean(turn.compacting ?? opts.compacting),
       running_subagents_count: turn.running_subagents_count ?? turn.subagents_running ?? turn.subagentsRunning ?? opts.running_subagents_count ?? opts.subagentsRunning ?? opts.subagents_running ?? 0,
       waiting_subagents_count: turn.waiting_subagents_count ?? opts.waiting_subagents_count ?? opts.waitingSubagents ?? 0,
-      backgroundTasksRunning: turn.background_tasks_running ?? turn.backgroundTasksRunning ?? opts.backgroundTasksRunning ?? opts.background_tasks_running ?? 0,
-      activeGoals: turn.active_goals ?? turn.activeGoals ?? opts.activeGoals ?? opts.active_goals ?? 0,
-      blockedSubagents: turn.blocked_subagents ?? turn.blockedSubagents ?? opts.blockedSubagents ?? opts.blocked_subagents ?? 0
+      running_timers_count: turn.running_timers_count ?? turn.runningTimersCount ?? opts.running_timers_count ?? opts.runningTimersCount ?? 0,
+      backgroundTasksRunning: turn.background_tasks_running ?? turn.backgroundTasksRunning ?? turn.running_bg ?? opts.backgroundTasksRunning ?? opts.background_tasks_running ?? opts.running_bg ?? 0,
+      activeGoals: turn.active_goals_count ?? turn.active_goals ?? turn.activeGoals ?? opts.active_goals_count ?? opts.activeGoals ?? opts.active_goals ?? 0,
+      blockedSubagents: turn.blocked ?? turn.blocked_subagents ?? turn.blockedSubagents ?? opts.blocked ?? opts.blockedSubagents ?? opts.blocked_subagents ?? 0
     });
     if (idleSummaryText) {
       tb.appendChild(createIdleStatusSummaryButton(idleSummaryText, opts));
@@ -4954,17 +5015,77 @@ export function sweepChatThreadIntegrity(rootEl) {
   }
 }
 
-export function mergeConsecutiveWorkedRows(threadEl) {
-  if (!threadEl || !threadEl.children || threadEl.children.length < 2) return 0;
-  let mergedCount = 0;
-  const kids = Array.from(threadEl.children);
-  const isWorkedOnlyNode = (el) => Boolean(
-    el && (
-      (el._csgWorkedMeta && el._csgWorkedMeta.isWorkedOnly) ||
-      (typeof el.getAttribute === "function" && el.getAttribute("data-csg-worked-only") === "1")
-    )
-  );
+function parseWorkedForSecondsFromText(text) {
+  const raw = String(text || "").trim();
+  if (!raw) return 0;
+  let total = 0;
+  const h = raw.match(/(\d+)\s*h\b/i);
+  const m = raw.match(/(\d+)\s*m\b/i);
+  const s = raw.match(/(\d+)\s*s\b/i);
+  if (h) total += Number(h[1]) * 3600;
+  if (m) total += Number(m[1]) * 60;
+  if (s) total += Number(s[1]);
+  return total;
+}
 
+export function mergeConsecutiveWorkedRows(threadEl, opts = {}) {
+  if (!threadEl || !threadEl.children || threadEl.children.length === 0) return 0;
+  let mergedCount = 0;
+  const wfSel = "[data-test" + "id=\"worked-for-collapsible\"]";
+  const uMsgAttr = "data-test" + "id";
+  const nonWorkedContentSel =
+    '[data-markdown-root], [data-test' + 'id="user-message"], [data-test' + 'id="cascade-system-message-toolbar"], ' +
+    '[data-test' + 'id="changed-files-card"], [data-test' + 'id="steps-checklist-card"], ' +
+    '[data-test' + 'id="artifact-card"], [data-csg-artifact-card="1"], [data-csg-live-status="1"], ' +
+    '[data-csg-error-banner="1"], img, video, audio';
+
+  /* Restore any previously folded trailing worked-only rows before merging */
+  for (const child of Array.from(threadEl.children)) {
+    if (child && typeof child.getAttribute === "function" && child.getAttribute("data-csg-trailing-worked-hidden") === "1") {
+      child.hidden = false;
+      child.removeAttribute("data-csg-trailing-worked-hidden");
+    }
+  }
+
+  const isInvisibleSpacerNode = (el) => {
+    if (!el || el.nodeType !== 1) return true;
+    const g = typeof el.getAttribute === "function" ? el.getAttribute.bind(el) : () => null;
+    if (g("data-csg-live-status") === "1" || g("data-csg-working-glimmer") === "1" || g("data-csg-live-status-panel") === "1") {
+      return false;
+    }
+    if (el.hidden === true) return true;
+    if (el.style && (el.style.display === "none" || el.style.visibility === "hidden")) return true;
+    if (el.classList && el.classList.contains("hidden")) return true;
+    const text = String(el.textContent || "").trim();
+    if (!text) {
+      const hasInteractiveOrMedia = typeof el.querySelector === "function" &&
+        Boolean(el.querySelector("button, img, svg, video, audio, canvas, iframe, input, textarea"));
+      if (!hasInteractiveOrMedia) return true;
+    }
+    return false;
+  };
+
+  const isWorkedOnlyNode = (el) => {
+    if (!el || el.nodeType !== 1) return false;
+    const g = typeof el.getAttribute === "function" ? el.getAttribute.bind(el) : () => null;
+    if (g(uMsgAttr) === "user-message" || g("data-csg-status-row") === "1" ||
+        g("data-csg-live-status") === "1" || g("data-csg-working-glimmer") === "1" ||
+        g("data-csg-live-status-panel") === "1") {
+      return false;
+    }
+    if (el._csgWorkedMeta && el._csgWorkedMeta.isWorkedOnly) return true;
+    if (g("data-csg-worked-only") === "1") return true;
+    if (typeof el.querySelector !== "function") return false;
+    const wfBtn = el.querySelector(wfSel);
+    if (!wfBtn) return false;
+    if (el.querySelector(nonWorkedContentSel)) return false;
+    const wfWrap = wfBtn.parentElement || wfBtn;
+    const totalText = String(el.textContent || "").replace(/\s+/g, " ").trim();
+    const wrapText = String(wfWrap.textContent || "").replace(/\s+/g, " ").trim();
+    return totalText === wrapText;
+  };
+
+  const kids = Array.from(threadEl.children);
   let i = 0;
   while (i < kids.length) {
     const node = kids[i];
@@ -4975,22 +5096,35 @@ export function mergeConsecutiveWorkedRows(threadEl) {
 
     const run = [node];
     let j = i + 1;
-    while (j < kids.length && isWorkedOnlyNode(kids[j])) {
-      run.push(kids[j]);
-      j++;
+    let nextNonSpacer = j;
+    while (j < kids.length) {
+      if (isWorkedOnlyNode(kids[j])) {
+        run.push(kids[j]);
+        j++;
+        nextNonSpacer = j;
+      } else if (isInvisibleSpacerNode(kids[j])) {
+        j++;
+      } else {
+        nextNonSpacer = j;
+        break;
+      }
     }
 
-    const follower = j < kids.length ? kids[j] : null;
+    const follower = nextNonSpacer < kids.length ? kids[nextNonSpacer] : null;
     const canAttachToFollower = Boolean(
       follower &&
-      follower._csgWorkedMeta &&
-      !follower._csgWorkedMeta.isWorkedOnly &&
+      !isWorkedOnlyNode(follower) &&
+      !isInvisibleSpacerNode(follower) &&
+      follower.getAttribute?.(uMsgAttr) !== "user-message" &&
+      follower.getAttribute?.("data-csg-status-row") !== "1" &&
+      follower.getAttribute?.("data-csg-live-status") !== "1" &&
+      follower.getAttribute?.("data-csg-working-glimmer") !== "1" &&
       typeof follower.querySelector === "function" &&
       follower.querySelector('[data-step-list="true"]')
     );
 
     if (run.length === 1 && !canAttachToFollower) {
-      i = j;
+      i = nextNonSpacer;
       continue;
     }
 
@@ -4999,34 +5133,43 @@ export function mergeConsecutiveWorkedRows(threadEl) {
 
     const allTools = [];
     let sumDur = 0;
-    let maxWorkedForSec = 0;
     let minMs = null;
     let maxMs = null;
     let anyRunning = false;
 
     for (const s of sources) {
       const m = s && s._csgWorkedMeta;
-      if (!m) continue;
-      if (Array.isArray(m.toolCalls)) {
-        for (const tc of m.toolCalls) allTools.push(tc);
+      let nodeDur = 0;
+      if (m) {
+        if (Array.isArray(m.toolCalls)) {
+          for (const tc of m.toolCalls) allTools.push(tc);
+        }
+        if (typeof m.durationSec === "number" && m.durationSec > 0) {
+          nodeDur = m.durationSec;
+        } else if (typeof m.workedForSec === "number" && m.workedForSec > 0) {
+          nodeDur = m.workedForSec;
+        }
+        if (typeof m.startMs === "number") {
+          minMs = minMs === null ? m.startMs : Math.min(minMs, m.startMs);
+        }
+        if (typeof m.endMs === "number") {
+          maxMs = maxMs === null ? m.endMs : Math.max(maxMs, m.endMs);
+        }
+        if (m.isRunning) anyRunning = true;
       }
-      if (typeof m.workedForSec === "number" && m.workedForSec > maxWorkedForSec) {
-        maxWorkedForSec = m.workedForSec;
+      if (nodeDur === 0 && s && typeof s.querySelector === "function") {
+        const sBtn = s.querySelector(wfSel);
+        if (sBtn) {
+          nodeDur = parseWorkedForSecondsFromText(sBtn.textContent);
+        }
       }
-      if (typeof m.durationSec === "number" && m.durationSec > 0) sumDur += m.durationSec;
-      if (typeof m.startMs === "number") {
-        minMs = minMs === null ? m.startMs : Math.min(minMs, m.startMs);
-      }
-      if (typeof m.endMs === "number") {
-        maxMs = maxMs === null ? m.endMs : Math.max(maxMs, m.endMs);
-      }
-      if (m.isRunning) anyRunning = true;
+      if (nodeDur > 0) sumDur += nodeDur;
     }
 
     const spanSec = (minMs !== null && maxMs !== null && maxMs > minMs)
       ? Math.max(1, Math.round((maxMs - minMs) / 1000))
       : 0;
-    const totalSec = spanSec > 0 ? spanSec : (maxWorkedForSec > 0 ? maxWorkedForSec : sumDur);
+    const totalSec = spanSec > 0 ? spanSec : sumDur;
     const label = formatWorkedForLabel({
       seconds: totalSec > 0 ? totalSec : null,
       toolCount: allTools.length,
@@ -5045,7 +5188,6 @@ export function mergeConsecutiveWorkedRows(threadEl) {
       ? target.querySelector('[data-step-list="true"]')
       : null;
     if (stepList && (allTools.length > 0 || totalSec > 0)) {
-      const wfSel = "[data-test" + "id=\"worked-for-collapsible\"]";
       const existingBtn = stepList.querySelector(wfSel);
       if (existingBtn && existingBtn.parentElement && existingBtn.parentElement.parentElement === stepList) {
         stepList.replaceChild(newCollapsible, existingBtn.parentElement);
@@ -5054,10 +5196,20 @@ export function mergeConsecutiveWorkedRows(threadEl) {
       } else {
         stepList.appendChild(newCollapsible);
       }
+    } else if (!stepList && target && typeof target.querySelector === "function" && (allTools.length > 0 || totalSec > 0)) {
+      const existingBtn = target.querySelector(wfSel);
+      if (existingBtn && existingBtn.parentElement && existingBtn.parentElement.parentElement) {
+        existingBtn.parentElement.parentElement.replaceChild(newCollapsible, existingBtn.parentElement);
+      }
+    }
+
+    if (!canAttachToFollower && target && typeof target.setAttribute === "function") {
+      target.setAttribute("data-csg-worked-only", "1");
     }
 
     target._csgWorkedMeta = {
       ...tMeta,
+      isWorkedOnly: !canAttachToFollower,
       startMs: minMs,
       endMs: maxMs,
       durationSec: totalSec,
@@ -5072,7 +5224,30 @@ export function mergeConsecutiveWorkedRows(threadEl) {
         mergedCount++;
       }
     }
-    i = canAttachToFollower ? j + 1 : j;
+    i = canAttachToFollower ? nextNonSpacer + 1 : nextNonSpacer;
+  }
+
+  /* Fold/hide trailing worked-only rows while running so zero Worked for rows stack above the live Running line */
+  const isRunningNow = (opts && typeof opts.isRunning === "boolean")
+    ? opts.isRunning
+    : Boolean((opts && opts.is_running === true) || isConversationCurrentlyRunning(threadEl, opts));
+  if (isRunningNow) {
+    const tailKids = Array.from(threadEl.children);
+    for (let k = tailKids.length - 1; k >= 0; k--) {
+      const el = tailKids[k];
+      if (!el || el.nodeType !== 1) continue;
+      const g = typeof el.getAttribute === "function" ? el.getAttribute.bind(el) : () => null;
+      if (g("data-csg-live-status") === "1" || g("data-csg-working-glimmer") === "1" || g("data-csg-live-status-panel") === "1") {
+        continue;
+      }
+      if (isInvisibleSpacerNode(el)) continue;
+      if (isWorkedOnlyNode(el)) {
+        el.hidden = true;
+        el.setAttribute("data-csg-trailing-worked-hidden", "1");
+        continue;
+      }
+      break;
+    }
   }
 
   /* Wave 33d: tighten consecutive user bubbles (pt-0.5 vs pt-6) */
@@ -5641,9 +5816,22 @@ export function formatIdleStatusSummary(info = {}) {
   const tasksRunning = Math.max(
     0,
     Number(
+      info.running_bg ??
+      info.runningBg ??
+      info.running_background_tasks_count ??
       info.background_tasks_running ??
       info.backgroundTasksRunning ??
       info.tasksRunning ??
+      0
+    ) || 0
+  );
+  const timersRunning = Math.max(
+    0,
+    Number(
+      info.running_timers_count ??
+      info.runningTimersCount ??
+      info.timers_running ??
+      info.timersRunning ??
       0
     ) || 0
   );
@@ -5656,9 +5844,9 @@ export function formatIdleStatusSummary(info = {}) {
       (Array.isArray(info.goals) ? info.goals.filter((g) => g && g.active !== false && !g.done && g.status !== "completed" && g.status !== "cancelled").length : 0)
     ) || 0
   );
-  const blocked = Math.max(0, Number(info.blockedSubagents ?? info.blocked_subagents ?? 0) || 0);
+  const blocked = Math.max(0, Number(info.blocked ?? info.blockedSubagents ?? info.blocked_subagents ?? 0) || 0);
 
-  /* Wave 61b (#3108): when running_subagents_count > 0, ALWAYS prefer "<N> subagent(s) running" over "Waiting on ..." */
+  /* Honor non-empty explicit status_summary even when idle */
   const explicitSummary = String(info.status_summary ?? info.statusSummary ?? "").trim();
   if (info.compacting === true) {
     return "Compacting";
@@ -5678,6 +5866,9 @@ export function formatIdleStatusSummary(info = {}) {
     parts.push(`${totalRun} ${noun} running`);
   } else if (subWaiting > 0) {
     parts.push(`Waiting on ${subWaiting} ${subWaiting === 1 ? "subagent" : "subagents"}`);
+  }
+  if (timersRunning > 0) {
+    parts.push(timersRunning === 1 ? "Waiting for timer" : `Waiting for ${timersRunning} timers`);
   }
   if (activeGoals > 0) {
     parts.push(`${activeGoals} ${activeGoals === 1 ? "active goal" : "active goals"}`);

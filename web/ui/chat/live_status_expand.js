@@ -37,6 +37,10 @@ let runningPopoverEpoch = 0;
 let runningPopoverAbort = null;
 let runningPopoverTimer = null;
 
+let liveElapsedTimer = null;
+let liveElapsedStartMs = 0;
+let liveElapsedKey = "";
+
 function escapeHtml(raw) {
   return String(raw ?? "")
     .replace(/&/g, "&amp;")
@@ -214,6 +218,17 @@ function presentLiveStep(step) {
       filePath: pres.filePath || "",
       fileBase: pres.fileBase || ""
     };
+  }
+  if (step.toolSummary || step.tool_summary || (step.args && (step.args.toolSummary || step.args.tool_summary))) {
+    const pres = formatStepRowPresentation(step);
+    if (pres && pres.label) {
+      return {
+        icon: resolveAllowedStepIconKey(pres.icon),
+        label: resolveSenderUuidLabel(pres.label),
+        filePath: pres.filePath || "",
+        fileBase: pres.fileBase || ""
+      };
+    }
   }
   if (step.title && String(step.title).trim() && !step.name && !step.tool) {
     const t = String(step.title).trim();
@@ -407,13 +422,151 @@ export function setCollapsibleOpen(panel, open) {
   panel._csgCloseTimer = setTimeout(finishClose, 180);
 }
 
+function formatLiveElapsedSec(startedAtMs) {
+  const sec = Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000));
+  if (sec < 60) return `${sec}s`;
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}m ${s}s`;
+}
+
+function stopLiveElapsedTimer() {
+  if (liveElapsedTimer) {
+    clearInterval(liveElapsedTimer);
+    liveElapsedTimer = null;
+  }
+  liveElapsedStartMs = 0;
+  liveElapsedKey = "";
+}
+
+function parseStepStartMs(step, snap) {
+  const raw = step?.started_at_ms ?? step?.startedAtMs ?? step?.start_ms ??
+    snap?.step_started_at_ms ?? snap?.stepStartedAtMs ?? snap?.started_at_ms;
+  if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) return raw;
+  const dt = step?.created_at || step?.timestamp || "";
+  if (dt) {
+    const p = Date.parse(String(dt));
+    if (Number.isFinite(p) && p > 0) return p;
+  }
+  return 0;
+}
+
+function extractActiveStepInfo(snap) {
+  if (!snap || typeof snap !== "object") return { label: "", startedAtMs: 0 };
+  const candidates = [];
+  if (snap.active_step && typeof snap.active_step === "object") candidates.push(snap.active_step);
+  if (snap.current_step && typeof snap.current_step === "object") candidates.push(snap.current_step);
+  if (Array.isArray(snap.live_steps)) {
+    for (let i = snap.live_steps.length - 1; i >= 0; i--) candidates.push(snap.live_steps[i]);
+  }
+  if (Array.isArray(snap.in_flight_steps)) {
+    for (let i = snap.in_flight_steps.length - 1; i >= 0; i--) candidates.push(snap.in_flight_steps[i]);
+  }
+  const turns = Array.isArray(snap.turns) ? snap.turns : [];
+  for (let i = turns.length - 1; i >= Math.max(0, turns.length - 12); i--) {
+    const t = turns[i];
+    if (!t || typeof t !== "object") continue;
+    if (t.role === "user") break;
+    if (Array.isArray(t.tool_calls)) {
+      for (let j = t.tool_calls.length - 1; j >= 0; j--) candidates.push(t.tool_calls[j]);
+    }
+    if (Array.isArray(t.steps)) {
+      for (let j = t.steps.length - 1; j >= 0; j--) candidates.push(t.steps[j]);
+    }
+    candidates.push(t);
+  }
+
+  let best = null;
+  for (const c of candidates) {
+    if (!c || typeof c !== "object" || isThinkingStep(c) || isGenericNoiseStep(c)) continue;
+    const args = (c.args && typeof c.args === "object")
+      ? c.args
+      : ((c.arguments && typeof c.arguments === "object") ? c.arguments : {});
+    const toolSummary = String(
+      c.toolSummary || c.tool_summary || args.toolSummary || args.tool_summary || c.summary || ""
+    ).trim();
+    const cmd = String(c.command || args.CommandLine || args.command || args.cmd || "").trim();
+    const isRunningStep = /^(?:running|in_progress|active)$/i.test(String(c.status || c.state || "").trim());
+    if (toolSummary || cmd) {
+      best = { item: c, toolSummary, cmd, isRunningStep };
+      if (isRunningStep) break;
+    }
+  }
+  if (!best) return { label: "", startedAtMs: 0 };
+
+  const rawText = best.toolSummary || best.cmd;
+  const trimmed = rawText.length > 96 ? `${rawText.slice(0, 93)}...` : rawText;
+  const nameLower = String(best.item.name || best.item.tool || best.item.kind || "").toLowerCase();
+  const isCmd = !nameLower || nameLower === "run_command" || nameLower === "bash" || nameLower === "command" || nameLower.includes("terminal") || Boolean(best.cmd);
+  const alreadyGerund = /^(?:running|reading|editing|searching|exploring|checking|building|testing|deploying|inspecting|listing|updating|analyzing|waiting|compacting|working|calling|browsing|posting)\b/i.test(trimmed);
+  const label = alreadyGerund ? trimmed : (isCmd ? `Running ${trimmed}` : trimmed);
+  return {
+    label,
+    startedAtMs: parseStepStartMs(best.item, snap)
+  };
+}
+
+function syncLiveStatusElapsed(rowEl, labelText, startedAtMs) {
+  if (!rowEl) return;
+  const lbl = String(labelText || "").trim();
+  const isGeneric = !lbl || /^(?:working|compacting|\d+\s+subagents?\s+running)$/i.test(lbl);
+  let elapsedEl = typeof rowEl.querySelector === "function"
+    ? rowEl.querySelector('[data-csg-status-elapsed="1"]')
+    : null;
+  if (!elapsedEl && typeof document !== "undefined") {
+    elapsedEl = document.createElement("span");
+    elapsedEl.setAttribute("data-csg-status-elapsed", "1");
+    elapsedEl.className = "tabular-nums text-muted-foreground/75 ml-1.5 shrink-0";
+    const chev = rowEl.querySelector('[data-csg-live-chevron="1"]');
+    if (chev && chev.parentElement === rowEl) {
+      rowEl.insertBefore(elapsedEl, chev);
+    } else {
+      rowEl.appendChild(elapsedEl);
+    }
+  }
+  if (!elapsedEl) return;
+
+  if (isGeneric && !(Number.isFinite(startedAtMs) && startedAtMs > 0)) {
+    return;
+  }
+  const key = `${lbl}|${startedAtMs || 0}`;
+  if (key !== liveElapsedKey || !liveElapsedStartMs) {
+    liveElapsedKey = key;
+    liveElapsedStartMs = (Number.isFinite(startedAtMs) && startedAtMs > 0) ? startedAtMs : Date.now();
+  }
+  elapsedEl.hidden = false;
+  elapsedEl.textContent = formatLiveElapsedSec(liveElapsedStartMs);
+  if (!liveElapsedTimer && typeof setInterval === "function") {
+    liveElapsedTimer = setInterval(() => {
+      const liveRow = typeof document !== "undefined" ? document.querySelector(LIVE_STATUS_SEL) : null;
+      if (!liveRow || !liveRow.isConnected) {
+        stopLiveElapsedTimer();
+        return;
+      }
+      const el = liveRow.querySelector('[data-csg-status-elapsed="1"]');
+      if (el && !el.hidden && liveElapsedStartMs > 0) {
+        const txt = formatLiveElapsedSec(liveElapsedStartMs);
+        if (el.textContent !== txt) el.textContent = txt;
+      }
+    }, 1000);
+  }
+}
+
 function syncChevron(rowEl, open) {
   if (!rowEl) return;
   rowEl.setAttribute("aria-expanded", open ? "true" : "false");
   if (!rowEl.getAttribute("role")) rowEl.setAttribute("role", "button");
   if (!rowEl.getAttribute("tabindex")) rowEl.setAttribute("tabindex", "0");
   if (rowEl.style) rowEl.style.cursor = "pointer";
-  const svg = typeof rowEl.querySelector === "function" ? rowEl.querySelector("svg") : null;
+  let svg = typeof rowEl.querySelector === "function" ? rowEl.querySelector("svg") : null;
+  if (!svg && typeof document !== "undefined" && typeof rowEl.appendChild === "function") {
+    const chevWrap = document.createElement("span");
+    chevWrap.setAttribute("data-csg-live-chevron", "1");
+    chevWrap.className = "inline-flex shrink-0 items-center ml-0.5";
+    chevWrap.innerHTML = ICON_CHEVRON_RIGHT_SVG;
+    rowEl.appendChild(chevWrap);
+    svg = chevWrap.firstElementChild;
+  }
   if (svg && svg.classList) {
     svg.classList.add("h-3.5", "w-3.5", "shrink-0", "transition-all", "duration-200");
     svg.classList.toggle("rotate-90", open);
@@ -875,12 +1028,24 @@ function reconcileLiveStatusDom() {
   const row = document.querySelector(LIVE_STATUS_SEL);
   const orphanPanels = document.querySelectorAll(`[${LIVE_PANEL_ATTR}="1"]`);
   if (!row) {
+    stopLiveElapsedTimer();
     for (const p of orphanPanels) p.remove();
     return;
   }
   const cid = getActiveConversationId();
   const open = isExpanded(cid);
   syncChevron(row, open);
+  const currentLbl = row.querySelector?.(".shimmer-text-content")?.textContent?.trim() || "";
+  if (currentLbl && /^(?:running command|running tool)$/i.test(currentLbl) && lastSnapshotCache) {
+    const activeStep = extractActiveStepInfo(lastSnapshotCache);
+    if (activeStep.label) {
+      const lblEl = row.querySelector(".shimmer-text-content");
+      if (lblEl) lblEl.textContent = activeStep.label;
+      syncLiveStatusElapsed(row, activeStep.label, activeStep.startedAtMs);
+    }
+  } else if (currentLbl && !/^(?:working|\d+\s+subagents?\s+running)$/i.test(currentLbl)) {
+    syncLiveStatusElapsed(row, currentLbl, 0);
+  }
   const panel = findOrCreatePanelForRow(row);
   for (const p of orphanPanels) {
     if (p !== panel) p.remove();
@@ -957,7 +1122,7 @@ export function installLiveStatusDelegation(rootEl = null) {
         const cid = String(snap.conversation_id || getActiveConversationId());
         const steps = getLiveStepsFromSnapshot(snap);
         LAST_STEPS_BY_CONV.set(cid, steps);
-        /* Wave 70b + continuous parity: keep live status label fresh (Compacting / N subagents running / fresh focus) */
+        /* Wave 70b + Wave 161: keep live status label fresh with real step toolSummary + elapsed seconds + chevron */
         const summary = String(snap.status_summary || snap.statusSummary || "").trim();
         const rawFocus = String(snap.focus || snap.status_message || "").trim();
         const isCompacting = Boolean(snap.compacting);
@@ -965,24 +1130,32 @@ export function installLiveStatusDelegation(rootEl = null) {
           0,
           Number(snap.running_subagents_count ?? snap.subagents_running ?? snap.subagentsRunning ?? 0) || 0
         );
+        const activeStep = extractActiveStepInfo(snap);
+        const isGenericFocus = !rawFocus || /^(?:working|running command|running tool|tool execution)$/i.test(rawFocus);
         let desiredLabel = "";
-        if (isCompacting && (!rawFocus || /^working$/i.test(rawFocus))) {
+        if (activeStep.label && isGenericFocus) {
+          desiredLabel = activeStep.label;
+        } else if (isCompacting && isGenericFocus) {
           desiredLabel = summary || "Compacting";
-        } else if (subRunning > 0 && (!rawFocus || /^working$/i.test(rawFocus))) {
+        } else if (subRunning > 0 && isGenericFocus) {
           desiredLabel = (summary && !/^waiting\s+on\b/i.test(summary))
             ? summary
             : `${subRunning} ${subRunning === 1 ? "subagent" : "subagents"} running`;
-        } else if (rawFocus && !/^working$/i.test(rawFocus)) {
+        } else if (rawFocus && !isGenericFocus) {
           desiredLabel = rawFocus;
         } else if (summary) {
           desiredLabel = summary;
         }
-        if (desiredLabel) {
-          const liveRow = document.querySelector(LIVE_STATUS_SEL);
-          const lblEl = liveRow && liveRow.querySelector(".shimmer-text-content");
-          if (lblEl && String(lblEl.textContent || "").trim() !== desiredLabel) {
-            lblEl.textContent = desiredLabel;
+        const liveRow = document.querySelector(LIVE_STATUS_SEL);
+        if (liveRow) {
+          if (desiredLabel) {
+            const lblEl = liveRow.querySelector(".shimmer-text-content");
+            if (lblEl && String(lblEl.textContent || "").trim() !== desiredLabel) {
+              lblEl.textContent = desiredLabel;
+            }
           }
+          syncChevron(liveRow, isExpanded(cid));
+          syncLiveStatusElapsed(liveRow, desiredLabel || rawFocus, activeStep.startedAtMs);
         }
         if (isExpanded(cid)) {
           const panel = document.querySelector(`[${LIVE_PANEL_ATTR}="1"]`);
@@ -990,6 +1163,7 @@ export function installLiveStatusDelegation(rootEl = null) {
         }
       });
       window.addEventListener("csg:new-conversation", () => {
+        stopLiveElapsedTimer();
         closeRunningItemsPopover();
         const panels = document.querySelectorAll(`[${LIVE_PANEL_ATTR}="1"]`);
         for (const p of panels) p.remove();
