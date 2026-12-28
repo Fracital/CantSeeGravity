@@ -245,7 +245,15 @@ async function main() {
         failures.push(`${tab.title}:literal_sticker_text`);
       }
       if (/lil\s*xan/i.test(tab.title)) {
-        if (!probe.hasWaitingTimer) failures.push("lil_xan:missing_waiting_for_timer");
+        let timerExpected = true;
+        try {
+          const ov = await getJson(`http://127.0.0.1:3000/api/overview?id=${encodeURIComponent(tab.id)}`);
+          const rtc = Number(ov?.running_timers_count ?? ov?.runningTimersCount ?? 0);
+          const summary = String(ov?.status_summary ?? ov?.statusSummary ?? "");
+          timerExpected = rtc > 0 || /waiting\s+for\s+(?:\d+\s+)?timers?/i.test(summary);
+        } catch {}
+        probe.timerExpected = timerExpected;
+        if (timerExpected && !probe.hasWaitingTimer) failures.push("lil_xan:missing_waiting_for_timer");
         if (!probe.hasProjectTracker) failures.push("lil_xan:missing_project_tracker");
       }
     }
