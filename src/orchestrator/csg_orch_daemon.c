@@ -10513,6 +10513,747 @@ static size_t render_thread_snapshot_json(
 	return pos;
 }
 
+typedef struct {
+	uint8_t *data;
+	size_t   len;
+	size_t   cap;
+	bool     oom;
+} csg_bin_buf_t;
+
+static void csg_bin_init(csg_bin_buf_t *b, size_t initial_cap) {
+	b->data = NULL;
+	b->len = 0u;
+	b->cap = 0u;
+	b->oom = false;
+	if (initial_cap > 0u) {
+		b->data = (uint8_t *)malloc(initial_cap);
+		if (b->data) b->cap = initial_cap;
+		else b->oom = true;
+	}
+}
+
+static void csg_bin_free(csg_bin_buf_t *b) {
+	free(b->data);
+	b->data = NULL;
+	b->len = 0u;
+	b->cap = 0u;
+}
+
+static bool csg_bin_reserve(csg_bin_buf_t *b, size_t extra) {
+	if (b->oom) return false;
+	if (extra > SIZE_MAX - b->len) {
+		b->oom = true;
+		return false;
+	}
+	size_t need = b->len + extra;
+	if (need <= b->cap) return true;
+	size_t ncap = b->cap ? b->cap : 512u;
+	while (ncap < need) {
+		if (ncap > SIZE_MAX / 2u) {
+			ncap = need;
+			break;
+		}
+		ncap *= 2u;
+	}
+	uint8_t *nd = (uint8_t *)realloc(b->data, ncap);
+	if (!nd) {
+		b->oom = true;
+		return false;
+	}
+	b->data = nd;
+	b->cap = ncap;
+	return true;
+}
+
+static void csg_bin_u8(csg_bin_buf_t *b, uint8_t v) {
+	if (csg_bin_reserve(b, 1u)) b->data[b->len++] = v;
+}
+
+static void csg_bin_u16(csg_bin_buf_t *b, uint16_t v) {
+	if (csg_bin_reserve(b, 2u)) {
+		b->data[b->len++] = (uint8_t)((v >> 8) & 0xffu);
+		b->data[b->len++] = (uint8_t)(v & 0xffu);
+	}
+}
+
+static void csg_bin_u32(csg_bin_buf_t *b, uint32_t v) {
+	if (csg_bin_reserve(b, 4u)) {
+		b->data[b->len++] = (uint8_t)((v >> 24) & 0xffu);
+		b->data[b->len++] = (uint8_t)((v >> 16) & 0xffu);
+		b->data[b->len++] = (uint8_t)((v >> 8) & 0xffu);
+		b->data[b->len++] = (uint8_t)(v & 0xffu);
+	}
+}
+
+static void csg_bin_i32(csg_bin_buf_t *b, int32_t v) {
+	csg_bin_u32(b, (uint32_t)v);
+}
+
+static void csg_bin_f64(csg_bin_buf_t *b, double v) {
+	uint64_t bits = 0u;
+	memcpy(&bits, &v, sizeof(bits));
+	if (csg_bin_reserve(b, 8u)) {
+		b->data[b->len++] = (uint8_t)((bits >> 56) & 0xffu);
+		b->data[b->len++] = (uint8_t)((bits >> 48) & 0xffu);
+		b->data[b->len++] = (uint8_t)((bits >> 40) & 0xffu);
+		b->data[b->len++] = (uint8_t)((bits >> 32) & 0xffu);
+		b->data[b->len++] = (uint8_t)((bits >> 24) & 0xffu);
+		b->data[b->len++] = (uint8_t)((bits >> 16) & 0xffu);
+		b->data[b->len++] = (uint8_t)((bits >> 8) & 0xffu);
+		b->data[b->len++] = (uint8_t)(bits & 0xffu);
+	}
+}
+
+static void csg_bin_bytes(csg_bin_buf_t *b, const uint8_t *src, size_t n) {
+	if (n == 0u) return;
+	if (csg_bin_reserve(b, n)) {
+		memcpy(b->data + b->len, src, n);
+		b->len += n;
+	}
+}
+
+/* Return valid UTF-8 prefix length <= max_len, never splitting a multi-byte sequence. */
+static size_t csg_bin_utf8_write(csg_bin_buf_t *b, const char *s, size_t max_len) {
+	if (!s || max_len == 0u) return 0u;
+	size_t slen = strlen(s);
+	size_t i = 0u;
+	size_t written = 0u;
+	while (i < slen && written < max_len) {
+		uint8_t c0 = (uint8_t)s[i];
+		if (c0 < 0x80u) {
+			csg_bin_u8(b, c0);
+			i += 1u;
+			written += 1u;
+		} else if ((c0 & 0xE0u) == 0xC0u && i + 1u < slen) {
+			uint8_t c1 = (uint8_t)s[i + 1u];
+			if ((c1 & 0xC0u) == 0x80u && c0 >= 0xC2u) {
+				if (written + 2u > max_len) break;
+				csg_bin_u8(b, c0);
+				csg_bin_u8(b, c1);
+				i += 2u;
+				written += 2u;
+			} else {
+				csg_bin_u8(b, '?');
+				i += 1u;
+				written += 1u;
+			}
+		} else if ((c0 & 0xF0u) == 0xE0u && i + 2u < slen) {
+			uint8_t c1 = (uint8_t)s[i + 1u];
+			uint8_t c2 = (uint8_t)s[i + 2u];
+			bool valid = ((c1 & 0xC0u) == 0x80u && (c2 & 0xC0u) == 0x80u) &&
+			             !(c0 == 0xE0u && c1 < 0xA0u) &&
+			             !(c0 == 0xEDu && c1 >= 0xA0u);
+			if (valid) {
+				if (written + 3u > max_len) break;
+				csg_bin_u8(b, c0);
+				csg_bin_u8(b, c1);
+				csg_bin_u8(b, c2);
+				i += 3u;
+				written += 3u;
+			} else {
+				csg_bin_u8(b, '?');
+				i += 1u;
+				written += 1u;
+			}
+		} else if ((c0 & 0xF8u) == 0xF0u && i + 3u < slen) {
+			uint8_t c1 = (uint8_t)s[i + 1u];
+			uint8_t c2 = (uint8_t)s[i + 2u];
+			uint8_t c3 = (uint8_t)s[i + 3u];
+			bool valid = ((c1 & 0xC0u) == 0x80u && (c2 & 0xC0u) == 0x80u && (c3 & 0xC0u) == 0x80u) &&
+			             !(c0 == 0xF0u && c1 < 0x90u) &&
+			             !(c0 == 0xF4u && c1 >= 0x90u) &&
+			             (c0 <= 0xF4u);
+			if (valid) {
+				if (written + 4u > max_len) break;
+				csg_bin_u8(b, c0);
+				csg_bin_u8(b, c1);
+				csg_bin_u8(b, c2);
+				csg_bin_u8(b, c3);
+				i += 4u;
+				written += 4u;
+			} else {
+				csg_bin_u8(b, '?');
+				i += 1u;
+				written += 1u;
+			}
+		} else {
+			csg_bin_u8(b, '?');
+			i += 1u;
+			written += 1u;
+		}
+	}
+	return written;
+}
+
+static void csg_bin_patch_u16(csg_bin_buf_t *b, size_t off, uint16_t v) {
+	if (!b->oom && off + 2u <= b->len) {
+		b->data[off] = (uint8_t)((v >> 8) & 0xffu);
+		b->data[off + 1u] = (uint8_t)(v & 0xffu);
+	}
+}
+
+static void csg_bin_patch_u32(csg_bin_buf_t *b, size_t off, uint32_t v) {
+	if (!b->oom && off + 4u <= b->len) {
+		b->data[off] = (uint8_t)((v >> 24) & 0xffu);
+		b->data[off + 1u] = (uint8_t)((v >> 16) & 0xffu);
+		b->data[off + 2u] = (uint8_t)((v >> 8) & 0xffu);
+		b->data[off + 3u] = (uint8_t)(v & 0xffu);
+	}
+}
+
+static void csg_bin_str16(csg_bin_buf_t *b, const char *s) {
+	size_t len_off = b->len;
+	csg_bin_u16(b, 0u);
+	size_t written = csg_bin_utf8_write(b, s ? s : "", 0xffffu);
+	csg_bin_patch_u16(b, len_off, (uint16_t)written);
+}
+
+static void csg_bin_str32(csg_bin_buf_t *b, const char *s) {
+	size_t len_off = b->len;
+	csg_bin_u32(b, 0u);
+	size_t written = csg_bin_utf8_write(b, s ? s : "", 0x7fffffffu);
+	csg_bin_patch_u32(b, len_off, (uint32_t)written);
+}
+
+static uint8_t csg_bin_role_code(const char *role) {
+	if (!role) return 1u;
+	if (strcmp(role, "user") == 0) return 0u;
+	if (strcmp(role, "assistant") == 0) return 1u;
+	if (strcmp(role, "tool") == 0) return 2u;
+	if (strcmp(role, "system") == 0) return 3u;
+	if (strcmp(role, "status") == 0) return 4u;
+	if (strcmp(role, "thinking") == 0) return 5u;
+	return 1u;
+}
+
+static uint8_t csg_bin_kind_code(const char *kind) {
+	if (!kind || kind[0] == '\0') return 0u;
+	if (strcmp(kind, "tool") == 0) return 1u;
+	if (strcmp(kind, "system") == 0) return 2u;
+	if (strcmp(kind, "status") == 0) return 3u;
+	if (strcmp(kind, "agent_message") == 0) return 4u;
+	if (strcmp(kind, "thinking") == 0) return 5u;
+	return 0u;
+}
+
+static uint8_t csg_bin_step_status_code(const char *st) {
+	if (!st) return 0u;
+	if (strcmp(st, "pending") == 0) return 0u;
+	if (strcmp(st, "in_progress") == 0) return 1u;
+	if (strcmp(st, "done") == 0) return 2u;
+	if (strcmp(st, "failed") == 0) return 3u;
+	if (strcmp(st, "skipped") == 0) return 4u;
+	return 0u;
+}
+
+static uint16_t csg_bin_clamp_u16(int v) {
+	if (v <= 0) return 0u;
+	if (v >= 0xffff) return 0xffffu;
+	return (uint16_t)v;
+}
+
+/* Iterate top-level {...} objects in a JSON array string. Returns false when exhausted. */
+static bool csg_bin_next_json_obj(const char **cursor, const char *end, char *obj_out, size_t obj_cap) {
+	const char *p = *cursor;
+	while (p < end && *p != '{') p++;
+	if (p >= end) {
+		*cursor = end;
+		return false;
+	}
+	const char *start = p;
+	int depth = 0;
+	bool in_str = false;
+	for (; p < end; p++) {
+		if (*p == '"' && !is_json_quote_escaped(start, p)) in_str = !in_str;
+		else if (!in_str) {
+			if (*p == '{') depth++;
+			else if (*p == '}') {
+				depth--;
+				if (depth == 0) {
+					p++;
+					break;
+				}
+			}
+		}
+	}
+	*cursor = p;
+	if (depth != 0) return false;
+	size_t olen = (size_t)(p - start);
+	if (olen >= obj_cap) olen = obj_cap - 1u;
+	memcpy(obj_out, start, olen);
+	obj_out[olen] = '\0';
+	return true;
+}
+
+static void csg_bin_write_steps_from_json(csg_bin_buf_t *b, const char *json_arr) {
+	size_t cnt_off = b->len;
+	csg_bin_u16(b, 0u);
+	if (!json_arr || json_arr[0] != '[') return;
+	const char *p = json_arr + 1;
+	const char *end = json_arr + strlen(json_arr);
+	char obj[2048];
+	uint16_t cnt = 0u;
+	while (cnt < 0xffffu && csg_bin_next_json_obj(&p, end, obj, sizeof(obj))) {
+		char st[32] = "", title[512] = "";
+		extract_json_str(obj, "status", st, sizeof(st));
+		extract_json_str(obj, "title", title, sizeof(title));
+		csg_bin_u8(b, csg_bin_step_status_code(st));
+		csg_bin_str16(b, title);
+		cnt++;
+	}
+	csg_bin_patch_u16(b, cnt_off, cnt);
+}
+
+static void csg_bin_write_artifacts_from_json(csg_bin_buf_t *b, const char *json_arr) {
+	size_t cnt_off = b->len;
+	csg_bin_u16(b, 0u);
+	if (!json_arr || json_arr[0] != '[') return;
+	const char *p = json_arr + 1;
+	const char *end = json_arr + strlen(json_arr);
+	char obj[2048];
+	uint16_t cnt = 0u;
+	while (cnt < 0xffffu && csg_bin_next_json_obj(&p, end, obj, sizeof(obj))) {
+		char title[256] = "", summary[512] = "", path[512] = "";
+		extract_json_str(obj, "title", title, sizeof(title));
+		if (title[0] == '\0') extract_json_str(obj, "name", title, sizeof(title));
+		extract_json_str(obj, "summary", summary, sizeof(summary));
+		if (summary[0] == '\0') extract_json_str(obj, "description", summary, sizeof(summary));
+		extract_json_str(obj, "path", path, sizeof(path));
+		if (path[0] == '\0') extract_json_str(obj, "uri", path, sizeof(path));
+		csg_bin_str16(b, title);
+		csg_bin_str16(b, summary);
+		csg_bin_str16(b, path);
+		cnt++;
+	}
+	csg_bin_patch_u16(b, cnt_off, cnt);
+}
+
+static void csg_bin_write_tool_calls_from_json(csg_bin_buf_t *b, const char *json_arr) {
+	size_t cnt_off = b->len;
+	csg_bin_u16(b, 0u);
+	if (!json_arr || json_arr[0] != '[') return;
+	const char *p = json_arr + 1;
+	const char *end = json_arr + strlen(json_arr);
+	char obj[4096];
+	uint16_t cnt = 0u;
+	while (cnt < 0xffffu && csg_bin_next_json_obj(&p, end, obj, sizeof(obj))) {
+		char name[128] = "", summary[256] = "", command[512] = "";
+		char path[384] = "", cwd[256] = "", output[2048] = "";
+		int exit_code = 0, start_line = 0, end_line = 0;
+		bool has_exit = false;
+		extract_json_str(obj, "name", name, sizeof(name));
+		extract_json_str(obj, "summary", summary, sizeof(summary));
+		extract_json_str(obj, "command", command, sizeof(command));
+		extract_json_str(obj, "path", path, sizeof(path));
+		extract_json_str(obj, "cwd", cwd, sizeof(cwd));
+		extract_json_str(obj, "output", output, sizeof(output));
+		has_exit = extract_json_int(obj, "exit_code", &exit_code) || extract_json_int(obj, "exitCode", &exit_code);
+		if (!extract_json_int(obj, "start_line", &start_line)) extract_json_int(obj, "startLine", &start_line);
+		if (!extract_json_int(obj, "end_line", &end_line)) extract_json_int(obj, "endLine", &end_line);
+		csg_bin_str16(b, name);
+		csg_bin_str16(b, summary);
+		csg_bin_str16(b, command);
+		csg_bin_str16(b, path);
+		csg_bin_str16(b, cwd);
+		csg_bin_str32(b, output);
+		csg_bin_u8(b, has_exit ? 1u : 0u);
+		csg_bin_i32(b, has_exit ? exit_code : 0);
+		csg_bin_u32(b, start_line > 0 ? (uint32_t)start_line : 0u);
+		csg_bin_u32(b, end_line > 0 ? (uint32_t)end_line : 0u);
+		cnt++;
+	}
+	csg_bin_patch_u16(b, cnt_off, cnt);
+}
+
+static void csg_bin_write_attachments_from_json(csg_bin_buf_t *b, const char *json_arr) {
+	size_t cnt_off = b->len;
+	csg_bin_u16(b, 0u);
+	if (!json_arr || json_arr[0] != '[') return;
+	const char *p = json_arr + 1;
+	const char *end = json_arr + strlen(json_arr);
+	char obj[2048];
+	uint16_t cnt = 0u;
+	while (cnt < 0xffffu && csg_bin_next_json_obj(&p, end, obj, sizeof(obj))) {
+		char name[256] = "", path[512] = "", url[512] = "", mime[128] = "";
+		extract_json_str(obj, "name", name, sizeof(name));
+		extract_json_str(obj, "path", path, sizeof(path));
+		extract_json_str(obj, "url", url, sizeof(url));
+		extract_json_str(obj, "mime", mime, sizeof(mime));
+		csg_bin_str16(b, name);
+		csg_bin_str16(b, path);
+		csg_bin_str16(b, url);
+		csg_bin_str16(b, mime);
+		cnt++;
+	}
+	csg_bin_patch_u16(b, cnt_off, cnt);
+}
+
+static void handle_thread_snapshot_bin(int cfd, const char *conv_id_in, int req_limit) {
+	char conv_id[80] = "";
+	swr_resolve_snapshot_conv_id(conv_id_in, conv_id, sizeof(conv_id));
+	int limit = req_limit;
+	if (limit <= 0) limit = 120;
+	if (limit > 120) limit = 120;
+
+	typedef struct {
+		long seq;
+		int step_index;
+		char role[16];
+		char kind[24];
+		char title[96];
+		bool collapsible;
+		char text[16384];
+		char tool_calls[4096];
+		char attachments[4096];
+		char artifacts[2048];
+		int64_t started_at_ms;
+		int64_t ended_at_ms;
+		int worked_for_sec;
+	} bin_turn_t;
+	typedef struct {
+		bin_turn_t turns[120];
+		char snap_tail[1572864];
+		char raw_line[65536];
+		char raw_content[32768];
+		char sub_buf[131072];
+		char steps_buf[16384];
+		char ov_buf[32768];
+		char diff_buf[65536];
+	} bin_scratch_t;
+
+	bin_scratch_t *sc = (bin_scratch_t *)calloc(1u, sizeof(bin_scratch_t));
+	if (!sc) {
+		send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"oom\"}");
+		return;
+	}
+	bin_turn_t *turns = sc->turns;
+
+	char tpath[384];
+	snprintf(tpath, sizeof(tpath),
+	         "%.240s/%.80s/.system_generated/logs/transcript.jsonl",
+	         get_brain_root_dir(), conv_id);
+
+	conv_live_info_t live_info;
+	lookup_conv_live_info(conv_id, &live_info);
+
+	int turn_count = 0;
+	sc->snap_tail[0] = '\0';
+	FILE *f = fopen(tpath, "rb");
+	if (f) {
+		long fsize = -1;
+		if (fseek(f, 0, SEEK_END) == 0) fsize = ftell(f);
+		if (fsize < 0) fsize = 0;
+		long win = (long)(sizeof(sc->snap_tail) - 1u);
+		long start_off = (fsize > win) ? (fsize - win) : 0;
+		size_t got = 0u;
+		if (fsize > start_off && fseek(f, start_off, SEEK_SET) == 0) {
+			long diff = fsize - start_off;
+			size_t to_read = (diff > 0) ? (size_t)diff : 0u;
+			if (to_read >= sizeof(sc->snap_tail)) to_read = sizeof(sc->snap_tail) - 1u;
+			if (to_read > 0u) got = fread(sc->snap_tail, 1u, to_read, f);
+		}
+		sc->snap_tail[got] = '\0';
+		fclose(f);
+
+		size_t cursor = got;
+		while (cursor > 0u && (sc->snap_tail[cursor - 1u] == '\n' || sc->snap_tail[cursor - 1u] == '\r')) {
+			cursor--;
+		}
+		int64_t next_non_user_ms = 0;
+		int prose_count = 0;
+		int max_tool_tail_slots = (limit > 12) ? (limit - 8) : limit;
+		if (max_tool_tail_slots < 4) max_tool_tail_slots = 4;
+		while (cursor > 0u && turn_count < limit) {
+			size_t line_end = cursor;
+			size_t line_start = cursor;
+			while (line_start > 0u && sc->snap_tail[line_start - 1u] != '\n') line_start--;
+			if (line_start == 0u && start_off > 0) break;
+			long abs_end = start_off + (long)line_end;
+			size_t llen = line_end - line_start;
+			if (llen > 2u) {
+				size_t copy_n = llen < (sizeof(sc->raw_line) - 1u) ? llen : (sizeof(sc->raw_line) - 1u);
+				memcpy(sc->raw_line, sc->snap_tail + line_start, copy_n);
+				sc->raw_line[copy_n] = '\0';
+				char ttype[32] = "";
+				char line_cat[48] = "";
+				extract_json_str(sc->raw_line, "type", ttype, sizeof(ttype));
+				extract_json_str(sc->raw_line, "created_at", line_cat, sizeof(line_cat));
+				int64_t line_ms = parse_iso8601_utc_ms(line_cat);
+				if (strcmp(ttype, "USER_INPUT") == 0 ||
+				    strcmp(ttype, "PLANNER_RESPONSE") == 0 ||
+				    strcmp(ttype, "SYSTEM_MESSAGE") == 0) {
+					bin_turn_t *ct = &turns[turn_count];
+					memset(ct, 0, sizeof(*ct));
+					ct->seq = abs_end;
+					extract_json_int(sc->raw_line, "step_index", &ct->step_index);
+					ct->started_at_ms = line_ms;
+					ct->ended_at_ms = line_ms;
+					snprintf(ct->tool_calls, sizeof(ct->tool_calls), "[]");
+					snprintf(ct->attachments, sizeof(ct->attachments), "[]");
+					snprintf(ct->artifacts, sizeof(ct->artifacts), "[]");
+					if (strcmp(ttype, "USER_INPUT") == 0) {
+						sc->raw_content[0] = '\0';
+						extract_json_str(sc->raw_line, "content", sc->raw_content, sizeof(sc->raw_content));
+						extract_user_attachments_json(sc->raw_content, ct->attachments, sizeof(ct->attachments));
+						strip_user_request_xml(sc->raw_content, ct->text, sizeof(ct->text));
+						snprintf(ct->role, sizeof(ct->role), "user");
+						snprintf(ct->kind, sizeof(ct->kind), "");
+						next_non_user_ms = 0;
+						if (ct->text[0] != '\0' || strcmp(ct->attachments, "[]") != 0) {
+							turn_count++;
+							prose_count++;
+						}
+					} else if (strcmp(ttype, "SYSTEM_MESSAGE") == 0) {
+						sc->raw_content[0] = '\0';
+						extract_json_str(sc->raw_line, "content", sc->raw_content, sizeof(sc->raw_content));
+						const char *cp = strstr(sc->raw_content, "content=");
+						const char *sp = strstr(sc->raw_content, "sender=");
+						bool is_self_task = (strstr(sc->raw_content, "/task-") != NULL && strstr(sc->raw_content, "Task id \"") != NULL);
+						bool is_agent_msg = false;
+						char sender_lbl[64] = "";
+						if (cp && sp && !is_self_task &&
+						    strncmp(sp + 7, "system", 6) != 0 &&
+						    strstr(cp, "[swarm]") == NULL) {
+							const char *ss = sp + 7;
+							size_t sw = 0u;
+							while (*ss && *ss != ' ' && *ss != '\n' && *ss != '\r' && sw + 1u < sizeof(sender_lbl)) {
+								sender_lbl[sw++] = *ss++;
+							}
+							sender_lbl[sw] = '\0';
+							if (sender_lbl[0] != '\0') is_agent_msg = true;
+						} else if (cp && strncmp(cp + 8, "Message from ", 13) == 0) {
+							is_agent_msg = true;
+							snprintf(sender_lbl, sizeof(sender_lbl), "agent");
+						}
+						if (is_agent_msg && cp) {
+							cp += 8;
+							const char *cend = strstr(cp, "</SYSTEM_MESSAGE>");
+							size_t clen = cend ? (size_t)(cend - cp) : strlen(cp);
+							while (clen > 0u && (cp[clen - 1u] == '\n' || cp[clen - 1u] == '\r' || cp[clen - 1u] == ' ')) clen--;
+							if (clen >= sizeof(ct->text)) clen = sizeof(ct->text) - 1u;
+							if (clen > 0u) {
+								memcpy(ct->text, cp, clen);
+								ct->text[clen] = '\0';
+								snprintf(ct->role, sizeof(ct->role), "system");
+								snprintf(ct->kind, sizeof(ct->kind), "agent_message");
+								snprintf(ct->title, sizeof(ct->title), "Message from %.40s", sender_lbl);
+								ct->collapsible = true;
+								if (prose_count > 0 || turn_count < max_tool_tail_slots) turn_count++;
+							}
+						} else if (cp && strstr(sc->raw_content, "sender=system") != NULL &&
+						    strstr(cp, "[swarm]") == NULL &&
+						    strstr(cp, "Task id \"") == NULL &&
+						    (strstr(cp, "[EDGE HTTP") != NULL ||
+						     strstr(cp, "[CI ") != NULL ||
+						     strstr(cp, "[SCHEDULE") != NULL ||
+						     strstr(cp, "cron") != NULL)) {
+							cp += 8;
+							const char *cend = strstr(cp, "</SYSTEM_MESSAGE>");
+							size_t clen = cend ? (size_t)(cend - cp) : strlen(cp);
+							while (clen > 0u && (cp[clen - 1u] == '\n' || cp[clen - 1u] == '\r' || cp[clen - 1u] == ' ')) clen--;
+							if (clen >= sizeof(ct->text)) clen = sizeof(ct->text) - 1u;
+							if (clen > 0u) {
+								memcpy(ct->text, cp, clen);
+								ct->text[clen] = '\0';
+								snprintf(ct->role, sizeof(ct->role), "status");
+								snprintf(ct->kind, sizeof(ct->kind), "status");
+								ct->collapsible = true;
+								if (strstr(ct->text, "[EDGE HTTP") != NULL) snprintf(ct->title, sizeof(ct->title), "Edge Uptime");
+								else if (strstr(ct->text, "[CI ") != NULL) snprintf(ct->title, sizeof(ct->title), "CI Watchdog");
+								else snprintf(ct->title, sizeof(ct->title), "Scheduled Task");
+								if (prose_count > 0 || turn_count < max_tool_tail_slots) turn_count++;
+							}
+						}
+					} else {
+						snprintf(ct->role, sizeof(ct->role), "assistant");
+						extract_json_str(sc->raw_line, "content", ct->text, sizeof(ct->text));
+						extract_tool_call_names_json(sc->raw_line, ct->tool_calls, sizeof(ct->tool_calls));
+						extract_turn_artifacts_json(sc->raw_line, conv_id, ct->artifacts, sizeof(ct->artifacts));
+						if (line_ms > 0 && next_non_user_ms > line_ms) {
+							ct->ended_at_ms = next_non_user_ms;
+							int dsec = (int)(((ct->ended_at_ms - ct->started_at_ms) + 500LL) / 1000LL);
+							ct->worked_for_sec = dsec > 0 ? dsec : 1;
+						}
+						if (line_ms > 0) next_non_user_ms = line_ms;
+						if (ct->text[0] != '\0') {
+							snprintf(ct->kind, sizeof(ct->kind), "");
+						} else if (strcmp(ct->tool_calls, "[]") != 0) {
+							snprintf(ct->kind, sizeof(ct->kind), "tool");
+							snprintf(ct->title, sizeof(ct->title), "Tool execution");
+							ct->collapsible = true;
+						}
+						bool is_tool_only = (ct->text[0] == '\0' && strcmp(ct->tool_calls, "[]") != 0);
+						if (is_tool_only && prose_count == 0 && turn_count >= max_tool_tail_slots) {
+							bin_turn_t *oldest_tool = &turns[turn_count - 1];
+							if (line_ms > 0 && (oldest_tool->started_at_ms == 0 || line_ms < oldest_tool->started_at_ms)) {
+								oldest_tool->started_at_ms = line_ms;
+								if (oldest_tool->ended_at_ms > oldest_tool->started_at_ms) {
+									int dsec = (int)(((oldest_tool->ended_at_ms - oldest_tool->started_at_ms) + 500LL) / 1000LL);
+									oldest_tool->worked_for_sec = dsec > 0 ? dsec : 1;
+								}
+							}
+						} else if (ct->text[0] != '\0' || strcmp(ct->tool_calls, "[]") != 0) {
+							if (ct->text[0] != '\0') prose_count++;
+							turn_count++;
+						}
+					}
+				} else if (line_ms > 0 && next_non_user_ms == 0) {
+					next_non_user_ms = line_ms;
+				}
+			}
+			cursor = (line_start > 0u) ? (line_start - 1u) : 0u;
+		}
+		for (int i = turn_count - 1; i >= 0; ) {
+			if (strcmp(turns[i].role, "assistant") == 0 && turns[i].text[0] == '\0' && strcmp(turns[i].tool_calls, "[]") != 0) {
+				int g_first = i, g_last = i;
+				while (g_last - 1 >= 0 &&
+				       strcmp(turns[g_last - 1].role, "assistant") == 0 &&
+				       turns[g_last - 1].text[0] == '\0' &&
+				       strcmp(turns[g_last - 1].tool_calls, "[]") != 0) {
+					g_last--;
+				}
+				int64_t g_start = turns[g_first].started_at_ms;
+				int64_t g_end = turns[g_last].ended_at_ms;
+				if (g_last - 1 >= 0 && strcmp(turns[g_last - 1].role, "assistant") == 0 && turns[g_last - 1].started_at_ms > g_end) {
+					g_end = turns[g_last - 1].started_at_ms;
+				}
+				if (g_start > 0 && g_end > g_start) {
+					int g_sec = (int)(((g_end - g_start) + 500LL) / 1000LL);
+					if (g_sec < 1) g_sec = 1;
+					for (int k = g_first; k >= g_last; k--) turns[k].worked_for_sec = g_sec;
+				}
+				i = g_last - 1;
+			} else {
+				i--;
+			}
+		}
+	}
+
+	sc->ov_buf[0] = '\0';
+	swr_get_overview_json(conv_id, sc->ov_buf, sizeof(sc->ov_buf));
+	int ov_run_sub = live_info.subagents_running;
+	int ov_wait_sub = 0, ov_act_goals = 0, ov_bg_cnt = 0, ov_run_timers = 0;
+	char ov_status_sum[256] = "";
+	if (sc->ov_buf[0] != '\0') {
+		int tmp_sub = 0;
+		extract_json_int(sc->ov_buf, "running_subagents_count", &tmp_sub);
+		if (tmp_sub > ov_run_sub) ov_run_sub = tmp_sub;
+		extract_json_int(sc->ov_buf, "waiting_subagents_count", &ov_wait_sub);
+		extract_json_int(sc->ov_buf, "active_goals_count", &ov_act_goals);
+		extract_json_int(sc->ov_buf, "background_tasks_count", &ov_bg_cnt);
+		extract_json_int(sc->ov_buf, "running_timers_count", &ov_run_timers);
+		extract_json_str(sc->ov_buf, "status_summary", ov_status_sum, sizeof(ov_status_sum));
+	}
+
+	/* Diff totals */
+	bool has_diff = false;
+	uint32_t diff_files = 0u, diff_add = 0u, diff_del = 0u;
+	sc->diff_buf[0] = '\0';
+	size_t dlen = swr_render_diff_for_overview(conv_id, sc->diff_buf, sizeof(sc->diff_buf));
+	if (dlen > 2u) {
+		int fc = 0, fa = 0, fd = 0;
+		extract_json_int(sc->diff_buf, "file_count", &fc);
+		extract_json_int(sc->diff_buf, "total_additions", &fa);
+		extract_json_int(sc->diff_buf, "total_deletions", &fd);
+		if (fc > 0 || fa > 0 || fd > 0) {
+			has_diff = true;
+			diff_files = fc > 0 ? (uint32_t)fc : 0u;
+			diff_add = fa > 0 ? (uint32_t)fa : 0u;
+			diff_del = fd > 0 ? (uint32_t)fd : 0u;
+		}
+	}
+
+	/* Artifacts & update_steps */
+	sc->sub_buf[0] = '\0';
+	render_conv_artifacts_json(conv_id, sc->sub_buf, sizeof(sc->sub_buf));
+	sc->steps_buf[0] = '\0';
+	extract_latest_update_steps_json(sc->snap_tail, strlen(sc->snap_tail), sc->steps_buf, sizeof(sc->steps_buf));
+
+	/* 1. Encode CSGS v1 (status card wire format) */
+	csg_bin_buf_t status_b;
+	csg_bin_init(&status_b, 256u);
+	csg_bin_u8(&status_b, 0x43u); /* C */
+	csg_bin_u8(&status_b, 0x53u); /* S */
+	csg_bin_u8(&status_b, 0x47u); /* G */
+	csg_bin_u8(&status_b, 0x53u); /* S */
+	csg_bin_u8(&status_b, 1u);    /* version */
+	csg_bin_u8(&status_b, live_info.is_running ? 0x01u : 0x00u);
+	csg_bin_u16(&status_b, csg_bin_clamp_u16(ov_run_timers));
+	csg_bin_u16(&status_b, csg_bin_clamp_u16(ov_run_sub));
+	csg_bin_u16(&status_b, csg_bin_clamp_u16(ov_bg_cnt));
+	csg_bin_u16(&status_b, csg_bin_clamp_u16(ov_act_goals));
+	csg_bin_u16(&status_b, 0u);   /* blockedSubagents */
+	csg_bin_u16(&status_b, csg_bin_clamp_u16(ov_wait_sub));
+	csg_bin_str16(&status_b, live_info.focus);
+	csg_bin_str16(&status_b, ""); /* elapsed */
+	csg_bin_str16(&status_b, ov_status_sum[0] ? ov_status_sum : live_info.status_message);
+
+	/* 2. Encode CSGT v1 (chat thread turns wire format) */
+	csg_bin_buf_t thread_b;
+	csg_bin_init(&thread_b, 4096u);
+	csg_bin_u8(&thread_b, 0x43u); /* C */
+	csg_bin_u8(&thread_b, 0x53u); /* S */
+	csg_bin_u8(&thread_b, 0x47u); /* G */
+	csg_bin_u8(&thread_b, 0x54u); /* T */
+	csg_bin_u8(&thread_b, 1u);    /* version */
+	uint8_t t_flags = 0u;
+	if (live_info.is_running) t_flags |= 0x01u;
+	if (has_diff) t_flags |= 0x02u;
+	csg_bin_u8(&thread_b, t_flags);
+	csg_bin_i32(&thread_b, live_info.is_running && turn_count > 0 ? (int32_t)(turn_count - 1) : -1);
+	csg_bin_str16(&thread_b, conv_id);
+	csg_bin_str16(&thread_b, live_info.focus[0] ? live_info.focus : live_info.status_message);
+	csg_bin_str16(&thread_b, ""); /* runningElapsed */
+	if (has_diff) {
+		csg_bin_u32(&thread_b, diff_files);
+		csg_bin_u32(&thread_b, diff_add);
+		csg_bin_u32(&thread_b, diff_del);
+	}
+	csg_bin_write_steps_from_json(&thread_b, sc->steps_buf);
+	csg_bin_write_artifacts_from_json(&thread_b, sc->sub_buf);
+	csg_bin_u32(&thread_b, (uint32_t)turn_count);
+	for (int i = turn_count - 1; i >= 0; i--) {
+		const bin_turn_t *ct = &turns[i];
+		csg_bin_u8(&thread_b, csg_bin_role_code(ct->role));
+		csg_bin_u8(&thread_b, csg_bin_kind_code(ct->kind));
+		csg_bin_u8(&thread_b, ct->collapsible ? 0x01u : 0x00u);
+		csg_bin_u32(&thread_b, ct->step_index > 0 ? (uint32_t)ct->step_index : 0u);
+		csg_bin_u32(&thread_b, ct->seq > 0 ? (uint32_t)ct->seq : 0u);
+		csg_bin_u32(&thread_b, ct->worked_for_sec > 0 ? (uint32_t)ct->worked_for_sec : 0u);
+		csg_bin_f64(&thread_b, (double)ct->started_at_ms);
+		csg_bin_str16(&thread_b, ct->title);
+		csg_bin_str32(&thread_b, ct->text);
+		csg_bin_write_tool_calls_from_json(&thread_b, ct->tool_calls);
+		csg_bin_write_attachments_from_json(&thread_b, ct->attachments);
+		csg_bin_write_artifacts_from_json(&thread_b, ct->artifacts);
+	}
+
+	/* 3. Frame CSGB v1 envelope: [CSGB][ver=1][flags=0][status_len u32be][thread_len u32be][status][thread] */
+	csg_bin_buf_t frame;
+	csg_bin_init(&frame, 14u + status_b.len + thread_b.len);
+	csg_bin_u8(&frame, 0x43u); /* C */
+	csg_bin_u8(&frame, 0x53u); /* S */
+	csg_bin_u8(&frame, 0x47u); /* G */
+	csg_bin_u8(&frame, 0x42u); /* B */
+	csg_bin_u8(&frame, 1u);    /* envelope version */
+	csg_bin_u8(&frame, 0u);    /* reserved flags */
+	csg_bin_u32(&frame, (uint32_t)status_b.len);
+	csg_bin_u32(&frame, (uint32_t)thread_b.len);
+	csg_bin_bytes(&frame, status_b.data, status_b.len);
+	csg_bin_bytes(&frame, thread_b.data, thread_b.len);
+
+	if (status_b.oom || thread_b.oom || frame.oom) {
+		send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"oom\"}");
+	} else {
+		send_http(cfd, 200, "OK", "application/octet-stream", frame.data, frame.len);
+	}
+
+	csg_bin_free(&frame);
+	csg_bin_free(&thread_b);
+	csg_bin_free(&status_b);
+	free(sc);
+}
+
 static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limit) {
 	swr_serve_thread_snapshot(cfd, conv_id_in, req_limit);
 }
@@ -10820,6 +11561,15 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 			}
 			free(single_out);
 		}
+		return true;
+	}
+
+	if (strcmp(raw_path, "/api/thread/snapshot.bin") == 0) {
+		char cid[80] = "", lim_s[16] = "";
+		extract_query_param(query_str, "id", cid, sizeof(cid));
+		extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
+		int lim = lim_s[0] ? atoi(lim_s) : 120;
+		handle_thread_snapshot_bin(cfd, cid, lim);
 		return true;
 	}
 
@@ -13469,6 +14219,12 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			} else {
 				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"unknown_tool\"}");
 			}
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/thread/snapshot.bin") == 0) {
+			char cid[80] = "", lim_s[16] = "";
+			extract_query_param(query_str, "id", cid, sizeof(cid));
+			extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
+			int lim = lim_s[0] ? atoi(lim_s) : 120;
+			handle_thread_snapshot_bin(cfd, cid, lim);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/thread/snapshot") == 0) {
 			char cid[80] = "", lim_s[16] = "";
 			extract_query_param(query_str, "id", cid, sizeof(cid));
