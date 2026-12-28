@@ -7194,8 +7194,9 @@ static size_t get_cached_diff_json(const char *conv_id, const char **out_ptr) {
 
 #define CSG_SWR_CONV_SLOTS  3u
 #define CSG_SWR_OV_SLOTS    8u
-#define CSG_SWR_SNAP_SLOTS  16u
-#define CSG_SWR_SNAP_TTL_MS 10000ULL
+#define CSG_SWR_SNAP_SLOTS  32u
+#define CSG_SWR_SNAP_TTL_MS 30000ULL
+#define CSG_SWR_PREWARM_MAX 8u
 #define CSG_SNAP_OUT_CAP    1572864u
 
 typedef struct {
@@ -7254,6 +7255,7 @@ static pthread_mutex_t g_swr_snap_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  g_swr_snap_cv = PTHREAD_COND_INITIALIZER;
 static bool g_swr_snap_started = false;
 static bool g_swr_snap_stop = false;
+static bool g_swr_prewarm_queued = false;
 static pthread_t g_swr_snap_tid;
 
 static csg_swr_buf32_t     g_swr_projects;
@@ -7276,6 +7278,118 @@ static size_t render_thread_snapshot_json(
 	int64_t *out_mtime,
 	int64_t *out_size
 );
+
+static bool extract_json_value_slice(
+	const char *json,
+	const char *key,
+	const char **out_start,
+	size_t *out_len
+);
+
+static bool swr_snap_payload_is_ok(const char *buf, size_t len) {
+	if (!buf || len < 12u) return false;
+	if (strncmp(buf, "{\"ok\":true,", 11u) != 0) return false;
+	if (buf[len - 1u] != '}') return false;
+	return strstr(buf, "\"turns\":[") != NULL;
+}
+
+static bool swr_snap_payload_has_turns(const char *buf) {
+	if (!buf) return false;
+	int tc = 0;
+	if (extract_json_int(buf, "turn_count", &tc) && tc > 0) return true;
+	const char *tp = strstr(buf, "\"turns\":[");
+	return (tp != NULL && tp[9] != ']');
+}
+
+static bool swr_snap_should_replace(
+	const csg_swr_snap_slot_t *slot,
+	const char *new_buf,
+	size_t new_len
+) {
+	if (!swr_snap_payload_is_ok(new_buf, new_len)) return false;
+	if (slot && slot->valid && slot->buf && slot->len > 2u) {
+		if (swr_snap_payload_has_turns(slot->buf) && !swr_snap_payload_has_turns(new_buf)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static void swr_queue_prewarm_one_locked(const char *cid) {
+	if (!cid || !is_safe_conv_id(cid)) return;
+	for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
+		if ((g_swr_snap[i].valid || g_swr_snap[i].dirty || g_swr_snap[i].refreshing) &&
+		    g_swr_snap[i].limit == 120 &&
+		    strcmp(g_swr_snap[i].conv_id, cid) == 0) {
+			return;
+		}
+	}
+	for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
+		if (!g_swr_snap[i].valid && !g_swr_snap[i].dirty && !g_swr_snap[i].refreshing &&
+		    g_swr_snap[i].buf == NULL) {
+			snprintf(g_swr_snap[i].conv_id, sizeof(g_swr_snap[i].conv_id), "%.79s", cid);
+			g_swr_snap[i].limit = 120;
+			g_swr_snap[i].dirty = true;
+			return;
+		}
+	}
+}
+
+static size_t swr_queue_prewarm_snapshots_locked(const char *pinned_json) {
+	char ids[CSG_SWR_PREWARM_MAX][80];
+	size_t count = 0u;
+
+	static const char *const k_priority_cids[] = {
+		"cc2d7e88-3b3b-467b-84ff-d5587c44944c",
+		"c83b9aa3-e36d-495d-989c-24b829f94229",
+	};
+	for (size_t k = 0u; k < (sizeof(k_priority_cids) / sizeof(k_priority_cids[0])) && count < CSG_SWR_PREWARM_MAX; k++) {
+		snprintf(ids[count], sizeof(ids[count]), "%.79s", k_priority_cids[k]);
+		count++;
+	}
+
+	if (pinned_json && pinned_json[0] != '\0') {
+		const char *pslice = NULL;
+		size_t plen = 0u;
+		if (extract_json_value_slice(pinned_json, "pinned", &pslice, &plen) && pslice && plen > 2u) {
+			const char *p = pslice;
+			const char *end = pslice + plen;
+			while (p < end && count < CSG_SWR_PREWARM_MAX) {
+				const char *hit = strstr(p, "\"id\":\"");
+				if (!hit || hit >= end) break;
+				const char *vs = hit + 6;
+				const char *ve = vs;
+				while (ve < end && *ve != '"' && *ve != '\0') ve++;
+				if (ve >= end || *ve != '"') break;
+				size_t id_len = (size_t)(ve - vs);
+				if (id_len > 0u && id_len < sizeof(ids[0])) {
+					char cand[80];
+					memcpy(cand, vs, id_len);
+					cand[id_len] = '\0';
+					if (is_safe_conv_id(cand)) {
+						bool dup = false;
+						for (size_t j = 0u; j < count; j++) {
+							if (strcmp(ids[j], cand) == 0) {
+								dup = true;
+								break;
+							}
+						}
+						if (!dup) {
+							snprintf(ids[count], sizeof(ids[count]), "%.79s", cand);
+							count++;
+						}
+					}
+				}
+				p = ve + 1;
+			}
+		}
+	}
+
+	for (size_t i = 0u; i < count; i++) {
+		swr_queue_prewarm_one_locked(ids[i]);
+	}
+	return count;
+}
 
 static void swr_snap_mark_stale(bool pinned_mutated) {
 	pthread_mutex_lock(&g_swr_snap_mu);
@@ -7406,7 +7520,7 @@ static void *swr_snap_refresh_worker(void *arg) {
 			}
 			if (job_kind != 0) break;
 			for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
-				if (g_swr_snap[i].valid && g_swr_snap[i].dirty && !g_swr_snap[i].refreshing &&
+				if (g_swr_snap[i].dirty && !g_swr_snap[i].refreshing &&
 				    g_swr_snap[i].conv_id[0] != '\0' && g_swr_snap[i].limit > 0) {
 					g_swr_snap[i].dirty = false;
 					g_swr_snap[i].refreshing = true;
@@ -7448,6 +7562,10 @@ static void *swr_snap_refresh_worker(void *arg) {
 				g_swr_pinned.mono_ms = ts;
 				g_swr_pinned.valid = true;
 				swr_update_active_cid_from_pinned_locked(g_swr_pinned.buf);
+				if (!g_swr_prewarm_queued) {
+					g_swr_prewarm_queued = true;
+					(void)swr_queue_prewarm_snapshots_locked(g_swr_pinned.buf);
+				}
 			}
 			g_swr_pinned.refreshing = false;
 			pthread_mutex_unlock(&g_swr_snap_mu);
@@ -7505,7 +7623,7 @@ static void *swr_snap_refresh_worker(void *arg) {
 					job_cid, job_limit, snap_tmp, CSG_SNAP_OUT_CAP, &r_mtime, &r_size);
 			}
 			char *cached = NULL;
-			if (snap_tmp && n > 2u) {
+			if (snap_tmp && swr_snap_payload_is_ok(snap_tmp, n)) {
 				cached = (char *)malloc(n + 1u);
 				if (cached) {
 					memcpy(cached, snap_tmp, n);
@@ -7518,7 +7636,8 @@ static void *swr_snap_refresh_worker(void *arg) {
 			pthread_mutex_lock(&g_swr_snap_mu);
 			if (!g_swr_snap_stop && cached && job_idx < CSG_SWR_SNAP_SLOTS &&
 			    g_swr_snap[job_idx].limit == job_limit &&
-			    strcmp(g_swr_snap[job_idx].conv_id, job_cid) == 0) {
+			    strcmp(g_swr_snap[job_idx].conv_id, job_cid) == 0 &&
+			    swr_snap_should_replace(&g_swr_snap[job_idx], cached, n)) {
 				old_buf = g_swr_snap[job_idx].buf;
 				g_swr_snap[job_idx].buf = cached;
 				cached = NULL;
@@ -7526,6 +7645,9 @@ static void *swr_snap_refresh_worker(void *arg) {
 				g_swr_snap[job_idx].f_mtime = r_mtime;
 				g_swr_snap[job_idx].f_size = r_size;
 				g_swr_snap[job_idx].mono_ms = ts;
+				if (g_swr_snap[job_idx].last_used_ms == 0ULL) {
+					g_swr_snap[job_idx].last_used_ms = ts;
+				}
 				g_swr_snap[job_idx].valid = true;
 			}
 			if (job_idx < CSG_SWR_SNAP_SLOTS) g_swr_snap[job_idx].refreshing = false;
@@ -7545,6 +7667,7 @@ static void swr_snap_start(void) {
 		return;
 	}
 	g_swr_snap_stop = false;
+	g_swr_prewarm_queued = false;
 	g_swr_projects.dirty = true;
 	g_swr_pinned.dirty = true;
 	g_swr_models.dirty = true;
@@ -7577,6 +7700,7 @@ static void swr_snap_shutdown(void) {
 		pthread_join(g_swr_snap_tid, NULL);
 		pthread_mutex_lock(&g_swr_snap_mu);
 		g_swr_snap_started = false;
+		g_swr_prewarm_queued = false;
 		for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
 			free(g_swr_snap[i].buf);
 			memset(&g_swr_snap[i], 0, sizeof(g_swr_snap[i]));
@@ -7678,6 +7802,13 @@ static size_t swr_get_pinned_json(char *out, size_t cap) {
 		g_swr_pinned.dirty = false;
 		g_swr_pinned.mutated = false;
 		swr_update_active_cid_from_pinned_locked(g_swr_pinned.buf);
+		if (!g_swr_prewarm_queued) {
+			g_swr_prewarm_queued = true;
+			(void)swr_queue_prewarm_snapshots_locked(g_swr_pinned.buf);
+			if (g_swr_snap_started && !g_swr_snap_stop) {
+				pthread_cond_signal(&g_swr_snap_cv);
+			}
+		}
 	}
 	pthread_mutex_unlock(&g_swr_snap_mu);
 	return n;
@@ -7910,7 +8041,7 @@ static void swr_serve_thread_snapshot(int cfd, const char *conv_id_in, int req_l
 	int64_t r_mtime = cur_mtime, r_size = cur_size;
 	size_t n = render_thread_snapshot_json(conv_id, limit, out, CSG_SNAP_OUT_CAP, &r_mtime, &r_size);
 	uint64_t ts = now_mono_ms();
-	if (n > 2u) {
+	if (swr_snap_payload_is_ok(out, n)) {
 		char *cached = (char *)malloc(n + 1u);
 		if (cached) {
 			memcpy(cached, out, n);
@@ -7919,7 +8050,8 @@ static void swr_serve_thread_snapshot(int cfd, const char *conv_id_in, int req_l
 			pthread_mutex_lock(&g_swr_snap_mu);
 			csg_swr_snap_slot_t *dst = NULL;
 			for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
-				if (g_swr_snap[i].valid && g_swr_snap[i].limit == limit &&
+				if ((g_swr_snap[i].valid || g_swr_snap[i].dirty || g_swr_snap[i].refreshing) &&
+				    g_swr_snap[i].limit == limit &&
 				    strcmp(g_swr_snap[i].conv_id, conv_id) == 0) {
 					dst = &g_swr_snap[i];
 					break;
@@ -7927,14 +8059,14 @@ static void swr_serve_thread_snapshot(int cfd, const char *conv_id_in, int req_l
 			}
 			if (!dst) {
 				for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
-					if (!g_swr_snap[i].valid && !g_swr_snap[i].refreshing) {
+					if (!g_swr_snap[i].valid && !g_swr_snap[i].dirty && !g_swr_snap[i].refreshing) {
 						dst = &g_swr_snap[i];
 						break;
 					}
 				}
 			}
 			if (!dst) {
-				/* LRU eviction across 16 slots, skipping any slot mid-refresh. */
+				/* LRU eviction across CSG_SWR_SNAP_SLOTS, skipping any slot mid-refresh. */
 				uint64_t oldest_ts = UINT64_MAX;
 				for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
 					if (g_swr_snap[i].refreshing) continue;
@@ -7945,19 +8077,23 @@ static void swr_serve_thread_snapshot(int cfd, const char *conv_id_in, int req_l
 				}
 				if (!dst) dst = &g_swr_snap[0];
 			}
-			old_buf = dst->buf;
-			dst->buf = cached;
-			dst->len = n;
-			dst->limit = limit;
-			dst->f_mtime = r_mtime;
-			dst->f_size = r_size;
-			dst->mono_ms = ts;
-			dst->last_used_ms = ts;
-			snprintf(dst->conv_id, sizeof(dst->conv_id), "%.79s", conv_id);
-			dst->valid = true;
-			dst->dirty = false;
+			if (swr_snap_should_replace(dst, cached, n)) {
+				old_buf = dst->buf;
+				dst->buf = cached;
+				cached = NULL;
+				dst->len = n;
+				dst->limit = limit;
+				dst->f_mtime = r_mtime;
+				dst->f_size = r_size;
+				dst->mono_ms = ts;
+				dst->last_used_ms = ts;
+				snprintf(dst->conv_id, sizeof(dst->conv_id), "%.79s", conv_id);
+				dst->valid = true;
+				dst->dirty = false;
+			}
 			pthread_mutex_unlock(&g_swr_snap_mu);
 			free(old_buf);
+			free(cached);
 		}
 	}
 	send_http(cfd, 200, "OK", "application/json; charset=utf-8", (const uint8_t *)out, n);

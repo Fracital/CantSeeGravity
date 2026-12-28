@@ -93,6 +93,12 @@ csg_j2w_bridge_t *csg_j2w_host_active_bridge(csg_j2w_host_t *host);
 const char       *csg_j2w_host_active_conv_id(const csg_j2w_host_t *host);
 bool              csg_j2w_host_is_warm(const csg_j2w_host_t *host,
                                        const char *conv_id);
+size_t            csg_j2w_host_last_patch_hex(const csg_j2w_host_t *host,
+                                              char *out_hex,
+                                              size_t out_cap);
+size_t            csg_j2w_host_snapshot_nodes_json(const csg_j2w_host_t *host,
+                                                   char *out_json,
+                                                   size_t out_cap);
 
 #ifdef __cplusplus
 }

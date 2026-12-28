@@ -588,16 +588,154 @@ static void test_10_chat_lru_vdom_mutation_stress(void) {
 	assert(host.slot_free_count == 10u);
 }
 
+static int hex_nibble_value(char c) {
+	if (c >= '0' && c <= '9') return c - '0';
+	if (c >= 'a' && c <= 'f') return 10 + (c - 'a');
+	return -1;
+}
+
+static void test_patch_hex_and_snapshot_nodes_json(void) {
+	csg_j2w_host_t host;
+	csg_j2w_host_init(&host, 2u, CSG_J2W_HOST_DEFAULT_MAX_BYTES, NULL, NULL);
+
+	char hex_buf[CSG_VDOM_PATCH_CAP * 2u + 1u];
+	char json_buf[4096];
+
+	/* Invalid arguments and empty host checks. */
+	assert(csg_j2w_host_last_patch_hex(NULL, hex_buf, sizeof(hex_buf)) == 0u);
+	assert(csg_j2w_host_last_patch_hex(&host, NULL, sizeof(hex_buf)) == 0u);
+	assert(csg_j2w_host_last_patch_hex(&host, hex_buf, 0u) == 0u);
+	assert(csg_j2w_host_last_patch_hex(&host, hex_buf, 2u) == 0u);
+	assert(csg_j2w_host_last_patch_hex(&host, hex_buf, sizeof(hex_buf)) == 0u);
+	assert(hex_buf[0] == '\0');
+
+	assert(csg_j2w_host_snapshot_nodes_json(NULL, json_buf, sizeof(json_buf)) == 0u);
+	assert(csg_j2w_host_snapshot_nodes_json(&host, NULL, sizeof(json_buf)) == 0u);
+	assert(csg_j2w_host_snapshot_nodes_json(&host, json_buf, 0u) == 0u);
+	assert(csg_j2w_host_snapshot_nodes_json(&host, json_buf, 2u) == 0u);
+	assert(csg_j2w_host_snapshot_nodes_json(&host, json_buf, sizeof(json_buf)) == 2u);
+	assert(strcmp(json_buf, "[]") == 0);
+
+	/* Mount chat and apply real vdom_create_el + vdom_set_text + vdom_append_child mutations. */
+	assert(csg_j2w_host_switch_chat(&host, "wave153-patch-api", NULL));
+
+#ifdef CSG_HAVE_JS2WASM_RUNNER
+	const char *mut_js =
+	    "const root = document.getElementById(\"root\");\n"
+	    "const card = document.createElement(\"article\");\n"
+	    "card.textContent = \"hello wave153\";\n"
+	    "root.appendChild(card);\n"
+	    "const badge = document.createElement(\"span\");\n"
+	    "badge.textContent = \"patch-ok\";\n"
+	    "card.appendChild(badge);\n";
+	size_t eval_patch_bytes = 0u;
+	assert(csg_j2w_host_eval(&host, mut_js, &eval_patch_bytes));
+	assert(eval_patch_bytes > 0u);
+#else
+	csg_j2w_bridge_t *bridge_mut = csg_j2w_host_active_bridge(&host);
+	assert(bridge_mut != NULL);
+	int32_t root_id = csg_j2w_vdom_get_by_id(bridge_mut, (const uint8_t *)"root", 4u);
+	assert(root_id == (int32_t)CSG_J2W_ROOT_NODE_ID);
+	int32_t card_id = csg_j2w_vdom_create_el(bridge_mut, (const uint8_t *)"article", 7u);
+	assert(card_id > root_id);
+	csg_j2w_vdom_set_text(bridge_mut, card_id, (const uint8_t *)"hello wave153", 13u);
+	assert(csg_j2w_vdom_append_child(bridge_mut, root_id, card_id) == card_id);
+	int32_t badge_id = csg_j2w_vdom_create_el(bridge_mut, (const uint8_t *)"span", 4u);
+	assert(badge_id > card_id);
+	csg_j2w_vdom_set_text(bridge_mut, badge_id, (const uint8_t *)"patch-ok", 8u);
+	assert(csg_j2w_vdom_append_child(bridge_mut, card_id, badge_id) == badge_id);
+	uint32_t committed = csg_j2w_commit(bridge_mut);
+	assert(committed > 0u);
+	host.last_patch_bytes = (size_t)committed;
+	host.last_ops_count = bridge_mut->vdom.patch_op_count;
+#endif
+
+	size_t patch_bytes = csg_j2w_host_last_patch_bytes(&host);
+	assert(patch_bytes > 0u);
+
+	/* Serialize full committed patch frame as lowercase hex and verify exact byte match. */
+	size_t hex_len = csg_j2w_host_last_patch_hex(&host, hex_buf, sizeof(hex_buf));
+	assert(hex_len == patch_bytes * 2u);
+	assert(strlen(hex_buf) == hex_len);
+
+	csg_j2w_bridge_t *bridge = csg_j2w_host_active_bridge(&host);
+	assert(bridge != NULL);
+	for (size_t i = 0u; i < patch_bytes; i++) {
+		int hi = hex_nibble_value(hex_buf[i * 2u]);
+		int lo = hex_nibble_value(hex_buf[i * 2u + 1u]);
+		assert(hi >= 0 && lo >= 0);
+		uint8_t decoded = (uint8_t)((hi << 4) | lo);
+		assert(decoded == bridge->vdom.patch_buf[i]);
+	}
+
+	/* Bounded truncation of hex output stays on whole-byte boundary. */
+	char trunc_hex[7];
+	size_t trunc_hex_len = csg_j2w_host_last_patch_hex(&host, trunc_hex, sizeof(trunc_hex));
+	assert(trunc_hex_len == 6u);
+	assert(strncmp(trunc_hex, hex_buf, 6u) == 0);
+	assert(trunc_hex[6] == '\0');
+
+	/* Snapshot live VDOM nodes as bounded JSON array. */
+	size_t json_len = csg_j2w_host_snapshot_nodes_json(&host, json_buf, sizeof(json_buf));
+	assert(json_len > 2u);
+	assert(strlen(json_buf) == json_len);
+	assert(json_buf[0] == '[');
+	assert(json_buf[json_len - 1u] == ']');
+	assert(strstr(json_buf, "{\"id\":1,\"parent_id\":0,\"tag\":\"div\",\"text_len\":0}") != NULL);
+	assert(strstr(json_buf, "\"parent_id\":1,\"tag\":\"article\",\"text_len\":13}") != NULL);
+	assert(strstr(json_buf, "\"tag\":\"span\",\"text_len\":8}") != NULL);
+
+	/* Safe truncation keeps valid closed JSON array without partial objects. */
+	char trunc_json[64];
+	size_t trunc_json_len = csg_j2w_host_snapshot_nodes_json(&host, trunc_json, sizeof(trunc_json));
+	assert(trunc_json_len > 2u && trunc_json_len < sizeof(trunc_json));
+	assert(trunc_json[0] == '[');
+	assert(trunc_json[trunc_json_len - 1u] == ']');
+	assert(strstr(trunc_json, "{\"id\":1,\"parent_id\":0,\"tag\":\"div\",\"text_len\":0}") != NULL);
+	assert(strstr(trunc_json, "\"tag\":\"span\"") == NULL);
+	int open_braces = 0;
+	int close_braces = 0;
+	for (size_t i = 0u; i < trunc_json_len; i++) {
+		if (trunc_json[i] == '{') open_braces++;
+		if (trunc_json[i] == '}') close_braces++;
+	}
+	assert(open_braces == close_braces && open_braces >= 1);
+
+	/* Tiny buffer that fits no nodes still emits valid empty JSON array. */
+	char tiny_json[12];
+	size_t tiny_len = csg_j2w_host_snapshot_nodes_json(&host, tiny_json, sizeof(tiny_json));
+	assert(tiny_len == 2u);
+	assert(strcmp(tiny_json, "[]") == 0);
+
+#ifdef CSG_HAVE_JS2WASM_RUNNER
+	/* No-op eval clears last patch hex while live VDOM snapshot stays intact. */
+	size_t noop_bytes = 99u;
+	assert(csg_j2w_host_eval(&host, "globalThis.__w153Noop = 1;", &noop_bytes));
+	assert(noop_bytes == 0u);
+	assert(csg_j2w_host_last_patch_hex(&host, hex_buf, sizeof(hex_buf)) == 0u);
+	assert(hex_buf[0] == '\0');
+	assert(csg_j2w_host_snapshot_nodes_json(&host, json_buf, sizeof(json_buf)) == json_len);
+#endif
+
+	csg_j2w_host_shutdown(&host);
+	assert(csg_j2w_host_last_patch_hex(&host, hex_buf, sizeof(hex_buf)) == 0u);
+	assert(csg_j2w_host_snapshot_nodes_json(&host, json_buf, sizeof(json_buf)) == 2u);
+	assert(strcmp(json_buf, "[]") == 0);
+	assert(host.slot_live_bytes == 0u);
+	assert(host.slot_alloc_count == host.slot_free_count);
+}
+
 int main(void) {
 	test_rapid_20_switches_5_chats_x_4_rounds();
 	test_warm_hit_and_strict_lru_eviction();
 	test_memory_ceiling_evicts_idle_session();
 	test_node_count_patch_bytes_and_host_eval();
 	test_10_chat_lru_vdom_mutation_stress();
+	test_patch_hex_and_snapshot_nodes_json();
 #ifdef CSG_HAVE_JS2WASM_RUNNER
-	printf("csg_test_js2wasm_chat_host: PASS (live libjs2wasm_runner.a, 5 chats x 4 rounds + 10-chat VDOM stress, LRU + budget + zero leaks)\n");
+	printf("csg_test_js2wasm_chat_host: PASS (live libjs2wasm_runner.a, 5 chats x 4 rounds + 10-chat VDOM stress + patch hex/snapshot JSON, LRU + budget + zero leaks)\n");
 #else
-	printf("csg_test_js2wasm_chat_host: PASS (bridge-only mode, 5 chats x 4 rounds + 10-chat VDOM stress, LRU + budget + zero leaks)\n");
+	printf("csg_test_js2wasm_chat_host: PASS (bridge-only mode, 5 chats x 4 rounds + 10-chat VDOM stress + patch hex/snapshot JSON, LRU + budget + zero leaks)\n");
 #endif
 	return 0;
 }

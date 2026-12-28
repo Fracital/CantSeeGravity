@@ -15,6 +15,25 @@
 
   const STORAGE_KEY = "csg.accounts.active_primary_id";
 
+  const J2W_PROFILE_NODE = Object.freeze({
+    open: 711,
+    viewUsage: 712,
+    multiMonitor: 713,
+    appearance: 714,
+    tabsAndSidebar: 715,
+    settings: 716
+  });
+  const J2W_EV_CLICK = 1 << 1;
+
+  function dispatchProfileJs2Wasm(nodeId, eventMask, payload) {
+    try {
+      const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+      if (!client || typeof client.dispatchEvent !== "function") return;
+      const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+      Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+    } catch {}
+  }
+
   function makeMonogramAvatar(initials, bgHex) {
     const svg =
       '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">' +
@@ -998,9 +1017,11 @@
         },
         "account-menu-usage-button",
         () => {
+          dispatchProfileJs2Wasm(J2W_PROFILE_NODE.viewUsage, J2W_EV_CLICK, { action: "view_usage_submenu" });
           if (usageHost) hydrateUsageHost(usageHost, false);
         },
         () => {
+          dispatchProfileJs2Wasm(J2W_PROFILE_NODE.viewUsage, J2W_EV_CLICK, { action: "view_usage" });
           if (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.toggleUsageSection === "function") {
             closeMenu();
             window.CSGOverviewPanel.toggleUsageSection(true);
@@ -1027,6 +1048,10 @@
         "",
         (sub) => {
           sub.appendChild(makeSimpleRow("Multi-Monitor Bridge", () => {
+            dispatchProfileJs2Wasm(J2W_PROFILE_NODE.multiMonitor, J2W_EV_CLICK, {
+              action: "multi_monitor_bridge",
+              enabled: !mmEnabled
+            });
             const bridge = getMmBridge();
             if (bridge && typeof bridge.setEnabled === "function") {
               Promise.resolve(bridge.setEnabled(!mmEnabled))
@@ -1048,6 +1073,10 @@
           ];
           for (const [modeId, modeLabel] of modes) {
             sub.appendChild(makeSimpleRow(modeLabel, () => {
+              dispatchProfileJs2Wasm(J2W_PROFILE_NODE.multiMonitor, J2W_EV_CLICK, {
+                action: "multi_monitor_mode",
+                workflowMode: modeId
+              });
               const bridge = getMmBridge();
               if (bridge && typeof bridge.updateConfig === "function") {
                 Promise.resolve(bridge.updateConfig({ workflowMode: modeId }))
@@ -1064,6 +1093,7 @@
           md2.setAttribute("role", "separator");
           sub.appendChild(md2);
           sub.appendChild(makeSimpleRow("Swap Monitors", () => {
+            dispatchProfileJs2Wasm(J2W_PROFILE_NODE.multiMonitor, J2W_EV_CLICK, { action: "multi_monitor_swap" });
             const bridge = getMmBridge();
             if (bridge && typeof bridge.swapMonitors === "function") {
               Promise.resolve(bridge.swapMonitors()).catch(() => {});
@@ -1071,6 +1101,7 @@
             closeMenu();
           }));
           sub.appendChild(makeSimpleRow("Re-snap Windows", () => {
+            dispatchProfileJs2Wasm(J2W_PROFILE_NODE.multiMonitor, J2W_EV_CLICK, { action: "multi_monitor_resnap" });
             const bridge = getMmBridge();
             const fn = bridge && (bridge.resnapWindows || bridge.resnap);
             if (typeof fn === "function") {
@@ -1079,9 +1110,17 @@
             closeMenu();
           }));
           sub.appendChild(makeSimpleRow("Multi-Monitor Settings...", () => {
+            dispatchProfileJs2Wasm(J2W_PROFILE_NODE.multiMonitor, J2W_EV_CLICK, { action: "multi_monitor_settings" });
             closeMenu();
             openSettingsTab("multimonitor");
           }));
+        },
+        null,
+        () => {
+          dispatchProfileJs2Wasm(J2W_PROFILE_NODE.multiMonitor, J2W_EV_CLICK, {
+            action: "multi_monitor_submenu",
+            enabled: mmEnabled
+          });
         }
       ));
 
@@ -1092,6 +1131,10 @@
         "",
         (sub) => {
           sub.appendChild(makeSimpleRow("Browser Tabs (Pinned)", () => {
+            dispatchProfileJs2Wasm(J2W_PROFILE_NODE.tabsAndSidebar, J2W_EV_CLICK, {
+              action: "toggle_tab_bar",
+              enabled: !curTabBarEnabled
+            });
             if (window.__agyTabStrip && typeof window.__agyTabStrip.toggleTabBar === "function") {
               window.__agyTabStrip.toggleTabBar();
               renderMenu();
@@ -1102,6 +1145,10 @@
           }, null, curTabBarEnabled));
           for (const [id, label] of [["top", "Tabs on Top"], ["bottom", "Tabs on Bottom"]]) {
             sub.appendChild(makeSimpleRow(label, () => {
+              dispatchProfileJs2Wasm(J2W_PROFILE_NODE.tabsAndSidebar, J2W_EV_CLICK, {
+                action: "set_tab_bar_position",
+                position: id
+              });
               if (window.__agyTabStrip && typeof window.__agyTabStrip.setTabBarPosition === "function") {
                 window.__agyTabStrip.setTabBarPosition(id);
                 renderMenu();
@@ -1116,6 +1163,10 @@
           td1.setAttribute("role", "separator");
           sub.appendChild(td1);
           sub.appendChild(makeSimpleRow("Sidebar", () => {
+            dispatchProfileJs2Wasm(J2W_PROFILE_NODE.tabsAndSidebar, J2W_EV_CLICK, {
+              action: "toggle_sidebar",
+              visible: !curSidebarVisible
+            });
             if (window.__agyTabStrip && typeof window.__agyTabStrip.toggleSidebar === "function") {
               window.__agyTabStrip.toggleSidebar();
               renderMenu();
@@ -1126,6 +1177,10 @@
           }, null, curSidebarVisible));
           for (const [id, label] of [["left", "Sidebar Left"], ["right", "Sidebar Right"]]) {
             sub.appendChild(makeSimpleRow(label, () => {
+              dispatchProfileJs2Wasm(J2W_PROFILE_NODE.tabsAndSidebar, J2W_EV_CLICK, {
+                action: "set_sidebar_position",
+                position: id
+              });
               if (window.__agyTabStrip && typeof window.__agyTabStrip.setSidebarPosition === "function") {
                 window.__agyTabStrip.setSidebarPosition(id);
                 renderMenu();
@@ -1135,6 +1190,13 @@
               }
             }, null, curSidebarVisible && curSidebarSide === id));
           }
+        },
+        null,
+        () => {
+          dispatchProfileJs2Wasm(J2W_PROFILE_NODE.tabsAndSidebar, J2W_EV_CLICK, {
+            action: "tabs_sidebar_submenu",
+            summary: tabsSummary
+          });
         }
       ));
 
@@ -1150,11 +1212,13 @@
       list2.className = "agy-menu-compact-list";
 
       list2.appendChild(makeSimpleRow("Appearance", () => {
+        dispatchProfileJs2Wasm(J2W_PROFILE_NODE.appearance, J2W_EV_CLICK, { action: "appearance" });
         closeMenu();
         openSettingsTab("appearance");
       }));
 
       const settingsBtn = makeSimpleRow("Settings", () => {
+        dispatchProfileJs2Wasm(J2W_PROFILE_NODE.settings, J2W_EV_CLICK, { action: "settings" });
         closeMenu();
         openSettingsTab("general");
       }, "account-menu-settings-button");
@@ -1274,6 +1338,7 @@
     }
 
     function openMenu() {
+      dispatchProfileJs2Wasm(J2W_PROFILE_NODE.open, J2W_EV_CLICK, { action: "open" });
       renderMenu();
       menu.hidden = false;
       positionMenu();

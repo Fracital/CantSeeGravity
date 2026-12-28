@@ -159,8 +159,111 @@ static void test_json_validator_unit(void) {
 	assert(!csg_json_is_complete_container("[1,]", 4u));
 }
 
+static void test_swr_snapshot_w153_unit(void) {
+	assert(CSG_SWR_SNAP_SLOTS == 32u);
+	assert(CSG_SWR_SNAP_TTL_MS == 30000ULL);
+	assert(CSG_SWR_PREWARM_MAX == 8u);
+
+	/* Payload validation rejects empty/error/truncated responses */
+	const char *err_json = "{\"ok\":false,\"error\":\"oom\"}";
+	const char *empty_obj = "{}";
+	const char *trunc_json = "{\"ok\":true,\"turns\":[";
+	const char *empty_turns = "{\"ok\":true,\"conversation_id\":\"x\",\"turn_count\":0,\"turns\":[]}";
+	const char *good_turns = "{\"ok\":true,\"conversation_id\":\"x\",\"turn_count\":2,\"turns\":[{\"seq\":1},{\"seq\":2}]}";
+	const char *newer_turns = "{\"ok\":true,\"conversation_id\":\"x\",\"turn_count\":3,\"turns\":[{\"seq\":1},{\"seq\":2},{\"seq\":3}]}";
+
+	assert(!swr_snap_payload_is_ok(NULL, 0u));
+	assert(!swr_snap_payload_is_ok(empty_obj, strlen(empty_obj)));
+	assert(!swr_snap_payload_is_ok(err_json, strlen(err_json)));
+	assert(!swr_snap_payload_is_ok(trunc_json, strlen(trunc_json)));
+	assert(swr_snap_payload_is_ok(empty_turns, strlen(empty_turns)));
+	assert(swr_snap_payload_is_ok(good_turns, strlen(good_turns)));
+
+	/* Populated slot must never be overwritten by error or empty-turns payload */
+	csg_swr_snap_slot_t slot;
+	memset(&slot, 0, sizeof(slot));
+	slot.valid = true;
+	slot.buf = (char *)good_turns;
+	slot.len = strlen(good_turns);
+	assert(!swr_snap_should_replace(&slot, err_json, strlen(err_json)));
+	assert(!swr_snap_should_replace(&slot, empty_turns, strlen(empty_turns)));
+	assert(swr_snap_should_replace(&slot, newer_turns, strlen(newer_turns)));
+
+	/* Empty slot accepts valid initial payload */
+	csg_swr_snap_slot_t empty_slot;
+	memset(&empty_slot, 0, sizeof(empty_slot));
+	assert(swr_snap_should_replace(&empty_slot, empty_turns, strlen(empty_turns)));
+	assert(!swr_snap_should_replace(&empty_slot, err_json, strlen(err_json)));
+
+	/* Prewarm queue caps at 8 and always includes lil xan + cantseegravity */
+	pthread_mutex_lock(&g_swr_snap_mu);
+	for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
+		free(g_swr_snap[i].buf);
+		memset(&g_swr_snap[i], 0, sizeof(g_swr_snap[i]));
+	}
+	const char *sample_pinned =
+		"{\"ok\":true,\"pinned\":["
+		"{\"id\":\"cc2d7e88-3b3b-467b-84ff-d5587c44944c\"},"
+		"{\"id\":\"pin-a1\"},{\"id\":\"pin-a2\"},{\"id\":\"pin-a3\"},"
+		"{\"id\":\"pin-a4\"},{\"id\":\"pin-a5\"},{\"id\":\"pin-a6\"},"
+		"{\"id\":\"pin-a7\"},{\"id\":\"pin-a8\"},{\"id\":\"pin-a9\"}"
+		"]}";
+	size_t queued = swr_queue_prewarm_snapshots_locked(sample_pinned);
+	assert(queued == CSG_SWR_PREWARM_MAX);
+	bool saw_lil_xan = false;
+	bool saw_csg = false;
+	size_t dirty_cnt = 0u;
+	for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
+		if (g_swr_snap[i].dirty) {
+			dirty_cnt++;
+			assert(g_swr_snap[i].limit == 120);
+			if (strcmp(g_swr_snap[i].conv_id, "cc2d7e88-3b3b-467b-84ff-d5587c44944c") == 0) saw_lil_xan = true;
+			if (strcmp(g_swr_snap[i].conv_id, "c83b9aa3-e36d-495d-989c-24b829f94229") == 0) saw_csg = true;
+		}
+	}
+	assert(dirty_cnt == CSG_SWR_PREWARM_MAX);
+	assert(saw_lil_xan);
+	assert(saw_csg);
+	for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
+		memset(&g_swr_snap[i], 0, sizeof(g_swr_snap[i]));
+	}
+
+	/* Stale-while-revalidate: expired cached slot serves immediately and marks dirty */
+	const char *stale_cid = "w153-swr-stale-test";
+	const char *stale_body = "{\"ok\":true,\"conversation_id\":\"w153-swr-stale-test\",\"turn_count\":1,\"turns\":[{\"seq\":42}]}";
+	g_swr_snap[0].valid = true;
+	g_swr_snap[0].dirty = false;
+	g_swr_snap[0].limit = 120;
+	g_swr_snap[0].mono_ms = 0ULL;
+	g_swr_snap[0].len = strlen(stale_body);
+	g_swr_snap[0].buf = strdup(stale_body);
+	assert(g_swr_snap[0].buf != NULL);
+	snprintf(g_swr_snap[0].conv_id, sizeof(g_swr_snap[0].conv_id), "%s", stale_cid);
+	pthread_mutex_unlock(&g_swr_snap_mu);
+
+	int sv[2] = {-1, -1};
+	assert(socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
+	assert(try_serve_lockfree_fastpath(sv[0], "GET", "/api/thread/snapshot", "id=w153-swr-stale-test&limit=120"));
+	shutdown(sv[0], SHUT_WR);
+	char wire[4096];
+	ssize_t nrd = read(sv[1], wire, sizeof(wire) - 1u);
+	assert(nrd > 0);
+	wire[nrd] = '\0';
+	close(sv[0]);
+	close(sv[1]);
+	assert(strstr(wire, "HTTP/1.1 200 OK") != NULL);
+	assert(strstr(wire, "\"seq\":42") != NULL);
+
+	pthread_mutex_lock(&g_swr_snap_mu);
+	assert(g_swr_snap[0].dirty == true);
+	free(g_swr_snap[0].buf);
+	memset(&g_swr_snap[0], 0, sizeof(g_swr_snap[0]));
+	pthread_mutex_unlock(&g_swr_snap_mu);
+}
+
 int main(void) {
 	test_json_validator_unit();
+	test_swr_snapshot_w153_unit();
 	const char *ov_test_path = "/tmp/csg_test_conv_overrides.json";
 	const char *prov_test_path = "/tmp/csg_test_w65_providers.json";
 	const char *cred_test_path = "/tmp/csg_test_w65_credentials.vault";
@@ -877,6 +980,11 @@ int main(void) {
 	assert(strstr(resp, "\"ok\":true") != NULL);
 	assert(strstr(resp, "\"source\":\"") != NULL);
 	assert(strstr(resp, "\"stale\":") != NULL);
+
+	/* Wave 153 regression: prewarmed /api/thread/snapshot fastpath for lil xan */
+	assert(http_get_local(port, "/api/thread/snapshot?id=cc2d7e88-3b3b-467b-84ff-d5587c44944c&limit=120", snap_resp, sizeof(snap_resp)) == 200);
+	assert(strstr(snap_resp, "\"ok\":true") != NULL);
+	assert(strstr(snap_resp, "\"conversation_id\":\"cc2d7e88-3b3b-467b-84ff-d5587c44944c\"") != NULL);
 
 	kill(child, SIGTERM);
 	int st = 0;

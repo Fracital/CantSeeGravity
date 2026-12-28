@@ -16,6 +16,23 @@
  * Plain ASCII only, zero npm packages, scoped styles under .csg-hotbox-root.
  */
 
+const J2W_HOTBOX_NODE = Object.freeze({
+  open: 721,
+  filter: 722,
+  actionSelect: 723
+});
+const J2W_EV_CLICK = 1 << 1;
+const J2W_EV_INPUT = 1 << 2;
+
+function dispatchHotboxJs2Wasm(nodeId, eventMask, payload) {
+  try {
+    const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+    if (!client || typeof client.dispatchEvent !== "function") return;
+    const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+    Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+  } catch {}
+}
+
 const DEFAULT_SEATS = [
   { name: "diogenes", role: "Homeless Street Cynic", icon: "D" },
   { name: "schizo", role: "Pattern-Seer / Conspiracy Architect", icon: "Z" },
@@ -2603,6 +2620,7 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
   function setTab(nextTab) {
     if (!["overview", "board", "notes"].includes(nextTab)) return;
     state.tab = nextTab;
+    dispatchHotboxJs2Wasm(J2W_HOTBOX_NODE.open, J2W_EV_CLICK, { action: "tab", tab: nextTab });
     for (const btn of hostEl.querySelectorAll("[data-hb-tab]")) {
       const on = btn.getAttribute("data-hb-tab") === nextTab;
       btn.classList.toggle("active", on);
@@ -2928,6 +2946,10 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
       showToast(payload.uncrown ? "Uncrowned entry" : "Crowned John of all Johns");
     }
 
+    dispatchHotboxJs2Wasm(J2W_HOTBOX_NODE.actionSelect, J2W_EV_CLICK, {
+      action,
+      round: book.round || 1
+    });
     renderAll();
     return true;
   }
@@ -3104,7 +3126,12 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
     btn.addEventListener("click", () => {
       const act = btn.getAttribute("data-hb-action");
       if (act === "toggleAddSeat") {
-        setAddSeatOpen(Boolean(addSeatForm?.classList.contains("hb-hidden")));
+        const nextOpen = Boolean(addSeatForm?.classList.contains("hb-hidden"));
+        setAddSeatOpen(nextOpen);
+        dispatchHotboxJs2Wasm(J2W_HOTBOX_NODE.actionSelect, J2W_EV_CLICK, {
+          action: "toggleAddSeat",
+          open: nextOpen
+        });
       } else {
         applyAction(act);
       }
@@ -3152,6 +3179,7 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
       const pill = e.target.closest?.("[data-filter]");
       if (!pill) return;
       state.filter = pill.getAttribute("data-filter") || "all";
+      dispatchHotboxJs2Wasm(J2W_HOTBOX_NODE.filter, J2W_EV_INPUT, { filter: state.filter });
       renderAll();
     });
   }
@@ -3211,6 +3239,7 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
 
   initSmoke();
   renderAll();
+  dispatchHotboxJs2Wasm(J2W_HOTBOX_NODE.open, J2W_EV_CLICK, { action: "open", tab: state.tab });
   fetchLiveData(false);
 
   if (options.fetchLive !== false) {

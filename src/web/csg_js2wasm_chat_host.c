@@ -4,6 +4,7 @@
 
 #include "web/csg_js2wasm_chat_host.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -383,4 +384,156 @@ const char *csg_j2w_host_active_conv_id(const csg_j2w_host_t *host) {
 
 bool csg_j2w_host_is_warm(const csg_j2w_host_t *host, const char *conv_id) {
 	return find_slot_by_conv_id(host, conv_id) >= 0;
+}
+
+static size_t bounded_strlen(const char *s, size_t max_len) {
+	if (!s) return 0u;
+	size_t n = 0u;
+	while (n < max_len && s[n] != '\0') {
+		n++;
+	}
+	return n;
+}
+
+static size_t escape_json_str(char *dst,
+                              size_t dst_cap,
+                              const char *src,
+                              size_t src_len) {
+	if (!dst || dst_cap == 0u) return 0u;
+	size_t pos = 0u;
+	static const char kHexDigits[] = "0123456789abcdef";
+
+	for (size_t i = 0u; i < src_len; i++) {
+		unsigned char c = (unsigned char)src[i];
+		if (c == '"' || c == '\\') {
+			if (pos + 2u >= dst_cap) break;
+			dst[pos++] = '\\';
+			dst[pos++] = (char)c;
+		} else if (c < 0x20u) {
+			if (pos + 6u >= dst_cap) break;
+			dst[pos++] = '\\';
+			dst[pos++] = 'u';
+			dst[pos++] = '0';
+			dst[pos++] = '0';
+			dst[pos++] = kHexDigits[(c >> 4u) & 0x0Fu];
+			dst[pos++] = kHexDigits[c & 0x0Fu];
+		} else {
+			if (pos + 1u >= dst_cap) break;
+			dst[pos++] = (char)c;
+		}
+	}
+	dst[pos] = '\0';
+	return pos;
+}
+
+size_t csg_j2w_host_last_patch_hex(const csg_j2w_host_t *host,
+                                   char *out_hex,
+                                   size_t out_cap) {
+	if (!out_hex || out_cap == 0u) return 0u;
+	out_hex[0] = '\0';
+
+	if (!host || host->active_slot < 0 ||
+	    (uint32_t)host->active_slot >= CSG_J2W_HOST_MAX_WARM_CAP) {
+		return 0u;
+	}
+	const csg_j2w_host_slot_t *slot = &host->slots[host->active_slot];
+	if (!slot->in_use || !slot->bridge) return 0u;
+
+	size_t patch_len = host->last_patch_bytes;
+	if (patch_len > (size_t)slot->bridge->vdom.patch_len) {
+		patch_len = (size_t)slot->bridge->vdom.patch_len;
+	}
+	if (patch_len > CSG_VDOM_PATCH_CAP) {
+		patch_len = CSG_VDOM_PATCH_CAP;
+	}
+	if (patch_len == 0u || out_cap < 3u) return 0u;
+
+	size_t max_bytes = (out_cap - 1u) / 2u;
+	if (patch_len > max_bytes) {
+		patch_len = max_bytes;
+	}
+
+	static const char kHexDigits[] = "0123456789abcdef";
+	const uint8_t *patch = slot->bridge->vdom.patch_buf;
+	for (size_t i = 0u; i < patch_len; i++) {
+		uint8_t byte = patch[i];
+		out_hex[i * 2u]      = kHexDigits[(byte >> 4u) & 0x0Fu];
+		out_hex[i * 2u + 1u] = kHexDigits[byte & 0x0Fu];
+	}
+	size_t written = patch_len * 2u;
+	out_hex[written] = '\0';
+	return written;
+}
+
+size_t csg_j2w_host_snapshot_nodes_json(const csg_j2w_host_t *host,
+                                        char *out_json,
+                                        size_t out_cap) {
+	if (!out_json || out_cap == 0u) return 0u;
+	out_json[0] = '\0';
+	if (!host || out_cap < 3u) return 0u;
+
+	if (host->active_slot < 0 ||
+	    (uint32_t)host->active_slot >= CSG_J2W_HOST_MAX_WARM_CAP) {
+		out_json[0] = '[';
+		out_json[1] = ']';
+		out_json[2] = '\0';
+		return 2u;
+	}
+
+	const csg_j2w_host_slot_t *slot = &host->slots[host->active_slot];
+	if (!slot->in_use || !slot->bridge || !slot->bridge->session) {
+		out_json[0] = '[';
+		out_json[1] = ']';
+		out_json[2] = '\0';
+		return 2u;
+	}
+
+	const csg_j2w_bridge_t *bridge = slot->bridge;
+	const csg_vdom_tree_t *tree = bridge->needs_back_sync
+	                                  ? &bridge->vdom.trees[bridge->vdom.front_idx]
+	                                  : &bridge->vdom.trees[bridge->vdom.front_idx ^ 1u];
+
+	size_t pos = 0u;
+	out_json[pos++] = '[';
+	uint16_t count = tree->count;
+	if (count > CSG_VDOM_MAX_NODES) count = CSG_VDOM_MAX_NODES;
+
+	size_t emitted = 0u;
+	for (uint16_t i = 0u; i < count; i++) {
+		const csg_vdom_node_t *node = &tree->nodes[i];
+		if (!node->in_use) continue;
+
+		char escaped_tag[CSG_VDOM_TAG_MAX * 6u + 1u];
+		size_t tag_len = bounded_strlen(node->tag, sizeof(node->tag));
+		escape_json_str(escaped_tag, sizeof(escaped_tag), node->tag, tag_len);
+
+		size_t text_len = bounded_strlen(node->text, sizeof(node->text));
+
+		char item[256];
+		int n = snprintf(item,
+		                 sizeof(item),
+		                 "{\"id\":%u,\"parent_id\":%u,\"tag\":\"%s\",\"text_len\":%zu}",
+		                 (unsigned)node->id,
+		                 (unsigned)node->parent_id,
+		                 escaped_tag,
+		                 text_len);
+		if (n <= 0 || (size_t)n >= sizeof(item)) continue;
+
+		size_t item_len = (size_t)n;
+		size_t sep_len = (emitted > 0u) ? 1u : 0u;
+		/* Reserve 2 bytes for the closing ']' and NUL terminator. */
+		if (pos + sep_len + item_len + 2u > out_cap) {
+			break;
+		}
+		if (sep_len > 0u) {
+			out_json[pos++] = ',';
+		}
+		memcpy(out_json + pos, item, item_len);
+		pos += item_len;
+		emitted++;
+	}
+
+	out_json[pos++] = ']';
+	out_json[pos] = '\0';
+	return pos;
 }

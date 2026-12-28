@@ -6,6 +6,24 @@
  */
 
 (function () {
+const J2W_AUTOMATIONS_NODE = Object.freeze({
+  create: 701,
+  connect: 702,
+  setup: 703,
+  toggle: 704
+});
+const J2W_EV_CLICK = 1 << 1;
+const J2W_EV_SUBMIT = 1 << 3;
+
+function dispatchAutomationsJs2Wasm(nodeId, eventMask, payload) {
+  try {
+    const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+    if (!client || typeof client.dispatchEvent !== "function") return;
+    const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+    Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+  } catch {}
+}
+
 const ICONS = {
   schedule: "M510-492.15V-650q0-12.75-8.63-21.37T479.99-680t-21.37,8.62T450-650v167.08q0,7.06 2.62,13.69T460.85-457l137,137q8.31,8.31 20.88,8.5T640-320t8.69-21.08T640-362.15l-130-130ZM480.07-100q-78.84,0-148.2-29.92T211.18-211.13T129.93-331.76T100-479.93t29.92-148.2t81.21-120.68t120.63-81.25T479.93-860t148.2,29.92t120.68,81.21t81.25,120.63T860-480.07t-29.92,148.2T748.87-211.18T628.24-129.93T480.07-100ZM480-480Zm0,320q133,0 226.5-93.5T800-480T706.5-706.5T480-800T253.5-706.5T160-480t93.5,226.5T480-160Z",
   add: "M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z",
@@ -1231,19 +1249,23 @@ document.addEventListener("click", (ev) => {
     return;
   }
   if (action === "open-create") {
+    dispatchAutomationsJs2Wasm(J2W_AUTOMATIONS_NODE.create, J2W_EV_CLICK, { action: "open_create" });
     state.viewMode = "create";
     render();
     return;
   }
   if (action === "create-with-prompt") {
+    dispatchAutomationsJs2Wasm(J2W_AUTOMATIONS_NODE.create, J2W_EV_CLICK, { action: "create_with_prompt" });
     openChatWithPrefill("/automation ");
     return;
   }
   if (action === "setup-remote-in-chat") {
+    dispatchAutomationsJs2Wasm(J2W_AUTOMATIONS_NODE.setup, J2W_EV_CLICK, { action: "setup_remote_in_chat" });
     openChatWithPrefill("/schedule Help me set up a remote automation to ");
     return;
   }
   if (action === "authorize-offline-credentials") {
+    dispatchAutomationsJs2Wasm(J2W_AUTOMATIONS_NODE.connect, J2W_EV_CLICK, { action: "authorize_offline_credentials" });
     authorizeOfflineCredentials();
     return;
   }
@@ -1267,6 +1289,11 @@ document.addEventListener("click", (ev) => {
     if (item) {
       item.enabled = !item.enabled;
       if (item.enabled && item.status === "STOPPED") item.status = "RUNNING";
+      dispatchAutomationsJs2Wasm(J2W_AUTOMATIONS_NODE.toggle, J2W_EV_CLICK, {
+        action: "toggle_row",
+        id: item.id,
+        enabled: Boolean(item.enabled)
+      });
       toggleLiveAutomation(item.id, item.enabled).then(() => fetchLiveSchedules());
       render();
     }
@@ -1411,6 +1438,10 @@ document.addEventListener("click", (ev) => {
   if (action === "toggle-create-kind") {
     state.createDraft.kind = state.createDraft.kind === "local" ? "cloud" : "local";
     if (state.createDraft.kind === "local") state.createDraft.triggerType = "cron";
+    dispatchAutomationsJs2Wasm(J2W_AUTOMATIONS_NODE.toggle, J2W_EV_CLICK, {
+      action: "toggle_create_kind",
+      kind: state.createDraft.kind
+    });
     render();
     return;
   }
@@ -1438,7 +1469,15 @@ document.addEventListener("click", (ev) => {
   }
   if (action === "goal-toggle-pause") {
     const g = state.goals.find(x => x.id === id);
-    if (g) updateLiveGoal(id, { status: g.status === "paused" ? "active" : "paused" });
+    if (g) {
+      const nextStatus = g.status === "paused" ? "active" : "paused";
+      dispatchAutomationsJs2Wasm(J2W_AUTOMATIONS_NODE.toggle, J2W_EV_CLICK, {
+        action: "goal_toggle_pause",
+        id,
+        status: nextStatus
+      });
+      updateLiveGoal(id, { status: nextStatus });
+    }
     return;
   }
   if (action === "goal-cancel") {
@@ -1478,6 +1517,13 @@ document.addEventListener("click", (ev) => {
       runs: []
     };
     state.automations.unshift(newItem);
+    dispatchAutomationsJs2Wasm(J2W_AUTOMATIONS_NODE.create, J2W_EV_SUBMIT, {
+      action: "submit_create",
+      id: newItem.id,
+      kind: newItem.kind,
+      triggerType: newItem.triggerType,
+      enabled: enabledVal
+    });
     createLiveSchedule(
       cronVal,
       newItem.prompt,
