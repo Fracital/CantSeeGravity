@@ -6781,8 +6781,8 @@ function setupShellDropdownsAndProjects() {
         let snap = null;
         try {
           const binUrls = Array.from(new Set([
-            `/api/thread/snapshot.bin?id=${encodeURIComponent(cid)}`,
-            ...(ENV_API_BASE ? [`${ENV_API_BASE}/api/thread/snapshot.bin?id=${encodeURIComponent(cid)}`] : [])
+            ...(ENV_API_BASE ? [`${ENV_API_BASE}/api/thread/snapshot.bin?id=${encodeURIComponent(cid)}`] : []),
+            `/api/thread/snapshot.bin?id=${encodeURIComponent(cid)}`
           ]));
           const binMod = window.CSGSnapshotBin || await import("/ui/extracted/snapshot_bin_client.js").catch(() => null);
           if (binMod && typeof binMod.fetchThreadSnapshotBinary === "function") {
