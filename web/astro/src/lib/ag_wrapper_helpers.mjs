@@ -51,6 +51,7 @@ export function applyDefaultSidebarInboxMode(storage) {
 
   if (existingGroupInternal === null || existingGroupInternal === undefined) {
     storage.setItem(SIDEBAR_INBOX_KEYS.groupByInternal, "project");
+    applied = true;
   }
 
   const finalInbox = storage.getItem(SIDEBAR_INBOX_KEYS.inboxMode);
@@ -391,4 +392,62 @@ export function filterSshHosts(hosts, query) {
       String(h?.host || "").toLowerCase().includes(q) ||
       String(h?.source || "").toLowerCase().includes(q)
   );
+}
+
+/**
+ * Convert a daemon *_reset_iso timestamp or relative reset string (e.g. "2h 1m", "3d 3h")
+ * into a future ISO 8601 timestamp string for Antigravity usage ring hover countdowns.
+ */
+export function resolveBucketResetIso(resetLabel, resetIso, nowMs = Date.now()) {
+  const isoCandidate = String(resetIso || "").trim();
+  if (isoCandidate) {
+    const parsed = Date.parse(isoCandidate);
+    if (Number.isFinite(parsed)) return new Date(parsed).toISOString();
+  }
+  const label = String(resetLabel || "").trim();
+  if (!label) return "";
+  const directMs = Date.parse(label);
+  if (/^\d{4}-\d{2}-\d{2}T/.test(label) && Number.isFinite(directMs)) {
+    return new Date(directMs).toISOString();
+  }
+  let totalMs = 0;
+  let matched = false;
+  const re = /(\d+(?:\.\d+)?)\s*(w|wk|wks|d|day|days|h|hr|hrs|m|min|mins|s|sec|secs)\b/gi;
+  let m;
+  while ((m = re.exec(label)) !== null) {
+    const n = Number(m[1]);
+    if (!Number.isFinite(n) || n < 0) continue;
+    const unit = m[2].toLowerCase();
+    matched = true;
+    if (unit === "w" || unit === "wk" || unit === "wks") totalMs += n * 7 * 86400000;
+    else if (unit === "d" || unit === "day" || unit === "days") totalMs += n * 86400000;
+    else if (unit === "h" || unit === "hr" || unit === "hrs") totalMs += n * 3600000;
+    else if (unit === "m" || unit === "min" || unit === "mins") totalMs += n * 60000;
+    else if (unit === "s" || unit === "sec" || unit === "secs") totalMs += n * 1000;
+  }
+  if (!matched || totalMs <= 0) return "";
+  return new Date(nowMs + Math.round(totalMs)).toISOString();
+}
+
+/**
+ * Normalize COS Settings config.roots so { name, path } objects become plain strings
+ * and Workspace Roots never render "[object Object]".
+ */
+export function normalizeCosConfigRoots(payload) {
+  if (!payload || typeof payload !== "object") return payload;
+  const normalizeList = (arr) =>
+    arr
+      .map((r) => {
+        if (typeof r === "string") return r.trim();
+        if (r && typeof r === "object") return String(r.path || r.name || "").trim();
+        return "";
+      })
+      .filter(Boolean);
+  if (Array.isArray(payload.roots)) {
+    payload.roots = normalizeList(payload.roots);
+  }
+  if (payload.config && typeof payload.config === "object" && Array.isArray(payload.config.roots)) {
+    payload.config.roots = normalizeList(payload.config.roots);
+  }
+  return payload;
 }

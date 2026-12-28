@@ -213,6 +213,7 @@ wasm:
 		cp web/astro/src/lib/ssr_state.mjs dist/server/src/lib/ssr_state.mjs; \
 		if [ -f web/astro/src/lib/ssr_chat_bridge.mjs ]; then cp web/astro/src/lib/ssr_chat_bridge.mjs dist/server/src/lib/ssr_chat_bridge.mjs; fi; \
 		if [ -f web/astro/src/lib/ag_wrapper_helpers.mjs ]; then cp web/astro/src/lib/ag_wrapper_helpers.mjs dist/server/src/lib/ag_wrapper_helpers.mjs; fi; \
+		if [ -f web/ui/tabs/tab_prewarm.mjs ]; then cp web/ui/tabs/tab_prewarm.mjs dist/server/src/lib/tab_prewarm.mjs; fi; \
 		for f in web/astro/src/components/*.mjs; do \
 			case "$$f" in */test_*) continue ;; esac; \
 			cp "$$f" dist/server/src/components/; \

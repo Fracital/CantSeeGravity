@@ -1,6 +1,9 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   NO_STORE_HEADERS,
   fetchSsrState,
@@ -16,7 +19,9 @@ import {
   createClaimBankedQuotaReset,
   createNavigationHistoryTracker,
   filterSshHosts,
+  normalizeCosConfigRoots,
   normalizeSshHostsPayload,
+  resolveBucketResetIso,
 } from "./src/lib/ag_wrapper_helpers.mjs";
 
 const PORT = Number(process.env.PORT || process.env.CSG_SSR_PORT || 23104);
@@ -38,12 +43,84 @@ function markOrchHealthy(nowMs = Date.now()) {
   orchHealthyUntilMs = nowMs + ORCH_HEALTHY_TTL_MS;
 }
 
+/* Use node:http with immediate body draining and no socket pooling to avoid
+   undici 7.30.2 (Node 24.22.3) Parser.finish assert(!this.paused) crashes when
+   Connection: close responses hit backpressure before body consumption. */
+function orchHttpRequest(urlStr, opts = {}) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let onAbort = null;
+    const done = (fn, val) => {
+      if (settled) return;
+      settled = true;
+      if (opts.signal && onAbort) {
+        opts.signal.removeEventListener("abort", onAbort);
+      }
+      fn(val);
+    };
+    const u = new URL(urlStr);
+    const headers = { ...(opts.headers || {}) };
+    const bodyBuf =
+      opts.body === undefined || opts.body === null
+        ? null
+        : Buffer.isBuffer(opts.body)
+          ? opts.body
+          : Buffer.from(String(opts.body), "utf8");
+    if (bodyBuf !== null && headers["Content-Length"] === undefined && headers["content-length"] === undefined) {
+      headers["Content-Length"] = String(bodyBuf.length);
+    }
+    const req = http.request(
+      {
+        hostname: u.hostname,
+        port: Number(u.port || 80),
+        path: `${u.pathname}${u.search}`,
+        method: opts.method || "GET",
+        headers,
+        agent: false,
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => {
+          const buf = Buffer.concat(chunks);
+          const status = res.statusCode || 0;
+          done(resolve, {
+            status,
+            ok: status >= 200 && status < 300,
+            headers: res.headers,
+            buf,
+            text: () => buf.toString("utf8"),
+            json: () => JSON.parse(buf.toString("utf8")),
+          });
+        });
+        res.on("error", (err) => done(reject, err));
+      }
+    );
+    onAbort = () => {
+      try { req.destroy(); } catch {}
+      done(reject, new Error("aborted"));
+    };
+    if (opts.signal) {
+      if (opts.signal.aborted) {
+        onAbort();
+        return;
+      }
+      opts.signal.addEventListener("abort", onAbort, { once: true });
+    }
+    req.on("error", (err) => done(reject, err));
+    if (bodyBuf !== null && bodyBuf.length > 0) {
+      req.write(bodyBuf);
+    }
+    req.end();
+  });
+}
+
 function triggerBgOrchHealthProbe() {
   if (orchBgProbeInFlight) return;
   orchBgProbeInFlight = true;
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 2500);
-  fetch(`${ORCH_URL}/health`, { method: "GET", signal: ac.signal })
+  orchHttpRequest(`${ORCH_URL}/health`, { method: "GET", signal: ac.signal })
     .then((r) => {
       if (r && r.status === 200) markOrchHealthy();
     })
@@ -252,7 +329,7 @@ const server = http.createServer(async (req, res) => {
         const ac = new AbortController();
         const timer = setTimeout(() => ac.abort(), 2500);
         try {
-          const r = await fetch(`${ORCH_URL}${probePaths[attempt]}`, { method: "GET", signal: ac.signal });
+          const r = await orchHttpRequest(`${ORCH_URL}${probePaths[attempt]}`, { method: "GET", signal: ac.signal });
           orchOk = r.status === 200;
           if (orchOk) markOrchHealthy();
         } catch (err) {
@@ -310,15 +387,15 @@ const server = http.createServer(async (req, res) => {
       const ac = new AbortController();
       const timer = setTimeout(() => ac.abort(), 8000);
       try {
-        const upstream = await fetch(`${ORCH_URL}/api/conversations${url.search || ""}`, {
+        const upstream = await orchHttpRequest(`${ORCH_URL}/api/conversations${url.search || ""}`, {
           method: "GET",
           signal: ac.signal,
         });
         if (upstream.status === 200) markOrchHealthy();
-        const bodyBuf = Buffer.from(await upstream.arrayBuffer());
+        const bodyBuf = upstream.buf;
         res.writeHead(upstream.status, {
           ...NO_STORE_HEADERS,
-          "Content-Type": upstream.headers.get("content-type") || "application/json; charset=utf-8",
+          "Content-Type": upstream.headers["content-type"] || "application/json; charset=utf-8",
           "Content-Length": String(bodyBuf.length),
         });
         res.end(bodyBuf);
@@ -344,17 +421,17 @@ const server = http.createServer(async (req, res) => {
       const ac = new AbortController();
       const timer = setTimeout(() => ac.abort(), 12000);
       try {
-        const upstream = await fetch(`${ORCH_URL}/api/terminal/exec`, {
+        const upstream = await orchHttpRequest(`${ORCH_URL}/api/terminal/exec`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(bodyRes.data || {}),
           signal: ac.signal,
         });
         if (upstream.status === 200) markOrchHealthy();
-        const bodyBuf = Buffer.from(await upstream.arrayBuffer());
+        const bodyBuf = upstream.buf;
         res.writeHead(upstream.status, {
           ...NO_STORE_HEADERS,
-          "Content-Type": upstream.headers.get("content-type") || "application/json; charset=utf-8",
+          "Content-Type": upstream.headers["content-type"] || "application/json; charset=utf-8",
           "Content-Length": String(bodyBuf.length),
         });
         res.end(bodyBuf);
@@ -478,10 +555,10 @@ const server = http.createServer(async (req, res) => {
       const ac = new AbortController();
       const timer = setTimeout(() => ac.abort(), 6000);
       try {
-        const up = await fetch(`${ORCH_URL}${url.pathname}`, { method: "GET", signal: ac.signal });
-        const buf = Buffer.from(await up.arrayBuffer());
+        const up = await orchHttpRequest(`${ORCH_URL}${url.pathname}`, { method: "GET", signal: ac.signal });
+        const buf = up.buf;
         res.writeHead(up.status, {
-          "Content-Type": up.headers.get("content-type") || "image/gif",
+          "Content-Type": up.headers["content-type"] || "image/gif",
           "Content-Length": String(buf.length),
           "Cache-Control": up.status === 200 ? "public, max-age=86400, immutable" : "no-store",
         });
@@ -510,11 +587,11 @@ const server = http.createServer(async (req, res) => {
       const ac = new AbortController();
       const timer = setTimeout(() => ac.abort(), 5000);
       try {
-        const up = await fetch(`${ORCH_URL}${url.pathname}${url.search}`, { signal: ac.signal });
-        const buf = Buffer.from(await up.arrayBuffer());
+        const up = await orchHttpRequest(`${ORCH_URL}${url.pathname}${url.search}`, { signal: ac.signal });
+        const buf = up.buf;
         res.writeHead(up.status, {
           ...NO_STORE_HEADERS,
-          "Content-Type": up.headers.get("content-type") || "application/octet-stream",
+          "Content-Type": up.headers["content-type"] || "application/octet-stream",
           "Content-Length": String(buf.length),
         });
         res.end(req.method === "HEAD" ? undefined : buf);
@@ -576,17 +653,22 @@ function escapeHtmlAttr(s) {
 }
 
 function renderSsrBrowserTabstripHtml(pinnedTabs, activeConvId) {
-  if (!Array.isArray(pinnedTabs) || pinnedTabs.length === 0) return "";
-  const tabsHtml = pinnedTabs
-    .map((t) => {
-      const id = escapeHtmlAttr(t.id);
-      const title = escapeHtmlAttr(t.title || "Conversation");
-      const active = activeConvId && t.id === activeConvId;
-      const cls = active ? "agy-tab agy-tab-active" : "agy-tab";
-      return `<div class="${cls}" data-conv-id="${id}" data-ssr-tab="1" role="tab" aria-selected="${active ? "true" : "false"}" title="${title}"><span class="agy-tab-title">${title}</span></div>`;
-    })
-    .join("");
-  return `<div id="agy-browser-tabstrip" data-ssr-tabstrip="1" role="tablist" style="position:fixed;top:0;left:0;right:0;height:36px;display:flex;align-items:center;gap:4px;padding:0 8px;background:#09000c;border-bottom:1px solid #260019;z-index:9990;overflow-x:auto;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12px;color:#ececef;">${tabsHtml}</div>`;
+  const tabsHtml = Array.isArray(pinnedTabs)
+    ? pinnedTabs
+        .map((t) => {
+          const id = escapeHtmlAttr(t.id);
+          const title = escapeHtmlAttr(t.title || "Conversation");
+          const active = activeConvId && t.id === activeConvId;
+          const cls = active ? "agy-tab agy-tab-active" : "agy-tab";
+          return `<div class="${cls}" data-conv-id="${id}" data-ssr-tab="1" role="tab" aria-selected="${active ? "true" : "false"}" title="${title}"><span class="agy-tab-title">${title}</span></div>`;
+        })
+        .join("")
+    : "";
+  const downloadsBtnHtml =
+    '<button id="tabstrip-downloads-btn" type="button" data-testid="tabstrip-downloads-button" aria-label="Downloads" aria-haspopup="menu" aria-expanded="false" title="Downloads" style="margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:rgba(236,236,239,0.78);cursor:pointer;flex-shrink:0;">' +
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>' +
+    "</button>";
+  return `<div id="agy-browser-tabstrip" data-ssr-tabstrip="1" role="tablist" style="position:fixed;top:0;left:0;right:0;height:36px;display:flex;align-items:center;gap:4px;padding:0 8px;background:#09000c;border-bottom:1px solid #260019;z-index:9990;overflow-x:auto;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12px;color:#ececef;box-sizing:border-box;">${tabsHtml}${downloadsBtnHtml}</div>`;
 }
 
 function buildAgRealBootScript(token, preload) {
@@ -597,6 +679,23 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
 (() => {
   const html = document.documentElement;
   html.classList.add("dark", "agy-custom-theme-dark", "agy-theme-dark");
+  const detectIsMac = () => {
+    try {
+      const sp = new URLSearchParams(location.search);
+      const p = String(sp.get("platform") || "").toLowerCase();
+      if (p === "mac" || p === "darwin" || p === "macos") return true;
+      if (p === "linux" || p === "win" || p === "windows") return false;
+    } catch {}
+    try {
+      const plat = String(navigator.platform || "").toLowerCase();
+      const ua = String(navigator.userAgent || "").toLowerCase();
+      return /mac|darwin/.test(plat) || /macintosh|mac os x/.test(ua);
+    } catch {
+      return false;
+    }
+  };
+  const isMacPlatform = detectIsMac();
+  if (isMacPlatform) html.classList.add("csg-platform-mac");
   const tok = ${safeTok};
   try {
     const sp = new URLSearchParams(location.search);
@@ -656,6 +755,8 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
     window.__csgNavHistory = (${createNavigationHistoryTracker.toString()})(window);
   }
   const preload = window.__CSG_SSR_PRELOAD__ || {};
+  const normalizeCosConfigRoots = ${normalizeCosConfigRoots.toString()};
+  const resolveBucketResetIso = ${resolveBucketResetIso.toString()};
   const consumed = { list: false, persona: false, providers: false };
   if (!window.__csgAgyFetchRewritten && typeof window.fetch === "function") {
     window.__csgAgyFetchRewritten = true;
@@ -676,6 +777,26 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
         if (!consumed.providers && preload.providers && nextUrl.startsWith("/_agy/providers/state")) {
           consumed.providers = true;
           return Promise.resolve(new Response(JSON.stringify(preload.providers), { status: 200, headers: { "Content-Type": "application/json" } }));
+        }
+        if (/\\/_agy\\/cos\\/config(?:\\?|$)/.test(nextUrl)) {
+          const nextInit = m ? (init ? { ...init, credentials: "include" } : { credentials: "include" }) : init;
+          return origFetch(m ? nextUrl : input, nextInit).then(async (res) => {
+            try {
+              const ct = String(res.headers.get("content-type") || "");
+              if (!res.ok || !ct.includes("json")) return res;
+              const data = await res.clone().json();
+              const normalized = normalizeCosConfigRoots(data);
+              const headers = new Headers(res.headers);
+              headers.delete("content-length");
+              return new Response(JSON.stringify(normalized), {
+                status: res.status,
+                statusText: res.statusText,
+                headers,
+              });
+            } catch {
+              return res;
+            }
+          });
         }
         if (m) {
           const nextInit = init ? { ...init, credentials: "include" } : { credentials: "include" };
@@ -704,15 +825,28 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
       } catch { return null; }
     };
     const mapApiUsageToBridge = (raw) => {
+      const nowMs = Date.now();
+      const mkBucket = (bucketId, winLabel, pct, resetLabel, resetIso) => {
+        const lbl = String(resetLabel || "");
+        const iso = resolveBucketResetIso(lbl, resetIso, nowMs);
+        const out = {
+          bucketId,
+          window: winLabel,
+          remainingFraction: Math.max(0, Math.min(1, pct / 100)),
+          resetLabel: lbl,
+        };
+        if (iso) out.resetTime = iso;
+        return out;
+      };
       const list = Array.isArray(raw?.antigravity) ? raw.antigravity : [];
       const accounts = list.map((a, idx) => {
         const email = String(a?.email || ("account-" + idx));
         const gBuckets = [];
-        if (typeof a?.g_5h === "number") gBuckets.push({ bucketId: "gemini-5h", window: "5h", remainingFraction: Math.max(0, Math.min(1, a.g_5h / 100)), resetLabel: String(a.g_5h_reset || "") });
-        if (typeof a?.g_wk === "number") gBuckets.push({ bucketId: "gemini-weekly", window: "weekly", remainingFraction: Math.max(0, Math.min(1, a.g_wk / 100)), resetLabel: String(a.g_wk_reset || "") });
+        if (typeof a?.g_5h === "number") gBuckets.push(mkBucket("gemini-5h", "5h", a.g_5h, a.g_5h_reset, a.g_5h_reset_iso));
+        if (typeof a?.g_wk === "number") gBuckets.push(mkBucket("gemini-weekly", "weekly", a.g_wk, a.g_wk_reset, a.g_wk_reset_iso));
         const cBuckets = [];
-        if (typeof a?.c_5h === "number") cBuckets.push({ bucketId: "claude-5h", window: "5h", remainingFraction: Math.max(0, Math.min(1, a.c_5h / 100)), resetLabel: String(a.c_5h_reset || "") });
-        if (typeof a?.c_wk === "number") cBuckets.push({ bucketId: "claude-weekly", window: "weekly", remainingFraction: Math.max(0, Math.min(1, a.c_wk / 100)), resetLabel: String(a.c_wk_reset || "") });
+        if (typeof a?.c_5h === "number") cBuckets.push(mkBucket("claude-5h", "5h", a.c_5h, a.c_5h_reset, a.c_5h_reset_iso));
+        if (typeof a?.c_wk === "number") cBuckets.push(mkBucket("claude-weekly", "weekly", a.c_wk, a.c_wk_reset, a.c_wk_reset_iso));
         const groups = [];
         if (gBuckets.length > 0) groups.push({ displayName: "Gemini", buckets: gBuckets });
         if (cBuckets.length > 0) groups.push({ displayName: "Claude", buckets: cBuckets });
@@ -728,6 +862,9 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
           groups,
         };
       });
+      try {
+        window.__csgUsageResetCache = accounts;
+      } catch {}
       const firstActive = accounts.find((a) => a.active) || accounts[0] || null;
       return {
         ok: true,
@@ -809,7 +946,19 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
       removeListener: () => {},
     };
     if (!window.electron) {
-      window.electron = { ipcRenderer: ipcStub, platform: "linux", isMac: false, isLinux: true, isWindows: false, getAppVersion: () => "2.43.1", openExternal: () => {} };
+      window.electron = {
+        ipcRenderer: ipcStub,
+        platform: isMacPlatform ? "darwin" : "linux",
+        isMac: isMacPlatform,
+        isLinux: !isMacPlatform,
+        isWindows: false,
+        getAppVersion: () => "2.43.1",
+        openExternal: (u) => { try { if (u) window.open(u, "_blank", "noopener,noreferrer"); } catch {} },
+      };
+    } else {
+      window.electron.isMac = isMacPlatform;
+      window.electron.platform = isMacPlatform ? "darwin" : "linux";
+      window.electron.isLinux = !isMacPlatform;
     }
     if (!window.antigravity && !window.agyBridge) {
       window.agyBridge = { invoke: ipcStub.invoke, send: ipcStub.send, on: ipcStub.on, getIdentity: async () => ({ displayName: "Darcy Reed", plan: "Ultra" }), getAccounts: async () => [], getUsage: async () => ({ ok: true, quotas: [] }) };
@@ -825,7 +974,7 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
     let sshState = normalizeSshHostsPayload(preload.sshHosts || {});
     const getActiveHost = () => {
       if (window.__csgActiveSshHost) return window.__csgActiveSshHost;
-      if (sshState.currentHost) return sshState.currentHost;
+      if (sshState.currentHost && sshState.currentHost !== "edge") return sshState.currentHost;
       try {
         const saved = localStorage.getItem("csg.activeSshHost");
         if (saved && /^[a-zA-Z0-9._:-]{1,128}$/.test(saved)) return saved;
@@ -838,7 +987,7 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
         if (!r.ok) return sshState;
         const data = await r.json();
         sshState = normalizeSshHostsPayload(data);
-        if (sshState.currentHost) window.__csgActiveSshHost = sshState.currentHost;
+        if (sshState.currentHost && sshState.currentHost !== "edge") window.__csgActiveSshHost = sshState.currentHost;
         return sshState;
       } catch {
         return sshState;
@@ -919,40 +1068,51 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
       const filtered = filterSshHosts(hosts, query);
       if (filtered.length === 0) {
         const empty = document.createElement("div");
+        empty.className = "px-2 py-2 text-sm text-muted-foreground";
         empty.textContent = hosts.length === 0 ? "No SSH hosts found in ~/.ssh/config or ~/.ssh/known_hosts" : "No matching SSH hosts";
-        empty.style.cssText = "padding:8px;font-size:12px;color:rgba(236,236,239,0.55);";
         listEl.appendChild(empty);
         return;
       }
       for (const item of filtered) {
         const h = item.host;
+        const isCurrent = h === active;
+        const wrap = document.createElement("div");
+        wrap.className = "group relative flex items-center rounded-md hover:bg-secondary has-[:focus-visible]:bg-secondary";
         const row = document.createElement("button");
         row.type = "button";
         row.setAttribute("role", "menuitemradio");
-        row.setAttribute("aria-checked", h === active ? "true" : "false");
+        row.setAttribute("aria-checked", isCurrent ? "true" : "false");
+        row.setAttribute("data-testid", "ssh-connect-host-option");
+        row.setAttribute("data-ssh-host", h);
         row.setAttribute("data-ssh-host-option", h);
-        row.style.cssText = "width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:0;border-radius:6px;background:" + (h === active ? "rgba(214,0,108,0.18)" : "transparent") + ";color:#ececef;cursor:pointer;text-align:left;font-size:12.5px;";
-        row.onmouseenter = () => { if (h !== active) row.style.background = "rgba(255,255,255,0.06)"; };
-        row.onmouseleave = () => { if (h !== active) row.style.background = "transparent"; };
-        const left = document.createElement("span");
-        left.style.cssText = "min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
-        left.textContent = "SSH: " + h;
-        const right = document.createElement("span");
-        right.style.cssText = "display:inline-flex;align-items:center;gap:6px;flex-shrink:0;font-size:10.5px;color:rgba(236,236,239,0.55);";
-        const srcBadge = document.createElement("span");
-        srcBadge.textContent = item.source === "local" ? "local" : (item.source === "known_hosts" ? "known" : "config");
-        right.appendChild(srcBadge);
-        if (h === active) {
+        if (isCurrent) row.setAttribute("data-ssh-connected", "true");
+        row.className = "w-full flex items-center gap-2 justify-start rounded-md px-2 min-h-7 py-1 text-sm text-foreground bg-transparent border-0 cursor-pointer";
+        const icon = document.createElement("span");
+        icon.setAttribute("data-testid", "ssh-connect-host-option-icon");
+        icon.className = "text-secondary-foreground shrink-0 inline-flex items-center";
+        icon.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9l3 3-3 3M11 15h5"/></svg>';
+        const labelCol = document.createElement("span");
+        labelCol.className = "flex flex-col flex-1 min-w-0 text-left";
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "truncate";
+        nameSpan.textContent = "SSH: " + h;
+        labelCol.appendChild(nameSpan);
+        const subSpan = document.createElement("span");
+        subSpan.className = "truncate text-xs text-muted-foreground";
+        subSpan.textContent = item.source === "local" ? "local" : (item.source === "known_hosts" ? "~/.ssh/known_hosts" : "~/.ssh/config");
+        labelCol.appendChild(subSpan);
+        row.appendChild(icon);
+        row.appendChild(labelCol);
+        if (isCurrent) {
           const chk = document.createElement("span");
           chk.setAttribute("data-ssh-active-mark", "1");
-          chk.style.cssText = "color:#d6006c;font-weight:700;";
-          chk.textContent = "active";
-          right.appendChild(chk);
+          chk.className = "shrink-0 text-xs font-medium text-muted-foreground";
+          chk.textContent = "Connected";
+          row.appendChild(chk);
         }
-        row.appendChild(left);
-        row.appendChild(right);
         row.onclick = (e) => { e.stopPropagation(); void setActiveHost(h); };
-        listEl.appendChild(row);
+        wrap.appendChild(row);
+        listEl.appendChild(wrap);
       }
     };
     const toggleSshMenu = async () => {
@@ -970,20 +1130,25 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
       const menu = document.createElement("div");
       menu.id = "csg-ssh-host-menu";
       menu.setAttribute("role", "menu");
-      menu.setAttribute("data-testid", "ssh-host-switcher-menu");
-      menu.style.cssText = "position:fixed;left:" + Math.max(8, Math.round(rect.left)) + "px;bottom:" + Math.max(48, Math.round(window.innerHeight - rect.top + 6)) + "px;width:272px;max-height:360px;display:flex;flex-direction:column;background:rgba(15,0,17,0.97);border:1px solid #260019;border-radius:10px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,0.45);z-index:10020;color:#ececef;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12.5px;";
+      menu.setAttribute("data-testid", "ssh-connect-dialog");
+      menu.className = "flex flex-col gap-2 w-72 max-h-96 rounded-lg border border-border bg-card p-2 shadow-lg text-foreground";
+      menu.style.cssText = "position:fixed;left:" + Math.max(8, Math.round(rect.left)) + "px;bottom:" + Math.max(48, Math.round(window.innerHeight - rect.top + 6)) + "px;z-index:10020;";
       const hdr = document.createElement("div");
+      hdr.className = "px-2 py-1 text-xs font-medium text-muted-foreground";
       hdr.textContent = "SSH Hosts (" + latest.hosts.length + ")";
-      hdr.style.cssText = "padding:4px 8px 6px;font-size:11px;font-weight:600;color:rgba(236,236,239,0.6);text-transform:uppercase;letter-spacing:0.04em;";
       menu.appendChild(hdr);
+      const searchWrap = document.createElement("div");
+      searchWrap.className = "flex items-center gap-2";
       const search = document.createElement("input");
       search.type = "text";
-      search.placeholder = "Filter SSH hosts...";
+      search.placeholder = "user@host:port";
       search.setAttribute("aria-label", "Filter SSH hosts");
-      search.style.cssText = "margin:0 4px 6px;padding:5px 8px;border-radius:6px;border:1px solid #260019;background:#08000a;color:#ececef;font-size:12px;outline:none;";
-      menu.appendChild(search);
+      search.setAttribute("data-testid", "ssh-connect-host-input");
+      search.className = "flex-1 min-w-0 rounded-md border border-border bg-background px-2 py-1 text-base text-foreground outline-none focus:border-foreground/40";
+      searchWrap.appendChild(search);
+      menu.appendChild(searchWrap);
       const listEl = document.createElement("div");
-      listEl.style.cssText = "overflow-y:auto;max-height:260px;";
+      listEl.className = "-mx-2 px-2 flex flex-col gap-0.5 max-h-64 overflow-y-auto";
       menu.appendChild(listEl);
       renderSshMenuRows(listEl, latest.hosts, active, "");
       search.oninput = () => renderSshMenuRows(listEl, latest.hosts, active, search.value);
@@ -1155,7 +1320,7 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
             brandBtn.style.cssText = "display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border:0;border-radius:6px;background:transparent;color:#ececef;cursor:pointer;flex-shrink:0;";
             brandBtn.onmouseenter = () => { brandBtn.style.background = "rgba(255,255,255,0.08)"; };
             brandBtn.onmouseleave = () => { brandBtn.style.background = "transparent"; };
-            brandBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L4 21h3.2l2-4.8h5.6l2 4.8H20L12 2zm0 5.6l1.8 4.6h-3.6L12 7.6z"/></svg><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.65"><path d="M6 9l6 6 6-6"/></svg>';
+            brandBtn.innerHTML = '<svg viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" width="18" height="18" aria-hidden="true"><path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="currentColor"/></svg><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.65"><path d="M6 9l6 6 6-6"/></svg>';
             brandBtn.onclick = (e) => { e.stopPropagation(); toggleBrandMenu(); };
             const logoSibling = allText.parentElement && allText.parentElement.querySelector('[data-testid="sidebar-header-logo"]');
             if (logoSibling) logoSibling.style.display = "none";
@@ -1204,16 +1369,459 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
           sshBar.setAttribute("aria-label", "Remote host switcher: SSH: " + activeHost);
           sshBar.setAttribute("aria-haspopup", "menu");
           sshBar.setAttribute("aria-expanded", "false");
-          sshBar.style.cssText = "width:100%;display:flex;align-items:center;justify-content:space-between;padding:7px 12px;border:0;border-top:1px solid rgba(255,255,255,0.06);background:transparent;color:rgba(236,236,239,0.88);cursor:pointer;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12.5px;text-align:left;";
-          sshBar.onmouseenter = () => { sshBar.style.background = "rgba(255,255,255,0.06)"; };
-          sshBar.onmouseleave = () => { sshBar.style.background = "transparent"; };
-          sshBar.innerHTML = '<span style="display:inline-flex;align-items:center;gap:8px;min-width:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;flex-shrink:0;"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9l3 3-3 3M11 15h5"/></svg><span id="csg-ssh-host-label" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">SSH: ' + activeHost + '</span></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.55;flex-shrink:0;"><path d="M6 9l6 6 6-6"/></svg>';
+          sshBar.className = "group w-full flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm text-foreground hover:bg-secondary bg-transparent border-0 text-left cursor-pointer";
+          sshBar.innerHTML = '<span class="flex items-center gap-2 min-w-0 flex-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-secondary-foreground shrink-0" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9l3 3-3 3M11 15h5"/></svg><span id="csg-ssh-host-label" class="truncate" data-testid="ssh-host-label">SSH: ' + activeHost + '</span></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted-foreground shrink-0" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
           sshBar.onclick = (e) => { e.stopPropagation(); void toggleSshMenu(); };
           profBar.parentElement.insertBefore(sshBar, profBar);
+        }
+        const usageSec = document.getElementById("agy-sidebar-usage-section");
+        if (usageSec) {
+          const overviewHeading = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span, p, button")).find((el) => {
+            if (el.childElementCount > 0) return false;
+            if (el.closest('[role="dialog"], [role="menu"], [role="listbox"], #agy-account-menu, [data-agy-own="1"]')) return false;
+            if ((el.textContent || "").trim() !== "Overview") return false;
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.left >= window.innerWidth * 0.5;
+          });
+          if (overviewHeading) {
+            let card = overviewHeading.parentElement;
+            let bestCard = null;
+            for (let i = 0; i < 6 && card && card !== document.body; i++) {
+              const cls = String(card.className || "");
+              if (/border|rounded|bg-/.test(cls) && card.parentElement && card.parentElement.children.length >= 2) {
+                bestCard = card;
+                break;
+              }
+              card = card.parentElement;
+            }
+            if (!bestCard) {
+              let b = overviewHeading;
+              while (b.parentElement && b.parentElement !== document.body) {
+                if (/Subagents|Background Tasks|Sessions|Artifacts|Goals/i.test(b.parentElement.textContent || "")) {
+                  bestCard = b;
+                  break;
+                }
+                b = b.parentElement;
+              }
+            }
+            if (bestCard && bestCard.parentElement) {
+              const isInside = bestCard.contains(usageSec);
+              const isDirectNextSibling = bestCard.nextElementSibling === usageSec;
+              if (isInside || !isDirectNextSibling) {
+                if (bestCard.className) {
+                  usageSec.className = bestCard.className;
+                  usageSec.setAttribute("data-csg-usage-card", "1");
+                }
+                bestCard.insertAdjacentElement("afterend", usageSec);
+              } else if (bestCard.className && usageSec.getAttribute("data-csg-usage-card") !== "1") {
+                usageSec.className = bestCard.className;
+                usageSec.setAttribute("data-csg-usage-card", "1");
+              }
+            }
+          }
+        }
+        if (profBar) {
+          profBar.style.alignItems = "center";
+          profBar.style.padding = "7px 10px";
+          profBar.style.boxSizing = "border-box";
+          let node = profBar.parentElement;
+          for (let i = 0; i < 6 && node && node !== document.body; i++) {
+            const r = node.getBoundingClientRect();
+            if (r.width >= 180 && r.width <= 420 && r.height >= window.innerHeight * 0.55) {
+              node.setAttribute("data-csg-sidebar-shell", "1");
+              break;
+            }
+            node = node.parentElement;
+          }
+        }
+        const brandEl = document.getElementById("csg-brand-menu-btn");
+        if (brandEl && brandEl.parentElement) {
+          brandEl.parentElement.style.display = "flex";
+          brandEl.parentElement.style.alignItems = "center";
+        }
+        const navBackEl = document.getElementById("csg-nav-back");
+        if (navBackEl && navBackEl.parentElement) {
+          navBackEl.parentElement.style.display = "flex";
+          navBackEl.parentElement.style.alignItems = "center";
+        }
+        const tabstrip = document.getElementById("agy-browser-tabstrip");
+        if (tabstrip) {
+          let dlBtn = document.getElementById("tabstrip-downloads-btn");
+          if (!dlBtn) {
+            dlBtn = document.createElement("button");
+            dlBtn.id = "tabstrip-downloads-btn";
+            dlBtn.type = "button";
+            dlBtn.setAttribute("data-testid", "tabstrip-downloads-button");
+            dlBtn.setAttribute("aria-label", "Downloads");
+            dlBtn.setAttribute("aria-haspopup", "menu");
+            dlBtn.setAttribute("aria-expanded", "false");
+            dlBtn.title = "Downloads";
+            dlBtn.style.cssText = "margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:rgba(236,236,239,0.78);cursor:pointer;flex-shrink:0;";
+            dlBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>';
+            tabstrip.appendChild(dlBtn);
+          } else if (dlBtn.parentElement !== tabstrip || tabstrip.lastElementChild !== dlBtn) {
+            const winControls = tabstrip.querySelector(".agy-tabstrip-wincontrols, [data-window-controls]");
+            if (winControls && winControls.parentElement === tabstrip) {
+              tabstrip.insertBefore(dlBtn, winControls);
+            } else {
+              tabstrip.appendChild(dlBtn);
+            }
+          }
+          if (!dlBtn.__csgDlBound) {
+            dlBtn.__csgDlBound = true;
+            dlBtn.onmouseenter = () => { dlBtn.style.background = "rgba(255,255,255,0.08)"; dlBtn.style.color = "#fff"; };
+            dlBtn.onmouseleave = () => { dlBtn.style.background = "transparent"; dlBtn.style.color = "rgba(236,236,239,0.78)"; };
+            dlBtn.onclick = (e) => { e.stopPropagation(); toggleDownloadsMenu(dlBtn); };
+          }
         }
         syncComposerHost(activeHost);
       } catch {}
     };
+    const closeDownloadsMenu = (ev) => {
+      const menu = document.getElementById("csg-downloads-menu");
+      const btn = document.getElementById("tabstrip-downloads-btn");
+      if (!menu) {
+        document.removeEventListener("pointerdown", closeDownloadsMenu);
+        return;
+      }
+      if (ev && (menu.contains(ev.target) || (btn && btn.contains(ev.target)))) return;
+      menu.remove();
+      document.removeEventListener("pointerdown", closeDownloadsMenu);
+      if (btn) btn.setAttribute("aria-expanded", "false");
+    };
+    const downloadCurrentTranscriptMd = () => {
+      const convMatch = location.pathname.match(/^\\/c\\/([^/?#]+)/);
+      const convId = convMatch ? decodeURIComponent(convMatch[1]) : (new URLSearchParams(location.search).get("c") || "conversation");
+      const title = (document.title || "Conversation").replace(/\\s*[-|]\\s*Antigravity.*$/i, "").trim() || "Conversation";
+      const lines = ["# " + title, "", "Conversation ID: " + convId, ""];
+      const turns = document.querySelectorAll('[data-testid="user-message"], [data-testid="agent-response"], article');
+      if (turns.length > 0) {
+        for (const el of turns) {
+          const tid = el.getAttribute("data-testid") || "";
+          const role = tid === "user-message" ? "User" : (tid === "agent-response" ? "Assistant" : "Message");
+          const text = String(el.innerText || el.textContent || "").trim();
+          if (!text) continue;
+          lines.push("## " + role, "", text, "");
+        }
+      } else {
+        const bodyTxt = String(document.body?.innerText || "").trim();
+        if (bodyTxt) lines.push(bodyTxt);
+      }
+      const blob = new Blob([lines.join("\\n")], { type: "text/markdown;charset=utf-8" });
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = "transcript-" + convId.replace(/[^a-zA-Z0-9._-]/g, "_") + ".md";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+    };
+    const toggleDownloadsMenu = (btn) => {
+      const existing = document.getElementById("csg-downloads-menu");
+      if (existing) {
+        existing.remove();
+        document.removeEventListener("pointerdown", closeDownloadsMenu);
+        if (btn) btn.setAttribute("aria-expanded", "false");
+        return;
+      }
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const menu = document.createElement("div");
+      menu.id = "csg-downloads-menu";
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("data-testid", "tabstrip-downloads-menu");
+      const menuW = 248;
+      const left = Math.max(8, Math.min(window.innerWidth - menuW - 8, Math.round(rect.right - menuW)));
+      const top = Math.max(40, Math.round(rect.bottom + 6));
+      menu.style.cssText = "position:fixed;left:" + left + "px;top:" + top + "px;width:" + menuW + "px;background:rgba(15,0,17,0.97);border:1px solid #260019;border-radius:10px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,0.48);z-index:10040;color:#ececef;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12.5px;";
+      const hdr = document.createElement("div");
+      hdr.textContent = "Downloads";
+      hdr.style.cssText = "padding:4px 8px 6px;font-size:11px;font-weight:600;color:rgba(236,236,239,0.6);text-transform:uppercase;letter-spacing:0.04em;";
+      menu.appendChild(hdr);
+      const addItem = (testid, label, sub, onClick) => {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.setAttribute("role", "menuitem");
+        row.setAttribute("data-testid", testid);
+        row.style.cssText = "width:100%;display:flex;flex-direction:column;gap:2px;padding:7px 8px;border:0;border-radius:6px;background:transparent;color:#ececef;cursor:pointer;text-align:left;font-size:12.5px;";
+        row.onmouseenter = () => { row.style.background = "rgba(255,255,255,0.08)"; };
+        row.onmouseleave = () => { row.style.background = "transparent"; };
+        const l = document.createElement("span");
+        l.textContent = label;
+        row.appendChild(l);
+        if (sub) {
+          const s = document.createElement("span");
+          s.textContent = sub;
+          s.style.cssText = "font-size:11px;color:rgba(236,236,239,0.52);";
+          row.appendChild(s);
+        }
+        row.onclick = (e) => {
+          e.stopPropagation();
+          closeDownloadsMenu();
+          onClick();
+        };
+        menu.appendChild(row);
+      };
+      addItem("download-transcript-md", "Download transcript (.md)", "Export current chat as Markdown", downloadCurrentTranscriptMd);
+      addItem("download-desktop-releases", "CantSeeGravity desktop releases", "github.com/Fracital/CantSeeGravity/releases", () => {
+        window.open("https://github.com/Fracital/CantSeeGravity/releases", "_blank", "noopener,noreferrer");
+      });
+      document.body.appendChild(menu);
+      btn.setAttribute("aria-expanded", "true");
+      setTimeout(() => document.addEventListener("pointerdown", closeDownloadsMenu), 0);
+    };
+    const closeContextMenu = () => {
+      const m = document.getElementById("csg-context-menu");
+      if (m) m.remove();
+    };
+    const openContextMenu = (x, y, items) => {
+      closeContextMenu();
+      closeDownloadsMenu();
+      if (!Array.isArray(items) || items.length === 0) return;
+      const menu = document.createElement("div");
+      menu.id = "csg-context-menu";
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("data-testid", "csg-context-menu");
+      menu.style.cssText = "position:fixed;left:0px;top:0px;min-width:196px;max-width:260px;background:rgba(15,0,17,0.97);border:1px solid #260019;border-radius:10px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,0.52);z-index:10050;color:#ececef;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12.5px;";
+      for (const it of items) {
+        if (it.sep) {
+          const sep = document.createElement("div");
+          sep.style.cssText = "height:1px;background:#260019;margin:4px 4px;";
+          menu.appendChild(sep);
+          continue;
+        }
+        const row = document.createElement("button");
+        row.type = "button";
+        row.setAttribute("role", "menuitem");
+        if (it.id) row.setAttribute("data-testid", it.id);
+        row.textContent = it.label;
+        row.style.cssText = "width:100%;display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:" + (it.danger ? "#ff6b9d" : "#ececef") + ";cursor:pointer;text-align:left;font-size:12.5px;";
+        row.onmouseenter = () => { row.style.background = "rgba(255,255,255,0.08)"; };
+        row.onmouseleave = () => { row.style.background = "transparent"; };
+        row.onclick = (e) => {
+          e.stopPropagation();
+          closeContextMenu();
+          try { it.run(); } catch {}
+        };
+        menu.appendChild(row);
+      }
+      document.body.appendChild(menu);
+      const mr = menu.getBoundingClientRect();
+      const clampedX = Math.max(8, Math.min(window.innerWidth - mr.width - 8, Math.round(x)));
+      const clampedY = Math.max(8, Math.min(window.innerHeight - mr.height - 8, Math.round(y)));
+      menu.style.left = clampedX + "px";
+      menu.style.top = clampedY + "px";
+    };
+    const copyTextSafe = (txt) => {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          void navigator.clipboard.writeText(String(txt || ""));
+        }
+      } catch {}
+    };
+    if (!window.__csgContextMenuInstalled) {
+      window.__csgContextMenuInstalled = true;
+      document.addEventListener("pointerdown", (ev) => {
+        const m = document.getElementById("csg-context-menu");
+        if (m && !m.contains(ev.target)) closeContextMenu();
+      });
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") {
+          closeContextMenu();
+          closeDownloadsMenu();
+        }
+      });
+      window.addEventListener("blur", closeContextMenu);
+      window.addEventListener("scroll", closeContextMenu, true);
+      document.addEventListener("contextmenu", (ev) => {
+        if (ev.defaultPrevented) return;
+        const target = ev.target && ev.target.nodeType === 1 ? ev.target : (ev.target && ev.target.parentElement);
+        if (!target || typeof target.closest !== "function") return;
+        if (target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return;
+        const tabEl = target.closest(".agy-tab");
+        const convRow = target.closest('[data-testid*="conversation-row"], .agy-sidebar-row, a[href*="/c/"]');
+        const projRow = target.closest('[data-testid*="project-row"], [data-project-id]');
+        const inSidebar = Boolean(target.closest('[data-csg-sidebar-shell="1"], #agy-browser-tabstrip'));
+        const extractConvId = (el) => {
+          if (!el) return "";
+          const direct = el.getAttribute("data-conv-id") || el.getAttribute("data-conversation-id") || "";
+          if (direct) return direct;
+          const href = el.getAttribute("href") || (el.querySelector && el.querySelector('a[href*="/c/"]')?.getAttribute("href")) || "";
+          const m = String(href).match(/\\/c\\/([^/?#]+)/);
+          return m ? decodeURIComponent(m[1]) : "";
+        };
+        if (tabEl || convRow) {
+          const el = tabEl || convRow;
+          const convId = extractConvId(el);
+          const convUrl = convId ? (location.origin + "/c/" + encodeURIComponent(convId)) : location.href;
+          const items = [
+            {
+              id: "ctx-open",
+              label: "Open",
+              run: () => {
+                if (convId) navigateSpa("/c/" + encodeURIComponent(convId));
+                else el.click();
+              },
+            },
+            {
+              id: "ctx-open-new-tab",
+              label: "Open in new tab",
+              run: () => window.open(convUrl, "_blank", "noopener,noreferrer"),
+            },
+            {
+              id: "ctx-copy-link",
+              label: "Copy link",
+              run: () => copyTextSafe(convUrl),
+            },
+          ];
+          if (convId) {
+            items.push({
+              id: "ctx-copy-id",
+              label: "Copy conversation ID",
+              run: () => copyTextSafe(convId),
+            });
+          }
+          if (tabEl) {
+            items.push({ sep: true });
+            items.push({
+              id: "ctx-close-tab",
+              label: "Close tab",
+              danger: true,
+              run: () => {
+                const closeBtn = tabEl.querySelector('.agy-tab-close, [data-testid*="close"], button[aria-label*="Close" i]');
+                if (closeBtn) closeBtn.click();
+                else tabEl.dispatchEvent(new CustomEvent("csg:close-tab", { bubbles: true, detail: { convId } }));
+              },
+            });
+          }
+          ev.preventDefault();
+          openContextMenu(ev.clientX, ev.clientY, items);
+          return;
+        }
+        if (projRow || inSidebar) {
+          ev.preventDefault();
+          openContextMenu(ev.clientX, ev.clientY, [
+            {
+              id: "ctx-new-conv",
+              label: "New Conversation",
+              run: () => {
+                const btnNew = document.querySelector('[data-testid="new-conversation-button"]') ||
+                  Array.from(document.querySelectorAll("button,a")).find((b) => /^New Conversation$/i.test((b.textContent || "").trim()));
+                if (btnNew) btnNew.click();
+                else navigateSpa("/");
+              },
+            },
+            {
+              id: "ctx-reload",
+              label: "Reload",
+              run: () => location.reload(),
+            },
+          ]);
+        }
+      });
+    }
+    if (!window.__csgUsageCountdownInstalled) {
+      window.__csgUsageCountdownInstalled = true;
+      let activeTimer = 0;
+      let activeEl = null;
+      const formatLiveReset = (iso) => {
+        const target = Date.parse(String(iso || ""));
+        if (!Number.isFinite(target)) return "";
+        const diffSec = Math.max(0, Math.floor((target - Date.now()) / 1000));
+        if (diffSec <= 0) return "now";
+        const d = Math.floor(diffSec / 86400);
+        const h = Math.floor((diffSec % 86400) / 3600);
+        const m = Math.floor((diffSec % 3600) / 60);
+        const s = diffSec % 60;
+        if (d > 0) return d + "d " + h + "h " + m + "m";
+        if (h > 0) return h + "h " + m + "m " + s + "s";
+        if (m > 0) return m + "m " + s + "s";
+        return s + "s";
+      };
+      const findResetIsoForEl = (el) => {
+        const existing = el.getAttribute("data-csg-reset-iso");
+        if (existing) return existing;
+        const title = String(el.getAttribute("title") || el.getAttribute("aria-label") || "");
+        const accounts = Array.isArray(window.__csgUsageResetCache) ? window.__csgUsageResetCache : [];
+        if (!title || accounts.length === 0) return "";
+        const pctMatch = title.match(/(\\d{1,3})%/);
+        const pctNum = pctMatch ? Number(pctMatch[1]) : null;
+        const isWeekly = /week|wk/i.test(title);
+        const is5h = /5h|hour/i.test(title);
+        const isClaude = /claude/i.test(title);
+        const isGemini = /gemini/i.test(title);
+        const row = el.closest("[data-account-email], [data-email], tr, li, div");
+        const rowTxt = String(row?.getAttribute?.("data-account-email") || row?.getAttribute?.("data-email") || row?.textContent || "").toLowerCase();
+        const acct = accounts.find((a) => a.email && rowTxt.includes(String(a.email).toLowerCase())) || accounts.find((a) => a.active) || accounts[0];
+        if (!acct || !Array.isArray(acct.groups)) return "";
+        for (const g of acct.groups) {
+          const gName = String(g.displayName || "");
+          if (isClaude && !/claude/i.test(gName)) continue;
+          if (isGemini && !/gemini/i.test(gName)) continue;
+          for (const b of g.buckets || []) {
+            if (!b.resetTime) continue;
+            if (isWeekly && b.window !== "weekly") continue;
+            if (is5h && b.window !== "5h") continue;
+            if (pctNum !== null && Math.round(b.remainingFraction * 100) === pctNum) {
+              el.setAttribute("data-csg-reset-iso", b.resetTime);
+              return b.resetTime;
+            }
+          }
+        }
+        const m = title.match(/resets?\\s+in\\s+([^,;)]+)/i);
+        if (m) {
+          const iso = resolveBucketResetIso(m[1], "", Date.now());
+          if (iso) {
+            el.setAttribute("data-csg-reset-iso", iso);
+            return iso;
+          }
+        }
+        return "";
+      };
+      const tickEl = (el) => {
+        if (!el || !el.isConnected) {
+          if (activeTimer) { clearInterval(activeTimer); activeTimer = 0; }
+          activeEl = null;
+          return;
+        }
+        const iso = el.getAttribute("data-csg-reset-iso");
+        if (!iso) return;
+        const formatted = formatLiveReset(iso);
+        if (!formatted) return;
+        let prefix = el.getAttribute("data-csg-title-prefix");
+        if (prefix === null) {
+          const cur = String(el.getAttribute("title") || "");
+          prefix = cur.replace(/,?\\s*resets?\\s+in\\s+[^,;)]*/i, "").trim();
+          el.setAttribute("data-csg-title-prefix", prefix);
+        }
+        const nextTitle = prefix ? (prefix + ", resets in " + formatted) : ("Resets in " + formatted);
+        if (el.getAttribute("title") !== nextTitle) el.setAttribute("title", nextTitle);
+        if (el.hasAttribute("aria-label") && /resets?\\s+in/i.test(String(el.getAttribute("aria-label") || ""))) {
+          el.setAttribute("aria-label", nextTitle);
+        }
+      };
+      document.addEventListener("pointerover", (ev) => {
+        const t = ev.target && ev.target.nodeType === 1 ? ev.target : (ev.target && ev.target.parentElement);
+        if (!t || typeof t.closest !== "function") return;
+        const cell = t.closest(".agy-usage-cell, .agy-usage-ring, [data-agy-usage-host] [title]");
+        if (!cell) return;
+        const iso = findResetIsoForEl(cell);
+        if (!iso) return;
+        if (activeEl === cell && activeTimer) return;
+        if (activeTimer) { clearInterval(activeTimer); activeTimer = 0; }
+        activeEl = cell;
+        tickEl(cell);
+        activeTimer = setInterval(() => tickEl(cell), 1000);
+      }, { passive: true });
+      document.addEventListener("pointerout", (ev) => {
+        if (!activeEl) return;
+        const rel = ev.relatedTarget;
+        if (rel && activeEl.contains && activeEl.contains(rel)) return;
+        if (activeTimer) { clearInterval(activeTimer); activeTimer = 0; }
+        activeEl = null;
+      }, { passive: true });
+    }
     let enhRaf = 0;
     const sched = () => {
       if (enhRaf) return;
@@ -1242,7 +1850,15 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
 
 function injectAgRealShell(rawHtml, token, preload, activeConvId) {
   let html = String(rawHtml || "");
-  const initCss = '<style id="csg-ssr-init-style">html,body{background:#05000a;color:#ececef;}</style>\n';
+  const initCss = '<style id="csg-ssr-init-style">html,body{background:#05000a;color:#ececef;}</style>\n' +
+    '<style id="csg-chrome-ux-style">' +
+    'html.csg-platform-mac #agy-browser-tabstrip{padding-left:78px !important;}' +
+    'html.csg-platform-mac .agy-tabstrip-wincontrols,html.csg-platform-mac [data-window-controls],html.csg-platform-mac [data-testid^="window-control-"]{display:none !important;}' +
+    '[data-csg-sidebar-shell="1"]{padding-left:10px;padding-right:10px;box-sizing:border-box;}' +
+    '#csg-ssh-host-bar,#agy-sidebar-profile-bar{align-items:center;padding:7px 10px;box-sizing:border-box;}' +
+    '#agy-sidebar-usage-section[data-open="false"]{display:none !important;}' +
+    '#tabstrip-downloads-btn:hover{background:rgba(255,255,255,0.08) !important;color:#fff !important;}' +
+    '</style>\n';
   const headInject =
     initCss +
     '<link rel="stylesheet" href="/ag-mods/live.css" />\n' +
@@ -1262,12 +1878,58 @@ function injectAgRealShell(rawHtml, token, preload, activeConvId) {
     }
   }
   const modTags = AG_REAL_MOD_SCRIPTS.map((s) => `<script defer src="${s}"></script>`).join("\n");
+  const prewarmTag = buildTabPrewarmInlineTag(activeConvId);
   if (html.includes("</body>")) {
-    html = html.replace("</body>", `${modTags}\n</body>`);
+    html = html.replace("</body>", `${prewarmTag}${modTags}\n</body>`);
   } else {
-    html = `${html}\n${modTags}`;
+    html = `${html}\n${prewarmTag}${modTags}`;
   }
   return html;
+}
+
+const __csgServerDir = path.dirname(fileURLToPath(import.meta.url));
+let __csgTabPrewarmSrc = "";
+for (const candidate of [
+  path.join(__csgServerDir, "src/lib/tab_prewarm.mjs"),
+  path.join(__csgServerDir, "../ui/tabs/tab_prewarm.mjs"),
+]) {
+  try {
+    if (fs.existsSync(candidate)) {
+      __csgTabPrewarmSrc = fs.readFileSync(candidate, "utf8").replace(/<\/script/gi, "<\\/script");
+      break;
+    }
+  } catch {}
+}
+
+function buildTabPrewarmInlineTag(activeConvId) {
+  if (!__csgTabPrewarmSrc) return "";
+  const safeActive = JSON.stringify(String(activeConvId || "")).replace(/</g, "\\u003c");
+  return (
+    `<script type="module" id="csg-tab-prewarm-script">\n` +
+    `${__csgTabPrewarmSrc}\n` +
+    `try {\n` +
+    `  const preload = window.__CSG_SSR_PRELOAD__ || {};\n` +
+    `  const api = installTabPrewarm(window, { activeConvId: ${safeActive}, pinnedTabs: Array.isArray(preload.pinnedTabs) ? preload.pinnedTabs : [] });\n` +
+    `  window.__csgTabPrewarm = api;\n` +
+    `  if (api && typeof api.prewarmGlobals === "function") api.prewarmGlobals();\n` +
+    `  const syncActiveFromLoc = () => {\n` +
+    `    const m = /^\\/c\\/([0-9a-f-]{8,64})$/i.exec(location.pathname || "");\n` +
+    `    const cid = m ? m[1] : (new URLSearchParams(location.search || "").get("c") || "");\n` +
+    `    if (cid && api && typeof api.setActiveConvId === "function") api.setActiveConvId(cid);\n` +
+    `  };\n` +
+    `  window.addEventListener("popstate", syncActiveFromLoc, { passive: true });\n` +
+    `  if (!window.__csgPrewarmPushWrapped && typeof history.pushState === "function") {\n` +
+    `    window.__csgPrewarmPushWrapped = true;\n` +
+    `    const origPush = history.pushState.bind(history);\n` +
+    `    history.pushState = function (...args) {\n` +
+    `      const ret = origPush(...args);\n` +
+    `      try { syncActiveFromLoc(); } catch {}\n` +
+    `      return ret;\n` +
+    `    };\n` +
+    `  }\n` +
+    `} catch {}\n` +
+    `</script>\n`
+  );
 }
 
 async function fetchAgRealBootHtml(convId = "") {
@@ -1278,49 +1940,49 @@ async function fetchAgRealBootHtml(convId = "") {
       ? `${ORCH_URL}/_agy/persona/state?conversationId=${encodeURIComponent(convId)}`
       : `${ORCH_URL}/_agy/persona/state`;
     const [mintRes, htmlRes, listRes, personaRes, provRes, sshRes] = await Promise.allSettled([
-      fetch(`${ORCH_URL}/api/ag/mint`, {
+      orchHttpRequest(`${ORCH_URL}/api/ag/mint`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: "{}",
         signal: ac.signal,
       }),
-      fetch(`${ORCH_URL}/__ag/`, {
+      orchHttpRequest(`${ORCH_URL}/__ag/`, {
         method: "GET",
         signal: ac.signal,
       }),
-      fetch(`${ORCH_URL}/product.v1.ConversationService/ListConversations`, {
+      orchHttpRequest(`${ORCH_URL}/product.v1.ConversationService/ListConversations`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: "{}",
         signal: ac.signal,
       }),
-      fetch(personaUrl, { method: "GET", signal: ac.signal }),
-      fetch(`${ORCH_URL}/_agy/providers/state`, { method: "GET", signal: ac.signal }),
-      fetch(`${ORCH_URL}/api/ssh/hosts`, { method: "GET", signal: ac.signal }),
+      orchHttpRequest(personaUrl, { method: "GET", signal: ac.signal }),
+      orchHttpRequest(`${ORCH_URL}/_agy/providers/state`, { method: "GET", signal: ac.signal }),
+      orchHttpRequest(`${ORCH_URL}/api/ssh/hosts`, { method: "GET", signal: ac.signal }),
     ]);
     if (mintRes.status !== "fulfilled" || !mintRes.value.ok) return null;
     if (htmlRes.status !== "fulfilled" || !htmlRes.value.ok) return null;
-    const mintJson = await mintRes.value.json();
+    const mintJson = mintRes.value.json();
     const token = String(mintJson?.token || "");
     if (!token) return null;
-    const rawHtml = await htmlRes.value.text();
+    const rawHtml = htmlRes.value.text();
     if (!rawHtml || !rawHtml.includes("main.js")) return null;
 
     let conversations = null;
     if (listRes.status === "fulfilled" && listRes.value.ok) {
-      try { conversations = scrubPreloadSecrets(await listRes.value.json()); } catch {}
+      try { conversations = scrubPreloadSecrets(listRes.value.json()); } catch {}
     }
     let persona = null;
     if (personaRes.status === "fulfilled" && personaRes.value.ok) {
-      try { persona = scrubPreloadSecrets(await personaRes.value.json()); } catch {}
+      try { persona = scrubPreloadSecrets(personaRes.value.json()); } catch {}
     }
     let providers = null;
     if (provRes.status === "fulfilled" && provRes.value.ok) {
-      try { providers = scrubPreloadSecrets(await provRes.value.json()); } catch {}
+      try { providers = scrubPreloadSecrets(provRes.value.json()); } catch {}
     }
     let sshHosts = null;
     if (sshRes.status === "fulfilled" && sshRes.value.ok) {
-      try { sshHosts = scrubPreloadSecrets(await sshRes.value.json()); } catch {}
+      try { sshHosts = scrubPreloadSecrets(sshRes.value.json()); } catch {}
     }
     const pinnedTabs = Array.isArray(conversations?.conversations)
       ? conversations.conversations
@@ -1416,21 +2078,21 @@ async function proxyAgRealHttp(req, res, url) {
     for (const hk of ["accept", "content-type", "cookie", "user-agent"]) {
       if (req.headers[hk]) fwdHeaders[hk] = String(req.headers[hk]);
     }
-    const up = await fetch(`${ORCH_URL}${url.pathname}${url.search}`, {
+    const up = await orchHttpRequest(`${ORCH_URL}${url.pathname}${url.search}`, {
       method: req.method,
       headers: fwdHeaders,
       body: reqBody && reqBody.length > 0 ? reqBody : undefined,
       signal: ac.signal,
     });
-    const buf = Buffer.from(await up.arrayBuffer());
+    const buf = up.buf;
     const outHeaders = {
       ...NO_STORE_HEADERS,
-      "Content-Type": up.headers.get("content-type") || "application/octet-stream",
+      "Content-Type": up.headers["content-type"] || "application/octet-stream",
       "Content-Length": String(buf.length),
     };
-    const setCookies = typeof up.headers.getSetCookie === "function" ? up.headers.getSetCookie() : [];
-    if (setCookies.length > 0) outHeaders["Set-Cookie"] = setCookies;
-    else if (up.headers.get("set-cookie")) outHeaders["Set-Cookie"] = up.headers.get("set-cookie");
+    const setCookies = up.headers["set-cookie"];
+    if (Array.isArray(setCookies) && setCookies.length > 0) outHeaders["Set-Cookie"] = setCookies;
+    else if (setCookies) outHeaders["Set-Cookie"] = setCookies;
     res.writeHead(up.status, outHeaders);
     res.end(req.method === "HEAD" ? undefined : buf);
   } catch {
@@ -1500,17 +2162,17 @@ async function proxyAgRealHttp(req, res, url) {
         if (req.headers["content-type"]) fwdHeaders["Content-Type"] = String(req.headers["content-type"]);
         if (req.headers.cookie) fwdHeaders.Cookie = String(req.headers.cookie);
         if (req.headers.authorization) fwdHeaders.Authorization = String(req.headers.authorization);
-        const upstream = await fetch(`${ORCH_URL}${url.pathname}${url.search}`, {
+        const upstream = await orchHttpRequest(`${ORCH_URL}${url.pathname}${url.search}`, {
           method: req.method,
           headers: fwdHeaders,
           body: reqBody && reqBody.length > 0 ? reqBody : undefined,
           signal: ac.signal,
         });
         if (upstream.status === 200) markOrchHealthy();
-        const upstreamBuf = Buffer.from(await upstream.arrayBuffer());
+        const upstreamBuf = upstream.buf;
         res.writeHead(upstream.status, {
           ...NO_STORE_HEADERS,
-          "Content-Type": upstream.headers.get("content-type") || "application/json; charset=utf-8",
+          "Content-Type": upstream.headers["content-type"] || "application/json; charset=utf-8",
           "Content-Length": String(upstreamBuf.length),
         });
         res.end(upstreamBuf);
@@ -1634,8 +2296,10 @@ server.on("upgrade", async (req, socket, head) => {
       socket.destroy();
       return;
     }
+    try { socket.setKeepAlive(true, 15000); socket.setNoDelay(true); socket.setTimeout(0); } catch {}
     const orchU = new URL(ORCH_URL);
     const up = net.connect(Number(orchU.port || 80), orchU.hostname, () => {
+      try { up.setKeepAlive(true, 15000); up.setNoDelay(true); up.setTimeout(0); } catch {}
       const lines = [`GET ${url.pathname}${url.search} HTTP/1.1`];
       lines.push(`Host: ${orchU.host}`);
       lines.push(`Origin: http://${orchU.host}`);

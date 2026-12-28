@@ -59,6 +59,7 @@
 #include <pthread.h>
 #include <stdatomic.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <signal.h>
 #include <sqlite3.h>
 #include <stdbool.h>
@@ -2108,17 +2109,24 @@ typedef struct {
 	char source[16];
 } csg_ssh_host_entry_t;
 
+static bool is_safe_ssh_host_token(const char *tok);
+
 static void get_active_ssh_host(char *out, size_t cap) {
 	if (!out || cap == 0u) return;
 	pthread_mutex_lock(&g_ssh_host_mu);
-	snprintf(out, cap, "%s", g_active_ssh_host[0] ? g_active_ssh_host : "devbox");
+	if (!g_active_ssh_host[0] ||
+	    strcmp(g_active_ssh_host, "local") == 0 ||
+	    !is_safe_ssh_host_token(g_active_ssh_host)) {
+		snprintf(g_active_ssh_host, sizeof(g_active_ssh_host), "devbox");
+	}
+	snprintf(out, cap, "%s", g_active_ssh_host);
 	pthread_mutex_unlock(&g_ssh_host_mu);
 }
 
 static void set_active_ssh_host(const char *host) {
-	if (!host || !host[0]) return;
+	const char *resolved = (!host || !host[0] || strcmp(host, "local") == 0) ? "devbox" : host;
 	pthread_mutex_lock(&g_ssh_host_mu);
-	snprintf(g_active_ssh_host, sizeof(g_active_ssh_host), "%s", host);
+	snprintf(g_active_ssh_host, sizeof(g_active_ssh_host), "%s", resolved);
 	pthread_mutex_unlock(&g_ssh_host_mu);
 }
 
@@ -5539,6 +5547,73 @@ static bool usage_proxy_lkg_sync(
 	return used_lkg;
 }
 
+static void format_reset_iso(const char *reset_str, uint64_t now_s, char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	out[0] = '\0';
+	if (!reset_str || !reset_str[0]) return;
+
+	const char *p = reset_str;
+	while (*p == ' ' || *p == '\t') p++;
+	if (!*p) return;
+
+	/* Pass through upstream ISO-8601 timestamp (e.g. 2026-12-28T21:02:25Z). */
+	if (isdigit((unsigned char)p[0]) && isdigit((unsigned char)p[1]) &&
+	    isdigit((unsigned char)p[2]) && isdigit((unsigned char)p[3]) &&
+	    p[4] == '-' && strchr(p, 'T') != NULL) {
+		size_t len = strlen(p);
+		while (len > 0u && (p[len - 1u] == ' ' || p[len - 1u] == '\t')) len--;
+		if (len >= cap) len = cap - 1u;
+		memcpy(out, p, len);
+		out[len] = '\0';
+		return;
+	}
+
+	/* Parse relative durations like "3d 2h", "1h 8m", "25m", "2d", "45s". */
+	uint64_t total_s = 0ULL;
+	bool matched = false;
+	while (*p) {
+		while (*p && !isdigit((unsigned char)*p)) p++;
+		if (!*p) break;
+		char *endp = NULL;
+		unsigned long val = strtoul(p, &endp, 10);
+		if (!endp || endp == p) break;
+		p = endp;
+		while (*p == ' ' || *p == '\t') p++;
+		if (!*p) break;
+
+		char unit[16];
+		size_t ulen = 0u;
+		while (isalpha((unsigned char)*p) && ulen + 1u < sizeof(unit)) {
+			unit[ulen++] = (char)tolower((unsigned char)*p++);
+		}
+		unit[ulen] = '\0';
+		if (ulen == 0u) continue;
+
+		if (strcmp(unit, "w") == 0 || strcmp(unit, "wk") == 0 || strcmp(unit, "wks") == 0) {
+			total_s += (uint64_t)val * 7ULL * 86400ULL;
+			matched = true;
+		} else if (strcmp(unit, "d") == 0 || strcmp(unit, "day") == 0 || strcmp(unit, "days") == 0) {
+			total_s += (uint64_t)val * 86400ULL;
+			matched = true;
+		} else if (strcmp(unit, "h") == 0 || strcmp(unit, "hr") == 0 || strcmp(unit, "hrs") == 0) {
+			total_s += (uint64_t)val * 3600ULL;
+			matched = true;
+		} else if (strcmp(unit, "m") == 0 || strcmp(unit, "min") == 0 || strcmp(unit, "mins") == 0) {
+			total_s += (uint64_t)val * 60ULL;
+			matched = true;
+		} else if (strcmp(unit, "s") == 0 || strcmp(unit, "sec") == 0 || strcmp(unit, "secs") == 0) {
+			total_s += (uint64_t)val;
+			matched = true;
+		}
+	}
+
+	if (!matched || total_s == 0ULL) return;
+	time_t target = (time_t)(now_s + total_s);
+	struct tm tm_utc;
+	if (!gmtime_r(&target, &tm_utc)) return;
+	strftime(out, cap, "%Y-%m-%dT%H:%M:%SZ", &tm_utc);
+}
+
 static size_t render_usage_json_uncached(char *out, size_t cap) {
 	int total_convs = 0, running_convs = 0, total_steps = 0;
 	sqlite3 *db = NULL;
@@ -5694,8 +5769,9 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 	);
 	if (n > 0 && (size_t)n < cap - pos) pos += (size_t)n;
 
-	for (int i = 0; i < ag_count && pos + 400u < cap; i++) {
+	for (int i = 0; i < ag_count && pos + 640u < cap; i++) {
 		char em[160], epl[64], est[32], r1[48], r2[48], r3[48], r4[48];
+		char r1_iso[32], r2_iso[32], r3_iso[32], r4_iso[32];
 		json_escape_into(ag_accts[i].email, em, sizeof(em));
 		json_escape_into(ag_accts[i].plan, epl, sizeof(epl));
 		json_escape_into(ag_accts[i].status, est, sizeof(est));
@@ -5703,6 +5779,10 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 		json_escape_into(ag_accts[i].g_wk_reset, r2, sizeof(r2));
 		json_escape_into(ag_accts[i].c_5h_reset, r3, sizeof(r3));
 		json_escape_into(ag_accts[i].c_wk_reset, r4, sizeof(r4));
+		format_reset_iso(ag_accts[i].g_5h_reset, now_s, r1_iso, sizeof(r1_iso));
+		format_reset_iso(ag_accts[i].g_wk_reset, now_s, r2_iso, sizeof(r2_iso));
+		format_reset_iso(ag_accts[i].c_5h_reset, now_s, r3_iso, sizeof(r3_iso));
+		format_reset_iso(ag_accts[i].c_wk_reset, now_s, r4_iso, sizeof(r4_iso));
 		char g5[16], gw[16], c5[16], cw[16];
 		if (ag_accts[i].g_5h >= 0) snprintf(g5, sizeof(g5), "%d", ag_accts[i].g_5h);
 		else snprintf(g5, sizeof(g5), "null");
@@ -5717,16 +5797,16 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 			out + pos, cap - pos,
 			"%s{\"email\":\"%s\",\"plan\":\"%s\",\"active\":%s,"
 			"\"disabled\":%s,\"in_pool\":%s,\"suspended\":%s,\"status\":\"%s\","
-			"\"g_5h\":%s,\"g_5h_reset\":\"%s\","
-			"\"g_wk\":%s,\"g_wk_reset\":\"%s\","
-			"\"c_5h\":%s,\"c_5h_reset\":\"%s\","
-			"\"c_wk\":%s,\"c_wk_reset\":\"%s\"}",
+			"\"g_5h\":%s,\"g_5h_reset\":\"%s\",\"g_5h_reset_iso\":\"%s\","
+			"\"g_wk\":%s,\"g_wk_reset\":\"%s\",\"g_wk_reset_iso\":\"%s\","
+			"\"c_5h\":%s,\"c_5h_reset\":\"%s\",\"c_5h_reset_iso\":\"%s\","
+			"\"c_wk\":%s,\"c_wk_reset\":\"%s\",\"c_wk_reset_iso\":\"%s\"}",
 			i ? "," : "", em, epl, ag_accts[i].active ? "true" : "false",
 			ag_accts[i].disabled ? "true" : "false",
 			ag_accts[i].in_pool ? "true" : "false",
 			ag_accts[i].suspended ? "true" : "false",
 			est,
-			g5, r1, gw, r2, c5, r3, cw, r4
+			g5, r1, r1_iso, gw, r2, r2_iso, c5, r3, r3_iso, cw, r4, r4_iso
 		);
 		if (n > 0 && (size_t)n < cap - pos) pos += (size_t)n;
 	}
@@ -11975,6 +12055,13 @@ typedef struct {
 	int ufd;
 } ag_ws_pair_t;
 
+static void ag_tune_socket_keepalive(int fd) {
+	if (fd < 0) return;
+	int one = 1;
+	(void)setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &one, sizeof(one));
+	(void)setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+}
+
 static void *ag_ws_splice_thread(void *arg) {
 	ag_ws_pair_t *pair = (ag_ws_pair_t *)arg;
 	int cfd = pair->cfd;
@@ -11988,6 +12075,8 @@ static void *ag_ws_splice_thread(void *arg) {
 	setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &zero_tv, sizeof(zero_tv));
 	setsockopt(ufd, SOL_SOCKET, SO_RCVTIMEO, &zero_tv, sizeof(zero_tv));
 	setsockopt(ufd, SOL_SOCKET, SO_SNDTIMEO, &zero_tv, sizeof(zero_tv));
+	ag_tune_socket_keepalive(cfd);
+	ag_tune_socket_keepalive(ufd);
 
 	uint8_t buf[32768];
 	struct pollfd fds[2];
@@ -11997,7 +12086,7 @@ static void *ag_ws_splice_thread(void *arg) {
 	fds[1].events = POLLIN;
 
 	for (;;) {
-		int pr = poll(fds, 2, 60000);
+		int pr = poll(fds, 2, -1);
 		if (pr < 0) {
 			if (errno == EINTR) continue;
 			break;
@@ -12032,11 +12121,17 @@ static bool try_handle_ag_mint(int cfd, const char *method, const char *raw_path
 	}
 	int ufd = ag_connect_loopback(ls_port);
 	if (ufd < 0) {
+		/* Cached LS port may be stale after restart; invalidate and retry once. */
 		pthread_mutex_lock(&g_ag_ls_mu);
 		g_ag_ls_cached_ms = 0u;
 		pthread_mutex_unlock(&g_ag_ls_mu);
-		send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"ag_ls_connect_failed\"}");
-		return true;
+		if (discover_live_ag_ls(&ls_port, csrf, sizeof(csrf))) {
+			ufd = ag_connect_loopback(ls_port);
+		}
+		if (ufd < 0) {
+			send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"ag_ls_connect_failed\"}");
+			return true;
+		}
 	}
 	char req[512];
 	int rlen = snprintf(
@@ -12279,11 +12374,17 @@ static bool try_handle_ag_proxy(
 	}
 	int ufd = ag_connect_loopback(ls_port);
 	if (ufd < 0) {
+		/* Cached LS port may be stale after restart; invalidate and retry once. */
 		pthread_mutex_lock(&g_ag_ls_mu);
 		g_ag_ls_cached_ms = 0u;
 		pthread_mutex_unlock(&g_ag_ls_mu);
-		send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"ag_ls_connect_failed\"}");
-		return true;
+		if (discover_live_ag_ls(&ls_port, csrf, sizeof(csrf))) {
+			ufd = ag_connect_loopback(ls_port);
+		}
+		if (ufd < 0) {
+			send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"ag_ls_connect_failed\"}");
+			return true;
+		}
 	}
 
 	char up_hdr[16384];
@@ -12368,6 +12469,8 @@ static bool try_handle_ag_proxy(
 	}
 
 	if (is_ws || is_exa) {
+		ag_tune_socket_keepalive(cfd);
+		ag_tune_socket_keepalive(ufd);
 		ag_ws_pair_t *pair = (ag_ws_pair_t *)malloc(sizeof(ag_ws_pair_t));
 		if (!pair) {
 			close(ufd);
