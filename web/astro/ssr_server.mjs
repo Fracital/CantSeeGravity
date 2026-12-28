@@ -572,7 +572,7 @@ function buildAgRealBootScript(token) {
     window.fetch = (input, init) => {
       try {
         const raw = typeof input === "string" ? input : (input && typeof input.url === "string" ? input.url : "");
-        const m = raw.match(/^https?:\/\/(?:127\.0\.0\.1|localhost):29413(\/.*)$/);
+        const m = raw.match(/^https?:\\/\\/(?:127\\.0\\.0\\.1|localhost):29413(\\/.*)$/);
         if (m) {
           const nextUrl = m[1];
           const nextInit = init ? { ...init, credentials: "include" } : { credentials: "include" };
