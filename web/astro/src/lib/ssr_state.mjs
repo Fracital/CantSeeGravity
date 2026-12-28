@@ -3,6 +3,17 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderWaitingStatusHtml, renderArtifactCardHtml } from "../components/chat_status_card.mjs";
+import {
+  encodeTabstripHeaderState,
+  renderPinnedTabsHtml as renderComponentPinnedTabsHtml,
+  renderHeaderHtml,
+} from "../components/tabstrip_header.mjs";
+import {
+  encodeSidebarStateBinary,
+  renderProjectsSectionHtml,
+  renderConversationsSectionHtml,
+  renderSshFooterHtml,
+} from "../components/sidebar_shell.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SHELL_HTML_CANDIDATES = [
@@ -617,38 +628,7 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
 }
 
 export function renderPinnedTabsHtml(pinned, activeConvId = "") {
-  if (!Array.isArray(pinned) || pinned.length === 0) return "";
-  const ordered = sortPinnedWithLilXanFirst(pinned);
-  const closeSvg =
-    '<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.75 2.75l6.5 6.5M9.25 2.75l-6.5 6.5" /></svg>';
-  const workingSvg =
-    '<span class="agy-tab-status agy-tab-status--working" aria-label="Working"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5" opacity="0.25" /><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5" /></svg></span>';
-  return ordered
-    .map((p) => {
-      const rawId = String(p.conversation_id || p.id || "").trim();
-      const id = escapeHtml(rawId);
-      const title = escapeHtml(p.title || rawId || "Chat");
-      const rawTs = p.last_user_view_time || p.updated_at || p.last_modified_time;
-      const tsMs = parseTimestampMs(rawTs);
-      const age = escapeHtml(formatRelativeAge(rawTs));
-      const isActive = activeConvId && rawId.toLowerCase() === String(activeConvId).trim().toLowerCase() ? "1" : "0";
-      const isRunning = Boolean(p.is_running === true || p.status === "running" || /running/i.test(String(p.status || "")));
-      const statusHtml = isRunning
-        ? workingSvg
-        : age
-          ? `<span class="agy-tab-age" data-screenshot-volatile="true"${tsMs ? ` data-csg-ts="${tsMs}"` : ""}>${age}</span>`
-          : "";
-      return (
-        `<div id="pinned-tab-${id}" class="agy-tab" role="tab" tabindex="0" data-tab-id="pinned-tab-${id}" ` +
-        `data-conversation-id="${id}" data-conv-id="${id}" data-running="${isRunning ? "1" : "0"}" ` +
-        `data-active="${isActive}" aria-selected="${isActive === "1" ? "true" : "false"}" title="${title}" data-ssr="1">` +
-        `<span class="agy-tab-title">${title}</span>` +
-        statusHtml +
-        `<button type="button" class="agy-tab-close" aria-label="Close tab" title="Close tab">${closeSvg}</button>` +
-        `</div>`
-      );
-    })
-    .join("");
+  return renderComponentPinnedTabsHtml(pinned, activeConvId);
 }
 
 export function renderProjectsHtml(projects) {
@@ -1934,7 +1914,9 @@ function loadShellTemplate() {
 
 export function injectSsrIntoShellHtml(state) {
   let html = loadShellTemplate();
-  const safeState = sanitizeSsrValue(state || anonymousSsrState());
+  const safeState = state && state.authenticated === true
+    ? sanitizeSsrValue(state)
+    : anonymousSsrState();
   const activeId = safeState.authenticated ? (safeState.active_conversation_id || "") : "";
 
   if (html.includes("</head>") && !html.includes('data-csg-chat-css="1"')) {
@@ -1947,38 +1929,130 @@ export function injectSsrIntoShellHtml(state) {
     );
   }
 
-  if (safeState.authenticated) {
-    /* Inject signed-in account footer strictly for authenticated SSR so byte-1 never flashes "? Sign in Guest" */
-    const acctObj = safeState.account && typeof safeState.account === "object" ? safeState.account : {};
-    const acctNameRaw = String(acctObj.name || acctObj.display_name || "Darcy Reed").trim();
-    const acctTierRaw = String(acctObj.tier || acctObj.plan || "Ultra").trim();
-    const acctAvatarRaw = String(acctObj.avatar_url || acctObj.avatar || "").trim();
-    const acctName = escapeHtml(acctNameRaw);
-    const acctTier = escapeHtml(acctTierRaw);
-    const acctAvatar = sanitizeSsrHref(acctAvatarRaw) || "/assets/images/darcy-avatar.8e9769ba.png";
-    html = html
-      .replace(
-        /(<button[^>]*id="sidebar-account-footer-button"[^>]*aria-label=")[^"]*(")/,
-        `$1Account menu: ${acctName}, ${acctTier}$2`
-      )
-      .replace(
-        /(<button[^>]*id="sidebar-account-footer-button"[^>]*title=")[^"]*(")/,
-        `$1${acctName} - ${acctTier}$2`
-      )
-      .replace(
-        /(<span[^>]*id="sidebar-account-avatar"[^>]*>)\?(?=<\/span>)/,
-        `$1<img class="agy-sidebar-profile-avatar h-full w-full object-cover" src="${acctAvatar}" alt="${acctName}" draggable="false" referrerpolicy="no-referrer" width="24" height="24" />`
-      )
-      .replace(
-        /(<span[^>]*id="sidebar-account-name"[^>]*>)Sign in(<\/span>)/,
-        `$1${acctName}$2`
-      )
-      .replace(
-        /(<span[^>]*id="sidebar-account-tier"[^>]*>)Guest(<\/span>)/,
-        `$1&middot; ${acctTier}$2`
+  const nowMs = Date.now();
+  const activeIdLower = String(activeId || "").trim().toLowerCase();
+  const orderedPinned = safeState.authenticated
+    ? sortPinnedWithLilXanFirst(safeState.pinned || [])
+    : [];
+  const activeMeta = safeState.authenticated && activeId
+    ? orderedPinned.find((p) => String(p.conversation_id || p.id || "").trim().toLowerCase() === activeIdLower) ||
+      (safeState.conversations || []).find((c) => String(c.conversation_id || c.id || "").trim().toLowerCase() === activeIdLower) ||
+      ((safeState.active_chat && (safeState.active_chat.title || safeState.active_chat.project || safeState.active_chat.project_id))
+        ? {
+            title: safeState.active_chat.title || "",
+            project: safeState.active_chat.project || "",
+            project_id: safeState.active_chat.project_id || "",
+          }
+        : null)
+    : null;
+  let headerProjName = "";
+  let headerTitle = "";
+  if (activeMeta) {
+    const rawProj = String(activeMeta.project || activeMeta.project_name || activeMeta.repo || "").trim();
+    headerProjName = rawProj && !SENTINEL_PROJECT_ID_RE.test(rawProj) ? rawProj : "";
+    if (!headerProjName && activeMeta.project_id) {
+      const matchedProj = (safeState.projects || []).find(
+        (pr) => pr && (pr.id === activeMeta.project_id || pr.name === activeMeta.project_id)
       );
+      if (matchedProj && matchedProj.name) headerProjName = String(matchedProj.name).trim();
+    }
+    headerTitle = String(activeMeta.title || activeMeta.name || activeId.slice(0, 8)).trim();
+  }
 
-    const tabsHtml = renderPinnedTabsHtml(safeState.pinned, activeId);
+  const tabstripHeaderBuf = encodeTabstripHeaderState({
+    authenticated: Boolean(safeState.authenticated),
+    activeConversationId: activeId,
+    project: headerProjName,
+    title: headerTitle,
+    canGoBack: false,
+    canGoForward: false,
+    sidebarOpen: true,
+    usageOpen: false,
+    overviewOpen: false,
+    auxOpen: false,
+    nowMs,
+    pinned: orderedPinned,
+  });
+
+  const acctObj = safeState.authenticated && safeState.account && typeof safeState.account === "object"
+    ? safeState.account
+    : {};
+  const acctNameRaw = safeState.authenticated
+    ? String(acctObj.name || acctObj.display_name || "Darcy Reed").trim()
+    : "";
+  const acctTierRaw = safeState.authenticated
+    ? String(acctObj.tier || acctObj.plan || "Ultra").trim()
+    : "";
+  const acctAvatarRaw = safeState.authenticated
+    ? (sanitizeSsrHref(String(acctObj.avatar_url || acctObj.avatar || "").trim()) || "/assets/images/darcy-avatar.8e9769ba.png")
+    : "";
+  const sshHostRaw = safeState.authenticated
+    ? String(safeState.ssh_host || safeState.sshHost || acctObj.ssh_host || "devbox").trim()
+    : "";
+  const sidebarConvs = safeState.authenticated && Array.isArray(safeState.conversations)
+    ? safeState.conversations
+        .filter(Boolean)
+        .slice()
+        .sort((a, b) => pinnedRecencyMs(b) - pinnedRecencyMs(a))
+        .map((c) => {
+          const proj = String(c.project || "").trim();
+          const ws = String(c.workspace || "").trim();
+          const pid = String(c.project_id || "").trim();
+          const effectiveProjectId =
+            (proj && !SENTINEL_PROJECT_ID_RE.test(proj) ? proj : "") ||
+            (ws ? ws : "") ||
+            (pid && !SENTINEL_PROJECT_ID_RE.test(pid) ? pid : "");
+          return {
+            id: String(c.id || c.conversation_id || "").trim(),
+            title: String(c.title || c.id || "Conversation"),
+            projectId: effectiveProjectId,
+            age: c.age || formatRelativeAge(c.updated_at || c.last_modified_time || c.last_user_view_time),
+            pinned: c.pinned === true,
+            archived: c.archived === true,
+            unread: c.unread === true,
+            status: c.status,
+            selected: Boolean(
+              activeId &&
+              String(c.id || c.conversation_id || "").trim().toLowerCase() === activeIdLower
+            ),
+          };
+        })
+    : [];
+  const sidebarBinBuf = encodeSidebarStateBinary({
+    authenticated: Boolean(safeState.authenticated),
+    tabstripVisible: true,
+    projectsSectionExpanded: true,
+    conversationsSectionExpanded: true,
+    pinnedSectionExpanded: true,
+    accountMenuOpen: false,
+    sshMenuOpen: false,
+    activeConversationId: activeId,
+    sshHost: sshHostRaw,
+    account: {
+      name: acctNameRaw,
+      tier: acctTierRaw,
+      avatarUrl: acctAvatarRaw,
+    },
+    projects: safeState.authenticated && Array.isArray(safeState.projects) ? safeState.projects : [],
+    pinned: orderedPinned.map((p) => ({
+      id: String(p.conversation_id || p.id || "").trim(),
+      title: String(p.title || p.name || p.id || "Chat"),
+      age: p.age || formatRelativeAge(p.last_user_view_time || p.updated_at || p.last_modified_time),
+      pinned: true,
+      status: p.is_running === true || p.status === "running" ? "running" : "idle",
+    })),
+    conversations: sidebarConvs,
+  });
+
+  if (safeState.authenticated) {
+    /* Render signed-in SSH/account footer from sidebar_shell binary state so byte-1 never flashes "? Sign in Guest" */
+    const footerHtml = renderSshFooterHtml(sidebarBinBuf);
+    html = html.replace(
+      /<div id="sidebar-footer"[\s\S]*?(?=\s*<\/aside>)/,
+      () => footerHtml
+    );
+
+    const tabsHtml = renderComponentPinnedTabsHtml(orderedPinned, activeId, nowMs);
     if (tabsHtml) {
       html = html.replace(
         '<div class="agy-tabstrip-tabs">',
@@ -1986,19 +2060,19 @@ export function injectSsrIntoShellHtml(state) {
       );
     }
 
-    const projHtml = renderProjectsHtml(safeState.projects);
-    if (projHtml) {
+    const projectsSectionHtml = renderProjectsSectionHtml(sidebarBinBuf);
+    if (projectsSectionHtml) {
       html = html.replace(
-        /<div id="csg-projects-list" data-state-driven="1" class="relative z-\[1\] flex flex-col gap-0\.5(?: mt-1\.5)? mb-3"><\/div>/,
-        () => `<div id="csg-projects-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5 mt-1.5 mb-3">${projHtml}</div>`
+        /<div class="group\/section-header flex items-center justify-between select-none pl-2 py-1 pr-1 z-10">\s*<div class="flex min-w-0 flex-1 items-center gap-1\.5">\s*<h2 id="projects-section-header"[\s\S]*?<div id="csg-projects-list" data-state-driven="1" class="relative z-\[1\] flex flex-col gap-0\.5(?: mt-1\.5)? mb-3"><\/div>/,
+        () => projectsSectionHtml
       );
     }
 
-    const convHtml = renderConversationsHtml(safeState.conversations, activeId);
-    if (convHtml) {
+    const conversationsSectionHtml = renderConversationsSectionHtml(sidebarBinBuf);
+    if (conversationsSectionHtml) {
       html = html.replace(
-        '<div id="csg-conversations-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5"></div>',
-        () => `<div id="csg-conversations-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5">${convHtml}</div>`
+        /<div class="group\/section-header flex items-center justify-between select-none pl-2 py-1 pr-1">\s*<div class="flex min-w-0 flex-1 items-center gap-1\.5">\s*<h2 id="conversations-section-header"[\s\S]*?<div id="csg-conversations-list" data-state-driven="1" class="relative z-\[1\] flex flex-col gap-0\.5"><\/div>/,
+        () => conversationsSectionHtml
       );
     }
 
@@ -2064,7 +2138,6 @@ export function injectSsrIntoShellHtml(state) {
     const ssrTurnCount = Array.isArray(safeState.active_chat?.turns) ? safeState.active_chat.turns.length : 0;
     if (activeId) {
       const safeActiveId = escapeHtml(activeId);
-      const activeIdLower = String(activeId).trim().toLowerCase();
       html = html.replace('data-csg-destination="NewRun"', 'data-csg-destination="Conversation"');
       html = html.replace(
         '<div id="home-scroll" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4">',
@@ -2103,50 +2176,26 @@ export function injectSsrIntoShellHtml(state) {
           () => `<div id="csg-slot-chat" data-ssr-conv-id="${safeActiveId}" data-ssr-turn-count="0" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto"></div>`
         );
       }
-      const activeMeta =
-        (safeState.pinned || []).find((p) => String(p.conversation_id || p.id || "").trim().toLowerCase() === activeIdLower) ||
-        (safeState.conversations || []).find((c) => String(c.conversation_id || c.id || "").trim().toLowerCase() === activeIdLower) ||
-        ((safeState.active_chat && (safeState.active_chat.title || safeState.active_chat.project || safeState.active_chat.project_id))
-          ? {
-              title: safeState.active_chat.title || "",
-              project: safeState.active_chat.project || "",
-              project_id: safeState.active_chat.project_id || "",
-            }
-          : null);
       if (activeMeta) {
-        const rawProj = String(activeMeta.project || activeMeta.project_name || activeMeta.repo || "").trim();
-        let projName = rawProj && !SENTINEL_PROJECT_ID_RE.test(rawProj) ? rawProj : "";
-        if (!projName && activeMeta.project_id) {
-          const matchedProj = (safeState.projects || []).find((pr) => pr && (pr.id === activeMeta.project_id || pr.name === activeMeta.project_id));
-          if (matchedProj && matchedProj.name) projName = String(matchedProj.name).trim();
+        const renderedHeader = renderHeaderHtml(tabstripHeaderBuf);
+        const slotStart = renderedHeader.indexOf('<div id="titlebar-service-announcement-slot"');
+        const toolbarStart = slotStart >= 0 ? renderedHeader.indexOf('<div class="agy-layout-vars', slotStart) : -1;
+        if (slotStart >= 0 && toolbarStart > slotStart) {
+          const slotHtml = renderedHeader.slice(slotStart, toolbarStart);
+          html = html.replace(
+            '<div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5"><section aria-label="Announcements and tips" class="contents"></section></div>',
+            () => slotHtml
+          );
         }
-        const safeProj = escapeHtml(projName);
-        const safeTitle = escapeHtml(activeMeta.title || activeMeta.name || activeId.slice(0, 8));
-        const breadcrumbHtml = safeProj
-          ? `<nav aria-label="Breadcrumb" class="flex items-center overflow-hidden min-w-0 text-secondary-foreground" data-ssr="1">` +
-            `<ol class="flex items-center whitespace-nowrap overflow-hidden min-w-0 list-none m-0 p-0">` +
-            `<li class="flex items-center min-w-10 overflow-hidden shrink-[6]">` +
-            `<a href="/?project=${encodeURIComponent(projName)}" draggable="false" data-testid="breadcrumb-segment" class="h-7 flex items-center min-w-0 px-1.5 overflow-hidden cursor-pointer hover:text-foreground focus-visible:text-foreground hover:bg-secondary rounded-lg transition-colors text-secondary-foreground no-underline" style="app-region: no-drag;" title="${safeProj}"><span class="truncate inline-block">${safeProj}</span></a>` +
-            `<span aria-hidden="true" class="font-light text-secondary-foreground mx-0.5 flex-shrink-0 -translate-y-px">/</span></li>` +
-            `<li class="flex items-center min-w-0 overflow-hidden">` +
-            `<span data-testid="breadcrumb-segment" role="button" tabindex="0" class="h-7 flex items-center min-w-0 px-1.5 overflow-hidden cursor-pointer hover:text-foreground focus-visible:text-foreground hover:bg-secondary rounded-lg transition-colors text-secondary-foreground" style="app-region: no-drag;" title="${safeTitle}"><span class="truncate inline-block">${safeTitle}</span></span></li>` +
-            `</ol></nav>`
-          : `<nav aria-label="Breadcrumb" class="flex items-center overflow-hidden min-w-0 text-secondary-foreground" data-ssr="1">` +
-            `<ol class="flex items-center whitespace-nowrap overflow-hidden min-w-0 list-none m-0 p-0">` +
-            `<li class="flex items-center min-w-0 overflow-hidden">` +
-            `<span data-testid="breadcrumb-segment" role="button" tabindex="0" class="h-7 flex items-center min-w-0 px-1.5 overflow-hidden cursor-pointer hover:text-foreground focus-visible:text-foreground hover:bg-secondary rounded-lg transition-colors text-secondary-foreground" style="app-region: no-drag;" title="${safeTitle}"><span class="truncate inline-block">${safeTitle}</span></span></li>` +
-            `</ol></nav>`;
-        html = html.replace(
-          '<div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5"><section aria-label="Announcements and tips" class="contents"></section></div>',
-          () => `<div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5">${breadcrumbHtml}</div>`
-        );
       }
     }
   }
 
   if (!safeState.authenticated) {
     /* Zero-leak anonymous SSR: strip personal account, host, and workspace metadata from unauthenticated HTML (#1981, #2043, #2305) */
+    const anonFooterHtml = renderSshFooterHtml(sidebarBinBuf);
     html = html
+      .replace(/<div id="sidebar-footer"[\s\S]*?(?=\s*<\/aside>)/, () => anonFooterHtml)
       .replace(/tickletickets@outlook\.com/g, "")
       .replace(/Welcome back, Darcy\./g, "Welcome back.")
       .replace(/Account menu: Darcy Reed, Ultra/g, "Sign in")
@@ -2172,12 +2221,18 @@ export function injectSsrIntoShellHtml(state) {
       );
   }
 
+  const tabstripBinB64 = Buffer.from(tabstripHeaderBuf).toString("base64");
+  const sidebarBinB64 = Buffer.from(sidebarBinBuf).toString("base64");
+  const binTags =
+    `<script id="__CSG_SSR_TABSTRIP_BIN__" type="application/octet-stream" data-encoding="base64" data-magic="CSGT">${tabstripBinB64}</script>\n` +
+    `<script id="__CSG_SSR_SIDEBAR_BIN__" type="application/octet-stream" data-encoding="base64" data-magic="CSGS">${sidebarBinB64}</script>\n`;
+
   const safeJson = JSON.stringify(safeState)
     .replace(/</g, "\\u003c")
     .replace(/>/g, "\\u003e")
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");
-  const stateTag = `<script id="__CSG_SSR_STATE__" type="application/json">${safeJson}</script>`;
+  const stateTag = `${binTags}<script id="__CSG_SSR_STATE__" type="application/json">${safeJson}</script>`;
   if (html.includes("</body>")) {
     html = html.replace("</body>", () => `${stateTag}\n</body>`);
   } else {
