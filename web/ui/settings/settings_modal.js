@@ -3932,10 +3932,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
               ${svgIcon("search", 16, "absolute left-2 text-muted-foreground pointer-events-none")}
               <input type="text" id="csg-settings-search" data-csg-action="settings.search" role="combobox" aria-label="Search settings" aria-expanded="${hasSearchQuery ? "true" : "false"}" aria-controls="csg-settings-search-results" data-role="settings-search-input"
                 placeholder="Search settings" value="${escHtml(state.searchQuery)}"
-                class="w-full h-full bg-transparent outline-none no-focus-ring text-foreground placeholder:text-placeholder"
-                style="height:30px;padding:0 28px;font-size:12px;color:var(--foreground);box-sizing:border-box;" />
+                class="w-full h-full !pl-7 pr-7 text-sm bg-transparent outline-none no-focus-ring text-foreground placeholder:text-placeholder"
+                style="height:30px;color:var(--foreground);box-sizing:border-box;" />
             </div>
-            <ul id="csg-settings-search-results" role="listbox" aria-label="Settings search results" class="csg-settings-search-results"${hasSearchQuery ? "" : " hidden"}>${searchResultsHtml}</ul>
+            <ul id="csg-settings-search-results" role="listbox" aria-label="Settings search results" class="m-0 p-0 list-none flex flex-col gap-0.5 csg-settings-search-results"${hasSearchQuery ? "" : " hidden"}>${searchResultsHtml}</ul>
           </div>
           ${secHtml}
         </div>
