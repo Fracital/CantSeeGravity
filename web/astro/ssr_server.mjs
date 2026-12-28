@@ -1836,24 +1836,37 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
         activeEl = null;
       }, { passive: true });
     }
-    let enhRaf = 0;
+    let enhTimer = 0;
+    let enhMo = null;
+    const runEnh = () => {
+      try {
+        enhanceHeaderAndSsh();
+      } finally {
+        if (enhMo) {
+          try { enhMo.takeRecords(); } catch {}
+        }
+      }
+    };
     const sched = () => {
-      if (enhRaf) return;
-      enhRaf = requestAnimationFrame(() => { enhRaf = 0; enhanceHeaderAndSsh(); });
+      if (enhTimer) return;
+      enhTimer = setTimeout(() => {
+        enhTimer = 0;
+        requestAnimationFrame(runEnh);
+      }, 200);
     };
     if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", () => { enhanceHeaderAndSsh(); setTimeout(enhanceHeaderAndSsh, 800); setTimeout(enhanceHeaderAndSsh, 2200); }, { once: true });
+      document.addEventListener("DOMContentLoaded", () => { runEnh(); setTimeout(runEnh, 800); setTimeout(runEnh, 2200); }, { once: true });
     } else {
-      setTimeout(enhanceHeaderAndSsh, 300);
-      setTimeout(enhanceHeaderAndSsh, 1500);
+      setTimeout(runEnh, 300);
+      setTimeout(runEnh, 1500);
     }
     const startObs = () => {
       if (!document.body || typeof MutationObserver !== "function") return;
-      const mo = new MutationObserver(() => {
-        mo.takeRecords();
+      enhMo = new MutationObserver(() => {
+        enhMo.takeRecords();
         sched();
       });
-      mo.observe(document.body, { childList: true, subtree: true });
+      enhMo.observe(document.body, { childList: true, subtree: true });
     };
     if (document.body) startObs();
     else document.addEventListener("DOMContentLoaded", startObs, { once: true });
