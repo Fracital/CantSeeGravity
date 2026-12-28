@@ -176,6 +176,7 @@ export async function verifyRequestAuth(reqOrHeaders, verifyBaseUrl = process.en
       headers: { Authorization: auth },
       signal: ac.signal,
     });
+    try { await res.body?.cancel(); } catch {}
     return res.status === 200;
   } catch {
     return false;
@@ -268,7 +269,10 @@ async function fetchJsonFast(url, timeoutMs = 1200, fwdHeaders = null) {
       fetchOpts.headers = fwdHeaders;
     }
     const res = await fetch(url, fetchOpts);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      try { await res.body?.cancel(); } catch {}
+      return null;
+    }
     return await res.json();
   } catch {
     return null;
@@ -290,7 +294,10 @@ async function fetchActiveTurns(baseUrl, convId, limit = 60, timeoutMs = 1500, f
       `${baseUrl}/api/conversations/stream?id=${encodeURIComponent(convId)}&limit=${limit}`,
       fetchOpts
     );
-    if (!res.ok) return { turns: [], status: "idle", last_seq: 0 };
+    if (!res.ok) {
+      try { await res.body?.cancel(); } catch {}
+      return { turns: [], status: "idle", last_seq: 0 };
+    }
     const text = await res.text();
     const turns = [];
     let status = "idle";
