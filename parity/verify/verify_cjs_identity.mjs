@@ -205,6 +205,8 @@ function discoverPairs() {
     if (!fs.existsSync(dir)) return;
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!ent.isDirectory()) continue;
+      /* Opt-in upstream js2wasm conversation host (docs/architecture/upstream-js2wasm-chat-host.md), not a C-UIKit surface. */
+      if (!isPorts && ent.name === "upstream_host") continue;
       const full = path.join(dir, ent.name);
       if (ent.name === "ports" && !isPorts) {
         scanWebDir(full, true);
@@ -568,7 +570,11 @@ async function launchBrowser() {
 
   const wsUrl = await new Promise((resolve, reject) => {
     let buf = "";
-    const timer = setTimeout(() => reject(new Error("Timed out waiting for Chrome DevTools")), 15000);
+    const timer = setTimeout(() => {
+      try { proc.kill("SIGKILL"); } catch {}
+      try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch {}
+      reject(new Error("Timed out waiting for Chrome DevTools"));
+    }, 45000);
     proc.stderr.on("data", (d) => {
       buf += d.toString();
       const m = buf.match(/DevTools listening on (ws:\/\/[^\s]+)/);

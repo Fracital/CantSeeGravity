@@ -9872,28 +9872,38 @@ static void *daemon_worker_thread(void *arg) {
 			continue;
 		}
 
-		/* Never allow slow locked routes to starve the 64-worker pool: cap waiters at 16 so >=48 workers always serve lock-free fastpath */
-		if (atomic_fetch_add_explicit(&g_locked_waiters, 1, memory_order_acq_rel) >= CSG_MAX_LOCKED_WAITERS) {
-			atomic_fetch_sub_explicit(&g_locked_waiters, 1, memory_order_acq_rel);
-			send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"daemon_busy\"}");
-			close(cfd);
-			continue;
-		}
-		/* Acquire daemon mutex for routes using shared static buffers / mutable state */
-		pthread_mutex_lock(&g_daemon_mu);
-		atomic_fetch_sub_explicit(&g_locked_waiters, 1, memory_order_acq_rel);
-		static char req_buf[12 * 1024 * 1024];
-		memcpy(req_buf, small_req, (size_t)n);
-		req_buf[n] = '\0';
+		/* Read any remaining request body BEFORE acquiring g_daemon_mu so slow clients never stall locked routes. */
+		char *heap_req = NULL;
+		char *req_buf = small_req;
 		if (hdr_end && expected_body > 0u) {
+			size_t max_req = (12u * 1024u * 1024u) - 1u;
 			size_t target_total = hdr_bytes + expected_body;
-			if (target_total > sizeof(req_buf) - 1u) target_total = sizeof(req_buf) - 1u;
+			if (target_total > max_req) target_total = max_req;
+			if (target_total > sizeof(small_req) - 1u) {
+				heap_req = (char *)malloc(target_total + 1u);
+				if (!heap_req) {
+					send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"oom\"}");
+					close(cfd);
+					continue;
+				}
+				memcpy(heap_req, small_req, (size_t)n);
+				req_buf = heap_req;
+			}
 			while ((size_t)n < target_total) {
 				ssize_t more = recv(cfd, req_buf + n, target_total - (size_t)n, 0);
 				if (more <= 0) break;
 				n += more;
 			}
 			req_buf[n] = '\0';
+		}
+
+		/* Never allow slow locked routes to starve the 64-worker pool: cap waiters so lock-free fastpath always has workers. */
+		if (atomic_fetch_add_explicit(&g_locked_waiters, 1, memory_order_acq_rel) >= CSG_MAX_LOCKED_WAITERS) {
+			atomic_fetch_sub_explicit(&g_locked_waiters, 1, memory_order_acq_rel);
+			free(heap_req);
+			send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"daemon_busy\"}");
+			close(cfd);
+			continue;
 		}
 		const char *body = strstr(req_buf, "\r\n\r\n");
 		size_t body_len = 0u;
@@ -9903,8 +9913,12 @@ static void *daemon_worker_thread(void *arg) {
 		} else {
 			body = "";
 		}
+		/* Acquire daemon mutex for routes using shared static buffers / mutable state */
+		pthread_mutex_lock(&g_daemon_mu);
+		atomic_fetch_sub_explicit(&g_locked_waiters, 1, memory_order_acq_rel);
 		handle_client_fd_locked(cfd, method, raw_path, query_str, body, body_len, is_mutating);
 		pthread_mutex_unlock(&g_daemon_mu);
+		free(heap_req);
 		close(cfd);
 	}
 	return NULL;

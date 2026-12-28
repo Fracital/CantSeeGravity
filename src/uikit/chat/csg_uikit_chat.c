@@ -93,6 +93,9 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	{ 102, 101, "div", "csg-chat-thread",
 	  "csg-chat-thread w-full flex flex-col gap-6 pt-6 pb-8",
 	  NULL, 647.5f, 104.0f, 768.0f, 3251.78f, 0, 0 },
+	{ 108, 102, "button", "load-older-messages-button",
+	  "csg-load-older-btn text-xs text-muted-foreground hover:text-foreground",
+	  "Load older messages", 647.5f, 104.0f, 140.0f, 24.0f, 0, 0 },
 
 	/* Surface view bar: Conversation / TurnDiff / ConversationFiles (DESIGN) */
 	{ 104, 100, "div", "csg-chat-viewbar",
