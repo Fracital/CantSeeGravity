@@ -3963,7 +3963,7 @@ function setupShellDropdownsAndProjects() {
       const link = document.createElement("link");
       link.dataset.csgChatCss = "1";
       link.rel = "stylesheet";
-      link.href = "/ui/chat/chat_append.css?v=62";
+      link.href = "/ui/chat/chat_append.css?v=63";
       document.head.appendChild(link);
     }
     const homeScroll = document.getElementById("home-scroll");

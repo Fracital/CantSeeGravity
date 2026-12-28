@@ -1937,7 +1937,7 @@ export function injectSsrIntoShellHtml(state) {
   if (html.includes("</head>") && !html.includes('data-csg-chat-css="1"')) {
     html = html.replace(
       "</head>",
-      '<link rel="stylesheet" href="/ui/chat/chat_append.css?v=62" data-csg-chat-css="1" />\n' +
+      '<link rel="stylesheet" href="/ui/chat/chat_append.css?v=63" data-csg-chat-css="1" />\n' +
       '<link rel="stylesheet" href="/ui/sidebar/sidebar_append.css?v=61" data-csg-sidebar-css="1" />\n' +
       '<link rel="stylesheet" href="/ui/composer/composer_append.css?v=61" data-csg-composer-css="1" />\n' +
       '</head>'

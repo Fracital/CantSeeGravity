@@ -1439,7 +1439,6 @@ img[data-agy-sticker="1"] {
   font-weight: 350;
   line-height: 20px;
   color: var(--agy-theme-fg, rgb(251, 243, 228));
-  opacity: 0.78;
   transition: opacity 150ms ease, background-color 150ms ease;
 }
 
@@ -1529,7 +1528,6 @@ svg.csg-wf-chevron.rotate-90,
   gap: 0;
   font-size: 14px;
   font-weight: 350;
-  line-height: 20px;
   color: var(--agy-theme-fg, rgb(251, 243, 228));
 }
 
@@ -1539,7 +1537,6 @@ svg.csg-wf-chevron.rotate-90,
   margin: 0;
   font-size: 14px;
   font-weight: 350;
-  line-height: 21px;
 }
 
 [data-markdown-root].prose.markdown > p + p,
@@ -1554,12 +1551,11 @@ svg.csg-wf-chevron.rotate-90,
 #csg-slot-chat [data-testid="agent-response"] ol,
 .csg-live-chat-thread [data-testid="agent-response"] ul,
 .csg-live-chat-thread [data-testid="agent-response"] ol {
-  margin-top: 6px;
-  margin-bottom: 6px;
+  margin-top: 8px;
+  margin-bottom: 8px;
   padding-left: 16px;
   font-size: 14px;
   font-weight: 350;
-  line-height: 21px;
 }
 
 [data-markdown-root].prose.markdown li > ul,
@@ -1568,8 +1564,8 @@ svg.csg-wf-chevron.rotate-90,
 #csg-slot-chat [data-testid="agent-response"] li > ol,
 .csg-live-chat-thread [data-testid="agent-response"] li > ul,
 .csg-live-chat-thread [data-testid="agent-response"] li > ol {
-  margin-top: 6px;
-  margin-bottom: 6px;
+  margin-top: 8px;
+  margin-bottom: 8px;
   padding-left: 40px;
 }
 
@@ -1580,7 +1576,6 @@ svg.csg-wf-chevron.rotate-90,
   padding: 0;
   font-size: 14px;
   font-weight: 350;
-  line-height: 21px;
 }
 
 [data-markdown-root].prose.markdown li > p,
