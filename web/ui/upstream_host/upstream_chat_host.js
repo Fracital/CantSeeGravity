@@ -10,6 +10,8 @@
  * about:blank to release the JS realm, and removes the iframe node.
  */
 
+import { decodeVdomPatchHex, applyVdomPatchOps } from "../chat/js2wasm_client.js";
+
 const DEFAULT_CONFIG = Object.freeze({
   rpcBase: "/api/connectrpc",
   js2wasmBase: "/api/js2wasm",
@@ -593,10 +595,74 @@ export function createUpstreamChatHost(containerEl, baseOptions = {}) {
     return requestJs2Wasm("POST", "evict", {}, opts);
   }
 
+  async function getSnapshot() {
+    if (!resolvedJs2WasmEnabled || js2wasmAvailable === false) {
+      return makeJs2WasmFallback(0, { nodes: [], patch_hex: "" });
+    }
+    const res = await requestJs2Wasm("GET", "snapshot");
+    if (!res || res.fallback) {
+      return makeJs2WasmFallback(res ? res.status : 0, {
+        ...(res && typeof res === "object" ? res : null),
+        nodes: Array.isArray(res && res.nodes) ? res.nodes : [],
+        patch_hex: res && typeof res.patch_hex === "string" ? res.patch_hex : "",
+      });
+    }
+    return {
+      ...res,
+      nodes: Array.isArray(res.nodes) ? res.nodes : [],
+      patch_hex: typeof res.patch_hex === "string" ? res.patch_hex : "",
+    };
+  }
+
+  async function renderJs2WasmSnapshot() {
+    if (destroyed || !activeSession || !resolvedJs2WasmEnabled || js2wasmAvailable === false) {
+      return { ok: false, enabled: false, fallback: true, opsCount: 0, applied: 0 };
+    }
+    const targetSession = activeSession;
+    const snap = await getSnapshot();
+    if (destroyed || activeSession !== targetSession) {
+      return { ok: false, enabled: Boolean(snap && snap.enabled), fallback: true, opsCount: 0, applied: 0 };
+    }
+    if (!snap || snap.fallback || !snap.ok || typeof snap.patch_hex !== "string" || !snap.patch_hex.trim()) {
+      return {
+        ok: false,
+        enabled: Boolean(snap && snap.enabled),
+        fallback: true,
+        opsCount: 0,
+        applied: 0,
+        snapshot: snap,
+      };
+    }
+    const ops = decodeVdomPatchHex(snap.patch_hex);
+    if (ops.length === 0) {
+      return { ok: true, enabled: true, fallback: true, opsCount: 0, applied: 0, snapshot: snap };
+    }
+    const result = applyVdomPatchOps(targetSession.vdomContainer, ops, targetSession.vdomNodeMap);
+    targetSession.lastVdomPatch = {
+      opsCount: ops.length,
+      applied: result.applied,
+      patchBytes: Math.floor(snap.patch_hex.length / 2),
+    };
+    return {
+      ok: true,
+      enabled: true,
+      fallback: false,
+      opsCount: ops.length,
+      applied: result.applied,
+      snapshot: snap,
+    };
+  }
+
   function syncJs2WasmOnMount(convId, script, enabled) {
     if (!enabled || !convId || js2wasmAvailable === false) return;
+    const switchAndRender = () =>
+      switchJs2WasmChat(convId, script).then((res) => {
+        if (destroyed || !res || !res.ok || res.fallback) return res;
+        if (!activeSession || activeSession.conversationId !== convId) return res;
+        return renderJs2WasmSnapshot();
+      });
     if (js2wasmAvailable === true) {
-      void switchJs2WasmChat(convId, script).catch(() => {});
+      void switchAndRender().catch(() => {});
       return;
     }
     if (!js2wasmStatusPromise) {
@@ -610,7 +676,7 @@ export function createUpstreamChatHost(containerEl, baseOptions = {}) {
       .then((st) => {
         if (destroyed || !st || !st.enabled) return;
         if (!activeSession || activeSession.conversationId !== convId) return;
-        return switchJs2WasmChat(convId, script);
+        return switchAndRender();
       })
       .catch(() => {});
   }
@@ -663,6 +729,10 @@ export function createUpstreamChatHost(containerEl, baseOptions = {}) {
     emitLifecycle("beforeUnmount", detail);
 
     activeSession = null;
+
+    if (sess.vdomNodeMap) {
+      sess.vdomNodeMap.clear();
+    }
 
     try {
       sess.shim.teardown();
@@ -750,10 +820,17 @@ export function createUpstreamChatHost(containerEl, baseOptions = {}) {
 
     appendUpstreamScripts(frameDoc, opts);
 
+    const vdomContainer = frameDoc.createElement("div");
+    vdomContainer.setAttribute("data-csg-vdom-root", "1");
+    frameDoc.body.appendChild(vdomContainer);
+
     activeSession = {
       conversationId: opts.conversationId,
       iframe,
       shim,
+      vdomContainer,
+      vdomNodeMap: new Map(),
+      lastVdomPatch: null,
       mountedAtMs: Date.now(),
       options: opts,
     };
@@ -827,6 +904,8 @@ export function createUpstreamChatHost(containerEl, baseOptions = {}) {
     switchJs2WasmChat,
     dispatchJs2WasmEvent,
     evictJs2WasmIdle,
+    getSnapshot,
+    renderJs2WasmSnapshot,
   });
 }
 

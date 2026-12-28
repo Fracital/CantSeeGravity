@@ -1036,6 +1036,40 @@ async function run() {
       await sleep(100);
     }
 
+    const patchHexForDecode =
+      j2wSnapshotJson && typeof j2wSnapshotJson.patch_hex === "string"
+        ? j2wSnapshotJson.patch_hex
+        : "";
+    const vdomPatchDecode = await cdp.evalJs(`((hex) => {
+      const client = window.CSGJs2WasmClient;
+      const hasDecode = Boolean(client && typeof client.decodeVdomPatchHex === "function");
+      const hasApply = Boolean(client && typeof client.applyVdomPatchOps === "function");
+      if (!hasDecode) {
+        return {
+          hasDecodeVdomPatchHex: false,
+          hasApplyVdomPatchOps: hasApply,
+          patchBytes: Math.floor(String(hex || "").length / 2),
+          opsCount: 0,
+          hasCreateDiv: false,
+          hasIdAttr: false,
+          hasSetAttrIdRoot: false,
+          opsPreview: [],
+        };
+      }
+      const ops = client.decodeVdomPatchHex(hex);
+      const list = Array.isArray(ops) ? ops : [];
+      return {
+        hasDecodeVdomPatchHex: true,
+        hasApplyVdomPatchOps: hasApply,
+        patchBytes: Math.floor(String(hex || "").length / 2),
+        opsCount: list.length,
+        hasCreateDiv: list.some((o) => o && o.op === "create_elem" && o.tag === "div"),
+        hasIdAttr: list.some((o) => o && o.op === "set_attr" && o.key === "id"),
+        hasSetAttrIdRoot: list.some((o) => o && o.op === "set_attr" && o.key === "id" && o.val === "root"),
+        opsPreview: list.slice(0, 6),
+      };
+    })(${JSON.stringify(patchHexForDecode)})`);
+
     report.js2wasm = {
       interactiveToggle,
       settingsToggle,
@@ -1050,6 +1084,7 @@ async function run() {
         body: j2wSnapshotJson,
       },
       telemetry: j2wTelemetry,
+      vdomPatchDecode,
     };
 
     if (j2wRes.status !== 200 || !j2wStatusJson || j2wStatusJson.ok !== true || j2wStatusJson.enabled !== true) {
@@ -1084,6 +1119,18 @@ async function run() {
         nodesLength: Array.isArray(j2wSnapshotJson?.nodes) ? j2wSnapshotJson.nodes.length : null,
         patchHexType: j2wSnapshotJson ? typeof j2wSnapshotJson.patch_hex : null,
       });
+    } else if (!vdomPatchDecode || !vdomPatchDecode.hasDecodeVdomPatchHex) {
+      fail("js2wasm_vdom_decoder_missing", vdomPatchDecode);
+    } else if (patchHexForDecode.length > 0) {
+      if (vdomPatchDecode.opsCount < 1) {
+        fail("js2wasm_vdom_decode_ops_count", vdomPatchDecode);
+      }
+      if (!vdomPatchDecode.hasCreateDiv) {
+        fail("js2wasm_vdom_decode_create_div", vdomPatchDecode);
+      }
+      if (vdomPatchDecode.hasIdAttr && !vdomPatchDecode.hasSetAttrIdRoot) {
+        fail("js2wasm_vdom_decode_id_root", vdomPatchDecode);
+      }
     }
 
     const statusMaxWarm = Number(j2wStatusJson?.max_warm || 0);

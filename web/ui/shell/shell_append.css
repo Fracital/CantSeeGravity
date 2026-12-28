@@ -1025,10 +1025,24 @@ body[data-aux-open="true"] #csg-slot-aux {
 
 /* Overview floating card glass surface, section dividers, Review diff stats, and row alignment */
 [data-testid="overview-panel-host-gutter"] {
-  background: color-mix(in srgb, var(--agy-theme-card, var(--card, #131317)) 82%, transparent);
+  background: color-mix(in srgb, var(--agy-theme-card, var(--card, #131317)) 66%, transparent);
   backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 16px));
   -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 16px));
   border-color: var(--agy-theme-border, var(--border, rgb(255 255 255 / 0.10)));
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+}
+
+[data-testid="overview-panel"] > div:first-child {
+  padding: 4px 4px 1px;
+}
+
+[data-testid="overview-panel"] > .divide-y > div:first-child {
+  padding: 0 4px 4px;
+  gap: 1px;
+}
+
+[data-testid="overview-panel"] > .divide-y > div:not(:first-child) {
+  padding: 4px;
 }
 
 [data-testid="overview-panel"] > .divide-y > :not(:first-child) {
@@ -1094,7 +1108,7 @@ body[data-aux-open="true"] #csg-slot-aux {
 [data-testid="overview-panel"] [data-testid="subagent-node"] {
   min-width: 0;
   min-height: 32px;
-  padding: 6px 4px 6px 8px;
+  padding: 6px 8px;
   gap: 6px;
   border-radius: 8px;
   overflow: hidden;
@@ -1660,7 +1674,7 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   display: flex !important;
   flex-direction: column !important;
   align-items: stretch;
-  gap: 6px;
+  gap: 4px;
   text-align: left;
   box-sizing: border-box;
 }

@@ -7196,7 +7196,7 @@ static size_t get_cached_diff_json(const char *conv_id, const char **out_ptr) {
 #define CSG_SWR_OV_SLOTS    8u
 #define CSG_SWR_SNAP_SLOTS  32u
 #define CSG_SWR_SNAP_TTL_MS 30000ULL
-#define CSG_SWR_PREWARM_MAX 8u
+#define CSG_SWR_PREWARM_MAX 16u
 #define CSG_SNAP_OUT_CAP    1572864u
 
 typedef struct {
@@ -7342,6 +7342,9 @@ static size_t swr_queue_prewarm_snapshots_locked(const char *pinned_json) {
 	static const char *const k_priority_cids[] = {
 		"cc2d7e88-3b3b-467b-84ff-d5587c44944c",
 		"c83b9aa3-e36d-495d-989c-24b829f94229",
+		"01a8cacf-b620-46f7-81e6-911a9275fb20",
+		"d02e8dfa-ffb7-4737-905a-0b3ab7206e65",
+		"dc2450f4-e15f-4a03-9f9d-4e0f78ef3558",
 	};
 	for (size_t k = 0u; k < (sizeof(k_priority_cids) / sizeof(k_priority_cids[0])) && count < CSG_SWR_PREWARM_MAX; k++) {
 		snprintf(ids[count], sizeof(ids[count]), "%.79s", k_priority_cids[k]);

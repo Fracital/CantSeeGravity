@@ -1469,6 +1469,14 @@ body[data-agy-theme] .csg-live-chat-thread [data-testid="user-message-bubble"],
   font-weight: 350;
   line-height: 20px;
   color: var(--agy-theme-fg, rgb(251, 243, 228));
+  opacity: 0.78;
+  transition: opacity 150ms ease, background-color 150ms ease;
+}
+
+[data-testid="worked-for-collapsible"]:hover,
+[data-testid="worked-for-collapsible"]:focus-visible,
+[data-testid="worked-for-collapsible"][aria-expanded="true"] {
+  opacity: 1;
 }
 
 [data-testid="worked-for-collapsible"]:hover {
@@ -1561,7 +1569,7 @@ svg.csg-wf-chevron.rotate-90,
   margin: 0;
   font-size: 14px;
   font-weight: 350;
-  line-height: 22.75px;
+  line-height: 21px;
 }
 
 [data-markdown-root].prose.markdown > p + p,
@@ -1576,12 +1584,12 @@ svg.csg-wf-chevron.rotate-90,
 #csg-slot-chat [data-testid="agent-response"] ol,
 .csg-live-chat-thread [data-testid="agent-response"] ul,
 .csg-live-chat-thread [data-testid="agent-response"] ol {
-  margin-top: 8px;
-  margin-bottom: 8px;
+  margin-top: 6px;
+  margin-bottom: 6px;
   padding-left: 16px;
   font-size: 14px;
   font-weight: 350;
-  line-height: 22.75px;
+  line-height: 21px;
 }
 
 [data-markdown-root].prose.markdown li > ul,
@@ -1590,8 +1598,8 @@ svg.csg-wf-chevron.rotate-90,
 #csg-slot-chat [data-testid="agent-response"] li > ol,
 .csg-live-chat-thread [data-testid="agent-response"] li > ul,
 .csg-live-chat-thread [data-testid="agent-response"] li > ol {
-  margin-top: 8px;
-  margin-bottom: 8px;
+  margin-top: 6px;
+  margin-bottom: 6px;
   padding-left: 40px;
 }
 
@@ -1602,7 +1610,7 @@ svg.csg-wf-chevron.rotate-90,
   padding: 0;
   font-size: 14px;
   font-weight: 350;
-  line-height: 22.75px;
+  line-height: 21px;
 }
 
 [data-markdown-root].prose.markdown li > p,
@@ -1748,23 +1756,23 @@ svg.csg-wf-chevron.rotate-90,
   background-color: var(--secondary, rgb(255 255 255 / 0.08));
 }
 
-/* Wave 34f + Wave 49 + Wave 61b (#3108): 48px idle bottom padding, tall breathing room ONLY when actively running */
+/* Wave 34f + Wave 49 + Wave 61b (#3108) + Wave 155: 24px bottom padding matches real Antigravity composer clearance */
 .csg-live-chat-thread {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   max-width: max(30vw, var(--max-conversation-width, 48rem));
   width: 100%;
   margin-left: auto;
   margin-right: auto;
   padding-left: 0;
   padding-right: 0;
-  padding-bottom: 48px;
+  padding-bottom: 24px;
   box-sizing: border-box;
 }
 
 .csg-live-chat-thread[data-csg-running="1"] {
-  padding-bottom: 48px;
+  padding-bottom: 24px;
 }
 
 .csg-live-chat-thread [data-testid="agent-response"] {
@@ -1818,12 +1826,16 @@ svg.csg-wf-chevron.rotate-90,
   font-weight: 450;
   padding: 0;
   border-radius: 6px;
-  transition: background-color 150ms ease, color 150ms ease;
+  opacity: 0.72;
+  transition: background-color 150ms ease, color 150ms ease, opacity 150ms ease;
 }
 
 #csg-slot-chat [data-testid="cascade-system-message-toolbar"] button:not([data-csg-idle-status="1"]):hover,
-.csg-live-chat-thread [data-testid="cascade-system-message-toolbar"] button:not([data-csg-idle-status="1"]):hover {
+#csg-slot-chat [data-testid="cascade-system-message-toolbar"] button:not([data-csg-idle-status="1"]):focus-visible,
+.csg-live-chat-thread [data-testid="cascade-system-message-toolbar"] button:not([data-csg-idle-status="1"]):hover,
+.csg-live-chat-thread [data-testid="cascade-system-message-toolbar"] button:not([data-csg-idle-status="1"]):focus-visible {
   background-color: color-mix(in srgb, var(--foreground, #fbf3e4) 8%, transparent);
+  opacity: 1;
 }
 
 /* Wave 51: verbatim [data-csg-live-status="1"] 14px / 350 / 20px aligned 0px left with Worked for Xs; stable 28px box matches toolbar to prevent vertical shift */

@@ -162,7 +162,7 @@ static void test_json_validator_unit(void) {
 static void test_swr_snapshot_w153_unit(void) {
 	assert(CSG_SWR_SNAP_SLOTS == 32u);
 	assert(CSG_SWR_SNAP_TTL_MS == 30000ULL);
-	assert(CSG_SWR_PREWARM_MAX == 8u);
+	assert(CSG_SWR_PREWARM_MAX == 16u);
 
 	/* Payload validation rejects empty/error/truncated responses */
 	const char *err_json = "{\"ok\":false,\"error\":\"oom\"}";
@@ -195,7 +195,7 @@ static void test_swr_snapshot_w153_unit(void) {
 	assert(swr_snap_should_replace(&empty_slot, empty_turns, strlen(empty_turns)));
 	assert(!swr_snap_should_replace(&empty_slot, err_json, strlen(err_json)));
 
-	/* Prewarm queue caps at 8 and always includes lil xan + cantseegravity */
+	/* Prewarm queue caps at 16 and always includes lil xan, cantseegravity, powerMouse, vibeos, and kewl */
 	pthread_mutex_lock(&g_swr_snap_mu);
 	for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
 		free(g_swr_snap[i].buf);
@@ -206,12 +206,17 @@ static void test_swr_snapshot_w153_unit(void) {
 		"{\"id\":\"cc2d7e88-3b3b-467b-84ff-d5587c44944c\"},"
 		"{\"id\":\"pin-a1\"},{\"id\":\"pin-a2\"},{\"id\":\"pin-a3\"},"
 		"{\"id\":\"pin-a4\"},{\"id\":\"pin-a5\"},{\"id\":\"pin-a6\"},"
-		"{\"id\":\"pin-a7\"},{\"id\":\"pin-a8\"},{\"id\":\"pin-a9\"}"
+		"{\"id\":\"pin-a7\"},{\"id\":\"pin-a8\"},{\"id\":\"pin-a9\"},"
+		"{\"id\":\"pin-a10\"},{\"id\":\"pin-a11\"},{\"id\":\"pin-a12\"},"
+		"{\"id\":\"pin-a13\"},{\"id\":\"pin-a14\"}"
 		"]}";
 	size_t queued = swr_queue_prewarm_snapshots_locked(sample_pinned);
 	assert(queued == CSG_SWR_PREWARM_MAX);
 	bool saw_lil_xan = false;
 	bool saw_csg = false;
+	bool saw_powermouse = false;
+	bool saw_vibeos = false;
+	bool saw_kewl = false;
 	size_t dirty_cnt = 0u;
 	for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
 		if (g_swr_snap[i].dirty) {
@@ -219,11 +224,17 @@ static void test_swr_snapshot_w153_unit(void) {
 			assert(g_swr_snap[i].limit == 120);
 			if (strcmp(g_swr_snap[i].conv_id, "cc2d7e88-3b3b-467b-84ff-d5587c44944c") == 0) saw_lil_xan = true;
 			if (strcmp(g_swr_snap[i].conv_id, "c83b9aa3-e36d-495d-989c-24b829f94229") == 0) saw_csg = true;
+			if (strcmp(g_swr_snap[i].conv_id, "01a8cacf-b620-46f7-81e6-911a9275fb20") == 0) saw_powermouse = true;
+			if (strcmp(g_swr_snap[i].conv_id, "d02e8dfa-ffb7-4737-905a-0b3ab7206e65") == 0) saw_vibeos = true;
+			if (strcmp(g_swr_snap[i].conv_id, "dc2450f4-e15f-4a03-9f9d-4e0f78ef3558") == 0) saw_kewl = true;
 		}
 	}
 	assert(dirty_cnt == CSG_SWR_PREWARM_MAX);
 	assert(saw_lil_xan);
 	assert(saw_csg);
+	assert(saw_powermouse);
+	assert(saw_vibeos);
+	assert(saw_kewl);
 	for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
 		memset(&g_swr_snap[i], 0, sizeof(g_swr_snap[i]));
 	}

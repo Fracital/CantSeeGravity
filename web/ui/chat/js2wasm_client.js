@@ -1,10 +1,148 @@
 /*
- * Plain-JS client for /api/js2wasm/* LRU chat pool endpoints.
- * Zero frameworks, zero DOM mutations, single-flight probe and short-circuit
- * fallback on disabled or 401/404/501 responses.
+ * Plain-JS client for /api/js2wasm/* LRU chat pool endpoints plus
+ * binary VDOM patch decoder and safe DOM patch applier (zero frameworks).
  */
 
 const ENV_ORIGIN = "https://cantseegravity.env.int.eli.gift";
+
+const SAFE_VDOM_TAGS = new Set(
+  "div,span,p,a,button,ul,ol,li,section,article,header,footer,main,nav,aside,h1,h2,h3,h4,h5,h6,pre,code,strong,em,small,br,hr,label,input,textarea,form,table,thead,tbody,tr,th,td,img".split(",")
+);
+const SAFE_VDOM_ATTRS = new Set(
+  "id,class,title,role,name,type,value,placeholder,href,src,alt,target,rel,disabled,hidden,tabindex,dir,lang".split(",")
+);
+const SAFE_ATTR_RE = /^[a-z][a-z0-9-]*$/;
+const SAFE_STYLE_PROP_RE = /^[a-z-][a-z0-9-]*$/i;
+const UNSAFE_STYLE_VAL_RE = /(?:expression\s*\(|javascript:|url\s*\(|@import|behavior\s*:)/i;
+const SAFE_URL_RE = /^(?:https?:\/\/|\/(?!\/)|#|\?|\.\.?\/)/i;
+const utf8Decoder = typeof TextDecoder === "function" ? new TextDecoder("utf-8") : null;
+
+function decodeUtf8(buf, start, end) {
+  const s = buf.subarray(start, end);
+  if (utf8Decoder) return utf8Decoder.decode(s);
+  let out = "";
+  for (let i = 0; i < s.length; i++) out += String.fromCharCode(s[i]);
+  return out;
+}
+
+function isSafeAttrName(rawKey) {
+  const k = String(rawKey || "").toLowerCase();
+  if (!SAFE_ATTR_RE.test(k) || k.startsWith("on") || k === "style" || k === "srcdoc") return false;
+  return SAFE_VDOM_ATTRS.has(k) || k.startsWith("data-") || k.startsWith("aria-");
+}
+
+function isSafeAttrValue(rawKey, rawVal) {
+  const k = String(rawKey || "").toLowerCase();
+  const v = String(rawVal == null ? "" : rawVal).trim();
+  return k !== "href" && k !== "src" ? true : v === "" || SAFE_URL_RE.test(v);
+}
+
+export function decodeVdomPatchHex(hex) {
+  if (typeof hex !== "string") return [];
+  const clean = hex.trim();
+  if (!clean || (clean.length & 1) !== 0 || !/^[0-9a-fA-F]+$/.test(clean)) return [];
+  const len = clean.length >>> 1;
+  const buf = new Uint8Array(len);
+  for (let i = 0; i < len; i++) buf[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  const ops = [];
+  let off = 0;
+  const readU16 = () => { const v = (buf[off] << 8) | buf[off + 1]; off += 2; return v; };
+  const readStr = (n) => { const s = decodeUtf8(buf, off, off + n); off += n; return s; };
+  while (off < len) {
+    const code = buf[off++];
+    if (code === 0x01) {
+      if (off + 5 > len) break;
+      const id = readU16(), parent_id = readU16(), tlen = buf[off++];
+      if (off + tlen > len) break;
+      ops.push({ op: "create_elem", code, id, parent_id, tag: readStr(tlen) });
+    } else if (code === 0x02) {
+      if (off + 4 > len) break;
+      const id = readU16(), slen = readU16();
+      if (off + slen > len) break;
+      ops.push({ op: "set_text", code, id, text: readStr(slen) });
+    } else if (code === 0x03) {
+      if (off + 3 > len) break;
+      const id = readU16(), klen = buf[off++];
+      if (off + klen + 2 > len) break;
+      const key = readStr(klen), vlen = readU16();
+      if (off + vlen > len) break;
+      ops.push({ op: "set_attr", code, id, key, val: readStr(vlen) });
+    } else if (code === 0x04) {
+      if (off + 3 > len) break;
+      const id = readU16(), klen = buf[off++];
+      if (off + klen > len) break;
+      ops.push({ op: "remove_attr", code, id, key: readStr(klen) });
+    } else if (code === 0x05) {
+      if (off + 3 > len) break;
+      const id = readU16(), plen = buf[off++];
+      if (off + plen + 1 > len) break;
+      const prop = readStr(plen), vlen = buf[off++];
+      if (off + vlen > len) break;
+      ops.push({ op: "set_style", code, id, prop, val: readStr(vlen) });
+    } else if (code === 0x06) {
+      if (off + 2 > len) break;
+      ops.push({ op: "remove_node", code, id: readU16() });
+    } else if (code === 0x07) {
+      ops.push({ op: "clear_root", code });
+    } else {
+      break;
+    }
+  }
+  return ops;
+}
+
+export function applyVdomPatchOps(rootEl, ops, nodeMap) {
+  const map = nodeMap instanceof Map ? nodeMap : new Map();
+  if (!rootEl || !Array.isArray(ops) || ops.length === 0) return { applied: 0, nodeMap: map };
+  const doc = rootEl.ownerDocument || (typeof document !== "undefined" ? document : null);
+  if (!doc) return { applied: 0, nodeMap: map };
+  let applied = 0;
+  for (let i = 0; i < ops.length; i++) {
+    const o = ops[i];
+    if (!o || typeof o !== "object") continue;
+    if (o.op === "create_elem") {
+      const tag = String(o.tag || "").toLowerCase();
+      if (!SAFE_VDOM_TAGS.has(tag)) continue;
+      const el = doc.createElement(tag);
+      map.set(o.id, el);
+      (o.parent_id === 0 ? rootEl : map.get(o.parent_id) || rootEl).appendChild(el);
+      applied++;
+    } else if (o.op === "set_text") {
+      const el = map.get(o.id);
+      if (!el) continue;
+      el.textContent = String(o.text == null ? "" : o.text);
+      applied++;
+    } else if (o.op === "set_attr") {
+      const el = map.get(o.id);
+      if (!el || !isSafeAttrName(o.key) || !isSafeAttrValue(o.key, o.val)) continue;
+      el.setAttribute(String(o.key).toLowerCase(), String(o.val == null ? "" : o.val));
+      applied++;
+    } else if (o.op === "remove_attr") {
+      const el = map.get(o.id);
+      if (!el || !isSafeAttrName(o.key)) continue;
+      el.removeAttribute(String(o.key).toLowerCase());
+      applied++;
+    } else if (o.op === "set_style") {
+      const el = map.get(o.id);
+      const prop = String(o.prop || "").trim();
+      const val = String(o.val == null ? "" : o.val).trim();
+      if (!el || !el.style || !SAFE_STYLE_PROP_RE.test(prop) || UNSAFE_STYLE_VAL_RE.test(val)) continue;
+      if (val === "") el.style.removeProperty(prop);
+      else el.style.setProperty(prop, val);
+      applied++;
+    } else if (o.op === "remove_node") {
+      const el = map.get(o.id);
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+      map.delete(o.id);
+      applied++;
+    } else if (o.op === "clear_root") {
+      while (rootEl.firstChild) rootEl.removeChild(rootEl.firstChild);
+      map.clear();
+      applied++;
+    }
+  }
+  return { applied, nodeMap: map };
+}
 
 function resolveApiBase() {
   if (typeof window === "undefined") return "";
@@ -16,50 +154,18 @@ function resolveApiBase() {
 }
 
 function makeFallback(status, extra) {
-  return {
-    ...(extra && typeof extra === "object" ? extra : null),
-    ok: false,
-    enabled: false,
-    fallback: true,
-    status: Number(status || 0),
-  };
+  return { ...(extra && typeof extra === "object" ? extra : null), ok: false, enabled: false, fallback: true, status: Number(status || 0) };
 }
 
 export function createJs2WasmClient() {
-  let available = null;
-  let disabledStatus = 0;
-  let probePromise = null;
-  let switchSeq = 0;
-  const telemetry = {
-    warm_count: 0,
-    active_bytes: 0,
-    node_count: 0,
-    patch_bytes: 0,
-    ops_count: 0,
-    eval_count: 0,
-    runner: false,
-  };
-
-  function telemetrySnapshot() {
-    return Object.freeze({
-      warm_count: telemetry.warm_count,
-      active_bytes: telemetry.active_bytes,
-      node_count: telemetry.node_count,
-      patch_bytes: telemetry.patch_bytes,
-      ops_count: telemetry.ops_count,
-      eval_count: telemetry.eval_count,
-      runner: telemetry.runner,
-    });
-  }
+  let available = null, disabledStatus = 0, probePromise = null, switchSeq = 0;
+  const telemetry = { warm_count: 0, active_bytes: 0, node_count: 0, patch_bytes: 0, ops_count: 0, eval_count: 0, runner: false };
 
   function publishTelemetry() {
     if (typeof window === "undefined") return;
     try {
       Object.defineProperty(window, "__CSG_J2W_TELEMETRY__", {
-        value: telemetrySnapshot(),
-        writable: false,
-        enumerable: true,
-        configurable: true,
+        value: Object.freeze({ ...telemetry }), writable: false, enumerable: true, configurable: true,
       });
     } catch {}
   }
@@ -78,14 +184,8 @@ export function createJs2WasmClient() {
     publishTelemetry();
   }
 
-  function lastTelemetry() {
-    return { ...telemetry };
-  }
-
-  function isAvailable() {
-    return available === true;
-  }
-
+  const lastTelemetry = () => ({ ...telemetry });
+  const isAvailable = () => available === true;
   publishTelemetry();
 
   async function request(method, name, body, opts) {
@@ -131,18 +231,11 @@ export function createJs2WasmClient() {
     if (probePromise) return probePromise;
     probePromise = request("GET", "status")
       .then((res) => ({
-        ok: Boolean(res.ok),
-        enabled: Boolean(res.enabled),
-        fallback: Boolean(res.fallback),
-        status: Number(res.status || 0),
-        warm_count: Number(res.warm_count || 0),
-        active_bytes: Number(res.active_bytes || 0),
-        max_warm: Number(res.max_warm || 0),
-        runner: Boolean(res.runner),
+        ok: Boolean(res.ok), enabled: Boolean(res.enabled), fallback: Boolean(res.fallback),
+        status: Number(res.status || 0), warm_count: Number(res.warm_count || 0),
+        active_bytes: Number(res.active_bytes || 0), max_warm: Number(res.max_warm || 0), runner: Boolean(res.runner),
       }))
-      .finally(() => {
-        probePromise = null;
-      });
+      .finally(() => { probePromise = null; });
     return probePromise;
   }
 
@@ -233,7 +326,10 @@ export function createJs2WasmClient() {
     };
   }
 
-  return { isAvailable, probeStatus, switchChat, dispatchEvent, dispatchBatch, evictIdle, getSnapshot, lastTelemetry };
+  return {
+    isAvailable, probeStatus, switchChat, dispatchEvent, dispatchBatch,
+    evictIdle, getSnapshot, lastTelemetry, decodeVdomPatchHex, applyVdomPatchOps,
+  };
 }
 
 export const CSGJs2WasmClient =
@@ -241,8 +337,10 @@ export const CSGJs2WasmClient =
     ? window.CSGJs2WasmClient
     : createJs2WasmClient();
 
-if (typeof window !== "undefined" && !window.CSGJs2WasmClient) {
-  window.CSGJs2WasmClient = CSGJs2WasmClient;
+if (typeof window !== "undefined") {
+  window.CSGJs2WasmClient = window.CSGJs2WasmClient || CSGJs2WasmClient;
+  window.CSGJs2WasmClient.decodeVdomPatchHex = window.CSGJs2WasmClient.decodeVdomPatchHex || decodeVdomPatchHex;
+  window.CSGJs2WasmClient.applyVdomPatchOps = window.CSGJs2WasmClient.applyVdomPatchOps || applyVdomPatchOps;
 }
 
 export default CSGJs2WasmClient;
