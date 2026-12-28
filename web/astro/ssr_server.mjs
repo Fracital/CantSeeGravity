@@ -784,7 +784,7 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
           consumed.providers = true;
           return Promise.resolve(new Response(JSON.stringify(preload.providers), { status: 200, headers: { "Content-Type": "application/json" } }));
         }
-        if (/\\/_agy\\/cos\\/config(?:\\?|$)/.test(nextUrl)) {
+        if (/\\/_agy\\/cos\\/(?:config|status)(?:\\?|$)/.test(nextUrl)) {
           const nextInit = m ? (init ? { ...init, credentials: "include" } : { credentials: "include" }) : init;
           return origFetch(m ? nextUrl : input, nextInit).then(async (res) => {
             try {
