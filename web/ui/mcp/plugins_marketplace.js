@@ -489,7 +489,7 @@
       "</nav></div></div>" +
       '<div class="relative flex items-center gap-2">' +
       '<div class="min-w-0 flex-1"><div class="flex items-center">' +
-      '<div class="agy-field focus-within-ring relative flex items-center h-8 grow rounded-lg bg-muted border border-border transition-colors" style="background-color:rgba(255,255,255,0.043);border:1px solid rgba(255,255,255,0.14);border-radius:8px;">' +
+      '<div class="agy-field focus-within-ring relative flex items-center h-8 grow rounded-lg bg-muted border border-border transition-colors" style="background-color:rgba(255,255,255,0.043);border:1px solid rgba(255,255,255,0.14);">' +
       SEARCH_SVG_16 +
       '<input type="text" placeholder="Search plugins..." data-testid="customizations-search" class="w-full h-full !pl-7 pr-3 placeholder:text-placeholder bg-transparent outline-none no-focus-ring text-foreground select-text" style="height:30px;font-size:14px;font-weight:350;" value="' +
       esc(query) +
