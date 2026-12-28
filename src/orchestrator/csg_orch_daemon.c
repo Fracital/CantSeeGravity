@@ -10997,7 +10997,7 @@ static void handle_thread_snapshot_bin(int cfd, const char *conv_id_in, int req_
 						extract_user_attachments_json(sc->raw_content, ct->attachments, sizeof(ct->attachments));
 						strip_user_request_xml(sc->raw_content, ct->text, sizeof(ct->text));
 						snprintf(ct->role, sizeof(ct->role), "user");
-						snprintf(ct->kind, sizeof(ct->kind), "");
+						ct->kind[0] = '\0';
 						next_non_user_ms = 0;
 						if (ct->text[0] != '\0' || strcmp(ct->attachments, "[]") != 0) {
 							turn_count++;
@@ -11076,7 +11076,7 @@ static void handle_thread_snapshot_bin(int cfd, const char *conv_id_in, int req_
 						}
 						if (line_ms > 0) next_non_user_ms = line_ms;
 						if (ct->text[0] != '\0') {
-							snprintf(ct->kind, sizeof(ct->kind), "");
+							ct->kind[0] = '\0';
 						} else if (strcmp(ct->tool_calls, "[]") != 0) {
 							snprintf(ct->kind, sizeof(ct->kind), "tool");
 							snprintf(ct->title, sizeof(ct->title), "Tool execution");
