@@ -221,7 +221,7 @@ async function main() {
           brokenImgs,
           artifactCards,
           statusText,
-          hasWaitingTimer: /Waiting for(?:\s+\d+)?\s+timers?/i.test(bodyText),
+          hasWaitingTimer: /Waiting for(?:\s+\d+)?\s+timers?/i.test(statusText || bodyText),
           hasProjectTracker: /Project Tracker/i.test(threadText),
           hasLiteralSticker: /!\\[Sticker\\s+\\d+\\]/i.test(threadText),
           inlineCodeCount: thread ? thread.querySelectorAll("code:not(pre > code)").length : 0,

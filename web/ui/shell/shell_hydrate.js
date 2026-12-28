@@ -3757,6 +3757,8 @@ function setupShellDropdownsAndProjects() {
     }
     activeBottomLockCleanup = null;
   };
+  let lastChatSbwVal = "";
+  let chatSbwRafPending = false;
   const syncChatScrollbarCompensation = () => {
     const slot = document.getElementById("csg-slot-chat");
     if (!slot) return;
@@ -3766,12 +3768,32 @@ function setupShellDropdownsAndProjects() {
         gutter = String(window.getComputedStyle(slot).scrollbarGutter || "");
       }
     } catch (_) {}
-    if (gutter.includes("both-edges")) {
-      slot.style.setProperty("--csg-chat-sbw", "0px");
-      return;
+    const nextVal = gutter.includes("both-edges")
+      ? "0px"
+      : `${Math.max(0, Math.round(slot.offsetWidth - slot.clientWidth))}px`;
+    if (nextVal !== lastChatSbwVal) {
+      lastChatSbwVal = nextVal;
+      slot.style.setProperty("--csg-chat-sbw", nextVal);
     }
-    const sbw = Math.max(0, Math.round(slot.offsetWidth - slot.clientWidth));
-    slot.style.setProperty("--csg-chat-sbw", `${sbw}px`);
+  };
+  const scheduleChatScrollbarSync = (checkRepin = false) => {
+    if (chatSbwRafPending) return;
+    chatSbwRafPending = true;
+    const run = () => {
+      chatSbwRafPending = false;
+      syncChatScrollbarCompensation();
+      if (checkRepin) {
+        const slot = document.getElementById("csg-slot-chat");
+        if (slot && slot.dataset.csgStickyBottom === "1" && (slot.scrollHeight || 0) !== lastChatSlotScrollH) {
+          maybeRepinChatOnResize();
+        }
+      }
+    };
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(run);
+    } else {
+      setTimeout(run, 16);
+    }
   };
   const maybeRepinChatOnResize = () => {
     const slot = document.getElementById("csg-slot-chat");
@@ -3874,17 +3896,13 @@ function setupShellDropdownsAndProjects() {
       );
       if (typeof ResizeObserver === "function") {
         chatSbwRo = new ResizeObserver(() => {
-          syncChatScrollbarCompensation();
-          maybeRepinChatOnResize();
+          scheduleChatScrollbarSync(true);
         });
         chatSbwRo.observe(slot);
       }
       if (typeof MutationObserver === "function") {
         const mo = new MutationObserver(() => {
-          syncChatScrollbarCompensation();
-          if (slot.dataset.csgStickyBottom === "1" && (slot.scrollHeight || 0) !== lastChatSlotScrollH) {
-            maybeRepinChatOnResize();
-          }
+          scheduleChatScrollbarSync(true);
         });
         mo.observe(slot, { childList: true, subtree: true });
       }
