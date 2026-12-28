@@ -2183,7 +2183,42 @@ if (typeof document !== "undefined") {
               } else if (isLoadingProj) {
                 childrenHtml = `<div class="pl-[30px] h-8 flex items-center text-sm leading-5 font-[350] text-muted-foreground select-none" data-project-children="${escapeHtml(proj.id)}" data-project-loading="true">Loading...</div>`;
               } else {
-                childrenHtml = `<div class="pl-[30px] h-8 flex items-center text-sm leading-5 font-[350] text-muted-foreground select-none" data-project-children="${escapeHtml(proj.id)}">No conversations</div>`;
+                const pinnedIds = new Set();
+                const matchProjName = (r) => {
+                  if (!r || typeof r !== "object") return false;
+                  const cand = [
+                    r.project,
+                    r.project_name,
+                    r.repo,
+                    typeof r.workspace === "string" ? r.workspace.replace(/\/+$/, "").split("/").pop() : "",
+                  ];
+                  return cand.some((v) => String(v || "").trim().toLowerCase() === pnameLower);
+                };
+                const recordIfPinned = (r, forcePinned) => {
+                  if (!r || !matchProjName(r)) return;
+                  if (!forcePinned && !isRowPinned(r)) return;
+                  const rid = String(r.id || r.conversation_id || r.cascade_id || "").trim();
+                  if (rid) pinnedIds.add(rid);
+                };
+                if (Array.isArray(cachedProjConvs)) {
+                  for (const r of cachedProjConvs) recordIfPinned(r, false);
+                }
+                for (const r of cachedConversations) recordIfPinned(r, false);
+                const ssrPinned =
+                  typeof window !== "undefined" &&
+                  window.__CSG_SSR_STATE__ &&
+                  Array.isArray(window.__CSG_SSR_STATE__.pinned)
+                    ? window.__CSG_SSR_STATE__.pinned
+                    : [];
+                for (const r of ssrPinned) recordIfPinned(r, true);
+                const pinnedCount = pinnedIds.size;
+                const emptyLabel =
+                  pinnedCount === 1
+                    ? "1 pinned conversation"
+                    : pinnedCount > 1
+                      ? `${pinnedCount} pinned conversations`
+                      : "No conversations";
+                childrenHtml = `<div class="pl-[30px] h-8 flex items-center text-sm leading-5 font-[350] text-muted-foreground select-none" data-project-children="${escapeHtml(proj.id)}">${emptyLabel}</div>`;
               }
             }
             return `

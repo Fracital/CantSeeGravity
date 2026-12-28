@@ -4833,14 +4833,14 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     btnGroup.appendChild(downBtn);
     bar.appendChild(btnGroup);
 
-    const tsRaw = turn.created_at || turn.timestamp || rawTurn?.created_at || rawTurn?.createdAt || rawTurn?.timestamp || rawTurn?.updated_at || rawTurn?.updatedAt || rawTurn?.time || "";
+    const tsRaw = turn.created_at || turn.timestamp || rawTurn?.created_at || rawTurn?.createdAt || rawTurn?.timestamp || rawTurn?.updated_at || rawTurn?.updatedAt || rawTurn?.time || turn.ended_at_ms || rawTurn?.ended_at_ms || turn.started_at_ms || rawTurn?.started_at_ms || "";
     if (tsRaw) {
       const epochMs = parseEpochMs(tsRaw);
       const tsWrap = document.createElement("div");
-      tsWrap.className = "flex items-center select-none text-xs";
+      tsWrap.className = "flex items-center select-none text-sm";
       const ts = document.createElement("span");
       ts.setAttribute("data-screenshot-volatile", "true");
-      ts.className = "text-xs text-muted-foreground cursor-default px-1 whitespace-nowrap";
+      ts.className = "text-sm text-muted-foreground cursor-default px-1 whitespace-nowrap";
       if (!Number.isNaN(epochMs)) {
         ts.setAttribute("data-csg-ts", String(epochMs));
         ts.title = new Date(epochMs).toISOString();

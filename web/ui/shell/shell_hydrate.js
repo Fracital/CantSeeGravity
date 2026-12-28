@@ -5691,9 +5691,10 @@ function setupShellDropdownsAndProjects() {
       }
     }
 
-    /* Keep live status mounted as last child of thread without unnecessary DOM churn */
-    if (thread.lastElementChild !== row) {
-      thread.appendChild(row);
+    /* Mount live status inside [data-turn-content="latest"] so latest-turn min-height does not shove it above the composer */
+    const latestContent = thread.querySelector('[data-csg-latest-turn-wrap="1"] > [data-turn-content="latest"]') || thread;
+    if (latestContent.lastElementChild !== row) {
+      latestContent.appendChild(row);
       notifyStreamAutoscroll();
     }
   };
@@ -5729,7 +5730,21 @@ function setupShellDropdownsAndProjects() {
     if (window.CSGChatRenderer && typeof window.CSGChatRenderer.renderStreamTurnToElement === "function") {
       const el = window.CSGChatRenderer.renderStreamTurnToElement(payload, { index });
       if (el) {
-        thread.appendChild(el);
+        const isUserTurn =
+          el.getAttribute?.("data-testid") === "user-message" ||
+          Boolean(el.classList && el.classList.contains("csg-msg-user"));
+        const latestContent = !isUserTurn
+          ? thread.querySelector('[data-csg-latest-turn-wrap="1"] > [data-turn-content="latest"]')
+          : null;
+        if (latestContent) {
+          if (activeStatusEl && activeStatusEl.parentElement === latestContent) {
+            latestContent.insertBefore(el, activeStatusEl);
+          } else {
+            latestContent.appendChild(el);
+          }
+        } else {
+          thread.appendChild(el);
+        }
         if (!batch) {
           const payloadSt = String(payload.status || "").toLowerCase();
           const isRunning = Boolean(
