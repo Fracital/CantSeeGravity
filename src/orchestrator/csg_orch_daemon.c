@@ -11961,7 +11961,8 @@ static bool try_serve_ag_mod(int cfd, const char *method, const char *raw_path) 
 	}
 	const char *ctype = NULL;
 	if (strcmp(name, "live.css") == 0) ctype = "text/css; charset=utf-8";
-	else if (strcmp(name, "domBus.js") == 0 ||
+	else if (strcmp(name, "live.js") == 0 ||
+	         strcmp(name, "domBus.js") == 0 ||
 	         strcmp(name, "themePresets.js") == 0 ||
 	         strcmp(name, "backgrounds.js") == 0 ||
 	         strcmp(name, "tabStrip.js") == 0) ctype = "application/javascript; charset=utf-8";
@@ -12019,6 +12020,107 @@ static bool is_ag_proxy_path(const char *raw_path) {
 	if (strncmp(raw_path, "/sidecars/", 10u) == 0) return true;
 	if (strncmp(raw_path, "/exa.", 5u) == 0) return true;
 	return false;
+}
+
+static bool try_handle_agy_29413_proxy(
+	int cfd,
+	const char *method,
+	const char *raw_path,
+	const char *query_str,
+	const char *small_req,
+	size_t n_read,
+	const char *hdr_end,
+	size_t expected_body
+) {
+	if (strncmp(raw_path, "/_agy/", 6u) != 0 && strncmp(raw_path, "/v1internal:", 12u) != 0) return false;
+	uint16_t proxy_port = 29413u;
+	const char *penv = getenv("AGY_PROXY_PORT");
+	if (penv && penv[0] != '\0') {
+		int pv = atoi(penv);
+		if (pv > 0 && pv <= 65535) proxy_port = (uint16_t)pv;
+	}
+	int ufd = ag_connect_loopback(proxy_port);
+	if (ufd < 0) {
+		send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"agy_proxy_connect_failed\"}");
+		return true;
+	}
+	char up_hdr[16384];
+	size_t up_len = 0u;
+	if (query_str && query_str[0] != '\0') {
+		up_len += (size_t)snprintf(up_hdr + up_len, sizeof(up_hdr) - up_len,
+		                           "%s %s?%s HTTP/1.1\r\n", method, raw_path, query_str);
+	} else {
+		up_len += (size_t)snprintf(up_hdr + up_len, sizeof(up_hdr) - up_len,
+		                           "%s %s HTTP/1.1\r\n", method, raw_path);
+	}
+	up_len += (size_t)snprintf(up_hdr + up_len, sizeof(up_hdr) - up_len,
+	                           "Host: 127.0.0.1:%u\r\nOrigin: http://127.0.0.1:%u\r\n",
+	                           (unsigned)proxy_port, (unsigned)proxy_port);
+	if (hdr_end) {
+		const char *line = strstr(small_req, "\r\n");
+		if (line) line += 2;
+		while (line && line < hdr_end && up_len < sizeof(up_hdr) - 128u) {
+			const char *eol = strstr(line, "\r\n");
+			if (!eol || eol == line) break;
+			size_t ll = (size_t)(eol - line);
+			bool skip = (ll >= 5u && strncasecmp(line, "Host:", 5u) == 0) ||
+			            (ll >= 7u && strncasecmp(line, "Origin:", 7u) == 0) ||
+			            (ll >= 11u && strncasecmp(line, "Connection:", 11u) == 0);
+			if (!skip && ll < (sizeof(up_hdr) - up_len - 4u)) {
+				memcpy(up_hdr + up_len, line, ll);
+				up_len += ll;
+				up_hdr[up_len++] = '\r';
+				up_hdr[up_len++] = '\n';
+			}
+			line = eol + 2;
+		}
+	}
+	if (up_len < sizeof(up_hdr) - 24u) {
+		up_len += (size_t)snprintf(up_hdr + up_len, sizeof(up_hdr) - up_len, "Connection: close\r\n");
+	}
+	if (up_len < sizeof(up_hdr) - 3u) {
+		up_hdr[up_len++] = '\r';
+		up_hdr[up_len++] = '\n';
+	}
+	if (!send_all(ufd, (const uint8_t *)up_hdr, up_len)) {
+		close(ufd);
+		send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"agy_proxy_hdr_send_failed\"}");
+		return true;
+	}
+	if (hdr_end) {
+		const char *body_start = hdr_end + 4;
+		size_t hdr_bytes = (size_t)(body_start - small_req);
+		size_t already = (n_read > hdr_bytes) ? (n_read - hdr_bytes) : 0u;
+		if (already > 0u && !send_all(ufd, (const uint8_t *)body_start, already)) {
+			close(ufd);
+			return true;
+		}
+		if (expected_body > already) {
+			size_t rem = expected_body - already;
+			uint8_t bbuf[16384];
+			while (rem > 0u) {
+				size_t want = rem < sizeof(bbuf) ? rem : sizeof(bbuf);
+				ssize_t r = recv(cfd, bbuf, want, 0);
+				if (r <= 0) break;
+				if (!send_all(ufd, bbuf, (size_t)r)) {
+					close(ufd);
+					return true;
+				}
+				rem -= (size_t)r;
+			}
+		}
+	}
+	uint8_t rbuf[32768];
+	size_t streamed = 0u;
+	size_t max_stream = 16u * 1024u * 1024u;
+	while (streamed < max_stream) {
+		ssize_t r = recv(ufd, rbuf, sizeof(rbuf), 0);
+		if (r <= 0) break;
+		if (!send_all(cfd, rbuf, (size_t)r)) break;
+		streamed += (size_t)r;
+	}
+	close(ufd);
+	return true;
 }
 
 static bool try_handle_ag_proxy(
@@ -12285,6 +12387,10 @@ static void *daemon_worker_thread(void *arg) {
 			continue;
 		}
 		if (try_serve_ag_mod(cfd, method, raw_path)) {
+			close(cfd);
+			continue;
+		}
+		if (try_handle_agy_29413_proxy(cfd, method, raw_path, query_str, small_req, (size_t)n, hdr_end, expected_body)) {
 			close(cfd);
 			continue;
 		}

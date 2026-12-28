@@ -533,15 +533,13 @@ function isAgRealProxyPath(pathname) {
     pathname.startsWith("/voice/") ||
     pathname.startsWith("/sidecars/") ||
     pathname.startsWith("/ag-mods/") ||
-    pathname.startsWith("/exa.")
+    pathname.startsWith("/exa.") ||
+    pathname.startsWith("/_agy/")
   );
 }
 
 const AG_REAL_MOD_SCRIPTS = [
-  "/ag-mods/domBus.js",
-  "/ag-mods/themePresets.js",
-  "/ag-mods/backgrounds.js",
-  "/ag-mods/tabStrip.js",
+  "/ag-mods/live.js",
 ];
 
 function buildAgRealBootScript(token) {
@@ -567,6 +565,22 @@ function buildAgRealBootScript(token) {
     try {
       history.replaceState(null, "", location.pathname + location.search + "#t=" + encodeURIComponent(tok));
     } catch {}
+  }
+  if (!window.__csgAgyFetchRewritten && typeof window.fetch === "function") {
+    window.__csgAgyFetchRewritten = true;
+    const origFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      try {
+        const raw = typeof input === "string" ? input : (input && typeof input.url === "string" ? input.url : "");
+        const m = raw.match(/^https?:\/\/(?:127\.0\.0\.1|localhost):29413(\/.*)$/);
+        if (m) {
+          const nextUrl = m[1];
+          const nextInit = init ? { ...init, credentials: "include" } : { credentials: "include" };
+          return origFetch(nextUrl, nextInit);
+        }
+      } catch {}
+      return origFetch(input, init);
+    };
   }
   if (!window.__csgAgyModShimInstalled) {
     window.__csgAgyModShimInstalled = true;

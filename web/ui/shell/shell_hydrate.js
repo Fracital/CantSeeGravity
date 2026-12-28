@@ -8940,6 +8940,10 @@ function setupShellDropdownsAndProjects() {
           ssrSessionRetryTimer = null;
         }
         window.__CSG_SSR_STATE__ = { ...(window.__CSG_SSR_STATE__ || {}), authenticated: true };
+        if (!window.__APP_CONFIG__ && !new URLSearchParams(location.search).has("legacy")) {
+          location.reload();
+          return;
+        }
         syncSignedInGreetingAndFooter();
         if (typeof triggerPostAuthHydration === "function") {
           triggerPostAuthHydration();
