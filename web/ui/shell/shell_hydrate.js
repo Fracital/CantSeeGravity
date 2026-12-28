@@ -8685,6 +8685,33 @@ function setupShellDropdownsAndProjects() {
       sshFooterBtn.style.display = "none";
     }
   };
+  const syncDefaultWorkspaceLabel = (projects) => {
+    if (!window.__CSG_SSR_STATE__ || window.__CSG_SSR_STATE__.authenticated !== true) return;
+    try {
+      const saved = window.localStorage.getItem("csg_active_project");
+      if (saved && saved.trim()) return;
+    } catch (_) {}
+    const wsLabel = document.getElementById("csg-workspace-label");
+    const wsBtn = document.getElementById("csg-workspace-picker");
+    if (!wsLabel) return;
+    const cur = String(wsLabel.textContent || "").trim();
+    if (cur && cur !== "No Project") return;
+    const srcList = Array.isArray(projects)
+      ? projects
+      : (Array.isArray(window.csgSyncedProjects)
+        ? window.csgSyncedProjects
+        : (Array.isArray(window.__CSG_SSR_STATE__?.projects) ? window.__CSG_SSR_STATE__.projects : []));
+    const names = srcList
+      .map((p) => (typeof p === "string" ? p : String(p?.name || p?.id || "")))
+      .map((n) => n.trim())
+      .filter(Boolean);
+    if (!names.length) return;
+    const chosen = names.find((n) => n.toLowerCase() === "cantseegravity") || names[0];
+    if (!chosen) return;
+    wsLabel.textContent = chosen;
+    if (wsBtn) wsBtn.setAttribute("aria-label", `Select project, current: ${chosen}`);
+  };
+
   let sidebarFooterHydrating = false;
   const syncSignedInGreetingAndFooter = () => {
     bootstrapSsrSessionOnce();
@@ -8692,6 +8719,7 @@ function setupShellDropdownsAndProjects() {
     if (!window.__CSG_SSR_STATE__ || window.__CSG_SSR_STATE__.authenticated !== true) {
       return;
     }
+    syncDefaultWorkspaceLabel();
     const footerEl = document.getElementById("sidebar-footer");
     if (
       footerEl &&
@@ -11626,6 +11654,7 @@ function setupShellDropdownsAndProjects() {
   try {
     const savedProj = window.localStorage.getItem("csg_active_project");
     if (savedProj && workspaceLabel) workspaceLabel.textContent = savedProj;
+    else syncDefaultWorkspaceLabel();
     const savedBranch = window.localStorage.getItem("csg_active_branch");
     if (savedBranch && branchLabel) branchLabel.textContent = savedBranch;
     const savedRemote = window.localStorage.getItem("csg_active_remote");
