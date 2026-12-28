@@ -102,3 +102,10 @@ Entries are append-only, plain ASCII, and short. Record one entry per distinct m
 - **Root cause**: Built a custom inline-styled button and popover instead of copying `function HXd({sshRemote:a})` from `parity/reverse/bundles/main.js`.
 - **Fix / rule**: Replace fabricated `#csg-ssh-host-bar` / `#csg-ssh-host-menu` styling with verbatim Antigravity `HXd` markup and Tailwind classes (`compiled_tailwind.css` / `live.css`), defaulting to `devbox`.
 - **Prevention**: Check `parity/reverse/bundles/main.js` and `parity/dom/live_rip/` for any matching component before writing wrapper DOM or inline styles.
+
+## 2026-12-28 - Reparenting #agy-sidebar-usage-section stretched Usage table over entire chat
+- **What went wrong**: `enhanceHeaderAndSsh` in `web/astro/ssr_server.mjs` (lines 1379-1425) reparented `#agy-sidebar-usage-section` and copied `bestCard.className` onto it; also shipped without clicking the top-right Usage toggle button open in headless Chrome.
+- **Symptom**: Opening the Usage card in the right sidebar stretched the entire Usage table full-width right across the chat thread (`media_1798489192119_07f207d7.png`).
+- **Root cause**: `live.js:35362-35428` and `live.css:6039-6069` already render `#agy-sidebar-usage-section` as its own bordered card inside the right sidebar; walking up from `Overview` matched an outer full-width container and overwrote `usageSec.className`.
+- **Fix / rule**: Delete the `#agy-sidebar-usage-section` reparenting block and `display:none` override from `web/astro/ssr_server.mjs`, letting `live.js` and `live.css` own it natively.
+- **Prevention**: Never reparent or overwrite `className` on `live.js`-managed sections; always click interactive toggles open in headless Chrome and inspect the open-state screenshot before shipping.

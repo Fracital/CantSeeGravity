@@ -749,6 +749,12 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
     if (!localStorage.getItem("agy.tabbar.enabled")) localStorage.setItem("agy.tabbar.enabled", "1");
     if (!localStorage.getItem("agy.tabbar.pos")) localStorage.setItem("agy.tabbar.pos", "top");
     const SIDEBAR_INBOX_KEYS = ${JSON.stringify(SIDEBAR_INBOX_KEYS)};
+    if (localStorage.getItem("csg_sidebar_projects_migrated_v1") !== "1") {
+      localStorage.setItem("projectsGroupBy", "project");
+      localStorage.setItem("projectsGroupByInternal", "project");
+      localStorage.setItem("sidebar_inbox_mode", "false");
+      localStorage.setItem("csg_sidebar_projects_migrated_v1", "1");
+    }
     (${applyDefaultSidebarInboxMode.toString()})(localStorage);
   } catch {}
   if (!window.__csgNavHistory) {
@@ -1374,58 +1380,6 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
           sshBar.onclick = (e) => { e.stopPropagation(); void toggleSshMenu(); };
           profBar.parentElement.insertBefore(sshBar, profBar);
         }
-        const usageSec = document.getElementById("agy-sidebar-usage-section");
-        if (usageSec) {
-          const overviewHeading = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span, p, button")).find((el) => {
-            if (el.childElementCount > 0) return false;
-            if (el.closest('[role="dialog"], [role="menu"], [role="listbox"], #agy-account-menu, [data-agy-own="1"]')) return false;
-            if ((el.textContent || "").trim() !== "Overview") return false;
-            const r = el.getBoundingClientRect();
-            return r.width > 0 && r.left >= window.innerWidth * 0.5;
-          });
-          if (overviewHeading) {
-            let card = overviewHeading.parentElement;
-            let bestCard = null;
-            const isVerticalParent = (el) => {
-              if (!el || !el.parentElement || el.parentElement === document.body) return false;
-              const pcls = String(el.parentElement.className || "");
-              if (/\bflex\b/.test(pcls) && !/\bflex-col\b/.test(pcls)) return false;
-              return true;
-            };
-            for (let i = 0; i < 6 && card && card !== document.body; i++) {
-              const cls = String(card.className || "");
-              if (/border|rounded|bg-/.test(cls) && isVerticalParent(card) && card.parentElement.children.length >= 2) {
-                bestCard = card;
-                break;
-              }
-              card = card.parentElement;
-            }
-            if (!bestCard) {
-              let b = overviewHeading;
-              while (b.parentElement && b.parentElement !== document.body) {
-                if (isVerticalParent(b) && /Subagents|Background Tasks|Sessions|Artifacts|Goals/i.test(b.parentElement.textContent || "")) {
-                  bestCard = b;
-                  break;
-                }
-                b = b.parentElement;
-              }
-            }
-            if (bestCard && bestCard.parentElement) {
-              const isInside = bestCard.contains(usageSec);
-              const isDirectNextSibling = bestCard.nextElementSibling === usageSec;
-              if (isInside || !isDirectNextSibling) {
-                if (bestCard.className) {
-                  usageSec.className = bestCard.className;
-                  usageSec.setAttribute("data-csg-usage-card", "1");
-                }
-                bestCard.insertAdjacentElement("afterend", usageSec);
-              } else if (bestCard.className && usageSec.getAttribute("data-csg-usage-card") !== "1") {
-                usageSec.className = bestCard.className;
-                usageSec.setAttribute("data-csg-usage-card", "1");
-              }
-            }
-          }
-        }
         if (profBar) {
           profBar.style.alignItems = "center";
           profBar.style.padding = "7px 10px";
@@ -1883,7 +1837,6 @@ function injectAgRealShell(rawHtml, token, preload, activeConvId) {
     'html.csg-platform-mac .agy-tabstrip-wincontrols,html.csg-platform-mac [data-window-controls],html.csg-platform-mac [data-testid^="window-control-"]{display:none !important;}' +
     '[data-csg-sidebar-shell="1"]{padding-left:10px;padding-right:10px;box-sizing:border-box;}' +
     '#csg-ssh-host-bar,#agy-sidebar-profile-bar{align-items:center;padding:7px 10px;box-sizing:border-box;}' +
-    '#agy-sidebar-usage-section[data-open="false"]{display:none !important;}' +
     '#tabstrip-downloads-btn:hover{background:rgba(255,255,255,0.08) !important;color:#fff !important;}' +
     '</style>\n';
   const headInject =
