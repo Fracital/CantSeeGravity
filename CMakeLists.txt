@@ -424,4 +424,15 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
     target_link_libraries(csg_test_orch_daemon PRIVATE sqlite3 m pthread)
     add_test(NAME csg_test_orch_daemon COMMAND csg_test_orch_daemon WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/web/csg_js2wasm_bridge.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/web/test_js2wasm_bridge.c")
+    add_executable(csg_test_js2wasm_bridge
+      src/web/csg_js2wasm_bridge.c
+      src/web/test_js2wasm_bridge.c
+    )
+    target_compile_options(csg_test_js2wasm_bridge PRIVATE -UNDEBUG)
+    target_link_libraries(csg_test_js2wasm_bridge PRIVATE csg_web)
+    add_test(NAME csg_test_js2wasm_bridge COMMAND csg_test_js2wasm_bridge WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
 endif()

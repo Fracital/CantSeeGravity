@@ -7050,15 +7050,6 @@ static struct {
 	char buf[16384];
 } g_cache_branches;
 
-static struct {
-	uint64_t ts_ms;
-	int limit;
-	int64_t f_mtime;
-	int64_t f_size;
-	size_t len;
-	char conv_id[80];
-} g_cache_snapshot;
-
 static void swr_snap_mark_stale(bool pinned_mutated);
 
 static void invalidate_read_caches(void) {
@@ -7071,7 +7062,6 @@ static void invalidate_read_caches(void) {
 		g_cache_diff[i].ts_ms = 0u;
 	}
 	g_cache_branches.ts_ms = 0u;
-	g_cache_snapshot.ts_ms = 0u;
 	swr_snap_mark_stale(false);
 }
 
@@ -7190,11 +7180,15 @@ static size_t get_cached_diff_json(const char *conv_id, const char **out_ptr) {
  * Lock-free SWR Snapshot Cache + Background Refresher Thread
  *
  * Serves /api/remote/info, /api/projects, /api/pinned, /api/conversations,
- * /api/models, and /api/overview in <1ms without ever acquiring g_daemon_mu.
+ * /api/models, /api/overview, and /api/thread/snapshot without ever
+ * acquiring g_daemon_mu.
  * ========================================================================= */
 
-#define CSG_SWR_CONV_SLOTS 3u
-#define CSG_SWR_OV_SLOTS   8u
+#define CSG_SWR_CONV_SLOTS  3u
+#define CSG_SWR_OV_SLOTS    8u
+#define CSG_SWR_SNAP_SLOTS  16u
+#define CSG_SWR_SNAP_TTL_MS 10000ULL
+#define CSG_SNAP_OUT_CAP    1572864u
 
 typedef struct {
 	bool valid;
@@ -7234,6 +7228,20 @@ typedef struct {
 	char buf[65536];
 } csg_swr_diff_slot_t;
 
+typedef struct {
+	bool valid;
+	bool dirty;
+	bool refreshing;
+	int limit;
+	int64_t f_mtime;
+	int64_t f_size;
+	uint64_t mono_ms;
+	uint64_t last_used_ms;
+	size_t len;
+	char conv_id[80];
+	char *buf;
+} csg_swr_snap_slot_t;
+
 static pthread_mutex_t g_swr_snap_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  g_swr_snap_cv = PTHREAD_COND_INITIALIZER;
 static bool g_swr_snap_started = false;
@@ -7250,6 +7258,16 @@ static csg_swr_ov_slot_t   g_swr_ov[CSG_SWR_OV_SLOTS];
 static size_t              g_swr_ov_next = 0u;
 static csg_swr_diff_slot_t g_swr_diff[CSG_SWR_OV_SLOTS];
 static size_t              g_swr_diff_next = 0u;
+static csg_swr_snap_slot_t g_swr_snap[CSG_SWR_SNAP_SLOTS];
+
+static size_t render_thread_snapshot_json(
+	const char *conv_id,
+	int limit,
+	char *snap_out,
+	size_t cap,
+	int64_t *out_mtime,
+	int64_t *out_size
+);
 
 static void swr_snap_mark_stale(bool pinned_mutated) {
 	pthread_mutex_lock(&g_swr_snap_mu);
@@ -7262,6 +7280,9 @@ static void swr_snap_mark_stale(bool pinned_mutated) {
 		for (size_t i = 0u; i < CSG_SWR_OV_SLOTS; i++) {
 			if (g_swr_ov[i].valid) g_swr_ov[i].dirty = true;
 		}
+	}
+	for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
+		if (g_swr_snap[i].valid) g_swr_snap[i].dirty = true;
 	}
 	if (g_swr_snap_started && !g_swr_snap_stop) {
 		pthread_cond_signal(&g_swr_snap_cv);
@@ -7376,6 +7397,19 @@ static void *swr_snap_refresh_worker(void *arg) {
 				}
 			}
 			if (job_kind != 0) break;
+			for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
+				if (g_swr_snap[i].valid && g_swr_snap[i].dirty && !g_swr_snap[i].refreshing &&
+				    g_swr_snap[i].conv_id[0] != '\0' && g_swr_snap[i].limit > 0) {
+					g_swr_snap[i].dirty = false;
+					g_swr_snap[i].refreshing = true;
+					job_kind = 6;
+					job_idx = i;
+					job_limit = g_swr_snap[i].limit;
+					snprintf(job_cid, sizeof(job_cid), "%.79s", g_swr_snap[i].conv_id);
+					break;
+				}
+			}
+			if (job_kind != 0) break;
 			pthread_cond_wait(&g_swr_snap_cv, &g_swr_snap_mu);
 		}
 		pthread_mutex_unlock(&g_swr_snap_mu);
@@ -7454,6 +7488,42 @@ static void *swr_snap_refresh_worker(void *arg) {
 			}
 			if (job_idx < CSG_SWR_OV_SLOTS) g_swr_ov[job_idx].refreshing = false;
 			pthread_mutex_unlock(&g_swr_snap_mu);
+		} else if (job_kind == 6) {
+			char *snap_tmp = (char *)malloc(CSG_SNAP_OUT_CAP);
+			size_t n = 0u;
+			int64_t r_mtime = 0, r_size = 0;
+			if (snap_tmp) {
+				n = render_thread_snapshot_json(
+					job_cid, job_limit, snap_tmp, CSG_SNAP_OUT_CAP, &r_mtime, &r_size);
+			}
+			char *cached = NULL;
+			if (snap_tmp && n > 2u) {
+				cached = (char *)malloc(n + 1u);
+				if (cached) {
+					memcpy(cached, snap_tmp, n);
+					cached[n] = '\0';
+				}
+			}
+			free(snap_tmp);
+			uint64_t ts = now_mono_ms();
+			char *old_buf = NULL;
+			pthread_mutex_lock(&g_swr_snap_mu);
+			if (!g_swr_snap_stop && cached && job_idx < CSG_SWR_SNAP_SLOTS &&
+			    g_swr_snap[job_idx].limit == job_limit &&
+			    strcmp(g_swr_snap[job_idx].conv_id, job_cid) == 0) {
+				old_buf = g_swr_snap[job_idx].buf;
+				g_swr_snap[job_idx].buf = cached;
+				cached = NULL;
+				g_swr_snap[job_idx].len = n;
+				g_swr_snap[job_idx].f_mtime = r_mtime;
+				g_swr_snap[job_idx].f_size = r_size;
+				g_swr_snap[job_idx].mono_ms = ts;
+				g_swr_snap[job_idx].valid = true;
+			}
+			if (job_idx < CSG_SWR_SNAP_SLOTS) g_swr_snap[job_idx].refreshing = false;
+			pthread_mutex_unlock(&g_swr_snap_mu);
+			free(old_buf);
+			free(cached);
 		}
 	}
 	return NULL;
@@ -7499,6 +7569,10 @@ static void swr_snap_shutdown(void) {
 		pthread_join(g_swr_snap_tid, NULL);
 		pthread_mutex_lock(&g_swr_snap_mu);
 		g_swr_snap_started = false;
+		for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
+			free(g_swr_snap[i].buf);
+			memset(&g_swr_snap[i], 0, sizeof(g_swr_snap[i]));
+		}
 		pthread_mutex_unlock(&g_swr_snap_mu);
 	}
 }
@@ -7720,6 +7794,166 @@ static size_t swr_get_overview_json(const char *conv_id, char *out, size_t cap) 
 	}
 	pthread_mutex_unlock(&g_swr_snap_mu);
 	return n;
+}
+
+static void swr_resolve_snapshot_conv_id(const char *conv_id_in, char *conv_id, size_t cap) {
+	if (!conv_id || cap == 0u) return;
+	conv_id[0] = '\0';
+	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
+		snprintf(conv_id, cap, "%.79s", conv_id_in);
+		return;
+	}
+	sqlite3 *db = NULL;
+	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+		sqlite3_busy_timeout(db, 50);
+		sqlite3_stmt *stmt = NULL;
+		if (sqlite3_prepare_v2(
+			db,
+			"SELECT conversation_id FROM conversation_summaries WHERE (parent_conversation_id IS NULL OR parent_conversation_id = '') ORDER BY CASE WHEN conversation_id = 'cc2d7e88-3b3b-467b-84ff-d5587c44944c' THEN 0 ELSE 1 END, last_modified_time DESC LIMIT 1;",
+			-1, &stmt, NULL) == SQLITE_OK && stmt) {
+			if (sqlite3_step(stmt) == SQLITE_ROW) {
+				const char *cid = (const char *)sqlite3_column_text(stmt, 0);
+				if (cid && is_safe_conv_id(cid)) {
+					snprintf(conv_id, cap, "%.79s", cid);
+				}
+			}
+			sqlite3_finalize(stmt);
+		}
+		sqlite3_close(db);
+	}
+	if (conv_id[0] == '\0') snprintf(conv_id, cap, "active");
+}
+
+static void swr_serve_thread_snapshot(int cfd, const char *conv_id_in, int req_limit) {
+	char conv_id[80] = "";
+	swr_resolve_snapshot_conv_id(conv_id_in, conv_id, sizeof(conv_id));
+	int limit = req_limit;
+	if (limit <= 0) limit = 120;
+	if (limit > 120) limit = 120;
+
+	char tpath[384];
+	snprintf(tpath, sizeof(tpath),
+	         "%.240s/%.80s/.system_generated/logs/transcript.jsonl",
+	         get_brain_root_dir(), conv_id);
+	struct stat tst;
+	int64_t cur_mtime = 0, cur_size = 0;
+	if (stat(tpath, &tst) == 0) {
+		cur_mtime = (int64_t)tst.st_mtime;
+		cur_size = (int64_t)tst.st_size;
+	}
+
+	uint64_t now_ms = now_mono_ms();
+	pthread_mutex_lock(&g_swr_snap_mu);
+	csg_swr_snap_slot_t *slot = NULL;
+	bool exact_hit = false;
+	for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
+		if (g_swr_snap[i].valid && g_swr_snap[i].buf && g_swr_snap[i].len > 2u &&
+		    g_swr_snap[i].limit == limit &&
+		    g_swr_snap[i].f_mtime == cur_mtime &&
+		    g_swr_snap[i].f_size == cur_size &&
+		    strcmp(g_swr_snap[i].conv_id, conv_id) == 0) {
+			slot = &g_swr_snap[i];
+			exact_hit = true;
+			break;
+		}
+	}
+	if (!slot) {
+		for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
+			if (g_swr_snap[i].valid && g_swr_snap[i].buf && g_swr_snap[i].len > 2u &&
+			    g_swr_snap[i].limit == limit &&
+			    strcmp(g_swr_snap[i].conv_id, conv_id) == 0) {
+				slot = &g_swr_snap[i];
+				break;
+			}
+		}
+	}
+	if (slot) {
+		size_t len = slot->len;
+		char *resp = (char *)malloc(len + 1u);
+		if (resp) {
+			memcpy(resp, slot->buf, len);
+			resp[len] = '\0';
+		}
+		slot->last_used_ms = now_ms;
+		bool ttl_expired = (now_ms >= slot->mono_ms && (now_ms - slot->mono_ms) >= CSG_SWR_SNAP_TTL_MS);
+		if (!exact_hit || slot->dirty || ttl_expired) {
+			slot->dirty = true;
+			if (g_swr_snap_started && !g_swr_snap_stop) pthread_cond_signal(&g_swr_snap_cv);
+		}
+		pthread_mutex_unlock(&g_swr_snap_mu);
+		if (resp) {
+			send_http(cfd, 200, "OK", "application/json; charset=utf-8",
+			          (const uint8_t *)resp, len);
+			free(resp);
+		} else {
+			send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"oom\"}");
+		}
+		return;
+	}
+	pthread_mutex_unlock(&g_swr_snap_mu);
+
+	/* Cold miss: compute outside g_daemon_mu and g_swr_snap_mu so other routes never stall. */
+	char *out = (char *)malloc(CSG_SNAP_OUT_CAP);
+	if (!out) {
+		send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"oom\"}");
+		return;
+	}
+	int64_t r_mtime = cur_mtime, r_size = cur_size;
+	size_t n = render_thread_snapshot_json(conv_id, limit, out, CSG_SNAP_OUT_CAP, &r_mtime, &r_size);
+	uint64_t ts = now_mono_ms();
+	if (n > 2u) {
+		char *cached = (char *)malloc(n + 1u);
+		if (cached) {
+			memcpy(cached, out, n);
+			cached[n] = '\0';
+			char *old_buf = NULL;
+			pthread_mutex_lock(&g_swr_snap_mu);
+			csg_swr_snap_slot_t *dst = NULL;
+			for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
+				if (g_swr_snap[i].valid && g_swr_snap[i].limit == limit &&
+				    strcmp(g_swr_snap[i].conv_id, conv_id) == 0) {
+					dst = &g_swr_snap[i];
+					break;
+				}
+			}
+			if (!dst) {
+				for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
+					if (!g_swr_snap[i].valid && !g_swr_snap[i].refreshing) {
+						dst = &g_swr_snap[i];
+						break;
+					}
+				}
+			}
+			if (!dst) {
+				/* LRU eviction across 16 slots, skipping any slot mid-refresh. */
+				uint64_t oldest_ts = UINT64_MAX;
+				for (size_t i = 0u; i < CSG_SWR_SNAP_SLOTS; i++) {
+					if (g_swr_snap[i].refreshing) continue;
+					if (g_swr_snap[i].last_used_ms < oldest_ts) {
+						oldest_ts = g_swr_snap[i].last_used_ms;
+						dst = &g_swr_snap[i];
+					}
+				}
+				if (!dst) dst = &g_swr_snap[0];
+			}
+			old_buf = dst->buf;
+			dst->buf = cached;
+			dst->len = n;
+			dst->limit = limit;
+			dst->f_mtime = r_mtime;
+			dst->f_size = r_size;
+			dst->mono_ms = ts;
+			dst->last_used_ms = ts;
+			snprintf(dst->conv_id, sizeof(dst->conv_id), "%.79s", conv_id);
+			dst->valid = true;
+			dst->dirty = false;
+			pthread_mutex_unlock(&g_swr_snap_mu);
+			free(old_buf);
+		}
+	}
+	send_http(cfd, 200, "OK", "application/json; charset=utf-8", (const uint8_t *)out, n);
+	free(out);
 }
 
 static bool extract_json_value_slice(
@@ -8596,6 +8830,101 @@ typedef struct {
 static nav_turns_cache_t g_cache_nav_turns;
 static char g_nav_turns_json[262144];
 
+static size_t render_nav_turns_json(const char *conv_id, char *out, size_t cap) {
+	if (!out || cap < 3u) return 0u;
+	snprintf(out, cap, "[]");
+	if (!conv_id || !is_safe_conv_id(conv_id)) return 2u;
+
+	char tpath[384];
+	snprintf(tpath, sizeof(tpath),
+	         "%.240s/%.80s/.system_generated/logs/transcript.jsonl",
+	         get_brain_root_dir(), conv_id);
+	struct stat tst;
+	if (stat(tpath, &tst) != 0) return 2u;
+
+	typedef struct {
+		long seq;
+		int64_t ts_ms;
+		char prompt[144];
+		char preview[164];
+	} nav_entry_t;
+	typedef struct {
+		nav_entry_t entries[512];
+		char line[65536];
+		char raw_content[16384];
+		char ts_buf[48];
+		char snip[200];
+	} nav_scratch_t;
+	nav_scratch_t *ns = (nav_scratch_t *)calloc(1u, sizeof(nav_scratch_t));
+	if (!ns) return 2u;
+
+	uint32_t total = 0u;
+	FILE *f = fopen(tpath, "rb");
+	if (f) {
+		long off = 0;
+		while (fgets(ns->line, (int)sizeof(ns->line), f)) {
+			long line_off = off;
+			size_t llen = strlen(ns->line);
+			off += (long)llen;
+			/* Fast skip non-user / non-planner lines */
+			bool is_user = (strstr(ns->line, "\"USER_INPUT\"") != NULL &&
+			                strstr(ns->line, "\"USER_EXPLICIT\"") != NULL);
+			bool is_planner = (!is_user && total > 0u &&
+			                   strstr(ns->line, "\"PLANNER_RESPONSE\"") != NULL);
+			if (!is_user && !is_planner) continue;
+			if (is_user) {
+				ns->raw_content[0] = '\0';
+				if (!extract_json_str(ns->line, "content", ns->raw_content, sizeof(ns->raw_content))) continue;
+				size_t slen = nav_turns_clean_snippet(ns->raw_content, ns->snip, sizeof(ns->snip));
+				if (slen == 0u) continue;
+				ns->ts_buf[0] = '\0';
+				extract_json_str(ns->line, "created_at", ns->ts_buf, sizeof(ns->ts_buf));
+				int64_t ts_ms = parse_iso8601_ms(ns->ts_buf);
+				nav_entry_t *e = &ns->entries[total % 512u];
+				e->seq = line_off;
+				e->ts_ms = ts_ms;
+				snprintf(e->prompt, sizeof(e->prompt), "%.140s", ns->snip);
+				e->preview[0] = '\0';
+				total++;
+			} else if (is_planner) {
+				nav_entry_t *last = &ns->entries[(total - 1u) % 512u];
+				if (last->preview[0] != '\0') continue;
+				ns->raw_content[0] = '\0';
+				if (!extract_json_str(ns->line, "content", ns->raw_content, sizeof(ns->raw_content))) continue;
+				size_t slen = nav_turns_clean_snippet(ns->raw_content, ns->snip, sizeof(ns->snip));
+				if (slen == 0u) continue;
+				snprintf(last->preview, sizeof(last->preview), "%.160s", ns->snip);
+			}
+		}
+		fclose(f);
+	}
+
+	uint32_t keep = total < 512u ? total : 512u;
+	uint32_t start = total > 512u ? (total - 512u) : 0u;
+	size_t pos = 0u;
+	out[pos++] = '[';
+	uint32_t emitted = 0u;
+	for (uint32_t k = 0u; k < keep && pos + 512u < cap; k++) {
+		uint32_t idx = (start + k) % 512u;
+		const nav_entry_t *e = &ns->entries[idx];
+		char eprompt[288], eprev[328];
+		json_escape_into(e->prompt, eprompt, sizeof(eprompt));
+		json_escape_into(e->preview, eprev, sizeof(eprev));
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			out + pos, cap - pos,
+			"%s{\"i\":%u,\"seq\":%ld,\"ts\":%lld,\"prompt\":\"%s\",\"preview\":\"%s\"}",
+			emitted ? "," : "", emitted, e->seq, (long long)e->ts_ms, eprompt, eprev
+		));
+		emitted++;
+	}
+	if (pos + 2u <= cap) {
+		out[pos++] = ']';
+		out[pos] = '\0';
+	}
+	free(ns);
+	return pos;
+}
+
 static size_t get_cached_nav_turns_json(const char *conv_id, const char **out_arr_ptr) {
 	static const char empty_arr[] = "[]";
 	if (out_arr_ptr) *out_arr_ptr = empty_arr;
@@ -8618,81 +8947,7 @@ static size_t get_cached_nav_turns_json(const char *conv_id, const char **out_ar
 		return g_cache_nav_turns.len;
 	}
 
-	typedef struct {
-		long seq;
-		int64_t ts_ms;
-		char prompt[144];
-		char preview[164];
-	} nav_entry_t;
-	static nav_entry_t entries[512];
-	static char line[65536];
-	static char raw_content[16384];
-	static char ts_buf[48];
-	static char snip[200];
-
-	uint32_t total = 0u;
-	FILE *f = fopen(tpath, "rb");
-	if (f) {
-		long off = 0;
-		while (fgets(line, (int)sizeof(line), f)) {
-			long line_off = off;
-			size_t llen = strlen(line);
-			off += (long)llen;
-			/* Fast skip non-user / non-planner lines */
-			bool is_user = (strstr(line, "\"USER_INPUT\"") != NULL &&
-			                strstr(line, "\"USER_EXPLICIT\"") != NULL);
-			bool is_planner = (!is_user && total > 0u &&
-			                   strstr(line, "\"PLANNER_RESPONSE\"") != NULL);
-			if (!is_user && !is_planner) continue;
-			if (is_user) {
-				raw_content[0] = '\0';
-				if (!extract_json_str(line, "content", raw_content, sizeof(raw_content))) continue;
-				size_t slen = nav_turns_clean_snippet(raw_content, snip, sizeof(snip));
-				if (slen == 0u) continue;
-				ts_buf[0] = '\0';
-				extract_json_str(line, "created_at", ts_buf, sizeof(ts_buf));
-				int64_t ts_ms = parse_iso8601_ms(ts_buf);
-				nav_entry_t *e = &entries[total % 512u];
-				e->seq = line_off;
-				e->ts_ms = ts_ms;
-				snprintf(e->prompt, sizeof(e->prompt), "%.140s", snip);
-				e->preview[0] = '\0';
-				total++;
-			} else if (is_planner) {
-				nav_entry_t *last = &entries[(total - 1u) % 512u];
-				if (last->preview[0] != '\0') continue;
-				raw_content[0] = '\0';
-				if (!extract_json_str(line, "content", raw_content, sizeof(raw_content))) continue;
-				size_t slen = nav_turns_clean_snippet(raw_content, snip, sizeof(snip));
-				if (slen == 0u) continue;
-				snprintf(last->preview, sizeof(last->preview), "%.160s", snip);
-			}
-		}
-		fclose(f);
-	}
-
-	uint32_t keep = total < 512u ? total : 512u;
-	uint32_t start = total > 512u ? (total - 512u) : 0u;
-	size_t pos = 0u;
-	g_nav_turns_json[pos++] = '[';
-	uint32_t emitted = 0u;
-	for (uint32_t k = 0u; k < keep && pos + 512u < sizeof(g_nav_turns_json); k++) {
-		uint32_t idx = (start + k) % 512u;
-		const nav_entry_t *e = &entries[idx];
-		char eprompt[288], eprev[328];
-		json_escape_into(e->prompt, eprompt, sizeof(eprompt));
-		json_escape_into(e->preview, eprev, sizeof(eprev));
-		clamp_snprintf_pos(&pos, sizeof(g_nav_turns_json), snprintf(
-			g_nav_turns_json + pos, sizeof(g_nav_turns_json) - pos,
-			"%s{\"i\":%u,\"seq\":%ld,\"ts\":%lld,\"prompt\":\"%s\",\"preview\":\"%s\"}",
-			emitted ? "," : "", emitted, e->seq, (long long)e->ts_ms, eprompt, eprev
-		));
-		emitted++;
-	}
-	if (pos + 2u <= sizeof(g_nav_turns_json)) {
-		g_nav_turns_json[pos++] = ']';
-		g_nav_turns_json[pos] = '\0';
-	}
+	size_t pos = render_nav_turns_json(conv_id, g_nav_turns_json, sizeof(g_nav_turns_json));
 	g_cache_nav_turns.f_mtime = cur_mtime;
 	g_cache_nav_turns.f_size = cur_size;
 	g_cache_nav_turns.len = pos;
@@ -8731,12 +8986,12 @@ static size_t extract_latest_update_steps_json(const char *tail, size_t tail_len
 	/* Bound search to end of this JSONL line */
 	const char *eol = strchr(last, '\n');
 	size_t seg_len = eol ? (size_t)(eol - last) : strlen(last);
-	static char uline[32768];
+	static _Thread_local char uline[32768];
 	if (seg_len >= sizeof(uline)) seg_len = sizeof(uline) - 1u;
 	memcpy(uline, last, seg_len);
 	uline[seg_len] = '\0';
 
-	static char sbuf[16384];
+	static _Thread_local char sbuf[16384];
 	sbuf[0] = '\0';
 	const char *slice = NULL;
 	size_t slen = 0u;
@@ -8760,32 +9015,17 @@ static size_t extract_latest_update_steps_json(const char *tail, size_t tail_len
 	return 2u;
 }
 
-static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limit) {
+static size_t render_thread_snapshot_json(
+	const char *conv_id_in,
+	int req_limit,
+	char *snap_out,
+	size_t cap,
+	int64_t *out_mtime,
+	int64_t *out_size
+) {
+	if (!snap_out || cap < 32u) return 0u;
 	char conv_id[80] = "";
-	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
-		snprintf(conv_id, sizeof(conv_id), "%.79s", conv_id_in);
-	} else {
-		sqlite3 *db = NULL;
-		if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
-		                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-			sqlite3_busy_timeout(db, 50);
-			sqlite3_stmt *stmt = NULL;
-			if (sqlite3_prepare_v2(
-				db,
-				"SELECT conversation_id FROM conversation_summaries WHERE (parent_conversation_id IS NULL OR parent_conversation_id = '') ORDER BY CASE WHEN conversation_id = 'cc2d7e88-3b3b-467b-84ff-d5587c44944c' THEN 0 ELSE 1 END, last_modified_time DESC LIMIT 1;",
-				-1, &stmt, NULL) == SQLITE_OK && stmt) {
-				if (sqlite3_step(stmt) == SQLITE_ROW) {
-					const char *cid = (const char *)sqlite3_column_text(stmt, 0);
-					if (cid && is_safe_conv_id(cid)) {
-						snprintf(conv_id, sizeof(conv_id), "%.79s", cid);
-					}
-				}
-				sqlite3_finalize(stmt);
-			}
-			sqlite3_close(db);
-		}
-		if (conv_id[0] == '\0') snprintf(conv_id, sizeof(conv_id), "active");
-	}
+	swr_resolve_snapshot_conv_id(conv_id_in, conv_id, sizeof(conv_id));
 	int limit = req_limit;
 	if (limit <= 0) limit = 120;
 	if (limit > 120) limit = 120;
@@ -8807,14 +9047,29 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		int duration_sec;
 		int worked_for_sec;
 	} snap_turn_t;
-	static snap_turn_t turns[120];
-	static char snap_tail[1572864];
-	static char raw_line[65536];
-	static char raw_content[32768];
-	static char snap_out[1572864];
-	static char sub_buf[131072];
-	static char etext[32768];
-	static char ethink[2048];
+	typedef struct {
+		snap_turn_t turns[120];
+		char snap_tail[1572864];
+		char raw_line[65536];
+		char raw_content[32768];
+		char sub_buf[131072];
+		char etext[32768];
+		char ethink[2048];
+		char steps_buf[16384];
+		char ov_buf[32768];
+		char diff_buf[65536];
+		char pinned_buf[32768];
+		char proj_buf[32768];
+		char conv_buf[131072];
+		char mod_buf[32768];
+		char nav_buf[262144];
+	} snap_scratch_t;
+
+	snap_scratch_t *sc = (snap_scratch_t *)calloc(1u, sizeof(snap_scratch_t));
+	if (!sc) {
+		return (size_t)snprintf(snap_out, cap, "{\"ok\":false,\"error\":\"oom\"}");
+	}
+	snap_turn_t *turns = sc->turns;
 
 	char tpath[384];
 	snprintf(tpath, sizeof(tpath),
@@ -8826,19 +9081,8 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		cur_mtime = (int64_t)tst.st_mtime;
 		cur_size = (int64_t)tst.st_size;
 	}
-	uint64_t snap_now = now_epoch_ms();
-	if (g_cache_snapshot.ts_ms != 0u &&
-	    snap_now >= g_cache_snapshot.ts_ms &&
-	    (snap_now - g_cache_snapshot.ts_ms) < 10000ULL &&
-	    g_cache_snapshot.limit == limit &&
-	    g_cache_snapshot.f_mtime == cur_mtime &&
-	    g_cache_snapshot.f_size == cur_size &&
-	    strcmp(g_cache_snapshot.conv_id, conv_id) == 0 &&
-	    g_cache_snapshot.len > 2u) {
-		send_http(cfd, 200, "OK", "application/json; charset=utf-8",
-		          (const uint8_t *)snap_out, g_cache_snapshot.len);
-		return;
-	}
+	if (out_mtime) *out_mtime = cur_mtime;
+	if (out_size) *out_size = cur_size;
 
 	conv_live_info_t live_info;
 	lookup_conv_live_info(conv_id, &live_info);
@@ -8852,7 +9096,7 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	bool has_more = false;
 	long oldest_seq = 0;
 	long last_seq = 0;
-	snap_tail[0] = '\0';
+	sc->snap_tail[0] = '\0';
 
 	FILE *f = fopen(tpath, "rb");
 	if (f) {
@@ -8862,22 +9106,22 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		}
 		if (fsize < 0) fsize = 0;
 		last_seq = fsize;
-		long win = (long)(sizeof(snap_tail) - 1u);
+		long win = (long)(sizeof(sc->snap_tail) - 1u);
 		long start_off = (fsize > win) ? (fsize - win) : 0;
 		size_t got = 0u;
 		if (fsize > start_off && fseek(f, start_off, SEEK_SET) == 0) {
 			long diff = fsize - start_off;
 			size_t to_read = (diff > 0) ? (size_t)diff : 0u;
-			if (to_read >= sizeof(snap_tail)) to_read = sizeof(snap_tail) - 1u;
+			if (to_read >= sizeof(sc->snap_tail)) to_read = sizeof(sc->snap_tail) - 1u;
 			if (to_read > 0u) {
-				got = fread(snap_tail, 1u, to_read, f);
+				got = fread(sc->snap_tail, 1u, to_read, f);
 			}
 		}
-		snap_tail[got] = '\0';
+		sc->snap_tail[got] = '\0';
 		fclose(f);
 
 		size_t cursor = got;
-		while (cursor > 0u && (snap_tail[cursor - 1u] == '\n' || snap_tail[cursor - 1u] == '\r')) {
+		while (cursor > 0u && (sc->snap_tail[cursor - 1u] == '\n' || sc->snap_tail[cursor - 1u] == '\r')) {
 			cursor--;
 		}
 		int64_t snap_next_non_user_ms = 0;
@@ -8887,7 +9131,7 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		while (cursor > 0u && turn_count < limit) {
 			size_t line_end = cursor;
 			size_t line_start = cursor;
-			while (line_start > 0u && snap_tail[line_start - 1u] != '\n') {
+			while (line_start > 0u && sc->snap_tail[line_start - 1u] != '\n') {
 				line_start--;
 			}
 			if (line_start == 0u && start_off > 0) {
@@ -8898,13 +9142,13 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 			long abs_end = start_off + (long)line_end;
 			size_t llen = line_end - line_start;
 			if (llen > 2u) {
-				size_t copy_n = llen < (sizeof(raw_line) - 1u) ? llen : (sizeof(raw_line) - 1u);
-				memcpy(raw_line, snap_tail + line_start, copy_n);
-				raw_line[copy_n] = '\0';
+				size_t copy_n = llen < (sizeof(sc->raw_line) - 1u) ? llen : (sizeof(sc->raw_line) - 1u);
+				memcpy(sc->raw_line, sc->snap_tail + line_start, copy_n);
+				sc->raw_line[copy_n] = '\0';
 				char ttype[32] = "";
 				char line_cat[48] = "";
-				extract_json_str(raw_line, "type", ttype, sizeof(ttype));
-				extract_json_str(raw_line, "created_at", line_cat, sizeof(line_cat));
+				extract_json_str(sc->raw_line, "type", ttype, sizeof(ttype));
+				extract_json_str(sc->raw_line, "created_at", line_cat, sizeof(line_cat));
 				int64_t line_ms = parse_iso8601_utc_ms(line_cat);
 				if (strcmp(ttype, "USER_INPUT") == 0 ||
 				    strcmp(ttype, "PLANNER_RESPONSE") == 0 ||
@@ -8913,17 +9157,17 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 					memset(ct, 0, sizeof(*ct));
 					ct->seq = abs_end;
 					ct->step_index = 0;
-					extract_json_int(raw_line, "step_index", &ct->step_index);
+					extract_json_int(sc->raw_line, "step_index", &ct->step_index);
 					snprintf(ct->created_at, sizeof(ct->created_at), "%s", line_cat);
 					ct->started_at_ms = line_ms;
 					ct->ended_at_ms = line_ms;
 					snprintf(ct->tool_calls, sizeof(ct->tool_calls), "[]");
 					snprintf(ct->attachments, sizeof(ct->attachments), "[]");
 					if (strcmp(ttype, "USER_INPUT") == 0) {
-						raw_content[0] = '\0';
-						extract_json_str(raw_line, "content", raw_content, sizeof(raw_content));
-						extract_user_attachments_json(raw_content, ct->attachments, sizeof(ct->attachments));
-						strip_user_request_xml(raw_content, ct->text, sizeof(ct->text));
+						sc->raw_content[0] = '\0';
+						extract_json_str(sc->raw_line, "content", sc->raw_content, sizeof(sc->raw_content));
+						extract_user_attachments_json(sc->raw_content, ct->attachments, sizeof(ct->attachments));
+						strip_user_request_xml(sc->raw_content, ct->text, sizeof(ct->text));
 						snprintf(ct->role, sizeof(ct->role), "user");
 						snprintf(ct->kind, sizeof(ct->kind), "user");
 						snap_next_non_user_ms = 0;
@@ -8933,11 +9177,11 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 							oldest_seq = start_off + (long)line_start;
 						}
 					} else if (strcmp(ttype, "SYSTEM_MESSAGE") == 0) {
-						raw_content[0] = '\0';
-						extract_json_str(raw_line, "content", raw_content, sizeof(raw_content));
-						const char *cp = strstr(raw_content, "content=");
-						const char *sp = strstr(raw_content, "sender=");
-						bool is_self_task = (strstr(raw_content, "/task-") != NULL && strstr(raw_content, "Task id \"") != NULL);
+						sc->raw_content[0] = '\0';
+						extract_json_str(sc->raw_line, "content", sc->raw_content, sizeof(sc->raw_content));
+						const char *cp = strstr(sc->raw_content, "content=");
+						const char *sp = strstr(sc->raw_content, "sender=");
+						bool is_self_task = (strstr(sc->raw_content, "/task-") != NULL && strstr(sc->raw_content, "Task id \"") != NULL);
 						bool is_agent_msg = false;
 						char sender_lbl[64] = "";
 						if (cp && sp && !is_self_task &&
@@ -8975,7 +9219,7 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 								}
 								oldest_seq = start_off + (long)line_start;
 							}
-						} else if (cp && strstr(raw_content, "sender=system") != NULL &&
+						} else if (cp && strstr(sc->raw_content, "sender=system") != NULL &&
 						    strstr(cp, "[swarm]") == NULL &&
 						    strstr(cp, "Task id \"") == NULL &&
 						    (strstr(cp, "[EDGE HTTP") != NULL ||
@@ -9010,8 +9254,8 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 						}
 					} else {
 						snprintf(ct->role, sizeof(ct->role), "assistant");
-						extract_json_str(raw_line, "content", ct->text, sizeof(ct->text));
-						extract_tool_call_names_json(raw_line, ct->tool_calls, sizeof(ct->tool_calls));
+						extract_json_str(sc->raw_line, "content", ct->text, sizeof(ct->text));
+						extract_tool_call_names_json(sc->raw_line, ct->tool_calls, sizeof(ct->tool_calls));
 						if (line_ms > 0 && snap_next_non_user_ms > line_ms) {
 							ct->ended_at_ms = snap_next_non_user_ms;
 							int64_t diff_ms = ct->ended_at_ms - ct->started_at_ms;
@@ -9087,16 +9331,15 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 
 	/* Reserve tail budget for metadata sections so turns never crowd them out,
 	 * and walk from newest (index 0) backwards so MOST RECENT turns are always kept. */
-	size_t cap = sizeof(snap_out);
 	const size_t meta_reserve = 393216u;
 	size_t turns_budget = (cap > meta_reserve + 2048u) ? (cap - meta_reserve - 2048u) : 0u;
 	int keep_count = 0;
 	size_t est_bytes = 0u;
 	for (int i = 0; i < turn_count; i++) {
 		const snap_turn_t *ct = &turns[i];
-		json_escape_into(ct->text, etext, sizeof(etext));
-		json_escape_into(ct->thinking, ethink, sizeof(ethink));
-		size_t tbytes = strlen(etext) + strlen(ethink) + strlen(ct->tool_calls) +
+		json_escape_into(ct->text, sc->etext, sizeof(sc->etext));
+		json_escape_into(ct->thinking, sc->ethink, sizeof(sc->ethink));
+		size_t tbytes = strlen(sc->etext) + strlen(sc->ethink) + strlen(ct->tool_calls) +
 		                strlen(ct->attachments) + 256u;
 		if (est_bytes + tbytes > turns_budget && keep_count > 0) {
 			break;
@@ -9113,7 +9356,7 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	}
 
 	int sub_running_top = live_info.subagents_running;
-	for (size_t i = 0u; i < g_subagent_len; i++) {
+	for (size_t i = 0u; i < g_subagent_len && i < CSG_SUBAGENT_MAX; i++) {
 		if (g_subagents[i].active && strcmp(g_subagents[i].status, "running") == 0) {
 			sub_running_top++;
 		}
@@ -9137,8 +9380,8 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	int emitted = 0;
 	for (int i = keep_count - 1; i >= 0 && pos + 36864u < cap; i--) {
 		const snap_turn_t *ct = &turns[i];
-		json_escape_into(ct->text, etext, sizeof(etext));
-		json_escape_into(ct->thinking, ethink, sizeof(ethink));
+		json_escape_into(ct->text, sc->etext, sizeof(sc->etext));
+		json_escape_into(ct->thinking, sc->ethink, sizeof(sc->ethink));
 		char ecat[80], etitle[160], wf_lbl[48] = "";
 		json_escape_into(ct->created_at, ecat, sizeof(ecat));
 		json_escape_into(ct->title, etitle, sizeof(etitle));
@@ -9157,7 +9400,7 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 			"\"worked_for_sec\":%d,\"worked_for_label\":\"%s\",\"status\":\"%s\"}",
 			emitted ? "," : "", ct->seq, ct->step_index, ecid, ct->role,
 			ct->kind[0] ? ct->kind : ct->role, etitle, ct->collapsible ? "true" : "false",
-			etext, ethink, ct->tool_calls, ct->attachments, ecat,
+			sc->etext, sc->ethink, ct->tool_calls, ct->attachments, ecat,
 			(long long)ct->started_at_ms, (long long)ct->ended_at_ms,
 			ct->duration_sec, ct->worked_for_sec, wf_lbl, live_status
 		));
@@ -9168,9 +9411,10 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		snap_out[pos] = '\0';
 	}
 
-	/* subagents + background_tasks + niche counts + status_summary from cached overview */
-	const char *ov_buf = NULL;
-	get_cached_overview_json(conv_id, &ov_buf);
+	/* subagents + background_tasks + niche counts + status_summary from lock-free SWR overview */
+	sc->ov_buf[0] = '\0';
+	swr_get_overview_json(conv_id, sc->ov_buf, sizeof(sc->ov_buf));
+	const char *ov_buf = sc->ov_buf;
 	const char *slice = NULL;
 	size_t slen = 0u;
 	if (extract_json_value_slice(ov_buf, "subagents", &slice, &slen) && pos + slen + 32u < cap) {
@@ -9185,7 +9429,7 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	}
 	int ov_run_sub = 0, ov_wait_sub = 0, ov_goals_cnt = 0, ov_act_goals = 0, ov_bg_cnt = 0, ov_art_cnt = 0;
 	char ov_status_sum[256] = "";
-	if (ov_buf) {
+	if (ov_buf[0] != '\0') {
 		extract_json_int(ov_buf, "running_subagents_count", &ov_run_sub);
 		extract_json_int(ov_buf, "waiting_subagents_count", &ov_wait_sub);
 		extract_json_int(ov_buf, "goals_count", &ov_goals_cnt);
@@ -9205,11 +9449,11 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	));
 
 	/* goals (prefer overview's full transcript + registry list, fallback to registry) */
-	if (ov_buf && extract_json_value_slice(ov_buf, "goals", &slice, &slen) && pos + slen + 32u < cap) {
+	if (ov_buf[0] != '\0' && extract_json_value_slice(ov_buf, "goals", &slice, &slen) && pos + slen + 32u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"goals\":%.*s", (int)slen, slice));
 	} else {
-		render_goals_json(sub_buf, sizeof(sub_buf));
-		if (extract_json_value_slice(sub_buf, "goals", &slice, &slen) && pos + slen + 32u < cap) {
+		render_goals_json(sc->sub_buf, sizeof(sc->sub_buf));
+		if (extract_json_value_slice(sc->sub_buf, "goals", &slice, &slen) && pos + slen + 32u < cap) {
 			clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"goals\":%.*s", (int)slen, slice));
 		} else {
 			clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"goals\":[]"));
@@ -9217,34 +9461,33 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	}
 
 	/* artifacts (*.md under brain/<cid>/) */
-	size_t art_len = render_conv_artifacts_json(conv_id, sub_buf, sizeof(sub_buf));
+	size_t art_len = render_conv_artifacts_json(conv_id, sc->sub_buf, sizeof(sc->sub_buf));
 	if (art_len >= 2u && pos + art_len + 32u < cap) {
-		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"artifacts\":%.*s", (int)art_len, sub_buf));
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"artifacts\":%.*s", (int)art_len, sc->sub_buf));
 	} else {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"artifacts\":[]"));
 	}
 
 	/* update_steps checklist (latest in transcript tail) */
-	static char steps_buf[16384];
-	size_t steps_len = extract_latest_update_steps_json(snap_tail, strlen(snap_tail), steps_buf, sizeof(steps_buf));
+	size_t steps_len = extract_latest_update_steps_json(sc->snap_tail, strlen(sc->snap_tail), sc->steps_buf, sizeof(sc->steps_buf));
 	if (steps_len >= 2u && pos + steps_len + 32u < cap) {
-		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"steps\":%.*s", (int)steps_len, steps_buf));
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"steps\":%.*s", (int)steps_len, sc->steps_buf));
 	} else {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"steps\":[]"));
 	}
 
 	/* nav_turns: full-conversation user-turn index for 1:1 conversation-navigator rail */
-	const char *nav_arr = NULL;
-	size_t nav_len = get_cached_nav_turns_json(conv_id, &nav_arr);
-	if (nav_arr && nav_len >= 2u && pos + nav_len + 32u < cap) {
-		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"nav_turns\":%.*s", (int)nav_len, nav_arr));
+	size_t nav_len = render_nav_turns_json(conv_id, sc->nav_buf, sizeof(sc->nav_buf));
+	if (nav_len >= 2u && pos + nav_len + 32u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"nav_turns\":%.*s", (int)nav_len, sc->nav_buf));
 	} else {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"nav_turns\":[]"));
 	}
 
-	/* diff + top-level files_changed (cached) */
-	const char *diff_buf = NULL;
-	size_t dlen = get_cached_diff_json(conv_id, &diff_buf);
+	/* diff + top-level files_changed (lock-free SWR cached) */
+	sc->diff_buf[0] = '\0';
+	size_t dlen = swr_render_diff_for_overview(conv_id, sc->diff_buf, sizeof(sc->diff_buf));
+	const char *diff_buf = sc->diff_buf;
 	if (dlen > 2u && pos + dlen + 32u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"diff\":%.*s", (int)dlen, diff_buf));
 	} else {
@@ -9252,7 +9495,7 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	}
 	int fc_count = 0, fc_added = 0, fc_removed = 0;
 	const char *fc_arr = NULL;
-	if (diff_buf) {
+	if (diff_buf[0] != '\0') {
 		extract_json_int(diff_buf, "file_count", &fc_count);
 		extract_json_int(diff_buf, "total_additions", &fc_added);
 		extract_json_int(diff_buf, "total_deletions", &fc_removed);
@@ -9275,37 +9518,37 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		));
 	}
 
-	/* pinned (cached) */
-	const char *pinned_buf = NULL;
-	get_cached_pinned_json(&pinned_buf);
-	if (extract_json_value_slice(pinned_buf, "pinned", &slice, &slen) && pos + slen + 32u < cap) {
+	/* pinned (lock-free SWR cached) */
+	sc->pinned_buf[0] = '\0';
+	swr_get_pinned_json(sc->pinned_buf, sizeof(sc->pinned_buf));
+	if (extract_json_value_slice(sc->pinned_buf, "pinned", &slice, &slen) && pos + slen + 32u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"pinned\":%.*s", (int)slen, slice));
 	} else {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"pinned\":[]"));
 	}
 
-	/* projects (cached) */
-	const char *proj_buf = NULL;
-	get_cached_projects_json(&proj_buf);
-	if (extract_json_value_slice(proj_buf, "projects", &slice, &slen) && pos + slen + 32u < cap) {
+	/* projects (lock-free SWR cached) */
+	sc->proj_buf[0] = '\0';
+	swr_get_projects_json(sc->proj_buf, sizeof(sc->proj_buf));
+	if (extract_json_value_slice(sc->proj_buf, "projects", &slice, &slen) && pos + slen + 32u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"projects\":%.*s", (int)slen, slice));
 	} else {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"projects\":[]"));
 	}
 
-	/* conversations (cached) */
-	const char *conv_buf = NULL;
-	get_cached_conversations_json(60, &conv_buf);
-	if (extract_json_value_slice(conv_buf, "conversations", &slice, &slen) && pos + slen + 32u < cap) {
+	/* conversations (lock-free SWR cached) */
+	sc->conv_buf[0] = '\0';
+	swr_get_conversations_json(60, sc->conv_buf, sizeof(sc->conv_buf));
+	if (extract_json_value_slice(sc->conv_buf, "conversations", &slice, &slen) && pos + slen + 32u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"conversations\":%.*s", (int)slen, slice));
 	} else {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"conversations\":[]"));
 	}
 
-	/* models (cached) */
-	const char *mod_buf = NULL;
-	get_cached_models_json(&mod_buf);
-	if (extract_json_value_slice(mod_buf, "models", &slice, &slen) && pos + slen + 32u < cap) {
+	/* models (lock-free SWR cached) */
+	sc->mod_buf[0] = '\0';
+	swr_get_models_json(sc->mod_buf, sizeof(sc->mod_buf));
+	if (extract_json_value_slice(sc->mod_buf, "models", &slice, &slen) && pos + slen + 32u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"models\":%.*s", (int)slen, slice));
 	} else {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"models\":[]"));
@@ -9315,14 +9558,12 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		snap_out[pos++] = '}';
 		snap_out[pos] = '\0';
 	}
-	g_cache_snapshot.ts_ms = now_epoch_ms();
-	g_cache_snapshot.limit = limit;
-	g_cache_snapshot.f_mtime = cur_mtime;
-	g_cache_snapshot.f_size = cur_size;
-	g_cache_snapshot.len = pos;
-	snprintf(g_cache_snapshot.conv_id, sizeof(g_cache_snapshot.conv_id), "%.79s", conv_id);
-	send_http(cfd, 200, "OK", "application/json; charset=utf-8",
-	          (const uint8_t *)snap_out, pos);
+	free(sc);
+	return pos;
+}
+
+static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limit) {
+	swr_serve_thread_snapshot(cfd, conv_id_in, req_limit);
 }
 
 static size_t render_schedules_json(char *out, size_t cap) {
@@ -9606,6 +9847,15 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 			}
 			free(single_out);
 		}
+		return true;
+	}
+
+	if (strcmp(raw_path, "/api/thread/snapshot") == 0) {
+		char cid[80] = "", lim_s[16] = "";
+		extract_query_param(query_str, "id", cid, sizeof(cid));
+		extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
+		int lim = lim_s[0] ? atoi(lim_s) : 120;
+		handle_thread_snapshot(cfd, cid, lim);
 		return true;
 	}
 

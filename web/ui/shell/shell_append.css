@@ -168,13 +168,8 @@ html[data-agy-tabbar-enabled="0"] #agy-browser-tabstrip {
   pointer-events: auto;
 }
 
-/* Render gating: folder/branch selector only renders on NewRun (new conversation page) */
+/* Render gating: host/folder/branch selector only renders on NewRun (new conversation page) */
 body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-destination="NewRun"] {
-  display: none !important;
-}
-
-/* Hide redundant remote pill in composer workspace bar (SSH: devbox lives in sidebar footer, #1875) */
-#csg-composer-workspace-bar #csg-remote-switcher {
   display: none !important;
 }
 

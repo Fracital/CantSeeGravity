@@ -24,6 +24,13 @@ const DEFAULT_CONFIG = Object.freeze({
   releaseChannel: "stable",
   devMode: false,
   csrfToken: "",
+  maxMemoryBytes: 256 * 1024 * 1024,
+  getMemoryBytes: null,
+  onBeforeMount: null,
+  onMount: null,
+  onBeforeUnmount: null,
+  onUnmount: null,
+  onBudgetExceeded: null,
 });
 
 const CONNECTRPC_PREFIXES = Object.freeze([
@@ -426,10 +433,56 @@ export function createUpstreamChatHost(containerEl, baseOptions = {}) {
   }
 
   let activeSession = null;
+  let destroyed = false;
+  const lifecycleListeners = new Set();
 
-  function unmount() {
+  function invokeHook(fn, detail) {
+    if (typeof fn !== "function") return;
+    try {
+      fn(detail);
+    } catch {
+      // Keep host lifecycle transitions deterministic if a hook throws.
+    }
+  }
+
+  function emitLifecycle(phase, detail) {
+    for (const listener of lifecycleListeners) {
+      invokeHook(listener, { phase, ...detail });
+    }
+  }
+
+  function readMemoryBytes(opts) {
+    if (opts && typeof opts.getMemoryBytes === "function") {
+      try {
+        const reported = Number(opts.getMemoryBytes());
+        return Number.isFinite(reported) && reported >= 0 ? reported : 0;
+      } catch {
+        return 0;
+      }
+    }
+    if (
+      typeof performance !== "undefined" &&
+      performance &&
+      performance.memory &&
+      typeof performance.memory.usedJSHeapSize === "number"
+    ) {
+      return performance.memory.usedJSHeapSize;
+    }
+    return 0;
+  }
+
+  function unmount(reason = "unmount") {
     if (!activeSession) return false;
     const sess = activeSession;
+    const detail = {
+      conversationId: sess.conversationId,
+      reason: String(reason || "unmount"),
+      mountedAtMs: sess.mountedAtMs,
+    };
+
+    invokeHook(sess.options.onBeforeUnmount, detail);
+    emitLifecycle("beforeUnmount", detail);
+
     activeSession = null;
 
     try {
@@ -447,11 +500,38 @@ export function createUpstreamChatHost(containerEl, baseOptions = {}) {
     if (sess.iframe.parentNode) {
       sess.iframe.parentNode.removeChild(sess.iframe);
     }
+
+    invokeHook(sess.options.onUnmount, detail);
+    emitLifecycle("unmount", detail);
     return true;
   }
 
+  function checkBudget() {
+    if (!activeSession) {
+      return { ok: true, evicted: false, memoryBytes: 0, maxMemoryBytes: 0 };
+    }
+    const opts = activeSession.options;
+    const maxBytes = Number(opts.maxMemoryBytes || DEFAULT_CONFIG.maxMemoryBytes);
+    const usedBytes = readMemoryBytes(opts);
+    if (maxBytes > 0 && usedBytes > maxBytes) {
+      const detail = {
+        conversationId: activeSession.conversationId,
+        memoryBytes: usedBytes,
+        maxMemoryBytes: maxBytes,
+      };
+      invokeHook(opts.onBudgetExceeded, detail);
+      emitLifecycle("budgetExceeded", detail);
+      unmount("budget-exceeded");
+      return { ok: false, evicted: true, memoryBytes: usedBytes, maxMemoryBytes: maxBytes };
+    }
+    return { ok: true, evicted: false, memoryBytes: usedBytes, maxMemoryBytes: maxBytes };
+  }
+
   function mount(conversationId, overrideOptions = {}) {
-    unmount();
+    if (destroyed) {
+      throw new Error("Cannot mount on a destroyed upstream chat host");
+    }
+    unmount("remount");
 
     const opts = {
       ...DEFAULT_CONFIG,
@@ -459,6 +539,10 @@ export function createUpstreamChatHost(containerEl, baseOptions = {}) {
       ...overrideOptions,
       conversationId: String(conversationId || ""),
     };
+
+    const mountDetail = { conversationId: opts.conversationId };
+    invokeHook(opts.onBeforeMount, mountDetail);
+    emitLifecycle("beforeMount", mountDetail);
 
     const iframe = document.createElement("iframe");
     iframe.setAttribute("title", "Antigravity");
@@ -495,26 +579,49 @@ export function createUpstreamChatHost(containerEl, baseOptions = {}) {
       options: opts,
     };
 
-    return getState();
+    const state = getState();
+    invokeHook(opts.onMount, state);
+    emitLifecycle("mount", state);
+    return state;
   }
 
   function switchConversation(nextConversationId, overrideOptions = {}) {
     return mount(nextConversationId, overrideOptions);
   }
 
+  function onLifecycle(listener) {
+    if (typeof listener !== "function") return () => {};
+    lifecycleListeners.add(listener);
+    return () => {
+      lifecycleListeners.delete(listener);
+    };
+  }
+
+  function destroy() {
+    if (destroyed) return false;
+    unmount("destroy");
+    destroyed = true;
+    lifecycleListeners.clear();
+    return true;
+  }
+
   function getState() {
     if (!activeSession) {
       return {
         mounted: false,
+        destroyed,
         conversationId: "",
         mountedAtMs: 0,
+        memoryBytes: 0,
         resources: null,
       };
     }
     return {
       mounted: true,
+      destroyed,
       conversationId: activeSession.conversationId,
       mountedAtMs: activeSession.mountedAtMs,
+      memoryBytes: readMemoryBytes(activeSession.options),
       resources: activeSession.shim.getStats(),
     };
   }
@@ -523,6 +630,9 @@ export function createUpstreamChatHost(containerEl, baseOptions = {}) {
     mount,
     switchConversation,
     unmount,
+    checkBudget,
+    onLifecycle,
+    destroy,
     getState,
   });
 }
@@ -544,9 +654,13 @@ function bootFromLocation() {
   const host = createUpstreamChatHost(hostRoot, initialOptions);
   window.CSGUpstreamChatHost = host;
 
-  window.addEventListener("pagehide", () => {
-    host.unmount();
-  });
+  const onTeardown = () => {
+    host.destroy();
+    window.removeEventListener("pagehide", onTeardown);
+    window.removeEventListener("beforeunload", onTeardown);
+  };
+  window.addEventListener("pagehide", onTeardown);
+  window.addEventListener("beforeunload", onTeardown);
 
   const initialConv = params.get("c") || params.get("conversation") || "";
   if (params.get("automount") !== "0") {

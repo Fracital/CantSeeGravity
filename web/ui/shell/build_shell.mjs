@@ -296,6 +296,11 @@ ${tabsHtml}
                           </div>
                         </div>
                         <div id="csg-composer-workspace-bar" data-only-destination="NewRun" class="csg-workspace-bar flex items-center gap-1 px-2 mb-2 pb-1 text-xs leading-5 text-secondary-foreground">
+                          <button id="csg-remote-switcher" type="button" data-testid="remote-host-switcher" data-location-kind="local" data-location-label="This Computer" aria-label="Select remote host" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary py-1 text-base rounded-full gap-1 pl-2 pr-1.5 max-w-[200px] w-fit select-none font-normal text-foreground hover:text-foreground">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm0 0v-480 480Z"/></svg>
+                            <span id="csg-remote-label" class="truncate flex-1 min-w-0">This Computer</span>
+                            ${iconUse("csg-icon-77", 14)}
+                          </button>
                           <button id="csg-workspace-picker" type="button" data-testid="project-selector-trigger" aria-label="Select project" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary text-base gap-1 pl-2 pr-1.5 py-1 rounded-full max-w-[300px] w-fit min-w-0 font-normal text-foreground cursor-pointer">
                             ${iconUse("csg-icon-76", 14)}
                             <span id="csg-workspace-label" class="leading-5 overflow-hidden">cantseegravity</span>
@@ -305,11 +310,6 @@ ${tabsHtml}
                             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M530-140V-290.77q-18.77-68.62-66-101.81T360.85-425.77q-16.39,0-33.15,1.88t-32.77,4.65l73.39,74l-42.15,42.15L180-449.23L326.15-595.38l42.15,42.15l-73.39,74q14.77-2.77 30.54-4.15t32.92-1.38q49.39,0 93.96,18.69T530-407.54V-704.69l-74,74l-42.15-42.77L560-819.61L706.15-673.46L664-631.31l-74-73.39V-140H530Z"></path></svg>
                             <span id="csg-branch-label" data-testid="branch-pill-label" class="select-none truncate min-w-0 max-w-40">main</span>
                             ${iconUse("csg-icon-79", 14)}
-                          </button>
-                          <button id="csg-remote-switcher" type="button" data-testid="remote-host-switcher" aria-label="Select remote host" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm0 0v-480 480Z"/></svg>
-                            <span id="csg-remote-label">This Computer</span>
-                            ${iconUse("csg-icon-77", 14)}
                           </button>
                         </div>
                         <div id="antigravity.agentSidePanelInputBox" class="relative w-full surface-composer">

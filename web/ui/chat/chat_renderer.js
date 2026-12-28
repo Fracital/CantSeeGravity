@@ -490,13 +490,79 @@ export function openAttachmentLightbox(url, filename = "") {
   return overlay;
 }
 
+function resolveAttachmentSrc(rawUrl, rawPath, mime = "", inlineData = "") {
+  const isHttpPage =
+    typeof window !== "undefined" &&
+    window.location &&
+    /^https?:$/i.test(String(window.location.protocol || ""));
+  const apiBase = isHttpPage ? "" : resolveApiBase();
+  const buildApiUrl = (relPath) => `${apiBase}/api/attachments?path=${encodeURIComponent(relPath)}`;
+
+  let path = String(rawPath || "").trim();
+  let url = String(rawUrl || "").trim();
+
+  if (!url && inlineData && /^image\//i.test(String(mime || ""))) {
+    const cleanData = String(inlineData).trim();
+    if (cleanData) {
+      url = cleanData.startsWith("data:") ? cleanData : `data:${mime};base64,${cleanData}`;
+    }
+  }
+
+  const brainRe = /^(?:file:\/\/)?\/home\/[^/\s]+\/\.gemini\/antigravity\/brain\/(.+)$/;
+  const brainMatch = (url || path).match(brainRe);
+  if (brainMatch) {
+    path = `brain/${brainMatch[1]}`;
+    url = buildApiUrl(path);
+  } else if (url) {
+    if (/^file:\/\//i.test(url)) {
+      path = path || url.slice(7);
+      url = buildApiUrl(path);
+    } else if (url.startsWith("/api/attachments")) {
+      /* On http/https pages keep same-origin /api/attachments so SameSite=Strict cookies attach */
+      const qIdx = url.indexOf("?path=");
+      if (qIdx !== -1 && path && !/%2F/i.test(url.slice(qIdx))) {
+        url = buildApiUrl(path);
+      } else {
+        url = `${apiBase}${url}`;
+      }
+    } else if (isHttpPage && /^https?:\/\/[^/]+\/api\/attachments(?:\?|$)/i.test(url)) {
+      /* Rewrite cross-origin env host /api/attachments URLs to same-origin so auth cookies work */
+      const idx = url.indexOf("/api/attachments");
+      url = url.slice(idx);
+    }
+  }
+
+  if (!url && path) {
+    if (/^(?:https?:|data:|blob:)/i.test(path)) {
+      url = path;
+    } else if (path.startsWith("/api/")) {
+      url = `${apiBase}${path}`;
+    } else {
+      url = buildApiUrl(path);
+    }
+  }
+
+  const fallbackUrl = path ? `/api/attachments?path=${encodeURIComponent(path)}` : "";
+  return { url, path, fallbackUrl };
+}
+
+function isSameResolvedUrl(currentSrc, candidateUrl) {
+  if (!currentSrc || !candidateUrl) return false;
+  if (currentSrc === candidateUrl) return true;
+  try {
+    const base = typeof window !== "undefined" && window.location ? window.location.href : "http://localhost/";
+    return new URL(currentSrc, base).href === new URL(candidateUrl, base).href;
+  } catch {
+    return false;
+  }
+}
+
 export function renderAttachmentsStrip(attachments) {
   const list = Array.isArray(attachments) ? attachments : [];
   if (list.length === 0) return null;
   const strip = document.createElement("div");
   strip.setAttribute("data-test" + "id", "user-message-media-scroll");
   strip.className = "csg-attachments-strip flex flex-wrap items-center justify-end";
-  const apiBase = resolveApiBase();
   const makeDocChip = (filename, href) => {
     const chip = document.createElement("a");
     chip.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-secondary text-foreground text-xs no-underline";
@@ -511,30 +577,18 @@ export function renderAttachmentsStrip(attachments) {
   };
   for (const att of list) {
     if (!att) continue;
-    let rawPath = String(att.path || "").trim();
-    const rawUrl = String(att.url || att.dataUrl || att.uri || att.src || "").trim();
-    let url = rawUrl;
-    const brainMatch = (url || rawPath).match(/^(?:file:\/\/)?\/home\/[^/\s]+\/\.gemini\/antigravity\/brain\/(.+)$/);
-    if (brainMatch) {
-      rawPath = `brain/${brainMatch[1]}`;
-      url = `${apiBase}/api/attachments?path=${encodeURIComponent(rawPath)}`;
-    } else if (url && url.startsWith("/api/") && apiBase) {
-      url = `${apiBase}${url}`;
-    } else if (/^file:\/\//i.test(url)) {
-      rawPath = rawPath || url.slice(7);
-      url = `${apiBase}/api/attachments?path=${encodeURIComponent(rawPath)}`;
-    }
-    if (!url && rawPath) {
-      if (/^(?:https?:|data:)/i.test(rawPath)) {
-        url = rawPath;
-      } else if (rawPath.startsWith("/api/")) {
-        url = `${apiBase}${rawPath}`;
-      } else {
-        url = `${apiBase}/api/attachments?path=${encodeURIComponent(rawPath)}`;
-      }
-    }
-    const filename = String(att.filename || att.name || (rawPath ? rawPath.split("/").pop() : "attachment"));
     const mime = String(att.mime || att.mimeType || att.mime_type || "").toLowerCase();
+    const inlineData = String(att.inline_data || att.inlineData || att.data || "");
+    const resolved = resolveAttachmentSrc(
+      att.url || att.dataUrl || att.uri || att.src || "",
+      att.path || "",
+      mime,
+      inlineData
+    );
+    const rawPath = resolved.path;
+    const url = resolved.url;
+    const fallbackUrl = resolved.fallbackUrl;
+    const filename = String(att.filename || att.name || (rawPath ? rawPath.split("/").pop() : "attachment"));
     const isImage = mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif)$/i.test(filename) || /^data:image\//i.test(url);
     if (isImage && url) {
       /* Verbatim main.js:17628 + ref/chat_thread.json 66x66 rounded-xl thumbnail above user bubble */
@@ -545,21 +599,23 @@ export function renderAttachmentsStrip(attachments) {
       btn.setAttribute("aria-label", `Preview ${filename}`);
       const img = document.createElement("img");
       img.className = "csg-att-thumb h-16 w-16 object-cover";
+      img.setAttribute("data-csg-att-managed", "1");
+      img.setAttribute("data-att-label", filename);
+      if (fallbackUrl) img.setAttribute("data-att-fb-src", fallbackUrl);
       img.src = url;
       img.alt = filename;
       img.decoding = "async";
       img.addEventListener("error", () => {
-        if (rawPath && !img.dataset.csgAttRetried) {
+        if (fallbackUrl && !img.dataset.csgAttRetried) {
           img.dataset.csgAttRetried = "1";
-          const encUrl = `/api/attachments?path=${encodeURIComponent(rawPath)}`;
-          if (img.src !== encUrl && !img.src.endsWith(encUrl)) {
-            img.src = encUrl;
+          if (!isSameResolvedUrl(img.src, fallbackUrl)) {
+            img.src = fallbackUrl;
             return;
           }
         }
         /* Replace broken <img> with clean document chip so zero brokenImgs ever remain */
         if (btn.parentElement) {
-          btn.parentElement.replaceChild(makeDocChip(filename, url), btn);
+          btn.parentElement.replaceChild(makeDocChip(filename, fallbackUrl || url), btn);
         } else {
           img.remove();
         }
@@ -567,7 +623,7 @@ export function renderAttachmentsStrip(attachments) {
       btn.appendChild(img);
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        openAttachmentLightbox(url, filename);
+        openAttachmentLightbox(img.currentSrc || img.src || url, filename);
       });
       strip.appendChild(btn);
     } else {
@@ -5999,13 +6055,14 @@ if (typeof window !== "undefined") {
       /* Wave 67 + Wave 69 (HIGH XSS fix + pre-hydration sweep): capture-phase error handler for SSR attachment thumbnails */
       const handleAttachmentImgError = (img) => {
         if (!img || img.tagName !== "IMG") return;
+        if (img.getAttribute("data-csg-att-managed") === "1") return;
         const fbSrc = String(img.getAttribute("data-att-fb-src") || "").trim();
         const apiBase = resolveApiBase();
         const isSafeFb = fbSrc.startsWith("/api/attachments?path=") ||
           Boolean(apiBase && fbSrc.startsWith(`${apiBase}/api/attachments?path=`));
         if (isSafeFb && img.dataset.csgFb !== "1") {
           img.dataset.csgFb = "1";
-          if (img.src !== fbSrc) {
+          if (!isSameResolvedUrl(img.src, fbSrc)) {
             img.src = fbSrc;
             return;
           }

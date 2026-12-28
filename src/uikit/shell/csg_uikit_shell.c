@@ -369,22 +369,22 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		77u, CSG_SHELL_NODE_ROOT, "button", "csg-workspace-picker",
 		"", "",
-		663.5f, 825.0f, 144.16f, 28.0f, 0, 0
+		812.13f, 825.0f, 144.16f, 28.0f, 0, 0
 	},
 	{
 		78u, CSG_SHELL_NODE_ROOT, "span", "csg-workspace-label",
 		"", "",
-		691.5f, 829.91f, 88.16f, 18.19f, 0, 0
+		840.13f, 829.91f, 88.16f, 18.19f, 0, 0
 	},
 	{
 		79u, CSG_SHELL_NODE_ROOT, "button", "csg-branch-picker",
 		"", "",
-		811.66f, 825.0f, 85.41f, 28.0f, 0, 0
+		960.28f, 825.0f, 85.41f, 28.0f, 0, 0
 	},
 	{
 		80u, CSG_SHELL_NODE_ROOT, "span", "csg-branch-label",
 		"", "",
-		839.66f, 829.91f, 29.41f, 18.19f, 0, 0
+		988.28f, 829.91f, 29.41f, 18.19f, 0, 0
 	},
 	{
 		81u, CSG_SHELL_NODE_ROOT, "canvas", "csg-snow-canvas",
@@ -614,22 +614,22 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		130u, CSG_SHELL_NODE_COMPOSER_DOCK, "button", "project-selector-trigger",
 		"inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer", "cantseegravity",
-		663.5f, 825.0f, 144.16f, 28.0f, 0, 0
+		812.13f, 825.0f, 144.16f, 28.0f, 0, 0
 	},
 	{
 		131u, CSG_SHELL_NODE_COMPOSER_DOCK, "button", "csg-remote-switcher",
 		"inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer", "This Computer",
-		0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+		663.5f, 825.0f, 144.63f, 28.0f, 0, 0
 	},
 	{
 		132u, 131u, "button", "remote-host-switcher",
 		"inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer", "This Computer",
-		0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+		663.5f, 825.0f, 144.63f, 28.0f, 0, 0
 	},
 	{
 		133u, 131u, "span", "csg-remote-label",
 		"", "This Computer",
-		0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+		691.5f, 829.91f, 88.63f, 18.19f, 0, 0
 	},
 	{
 		134u, CSG_SHELL_NODE_BTN_NEW_CONV, "kbd", "new-conversation-shortcut",
@@ -684,12 +684,12 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		144u, CSG_SHELL_NODE_COMPOSER_DOCK, "button", "branch-pill-trigger",
 		"", "main",
-		811.66f, 825.0f, 85.41f, 28.0f, 0, 0
+		960.28f, 825.0f, 85.41f, 28.0f, 0, 0
 	},
 	{
 		145u, 144u, "span", "branch-pill-label",
 		"", "main",
-		839.66f, 829.91f, 29.41f, 18.19f, 0, 0
+		988.28f, 829.91f, 29.41f, 18.19f, 0, 0
 	},
 	{
 		146u, 143u, "button", "add-context-button",

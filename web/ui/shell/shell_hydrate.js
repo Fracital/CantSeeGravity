@@ -91,6 +91,228 @@ function installShellToastRenderer() {
 }
 installShellToastRenderer();
 
+/* Capture-phase pre-hydration interaction queue so early clicks on .agy-tab / .agy-sidebar-row
+ * and early '@' mention input are queued and replayed once listeners attach (#8058). */
+const preHydrationQueue = (() => {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return { flush() {}, markReady() {} };
+  }
+  if (window.__csgPreHydrationQueue) return window.__csgPreHydrationQueue;
+
+  const MAX_QUEUED_CLICKS = 8;
+  const queuedTabs = [];
+  const queuedSidebar = [];
+  let pendingMentionQuery = null;
+  let mentionWaitTimer = null;
+  let mentionWaitStartedAt = 0;
+  let tabsReady = false;
+  let sidebarReady = false;
+  let mentionReady = false;
+  let clickListenerActive = true;
+  let inputListenerActive = true;
+
+  const isTabstripBound = () => {
+    const strip =
+      document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs") ||
+      document.getElementById("agy-tabstrip-tabs");
+    return Boolean(strip && strip.dataset && strip.dataset.csgDelegatedTabs === "1");
+  };
+
+  const isSidebarListBound = (listEl) => {
+    if (!listEl || !listEl.dataset) return false;
+    return listEl.dataset.csgDelegatedConv === "1" || listEl.dataset.csgDelegatedProj === "1";
+  };
+
+  const maybeDetachClickListener = () => {
+    if (clickListenerActive && tabsReady && sidebarReady) {
+      document.removeEventListener("click", onEarlyClick, true);
+      clickListenerActive = false;
+    }
+  };
+
+  const maybeDetachInputListener = () => {
+    if (inputListenerActive && mentionReady) {
+      document.removeEventListener("input", onEarlyMentionInput, true);
+      inputListenerActive = false;
+    }
+  };
+
+  const onEarlyClick = (ev) => {
+    if (!ev || !ev.isTrusted || ev.defaultPrevented) return;
+    const target = ev.target;
+    if (!target || typeof target.closest !== "function") return;
+
+    if (!tabsReady) {
+      const tabEl = target.closest(".agy-tab");
+      if (tabEl) {
+        if (isTabstripBound()) {
+          tabsReady = true;
+          maybeDetachClickListener();
+        } else {
+          ev.preventDefault();
+          const cid = String(
+            tabEl.getAttribute("data-conversation-id") ||
+              tabEl.getAttribute("data-conv-id") ||
+              tabEl.getAttribute("data-tab-id") ||
+              ""
+          ).trim();
+          const isClose = Boolean(target.closest(".agy-tab-close"));
+          if (queuedTabs.length >= MAX_QUEUED_CLICKS) queuedTabs.shift();
+          queuedTabs.push({ cid, isClose, target: isClose ? target.closest(".agy-tab-close") : tabEl });
+          return;
+        }
+      }
+    }
+
+    if (!sidebarReady) {
+      const row = target.closest(
+        '.agy-sidebar-row, [data-testid="conversation-row-sidebar"], [data-testid="project-row-sidebar"], [data-csg-proj-conv-id]'
+      );
+      if (row) {
+        const listEl = row.closest("#csg-conversations-list, #csg-projects-list");
+        if (listEl) {
+          if (isSidebarListBound(listEl)) {
+            sidebarReady = true;
+            maybeDetachClickListener();
+          } else {
+            ev.preventDefault();
+            const cid = String(
+              row.getAttribute("data-conversation-id") ||
+                row.getAttribute("data-conv-id") ||
+                row.getAttribute("data-row-id") ||
+                row.getAttribute("data-cascade-id") ||
+                row.getAttribute("data-csg-proj-conv-id") ||
+                ""
+            ).trim();
+            const projName = String(
+              row.getAttribute("data-project-name") || row.getAttribute("data-project") || ""
+            ).trim();
+            if (queuedSidebar.length >= MAX_QUEUED_CLICKS) queuedSidebar.shift();
+            queuedSidebar.push({ listId: listEl.id || "", cid, projName, target: row });
+          }
+        }
+      }
+    }
+  };
+
+  const replayPendingMention = () => {
+    if (pendingMentionQuery === null) return true;
+    const pal = window.csgComposerPalette;
+    if (!pal || typeof pal.openMentions !== "function") return false;
+    const promptEl = document.getElementById("csg-shell-prompt");
+    const text = promptEl ? String(promptEl.textContent || "") : "";
+    const m = text.match(/(?:^|\s)@([^\s@]*)$/);
+    const query = m ? m[1] : pendingMentionQuery;
+    pendingMentionQuery = null;
+    mentionReady = true;
+    maybeDetachInputListener();
+    if (m && !(typeof pal.isMenuOpen === "function" && pal.isMenuOpen())) {
+      try {
+        pal.openMentions(query || "");
+      } catch (_) {}
+    }
+    return true;
+  };
+
+  const scheduleMentionReplay = () => {
+    if (replayPendingMention()) return;
+    if (mentionWaitTimer !== null) return;
+    mentionWaitStartedAt = Date.now();
+    const tick = () => {
+      mentionWaitTimer = null;
+      if (replayPendingMention()) return;
+      if (Date.now() - mentionWaitStartedAt >= 3000) {
+        pendingMentionQuery = null;
+        return;
+      }
+      mentionWaitTimer = window.setTimeout(tick, 40);
+    };
+    mentionWaitTimer = window.setTimeout(tick, 40);
+  };
+
+  const onEarlyMentionInput = (ev) => {
+    const target = ev && ev.target;
+    if (!target || typeof target.closest !== "function") return;
+    const promptEl = target.id === "csg-shell-prompt" ? target : target.closest("#csg-shell-prompt");
+    if (!promptEl) return;
+    if (window.csgComposerPalette && typeof window.csgComposerPalette.openMentions === "function") {
+      mentionReady = true;
+      maybeDetachInputListener();
+      return;
+    }
+    const text = String(promptEl.textContent || "");
+    const m = text.match(/(?:^|\s)@([^\s@]*)$/);
+    if (!m) {
+      pendingMentionQuery = null;
+      return;
+    }
+    pendingMentionQuery = m[1] || "";
+    import("/ui/composer/composer.js").catch(() => {});
+    scheduleMentionReplay();
+  };
+
+  document.addEventListener("click", onEarlyClick, true);
+  document.addEventListener("input", onEarlyMentionInput, true);
+
+  const api = {
+    flush(bucket) {
+      if (bucket === "tabs") {
+        tabsReady = true;
+        maybeDetachClickListener();
+        const items = queuedTabs.splice(0, queuedTabs.length);
+        for (const item of items) {
+          let el = item.target && item.target.isConnected ? item.target : null;
+          if (!el && item.cid) {
+            const tab = document.querySelector(
+              `#agy-browser-tabstrip .agy-tab[data-conversation-id="${CSS.escape(item.cid)}"]`
+            );
+            el = item.isClose ? tab?.querySelector(".agy-tab-close") || null : tab;
+          }
+          if (el && typeof el.click === "function") {
+            el.click();
+          }
+        }
+      } else if (bucket === "sidebar") {
+        sidebarReady = true;
+        maybeDetachClickListener();
+        const items = queuedSidebar.splice(0, queuedSidebar.length);
+        for (const item of items) {
+          let el = item.target && item.target.isConnected ? item.target : null;
+          if (!el && item.cid) {
+            el = document.querySelector(
+              `#${CSS.escape(item.listId || "csg-conversations-list")} [data-conversation-id="${CSS.escape(item.cid)}"], ` +
+                `#${CSS.escape(item.listId || "csg-projects-list")} [data-csg-proj-conv-id="${CSS.escape(item.cid)}"]`
+            );
+          } else if (!el && item.projName) {
+            el = document.querySelector(
+              `#csg-projects-list [data-project-name="${CSS.escape(item.projName)}"]`
+            );
+          }
+          if (el && typeof el.click === "function") {
+            el.click();
+          }
+        }
+      } else if (bucket === "mention") {
+        if (pendingMentionQuery !== null) {
+          scheduleMentionReplay();
+        } else if (window.csgComposerPalette && typeof window.csgComposerPalette.openMentions === "function") {
+          mentionReady = true;
+          maybeDetachInputListener();
+        }
+      }
+    },
+    pendingCounts() {
+      return {
+        tabs: queuedTabs.length,
+        sidebar: queuedSidebar.length,
+        mention: pendingMentionQuery !== null ? 1 : 0,
+      };
+    },
+  };
+  window.__csgPreHydrationQueue = api;
+  return api;
+})();
+
 function isElementVisibleInLayout(el) {
   if (!el || el.nodeType !== 1) return false;
   if (el.hidden || el.closest("[hidden]")) return false;
@@ -2133,6 +2355,7 @@ function setupShellDropdownsAndProjects() {
     }
   };
   setupDelegatedSidebarLists();
+  preHydrationQueue.flush("sidebar");
 
   const renderProjects = () => {
     const listEl = document.getElementById("csg-projects-list");
@@ -7663,6 +7886,7 @@ function setupShellDropdownsAndProjects() {
     });
   };
   setupDelegatedTabstrip();
+  preHydrationQueue.flush("tabs");
 
   const bindTabInteractions = () => {
     setupDelegatedTabstrip();
@@ -10861,6 +11085,7 @@ function setupShellDropdownsAndProjects() {
       }
     });
   }
+  preHydrationQueue.flush("mention");
 }
 
 function setupWorkbenchZoom() {
