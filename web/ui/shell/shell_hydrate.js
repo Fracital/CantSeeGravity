@@ -5371,7 +5371,8 @@ function setupShellDropdownsAndProjects() {
       ) || 0
     );
     const effectiveSummary = rawSummary || activeStatusSummary || (timersCount > 0 ? "Waiting for timer" : "");
-    if (activeCoordRunning || thread.dataset?.csgRunning === "1") {
+    const hasWaitingItems = effSub > 0 || bgTasks > 0 || timersCount > 0 || activeGoals > 0 || waitingSub > 0;
+    if ((activeCoordRunning || thread.dataset?.csgRunning === "1") && !hasWaitingItems && !effectiveSummary) {
       removeAllIdleStatusNodes(thread);
       return;
     }

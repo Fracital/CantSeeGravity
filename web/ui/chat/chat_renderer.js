@@ -4608,7 +4608,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     : (Array.isArray(turn.changed_files) && turn.changed_files.length > 0
       ? { file_count: turn.changed_files.length, files: turn.changed_files }
       : null);
-  if (turnDiffPayload && !isConversationCurrentlyRunning(null, opts)) {
+  if (turnDiffPayload) {
     const cfCard = renderChangedFilesCard(turnDiffPayload, { conversationId: opts.conversationId || "" });
     if (cfCard) {
       turnCards.appendChild(cfCard);
@@ -5691,11 +5691,6 @@ export async function mountChangedFilesCard(containerEl, conversationIdOrOvervie
     : String(conversationIdOrOverview || "");
   const gen = ++changedFilesMountGen;
   const scopeRoot = containerEl.parentElement || containerEl;
-  if (isConversationCurrentlyRunning(containerEl, opts) || (isOverviewObj && (conversationIdOrOverview.is_running === true || String(conversationIdOrOverview.status || "").toLowerCase() === "running"))) {
-    removeAllChangedFilesCards(scopeRoot);
-    removeAllChangedFilesCards(containerEl);
-    return { card: null, diff: null, suppressed: true };
-  }
   const activeCidBefore = (typeof containerEl.getAttribute === "function" && containerEl.getAttribute("data-cascade-id")) ||
     (scopeRoot && typeof scopeRoot.getAttribute === "function" && scopeRoot.getAttribute("data-cascade-id")) ||
     "";
@@ -5716,11 +5711,6 @@ export async function mountChangedFilesCard(containerEl, conversationIdOrOvervie
     diff = await fetchConversationDiff(conversationId, opts);
   }
   if (gen !== changedFilesMountGen) return { card: null, diff, stale: true };
-  if (isConversationCurrentlyRunning(containerEl, opts)) {
-    removeAllChangedFilesCards(scopeRoot);
-    removeAllChangedFilesCards(containerEl);
-    return { card: null, diff, suppressed: true };
-  }
 
   const activeCid = (typeof containerEl.getAttribute === "function" && containerEl.getAttribute("data-cascade-id")) ||
     (scopeRoot && typeof scopeRoot.getAttribute === "function" && scopeRoot.getAttribute("data-cascade-id")) ||
@@ -5857,6 +5847,9 @@ export function formatIdleStatusSummary(info = {}) {
   }
 
   const parts = [];
+  if (timersRunning > 0) {
+    parts.push(timersRunning === 1 ? "Waiting for timer" : `Waiting for ${timersRunning} timers`);
+  }
   const totalRun = subRunning + tasksRunning;
   if (totalRun > 0) {
     const noun = subRunning > 0 && tasksRunning > 0
@@ -5867,9 +5860,6 @@ export function formatIdleStatusSummary(info = {}) {
     parts.push(`${totalRun} ${noun} running`);
   } else if (subWaiting > 0) {
     parts.push(`Waiting on ${subWaiting} ${subWaiting === 1 ? "subagent" : "subagents"}`);
-  }
-  if (timersRunning > 0) {
-    parts.push(timersRunning === 1 ? "Waiting for timer" : `Waiting for ${timersRunning} timers`);
   }
   if (activeGoals > 0) {
     parts.push(`${activeGoals} ${activeGoals === 1 ? "active goal" : "active goals"}`);
