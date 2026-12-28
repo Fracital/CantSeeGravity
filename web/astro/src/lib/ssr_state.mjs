@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderWaitingStatusHtml, renderArtifactCardHtml } from "../components/chat_status_card.mjs";
+import { renderActiveChatHtmlBridge, encodeChatSsrBinary } from "./ssr_chat_bridge.mjs";
 import {
   encodeTabstripHeaderState,
   renderPinnedTabsHtml as renderComponentPinnedTabsHtml,
@@ -1678,6 +1679,10 @@ function buildSsrActionBarHtml(rawTimestamp, suppressInProgress = false) {
 }
 
 export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConvId = "") {
+  return renderActiveChatHtmlBridge(activeChat, convTitleMap, activeConvId);
+}
+
+function _legacyRenderActiveChatHtmlUnused(activeChat, convTitleMap = null, activeConvId = "") {
   if (!activeChat || !Array.isArray(activeChat.turns) || activeChat.turns.length === 0) return "";
   const turns = activeChat.turns;
   const out = [];
@@ -2223,9 +2228,14 @@ export function injectSsrIntoShellHtml(state) {
 
   const tabstripBinB64 = Buffer.from(tabstripHeaderBuf).toString("base64");
   const sidebarBinB64 = Buffer.from(sidebarBinBuf).toString("base64");
+  const chatBinBundle = safeState.authenticated
+    ? encodeChatSsrBinary(safeState.active_chat || null, safeState.active_chat || null, null)
+    : encodeChatSsrBinary(null, null, null);
+  const chatBinB64 = Buffer.from(chatBinBundle.bundleBuffer).toString("base64");
   const binTags =
     `<script id="__CSG_SSR_TABSTRIP_BIN__" type="application/octet-stream" data-encoding="base64" data-magic="CSGT">${tabstripBinB64}</script>\n` +
-    `<script id="__CSG_SSR_SIDEBAR_BIN__" type="application/octet-stream" data-encoding="base64" data-magic="CSGS">${sidebarBinB64}</script>\n`;
+    `<script id="__CSG_SSR_SIDEBAR_BIN__" type="application/octet-stream" data-encoding="base64" data-magic="CSGS">${sidebarBinB64}</script>\n` +
+    `<script id="__CSG_SSR_CHAT_BIN__" type="application/octet-stream" data-encoding="base64" data-magic="CSGB">${chatBinB64}</script>\n`;
 
   const safeJson = JSON.stringify(safeState)
     .replace(/</g, "\\u003c")

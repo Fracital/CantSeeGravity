@@ -6255,14 +6255,22 @@ if (typeof window !== "undefined") {
 
   if (!window.__csgChatIdleStatusListenersBound) {
     window.__csgChatIdleStatusListenersBound = true;
-    const idleState = { statusSummary: "", subagentsRunning: 0, backgroundTasksRunning: 0, activeGoals: 0, blockedSubagents: 0 };
+    const idleState = { statusSummary: "", subagentsRunning: 0, backgroundTasksRunning: 0, runningTimersCount: 0, activeGoals: 0, blockedSubagents: 0 };
     const syncIdleLine = () => {
       updateTurnIdleStatus(null, idleState);
     };
     const applyOverviewPayload = (d) => {
       if (!d || typeof d !== "object") return;
-      if (typeof d.status_summary === "string") idleState.statusSummary = d.status_summary;
-      else if (typeof d.statusSummary === "string") idleState.statusSummary = d.statusSummary;
+      const nextSummary = typeof d.status_summary === "string"
+        ? d.status_summary.trim()
+        : (typeof d.statusSummary === "string" ? d.statusSummary.trim() : "");
+      if (nextSummary) idleState.statusSummary = nextSummary;
+      if (d.running_timers_count != null || d.runningTimersCount != null || d.timers_running != null) {
+        idleState.runningTimersCount = Math.max(
+          0,
+          Number(d.running_timers_count ?? d.runningTimersCount ?? d.timers_running ?? 0) || 0
+        );
+      }
       if (d.running_subagents_count != null || d.subagents_running != null || (d.subagents && d.subagents.running != null)) {
         idleState.subagentsRunning = Math.max(
           0,

@@ -77,6 +77,7 @@ async function main() {
         "--headless=new",
         "--no-sandbox",
         "--disable-gpu",
+        "--disable-webgl",
         "--disable-dev-shm-usage",
         `--user-data-dir=${profileDir}`,
         `--remote-debugging-port=${port}`,
@@ -177,6 +178,7 @@ async function main() {
       }));
     })()`)) || [];
 
+    console.error(`[start] pinnedCount=${pinned.length} first=${pinned[0]?.title || ""} tabs=${pinned.slice(0,14).map(t=>t.title).join(",")}`);
     if (pinned.length === 0) {
       failures.push("pinned_tabstrip_empty");
     } else if (!/lil\s*xan/i.test(pinned[0].title)) {
@@ -210,6 +212,7 @@ async function main() {
         const artifactCards = thread
           ? thread.querySelectorAll("[data-artifact-card], [data-artifact-path], [data-testid='artifact-card']").length
           : 0;
+        const statusText = (document.querySelector('[data-csg-idle-status="1"], [data-testid="working-status"]')?.textContent || "").trim().slice(0, 60);
         return {
           vp: [window.innerWidth, window.innerHeight],
           compBottom: comp ? Math.round(comp.bottom) : null,
@@ -217,7 +220,8 @@ async function main() {
           maxConsecutiveWorked: maxRun,
           brokenImgs,
           artifactCards,
-          hasWaitingTimer: /Waiting for timer/i.test(bodyText),
+          statusText,
+          hasWaitingTimer: /Waiting for(?:\s+\d+)?\s+timers?/i.test(bodyText),
           hasProjectTracker: /Project Tracker/i.test(threadText),
           hasLiteralSticker: /!\\[Sticker\\s+\\d+\\]/i.test(threadText),
           inlineCodeCount: thread ? thread.querySelectorAll("code:not(pre > code)").length : 0,
@@ -226,7 +230,7 @@ async function main() {
 
       const entry = { ...tab, latencyMs, ...probe };
       results.push(entry);
-      console.error(`[tab ${tab.idx}] ${tab.title} (${latencyMs}ms) kids=${probe.childCount} maxW=${probe.maxConsecutiveWorked} timer=${probe.hasWaitingTimer} tracker=${probe.hasProjectTracker} brokenImg=${probe.brokenImgs} compB=${probe.compBottom}/${probe.vp?.[1]}`);
+      console.error(`[tab ${tab.idx}] ${tab.title} (${latencyMs}ms) kids=${probe.childCount} maxW=${probe.maxConsecutiveWorked} timer=${probe.hasWaitingTimer} status=${JSON.stringify(probe.statusText)} tracker=${probe.hasProjectTracker} brokenImg=${probe.brokenImgs} compB=${probe.compBottom}/${probe.vp?.[1]}`);
 
       if (probe.compBottom !== null && probe.compBottom > probe.vp[1] + 2) {
         failures.push(`${tab.title}:composer_clipped:${probe.compBottom}>${probe.vp[1]}`);
@@ -277,6 +281,9 @@ async function main() {
     if (failures.length > 0 || consoleErrors.length > 0 || pageErrors.length > 0) {
       process.exitCode = 1;
     }
+  } catch (err) {
+    console.error("[verify_all_pinned_chats] ERROR:", err);
+    process.exitCode = 1;
   } finally {
     if (proc && proc.pid) {
       try {
@@ -286,7 +293,6 @@ async function main() {
     try {
       fs.rmSync(profileDir, { recursive: true, force: true });
     } catch {}
-    process.exit(process.exitCode || 0);
   }
 }
 
