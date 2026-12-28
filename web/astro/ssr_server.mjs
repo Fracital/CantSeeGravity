@@ -693,11 +693,15 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
       const list = Array.isArray(raw?.antigravity) ? raw.antigravity : [];
       const accounts = list.map((a, idx) => {
         const email = String(a?.email || ("account-" + idx));
+        const gBuckets = [];
+        if (typeof a?.g_5h === "number") gBuckets.push({ bucketId: "gemini-5h", window: "5h", remainingFraction: Math.max(0, Math.min(1, a.g_5h / 100)), resetLabel: String(a.g_5h_reset || "") });
+        if (typeof a?.g_wk === "number") gBuckets.push({ bucketId: "gemini-weekly", window: "weekly", remainingFraction: Math.max(0, Math.min(1, a.g_wk / 100)), resetLabel: String(a.g_wk_reset || "") });
+        const cBuckets = [];
+        if (typeof a?.c_5h === "number") cBuckets.push({ bucketId: "claude-5h", window: "5h", remainingFraction: Math.max(0, Math.min(1, a.c_5h / 100)), resetLabel: String(a.c_5h_reset || "") });
+        if (typeof a?.c_wk === "number") cBuckets.push({ bucketId: "claude-weekly", window: "weekly", remainingFraction: Math.max(0, Math.min(1, a.c_wk / 100)), resetLabel: String(a.c_wk_reset || "") });
         const groups = [];
-        if (typeof a?.g_5h === "number") groups.push({ displayName: "Gemini 5h", remainingFraction: Math.max(0, Math.min(1, a.g_5h / 100)), resetLabel: String(a.g_5h_reset || "") });
-        if (typeof a?.g_wk === "number") groups.push({ displayName: "Gemini Weekly", remainingFraction: Math.max(0, Math.min(1, a.g_wk / 100)), resetLabel: String(a.g_wk_reset || "") });
-        if (typeof a?.c_5h === "number") groups.push({ displayName: "Claude 5h", remainingFraction: Math.max(0, Math.min(1, a.c_5h / 100)), resetLabel: String(a.c_5h_reset || "") });
-        if (typeof a?.c_wk === "number") groups.push({ displayName: "Claude Weekly", remainingFraction: Math.max(0, Math.min(1, a.c_wk / 100)), resetLabel: String(a.c_wk_reset || "") });
+        if (gBuckets.length > 0) groups.push({ displayName: "Gemini", buckets: gBuckets });
+        if (cBuckets.length > 0) groups.push({ displayName: "Claude", buckets: cBuckets });
         return {
           name: email,
           email,
