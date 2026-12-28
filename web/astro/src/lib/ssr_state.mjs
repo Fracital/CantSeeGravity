@@ -1731,15 +1731,30 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConv
       const nextTurn = i + 1 < turns.length ? turns[i + 1] : null;
       const label = formatSsrWorkedLabel(group, nextTurn);
       const toolRows = [];
+      const groupArtifacts = [];
+      const seenArtPaths = new Set();
       for (const gt of group) {
         const calls = Array.isArray(gt.tool_calls) ? gt.tool_calls : [];
         for (const tc of calls) {
           const rowHtml = formatSsrToolActionRowHtml(tc);
           if (rowHtml) toolRows.push(rowHtml);
         }
+        if (Array.isArray(gt.artifacts)) {
+          for (const art of gt.artifacts) {
+            if (!art || typeof art !== "object") continue;
+            const key = String(art.path || art.title || "");
+            if (key && seenArtPaths.has(key)) continue;
+            if (key) seenArtPaths.add(key);
+            const cardHtml = renderArtifactCardHtml(art);
+            if (cardHtml) groupArtifacts.push(cardHtml);
+          }
+        }
       }
       const groupMaxSeq = group.reduce((m, g) => Math.max(m, Number(g?.seq ?? g?.step_index ?? 0)), 0);
       out.push(renderSsrCollapsibleRow(label, toolRows.join(""), t.step_index, ' data-csg-worked-only="1"', groupMaxSeq));
+      if (groupArtifacts.length > 0) {
+        out.push(`<div data-testid="turn-cards-container" class="flex flex-col py-1 gap-1.5 [&:not(:empty)]:pb-2">${groupArtifacts.join("")}</div>`);
+      }
       continue;
     }
 
