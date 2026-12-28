@@ -3928,7 +3928,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       <aside id="csg-settings-sidebar" class="csg-settings-sidebar-col settings-sidebar" data-role="settings-sidebar">
         <div class="csg-settings-sidebar-scroll flex-1 min-h-0 overflow-y-auto">
           <div class="sticky top-0" style="padding:12px 8px 4px 8px;background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar, #0a0a0c)) 68%, transparent);z-index:6;box-sizing:border-box;">
-            <div class="agy-field relative flex items-center rounded-lg bg-sidebar-muted border border-border" style="height:32px;border-radius:8px;background-color:rgba(255,255,255,0.043);border:1px solid rgba(255,255,255,0.14);box-sizing:border-box;">
+            <div class="agy-field relative flex items-center rounded-lg bg-sidebar-muted border border-border" style="height:32px;background-color:rgba(255,255,255,0.043);border:1px solid rgba(255,255,255,0.14);box-sizing:border-box;">
               ${svgIcon("search", 16, "absolute left-2 text-muted-foreground pointer-events-none")}
               <input type="text" id="csg-settings-search" data-csg-action="settings.search" role="combobox" aria-label="Search settings" aria-expanded="${hasSearchQuery ? "true" : "false"}" aria-controls="csg-settings-search-results" data-role="settings-search-input"
                 placeholder="Search settings" value="${escHtml(state.searchQuery)}"
