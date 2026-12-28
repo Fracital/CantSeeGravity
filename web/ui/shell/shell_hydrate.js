@@ -6529,11 +6529,19 @@ function setupShellDropdownsAndProjects() {
           else break;
         }
       }
-      /* Wave 179: strip orphaned SSR turn wrappers sitting outside .csg-live-chat-thread */
+      /* Wave 179/180: strip orphaned SSR turn wrappers (including [data-testid="chat-thread-turns"]) outside .csg-live-chat-thread */
       if (!isSameSsrChat) {
-        for (const orphan of Array.from(chatSlotPre.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"]'))) {
+        for (const ssrWrap of Array.from(chatSlotPre.querySelectorAll('[data-testid="chat-thread-turns"]'))) {
+          if (!ssrWrap.closest(".csg-live-chat-thread")) {
+            ssrWrap.remove();
+          }
+        }
+        for (const orphan of Array.from(chatSlotPre.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"], [data-testid="turn-cards-container"]'))) {
           if (!orphan.closest(".csg-live-chat-thread")) {
-            const wrap = orphan.closest("div.flex.flex-col.gap-0\\.5.w-full.scroll-mt-4") || orphan;
+            const wrap =
+              orphan.closest("div.relative.w-full.mx-auto.py-6") ||
+              orphan.closest("div.flex.flex-col.gap-0\\.5.w-full.scroll-mt-4") ||
+              orphan;
             wrap.remove();
           }
         }
@@ -6676,6 +6684,23 @@ function setupShellDropdownsAndProjects() {
       thread.removeAttribute("data-csg-ssr-hydrated");
       thread.removeAttribute("data-cascade-id");
     }
+    const stripOrphanSsrTurns = (slot) => {
+      if (!slot) return;
+      for (const ssrWrap of Array.from(slot.querySelectorAll('[data-testid="chat-thread-turns"]'))) {
+        if (!ssrWrap.closest(".csg-live-chat-thread")) {
+          ssrWrap.remove();
+        }
+      }
+      for (const orphan of Array.from(slot.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"], [data-testid="turn-cards-container"]'))) {
+        if (!orphan.closest(".csg-live-chat-thread")) {
+          const wrap =
+            orphan.closest("div.relative.w-full.mx-auto.py-6") ||
+            orphan.closest("div.flex.flex-col.gap-0\\.5.w-full.scroll-mt-4") ||
+            orphan;
+          wrap.remove();
+        }
+      }
+    };
     thread.setAttribute("data-conversation-id", cid);
     if (ssrSameConv) {
       let maxSeqFromSsrTurns = 0;
@@ -6704,6 +6729,7 @@ function setupShellDropdownsAndProjects() {
     if (domHit && domHit.frag && domHit.frag.childNodes.length > 0) {
       tabDomCache.delete(cid);
       thread.replaceChildren(domHit.frag);
+      if (!ssrSameConv) stripOrphanSsrTurns(chatSlot);
       activeOldestSeq = domHit.oldestSeq || 0;
       activeLastSeq = domHit.lastSeq || 0;
       initialHasMore = Boolean(domHit.hasMore);
@@ -6749,6 +6775,7 @@ function setupShellDropdownsAndProjects() {
           appendStructuredTurn(frag, payload, turnIdx++, true);
         }
         thread.replaceChildren(frag);
+        if (!ssrSameConv) stripOrphanSsrTurns(chatSlot);
         if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
           window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread, {
             isRunning: Boolean(activeCoordRunning || thread.dataset?.csgRunning === "1"),
@@ -6853,6 +6880,7 @@ function setupShellDropdownsAndProjects() {
           removeChangedFilesCardsFromThread(thread);
         }
         thread.replaceChildren(frag);
+        if (!ssrSameConv) stripOrphanSsrTurns(chatSlot);
         if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
           window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread, { isRunning: Boolean(snapIsRunning || activeCoordRunning) });
         }
@@ -6970,6 +6998,7 @@ function setupShellDropdownsAndProjects() {
                 } else {
                   collectedTurns.push(payload);
                   appendStructuredTurn(thread, payload, turnIdx++);
+                  if (!ssrSameConv) stripOrphanSsrTurns(chatSlot);
                 }
                 if (hasStatusFields(payload)) pendingStatusPayload = mergeStatusPayload(pendingStatusPayload, payload);
               } else if (evName === "meta" && payload) {
@@ -7010,6 +7039,7 @@ function setupShellDropdownsAndProjects() {
               for (const t of streamedTurns) collectedTurns.push(t);
               turnIdx = streamedTurns.length;
               thread.replaceChildren(initialFrag);
+              if (!ssrSameConv) stripOrphanSsrTurns(chatSlot);
               const pendingSt = String(pendingStatusPayload?.status || "").toLowerCase();
               const streamIsRunning = Boolean(
                 activeCoordRunning ||
