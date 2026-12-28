@@ -208,6 +208,11 @@ export function openMenuForTrigger(menuId, triggerEl, side, align) {
     return null;
   }
   closeActiveMenu();
+  const acctMenu = document.getElementById("agy-account-menu");
+  if (acctMenu) acctMenu.remove();
+  const acctBtn = document.getElementById("sidebar-account-footer-button");
+  if (acctBtn) acctBtn.setAttribute("aria-expanded", "false");
+  for (const pop of document.querySelectorAll(".csg-popover-menu")) pop.remove();
   const def = ALL_MENUS.find((m) => m.id === menuId);
   if (!def) return null;
 

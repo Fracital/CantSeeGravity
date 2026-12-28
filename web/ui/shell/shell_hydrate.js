@@ -2026,6 +2026,11 @@ function setupShellDropdownsAndProjects() {
     if (activePopover && activePopover.parentNode) {
       activePopover.parentNode.removeChild(activePopover);
     }
+    const acctMenu = document.getElementById("agy-account-menu");
+    if (acctMenu) acctMenu.remove();
+    const acctBtn = document.getElementById("sidebar-account-footer-button");
+    if (acctBtn) acctBtn.setAttribute("aria-expanded", "false");
+    try { window.CSGMenus?.closeAll?.(); } catch {}
     const moreMenu = document.getElementById("titlebar-more-menu");
     if (moreMenu && moreMenu.parentNode) {
       moreMenu.parentNode.removeChild(moreMenu);
@@ -4494,9 +4499,6 @@ function setupShellDropdownsAndProjects() {
     if (!thread) return;
     normalizeStickerImgUrls(thread);
     const isRunning = Boolean(activeCoordRunning || thread.dataset?.csgRunning === "1");
-    if (isRunning) {
-      removeChangedFilesCardsFromThread(thread);
-    }
     if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
       window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread, { isRunning });
     } else {
@@ -6025,16 +6027,13 @@ function setupShellDropdownsAndProjects() {
             String(data?.status || "").toLowerCase() === "streaming" ||
             Boolean(document.querySelector('[data-csg-live-status="1"]')) ||
             Boolean(document.querySelector('#csg-shell-send[data-running="true"], #csg-shell-send.is-running, [data-testid="send-button"][data-running="true"], [data-testid="send-button"].is-running, [data-testid="send-button"][aria-label="Stop"]'));
-          if (isRunningNow) {
-            removeChangedFilesCardsFromThread(thread);
-            removeAllIdleStatusNodes(thread);
-          } else {
-            if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mountChangedFilesCard === "function") {
-              const changedCount = Math.max(0, Number(data?.changed_files_count ?? data?.review?.files_changed ?? 0) || 0);
-              if (changedCount > 0) {
-                window.CSGChatRenderer.mountChangedFilesCard(thread, data);
-              }
+          if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mountChangedFilesCard === "function") {
+            const changedCount = Math.max(0, Number(data?.changed_files_count ?? data?.review?.files_changed ?? 0) || 0);
+            if (changedCount > 0) {
+              window.CSGChatRenderer.mountChangedFilesCard(thread, data);
             }
+          }
+          if (!isRunningNow || ovSub > 0 || ovBg > 0 || ovTimers > 0 || ovGoals > 0 || ovWait > 0) {
             applyIdleStatusSummary(thread, {
               subagentsRunning: ovSub,
               running_subagents_count: ovSub,
@@ -8394,33 +8393,53 @@ function setupShellDropdownsAndProjects() {
     if (!strip || strip.dataset.csgDelegatedTabs === "1") return;
     strip.dataset.csgDelegatedTabs = "1";
 
+    const closeBrowserTab = (tabEl) => {
+      if (!tabEl) return;
+      const cid = String(tabEl.getAttribute("data-conversation-id") || "").trim();
+      const wasActive = tabEl.getAttribute("data-active") === "1";
+      const nextTab = tabEl.nextElementSibling?.classList.contains("agy-tab")
+        ? tabEl.nextElementSibling
+        : tabEl.previousElementSibling?.classList.contains("agy-tab")
+          ? tabEl.previousElementSibling
+          : null;
+      const wasPinned = tabEl.getAttribute("data-pinned") !== "0";
+      if (cid && wasPinned) {
+        locallyUnpinnedTabIds.add(cid);
+        fetch(`${ENV_API_BASE}/api/conversations/pin`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: cid, pinned: false }),
+        }).catch(() => null);
+      }
+      tabEl.remove();
+      if (wasActive) {
+        if (nextTab) activateTabElement(nextTab, strip);
+        else document.getElementById("new-conversation-button")?.click();
+      }
+    };
+
+    strip.addEventListener("mousedown", (ev) => {
+      if (ev.button === 1 && ev.target && ev.target.closest(".agy-tab")) {
+        ev.preventDefault();
+      }
+    });
+
+    strip.addEventListener("auxclick", (ev) => {
+      if (ev.button !== 1) return;
+      const tabEl = ev.target && ev.target.closest(".agy-tab");
+      if (!tabEl || !strip.contains(tabEl)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeBrowserTab(tabEl);
+    });
+
     strip.addEventListener("click", (ev) => {
       const tabEl = ev.target && ev.target.closest(".agy-tab");
       if (!tabEl || !strip.contains(tabEl)) return;
       if (ev.target.closest(".agy-tab-close")) {
         ev.stopPropagation();
-        const cid = String(tabEl.getAttribute("data-conversation-id") || "").trim();
-        const wasActive = tabEl.getAttribute("data-active") === "1";
-        const nextTab = tabEl.nextElementSibling?.classList.contains("agy-tab")
-          ? tabEl.nextElementSibling
-          : tabEl.previousElementSibling?.classList.contains("agy-tab")
-            ? tabEl.previousElementSibling
-            : null;
-        const wasPinned = tabEl.getAttribute("data-pinned") !== "0";
-        if (cid && wasPinned) {
-          locallyUnpinnedTabIds.add(cid);
-          fetch(`${ENV_API_BASE}/api/conversations/pin`, {
-            method: "POST",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: cid, pinned: false }),
-          }).catch(() => null);
-        }
-        tabEl.remove();
-        if (wasActive) {
-          if (nextTab) activateTabElement(nextTab, strip);
-          else document.getElementById("new-conversation-button")?.click();
-        }
+        closeBrowserTab(tabEl);
         return;
       }
       activateTabElement(tabEl, strip);
@@ -11477,6 +11496,8 @@ function setupShellDropdownsAndProjects() {
         return;
       }
       if (existing) existing.remove();
+      for (const pop of document.querySelectorAll(".csg-popover-menu")) pop.remove();
+      try { window.CSGMenus?.closeAll?.(); } catch {}
       const menu = document.createElement("div");
       menu.id = "agy-account-menu";
       menu.setAttribute("data-verbatim-profile", "1");

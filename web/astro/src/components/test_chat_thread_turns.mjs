@@ -218,7 +218,7 @@ test("live_rip chat_thread surface loads and module has zero JSON.parse/stringif
 });
 
 /* 2. Idle state: full rich chat thread parity against chat_thread.html */
-test("idle state renders user bubbles, #d7ba7d inline code, pills, stickers, CI Firehose, cards, and 4-icon bar", () => {
+test("idle state renders user bubbles, text-code inline code, pills, stickers, CI Firehose, cards, and 4-icon bar", () => {
   const state = {
     conversationId: "c83b9aa3-e36d-495d-989c-24b829f94229",
     isRunning: false,
@@ -322,8 +322,8 @@ test("idle state renders user bubbles, #d7ba7d inline code, pills, stickers, CI 
     allowedClasses: ANTIGRAVITY_THREAD_ALLOWED_CLASSES,
   });
 
-  /* Inline code #d7ba7d color check */
-  assert.ok(html.includes("#d7ba7d"), "Inline code must include #d7ba7d color");
+  /* Inline code theme token class check */
+  assert.ok(html.includes("text-code"), "Inline code must include text-code class");
   /* Local brain sticker path must be mapped to /api/stickers/ without leaking /home/dev */
   assert.ok(html.includes('src="/api/stickers/file_4486151.gif"'), "Local brain gif maps to /api/stickers/file_4486151.gif");
   assert.ok(!html.includes("/home/dev/.gemini/antigravity/brain/"), "Private local brain path must not leak in rendered HTML");
@@ -713,7 +713,7 @@ test("individual exported renderers handle edge cases cleanly", () => {
   assert.equal(renderCiFirehoseNotificationHtml({ role: "assistant", text: "Normal reply" }), "");
   assert.equal(formatWorkedForLabel([{ workedForSec: 125 }]), "Worked for 2m 5s");
   assert.ok(renderActionBarHtml(FIXED_NOW_MS - 300000, { nowMs: FIXED_NOW_MS }).includes("5m ago"));
-  assert.ok(renderInlineMarkdownHtml("`foo`").includes("#d7ba7d"));
+  assert.ok(renderInlineMarkdownHtml("`foo`").includes("text-code"));
 });
 
 console.log(`test_chat_thread_turns: ${passed}/${passed} passed`);

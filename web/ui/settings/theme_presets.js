@@ -410,6 +410,9 @@ export function resolveThemeTokens(presetOrName, customOpts) {
 
 export function buildThemeCss(presetOrName, customOpts) {
   const t = resolveThemeTokens(presetOrName, customOpts);
+  const codeFg = t.name === "tmobile-card"
+    ? "#f472b6"
+    : (t.light ? t.accent : `color-mix(in srgb, ${t.accent} 55%, #ffffff)`);
   return `:root, html.agy-custom-theme-active, html.agy-custom-theme-active body, body[data-agy-theme], [data-csg-theme="${t.name}"] {
   --agy-theme-bg: ${t.bg};
   --agy-theme-sidebar: ${t.sidebar};
@@ -442,6 +445,8 @@ export function buildThemeCss(presetOrName, customOpts) {
   --agy-theme-accent-fg: ${t.accentFg};
   --agy-theme-link: ${t.linkColor};
   --agy-theme-ribbon: ${t.ribbon};
+  --agy-theme-code: ${codeFg};
+  --code-foreground: ${codeFg};
   --agy-hover-bg: ${t.hoverBg};
   --agy-hover-fg: ${t.hoverFg};
   --agy-text: ${t.fg};

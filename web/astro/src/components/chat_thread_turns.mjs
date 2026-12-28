@@ -406,10 +406,10 @@ export function renderInlineMarkdownHtml(raw) {
 
   out = out.replace(/`(\[sticker:[^\[\]\s`]{1,32}\])`/gi, "$1");
 
-  /* Protect backtick inline code spans first with #d7ba7d color so emphasis never corrupts code */
+  /* Protect backtick inline code spans first so emphasis never corrupts code */
   out = out.replace(/(`+)([^`]+?)\1/g, (_, _ticks, inner) =>
     stashHtml(
-      `<code class="inline bg-muted text-code rounded px-1 py-0.5 text-[0.9em] font-mono" style="color: var(--agy-theme-code, #d7ba7d);">${inner.trim()}</code>`
+      `<code class="inline bg-muted text-code rounded px-1 py-0.5 text-[0.9em] font-mono">${inner.trim()}</code>`
     )
   );
 
