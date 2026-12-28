@@ -1623,7 +1623,6 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
       document.addEventListener("keydown", (ev) => {
         if (ev.key === "Escape") {
           closeContextMenu();
-          closeDownloadsMenu();
         }
       });
       window.addEventListener("blur", closeContextMenu);
