@@ -473,14 +473,14 @@ export function renderSubagentRowHtml(agent) {
       '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px;"></span>' +
       "</span>";
   const stopAction = active
-    ? '<div title="" class="agy-hover-actions ml-auto flex items-center gap-0.5 pl-2 shrink-0 z-10">' +
+    ? '<div title="" class="shrink-0 ml-auto flex items-center gap-0.5 pl-2 z-10">' +
       `<button type="button" data-testid="subagent-stop" data-subagent-id="${id}" aria-label="Stop Subagent" class="flex items-center justify-center cursor-pointer transition-colors rounded-md text-muted-foreground opacity-75 group-hover:opacity-100 hover:text-foreground hover:bg-border/50 p-1">${SVG_STOP}</button>` +
       "</div>"
     : "";
   return (
     '<div class="flex flex-col w-full">' +
     '<div class="flex w-full items-center gap-0.5">' +
-    `<div data-cascade-id="${id}" data-testid="subagent-node" class="${ROW_CLASS} agy-hover-row min-w-0 flex-1" role="button" tabindex="0">` +
+    `<div data-cascade-id="${id}" data-testid="subagent-node" class="${ROW_CLASS} agy-hover-row min-w-0 overflow-hidden flex-1" role="button" tabindex="0">` +
     dotGrid +
     `<span class="agy-hover-label min-w-0 truncate flex-1">${escapeHtml(label)}</span>` +
     stopAction +

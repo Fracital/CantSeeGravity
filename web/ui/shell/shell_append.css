@@ -1047,7 +1047,21 @@ body[data-aux-open="true"] #csg-slot-aux {
 }
 
 [data-testid="overview-panel"] [data-testid="subagent-node"] {
+  min-width: 0;
+  overflow: hidden;
   padding-right: 4px;
+}
+
+[data-testid="overview-panel"] [data-testid="subagent-node"] [data-testid="subagent-stop"] {
+  opacity: 0.75;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+[data-testid="overview-panel"] [data-testid="subagent-node"]:hover [data-testid="subagent-stop"],
+[data-testid="overview-panel"] [data-testid="subagent-node"] [data-testid="subagent-stop"]:hover,
+[data-testid="overview-panel"] [data-testid="subagent-node"] [data-testid="subagent-stop"]:focus-visible {
+  opacity: 1;
 }
 
 #agy-sidebar-usage-section {

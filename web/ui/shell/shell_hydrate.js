@@ -4324,8 +4324,50 @@ function setupShellDropdownsAndProjects() {
     return "";
   };
 
+  /* Wave 148: non-blocking js2wasm LRU chat pool sync on conversation switch + pagehide eviction */
+  let js2wasmClientPromise = null;
+  let lastJs2WasmConvId = "";
+  const loadJs2WasmClient = () => {
+    if (window.CSGJs2WasmClient) return Promise.resolve(window.CSGJs2WasmClient);
+    if (!js2wasmClientPromise) {
+      js2wasmClientPromise = import("/ui/chat/js2wasm_client.js")
+        .then((mod) => window.CSGJs2WasmClient || mod?.CSGJs2WasmClient || mod?.default || null)
+        .catch(() => null);
+    }
+    return js2wasmClientPromise;
+  };
+  const syncJs2WasmConversation = (cid) => {
+    const cleanCid = String(cid || "").trim();
+    if (!cleanCid) {
+      lastJs2WasmConvId = "";
+      return;
+    }
+    if (cleanCid === lastJs2WasmConvId) return;
+    lastJs2WasmConvId = cleanCid;
+    const runSwitch = (client) => {
+      if (!client || typeof client.switchChat !== "function") return;
+      if (lastJs2WasmConvId !== cleanCid) return;
+      Promise.resolve(client.switchChat(cleanCid)).catch(() => {});
+    };
+    if (window.CSGJs2WasmClient) {
+      runSwitch(window.CSGJs2WasmClient);
+      return;
+    }
+    loadJs2WasmClient().then(runSwitch).catch(() => {});
+  };
+  if (!window.__csgJs2WasmPagehideBound) {
+    window.__csgJs2WasmPagehideBound = true;
+    window.addEventListener("pagehide", () => {
+      const client = window.CSGJs2WasmClient;
+      if (client && typeof client.evictIdle === "function") {
+        Promise.resolve(client.evictIdle({ keepalive: true })).catch(() => {});
+      }
+    });
+  }
+
   const persistActiveConversation = (cid) => {
     const cleanCid = String(cid || "").trim();
+    syncJs2WasmConversation(cleanCid);
     if (cleanCid) {
       try {
         window.localStorage.setItem("csg_active_conversation_id", cleanCid);
@@ -10984,6 +11026,7 @@ function setupShellDropdownsAndProjects() {
       openDevboxConversation(route.cid, "", "", { fromPopstate: true });
     } else {
       activeConversationId = "";
+      syncJs2WasmConversation("");
       setActiveMainView("home");
     }
   });
