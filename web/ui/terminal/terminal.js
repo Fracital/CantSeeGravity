@@ -816,6 +816,10 @@ function render() {
       } else if (ev.ctrlKey && ev.shiftKey && keyLower === "c") {
         const copied = copyTerminalSelection();
         if (copied) ev.preventDefault();
+      } else if (ev.ctrlKey && !ev.shiftKey && !ev.altKey && keyLower === "l") {
+        ev.preventDefault();
+        pane.lines = [];
+        render();
       } else if (ev.key === "ArrowUp" && pane.history.length > 0) {
         ev.preventDefault();
         pane.historyIdx = Math.max(0, pane.historyIdx - 1);
@@ -1089,9 +1093,70 @@ export function resolveStandaloneRoute(locationLike = window.location) {
   return { route: "/terminal-standalone", conversationId, stepIndex };
 }
 
+function syncThemeFromParent() {
+  try {
+    if (typeof window === "undefined" || !window.parent || window.parent === window) return;
+    const pDoc = window.parent.document;
+    if (!pDoc || !pDoc.documentElement) return;
+    const tokens = [
+      "--background",
+      "--foreground",
+      "--primary",
+      "--primary-foreground",
+      "--secondary",
+      "--secondary-foreground",
+      "--muted",
+      "--muted-foreground",
+      "--border",
+      "--card",
+      "--card-border",
+      "--sidebar",
+      "--shell",
+      "--shell-canvas",
+      "--link",
+      "--error",
+      "--success",
+      "--warning"
+    ];
+    const apply = () => {
+      try {
+        const pRootCs = window.parent.getComputedStyle(pDoc.documentElement);
+        const pBodyCs = pDoc.body ? window.parent.getComputedStyle(pDoc.body) : null;
+        for (const tok of tokens) {
+          const val = (pBodyCs?.getPropertyValue(tok) || pRootCs?.getPropertyValue(tok) || "").trim();
+          if (val) document.documentElement.style.setProperty(tok, val);
+        }
+        const themeName =
+          pDoc.body?.getAttribute("data-agy-theme") ||
+          pDoc.documentElement.getAttribute("data-agy-theme") ||
+          "";
+        if (themeName) {
+          document.documentElement.setAttribute("data-agy-theme", themeName);
+          if (document.body) document.body.setAttribute("data-agy-theme", themeName);
+        }
+        const colorScheme = (pBodyCs?.colorScheme || pRootCs?.colorScheme || "").trim();
+        if (colorScheme) {
+          document.documentElement.style.colorScheme = colorScheme;
+          if (document.body) document.body.style.colorScheme = colorScheme;
+        }
+      } catch {}
+    };
+    apply();
+    if (typeof MutationObserver !== "undefined" && !window.__csgTermThemeObs) {
+      const obs = new MutationObserver(apply);
+      obs.observe(pDoc.documentElement, { attributes: true, attributeFilter: ["data-agy-theme", "class", "style"] });
+      if (pDoc.body) {
+        obs.observe(pDoc.body, { attributes: true, attributeFilter: ["data-agy-theme", "class", "style"] });
+      }
+      window.__csgTermThemeObs = obs;
+    }
+  } catch {}
+}
+
 /* Boot: install window.ide / window.wsl bridges, resolve /terminal-standalone, and mount shell */
 installTerminalHostBridges(globalThis);
 if (els.panel && els.splitContainer) {
+  syncThemeFromParent();
   const standalone = resolveStandaloneRoute(window.location);
   if (standalone && els.standaloneView) {
     els.standaloneView.classList.remove("csg-term-hidden");
@@ -1099,6 +1164,16 @@ if (els.panel && els.splitContainer) {
     els.standaloneView.dataset.stepIndex = standalone.stepIndex !== undefined ? String(standalone.stepIndex) : "";
   }
   addNewGroup({ silent: true });
+  els.splitContainer.addEventListener("click", (ev) => {
+    const sel = window.getSelection?.()?.toString() || "";
+    if (sel) return;
+    const t = ev.target;
+    if (t && typeof t.closest === "function" && t.closest("button, a, input, textarea, [role='alert']")) return;
+    const paneEl = t && typeof t.closest === "function" ? t.closest("[data-term-id], .xterm, .csg-term-pane") : null;
+    const input = paneEl?.querySelector?.(".csg-term-input") || els.splitContainer.querySelector(".csg-term-input");
+    input?.focus?.();
+  });
+  els.splitContainer.querySelector(".csg-term-input")?.focus?.();
   const serverUrl = new URLSearchParams(window.location.search).get("server");
   transport.connect(serverUrl);
 }

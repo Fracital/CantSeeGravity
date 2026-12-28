@@ -87,7 +87,7 @@
 }
 
 .xterm .xterm-viewport {
-  background-color: #000;
+  background-color: var(--background, #070708);
   overflow-y: scroll;
   cursor: default;
   position: absolute;
