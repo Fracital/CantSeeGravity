@@ -1386,9 +1386,15 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
           if (overviewHeading) {
             let card = overviewHeading.parentElement;
             let bestCard = null;
+            const isVerticalParent = (el) => {
+              if (!el || !el.parentElement || el.parentElement === document.body) return false;
+              const pcls = String(el.parentElement.className || "");
+              if (/\bflex\b/.test(pcls) && !/\bflex-col\b/.test(pcls)) return false;
+              return true;
+            };
             for (let i = 0; i < 6 && card && card !== document.body; i++) {
               const cls = String(card.className || "");
-              if (/border|rounded|bg-/.test(cls) && card.parentElement && card.parentElement.children.length >= 2) {
+              if (/border|rounded|bg-/.test(cls) && isVerticalParent(card) && card.parentElement.children.length >= 2) {
                 bestCard = card;
                 break;
               }
@@ -1397,7 +1403,7 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
             if (!bestCard) {
               let b = overviewHeading;
               while (b.parentElement && b.parentElement !== document.body) {
-                if (/Subagents|Background Tasks|Sessions|Artifacts|Goals/i.test(b.parentElement.textContent || "")) {
+                if (isVerticalParent(b) && /Subagents|Background Tasks|Sessions|Artifacts|Goals/i.test(b.parentElement.textContent || "")) {
                   bestCard = b;
                   break;
                 }
@@ -1583,7 +1589,7 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
       menu.id = "csg-context-menu";
       menu.setAttribute("role", "menu");
       menu.setAttribute("data-testid", "csg-context-menu");
-      menu.style.cssText = "position:fixed;left:0px;top:0px;min-width:196px;max-width:260px;background:rgba(15,0,17,0.97);border:1px solid #260019;border-radius:10px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,0.52);z-index:10050;color:#ececef;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12.5px;";
+      menu.style.cssText = "position:fixed;left:0px;top:0px;min-width:196px;max-width:260px;background:rgba(15,0,17,0.97);border:1px solid #260019;border-radius:10px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,0.52);z-index:2147483000;color:#ececef;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12.5px;";
       for (const it of items) {
         if (it.sep) {
           const sep = document.createElement("div");
@@ -1634,8 +1640,18 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
       });
       window.addEventListener("blur", closeContextMenu);
       window.addEventListener("scroll", closeContextMenu, true);
+      const hasVisibleNativeMenu = () => {
+        const nodes = document.querySelectorAll('[role="menu"], [data-agy-tab-menu], #agy-tab-context-menu');
+        for (const n of nodes) {
+          if (n.id === "csg-context-menu") continue;
+          const r = n.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && getComputedStyle(n).display !== "none" && getComputedStyle(n).visibility !== "hidden") {
+            return true;
+          }
+        }
+        return false;
+      };
       document.addEventListener("contextmenu", (ev) => {
-        if (ev.defaultPrevented) return;
         const target = ev.target && ev.target.nodeType === 1 ? ev.target : (ev.target && ev.target.parentElement);
         if (!target || typeof target.closest !== "function") return;
         if (target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return;
@@ -1643,64 +1659,64 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
         const convRow = target.closest('[data-testid*="conversation-row"], .agy-sidebar-row, a[href*="/c/"]');
         const projRow = target.closest('[data-testid*="project-row"], [data-project-id]');
         const inSidebar = Boolean(target.closest('[data-csg-sidebar-shell="1"], #agy-browser-tabstrip'));
-        const extractConvId = (el) => {
-          if (!el) return "";
-          const direct = el.getAttribute("data-conv-id") || el.getAttribute("data-conversation-id") || "";
-          if (direct) return direct;
-          const href = el.getAttribute("href") || (el.querySelector && el.querySelector('a[href*="/c/"]')?.getAttribute("href")) || "";
-          const m = String(href).match(/\\/c\\/([^/?#]+)/);
-          return m ? decodeURIComponent(m[1]) : "";
-        };
-        if (tabEl || convRow) {
-          const el = tabEl || convRow;
-          const convId = extractConvId(el);
-          const convUrl = convId ? (location.origin + "/c/" + encodeURIComponent(convId)) : location.href;
-          const items = [
-            {
-              id: "ctx-open",
-              label: "Open",
-              run: () => {
-                if (convId) navigateSpa("/c/" + encodeURIComponent(convId));
-                else el.click();
+        if (!tabEl && !convRow && !projRow && !inSidebar) return;
+        const openOurMenu = () => {
+          const extractConvId = (el) => {
+            if (!el) return "";
+            const direct = el.getAttribute("data-conv-id") || el.getAttribute("data-conversation-id") || "";
+            if (direct) return direct;
+            const href = el.getAttribute("href") || (el.querySelector && el.querySelector('a[href*="/c/"]')?.getAttribute("href")) || "";
+            const m = String(href).match(/\\/c\\/([^/?#]+)/);
+            return m ? decodeURIComponent(m[1]) : "";
+          };
+          if (tabEl || convRow) {
+            const el = tabEl || convRow;
+            const convId = extractConvId(el);
+            const convUrl = convId ? (location.origin + "/c/" + encodeURIComponent(convId)) : location.href;
+            const items = [
+              {
+                id: "ctx-open",
+                label: "Open",
+                run: () => {
+                  if (convId) navigateSpa("/c/" + encodeURIComponent(convId));
+                  else el.click();
+                },
               },
-            },
-            {
-              id: "ctx-open-new-tab",
-              label: "Open in new tab",
-              run: () => window.open(convUrl, "_blank", "noopener,noreferrer"),
-            },
-            {
-              id: "ctx-copy-link",
-              label: "Copy link",
-              run: () => copyTextSafe(convUrl),
-            },
-          ];
-          if (convId) {
-            items.push({
-              id: "ctx-copy-id",
-              label: "Copy conversation ID",
-              run: () => copyTextSafe(convId),
-            });
-          }
-          if (tabEl) {
-            items.push({ sep: true });
-            items.push({
-              id: "ctx-close-tab",
-              label: "Close tab",
-              danger: true,
-              run: () => {
-                const closeBtn = tabEl.querySelector('.agy-tab-close, [data-testid*="close"], button[aria-label*="Close" i]');
-                if (closeBtn) closeBtn.click();
-                else tabEl.dispatchEvent(new CustomEvent("csg:close-tab", { bubbles: true, detail: { convId } }));
+              {
+                id: "ctx-open-new-tab",
+                label: "Open in new tab",
+                run: () => window.open(convUrl, "_blank", "noopener,noreferrer"),
               },
-            });
+              {
+                id: "ctx-copy-link",
+                label: "Copy link",
+                run: () => copyTextSafe(convUrl),
+              },
+            ];
+            if (convId) {
+              items.push({
+                id: "ctx-copy-id",
+                label: "Copy conversation ID",
+                run: () => copyTextSafe(convId),
+              });
+            }
+            if (tabEl) {
+              items.push({ sep: true });
+              items.push({
+                id: "ctx-close-tab",
+                label: "Close tab",
+                danger: true,
+                run: () => {
+                  const closeBtn = tabEl.querySelector('.agy-tab-close, [data-testid*="close"], button[aria-label*="Close" i]');
+                  if (closeBtn) closeBtn.click();
+                  else tabEl.dispatchEvent(new CustomEvent("csg:close-tab", { bubbles: true, detail: { convId } }));
+                },
+              });
+            }
+            const menuY = tabEl ? Math.max(ev.clientY, Math.round(tabEl.getBoundingClientRect().bottom) + 2) : ev.clientY;
+            openContextMenu(ev.clientX, menuY, items);
+            return;
           }
-          ev.preventDefault();
-          openContextMenu(ev.clientX, ev.clientY, items);
-          return;
-        }
-        if (projRow || inSidebar) {
-          ev.preventDefault();
           openContextMenu(ev.clientX, ev.clientY, [
             {
               id: "ctx-new-conv",
@@ -1718,8 +1734,19 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
               run: () => location.reload(),
             },
           ]);
+        };
+        if (ev.defaultPrevented) {
+          // live.js calls preventDefault() on .agy-tab contextmenu without always mounting a menu.
+          setTimeout(() => {
+            if (!hasVisibleNativeMenu()) openOurMenu();
+          }, 0);
+          return;
         }
-      });
+        ev.preventDefault();
+        setTimeout(() => {
+          if (!hasVisibleNativeMenu()) openOurMenu();
+        }, 0);
+      }, true);
     }
     if (!window.__csgUsageCountdownInstalled) {
       window.__csgUsageCountdownInstalled = true;
