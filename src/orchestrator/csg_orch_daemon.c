@@ -9480,7 +9480,7 @@ static size_t render_thread_snapshot_json(
 	size_t nav_len = render_nav_turns_json(conv_id, sc->nav_buf, sizeof(sc->nav_buf));
 	if (nav_len >= 2u && pos + nav_len + 32u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"nav_turns\":%.*s", (int)nav_len, sc->nav_buf));
-	} else {
+	} else if (pos + 16u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"nav_turns\":[]"));
 	}
 
