@@ -77,6 +77,15 @@
     window.dispatchEvent(new CustomEvent('csg:header:action', {
       detail: Object.assign({ action: action }, detail || {})
     }));
+    try {
+      const client = typeof window !== 'undefined' ? window.CSGJs2WasmClient : null;
+      if (client && typeof client.dispatchEvent === 'function') {
+        Promise.resolve(client.dispatchEvent(752, 2, JSON.stringify({
+          action: String(action || ''),
+          id: detail && detail.id ? String(detail.id) : ''
+        }))).catch(function () {});
+      }
+    } catch (_err) {}
   }
 
   function updateHistoryButtons() {

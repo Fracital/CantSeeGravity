@@ -143,8 +143,8 @@ html.agy-bg-active.agy-bg-glass .surface-composer-card,
 html.agy-bg-active.agy-bg-glass .surface-composer > .surface-composer-card,
 html.agy-bg-active.agy-bg-glass .surface-composer:focus-within > .surface-composer-card,
 html.agy-bg-active.agy-bg-glass #csg-composer-card {
-  background: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 72%, transparent) !important;
-  background-color: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 72%, transparent) !important;
+  background: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 58%, transparent) !important;
+  background-color: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 58%, transparent) !important;
   backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
   -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
   border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.12)) !important;

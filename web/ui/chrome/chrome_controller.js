@@ -84,6 +84,12 @@ function notifyCore(eventId, detail = "") {
   window.dispatchEvent(
     new CustomEvent("csg:chrome-action", { detail: { eventId, detail } })
   );
+  try {
+    const client = window.CSGJs2WasmClient;
+    if (client && typeof client.dispatchEvent === "function") {
+      Promise.resolve(client.dispatchEvent(Number(eventId) || 753, 2, String(detail))).catch(() => {});
+    }
+  } catch {}
 }
 
 /*

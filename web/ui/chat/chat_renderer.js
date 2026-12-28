@@ -234,7 +234,7 @@ export function normalizeStreamTurn(raw, index = 0) {
     if (!att || typeof att !== "object") return;
     let rawPath = String(att.path || "").trim();
     let rawUrl = String(att.url || att.dataUrl || att.uri || att.src || "").trim();
-    const brainRe = /^(?:file:\/\/)?\/home\/[^/\s]+\/\.gemini\/antigravity\/brain\/(.+)$/;
+    const brainRe = /^(?:file:\/\/)?\/home\/[^/\s]+\/\.?gemini\/antigravity\/brain\/(.+)$/;
     const mUrl = rawUrl.match(brainRe);
     if (mUrl) {
       rawPath = `brain/${mUrl[1]}`;
@@ -264,7 +264,7 @@ export function normalizeStreamTurn(raw, index = 0) {
     for (const m of raw.media) pushAtt(m);
   }
   if (normalizedAttachments.length === 0 && role === "user" && typeof raw.content === "string") {
-    const imgRe = /(?:file:\/\/)?\/home\/[^/\s"'<>)]+\/\.gemini\/antigravity\/brain\/[^\s"'<>)]+\.(?:png|jpe?g|webp|gif|avif)/gi;
+    const imgRe = /(?:file:\/\/)?\/home\/[^/\s"'<>)]+\/\.?gemini\/antigravity\/brain\/[^\s"'<>)]+\.(?:png|jpe?g|webp|gif|avif)/gi;
     let match;
     while ((match = imgRe.exec(raw.content)) !== null && normalizedAttachments.length < 8) {
       pushAtt({ uri: match[0] });
@@ -532,7 +532,7 @@ function resolveAttachmentSrc(rawUrl, rawPath, mime = "", inlineData = "") {
     }
   }
 
-  const brainRe = /^(?:file:\/\/)?\/home\/[^/\s]+\/\.gemini\/antigravity\/brain\/(.+)$/;
+  const brainRe = /^(?:file:\/\/)?\/home\/[^/\s]+\/\.?gemini\/antigravity\/brain\/(.+)$/;
   const brainMatch = (url || path).match(brainRe);
   if (brainMatch) {
     path = `brain/${brainMatch[1]}`;
@@ -919,6 +919,18 @@ function renderInlineMarkdown(text, opts = null) {
       `</a>)`
     );
   });
+  out = out.replace(
+    /!\[([^\]]*)\]\((?:file:\/\/)?\/home\/[^/\s)]+\/\.?gemini\/antigravity\/brain\/([^)\s]+)\)/gi,
+    (_, alt, relPath) => {
+      const altMatch = String(alt || "").match(/^Sticker\s+(\d{1,2})$/i);
+      const fileMatch = String(relPath || "").match(/(?:^|\/)(\d{1,2})\.gif$/i);
+      const stickerId = altMatch ? Number(altMatch[1]) : (fileMatch ? Number(fileMatch[1]) : null);
+      if (stickerId !== null && Number.isInteger(stickerId)) {
+        return renderStickerHtml(stickerId);
+      }
+      return `<img src="/api/attachments?path=${encodeURIComponent("brain/" + relPath)}" alt="${alt}" class="max-w-full rounded-lg border border-border my-1" loading="lazy" decoding="async">`;
+    }
+  );
   out = out.replace(/(!?)\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, bang, label, url) => (
     bang ? `<img src="${url}" alt="${label}" class="max-w-full rounded-lg border border-border my-1" loading="lazy" decoding="async">` : renderExternalLinkHtml(url, label)
   ));

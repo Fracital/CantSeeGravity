@@ -635,10 +635,23 @@
       for (let i = 0; i < listeners.length; i++) {
         listeners[i](snap, reason);
       }
-      if (typeof window !== "undefined" && typeof CustomEvent === "function") {
-        window.dispatchEvent(new CustomEvent("csg:modelpop:change", {
-          detail: { reason: reason, state: snap }
-        }));
+      if (typeof window !== "undefined") {
+        if (typeof CustomEvent === "function") {
+          window.dispatchEvent(new CustomEvent("csg:modelpop:change", {
+            detail: { reason: reason, state: snap }
+          }));
+        }
+        try {
+          const client = window.CSGJs2WasmClient;
+          if (client && typeof client.dispatchEvent === "function") {
+            Promise.resolve(client.dispatchEvent(751, 2, JSON.stringify({
+              reason: String(reason || ""),
+              modelId: snap.selectedModelId || "",
+              pickerOpen: Boolean(snap.pickerOpen),
+              execMode: snap.execMode || ""
+            }))).catch(function () {});
+          }
+        } catch (_err) {}
       }
     }
 
