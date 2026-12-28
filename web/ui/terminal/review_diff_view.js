@@ -16,6 +16,23 @@
 const SVG_CLOSE = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg>';
 const SVG_FILE = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-70"><path d="M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM540-620V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-620H540Z"></path></svg>';
 
+const J2W_REVIEW_DIFF_NODE = Object.freeze({
+  fileSelect: 401,
+  viewToggle: 402,
+  filterChange: 403
+});
+const J2W_EV_CLICK = 1 << 1;
+const J2W_EV_INPUT = 1 << 2;
+
+function dispatchReviewDiffJs2Wasm(nodeId, eventMask, payload) {
+  try {
+    const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+    if (!client || typeof client.dispatchEvent !== "function") return;
+    const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+    Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+  } catch {}
+}
+
 function escapeHtml(s) {
   return String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 }
@@ -267,6 +284,10 @@ export function openReviewDiffView(options = {}) {
       row.addEventListener("click", () => {
         const targetFile = row.getAttribute("data-diff-jump") || "";
         state.activeFile = targetFile;
+        dispatchReviewDiffJs2Wasm(J2W_REVIEW_DIFF_NODE.fileSelect, J2W_EV_CLICK, {
+          file: targetFile,
+          conversationId
+        });
         const found = (state.diff?.files || []).find((f) => f.path === targetFile);
         paint();
         if (found && normalizeHunkLines(found).length > 0) {
@@ -295,6 +316,24 @@ export function openReviewDiffView(options = {}) {
               if (!isStale(epoch)) scrollToFile(targetFile);
             });
         }
+      });
+    }
+    for (const toggleBtn of frame.querySelectorAll('[data-diff-view-toggle], [data-action="editor.diff.toggle_split"]')) {
+      toggleBtn.addEventListener("click", () => {
+        const mode = toggleBtn.getAttribute("data-diff-view-mode") || toggleBtn.getAttribute("aria-pressed") || "";
+        dispatchReviewDiffJs2Wasm(J2W_REVIEW_DIFF_NODE.viewToggle, J2W_EV_CLICK, {
+          mode,
+          conversationId
+        });
+      });
+    }
+    for (const filterEl of frame.querySelectorAll('[data-diff-filter]')) {
+      filterEl.addEventListener("input", () => {
+        const value = typeof filterEl.value === "string" ? filterEl.value : "";
+        dispatchReviewDiffJs2Wasm(J2W_REVIEW_DIFF_NODE.filterChange, J2W_EV_INPUT, {
+          length: value.length,
+          conversationId
+        });
       });
     }
   };

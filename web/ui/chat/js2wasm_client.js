@@ -80,6 +80,10 @@ export function createJs2WasmClient() {
     return { ...telemetry };
   }
 
+  function isAvailable() {
+    return available === true;
+  }
+
   publishTelemetry();
 
   async function request(method, name, body, opts) {
@@ -199,7 +203,7 @@ export function createJs2WasmClient() {
     return request("POST", "evict", {}, opts);
   }
 
-  return { probeStatus, switchChat, dispatchEvent, dispatchBatch, evictIdle, lastTelemetry };
+  return { isAvailable, probeStatus, switchChat, dispatchEvent, dispatchBatch, evictIdle, lastTelemetry };
 }
 
 export const CSGJs2WasmClient =

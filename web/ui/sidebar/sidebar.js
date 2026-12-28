@@ -38,6 +38,23 @@ export const SIDEBAR_EVENTS = {
   confirmNewProject: 2130,
 };
 
+const J2W_SIDEBAR_NODE = Object.freeze({
+  projectToggle: 401,
+  conversationSelect: 402,
+  projectShowMore: 403,
+  newConversation: 404,
+});
+const J2W_EV_CLICK = 1 << 1;
+
+function dispatchSidebarJs2Wasm(nodeId, eventMask, payload) {
+  try {
+    const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+    if (!client || typeof client.dispatchEvent !== "function") return;
+    const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+    Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+  } catch {}
+}
+
 /* Complete untruncated SVG paths extracted verbatim from parity/reverse/bundles/main.js */
 export const SIDEBAR_ICONS = {
   add: {
@@ -783,17 +800,20 @@ export function mountSidebar(container, initialData = {}) {
       });
     }
 
-    const bindClick = (sel, eventId, detail) => {
+    const bindClick = (sel, eventId, detail, onClick) => {
       const el = container.querySelector(sel);
       if (el) {
         el.addEventListener("click", (ev) => {
           if (el.tagName === "A") ev.preventDefault();
+          if (typeof onClick === "function") onClick();
           notifyCore(eventId, detail);
         });
       }
     };
 
-    bindClick('[data-testid="new-conversation-button"]', SIDEBAR_EVENTS.newConversation, "NewRun");
+    bindClick('[data-testid="new-conversation-button"]', SIDEBAR_EVENTS.newConversation, "NewRun", () => {
+      dispatchSidebarJs2Wasm(J2W_SIDEBAR_NODE.newConversation, J2W_EV_CLICK, { source: "new_conversation_button" });
+    });
     bindClick('[data-testid="automations-button"]', SIDEBAR_EVENTS.navAutomations, "Automations");
     bindClick('[data-testid="plugins-button"]', SIDEBAR_EVENTS.navPlugins, "Plugins");
     bindClick('[data-testid="settings-button"]', SIDEBAR_EVENTS.openSettings, "Settings");
@@ -829,6 +849,10 @@ export function mountSidebar(container, initialData = {}) {
     if (projectsBtn) {
       projectsBtn.addEventListener("click", () => {
         state.projectsOpen = !state.projectsOpen;
+        dispatchSidebarJs2Wasm(J2W_SIDEBAR_NODE.projectToggle, J2W_EV_CLICK, {
+          section: "projects",
+          expanded: state.projectsOpen,
+        });
         render();
       });
     }
@@ -844,6 +868,7 @@ export function mountSidebar(container, initialData = {}) {
     const convsAddBtn = container.querySelector('[data-action="conversations-add"]');
     if (convsAddBtn) {
       convsAddBtn.addEventListener("click", () => {
+        dispatchSidebarJs2Wasm(J2W_SIDEBAR_NODE.newConversation, J2W_EV_CLICK, { source: "conversations_add" });
         notifyCore(SIDEBAR_EVENTS.conversationsAdd, "NewRun");
       });
     }
@@ -855,6 +880,10 @@ export function mountSidebar(container, initialData = {}) {
         const projectId = wrap ? wrap.dataset.projectId : "";
         const project = state.projects.find((p) => p.id === projectId) || null;
         state.activeProjectId = projectId;
+        dispatchSidebarJs2Wasm(J2W_SIDEBAR_NODE.projectToggle, J2W_EV_CLICK, {
+          projectId,
+          name: project ? project.name : "",
+        });
         notifyCore(SIDEBAR_EVENTS.selectProject, projectId);
         window.dispatchEvent(new CustomEvent("csg:open-project", { detail: { projectId, project } }));
         render();
@@ -1016,6 +1045,10 @@ export function mountSidebar(container, initialData = {}) {
           row.unread = false;
           row.has_unread = false;
         }
+        dispatchSidebarJs2Wasm(J2W_SIDEBAR_NODE.conversationSelect, J2W_EV_CLICK, {
+          conversationId: rowId,
+          title: row ? row.title : "",
+        });
         notifyCore(SIDEBAR_EVENTS.selectRow, rowId);
         window.dispatchEvent(new CustomEvent("csg:open-conversation", { detail: { conversationId: rowId, row } }));
         render();
@@ -1104,6 +1137,10 @@ export function mountSidebar(container, initialData = {}) {
         const id = item.dataset.ctxId;
         if (action === "row-open") {
           state.activeId = id;
+          dispatchSidebarJs2Wasm(J2W_SIDEBAR_NODE.conversationSelect, J2W_EV_CLICK, {
+            conversationId: id,
+            source: "context_menu",
+          });
           notifyCore(SIDEBAR_EVENTS.selectRow, id);
         } else if (action === "row-toggle-pin") {
           const row = state.rows.find((r) => r.id === id);
@@ -1125,6 +1162,10 @@ export function mountSidebar(container, initialData = {}) {
           if (row) row.archived = true;
           notifyCore(SIDEBAR_EVENTS.archiveRow, id);
         } else if (action === "project-new-conv") {
+          dispatchSidebarJs2Wasm(J2W_SIDEBAR_NODE.newConversation, J2W_EV_CLICK, {
+            source: "project_context_menu",
+            projectId: id,
+          });
           notifyCore(SIDEBAR_EVENTS.newConversation, id);
         } else if (action === "project-trust") {
           state.projectModalOpen = true;
@@ -1615,6 +1656,12 @@ if (typeof document !== "undefined") {
           listEl.style.display = next ? "" : "none";
           const chev = btn.querySelector("svg");
           if (chev) chev.style.transform = next ? "" : "rotate(-90deg)";
+          if (sectionKey === "projects") {
+            dispatchSidebarJs2Wasm(J2W_SIDEBAR_NODE.projectToggle, J2W_EV_CLICK, {
+              section: "projects",
+              expanded: next,
+            });
+          }
         });
       };
       bindSectionToggle("projects", shellProjList);
@@ -1884,6 +1931,23 @@ if (typeof document !== "undefined") {
             kbd.classList.add("text-xs", "text-muted-foreground");
           }
           kbd.textContent = "Ctrl+Shift+O";
+          if (newConvBtn.dataset.csgJ2wNewConvBound !== "1") {
+            newConvBtn.dataset.csgJ2wNewConvBound = "1";
+            newConvBtn.addEventListener("click", () => {
+              dispatchSidebarJs2Wasm(J2W_SIDEBAR_NODE.newConversation, J2W_EV_CLICK, {
+                source: "new_conversation_button",
+              });
+            });
+          }
+        }
+        const convsAddShellBtn = document.querySelector('[data-testid="conversations-add-button"]');
+        if (convsAddShellBtn && convsAddShellBtn.dataset.csgJ2wNewConvBound !== "1") {
+          convsAddShellBtn.dataset.csgJ2wNewConvBound = "1";
+          convsAddShellBtn.addEventListener("click", () => {
+            dispatchSidebarJs2Wasm(J2W_SIDEBAR_NODE.newConversation, J2W_EV_CLICK, {
+              source: "conversations_add",
+            });
+          });
         }
         const sidebarPane = document.getElementById("sidebar-pane");
         if (sidebarPane) {
@@ -2010,6 +2074,10 @@ if (typeof document !== "undefined") {
             const rid = a.closest("[data-row-id]").dataset.rowId;
             const row = cachedConversations.find((x) => x.id === rid) || null;
             syncActiveRowHighlight(rid);
+            dispatchSidebarJs2Wasm(J2W_SIDEBAR_NODE.conversationSelect, J2W_EV_CLICK, {
+              conversationId: rid,
+              title: row ? row.title : "",
+            });
             notifyCore(SIDEBAR_EVENTS.selectRow, rid);
             window.dispatchEvent(new CustomEvent("csg:open-conversation", { detail: { conversationId: rid, row } }));
           });
@@ -2167,6 +2235,11 @@ if (typeof document !== "undefined") {
             }
             activeProjId = pid;
             if (willExpand && proj && proj.name) fetchProjectConversations(proj.name);
+            dispatchSidebarJs2Wasm(J2W_SIDEBAR_NODE.projectToggle, J2W_EV_CLICK, {
+              projectId: pid,
+              name: proj ? proj.name : "",
+              expanded: willExpand,
+            });
             renderProjectsIntoShell(norm);
             notifyCore(SIDEBAR_EVENTS.selectProject, pid);
             window.dispatchEvent(new CustomEvent("csg:open-project", { detail: { projectId: pid, project: proj } }));
@@ -2176,7 +2249,9 @@ if (typeof document !== "undefined") {
           btn.addEventListener("click", (ev) => {
             ev.preventDefault();
             ev.stopPropagation();
-            expandedProjectShowAll.add(btn.dataset.projectShowMore);
+            const pid = btn.dataset.projectShowMore;
+            expandedProjectShowAll.add(pid);
+            dispatchSidebarJs2Wasm(J2W_SIDEBAR_NODE.projectShowMore, J2W_EV_CLICK, { projectId: pid });
             renderProjectsIntoShell(norm);
           });
         });
@@ -2186,6 +2261,10 @@ if (typeof document !== "undefined") {
             ev.stopPropagation();
             const pid = btn.dataset.projectId;
             const proj = norm.find((x) => x.id === pid) || null;
+            dispatchSidebarJs2Wasm(J2W_SIDEBAR_NODE.newConversation, J2W_EV_CLICK, {
+              source: "project_new_conv",
+              projectId: pid,
+            });
             notifyCore(SIDEBAR_EVENTS.newConversation, pid);
             window.dispatchEvent(new CustomEvent("csg:new-conversation", { detail: { projectId: pid, project: proj } }));
           });

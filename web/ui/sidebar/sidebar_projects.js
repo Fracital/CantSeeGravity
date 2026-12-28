@@ -7,6 +7,20 @@
   "use strict";
 
   const STORAGE_KEY = "csg_sidebar_projects";
+  const J2W_SIDEBAR_PROJ_NODE = Object.freeze({
+    projectToggle: 401,
+  });
+  const J2W_EV_CLICK = 1 << 1;
+
+  function dispatchSidebarProjectsJs2Wasm(nodeId, eventMask, payload) {
+    try {
+      const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+      if (!client || typeof client.dispatchEvent !== "function") return;
+      const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+      Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+    } catch {}
+  }
+
   const FOLDER_ICON_PATH =
     "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H391.92l80,80H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-80-80H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM160-240q0,0 0-3.46t0-8.85V-707.69q0-5.39 0-8.85t0-3.46v80q0,0 0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z";
 
@@ -66,6 +80,10 @@
         ev.preventDefault();
         const pid = a.closest("[data-project-id]").dataset.projectId;
         const proj = projects.find((x) => x.id === pid) || null;
+        dispatchSidebarProjectsJs2Wasm(J2W_SIDEBAR_PROJ_NODE.projectToggle, J2W_EV_CLICK, {
+          projectId: pid,
+          name: proj ? proj.name : "",
+        });
         window.dispatchEvent(new CustomEvent("csg:open-project", { detail: { projectId: pid, project: proj } }));
       });
     });

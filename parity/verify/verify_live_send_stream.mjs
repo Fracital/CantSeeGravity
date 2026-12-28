@@ -394,6 +394,7 @@ async function run() {
     pinnedTabsFound: [],
     switches: [],
     composer: {},
+    js2wasm: {},
     sse: {},
     consoleErrors: [],
     pageErrors: [],
@@ -864,7 +865,161 @@ async function run() {
       }
     }
 
-    /* 5. Verify /api/conversations/stream SSE status, headers, and event arrival */
+    /* 5. Verify interactive toggle (collapsible or Settings), live /api/js2wasm/status, and window.__CSG_J2W_TELEMETRY__ */
+    const toggleBefore = await cdp.evalJs(`(() => {
+      const collapsible = document.querySelector(
+        '#csg-slot-chat [data-testid="worked-for-collapsible"], #csg-slot-chat button[aria-expanded][data-state], #csg-slot-chat button[aria-expanded]'
+      );
+      if (collapsible) {
+        const before = collapsible.getAttribute("aria-expanded") || "";
+        collapsible.click();
+        return { kind: "collapsible", found: true, before };
+      }
+      const settingsBtn = document.querySelector(
+        '[data-testid="settings-button"], button[aria-label*="Settings"], #csg-settings-btn'
+      );
+      if (settingsBtn) {
+        settingsBtn.click();
+        return { kind: "settings_button", found: true, before: "closed" };
+      }
+      window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "general", pane: "general" } }));
+      return { kind: "settings_event", found: true, before: "closed" };
+    })()`);
+    await sleep(300);
+
+    const toggleAfter = await cdp.evalJs(`((kind) => {
+      if (kind === "collapsible") {
+        const collapsible = document.querySelector(
+          '#csg-slot-chat [data-testid="worked-for-collapsible"], #csg-slot-chat button[aria-expanded][data-state], #csg-slot-chat button[aria-expanded]'
+        );
+        const after = collapsible ? (collapsible.getAttribute("aria-expanded") || "") : "";
+        if (collapsible) collapsible.click();
+        return { kind, after, toggled: Boolean(collapsible) };
+      }
+      const dialog = document.querySelector(
+        '#csg-settings-modal, [data-testid="settings-dialog"], [role="dialog"]'
+      );
+      const opened = Boolean(dialog && !dialog.hidden && getComputedStyle(dialog).display !== "none");
+      const closeBtn = dialog ? dialog.querySelector('button[aria-label*="Close"], [data-testid="settings-close"], .csg-modal-close') : null;
+      if (closeBtn) closeBtn.click();
+      return { kind, opened, closedViaButton: Boolean(closeBtn), toggled: opened };
+    })(${JSON.stringify(toggleBefore.kind)})`);
+
+    if (toggleBefore.kind !== "collapsible" && !toggleAfter.closedViaButton) {
+      await cdp.send("Input.dispatchKeyEvent", {
+        type: "keyDown",
+        key: "Escape",
+        code: "Escape",
+        windowsVirtualKeyCode: 27,
+      });
+      await cdp.send("Input.dispatchKeyEvent", {
+        type: "keyUp",
+        key: "Escape",
+        code: "Escape",
+        windowsVirtualKeyCode: 27,
+      });
+    }
+    await sleep(300);
+
+    const interactiveToggle = {
+      kind: toggleBefore.kind,
+      found: toggleBefore.found,
+      before: toggleBefore.before,
+      after: toggleAfter.after ?? (toggleAfter.opened ? "open" : "closed"),
+      toggled:
+        toggleBefore.kind === "collapsible"
+          ? toggleBefore.before !== toggleAfter.after
+          : Boolean(toggleAfter.toggled),
+    };
+    if (!interactiveToggle.toggled) {
+      fail("js2wasm_interactive_toggle", interactiveToggle);
+    }
+
+    const j2wHeaders = {
+      Accept: "application/json",
+      Cookie: auth.cookieHeader,
+      "X-CSG-CSRF": "1",
+    };
+    let j2wUrl = `${LIVE_URL}/api/js2wasm/status`;
+    let j2wRes = await requestRaw(j2wUrl, { method: "GET", headers: j2wHeaders, timeout: 10000 });
+    if (j2wRes.status === 404 && ENV_API_BASE && ENV_API_BASE !== LIVE_URL) {
+      j2wUrl = `${ENV_API_BASE}/api/js2wasm/status`;
+      j2wRes = await requestRaw(j2wUrl, { method: "GET", headers: j2wHeaders, timeout: 10000 });
+    }
+    let j2wStatusJson = null;
+    try {
+      j2wStatusJson = JSON.parse(j2wRes.body);
+    } catch {}
+
+    let j2wTelemetry = null;
+    const j2wDeadline = Date.now() + 2500;
+    while (Date.now() < j2wDeadline) {
+      j2wTelemetry = await cdp.evalJs(`(() => {
+        const t = window.__CSG_J2W_TELEMETRY__;
+        if (!t || typeof t !== "object") return null;
+        return {
+          warm_count: Number(t.warm_count || 0),
+          active_bytes: Number(t.active_bytes || 0),
+          node_count: Number(t.node_count || 0),
+          patch_bytes: Number(t.patch_bytes || 0),
+          ops_count: Number(t.ops_count || 0),
+          eval_count: Number(t.eval_count || 0),
+          runner: t.runner === true,
+          isAvailable:
+            window.CSGJs2WasmClient && typeof window.CSGJs2WasmClient.isAvailable === "function"
+              ? window.CSGJs2WasmClient.isAvailable()
+              : null,
+        };
+      })()`);
+      if (j2wTelemetry && j2wTelemetry.runner === true && j2wTelemetry.warm_count >= 1 && j2wTelemetry.node_count >= 1) {
+        break;
+      }
+      await sleep(100);
+    }
+
+    report.js2wasm = {
+      interactiveToggle,
+      statusEndpoint: {
+        url: j2wUrl,
+        httpStatus: j2wRes.status,
+        body: j2wStatusJson,
+      },
+      telemetry: j2wTelemetry,
+    };
+
+    if (j2wRes.status !== 200 || !j2wStatusJson || j2wStatusJson.ok !== true || j2wStatusJson.enabled !== true) {
+      fail("js2wasm_status_endpoint", report.js2wasm.statusEndpoint);
+    } else {
+      const maxWarm = Number(j2wStatusJson.max_warm || 0);
+      const warmCount = Number(j2wStatusJson.warm_count || 0);
+      const nodeCount = Number(j2wStatusJson.node_count || 0);
+      if (j2wStatusJson.runner !== true) {
+        fail("js2wasm_status_runner", j2wStatusJson);
+      }
+      if (maxWarm < 1 || warmCount < 1 || warmCount > maxWarm) {
+        fail("js2wasm_status_warm_count", { warm_count: warmCount, max_warm: maxWarm });
+      }
+      if (nodeCount < 1) {
+        fail("js2wasm_status_node_count", { node_count: nodeCount });
+      }
+    }
+
+    const statusMaxWarm = Number(j2wStatusJson?.max_warm || 0);
+    if (!j2wTelemetry) {
+      fail("js2wasm_telemetry_missing", { telemetry: j2wTelemetry });
+    } else {
+      if (j2wTelemetry.runner !== true) {
+        fail("js2wasm_telemetry_runner", j2wTelemetry);
+      }
+      if (j2wTelemetry.warm_count < 1 || (statusMaxWarm > 0 && j2wTelemetry.warm_count > statusMaxWarm)) {
+        fail("js2wasm_telemetry_warm_count", { warm_count: j2wTelemetry.warm_count, max_warm: statusMaxWarm });
+      }
+      if (j2wTelemetry.node_count < 1) {
+        fail("js2wasm_telemetry_node_count", j2wTelemetry);
+      }
+    }
+
+    /* 6. Verify /api/conversations/stream SSE status, headers, and event arrival */
     const sseCid = resolvedTargets[0]?.id || "c83b9aa3-e36d-495d-989c-24b829f94229";
     const ssePath = `/api/conversations/stream?id=${encodeURIComponent(sseCid)}&limit=10`;
     let sseResult = await probeSseEndpoint(`${LIVE_URL}${ssePath}`, auth.cookieHeader, 12000);
@@ -885,7 +1040,7 @@ async function run() {
       fail("sse_no_events_arrived", sseResult);
     }
 
-    /* 6. Console errors, page errors, and zero spam POSTs */
+    /* 7. Console errors, page errors, and zero spam POSTs */
     report.consoleErrors = cdp.consoleErrors;
     report.pageErrors = cdp.pageErrors;
     report.sendPostRequests = cdp.sendPostRequests;

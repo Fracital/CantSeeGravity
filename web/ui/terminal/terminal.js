@@ -36,6 +36,24 @@ const SCROLLBACK_LIMIT = 1000; /* parity/reverse/bundles/main.js Z8 @14924074 */
 const PANEL_MIN_H = 160;       /* ZBe @11746427 */
 const PANEL_DEFAULT_H = 320;   /* SCe @11793000 */
 
+const J2W_TERM_NODE = Object.freeze({
+  commandSubmit: 501,
+  tabSwitch: 502,
+  tabCreate: 503,
+  clear: 504
+});
+const J2W_EV_CLICK = 1 << 1;
+const J2W_EV_SUBMIT = 1 << 3;
+
+function dispatchTermJs2Wasm(nodeId, eventMask, payload) {
+  try {
+    const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+    if (!client || typeof client.dispatchEvent !== "function") return;
+    const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+    Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+  } catch {}
+}
+
 /* 1:1 action registry matching src/uikit/terminal/csg_uikit_terminal.c k_terminal_events[] */
 export const CSG_TERM_ACTIONS = Object.freeze({
   NEW: "terminal.new",
@@ -492,6 +510,11 @@ function runCommand(pane, rawCmd) {
   }
   pane.history.push(rawCmd);
   pane.historyIdx = pane.history.length;
+  dispatchTermJs2Wasm(J2W_TERM_NODE.commandSubmit, J2W_EV_SUBMIT, {
+    termId: pane.id,
+    cwd: pane.cwd,
+    length: cmd.length
+  });
 
   /* 1. Try real CSG1 transport first */
   if (transport.sendTerm(TERM_OP_INPUT, pane.id, textEncoder.encode(rawCmd + "\n"))) {
@@ -506,6 +529,10 @@ function runCommand(pane, rawCmd) {
   if (cmd === "clear") {
     pane.lines = [];
     pane.exitCode = 0;
+    dispatchTermJs2Wasm(J2W_TERM_NODE.clear, J2W_EV_CLICK, {
+      termId: pane.id,
+      source: "command"
+    });
     render();
     return;
   } else if (cmd === "help") {
@@ -537,13 +564,19 @@ function runCommand(pane, rawCmd) {
   render();
 }
 
-function addNewGroup() {
+function addNewGroup(opts = {}) {
   const pane = createPaneState("bash");
   const group = { anchorId: pane.id, title: pane.title, panes: [pane] };
   state.groups.push(group);
   state.activeGroupId = group.anchorId;
   state.activePaneId = pane.id;
   transport.sendTerm(TERM_OP_CREATE, pane.id);
+  if (!opts.silent) {
+    dispatchTermJs2Wasm(J2W_TERM_NODE.tabCreate, J2W_EV_CLICK, {
+      groupId: group.anchorId,
+      paneId: pane.id
+    });
+  }
   render();
 }
 
@@ -554,6 +587,11 @@ function splitGroup(group) {
   state.activeGroupId = group.anchorId;
   state.activePaneId = pane.id;
   transport.sendTerm(TERM_OP_SPLIT, pane.id);
+  dispatchTermJs2Wasm(J2W_TERM_NODE.tabCreate, J2W_EV_CLICK, {
+    groupId: group.anchorId,
+    paneId: pane.id,
+    split: true
+  });
   render();
 }
 
@@ -587,6 +625,10 @@ function renderSidebar() {
     labelBtn.addEventListener("click", () => {
       state.activeGroupId = g.anchorId;
       state.activePaneId = g.panes[0].id;
+      dispatchTermJs2Wasm(J2W_TERM_NODE.tabSwitch, J2W_EV_CLICK, {
+        groupId: g.anchorId,
+        paneId: g.panes[0].id
+      });
       render();
     });
 
@@ -700,6 +742,10 @@ function render() {
       if (state.activePaneId !== pane.id) {
         state.activePaneId = pane.id;
         els.panelCwdPill.textContent = pane.cwd;
+        dispatchTermJs2Wasm(J2W_TERM_NODE.tabSwitch, J2W_EV_CLICK, {
+          groupId: group.anchorId,
+          paneId: pane.id
+        });
       }
     });
     input.addEventListener("input", () => {
@@ -724,6 +770,10 @@ function render() {
         ev.preventDefault();
         pane.lines = [];
         transport.sendTerm(TERM_OP_CLEAR, pane.id);
+        dispatchTermJs2Wasm(J2W_TERM_NODE.clear, J2W_EV_CLICK, {
+          termId: pane.id,
+          source: "shortcut"
+        });
         render();
       } else if (ev.ctrlKey && !ev.shiftKey && keyLower === "c") {
         const selected = window.getSelection()?.toString() || "";
@@ -1021,7 +1071,7 @@ if (els.panel && els.splitContainer) {
     els.standaloneView.dataset.conversationId = standalone.conversationId || "";
     els.standaloneView.dataset.stepIndex = standalone.stepIndex !== undefined ? String(standalone.stepIndex) : "";
   }
-  addNewGroup();
+  addNewGroup({ silent: true });
   const serverUrl = new URLSearchParams(window.location.search).get("server");
   transport.connect(serverUrl);
 }

@@ -17,6 +17,24 @@
 
   var E = root.CsgDiffEngine;
 
+  var J2W_EDITOR_NODE = Object.freeze({
+    fileOpen: 601,
+    tabSwitch: 602,
+    diffSplitToggle: 603,
+    treeFilter: 604
+  });
+  var J2W_EV_CLICK = 1 << 1;
+  var J2W_EV_INPUT = 1 << 2;
+
+  function dispatchEditorJs2Wasm(nodeId, eventMask, payload) {
+    try {
+      var client = typeof window !== 'undefined' ? window.CSGJs2WasmClient : null;
+      if (!client || typeof client.dispatchEvent !== 'function') return;
+      var raw = typeof payload === 'string' ? payload : JSON.stringify(payload || {});
+      Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(function () {});
+    } catch (_e) {}
+  }
+
   /* Verbatim Material Symbols SVG paths from parity/reverse/bundles/main.js */
   var GLYPHS = {
     chevron_right: 'M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z',
@@ -799,6 +817,9 @@
       if (filterEl) {
         filterEl.addEventListener('input', function (ev) {
           state.treeFilter = ev.target.value;
+          dispatchEditorJs2Wasm(J2W_EDITOR_NODE.treeFilter, J2W_EV_INPUT, {
+            length: state.treeFilter.length
+          });
           render();
           var nextFilter = container.querySelector('[data-testid="file-tree-filter-input"]');
           if (nextFilter) {
@@ -811,6 +832,10 @@
             ev.preventDefault();
             ev.stopPropagation();
             state.treeFilter = '';
+            dispatchEditorJs2Wasm(J2W_EDITOR_NODE.treeFilter, J2W_EV_INPUT, {
+              length: 0,
+              cleared: true
+            });
             render();
             var nextFilter = container.querySelector('[data-testid="file-tree-filter-input"]');
             if (nextFilter) nextFilter.focus();
@@ -922,20 +947,35 @@
 
       if (act === 'editor.tab.select') {
         state.activeTab = btn.getAttribute('data-tab');
+        dispatchEditorJs2Wasm(J2W_EDITOR_NODE.tabSwitch, J2W_EV_CLICK, {
+          tab: state.activeTab || ''
+        });
       } else if (act === 'editor.tab.close') {
         ev.stopPropagation();
         var t = btn.getAttribute('data-tab');
         state.openTabs = state.openTabs.filter(function (x) { return x !== t; });
-        if (state.activeTab === t) state.activeTab = 'review';
+        if (state.activeTab === t) {
+          state.activeTab = 'review';
+          dispatchEditorJs2Wasm(J2W_EDITOR_NODE.tabSwitch, J2W_EV_CLICK, {
+            tab: state.activeTab,
+            closedTab: t || ''
+          });
+        }
       } else if (act === 'editor.tree.open_file') {
         var uri = btn.getAttribute('data-uri');
         if (state.openTabs.indexOf(uri) === -1) state.openTabs.push(uri);
         state.activeTab = uri;
+        dispatchEditorJs2Wasm(J2W_EDITOR_NODE.fileOpen, J2W_EV_CLICK, {
+          uri: uri || ''
+        });
       } else if (act === 'editor.tree.toggle_dir') {
         var dir = btn.getAttribute('data-dir');
         state.expandedDirs[dir] = state.expandedDirs[dir] === false;
       } else if (act === 'editor.diff.toggle_split') {
         state.renderSideBySide = !state.renderSideBySide;
+        dispatchEditorJs2Wasm(J2W_EDITOR_NODE.diffSplitToggle, J2W_EV_CLICK, {
+          renderSideBySide: state.renderSideBySide
+        });
       } else if (act === 'editor.diff.toggle_whitespace') {
         state.ignoreWhitespace = !state.ignoreWhitespace;
       } else if (act === 'editor.view.toggle_word_wrap') {
@@ -1000,6 +1040,10 @@
         return;
       } else if (act === 'editor.tree.clear_filter') {
         state.treeFilter = '';
+        dispatchEditorJs2Wasm(J2W_EDITOR_NODE.treeFilter, J2W_EV_INPUT, {
+          length: 0,
+          cleared: true
+        });
       } else if (act === 'editor.diff.select_mode') {
         if (btn.getAttribute('data-mode-pick') === 'true') {
           var nextMode = btn.getAttribute('data-mode-id');
@@ -1014,14 +1058,23 @@
         if (bcIdx === 0 && !bcPath) {
           state.treeFilter = '';
           state.activeTab = 'review';
+          dispatchEditorJs2Wasm(J2W_EDITOR_NODE.tabSwitch, J2W_EV_CLICK, {
+            tab: 'review'
+          });
         } else if (bcPath) {
           var exactFile = diffs.find(function (f) { return f.uri === bcPath; });
           if (exactFile) {
             if (state.openTabs.indexOf(bcPath) === -1) state.openTabs.push(bcPath);
             state.activeTab = bcPath;
+            dispatchEditorJs2Wasm(J2W_EDITOR_NODE.fileOpen, J2W_EV_CLICK, {
+              uri: bcPath
+            });
           } else {
             state.treeFilter = bcPath;
             state.expandedDirs[bcPath] = true;
+            dispatchEditorJs2Wasm(J2W_EDITOR_NODE.treeFilter, J2W_EV_INPUT, {
+              length: bcPath.length
+            });
           }
         }
       } else if (act === 'editor.diff.comment_line') {
@@ -1082,6 +1135,9 @@
         }
         if (state.openTabs.indexOf(uri) === -1) state.openTabs.push(uri);
         state.activeTab = uri;
+        dispatchEditorJs2Wasm(J2W_EDITOR_NODE.fileOpen, J2W_EV_CLICK, {
+          uri: uri || ''
+        });
         render();
       },
       destroy: destroy
