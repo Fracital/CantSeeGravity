@@ -2100,49 +2100,179 @@ static size_t render_conversations_json(char *out, size_t cap, int req_limit) {
 	return render_conversations_json_filtered(out, cap, req_limit, NULL);
 }
 
-static size_t render_ssh_hosts_json(char *out, size_t cap) {
-	size_t pos = (size_t)snprintf(
-		out, cap,
-		"{\"ok\":true,\"hosts\":[{\"host\":\"devbox\",\"authority\":\"ssh-remote+devbox\","
-		"\"label\":\"SSH: devbox\",\"user\":\"dev\",\"available\":true,\"current\":true}"
-	);
-	uint32_t count = 1u;
-	FILE *f = fopen("/home/dev/.ssh/config", "r");
-	if (f) {
-		char line[256];
-		while (fgets(line, sizeof(line), f) && pos + 256u < cap) {
-			const char *p = line;
+static pthread_mutex_t g_ssh_host_mu = PTHREAD_MUTEX_INITIALIZER;
+static char g_active_ssh_host[64] = "devbox";
+
+typedef struct {
+	char host[64];
+	char source[16];
+} csg_ssh_host_entry_t;
+
+static void get_active_ssh_host(char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	pthread_mutex_lock(&g_ssh_host_mu);
+	snprintf(out, cap, "%s", g_active_ssh_host[0] ? g_active_ssh_host : "devbox");
+	pthread_mutex_unlock(&g_ssh_host_mu);
+}
+
+static void set_active_ssh_host(const char *host) {
+	if (!host || !host[0]) return;
+	pthread_mutex_lock(&g_ssh_host_mu);
+	snprintf(g_active_ssh_host, sizeof(g_active_ssh_host), "%s", host);
+	pthread_mutex_unlock(&g_ssh_host_mu);
+}
+
+static bool is_safe_ssh_host_token(const char *tok) {
+	if (!tok || !tok[0]) return false;
+	size_t len = strlen(tok);
+	if (len == 0u || len >= 64u) return false;
+	if (tok[0] == '-' || tok[0] == '!' || tok[0] == '|') return false;
+	if (strchr(tok, '*') || strchr(tok, '?')) return false;
+	if (strcmp(tok, "github2") == 0 || strcmp(tok, "jail-github2") == 0) return false;
+	for (size_t i = 0u; i < len; i++) {
+		unsigned char ch = (unsigned char)tok[i];
+		if (!(isalnum(ch) || ch == '-' || ch == '_' || ch == '.' || ch == ':')) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static void append_ssh_host_unique(csg_ssh_host_entry_t *entries, size_t *count, size_t max_entries,
+                                   const char *host, const char *source) {
+	if (!entries || !count || *count >= max_entries || !is_safe_ssh_host_token(host)) return;
+	for (size_t i = 0u; i < *count; i++) {
+		if (strcmp(entries[i].host, host) == 0) return;
+	}
+	snprintf(entries[*count].host, sizeof(entries[*count].host), "%s", host);
+	snprintf(entries[*count].source, sizeof(entries[*count].source), "%s", source ? source : "ssh_config");
+	(*count)++;
+}
+
+static size_t collect_real_ssh_hosts(csg_ssh_host_entry_t *entries, size_t max_entries) {
+	size_t count = 0u;
+	append_ssh_host_unique(entries, &count, max_entries, "devbox", "local");
+	const char *home = getenv("HOME");
+	if (!home || !home[0]) home = "/home/dev";
+
+	char cfg_files[64][1024];
+	size_t nfiles = 0u;
+	snprintf(cfg_files[nfiles++], sizeof(cfg_files[0]), "%s/.ssh/config", home);
+
+	char cfg_dir[512];
+	snprintf(cfg_dir, sizeof(cfg_dir), "%s/.ssh/config.d", home);
+	DIR *dp = opendir(cfg_dir);
+	if (dp) {
+		struct dirent *ent;
+		while ((ent = readdir(dp)) != NULL && nfiles < 64u) {
+			if (ent->d_name[0] == '.') continue;
+			snprintf(cfg_files[nfiles++], sizeof(cfg_files[0]), "%s/%s", cfg_dir, ent->d_name);
+		}
+		closedir(dp);
+	}
+
+	for (size_t fi = 0u; fi < nfiles && count < max_entries; fi++) {
+		FILE *f = fopen(cfg_files[fi], "r");
+		if (!f) continue;
+		char line[512];
+		while (fgets(line, sizeof(line), f) && count < max_entries) {
+			char *p = line;
 			while (*p == ' ' || *p == '\t') p++;
-			if (strncmp(p, "Host ", 5) != 0 && strncmp(p, "host ", 5) != 0) continue;
+			if (strncasecmp(p, "Host ", 5) != 0 && strncasecmp(p, "Host\t", 5) != 0) continue;
 			p += 5;
-			while (*p) {
-				while (*p == ' ' || *p == '\t') p++;
-				if (*p == '\0' || *p == '\n' || *p == '\r' || *p == '#') break;
-				char tok[64];
-				size_t w = 0u;
-				while (*p && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r' && w + 1u < sizeof(tok)) {
-					tok[w++] = *p++;
-				}
-				tok[w] = '\0';
-				if (w == 0u || strchr(tok, '*') || strchr(tok, '?') || tok[0] == '!' || strcmp(tok, "devbox") == 0) {
-					continue;
-				}
-				char etok[96];
-				json_escape_into(tok, etok, sizeof(etok));
-				clamp_snprintf_pos(&pos, cap, snprintf(
-					out + pos, cap - pos,
-					",{\"host\":\"%s\",\"authority\":\"ssh-remote+%s\","
-					"\"label\":\"SSH: %s\",\"available\":true,\"current\":false}",
-					etok, etok, etok
-				));
-				count++;
+			char *saveptr = NULL;
+			for (char *tok = strtok_r(p, " \t\r\n", &saveptr);
+			     tok && count < max_entries;
+			     tok = strtok_r(NULL, " \t\r\n", &saveptr)) {
+				if (tok[0] == '#' || tok[0] == '!') break;
+				append_ssh_host_unique(entries, &count, max_entries, tok, "ssh_config");
 			}
 		}
 		fclose(f);
 	}
-	if (pos + 24u < cap) {
-		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+
+	char kh_path[512];
+	snprintf(kh_path, sizeof(kh_path), "%s/.ssh/known_hosts", home);
+	FILE *kf = fopen(kh_path, "r");
+	if (kf) {
+		char line[1024];
+		while (fgets(line, sizeof(line), kf) && count < max_entries) {
+			char *p = line;
+			while (*p == ' ' || *p == '\t') p++;
+			if (*p == '\0' || *p == '\n' || *p == '\r' || *p == '#' || *p == '|' || *p == '@') continue;
+			char *sp = p;
+			while (*sp && *sp != ' ' && *sp != '\t' && *sp != '\r' && *sp != '\n') sp++;
+			*sp = '\0';
+			char *saveptr = NULL;
+			for (char *tok = strtok_r(p, ",", &saveptr);
+			     tok && count < max_entries;
+			     tok = strtok_r(NULL, ",", &saveptr)) {
+				char clean[64];
+				const char *s = tok;
+				if (*s == '[') {
+					s++;
+					const char *rb = strchr(s, ']');
+					if (!rb) continue;
+					size_t n = (size_t)(rb - s);
+					if (n == 0u || n >= sizeof(clean)) continue;
+					memcpy(clean, s, n);
+					clean[n] = '\0';
+				} else {
+					snprintf(clean, sizeof(clean), "%s", s);
+				}
+				append_ssh_host_unique(entries, &count, max_entries, clean, "known_hosts");
+			}
+		}
+		fclose(kf);
 	}
+	return count;
+}
+
+static bool is_known_ssh_host(const char *host) {
+	if (!is_safe_ssh_host_token(host)) return false;
+	if (strcmp(host, "devbox") == 0 || strcmp(host, "local") == 0) return true;
+	csg_ssh_host_entry_t entries[96];
+	size_t n = collect_real_ssh_hosts(entries, 96u);
+	for (size_t i = 0u; i < n; i++) {
+		if (strcmp(entries[i].host, host) == 0) return true;
+	}
+	return false;
+}
+
+static size_t render_ssh_hosts_json(char *out, size_t cap) {
+	csg_ssh_host_entry_t entries[96];
+	size_t n = collect_real_ssh_hosts(entries, 96u);
+	char cur_host[64];
+	get_active_ssh_host(cur_host, sizeof(cur_host));
+	char ecur[96];
+	json_escape_into(cur_host, ecur, sizeof(ecur));
+
+	size_t pos = 0u;
+	clamp_snprintf_pos(&pos, cap, snprintf(
+		out + pos, cap - pos,
+		"{\"ok\":true,\"currentHost\":\"%s\",\"hosts\":[",
+		ecur
+	));
+	for (size_t i = 0u; i < n && pos + 96u < cap; i++) {
+		char eh[96];
+		json_escape_into(entries[i].host, eh, sizeof(eh));
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			out + pos, cap - pos, "%s\"%s\"", i > 0u ? "," : "", eh
+		));
+	}
+	clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"details\":["));
+	for (size_t i = 0u; i < n && pos + 256u < cap; i++) {
+		char eh[96];
+		json_escape_into(entries[i].host, eh, sizeof(eh));
+		bool is_cur = (strcmp(entries[i].host, cur_host) == 0);
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			out + pos, cap - pos,
+			"%s{\"host\":\"%s\",\"authority\":\"ssh-remote+%s\","
+			"\"label\":\"SSH: %s\",\"source\":\"%s\",\"available\":true,\"current\":%s}",
+			i > 0u ? "," : "", eh, eh, eh, entries[i].source, is_cur ? "true" : "false"
+		));
+	}
+	clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%zu}", n));
 	return pos;
 }
 
@@ -13685,15 +13815,18 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/remote/info") == 0) {
 			char active_cid[80] = "", eactive[112];
+			char cur_host[64] = "", ehost[96];
 			resolve_ag_active_conversation_id(active_cid, sizeof(active_cid));
 			json_escape_into(active_cid, eactive, sizeof(eactive));
+			get_active_ssh_host(cur_host, sizeof(cur_host));
+			json_escape_into(cur_host, ehost, sizeof(ehost));
 			snprintf(out_buf, sizeof(out_buf),
-			         "{\"ok\":true,\"authority\":\"ssh-remote+devbox\",\"label\":\"SSH: devbox\","
-			         "\"host\":\"devbox\",\"user\":\"dev\",\"os\":\"linux\",\"arch\":\"x86_64\","
+			         "{\"ok\":true,\"authority\":\"ssh-remote+%s\",\"label\":\"SSH: %s\","
+			         "\"host\":\"%s\",\"user\":\"dev\",\"os\":\"linux\",\"arch\":\"x86_64\","
 			         "\"home\":\"/home/dev\",\"transport\":\"ssh-tunnel\","
 			         "\"sidecar_scheme\":\"plugin://\",\"active_conversation_id\":\"%s\","
 			         "\"mcp_tools\":%u}",
-			         eactive, mcp.tool_count);
+			         ehost, ehost, ehost, eactive, mcp.tool_count);
 			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/projects") == 0) {
 			const char *cached = NULL;
@@ -13981,6 +14114,29 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			bool force_ref = (strcmp(force_s, "1") == 0 || strcmp(force_s, "true") == 0);
 			render_usage_json(out_buf, sizeof(out_buf), force_ref);
 			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/ssh/hosts") == 0) {
+			render_ssh_hosts_json(out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/ssh/select") == 0) {
+			char req_host[64] = "";
+			extract_json_str(body, "host", req_host, sizeof(req_host));
+			if (strcmp(req_host, "local") == 0) {
+				snprintf(req_host, sizeof(req_host), "devbox");
+			}
+			if (!is_safe_ssh_host_token(req_host)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_ssh_host\"}");
+			} else if (!is_known_ssh_host(req_host)) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"unknown_ssh_host\"}");
+			} else {
+				set_active_ssh_host(req_host);
+				char eh[96];
+				json_escape_into(req_host, eh, sizeof(eh));
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"host\":\"%s\",\"currentHost\":\"%s\","
+				         "\"authority\":\"ssh-remote+%s\",\"label\":\"SSH: %s\"}",
+				         eh, eh, eh, eh);
+				send_json(cfd, 200, "OK", out_buf);
+			}
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/messages/stream") == 0) {
 			char conv_id[64] = "", text[512] = "", model[64] = "";
 			extract_json_str(body, "conversation_id", conv_id, sizeof(conv_id));
@@ -14077,9 +14233,6 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				send_sse_event(cfd, "done", ev_json);
 				send_sse_end(cfd);
 			}
-		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/ssh/hosts") == 0) {
-			render_ssh_hosts_json(out_buf, sizeof(out_buf));
-			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/pinned") == 0) {
 			const char *cached = NULL;
 			get_cached_pinned_json(&cached);
@@ -15487,11 +15640,22 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			cancel_goal_idempotent_json(gid, now_ms, out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/terminal/exec") == 0) {
-			char cmd[4096] = "", cwd_in[512] = "", eff_cwd[1024] = "/home/dev/src/cantseegravity";
+			char cmd[4096] = "", cwd_in[512] = "", req_host[64] = "", target_host[64] = "devbox";
+			char eff_cwd[1024] = "/home/dev/src/cantseegravity";
 			extract_json_str(body, "command", cmd, sizeof(cmd));
 			extract_json_str(body, "cwd", cwd_in, sizeof(cwd_in));
+			extract_json_str(body, "host", req_host, sizeof(req_host));
+			if (req_host[0] != '\0') {
+				if (strcmp(req_host, "local") == 0) snprintf(target_host, sizeof(target_host), "devbox");
+				else snprintf(target_host, sizeof(target_host), "%s", req_host);
+			} else {
+				get_active_ssh_host(target_host, sizeof(target_host));
+			}
+			bool is_remote_ssh = (strcmp(target_host, "devbox") != 0 && strcmp(target_host, "local") != 0);
 			if (cmd[0] == '\0') {
 				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_command\"}");
+			} else if (is_remote_ssh && !is_known_ssh_host(target_host)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"unknown_ssh_host\"}");
 			} else {
 				if (cwd_in[0] != '\0') {
 					if (cwd_in[0] == '~' && (cwd_in[1] == '/' || cwd_in[1] == '\0')) {
@@ -15502,10 +15666,12 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						snprintf(eff_cwd, sizeof(eff_cwd), "%.511s", cwd_in);
 					}
 				}
-				struct stat cst;
-				if (stat(eff_cwd, &cst) != 0 || !S_ISDIR(cst.st_mode)) {
-					const char *home = getenv("HOME");
-					snprintf(eff_cwd, sizeof(eff_cwd), "%s", (home && home[0]) ? home : "/home/dev");
+				if (!is_remote_ssh) {
+					struct stat cst;
+					if (stat(eff_cwd, &cst) != 0 || !S_ISDIR(cst.st_mode)) {
+						const char *home = getenv("HOME");
+						snprintf(eff_cwd, sizeof(eff_cwd), "%s", (home && home[0]) ? home : "/home/dev");
+					}
 				}
 				int pfd[2] = {-1, -1};
 				if (pipe(pfd) != 0) {
@@ -15526,6 +15692,14 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						if (devnull >= 0) {
 							dup2(devnull, STDIN_FILENO);
 							close(devnull);
+						}
+						if (is_remote_ssh) {
+							execlp("ssh", "ssh",
+							       "-o", "BatchMode=yes",
+							       "-o", "ConnectTimeout=5",
+							       "-o", "StrictHostKeyChecking=accept-new",
+							       target_host, "--", cmd, (char *)NULL);
+							_exit(127);
 						}
 						if (chdir(eff_cwd) != 0) {
 							(void)chdir("/home/dev");
@@ -15614,12 +15788,14 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						json_escape_into(next_cwd, esc_cwd, sizeof(esc_cwd));
 						if (esc_out) {
 							json_escape_into(raw ? raw : "", esc_out, esc_cap);
-							size_t resp_cap = strlen(esc_out) + strlen(esc_cwd) + 256u;
+							char esc_host[96];
+							json_escape_into(target_host, esc_host, sizeof(esc_host));
+							size_t resp_cap = strlen(esc_out) + strlen(esc_cwd) + strlen(esc_host) + 256u;
 							char *resp = (char *)malloc(resp_cap);
 							if (resp) {
 								snprintf(resp, resp_cap,
-								         "{\"ok\":true,\"exit_code\":%d,\"cwd\":\"%s\",\"output\":\"%s\",\"timed_out\":%s}",
-								         exit_code, esc_cwd, esc_out, timed_out ? "true" : "false");
+								         "{\"ok\":true,\"host\":\"%s\",\"exit_code\":%d,\"cwd\":\"%s\",\"output\":\"%s\",\"timed_out\":%s}",
+								         esc_host, exit_code, esc_cwd, esc_out, timed_out ? "true" : "false");
 								send_json(cfd, 200, "OK", resp);
 								free(resp);
 							} else {
