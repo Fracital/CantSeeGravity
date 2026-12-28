@@ -4842,7 +4842,8 @@ export function sweepChatThreadIntegrity(rootEl) {
     const flexParents = new Set();
     for (const c of inlineCodes) {
       const p = c.parentElement;
-      if (!p || p.tagName === "PRE" || flexParents.has(p)) continue;
+      if (!p || p.tagName === "PRE" || flexParents.has(p) || p.getAttribute("data-csg-code-checked") === "1") continue;
+      p.setAttribute("data-csg-code-checked", "1");
       const disp = window.getComputedStyle(p).display || "";
       if (disp.includes("flex") || disp.includes("grid")) {
         flexParents.add(p);
@@ -6519,6 +6520,8 @@ if (typeof window !== "undefined") {
         }
       };
       let isSweepingChat = false;
+      let sweepRafPending = false;
+      let chatIntegrityMo = null;
       const sweepAllChatIntegrity = () => {
         if (isSweepingChat) return;
         isSweepingChat = true;
@@ -6527,7 +6530,24 @@ if (typeof window !== "undefined") {
           const chatRoot = document.getElementById("csg-slot-chat") || document.querySelector(".csg-live-chat-thread");
           if (chatRoot) sweepChatThreadIntegrity(chatRoot);
         } finally {
+          /* Drain self-inflicted DOM mutations so the MutationObserver does not re-trigger on our own upgrades */
+          if (chatIntegrityMo && typeof chatIntegrityMo.takeRecords === "function") {
+            chatIntegrityMo.takeRecords();
+          }
           isSweepingChat = false;
+        }
+      };
+      const scheduleSweepChatIntegrity = () => {
+        if (sweepRafPending) return;
+        sweepRafPending = true;
+        const run = () => {
+          sweepRafPending = false;
+          sweepAllChatIntegrity();
+        };
+        if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+          window.requestAnimationFrame(run);
+        } else {
+          setTimeout(run, 16);
         }
       };
       let chatObserverBound = false;
@@ -6536,20 +6556,20 @@ if (typeof window !== "undefined") {
         const slot = document.getElementById("csg-slot-chat");
         if (!slot) return;
         chatObserverBound = true;
-        const mo = new MutationObserver((mutations) => {
+        chatIntegrityMo = new MutationObserver((mutations) => {
           if (isSweepingChat) return;
           for (const m of mutations) {
             if (m.addedNodes && m.addedNodes.length > 0) {
-              sweepAllChatIntegrity();
+              scheduleSweepChatIntegrity();
               break;
             }
           }
         });
-        mo.observe(slot, { childList: true, subtree: true });
+        chatIntegrityMo.observe(slot, { childList: true, subtree: true });
         const sidebarPane = document.getElementById("sidebar-pane");
-        if (sidebarPane) mo.observe(sidebarPane, { childList: true, subtree: true });
+        if (sidebarPane) chatIntegrityMo.observe(sidebarPane, { childList: true, subtree: true });
         const tabstrip = document.getElementById("agy-browser-tabstrip");
-        if (tabstrip) mo.observe(tabstrip, { childList: true, subtree: true });
+        if (tabstrip) chatIntegrityMo.observe(tabstrip, { childList: true, subtree: true });
       };
       sweepAllChatIntegrity();
       bindChatIntegrityObserver();
