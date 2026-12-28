@@ -366,8 +366,8 @@ main#agy-home {
 
 /* Subtle top/left inset hairline below top-right buttons; zero bottom border (#1584 B, #1589, #2076 item 3) */
 main#agy-home {
-  border-top: 1px solid rgba(255, 255, 255, 0.10) !important;
-  border-left: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.06) !important;
   border-bottom: 0 !important;
   border-top-left-radius: 12px !important;
   border-bottom-left-radius: 0 !important;
@@ -398,6 +398,12 @@ body[data-csg-destination="NewRun"] #home-scroll {
   padding-top: 16px;
   padding-bottom: 8px;
   gap: 12px;
+}
+
+/* Align Home hero vertically with Antigravity 2.43.1 when aux side panel is open without altering closed C-matched rects */
+body[data-aux-open="true"][data-csg-destination="NewRun"] #home-scroll {
+  padding-top: 0;
+  padding-bottom: 24px;
 }
 
 @media (max-height: 840px) {
@@ -572,6 +578,13 @@ body[data-csg-destination="NewRun"] #home-scroll {
   line-height: 1.4;
   overflow: visible;
   font-size: 13px;
+  color: var(--secondary-foreground);
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.csg-workspace-bar button:hover {
+  color: var(--foreground);
+  background-color: var(--secondary);
 }
 
 .csg-workspace-bar button svg {
@@ -579,6 +592,7 @@ body[data-csg-destination="NewRun"] #home-scroll {
   flex-shrink: 0;
   width: 14px;
   height: 14px;
+  opacity: 0.82;
 }
 
 #csg-branch-picker > svg,
@@ -839,7 +853,7 @@ body:not([data-aux-open="true"]) [data-testid="aux-pane-overview"] {
 }
 
 body[data-aux-open="true"] #aux-side-panel-wrap {
-  width: var(--aux-pane-width-user, clamp(308px, calc((100vw - var(--sidebar-width, 256px)) * 0.48), 860px));
+  width: var(--aux-pane-width-user, clamp(308px, calc((100vw - var(--sidebar-width, 256px)) * 0.5), 860px));
   min-width: 308px;
   max-width: min(65vw, calc(100vw - 301px));
   opacity: 1;
@@ -856,25 +870,41 @@ body[data-aux-open="true"] #csg-slot-aux {
   overflow: hidden;
 }
 
-/* Aux launcher column padding and Search tabs, files and more pill parity */
+/* Aux launcher column padding and Search tabs, files and more pill parity (584x40 at y=112, 32px action pitch) */
 [data-testid="aux-pane-overview"]:has([data-aux-search="1"]) {
-  padding: 56px 32px 24px;
-  gap: 10px;
+  padding: 76px 32px 24px;
+  gap: 12px;
   align-items: center;
 }
 
 [data-testid="aux-pane-overview"]:has([data-aux-search="1"]) > * {
   width: 100%;
-  max-width: 460px;
+  max-width: 584px;
   margin-inline: auto;
+}
+
+[data-testid="aux-pane-overview"] > div:has(> [data-aux-more="1"]) {
+  position: relative;
+}
+
+[data-testid="aux-pane-overview"] [data-aux-more="1"] {
+  position: absolute;
+  right: -36px;
+  opacity: 0.45;
+  transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+[data-testid="aux-pane-overview"] [data-aux-more="1"]:hover,
+[data-testid="aux-pane-overview"] [data-aux-more="1"]:focus-visible {
+  opacity: 1;
 }
 
 [data-testid="aux-pane-overview"] div:has(> [data-aux-search="1"]) {
   border-radius: 9999px;
-  height: 36px;
-  padding-inline: 14px;
-  background: color-mix(in srgb, var(--agy-theme-bg, var(--card, #131317)) 36%, rgba(255, 255, 255, 0.04));
-  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14));
+  height: 40px;
+  padding-inline: 16px;
+  background: color-mix(in srgb, var(--agy-theme-bg, var(--card, #131317)) 52%, rgba(0, 0, 0, 0.22));
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.12));
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
@@ -883,19 +913,20 @@ body[data-aux-open="true"] #csg-slot-aux {
 [data-testid="aux-pane-overview"] div:has(> [data-aux-search="1"]):focus-within {
   border-color: var(--agy-theme-accent, var(--primary, #e23a3a));
   outline: none;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--agy-theme-accent, var(--primary, #e23a3a)) 45%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--agy-theme-accent, var(--primary, #e23a3a)) 35%, transparent);
 }
 
 [data-testid="aux-pane-overview"] [data-aux-actions="1"] {
-  gap: 2px;
+  gap: 0;
 }
 
 [data-testid="aux-pane-overview"] [data-aux-actions="1"] > button {
-  padding: 5px 10px;
+  padding: 6px 10px;
   gap: 8px;
-  min-height: 30px;
+  height: 32px;
+  min-height: 32px;
   font-size: 13px;
-  line-height: 18px;
+  line-height: 20px;
   border-radius: 8px;
 }
 

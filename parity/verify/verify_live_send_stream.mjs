@@ -1040,35 +1040,182 @@ async function run() {
       j2wSnapshotJson && typeof j2wSnapshotJson.patch_hex === "string"
         ? j2wSnapshotJson.patch_hex
         : "";
-    const vdomPatchDecode = await cdp.evalJs(`((hex) => {
+    const vdomRoundTrip = await cdp.evalJs(`(async (snapHex) => {
       const client = window.CSGJs2WasmClient;
       const hasDecode = Boolean(client && typeof client.decodeVdomPatchHex === "function");
       const hasApply = Boolean(client && typeof client.applyVdomPatchOps === "function");
+      const hasDispatch = Boolean(client && typeof client.dispatchEvent === "function");
       if (!hasDecode) {
         return {
-          hasDecodeVdomPatchHex: false,
-          hasApplyVdomPatchOps: hasApply,
-          patchBytes: Math.floor(String(hex || "").length / 2),
-          opsCount: 0,
-          hasCreateDiv: false,
-          hasIdAttr: false,
-          hasSetAttrIdRoot: false,
-          opsPreview: [],
+          decode: {
+            hasDecodeVdomPatchHex: false,
+            hasApplyVdomPatchOps: hasApply,
+            hasDispatchEvent: hasDispatch,
+            patchBytes: Math.floor(String(snapHex || "").length / 2),
+            opsCount: 0,
+            hasCreateDiv: false,
+            hasIdAttr: false,
+            hasSetAttrIdRoot: false,
+            opsPreview: [],
+          },
+          snapshotApply: {
+            applied: 0,
+            mapSize: 0,
+            rootFound: false,
+            rootTag: "",
+            rootId: "",
+            rootConvId: "",
+          },
+          dispatchRoundTrip: {
+            attempted: false,
+            retried: false,
+            ok: false,
+            enabled: false,
+            evaluated: false,
+            status: 0,
+            patchBytes: 0,
+            patchHexLen: 0,
+            opsCount: 0,
+            applied: 0,
+            childFound: false,
+            childTag: "",
+            childId: "",
+            childProbeAttr: "",
+            childText: "",
+            parentIsRoot: false,
+            expectedId: "",
+            expectedAttr: "",
+            expectedText: "",
+          },
         };
       }
-      const ops = client.decodeVdomPatchHex(hex);
-      const list = Array.isArray(ops) ? ops : [];
-      return {
+
+      const snapOps = client.decodeVdomPatchHex(snapHex);
+      const snapList = Array.isArray(snapOps) ? snapOps : [];
+      const decode = {
         hasDecodeVdomPatchHex: true,
         hasApplyVdomPatchOps: hasApply,
-        patchBytes: Math.floor(String(hex || "").length / 2),
-        opsCount: list.length,
-        hasCreateDiv: list.some((o) => o && o.op === "create_elem" && o.tag === "div"),
-        hasIdAttr: list.some((o) => o && o.op === "set_attr" && o.key === "id"),
-        hasSetAttrIdRoot: list.some((o) => o && o.op === "set_attr" && o.key === "id" && o.val === "root"),
-        opsPreview: list.slice(0, 6),
+        hasDispatchEvent: hasDispatch,
+        patchBytes: Math.floor(String(snapHex || "").length / 2),
+        opsCount: snapList.length,
+        hasCreateDiv: snapList.some((o) => o && o.op === "create_elem" && o.tag === "div"),
+        hasIdAttr: snapList.some((o) => o && o.op === "set_attr" && o.key === "id"),
+        hasSetAttrIdRoot: snapList.some((o) => o && o.op === "set_attr" && o.key === "id" && o.val === "root"),
+        opsPreview: snapList.slice(0, 6),
       };
+
+      const host = document.createElement("div");
+      const nodeMap = new Map();
+      let snapshotApply = {
+        applied: 0,
+        mapSize: 0,
+        rootFound: false,
+        rootTag: "",
+        rootId: "",
+        rootConvId: "",
+      };
+
+      if (hasApply && snapList.length > 0) {
+        const res = client.applyVdomPatchOps(host, snapList, nodeMap);
+        const rootEl = host.querySelector("div#root");
+        snapshotApply = {
+          applied: Number((res && res.applied) || 0),
+          mapSize: nodeMap.size,
+          rootFound: Boolean(rootEl),
+          rootTag: rootEl ? rootEl.tagName.toLowerCase() : "",
+          rootId: rootEl ? rootEl.id || "" : "",
+          rootConvId: rootEl ? rootEl.getAttribute("data-conversation-id") || "" : "",
+        };
+      }
+
+      const buildProbe = (suffix) => {
+        const probeToken = "w156-" + suffix;
+        const probeId = "w156-probe-" + suffix;
+        const probeText = "w156-vdom-ok:" + suffix;
+        const script =
+          'const r = document.getElementById("root");' +
+          'const el = document.createElement("article");' +
+          'el.setAttribute("id", ' + JSON.stringify(probeId) + ");" +
+          'el.setAttribute("data-w156-probe", ' + JSON.stringify(probeToken) + ");" +
+          "el.textContent = " + JSON.stringify(probeText) + ";" +
+          "r.appendChild(el);";
+        return { probeToken, probeId, probeText, script };
+      };
+
+      let dispatchRoundTrip = {
+        attempted: false,
+        retried: false,
+        ok: false,
+        enabled: false,
+        evaluated: false,
+        status: 0,
+        patchBytes: 0,
+        patchHexLen: 0,
+        opsCount: 0,
+        applied: 0,
+        childFound: false,
+        childTag: "",
+        childId: "",
+        childProbeAttr: "",
+        childText: "",
+        parentIsRoot: false,
+        expectedId: "",
+        expectedAttr: "",
+        expectedText: "",
+      };
+
+      if (hasDispatch && hasApply) {
+        const baseSuffix = String(Date.now()) + "-" + Math.floor(Math.random() * 100000);
+        let probe = buildProbe(baseSuffix);
+        let dispatchRes = await client.dispatchEvent(0, 1, "w156_vdom_probe", probe.script);
+        let retried = false;
+        if (
+          dispatchRes &&
+          dispatchRes.ok === true &&
+          (Number(dispatchRes.patch_bytes || 0) === 0 || !dispatchRes.patch_hex)
+        ) {
+          retried = true;
+          probe = buildProbe(baseSuffix + "-r2");
+          dispatchRes = await client.dispatchEvent(0, 1, "w156_vdom_probe", probe.script);
+        }
+
+        const dispatchHex =
+          dispatchRes && typeof dispatchRes.patch_hex === "string" ? dispatchRes.patch_hex : "";
+        const dispatchOps = dispatchHex ? client.decodeVdomPatchHex(dispatchHex) : [];
+        const dispatchList = Array.isArray(dispatchOps) ? dispatchOps : [];
+        const applyRes = client.applyVdomPatchOps(host, dispatchList, nodeMap);
+        const rootEl = host.querySelector("div#root");
+        const childEl = host.querySelector("#" + probe.probeId);
+
+        dispatchRoundTrip = {
+          attempted: true,
+          retried,
+          ok: Boolean(dispatchRes && dispatchRes.ok === true),
+          enabled: Boolean(dispatchRes && dispatchRes.enabled === true),
+          evaluated: Boolean(dispatchRes && dispatchRes.evaluated === true),
+          status: Number((dispatchRes && dispatchRes.status) || 0),
+          patchBytes: Number((dispatchRes && dispatchRes.patch_bytes) || 0),
+          patchHexLen: dispatchHex.length,
+          opsCount: dispatchList.length,
+          applied: Number((applyRes && applyRes.applied) || 0),
+          childFound: Boolean(childEl),
+          childTag: childEl ? childEl.tagName.toLowerCase() : "",
+          childId: childEl ? childEl.id || "" : "",
+          childProbeAttr: childEl ? childEl.getAttribute("data-w156-probe") || "" : "",
+          childText: childEl ? childEl.textContent || "" : "",
+          parentIsRoot: Boolean(childEl && rootEl && childEl.parentElement === rootEl),
+          expectedId: probe.probeId,
+          expectedAttr: probe.probeToken,
+          expectedText: probe.probeText,
+        };
+      }
+
+      return { decode, snapshotApply, dispatchRoundTrip };
     })(${JSON.stringify(patchHexForDecode)})`);
+
+    const vdomPatchDecode = vdomRoundTrip ? vdomRoundTrip.decode : null;
+    const vdomSnapshotApply = vdomRoundTrip ? vdomRoundTrip.snapshotApply : null;
+    const vdomDispatchRoundTrip = vdomRoundTrip ? vdomRoundTrip.dispatchRoundTrip : null;
 
     report.js2wasm = {
       interactiveToggle,
@@ -1085,6 +1232,8 @@ async function run() {
       },
       telemetry: j2wTelemetry,
       vdomPatchDecode,
+      vdomSnapshotApply,
+      vdomDispatchRoundTrip,
     };
 
     if (j2wRes.status !== 200 || !j2wStatusJson || j2wStatusJson.ok !== true || j2wStatusJson.enabled !== true) {
@@ -1121,6 +1270,8 @@ async function run() {
       });
     } else if (!vdomPatchDecode || !vdomPatchDecode.hasDecodeVdomPatchHex) {
       fail("js2wasm_vdom_decoder_missing", vdomPatchDecode);
+    } else if (!vdomPatchDecode.hasApplyVdomPatchOps) {
+      fail("js2wasm_vdom_applier_missing", vdomPatchDecode);
     } else if (patchHexForDecode.length > 0) {
       if (vdomPatchDecode.opsCount < 1) {
         fail("js2wasm_vdom_decode_ops_count", vdomPatchDecode);
@@ -1130,6 +1281,40 @@ async function run() {
       }
       if (vdomPatchDecode.hasIdAttr && !vdomPatchDecode.hasSetAttrIdRoot) {
         fail("js2wasm_vdom_decode_id_root", vdomPatchDecode);
+      }
+      if (
+        !vdomSnapshotApply ||
+        vdomSnapshotApply.applied < 1 ||
+        !vdomSnapshotApply.rootFound ||
+        vdomSnapshotApply.rootTag !== "div" ||
+        vdomSnapshotApply.rootId !== "root" ||
+        !vdomSnapshotApply.rootConvId
+      ) {
+        fail("js2wasm_vdom_snapshot_apply", vdomSnapshotApply);
+      }
+    }
+
+    if (j2wStatusJson && j2wStatusJson.runner === true) {
+      if (!vdomDispatchRoundTrip || !vdomDispatchRoundTrip.attempted) {
+        fail("js2wasm_vdom_dispatch_missing", vdomDispatchRoundTrip);
+      } else if (!vdomDispatchRoundTrip.ok || !vdomDispatchRoundTrip.enabled || !vdomDispatchRoundTrip.evaluated) {
+        fail("js2wasm_vdom_dispatch_failed", vdomDispatchRoundTrip);
+      } else if (
+        vdomDispatchRoundTrip.patchBytes <= 0 ||
+        vdomDispatchRoundTrip.patchHexLen <= 0 ||
+        vdomDispatchRoundTrip.opsCount < 1
+      ) {
+        fail("js2wasm_vdom_dispatch_empty_patch", vdomDispatchRoundTrip);
+      } else if (
+        vdomDispatchRoundTrip.applied < 1 ||
+        !vdomDispatchRoundTrip.childFound ||
+        vdomDispatchRoundTrip.childTag !== "article" ||
+        vdomDispatchRoundTrip.childId !== vdomDispatchRoundTrip.expectedId ||
+        vdomDispatchRoundTrip.childProbeAttr !== vdomDispatchRoundTrip.expectedAttr ||
+        vdomDispatchRoundTrip.childText !== vdomDispatchRoundTrip.expectedText ||
+        (vdomSnapshotApply && vdomSnapshotApply.rootFound && !vdomDispatchRoundTrip.parentIsRoot)
+      ) {
+        fail("js2wasm_vdom_dispatch_apply_mismatch", vdomDispatchRoundTrip);
       }
     }
 

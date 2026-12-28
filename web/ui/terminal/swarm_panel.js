@@ -17,6 +17,23 @@ const SVG_SWARM = `<span class="flex" style="width:16px;height:16px;"><img src="
 
 const SWARM_TAB_ORDER = ["overview", "board", "members", "graph"];
 
+const J2W_SWARM_NODE = Object.freeze({
+  filter: 741,
+  refresh: 742,
+  memberSelect: 743
+});
+const J2W_EV_CLICK = 1 << 1;
+const J2W_EV_INPUT = 1 << 2;
+
+function dispatchSwarmJs2Wasm(nodeId, eventMask, payload) {
+  try {
+    const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+    if (!client || typeof client.dispatchEvent !== "function") return;
+    const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+    Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+  } catch {}
+}
+
 function resolveApiBase(overrideBase) {
   if (typeof overrideBase === "string" && overrideBase.length > 0) {
     return overrideBase.replace(/\/+$/, "");
@@ -504,6 +521,12 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
         const cid = row.getAttribute("data-swarm-member-cid") || "";
         const name = row.getAttribute("data-swarm-member-name") || "";
         if (!cid) return;
+        dispatchSwarmJs2Wasm(J2W_SWARM_NODE.memberSelect, J2W_EV_CLICK, {
+          action: "member_click",
+          member: name,
+          conversation_id: cid,
+          tab: state.activeTab
+        });
         if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
           window.dispatchEvent(new CustomEvent("csg:open-conversation", {
             detail: { id: cid, conversation_id: cid, conversationId: cid, title: `Swarm Worker (${name})` }
@@ -555,6 +578,11 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
     filterInput.__csgBound = true;
     filterInput.addEventListener("input", () => {
       state.boardFilter = filterInput.value || "";
+      dispatchSwarmJs2Wasm(J2W_SWARM_NODE.filter, J2W_EV_INPUT, {
+        action: "board_filter",
+        filter: state.boardFilter.slice(0, 128),
+        tab: state.activeTab
+      });
       const boardList = hostEl.querySelector?.('[data-swarm-board-list="true"]');
       if (boardList && state.data) {
         const board = Array.isArray(state.data.board) ? state.data.board : [];
@@ -769,8 +797,17 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
     timer = setInterval(fetchSwarm, options.pollMs || 5000);
   }
 
+  const refreshSwarm = () => {
+    dispatchSwarmJs2Wasm(J2W_SWARM_NODE.refresh, J2W_EV_CLICK, {
+      action: "refresh",
+      conversation_id: conversationId,
+      tab: state.activeTab
+    });
+    return fetchSwarm();
+  };
+
   const handle = {
-    refresh: fetchSwarm,
+    refresh: refreshSwarm,
     setTab: (tab) => { state.activeTab = tab; paint(); },
     getState: () => ({
       activeTab: state.activeTab,

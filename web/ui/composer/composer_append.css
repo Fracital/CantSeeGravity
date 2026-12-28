@@ -147,8 +147,8 @@ html.agy-bg-active.agy-bg-glass #csg-composer-card {
   background-color: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 72%, transparent) !important;
   backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
   -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
-  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14)) !important;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16) !important;
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.12)) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.20) !important;
   isolation: isolate;
 }
 
@@ -688,7 +688,12 @@ html.agy-bg-active.agy-bg-glass #csg-frost-canvas {
   line-height: 16px;
   font-weight: 350;
   padding: 0 4px 0 8px;
+  color: var(--secondary-foreground);
   border-color: transparent;
+}
+
+[data-testid="model-selector-trigger"]:hover {
+  color: var(--foreground);
 }
 
 [data-testid="model-selector-trigger"]:focus:not(:focus-visible),
@@ -705,9 +710,14 @@ html.agy-bg-active.agy-bg-glass #csg-frost-canvas {
   font-size: 12px;
   line-height: 16px;
   font-weight: 350;
+  color: var(--secondary-foreground);
   border-radius: 9999px;
   border-color: transparent;
   outline: none;
+}
+
+[data-testid="permissions-selector-trigger"]:hover {
+  color: var(--foreground);
 }
 
 /* Keep composer snow and frost canvases stable without opacity/transition flicker */

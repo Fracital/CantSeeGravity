@@ -326,9 +326,94 @@ export function createJs2WasmClient() {
     };
   }
 
-  return {
+  const clientApi = {
     isAvailable, probeStatus, switchChat, dispatchEvent, dispatchBatch,
     evictIdle, getSnapshot, lastTelemetry, decodeVdomPatchHex, applyVdomPatchOps,
+  };
+  clientApi.mountVdomSurface = createMountVdomSurface(clientApi);
+  return clientApi;
+}
+
+const VDOM_EV_CLICK = 1 << 1;
+const VDOM_EV_INPUT = 1 << 2;
+
+function createMountVdomSurface(defaultClient) {
+  return function mountVdomSurface(containerEl, opts = {}) {
+    const cfg = opts && typeof opts === "object" ? opts : {};
+    const client = cfg.client || defaultClient || (typeof window !== "undefined" ? window.CSGJs2WasmClient : null);
+    const nodeMap = cfg.nodeMap instanceof Map ? cfg.nodeMap : new Map();
+    let destroyed = false;
+
+    const applyResponse = (res) => {
+      if (destroyed || !containerEl || !res || typeof res !== "object") {
+        return { ok: false, applied: 0, ops: 0, res: res || null };
+      }
+      const patchHex = typeof res.patch_hex === "string" ? res.patch_hex : "";
+      if (!patchHex) return { ok: Boolean(res.ok), applied: 0, ops: 0, res };
+      const ops = decodeVdomPatchHex(patchHex);
+      const applied = applyVdomPatchOps(containerEl, ops, nodeMap).applied;
+      return { ok: res.ok !== false, applied, ops: ops.length, res };
+    };
+
+    const findNodeId = (target) => {
+      for (let cur = target; cur && cur !== containerEl; cur = cur.parentNode || null) {
+        for (const [id, el] of nodeMap) if (el === cur) return id;
+      }
+      return 0;
+    };
+
+    const delegateEvent = (ev, mask, type) => {
+      if (destroyed || !client || typeof client.dispatchEvent !== "function") return;
+      const target = ev && ev.target ? ev.target : null;
+      const nodeId = findNodeId(target);
+      if (!nodeId) return;
+      const detail = { type, tag: String(target.tagName || "").toLowerCase() };
+      if (type === "input" && "value" in target) detail.value = String(target.value ?? "");
+      try {
+        Promise.resolve(client.dispatchEvent(nodeId, mask, JSON.stringify(detail)))
+          .then((res) => { if (!destroyed && res && res.patch_hex) applyResponse(res); })
+          .catch(() => {});
+      } catch {}
+    };
+
+    const onClick = (ev) => delegateEvent(ev, VDOM_EV_CLICK, "click");
+    const onInput = (ev) => delegateEvent(ev, VDOM_EV_INPUT, "input");
+    if (containerEl && typeof containerEl.addEventListener === "function") {
+      containerEl.addEventListener("click", onClick);
+      containerEl.addEventListener("input", onInput);
+    }
+
+    async function refresh() {
+      if (destroyed || !containerEl || !client || typeof client.getSnapshot !== "function") {
+        return { ok: false, applied: 0, ops: 0, res: null };
+      }
+      try { return applyResponse(await client.getSnapshot()); }
+      catch { return { ok: false, applied: 0, ops: 0, res: null }; }
+    }
+
+    async function evalScript(script, nodeId = 0, eventMask = 1, payload = "") {
+      if (destroyed || !containerEl || typeof script !== "string" || !script || !client || typeof client.dispatchEvent !== "function") {
+        return { ok: false, applied: 0, ops: 0, res: null };
+      }
+      try { return applyResponse(await client.dispatchEvent(nodeId, eventMask, payload, script)); }
+      catch { return { ok: false, applied: 0, ops: 0, res: null }; }
+    }
+
+    function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      if (containerEl && typeof containerEl.removeEventListener === "function") {
+        containerEl.removeEventListener("click", onClick);
+        containerEl.removeEventListener("input", onInput);
+      }
+      nodeMap.clear();
+    }
+
+    if (typeof cfg.patchHex === "string" && cfg.patchHex) applyResponse({ ok: true, patch_hex: cfg.patchHex });
+    else if (typeof cfg.script === "string" && cfg.script) evalScript(cfg.script).catch(() => {});
+    else if (cfg.autoRefresh === true) refresh().catch(() => {});
+
+    return { refresh, evalScript, destroy, getNodeMap: () => nodeMap };
   };
 }
 
@@ -337,10 +422,15 @@ export const CSGJs2WasmClient =
     ? window.CSGJs2WasmClient
     : createJs2WasmClient();
 
+export function mountVdomSurface(containerEl, opts) {
+  return CSGJs2WasmClient.mountVdomSurface(containerEl, opts);
+}
+
 if (typeof window !== "undefined") {
   window.CSGJs2WasmClient = window.CSGJs2WasmClient || CSGJs2WasmClient;
   window.CSGJs2WasmClient.decodeVdomPatchHex = window.CSGJs2WasmClient.decodeVdomPatchHex || decodeVdomPatchHex;
   window.CSGJs2WasmClient.applyVdomPatchOps = window.CSGJs2WasmClient.applyVdomPatchOps || applyVdomPatchOps;
+  window.CSGJs2WasmClient.mountVdomSurface = window.CSGJs2WasmClient.mountVdomSurface || mountVdomSurface;
 }
 
 export default CSGJs2WasmClient;
