@@ -6778,11 +6778,30 @@ function setupShellDropdownsAndProjects() {
     const loadSnapshotFallback = async (signal) => {
       if (gen !== activeOpenGen || cid !== activeConversationId) return false;
       try {
-        const snapUrls = Array.from(new Set([
+        let snap = null;
+        try {
+          const binUrls = Array.from(new Set([
+            `/api/thread/snapshot.bin?id=${encodeURIComponent(cid)}`,
+            ...(ENV_API_BASE ? [`${ENV_API_BASE}/api/thread/snapshot.bin?id=${encodeURIComponent(cid)}`] : [])
+          ]));
+          const binMod = window.CSGSnapshotBin || await import("/ui/extracted/snapshot_bin_client.js").catch(() => null);
+          if (binMod && typeof binMod.fetchThreadSnapshotBinary === "function") {
+            for (const bu of binUrls) {
+              if (gen !== activeOpenGen || cid !== activeConversationId) return false;
+              const decoded = await binMod.fetchThreadSnapshotBinary(bu, { credentials: "include", signal });
+              if (decoded && Array.isArray(decoded.turns) && decoded.turns.length > 0) {
+                snap = decoded;
+                break;
+              }
+            }
+          }
+        } catch (err) {
+          if (err && err.name === "AbortError") throw err;
+        }
+        const snapUrls = snap ? [] : Array.from(new Set([
           `/api/thread/snapshot?id=${encodeURIComponent(cid)}&limit=60`,
           ...(ENV_API_BASE ? [`${ENV_API_BASE}/api/thread/snapshot?id=${encodeURIComponent(cid)}&limit=60`] : [])
         ]));
-        let snap = null;
         for (const u of snapUrls) {
           if (gen !== activeOpenGen || cid !== activeConversationId) return false;
           try {
