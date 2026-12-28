@@ -1991,3 +1991,13 @@ svg.csg-wf-chevron.rotate-90,
 }
 
 /* running-items-card uses upstream Tailwind classes directly in live_status_expand.js (kI/Wyd/LGe/Q3) */
+
+/* Wave 160: CSS containment and off-screen paint skipping for older chat turns */
+.csg-live-chat-thread > div {
+  contain: layout style;
+}
+
+.csg-live-chat-thread > div:nth-last-child(n+8) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}

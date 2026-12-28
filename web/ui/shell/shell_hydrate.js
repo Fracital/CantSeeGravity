@@ -3063,6 +3063,7 @@ function setupShellDropdownsAndProjects() {
         body: JSON.stringify({ id: cid, archived: true }),
       }).catch(() => null);
       document.querySelector(`.agy-tab[data-conversation-id="${CSS.escape(cid)}"]`)?.remove();
+      tabDomCache.delete(cid);
       if (cid === activeConversationId) document.getElementById("new-conversation-button")?.click();
       notify("Conversation archived");
       return;
@@ -3081,6 +3082,7 @@ function setupShellDropdownsAndProjects() {
           body: JSON.stringify({ id: cid }),
         }).catch(() => null);
         document.querySelector(`.agy-tab[data-conversation-id="${CSS.escape(cid)}"]`)?.remove();
+        tabDomCache.delete(cid);
         if (cid === activeConversationId) document.getElementById("new-conversation-button")?.click();
         notify("Conversation deleted");
       }).catch(() => {});
@@ -6228,6 +6230,11 @@ function setupShellDropdownsAndProjects() {
       activeStreamAbort = null;
     }
   };
+  const TAB_DOM_CACHE_MAX = 6;
+  const tabDomCache = new Map();
+  const prefetchInFlight = new Set();
+  let hoverPrefetchTimer = null;
+
   const cacheSetConv = (cid, entry) => {
     if (!cid || !entry) return;
     if (window.CSGChatStore && typeof window.CSGChatStore.set === "function") {
@@ -6286,6 +6293,30 @@ function setupShellDropdownsAndProjects() {
     );
     const prevActiveCid = activeConversationId;
     const prevLastSeq = activeLastSeq;
+    const prevOldestSeq = activeOldestSeq;
+    if (prevActiveCid && prevActiveCid !== cid && chatSlotPre) {
+      const prevThread = chatSlotPre.querySelector(".csg-live-chat-thread");
+      if (prevThread && prevThread.childNodes.length > 0 && !prevThread.querySelector('[data-csg-loading-spinner="1"]')) {
+        const frag = document.createDocumentFragment();
+        while (prevThread.firstChild) frag.appendChild(prevThread.firstChild);
+        const prevDist = Math.max(0, (chatSlotPre.scrollHeight || 0) - (chatSlotPre.clientHeight || 0) - (chatSlotPre.scrollTop || 0));
+        if (tabDomCache.has(prevActiveCid)) tabDomCache.delete(prevActiveCid);
+        tabDomCache.set(prevActiveCid, {
+          frag,
+          scrollTop: chatSlotPre.scrollTop || 0,
+          pinnedBottom: prevDist <= 40,
+          lastSeq: prevLastSeq,
+          oldestSeq: prevOldestSeq,
+          hasMore: Boolean(activeScrollCtrl && typeof activeScrollCtrl.hasMore === "function" ? activeScrollCtrl.hasMore() : false),
+          savedAt: Date.now(),
+        });
+        while (tabDomCache.size > TAB_DOM_CACHE_MAX) {
+          const oldestDomKey = tabDomCache.keys().next().value;
+          if (oldestDomKey !== undefined) tabDomCache.delete(oldestDomKey);
+          else break;
+        }
+      }
+    }
     teardownActiveChat({ preserveDom: isSameSsrChat });
     if (prevActiveCid !== cid) {
       if (pollConversationTail._snapWatermarkBackoff instanceof Map) {
@@ -6444,6 +6475,24 @@ function setupShellDropdownsAndProjects() {
       );
       hydrateSsrThreadInPlace(chatSlot, thread, cid);
       initScrollController();
+      scheduleConversationTail();
+      return;
+    }
+    const domHit = !ssrSameConv && tabDomCache.has(cid) ? tabDomCache.get(cid) : null;
+    if (domHit && domHit.frag && domHit.frag.childNodes.length > 0) {
+      tabDomCache.delete(cid);
+      thread.replaceChildren(domHit.frag);
+      activeOldestSeq = domHit.oldestSeq || 0;
+      activeLastSeq = domHit.lastSeq || 0;
+      initialHasMore = Boolean(domHit.hasMore);
+      initScrollController();
+      renderChatTimeline(thread);
+      syncChatScrollbarCompensation();
+      if (activeScrollCtrl) activeScrollCtrl.setHasMore(initialHasMore, cid);
+      if (chatSlot) {
+        if (domHit.pinnedBottom) pinChatToBottom(chatSlot, thread);
+        else chatSlot.scrollTop = domHit.scrollTop || 0;
+      }
       scheduleConversationTail();
       return;
     }
@@ -10060,6 +10109,40 @@ function setupShellDropdownsAndProjects() {
 
   /* Universal middle-click on browser tabstrip (#3124, #3125): pinned -> New Conversation, unpinned -> close */
   const browserTabstripEl = document.getElementById("agy-browser-tabstrip");
+  if (browserTabstripEl) {
+    browserTabstripEl.addEventListener("pointerover", (ev) => {
+      const tab = ev.target && typeof ev.target.closest === "function"
+        ? ev.target.closest(".agy-tab[data-conversation-id]")
+        : null;
+      if (!tab) return;
+      const hoverCid = String(tab.getAttribute("data-conversation-id") || "").trim();
+      if (!hoverCid || hoverCid === activeConversationId || tabDomCache.has(hoverCid) || convTurnCache.has(hoverCid) || prefetchInFlight.has(hoverCid)) return;
+      if (hoverPrefetchTimer !== null) window.clearTimeout(hoverPrefetchTimer);
+      hoverPrefetchTimer = window.setTimeout(() => {
+        hoverPrefetchTimer = null;
+        if (hoverCid === activeConversationId || tabDomCache.has(hoverCid) || convTurnCache.has(hoverCid) || prefetchInFlight.has(hoverCid)) return;
+        prefetchInFlight.add(hoverCid);
+        fetch(`${ENV_API_BASE}/api/thread/snapshot?id=${encodeURIComponent(hoverCid)}&limit=60`, { credentials: "include" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((snap) => {
+            if (!snap || !Array.isArray(snap.turns) || snap.turns.length === 0) return;
+            let maxSeq = Number(snap.last_seq || 0);
+            for (const t of snap.turns) {
+              const s = Number(t?.seq ?? t?.step_index ?? 0);
+              if (s > maxSeq) maxSeq = s;
+            }
+            cacheSetConv(hoverCid, {
+              turns: snap.turns.slice(-60),
+              oldestSeq: Number(snap.oldest_seq || 0),
+              lastSeq: maxSeq,
+              hasMore: Boolean(snap.has_more),
+            });
+          })
+          .catch(() => {})
+          .finally(() => prefetchInFlight.delete(hoverCid));
+      }, 80);
+    }, { passive: true });
+  }
   if (browserTabstripEl && browserTabstripEl.dataset.csgAuxClickBound !== "1") {
     browserTabstripEl.dataset.csgAuxClickBound = "1";
     browserTabstripEl.addEventListener("mousedown", (ev) => {
