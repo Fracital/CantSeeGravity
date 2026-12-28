@@ -311,11 +311,19 @@ export function getLiveStepsFromSnapshot(snapshot) {
     for (const s of snapshot.in_flight_steps) pushStep(s);
   }
 
-  /* Scan all turns since the last user message (up to 24 tail turns) */
+  /* Scan only turns since the last user message or completed visible assistant prose turn */
   const turns = Array.isArray(snapshot.turns) ? snapshot.turns : [];
   let startIdx = Math.max(0, turns.length - 24);
   for (let i = turns.length - 1; i >= startIdx; i--) {
-    if (turns[i] && turns[i].role === "user") {
+    const cur = turns[i];
+    if (!cur || typeof cur !== "object") continue;
+    const curRole = String(cur.role || "").toLowerCase();
+    const curKind = String(cur.kind || "").toLowerCase();
+    const hasProse = String(cur.text || cur.content || "").trim().length > 0;
+    if (
+      curRole === "user" ||
+      (curRole === "assistant" && curKind !== "tool" && curKind !== "thinking" && curKind !== "thought" && hasProse)
+    ) {
       startIdx = i + 1;
       break;
     }

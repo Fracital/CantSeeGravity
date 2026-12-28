@@ -714,6 +714,16 @@ test("individual exported renderers handle edge cases cleanly", () => {
   assert.equal(formatWorkedForLabel([{ workedForSec: 125 }]), "Worked for 2m 5s");
   assert.ok(renderActionBarHtml(FIXED_NOW_MS - 300000, { nowMs: FIXED_NOW_MS }).includes("5m ago"));
   assert.ok(renderInlineMarkdownHtml("`foo`").includes("text-code"));
+  const nestedOlHtml = renderAssistantTurnHtml({
+    role: "assistant",
+    stepIndex: 99,
+    text: "1. Heading\n  - Sub A\n  - Sub B",
+  });
+  assert.ok(
+    nestedOlHtml.includes('<ol class="list-decimal pl-5">') &&
+      nestedOlHtml.includes('<ul class="list-disc pl-5 mt-1 space-y-1"><li>Sub A</li><li>Sub B</li></ul>'),
+    `expected nested UL inside OL, got: ${nestedOlHtml}`
+  );
 });
 
 console.log(`test_chat_thread_turns: ${passed}/${passed} passed`);

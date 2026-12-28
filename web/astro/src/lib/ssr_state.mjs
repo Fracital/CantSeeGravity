@@ -1082,8 +1082,18 @@ export function renderSsrMarkdown(rawText) {
           i++;
           continue;
         }
+        if (items.length > 0 && /^\s{2,}[-*+]\s+/.test(lines[i])) {
+          const subItems = [];
+          while (i < lines.length && /^\s{2,}[-*+]\s+/.test(lines[i])) {
+            const subLine = lines[i].trim().replace(/^[-*+]\s+/, "");
+            subItems.push(`<li>${renderSsrInlineMarkdown(subLine)}</li>`);
+            i++;
+          }
+          items[items.length - 1] += `<ul class="list-disc pl-5 mt-1 space-y-1">${subItems.join("")}</ul>`;
+          continue;
+        }
         if (items.length > 0 && /^\s{2,}\S/.test(lines[i]) && !/^\s*```/.test(lines[i])) {
-          const subLine = lines[i].trim().replace(/^[-*+]\s+/, "");
+          const subLine = lines[i].trim();
           items[items.length - 1] += `<br />${renderSsrInlineMarkdown(subLine)}`;
           i++;
           continue;

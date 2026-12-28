@@ -2223,9 +2223,22 @@ export function renderMarkdownToNodes(mdText) {
           i++;
           continue;
         }
+        if (currentLi && /^\s{2,}[-*+]\s+/.test(lines[i])) {
+          const subUl = document.createElement("ul");
+          subUl.className = "list-disc pl-5 mt-1 space-y-1";
+          while (i < lines.length && /^\s{2,}[-*+]\s+/.test(lines[i])) {
+            const subLi = document.createElement("li");
+            const subLine = lines[i].trim().replace(/^[-*+]\s+/, "");
+            subLi.innerHTML = renderInlineMarkdown(subLine, INLINE_NO_STRIP);
+            subUl.appendChild(subLi);
+            i++;
+          }
+          currentLi.appendChild(subUl);
+          continue;
+        }
         if (currentLi && /^\s{2,}\S/.test(lines[i]) && !/^\s*```/.test(lines[i])) {
           const subLine = lines[i].trim();
-          const subHtml = renderInlineMarkdown(subLine.replace(/^[-*+]\s+/, ""), INLINE_NO_STRIP);
+          const subHtml = renderInlineMarkdown(subLine, INLINE_NO_STRIP);
           currentLi.innerHTML += `<br>${subHtml}`;
           i++;
           continue;

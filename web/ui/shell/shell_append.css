@@ -1159,77 +1159,10 @@ body[data-aux-open="true"] #csg-slot-aux {
   pointer-events: auto;
 }
 
-#agy-sidebar-usage-section {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0 8px;
-}
-
 #agy-sidebar-usage-section:not([data-open="true"]) .agy-sidebar-usage-inner {
   margin: 0;
   padding: 0;
   border-width: 0;
-}
-
-.agy-sidebar-usage-collapse {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transform: translateY(-4px);
-  pointer-events: none;
-  transition:
-    grid-template-rows 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 180ms ease,
-    transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-#agy-sidebar-usage-section[data-open="true"] .agy-sidebar-usage-collapse {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  transform: translateY(0);
-  pointer-events: auto;
-}
-
-.agy-sidebar-usage-inner {
-  overflow: hidden;
-  min-height: 0;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--card) 85%, transparent);
-  margin: 4px 0 8px;
-  padding: 6px 8px;
-}
-
-.agy-sidebar-usage-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 2px 2px 4px;
-}
-
-.agy-sidebar-usage-title {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--foreground);
-}
-
-.agy-sidebar-usage-refresh {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--muted-foreground);
-  cursor: pointer;
-}
-
-.agy-sidebar-usage-refresh:hover {
-  background: color-mix(in srgb, var(--foreground) 10%, transparent);
-  color: var(--foreground);
 }
 
 /* Plugins Marketplace | Installed segmented pill container matching real AG (parity/dom/live_rip/plugins.json) */
@@ -1477,19 +1410,18 @@ html.agy-bg-active.agy-bg-glass #csg-composer-frost-canvas {
   justify-content: center;
   width: 28px;
   height: 28px;
-  background: transparent;
-  color: var(--agy-theme-fg-muted, var(--secondary-foreground));
+  background: var(--primary);
+  color: var(--primary-foreground, #ffffff);
   border: 0;
   border-radius: 9999px;
   padding: 6px;
   box-shadow: none !important;
-  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms ease;
+  transition: opacity 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms ease;
 }
 
 [data-testid="add-context-button"]:hover,
 .csg-add-context-btn:hover {
-  background: var(--agy-theme-hover-bg, var(--secondary));
-  color: var(--agy-theme-hover-fg, var(--foreground));
+  opacity: 0.9;
 }
 
 #csg-shell-mic {
@@ -1960,20 +1892,6 @@ button[aria-label^="Agent permissions"] > span {
   min-width: 28px !important;
   min-height: 28px !important;
   border-radius: 8px;
-}
-
-#agy-sidebar-usage-toggle-btn {
-  color: var(--secondary-foreground);
-}
-
-#agy-sidebar-usage-toggle-btn:hover {
-  background: var(--secondary);
-  color: var(--foreground);
-}
-
-#agy-sidebar-usage-toggle-btn[aria-pressed="true"] {
-  background: var(--secondary);
-  color: var(--foreground);
 }
 
 /* Snow dismiss X button hover state (verbatim main.js:20767-20768) */
