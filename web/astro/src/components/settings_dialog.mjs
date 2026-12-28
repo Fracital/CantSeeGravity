@@ -851,7 +851,7 @@ export function renderSettingsSidebarHtml(state) {
     `<div class="flex-1 flex flex-col gap-1 pb-3 overflow-y-auto">` +
     `<div class="flex flex-col gap-1">` +
     `<div class="sticky top-0 bg-sidebar px-2 pt-3 pb-1">` +
-    `<div class="agy-field focus-within-ring relative flex items-center h-8 rounded-lg bg-sidebar-muted border border-border">` +
+    `<div class="agy-field focus-within-ring relative flex items-center h-8 rounded-lg bg-sidebar-muted border border-border" style="background-color:rgba(255,255,255,0.043);border:1px solid rgba(255,255,255,0.14);border-radius:8px;">` +
     SVG_SEARCH +
     `<input type="text" role="combobox" aria-label="Search settings" aria-autocomplete="list" aria-expanded="${expanded ? "true" : "false"}" aria-controls="settings-search-listbox" data-settings-search="true" data-testid="settings-search-input" placeholder="Search settings" class="w-full h-full !pl-7 pr-7 bg-transparent outline-none no-focus-ring text-sm text-foreground placeholder:text-placeholder" value="${escapeHtml(st.searchQuery)}">` +
     `</div></div>` +
