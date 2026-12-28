@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import http from "node:http";
+import net from "node:net";
 import {
   NO_STORE_HEADERS,
   fetchSsrState,
@@ -517,6 +518,236 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+const AG_REAL_EXACT_PATHS = new Set([
+  "/main.js",
+  "/prism_bundle.js",
+  "/jetbox.css",
+  "/compiled_tailwind.css",
+  "/auth",
+]);
+
+function isAgRealProxyPath(pathname) {
+  return (
+    AG_REAL_EXACT_PATHS.has(pathname) ||
+    pathname.startsWith("/i18n/") ||
+    pathname.startsWith("/voice/") ||
+    pathname.startsWith("/sidecars/") ||
+    pathname.startsWith("/ag-mods/") ||
+    pathname.startsWith("/exa.")
+  );
+}
+
+const AG_REAL_MOD_SCRIPTS = [
+  "/ag-mods/domBus.js",
+  "/ag-mods/themePresets.js",
+  "/ag-mods/backgrounds.js",
+  "/ag-mods/tabStrip.js",
+];
+
+function buildAgRealBootScript(token) {
+  const safeTok = JSON.stringify(String(token || "")).replace(/</g, "\\u003c");
+  return `<script>
+(() => {
+  const html = document.documentElement;
+  for (const cls of ["dark", "agy-bg-active", "agy-bg-glass", "agy-custom-theme-active"]) {
+    html.classList.add(cls);
+  }
+  html.setAttribute("data-agy-wallpaper", "threads");
+  html.setAttribute("data-agy-browser-tabs", "top");
+  html.setAttribute("data-agy-tabbar-enabled", "1");
+  html.setAttribute("data-agy-tabbar-pos", "top");
+  try {
+    if (!localStorage.getItem("agy.themePreset")) localStorage.setItem("agy.themePreset", "christmas");
+    if (!localStorage.getItem("agy.wallpaper")) localStorage.setItem("agy.wallpaper", "threads");
+    if (!localStorage.getItem("agy.tabbar.enabled")) localStorage.setItem("agy.tabbar.enabled", "1");
+    if (!localStorage.getItem("agy.tabbar.pos")) localStorage.setItem("agy.tabbar.pos", "top");
+  } catch {}
+  const tok = ${safeTok};
+  if (tok && !String(location.hash || "").includes("t=")) {
+    try {
+      history.replaceState(null, "", location.pathname + location.search + "#t=" + encodeURIComponent(tok));
+    } catch {}
+  }
+  if (!window.__csgAgyModShimInstalled) {
+    window.__csgAgyModShimInstalled = true;
+    const ipcStub = {
+      invoke: async (ch) => {
+        if (/account|identity|profile/i.test(String(ch))) {
+          return { ok: true, displayName: "Darcy Reed", plan: "Ultra", email: "tickletickets@outlook.com", accounts: [] };
+        }
+        if (/usage|quota/i.test(String(ch))) return { ok: true, quotas: [] };
+        if (/multimonitor/i.test(String(ch))) return { ok: true, config: { enabled: false, workflowMode: "active-vs-inactive" } };
+        return { ok: true };
+      },
+      send: () => {},
+      on: () => () => {},
+      once: () => {},
+      off: () => {},
+      removeListener: () => {},
+    };
+    if (!window.electron) {
+      window.electron = { ipcRenderer: ipcStub, platform: "linux", isMac: false, isLinux: true, isWindows: false, getAppVersion: () => "2.43.1", openExternal: () => {} };
+    }
+    if (!window.antigravity && !window.agyBridge) {
+      window.agyBridge = { invoke: ipcStub.invoke, send: ipcStub.send, on: ipcStub.on, getIdentity: async () => ({ displayName: "Darcy Reed", plan: "Ultra" }), getAccounts: async () => [], getUsage: async () => ({ ok: true, quotas: [] }) };
+    }
+    if (!window.require) {
+      window.require = (mod) => (mod === "electron" ? { ipcRenderer: ipcStub, shell: { openExternal: () => {} } } : {});
+    }
+  }
+})();
+</script>`;
+}
+
+function injectAgRealShell(rawHtml, token) {
+  let html = String(rawHtml || "");
+  const headInject =
+    '<link rel="stylesheet" href="/ag-mods/live.css" />\n' +
+    buildAgRealBootScript(token) +
+    "\n";
+  if (html.includes("</head>")) {
+    html = html.replace("</head>", `${headInject}</head>`);
+  } else {
+    html = `${headInject}${html}`;
+  }
+  const modTags = AG_REAL_MOD_SCRIPTS.map((s) => `<script defer src="${s}"></script>`).join("\n");
+  if (html.includes("</body>")) {
+    html = html.replace("</body>", `${modTags}\n</body>`);
+  } else {
+    html = `${html}\n${modTags}`;
+  }
+  return html;
+}
+
+async function fetchAgRealBootHtml() {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 5000);
+  try {
+    const [mintRes, htmlRes] = await Promise.all([
+      fetch(`${ORCH_URL}/api/ag/mint`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+        signal: ac.signal,
+      }),
+      fetch(`${ORCH_URL}/__ag/`, {
+        method: "GET",
+        signal: ac.signal,
+      }),
+    ]);
+    if (!mintRes.ok || !htmlRes.ok) return null;
+    const mintJson = await mintRes.json();
+    const token = String(mintJson?.token || "");
+    if (!token) return null;
+    const rawHtml = await htmlRes.text();
+    if (!rawHtml || !rawHtml.includes("main.js")) return null;
+    return injectAgRealShell(rawHtml, token);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function proxyAgRealHttp(req, res, url) {
+  const authenticated = await verifyRequestAuthCached(req);
+  if (!authenticated) {
+    sendJson(res, 401, { ok: false, error: "unauthorized" });
+    return;
+  }
+  if (url.pathname.startsWith("/exa.")) {
+    const orchU = new URL(ORCH_URL);
+    const fwdHeaders = {};
+    for (const hk of [
+      "accept",
+      "content-type",
+      "content-length",
+      "cookie",
+      "connect-protocol-version",
+      "connect-timeout-ms",
+      "user-agent",
+    ]) {
+      if (req.headers[hk]) fwdHeaders[hk] = String(req.headers[hk]);
+    }
+    fwdHeaders.host = orchU.host;
+    fwdHeaders.origin = `http://${orchU.host}`;
+    const upReq = http.request(
+      {
+        hostname: orchU.hostname,
+        port: Number(orchU.port || 80),
+        path: `${url.pathname}${url.search}`,
+        method: req.method,
+        headers: fwdHeaders,
+      },
+      (upRes) => {
+        const outHeaders = {
+          ...NO_STORE_HEADERS,
+          "Content-Type": upRes.headers["content-type"] || "application/json",
+        };
+        if (upRes.headers["connect-content-encoding"]) {
+          outHeaders["connect-content-encoding"] = String(upRes.headers["connect-content-encoding"]);
+        }
+        if (upRes.headers["grpc-status"]) outHeaders["grpc-status"] = String(upRes.headers["grpc-status"]);
+        if (upRes.headers["grpc-message"]) outHeaders["grpc-message"] = String(upRes.headers["grpc-message"]);
+        res.writeHead(upRes.statusCode || 502, outHeaders);
+        if (typeof res.flushHeaders === "function") res.flushHeaders();
+        upRes.pipe(res);
+      }
+    );
+    upReq.on("error", () => {
+      if (!res.headersSent) sendJson(res, 502, { ok: false, error: "ag_exa_upstream_unavailable" });
+      else { try { res.end(); } catch {} }
+    });
+    req.on("aborted", () => { try { upReq.destroy(); } catch {} });
+    res.on("close", () => { try { upReq.destroy(); } catch {} });
+    req.pipe(upReq);
+    return;
+  }
+  let reqBody = null;
+  if (req.method === "POST" || req.method === "PUT" || req.method === "PATCH") {
+    const chunks = [];
+    let total = 0;
+    for await (const chunk of req) {
+      total += chunk.length;
+      if (total > 1048576) {
+        sendJson(res, 413, { ok: false, error: "payload_too_large" });
+        return;
+      }
+      chunks.push(chunk);
+    }
+    reqBody = Buffer.concat(chunks);
+  }
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 15000);
+  try {
+    const fwdHeaders = {};
+    for (const hk of ["accept", "content-type", "cookie", "user-agent"]) {
+      if (req.headers[hk]) fwdHeaders[hk] = String(req.headers[hk]);
+    }
+    const up = await fetch(`${ORCH_URL}${url.pathname}${url.search}`, {
+      method: req.method,
+      headers: fwdHeaders,
+      body: reqBody && reqBody.length > 0 ? reqBody : undefined,
+      signal: ac.signal,
+    });
+    const buf = Buffer.from(await up.arrayBuffer());
+    const outHeaders = {
+      ...NO_STORE_HEADERS,
+      "Content-Type": up.headers.get("content-type") || "application/octet-stream",
+      "Content-Length": String(buf.length),
+    };
+    const setCookies = typeof up.headers.getSetCookie === "function" ? up.headers.getSetCookie() : [];
+    if (setCookies.length > 0) outHeaders["Set-Cookie"] = setCookies;
+    else if (up.headers.get("set-cookie")) outHeaders["Set-Cookie"] = up.headers.get("set-cookie");
+    res.writeHead(up.status, outHeaders);
+    res.end(req.method === "HEAD" ? undefined : buf);
+  } catch {
+    sendJson(res, 502, { ok: false, error: "ag_upstream_unavailable" });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
     const isWriteApiProxy =
       (req.method === "GET" || req.method === "PUT" || req.method === "POST") &&
       (url.pathname === "/api/providers" ||
@@ -602,6 +833,11 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (isAgRealProxyPath(url.pathname)) {
+      await proxyAgRealHttp(req, res, url);
+      return;
+    }
+
     if (
       (req.method === "GET" || req.method === "HEAD") &&
       (url.pathname === "/" ||
@@ -620,6 +856,22 @@ const server = http.createServer(async (req, res) => {
       }
       const explicitNew = isPluginsRoute || isAutomationsRoute || (!convId && url.searchParams.get("new") === "1");
       const authenticated = await verifyRequestAuthCached(req);
+      if (authenticated && url.searchParams.get("legacy") !== "1") {
+        const realHtml = await fetchAgRealBootHtml();
+        if (realHtml) {
+          const buf = Buffer.from(realHtml, "utf8");
+          res.writeHead(200, {
+            ...NO_STORE_HEADERS,
+            "Content-Type": "text/html; charset=utf-8",
+            "Content-Length": String(buf.length),
+            "X-CSG-SSR": "1",
+            "X-CSG-SSR-Auth": "1",
+            "X-CSG-AG-REAL-JS": "1",
+          });
+          res.end(req.method === "HEAD" ? undefined : buf);
+          return;
+        }
+      }
       const lastConvCookie = authenticated && !explicitNew ? parseLastConvCookie(req) : "";
       const state = await fetchSsrState(convId, ORCH_URL, {
         authenticated,
@@ -670,6 +922,52 @@ const server = http.createServer(async (req, res) => {
       "Content-Type": "application/json; charset=utf-8",
     });
     res.end(JSON.stringify({ ok: false, error: String(err?.message || err) }));
+  }
+});
+
+server.on("upgrade", async (req, socket, head) => {
+  try {
+    const url = new URL(req.url || "/", `http://${req.headers.host || HOST}`);
+    if (url.pathname !== "/connect-websocket") {
+      socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    const authenticated = await verifyRequestAuthCached(req);
+    if (!authenticated) {
+      socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    const orchU = new URL(ORCH_URL);
+    const up = net.connect(Number(orchU.port || 80), orchU.hostname, () => {
+      const lines = [`GET ${url.pathname}${url.search} HTTP/1.1`];
+      lines.push(`Host: ${orchU.host}`);
+      lines.push(`Origin: http://${orchU.host}`);
+      for (const [k, v] of Object.entries(req.headers)) {
+        const kl = k.toLowerCase();
+        if (kl === "host" || kl === "origin") continue;
+        if (Array.isArray(v)) {
+          for (const item of v) lines.push(`${k}: ${item}`);
+        } else if (v !== undefined) {
+          lines.push(`${k}: ${v}`);
+        }
+      }
+      up.write(`${lines.join("\r\n")}\r\n\r\n`);
+      if (head && head.length > 0) up.write(head);
+      socket.pipe(up);
+      up.pipe(socket);
+    });
+    const cleanup = () => {
+      try { up.destroy(); } catch {}
+      try { socket.destroy(); } catch {}
+    };
+    up.on("error", cleanup);
+    socket.on("error", cleanup);
+    up.on("close", () => { try { socket.destroy(); } catch {} });
+    socket.on("close", () => { try { up.destroy(); } catch {} });
+  } catch {
+    try { socket.destroy(); } catch {}
   }
 });
 

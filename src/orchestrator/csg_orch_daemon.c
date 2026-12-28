@@ -1058,7 +1058,7 @@ static bool derive_step_focus_from_line(const char *line, char *out, size_t cap)
 				if (strcmp(last_tname, "post_message") == 0 ||
 				    strcmp(last_tname, "read_board") == 0 ||
 				    strcmp(last_tname, "swarm") == 0) {
-					snprintf(out, cap, "Coordinating swarm");
+					snprintf(out, cap, "Exploring");
 					return false;
 				}
 			}
@@ -1085,7 +1085,7 @@ static bool derive_step_focus_from_line(const char *line, char *out, size_t cap)
 	} else if (strstr(line, "\"post_message\"") != NULL ||
 	           strstr(line, "\"read_board\"") != NULL ||
 	           strstr(line, "\"swarm\"") != NULL) {
-		snprintf(out, cap, "Coordinating swarm");
+		snprintf(out, cap, "Exploring");
 	} else if (strstr(line, "\"thinking\":") != NULL) {
 		snprintf(out, cap, "Thinking");
 	}
@@ -11746,6 +11746,432 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 	return false;
 }
 
+/* =========================================================================
+ * Wave 214: Real Antigravity 2.43.1 HTTP + WebSocket loopback proxy,
+ *           bootstrap token minter (/api/ag/mint), and mod allowlist server.
+ * ========================================================================= */
+
+static pthread_mutex_t g_ag_ls_mu = PTHREAD_MUTEX_INITIALIZER;
+static uint64_t g_ag_ls_cached_ms = 0u;
+static uint16_t g_ag_ls_port = 0u;
+static char g_ag_ls_csrf[160] = "";
+
+static bool discover_live_ag_ls(uint16_t *out_port, char *out_csrf, size_t csrf_cap) {
+	if (!out_port || !out_csrf || csrf_cap == 0u) return false;
+	uint64_t now_ms = now_epoch_ms();
+	pthread_mutex_lock(&g_ag_ls_mu);
+	if (g_ag_ls_port != 0u && g_ag_ls_csrf[0] != '\0' && (now_ms - g_ag_ls_cached_ms) < 5000ULL) {
+		*out_port = g_ag_ls_port;
+		snprintf(out_csrf, csrf_cap, "%s", g_ag_ls_csrf);
+		pthread_mutex_unlock(&g_ag_ls_mu);
+		return true;
+	}
+	const char *home = getenv("HOME");
+	if (!home || home[0] == '\0') home = "/home/dev";
+	char ddir[256];
+	snprintf(ddir, sizeof(ddir), "%.200s/.gemini/antigravity/daemon", home);
+	DIR *dp = opendir(ddir);
+	if (!dp) {
+		pthread_mutex_unlock(&g_ag_ls_mu);
+		return false;
+	}
+	time_t best_mt = 0;
+	uint16_t best_port = 0u;
+	char best_csrf[160] = "";
+	struct dirent *de;
+	while ((de = readdir(dp)) != NULL) {
+		const char *nm = de->d_name;
+		size_t nl = strlen(nm);
+		if (nl < 9u || strncmp(nm, "ls_", 3u) != 0 || strcmp(nm + nl - 5u, ".json") != 0) continue;
+		char fp[512];
+		snprintf(fp, sizeof(fp), "%.255s/%.240s", ddir, nm);
+		struct stat st;
+		if (stat(fp, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+		if (best_port != 0u && st.st_mtime < best_mt) continue;
+		FILE *f = fopen(fp, "rb");
+		if (!f) continue;
+		char buf[2048];
+		size_t rn = fread(buf, 1u, sizeof(buf) - 1u, f);
+		fclose(f);
+		buf[rn] = '\0';
+		int hp = 0;
+		char tk[160] = "";
+		if (extract_json_int(buf, "httpPort", &hp) && hp > 0 && hp <= 65535 &&
+		    extract_json_str(buf, "csrfToken", tk, sizeof(tk)) && tk[0] != '\0') {
+			best_mt = st.st_mtime;
+			best_port = (uint16_t)hp;
+			snprintf(best_csrf, sizeof(best_csrf), "%s", tk);
+		}
+	}
+	closedir(dp);
+	if (best_port == 0u || best_csrf[0] == '\0') {
+		pthread_mutex_unlock(&g_ag_ls_mu);
+		return false;
+	}
+	g_ag_ls_port = best_port;
+	snprintf(g_ag_ls_csrf, sizeof(g_ag_ls_csrf), "%s", best_csrf);
+	g_ag_ls_cached_ms = now_ms;
+	*out_port = best_port;
+	snprintf(out_csrf, csrf_cap, "%s", best_csrf);
+	pthread_mutex_unlock(&g_ag_ls_mu);
+	return true;
+}
+
+static int ag_connect_loopback(uint16_t port) {
+	int ufd = socket(AF_INET, SOCK_STREAM, 0);
+	if (ufd < 0) return -1;
+	struct timeval tv;
+	tv.tv_sec = 10;
+	tv.tv_usec = 0;
+	setsockopt(ufd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+	setsockopt(ufd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+	struct sockaddr_in addr;
+	memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons(port);
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	if (connect(ufd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+		close(ufd);
+		return -1;
+	}
+	return ufd;
+}
+
+typedef struct {
+	int cfd;
+	int ufd;
+} ag_ws_pair_t;
+
+static void *ag_ws_splice_thread(void *arg) {
+	ag_ws_pair_t *pair = (ag_ws_pair_t *)arg;
+	int cfd = pair->cfd;
+	int ufd = pair->ufd;
+	free(pair);
+
+	struct timeval zero_tv;
+	zero_tv.tv_sec = 0;
+	zero_tv.tv_usec = 0;
+	setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &zero_tv, sizeof(zero_tv));
+	setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &zero_tv, sizeof(zero_tv));
+	setsockopt(ufd, SOL_SOCKET, SO_RCVTIMEO, &zero_tv, sizeof(zero_tv));
+	setsockopt(ufd, SOL_SOCKET, SO_SNDTIMEO, &zero_tv, sizeof(zero_tv));
+
+	uint8_t buf[32768];
+	struct pollfd fds[2];
+	fds[0].fd = cfd;
+	fds[0].events = POLLIN;
+	fds[1].fd = ufd;
+	fds[1].events = POLLIN;
+
+	for (;;) {
+		int pr = poll(fds, 2, 60000);
+		if (pr < 0) {
+			if (errno == EINTR) continue;
+			break;
+		}
+		if (pr == 0) continue;
+		if (fds[0].fd >= 0 && (fds[0].revents & (POLLIN | POLLHUP | POLLERR))) {
+			ssize_t r = recv(cfd, buf, sizeof(buf), 0);
+			if (r <= 0) {
+				shutdown(ufd, SHUT_WR);
+				fds[0].fd = -1;
+			} else if (!send_all(ufd, buf, (size_t)r)) {
+				break;
+			}
+		}
+		if (fds[1].fd >= 0 && (fds[1].revents & (POLLIN | POLLHUP | POLLERR))) {
+			ssize_t r = recv(ufd, buf, sizeof(buf), 0);
+			if (r <= 0 || !send_all(cfd, buf, (size_t)r)) break;
+		}
+	}
+	close(ufd);
+	close(cfd);
+	return NULL;
+}
+
+static bool try_handle_ag_mint(int cfd, const char *method, const char *raw_path) {
+	if (strcmp(method, "POST") != 0 || strcmp(raw_path, "/api/ag/mint") != 0) return false;
+	uint16_t ls_port = 0u;
+	char csrf[160] = "";
+	if (!discover_live_ag_ls(&ls_port, csrf, sizeof(csrf))) {
+		send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"ag_ls_unavailable\"}");
+		return true;
+	}
+	int ufd = ag_connect_loopback(ls_port);
+	if (ufd < 0) {
+		pthread_mutex_lock(&g_ag_ls_mu);
+		g_ag_ls_cached_ms = 0u;
+		pthread_mutex_unlock(&g_ag_ls_mu);
+		send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"ag_ls_connect_failed\"}");
+		return true;
+	}
+	char req[512];
+	int rlen = snprintf(
+		req, sizeof(req),
+		"POST /auth/mint HTTP/1.1\r\n"
+		"Host: 127.0.0.1:%u\r\n"
+		"Origin: http://127.0.0.1:%u\r\n"
+		"Content-Type: application/json\r\n"
+		"x-codeium-csrf-token: %s\r\n"
+		"Content-Length: 2\r\n"
+		"Connection: close\r\n\r\n{}",
+		(unsigned)ls_port, (unsigned)ls_port, csrf);
+	if (rlen <= 0 || !send_all(ufd, (const uint8_t *)req, (size_t)rlen)) {
+		close(ufd);
+		send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"ag_ls_send_failed\"}");
+		return true;
+	}
+	char resp[8192];
+	size_t total = 0u;
+	while (total < sizeof(resp) - 1u) {
+		ssize_t r = recv(ufd, resp + total, sizeof(resp) - 1u - total, 0);
+		if (r <= 0) break;
+		total += (size_t)r;
+	}
+	close(ufd);
+	resp[total] = '\0';
+	const char *rbody = strstr(resp, "\r\n\r\n");
+	if (!rbody) {
+		send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"ag_ls_bad_response\"}");
+		return true;
+	}
+	rbody += 4;
+	char tok[512] = "";
+	if (!extract_json_str(rbody, "token", tok, sizeof(tok)) &&
+	    !extract_json_str(rbody, "bootstrapToken", tok, sizeof(tok)) &&
+	    !extract_json_str(rbody, "bootstrap_token", tok, sizeof(tok))) {
+		send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"ag_mint_missing_token\"}");
+		return true;
+	}
+	char etok[1024];
+	json_escape_into(tok, etok, sizeof(etok));
+	char out[1200];
+	snprintf(out, sizeof(out), "{\"ok\":true,\"token\":\"%s\"}", etok);
+	send_json(cfd, 200, "OK", out);
+	return true;
+}
+
+static bool try_serve_ag_mod(int cfd, const char *method, const char *raw_path) {
+	if (strcmp(method, "GET") != 0 && strcmp(method, "HEAD") != 0) return false;
+	if (strncmp(raw_path, "/ag-mods/", 9u) != 0) return false;
+	const char *name = raw_path + 9u;
+	if (name[0] == '\0' || strchr(name, '/') != NULL || strstr(name, "..") != NULL) {
+		send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_mod_name\"}");
+		return true;
+	}
+	const char *ctype = NULL;
+	if (strcmp(name, "live.css") == 0) ctype = "text/css; charset=utf-8";
+	else if (strcmp(name, "domBus.js") == 0 ||
+	         strcmp(name, "themePresets.js") == 0 ||
+	         strcmp(name, "backgrounds.js") == 0 ||
+	         strcmp(name, "tabStrip.js") == 0) ctype = "application/javascript; charset=utf-8";
+	else if (strcmp(name, "avatar.png") == 0 || strcmp(name, "icon-2.0.png") == 0) ctype = "image/png";
+	else {
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"mod_not_found\"}");
+		return true;
+	}
+	const char *home = getenv("HOME");
+	if (!home || home[0] == '\0') home = "/home/dev";
+	char fp[512];
+	snprintf(fp, sizeof(fp), "%.200s/.local/share/antigravity-patch/%.64s", home, name);
+	int fd = open(fp, O_RDONLY);
+	if (fd < 0) {
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"mod_missing\"}");
+		return true;
+	}
+	struct stat st;
+	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+		close(fd);
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"mod_invalid\"}");
+		return true;
+	}
+	char hdr[512];
+	int hlen = snprintf(
+		hdr, sizeof(hdr),
+		"HTTP/1.1 200 OK\r\n"
+		"Content-Type: %s\r\n"
+		"Content-Length: %lld\r\n"
+		"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
+		"Connection: close\r\n\r\n",
+		ctype, (long long)st.st_size);
+	if (hlen > 0) (void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
+	if (strcmp(method, "GET") == 0) {
+		uint8_t chunk[32768];
+		ssize_t r;
+		while ((r = read(fd, chunk, sizeof(chunk))) > 0) {
+			if (!send_all(cfd, chunk, (size_t)r)) break;
+		}
+	}
+	close(fd);
+	return true;
+}
+
+static bool is_ag_proxy_path(const char *raw_path) {
+	if (strcmp(raw_path, "/__ag/") == 0 || strcmp(raw_path, "/__ag") == 0) return true;
+	if (strcmp(raw_path, "/main.js") == 0) return true;
+	if (strcmp(raw_path, "/prism_bundle.js") == 0) return true;
+	if (strcmp(raw_path, "/jetbox.css") == 0) return true;
+	if (strcmp(raw_path, "/compiled_tailwind.css") == 0) return true;
+	if (strcmp(raw_path, "/auth") == 0) return true;
+	if (strcmp(raw_path, "/connect-websocket") == 0) return true;
+	if (strncmp(raw_path, "/i18n/", 6u) == 0) return true;
+	if (strncmp(raw_path, "/voice/", 7u) == 0) return true;
+	if (strncmp(raw_path, "/sidecars/", 10u) == 0) return true;
+	if (strncmp(raw_path, "/exa.", 5u) == 0) return true;
+	return false;
+}
+
+static bool try_handle_ag_proxy(
+	int cfd,
+	const char *method,
+	const char *raw_path,
+	const char *query_str,
+	const char *small_req,
+	size_t n_read,
+	const char *hdr_end,
+	size_t expected_body,
+	bool *out_keep_open
+) {
+	if (out_keep_open) *out_keep_open = false;
+	if (!is_ag_proxy_path(raw_path)) return false;
+
+	uint16_t ls_port = 0u;
+	char csrf[160] = "";
+	if (!discover_live_ag_ls(&ls_port, csrf, sizeof(csrf))) {
+		send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"ag_ls_unavailable\"}");
+		return true;
+	}
+	int ufd = ag_connect_loopback(ls_port);
+	if (ufd < 0) {
+		pthread_mutex_lock(&g_ag_ls_mu);
+		g_ag_ls_cached_ms = 0u;
+		pthread_mutex_unlock(&g_ag_ls_mu);
+		send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"ag_ls_connect_failed\"}");
+		return true;
+	}
+
+	char up_hdr[16384];
+	size_t up_len = 0u;
+	const char *up_path = (strcmp(raw_path, "/__ag/") == 0 || strcmp(raw_path, "/__ag") == 0) ? "/" : raw_path;
+	if (query_str && query_str[0] != '\0') {
+		up_len += (size_t)snprintf(up_hdr + up_len, sizeof(up_hdr) - up_len,
+		                           "%s %s?%s HTTP/1.1\r\n", method, up_path, query_str);
+	} else {
+		up_len += (size_t)snprintf(up_hdr + up_len, sizeof(up_hdr) - up_len,
+		                           "%s %s HTTP/1.1\r\n", method, up_path);
+	}
+	up_len += (size_t)snprintf(up_hdr + up_len, sizeof(up_hdr) - up_len,
+	                           "Host: 127.0.0.1:%u\r\nOrigin: http://127.0.0.1:%u\r\n",
+	                           (unsigned)ls_port, (unsigned)ls_port);
+
+	char upgrade_val[64] = "";
+	(void)extract_http_header(small_req, "Upgrade", upgrade_val, sizeof(upgrade_val));
+	bool is_ws = (strcasecmp(upgrade_val, "websocket") == 0 || strcmp(raw_path, "/connect-websocket") == 0);
+	bool is_exa = (strncmp(raw_path, "/exa.", 5u) == 0);
+	bool has_csrf_hdr = false;
+
+	if (hdr_end) {
+		const char *line = strstr(small_req, "\r\n");
+		if (line) line += 2;
+		while (line && line < hdr_end && up_len < sizeof(up_hdr) - 128u) {
+			const char *eol = strstr(line, "\r\n");
+			if (!eol || eol == line) break;
+			size_t ll = (size_t)(eol - line);
+			if (ll >= 21u && strncasecmp(line, "x-codeium-csrf-token:", 21u) == 0) has_csrf_hdr = true;
+			bool skip = (ll >= 5u && strncasecmp(line, "Host:", 5u) == 0) ||
+			            (ll >= 7u && strncasecmp(line, "Origin:", 7u) == 0) ||
+			            (!is_ws && ll >= 11u && strncasecmp(line, "Connection:", 11u) == 0);
+			if (!skip && ll < (sizeof(up_hdr) - up_len - 4u)) {
+				memcpy(up_hdr + up_len, line, ll);
+				up_len += ll;
+				up_hdr[up_len++] = '\r';
+				up_hdr[up_len++] = '\n';
+			}
+			line = eol + 2;
+		}
+	}
+	if (is_exa && !has_csrf_hdr && csrf[0] != '\0' && up_len < sizeof(up_hdr) - 200u) {
+		up_len += (size_t)snprintf(up_hdr + up_len, sizeof(up_hdr) - up_len,
+		                           "x-codeium-csrf-token: %s\r\n", csrf);
+	}
+	if (!is_ws && up_len < sizeof(up_hdr) - 24u) {
+		up_len += (size_t)snprintf(up_hdr + up_len, sizeof(up_hdr) - up_len, "Connection: close\r\n");
+	}
+	if (up_len < sizeof(up_hdr) - 3u) {
+		up_hdr[up_len++] = '\r';
+		up_hdr[up_len++] = '\n';
+	}
+	if (!send_all(ufd, (const uint8_t *)up_hdr, up_len)) {
+		close(ufd);
+		send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"ag_ls_hdr_send_failed\"}");
+		return true;
+	}
+
+	if (hdr_end) {
+		const char *body_start = hdr_end + 4;
+		size_t hdr_bytes = (size_t)(body_start - small_req);
+		size_t already = (n_read > hdr_bytes) ? (n_read - hdr_bytes) : 0u;
+		if (already > 0u && !send_all(ufd, (const uint8_t *)body_start, already)) {
+			close(ufd);
+			return true;
+		}
+		if (!is_ws && expected_body > already) {
+			size_t rem = expected_body - already;
+			uint8_t bbuf[16384];
+			while (rem > 0u) {
+				size_t want = rem < sizeof(bbuf) ? rem : sizeof(bbuf);
+				ssize_t r = recv(cfd, bbuf, want, 0);
+				if (r <= 0) break;
+				if (!send_all(ufd, bbuf, (size_t)r)) {
+					close(ufd);
+					return true;
+				}
+				rem -= (size_t)r;
+			}
+		}
+	}
+
+	if (is_ws || is_exa) {
+		ag_ws_pair_t *pair = (ag_ws_pair_t *)malloc(sizeof(ag_ws_pair_t));
+		if (!pair) {
+			close(ufd);
+			send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"oom\"}");
+			return true;
+		}
+		pair->cfd = cfd;
+		pair->ufd = ufd;
+		pthread_t tid;
+		pthread_attr_t attr;
+		pthread_attr_init(&attr);
+		pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+		int pt_rc = pthread_create(&tid, &attr, ag_ws_splice_thread, pair);
+		if (pt_rc != 0) {
+			fprintf(stderr, "ag_ws_splice_thread pthread_create failed: %d (%s)\n", pt_rc, strerror(pt_rc));
+			fflush(stderr);
+			pthread_attr_destroy(&attr);
+			free(pair);
+			close(ufd);
+			send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"ws_thread_failed\"}");
+			return true;
+		}
+		pthread_attr_destroy(&attr);
+		if (out_keep_open) *out_keep_open = true;
+		return true;
+	}
+
+	uint8_t rbuf[32768];
+	size_t streamed = 0u;
+	size_t max_stream = 24u * 1024u * 1024u;
+	while (streamed < max_stream) {
+		ssize_t r = recv(ufd, rbuf, sizeof(rbuf), 0);
+		if (r <= 0) break;
+		if (!send_all(cfd, rbuf, (size_t)r)) break;
+		streamed += (size_t)r;
+	}
+	close(ufd);
+	return true;
+}
+
 static void handle_client_fd_locked(int cfd, const char *method, const char *raw_path, const char *query_str, const char *body, size_t body_len, bool is_mutating);
 
 static void *daemon_worker_thread(void *arg) {
@@ -11851,6 +12277,21 @@ static void *daemon_worker_thread(void *arg) {
 				close(cfd);
 				continue;
 			}
+		}
+
+		/* Wave 214: real Antigravity 2.43.1 mint/mods/HTTP+WS proxy (lock-free) */
+		if (try_handle_ag_mint(cfd, method, raw_path)) {
+			close(cfd);
+			continue;
+		}
+		if (try_serve_ag_mod(cfd, method, raw_path)) {
+			close(cfd);
+			continue;
+		}
+		bool ag_keep_open = false;
+		if (try_handle_ag_proxy(cfd, method, raw_path, query_str, small_req, (size_t)n, hdr_end, expected_body, &ag_keep_open)) {
+			if (!ag_keep_open) close(cfd);
+			continue;
 		}
 
 		/* Lock-free fast path for media/attachments/stickers so images NEVER wait on slow routes */
