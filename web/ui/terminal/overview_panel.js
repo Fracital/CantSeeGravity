@@ -1029,7 +1029,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
   };
 
   const toggleUsageSection = (force) => {
-    const next = typeof force === "boolean" ? force : !state.usageOpen;
+    const next = typeof force === "boolean" ? force : (!state.open ? true : !state.usageOpen);
     state.usageOpen = next;
     writeSidebarUsageOpenPref(next);
     if (next && !state.open) {

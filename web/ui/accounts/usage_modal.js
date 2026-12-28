@@ -162,7 +162,7 @@
       "[data-agy-usage-host='right-sidebar'] .agy-usage-col-label{min-width:48px;}" +
       "[data-agy-usage-host='right-sidebar'] .agy-usage-cell{min-width:48px;gap:2px;}" +
       "[data-agy-usage-host='right-sidebar'] .agy-usage-pct{font-size:10px;min-width:34px;width:34px;}" +
-      ".agy-usage-pct--label{width:auto;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:right;line-height:1.2;}" +
+      ".agy-usage-pct--label{width:auto;max-width:100%;white-space:nowrap;text-align:right;line-height:1.2;}" +
       ".agy-usage-ring-green{stroke:#22c55e;}" +
       ".agy-usage-ring-yellow{stroke:#eab308;}" +
       ".agy-usage-ring-red{stroke:#ef4444;}" +
@@ -402,9 +402,9 @@
       const isPaused = p.paused === true || p.inPool === false || p.in_pool === false || statusStr === "off" || statusStr === "paused";
       const paused = isDisabled || isPaused;
       const suspended = p.suspended === true || statusStr === "suspended";
-      const pausedLabel = isDisabled ? "Disabled" : (statusStr === "paused" ? "Paused" : (p.pausedLabel || "Off"));
+      const pausedLabel = isDisabled ? "Paused" : (statusStr === "paused" ? "Paused" : (p.pausedLabel || "Paused"));
       agyRows.push({
-        brand: p.email || p.label || p.brand || "Gemini",
+        brand: p.brand || "Gemini",
         plan: p.plan || p.tier || "",
         active: Boolean(p.active && !paused && !suspended),
         paused,
@@ -431,11 +431,11 @@
         const isPaused = pr.paused === true || pr.inPool === false || pr.in_pool === false || statusStr === "paused" || statusStr === "off";
         const paused = isDisabled || isPaused;
         const suspended = pr.suspended === true || statusStr === "suspended";
-        const brand = pr.email || pr.label || pr.name || pr.brand || pr.provider || "Provider";
-        const planText = pr.plan || pr.tier || (pr.brand && pr.email && !String(brand).toLowerCase().includes(String(pr.brand).toLowerCase()) ? pr.brand : "");
+        const brand = pr.brand || pr.provider || pr.name || pr.label || "Provider";
+        const planText = pr.plan || pr.tier || "";
         const h5 = pr.fiveHour !== undefined ? pr.fiveHour : (pr.five_hour !== undefined ? pr.five_hour : (pr.h5 !== undefined ? pr.h5 : pr.daily));
         const wk = pr.weekly !== undefined ? pr.weekly : (pr.wk !== undefined ? pr.wk : pr.wallet);
-        const pausedLabel = isDisabled ? "Disabled" : (statusStr === "paused" ? "Paused" : (statusStr === "off" ? "Off" : (pr.pausedLabel || "Paused")));
+        const pausedLabel = isDisabled ? "Paused" : (statusStr === "paused" ? "Paused" : (statusStr === "off" ? "Paused" : (pr.pausedLabel || "Paused")));
         providerRows.push({
           provider: pr.provider || pr.id || pr.brand || brand,
           brand,
@@ -552,8 +552,10 @@
     matrix.className = "agy-usage-matrix";
 
     if (norm.agyRows.length > 0) {
-      const cols = norm.use4Cols ? ["G 5h", "G Wk", "C 5h", "C Wk"] : ["G 5h", "G Wk", "C 5h"];
-      const colsClass = norm.use4Cols ? "agy-usage-cols-4" : "agy-usage-cols-3";
+      const isRightSidebar = isDomHost && hostEl.getAttribute && hostEl.getAttribute("data-agy-usage-host") === "right-sidebar";
+      const show4Cols = norm.use4Cols && !isRightSidebar;
+      const cols = show4Cols ? ["G 5h", "G Wk", "C 5h", "C Wk"] : ["G 5h", "G Wk", "C 5h"];
+      const colsClass = show4Cols ? "agy-usage-cols-4" : "agy-usage-cols-3";
       matrix.appendChild(buildUsageSectionHead("Antigravity", cols, colsClass));
       for (const r of norm.agyRows) {
         const cells = [
@@ -561,7 +563,7 @@
           buildQuotaCell(r.gWk, "Gemini Weekly", r.gWkReset),
           buildQuotaCell(r.c5h, "Claude 5h", r.c5hReset)
         ];
-        if (norm.use4Cols) {
+        if (show4Cols) {
           cells.push(buildQuotaCell(r.cWk, "Claude Weekly", r.cWkReset));
         }
         matrix.appendChild(

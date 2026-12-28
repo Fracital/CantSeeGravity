@@ -11300,15 +11300,16 @@ function setupShellDropdownsAndProjects() {
 
   toggleFloatingOverviewUsage = () => {
     const runUsageToggle = (handle) => {
-      if (handle && typeof handle.isOpen === "function" && !handle.isOpen() && typeof handle.setOpen === "function") {
+      const wasOpen = Boolean(handle && typeof handle.isOpen === "function" ? handle.isOpen() : false);
+      if (!wasOpen && handle && typeof handle.setOpen === "function") {
         handle.setOpen(true);
       }
       if (handle && typeof handle.toggleUsageSection === "function") {
-        handle.toggleUsageSection();
+        handle.toggleUsageSection(!wasOpen ? true : undefined);
         return;
       }
       if (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.toggleUsageSection === "function") {
-        window.CSGOverviewPanel.toggleUsageSection();
+        window.CSGOverviewPanel.toggleUsageSection(!wasOpen ? true : undefined);
       }
     };
     if (overviewHandle) {
