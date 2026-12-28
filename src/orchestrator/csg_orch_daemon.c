@@ -11566,16 +11566,19 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 
 	if (strcmp(raw_path, "/api/remote/info") == 0) {
 		char active_cid[80] = "", eactive[112];
+		char cur_host[64] = "", ehost[96];
 		swr_get_active_cid(active_cid, sizeof(active_cid));
 		json_escape_into(active_cid, eactive, sizeof(eactive));
-		char info_out[512];
+		get_active_ssh_host(cur_host, sizeof(cur_host));
+		json_escape_into(cur_host, ehost, sizeof(ehost));
+		char info_out[1024];
 		snprintf(info_out, sizeof(info_out),
-		         "{\"ok\":true,\"authority\":\"ssh-remote+devbox\",\"label\":\"SSH: devbox\","
-		         "\"host\":\"devbox\",\"user\":\"dev\",\"os\":\"linux\",\"arch\":\"x86_64\","
+		         "{\"ok\":true,\"authority\":\"ssh-remote+%s\",\"label\":\"SSH: %s\","
+		         "\"host\":\"%s\",\"user\":\"dev\",\"os\":\"linux\",\"arch\":\"x86_64\","
 		         "\"home\":\"/home/dev\",\"transport\":\"ssh-tunnel\","
 		         "\"sidecar_scheme\":\"plugin://\",\"active_conversation_id\":\"%s\","
 		         "\"mcp_tools\":%u}",
-		         eactive, g_main_mcp.tool_count);
+		         ehost, ehost, ehost, eactive, g_main_mcp.tool_count);
 		send_json(cfd, 200, "OK", info_out);
 		return true;
 	}

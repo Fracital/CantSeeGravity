@@ -9,7 +9,15 @@ import {
   parseLastConvCookie,
   verifyRequestAuth,
 } from "./src/lib/ssr_state.mjs";
-import { applyDefaultSidebarInboxMode } from "./src/lib/ag_wrapper_helpers.mjs";
+import {
+  CLAIM_BANKED_QUOTA_RPC,
+  SIDEBAR_INBOX_KEYS,
+  applyDefaultSidebarInboxMode,
+  createClaimBankedQuotaReset,
+  createNavigationHistoryTracker,
+  filterSshHosts,
+  normalizeSshHostsPayload,
+} from "./src/lib/ag_wrapper_helpers.mjs";
 
 const PORT = Number(process.env.PORT || process.env.CSG_SSR_PORT || 23104);
 const HOST = process.env.HOST || process.env.CSG_SSR_HOST || "127.0.0.1";
@@ -641,8 +649,12 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
     }
     if (!localStorage.getItem("agy.tabbar.enabled")) localStorage.setItem("agy.tabbar.enabled", "1");
     if (!localStorage.getItem("agy.tabbar.pos")) localStorage.setItem("agy.tabbar.pos", "top");
-    if (localStorage.getItem("sidebar_inbox_mode") === null) localStorage.setItem("sidebar_inbox_mode", "false");
+    const SIDEBAR_INBOX_KEYS = ${JSON.stringify(SIDEBAR_INBOX_KEYS)};
+    (${applyDefaultSidebarInboxMode.toString()})(localStorage);
   } catch {}
+  if (!window.__csgNavHistory) {
+    window.__csgNavHistory = (${createNavigationHistoryTracker.toString()})(window);
+  }
   const preload = window.__CSG_SSR_PRELOAD__ || {};
   const consumed = { list: false, persona: false, providers: false };
   if (!window.__csgAgyFetchRewritten && typeof window.fetch === "function") {
@@ -756,6 +768,19 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
         saveConfig: async (patch) => ({ ok: true, ...(patch || {}) }),
         saveLocalProfile: async (p) => ({ ok: true, profile: p || fallbackStatus.activeProfile }),
         getUsage: async () => mapApiUsageToBridge(await safeFetchJson("/api/usage")),
+        claimBankedQuotaReset: (() => {
+          const CLAIM_BANKED_QUOTA_RPC = ${JSON.stringify(CLAIM_BANKED_QUOTA_RPC)};
+          return (${createClaimBankedQuotaReset.toString()})({
+            getUsage: async () => mapApiUsageToBridge(await safeFetchJson("/api/usage")),
+            fetchFn: (u, init) => fetch(u, init),
+            rpcMethod: CLAIM_BANKED_QUOTA_RPC,
+            onMutate: (ev) => {
+              for (const cb of accountListeners) {
+                try { cb({ type: "quota-claimed", ...ev }); } catch {}
+              }
+            },
+          });
+        })(),
         listProviderModels: async () => (await safeFetchJson("/_agy/providers/state")) || { ok: true, models: [] },
         onStateChange: (cb) => {
           if (typeof cb === "function") accountListeners.add(cb);
@@ -795,22 +820,29 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
   }
   if (!window.__csgW220EnhancerInstalled) {
     window.__csgW220EnhancerInstalled = true;
+    const normalizeSshHostsPayload = ${normalizeSshHostsPayload.toString()};
+    const filterSshHosts = ${filterSshHosts.toString()};
+    let sshState = normalizeSshHostsPayload(preload.sshHosts || {});
     const getActiveHost = () => {
+      if (window.__csgActiveSshHost) return window.__csgActiveSshHost;
+      if (sshState.currentHost) return sshState.currentHost;
       try {
         const saved = localStorage.getItem("csg.activeSshHost");
-        if (saved && /^[a-zA-Z0-9._-]{1,64}$/.test(saved)) return saved;
+        if (saved && /^[a-zA-Z0-9._:-]{1,128}$/.test(saved)) return saved;
       } catch {}
-      return (preload.sshHosts && preload.sshHosts.currentHost) || "devbox";
+      return "devbox";
     };
-    const setActiveHost = (host) => {
-      const clean = String(host || "").trim();
-      if (!/^[a-zA-Z0-9._-]{1,64}$/.test(clean)) return;
-      try { localStorage.setItem("csg.activeSshHost", clean); } catch {}
-      const lbl = document.getElementById("csg-ssh-host-label");
-      if (lbl) lbl.textContent = "SSH: " + clean;
-      syncComposerHost(clean);
-      const menu = document.getElementById("csg-ssh-host-menu");
-      if (menu) menu.remove();
+    const refreshSshHosts = async () => {
+      try {
+        const r = await fetch("/api/ssh/hosts", { credentials: "include" });
+        if (!r.ok) return sshState;
+        const data = await r.json();
+        sshState = normalizeSshHostsPayload(data);
+        if (sshState.currentHost) window.__csgActiveSshHost = sshState.currentHost;
+        return sshState;
+      } catch {
+        return sshState;
+      }
     };
     const syncComposerHost = (host) => {
       const btns = document.querySelectorAll("button");
@@ -828,92 +860,305 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
         }
       }
     };
+    const setActiveHost = async (host) => {
+      const clean = String(host || "").trim();
+      if (!/^[a-zA-Z0-9._:-]{1,128}$/.test(clean)) return { ok: false, error: "invalid_ssh_host" };
+      let serverRes = null;
+      try {
+        const r = await fetch("/api/ssh/select", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ host: clean }),
+        });
+        serverRes = await r.json().catch(() => null);
+        if (!r.ok) return serverRes || { ok: false, status: r.status };
+      } catch {
+        return { ok: false, error: "network_error" };
+      }
+      const nextHost = (serverRes && serverRes.host) || clean;
+      window.__csgActiveSshHost = nextHost;
+      sshState = {
+        currentHost: nextHost,
+        hosts: sshState.hosts.map((item) => ({ ...item, current: item.host === nextHost })),
+      };
+      try { localStorage.setItem("csg.activeSshHost", nextHost); } catch {}
+      const lbl = document.getElementById("csg-ssh-host-label");
+      if (lbl) lbl.textContent = "SSH: " + nextHost;
+      const bar = document.getElementById("csg-ssh-host-bar");
+      if (bar) {
+        bar.setAttribute("data-ssh-host", nextHost);
+        bar.setAttribute("aria-label", "Remote host switcher: SSH: " + nextHost);
+      }
+      syncComposerHost(nextHost);
+      try {
+        window.dispatchEvent(new CustomEvent("csg:remote-host-switch", {
+          detail: { host: nextHost, authority: "ssh-remote+" + nextHost, label: "SSH: " + nextHost },
+        }));
+      } catch {}
+      const menu = document.getElementById("csg-ssh-host-menu");
+      if (menu) menu.remove();
+      return serverRes || { ok: true, host: nextHost };
+    };
+    window.__csgSwitchSshHost = setActiveHost;
+
     const closeSshMenu = (ev) => {
       const menu = document.getElementById("csg-ssh-host-menu");
       const bar = document.getElementById("csg-ssh-host-bar");
-      if (!menu) return;
+      if (!menu) {
+        document.removeEventListener("pointerdown", closeSshMenu);
+        return;
+      }
       if (ev && (menu.contains(ev.target) || (bar && bar.contains(ev.target)))) return;
       menu.remove();
+      document.removeEventListener("pointerdown", closeSshMenu);
+      if (bar) bar.setAttribute("aria-expanded", "false");
     };
-    const toggleSshMenu = () => {
+    const renderSshMenuRows = (listEl, hosts, active, query) => {
+      listEl.textContent = "";
+      const filtered = filterSshHosts(hosts, query);
+      if (filtered.length === 0) {
+        const empty = document.createElement("div");
+        empty.textContent = hosts.length === 0 ? "No SSH hosts found in ~/.ssh/config or ~/.ssh/known_hosts" : "No matching SSH hosts";
+        empty.style.cssText = "padding:8px;font-size:12px;color:rgba(236,236,239,0.55);";
+        listEl.appendChild(empty);
+        return;
+      }
+      for (const item of filtered) {
+        const h = item.host;
+        const row = document.createElement("button");
+        row.type = "button";
+        row.setAttribute("role", "menuitemradio");
+        row.setAttribute("aria-checked", h === active ? "true" : "false");
+        row.setAttribute("data-ssh-host-option", h);
+        row.style.cssText = "width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:0;border-radius:6px;background:" + (h === active ? "rgba(214,0,108,0.18)" : "transparent") + ";color:#ececef;cursor:pointer;text-align:left;font-size:12.5px;";
+        row.onmouseenter = () => { if (h !== active) row.style.background = "rgba(255,255,255,0.06)"; };
+        row.onmouseleave = () => { if (h !== active) row.style.background = "transparent"; };
+        const left = document.createElement("span");
+        left.style.cssText = "min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+        left.textContent = "SSH: " + h;
+        const right = document.createElement("span");
+        right.style.cssText = "display:inline-flex;align-items:center;gap:6px;flex-shrink:0;font-size:10.5px;color:rgba(236,236,239,0.55);";
+        const srcBadge = document.createElement("span");
+        srcBadge.textContent = item.source === "local" ? "local" : (item.source === "known_hosts" ? "known" : "config");
+        right.appendChild(srcBadge);
+        if (h === active) {
+          const chk = document.createElement("span");
+          chk.setAttribute("data-ssh-active-mark", "1");
+          chk.style.cssText = "color:#d6006c;font-weight:700;";
+          chk.textContent = "active";
+          right.appendChild(chk);
+        }
+        row.appendChild(left);
+        row.appendChild(right);
+        row.onclick = (e) => { e.stopPropagation(); void setActiveHost(h); };
+        listEl.appendChild(row);
+      }
+    };
+    const toggleSshMenu = async () => {
       const existing = document.getElementById("csg-ssh-host-menu");
-      if (existing) { existing.remove(); return; }
       const bar = document.getElementById("csg-ssh-host-bar");
+      if (existing) {
+        existing.remove();
+        if (bar) bar.setAttribute("aria-expanded", "false");
+        return;
+      }
       if (!bar) return;
-      const hosts = Array.isArray(preload.sshHosts?.hosts) && preload.sshHosts.hosts.length > 0
-        ? preload.sshHosts.hosts
-        : ["devbox", "divide", "wisp.baby", "edge", "amph", "host-bench"];
+      const latest = await refreshSshHosts();
       const active = getActiveHost();
       const rect = bar.getBoundingClientRect();
       const menu = document.createElement("div");
       menu.id = "csg-ssh-host-menu";
       menu.setAttribute("role", "menu");
-      menu.style.cssText = "position:fixed;left:" + Math.max(8, Math.round(rect.left)) + "px;bottom:" + Math.max(48, Math.round(window.innerHeight - rect.top + 6)) + "px;width:248px;max-height:320px;overflow-y:auto;background:rgba(15,0,17,0.96);border:1px solid #260019;border-radius:10px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,0.45);z-index:10020;color:#ececef;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12.5px;";
+      menu.setAttribute("data-testid", "ssh-host-switcher-menu");
+      menu.style.cssText = "position:fixed;left:" + Math.max(8, Math.round(rect.left)) + "px;bottom:" + Math.max(48, Math.round(window.innerHeight - rect.top + 6)) + "px;width:272px;max-height:360px;display:flex;flex-direction:column;background:rgba(15,0,17,0.97);border:1px solid #260019;border-radius:10px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,0.45);z-index:10020;color:#ececef;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12.5px;";
       const hdr = document.createElement("div");
-      hdr.textContent = "SSH Hosts";
+      hdr.textContent = "SSH Hosts (" + latest.hosts.length + ")";
       hdr.style.cssText = "padding:4px 8px 6px;font-size:11px;font-weight:600;color:rgba(236,236,239,0.6);text-transform:uppercase;letter-spacing:0.04em;";
       menu.appendChild(hdr);
-      for (const h of hosts) {
+      const search = document.createElement("input");
+      search.type = "text";
+      search.placeholder = "Filter SSH hosts...";
+      search.setAttribute("aria-label", "Filter SSH hosts");
+      search.style.cssText = "margin:0 4px 6px;padding:5px 8px;border-radius:6px;border:1px solid #260019;background:#08000a;color:#ececef;font-size:12px;outline:none;";
+      menu.appendChild(search);
+      const listEl = document.createElement("div");
+      listEl.style.cssText = "overflow-y:auto;max-height:260px;";
+      menu.appendChild(listEl);
+      renderSshMenuRows(listEl, latest.hosts, active, "");
+      search.oninput = () => renderSshMenuRows(listEl, latest.hosts, active, search.value);
+      document.body.appendChild(menu);
+      bar.setAttribute("aria-expanded", "true");
+      setTimeout(() => document.addEventListener("pointerdown", closeSshMenu), 0);
+    };
+
+    const closeBrandMenu = (ev) => {
+      const menu = document.getElementById("csg-brand-menu");
+      const btn = document.getElementById("csg-brand-menu-btn");
+      if (!menu) {
+        document.removeEventListener("pointerdown", closeBrandMenu);
+        return;
+      }
+      if (ev && (menu.contains(ev.target) || (btn && btn.contains(ev.target)))) return;
+      menu.remove();
+      document.removeEventListener("pointerdown", closeBrandMenu);
+      if (btn) btn.setAttribute("aria-expanded", "false");
+    };
+    const navigateSpa = (targetPath) => {
+      try {
+        history.pushState({ csgBrandNav: true }, "", targetPath);
+        window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+      } catch {
+        location.assign(targetPath);
+      }
+    };
+    const toggleBrandMenu = () => {
+      const existing = document.getElementById("csg-brand-menu");
+      const btn = document.getElementById("csg-brand-menu-btn");
+      if (existing) {
+        existing.remove();
+        if (btn) btn.setAttribute("aria-expanded", "false");
+        return;
+      }
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const menu = document.createElement("div");
+      menu.id = "csg-brand-menu";
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("data-testid", "app-logo-menu");
+      menu.style.cssText = "position:fixed;left:" + Math.max(8, Math.round(rect.left)) + "px;top:" + Math.max(40, Math.round(rect.bottom + 4)) + "px;width:224px;background:rgba(15,0,17,0.97);border:1px solid #260019;border-radius:10px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,0.48);z-index:10030;color:#ececef;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12.5px;";
+      const items = [
+        {
+          id: "brand-new-conv",
+          label: "New Conversation",
+          shortcut: "Ctrl+Shift+O",
+          run: () => {
+            const btnNew = document.querySelector('[data-testid="new-conversation-button"]') ||
+              Array.from(document.querySelectorAll("button,a")).find((el) => /^New Conversation$/i.test((el.textContent || "").trim()));
+            if (btnNew) btnNew.click();
+            else navigateSpa("/");
+          },
+        },
+        {
+          id: "brand-automations",
+          label: "Automations",
+          run: () => {
+            const link = Array.from(document.querySelectorAll("a,button")).find((el) => /^Automations$/i.test((el.textContent || "").trim()));
+            if (link) link.click();
+            else navigateSpa("/automations");
+          },
+        },
+        {
+          id: "brand-plugins",
+          label: "Plugins",
+          run: () => {
+            const link = Array.from(document.querySelectorAll("a,button")).find((el) => /^Plugins$/i.test((el.textContent || "").trim()));
+            if (link) link.click();
+            else navigateSpa("/plugins");
+          },
+        },
+        {
+          id: "brand-command-palette",
+          label: "Command Palette",
+          shortcut: "Ctrl+K",
+          run: () => {
+            document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", code: "KeyK", ctrlKey: true, bubbles: true, cancelable: true }));
+          },
+        },
+        {
+          id: "brand-usage",
+          label: "View Usage",
+          run: () => {
+            const prof = document.getElementById("agy-sidebar-profile-bar");
+            if (prof) prof.click();
+          },
+        },
+        {
+          id: "brand-reload",
+          label: "Reload Window",
+          run: () => location.reload(),
+        },
+      ];
+      for (const it of items) {
         const row = document.createElement("button");
         row.type = "button";
         row.setAttribute("role", "menuitem");
-        row.style.cssText = "width:100%;display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border:0;border-radius:6px;background:" + (h === active ? "rgba(214,0,108,0.18)" : "transparent") + ";color:#ececef;cursor:pointer;text-align:left;font-size:12.5px;";
-        row.onmouseenter = () => { if (h !== active) row.style.background = "rgba(255,255,255,0.06)"; };
-        row.onmouseleave = () => { if (h !== active) row.style.background = "transparent"; };
-        const nameSpan = document.createElement("span");
-        nameSpan.textContent = "SSH: " + h;
-        const mark = document.createElement("span");
-        mark.textContent = h === active ? "✓" : "";
-        mark.style.cssText = "color:#d6006c;font-weight:700;";
-        row.appendChild(nameSpan);
-        row.appendChild(mark);
-        row.onclick = (e) => { e.stopPropagation(); setActiveHost(h); };
+        row.setAttribute("data-testid", it.id);
+        row.style.cssText = "width:100%;display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:#ececef;cursor:pointer;text-align:left;font-size:12.5px;";
+        row.onmouseenter = () => { row.style.background = "rgba(255,255,255,0.08)"; };
+        row.onmouseleave = () => { row.style.background = "transparent"; };
+        const lbl = document.createElement("span");
+        lbl.textContent = it.label;
+        row.appendChild(lbl);
+        if (it.shortcut) {
+          const sc = document.createElement("span");
+          sc.textContent = it.shortcut;
+          sc.style.cssText = "font-size:11px;color:rgba(236,236,239,0.5);";
+          row.appendChild(sc);
+        }
+        row.onclick = (e) => {
+          e.stopPropagation();
+          closeBrandMenu();
+          it.run();
+        };
         menu.appendChild(row);
       }
       const sep = document.createElement("div");
       sep.style.cssText = "height:1px;background:#260019;margin:6px 4px;";
       menu.appendChild(sep);
-      const form = document.createElement("form");
-      form.style.cssText = "display:flex;gap:4px;padding:2px 4px;";
-      const inp = document.createElement("input");
-      inp.type = "text";
-      inp.placeholder = "Connect to SSH Host...";
-      inp.style.cssText = "flex:1;min-width:0;padding:5px 8px;border-radius:6px;border:1px solid #260019;background:#08000a;color:#ececef;font-size:12px;outline:none;";
-      const go = document.createElement("button");
-      go.type = "submit";
-      go.textContent = "Go";
-      go.style.cssText = "padding:5px 10px;border-radius:6px;border:0;background:#d6006c;color:#fff;font-size:12px;font-weight:600;cursor:pointer;";
-      form.appendChild(inp);
-      form.appendChild(go);
-      form.onsubmit = (e) => { e.preventDefault(); e.stopPropagation(); setActiveHost(inp.value); };
-      menu.appendChild(form);
+      const ver = document.createElement("div");
+      ver.textContent = "Antigravity 2.43.1";
+      ver.style.cssText = "padding:3px 8px;font-size:11px;color:rgba(236,236,239,0.45);";
+      menu.appendChild(ver);
       document.body.appendChild(menu);
-      setTimeout(() => document.addEventListener("pointerdown", closeSshMenu, { once: true }), 0);
+      btn.setAttribute("aria-expanded", "true");
+      setTimeout(() => document.addEventListener("pointerdown", closeBrandMenu), 0);
     };
+
+    const syncNavButtons = (st) => {
+      const state = st || (window.__csgNavHistory ? window.__csgNavHistory.getState() : { canGoBack: false, canGoForward: false });
+      const applyBtn = (id, enabled) => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.disabled = !enabled;
+        b.setAttribute("aria-disabled", enabled ? "false" : "true");
+        b.style.opacity = enabled ? "1" : "0.35";
+        b.style.cursor = enabled ? "pointer" : "not-allowed";
+      };
+      applyBtn("csg-nav-back", Boolean(state.canGoBack));
+      applyBtn("csg-nav-forward", Boolean(state.canGoForward));
+    };
+    if (window.__csgNavHistory && typeof window.__csgNavHistory.subscribe === "function") {
+      window.__csgNavHistory.subscribe(syncNavButtons);
+    }
+
     const enhanceHeaderAndSsh = () => {
       try {
         const activeHost = getActiveHost();
-        // 1. Compact A v logo + Back / Forward buttons in sidebar header
         if (!document.getElementById("csg-brand-menu-btn")) {
-          const allText = Array.from(document.querySelectorAll("div,span,a,button,h1,h2")).find((el) => {
-            if (el.children.length > 0) return false;
-            if ((el.textContent || "").trim() !== "Antigravity") return false;
-            const r = el.getBoundingClientRect();
-            return r.left >= 0 && r.left < 220 && r.top >= 0 && r.top < 110 && r.width > 0;
-          });
+          const allText = document.querySelector('[data-testid="sidebar-header-wordmark"]') ||
+            Array.from(document.querySelectorAll("div,span,a,button,h1,h2")).find((el) => {
+              if (el.children.length > 0) return false;
+              if ((el.textContent || "").trim() !== "Antigravity") return false;
+              const r = el.getBoundingClientRect();
+              return r.left >= 0 && r.left < 220 && r.top >= 0 && r.top < 110 && r.width > 0;
+            });
           if (allText) {
             const brandBtn = document.createElement("button");
             brandBtn.id = "csg-brand-menu-btn";
             brandBtn.type = "button";
-            brandBtn.title = "Antigravity";
-            brandBtn.style.cssText = "display:inline-flex;align-items:center;gap:4px;padding:3px 5px;border:0;border-radius:6px;background:transparent;color:#ececef;cursor:pointer;flex-shrink:0;";
+            brandBtn.title = "Antigravity menu";
+            brandBtn.setAttribute("aria-label", "Antigravity menu");
+            brandBtn.setAttribute("aria-haspopup", "menu");
+            brandBtn.setAttribute("aria-expanded", "false");
+            brandBtn.setAttribute("data-testid", "app-logo-menu-trigger");
+            brandBtn.style.cssText = "display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border:0;border-radius:6px;background:transparent;color:#ececef;cursor:pointer;flex-shrink:0;";
             brandBtn.onmouseenter = () => { brandBtn.style.background = "rgba(255,255,255,0.08)"; };
             brandBtn.onmouseleave = () => { brandBtn.style.background = "transparent"; };
             brandBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L4 21h3.2l2-4.8h5.6l2 4.8H20L12 2zm0 5.6l1.8 4.6h-3.6L12 7.6z"/></svg><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.65"><path d="M6 9l6 6 6-6"/></svg>';
-            brandBtn.onclick = () => {
-              const prof = document.getElementById("agy-sidebar-profile-bar");
-              if (prof) prof.click();
-            };
+            brandBtn.onclick = (e) => { e.stopPropagation(); toggleBrandMenu(); };
+            const logoSibling = allText.parentElement && allText.parentElement.querySelector('[data-testid="sidebar-header-logo"]');
+            if (logoSibling) logoSibling.style.display = "none";
             allText.textContent = "";
             allText.appendChild(brandBtn);
           }
@@ -925,47 +1170,54 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
             return r.left >= 0 && r.left < 260 && r.top >= 28 && r.top < 100 && r.width > 12 && r.width < 44 && r.height > 12 && r.height < 44;
           });
           topBtns.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
-          const searchBtn = topBtns.length > 0 ? topBtns[topBtns.length - 1] : null;
+          const searchBtn = document.querySelector('[data-testid="sidebar-search-button"]') ||
+            (topBtns.length > 0 ? topBtns[topBtns.length - 1] : null);
           if (searchBtn && searchBtn.parentElement) {
-            const mkNavBtn = (id, title, pathD, fn) => {
+            const mkNavBtn = (id, testid, title, pathD, fn) => {
               const btn = document.createElement("button");
               btn.id = id;
               btn.type = "button";
               btn.title = title;
               btn.setAttribute("aria-label", title);
-              btn.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:rgba(236,236,239,0.78);cursor:pointer;flex-shrink:0;";
-              btn.onmouseenter = () => { btn.style.background = "rgba(255,255,255,0.08)"; btn.style.color = "#fff"; };
+              btn.setAttribute("data-testid", testid);
+              btn.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:rgba(236,236,239,0.78);cursor:not-allowed;opacity:0.35;flex-shrink:0;";
+              btn.onmouseenter = () => { if (!btn.disabled) { btn.style.background = "rgba(255,255,255,0.08)"; btn.style.color = "#fff"; } };
               btn.onmouseleave = () => { btn.style.background = "transparent"; btn.style.color = "rgba(236,236,239,0.78)"; };
               btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + pathD + '"/></svg>';
-              btn.onclick = fn;
+              btn.onclick = (e) => { e.stopPropagation(); if (!btn.disabled) fn(); };
               return btn;
             };
-            const backBtn = mkNavBtn("csg-nav-back", "Back", "M19 12H5M12 19l-7-7 7-7", () => history.back());
-            const fwdBtn = mkNavBtn("csg-nav-forward", "Forward", "M5 12h14M12 5l7 7-7 7", () => history.forward());
+            const backBtn = mkNavBtn("csg-nav-back", "header-nav-back", "Back", "M19 12H5M12 19l-7-7 7-7", () => window.__csgNavHistory && window.__csgNavHistory.back());
+            const fwdBtn = mkNavBtn("csg-nav-forward", "header-nav-forward", "Forward", "M5 12h14M12 5l7 7-7 7", () => window.__csgNavHistory && window.__csgNavHistory.forward());
             searchBtn.parentElement.insertBefore(backBtn, searchBtn);
             searchBtn.parentElement.insertBefore(fwdBtn, searchBtn);
+            syncNavButtons();
           }
         }
-        // 2. SSH: devbox footer row directly above Darcy Reed profile bar
         const profBar = document.getElementById("agy-sidebar-profile-bar");
         if (profBar && profBar.parentElement && !document.getElementById("csg-ssh-host-bar")) {
           const sshBar = document.createElement("button");
           sshBar.id = "csg-ssh-host-bar";
           sshBar.type = "button";
+          sshBar.setAttribute("data-testid", "sidebar-ssh-host-button");
+          sshBar.setAttribute("data-ssh-host", activeHost);
+          sshBar.setAttribute("aria-label", "Remote host switcher: SSH: " + activeHost);
+          sshBar.setAttribute("aria-haspopup", "menu");
+          sshBar.setAttribute("aria-expanded", "false");
           sshBar.style.cssText = "width:100%;display:flex;align-items:center;justify-content:space-between;padding:7px 12px;border:0;border-top:1px solid rgba(255,255,255,0.06);background:transparent;color:rgba(236,236,239,0.88);cursor:pointer;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12.5px;text-align:left;";
           sshBar.onmouseenter = () => { sshBar.style.background = "rgba(255,255,255,0.06)"; };
           sshBar.onmouseleave = () => { sshBar.style.background = "transparent"; };
           sshBar.innerHTML = '<span style="display:inline-flex;align-items:center;gap:8px;min-width:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;flex-shrink:0;"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9l3 3-3 3M11 15h5"/></svg><span id="csg-ssh-host-label" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">SSH: ' + activeHost + '</span></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.55;flex-shrink:0;"><path d="M6 9l6 6 6-6"/></svg>';
-          sshBar.onclick = (e) => { e.stopPropagation(); toggleSshMenu(); };
+          sshBar.onclick = (e) => { e.stopPropagation(); void toggleSshMenu(); };
           profBar.parentElement.insertBefore(sshBar, profBar);
         }
         syncComposerHost(activeHost);
       } catch {}
     };
-    let enhTimer = null;
+    let enhRaf = 0;
     const sched = () => {
-      if (enhTimer) return;
-      enhTimer = setTimeout(() => { enhTimer = null; enhanceHeaderAndSsh(); }, 180);
+      if (enhRaf) return;
+      enhRaf = requestAnimationFrame(() => { enhRaf = 0; enhanceHeaderAndSsh(); });
     };
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", () => { enhanceHeaderAndSsh(); setTimeout(enhanceHeaderAndSsh, 800); setTimeout(enhanceHeaderAndSsh, 2200); }, { once: true });
@@ -975,7 +1227,10 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
     }
     const startObs = () => {
       if (!document.body || typeof MutationObserver !== "function") return;
-      const mo = new MutationObserver(sched);
+      const mo = new MutationObserver(() => {
+        mo.takeRecords();
+        sched();
+      });
       mo.observe(document.body, { childList: true, subtree: true });
     };
     if (document.body) startObs();
@@ -1190,7 +1445,8 @@ async function proxyAgRealHttp(req, res, url) {
       (url.pathname === "/api/providers" ||
         url.pathname.startsWith("/api/providers/") ||
         url.pathname === "/api/prompts" ||
-        url.pathname.startsWith("/api/prompts/"));
+        url.pathname.startsWith("/api/prompts/") ||
+        url.pathname === "/api/ssh/select");
     const isReadApiProxy =
       req.method === "GET" &&
       (url.pathname === "/api/usage" ||
@@ -1202,6 +1458,7 @@ async function proxyAgRealHttp(req, res, url) {
         url.pathname === "/api/file" ||
         url.pathname === "/api/diff" ||
         url.pathname === "/api/overview" ||
+        url.pathname === "/api/remote/info" ||
         url.pathname.startsWith("/api/ssh/"));
     if (isWriteApiProxy || isReadApiProxy) {
       const authenticated = await verifyRequestAuthCached(req);

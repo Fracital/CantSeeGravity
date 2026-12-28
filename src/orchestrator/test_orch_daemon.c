@@ -1105,6 +1105,60 @@ int main(void) {
 	                      "{}", resp, sizeof(resp)) == 200);
 #endif
 
+	/* SSH host switcher: real host discovery + select + /api/remote/info reflection */
+	assert(http_req_local(port, "GET", "/api/ssh/hosts", NULL, NULL, NULL, resp, sizeof(resp)) == 200);
+	{
+		const char *jbody = strstr(resp, "\r\n\r\n");
+		assert(jbody != NULL);
+		jbody += 4;
+		assert(csg_json_is_complete_container(jbody, strlen(jbody)));
+		assert(strstr(jbody, "\"ok\":true") != NULL);
+		assert(strstr(jbody, "\"currentHost\":\"devbox\"") != NULL);
+		assert(strstr(jbody, "\"details\":[") != NULL);
+		assert(strstr(jbody, "\"source\":\"local\"") != NULL);
+
+		/* Pick the first real non-devbox host from /api/ssh/hosts if present and verify
+		 * POST /api/ssh/select updates both /api/ssh/hosts and fast-path /api/remote/info. */
+		char alt_host[64] = "";
+		const char *hp = strstr(jbody, "\"hosts\":[");
+		if (hp) {
+			hp += strlen("\"hosts\":[");
+			while (*hp && *hp != ']') {
+				const char *q1 = strchr(hp, '"');
+				if (!q1) break;
+				const char *q2 = strchr(q1 + 1, '"');
+				if (!q2) break;
+				size_t hlen = (size_t)(q2 - (q1 + 1));
+				if (hlen > 0 && hlen < sizeof(alt_host) &&
+				    !(hlen == 6 && memcmp(q1 + 1, "devbox", 6) == 0)) {
+					memcpy(alt_host, q1 + 1, hlen);
+					alt_host[hlen] = '\0';
+					break;
+				}
+				hp = q2 + 1;
+			}
+		}
+		if (alt_host[0] != '\0') {
+			char sel_body[128], expect_auth[128], expect_cur[128];
+			snprintf(sel_body, sizeof(sel_body), "{\"host\":\"%s\"}", alt_host);
+			snprintf(expect_auth, sizeof(expect_auth), "\"authority\":\"ssh-remote+%s\"", alt_host);
+			snprintf(expect_cur, sizeof(expect_cur), "\"currentHost\":\"%s\"", alt_host);
+			assert(http_req_local(port, "POST", "/api/ssh/select", NULL, post_hdrs,
+			                      sel_body, resp, sizeof(resp)) == 200);
+			assert(strstr(resp, expect_cur) != NULL);
+			assert(http_req_local(port, "GET", "/api/remote/info", NULL, NULL, NULL,
+			                      resp, sizeof(resp)) == 200);
+			assert(strstr(resp, expect_auth) != NULL);
+		}
+	}
+	assert(http_req_local(port, "POST", "/api/ssh/select", NULL, post_hdrs,
+	                      "{\"host\":\"nonexistent-host-xyz-999\"}", resp, sizeof(resp)) == 404);
+	assert(http_req_local(port, "POST", "/api/ssh/select", NULL, post_hdrs,
+	                      "{\"host\":\"devbox\"}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"currentHost\":\"devbox\"") != NULL);
+	assert(http_req_local(port, "GET", "/api/remote/info", NULL, NULL, NULL, resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"authority\":\"ssh-remote+devbox\"") != NULL);
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);
