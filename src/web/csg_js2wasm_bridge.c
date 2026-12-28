@@ -123,6 +123,14 @@ void csg_j2w_set_budget(csg_j2w_bridge_t *b,
 bool csg_j2w_unmount_chat(csg_j2w_bridge_t *b) {
 	if (!b || !b->session) return false;
 
+#ifdef CSG_HAVE_JS2WASM_RUNNER
+	if (b->session->runner) {
+		js2wasm_session_terminate(b->session->runner);
+		js2wasm_session_destroy(b->session->runner);
+		b->session->runner = NULL;
+	}
+#endif
+
 	/* Emit removal patches for all mounted VDOM nodes and zero both buffers. */
 	csg_vdom_begin_frame(&b->vdom);
 	csg_vdom_commit(&b->vdom);
@@ -173,6 +181,38 @@ bool csg_j2w_mount_chat(csg_j2w_bridge_t *b, const char *conversation_id) {
 	}
 	b->needs_back_sync = false;
 	csg_j2w_commit(b);
+
+#ifdef CSG_HAVE_JS2WASM_RUNNER
+	Js2wasmSession *runner = js2wasm_session_create(NULL, NULL, b);
+	if (!runner) {
+		csg_j2w_unmount_chat(b);
+		return false;
+	}
+	Js2wasmHostBindings bindings;
+	memset(&bindings, 0, sizeof(bindings));
+	bindings.user_data         = b;
+	bindings.vdom_get_by_id    = csg_j2w_vdom_get_by_id;
+	bindings.vdom_create_el    = csg_j2w_vdom_create_el;
+	bindings.vdom_append_child = csg_j2w_vdom_append_child;
+	bindings.vdom_set_text     = csg_j2w_vdom_set_text;
+	bindings.vdom_get_text     = csg_j2w_vdom_get_text;
+	bindings.vdom_set_attr     = csg_j2w_vdom_set_attr;
+	bindings.vdom_get_attr     = csg_j2w_vdom_get_attr;
+	bindings.vdom_add_listener = csg_j2w_vdom_add_listener;
+	if (js2wasm_session_set_bindings(runner, &bindings) != 0) {
+		js2wasm_session_destroy(runner);
+		csg_j2w_unmount_chat(b);
+		return false;
+	}
+	sess->runner = runner;
+	sess->wasm_linear_bytes = js2wasm_session_memory_bytes(runner);
+	if (csg_j2w_memory_bytes(b) > b->hard_budget_bytes) {
+		b->budget_reject_count++;
+		csg_j2w_unmount_chat(b);
+		return false;
+	}
+#endif
+
 	return true;
 }
 
@@ -213,8 +253,95 @@ bool csg_j2w_is_mounted(const csg_j2w_bridge_t *b) {
 size_t csg_j2w_memory_bytes(const csg_j2w_bridge_t *b) {
 	if (!b || !b->session) return 0;
 	size_t nodes_bytes = (size_t)csg_j2w_active_node_count(b) * sizeof(csg_vdom_node_t);
-	return b->heap_live_bytes + nodes_bytes + b->session->wasm_linear_bytes;
+	size_t linear_bytes = b->session->wasm_linear_bytes;
+#ifdef CSG_HAVE_JS2WASM_RUNNER
+	if (b->session->runner) {
+		size_t live_bytes = js2wasm_session_memory_bytes(b->session->runner);
+		if (live_bytes > linear_bytes) linear_bytes = live_bytes;
+	}
+#endif
+	return b->heap_live_bytes + nodes_bytes + linear_bytes;
 }
+
+#ifdef CSG_HAVE_JS2WASM_RUNNER
+int32_t csg_j2w_eval(csg_j2w_bridge_t *b,
+                     const char *src,
+                     size_t src_len,
+                     const char *url) {
+	if (!b || !b->session || !b->session->runner || !src) return -1;
+	const char *script_url = (url && url[0] != '\0') ? url : "inline.js";
+	int32_t rc = js2wasm_session_eval(b->session->runner,
+	                                  (const uint8_t *)src,
+	                                  src_len,
+	                                  (const uint8_t *)script_url,
+	                                  strlen(script_url));
+	b->session->wasm_linear_bytes = js2wasm_session_memory_bytes(b->session->runner);
+	return rc;
+}
+
+int32_t csg_j2w_call_global(csg_j2w_bridge_t *b,
+                            const char *name,
+                            const char *args_json,
+                            char *out_buf,
+                            size_t out_cap,
+                            size_t *out_len) {
+	if (out_len) *out_len = 0;
+	if (out_buf && out_cap > 0) out_buf[0] = '\0';
+	if (!b || !b->session || !b->session->runner || !name || name[0] == '\0') {
+		return -1;
+	}
+	const char *args = args_json ? args_json : "[]";
+	uint8_t *raw_out = NULL;
+	size_t raw_len = 0;
+	int32_t rc = js2wasm_session_call_global(b->session->runner,
+	                                         (const uint8_t *)name,
+	                                         strlen(name),
+	                                         (const uint8_t *)args,
+	                                         strlen(args),
+	                                         &raw_out,
+	                                         &raw_len);
+	if (raw_out) {
+		if (out_buf && out_cap > 0) {
+			copy_bounded(out_buf, out_cap, (const char *)raw_out, raw_len);
+		}
+		if (out_len) *out_len = raw_len;
+		js2wasm_session_free(raw_out, raw_len);
+	}
+	b->session->wasm_linear_bytes = js2wasm_session_memory_bytes(b->session->runner);
+	return rc;
+}
+
+void csg_j2w_terminate(csg_j2w_bridge_t *b) {
+	if (!b || !b->session || !b->session->runner) return;
+	js2wasm_session_terminate(b->session->runner);
+}
+
+size_t csg_j2w_refresh_memory_bytes(csg_j2w_bridge_t *b) {
+	if (!b || !b->session) return 0;
+	if (b->session->runner) {
+		b->session->wasm_linear_bytes = js2wasm_session_memory_bytes(b->session->runner);
+	}
+	return csg_j2w_memory_bytes(b);
+}
+
+bool csg_j2w_take_error(csg_j2w_bridge_t *b, char *out_buf, size_t out_cap) {
+	if (out_buf && out_cap > 0) out_buf[0] = '\0';
+	if (!b || !b->session || !b->session->runner) return false;
+	uint8_t *raw = NULL;
+	size_t len = 0;
+	if (js2wasm_session_take_error(b->session->runner, &raw, &len) != 0) {
+		return false;
+	}
+	bool has_err = (raw != NULL && len > 0);
+	if (raw) {
+		if (out_buf && out_cap > 0) {
+			copy_bounded(out_buf, out_cap, (const char *)raw, len);
+		}
+		js2wasm_session_free(raw, len);
+	}
+	return has_err;
+}
+#endif /* CSG_HAVE_JS2WASM_RUNNER */
 
 csg_j2w_budget_status_t csg_j2w_enforce_budget(csg_j2w_bridge_t *b) {
 	if (!b || !b->session) return CSG_J2W_BUDGET_OK;
@@ -330,7 +457,7 @@ int32_t csg_j2w_vdom_get_text(void *user_data,
                               uint8_t *out_ptr,
                               size_t max_len) {
 	const csg_j2w_bridge_t *b = (const csg_j2w_bridge_t *)user_data;
-	if (!b || !b->session || node_id <= 0 || node_id > 0xFFFF || !out_ptr || max_len == 0) {
+	if (!b || !b->session || node_id <= 0 || node_id > 0xFFFF) {
 		return 0;
 	}
 
@@ -338,9 +465,13 @@ int32_t csg_j2w_vdom_get_text(void *user_data,
 	if (!n) return 0;
 
 	size_t tlen = strlen(n->text);
-	size_t c = tlen < max_len ? tlen : max_len;
-	if (c > 0) memcpy(out_ptr, n->text, c);
-	return (int32_t)c;
+	/* js2wasm queries length first with max_len == 0, then copies into linear memory. */
+	if (out_ptr && max_len > 0) {
+		size_t c = tlen < max_len ? tlen : max_len;
+		if (c > 0) memcpy(out_ptr, n->text, c);
+		return (int32_t)c;
+	}
+	return (int32_t)tlen;
 }
 
 void csg_j2w_vdom_set_attr(void *user_data,
@@ -371,7 +502,7 @@ int32_t csg_j2w_vdom_get_attr(void *user_data,
                               size_t max_len) {
 	const csg_j2w_bridge_t *b = (const csg_j2w_bridge_t *)user_data;
 	if (!b || !b->session || node_id <= 0 || node_id > 0xFFFF ||
-	    !k_ptr || k_len == 0 || !out_ptr || max_len == 0) {
+	    !k_ptr || k_len == 0) {
 		return 0;
 	}
 
@@ -382,9 +513,13 @@ int32_t csg_j2w_vdom_get_attr(void *user_data,
 		if (strlen(n->attrs[a].key) == k_len &&
 		    memcmp(n->attrs[a].key, k_ptr, k_len) == 0) {
 			size_t vlen = strlen(n->attrs[a].val);
-			size_t c = vlen < max_len ? vlen : max_len;
-			if (c > 0) memcpy(out_ptr, n->attrs[a].val, c);
-			return (int32_t)c;
+			/* js2wasm queries length first with max_len == 0, then copies into linear memory. */
+			if (out_ptr && max_len > 0) {
+				size_t c = vlen < max_len ? vlen : max_len;
+				if (c > 0) memcpy(out_ptr, n->attrs[a].val, c);
+				return (int32_t)c;
+			}
+			return (int32_t)vlen;
 		}
 	}
 	return 0;

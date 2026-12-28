@@ -769,8 +769,16 @@ export class CsgComposerController {
         }
         const item = ev.target.closest("[data-model-name]");
         if (!item) return;
-        const name = item.dataset.modelName;
-        const sub = item.dataset.modelSub || "";
+        const name = item.dataset.modelName || "";
+        const rawSub = item.dataset.modelSub || "";
+        const norm = normalizeModelRecord({
+          label: rawSub ? `${name} ${rawSub}` : name,
+          sub: rawSub,
+          id: item.dataset.modelId || ""
+        });
+        const primaryText = norm ? norm.primary : name;
+        const subText = norm ? norm.sub : rawSub;
+        const fullText = norm ? norm.full : `${primaryText} ${subText}`.trim();
         modelMenu.querySelectorAll("[role='menuitemradio']").forEach((el) => {
           const checked = el === item;
           el.setAttribute("aria-checked", String(checked));
@@ -789,14 +797,20 @@ export class CsgComposerController {
           chipIcon.replaceWith(clone);
         }
         if (lbl) {
-          lbl.textContent = `${name} `;
-          const span = document.createElement("span");
-          span.id = "csg-composer-model-sublabel";
-          span.className = "opacity-70";
-          span.textContent = sub;
-          lbl.appendChild(span);
+          lbl.textContent = subText ? `${primaryText} ` : primaryText;
+          if (subText) {
+            const span = document.createElement("span");
+            span.id = "csg-composer-model-sublabel";
+            span.className = "opacity-70";
+            span.textContent = subText;
+            lbl.appendChild(span);
+          }
         }
-        if (btn) btn.setAttribute("aria-label", `Select model, current: ${name} ${sub}`.trim());
+        if (btn) {
+          btn.setAttribute("aria-label", `Select model, current: ${fullText}`.trim());
+          btn.setAttribute("data-model-selected", "true");
+          btn.setAttribute("data-model-label", fullText);
+        }
         this.toggleMenu(null);
       });
     }
@@ -3041,17 +3055,53 @@ function cleanModelDisplayLabel(raw) {
   return s;
 }
 
+const DEFAULT_ORCHESTRATOR_VARIANT = "Gemini Neon Medium";
+const ORCHESTRATOR_EXACT_RE = /^(?:model[_-])?orchestrator$/i;
+const ORCHESTRATOR_PREFIX_RE = /^(?:model[_-])?orchestrator(?:[-_\s]+)(.+)$/i;
+
+function formatOrchestratorVariant(raw) {
+  let s = String(raw || "").replace(/\s+/g, " ").trim();
+  if (!s) return "";
+  s = s.replace(/^antigravity\s+/i, "").trim();
+  const prefixed = s.match(ORCHESTRATOR_PREFIX_RE);
+  if (prefixed) s = prefixed[1].trim();
+  if (!s || ORCHESTRATOR_EXACT_RE.test(s)) return "";
+  if (!/\s/.test(s) && /[-_]/.test(s)) {
+    return s
+      .split(/[-_]+/)
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+      .join(" ");
+  }
+  return s;
+}
+
 function normalizeModelRecord(m) {
   if (!m) return null;
   if (typeof m === "string") {
     const clean = cleanModelDisplayLabel(m);
     if (!clean) return null;
-    const isOrch = /^orchestrator\b/i.test(clean);
+    const isOrchExact = ORCHESTRATOR_EXACT_RE.test(clean);
+    const orchMatch = clean.match(ORCHESTRATOR_PREFIX_RE);
+    if (isOrchExact || orchMatch) {
+      const sub = (orchMatch ? formatOrchestratorVariant(orchMatch[1]) : "") || DEFAULT_ORCHESTRATOR_VARIANT;
+      const full = `Orchestrator ${sub}`;
+      return {
+        family: "Orchestrator",
+        variant: sub,
+        primary: "Orchestrator",
+        sub,
+        id: m.trim(),
+        label: full,
+        full,
+        thinkingEfforts: DEFAULT_THINKING_EFFORTS.slice()
+      };
+    }
     return {
-      family: isOrch ? "Orchestrator" : (clean.split(/\s+/)[0] || "Model"),
-      variant: isOrch ? clean.replace(/^orchestrator\s*/i, "").trim() : clean,
-      primary: isOrch ? "Orchestrator" : clean,
-      sub: isOrch ? clean.replace(/^orchestrator\s*/i, "").trim() : "",
+      family: clean.split(/\s+/)[0] || "Model",
+      variant: clean,
+      primary: clean,
+      sub: "",
       id: m.trim(),
       label: clean,
       full: clean,
@@ -3061,25 +3111,58 @@ function normalizeModelRecord(m) {
   const rawBase = String(m.label || m.name || m.variant || m.id || "").trim();
   if (!rawBase) return null;
   const clean = cleanModelDisplayLabel(rawBase);
-  const family = String(m.family || m.provider || (clean.startsWith("Orchestrator") ? "Orchestrator" : clean.split(/\s+/)[0] || "Model")).trim();
-  const isOrchExact = /^orchestrator$/i.test(clean);
-  const isOrch = /^orchestrator\s+/i.test(clean);
-  const primary = (isOrch || isOrchExact) ? "Orchestrator" : clean;
-  const sub = isOrch
-    ? clean.replace(/^orchestrator\s+/i, "").trim()
-    : (isOrchExact ? "Gemini Neon Medium" : "");
+  const rawFamily = String(m.family || m.provider || "").trim();
+  const rawId = String(m.id || "").trim();
+  const isOrchExact = ORCHESTRATOR_EXACT_RE.test(clean);
+  const orchMatch = clean.match(ORCHESTRATOR_PREFIX_RE);
+  const isOrchByMeta =
+    isOrchExact ||
+    Boolean(orchMatch) ||
+    /^orchestrator$/i.test(rawFamily) ||
+    ORCHESTRATOR_EXACT_RE.test(rawId) ||
+    ORCHESTRATOR_PREFIX_RE.test(rawId);
+  const family = isOrchByMeta
+    ? "Orchestrator"
+    : String(rawFamily || clean.split(/\s+/)[0] || "Model").trim();
+  let primary = clean;
+  let sub = "";
+  if (isOrchByMeta) {
+    primary = "Orchestrator";
+    const candidates = [
+      orchMatch ? orchMatch[1] : "",
+      m.sub,
+      m.sublabel,
+      m.subtitle,
+      m.variant,
+      rawId
+    ];
+    for (const cand of candidates) {
+      const parsed = formatOrchestratorVariant(cand);
+      if (parsed) {
+        sub = parsed;
+        break;
+      }
+    }
+    if (!sub) sub = DEFAULT_ORCHESTRATOR_VARIANT;
+  } else {
+    const explicitSub = cleanModelDisplayLabel(m.sub || m.sublabel || m.subtitle || "");
+    if (explicitSub && !clean.toLowerCase().endsWith(explicitSub.toLowerCase())) {
+      sub = explicitSub;
+    }
+  }
+  const full = sub ? `${primary} ${sub}` : primary;
   const rawEfforts = Array.isArray(m.thinkingEfforts)
     ? m.thinkingEfforts.map((e) => (typeof e === "string" ? e : String(e?.label || e?.id || ""))).filter(Boolean)
     : [];
-  const supportsEffort = rawEfforts.length > 0 || /orchestrator|neon|claude|gpt|codex|deepseek|o[134]/i.test(clean);
+  const supportsEffort = rawEfforts.length > 0 || /orchestrator|neon|claude|gpt|codex|deepseek|o[134]/i.test(full);
   return {
     family,
-    variant: sub || clean,
+    variant: sub || full,
     primary,
     sub,
-    id: String(m.id || clean),
-    label: clean,
-    full: clean,
+    id: String(m.id || full),
+    label: full,
+    full,
     thinkingEfforts: rawEfforts.length > 0 ? rawEfforts : (supportsEffort ? DEFAULT_THINKING_EFFORTS.slice() : [])
   };
 }
@@ -3402,17 +3485,44 @@ export class CsgChatBarSwitchersController {
       const leadingIcon = btn.querySelector("[data-agy-model-logo]");
       const nextIcon = createModelFamilyBadgeSvg(norm.family, norm.full);
       if (leadingIcon && nextIcon) leadingIcon.replaceWith(nextIcon);
-      const labelById = document.getElementById("model-selector-trigger-label");
-      const labelByAttr = btn.querySelector(this._sel("model-selector-trigger-label"));
-      const primary = labelByAttr || labelById || btn.querySelectorAll("span")[0];
-      const spans = btn.querySelectorAll("span");
-      if (primary) {
-        primary.textContent = norm.primary || norm.label;
-      }
-      if (spans.length > 1 && spans[1] !== primary) {
-        spans[1].textContent = norm.sub || "";
-      } else if (primary) {
-        primary.textContent = norm.label;
+      const nestedLabel = btn.querySelector("#csg-composer-model-label");
+      if (nestedLabel) {
+        nestedLabel.textContent = norm.sub ? `${norm.primary} ` : (norm.primary || norm.label);
+        if (norm.sub) {
+          const subSpan = document.createElement("span");
+          subSpan.id = "csg-composer-model-sublabel";
+          subSpan.className = "opacity-70";
+          subSpan.textContent = norm.sub;
+          nestedLabel.appendChild(subSpan);
+        }
+      } else {
+        const labelByAttr = btn.querySelector(this._sel("model-selector-trigger-label"));
+        const labelByRole = btn.querySelector('[data-role="model-selector-trigger-label"]');
+        const labelById = btn.querySelector("#model-selector-trigger-label");
+        const primary = labelByAttr || labelByRole || labelById || btn.querySelector("span");
+        const allSpans = Array.from(btn.querySelectorAll("span"));
+        let subSpan =
+          btn.querySelector("#csg-composer-model-sublabel") ||
+          allSpans.find((sp) => sp !== primary && (!primary || !primary.contains(sp)) && sp.classList.contains("opacity-70")) ||
+          allSpans.find((sp) => sp !== primary && (!primary || !primary.contains(sp)));
+        if (primary && subSpan && primary.contains(subSpan)) {
+          primary.textContent = norm.sub ? `${norm.primary} ` : (norm.primary || norm.label);
+          if (norm.sub) {
+            subSpan.className = "opacity-70";
+            subSpan.textContent = norm.sub;
+            primary.appendChild(subSpan);
+          }
+        } else if (primary) {
+          primary.textContent = norm.primary || norm.label;
+          if (subSpan) {
+            subSpan.textContent = norm.sub || "";
+          } else if (norm.sub) {
+            subSpan = document.createElement("span");
+            subSpan.className = "opacity-70";
+            subSpan.textContent = norm.sub;
+            primary.insertAdjacentElement("afterend", subSpan);
+          }
+        }
       }
       this.ensureModelTriggerChevron(btn);
     });
@@ -3763,9 +3873,10 @@ export class CsgChatBarSwitchersController {
     const firstBtn = triggers[0];
     const currentText = String(firstBtn.textContent || "").replace(/\s+/g, " ").trim();
     const isPlaceholder = !currentText || /^(?:select model|no model selected)$/i.test(currentText);
+    const isBareOrch = /^(?:antigravity\s+)?(?:model[_-])?orchestrator$/i.test(currentText);
     const hint = String(convModelHint || "").trim();
-    if (!hint && !isPlaceholder) return;
-    if (hint && this.modelLocked && !isPlaceholder) return;
+    if (!hint && !isPlaceholder && !isBareOrch) return;
+    if (hint && this.modelLocked && !isPlaceholder && !isBareOrch) return;
 
     const known = this._collectKnownModels();
     const ssr = this._readSsrState();

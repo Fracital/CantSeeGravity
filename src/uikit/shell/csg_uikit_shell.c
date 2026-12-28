@@ -995,6 +995,11 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		207u, 153u, "div", "aux-file-row",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		208u, CSG_SHELL_NODE_COMPOSER_DOCK, "span", "csg-composer-model-sublabel",
+		"opacity-70", "Gemini Neon Medium",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	}
 };
 

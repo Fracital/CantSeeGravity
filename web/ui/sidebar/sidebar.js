@@ -1436,35 +1436,80 @@ if (typeof document !== "undefined") {
       const expandedProjectShowAll = new Set();
       const projectConversationsCache = new Map();
       const projectConversationsControllers = new Map();
-      const fetchProjectConversations = (projName) => {
+      const projectConversationsLoading = new Set();
+      const projectConversationsRetryTimers = new Map();
+      const fetchProjectConversations = (projName, attempt = 0) => {
         const key = String(projName || "").trim().toLowerCase();
         if (!key) return;
+        const prevTimer = projectConversationsRetryTimers.get(key);
+        if (prevTimer) {
+          clearTimeout(prevTimer);
+          projectConversationsRetryTimers.delete(key);
+        }
         const prevCtrl = projectConversationsControllers.get(key);
         if (prevCtrl) {
           try { prevCtrl.abort(); } catch (_) {}
         }
         const ctrl = typeof AbortController === "function" ? new AbortController() : null;
         if (ctrl) projectConversationsControllers.set(key, ctrl);
+        projectConversationsLoading.add(key);
         const apiBase = (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string") ? window.__CSG_API_BASE__ : "";
+        const scheduleRetryOrFinish = () => {
+          if (ctrl && projectConversationsControllers.get(key) === ctrl) {
+            projectConversationsControllers.delete(key);
+          }
+          if (attempt < 2) {
+            const delayMs = 300 * (attempt + 1);
+            const tid = setTimeout(() => {
+              projectConversationsRetryTimers.delete(key);
+              const stillExpanded = cachedProjects.some(
+                (p) => p && String(p.name || "").trim().toLowerCase() === key && expandedProjects.has(p.id)
+              );
+              if (!stillExpanded) {
+                projectConversationsLoading.delete(key);
+                return;
+              }
+              fetchProjectConversations(projName, attempt + 1);
+            }, delayMs);
+            projectConversationsRetryTimers.set(key, tid);
+            return;
+          }
+          projectConversationsLoading.delete(key);
+          renderProjectsIntoShell(cachedProjects);
+        };
         fetch(`${apiBase}/api/conversations?project=${encodeURIComponent(projName)}&limit=60`, {
           credentials: "include",
           signal: ctrl ? ctrl.signal : undefined,
         })
-          .then((r) => (r.ok ? r.json() : null))
+          .then((r) => {
+            if (!r || !r.ok) throw new Error(`HTTP ${r ? r.status : 0}`);
+            return r.json();
+          })
           .then((data) => {
-            if (ctrl && projectConversationsControllers.get(key) === ctrl) {
-              projectConversationsControllers.delete(key);
+            if (ctrl && projectConversationsControllers.get(key) !== ctrl) {
+              return;
             }
-            if (!data) return;
+            if (ctrl) projectConversationsControllers.delete(key);
+            projectConversationsLoading.delete(key);
+            if (!data) {
+              renderProjectsIntoShell(cachedProjects);
+              return;
+            }
             const list = Array.isArray(data?.conversations) ? data.conversations : Array.isArray(data) ? data : [];
             const normalized = list.map(normalizeRow).filter((c) => c && !archivedIds.has(c.id));
             projectConversationsCache.set(key, normalized);
             renderProjectsIntoShell(cachedProjects);
           })
-          .catch(() => {
-            if (ctrl && projectConversationsControllers.get(key) === ctrl) {
-              projectConversationsControllers.delete(key);
+          .catch((err) => {
+            if (ctrl && projectConversationsControllers.get(key) !== ctrl) {
+              return;
             }
+            if (err && err.name === "AbortError") {
+              projectConversationsControllers.delete(key);
+              projectConversationsLoading.delete(key);
+              return;
+            }
+            scheduleRetryOrFinish();
           });
       };
       try {
@@ -2057,6 +2102,7 @@ if (typeof document !== "undefined") {
               const projConvs = (Array.isArray(cachedProjConvs) && cachedProjConvs.length > 0)
                 ? cachedProjConvs.filter((r) => !isRowPinned(r))
                 : fallbackConvs;
+              const isLoadingProj = projectConversationsLoading.has(pnameLower);
               if (projConvs.length > 0) {
                 const showAll = expandedProjectShowAll.has(proj.id);
                 const visible = showAll ? projConvs : projConvs.slice(0, 6);
@@ -2066,6 +2112,8 @@ if (typeof document !== "undefined") {
                     ? `<button type="button" data-project-show-more="${escapeHtml(proj.id)}" class="w-full h-8 flex items-center text-left px-2 text-sm leading-5 font-[350] text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent rounded-lg">Show ${extra} More</button>`
                     : "";
                 childrenHtml = `<div class="pl-[22px] mt-0.5 flex flex-col gap-0.5" data-project-children="${escapeHtml(proj.id)}">${visible.map(renderConversationRowHtml).join("")}${moreBtn}</div>`;
+              } else if (isLoadingProj) {
+                childrenHtml = `<div class="pl-[30px] h-8 flex items-center text-sm leading-5 font-[350] text-muted-foreground select-none" data-project-children="${escapeHtml(proj.id)}" data-project-loading="true">Loading...</div>`;
               } else {
                 childrenHtml = `<div class="pl-[30px] h-8 flex items-center text-sm leading-5 font-[350] text-muted-foreground select-none" data-project-children="${escapeHtml(proj.id)}">No conversations</div>`;
               }
@@ -2097,12 +2145,29 @@ if (typeof document !== "undefined") {
             const wrap = a.closest("[data-project-id]");
             const pid = wrap.dataset.projectId;
             const willExpand = !expandedProjects.has(pid);
-            if (willExpand) expandedProjects.add(pid);
-            else expandedProjects.delete(pid);
-            activeProjId = pid;
             const proj = norm.find((x) => x.id === pid) || null;
-            renderProjectsIntoShell(norm);
+            if (willExpand) {
+              expandedProjects.add(pid);
+            } else {
+              expandedProjects.delete(pid);
+              if (proj && proj.name) {
+                const key = String(proj.name).trim().toLowerCase();
+                const prevTimer = projectConversationsRetryTimers.get(key);
+                if (prevTimer) {
+                  clearTimeout(prevTimer);
+                  projectConversationsRetryTimers.delete(key);
+                }
+                const prevCtrl = projectConversationsControllers.get(key);
+                if (prevCtrl) {
+                  projectConversationsControllers.delete(key);
+                  try { prevCtrl.abort(); } catch (_) {}
+                }
+                projectConversationsLoading.delete(key);
+              }
+            }
+            activeProjId = pid;
             if (willExpand && proj && proj.name) fetchProjectConversations(proj.name);
+            renderProjectsIntoShell(norm);
             notifyCore(SIDEBAR_EVENTS.selectProject, pid);
             window.dispatchEvent(new CustomEvent("csg:open-project", { detail: { projectId: pid, project: proj } }));
           });

@@ -435,4 +435,25 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
     target_link_libraries(csg_test_js2wasm_bridge PRIVATE csg_web)
     add_test(NAME csg_test_js2wasm_bridge COMMAND csg_test_js2wasm_bridge WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
+
+  set(CSG_JS2WASM_RUNNER_LIB "/home/dev/src/powermouse/rust/js2wasm_runner/target/release/libjs2wasm_runner.a")
+  if(UNIX AND NOT APPLE AND
+     EXISTS "${CSG_JS2WASM_RUNNER_LIB}" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/web/csg_js2wasm_bridge.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/web/test_js2wasm_runner_live.c")
+    add_executable(csg_test_js2wasm_runner_live
+      src/web/csg_js2wasm_bridge.c
+      src/web/test_js2wasm_runner_live.c
+    )
+    target_compile_definitions(csg_test_js2wasm_runner_live PRIVATE CSG_HAVE_JS2WASM_RUNNER=1)
+    target_compile_options(csg_test_js2wasm_runner_live PRIVATE -UNDEBUG)
+    target_link_libraries(csg_test_js2wasm_runner_live PRIVATE
+      csg_web
+      "${CSG_JS2WASM_RUNNER_LIB}"
+      dl
+      m
+      pthread
+    )
+    add_test(NAME csg_test_js2wasm_runner_live COMMAND csg_test_js2wasm_runner_live WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
 endif()

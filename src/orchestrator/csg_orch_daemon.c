@@ -1497,7 +1497,7 @@ static size_t render_conversations_json_filtered(char *out, size_t cap, int req_
 	const char *db_path = "/home/dev/.gemini/antigravity/conversation_summaries.db";
 	sqlite3 *db = NULL;
 	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 100);
+		sqlite3_busy_timeout(db, 500);
 		const char *sql = has_proj ?
 			"SELECT conversation_id, title, workspace_uris, status, step_count, last_modified_time, project_id, "
 			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER), "
@@ -1520,7 +1520,7 @@ static size_t render_conversations_json_filtered(char *out, size_t cap, int req_
 			"   AND (c.status LIKE '%RUNNING%' OR COALESCE(c.not_fully_idle, 0) = 1)) "
 			"FROM conversation_summaries "
 			"WHERE (parent_conversation_id IS NULL OR parent_conversation_id = '') "
-			"ORDER BY last_modified_time DESC LIMIT 250";
+			"ORDER BY last_modified_time DESC";
 		const char *sql_nonproj =
 			"SELECT conversation_id, title, workspace_uris, status, step_count, last_modified_time, project_id, "
 			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER), "

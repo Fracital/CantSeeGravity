@@ -2480,28 +2480,101 @@ function setupShellDropdownsAndProjects() {
       { family: "Claude", variant: "Sonnet 5.5" },
       { family: "OpenAI", variant: "GPT-5.2 Codex" },
     ];
-    let currentModel = "Orchestrator Gemini Neon Medium";
-    const cleanModelPrefix = (s) => String(s || "").trim().replace(/^antigravity\s+/i, "");
+    const DEFAULT_ORCHESTRATOR_VARIANT = "Gemini Neon Medium";
+    const ORCHESTRATOR_EXACT_RE = /^(?:model[_-])?orchestrator$/i;
+    const ORCHESTRATOR_PREFIX_RE = /^(?:model[_-])?orchestrator(?:[-_\s]+)(.+)$/i;
+    let currentModel = `Orchestrator ${DEFAULT_ORCHESTRATOR_VARIANT}`;
+    const cleanModelPrefix = (s) => String(s || "").replace(/\s+/g, " ").trim().replace(/^antigravity\s+/i, "");
+    const formatOrchVariant = (raw) => {
+      let s = cleanModelPrefix(raw);
+      if (!s) return "";
+      const prefixed = s.match(ORCHESTRATOR_PREFIX_RE);
+      if (prefixed) s = prefixed[1].trim();
+      if (!s || ORCHESTRATOR_EXACT_RE.test(s)) return "";
+      if (!/\s/.test(s) && /[-_]/.test(s)) {
+        return s
+          .split(/[-_]+/)
+          .filter(Boolean)
+          .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+          .join(" ");
+      }
+      return s;
+    };
     const isPlaceholderModel = (txt) => {
       const s = String(txt || "").replace(/\s+/g, " ").trim();
       return !s || /^(?:select model|no model selected)$/i.test(s);
     };
-    const applyModelLabelToBtn = (fullStr) => {
+    const isBareOrchestratorModel = (txt) => {
+      const s = cleanModelPrefix(txt);
+      return ORCHESTRATOR_EXACT_RE.test(s);
+    };
+    const normalizeModelPillParts = (fullStr, explicitSub = "") => {
       const cleaned = cleanModelPrefix(fullStr);
-      if (!cleaned || isPlaceholderModel(cleaned)) return;
-      currentModel = cleaned;
-      const parts = cleaned.split(" ");
-      const spans = modelBtn.querySelectorAll("span");
-      if (spans[0] && parts.length > 1) {
-        spans[0].textContent = parts[0];
-        if (spans[1]) spans[1].textContent = parts.slice(1).join(" ");
-      } else if (spans[0]) {
-        spans[0].textContent = cleaned;
-        if (spans[1]) spans[1].textContent = "";
+      if (!cleaned || isPlaceholderModel(cleaned)) return null;
+      const isOrchExact = ORCHESTRATOR_EXACT_RE.test(cleaned);
+      const orchMatch = cleaned.match(ORCHESTRATOR_PREFIX_RE);
+      if (isOrchExact || orchMatch) {
+        const sub =
+          (orchMatch ? formatOrchVariant(orchMatch[1]) : "") ||
+          formatOrchVariant(explicitSub) ||
+          DEFAULT_ORCHESTRATOR_VARIANT;
+        return { primary: "Orchestrator", sub, full: `Orchestrator ${sub}` };
       }
-      modelBtn.setAttribute("aria-label", `Select model, current: ${cleaned}`);
+      const cleanSub = cleanModelPrefix(explicitSub);
+      if (cleanSub && !cleaned.toLowerCase().endsWith(cleanSub.toLowerCase())) {
+        return { primary: cleaned, sub: cleanSub, full: `${cleaned} ${cleanSub}` };
+      }
+      const parts = cleaned.split(" ");
+      if (parts.length > 1) {
+        return { primary: parts[0], sub: parts.slice(1).join(" "), full: cleaned };
+      }
+      return { primary: cleaned, sub: "", full: cleaned };
+    };
+    const applyModelLabelToBtn = (fullStr, explicitSub = "") => {
+      const parts = normalizeModelPillParts(fullStr, explicitSub);
+      if (!parts) return;
+      currentModel = parts.full;
+      const nestedLabel = modelBtn.querySelector("#csg-composer-model-label");
+      if (nestedLabel) {
+        nestedLabel.textContent = parts.sub ? `${parts.primary} ` : parts.primary;
+        if (parts.sub) {
+          const subSpan = document.createElement("span");
+          subSpan.id = "csg-composer-model-sublabel";
+          subSpan.className = "opacity-70";
+          subSpan.textContent = parts.sub;
+          nestedLabel.appendChild(subSpan);
+        }
+      } else {
+        const primarySpan =
+          modelBtn.querySelector('[data-testid="model-selector-trigger-label"], [data-role="model-selector-trigger-label"]') ||
+          modelBtn.querySelector("span");
+        const allSpans = Array.from(modelBtn.querySelectorAll("span"));
+        let subSpan =
+          modelBtn.querySelector("#csg-composer-model-sublabel") ||
+          allSpans.find((sp) => sp !== primarySpan && (!primarySpan || !primarySpan.contains(sp)) && sp.classList.contains("opacity-70")) ||
+          allSpans.find((sp) => sp !== primarySpan && (!primarySpan || !primarySpan.contains(sp)));
+        if (primarySpan && subSpan && primarySpan.contains(subSpan)) {
+          primarySpan.textContent = parts.sub ? `${parts.primary} ` : parts.primary;
+          if (parts.sub) {
+            subSpan.className = "opacity-70";
+            subSpan.textContent = parts.sub;
+            primarySpan.appendChild(subSpan);
+          }
+        } else if (primarySpan) {
+          primarySpan.textContent = parts.primary;
+          if (subSpan) {
+            subSpan.textContent = parts.sub || "";
+          } else if (parts.sub) {
+            subSpan = document.createElement("span");
+            subSpan.className = "opacity-70";
+            subSpan.textContent = parts.sub;
+            primarySpan.insertAdjacentElement("afterend", subSpan);
+          }
+        }
+      }
+      modelBtn.setAttribute("aria-label", `Select model, current: ${parts.full}`);
       modelBtn.setAttribute("data-model-selected", "true");
-      modelBtn.setAttribute("data-model-label", cleaned);
+      modelBtn.setAttribute("data-model-label", parts.full);
     };
     try {
       const savedModel = cleanModelPrefix(window.localStorage.getItem("csg_active_model"));
@@ -2519,7 +2592,7 @@ function setupShellDropdownsAndProjects() {
         );
         if (convHint) {
           applyModelLabelToBtn(convHint);
-        } else if (ssrData?.authenticated && isPlaceholderModel(modelBtn.textContent)) {
+        } else if (ssrData?.authenticated && (isPlaceholderModel(modelBtn.textContent) || isBareOrchestratorModel(modelBtn.textContent))) {
           applyModelLabelToBtn(currentModel);
         }
       }
@@ -2527,15 +2600,25 @@ function setupShellDropdownsAndProjects() {
     const syncModelsFromList = (list) => {
       if (!Array.isArray(list) || !list.length) return;
       const mapped = list.map((m) => {
-        if (typeof m === "string") return { family: "Model", variant: m };
+        if (typeof m === "string") {
+          const norm = normalizeModelPillParts(m);
+          return norm ? { family: norm.primary, variant: norm.sub || norm.primary } : { family: "Model", variant: m };
+        }
         const label = m.label || m.name || m.id || "";
-        const family = m.family || m.provider || (label.startsWith("Orchestrator") ? "Orchestrator" : "Model");
-        const variant = m.variant || (label.startsWith(family + " ") ? label.slice(family.length + 1) : label);
-        return { family, variant, id: m.id || label, isDefault: Boolean(m.default || m.selected || m.active) };
+        const family = m.family || m.provider || (/^orchestrator\b/i.test(label) ? "Orchestrator" : "Model");
+        const rawVariant = m.variant || m.sub || m.sublabel || (label.startsWith(family + " ") ? label.slice(family.length + 1) : label);
+        const norm = normalizeModelPillParts(
+          family === "Orchestrator" && !/^orchestrator\b/i.test(label) ? `Orchestrator ${rawVariant}` : label,
+          rawVariant
+        );
+        if (norm && norm.primary === "Orchestrator") {
+          return { family: "Orchestrator", variant: norm.sub, id: m.id || norm.full, isDefault: Boolean(m.default || m.selected || m.active) };
+        }
+        return { family, variant: rawVariant, id: m.id || label, isDefault: Boolean(m.default || m.selected || m.active) };
       }).filter((m) => m.variant);
       if (mapped.length) {
         models = mapped;
-        if (isPlaceholderModel(modelBtn.textContent)) {
+        if (isPlaceholderModel(modelBtn.textContent) || isBareOrchestratorModel(modelBtn.textContent)) {
           const def =
             mapped.find((m) => m.isDefault) ||
             mapped.find((m) => /orchestrator|neon/i.test(`${m.family} ${m.variant}`)) ||
@@ -2590,21 +2673,17 @@ function setupShellDropdownsAndProjects() {
             iconHtml: famIcon,
             active: full === currentModel,
             onSelect: () => {
-              currentModel = full;
               const leadingSvg = modelBtn.querySelector("svg");
               if (leadingSvg) {
                 const tmp = document.createElement("span");
                 tmp.innerHTML = famIcon;
                 if (tmp.firstElementChild) leadingSvg.replaceWith(tmp.firstElementChild);
               }
-              const spans = modelBtn.querySelectorAll("span");
-              if (spans[0]) spans[0].textContent = m.family;
-              if (spans[1]) spans[1].textContent = m.variant;
-              modelBtn.setAttribute("aria-label", `Select model, current: ${full}`);
+              applyModelLabelToBtn(full, m.variant);
               try {
-                window.localStorage.setItem("csg_active_model", full);
+                window.localStorage.setItem("csg_active_model", currentModel);
               } catch (_) {}
-              window.dispatchEvent(new CustomEvent("csg:model-selected", { detail: m }));
+              window.dispatchEvent(new CustomEvent("csg:model-selected", { detail: { ...m, full: currentModel } }));
             },
           };
         }).concat([
@@ -2634,9 +2713,17 @@ function setupShellDropdownsAndProjects() {
     window.addEventListener("csg:model-selected", (ev) => {
       const d = ev?.detail || {};
       const fam = String(d.family || d.provider || "").trim();
-      const label = String(d.label || d.name || d.variant || d.id || currentModel).trim();
+      const label = String(d.full || d.label || d.name || d.variant || d.id || currentModel).trim();
+      const sub = String(
+        d.sub ||
+        d.sublabel ||
+        d.subtitle ||
+        (d.variant && d.variant !== label ? d.variant : "") ||
+        (ORCHESTRATOR_EXACT_RE.test(cleanModelPrefix(label)) ? (d.id || "") : "")
+      ).trim();
       if (label) {
-        currentModel = fam && !label.toLowerCase().startsWith(fam.toLowerCase()) ? `${fam} ${label}` : label;
+        const raw = fam && !label.toLowerCase().startsWith(fam.toLowerCase()) ? `${fam} ${label}` : label;
+        applyModelLabelToBtn(raw, sub);
         syncModelBtnIcon(fam || currentModel, currentModel);
       }
     });
