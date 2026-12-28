@@ -689,16 +689,67 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
         return await r.json();
       } catch { return null; }
     };
+    const mapApiUsageToBridge = (raw) => {
+      const list = Array.isArray(raw?.antigravity) ? raw.antigravity : [];
+      const accounts = list.map((a, idx) => {
+        const email = String(a?.email || ("account-" + idx));
+        const groups = [];
+        if (typeof a?.g_5h === "number") groups.push({ displayName: "Gemini 5h", remainingFraction: Math.max(0, Math.min(1, a.g_5h / 100)), resetLabel: String(a.g_5h_reset || "") });
+        if (typeof a?.g_wk === "number") groups.push({ displayName: "Gemini Weekly", remainingFraction: Math.max(0, Math.min(1, a.g_wk / 100)), resetLabel: String(a.g_wk_reset || "") });
+        if (typeof a?.c_5h === "number") groups.push({ displayName: "Claude 5h", remainingFraction: Math.max(0, Math.min(1, a.c_5h / 100)), resetLabel: String(a.c_5h_reset || "") });
+        if (typeof a?.c_wk === "number") groups.push({ displayName: "Claude Weekly", remainingFraction: Math.max(0, Math.min(1, a.c_wk / 100)), resetLabel: String(a.c_wk_reset || "") });
+        return {
+          name: email,
+          email,
+          plan: String(a?.plan || ""),
+          active: Boolean(a?.active),
+          disabled: Boolean(a?.disabled),
+          inPool: Boolean(a?.in_pool),
+          suspended: Boolean(a?.suspended),
+          status: String(a?.status || "active"),
+          groups,
+        };
+      });
+      const firstActive = accounts.find((a) => a.active) || accounts[0] || null;
+      return {
+        ok: true,
+        accounts,
+        mergedGroups: firstActive ? firstActive.groups : [],
+        raw: raw || undefined,
+      };
+    };
     if (!window.agyAccountBridge) {
       window.agyAccountBridge = {
         getStatus: async () => {
-          const prov = await safeFetchJson("/_agy/providers/state");
-          return { ...fallbackStatus, providers: prov || undefined };
+          const [prov, usageRaw] = await Promise.all([
+            safeFetchJson("/_agy/providers/state"),
+            safeFetchJson("/api/usage"),
+          ]);
+          const mapped = mapApiUsageToBridge(usageRaw);
+          const profiles = mapped.accounts.map((a) => ({
+            id: a.name,
+            name: a.name,
+            displayName: a.email,
+            email: a.email,
+            plan: a.plan,
+            provider: "antigravity",
+            active: a.active,
+            disabled: a.disabled,
+            inPool: a.inPool,
+            suspended: a.suspended,
+            status: a.status,
+          }));
+          return {
+            ...fallbackStatus,
+            accounts: mapped.accounts,
+            profiles: profiles.length > 0 ? profiles : fallbackStatus.profiles,
+            providers: prov || undefined,
+          };
         },
         getConfig: async () => ({ ok: true, mods: {}, autoSwitch: false }),
         saveConfig: async (patch) => ({ ok: true, ...(patch || {}) }),
         saveLocalProfile: async (p) => ({ ok: true, profile: p || fallbackStatus.activeProfile }),
-        getUsage: async () => (await safeFetchJson("/api/usage")) || { ok: true, quotas: [] },
+        getUsage: async () => mapApiUsageToBridge(await safeFetchJson("/api/usage")),
         listProviderModels: async () => (await safeFetchJson("/_agy/providers/state")) || { ok: true, models: [] },
         onStateChange: (cb) => {
           if (typeof cb === "function") accountListeners.add(cb);
