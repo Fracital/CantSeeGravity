@@ -308,6 +308,55 @@ async function clickSelector(cdp, selector) {
   return true;
 }
 
+async function ensureSettingsClosed(cdp, mode) {
+  const isOpen = () =>
+    cdp.evalJson(`
+      const sel = ${JSON.stringify(
+        mode === "live"
+          ? "#csg-settings-dialog, [role='dialog'][data-testid*='settings']"
+          : "[role='dialog']"
+      )};
+      const d = document.querySelector(sel);
+      if (!d || d.hidden) return false;
+      const r = d.getBoundingClientRect();
+      return r.width > 120 && r.height > 120 && getComputedStyle(d).display !== "none" && getComputedStyle(d).visibility !== "hidden";
+    `);
+  if (!(await isOpen())) return false;
+  await pressEscape(cdp);
+  if (!(await isOpen())) return true;
+  await cdp.evalJson(`
+    const d = document.querySelector("#csg-settings-dialog, [role='dialog'][data-testid*='settings'], [role='dialog']");
+    if (d) {
+      const closeBtn = d.querySelector("button[aria-label*='Close'], button[title*='Close'], [data-testid*='close'], [data-settings-close]");
+      if (closeBtn) closeBtn.click();
+    }
+    window.dispatchEvent(new CustomEvent("csg:close-settings"));
+    return true;
+  `);
+  await sleep(300);
+  if (await isOpen()) {
+    await pressEscape(cdp);
+    await sleep(200);
+  }
+  return true;
+}
+
+async function focusAuxSearchPill(cdp, mode) {
+  const selector =
+    mode === "live"
+      ? '[data-testid="aux-pane-overview"] [data-aux-search="1"]'
+      : 'input[placeholder*="Search"]';
+  const clicked = await clickSelector(cdp, selector);
+  await cdp.evalJson(`
+    const inp = document.querySelector(${JSON.stringify(selector)});
+    if (!inp) return false;
+    inp.focus();
+    return document.activeElement === inp;
+  `);
+  await sleep(150);
+  return clicked;
+}
+
 async function ensureAuxPanelClosed(cdp, mode) {
   if (mode === "live") {
     const wasOpen = await cdp.evalJson(`
@@ -372,6 +421,9 @@ async function captureRefSurfaces(cdp, args, tmpDir) {
   for (const surf of args.surfaces) {
     const outPng = path.join(tmpDir, `ref_${surf}.png`);
     await pressEscape(cdp);
+    if (surf !== "settings") {
+      await ensureSettingsClosed(cdp, "ref");
+    }
     if (surf === "home" || surf === "chat_thread" || surf === "settings") {
       await ensureAuxPanelClosed(cdp, "ref");
     }
@@ -435,12 +487,20 @@ async function captureRefSurfaces(cdp, args, tmpDir) {
       `);
       await sleep(700);
     } else if (surf === "aux_panel") {
+      await ensureSettingsClosed(cdp, "ref");
       await cdp.evalJson(`
-        const btn = document.querySelector("[data-testid='toggle-overview-panel'], [aria-label='Toggle Side Panel']");
+        const homeBtn = document.querySelector("[data-testid='new-conversation-button']");
+        if (homeBtn) homeBtn.click();
+        return Boolean(homeBtn);
+      `);
+      await sleep(450);
+      await cdp.evalJson(`
+        const btn = document.querySelector("[data-testid='toggle-aux-sidebar'], [aria-label='Toggle Side Panel'], [data-testid='toggle-overview-panel']");
         if (btn) btn.click();
         return Boolean(btn);
       `);
-      await sleep(600);
+      await sleep(650);
+      await focusAuxSearchPill(cdp, "ref");
     } else if (surf === "context_menu") {
       await cdp.evalJson(`
         const row = document.querySelector("[data-testid='conversation-row-sidebar']");
@@ -481,6 +541,9 @@ async function captureLiveSurfaces(cdp, args, tmpDir) {
   for (const surf of args.surfaces) {
     const outPng = path.join(tmpDir, `live_${surf}.png`);
     await pressEscape(cdp);
+    if (surf !== "settings") {
+      await ensureSettingsClosed(cdp, "live");
+    }
     if (surf === "home" || surf === "chat_thread" || surf === "settings") {
       await ensureAuxPanelClosed(cdp, "live");
     }
@@ -602,8 +665,25 @@ async function captureLiveSurfaces(cdp, args, tmpDir) {
       captured._liveSettingsOpen = settingsOpen;
       await sleep(300);
     } else if (surf === "aux_panel") {
-      await clickSelector(cdp, "#toggle-aux-sidebar");
-      await sleep(600);
+      await ensureSettingsClosed(cdp, "live");
+      await cdp.evalJson(`
+        if (document.body.dataset.csgDestination !== "NewRun") {
+          const homeBtn = document.querySelector("#new-conversation-button");
+          if (homeBtn) homeBtn.click();
+        }
+        return document.body.dataset.csgDestination || "";
+      `);
+      await sleep(450);
+      const clicked = await clickSelector(cdp, "#toggle-aux-sidebar");
+      if (!clicked) {
+        await cdp.evalJson(`
+          const btn = document.querySelector("#toggle-aux-sidebar");
+          if (btn) btn.click();
+          return Boolean(btn);
+        `);
+      }
+      await sleep(650);
+      await focusAuxSearchPill(cdp, "live");
     } else if (surf === "context_menu") {
       await cdp.evalJson(`
         const row = document.querySelector("#csg-conversations-list [data-testid='conversation-row-sidebar']");

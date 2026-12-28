@@ -1385,7 +1385,7 @@ body[data-agy-theme] .csg-live-chat-thread [data-testid="user-message-bubble"],
 #csg-slot-chat[data-testid="autoscroll-viewport"],
 #csg-slot-chat [data-testid="autoscroll-viewport"] {
   container-type: size;
-  scrollbar-gutter: auto;
+  scrollbar-gutter: stable both-edges;
   padding-left: var(--csg-chat-sbw, 0px);
   padding-right: var(--csg-overview-reserve, 0px);
   box-sizing: border-box;
@@ -1436,9 +1436,9 @@ body[data-agy-theme] .csg-live-chat-thread [data-testid="user-message-bubble"],
 }
 
 [data-testid="worked-for-collapsible"] {
-  min-height: 32px;
-  height: 32px;
-  padding: 4px 8px;
+  min-height: 28px;
+  height: 28px;
+  padding: 2px 8px;
   gap: 4px;
   border: 0;
   border-radius: 8px;
@@ -1544,7 +1544,7 @@ svg.csg-wf-chevron.rotate-90,
 [data-markdown-root].prose.markdown > p + p,
 #csg-slot-chat [data-testid="agent-response"] p + p,
 .csg-live-chat-thread [data-testid="agent-response"] p + p {
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 [data-markdown-root].prose.markdown > ul,
@@ -1753,14 +1753,14 @@ svg.csg-wf-chevron.rotate-90,
 .csg-live-chat-thread [data-testid="worked-for-collapsible"] {
   margin-top: 0;
   margin-bottom: 0;
-  padding: 4px 8px;
+  padding: 2px 8px;
 }
 
 #csg-slot-chat [data-testid="cascade-system-message-toolbar"],
 .csg-live-chat-thread [data-testid="cascade-system-message-toolbar"] {
   margin-top: 0;
   margin-bottom: 0;
-  min-height: 36px;
+  min-height: 28px;
   padding: 0 8px;
   font-size: 14px;
   font-weight: 350;
@@ -1773,8 +1773,8 @@ svg.csg-wf-chevron.rotate-90,
 
 #csg-slot-chat [data-testid="cascade-system-message-toolbar"] > div,
 .csg-live-chat-thread [data-testid="cascade-system-message-toolbar"] > div {
-  padding-top: 12px;
-  min-height: 36px;
+  padding-top: 4px;
+  min-height: 24px;
 }
 
 #csg-slot-chat [data-testid="cascade-system-message-toolbar"] > div > span,
@@ -1803,14 +1803,14 @@ svg.csg-wf-chevron.rotate-90,
   background-color: color-mix(in srgb, var(--foreground, #fbf3e4) 8%, transparent);
 }
 
-/* Wave 51: verbatim [data-csg-live-status="1"] 14px / 350 / 20px aligned 0px left with Worked for Xs; stable 36px box matches toolbar to prevent vertical shift */
+/* Wave 51: verbatim [data-csg-live-status="1"] 14px / 350 / 20px aligned 0px left with Worked for Xs; stable 28px box matches toolbar to prevent vertical shift */
 #csg-slot-chat [data-csg-live-status="1"],
 .csg-live-chat-thread [data-csg-live-status="1"] {
   display: flex;
   align-items: center;
-  min-height: 36px;
+  min-height: 28px;
   margin: 0;
-  padding: 12px 8px 4px 8px;
+  padding: 6px 8px 2px 8px;
   gap: 6px;
   font-size: 14px;
   font-weight: 350;
@@ -1843,9 +1843,9 @@ svg.csg-wf-chevron.rotate-90,
 /* Wave 51: verbatim main.js Xyd/Wyd idle-status summary line above 4-icon response action bar; stable height prevents toolbar jump */
 #csg-slot-chat [data-testid="cascade-system-message-toolbar"] > [data-csg-idle-status-row="1"],
 .csg-live-chat-thread [data-testid="cascade-system-message-toolbar"] > [data-csg-idle-status-row="1"] {
-  padding-top: 12px;
-  padding-bottom: 4px;
-  min-height: 36px;
+  padding-top: 6px;
+  padding-bottom: 2px;
+  min-height: 26px;
   margin: 0;
   box-sizing: border-box;
 }

@@ -370,12 +370,15 @@ static void test_node_count_patch_bytes_and_host_eval(void) {
 	csg_j2w_host_t host;
 	csg_j2w_host_init(&host, 2u, CSG_J2W_HOST_DEFAULT_MAX_BYTES, NULL, NULL);
 
-	/* Empty host reports zero nodes and zero patch bytes, and rejects eval. */
+	/* Empty host reports zero nodes, zero patch bytes, zero ops, zero evals, and rejects eval. */
 	assert(csg_j2w_host_active_node_count(&host) == 0u);
 	assert(csg_j2w_host_last_patch_bytes(&host) == 0u);
+	assert(csg_j2w_host_last_ops_count(&host) == 0u);
+	assert(csg_j2w_host_eval_count(&host) == 0u);
 	size_t patch_bytes = 99u;
 	assert(!csg_j2w_host_eval(&host, "1 + 1;", &patch_bytes));
 	assert(patch_bytes == 0u);
+	assert(csg_j2w_host_eval_count(&host) == 0u);
 
 	char js_init[1536];
 	build_chat_init_js(js_init, sizeof(js_init), "cantseegravity", 7);
@@ -383,10 +386,12 @@ static void test_node_count_patch_bytes_and_host_eval(void) {
 
 	size_t mount_patch_bytes = csg_j2w_host_last_patch_bytes(&host);
 	assert(mount_patch_bytes > 0u);
+	assert(csg_j2w_host_last_ops_count(&host) > 0u);
 
 #ifdef CSG_HAVE_JS2WASM_RUNNER
 	/* Root + chat-banner + chat-send = 3 nodes. */
 	assert(csg_j2w_host_active_node_count(&host) == 3u);
+	assert(csg_j2w_host_eval_count(&host) == 1u);
 
 	/* Evaluate JS that appends a new VDOM node and updates text. */
 	const char *append_js =
@@ -399,6 +404,8 @@ static void test_node_count_patch_bytes_and_host_eval(void) {
 	assert(csg_j2w_host_eval(&host, append_js, &eval_patch_bytes));
 	assert(eval_patch_bytes > 0u);
 	assert(csg_j2w_host_last_patch_bytes(&host) == eval_patch_bytes);
+	assert(csg_j2w_host_last_ops_count(&host) > 0u);
+	assert(csg_j2w_host_eval_count(&host) == 2u);
 	assert(csg_j2w_host_active_node_count(&host) == 4u);
 
 	csg_j2w_bridge_t *bridge = csg_j2w_host_active_bridge(&host);
@@ -406,20 +413,24 @@ static void test_node_count_patch_bytes_and_host_eval(void) {
 	int32_t note_id = csg_j2w_vdom_get_by_id(bridge, (const uint8_t *)"eval-note", 9u);
 	assert(note_id > (int32_t)CSG_J2W_ROOT_NODE_ID);
 
-	/* No-op JS eval succeeds with 0 new patch bytes and unchanged node_count. */
+	/* No-op JS eval succeeds with 0 new patch bytes, 0 ops, and unchanged node_count. */
 	size_t noop_patch_bytes = 99u;
 	assert(csg_j2w_host_eval(&host, "globalThis.__noopVal = 42;", &noop_patch_bytes));
 	assert(noop_patch_bytes == 0u);
 	assert(csg_j2w_host_last_patch_bytes(&host) == 0u);
+	assert(csg_j2w_host_last_ops_count(&host) == 0u);
+	assert(csg_j2w_host_eval_count(&host) == 3u);
 	assert(csg_j2w_host_active_node_count(&host) == 4u);
 
-	/* Throwing JS fails cleanly without corrupting active session. */
+	/* Throwing JS fails cleanly without corrupting active session or incrementing eval_count. */
 	size_t err_patch_bytes = 99u;
 	assert(!csg_j2w_host_eval(&host, "throw new Error(\"boom\");", &err_patch_bytes));
 	assert(err_patch_bytes == 0u);
+	assert(csg_j2w_host_eval_count(&host) == 3u);
 	assert(csg_j2w_host_active_node_count(&host) == 4u);
 #else
 	assert(csg_j2w_host_active_node_count(&host) == 1u);
+	assert(csg_j2w_host_eval_count(&host) == 0u);
 	size_t eval_patch_bytes = 99u;
 	assert(!csg_j2w_host_eval(&host, "1 + 1;", &eval_patch_bytes));
 	assert(eval_patch_bytes == 0u);
@@ -432,8 +443,149 @@ static void test_node_count_patch_bytes_and_host_eval(void) {
 	csg_j2w_host_shutdown(&host);
 	assert(csg_j2w_host_active_node_count(&host) == 0u);
 	assert(csg_j2w_host_last_patch_bytes(&host) == 0u);
+	assert(csg_j2w_host_last_ops_count(&host) == 0u);
 	assert(host.slot_live_bytes == 0u);
 	assert(host.slot_alloc_count == host.slot_free_count);
+}
+
+static void test_10_chat_lru_vdom_mutation_stress(void) {
+	static const char *kStressConvs[10] = {
+		"chat-stress-00",
+		"chat-stress-01",
+		"chat-stress-02",
+		"chat-stress-03",
+		"chat-stress-04",
+		"chat-stress-05",
+		"chat-stress-06",
+		"chat-stress-07",
+		"chat-stress-08",
+		"chat-stress-09"
+	};
+
+	csg_j2w_host_t host;
+	host_event_log_t log;
+	memset(&log, 0, sizeof(log));
+
+	const uint32_t max_warm = 2u;
+	csg_j2w_host_init(&host,
+	                  max_warm,
+	                  CSG_J2W_HOST_DEFAULT_MAX_BYTES,
+	                  on_host_event,
+	                  &log);
+
+	size_t peak_bytes = 0u;
+	int expected_events = 0;
+
+	for (int i = 0; i < 10; i++) {
+		const char *conv = kStressConvs[i];
+		uint64_t eval_before = csg_j2w_host_eval_count(&host);
+
+		/* Initial script exercises vdom_create_el, vdom_set_attr, vdom_set_text, vdom_append_child. */
+		char init_js[1024];
+		snprintf(init_js,
+		         sizeof(init_js),
+		         "const root = document.getElementById(\"root\");\n"
+		         "const card = document.createElement(\"section\");\n"
+		         "card.setAttribute(\"id\", \"stress-card\");\n"
+		         "card.setAttribute(\"data-chat\", \"%s\");\n"
+		         "card.textContent = \"stress:%s\";\n"
+		         "root.appendChild(card);\n",
+		         conv,
+		         conv);
+
+		assert(csg_j2w_host_switch_chat(&host, conv, init_js));
+		assert(csg_j2w_host_warm_count(&host) <= max_warm);
+		assert(csg_j2w_host_is_warm(&host, conv));
+		assert(strcmp(csg_j2w_host_active_conv_id(&host), conv) == 0);
+		assert(csg_j2w_host_last_patch_bytes(&host) > 0u);
+		assert(csg_j2w_host_last_ops_count(&host) > 0u);
+
+		csg_j2w_bridge_t *bridge = csg_j2w_host_active_bridge(&host);
+		assert(bridge != NULL);
+
+#ifdef CSG_HAVE_JS2WASM_RUNNER
+		assert(csg_j2w_host_active_node_count(&host) > 1u);
+		assert(csg_j2w_host_eval_count(&host) == eval_before + 1u);
+
+		/* Follow-up mutation script exercises vdom_create_el, vdom_set_attr,
+		 * vdom_set_text, vdom_append_child, and vdom_add_listener. */
+		char mut_js[1024];
+		snprintf(mut_js,
+		         sizeof(mut_js),
+		         "const card = document.getElementById(\"stress-card\");\n"
+		         "const action = document.createElement(\"button\");\n"
+		         "action.setAttribute(\"id\", \"stress-action\");\n"
+		         "action.setAttribute(\"data-idx\", \"%d\");\n"
+		         "action.textContent = \"Run %d\";\n"
+		         "action.addEventListener(\"click\", function() { return %d; });\n"
+		         "card.appendChild(action);\n",
+		         i,
+		         i,
+		         200 + i);
+
+		size_t mut_patch_bytes = 0u;
+		assert(csg_j2w_host_eval(&host, mut_js, &mut_patch_bytes));
+		assert(mut_patch_bytes > 0u);
+		assert(csg_j2w_host_last_patch_bytes(&host) == mut_patch_bytes);
+		assert(csg_j2w_host_last_ops_count(&host) > 0u);
+		assert(csg_j2w_host_eval_count(&host) == eval_before + 2u);
+		assert(csg_j2w_host_active_node_count(&host) >= 3u);
+#else
+		(void)eval_before;
+		populate_vdom_without_runner(bridge, conv, 200 + i);
+		assert(csg_j2w_host_active_node_count(&host) > 1u);
+#endif
+
+		const char *btn_dom_id =
+#ifdef CSG_HAVE_JS2WASM_RUNNER
+		    "stress-action";
+#else
+		    "chat-send";
+#endif
+		int32_t btn_id = csg_j2w_vdom_get_by_id(
+		    bridge, (const uint8_t *)btn_dom_id, strlen(btn_dom_id));
+		assert(btn_id > (int32_t)CSG_J2W_ROOT_NODE_ID);
+		assert(csg_j2w_host_dispatch(&host,
+		                             (uint16_t)btn_id,
+		                             CSG_J2W_EV_MASK_CLICK,
+		                             conv,
+		                             strlen(conv)));
+		expected_events++;
+		assert(log.call_count == expected_events);
+		assert(strcmp(log.last_conv_id, conv) == 0);
+		assert(log.last_node_id == (uint16_t)btn_id);
+
+		if (i >= 2) {
+			assert(!csg_j2w_host_is_warm(&host, kStressConvs[i - 2]));
+		}
+		if (i >= 1) {
+			assert(csg_j2w_host_is_warm(&host, kStressConvs[i - 1]));
+		}
+
+		size_t active_bytes = csg_j2w_host_active_bytes(&host);
+		assert(active_bytes > 0u);
+		assert(active_bytes <= host.memory_ceiling_bytes);
+		if (active_bytes > peak_bytes) peak_bytes = active_bytes;
+	}
+
+	assert(host.switch_count == 10u);
+	assert(host.evict_count == 8u);
+	assert(csg_j2w_host_warm_count(&host) == max_warm);
+	assert(peak_bytes > 0u);
+	assert(peak_bytes <= host.memory_ceiling_bytes);
+#ifdef CSG_HAVE_JS2WASM_RUNNER
+	assert(csg_j2w_host_eval_count(&host) == 20u);
+#endif
+
+	csg_j2w_host_shutdown(&host);
+	assert(csg_j2w_host_warm_count(&host) == 0u);
+	assert(csg_j2w_host_active_bytes(&host) == 0u);
+	assert(csg_j2w_host_active_node_count(&host) == 0u);
+	assert(csg_j2w_host_last_patch_bytes(&host) == 0u);
+	assert(csg_j2w_host_last_ops_count(&host) == 0u);
+	assert(host.slot_live_bytes == 0u);
+	assert(host.slot_alloc_count == 10u);
+	assert(host.slot_free_count == 10u);
 }
 
 int main(void) {
@@ -441,10 +593,11 @@ int main(void) {
 	test_warm_hit_and_strict_lru_eviction();
 	test_memory_ceiling_evicts_idle_session();
 	test_node_count_patch_bytes_and_host_eval();
+	test_10_chat_lru_vdom_mutation_stress();
 #ifdef CSG_HAVE_JS2WASM_RUNNER
-	printf("csg_test_js2wasm_chat_host: PASS (live libjs2wasm_runner.a, 5 chats x 4 rounds = 20 switches, LRU + budget + zero leaks)\n");
+	printf("csg_test_js2wasm_chat_host: PASS (live libjs2wasm_runner.a, 5 chats x 4 rounds + 10-chat VDOM stress, LRU + budget + zero leaks)\n");
 #else
-	printf("csg_test_js2wasm_chat_host: PASS (bridge-only mode, 5 chats x 4 rounds = 20 switches, LRU + budget + zero leaks)\n");
+	printf("csg_test_js2wasm_chat_host: PASS (bridge-only mode, 5 chats x 4 rounds + 10-chat VDOM stress, LRU + budget + zero leaks)\n");
 #endif
 	return 0;
 }

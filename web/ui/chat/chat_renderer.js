@@ -20,6 +20,22 @@ import {
 const AUTO_SCROLL_THRESHOLD_PX = 25;   /* parity/reverse/bundles/main.js @5062502 */
 const SCROLL_BTN_THRESHOLD_PX = 100;   /* parity/reverse/bundles/main.js @5062502 */
 
+const J2W_CHAT_NODE = Object.freeze({
+  toolGroupToggle: 301,
+  changedFilesToggle: 302,
+  codeBlockCopy: 303
+});
+const J2W_EV_CLICK = 1 << 1;
+
+function dispatchChatJs2Wasm(nodeId, eventMask, payload) {
+  try {
+    const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+    if (!client || typeof client.dispatchEvent !== "function") return;
+    const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+    Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+  } catch {}
+}
+
 /* Verbatim greeting SVG from parity/assets/svg_icons.json[72] (112x112) */
 const GREETING_MARK_SVG = `<svg viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" width="112" height="112" aria-hidden="true" class="home-greeting-mark text-foreground transition-all"><path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="currentColor" fill-opacity="0.22"/></svg>`;
 
@@ -2333,6 +2349,10 @@ export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(codeText).catch(() => {});
     }
+    dispatchChatJs2Wasm(J2W_CHAT_NODE.codeBlockCopy, J2W_EV_CLICK, {
+      lang: rawLang || "text",
+      bytes: codeText.length
+    });
     copyBtn.innerHTML = ICON_CHECK_SVG;
     copyBtn.setAttribute("aria-label", "Copied");
     setTimeout(() => {
@@ -3888,6 +3908,7 @@ function buildWorkedForCollapsible(summaryText, _thinkingText, toolCalls, stateK
     }
     if (open) recordExpandedWorkedForKey(key);
     else expandedWorkedForKeys.delete(key);
+    dispatchChatJs2Wasm(J2W_CHAT_NODE.toolGroupToggle, J2W_EV_CLICK, { open, key });
   });
 
   wrap.appendChild(panel);
@@ -5304,6 +5325,10 @@ export function renderChangedFilesCard(diffPayload, opts = {}) {
       chevSvg.classList.toggle("rotate-90", expanded);
       chevSvg.classList.toggle("text-secondary-foreground", expanded);
     }
+    dispatchChatJs2Wasm(J2W_CHAT_NODE.changedFilesToggle, J2W_EV_CLICK, {
+      expanded,
+      file_count: fileCount
+    });
   });
 
   return card;
@@ -6012,6 +6037,11 @@ if (typeof window !== "undefined") {
           if (textToCopy && navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(textToCopy).catch(() => {});
           }
+          if (act === "chat.code.copy") {
+            dispatchChatJs2Wasm(J2W_CHAT_NODE.codeBlockCopy, J2W_EV_CLICK, {
+              bytes: textToCopy.length
+            });
+          }
           const origLabel = copyBtn.getAttribute("aria-label") || "Copy";
           copyBtn.innerHTML = ICON_CHECK_SVG;
           copyBtn.setAttribute("aria-label", "Copied");
@@ -6037,6 +6067,10 @@ if (typeof window !== "undefined") {
           if (isNowOpen && panel && panel.classList && panel.classList.contains("csg-collapsible-body")) {
             setTimeout(() => scrollExpandedPanelIntoView(panel), 210);
           }
+          dispatchChatJs2Wasm(J2W_CHAT_NODE.toolGroupToggle, J2W_EV_CLICK, {
+            open: isNowOpen,
+            key: btn.getAttribute("data-worked-for-key") || ""
+          });
           return;
         }
         const open = btn.getAttribute("aria-expanded") !== "true";
@@ -6050,6 +6084,10 @@ if (typeof window !== "undefined") {
         if (panel && panel.classList && panel.classList.contains("csg-collapsible-body")) {
           setCollapsiblePanelState(panel, open);
         }
+        dispatchChatJs2Wasm(J2W_CHAT_NODE.toolGroupToggle, J2W_EV_CLICK, {
+          open,
+          key: btn.getAttribute("data-worked-for-key") || ""
+        });
       });
 
       /* Wave 67 + Wave 69 (HIGH XSS fix + pre-hydration sweep): capture-phase error handler for SSR attachment thumbnails */

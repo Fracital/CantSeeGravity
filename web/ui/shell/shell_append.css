@@ -858,8 +858,8 @@ body[data-aux-open="true"] #csg-slot-aux {
 
 /* Aux launcher column padding and Search tabs, files and more pill parity */
 [data-testid="aux-pane-overview"]:has([data-aux-search="1"]) {
-  padding: 48px 32px 24px;
-  gap: 12px;
+  padding: 56px 32px 24px;
+  gap: 10px;
   align-items: center;
 }
 
@@ -877,24 +877,34 @@ body[data-aux-open="true"] #csg-slot-aux {
   border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14));
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  transition: border-color 150ms ease, outline-color 150ms ease, background-color 150ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
 [data-testid="aux-pane-overview"] div:has(> [data-aux-search="1"]):focus-within {
   border-color: var(--agy-theme-accent, var(--primary, #e23a3a));
-  outline: 2px solid color-mix(in srgb, var(--agy-theme-accent, var(--primary, #e23a3a)) 55%, transparent);
-  outline-offset: 2px;
-  box-shadow: none;
+  outline: none;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--agy-theme-accent, var(--primary, #e23a3a)) 45%, transparent);
+}
+
+[data-testid="aux-pane-overview"] [data-aux-actions="1"] {
+  gap: 2px;
 }
 
 [data-testid="aux-pane-overview"] [data-aux-actions="1"] > button {
-  padding: 6px 10px;
+  padding: 5px 10px;
   gap: 8px;
-  min-height: 32px;
+  min-height: 30px;
+  font-size: 13px;
+  line-height: 18px;
   border-radius: 8px;
 }
 
 #side-panel-strip {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 8px;
+  gap: 4px;
+  align-items: center;
   border-bottom: 0 !important;
   border-left: 0 !important;
   box-shadow: none !important;
@@ -1025,8 +1035,36 @@ body[data-aux-open="true"] #csg-slot-aux {
   border-top: 1px solid var(--agy-theme-border, var(--border, rgb(255 255 255 / 0.08)));
 }
 
-[data-testid="overview-panel-row-review"] {
+[data-testid="overview-panel"] > div:first-child > div {
+  min-height: 24px;
+  padding: 4px 6px 4px 8px;
   gap: 6px;
+}
+
+[data-testid="overview-panel"] > div:first-child .agy-hover-label,
+[data-testid="overview-panel"] [data-overview-subagents-toggle="true"] .agy-hover-label,
+[data-testid="overview-panel"] [data-overview-tasks-toggle="true"] .agy-hover-label,
+[data-testid="overview-panel"] [data-overview-goals-toggle="true"] .agy-hover-label {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+[data-testid="overview-panel"] [data-overview-subagents-toggle="true"],
+[data-testid="overview-panel"] [data-overview-tasks-toggle="true"],
+[data-testid="overview-panel"] [data-overview-goals-toggle="true"] {
+  min-height: 24px;
+  padding: 4px 6px 4px 8px;
+  gap: 6px;
+}
+
+[data-testid="overview-panel-row-review"],
+[data-testid="overview-panel-row-files"],
+[data-testid="overview-panel-row-terminal"],
+[data-testid="overview-panel-row-plugins"] {
+  min-height: 32px;
+  padding: 6px 8px;
+  gap: 6px;
+  border-radius: 8px;
 }
 
 [data-testid="overview-panel-row-review"] > .agy-hover-label {
@@ -1055,8 +1093,11 @@ body[data-aux-open="true"] #csg-slot-aux {
 
 [data-testid="overview-panel"] [data-testid="subagent-node"] {
   min-width: 0;
+  min-height: 32px;
+  padding: 6px 4px 6px 8px;
+  gap: 6px;
+  border-radius: 8px;
   overflow: hidden;
-  padding-right: 4px;
 }
 
 [data-testid="overview-panel"] [data-testid="subagent-node"] [data-testid="subagent-stop"] {
@@ -1075,6 +1116,12 @@ body[data-aux-open="true"] #csg-slot-aux {
   width: 100%;
   box-sizing: border-box;
   padding: 0 8px;
+}
+
+#agy-sidebar-usage-section:not([data-open="true"]) .agy-sidebar-usage-inner {
+  margin: 0;
+  padding: 0;
+  border-width: 0;
 }
 
 .agy-sidebar-usage-collapse {
@@ -1607,13 +1654,13 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   width: min(768px, calc(100% - 32px)) !important;
   max-width: 768px !important;
   margin-inline: auto !important;
-  padding-top: 24px;
+  padding-top: 16px;
   padding-left: 0 !important;
   padding-right: 0 !important;
   display: flex !important;
   flex-direction: column !important;
   align-items: stretch;
-  gap: 16px;
+  gap: 6px;
   text-align: left;
   box-sizing: border-box;
 }

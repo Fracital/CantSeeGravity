@@ -55,6 +55,8 @@ struct csg_j2w_host {
 	uint64_t              slot_free_count;
 	size_t                slot_live_bytes;
 	size_t                last_patch_bytes;
+	uint32_t              last_ops_count;
+	uint64_t              eval_count;
 
 	csg_j2w_host_event_cb on_event;
 	void                 *event_user;
@@ -83,6 +85,8 @@ size_t   csg_j2w_host_active_bytes(const csg_j2w_host_t *host);
 uint32_t csg_j2w_host_warm_count(const csg_j2w_host_t *host);
 uint16_t csg_j2w_host_active_node_count(const csg_j2w_host_t *host);
 size_t   csg_j2w_host_last_patch_bytes(const csg_j2w_host_t *host);
+uint32_t csg_j2w_host_last_ops_count(const csg_j2w_host_t *host);
+uint64_t csg_j2w_host_eval_count(const csg_j2w_host_t *host);
 
 /* Read-only and active-session inspection helpers */
 csg_j2w_bridge_t *csg_j2w_host_active_bridge(csg_j2w_host_t *host);

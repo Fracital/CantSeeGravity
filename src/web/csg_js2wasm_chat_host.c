@@ -93,6 +93,7 @@ static void evict_slot(csg_j2w_host_t *host, int32_t idx, bool count_evict) {
 	if (host->active_slot == idx) {
 		host->active_slot = -1;
 		host->last_patch_bytes = 0u;
+		host->last_ops_count = 0u;
 	}
 	if (count_evict) {
 		host->evict_count++;
@@ -157,6 +158,7 @@ void csg_j2w_host_shutdown(csg_j2w_host_t *host) {
 	}
 	host->active_slot = -1;
 	host->last_patch_bytes = 0u;
+	host->last_ops_count = 0u;
 }
 
 bool csg_j2w_host_switch_chat(csg_j2w_host_t *host,
@@ -171,6 +173,9 @@ bool csg_j2w_host_switch_chat(csg_j2w_host_t *host,
 		host->last_patch_bytes = host->slots[existing].bridge
 		                             ? (size_t)host->slots[existing].bridge->vdom.patch_len
 		                             : 0u;
+		host->last_ops_count = host->slots[existing].bridge
+		                           ? host->slots[existing].bridge->vdom.patch_op_count
+		                           : 0u;
 		host->switch_count++;
 		host->cache_hit_count++;
 		return enforce_memory_ceiling(host);
@@ -212,6 +217,7 @@ bool csg_j2w_host_switch_chat(csg_j2w_host_t *host,
 	}
 
 	size_t patch_bytes = (size_t)bridge->vdom.patch_len;
+	uint32_t ops_count = bridge->vdom.patch_op_count;
 
 	if (initial_js && initial_js[0] != '\0') {
 #ifdef CSG_HAVE_JS2WASM_RUNNER
@@ -223,8 +229,10 @@ bool csg_j2w_host_switch_chat(csg_j2w_host_t *host,
 			evict_slot(host, slot_idx, false);
 			return false;
 		}
+		host->eval_count++;
 		uint32_t committed = csg_j2w_commit(bridge);
 		patch_bytes = committed > 0u ? (size_t)committed : (size_t)bridge->vdom.patch_len;
+		ops_count = bridge->vdom.patch_op_count;
 #else
 		(void)initial_js;
 #endif
@@ -233,6 +241,7 @@ bool csg_j2w_host_switch_chat(csg_j2w_host_t *host,
 	slot->last_used_tick = ++host->lru_clock;
 	host->active_slot = slot_idx;
 	host->last_patch_bytes = patch_bytes;
+	host->last_ops_count = ops_count;
 	host->switch_count++;
 	host->cache_miss_count++;
 
@@ -268,6 +277,7 @@ bool csg_j2w_host_dispatch(csg_j2w_host_t *host,
 	host->last_patch_bytes = committed > 0u
 	                             ? (size_t)committed
 	                             : (size_t)slot->bridge->vdom.patch_len;
+	host->last_ops_count = slot->bridge->vdom.patch_op_count;
 	return dispatched;
 }
 
@@ -287,9 +297,11 @@ bool csg_j2w_host_eval(csg_j2w_host_t *host,
 	                          strlen(script),
 	                          slot->conversation_id);
 	if (rc != 0) return false;
+	host->eval_count++;
 	uint32_t committed = csg_j2w_commit(slot->bridge);
 	size_t patch_bytes = (size_t)committed;
 	host->last_patch_bytes = patch_bytes;
+	host->last_ops_count = committed > 0u ? slot->bridge->vdom.patch_op_count : 0u;
 	if (out_patch_bytes) *out_patch_bytes = patch_bytes;
 	return enforce_memory_ceiling(host);
 #else
@@ -341,6 +353,18 @@ size_t csg_j2w_host_last_patch_bytes(const csg_j2w_host_t *host) {
 	const csg_j2w_host_slot_t *slot = &host->slots[host->active_slot];
 	if (!slot->in_use || !slot->bridge) return 0u;
 	return host->last_patch_bytes;
+}
+
+uint32_t csg_j2w_host_last_ops_count(const csg_j2w_host_t *host) {
+	if (!host || host->active_slot < 0) return 0u;
+	const csg_j2w_host_slot_t *slot = &host->slots[host->active_slot];
+	if (!slot->in_use || !slot->bridge) return 0u;
+	return host->last_ops_count;
+}
+
+uint64_t csg_j2w_host_eval_count(const csg_j2w_host_t *host) {
+	if (!host) return 0u;
+	return host->eval_count;
 }
 
 csg_j2w_bridge_t *csg_j2w_host_active_bridge(csg_j2w_host_t *host) {

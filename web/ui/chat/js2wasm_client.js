@@ -35,8 +35,34 @@ export function createJs2WasmClient() {
     active_bytes: 0,
     node_count: 0,
     patch_bytes: 0,
+    ops_count: 0,
+    eval_count: 0,
     runner: false,
   };
+
+  function telemetrySnapshot() {
+    return Object.freeze({
+      warm_count: telemetry.warm_count,
+      active_bytes: telemetry.active_bytes,
+      node_count: telemetry.node_count,
+      patch_bytes: telemetry.patch_bytes,
+      ops_count: telemetry.ops_count,
+      eval_count: telemetry.eval_count,
+      runner: telemetry.runner,
+    });
+  }
+
+  function publishTelemetry() {
+    if (typeof window === "undefined") return;
+    try {
+      Object.defineProperty(window, "__CSG_J2W_TELEMETRY__", {
+        value: telemetrySnapshot(),
+        writable: false,
+        enumerable: true,
+        configurable: true,
+      });
+    } catch {}
+  }
 
   function recordTelemetry(data) {
     if (!data || typeof data !== "object") return;
@@ -44,12 +70,17 @@ export function createJs2WasmClient() {
     if (data.active_bytes != null) telemetry.active_bytes = Number(data.active_bytes) || 0;
     if (data.node_count != null) telemetry.node_count = Number(data.node_count) || 0;
     if (data.patch_bytes != null) telemetry.patch_bytes = Number(data.patch_bytes) || 0;
+    if (data.ops_count != null) telemetry.ops_count = Number(data.ops_count) || 0;
+    if (data.eval_count != null) telemetry.eval_count = Number(data.eval_count) || 0;
     if (typeof data.runner === "boolean") telemetry.runner = data.runner;
+    publishTelemetry();
   }
 
   function lastTelemetry() {
     return { ...telemetry };
   }
+
+  publishTelemetry();
 
   async function request(method, name, body, opts) {
     if (available === false) return makeFallback(disabledStatus);
@@ -141,13 +172,34 @@ export function createJs2WasmClient() {
     return res;
   }
 
+  async function dispatchBatch(actions) {
+    if (available === false) return makeFallback(disabledStatus);
+    const list = Array.isArray(actions) ? actions.slice(0, 8) : [];
+    if (list.length === 0) return { ok: true, enabled: available !== false, fallback: false, status: 200, results: [] };
+    if (available === null) {
+      const st = await probeStatus();
+      if (!st || !st.enabled) return st || makeFallback(disabledStatus);
+    }
+    const normalized = list.map((a) => {
+      const item = a && typeof a === "object" ? a : {};
+      const entry = {
+        node_id: Number(item.node_id ?? item.nodeId) || 0,
+        event_mask: Number(item.event_mask ?? item.eventMask) || 0,
+        payload: item.payload == null ? "" : String(item.payload),
+      };
+      if (typeof item.script === "string" && item.script.length > 0) entry.script = item.script;
+      return entry;
+    });
+    return request("POST", "batch", { actions: normalized });
+  }
+
   async function evictIdle(opts = {}) {
     if (available === false) return makeFallback(disabledStatus);
     if (opts && opts.keepalive && available !== true) return makeFallback(disabledStatus);
     return request("POST", "evict", {}, opts);
   }
 
-  return { probeStatus, switchChat, dispatchEvent, evictIdle, lastTelemetry };
+  return { probeStatus, switchChat, dispatchEvent, dispatchBatch, evictIdle, lastTelemetry };
 }
 
 export const CSGJs2WasmClient =
