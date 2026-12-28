@@ -227,7 +227,7 @@ function normalizeBackgroundTask(t) {
   const statusRaw = String(t.status ?? (t.running ? "running" : (cronLabel ? "scheduled" : "done"))).trim().toLowerCase();
   const running = t.running === true || statusRaw === "running";
   const remRaw = t.remainingSec ?? t.remaining_sec;
-  const hasRemaining = typeof remRaw === "number" && Number.isFinite(remRaw) && remRaw >= 0;
+  const hasRemaining = typeof remRaw === "number" && Number.isFinite(remRaw) && remRaw > 0;
   const remainingSec = hasRemaining ? clampUint32(Math.ceil(remRaw)) : 0;
   return {
     id,
