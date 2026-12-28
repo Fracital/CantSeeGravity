@@ -543,11 +543,51 @@ const AG_REAL_MOD_SCRIPTS = [
   "/ag-mods/live.js",
 ];
 
-function buildAgRealBootScript(token) {
+function scrubPreloadSecrets(val, depth = 0) {
+  if (depth > 8 || val === null || val === undefined) return val;
+  if (typeof val !== "object") return val;
+  if (Array.isArray(val)) return val.map((item) => scrubPreloadSecrets(item, depth + 1));
+  const out = {};
+  for (const [k, v] of Object.entries(val)) {
+    if (/^(apiKey|api_key|token|accessToken|refreshToken|idToken|secret|cookie|cookies|csrf|csrfToken|password|authorization|credential|credentials|syncWord)$/i.test(k)) {
+      continue;
+    }
+    out[k] = scrubPreloadSecrets(v, depth + 1);
+  }
+  return out;
+}
+
+function escapeHtmlAttr(s) {
+  return String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function renderSsrBrowserTabstripHtml(pinnedTabs, activeConvId) {
+  if (!Array.isArray(pinnedTabs) || pinnedTabs.length === 0) return "";
+  const tabsHtml = pinnedTabs
+    .map((t) => {
+      const id = escapeHtmlAttr(t.id);
+      const title = escapeHtmlAttr(t.title || "Conversation");
+      const active = activeConvId && t.id === activeConvId;
+      const cls = active ? "agy-tab agy-tab-active" : "agy-tab";
+      return `<div class="${cls}" data-conv-id="${id}" data-ssr-tab="1" role="tab" aria-selected="${active ? "true" : "false"}" title="${title}"><span class="agy-tab-title">${title}</span></div>`;
+    })
+    .join("");
+  return `<div id="agy-browser-tabstrip" data-ssr-tabstrip="1" role="tablist" style="position:fixed;top:0;left:0;right:0;height:36px;display:flex;align-items:center;gap:4px;padding:0 8px;background:#09000c;border-bottom:1px solid #260019;z-index:9990;overflow-x:auto;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12px;color:#ececef;">${tabsHtml}</div>`;
+}
+
+function buildAgRealBootScript(token, preload) {
   const safeTok = JSON.stringify(String(token || "")).replace(/</g, "\\u003c");
-  return `<script>
+  const safePreload = JSON.stringify(preload || {}).replace(/</g, "\\u003c");
+  return `<script id="__CSG_SSR_PRELOAD_SCRIPT__">
+window.__CSG_SSR_PRELOAD__ = ${safePreload};
 (() => {
-  document.documentElement.classList.add("dark");
+  const html = document.documentElement;
+  html.classList.add("dark", "agy-custom-theme-dark", "agy-theme-dark");
   const tok = ${safeTok};
   try {
     const sp = new URLSearchParams(location.search);
@@ -565,6 +605,44 @@ function buildAgRealBootScript(token) {
       history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + nextHash);
     }
   } catch {}
+  try {
+    if (!localStorage.getItem("agy.customTheme.v1")) {
+      localStorage.setItem("agy.customTheme.v1", JSON.stringify({
+        name: "tmobile-card",
+        label: "T-Mobile Card",
+        background: "#05000a",
+        accent: "#d6006c",
+        fg: "#ececef",
+        sidebar: "#09000c",
+        card: "#0f0011",
+        secondary: "#170013",
+        muted: "#120010",
+        composerBg: "#0c000e",
+        inputBg: "#08000a",
+        inputFocusBg: "#150013",
+        border: "#260019",
+        ribbon: "#7a003f",
+        recommendedBg: "tmobile-velvet",
+      }));
+    }
+    if (!localStorage.getItem("agy.customBackground.v1")) {
+      localStorage.setItem("agy.customBackground.v1", JSON.stringify({
+        id: "tmobile-velvet",
+        enabled: true,
+        accent: "#d6006c",
+        bgColor: "#05000a",
+        ribbonColor: "#7a003f",
+        opacity: 0.92,
+        dim: 0.08,
+        panelGlass: true,
+        panelBlur: 10,
+      }));
+    }
+    if (!localStorage.getItem("agy.tabbar.enabled")) localStorage.setItem("agy.tabbar.enabled", "1");
+    if (!localStorage.getItem("agy.tabbar.pos")) localStorage.setItem("agy.tabbar.pos", "top");
+  } catch {}
+  const preload = window.__CSG_SSR_PRELOAD__ || {};
+  const consumed = { list: false, persona: false, providers: false };
   if (!window.__csgAgyFetchRewritten && typeof window.fetch === "function") {
     window.__csgAgyFetchRewritten = true;
     const origFetch = window.fetch.bind(window);
@@ -572,8 +650,20 @@ function buildAgRealBootScript(token) {
       try {
         const raw = typeof input === "string" ? input : (input && typeof input.url === "string" ? input.url : "");
         const m = raw.match(/^https?:\\/\\/(?:127\\.0\\.0\\.1|localhost):29413(\\/.*)$/);
+        const nextUrl = m ? m[1] : raw;
+        if (!consumed.list && preload.conversations && nextUrl.endsWith("/product.v1.ConversationService/ListConversations")) {
+          consumed.list = true;
+          return Promise.resolve(new Response(JSON.stringify(preload.conversations), { status: 200, headers: { "Content-Type": "application/json" } }));
+        }
+        if (!consumed.persona && preload.persona && nextUrl.startsWith("/_agy/persona/state")) {
+          consumed.persona = true;
+          return Promise.resolve(new Response(JSON.stringify(preload.persona), { status: 200, headers: { "Content-Type": "application/json" } }));
+        }
+        if (!consumed.providers && preload.providers && nextUrl.startsWith("/_agy/providers/state")) {
+          consumed.providers = true;
+          return Promise.resolve(new Response(JSON.stringify(preload.providers), { status: 200, headers: { "Content-Type": "application/json" } }));
+        }
         if (m) {
-          const nextUrl = m[1];
           const nextInit = init ? { ...init, credentials: "include" } : { credentials: "include" };
           return origFetch(nextUrl, nextInit);
         }
@@ -583,6 +673,44 @@ function buildAgRealBootScript(token) {
   }
   if (!window.__csgAgyModShimInstalled) {
     window.__csgAgyModShimInstalled = true;
+    const accountListeners = new Set();
+    const fallbackStatus = {
+      ok: true,
+      activeProfile: { displayName: "Darcy Reed", email: "tickletickets@outlook.com", plan: "Ultra", provider: "antigravity" },
+      profiles: [{ id: "default", displayName: "Darcy Reed", email: "tickletickets@outlook.com", plan: "Ultra", active: true }],
+      accounts: [],
+      autoSwitch: false,
+      mods: {},
+    };
+    const safeFetchJson = async (url, opts) => {
+      try {
+        const r = await fetch(url, { credentials: "include", ...(opts || {}) });
+        if (!r.ok) return null;
+        return await r.json();
+      } catch { return null; }
+    };
+    if (!window.agyAccountBridge) {
+      window.agyAccountBridge = {
+        getStatus: async () => {
+          const prov = await safeFetchJson("/_agy/providers/state");
+          return { ...fallbackStatus, providers: prov || undefined };
+        },
+        getConfig: async () => ({ ok: true, mods: {}, autoSwitch: false }),
+        saveConfig: async (patch) => ({ ok: true, ...(patch || {}) }),
+        saveLocalProfile: async (p) => ({ ok: true, profile: p || fallbackStatus.activeProfile }),
+        getUsage: async () => (await safeFetchJson("/api/usage")) || { ok: true, quotas: [] },
+        listProviderModels: async () => (await safeFetchJson("/_agy/providers/state")) || { ok: true, models: [] },
+        onStateChange: (cb) => {
+          if (typeof cb === "function") accountListeners.add(cb);
+          return () => { accountListeners.delete(cb); };
+        },
+        openExternal: (u) => { try { if (u) window.open(u, "_blank", "noopener,noreferrer"); } catch {} },
+        setAutoSwitch: async (v) => ({ ok: true, autoSwitch: Boolean(v) }),
+        signInAntigravityGoogle: async () => ({ ok: false, error: "desktop_only" }),
+        switchProfile: async (p) => ({ ok: true, activeProfile: p || fallbackStatus.activeProfile }),
+        syncRemote: async () => ({ ok: true }),
+      };
+    }
     const ipcStub = {
       invoke: async (ch) => {
         if (/account|identity|profile/i.test(String(ch))) {
@@ -612,16 +740,26 @@ function buildAgRealBootScript(token) {
 </script>`;
 }
 
-function injectAgRealShell(rawHtml, token) {
+function injectAgRealShell(rawHtml, token, preload, activeConvId) {
   let html = String(rawHtml || "");
+  const initCss = '<style id="csg-ssr-init-style">html,body{background:#05000a;color:#ececef;}</style>\n';
   const headInject =
+    initCss +
     '<link rel="stylesheet" href="/ag-mods/live.css" />\n' +
-    buildAgRealBootScript(token) +
+    buildAgRealBootScript(token, preload) +
     "\n";
   if (html.includes("</head>")) {
     html = html.replace("</head>", `${headInject}</head>`);
   } else {
     html = `${headInject}${html}`;
+  }
+  const tabstripHtml = renderSsrBrowserTabstripHtml(preload?.pinnedTabs || [], activeConvId);
+  if (tabstripHtml) {
+    if (/<body[^>]*>/i.test(html)) {
+      html = html.replace(/<body[^>]*>/i, (m) => `${m}\n${tabstripHtml}`);
+    } else {
+      html = `${tabstripHtml}\n${html}`;
+    }
   }
   const modTags = AG_REAL_MOD_SCRIPTS.map((s) => `<script defer src="${s}"></script>`).join("\n");
   if (html.includes("</body>")) {
@@ -632,11 +770,14 @@ function injectAgRealShell(rawHtml, token) {
   return html;
 }
 
-async function fetchAgRealBootHtml() {
+async function fetchAgRealBootHtml(convId = "") {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 5000);
   try {
-    const [mintRes, htmlRes] = await Promise.all([
+    const personaUrl = convId
+      ? `${ORCH_URL}/_agy/persona/state?conversationId=${encodeURIComponent(convId)}`
+      : `${ORCH_URL}/_agy/persona/state`;
+    const [mintRes, htmlRes, listRes, personaRes, provRes] = await Promise.allSettled([
       fetch(`${ORCH_URL}/api/ag/mint`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -647,14 +788,47 @@ async function fetchAgRealBootHtml() {
         method: "GET",
         signal: ac.signal,
       }),
+      fetch(`${ORCH_URL}/product.v1.ConversationService/ListConversations`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+        signal: ac.signal,
+      }),
+      fetch(personaUrl, { method: "GET", signal: ac.signal }),
+      fetch(`${ORCH_URL}/_agy/providers/state`, { method: "GET", signal: ac.signal }),
     ]);
-    if (!mintRes.ok || !htmlRes.ok) return null;
-    const mintJson = await mintRes.json();
+    if (mintRes.status !== "fulfilled" || !mintRes.value.ok) return null;
+    if (htmlRes.status !== "fulfilled" || !htmlRes.value.ok) return null;
+    const mintJson = await mintRes.value.json();
     const token = String(mintJson?.token || "");
     if (!token) return null;
-    const rawHtml = await htmlRes.text();
+    const rawHtml = await htmlRes.value.text();
     if (!rawHtml || !rawHtml.includes("main.js")) return null;
-    return injectAgRealShell(rawHtml, token);
+
+    let conversations = null;
+    if (listRes.status === "fulfilled" && listRes.value.ok) {
+      try { conversations = scrubPreloadSecrets(await listRes.value.json()); } catch {}
+    }
+    let persona = null;
+    if (personaRes.status === "fulfilled" && personaRes.value.ok) {
+      try { persona = scrubPreloadSecrets(await personaRes.value.json()); } catch {}
+    }
+    let providers = null;
+    if (provRes.status === "fulfilled" && provRes.value.ok) {
+      try { providers = scrubPreloadSecrets(await provRes.value.json()); } catch {}
+    }
+    const pinnedTabs = Array.isArray(conversations?.conversations)
+      ? conversations.conversations
+          .filter((c) => c && (c.annotations?.pinned === true || c.annotations?.isPinned === true))
+          .map((c) => ({
+            id: String(c.id || ""),
+            title: String(c.annotations?.title || c.metadata?.summary || "Conversation"),
+          }))
+          .filter((t) => t.id)
+      : [];
+
+    const preload = { conversations, persona, providers, pinnedTabs };
+    return injectAgRealShell(rawHtml, token, preload, convId);
   } catch {
     return null;
   } finally {
@@ -870,7 +1044,7 @@ async function proxyAgRealHttp(req, res, url) {
       const explicitNew = isPluginsRoute || isAutomationsRoute || (!convId && url.searchParams.get("new") === "1");
       const authenticated = await verifyRequestAuthCached(req);
       if (authenticated && url.searchParams.get("legacy") !== "1") {
-        const realHtml = await fetchAgRealBootHtml();
+        const realHtml = await fetchAgRealBootHtml(convId);
         if (realHtml) {
           const buf = Buffer.from(realHtml, "utf8");
           res.writeHead(200, {
