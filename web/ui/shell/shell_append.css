@@ -1147,15 +1147,16 @@ body[data-aux-open="true"] #csg-slot-aux {
 }
 
 [data-testid="overview-panel"] [data-testid="subagent-node"] [data-testid="subagent-stop"] {
-  opacity: 0.75;
-  visibility: visible;
-  pointer-events: auto;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
 }
 
 [data-testid="overview-panel"] [data-testid="subagent-node"]:hover [data-testid="subagent-stop"],
 [data-testid="overview-panel"] [data-testid="subagent-node"] [data-testid="subagent-stop"]:hover,
 [data-testid="overview-panel"] [data-testid="subagent-node"] [data-testid="subagent-stop"]:focus-visible {
   opacity: 1;
+  pointer-events: auto;
 }
 
 #agy-sidebar-usage-section {

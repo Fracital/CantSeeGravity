@@ -419,13 +419,9 @@ export function renderBackgroundTaskRowHtml(rawTask) {
     ? `<span data-testid="task-cron-label" class="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground whitespace-nowrap leading-none">${escapeHtml(task.cronLabel)}</span>`
     : "";
 
-  const trailingText = task.hasRemaining
-    ? `${task.remainingSec}s left`
-    : escapeHtml(task.status || (task.running ? "running" : "done"));
-
   const deadlineHtml = (task.running && task.hasRemaining)
-    ? `<span data-testid="task-deadline-remaining" class="text-muted-foreground whitespace-nowrap tabular-nums shrink-0" data-task-remaining="${task.remainingSec}">${trailingText}</span>`
-    : `<span class="text-muted-foreground whitespace-nowrap tabular-nums shrink-0">${trailingText}</span>`;
+    ? `<span data-testid="task-deadline-remaining" class="text-muted-foreground whitespace-nowrap tabular-nums shrink-0" data-task-remaining="${task.remainingSec}">${task.remainingSec}s left</span>`
+    : "";
 
   const cancelBtn = (task.running || isCron)
     ? '<div class="can-hover:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 has-[:focus-visible]:opacity-100 agy-hover-actions absolute top-0 bottom-0 right-0 flex items-center pr-2 pl-4 rounded-r-lg z-10" style="background: linear-gradient(to right, transparent 0%, var(--secondary) 25%);">' +
