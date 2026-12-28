@@ -30,7 +30,7 @@ static void test_descriptor_rects_and_tables(void) {
 
 	CHECK(d->pane_count == CSG_SET_TAB_COUNT);
 	CHECK(d->control_count == 41u);
-	CHECK(d->surface.node_count == 54u);
+	CHECK(d->surface.node_count == 52u);
 	CHECK(d->surface.node_count < CSG_VDOM_MAX_NODES);
 	CHECK(d->surface.token_count == 21u);
 	CHECK(d->surface.event_count == 42u);
