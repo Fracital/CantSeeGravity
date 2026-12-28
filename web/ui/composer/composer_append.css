@@ -116,22 +116,26 @@ body {
 }
 
 #csg-composer-card {
-  padding: 3px;
+  padding: 4px;
   box-sizing: border-box;
   border-radius: 20px;
   background-color: var(--agy-theme-composer-bg, var(--card));
 }
 
-/* Neutralize outer .surface-composer collar in custom/glass themes (live.css:2259-2266) */
+/* Neutralize outer .surface-composer collar in custom/glass themes (live.css:2259-2266)
+   and preserve 21px outer rounding + visible overflow for snow ridge corner alignment. */
 html.agy-custom-theme-active .surface-composer,
 html.agy-bg-active .surface-composer,
 body[data-agy-theme] .surface-composer,
+[id="antigravity.agentSidePanelInputBox"].surface-composer,
 html.agy-bg-active #csg-composer-root {
   background: transparent !important;
   background-color: transparent !important;
   padding: 0 !important;
   border: 0 !important;
+  border-radius: 21px !important;
   box-shadow: none !important;
+  overflow: visible !important;
 }
 
 /* Clean dark frosted glass composer card matching real Antigravity (live.css:2269-2282) */
@@ -161,9 +165,21 @@ html.agy-bg-active.agy-bg-glass #csg-frost-canvas {
   visibility: hidden !important;
 }
 
+/* GPU compositor layer promotion matching live.css:2110-2147 (layout style only so top: -101px canvas stays unclipped) */
 #csg-composer-snow-overlay,
 [data-testid="holiday-snow-overlay"] {
-  contain: layout style;
+  contain: layout style !important;
+  isolation: isolate !important;
+  z-index: 2 !important;
+  pointer-events: none !important;
+}
+
+#csg-composer-snow-overlay > canvas,
+[data-testid="holiday-snow-overlay"] > canvas,
+[data-testid="holiday-frost-overlay"] > canvas {
+  will-change: transform !important;
+  transform: translateZ(0) !important;
+  backface-visibility: hidden !important;
 }
 
 /* Snow canvas geometry: (639, 732, 800x124) relative to .surface-composer (655, 833, 768x118) */

@@ -456,4 +456,26 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
     )
     add_test(NAME csg_test_js2wasm_runner_live COMMAND csg_test_js2wasm_runner_live WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/web/csg_js2wasm_bridge.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/web/csg_js2wasm_chat_host.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/web/test_js2wasm_chat_host.c")
+    add_executable(csg_test_js2wasm_chat_host
+      src/web/csg_js2wasm_bridge.c
+      src/web/csg_js2wasm_chat_host.c
+      src/web/test_js2wasm_chat_host.c
+    )
+    target_compile_options(csg_test_js2wasm_chat_host PRIVATE -UNDEBUG)
+    target_link_libraries(csg_test_js2wasm_chat_host PRIVATE csg_web)
+    if(UNIX AND NOT APPLE AND EXISTS "${CSG_JS2WASM_RUNNER_LIB}")
+      target_compile_definitions(csg_test_js2wasm_chat_host PRIVATE CSG_HAVE_JS2WASM_RUNNER=1)
+      target_link_libraries(csg_test_js2wasm_chat_host PRIVATE
+        "${CSG_JS2WASM_RUNNER_LIB}"
+        dl
+        m
+        pthread
+      )
+    endif()
+    add_test(NAME csg_test_js2wasm_chat_host COMMAND csg_test_js2wasm_chat_host WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
 endif()

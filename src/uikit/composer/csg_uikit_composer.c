@@ -215,7 +215,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-card",
 		.classes    = "surface-composer-card relative z-[1] flex flex-col gap-0 p-1 rounded-2xl bg-card",
 		.text       = "",
-		.x = 655.0f, .y = 869.0f, .w = 768.0f, .h = 80.0f,
+		.x = 655.0f, .y = 869.0f, .w = 768.0f, .h = 82.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -226,7 +226,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-frost-wrap",
 		.classes    = "pointer-events-none absolute inset-0 -z-[1] overflow-hidden rounded-[inherit]",
 		.text       = "",
-		.x = 656.0f, .y = 870.0f, .w = 766.0f, .h = 78.0f,
+		.x = 656.0f, .y = 870.0f, .w = 766.0f, .h = 80.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -249,7 +249,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "chat-composer-attachments",
 		.classes    = "flex flex-wrap items-center gap-1 border-b border-border p-1",
 		.text       = "",
-		.x = 659.0f, .y = 873.0f, .w = 760.0f, .h = 0.0f,
+		.x = 660.0f, .y = 874.0f, .w = 758.0f, .h = 0.0f,
 		.event_id   = CSG_COMPOSER_EV_ATTACHMENT_REMOVE,
 		.event_mask = EV_BIT(CSG_EV_CLICK)
 	},
@@ -261,7 +261,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-input-wrap",
 		.classes    = "relative w-full",
 		.text       = "",
-		.x = 659.0f, .y = 873.0f, .w = 760.0f, .h = 40.0f,
+		.x = 660.0f, .y = 874.0f, .w = 758.0f, .h = 40.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -272,7 +272,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-input",
 		.classes    = "max-h-[300px] rounded-md cursor-text overflow-x-hidden overflow-y-auto leading-6 p-2",
 		.text       = "",
-		.x = 659.0f, .y = 873.0f, .w = 760.0f, .h = 40.0f,
+		.x = 660.0f, .y = 874.0f, .w = 758.0f, .h = 40.0f,
 		.event_id   = CSG_COMPOSER_EV_INPUT_CHANGE,
 		.event_mask = EV_BIT(CSG_EV_INPUT) | EV_BIT(CSG_EV_KEYDOWN)
 	},
@@ -283,7 +283,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-placeholder",
 		.classes    = "pointer-events-none absolute left-2 right-2 top-2 z-0 truncate leading-6 opacity-60",
 		.text       = "Ask anything, @ to mention, / for actions",
-		.x = 667.0f, .y = 881.0f, .w = 744.0f, .h = 24.0f,
+		.x = 668.0f, .y = 882.0f, .w = 742.0f, .h = 24.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -295,7 +295,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-footer",
 		.classes    = "agy-composer-footer flex w-full items-center justify-between gap-1 p-0.5",
 		.text       = "",
-		.x = 659.0f, .y = 913.0f, .w = 760.0f, .h = 32.0f,
+		.x = 660.0f, .y = 914.0f, .w = 758.0f, .h = 32.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -306,7 +306,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-footer-left",
 		.classes    = "flex min-w-0 flex-1 items-center gap-0",
 		.text       = "",
-		.x = 661.0f, .y = 915.0f, .w = 612.98f, .h = 28.0f,
+		.x = 662.0f, .y = 916.0f, .w = 610.98f, .h = 28.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -317,7 +317,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-plus-btn",
 		.classes    = "p-1.5 rounded-full text-secondary-foreground hover:bg-secondary cursor-pointer",
 		.text       = "",
-		.x = 661.0f, .y = 915.0f, .w = 28.0f, .h = 28.0f,
+		.x = 662.0f, .y = 916.0f, .w = 28.0f, .h = 28.0f,
 		.event_id   = CSG_COMPOSER_EV_CONTEXT_TOGGLE,
 		.event_mask = EV_BIT(CSG_EV_CLICK)
 	},
@@ -350,7 +350,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-model-wrap",
 		.classes    = "flex items-center gap-0 min-w-0",
 		.text       = "",
-		.x = 689.0f, .y = 915.0f, .w = 257.31f, .h = 28.0f,
+		.x = 690.0f, .y = 916.0f, .w = 257.31f, .h = 28.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},

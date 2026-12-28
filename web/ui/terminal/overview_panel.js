@@ -448,7 +448,9 @@ export function renderReviewDetailHtml(review) {
   const del = Number(review.deletions ?? review.deleted ?? review.removed ?? 0);
   if (!add && !del) return "";
   const aria = `${add.toLocaleString("en-US")} lines added, ${del.toLocaleString("en-US")} lines removed`;
-  return `<span data-testid="overview-panel-row-review-diff-stats" role="img" aria-label="${escapeHtml(aria)}" class="inline-flex items-center gap-1 tabular-nums whitespace-nowrap text-sm"><span aria-hidden="true" class="text-green-500">+${add}</span><span aria-hidden="true" class="text-red-500">-${del}</span></span>`;
+  const addSpan = add ? `<span aria-hidden="true" class="text-green-500">+${add}</span>` : "";
+  const delSpan = del ? `<span aria-hidden="true" class="text-red-500">-${del}</span>` : "";
+  return `<span data-testid="overview-panel-row-review-diff-stats" role="img" aria-label="${escapeHtml(aria)}" class="inline-flex items-center gap-1 tabular-nums whitespace-nowrap text-sm">${addSpan}${delSpan}</span>`;
 }
 
 export function renderSubagentRowHtml(agent) {
@@ -456,6 +458,7 @@ export function renderSubagentRowHtml(agent) {
   const rawName = agent.title || agent.name || id;
   const label = rawName.startsWith("Swarm Worker") ? rawName : `Swarm Worker (${rawName})`;
   const running = agent.state === "working" || agent.state === "running" || agent.status === "running" || agent.running === true;
+  const active = running || agent.state === "waiting" || agent.status === "waiting";
   const dotGrid = running
     ? '<span aria-hidden="true" class="grid place-content-center shrink-0 opacity-70" data-testid="status-loading-spinner" style="width: 16px; height: 16px; grid-template-columns: repeat(2, 4px); gap: 2px;">' +
       '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px; animation: 1.4s ease-in-out 0s infinite normal none running agentStateDot;"></span>' +
@@ -463,15 +466,15 @@ export function renderSubagentRowHtml(agent) {
       '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px; animation: 1.4s ease-in-out -0.35s infinite normal none running agentStateDot;"></span>' +
       '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px; animation: 1.4s ease-in-out -0.7s infinite normal none running agentStateDot;"></span>' +
       "</span>"
-    : '<span aria-hidden="true" class="grid place-content-center shrink-0 opacity-45" data-agent-state-grid="idle" style="width: 16px; height: 16px; grid-template-columns: repeat(2, 4px); gap: 2px;">' +
+    : `<span aria-hidden="true" class="grid place-content-center shrink-0 ${active ? "opacity-60" : "opacity-45"}" data-agent-state-grid="idle" style="width: 16px; height: 16px; grid-template-columns: repeat(2, 4px); gap: 2px;">` +
       '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px;"></span>' +
       '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px;"></span>' +
       '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px;"></span>' +
       '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px;"></span>' +
       "</span>";
-  const stopAction = running
-    ? '<div title="" class="can-hover:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 has-[:focus-visible]:opacity-100 agy-hover-actions absolute top-0 bottom-0 right-0 flex items-center gap-0.5 pr-2 pl-4 rounded-r-lg z-10" style="background: linear-gradient(to right, transparent 0%, var(--secondary) 25%);">' +
-      `<button type="button" data-testid="subagent-stop" data-subagent-id="${id}" aria-label="Stop Subagent" class="flex items-center justify-center cursor-pointer transition-colors rounded-md text-muted-foreground hover:text-foreground hover:bg-border/50 p-1">${SVG_STOP}</button>` +
+  const stopAction = active
+    ? '<div title="" class="agy-hover-actions ml-auto flex items-center gap-0.5 pl-2 shrink-0 z-10">' +
+      `<button type="button" data-testid="subagent-stop" data-subagent-id="${id}" aria-label="Stop Subagent" class="flex items-center justify-center cursor-pointer transition-colors rounded-md text-muted-foreground opacity-75 group-hover:opacity-100 hover:text-foreground hover:bg-border/50 p-1">${SVG_STOP}</button>` +
       "</div>"
     : "";
   return (

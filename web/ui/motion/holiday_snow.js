@@ -963,7 +963,15 @@
       }
     }
 
-    var initialFraction = opts.contextFraction != null ? clamp01(opts.contextFraction) : 0;
+    var initialFraction = 0;
+    if (opts.contextFraction != null) {
+      initialFraction = clamp01(opts.contextFraction);
+    } else if (existingOverlay) {
+      var attrFrac = parseFloat(existingOverlay.getAttribute("data-context-fraction"));
+      if (Number.isFinite(attrFrac)) {
+        initialFraction = clamp01(attrFrac);
+      }
+    }
     var overlay = existingOverlay;
     if (!overlay) {
       overlay = document.createElement("div");
@@ -1052,9 +1060,6 @@
       var dpr = getDpr();
       var hasTheme = document.body.hasAttribute("data-agy-theme");
       var ea = hasTheme ? 5 : 0;
-      if (!force && w === lastW && ea === lastOffset && lastCr >= 0 && dpr === lastDpr) {
-        return false;
-      }
       var parent = overlay.parentElement;
       var cr =
         (parent
@@ -1066,6 +1071,9 @@
           : hasTheme
           ? 21
           : 16) + ea;
+      if (!force && w === lastW && ea === lastOffset && cr === lastCr && dpr === lastDpr) {
+        return false;
+      }
       lastW = w;
       lastOffset = ea;
       lastCr = cr;
@@ -1477,12 +1485,11 @@
       opts.inputEl ||
       document.getElementById("csg-shell-prompt") ||
       (boxEl ? boxEl.querySelector("input, textarea, [contenteditable]") : null);
-    var snow = outerEl
-      ? mountHolidaySnow(outerEl, {
-          inputEl: inputEl,
-          contextFraction: opts.contextFraction != null ? opts.contextFraction : 0,
-        })
-      : null;
+    var snowOpts = { inputEl: inputEl };
+    if (opts.contextFraction != null) {
+      snowOpts.contextFraction = opts.contextFraction;
+    }
+    var snow = outerEl ? mountHolidaySnow(outerEl, snowOpts) : null;
     var frost = boxEl
       ? mountHolidayFrost(boxEl, {
           inputEl: inputEl,
