@@ -5777,12 +5777,17 @@ function setupShellDropdownsAndProjects() {
       if (seq > 0) outer.setAttribute("data-turn-seq", String(seq));
       outer.setAttribute("data-ctx-target", "chat-message");
       outer.innerHTML =
-        `<div class="flex flex-col w-full group/user-input-step items-end gap-1" ${tid}="user-input-step">` +
-        `<div class="agy-user-bubble-frame relative min-w-0 max-w-[80%]"><div class="agy-user-bubble relative flex flex-col gap-2 bg-card overflow-hidden whitespace-pre-wrap" ${tid}="user-message-bubble">${escapeChatHtml(text).replace(/\n/g, "<br />")}</div>` +
+        `<div class="flex flex-col w-full group/user-input-step items-end gap-1 pt-6" ${tid}="user-input-step">` +
+        `<div class="flex items-center justify-end gap-1.5 w-full">` +
+        `<div class="flex flex-col items-end gap-1 min-w-0 max-w-[80%] relative">` +
+        `<div class="agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-full">` +
+        `<div class="agy-user-bubble relative flex flex-col gap-2 p-1.5 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden" ${tid}="user-message-bubble">` +
+        `<div ${tid}="user-message-content" class="relative min-w-0 p-0.5">${escapeChatHtml(text).replace(/\n/g, "<br />")}</div>` +
+        `</div></div>` +
         `<div ${tid}="user-message-actions" data-no-scroll-jump="true" class="flex flex-row items-center justify-end gap-0.5 px-1 select-none shrink-0 opacity-0 pointer-events-none group-hover/user-input-step:opacity-100 group-hover/user-input-step:pointer-events-auto transition-opacity">` +
         `<button type="button" data-csg-action="chat.user.copy" aria-label="Copy" title="Copy" class="text-muted-foreground p-1 hover:text-secondary-foreground cursor-pointer bg-transparent border-0">Copy</button>` +
         `<button type="button" ${tid}="revert-button" data-csg-action="chat.user.revert" aria-label="Undo to this point" title="Undo to this point" class="text-muted-foreground p-1 hover:text-secondary-foreground cursor-pointer bg-transparent border-0">Undo</button>` +
-        `</div></div></div>`;
+        `</div></div></div></div>`;
     } else {
       outer.className = "flex flex-col gap-0.5 w-full scroll-mt-4 text-left";
       outer.setAttribute("data-step-index", String(Number(payload.step_index) || 0));
@@ -5806,7 +5811,7 @@ function setupShellDropdownsAndProjects() {
     activeTailTimer = window.setTimeout(() => {
       activeTailTimer = null;
       pollConversationTail();
-    }, 1500);
+    }, 500);
   };
 
   let activeOpenGen = 0;
@@ -6055,6 +6060,12 @@ function setupShellDropdownsAndProjects() {
     const tailCtrl = typeof AbortController === "function" ? new AbortController() : null;
     activeTailAbort = tailCtrl;
     activeTailInFlight = true;
+    const tailAbortTimer = tailCtrl ? window.setTimeout(() => {
+      try { tailCtrl.abort(); } catch (_) {}
+    }, 6000) : null;
+    const clearTailAbortTimer = () => {
+      if (tailAbortTimer !== null) window.clearTimeout(tailAbortTimer);
+    };
     const now = Date.now();
     const syncOverviewToIdleStatus = (cid, thread, reqEpoch, gen) => {
       if (!cid || !thread) return;
@@ -6198,7 +6209,7 @@ function setupShellDropdownsAndProjects() {
         .finally(() => {
           if (!snapOk && gen === activeOpenGen && cid === activeConversationId) {
             const nextRetries = backoff.retries + 1;
-            const delayMs = Math.min(30000, 5000 * Math.pow(2, Math.min(backoff.retries, 3)));
+            const delayMs = Math.min(2000, 500 * Math.pow(2, Math.min(backoff.retries, 2)));
             if (backoffMap.has(snapKey)) backoffMap.delete(snapKey);
             backoffMap.set(snapKey, { retries: nextRetries, nextAt: Date.now() + delayMs });
             while (backoffMap.size > 16) {
@@ -6207,6 +6218,7 @@ function setupShellDropdownsAndProjects() {
               backoffMap.delete(oldest);
             }
           }
+          clearTailAbortTimer();
           if (activeTailAbort === tailCtrl) {
             activeTailAbort = null;
             activeTailInFlight = false;
@@ -6255,6 +6267,7 @@ function setupShellDropdownsAndProjects() {
       })
       .catch(() => null)
       .finally(() => {
+        clearTailAbortTimer();
         if (activeTailAbort === tailCtrl) {
           activeTailAbort = null;
           activeTailInFlight = false;
@@ -6265,7 +6278,12 @@ function setupShellDropdownsAndProjects() {
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stopConversationTail();
-    else if (activeConversationId && document.body.dataset.csgDestination === "Conversation") scheduleConversationTail();
+    else if (activeConversationId && document.body.dataset.csgDestination === "Conversation") pollConversationTail();
+  });
+  window.addEventListener("focus", () => {
+    if (!document.hidden && activeConversationId && document.body.dataset.csgDestination === "Conversation") {
+      pollConversationTail();
+    }
   });
 
   let activeScrollCtrl = null;

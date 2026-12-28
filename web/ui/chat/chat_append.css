@@ -1378,33 +1378,6 @@ img[data-agy-sticker="1"] {
   color: var(--agy-theme-fg, rgb(251, 243, 228));
 }
 
-/* Wave 61d (#3113): crisp user chat bubble border & rounded-xl (12px) */
-#csg-slot-chat .agy-user-bubble-frame,
-.csg-live-chat-thread .agy-user-bubble-frame {
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 12px;
-}
-
-body[data-agy-theme] #csg-slot-chat [data-testid="user-message-bubble"],
-body[data-agy-theme] .csg-live-chat-thread [data-testid="user-message-bubble"],
-#csg-slot-chat [data-testid="user-message-bubble"],
-.csg-live-chat-thread [data-testid="user-message-bubble"] {
-  display: flex;
-  background: color-mix(in srgb, var(--card, #141d19) 78%, transparent);
-  color: var(--agy-theme-fg, rgb(251, 243, 228));
-  font-size: 14px;
-  font-weight: 350;
-  line-height: 20px;
-  padding: 10px 14px;
-  gap: 8px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--foreground, #fbf3e4) 12%, transparent);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
-  overflow: hidden;
-}
-
 #csg-slot-chat[data-testid="autoscroll-viewport"],
 #csg-slot-chat [data-testid="autoscroll-viewport"] {
   container-type: size;

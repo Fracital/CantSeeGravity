@@ -591,8 +591,30 @@ function syncLiveStatusElapsed(rowEl, labelText, startedAtMs) {
   }
 }
 
-function syncChevron(rowEl, open) {
+function isLiveRowExpandable(rowEl, cid = getActiveConversationId()) {
+  if (!rowEl) return false;
+  const lbl = String(rowEl.querySelector?.(".shimmer-text-content")?.textContent || "").trim();
+  const steps = LAST_STEPS_BY_CONV.get(cid) || [];
+  if (steps.length > 0) return true;
+  if (!lbl || /^working$/i.test(lbl)) return false;
+  return false;
+}
+
+function syncChevron(rowEl, open, expandable = true) {
   if (!rowEl) return;
+  if (!expandable) {
+    const chevWrap = typeof rowEl.querySelector === "function" ? rowEl.querySelector('[data-csg-live-chevron="1"]') : null;
+    if (chevWrap) chevWrap.remove();
+    const straySvg = typeof rowEl.querySelector === "function" ? rowEl.querySelector("svg") : null;
+    if (straySvg) straySvg.remove();
+    rowEl.removeAttribute("aria-expanded");
+    if (rowEl.getAttribute("role") === "button" && rowEl.getAttribute("data-csg-subagents-btn") !== "1") {
+      rowEl.removeAttribute("role");
+      rowEl.removeAttribute("tabindex");
+    }
+    if (rowEl.style) rowEl.style.cursor = rowEl.getAttribute("data-csg-subagents-btn") === "1" ? "pointer" : "default";
+    return;
+  }
   rowEl.setAttribute("aria-expanded", open ? "true" : "false");
   if (!rowEl.getAttribute("role")) rowEl.setAttribute("role", "button");
   if (!rowEl.getAttribute("tabindex")) rowEl.setAttribute("tabindex", "0");
@@ -626,10 +648,7 @@ export function renderLiveStepsInto(panelEl, steps, fallbackLabel = "") {
   rowsHost.className = "flex flex-col gap-0.5";
 
   if (list.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "text-base leading-relaxed text-muted-foreground px-2 py-1";
-    empty.textContent = String(fallbackLabel || "").trim();
-    if (empty.textContent) rowsHost.appendChild(empty);
+    /* Never duplicate the header label ("Working") inside an empty drawer */
   } else {
     for (const s of list) {
       const pres = typeof s === "object" && s && s.label
@@ -784,11 +803,12 @@ export function isExpanded(cid = getActiveConversationId()) {
 }
 
 export function setExpanded(open, rowEl = null, cid = getActiveConversationId()) {
-  const next = Boolean(open);
-  EXPANDED_BY_CONV.set(cid, next);
   const targetRow = rowEl || (typeof document !== "undefined" ? document.querySelector(LIVE_STATUS_SEL) : null);
+  const expandable = isLiveRowExpandable(targetRow, cid);
+  const next = expandable ? Boolean(open) : false;
+  EXPANDED_BY_CONV.set(cid, next);
   if (!targetRow) return next;
-  syncChevron(targetRow, next);
+  syncChevron(targetRow, next, expandable);
   const panel = findOrCreatePanelForRow(targetRow);
   if (panel) {
     setCollapsibleOpen(panel, next);
@@ -805,8 +825,9 @@ export function attach(rowEl, getStepsFn = null) {
     CUSTOM_GETTERS.set(rowEl, getStepsFn);
   }
   const cid = getActiveConversationId();
-  const open = isExpanded(cid);
-  syncChevron(rowEl, open);
+  const expandable = isLiveRowExpandable(rowEl, cid);
+  const open = expandable ? isExpanded(cid) : false;
+  syncChevron(rowEl, open, expandable);
   const panel = findOrCreatePanelForRow(rowEl);
   if (panel) {
     panel.hidden = !open;
@@ -1077,8 +1098,9 @@ function reconcileLiveStatusDom() {
       return;
     }
     const cid = getActiveConversationId();
-    const open = isExpanded(cid);
-    syncChevron(row, open);
+    const expandable = isLiveRowExpandable(row, cid);
+    const open = expandable ? isExpanded(cid) : false;
+    syncChevron(row, open, expandable);
     const currentLbl = row.querySelector?.(".shimmer-text-content")?.textContent?.trim() || "";
     if (currentLbl && /^(?:running command|running tool)$/i.test(currentLbl) && lastSnapshotCache) {
       const activeStep = extractActiveStepInfo(lastSnapshotCache);
@@ -1132,9 +1154,10 @@ export function installLiveStatusDelegation(rootEl = null) {
         ? evTarget.closest(LIVE_STATUS_SEL)
         : null;
       if (!origin) return;
+      const cid = getActiveConversationId();
+      if (!isLiveRowExpandable(origin, cid)) return;
       if (typeof ev.preventDefault === "function") ev.preventDefault();
       if (typeof ev.stopPropagation === "function") ev.stopPropagation();
-      const cid = getActiveConversationId();
       setExpanded(!isExpanded(cid), origin, cid);
     };
     target.addEventListener("click", handleActivate);
@@ -1209,10 +1232,11 @@ export function installLiveStatusDelegation(rootEl = null) {
               lblEl.textContent = desiredLabel;
             }
           }
-          syncChevron(liveRow, isExpanded(cid));
+          const expandable = isLiveRowExpandable(liveRow, cid);
+          syncChevron(liveRow, expandable ? isExpanded(cid) : false, expandable);
           syncLiveStatusElapsed(liveRow, desiredLabel || rawFocus, activeStep.startedAtMs);
         }
-        if (isExpanded(cid)) {
+        if (isExpanded(cid) && isLiveRowExpandable(liveRow, cid)) {
           const panel = document.querySelector(`[${LIVE_PANEL_ATTR}="1"]`);
           if (panel) renderLiveStepsInto(panel, steps, desiredLabel);
         }

@@ -4342,7 +4342,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       frame.className = "agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-full";
       const bubble = document.createElement("div");
       bubble.setAttribute("data-test" + "id", "user-message-bubble");
-      bubble.className = "agy-user-bubble relative flex flex-col gap-2 p-1.5 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden [&_code:not(pre>code)]:!bg-background/70 [&_code:not(pre>code)]:ring-1 [&_code:not(pre>code)]:ring-border/70 [&_.md-code-surface]:!bg-background/70";
+      bubble.className = "agy-user-bubble relative flex flex-col gap-2 p-1.5 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden";
       const contentWrap = document.createElement("div");
       contentWrap.setAttribute("data-test" + "id", "user-message-content");
       contentWrap.className = "relative min-w-0 p-0.5 overflow-hidden max-h-[9em]";
