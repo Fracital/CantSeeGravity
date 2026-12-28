@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { renderWaitingStatusHtml, renderArtifactCardHtml } from "../components/chat_status_card.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SHELL_HTML_CANDIDATES = [
@@ -494,6 +495,8 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
           status: String(snap.status || (snap.is_running ? "running" : "idle")),
           last_seq: Number(snap.last_seq || 0),
           subagents_running: Number(snap.subagents_running ?? snap.subagents?.running ?? 0),
+          running_timers_count: Number(snap.running_timers_count || 0),
+          status_summary: String(snap.status_summary || ""),
           focus: String(snap.focus || snap.status_message || ""),
           diff: snap.diff && typeof snap.diff === "object" ? snap.diff : null,
           files_changed: snap.files_changed && typeof snap.files_changed === "object" ? snap.files_changed : null,
@@ -512,6 +515,8 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
             status: String(targetSnap.status || (targetSnap.is_running ? "running" : "idle")),
             last_seq: Number(targetSnap.last_seq || 0),
             subagents_running: Number(targetSnap.subagents_running ?? targetSnap.subagents?.running ?? 0),
+            running_timers_count: Number(targetSnap.running_timers_count || 0),
+            status_summary: String(targetSnap.status_summary || ""),
             focus: String(targetSnap.focus || targetSnap.status_message || ""),
             diff: targetSnap.diff && typeof targetSnap.diff === "object" ? targetSnap.diff : null,
             files_changed: targetSnap.files_changed && typeof targetSnap.files_changed === "object" ? targetSnap.files_changed : null,
@@ -1836,29 +1841,36 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConv
     }
 
     const mdHtml = renderSsrMarkdown(raw);
-    if (!mdHtml) continue;
-    const visibleText = mdHtml.replace(/<[^>]+>/g, "").replace(/&nbsp;/gi, " ").trim();
-    const hasVisibleRich = /<(?:img|svg|pre|table|button|a|hr)\b/i.test(mdHtml);
-    if (!visibleText && !hasVisibleRich) continue;
+    const turnArtifactsHtml = Array.isArray(t.artifacts) && t.artifacts.length > 0
+      ? t.artifacts.map((art) => renderArtifactCardHtml(art)).filter(Boolean).join("")
+      : "";
+    if (!mdHtml && !turnArtifactsHtml) continue;
+    const visibleText = mdHtml ? mdHtml.replace(/<[^>]+>/g, "").replace(/&nbsp;/gi, " ").trim() : "";
+    const hasVisibleRich = mdHtml ? /<(?:img|svg|pre|table|button|a|hr)\b/i.test(mdHtml) : false;
+    if (!visibleText && !hasVisibleRich && !turnArtifactsHtml) continue;
 
     const turnDiffHtml = renderSsrChangedFilesCardHtml(extractSsrDiffPayload(t));
     if (turnDiffHtml) hasTurnDiffCard = true;
-    const turnCardsHtml = turnDiffHtml
-      ? `<div data-testid="turn-cards-container" class="flex flex-col py-1 gap-1.5 [&:not(:empty)]:pb-2">${turnDiffHtml}</div>`
+    const combinedTurnCards = turnArtifactsHtml + turnDiffHtml;
+    const turnCardsHtml = combinedTurnCards
+      ? `<div data-testid="turn-cards-container" class="flex flex-col py-1 gap-1.5 [&:not(:empty)]:pb-2">${combinedTurnCards}</div>`
       : "";
 
     const turnTs = t.created_at || t.timestamp || t.updated_at || t.ts || "";
+    const proseBlockHtml = (visibleText || hasVisibleRich)
+      ? `<div data-testid="agent-response" data-quotable="true"><div class="px-2 py-1"><div class="prose markdown text-base leading-relaxed select-text flex flex-col text-left w-full [&_code:not(pre>code)]:bg-muted [&_code:not(pre>code)]:text-code [&_code:not(pre>code)]:rounded [&_code:not(pre>code)]:px-1 [&_code:not(pre>code)]:py-0.5 [&_code:not(pre>code)]:text-[0.9em]" data-markdown-root="">${mdHtml}</div></div></div>`
+      : "";
     out.push(
       `<div class="flex flex-col gap-0.5 w-full scroll-mt-4 text-left" data-step-index="${Number(t.step_index) || 0}" data-turn-seq="${Number(t.seq ?? t.step_index) || 0}" data-ssr="1">` +
-      `<div data-testid="agent-response" data-quotable="true">` +
-      `<div class="px-2 py-1"><div class="prose markdown text-base leading-relaxed select-text flex flex-col text-left w-full [&_code:not(pre>code)]:bg-muted [&_code:not(pre>code)]:text-code [&_code:not(pre>code)]:rounded [&_code:not(pre>code)]:px-1 [&_code:not(pre>code)]:py-0.5 [&_code:not(pre>code)]:text-[0.9em]" data-markdown-root="">${mdHtml}</div></div>` +
-      `</div>` +
+      proseBlockHtml +
       turnCardsHtml +
       `</div>`
     );
-    out.push(buildSsrActionBarHtml(turnTs, false));
-    lastAssistantToolbarOutIdx = out.length - 1;
-    lastAssistantTimestamp = turnTs;
+    if (visibleText || hasVisibleRich) {
+      out.push(buildSsrActionBarHtml(turnTs, false));
+      lastAssistantToolbarOutIdx = out.length - 1;
+      lastAssistantTimestamp = turnTs;
+    }
   }
   if (!hasTurnDiffCard) {
     const convDiffHtml = renderSsrChangedFilesCardHtml(extractSsrDiffPayload(activeChat));
@@ -1871,6 +1883,17 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConv
   const isChatRunning =
     activeChat?.is_running === true ||
     /^(?:running|streaming)$/i.test(String(activeChat?.status || "").trim());
+  const idleStatusSummary = String(activeChat?.status_summary || "").trim();
+  const runningTimersCount = Number(activeChat?.running_timers_count || 0);
+  if (!isChatRunning && (idleStatusSummary || runningTimersCount > 0)) {
+    const statusRowHtml = renderWaitingStatusHtml({
+      isRunning: false,
+      running_timers_count: runningTimersCount,
+      status_summary: idleStatusSummary,
+      subagents_running: Number(activeChat?.subagents_running || 0),
+    });
+    if (statusRowHtml) out.push(statusRowHtml);
+  }
   if (isChatRunning && lastAssistantToolbarOutIdx >= 0) {
     out[lastAssistantToolbarOutIdx] = buildSsrActionBarHtml(lastAssistantTimestamp, true);
   }

@@ -204,9 +204,13 @@ wasm:
 	node scripts/sanitize_shipped_css.mjs dist/web
 	node scripts/emit_spa_routes.mjs dist/web
 	if [ -f web/astro/ssr_server.mjs ] && [ -f web/astro/src/lib/ssr_state.mjs ]; then \
-		mkdir -p dist/server/src/lib; \
+		mkdir -p dist/server/src/lib dist/server/src/components; \
 		cp web/astro/ssr_server.mjs dist/server/entry.mjs; \
 		cp web/astro/src/lib/ssr_state.mjs dist/server/src/lib/ssr_state.mjs; \
+		for f in web/astro/src/components/*.mjs; do \
+			case "$$f" in */test_*) continue ;; esac; \
+			cp "$$f" dist/server/src/components/; \
+		done; \
 		cp dist/web/index.html dist/server/src/lib/shell.html; \
 		if [ -f web/astro/cantseegravity-ssr.service ]; then cp web/astro/cantseegravity-ssr.service dist/server/cantseegravity-ssr.service; fi; \
 	fi
