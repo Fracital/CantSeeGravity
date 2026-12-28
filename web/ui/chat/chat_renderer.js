@@ -163,13 +163,30 @@ export function normalizeStreamTurn(raw, index = 0) {
   const thinkingSeconds = typeof raw.thinking_seconds === "number"
     ? raw.thinking_seconds
     : (typeof raw.thinkingDuration === "number" ? raw.thinkingDuration : null);
-  const durationSeconds = typeof raw.duration_seconds === "number"
-    ? raw.duration_seconds
-    : (typeof raw.elapsed_seconds === "number"
-      ? raw.elapsed_seconds
-      : (typeof raw.duration_ms === "number"
-        ? raw.duration_ms / 1000
-        : thinkingSeconds));
+  const startedAtMs = typeof raw.started_at_ms === "number" && Number.isFinite(raw.started_at_ms) && raw.started_at_ms > 0
+    ? raw.started_at_ms
+    : parseEpochMs(raw.created_at || raw.timestamp || "");
+  const endedAtMs = typeof raw.ended_at_ms === "number" && Number.isFinite(raw.ended_at_ms) && raw.ended_at_ms > 0
+    ? raw.ended_at_ms
+    : NaN;
+  const workedForSec = typeof raw.worked_for_sec === "number" && Number.isFinite(raw.worked_for_sec) && raw.worked_for_sec > 0
+    ? raw.worked_for_sec
+    : null;
+  let durationSeconds = workedForSec !== null
+    ? workedForSec
+    : (typeof raw.duration_sec === "number" && Number.isFinite(raw.duration_sec) && raw.duration_sec > 0
+      ? raw.duration_sec
+      : (typeof raw.duration_seconds === "number" && Number.isFinite(raw.duration_seconds) && raw.duration_seconds > 0
+        ? raw.duration_seconds
+        : (typeof raw.elapsed_seconds === "number" && Number.isFinite(raw.elapsed_seconds) && raw.elapsed_seconds > 0
+          ? raw.elapsed_seconds
+          : (typeof raw.duration_ms === "number" && Number.isFinite(raw.duration_ms) && raw.duration_ms > 0
+            ? raw.duration_ms / 1000
+            : thinkingSeconds))));
+  if (!(typeof durationSeconds === "number" && durationSeconds > 0) &&
+      Number.isFinite(startedAtMs) && Number.isFinite(endedAtMs) && endedAtMs > startedAtMs) {
+    durationSeconds = Math.max(1, Math.round((endedAtMs - startedAtMs) / 1000));
+  }
   const toolCalls = Array.isArray(raw.tool_calls)
     ? raw.tool_calls
     : (Array.isArray(raw.tools) ? raw.tools : []);
@@ -240,6 +257,9 @@ export function normalizeStreamTurn(raw, index = 0) {
     thinking: String(thinking || ""),
     thinking_seconds: thinkingSeconds,
     duration_seconds: durationSeconds,
+    worked_for_sec: workedForSec,
+    started_at_ms: Number.isFinite(startedAtMs) && startedAtMs > 0 ? startedAtMs : null,
+    ended_at_ms: Number.isFinite(endedAtMs) && endedAtMs > 0 ? endedAtMs : null,
     tool_calls: toolCalls,
     attachments: normalizedAttachments,
     files: Array.isArray(raw.files) ? raw.files : [],
@@ -2142,25 +2162,30 @@ export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
   box.setAttribute("dir", "ltr");
   if (bindPrimaryIds) box.id = "csg-codeblock-0";
   box.className = isMermaid
-    ? "md-code-surface relative whitespace-pre-wrap word-break-all my-2 rounded-xl bg-muted border csg-mermaid-card"
-    : "md-code-surface relative whitespace-pre-wrap word-break-all my-2 rounded-xl bg-muted border";
+    ? "csg-codeblock md-code-surface relative whitespace-pre-wrap word-break-all my-2 rounded-xl bg-muted border border-border csg-mermaid-card"
+    : "csg-codeblock md-code-surface relative whitespace-pre-wrap word-break-all my-2 rounded-xl bg-muted border border-border";
   if (isMermaid) box.setAttribute("data-mermaid-block", "true");
 
   const hdr = document.createElement("div");
   if (bindPrimaryIds) hdr.id = "csg-codeblock-hdr-0";
-  hdr.className = "min-h-7 relative box-border flex flex-row items-center justify-between rounded-t border-b border-border px-2 py-0.5";
+  hdr.className = "csg-codeblock-header min-h-7 relative box-border flex flex-row items-center justify-between rounded-t border-b border-border px-2 py-0.5";
 
   const chip = document.createElement("div");
   if (bindPrimaryIds) chip.id = "csg-code-lang-0";
-  chip.className = isMermaid ? "font-sans text-base text-muted-foreground csg-mermaid-badge" : "font-sans text-base text-muted-foreground";
+  chip.className = isMermaid ? "csg-code-lang font-sans text-base text-muted-foreground csg-mermaid-badge" : "csg-code-lang font-sans text-base text-muted-foreground";
   chip.textContent = isMermaid ? "Mermaid" : (rawLang || "text");
+
+  const hdrRight = document.createElement("div");
+  hdrRight.className = "flex flex-row items-center gap-2 justify-end";
 
   const copyBtn = document.createElement("button");
   copyBtn.type = "button";
   if (bindPrimaryIds) copyBtn.id = "csg-code-copy-0";
   copyBtn.setAttribute("data-csg-action", "chat.code.copy");
   copyBtn.setAttribute("aria-label", "Copy");
-  copyBtn.className = "appearance-none bg-transparent border-0 p-0 cursor-pointer text-secondary-foreground hover:text-foreground transition-colors";
+  copyBtn.setAttribute("title", "Copy");
+  copyBtn.dataset.csgCopyBound = "1";
+  copyBtn.className = "csg-code-copy appearance-none bg-transparent border-0 p-0 cursor-pointer text-secondary-foreground hover:text-foreground transition-colors";
   copyBtn.innerHTML = ICON_COPY_SVG;
   copyBtn.addEventListener("click", () => {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -2174,15 +2199,16 @@ export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
     }, 1000);
   });
 
+  hdrRight.appendChild(copyBtn);
   hdr.appendChild(chip);
-  hdr.appendChild(copyBtn);
+  hdr.appendChild(hdrRight);
 
   const codeWrap = document.createElement("div");
   codeWrap.className = "p-3";
   const pre = document.createElement("pre");
   pre.setAttribute("dir", "ltr");
   if (bindPrimaryIds) pre.id = "csg-code-pre-0";
-  pre.className = "m-0 whitespace-pre-wrap break-words font-mono text-sm";
+  pre.className = "csg-code-pre m-0 whitespace-pre-wrap break-words font-mono text-sm";
   const code = document.createElement("code");
   code.setAttribute("dir", "ltr");
   code.className = `language-${rawLang || "text"}`;
@@ -3318,6 +3344,186 @@ export function groupToolCallsForSummary(toolCalls) {
   });
 }
 
+const ICON_CMD_ERROR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0"><path d="M480-280q17 0 28.5-11.5T520-320q0-17-11.5-28.5T480-360q-17 0-28.5 11.5T440-320q0 17 11.5 28.5T480-280Zm-40-160h80v-240h-80v240Zm40 360q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg>';
+
+function formatShortCwdBreadcrumb(cwd) {
+  const raw = String(cwd || "").trim();
+  if (!raw) return "";
+  const homeNorm = raw.replace(/^\/home\/[^/]+(?=\/|$)/, "~").replace(/^\/Users\/[^/]+(?=\/|$)/, "~");
+  if (homeNorm.length <= 24) return homeNorm;
+  const parts = homeNorm.split("/").filter(Boolean);
+  if (parts.length <= 2) return homeNorm;
+  return `.../${parts.slice(-2).join("/")}`;
+}
+
+function extractCommandCallDetails(tc) {
+  const obj = typeof tc === "object" && tc ? tc : { name: String(tc || "tool") };
+  const args = (obj.args && typeof obj.args === "object")
+    ? obj.args
+    : ((obj.arguments && typeof obj.arguments === "object")
+      ? obj.arguments
+      : ((obj.input && typeof obj.input === "object") ? obj.input : {}));
+  const summary = redactSecretText(unquoteArg(obj.toolSummary || args.toolSummary || obj.summary || obj.label || "")).trim();
+  const explicitCmd = redactSecretText(unquoteArg(obj.commandLine || obj.command || args.CommandLine || args.commandLine || args.command || args.cmd || "")).trim();
+  const commandLine = explicitCmd || summary;
+  const cwd = unquoteArg(obj.cwd || args.Cwd || args.cwd || args.workdir || args.workingDirectory || "").trim();
+  const shortCwd = formatShortCwdBreadcrumb(cwd);
+  const rawOut = obj.output ?? obj.result ?? obj.combinedOutput?.full ?? obj.combinedOutput?.truncated ?? obj.stdout ?? obj.stderr ?? "";
+  const output = redactSecretText(String(rawOut || "")).trim().slice(0, 4000);
+  const rawExit = obj.exitCode ?? obj.exit_code ?? obj.returnCode ?? obj.return_code ?? args.exitCode;
+  const exitCode = (rawExit !== null && rawExit !== undefined && rawExit !== "" && Number.isFinite(Number(rawExit)))
+    ? Number(rawExit)
+    : null;
+  const hasCardBody = Boolean(explicitCmd || cwd || output || exitCode !== null);
+  return { summary, commandLine, explicitCmd, cwd, shortCwd, output, exitCode, hasCardBody };
+}
+
+function buildRunCommandStepRow(tc) {
+  const info = extractCommandCallDetails(tc);
+  const rowWrap = document.createElement("div");
+  rowWrap.className = "csg-worked-for-tool-row csg-run-command-step flex flex-col";
+  rowWrap.setAttribute("data-test" + "id", "run-command-step");
+
+  const verb = (info.summary || info.commandLine) ? "Ran" : "Ran command";
+  const detailText = info.summary && info.summary !== info.commandLine
+    ? info.summary
+    : (info.commandLine.length > 72 ? `${info.commandLine.slice(0, 69)}...` : info.commandLine);
+  const isMonoDetail = !info.summary || info.summary === info.commandLine;
+  const tooltip = info.summary && info.commandLine && info.summary !== info.commandLine
+    ? `${info.summary} - ${info.commandLine}`
+    : (info.commandLine || info.summary || "Ran command");
+
+  const head = document.createElement(info.hasCardBody ? "button" : "div");
+  if (info.hasCardBody) {
+    head.type = "button";
+    head.setAttribute("aria-expanded", "false");
+    head.setAttribute("data-state", "closed");
+    head.setAttribute("data-csg-cmd-toggle", "1");
+    head.dataset.csgCollapsibleBound = "1";
+    head.dataset.csgToggleBound = "1";
+  }
+  head.title = tooltip;
+  head.className = "csg-worked-for-tool-head flex items-center gap-1.5 text-muted-foreground min-w-0 w-full text-left bg-transparent border-0" +
+    (info.hasCardBody ? " cursor-pointer hover:text-foreground" : "");
+
+  const detailCls = isMonoDetail
+    ? "truncate min-w-0 font-mono text-compact mt-px ml-px text-muted-foreground"
+    : "truncate min-w-0";
+  head.innerHTML =
+    `<span class="shrink-0">${escapeHtml(verb)}</span>` +
+    (detailText ? `<span class="${detailCls}">${escapeHtml(detailText)}</span>` : "") +
+    (info.hasCardBody ? `<span class="inline-flex shrink-0 items-center">${ICON_WORKED_FOR_CHEVRON_SVG}</span>` : "");
+  rowWrap.appendChild(head);
+
+  if (info.hasCardBody) {
+    const drawer = document.createElement("div");
+    drawer.className = "csg-collapsible-body grid grid-rows-[0fr] opacity-0 pointer-events-none transition-[grid-template-rows,opacity] duration-150 ease-out hidden";
+    drawer.setAttribute("data-open", "false");
+    drawer.hidden = true;
+
+    const drawerInner = document.createElement("div");
+    drawerInner.className = "csg-collapsible-inner overflow-hidden min-h-0 flex flex-col py-0.5";
+
+    const card = document.createElement("div");
+    card.className = "csg-command-card flex flex-col overflow-hidden rounded-lg border border-border shadow-sm group/run-command bg-background mt-0.5";
+    card.setAttribute("data-test" + "id", "run-command-card");
+
+    const cmdHdr = document.createElement("div");
+    cmdHdr.className = "csg-command-header flex grow items-start justify-between px-2 py-1 relative cursor-default";
+
+    const cmdPre = document.createElement("pre");
+    cmdPre.className = "csg-command-line max-h-[120px] flex-1 overflow-y-auto whitespace-pre-wrap break-all font-mono text-sm m-0";
+    if (info.shortCwd) {
+      const cwdSpan = document.createElement("span");
+      cwdSpan.className = "csg-command-cwd min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-muted-foreground";
+      cwdSpan.title = info.cwd;
+      cwdSpan.textContent = info.shortCwd;
+      cmdPre.appendChild(cwdSpan);
+    }
+    const promptSpan = document.createElement("span");
+    promptSpan.className = "csg-command-prompt text-muted-foreground";
+    promptSpan.textContent = info.shortCwd ? " $ " : "$ ";
+    cmdPre.appendChild(promptSpan);
+    const cmdTextSpan = document.createElement("span");
+    cmdTextSpan.className = "csg-command-text text-foreground";
+    cmdTextSpan.textContent = info.commandLine;
+    cmdPre.appendChild(cmdTextSpan);
+    cmdHdr.appendChild(cmdPre);
+
+    const actions = document.createElement("div");
+    const isErr = info.exitCode !== null && info.exitCode !== 0;
+    actions.className = "csg-command-actions absolute top-[3px] right-[3px] flex items-center gap-1 pl-6 transition-all duration-150";
+    if (isErr) actions.setAttribute("data-has-error", "1");
+
+    if (info.commandLine) {
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "csg-command-copy cursor-pointer inline-flex items-center justify-center rounded-md p-1 text-secondary-foreground hover:text-foreground pointer-events-auto bg-transparent border-0";
+      copyBtn.setAttribute("data-csg-action", "chat.command.copy");
+      copyBtn.setAttribute("data-command", info.commandLine);
+      copyBtn.setAttribute("aria-label", "Copy command");
+      copyBtn.setAttribute("title", "Copy command");
+      copyBtn.dataset.csgCopyBound = "1";
+      copyBtn.innerHTML = ICON_COPY_SVG;
+      copyBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(info.commandLine).catch(() => {});
+        }
+        copyBtn.innerHTML = ICON_CHECK_SVG;
+        copyBtn.setAttribute("aria-label", "Copied");
+        setTimeout(() => {
+          copyBtn.innerHTML = ICON_COPY_SVG;
+          copyBtn.setAttribute("aria-label", "Copy command");
+        }, 1000);
+      });
+      actions.appendChild(copyBtn);
+    }
+
+    if (info.exitCode !== null) {
+      const exitEl = document.createElement("span");
+      exitEl.className = isErr
+        ? "csg-command-exit is-error inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-xs text-error"
+        : "csg-command-exit inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-xs text-muted-foreground";
+      exitEl.setAttribute("data-exit-code", String(info.exitCode));
+      exitEl.title = `Exit code ${info.exitCode}`;
+      exitEl.innerHTML = `${isErr ? ICON_CMD_ERROR_SVG : ""}<span>exit ${info.exitCode}</span>`;
+      actions.appendChild(exitEl);
+    }
+
+    cmdHdr.appendChild(actions);
+    card.appendChild(cmdHdr);
+
+    if (info.output) {
+      const outWrap = document.createElement("div");
+      outWrap.className = "csg-command-output-wrap pt-1 border-t border-border";
+      const outPre = document.createElement("pre");
+      outPre.className = "csg-command-output relative max-h-[200px] overflow-y-auto whitespace-pre-wrap break-all px-2 py-1 font-mono text-sm text-muted-foreground m-0";
+      outPre.textContent = info.output;
+      outWrap.appendChild(outPre);
+      card.appendChild(outWrap);
+    }
+
+    drawerInner.appendChild(card);
+    drawer.appendChild(drawerInner);
+
+    const rowChev = head.querySelector("svg.csg-wf-chevron");
+    head.addEventListener("click", () => {
+      const isOpen = head.getAttribute("aria-expanded") !== "true";
+      setCollapsiblePanelState(drawer, isOpen);
+      head.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      head.setAttribute("data-state", isOpen ? "open" : "closed");
+      if (rowChev) {
+        rowChev.classList.toggle("rotate-90", isOpen);
+        rowChev.classList.toggle("text-secondary-foreground", isOpen);
+      }
+    });
+    rowWrap.appendChild(drawer);
+  }
+
+  return rowWrap;
+}
+
 function buildNestedToolGroupRow(group, parentStateKey = "") {
   /* Verbatim parity/dom/live_rip/chat_thread.html tool-group-collapsible with preserved expansion state */
   const subKey = `${parentStateKey}:grp:${group.groupIndex ?? 0}:${group.label}`;
@@ -3361,6 +3567,10 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
   subPanelInner.className = "csg-collapsible-inner overflow-hidden min-h-0 flex flex-col gap-0.5 pl-4";
 
   for (const tc of group.items) {
+    if (classifyToolCallCategory(tc) === "command") {
+      subPanelInner.appendChild(buildRunCommandStepRow(tc));
+      continue;
+    }
     const pres = formatStepRowPresentation(tc);
     const argsPreview = formatToolArgsPreview(tc);
     const resultPreview = typeof tc === "object" && (tc?.result || tc?.output)
@@ -3830,7 +4040,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       frame.className = "agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-full";
       const bubble = document.createElement("div");
       bubble.setAttribute("data-test" + "id", "user-message-bubble");
-      bubble.className = "agy-user-bubble relative flex flex-col gap-2 p-1.5 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden";
+      bubble.className = "agy-user-bubble relative flex flex-col gap-2 p-1.5 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden [&_code:not(pre>code)]:!bg-background/70 [&_code:not(pre>code)]:ring-1 [&_code:not(pre>code)]:ring-border/70 [&_.md-code-surface]:!bg-background/70";
       const contentWrap = document.createElement("div");
       contentWrap.setAttribute("data-test" + "id", "user-message-content");
       contentWrap.className = "relative min-w-0 p-0.5 overflow-hidden max-h-[9em]";
@@ -3952,9 +4162,22 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
 
   const convPrefix = opts.conversationId ? `${opts.conversationId}:` : "";
   const createdMs = turn.created_at ? parseEpochMs(turn.created_at) : NaN;
-  const durSec = typeof turn.duration_seconds === "number" && turn.duration_seconds > 0
-    ? turn.duration_seconds
-    : (typeof turn.thinking_seconds === "number" && turn.thinking_seconds > 0 ? turn.thinking_seconds : 0);
+  const startMs = typeof turn.started_at_ms === "number" && turn.started_at_ms > 0
+    ? turn.started_at_ms
+    : (Number.isNaN(createdMs) ? null : createdMs);
+  const endMs = typeof turn.ended_at_ms === "number" && turn.ended_at_ms > 0
+    ? turn.ended_at_ms
+    : startMs;
+  const spanFromTs = (startMs !== null && endMs !== null && endMs > startMs)
+    ? Math.max(1, Math.round((endMs - startMs) / 1000))
+    : 0;
+  const durSec = typeof turn.worked_for_sec === "number" && turn.worked_for_sec > 0
+    ? turn.worked_for_sec
+    : (spanFromTs > 0
+      ? spanFromTs
+      : (typeof turn.duration_seconds === "number" && turn.duration_seconds > 0
+        ? turn.duration_seconds
+        : (typeof turn.thinking_seconds === "number" && turn.thinking_seconds > 0 ? turn.thinking_seconds : 0)));
 
   /* Wave 42b + Wave 44 + Wave 66 + Wave 69: render Edge Uptime, Message from <title>, and scheduled/system collapsible rows without ghost agent-response */
   if (hasStatusTitle && (!trimmedText || turn.kind === "agent_message") && !turn.error && !hasAttachments) {
@@ -4000,9 +4223,10 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       isWorkedOnly,
       convPrefix,
       stepIndex: turn.step_index,
-      startMs: Number.isNaN(createdMs) ? null : createdMs,
-      endMs: Number.isNaN(createdMs) ? null : createdMs,
+      startMs,
+      endMs,
       durationSec: durSec,
+      workedForSec: typeof turn.worked_for_sec === "number" && turn.worked_for_sec > 0 ? turn.worked_for_sec : 0,
       thoughts: [],
       toolCalls: tools,
       isRunning: turn.status === "RUNNING"
@@ -4018,9 +4242,10 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       isWorkedOnly: false,
       convPrefix,
       stepIndex: turn.step_index,
-      startMs: Number.isNaN(createdMs) ? null : createdMs,
-      endMs: Number.isNaN(createdMs) ? null : createdMs,
+      startMs,
+      endMs,
       durationSec: 0,
+      workedForSec: 0,
       thoughts: [],
       toolCalls: [],
       isRunning: turn.status === "RUNNING"
@@ -4038,7 +4263,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     mdWrap.className = "px-2 py-1";
     const body = document.createElement("div");
     body.setAttribute("data-markdown-root", "");
-    body.className = "prose markdown text-base leading-relaxed select-text flex flex-col text-left w-full";
+    body.className = "prose markdown text-base leading-relaxed select-text flex flex-col text-left w-full [&_code:not(pre>code)]:bg-muted [&_code:not(pre>code)]:text-code [&_code:not(pre>code)]:rounded [&_code:not(pre>code)]:px-1 [&_code:not(pre>code)]:py-0.5 [&_code:not(pre>code)]:text-[0.9em]";
     body.appendChild(renderMarkdownToNodes(cleanContent));
     wireInteractivePills(body);
     const bodyText = String(body.textContent || "").trim();
@@ -4504,6 +4729,7 @@ export function mergeConsecutiveWorkedRows(threadEl) {
 
     const allTools = [];
     let sumDur = 0;
+    let maxWorkedForSec = 0;
     let minMs = null;
     let maxMs = null;
     let anyRunning = false;
@@ -4513,6 +4739,9 @@ export function mergeConsecutiveWorkedRows(threadEl) {
       if (!m) continue;
       if (Array.isArray(m.toolCalls)) {
         for (const tc of m.toolCalls) allTools.push(tc);
+      }
+      if (typeof m.workedForSec === "number" && m.workedForSec > maxWorkedForSec) {
+        maxWorkedForSec = m.workedForSec;
       }
       if (typeof m.durationSec === "number" && m.durationSec > 0) sumDur += m.durationSec;
       if (typeof m.startMs === "number") {
@@ -4525,9 +4754,9 @@ export function mergeConsecutiveWorkedRows(threadEl) {
     }
 
     const spanSec = (minMs !== null && maxMs !== null && maxMs > minMs)
-      ? Math.round((maxMs - minMs) / 1000)
+      ? Math.max(1, Math.round((maxMs - minMs) / 1000))
       : 0;
-    const totalSec = Math.max(sumDur, spanSec);
+    const totalSec = spanSec > 0 ? spanSec : (maxWorkedForSec > 0 ? maxWorkedForSec : sumDur);
     const label = formatWorkedForLabel({
       seconds: totalSec > 0 ? totalSec : null,
       toolCount: allTools.length,
@@ -5219,7 +5448,7 @@ export async function syncTurnIdleStatusFromOverview(conversationId, opts = {}) 
 export function createIdleStatusSummaryButton(summaryText, opts = {}) {
   const row = document.createElement("div");
   row.setAttribute("data-csg-idle-status-row", "1");
-  row.className = "flex items-center gap-1.5 w-full -mt-1 mb-1";
+  row.className = "flex items-center gap-1.5 w-full";
 
   const btn = document.createElement("div");
   btn.setAttribute("role", "button");
@@ -5265,8 +5494,14 @@ export function createIdleStatusSummaryButton(summaryText, opts = {}) {
 export function updateTurnIdleStatus(threadEl, info = {}) {
   const root = threadEl || (typeof document !== "undefined" ? document.querySelector("#csg-slot-chat .csg-live-chat-thread") : null);
   if (!root || typeof root.querySelectorAll !== "function") return null;
+  const strayInline = typeof document !== "undefined" ? document.getElementById("csg-inline-subagents-status") : null;
+  if (strayInline && typeof strayInline.remove === "function") strayInline.remove();
   const existingRows = root.querySelectorAll('[data-csg-idle-status-row="1"], [data-csg-idle-status="1"]');
-  const summaryText = formatIdleStatusSummary(info);
+  const hasLiveStatus =
+    root.dataset?.csgRunning === "1" ||
+    Boolean(root.querySelector('[data-csg-live-status="1"], [data-csg-working-glimmer="1"]')) ||
+    Boolean(typeof document !== "undefined" && document.querySelector('#csg-slot-chat [data-csg-live-status="1"], #csg-slot-chat [data-csg-working-glimmer="1"]'));
+  const summaryText = hasLiveStatus ? "" : formatIdleStatusSummary(info);
   if (!summaryText) {
     for (const el of existingRows) {
       if (el && typeof el.remove === "function") el.remove();
@@ -5288,7 +5523,9 @@ export function updateTurnIdleStatus(threadEl, info = {}) {
   }
   if (keep) {
     const contentEl = keep.querySelector(".shimmer-text-content");
-    if (contentEl) contentEl.textContent = summaryText;
+    if (contentEl && contentEl.textContent !== summaryText) {
+      contentEl.textContent = summaryText;
+    }
     if (lastTb.firstElementChild !== keep) {
       lastTb.insertBefore(keep, lastTb.firstElementChild);
     }
@@ -5611,6 +5848,35 @@ if (typeof window !== "undefined") {
       document.addEventListener("click", (ev) => {
         const t = ev && ev.target;
         if (!t || typeof t.closest !== "function") return;
+        const copyBtn = t.closest('button[data-csg-action="chat.code.copy"], button[data-csg-action="chat.command.copy"]');
+        if (copyBtn && copyBtn.dataset.csgCopyBound !== "1") {
+          ev.stopPropagation();
+          const act = copyBtn.getAttribute("data-csg-action");
+          let textToCopy = "";
+          if (act === "chat.command.copy") {
+            textToCopy = String(copyBtn.getAttribute("data-command") || "");
+            if (!textToCopy) {
+              const card = copyBtn.closest(".csg-command-card");
+              const cmdEl = card && card.querySelector(".csg-command-text");
+              if (cmdEl) textToCopy = cmdEl.textContent || "";
+            }
+          } else {
+            const box = copyBtn.closest(".md-code-surface, .csg-codeblock");
+            const codeEl = box && box.querySelector("pre > code, pre");
+            if (codeEl) textToCopy = codeEl.textContent || "";
+          }
+          if (textToCopy && navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(textToCopy).catch(() => {});
+          }
+          const origLabel = copyBtn.getAttribute("aria-label") || "Copy";
+          copyBtn.innerHTML = ICON_CHECK_SVG;
+          copyBtn.setAttribute("aria-label", "Copied");
+          setTimeout(() => {
+            copyBtn.innerHTML = ICON_COPY_SVG;
+            copyBtn.setAttribute("aria-label", origLabel);
+          }, 1000);
+          return;
+        }
         const wfSel = "button[data-ssr-collapsible-btn=\"1\"], button[aria-expanded][data-test" + "id=\"worked-for-collapsible\"]";
         const btn = t.closest(wfSel);
         if (!btn || btn.dataset.csgCollapsibleBound === "1" || btn.dataset.csgToggleBound === "1") return;

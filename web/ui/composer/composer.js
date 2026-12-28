@@ -95,14 +95,23 @@ function setStyleIfChanged(el, prop, val) {
 
 function renderAdaptiveFrostCanvas(canvas, cssW, cssH, dpr, _timeSec, cacheState = null) {
   if (!canvas || cssW <= 0 || cssH <= 0) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  /* Skip cloudy white frost haze when clean dark frosted glass mode is active */
+  if (
+    typeof document !== "undefined" &&
+    document.documentElement.classList.contains("agy-bg-glass")
+  ) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    return;
+  }
   const pxW = Math.max(1, Math.round(cssW * dpr));
   const pxH = Math.max(1, Math.round(cssH * dpr));
   if (canvas.width !== pxW) canvas.width = pxW;
   if (canvas.height !== pxH) canvas.height = pxH;
   setStyleIfChanged(canvas, "width", `${cssW}px`);
   setStyleIfChanged(canvas, "height", `${cssH}px`);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
 
@@ -374,7 +383,8 @@ export class CsgComposerController {
 
   _syncSnowCanvasDpr() {
     if (!this.snowCanvas || !this.snowOverlay) return;
-    const hostW = this.snowOverlay.clientWidth || 768;
+    const hostW = this.snowOverlay.clientWidth;
+    if (!hostW || hostW <= 0) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const ea = document.body.hasAttribute("data-agy-theme") ? 5 : 0;
     const cssW = hostW + 32;
@@ -580,11 +590,19 @@ export class CsgComposerController {
       }
     });
 
-    /* Adaptive ResizeObserver for snow ridge + frost canvas */
+    /* Adaptive ResizeObserver for snow ridge + frost canvas (skip no-op callbacks to avoid layout shift) */
     if (typeof ResizeObserver === "function") {
       const target = this.rootEl?.querySelector("#csg-composer-card") || this.snowOverlay;
       if (target) {
-        this._resizeObserver = new ResizeObserver(() => {
+        this._lastObservedW = 0;
+        this._lastObservedH = 0;
+        this._resizeObserver = new ResizeObserver((entries) => {
+          const entry = entries && entries[0];
+          const nextW = entry ? Math.round(entry.contentRect.width) : target.clientWidth;
+          const nextH = entry ? Math.round(entry.contentRect.height) : target.clientHeight;
+          if (nextW <= 0 || (nextW === this._lastObservedW && nextH === this._lastObservedH)) return;
+          this._lastObservedW = nextW;
+          this._lastObservedH = nextH;
           this._syncSnowCanvasDpr();
           if (this.snowEnabled && this.wasm) this._renderSnowFromC(performance.now() * 0.001);
         });
@@ -4224,8 +4242,8 @@ export class CsgChatBarSwitchersController {
       `#agent-input-box [${t}="model-selector-trigger"] { height: 28px; min-height: 28px; font-size: 12px; line-height: 16px; font-weight: 350; padding: 0 4px 0 8px; border-color: transparent; }`,
       `#agent-input-box [${t}="model-selector-trigger"]:focus:not(:focus-visible), #agent-input-box [${t}="model-selector-trigger"]:hover { border-color: transparent; outline: none; box-shadow: none; }`,
       `#agent-input-box [${t}="permissions-selector-trigger"] { height: 28px; min-height: 28px; font-size: 12px; line-height: 16px; font-weight: 350; border-radius: 9999px; border-color: transparent; }`,
-      `#agent-input-box [${t}="add-context-button"] { background-color: transparent; color: var(--secondary-foreground); border-radius: 9999px; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; padding: 6px; font-size: 14px; line-height: 20px; font-weight: 350; }`,
-      `#agent-input-box [${t}="add-context-button"]:hover { background-color: var(--secondary); color: var(--foreground); }`,
+      `#agent-input-box [${t}="add-context-button"] { background-color: transparent; color: var(--agy-theme-fg-muted, var(--secondary-foreground)); border-radius: 9999px; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; padding: 6px; font-size: 14px; line-height: 20px; font-weight: 350; }`,
+      `#agent-input-box [${t}="add-context-button"]:hover { background-color: var(--agy-theme-hover-bg, var(--secondary)); color: var(--agy-theme-hover-fg, var(--foreground)); }`,
       `#agent-input-box [${t}="send-button"] { font-size: 14px; line-height: 20px; font-weight: 350; }`,
       `#agent-input-box [${t}="send-button"][data-empty="1"]:not(.is-running):not([data-running="true"]):not([data-streaming="true"]), #agent-input-box [${t}="send-button"]:disabled:not(.is-running):not([data-running="true"]):not([data-streaming="true"]) { background-color: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 45%, var(--agy-theme-card, var(--card))); opacity: 0.72; cursor: not-allowed; }`,
       `#agent-input-box [${t}="send-button"].is-running, #agent-input-box [${t}="send-button"][data-running="true"], #agent-input-box [${t}="send-button"][data-streaming="true"] { background-color: var(--primary, var(--agy-theme-accent)); color: var(--primary-foreground, #ffffff); opacity: 1; cursor: pointer; border-radius: 9999px; }`,

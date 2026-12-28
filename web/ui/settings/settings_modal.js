@@ -199,20 +199,34 @@ function applyUsagePayloadToTarget(usageObj, data, formatResetFn) {
     const p = rawAgy[i];
     if (!p || typeof p !== "object") continue;
     const statusStr = String(p.status || "").toLowerCase();
-    const paused = p.paused === true || p.inPool === false || p.in_pool === false || statusStr === "off" || statusStr === "paused";
     const suspended = p.suspended === true || statusStr === "suspended";
-    const isActive = !paused && !suspended && (p.active !== false);
+    const disabled = p.disabled === true || statusStr === "disabled";
+    const paused = !disabled && (p.paused === true || p.inPool === false || p.in_pool === false || statusStr === "off" || statusStr === "paused");
+    const excluded = suspended || disabled || paused;
+    const isActive = !excluded && (p.active !== false);
     const email = String(p.email || p.label || p.brand || "").trim();
-    const label = String(p.label || p.displayName || p.display_name || p.plan || p.tier || "default").trim();
     const plan = String(p.plan || p.tier || "").trim();
+    const label = String(p.label || p.displayName || p.display_name || plan || "default").trim();
     poolAccounts.push({
       id: String(p.id || email || `agy-${i + 1}`),
       email,
       label,
       plan,
-      state: suspended ? "suspended" : (paused ? "paused" : (isActive ? "active" : "ready")),
+      state: suspended ? "suspended" : (disabled ? "disabled" : (paused ? "paused" : (isActive ? "active" : "ready"))),
+      disabled,
+      paused,
+      suspended,
+      inPool: !excluded,
       active: isActive,
-      isPrimary: Boolean(p.active && !paused && !suspended),
+      isPrimary: Boolean(p.active && !excluded),
+      g5h: extractQuotaPct(p.g_5h ?? p.g5h),
+      gWk: extractQuotaPct(p.g_wk ?? p.gWk),
+      c5h: extractQuotaPct(p.c_5h ?? p.c5h),
+      cWk: extractQuotaPct(p.c_wk ?? p.cWk),
+      g5hReset: String(p.g_5h_reset || p.g5hReset || ""),
+      gWkReset: String(p.g_wk_reset || p.gWkReset || ""),
+      c5hReset: String(p.c_5h_reset || p.c5hReset || ""),
+      cWkReset: String(p.c_wk_reset || p.cWkReset || ""),
       requests: Number(p.requests) || 0,
       errors: Number(p.errors) || 0,
       raw: p,
@@ -226,16 +240,34 @@ function applyUsagePayloadToTarget(usageObj, data, formatResetFn) {
       const pr = rawProv[i];
       if (!pr || typeof pr !== "object") continue;
       const statusStr = String(pr.status || "").toLowerCase();
-      const paused = pr.paused === true || pr.inPool === false || pr.in_pool === false || statusStr === "paused" || statusStr === "off";
       const suspended = pr.suspended === true || statusStr === "suspended";
-      const brand = String(pr.brand || pr.label || pr.name || pr.provider || "Provider").trim();
+      const disabled = pr.disabled === true || statusStr === "disabled";
+      const paused = !disabled && (pr.paused === true || pr.inPool === false || pr.in_pool === false || statusStr === "paused" || statusStr === "off");
+      const excluded = suspended || disabled || paused;
+      const brand = String(pr.brand || pr.provider || pr.label || pr.name || "Provider").trim();
+      const displayEmail = String(pr.email || pr.label || brand).trim();
+      const plan = String(pr.plan || pr.tier || "").trim();
       providerAccounts.push({
         id: String(pr.id || `prov-${pr.provider || brand}-${i + 1}`),
-        email: String(pr.email || brand),
-        label: String(pr.plan || pr.tier || brand),
-        state: suspended ? "suspended" : (paused ? "paused" : (pr.active !== false ? "active" : "ready")),
-        active: !paused && !suspended && pr.active !== false,
+        provider: String(pr.provider || pr.id || brand),
+        brand,
+        email: displayEmail,
+        label: String(pr.label || plan || brand),
+        plan,
+        state: suspended ? "suspended" : (disabled ? "disabled" : (paused ? "paused" : (pr.active !== false ? "active" : "ready"))),
+        tag: String(pr.tag || (suspended ? "Suspended" : (disabled ? "Disabled" : (paused ? "Paused" : "")))),
+        disabled,
+        paused,
+        suspended,
+        inPool: !excluded,
+        active: !excluded && pr.active !== false,
         isPrimary: false,
+        fiveHour: extractQuotaPct(pr.five_hour ?? pr.fiveHour ?? pr.h5),
+        weekly: extractQuotaPct(pr.weekly ?? pr.wk),
+        fiveHourReset: String(pr.five_hour_reset || pr.fiveHourReset || ""),
+        weeklyReset: String(pr.weekly_reset || pr.weeklyReset || ""),
+        fiveHourLabel: String(pr.five_hour_label || ""),
+        weeklyLabel: String(pr.weekly_label || ""),
         requests: Number(pr.requests) || 0,
         errors: Number(pr.errors) || 0,
       });
@@ -248,16 +280,32 @@ function applyUsagePayloadToTarget(usageObj, data, formatResetFn) {
         const pr = list[i];
         if (!pr || typeof pr !== "object") continue;
         const statusStr = String(pr.status || "").toLowerCase();
-        const paused = pr.paused === true || pr.inPool === false || pr.in_pool === false || statusStr === "paused" || statusStr === "off";
         const suspended = pr.suspended === true || statusStr === "suspended";
+        const disabled = pr.disabled === true || statusStr === "disabled";
+        const paused = !disabled && (pr.paused === true || pr.inPool === false || pr.in_pool === false || statusStr === "paused" || statusStr === "off");
+        const excluded = suspended || disabled || paused;
         const brand = String(pr.brand || pr.label || key).trim();
         providerAccounts.push({
           id: String(pr.id || `prov-${key}-${i + 1}`),
-          email: String(pr.email || brand),
-          label: String(pr.plan || pr.planType || brand),
-          state: suspended ? "suspended" : (paused ? "paused" : (pr.active !== false ? "active" : "ready")),
-          active: !paused && !suspended && pr.active !== false,
+          provider: key,
+          brand,
+          email: String(pr.email || pr.label || brand),
+          label: String(pr.label || pr.plan || pr.planType || brand),
+          plan: String(pr.plan || pr.planType || ""),
+          state: suspended ? "suspended" : (disabled ? "disabled" : (paused ? "paused" : (pr.active !== false ? "active" : "ready"))),
+          tag: String(pr.tag || (suspended ? "Suspended" : (disabled ? "Disabled" : (paused ? "Paused" : "")))),
+          disabled,
+          paused,
+          suspended,
+          inPool: !excluded,
+          active: !excluded && pr.active !== false,
           isPrimary: false,
+          fiveHour: extractQuotaPct(pr.five_hour ?? pr.fiveHour ?? pr.h5),
+          weekly: extractQuotaPct(pr.weekly ?? pr.wk),
+          fiveHourReset: String(pr.five_hour_reset || pr.fiveHourReset || ""),
+          weeklyReset: String(pr.weekly_reset || pr.weeklyReset || ""),
+          fiveHourLabel: String(pr.five_hour_label || ""),
+          weeklyLabel: String(pr.weekly_label || ""),
           requests: Number(pr.requests) || 0,
           errors: Number(pr.errors) || 0,
         });
@@ -1694,21 +1742,102 @@ export function mountSettingsModal(rootEl, opts = {}) {
           <div><div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">${renderQuotaRows(allModels)}</div></div>
         </div>`;
 
+    const renderMiniRing = (pct, label, resetText, fallbackLabel) => {
+      const hasPct = typeof pct === "number" && Number.isFinite(pct);
+      const clamped = hasPct ? Math.max(0, Math.min(100, Math.round(pct))) : 0;
+      const offset = (circumference * (1 - clamped / 100)).toFixed(2);
+      const strokeCls = !hasPct
+        ? "text-muted-foreground"
+        : clamped >= 50
+          ? "stroke-green-500 dark:stroke-green-600"
+          : clamped >= 15
+            ? "stroke-amber-500"
+            : "stroke-red-500";
+      const title = hasPct
+        ? `${label}: ${clamped}% left${resetText ? ", resets in " + resetText : ""}`
+        : `${label}: ${fallbackLabel || "quota unknown"}`;
+      const valText = hasPct ? `${clamped}%` : (fallbackLabel || "--");
+      return `<span class="inline-flex items-center gap-1 text-xs tabular-nums" title="${escHtml(title)}" style="white-space:nowrap;">
+        <span class="text-muted-foreground">${escHtml(label)}</span>
+        ${hasPct ? `<svg aria-hidden="true" viewBox="0 0 32 32" width="14" height="14" class="shrink-0 transform -rotate-90" style="width:14px;height:14px;">
+          <circle cx="16" cy="16" r="13" fill="transparent" stroke="currentColor" stroke-opacity="0.32" class="text-muted-foreground" stroke-width="3.2"></circle>
+          <circle cx="16" cy="16" r="13" fill="transparent" class="${strokeCls}" stroke-width="4" stroke-dasharray="${circumference}" stroke-dashoffset="${offset}" stroke-linecap="butt"></circle>
+        </svg>` : ""}
+        <span class="${hasPct ? "font-medium text-foreground" : "text-muted-foreground"}">${escHtml(valText)}</span>
+      </span>`;
+    };
+
+    const renderStatusBadge = (a) => {
+      if (a.suspended || a.state === "suspended") {
+        return '<span class="csg-settings-status-pill" data-status="error" style="margin-left:6px;">Suspended</span>';
+      }
+      if (a.disabled || a.state === "disabled") {
+        return '<span class="csg-settings-status-pill" data-status="paused" style="margin-left:6px;">Disabled</span>';
+      }
+      if (a.paused || a.state === "paused" || a.inPool === false) {
+        return '<span class="csg-settings-status-pill" data-status="paused" style="margin-left:6px;">Paused</span>';
+      }
+      if (a.isPrimary) {
+        return '<span class="csg-settings-status-pill" data-status="connected" style="margin-left:6px;">Primary</span>';
+      }
+      return '<span class="csg-settings-status-pill" data-status="connected" style="margin-left:6px;">Active</span>';
+    };
+
     const poolHtml = pool.accounts.length > 0
       ? pool.accounts
-          .map(
-            (a) => `
-        <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
-          <div class="min-w-0 flex-1 flex flex-col gap-0.5">
-            <div class="text-sm font-medium text-foreground">${escHtml(a.email)} <span class="text-xs text-muted-foreground">(${escHtml(a.label)})</span></div>
-            <div class="text-sm text-muted-foreground">State: ${escHtml(a.state)} &middot; Requests: ${Number(a.requests) || 0} &middot; Errors: ${Number(a.errors) || 0}</div>
+          .map((a) => {
+            const excluded = Boolean(a.disabled || a.paused || a.suspended || a.inPool === false);
+            return `
+        <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center" data-excluded="${excluded ? "true" : "false"}" style="${excluded ? "opacity:0.65;" : ""}">
+          <div class="min-w-0 flex-1 flex flex-col gap-1">
+            <div class="text-sm font-medium text-foreground flex items-center flex-wrap gap-1">
+              <span>${escHtml(a.email)}</span>
+              ${a.plan ? `<span class="text-xs text-muted-foreground">(${escHtml(a.plan)})</span>` : ""}
+              ${renderStatusBadge(a)}
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              ${renderMiniRing(a.g5h, "G 5h", a.g5hReset, "--")}
+              ${renderMiniRing(a.gWk, "G Wk", a.gWkReset, "--")}
+              ${renderMiniRing(a.c5h, "C 5h", a.c5hReset, "--")}
+              ${renderMiniRing(a.cWk, "C Wk", a.cWkReset, "--")}
+            </div>
           </div>
-          <button type="button" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-base rounded-md gap-1.5 px-2.5" data-action="set-primary" data-account-id="${escHtml(a.id)}">Set Primary</button>
-        </div>`
-          )
+          ${!a.isPrimary ? `<button type="button" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-base rounded-md gap-1.5 px-2.5 shrink-0" data-action="set-primary" data-account-id="${escHtml(a.id)}">Set Primary</button>` : ""}
+        </div>`;
+          })
           .join("")
       : `<div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
           <div class="text-sm text-muted-foreground">No additional rotation accounts configured.</div>
+        </div>`;
+
+    const provList = Array.isArray(u.providers) ? u.providers : [];
+    const provActiveCount = provList.filter((p) => !p.disabled && !p.paused && !p.suspended && p.inPool !== false).length;
+    const provHtml = provList.length > 0
+      ? provList
+          .map((p) => {
+            const excluded = Boolean(p.disabled || p.paused || p.suspended || p.inPool === false);
+            const titleText = p.email || p.label || p.brand || "Provider";
+            const metaParts = [];
+            if (p.brand && !String(titleText).toLowerCase().includes(String(p.brand).toLowerCase())) metaParts.push(p.brand);
+            if (p.plan) metaParts.push(p.plan);
+            return `
+        <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center" data-excluded="${excluded ? "true" : "false"}" style="${excluded ? "opacity:0.65;" : ""}">
+          <div class="min-w-0 flex-1 flex flex-col gap-1">
+            <div class="text-sm font-medium text-foreground flex items-center flex-wrap gap-1">
+              <span>${escHtml(titleText)}</span>
+              ${metaParts.length > 0 ? `<span class="text-xs text-muted-foreground">(${escHtml(metaParts.join(" - "))})</span>` : ""}
+              ${renderStatusBadge(p)}
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              ${renderMiniRing(p.fiveHour, "5h", p.fiveHourReset, p.fiveHourLabel || "--")}
+              ${renderMiniRing(p.weekly, "Wk", p.weeklyReset, p.weeklyLabel || "--")}
+            </div>
+          </div>
+        </div>`;
+          })
+          .join("")
+      : `<div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
+          <div class="text-sm text-muted-foreground">No external provider accounts configured.</div>
         </div>`;
 
     const liveActivityLine = stats
@@ -1806,6 +1935,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
             <button type="button" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-base rounded-md gap-1.5 px-2.5" data-role="settings-open-account-switcher" data-btn-event="${SETTINGS_EVENT_IDS.ACCOUNT_SWITCHER}">Switch Accounts</button>
           </div>
           <div class="agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border" data-role="settings-accounts-slot">${poolHtml}</div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="m-0 font-medium">Provider Accounts (${provActiveCount}/${provList.length} active)</h3>
+          </div>
+          <div class="agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border" data-role="settings-providers-usage-slot">${provHtml}</div>
         </div>
       </div>
     `;
@@ -3703,7 +3839,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       const tabDomId = (slug) => {
         if (slug === "keyboard_shortcuts") return "csg-tab-shortcuts";
         if (slug === "sync_chain") return "csg-tab-sync";
-        if (slug === "accounts" || slug === "mods" || slug === "multimonitor" || slug === "cos" || slug === "environments" || slug === "prompts" || slug === "providers") return "";
+        if (slug === "models" || slug === "accounts" || slug === "mods" || slug === "multimonitor" || slug === "cos" || slug === "environments" || slug === "prompts" || slug === "providers") return "";
         return `csg-tab-${slug}`;
       };
       const secDomId = sec.id === "not_in_project" ? "csg-sec-not-in-project" : (sec.id === "system" ? "" : `csg-sec-${sec.id}`);
@@ -3718,7 +3854,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
                 aria-current="${active ? "page" : "false"}"
                 class="flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none ${active ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
                 style="background:${active ? "var(--secondary, #262629)" : "transparent"};color:${active ? "var(--foreground)" : "var(--secondary-foreground)"};font-size:14px;font-weight:350;">
-                ${svgIcon(p.icon, 16)}
+                ${p.icon ? svgIcon(p.icon, 16) : ""}
                 <span class="truncate flex-1">${p.label}</span>
               </button>
             </div>`;
@@ -3828,7 +3964,6 @@ export function mountSettingsModal(rootEl, opts = {}) {
     setTid("#csg-tab-voice", "settings-nav-item-Voice");
     setTid("#csg-tab-shortcuts", "settings-nav-item-Shortcuts");
     setTid("#csg-tab-notifications", "settings-nav-item-Notifications");
-    setTid("#csg-tab-models", "settings-nav-item-Models");
     setTid("#csg-tab-usage", "settings-nav-item-Usage");
     setTid("#csg-tab-permissions", "settings-nav-item-Permissions");
     setTid("#csg-tab-browser", "settings-nav-item-Browser");

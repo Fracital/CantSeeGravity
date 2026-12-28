@@ -119,11 +119,51 @@ body {
   padding: 3px;
   box-sizing: border-box;
   border-radius: 20px;
-  background-color: var(--card);
+  background-color: var(--agy-theme-composer-bg, var(--card));
+}
+
+/* Neutralize outer .surface-composer collar in custom/glass themes (live.css:2259-2266) */
+html.agy-custom-theme-active .surface-composer,
+html.agy-bg-active .surface-composer,
+body[data-agy-theme] .surface-composer,
+html.agy-bg-active #csg-composer-root {
+  background: transparent !important;
+  background-color: transparent !important;
+  padding: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Clean dark frosted glass composer card matching real Antigravity (live.css:2269-2282) */
+html.agy-bg-active.agy-bg-glass .surface-composer-card,
+html.agy-bg-active.agy-bg-glass .surface-composer > .surface-composer-card,
+html.agy-bg-active.agy-bg-glass .surface-composer:focus-within > .surface-composer-card,
+html.agy-bg-active.agy-bg-glass #csg-composer-card {
+  background: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 72%, transparent) !important;
+  background-color: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 72%, transparent) !important;
+  backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14)) !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16) !important;
+  isolation: isolate;
 }
 
 #csg-composer-frost-wrap {
-  inset: -1px;
+  inset: 0;
+  contain: strict;
+  pointer-events: none;
+}
+
+/* Remove cloudy white frost haze over clean dark frosted glass */
+html.agy-bg-active.agy-bg-glass #csg-composer-frost-canvas,
+html.agy-bg-active.agy-bg-glass #csg-frost-canvas {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+#csg-composer-snow-overlay,
+[data-testid="holiday-snow-overlay"] {
+  contain: layout style;
 }
 
 /* Snow canvas geometry: (639, 732, 800x124) relative to .surface-composer (655, 833, 768x118) */
@@ -287,7 +327,7 @@ body {
   background-color: var(--secondary);
 }
 
-/* Add Context (+) button matching live_rip/composer.json: p-1.5 rounded-full text-secondary-foreground hover:bg-secondary */
+/* Add Context (+) button matching live_rip/composer.json with theme-aware hover */
 #csg-composer-plus-btn {
   display: inline-flex;
   align-items: center;
@@ -296,15 +336,16 @@ body {
   height: 28px;
   padding: 6px;
   background-color: transparent;
-  color: var(--secondary-foreground);
+  color: var(--agy-theme-fg-muted, var(--secondary-foreground));
   border: 0;
   border-radius: 9999px;
   box-shadow: none;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms ease;
 }
 
 #csg-composer-plus-btn:hover {
-  background-color: var(--secondary);
-  color: var(--foreground);
+  background-color: var(--agy-theme-hover-bg, var(--secondary));
+  color: var(--agy-theme-hover-fg, var(--foreground));
   box-shadow: none;
 }
 

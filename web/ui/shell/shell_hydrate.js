@@ -4858,14 +4858,19 @@ function setupShellDropdownsAndProjects() {
       activeStatusTickTimer = null;
     }
   };
+  const removeAllIdleStatusNodes = (scope = document) => {
+    const nodes = scope.querySelectorAll('[data-csg-idle-status-row="1"], [data-csg-idle-status="1"], #csg-inline-subagents-status');
+    for (const n of nodes) n.remove();
+  };
   const removeAllLiveStatusNodes = (keepEl = null) => {
     const nodes = document.querySelectorAll('[data-csg-live-status="1"], [data-csg-working-glimmer="1"], #csg-inline-subagents-status');
     for (const n of nodes) {
       if (n !== keepEl) n.remove();
     }
+    if (keepEl) {
+      removeAllIdleStatusNodes(document);
+    }
   };
-  const STATUS_CHEVRON_SVG =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" data-csg-status-chevron="1" class="shrink-0 opacity-60 transition-transform duration-150"><path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"></path></svg>';
 
   const notifyStreamAutoscroll = () => {
     if (activeScrollCtrl && typeof activeScrollCtrl.notifyContentAppended === "function") {
@@ -4938,51 +4943,37 @@ function setupShellDropdownsAndProjects() {
   };
   window.addEventListener("csg:new-conversation", () => resetActiveStatusState());
 
-  const mountStatusAboveLastToolbar = (thread, el) => {
-    if (!thread || !el) return;
-    const tbList = thread.querySelectorAll('[data-testid="cascade-system-message-toolbar"]');
-    const lastTb = tbList.length > 0 ? tbList[tbList.length - 1] : null;
-    const tbHost = lastTb && lastTb.parentElement;
-    if (tbHost && tbHost.parentElement && thread.contains(tbHost)) {
-      if (tbHost.previousElementSibling !== el) {
-        tbHost.parentElement.insertBefore(el, tbHost);
-      }
-      return;
-    }
-    if (thread.lastElementChild !== el) {
-      thread.appendChild(el);
-    }
-  };
-
-  const renderSubagentsRunningButton = (thread, count) => {
-    if (!thread || !count || count <= 0) return;
-    const label = `${count} subagent${count === 1 ? "" : "s"} running`;
-    if (activeStatusEl && thread.contains(activeStatusEl) && activeStatusEl.getAttribute("data-csg-subagents-btn") === "1") {
+  const ensureLiveStatusRow = (thread) => {
+    if (activeStatusEl && thread.contains(activeStatusEl)) {
       removeAllLiveStatusNodes(activeStatusEl);
-      const contentEl = activeStatusEl.querySelector(".shimmer-text-content");
-      if (contentEl) contentEl.textContent = label;
-      else activeStatusEl.textContent = label;
-      mountStatusAboveLastToolbar(thread, activeStatusEl);
-      return;
+      return activeStatusEl;
     }
     removeAllLiveStatusNodes(null);
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.setAttribute("data-csg-live-status", "1");
-    btn.setAttribute("data-csg-working-glimmer", "1");
-    btn.setAttribute("data-csg-subagents-btn", "1");
-    btn.className = "px-2 py-0.5 text-sm leading-5 font-normal text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent text-left select-none";
-    btn.innerHTML =
-      `<span class="animate-shimmer-text text-muted-foreground text-sm leading-5 font-normal">` +
+    removeAllIdleStatusNodes(document);
+    const row = document.createElement("div");
+    row.setAttribute("data-csg-live-status", "1");
+    row.setAttribute("data-csg-working-glimmer", "1");
+    row.className = "flex items-center text-muted-foreground select-none";
+    row.innerHTML =
+      `<span class="animate-shimmer-text text-muted-foreground">` +
       `<span class="shimmer-text-mask"><span class="shimmer-text-track">` +
-      `<span class="shimmer-text-content">${escapeChatHtml(label)}</span>` +
-      `</span></span></span>`;
-    btn.addEventListener("click", () => {
-      if (typeof openAuxTabByKind === "function") openAuxTabByKind("Overview", "Overview");
+      `<span class="shimmer-text-content"></span>` +
+      `</span></span></span>` +
+      `<span data-csg-status-elapsed="1" class="tabular-nums text-muted-foreground/75" hidden></span>`;
+    const onActivate = () => {
+      if (row.getAttribute("data-csg-subagents-btn") === "1" && typeof openAuxTabByKind === "function") {
+        openAuxTabByKind("Overview", "Overview");
+      }
+    };
+    row.addEventListener("click", onActivate);
+    row.addEventListener("keydown", (ev) => {
+      if (row.getAttribute("data-csg-subagents-btn") === "1" && (ev.key === "Enter" || ev.key === " ")) {
+        ev.preventDefault();
+        onActivate();
+      }
     });
-    activeStatusEl = btn;
-    mountStatusAboveLastToolbar(thread, activeStatusEl);
-    notifyStreamAutoscroll();
+    activeStatusEl = row;
+    return row;
   };
 
   const syncTrailingActionBarForRunningState = (thread, running) => {
@@ -5034,9 +5025,7 @@ function setupShellDropdownsAndProjects() {
       thread.dataset.csgRunning = running ? "1" : "0";
       if (running) {
         removeChangedFilesCardsFromThread(thread);
-      }
-      for (const idleEl of thread.querySelectorAll('[data-csg-idle-status="1"]')) {
-        idleEl.hidden = running;
+        removeAllIdleStatusNodes(thread);
       }
       syncTrailingActionBarForRunningState(thread, running);
     }
@@ -5062,68 +5051,73 @@ function setupShellDropdownsAndProjects() {
 
     if (!thread) return;
     const rawFocus = String(opts.focus || opts.statusMessage || "").trim();
-    /* When subagents are running and focus is blank or generic "Working", show verbatim "X subagents running" */
-    if (subCount > 0 && (!rawFocus || /^working$/i.test(rawFocus))) {
+    const labelText = rawFocus || "Working";
+    const isSubagentsLabel = /^\d+\s+subagents?\s+running$/i.test(labelText);
+    const isWorkingLabel = /^working$/i.test(labelText);
+    const realStepStartMs = Number(opts.stepStartedAtMs || 0);
+    /* Only show an elapsed timer on Compacting or a specific running command/thinking step with a real step start timestamp */
+    const allowTimer = !isWorkingLabel && !isSubagentsLabel && Number.isFinite(realStepStartMs) && realStepStartMs > 0;
+
+    activeStatusLabelText = labelText;
+    const row = ensureLiveStatusRow(thread);
+    const contentEl = row.querySelector(".shimmer-text-content");
+    if (contentEl && contentEl.textContent !== labelText) {
+      contentEl.textContent = labelText;
+    }
+    if (isSubagentsLabel) {
+      if (row.getAttribute("data-csg-subagents-btn") !== "1") {
+        row.setAttribute("data-csg-subagents-btn", "1");
+        row.setAttribute("role", "button");
+        row.tabIndex = 0;
+        row.classList.add("cursor-pointer", "hover:text-foreground");
+      }
+    } else if (row.getAttribute("data-csg-subagents-btn") === "1") {
+      row.removeAttribute("data-csg-subagents-btn");
+      row.removeAttribute("role");
+      row.removeAttribute("tabindex");
+      row.classList.remove("cursor-pointer", "hover:text-foreground");
+    }
+
+    const elapsedEl = row.querySelector('[data-csg-status-elapsed="1"]');
+    if (allowTimer) {
+      const stepKey = `${labelText}|${realStepStartMs}`;
+      if (stepKey !== activeStatusStepKey || !activeStatusStartedAt) {
+        activeStatusStepKey = stepKey;
+        activeStatusStartedAt = realStepStartMs;
+      }
+      if (elapsedEl) {
+        elapsedEl.hidden = false;
+        const nextElapsed = formatStatusElapsed(activeStatusStartedAt);
+        if (elapsedEl.textContent !== nextElapsed) elapsedEl.textContent = nextElapsed;
+      }
+      if (activeStatusTickTimer === null) {
+        activeStatusTickTimer = window.setInterval(() => {
+          if (!activeCoordRunning || !activeStatusEl || !activeStatusEl.isConnected) {
+            stopStatusTick();
+            return;
+          }
+          const el = activeStatusEl.querySelector('[data-csg-status-elapsed="1"]');
+          if (el && !el.hidden && activeStatusStartedAt > 0) {
+            const nextText = formatStatusElapsed(activeStatusStartedAt);
+            if (el.textContent !== nextText) el.textContent = nextText;
+          }
+        }, 1000);
+      }
+    } else {
       stopStatusTick();
       activeStatusStartedAt = 0;
       activeStatusStepKey = "";
-      activeStatusLabelText = `${subCount} subagent${subCount === 1 ? "" : "s"} running`;
-      renderSubagentsRunningButton(thread, subCount);
-      return;
-    }
-    const labelText = rawFocus || "Working";
-    const incomingStartMs = Number(opts.stepStartedAtMs || opts.startedAtMs || 0);
-    const stepKey = `${labelText}|${incomingStartMs}`;
-    if (stepKey !== activeStatusStepKey || !activeStatusStartedAt) {
-      activeStatusStepKey = stepKey;
-      activeStatusStartedAt = incomingStartMs > 0 ? incomingStartMs : Date.now();
-    }
-    activeStatusLabelText = labelText;
-
-    const isWorkingRow = activeStatusEl && thread.contains(activeStatusEl) && activeStatusEl.getAttribute("data-csg-subagents-btn") !== "1";
-    if (!isWorkingRow) {
-      removeAllLiveStatusNodes(null);
-      const row = document.createElement("div");
-      row.setAttribute("data-csg-live-status", "1");
-      row.setAttribute("data-csg-working-glimmer", "1");
-      row.className = "flex items-center text-muted-foreground select-none";
-      row.style.cssText = "font-size: 14px; font-weight: 350; line-height: 20px; padding: 4px 8px; gap: 6px;";
-      row.innerHTML =
-        `<span class="animate-shimmer-text text-muted-foreground" style="font-size:14px;font-weight:350;line-height:20px;">` +
-        `<span class="shimmer-text-mask"><span class="shimmer-text-track">` +
-        `<span class="shimmer-text-content">${escapeChatHtml(labelText)}</span>` +
-        `</span></span></span>` +
-        `<span data-csg-status-elapsed="1" class="tabular-nums text-muted-foreground/75" style="font-size:14px;font-weight:350;line-height:20px;">${escapeChatHtml(formatStatusElapsed(activeStatusStartedAt))}</span>` +
-        STATUS_CHEVRON_SVG;
-      activeStatusEl = row;
-    } else {
-      removeAllLiveStatusNodes(activeStatusEl);
-      const contentEl = activeStatusEl.querySelector(".shimmer-text-content");
-      if (contentEl && contentEl.textContent !== labelText) {
-        contentEl.textContent = labelText;
+      if (elapsedEl) {
+        elapsedEl.hidden = true;
+        if (elapsedEl.textContent) elapsedEl.textContent = "";
       }
-      const elapsedEl = activeStatusEl.querySelector('[data-csg-status-elapsed="1"]');
-      if (elapsedEl) elapsedEl.textContent = formatStatusElapsed(activeStatusStartedAt);
     }
 
-    /* Running status mounts strictly as LAST child of active thread container (#2567 item 2) */
-    if (thread.lastElementChild !== activeStatusEl) {
-      thread.appendChild(activeStatusEl);
+    /* Keep live status mounted as last child of thread without unnecessary DOM churn */
+    if (thread.lastElementChild !== row) {
+      thread.appendChild(row);
+      notifyStreamAutoscroll();
     }
-
-    if (activeStatusTickTimer === null) {
-      activeStatusTickTimer = window.setInterval(() => {
-        if (!activeCoordRunning || !activeStatusEl || !activeStatusEl.isConnected) {
-          stopStatusTick();
-          return;
-        }
-        const elapsedEl = activeStatusEl.querySelector('[data-csg-status-elapsed="1"]');
-        if (elapsedEl && activeStatusStartedAt > 0) {
-          elapsedEl.textContent = formatStatusElapsed(activeStatusStartedAt);
-        }
-      }, 1000);
-    }
-    notifyStreamAutoscroll();
   };
 
   let chatRendererReadyPromise = null;
@@ -5361,24 +5355,27 @@ function setupShellDropdownsAndProjects() {
             Boolean(document.querySelector('#csg-shell-send[data-running="true"], #csg-shell-send.is-running, [data-testid="send-button"][data-running="true"], [data-testid="send-button"].is-running, [data-testid="send-button"][aria-label="Stop"]'));
           if (isRunningNow) {
             removeChangedFilesCardsFromThread(thread);
-          } else if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mountChangedFilesCard === "function") {
-            const changedCount = Math.max(0, Number(data?.changed_files_count ?? data?.review?.files_changed ?? 0) || 0);
-            if (changedCount > 0) {
-              window.CSGChatRenderer.mountChangedFilesCard(thread, data);
+            removeAllIdleStatusNodes(thread);
+          } else {
+            if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mountChangedFilesCard === "function") {
+              const changedCount = Math.max(0, Number(data?.changed_files_count ?? data?.review?.files_changed ?? 0) || 0);
+              if (changedCount > 0) {
+                window.CSGChatRenderer.mountChangedFilesCard(thread, data);
+              }
             }
-          }
-          if (window.CSGChatRenderer && typeof window.CSGChatRenderer.updateTurnIdleStatus === "function") {
-            window.CSGChatRenderer.updateTurnIdleStatus(thread, {
-              subagentsRunning: ovSub,
-              running_subagents_count: ovSub,
-              waitingSubagents: ovWait,
-              waiting_subagents_count: ovWait,
-              activeGoals: ovGoals,
-              active_goals_count: ovGoals,
-              backgroundTasks: ovBg,
-              background_tasks_count: ovBg,
-              status_summary: ovSummary,
-            });
+            if (window.CSGChatRenderer && typeof window.CSGChatRenderer.updateTurnIdleStatus === "function") {
+              window.CSGChatRenderer.updateTurnIdleStatus(thread, {
+                subagentsRunning: ovSub,
+                running_subagents_count: ovSub,
+                waitingSubagents: ovWait,
+                waiting_subagents_count: ovWait,
+                activeGoals: ovGoals,
+                active_goals_count: ovGoals,
+                backgroundTasks: ovBg,
+                background_tasks_count: ovBg,
+                status_summary: ovSummary,
+              });
+            }
           }
         })
         .catch(() => {});
@@ -6419,10 +6416,11 @@ function setupShellDropdownsAndProjects() {
               return;
             }
             if (evName === "thinking") {
-              updateChatStatusPill("running", { focus: "Thinking" });
+              updateChatStatusPill("running", { focus: "Thinking", stepStartedAtMs: Date.now() });
             } else if (evName === "tool") {
               const label = payload?.tool || payload?.rpc || "Working";
-              updateChatStatusPill("running", { focus: label });
+              const isGeneric = /^working$/i.test(String(label).trim());
+              updateChatStatusPill("running", isGeneric ? { focus: "Working" } : { focus: label, stepStartedAtMs: Date.now() });
             } else if (evName === "delta") {
               assistantBubble.style.display = "";
               const chunk = typeof payload === "string" ? payload : (payload?.text || payload?.delta || "");
@@ -10139,35 +10137,21 @@ function setupShellDropdownsAndProjects() {
         try { opts.onMounted(overviewHandle); } catch (_) {}
       }
       const updateInlineSubagentsLine = (runningCount) => {
-        const running = Number(runningCount || 0);
+        const running = Math.max(0, Number(runningCount || 0) || 0);
         activeSubagentsRunning = running;
-        let line = document.getElementById("csg-inline-subagents-status");
+        const stray = document.getElementById("csg-inline-subagents-status");
+        if (stray) stray.remove();
         const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
-        if (running > 0 && thread && document.body.dataset.csgDestination === "Conversation") {
-          if (activeStatusEl && activeStatusEl.getAttribute("data-csg-subagents-btn") === "1") {
-            if (line) line.remove();
-            renderSubagentsRunningButton(thread, running);
-            return;
-          }
-          if (!line) {
-            line = document.createElement("button");
-            line.type = "button";
-            line.id = "csg-inline-subagents-status";
-            line.setAttribute("data-csg-subagents-running", "1");
-            line.className = "px-2 py-0.5 text-sm leading-5 font-normal text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent text-left select-none";
-            line.addEventListener("click", () => {
-              if (typeof openAuxTabByKind === "function") openAuxTabByKind("Subagents", "Subagents");
-            });
-          }
-          line.textContent = `${running} subagent${running === 1 ? "" : "s"} running`;
-          const glimmer = thread.querySelector('[data-csg-working-glimmer="1"]');
-          if (glimmer && glimmer.parentNode === thread) {
-            thread.insertBefore(line, glimmer);
-          } else if (line.parentNode !== thread || thread.lastElementChild !== line) {
-            thread.appendChild(line);
-          }
-        } else if (line) {
-          line.remove();
+        if (!thread || document.body.dataset.csgDestination !== "Conversation") return;
+        if (activeCoordRunning || thread.dataset.csgRunning === "1") {
+          removeAllIdleStatusNodes(thread);
+          return;
+        }
+        if (window.CSGChatRenderer && typeof window.CSGChatRenderer.updateTurnIdleStatus === "function") {
+          window.CSGChatRenderer.updateTurnIdleStatus(thread, {
+            subagentsRunning: running,
+            running_subagents_count: running,
+          });
         }
       };
       if (cid) {

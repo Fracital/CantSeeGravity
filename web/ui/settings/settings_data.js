@@ -652,7 +652,7 @@ export const SETTINGS_PANES = Object.freeze([
   },
   {
     slug: "models",
-    section: "agent",
+    section: "hidden",
     label: "Models",
     title: "Models",
     subtitle: "Configure model selection and orchestrator routing.",
@@ -911,7 +911,7 @@ export const SETTINGS_PANES = Object.freeze([
   },
   {
     slug: "accounts",
-    section: "agent",
+    section: "hidden",
     label: "Accounts",
     title: "Account Manager",
     subtitle: "Manage remote server sync, local profile snapshots, and multi-account quota rotation.",
@@ -929,7 +929,7 @@ export const SETTINGS_PANES = Object.freeze([
   },
   {
     slug: "mods",
-    section: "agent",
+    section: "hidden",
     label: "Mods",
     title: "Mod Manager",
     subtitle: "Toggle Antigravity patches and UI mods on the fly.",
@@ -947,7 +947,7 @@ export const SETTINGS_PANES = Object.freeze([
   },
   {
     slug: "multimonitor",
-    section: "agent",
+    section: "hidden",
     label: "Multi-Monitor",
     title: "Multi-Monitor Bridge",
     subtitle: "Bridge windows across monitors with live active/inactive chat rearrangement.",
@@ -965,7 +965,7 @@ export const SETTINGS_PANES = Object.freeze([
   },
   {
     slug: "cos",
-    section: "agent",
+    section: "hidden",
     label: "COS",
     title: "COS Settings",
     subtitle: "Embedded COS bridge status, roots, capabilities, plugins, automation, and tunnel.",
@@ -987,7 +987,7 @@ export const SETTINGS_PANES = Object.freeze([
     label: "Conversations",
     title: "Conversations",
     subtitle: "Settings for conversations outside of projects.",
-    icon: "conversations",
+    icon: "",
     navRect: { x: 420, y: 687, w: 192, h: 20 },
     eventId: SETTINGS_EVENT_IDS.TAB_CONVERSATIONS,
     isDesign: false,
@@ -1032,7 +1032,7 @@ export const SETTINGS_PANES = Object.freeze([
   },
   {
     slug: "environments",
-    section: "not_in_project",
+    section: "hidden",
     label: "Environments",
     title: "Environments",
     subtitle: "Connected SSH remotes, holyWisp environments, and devbox runtime status.",
@@ -1061,7 +1061,7 @@ export const SETTINGS_PANES = Object.freeze([
   },
   {
     slug: "sync_chain",
-    section: "not_in_project",
+    section: "hidden",
     label: "Sync",
     title: "Sync",
     subtitle: "End-to-end encrypted Brave-style sync across your devices. Your 25-word phrase never leaves your devices.",

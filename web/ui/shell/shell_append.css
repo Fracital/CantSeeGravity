@@ -66,6 +66,11 @@ body[data-agy-theme="stock-dark"] {
   --card-gap-left: 0px;
   --card-gap-right: 0px;
   --agy-tabstrip-h: 36px;
+  --agy-tabstrip-active-bg: var(--agy-theme-selected-bg, color-mix(in srgb, var(--agy-theme-bg, #1a1a22) 64%, #0b0d14));
+}
+
+html.agy-theme-light {
+  --agy-tabstrip-active-bg: var(--agy-theme-selected-bg, #ffffff);
 }
 
 /* Canonical default appearance: Christmas + threads (single source: CSG_DEFAULT_APPEARANCE) */
@@ -228,7 +233,7 @@ body:not([data-csg-destination="Conversation"]) #csg-floating-overview-host {
 
 #agy-browser-tabstrip .agy-tab:focus-visible {
   outline: none !important;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--agy-tabstrip-accent) 48%, rgba(255, 255, 255, 0.22));
 }
 
 #agy-browser-tabstrip.agy-tabstrip--top .agy-tab {
@@ -541,10 +546,19 @@ body[data-csg-destination="NewRun"] #home-scroll {
   color: var(--agy-theme-accent, var(--primary, #d6006c));
 }
 
-#agy-browser-tabstrip .agy-tab[data-active="1"] {
+#agy-browser-tabstrip .agy-tab:hover:not([data-active="1"]):not([aria-selected="true"]) {
+  background: var(--agy-theme-hover-bg, var(--agy-tabstrip-surface-hover));
+  color: var(--agy-theme-hover-fg, var(--agy-tabstrip-fg));
+}
+
+#agy-browser-tabstrip .agy-tab[data-active="1"],
+#agy-browser-tabstrip .agy-tab[aria-selected="true"] {
   text-shadow: none;
   background: var(--agy-tabstrip-active-bg);
+  background-color: var(--agy-tabstrip-active-bg);
+  color: var(--agy-theme-selected-fg, var(--agy-tabstrip-fg));
   border-color: color-mix(in srgb, var(--agy-tabstrip-accent) 42%, var(--agy-tabstrip-border));
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.22);
 }
 
 /* Icon/text alignment on buttons above the chatbar (#1584 C) */
@@ -1109,12 +1123,20 @@ body[data-aux-open="true"][data-aux-maximized="true"] #aux-side-panel-wrap {
   pointer-events: none;
 }
 
-/* Kill ghost double-border / thick black outer ring on composer wrapper (#2016 item 1) */
+[data-testid="holiday-snow-overlay"] {
+  contain: layout style;
+}
+
+/* Kill ghost double-border / thick black outer ring on composer wrapper (live.css:2259-2266) */
+html.agy-custom-theme-active .surface-composer,
+html.agy-bg-active .surface-composer,
+body[data-agy-theme] .surface-composer,
 [id="antigravity.agentSidePanelInputBox"],
 [id="antigravity.agentSidePanelInputBox"].surface-composer,
 #antigravity\.agentSidePanelInputBox {
   border: 0 !important;
   background: transparent !important;
+  background-color: transparent !important;
   box-shadow: none !important;
   padding: 0 !important;
   border-radius: 20px !important;
@@ -1128,27 +1150,46 @@ body[data-aux-open="true"][data-aux-maximized="true"] #aux-side-panel-wrap {
   max-width: 768px;
   min-height: 80px;
   padding: 4px;
-  background: var(--card);
-  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  background: var(--agy-theme-composer-bg, var(--card));
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14));
   border-radius: 20px;
-  box-shadow: rgba(0, 0, 0, 0.275) 0px 1px 2px 0px inset, rgba(0, 0, 0, 0.36) 0px 18px 40px -12px, rgba(0, 0, 0, 0.25) 0px 2px 8px -2px;
-  backdrop-filter: blur(12px) saturate(1.25);
-  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
   overflow: visible;
   justify-content: space-between;
   --focus-ring-color: transparent;
 }
 
+/* Clean dark frosted glass matching real Antigravity (live.css:2269-2282) */
+html.agy-bg-active.agy-bg-glass #agent-input-box,
+html.agy-bg-active.agy-bg-glass .csg-composer-frame,
+html.agy-bg-active.agy-bg-glass .surface-composer-card,
+html.agy-bg-active.agy-bg-glass .surface-composer > .surface-composer-card,
+html.agy-bg-active.agy-bg-glass .surface-composer:focus-within > .surface-composer-card {
+  background: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 72%, transparent) !important;
+  background-color: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 72%, transparent) !important;
+  backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14)) !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16) !important;
+  isolation: isolate;
+}
+
 #agent-input-box > [data-testid="holiday-frost-overlay"] {
+  position: absolute !important;
   inset: 0 !important;
   border-radius: inherit !important;
   z-index: -1 !important;
+  contain: strict;
+}
+
+/* Remove cloudy white frost haze over clean dark frosted glass */
+html.agy-bg-active.agy-bg-glass #csg-frost-canvas,
+html.agy-bg-active.agy-bg-glass #csg-composer-frost-canvas {
+  opacity: 0 !important;
+  visibility: hidden !important;
 }
 
 /* Soften shell borders to prevent harsh #303f36 outlines (#1565, #1566, #2237) */
-html.agy-custom-theme-active #agent-input-box,
-body[data-agy-theme] #agent-input-box,
-#agent-input-box,
 #side-panel-strip,
 [data-testid="holiday-frost-dismiss-button"] {
   border-color: rgba(255, 255, 255, 0.06) !important;
@@ -1177,7 +1218,6 @@ body[data-agy-theme] #agent-input-box,
 .csg-composer-frame:focus,
 .csg-composer-frame:focus-within {
   outline: none !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 .csg-composer-input:focus,
@@ -1249,7 +1289,7 @@ body[data-agy-theme] #agent-input-box,
   width: 28px;
   height: 28px;
   background: transparent;
-  color: var(--secondary-foreground);
+  color: var(--agy-theme-fg-muted, var(--secondary-foreground));
   border: 0;
   border-radius: 9999px;
   padding: 6px;
@@ -1259,8 +1299,8 @@ body[data-agy-theme] #agent-input-box,
 
 [data-testid="add-context-button"]:hover,
 .csg-add-context-btn:hover {
-  background: var(--secondary);
-  color: var(--foreground);
+  background: var(--agy-theme-hover-bg, var(--secondary));
+  color: var(--agy-theme-hover-fg, var(--foreground));
 }
 
 #csg-shell-mic {

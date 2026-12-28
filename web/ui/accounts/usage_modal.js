@@ -398,14 +398,17 @@
       const cWk = p.cWk !== undefined ? p.cWk : (p.c_wk !== undefined ? p.c_wk : (p.claudeWk !== undefined ? p.claudeWk : p.claude_wk));
       if (cWk !== undefined && cWk !== null) hasCWk = true;
       const statusStr = String(p.status || "").toLowerCase();
-      const paused = p.paused === true || p.inPool === false || p.in_pool === false || statusStr === "off" || statusStr === "paused";
+      const isDisabled = p.disabled === true || statusStr === "disabled";
+      const isPaused = p.paused === true || p.inPool === false || p.in_pool === false || statusStr === "off" || statusStr === "paused";
+      const paused = isDisabled || isPaused;
       const suspended = p.suspended === true || statusStr === "suspended";
+      const pausedLabel = isDisabled ? "Disabled" : (statusStr === "paused" ? "Paused" : (p.pausedLabel || "Off"));
       agyRows.push({
         brand: p.email || p.label || p.brand || "Gemini",
         plan: p.plan || p.tier || "",
-        active: Boolean(p.active && !paused),
+        active: Boolean(p.active && !paused && !suspended),
         paused,
-        pausedLabel: statusStr === "paused" ? "Paused" : (p.pausedLabel || "Off"),
+        pausedLabel,
         suspended,
         cooldownUntilMs: Number(p.cooldownUntilMs || p.cooldown_until_ms || 0),
         g5h,
@@ -424,23 +427,29 @@
       for (const pr of rawProv) {
         if (!pr || typeof pr !== "object") continue;
         const statusStr = String(pr.status || "").toLowerCase();
-        const paused = pr.paused === true || pr.inPool === false || pr.in_pool === false || statusStr === "paused" || statusStr === "off";
+        const isDisabled = pr.disabled === true || statusStr === "disabled";
+        const isPaused = pr.paused === true || pr.inPool === false || pr.in_pool === false || statusStr === "paused" || statusStr === "off";
+        const paused = isDisabled || isPaused;
         const suspended = pr.suspended === true || statusStr === "suspended";
-        const brand = pr.brand || pr.label || pr.name || pr.provider || "Provider";
+        const brand = pr.email || pr.label || pr.name || pr.brand || pr.provider || "Provider";
+        const planText = pr.plan || pr.tier || (pr.brand && pr.email && !String(brand).toLowerCase().includes(String(pr.brand).toLowerCase()) ? pr.brand : "");
         const h5 = pr.fiveHour !== undefined ? pr.fiveHour : (pr.five_hour !== undefined ? pr.five_hour : (pr.h5 !== undefined ? pr.h5 : pr.daily));
         const wk = pr.weekly !== undefined ? pr.weekly : (pr.wk !== undefined ? pr.wk : pr.wallet);
+        const pausedLabel = isDisabled ? "Disabled" : (statusStr === "paused" ? "Paused" : (statusStr === "off" ? "Off" : (pr.pausedLabel || "Paused")));
         providerRows.push({
-          provider: pr.provider || pr.id || brand,
+          provider: pr.provider || pr.id || pr.brand || brand,
           brand,
-          plan: pr.plan || pr.tier || "",
-          active: Boolean(pr.active && !paused),
+          plan: planText,
+          active: Boolean(pr.active && !paused && !suspended),
           paused,
-          pausedLabel: statusStr === "off" ? "Off" : (pr.pausedLabel || "Paused"),
+          pausedLabel,
           suspended,
           statusTag: !paused && !suspended && pr.tag ? pr.tag : "",
           cooldownUntilMs: Number(pr.cooldownUntilMs || pr.cooldown_until_ms || 0),
-          h5,
-          wk
+          h5: h5 !== null && h5 !== undefined ? h5 : (pr.five_hour_label ? { label: pr.five_hour_label } : null),
+          wk: wk !== null && wk !== undefined ? wk : (pr.weekly_label ? { label: pr.weekly_label } : null),
+          h5Reset: pr.five_hour_reset || pr.fiveHourReset || "",
+          wkReset: pr.weekly_reset || pr.weeklyReset || ""
         });
       }
     } else if (rawProv && typeof rawProv === "object") {
@@ -587,8 +596,8 @@
             statusTag: r.statusTag,
             cooldownUntilMs: r.cooldownUntilMs,
             cells: [
-              buildQuotaCell(r.h5, r.brand + " 5h"),
-              buildQuotaCell(r.wk, r.brand + " Weekly")
+              buildQuotaCell(r.h5, r.brand + " 5h", r.h5Reset),
+              buildQuotaCell(r.wk, r.brand + " Weekly", r.wkReset)
             ],
             colsClass: "agy-usage-cols-2"
           })

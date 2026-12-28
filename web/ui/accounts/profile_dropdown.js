@@ -127,9 +127,11 @@
       ".agy-usage-cols-3{grid-template-columns:minmax(94px,1fr) repeat(3,minmax(48px,auto));}" +
       ".agy-usage-cols-2{grid-template-columns:minmax(110px,1fr) repeat(2,minmax(52px,auto));}" +
       ".agy-usage-acct-row,.agy-usage-acct-row.agy-usage-row{display:grid;flex-direction:unset;align-items:center;gap:4px;min-height:26px;padding:3px 6px;border-radius:var(--radius-md,6px);font-size:var(--text-sm,12px);line-height:1.25;color:var(--agy-theme-fg,var(--foreground));}" +
+      ".agy-usage-acct-row[data-excluded='true']{opacity:0.62;}" +
       ".agy-usage-acct-left{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;}" +
       ".agy-usage-acct-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;}" +
-      ".agy-usage-acct-tag{display:inline-flex;align-items:center;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:500;background:var(--secondary,rgba(255,255,255,0.08));color:var(--muted-foreground);}" +
+      ".agy-usage-acct-plan{font-size:11px;color:var(--muted-foreground,#87888F);white-space:nowrap;flex-shrink:0;}" +
+      ".agy-usage-acct-tag{display:inline-flex;align-items:center;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:500;background:var(--secondary,rgba(255,255,255,0.08));color:var(--muted-foreground);flex-shrink:0;}" +
       ".agy-usage-cell{display:inline-flex;align-items:center;justify-content:flex-end;min-width:48px;gap:3px;white-space:nowrap;font-variant-numeric:tabular-nums;}" +
       ".agy-usage-ring{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex-shrink:0;}" +
       ".agy-usage-ring svg{width:14px;height:14px;display:block;}" +
@@ -307,14 +309,31 @@
       }
       matrix.appendChild(head);
       for (const a of agyList) {
+        const statusStr = String(a.status || "").toLowerCase();
+        const isSuspended = a.suspended === true || statusStr === "suspended";
+        const isDisabled = a.disabled === true || statusStr === "disabled";
+        const isPaused = !isDisabled && (a.paused === true || a.inPool === false || a.in_pool === false || statusStr === "paused" || statusStr === "off");
         const row = document.createElement("div");
         row.className = "agy-usage-acct-row agy-usage-row agy-usage-cols-4";
+        if (isSuspended || isDisabled || isPaused) row.setAttribute("data-excluded", "true");
         const left = document.createElement("div");
         left.className = "agy-usage-acct-left";
         const name = document.createElement("span");
         name.className = "agy-usage-acct-name";
         name.textContent = String(a.email || a.label || a.brand || "Gemini");
         left.appendChild(name);
+        if (a.plan) {
+          const pl = document.createElement("span");
+          pl.className = "agy-usage-acct-plan";
+          pl.textContent = String(a.plan);
+          left.appendChild(pl);
+        }
+        if (isSuspended || isDisabled || isPaused) {
+          const badge = document.createElement("span");
+          badge.className = "agy-usage-acct-tag";
+          badge.textContent = isSuspended ? "Suspended" : (isDisabled ? "Disabled" : "Paused");
+          left.appendChild(badge);
+        }
         row.appendChild(left);
         row.appendChild(buildFallbackRingCell(a.g_5h != null ? a.g_5h : a.g5h, "Gemini 5h", a.g_5h_reset || a.g5hReset));
         row.appendChild(buildFallbackRingCell(a.g_wk != null ? a.g_wk : a.gWk, "Gemini Weekly", a.g_wk_reset || a.gWkReset));
@@ -335,22 +354,36 @@
       }
       matrix.appendChild(head);
       for (const p of provList) {
+        const statusStr = String(p.status || "").toLowerCase();
+        const isSuspended = p.suspended === true || statusStr === "suspended";
+        const isDisabled = p.disabled === true || statusStr === "disabled";
+        const isPaused = !isDisabled && (p.paused === true || p.inPool === false || p.in_pool === false || statusStr === "paused" || statusStr === "off");
         const row = document.createElement("div");
         row.className = "agy-usage-acct-row agy-usage-row agy-usage-cols-2";
+        if (isSuspended || isDisabled || isPaused) row.setAttribute("data-excluded", "true");
         const left = document.createElement("div");
         left.className = "agy-usage-acct-left";
         const name = document.createElement("span");
         name.className = "agy-usage-acct-name";
-        name.textContent = String(p.label || p.brand || p.id || "Provider");
+        const displayName = String(p.email || p.label || p.brand || p.id || "Provider");
+        name.textContent = displayName;
         left.appendChild(name);
-        if (p.tag) {
+        const planText = p.plan || (p.brand && p.email && !displayName.toLowerCase().includes(String(p.brand).toLowerCase()) ? p.brand : "");
+        if (planText) {
+          const pl = document.createElement("span");
+          pl.className = "agy-usage-acct-plan";
+          pl.textContent = String(planText);
+          left.appendChild(pl);
+        }
+        const badgeText = isSuspended ? "Suspended" : (isDisabled ? "Disabled" : (isPaused ? "Paused" : (p.tag ? String(p.tag) : "")));
+        if (badgeText) {
           const tag = document.createElement("span");
           tag.className = "agy-usage-acct-tag";
-          tag.textContent = String(p.tag);
+          tag.textContent = badgeText;
           left.appendChild(tag);
         }
         row.appendChild(left);
-        const provLabel = String(p.label || p.brand || p.id || "Provider");
+        const provLabel = String(p.brand || p.label || p.id || "Provider");
         row.appendChild(buildFallbackRingCell(p.five_hour != null ? p.five_hour : p.fiveHour, provLabel + " 5h", p.five_hour_reset || p.fiveHourReset));
         row.appendChild(buildFallbackRingCell(p.weekly != null ? p.weekly : p.wk, provLabel + " Weekly", p.weekly_reset || p.weeklyReset));
         matrix.appendChild(row);

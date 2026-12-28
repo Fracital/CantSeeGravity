@@ -12,7 +12,7 @@
   --agy-tabstrip-bg: color-mix(in srgb, var(--agy-theme-bg, #131317) 86%, #0b0d14);
   --agy-tabstrip-surface: rgba(255, 255, 255, 0.08);
   --agy-tabstrip-surface-hover: rgba(255, 255, 255, 0.14);
-  --agy-tabstrip-active-bg: color-mix(in srgb, var(--agy-theme-bg, #1a1a22) 64%, #0b0d14);
+  --agy-tabstrip-active-bg: var(--agy-theme-selected-bg, color-mix(in srgb, var(--agy-theme-bg, #1a1a22) 64%, #0b0d14));
   --agy-tabstrip-border: rgba(255, 255, 255, 0.16);
   --agy-tabstrip-fg: var(--agy-theme-fg, #f3f4f6);
   --agy-tabstrip-muted: color-mix(in srgb, var(--agy-theme-fg, #f3f4f6) 76%, transparent);
@@ -23,7 +23,7 @@ html.agy-theme-light {
   --agy-tabstrip-bg: color-mix(in srgb, var(--agy-theme-bg, #f4f5f7) 90%, #e6e8ec);
   --agy-tabstrip-surface: rgba(15, 23, 42, 0.05);
   --agy-tabstrip-surface-hover: rgba(15, 23, 42, 0.09);
-  --agy-tabstrip-active-bg: #ffffff;
+  --agy-tabstrip-active-bg: var(--agy-theme-selected-bg, #ffffff);
   --agy-tabstrip-border: rgba(15, 23, 42, 0.12);
   --agy-tabstrip-fg: #1f1f24;
   --agy-tabstrip-muted: rgba(31, 31, 36, 0.6);
@@ -373,13 +373,14 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] [data-testid="legac
 }
 
 .agy-tab:hover {
-  background: var(--agy-tabstrip-surface-hover);
-  color: var(--agy-tabstrip-fg);
+  background: var(--agy-theme-hover-bg, var(--agy-tabstrip-surface-hover));
+  color: var(--agy-theme-hover-fg, var(--agy-tabstrip-fg));
 }
 
-.agy-tab[data-active="1"] {
+.agy-tab[data-active="1"],
+.agy-tab[aria-selected="true"] {
   background: var(--agy-tabstrip-active-bg);
-  color: var(--agy-tabstrip-fg);
+  color: var(--agy-theme-selected-fg, var(--agy-tabstrip-fg));
   border-color: color-mix(in srgb, var(--agy-tabstrip-accent) 42%, var(--agy-tabstrip-border));
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.22);
 }

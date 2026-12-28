@@ -989,10 +989,13 @@ export function renderSsrMarkdown(rawText) {
       }
       if (i < lines.length) i++;
       blocks.push(
-        `<div dir="ltr" class="csg-codeblock md-code-surface relative whitespace-pre-wrap word-break-all my-2 rounded-xl bg-muted border">` +
-        `<div class="csg-codeblock-header"><span class="csg-code-lang">${lang}</span>` +
-        `<button type="button" class="csg-code-copy" data-csg-action="chat.code.copy" aria-label="Copy" title="Copy">${SSR_COPY_SVG}</button></div>` +
-        `<div class="p-3"><pre class="csg-code-pre m-0 whitespace-pre-wrap break-words"><code>${escapeHtml(codeLines.join("\n"))}</code></pre></div>` +
+        `<div dir="ltr" class="csg-codeblock md-code-surface relative whitespace-pre-wrap word-break-all my-2 rounded-xl bg-muted border border-border">` +
+        `<div class="csg-codeblock-header min-h-7 relative box-border flex flex-row items-center justify-between rounded-t border-b border-border px-2 py-0.5">` +
+        `<div class="csg-code-lang font-sans text-base text-muted-foreground">${lang}</div>` +
+        `<div class="flex flex-row items-center gap-2 justify-end">` +
+        `<button type="button" class="csg-code-copy appearance-none bg-transparent border-0 p-0 cursor-pointer text-secondary-foreground hover:text-foreground transition-colors" data-csg-action="chat.code.copy" aria-label="Copy" title="Copy">${SSR_COPY_SVG}</button>` +
+        `</div></div>` +
+        `<div class="p-3"><pre dir="ltr" class="csg-code-pre m-0 whitespace-pre-wrap break-words font-mono text-sm"><code dir="ltr" class="language-${lang}">${escapeHtml(codeLines.join("\n"))}</code></pre></div>` +
         `</div>`
       );
       continue;
@@ -1274,28 +1277,42 @@ function isSsrToolOnlyTurn(t, raw) {
   return kind === "tool" || hasTools || title === "tool execution" || title === "tool" || title === "worked";
 }
 
-function formatSsrWorkedLabel(groupTurns) {
-  let totalSec = 0;
+function formatSsrWorkedLabel(groupTurns, nextTurn = null) {
+  let explicitGroupSec = 0;
+  let sumStepSec = 0;
   let totalTools = 0;
   let minMs = Infinity;
   let maxMs = -Infinity;
   for (const gt of groupTurns) {
-    const d = Number(gt.duration_seconds ?? gt.elapsed_seconds ?? 0);
-    if (Number.isFinite(d) && d > 0) totalSec += d;
+    const wf = Number(gt.worked_for_sec ?? 0);
+    if (Number.isFinite(wf) && wf > explicitGroupSec) explicitGroupSec = wf;
+    const d = Number(gt.duration_sec ?? gt.duration_seconds ?? gt.elapsed_seconds ?? 0);
+    if (Number.isFinite(d) && d > 0) sumStepSec += d;
     if (Array.isArray(gt.tool_calls)) totalTools += gt.tool_calls.length;
     else totalTools += 1;
-    if (gt.created_at) {
-      const ms = Date.parse(String(gt.created_at).replace(" ", "T"));
-      if (Number.isFinite(ms)) {
-        if (ms < minMs) minMs = ms;
-        if (ms > maxMs) maxMs = ms;
-      }
+    const sMs = Number(gt.started_at_ms) > 0 ? Number(gt.started_at_ms) : parseTimestampMs(gt.created_at);
+    const eMs = Number(gt.ended_at_ms) > 0 ? Number(gt.ended_at_ms) : sMs;
+    if (sMs > 0) {
+      if (sMs < minMs) minMs = sMs;
+      if (sMs > maxMs) maxMs = sMs;
+    }
+    if (eMs > 0 && eMs > maxMs) maxMs = eMs;
+  }
+  if (nextTurn && String(nextTurn.role || "").toLowerCase() === "assistant") {
+    const nextMs = Number(nextTurn.started_at_ms) > 0 ? Number(nextTurn.started_at_ms) : parseTimestampMs(nextTurn.created_at);
+    if (nextMs > 0 && Number.isFinite(minMs) && nextMs >= minMs && (nextMs - minMs) < 86400000) {
+      if (nextMs > maxMs) maxMs = nextMs;
     }
   }
-  if (totalSec <= 0 && Number.isFinite(minMs) && Number.isFinite(maxMs) && maxMs > minMs) {
-    totalSec = Math.round((maxMs - minMs) / 1000);
+  let totalSec = 0;
+  if (Number.isFinite(minMs) && Number.isFinite(maxMs) && maxMs > minMs) {
+    totalSec = Math.max(1, Math.round((maxMs - minMs) / 1000));
+  } else if (explicitGroupSec > 0) {
+    totalSec = Math.round(explicitGroupSec);
+  } else if (sumStepSec > 0) {
+    totalSec = Math.round(sumStepSec);
   }
-  const sec = Math.max(1, Math.round(totalSec > 0 ? totalSec : totalTools));
+  const sec = Math.max(1, totalSec > 0 ? totalSec : totalTools);
   if (sec < 60) return `Worked for ${sec}s`;
   const mins = Math.floor(sec / 60);
   const rem = sec % 60;
@@ -1337,6 +1354,88 @@ function ssrFileExtBadge(basename) {
   return ext.length <= 4 ? ext : "";
 }
 
+const SSR_CMD_ERROR_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0"><path d="M480-280q17 0 28.5-11.5T520-320q0-17-11.5-28.5T480-360q-17 0-28.5 11.5T440-320q0 17 11.5 28.5T480-280Zm-40-160h80v-240h-80v240Zm40 360q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg>';
+
+function formatSsrShortCwdBreadcrumb(cwd) {
+  const raw = String(cwd || "").trim();
+  if (!raw) return "";
+  const homeNorm = raw.replace(/^\/home\/[^/]+(?=\/|$)/, "~").replace(/^\/Users\/[^/]+(?=\/|$)/, "~");
+  if (homeNorm.length <= 24) return homeNorm;
+  const parts = homeNorm.split("/").filter(Boolean);
+  if (parts.length <= 2) return homeNorm;
+  return `.../${parts.slice(-2).join("/")}`;
+}
+
+function renderSsrRunCommandRowHtml(obj, args) {
+  const summary = unquoteSsrArg(obj.toolSummary || args.toolSummary || obj.summary || obj.label || "");
+  const explicitCmd = unquoteSsrArg(obj.commandLine || obj.command || args.CommandLine || args.commandLine || args.command || args.cmd || "");
+  const commandLine = explicitCmd || summary;
+  const cwd = unquoteSsrArg(obj.cwd || args.Cwd || args.cwd || args.workdir || args.workingDirectory || "");
+  const shortCwd = formatSsrShortCwdBreadcrumb(cwd);
+  const rawOut = obj.output ?? obj.result ?? obj.combinedOutput?.full ?? obj.combinedOutput?.truncated ?? obj.stdout ?? obj.stderr ?? "";
+  const output = String(rawOut || "").trim().slice(0, 4000);
+  const rawExit = obj.exitCode ?? obj.exit_code ?? obj.returnCode ?? obj.return_code ?? args.exitCode;
+  const exitCode = (rawExit !== null && rawExit !== undefined && rawExit !== "" && Number.isFinite(Number(rawExit)))
+    ? Number(rawExit)
+    : null;
+  const hasCardBody = Boolean(explicitCmd || cwd || output || exitCode !== null);
+
+  const verb = (summary || commandLine) ? "Ran" : "Ran command";
+  const detailText = summary && summary !== commandLine
+    ? summary
+    : (commandLine.length > 72 ? `${commandLine.slice(0, 69)}...` : commandLine);
+  const isMonoDetail = !summary || summary === commandLine;
+  const tooltip = summary && commandLine && summary !== commandLine
+    ? `${summary} - ${commandLine}`
+    : (commandLine || summary || "Ran command");
+  const detailCls = isMonoDetail
+    ? "truncate min-w-0 font-mono text-compact mt-px ml-px text-muted-foreground"
+    : "truncate min-w-0";
+
+  const headInner =
+    `<span class="shrink-0">${escapeHtml(verb)}</span>` +
+    (detailText ? `<span class="${detailCls}">${escapeHtml(detailText)}</span>` : "") +
+    (hasCardBody ? `<span class="inline-flex shrink-0 items-center">${SSR_CHEVRON_RIGHT_SVG}</span>` : "");
+
+  if (!hasCardBody) {
+    return (
+      `<div class="csg-worked-for-tool-row csg-run-command-step flex flex-col" data-testid="run-command-step">` +
+      `<div class="csg-worked-for-tool-head flex items-center gap-1.5 text-muted-foreground min-w-0 w-full text-left bg-transparent border-0" title="${escapeHtml(tooltip)}">${headInner}</div>` +
+      `</div>`
+    );
+  }
+
+  const isErr = exitCode !== null && exitCode !== 0;
+  const cwdHtml = shortCwd
+    ? `<span class="csg-command-cwd min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-muted-foreground" title="${escapeHtml(cwd)}">${escapeHtml(shortCwd)}</span>`
+    : "";
+  const promptText = shortCwd ? " $ " : "$ ";
+  const copyBtnHtml = commandLine
+    ? `<button type="button" class="csg-command-copy cursor-pointer inline-flex items-center justify-center rounded-md p-1 text-secondary-foreground hover:text-foreground pointer-events-auto bg-transparent border-0" data-csg-action="chat.command.copy" data-command="${escapeHtml(commandLine)}" aria-label="Copy command" title="Copy command">${SSR_COPY_SVG}</button>`
+    : "";
+  const exitHtml = exitCode !== null
+    ? `<span class="${isErr ? "csg-command-exit is-error inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-xs text-error" : "csg-command-exit inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-xs text-muted-foreground"}" data-exit-code="${exitCode}" title="Exit code ${exitCode}">${isErr ? SSR_CMD_ERROR_SVG : ""}<span>exit ${exitCode}</span></span>`
+    : "";
+  const outputHtml = output
+    ? `<div class="csg-command-output-wrap pt-1 border-t border-border"><pre class="csg-command-output relative max-h-[200px] overflow-y-auto whitespace-pre-wrap break-all px-2 py-1 font-mono text-sm text-muted-foreground m-0">${escapeHtml(output)}</pre></div>`
+    : "";
+
+  return (
+    `<div class="csg-worked-for-tool-row csg-run-command-step flex flex-col" data-testid="run-command-step">` +
+    `<button type="button" class="csg-worked-for-tool-head flex items-center gap-1.5 text-muted-foreground min-w-0 w-full text-left bg-transparent border-0 cursor-pointer hover:text-foreground" aria-expanded="false" data-state="closed" data-csg-cmd-toggle="1" data-ssr-collapsible-btn="1" title="${escapeHtml(tooltip)}">${headInner}</button>` +
+    `<div class="csg-collapsible-body grid grid-rows-[0fr] opacity-0 pointer-events-none transition-[grid-template-rows,opacity] duration-150 ease-out hidden" data-open="false" hidden>` +
+    `<div class="csg-collapsible-inner overflow-hidden min-h-0 flex flex-col py-0.5">` +
+    `<div class="csg-command-card flex flex-col overflow-hidden rounded-lg border border-border shadow-sm group/run-command bg-background mt-0.5" data-testid="run-command-card">` +
+    `<div class="csg-command-header flex grow items-start justify-between px-2 py-1 relative cursor-default">` +
+    `<pre class="csg-command-line max-h-[120px] flex-1 overflow-y-auto whitespace-pre-wrap break-all font-mono text-sm m-0">${cwdHtml}<span class="csg-command-prompt text-muted-foreground">${promptText}</span><span class="csg-command-text text-foreground">${escapeHtml(commandLine)}</span></pre>` +
+    `<div class="csg-command-actions absolute top-[3px] right-[3px] flex items-center gap-1 pl-6 transition-all duration-150"${isErr ? ' data-has-error="1"' : ""}>${copyBtnHtml}${exitHtml}</div>` +
+    `</div>` +
+    outputHtml +
+    `</div></div></div></div>`
+  );
+}
+
 function formatSsrToolActionRowHtml(tc) {
   const obj = typeof tc === "object" && tc ? tc : { name: String(tc || "tool") };
   const rawName = unquoteSsrArg(obj.name || obj.tool || "tool") || "tool";
@@ -1344,7 +1443,13 @@ function formatSsrToolActionRowHtml(tc) {
   if (/^(?:thinking|thought)$/i.test(lower)) return "";
   const args = (obj.args && typeof obj.args === "object")
     ? obj.args
-    : ((obj.arguments && typeof obj.arguments === "object") ? obj.arguments : {});
+    : ((obj.arguments && typeof obj.arguments === "object")
+      ? obj.arguments
+      : ((obj.input && typeof obj.input === "object") ? obj.input : {}));
+
+  if (lower === "run_command" || lower === "bash" || lower.includes("terminal") || lower === "command") {
+    return renderSsrRunCommandRowHtml(obj, args);
+  }
   const targetPath = unquoteSsrArg(obj.path || args.Path || args.path || args.TargetFile || args.AbsolutePath || args.file || "");
   const targetBase = targetPath ? targetPath.split("/").pop() : "";
   const startLine = Number(obj.startLine || args.StartLine || 0) || 0;
@@ -1613,7 +1718,8 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConv
         group.push(next);
         i++;
       }
-      const label = formatSsrWorkedLabel(group);
+      const nextTurn = i + 1 < turns.length ? turns[i + 1] : null;
+      const label = formatSsrWorkedLabel(group, nextTurn);
       const toolRows = [];
       for (const gt of group) {
         const calls = Array.isArray(gt.tool_calls) ? gt.tool_calls : [];
@@ -1712,7 +1818,7 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConv
         `<button type="button" data-testid="revert-button" data-csg-action="chat.user.revert" aria-label="Undo to this point" title="Undo to this point" class="text-muted-foreground transition-opacity p-1 hover:text-secondary-foreground pointer-events-auto cursor-pointer bg-transparent border-0">${SSR_UNDO_SVG}</button>` +
         `</div>`;
       const bubbleHtml = userHtml
-        ? `<div class="flex items-center justify-end gap-1.5 w-full"><div class="flex flex-col items-end gap-1 min-w-0 max-w-[80%] relative"><div class="agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-full"><div class="agy-user-bubble relative flex flex-col gap-2 p-1.5 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden" data-testid="user-message-bubble"><div data-testid="user-message-content" class="relative min-w-0 p-0.5">${userHtml}</div></div>${userActionsHtml}</div></div></div>`
+        ? `<div class="flex items-center justify-end gap-1.5 w-full"><div class="flex flex-col items-end gap-1 min-w-0 max-w-[80%] relative"><div class="agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-full"><div class="agy-user-bubble relative flex flex-col gap-2 p-1.5 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden [&_code:not(pre>code)]:!bg-background/70 [&_code:not(pre>code)]:ring-1 [&_code:not(pre>code)]:ring-border/70 [&_.md-code-surface]:!bg-background/70" data-testid="user-message-bubble"><div data-testid="user-message-content" class="relative min-w-0 p-0.5">${userHtml}</div></div>${userActionsHtml}</div></div></div>`
         : "";
       out.push(
         `<div class="mb-1 w-full" data-testid="user-message" data-step-index="${Number(t.step_index) || 0}" data-turn-seq="${Number(t.seq ?? t.step_index) || 0}" data-ssr="1">` +
@@ -1740,7 +1846,7 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConv
     out.push(
       `<div class="flex flex-col gap-0.5 w-full scroll-mt-4 text-left" data-step-index="${Number(t.step_index) || 0}" data-turn-seq="${Number(t.seq ?? t.step_index) || 0}" data-ssr="1">` +
       `<div data-testid="agent-response" data-quotable="true">` +
-      `<div class="px-2 py-1"><div class="prose markdown text-base leading-relaxed select-text flex flex-col text-left w-full" data-markdown-root="">${mdHtml}</div></div>` +
+      `<div class="px-2 py-1"><div class="prose markdown text-base leading-relaxed select-text flex flex-col text-left w-full [&_code:not(pre>code)]:bg-muted [&_code:not(pre>code)]:text-code [&_code:not(pre>code)]:rounded [&_code:not(pre>code)]:px-1 [&_code:not(pre>code)]:py-0.5 [&_code:not(pre>code)]:text-[0.9em]" data-markdown-root="">${mdHtml}</div></div>` +
       `</div>` +
       turnCardsHtml +
       `</div>`
