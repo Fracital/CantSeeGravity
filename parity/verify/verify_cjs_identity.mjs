@@ -384,7 +384,7 @@ int main(void) {
         "-o",
         binPath,
       ],
-      { stdio: ["ignore", "pipe", "pipe"] }
+      { stdio: ["ignore", "pipe", "pipe"], detached: true }
     );
     const out = execFileSync(binPath, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
     const data = JSON.parse(out);
@@ -565,12 +565,15 @@ async function launchBrowser() {
       `--user-data-dir=${userDataDir}`,
       "about:blank",
     ],
-    { stdio: ["ignore", "pipe", "pipe"] }
+    { stdio: ["ignore", "pipe", "pipe"], detached: true }
   );
 
   const wsUrl = await new Promise((resolve, reject) => {
     let buf = "";
     const timer = setTimeout(() => {
+      if (proc && proc.pid) {
+        try { process.kill(-proc.pid, "SIGKILL"); } catch {}
+      }
       try { proc.kill("SIGKILL"); } catch {}
       try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch {}
       reject(new Error("Timed out waiting for Chrome DevTools"));
@@ -624,6 +627,11 @@ async function launchBrowser() {
     cdp,
     close: () => {
       cdp.close();
+      if (proc && proc.pid) {
+        try {
+          process.kill(-proc.pid, "SIGKILL");
+        } catch {}
+      }
       try {
         proc.kill("SIGKILL");
       } catch {}

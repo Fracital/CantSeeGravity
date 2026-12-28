@@ -222,10 +222,15 @@ async function launchCdp() {
       `--window-size=${VIEWPORT.width},${VIEWPORT.height}`,
       "about:blank",
     ],
-    { stdio: ["ignore", "pipe", "pipe"] }
+    { stdio: ["ignore", "pipe", "pipe"], detached: true }
   );
 
   const cleanup = () => {
+    if (proc && proc.pid) {
+      try {
+        process.kill(-proc.pid, "SIGKILL");
+      } catch {}
+    }
     try {
       proc.kill("SIGKILL");
     } catch {}

@@ -41,6 +41,7 @@ function parseArgs(argv) {
     width: 1829,
     height: 983,
     injectLiveCss: true,
+    reuseRef: false,
   };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
@@ -56,6 +57,7 @@ function parseArgs(argv) {
     } else if (a === "--width" && argv[i + 1]) args.width = Number(argv[++i]) || 1829;
     else if (a === "--height" && argv[i + 1]) args.height = Number(argv[++i]) || 983;
     else if (a === "--no-live-css") args.injectLiveCss = false;
+    else if (a === "--reuse-ref") args.reuseRef = true;
   }
   return args;
 }
@@ -232,7 +234,7 @@ async function launchBrowser(width, height) {
       `--window-size=${width},${height}`,
       "about:blank",
     ],
-    { stdio: "ignore" }
+    { stdio: "ignore", detached: true }
   );
   const wsUrl = await resolveCdpWs(`http://127.0.0.1:${port}`);
   const cdp = new CdpClient(wsUrl);
@@ -251,6 +253,13 @@ async function launchBrowser(width, height) {
         cdp.close();
       } catch {
         /* ignore */
+      }
+      if (proc && proc.pid) {
+        try {
+          process.kill(-proc.pid, "SIGKILL");
+        } catch {
+          /* ignore */
+        }
       }
       try {
         proc.kill("SIGKILL");
@@ -600,7 +609,7 @@ draw.text((im_l.width + gap + 16, 9), right_lbl, fill=(255, 232, 228), font=font
 
 canvas.paste(im_l, (0, banner_h))
 canvas.paste(im_r, (im_l.width + gap, banner_h))
-canvas.save(out_p, "PNG", optimize=True)
+canvas.save(out_p, "PNG")
 
 # Compute simple pixel MAE on overlapping dimensions for telemetry
 cw = min(im_l.width, im_r.width)
@@ -627,20 +636,36 @@ async function main() {
   const tmpDir = `/tmp/csg-sbs-work-${process.pid}-${Date.now()}`;
   fs.mkdirSync(tmpDir, { recursive: true });
 
+  const t0 = Date.now();
+  const mark = (msg) => console.error(`[sbs +${((Date.now() - t0) / 1000).toFixed(1)}s] ${msg}`);
   const results = [];
   let lsVersion = "2.43.1";
 
   try {
-    // 1. Capture real Antigravity (single browser instance)
+    // 1. Capture real Antigravity (or reuse cached <surface>_ref.png)
     let refCaptured = {};
     let modReport = null;
-    {
+    const missingRef = args.surfaces.filter((s) => !args.reuseRef || !fs.existsSync(path.join(args.out, `${s}_ref.png`)));
+    if (missingRef.length === 0) {
+      mark(`reusing cached ref PNGs for ${args.surfaces.join(",")}`);
+      for (const surf of args.surfaces) {
+        refCaptured[surf] = path.join(args.out, `${surf}_ref.png`);
+      }
+    } else {
+      mark(`launching ref browser for ${missingRef.join(",")}`);
       const browser = await launchBrowser(args.width, args.height);
       try {
-        const refRes = await captureRefSurfaces(browser.cdp, args, tmpDir);
+        const refRes = await captureRefSurfaces(browser.cdp, { ...args, surfaces: missingRef }, tmpDir);
         lsVersion = refRes.lsVersion;
         refCaptured = refRes.captured;
         modReport = refRes.modReport || null;
+        for (const surf of args.surfaces) {
+          if (!refCaptured[surf]) {
+            const cached = path.join(args.out, `${surf}_ref.png`);
+            if (fs.existsSync(cached)) refCaptured[surf] = cached;
+          }
+        }
+        mark("ref capture done");
       } finally {
         browser.cleanup();
       }
@@ -649,9 +674,11 @@ async function main() {
     // 2. Capture CantSeeGravity (fresh single browser instance, clean profile)
     let liveCaptured = {};
     {
+      mark(`launching live browser for ${args.surfaces.join(",")}`);
       const browser = await launchBrowser(args.width, args.height);
       try {
         liveCaptured = await captureLiveSurfaces(browser.cdp, args, tmpDir);
+        mark("live capture done");
       } finally {
         browser.cleanup();
       }
@@ -662,7 +689,7 @@ async function main() {
       const outPng = path.join(args.out, `${surf}.png`);
       const refFullPng = path.join(args.out, `${surf}_ref.png`);
       const liveFullPng = path.join(args.out, `${surf}_live.png`);
-      if (refCaptured[surf] && fs.existsSync(refCaptured[surf])) {
+      if (refCaptured[surf] && fs.existsSync(refCaptured[surf]) && path.resolve(refCaptured[surf]) !== path.resolve(refFullPng)) {
         fs.copyFileSync(refCaptured[surf], refFullPng);
       }
       if (liveCaptured[surf] && fs.existsSync(liveCaptured[surf])) {

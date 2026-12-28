@@ -367,6 +367,11 @@ class CdpSession {
     try {
       this.ws.close();
     } catch {}
+    if (this.proc && this.proc.pid) {
+      try {
+        process.kill(-this.proc.pid, "SIGKILL");
+      } catch {}
+    }
     try {
       this.proc.kill("SIGKILL");
     } catch {}
@@ -398,7 +403,7 @@ async function launchChromeCdp(port, profileDir) {
       `--window-size=${VIEWPORT.width},${VIEWPORT.height}`,
       "about:blank",
     ],
-    { stdio: "ignore" }
+    { stdio: "ignore", detached: true }
   );
 
   let wsUrl = "";
@@ -417,6 +422,11 @@ async function launchChromeCdp(port, profileDir) {
     await sleep(150);
   }
   if (!wsUrl) {
+    if (proc && proc.pid) {
+      try {
+        process.kill(-proc.pid, "SIGKILL");
+      } catch {}
+    }
     try {
       proc.kill("SIGKILL");
     } catch {}
