@@ -1432,9 +1432,6 @@ img[data-agy-sticker="1"] {
 }
 
 [data-testid="worked-for-collapsible"] {
-  min-height: 28px;
-  height: 28px;
-  padding: 2px 8px;
   gap: 4px;
   border: 0;
   border-radius: 8px;
@@ -1757,7 +1754,6 @@ svg.csg-wf-chevron.rotate-90,
 .csg-live-chat-thread [data-testid="worked-for-collapsible"] {
   margin-top: 0;
   margin-bottom: 0;
-  padding: 2px 8px;
 }
 
 #csg-slot-chat [data-testid="cascade-system-message-toolbar"],
