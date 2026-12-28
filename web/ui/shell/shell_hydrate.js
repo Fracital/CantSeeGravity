@@ -8890,12 +8890,32 @@ function setupShellDropdownsAndProjects() {
       if (auxToggleBtn) auxToggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
     };
 
+    const focusAuxOverviewSearch = () => {
+      if (document.body.dataset.auxOpen !== "true") return;
+      const input = auxSlot.querySelector('[data-testid="aux-pane-overview"] [data-aux-search="1"]');
+      if (!input) return;
+      window.requestAnimationFrame(() => {
+        if (document.body.dataset.auxOpen !== "true" || !input.isConnected) return;
+        try {
+          input.focus({ preventScroll: true });
+        } catch (_) {
+          input.focus();
+        }
+      });
+    };
+
+    let lastAuxOpenState = false;
     const syncAuxOpenAttr = () => {
-      const open = document.body.dataset.auxOpen === "true" ? "true" : "false";
+      const isOpen = document.body.dataset.auxOpen === "true";
+      const open = isOpen ? "true" : "false";
       if (auxOpenHost) {
         auxOpenHost.setAttribute("data-aux-pane-open", open);
         auxOpenHost.setAttribute("data-side-panel-open", open);
       }
+      if (isOpen && !lastAuxOpenState) {
+        focusAuxOverviewSearch();
+      }
+      lastAuxOpenState = isOpen;
     };
     new MutationObserver(syncAuxOpenAttr).observe(document.body, { attributes: true, attributeFilter: ["data-aux-open"] });
     syncAuxOpenAttr();
@@ -9736,7 +9756,9 @@ function setupShellDropdownsAndProjects() {
       const launcherMode = isConv ? "chat" : "home";
       const existingSearch = auxSlot.querySelector('[data-aux-search="1"]');
       if (existingSearch && auxSlot.dataset.auxLauncherMode === launcherMode) {
-        if (focusSearch) window.setTimeout(() => existingSearch.focus(), 20);
+        if (focusSearch || document.body.dataset.auxOpen === "true") {
+          focusAuxOverviewSearch();
+        }
         return;
       }
       auxSlot.dataset.auxLauncherMode = launcherMode;
@@ -9805,7 +9827,9 @@ function setupShellDropdownsAndProjects() {
       const searchEl = auxSlot.querySelector('[data-aux-search="1"]');
       const fileMatchesEl = auxSlot.querySelector('[data-aux-file-matches="1"]');
       if (searchEl) {
-        if (focusSearch) window.setTimeout(() => searchEl.focus(), 0);
+        if (focusSearch || document.body.dataset.auxOpen === "true") {
+          focusAuxOverviewSearch();
+        }
         searchEl.addEventListener("input", () => {
           const q = String(searchEl.value || "").trim();
           const nq = q.toLowerCase();

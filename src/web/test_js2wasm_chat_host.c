@@ -148,6 +148,12 @@ static void test_rapid_20_switches_5_chats_x_4_rounds(void) {
 			assert(csg_j2w_host_warm_count(&host) <= max_warm);
 			assert(csg_j2w_host_is_warm(&host, conv));
 			assert(strcmp(csg_j2w_host_active_conv_id(&host), conv) == 0);
+			assert(csg_j2w_host_last_patch_bytes(&host) > 0u);
+#ifdef CSG_HAVE_JS2WASM_RUNNER
+			assert(csg_j2w_host_active_node_count(&host) == 3u);
+#else
+			assert(csg_j2w_host_active_node_count(&host) >= 1u);
+#endif
 
 			csg_j2w_bridge_t *bridge = csg_j2w_host_active_bridge(&host);
 			assert(bridge != NULL);
@@ -270,6 +276,8 @@ static void test_rapid_20_switches_5_chats_x_4_rounds(void) {
 	csg_j2w_host_shutdown(&host);
 	assert(csg_j2w_host_warm_count(&host) == 0u);
 	assert(csg_j2w_host_active_bytes(&host) == 0u);
+	assert(csg_j2w_host_active_node_count(&host) == 0u);
+	assert(csg_j2w_host_last_patch_bytes(&host) == 0u);
 	assert(csg_j2w_host_active_bridge(&host) == NULL);
 	assert(csg_j2w_host_active_conv_id(&host) == NULL);
 	assert(host.slot_live_bytes == 0u);
@@ -358,10 +366,81 @@ static void test_memory_ceiling_evicts_idle_session(void) {
 	assert(host.slot_alloc_count == host.slot_free_count);
 }
 
+static void test_node_count_patch_bytes_and_host_eval(void) {
+	csg_j2w_host_t host;
+	csg_j2w_host_init(&host, 2u, CSG_J2W_HOST_DEFAULT_MAX_BYTES, NULL, NULL);
+
+	/* Empty host reports zero nodes and zero patch bytes, and rejects eval. */
+	assert(csg_j2w_host_active_node_count(&host) == 0u);
+	assert(csg_j2w_host_last_patch_bytes(&host) == 0u);
+	size_t patch_bytes = 99u;
+	assert(!csg_j2w_host_eval(&host, "1 + 1;", &patch_bytes));
+	assert(patch_bytes == 0u);
+
+	char js_init[1536];
+	build_chat_init_js(js_init, sizeof(js_init), "cantseegravity", 7);
+	assert(csg_j2w_host_switch_chat(&host, "cantseegravity", js_init));
+
+	size_t mount_patch_bytes = csg_j2w_host_last_patch_bytes(&host);
+	assert(mount_patch_bytes > 0u);
+
+#ifdef CSG_HAVE_JS2WASM_RUNNER
+	/* Root + chat-banner + chat-send = 3 nodes. */
+	assert(csg_j2w_host_active_node_count(&host) == 3u);
+
+	/* Evaluate JS that appends a new VDOM node and updates text. */
+	const char *append_js =
+	    "const root = document.getElementById(\"root\");\n"
+	    "const note = document.createElement(\"p\");\n"
+	    "note.setAttribute(\"id\", \"eval-note\");\n"
+	    "note.textContent = \"wave149\";\n"
+	    "root.appendChild(note);\n";
+	size_t eval_patch_bytes = 0u;
+	assert(csg_j2w_host_eval(&host, append_js, &eval_patch_bytes));
+	assert(eval_patch_bytes > 0u);
+	assert(csg_j2w_host_last_patch_bytes(&host) == eval_patch_bytes);
+	assert(csg_j2w_host_active_node_count(&host) == 4u);
+
+	csg_j2w_bridge_t *bridge = csg_j2w_host_active_bridge(&host);
+	assert(bridge != NULL);
+	int32_t note_id = csg_j2w_vdom_get_by_id(bridge, (const uint8_t *)"eval-note", 9u);
+	assert(note_id > (int32_t)CSG_J2W_ROOT_NODE_ID);
+
+	/* No-op JS eval succeeds with 0 new patch bytes and unchanged node_count. */
+	size_t noop_patch_bytes = 99u;
+	assert(csg_j2w_host_eval(&host, "globalThis.__noopVal = 42;", &noop_patch_bytes));
+	assert(noop_patch_bytes == 0u);
+	assert(csg_j2w_host_last_patch_bytes(&host) == 0u);
+	assert(csg_j2w_host_active_node_count(&host) == 4u);
+
+	/* Throwing JS fails cleanly without corrupting active session. */
+	size_t err_patch_bytes = 99u;
+	assert(!csg_j2w_host_eval(&host, "throw new Error(\"boom\");", &err_patch_bytes));
+	assert(err_patch_bytes == 0u);
+	assert(csg_j2w_host_active_node_count(&host) == 4u);
+#else
+	assert(csg_j2w_host_active_node_count(&host) == 1u);
+	size_t eval_patch_bytes = 99u;
+	assert(!csg_j2w_host_eval(&host, "1 + 1;", &eval_patch_bytes));
+	assert(eval_patch_bytes == 0u);
+#endif
+
+	/* Invalid inputs fail cleanly. */
+	assert(!csg_j2w_host_eval(&host, NULL, &patch_bytes));
+	assert(!csg_j2w_host_eval(&host, "", &patch_bytes));
+
+	csg_j2w_host_shutdown(&host);
+	assert(csg_j2w_host_active_node_count(&host) == 0u);
+	assert(csg_j2w_host_last_patch_bytes(&host) == 0u);
+	assert(host.slot_live_bytes == 0u);
+	assert(host.slot_alloc_count == host.slot_free_count);
+}
+
 int main(void) {
 	test_rapid_20_switches_5_chats_x_4_rounds();
 	test_warm_hit_and_strict_lru_eviction();
 	test_memory_ceiling_evicts_idle_session();
+	test_node_count_patch_bytes_and_host_eval();
 #ifdef CSG_HAVE_JS2WASM_RUNNER
 	printf("csg_test_js2wasm_chat_host: PASS (live libjs2wasm_runner.a, 5 chats x 4 rounds = 20 switches, LRU + budget + zero leaks)\n");
 #else

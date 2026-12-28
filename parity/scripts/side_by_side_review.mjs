@@ -308,6 +308,41 @@ async function clickSelector(cdp, selector) {
   return true;
 }
 
+async function ensureAuxPanelClosed(cdp, mode) {
+  if (mode === "live") {
+    const wasOpen = await cdp.evalJson(`
+      const open =
+        document.body.dataset.auxOpen === "true" ||
+        Boolean(document.querySelector('[data-aux-pane-open="true"]')) ||
+        Boolean(document.querySelector('#toggle-aux-sidebar[aria-expanded="true"]'));
+      if (!open) return false;
+      const btn = document.querySelector("#toggle-aux-sidebar");
+      if (btn) {
+        const r = btn.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) btn.click();
+      }
+      if (document.body.dataset.auxOpen === "true") {
+        document.body.dataset.auxOpen = "false";
+        if (btn) btn.setAttribute("aria-expanded", "false");
+      }
+      return true;
+    `);
+    if (wasOpen) await sleep(550);
+    return wasOpen;
+  }
+  const wasOpen = await cdp.evalJson(`
+    const btn = document.querySelector("[data-testid='toggle-aux-sidebar'], [data-testid='toggle-overview-panel'], [aria-label='Toggle Side Panel']");
+    const open =
+      Boolean(document.querySelector('[data-aux-pane-open="true"], [data-side-panel-open="true"]')) ||
+      (btn && btn.getAttribute("aria-expanded") === "true");
+    if (!open) return false;
+    if (btn) btn.click();
+    return true;
+  `);
+  if (wasOpen) await sleep(550);
+  return wasOpen;
+}
+
 async function captureRefSurfaces(cdp, args, tmpDir) {
   const u = new URL(args.refUrl);
   const ls = findLiveLanguageServer(u.port || 36279);
@@ -337,6 +372,9 @@ async function captureRefSurfaces(cdp, args, tmpDir) {
   for (const surf of args.surfaces) {
     const outPng = path.join(tmpDir, `ref_${surf}.png`);
     await pressEscape(cdp);
+    if (surf === "home" || surf === "chat_thread" || surf === "settings") {
+      await ensureAuxPanelClosed(cdp, "ref");
+    }
 
     if (surf === "home") {
       await cdp.evalJson(`
@@ -417,6 +455,9 @@ async function captureRefSurfaces(cdp, args, tmpDir) {
 
     await cdp.screenshotPng(outPng);
     captured[surf] = outPng;
+    if (surf === "aux_panel") {
+      await ensureAuxPanelClosed(cdp, "ref");
+    }
     await pressEscape(cdp);
   }
   return { lsVersion: ls.lsVersion || "2.43.1", captured, modReport };
@@ -440,6 +481,9 @@ async function captureLiveSurfaces(cdp, args, tmpDir) {
   for (const surf of args.surfaces) {
     const outPng = path.join(tmpDir, `live_${surf}.png`);
     await pressEscape(cdp);
+    if (surf === "home" || surf === "chat_thread" || surf === "settings") {
+      await ensureAuxPanelClosed(cdp, "live");
+    }
 
     if (surf === "home") {
       await cdp.evalJson(`
@@ -574,6 +618,9 @@ async function captureLiveSurfaces(cdp, args, tmpDir) {
 
     await cdp.screenshotPng(outPng);
     captured[surf] = outPng;
+    if (surf === "aux_panel") {
+      await ensureAuxPanelClosed(cdp, "live");
+    }
     await pressEscape(cdp);
   }
   return captured;

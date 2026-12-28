@@ -30,6 +30,26 @@ export function createJs2WasmClient() {
   let disabledStatus = 0;
   let probePromise = null;
   let switchSeq = 0;
+  const telemetry = {
+    warm_count: 0,
+    active_bytes: 0,
+    node_count: 0,
+    patch_bytes: 0,
+    runner: false,
+  };
+
+  function recordTelemetry(data) {
+    if (!data || typeof data !== "object") return;
+    if (data.warm_count != null) telemetry.warm_count = Number(data.warm_count) || 0;
+    if (data.active_bytes != null) telemetry.active_bytes = Number(data.active_bytes) || 0;
+    if (data.node_count != null) telemetry.node_count = Number(data.node_count) || 0;
+    if (data.patch_bytes != null) telemetry.patch_bytes = Number(data.patch_bytes) || 0;
+    if (typeof data.runner === "boolean") telemetry.runner = data.runner;
+  }
+
+  function lastTelemetry() {
+    return { ...telemetry };
+  }
 
   async function request(method, name, body, opts) {
     if (available === false) return makeFallback(disabledStatus);
@@ -47,6 +67,7 @@ export function createJs2WasmClient() {
     try {
       const res = await fetch(`${resolveApiBase()}/api/js2wasm/${name}`, init);
       const data = await res.json().catch(() => null);
+      recordTelemetry(data);
       if (res.status === 401 || res.status === 404 || res.status === 501 || (data && data.enabled === false)) {
         available = false;
         disabledStatus = res.status;
@@ -101,17 +122,23 @@ export function createJs2WasmClient() {
     return request("POST", "switch", payload);
   }
 
-  async function dispatchEvent(nodeId, eventMask, payload) {
+  async function dispatchEvent(nodeId, eventMask, payload, script) {
     if (available === false) return makeFallback(disabledStatus);
     if (available === null) {
       const st = await probeStatus();
       if (!st || !st.enabled) return st || makeFallback(disabledStatus);
     }
-    return request("POST", "dispatch", {
+    const body = {
       node_id: Number(nodeId) || 0,
       event_mask: Number(eventMask) || 0,
       payload: payload == null ? "" : String(payload),
-    });
+    };
+    if (typeof script === "string" && script.length > 0) {
+      body.script = script;
+    }
+    const res = await request("POST", "dispatch", body);
+    recordTelemetry(res);
+    return res;
   }
 
   async function evictIdle(opts = {}) {
@@ -120,7 +147,7 @@ export function createJs2WasmClient() {
     return request("POST", "evict", {}, opts);
   }
 
-  return { probeStatus, switchChat, dispatchEvent, evictIdle };
+  return { probeStatus, switchChat, dispatchEvent, evictIdle, lastTelemetry };
 }
 
 export const CSGJs2WasmClient =

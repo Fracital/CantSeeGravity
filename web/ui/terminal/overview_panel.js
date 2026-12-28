@@ -40,6 +40,21 @@ const OVERVIEW_STORAGE_KEY = "csg.overview.open";
 const OVERVIEW_SECTIONS_STORAGE_KEY = "csg.overview.sections";
 const OVERVIEW_COLLAPSE_STORAGE_KEY = "csg.overview.collapsed";
 const SIDEBAR_USAGE_STORAGE_KEY = "agy-sidebar-usage-open";
+
+const J2W_OVERVIEW_NODE = Object.freeze({
+  subagentInspect: 201,
+  subagentStop: 202
+});
+const J2W_EV_CLICK = 1 << 1;
+
+function dispatchOverviewJs2Wasm(nodeId, eventMask, payload) {
+  try {
+    const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+    if (!client || typeof client.dispatchEvent !== "function") return;
+    const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+    Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+  } catch {}
+}
 const SVG_USAGE_REFRESH = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-160q-134,0-227-93t-93-227t93-227t227-93q69,0 132,28.5T720-690v-110h60v230H550v-60h138q-34-54-90.5-82T480-740q-109,0-184.5,75.5T220-480t75.5,184.5T480-220q84,0 151.5-47.5T726-392h63q-29,105-115.5,168.5T480-160Z"></path></svg>';
 const SVG_GOAL_RING = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 animate-spin opacity-50"><path d="M332.55-129.9q-69.29-29.9-121.02-81.63T129.9-332.55T100-480.35t29.96-147.5t81.58-120.61t121.04-81.58T480-860q12.75,0 21.37,8.63T510-829.99t-8.62,21.37T480-800q-133,0-226.5,93.5T160-480t93.5,226.5T480-160t226.5-93.5T800-480q0-12.77 8.63-21.38T830.01-510t21.37,8.62T860-480q0,77.99-29.96,147.42T748.46-211.54T627.85-129.96T480.35-100t-147.8-29.9Z"></path></svg>';
 const SVG_CHECK_SM = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M382-253.85L168.62-467.23l42.77-42.77L382-339.38L748.62-706l42.77,42.77L382-253.85Z"></path></svg>';
@@ -1421,6 +1436,11 @@ export function mountOverviewPanel(containerEl, options = {}) {
         const cascadeId = subNode.getAttribute("data-cascade-id") || "";
         if (!cascadeId || cascadeId === "active-session") return;
         const label = subNode.querySelector(".agy-hover-label")?.textContent || cascadeId;
+        dispatchOverviewJs2Wasm(J2W_OVERVIEW_NODE.subagentInspect, J2W_EV_CLICK, {
+          action: "subagent_inspect",
+          id: cascadeId,
+          conversation_id: state.conversationId || ""
+        });
         window.dispatchEvent(new CustomEvent("csg:open-conversation", {
           detail: { id: cascadeId, conversation_id: cascadeId, title: label }
         }));
@@ -1440,6 +1460,11 @@ export function mountOverviewPanel(containerEl, options = {}) {
       stopBtn.addEventListener("click", (ev) => {
         ev.stopPropagation();
         const id = stopBtn.getAttribute("data-subagent-id") || "";
+        dispatchOverviewJs2Wasm(J2W_OVERVIEW_NODE.subagentStop, J2W_EV_CLICK, {
+          action: "subagent_stop",
+          id,
+          conversation_id: state.conversationId || ""
+        });
         window.dispatchEvent(new CustomEvent("csg:subagent-stop", { detail: { id } }));
       });
     }

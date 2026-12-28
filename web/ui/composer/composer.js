@@ -38,6 +38,23 @@ const COMPOSER_ORIGIN_Y = 833.0;
 const SNOW_CANVAS_X = 639.0;
 const SNOW_CANVAS_Y = 732.0;
 
+const J2W_COMPOSER_NODE = Object.freeze({
+  modelSelect: 101,
+  permissionMode: 102,
+  draftSubmit: 103
+});
+const J2W_EV_CLICK = 1 << 1;
+const J2W_EV_SUBMIT = 1 << 3;
+
+function dispatchComposerJs2Wasm(nodeId, eventMask, payload) {
+  try {
+    const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+    if (!client || typeof client.dispatchEvent !== "function") return;
+    const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+    Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+  } catch {}
+}
+
 function createWasiStubs() {
   const noop = () => 0;
   return {
@@ -811,6 +828,11 @@ export class CsgComposerController {
           btn.setAttribute("data-model-selected", "true");
           btn.setAttribute("data-model-label", fullText);
         }
+        dispatchComposerJs2Wasm(J2W_COMPOSER_NODE.modelSelect, J2W_EV_CLICK, {
+          action: "model_select",
+          id: item.dataset.modelId || "",
+          label: fullText
+        });
         this.toggleMenu(null);
       });
     }
@@ -835,6 +857,10 @@ export class CsgComposerController {
           const btn = this.rootEl.querySelector("#csg-composer-mode-btn");
           if (lbl) lbl.textContent = val;
           if (btn) btn.setAttribute("aria-label", `Agent permissions preset selector, current: ${val}`);
+          dispatchComposerJs2Wasm(J2W_COMPOSER_NODE.permissionMode, J2W_EV_CLICK, {
+            action: "permission_mode",
+            mode: val
+          });
         }
         this.toggleMenu(null);
       });
@@ -1081,6 +1107,13 @@ export class CsgComposerController {
     };
     if (this.inputEl) this.inputEl.textContent = "";
     this.clearAttachments();
+    dispatchComposerJs2Wasm(J2W_COMPOSER_NODE.draftSubmit, J2W_EV_SUBMIT, {
+      action: "draft_submit",
+      len: text.length,
+      attachments: payload.attachments.length,
+      model: payload.model,
+      mode: payload.mode
+    });
     if (this.onSubmit) this.onSubmit(payload);
   }
 }
@@ -2555,6 +2588,11 @@ export class CsgPermissionModeController {
       window.dispatchEvent(new CustomEvent("csg:mode-selected", {
         detail: { mode: entry.id, label: entry.label, desc: entry.description }
       }));
+      dispatchComposerJs2Wasm(J2W_COMPOSER_NODE.permissionMode, J2W_EV_CLICK, {
+        action: "permission_mode",
+        mode: entry.id,
+        label: entry.label
+      });
     }
     return entry.id;
   }
@@ -3535,6 +3573,11 @@ export class CsgChatBarSwitchersController {
     }
     if (notify && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("csg:model-selected", { detail: norm }));
+      dispatchComposerJs2Wasm(J2W_COMPOSER_NODE.modelSelect, J2W_EV_CLICK, {
+        action: "model_select",
+        id: norm.id || "",
+        label: norm.full || norm.label || ""
+      });
     }
   }
 

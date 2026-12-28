@@ -52,3 +52,11 @@ Entries are append-only, plain ASCII, and short. Record one entry per distinct m
 - Prevention: Replacement briefs must state to run the verification command once, post exact diff/results immediately on pass, and avoid redundant full rebuild/identity loops.
 
 - 2026-12-27 | feat-cjs-w142 exceeded maxElapsedMs on C-vs-JS identity sync | elapsed=1101000ms vs maxElapsedMs=900000ms (briefed #8003 at 20:38:07 EST, warned #8012 at 20:51:14 EST, 0 board posts as of 20:56:28 EST, verification command exited with no report) | Worker synced 6 C UIKit descriptors in one pass and ran full make wasm + make lint + verify_cjs_identity.mjs serially without reporting | [POLICER CUT] posted for feat-cjs-w142 | Split C-vs-JS descriptor resyncs into smaller batches (2-3 modules max) or require a mid-run progress post before 10 min.
+
+## 2026-12-28: Wave 149 /api/js2wasm/dispatch SIGSEGV in Cranelift JIT worker thread
+
+- What went wrong: Probing `POST /api/js2wasm/dispatch` with `{"node_id":0,"event_mask":1,"script":"1+1"}` while a chat slot was warm crashed `csg_orch_daemon` with exit code 139 (SIGSEGV).
+- Symptom: `curl` exited 52 (empty reply) and gdb captured SIGSEGV inside `cranelift_codegen::machinst::compile::compile::<X64Backend>` on a spawned Rust worker thread.
+- Root cause: `js2wasm_runner::jit::compile_into_jit_with_opts` spawns worker threads via Rust `std::thread::spawn`, whose default 2 MiB stack overflows in Cranelift when `RUST_MIN_STACK` is unset.
+- Fix or rule: Set `RUST_MIN_STACK=16777216` if unset in both `csg_j2w_host_init()` (`src/web/csg_js2wasm_chat_host.c`) and `j2w_host_ensure_init()` (`src/orchestrator/csg_orch_daemon.c`).
+- Prevention: Always run a live `switch` + `dispatch` with `script` probe against `csg_orch_daemon` without external env overrides before deploying any `js2wasm` backend change.

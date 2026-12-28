@@ -9700,6 +9700,12 @@ static bool           g_j2w_host_ready = false;
 
 static void j2w_host_ensure_init(void) {
 	if (!g_j2w_host_ready) {
+#if !defined(_WIN32)
+		/* Cranelift JIT worker threads inside libjs2wasm_runner.a overflow Rust's 2 MiB default stack. */
+		if (!getenv("RUST_MIN_STACK")) {
+			setenv("RUST_MIN_STACK", "16777216", 0);
+		}
+#endif
 		csg_j2w_host_init(&g_j2w_host,
 		                  CSG_J2W_HOST_DEFAULT_MAX_WARM,
 		                  CSG_J2W_HOST_DEFAULT_MAX_BYTES,
@@ -12541,16 +12547,20 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 #endif
 			snprintf(out_buf, sizeof(out_buf),
 			         "{\"ok\":true,\"enabled\":true,\"warm_count\":%u,"
-			         "\"active_bytes\":%llu,\"max_warm\":%u,\"runner\":%s}",
+			         "\"active_bytes\":%llu,\"max_warm\":%u,\"node_count\":%u,"
+			         "\"patch_bytes\":%llu,\"runner\":%s}",
 			         (unsigned)csg_j2w_host_warm_count(&g_j2w_host),
 			         (unsigned long long)csg_j2w_host_active_bytes(&g_j2w_host),
 			         (unsigned)g_j2w_host.max_warm,
+			         (unsigned)csg_j2w_host_active_node_count(&g_j2w_host),
+			         (unsigned long long)csg_j2w_host_last_patch_bytes(&g_j2w_host),
 			         has_runner ? "true" : "false");
 			send_json(cfd, 200, "OK", out_buf);
 #else
 			send_json(cfd, 200, "OK",
 			          "{\"ok\":true,\"enabled\":false,\"warm_count\":0,"
-			          "\"active_bytes\":0,\"max_warm\":0,\"runner\":false}");
+			          "\"active_bytes\":0,\"max_warm\":0,\"node_count\":0,"
+			          "\"patch_bytes\":0,\"runner\":false}");
 #endif
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/js2wasm/switch") == 0) {
 #ifdef CSG_HAVE_JS2WASM_CHAT_HOST
@@ -12573,11 +12583,14 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					json_escape_into(cid, ecid, sizeof(ecid));
 					snprintf(out_buf, sizeof(out_buf),
 					         "{\"ok\":true,\"enabled\":true,\"active_id\":\"%s\","
-					         "\"warm_count\":%u,\"active_bytes\":%llu,\"max_warm\":%u}",
+					         "\"warm_count\":%u,\"active_bytes\":%llu,\"max_warm\":%u,"
+					         "\"node_count\":%u,\"patch_bytes\":%llu}",
 					         ecid,
 					         (unsigned)csg_j2w_host_warm_count(&g_j2w_host),
 					         (unsigned long long)csg_j2w_host_active_bytes(&g_j2w_host),
-					         (unsigned)g_j2w_host.max_warm);
+					         (unsigned)g_j2w_host.max_warm,
+					         (unsigned)csg_j2w_host_active_node_count(&g_j2w_host),
+					         (unsigned long long)csg_j2w_host_last_patch_bytes(&g_j2w_host));
 					send_json(cfd, 200, "OK", out_buf);
 				}
 			}
@@ -12591,29 +12604,58 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			int event_mask_i = 0;
 			bool has_node = extract_json_int(body, "node_id", &node_id_i);
 			bool has_mask = extract_json_int(body, "event_mask", &event_mask_i);
-			if (!has_node || !has_mask || node_id_i < 0 || node_id_i > 65535 ||
-			    event_mask_i <= 0 || event_mask_i > 255) {
+			static char j2w_dispatch_script[65536];
+			j2w_dispatch_script[0] = '\0';
+			bool has_script = extract_json_str(body, "script", j2w_dispatch_script,
+			                                   sizeof(j2w_dispatch_script)) &&
+			                  j2w_dispatch_script[0] != '\0';
+			bool has_event_args = has_node || has_mask;
+			bool valid_event_args = has_node && has_mask &&
+			                        node_id_i >= 0 && node_id_i <= 65535 &&
+			                        event_mask_i > 0 && event_mask_i <= 255;
+			if ((!has_script && !valid_event_args) || (has_event_args && !valid_event_args)) {
 				send_json(cfd, 400, "Bad Request",
 				          "{\"ok\":false,\"error\":\"invalid_dispatch_args\"}");
 			} else {
-				static char j2w_payload[4096];
-				j2w_payload[0] = '\0';
-				bool has_payload = extract_json_str(body, "payload", j2w_payload, sizeof(j2w_payload));
 				j2w_host_ensure_init();
-				bool dispatched = csg_j2w_host_dispatch(
-					&g_j2w_host,
-					(uint16_t)node_id_i,
-					(uint8_t)event_mask_i,
-					has_payload ? j2w_payload : NULL,
-					has_payload ? strlen(j2w_payload) : 0u
-				);
-				snprintf(out_buf, sizeof(out_buf),
-				         "{\"ok\":true,\"enabled\":true,\"dispatched\":%s,"
-				         "\"node_id\":%u,\"event_mask\":%u}",
-				         dispatched ? "true" : "false",
-				         (unsigned)node_id_i,
-				         (unsigned)event_mask_i);
-				send_json(cfd, 200, "OK", out_buf);
+				bool dispatched = false;
+				if (valid_event_args) {
+					static char j2w_payload[4096];
+					j2w_payload[0] = '\0';
+					bool has_payload = extract_json_str(body, "payload", j2w_payload, sizeof(j2w_payload));
+					dispatched = csg_j2w_host_dispatch(
+						&g_j2w_host,
+						(uint16_t)node_id_i,
+						(uint8_t)event_mask_i,
+						has_payload ? j2w_payload : NULL,
+						has_payload ? strlen(j2w_payload) : 0u
+					);
+				}
+				size_t eval_patch_bytes = 0u;
+				bool eval_ok = true;
+				if (has_script) {
+					eval_ok = csg_j2w_host_eval(&g_j2w_host, j2w_dispatch_script, &eval_patch_bytes);
+				}
+				if (has_script && !eval_ok) {
+					send_json(cfd, 422, "Unprocessable Entity",
+					          "{\"ok\":false,\"enabled\":true,\"error\":\"eval_failed\"}");
+				} else {
+					size_t patch_bytes = has_script ? eval_patch_bytes
+					                                : csg_j2w_host_last_patch_bytes(&g_j2w_host);
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"enabled\":true,\"dispatched\":%s,"
+					         "\"evaluated\":%s,\"node_id\":%u,\"event_mask\":%u,"
+					         "\"node_count\":%u,\"patch_bytes\":%llu,"
+					         "\"active_bytes\":%llu}",
+					         dispatched ? "true" : "false",
+					         has_script ? "true" : "false",
+					         valid_event_args ? (unsigned)node_id_i : 0u,
+					         valid_event_args ? (unsigned)event_mask_i : 0u,
+					         (unsigned)csg_j2w_host_active_node_count(&g_j2w_host),
+					         (unsigned long long)patch_bytes,
+					         (unsigned long long)csg_j2w_host_active_bytes(&g_j2w_host));
+					send_json(cfd, 200, "OK", out_buf);
+				}
 			}
 #else
 			send_json(cfd, 501, "Not Implemented",

@@ -803,11 +803,16 @@ body[data-aux-open="true"] [data-split-sash="aux"] {
   display: block;
 }
 
+html.agy-bg-active.agy-bg-glass #aux-side-panel,
+html.agy-bg-active.agy-bg-glass #aux-side-panel-wrap,
+html.agy-bg-active.agy-bg-glass #csg-slot-aux,
 #aux-side-panel-wrap,
 #aux-side-panel,
 #csg-slot-aux {
-  background: transparent;
-  background-color: transparent;
+  background: transparent !important;
+  background-color: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 #aux-side-panel-wrap {
@@ -843,10 +848,10 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   border-left: 0;
 }
 
-/* Right aux pane subtle edge below the 40px top toolbar row */
+/* Right aux pane clean edge below the 40px top toolbar row */
 body[data-aux-open="true"] #csg-slot-aux {
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 0;
   margin: 0 8px 8px 0;
   overflow: hidden;
 }
@@ -868,16 +873,18 @@ body[data-aux-open="true"] #csg-slot-aux {
   border-radius: 9999px;
   height: 36px;
   padding-inline: 14px;
-  background: color-mix(in srgb, var(--agy-theme-bg, var(--card, #131317)) 52%, rgba(0, 0, 0, 0.34));
+  background: color-mix(in srgb, var(--agy-theme-bg, var(--card, #131317)) 36%, rgba(255, 255, 255, 0.04));
   border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14));
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: border-color 150ms ease, outline-color 150ms ease, background-color 150ms ease;
 }
 
 [data-testid="aux-pane-overview"] div:has(> [data-aux-search="1"]):focus-within {
   border-color: var(--agy-theme-accent, var(--primary, #e23a3a));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--agy-theme-accent, var(--primary, #e23a3a)) 45%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--agy-theme-accent, var(--primary, #e23a3a)) 55%, transparent);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 [data-testid="aux-pane-overview"] [data-aux-actions="1"] > button {
