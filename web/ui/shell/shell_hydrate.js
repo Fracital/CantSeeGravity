@@ -10260,9 +10260,13 @@ function setupShellDropdownsAndProjects() {
       if (tab.kind === "Terminal") {
         activeAuxTabId = tab.id;
         renderAuxTabStrip();
+        const wsName = document.getElementById("csg-workspace-label")?.textContent?.trim() || "";
+        const termSrc = wsName && !/\s/.test(wsName)
+          ? `/ui/terminal/index.html?cwd=${encodeURIComponent("/home/dev/src/" + wsName)}`
+          : "/ui/terminal/index.html";
         auxSlot.innerHTML =
           `<div data-testid="aux-pane-terminal" class="flex flex-col h-full w-full bg-background">` +
-          `<iframe src="/ui/terminal/index.html" title="Integrated Terminal" class="w-full h-full border-0 flex-1 min-h-0"></iframe></div>`;
+          `<iframe src="${termSrc}" title="Integrated Terminal" class="w-full h-full border-0 flex-1 min-h-0"></iframe></div>`;
         return;
       }
       if (tab.kind === "Hotbox") {

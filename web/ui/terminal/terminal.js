@@ -177,7 +177,7 @@ class CsgTerminalTransport {
 
   async connect(url) {
     if (!url) {
-      this.onStatus("CSG1: local-loopback");
+      this.onStatus("bash");
       return;
     }
     try {
@@ -348,16 +348,25 @@ export function renderAnsiLine(text) {
 /* --- Terminal surface state --- */
 let nextTermId = 0;
 
-function createPaneState(title = "bash", cwd = "~/src/cantseegravity") {
+function getInitialTerminalCwd() {
+  try {
+    const q = new URLSearchParams(window.location.search).get("cwd");
+    if (q && q.trim()) return q.trim();
+  } catch {}
+  return "/home/dev/src/cantseegravity";
+}
+
+function formatCwdDisplay(cwd) {
+  return String(cwd || "/home/dev/src/cantseegravity").replace(/^\/home\/dev(?=\/|$)/, "~");
+}
+
+function createPaneState(title = "bash", cwd = getInitialTerminalCwd()) {
   const id = nextTermId++;
   return {
     id,
     title,
-    cwd,
-    lines: [
-      `\x1b[2mCantSeeGravity Terminal Surface - CSG1 wire protocol (Google Sans Code, 13px, scrollback=${SCROLLBACK_LIMIT})\x1b[0m`,
-      `\x1b[2mType 'help' for local-loopback commands, or connect with ?server=ws://<host>:<port> for remote CSG1 PTY.\x1b[0m`
-    ],
+    cwd: formatCwdDisplay(cwd),
+    lines: [],
     history: [],
     historyIdx: -1,
     running: false,
@@ -523,9 +532,7 @@ function runCommand(pane, rawCmd) {
     return;
   }
 
-  /* 2. Transparent local-loopback builtins when no remote CSG1 server is attached */
-  let out = "";
-  let code = 0;
+  /* 2. Local screen clear */
   if (cmd === "clear") {
     pane.lines = [];
     pane.exitCode = 0;
@@ -535,33 +542,53 @@ function runCommand(pane, rawCmd) {
     });
     render();
     return;
-  } else if (cmd === "help") {
-    out = "Local-loopback builtins (no remote CSG1 PTY attached):\n  help, pwd, clear, status, uname, env, exit\nConnect ?server=ws://<host>:<port> to stream real CSG1 PTY sessions.";
-  } else if (cmd === "pwd") {
-    out = pane.cwd;
-  } else if (cmd === "status") {
-    out = `transport=${els.transportPill.textContent} term_id=${pane.id} groups=${state.groups.length} scrollback=${pane.lines.length}/${SCROLLBACK_LIMIT}`;
-  } else if (cmd === "uname" || cmd === "uname -s") {
-    out = "CantSeeGravity-WASM/CSG1";
-  } else if (cmd === "env") {
-    out = `TERM=xterm-256color\nFONT=Google Sans Code 13px\nCSG_PROTO=CSG1\nPWD=${pane.cwd}`;
-  } else if (cmd === "exit") {
-    pane.exitCode = 0;
-    appendLine(pane, "\x1b[2mProcess exited with code 0.\x1b[0m");
-    updateOutputCard(pane, cmd, "Process exited with code 0.", 0);
-    render();
-    return;
-  } else {
-    code = 127;
-    out = `csg-loopback: '${cmd}' requires a connected CSG1 server (?server=ws://...)`;
   }
 
-  for (const ln of out.split("\n")) {
-    appendLine(pane, code === 0 ? ln : `\x1b[31m${ln}\x1b[0m`);
-  }
-  pane.exitCode = code;
-  updateOutputCard(pane, cmd, out, code);
+  /* 3. Execute real bash command via authenticated /api/terminal/exec */
+  pane.running = true;
   render();
+  fetch("/api/terminal/exec", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ command: rawCmd, cwd: pane.cwd })
+  })
+    .then(async (resp) => {
+      const data = await resp.json().catch(() => null);
+      pane.running = false;
+      if (!resp.ok || !data || data.ok === false) {
+        const msg = (data && data.error) ? String(data.error) : `HTTP ${resp.status}`;
+        appendLine(pane, `\x1b[31merror: ${msg}\x1b[0m`);
+        pane.exitCode = 1;
+        updateOutputCard(pane, cmd, `error: ${msg}`, 1);
+        render();
+        return;
+      }
+      if (data.cwd) {
+        pane.cwd = formatCwdDisplay(data.cwd);
+      }
+      const out = String(data.output ?? "").replace(/\n$/, "");
+      if (out.length > 0) {
+        for (const ln of out.split("\n")) {
+          appendLine(pane, ln);
+        }
+      }
+      const code = Number.isFinite(Number(data.exit_code)) ? Number(data.exit_code) : 0;
+      if (data.timed_out) {
+        appendLine(pane, "\x1b[31m[command timed out after 10s]\x1b[0m");
+      }
+      pane.exitCode = code;
+      updateOutputCard(pane, cmd, out, code);
+      render();
+    })
+    .catch((err) => {
+      pane.running = false;
+      const msg = err && err.message ? err.message : "network_error";
+      appendLine(pane, `\x1b[31merror: ${msg}\x1b[0m`);
+      pane.exitCode = 1;
+      updateOutputCard(pane, cmd, `error: ${msg}`, 1);
+      render();
+    });
 }
 
 function addNewGroup(opts = {}) {

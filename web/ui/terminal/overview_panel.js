@@ -641,8 +641,12 @@ export function openOrToggleInlineTerminal({ forceOpen = false } = {}) {
     } else {
       const auxSlot = document.getElementById("csg-slot-aux");
       if (auxSlot && !auxSlot.querySelector('iframe[src*="/ui/terminal/"]')) {
+        const wsName = document.getElementById("csg-workspace-label")?.textContent?.trim() || "";
+        const termSrc = wsName && !/\s/.test(wsName)
+          ? `/ui/terminal/index.html?cwd=${encodeURIComponent("/home/dev/src/" + wsName)}`
+          : "/ui/terminal/index.html";
         auxSlot.innerHTML =
-          '<iframe src="/ui/terminal/index.html" title="Terminal" class="w-full h-full border-0 bg-background" style="min-height:280px;"></iframe>';
+          `<iframe src="${termSrc}" title="Terminal" class="w-full h-full border-0 bg-background" style="min-height:280px;"></iframe>`;
       }
     }
   }

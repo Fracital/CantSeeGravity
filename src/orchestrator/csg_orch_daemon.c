@@ -14938,6 +14938,153 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			extract_json_str(body, "id", gid, sizeof(gid));
 			cancel_goal_idempotent_json(gid, now_ms, out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/terminal/exec") == 0) {
+			char cmd[4096] = "", cwd_in[512] = "", eff_cwd[512] = "/home/dev/src/cantseegravity";
+			extract_json_str(body, "command", cmd, sizeof(cmd));
+			extract_json_str(body, "cwd", cwd_in, sizeof(cwd_in));
+			if (cmd[0] == '\0') {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_command\"}");
+			} else {
+				if (cwd_in[0] != '\0') {
+					if (cwd_in[0] == '~' && (cwd_in[1] == '/' || cwd_in[1] == '\0')) {
+						const char *home = getenv("HOME");
+						if (!home || !home[0]) home = "/home/dev";
+						snprintf(eff_cwd, sizeof(eff_cwd), "%s%s", home, cwd_in + 1);
+					} else {
+						snprintf(eff_cwd, sizeof(eff_cwd), "%s", cwd_in);
+					}
+				}
+				struct stat cst;
+				if (stat(eff_cwd, &cst) != 0 || !S_ISDIR(cst.st_mode)) {
+					const char *home = getenv("HOME");
+					snprintf(eff_cwd, sizeof(eff_cwd), "%s", (home && home[0]) ? home : "/home/dev");
+				}
+				int pfd[2] = {-1, -1};
+				if (pipe(pfd) != 0) {
+					send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"pipe_failed\"}");
+				} else {
+					pid_t pid = fork();
+					if (pid < 0) {
+						close(pfd[0]);
+						close(pfd[1]);
+						send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"fork_failed\"}");
+					} else if (pid == 0) {
+						setpgid(0, 0);
+						close(pfd[0]);
+						dup2(pfd[1], STDOUT_FILENO);
+						dup2(pfd[1], STDERR_FILENO);
+						close(pfd[1]);
+						int devnull = open("/dev/null", O_RDONLY);
+						if (devnull >= 0) {
+							dup2(devnull, STDIN_FILENO);
+							close(devnull);
+						}
+						if (chdir(eff_cwd) != 0) {
+							(void)chdir("/home/dev");
+						}
+						setenv("CSG_CMD", cmd, 1);
+						setenv("TERM", "xterm-256color", 1);
+						const char *wrapper =
+							"eval \"$CSG_CMD\"; __csg_ec=$?; "
+							"printf '\\n__CSG_PWD__:%s\\n__CSG_EC__:%d\\n' \"$(pwd)\" \"$__csg_ec\"";
+						execl("/bin/bash", "bash", "-c", wrapper, (char *)NULL);
+						_exit(127);
+					} else {
+						close(pfd[1]);
+						int fl = fcntl(pfd[0], F_GETFL, 0);
+						if (fl >= 0) (void)fcntl(pfd[0], F_SETFL, fl | O_NONBLOCK);
+						const size_t cap = 65536u;
+						char *raw = (char *)malloc(cap + 1u);
+						size_t used = 0u;
+						bool timed_out = false;
+						uint64_t deadline = now_epoch_ms() + 10000ULL;
+						if (raw) {
+							raw[0] = '\0';
+							for (;;) {
+								uint64_t cur = now_epoch_ms();
+								if (cur >= deadline) {
+									timed_out = true;
+									kill(-pid, SIGKILL);
+									break;
+								}
+								int wait_ms = (int)(deadline - cur);
+								if (wait_ms > 200) wait_ms = 200;
+								struct pollfd pf;
+								pf.fd = pfd[0];
+								pf.events = POLLIN;
+								pf.revents = 0;
+								int pr = poll(&pf, 1, wait_ms);
+								if (pr > 0) {
+									char chunk[4096];
+									ssize_t nr = read(pfd[0], chunk, sizeof(chunk));
+									if (nr > 0) {
+										size_t take = (size_t)nr;
+										if (used + take > cap) take = cap - used;
+										if (take > 0) {
+											memcpy(raw + used, chunk, take);
+											used += take;
+											raw[used] = '\0';
+										}
+									} else if (nr == 0) {
+										break;
+									} else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
+										break;
+									}
+								} else if (pr < 0 && errno != EINTR) {
+									break;
+								}
+							}
+						}
+						close(pfd[0]);
+						int wstatus = 0;
+						waitpid(pid, &wstatus, 0);
+						int exit_code = timed_out ? 124 : (WIFEXITED(wstatus) ? WEXITSTATUS(wstatus) : 1);
+						char next_cwd[512];
+						snprintf(next_cwd, sizeof(next_cwd), "%s", eff_cwd);
+						if (raw) {
+							char *m_pwd = strstr(raw, "\n__CSG_PWD__:");
+							if (m_pwd) {
+								char *pstart = m_pwd + strlen("\n__CSG_PWD__:");
+								char *pend = strchr(pstart, '\n');
+								if (pend) {
+									size_t plen = (size_t)(pend - pstart);
+									if (plen > 0 && plen < sizeof(next_cwd)) {
+										memcpy(next_cwd, pstart, plen);
+										next_cwd[plen] = '\0';
+									}
+									char *m_ec = strstr(pend, "\n__CSG_EC__:");
+									if (m_ec) {
+										exit_code = atoi(m_ec + strlen("\n__CSG_EC__:"));
+									}
+								}
+								*m_pwd = '\0';
+							}
+						}
+						size_t esc_cap = (raw ? used * 2u : 16u) + 2048u;
+						char *esc_out = (char *)malloc(esc_cap);
+						char esc_cwd[1024];
+						json_escape_into(next_cwd, esc_cwd, sizeof(esc_cwd));
+						if (esc_out) {
+							json_escape_into(raw ? raw : "", esc_out, esc_cap);
+							size_t resp_cap = strlen(esc_out) + strlen(esc_cwd) + 256u;
+							char *resp = (char *)malloc(resp_cap);
+							if (resp) {
+								snprintf(resp, resp_cap,
+								         "{\"ok\":true,\"exit_code\":%d,\"cwd\":\"%s\",\"output\":\"%s\",\"timed_out\":%s}",
+								         exit_code, esc_cwd, esc_out, timed_out ? "true" : "false");
+								send_json(cfd, 200, "OK", resp);
+								free(resp);
+							} else {
+								send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"oom\"}");
+							}
+							free(esc_out);
+						} else {
+							send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"oom\"}");
+						}
+						free(raw);
+					}
+				}
+			}
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/schedules") == 0) {
 			render_schedules_json(out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
