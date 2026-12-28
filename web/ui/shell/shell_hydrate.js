@@ -8662,6 +8662,7 @@ function setupShellDropdownsAndProjects() {
               liveFooter.outerHTML = html;
               syncSshFooterVisibility();
               if (typeof mountSshFooterRow === "function") mountSshFooterRow();
+              if (typeof window.csgMountProfileDropdown === "function") window.csgMountProfileDropdown();
               if (typeof setupVerbatimProfileDropdown === "function") setupVerbatimProfileDropdown();
             }
           })
