@@ -306,20 +306,19 @@ export function renderUsageMatrixFallbackHtml(data) {
   const parts = [];
   if (agyList.length > 0) {
     parts.push(
-      '<div class="agy-usage-section-head agy-usage-cols-4">' +
+      '<div class="agy-usage-section-head agy-usage-cols-3">' +
       '<span class="agy-usage-section-title">Antigravity</span>' +
       '<span class="agy-usage-col-label">G 5h</span><span class="agy-usage-col-label">G Wk</span>' +
-      '<span class="agy-usage-col-label">C 5h</span><span class="agy-usage-col-label">C Wk</span></div>'
+      '<span class="agy-usage-col-label">C 5h</span></div>'
     );
     for (const a of agyList) {
-      const label = escapeHtml(a.brand || a.email || "Gemini");
+      const label = escapeHtml(a.brand || "Gemini");
       parts.push(
-        '<div class="agy-usage-acct-row agy-usage-row agy-usage-cols-4">' +
+        '<div class="agy-usage-acct-row agy-usage-row agy-usage-cols-3">' +
         `<div class="agy-usage-acct-left"><span class="agy-usage-acct-name" title="${escapeHtml(a.email || label)}">${label}</span></div>` +
         renderUsageRingCellHtml(a.g_5h != null ? a.g_5h : a.g5h) +
         renderUsageRingCellHtml(a.g_wk != null ? a.g_wk : a.gWk) +
         renderUsageRingCellHtml(a.c_5h != null ? a.c_5h : a.c5h) +
-        renderUsageRingCellHtml(a.c_wk != null ? a.c_wk : a.cWk) +
         "</div>"
       );
     }
@@ -334,7 +333,7 @@ export function renderUsageMatrixFallbackHtml(data) {
       const tagHtml = p.tag ? `<span class="agy-usage-acct-tag">${escapeHtml(p.tag)}</span>` : "";
       parts.push(
         '<div class="agy-usage-acct-row agy-usage-row agy-usage-cols-2">' +
-        `<div class="agy-usage-acct-left"><span class="agy-usage-acct-name">${escapeHtml(p.label || p.brand || p.id || "Provider")}</span>${tagHtml}</div>` +
+        `<div class="agy-usage-acct-left"><span class="agy-usage-acct-name">${escapeHtml(p.brand || p.provider || p.label || p.id || "Provider")}</span>${tagHtml}</div>` +
         renderUsageRingCellHtml(p.five_hour != null ? p.five_hour : p.fiveHour) +
         renderUsageRingCellHtml(p.weekly) +
         "</div>"

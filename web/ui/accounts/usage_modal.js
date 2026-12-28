@@ -159,6 +159,7 @@
       ".agy-usage-ring svg{width:14px;height:14px;display:block;}" +
       ".agy-usage-pct{display:inline-block;min-width:30px;width:30px;text-align:right;flex-shrink:0;font-size:11px;line-height:1;}" +
       "[data-agy-usage-host='right-sidebar'] .agy-usage-cols-4{grid-template-columns:minmax(66px,1fr) repeat(4,minmax(48px,auto));}" +
+      "[data-agy-usage-host='right-sidebar'] .agy-usage-cols-3{grid-template-columns:minmax(96px,1fr) repeat(3,minmax(48px,auto));}" +
       "[data-agy-usage-host='right-sidebar'] .agy-usage-col-label{min-width:48px;}" +
       "[data-agy-usage-host='right-sidebar'] .agy-usage-cell{min-width:48px;gap:2px;}" +
       "[data-agy-usage-host='right-sidebar'] .agy-usage-pct{font-size:10px;min-width:34px;width:34px;}" +
