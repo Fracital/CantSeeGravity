@@ -6529,6 +6529,15 @@ function setupShellDropdownsAndProjects() {
           else break;
         }
       }
+      /* Wave 179: strip orphaned SSR turn wrappers sitting outside .csg-live-chat-thread */
+      if (!isSameSsrChat) {
+        for (const orphan of Array.from(chatSlotPre.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"]'))) {
+          if (!orphan.closest(".csg-live-chat-thread")) {
+            const wrap = orphan.closest("div.flex.flex-col.gap-0\\.5.w-full.scroll-mt-4") || orphan;
+            wrap.remove();
+          }
+        }
+      }
     }
     teardownActiveChat({ preserveDom: isSameSsrChat });
     if (prevActiveCid !== cid) {
