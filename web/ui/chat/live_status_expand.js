@@ -1023,36 +1023,47 @@ export async function openRunningItemsPopover(triggerEl, cid = getActiveConversa
   return popover;
 }
 
+let liveStatusObs = null;
+let isReconcilingLiveStatus = false;
+
 function reconcileLiveStatusDom() {
-  if (typeof document === "undefined") return;
-  const row = document.querySelector(LIVE_STATUS_SEL);
-  const orphanPanels = document.querySelectorAll(`[${LIVE_PANEL_ATTR}="1"]`);
-  if (!row) {
-    stopLiveElapsedTimer();
-    for (const p of orphanPanels) p.remove();
-    return;
-  }
-  const cid = getActiveConversationId();
-  const open = isExpanded(cid);
-  syncChevron(row, open);
-  const currentLbl = row.querySelector?.(".shimmer-text-content")?.textContent?.trim() || "";
-  if (currentLbl && /^(?:running command|running tool)$/i.test(currentLbl) && lastSnapshotCache) {
-    const activeStep = extractActiveStepInfo(lastSnapshotCache);
-    if (activeStep.label) {
-      const lblEl = row.querySelector(".shimmer-text-content");
-      if (lblEl) lblEl.textContent = activeStep.label;
-      syncLiveStatusElapsed(row, activeStep.label, activeStep.startedAtMs);
+  if (typeof document === "undefined" || isReconcilingLiveStatus) return;
+  isReconcilingLiveStatus = true;
+  try {
+    const row = document.querySelector(LIVE_STATUS_SEL);
+    const orphanPanels = document.querySelectorAll(`[${LIVE_PANEL_ATTR}="1"]`);
+    if (!row) {
+      stopLiveElapsedTimer();
+      for (const p of orphanPanels) p.remove();
+      return;
     }
-  } else if (currentLbl && !/^(?:working|\d+\s+subagents?\s+running)$/i.test(currentLbl)) {
-    syncLiveStatusElapsed(row, currentLbl, 0);
-  }
-  const panel = findOrCreatePanelForRow(row);
-  for (const p of orphanPanels) {
-    if (p !== panel) p.remove();
-  }
-  if (panel && open && panel.hidden) {
-    setCollapsibleOpen(panel, true);
-    refreshLiveStepsAsync(row, panel, cid);
+    const cid = getActiveConversationId();
+    const open = isExpanded(cid);
+    syncChevron(row, open);
+    const currentLbl = row.querySelector?.(".shimmer-text-content")?.textContent?.trim() || "";
+    if (currentLbl && /^(?:running command|running tool)$/i.test(currentLbl) && lastSnapshotCache) {
+      const activeStep = extractActiveStepInfo(lastSnapshotCache);
+      if (activeStep.label) {
+        const lblEl = row.querySelector(".shimmer-text-content");
+        if (lblEl && lblEl.textContent !== activeStep.label) lblEl.textContent = activeStep.label;
+        syncLiveStatusElapsed(row, activeStep.label, activeStep.startedAtMs);
+      }
+    } else if (currentLbl && !/^(?:working|\d+\s+subagents?\s+running)$/i.test(currentLbl)) {
+      syncLiveStatusElapsed(row, currentLbl, 0);
+    }
+    const panel = findOrCreatePanelForRow(row);
+    for (const p of orphanPanels) {
+      if (p !== panel) p.remove();
+    }
+    if (panel && open && panel.hidden) {
+      setCollapsibleOpen(panel, true);
+      refreshLiveStepsAsync(row, panel, cid);
+    }
+  } finally {
+    if (liveStatusObs && typeof liveStatusObs.takeRecords === "function") {
+      liveStatusObs.takeRecords();
+    }
+    isReconcilingLiveStatus = false;
   }
 }
 
@@ -1104,15 +1115,20 @@ export function installLiveStatusDelegation(rootEl = null) {
     const chatSlot = document.getElementById("csg-slot-chat") || document.body;
     if (chatSlot) {
       let pending = false;
-      const obs = new MutationObserver(() => {
-        if (pending) return;
+      liveStatusObs = new MutationObserver(() => {
+        if (pending || isReconcilingLiveStatus) return;
         pending = true;
-        Promise.resolve().then(() => {
+        const run = () => {
           pending = false;
           reconcileLiveStatusDom();
-        });
+        };
+        if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+          window.requestAnimationFrame(run);
+        } else {
+          setTimeout(run, 16);
+        }
       });
-      obs.observe(chatSlot, { childList: true, subtree: true });
+      liveStatusObs.observe(chatSlot, { childList: true, subtree: true });
     }
     if (typeof window !== "undefined") {
       window.addEventListener("csg:thread-snapshot", (ev) => {
