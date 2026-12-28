@@ -1978,8 +1978,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
       const act = ctrl.id === "layout_knowledge" ? "settings.general.layout.knowledge_work" : "settings.general.layout.software_engineering";
       const cardIcon = ctrl.id === "layout_knowledge" ? "layout_kw" : ctrl.id === "layout_swe" ? "layout_swe" : "";
       return `
-        <button type="button" id="${domId}" data-csg-action="${act}" role="radio" aria-checked="${checked}" aria-label="${escHtml(ctrl.label)}"
-          class="csg-radio-card flex flex-col p-3.5 rounded-xl border text-left select-none cursor-pointer transition-all duration-150 border-border bg-transparent hover:bg-secondary/60" data-radio-group="${escHtml(ctrl.groupKey)}" data-radio-value="${escHtml(ctrl.value)}" data-event-id="${ctrl.eventId}">
+        <button type="button" id="${domId}" data-csg-action="${act}" role="radio" ${checked ? 'data-checked=""' : 'data-unchecked=""'} aria-checked="${checked}" aria-label="${escHtml(ctrl.label)}"
+          class="csg-radio-card flex flex-col p-3.5 rounded-xl border text-left select-none cursor-pointer transition-all duration-150 ${checked ? "border-primary bg-primary/10 ring-1 ring-primary" : "border-border bg-transparent hover:bg-secondary/60"}" data-radio-group="${escHtml(ctrl.groupKey)}" data-radio-value="${escHtml(ctrl.value)}" data-event-id="${ctrl.eventId}">
           ${cardIcon ? `<div class="flex items-center text-foreground" style="height:18px;margin-bottom:2px;">${svgIcon(cardIcon, 18)}</div>` : ""}
           <span class="text-sm font-medium text-foreground">${escHtml(ctrl.label)}</span>
           <span class="text-xs leading-4 text-muted-foreground">${escHtml(ctrl.description)}</span>
