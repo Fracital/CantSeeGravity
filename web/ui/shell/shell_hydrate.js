@@ -9006,6 +9006,21 @@ function setupShellDropdownsAndProjects() {
               let ssrIdx = 0;
               for (const t of ssrTurns) appendStructuredTurn(frag, t, ssrIdx++, true);
               thread.replaceChildren(frag);
+              /* Wave 180: remove sibling SSR [data-testid="chat-thread-turns"] once live thread mounts */
+              for (const ssrWrap of Array.from(chatSlot.querySelectorAll('[data-testid="chat-thread-turns"]'))) {
+                if (!ssrWrap.closest(".csg-live-chat-thread")) ssrWrap.remove();
+              }
+              for (const orphan of Array.from(chatSlot.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"], [data-testid="turn-cards-container"]'))) {
+                if (!orphan.closest(".csg-live-chat-thread")) {
+                  const wrap =
+                    orphan.closest("div.relative.w-full.mx-auto.py-6") ||
+                    orphan.closest("div.flex.flex-col.gap-0\\.5.w-full.scroll-mt-4") ||
+                    orphan;
+                  wrap.remove();
+                }
+              }
+              chatSlot.removeAttribute("data-ssr-chat");
+              chatSlot.removeAttribute("data-ssr-conv-id");
               const ssrChatSt = String(ssrState.active_chat?.status || "").toLowerCase();
               const ssrChatRunning = Boolean(
                 ssrState.active_chat?.is_running === true ||
