@@ -109,3 +109,10 @@ Entries are append-only, plain ASCII, and short. Record one entry per distinct m
 - **Root cause**: `live.js:35362-35428` and `live.css:6039-6069` already render `#agy-sidebar-usage-section` as its own bordered card inside the right sidebar; walking up from `Overview` matched an outer full-width container and overwrote `usageSec.className`.
 - **Fix / rule**: Delete the `#agy-sidebar-usage-section` reparenting block and `display:none` override from `web/astro/ssr_server.mjs`, letting `live.js` and `live.css` own it natively.
 - **Prevention**: Never reparent or overwrite `className` on `live.js`-managed sections; always click interactive toggles open in headless Chrome and inspect the open-state screenshot before shipping.
+
+## 2026-12-28 - Invented #csg-downloads-menu instead of wiring real #csg-install-modal
+- **What went wrong**: `#tabstrip-downloads-btn` in `web/astro/ssr_server.mjs` opened an invented `#csg-downloads-menu` with a transcript `.md` export and blank GitHub `/releases` link instead of the existing `#csg-install-modal` (`window.csgOpenInstallModal`) with `curl -fsSL https://raw.githubusercontent.com/Fracital/CantSeeGravity/main/install.sh | sh` from `web/ui/shell/shell_hydrate.js:1680-1804`.
+- **Symptom**: Master clicked the top-right Download button and saw an invented transcript menu and blank GitHub releases link instead of the install modal with the `.sh` command.
+- **Root cause**: Skipped grepping `web/ui/shell/shell_hydrate.js` for the existing `openInstallModal` implementation before wiring `#tabstrip-downloads-btn`.
+- **Fix / rule**: Delete `#csg-downloads-menu`, `closeDownloadsMenu`, `exportActiveTranscript`, and `toggleDownloadsMenu` from `web/astro/ssr_server.mjs`, and port the verbatim `#csg-install-modal` (`window.csgOpenInstallModal`) directly on `#tabstrip-downloads-btn` click.
+- **Prevention**: Always grep `web/ui/` for existing modals and handlers before wiring any button in `web/astro/ssr_server.mjs`.

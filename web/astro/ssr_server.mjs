@@ -665,8 +665,8 @@ function renderSsrBrowserTabstripHtml(pinnedTabs, activeConvId) {
         .join("")
     : "";
   const downloadsBtnHtml =
-    '<button id="tabstrip-downloads-btn" type="button" data-testid="tabstrip-downloads-button" aria-label="Downloads" aria-haspopup="menu" aria-expanded="false" title="Downloads" style="margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:rgba(236,236,239,0.78);cursor:pointer;flex-shrink:0;">' +
-    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>' +
+    '<button id="tabstrip-downloads-btn" type="button" data-testid="tabstrip-downloads-button" aria-label="Install CantSeeGravity" aria-haspopup="dialog" aria-expanded="false" title="Install CantSeeGravity" style="margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:rgba(236,236,239,0.78);cursor:pointer;flex-shrink:0;">' +
+    '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor"><path d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"/></svg>' +
     "</button>";
   return `<div id="agy-browser-tabstrip" data-ssr-tabstrip="1" role="tablist" style="position:fixed;top:0;left:0;right:0;height:36px;display:flex;align-items:center;gap:4px;padding:0 8px;background:#09000c;border-bottom:1px solid #260019;z-index:9990;overflow-x:auto;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12px;color:#ececef;box-sizing:border-box;">${tabsHtml}${downloadsBtnHtml}</div>`;
 }
@@ -1412,12 +1412,12 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
             dlBtn.id = "tabstrip-downloads-btn";
             dlBtn.type = "button";
             dlBtn.setAttribute("data-testid", "tabstrip-downloads-button");
-            dlBtn.setAttribute("aria-label", "Downloads");
-            dlBtn.setAttribute("aria-haspopup", "menu");
+            dlBtn.setAttribute("aria-label", "Install CantSeeGravity");
+            dlBtn.setAttribute("aria-haspopup", "dialog");
             dlBtn.setAttribute("aria-expanded", "false");
-            dlBtn.title = "Downloads";
+            dlBtn.title = "Install CantSeeGravity";
             dlBtn.style.cssText = "margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:rgba(236,236,239,0.78);cursor:pointer;flex-shrink:0;";
-            dlBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>';
+            dlBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor"><path d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"/></svg>';
             tabstrip.appendChild(dlBtn);
           } else if (dlBtn.parentElement !== tabstrip || tabstrip.lastElementChild !== dlBtn) {
             const winControls = tabstrip.querySelector(".agy-tabstrip-wincontrols, [data-window-controls]");
@@ -1431,113 +1431,141 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
             dlBtn.__csgDlBound = true;
             dlBtn.onmouseenter = () => { dlBtn.style.background = "rgba(255,255,255,0.08)"; dlBtn.style.color = "#fff"; };
             dlBtn.onmouseleave = () => { dlBtn.style.background = "transparent"; dlBtn.style.color = "rgba(236,236,239,0.78)"; };
-            dlBtn.onclick = (e) => { e.stopPropagation(); toggleDownloadsMenu(dlBtn); };
+            dlBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openInstallModal(); };
           }
         }
         syncComposerHost(activeHost);
       } catch {}
     };
-    const closeDownloadsMenu = (ev) => {
-      const menu = document.getElementById("csg-downloads-menu");
-      const btn = document.getElementById("tabstrip-downloads-btn");
-      if (!menu) {
-        document.removeEventListener("pointerdown", closeDownloadsMenu);
-        return;
-      }
-      if (ev && (menu.contains(ev.target) || (btn && btn.contains(ev.target)))) return;
-      menu.remove();
-      document.removeEventListener("pointerdown", closeDownloadsMenu);
-      if (btn) btn.setAttribute("aria-expanded", "false");
-    };
-    const downloadCurrentTranscriptMd = () => {
-      const convMatch = location.pathname.match(/^\\/c\\/([^/?#]+)/);
-      const convId = convMatch ? decodeURIComponent(convMatch[1]) : (new URLSearchParams(location.search).get("c") || "conversation");
-      const title = (document.title || "Conversation").replace(/\\s*[-|]\\s*Antigravity.*$/i, "").trim() || "Conversation";
-      const lines = ["# " + title, "", "Conversation ID: " + convId, ""];
-      const turns = document.querySelectorAll('[data-testid="user-message"], [data-testid="agent-response"], article');
-      if (turns.length > 0) {
-        for (const el of turns) {
-          const tid = el.getAttribute("data-testid") || "";
-          const role = tid === "user-message" ? "User" : (tid === "agent-response" ? "Assistant" : "Message");
-          const text = String(el.innerText || el.textContent || "").trim();
-          if (!text) continue;
-          lines.push("## " + role, "", text, "");
-        }
-      } else {
-        const bodyTxt = String(document.body?.innerText || "").trim();
-        if (bodyTxt) lines.push(bodyTxt);
-      }
-      const blob = new Blob([lines.join("\\n")], { type: "text/markdown;charset=utf-8" });
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = blobUrl;
-      a.download = "transcript-" + convId.replace(/[^a-zA-Z0-9._-]/g, "_") + ".md";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
-    };
-    const toggleDownloadsMenu = (btn) => {
-      const existing = document.getElementById("csg-downloads-menu");
+    let deferredInstallPrompt = null;
+    if (!window.__csgBeforeInstallBound) {
+      window.__csgBeforeInstallBound = true;
+      window.addEventListener("beforeinstallprompt", (ev) => {
+        ev.preventDefault();
+        deferredInstallPrompt = ev;
+      });
+    }
+    const INSTALL_CMD = "curl -fsSL https://raw.githubusercontent.com/Fracital/CantSeeGravity/main/install.sh | sh";
+    const INSTALL_REPO = "https://github.com/Fracital/CantSeeGravity";
+    const INSTALL_MODAL_ID = "csg-install-modal";
+    const openInstallModal = () => {
+      const dlBtn = document.getElementById("tabstrip-downloads-btn");
+      const existing = document.getElementById(INSTALL_MODAL_ID);
       if (existing) {
         existing.remove();
-        document.removeEventListener("pointerdown", closeDownloadsMenu);
-        if (btn) btn.setAttribute("aria-expanded", "false");
+        if (dlBtn) dlBtn.setAttribute("aria-expanded", "false");
         return;
       }
-      if (!btn) return;
-      const rect = btn.getBoundingClientRect();
-      const menu = document.createElement("div");
-      menu.id = "csg-downloads-menu";
-      menu.setAttribute("role", "menu");
-      menu.setAttribute("data-testid", "tabstrip-downloads-menu");
-      const menuW = 248;
-      const left = Math.max(8, Math.min(window.innerWidth - menuW - 8, Math.round(rect.right - menuW)));
-      const top = Math.max(40, Math.round(rect.bottom + 6));
-      menu.style.cssText = "position:fixed;left:" + left + "px;top:" + top + "px;width:" + menuW + "px;background:rgba(15,0,17,0.97);border:1px solid #260019;border-radius:10px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,0.48);z-index:10040;color:#ececef;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12.5px;";
-      const hdr = document.createElement("div");
-      hdr.textContent = "Downloads";
-      hdr.style.cssText = "padding:4px 8px 6px;font-size:11px;font-weight:600;color:rgba(236,236,239,0.6);text-transform:uppercase;letter-spacing:0.04em;";
-      menu.appendChild(hdr);
-      const addItem = (testid, label, sub, onClick) => {
-        const row = document.createElement("button");
-        row.type = "button";
-        row.setAttribute("role", "menuitem");
-        row.setAttribute("data-testid", testid);
-        row.style.cssText = "width:100%;display:flex;flex-direction:column;gap:2px;padding:7px 8px;border:0;border-radius:6px;background:transparent;color:#ececef;cursor:pointer;text-align:left;font-size:12.5px;";
-        row.onmouseenter = () => { row.style.background = "rgba(255,255,255,0.08)"; };
-        row.onmouseleave = () => { row.style.background = "transparent"; };
-        const l = document.createElement("span");
-        l.textContent = label;
-        row.appendChild(l);
-        if (sub) {
-          const s = document.createElement("span");
-          s.textContent = sub;
-          s.style.cssText = "font-size:11px;color:rgba(236,236,239,0.52);";
-          row.appendChild(s);
-        }
-        row.onclick = (e) => {
-          e.stopPropagation();
-          closeDownloadsMenu();
-          onClick();
-        };
-        menu.appendChild(row);
+      const backdrop = document.createElement("div");
+      backdrop.id = INSTALL_MODAL_ID;
+      backdrop.setAttribute("role", "dialog");
+      backdrop.setAttribute("aria-modal", "true");
+      backdrop.setAttribute("aria-label", "Install CantSeeGravity");
+      backdrop.style.cssText =
+        "position:fixed;inset:0;z-index:2147482200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.55);padding:16px;";
+      const card = document.createElement("div");
+      card.className = "agy-overlay csg-modal rounded-2xl border border-border bg-card/95 backdrop-blur-xl shadow-2xl";
+      card.style.cssText =
+        "position:relative;width:min(540px,92vw);color:var(--foreground,#f3f4f6);padding:22px;display:flex;flex-direction:column;gap:16px;background:var(--popover,var(--card,#131317));backdrop-filter:none;-webkit-backdrop-filter:none;";
+      const COPY_ICON_SVG =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+        '<path d="M362.31-260Q332-260 311-281t-21-51.31V-787.69Q290-818 311-839t51.31-21H697.69Q728-860 749-839t21,51.31v455.38Q770-302 749-281t-51.31,21H362.31Zm0-60H697.69q4.62,0 8.46-3.85t3.85-8.46V-787.69q0-4.62-3.85-8.46T697.69-800H362.31q-4.62,0-8.46,3.85T350-787.69v455.38q0,4.62 3.85,8.46t8.46,3.85Zm-140,200Q192-120 171-141t-21-51.31V-677.69q0-12.77 8.62-21.38T180-707.69t21.38,8.62T210-677.69v485.38q0,4.62 3.85,8.46t8.46,3.85H587.69q12.77,0 21.38,8.62T617.69-150t-8.62,21.38T587.69-120H222.31Z"></path>' +
+        "</svg>";
+      const CHECK_ICON_SVG =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+        '<path d="M382-339.38L727.54-684.92q8.92-8.92 20.88-9.12t21.27,9.12T779-663.54t-9.31,21.38l-362.38,363Q396.46-268.31 382-268.31t-25.31-10.85l-167-167q-8.92-8.92-8.81-21.19t9.42-21.58t21.38-9.31t21.38,9.31L382-339.38Z"></path>' +
+        "</svg>";
+      const CLOSE_ICON_SVG =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+        '<path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path>' +
+        "</svg>";
+      card.innerHTML =
+        '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">' +
+        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+        '<h2 style="margin:0;font-size:16px;font-weight:600;line-height:22px;letter-spacing:-0.01em;">Install CantSeeGravity</h2>' +
+        '<span style="font-size:12.5px;line-height:18px;color:var(--muted-foreground,#87888f);">Run as a standalone Web App (PWA) or install the native CLI and desktop shell.</span>' +
+        "</div>" +
+        '<button type="button" data-install-close="1" aria-label="Close Install Modal" class="h-8 w-8 rounded-full border border-border bg-muted/60 hover:bg-secondary flex items-center justify-center shrink-0 cursor-pointer transition-colors" style="color:inherit;">' + CLOSE_ICON_SVG + "</button>" +
+        "</div>" +
+        '<section class="rounded-xl border border-border bg-muted/30" style="display:flex;flex-direction:column;gap:8px;padding:14px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
+        '<div style="display:flex;flex-direction:column;gap:2px;"><span style="font-size:13.5px;font-weight:500;line-height:19px;">1. Install as Web App (PWA)</span><span style="font-size:12px;line-height:17px;color:var(--muted-foreground,#87888f);">Instant offline-capable app window directly from your browser.</span></div>' +
+        '<button type="button" data-install-pwa="1" class="rounded-lg shrink-0 cursor-pointer transition-colors" style="height:32px;padding:0 14px;border:0;background:var(--primary,#e23a3a);color:#ffffff;font-size:13px;font-weight:500;">Install PWA</button>' +
+        "</div>" +
+        '<div data-install-pwa-hint="1" style="display:none;font-size:12px;line-height:17px;color:var(--muted-foreground,#87888f);padding-top:4px;">Use your browser address bar or menu -&gt; &quot;Install CantSeeGravity&quot; / &quot;Add to Home Screen&quot;.</div>' +
+        "</section>" +
+        '<section class="rounded-xl border border-border bg-muted/30" style="display:flex;flex-direction:column;gap:10px;padding:14px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
+        '<span style="font-size:13.5px;font-weight:500;line-height:19px;">2. Install Native CLI &amp; Desktop (.sh)</span>' +
+        '<a href="' + INSTALL_REPO + '" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:var(--link,#6a9fcb);text-decoration:none;">GitHub Repo</a>' +
+        "</div>" +
+        '<div class="relative rounded-lg border border-border" style="position:relative;padding:10px 12px;background:rgba(0,0,0,0.34);overflow:hidden;">' +
+        '<code style="display:block;white-space:pre-wrap;word-break:break-all;padding-right:40px;font-family:var(--font-mono,monospace);font-size:12px;line-height:1.5;color:var(--foreground,#fbf3e4);">' + INSTALL_CMD + "</code>" +
+        '<button type="button" data-install-copy="1" aria-label="Copy install command" title="Copy command" class="absolute top-2 right-2 h-7 w-7 rounded-md border border-border bg-muted/60 hover:bg-secondary flex items-center justify-center cursor-pointer transition-colors" style="color:inherit;">' + COPY_ICON_SVG + "</button>" +
+        "</div>" +
+        "</section>";
+      const closeModal = () => {
+        backdrop.remove();
+        document.removeEventListener("keydown", onEsc, true);
+        if (dlBtn) dlBtn.setAttribute("aria-expanded", "false");
       };
-      addItem("download-transcript-md", "Download transcript (.md)", "Export current chat as Markdown", downloadCurrentTranscriptMd);
-      addItem("download-desktop-releases", "CantSeeGravity desktop releases", "github.com/Fracital/CantSeeGravity/releases", () => {
-        window.open("https://github.com/Fracital/CantSeeGravity/releases", "_blank", "noopener,noreferrer");
+      const onEsc = (ev) => {
+        if (ev.key === "Escape") {
+          ev.preventDefault();
+          closeModal();
+        }
+      };
+      backdrop.addEventListener("click", (ev) => {
+        if (ev.target === backdrop) closeModal();
       });
-      document.body.appendChild(menu);
-      btn.setAttribute("aria-expanded", "true");
-      setTimeout(() => document.addEventListener("pointerdown", closeDownloadsMenu), 0);
+      card.querySelector('[data-install-close="1"]')?.addEventListener("click", closeModal);
+      card.querySelector('[data-install-pwa="1"]')?.addEventListener("click", () => {
+        if (deferredInstallPrompt && typeof deferredInstallPrompt.prompt === "function") {
+          deferredInstallPrompt.prompt();
+          deferredInstallPrompt = null;
+          return;
+        }
+        if (window.CSGPwa && typeof window.CSGPwa.promptInstall === "function") {
+          window.CSGPwa.promptInstall();
+        } else if (typeof window.csgTriggerPwaInstall === "function") {
+          window.csgTriggerPwaInstall();
+        }
+        const hint = card.querySelector('[data-install-pwa-hint="1"]');
+        if (hint) hint.style.display = "block";
+        window.dispatchEvent(new CustomEvent("csg:pwa-install-request"));
+      });
+      const copyBtn = card.querySelector('[data-install-copy="1"]');
+      copyBtn?.addEventListener("click", () => {
+        const done = () => {
+          copyBtn.innerHTML = CHECK_ICON_SVG;
+          copyBtn.setAttribute("aria-label", "Copied install command");
+          copyBtn.setAttribute("title", "Copied");
+          copyBtn.dataset.copied = "1";
+          window.setTimeout(() => {
+            copyBtn.innerHTML = COPY_ICON_SVG;
+            copyBtn.setAttribute("aria-label", "Copy install command");
+            copyBtn.setAttribute("title", "Copy command");
+            delete copyBtn.dataset.copied;
+          }, 1600);
+        };
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(INSTALL_CMD).then(done).catch(done);
+        } else {
+          done();
+        }
+      });
+      backdrop.appendChild(card);
+      document.body.appendChild(backdrop);
+      if (dlBtn) dlBtn.setAttribute("aria-expanded", "true");
+      document.addEventListener("keydown", onEsc, true);
     };
+    window.csgOpenInstallModal = openInstallModal;
     const closeContextMenu = () => {
       const m = document.getElementById("csg-context-menu");
       if (m) m.remove();
     };
     const openContextMenu = (x, y, items) => {
       closeContextMenu();
-      closeDownloadsMenu();
       if (!Array.isArray(items) || items.length === 0) return;
       const menu = document.createElement("div");
       menu.id = "csg-context-menu";
