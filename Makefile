@@ -202,7 +202,7 @@ wasm:
 	fi
 	node scripts/stage_ui_modules.mjs dist/web
 	mkdir -p dist/web/ui/components
-	for f in overview_aux_panel.mjs plugins_automations.mjs settings_dialog.mjs menus_dropdowns.mjs usage_dialogs.mjs; do \
+	for f in overview_aux_panel.mjs plugins_automations.mjs settings_dialog.mjs menus_dropdowns.mjs usage_dialogs.mjs sidebar_shell.mjs; do \
 		if [ -f "web/astro/src/components/$$f" ]; then cp "web/astro/src/components/$$f" "dist/web/ui/components/$$f"; fi; \
 	done
 	node scripts/sanitize_shipped_css.mjs dist/web

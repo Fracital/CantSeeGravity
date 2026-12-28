@@ -8627,10 +8627,49 @@ function setupShellDropdownsAndProjects() {
       sshFooterBtn.style.display = "none";
     }
   };
+  let sidebarFooterHydrating = false;
   const syncSignedInGreetingAndFooter = () => {
     bootstrapSsrSessionOnce();
     syncSshFooterVisibility();
     if (!window.__CSG_SSR_STATE__ || window.__CSG_SSR_STATE__.authenticated !== true) {
+      return;
+    }
+    const footerEl = document.getElementById("sidebar-footer");
+    if (
+      footerEl &&
+      (footerEl.getAttribute("data-authenticated") === "false" ||
+        footerEl.hidden ||
+        !document.getElementById("sidebar-account-footer-button"))
+    ) {
+      if (!sidebarFooterHydrating) {
+        sidebarFooterHydrating = true;
+        import("/ui/components/sidebar_shell.mjs")
+          .then((mod) => {
+            if (!mod || typeof mod.renderSshFooterHtml !== "function") return;
+            const liveFooter = document.getElementById("sidebar-footer");
+            if (!liveFooter) return;
+            const acct = (window.__CSG_SSR_STATE__ && window.__CSG_SSR_STATE__.account) || {};
+            const html = mod.renderSshFooterHtml({
+              authenticated: true,
+              sshHost: "devbox",
+              account: {
+                name: String(acct.name || acct.display_name || "Darcy Reed"),
+                tier: String(acct.tier || acct.plan || "Ultra"),
+                avatarUrl: String(acct.avatar_url || acct.avatar || "/assets/images/darcy-avatar.8e9769ba.png"),
+              },
+            });
+            if (html) {
+              liveFooter.outerHTML = html;
+              syncSshFooterVisibility();
+              if (typeof mountSshFooterRow === "function") mountSshFooterRow();
+              if (typeof setupVerbatimProfileDropdown === "function") setupVerbatimProfileDropdown();
+            }
+          })
+          .catch(() => {})
+          .finally(() => {
+            sidebarFooterHydrating = false;
+          });
+      }
       return;
     }
     const titleEl = document.getElementById("home-greeting-title") || document.querySelector("#home-greeting h1");
