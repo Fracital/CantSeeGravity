@@ -4458,7 +4458,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   /* Wave 32 + Wave 49b (#2625): single combined worked-for-collapsible row for real tool calls only (zero Thinking rows) */
   if (hasTools) {
     const tools = [...nonThinkingTools];
-    const isWorkedOnly = !trimmedText && !turn.error && !hasAttachments;
+    const isWorkedOnly = !trimmedText && !turn.error && !hasAttachments && !hasArtifacts;
     const label = formatWorkedForLabel({
       seconds: durSec > 0 ? durSec : null,
       toolCount: tools.length,
