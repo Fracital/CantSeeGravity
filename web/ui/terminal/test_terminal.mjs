@@ -607,6 +607,7 @@ const ssrMountEl = {
 let overviewRequestedUrl = "";
 const ssrHandle = ovMod.mountOverviewPanel(ssrMountEl, {
   conversationId: "ssr-cid-1",
+  usageOpen: true,
   pollMs: 60_000,
   fetchFn: async (url) => {
     const s = String(url);
@@ -640,7 +641,7 @@ assert.ok(pdSrc.includes('"/api/usage"'), "profile_dropdown.js must include same
 assert.ok(pdSrc.includes('csg:usage-render-request'), "profile_dropdown.js must handle csg:usage-render-request");
 assert.ok(pdSrc.includes('__CSG_USAGE_CACHE__') && pdSrc.includes('csg:usage-updated'), "profile_dropdown.js must publish shared usage cache + event");
 const ovW68Src = fs.readFileSync(path.join(__dirname, "overview_panel.js"), "utf8");
-assert.ok(ovW68Src.includes('"/api/usage",\n        `${base}/api/usage`,\n        "https://cantseegravity.env.int.eli.gift/api/usage"'), "overview_panel.js must try same-origin /api/usage first");
+assert.ok(ovW68Src.includes('"/api/usage",\n        ...(base ? [`${base}/api/usage`] : [])'), "overview_panel.js must try same-origin /api/usage first");
 assert.ok(ovW68Src.includes('(url, init) => fetch(url, init)'), "overview_panel.js must wrap global fetch to avoid detached Illegal invocation");
 assert.ok(ovW68Src.includes('window.addEventListener("csg:usage-updated", onUsageUpdated)'), "overview_panel.js must sync right-sidebar usage host on csg:usage-updated");
 
