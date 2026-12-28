@@ -1018,8 +1018,8 @@ export function renderCiFirehoseNotificationHtml(turn) {
   const seq = Number(turn.seq ?? stepIndex) || 0;
   const safeLabel = escapeHtml(label);
   const bodyHtml = raw
-    ? `<div class="text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1" data-step-rows="true">${escapeHtml(raw.slice(0, 1200))}</div>`
-    : `<div class="text-xs text-muted-foreground px-2 py-1">${safeLabel}</div>`;
+    ? `<div class="text-base text-foreground whitespace-pre-wrap px-2 py-1" data-step-rows="true">${escapeHtml(raw.slice(0, 1200))}</div>`
+    : `<div class="text-base text-foreground px-2 py-1">${safeLabel}</div>`;
 
   return (
     `<div class="relative" data-testid="ci-firehose-notification" data-notification-kind="${statusKind}" data-step-index="${stepIndex}" data-turn-seq="${seq}">` +

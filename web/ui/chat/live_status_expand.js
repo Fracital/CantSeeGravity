@@ -113,6 +113,39 @@ function resolveAllowedStepIconKey(rawIcon) {
   return /^(?:terminal|file|edit|search|board|tool)$/.test(rawIcon) ? rawIcon : "";
 }
 
+function buildFileExtIconEl(fileBase) {
+  const m = String(fileBase || "").match(/\.([a-z0-9]+)$/i);
+  const ext = m ? m[1].toLowerCase() : "";
+  const map = {
+    js: ["JS", "#e8b931"],
+    mjs: ["JS", "#e8b931"],
+    cjs: ["JS", "#e8b931"],
+    ts: ["TS", "#3178c6"],
+    tsx: ["TS", "#3178c6"],
+    c: ["C", "#659ad2"],
+    h: ["C", "#659ad2"],
+    css: ["#", "#38bdf8"],
+    json: ["{}", "#eab308"],
+    md: ["M", "#60a5fa"],
+    html: ["<>", "#f97316"],
+    sh: ["$", "#22c55e"],
+    py: ["PY", "#3b82f6"],
+    rs: ["RS", "#fb923c"]
+  };
+  const hit = map[ext];
+  const wrap = document.createElement("span");
+  if (hit) {
+    wrap.className = "inline-flex shrink-0 self-center items-center justify-center font-mono text-[10px] font-bold tracking-tight leading-none";
+    wrap.style.color = hit[1];
+    wrap.style.minWidth = "14px";
+    wrap.textContent = hit[0];
+    return wrap;
+  }
+  wrap.className = "flex shrink-0 self-center items-center";
+  wrap.innerHTML = ICON_DESCRIPTION_FILE_SVG;
+  return wrap;
+}
+
 function appendSafeStepRowContent(targetEl, pres, label) {
   /* Verbatim Qpd / eL / DLb / M0 (main.js L17315-17318, L7065-7070) */
   const rawPath = pres && pres.filePath ? String(pres.filePath).trim() : "";
@@ -140,11 +173,8 @@ function appendSafeStepRowContent(targetEl, pres, label) {
     pill.setAttribute("data-file-uri", safeHref);
     pill.setAttribute("data-quotable-inline", "true");
     pill.setAttribute("title", rawPath);
-    pill.className = "select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-0.5 rounded-md p-0.5 text-foreground cursor-pointer hover:bg-secondary data-[popup-open]:bg-secondary transition-[background-color,opacity] bg-transparent border-0 min-w-0";
-    const iconWrap = document.createElement("span");
-    iconWrap.className = "flex shrink-0 self-center items-center";
-    iconWrap.innerHTML = ICON_DESCRIPTION_FILE_SVG;
-    pill.appendChild(iconWrap);
+    pill.className = "select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-1.5 rounded-md p-0.5 text-foreground cursor-pointer hover:bg-secondary data-[popup-open]:bg-secondary transition-[background-color,opacity] bg-transparent border-0 min-w-0";
+    pill.appendChild(buildFileExtIconEl(fileBase));
     const bdi = document.createElement("bdi");
     bdi.className = "truncate";
     bdi.textContent = suffix ? `${fileBase} ${suffix}` : fileBase;
@@ -322,7 +352,8 @@ export function getLiveStepsFromSnapshot(snapshot) {
     const hasProse = String(cur.text || cur.content || "").trim().length > 0;
     if (
       curRole === "user" ||
-      (curRole === "assistant" && curKind !== "tool" && curKind !== "thinking" && curKind !== "thought" && hasProse)
+      ((curRole === "assistant" || curRole === "agent_message" || curRole === "status" || curRole === "system") &&
+        curKind !== "tool" && curKind !== "thinking" && curKind !== "thought" && hasProse)
     ) {
       startIdx = i + 1;
       break;

@@ -3849,13 +3849,53 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
       (hasDrawer ? " cursor-pointer hover:text-foreground" : "");
     const iconHtml = pres.icon ? `<span class="inline-flex shrink-0 items-center opacity-75">${pres.icon}</span>` : "";
     let labelHtml = `<span class="truncate min-w-0">${escapeHtml(pres.label)}</span>`;
-    if (pres.filePath && pres.fileBase && pres.label.endsWith(pres.fileBase)) {
-      const verb = pres.label.slice(0, pres.label.length - pres.fileBase.length).trim();
-      const fileHref = pres.filePath.startsWith("file://") ? pres.filePath : `file://${pres.filePath}`;
-      labelHtml =
-        `<span class="shrink-0">${escapeHtml(verb)}</span>` +
-        `<a href="${escapeHtml(fileHref)}" data-file-uri="${escapeHtml(fileHref)}" class="csg-file-link inline-pill inline-flex items-center gap-1 rounded px-1 text-link no-underline hover:bg-secondary truncate min-w-0" style="text-decoration:none;color:var(--agy-theme-link,#d8716c);" title="${escapeHtml(pres.filePath)}">` +
-        `<bdi class="context-scope-mention truncate">${escapeHtml(pres.fileBase)}</bdi></a>`;
+    if (pres.filePath && pres.fileBase) {
+      const baseIdx = pres.label.indexOf(pres.fileBase);
+      if (baseIdx >= 0) {
+        const rawVerb = pres.label.slice(0, baseIdx).trim();
+        const suffix = pres.label.slice(baseIdx + pres.fileBase.length).trim();
+        const extRaw = (pres.fileBase.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase() || "";
+        const extMetaMap = {
+          js: { glyph: "JS", color: "#e8b931" },
+          mjs: { glyph: "JS", color: "#e8b931" },
+          cjs: { glyph: "JS", color: "#e8b931" },
+          jsx: { glyph: "JS", color: "#e8b931" },
+          ts: { glyph: "TS", color: "#3178c6" },
+          tsx: { glyph: "TS", color: "#3178c6" },
+          c: { glyph: "C", color: "#659ad2" },
+          h: { glyph: "H", color: "#659ad2" },
+          cpp: { glyph: "C+", color: "#659ad2" },
+          cc: { glyph: "C+", color: "#659ad2" },
+          css: { glyph: "#", color: "#38bdf8" },
+          scss: { glyph: "#", color: "#38bdf8" },
+          json: { glyph: "{}", color: "#eab308" },
+          md: { glyph: "M", color: "#60a5fa" },
+          html: { glyph: "<>", color: "#f97316" },
+          astro: { glyph: "<>", color: "#f97316" },
+          sh: { glyph: "$", color: "#22c55e" },
+          py: { glyph: "PY", color: "#3b82f6" },
+          rs: { glyph: "RS", color: "#fb923c" },
+        };
+        const extBadgeText = fileExtBadge(pres.fileBase);
+        let verb = rawVerb;
+        if (extBadgeText && verb.toUpperCase().endsWith(" " + extBadgeText.toUpperCase())) {
+          verb = verb.slice(0, verb.length - extBadgeText.length).trim();
+        } else if (extBadgeText && verb.toUpperCase() === extBadgeText.toUpperCase()) {
+          verb = "";
+        }
+        const meta = extMetaMap[extRaw] || null;
+        const badgeHtml = meta
+          ? `<span class="inline-flex shrink-0 items-center justify-center font-mono font-bold select-none" style="font-size:9px;line-height:1;min-width:13px;color:${meta.color};" aria-hidden="true">${escapeHtml(meta.glyph)}</span>`
+          : "";
+        const fileHref = pres.filePath.startsWith("file://") ? pres.filePath : `file://${pres.filePath}`;
+        const suffixHtml = suffix ? `<span class="shrink-0 text-muted-foreground text-xs">${escapeHtml(suffix)}</span>` : "";
+        labelHtml =
+          (verb ? `<span class="shrink-0">${escapeHtml(verb)}</span>` : "") +
+          `<a href="${escapeHtml(fileHref)}" data-file-uri="${escapeHtml(fileHref)}" class="csg-file-link inline-pill inline-flex items-center gap-1 rounded px-1 text-link no-underline hover:bg-secondary truncate min-w-0" style="text-decoration:none;color:var(--agy-theme-link,#d8716c);" title="${escapeHtml(pres.filePath)}">` +
+          badgeHtml +
+          `<bdi class="context-scope-mention truncate">${escapeHtml(pres.fileBase)}</bdi></a>` +
+          suffixHtml;
+      }
     }
     head.innerHTML =
       `${iconHtml}${labelHtml}` +
@@ -4252,7 +4292,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       if (srRows) {
         srRows.innerHTML = "";
         const bodyEl = document.createElement("div");
-        bodyEl.className = "prose markdown text-xs text-muted-foreground px-2 py-1 m-0 leading-relaxed";
+        bodyEl.className = "prose markdown text-base text-foreground px-2 py-1 m-0 leading-relaxed";
         bodyEl.appendChild(renderMarkdownToNodes(bodyText));
         wireInteractivePills(bodyEl);
         srRows.appendChild(bodyEl);
@@ -4453,7 +4493,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       if (srRows) {
         srRows.innerHTML = "";
         const bodyEl = document.createElement("div");
-        bodyEl.className = "prose markdown text-xs text-muted-foreground px-2 py-1 m-0 leading-relaxed";
+        bodyEl.className = "prose markdown text-base text-foreground px-2 py-1 m-0 leading-relaxed";
         bodyEl.appendChild(renderMarkdownToNodes(statusBody));
         wireInteractivePills(bodyEl);
         srRows.appendChild(bodyEl);

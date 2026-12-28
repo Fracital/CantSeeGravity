@@ -2283,10 +2283,38 @@ function setupShellDropdownsAndProjects() {
 
         const populate = (convs) => {
           const norm = projName.toLowerCase();
-          const matched = (convs || []).filter((c) => {
-            const p = String(c.project || c.workspace || c.repo || "").toLowerCase();
+          const projMatches = (c) => {
+            const p = String(c?.project || c?.project_name || c?.workspace || c?.repo || c?.project_id || "").toLowerCase();
             return norm && p && (p === norm || p.endsWith("/" + norm));
-          });
+          };
+          const byId = new Map();
+          const merged = [];
+          const addConv = (c, forcePinned) => {
+            if (!c || typeof c !== "object") return;
+            const cid = String(c.id || c.conversation_id || c.cascade_id || "");
+            if (cid && byId.has(cid)) {
+              if (forcePinned || c.pinned) byId.get(cid).pinned = true;
+              return;
+            }
+            const entry = forcePinned ? { ...c, pinned: true } : { ...c };
+            if (cid) byId.set(cid, entry);
+            merged.push(entry);
+          };
+          for (const c of (convs || [])) addConv(c, false);
+          const ssrPinned = window.__CSG_SSR_STATE__ && Array.isArray(window.__CSG_SSR_STATE__.pinned)
+            ? window.__CSG_SSR_STATE__.pinned
+            : [];
+          for (const c of ssrPinned) addConv(c, true);
+          const tabStrip = document.getElementById("agy-browser-tabstrip");
+          if (tabStrip) {
+            for (const tab of tabStrip.querySelectorAll(".agy-tab")) {
+              const tid = String(tab.getAttribute("data-conversation-id") || tab.getAttribute("data-id") || "").trim();
+              const tproj = String(tab.getAttribute("data-project") || tab.getAttribute("data-workspace") || "").trim();
+              if (!tid || !tproj) continue;
+              addConv({ id: tid, project: tproj, pinned: true }, true);
+            }
+          }
+          const matched = merged.filter(projMatches);
           const pinnedCount = matched.filter((c) => Boolean(c.pinned)).length;
           const unpinned = matched.filter((c) => !c.pinned);
           box.innerHTML = "";
@@ -4646,6 +4674,8 @@ function setupShellDropdownsAndProjects() {
       btn.setAttribute("tabindex", "0");
       if (span) {
         span.className = DOT_ACTIVE_CLS;
+        span.style.width = "6px";
+        span.style.height = "6px";
         span.style.removeProperty("background-color");
       }
     } else {
@@ -4654,6 +4684,8 @@ function setupShellDropdownsAndProjects() {
       btn.setAttribute("tabindex", "-1");
       if (span) {
         span.className = DOT_INACTIVE_CLS;
+        span.style.width = "5px";
+        span.style.height = "5px";
         span.style.removeProperty("background-color");
       }
     }
@@ -5165,9 +5197,9 @@ function setupShellDropdownsAndProjects() {
         btn.className = "group/bar flex h-full w-7 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent outline-none no-focus-ring";
         const bar = document.createElement("span");
         bar.setAttribute("aria-hidden", "true");
-        bar.className = "block w-1 rounded-full bg-muted-foreground/35 transition-[background-color,scale] duration-200 group-hover/bar:scale-x-150 group-hover/bar:bg-foreground/70 group-focus-visible/bar:scale-x-150 group-focus-visible/bar:bg-foreground/70";
+        bar.className = "block w-[3px] rounded-full bg-muted-foreground/30 transition-[background-color,scale] duration-200 group-hover/bar:scale-x-150 group-hover/bar:bg-foreground/70 group-focus-visible/bar:scale-x-150 group-focus-visible/bar:bg-foreground/70";
         bar.style.transitionTimingFunction = "var(--ease-expo-out)";
-        bar.style.height = "12px";
+        bar.style.height = "10px";
         btn.appendChild(bar);
         btn.addEventListener("mouseenter", () => showChapterCard(btn, chap));
         btn.addEventListener("focus", () => showChapterCard(btn, chap));
@@ -5192,8 +5224,8 @@ function setupShellDropdownsAndProjects() {
         btn.className = "group/dot flex h-full w-7 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent outline-none no-focus-ring";
         const span = document.createElement("span");
         span.setAttribute("aria-hidden", "true");
-        span.style.width = "6px";
-        span.style.height = "6px";
+        span.style.width = i === activeIdx ? "6px" : "5px";
+        span.style.height = i === activeIdx ? "6px" : "5px";
         span.style.borderRadius = "9999px";
         span.style.transitionTimingFunction = "var(--ease-expo-out)";
         btn.appendChild(span);
@@ -5274,11 +5306,21 @@ function setupShellDropdownsAndProjects() {
   };
 
   const notifyStreamAutoscroll = () => {
+    const chatSlot = document.getElementById("csg-slot-chat");
+    if (chatSlot) {
+      const dist = chatSlot.scrollHeight - chatSlot.scrollTop - chatSlot.clientHeight;
+      if (chatSlot.dataset.csgStickyBottom === "1" || dist <= 160) {
+        chatSlot.scrollTop = chatSlot.scrollHeight;
+        lastChatSlotScrollTop = chatSlot.scrollTop;
+        lastChatSlotScrollH = chatSlot.scrollHeight;
+        activeSyncAtBottomFn?.();
+        return;
+      }
+    }
     if (activeScrollCtrl && typeof activeScrollCtrl.notifyContentAppended === "function") {
       activeScrollCtrl.notifyContentAppended();
       return;
     }
-    const chatSlot = document.getElementById("csg-slot-chat");
     if (!chatSlot) return;
     const dist = chatSlot.scrollHeight - chatSlot.scrollTop - chatSlot.clientHeight;
     if (dist <= 60) chatSlot.scrollTop = chatSlot.scrollHeight;
@@ -6246,6 +6288,7 @@ function setupShellDropdownsAndProjects() {
         const st = chatSlot.scrollTop || 0;
         const dist = Math.max(0, sh - ch - st);
         const atBottom = sh <= ch + 48 || dist <= 48;
+        if (atBottom) chatSlot.dataset.csgStickyBottom = "1";
         const geomMatch = lastChatSlotClientH > 0 && ch === lastChatSlotClientH && cw === lastChatSlotClientW && sh === lastChatSlotScrollH;
         if (!stickyRepinActive && !atBottom && (geomMatch || chatSlot.dataset.csgStickyBottom === "0")) {
           chatSlot.dataset.csgStickyBottom = "0";
