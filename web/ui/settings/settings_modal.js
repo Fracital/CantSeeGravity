@@ -4944,7 +4944,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
           if (typeof opts.onAutoDetectModels === "function") {
             opts.onAutoDetectModels({ ...state });
           } else if (typeof fetch === "function" && !opts.disableFetch) {
-            fetch("/api/models", { credentials: "same-origin" })
+            const modelsUrl =
+              typeof window !== "undefined" &&
+              window.location &&
+              /(?:^|\.)cantseegravity\.int\.eli\.gift$/i.test(String(window.location.hostname || ""))
+                ? "https://cantseegravity.env.int.eli.gift/api/models"
+                : "/api/models";
+            fetch(modelsUrl, { credentials: "include" })
               .then((r) => (r.ok ? r.json() : null))
               .then((data) => {
                 const list = Array.isArray(data) ? data : (data && Array.isArray(data.models) ? data.models : []);

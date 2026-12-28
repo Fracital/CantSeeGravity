@@ -23,7 +23,13 @@ const REMOTE_HUB_ICONS = Object.freeze({
 
 export function createRemoteHubController(options = {}) {
   const apiBase = options.apiBase || "";
-  const remoteEnvBase = options.remoteEnvBase || "";
+  const defaultEnvBase =
+    typeof window !== "undefined" &&
+    window.location &&
+    /(?:^|\.)cantseegravity\.int\.eli\.gift$/i.test(String(window.location.hostname || ""))
+      ? "https://cantseegravity.env.int.eli.gift"
+      : "";
+  const remoteEnvBase = options.remoteEnvBase || defaultEnvBase;
   const state = {
     activeHost: "This Computer",
     remoteAuthority: "",

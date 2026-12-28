@@ -3295,7 +3295,7 @@ function setupShellDropdownsAndProjects() {
     if (!remoteHubCtrl) {
       const mod = await import("/ui/remote/remote_surface.js").catch(() => null);
       if (mod && typeof mod.createRemoteHubController === "function") {
-        remoteHubCtrl = mod.createRemoteHubController();
+        remoteHubCtrl = mod.createRemoteHubController({ remoteEnvBase: ENV_API_BASE });
       }
     }
     if (remoteHubCtrl) remoteHubCtrl.openPanel();
@@ -7617,7 +7617,7 @@ function setupShellDropdownsAndProjects() {
   };
 
   const fetchLiveSshHostsAndEnvs = () => {
-    fetch("/api/ssh/hosts", { credentials: "include" })
+    fetch(`${ENV_API_BASE}/api/ssh/hosts`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data && Array.isArray(data.hosts) && data.hosts.length) {
@@ -7630,7 +7630,7 @@ function setupShellDropdownsAndProjects() {
         }
       })
       .catch(() => null);
-    fetch("/api/envs", { credentials: "include" })
+    fetch(`${ENV_API_BASE}/api/envs`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data && Array.isArray(data.envs)) remoteState.cloudEnvs = data.envs;
@@ -7707,7 +7707,7 @@ function setupShellDropdownsAndProjects() {
     }
     dlg.querySelector('[data-create-env="1"]')?.addEventListener("click", () => {
       const envName = "env-" + Date.now().toString(36);
-      fetch("/api/envs", {
+      fetch(`${ENV_API_BASE}/api/envs`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -8125,7 +8125,7 @@ function setupShellDropdownsAndProjects() {
     ensurePluginsCatalog().then((cat) => {
       if (cat && document.body.dataset.csgDestination === "Plugins") renderPluginsView();
     });
-    fetch("/api/skills", { credentials: "include" })
+    fetch(`${ENV_API_BASE}/api/skills`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data && Array.isArray(data.skills)) {
