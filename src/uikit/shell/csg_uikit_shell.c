@@ -817,11 +817,6 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		171u, CSG_SHELL_NODE_HOME_SURFACE, "div", "csg-inline-subagents-status",
-		"", "",
-		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
-	},
-	{
 		172u, 169u, "section", "featured-carousel",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0

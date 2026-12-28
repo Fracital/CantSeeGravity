@@ -1,0 +1,557 @@
+/*
+ * Opt-in upstream Antigravity main.js conversation host.
+ *
+ * Mounts the real upstream bundle (main.js + compiled_tailwind.css + live.css
+ * + jetbox.css) inside an isolated same-origin iframe container wired to the
+ * local ConnectRPC shim (/api/connectrpc -> csg_orch_daemon.c).
+ *
+ * Unmounting or switching conversations aborts all pending ConnectRPC fetches,
+ * clears tracked timers, observers, and listeners, navigates the frame to
+ * about:blank to release the JS realm, and removes the iframe node.
+ */
+
+const DEFAULT_CONFIG = Object.freeze({
+  rpcBase: "/api/connectrpc",
+  bundleUrl: "/parity/reverse/bundles/main.js",
+  prismUrl: "/parity/reverse/bundles/prism_bundle.js",
+  stylesheets: Object.freeze([
+    "/assets/css/jetbox.css",
+    "/assets/css/compiled_tailwind.css",
+    "/assets/css/live.css",
+  ]),
+  productName: "antigravity",
+  appVersion: "2.43.1",
+  releaseChannel: "stable",
+  devMode: false,
+  csrfToken: "",
+});
+
+const CONNECTRPC_PREFIXES = Object.freeze([
+  "/exa.language_server_pb.LanguageServerService/",
+  "/exa.seat_management_pb.SeatManagementService/",
+]);
+
+function normalizeRpcBase(rawBase) {
+  const s = String(rawBase || DEFAULT_CONFIG.rpcBase).trim();
+  if (!s || s === "/") return "";
+  return s.endsWith("/") ? s.slice(0, -1) : s;
+}
+
+function resolveHostTheme(requested) {
+  if (requested === "dark" || requested === "light") return requested;
+  if (
+    typeof window !== "undefined" &&
+    window.matchMedia &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches
+  ) {
+    return "dark";
+  }
+  return "light";
+}
+
+function isConnectRpcPath(pathname) {
+  for (let i = 0; i < CONNECTRPC_PREFIXES.length; i++) {
+    if (pathname.startsWith(CONNECTRPC_PREFIXES[i])) return true;
+  }
+  return false;
+}
+
+function rewriteConnectRpcUrl(rawUrl, rpcBase, origin) {
+  try {
+    const u = new URL(String(rawUrl), origin);
+    if (u.origin !== origin) return null;
+    if (rpcBase && u.pathname.startsWith(`${rpcBase}/`)) {
+      return u.toString();
+    }
+    if (!isConnectRpcPath(u.pathname)) return null;
+    if (!rpcBase) return u.toString();
+    u.pathname = `${rpcBase}${u.pathname}`;
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+function linkSignals(parentSignal, childSignal) {
+  if (!childSignal) return parentSignal;
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.any === "function") {
+    return AbortSignal.any([parentSignal, childSignal]);
+  }
+  const merged = new AbortController();
+  const onAbort = () => {
+    try {
+      merged.abort();
+    } catch {
+      // Ignore already-aborted controller.
+    }
+  };
+  if (parentSignal.aborted || childSignal.aborted) {
+    onAbort();
+    return merged.signal;
+  }
+  parentSignal.addEventListener("abort", onAbort, { once: true });
+  childSignal.addEventListener("abort", onAbort, { once: true });
+  return merged.signal;
+}
+
+function installFrameLifecycleAndRpcShim(frameWin, options) {
+  const abortController = new AbortController();
+  const timeouts = new Set();
+  const intervals = new Set();
+  const rafIds = new Set();
+  const listeners = [];
+  const observers = new Set();
+  const sockets = new Set();
+  const eventSources = new Set();
+  const rpcBase = normalizeRpcBase(options.rpcBase);
+  const origin = frameWin.location.origin || window.location.origin;
+  const csrfToken = String(options.csrfToken || "");
+  const conversationId = String(options.conversationId || "");
+
+  const origSetTimeout = frameWin.setTimeout.bind(frameWin);
+  const origClearTimeout = frameWin.clearTimeout.bind(frameWin);
+  const origSetInterval = frameWin.setInterval.bind(frameWin);
+  const origClearInterval = frameWin.clearInterval.bind(frameWin);
+  const origRaf = frameWin.requestAnimationFrame
+    ? frameWin.requestAnimationFrame.bind(frameWin)
+    : null;
+  const origCancelRaf = frameWin.cancelAnimationFrame
+    ? frameWin.cancelAnimationFrame.bind(frameWin)
+    : null;
+  const origFetch = frameWin.fetch.bind(frameWin);
+
+  frameWin.setTimeout = function wrappedSetTimeout(fn, delay, ...args) {
+    if (abortController.signal.aborted) return 0;
+    let id = 0;
+    id = origSetTimeout(() => {
+      timeouts.delete(id);
+      if (abortController.signal.aborted) return;
+      if (typeof fn === "function") fn(...args);
+    }, delay);
+    timeouts.add(id);
+    return id;
+  };
+
+  frameWin.clearTimeout = function wrappedClearTimeout(id) {
+    timeouts.delete(id);
+    return origClearTimeout(id);
+  };
+
+  frameWin.setInterval = function wrappedSetInterval(fn, delay, ...args) {
+    if (abortController.signal.aborted) return 0;
+    const id = origSetInterval(() => {
+      if (abortController.signal.aborted) return;
+      if (typeof fn === "function") fn(...args);
+    }, delay);
+    intervals.add(id);
+    return id;
+  };
+
+  frameWin.clearInterval = function wrappedClearInterval(id) {
+    intervals.delete(id);
+    return origClearInterval(id);
+  };
+
+  if (origRaf && origCancelRaf) {
+    frameWin.requestAnimationFrame = function wrappedRaf(cb) {
+      if (abortController.signal.aborted) return 0;
+      let id = 0;
+      id = origRaf((ts) => {
+        rafIds.delete(id);
+        if (abortController.signal.aborted) return;
+        cb(ts);
+      });
+      rafIds.add(id);
+      return id;
+    };
+    frameWin.cancelAnimationFrame = function wrappedCancelRaf(id) {
+      rafIds.delete(id);
+      return origCancelRaf(id);
+    };
+  }
+
+  function wrapEventTarget(target) {
+    if (!target || typeof target.addEventListener !== "function") return;
+    const origAdd = target.addEventListener.bind(target);
+    const origRemove = target.removeEventListener.bind(target);
+    target.addEventListener = function wrappedAdd(type, listener, opts) {
+      if (abortController.signal.aborted) return;
+      listeners.push({ target, origRemove, type, listener, opts });
+      return origAdd(type, listener, opts);
+    };
+  }
+
+  wrapEventTarget(frameWin);
+  wrapEventTarget(frameWin.document);
+
+  for (const obsName of ["MutationObserver", "ResizeObserver", "IntersectionObserver"]) {
+    const OrigObs = frameWin[obsName];
+    if (typeof OrigObs !== "function") continue;
+    frameWin[obsName] = function WrappedObserver(...args) {
+      const inst = new OrigObs(...args);
+      observers.add(inst);
+      return inst;
+    };
+    frameWin[obsName].prototype = OrigObs.prototype;
+  }
+
+  if (typeof frameWin.EventSource === "function") {
+    const OrigEventSource = frameWin.EventSource;
+    frameWin.EventSource = function WrappedEventSource(url, init) {
+      const rewritten = rewriteConnectRpcUrl(url, rpcBase, origin) || url;
+      const es = new OrigEventSource(rewritten, init);
+      eventSources.add(es);
+      return es;
+    };
+    frameWin.EventSource.prototype = OrigEventSource.prototype;
+  }
+
+  if (typeof frameWin.WebSocket === "function") {
+    const OrigWebSocket = frameWin.WebSocket;
+    frameWin.WebSocket = function WrappedWebSocket(url, protocols) {
+      const ws = protocols !== undefined
+        ? new OrigWebSocket(url, protocols)
+        : new OrigWebSocket(url);
+      sockets.add(ws);
+      return ws;
+    };
+    frameWin.WebSocket.prototype = OrigWebSocket.prototype;
+  }
+
+  frameWin.fetch = function wrappedFetch(input, init) {
+    const rawUrl = typeof input === "string"
+      ? input
+      : (input && typeof input.url === "string" ? input.url : "");
+    const rewritten = rewriteConnectRpcUrl(rawUrl, rpcBase, origin);
+    const nextInit = init ? { ...init } : {};
+    nextInit.signal = linkSignals(abortController.signal, nextInit.signal);
+
+    if (rewritten) {
+      const headers = new frameWin.Headers(
+        nextInit.headers || (input instanceof frameWin.Request ? input.headers : undefined)
+      );
+      if (csrfToken && !headers.has("x-codeium-csrf-token")) {
+        headers.set("x-codeium-csrf-token", csrfToken);
+      }
+      if (conversationId && !headers.has("x-csg-conversation-id")) {
+        headers.set("x-csg-conversation-id", conversationId);
+      }
+      nextInit.headers = headers;
+      if (input instanceof frameWin.Request) {
+        const cloned = new frameWin.Request(rewritten, input);
+        return origFetch(cloned, nextInit);
+      }
+      return origFetch(rewritten, nextInit);
+    }
+
+    return origFetch(input, nextInit);
+  };
+
+  /* Expose the exact upstream boot globals before main.js evaluates. */
+  frameWin.__APP_CONFIG__ = {
+    productName: options.productName,
+    csrfToken,
+    appVersion: options.appVersion,
+    releaseChannel: options.releaseChannel,
+    devMode: Boolean(options.devMode),
+    conversationId,
+    connectRpcBase: rpcBase || "/",
+  };
+
+  frameWin.process = frameWin.process || {};
+  frameWin.process.env = frameWin.process.env || {};
+  if (!frameWin.process.env.NODE_ENV) {
+    frameWin.process.env.NODE_ENV = options.devMode ? "development" : "production";
+  }
+  if (!frameWin.process.platform) {
+    const ua = (frameWin.navigator && frameWin.navigator.userAgent) || "";
+    frameWin.process.platform =
+      ua.indexOf("Windows") >= 0
+        ? "win32"
+        : ua.indexOf("Macintosh") >= 0 || ua.indexOf("Mac OS") >= 0
+          ? "darwin"
+          : "linux";
+  }
+
+  if (frameWin.customElements && typeof frameWin.customElements.define === "function") {
+    const origDefine = frameWin.customElements.define.bind(frameWin.customElements);
+    frameWin.customElements.define = function safeDefine(name, ctor, opts) {
+      if (!frameWin.customElements.get(name)) {
+        origDefine(name, ctor, opts);
+      }
+    };
+  }
+
+  function teardown() {
+    try {
+      abortController.abort();
+    } catch {
+      // Ignore abort errors during teardown.
+    }
+
+    for (const id of timeouts) {
+      try {
+        origClearTimeout(id);
+      } catch {
+        // Ignore cross-realm teardown error.
+      }
+    }
+    timeouts.clear();
+
+    for (const id of intervals) {
+      try {
+        origClearInterval(id);
+      } catch {
+        // Ignore cross-realm teardown error.
+      }
+    }
+    intervals.clear();
+
+    if (origCancelRaf) {
+      for (const id of rafIds) {
+        try {
+          origCancelRaf(id);
+        } catch {
+          // Ignore cross-realm teardown error.
+        }
+      }
+    }
+    rafIds.clear();
+
+    for (const obs of observers) {
+      try {
+        if (typeof obs.disconnect === "function") obs.disconnect();
+      } catch {
+        // Ignore observer disconnect failure.
+      }
+    }
+    observers.clear();
+
+    for (const es of eventSources) {
+      try {
+        es.close();
+      } catch {
+        // Ignore EventSource close failure.
+      }
+    }
+    eventSources.clear();
+
+    for (const ws of sockets) {
+      try {
+        ws.close();
+      } catch {
+        // Ignore WebSocket close failure.
+      }
+    }
+    sockets.clear();
+
+    for (let i = listeners.length - 1; i >= 0; i--) {
+      const entry = listeners[i];
+      try {
+        entry.origRemove(entry.type, entry.listener, entry.opts);
+      } catch {
+        // Ignore detached target listener removal failure.
+      }
+    }
+    listeners.length = 0;
+
+    try {
+      const rootEl = frameWin.document && frameWin.document.getElementById("root");
+      if (rootEl) rootEl.textContent = "";
+    } catch {
+      // Ignore if frame document is already unloaded.
+    }
+  }
+
+  return {
+    teardown,
+    getStats() {
+      return {
+        aborted: abortController.signal.aborted,
+        timeouts: timeouts.size,
+        intervals: intervals.size,
+        rafIds: rafIds.size,
+        listeners: listeners.length,
+        observers: observers.size,
+        eventSources: eventSources.size,
+        sockets: sockets.size,
+      };
+    },
+  };
+}
+
+function populateFrameDocument(frameDoc, options) {
+  const theme = resolveHostTheme(options.hostTheme);
+  frameDoc.open();
+  frameDoc.write("<!doctype html><html lang=\"en\"><head><meta charset=\"UTF-8\" /></head><body><div id=\"root\"></div></body></html>");
+  frameDoc.close();
+
+  frameDoc.documentElement.style.colorScheme = theme;
+  if (theme === "dark") {
+    frameDoc.documentElement.classList.add("dark");
+  }
+
+  const styleEl = frameDoc.createElement("style");
+  styleEl.textContent =
+    "html,body,#root{height:100%;margin:0;overflow:hidden;background-color:transparent;overscroll-behavior:none;}";
+  frameDoc.head.appendChild(styleEl);
+
+  const sheets = Array.isArray(options.stylesheets)
+    ? options.stylesheets
+    : DEFAULT_CONFIG.stylesheets;
+  for (let i = 0; i < sheets.length; i++) {
+    const link = frameDoc.createElement("link");
+    link.rel = "stylesheet";
+    link.href = sheets[i];
+    frameDoc.head.appendChild(link);
+  }
+}
+
+function appendUpstreamScripts(frameDoc, options) {
+  if (options.prismUrl) {
+    const prism = frameDoc.createElement("script");
+    prism.defer = true;
+    prism.src = options.prismUrl;
+    frameDoc.body.appendChild(prism);
+  }
+
+  const main = frameDoc.createElement("script");
+  main.src = options.bundleUrl;
+  frameDoc.body.appendChild(main);
+}
+
+export function createUpstreamChatHost(containerEl, baseOptions = {}) {
+  if (!containerEl) {
+    throw new Error("createUpstreamChatHost requires a container element");
+  }
+
+  let activeSession = null;
+
+  function unmount() {
+    if (!activeSession) return false;
+    const sess = activeSession;
+    activeSession = null;
+
+    try {
+      sess.shim.teardown();
+    } catch {
+      // Continue frame release even if teardown threw.
+    }
+
+    try {
+      sess.iframe.src = "about:blank";
+    } catch {
+      // Ignore navigation error on detached frame.
+    }
+
+    if (sess.iframe.parentNode) {
+      sess.iframe.parentNode.removeChild(sess.iframe);
+    }
+    return true;
+  }
+
+  function mount(conversationId, overrideOptions = {}) {
+    unmount();
+
+    const opts = {
+      ...DEFAULT_CONFIG,
+      ...baseOptions,
+      ...overrideOptions,
+      conversationId: String(conversationId || ""),
+    };
+
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("title", "Antigravity");
+    iframe.setAttribute("data-csg-upstream-conversation", opts.conversationId);
+    iframe.setAttribute("referrerpolicy", "no-referrer");
+    containerEl.appendChild(iframe);
+
+    const frameWin = iframe.contentWindow;
+    const frameDoc = iframe.contentDocument;
+    if (!frameWin || !frameDoc) {
+      containerEl.removeChild(iframe);
+      throw new Error("Failed to initialize isolated conversation iframe realm");
+    }
+
+    populateFrameDocument(frameDoc, opts);
+    const shim = installFrameLifecycleAndRpcShim(frameWin, opts);
+
+    if (opts.conversationId) {
+      try {
+        const targetPath = `/c/${encodeURIComponent(opts.conversationId)}?hostTheme=${encodeURIComponent(resolveHostTheme(opts.hostTheme))}`;
+        frameWin.history.replaceState(null, "", targetPath);
+      } catch {
+        // Ignore history restriction on opaque origins.
+      }
+    }
+
+    appendUpstreamScripts(frameDoc, opts);
+
+    activeSession = {
+      conversationId: opts.conversationId,
+      iframe,
+      shim,
+      mountedAtMs: Date.now(),
+      options: opts,
+    };
+
+    return getState();
+  }
+
+  function switchConversation(nextConversationId, overrideOptions = {}) {
+    return mount(nextConversationId, overrideOptions);
+  }
+
+  function getState() {
+    if (!activeSession) {
+      return {
+        mounted: false,
+        conversationId: "",
+        mountedAtMs: 0,
+        resources: null,
+      };
+    }
+    return {
+      mounted: true,
+      conversationId: activeSession.conversationId,
+      mountedAtMs: activeSession.mountedAtMs,
+      resources: activeSession.shim.getStats(),
+    };
+  }
+
+  return Object.freeze({
+    mount,
+    switchConversation,
+    unmount,
+    getState,
+  });
+}
+
+function bootFromLocation() {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  const hostRoot = document.getElementById("csg-upstream-host-root");
+  if (!hostRoot) return;
+
+  const params = new URLSearchParams(window.location.search);
+  const initialOptions = {
+    rpcBase: params.get("rpcBase") || DEFAULT_CONFIG.rpcBase,
+    bundleUrl: params.get("bundleUrl") || DEFAULT_CONFIG.bundleUrl,
+    prismUrl: params.get("prismUrl") || DEFAULT_CONFIG.prismUrl,
+    hostTheme: params.get("hostTheme") || undefined,
+    csrfToken: params.get("csrfToken") || "",
+  };
+
+  const host = createUpstreamChatHost(hostRoot, initialOptions);
+  window.CSGUpstreamChatHost = host;
+
+  window.addEventListener("pagehide", () => {
+    host.unmount();
+  });
+
+  const initialConv = params.get("c") || params.get("conversation") || "";
+  if (params.get("automount") !== "0") {
+    host.mount(initialConv);
+  }
+}
+
+bootFromLocation();

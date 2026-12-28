@@ -1313,6 +1313,11 @@ function formatSsrWorkedLabel(groupTurns, nextTurn = null) {
     totalSec = Math.round(sumStepSec);
   }
   const sec = Math.max(1, totalSec > 0 ? totalSec : totalTools);
+  if (sec >= 3600) {
+    const hrs = Math.floor(sec / 3600);
+    const mins = Math.floor((sec % 3600) / 60);
+    return mins > 0 ? `Worked for ${hrs}h ${mins}m` : `Worked for ${hrs}h`;
+  }
   if (sec < 60) return `Worked for ${sec}s`;
   const mins = Math.floor(sec / 60);
   const rem = sec % 60;

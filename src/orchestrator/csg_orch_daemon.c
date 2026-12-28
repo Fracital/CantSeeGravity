@@ -850,6 +850,7 @@ static void inspect_transcript_live(
 	bool found_focus = false;
 	bool found_user_turn = false;
 	bool saw_tool_call = false;
+	bool saw_compacting = false;
 	int64_t newest_step_ms = 0;
 	int64_t last_step_ms = 0;
 	int64_t compact_step_ms = 0;
@@ -913,10 +914,13 @@ static void inspect_transcript_live(
 				derive_step_focus_from_line(line_buf, derived_focus, sizeof(derived_focus));
 			}
 
-			if (!found_focus && !found_user_turn &&
+			if (!saw_compacting && !found_user_turn &&
 			    (strstr(ttype, "COMPACT") != NULL || strstr(ttype, "CHECKPOINT") != NULL || strstr(ttype, "SUMMAR") != NULL)) {
-				bool compact_is_fresh = (step_ms <= 0) || (newest_step_ms <= 0) || ((newest_step_ms - step_ms) <= 30000LL);
+				bool is_in_progress_compact = (strcmp(tstatus, "DONE") != 0 && tstatus[0] != '\0');
+				bool compact_is_fresh = is_in_progress_compact ||
+				                        (step_ms <= 0) || (newest_step_ms <= 0) || ((newest_step_ms - step_ms) <= 120000LL);
 				if (compact_is_fresh) {
+					saw_compacting = true;
 					if (out_focus && focus_cap > 0u) snprintf(out_focus, focus_cap, "Compacting");
 					if (out_status_msg && smsg_cap > 0u) snprintf(out_status_msg, smsg_cap, "Compacting");
 					if (step_ms > 0) compact_step_ms = step_ms;
@@ -924,7 +928,7 @@ static void inspect_transcript_live(
 				}
 			}
 
-			if (!found_focus && !found_user_turn && strstr(line_buf, "\"update_focus\"") != NULL) {
+			if (!saw_compacting && !found_focus && !found_user_turn && strstr(line_buf, "\"update_focus\"") != NULL) {
 				/* Ignore stale update_focus older than 90s when newer steps have already occurred */
 				bool focus_is_fresh = (step_ms <= 0) || (newest_step_ms <= 0) || ((newest_step_ms - step_ms) <= 90000LL);
 				char raw_focus[224] = "";
@@ -996,16 +1000,24 @@ typedef struct {
 	char status_message[192];
 } conv_live_info_t;
 
+static bool status_is_compacting(const char *st) {
+	if (!st || st[0] == '\0') return false;
+	return strstr(st, "COMPACT") != NULL || strstr(st, "compact") != NULL ||
+	       strstr(st, "Compact") != NULL;
+}
+
 static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
 	if (!info) return false;
 	memset(info, 0, sizeof(*info));
 	if (!conv_id || conv_id[0] == '\0') return false;
 
 	bool db_running = false;
+	bool db_compacting = false;
 	bool db_not_idle = false;
 	bool db_killed = false;
 	int active_children = 0;
 	int running_children = 0;
+	int64_t db_mtime_ms = 0;
 
 	sqlite3 *db = NULL;
 	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
@@ -1014,6 +1026,7 @@ static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
 		sqlite3_stmt *stmt = NULL;
 		const char *sql =
 			"SELECT COALESCE(status,''), COALESCE(not_fully_idle,0), COALESCE(killed,0), "
+			"COALESCE(last_modified_time,''), "
 			"(SELECT COUNT(*) FROM conversation_summaries c "
 			" WHERE c.parent_conversation_id = conversation_summaries.conversation_id "
 			"   AND COALESCE(c.killed,0) = 0 "
@@ -1028,10 +1041,13 @@ static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
 			if (sqlite3_step(stmt) == SQLITE_ROW) {
 				const char *st = (const char *)sqlite3_column_text(stmt, 0);
 				db_running = status_is_running(st);
+				db_compacting = status_is_compacting(st);
 				db_not_idle = (sqlite3_column_int(stmt, 1) != 0);
 				db_killed = (sqlite3_column_int(stmt, 2) != 0);
-				active_children = sqlite3_column_int(stmt, 3);
-				running_children = sqlite3_column_int(stmt, 4);
+				const char *lmt = (const char *)sqlite3_column_text(stmt, 3);
+				if (lmt && lmt[0]) db_mtime_ms = parse_iso8601_utc_ms(lmt);
+				active_children = sqlite3_column_int(stmt, 4);
+				running_children = sqlite3_column_int(stmt, 5);
 			}
 			sqlite3_finalize(stmt);
 		}
@@ -1050,15 +1066,19 @@ static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
 		sizeof(info->status_message)
 	);
 
-	bool main_active = (db_running || recent_active);
-	bool is_compacting = (strcmp(info->status_message, "Compacting") == 0 ||
+	bool main_active = (db_running || db_compacting || recent_active);
+	bool is_compacting = (db_compacting ||
+	                      strcmp(info->status_message, "Compacting") == 0 ||
 	                      strcmp(info->focus, "Compacting") == 0);
 	info->subagents_running = running_children > 0 ? running_children : (active_children > 0 ? active_children : 0);
-	info->is_running = !db_killed && (db_running || db_not_idle || active_children > 0 || recent_active);
+	info->is_running = !db_killed && (db_running || db_compacting || db_not_idle || active_children > 0 || recent_active);
 	if (info->is_running) {
 		if (is_compacting) {
 			snprintf(info->status_message, sizeof(info->status_message), "Compacting");
 			snprintf(info->focus, sizeof(info->focus), "Compacting");
+			if (info->step_started_at_ms <= 0 && db_mtime_ms > 0) {
+				info->step_started_at_ms = db_mtime_ms;
+			}
 		} else if (main_active) {
 			if (info->status_message[0] == '\0') {
 				snprintf(info->status_message, sizeof(info->status_message), "Working");
@@ -3735,6 +3755,24 @@ static void extract_tool_call_names_json(const char *line, char *out, size_t cap
 	}
 }
 
+static void format_worked_for_duration(int total_sec, char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	if (total_sec < 1) total_sec = 1;
+	if (total_sec >= 3600) {
+		int hrs = total_sec / 3600;
+		int mins = (total_sec % 3600) / 60;
+		if (mins > 0) snprintf(out, cap, "%dh %dm", hrs, mins);
+		else snprintf(out, cap, "%dh", hrs);
+	} else if (total_sec >= 60) {
+		int mins = total_sec / 60;
+		int rem = total_sec % 60;
+		if (rem > 0) snprintf(out, cap, "%dm %ds", mins, rem);
+		else snprintf(out, cap, "%dm", mins);
+	} else {
+		snprintf(out, cap, "%ds", total_sec);
+	}
+}
+
 static void stream_conversation_sse(
 	int fd,
 	csg_orch_rpc_ctx_t *rpc_ctx,
@@ -3839,8 +3877,8 @@ static void stream_conversation_sse(
 			int worked_for_sec;
 		} clean_turn_t;
 		typedef struct {
-			char tail_buf[262144];
-			clean_turn_t turns[50];
+			char tail_buf[1048576];
+			clean_turn_t turns[64];
 			char raw_line[65536];
 			char raw_content[32768];
 			char ev_data[81920];
@@ -3874,8 +3912,14 @@ static void stream_conversation_sse(
 
 		clean_turn_t *turns = sc->turns;
 		int turn_count = 0;
+		int prose_count = 0;
+		const bool ensure_prose_tail = (before_off == 0 && since_seq == 0);
+		int max_tool_tail_slots = (limit > 10) ? (limit - 6) : limit;
+		if (max_tool_tail_slots < 4) max_tool_tail_slots = 4;
 
-		/* Scan backwards from end of tail_buf to collect up to `limit` clean turns */
+		/* Scan backwards from end of tail_buf to collect up to `limit` clean turns.
+		 * On initial load (before_off == 0 && since_seq == 0), collapse long tool-only
+		 * tails so the latest visible user/assistant prose turns are never pushed out. */
 		size_t cursor = got;
 		while (cursor > 0u && (tail_buf[cursor - 1u] == '\n' || tail_buf[cursor - 1u] == '\r')) {
 			cursor--;
@@ -3930,6 +3974,7 @@ static void stream_conversation_sse(
 						next_non_user_ms = 0;
 						if (ct->text[0] != '\0' || strcmp(ct->attachments, "[]") != 0) {
 							turn_count++;
+							prose_count++;
 							next_before = start_off + (long)line_start;
 						}
 					} else {
@@ -3944,7 +3989,22 @@ static void stream_conversation_sse(
 							ct->worked_for_sec = ct->duration_sec;
 						}
 						if (line_ms > 0) next_non_user_ms = line_ms;
-						if (ct->text[0] != '\0' || strcmp(ct->tool_calls, "[]") != 0) {
+						bool is_tool_only = (ct->text[0] == '\0' && strcmp(ct->tool_calls, "[]") != 0);
+						if (is_tool_only && ensure_prose_tail && prose_count == 0 && turn_count >= max_tool_tail_slots) {
+							/* Fold older tool-only steps into the oldest retained tool-only slot so
+							 * worked_for_sec spans the full tool run while leaving room for prose turns. */
+							clean_turn_t *oldest_tool = &turns[turn_count - 1];
+							if (line_ms > 0 && (oldest_tool->started_at_ms == 0 || line_ms < oldest_tool->started_at_ms)) {
+								oldest_tool->started_at_ms = line_ms;
+								if (oldest_tool->ended_at_ms > oldest_tool->started_at_ms) {
+									int dsec = (int)(((oldest_tool->ended_at_ms - oldest_tool->started_at_ms) + 500LL) / 1000LL);
+									oldest_tool->duration_sec = dsec > 0 ? dsec : 1;
+									oldest_tool->worked_for_sec = oldest_tool->duration_sec;
+								}
+							}
+							next_before = start_off + (long)line_start;
+						} else if (ct->text[0] != '\0' || strcmp(ct->tool_calls, "[]") != 0) {
+							if (ct->text[0] != '\0') prose_count++;
 							turn_count++;
 							next_before = start_off + (long)line_start;
 						}
@@ -3994,17 +4054,23 @@ static void stream_conversation_sse(
 			const clean_turn_t *ct = &turns[i];
 			json_escape_into(ct->text, etext, sizeof(sc->etext));
 			json_escape_into(ct->thinking, ethink, sizeof(sc->ethink));
-			char ecat[80];
+			char ecat[80], wf_lbl[48] = "";
 			json_escape_into(ct->created_at, ecat, sizeof(ecat));
+			if (ct->worked_for_sec > 0) {
+				char dur[24];
+				format_worked_for_duration(ct->worked_for_sec, dur, sizeof(dur));
+				snprintf(wf_lbl, sizeof(wf_lbl), "Worked for %s", dur);
+			}
 			snprintf(ev_data, sizeof(sc->ev_data),
 			         "{\"seq\":%ld,\"step_index\":%d,\"conversation_id\":\"%s\","
 			         "\"role\":\"%s\",\"text\":\"%s\",\"thinking\":\"%s\","
 			         "\"tool_calls\":%s,\"attachments\":%s,\"created_at\":\"%s\","
-			         "\"started_at_ms\":%lld,\"ended_at_ms\":%lld,\"duration_sec\":%d,\"worked_for_sec\":%d,\"status\":\"%s\"}",
+			         "\"started_at_ms\":%lld,\"ended_at_ms\":%lld,\"duration_sec\":%d,"
+			         "\"worked_for_sec\":%d,\"worked_for_label\":\"%s\",\"status\":\"%s\"}",
 			         ct->seq, ct->step_index, conv_id, ct->role, etext, ethink,
 			         ct->tool_calls, ct->attachments, ecat,
 			         (long long)ct->started_at_ms, (long long)ct->ended_at_ms,
-			         ct->duration_sec, ct->worked_for_sec, live_status);
+			         ct->duration_sec, ct->worked_for_sec, wf_lbl, live_status);
 			send_sse_event(fd, "turn", ev_data);
 			if (ct->seq > last_seq) last_seq = ct->seq;
 			streamed++;
@@ -8742,7 +8808,7 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		int worked_for_sec;
 	} snap_turn_t;
 	static snap_turn_t turns[120];
-	static char snap_tail[524288];
+	static char snap_tail[1572864];
 	static char raw_line[65536];
 	static char raw_content[32768];
 	static char snap_out[1572864];
@@ -8815,6 +8881,9 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 			cursor--;
 		}
 		int64_t snap_next_non_user_ms = 0;
+		int snap_prose_count = 0;
+		int snap_max_tool_tail_slots = (limit > 12) ? (limit - 8) : limit;
+		if (snap_max_tool_tail_slots < 4) snap_max_tool_tail_slots = 4;
 		while (cursor > 0u && turn_count < limit) {
 			size_t line_end = cursor;
 			size_t line_start = cursor;
@@ -8860,6 +8929,7 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 						snap_next_non_user_ms = 0;
 						if (ct->text[0] != '\0' || strcmp(ct->attachments, "[]") != 0) {
 							turn_count++;
+							snap_prose_count++;
 							oldest_seq = start_off + (long)line_start;
 						}
 					} else if (strcmp(ttype, "SYSTEM_MESSAGE") == 0) {
@@ -8900,7 +8970,9 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 								snprintf(ct->kind, sizeof(ct->kind), "agent_message");
 								snprintf(ct->title, sizeof(ct->title), "Message from %.40s", sender_lbl);
 								ct->collapsible = true;
-								turn_count++;
+								if (snap_prose_count > 0 || turn_count < snap_max_tool_tail_slots) {
+									turn_count++;
+								}
 								oldest_seq = start_off + (long)line_start;
 							}
 						} else if (cp && strstr(raw_content, "sender=system") != NULL &&
@@ -8930,7 +9002,9 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 								} else {
 									snprintf(ct->title, sizeof(ct->title), "Scheduled Task");
 								}
-								turn_count++;
+								if (snap_prose_count > 0 || turn_count < snap_max_tool_tail_slots) {
+									turn_count++;
+								}
 								oldest_seq = start_off + (long)line_start;
 							}
 						}
@@ -8953,7 +9027,22 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 							snprintf(ct->title, sizeof(ct->title), "Tool execution");
 							ct->collapsible = true;
 						}
-						if (ct->text[0] != '\0' || strcmp(ct->tool_calls, "[]") != 0) {
+						bool is_tool_only = (ct->text[0] == '\0' && strcmp(ct->tool_calls, "[]") != 0);
+						if (is_tool_only && snap_prose_count == 0 && turn_count >= snap_max_tool_tail_slots) {
+							/* Fold older tool-only steps into the oldest retained tool-only slot so
+							 * worked_for_sec spans the full tool run while leaving room for prose turns. */
+							snap_turn_t *oldest_tool = &turns[turn_count - 1];
+							if (line_ms > 0 && (oldest_tool->started_at_ms == 0 || line_ms < oldest_tool->started_at_ms)) {
+								oldest_tool->started_at_ms = line_ms;
+								if (oldest_tool->ended_at_ms > oldest_tool->started_at_ms) {
+									int dsec = (int)(((oldest_tool->ended_at_ms - oldest_tool->started_at_ms) + 500LL) / 1000LL);
+									oldest_tool->duration_sec = dsec > 0 ? dsec : 1;
+									oldest_tool->worked_for_sec = oldest_tool->duration_sec;
+								}
+							}
+							oldest_seq = start_off + (long)line_start;
+						} else if (ct->text[0] != '\0' || strcmp(ct->tool_calls, "[]") != 0) {
+							if (ct->text[0] != '\0') snap_prose_count++;
 							turn_count++;
 							oldest_seq = start_off + (long)line_start;
 						}
@@ -9050,21 +9139,27 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		const snap_turn_t *ct = &turns[i];
 		json_escape_into(ct->text, etext, sizeof(etext));
 		json_escape_into(ct->thinking, ethink, sizeof(ethink));
-		char ecat[80], etitle[160];
+		char ecat[80], etitle[160], wf_lbl[48] = "";
 		json_escape_into(ct->created_at, ecat, sizeof(ecat));
 		json_escape_into(ct->title, etitle, sizeof(etitle));
+		if (ct->worked_for_sec > 0) {
+			char dur[24];
+			format_worked_for_duration(ct->worked_for_sec, dur, sizeof(dur));
+			snprintf(wf_lbl, sizeof(wf_lbl), "Worked for %s", dur);
+		}
 		clamp_snprintf_pos(&pos, cap, snprintf(
 			snap_out + pos, cap - pos,
 			"%s{\"seq\":%ld,\"step_index\":%d,\"conversation_id\":\"%s\","
 			"\"role\":\"%s\",\"kind\":\"%s\",\"title\":\"%s\",\"collapsible\":%s,"
 			"\"text\":\"%s\",\"thinking\":\"%s\","
 			"\"tool_calls\":%s,\"attachments\":%s,\"created_at\":\"%s\","
-			"\"started_at_ms\":%lld,\"ended_at_ms\":%lld,\"duration_sec\":%d,\"worked_for_sec\":%d,\"status\":\"%s\"}",
+			"\"started_at_ms\":%lld,\"ended_at_ms\":%lld,\"duration_sec\":%d,"
+			"\"worked_for_sec\":%d,\"worked_for_label\":\"%s\",\"status\":\"%s\"}",
 			emitted ? "," : "", ct->seq, ct->step_index, ecid, ct->role,
 			ct->kind[0] ? ct->kind : ct->role, etitle, ct->collapsible ? "true" : "false",
 			etext, ethink, ct->tool_calls, ct->attachments, ecat,
 			(long long)ct->started_at_ms, (long long)ct->ended_at_ms,
-			ct->duration_sec, ct->worked_for_sec, live_status
+			ct->duration_sec, ct->worked_for_sec, wf_lbl, live_status
 		));
 		emitted++;
 	}

@@ -63,24 +63,20 @@ static const csg_uikit_node_t k_settings_nodes[] = {
 
 	/* Section: Agent */
 	{ 112, 104, "h2",     "csg-sec-agent",         "m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Agent", 419.5f, 345.5f, 192.0f, 16.0f, 0, 0 },
-	{ 113, 104, "button", "csg-tab-models",        "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Models", 411.5f, 367.5f, 208.0f, 28.0f, CSG_SET_EV_TAB_MODELS, EV_MASK_CLICK },
-	{ 114, 104, "button", "csg-tab-usage",         "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Usage", 411.5f, 397.5f, 208.0f, 28.0f, CSG_SET_EV_TAB_USAGE, EV_MASK_CLICK },
-	{ 115, 104, "button", "csg-tab-permissions",   "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Permissions", 411.5f, 427.5f, 208.0f, 28.0f, CSG_SET_EV_TAB_PERMISSIONS, EV_MASK_CLICK },
-	{ 116, 104, "button", "csg-tab-browser",       "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Browser", 411.5f, 457.5f, 208.0f, 28.0f, CSG_SET_EV_TAB_BROWSER, EV_MASK_CLICK },
+	{ 114, 104, "button", "csg-tab-usage",         "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Usage", 411.5f, 367.5f, 208.0f, 28.0f, CSG_SET_EV_TAB_USAGE, EV_MASK_CLICK },
+	{ 115, 104, "button", "csg-tab-permissions",   "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Permissions", 411.5f, 397.5f, 208.0f, 28.0f, CSG_SET_EV_TAB_PERMISSIONS, EV_MASK_CLICK },
+	{ 116, 104, "button", "csg-tab-browser",       "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Browser", 411.5f, 427.5f, 208.0f, 28.0f, CSG_SET_EV_TAB_BROWSER, EV_MASK_CLICK },
 
 	/* Section: Projects */
-	{ 117, 104, "h2",     "csg-sec-projects",      "m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Projects", 419.5f, 625.5f, 192.0f, 16.0f, 0, 0 },
-	{ 118, 104, "span",   "csg-proj-cantseegravity","transition-colors select-none truncate flex-1 text-secondary-foreground", "cantseegravity", 441.5f, 651.5f, 170.0f, 20.0f, 0, 0 },
-	{ 119, 104, "span",   "csg-proj-vibeos",       "transition-colors select-none truncate flex-1 text-secondary-foreground", "vibeos", 441.5f, 681.5f, 170.0f, 20.0f, 0, 0 },
-	{ 120, 104, "span",   "csg-proj-holywisp",     "transition-colors select-none truncate flex-1 text-secondary-foreground", "holyWisp", 441.5f, 711.5f, 170.0f, 20.0f, 0, 0 },
+	{ 117, 104, "h2",     "csg-sec-projects",      "m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Projects", 419.5f, 475.5f, 192.0f, 16.0f, 0, 0 },
+	{ 118, 104, "span",   "csg-proj-cantseegravity","transition-colors select-none truncate flex-1 text-secondary-foreground", "cantseegravity", 441.5f, 501.5f, 170.0f, 20.0f, 0, 0 },
+	{ 119, 104, "span",   "csg-proj-vibeos",       "transition-colors select-none truncate flex-1 text-secondary-foreground", "vibeos", 441.5f, 531.5f, 170.0f, 20.0f, 0, 0 },
+	{ 120, 104, "span",   "csg-proj-holywisp",     "transition-colors select-none truncate flex-1 text-secondary-foreground", "holyWisp", 441.5f, 561.5f, 170.0f, 20.0f, 0, 0 },
 	{ 121, 104, "button", "csg-proj-show-all",     "text-sm text-muted-foreground hover:text-foreground mx-4 py-1 cursor-pointer border-none", "Show All", 419.5f, 619.5f, 192.0f, 24.0f, 0, 0 },
 
 	/* Section: Not in Project */
-	{ 122, 104, "h2",     "csg-sec-not-in-project","m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Not in Project", 419.5f, 755.5f, 192.0f, 16.0f, 0, 0 },
-	{ 123, 104, "button", "csg-tab-conversations", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Conversations", 411.5f, 777.5f, 208.0f, 28.0f, CSG_SET_EV_TAB_CONVERSATIONS, EV_MASK_CLICK },
-
-	/* DESIGN tab: Sync Chain (not in live Antigravity capture) */
-	{ 124, 104, "button", "csg-tab-sync",          "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Sync Chain", 411.5f, 837.5f, 208.0f, 28.0f, CSG_SET_EV_TAB_SYNC, EV_MASK_CLICK },
+	{ 122, 104, "h2",     "csg-sec-not-in-project","m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Not in Project", 419.5f, 605.5f, 192.0f, 16.0f, 0, 0 },
+	{ 123, 104, "button", "csg-tab-conversations", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Conversations", 411.5f, 627.5f, 208.0f, 28.0f, CSG_SET_EV_TAB_CONVERSATIONS, EV_MASK_CLICK },
 
 	/* Sidebar Footer: Give Feedback + Account */
 	{ 125, 104, "button", "csg-btn-feedback",      "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer text-left", "Give Feedback", 411.5f, 778.5f, 208.0f, 28.0f, CSG_SET_EV_FEEDBACK, EV_MASK_CLICK },

@@ -226,7 +226,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-frost-wrap",
 		.classes    = "pointer-events-none absolute inset-0 -z-[1] overflow-hidden rounded-[inherit]",
 		.text       = "",
-		.x = 655.0f, .y = 869.0f, .w = 768.0f, .h = 80.0f,
+		.x = 656.0f, .y = 870.0f, .w = 766.0f, .h = 78.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -237,7 +237,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-frost-canvas",
 		.classes    = "absolute left-0 top-0 block",
 		.text       = "",
-		.x = 655.0f, .y = 869.0f, .w = 768.0f, .h = 80.0f,
+		.x = 656.0f, .y = 870.0f, .w = 768.0f, .h = 80.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},

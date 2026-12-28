@@ -364,7 +364,11 @@ export function formatWorkedForLabel({ seconds = null, toolCount = 0, isRunning 
     ? Math.round(seconds)
     : Math.max(1, Number(toolCount) || 1);
   let durStr = `${rawSec}s`;
-  if (rawSec >= 60) {
+  if (rawSec >= 3600) {
+    const hrs = Math.floor(rawSec / 3600);
+    const mins = Math.floor((rawSec % 3600) / 60);
+    durStr = mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+  } else if (rawSec >= 60) {
     const mins = Math.floor(rawSec / 60);
     const rem = rawSec % 60;
     durStr = rem > 0 ? `${mins}m ${rem}s` : `${mins}m`;
@@ -1372,6 +1376,57 @@ export function attachLazyScrollTopLoader(scrollEl, streamClient, opts = {}) {
  * - Wires load-older-messages-button and top-scroll pagination via before_seq while
  *   preserving scroll position (scrollHeight delta on prepend).
  */
+export const DEFAULT_MAX_RENDERED_TURNS = 160;
+
+export function trimThreadTurnsToCap(threadEl, maxTurns = DEFAULT_MAX_RENDERED_TURNS, opts = {}) {
+  if (!threadEl || !threadEl.children) return { removed: 0, oldestRemainingSeq: 0 };
+  const cap = Math.max(20, Number(maxTurns) || DEFAULT_MAX_RENDERED_TURNS);
+  const fromEnd = opts.fromEnd === true;
+  const turnNodes = [];
+  for (const child of Array.from(threadEl.children)) {
+    if (!child || child.nodeType !== 1) continue;
+    const tid = typeof child.getAttribute === "function" ? child.getAttribute("data-testid") : "";
+    if (tid === "load-older-messages-button") continue;
+    if (child.getAttribute?.("data-csg-live-status") === "1") continue;
+    if (child.getAttribute?.("data-csg-loading-spinner") === "1") continue;
+    if (child.tagName === "H1") continue;
+    if (child.querySelector?.('[data-testid="load-older-messages-button"]')) continue;
+    turnNodes.push(child);
+  }
+  const excess = turnNodes.length - cap;
+  if (excess <= 0) return { removed: 0, oldestRemainingSeq: 0 };
+  const toDrop = fromEnd
+    ? turnNodes.slice(turnNodes.length - excess)
+    : turnNodes.slice(0, excess);
+  for (const node of toDrop) {
+    if (node._csgWorkedMeta) node._csgWorkedMeta = null;
+    if (typeof node.remove === "function") node.remove();
+  }
+  const remaining = fromEnd ? turnNodes.slice(0, turnNodes.length - excess) : turnNodes.slice(excess);
+  let oldestRemainingSeq = 0;
+  for (const node of remaining) {
+    const seq = Number(node.getAttribute?.("data-turn-seq") || node.getAttribute?.("data-step-index") || 0);
+    if (seq > 0) {
+      oldestRemainingSeq = seq;
+      break;
+    }
+  }
+  return { removed: toDrop.length, oldestRemainingSeq };
+}
+
+export function clearThreadSubtree(threadEl) {
+  if (!threadEl) return;
+  const children = Array.from(threadEl.children || []);
+  for (const child of children) {
+    if (child && child._csgWorkedMeta) child._csgWorkedMeta = null;
+  }
+  if (typeof threadEl.replaceChildren === "function") {
+    threadEl.replaceChildren();
+  } else {
+    threadEl.innerHTML = "";
+  }
+}
+
 export function attachConversationScrollController(viewportEl, threadEl, opts = {}) {
   if (!viewportEl) {
     return {
@@ -1496,6 +1551,9 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
     syncScrollPill();
   }
 
+  const maxRenderedTurns = Math.max(20, Number(opts.maxRenderedTurns) || DEFAULT_MAX_RENDERED_TURNS);
+  let loadOlderAbort = null;
+
   function prependTurns(nodes) {
     const target = threadEl || viewportEl;
     if (!target || !Array.isArray(nodes) || nodes.length === 0) return;
@@ -1512,6 +1570,7 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
     if (anchor) target.insertBefore(frag, anchor);
     else target.appendChild(frag);
     mergeConsecutiveWorkedRows(target);
+    trimThreadTurnsToCap(target, maxRenderedTurns, { fromEnd: true });
     const nextHeight = viewportEl.scrollHeight || 0;
     const delta = nextHeight - prevHeight;
     if (delta > 0) {
@@ -1521,11 +1580,17 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
   }
 
   async function loadOlder() {
-    if (loadingOlder || !hasMore) return { skipped: true, totalEvents: 0 };
+    if (destroyed || loadingOlder || !hasMore) return { skipped: true, totalEvents: 0 };
     loadingOlder = true;
     syncLoadOlderBtn();
     const prevHeight = viewportEl.scrollHeight || 0;
     const prevTop = viewportEl.scrollTop || 0;
+    if (loadOlderAbort) {
+      try { loadOlderAbort.abort(); } catch {}
+      loadOlderAbort = null;
+    }
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    loadOlderAbort = ctrl;
     try {
       let res = null;
       if (typeof opts.onLoadOlder === "function") {
@@ -1533,11 +1598,14 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
           conversationId,
           beforeSeq: streamClient ? (streamClient.oldestSeq ?? streamClient.nextBefore) : null,
           limit,
-          prependTurns
+          prependTurns,
+          signal: ctrl ? ctrl.signal : undefined
         });
+        if (destroyed) return { skipped: true };
         if (res && typeof res.hasMore === "boolean") hasMore = res.hasMore;
       } else if (streamClient) {
         res = await streamClient.loadOlderTurns({ conversationId, limit });
+        if (destroyed) return { skipped: true };
         hasMore = Boolean(streamClient.hasMore);
         const delta = (viewportEl.scrollHeight || 0) - prevHeight;
         if (delta > 0 && viewportEl.scrollTop === prevTop) {
@@ -1545,14 +1613,28 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
         }
       }
       return res || { skipped: false };
+    } catch (err) {
+      if (err && err.name === "AbortError") return { skipped: true };
+      throw err;
     } finally {
+      if (loadOlderAbort === ctrl) loadOlderAbort = null;
       loadingOlder = false;
-      syncLoadOlderBtn();
+      if (!destroyed) syncLoadOlderBtn();
     }
   }
 
   function notifyContentAppended() {
-    mergeConsecutiveWorkedRows(threadEl || viewportEl);
+    if (destroyed) return;
+    const target = threadEl || viewportEl;
+    mergeConsecutiveWorkedRows(target);
+    const trimmed = trimThreadTurnsToCap(target, maxRenderedTurns, { fromEnd: false });
+    if (trimmed.removed > 0) {
+      hasMore = true;
+      if (typeof opts.onTurnsTrimmed === "function") {
+        opts.onTurnsTrimmed(trimmed);
+      }
+      syncLoadOlderBtn();
+    }
     if (autoScrollEnabled) {
       viewportEl.scrollTop = viewportEl.scrollHeight;
     }
@@ -1630,6 +1712,10 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
 
   function destroy() {
     destroyed = true;
+    if (loadOlderAbort) {
+      try { loadOlderAbort.abort(); } catch {}
+      loadOlderAbort = null;
+    }
     if (scrollRafId && typeof cancelAnimationFrame === "function") {
       cancelAnimationFrame(scrollRafId);
     }
@@ -5379,12 +5465,11 @@ export function formatIdleStatusSummary(info = {}) {
 
   /* Wave 61b (#3108): when running_subagents_count > 0, ALWAYS prefer "<N> subagent(s) running" over "Waiting on ..." */
   const explicitSummary = String(info.status_summary ?? info.statusSummary ?? "").trim();
+  if (info.compacting === true) {
+    return "Compacting";
+  }
   if (explicitSummary && !(subRunning > 0 && /^waiting\s+on\b/i.test(explicitSummary))) {
     return explicitSummary;
-  }
-
-  if (info.compacting === true && subRunning === 0 && tasksRunning === 0) {
-    return "Compacting";
   }
 
   const parts = [];
@@ -5765,6 +5850,9 @@ if (typeof window !== "undefined") {
     ChatSseStreamClient,
     attachLazyScrollTopLoader,
     attachConversationScrollController,
+    trimThreadTurnsToCap,
+    clearThreadSubtree,
+    DEFAULT_MAX_RENDERED_TURNS,
     resetWorkedForExpandedState,
     renderChangedFilesCard,
     fetchConversationDiff,

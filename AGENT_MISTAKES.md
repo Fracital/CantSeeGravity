@@ -34,6 +34,14 @@ Entries are append-only, plain ASCII, and short. Record one entry per distinct m
 - Fix or rule: Salvaged and applied the verified 5-file patch cleanly (`152 insertions, 37 deletions`), then killed `feat-auto-fouc`.
 - Prevention: For small CSS/HTML fixes, brief workers to run `verify_cjs_identity.mjs` once after editing and post `[done]` immediately instead of re-running full audits in a loop.
 
+## 2026-12-27: feat-cjs-w142 exceeded maxElapsedMs (1101s vs 900s)
+
+- What went wrong: `feat-cjs-w142` ran `1101000ms` against `maxElapsedMs=900000ms` with 0 board posts (`policer` cut `#8019`).
+- Symptom: Hit the 15-minute ceiling after completing 42/43 C-vs-JS descriptor syncs (`chat`, `composer`, `settings`, `shell`).
+- Root cause: Slow repeated verification runs under heavy host CPU load from parallel Chrome auditors.
+- Fix or rule: Salvaged the clean 4-file patch (`+26/-35`), synced the final `tabstrip-port` token directly, and killed `feat-cjs-w142`.
+- Prevention: Keep C-vs-JS descriptor sync workers capped to one single verification run and close small single-token diffs directly in the coordinator.
+
 
 ## 2026-12-27: feat-auto-fouc exceeded maxElapsedMs (923s vs 900s)
 
@@ -42,3 +50,5 @@ Entries are append-only, plain ASCII, and short. Record one entry per distinct m
 - Root cause: Builder repeatedly re-ran full `make wasm && make lint && verify_cjs_identity.mjs` cycles instead of posting its diff and finishing once verified.
 - Fix or rule: Posted `[POLICER CUT] @coordinator kill feat-auto-fouc` (#7882) with worktree path for salvage before kill.
 - Prevention: Replacement briefs must state to run the verification command once, post exact diff/results immediately on pass, and avoid redundant full rebuild/identity loops.
+
+- 2026-12-27 | feat-cjs-w142 exceeded maxElapsedMs on C-vs-JS identity sync | elapsed=1101000ms vs maxElapsedMs=900000ms (briefed #8003 at 20:38:07 EST, warned #8012 at 20:51:14 EST, 0 board posts as of 20:56:28 EST, verification command exited with no report) | Worker synced 6 C UIKit descriptors in one pass and ran full make wasm + make lint + verify_cjs_identity.mjs serially without reporting | [POLICER CUT] posted for feat-cjs-w142 | Split C-vs-JS descriptor resyncs into smaller batches (2-3 modules max) or require a mid-run progress post before 10 min.
