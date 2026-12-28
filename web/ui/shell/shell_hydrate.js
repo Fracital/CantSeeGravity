@@ -7937,7 +7937,7 @@ function setupShellDropdownsAndProjects() {
         `<a ${pluginsActiveTab === "installed" ? 'aria-current="page" data-status="active" ' : ""}data-testid="plugins-tab-installed" class="${installedCls}" href="/customizations/installed">Installed</a>` +
         `</nav></div></div></div>` +
         `<div class="contents"><div class="relative flex items-center gap-2"><div class="min-w-0 flex-1"><div class="flex items-center">` +
-        `<div class="agy-field focus-within-ring relative flex items-center h-8 grow rounded-lg bg-muted border border-border transition-colors">` +
+        `<div class="agy-field focus-within-ring relative flex items-center h-8 grow rounded-lg bg-muted border border-border transition-colors" style="background-color:rgba(255,255,255,0.043);border:1px solid rgba(255,255,255,0.14);border-radius:8px;">` +
         `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="absolute left-2 text-muted-foreground"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"/></svg>` +
         `<input type="text" placeholder="Search plugins..." data-testid="customizations-search" class="w-full h-full !pl-7 pr-3 placeholder:text-placeholder bg-transparent outline-none no-focus-ring text-foreground select-text" value="${escapeChatHtml(pluginsQuery)}" />` +
         `</div></div></div>` +

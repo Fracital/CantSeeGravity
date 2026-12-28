@@ -149,7 +149,7 @@ function writeSectionPrefs(prefs) {
 function defaultCollapsePrefs() {
   return {
     subagents: true,
-    backgroundTasks: false,
+    backgroundTasks: true,
     goals: true,
     artifacts: true
   };
@@ -665,7 +665,7 @@ export function renderOverviewPanelHtml({
   showAllSubagents = false,
   backgroundTasks = [],
   backgroundTasksTotal = null,
-  tasksExpanded = false,
+  tasksExpanded = true,
   showAllTasks = false,
   goals = [],
   goalsTotal = null,
@@ -695,9 +695,12 @@ export function renderOverviewPanelHtml({
 
   const allTasks = Array.isArray(backgroundTasks) ? backgroundTasks : [];
   const tasksTotal = Math.max(typeof backgroundTasksTotal === "number" ? backgroundTasksTotal : 0, allTasks.length);
-  const visibleTasks = showAllTasks ? allTasks : allTasks.slice(0, 5);
+  const runningTasks = allTasks.filter((t) => t && (t.running === true || String(t.status || "").toLowerCase() === "running"));
+  const visibleTasks = showAllTasks
+    ? allTasks
+    : (runningTasks.length > 0 ? runningTasks.slice(0, 3) : allTasks.slice(0, 2));
   const taskRows = visibleTasks.length ? visibleTasks.map(renderBackgroundTaskRowHtml).join("") : "";
-  const seeAllTasksBtn = (allTasks.length > 5 || tasksTotal > visibleTasks.length)
+  const seeAllTasksBtn = (allTasks.length > visibleTasks.length || tasksTotal > visibleTasks.length)
     ? `<button type="button" data-overview-tasks-see-all="true" aria-expanded="${showAllTasks ? "true" : "false"}" class="inline-flex min-h-7 items-center py-1 text-sm text-muted-foreground hover:text-secondary-foreground cursor-pointer select-none text-left transition-colors pl-2 pr-2">${showAllTasks ? "Show less" : "See all"}</button>`
     : "";
 
@@ -717,9 +720,9 @@ export function renderOverviewPanelHtml({
     return aa && !ba ? -1 : (!aa && ba ? 1 : 0);
   });
   const goalsCount = Math.max(typeof goalsTotal === "number" ? goalsTotal : 0, allGoals.length);
-  const visibleGoals = showAllGoals ? allGoals : allGoals.slice(0, 5);
+  const visibleGoals = showAllGoals ? allGoals : allGoals.slice(0, 1);
   const goalsChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${SECTION_CHEVRON_CLASS}${goalsExpanded ? " rotate-90" : ""}"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
-  const seeAllGoalsBtn = (allGoals.length > 5 || goalsCount > visibleGoals.length)
+  const seeAllGoalsBtn = (allGoals.length > 1 || goalsCount > visibleGoals.length)
     ? `<button type="button" data-overview-goals-see-all="true" aria-expanded="${showAllGoals ? "true" : "false"}" class="inline-flex min-h-7 items-center py-1 text-sm text-muted-foreground hover:text-secondary-foreground cursor-pointer select-none text-left transition-colors pl-2 pr-2">${showAllGoals ? "Show less" : "See all"}</button>`
     : "";
   const goalsSection = sec.goals && (allGoals.length > 0 || goalsCount > 0)

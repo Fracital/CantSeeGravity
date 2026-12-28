@@ -300,7 +300,7 @@ export function normalizeOverviewAuxState(raw = {}) {
     customizeOpen: Boolean(s.customizeOpen ?? false),
     pluginsOpen: Boolean(s.pluginsOpen ?? false),
     subagentsExpanded: s.subagentsExpanded !== undefined ? Boolean(s.subagentsExpanded) : true,
-    tasksExpanded: s.tasksExpanded !== undefined ? Boolean(s.tasksExpanded) : false,
+    tasksExpanded: s.tasksExpanded !== undefined ? Boolean(s.tasksExpanded) : true,
     goalsExpanded: s.goalsExpanded !== undefined ? Boolean(s.goalsExpanded) : true,
     artifactsExpanded: s.artifactsExpanded !== undefined ? Boolean(s.artifactsExpanded) : true,
     showAllSubagents: Boolean(s.showAllSubagents ?? false),
@@ -391,7 +391,7 @@ export function renderSubagentRowHtml(rawAgent) {
 
   const stopAction = active
     ? '<div class="shrink-0 ml-auto flex items-center gap-0.5 pl-2 z-10">' +
-      `<button type="button" data-testid="subagent-stop" data-subagent-id="${id}" aria-label="Stop Subagent" class="flex items-center justify-center cursor-pointer transition-colors rounded-md text-muted-foreground opacity-75 group-hover:opacity-100 hover:text-foreground hover:bg-border/50 p-1">${SVG_STOP}</button>` +
+      `<button type="button" data-testid="subagent-stop" data-subagent-id="${id}" aria-label="Stop Subagent" class="flex items-center justify-center cursor-pointer transition-colors rounded-md text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground hover:bg-border/50 p-1">${SVG_STOP}</button>` +
       "</div>"
     : "";
 
@@ -487,17 +487,20 @@ export function renderOverviewPanelHtml(rawState = {}) {
     ? `<button type="button" data-overview-see-all="true" aria-expanded="${s.showAllSubagents ? "true" : "false"}" class="inline-flex min-h-7 items-center py-1 text-sm text-muted-foreground hover:text-secondary-foreground cursor-pointer select-none text-left transition-colors pl-2 pr-2">${s.showAllSubagents ? "Show less" : "See all"}</button>`
     : "";
 
-  const visibleTasks = s.showAllTasks ? s.backgroundTasks : s.backgroundTasks.slice(0, 5);
+  const runningTasks = s.backgroundTasks.filter((t) => t && (t.running === true || String(t.status || "").toLowerCase() === "running"));
+  const visibleTasks = s.showAllTasks
+    ? s.backgroundTasks
+    : (runningTasks.length > 0 ? runningTasks.slice(0, 3) : s.backgroundTasks.slice(0, 2));
   const taskRows = visibleTasks.length > 0
     ? visibleTasks.map(renderBackgroundTaskRowHtml).join("")
     : '<div class="text-muted-foreground text-sm px-2">No background tasks</div>';
-  const seeAllTasksBtn = (s.backgroundTasks.length > 5 || s.tasksTotal > visibleTasks.length)
+  const seeAllTasksBtn = (s.backgroundTasks.length > visibleTasks.length || s.tasksTotal > visibleTasks.length)
     ? `<button type="button" data-overview-tasks-see-all="true" aria-expanded="${s.showAllTasks ? "true" : "false"}" class="inline-flex min-h-7 items-center py-1 text-sm text-muted-foreground hover:text-secondary-foreground cursor-pointer select-none text-left transition-colors pl-2 pr-2">${s.showAllTasks ? "Show less" : "See all"}</button>`
     : "";
 
   const sortedGoals = s.goals.slice().sort((a, b) => (a.active && !b.active ? -1 : (!a.active && b.active ? 1 : 0)));
-  const visibleGoals = s.showAllGoals ? sortedGoals : sortedGoals.slice(0, 5);
-  const seeAllGoalsBtn = (sortedGoals.length > 5 || s.goalsTotal > visibleGoals.length)
+  const visibleGoals = s.showAllGoals ? sortedGoals : sortedGoals.slice(0, 1);
+  const seeAllGoalsBtn = (sortedGoals.length > 1 || s.goalsTotal > visibleGoals.length)
     ? `<button type="button" data-overview-goals-see-all="true" aria-expanded="${s.showAllGoals ? "true" : "false"}" class="inline-flex min-h-7 items-center py-1 text-sm text-muted-foreground hover:text-secondary-foreground cursor-pointer select-none text-left transition-colors pl-2 pr-2">${s.showAllGoals ? "Show less" : "See all"}</button>`
     : "";
 

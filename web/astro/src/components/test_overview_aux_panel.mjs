@@ -96,6 +96,7 @@ const OVERVIEW_ALLOWED_CLASSES = [
   "opacity-50",
   "opacity-60",
   "opacity-70",
+  "opacity-0",
   "opacity-75",
   "invisible",
   "text-[10px]",
@@ -280,7 +281,9 @@ test("renderOverviewPanelHtml renders cron background tasks, goals, and artifact
   const html = renderOverviewPanelHtml({
     overviewOpen: true,
     tasksExpanded: true,
+    showAllTasks: true,
     goalsExpanded: true,
+    showAllGoals: true,
     artifactsExpanded: true,
     backgroundTasks: [
       { id: "cron-1", label: "Daily digest", kind: "cron", status: "scheduled", cronLabel: "0 9 * * *" },
