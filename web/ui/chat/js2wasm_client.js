@@ -69,7 +69,9 @@ export function createJs2WasmClient() {
     if (data.warm_count != null) telemetry.warm_count = Number(data.warm_count) || 0;
     if (data.active_bytes != null) telemetry.active_bytes = Number(data.active_bytes) || 0;
     if (data.node_count != null) telemetry.node_count = Number(data.node_count) || 0;
+    else if (Array.isArray(data.nodes)) telemetry.node_count = data.nodes.length;
     if (data.patch_bytes != null) telemetry.patch_bytes = Number(data.patch_bytes) || 0;
+    else if (typeof data.patch_hex === "string") telemetry.patch_bytes = Math.floor(data.patch_hex.length / 2);
     if (data.ops_count != null) telemetry.ops_count = Number(data.ops_count) || 0;
     if (data.eval_count != null) telemetry.eval_count = Number(data.eval_count) || 0;
     if (typeof data.runner === "boolean") telemetry.runner = data.runner;
@@ -203,7 +205,35 @@ export function createJs2WasmClient() {
     return request("POST", "evict", {}, opts);
   }
 
-  return { isAvailable, probeStatus, switchChat, dispatchEvent, dispatchBatch, evictIdle, lastTelemetry };
+  async function getSnapshot() {
+    if (available === false) return makeFallback(disabledStatus, { nodes: [], patch_hex: "" });
+    const res = await request("GET", "snapshot");
+    if (!res || res.fallback) {
+      return makeFallback(res ? res.status : disabledStatus, {
+        ...(res && typeof res === "object" ? res : null),
+        nodes: Array.isArray(res?.nodes) ? res.nodes : [],
+        patch_hex: typeof res?.patch_hex === "string" ? res.patch_hex : "",
+      });
+    }
+    const nodes = Array.isArray(res.nodes) ? res.nodes : [];
+    const patchHex = typeof res.patch_hex === "string" ? res.patch_hex : "";
+    recordTelemetry({
+      ...res,
+      node_count: res.node_count != null ? res.node_count : nodes.length,
+      patch_bytes: res.patch_bytes != null ? res.patch_bytes : Math.floor(patchHex.length / 2),
+    });
+    return {
+      ...res,
+      ok: Boolean(res.ok),
+      enabled: Boolean(res.enabled),
+      fallback: false,
+      status: Number(res.status || 200),
+      nodes,
+      patch_hex: patchHex,
+    };
+  }
+
+  return { isAvailable, probeStatus, switchChat, dispatchEvent, dispatchBatch, evictIdle, getSnapshot, lastTelemetry };
 }
 
 export const CSGJs2WasmClient =

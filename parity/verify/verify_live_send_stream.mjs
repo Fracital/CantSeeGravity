@@ -935,6 +935,52 @@ async function run() {
       fail("js2wasm_interactive_toggle", interactiveToggle);
     }
 
+    let settingsToggle = interactiveToggle;
+    if (toggleBefore.kind === "collapsible") {
+      const settingsOpen = await cdp.evalJs(`(() => {
+        const settingsBtn = document.querySelector(
+          '[data-testid="settings-button"], button[aria-label*="Settings"], #csg-settings-btn'
+        );
+        if (settingsBtn) {
+          settingsBtn.click();
+          return { kind: "settings_button", found: true };
+        }
+        window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "general", pane: "general" } }));
+        return { kind: "settings_event", found: true };
+      })()`);
+      await sleep(300);
+      const settingsClose = await cdp.evalJs(`(() => {
+        const dialog = document.querySelector(
+          '#csg-settings-modal, [data-testid="settings-dialog"], [role="dialog"]'
+        );
+        const opened = Boolean(dialog && !dialog.hidden && getComputedStyle(dialog).display !== "none");
+        const closeBtn = dialog ? dialog.querySelector('button[aria-label*="Close"], [data-testid="settings-close"], .csg-modal-close') : null;
+        if (closeBtn) closeBtn.click();
+        return { opened, closedViaButton: Boolean(closeBtn) };
+      })()`);
+      if (!settingsClose.closedViaButton) {
+        await cdp.send("Input.dispatchKeyEvent", {
+          type: "keyDown",
+          key: "Escape",
+          code: "Escape",
+          windowsVirtualKeyCode: 27,
+        });
+        await cdp.send("Input.dispatchKeyEvent", {
+          type: "keyUp",
+          key: "Escape",
+          code: "Escape",
+          windowsVirtualKeyCode: 27,
+        });
+      }
+      await sleep(300);
+      settingsToggle = {
+        kind: settingsOpen.kind,
+        found: settingsOpen.found,
+        opened: settingsClose.opened,
+        closedViaButton: settingsClose.closedViaButton,
+      };
+    }
+
     const j2wHeaders = {
       Accept: "application/json",
       Cookie: auth.cookieHeader,
@@ -949,6 +995,17 @@ async function run() {
     let j2wStatusJson = null;
     try {
       j2wStatusJson = JSON.parse(j2wRes.body);
+    } catch {}
+
+    let j2wSnapshotUrl = `${LIVE_URL}/api/js2wasm/snapshot`;
+    let j2wSnapshotRes = await requestRaw(j2wSnapshotUrl, { method: "GET", headers: j2wHeaders, timeout: 10000 });
+    if (j2wSnapshotRes.status === 404 && ENV_API_BASE && ENV_API_BASE !== LIVE_URL) {
+      j2wSnapshotUrl = `${ENV_API_BASE}/api/js2wasm/snapshot`;
+      j2wSnapshotRes = await requestRaw(j2wSnapshotUrl, { method: "GET", headers: j2wHeaders, timeout: 10000 });
+    }
+    let j2wSnapshotJson = null;
+    try {
+      j2wSnapshotJson = JSON.parse(j2wSnapshotRes.body);
     } catch {}
 
     let j2wTelemetry = null;
@@ -969,6 +1026,8 @@ async function run() {
             window.CSGJs2WasmClient && typeof window.CSGJs2WasmClient.isAvailable === "function"
               ? window.CSGJs2WasmClient.isAvailable()
               : null,
+          hasGetSnapshot:
+            Boolean(window.CSGJs2WasmClient && typeof window.CSGJs2WasmClient.getSnapshot === "function"),
         };
       })()`);
       if (j2wTelemetry && j2wTelemetry.runner === true && j2wTelemetry.warm_count >= 1 && j2wTelemetry.node_count >= 1) {
@@ -979,10 +1038,16 @@ async function run() {
 
     report.js2wasm = {
       interactiveToggle,
+      settingsToggle,
       statusEndpoint: {
         url: j2wUrl,
         httpStatus: j2wRes.status,
         body: j2wStatusJson,
+      },
+      snapshotEndpoint: {
+        url: j2wSnapshotUrl,
+        httpStatus: j2wSnapshotRes.status,
+        body: j2wSnapshotJson,
       },
       telemetry: j2wTelemetry,
     };
@@ -1002,6 +1067,23 @@ async function run() {
       if (nodeCount < 1) {
         fail("js2wasm_status_node_count", { node_count: nodeCount });
       }
+    }
+
+    if (
+      j2wSnapshotRes.status !== 200 ||
+      !j2wSnapshotJson ||
+      j2wSnapshotJson.ok !== true ||
+      !Array.isArray(j2wSnapshotJson.nodes) ||
+      j2wSnapshotJson.nodes.length < 1 ||
+      typeof j2wSnapshotJson.patch_hex !== "string"
+    ) {
+      fail("js2wasm_snapshot_endpoint", {
+        url: j2wSnapshotUrl,
+        httpStatus: j2wSnapshotRes.status,
+        ok: j2wSnapshotJson ? j2wSnapshotJson.ok : null,
+        nodesLength: Array.isArray(j2wSnapshotJson?.nodes) ? j2wSnapshotJson.nodes.length : null,
+        patchHexType: j2wSnapshotJson ? typeof j2wSnapshotJson.patch_hex : null,
+      });
     }
 
     const statusMaxWarm = Number(j2wStatusJson?.max_warm || 0);

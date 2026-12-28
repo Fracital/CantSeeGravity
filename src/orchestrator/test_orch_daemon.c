@@ -986,6 +986,114 @@ int main(void) {
 	assert(strstr(snap_resp, "\"ok\":true") != NULL);
 	assert(strstr(snap_resp, "\"conversation_id\":\"cc2d7e88-3b3b-467b-84ff-d5587c44944c\"") != NULL);
 
+	/* Wave 154: GET /api/js2wasm/snapshot gates + schema + patch_hex on dispatch/batch */
+	assert(http_req_local(port, "GET", "/api/js2wasm/snapshot", "evil.example", NULL, NULL, resp, sizeof(resp)) == 403);
+	assert(strstr(resp, "invalid_host") != NULL);
+	assert(http_req_local(port, "GET", "/api/js2wasm/snapshot", NULL,
+	                      "Sec-Fetch-Site: cross-site\r\n", NULL, resp, sizeof(resp)) == 403);
+	assert(strstr(resp, "cross_site_rejected") != NULL);
+
+	assert(http_get_local(port, "/api/js2wasm/snapshot", resp, sizeof(resp)) == 200);
+	{
+		const char *jbody = strstr(resp, "\r\n\r\n");
+		assert(jbody != NULL);
+		jbody += 4;
+		assert(csg_json_is_complete_container(jbody, strlen(jbody)));
+		assert(strstr(jbody, "\"ok\":true") != NULL);
+		assert(strstr(jbody, "\"enabled\":") != NULL);
+		assert(strstr(jbody, "\"warm_count\":") != NULL);
+		assert(strstr(jbody, "\"node_count\":") != NULL);
+		assert(strstr(jbody, "\"patch_bytes\":") != NULL);
+		assert(strstr(jbody, "\"ops_count\":") != NULL);
+		assert(strstr(jbody, "\"eval_count\":") != NULL);
+		assert(strstr(jbody, "\"active_bytes\":") != NULL);
+		assert(strstr(jbody, "\"runner\":") != NULL);
+		assert(strstr(jbody, "\"patch_hex\":\"\"") != NULL);
+		assert(strstr(jbody, "\"nodes\":[]") != NULL);
+	}
+
+#ifdef CSG_HAVE_JS2WASM_CHAT_HOST
+	assert(http_req_local(port, "POST", "/api/js2wasm/switch", NULL, post_hdrs,
+	                      "{\"id\":\"wave154-snap-test\"}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"ok\":true") != NULL);
+
+	/* Batch with empty actions has patch_bytes=0 and patch_hex="" */
+	assert(http_req_local(port, "POST", "/api/js2wasm/batch", NULL, post_hdrs,
+	                      "{\"actions\":[]}", resp, sizeof(resp)) == 200);
+	{
+		const char *jbody = strstr(resp, "\r\n\r\n");
+		assert(jbody != NULL);
+		jbody += 4;
+		assert(csg_json_is_complete_container(jbody, strlen(jbody)));
+		assert(strstr(jbody, "\"patch_bytes\":0") != NULL);
+		assert(strstr(jbody, "\"patch_hex\":\"\"") != NULL);
+	}
+
+	/* Event-only dispatch returns patch_hex key cleanly */
+	assert(http_req_local(port, "POST", "/api/js2wasm/dispatch", NULL, post_hdrs,
+	                      "{\"node_id\":0,\"event_mask\":1}", resp, sizeof(resp)) == 200);
+	{
+		const char *jbody = strstr(resp, "\r\n\r\n");
+		assert(jbody != NULL);
+		jbody += 4;
+		assert(csg_json_is_complete_container(jbody, strlen(jbody)));
+		assert(strstr(jbody, "\"patch_hex\":\"") != NULL);
+	}
+
+#ifdef CSG_HAVE_JS2WASM_RUNNER
+	/* Mutate VDOM via dispatch script and verify non-empty patch_hex + snapshot nodes */
+	assert(http_req_local(
+	    port, "POST", "/api/js2wasm/dispatch", NULL, post_hdrs,
+	    "{\"script\":\"const r=document.getElementById(\\\"root\\\");"
+	    "const c=document.createElement(\\\"article\\\");"
+	    "c.textContent=\\\"w154\\\";r.appendChild(c);\"}",
+	    resp, sizeof(resp)) == 200);
+	{
+		const char *jbody = strstr(resp, "\r\n\r\n");
+		assert(jbody != NULL);
+		jbody += 4;
+		assert(csg_json_is_complete_container(jbody, strlen(jbody)));
+		assert(strstr(jbody, "\"ok\":true") != NULL);
+		assert(strstr(jbody, "\"patch_hex\":\"") != NULL);
+		assert(strstr(jbody, "\"patch_hex\":\"\"") == NULL);
+	}
+
+	assert(http_get_local(port, "/api/js2wasm/snapshot", resp, sizeof(resp)) == 200);
+	{
+		const char *jbody = strstr(resp, "\r\n\r\n");
+		assert(jbody != NULL);
+		jbody += 4;
+		assert(csg_json_is_complete_container(jbody, strlen(jbody)));
+		assert(strstr(jbody, "\"ok\":true") != NULL);
+		assert(strstr(jbody, "\"enabled\":true") != NULL);
+		assert(strstr(jbody, "\"runner\":true") != NULL);
+		assert(strstr(jbody, "\"patch_hex\":\"") != NULL);
+		assert(strstr(jbody, "\"patch_hex\":\"\"") == NULL);
+		assert(strstr(jbody, "\"tag\":\"article\"") != NULL);
+	}
+
+	/* Batch mutation returns non-empty patch_hex */
+	assert(http_req_local(
+	    port, "POST", "/api/js2wasm/batch", NULL, post_hdrs,
+	    "{\"actions\":[{\"script\":\"const r=document.getElementById(\\\"root\\\");"
+	    "const s=document.createElement(\\\"span\\\");"
+	    "s.textContent=\\\"b154\\\";r.appendChild(s);\"}]}",
+	    resp, sizeof(resp)) == 200);
+	{
+		const char *jbody = strstr(resp, "\r\n\r\n");
+		assert(jbody != NULL);
+		jbody += 4;
+		assert(csg_json_is_complete_container(jbody, strlen(jbody)));
+		assert(strstr(jbody, "\"ok\":true") != NULL);
+		assert(strstr(jbody, "\"patch_hex\":\"") != NULL);
+		assert(strstr(jbody, "\"patch_hex\":\"\"") == NULL);
+	}
+#endif
+
+	assert(http_req_local(port, "POST", "/api/js2wasm/evict", NULL, post_hdrs,
+	                      "{}", resp, sizeof(resp)) == 200);
+#endif
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);

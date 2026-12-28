@@ -24,6 +24,24 @@
 (function (globalScope) {
   "use strict";
 
+  const J2W_PLUGINS_NODE = Object.freeze({
+    tabSwitch: 801,
+    searchFilter: 802,
+    install: 803,
+    toggle: 804,
+  });
+  const J2W_EV_CLICK = 1 << 1;
+  const J2W_EV_INPUT = 1 << 2;
+
+  function dispatchPluginsJs2Wasm(nodeId, eventMask, payload) {
+    try {
+      const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+      if (!client || typeof client.dispatchEvent !== "function") return;
+      const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+      Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(function () {});
+    } catch (_) {}
+  }
+
   const PLUS_SVG_16 =
     '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="-mr-1"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"></path></svg>';
 
@@ -657,8 +675,12 @@
 
         if (act === "switch-tab") {
           ev.preventDefault();
+          const nextTab = actEl.getAttribute("data-tab") || "browse";
+          dispatchPluginsJs2Wasm(J2W_PLUGINS_NODE.tabSwitch, J2W_EV_CLICK, {
+            tab: nextTab,
+          });
           if (typeof cb.onTabChange === "function") {
-            cb.onTabChange(actEl.getAttribute("data-tab") || "browse");
+            cb.onTabChange(nextTab);
           }
           return;
         }
@@ -683,6 +705,10 @@
             menu.setAttribute("data-open", nextOpen ? "true" : "false");
             menu.style.display = nextOpen ? "flex" : "none";
             actEl.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+            dispatchPluginsJs2Wasm(J2W_PLUGINS_NODE.searchFilter, J2W_EV_CLICK, {
+              action: "toggle_filter",
+              open: nextOpen,
+            });
             if (typeof cb.onFilterToggle === "function") cb.onFilterToggle(nextOpen);
           }
           return;
@@ -699,12 +725,20 @@
             menu.style.display = "none";
           }
           if (btn) btn.setAttribute("aria-expanded", "false");
+          dispatchPluginsJs2Wasm(J2W_PLUGINS_NODE.searchFilter, J2W_EV_CLICK, {
+            action: "filter_select",
+            category: fid,
+          });
           if (typeof cb.onFilterChange === "function") cb.onFilterChange(fid);
           return;
         }
         if (act === "featured-add" || act === "card-install") {
           ev.preventDefault();
           ev.stopPropagation();
+          dispatchPluginsJs2Wasm(J2W_PLUGINS_NODE.install, J2W_EV_CLICK, {
+            action: act,
+            pluginId: pluginId,
+          });
           if (typeof cb.onInstall === "function") {
             cb.onInstall(pluginId, pluginName, actEl);
           }
@@ -728,6 +762,10 @@
         if (act === "plugin-toggle") {
           ev.preventDefault();
           ev.stopPropagation();
+          dispatchPluginsJs2Wasm(J2W_PLUGINS_NODE.toggle, J2W_EV_CLICK, {
+            action: "toggle",
+            pluginId: pluginId,
+          });
           if (typeof cb.onToggle === "function") {
             cb.onToggle(pluginId, pluginName, actEl);
           }
@@ -736,6 +774,10 @@
         if (act === "plugin-uninstall") {
           ev.preventDefault();
           ev.stopPropagation();
+          dispatchPluginsJs2Wasm(J2W_PLUGINS_NODE.toggle, J2W_EV_CLICK, {
+            action: "uninstall",
+            pluginId: pluginId,
+          });
           if (typeof cb.onUninstall === "function") {
             cb.onUninstall(pluginId, pluginName, actEl);
           }
@@ -771,9 +813,14 @@
         target.getAttribute &&
         target.getAttribute("data-testid") === "customizations-search"
       ) {
+        const qVal = String(target.value || "");
+        dispatchPluginsJs2Wasm(J2W_PLUGINS_NODE.searchFilter, J2W_EV_INPUT, {
+          action: "search",
+          queryLength: qVal.length,
+        });
         if (typeof cb.onSearchInput === "function") {
           cb.onSearchInput(
-            String(target.value || ""),
+            qVal,
             typeof target.selectionStart === "number" ? target.selectionStart : null
           );
         }

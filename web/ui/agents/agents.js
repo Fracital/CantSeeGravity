@@ -14,6 +14,22 @@
 (function () {
   "use strict";
 
+  const J2W_AGENTS_NODE = Object.freeze({
+    select: 811,
+    spawn: 812,
+    stop: 813
+  });
+  const J2W_EV_CLICK = 1 << 1;
+
+  function dispatchAgentsJs2Wasm(nodeId, eventMask, payload) {
+    try {
+      const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+      if (!client || typeof client.dispatchEvent !== "function") return;
+      const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+      Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+    } catch {}
+  }
+
   /* All 20 C event action names from src/uikit/agents/csg_uikit_agents.c:390-409 */
   const AGENTS_ACTIONS = Object.freeze({
     7001: "agents.select_session",
@@ -419,6 +435,10 @@
       el.addEventListener("click", (e) => {
         if (e.target && e.target.tagName === "A") e.preventDefault();
         state.selectedSessionId = el.getAttribute("data-session-id");
+        dispatchAgentsJs2Wasm(J2W_AGENTS_NODE.select, J2W_EV_CLICK, {
+          kind: "session",
+          id: state.selectedSessionId
+        });
         renderAll();
       });
       el.addEventListener("contextmenu", (e) => {
@@ -678,6 +698,10 @@
     treeEl.querySelectorAll("[data-subagent-select]").forEach((el) => {
       el.addEventListener("click", () => {
         state.selectedSubagentId = el.getAttribute("data-subagent-select");
+        dispatchAgentsJs2Wasm(J2W_AGENTS_NODE.select, J2W_EV_CLICK, {
+          kind: "subagent",
+          id: state.selectedSubagentId
+        });
         renderAuxPanel();
       });
       el.addEventListener("contextmenu", (e) => {
@@ -696,8 +720,14 @@
     treeEl.querySelectorAll("[data-subagent-stop]").forEach((el) => {
       el.addEventListener("click", (e) => {
         e.stopPropagation();
-        const node = state.subagents.find((x) => x.id === el.getAttribute("data-subagent-stop"));
+        const stopId = el.getAttribute("data-subagent-stop");
+        const node = state.subagents.find((x) => x.id === stopId);
         if (node) { node.status = "killed"; node.needsAttention = false; }
+        dispatchAgentsJs2Wasm(J2W_AGENTS_NODE.stop, J2W_EV_CLICK, {
+          kind: "subagent",
+          id: stopId,
+          source: "button"
+        });
         renderAuxPanel();
       });
     });
@@ -961,6 +991,10 @@
   }
 
   async function invokeSubagentLive(payload, apiBase) {
+    dispatchAgentsJs2Wasm(J2W_AGENTS_NODE.spawn, J2W_EV_CLICK, {
+      action: "invoke_subagent",
+      name: String((payload && (payload.name || payload.title || payload.role)) || "")
+    });
     const base = resolveApiBase(apiBase);
     if (typeof fetch !== "function") return null;
     const res = await fetch(base + "/api/subagents/invoke", {
@@ -991,6 +1025,11 @@
   }
 
   async function killSubagentLive(subagentId, apiBase) {
+    dispatchAgentsJs2Wasm(J2W_AGENTS_NODE.stop, J2W_EV_CLICK, {
+      kind: "subagent",
+      id: String(subagentId || ""),
+      source: "api"
+    });
     const base = resolveApiBase(apiBase);
     const localNode = findSubagentById(state.subagents, subagentId);
     if (localNode) {
@@ -1086,7 +1125,7 @@
       const n = findSubagentById(state.subagents, targetId);
       if (!n) return [];
       const items = [
-        { label: "Open Subagent", icon: "open_in_new", action: () => { state.selectedSubagentId = n.id; renderAuxPanel(); } },
+        { label: "Open Subagent", icon: "open_in_new", action: () => { state.selectedSubagentId = n.id; dispatchAgentsJs2Wasm(J2W_AGENTS_NODE.select, J2W_EV_CLICK, { kind: "subagent", id: n.id, source: "context_menu" }); renderAuxPanel(); } },
         { label: n.expanded ? "Collapse children" : "Expand children", icon: n.expanded ? "keyboard_arrow_down" : "chevron_right", action: () => { n.expanded = !n.expanded; renderAuxPanel(); } },
         { label: "Copy Cascade ID", icon: "content_copy", action: () => { if (navigator.clipboard) navigator.clipboard.writeText(n.id).catch(() => {}); } }
       ];
@@ -1096,7 +1135,7 @@
         items.push({ label: "Deny", icon: "block", danger: true, action: () => { n.needsAttention = false; n.status = "killed"; renderAuxPanel(); } });
       } else if (n.status === "running") {
         items.push({ sep: true });
-        items.push({ label: "Stop Subagent", icon: "stop_circle", danger: true, action: () => { n.status = "killed"; n.needsAttention = false; renderAuxPanel(); } });
+        items.push({ label: "Stop Subagent", icon: "stop_circle", danger: true, action: () => { n.status = "killed"; n.needsAttention = false; dispatchAgentsJs2Wasm(J2W_AGENTS_NODE.stop, J2W_EV_CLICK, { kind: "subagent", id: n.id, source: "context_menu" }); renderAuxPanel(); } });
       }
       return items;
     }
@@ -1156,7 +1195,7 @@
         closeContextMenu,
         setProvider: (p) => { if (PROVIDER_TOOLS[p]) { state.provider = p; renderAll(); } },
         setPermissionPreset: (p) => { state.permissionPreset = p; renderFooterAndMenus(); },
-        selectSubagent: (id) => { state.selectedSubagentId = id; renderAuxPanel(); },
+        selectSubagent: (id) => { state.selectedSubagentId = id; dispatchAgentsJs2Wasm(J2W_AGENTS_NODE.select, J2W_EV_CLICK, { kind: "subagent", id: String(id || ""), source: "api" }); renderAuxPanel(); },
         stopSubagent: (id) => { killSubagentLive(id); },
         refreshSwarmsAndSkills,
         refreshSubagentsAndTools,

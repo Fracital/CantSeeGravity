@@ -12701,6 +12701,58 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			          "\"active_bytes\":0,\"max_warm\":0,\"node_count\":0,"
 			          "\"patch_bytes\":0,\"ops_count\":0,\"eval_count\":0,\"runner\":false}");
 #endif
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/js2wasm/snapshot") == 0) {
+#ifdef CSG_HAVE_JS2WASM_CHAT_HOST
+			j2w_host_ensure_init();
+#ifdef CSG_HAVE_JS2WASM_RUNNER
+			const bool has_runner = true;
+#else
+			const bool has_runner = false;
+#endif
+			static char j2w_snap_patch_hex[CSG_VDOM_PATCH_CAP * 2u + 1u];
+			static char j2w_snap_nodes[65536];
+			j2w_snap_patch_hex[0] = '\0';
+			j2w_snap_nodes[0] = '\0';
+			size_t patch_bytes = csg_j2w_host_last_patch_bytes(&g_j2w_host);
+			if (patch_bytes > 0u) {
+				(void)csg_j2w_host_last_patch_hex(&g_j2w_host,
+				                                  j2w_snap_patch_hex,
+				                                  sizeof(j2w_snap_patch_hex));
+			}
+			size_t nodes_len = csg_j2w_host_snapshot_nodes_json(&g_j2w_host,
+			                                                    j2w_snap_nodes,
+			                                                    sizeof(j2w_snap_nodes));
+			const char *nodes_ptr = (nodes_len > 0u && j2w_snap_nodes[0] == '[')
+			                            ? j2w_snap_nodes
+			                            : "[]";
+			int snap_n = snprintf(out_buf, sizeof(out_buf),
+			                      "{\"ok\":true,\"enabled\":true,\"warm_count\":%u,"
+			                      "\"node_count\":%u,\"patch_bytes\":%llu,"
+			                      "\"ops_count\":%u,\"eval_count\":%llu,"
+			                      "\"active_bytes\":%llu,\"runner\":%s,"
+			                      "\"patch_hex\":\"%s\",\"nodes\":%s}",
+			                      (unsigned)csg_j2w_host_warm_count(&g_j2w_host),
+			                      (unsigned)csg_j2w_host_active_node_count(&g_j2w_host),
+			                      (unsigned long long)patch_bytes,
+			                      (unsigned)csg_j2w_host_last_ops_count(&g_j2w_host),
+			                      (unsigned long long)csg_j2w_host_eval_count(&g_j2w_host),
+			                      (unsigned long long)csg_j2w_host_active_bytes(&g_j2w_host),
+			                      has_runner ? "true" : "false",
+			                      j2w_snap_patch_hex,
+			                      nodes_ptr);
+			if (snap_n > 0 && (size_t)snap_n < sizeof(out_buf)) {
+				send_json(cfd, 200, "OK", out_buf);
+			} else {
+				send_json(cfd, 500, "Internal Server Error",
+				          "{\"ok\":false,\"error\":\"snapshot_response_overflow\"}");
+			}
+#else
+			send_json(cfd, 200, "OK",
+			          "{\"ok\":true,\"enabled\":false,\"warm_count\":0,"
+			          "\"node_count\":0,\"patch_bytes\":0,\"ops_count\":0,"
+			          "\"eval_count\":0,\"active_bytes\":0,\"runner\":false,"
+			          "\"patch_hex\":\"\",\"nodes\":[]}");
+#endif
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/js2wasm/switch") == 0) {
 #ifdef CSG_HAVE_JS2WASM_CHAT_HOST
 			char cid[CSG_J2W_CONV_ID_MAX] = "";
@@ -12784,12 +12836,19 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				} else {
 					size_t patch_bytes = has_script ? eval_patch_bytes
 					                                : csg_j2w_host_last_patch_bytes(&g_j2w_host);
+					static char j2w_dispatch_patch_hex[CSG_VDOM_PATCH_CAP * 2u + 1u];
+					j2w_dispatch_patch_hex[0] = '\0';
+					if (patch_bytes > 0u) {
+						(void)csg_j2w_host_last_patch_hex(&g_j2w_host,
+						                                  j2w_dispatch_patch_hex,
+						                                  sizeof(j2w_dispatch_patch_hex));
+					}
 					snprintf(out_buf, sizeof(out_buf),
 					         "{\"ok\":true,\"enabled\":true,\"dispatched\":%s,"
 					         "\"evaluated\":%s,\"node_id\":%u,\"event_mask\":%u,"
 					         "\"node_count\":%u,\"patch_bytes\":%llu,"
 					         "\"ops_count\":%u,\"eval_count\":%llu,"
-					         "\"active_bytes\":%llu}",
+					         "\"active_bytes\":%llu,\"patch_hex\":\"%s\"}",
 					         dispatched ? "true" : "false",
 					         has_script ? "true" : "false",
 					         valid_event_args ? (unsigned)node_id_i : 0u,
@@ -12798,7 +12857,8 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					         (unsigned long long)patch_bytes,
 					         (unsigned)csg_j2w_host_last_ops_count(&g_j2w_host),
 					         (unsigned long long)csg_j2w_host_eval_count(&g_j2w_host),
-					         (unsigned long long)csg_j2w_host_active_bytes(&g_j2w_host));
+					         (unsigned long long)csg_j2w_host_active_bytes(&g_j2w_host),
+					         j2w_dispatch_patch_hex);
 					send_json(cfd, 200, "OK", out_buf);
 				}
 			}
@@ -12983,10 +13043,18 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						}
 					}
 
+					static char j2w_batch_patch_hex[CSG_VDOM_PATCH_CAP * 2u + 1u];
+					j2w_batch_patch_hex[0] = '\0';
+					if (total_patch_bytes > 0u) {
+						(void)csg_j2w_host_last_patch_hex(&g_j2w_host,
+						                                  j2w_batch_patch_hex,
+						                                  sizeof(j2w_batch_patch_hex));
+					}
 					snprintf(out_buf, sizeof(out_buf),
 					         "{\"ok\":%s,\"enabled\":true,\"count\":%u,\"executed\":%u,"
 					         "\"eval_failed\":%u,\"node_count\":%u,\"patch_bytes\":%llu,"
-					         "\"ops_count\":%u,\"eval_count\":%llu,\"active_bytes\":%llu}",
+					         "\"ops_count\":%u,\"eval_count\":%llu,\"active_bytes\":%llu,"
+					         "\"patch_hex\":\"%s\"}",
 					         (eval_failed == 0u) ? "true" : "false",
 					         (unsigned)action_count,
 					         (unsigned)executed,
@@ -12995,7 +13063,8 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					         (unsigned long long)total_patch_bytes,
 					         (unsigned)total_ops_count,
 					         (unsigned long long)csg_j2w_host_eval_count(&g_j2w_host),
-					         (unsigned long long)csg_j2w_host_active_bytes(&g_j2w_host));
+					         (unsigned long long)csg_j2w_host_active_bytes(&g_j2w_host),
+					         j2w_batch_patch_hex);
 					send_json(cfd, 200, "OK", out_buf);
 				}
 			}

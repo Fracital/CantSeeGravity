@@ -13,6 +13,23 @@
 (function (global) {
   "use strict";
 
+  var J2W_SHORTCUTS_NODE = Object.freeze({
+    paletteOpen: 821,
+    paletteClose: 822,
+    shortcutDispatch: 823
+  });
+  var J2W_EV_CLICK = 1 << 1;
+  var J2W_EV_KEYDOWN = 1 << 4;
+
+  function dispatchShortcutsJs2Wasm(nodeId, eventMask, payload) {
+    try {
+      var client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+      if (!client || typeof client.dispatchEvent !== "function") return;
+      var raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+      Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(function () {});
+    } catch (_) {}
+  }
+
   var IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
 
   function i18nMsg(id, fallback) {
@@ -1826,6 +1843,11 @@
 
     var matchedShortcut = (payload && payload.shortcut) || (entry ? displayHint(entry) : "");
     var detail = { actionId: actionId, shortcut: matchedShortcut, target: target, payload: payload || null, timestamp: Date.now() };
+    dispatchShortcutsJs2Wasm(J2W_SHORTCUTS_NODE.shortcutDispatch, J2W_EV_KEYDOWN, {
+      actionId: String(actionId || ""),
+      shortcut: String(matchedShortcut || ""),
+      target: String(target || "")
+    });
     if (typeof CustomEvent === "function") {
       if (typeof global.dispatchEvent === "function") {
         global.dispatchEvent(new CustomEvent("csg:shortcut", { detail: { actionId: actionId, shortcut: matchedShortcut, target: target } }));
@@ -1999,12 +2021,21 @@
       this.els.input.focus();
       this.els.input.select();
     }
+    dispatchShortcutsJs2Wasm(J2W_SHORTCUTS_NODE.paletteOpen, J2W_EV_CLICK, {
+      mode: this.mode ? this.mode.id : ""
+    });
   };
 
   CsgShortcutsController.prototype.closePalette = function () {
+    var wasOpen = this.paletteOpen;
     this.paletteOpen = false;
     if (this.els.backdrop) this.els.backdrop.hidden = true;
     if (this.els.prefixMenu) this.els.prefixMenu.hidden = true;
+    if (wasOpen) {
+      dispatchShortcutsJs2Wasm(J2W_SHORTCUTS_NODE.paletteClose, J2W_EV_CLICK, {
+        mode: this.mode ? this.mode.id : ""
+      });
+    }
   };
 
   CsgShortcutsController.prototype.buildGroups = function () {
