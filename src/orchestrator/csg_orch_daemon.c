@@ -14939,7 +14939,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			cancel_goal_idempotent_json(gid, now_ms, out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/terminal/exec") == 0) {
-			char cmd[4096] = "", cwd_in[512] = "", eff_cwd[512] = "/home/dev/src/cantseegravity";
+			char cmd[4096] = "", cwd_in[512] = "", eff_cwd[1024] = "/home/dev/src/cantseegravity";
 			extract_json_str(body, "command", cmd, sizeof(cmd));
 			extract_json_str(body, "cwd", cwd_in, sizeof(cwd_in));
 			if (cmd[0] == '\0') {
@@ -14949,9 +14949,9 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					if (cwd_in[0] == '~' && (cwd_in[1] == '/' || cwd_in[1] == '\0')) {
 						const char *home = getenv("HOME");
 						if (!home || !home[0]) home = "/home/dev";
-						snprintf(eff_cwd, sizeof(eff_cwd), "%s%s", home, cwd_in + 1);
+						snprintf(eff_cwd, sizeof(eff_cwd), "%.255s%.510s", home, cwd_in + 1);
 					} else {
-						snprintf(eff_cwd, sizeof(eff_cwd), "%s", cwd_in);
+						snprintf(eff_cwd, sizeof(eff_cwd), "%.511s", cwd_in);
 					}
 				}
 				struct stat cst;
@@ -15039,8 +15039,8 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						int wstatus = 0;
 						waitpid(pid, &wstatus, 0);
 						int exit_code = timed_out ? 124 : (WIFEXITED(wstatus) ? WEXITSTATUS(wstatus) : 1);
-						char next_cwd[512];
-						snprintf(next_cwd, sizeof(next_cwd), "%s", eff_cwd);
+						char next_cwd[1024];
+						snprintf(next_cwd, sizeof(next_cwd), "%.511s", eff_cwd);
 						if (raw) {
 							char *m_pwd = strstr(raw, "\n__CSG_PWD__:");
 							if (m_pwd) {
