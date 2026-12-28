@@ -7788,7 +7788,7 @@ function setupShellDropdownsAndProjects() {
   };
 
   /* Mutually-exclusive main view router (#2018 item 1): "home" | "chat" | "plugins" | "automations" */
-  const setActiveMainView = (view) => {
+  function setActiveMainView(view) {
     const homeScroll = document.getElementById("home-scroll");
     const chatSlot = document.getElementById("csg-slot-chat");
     const composerSlot = document.getElementById("csg-slot-composer");
@@ -7859,7 +7859,7 @@ function setupShellDropdownsAndProjects() {
       renderChatTimeline(null);
       mountFloatingOverviewCard("");
     }
-  };
+  }
 
   /* Verbatim Antigravity 2.43.1 Plugins view with 2-col Featured Hero Carousel & self-hosted catalog.json (#1806, #1900, #2018 item 3) */
   let pluginsActiveTab = "browse";
