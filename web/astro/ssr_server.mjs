@@ -704,7 +704,13 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
     const nextHash = tok && !String(location.hash || "").includes("t=")
       ? "#t=" + encodeURIComponent(tok)
       : String(location.hash || "");
-    if (location.pathname === "/" && cid && /^[0-9a-f-]{8,64}$/i.test(cid)) {
+    if (location.pathname === "/automations" || location.pathname.startsWith("/automations/")) {
+      const qs = sp.toString();
+      history.replaceState(null, "", "/sidecars" + (qs ? "?" + qs : "") + nextHash);
+    } else if (location.pathname === "/plugins" || location.pathname.startsWith("/plugins/")) {
+      const qs = sp.toString();
+      history.replaceState(null, "", "/customizations" + (qs ? "?" + qs : "") + nextHash);
+    } else if (location.pathname === "/" && cid && /^[0-9a-f-]{8,64}$/i.test(cid)) {
       sp.delete("c");
       const qs = sp.toString();
       history.replaceState(null, "", "/c/" + encodeURIComponent(cid) + (qs ? "?" + qs : "") + nextHash);
