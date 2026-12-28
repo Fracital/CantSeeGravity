@@ -4574,37 +4574,6 @@ static void stream_conversation_sse(
 		free(sc);
 		if (fsize > last_seq) last_seq = fsize;
 	} else {
-		sqlite3 *db = NULL;
-		if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
-		                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-			sqlite3_stmt *stmt = NULL;
-			const char *sql =
-				"SELECT COALESCE(title,''), COALESCE(preview,''), COALESCE(status,''), COALESCE(step_count,0) "
-				"FROM conversation_summaries WHERE conversation_id = ? LIMIT 1;";
-			if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
-				sqlite3_bind_text(stmt, 1, conv_id, -1, SQLITE_STATIC);
-				if (sqlite3_step(stmt) == SQLITE_ROW) {
-					const char *title = (const char *)sqlite3_column_text(stmt, 0);
-					const char *preview = (const char *)sqlite3_column_text(stmt, 1);
-					const char *status = (const char *)sqlite3_column_text(stmt, 2);
-					int steps = sqlite3_column_int(stmt, 3);
-					char etitle[256], eprev[512], estat[96], ev_data[1280];
-					json_escape_into(title ? title : "", etitle, sizeof(etitle));
-					json_escape_into(preview ? preview : "", eprev, sizeof(eprev));
-					json_escape_into(status ? status : "", estat, sizeof(estat));
-					snprintf(ev_data, sizeof(ev_data),
-					         "{\"seq\":1,\"step_index\":%d,\"conversation_id\":\"%s\",\"role\":\"assistant\","
-					         "\"source\":\"sqlite\",\"title\":\"%s\",\"text\":\"%s\",\"thinking\":\"\","
-					         "\"tool_calls\":[],\"status\":\"%s\"}",
-					         steps, conv_id, etitle, eprev, live_status);
-					send_sse_event(fd, "turn", ev_data);
-					streamed = 1;
-					last_seq = 1;
-				}
-				sqlite3_finalize(stmt);
-			}
-			sqlite3_close(db);
-		}
 		if (rpc_ctx) {
 			uint8_t pb_req[128];
 			uint8_t pb_resp[512];
@@ -7127,6 +7096,48 @@ static void count_swarm_members_states(
 	if (out_waiting) *out_waiting = waiting;
 }
 
+static bool text_has_unquoted_goal_marker(const char *text) {
+	if (!text || text[0] == '\0') return false;
+	static const char *const k_markers[2] = {
+		"<!-- GOAL_COMPLETE -->",
+		"<!-- GOAL_CANCELLED -->"
+	};
+	for (size_t mi = 0u; mi < 2u; mi++) {
+		const char *needle = k_markers[mi];
+		const char *p = text;
+		while ((p = strstr(p, needle)) != NULL) {
+			bool quoted = false;
+			if (p > text) {
+				char prev = p[-1];
+				if (prev == '`' || prev == '\'' || prev == '"') {
+					quoted = true;
+				}
+			}
+			if (!quoted && p > text) {
+				size_t back = (size_t)(p - text);
+				if (back > 24u) back = 24u;
+				const char *ctx = p - back;
+				size_t clen = back;
+				char low[32];
+				for (size_t i = 0u; i < clen && i + 1u < sizeof(low); i++) {
+					unsigned char ch = (unsigned char)ctx[i];
+					low[i] = (char)(ch >= 'A' && ch <= 'Z' ? ch + 32 : ch);
+				}
+				low[clen < sizeof(low) ? clen : sizeof(low) - 1u] = '\0';
+				if (strstr(low, "not ") != NULL ||
+				    strstr(low, "never ") != NULL ||
+				    strstr(low, "do not emit") != NULL ||
+				    strstr(low, "don't emit") != NULL) {
+					quoted = true;
+				}
+			}
+			if (!quoted) return true;
+			p += 4;
+		}
+	}
+	return false;
+}
+
 static void scan_transcript_goals(
 	const char *conv_id,
 	char *out_arr,
@@ -7238,8 +7249,9 @@ static void scan_transcript_goals(
 					}
 				} else if (strstr(lbuf, "\"PLANNER_RESPONSE\"") != NULL) {
 					long_line_is_planner = true;
-					if (strstr(lbuf, "<!-- GOAL_COMPLETE -->") != NULL ||
-					    strstr(lbuf, "<!-- GOAL_CANCELLED -->") != NULL) {
+					char raw_c[4096] = "";
+					if (extract_json_str(lbuf, "content", raw_c, sizeof(raw_c)) &&
+					    text_has_unquoted_goal_marker(raw_c)) {
 						for (uint32_t k = 0u; k < slot->count; k++) {
 							slot->items[k].active = false;
 						}
@@ -7248,8 +7260,7 @@ static void scan_transcript_goals(
 					long_line_is_planner = false;
 				}
 			} else if (long_line_is_planner) {
-				if (strstr(lbuf, "<!-- GOAL_COMPLETE -->") != NULL ||
-				    strstr(lbuf, "<!-- GOAL_CANCELLED -->") != NULL) {
+				if (text_has_unquoted_goal_marker(lbuf)) {
 					for (uint32_t k = 0u; k < slot->count; k++) {
 						slot->items[k].active = false;
 					}
@@ -8805,6 +8816,9 @@ static void swr_serve_thread_snapshot(int cfd, const char *conv_id_in, int req_l
 			if (g_swr_snap[i].valid && g_swr_snap[i].buf && g_swr_snap[i].len > 2u &&
 			    g_swr_snap[i].limit == limit &&
 			    strcmp(g_swr_snap[i].conv_id, conv_id) == 0) {
+				if (cur_size > 0 && !swr_snap_payload_has_turns(g_swr_snap[i].buf)) {
+					continue;
+				}
 				slot = &g_swr_snap[i];
 				break;
 			}
