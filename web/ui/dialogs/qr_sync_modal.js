@@ -38,6 +38,23 @@ const FOCUSABLE_SEL =
 
 const QR_MODAL_SHELL_STYLE_ID = "qr-modal-shell-style";
 
+const J2W_QR_NODE = Object.freeze({
+  modalOpen: 611,
+  toggleWords: 612,
+  clipboardCopy: 613,
+  modalDismiss: 614,
+});
+const J2W_EV_CLICK = 1 << 1;
+
+function dispatchQrJs2Wasm(nodeId, eventMask, payload) {
+  try {
+    const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+    if (!client || typeof client.dispatchEvent !== "function") return;
+    const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+    Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+  } catch {}
+}
+
 const QR_MODAL_SHELL_CSS = `
 @keyframes modalFadeIn {
   from { opacity: 0; }
@@ -332,9 +349,12 @@ export class QrSyncModalController {
     backdrop?.addEventListener("click", this._onBackdropClick);
     positioner?.addEventListener("click", this._onPositionerClick);
 
-    this.toggleWords(false);
+    this.toggleWords(false, { silent: true });
     const startScan = initialMode === "scan" || initialMode === "join";
     this.switchMode(startScan ? "scan" : "present");
+    dispatchQrJs2Wasm(J2W_QR_NODE.modalOpen, J2W_EV_CLICK, {
+      mode: startScan ? "scan" : "present",
+    });
     const firstFocusable = root.querySelector('[data-autofocus="true"]') || root.querySelector(FOCUSABLE_SEL);
     if (firstFocusable instanceof HTMLElement) firstFocusable.focus({ preventScroll: true });
 
@@ -390,10 +410,14 @@ export class QrSyncModalController {
       this.returnFocusEl.focus({ preventScroll: true });
     }
     this.returnFocusEl = null;
+    dispatchQrJs2Wasm(J2W_QR_NODE.modalDismiss, J2W_EV_CLICK, {
+      mode: this.mode,
+      state: this.state,
+    });
     return true;
   }
 
-  toggleWords(force) {
+  toggleWords(force, opts = {}) {
     const next = typeof force === "boolean" ? force : !this.wordsVisible;
     this.wordsVisible = next;
     const root = this.getRoot();
@@ -404,6 +428,11 @@ export class QrSyncModalController {
     if (btn) {
       btn.textContent = next ? "Hide 25 words" : "Can't scan?";
       btn.setAttribute("aria-expanded", next ? "true" : "false");
+    }
+    if (!opts || !opts.silent) {
+      dispatchQrJs2Wasm(J2W_QR_NODE.toggleWords, J2W_EV_CLICK, {
+        visible: next,
+      });
     }
     return next;
   }
@@ -554,6 +583,11 @@ export class QrSyncModalController {
       setTimeout(() => cellEl.removeAttribute("data-copied"), 1200);
     }
     this._flashCopiedState(`Copied word #${index + 1}`);
+    dispatchQrJs2Wasm(J2W_QR_NODE.clipboardCopy, J2W_EV_CLICK, {
+      scope: "word",
+      index: index + 1,
+      ok: Boolean(ok),
+    });
     return ok;
   }
 
@@ -562,6 +596,11 @@ export class QrSyncModalController {
     const text = this.words.join(" ");
     const ok = await this._writeClipboard(text);
     this._flashCopiedState("Copied all 25 sync chain words");
+    dispatchQrJs2Wasm(J2W_QR_NODE.clipboardCopy, J2W_EV_CLICK, {
+      scope: "all",
+      count: this.words.length,
+      ok: Boolean(ok),
+    });
     return ok;
   }
 

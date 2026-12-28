@@ -23,7 +23,15 @@ const SCROLL_BTN_THRESHOLD_PX = 100;   /* parity/reverse/bundles/main.js @506250
 const J2W_CHAT_NODE = Object.freeze({
   toolGroupToggle: 301,
   changedFilesToggle: 302,
-  codeBlockCopy: 303
+  codeBlockCopy: 303,
+  codeBlockHeader: 304,
+  codeBlockWrap: 305,
+  codeBlockExpand: 306,
+  responseCopy: 307,
+  responseRetry: 308,
+  responseThumb: 309,
+  sidecarLink: 310,
+  conversationLink: 311
 });
 const J2W_EV_CLICK = 1 << 1;
 
@@ -1857,7 +1865,13 @@ export function createInlineErrorBanner({ kind = "connection", message = "", det
       retryBtn.type = "button";
       retryBtn.className = "px-2 py-0.5 rounded-md border border-error/30 bg-transparent text-xs font-medium text-error hover:bg-error/15 cursor-pointer";
       retryBtn.textContent = "Retry";
-      retryBtn.addEventListener("click", () => onRetry());
+      retryBtn.addEventListener("click", () => {
+        dispatchChatJs2Wasm(J2W_CHAT_NODE.responseRetry, J2W_EV_CLICK, {
+          source: "error_banner",
+          kind
+        });
+        onRetry();
+      });
       actions.appendChild(retryBtn);
     }
     if (typeof onDismiss === "function") {
@@ -2326,7 +2340,16 @@ export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
 
   const hdr = document.createElement("div");
   if (bindPrimaryIds) hdr.id = "csg-codeblock-hdr-0";
+  hdr.dataset.csgHeaderBound = "1";
   hdr.className = "csg-codeblock-header min-h-7 relative box-border flex flex-row items-center justify-between rounded-t border-b border-border px-2 py-0.5";
+  hdr.addEventListener("click", (ev) => {
+    const tgt = ev && ev.target;
+    if (tgt && typeof tgt.closest === "function" && tgt.closest("button")) return;
+    dispatchChatJs2Wasm(J2W_CHAT_NODE.codeBlockHeader, J2W_EV_CLICK, {
+      lang: rawLang || "text",
+      bytes: codeText.length
+    });
+  });
 
   const chip = document.createElement("div");
   if (bindPrimaryIds) chip.id = "csg-code-lang-0";
@@ -2944,10 +2967,16 @@ export class ChatSurfaceController {
         copyBtn.type = "button";
         if (isFirstUser) copyBtn.id = "csg-user-copy-1";
         copyBtn.setAttribute("data-csg-action", "chat.message.copy");
+        copyBtn.dataset.csgActionBound = "1";
         copyBtn.className = "csg-action-btn";
         copyBtn.textContent = "Copy";
         copyBtn.addEventListener("click", () => {
           if (navigator.clipboard) navigator.clipboard.writeText(turn.content).catch(() => {});
+          dispatchChatJs2Wasm(J2W_CHAT_NODE.responseCopy, J2W_EV_CLICK, {
+            role: "user",
+            stepIndex: turn.step_index,
+            bytes: String(turn.content || "").length
+          });
           copyBtn.textContent = "Copied";
           setTimeout(() => { copyBtn.textContent = "Copy"; }, 2000);
         });
@@ -3069,10 +3098,16 @@ export class ChatSurfaceController {
         copyBtn.type = "button";
         if (isFirstAssistant) copyBtn.id = "csg-act-copy-0";
         copyBtn.setAttribute("data-csg-action", "chat.message.copy");
+        copyBtn.dataset.csgActionBound = "1";
         copyBtn.className = "csg-action-btn";
         copyBtn.textContent = "Copy";
         copyBtn.addEventListener("click", () => {
           if (navigator.clipboard) navigator.clipboard.writeText(turn.content || "").catch(() => {});
+          dispatchChatJs2Wasm(J2W_CHAT_NODE.responseCopy, J2W_EV_CLICK, {
+            role: "assistant",
+            stepIndex: turn.step_index,
+            bytes: String(turn.content || "").length
+          });
           copyBtn.textContent = "Copied";
           setTimeout(() => { copyBtn.textContent = "Copy"; }, 2000);
         });
@@ -3082,30 +3117,54 @@ export class ChatSurfaceController {
         forkBtn.type = "button";
         if (isFirstAssistant) forkBtn.id = "csg-act-fork-0";
         forkBtn.setAttribute("data-csg-action", "chat.turn.fork");
+        forkBtn.dataset.csgActionBound = "1";
         forkBtn.setAttribute("aria-label", getChatMessage("6349591039363328137"));
         forkBtn.className = "csg-action-btn";
         forkBtn.textContent = getChatMessage("6349591039363328137");
-        forkBtn.addEventListener("click", () => this.forkFromTurn(idx));
+        forkBtn.addEventListener("click", () => {
+          dispatchChatJs2Wasm(J2W_CHAT_NODE.responseRetry, J2W_EV_CLICK, {
+            action: "fork",
+            stepIndex: turn.step_index,
+            conversationId: chat.conversation_id || ""
+          });
+          this.forkFromTurn(idx);
+        });
         actions.appendChild(forkBtn);
 
         const goodBtn = document.createElement("button");
         goodBtn.type = "button";
         if (isFirstAssistant) goodBtn.id = "csg-act-up-0";
         goodBtn.setAttribute("data-csg-action", "chat.feedback.up");
+        goodBtn.dataset.csgActionBound = "1";
         goodBtn.setAttribute("aria-label", getChatMessage("5351701614056809666"));
         goodBtn.className = "csg-action-btn" + (turn.feedback === "up" ? " is-active" : "");
         goodBtn.textContent = getChatMessage("5351701614056809666");
-        goodBtn.addEventListener("click", () => this.setFeedback(idx, "up"));
+        goodBtn.addEventListener("click", () => {
+          dispatchChatJs2Wasm(J2W_CHAT_NODE.responseThumb, J2W_EV_CLICK, {
+            rating: "up",
+            stepIndex: turn.step_index,
+            conversationId: chat.conversation_id || ""
+          });
+          this.setFeedback(idx, "up");
+        });
         actions.appendChild(goodBtn);
 
         const badBtn = document.createElement("button");
         badBtn.type = "button";
         if (isFirstAssistant) badBtn.id = "csg-act-down-0";
         badBtn.setAttribute("data-csg-action", "chat.feedback.down");
+        badBtn.dataset.csgActionBound = "1";
         badBtn.setAttribute("aria-label", getChatMessage("2873013010102492996"));
         badBtn.className = "csg-action-btn" + (turn.feedback === "down" ? " is-active" : "");
         badBtn.textContent = getChatMessage("2873013010102492996");
-        badBtn.addEventListener("click", () => this.setFeedback(idx, "down"));
+        badBtn.addEventListener("click", () => {
+          dispatchChatJs2Wasm(J2W_CHAT_NODE.responseThumb, J2W_EV_CLICK, {
+            rating: "down",
+            stepIndex: turn.step_index,
+            conversationId: chat.conversation_id || ""
+          });
+          this.setFeedback(idx, "down");
+        });
         actions.appendChild(badBtn);
 
         const meta = document.createElement("span");
@@ -3224,16 +3283,22 @@ export class ChatSurfaceController {
 function wireInteractivePills(container) {
   if (!container || typeof container.querySelectorAll !== "function") return;
   container.querySelectorAll("[data-sidecar-uri]").forEach((btn) => {
+    if (btn.dataset && btn.dataset.csgLinkBound === "1") return;
+    if (btn.dataset) btn.dataset.csgLinkBound = "1";
     btn.addEventListener("click", () => {
       const uri = btn.getAttribute("data-sidecar-uri") || "";
+      dispatchChatJs2Wasm(J2W_CHAT_NODE.sidecarLink, J2W_EV_CLICK, { uri });
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("csg:open-sidecar", { detail: { uri } }));
       }
     });
   });
   container.querySelectorAll("[data-conversation-id]").forEach((btn) => {
+    if (btn.dataset && btn.dataset.csgLinkBound === "1") return;
+    if (btn.dataset) btn.dataset.csgLinkBound = "1";
     btn.addEventListener("click", () => {
       const id = btn.getAttribute("data-conversation-id") || "";
+      dispatchChatJs2Wasm(J2W_CHAT_NODE.conversationLink, J2W_EV_CLICK, { conversationId: id });
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("csg:open-conversation", { detail: { id, conversationId: id } }));
       }
@@ -4524,6 +4589,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     copyBtn.type = "button";
     copyBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
     copyBtn.setAttribute("data-csg-action", "chat.message.copy");
+    copyBtn.dataset.csgActionBound = "1";
     copyBtn.setAttribute("aria-label", "Copy");
     copyBtn.title = "Copy";
     copyBtn.innerHTML = ICON_COPY_SVG;
@@ -4531,6 +4597,12 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       if (typeof navigator !== "undefined" && navigator.clipboard) {
         navigator.clipboard.writeText(turn.content || "").catch(() => {});
       }
+      dispatchChatJs2Wasm(J2W_CHAT_NODE.responseCopy, J2W_EV_CLICK, {
+        role: "assistant",
+        stepIndex: turn.step_index,
+        bytes: String(turn.content || "").length,
+        conversationId: opts.conversationId || ""
+      });
       copyBtn.innerHTML = ICON_CHECK_SVG;
       copyBtn.setAttribute("aria-label", "Copied");
       setTimeout(() => {
@@ -4544,10 +4616,16 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     forkBtn.type = "button";
     forkBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
     forkBtn.setAttribute("data-csg-action", "chat.turn.fork");
+    forkBtn.dataset.csgActionBound = "1";
     forkBtn.setAttribute("aria-label", "Fork Conversation");
     forkBtn.title = "Fork Conversation";
     forkBtn.innerHTML = ICON_FORK_SVG;
     forkBtn.addEventListener("click", () => {
+      dispatchChatJs2Wasm(J2W_CHAT_NODE.responseRetry, J2W_EV_CLICK, {
+        action: "fork",
+        stepIndex: turn.step_index,
+        conversationId: opts.conversationId || ""
+      });
       if (typeof opts.onFork === "function") opts.onFork(turn);
       else if (typeof opts.onRetry === "function") opts.onRetry(turn);
       else if (typeof window !== "undefined") {
@@ -4560,6 +4638,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     upBtn.type = "button";
     upBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
     upBtn.setAttribute("data-csg-action", "chat.feedback.up");
+    upBtn.dataset.csgActionBound = "1";
     upBtn.setAttribute("aria-label", "Good response");
     upBtn.setAttribute("aria-pressed", "false");
     upBtn.title = "Good response";
@@ -4569,6 +4648,11 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       downBtn.setAttribute("aria-pressed", "false");
       upBtn.classList.add("text-primary");
       downBtn.classList.remove("text-primary");
+      dispatchChatJs2Wasm(J2W_CHAT_NODE.responseThumb, J2W_EV_CLICK, {
+        rating: "up",
+        stepIndex: turn.step_index,
+        conversationId: opts.conversationId || ""
+      });
       try {
         if (typeof opts.onFeedback === "function") opts.onFeedback(turn, "up");
       } finally {
@@ -4590,6 +4674,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     downBtn.type = "button";
     downBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
     downBtn.setAttribute("data-csg-action", "chat.feedback.down");
+    downBtn.dataset.csgActionBound = "1";
     downBtn.setAttribute("aria-label", "Bad response");
     downBtn.setAttribute("aria-pressed", "false");
     downBtn.title = "Bad response";
@@ -4599,6 +4684,11 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       upBtn.setAttribute("aria-pressed", "false");
       downBtn.classList.add("text-primary");
       upBtn.classList.remove("text-primary");
+      dispatchChatJs2Wasm(J2W_CHAT_NODE.responseThumb, J2W_EV_CLICK, {
+        rating: "down",
+        stepIndex: turn.step_index,
+        conversationId: opts.conversationId || ""
+      });
       try {
         if (typeof opts.onFeedback === "function") opts.onFeedback(turn, "down");
       } finally {
@@ -6050,6 +6140,76 @@ if (typeof window !== "undefined") {
             copyBtn.setAttribute("aria-label", origLabel);
           }, 1000);
           return;
+        }
+        const codeWrapBtn = t.closest('button[data-csg-action="chat.code.wrap"]');
+        if (codeWrapBtn) {
+          const box = codeWrapBtn.closest(".md-code-surface, .csg-codeblock");
+          const pre = box && box.querySelector(".csg-code-pre, pre");
+          const langEl = box && box.querySelector(".csg-code-lang");
+          const wrapped = pre ? !pre.classList.toggle("is-nowrap") : true;
+          dispatchChatJs2Wasm(J2W_CHAT_NODE.codeBlockWrap, J2W_EV_CLICK, {
+            lang: (langEl && langEl.textContent ? langEl.textContent.trim() : "") || "text",
+            wrapped
+          });
+          return;
+        }
+        const codeExpandBtn = t.closest('button[data-csg-action="chat.code.expand"]');
+        if (codeExpandBtn) {
+          const box = codeExpandBtn.closest(".md-code-surface, .csg-codeblock");
+          const langEl = box && box.querySelector(".csg-code-lang");
+          const expanded = box ? box.classList.toggle("is-expanded") : false;
+          dispatchChatJs2Wasm(J2W_CHAT_NODE.codeBlockExpand, J2W_EV_CLICK, {
+            lang: (langEl && langEl.textContent ? langEl.textContent.trim() : "") || "text",
+            expanded
+          });
+          return;
+        }
+        const codeHdr = t.closest(".csg-codeblock-header");
+        if (codeHdr && codeHdr.dataset.csgHeaderBound !== "1" && !t.closest("button")) {
+          const box = codeHdr.closest(".md-code-surface, .csg-codeblock");
+          const langEl = codeHdr.querySelector(".csg-code-lang");
+          const codeEl = box && box.querySelector("pre > code, pre");
+          dispatchChatJs2Wasm(J2W_CHAT_NODE.codeBlockHeader, J2W_EV_CLICK, {
+            lang: (langEl && langEl.textContent ? langEl.textContent.trim() : "") || "text",
+            bytes: codeEl && codeEl.textContent ? codeEl.textContent.length : 0
+          });
+          return;
+        }
+        const respActionBtn = t.closest(
+          'button[data-csg-action="chat.message.copy"], button[data-csg-action="chat.turn.fork"], button[data-csg-action="chat.turn.retry"], button[data-csg-action="chat.feedback.up"], button[data-csg-action="chat.feedback.down"]'
+        );
+        if (respActionBtn && respActionBtn.dataset.csgActionBound !== "1") {
+          const act = respActionBtn.getAttribute("data-csg-action") || "";
+          if (act === "chat.message.copy") {
+            dispatchChatJs2Wasm(J2W_CHAT_NODE.responseCopy, J2W_EV_CLICK, { source: "ssr_toolbar" });
+          } else if (act === "chat.turn.fork" || act === "chat.turn.retry") {
+            dispatchChatJs2Wasm(J2W_CHAT_NODE.responseRetry, J2W_EV_CLICK, {
+              action: act === "chat.turn.retry" ? "retry" : "fork",
+              source: "ssr_toolbar"
+            });
+          } else if (act === "chat.feedback.up" || act === "chat.feedback.down") {
+            dispatchChatJs2Wasm(J2W_CHAT_NODE.responseThumb, J2W_EV_CLICK, {
+              rating: act === "chat.feedback.up" ? "up" : "down",
+              source: "ssr_toolbar"
+            });
+          }
+          return;
+        }
+        const inChatThread = t.closest("#csg-slot-chat, .csg-live-chat-thread, [data-markdown-root]");
+        if (inChatThread) {
+          const sidecarEl = t.closest('[data-sidecar-uri], a[href^="sidecar://"]');
+          if (sidecarEl && (!sidecarEl.dataset || sidecarEl.dataset.csgLinkBound !== "1")) {
+            const uri = sidecarEl.getAttribute("data-sidecar-uri") || sidecarEl.getAttribute("href") || "";
+            dispatchChatJs2Wasm(J2W_CHAT_NODE.sidecarLink, J2W_EV_CLICK, { uri });
+            return;
+          }
+          const convEl = t.closest('button[data-conversation-id], a[data-conversation-id], a[href^="conversation://"]');
+          if (convEl && (!convEl.dataset || convEl.dataset.csgLinkBound !== "1")) {
+            const rawHref = convEl.getAttribute("href") || "";
+            const id = convEl.getAttribute("data-conversation-id") || rawHref.replace(/^conversation:\/\//i, "");
+            dispatchChatJs2Wasm(J2W_CHAT_NODE.conversationLink, J2W_EV_CLICK, { conversationId: id });
+            return;
+          }
         }
         const wfSel = "button[data-ssr-collapsible-btn=\"1\"], button[aria-expanded][data-test" + "id=\"worked-for-collapsible\"]";
         const btn = t.closest(wfSel);

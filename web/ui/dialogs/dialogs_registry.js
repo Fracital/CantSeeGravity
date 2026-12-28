@@ -340,6 +340,22 @@ const FOCUSABLE_SELECTOR =
 
 const STORAGE_KEY = "csg:dialogs:state:v1";
 
+const J2W_DIALOGS_NODE = Object.freeze({
+  modalOpen: 601,
+  modalConfirm: 602,
+  modalDismiss: 603,
+});
+const J2W_EV_CLICK = 1 << 1;
+
+function dispatchDialogsJs2Wasm(nodeId, eventMask, payload) {
+  try {
+    const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+    if (!client || typeof client.dispatchEvent !== "function") return;
+    const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+    Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+  } catch {}
+}
+
 export class OverlayController {
   constructor(registry = OVERLAY_REGISTRY) {
     this.registry = new Map(registry.map((def) => [def.id, def]));
@@ -428,6 +444,10 @@ export class OverlayController {
         dialogEl;
       if (target instanceof HTMLElement) target.focus({ preventScroll: true });
     }
+    dispatchDialogsJs2Wasm(J2W_DIALOGS_NODE.modalOpen, J2W_EV_CLICK, {
+      id: String(id || ""),
+      kind: def.kind || "",
+    });
     return true;
   }
 
@@ -446,6 +466,10 @@ export class OverlayController {
     const opener = this.returnFocusMap.get(id);
     this.returnFocusMap.delete(id);
     if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+    dispatchDialogsJs2Wasm(J2W_DIALOGS_NODE.modalDismiss, J2W_EV_CLICK, {
+      id: String(id || ""),
+      kind: def.kind || "",
+    });
     return true;
   }
 
@@ -731,6 +755,12 @@ export function installGlobalDialogBridge(controller) {
     el.setAttribute("data-action", actionName);
     el.addEventListener(evType, (ev) => {
       if (actionName === "overlay.modal.close" || actionName === "overlay.modal.outside_press" || actionName === "overlay.modal.confirm") {
+        if (actionName === "overlay.modal.confirm") {
+          dispatchDialogsJs2Wasm(J2W_DIALOGS_NODE.modalConfirm, J2W_EV_CLICK, {
+            id: "agy-dialog",
+            action: actionName,
+          });
+        }
         controller.close("agy-dialog");
       } else if (actionName === "overlay.sheet.dismiss") {
         controller.close("bottom-sheet");
@@ -866,6 +896,10 @@ export function installGlobalDialogBridge(controller) {
         pos.append(dlg);
         host.append(backdrop, pos);
         document.body.appendChild(host);
+        dispatchDialogsJs2Wasm(J2W_DIALOGS_NODE.modalOpen, J2W_EV_CLICK, {
+          id: "csg-confirm",
+          destructive,
+        });
 
         const finish = (val) => {
           document.removeEventListener("keydown", onKey, true);
@@ -873,6 +907,14 @@ export function installGlobalDialogBridge(controller) {
           if (prevFocus && prevFocus.isConnected) {
             prevFocus.focus({ preventScroll: true });
           }
+          dispatchDialogsJs2Wasm(
+            val ? J2W_DIALOGS_NODE.modalConfirm : J2W_DIALOGS_NODE.modalDismiss,
+            J2W_EV_CLICK,
+            {
+              id: "csg-confirm",
+              confirmed: Boolean(val),
+            }
+          );
           resolve(val);
         };
         const onKey = (ev) => {

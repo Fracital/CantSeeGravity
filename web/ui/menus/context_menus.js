@@ -12,6 +12,22 @@ const TESTID_ATTR = "data-testid";
 const POPUP_TESTID = "context-menu-popup";
 const SUBMENU_POPUP_TESTID = "context-menu-submenu-popup";
 
+const J2W_CTX_MENU_NODE = Object.freeze({
+  contextMenuOpen: 611,
+  actionSelect: 612,
+  submenuOpen: 613
+});
+const J2W_EV_CLICK = 1 << 1;
+
+function dispatchContextMenuJs2Wasm(nodeId, eventMask, payload) {
+  try {
+    const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+    if (!client || typeof client.dispatchEvent !== "function") return;
+    const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+    Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+  } catch {}
+}
+
 export const CLS_CTX_PANEL =
   "agy-overlay bg-card text-foreground rounded-[10px] border border-border " +
   "shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col " +
@@ -758,6 +774,12 @@ export function executeMenuAction(action, detail = {}) {
   if (!action) return false;
   const cid = String(detail.conversationId || detail.id || "").trim();
   const title = String(detail.conversationTitle || detail.targetText || "").trim();
+  dispatchContextMenuJs2Wasm(J2W_CTX_MENU_NODE.actionSelect, J2W_EV_CLICK, {
+    action: String(action),
+    menuId: String(detail.menuId || ""),
+    itemId: String(detail.itemId || ""),
+    conversationId: cid
+  });
   if (action === "file_link:open") {
     if (typeof window !== "undefined") {
       window.dispatchEvent(
@@ -1195,6 +1217,7 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       openSubmenus.push(entry);
 
       const openThisSubmenu = () => {
+        const wasExpanded = row.getAttribute("aria-expanded") === "true";
         closeAllSubmenus();
         const parentRect = popup.getBoundingClientRect();
         const rowRect = row.getBoundingClientRect();
@@ -1240,6 +1263,13 @@ function buildVerbatimMenuPopup(def, opts = {}) {
         wrap.style.left = `${sx}px`;
         wrap.style.top = `${sy}px`;
         row.setAttribute("aria-expanded", "true");
+        if (!wasExpanded) {
+          dispatchContextMenuJs2Wasm(J2W_CTX_MENU_NODE.submenuOpen, J2W_EV_CLICK, {
+            menuId: String(def.id || ""),
+            itemId: String(item.id || ""),
+            submenuId: String(subDef.id || "")
+          });
+        }
       };
 
       row.addEventListener("pointerenter", () => {
@@ -1501,6 +1531,11 @@ export function bindContextMenus(rootEl = document.body) {
     } else if (popup && typeof popup.focus === "function") {
       popup.focus({ preventScroll: true });
     }
+    dispatchContextMenuJs2Wasm(J2W_CTX_MENU_NODE.contextMenuOpen, J2W_EV_CLICK, {
+      menuId: String(def.id || ""),
+      target: String(def.targetAttr || ""),
+      conversationId: String(context.conversationId || "")
+    });
     return pos;
   };
 

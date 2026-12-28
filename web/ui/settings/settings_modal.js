@@ -484,6 +484,9 @@ const J2W_SETTINGS_NODE = Object.freeze({
   paneSwitch: 201,
   searchFilter: 202,
   themePick: 203,
+  toggleSwitch: 204,
+  selectChange: 205,
+  textEditorInput: 206,
 });
 const J2W_EV_CLICK = 1 << 1;
 const J2W_EV_INPUT = 1 << 2;
@@ -4294,6 +4297,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const valid = /^#[0-9a-fA-F]{6}$/.test(inp.value.trim());
         inp.classList.toggle("csg-color-invalid", !valid);
         inp.setAttribute("aria-invalid", valid ? "false" : "true");
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: String(inp.dataset.colorKey || ""),
+          length: inp.value.length,
+        });
         if (valid) {
           state[inp.dataset.colorKey] = inp.value.trim();
           emit(Number(inp.dataset.eventId), inp.value.trim());
@@ -4305,6 +4312,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
       btn.addEventListener("click", () => {
         state[btn.dataset.radioGroup] = btn.dataset.radioValue;
         emit(Number(btn.dataset.eventId), btn.dataset.radioValue);
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.selectChange, J2W_EV_CLICK, {
+          key: String(btn.dataset.radioGroup || ""),
+          value: String(btn.dataset.radioValue || ""),
+        });
         render();
       });
     });
@@ -4325,6 +4336,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
           }
           if (key === "contrast") applyTypographyPrefsToDocument();
           if (key === "browserTabs" || key === "sidebarPosition") applyLayoutPrefsToDocument();
+          dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.selectChange, J2W_EV_CLICK, {
+            key: String(key || ""),
+            value: String(val || ""),
+          });
         }
         emit(Number(btn.dataset.eventId), val);
         render();
@@ -4338,6 +4353,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         if (key === "showBrowserTabBar" || key === "moveActiveSessionFirstOnType") applyLayoutPrefsToDocument();
         if (key === "festiveSnow" || key === "festiveFrost" || key === "festiveChristmasHat") applyFestiveEffectsToDocument();
         emit(Number(btn.dataset.eventId), String(state[key]));
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
+          key: String(key || ""),
+          value: Boolean(state[key]),
+        });
         render();
       });
     });
@@ -4365,11 +4384,23 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
     const idNameInp = rootEl.querySelector("[data-identity-name]");
     if (idNameInp) {
-      idNameInp.addEventListener("input", () => { state.identityDisplayName = idNameInp.value; });
+      idNameInp.addEventListener("input", () => {
+        state.identityDisplayName = idNameInp.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: "identityDisplayName",
+          length: idNameInp.value.length,
+        });
+      });
     }
     const idBadgeInp = rootEl.querySelector("[data-identity-badge]");
     if (idBadgeInp) {
-      idBadgeInp.addEventListener("input", () => { state.identityPlanBadge = idBadgeInp.value; });
+      idBadgeInp.addEventListener("input", () => {
+        state.identityPlanBadge = idBadgeInp.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: "identityPlanBadge",
+          length: idBadgeInp.value.length,
+        });
+      });
     }
     const idSaveBtn = rootEl.querySelector("[data-identity-save]");
     if (idSaveBtn) {
@@ -4407,6 +4438,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
       idMaskBtn.addEventListener("click", () => {
         state.identityMaskNative = !state.identityMaskNative;
         persistIdentityToDocument();
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
+          key: "identityMaskNative",
+          value: Boolean(state.identityMaskNative),
+        });
         render();
       });
     }
@@ -4414,6 +4449,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
       btn.addEventListener("click", () => {
         state.identityMaskNative = btn.dataset.identityMaskVal === "1";
         persistIdentityToDocument();
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
+          key: "identityMaskNative",
+          value: Boolean(state.identityMaskNative),
+        });
         render();
       });
     });
@@ -4431,6 +4470,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         state.showBrowserTabBar = btn.dataset.apTbEnabled === "1";
         applyLayoutPrefsToDocument();
         emit(SETTINGS_EVENT_IDS.DARK_PRESET, String(state.showBrowserTabBar));
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
+          key: "showBrowserTabBar",
+          value: Boolean(state.showBrowserTabBar),
+        });
         render();
       });
     });
@@ -4440,6 +4483,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         state.browserTabs = btn.dataset.apTbPos === "bottom" ? "bottom" : "top";
         applyLayoutPrefsToDocument();
         emit(SETTINGS_EVENT_IDS.DARK_PRESET, state.browserTabs);
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.selectChange, J2W_EV_CLICK, {
+          key: "browserTabs",
+          value: state.browserTabs,
+        });
         render();
       });
     });
@@ -4448,6 +4495,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         state.sidebarVisible = btn.dataset.apSbVisible === "1";
         applyLayoutPrefsToDocument();
         emit(SETTINGS_EVENT_IDS.DARK_PRESET, String(state.sidebarVisible));
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
+          key: "sidebarVisible",
+          value: Boolean(state.sidebarVisible),
+        });
         render();
       });
     });
@@ -4457,6 +4508,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         state.sidebarPosition = btn.dataset.apSbPos === "right" ? "right" : "left";
         applyLayoutPrefsToDocument();
         emit(SETTINGS_EVENT_IDS.DARK_PRESET, state.sidebarPosition);
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.selectChange, J2W_EV_CLICK, {
+          key: "sidebarPosition",
+          value: state.sidebarPosition,
+        });
         render();
       });
     });
@@ -4466,6 +4521,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         state[key] = btn.dataset.apFestiveVal === "1";
         applyFestiveEffectsToDocument();
         emit(SETTINGS_EVENT_IDS.SNOW_TOGGLE, `${key}:${state[key]}`);
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
+          key: String(key || ""),
+          value: Boolean(state[key]),
+        });
         render();
       });
     });
@@ -4555,6 +4614,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
     rootEl.querySelectorAll("[data-ap-color-hex]").forEach((inp) => {
       inp.addEventListener("input", () => {
         const role = inp.dataset.apColorHex;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: `colorHex:${role || ""}`,
+          length: inp.value.length,
+        });
         const clean = normalizeHexInput(inp.value);
         if (!clean) return;
         applyColorOverride(role, clean);
@@ -4620,6 +4683,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         applyTheme(state.theme);
         applyWallpaperToDocument(state.wallpaper);
         emit(SETTINGS_EVENT_IDS.DARK_PRESET, `glass:${state.glass}`);
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
+          key: "glass",
+          value: state.glass,
+        });
       });
     }
     const apBgClear = rootEl.querySelector("[data-ap-bg-clear]");
@@ -4647,6 +4714,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         state.bgCustomUrl = val;
         applyWallpaperToDocument("custom-wallpaper");
         emit(SETTINGS_EVENT_IDS.DARK_PRESET, "custom-wallpaper");
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: "bgCustomUrl",
+          length: val.length,
+        });
         render();
       });
     }
@@ -4711,6 +4782,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
           }
         }
         emit(Number(sel.dataset.eventId), sel.value);
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.selectChange, J2W_EV_CLICK, {
+          key: String(sel.dataset.selectKey || ""),
+          value: String(sel.value || ""),
+        });
       });
     });
 
@@ -4943,13 +5018,33 @@ export function mountSettingsModal(rootEl, opts = {}) {
         if (tp) {
           tp.mode = sel.value;
           emit(SETTINGS_EVENT_IDS.PERM_TOOLS, `${tp.id}:${tp.mode}`);
+          dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.selectChange, J2W_EV_CLICK, {
+            key: `permTool:${tp.id}`,
+            value: String(tp.mode || ""),
+          });
         }
       });
     });
     const netRuleInp = rootEl.querySelector("[data-net-rule-input]");
-    if (netRuleInp) netRuleInp.addEventListener("input", () => { state.newNetworkPattern = netRuleInp.value; });
+    if (netRuleInp) {
+      netRuleInp.addEventListener("input", () => {
+        state.newNetworkPattern = netRuleInp.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: "newNetworkPattern",
+          length: netRuleInp.value.length,
+        });
+      });
+    }
     const netRuleAct = rootEl.querySelector("[data-net-rule-action]");
-    if (netRuleAct) netRuleAct.addEventListener("change", () => { state.newNetworkAction = netRuleAct.value; });
+    if (netRuleAct) {
+      netRuleAct.addEventListener("change", () => {
+        state.newNetworkAction = netRuleAct.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.selectChange, J2W_EV_CLICK, {
+          key: "newNetworkAction",
+          value: String(netRuleAct.value || ""),
+        });
+      });
+    }
     const netRuleAdd = rootEl.querySelector("[data-net-rule-add]");
     if (netRuleAdd) {
       netRuleAdd.addEventListener("click", () => {
@@ -4977,9 +5072,25 @@ export function mountSettingsModal(rootEl, opts = {}) {
       });
     }
     const brRuleInp = rootEl.querySelector("[data-browser-rule-input]");
-    if (brRuleInp) brRuleInp.addEventListener("input", () => { state.newBrowserPattern = brRuleInp.value; });
+    if (brRuleInp) {
+      brRuleInp.addEventListener("input", () => {
+        state.newBrowserPattern = brRuleInp.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: "newBrowserPattern",
+          length: brRuleInp.value.length,
+        });
+      });
+    }
     const brRuleAct = rootEl.querySelector("[data-browser-rule-action]");
-    if (brRuleAct) brRuleAct.addEventListener("change", () => { state.newBrowserAction = brRuleAct.value; });
+    if (brRuleAct) {
+      brRuleAct.addEventListener("change", () => {
+        state.newBrowserAction = brRuleAct.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.selectChange, J2W_EV_CLICK, {
+          key: "newBrowserAction",
+          value: String(brRuleAct.value || ""),
+        });
+      });
+    }
     const brRuleAdd = rootEl.querySelector("[data-browser-rule-add]");
     if (brRuleAdd) {
       brRuleAdd.addEventListener("click", () => {
@@ -5077,11 +5188,35 @@ export function mountSettingsModal(rootEl, opts = {}) {
       });
     });
     const fbDesc = rootEl.querySelector("[data-fb-desc]");
-    if (fbDesc) fbDesc.addEventListener("input", () => { state.feedbackDescription = fbDesc.value; });
+    if (fbDesc) {
+      fbDesc.addEventListener("input", () => {
+        state.feedbackDescription = fbDesc.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: "feedbackDescription",
+          length: fbDesc.value.length,
+        });
+      });
+    }
     const fbSteps = rootEl.querySelector("[data-fb-steps]");
-    if (fbSteps) fbSteps.addEventListener("input", () => { state.feedbackSteps = fbSteps.value; });
+    if (fbSteps) {
+      fbSteps.addEventListener("input", () => {
+        state.feedbackSteps = fbSteps.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: "feedbackSteps",
+          length: fbSteps.value.length,
+        });
+      });
+    }
     const fbDiag = rootEl.querySelector("[data-fb-diag]");
-    if (fbDiag) fbDiag.addEventListener("change", () => { state.feedbackIncludeDiag = Boolean(fbDiag.checked); });
+    if (fbDiag) {
+      fbDiag.addEventListener("change", () => {
+        state.feedbackIncludeDiag = Boolean(fbDiag.checked);
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
+          key: "feedbackIncludeDiag",
+          value: state.feedbackIncludeDiag,
+        });
+      });
+    }
     const fbFileBtn = rootEl.querySelector("[data-fb-file-btn]");
     const fbFile = rootEl.querySelector("[data-fb-file]");
     if (fbFileBtn && fbFile) {
@@ -5130,10 +5265,22 @@ export function mountSettingsModal(rootEl, opts = {}) {
       sel.addEventListener("change", () => {
         state.personaModels[sel.dataset.personaModel] = sel.value;
         emit(SETTINGS_EVENT_IDS.MODEL_ORCHESTRATOR, `${sel.dataset.personaModel}:${sel.value}`);
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.selectChange, J2W_EV_CLICK, {
+          key: `personaModel:${sel.dataset.personaModel || ""}`,
+          value: String(sel.value || ""),
+        });
       });
     });
     const modelsSpInp = rootEl.querySelector("[data-models-sp-input]");
-    if (modelsSpInp) modelsSpInp.addEventListener("input", () => { state.modelsNewPromptLine = modelsSpInp.value; });
+    if (modelsSpInp) {
+      modelsSpInp.addEventListener("input", () => {
+        state.modelsNewPromptLine = modelsSpInp.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: "modelsNewPromptLine",
+          length: modelsSpInp.value.length,
+        });
+      });
+    }
     rootEl.querySelectorAll("[data-models-sp-remove]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const idx = Number(btn.dataset.modelsSpRemove);
@@ -5195,6 +5342,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         state.modsState[id] = !state.modsState[id];
         persistModsState();
         emit(SETTINGS_EVENT_IDS.MODS_TOGGLE, `${id}:${state.modsState[id]}`);
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
+          key: `mod:${id || ""}`,
+          value: Boolean(state.modsState[id]),
+        });
         render();
       });
     });
@@ -5224,6 +5375,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         if (f === "host") state.accountsSshHost = inp.value;
         else if (f === "user") state.accountsSshUser = inp.value;
         else if (f === "port") state.accountsSshPort = inp.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: `acctSsh:${f || ""}`,
+          length: inp.value.length,
+        });
       });
     });
     const acctSyncBtn = rootEl.querySelector("[data-acct-sync-now]");
@@ -5238,7 +5393,15 @@ export function mountSettingsModal(rootEl, opts = {}) {
       });
     }
     const acctLocalInp = rootEl.querySelector("[data-acct-local-label]");
-    if (acctLocalInp) acctLocalInp.addEventListener("input", () => { state.accountsLocalLabel = acctLocalInp.value; });
+    if (acctLocalInp) {
+      acctLocalInp.addEventListener("input", () => {
+        state.accountsLocalLabel = acctLocalInp.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: "accountsLocalLabel",
+          length: acctLocalInp.value.length,
+        });
+      });
+    }
     const acctSaveLocal = rootEl.querySelector("[data-acct-save-local]");
     if (acctSaveLocal) {
       acctSaveLocal.addEventListener("click", () => {
@@ -5346,7 +5509,15 @@ export function mountSettingsModal(rootEl, opts = {}) {
       });
     });
     const cosRootInp = rootEl.querySelector("[data-cos-root-input]");
-    if (cosRootInp) cosRootInp.addEventListener("input", () => { state.cosNewRoot = cosRootInp.value; });
+    if (cosRootInp) {
+      cosRootInp.addEventListener("input", () => {
+        state.cosNewRoot = cosRootInp.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: "cosNewRoot",
+          length: cosRootInp.value.length,
+        });
+      });
+    }
     const cosAddRoot = rootEl.querySelector("[data-cos-add-root]");
     if (cosAddRoot) {
       cosAddRoot.addEventListener("click", () => {
@@ -5374,6 +5545,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         if (p) {
           p.enabled = !p.enabled;
           emit(SETTINGS_EVENT_IDS.COS_TOGGLE, `plugin:${p.id}:${p.enabled}`);
+          dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
+            key: `cosPlugin:${p.id}`,
+            value: Boolean(p.enabled),
+          });
           render();
         }
       });
@@ -5383,6 +5558,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
     if (envInput) {
       envInput.addEventListener("input", () => {
         state.holywispNewEnvName = envInput.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: "holywispNewEnvName",
+          length: envInput.value.length,
+        });
       });
     }
 
@@ -5447,6 +5626,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
             sec.enabled = Boolean(mask & (1 << idx));
           });
         }
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.selectChange, J2W_EV_CLICK, {
+          key: "promptsActivePreset",
+          value: String(promptPresetSel.value || ""),
+        });
         render();
       });
     }
@@ -5460,6 +5643,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
     if (promptProvSel) {
       promptProvSel.addEventListener("change", () => {
         state.promptsProviderOverride = promptProvSel.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.selectChange, J2W_EV_CLICK, {
+          key: "promptsProviderOverride",
+          value: String(promptProvSel.value || ""),
+        });
         render();
       });
     }
@@ -5470,6 +5657,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const cnt = rootEl.querySelector("[data-prompt-provider-count]");
         if (cnt) cnt.textContent = formatCharTokenCount(promptProvText.value);
         syncPromptPreviewDom();
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: `promptProvider:${state.promptsProviderOverride || ""}`,
+          length: promptProvText.value.length,
+        });
       });
     }
     rootEl.querySelectorAll("[data-prompt-sec-toggle]").forEach((btn) => {
@@ -5478,6 +5669,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const sec = state.promptsSections.find((s) => s.id === sid);
         if (sec) {
           sec.enabled = !sec.enabled;
+          dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
+            key: `promptSec:${sid || ""}`,
+            value: Boolean(sec.enabled),
+          });
           render();
         }
       });
@@ -5490,6 +5685,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const cnt = rootEl.querySelector(`[data-prompt-sec-count="${sid}"]`);
         if (cnt) cnt.textContent = formatCharTokenCount(ta.value);
         syncPromptPreviewDom();
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: `promptSec:${sid || ""}`,
+          length: ta.value.length,
+        });
       });
     });
     rootEl.querySelectorAll("[data-prompt-reset-sec]").forEach((btn) => {
@@ -5516,6 +5715,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const cnt = rootEl.querySelector("[data-prompt-custom-count]");
         if (cnt) cnt.textContent = formatCharTokenCount(promptCustomTa.value);
         syncPromptPreviewDom();
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: "promptsCustomOverride",
+          length: promptCustomTa.value.length,
+        });
       });
     }
     const promptAppendTa = rootEl.querySelector("[data-prompt-append]");
@@ -5525,6 +5728,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const cnt = rootEl.querySelector("[data-prompt-append-count]");
         if (cnt) cnt.textContent = formatCharTokenCount(promptAppendTa.value);
         syncPromptPreviewDom();
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: "promptsAppend",
+          length: promptAppendTa.value.length,
+        });
       });
     }
     const promptPreviewToggle = rootEl.querySelector("[data-prompt-preview-toggle]");
@@ -5547,6 +5754,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const prov = state.providersList.find((p) => p.slug === slug);
         if (prov) {
           prov.enabled = !prov.enabled;
+          dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
+            key: `provider:${slug || ""}`,
+            value: Boolean(prov.enabled),
+          });
           render();
         }
       });
@@ -5556,6 +5767,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const slug = inp.dataset.provUrl;
         const prov = state.providersList.find((p) => p.slug === slug);
         if (prov) prov.custom_base_url = inp.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: `providerUrl:${slug || ""}`,
+          length: inp.value.length,
+        });
       });
     });
     rootEl.querySelectorAll("[data-prov-auth]").forEach((sel) => {
@@ -5563,6 +5778,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const slug = sel.dataset.provAuth;
         const prov = state.providersList.find((p) => p.slug === slug);
         if (prov) prov.auth_mode = sel.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.selectChange, J2W_EV_CLICK, {
+          key: `providerAuth:${slug || ""}`,
+          value: String(sel.value || ""),
+        });
       });
     });
     rootEl.querySelectorAll("[data-prov-model]").forEach((el) => {
@@ -5571,12 +5790,27 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const slug = el.dataset.provModel;
         const prov = state.providersList.find((p) => p.slug === slug);
         if (prov) prov.default_model = el.value;
+        if (el.tagName === "SELECT") {
+          dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.selectChange, J2W_EV_CLICK, {
+            key: `providerModel:${slug || ""}`,
+            value: String(el.value || ""),
+          });
+        } else {
+          dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+            key: `providerModel:${slug || ""}`,
+            length: el.value.length,
+          });
+        }
       });
     });
     rootEl.querySelectorAll("[data-prov-key]").forEach((inp) => {
       inp.addEventListener("input", () => {
         const slug = inp.dataset.provKey;
         state.providerDraftKeys[slug] = inp.value;
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
+          key: `providerKey:${slug || ""}`,
+          length: inp.value.length,
+        });
       });
     });
     rootEl.querySelectorAll("[data-prov-clear-key]").forEach((btn) => {

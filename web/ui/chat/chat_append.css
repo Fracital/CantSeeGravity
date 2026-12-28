@@ -334,11 +334,19 @@ body {
 /* Verbatim Antigravity 2.43.1 .md-code-surface fenced code blocks (main.js J7b) */
 .md-code-surface,
 .csg-codeblock {
+  max-width: 100%;
+  box-sizing: border-box;
   border-radius: 0.75rem;
   border: 1px solid var(--border, rgb(255 255 255 / 0.08));
   background-color: var(--muted, #151515);
   overflow: hidden;
   margin: 0.5rem 0;
+}
+
+.md-code-surface > .p-3,
+.csg-codeblock > .p-3 {
+  min-width: 0;
+  overflow-x: auto;
 }
 
 [data-testid="user-message-bubble"] .md-code-surface,
@@ -351,6 +359,7 @@ body {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
   min-height: 1.75rem;
   padding: 0.125rem 0.5rem;
   border-bottom: 1px solid var(--border, rgb(255 255 255 / 0.08));
@@ -367,6 +376,7 @@ body {
   background: transparent;
   border: 0;
   padding: 0;
+  user-select: none;
 }
 
 .csg-code-copy {
@@ -386,9 +396,15 @@ body {
   color: var(--foreground);
 }
 
+.csg-code-copy:focus-visible {
+  outline: 2px solid var(--primary, #2F71E3);
+  outline-offset: 2px;
+}
+
 .csg-code-pre {
   margin: 0;
   padding: 0;
+  max-width: 100%;
   overflow-x: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -411,6 +427,13 @@ body {
   font-size: inherit;
   line-height: inherit;
   color: inherit;
+}
+
+.csg-code-pre.is-nowrap,
+.csg-code-pre.is-nowrap > code {
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 /* Verbatim Antigravity 2.43.1 run_command card (main.js BId/dBd group/run-command) */

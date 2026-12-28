@@ -45,6 +45,22 @@ const TRIGGER_MAP = Object.freeze([
 
 const LINK_ID = "csg-menus-append-link";
 
+const J2W_MENU_NODE = Object.freeze({
+  menuOpen: 601,
+  submenuOpen: 602,
+  itemSelect: 603
+});
+const J2W_EV_CLICK = 1 << 1;
+
+function dispatchMenuJs2Wasm(nodeId, eventMask, payload) {
+  try {
+    const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
+    if (!client || typeof client.dispatchEvent !== "function") return;
+    const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
+    Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
+  } catch {}
+}
+
 function ensureMenuStyles() {
   if (typeof document === "undefined") return;
   if (document.getElementById(LINK_ID) || document.querySelector('link[href*="menus_append.css"]')) return;
@@ -58,6 +74,7 @@ function ensureMenuStyles() {
 let activeMenuEl = null;
 let activeMenuId = null;
 let activeTriggerEl = null;
+let lastSubmenuKey = "";
 
 export function closeActiveMenu() {
   if (activeMenuEl) {
@@ -70,6 +87,7 @@ export function closeActiveMenu() {
     activeTriggerEl = null;
   }
   activeMenuId = null;
+  lastSubmenuKey = "";
 }
 
 function positionMenu(panel, triggerEl, side, align) {
@@ -230,6 +248,11 @@ export function openMenuForTrigger(menuId, triggerEl, side, align) {
     triggerEl.setAttribute("aria-expanded", "true");
     triggerEl.setAttribute("data-popup-open", "");
   }
+  dispatchMenuJs2Wasm(J2W_MENU_NODE.menuOpen, J2W_EV_CLICK, {
+    menuId: String(menuId || ""),
+    side: String(side || def.anchorSide || ""),
+    align: String(align || def.anchorAlign || "")
+  });
   return panel;
 }
 
@@ -268,7 +291,30 @@ export function installMenusRuntime(root = document) {
   window.CsgMenuDispatch = (ev) => {
     const def = ALL_MENUS.find((m) => m.id === ev.menuId);
     const item = def?.items?.find((i) => i.id === ev.itemId);
-    if (ev.type === "click" && item) {
+    if (ev.type === "hover" && item && item.hasSubmenu && ev.menuId !== "model_picker") {
+      const subKey = `${ev.menuId || ""}:${ev.itemId || ""}`;
+      if (subKey !== lastSubmenuKey) {
+        lastSubmenuKey = subKey;
+        dispatchMenuJs2Wasm(J2W_MENU_NODE.submenuOpen, J2W_EV_CLICK, {
+          menuId: String(ev.menuId || ""),
+          itemId: String(ev.itemId || ""),
+          submenuId: String(item.submenuId || "")
+        });
+      }
+    } else if (ev.type === "click" && item) {
+      if (item.hasSubmenu && ev.menuId !== "model_picker") {
+        dispatchMenuJs2Wasm(J2W_MENU_NODE.submenuOpen, J2W_EV_CLICK, {
+          menuId: String(ev.menuId || ""),
+          itemId: String(ev.itemId || ""),
+          submenuId: String(item.submenuId || "")
+        });
+      }
+      dispatchMenuJs2Wasm(J2W_MENU_NODE.itemSelect, J2W_EV_CLICK, {
+        menuId: String(ev.menuId || ""),
+        itemId: String(ev.itemId || ""),
+        action: String(item.action || ""),
+        label: String(item.label || "")
+      });
       applySelectionToTrigger(ev.menuId, item, activeTriggerEl);
       if (item.action) executeMenuAction(item.action, ev);
       window.dispatchEvent(new CustomEvent("csg:menu-select", { detail: { menuId: ev.menuId, itemId: ev.itemId, label: item.label || "", action: item.action || "" } }));

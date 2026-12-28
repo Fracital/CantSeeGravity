@@ -41,7 +41,12 @@ const SNOW_CANVAS_Y = 732.0;
 const J2W_COMPOSER_NODE = Object.freeze({
   modelSelect: 101,
   permissionMode: 102,
-  draftSubmit: 103
+  draftSubmit: 103,
+  mentionOpen: 104,
+  mentionSelect: 105,
+  slashOpen: 106,
+  slashSelect: 107,
+  addContextSelect: 108
 });
 const J2W_EV_CLICK = 1 << 1;
 const J2W_EV_SUBMIT = 1 << 3;
@@ -759,6 +764,10 @@ export class CsgComposerController {
         const item = ev.target.closest("[data-context-action]");
         if (!item) return;
         const action = item.dataset.contextAction;
+        dispatchComposerJs2Wasm(J2W_COMPOSER_NODE.addContextSelect, J2W_EV_CLICK, {
+          action: String(action || ""),
+          source: "composer_plus_menu"
+        });
         this.toggleMenu(null);
         if (action === "files" && this.fileInput) {
           this.fileInput.click();
@@ -1736,8 +1745,14 @@ export class CsgComposerPalette {
   }
 
   openSlash(query = "") {
+    const wasOpen = this.mode === "slash";
     this.mode = "slash";
     this.query = query.toLowerCase();
+    if (!wasOpen) {
+      dispatchComposerJs2Wasm(J2W_COMPOSER_NODE.slashOpen, J2W_EV_CLICK, {
+        query: this.query
+      });
+    }
     this.items = this.slashCommands.filter((c) => {
       if (!this.query) return true;
       return c.name.toLowerCase().includes(this.query) || c.description.toLowerCase().includes(this.query);
@@ -1747,8 +1762,14 @@ export class CsgComposerPalette {
   }
 
   openMentions(query = "") {
+    const wasOpen = this.mode === "mention";
     this.mode = "mention";
     this.query = query.toLowerCase();
+    if (!wasOpen) {
+      dispatchComposerJs2Wasm(J2W_COMPOSER_NODE.mentionOpen, J2W_EV_CLICK, {
+        query: this.query
+      });
+    }
     this._renderMentionsFiltered();
     this.fetchMentions(query).then(() => {
       if (this.mode === "mention") this._renderMentionsFiltered();
@@ -1960,6 +1981,10 @@ export class CsgComposerPalette {
         this._setText(next);
       }
       window.dispatchEvent(new CustomEvent("csg:composer:slash-inserted", { detail: item }));
+      dispatchComposerJs2Wasm(J2W_COMPOSER_NODE.slashSelect, J2W_EV_CLICK, {
+        name: cleanName,
+        token: cmdToken
+      });
     } else if (this.mode === "mention") {
       const tok = item.token || this._formatMentionToken(item);
       const disp = `@${item.label}`;
@@ -1970,6 +1995,11 @@ export class CsgComposerPalette {
         this._setText(next);
       }
       window.dispatchEvent(new CustomEvent("csg:composer:mention-inserted", { detail: item }));
+      dispatchComposerJs2Wasm(J2W_COMPOSER_NODE.mentionSelect, J2W_EV_CLICK, {
+        label: String(item.label || ""),
+        kind: mentionIconKey,
+        token: tok
+      });
     }
     this.close();
     if (this.inputEl) this.inputEl.focus();
@@ -3872,6 +3902,10 @@ export class CsgChatBarSwitchersController {
       btn.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
+        dispatchComposerJs2Wasm(J2W_COMPOSER_NODE.addContextSelect, J2W_EV_CLICK, {
+          option: String(it.label || ""),
+          source: "add_context_picker"
+        });
         it.action();
       });
       menu.appendChild(btn);
