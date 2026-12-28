@@ -4958,19 +4958,24 @@ export function mergeConsecutiveWorkedRows(threadEl) {
   if (!threadEl || !threadEl.children || threadEl.children.length < 2) return 0;
   let mergedCount = 0;
   const kids = Array.from(threadEl.children);
+  const isWorkedOnlyNode = (el) => Boolean(
+    el && (
+      (el._csgWorkedMeta && el._csgWorkedMeta.isWorkedOnly) ||
+      (typeof el.getAttribute === "function" && el.getAttribute("data-csg-worked-only") === "1")
+    )
+  );
 
   let i = 0;
   while (i < kids.length) {
     const node = kids[i];
-    const meta = node && node._csgWorkedMeta;
-    if (!meta || !meta.isWorkedOnly) {
+    if (!isWorkedOnlyNode(node)) {
       i++;
       continue;
     }
 
     const run = [node];
     let j = i + 1;
-    while (j < kids.length && kids[j] && kids[j]._csgWorkedMeta && kids[j]._csgWorkedMeta.isWorkedOnly) {
+    while (j < kids.length && isWorkedOnlyNode(kids[j])) {
       run.push(kids[j]);
       j++;
     }
@@ -5000,7 +5005,7 @@ export function mergeConsecutiveWorkedRows(threadEl) {
     let anyRunning = false;
 
     for (const s of sources) {
-      const m = s._csgWorkedMeta;
+      const m = s && s._csgWorkedMeta;
       if (!m) continue;
       if (Array.isArray(m.toolCalls)) {
         for (const tc of m.toolCalls) allTools.push(tc);
@@ -5027,12 +5032,19 @@ export function mergeConsecutiveWorkedRows(threadEl) {
       toolCount: allTools.length,
       isRunning: anyRunning
     });
-    const tMeta = target._csgWorkedMeta;
-    const stateKey = `${tMeta.convPrefix}${run[0]._csgWorkedMeta.stepIndex}:worked`;
+    const tMeta = (target && target._csgWorkedMeta) || {
+      isWorkedOnly: !canAttachToFollower,
+      convPrefix: "",
+      stepIndex: 0
+    };
+    const firstMeta = (run[0] && run[0]._csgWorkedMeta) || tMeta;
+    const stateKey = `${tMeta.convPrefix || ""}${firstMeta.stepIndex ?? 0}:worked`;
     const newCollapsible = buildWorkedForCollapsible(label, "", allTools, stateKey);
 
-    const stepList = target.querySelector('[data-step-list="true"]');
-    if (stepList) {
+    const stepList = typeof target.querySelector === "function"
+      ? target.querySelector('[data-step-list="true"]')
+      : null;
+    if (stepList && (allTools.length > 0 || totalSec > 0)) {
       const wfSel = "[data-test" + "id=\"worked-for-collapsible\"]";
       const existingBtn = stepList.querySelector(wfSel);
       if (existingBtn && existingBtn.parentElement && existingBtn.parentElement.parentElement === stepList) {

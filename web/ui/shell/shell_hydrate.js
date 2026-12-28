@@ -4929,7 +4929,7 @@ function setupShellDropdownsAndProjects() {
     }
     if (!rail) {
       rail = document.createElement("nav");
-      rail.className = "group/rail pointer-events-none absolute inset-y-0 left-0 z-10 flex w-7 flex-col items-center justify-center";
+      rail.className = "group/rail pointer-events-none absolute inset-y-0 left-0 z-[5] flex w-7 flex-col items-center justify-center";
       rail.setAttribute("data-testid", "conversation-navigator");
       rail.setAttribute("aria-label", "Conversation turns");
       homeMain.appendChild(rail);
@@ -4937,7 +4937,11 @@ function setupShellDropdownsAndProjects() {
     syncTimelineNarrowVisibility();
     rail.innerHTML = "";
     const count = timelineNavTurns.length;
-    if (count < 2) return;
+    if (count < 3) {
+      rail.style.display = "none";
+      return;
+    }
+    rail.style.display = "";
 
     const railH = homeMain.clientHeight || 720;
     const maxListH = Math.max(1, Math.min(railH - 48, Math.round(railH * 0.45), 400));
@@ -5519,6 +5523,9 @@ function setupShellDropdownsAndProjects() {
       if (el) {
         thread.appendChild(el);
         if (!batch) {
+          if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
+            window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+          }
           renderChatTimeline(thread);
           notifyStreamAutoscroll();
         }
