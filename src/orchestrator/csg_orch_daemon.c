@@ -12019,6 +12019,7 @@ static bool is_ag_proxy_path(const char *raw_path) {
 	if (strncmp(raw_path, "/voice/", 7u) == 0) return true;
 	if (strncmp(raw_path, "/sidecars/", 10u) == 0) return true;
 	if (strncmp(raw_path, "/exa.", 5u) == 0) return true;
+	if (strncmp(raw_path, "/product.", 9u) == 0) return true;
 	return false;
 }
 
@@ -12169,7 +12170,7 @@ static bool try_handle_ag_proxy(
 	char upgrade_val[64] = "";
 	(void)extract_http_header(small_req, "Upgrade", upgrade_val, sizeof(upgrade_val));
 	bool is_ws = (strcasecmp(upgrade_val, "websocket") == 0 || strcmp(raw_path, "/connect-websocket") == 0);
-	bool is_exa = (strncmp(raw_path, "/exa.", 5u) == 0);
+	bool is_exa = (strncmp(raw_path, "/exa.", 5u) == 0 || strncmp(raw_path, "/product.", 9u) == 0);
 	bool has_csrf_hdr = false;
 
 	if (hdr_end) {

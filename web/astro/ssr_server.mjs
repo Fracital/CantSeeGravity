@@ -534,6 +534,7 @@ function isAgRealProxyPath(pathname) {
     pathname.startsWith("/sidecars/") ||
     pathname.startsWith("/ag-mods/") ||
     pathname.startsWith("/exa.") ||
+    pathname.startsWith("/product.") ||
     pathname.startsWith("/_agy/")
   );
 }
@@ -546,26 +547,24 @@ function buildAgRealBootScript(token) {
   const safeTok = JSON.stringify(String(token || "")).replace(/</g, "\\u003c");
   return `<script>
 (() => {
-  const html = document.documentElement;
-  for (const cls of ["dark", "agy-bg-active", "agy-bg-glass", "agy-custom-theme-active"]) {
-    html.classList.add(cls);
-  }
-  html.setAttribute("data-agy-wallpaper", "threads");
-  html.setAttribute("data-agy-browser-tabs", "top");
-  html.setAttribute("data-agy-tabbar-enabled", "1");
-  html.setAttribute("data-agy-tabbar-pos", "top");
-  try {
-    if (!localStorage.getItem("agy.themePreset")) localStorage.setItem("agy.themePreset", "christmas");
-    if (!localStorage.getItem("agy.wallpaper")) localStorage.setItem("agy.wallpaper", "threads");
-    if (!localStorage.getItem("agy.tabbar.enabled")) localStorage.setItem("agy.tabbar.enabled", "1");
-    if (!localStorage.getItem("agy.tabbar.pos")) localStorage.setItem("agy.tabbar.pos", "top");
-  } catch {}
+  document.documentElement.classList.add("dark");
   const tok = ${safeTok};
-  if (tok && !String(location.hash || "").includes("t=")) {
-    try {
-      history.replaceState(null, "", location.pathname + location.search + "#t=" + encodeURIComponent(tok));
-    } catch {}
-  }
+  try {
+    const sp = new URLSearchParams(location.search);
+    if (!sp.has("hostTheme")) sp.set("hostTheme", "dark");
+    const cid = sp.get("c");
+    const nextHash = tok && !String(location.hash || "").includes("t=")
+      ? "#t=" + encodeURIComponent(tok)
+      : String(location.hash || "");
+    if (location.pathname === "/" && cid && /^[0-9a-f-]{8,64}$/i.test(cid)) {
+      sp.delete("c");
+      const qs = sp.toString();
+      history.replaceState(null, "", "/c/" + encodeURIComponent(cid) + (qs ? "?" + qs : "") + nextHash);
+    } else {
+      const qs = sp.toString();
+      history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + nextHash);
+    }
+  } catch {}
   if (!window.__csgAgyFetchRewritten && typeof window.fetch === "function") {
     window.__csgAgyFetchRewritten = true;
     const origFetch = window.fetch.bind(window);
@@ -669,7 +668,7 @@ async function proxyAgRealHttp(req, res, url) {
     sendJson(res, 401, { ok: false, error: "unauthorized" });
     return;
   }
-  if (url.pathname.startsWith("/exa.")) {
+  if (url.pathname.startsWith("/exa.") || url.pathname.startsWith("/product.")) {
     const orchU = new URL(ORCH_URL);
     const fwdHeaders = {};
     for (const hk of [
