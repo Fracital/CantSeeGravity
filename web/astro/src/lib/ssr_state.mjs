@@ -1931,7 +1931,7 @@ function loadShellTemplate() {
       return cachedShellHtml;
     }
   }
-  return "<!DOCTYPE html><html><head><title>CantSeeGravity</title></head><body><div id=\"root\"></div></body></html>";
+  return "<!DOCTYPE html><html><head><title>Darkmatter</title></head><body><div id=\"root\"></div></body></html>";
 }
 
 export function injectSsrIntoShellHtml(state) {

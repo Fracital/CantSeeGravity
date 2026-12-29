@@ -1,13 +1,14 @@
 {
-  "name": "Antigravity",
-  "short_name": "Antigravity",
-  "description": "Antigravity - Agentic Desktop Application",
+  "name": "Darkmatter",
+  "short_name": "Darkmatter",
+  "description": "Darkmatter - Agentic Desktop Application",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0c1f17",
-  "theme_color": "#0c1f17",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "background_color": "#05000a",
+  "theme_color": "#05000a",
   "icons": [
     {
       "src": "/brand/icons/antigravity-32x32.png",

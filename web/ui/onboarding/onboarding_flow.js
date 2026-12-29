@@ -1,6 +1,6 @@
 /**
  * Data-driven Onboarding, Account Setup, Auto-Updater, Provisioning Splash,
- * Telemetry Opt-In, and Usage/Banked-Reset surfaces for CantSeeGravity.
+ * Telemetry Opt-In, and Usage/Banked-Reset surfaces for Darkmatter.
  *
  * Zero npm/npx, zero bundler. Pure ES module.
  * Grounded in parity/reverse/bundles/main.js, parity/assets/fetched/i18n/en.json,

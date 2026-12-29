@@ -319,7 +319,7 @@ export function normalizeSettingsDialogState(input) {
     contrast: CONTRAST_MODES.includes(src.contrast) ? src.contrast : "default",
     fontFamily: String(src.fontFamily || "Inter"),
     fontSize: clampInt(src.fontSize, 10, 24, 14),
-    seasonalTouches: src.seasonalTouches !== false,
+    seasonalTouches: src.seasonalTouches === undefined ? new Date().getMonth() === 11 : Boolean(src.seasonalTouches),
     micDevice: String(src.micDevice || "Default Microphone"),
     notifEnabled: src.notifEnabled !== false,
     notifSound: src.notifSound !== false,

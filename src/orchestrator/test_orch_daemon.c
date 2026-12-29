@@ -340,7 +340,7 @@ int main(void) {
 	assert(strstr(resp, "\"name\":\"AGENTS.md\"") != NULL);
 	assert(strstr(resp, "\"truncated\":false") != NULL);
 	assert(strstr(resp, "\"binary\":false") != NULL);
-	assert(strstr(resp, "CantSeeGravity") != NULL);
+	assert(strstr(resp, "Darkmatter") != NULL);
 
 	/* 3. Traversal rejection -> 403 */
 	int c_trav = http_get_local(port, "/api/file?path=../../etc/passwd", resp, sizeof(resp));

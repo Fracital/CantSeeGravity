@@ -1,22 +1,22 @@
-# CantSeeGravity
+# Darkmatter
 
 A pure ISO C11 and WebAssembly 1:1 port of the Antigravity IDE, built with zero npm, zero idle heap allocations, and zero idle timers. It runs locally or connects to remote devbox hosts over strict TLS with E2EE Brave-style sync, QR device enrollment, a STOMP Web and devbox-owned streaming integrated browser, 24 Antigravity tools, and 120 live holyWisp MCP tools.
 
-Live instance (private WireGuard/LAN): **https://cantseegravity.int.eli.gift/**
+Live instance: **https://kali.best/** (private WireGuard/LAN secondary: `https://cantseegravity.int.eli.gift/`)
 
 ## Quickstart
 
 **Install the native binary** (Linux and macOS; no Node.js or npm required). The installer fetches the archive from the latest GitHub release, verifies it against `SHA256SUMS`, installs `~/.cantseegravity/bin/cantseegravity`, and writes a POSIX `sh` shim at `~/.local/bin/cantseegravity`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Fracital/CantSeeGravity/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Fracital/Darkmatter/main/install.sh | sh
 ```
 
 **Manual install** (Linux x64 shown; `linux-arm64`, `macos-x64`, and `macos-arm64` follow the same pattern):
 
 ```sh
 cd "$(mktemp -d)"
-base=https://github.com/Fracital/CantSeeGravity/releases/latest/download
+base=https://github.com/Fracital/Darkmatter/releases/latest/download
 curl -fsSLO "$base/cantseegravity-linux-x64.tar.gz" -O "$base/SHA256SUMS"
 grep ' cantseegravity-linux-x64.tar.gz$' SHA256SUMS | sha256sum -c -
 tar xzf cantseegravity-linux-x64.tar.gz

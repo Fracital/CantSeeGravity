@@ -126,6 +126,7 @@ wasm:
 	if command -v wasm-strip >/dev/null 2>&1; then wasm-strip $(COMPOSER_WASM_OUT); fi
 	cp web/styles.css web/csg_runtime.js dist/web/
 	cp web/ui/pwa/sw.js dist/web/sw.js
+	if [ -f web/ui/pwa/_headers ]; then cp web/ui/pwa/_headers dist/web/_headers; fi
 	if [ -f web/ui/motion/holiday_snow.js ]; then cp web/ui/motion/holiday_snow.js dist/web/; fi
 	if [ -f web/ui/accounts/profile_dropdown.js ]; then cp web/ui/accounts/profile_dropdown.js dist/web/; fi
 	if [ -f web/ui/sidebar/sidebar_projects.js ]; then cp web/ui/sidebar/sidebar_projects.js dist/web/; fi

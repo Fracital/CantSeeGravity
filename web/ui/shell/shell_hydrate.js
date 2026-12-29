@@ -1035,17 +1035,22 @@ function readThreadsPalette(shaderId) {
 
 function applyFestiveModState() {
   const KEY = "agy.festive.v1";
-  let state = { snow: true, frost: true, christmasHat: true };
+  const seasonalOn = new Date().getMonth() === 11;
+  let state = { snow: seasonalOn, frost: seasonalOn, christmasHat: seasonalOn };
   try {
     const raw = window.localStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") {
-        state = {
-          snow: parsed.snow !== false,
-          frost: parsed.frost !== false,
-          christmasHat: parsed.christmasHat !== false,
-        };
+        const hasExplicitOff =
+          parsed.snow === false || parsed.frost === false || parsed.christmasHat === false;
+        if (parsed.userConfigured === true || hasExplicitOff) {
+          state = {
+            snow: parsed.snow !== false,
+            frost: parsed.frost !== false,
+            christmasHat: parsed.christmasHat !== false,
+          };
+        }
       }
     }
   } catch (_) {}
@@ -1668,7 +1673,11 @@ function startThreadsWallpaper() {
 function setupPwaInstall() {
   if (typeof window === "undefined") return;
   if (window.isSecureContext && typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    navigator.serviceWorker.getRegistration?.("/").then((existing) => {
+      if (!existing) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    }).catch(() => {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    });
   }
   const isElectronOrWco =
     Boolean(window.electron) ||
@@ -1683,8 +1692,8 @@ function setupPwaInstall() {
     deferredPrompt = ev;
   });
 
-  const INSTALL_CMD = "curl -fsSL https://cantseegravity.int.eli.gift/install.sh | sh";
-  const INSTALL_REPO = "https://github.com/Fracital/CantSeeGravity";
+  const INSTALL_CMD = "curl -fsSL https://raw.githubusercontent.com/Fracital/Darkmatter/main/install.sh | sh";
+  const INSTALL_REPO = "https://github.com/Fracital/Darkmatter";
   const INSTALL_MODAL_ID = "csg-install-" + "modal";
 
   const openInstallModal = () => {
@@ -1697,7 +1706,7 @@ function setupPwaInstall() {
     backdrop.id = INSTALL_MODAL_ID;
     backdrop.setAttribute("role", "dialog");
     backdrop.setAttribute("aria-modal", "true");
-    backdrop.setAttribute("aria-label", "Install CantSeeGravity");
+    backdrop.setAttribute("aria-label", "Install Darkmatter");
     backdrop.style.cssText =
       "position:fixed;inset:0;z-index:2147482200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.55);padding:16px;";
 
@@ -1722,7 +1731,7 @@ function setupPwaInstall() {
     card.innerHTML =
       `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">` +
       `<div style="display:flex;flex-direction:column;gap:4px;">` +
-      `<h2 style="margin:0;font-size:16px;font-weight:600;line-height:22px;letter-spacing:-0.01em;">Install CantSeeGravity</h2>` +
+      `<h2 style="margin:0;font-size:16px;font-weight:600;line-height:22px;letter-spacing:-0.01em;">Install Darkmatter</h2>` +
       `<span style="font-size:12.5px;line-height:18px;color:var(--muted-foreground,#87888f);">Run as a standalone Web App (PWA) or install the native CLI and desktop shell.</span>` +
       `</div>` +
       `<button type="button" data-install-close="1" aria-label="Close Install Modal" class="h-8 w-8 rounded-full border border-border bg-muted/60 hover:bg-secondary flex items-center justify-center shrink-0 cursor-pointer transition-colors" style="color:inherit;">${CLOSE_ICON_SVG}</button>` +
@@ -1732,7 +1741,7 @@ function setupPwaInstall() {
       `<div style="display:flex;flex-direction:column;gap:2px;"><span style="font-size:13.5px;font-weight:500;line-height:19px;">1. Install as Web App (PWA)</span><span style="font-size:12px;line-height:17px;color:var(--muted-foreground,#87888f);">Instant offline-capable app window directly from your browser.</span></div>` +
       `<button type="button" data-install-pwa="1" class="rounded-lg shrink-0 cursor-pointer transition-colors" style="height:32px;padding:0 14px;border:0;background:var(--primary,#e23a3a);color:#ffffff;font-size:13px;font-weight:500;">Install PWA</button>` +
       `</div>` +
-      `<div data-install-pwa-hint="1" style="display:none;font-size:12px;line-height:17px;color:var(--muted-foreground,#87888f);padding-top:4px;">Use your browser address bar or menu -&gt; "Install CantSeeGravity" / "Add to Home Screen".</div>` +
+      `<div data-install-pwa-hint="1" style="display:none;font-size:12px;line-height:17px;color:var(--muted-foreground,#87888f);padding-top:4px;">Use your browser address bar or menu -&gt; "Install Darkmatter" / "Add to Home Screen".</div>` +
       `</section>` +
       `<section class="rounded-xl border border-border bg-muted/30" style="display:flex;flex-direction:column;gap:10px;padding:14px;">` +
       `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">` +
@@ -11535,7 +11544,7 @@ function setupShellDropdownsAndProjects() {
       const hasThread = Boolean(document.querySelector("#csg-slot-chat .csg-live-chat-thread"));
       const items = [
         {
-          label: "CantSeeGravity Desktop & CLI",
+          label: "Darkmatter Desktop & CLI",
           desc: "Install native desktop shell and CLI",
           iconHtml: DL_ICON_SVG,
           onSelect: () => {

@@ -1,6 +1,6 @@
-# CantSeeGravity agent workflow
+# Darkmatter agent workflow
 
-This file defines the required workflow for building, verifying, and shipping CantSeeGravity (`/home/dev/src/cantseegravity`, remote `git@github.com:Fracital/CantSeeGravity.git`).
+This file defines the required workflow for building, verifying, and shipping Darkmatter (local folder stays `~/src/CantSeeGravity`, remote `git@github.com:Fracital/Darkmatter.git`).
 
 ## Live Antigravity DOM rip workflow (zero invented UI)
 
@@ -93,7 +93,7 @@ node parity/scripts/side_by_side_review.mjs \
   --chat c83b9aa3-e36d-495d-989c-24b829f94229
 ```
 
-Outputs stitched horizontal PNGs (left: real Antigravity `2.43.1`, right: CantSeeGravity) under `parity/screenshots/sbs/<surface>.png` plus `summary.json` for: `home`, `chat_thread`, `plugins`, `profile_dropdown`, `settings`, `aux_panel`, and `context_menu`.
+Outputs stitched horizontal PNGs (left: real Antigravity `2.43.1`, right: Darkmatter) under `parity/screenshots/sbs/<surface>.png` plus `summary.json` for: `home`, `chat_thread`, `plugins`, `profile_dropdown`, `settings`, `aux_panel`, and `context_menu`.
 
 Before reporting any UI or rendering task complete:
 
@@ -106,7 +106,7 @@ Before reporting any UI or rendering task complete:
 - Never invoke `npm` or `npx`. Use `make`, `node`, `cargo`, `holywisp`, `holywisp-mcp`, or `vibebox` directly.
 - Plain ASCII punctuation only in code, docs, comments, commit messages, and board posts (no em dashes, no en dashes, no curly quotes, no ellipsis characters).
 - Verify locally before deploying or pushing: `make wasm && make lint && make test && make release`.
-- Push only as `e9x` over `git@github.com:Fracital/CantSeeGravity.git` (never `github2`).
+- Push only as `e9x` over `git@github.com:Fracital/Darkmatter.git` (never `github2`).
 - Deploy via `holywisp-mcp` (`hw_deploy` + `hw_edge_reload`).
 - Zero secrets or tokens in URLs, DOM, storage, or logs. Use `HttpOnly; Secure; SameSite=Strict` cookies.
 - Keep commits small, SSH-signed as David Reed, with no AI attribution.

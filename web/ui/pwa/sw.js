@@ -1,5 +1,5 @@
 /*
- * Antigravity PWA Service Worker (web/ui/pwa/sw.js)
+ * Darkmatter PWA Service Worker (web/ui/pwa/sw.js)
  * - Strictly zero caching for HTML navigations (/, /index.html, /c/*, /?c=*),
  *   document requests, /api/*, /_ssr/*, /v1/*, /sandbox/*, or any response
  *   marked Cache-Control: no-store / private, Set-Cookie, or

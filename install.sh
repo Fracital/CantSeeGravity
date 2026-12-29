@@ -1,34 +1,39 @@
 #!/bin/sh
-# Pure POSIX installer for the native C11 CantSeeGravity binary (Linux / macOS / WSL).
+# Pure POSIX installer for the native C11 Darkmatter binary (Linux / macOS / WSL).
 # Requires no Node.js, no npm, and no JavaScript runtime.
 # Usage:
-#   curl -fsSL https://cantseegravity.int.eli.gift/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Fracital/Darkmatter/main/install.sh | sh
 set -eu
 
-PROG="cantseegravity install"
-DEFAULT_RELEASE_URL="https://cantseegravity.int.eli.gift/releases/nightly"
-INSTALL_SCRIPT_URL="${CANTSEEGRAVITY_INSTALL_SCRIPT_URL:-https://cantseegravity.int.eli.gift/install.sh}"
-RELEASE_URL_EXPLICIT="${CANTSEEGRAVITY_RELEASE_URL:-}"
-REPO_SLUG="${CANTSEEGRAVITY_REPO_SLUG:-Fracital/CantSeeGravity}"
-RELEASE_BASE="${CANTSEEGRAVITY_GITHUB_RELEASE_BASE:-}"
-RELEASE_TAG="${CANTSEEGRAVITY_RELEASE_TAG:-latest}"
-PREFIX_DIR="${CANTSEEGRAVITY_PREFIX:-${PREFIX:-$HOME/.local}}"
-HOME_DIR="${CANTSEEGRAVITY_HOME:-$HOME/.cantseegravity}"
-BIN_DIR="${CANTSEEGRAVITY_BIN_DIR:-$PREFIX_DIR/bin}"
+PROG="darkmatter install"
+REPO_SLUG="${DARKMATTER_REPO_SLUG:-${CANTSEEGRAVITY_REPO_SLUG:-Fracital/Darkmatter}}"
+DEFAULT_RELEASE_URL="https://github.com/${REPO_SLUG}/releases/latest/download"
+INSTALL_SCRIPT_URL="${DARKMATTER_INSTALL_SCRIPT_URL:-${CANTSEEGRAVITY_INSTALL_SCRIPT_URL:-https://raw.githubusercontent.com/Fracital/Darkmatter/main/install.sh}}"
+RELEASE_URL_EXPLICIT="${DARKMATTER_RELEASE_URL:-${CANTSEEGRAVITY_RELEASE_URL:-}}"
+RELEASE_BASE="${DARKMATTER_GITHUB_RELEASE_BASE:-${CANTSEEGRAVITY_GITHUB_RELEASE_BASE:-}}"
+RELEASE_TAG="${DARKMATTER_RELEASE_TAG:-${CANTSEEGRAVITY_RELEASE_TAG:-latest}}"
+PREFIX_DIR="${DARKMATTER_PREFIX:-${CANTSEEGRAVITY_PREFIX:-${PREFIX:-$HOME/.local}}}"
+HOME_DIR="${DARKMATTER_HOME:-${CANTSEEGRAVITY_HOME:-$HOME/.cantseegravity}}"
+BIN_DIR="${DARKMATTER_BIN_DIR:-${CANTSEEGRAVITY_BIN_DIR:-$PREFIX_DIR/bin}}"
 BIN_DIR_EXPLICIT=0
-if [ -n "${CANTSEEGRAVITY_BIN_DIR:-}" ]; then
+if [ -n "${DARKMATTER_BIN_DIR:-${CANTSEEGRAVITY_BIN_DIR:-}}" ]; then
   BIN_DIR_EXPLICIT=1
 fi
 SOURCE_DIR=""
 
 usage() {
   cat <<'EOF'
-CantSeeGravity native C11 installer (Linux, macOS, WSL). No Node.js needed.
+Darkmatter native C11 installer (Linux, macOS, WSL). No Node.js needed.
 
 Usage:
   sh install.sh [--prefix DIR] [--home DIR] [--bin-dir DIR] [--release-url URL]
                 [--repo OWNER/REPO] [--release-base URL] [--release-tag TAG]
                 [--source DIR] [--help]
+
+Environment variables (DARKMATTER_* preferred, CANTSEEGRAVITY_* supported):
+  DARKMATTER_INSTALL_SCRIPT_URL, DARKMATTER_RELEASE_URL, DARKMATTER_REPO_SLUG,
+  DARKMATTER_GITHUB_RELEASE_BASE, DARKMATTER_RELEASE_TAG, DARKMATTER_PREFIX,
+  DARKMATTER_HOME, DARKMATTER_BIN_DIR, DARKMATTER_NO_AUTO_UPDATE
 
 Installs the native nightly binary to HOME_DIR/bin/cantseegravity (default
 ~/.cantseegravity/bin/cantseegravity) and a POSIX sh launcher shim at
@@ -67,6 +72,7 @@ while [ "$#" -gt 0 ]; do
     --repo)
       [ "$#" -ge 2 ] || { echo "$PROG: --repo requires OWNER/REPO" >&2; exit 2; }
       REPO_SLUG="$2"
+      DEFAULT_RELEASE_URL="https://github.com/${REPO_SLUG}/releases/latest/download"
       shift 2
       ;;
     --release-url)
@@ -108,7 +114,8 @@ detect_target() {
     Linux) os_name="linux" ;;
     Darwin) os_name="macos" ;;
     MINGW*|MSYS*|CYGWIN*)
-      die "on Windows download cantseegravity-windows-x64.zip from ${RELEASE_BASE%/}/$REPO_SLUG/releases/latest"
+      win_base="${RELEASE_BASE:-https://github.com}"
+      die "on Windows download cantseegravity-windows-x64.zip from ${win_base%/}/$REPO_SLUG/releases/latest"
       ;;
     *) die "unsupported OS '$os_raw'" ;;
   esac
@@ -324,52 +331,56 @@ fi
 TMP_SHIM="$SHIM_PATH.tmp.$$"
 {
   printf '#!/bin/sh\n'
-  printf "if [ -z \"\${CANTSEEGRAVITY_HOME:-}\" ]; then CANTSEEGRAVITY_HOME='%s'; fi\n" "$HOME_Q"
-  printf "if [ -z \"\${CANTSEEGRAVITY_BIN_DIR:-}\" ]; then CANTSEEGRAVITY_BIN_DIR='%s'; fi\n" "$BIN_Q"
-  printf "if [ -z \"\${CANTSEEGRAVITY_RELEASE_URL:-}\" ]; then CANTSEEGRAVITY_RELEASE_URL='%s'; fi\n" "$REL_Q"
-  printf "if [ -z \"\${CANTSEEGRAVITY_INSTALL_SCRIPT_URL:-}\" ]; then CANTSEEGRAVITY_INSTALL_SCRIPT_URL='%s'; fi\n" "$SCRIPT_Q"
-  printf 'export CANTSEEGRAVITY_HOME CANTSEEGRAVITY_BIN_DIR CANTSEEGRAVITY_RELEASE_URL CANTSEEGRAVITY_INSTALL_SCRIPT_URL\n'
+  printf "if [ -z \"\${DARKMATTER_HOME:-}\" ]; then DARKMATTER_HOME=\"\${CANTSEEGRAVITY_HOME:-%s}\"; fi\n" "$HOME_Q"
+  printf "if [ -z \"\${DARKMATTER_BIN_DIR:-}\" ]; then DARKMATTER_BIN_DIR=\"\${CANTSEEGRAVITY_BIN_DIR:-%s}\"; fi\n" "$BIN_Q"
+  printf "if [ -z \"\${DARKMATTER_RELEASE_URL:-}\" ]; then DARKMATTER_RELEASE_URL=\"\${CANTSEEGRAVITY_RELEASE_URL:-%s}\"; fi\n" "$REL_Q"
+  printf "if [ -z \"\${DARKMATTER_INSTALL_SCRIPT_URL:-}\" ]; then DARKMATTER_INSTALL_SCRIPT_URL=\"\${CANTSEEGRAVITY_INSTALL_SCRIPT_URL:-%s}\"; fi\n" "$SCRIPT_Q"
+  printf 'CANTSEEGRAVITY_HOME="$DARKMATTER_HOME"\n'
+  printf 'CANTSEEGRAVITY_BIN_DIR="$DARKMATTER_BIN_DIR"\n'
+  printf 'CANTSEEGRAVITY_RELEASE_URL="$DARKMATTER_RELEASE_URL"\n'
+  printf 'CANTSEEGRAVITY_INSTALL_SCRIPT_URL="$DARKMATTER_INSTALL_SCRIPT_URL"\n'
+  printf 'export DARKMATTER_HOME DARKMATTER_BIN_DIR DARKMATTER_RELEASE_URL DARKMATTER_INSTALL_SCRIPT_URL CANTSEEGRAVITY_HOME CANTSEEGRAVITY_BIN_DIR CANTSEEGRAVITY_RELEASE_URL CANTSEEGRAVITY_INSTALL_SCRIPT_URL\n'
   cat <<'SHIM_EOF'
-csg_do_update() {
+dm_do_update() {
   force=0
   if [ "${1:-}" = "--force" ]; then force=1; fi
   local_ver=""
-  [ -f "$CANTSEEGRAVITY_HOME/VERSION" ] && local_ver="$(head -n 1 "$CANTSEEGRAVITY_HOME/VERSION" | tr -d '\r\n')"
-  remote_ver="$(curl -fsSL "$CANTSEEGRAVITY_RELEASE_URL/VERSION" 2>/dev/null | head -n 1 | tr -d '\r\n')" || remote_ver=""
+  [ -f "$DARKMATTER_HOME/VERSION" ] && local_ver="$(head -n 1 "$DARKMATTER_HOME/VERSION" | tr -d '\r\n')"
+  remote_ver="$(curl -fsSL "$DARKMATTER_RELEASE_URL/VERSION" 2>/dev/null | head -n 1 | tr -d '\r\n')" || remote_ver=""
   if [ "$force" = "0" ] && [ -n "$remote_ver" ] && [ "$remote_ver" = "$local_ver" ]; then
-    echo "cantseegravity: already up to date ($local_ver)"
+    echo "darkmatter: already up to date ($local_ver)"
     return 0
   fi
-  echo "cantseegravity: updating ${local_ver:-unknown} -> ${remote_ver:-nightly}"
-  curl -fsSL "$CANTSEEGRAVITY_INSTALL_SCRIPT_URL" | \
-    CANTSEEGRAVITY_HOME="$CANTSEEGRAVITY_HOME" \
-    CANTSEEGRAVITY_BIN_DIR="$CANTSEEGRAVITY_BIN_DIR" \
-    CANTSEEGRAVITY_RELEASE_URL="$CANTSEEGRAVITY_RELEASE_URL" \
+  echo "darkmatter: updating ${local_ver:-unknown} -> ${remote_ver:-nightly}"
+  curl -fsSL "$DARKMATTER_INSTALL_SCRIPT_URL" | \
+    DARKMATTER_HOME="$DARKMATTER_HOME" \
+    DARKMATTER_BIN_DIR="$DARKMATTER_BIN_DIR" \
+    DARKMATTER_RELEASE_URL="$DARKMATTER_RELEASE_URL" \
     sh
 }
 case "${1:-}" in
   update|--update)
     shift || true
-    csg_do_update "${1:-}"
+    dm_do_update "${1:-}"
     exit $?
     ;;
 esac
 case "${1:-}" in
   --version|-V|--health|--help|-h) ;;
   *)
-    if [ "${CANTSEEGRAVITY_NO_AUTO_UPDATE:-0}" != "1" ] && command -v curl >/dev/null 2>&1; then
+    if [ "${DARKMATTER_NO_AUTO_UPDATE:-${CANTSEEGRAVITY_NO_AUTO_UPDATE:-0}}" != "1" ] && command -v curl >/dev/null 2>&1; then
       now="$(date +%s 2>/dev/null || echo 0)"
       last=0
-      [ -f "$CANTSEEGRAVITY_HOME/.last_update_check" ] && last="$(cat "$CANTSEEGRAVITY_HOME/.last_update_check" 2>/dev/null || echo 0)"
+      [ -f "$DARKMATTER_HOME/.last_update_check" ] && last="$(cat "$DARKMATTER_HOME/.last_update_check" 2>/dev/null || echo 0)"
       if [ "$((now - last))" -ge 3600 ]; then
-        mkdir -p "$CANTSEEGRAVITY_HOME" 2>/dev/null || true
-        printf '%s\n' "$now" > "$CANTSEEGRAVITY_HOME/.last_update_check" 2>/dev/null || true
+        mkdir -p "$DARKMATTER_HOME" 2>/dev/null || true
+        printf '%s\n' "$now" > "$DARKMATTER_HOME/.last_update_check" 2>/dev/null || true
         (
           local_ver=""
-          [ -f "$CANTSEEGRAVITY_HOME/VERSION" ] && local_ver="$(head -n 1 "$CANTSEEGRAVITY_HOME/VERSION" | tr -d '\r\n')"
-          remote_ver="$(curl -fsSL --max-time 3 "$CANTSEEGRAVITY_RELEASE_URL/VERSION" 2>/dev/null | head -n 1 | tr -d '\r\n')" || exit 0
+          [ -f "$DARKMATTER_HOME/VERSION" ] && local_ver="$(head -n 1 "$DARKMATTER_HOME/VERSION" | tr -d '\r\n')"
+          remote_ver="$(curl -fsSL --max-time 3 "$DARKMATTER_RELEASE_URL/VERSION" 2>/dev/null | head -n 1 | tr -d '\r\n')" || exit 0
           if [ -n "$remote_ver" ] && [ "$remote_ver" != "$local_ver" ]; then
-            csg_do_update >/dev/null 2>&1 || true
+            dm_do_update >/dev/null 2>&1 || true
           fi
         ) &
       fi

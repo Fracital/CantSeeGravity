@@ -352,16 +352,39 @@
     return 1 - Math.min(1, Math.max(0, textLength || 0) / 24) * 0.94;
   }
 
+  var FESTIVE_STORAGE_KEY = "agy.festive.v1";
+
   function isSnowDismissed() {
     try {
-      return (
-        typeof localStorage !== "undefined" &&
-        (localStorage.getItem(SEASONAL_TOUCHES_KEY) === "false" ||
-          localStorage.getItem("csg_snow_dismissed") === "1" ||
-          localStorage.getItem("csg.holiday.snow.dismissed") === "1")
-      );
-    } catch (_) {
+      if (typeof localStorage === "undefined") {
+        return new Date().getMonth() !== 11;
+      }
+      if (
+        localStorage.getItem(SEASONAL_TOUCHES_KEY) === "false" ||
+        localStorage.getItem("csg_snow_dismissed") === "1" ||
+        localStorage.getItem("csg.holiday.snow.dismissed") === "1"
+      ) {
+        return true;
+      }
+      var rawFestive = null;
+      try {
+        rawFestive = JSON.parse(localStorage.getItem(FESTIVE_STORAGE_KEY) || "null");
+      } catch (_) {}
+      var hasFestiveObj = Boolean(rawFestive && typeof rawFestive === "object");
+      var userConfigured = hasFestiveObj && rawFestive.userConfigured === true;
+      if (hasFestiveObj && rawFestive.snow === false && rawFestive.frost === false) {
+        return true;
+      }
+      if (new Date().getMonth() !== 11) {
+        var explicitFestiveOn = userConfigured && (rawFestive.snow !== false || rawFestive.frost !== false);
+        var explicitSeasonalOn = localStorage.getItem(SEASONAL_TOUCHES_KEY) === "true" && userConfigured;
+        if (!explicitFestiveOn && !explicitSeasonalOn) {
+          return true;
+        }
+      }
       return false;
+    } catch (_) {
+      return new Date().getMonth() !== 11;
     }
   }
 
@@ -371,6 +394,20 @@
         localStorage.setItem(SEASONAL_TOUCHES_KEY, dismissed ? "false" : "true");
         localStorage.setItem("csg_snow_dismissed", dismissed ? "1" : "0");
         localStorage.setItem("csg.holiday.snow.dismissed", dismissed ? "1" : "0");
+        var prev = null;
+        try {
+          prev = JSON.parse(localStorage.getItem(FESTIVE_STORAGE_KEY) || "null");
+        } catch (_) {}
+        var hasPrev = Boolean(prev && typeof prev === "object");
+        localStorage.setItem(
+          FESTIVE_STORAGE_KEY,
+          JSON.stringify({
+            snow: !dismissed,
+            frost: !dismissed,
+            christmasHat: hasPrev && typeof prev.christmasHat === "boolean" ? prev.christmasHat : !dismissed,
+            userConfigured: true,
+          })
+        );
       }
     } catch (_) {}
   }

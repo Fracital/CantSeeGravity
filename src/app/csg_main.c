@@ -1,5 +1,5 @@
 /*
- * CantSeeGravity Native C11 Executable Entry Point.
+ * Darkmatter Native C11 Executable Entry Point.
  *
  * Pure ISO C11, zero heap allocations (static arena buffer), compiles cleanly
  * with -Wall -Wextra -Werror -Wpedantic on Linux, macOS, and Windows.
@@ -40,7 +40,7 @@ static char g_snapshot_buf[CSG_BOOT_SNAPSHOT_MAX];
 #endif
 
 static void print_version(void) {
-    printf("cantseegravity %s (C11 native core, arena=%u bytes, zero-alloc)\n",
+    printf("darkmatter %s (C11 native core, arena=%u bytes, zero-alloc)\n",
            CSG_APP_VERSION, (unsigned)sizeof(g_ide_arena));
 }
 
@@ -57,7 +57,7 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--snapshot") == 0 && i + 1 < argc) {
             snapshot_override = argv[++i];
         } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
-            printf("Usage: cantseegravity [--version] [--health] [--snapshot <path>]\n");
+            printf("Usage: darkmatter [--version] [--health] [--snapshot <path>]\n");
             return 0;
         }
     }
@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
     if (!csg_ide_init_buffer(&ide, CSG_MODE_SINGLE,
                              g_ide_arena, sizeof(g_ide_arena),
                              1829.0f, 983.0f)) {
-        fprintf(stderr, "cantseegravity: failed to initialize csg_ide core\n");
+        fprintf(stderr, "darkmatter: failed to initialize csg_ide core\n");
         return 1;
     }
 
@@ -116,7 +116,7 @@ int main(int argc, char **argv) {
         return health_ok ? 0 : 1;
     }
 
-    printf("cantseegravity %s ready (dom_nodes=%u snapshot_hit=%d snapshot_bytes=%zu)\n",
+    printf("darkmatter %s ready (dom_nodes=%u snapshot_hit=%d snapshot_bytes=%zu)\n",
            CSG_APP_VERSION,
            (unsigned)ide.dom_count,
            snap_hit ? 1 : 0,

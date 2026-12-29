@@ -110,6 +110,43 @@ export const CSG_DEFAULT_APPEARANCE = Object.freeze({
   sidebar: "left",
 });
 
+export function isFestiveSeason(now = new Date()) {
+  const date = now instanceof Date ? now : new Date(now);
+  return date.getMonth() === 11;
+}
+
+export function resolveDefaultFestiveState(now = new Date()) {
+  const on = isFestiveSeason(now);
+  return { snow: on, frost: on, christmasHat: on };
+}
+
+export function resolveFestivePrefs(storage, now = new Date()) {
+  try {
+    if (storage && typeof storage.getItem === "function") {
+      const raw = JSON.parse(storage.getItem("agy.festive.v1") || "null");
+      if (raw && typeof raw === "object") {
+        if (raw.userConfigured === true) {
+          return {
+            snow: raw.snow !== false,
+            frost: raw.frost !== false,
+            christmasHat: raw.christmasHat !== false,
+            userConfigured: true,
+          };
+        }
+        if (raw.snow === false || raw.frost === false || raw.christmasHat === false) {
+          return {
+            snow: raw.snow !== false,
+            frost: raw.frost !== false,
+            christmasHat: raw.christmasHat !== false,
+            userConfigured: true,
+          };
+        }
+      }
+    }
+  } catch {}
+  return { ...resolveDefaultFestiveState(now), userConfigured: false };
+}
+
 export const ACCENT_SWATCHES = Object.freeze([
   Object.freeze({ name: "Abstract White", hex: "#f4f5f6" }),
   Object.freeze({ name: "Blue", hex: "#5b8cff" }),
@@ -560,29 +597,29 @@ export function applySavedAppearanceFromStorage() {
   document.documentElement.setAttribute("data-agy-sidebar-visible", sidebarVisible ? "1" : "0");
 
   try {
-    if (window.localStorage) {
-      const rawFestive = JSON.parse(window.localStorage.getItem("agy.festive.v1") || "null");
-      if (rawFestive && typeof rawFestive === "object") {
-        let festiveStyle = document.querySelector('style[data-role="agy-festive-style"]');
-        if (!festiveStyle) {
-          festiveStyle = document.createElement("style");
-          festiveStyle.setAttribute("data-role", "agy-festive-style");
-          document.head.appendChild(festiveStyle);
-        }
-        const rules = [];
-        const tidAttr = "data-" + "testid";
-        if (rawFestive.snow === false) {
-          rules.push(`html body [${tidAttr}="holiday-snow-overlay"] { display: none; }`);
-        }
-        if (rawFestive.frost === false) {
-          rules.push(`html body [${tidAttr}="holiday-frost-overlay"], html body [${tidAttr}="holiday-frost-dismiss-button"] { display: none; }`);
-        }
-        if (rawFestive.christmasHat === false) {
-          rules.push(`html body [${tidAttr}^="holiday-hat-"] { display: none; }`);
-        }
-        festiveStyle.textContent = rules.join("\n");
-      }
+    let storage = null;
+    try {
+      storage = window.localStorage;
+    } catch {}
+    const festive = resolveFestivePrefs(storage);
+    let festiveStyle = document.querySelector('style[data-role="agy-festive-style"]');
+    if (!festiveStyle) {
+      festiveStyle = document.createElement("style");
+      festiveStyle.setAttribute("data-role", "agy-festive-style");
+      document.head.appendChild(festiveStyle);
     }
+    const rules = [];
+    const tidAttr = "data-" + "testid";
+    if (festive.snow === false) {
+      rules.push(`html body [${tidAttr}="holiday-snow-overlay"] { display: none; }`);
+    }
+    if (festive.frost === false) {
+      rules.push(`html body [${tidAttr}="holiday-frost-overlay"], html body [${tidAttr}="holiday-frost-dismiss-button"] { display: none; }`);
+    }
+    if (festive.christmasHat === false) {
+      rules.push(`html body [${tidAttr}^="holiday-hat-"] { display: none; }`);
+    }
+    festiveStyle.textContent = rules.join("\n");
   } catch {}
 
   try {

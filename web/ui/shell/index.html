@@ -3,9 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, interactive-widget=resizes-content" />
-  <meta name="theme-color" content="#0c1f17" />
-  <title>Antigravity</title>
+  <meta name="theme-color" content="#05000a" />
+  <title>Darkmatter</title>
   <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Darkmatter" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/woff2/google-sans-53.70ed1327.woff2" crossorigin />
@@ -305,7 +309,7 @@ html[data-agy-sidebar-visible="1"] .agy-tabstrip-actions:not(:has(> .agy-tabstri
                 <div id="sidebar-pane-wrap" class="flex">
                   <aside id="sidebar-pane" role="navigation" aria-label="Sidebar" class="h-full w-full flex flex-col pb-2 bg-sidebar">
                     <div id="sidebar-top-spacer" class="shrink-0 flex items-center pr-2 z-50" style="height: 40px;">
-                      <span id="sidebar-header-wordmark" data-testid="sidebar-header-wordmark" class="sr-only font-semibold truncate text-[15px]">Antigravity</span>
+                      <span id="sidebar-header-wordmark" data-testid="sidebar-header-wordmark" class="sr-only font-semibold truncate text-[15px]">Darkmatter</span>
                     </div>
 
                     <div class="px-2">
@@ -602,6 +606,7 @@ html[data-agy-sidebar-visible="1"] .agy-tabstrip-actions:not(:has(> .agy-tabstri
   <!-- 1:1 holiday snow + frost engine, single @ui-accounts PFP dropdown, WASM runtime, and post-paint hydration bridge -->
   <script defer src="holiday_snow.js"></script>
   <script defer src="/profile_dropdown.js"></script>
+  <script defer src="/pwa/pwa_install.js"></script>
   <script type="module" defer src="csg_runtime.js"></script>
   <script type="module" defer src="shell_hydrate.js"></script>
 </body>

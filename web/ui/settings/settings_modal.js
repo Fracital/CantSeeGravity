@@ -28,6 +28,8 @@ import {
   THEME_PRESETS,
   applySavedAppearanceFromStorage,
   applyThemeToDocument,
+  resolveDefaultFestiveState,
+  resolveFestivePrefs,
   resolvePreset,
   resolveThemeTokens,
 } from "./theme_presets.js";
@@ -501,20 +503,12 @@ function dispatchSettingsJs2Wasm(nodeId, eventMask, payload) {
   } catch {}
 }
 
-function loadFestivePrefs() {
+function getLocalStorageSafe() {
   try {
-    if (typeof window !== "undefined" && window.localStorage) {
-      const raw = JSON.parse(window.localStorage.getItem(FESTIVE_STORAGE_KEY) || "null");
-      if (raw && typeof raw === "object") {
-        return {
-          snow: raw.snow !== false,
-          frost: raw.frost !== false,
-          christmasHat: raw.christmasHat !== false,
-        };
-      }
-    }
-  } catch {}
-  return { snow: true, frost: true, christmasHat: true };
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    return null;
+  }
 }
 
 function loadIdentityPrefs() {
@@ -626,7 +620,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
   if (!rootEl) return null;
 
   const saved = opts.disablePersist ? {} : loadPersistedSettings();
-  const savedFestive = opts.disablePersist ? { snow: true, frost: true, christmasHat: true } : loadFestivePrefs();
+  const savedFestive = opts.disablePersist
+    ? { ...resolveDefaultFestiveState(), userConfigured: false }
+    : resolveFestivePrefs(getLocalStorageSafe());
   const savedIdentity = opts.disablePersist ? { displayName: "", planBadge: "", maskNativeIdentity: true, avatarDataUrl: FALLBACK_AVATAR_URL, hasCustomAvatar: false } : loadIdentityPrefs();
   const scrollByTab = new Map();
   let lastFocusedBeforeOpen = null;
@@ -677,10 +673,11 @@ export function mountSettingsModal(rootEl, opts = {}) {
     font: saved.font || "Google Sans",
     fontSize: saved.fontSize || "14px",
     seasonalHatToggle: Boolean(saved.seasonalHatToggle),
-    snowOverChatbar: initialTheme === "christmas" || initialTheme === "darcy-pink" || initialTheme === "pink" || initialTheme === "snow",
+    snowOverChatbar: Boolean(savedFestive.snow) && (initialTheme === "tmobile-card" || initialTheme === "christmas" || initialTheme === "darcy-pink" || initialTheme === "pink" || initialTheme === "snow"),
     festiveSnow: savedFestive.snow,
     festiveFrost: savedFestive.frost,
     festiveChristmasHat: savedFestive.christmasHat,
+    festiveUserConfigured: Boolean(savedFestive.userConfigured),
     identityDisplayName: savedIdentity.displayName,
     identityPlanBadge: savedIdentity.planBadge,
     identityMaskNative: savedIdentity.maskNativeIdentity,
@@ -1173,15 +1170,25 @@ export function mountSettingsModal(rootEl, opts = {}) {
     } catch {}
   }
 
-  function applyFestiveEffectsToDocument() {
+  function applyFestiveEffectsToDocument(isUserAction = false) {
+    if (isUserAction) {
+      state.festiveUserConfigured = true;
+    }
     const festive = {
       snow: Boolean(state.festiveSnow),
       frost: Boolean(state.festiveFrost),
       christmasHat: Boolean(state.festiveChristmasHat),
     };
+    state.snowOverChatbar = festive.snow && (
+      state.theme === "tmobile-card" ||
+      state.theme === "christmas" ||
+      state.theme === "pink" ||
+      state.theme === "darcy-pink" ||
+      state.theme === "snow"
+    );
     try {
-      if (!opts.disablePersist && typeof window !== "undefined" && window.localStorage) {
-        window.localStorage.setItem(FESTIVE_STORAGE_KEY, JSON.stringify(festive));
+      if (state.festiveUserConfigured && !opts.disablePersist && typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.setItem(FESTIVE_STORAGE_KEY, JSON.stringify({ ...festive, userConfigured: true }));
       }
       if (typeof document !== "undefined") {
         let styleEl = document.querySelector('style[data-role="agy-festive-style"]');
@@ -1363,7 +1370,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         }
       } catch {}
     }
-    state.snowOverChatbar = state.theme === "christmas" || state.theme === "pink" || state.theme === "darcy-pink" || state.theme === "snow";
+    state.snowOverChatbar = Boolean(state.festiveSnow) && (state.theme === "tmobile-card" || state.theme === "christmas" || state.theme === "pink" || state.theme === "darcy-pink" || state.theme === "snow");
   }
 
   function applyTypographyPrefsToDocument() {
@@ -4352,7 +4359,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const key = btn.dataset.switch;
         state[key] = !state[key];
         if (key === "showBrowserTabBar" || key === "moveActiveSessionFirstOnType") applyLayoutPrefsToDocument();
-        if (key === "festiveSnow" || key === "festiveFrost" || key === "festiveChristmasHat") applyFestiveEffectsToDocument();
+        if (key === "festiveSnow" || key === "festiveFrost" || key === "festiveChristmasHat") applyFestiveEffectsToDocument(true);
         emit(Number(btn.dataset.eventId), String(state[key]));
         dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
           key: String(key || ""),
@@ -4520,7 +4527,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       btn.addEventListener("click", () => {
         const key = btn.dataset.apFestiveKey;
         state[key] = btn.dataset.apFestiveVal === "1";
-        applyFestiveEffectsToDocument();
+        applyFestiveEffectsToDocument(true);
         emit(SETTINGS_EVENT_IDS.SNOW_TOGGLE, `${key}:${state[key]}`);
         dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
           key: String(key || ""),

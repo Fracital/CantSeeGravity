@@ -665,7 +665,7 @@ function renderSsrBrowserTabstripHtml(pinnedTabs, activeConvId) {
         .join("")
     : "";
   const downloadsBtnHtml =
-    '<button id="tabstrip-downloads-btn" type="button" data-testid="tabstrip-downloads-button" aria-label="Install CantSeeGravity" aria-haspopup="dialog" aria-expanded="false" title="Install CantSeeGravity" style="margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:rgba(236,236,239,0.78);cursor:pointer;flex-shrink:0;">' +
+    '<button id="tabstrip-downloads-btn" type="button" data-testid="tabstrip-downloads-button" aria-label="Install Darkmatter" aria-haspopup="dialog" aria-expanded="false" title="Install Darkmatter" style="margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:rgba(236,236,239,0.78);cursor:pointer;flex-shrink:0;">' +
     '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor"><path d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"/></svg>' +
     "</button>";
   return `<div id="agy-browser-tabstrip" data-ssr-tabstrip="1" role="tablist" style="position:fixed;top:0;left:0;right:0;height:36px;display:flex;align-items:center;gap:4px;padding:0 8px;background:#09000c;border-bottom:1px solid #260019;z-index:9990;overflow-x:hidden;overflow-y:hidden;scrollbar-width:none;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:12px;color:#ececef;box-sizing:border-box;">${tabsHtml}${downloadsBtnHtml}</div>`;
@@ -754,6 +754,49 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
     }
     if (!localStorage.getItem("agy.tabbar.enabled")) localStorage.setItem("agy.tabbar.enabled", "1");
     if (!localStorage.getItem("agy.tabbar.pos")) localStorage.setItem("agy.tabbar.pos", "top");
+    const isDecember = new Date().getMonth() === 11;
+    let festiveState = { snow: isDecember, frost: isDecember, christmasHat: isDecember };
+    try {
+      const rawFestive = localStorage.getItem("agy.festive.v1");
+      if (rawFestive) {
+        const pf = JSON.parse(rawFestive);
+        if (pf && typeof pf === "object") {
+          const explicitOff = pf.snow === false || pf.frost === false || pf.christmasHat === false;
+          if (pf.userConfigured === true || explicitOff) {
+            festiveState = {
+              snow: pf.snow !== false,
+              frost: pf.frost !== false,
+              christmasHat: pf.christmasHat !== false,
+            };
+          }
+        }
+      }
+    } catch {}
+    html.dataset.csgFestiveSnow = festiveState.snow ? "1" : "0";
+    html.dataset.csgFestiveFrost = festiveState.frost ? "1" : "0";
+    html.dataset.csgFestiveHat = festiveState.christmasHat ? "1" : "0";
+    const festiveRules = [];
+    if (!festiveState.snow) festiveRules.push('[data-testid="holiday-snow-overlay"], #csg-snow-canvas { display: none !important; }');
+    if (!festiveState.frost) festiveRules.push('[data-testid="holiday-frost-overlay"], [data-testid="holiday-frost-dismiss-button"], #csg-frost-canvas { display: none !important; }');
+    if (!festiveState.christmasHat) festiveRules.push('[data-testid="holiday-hat-button"], [data-testid="holiday-hat-card"], [data-testid="holiday-hat-card-wrapper"], [data-testid="holiday-hat-party-burst"], [data-testid^="holiday-hat-"] { display: none !important; }');
+    let festiveStyleEl = document.querySelector('style[data-csg-festive-style="1"]');
+    if (festiveRules.length === 0) {
+      if (festiveStyleEl) festiveStyleEl.remove();
+    } else {
+      if (!festiveStyleEl) {
+        festiveStyleEl = document.createElement("style");
+        festiveStyleEl.setAttribute("data-csg-festive-style", "1");
+        document.head.appendChild(festiveStyleEl);
+      }
+      festiveStyleEl.textContent = festiveRules.join("\\n");
+    }
+    if (window.isSecureContext && typeof navigator !== "undefined" && navigator.serviceWorker && typeof navigator.serviceWorker.register === "function") {
+      navigator.serviceWorker.getRegistration?.("/").then((existing) => {
+        if (!existing) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+      }).catch(() => {
+        navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+      });
+    }
     const SIDEBAR_INBOX_KEYS = ${JSON.stringify(SIDEBAR_INBOX_KEYS)};
     if (localStorage.getItem("csg_sidebar_projects_migrated_v1") !== "1") {
       localStorage.setItem("projectsGroupBy", "project");
@@ -1418,10 +1461,10 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
             dlBtn.id = "tabstrip-downloads-btn";
             dlBtn.type = "button";
             dlBtn.setAttribute("data-testid", "tabstrip-downloads-button");
-            dlBtn.setAttribute("aria-label", "Install CantSeeGravity");
+            dlBtn.setAttribute("aria-label", "Install Darkmatter");
             dlBtn.setAttribute("aria-haspopup", "dialog");
             dlBtn.setAttribute("aria-expanded", "false");
-            dlBtn.title = "Install CantSeeGravity";
+            dlBtn.title = "Install Darkmatter";
             dlBtn.style.cssText = "margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:rgba(236,236,239,0.78);cursor:pointer;flex-shrink:0;";
             dlBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor"><path d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"/></svg>';
             tabstrip.appendChild(dlBtn);
@@ -1451,8 +1494,8 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
         deferredInstallPrompt = ev;
       });
     }
-    const INSTALL_CMD = "curl -fsSL https://cantseegravity.int.eli.gift/install.sh | sh";
-    const INSTALL_REPO = "https://github.com/Fracital/CantSeeGravity";
+    const INSTALL_CMD = "curl -fsSL https://raw.githubusercontent.com/Fracital/Darkmatter/main/install.sh | sh";
+    const INSTALL_REPO = "https://github.com/Fracital/Darkmatter";
     const INSTALL_MODAL_ID = "csg-install-modal";
     const openInstallModal = () => {
       const dlBtn = document.getElementById("tabstrip-downloads-btn");
@@ -1466,7 +1509,7 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
       backdrop.id = INSTALL_MODAL_ID;
       backdrop.setAttribute("role", "dialog");
       backdrop.setAttribute("aria-modal", "true");
-      backdrop.setAttribute("aria-label", "Install CantSeeGravity");
+      backdrop.setAttribute("aria-label", "Install Darkmatter");
       backdrop.style.cssText =
         "position:fixed;inset:0;z-index:2147482200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.55);padding:16px;";
       const card = document.createElement("div");
@@ -1488,7 +1531,7 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
       card.innerHTML =
         '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">' +
         '<div style="display:flex;flex-direction:column;gap:4px;">' +
-        '<h2 style="margin:0;font-size:16px;font-weight:600;line-height:22px;letter-spacing:-0.01em;">Install CantSeeGravity</h2>' +
+        '<h2 style="margin:0;font-size:16px;font-weight:600;line-height:22px;letter-spacing:-0.01em;">Install Darkmatter</h2>' +
         '<span style="font-size:12.5px;line-height:18px;color:var(--muted-foreground,#87888f);">Run as a standalone Web App (PWA) or install the native CLI and desktop shell.</span>' +
         "</div>" +
         '<button type="button" data-install-close="1" aria-label="Close Install Modal" class="h-8 w-8 rounded-full border border-border bg-muted/60 hover:bg-secondary flex items-center justify-center shrink-0 cursor-pointer transition-colors" style="color:inherit;">' + CLOSE_ICON_SVG + "</button>" +
@@ -1498,7 +1541,7 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
         '<div style="display:flex;flex-direction:column;gap:2px;"><span style="font-size:13.5px;font-weight:500;line-height:19px;">1. Install as Web App (PWA)</span><span style="font-size:12px;line-height:17px;color:var(--muted-foreground,#87888f);">Instant offline-capable app window directly from your browser.</span></div>' +
         '<button type="button" data-install-pwa="1" class="rounded-lg shrink-0 cursor-pointer transition-colors" style="height:32px;padding:0 14px;border:0;background:var(--primary,#e23a3a);color:#ffffff;font-size:13px;font-weight:500;">Install PWA</button>' +
         "</div>" +
-        '<div data-install-pwa-hint="1" style="display:none;font-size:12px;line-height:17px;color:var(--muted-foreground,#87888f);padding-top:4px;">Use your browser address bar or menu -&gt; &quot;Install CantSeeGravity&quot; / &quot;Add to Home Screen&quot;.</div>' +
+        '<div data-install-pwa-hint="1" style="display:none;font-size:12px;line-height:17px;color:var(--muted-foreground,#87888f);padding-top:4px;">Use your browser address bar or menu -&gt; &quot;Install Darkmatter&quot; / &quot;Add to Home Screen&quot;.</div>' +
         "</section>" +
         '<section class="rounded-xl border border-border bg-muted/30" style="display:flex;flex-direction:column;gap:10px;padding:14px;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">' +
@@ -1887,7 +1930,17 @@ function injectAgRealShell(rawHtml, token, preload, activeConvId) {
     '#csg-ssh-host-bar,#agy-sidebar-profile-bar{align-items:center;padding:7px 10px;box-sizing:border-box;}' +
     '#tabstrip-downloads-btn:hover{background:rgba(255,255,255,0.08) !important;color:#fff !important;}' +
     '</style>\n';
+  const pwaHead =
+    (!html.includes('rel="manifest"') ? '<link rel="manifest" href="/manifest.webmanifest" />\n' : "") +
+    (!html.includes('name="theme-color"') ? '<meta name="theme-color" content="#05000a" />\n' : "") +
+    (!html.includes('name="mobile-web-app-capable"') ? '<meta name="mobile-web-app-capable" content="yes" />\n' : "") +
+    (!html.includes('name="apple-mobile-web-app-capable"') ? '<meta name="apple-mobile-web-app-capable" content="yes" />\n' : "") +
+    (!html.includes('name="apple-mobile-web-app-title"') ? '<meta name="apple-mobile-web-app-title" content="Darkmatter" />\n' : "") +
+    (!html.includes('name="apple-mobile-web-app-status-bar-style"') ? '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />\n' : "") +
+    (!html.includes('rel="icon"') ? '<link rel="icon" href="/favicon.ico" sizes="any" />\n' : "") +
+    (!html.includes('rel="apple-touch-icon"') ? '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />\n' : "");
   const headInject =
+    pwaHead +
     initCss +
     '<link rel="stylesheet" href="/ag-mods/live.css" />\n' +
     buildAgRealBootScript(token, preload) +
