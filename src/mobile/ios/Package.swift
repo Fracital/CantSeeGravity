@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "CantSeeGravityMobile",
+    name: "DarkmatterMobile",
     platforms: [
         .iOS(.v17)
     ],
@@ -21,6 +21,7 @@ let package = Package(
                 "../../../../render/csg_render.c",
                 "../../../../snow/csg_snow.c",
                 "../../../../sync/csg_sync.c",
+                "../../../../firejail/csg_firejail.c",
                 "../../../csg_mesh.c",
                 "../../../csg_qr.c",
                 "../../../csg_mobile.c"

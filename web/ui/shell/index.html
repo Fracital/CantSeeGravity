@@ -2,7 +2,7 @@
 <html lang="en" class="dark agy-bg-active agy-bg-glass agy-custom-theme-active" data-csg-theme="tmobile-card" data-agy-wallpaper="tmobile-velvet" data-agy-browser-tabs="top" data-agy-tabbar-enabled="1" data-agy-tabbar-pos="top" data-agy-sidebar="left" data-agy-sidebar-visible="1" style="color-scheme: dark;">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, interactive-widget=resizes-content" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#05000a" />
   <title>Darkmatter</title>
   <link rel="manifest" href="/manifest.webmanifest" />
@@ -21,6 +21,7 @@
   <noscript><link rel="stylesheet" href="/assets/css/jetbox.62282a14.css" /></noscript>
   <link rel="stylesheet" href="shell_append.css" />
   <link rel="stylesheet" href="/ui/automations/automations.css" />
+  <link rel="stylesheet" href="/ui/mobile/responsive_mobile.css" />
   <style id="agy-theme-style">:root, html.agy-custom-theme-active, html.agy-custom-theme-active body, body[data-agy-theme], [data-csg-theme="tmobile-card"] {
   --agy-theme-bg: #05000a;
   --agy-theme-sidebar: #09000c;
@@ -432,7 +433,7 @@ html[data-agy-sidebar-visible="1"] .agy-tabstrip-actions:not(:has(> .agy-tabstri
                 <!-- Main Sheet -->
                 <div id="main-sheet" class="agy-sheet browser-hole-ancestor relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent" style="margin-right: 8px; margin-bottom: 8px;">
                   <!-- 2b. Right Header Controls: breadcrumb/service announcement slot + toolbar -->
-                  <div class="relative shrink-0 flex items-center justify-end gap-1 pr-2 @container/titlebar" data-main-content-header="true" style="height: 40px; app-region: drag;">
+                  <div id="agy-header" class="relative shrink-0 flex items-center justify-end gap-1 pr-2 @container/titlebar" data-main-content-header="true" style="height: 40px; app-region: drag;">
                     <div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5"><section aria-label="Announcements and tips" class="contents"></section></div>
                     <div id="pane-titlebar-toolbar" data-testid="pane-titlebar-toolbar" class="agy-layout-vars flex items-center justify-end shrink-0" style="transition: opacity 80ms ease-out; padding-right: 0;">
                       <div class="flex items-center gap-1" data-agy-usage-cluster="1" style="app-region: no-drag;">
@@ -493,7 +494,7 @@ html[data-agy-sidebar-visible="1"] .agy-tabstrip-actions:not(:has(> .agy-tabstri
                       </div>
                     </div>
 
-                    <div id="csg-slot-chat" class="hidden relative z-[1] w-full flex-1 min-h-0"></div>
+                    <div id="csg-slot-chat" class="hidden relative z-[1] w-full flex-1 min-h-0 @container/session-chat"></div>
 
                     <!-- 6. NewRun Composer Dock with 1:1 main.js snow + frost canvas, main branch chip, mic icon, red circular send button -->
                     <div id="csg-slot-composer" class="relative z-[1] shrink-0 w-full flex flex-col items-center px-4 pb-6">
@@ -535,7 +536,7 @@ html[data-agy-sidebar-visible="1"] .agy-tabstrip-actions:not(:has(> .agy-tabstri
                             <canvas id="csg-frost-canvas" width="766" height="80" class="absolute left-0 top-0 block w-full h-full"></canvas>
                           </div>
                           <div id="csg-shell-prompt" role="combobox" contenteditable="true" aria-multiline="true" aria-label="Message input" data-placeholder="Ask anything, @ to mention, / for actions" class="csg-composer-input no-focus-ring relative z-[1]"></div>
-                          <div data-testid="input-box-bottom-toolbar" class="agy-composer-footer relative z-[1] flex w-full items-center justify-between py-1 gap-2 text-sm pl-1 pr-2">
+                          <div data-testid="input-box-bottom-toolbar" class="agy-composer-footer relative z-[1] flex w-full items-center justify-between py-1 gap-2 text-sm pl-1 pr-2 @container/input-footer">
                             <div class="flex min-w-0 flex-1 items-center gap-1">
                               <button type="button" data-testid="add-context-button" aria-label="Add Context" class="p-1.5 rounded-full text-secondary-foreground hover:bg-secondary cursor-pointer"><svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-00" /></svg></button>
                               <button type="button" data-testid="model-selector-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Select model, current: Orchestrator Gemini Neon Medium" class="flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors min-w-0 max-w-full">
@@ -609,5 +610,6 @@ html[data-agy-sidebar-visible="1"] .agy-tabstrip-actions:not(:has(> .agy-tabstri
   <script defer src="/pwa/pwa_install.js"></script>
   <script type="module" defer src="csg_runtime.js"></script>
   <script type="module" defer src="shell_hydrate.js"></script>
+  <script type="module" defer src="/ui/mobile/responsive_mobile.js"></script>
 </body>
 </html>

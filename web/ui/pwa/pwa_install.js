@@ -140,6 +140,7 @@
   });
 
   window.CSGPwa = {
+    _initialized: true,
     canPrompt: canPrompt,
     promptInstall: promptInstall,
     isStandalone: isPwaStandalone,

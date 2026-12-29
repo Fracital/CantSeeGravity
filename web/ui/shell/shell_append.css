@@ -1937,6 +1937,16 @@ button[aria-label^="Agent permissions"] > span {
 
 /* Wave 39 + Wave 66 (#3253) mobile responsive shell: auto-collapsed slide-over drawer & 0px alignment */
 @media (max-width: 767px) {
+  html,
+  body,
+  #root,
+  #csg-viewport,
+  #agy-shell,
+  #agy-inset-shell {
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+
   #root,
   #agy-shell {
     padding-top: env(safe-area-inset-top, 0px);

@@ -12,13 +12,13 @@ int main(void) {
 
 	const csg_pwa_manifest_spec_t *m = csg_pwa_manifest_spec();
 	assert(m != NULL);
-	assert(strcmp(m->name, "Antigravity") == 0);
-	assert(strcmp(m->short_name, "Antigravity") == 0);
+	assert(strcmp(m->name, "Darkmatter") == 0);
+	assert(strcmp(m->short_name, "Darkmatter") == 0);
 	assert(strcmp(m->start_url, "/") == 0);
 	assert(strcmp(m->display, "standalone") == 0);
 	assert(strcmp(m->orientation, "any") == 0);
-	assert(strcmp(m->theme_color, "#0c1f17") == 0);
-	assert(strcmp(m->background_color, "#0c1f17") == 0);
+	assert(strcmp(m->theme_color, "#05000a") == 0);
+	assert(strcmp(m->background_color, "#05000a") == 0);
 	assert(m->icon_count == 4u);
 
 	bool has_192 = false, has_512 = false, has_maskable = false;
@@ -54,16 +54,33 @@ int main(void) {
 	assert(st.installed);
 	assert(csg_pwa_trigger_install(&st, true) == CSG_PWA_OUTCOME_ALREADY_INSTALLED);
 
-	/* Verify precache includes immutable WASM, manifest, and icons, and NEVER HTML navigations */
-	assert(strcmp(csg_pwa_cache_name(), "csg-pwa-v4") == 0);
+	/* Verify precache includes immutable WASM, manifest, and icons, and NEVER HTML or API routes */
+	assert(strcmp(csg_pwa_cache_name(), "csg-pwa-v7") == 0);
 	size_t precache_n = 0;
 	const char *const *urls = csg_pwa_precache_urls(&precache_n);
 	assert(urls != NULL && precache_n == 10u);
+	static const char *const k_expected_precache[10] = {
+		"/cantseegravity.wasm",
+		"/manifest.webmanifest",
+		"/favicon.ico",
+		"/apple-touch-icon.png",
+		"/pwa/icons/icon-192x192.png",
+		"/pwa/icons/icon-512x512.png",
+		"/pwa/icons/icon-maskable-192x192.png",
+		"/pwa/icons/icon-maskable-512x512.png",
+		"/pwa/icons/favicon-32x32.png",
+		"/pwa/icons/install-glyph.svg"
+	};
 	bool has_wasm = false, has_manifest = false, has_icon192 = false;
 	for (size_t i = 0; i < precache_n; i++) {
+		assert(strcmp(urls[i], k_expected_precache[i]) == 0);
 		assert(strcmp(urls[i], "/") != 0);
 		assert(strcmp(urls[i], "/index.html") != 0);
 		assert(strstr(urls[i], ".html") == NULL);
+		assert(strncmp(urls[i], "/api/", 5) != 0);
+		assert(strncmp(urls[i], "/_ssr", 5) != 0);
+		assert(strncmp(urls[i], "/v1/", 4) != 0);
+		assert(strncmp(urls[i], "/sandbox/", 9) != 0);
 		if (strcmp(urls[i], "/cantseegravity.wasm") == 0) has_wasm = true;
 		if (strcmp(urls[i], "/manifest.webmanifest") == 0) has_manifest = true;
 		if (strcmp(urls[i], "/pwa/icons/icon-192x192.png") == 0) has_icon192 = true;

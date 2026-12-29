@@ -92,7 +92,7 @@ WASM_EXPORTS := \
 	-Wl,--export=csg_wasm_qr_has_mark \
 	-Wl,--export=csg_wasm_qr_hole_size
 
-.PHONY: all build release wasm dev test test-wasm test-hmr lint clean parity
+.PHONY: all build release wasm dev test test-wasm test-hmr lint clean parity mobile-host mobile-android mobile-ios
 
 all: build wasm
 
@@ -109,6 +109,15 @@ nightly:
 
 publish-nightly:
 	bash scripts/build_nightly_artifacts.sh --publish
+
+mobile-host:
+	bash scripts/build_mobile_c.sh host
+
+mobile-android:
+	bash scripts/build_mobile_c.sh android
+
+mobile-ios:
+	bash scripts/build_mobile_c.sh ios
 
 wasm:
 	mkdir -p dist/web web/ui/composer $(BUILD_DIR)/zig-cache/local $(BUILD_DIR)/zig-cache/global

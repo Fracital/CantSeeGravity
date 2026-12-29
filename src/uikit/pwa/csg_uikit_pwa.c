@@ -52,20 +52,20 @@ static const csg_pwa_icon_spec_t CSG_PWA_ICONS[] = {
 };
 
 static const csg_pwa_manifest_spec_t CSG_PWA_MANIFEST = {
-	"Antigravity",
-	"Antigravity",
+	"Darkmatter",
+	"Darkmatter",
 	"/",
 	"/",
 	"standalone",
 	"any",
-	"#0c1f17",
-	"#0c1f17",
+	"#05000a",
+	"#05000a",
 	CSG_PWA_ICONS,
 	sizeof(CSG_PWA_ICONS) / sizeof(CSG_PWA_ICONS[0])
 };
 
 /*
- * Static immutable precache list synced 1:1 with web/ui/pwa/sw.js (csg-pwa-v4).
+ * Static immutable precache list synced 1:1 with web/ui/pwa/sw.js (csg-pwa-v7).
  * HTML navigations ("/", "/index.html", "/c/...") and mutable unhashed scripts/CSS
  * are strictly excluded per zero-leak SSR policy.
  */
@@ -139,7 +139,7 @@ const csg_pwa_manifest_spec_t *csg_pwa_manifest_spec(void) {
 }
 
 const char *csg_pwa_cache_name(void) {
-	return "csg-pwa-v4";
+	return "csg-pwa-v7";
 }
 
 const char *const *csg_pwa_precache_urls(size_t *out_count) {

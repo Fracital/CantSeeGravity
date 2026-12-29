@@ -18,7 +18,8 @@
     "ios-arm64"
   ],
   "toolchains": {
-    "androidNdkBin": "/home/dev/.local/opt/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/bin",
+    "androidNdkBin": "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin",
+    "androidNdkNote": "Requires Android NDK r27c (set ANDROID_NDK_HOME or install under ~/.local/opt/android-ndk-r27c); not installed in this environment",
     "iosArm64": {
       "status": "blocked_missing_sdk",
       "requires": "macOS runner with Xcode 16+ or license-cleared iPhoneOS.sdk tarball"

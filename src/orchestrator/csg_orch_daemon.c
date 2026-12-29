@@ -37,6 +37,7 @@
  *   POST /exa.language_server_pb.LanguageServerService/<Method> -> ConnectRPC protobuf3
  */
 
+#include "firejail/csg_firejail.h"
 #include "orchestrator/csg_json_validate.h"
 #include "orchestrator/csg_orch_adapter_bridge.h"
 #include "orchestrator/csg_orch_connectrpc.h"
@@ -2281,6 +2282,572 @@ static size_t render_ssh_hosts_json(char *out, size_t cap) {
 		));
 	}
 	clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%zu}", n));
+	return pos;
+}
+
+/* =========================================================================
+ * Firejail Execution Layer State & Helpers
+ *   All handlers run under g_daemon_mu; g_fj_mu also protects active state.
+ * ========================================================================= */
+
+#define CSG_FJ_MAX_JAILS 64u
+
+static pthread_mutex_t g_fj_mu = PTHREAD_MUTEX_INITIALIZER;
+static char g_fj_active_mode[24] = "host";
+static char g_fj_active_jail[CSG_FJ_NAME_MAX] = "";
+static char g_fj_active_remote_host[CSG_FJ_HOST_MAX] = "";
+static char g_fj_active_remote_user[CSG_FJ_USER_MAX] = "";
+static uint16_t g_fj_active_remote_port = 0u;
+
+static bool fj_is_valid_mode(const char *mode) {
+	if (!mode || !mode[0]) return false;
+	return strcmp(mode, "host") == 0 ||
+	       strcmp(mode, "remote") == 0 ||
+	       strcmp(mode, "firejail-host") == 0 ||
+	       strcmp(mode, "firejail-remote") == 0;
+}
+
+static bool fj_resolve_config_path(char *out, size_t out_cap) {
+	if (!out || out_cap == 0u) return false;
+	out[0] = '\0';
+	/* Honor explicit CSG_JAILS_JSON override strictly so save/load never
+	 * falls through to a user's real jails.json when the override path
+	 * does not exist yet. */
+	const char *env_override = getenv("CSG_JAILS_JSON");
+	if (env_override && env_override[0] != '\0') {
+		if (csg_firejail_expand_tilde(env_override, out, out_cap) != CSG_FJ_OK) {
+			out[0] = '\0';
+			return false;
+		}
+		FILE *fp = fopen(out, "rb");
+		if (fp) {
+			fclose(fp);
+			return true;
+		}
+		return false;
+	}
+	if (csg_firejail_find_existing_config(out, out_cap)) {
+		return true;
+	}
+	char candidates[CSG_FJ_MAX_DISCOVER_PATHS][CSG_FJ_PATH_MAX];
+	size_t n = csg_firejail_discover_paths(candidates, CSG_FJ_MAX_DISCOVER_PATHS);
+	if (n == 0u) return false;
+	size_t len = strlen(candidates[0]);
+	if (len >= out_cap) return false;
+	memcpy(out, candidates[0], len + 1u);
+	return false;
+}
+
+static bool fj_mkdir_p_parent(const char *file_path) {
+	if (!file_path || !file_path[0]) return false;
+	if (!csg_firejail_validate_path(file_path)) return false;
+	char buf[CSG_FJ_PATH_MAX];
+	size_t len = strlen(file_path);
+	if (len >= sizeof(buf)) return false;
+	memcpy(buf, file_path, len + 1u);
+	char *last_slash = strrchr(buf, '/');
+	if (!last_slash || last_slash == buf) return true;
+	*last_slash = '\0';
+	for (char *p = buf + 1; *p != '\0'; p++) {
+		if (*p == '/') {
+			*p = '\0';
+			if (mkdir(buf, 0700) != 0 && errno != EEXIST) {
+				*p = '/';
+				return false;
+			}
+			*p = '/';
+		}
+	}
+	if (mkdir(buf, 0700) != 0 && errno != EEXIST) {
+		return false;
+	}
+	return true;
+}
+
+static bool fj_has_json_key(const char *json, const char *key) {
+	if (!json || !key || !key[0]) return false;
+	char needle[80];
+	int nlen = snprintf(needle, sizeof(needle), "\"%s\"", key);
+	if (nlen <= 0) return false;
+	const char *p = json;
+	while ((p = strstr(p, needle)) != NULL) {
+		const char *q = p + (size_t)nlen;
+		while (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n') q++;
+		if (*q == ':') return true;
+		p += (size_t)nlen;
+	}
+	return false;
+}
+
+static bool fj_extract_port(const char *json, uint16_t *out_port, bool *out_present) {
+	if (out_present) *out_present = false;
+	if (!out_port) return false;
+	if (!json || !fj_has_json_key(json, "remotePort")) {
+		return true;
+	}
+	if (out_present) *out_present = true;
+	const char *p = strstr(json, "\"remotePort\"");
+	if (!p) return false;
+	p += strlen("\"remotePort\"");
+	while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+	if (*p != ':') return false;
+	p++;
+	while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+	if (strncmp(p, "null", 4) == 0) {
+		*out_port = 0u;
+		return true;
+	}
+	if (!isdigit((unsigned char)*p)) {
+		return false;
+	}
+	unsigned long val = 0ul;
+	size_t digits = 0u;
+	while (isdigit((unsigned char)*p)) {
+		val = val * 10ul + (unsigned long)(*p - '0');
+		digits++;
+		if (digits > 5u || val > 65535ul) return false;
+		p++;
+	}
+	if (digits == 0u) return false;
+	while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+	if (*p != ',' && *p != '}' && *p != '\0') return false;
+	*out_port = (uint16_t)val;
+	return csg_firejail_validate_port(*out_port);
+}
+
+static bool fj_extract_str_array(const char *json,
+                                 const char *key,
+                                 char items[][CSG_FJ_ARG_MAX],
+                                 size_t max_items,
+                                 size_t *out_count) {
+	if (!out_count) return false;
+	*out_count = 0u;
+	if (!json || !key || !items || max_items == 0u) return false;
+	char needle[80];
+	int nlen = snprintf(needle, sizeof(needle), "\"%s\"", key);
+	if (nlen <= 0) return false;
+	const char *p = json;
+	while ((p = strstr(p, needle)) != NULL) {
+		const char *q = p + (size_t)nlen;
+		while (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n') q++;
+		if (*q == ':') {
+			p = q + 1;
+			break;
+		}
+		p += (size_t)nlen;
+	}
+	if (!p) return false;
+	while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+	if (*p != '[') return false;
+	p++;
+	size_t count = 0u;
+	for (;;) {
+		while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+		if (*p == ']') break;
+		if (*p != '"' || count >= max_items) return false;
+		p++;
+		size_t w = 0u;
+		while (*p && *p != '"') {
+			char c = *p++;
+			if (c == '\\' && *p) {
+				char esc = *p++;
+				if (esc == 'n') c = '\n';
+				else if (esc == 'r') c = '\r';
+				else if (esc == 't') c = '\t';
+				else c = esc;
+			}
+			if (w + 1u >= CSG_FJ_ARG_MAX) return false;
+			items[count][w++] = c;
+		}
+		if (*p != '"') return false;
+		p++;
+		items[count][w] = '\0';
+		count++;
+		while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+		if (*p == ',') {
+			p++;
+			continue;
+		}
+		if (*p == ']') break;
+		return false;
+	}
+	*out_count = count;
+	return true;
+}
+
+static size_t fj_split_cmd_string(const char *cmd, char items[][CSG_FJ_ARG_MAX], size_t max_items) {
+	if (!cmd || !items || max_items == 0u) return 0u;
+	size_t count = 0u;
+	const char *p = cmd;
+	while (*p && count < max_items) {
+		while (*p == ' ' || *p == '\t') p++;
+		if (*p == '\0') break;
+		size_t w = 0u;
+		while (*p && *p != ' ' && *p != '\t' && w + 1u < CSG_FJ_ARG_MAX) {
+			items[count][w++] = *p++;
+		}
+		items[count][w] = '\0';
+		if (w > 0u) count++;
+	}
+	return count;
+}
+
+static bool fj_run_capture(const char *const *argv,
+                           char *out,
+                           size_t out_cap,
+                           int *out_exit_code,
+                           bool *out_available) {
+	if (out && out_cap > 0u) out[0] = '\0';
+	if (out_exit_code) *out_exit_code = -1;
+	if (out_available) *out_available = false;
+	if (!argv || !argv[0]) return false;
+
+	int pfd[2];
+	if (pipe(pfd) != 0) return false;
+
+	pid_t pid = fork();
+	if (pid < 0) {
+		close(pfd[0]);
+		close(pfd[1]);
+		return false;
+	}
+	if (pid == 0) {
+		close(pfd[0]);
+		if (dup2(pfd[1], STDOUT_FILENO) < 0) _exit(126);
+		close(pfd[1]);
+		int dn = open("/dev/null", O_WRONLY);
+		if (dn >= 0) {
+			(void)dup2(dn, STDERR_FILENO);
+			close(dn);
+		}
+		int di = open("/dev/null", O_RDONLY);
+		if (di >= 0) {
+			(void)dup2(di, STDIN_FILENO);
+			close(di);
+		}
+		execvp(argv[0], (char *const *)argv);
+		_exit(errno == ENOENT ? 127 : 126);
+	}
+
+	close(pfd[1]);
+	size_t total = 0u;
+	uint64_t deadline = now_epoch_ms() + 3000ULL;
+	bool timed_out = false;
+	for (;;) {
+		uint64_t now = now_epoch_ms();
+		if (now >= deadline) {
+			timed_out = true;
+			break;
+		}
+		int timeout_ms = (int)(deadline - now);
+		if (timeout_ms > 500) timeout_ms = 500;
+		struct pollfd pf;
+		pf.fd = pfd[0];
+		pf.events = POLLIN;
+		pf.revents = 0;
+		int pr = poll(&pf, 1u, timeout_ms);
+		if (pr < 0) {
+			if (errno == EINTR) continue;
+			break;
+		}
+		if (pr == 0) continue;
+		if (out && out_cap > 1u && total + 1u < out_cap) {
+			ssize_t r = read(pfd[0], out + total, out_cap - 1u - total);
+			if (r > 0) {
+				total += (size_t)r;
+				continue;
+			}
+			if (r < 0 && errno == EINTR) continue;
+			break;
+		} else {
+			char discard[512];
+			ssize_t r = read(pfd[0], discard, sizeof(discard));
+			if (r > 0) continue;
+			if (r < 0 && errno == EINTR) continue;
+			break;
+		}
+	}
+	if (out && out_cap > 0u) out[total] = '\0';
+	close(pfd[0]);
+	if (timed_out) {
+		kill(pid, SIGKILL);
+	}
+	int status = 0;
+	while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+	}
+	if (WIFEXITED(status)) {
+		int ec = WEXITSTATUS(status);
+		if (out_exit_code) *out_exit_code = ec;
+		if (out_available) *out_available = (ec != 127);
+		return true;
+	}
+	if (WIFSIGNALED(status)) {
+		if (out_exit_code) *out_exit_code = 128 + WTERMSIG(status);
+		if (out_available) *out_available = true;
+		return true;
+	}
+	return false;
+}
+
+static void fj_format_authority_label(const char *mode,
+                                      const char *jail,
+                                      const char *remote_host,
+                                      char *auth_out,
+                                      size_t auth_cap,
+                                      char *label_out,
+                                      size_t label_cap) {
+	if (strcmp(mode, "remote") == 0) {
+		const char *h = (remote_host && remote_host[0]) ? remote_host : "devbox";
+		snprintf(auth_out, auth_cap, "ssh-remote+%s", h);
+		snprintf(label_out, label_cap, "SSH: %s", h);
+	} else if (strcmp(mode, "firejail-host") == 0) {
+		snprintf(auth_out, auth_cap, "firejail+%s", jail ? jail : "");
+		snprintf(label_out, label_cap, "Firejail: %s", jail ? jail : "");
+	} else if (strcmp(mode, "firejail-remote") == 0) {
+		snprintf(auth_out, auth_cap, "firejail-remote+%s/%s",
+		         remote_host ? remote_host : "", jail ? jail : "");
+		snprintf(label_out, label_cap, "Firejail SSH: %s/%s",
+		         remote_host ? remote_host : "", jail ? jail : "");
+	} else {
+		snprintf(auth_out, auth_cap, "local");
+		snprintf(label_out, label_cap, "Local Host");
+	}
+}
+
+static bool fj_apply_json_fields(const char *body, csg_firejail_config_t *cfg, char *err_out, size_t err_cap) {
+	char tmp[CSG_FJ_PATH_MAX];
+	if (extract_json_str(body, "name", tmp, sizeof(tmp)) && tmp[0] != '\0') {
+		size_t nlen = strlen(tmp);
+		if (nlen >= CSG_FJ_NAME_MAX) {
+			snprintf(err_out, err_cap, "jail_name_too_long");
+			return false;
+		}
+		memcpy(cfg->name, tmp, nlen + 1u);
+	} else if (extract_json_str(body, "jail", tmp, sizeof(tmp)) && tmp[0] != '\0') {
+		size_t nlen = strlen(tmp);
+		if (nlen >= CSG_FJ_NAME_MAX) {
+			snprintf(err_out, err_cap, "jail_name_too_long");
+			return false;
+		}
+		memcpy(cfg->name, tmp, nlen + 1u);
+	}
+	if (fj_has_json_key(body, "privateDir")) {
+		if (extract_json_str(body, "privateDir", tmp, sizeof(tmp))) {
+			snprintf(cfg->private_dir, sizeof(cfg->private_dir), "%s", tmp);
+		}
+	}
+	if (fj_has_json_key(body, "profile")) {
+		if (extract_json_str(body, "profile", tmp, sizeof(tmp))) {
+			snprintf(cfg->profile, sizeof(cfg->profile), "%s", tmp);
+		}
+	}
+	(void)extract_json_bool(body, "privateTmp", &cfg->private_tmp);
+	(void)extract_json_bool(body, "noprofile", &cfg->noprofile);
+	(void)extract_json_bool(body, "tab", &cfg->tab);
+	(void)extract_json_bool(body, "nonewprivs", &cfg->nonewprivs);
+	(void)extract_json_bool(body, "noroot", &cfg->noroot);
+	(void)extract_json_bool(body, "netNone", &cfg->net_none);
+	(void)extract_json_bool(body, "capsDropAll", &cfg->caps_drop_all);
+	(void)extract_json_bool(body, "seccomp", &cfg->seccomp);
+	(void)extract_json_bool(body, "apparmor", &cfg->apparmor);
+	(void)extract_json_bool(body, "nodbus", &cfg->nodbus);
+	(void)extract_json_bool(body, "no3d", &cfg->no3d);
+	(void)extract_json_bool(body, "nosound", &cfg->nosound);
+	(void)extract_json_bool(body, "novideo", &cfg->novideo);
+	(void)extract_json_bool(body, "privateDev", &cfg->private_dev);
+	(void)extract_json_bool(body, "privateCache", &cfg->private_cache);
+	(void)extract_json_bool(body, "disableMnt", &cfg->disable_mnt);
+	(void)extract_json_bool(body, "proxychains", &cfg->proxychains_enabled);
+
+	if (fj_has_json_key(body, "net") && extract_json_str(body, "net", tmp, sizeof(tmp))) {
+		snprintf(cfg->net, sizeof(cfg->net), "%.*s", (int)(sizeof(cfg->net) - 1u), tmp);
+	}
+	if (fj_has_json_key(body, "netns") && extract_json_str(body, "netns", tmp, sizeof(tmp))) {
+		snprintf(cfg->netns, sizeof(cfg->netns), "%.*s", (int)(sizeof(cfg->netns) - 1u), tmp);
+	}
+	if (fj_has_json_key(body, "dns") && extract_json_str(body, "dns", tmp, sizeof(tmp))) {
+		snprintf(cfg->dns, sizeof(cfg->dns), "%.*s", (int)(sizeof(cfg->dns) - 1u), tmp);
+	}
+	if (fj_has_json_key(body, "ip") && extract_json_str(body, "ip", tmp, sizeof(tmp))) {
+		snprintf(cfg->ip, sizeof(cfg->ip), "%.*s", (int)(sizeof(cfg->ip) - 1u), tmp);
+	}
+	if (fj_has_json_key(body, "hostname") && extract_json_str(body, "hostname", tmp, sizeof(tmp))) {
+		snprintf(cfg->hostname, sizeof(cfg->hostname), "%.*s", (int)(sizeof(cfg->hostname) - 1u), tmp);
+	}
+	if (fj_has_json_key(body, "timeout") && extract_json_str(body, "timeout", tmp, sizeof(tmp))) {
+		snprintf(cfg->timeout, sizeof(cfg->timeout), "%.*s", (int)(sizeof(cfg->timeout) - 1u), tmp);
+	}
+	if (fj_has_json_key(body, "nice") && extract_json_str(body, "nice", tmp, sizeof(tmp))) {
+		snprintf(cfg->nice, sizeof(cfg->nice), "%.*s", (int)(sizeof(cfg->nice) - 1u), tmp);
+	}
+
+	if (fj_has_json_key(body, "targetMode")) {
+		char tm[32] = "";
+		if (!extract_json_str(body, "targetMode", tm, sizeof(tm))) {
+			snprintf(err_out, err_cap, "invalid_target_mode");
+			return false;
+		}
+		if (strcmp(tm, "remote") == 0 || strcmp(tm, "firejail-remote") == 0) {
+			cfg->target_mode = CSG_FJ_TARGET_REMOTE;
+		} else if (strcmp(tm, "host") == 0 || strcmp(tm, "firejail-host") == 0 || tm[0] == '\0') {
+			cfg->target_mode = CSG_FJ_TARGET_HOST;
+		} else {
+			snprintf(err_out, err_cap, "invalid_target_mode");
+			return false;
+		}
+	}
+	if (fj_has_json_key(body, "remoteHost")) {
+		if (!extract_json_str(body, "remoteHost", tmp, sizeof(tmp))) {
+			snprintf(err_out, err_cap, "invalid_remote_host");
+			return false;
+		}
+		size_t hlen = strlen(tmp);
+		if (hlen >= CSG_FJ_HOST_MAX) {
+			snprintf(err_out, err_cap, "invalid_remote_host");
+			return false;
+		}
+		memcpy(cfg->remote_host, tmp, hlen + 1u);
+	}
+	if (fj_has_json_key(body, "remoteUser")) {
+		if (!extract_json_str(body, "remoteUser", tmp, sizeof(tmp))) {
+			snprintf(err_out, err_cap, "invalid_remote_user");
+			return false;
+		}
+		size_t ulen = strlen(tmp);
+		if (ulen >= CSG_FJ_USER_MAX) {
+			snprintf(err_out, err_cap, "invalid_remote_user");
+			return false;
+		}
+		memcpy(cfg->remote_user, tmp, ulen + 1u);
+	}
+	uint16_t port_val = 0u;
+	bool has_port = false;
+	if (!fj_extract_port(body, &port_val, &has_port)) {
+		snprintf(err_out, err_cap, "invalid_remote_port");
+		return false;
+	}
+	if (has_port) {
+		cfg->remote_port = port_val;
+	}
+
+	if (fj_has_json_key(body, "extraFlags")) {
+		size_t nflags = 0u;
+		if (!fj_extract_str_array(body, "extraFlags", cfg->extra_flags, CSG_FJ_EXTRA_MAX, &nflags)) {
+			snprintf(err_out, err_cap, "invalid_extra_flags");
+			return false;
+		}
+		cfg->extra_flag_count = nflags;
+	}
+	if (fj_has_json_key(body, "proxies")) {
+		static char pitems[CSG_FJ_PROXY_MAX][CSG_FJ_ARG_MAX];
+		size_t nprox = 0u;
+		if (!fj_extract_str_array(body, "proxies", pitems, CSG_FJ_PROXY_MAX, &nprox)) {
+			snprintf(err_out, err_cap, "invalid_proxies");
+			return false;
+		}
+		for (size_t i = 0u; i < nprox; i++) {
+			size_t plen = strlen(pitems[i]);
+			if (plen >= sizeof(cfg->proxies[i])) {
+				snprintf(err_out, err_cap, "invalid_proxies");
+				return false;
+			}
+			memcpy(cfg->proxies[i], pitems[i], plen + 1u);
+		}
+		cfg->proxy_count = nprox;
+	}
+	return true;
+}
+
+static size_t render_firejail_jails_json(char *out, size_t cap) {
+	static csg_firejail_config_t cfgs[CSG_FJ_MAX_JAILS];
+	static csg_firejail_entry_t entries[CSG_FJ_MAX_JAILS];
+	static csg_firejail_argv_t list_argv;
+	static char list_out[16384];
+
+	char cfg_path[CSG_FJ_PATH_MAX];
+	bool exists = fj_resolve_config_path(cfg_path, sizeof(cfg_path));
+	size_t cfg_count = 0u;
+	if (exists) {
+		if (csg_firejail_load_file(cfg_path, cfgs, CSG_FJ_MAX_JAILS, &cfg_count) != CSG_FJ_OK) {
+			cfg_count = 0u;
+		}
+	}
+
+	bool fj_available = false;
+	int exit_code = -1;
+	size_t run_count = 0u;
+	if (csg_firejail_build_list_argv(NULL, &list_argv) == CSG_FJ_OK) {
+		if (fj_run_capture(list_argv.argv, list_out, sizeof(list_out), &exit_code, &fj_available)) {
+			if (fj_available && exit_code == 0) {
+				if (csg_firejail_parse_list(list_out, entries, CSG_FJ_MAX_JAILS, &run_count) != CSG_FJ_OK) {
+					run_count = 0u;
+				}
+			}
+		}
+	}
+
+	char active_mode[24], active_jail[CSG_FJ_NAME_MAX], active_rhost[CSG_FJ_HOST_MAX];
+	pthread_mutex_lock(&g_fj_mu);
+	snprintf(active_mode, sizeof(active_mode), "%s", g_fj_active_mode);
+	snprintf(active_jail, sizeof(active_jail), "%s", g_fj_active_jail);
+	snprintf(active_rhost, sizeof(active_rhost), "%s", g_fj_active_remote_host);
+	pthread_mutex_unlock(&g_fj_mu);
+
+	char epath[CSG_FJ_PATH_MAX * 2u], emode[48], ejail[CSG_FJ_NAME_MAX * 2u], erhost[CSG_FJ_HOST_MAX * 2u];
+	json_escape_into(cfg_path, epath, sizeof(epath));
+	json_escape_into(active_mode, emode, sizeof(emode));
+	json_escape_into(active_jail, ejail, sizeof(ejail));
+	json_escape_into(active_rhost, erhost, sizeof(erhost));
+
+	size_t pos = 0u;
+	clamp_snprintf_pos(&pos, cap, snprintf(
+		out + pos, cap - pos,
+		"{\"ok\":true,\"configPath\":\"%s\",\"firejailAvailable\":%s,"
+		"\"activeMode\":\"%s\",\"activeJail\":\"%s\",\"activeRemoteHost\":\"%s\",\"jails\":[",
+		epath, fj_available ? "true" : "false", emode, ejail, erhost
+	));
+	for (size_t i = 0u; i < cfg_count && pos + 2048u < cap; i++) {
+		const csg_firejail_config_t *c = &cfgs[i];
+		uint32_t pid = 0u;
+		bool running = false;
+		for (size_t j = 0u; j < run_count; j++) {
+			if (strcmp(entries[j].name, c->name) == 0) {
+				running = true;
+				pid = entries[j].pid;
+				break;
+			}
+		}
+		char ename[CSG_FJ_NAME_MAX * 2u], epdir[CSG_FJ_PATH_MAX * 2u], eprof[CSG_FJ_PATH_MAX * 2u];
+		char eh[CSG_FJ_HOST_MAX * 2u], eu[CSG_FJ_USER_MAX * 2u];
+		json_escape_into(c->name, ename, sizeof(ename));
+		json_escape_into(c->private_dir, epdir, sizeof(epdir));
+		json_escape_into(c->profile, eprof, sizeof(eprof));
+		json_escape_into(c->remote_host, eh, sizeof(eh));
+		json_escape_into(c->remote_user, eu, sizeof(eu));
+		const char *tmode = (c->target_mode == CSG_FJ_TARGET_REMOTE) ? "remote" : "host";
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			out + pos, cap - pos,
+			"%s{\"name\":\"%s\",\"privateDir\":\"%s\",\"profile\":\"%s\","
+			"\"running\":%s,\"pid\":%u,\"targetMode\":\"%s\","
+			"\"remoteHost\":\"%s\",\"remoteUser\":\"%s\",\"remotePort\":%u,"
+			"\"netNone\":%s,\"noroot\":%s,\"capsDropAll\":%s,"
+			"\"seccomp\":%s,\"proxychains\":%s,\"privateTmp\":%s,"
+			"\"noprofile\":%s,\"tab\":%s,\"nonewprivs\":%s}",
+			i > 0u ? "," : "", ename, epdir, eprof,
+			running ? "true" : "false", (unsigned)pid, tmode,
+			eh, eu, (unsigned)c->remote_port,
+			c->net_none ? "true" : "false",
+			c->noroot ? "true" : "false",
+			c->caps_drop_all ? "true" : "false",
+			c->seccomp ? "true" : "false",
+			c->proxychains_enabled ? "true" : "false",
+			c->private_tmp ? "true" : "false",
+			c->noprofile ? "true" : "false",
+			c->tab ? "true" : "false",
+			c->nonewprivs ? "true" : "false"
+		));
+	}
+	clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "]}"));
 	return pos;
 }
 
@@ -14266,6 +14833,280 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				         "\"authority\":\"ssh-remote+%s\",\"label\":\"SSH: %s\"}",
 				         eh, eh, eh, eh);
 				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/firejail/jails") == 0) {
+			render_firejail_jails_json(out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/firejail/select") == 0) {
+			char mode[24] = "", jail[CSG_FJ_NAME_MAX] = "";
+			char rhost[CSG_FJ_HOST_MAX] = "", ruser[CSG_FJ_USER_MAX] = "";
+			uint16_t rport = 0u;
+			bool has_port = false;
+			extract_json_str(body, "mode", mode, sizeof(mode));
+			extract_json_str(body, "jail", jail, sizeof(jail));
+			extract_json_str(body, "remoteHost", rhost, sizeof(rhost));
+			extract_json_str(body, "remoteUser", ruser, sizeof(ruser));
+			if (!fj_is_valid_mode(mode)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_mode\"}");
+			} else if (!fj_extract_port(body, &rport, &has_port)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_remote_port\"}");
+			} else if (jail[0] != '\0' && !csg_firejail_validate_name(jail)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_jail_name\"}");
+			} else if ((strcmp(mode, "firejail-host") == 0 || strcmp(mode, "firejail-remote") == 0) &&
+			           jail[0] == '\0') {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_jail_name\"}");
+			} else if (rhost[0] != '\0' && !csg_firejail_validate_ssh_host(rhost)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_remote_host\"}");
+			} else if (ruser[0] != '\0' && !csg_firejail_validate_ssh_user(ruser)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_remote_user\"}");
+			} else {
+				if ((strcmp(mode, "remote") == 0 || strcmp(mode, "firejail-remote") == 0) &&
+				    rhost[0] == '\0') {
+					char ssh_cur[64] = "";
+					get_active_ssh_host(ssh_cur, sizeof(ssh_cur));
+					if (csg_firejail_validate_ssh_host(ssh_cur)) {
+						snprintf(rhost, sizeof(rhost), "%s", ssh_cur);
+					}
+				}
+				if ((strcmp(mode, "remote") == 0 || strcmp(mode, "firejail-remote") == 0) &&
+				    !csg_firejail_validate_ssh_host(rhost)) {
+					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_remote_host\"}");
+				} else {
+					pthread_mutex_lock(&g_fj_mu);
+					snprintf(g_fj_active_mode, sizeof(g_fj_active_mode), "%s", mode);
+					snprintf(g_fj_active_jail, sizeof(g_fj_active_jail), "%s", jail);
+					snprintf(g_fj_active_remote_host, sizeof(g_fj_active_remote_host), "%s", rhost);
+					snprintf(g_fj_active_remote_user, sizeof(g_fj_active_remote_user), "%s", ruser);
+					g_fj_active_remote_port = rport;
+					pthread_mutex_unlock(&g_fj_mu);
+
+					char auth[256] = "", label[256] = "";
+					fj_format_authority_label(mode, jail, rhost, auth, sizeof(auth), label, sizeof(label));
+					char emode[48], ejail[CSG_FJ_NAME_MAX * 2u], erhost[CSG_FJ_HOST_MAX * 2u];
+					char eauth[384], elabel[384];
+					json_escape_into(mode, emode, sizeof(emode));
+					json_escape_into(jail, ejail, sizeof(ejail));
+					json_escape_into(rhost, erhost, sizeof(erhost));
+					json_escape_into(auth, eauth, sizeof(eauth));
+					json_escape_into(label, elabel, sizeof(elabel));
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"mode\":\"%s\",\"jail\":\"%s\","
+					         "\"remoteHost\":\"%s\",\"authority\":\"%s\",\"label\":\"%s\"}",
+					         emode, ejail, erhost, eauth, elabel);
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/firejail/command") == 0) {
+			static csg_firejail_config_t cfg;
+			static csg_firejail_config_t stored[CSG_FJ_MAX_JAILS];
+			static csg_firejail_argv_t fj_argv;
+			static char cmd_items[16][CSG_FJ_ARG_MAX];
+			static char shell_buf[32768];
+			static char eshell[65536];
+
+			char action[24] = "run";
+			extract_json_str(body, "action", action, sizeof(action));
+			if (action[0] == '\0') snprintf(action, sizeof(action), "run");
+			if (strcmp(action, "run") != 0 &&
+			    strcmp(action, "join") != 0 &&
+			    strcmp(action, "shutdown") != 0) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_action\"}");
+			} else {
+				csg_firejail_config_init(&cfg);
+				char want_jail[CSG_FJ_NAME_MAX] = "";
+				if (!extract_json_str(body, "jail", want_jail, sizeof(want_jail)) || want_jail[0] == '\0') {
+					extract_json_str(body, "name", want_jail, sizeof(want_jail));
+				}
+				if (want_jail[0] != '\0') {
+					char cfg_path[CSG_FJ_PATH_MAX];
+					if (fj_resolve_config_path(cfg_path, sizeof(cfg_path))) {
+						size_t scnt = 0u;
+						if (csg_firejail_load_file(cfg_path, stored, CSG_FJ_MAX_JAILS, &scnt) == CSG_FJ_OK) {
+							for (size_t i = 0u; i < scnt; i++) {
+								if (strcmp(stored[i].name, want_jail) == 0) {
+									cfg = stored[i];
+									break;
+								}
+							}
+						}
+					}
+				}
+				char err_msg[64] = "";
+				if (!fj_apply_json_fields(body, &cfg, err_msg, sizeof(err_msg))) {
+					char eerr[128];
+					json_escape_into(err_msg, eerr, sizeof(eerr));
+					snprintf(out_buf, sizeof(out_buf), "{\"ok\":false,\"error\":\"%s\"}", eerr);
+					send_json(cfd, 400, "Bad Request", out_buf);
+				} else {
+					if (cfg.private_dir[0] == '\0' &&
+					    (strcmp(action, "join") == 0 || strcmp(action, "shutdown") == 0)) {
+						snprintf(cfg.private_dir, sizeof(cfg.private_dir), "/tmp");
+					}
+					csg_fj_err_t verr = csg_firejail_validate_config(&cfg);
+					if (verr != CSG_FJ_OK) {
+						char eerr[128];
+						json_escape_into(csg_firejail_strerror(verr), eerr, sizeof(eerr));
+						snprintf(out_buf, sizeof(out_buf), "{\"ok\":false,\"error\":\"%s\"}", eerr);
+						send_json(cfd, 400, "Bad Request", out_buf);
+					} else {
+						size_t cmd_argc = 0u;
+						const char *cmd_ptrs[16];
+						if (fj_has_json_key(body, "cmd")) {
+							if (!fj_extract_str_array(body, "cmd", cmd_items, 16u, &cmd_argc)) {
+								char cmd_str[CSG_FJ_CMD_MAX] = "";
+								if (extract_json_str(body, "cmd", cmd_str, sizeof(cmd_str))) {
+									cmd_argc = fj_split_cmd_string(cmd_str, cmd_items, 16u);
+								}
+							}
+						}
+						for (size_t i = 0u; i < cmd_argc; i++) {
+							cmd_ptrs[i] = cmd_items[i];
+						}
+						char pc_conf_buf[CSG_FJ_PATH_MAX] = "";
+						const char *pc_conf = NULL;
+						if (cfg.proxychains_enabled && cfg.proxy_count > 0u) {
+							snprintf(pc_conf_buf, sizeof(pc_conf_buf),
+							         "/tmp/csg-proxychains-%s.conf", cfg.name);
+							pc_conf = pc_conf_buf;
+						}
+						csg_fj_err_t berr = CSG_FJ_OK;
+						if (strcmp(action, "run") == 0) {
+							berr = csg_firejail_build_argv(&cfg, pc_conf, cmd_argc ? cmd_ptrs : NULL, cmd_argc, &fj_argv);
+						} else if (strcmp(action, "join") == 0) {
+							berr = csg_firejail_build_join_argv(&cfg, pc_conf, cmd_argc ? cmd_ptrs : NULL, cmd_argc, &fj_argv);
+						} else {
+							berr = csg_firejail_build_shutdown_argv(&cfg, &fj_argv);
+						}
+						if (berr != CSG_FJ_OK) {
+							char eerr[128];
+							json_escape_into(csg_firejail_strerror(berr), eerr, sizeof(eerr));
+							snprintf(out_buf, sizeof(out_buf), "{\"ok\":false,\"error\":\"%s\"}", eerr);
+							send_json(cfd, 400, "Bad Request", out_buf);
+						} else if (csg_firejail_format_shell_cmd(&fj_argv, shell_buf, sizeof(shell_buf)) != CSG_FJ_OK) {
+							send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"shell_format_failed\"}");
+						} else {
+							const char *mode_s = (cfg.target_mode == CSG_FJ_TARGET_REMOTE) ? "remote" : "host";
+							size_t pos = 0u;
+							clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(
+								out_buf + pos, sizeof(out_buf) - pos,
+								"{\"ok\":true,\"action\":\"%s\",\"mode\":\"%s\",\"argv\":[",
+								action, mode_s
+							));
+							for (size_t i = 0u; i < fj_argv.argc && pos + 512u < sizeof(out_buf); i++) {
+								char earg[CSG_FJ_ARG_MAX * 2u];
+								json_escape_into(fj_argv.argv[i], earg, sizeof(earg));
+								clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(
+									out_buf + pos, sizeof(out_buf) - pos,
+									"%s\"%s\"", i > 0u ? "," : "", earg
+								));
+							}
+							json_escape_into(shell_buf, eshell, sizeof(eshell));
+							clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(
+								out_buf + pos, sizeof(out_buf) - pos,
+								"],\"shell\":\"%s\"}", eshell
+							));
+							send_json(cfd, 200, "OK", out_buf);
+						}
+					}
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/firejail/save") == 0) {
+			static csg_firejail_config_t cfg;
+			static csg_firejail_config_t list[CSG_FJ_MAX_JAILS];
+			csg_firejail_config_init(&cfg);
+			char err_msg[64] = "";
+			if (!fj_apply_json_fields(body, &cfg, err_msg, sizeof(err_msg))) {
+				char eerr[128];
+				json_escape_into(err_msg, eerr, sizeof(eerr));
+				snprintf(out_buf, sizeof(out_buf), "{\"ok\":false,\"error\":\"%s\"}", eerr);
+				send_json(cfd, 400, "Bad Request", out_buf);
+			} else {
+				csg_fj_err_t verr = csg_firejail_validate_config(&cfg);
+				if (verr != CSG_FJ_OK) {
+					char eerr[128];
+					json_escape_into(csg_firejail_strerror(verr), eerr, sizeof(eerr));
+					snprintf(out_buf, sizeof(out_buf), "{\"ok\":false,\"error\":\"%s\"}", eerr);
+					send_json(cfd, 400, "Bad Request", out_buf);
+				} else {
+					char cfg_path[CSG_FJ_PATH_MAX];
+					bool exists = fj_resolve_config_path(cfg_path, sizeof(cfg_path));
+					if (cfg_path[0] == '\0') {
+						send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"config_path_unavailable\"}");
+					} else {
+						size_t count = 0u;
+						if (exists) {
+							if (csg_firejail_load_file(cfg_path, list, CSG_FJ_MAX_JAILS, &count) != CSG_FJ_OK) {
+								count = 0u;
+							}
+						}
+						bool updated = false;
+						for (size_t i = 0u; i < count; i++) {
+							if (strcmp(list[i].name, cfg.name) == 0) {
+								list[i] = cfg;
+								updated = true;
+								break;
+							}
+						}
+						if (!updated) {
+							if (count >= CSG_FJ_MAX_JAILS) {
+								send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"jails_limit_reached\"}");
+								return;
+							}
+							list[count++] = cfg;
+						}
+						if (!fj_mkdir_p_parent(cfg_path) ||
+						    csg_firejail_save_file(cfg_path, list, count) != CSG_FJ_OK) {
+							send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"save_failed\"}");
+						} else {
+							char epath[CSG_FJ_PATH_MAX * 2u], ename[CSG_FJ_NAME_MAX * 2u];
+							json_escape_into(cfg_path, epath, sizeof(epath));
+							json_escape_into(cfg.name, ename, sizeof(ename));
+							snprintf(out_buf, sizeof(out_buf),
+							         "{\"ok\":true,\"configPath\":\"%s\",\"jail\":\"%s\","
+							         "\"updated\":%s,\"count\":%zu}",
+							         epath, ename, updated ? "true" : "false", count);
+							send_json(cfd, 200, "OK", out_buf);
+						}
+					}
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/firejail/stop") == 0) {
+			static csg_firejail_config_t cfg;
+			static csg_firejail_argv_t fj_argv;
+			static char stop_out[4096];
+			csg_firejail_config_init(&cfg);
+			snprintf(cfg.private_dir, sizeof(cfg.private_dir), "/tmp");
+			char err_msg[64] = "";
+			if (!fj_apply_json_fields(body, &cfg, err_msg, sizeof(err_msg))) {
+				char eerr[128];
+				json_escape_into(err_msg, eerr, sizeof(eerr));
+				snprintf(out_buf, sizeof(out_buf), "{\"ok\":false,\"error\":\"%s\"}", eerr);
+				send_json(cfd, 400, "Bad Request", out_buf);
+			} else {
+				if (cfg.remote_host[0] != '\0' && !fj_has_json_key(body, "targetMode")) {
+					cfg.target_mode = CSG_FJ_TARGET_REMOTE;
+				}
+				csg_fj_err_t verr = csg_firejail_validate_config(&cfg);
+				if (verr != CSG_FJ_OK) {
+					char eerr[128];
+					json_escape_into(csg_firejail_strerror(verr), eerr, sizeof(eerr));
+					snprintf(out_buf, sizeof(out_buf), "{\"ok\":false,\"error\":\"%s\"}", eerr);
+					send_json(cfd, 400, "Bad Request", out_buf);
+				} else if (csg_firejail_build_shutdown_argv(&cfg, &fj_argv) != CSG_FJ_OK) {
+					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"shutdown_argv_failed\"}");
+				} else {
+					int exit_code = -1;
+					bool available = false;
+					(void)fj_run_capture(fj_argv.argv, stop_out, sizeof(stop_out), &exit_code, &available);
+					char ejail[CSG_FJ_NAME_MAX * 2u];
+					json_escape_into(cfg.name, ejail, sizeof(ejail));
+					const char *mode_s = (cfg.target_mode == CSG_FJ_TARGET_REMOTE) ? "remote" : "host";
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"exitCode\":%d,\"available\":%s,"
+					         "\"jail\":\"%s\",\"mode\":\"%s\"}",
+					         exit_code, available ? "true" : "false", ejail, mode_s);
+					send_json(cfd, 200, "OK", out_buf);
+				}
 			}
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/messages/stream") == 0) {
 			char conv_id[64] = "", text[512] = "", model[64] = "";

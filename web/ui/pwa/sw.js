@@ -146,9 +146,9 @@ self.addEventListener("fetch", (event) => {
           const cache = await caches.open(CSG_CACHE_NAME);
           const cached = await cache.match(req, { ignoreSearch: false });
           if (cached) return cached;
-          return new Response("Offline", {
+          return new Response("", {
             status: 503,
-            headers: { "Content-Type": "text/plain" },
+            statusText: "Offline"
           });
         })
     );

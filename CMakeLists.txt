@@ -409,6 +409,7 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       src/orchestrator/csg_orchestrator.c
       src/orchestrator/csg_orchestrator_proto.c
       src/orchestrator/csg_orch_adapter_bridge.c
+      src/firejail/csg_firejail.c
       src/net/csg_socket.c
       src/net/csg_transport.c
       src/accounts/csg_accounts.c

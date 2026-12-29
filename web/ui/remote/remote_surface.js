@@ -6,7 +6,15 @@
  *   Secure, SameSite cookie session bound to a trusted device).
  */
 
+import {
+  fetchJailsState,
+  renderFirejailManagerPanel,
+  selectExecutionTarget,
+} from "../firejail/firejail_layer.js";
+
 const REMOTE_HUB_ICONS = Object.freeze({
+  shield14:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M480-100q-123-31-201.5-143.5T200-496V-720l280-105l280,105v224q0,140-78.5,252.5T480-100Zm0-62q97-28 158.5-119.5T700-496V-678l-220-82l-220,82v182q0,123 61.5,214.5T480-162Zm0-318Z"/></svg>',
   computer14:
     '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M55.39-150.77v-60H904.61v60H55.39Zm116.92-100q-30.31,0-51.31-21t-21-51.31V-738.46q0-30.31 21-51.31t51.31-21H787.69q30.31,0 51.31,21t21,51.31v415.38q0,30.31-21,51.31t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-738.46q0-4.62-3.85-8.46t-8.46-3.85H172.31q-4.62,0-8.46,3.85T160-738.46v415.38q0,4.62 3.85,8.46t8.46,3.85Zm-12.31,0q0,0 0-3.85t0-8.46V-738.46q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v415.38q0,4.62 0,8.46t0,3.85Z"/></svg>',
   terminal:
@@ -32,6 +40,14 @@ export function createRemoteHubController(options = {}) {
   const remoteEnvBase = options.remoteEnvBase || defaultEnvBase;
   const state = {
     activeHost: "This Computer",
+    activeTab: "ssh",
+    executionTarget: {
+      mode: "host",
+      jail: "",
+      remoteHost: "",
+      authority: "",
+      label: "This Computer",
+    },
     remoteAuthority: "",
     connState: "connected",
     deviceId: "dev-web-current",
@@ -93,17 +109,50 @@ export function createRemoteHubController(options = {}) {
     return { ok: resp.ok, status: resp.status, data: json, raw: text };
   }
 
-  function updateSshBadge(hostAlias) {
+  function updateSshBadge(hostAlias, modeOverride) {
     if (typeof document === "undefined") return;
     const badge = document.querySelector('[data-testid="ssh-host-label"]');
     if (!badge) return;
     badge.className =
       "flex min-w-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-sm font-medium text-muted-foreground";
-    if (hostAlias && hostAlias !== "local" && hostAlias !== "This Computer") {
+    const mode = modeOverride || state.executionTarget.mode || "host";
+    if (mode === "firejail-host" || mode === "firejail-remote") {
+      const label = state.executionTarget.label || hostAlias || "Firejail";
+      badge.innerHTML = `${REMOTE_HUB_ICONS.shield14}<span class="truncate">${escapeHtml(label)}</span>`;
+    } else if (hostAlias && hostAlias !== "local" && hostAlias !== "This Computer") {
       badge.innerHTML = `${REMOTE_HUB_ICONS.terminal14}<span class="truncate">SSH: ${escapeHtml(hostAlias)}</span>`;
     } else {
       badge.innerHTML = `${REMOTE_HUB_ICONS.computer14}<span class="truncate">This Computer</span>`;
     }
+  }
+
+  function applyExecutionTargetDetail(detail) {
+    if (!detail || typeof detail !== "object") return;
+    const mode = typeof detail.mode === "string" ? detail.mode : "host";
+    const jail = typeof detail.jail === "string" ? detail.jail : "";
+    const remoteHost = typeof detail.remoteHost === "string" ? detail.remoteHost : "";
+    const authority = typeof detail.authority === "string" ? detail.authority : "";
+    const label = typeof detail.label === "string" ? detail.label : (remoteHost ? `SSH: ${remoteHost}` : "This Computer");
+    state.executionTarget = { mode, jail, remoteHost, authority, label };
+    state.remoteAuthority = authority;
+    if (mode === "host") {
+      state.activeHost = "This Computer";
+      updateSshBadge("local", "host");
+    } else if (mode === "remote") {
+      state.activeHost = remoteHost || "Remote SSH";
+      updateSshBadge(remoteHost || "local", "remote");
+    } else {
+      state.activeHost = label;
+      updateSshBadge(label, mode);
+    }
+  }
+
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("csg:execution-target-changed", (ev) => {
+      if (ev && ev.detail) {
+        applyExecutionTargetDetail(ev.detail);
+      }
+    });
   }
 
   function escapeHtml(value) {
@@ -487,7 +536,12 @@ export function createRemoteHubController(options = {}) {
     return { ...state.sync };
   }
 
-  function openPanel(mountRoot) {
+  let activeDialogCtx = null;
+
+  function openPanel(mountRoot, openOpts = {}) {
+    const requestedTab = openOpts && (openOpts.tab === "firejail" || openOpts.tab === "ssh")
+      ? openOpts.tab
+      : "";
     const host =
       mountRoot ||
       document.querySelector("[data-overlay-container]") ||
@@ -495,9 +549,20 @@ export function createRemoteHubController(options = {}) {
       document.body;
     const existingPortal = host.querySelector('[data-testid="ssh-connect-dialog"]')?.closest("[data-base-ui-portal]");
     if (existingPortal) {
-      existingPortal.remove();
-      return;
+      if (requestedTab && activeDialogCtx && activeDialogCtx.portal === existingPortal) {
+        activeDialogCtx.setTab(requestedTab);
+        return activeDialogCtx;
+      }
+      if (activeDialogCtx && typeof activeDialogCtx.close === "function") {
+        activeDialogCtx.close();
+      } else {
+        existingPortal.remove();
+      }
+      return null;
     }
+
+    state.activeTab = requestedTab || "ssh";
+    let firejailPanelCtrl = null;
 
     const portal = document.createElement("div");
     portal.setAttribute("data-base-ui-portal", "");
@@ -513,14 +578,32 @@ export function createRemoteHubController(options = {}) {
     const dlg = document.createElement("div");
     dlg.setAttribute("role", "dialog");
     dlg.setAttribute("aria-modal", "true");
-    dlg.setAttribute("aria-label", "Connect to SSH Host");
+    dlg.setAttribute("aria-label", state.activeTab === "firejail" ? "Firejail Sandboxes" : "Connect to SSH Host");
     dlg.setAttribute("data-modal-shell", "");
     dlg.setAttribute("tabindex", "-1");
-    dlg.className =
-      "agy-dialog relative shadow-lg max-h-full bg-card border border-border rounded-xl flex flex-col outline-none w-full p-4 max-w-md animate-modalScaleIn";
+    const syncDialogWidth = () => {
+      const widthCls = state.activeTab === "firejail" ? "max-w-2xl" : "max-w-md";
+      dlg.className =
+        `agy-dialog surface-glass relative shadow-lg max-h-full bg-card border border-border rounded-xl flex flex-col outline-none w-full p-4 ${widthCls} animate-modalScaleIn`;
+      dlg.setAttribute("aria-label", state.activeTab === "firejail" ? "Firejail Sandboxes" : "Connect to SSH Host");
+    };
+    syncDialogWidth();
+
+    const destroyFirejailPanel = () => {
+      if (firejailPanelCtrl && typeof firejailPanelCtrl.destroy === "function") {
+        firejailPanelCtrl.destroy();
+      }
+      firejailPanelCtrl = null;
+    };
 
     const closePortal = () => {
-      document.removeEventListener("keydown", onKeyDown);
+      destroyFirejailPanel();
+      if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+        document.removeEventListener("keydown", onKeyDown);
+      }
+      if (activeDialogCtx && activeDialogCtx.portal === portal) {
+        activeDialogCtx = null;
+      }
       portal.remove();
     };
 
@@ -537,9 +620,65 @@ export function createRemoteHubController(options = {}) {
         closePortal();
       }
     });
-    document.addEventListener("keydown", onKeyDown);
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("keydown", onKeyDown);
+    }
 
     const renderBody = () => {
+      destroyFirejailPanel();
+      syncDialogWidth();
+      const sshTabActive = state.activeTab !== "firejail";
+      const sshTabCls = sshTabActive
+        ? "agy-button agy-button-sm inline-flex items-center justify-center rounded-md px-2.5 h-7 text-xs font-medium bg-primary text-primary-foreground border-none cursor-pointer gap-1.5"
+        : "agy-button agy-button-sm inline-flex items-center justify-center rounded-md px-2.5 h-7 text-xs font-medium bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary border-none cursor-pointer gap-1.5";
+      const fjTabCls = !sshTabActive
+        ? "agy-button agy-button-sm inline-flex items-center justify-center rounded-md px-2.5 h-7 text-xs font-medium bg-primary text-primary-foreground border-none cursor-pointer gap-1.5"
+        : "agy-button agy-button-sm inline-flex items-center justify-center rounded-md px-2.5 h-7 text-xs font-medium bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary border-none cursor-pointer gap-1.5";
+
+      const tabBarHtml =
+        `<div role="tablist" aria-label="Remote and sandbox views" class="flex items-center gap-1 rounded-lg border border-border bg-background/60 p-1 mb-3">` +
+        `<button type="button" role="tab" aria-selected="${sshTabActive ? "true" : "false"}" data-remote-tab="ssh" data-testid="remote-tab-ssh" class="${sshTabCls}">${REMOTE_HUB_ICONS.terminal14}<span>SSH Hosts</span></button>` +
+        `<button type="button" role="tab" aria-selected="${!sshTabActive ? "true" : "false"}" data-remote-tab="firejail" data-testid="remote-tab-firejail" class="${fjTabCls}">${REMOTE_HUB_ICONS.shield14}<span>Firejail Sandboxes</span></button>` +
+        `</div>`;
+
+      const titleText = sshTabActive ? "Connect to SSH Host" : "Firejail Sandboxes";
+
+      if (!sshTabActive) {
+        dlg.innerHTML =
+          `<div class="flex items-center mb-3 justify-between">` +
+          `<h2 class="text-lg font-medium text-foreground">${titleText}</h2>` +
+          `<button type="button" data-close-remote="1" class="agy-button agy-button-icon inline-flex items-center justify-center rounded-lg bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-7 w-7" aria-label="Close">${REMOTE_HUB_ICONS.close}</button>` +
+          `</div>` +
+          `${tabBarHtml}` +
+          `<div class="overflow-y-auto flex-1 min-h-0 px-1 py-1 -mx-1 -my-1">` +
+          `<div data-testid="ssh-connect-dialog" class="flex flex-col gap-3">` +
+          `<div data-testid="firejail-tab-mount" class="flex flex-col gap-2"></div>` +
+          `</div>` +
+          `</div>`;
+
+        dlg.querySelector('[data-close-remote="1"]')?.addEventListener("click", closePortal);
+        dlg.querySelectorAll("[data-remote-tab]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.activeTab = btn.getAttribute("data-remote-tab") === "firejail" ? "firejail" : "ssh";
+            renderBody();
+          });
+        });
+
+        const fjMount = dlg.querySelector('[data-testid="firejail-tab-mount"]');
+        if (fjMount) {
+          firejailPanelCtrl = renderFirejailManagerPanel(fjMount, {
+            apiBase,
+            initialMode: state.executionTarget.mode,
+            initialJail: state.executionTarget.jail,
+            initialRemoteHost: state.executionTarget.remoteHost,
+            onTargetChanged: (detail) => {
+              applyExecutionTargetDetail(detail);
+            },
+          });
+        }
+        return;
+      }
+
       const sshHostsHtml = state.sshHosts.length
         ? state.sshHosts
             .map((h) => {
@@ -567,10 +706,11 @@ export function createRemoteHubController(options = {}) {
           : "Connected to This Computer";
 
       dlg.innerHTML =
-        `<div class="flex items-center mb-4 justify-between">` +
-        `<h2 class="text-lg font-medium text-foreground">Connect to SSH Host</h2>` +
+        `<div class="flex items-center mb-3 justify-between">` +
+        `<h2 class="text-lg font-medium text-foreground">${titleText}</h2>` +
         `<button type="button" data-close-remote="1" class="agy-button agy-button-icon inline-flex items-center justify-center rounded-lg bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-7 w-7" aria-label="Close">${REMOTE_HUB_ICONS.close}</button>` +
         `</div>` +
+        `${tabBarHtml}` +
         `<div class="overflow-y-auto flex-1 min-h-0 px-2 py-1 -mx-2 -my-1">` +
         `<div data-testid="ssh-connect-dialog" class="flex flex-col gap-3">` +
         `<p class="text-sm text-muted-foreground">Enter a host to connect via SSH or select a configured host.</p>` +
@@ -596,10 +736,23 @@ export function createRemoteHubController(options = {}) {
         `</div>` +
         `<button type="button" data-testid="ssh-machine-switcher-this-computer" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-7 text-base rounded-md gap-1.5 px-2">${REMOTE_HUB_ICONS.computer14}<span>This Computer</span></button>` +
         `</div>` +
+        `<div class="flex items-center justify-end">` +
+        `<button type="button" data-testid="open-firejail-manager-btn" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground h-7 text-xs rounded-md gap-1.5 px-2.5">${REMOTE_HUB_ICONS.shield14}<span>Manage Firejail Sandboxes...</span></button>` +
+        `</div>` +
         `</div>` +
         `</div>`;
 
       dlg.querySelector('[data-close-remote="1"]')?.addEventListener("click", closePortal);
+      dlg.querySelectorAll("[data-remote-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.activeTab = btn.getAttribute("data-remote-tab") === "firejail" ? "firejail" : "ssh";
+          renderBody();
+        });
+      });
+      dlg.querySelector('[data-testid="open-firejail-manager-btn"]')?.addEventListener("click", () => {
+        state.activeTab = "firejail";
+        renderBody();
+      });
 
       const hostInput = dlg.querySelector('[data-testid="ssh-connect-host-input"]');
       const connectBtn = dlg.querySelector('[data-testid="ssh-connect-button"]');
@@ -628,10 +781,27 @@ export function createRemoteHubController(options = {}) {
       dlg.querySelector('[data-testid="ssh-machine-switcher-this-computer"]')?.addEventListener("click", () => {
         state.activeHost = "This Computer";
         state.remoteAuthority = "";
+        state.executionTarget = {
+          mode: "host",
+          jail: "",
+          remoteHost: "",
+          authority: "",
+          label: "This Computer",
+        };
         state.connState = "connected";
-        updateSshBadge("local");
+        updateSshBadge("local", "host");
         renderBody();
       });
+    };
+
+    activeDialogCtx = {
+      portal,
+      close: closePortal,
+      setTab(tab) {
+        state.activeTab = tab === "firejail" ? "firejail" : "ssh";
+        renderBody();
+      },
+      getFirejailController: () => firejailPanelCtrl,
     };
 
     renderBody();
@@ -641,13 +811,23 @@ export function createRemoteHubController(options = {}) {
     host.appendChild(portal);
 
     fetchSshHosts().then((r) => {
-      if (r.ok && dlg.isConnected) renderBody();
+      if (r.ok && dlg.isConnected && state.activeTab === "ssh") renderBody();
     });
+    return activeDialogCtx;
+  }
+
+  function openFirejailManager(mountRoot, openOpts = {}) {
+    return openPanel(mountRoot, { ...openOpts, tab: "firejail" });
+  }
+
+  function renderRemoteTrustDialog(mountRoot, openOpts = {}) {
+    return openPanel(mountRoot, openOpts);
   }
 
   return {
     getState: () => ({
       ...state,
+      executionTarget: { ...state.executionTarget },
       sshHosts: state.sshHosts.map((h) => ({ ...h })),
       sync: { ...state.sync },
       hydrated: {
@@ -664,6 +844,8 @@ export function createRemoteHubController(options = {}) {
     }),
     connectHost,
     fetchSshHosts,
+    fetchJailsState: (opts) => fetchJailsState(apiBase, opts),
+    selectExecutionTarget: (selection, opts) => selectExecutionTarget(apiBase, selection, opts),
     probeDevboxModels,
     hydrateDevboxRemote,
     fetchEnvs,
@@ -675,6 +857,8 @@ export function createRemoteHubController(options = {}) {
     openQrPairingModal,
     refreshSyncState,
     openPanel,
+    openFirejailManager,
+    renderRemoteTrustDialog,
   };
 }
 
@@ -690,11 +874,26 @@ export async function openQrSync(openerEl = null, opts = {}) {
   return getDefaultRemoteHub().openQrPairingModal(openerEl, opts);
 }
 
+export function openFirejailManager(mountRoot = null, opts = {}) {
+  return getDefaultRemoteHub().openFirejailManager(mountRoot, opts);
+}
+
+export function renderRemoteTrustDialog(mountRoot = null, opts = {}) {
+  return getDefaultRemoteHub().renderRemoteTrustDialog(mountRoot, opts);
+}
+
 if (typeof window !== "undefined") {
   window.csgOpenQrSync = openQrSync;
   if (!window.csgRemoteHub) {
     window.csgRemoteHub = getDefaultRemoteHub();
   }
+  window.CSGRemoteSurface = {
+    createRemoteHubController,
+    openQrSync,
+    openPanel: (mountRoot, opts) => getDefaultRemoteHub().openPanel(mountRoot, opts),
+    openFirejailManager,
+    renderRemoteTrustDialog,
+  };
   if (typeof fetch === "function") {
     window.csgRemoteHub.probeDevboxModels().catch(() => {});
   }

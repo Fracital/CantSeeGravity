@@ -144,11 +144,85 @@ jobs:
             dist/artifacts/cantseegravity-web-wasm.tar.gz
             dist/artifacts/wire-protocol.md
 
+  android-c11:
+    name: Build (android-c11)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Android NDK C11 libraries
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: |
+          if [ -z "${ANDROID_NDK_LATEST_HOME:-}" ]; then
+            echo "ANDROID_NDK_LATEST_HOME is not set on this runner" >&2
+            exit 1
+          fi
+          bash scripts/build_mobile_c.sh android
+
+      - name: Build Android debug APK (when SDK and Gradle are available)
+        id: apk
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          GRADLE_BIN=""
+          if [ -x src/mobile/android/gradlew ]; then
+            GRADLE_BIN="./gradlew"
+          elif command -v gradle >/dev/null 2>&1; then
+            GRADLE_BIN="gradle"
+          fi
+          if [ -n "$SDK_DIR" ] && [ -d "$SDK_DIR/platforms/android-35" ] && [ -n "$GRADLE_BIN" ]; then
+            echo "[android-c11] building debug APK with $GRADLE_BIN"
+            (cd src/mobile/android && ANDROID_HOME="$SDK_DIR" "$GRADLE_BIN" --no-daemon assembleDebug)
+            if [ -f src/mobile/android/app/build/outputs/apk/debug/app-debug.apk ]; then
+              cp src/mobile/android/app/build/outputs/apk/debug/app-debug.apk dist/mobile/darkmatter-android-debug.apk
+              echo "apk_built=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "apk_built=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "[android-c11] skipping APK build (SDK android-35 or Gradle unavailable); NDK tarball built"
+            echo "apk_built=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload Android NDK C11 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkmatter-android-ndk
+          path: dist/mobile/darkmatter-android-ndk.tar.gz
+
+      - name: Upload Android debug APK
+        if: steps.apk.outputs.apk_built == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkmatter-android-debug-apk
+          path: dist/mobile/darkmatter-android-debug.apk
+
+  ios-c11:
+    name: Build (ios-c11)
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build iOS xcframework and verify Swift package manifest
+        run: |
+          bash scripts/build_mobile_c.sh ios
+          swift package --package-path src/mobile/ios dump-package >/dev/null
+
+      - name: Upload iOS xcframework artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkmatter-ios-xcframework
+          path: dist/mobile/darkmatter-ios-xcframework.tar.gz
+
   release-checksums:
     name: Package SHA256SUMS and Publish Release
     needs:
       - native-matrix
       - web-wasm
+      - android-c11
+      - ios-c11
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts

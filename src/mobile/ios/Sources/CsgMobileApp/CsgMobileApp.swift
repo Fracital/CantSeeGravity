@@ -93,22 +93,30 @@ public final class MobileCoreController: NSObject, ObservableObject, WKScriptMes
 }
 
 public struct MobileWebView: UIViewRepresentable {
+    public static let appName = "Darkmatter"
+    public static let defaultURL = URL(string: "https://kali.best/")!
+
     @ObservedObject var controller: MobileCoreController
     let htmlURL: URL
 
-    public init(controller: MobileCoreController, htmlURL: URL) {
+    public init(controller: MobileCoreController, htmlURL: URL = MobileWebView.defaultURL) {
         self.controller = controller
         self.htmlURL = htmlURL
     }
 
     public func makeUIView(context: Context) -> WKWebView {
         let cfg = WKWebViewConfiguration()
+        cfg.applicationNameForUserAgent = Self.appName
         cfg.userContentController.add(controller, name: "csgMobile")
         let view = WKWebView(frame: .zero, configuration: cfg)
         view.isOpaque = false
         view.backgroundColor = UIColor(red: 0.067, green: 0.067, blue: 0.078, alpha: 1.0)
         controller.attach(view)
-        view.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
+        if htmlURL.isFileURL {
+            view.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
+        } else {
+            view.load(URLRequest(url: htmlURL))
+        }
         return view
     }
 

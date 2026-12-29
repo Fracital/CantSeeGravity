@@ -279,14 +279,17 @@ int main(void) {
 	const char *prov_test_path = "/tmp/csg_test_w65_providers.json";
 	const char *cred_test_path = "/tmp/csg_test_w65_credentials.vault";
 	const char *prompt_test_path = "/tmp/csg_test_w65_prompts.json";
+	const char *jails_test_path = "/tmp/csg_test_jails.json";
 	unlink(ov_test_path);
 	unlink(prov_test_path);
 	unlink(cred_test_path);
 	unlink(prompt_test_path);
+	unlink(jails_test_path);
 	setenv("CSG_CONV_OVERRIDES_PATH", ov_test_path, 1);
 	setenv("CSG_PROVIDERS_PATH", prov_test_path, 1);
 	setenv("CSG_CREDENTIALS_PATH", cred_test_path, 1);
 	setenv("CSG_PROMPTS_PATH", prompt_test_path, 1);
+	setenv("CSG_JAILS_JSON", jails_test_path, 1);
 
 	uint16_t port = pick_free_port();
 	char port_str[16];
@@ -1163,6 +1166,178 @@ int main(void) {
 	assert(http_req_local(port, "GET", "/api/remote/info", NULL, NULL, NULL, resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "\"authority\":\"ssh-remote+devbox\"") != NULL);
 
+	/* Firejail execution layer: jails list, select (4 modes + injection), command (host/remote + injection), save */
+	assert(http_req_local(port, "GET", "/api/firejail/jails", "evil.example", NULL, NULL, resp, sizeof(resp)) == 403);
+	assert(http_req_local(port, "GET", "/api/firejail/jails", NULL,
+	                      "Sec-Fetch-Site: cross-site\r\n", NULL, resp, sizeof(resp)) == 403);
+	assert(http_get_local(port, "/api/firejail/jails", resp, sizeof(resp)) == 200);
+	{
+		const char *jbody = strstr(resp, "\r\n\r\n");
+		assert(jbody != NULL);
+		jbody += 4;
+		assert(csg_json_is_complete_container(jbody, strlen(jbody)));
+		assert(strstr(jbody, "\"ok\":true") != NULL);
+		assert(strstr(jbody, "\"configPath\":\"") != NULL);
+		assert(strstr(jbody, "\"firejailAvailable\":") != NULL);
+		assert(strstr(jbody, "\"activeMode\":\"host\"") != NULL);
+		assert(strstr(jbody, "\"activeJail\":\"") != NULL);
+		assert(strstr(jbody, "\"activeRemoteHost\":\"") != NULL);
+		assert(strstr(jbody, "\"jails\":[") != NULL);
+	}
+
+	/* POST /api/firejail/save persists a valid jail and GET /api/firejail/jails returns it */
+	assert(http_req_local(port, "POST", "/api/firejail/save", NULL, post_hdrs,
+	                      "{\"name\":\"testbox\",\"privateDir\":\"/tmp/csg-fj-testbox\","
+	                      "\"netNone\":true,\"noroot\":true,\"capsDropAll\":true,\"seccomp\":true}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"ok\":true") != NULL);
+	assert(strstr(resp, "\"count\":1") != NULL);
+	assert(http_get_local(port, "/api/firejail/jails", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"name\":\"testbox\"") != NULL);
+	assert(strstr(resp, "\"privateDir\":\"/tmp/csg-fj-testbox\"") != NULL);
+	/* Upsert existing jail keeps count at 1 */
+	assert(http_req_local(port, "POST", "/api/firejail/save", NULL, post_hdrs,
+	                      "{\"name\":\"testbox\",\"privateDir\":\"/tmp/csg-fj-testbox-v2\","
+	                      "\"netNone\":false,\"noroot\":true}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"updated\":true") != NULL);
+	assert(strstr(resp, "\"count\":1") != NULL);
+	/* Save rejects invalid/injection input */
+	assert(http_req_local(port, "POST", "/api/firejail/save", NULL, post_hdrs,
+	                      "{\"name\":\"bad;id\",\"privateDir\":\"/tmp/x\"}",
+	                      resp, sizeof(resp)) == 400);
+	assert(http_req_local(port, "POST", "/api/firejail/save", NULL, post_hdrs,
+	                      "{\"name\":\"okname\",\"privateDir\":\"../../etc\"}",
+	                      resp, sizeof(resp)) == 400);
+
+	/* POST /api/firejail/select covers all 4 modes */
+	assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
+	                      "{\"mode\":\"host\"}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"mode\":\"host\"") != NULL);
+	assert(strstr(resp, "\"authority\":\"local\"") != NULL);
+
+	assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
+	                      "{\"mode\":\"remote\",\"remoteHost\":\"dev.example.com\",\"remoteUser\":\"dev\",\"remotePort\":2222}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"mode\":\"remote\"") != NULL);
+	assert(strstr(resp, "\"authority\":\"ssh-remote+dev.example.com\"") != NULL);
+	assert(strstr(resp, "\"label\":\"SSH: dev.example.com\"") != NULL);
+
+	assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
+	                      "{\"mode\":\"firejail-host\",\"jail\":\"testbox\"}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"mode\":\"firejail-host\"") != NULL);
+	assert(strstr(resp, "\"authority\":\"firejail+testbox\"") != NULL);
+
+	assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
+	                      "{\"mode\":\"firejail-remote\",\"jail\":\"rbox\",\"remoteHost\":\"box.example.com\",\"remoteUser\":\"dev\",\"remotePort\":22}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"mode\":\"firejail-remote\"") != NULL);
+	assert(strstr(resp, "\"authority\":\"firejail-remote+box.example.com/rbox\"") != NULL);
+
+	/* Verify GET /api/firejail/jails reflects active selection */
+	assert(http_get_local(port, "/api/firejail/jails", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"activeMode\":\"firejail-remote\"") != NULL);
+	assert(strstr(resp, "\"activeJail\":\"rbox\"") != NULL);
+	assert(strstr(resp, "\"activeRemoteHost\":\"box.example.com\"") != NULL);
+
+	/* POST /api/firejail/select rejects invalid mode and injection attempts with 400 */
+	assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
+	                      "{\"mode\":\"bogus\"}", resp, sizeof(resp)) == 400);
+	assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
+	                      "{\"mode\":\"firejail-host\"}", resp, sizeof(resp)) == 400);
+	assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
+	                      "{\"mode\":\"firejail-host\",\"jail\":\"evil;id\"}", resp, sizeof(resp)) == 400);
+	assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
+	                      "{\"mode\":\"firejail-host\",\"jail\":\"../escape\"}", resp, sizeof(resp)) == 400);
+	assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
+	                      "{\"mode\":\"remote\",\"remoteHost\":\"evil;id\"}", resp, sizeof(resp)) == 400);
+	assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
+	                      "{\"mode\":\"remote\",\"remoteHost\":\"-oProxyCommand=x\"}", resp, sizeof(resp)) == 400);
+	assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
+	                      "{\"mode\":\"remote\",\"remoteHost\":\"ok.example\",\"remoteUser\":\"dev;id\"}", resp, sizeof(resp)) == 400);
+	assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
+	                      "{\"mode\":\"remote\",\"remoteHost\":\"ok.example\",\"remotePort\":99999}", resp, sizeof(resp)) == 400);
+	assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
+	                      "{\"mode\":\"remote\",\"remoteHost\":\"ok.example\",\"remotePort\":-1}", resp, sizeof(resp)) == 400);
+
+	/* POST /api/firejail/command: host run, remote run, join, shutdown + 400 injection rejection */
+	assert(http_req_local(port, "POST", "/api/firejail/command", NULL, post_hdrs,
+	                      "{\"action\":\"run\",\"jail\":\"sandbox1\",\"privateDir\":\"/tmp/sb1\","
+	                      "\"netNone\":true,\"noroot\":true,\"capsDropAll\":true,\"seccomp\":true,"
+	                      "\"targetMode\":\"host\",\"cmd\":[\"echo\",\"hi there\"]}",
+	                      resp, sizeof(resp)) == 200);
+	{
+		const char *jbody = strstr(resp, "\r\n\r\n");
+		assert(jbody != NULL);
+		jbody += 4;
+		assert(csg_json_is_complete_container(jbody, strlen(jbody)));
+		assert(strstr(jbody, "\"ok\":true") != NULL);
+		assert(strstr(jbody, "\"action\":\"run\"") != NULL);
+		assert(strstr(jbody, "\"mode\":\"host\"") != NULL);
+		assert(strstr(jbody, "\"--name=sandbox1\"") != NULL);
+		assert(strstr(jbody, "\"--private=/tmp/sb1\"") != NULL);
+		assert(strstr(jbody, "\"--net=none\"") != NULL);
+		assert(strstr(jbody, "\"--caps.drop=all\"") != NULL);
+		assert(strstr(jbody, "\"--seccomp\"") != NULL);
+		assert(strstr(jbody, "'hi there'") != NULL);
+	}
+
+	assert(http_req_local(port, "POST", "/api/firejail/command", NULL, post_hdrs,
+	                      "{\"action\":\"run\",\"jail\":\"rbox\",\"privateDir\":\"/home/dev/rbox\","
+	                      "\"targetMode\":\"remote\",\"remoteHost\":\"box.example.com\","
+	                      "\"remoteUser\":\"dev\",\"remotePort\":2222,\"cmd\":[\"ls\",\"-la\"]}",
+	                      resp, sizeof(resp)) == 200);
+	{
+		const char *jbody = strstr(resp, "\r\n\r\n");
+		assert(jbody != NULL);
+		jbody += 4;
+		assert(csg_json_is_complete_container(jbody, strlen(jbody)));
+		assert(strstr(jbody, "\"mode\":\"remote\"") != NULL);
+		assert(strstr(jbody, "\"ssh\"") != NULL);
+		assert(strstr(jbody, "\"-p\",\"2222\"") != NULL);
+		assert(strstr(jbody, "\"dev@box.example.com\"") != NULL);
+		assert(strstr(jbody, "\"--name=rbox\"") != NULL);
+		assert(strstr(jbody, "\"--private=/home/dev/rbox\"") != NULL);
+	}
+
+	assert(http_req_local(port, "POST", "/api/firejail/command", NULL, post_hdrs,
+	                      "{\"action\":\"join\",\"jail\":\"testbox\",\"cmd\":[\"bash\"]}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"--join=testbox\"") != NULL);
+
+	assert(http_req_local(port, "POST", "/api/firejail/command", NULL, post_hdrs,
+	                      "{\"action\":\"shutdown\",\"jail\":\"testbox\"}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"--shutdown=testbox\"") != NULL);
+
+	/* Command 400 injection rejection */
+	assert(http_req_local(port, "POST", "/api/firejail/command", NULL, post_hdrs,
+	                      "{\"action\":\"exec\",\"jail\":\"sandbox1\",\"privateDir\":\"/tmp/sb1\"}",
+	                      resp, sizeof(resp)) == 400);
+	assert(http_req_local(port, "POST", "/api/firejail/command", NULL, post_hdrs,
+	                      "{\"action\":\"run\",\"jail\":\"bad;id\",\"privateDir\":\"/tmp/sb1\"}",
+	                      resp, sizeof(resp)) == 400);
+	assert(http_req_local(port, "POST", "/api/firejail/command", NULL, post_hdrs,
+	                      "{\"action\":\"run\",\"jail\":\"sandbox1\",\"privateDir\":\"/tmp/sb1;id\"}",
+	                      resp, sizeof(resp)) == 400);
+	assert(http_req_local(port, "POST", "/api/firejail/command", NULL, post_hdrs,
+	                      "{\"action\":\"run\",\"jail\":\"sandbox1\",\"privateDir\":\"/tmp/sb1\","
+	                      "\"targetMode\":\"remote\",\"remoteHost\":\"bad;id\"}",
+	                      resp, sizeof(resp)) == 400);
+	assert(http_req_local(port, "POST", "/api/firejail/command", NULL, post_hdrs,
+	                      "{\"action\":\"run\",\"jail\":\"sandbox1\",\"privateDir\":\"/tmp/sb1\","
+	                      "\"targetMode\":\"remote\",\"remoteHost\":\"ok.example\",\"remoteUser\":\"bad;id\"}",
+	                      resp, sizeof(resp)) == 400);
+	assert(http_req_local(port, "POST", "/api/firejail/command", NULL, post_hdrs,
+	                      "{\"action\":\"run\",\"jail\":\"sandbox1\",\"privateDir\":\"/tmp/sb1\","
+	                      "\"targetMode\":\"remote\",\"remoteHost\":\"ok.example\",\"remotePort\":70000}",
+	                      resp, sizeof(resp)) == 400);
+
+	/* POST /api/firejail/stop rejects injection with 400 */
+	assert(http_req_local(port, "POST", "/api/firejail/stop", NULL, post_hdrs,
+	                      "{\"jail\":\"bad;id\"}", resp, sizeof(resp)) == 400);
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);
@@ -1170,6 +1345,7 @@ int main(void) {
 	unlink(prov_test_path);
 	unlink(cred_test_path);
 	unlink(prompt_test_path);
+	unlink(jails_test_path);
 
 	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok\n");
 	return 0;
