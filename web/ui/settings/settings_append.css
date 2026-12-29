@@ -2058,11 +2058,17 @@ html.agy-bg-active.agy-bg-glass [role="dialog"] .csg-ap-colors-collapse {
   font-size: 12px;
   cursor: pointer;
   padding: 0;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
 .csg-shortcut-icon-btn:hover {
   background: var(--muted);
   color: var(--foreground);
+}
+
+.csg-shortcut-icon-btn:focus-visible {
+  outline: 2px solid var(--agy-m3-accent, var(--primary, #2F71E3));
+  outline-offset: 2px;
 }
 
 /* Subview back bar */
@@ -2078,11 +2084,17 @@ html.agy-bg-active.agy-bg-glass [role="dialog"] .csg-ap-colors-collapse {
   color: var(--secondary-foreground);
   font-size: 12px;
   cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .csg-subview-back:hover {
   background: var(--muted);
   color: var(--foreground);
+}
+
+.csg-subview-back:focus-visible {
+  outline: 2px solid var(--agy-m3-accent, var(--primary, #2F71E3));
+  outline-offset: 2px;
 }
 
 /* Native Appearance sections divider below #agy-appearance-panel */

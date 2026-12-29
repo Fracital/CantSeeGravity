@@ -492,10 +492,10 @@ export function mountSidebar(container, initialData = {}) {
       <div class="${AGY_SIDEBAR_ROW}" style="--row-bg: var(--sidebar);" data-agent-id="${escapeHtml(ag.id)}">
         <span class="truncate flex-1 min-w-0 text-secondary-foreground group-hover:text-foreground">${escapeHtml(ag.title)}</span>
         <div data-testid="sidebar-agent-row-trailing" class="flex items-center gap-1 shrink-0">
-          ${ag.shared ? `<span data-testid="sidebar-agent-shared-icon" class="text-xs text-muted-foreground" title="Shared">S</span>` : ""}
+          ${ag.shared ? `<span data-testid="sidebar-agent-shared-icon" class="inline-flex items-center justify-center text-muted-foreground" title="Shared"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>` : ""}
           ${ag.mentions > 0 ? `<span data-testid="sidebar-agent-mention-badge" class="rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground">@${ag.mentions}</span>` : ""}
           ${ag.backlog > 0 ? `<span data-testid="sidebar-agent-backlog-badge" class="rounded-full bg-sidebar-secondary px-1.5 text-[11px] text-muted-foreground">${ag.backlog}</span>` : ""}
-          ${ag.provisioning ? `<span data-testid="sidebar-agent-provisioning-spinner" class="text-xs text-muted-foreground">...</span>` : ""}
+          ${ag.provisioning ? `<span data-testid="sidebar-agent-provisioning-spinner" class="inline-flex items-center justify-center text-muted-foreground" title="Provisioning">${AGY_STATUS_LOADING_SPINNER_HTML}</span>` : ""}
         </div>
       </div>`
       )
@@ -543,7 +543,7 @@ export function mountSidebar(container, initialData = {}) {
                 ${wslBadge}
               </div>
               <div class="flex items-center gap-1 shrink-0">
-                <button type="button" id="sidebar-toggle" data-testid="sidebar-toggle" class="${AGY_ICON_BTN_LG}" style="app-region: no-drag;" aria-label="Toggle Sidebar" title="Toggle Sidebar" aria-expanded="true">${svgHtml("leftPanel", 18)}</button>
+                <button type="button" id="sidebar-toggle" data-testid="sidebar-toggle" class="${AGY_ICON_BTN_LG}" style="app-region: no-drag;" aria-label="Toggle Sidebar" title="Toggle Sidebar (Ctrl+B)" aria-expanded="true">${svgHtml("leftPanel", 18)}</button>
                 <button type="button" id="sidebar-search-button" data-testid="sidebar-search-button" class="${AGY_ICON_BTN_LG}" style="app-region: no-drag;" aria-label="Search Conversations">${svgHtml("search", 18)}</button>
               </div>
             </div>
@@ -593,7 +593,7 @@ export function mountSidebar(container, initialData = {}) {
                     </h2>
                   </div>
                   <div class="flex items-center justify-end shrink-0 gap-1 -my-1">
-                    <button type="button" class="${AGY_ICON_BTN_SM}" data-testid="conversations-add-button" data-action="conversations-add" aria-label="New Conversation" title="New Conversation">${svgHtml("add", 14)}</button>
+                    <button type="button" class="${AGY_ICON_BTN_SM}" data-testid="conversations-add-button" data-action="conversations-add" aria-label="New Conversation" title="New Conversation (Ctrl+N)">${svgHtml("add", 14)}</button>
                   </div>
                 </div>
                 <div data-testid="sidebar-conversations-rows" class="flex flex-col gap-px">${conversationsHtml}</div>
@@ -635,7 +635,7 @@ export function mountSidebar(container, initialData = {}) {
             <div id="sidebar-divider-bottom" class="mx-2 h-px shrink-0" style="background:var(--border);"></div>
             <div id="sidebar-footer" class="flex items-center gap-1 pt-2 px-2 relative">
               ${renderProfileBar()}
-              <button type="button" id="settings-button" data-testid="settings-button" class="${AGY_ICON_BTN_LG}" aria-label="Settings" title="Settings">${svgHtml("settings", 16)}</button>
+              <button type="button" id="settings-button" data-testid="settings-button" class="${AGY_ICON_BTN_LG}" aria-label="Settings" title="Settings (Ctrl+,)">${svgHtml("settings", 16)}</button>
               ${renderAccountMenu()}
             </div>
           </div>
@@ -651,7 +651,7 @@ export function mountSidebar(container, initialData = {}) {
 
         <div class="relative flex-1 flex flex-col min-w-0 h-full bg-background">
           <div class="shrink-0 flex items-center justify-end px-2" style="height:40px;border-bottom:1px solid var(--border);">
-            <button type="button" id="toggle-aux-sidebar" data-testid="toggle-aux-sidebar" class="${AGY_ICON_BTN_LG}" style="app-region: no-drag;" aria-label="Toggle Side Panel" title="Toggle Side Panel" aria-expanded="false">${svgHtml("rightPanel", 18)}</button>
+            <button type="button" id="toggle-aux-sidebar" data-testid="toggle-aux-sidebar" class="${AGY_ICON_BTN_LG}" style="app-region: no-drag;" aria-label="Toggle Side Panel" title="Toggle Side Panel (Ctrl+Shift+B)" aria-expanded="false">${svgHtml("rightPanel", 18)}</button>
           </div>
           <div class="flex-1 flex items-center justify-center text-sm text-muted-foreground select-none">
             Workbench Stage (mounted by @ui-shell)

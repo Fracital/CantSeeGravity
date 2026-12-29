@@ -15,6 +15,8 @@ import {
 const REMOTE_HUB_ICONS = Object.freeze({
   shield14:
     '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M480-100q-123-31-201.5-143.5T200-496V-720l280-105l280,105v224q0,140-78.5,252.5T480-100Zm0-62q97-28 158.5-119.5T700-496V-678l-220-82l-220,82v182q0,123 61.5,214.5T480-162Zm0-318Z"/></svg>',
+  chrome14:
+    '<svg xmlns="http://www.w3.org/2000/svg" data-chrome-icon="/brand/svg/chrome-product-icon.svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M375.46-372.46Q418.62-329.31 480-329.31t104.54-43.15T627.69-477T584.54-581.54T480-624.69T375.46-581.54T332.31-477t43.15,104.54ZM480-255.46q11.85,0 23.08-1.19t22.08-3.81L438.46-110.77Q299-126.62 204.89-230.08t-94.11-246.8q0-38.84 7.42-75.37t22.27-69.82l147.62,255.8q28.6,49.87 79.35,80.34T480-255.46Zm0.09-443.07q-73.82,0-131.04,42.92T269.69-546.23L183-695.92q50.77-68.61 127.78-109.46t169.23-40.85q91.3,0 167.76,40.23T775.38-698.54H480.09Zm337.83,73.85q15.46,33.92 23.38,71.04t7.92,76.78q0,142.99-93.61,246.31T524.15-110.77L671.97-366.3q13.86-23.98 21.71-52.12T701.54-477q0-43.33-15.15-80.66t-41.85-67.03H817.92Z"/></svg>',
   computer14:
     '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M85.39-150.77q-12.77,0-21.38-8.62t-8.62-21.38T64-202.15t21.38-8.62H874.61q12.77,0 21.38,8.62t8.62,21.38T896-159.39t-21.38,8.62H85.39Zm86.92-100q-30.31,0-51.31-21t-21-51.31V-738.46q0-30.31 21-51.31t51.31-21H787.69q30.31,0 51.31,21t21,51.31v415.38q0,30.31-21,51.31t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-738.46q0-4.62-3.85-8.46t-8.46-3.85H172.31q-4.62,0-8.46,3.85T160-738.46v415.38q0,4.62 3.85,8.46t8.46,3.85Zm-12.31,0q0,0 0-3.85t0-8.46V-738.46q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v415.38q0,4.62 0,8.46t0,3.85Z"/></svg>',
   terminal:
@@ -44,8 +46,35 @@ export function shouldUseCustomRemote() {
   }
 }
 
+function isDesktopAppMode() {
+  try {
+    if (typeof document !== "undefined" && document.body && document.body.dataset) {
+      if (document.body.dataset.csgDesktopApp === "1") return true;
+      if (document.body.dataset.csgBrowserMode === "1") return false;
+    }
+    if (typeof window !== "undefined") {
+      const ua = String((typeof navigator !== "undefined" && navigator && navigator.userAgent) || "");
+      return Boolean(
+        window.__CSG_IS_DESKTOP__ === true ||
+          window.csgDesktop === true ||
+          window.agyBridge ||
+          window.electronAPI ||
+          (window.chrome && window.chrome.webview) ||
+          (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.csg) ||
+          (typeof process !== "undefined" && process && process.versions && process.versions.electron) ||
+          /Electron|DarkmatterDesktop|CantSeeGravity/i.test(ua)
+      );
+    }
+  } catch (_) {}
+  return false;
+}
+
+function defaultTargetLabel() {
+  return isDesktopAppMode() ? "This Computer" : "Browser";
+}
+
 function isRemoteHost(alias) {
-  return Boolean(alias && alias !== "local" && alias !== "This Computer");
+  return Boolean(alias && alias !== "local" && alias !== "browser" && alias !== "This Computer" && alias !== "Browser");
 }
 
 function normalizeSshHostEntry(item) {
@@ -109,11 +138,11 @@ export function createRemoteHubController(options = {}) {
     activeHost: "",
     activeTab: "ssh",
     executionTarget: {
-      mode: "host",
+      mode: isDesktopAppMode() ? "host" : "browser",
       jail: "",
       remoteHost: "",
       authority: "",
-      label: "This Computer",
+      label: defaultTargetLabel(),
     },
     remoteAuthority: "",
     connState: "connected",
@@ -184,28 +213,32 @@ export function createRemoteHubController(options = {}) {
     if (mode === "firejail-host" || mode === "firejail-remote") {
       const label = state.executionTarget.label || hostAlias || "Firejail";
       badge.innerHTML = `${REMOTE_HUB_ICONS.shield14}<span class="truncate">${escapeHtml(label)}</span>`;
-    } else if (hostAlias && hostAlias !== "local" && hostAlias !== "This Computer") {
+    } else if (hostAlias && isRemoteHost(hostAlias)) {
       badge.innerHTML = `${REMOTE_HUB_ICONS.terminal14}<span class="truncate">SSH: ${escapeHtml(hostAlias)}</span>`;
-    } else {
+    } else if (isDesktopAppMode()) {
       badge.innerHTML = `${REMOTE_HUB_ICONS.computer14}<span class="truncate">This Computer</span>`;
+    } else {
+      badge.innerHTML = `${REMOTE_HUB_ICONS.chrome14}<span class="truncate">Browser</span>`;
     }
   }
 
   function applyExecutionTargetDetail(detail) {
     if (!detail || typeof detail !== "object") return;
-    const mode = typeof detail.mode === "string" ? detail.mode : "host";
+    const isDesktop = isDesktopAppMode();
+    const rawMode = typeof detail.mode === "string" ? detail.mode : (isDesktop ? "host" : "browser");
+    const mode = !isDesktop && rawMode === "host" ? "browser" : rawMode;
     const jail = typeof detail.jail === "string" ? detail.jail : "";
     const remoteHost = typeof detail.remoteHost === "string" ? detail.remoteHost : "";
     const authority = typeof detail.authority === "string" ? detail.authority : "";
-    const label = typeof detail.label === "string" ? detail.label : (remoteHost ? `SSH: ${remoteHost}` : "This Computer");
+    const label = typeof detail.label === "string" ? detail.label : (remoteHost ? `SSH: ${remoteHost}` : defaultTargetLabel());
     state.executionTarget = { mode, jail, remoteHost, authority, label };
     state.remoteAuthority = authority;
-    if (mode === "host") {
+    if (mode === "browser" || mode === "host") {
       state.activeHost = "";
-      updateSshBadge("local", "host");
+      updateSshBadge(isDesktop ? "local" : "browser", mode);
     } else if (mode === "remote") {
       state.activeHost = isRemoteHost(remoteHost) ? remoteHost : "";
-      updateSshBadge(state.activeHost || "local", "remote");
+      updateSshBadge(state.activeHost || (isDesktop ? "local" : "browser"), "remote");
     } else {
       state.activeHost = label;
       updateSshBadge(label, mode);
@@ -930,9 +963,12 @@ export function createRemoteHubController(options = {}) {
           `<button type="button" data-testid="ssh-add-host-button" class="csg-select-pill agy-button agy-button-sm inline-flex items-center font-medium cursor-pointer bg-secondary text-secondary-foreground hover:text-foreground rounded-full gap-1.5 px-3" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:9999px;padding:0 12px;height:30px;font-size:12px;font-weight:500;background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;cursor:pointer;flex-shrink:0;">Add SSH Host</button>` +
           `</div>`;
 
+      const isDesktop = isDesktopAppMode();
       const statusText = isRemoteHost(state.activeHost)
         ? `Connected to ${escapeHtml(state.activeHost)}`
-        : "Connected to This Computer";
+        : (isDesktop ? "Connected to This Computer" : "Connected to Browser");
+      const localBtnIcon = isDesktop ? REMOTE_HUB_ICONS.computer14 : REMOTE_HUB_ICONS.chrome14;
+      const localBtnLabel = isDesktop ? "This Computer" : "Browser";
 
       dlg.innerHTML =
         `${headerHtml}` +
@@ -966,7 +1002,7 @@ export function createRemoteHubController(options = {}) {
         `<span class="flex shrink-0">${REMOTE_HUB_ICONS.checkCircle14}</span>` +
         `<span class="min-w-0 break-words">${statusText}</span>` +
         `</div>` +
-        `<button type="button" data-testid="ssh-machine-switcher-this-computer" class="csg-select-pill agy-button agy-button-sm inline-flex items-center font-medium cursor-pointer bg-transparent text-foreground rounded-full gap-1.5 px-3" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:9999px;padding:0 12px;height:30px;font-size:12px;font-weight:500;background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;cursor:pointer;flex-shrink:0;">${REMOTE_HUB_ICONS.computer14}<span>This Computer</span></button>` +
+        `<button type="button" data-testid="ssh-machine-switcher-this-computer" data-target-kind="${isDesktop ? "local" : "browser"}" class="csg-select-pill agy-button agy-button-sm inline-flex items-center font-medium cursor-pointer bg-transparent text-foreground rounded-full gap-1.5 px-3" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:9999px;padding:0 12px;height:30px;font-size:12px;font-weight:500;background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;cursor:pointer;flex-shrink:0;">${localBtnIcon}<span>${localBtnLabel}</span></button>` +
         `</div>` +
         `<div class="${rowCls}" style="justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 14px;min-height:48px;box-sizing:border-box;">` +
         `<div style="min-width:0;flex:1 1 160px;display:flex;flex-direction:column;gap:1px;">` +
@@ -1024,17 +1060,18 @@ export function createRemoteHubController(options = {}) {
       });
 
       dlg.querySelector('[data-testid="ssh-machine-switcher-this-computer"]')?.addEventListener("click", () => {
+        const isDesktop = isDesktopAppMode();
         state.activeHost = "";
         state.remoteAuthority = "";
         state.executionTarget = {
-          mode: "host",
+          mode: isDesktop ? "host" : "browser",
           jail: "",
           remoteHost: "",
           authority: "",
-          label: "This Computer",
+          label: isDesktop ? "This Computer" : "Browser",
         };
         state.connState = "connected";
-        updateSshBadge("local", "host");
+        updateSshBadge(isDesktop ? "local" : "browser", isDesktop ? "host" : "browser");
         renderBody();
       });
     };

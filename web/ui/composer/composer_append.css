@@ -158,13 +158,6 @@ html.agy-bg-active.agy-bg-glass #csg-composer-card {
   pointer-events: none;
 }
 
-/* Remove cloudy white frost haze over clean dark frosted glass */
-html.agy-bg-active.agy-bg-glass #csg-composer-frost-canvas,
-html.agy-bg-active.agy-bg-glass #csg-frost-canvas {
-  opacity: 0 !important;
-  visibility: hidden !important;
-}
-
 /* GPU compositor layer promotion matching live.css:2110-2147 (layout style only so top: -101px canvas stays unclipped) */
 #csg-composer-snow-overlay,
 [data-testid="holiday-snow-overlay"] {

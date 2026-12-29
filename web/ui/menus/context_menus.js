@@ -8,6 +8,30 @@
 import { MENU_ICONS } from "./menu_icons.js";
 import { MENU_REGISTRY, MENU_Z_INDEX } from "./menu_registry.js";
 
+const CTX_ACTION_ICONS = Object.freeze({
+  cut: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"M760-120 480-400l-94 94q8 15 11 32t3 34q0 66-47 113T240-80q-66 0-113-47T80-240q0-66 47-113t113-47q17 0 34 3t32 11l94-94-94-94q-15 8-32 11t-34 3q-66 0-113-47T80-720q0-66 47-113t113-47q66 0 113 47t47 113q0 17-3 34t-11 32l494 494v40H760ZM600-520l-80-80 240-240h120v40L600-520ZM240-640q33 0 56.5-23.5T320-720q0-33-23.5-56.5T240-800q-33 0-56.5 23.5T160-720q0 33 23.5 56.5T240-640Zm240 160q8 0 14-6t6-14q0-8-6-14t-14-6q-8 0-14 6t-6 14q0 8 6 14t14 6ZM240-160q33 0 56.5-23.5T320-240q0-33-23.5-56.5T240-320q-33 0-56.5 23.5T160-240q0 33 23.5 56.5T240-160Z\"></path></svg>",
+  paste: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h167q11-35 43-57.5T480-920q40 0 71.5 22.5T594-840h166q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560h-80v120H280v-120h-80v560Zm280-560q17 0 28.5-11.5T520-800q0-17-11.5-28.5T480-840q-17 0-28.5 11.5T440-800q0 17 11.5 28.5T480-760Z\"></path></svg>",
+  select_all: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"M280-280v-400h400v400H280Zm80-80h240v-240H360v240ZM120-760q0-33 23.5-56.5T200-840v80h-80Zm0 160v-80h80v80h-80Zm0 160v-80h80v80h-80Zm0 160v-80h80v80h-80Zm80 160q-33 0-56.5-23.5T120-200h80v80Zm80-640v-80h80v80h-80Zm0 640v-80h80v80h-80Zm160-640v-80h80v80h-80Zm0 640v-80h80v80h-80Zm160-640v-80h80v80h-80Zm0 640v-80h80v80h-80Zm160-640v-80q33 0 56.5 23.5T840-760h-80Zm0 160v-80h80v80h-80Zm0 160v-80h80v80h-80Zm0 160v-80h80v80h-80Zm0 160v-80h80q0 33-23.5 56.5T760-120Z\"></path></svg>",
+  settings: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z\"></path></svg>",
+  zoom_in: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Zm-40-60v-80h-80v-80h80v-80h80v80h80v80h-80v80h-80Z\"></path></svg>",
+  zoom_out: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400ZM280-540v-80h200v80H280Z\"></path></svg>",
+  zoom_reset: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"M200-120q-33 0-56.5-23.5T120-200v-160h80v160h160v80H200Zm400 0v-80h160v-160h80v160q0 33-23.5 56.5T760-120H600ZM120-600v-160q0-33 23.5-56.5T200-840h160v80H200v160h-80Zm640 0v-160H600v-80h160q33 0 56.5 23.5T840-760v160h-80ZM480-320q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47Z\"></path></svg>",
+  clear_all: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"M120-280v-80h560v80H120Zm80-160v-80h560v80H200Zm80-160v-80h560v80H280Z\"></path></svg>",
+  power: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-84 31.5-156.5T197-763l56 56q-44 44-68.5 102T160-480q0 134 93 227t227 93q134 0 227-93t93-227q0-67-24.5-125T707-707l56-56q54 54 85.5 126.5T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm-40-360v-440h80v440h-80Z\"></path></svg>",
+  add_conv: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z\"></path></svg>",
+  terminal: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H160v400Zm140-40-56-56 103-104-104-104 57-56 160 160-160 160Zm180 0v-80h240v80H480Z\"></path></svg>",
+  arrow_up: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"M440-160v-487L216-423l-56-57 320-320 320 320-56 57-224-224v487h-80Z\"></path></svg>",
+  arrow_down: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"M440-800v487L216-537l-56 57 320 320 320-320-56-57-224 224v-487h-80Z\"></path></svg>",
+  ungroup: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"M120-280v-520h520v520H120Zm80-80h360v-360H200v360Zm120 240v-80h440v-440h80v520H320Z\"></path></svg>",
+  collapse: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"m356-160-56-56 180-180 180 180-56 56-124-124-124 124Zm124-404L300-744l56-56 124 124 124-124 56 56-180 180Z\"></path></svg>",
+  file_text: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 -960 960 960\" fill=\"currentColor\" aria-hidden=\"true\" class=\"text-secondary-foreground shrink-0\"><path d=\"M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z\"></path></svg>"
+});
+
+function resolveMenuIcon(iconId) {
+  if (!iconId) return null;
+  return MENU_ICONS[iconId] || CTX_ACTION_ICONS[iconId] || null;
+}
+
 const TESTID_ATTR = "data-testid";
 const POPUP_TESTID = "context-menu-popup";
 const SUBMENU_POPUP_TESTID = "context-menu-submenu-popup";
@@ -181,7 +205,7 @@ export const TABSTRIP_BAR_CONTEXT_MENU = Object.freeze({
     { id: "tab_open_all_monitors", kind: "action", label: "Open All Pinned Across 2 Monitors (0)", iconId: "open_new_tab", action: "tab:open_all_monitors", eventId: 1555 },
     { id: "tab_move_active_first", kind: "checkbox", role: "menuitemcheckbox", label: "Move Active Session First on Type", checked: false, action: "tab:toggle_move_active_first", eventId: 1556 },
     { id: "bar_mm_bridge", kind: "checkbox", role: "menuitemcheckbox", label: "Multi-Monitor Bridge", checked: false, action: "tabbar:toggle_multimonitor", eventId: 1596 },
-    { id: "bar_mm_settings", kind: "action", label: "Multi-Monitor Settings", action: "tabbar:open_multimonitor_settings", eventId: 1597 }
+    { id: "bar_mm_settings", kind: "action", label: "Multi-Monitor Settings", iconId: "settings", action: "tabbar:open_multimonitor_settings", eventId: 1597 }
   ])
 });
 
@@ -199,10 +223,10 @@ export const TABSTRIP_GROUP_CONTEXT_MENU = Object.freeze({
   panelRect: Object.freeze({ x: 0, y: 36, w: 204, h: 132 }),
   zIndex: MENU_Z_INDEX,
   items: Object.freeze([
-    { id: "grp_toggle_collapse", kind: "action", label: "Collapse", action: "group:toggle_collapse", eventId: 1598 },
+    { id: "grp_toggle_collapse", kind: "action", label: "Collapse", iconId: "collapse", action: "group:toggle_collapse", eventId: 1598 },
     { id: "grp_swatches", kind: "swatches", action: "group:set_color" },
-    { id: "grp_rename", kind: "action", label: "Rename Group", action: "group:rename", eventId: 1599 },
-    { id: "grp_ungroup_all", kind: "action", label: "Ungroup All", action: "group:ungroup_all", eventId: 1600 }
+    { id: "grp_rename", kind: "action", label: "Rename Group", iconId: "pencil", action: "group:rename", eventId: 1599 },
+    { id: "grp_ungroup_all", kind: "action", label: "Ungroup All", iconId: "ungroup", action: "group:ungroup_all", eventId: 1600 }
   ])
 });
 
@@ -302,10 +326,10 @@ export const APP_LOGO_FILE_SUBMENU = Object.freeze({
   panelRect: Object.freeze({ x: 192, y: 38, w: 210, h: 120 }),
   zIndex: MENU_Z_INDEX,
   items: Object.freeze([
-    { id: "app_new_conv", kind: "action", label: "New Conversation", shortcut: "Ctrl+Shift+O", action: "conv:new", eventId: 1401 },
-    { id: "app_new_window", kind: "action", label: "New Window", shortcut: "Ctrl+Shift+N", action: "ipc:window.new", eventId: 1402 },
-    { id: "app_open_folder", kind: "action", label: "Open Folder...", shortcut: "Ctrl+O", action: "ipc:dialog.open_folder", eventId: 1403 },
-    { id: "app_settings", kind: "action", label: "Settings", shortcut: "Ctrl+,", action: "route:/settings", eventId: 1404 }
+    { id: "app_new_conv", kind: "action", label: "New Conversation", shortcut: "Ctrl+Shift+O", iconId: "add_conv", action: "conv:new", eventId: 1401 },
+    { id: "app_new_window", kind: "action", label: "New Window", shortcut: "Ctrl+Shift+N", iconId: "open_new_tab", action: "ipc:window.new", eventId: 1402 },
+    { id: "app_open_folder", kind: "action", label: "Open Folder...", shortcut: "Ctrl+O", iconId: "folder", action: "ipc:dialog.open_folder", eventId: 1403 },
+    { id: "app_settings", kind: "action", label: "Settings", shortcut: "Ctrl+,", iconId: "settings", action: "route:/settings", eventId: 1404 }
   ])
 });
 
@@ -321,9 +345,9 @@ export const APP_LOGO_ZOOM_SUBMENU = Object.freeze({
   panelRect: Object.freeze({ x: 192, y: 66, w: 180, h: 92 }),
   zIndex: MENU_Z_INDEX,
   items: Object.freeze([
-    { id: "app_zoom_in", kind: "action", label: "Zoom In", shortcut: "Ctrl+=", action: "ipc:hub-zoom-in", eventId: 1412 },
-    { id: "app_zoom_out", kind: "action", label: "Zoom Out", shortcut: "Ctrl+-", action: "ipc:hub-zoom-out", eventId: 1413 },
-    { id: "app_reset_zoom", kind: "action", label: "Actual Size", shortcut: "Ctrl+0", action: "ipc:hub-reset-zoom", eventId: 1414 }
+    { id: "app_zoom_in", kind: "action", label: "Zoom In", shortcut: "Ctrl+=", iconId: "zoom_in", action: "ipc:hub-zoom-in", eventId: 1412 },
+    { id: "app_zoom_out", kind: "action", label: "Zoom Out", shortcut: "Ctrl+-", iconId: "zoom_out", action: "ipc:hub-zoom-out", eventId: 1413 },
+    { id: "app_reset_zoom", kind: "action", label: "Actual Size", shortcut: "Ctrl+0", iconId: "zoom_reset", action: "ipc:hub-reset-zoom", eventId: 1414 }
   ])
 });
 
@@ -345,10 +369,10 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     panelRect: Object.freeze({ x: 8, y: 38, w: 180, h: 100 }),
     zIndex: MENU_Z_INDEX,
     items: Object.freeze([
-      { id: "app_file", kind: "action", label: "File", hasSubmenu: true, submenuId: "app_logo_file_submenu", action: "menu:app_file", eventId: 1401 },
-      { id: "app_zoom", kind: "action", label: "Zoom", hasSubmenu: true, submenuId: "app_logo_zoom_submenu", action: "menu:app_zoom", eventId: 1412 },
+      { id: "app_file", kind: "action", label: "File", iconId: "file_text", hasSubmenu: true, submenuId: "app_logo_file_submenu", action: "menu:app_file", eventId: 1401 },
+      { id: "app_zoom", kind: "action", label: "Zoom", iconId: "zoom_in", hasSubmenu: true, submenuId: "app_logo_zoom_submenu", action: "menu:app_zoom", eventId: 1412 },
       { id: "app_sep_1", kind: "separator" },
-      { id: "app_version", kind: "header", label: "Version 2.43.1" }
+      { id: "app_version", kind: "header", label: "Version 2.43.1", cls: "px-2 py-1 text-xs font-semibold text-foreground select-none" }
     ])
   }),
 
@@ -364,9 +388,9 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     items: Object.freeze([
       { id: "tray_running_agents", kind: "action", label: "No agents running", disabled: true, eventId: 1420 },
       { id: "tray_sep_1", kind: "separator" },
-      { id: "tray_toggle", kind: "action", label: "Toggle Darkmatter", action: "ipc:tray.toggle", eventId: 1421 },
-      { id: "tray_wsl", kind: "action", label: "Connect to WSL", hasSubmenu: true, submenuId: "wsl_distros_submenu", action: "ipc:wsl.list_distros", eventId: 1422 },
-      { id: "tray_quit", kind: "action", label: "Quit", shortcut: "Ctrl+Q", action: "ipc:app.quit", eventId: 1423 }
+      { id: "tray_toggle", kind: "action", label: "Toggle Darkmatter", iconId: "computer", action: "ipc:tray.toggle", eventId: 1421 },
+      { id: "tray_wsl", kind: "action", label: "Connect to WSL", iconId: "terminal", hasSubmenu: true, submenuId: "wsl_distros_submenu", action: "ipc:wsl.list_distros", eventId: 1422 },
+      { id: "tray_quit", kind: "action", label: "Quit", shortcut: "Ctrl+Q", iconId: "power", action: "ipc:app.quit", eventId: 1423 }
     ])
   }),
 
@@ -457,11 +481,11 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
       { id: "proj_sep_1", kind: "separator" },
       { id: "proj_pin", kind: "action", label: "Pin Project", iconId: "unpin", action: "project:toggle_pin", eventId: 1463 },
       { id: "proj_copy", kind: "action", label: "Copy Path", iconId: "copy", action: "project:copy_path", eventId: 1464 },
-      { id: "proj_settings", kind: "action", label: "Project Settings", iconId: "advanced", action: "route:/settings/project", eventId: 1465 },
+      { id: "proj_settings", kind: "action", label: "Project Settings", iconId: "settings", action: "route:/settings/project", eventId: 1465 },
       { id: "proj_reveal", kind: "action", label: "Reveal in File Manager", iconId: "folder", action: "ipc:shell.reveal", eventId: 1466 },
       { id: "proj_rename", kind: "action", label: "Rename", iconId: "pencil", action: "project:rename", eventId: 1467 },
-      { id: "proj_move_up", kind: "action", label: "Move Up", action: "project:move_up", eventId: 1468 },
-      { id: "proj_move_down", kind: "action", label: "Move Down", action: "project:move_down", eventId: 1469 },
+      { id: "proj_move_up", kind: "action", label: "Move Up", iconId: "arrow_up", action: "project:move_up", eventId: 1468 },
+      { id: "proj_move_down", kind: "action", label: "Move Down", iconId: "arrow_down", action: "project:move_down", eventId: 1469 },
       { id: "proj_archive", kind: "action", label: "Archive", iconId: "archive", action: "project:archive", eventId: 1470 },
       { id: "proj_delete", kind: "action", label: "Delete", iconId: "trash", destructive: true, action: "project:delete", eventId: 1471 }
     ])
@@ -565,9 +589,9 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     zIndex: MENU_Z_INDEX,
     items: Object.freeze([
       { id: "term_copy", kind: "action", label: "Copy", shortcut: "Ctrl+Shift+C", iconId: "copy", action: "terminal:copy", eventId: 1510 },
-      { id: "term_paste", kind: "action", label: "Paste", shortcut: "Ctrl+Shift+V", action: "terminal:paste", eventId: 1511 },
-      { id: "term_select", kind: "action", label: "Select All", action: "terminal:select_all", eventId: 1512 },
-      { id: "term_clear", kind: "action", label: "Clear Terminal", shortcut: "Ctrl+L", action: "terminal:clear", eventId: 1513 },
+      { id: "term_paste", kind: "action", label: "Paste", shortcut: "Ctrl+Shift+V", iconId: "paste", action: "terminal:paste", eventId: 1511 },
+      { id: "term_select", kind: "action", label: "Select All", shortcut: "Ctrl+Shift+A", iconId: "select_all", action: "terminal:select_all", eventId: 1512 },
+      { id: "term_clear", kind: "action", label: "Clear Terminal", shortcut: "Ctrl+L", iconId: "clear_all", action: "terminal:clear", eventId: 1513 },
       { id: "term_sep_1", kind: "separator" },
       { id: "term_split", kind: "action", label: "Split Terminal", iconId: "split_pane", action: "terminal:split", eventId: 1514 },
       { id: "term_kill", kind: "action", label: "Kill Terminal", iconId: "trash", destructive: true, action: "terminal:kill", eventId: 1515 }
@@ -677,7 +701,7 @@ export const PAGE_CONTEXT_MENU = Object.freeze({
   zIndex: MENU_Z_INDEX,
   items: Object.freeze([
     { id: "page_copy", kind: "action", label: "Copy", shortcut: "Ctrl+C", iconId: "copy", action: "page:copy", eventId: 1610 },
-    { id: "page_select_all", kind: "action", label: "Select All", shortcut: "Ctrl+A", action: "page:select_all", eventId: 1611 },
+    { id: "page_select_all", kind: "action", label: "Select All", shortcut: "Ctrl+A", iconId: "select_all", action: "page:select_all", eventId: 1611 },
     { id: "page_sep_1", kind: "separator" },
     { id: "page_reload", kind: "action", label: "Reload", shortcut: "Ctrl+R", iconId: "refresh", action: "page:reload", eventId: 1612 }
   ])
@@ -693,11 +717,11 @@ export const EDITABLE_CONTEXT_MENU = Object.freeze({
   panelRect: Object.freeze({ x: 0, y: 0, w: 184, h: 126 }),
   zIndex: MENU_Z_INDEX,
   items: Object.freeze([
-    { id: "edit_cut", kind: "action", label: "Cut", shortcut: "Ctrl+X", action: "page:cut", eventId: 1613 },
+    { id: "edit_cut", kind: "action", label: "Cut", shortcut: "Ctrl+X", iconId: "cut", action: "page:cut", eventId: 1613 },
     { id: "edit_copy", kind: "action", label: "Copy", shortcut: "Ctrl+C", iconId: "copy", action: "page:copy", eventId: 1614 },
-    { id: "edit_paste", kind: "action", label: "Paste", shortcut: "Ctrl+V", action: "page:paste", eventId: 1615 },
+    { id: "edit_paste", kind: "action", label: "Paste", shortcut: "Ctrl+V", iconId: "paste", action: "page:paste", eventId: 1615 },
     { id: "edit_sep_1", kind: "separator" },
-    { id: "edit_select_all", kind: "action", label: "Select All", shortcut: "Ctrl+A", action: "page:select_all", eventId: 1616 }
+    { id: "edit_select_all", kind: "action", label: "Select All", shortcut: "Ctrl+A", iconId: "select_all", action: "page:select_all", eventId: 1616 }
   ])
 });
 
@@ -1148,7 +1172,7 @@ export function executeMenuAction(action, detail = {}) {
 }
 
 function makeVerbatimIconSpan(iconId) {
-  const html = iconId ? MENU_ICONS[iconId] : null;
+  const html = resolveMenuIcon(iconId);
   if (!html) return null;
   const span = document.createElement("span");
   span.className = "shrink-0 flex items-center";
@@ -1311,7 +1335,12 @@ function buildVerbatimMenuPopup(def, opts = {}) {
     if (item.kind === "header") {
       const hdr = document.createElement("div");
       hdr.setAttribute("role", "presentation");
-      hdr.className = "px-2 py-1 text-xs font-medium text-muted-foreground select-none";
+      if (item.id) hdr.dataset.itemId = item.id;
+      hdr.className = item.cls || "px-2 py-1 text-xs font-medium text-muted-foreground select-none";
+      if (item.id === "app_version") {
+        hdr.className = item.cls || "px-2 py-1 text-xs font-semibold text-foreground select-none";
+        hdr.style.fontWeight = "600";
+      }
       hdr.textContent = item.label || "";
       popup.appendChild(hdr);
       continue;
@@ -1419,8 +1448,9 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       if (def.dropdownStyle) {
         const left = document.createElement("span");
         left.className = "flex items-center gap-1.5 min-w-0 flex-1 truncate";
-        if (item.iconId && MENU_ICONS[item.iconId]) {
-          left.insertAdjacentHTML("beforeend", MENU_ICONS[item.iconId]);
+        const iconHtml = resolveMenuIcon(item.iconId);
+        if (iconHtml) {
+          left.insertAdjacentHTML("beforeend", iconHtml);
         }
         const lbl = document.createElement("span");
         lbl.textContent = resolvedLabel;
@@ -1448,8 +1478,9 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       }
     } else {
       if (def.dropdownStyle) {
-        if (item.iconId && MENU_ICONS[item.iconId]) {
-          row.insertAdjacentHTML("beforeend", MENU_ICONS[item.iconId]);
+        const iconHtml = resolveMenuIcon(item.iconId);
+        if (iconHtml) {
+          row.insertAdjacentHTML("beforeend", iconHtml);
         }
       } else {
         const ic = makeVerbatimIconSpan(item.iconId);

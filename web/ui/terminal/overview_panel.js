@@ -362,12 +362,36 @@ function renderUsageRingCellHtml(val) {
 }
 
 export function renderUsageMatrixFallbackHtml(data) {
-  if (!data || typeof data !== "object") {
+  const getLocalUsagePayload = () => {
+    if (typeof window !== "undefined" && typeof window.csgBuildLocalUsagePayload === "function") {
+      try {
+        const local = window.csgBuildLocalUsagePayload();
+        if (local && typeof local === "object") return local;
+      } catch (_e) {}
+    }
+    return null;
+  };
+  let payload = data;
+  let usedLocal = false;
+  if (!payload || typeof payload !== "object") {
+    payload = getLocalUsagePayload();
+    usedLocal = Boolean(payload);
+  }
+  if (!payload || typeof payload !== "object") {
     return '<div class="agy-menu-usage-loading">Usage unavailable</div>';
   }
-  const agyList = Array.isArray(data.antigravity) ? data.antigravity : [];
-  const provList = Array.isArray(data.providers) ? data.providers : [];
-  const legacyQuotas = Array.isArray(data.quotas) ? data.quotas : (Array.isArray(data.models) ? data.models : []);
+  let agyList = Array.isArray(payload.antigravity) ? payload.antigravity : [];
+  let provList = Array.isArray(payload.providers) ? payload.providers : [];
+  let legacyQuotas = Array.isArray(payload.quotas) ? payload.quotas : (Array.isArray(payload.models) ? payload.models : []);
+  if (agyList.length === 0 && provList.length === 0 && legacyQuotas.length === 0 && !usedLocal) {
+    const local = getLocalUsagePayload();
+    if (local) {
+      payload = local;
+      agyList = Array.isArray(payload.antigravity) ? payload.antigravity : [];
+      provList = Array.isArray(payload.providers) ? payload.providers : [];
+      legacyQuotas = Array.isArray(payload.quotas) ? payload.quotas : (Array.isArray(payload.models) ? payload.models : []);
+    }
+  }
   const parts = [];
   if (agyList.length > 0) {
     parts.push(

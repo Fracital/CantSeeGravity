@@ -47,6 +47,10 @@ const overviewToggleBtnHtml =
 const sidebarFooterHtml = fs
   .readFileSync(path.join(__dirname, "../accounts/sidebar_footer.html"), "utf8")
   .replace(/<!--[\s\S]*?-->\s*/g, "")
+  .replace(
+    /(<span[^>]*id="sidebar-account-avatar"[^>]*>)\s*D\s*(<\/span>)/,
+    '$1<img class="agy-sidebar-profile-avatar h-full w-full rounded-full object-cover" src="/ui/accounts/avatar.png" alt="Darcy Reed" draggable="false" width="24" height="24" />$2'
+  )
   .trim();
 
 function buildDedupedSprite(spriteMarkup, referencedIds) {
@@ -77,7 +81,7 @@ function buildDedupedSprite(spriteMarkup, referencedIds) {
       keptSymbols.push(`  <symbol id="${id}"${sym.attrs}>${sym.body}</symbol>`);
     }
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">\n${keptSymbols.join("\n")}\n</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none" width="0" height="0" aria-hidden="true">\n${keptSymbols.join("\n")}\n</svg>`;
   return { svg, idAlias, uniqueCount: keptSymbols.length };
 }
 
@@ -166,7 +170,7 @@ ${tabsHtml}
               <div id="top-left-cluster" class="absolute left-0 top-0 flex items-center shrink-0 z-50" style="height: 40px; padding-top: 0px;">
                 <div class="flex items-center gap-1 pl-2" data-no-drag="" style="app-region: no-drag;">
                   <button id="app-logo-menu-trigger" type="button" data-testid="app-logo-menu-trigger" aria-label="Application Menu" aria-haspopup="menu" data-no-drag="" style="app-region: no-drag;" class="shrink-0 ml-1 mr-1 pl-1 pr-0.5 h-7 flex items-center rounded-lg text-secondary-foreground cursor-pointer outline-none hover:bg-secondary hover:text-foreground focus-visible:bg-secondary focus-visible:text-foreground data-[popup-open]:bg-secondary transition-[background-color,color]">
-                    <svg width="22" height="22" viewBox="0 0 400 400" fill="none" aria-hidden="true"><use href="#csg-icon-72" /></svg>
+                    <img src="/brand/svg/darkmatter-logo.svg" width="22" height="22" alt="" aria-hidden="true" style="display:block;width:22px;height:22px;flex-shrink:0;" />
                     ${iconUse("csg-icon-77", 14)}
                   </button>
                   <button id="sidebar-toggle" type="button" data-testid="sidebar-toggle" aria-label="Toggle Sidebar" aria-expanded="true" data-no-drag="" style="app-region: no-drag;" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
@@ -289,7 +293,7 @@ ${tabsHtml}
                 <div id="aux-pane-split" data-split-root="true" data-split-three-layer-slide="true" data-testid="aux-pane-split" class="relative flex w-full h-full outline-none">
 
                 <!-- Main Sheet -->
-                <div id="main-sheet" class="agy-sheet browser-hole-ancestor relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent" style="margin-right: 8px; margin-bottom: 8px;">
+                <div id="main-sheet" class="agy-sheet browser-hole-ancestor relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent" style="margin-right: 8px; margin-bottom: 8px; margin-left: 8px;">
                   <!-- 2b. Right Header Controls: breadcrumb/service announcement slot + toolbar -->
                   <div id="agy-header" class="relative shrink-0 flex items-center justify-end gap-1 @container/titlebar" data-main-content-header="true" style="height: 40px; padding-right: 40px; app-region: drag;">
                     <div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5"><section aria-label="Announcements and tips" class="contents"></section></div>
@@ -313,7 +317,7 @@ ${tabsHtml}
                   <main id="agy-home" class="agy-home relative isolate w-full flex-1 min-h-0 flex flex-col items-center overflow-hidden rounded-xl">
                     <div id="home-scroll" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4">
                       <div id="home-greeting" data-testid="home-greeting" class="flex flex-col items-center select-none">
-                        <svg id="home-greeting-mark" width="112" height="112" viewBox="0 0 400 400" fill="none" aria-hidden="true" class="home-greeting-mark transition-all"><use href="#csg-icon-72" /></svg>
+                        <img id="home-greeting-mark" src="/brand/svg/darkmatter-logo.svg" width="112" height="112" alt="" aria-hidden="true" class="home-greeting-mark transition-all" style="display:block;" />
                         <h1 id="home-greeting-title" class="home-greeting-title text-3xl font-normal tracking-tight text-center text-foreground">Where should we pick up?</h1>
                       </div>
                     </div>
@@ -427,8 +431,8 @@ ${tabsHtml}
         <span class="min-w-0 break-words">Connected</span>
       </div>
       <button id="ssh-machine-switcher-this-computer" type="button" role="menuitem" data-testid="ssh-machine-switcher-this-computer" class="flex items-center gap-1.5 w-full px-2 py-1 text-sm text-foreground rounded-md hover:bg-secondary cursor-pointer">
-        <span class="flex shrink-0" aria-hidden="true">${iconUse("csg-icon-78", 14)}</span>
-        <span class="truncate">This Computer</span>
+        <span class="flex shrink-0" aria-hidden="true">${chromeProductIcon14Svg}</span>
+        <span class="truncate">Browser</span>
       </button>
     </div>
   </div>
@@ -497,6 +501,6 @@ console.log(JSON.stringify({
   htmlBytes: { raw: rawBuf.length, gzip: gzBuf.length, brotli: brBuf.length },
   appendCssBytes: { raw: appendBuf.length, gzip: appendGz.length, brotli: appendBr.length },
   uniqueSymbolCount,
-  usesSpriteMark72: html.includes('href="#csg-icon-72"'),
+  usesSpriteMark72: html.includes('src="/brand/svg/darkmatter-logo.svg"'),
   defersJetbox: html.includes('rel="preload" as="style"')
 }, null, 2));

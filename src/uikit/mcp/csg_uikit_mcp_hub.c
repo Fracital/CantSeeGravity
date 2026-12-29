@@ -69,45 +69,51 @@ static const csg_mh_filter_desc_t k_mh_filters[CSG_MH_FILTER_COUNT] = {
 };
 
 static const char k_icon_ida[] =
-	"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" "
-	"fill=\"none\" stroke=\"#f97316\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
-	"<polygon points=\"12 2 21 7 21 17 12 22 3 17 3 7 12 2\"></polygon>"
-	"<path d=\"M8 10h8M8 14h5\"></path></svg>";
+	"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\">"
+	"<path d=\"M12 2L20.5 7v10L12 22 3.5 17V7L12 2z\" fill=\"#f97316\" fill-opacity=\"0.16\" stroke=\"#f97316\" stroke-width=\"1.6\"></path>"
+	"<path d=\"M12 6.2L16.8 9v6L12 17.8 7.2 15V9L12 6.2z\" fill=\"#f97316\" fill-opacity=\"0.24\" stroke=\"#fb923c\" stroke-width=\"1.2\"></path>"
+	"<path d=\"M9 10.5h6M9 13.5h4\" stroke=\"#fff7ed\" stroke-width=\"1.5\" stroke-linecap=\"round\"></path></svg>";
 
 static const char k_icon_roblox[] =
-	"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" "
-	"fill=\"none\" stroke=\"#ff2d92\" stroke-width=\"2\" stroke-linejoin=\"round\">"
-	"<path d=\"M6.2 3.8l14 3.6-3.6 14-14-3.6z\"></path>"
-	"<path d=\"M10.8 10.6l2.6.7-.7 2.6-2.6-.7z\" fill=\"#ff2d92\"></path></svg>";
+	"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\">"
+	"<path d=\"M6.4 3.4l14.2 3.7-3.7 14.2-14.2-3.7L6.4 3.4z\" fill=\"#ff2d92\" fill-opacity=\"0.18\" stroke=\"#ff2d92\" stroke-width=\"1.6\" stroke-linejoin=\"round\"></path>"
+	"<path d=\"M10.7 10.1l3.1.8-.8 3.1-3.1-.8.8-3.1z\" fill=\"#f7f4f8\"></path></svg>";
 
 static const char k_icon_holywisp[] =
-	"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" "
-	"fill=\"none\" stroke=\"#34d399\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
-	"<path d=\"M12 2l8 10-8 10-8-10 8-10z\"></path>"
-	"<path d=\"M12 8c1.8 2 2 3.6 0 6-2-2.4-1.8-4 0-6z\" fill=\"#34d399\"></path></svg>";
+	"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\">"
+	"<path d=\"M12 2.4l7.6 9.6L12 21.6 4.4 12 12 2.4z\" fill=\"#10b981\" fill-opacity=\"0.16\" stroke=\"#34d399\" stroke-width=\"1.6\" stroke-linejoin=\"round\"></path>"
+	"<path d=\"M12 7.5c2.2 2.4 2.4 4.4 0 7.2-2.4-2.8-2.2-4.8 0-7.2z\" fill=\"#34d399\"></path></svg>";
 
 static const char k_icon_github[] =
-	"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" "
-	"fill=\"none\" stroke=\"#e5e7eb\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
-	"<circle cx=\"12\" cy=\"12\" r=\"9\"></circle>"
-	"<path d=\"M9 17c-3 1-3-2-4-2m8 4v-3a2.5 2.5 0 0 0-.7-1.9c2.4-.3 4.9-1.2 4.9-5.2\"></path></svg>";
+	"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\">"
+	"<path fill=\"#f7f4f8\" fill-rule=\"evenodd\" clip-rule=\"evenodd\" "
+	"d=\"M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 "
+	"0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-"
+	".908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647."
+	"35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-"
+	"1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 "
+	"1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 "
+	"0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 "
+	"0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z\"></path></svg>";
 
 static const char k_icon_cloudflare[] =
-	"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" "
-	"fill=\"none\" stroke=\"#fb923c\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
-	"<path d=\"M6.5 18h11a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6-1.4A3.8 3.8 0 0 0 6.5 18z\"></path></svg>";
+	"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\">"
+	"<path d=\"M16.5 17.5H6.2a3.7 3.7 0 01-.3-7.4 5.2 5.2 0 019.9-1.6 3.5 3.5 0 012.7 3.4 2.8 2.8 0 01-2 5.6z\" fill=\"#f38020\"></path>"
+	"<path d=\"M18.6 12.2a2.8 2.8 0 00-1.6-.6 3.5 3.5 0 012.4 2.2 2.3 2.3 0 01-.8 3.7h1.6a2.3 2.3 0 00.2-4.6 2.8 2.8 0 00-1.8-.7z\" fill=\"#faae40\"></path></svg>";
 
 static const char k_icon_chrome[] =
-	"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" "
-	"fill=\"none\" stroke=\"#4ade80\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
-	"<circle cx=\"12\" cy=\"12\" r=\"9\"></circle><circle cx=\"12\" cy=\"12\" r=\"3.5\"></circle>"
-	"<path d=\"M12 8.5h8.4M8.9 13.7L4.7 6.5M15 13.7l-4.2 7.2\"></path></svg>";
+	"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\">"
+	"<circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"#34a853\"></circle>"
+	"<path d=\"M12 3a9 9 0 018.1 5H12a4 4 0 00-3.5 2L4.9 6.3A9 9 0 0112 3z\" fill=\"#ea4335\"></path>"
+	"<path d=\"M20.1 8A9 9 0 0112 21l3.6-6.2A4 4 0 0016 12a4 4 0 00-.4-1.7L20.1 8z\" fill=\"#fbbc05\"></path>"
+	"<circle cx=\"12\" cy=\"12\" r=\"4\" fill=\"#ffffff\"></circle>"
+	"<circle cx=\"12\" cy=\"12\" r=\"3\" fill=\"#4285f4\"></circle></svg>";
 
 static const char k_icon_postgres[] =
-	"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" "
-	"fill=\"none\" stroke=\"#60a5fa\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
-	"<ellipse cx=\"12\" cy=\"6\" rx=\"7\" ry=\"3\"></ellipse>"
-	"<path d=\"M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6\"></path></svg>";
+	"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\">"
+	"<path d=\"M16.5 6.5c-1.4-1.4-3.7-2-6.1-1.3-2 .6-3.7 2.2-4.1 4.4-.5 2.7.9 5.5 2.7 6.3.6.3 1.1.3 1.3-.3l.6-1.8c.2-.6.6-.7 1.1-.5.6.3 1 .8 1 1.6v3.1c0 .8.6 1.4 1.4 1.4.9 0 1.6-.7 1.7-1.6l.3-3.1c1.3-.6 2.6-2.3 2.8-4.3.2-1.6-.4-3.1-1.7-3.9z\" fill=\"#336791\" stroke=\"#93c5fd\" stroke-width=\"1.2\" stroke-linejoin=\"round\"></path>"
+	"<circle cx=\"11.2\" cy=\"9.8\" r=\"0.9\" fill=\"#f7f4f8\"></circle>"
+	"<path d=\"M15.8 11.5c1.1 0 2 .6 2.2 1.6\" stroke=\"#dbeafe\" stroke-width=\"1.1\" stroke-linecap=\"round\"></path></svg>";
 
 static const csg_mh_connector_desc_t k_mh_connectors[CSG_MH_CONNECTOR_COUNT] = {
 	{
@@ -766,17 +772,13 @@ uint32_t csg_uikit_mcp_hub_emit_patch(
 	size_t cpos = 0u;
 	cbuf[0] = '\0';
 	(void)mh_append_u32(cbuf, sizeof(cbuf), &cpos, connected_count);
-	(void)mh_append(cbuf, sizeof(cbuf), &cpos, " / ");
-	(void)mh_append_u32(cbuf, sizeof(cbuf), &cpos, (uint32_t)CSG_MH_CONNECTOR_COUNT);
+	(void)mh_append(cbuf, sizeof(cbuf), &cpos, " connected");
 	uint16_t m1 = pw_elem(&w, metrics, "span");
 	pw_attr(&w, m1, "class", "csg-mh-metric");
-	uint16_t d1 = pw_elem(&w, m1, "span");
-	pw_attr(&w, d1, "class", connected_count > 0u ? "csg-mh-dot csg-mh-dot-connected" : "csg-mh-dot");
 	uint16_t v1 = pw_elem(&w, m1, "span");
 	pw_attr(&w, v1, "class", "csg-mh-metric-val");
+	pw_attr(&w, v1, "data-testid", "mcp-metric-connected");
 	pw_text(&w, v1, cbuf);
-	uint16_t l1 = pw_elem(&w, m1, "span");
-	pw_text(&w, l1, "Connected");
 
 	char toolbuf[16];
 	size_t tlpos = 0u;
@@ -786,9 +788,28 @@ uint32_t csg_uikit_mcp_hub_emit_patch(
 	pw_attr(&w, m2, "class", "csg-mh-metric");
 	uint16_t v2 = pw_elem(&w, m2, "span");
 	pw_attr(&w, v2, "class", "csg-mh-metric-val");
+	pw_attr(&w, v2, "data-testid", "mcp-metric-tools");
 	pw_text(&w, v2, toolbuf);
 	uint16_t l2 = pw_elem(&w, m2, "span");
-	pw_text(&w, l2, "Tools");
+	pw_text(&w, l2, "tools");
+
+	char latbuf[24];
+	size_t lpos = 0u;
+	latbuf[0] = '\0';
+	if (connected_count > 0u && state->latency_ms > 0u) {
+		(void)mh_append_u32(latbuf, sizeof(latbuf), &lpos, (uint32_t)state->latency_ms);
+		(void)mh_append(latbuf, sizeof(latbuf), &lpos, " ms");
+	} else {
+		(void)mh_append(latbuf, sizeof(latbuf), &lpos, "--");
+	}
+	uint16_t m3 = pw_elem(&w, metrics, "span");
+	pw_attr(&w, m3, "class", "csg-mh-metric");
+	uint16_t v3 = pw_elem(&w, m3, "span");
+	pw_attr(&w, v3, "class", "csg-mh-metric-val");
+	pw_attr(&w, v3, "data-testid", "mcp-metric-latency");
+	pw_text(&w, v3, latbuf);
+	uint16_t l3 = pw_elem(&w, m3, "span");
+	pw_text(&w, l3, "latency");
 
 	uint16_t sact = pw_elem(&w, bar, "div");
 	pw_attr(&w, sact, "class", "csg-mh-status-actions");

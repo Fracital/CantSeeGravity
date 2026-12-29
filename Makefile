@@ -195,6 +195,10 @@ wasm:
 	if [ -f web/ui/pwa/_headers ]; then cp web/ui/pwa/_headers dist/web/_headers; fi
 	if [ -f web/ui/motion/holiday_snow.js ]; then cp web/ui/motion/holiday_snow.js dist/web/; fi
 	if [ -f web/ui/accounts/profile_dropdown.js ]; then cp web/ui/accounts/profile_dropdown.js dist/web/; fi
+	if [ -f web/ui/accounts/avatar.png ]; then \
+		mkdir -p dist/web/ui/accounts; \
+		cp web/ui/accounts/avatar.png dist/web/ui/accounts/avatar.png; \
+	fi
 	if [ -f web/ui/sidebar/sidebar_projects.js ]; then cp web/ui/sidebar/sidebar_projects.js dist/web/; fi
 	if [ -f web/ui/menus/menus_runtime.js ]; then \
 		mkdir -p dist/web/ui/menus; \

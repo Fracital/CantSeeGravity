@@ -1615,12 +1615,22 @@ function ensureFirejailStyles() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease, filter 120ms ease;
+}
+[data-testid="firejail-manager-panel"] .csg-fj-mode-btn:hover:not([aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--foreground, #fff) 8%, transparent) !important;
+  color: var(--foreground, #fff) !important;
+}
+[data-testid="firejail-manager-panel"] .csg-fj-mode-btn:focus-visible,
+[data-testid="firejail-manager-panel"] .csg-fj-pill:focus-visible {
+  outline: 2px solid var(--agy-m3-accent, #8ab4f8);
+  outline-offset: 2px;
 }
 [data-testid="firejail-manager-panel"] .csg-fj-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
   border-radius: 9999px;
   height: 28px;
   padding: 0 12px;
@@ -1629,6 +1639,16 @@ function ensureFirejailStyles() {
   cursor: pointer;
   white-space: nowrap;
   box-sizing: border-box;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, filter 120ms ease;
+}
+[data-testid="firejail-manager-panel"] .csg-fj-pill:hover {
+  filter: brightness(1.12);
+}
+[data-testid="firejail-manager-panel"] [data-testid="firejail-jail-row"] {
+  transition: background-color 120ms ease;
+}
+[data-testid="firejail-manager-panel"] [data-testid="firejail-jail-row"]:hover {
+  background: color-mix(in srgb, var(--foreground, #fff) 4%, transparent);
 }
 @media (max-width: 767px) {
   [data-testid="firejail-manager-panel"] .csg-fj-row {
@@ -2138,6 +2158,17 @@ export function renderFirejailManagerPanel(container, opts = {}) {
       ? `<button type="button" data-fj-mode="host" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">Use This Computer</button>`
       : `<span class="csg-settings-status-pill" data-status="connected" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;background:color-mix(in srgb,var(--success,#7aae66) 20%,transparent);color:var(--success,#7aae66);">Local</span>`;
 
+    const FJ_SVG = {
+      refresh: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>',
+      upload: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+      download: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+      plus: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+      save: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>',
+      stop: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>',
+      trash: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+      copy: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    };
+
     container.innerHTML =
       `<div data-testid="firejail-manager-panel" class="${outerCls}" style="${outerStyle}">` +
       `${errorHtml}${statusHtml}` +
@@ -2148,9 +2179,9 @@ export function renderFirejailManagerPanel(container, opts = {}) {
       `${sourceBadge}` +
       `</div>` +
       `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">` +
-      `<button type="button" data-fj-refresh="1" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">Refresh</button>` +
-      `<button type="button" data-fj-io-open="import" data-testid="firejail-import-btn" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">Import</button>` +
-      `<button type="button" data-fj-io-open="export" data-testid="firejail-export-btn" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">Export</button>` +
+      `<button type="button" data-fj-refresh="1" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">${FJ_SVG.refresh}<span>Refresh</span></button>` +
+      `<button type="button" data-fj-io-open="import" data-testid="firejail-import-btn" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">${FJ_SVG.upload}<span>Import</span></button>` +
+      `<button type="button" data-fj-io-open="export" data-testid="firejail-export-btn" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">${FJ_SVG.download}<span>Export</span></button>` +
       `</div>` +
       `</div>` +
       `<div class="${CARD_CLS}" style="${CARD_STYLE}">` +
@@ -2177,7 +2208,7 @@ export function renderFirejailManagerPanel(container, opts = {}) {
       `<h3 class="csg-fj-section-title">Sandboxes</h3>` +
       `<span class="csg-settings-status-pill" style="display:inline-flex;align-items:center;padding:1px 7px;border-radius:9999px;font-size:11px;font-weight:500;background:var(--muted,rgba(255,255,255,0.06));color:var(--muted-foreground,#87888f);">${panelState.jails.length}</span>` +
       `</div>` +
-      `<button type="button" data-fj-new="1" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">+ New Sandbox</button>` +
+      `<button type="button" data-fj-new="1" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">${FJ_SVG.plus}<span>New Sandbox</span></button>` +
       `</div>` +
       `<div class="${CARD_CLS}" style="${CARD_STYLE}">${jailsHtml}</div>` +
       `</section>` +
@@ -2219,9 +2250,9 @@ export function renderFirejailManagerPanel(container, opts = {}) {
       `</div>` +
       `</div>` +
       `<div class="${ROW_CLS} csg-fj-row" style="justify-content:flex-start;flex-wrap:wrap;gap:8px;">` +
-      `<button type="submit" data-testid="firejail-save-btn" class="${PRIMARY_BTN_CLS} csg-fj-pill" style="background:var(--primary,#2F71E3);color:var(--primary-foreground,#fff);border:none;">Save Profile</button>` +
-      `<button type="button" data-fj-stop-form="1" data-testid="firejail-stop-btn" class="${DANGER_BTN_CLS} csg-fj-pill" style="color:var(--error,#de5555);border:1px solid var(--border,rgba(255,255,255,0.10));">Stop Sandbox</button>` +
-      `${canDelete ? `<button type="button" data-fj-delete-form="1" data-testid="firejail-delete-btn" class="${DANGER_BTN_CLS} csg-fj-pill" style="color:var(--error,#de5555);border:1px solid color-mix(in srgb,var(--error,#de5555) 35%,transparent);margin-left:auto;">Delete</button>` : ""}` +
+      `<button type="submit" data-testid="firejail-save-btn" class="${PRIMARY_BTN_CLS} csg-fj-pill" style="background:var(--primary,#2F71E3);color:var(--primary-foreground,#fff);border:none;">${FJ_SVG.save}<span>Save Profile</span></button>` +
+      `<button type="button" data-fj-stop-form="1" data-testid="firejail-stop-btn" class="${DANGER_BTN_CLS} csg-fj-pill" style="color:var(--error,#de5555);border:1px solid var(--border,rgba(255,255,255,0.10));">${FJ_SVG.stop}<span>Stop Sandbox</span></button>` +
+      `${canDelete ? `<button type="button" data-fj-delete-form="1" data-testid="firejail-delete-btn" class="${DANGER_BTN_CLS} csg-fj-pill" style="color:var(--error,#de5555);border:1px solid color-mix(in srgb,var(--error,#de5555) 35%,transparent);margin-left:auto;">${FJ_SVG.trash}<span>Delete</span></button>` : ""}` +
       `</div>` +
       `</form>` +
       `</section>` +
@@ -2237,7 +2268,7 @@ export function renderFirejailManagerPanel(container, opts = {}) {
       `<div class="${CARD_CLS}" style="${CARD_STYLE}">` +
       `<div class="${ROW_CLS} csg-fj-row" style="flex-wrap:wrap;gap:8px;">` +
       `<input type="text" data-fj-field="previewCmd" value="${escapeHtml(panelState.previewCmd)}" placeholder="sh" autocomplete="off" spellcheck="false" class="${INPUT_CLS} font-mono" style="${INPUT_STYLE}flex:1 1 160px;max-width:100%;" />` +
-      `<button type="button" data-fj-copy-preview="1" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">Copy</button>` +
+      `<button type="button" data-fj-copy-preview="1" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">${FJ_SVG.copy}<span>Copy</span></button>` +
       `</div>` +
       `<div class="csg-fj-field-row">` +
       `<pre data-testid="firejail-command-preview" style="margin:0;overflow-x:auto;white-space:pre-wrap;word-break:break-all;border-radius:8px;border:1px solid var(--border,rgba(255,255,255,0.08));background:var(--background,#070708);padding:10px 12px;font-family:'Google Sans Code',ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:18px;color:var(--foreground,#fff);">${escapeHtml(panelState.previewShell)}</pre>` +

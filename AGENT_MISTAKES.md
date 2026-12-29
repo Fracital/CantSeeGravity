@@ -116,3 +116,10 @@ Entries are append-only, plain ASCII, and short. Record one entry per distinct m
 - **Root cause**: Skipped grepping `web/ui/shell/shell_hydrate.js` for the existing `openInstallModal` implementation before wiring `#tabstrip-downloads-btn`.
 - **Fix / rule**: Delete `#csg-downloads-menu`, `closeDownloadsMenu`, `exportActiveTranscript`, and `toggleDownloadsMenu` from `web/astro/ssr_server.mjs`, and port the verbatim `#csg-install-modal` (`window.csgOpenInstallModal`) directly on `#tabstrip-downloads-btn` click.
 - **Prevention**: Always grep `web/ui/` for existing modals and handlers before wiring any button in `web/astro/ssr_server.mjs`.
+
+## 2026-12-29 - Policer killed wasm-decoupler for silent/idle-unfinished threshold breach
+- **What went wrong**: Worker `wasm-decoupler` (brief #296 at 2026-12-29 18:00:44) edited `src/uikit/mcp/csg_uikit_mcp_hub.c` (mtime 18:02:49) and `src/uikit/onboarding/csg_uikit_onboarding.c` (mtime 18:02:50), then entered `waiting` without posting `[done]` or any board message.
+- **Symptom**: At 18:04:22, silent time was ~218s (threshold `maxSilentMs` = 180s) and idle-unfinished time after last file edit was ~92s (threshold `maxIdleUnfinishedMs` = 60s), with zero active CantSeeGravity build/ctest processes and `last_post_seq: None`.
+- **Root cause**: Worker parked on `swarm_wait` after partial edits without running/reporting CTest/WASM verification or posting `[done]`.
+- **Fix / rule**: Killed `wasm-decoupler` and escalated to `@coordinator` noting the two modified files in `src/uikit/`.
+- **Prevention**: Replacement worker brief must require finishing the build/CTest check and posting `@verifier-3 [done] <summary>` before calling `swarm_wait` or ending the turn.

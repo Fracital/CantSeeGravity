@@ -493,6 +493,8 @@
     var curGrow = reducedMotion ? 1 : targetGrow;
     var animRaf = 0;
     var animLastTs = 0;
+    var syncRetryTimer = null;
+    var syncRetryCount = 0;
     var destroyed = false;
     if (activeFrostCanvases) activeFrostCanvases.add(canvas);
 
@@ -503,24 +505,28 @@
 
     function draw() {
       if (destroyed || w <= 0 || h <= 0) return;
-      var nextDpr = getDpr();
-      if (nextDpr !== dpr) {
-        dpr = nextDpr;
-        ctx = setupCanvasDpr(canvas, w, h, dpr);
-      }
-      if (ctx) {
-        clearCanvasDpr(ctx, dpr);
-        renderHolidayFrost({
-          ctx: ctx,
-          width: w,
-          height: h,
-          grow: reducedMotion ? 1 : curGrow,
-          topRightRadius: trRadius,
-          bottomLeftRadius: blRadius,
-          palette: currentFrostPalette(),
-          _fromMount: true,
-        });
-      }
+      try {
+        var nextDpr = getDpr();
+        var needW = Math.max(1, Math.round(w * nextDpr));
+        var needH = Math.max(1, Math.round(h * nextDpr));
+        if (!ctx || nextDpr !== dpr || canvas.width !== needW || canvas.height !== needH) {
+          dpr = nextDpr;
+          ctx = setupCanvasDpr(canvas, w, h, dpr);
+        }
+        if (ctx) {
+          clearCanvasDpr(ctx, dpr);
+          renderHolidayFrost({
+            ctx: ctx,
+            width: w,
+            height: h,
+            grow: reducedMotion ? 1 : curGrow,
+            topRightRadius: trRadius,
+            bottomLeftRadius: blRadius,
+            palette: currentFrostPalette(),
+            _fromMount: true,
+          });
+        }
+      } catch (_) {}
     }
 
     function applyReducedOpacity() {
@@ -532,6 +538,10 @@
         window.cancelAnimationFrame(animRaf);
         animRaf = 0;
       }
+      if (syncRetryTimer !== null) {
+        window.clearTimeout(syncRetryTimer);
+        syncRetryTimer = null;
+      }
       animLastTs = 0;
     }
 
@@ -541,22 +551,26 @@
 
     function animStep(ts) {
       animRaf = 0;
-      if (isFrostPaused()) {
+      if (isFrostPaused() || !canvas.isConnected) {
         animLastTs = 0;
         return;
       }
-      var dt = animLastTs > 0 ? Math.min(0.05, (ts - animLastTs) / 1000) : 0.016;
-      animLastTs = ts;
-      var diff = targetGrow - curGrow;
-      if (Math.abs(diff) > 0.003) {
-        curGrow += diff * Math.min(1, dt * (diff > 0 ? 1.1 : 3.4));
-        draw();
-        animRaf = window.requestAnimationFrame(animStep);
-      } else {
-        if (curGrow !== targetGrow) {
-          curGrow = targetGrow;
+      try {
+        var dt = animLastTs > 0 ? Math.min(0.05, (ts - animLastTs) / 1000) : 0.016;
+        animLastTs = ts;
+        var diff = targetGrow - curGrow;
+        if (Math.abs(diff) > 0.003) {
+          curGrow += diff * Math.min(1, dt * (diff > 0 ? 1.1 : 3.4));
           draw();
+          animRaf = window.requestAnimationFrame(animStep);
+        } else {
+          if (curGrow !== targetGrow) {
+            curGrow = targetGrow;
+            draw();
+          }
+          animLastTs = 0;
         }
+      } catch (_) {
         animLastTs = 0;
       }
     }
@@ -573,9 +587,24 @@
     }
 
     function sync() {
+      if (destroyed) return;
       var nw = overlay.clientWidth || hostEl.clientWidth;
       var nh = overlay.clientHeight || hostEl.clientHeight;
-      if (nw <= 0 || nh <= 0) return;
+      if (nw <= 0 || nh <= 0) {
+        if (syncRetryTimer === null && syncRetryCount < 10 && !document.hidden) {
+          syncRetryCount++;
+          syncRetryTimer = window.setTimeout(function () {
+            syncRetryTimer = null;
+            sync();
+          }, 120);
+        }
+        return;
+      }
+      syncRetryCount = 0;
+      if (syncRetryTimer !== null) {
+        window.clearTimeout(syncRetryTimer);
+        syncRetryTimer = null;
+      }
       var cs = window.getComputedStyle(hostEl);
       trRadius = readBorderRadius(cs, "borderTopRightRadius", 20);
       blRadius = readBorderRadius(cs, "borderBottomLeftRadius", 20);
@@ -1089,6 +1118,9 @@
     var ctx = null;
     var rafId = 0;
     var timerId = null;
+    var layoutRetryTimer = null;
+    var layoutRetryCount = 0;
+    var watchdogId = null;
     var lastTs = 0;
     var lastW = 0;
     var lastOffset = -1;
@@ -1114,7 +1146,21 @@
 
     function layout(force) {
       var w = overlay.clientWidth || hostEl.clientWidth;
-      if (w <= 0) return false;
+      if (w <= 0) {
+        if (!destroyed && layoutRetryTimer === null && layoutRetryCount < 10 && !document.hidden) {
+          layoutRetryCount++;
+          layoutRetryTimer = window.setTimeout(function () {
+            layoutRetryTimer = null;
+            if (!destroyed) sync(true);
+          }, 120);
+        }
+        return false;
+      }
+      layoutRetryCount = 0;
+      if (layoutRetryTimer !== null) {
+        window.clearTimeout(layoutRetryTimer);
+        layoutRetryTimer = null;
+      }
       var dpr = getDpr();
       var hasTheme = document.body.hasAttribute("data-agy-theme");
       var ea = hasTheme ? 5 : 0;
@@ -1129,7 +1175,7 @@
           : hasTheme
           ? 21
           : 16) + ea;
-      if (!force && w === lastW && ea === lastOffset && cr === lastCr && dpr === lastDpr) {
+      if (!force && ctx && w === lastW && ea === lastOffset && cr === lastCr && dpr === lastDpr) {
         return false;
       }
       lastW = w;
@@ -1155,8 +1201,10 @@
     function drawStatic() {
       if (getDpr() !== lastDpr) layout(true);
       if (ctx) {
-        clearCanvasDpr(ctx, lastDpr);
-        sim.stepAndDraw(ctx, 0, 0, currentPalette());
+        try {
+          clearCanvasDpr(ctx, lastDpr);
+          sim.stepAndDraw(ctx, 0, 0, currentPalette());
+        } catch (_) {}
       }
     }
 
@@ -1168,6 +1216,10 @@
       if (timerId !== null) {
         window.clearTimeout(timerId);
         timerId = null;
+      }
+      if (layoutRetryTimer !== null) {
+        window.clearTimeout(layoutRetryTimer);
+        layoutRetryTimer = null;
       }
       lastTs = 0;
     }
@@ -1196,12 +1248,20 @@
         lastTs = 0;
         return;
       }
-      var dt = lastTs > 0 ? Math.min(0.1, (ts - lastTs) / 1000) : 0.016;
-      lastTs = ts;
-      if (getDpr() !== lastDpr) layout(true);
-      if (ctx) {
-        clearCanvasDpr(ctx, lastDpr);
-        sim.stepAndDraw(ctx, ts / 1000, dt, currentPalette());
+      if (!canvas.isConnected) {
+        lastTs = 0;
+        return;
+      }
+      try {
+        var dt = lastTs > 0 ? Math.min(0.1, (ts - lastTs) / 1000) : 0.016;
+        lastTs = ts;
+        if (!ctx || getDpr() !== lastDpr) layout(true);
+        if (ctx) {
+          clearCanvasDpr(ctx, lastDpr);
+          sim.stepAndDraw(ctx, ts / 1000, dt, currentPalette());
+        }
+      } catch (_) {
+        lastTs = 0;
       }
       scheduleNext();
     }
@@ -1214,19 +1274,41 @@
     }
 
     function sync(force) {
-      if (layout(force)) {
+      var changed = layout(force);
+      if (changed) {
         drawStatic();
-        if (!reducedMotion) {
-          if (timerId !== null) {
-            window.clearTimeout(timerId);
-            timerId = null;
-          }
-          start();
+      }
+      if (!reducedMotion && isAnimActive()) {
+        if (changed && timerId !== null) {
+          window.clearTimeout(timerId);
+          timerId = null;
         }
+        start();
       }
     }
 
     sync(true);
+
+    if (typeof window !== "undefined" && typeof window.setInterval === "function") {
+      watchdogId = window.setInterval(function () {
+        if (destroyed) {
+          window.clearInterval(watchdogId);
+          watchdogId = null;
+          return;
+        }
+        if (reducedMotion || document.hidden || isMotionDialogOpen()) return;
+        if (!canvas.isConnected) return;
+        var rect = overlay.getBoundingClientRect ? overlay.getBoundingClientRect() : null;
+        if (rect && rect.width > 0 && rect.height > 0 && !ioVisible) {
+          ioVisible = true;
+        }
+        if (!ctx || lastW <= 0 || canvas.width <= 1) {
+          sync(true);
+        } else if (isAnimActive() && rafId === 0 && timerId === null) {
+          start();
+        }
+      }, 1200);
+    }
 
     var ro =
       typeof ResizeObserver !== "undefined"
@@ -1266,8 +1348,14 @@
         ? new IntersectionObserver(
             function (entries) {
               var last = entries[entries.length - 1];
-              ioVisible = last ? last.isIntersecting : false;
+              var intersecting = last ? last.isIntersecting : true;
+              var hasRealRect = last && last.boundingClientRect && last.boundingClientRect.height > 0;
+              if (!intersecting && !hasRealRect) {
+                return;
+              }
+              ioVisible = intersecting;
               if (ioVisible) {
+                sync(false);
                 start();
               } else {
                 stop();
@@ -1383,12 +1471,23 @@
     if (inputEl) inputEl.addEventListener("input", onInput, { passive: true });
 
     function onVis() {
-      if (!document.hidden && !isMotionDialogOpen()) sync(true);
-      else stop();
+      if (!document.hidden && !isMotionDialogOpen()) {
+        var r = overlay.getBoundingClientRect ? overlay.getBoundingClientRect() : null;
+        if (!r || r.width > 0) ioVisible = true;
+        sync(true);
+        start();
+      } else {
+        stop();
+      }
     }
     function onSnowPauseEvent(ev) {
       if (ev && ev.detail && ev.detail.paused) stop();
-      else if (isAnimActive()) start();
+      else {
+        var r = overlay.getBoundingClientRect ? overlay.getBoundingClientRect() : null;
+        if (!r || r.width > 0) ioVisible = true;
+        sync(false);
+        start();
+      }
     }
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("csg:ambient-pause-changed", onSnowPauseEvent);
@@ -1442,6 +1541,10 @@
 
     function cleanupListeners() {
       stop();
+      if (watchdogId !== null) {
+        window.clearInterval(watchdogId);
+        watchdogId = null;
+      }
       if (hoverRaf !== 0) {
         window.cancelAnimationFrame(hoverRaf);
         hoverRaf = 0;
@@ -1531,13 +1634,24 @@
   function mountShellComposer(opts) {
     if (typeof document === "undefined") return null;
     opts = opts || {};
-    if (
-      api.shellController &&
-      api.shellController.snow &&
-      api.shellController.snow.overlay &&
-      api.shellController.snow.overlay.isConnected
-    ) {
-      return api.shellController;
+    var prev = api.shellController;
+    if (prev) {
+      var snowOk =
+        !prev.snow ||
+        (prev.snow.overlay &&
+          prev.snow.overlay.isConnected &&
+          prev.snow.canvas &&
+          prev.snow.canvas.isConnected);
+      var frostOk =
+        !prev.frost ||
+        (prev.frost.overlay &&
+          prev.frost.overlay.isConnected &&
+          prev.frost.canvas &&
+          prev.frost.canvas.isConnected);
+      if (snowOk && frostOk) {
+        return prev;
+      }
+      if (typeof prev.destroy === "function") prev.destroy();
     }
     var boxEl = opts.boxEl || document.getElementById("agent-input-box");
     var outerEl =

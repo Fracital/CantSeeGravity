@@ -282,7 +282,7 @@ ctrl.setQuery("");
 /* Connect flagship IDA Pro & verify live metrics */
 rootContainer.findByTestId("mcp-card-cta-ida-pro").dispatch("click");
 await new Promise((r) => setTimeout(r, 15));
-assert.equal(rootContainer.findByTestId("mcp-metric-connected").textContent, "1 / 7");
+assert.equal(rootContainer.findByTestId("mcp-metric-connected").textContent, "1 connected");
 assert.equal(rootContainer.findByTestId("mcp-card-cta-ida-pro").textContent, "Manage");
 
 /* Open Inspector Drawer & cycle all 6 tabs */

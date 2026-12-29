@@ -150,7 +150,7 @@ export const MCP_CONNECTORS_CATALOG = deepFreeze([
     description:
       "Disassembly, decompilation, xrefs, symbols, and headless binary analysis over MCP.",
     category: "Reverse Engineering",
-    iconKey: "binary",
+    iconKey: "ida-pro",
     accent: "#d6006c",
     featured: true,
     defaultTransport: "stdio",
@@ -200,7 +200,7 @@ export const MCP_CONNECTORS_CATALOG = deepFreeze([
     description:
       "Inspect DataModel hierarchy, edit Luau scripts, insert assets, and run playtests from Studio.",
     category: "Game Dev",
-    iconKey: "cube",
+    iconKey: "roblox-studio",
     accent: "#ff4f9e",
     featured: true,
     defaultTransport: "stdio",
@@ -255,7 +255,7 @@ export const MCP_CONNECTORS_CATALOG = deepFreeze([
     description:
       "Manage ephemeral dev environments, deploys, edge reloads, DNS, TLS checks, and CI runs.",
     category: "Infra & Ops",
-    iconKey: "cloud",
+    iconKey: "holywisp",
     accent: "#a855f7",
     featured: true,
     defaultTransport: "same-origin",
@@ -317,7 +317,8 @@ export const MCP_CONNECTORS_CATALOG = deepFreeze([
     description:
       "Search repositories, read files, inspect pull requests, triage issues, and review diffs.",
     category: "Developer Tools",
-    iconKey: "git",
+    iconKey: "github",
+    iconPath: "/assets/plugins/github-d01c2b8fc5.svg",
     accent: "#60a5fa",
     featured: false,
     defaultTransport: "streamable-http",
@@ -368,7 +369,8 @@ export const MCP_CONNECTORS_CATALOG = deepFreeze([
     description:
       "Inspect Workers, KV, R2, D1 bindings, DNS zones, and Cloudflare developer documentation.",
     category: "Infra & Ops",
-    iconKey: "globe",
+    iconKey: "cloudflare",
+    iconPath: "/assets/plugins/cloudflare-e9fbc9125d.png",
     accent: "#f97316",
     featured: false,
     defaultTransport: "streamable-http",
@@ -417,7 +419,8 @@ export const MCP_CONNECTORS_CATALOG = deepFreeze([
     description:
       "Control headless or attached Chrome, capture console logs, network traces, and performance metrics.",
     category: "Browser & Web",
-    iconKey: "browser",
+    iconKey: "chrome-devtools",
+    iconPath: "/assets/plugins/chrome-devtools-436fb1eb56.svg",
     accent: "#34d399",
     featured: false,
     defaultTransport: "stdio",
@@ -460,7 +463,7 @@ export const MCP_CONNECTORS_CATALOG = deepFreeze([
     description:
       "Inspect schemas, run read-restricted SQL queries, explain query plans, and check table health.",
     category: "Databases",
-    iconKey: "database",
+    iconKey: "postgres",
     accent: "#38bdf8",
     featured: false,
     defaultTransport: "stdio",
@@ -502,7 +505,7 @@ export const MCP_CONNECTORS_CATALOG = deepFreeze([
     description:
       "Connect any MCP server via Streamable HTTP, SSE, same-origin proxy, or local stdio daemon bridge.",
     category: "Custom",
-    iconKey: "plug",
+    iconKey: "custom",
     accent: "#e2e8f0",
     featured: false,
     isTemplate: true,

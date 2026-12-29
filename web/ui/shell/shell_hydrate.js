@@ -1190,10 +1190,19 @@ function resolveActiveWallpaperId() {
 }
 
 function readThreadsPalette(shaderId) {
-  const isTmobile = shaderId === "tmobile-velvet";
-  let bg = isTmobile ? "#05000a" : "#0c1f17";
-  let rib = isTmobile ? "#7a003f" : "#e23a3a";
-  let c2 = isTmobile ? "#d6006c" : "#f57c51";
+  const html = document.documentElement;
+  const body = document.body;
+  const activeTheme = String(
+    body?.getAttribute("data-agy-theme") ||
+      body?.getAttribute("data-csg-theme") ||
+      html.getAttribute("data-csg-theme") ||
+      ""
+  ).trim().toLowerCase();
+  const isChristmas = activeTheme === "christmas" && shaderId !== "tmobile-velvet";
+  const isTmobile = shaderId === "tmobile-velvet" || !isChristmas;
+  let bg = isChristmas ? "#0c1f17" : "#05000a";
+  let rib = isChristmas ? "#e23a3a" : "#7a003f";
+  let c2 = isChristmas ? "#f57c51" : "#d6006c";
   try {
     const cs = window.getComputedStyle(document.documentElement);
     const vBg = cs.getPropertyValue("--agy-theme-bg").trim();
@@ -1207,9 +1216,9 @@ function readThreadsPalette(shaderId) {
     bgHex: bg,
     ribHex: rib,
     c2Hex: c2,
-    bg: parseHexRgb01(bg, isTmobile ? [5 / 255, 0, 10 / 255] : [12 / 255, 31 / 255, 23 / 255]),
-    rib: parseHexRgb01(rib, isTmobile ? [122 / 255, 0, 63 / 255] : [226 / 255, 58 / 255, 58 / 255]),
-    c2: parseHexRgb01(c2, isTmobile ? [214 / 255, 0, 108 / 255] : [245 / 255, 124 / 255, 81 / 255]),
+    bg: parseHexRgb01(bg, isChristmas ? [12 / 255, 31 / 255, 23 / 255] : [5 / 255, 0, 10 / 255]),
+    rib: parseHexRgb01(rib, isChristmas ? [226 / 255, 58 / 255, 58 / 255] : [122 / 255, 0, 63 / 255]),
+    c2: parseHexRgb01(c2, isChristmas ? [245 / 255, 124 / 255, 81 / 255] : [214 / 255, 0, 108 / 255]),
   };
 }
 
@@ -2992,13 +3001,13 @@ function setupShellDropdownsAndProjects() {
         return '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="chatgpt" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#10a37f" class="shrink-0 select-none agy-openai-logo" style="display:block;width:14px;height:14px;color:#10a37f;"><path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z" fill="#10a37f"/></svg>';
       }
       if (key.includes("kali") || key.includes("minimax")) {
-        return '<svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-72" /></svg>';
+        return '<img src="/brand/svg/darkmatter-logo.svg" width="14" height="14" alt="" aria-hidden="true" style="display:block;width:14px;height:14px;flex-shrink:0;" />';
       }
       if (key.includes("gemini") || key.includes("orchestrator") || key.includes("neon") || key.includes("carbon") || key.includes("hydrogen")) {
         const gid = `csg-sh-gem-${++gemIconSeq}-`;
         return `<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo agy-model-logo" style="display:block;width:14px;height:14px;"><defs><linearGradient id="${gid}b" x1="15%" y1="15%" x2="85%" y2="85%"><stop offset="0%" stop-color="#b668a4"/><stop offset="48%" stop-color="#3884f4"/><stop offset="100%" stop-color="#4cbd9f"/></linearGradient><radialGradient id="${gid}r" cx="50%" cy="6%" r="52%"><stop offset="0%" stop-color="#b668a4"/><stop offset="45%" stop-color="#994b75" stop-opacity="0.72"/><stop offset="100%" stop-color="#994b75" stop-opacity="0"/></radialGradient><radialGradient id="${gid}y" cx="6%" cy="50%" r="50%"><stop offset="0%" stop-color="#caaa6f"/><stop offset="48%" stop-color="#c8af6c" stop-opacity="0.78"/><stop offset="100%" stop-color="#c8af6c" stop-opacity="0"/></radialGradient><radialGradient id="${gid}g" cx="50%" cy="94%" r="52%"><stop offset="0%" stop-color="#4cbd9f"/><stop offset="48%" stop-color="#3eaf91" stop-opacity="0.78"/><stop offset="100%" stop-color="#3eaf91" stop-opacity="0"/></radialGradient><radialGradient id="${gid}u" cx="94%" cy="50%" r="54%"><stop offset="0%" stop-color="#3990f9"/><stop offset="52%" stop-color="#3884f4" stop-opacity="0.82"/><stop offset="100%" stop-color="#3884f4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}b)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}u)"/></svg>`;
       }
-      return '<svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-72" /></svg>';
+      return '<img src="/brand/svg/darkmatter-logo.svg" width="14" height="14" alt="" aria-hidden="true" style="display:block;width:14px;height:14px;flex-shrink:0;" />';
     };
 
     const openFallbackModelPopover = () => {
@@ -3016,7 +3025,7 @@ function setupShellDropdownsAndProjects() {
             iconHtml: famIcon,
             active: full === currentModel,
             onSelect: () => {
-              const leadingSvg = modelBtn.querySelector("svg");
+              const leadingSvg = modelBtn.querySelector("svg, img");
               if (leadingSvg) {
                 const tmp = document.createElement("span");
                 tmp.innerHTML = famIcon;
@@ -8513,6 +8522,29 @@ function setupShellDropdownsAndProjects() {
     return String(firejailState.jail || "").trim();
   };
 
+  const isDesktopAppMode = () => {
+    try {
+      if (document.body && document.body.dataset) {
+        if (document.body.dataset.csgDesktopApp === "1") return true;
+        if (document.body.dataset.csgBrowserMode === "1") return false;
+      }
+      const w = window;
+      const ua = String((navigator && navigator.userAgent) || "");
+      return Boolean(
+        w.__CSG_IS_DESKTOP__ === true ||
+          w.csgDesktop === true ||
+          w.agyBridge ||
+          w.electronAPI ||
+          (w.chrome && w.chrome.webview) ||
+          (w.webkit && w.webkit.messageHandlers && w.webkit.messageHandlers.csg) ||
+          (typeof process !== "undefined" && process && process.versions && process.versions.electron) ||
+          /Electron|DarkmatterDesktop|CantSeeGravity/i.test(ua)
+      );
+    } catch (_) {
+      return false;
+    }
+  };
+
   const formatCombinedTargetLabel = (mode, host, jail) => {
     const m = String(mode || "browser").trim().toLowerCase();
     const h = String(host || "").trim();
@@ -8522,7 +8554,7 @@ function setupShellDropdownsAndProjects() {
       if (jail) return hasReal ? `JAIL: ${jail} (${h})` : `JAIL: ${jail}`;
       return hasReal ? `SSH: ${h}` : "Browser";
     }
-    if (m === "host" || h === "local") return "This Computer";
+    if (m === "host" || h === "local") return isDesktopAppMode() ? "This Computer" : "Browser";
     if (m === "remote" && hasReal) return `SSH: ${h}`;
     return "Browser";
   };
@@ -8786,8 +8818,9 @@ function setupShellDropdownsAndProjects() {
         : (isRealHostId(rawHost) ? rawHost : (isRealHostId(remoteState.selectedHost) ? remoteState.selectedHost : "browser"));
     const isFirejail = mode === "firejail-host" || mode === "firejail-remote";
     const jail = isFirejail ? String(target.jail || "").trim() : "";
-    const isBrowser = mode === "browser" || host === "browser";
-    const isLocal = !isBrowser && (mode === "host" || mode === "firejail-host" || host === "local");
+    const isDesktop = isDesktopAppMode();
+    const isBrowser = mode === "browser" || host === "browser" || (!isDesktop && (mode === "host" || mode === "firejail-host" || host === "local"));
+    const isLocal = isDesktop && !isBrowser && (mode === "host" || mode === "firejail-host" || host === "local");
     const hostLabel = isBrowser ? "Browser" : (isLocal ? "This Computer" : `SSH: ${host}`);
     const jailFooterText = jail ? `JAIL: ${jail}` : "JAIL: none";
     const jailPillText = jail ? `JAIL: ${jail}` : "Jail";
@@ -8948,7 +8981,7 @@ function setupShellDropdownsAndProjects() {
     return [
       {
         label: "No Jail (direct)",
-        desc: getActiveHostId() === "browser"
+        desc: (getActiveHostId() === "browser" || (!isDesktopAppMode() && getActiveHostId() === "local"))
           ? "Run directly in Browser (Dusk)"
           : (getActiveHostId() === "local" ? "Run directly on This Computer" : `Run directly on SSH: ${getActiveHostId()}`),
         icon: "csg-icon-76",
@@ -9239,7 +9272,7 @@ function setupShellDropdownsAndProjects() {
         },
       });
     }
-    if (opts.includeLocal !== false) {
+    if (opts.includeLocal !== false && isDesktopAppMode()) {
       items.push({
         label: "This Computer",
         desc: "Local workspace",
@@ -9323,6 +9356,18 @@ function setupShellDropdownsAndProjects() {
           .join("")
       : `<div style="font-size:12px;color:var(--muted-foreground,#87888f);padding:4px 10px;">No cloud environments yet.</div>`;
 
+    const isDesktop = isDesktopAppMode();
+    const localSelected = isDesktop
+      ? remoteState.selectedHost === "local"
+      : (remoteState.selectedHost === "browser" || remoteState.selectedHost === "local" || !isRealHostId(remoteState.selectedHost));
+    const localTargetRow = isDesktop
+      ? `<button type="button" data-remote-host="local" data-host-label="This Computer" data-selected="${localSelected ? "true" : "false"}" class="csg-popover-item" style="justify-content:space-between;padding:8px 10px;border-radius:8px;">` +
+        `<span style="display:inline-flex;align-items:center;gap:8px;">${TRUST_ICONS.monitor}<span>This Computer</span><span style="font-size:11px;color:var(--muted-foreground,#87888f);">local</span></span>` +
+        `${localSelected ? TRUST_ICONS.check : ""}</button>`
+      : `<button type="button" data-remote-host="browser" data-host-label="Browser" data-selected="${localSelected ? "true" : "false"}" class="csg-popover-item" style="justify-content:space-between;padding:8px 10px;border-radius:8px;">` +
+        `<span style="display:inline-flex;align-items:center;gap:8px;">${TRUST_ICONS.chrome}<span>Browser</span><span style="font-size:11px;color:var(--muted-foreground,#87888f);">Dusk / VFS / STOMP</span></span>` +
+        `${localSelected ? TRUST_ICONS.check : ""}</button>`;
+
     dlg.innerHTML =
       `<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--border,rgba(255,255,255,0.08));">` +
       `<span style="display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;">${TRUST_ICONS.computer}<span>Remote Environments &amp; SSH Hosts</span></span>` +
@@ -9330,9 +9375,7 @@ function setupShellDropdownsAndProjects() {
       `<section data-testid="remote-host-picker" style="display:flex;flex-direction:column;gap:4px;">` +
       `<div style="display:flex;align-items:center;justify-content:space-between;"><span style="font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted-foreground,#87888f);">SSH Hosts</span>` +
       `<span data-testid="remote-connection-status" style="font-size:12px;color:var(--muted-foreground,#87888f);">${remoteState.connected ? "Connected" : "Ready"}</span></div>` +
-      `<button type="button" data-remote-host="local" data-host-label="This Computer" data-selected="${remoteState.selectedHost === "local" ? "true" : "false"}" class="csg-popover-item" style="justify-content:space-between;padding:8px 10px;border-radius:8px;">` +
-      `<span style="display:inline-flex;align-items:center;gap:8px;">${TRUST_ICONS.monitor}<span>This Computer</span><span style="font-size:11px;color:var(--muted-foreground,#87888f);">local</span></span>` +
-      `${remoteState.selectedHost === "local" ? TRUST_ICONS.check : ""}</button>` +
+      `${localTargetRow}` +
       `${sshRows}</section>` +
       `<section data-testid="holywisp-env-submenu" style="display:flex;flex-direction:column;gap:4px;">` +
       `<div style="display:flex;align-items:center;justify-content:space-between;"><span style="font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted-foreground,#87888f);">holyWisp Environment</span>` +
@@ -10522,7 +10565,7 @@ function setupShellDropdownsAndProjects() {
               account: {
                 name: String(acct.name || acct.display_name || "Darcy Reed"),
                 tier: String(acct.tier || acct.plan || "Ultra"),
-                avatarUrl: String(acct.avatar_url || acct.avatar || "/assets/images/darcy-avatar.8e9769ba.png"),
+                avatarUrl: String(acct.avatar_url || acct.avatar || "/ui/accounts/avatar.png"),
               },
             });
             if (html) {
@@ -10554,7 +10597,7 @@ function setupShellDropdownsAndProjects() {
       const avatarEl = document.getElementById("sidebar-account-avatar");
       if (avatarEl && !avatarEl.querySelector("img.agy-sidebar-profile-avatar")) {
         avatarEl.innerHTML =
-          '<img class="agy-sidebar-profile-avatar h-full w-full object-cover" src="/assets/images/darcy-avatar.8e9769ba.png" alt="Darcy Reed" draggable="false" referrerpolicy="no-referrer" width="24" height="24" />';
+          '<img class="agy-sidebar-profile-avatar h-full w-full object-cover" src="/ui/accounts/avatar.png" alt="Darcy Reed" draggable="false" referrerpolicy="no-referrer" width="24" height="24" />';
       }
       const nameEl = document.getElementById("sidebar-account-name");
       if (nameEl) {
@@ -13620,14 +13663,15 @@ function setupShellDropdownsAndProjects() {
       menu.setAttribute("role", "menu");
       menu.setAttribute("aria-label", "Account menu");
       menu.style.cssText = "position: fixed; left: 8px; bottom: 52px; z-index: 2147482600;";
+      const chevRightSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" style="display:block;"><path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"></path></svg>';
       menu.innerHTML =
         `<div class="agy-menu-compact-head"><span class="agy-menu-title">Darcy Reed</span><span class="agy-menu-plan" data-plan="ultra">&middot; Ultra</span></div>` +
         `<div class="agy-m3-divider"></div>` +
         `<div class="agy-menu-compact-list">` +
         `<button type="button" class="agy-menu-item" data-menu-action="accounts"><span class="agy-menu-item-left"><span>Accounts</span></span></button>` +
-        `<div class="agy-menu-item-wrap" data-submenu-key="View Usage"><button type="button" class="agy-menu-item" data-menu-action="usage" aria-haspopup="menu" aria-expanded="false"><span class="agy-menu-item-left"><span>View Usage</span></span><span class="agy-menu-item-right"><span class="agy-menu-item-chev">&rsaquo;</span></span></button><div class="agy-menu-submenu agy-menu-usage-submenu" role="menu" data-side="right"><div data-agy-usage-host="sidebar-menu"><div class="agy-menu-usage-loading">Loading usage...</div></div></div></div>` +
-        `<div class="agy-menu-item-wrap" data-submenu-key="Multi-Monitor"><button type="button" class="agy-menu-item" data-menu-action="multimonitor" aria-haspopup="menu" aria-expanded="false"><span class="agy-menu-item-left"><span>Multi-Monitor</span></span><span class="agy-menu-item-right"><span class="agy-menu-item-chev">&rsaquo;</span></span></button><div class="agy-menu-submenu" role="menu" data-side="right"></div></div>` +
-        `<div class="agy-menu-item-wrap" data-submenu-key="Tabs &amp; Sidebar"><button type="button" class="agy-menu-item" data-menu-action="tabs" aria-haspopup="menu" aria-expanded="false"><span class="agy-menu-item-left"><span>Tabs &amp; Sidebar</span></span><span class="agy-menu-item-right"><span>Top</span><span class="agy-menu-item-chev">&rsaquo;</span></span></button><div class="agy-menu-submenu" role="menu" data-side="right"></div></div>` +
+        `<div class="agy-menu-item-wrap" data-submenu-key="View Usage"><button type="button" class="agy-menu-item" data-menu-action="usage" aria-haspopup="menu" aria-expanded="false"><span class="agy-menu-item-left"><span>View Usage</span></span><span class="agy-menu-item-right"><span class="agy-menu-item-chev">${chevRightSvg}</span></span></button><div class="agy-menu-submenu agy-menu-usage-submenu" role="menu" data-side="right"><div data-agy-usage-host="sidebar-menu"><div class="agy-menu-usage-loading">Loading usage...</div></div></div></div>` +
+        `<div class="agy-menu-item-wrap" data-submenu-key="Multi-Monitor"><button type="button" class="agy-menu-item" data-menu-action="multimonitor" aria-haspopup="menu" aria-expanded="false"><span class="agy-menu-item-left"><span>Multi-Monitor</span></span><span class="agy-menu-item-right"><span class="agy-menu-item-chev">${chevRightSvg}</span></span></button><div class="agy-menu-submenu" role="menu" data-side="right"></div></div>` +
+        `<div class="agy-menu-item-wrap" data-submenu-key="Tabs &amp; Sidebar"><button type="button" class="agy-menu-item" data-menu-action="tabs" aria-haspopup="menu" aria-expanded="false"><span class="agy-menu-item-left"><span>Tabs &amp; Sidebar</span></span><span class="agy-menu-item-right"><span>Top</span><span class="agy-menu-item-chev">${chevRightSvg}</span></span></button><div class="agy-menu-submenu" role="menu" data-side="right"></div></div>` +
         `</div>` +
         `<div class="agy-m3-divider"></div>` +
         `<div class="agy-menu-compact-list">` +

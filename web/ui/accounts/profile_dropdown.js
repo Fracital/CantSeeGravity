@@ -17,8 +17,16 @@
   const STORAGE_KEY = "csg.accounts.active_primary_id";
   const PROFILE_STORAGE_KEY = "csg.profile.v1";
   const PUTER_STORAGE_KEY = "csg.puter.account.v1";
+  const USAGE_LEDGER_KEY = "csg.usage.ledger.v1";
+  const DEFAULT_AVATAR_SRC = "/ui/accounts/avatar.png";
   const DEFAULT_GUEST_NAME = "Darcy Reed";
   const DEFAULT_GUEST_TIER = "Guest";
+  const USAGE_WINDOW_5H_MS = 5 * 60 * 60 * 1000;
+  const USAGE_WINDOW_WK_MS = 7 * 24 * 60 * 60 * 1000;
+  const DEFAULT_5H_TOKEN_BUDGET = 250000;
+  const DEFAULT_WK_TOKEN_BUDGET = 2500000;
+  const DEFAULT_5H_REQ_BUDGET = 120;
+  const DEFAULT_WK_REQ_BUDGET = 1200;
   const SUBMENU_OPEN_INTENT_MS = 85;
   const SUBMENU_CLOSE_GRACE_MS = 280;
 
@@ -98,7 +106,7 @@
 
   function makeGuestAccount(profile) {
     const displayName = (profile && profile.displayName) || DEFAULT_GUEST_NAME;
-    const avatarSrc = (profile && profile.avatarSrc) || "";
+    const avatarSrc = (profile && profile.avatarSrc) || DEFAULT_AVATAR_SRC;
     return {
       id: "guest",
       email: "",
@@ -241,6 +249,10 @@
       "#agy-account-menu .agy-menu-item-wrap[data-open='1']>.agy-menu-submenu{display:flex;}" +
       "#agy-account-menu .agy-menu-submenu.agy-menu-usage-submenu{min-width:340px;width:max-content;max-width:min(560px,calc(100vw - 24px));max-height:min(72vh,520px);padding:8px;}" +
       "#agy-account-menu .agy-menu-usage-loading,[data-agy-usage-popover='1'] .agy-menu-usage-loading{padding:8px 10px;font-size:12px;color:var(--agy-theme-fg-muted,#87888F);}" +
+      ".agy-usage-ledger-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:6px;border-top:1px solid var(--border,rgba(255,255,255,0.08));font-size:11px;color:var(--agy-theme-fg-muted,#87888F);}" +
+      ".agy-usage-ledger-meta{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}" +
+      ".agy-usage-ledger-refresh{display:inline-flex;align-items:center;justify-content:center;padding:2px 7px;border-radius:6px;border:1px solid var(--border,rgba(255,255,255,0.12));background:transparent;color:inherit;font:inherit;font-size:11px;cursor:pointer;flex-shrink:0;}" +
+      ".agy-usage-ledger-refresh:hover{background:color-mix(in srgb,var(--agy-theme-fg,#ffffff) 10%,transparent);color:var(--agy-theme-fg,#f3f4f6);}" +
       "[data-agy-usage-popover='1']{position:fixed;z-index:2147482010;width:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 24px);overflow-y:auto;padding:10px 12px;border-radius:12px;background:var(--popover,var(--agy-theme-card,var(--card,#0e0e11)));backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--agy-theme-fg,var(--foreground,#f3f4f6));border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 16px 40px rgba(0,0,0,0.42),0 2px 10px rgba(0,0,0,0.24);font-family:'Google Sans','Roboto',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;box-sizing:border-box;}" +
       "div[data-agy-usage-popover='1'][hidden]{display:none;}";
     document.head.appendChild(style);
@@ -257,6 +269,371 @@
   let cachedUsageData = null;
   let cachedUsageAt = 0;
   let inFlightUsagePromise = null;
+
+  function createEmptyUsageLedger(now) {
+    const ts = Number.isFinite(now) ? now : Date.now();
+    return {
+      version: 1,
+      window5hStartMs: ts,
+      windowWkStartMs: ts,
+      requests5h: 0,
+      requestsWk: 0,
+      requestsTotal: 0,
+      tokensIn5h: 0,
+      tokensOut5h: 0,
+      tokensInWk: 0,
+      tokensOutWk: 0,
+      tokensInTotal: 0,
+      tokensOutTotal: 0,
+      byProvider: {},
+      byModel: {},
+      updatedAt: ts
+    };
+  }
+
+  function normalizeUsageLedger(raw, now) {
+    const ts = Number.isFinite(now) ? now : Date.now();
+    const base = raw && typeof raw === "object" ? Object.assign(createEmptyUsageLedger(ts), raw) : createEmptyUsageLedger(ts);
+    if (!Number.isFinite(base.window5hStartMs) || base.window5hStartMs <= 0 || ts - base.window5hStartMs >= USAGE_WINDOW_5H_MS) {
+      base.window5hStartMs = ts;
+      base.requests5h = 0;
+      base.tokensIn5h = 0;
+      base.tokensOut5h = 0;
+      if (base.byProvider && typeof base.byProvider === "object") {
+        for (const k of Object.keys(base.byProvider)) {
+          if (base.byProvider[k] && typeof base.byProvider[k] === "object") {
+            base.byProvider[k].requests5h = 0;
+            base.byProvider[k].tokensIn5h = 0;
+            base.byProvider[k].tokensOut5h = 0;
+          }
+        }
+      }
+      if (base.byModel && typeof base.byModel === "object") {
+        for (const k of Object.keys(base.byModel)) {
+          if (base.byModel[k] && typeof base.byModel[k] === "object") {
+            base.byModel[k].requests5h = 0;
+            base.byModel[k].tokensIn5h = 0;
+            base.byModel[k].tokensOut5h = 0;
+          }
+        }
+      }
+    }
+    if (!Number.isFinite(base.windowWkStartMs) || base.windowWkStartMs <= 0 || ts - base.windowWkStartMs >= USAGE_WINDOW_WK_MS) {
+      base.windowWkStartMs = ts;
+      base.requestsWk = 0;
+      base.tokensInWk = 0;
+      base.tokensOutWk = 0;
+      if (base.byProvider && typeof base.byProvider === "object") {
+        for (const k of Object.keys(base.byProvider)) {
+          if (base.byProvider[k] && typeof base.byProvider[k] === "object") {
+            base.byProvider[k].requestsWk = 0;
+            base.byProvider[k].tokensInWk = 0;
+            base.byProvider[k].tokensOutWk = 0;
+          }
+        }
+      }
+      if (base.byModel && typeof base.byModel === "object") {
+        for (const k of Object.keys(base.byModel)) {
+          if (base.byModel[k] && typeof base.byModel[k] === "object") {
+            base.byModel[k].requestsWk = 0;
+            base.byModel[k].tokensInWk = 0;
+            base.byModel[k].tokensOutWk = 0;
+          }
+        }
+      }
+    }
+    if (!base.byProvider || typeof base.byProvider !== "object") base.byProvider = {};
+    if (!base.byModel || typeof base.byModel !== "object") base.byModel = {};
+    return base;
+  }
+
+  function readUsageLedger() {
+    const now = Date.now();
+    try {
+      const raw = window.localStorage.getItem(USAGE_LEDGER_KEY);
+      if (raw) {
+        return normalizeUsageLedger(JSON.parse(raw), now);
+      }
+    } catch (_e) {}
+    return createEmptyUsageLedger(now);
+  }
+
+  function writeUsageLedger(ledger) {
+    try {
+      const json = JSON.stringify(ledger);
+      window.localStorage.setItem(USAGE_LEDGER_KEY, json);
+      const duskVfs = typeof window !== "undefined" && window.CSGDusk && window.CSGDusk.vfs;
+      if (duskVfs && typeof duskVfs.writeFile === "function") {
+        Promise.resolve(duskVfs.writeFile("/state/usage_ledger.json", json)).catch(() => {});
+      }
+    } catch (_e) {}
+  }
+
+  function remainingBudgetPct(usedTokens, tokenBudget, usedReqs, reqBudget) {
+    const tRatio = tokenBudget > 0 ? Math.max(0, Number(usedTokens) || 0) / tokenBudget : 0;
+    const rRatio = reqBudget > 0 ? Math.max(0, Number(usedReqs) || 0) / reqBudget : 0;
+    const ratio = Math.max(tRatio, rRatio);
+    return Math.max(0, Math.min(100, Math.round((1 - ratio) * 100)));
+  }
+
+  function readConfiguredLocalProviders() {
+    const out = [];
+    const seen = new Set();
+    const pushProv = (id, brand, plan, tag, active) => {
+      const key = String(id || brand || "").toLowerCase().trim();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      out.push({ id: key, brand, plan: plan || "", tag: tag || "", active: active !== false });
+    };
+    const puter = readCachedPuterAccount();
+    if (puter) {
+      pushProv("puter", "Puter", puter.planTier || "Puter", "Connected", true);
+    } else if (typeof window !== "undefined" && window.CSGPuterProvider) {
+      pushProv("puter", "Puter", "Free", "Web", true);
+    }
+    try {
+      const rawProv = window.localStorage.getItem("csg.providers.v1");
+      if (rawProv) {
+        const parsed = JSON.parse(rawProv);
+        const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.providers) ? parsed.providers : []);
+        for (const p of list) {
+          if (!p || typeof p !== "object") continue;
+          if (p.configured || p.hasKey || p.apiKey || p.enabled === true) {
+            const label = String(p.name || p.brand || p.label || p.slug || p.id || "Provider");
+            pushProv(p.slug || p.id || label, label, p.plan || "API Key", "Key", p.enabled !== false);
+          }
+        }
+      }
+    } catch (_e) {}
+    return out;
+  }
+
+  function recordUsageEvent(entry) {
+    if (!entry || typeof entry !== "object") return readUsageLedger();
+    const now = Date.now();
+    const ledger = readUsageLedger();
+    const reqs = Math.max(0, Number(entry.requests != null ? entry.requests : 1) || 0);
+    const tokIn = Math.max(0, Number(entry.inputTokens != null ? entry.inputTokens : (entry.input_tokens != null ? entry.input_tokens : (entry.promptTokens || entry.prompt_tokens || 0))) || 0);
+    const tokOut = Math.max(0, Number(entry.outputTokens != null ? entry.outputTokens : (entry.output_tokens != null ? entry.output_tokens : (entry.completionTokens || entry.completion_tokens || 0))) || 0);
+    const modelId = String(entry.model || entry.modelId || entry.model_id || "default").trim() || "default";
+    const provKey = String(entry.provider || (modelId.toLowerCase().includes("claude") ? "claude" : (modelId.toLowerCase().includes("gpt") ? "chatgpt" : (modelId.toLowerCase().includes("minimax") ? "minimax" : "darkmatter")))).toLowerCase().trim() || "darkmatter";
+
+    ledger.requests5h += reqs;
+    ledger.requestsWk += reqs;
+    ledger.requestsTotal += reqs;
+    ledger.tokensIn5h += tokIn;
+    ledger.tokensOut5h += tokOut;
+    ledger.tokensInWk += tokIn;
+    ledger.tokensOutWk += tokOut;
+    ledger.tokensInTotal += tokIn;
+    ledger.tokensOutTotal += tokOut;
+    ledger.updatedAt = now;
+
+    if (!ledger.byProvider[provKey]) {
+      ledger.byProvider[provKey] = {
+        requests5h: 0, requestsWk: 0, requestsTotal: 0,
+        tokensIn5h: 0, tokensOut5h: 0, tokensInWk: 0, tokensOutWk: 0,
+        tokensInTotal: 0, tokensOutTotal: 0
+      };
+    }
+    const pv = ledger.byProvider[provKey];
+    pv.requests5h += reqs;
+    pv.requestsWk += reqs;
+    pv.requestsTotal += reqs;
+    pv.tokensIn5h += tokIn;
+    pv.tokensOut5h += tokOut;
+    pv.tokensInWk += tokIn;
+    pv.tokensOutWk += tokOut;
+    pv.tokensInTotal += tokIn;
+    pv.tokensOutTotal += tokOut;
+
+    if (!ledger.byModel[modelId]) {
+      ledger.byModel[modelId] = {
+        provider: provKey,
+        requests5h: 0, requestsWk: 0, requestsTotal: 0,
+        tokensIn5h: 0, tokensOut5h: 0, tokensInWk: 0, tokensOutWk: 0,
+        tokensInTotal: 0, tokensOutTotal: 0
+      };
+    }
+    const mv = ledger.byModel[modelId];
+    mv.provider = provKey;
+    mv.requests5h += reqs;
+    mv.requestsWk += reqs;
+    mv.requestsTotal += reqs;
+    mv.tokensIn5h += tokIn;
+    mv.tokensOut5h += tokOut;
+    mv.tokensInWk += tokIn;
+    mv.tokensOutWk += tokOut;
+    mv.tokensInTotal += tokIn;
+    mv.tokensOutTotal += tokOut;
+
+    writeUsageLedger(ledger);
+    const localPayload = buildLocalUsagePayload(ledger);
+    cachedUsageData = localPayload;
+    cachedUsageAt = now;
+    try {
+      window.__CSG_USAGE_CACHE__ = { data: localPayload, at: cachedUsageAt };
+      window.dispatchEvent(new CustomEvent("csg:usage-updated", { detail: localPayload }));
+    } catch (_e) {}
+    return ledger;
+  }
+
+  function buildLocalUsagePayload(existingLedger) {
+    const now = Date.now();
+    const ledger = existingLedger || readUsageLedger();
+    const reset5hSec = Math.max(60, Math.floor((ledger.window5hStartMs + USAGE_WINDOW_5H_MS - now) / 1000));
+    const resetWkSec = Math.max(60, Math.floor((ledger.windowWkStartMs + USAGE_WINDOW_WK_MS - now) / 1000));
+    const reset5hIso = new Date(now + reset5hSec * 1000).toISOString();
+    const resetWkIso = new Date(now + resetWkSec * 1000).toISOString();
+
+    const profile = readSavedProfile();
+    const puter = readCachedPuterAccount();
+    const ssr = typeof window !== "undefined" ? window.__CSG_SSR_STATE__ : null;
+    const ssrAcct = ssr && ssr.authenticated === true && ssr.account ? ssr.account : null;
+    const activeLabel = cleanDisplayName(
+      (ssrAcct && (ssrAcct.email || ssrAcct.displayName || ssrAcct.name)) ||
+      (puter && puter.displayName) ||
+      (profile && profile.displayName) ||
+      DEFAULT_GUEST_NAME
+    ) || DEFAULT_GUEST_NAME;
+    const activePlan = (ssrAcct && (ssrAcct.planTier || ssrAcct.plan)) || (puter && puter.planTier) || "Local";
+
+    let g5hTok = 0;
+    let g5hReq = 0;
+    let gWkTok = 0;
+    let gWkReq = 0;
+    let c5hTok = 0;
+    let c5hReq = 0;
+    let cWkTok = 0;
+    let cWkReq = 0;
+    for (const [mId, mv] of Object.entries(ledger.byModel || {})) {
+      const mLower = mId.toLowerCase();
+      const isClaude = mLower.includes("claude") || (mv && mv.provider === "claude");
+      const t5 = (Number(mv && mv.tokensIn5h) || 0) + (Number(mv && mv.tokensOut5h) || 0);
+      const tW = (Number(mv && mv.tokensInWk) || 0) + (Number(mv && mv.tokensOutWk) || 0);
+      const r5 = Number(mv && mv.requests5h) || 0;
+      const rW = Number(mv && mv.requestsWk) || 0;
+      if (isClaude) {
+        c5hTok += t5;
+        c5hReq += r5;
+        cWkTok += tW;
+        cWkReq += rW;
+      } else {
+        g5hTok += t5;
+        g5hReq += r5;
+        gWkTok += tW;
+        gWkReq += rW;
+      }
+    }
+
+    const g5hPct = remainingBudgetPct(g5hTok, DEFAULT_5H_TOKEN_BUDGET, g5hReq, DEFAULT_5H_REQ_BUDGET);
+    const gWkPct = remainingBudgetPct(gWkTok, DEFAULT_WK_TOKEN_BUDGET, gWkReq, DEFAULT_WK_REQ_BUDGET);
+    const c5hPct = remainingBudgetPct(c5hTok, DEFAULT_5H_TOKEN_BUDGET, c5hReq, DEFAULT_5H_REQ_BUDGET);
+    const cWkPct = remainingBudgetPct(cWkTok, DEFAULT_WK_TOKEN_BUDGET, cWkReq, DEFAULT_WK_REQ_BUDGET);
+
+    const antigravity = [{
+      id: "local-session",
+      brand: "Gemini",
+      label: activeLabel,
+      email: (ssrAcct && ssrAcct.email) || activeLabel,
+      plan: activePlan,
+      active: true,
+      g_5h: { remaining_pct: g5hPct, resetTime: reset5hIso, reset_in_seconds: reset5hSec },
+      g_wk: { remaining_pct: gWkPct, resetTime: resetWkIso, reset_in_seconds: resetWkSec },
+      c_5h: { remaining_pct: c5hPct, resetTime: reset5hIso, reset_in_seconds: reset5hSec },
+      c_wk: { remaining_pct: cWkPct, resetTime: resetWkIso, reset_in_seconds: resetWkSec },
+      g_5h_reset: reset5hIso,
+      g_wk_reset: resetWkIso,
+      c_5h_reset: reset5hIso,
+      c_wk_reset: resetWkIso
+    }];
+
+    const providers = [];
+    const configured = readConfiguredLocalProviders();
+    const provKeys = new Set(configured.map((p) => p.id));
+    for (const k of Object.keys(ledger.byProvider || {})) {
+      if (k !== "darkmatter" && k !== "gemini" && k !== "claude" && k !== "antigravity") {
+        provKeys.add(k);
+      }
+    }
+    for (const p of configured) {
+      const stats = ledger.byProvider[p.id] || null;
+      const t5 = stats ? (Number(stats.tokensIn5h) || 0) + (Number(stats.tokensOut5h) || 0) : 0;
+      const tW = stats ? (Number(stats.tokensInWk) || 0) + (Number(stats.tokensOutWk) || 0) : 0;
+      const r5 = stats ? Number(stats.requests5h) || 0 : 0;
+      const rW = stats ? Number(stats.requestsWk) || 0 : 0;
+      providers.push({
+        id: p.id,
+        provider: p.id,
+        brand: p.brand,
+        label: p.brand,
+        plan: p.plan,
+        tag: p.tag,
+        active: p.active,
+        five_hour: { remaining_pct: remainingBudgetPct(t5, DEFAULT_5H_TOKEN_BUDGET, r5, DEFAULT_5H_REQ_BUDGET), resetTime: reset5hIso, reset_in_seconds: reset5hSec },
+        weekly: { remaining_pct: remainingBudgetPct(tW, DEFAULT_WK_TOKEN_BUDGET, rW, DEFAULT_WK_REQ_BUDGET), resetTime: resetWkIso, reset_in_seconds: resetWkSec },
+        five_hour_reset: reset5hIso,
+        weekly_reset: resetWkIso
+      });
+    }
+    for (const k of provKeys) {
+      if (configured.some((p) => p.id === k)) continue;
+      const stats = ledger.byProvider[k];
+      if (!stats) continue;
+      const label = k.charAt(0).toUpperCase() + k.slice(1);
+      const t5 = (Number(stats.tokensIn5h) || 0) + (Number(stats.tokensOut5h) || 0);
+      const tW = (Number(stats.tokensInWk) || 0) + (Number(stats.tokensOutWk) || 0);
+      providers.push({
+        id: k,
+        provider: k,
+        brand: label,
+        label,
+        plan: "Session",
+        tag: "Local",
+        active: true,
+        five_hour: { remaining_pct: remainingBudgetPct(t5, DEFAULT_5H_TOKEN_BUDGET, stats.requests5h, DEFAULT_5H_REQ_BUDGET), resetTime: reset5hIso, reset_in_seconds: reset5hSec },
+        weekly: { remaining_pct: remainingBudgetPct(tW, DEFAULT_WK_TOKEN_BUDGET, stats.requestsWk, DEFAULT_WK_REQ_BUDGET), resetTime: resetWkIso, reset_in_seconds: resetWkSec },
+        five_hour_reset: reset5hIso,
+        weekly_reset: resetWkIso
+      });
+    }
+
+    const models = Object.entries(ledger.byModel || {}).map(([mId, mv]) => {
+      const t5 = (Number(mv && mv.tokensIn5h) || 0) + (Number(mv && mv.tokensOut5h) || 0);
+      return {
+        id: mId,
+        label: mId,
+        remaining_pct: remainingBudgetPct(t5, DEFAULT_5H_TOKEN_BUDGET, mv && mv.requests5h, DEFAULT_5H_REQ_BUDGET),
+        resetTime: reset5hIso,
+        reset_in_seconds: reset5hSec,
+        requests: Number(mv && mv.requestsTotal) || 0,
+        tokens_in: Number(mv && mv.tokensInTotal) || 0,
+        tokens_out: Number(mv && mv.tokensOutTotal) || 0
+      };
+    });
+    if (models.length === 0) {
+      models.push(
+        { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro", remaining_pct: g5hPct, resetTime: reset5hIso, reset_in_seconds: reset5hSec, requests: 0, tokens_in: 0, tokens_out: 0 },
+        { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6", remaining_pct: c5hPct, resetTime: reset5hIso, reset_in_seconds: reset5hSec, requests: 0, tokens_in: 0, tokens_out: 0 }
+      );
+    }
+
+    return {
+      ok: true,
+      source: "local-ledger",
+      plan: activePlan,
+      antigravity,
+      providers,
+      models,
+      requests_total: ledger.requestsTotal,
+      requests_5h: ledger.requests5h,
+      tokens_in: ledger.tokensInTotal,
+      tokens_out: ledger.tokensOutTotal,
+      tokens_5h: ledger.tokensIn5h + ledger.tokensOut5h,
+      reset_in_seconds: reset5hSec,
+      reset_at_epoch: Math.floor((now + reset5hSec * 1000) / 1000)
+    };
+  }
 
   async function fetchLiveUsage(force) {
     const now = Date.now();
@@ -298,7 +675,14 @@
           if (timer) clearTimeout(timer);
         }
       }
-      return cachedUsageData;
+      const localData = buildLocalUsagePayload();
+      cachedUsageData = localData;
+      cachedUsageAt = Date.now();
+      try {
+        window.__CSG_USAGE_CACHE__ = { data: localData, at: cachedUsageAt };
+        window.dispatchEvent(new CustomEvent("csg:usage-updated", { detail: localData }));
+      } catch (_e) {}
+      return localData;
     })();
     inFlightUsagePromise = run;
     try {
@@ -379,21 +763,53 @@
     return cell;
   }
 
+  function appendUsageLedgerFooter(hostEl, data) {
+    if (!hostEl || typeof hostEl.appendChild !== "function" || !data || typeof data !== "object") return;
+    if (hostEl.querySelector(".agy-usage-ledger-foot")) return;
+    const reqs = Number(data.requests_total != null ? data.requests_total : data.requests_5h) || 0;
+    const tokIn = Number(data.tokens_in) || 0;
+    const tokOut = Number(data.tokens_out) || 0;
+    const tokSum = Number(data.tokens_5h != null ? data.tokens_5h : (tokIn + tokOut)) || (tokIn + tokOut);
+    const resetSec = Number(data.reset_in_seconds) || 0;
+    const sourceLbl = data.source === "local-ledger" ? "Local ledger" : "Live";
+    const parts = [sourceLbl];
+    if (data.source === "local-ledger" || reqs > 0 || tokSum > 0) {
+      parts.push(reqs + " req");
+      parts.push(tokSum.toLocaleString() + " tok");
+    }
+    if (resetSec > 0) parts.push(formatResetTimer(resetSec));
+
+    const foot = document.createElement("div");
+    foot.className = "agy-usage-ledger-foot";
+    const meta = document.createElement("span");
+    meta.className = "agy-usage-ledger-meta";
+    meta.textContent = parts.join(" | ");
+    foot.appendChild(meta);
+
+    const refreshBtn = document.createElement("button");
+    refreshBtn.type = "button";
+    refreshBtn.className = "agy-usage-ledger-refresh";
+    refreshBtn.textContent = "Refresh";
+    refreshBtn.setAttribute("aria-label", "Refresh usage");
+    refreshBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      hydrateUsageHost(hostEl, true);
+    });
+    foot.appendChild(refreshBtn);
+    hostEl.appendChild(foot);
+  }
+
   function renderUsageCard(hostElOrData, maybeData) {
-    if (window.CSGUsagePanel && typeof window.CSGUsagePanel.renderMatrix === "function") {
-      return window.CSGUsagePanel.renderMatrix(hostElOrData, maybeData);
-    }
     const isDomHost = Boolean(hostElOrData && typeof hostElOrData.appendChild === "function");
-    const hostEl = isDomHost ? hostElOrData : document.createElement("div");
-    const data = isDomHost ? maybeData : hostElOrData;
-    hostEl.textContent = "";
-    if (!data || typeof data !== "object") {
-      const loading = document.createElement("div");
-      loading.className = "agy-menu-usage-loading";
-      loading.textContent = "Usage unavailable on static web";
-      hostEl.appendChild(loading);
-      return isDomHost ? hostEl : hostEl.innerHTML;
+    const rawData = isDomHost ? maybeData : hostElOrData;
+    const data = (rawData && typeof rawData === "object") ? rawData : buildLocalUsagePayload();
+    if (window.CSGUsagePanel && typeof window.CSGUsagePanel.renderMatrix === "function") {
+      const rendered = window.CSGUsagePanel.renderMatrix(hostElOrData, data);
+      if (isDomHost) appendUsageLedgerFooter(hostElOrData, data);
+      return rendered;
     }
+    const hostEl = isDomHost ? hostElOrData : document.createElement("div");
+    hostEl.textContent = "";
 
     const matrix = document.createElement("div");
     matrix.className = "agy-usage-matrix";
@@ -516,6 +932,7 @@
     } else {
       hostEl.appendChild(matrix);
     }
+    appendUsageLedgerFooter(hostEl, data);
 
     /* Upgrade asynchronously with full SVG-icon CSGUsagePanel when loaded */
     try {
@@ -523,6 +940,7 @@
         .then(() => {
           if (isDomHost && hostEl.isConnected && window.CSGUsagePanel && typeof window.CSGUsagePanel.renderMatrix === "function") {
             window.CSGUsagePanel.renderMatrix(hostEl, data);
+            appendUsageLedgerFooter(hostEl, data);
           }
         })
         .catch(() => {});
@@ -534,18 +952,12 @@
     if (!hostEl) return;
     if (cachedUsageData && !force) {
       renderUsageCard(hostEl, cachedUsageData);
+    } else if (!hostEl.querySelector(".agy-usage-matrix")) {
+      renderUsageCard(hostEl, buildLocalUsagePayload());
     }
     fetchLiveUsage(force).then((data) => {
       if (!hostEl.isConnected) return;
-      if (data) {
-        if (window.CSGUsagePanel && typeof window.CSGUsagePanel.renderMatrix === "function") {
-          window.CSGUsagePanel.renderMatrix(hostEl, data);
-        } else {
-          renderUsageCard(hostEl, data);
-        }
-      } else if (!cachedUsageData) {
-        renderUsageCard(hostEl, null);
-      }
+      renderUsageCard(hostEl, data || buildLocalUsagePayload());
     });
   }
 
@@ -553,6 +965,9 @@
     window.addEventListener("csg:usage-render-request", (ev) => {
       const host = ev && ev.detail ? ev.detail.host : null;
       if (host) hydrateUsageHost(host, Boolean(ev.detail && ev.detail.forceRefresh));
+    });
+    window.addEventListener("csg:model-usage", (ev) => {
+      if (ev && ev.detail) recordUsageEvent(ev.detail);
     });
   }
 
@@ -873,7 +1288,7 @@
       const storePrimary = accounts.find((a) => a.role === "primary") || accounts[0] || null;
       if (storePrimary) {
         const cleanName = cleanDisplayName(storePrimary.displayName) || (profile && profile.displayName) || DEFAULT_GUEST_NAME;
-        const avatarSrc = sanitizeAvatarSrc(storePrimary.avatarSrc) || (profile && profile.avatarSrc) || "";
+        const avatarSrc = sanitizeAvatarSrc(storePrimary.avatarSrc) || (profile && profile.avatarSrc) || DEFAULT_AVATAR_SRC;
         const shortTier = cleanDisplayName(storePrimary.shortTier) || DEFAULT_GUEST_TIER;
         return Object.assign({}, storePrimary, {
           displayName: cleanName,
@@ -885,7 +1300,7 @@
       if (puterAccount) {
         return Object.assign({}, puterAccount, {
           displayName: puterAccount.displayName || (profile && profile.displayName) || DEFAULT_GUEST_NAME,
-          avatarSrc: puterAccount.avatarSrc || (profile && profile.avatarSrc) || ""
+          avatarSrc: puterAccount.avatarSrc || (profile && profile.avatarSrc) || DEFAULT_AVATAR_SRC
         });
       }
       return makeGuestAccount(profile);
@@ -903,7 +1318,7 @@
     }
 
     function syncAvatarElement(displayName, avatarSrc) {
-      const safeSrc = sanitizeAvatarSrc(avatarSrc);
+      const safeSrc = sanitizeAvatarSrc(avatarSrc) || DEFAULT_AVATAR_SRC;
       const initial = getMonogramInitial(displayName);
       const avatarHost = trigger.querySelector("#sidebar-account-avatar");
       if (avatarHost && avatarHost.tagName && avatarHost.tagName.toLowerCase() !== "img") {
@@ -918,8 +1333,12 @@
             img.width = 24;
             img.height = 24;
             img.addEventListener("error", () => {
-              avatarHost.textContent = getMonogramInitial(displayName);
-            }, { once: true });
+              if (img.getAttribute("src") !== DEFAULT_AVATAR_SRC) {
+                img.src = DEFAULT_AVATAR_SRC;
+              } else {
+                avatarHost.textContent = getMonogramInitial(displayName);
+              }
+            });
             avatarHost.appendChild(img);
           }
           if (img.getAttribute("src") !== safeSrc) img.src = safeSrc;
@@ -1996,6 +2415,8 @@
   }
   window.csgFetchUsage = fetchLiveUsage;
   window.csgRenderUsageCard = renderUsageCard;
+  window.csgRecordUsageEvent = recordUsageEvent;
+  window.csgBuildLocalUsagePayload = buildLocalUsagePayload;
   if (typeof window.csgOpenQrSync !== "function") {
     const lazyOpenQr = () => openQrSyncSafe("shim");
     lazyOpenQr._csgLazyShim = true;

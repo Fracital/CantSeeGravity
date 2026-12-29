@@ -93,7 +93,7 @@ static const csg_onboarding_step_t k_onboarding_steps[] = {
 
 static const csg_onb_defaults_t k_onb_defaults = {
 	"Darcy Reed",
-	"/assets/images/darcy-avatar.png",
+	"/ui/accounts/avatar.png",
 	"/brand/svg/darkmatter-logo.svg",
 	"tmobile-card",
 	"T-Mobile Velvet",

@@ -122,6 +122,7 @@
       ".agy-usage-modal-actions{display:inline-flex;align-items:center;gap:6px;}" +
       ".agy-usage-modal-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border-radius:6px;border:0;background:transparent;color:var(--muted-foreground);cursor:pointer;}" +
       ".agy-usage-modal-btn:hover{background:color-mix(in srgb,var(--foreground) 10%,transparent);color:var(--foreground);}" +
+      ".agy-usage-modal-btn:focus-visible{outline:2px solid var(--agy-m3-accent,var(--primary,#2F71E3));outline-offset:2px;}" +
       ".agy-usage-title-wrap{display:inline-flex;align-items:center;gap:6px;}";
     document.head.appendChild(style);
   }
@@ -473,8 +474,22 @@
     ensureUsageModalStyles();
     const isDomHost = Boolean(hostElOrData && typeof hostElOrData.appendChild === "function");
     const hostEl = isDomHost ? hostElOrData : document.createElement("div");
-    const data = isDomHost ? maybeData : hostElOrData;
+    let data = isDomHost ? maybeData : hostElOrData;
     hostEl.textContent = "";
+
+    const getLocalUsagePayload = () => {
+      if (typeof window !== "undefined" && typeof window.csgBuildLocalUsagePayload === "function") {
+        try {
+          const local = window.csgBuildLocalUsagePayload();
+          if (local && typeof local === "object") return local;
+        } catch (_e) {}
+      }
+      return null;
+    };
+
+    if (!data || typeof data !== "object") {
+      data = getLocalUsagePayload();
+    }
 
     if (!data || typeof data !== "object") {
       const msg = document.createElement("div");
@@ -484,7 +499,16 @@
       return isDomHost ? hostEl : hostEl.innerHTML;
     }
 
-    const norm = normalizeUsagePayload(data);
+    let norm = normalizeUsagePayload(data);
+    if (norm.agyRows.length === 0 && norm.providerRows.length === 0) {
+      const localData = getLocalUsagePayload();
+      if (localData) {
+        const localNorm = normalizeUsagePayload(localData);
+        if (localNorm.agyRows.length > 0 || localNorm.providerRows.length > 0) {
+          norm = localNorm;
+        }
+      }
+    }
     if (norm.agyRows.length === 0 && norm.providerRows.length === 0) {
       const empty = document.createElement("div");
       empty.className = "agy-menu-usage-loading";
@@ -590,6 +614,16 @@
           cachedUsageData = fallback;
           cachedUsageAt = Date.now();
           return fallback;
+        }
+      } catch (_e) {}
+    }
+    if (typeof window.csgBuildLocalUsagePayload === "function") {
+      try {
+        const local = window.csgBuildLocalUsagePayload();
+        if (local && typeof local === "object") {
+          cachedUsageData = local;
+          cachedUsageAt = Date.now();
+          return local;
         }
       } catch (_e) {}
     }

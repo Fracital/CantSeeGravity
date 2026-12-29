@@ -326,8 +326,182 @@
   }
 
   function buildSvgIcon(doc, kind, size) {
-    const s = size || 22;
+    const s = size || 28;
     const base = iconBaseKind(kind);
+
+    if (base === "ida-pro") {
+      const svg = svgEl(doc, "svg", {
+        xmlns: SVG_NS,
+        width: String(s),
+        height: String(s),
+        viewBox: "0 0 32 32",
+        fill: "none",
+        "aria-hidden": "true",
+      });
+      svg.appendChild(svgEl(doc, "rect", { x: "2", y: "2", width: "28", height: "28", rx: "7", fill: "#1f120b" }));
+      svg.appendChild(svgEl(doc, "polygon", { points: "16,5 25.5,10.5 25.5,21.5 16,27 6.5,21.5 6.5,10.5", fill: "#e8590c" }));
+      svg.appendChild(svgEl(doc, "polygon", { points: "16,5 25.5,10.5 16,16 6.5,10.5", fill: "#ffa94d" }));
+      svg.appendChild(svgEl(doc, "polygon", { points: "16,16 25.5,10.5 25.5,21.5 16,27", fill: "#c2410c" }));
+      svg.appendChild(svgEl(doc, "path", { d: "M16 11.2v9.6M11.6 13.7l4.4 2.5 4.4-2.5", stroke: "#ffffff", "stroke-width": "1.9", "stroke-linecap": "round", "stroke-linejoin": "round" }));
+      return svg;
+    }
+
+    if (base === "roblox-studio") {
+      const svg = svgEl(doc, "svg", {
+        xmlns: SVG_NS,
+        width: String(s),
+        height: String(s),
+        viewBox: "0 0 32 32",
+        fill: "none",
+        "aria-hidden": "true",
+      });
+      svg.appendChild(svgEl(doc, "path", {
+        "fill-rule": "evenodd",
+        "clip-rule": "evenodd",
+        d: "M9.6 3.5L28.5 8.6L22.4 28.5L3.5 23.4L9.6 3.5ZM14.2 13.1L19.1 14.4L17.8 19.3L12.9 18L14.2 13.1Z",
+        fill: "#00a2ff",
+      }));
+      return svg;
+    }
+
+    if (base === "holywisp") {
+      const svg = svgEl(doc, "svg", {
+        xmlns: SVG_NS,
+        width: String(s),
+        height: String(s),
+        viewBox: "0 0 32 32",
+        fill: "none",
+        "aria-hidden": "true",
+      });
+      svg.appendChild(svgEl(doc, "rect", { x: "2", y: "2", width: "28", height: "28", rx: "7", fill: "#180b24" }));
+      svg.appendChild(svgEl(doc, "path", {
+        d: "M16.5 5.5c1.1 3.6 5.2 5.9 5.5 11.1.2 4.1-2.5 7.9-6 8.4-3.7-.4-6.3-3.5-6.1-7.4.1-2.5 1.3-4.6 2.8-6.4-.1 1.6.6 2.6 1.6 3 .2-3.4.9-6.2 2.2-8.7z",
+        fill: "#a855f7",
+      }));
+      svg.appendChild(svgEl(doc, "path", {
+        d: "M16.3 12.2c.9 2.3 3.1 3.8 3 6.9-.1 2.4-1.6 4.4-3.3 4.8-1.9-.3-3.4-2.1-3.3-4.2.1-1.9 1.2-3.2 2.2-4.6.2 1.1.7 1.6 1.4 1.8-.2-1.8-.2-3.2 0-4.7z",
+        fill: "#34d399",
+      }));
+      return svg;
+    }
+
+    if (base === "github") {
+      /* Verbatim Octocat path from web/ui/assets/plugins/github-d01c2b8fc5.svg */
+      const svg = svgEl(doc, "svg", {
+        xmlns: SVG_NS,
+        width: String(s),
+        height: String(s),
+        viewBox: "-2.3 -2.7 36.6 36.6",
+        fill: "none",
+        "aria-hidden": "true",
+      });
+      svg.appendChild(svgEl(doc, "path", {
+        "fill-rule": "evenodd",
+        "clip-rule": "evenodd",
+        fill: "#f5f5f7",
+        d: "M16 0C7.16 0 0 7.16 0 16C0 23.08 4.58 29.06 10.94 31.18C11.74 31.32 12.04 30.84 12.04 30.42C12.04 30.04 12.02 28.78 12.02 27.44C8 28.18 6.96 26.46 6.64 25.56C6.46 25.1 5.68 23.68 5 23.3C4.44 23 3.64 22.26 4.98 22.24C6.24 22.22 7.14 23.4 7.44 23.88C8.88 26.3 11.18 25.62 12.1 25.2C12.24 24.16 12.66 23.46 13.12 23.06C9.56 22.66 5.84 21.28 5.84 15.16C5.84 13.42 6.46 11.98 7.48 10.86C7.32 10.46 6.76 8.82 7.64 6.62C7.64 6.62 8.98 6.2 12.04 8.26C13.32 7.9 14.68 7.72 16.04 7.72C17.4 7.72 18.76 7.9 20.04 8.26C23.1 6.18 24.44 6.62 24.44 6.62C25.32 8.82 24.76 10.46 24.6 10.86C25.62 11.98 26.24 13.4 26.24 15.16C26.24 21.3 22.5 22.66 18.94 23.06C19.52 23.56 20.02 24.52 20.02 26.02C20.02 28.16 20 29.88 20 30.42C20 30.84 20.3 31.34 21.1 31.18C27.42 29.06 32 23.06 32 16C32 7.16 24.84 0 16 0V0Z",
+      }));
+      return svg;
+    }
+
+    if (base === "cloudflare") {
+      const svg = svgEl(doc, "svg", {
+        xmlns: SVG_NS,
+        width: String(s),
+        height: String(s),
+        viewBox: "0 0 32 32",
+        fill: "none",
+        "aria-hidden": "true",
+      });
+      svg.appendChild(svgEl(doc, "path", {
+        fill: "#f38020",
+        d: "M22.2 22.5H6.9c-2.2 0-3.9-1.7-3.9-3.9 0-1.9 1.4-3.5 3.3-3.8.5-3.2 3.2-5.6 6.5-5.6 2.8 0 5.3 1.8 6.2 4.4.6-.3 1.2-.4 1.9-.4 2.5 0 4.5 2 4.6 4.5.1.1-1.3 4.8-3.3 4.8z",
+      }));
+      svg.appendChild(svgEl(doc, "path", {
+        fill: "#faae40",
+        d: "M22.6 13.7c-.4 0-.8.1-1.2.2 1.2 1.1 2 2.7 2 4.5 0 1.6-.6 3-1.6 4.1h4.1c1.7 0 3.1-1.4 3.1-3.1 0-1.6-1.2-2.9-2.7-3.1-.3-1.5-1.9-2.6-3.7-2.6z",
+      }));
+      return svg;
+    }
+
+    if (base === "chrome-devtools") {
+      /* Verbatim 4-color Chrome ring from web/ui/assets/plugins/chrome-devtools-436fb1eb56.svg */
+      const svg = svgEl(doc, "svg", {
+        xmlns: SVG_NS,
+        width: String(s),
+        height: String(s),
+        viewBox: "0 0 192 192",
+        fill: "none",
+        "aria-hidden": "true",
+      });
+      svg.appendChild(svgEl(doc, "path", {
+        fill: "#ea4335",
+        d: "M19.79,51.98l12.13,37.01l25.98,29L96,52l76.21-0.01C156.99,25.69,128.56,8,96,8 C63.44,8,35.01,25.69,19.79,51.98z",
+      }));
+      svg.appendChild(svgEl(doc, "path", {
+        fill: "#34a853",
+        d: "M95.99,184l25.98-29.01l12.12-37l-76.2,0 l-38.11-66c-15.16,26.33-16.27,59.8,0.01,88C36.08,168.19,65.62,183.97,95.99,184z",
+      }));
+      svg.appendChild(svgEl(doc, "path", {
+        fill: "#fbbc04",
+        d: "M172.21,52L96,52l38.1,66L96,184 c30.38-0.03,59.92-15.81,76.2-44.01C188.48,111.79,187.37,78.32,172.21,52z",
+      }));
+      svg.appendChild(svgEl(doc, "ellipse", { cx: "96", cy: "95.99", fill: "#ffffff", rx: "43.99", ry: "44" }));
+      svg.appendChild(svgEl(doc, "ellipse", { cx: "96", cy: "95.99", fill: "#1a73e8", rx: "35.74", ry: "35.75" }));
+      return svg;
+    }
+
+    if (base === "postgres") {
+      const svg = svgEl(doc, "svg", {
+        xmlns: SVG_NS,
+        width: String(s),
+        height: String(s),
+        viewBox: "0 0 32 32",
+        fill: "none",
+        "aria-hidden": "true",
+      });
+      svg.appendChild(svgEl(doc, "path", {
+        fill: "#336791",
+        d: "M16.1 4.5c-4.9 0-8.6 3.1-9.4 7.3-.5 2.7.2 6.6 2 8.7.9 1.1 2.2 1.6 3.4 1.3 1.1-.3 1.6-1.1 1.7-2.2l.4 5.2c.1 1.6 1.3 2.7 2.8 2.7 1.3 0 2.4-.9 2.6-2.3l.4-2.8c1.5-.3 3.1-1.3 4.1-2.8 1.5-2.2 2-5.4 1.4-8.1-.9-4.1-4.5-7-9.4-7z",
+      }));
+      svg.appendChild(svgEl(doc, "path", {
+        stroke: "#ffffff",
+        "stroke-width": "1.35",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        d: "M12.2 11.4c-.9.3-1.6 1.1-1.7 2.3-.1 1.4.4 3.4 1.5 4.2M19.8 11.4c1 .4 1.7 1.3 1.7 2.7 0 2-1.1 3.7-2.8 4.4M14.4 14.5v7.6M17.2 14.5v6.2",
+      }));
+      svg.appendChild(svgEl(doc, "circle", { cx: "13.3", cy: "11.5", r: "0.9", fill: "#ffffff" }));
+      svg.appendChild(svgEl(doc, "circle", { cx: "18.6", cy: "11.5", r: "0.9", fill: "#ffffff" }));
+      svg.appendChild(svgEl(doc, "path", {
+        stroke: "#ffffff",
+        "stroke-width": "1.3",
+        "stroke-linecap": "round",
+        d: "M14.6 18.7c-.6.8-1.4 1.1-2.2.9M17.2 18.7c.7.9 1.6 1.2 2.4.8",
+      }));
+      return svg;
+    }
+
+    if (base === "filesystem") {
+      const svg = svgEl(doc, "svg", {
+        xmlns: SVG_NS,
+        width: String(s),
+        height: String(s),
+        viewBox: "0 0 32 32",
+        fill: "none",
+        "aria-hidden": "true",
+      });
+      svg.appendChild(svgEl(doc, "path", {
+        fill: "#60a5fa",
+        d: "M4 9.5A2.5 2.5 0 0 1 6.5 7h5.3l2.2 2.5h11.5A2.5 2.5 0 0 1 28 12v11.5a2.5 2.5 0 0 1-2.5 2.5h-19A2.5 2.5 0 0 1 4 23.5v-14z",
+      }));
+      svg.appendChild(svgEl(doc, "path", {
+        fill: "#93c5fd",
+        d: "M4 13h24v10.5a2.5 2.5 0 0 1-2.5 2.5h-19A2.5 2.5 0 0 1 4 23.5V13z",
+      }));
+      return svg;
+    }
+
     const svg = svgEl(doc, "svg", {
       xmlns: SVG_NS,
       width: String(s),
@@ -340,36 +514,7 @@
       "aria-hidden": "true",
     });
 
-    if (base === "ida-pro") {
-      svg.setAttribute("stroke", "#f97316");
-      svg.appendChild(svgEl(doc, "polygon", { points: "12 2 21 7 21 17 12 22 3 17 3 7 12 2" }));
-      svg.appendChild(svgEl(doc, "path", { d: "M8 10h8M8 14h5" }));
-    } else if (base === "roblox-studio") {
-      svg.setAttribute("stroke", "#ff2d92");
-      svg.setAttribute("stroke-width", "2");
-      svg.appendChild(svgEl(doc, "path", { d: "M6.2 3.8l14 3.6-3.6 14-14-3.6z" }));
-      svg.appendChild(svgEl(doc, "path", { d: "M10.8 10.6l2.6.7-.7 2.6-2.6-.7z", fill: "#ff2d92" }));
-    } else if (base === "holywisp") {
-      svg.setAttribute("stroke", "#34d399");
-      svg.appendChild(svgEl(doc, "path", { d: "M12 2l8 10-8 10-8-10 8-10z" }));
-      svg.appendChild(svgEl(doc, "path", { d: "M12 8c1.8 2 2 3.6 0 6-2-2.4-1.8-4 0-6z", fill: "#34d399" }));
-    } else if (base === "github") {
-      svg.setAttribute("stroke", "#e5e7eb");
-      svg.appendChild(svgEl(doc, "circle", { cx: "12", cy: "12", r: "9" }));
-      svg.appendChild(svgEl(doc, "path", { d: "M9 17c-3 1-3-2-4-2m8 4v-3a2.5 2.5 0 0 0-.7-1.9c2.4-.3 4.9-1.2 4.9-5.2" }));
-    } else if (base === "cloudflare") {
-      svg.setAttribute("stroke", "#fb923c");
-      svg.appendChild(svgEl(doc, "path", { d: "M6.5 18h11a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6-1.4A3.8 3.8 0 0 0 6.5 18z" }));
-    } else if (base === "chrome-devtools") {
-      svg.setAttribute("stroke", "#4ade80");
-      svg.appendChild(svgEl(doc, "circle", { cx: "12", cy: "12", r: "9" }));
-      svg.appendChild(svgEl(doc, "circle", { cx: "12", cy: "12", r: "3.5" }));
-      svg.appendChild(svgEl(doc, "path", { d: "M12 8.5h8.4M8.9 13.7L4.7 6.5M15 13.7l-4.2 7.2" }));
-    } else if (base === "postgres") {
-      svg.setAttribute("stroke", "#60a5fa");
-      svg.appendChild(svgEl(doc, "ellipse", { cx: "12", cy: "6", rx: "7", ry: "3" }));
-      svg.appendChild(svgEl(doc, "path", { d: "M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" }));
-    } else if (base === "search") {
+    if (base === "search") {
       svg.setAttribute("stroke", "currentColor");
       svg.appendChild(svgEl(doc, "circle", { cx: "11", cy: "11", r: "7" }));
       svg.appendChild(svgEl(doc, "path", { d: "M20 20l-4-4" }));
@@ -377,8 +522,13 @@
       svg.setAttribute("stroke", "currentColor");
       svg.appendChild(svgEl(doc, "path", { d: "M18 6L6 18M6 6l12 12" }));
     } else {
+      /* Custom / generic MCP plug-node mark */
       svg.setAttribute("stroke", "#d6006c");
-      svg.appendChild(svgEl(doc, "path", { d: "M12 3v5M12 16v5M5 12h14M7 7l10 10M17 7L7 17" }));
+      svg.appendChild(svgEl(doc, "circle", { cx: "12", cy: "12", r: "3.2" }));
+      svg.appendChild(svgEl(doc, "circle", { cx: "5.5", cy: "6.5", r: "1.8" }));
+      svg.appendChild(svgEl(doc, "circle", { cx: "18.5", cy: "6.5", r: "1.8" }));
+      svg.appendChild(svgEl(doc, "circle", { cx: "12", cy: "19.5", r: "1.8" }));
+      svg.appendChild(svgEl(doc, "path", { d: "M7 7.8l2.6 2.2M17 7.8l-2.6 2.2M12 15.2v2.5" }));
     }
     return svg;
   }
@@ -1046,48 +1196,25 @@
         }
       });
 
-      const top = el(doc, "div", { className: "csg-mh-card-top" });
-      const ident = el(doc, "div", { className: "csg-mh-card-identity" });
-      const iconBox = el(doc, "div", {
-        className: c.flagship ? "csg-mh-icon-box" : "csg-mh-icon-box csg-mh-icon-box-sm",
-      });
-      iconBox.appendChild(buildSvgIcon(doc, c.id, c.flagship ? 22 : 20));
+      const iconBox = el(doc, "div", { className: "csg-mh-icon-box" });
+      iconBox.appendChild(buildSvgIcon(doc, c.id, 30));
 
-      const titles = el(doc, "div", { className: "csg-mh-card-titles" });
-      titles.appendChild(el(doc, "h3", { className: "csg-mh-card-name" }, c.name));
-      titles.appendChild(el(doc, "span", { className: "csg-mh-card-cat" }, c.categoryLabel));
-      ident.appendChild(iconBox);
-      ident.appendChild(titles);
-
-      const statusPill = el(doc, "span", { className: "csg-mh-status-pill", "data-status": status });
-      const dotClass = status === "connected"
-        ? "csg-mh-dot csg-mh-dot-connected"
-        : status === "connecting" || status === "probing"
-          ? "csg-mh-dot csg-mh-dot-connecting"
-          : status === "error"
-            ? "csg-mh-dot csg-mh-dot-error"
-            : "csg-mh-dot";
-      statusPill.appendChild(el(doc, "span", { className: dotClass }));
-      statusPill.appendChild(el(doc, "span", null, statusLabel(status)));
-
-      top.appendChild(ident);
-      top.appendChild(statusPill);
-      card.appendChild(top);
-      card.appendChild(el(doc, "p", { className: "csg-mh-card-desc" }, c.description));
-
-      const foot = el(doc, "div", { className: "csg-mh-card-foot" });
-      const badges = el(doc, "div", { className: "csg-mh-badges" });
-      for (let i = 0; i < c.osBadges.length; i++) {
-        badges.appendChild(el(doc, "span", { className: "csg-mh-os-badge" }, c.osBadges[i]));
+      const body = el(doc, "div", { className: "csg-mh-card-body" });
+      const titleRow = el(doc, "div", { className: "csg-mh-card-title-row" });
+      titleRow.appendChild(el(doc, "h3", { className: "csg-mh-card-name" }, c.name));
+      if (isConn || status === "connecting" || status === "probing" || status === "error" || status === "needs-daemon" || status === "auth-required") {
+        titleRow.appendChild(el(doc, "span", { className: "csg-mh-status-pill", "data-status": status }, statusLabel(status)));
       }
-      badges.appendChild(el(doc, "span", { className: "csg-mh-meta-badge" }, c.transport));
-      badges.appendChild(
-        el(doc, "span", { className: "csg-mh-meta-badge csg-mh-meta-badge-accent" }, c.tools.length + " tools")
-      );
+      if (c.isCustom) {
+        titleRow.appendChild(el(doc, "span", { className: "csg-mh-meta-badge" }, "Custom"));
+      }
       if (typeof lat === "number") {
-        badges.appendChild(el(doc, "span", { className: "csg-mh-meta-badge" }, Math.round(lat) + " ms"));
+        titleRow.appendChild(el(doc, "span", { className: "csg-mh-meta-badge" }, Math.round(lat) + " ms"));
       }
+      body.appendChild(titleRow);
+      body.appendChild(el(doc, "p", { className: "csg-mh-card-desc", title: c.description }, c.description));
 
+      const actionWrap = el(doc, "div", { className: "csg-mh-card-action" });
       const cta = el(doc, "button", {
         type: "button",
         className: isConn ? "csg-mh-btn csg-mh-btn-sm" : "csg-mh-btn csg-mh-btn-primary csg-mh-btn-sm",
@@ -1098,10 +1225,11 @@
         if (isConn) openDrawer(c.id, "overview");
         else connectServer(c.id);
       });
+      actionWrap.appendChild(cta);
 
-      foot.appendChild(badges);
-      foot.appendChild(cta);
-      card.appendChild(foot);
+      card.appendChild(iconBox);
+      card.appendChild(body);
+      card.appendChild(actionWrap);
       return card;
     }
 
@@ -1374,7 +1502,7 @@
           : [];
         const logs = engineLogs.length ? engineLogs : (state.logs[c.id] || []);
         const bar = el(doc, "div", { className: "csg-mh-action-row" });
-        bar.appendChild(el(doc, "span", { className: "csg-mh-hint" }, logs.length + " / " + LOG_RING_MAX + " redacted frames"));
+        bar.appendChild(el(doc, "span", { className: "csg-mh-hint" }, logs.length + (logs.length === 1 ? " redacted frame" : " redacted frames")));
         const bClear = el(doc, "button", { type: "button", className: "csg-mh-btn csg-mh-btn-ghost csg-mh-btn-sm" }, "Clear");
         bClear.addEventListener("click", function () {
           state.logs[c.id] = [];
@@ -1763,84 +1891,22 @@
         "data-testid": "mcp-hub-root",
         "data-surface-id": String(MCP_HUB_SURFACE_ID),
       });
-      const cont = el(doc, "div", { className: "csg-mh-container" });
 
-      /* Header */
+      /* Sticky Header (aligned with Plugins Marketplace) */
+      const stickyHead = el(doc, "div", { className: "csg-mh-sticky-head" });
       const hdr = el(doc, "header", { className: "csg-mh-header" });
       const trow = el(doc, "div", { className: "csg-mh-title-row" });
-      const hgroup = el(doc, "div", { className: "csg-mh-heading-group" });
-      hgroup.appendChild(el(doc, "span", { className: "csg-mh-eyebrow" }, "Darkmatter Connectors"));
-      hgroup.appendChild(el(doc, "h1", { className: "csg-mh-title" }, "MCP Hub"));
-      hgroup.appendChild(el(doc, "p", { className: "csg-mh-subtitle" }, "Connect local tools, remote APIs, and edge sandboxes to Darkmatter."));
+      trow.appendChild(el(doc, "h1", { className: "csg-mh-title" }, "MCP Hub"));
 
       const hact = el(doc, "div", { className: "csg-mh-header-actions" });
       const bImp = el(doc, "button", { type: "button", className: "csg-mh-btn", "data-testid": "mcp-hub-import-btn" }, "Import Config");
       bImp.addEventListener("click", function () { openModal("import"); });
-      const bAdd = el(doc, "button", { type: "button", className: "csg-mh-btn csg-mh-btn-primary", "data-testid": "mcp-hub-add-btn" }, "+ Add Custom Server");
+      const bAdd = el(doc, "button", { type: "button", className: "csg-mh-btn csg-mh-btn-primary", "data-testid": "mcp-hub-add-btn" }, "+ Add Custom");
       bAdd.addEventListener("click", function () { openModal("http"); });
       hact.appendChild(bImp);
       hact.appendChild(bAdd);
-      trow.appendChild(hgroup);
       trow.appendChild(hact);
       hdr.appendChild(trow);
-      cont.appendChild(hdr);
-
-      /* Live Status Bar */
-      let connectedCount = 0;
-      let totalTools = 0;
-      const lats = [];
-      for (let i = 0; i < state.connectors.length; i++) {
-        const c = state.connectors[i];
-        totalTools += c.tools.length;
-        if (getStatus(c.id) === "connected") {
-          connectedCount++;
-          const l = getLatency(c.id);
-          if (typeof l === "number") lats.push(l);
-        }
-      }
-      const avgLat = lats.length
-        ? Math.round(lats.reduce(function (a, b) { return a + b; }, 0) / lats.length) + " ms"
-        : "--";
-
-      const bar = el(doc, "div", { className: "csg-mh-status-bar", "data-testid": "mcp-hub-status-bar" });
-      const metrics = el(doc, "div", { className: "csg-mh-metrics" });
-      const mConn = el(doc, "span", { className: "csg-mh-metric" });
-      mConn.appendChild(el(doc, "span", { className: connectedCount > 0 ? "csg-mh-dot csg-mh-dot-connected" : "csg-mh-dot" }));
-      mConn.appendChild(el(doc, "span", { className: "csg-mh-metric-val", "data-testid": "mcp-metric-connected" }, connectedCount + " / " + state.connectors.length));
-      mConn.appendChild(el(doc, "span", null, "Connected"));
-      metrics.appendChild(mConn);
-
-      const mTools = el(doc, "span", { className: "csg-mh-metric" });
-      mTools.appendChild(el(doc, "span", { className: "csg-mh-metric-val", "data-testid": "mcp-metric-tools" }, String(totalTools)));
-      mTools.appendChild(el(doc, "span", null, "Tools"));
-      metrics.appendChild(mTools);
-
-      const mLat = el(doc, "span", { className: "csg-mh-metric" });
-      mLat.appendChild(el(doc, "span", { className: "csg-mh-metric-val", "data-testid": "mcp-metric-latency" }, avgLat));
-      mLat.appendChild(el(doc, "span", null, "Latency"));
-      metrics.appendChild(mLat);
-
-      const sact = el(doc, "div", { className: "csg-mh-status-actions" });
-      sact.appendChild(
-        el(
-          doc,
-          "span",
-          { className: "csg-mh-daemon-chip", "data-online": state.daemonOnline ? "true" : "false" },
-          state.daemonOnline ? "Daemon linked" : "Daemon offline"
-        )
-      );
-      const bRef = el(doc, "button", {
-        type: "button",
-        className: "csg-mh-btn csg-mh-btn-sm",
-        disabled: state.refreshing,
-        "data-testid": "mcp-hub-refresh-all",
-      }, state.refreshing ? "Refreshing..." : "Refresh All");
-      bRef.addEventListener("click", refreshAll);
-      sact.appendChild(bRef);
-
-      bar.appendChild(metrics);
-      bar.appendChild(sact);
-      cont.appendChild(bar);
 
       /* Search + Filter Pills */
       const ctrl = el(doc, "div", { className: "csg-mh-controls" });
@@ -1850,7 +1916,7 @@
       const sInput = el(doc, "input", {
         type: "search",
         className: "csg-mh-search-input",
-        placeholder: "Search connectors, tools, or transports...",
+        placeholder: "Search connectors...",
         value: state.query,
         "data-testid": "mcp-hub-search-input",
         "aria-label": "Search MCP connectors",
@@ -1880,7 +1946,66 @@
         pills.appendChild(pb);
       }
       ctrl.appendChild(pills);
-      cont.appendChild(ctrl);
+      hdr.appendChild(ctrl);
+      stickyHead.appendChild(hdr);
+      root.appendChild(stickyHead);
+
+      const cont = el(doc, "div", { className: "csg-mh-container" });
+
+      /* Live Status Strip */
+      let connectedCount = 0;
+      let totalTools = 0;
+      const lats = [];
+      for (let i = 0; i < state.connectors.length; i++) {
+        const c = state.connectors[i];
+        totalTools += c.tools.length;
+        if (getStatus(c.id) === "connected") {
+          connectedCount++;
+          const l = getLatency(c.id);
+          if (typeof l === "number") lats.push(l);
+        }
+      }
+      const avgLat = lats.length
+        ? Math.round(lats.reduce(function (a, b) { return a + b; }, 0) / lats.length) + " ms"
+        : "--";
+
+      const bar = el(doc, "div", { className: "csg-mh-status-bar", "data-testid": "mcp-hub-status-bar" });
+      const metrics = el(doc, "div", { className: "csg-mh-metrics" });
+      const mConn = el(doc, "span", { className: "csg-mh-metric" });
+      mConn.appendChild(el(doc, "span", { className: "csg-mh-metric-val", "data-testid": "mcp-metric-connected" }, connectedCount + " connected"));
+      metrics.appendChild(mConn);
+
+      const mTools = el(doc, "span", { className: "csg-mh-metric" });
+      mTools.appendChild(el(doc, "span", { className: "csg-mh-metric-val", "data-testid": "mcp-metric-tools" }, String(totalTools)));
+      mTools.appendChild(el(doc, "span", null, "tools"));
+      metrics.appendChild(mTools);
+
+      const mLat = el(doc, "span", { className: "csg-mh-metric" });
+      mLat.appendChild(el(doc, "span", { className: "csg-mh-metric-val", "data-testid": "mcp-metric-latency" }, avgLat));
+      mLat.appendChild(el(doc, "span", null, "latency"));
+      metrics.appendChild(mLat);
+
+      const sact = el(doc, "div", { className: "csg-mh-status-actions" });
+      sact.appendChild(
+        el(
+          doc,
+          "span",
+          { className: "csg-mh-daemon-chip", "data-online": state.daemonOnline ? "true" : "false" },
+          state.daemonOnline ? "Daemon linked" : "Daemon offline"
+        )
+      );
+      const bRef = el(doc, "button", {
+        type: "button",
+        className: "csg-mh-btn csg-mh-btn-sm",
+        disabled: state.refreshing,
+        "data-testid": "mcp-hub-refresh-all",
+      }, state.refreshing ? "Refreshing..." : "Refresh All");
+      bRef.addEventListener("click", refreshAll);
+      sact.appendChild(bRef);
+
+      bar.appendChild(metrics);
+      bar.appendChild(sact);
+      cont.appendChild(bar);
 
       /* Flagship Grid */
       const matched = state.connectors.filter(matchesFilter);

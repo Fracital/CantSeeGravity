@@ -655,7 +655,7 @@ function buildInlineSyncQrSvg(words) {
   }
   return "";
 }
-const FALLBACK_AVATAR_URL = "/assets/images/darcy-avatar.8e9769ba.png";
+const FALLBACK_AVATAR_URL = "/ui/accounts/avatar.png";
 const VALID_AVATAR_DATA_URL_RE = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const MAX_GIF_BYTES = Math.floor(1.5 * 1024 * 1024);
@@ -1097,11 +1097,15 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
   function applyLiveUsagePayload(data) {
     if (!applyUsagePayloadToTarget(state.usage, data, formatResetCountdown)) return;
-    if (data && (data.conversations_total !== undefined || data.steps_total !== undefined || data.reset_in_seconds !== undefined)) {
+    if (data && (data.conversations_total !== undefined || data.steps_total !== undefined || data.reset_in_seconds !== undefined || data.requests_total !== undefined || data.tokens_in !== undefined || data.tokens_out !== undefined)) {
       state.usageLiveStats = {
         conversationsTotal: Number(data.conversations_total) || 0,
         conversationsRunning: Number(data.conversations_running) || 0,
         stepsTotal: Number(data.steps_total) || 0,
+        requestsTotal: Number(data.requests_total != null ? data.requests_total : data.requests_5h) || 0,
+        tokensIn: Number(data.tokens_in) || 0,
+        tokensOut: Number(data.tokens_out) || 0,
+        source: String(data.source || "live"),
         resetIn: formatResetCountdown(data.reset_in_seconds),
         resetAtEpoch: Number(data.reset_at_epoch) || 0,
       };
@@ -1123,11 +1127,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
     state.usageLoaded = true;
     state.usageLoading = true;
     if (state.open && state.activeTab === "usage") render();
+    let gotLive = false;
     try {
       const resp = await fetch(resolveUsageApiUrl(), { credentials: "include", cache: "no-store" }).catch(() => null);
       if (resp && resp.ok) {
         const data = await resp.json();
-        if (data && typeof data === "object") {
+        if (data && typeof data === "object" && data.ok !== false) {
+          gotLive = true;
           if (typeof window !== "undefined") {
             window.__CSG_USAGE_CACHE__ = { data, at: Date.now() };
           }
@@ -1135,6 +1141,17 @@ export function mountSettingsModal(rootEl, opts = {}) {
         }
       }
     } catch {}
+    if (!gotLive && typeof window !== "undefined") {
+      try {
+        const localData = typeof window.csgBuildLocalUsagePayload === "function"
+          ? window.csgBuildLocalUsagePayload()
+          : (typeof window.csgFetchUsage === "function" ? await window.csgFetchUsage(force) : null);
+        if (localData && typeof localData === "object") {
+          window.__CSG_USAGE_CACHE__ = { data: localData, at: Date.now() };
+          applyLiveUsagePayload(localData);
+        }
+      } catch {}
+    }
     state.usageLoading = false;
     if (state.open) render();
   }
@@ -2110,7 +2127,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
         </div>`;
 
     const liveActivityLine = stats
-      ? `Active conversations: ${Number(stats.conversationsRunning) || 0} running / ${Number(stats.conversationsTotal) || 0} total &middot; ${(Number(stats.stepsTotal) || 0).toLocaleString()} steps &middot; Next reset in ${escHtml(stats.resetIn)}`
+      ? (stats.source === "local-ledger"
+        ? `Local ledger &middot; ${(Number(stats.requestsTotal) || 0).toLocaleString()} requests &middot; ${((Number(stats.tokensIn) || 0) + (Number(stats.tokensOut) || 0)).toLocaleString()} tokens &middot; Next reset in ${escHtml(stats.resetIn)}`
+        : `Active conversations: ${Number(stats.conversationsRunning) || 0} running / ${Number(stats.conversationsTotal) || 0} total &middot; ${(Number(stats.stepsTotal) || 0).toLocaleString()} steps &middot; Next reset in ${escHtml(stats.resetIn)}`)
       : "Manage your plan, model quota, and credits.";
 
     return `
@@ -2398,13 +2417,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
         return `
           <span style="display:inline-flex;align-items:center;gap:3px;">
             <button type="button" class="csg-shortcut-pill${isRec ? " is-recording" : ""}" data-sc-rebind="${escHtml(ctrl.id)}" data-sc-idx="${idx}" title="Click to rebind shortcut">${inner}</button>
-            <button type="button" class="csg-shortcut-icon-btn" data-sc-remove="${escHtml(ctrl.id)}" data-sc-idx="${idx}" aria-label="Remove shortcut" title="Remove shortcut">&times;</button>
+            <button type="button" class="csg-shortcut-icon-btn" data-sc-remove="${escHtml(ctrl.id)}" data-sc-idx="${idx}" aria-label="Remove shortcut" title="Remove shortcut">${svgIcon("close", 13)}</button>
           </span>`;
       }).join("");
       const isAdding = state.recordingShortcutId === ctrl.id && state.recordingShortcutIdx === bindings.length;
       const addPill = isAdding
         ? `<button type="button" class="csg-shortcut-pill is-recording" data-sc-rebind="${escHtml(ctrl.id)}" data-sc-idx="${bindings.length}"><span style="color:var(--primary);font-weight:500;">Press keys...</span></button>`
-        : `<button type="button" class="csg-shortcut-icon-btn" data-sc-add="${escHtml(ctrl.id)}" aria-label="Add shortcut for ${escHtml(ctrl.label)}" title="Add shortcut">+</button>`;
+        : `<button type="button" class="csg-shortcut-icon-btn" data-sc-add="${escHtml(ctrl.id)}" aria-label="Add shortcut for ${escHtml(ctrl.label)}" title="Add shortcut">${svgIcon("plus", 13)}</button>`;
       const resetBtn = hasOverride
         ? `<button type="button" class="csg-shortcut-icon-btn" data-sc-reset="${escHtml(ctrl.id)}" aria-label="Reset shortcut" title="Reset to default" style="width:auto;padding:0 6px;font-size:11px;">Reset</button>`
         : "";
@@ -2685,7 +2704,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${escHtml(pane.title)}</div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:8px;">
-          <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-open-subpane="models">&larr; Models</button>
+          <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="display:inline-flex;align-items:center;gap:4px;" data-open-subpane="models">${svgIcon("arrow_left", 14)} Models</button>
           <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;">${escHtml(pane.title)}</h2>
         </div>
         <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="background:var(--primary);color:var(--primary-foreground);" data-ci-save="1">Save Instructions</button>
@@ -3116,7 +3135,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${escHtml(pane.title)}</div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px;">
         <div style="display:flex;align-items:center;gap:8px;">
-          <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-open-subpane="models">&larr; Models</button>
+          <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="display:inline-flex;align-items:center;gap:4px;" data-open-subpane="models">${svgIcon("arrow_left", 14)} Models</button>
           <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;">${escHtml(pane.title)}</h2>
         </div>
         <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prov-refresh="1">${state.providersLoading ? "Refreshing..." : "Refresh"}</button>
@@ -3329,7 +3348,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       ? state.modelsSysPromptLines.map((line, i) => `
           <div class="csg-settings-row" style="gap:8px;">
             <span class="text-xs text-foreground" style="flex:1;font-family:'Google Sans Code',ui-monospace,monospace;">${escHtml(line)}</span>
-            <button type="button" class="csg-shortcut-icon-btn" data-models-sp-remove="${i}" aria-label="Remove line">&times;</button>
+            <button type="button" class="csg-shortcut-icon-btn" data-models-sp-remove="${i}" aria-label="Remove line" title="Remove line">${svgIcon("close", 13)}</button>
           </div>`).join("")
       : `<div class="csg-settings-row"><span class="text-xs text-muted-foreground">No custom system prompt lines configured.</span></div>`;
 
@@ -3409,7 +3428,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
             ${promptLinesHtml}
             <div class="csg-settings-row" style="gap:8px;">
               <input type="text" class="csg-settings-input" placeholder="Add a system prompt line..." value="${escHtml(state.modelsNewPromptLine)}" data-models-sp-input="1" />
-              <button type="button" class="csg-select-pill" data-models-sp-action="add">+ Add Line</button>
+              <button type="button" class="csg-select-pill" style="display:inline-flex;align-items:center;gap:4px;" data-models-sp-action="add">${svgIcon("plus", 13)} Add Line</button>
             </div>
           </div>
         </div>
@@ -3686,7 +3705,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const rootsHtml = state.cosRoots.map((r, i) => `
       <div class="csg-settings-row">
         <span class="text-xs text-foreground" style="font-family:'Google Sans Code',ui-monospace,monospace;">${escHtml(r)}</span>
-        <button type="button" class="csg-shortcut-icon-btn" data-cos-remove-root="${i}" aria-label="Remove root">&times;</button>
+        <button type="button" class="csg-shortcut-icon-btn" data-cos-remove-root="${i}" aria-label="Remove root" title="Remove root">${svgIcon("close", 13)}</button>
       </div>`).join("");
     const pluginsHtml = state.cosPlugins.map((p) => `
       <div class="csg-settings-row">
@@ -3868,7 +3887,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
           <span class="csg-settings-status-pill" data-status="${r.action === "Allow" ? "connected" : "not_configured"}">${escHtml(r.action)}</span>
           <span class="text-xs text-foreground truncate" style="font-family:'Google Sans Code',ui-monospace,monospace;">${escHtml(r.pattern)}</span>
         </div>
-        <button type="button" class="csg-shortcut-icon-btn" data-net-rule-del="${escHtml(r.id)}" aria-label="Delete rule">&times;</button>
+        <button type="button" class="csg-shortcut-icon-btn" data-net-rule-del="${escHtml(r.id)}" aria-label="Delete rule" title="Delete rule">${svgIcon("close", 13)}</button>
       </div>`).join("");
     return `
       <button type="button" class="csg-subview-back" data-perm-back="1">${svgIcon("arrow_left", 14)} Back to Permissions</button>
@@ -3898,7 +3917,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
           <span class="csg-settings-status-pill" data-status="${r.action === "Allow" ? "connected" : "not_configured"}">${escHtml(r.action)}</span>
           <span class="text-xs text-foreground truncate" style="font-family:'Google Sans Code',ui-monospace,monospace;">${escHtml(r.pattern)}</span>
         </div>
-        <button type="button" class="csg-shortcut-icon-btn" data-browser-rule-del="${escHtml(r.id)}" aria-label="Delete rule">&times;</button>
+        <button type="button" class="csg-shortcut-icon-btn" data-browser-rule-del="${escHtml(r.id)}" aria-label="Delete rule" title="Delete rule">${svgIcon("close", 13)}</button>
       </div>`).join("");
     return `
       <button type="button" class="csg-subview-back" data-browser-back="1">${svgIcon("arrow_left", 14)} Back to Browser</button>
