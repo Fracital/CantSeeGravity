@@ -772,14 +772,17 @@ export function formatExecutionTargetLabel(selection = {}) {
   if (mode === TARGET_MODES.FIREJAIL_HOST) {
     return {
       authority: jail ? `firejail-host+${jail}` : "firejail-host",
-      label: jail ? `Firejail (Host): ${jail}` : "Firejail (Host)",
+      label: jail ? `JAIL: ${jail}` : "JAIL: none",
     };
   }
   if (mode === TARGET_MODES.FIREJAIL_REMOTE) {
     const target = jail && remoteHost ? `${jail}@${remoteHost}` : jail || remoteHost;
+    const label = jail
+      ? (remoteHost ? `JAIL: ${jail} (${remoteHost})` : `JAIL: ${jail}`)
+      : (remoteHost ? `SSH: ${remoteHost}` : "JAIL: none");
     return {
       authority: target ? `firejail-remote+${target}` : "firejail-remote",
-      label: target ? `Firejail (Remote): ${target}` : "Firejail (Remote)",
+      label,
     };
   }
   return {

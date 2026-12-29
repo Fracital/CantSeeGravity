@@ -1215,6 +1215,7 @@ int main(void) {
 	                      "{\"mode\":\"host\"}", resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "\"mode\":\"host\"") != NULL);
 	assert(strstr(resp, "\"authority\":\"local\"") != NULL);
+	assert(strstr(resp, "\"label\":\"This Computer\"") != NULL);
 
 	assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
 	                      "{\"mode\":\"remote\",\"remoteHost\":\"dev.example.com\",\"remoteUser\":\"dev\",\"remotePort\":2222}",
@@ -1228,12 +1229,14 @@ int main(void) {
 	                      resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "\"mode\":\"firejail-host\"") != NULL);
 	assert(strstr(resp, "\"authority\":\"firejail+testbox\"") != NULL);
+	assert(strstr(resp, "\"label\":\"JAIL: testbox\"") != NULL);
 
 	assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
 	                      "{\"mode\":\"firejail-remote\",\"jail\":\"rbox\",\"remoteHost\":\"box.example.com\",\"remoteUser\":\"dev\",\"remotePort\":22}",
 	                      resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "\"mode\":\"firejail-remote\"") != NULL);
 	assert(strstr(resp, "\"authority\":\"firejail-remote+box.example.com/rbox\"") != NULL);
+	assert(strstr(resp, "\"label\":\"JAIL: rbox (box.example.com)\"") != NULL);
 
 	/* Verify GET /api/firejail/jails reflects active selection */
 	assert(http_get_local(port, "/api/firejail/jails", resp, sizeof(resp)) == 200);

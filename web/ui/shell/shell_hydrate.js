@@ -7711,12 +7711,108 @@ function setupShellDropdownsAndProjects() {
     skills: [],
   };
 
+  const JAIL_SHIELD_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+    '<path d="M480-80q-139-35-229.5-159.5T160-516v-244l320-120 320 120v244q0 152-90.5 276.5T480-80Zm0-84q104-33 172-132t68-220v-189l-240-90-240 90v189q0 121 68 220t172 132Z"/>' +
+    "</svg>";
+
   const firejailState = {
     mode: "remote",
     jail: "",
     jails: [],
     fetched: false,
   };
+
+  const getActiveHostId = () => {
+    const mode = String(firejailState.mode || "remote");
+    if (mode === "host" || mode === "firejail-host") return "local";
+    const h = String(remoteState.selectedHost || "").trim();
+    return h && h !== "local" ? h : "devbox";
+  };
+
+  const getActiveJailName = () => {
+    const mode = String(firejailState.mode || "remote");
+    if (mode !== "firejail-host" && mode !== "firejail-remote") return "";
+    return String(firejailState.jail || "").trim();
+  };
+
+  const formatCombinedTargetLabel = (mode, host, jail) => {
+    if (mode === "firejail-host") return jail ? `JAIL: ${jail}` : "JAIL: none";
+    if (mode === "firejail-remote") {
+      if (jail) return host && host !== "local" ? `JAIL: ${jail} (${host})` : `JAIL: ${jail}`;
+      return host && host !== "local" ? `SSH: ${host}` : "JAIL: none";
+    }
+    if (mode === "host" || host === "local") return "This Computer";
+    return `SSH: ${host}`;
+  };
+
+  const hydratePersistedTargetState = () => {
+    try {
+      const rawProfiles = window.localStorage.getItem("csg.firejail.profiles.v1");
+      if (rawProfiles) {
+        const parsed = JSON.parse(rawProfiles);
+        if (Array.isArray(parsed) && parsed.length) {
+          firejailState.jails = parsed.filter((j) => j && typeof j.name === "string" && j.name.trim());
+        }
+      }
+    } catch (_) {}
+    let restored = false;
+    try {
+      const rawExec = window.localStorage.getItem("csg_execution_target");
+      if (rawExec) {
+        const parsed = JSON.parse(rawExec);
+        if (parsed && typeof parsed === "object" && parsed.mode) {
+          const mode = String(parsed.mode).trim().toLowerCase();
+          const jail = typeof parsed.jail === "string" ? parsed.jail.trim() : "";
+          const host = String(parsed.host || parsed.remoteHost || (mode === "host" || mode === "firejail-host" ? "local" : "devbox")).trim();
+          firejailState.mode = mode;
+          firejailState.jail = (mode === "firejail-host" || mode === "firejail-remote") ? jail : "";
+          remoteState.selectedHost = (mode === "host" || mode === "firejail-host") ? "local" : (host || "devbox");
+          if (mode !== "host" || jail) remoteState.connected = true;
+          restored = true;
+        }
+      }
+    } catch (_) {}
+    if (!restored) {
+      try {
+        const rawSel = window.localStorage.getItem("csg.firejail.selection.v1");
+        if (rawSel) {
+          const parsed = JSON.parse(rawSel);
+          if (parsed && typeof parsed === "object" && parsed.mode) {
+            const mode = String(parsed.mode).trim().toLowerCase();
+            const jail = typeof parsed.jail === "string" ? parsed.jail.trim() : "";
+            const host = String(parsed.remoteHost || parsed.host || (mode === "host" || mode === "firejail-host" ? "local" : "devbox")).trim();
+            firejailState.mode = mode;
+            firejailState.jail = (mode === "firejail-host" || mode === "firejail-remote") ? jail : "";
+            remoteState.selectedHost = (mode === "host" || mode === "firejail-host") ? "local" : (host || "devbox");
+            if (mode !== "host" || jail) remoteState.connected = true;
+            restored = true;
+          }
+        }
+      } catch (_) {}
+    }
+    if (!restored) {
+      try {
+        const savedRemote = window.localStorage.getItem("csg_active_remote");
+        if (savedRemote && savedRemote.trim()) {
+          const h = savedRemote.trim();
+          remoteState.selectedHost = h;
+          firejailState.mode = h === "local" ? "host" : "remote";
+          if (h !== "local") remoteState.connected = true;
+        }
+      } catch (_) {}
+    }
+    const curHost = getActiveHostId();
+    if (curHost && curHost !== "local" && !remoteState.sshHosts.some((h) => (h.id || h.host) === curHost)) {
+      remoteState.sshHosts.push({
+        id: curHost,
+        label: `SSH: ${curHost}`,
+        host: curHost,
+        authority: `ssh-remote+${curHost}`,
+      });
+    }
+  };
+  hydratePersistedTargetState();
 
   const loadFirejailModule = async () => {
     if (window.CSGFirejailLayer) return window.CSGFirejailLayer;
@@ -7729,27 +7825,58 @@ function setupShellDropdownsAndProjects() {
     }
   };
 
+  const syncJailFooterVisibility = () => {
+    const jailFooterBtn = document.getElementById("csg-jail-footer-btn");
+    if (!jailFooterBtn) return;
+    const activeJail = getActiveJailName();
+    const hasJailsOrActive = firejailState.jails.length > 0 || Boolean(activeJail);
+    if (isSshConnectedOrAuthed() && hasJailsOrActive) {
+      jailFooterBtn.hidden = false;
+      jailFooterBtn.style.display = "";
+    } else {
+      jailFooterBtn.hidden = true;
+      jailFooterBtn.style.display = "none";
+    }
+  };
+
   const fetchFirejailJails = async () => {
     const fj = window.CSGFirejailLayer;
     if (fj && typeof fj.fetchJailsState === "function") {
       try {
-        const st = await fj.fetchJailsState({ apiBase: ENV_API_BASE });
+        const st = await fj.fetchJailsState(ENV_API_BASE);
         const list = Array.isArray(st?.jails) ? st.jails : [];
         firejailState.jails = list.filter((j) => j && typeof j.name === "string" && j.name.trim());
-        if (st?.activeMode) firejailState.mode = st.activeMode;
-        if (typeof st?.activeJail === "string") firejailState.jail = st.activeJail;
+        if (st?.source === "daemon") {
+          if (st.activeMode) firejailState.mode = st.activeMode;
+          if (typeof st.activeJail === "string") firejailState.jail = st.activeJail;
+          if (st.activeRemoteHost) remoteState.selectedHost = st.activeRemoteHost;
+        }
         firejailState.fetched = true;
+        syncJailFooterVisibility();
         return firejailState.jails;
       } catch (_) {}
     }
     try {
       const res = await fetch(`${ENV_API_BASE}/api/firejail/jails`, { credentials: "include" });
       if (res && res.ok) {
-        const data = await res.json();
-        const list = Array.isArray(data) ? data : (Array.isArray(data?.jails) ? data.jails : []);
-        firejailState.jails = list.filter((j) => j && typeof j.name === "string" && j.name.trim());
-        firejailState.fetched = true;
-        return firejailState.jails;
+        const ctype = String(res.headers?.get?.("content-type") || "");
+        if (!ctype || ctype.includes("json")) {
+          const data = await res.json();
+          const list = Array.isArray(data) ? data : (Array.isArray(data?.jails) ? data.jails : []);
+          firejailState.jails = list.filter((j) => j && typeof j.name === "string" && j.name.trim());
+          firejailState.fetched = true;
+          syncJailFooterVisibility();
+          return firejailState.jails;
+        }
+      }
+    } catch (_) {}
+    try {
+      const rawProfiles = window.localStorage.getItem("csg.firejail.profiles.v1");
+      if (rawProfiles) {
+        const parsed = JSON.parse(rawProfiles);
+        if (Array.isArray(parsed)) {
+          firejailState.jails = parsed.filter((j) => j && typeof j.name === "string" && j.name.trim());
+        }
       }
     } catch (_) {}
     if (fj && typeof fj.listProfiles === "function") {
@@ -7758,83 +7885,199 @@ function setupShellDropdownsAndProjects() {
         if (Array.isArray(list)) {
           firejailState.jails = list;
           firejailState.fetched = true;
+          syncJailFooterVisibility();
           return firejailState.jails;
         }
       } catch (_) {}
     }
     firejailState.fetched = true;
+    syncJailFooterVisibility();
     return firejailState.jails;
   };
 
   const syncExecutionTargetUi = (target) => {
-    const mode = target.mode || "remote";
-    const host = target.host || (mode === "host" || mode === "firejail-host" ? "local" : (remoteState.selectedHost || "devbox"));
-    const jail = target.jail || "";
-    let displayLabel = target.label || "";
-    if (!displayLabel) {
-      if (mode === "firejail-host") displayLabel = `Firejail (Host): ${jail || "default"}`;
-      else if (mode === "firejail-remote") displayLabel = `Firejail (Remote): ${jail || "default"}@${host}`;
-      else if (mode === "host" || host === "local") displayLabel = "This Computer";
-      else displayLabel = `SSH: ${host}`;
-    }
+    const mode = String(target.mode || firejailState.mode || "remote").trim().toLowerCase();
+    const host = String(target.host || target.remoteHost || (mode === "host" || mode === "firejail-host" ? "local" : (remoteState.selectedHost || "devbox"))).trim();
+    const isFirejail = mode === "firejail-host" || mode === "firejail-remote";
+    const jail = isFirejail ? String(target.jail || "").trim() : "";
+    const hostLabel = (mode === "host" || mode === "firejail-host" || host === "local") ? "This Computer" : `SSH: ${host}`;
+    const jailFooterText = jail ? `JAIL: ${jail}` : "JAIL: none";
+    const jailPillText = jail ? `JAIL: ${jail}` : "Jail";
+    const displayLabel = target.label || formatCombinedTargetLabel(mode, host, jail);
+
     const remoteLabelEl = document.getElementById("csg-remote-label");
-    if (remoteLabelEl) remoteLabelEl.textContent = displayLabel;
+    if (remoteLabelEl) remoteLabelEl.textContent = hostLabel;
     const remoteBtn = document.getElementById("csg-remote-switcher");
     if (remoteBtn) {
-      remoteBtn.setAttribute("data-location-kind", mode === "host" ? "local" : mode);
-      remoteBtn.setAttribute("data-location-label", displayLabel);
+      remoteBtn.setAttribute("data-location-kind", hostLabel === "This Computer" ? "local" : "remote");
+      remoteBtn.setAttribute("data-location-label", hostLabel);
+      remoteBtn.setAttribute("aria-label", `Select host: ${hostLabel}`);
     }
+
+    const jailLabelEl = document.getElementById("csg-jail-label");
+    if (jailLabelEl) jailLabelEl.textContent = jailPillText;
+    const jailBtn = document.getElementById("csg-jail-switcher");
+    if (jailBtn) {
+      jailBtn.setAttribute("data-jail-active", jail ? "1" : "0");
+      jailBtn.setAttribute("data-jail-name", jail);
+      jailBtn.setAttribute("aria-label", jail ? `Select Firejail sandbox: JAIL: ${jail}` : "Select Firejail sandbox");
+    }
+
     const sshFooterBtn = document.getElementById("csg-ssh-footer-btn");
     if (sshFooterBtn) {
       const sshFooterLbl = sshFooterBtn.querySelector('[data-ssh-label="1"]');
-      const footerText = mode === "host" ? "Local" : displayLabel;
-      if (sshFooterLbl) sshFooterLbl.textContent = footerText;
-      sshFooterBtn.setAttribute("aria-label", `Remote host switcher: ${footerText}`);
+      if (sshFooterLbl) sshFooterLbl.textContent = hostLabel;
+      sshFooterBtn.setAttribute("aria-label", `Remote host switcher: ${hostLabel}`);
       sshFooterBtn.setAttribute("data-execution-mode", mode);
+      sshFooterBtn.setAttribute("data-host-id", hostLabel === "This Computer" ? "local" : host);
       if (jail) sshFooterBtn.setAttribute("data-firejail-name", jail);
       else sshFooterBtn.removeAttribute("data-firejail-name");
     }
+
+    const jailFooterBtn = document.getElementById("csg-jail-footer-btn");
+    if (jailFooterBtn) {
+      const jailFooterLbl = jailFooterBtn.querySelector('[data-jail-label="1"]');
+      if (jailFooterLbl) jailFooterLbl.textContent = jailFooterText;
+      jailFooterBtn.setAttribute("aria-label", `Firejail sandbox switcher: ${jailFooterText}`);
+      jailFooterBtn.setAttribute("data-jail-active", jail ? "1" : "0");
+      jailFooterBtn.setAttribute("data-jail-name", jail);
+    }
+    syncJailFooterVisibility();
+
     try {
-      window.localStorage.setItem("csg_execution_target", JSON.stringify({ mode, host, jail, label: displayLabel }));
+      window.localStorage.setItem("csg_execution_target", JSON.stringify({ mode, host, remoteHost: host === "local" ? "" : host, jail, label: displayLabel }));
     } catch (_) {}
     window.dispatchEvent(new CustomEvent("csg:execution-target-changed", {
-      detail: { mode, host, jail, label: displayLabel },
+      detail: { mode, host, remoteHost: host === "local" ? "" : host, jail, hostLabel, jailLabel: jailFooterText, label: displayLabel },
     }));
   };
 
   const selectExecutionTarget = (target = {}) => {
     const mode = String(target.mode || "host").trim().toLowerCase();
-    const host = String(target.host || (mode === "host" || mode === "firejail-host" ? "local" : (remoteState.selectedHost || "devbox")));
-    const jail = String(target.jail || "").trim();
     const isFirejail = mode === "firejail-host" || mode === "firejail-remote";
+    const isRemote = mode === "remote" || mode === "firejail-remote";
+    const rawHost = String(target.host || target.remoteHost || (isRemote ? (remoteState.selectedHost && remoteState.selectedHost !== "local" ? remoteState.selectedHost : "devbox") : "local")).trim();
+    const host = isRemote ? (rawHost === "local" ? "devbox" : rawHost) : "local";
+    const jail = isFirejail ? String(target.jail || "").trim() : "";
     firejailState.mode = mode;
-    firejailState.jail = isFirejail ? jail : "";
-    remoteState.selectedHost = mode === "host" || mode === "firejail-host" ? "local" : host;
-    remoteState.connected = mode !== "host";
-    const label = target.label || (
-      mode === "firejail-host"
-        ? `Firejail (Host): ${jail}`
-        : mode === "firejail-remote"
-          ? `Firejail (Remote): ${jail}@${host}`
-          : mode === "host"
-            ? "This Computer"
-            : `SSH: ${host}`
-    );
+    firejailState.jail = jail;
+    remoteState.selectedHost = host;
+    remoteState.connected = isRemote || Boolean(jail);
+    if (isRemote && host && !remoteState.sshHosts.some((h) => (h.id || h.host) === host)) {
+      remoteState.sshHosts.push({ id: host, label: `SSH: ${host}`, host, authority: `ssh-remote+${host}` });
+    }
+    const label = target.label || formatCombinedTargetLabel(mode, host, jail);
     syncExecutionTargetUi({ mode, host, jail, label });
     try {
       window.localStorage.setItem("csg_active_remote", remoteState.selectedHost);
     } catch (_) {}
-    if (isFirejail) {
-      fetch(`${ENV_API_BASE}/api/firejail/select`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, jail, host: mode === "firejail-remote" ? host : "" }),
-      }).catch(() => null);
-    } else if (host !== "local" && window.csgRemoteHub && typeof window.csgRemoteHub.connectHost === "function") {
+    try {
+      window.localStorage.setItem("csg.firejail.selection.v1", JSON.stringify({
+        mode,
+        jail,
+        remoteHost: isRemote ? host : "",
+        remoteUser: String(target.remoteUser || ""),
+        remotePort: Number(target.remotePort || 0) || 0,
+      }));
+    } catch (_) {}
+    fetch(`${ENV_API_BASE}/api/firejail/select`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode,
+        jail,
+        remoteHost: isRemote ? host : "",
+        host: isRemote ? host : "",
+      }),
+    }).catch(() => null);
+    if (!isFirejail && host !== "local" && window.csgRemoteHub && typeof window.csgRemoteHub.connectHost === "function") {
       Promise.resolve(window.csgRemoteHub.connectHost(host)).catch(() => null);
     }
     window.dispatchEvent(new CustomEvent("csg:remote-host-switch", { detail: { host: remoteState.selectedHost, label, mode, jail } }));
+  };
+
+  const selectHostLayer = (hostId, _label) => {
+    const cleanHost = String(hostId || "local").trim() || "local";
+    const isLocal = cleanHost === "local";
+    const activeJail = getActiveJailName();
+    if (activeJail) {
+      selectExecutionTarget({
+        mode: isLocal ? "firejail-host" : "firejail-remote",
+        host: isLocal ? "local" : cleanHost,
+        jail: activeJail,
+      });
+      return;
+    }
+    selectExecutionTarget({
+      mode: isLocal ? "host" : "remote",
+      host: isLocal ? "local" : cleanHost,
+      jail: "",
+    });
+  };
+
+  const selectJailLayer = (jailName) => {
+    const cleanJail = String(jailName || "").trim();
+    const curHost = getActiveHostId();
+    const isLocal = curHost === "local";
+    if (!cleanJail) {
+      selectExecutionTarget({
+        mode: isLocal ? "host" : "remote",
+        host: isLocal ? "local" : curHost,
+        jail: "",
+      });
+      return;
+    }
+    selectExecutionTarget({
+      mode: isLocal ? "firejail-host" : "firejail-remote",
+      host: isLocal ? "local" : curHost,
+      jail: cleanJail,
+    });
+  };
+
+  const buildJailPickerItems = () => {
+    const activeJail = getActiveJailName();
+    return [
+      {
+        label: "No Jail (direct)",
+        desc: getActiveHostId() === "local" ? "Run directly on This Computer" : `Run directly on SSH: ${getActiveHostId()}`,
+        icon: "csg-icon-76",
+        active: !activeJail,
+        onSelect: () => selectJailLayer(""),
+      },
+      ...firejailState.jails
+        .filter((j) => j && j.name)
+        .map((j) => {
+          const desc = j.running ? "Running" : (j.privateDir ? `Firejail (${j.privateDir})` : "Firejail");
+          return {
+            label: `JAIL: ${j.name}`,
+            desc,
+            iconHtml: JAIL_SHIELD_SVG,
+            active: activeJail === j.name,
+            onSelect: () => selectJailLayer(j.name),
+          };
+        }),
+      {
+        label: "Manage Firejail Sandboxes...",
+        iconHtml: TRUST_ICONS.shield_lock,
+        onSelect: () => openFirejailManagerDialog(),
+      },
+    ];
+  };
+
+  const openJailPickerPopover = (trigger, menuId, opts = {}) => {
+    const snapshot = JSON.stringify(firejailState.jails.map((j) => [j.name, Boolean(j.running), j.privateDir || ""]));
+    openPopover(trigger, menuId, buildJailPickerItems(), opts);
+    fetchFirejailJails()
+      .then(() => {
+        if (activeTrigger !== trigger || !activePopover) return;
+        const nextSnap = JSON.stringify(firejailState.jails.map((j) => [j.name, Boolean(j.running), j.privateDir || ""]));
+        if (nextSnap !== snapshot) {
+          closePopover();
+          openPopover(trigger, menuId, buildJailPickerItems(), opts);
+        }
+      })
+      .catch(() => null);
   };
 
   const openFirejailManagerDialog = async () => {
@@ -7864,13 +8107,19 @@ function setupShellDropdownsAndProjects() {
           const isRem = j.targetMode === "firejail-remote" || Boolean(j.remoteHost);
           const mode = isRem ? "firejail-remote" : "firejail-host";
           const host = j.remoteHost || "";
-          const label = isRem ? `Firejail (Remote): ${j.name}@${host}` : `Firejail (Host): ${j.name}`;
+          const label = `JAIL: ${j.name}`;
+          const desc = [
+            j.running ? "Running" : "Firejail",
+            isRem && host ? `SSH: ${host}` : "",
+            j.privateDir || "",
+            j.net === "none" ? "net=none" : "",
+          ].filter(Boolean).join(" | ");
           const active = firejailState.mode === mode && firejailState.jail === j.name;
           return (
             `<button type="button" data-fj-select="${escapeChatHtml(j.name)}" data-fj-mode="${mode}" data-fj-host="${escapeChatHtml(host)}" class="csg-popover-item" style="justify-content:space-between;padding:10px 12px;min-height:44px;border-radius:10px;${active ? "background:color-mix(in srgb,var(--primary,#d6006c) 18%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary,#d6006c) 45%,transparent);" : "border:1px solid var(--border,rgba(255,255,255,0.08));"}">` +
             `<span style="display:flex;flex-direction:column;align-items:flex-start;min-width:0;">` +
             `<span style="font-size:13px;font-weight:500;">${escapeChatHtml(label)}</span>` +
-            `<span style="font-size:11px;color:var(--muted-foreground,#87888f);">${escapeChatHtml(j.privateDir || "")}${j.net === "none" ? " | net=none" : ""}</span>` +
+            `<span style="font-size:11px;color:var(--muted-foreground,#87888f);">${escapeChatHtml(desc)}</span>` +
             `</span>` +
             `${active ? TRUST_ICONS.check : ""}` +
             `</button>`
@@ -7940,9 +8189,7 @@ function setupShellDropdownsAndProjects() {
   };
 
   const connectSshHost = (hostId, label) => {
-    const mode = hostId === "local" ? "host" : "remote";
-    const displayLabel = label || (hostId === "local" ? "This Computer" : `SSH: ${hostId}`);
-    selectExecutionTarget({ mode, host: hostId, jail: "", label: displayLabel });
+    selectHostLayer(hostId, label);
   };
 
   const fetchLiveSshHostsAndEnvs = () => {
@@ -9044,6 +9291,7 @@ function setupShellDropdownsAndProjects() {
       sshFooterBtn.hidden = true;
       sshFooterBtn.style.display = "none";
     }
+    syncJailFooterVisibility();
   };
   const syncDefaultWorkspaceLabel = (projects) => {
     if (!window.__CSG_SSR_STATE__ || window.__CSG_SSR_STATE__.authenticated !== true) return;
@@ -9108,6 +9356,9 @@ function setupShellDropdownsAndProjects() {
               liveFooter.outerHTML = html;
               syncSshFooterVisibility();
               if (typeof mountSshFooterRow === "function") mountSshFooterRow();
+              if (typeof syncExecutionTargetUi === "function") {
+                syncExecutionTargetUi({ mode: firejailState.mode, host: getActiveHostId(), jail: getActiveJailName() });
+              }
               if (typeof window.csgMountProfileDropdown === "function") window.csgMountProfileDropdown();
               if (typeof setupVerbatimProfileDropdown === "function") setupVerbatimProfileDropdown();
             }
@@ -11448,6 +11699,12 @@ function setupShellDropdownsAndProjects() {
     selectExecutionTarget(target) {
       selectExecutionTarget(target);
     },
+    selectHostLayer(hostId, label) {
+      selectHostLayer(hostId, label);
+    },
+    selectJailLayer(jailName) {
+      selectJailLayer(jailName);
+    },
     listFirejailJails() {
       return fetchFirejailJails();
     },
@@ -11841,6 +12098,48 @@ function setupShellDropdownsAndProjects() {
     mountFloatingOverviewCard(activeConversationId);
   }
 
+  const mountJailFooterRow = () => {
+    const footer = document.getElementById("sidebar-footer");
+    const sshBtn = document.getElementById("csg-ssh-footer-btn");
+    const acctBtn = document.getElementById("sidebar-account-footer-button");
+    const anchor = sshBtn || acctBtn;
+    if (!footer || !anchor) return;
+    let row = document.getElementById("csg-jail-footer-btn");
+    if (!row) {
+      row = document.createElement("button");
+      row.id = "csg-jail-footer-btn";
+      row.type = "button";
+      row.setAttribute("data-testid", "sidebar-jail-button");
+      row.setAttribute("data-jail-active", "0");
+      row.setAttribute("data-jail-name", "");
+      row.setAttribute("aria-label", "Firejail sandbox switcher: JAIL: none");
+      row.setAttribute("aria-haspopup", "menu");
+      row.setAttribute("aria-expanded", "false");
+      row.hidden = true;
+      row.className = "agy-button agy-button-custom inline-flex items-center transition-colors select-none outline-none cursor-pointer group/sidebar-button rounded-lg w-full justify-start min-w-0 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted";
+      row.style.cssText = "display: none; min-height: 36px; height: 36px; padding: 6px 10px; gap: 8px; border: 0; border-radius: 8px;";
+      row.innerHTML =
+        `<span class="shrink-0 inline-flex items-center justify-center w-6 h-6 text-foreground/85" aria-hidden="true">${JAIL_SHIELD_SVG}</span>` +
+        `<span data-jail-label="1" class="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-[1.25] text-foreground">JAIL: none</span>` +
+        `<span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true"><svg width="12" height="12" fill="currentColor" aria-hidden="true"><use href="#csg-icon-77" /></svg></span>`;
+    }
+    if (row.parentNode !== footer || row.nextElementSibling !== anchor) {
+      footer.insertBefore(row, anchor);
+    }
+    syncJailFooterVisibility();
+    if (row.dataset.csgJailBound === "1") return;
+    row.dataset.csgJailBound = "1";
+    row.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (activeTrigger === row && activePopover) {
+        closePopover();
+        return;
+      }
+      openJailPickerPopover(row, "jail-footer-switcher", { above: true });
+    });
+  };
+
   const mountSshFooterRow = () => {
     const footer = document.getElementById("sidebar-footer");
     const acctBtn = document.getElementById("sidebar-account-footer-button");
@@ -11862,17 +12161,16 @@ function setupShellDropdownsAndProjects() {
         `<span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true"><svg width="12" height="12" fill="currentColor" aria-hidden="true"><use href="#csg-icon-77" /></svg></span>`;
       footer.insertBefore(row, acctBtn);
     }
+    mountJailFooterRow();
     syncSshFooterVisibility();
+    syncJailFooterVisibility();
     if (row.dataset.csgSshBound === "1") return;
     row.dataset.csgSshBound = "1";
     row.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       fetchLiveSshHostsAndEnvs();
-      fetchFirejailJails().catch(() => null);
-      const current = remoteState.selectedHost || "devbox";
-      const curMode = firejailState.mode || (current === "local" ? "host" : "remote");
-      const curJail = firejailState.jail || "";
+      const curHost = getActiveHostId();
       const seen = new Set();
       const hostItems = [];
       for (const h of remoteState.sshHosts) {
@@ -11883,32 +12181,16 @@ function setupShellDropdownsAndProjects() {
         hostItems.push({
           label: hLabel,
           iconHtml: TRUST_ICONS.computer,
-          active: curMode === "remote" && hid === current,
-          onSelect: () => connectSshHost(hid, hLabel),
+          active: hid === curHost,
+          onSelect: () => selectHostLayer(hid, hLabel),
         });
       }
       if (!seen.has("devbox")) {
         hostItems.unshift({
           label: "SSH: devbox",
           iconHtml: TRUST_ICONS.computer,
-          active: curMode === "remote" && current === "devbox",
-          onSelect: () => connectSshHost("devbox", "SSH: devbox"),
-        });
-      }
-      const firejailItems = [];
-      for (const j of firejailState.jails) {
-        if (!j || !j.name) continue;
-        const isRem = j.targetMode === "firejail-remote" || Boolean(j.remoteHost);
-        const jMode = isRem ? "firejail-remote" : "firejail-host";
-        const jHost = isRem ? String(j.remoteHost || "") : "local";
-        const jLabel = isRem
-          ? `Firejail (Remote): ${j.name}@${jHost}`
-          : `Firejail (Host): ${j.name}`;
-        firejailItems.push({
-          label: jLabel,
-          iconHtml: TRUST_ICONS.shield_lock,
-          active: curMode === jMode && curJail === j.name,
-          onSelect: () => selectExecutionTarget({ mode: jMode, host: jHost, jail: j.name, label: jLabel }),
+          active: curHost === "devbox",
+          onSelect: () => selectHostLayer("devbox", "SSH: devbox"),
         });
       }
       openPopover(
@@ -11919,14 +12201,8 @@ function setupShellDropdownsAndProjects() {
           {
             label: "Local",
             icon: "csg-icon-76",
-            active: curMode === "host" && current === "local",
-            onSelect: () => connectSshHost("local", "This Computer"),
-          },
-          ...firejailItems,
-          {
-            label: "Manage Firejail Sandboxes...",
-            iconHtml: TRUST_ICONS.shield_lock,
-            onSelect: () => openFirejailManagerDialog(),
+            active: curHost === "local",
+            onSelect: () => selectHostLayer("local", "This Computer"),
           },
           {
             label: "Connect to Host...",
@@ -11944,6 +12220,8 @@ function setupShellDropdownsAndProjects() {
     });
   };
   mountSshFooterRow();
+  syncExecutionTargetUi({ mode: firejailState.mode, host: getActiveHostId(), jail: getActiveJailName() });
+  fetchFirejailJails().catch(() => null);
 
   /* Top-right tabstrip Downloads popover (#tabstrip-downloads-btn) */
   const setupTabstripDownloadsButton = () => {
@@ -12215,6 +12493,7 @@ function setupShellDropdownsAndProjects() {
   const branchLabel = document.getElementById("csg-branch-label");
   const remoteBtn = document.getElementById("csg-remote-switcher");
   const remoteLabel = document.getElementById("csg-remote-label");
+  const jailBtn = document.getElementById("csg-jail-switcher");
 
   try {
     const savedProj = window.localStorage.getItem("csg_active_project");
@@ -12222,10 +12501,9 @@ function setupShellDropdownsAndProjects() {
     else syncDefaultWorkspaceLabel();
     const savedBranch = window.localStorage.getItem("csg_active_branch");
     if (savedBranch && branchLabel) branchLabel.textContent = savedBranch;
-    const savedRemote = window.localStorage.getItem("csg_active_remote");
-    if (savedRemote && remoteLabel) {
-      remoteState.selectedHost = savedRemote;
-      remoteLabel.textContent = savedRemote === "local" ? "This Computer" : savedRemote === "devbox" ? "SSH: devbox" : savedRemote;
+    if (remoteLabel) {
+      const curHost = getActiveHostId();
+      remoteLabel.textContent = curHost === "local" ? "This Computer" : `SSH: ${curHost}`;
     }
   } catch (_) {}
 
@@ -12307,13 +12585,13 @@ function setupShellDropdownsAndProjects() {
     remoteBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       fetchLiveSshHostsAndEnvs();
-      const current = remoteState.selectedHost || "local";
+      const curHost = getActiveHostId();
       const sshItems = remoteState.sshHosts.map((h) => ({
-        label: h.label,
+        label: h.label || `SSH: ${h.id}`,
         desc: "SSH Hosts",
         icon: "csg-icon-87",
-        active: h.id === current,
-        onSelect: () => connectSshHost(h.id, h.label),
+        active: h.id === curHost,
+        onSelect: () => selectHostLayer(h.id, h.label),
       }));
       openPopover(
         remoteBtn,
@@ -12323,8 +12601,8 @@ function setupShellDropdownsAndProjects() {
             label: "This Computer",
             desc: "Local workspace",
             icon: "csg-icon-76",
-            active: current === "local",
-            onSelect: () => connectSshHost("local", "This Computer"),
+            active: curHost === "local",
+            onSelect: () => selectHostLayer("local", "This Computer"),
           },
           ...sshItems,
           {
@@ -12336,6 +12614,17 @@ function setupShellDropdownsAndProjects() {
         ],
         { above: true }
       );
+    });
+  }
+
+  if (jailBtn) {
+    jailBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (activeTrigger === jailBtn && activePopover) {
+        closePopover();
+        return;
+      }
+      openJailPickerPopover(jailBtn, "jail-switcher", { above: true });
     });
   }
 

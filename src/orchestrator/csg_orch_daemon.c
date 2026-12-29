@@ -2601,16 +2601,25 @@ static void fj_format_authority_label(const char *mode,
 		snprintf(auth_out, auth_cap, "ssh-remote+%s", h);
 		snprintf(label_out, label_cap, "SSH: %s", h);
 	} else if (strcmp(mode, "firejail-host") == 0) {
-		snprintf(auth_out, auth_cap, "firejail+%s", jail ? jail : "");
-		snprintf(label_out, label_cap, "Firejail: %s", jail ? jail : "");
+		const char *j = (jail && jail[0]) ? jail : "";
+		snprintf(auth_out, auth_cap, "firejail+%s", j);
+		snprintf(label_out, label_cap, "JAIL: %s", j[0] ? j : "none");
 	} else if (strcmp(mode, "firejail-remote") == 0) {
-		snprintf(auth_out, auth_cap, "firejail-remote+%s/%s",
-		         remote_host ? remote_host : "", jail ? jail : "");
-		snprintf(label_out, label_cap, "Firejail SSH: %s/%s",
-		         remote_host ? remote_host : "", jail ? jail : "");
+		const char *j = (jail && jail[0]) ? jail : "";
+		const char *h = (remote_host && remote_host[0]) ? remote_host : "";
+		snprintf(auth_out, auth_cap, "firejail-remote+%s/%s", h, j);
+		if (j[0] && h[0]) {
+			snprintf(label_out, label_cap, "JAIL: %s (%s)", j, h);
+		} else if (j[0]) {
+			snprintf(label_out, label_cap, "JAIL: %s", j);
+		} else if (h[0]) {
+			snprintf(label_out, label_cap, "SSH: %s", h);
+		} else {
+			snprintf(label_out, label_cap, "JAIL: none");
+		}
 	} else {
 		snprintf(auth_out, auth_cap, "local");
-		snprintf(label_out, label_cap, "Local Host");
+		snprintf(label_out, label_cap, "This Computer");
 	}
 }
 

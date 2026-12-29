@@ -309,7 +309,7 @@ assert.equal(typeof globalThis.window.CSGRemoteSurface.renderRemoteTrustDialog, 
           jail: "build-rem",
           remoteHost: "build.example.org",
           authority: "firejail-remote+build-rem@build.example.org",
-          label: "Firejail (Remote): build-rem@build.example.org",
+          label: "JAIL: build-rem (build.example.org)",
         }),
       };
     },
@@ -319,7 +319,13 @@ assert.equal(typeof globalThis.window.CSGRemoteSurface.renderRemoteTrustDialog, 
   assert.equal(dispatched.length, 1);
   assert.equal(dispatched[0].type, "csg:execution-target-changed");
   assert.equal(dispatched[0].detail.mode, "firejail-remote");
-  assert.ok(fakeBadge.innerHTML.includes("Firejail (Remote): build-rem@build.example.org"));
+  assert.ok(fakeBadge.innerHTML.includes("JAIL: build-rem (build.example.org)"));
+
+  // Check formatExecutionTargetLabel orthogonal two-layer output for all 4 modes.
+  assert.equal(fj.formatExecutionTargetLabel({ mode: "host" }).label, "This Computer");
+  assert.equal(fj.formatExecutionTargetLabel({ mode: "remote", remoteHost: "laptop" }).label, "SSH: laptop");
+  assert.equal(fj.formatExecutionTargetLabel({ mode: "firejail-host", jail: "unblocker" }).label, "JAIL: unblocker");
+  assert.equal(fj.formatExecutionTargetLabel({ mode: "firejail-remote", jail: "unblocker", remoteHost: "laptop" }).label, "JAIL: unblocker (laptop)");
 
   // Offline fallback dispatches event and persists selection.
   const offlineSelect = await fj.selectExecutionTarget("", {
@@ -332,7 +338,7 @@ assert.equal(typeof globalThis.window.CSGRemoteSurface.renderRemoteTrustDialog, 
   assert.equal(offlineSelect.ok, true);
   assert.equal(offlineSelect.source, "local");
   assert.equal(offlineSelect.offline, true);
-  assert.equal(offlineSelect.label, "Firejail (Host): work-host");
+  assert.equal(offlineSelect.label, "JAIL: work-host");
   assert.equal(dispatched[1].detail.authority, "firejail-host+work-host");
 
   // Hard 400 from daemon is NOT swallowed.

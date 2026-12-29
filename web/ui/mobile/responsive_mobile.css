@@ -324,7 +324,7 @@
     justify-content: center;
     gap: 4px;
     min-width: 44px;
-    max-width: 96px;
+    max-width: 152px;
     height: 44px;
     min-height: 44px;
     padding: 0 6px;
@@ -489,6 +489,7 @@
     padding-bottom: 8px !important;
   }
 
+  #csg-jail-footer-btn,
   #csg-ssh-footer-btn,
   #sidebar-account-footer-button {
     min-height: 44px !important;
@@ -792,6 +793,12 @@
 
   .csg-m-qchip[data-accent="1"] {
     border-color: color-mix(in srgb, var(--primary, #d6006c) 45%, transparent);
+    color: var(--foreground, #ececef);
+  }
+
+  .csg-m-qchip[data-jail-chip="1"] {
+    border-color: color-mix(in srgb, var(--primary, #d6006c) 60%, transparent);
+    background: color-mix(in srgb, var(--primary, #d6006c) 18%, var(--card, #0f0011));
     color: var(--foreground, #ececef);
   }
 

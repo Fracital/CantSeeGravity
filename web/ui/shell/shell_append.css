@@ -597,8 +597,24 @@ body[data-aux-open="true"][data-csg-destination="NewRun"] #home-scroll {
 }
 
 #csg-branch-picker > svg,
-#csg-remote-switcher > svg {
+#csg-remote-switcher > svg,
+#csg-jail-switcher > svg {
   color: var(--agy-theme-fg-muted, #cbc9bb);
+}
+
+#csg-jail-switcher[data-jail-active="1"] {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--primary, #d6006c) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary, #d6006c) 40%, transparent);
+}
+
+#csg-jail-switcher[data-jail-active="1"] > svg {
+  color: var(--primary, #d6006c);
+  opacity: 1;
+}
+
+#csg-jail-footer-btn[data-jail-active="1"] > span:first-child {
+  color: var(--primary, #d6006c);
 }
 
 [data-testid="input-box-bottom-toolbar"] {
@@ -1794,7 +1810,8 @@ textarea:focus:not(:focus-visible),
 }
 
 #sidebar-account-footer-button:focus:not(:focus-visible),
-#csg-ssh-footer-btn:focus:not(:focus-visible) {
+#csg-ssh-footer-btn:focus:not(:focus-visible),
+#csg-jail-footer-btn:focus:not(:focus-visible) {
   outline: none !important;
   box-shadow: none !important;
 }

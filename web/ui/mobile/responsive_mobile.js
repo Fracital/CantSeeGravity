@@ -112,14 +112,20 @@ function fuzzyScore(query, text) {
 }
 
 function formatTargetShort(target) {
-  if (!target) return { label: "Local", mode: "host" };
+  if (!target) return { label: "This Computer", hostLabel: "This Computer", jailLabel: "", mode: "host", jail: "", host: "local" };
   const mode = String(target.mode || "host");
-  const jail = String(target.jail || "");
-  const host = String(target.host || "devbox");
-  if (mode === "firejail-host") return { label: `FJ:${jail || "jail"}`, mode };
-  if (mode === "firejail-remote") return { label: `FJ:${jail || "jail"}`, mode };
-  if (mode === "host" || host === "local") return { label: "Local", mode: "host" };
-  return { label: host.slice(0, 10), mode: "remote" };
+  const jail = String(target.jail || "").trim();
+  const host = String(target.host || (mode === "host" || mode === "firejail-host" ? "local" : "devbox")).trim();
+  const isLocal = mode === "host" || mode === "firejail-host" || host === "local";
+  const hostLabel = isLocal ? "This Computer" : `SSH: ${host}`;
+  if (mode === "firejail-host" || mode === "firejail-remote") {
+    const jailLabel = jail ? `JAIL: ${jail}` : "JAIL: none";
+    return { label: jailLabel, hostLabel, jailLabel, mode, jail, host };
+  }
+  if (isLocal) {
+    return { label: "Local", hostLabel: "This Computer", jailLabel: "", mode: "host", jail: "", host: "local" };
+  }
+  return { label: hostLabel, hostLabel, jailLabel: "", mode: "remote", jail: "", host };
 }
 
 function closeActiveMobileSheet() {
@@ -232,7 +238,19 @@ function initMobileResponsive() {
     if (targetLblEl) targetLblEl.textContent = info.label;
 
     const quickTargetLbl = quickBar?.querySelector('[data-m-qtarget-label="1"]');
-    if (quickTargetLbl) quickTargetLbl.textContent = info.label;
+    if (quickTargetLbl) quickTargetLbl.textContent = info.hostLabel === "This Computer" ? "Local" : info.hostLabel;
+    const quickJailChip = quickBar?.querySelector('[data-qact="jail"]');
+    const quickJailLbl = quickBar?.querySelector('[data-m-qjail-label="1"]');
+    if (quickJailChip) {
+      if (info.jail) {
+        quickJailChip.hidden = false;
+        quickJailChip.style.display = "";
+        if (quickJailLbl) quickJailLbl.textContent = info.jailLabel;
+      } else {
+        quickJailChip.hidden = true;
+        quickJailChip.style.display = "none";
+      }
+    }
 
     const auxTargetLbl = auxChrome?.querySelector('[data-m-aux-target-label="1"]');
     if (auxTargetLbl) auxTargetLbl.textContent = info.label;
@@ -492,6 +510,7 @@ function initMobileResponsive() {
     `<button type="button" class="csg-m-qchip" data-qact="plan">/plan</button>` +
     `<button type="button" class="csg-m-qchip" data-qact="files">@files</button>` +
     `<button type="button" class="csg-m-qchip" data-qact="model">Model</button>` +
+    `<button type="button" class="csg-m-qchip" data-qact="jail" data-jail-chip="1" hidden style="display:none;"><span data-m-qjail-label="1">JAIL: none</span></button>` +
     `<button type="button" class="csg-m-qchip" data-qact="target"><span data-m-qtarget-label="1">Local</span></button>` +
     `<button type="button" class="csg-m-qchip" data-qact="attach">Attach</button>` +
     `<button type="button" class="csg-m-qchip" data-qact="voice">Voice</button>`;
@@ -533,7 +552,7 @@ function initMobileResponsive() {
     } else if (act === "model") {
       if (hooks) hooks.openModelPicker(chip);
       else document.querySelector('[data-testid="model-selector-trigger"]')?.click();
-    } else if (act === "target") {
+    } else if (act === "target" || act === "jail") {
       openTargetSwitcherSheet();
     } else if (act === "attach") {
       document.querySelector('[data-testid="add-context-button"]')?.click();
@@ -583,83 +602,146 @@ function initMobileResponsive() {
   }, { passive: true });
 
   /* 7. Execution Target Switcher Sheet (Host / SSH / Firejail) */
-  const openTargetSwitcherSheet = async () => {
+  const openTargetSwitcherSheet = () => {
     const hooks = getHooks();
-    let jails = [];
-    if (hooks && typeof hooks.listFirejailJails === "function") {
-      try {
-        jails = await hooks.listFirejailJails();
-      } catch (_) {}
-    }
     const cur = hooks?.getExecutionTarget?.() || { mode: "remote", host: "devbox", jail: "" };
-    const { panel, close } = createSheetRoot({ id: "csg-mobile-target-sheet" });
+    const curMode = String(cur.mode || "host");
+    const curHost = (curMode === "host" || curMode === "firejail-host") ? "local" : String(cur.host || "devbox");
+    const curJail = (curMode === "firejail-host" || curMode === "firejail-remote") ? String(cur.jail || "") : "";
+    const pickHost = (nextHost) => {
+      if (hooks && typeof hooks.selectHostLayer === "function") {
+        hooks.selectHostLayer(nextHost);
+        return;
+      }
+      const isLoc = nextHost === "local";
+      const nextMode = curJail ? (isLoc ? "firejail-host" : "firejail-remote") : (isLoc ? "host" : "remote");
+      hooks?.selectExecutionTarget({ mode: nextMode, host: nextHost, jail: curJail });
+    };
+    const pickJail = (nextJail) => {
+      if (hooks && typeof hooks.selectJailLayer === "function") {
+        hooks.selectJailLayer(nextJail);
+        return;
+      }
+      const isLoc = curHost === "local";
+      const nextMode = nextJail ? (isLoc ? "firejail-host" : "firejail-remote") : (isLoc ? "host" : "remote");
+      hooks?.selectExecutionTarget({ mode: nextMode, host: curHost, jail: nextJail });
+    };
+    const { root, panel, close } = createSheetRoot({ id: "csg-mobile-target-sheet" });
     panel.innerHTML =
       `<div class="csg-m-sheet-head">` +
-      `<div><div class="csg-m-sheet-title">Execution Target</div><div class="csg-m-sheet-subtitle">Host, SSH remote, or Firejail sandbox</div></div>` +
+      `<div><div class="csg-m-sheet-title">Execution Target</div><div class="csg-m-sheet-subtitle">Independent Host and Firejail sandbox layers</div></div>` +
       `<button type="button" class="csg-m-icon-btn" data-m-close="1" aria-label="Close">${M_ICONS.close}</button>` +
       `</div>` +
       `<div class="csg-m-action-list" data-m-targets="1"></div>`;
     const list = panel.querySelector('[data-m-targets="1"]');
-    const items = [
-      {
-        label: "This Computer (Host)",
-        desc: "Run directly on local host",
-        icon: M_ICONS.chat,
-        active: cur.mode === "host",
-        run: () => hooks?.selectExecutionTarget({ mode: "host", host: "local", jail: "", label: "This Computer" }),
-      },
-      {
-        label: "SSH: devbox",
-        desc: "Remote SSH workspace",
-        icon: M_ICONS.terminal,
-        active: cur.mode === "remote" && cur.host === "devbox",
-        run: () => hooks?.selectExecutionTarget({ mode: "remote", host: "devbox", jail: "", label: "SSH: devbox" }),
-      },
-    ];
-    for (const j of jails || []) {
-      if (!j || !j.name) continue;
-      const isRem = j.targetMode === "firejail-remote" || Boolean(j.remoteHost);
-      const jMode = isRem ? "firejail-remote" : "firejail-host";
-      const jHost = isRem ? String(j.remoteHost || "") : "local";
-      const label = isRem ? `Firejail (Remote): ${j.name}@${jHost}` : `Firejail (Host): ${j.name}`;
-      items.push({
-        label,
-        desc: j.privateDir || "Sandboxed profile",
-        icon: M_ICONS.shield,
-        active: cur.mode === jMode && cur.jail === j.name,
-        run: () => hooks?.selectExecutionTarget({ mode: jMode, host: jHost, jail: j.name, label }),
-      });
-    }
-    items.push({
-      label: "Manage Firejail Sandboxes...",
-      desc: "Add, inspect, or select sandbox profiles",
-      icon: M_ICONS.shield,
-      active: false,
-      run: () => hooks?.openFirejailManager(),
-    });
-    items.push({
-      label: "Manage Remote Hosts...",
-      desc: "SSH hosts, cloud envs & device trust",
-      icon: M_ICONS.terminal,
-      active: false,
-      run: () => hooks?.openRemoteDialog(),
-    });
+    const appendSectionLabel = (text) => {
+      const lbl = document.createElement("div");
+      lbl.className = "csg-m-action-section";
+      lbl.textContent = text;
+      lbl.style.cssText = "padding:8px 14px 4px;font-size:11px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:var(--muted-foreground);";
+      list.appendChild(lbl);
+    };
+    const appendRows = (rows) => {
+      for (const it of rows) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "csg-m-action-row";
+        if (it.active) btn.setAttribute("data-active", "1");
+        btn.innerHTML =
+          `<span style="flex-shrink:0;display:inline-flex;color:var(--primary,#d6006c);">${it.icon}</span>` +
+          `<span style="flex:1 1 auto;min-width:0;"><span>${escapeHtml(it.label)}</span><span class="csg-m-action-desc">${escapeHtml(it.desc)}</span></span>` +
+          `${it.active ? M_ICONS.check : ""}`;
+        btn.addEventListener("click", () => {
+          close();
+          it.run();
+          syncTitleAndTarget();
+        });
+        list.appendChild(btn);
+      }
+    };
 
-    for (const it of items) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "csg-m-action-row";
-      if (it.active) btn.setAttribute("data-active", "1");
-      btn.innerHTML =
-        `<span style="flex-shrink:0;display:inline-flex;color:var(--primary,#d6006c);">${it.icon}</span>` +
-        `<span style="flex:1 1 auto;min-width:0;"><span>${escapeHtml(it.label)}</span><span class="csg-m-action-desc">${escapeHtml(it.desc)}</span></span>` +
-        `${it.active ? M_ICONS.check : ""}`;
-      btn.addEventListener("click", () => {
-        close();
-        it.run();
-        syncTitleAndTarget();
-      });
-      list.appendChild(btn);
+    const renderTargetRows = (jails) => {
+      list.innerHTML = "";
+      appendSectionLabel("Sandbox (Firejail)");
+      const jailItems = [
+        {
+          label: "No Jail (direct)",
+          desc: curHost === "local" ? "Run directly on This Computer" : `Run directly on SSH: ${curHost}`,
+          icon: M_ICONS.shield,
+          active: !curJail,
+          run: () => pickJail(""),
+        },
+      ];
+      for (const j of jails || []) {
+        if (!j || !j.name) continue;
+        jailItems.push({
+          label: `JAIL: ${j.name}`,
+          desc: j.running ? "Running" : (j.privateDir || "Firejail"),
+          icon: M_ICONS.shield,
+          active: curJail === j.name,
+          run: () => pickJail(j.name),
+        });
+      }
+      appendRows(jailItems);
+
+      appendSectionLabel("Host");
+      const hostItems = [];
+      if (curHost && curHost !== "local" && curHost !== "devbox") {
+        hostItems.push({
+          label: `SSH: ${curHost}`,
+          desc: "Active SSH workspace",
+          icon: M_ICONS.terminal,
+          active: true,
+          run: () => pickHost(curHost),
+        });
+      }
+      hostItems.push(
+        {
+          label: "SSH: devbox",
+          desc: "Remote SSH workspace",
+          icon: M_ICONS.terminal,
+          active: curHost === "devbox",
+          run: () => pickHost("devbox"),
+        },
+        {
+          label: "This Computer",
+          desc: "Run directly on local host",
+          icon: M_ICONS.chat,
+          active: curHost === "local",
+          run: () => pickHost("local"),
+        }
+      );
+      appendRows(hostItems);
+
+      appendSectionLabel("Manage");
+      appendRows([
+        {
+          label: "Manage Firejail Sandboxes...",
+          desc: "Add, inspect, or select sandbox profiles",
+          icon: M_ICONS.shield,
+          active: false,
+          run: () => hooks?.openFirejailManager(),
+        },
+        {
+          label: "Manage Remote Hosts...",
+          desc: "SSH hosts, cloud envs & device trust",
+          icon: M_ICONS.terminal,
+          active: false,
+          run: () => hooks?.openRemoteDialog(),
+        },
+      ]);
+    };
+
+    const cached = typeof hooks?.getCachedFirejailJails === "function" ? hooks.getCachedFirejailJails() : [];
+    renderTargetRows(cached);
+    if (hooks && typeof hooks.listFirejailJails === "function") {
+      Promise.resolve(hooks.listFirejailJails())
+        .then((liveJails) => {
+          if (root.isConnected && Array.isArray(liveJails)) {
+            renderTargetRows(liveJails);
+          }
+        })
+        .catch(() => {});
     }
     panel.querySelector('[data-m-close="1"]')?.addEventListener("click", close);
   };
@@ -817,8 +899,8 @@ function initMobileResponsive() {
         const host = isRem ? String(j.remoteHost || "") : "local";
         entries.push({
           cat: "Sandboxes",
-          label: isRem ? `Firejail (Remote): ${j.name}@${host}` : `Firejail (Host): ${j.name}`,
-          desc: j.privateDir || "Sandboxed target",
+          label: `JAIL: ${j.name}`,
+          desc: isRem && host ? `SSH: ${host} | ${j.privateDir || "Firejail"}` : (j.privateDir || "Firejail"),
           icon: M_ICONS.shield,
           run: () => { hooks?.selectExecutionTarget({ mode, host, jail: j.name }); syncTitleAndTarget(); },
         });
