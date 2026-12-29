@@ -95,13 +95,14 @@ if(NOT CSG_WASM AND NOT EMSCRIPTEN)
   endif()
 
   find_library(CSG_SQLITE3_LIB sqlite3)
-  if(CSG_SQLITE3_LIB AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/accounts/csg_accounts.c")
+  find_path(CSG_SQLITE3_INCLUDE_DIR sqlite3.h)
+  if(CSG_SQLITE3_LIB AND CSG_SQLITE3_INCLUDE_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/accounts/csg_accounts.c")
     add_library(csg_accounts STATIC
       src/accounts/csg_accounts.c
       src/accounts/csg_usage_ui.c
       src/import/csg_import.c
     )
-    target_include_directories(csg_accounts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_include_directories(csg_accounts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src ${CSG_SQLITE3_INCLUDE_DIR})
     target_link_libraries(csg_accounts PUBLIC ${CSG_SQLITE3_LIB})
   endif()
 endif()
@@ -399,7 +400,7 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
     add_test(NAME csg_test_boot_snapshot COMMAND csg_test_boot_snapshot WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
 
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/test_orch_daemon.c" AND UNIX AND NOT EMSCRIPTEN AND NOT CSG_WASM)
+  if(CSG_SQLITE3_LIB AND CSG_SQLITE3_INCLUDE_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/test_orch_daemon.c" AND UNIX AND NOT EMSCRIPTEN AND NOT CSG_WASM)
     add_executable(csg_test_orch_daemon
       src/orchestrator/test_orch_daemon.c
       src/orchestrator/csg_orch_mcp.c
@@ -419,9 +420,9 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       src/adapter/csg_tool_adapter.c
       src/sync/csg_sync.c
     )
-    target_include_directories(csg_test_orch_daemon PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_include_directories(csg_test_orch_daemon PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CSG_SQLITE3_INCLUDE_DIR})
     target_compile_options(csg_test_orch_daemon PRIVATE -UNDEBUG)
-    target_link_libraries(csg_test_orch_daemon PRIVATE sqlite3 m pthread)
+    target_link_libraries(csg_test_orch_daemon PRIVATE ${CSG_SQLITE3_LIB} m pthread)
     add_test(NAME csg_test_orch_daemon COMMAND csg_test_orch_daemon WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
 

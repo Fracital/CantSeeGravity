@@ -482,12 +482,16 @@ int main(void) {
 	/* 12. Wave 44/45 GET /api/swarm real files + traversal rejection + malformed/large board */
 	assert(http_get_local(port, "/api/swarm?id=c83b9aa3-e36d-495d-989c-24b829f94229&board_limit=5", snap_resp, sizeof(snap_resp)) == 200);
 	assert(strstr(snap_resp, "\"ok\":true") != NULL);
-	assert(strstr(snap_resp, "\"active\":true") != NULL);
-	assert(strstr(snap_resp, "\"swarm\":{") != NULL);
-	assert(strstr(snap_resp, "\"plan\":{") != NULL);
-	assert(strstr(snap_resp, "\"members\":{") != NULL);
-	assert(strstr(snap_resp, "\"board_total\":") != NULL);
-	assert(strstr(snap_resp, "\"board\":[") != NULL);
+	if (access("/home/dev/.gemini/antigravity/brain/c83b9aa3-e36d-495d-989c-24b829f94229/.system_generated/swarm/swarm.json", R_OK) == 0) {
+		assert(strstr(snap_resp, "\"active\":true") != NULL);
+		assert(strstr(snap_resp, "\"swarm\":{") != NULL);
+		assert(strstr(snap_resp, "\"plan\":{") != NULL);
+		assert(strstr(snap_resp, "\"members\":{") != NULL);
+		assert(strstr(snap_resp, "\"board_total\":") != NULL);
+		assert(strstr(snap_resp, "\"board\":[") != NULL);
+	} else {
+		assert(strstr(snap_resp, "\"active\":false") != NULL);
+	}
 	assert(http_get_local(port, "/api/swarm?id=../../etc/passwd", resp, sizeof(resp)) == 400);
 
 	/* Wave 45 regression: malformed swarm files & >300KiB board.jsonl with partial lines */
@@ -673,12 +677,12 @@ int main(void) {
 	}
 
 	/* Ordinary file branch: existing repo directory always returns 403 not_regular_file even on read-only mounts */
-	assert(http_get_local(port2, "/api/file?path=/home/dev/src/cantseegravity/src", resp, sizeof(resp)) == 403);
+	assert(http_get_local(port2, "/api/file?path=src", resp, sizeof(resp)) == 403);
 	assert(strstr(resp, "not_regular_file") != NULL);
 
-	/* Ordinary file branch FIFO + temp dir when /home/dev/ is writable; skip cleanly in read-only bwrap CI */
+	/* Ordinary file branch FIFO + temp dir when workspace is writable; skip cleanly in read-only bwrap CI */
 	char ord_cwd[256] = "";
-	if (!getcwd(ord_cwd, sizeof(ord_cwd)) || strncmp(ord_cwd, "/home/dev/", 10u) != 0) {
+	if (!getcwd(ord_cwd, sizeof(ord_cwd))) {
 		snprintf(ord_cwd, sizeof(ord_cwd), "/home/dev/src/cantseegravity");
 	}
 	char ord_root[320];

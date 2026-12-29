@@ -6141,7 +6141,16 @@ static size_t render_tools_catalog_json(const csg_mcp_client_t *mcp, char *out, 
 }
 
 static void resolve_conv_workspace_dir(const char *conv_id, char *out_dir, size_t cap) {
-	snprintf(out_dir, cap, "/home/dev/src/cantseegravity");
+	struct stat def_st;
+	const char *env_ws = getenv("CSG_WORKSPACE_DIR");
+	if (env_ws && env_ws[0] == '/' && strstr(env_ws, "..") == NULL &&
+	    stat(env_ws, &def_st) == 0 && S_ISDIR(def_st.st_mode)) {
+		snprintf(out_dir, cap, "%s", env_ws);
+	} else if (stat("/home/dev/src/cantseegravity", &def_st) == 0 && S_ISDIR(def_st.st_mode)) {
+		snprintf(out_dir, cap, "/home/dev/src/cantseegravity");
+	} else if (getcwd(out_dir, cap) == NULL) {
+		snprintf(out_dir, cap, ".");
+	}
 	if (!conv_id || conv_id[0] == '\0') return;
 	sqlite3 *db = NULL;
 	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
@@ -6167,7 +6176,8 @@ static void resolve_conv_workspace_dir(const char *conv_id, char *out_dir, size_
 						cand[w] = '\0';
 						struct stat st;
 						if (cand[0] == '/' && strstr(cand, "..") == NULL &&
-						    strncmp(cand, "/home/dev/src/", 14) == 0 &&
+						    (strncmp(cand, "/home/dev/src/", 14) == 0 ||
+						     strncmp(cand, "/home/user/src/", 15) == 0) &&
 						    stat(cand, &st) == 0 && S_ISDIR(st.st_mode)) {
 							snprintf(out_dir, cap, "%s", cand);
 						}
@@ -6609,7 +6619,20 @@ static void handle_api_file(int cfd, const char *conv_id_in, const char *req_pat
 			}
 			return;
 		}
-		if (strncmp(resolved, "/home/dev/", 10) != 0) {
+		char repo_real[PATH_MAX];
+		bool in_repo = false;
+		if (realpath(repo_dir, repo_real) != NULL) {
+			size_t rlen = strlen(repo_real);
+			if (strncmp(resolved, repo_real, rlen) == 0 &&
+			    (resolved[rlen] == '/' || resolved[rlen] == '\0')) {
+				in_repo = true;
+			}
+		}
+		const char *home_env = getenv("HOME");
+		bool in_home = (home_env && home_env[0] == '/' &&
+		                strncmp(resolved, home_env, strlen(home_env)) == 0 &&
+		                resolved[strlen(home_env)] == '/');
+		if (!in_repo && !in_home && strncmp(resolved, "/home/dev/", 10) != 0) {
 			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"outside_home_forbidden\"}");
 			return;
 		}
@@ -10639,7 +10662,7 @@ static size_t render_thread_snapshot_json(
 	size_t art_len = render_conv_artifacts_json(conv_id, sc->sub_buf, sizeof(sc->sub_buf));
 	if (art_len >= 2u && pos + art_len + 32u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"artifacts\":%.*s", (int)art_len, sc->sub_buf));
-	} else {
+	} else if (pos + 16u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"artifacts\":[]"));
 	}
 
@@ -13734,12 +13757,13 @@ static void w70_load_personas_from_dir(
 		                    strcmp(pid, "kali-gamma") == 0 ||
 		                    strcmp(pid, "kali-beta") == 0);
 		snprintf(p->default_thinking_level, sizeof(p->default_thinking_level), "high");
+		char combined[sizeof(p->default_base_model)];
 		if (p->provider[0] && p->base_model[0]) {
-			snprintf(p->default_base_model, sizeof(p->default_base_model),
-			         "%.47s:%.78s", p->provider, p->base_model);
+			snprintf(combined, sizeof(combined), "%.47s:%.78s", p->provider, p->base_model);
 		} else {
-			snprintf(p->default_base_model, sizeof(p->default_base_model), "%.127s", p->base_model);
+			snprintf(combined, sizeof(combined), "%.127s", p->base_model);
 		}
+		memcpy(p->default_base_model, combined, sizeof(p->default_base_model));
 		static char sys_tmp[16384];
 		if (extract_json_str(pbuf, "system", sys_tmp, sizeof(sys_tmp))) {
 			p->system_chars = strlen(sys_tmp);
