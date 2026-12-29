@@ -41,15 +41,15 @@ for (const entry of manifest.assets) {
 
 const sprite = getBrandSpriteMarkup();
 for (const [id, vb] of [
-  ["csg-brand-mark", "0 0 180 180"],
-  ["csg-brand-mark-color", "0 0 96 96"],
-  ["csg-brand-mark-tight", "14 15 178 178"],
+  ["csg-brand-mark", "0 0 400 400"],
+  ["csg-brand-mark-color", "0 0 400 400"],
+  ["csg-brand-mark-tight", "0 12 400 368"],
   ["csg-brand-google-g", "0 0 512 512"],
   ["csg-brand-chrome-product", "0 -960 960 960"],
   ["csg-brand-chevron-down", "0 -960 960 960"],
   ["csg-brand-download", "0 -960 960 960"],
   ["csg-brand-joint", "0 0 24 24"],
-  ["csg-brand-favicon", "0 0 100 100"]
+  ["csg-brand-favicon", "0 0 400 400"]
 ]) {
   assert.ok(
     sprite.includes(`id="${id}" viewBox="${vb}"`),
@@ -58,9 +58,9 @@ for (const [id, vb] of [
 }
 
 const headTags = getBrandHeadTags();
-assert.ok(headTags.includes("<title>Antigravity</title>"));
-assert.ok(headTags.includes("/brand/icons/antigravity-192x192.png"));
-assert.ok(headTags.includes("/brand/icons/antigravity-512x512.png"));
+assert.ok(headTags.includes("<title>Darkmatter</title>"));
+assert.ok(headTags.includes("/brand/icons/darkmatter-192x192.png"));
+assert.ok(headTags.includes("/brand/icons/darkmatter-512x512.png"));
 assert.ok(headTags.includes("/brand/icons/apple-touch-icon.png"));
 assert.ok(headTags.includes("/manifest.webmanifest"));
 
@@ -86,7 +86,7 @@ const r1 = mockReq("/brand/icons/icon.png");
 assert.equal(r1.handled, true);
 assert.equal(r1.status, 200);
 assert.equal(r1.headers["Content-Type"], "image/png");
-assert.equal(r1.body.length, 53271);
+assert.equal(r1.body.length, fs.statSync(path.join(__dirname, "icons/icon.png")).size);
 
 const r2 = mockReq("/brand/icons/icon.png", { "if-none-match": r1.headers.ETag });
 assert.equal(r2.handled, true);
@@ -95,7 +95,7 @@ assert.equal(r2.status, 304);
 const r3 = mockReq("/favicon.ico");
 assert.equal(r3.handled, true);
 assert.equal(r3.status, 200);
-assert.equal(r3.body.length, 184271);
+assert.equal(r3.body.length, fs.statSync(path.join(__dirname, "icons/icon.ico")).size);
 
 const r4 = mockReq("/manifest.webmanifest");
 assert.equal(r4.handled, true);
@@ -134,7 +134,8 @@ for (const fam of ["orchestrator", "gemini", "claude", "openai", "opencode", "fr
 }
 const gemSvg = getFamilyIconSvg("gemini", { idPrefix: "chip-" });
 assert.ok(gemSvg.includes('id="chip-agy-gem-base"') && gemSvg.includes('url(#chip-agy-gem-base)'));
-assert.ok(gemSvg.includes("#EA4335") && gemSvg.includes("#FBBC04") && gemSvg.includes("#34A853") && gemSvg.includes("#4285F4"));
+assert.ok(gemSvg.includes("#b668a4") && gemSvg.includes("#caaa6f") && gemSvg.includes("#4cbd9f") && gemSvg.includes("#3884f4"));
+assert.ok(!gemSvg.includes("#EA4335") && !gemSvg.includes("#FBBC04"), "Muddy rainbow Gemini colors must be removed");
 
 const jointSvg = getJointIconSvg();
 assert.ok(jointSvg.includes("jb-cone") && jointSvg.includes("jb-filter") && jointSvg.includes("jb-ember"));

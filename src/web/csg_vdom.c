@@ -227,6 +227,99 @@ bool csg_vdom_mount_registered(csg_vdom_t *v, csg_uikit_surface_id_t id) {
 	return true;
 }
 
+typedef struct {
+	uint8_t *buf;
+	uint32_t cap;
+	uint32_t len;
+	bool     overflow;
+} csg_raw_patch_writer_t;
+
+static bool raw_put_u8(csg_raw_patch_writer_t *w, uint8_t b) {
+	if (w->overflow || w->len + 1u > w->cap) {
+		w->overflow = true;
+		return false;
+	}
+	w->buf[w->len++] = b;
+	return true;
+}
+
+static bool raw_put_u16(csg_raw_patch_writer_t *w, uint16_t x) {
+	if (w->overflow || w->len + 2u > w->cap) {
+		w->overflow = true;
+		return false;
+	}
+	w->buf[w->len++] = (uint8_t)((x >> 8) & 0xFFu);
+	w->buf[w->len++] = (uint8_t)(x & 0xFFu);
+	return true;
+}
+
+static bool raw_put_bytes(csg_raw_patch_writer_t *w, const void *src, size_t n) {
+	if (w->overflow || n > (size_t)(w->cap - w->len)) {
+		w->overflow = true;
+		return false;
+	}
+	if (n > 0) memcpy(w->buf + w->len, src, n);
+	w->len += (uint32_t)n;
+	return true;
+}
+
+static void raw_emit_set_attr(csg_raw_patch_writer_t *w, uint16_t id,
+                              const char *k, const char *val) {
+	size_t klen = str_len(k);
+	size_t vlen = str_len(val);
+	if (klen > 255u) klen = 255u;
+	if (vlen > 65535u) vlen = 65535u;
+	if (!raw_put_u8(w, (uint8_t)CSG_PATCH_SET_ATTR)) return;
+	raw_put_u16(w, id);
+	raw_put_u8(w, (uint8_t)klen);
+	raw_put_bytes(w, k, klen);
+	raw_put_u16(w, (uint16_t)vlen);
+	raw_put_bytes(w, val, vlen);
+}
+
+uint32_t csg_vdom_emit_surface_isolated(const csg_uikit_surface_t *surface,
+                                        uint8_t *out_buf, uint32_t out_cap) {
+	if (!surface || !out_buf || out_cap == 0u) return 0u;
+	if (surface->node_count > 0u && !surface->nodes) return 0u;
+
+	csg_raw_patch_writer_t w;
+	w.buf      = out_buf;
+	w.cap      = out_cap;
+	w.len      = 0u;
+	w.overflow = false;
+
+	if (!raw_put_u8(&w, (uint8_t)CSG_PATCH_CLEAR_ROOT)) return 0u;
+
+	for (size_t i = 0; i < surface->node_count; i++) {
+		const csg_uikit_node_t *sn = &surface->nodes[i];
+		const char *tag = (sn->tag && sn->tag[0]) ? sn->tag : "div";
+		size_t tlen = str_len(tag);
+		if (tlen > 255u) tlen = 255u;
+		if (!raw_put_u8(&w, (uint8_t)CSG_PATCH_CREATE_ELEM)) return 0u;
+		raw_put_u16(&w, sn->id);
+		raw_put_u16(&w, sn->parent_id);
+		raw_put_u8(&w, (uint8_t)tlen);
+		raw_put_bytes(&w, tag, tlen);
+
+		if (sn->dom_id && sn->dom_id[0]) {
+			raw_emit_set_attr(&w, sn->id, "id", sn->dom_id);
+		}
+		if (sn->classes && sn->classes[0]) {
+			raw_emit_set_attr(&w, sn->id, "class", sn->classes);
+		}
+		if (sn->text && sn->text[0]) {
+			size_t len = str_len(sn->text);
+			if (len > 65535u) len = 65535u;
+			if (!raw_put_u8(&w, (uint8_t)CSG_PATCH_SET_TEXT)) return 0u;
+			raw_put_u16(&w, sn->id);
+			raw_put_u16(&w, (uint16_t)len);
+			raw_put_bytes(&w, sn->text, len);
+		}
+		if (w.overflow) return 0u;
+	}
+	return w.overflow ? 0u : w.len;
+}
+
 void csg_vdom_mount_surface(csg_vdom_t *v, const csg_uikit_surface_t *surface) {
 	if (!v || !surface || !surface->nodes) return;
 	for (size_t i = 0; i < surface->node_count; i++) {

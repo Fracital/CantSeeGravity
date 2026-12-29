@@ -16,7 +16,7 @@ extern "C" {
 #endif
 
 /*
- * Static-const C11 descriptor for the Antigravity agent surfaces:
+ * Static-const C11 descriptor for the Darkmatter agent surfaces:
  *   - Sidebar agent / conversation list + live status indicators
  *   - Agent detail pane, streaming phase, task/plan/todo checklist, tool-call rows
  *   - Permission preset menu & inline subagent/tool approval prompt
@@ -37,12 +37,24 @@ extern "C" {
  * Zero heap allocations, zero idle timers, static const data only.
  */
 
+#define CSG_AGENTS_SURFACE_ID 8u /* matches CSG_SURF_ID_AGENTS in src/web/csg_uikit.h */
+
 #define CSG_AGENTS_VIEWPORT_W  1829.0f
 #define CSG_AGENTS_VIEWPORT_H  983.0f
 #define CSG_AGENTS_SIDEBAR_W   256.0f
 #define CSG_AGENTS_AUX_OPEN_W  340.0f
 #define CSG_AGENTS_AUX_FULL_W  628.8f
 #define CSG_AGENTS_SUBAGENT_COLLAPSE_LIMIT 8u
+
+/* Real Gemini four-point sparkle palette */
+#define CSG_AGENTS_GEMINI_STOP_1 "#b668a4"
+#define CSG_AGENTS_GEMINI_STOP_2 "#994b75"
+#define CSG_AGENTS_GEMINI_STOP_3 "#caaa6f"
+#define CSG_AGENTS_GEMINI_STOP_4 "#c8af6c"
+#define CSG_AGENTS_GEMINI_STOP_5 "#4cbd9f"
+#define CSG_AGENTS_GEMINI_STOP_6 "#3eaf91"
+#define CSG_AGENTS_GEMINI_STOP_7 "#3990f9"
+#define CSG_AGENTS_GEMINI_STOP_8 "#3884f4"
 
 /* Node IDs (1..82) within CSG_VDOM_MAX_NODES (128), covering all 37 agents-swarm-* anchors */
 enum {
@@ -264,12 +276,43 @@ typedef enum csg_model_family {
 	CSG_FAMILY_COUNT        = 8
 } csg_model_family_t;
 
-const csg_uikit_surface_t    *csg_uikit_agents_surface(void);
-const csg_uikit_node_t       *csg_uikit_agents_find_node(uint16_t id);
-const char                   *csg_uikit_agents_find_token(const char *css_var);
-const csg_geo_icon_metrics_t *csg_uikit_agents_icon_metrics(void);
-csg_model_family_t            csg_uikit_agents_model_family(const char *model_id);
-const char                   *csg_uikit_agents_family_svg(csg_model_family_t family);
+const csg_uikit_surface_t       *csg_uikit_agents_surface(void);
+const csg_uikit_node_t          *csg_uikit_agents_find_node(uint16_t id);
+const csg_uikit_event_binding_t *csg_uikit_agents_find_event(uint16_t event_id);
+const char                      *csg_uikit_agents_find_token(const char *css_var);
+const csg_geo_icon_metrics_t    *csg_uikit_agents_icon_metrics(void);
+csg_model_family_t               csg_uikit_agents_model_family(const char *model_id);
+const char                      *csg_uikit_agents_family_svg(csg_model_family_t family);
+
+/*
+ * Zero-allocation binary VDOM patch emitter writing CLEAR_ROOT + CREATE_ELEM +
+ * SET_ATTR(id, class) + SET_TEXT ops directly into out_buf (matches the wire
+ * format decoded by web/ui/vdom/csg_vdom_applier.js and src/web/csg_vdom.c).
+ * Returns byte length written, or 0 on invalid arguments or overflow.
+ */
+uint32_t csg_uikit_agents_emit_surface(uint8_t *out_buf, uint32_t out_cap);
+
+/*
+ * Zero-allocation event action resolver/formatter for events 7001..7029.
+ * Writes "<action_name>" (or "<action_name>:<payload>" when payload is non-empty)
+ * into out_buf. Returns false if event_id is unknown or out_buf is too small.
+ */
+bool csg_uikit_agents_dispatch_event(
+	uint16_t event_id,
+	const char *payload,
+	size_t payload_len,
+	char *out_buf,
+	size_t out_cap
+);
+
+/*
+ * Pure static-const provider native tool lookup by provider slug and generic
+ * tool name (zero heap allocation, safe under CSG_WASM=1 without external deps).
+ */
+const char *csg_uikit_agents_tool_native_name_by_slug(
+	const char *provider_slug,
+	const char *generic_tool
+);
 
 const char *csg_uikit_agents_run_status_name(csg_cascade_run_status_t status);
 const char *csg_uikit_agents_step_status_name(csg_cortex_step_status_t status);

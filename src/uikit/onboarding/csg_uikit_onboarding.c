@@ -28,20 +28,20 @@ static void copy_cstr(char *dst, size_t cap, const char *src) {
 static const csg_onboarding_step_t k_onboarding_steps[] = {
 	{
 		2u, "welcome-signin", "Sign In",
-		"Welcome to Antigravity!",
-		"Sign in with your Google account or enterprise SSO to get started.",
+		"How do you want to use Darkmatter?",
+		"Customize your profile, link a running session, or pick a provider.",
 		"onboarding-unified-sign-in",
 		CSG_ONB_PROVENANCE_DESIGN,
-		"parity/reverse/bundles/main.js@10854520; en.json 6866807950042985882",
+		"web/ui/onboarding/onboarding_flow.js",
 		48.0f, 144.0f, 260.0f, 36.0f
 	},
 	{
 		1u, "theme-picker", "Theme",
-		"Choose your theme",
-		"Pick Stock Dark, Stock Light, or follow your system preference.",
+		"Choose your appearance",
+		"Pick T-Mobile Velvet, Stock Dark, Midnight Obsidian, or Stock Light.",
 		"onboarding-theme-picker",
 		CSG_ONB_PROVENANCE_DESIGN,
-		"parity/reverse/bundles/main.js@10887590; parity/css/custom_properties.json",
+		"web/ui/settings/theme_presets.js",
 		0.0f, 0.0f, 0.0f, 0.0f
 	},
 	{
@@ -54,30 +54,30 @@ static const csg_onboarding_step_t k_onboarding_steps[] = {
 		715.0f, 227.0f, 624.0f, 112.0f
 	},
 	{
-		7u, "terms-telemetry", "Terms & Telemetry",
-		"Terms of Service & Data Use",
-		"When toggled on, Antigravity collects usage data to help Google enhance performance and features.",
+		7u, "terms-telemetry", "Privacy",
+		"Local-First Privacy",
+		"Darkmatter runs without corporate telemetry or marketing opt-ins by default.",
 		"post-onboarding-terms-body",
 		CSG_ONB_PROVENANCE_DESIGN,
-		"parity/reverse/bundles/main.js@10201300 (A5d); en.json 1275456133117002870",
+		"web/ui/onboarding/onboarding_flow.js",
 		715.0f, 368.0f, 624.0f, 152.0f
 	},
 	{
-		8u, "starter-plugins", "Starter Plugins",
-		"Build with Google",
-		"Select starter plugins to install for your workspace.",
+		8u, "starter-plugins", "Providers",
+		"Choose your providers",
+		"Use free browser providers, link a desktop session, or bring an API key.",
 		"onboarding-starter-plugins",
 		CSG_ONB_PROVENANCE_DESIGN,
-		"parity/reverse/bundles/main.js@10888322 (z===8 fie)",
+		"web/ui/onboarding/onboarding_flow.js",
 		0.0f, 0.0f, 0.0f, 0.0f
 	},
 	{
-		10u, "persona", "Role",
-		"How will you use Antigravity?",
-		"Select a role to tailor workspace suggestions.",
+		10u, "persona", "Profile",
+		"How do you want to use Darkmatter?",
+		"Set your display name, avatar, and appearance right on arrival.",
 		"onboarding-persona-picker",
 		CSG_ONB_PROVENANCE_DESIGN,
-		"parity/reverse/bundles/main.js@10887421 (z===10 jie)",
+		"web/ui/onboarding/onboarding_flow.js",
 		0.0f, 0.0f, 0.0f, 0.0f
 	},
 	{
@@ -86,8 +86,116 @@ static const csg_onboarding_step_t k_onboarding_steps[] = {
 		"Hands off to @ui-shell Home surface (CSG_DEST_HOME).",
 		"onboarding-complete-btn",
 		CSG_ONB_PROVENANCE_DESIGN,
-		"parity/reverse/bundles/main.js@10882542 (Ub===4 -> CSG_DEST_HOME)",
+		"web/ui/onboarding/onboarding_flow.js",
 		48.0f, 348.0f, 200.0f, 32.0f
+	}
+};
+
+static const csg_onb_defaults_t k_onb_defaults = {
+	"Darcy Reed",
+	"/assets/images/darcy-avatar.png",
+	"/brand/svg/darkmatter-logo.svg",
+	"tmobile-card",
+	"T-Mobile Velvet",
+	"tmobile-velvet",
+	"#05000a",
+	"#d6006c",
+	"curl -fsSL https://raw.githubusercontent.com/Fracital/Darkmatter/main/install.sh | sh",
+	"https://github.com/Fracital/Darkmatter/releases",
+	true
+};
+
+static const csg_onb_provider_spec_t k_onb_providers[] = {
+	{
+		"puter", "Puter",
+		"Instant multi-model AI right in your browser, no key required.",
+		"Free in browser",
+		CSG_ONB_CAP_PUTER | CSG_ONB_CAP_WEB_OAUTH,
+		false, true
+	},
+	{
+		"gemini", "Google / Gemini",
+		"Sign in for Gemini models with browser OAuth.",
+		"Web ready",
+		CSG_ONB_CAP_WEB_OAUTH | CSG_ONB_CAP_API_KEY,
+		false, true
+	},
+	{
+		"aistudio", "AI Studio",
+		"Connect Google AI Studio projects and Gemini API access.",
+		"Web ready",
+		CSG_ONB_CAP_WEB_OAUTH | CSG_ONB_CAP_API_KEY,
+		false, true
+	},
+	{
+		"openai", "OpenAI / ChatGPT",
+		"Use GPT and o-series models in the browser or with a key.",
+		"Web ready",
+		CSG_ONB_CAP_WEB_OAUTH | CSG_ONB_CAP_API_KEY,
+		false, true
+	},
+	{
+		"minimax", "MiniMax",
+		"Fast MiniMax reasoning and coding models.",
+		"Web ready",
+		CSG_ONB_CAP_WEB_OAUTH | CSG_ONB_CAP_API_KEY,
+		false, true
+	},
+	{
+		"opencode", "OpenCode",
+		"Connect OpenCode workspaces and models.",
+		"Web ready",
+		CSG_ONB_CAP_WEB_OAUTH | CSG_ONB_CAP_API_KEY,
+		false, true
+	},
+	{
+		"freebuff", "Freebuff",
+		"Free community inference endpoints ready to go.",
+		"Web ready",
+		CSG_ONB_CAP_WEB_OAUTH,
+		false, true
+	},
+	{
+		"claude-cli", "Claude Code CLI",
+		"Local Claude Code runtime bridged from your desktop.",
+		"Desktop app required",
+		CSG_ONB_CAP_DESKTOP_REQUIRED | CSG_ONB_CAP_API_KEY,
+		true, false
+	},
+	{
+		"gemini-cli", "Gemini CLI",
+		"Local Gemini CLI tooling running on your workstation.",
+		"Desktop app required",
+		CSG_ONB_CAP_DESKTOP_REQUIRED,
+		true, false
+	},
+	{
+		"local-firejail", "Local Host / Firejail Agent",
+		"Sandboxed local shell, git, and Firejail agent execution.",
+		"Desktop app required",
+		CSG_ONB_CAP_DESKTOP_REQUIRED | CSG_ONB_CAP_QR_SCAN,
+		true, false
+	},
+	{
+		"qr-sync", "Scan QR / Link Session",
+		"Pair with a running daemon or desktop session using QR or sync code.",
+		"Zero-nag sync",
+		CSG_ONB_CAP_QR_SCAN,
+		false, true
+	},
+	{
+		"api-key", "Use an API Key",
+		"Bring your own Gemini, Anthropic, OpenAI, OpenRouter, or custom URL.",
+		"Local storage",
+		CSG_ONB_CAP_API_KEY,
+		false, true
+	},
+	{
+		"guest", "Continue as Guest",
+		"Explore the browser workspace immediately with zero sign-in.",
+		"Instant",
+		CSG_ONB_CAP_GUEST,
+		false, true
 	}
 };
 
@@ -137,12 +245,12 @@ static const csg_uikit_node_t k_onboarding_nodes[] = {
 	},
 	{
 		CSG_ONB_NODE_LOGO, CSG_ONB_NODE_BRAND_SHELL, "div", "onboarding-logo",
-		"flex items-center justify-center", "Antigravity",
+		"flex items-center justify-center", "Darkmatter",
 		886.0f, 28.0f, 42.0f, 42.0f, 0, 0
 	},
 	{
 		CSG_ONB_NODE_LOGO_CAPTION, CSG_ONB_NODE_BRAND_SHELL, "div", "onboarding-logo-caption",
-		"text-xs text-muted-foreground", "Google Antigravity",
+		"text-xs text-muted-foreground", "Darkmatter",
 		886.0f, 80.5f, 42.0f, 21.0f, 0, 0
 	},
 	/* Step 2: Welcome & Account Sign-In */
@@ -469,7 +577,44 @@ const csg_analytics_rpc_spec_t *csg_uikit_onboarding_analytics_rpcs(size_t *out_
 }
 
 const char *csg_uikit_onboarding_changelog_url(void) {
-	return "https://antigravity.google/docs/changelog";
+	return "https://github.com/Fracital/Darkmatter/releases";
+}
+
+const csg_onb_provider_spec_t *csg_uikit_onboarding_providers(size_t *out_count) {
+	if (out_count) {
+		*out_count = sizeof(k_onb_providers) / sizeof(k_onb_providers[0]);
+	}
+	return k_onb_providers;
+}
+
+const csg_onb_provider_spec_t *csg_uikit_onboarding_find_provider(const char *id) {
+	if (!id || id[0] == '\0') {
+		return NULL;
+	}
+	size_t count = sizeof(k_onb_providers) / sizeof(k_onb_providers[0]);
+	for (size_t i = 0; i < count; i++) {
+		if (strcmp(k_onb_providers[i].id, id) == 0) {
+			return &k_onb_providers[i];
+		}
+	}
+	return NULL;
+}
+
+const csg_onb_defaults_t *csg_uikit_onboarding_defaults(void) {
+	return &k_onb_defaults;
+}
+
+bool csg_uikit_onboarding_provider_is_available(
+	const csg_onb_provider_spec_t *provider,
+	bool is_desktop
+) {
+	if (!provider) {
+		return false;
+	}
+	if (is_desktop) {
+		return true;
+	}
+	return !provider->requires_desktop && provider->web_ready;
 }
 
 /* --- Onboarding Preferences (updater-onboarding-0001..0008) --- */

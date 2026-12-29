@@ -25,6 +25,22 @@ const SHELL_HTML_CANDIDATES = [
   path.resolve(__dirname, "../../../ui/shell/index.html"),
 ].filter(Boolean);
 
+export const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://js.puter.com https://*.puter.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' data: blob: https:",
+  "connect-src 'self' data: blob: https: wss:",
+  "worker-src 'self' blob:",
+  "frame-src 'self' blob: https:",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+
 export const NO_STORE_HEADERS = Object.freeze({
   "Cache-Control": "private, no-store, no-cache, must-revalidate, max-age=0",
   "Pragma": "no-cache",
@@ -32,6 +48,8 @@ export const NO_STORE_HEADERS = Object.freeze({
   "Vary": "Cookie, Authorization",
   "Surrogate-Control": "no-store",
   "CDN-Cache-Control": "no-store",
+  "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+  "Cross-Origin-Resource-Policy": "same-origin",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
@@ -72,9 +90,46 @@ export function sanitizeSsrValue(val) {
   return val;
 }
 
-const SSR_HMAC_KEY_PATH = process.env.CSG_SSR_HMAC_KEY_PATH || (fs.existsSync("/var/lib/cantseegravity") ? "/var/lib/cantseegravity/ssr_hmac.key" : "/tmp/csg_ssr_hmac.key");
+const DEFAULT_SSR_HMAC_KEY_PATH = "/var/lib/cantseegravity/ssr_hmac.key";
 const SSR_SESSION_TTL_SEC = 30 * 24 * 60 * 60;
 let cachedSsrHmacKey = null;
+
+function isPrivateStat(st, uid) {
+  if (!st || st.isSymbolicLink()) return false;
+  if (typeof uid === "number" && st.uid !== uid) return false;
+  return (st.mode & 0o077) === 0;
+}
+
+function isPrivateKeyDir(dirPath, uid) {
+  const resolved = path.resolve(dirPath);
+  if (resolved === "/tmp" || resolved === "/var/tmp") return false;
+  try {
+    const st = fs.lstatSync(resolved);
+    return st.isDirectory() && isPrivateStat(st, uid);
+  } catch {
+    return false;
+  }
+}
+
+function readPrivateHmacKey(keyPath, uid) {
+  try {
+    const st = fs.lstatSync(keyPath);
+    if (!st.isFile() || !isPrivateStat(st, uid)) return null;
+    const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0);
+    const fd = fs.openSync(keyPath, flags);
+    try {
+      const fst = fs.fstatSync(fd);
+      if (!fst.isFile() || !isPrivateStat(fst, uid)) return null;
+      if (fst.dev !== st.dev || fst.ino !== st.ino) return null;
+      const buf = fs.readFileSync(fd);
+      return buf.length >= 32 ? buf : null;
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return null;
+  }
+}
 
 function getSsrHmacKey() {
   if (cachedSsrHmacKey) return cachedSsrHmacKey;
@@ -83,35 +138,39 @@ function getSsrHmacKey() {
     cachedSsrHmacKey = Buffer.from(envKey, "utf8");
     return cachedSsrHmacKey;
   }
-  try {
-    const existing = fs.readFileSync(SSR_HMAC_KEY_PATH);
-    if (existing.length >= 32) {
-      cachedSsrHmacKey = existing;
-      return cachedSsrHmacKey;
-    }
-  } catch {}
   const fresh = crypto.randomBytes(32);
+  const keyPath = String(process.env.CSG_SSR_HMAC_KEY_PATH || "").trim() || DEFAULT_SSR_HMAC_KEY_PATH;
+  const uid = typeof process.getuid === "function" ? process.getuid() : null;
+  if (!path.isAbsolute(keyPath) || !isPrivateKeyDir(path.dirname(keyPath), uid)) {
+    /* Refuse /tmp or shared/symlinked dirs; fail closed to ephemeral CSPRNG key in memory. */
+    cachedSsrHmacKey = fresh;
+    return cachedSsrHmacKey;
+  }
+  const existing = readPrivateHmacKey(keyPath, uid);
+  if (existing) {
+    cachedSsrHmacKey = existing;
+    return cachedSsrHmacKey;
+  }
   try {
-    const fd = fs.openSync(SSR_HMAC_KEY_PATH, "wx", 0o600);
+    const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW || 0);
+    const fd = fs.openSync(keyPath, flags, 0o600);
     try {
       fs.writeSync(fd, fresh);
     } finally {
       fs.closeSync(fd);
     }
-    try { fs.chmodSync(SSR_HMAC_KEY_PATH, 0o600); } catch {}
+    try { fs.chmodSync(keyPath, 0o600); } catch {}
     cachedSsrHmacKey = fresh;
     return cachedSsrHmacKey;
   } catch (err) {
     if (err && err.code === "EEXIST") {
-      try {
-        const raced = fs.readFileSync(SSR_HMAC_KEY_PATH);
-        if (raced.length >= 32) {
-          cachedSsrHmacKey = raced;
-          return cachedSsrHmacKey;
-        }
-      } catch {}
+      const raced = readPrivateHmacKey(keyPath, uid);
+      if (raced) {
+        cachedSsrHmacKey = raced;
+        return cachedSsrHmacKey;
+      }
     }
-    /* Fail closed on disk: do not fall back to non-exclusive writeFileSync (symlink risk). Keep ephemeral key in memory. */
+    /* Fail closed on disk: do not fall back to non-exclusive writes or unverified files. */
     cachedSsrHmacKey = fresh;
     return cachedSsrHmacKey;
   }
@@ -2220,14 +2279,13 @@ export function injectSsrIntoShellHtml(state) {
       .replace(/<div id="sidebar-footer"[\s\S]*?(?=\s*<\/aside>)/, () => anonFooterHtml)
       .replace(/tickletickets@outlook\.com/g, "")
       .replace(/Welcome back, Darcy\./g, "Welcome back.")
-      .replace(/Account menu: Darcy Reed, Ultra/g, "Sign in")
-      .replace(/aria-label="Darcy Reed[^"]*"/g, 'aria-label="Sign in"')
-      .replace(/title="Darcy Reed[^"]*"/g, 'title="Sign in"')
-      .replace(/alt="Darcy Reed"/g, 'alt="Guest"')
+      .replace(/Account menu: Darcy Reed, Ultra/g, "Darcy Reed &middot; Guest account menu")
+      .replace(/aria-label="Darcy Reed[^"]*"/g, 'aria-label="Darcy Reed &middot; Guest account menu"')
+      .replace(/title="Darcy Reed[^"]*"/g, 'title="Darcy Reed &middot; Guest"')
+      .replace(/alt="Darcy Reed"/g, 'alt="Darcy Reed"')
       .replace(/Darcy Reed Ultra Footer/g, "Account Footer")
-      .replace(/>Darcy Reed</g, ">Sign in<")
-      .replace(/>&middot; Ultra</g, ">Guest<")
-      .replace(/<img[^>]*darcy-avatar[^>]*>/gi, '<span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;line-height:1;font-size:12px;font-weight:500;">?</span>')
+      .replace(/>&middot; Ultra</g, ">&middot; Guest<")
+      .replace(/<img[^>]*darcy-avatar[^>]*>/gi, '<span class="bg-secondary text-foreground" style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:9999px;line-height:1;font-size:12px;font-weight:500;">D</span>')
       .replace(
         /<button([^>]*\bid="csg-ssh-footer-btn"[^>]*?)style="([^"]*)"/i,
         '<button$1hidden style="display:none;$2"'

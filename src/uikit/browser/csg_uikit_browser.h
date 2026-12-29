@@ -12,7 +12,7 @@ extern "C" {
 #endif
 
 /*
- * Static-const C11 descriptor for the Antigravity Browser, Webview & Computer
+ * Static-const C11 descriptor for the Darkmatter Browser, Webview & Computer
  * Actuator surfaces (283 parity rows: browser-actuator-0001..0283).
  *
  * Grounded in:
@@ -44,6 +44,31 @@ extern "C" {
 #define CSG_BROWSER_HEADER_H    40.0f
 #define CSG_BROWSER_BODY_W     620.8f
 #define CSG_BROWSER_BODY_H     935.0f
+
+/* Assigned numeric surface ID in src/web/csg_uikit.h (CSG_SURF_ID_BROWSER) */
+#define CSG_BROWSER_SURFACE_ID_HINT 31u
+
+/* Verbatim Chrome product icon (web/ui/brand/svg/chrome-product-icon.svg) */
+#define CSG_BROWSER_CHROME_ICON_PATH    "/brand/svg/chrome-product-icon.svg"
+#define CSG_BROWSER_CHROME_ICON_VIEWBOX "0 -960 960 960"
+#define CSG_BROWSER_CHROME_ICON_PATH_D \
+	"M375.46-372.46Q418.62-329.31 480-329.31t104.54-43.15T627.69-477T584.54-581.54T480-624.69T375.46-581.54T332.31-477t43.15,104.54ZM480-255.46q11.85,0 23.08-1.19t22.08-3.81L438.46-110.77Q299-126.62 204.89-230.08t-94.11-246.8q0-38.84 7.42-75.37t22.27-69.82l147.62,255.8q28.6,49.87 79.35,80.34T480-255.46Zm0.09-443.07q-73.82,0-131.04,42.92T269.69-546.23L183-695.92q50.77-68.61 127.78-109.46t169.23-40.85q91.3,0 167.76,40.23T775.38-698.54H480.09Zm337.83,73.85q15.46,33.92 23.38,71.04t7.92,76.78q0,142.99-93.61,246.31T524.15-110.77L671.97-366.3q13.86-23.98 21.71-52.12T701.54-477q0-43.33-15.15-80.66t-41.85-67.03H817.92Z"
+
+/* Gemini 6-stop palette (zero muddy 4-color rainbow stops) */
+#define CSG_BROWSER_GEMINI_STOP_1 "#b668a4"
+#define CSG_BROWSER_GEMINI_STOP_2 "#994b75"
+#define CSG_BROWSER_GEMINI_STOP_3 "#caaa6f"
+#define CSG_BROWSER_GEMINI_STOP_4 "#4cbd9f"
+#define CSG_BROWSER_GEMINI_STOP_5 "#3990f9"
+#define CSG_BROWSER_GEMINI_STOP_6 "#3884f4"
+
+/* Dusk STOMP proxy defaults (matching web/ui/dusk/dusk_stomp.js) */
+#define CSG_BROWSER_STOMP_DEFAULT_DIR   "/stomp/"
+#define CSG_BROWSER_STOMP_PRIMARY_RELAY "wss://vibeos.fracit.al/wisp/"
+#define CSG_BROWSER_STOMP_RELAY_COUNT   3u
+#define CSG_BROWSER_STOMP_ASSET_COUNT   5u
+#define CSG_BROWSER_DEFAULT_MODE        "stomp-web"
+#define CSG_BROWSER_DEFAULT_SESSION_ID  ""
 
 /* Captured runtime timing/budget constants (wcvZOrderController.js & computerActuatorHandler.js) */
 #define CSG_WCV_CAPTURE_RETRY_MS             35u
@@ -223,10 +248,51 @@ typedef struct csg_browser_security_module {
 	csg_browser_impl_kind_t impl_kind;
 } csg_browser_security_module_t;
 
+typedef enum {
+	CSG_BROWSER_MODE_LOCAL     = 0,
+	CSG_BROWSER_MODE_STOMP_WEB = 1,
+	CSG_BROWSER_MODE_REMOTE    = 2
+} csg_browser_transport_mode_t;
+
+typedef enum {
+	CSG_BROWSER_SEC_NEUTRAL   = 0,
+	CSG_BROWSER_SEC_SECURE    = 1,
+	CSG_BROWSER_SEC_INSECURE  = 2,
+	CSG_BROWSER_SEC_DANGEROUS = 3
+} csg_browser_security_state_t;
+
+typedef struct csg_browser_icon_desc {
+	const char *name;
+	const char *path;
+	const char *view_box;
+	const char *path_d;
+	uint16_t    width;
+	uint16_t    height;
+} csg_browser_icon_desc_t;
+
+typedef struct csg_browser_nav_check {
+	bool                         allowed;
+	bool                         dangerous;
+	csg_browser_security_state_t security;
+	const char                  *scheme;
+} csg_browser_nav_check_t;
+
 /* Primary UIKit surface descriptor (consumed by csg_vdom_mount_surface) */
 const csg_uikit_surface_t *csg_uikit_browser_surface(void);
+/* Compact integrated browser widget descriptor (for mountIntegratedBrowserWidget A/B slot) */
+const csg_uikit_surface_t *csg_uikit_browser_widget_surface(void);
 const csg_uikit_node_t    *csg_uikit_browser_find_node(uint16_t id);
 const char                *csg_uikit_browser_find_token(const char *css_var);
+
+/* Zero-malloc runtime helpers for WASM/JS parity (matches dusk_stomp.js) */
+const csg_browser_icon_desc_t *csg_uikit_browser_icons(size_t *out_count);
+const char *const             *csg_uikit_browser_stomp_relays(size_t *out_count);
+const char *const             *csg_uikit_browser_stomp_assets(size_t *out_count);
+csg_browser_nav_check_t        csg_uikit_browser_check_nav_url(const char *raw_url, bool allow_about);
+const char                    *csg_uikit_browser_security_label(csg_browser_security_state_t security);
+const char                    *csg_uikit_browser_mode_name(csg_browser_transport_mode_t mode);
+bool                           csg_uikit_browser_permission_denied(const char *permission,
+                                                                   bool agent_controlling);
 
 /* Complete static-const parity catalogs covering all 283 checklist rows */
 const csg_browser_ipc_entry_t       *csg_uikit_browser_preload_channels(size_t *out_count);

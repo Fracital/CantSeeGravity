@@ -8,6 +8,7 @@
  */
 
 export const OVERLAY_LAYERS = Object.freeze({
+  BASE: 10,
   SIDEBAR_BACKDROP: 40,
   SIDEBAR_DRAWER: 50,
   SHEET_BACKDROP: 4000,
@@ -16,9 +17,28 @@ export const OVERLAY_LAYERS = Object.freeze({
   QUICK_INPUT: 5050,
   POPOVER: 6000,
   WEBVIEW_CARD: 6000,
+  DEVICE_CHOOSER: 6000,
+  HOTBOX: 6000,
   TOAST: 7000,
+  NUX_TOAST: 7000,
   TOOLTIP: 8000,
 });
+
+export const OVERLAY_MAX_TOASTS = 5;
+export const TOOLTIP_SIDE_OFFSET = 6;
+
+export function shouldUseCustomDialogs() {
+  try {
+    return Boolean(
+      typeof window !== "undefined" &&
+        window.CSGVdomApplier &&
+        typeof window.CSGVdomApplier.shouldUseCustom === "function" &&
+        window.CSGVdomApplier.shouldUseCustom("dialogs")
+    );
+  } catch {
+    return false;
+  }
+}
 
 export const SETTINGS_MODAL_REF = Object.freeze({
   id: "settings-modal",
@@ -330,6 +350,111 @@ export const OVERLAY_REGISTRY = Object.freeze([
     routeOrAction: "tooltip:show",
     source: "parity/reverse/bundles/main.js@4061853 (OEb zIndex: 8000), @4066500",
   }),
+  Object.freeze({
+    id: "qr-sync-modal",
+    kind: "dialog",
+    title: "Link Device with Sync Chain",
+    triggerId: "trigger-qr-sync-modal",
+    layer: "MODAL",
+    zIndex: OVERLAY_LAYERS.MODAL,
+    backdropZ: OVERLAY_LAYERS.MODAL,
+    modal: true,
+    focusTrap: true,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: true }),
+    rect: Object.freeze({ x: 634.5, y: 161.5, w: 560, h: 660 }),
+    routeOrAction: "/v1/trust/qr-code",
+    source: "docs/sync/qr-enrollment-spec.md",
+  }),
+  Object.freeze({
+    id: "sidecar-logs-dialog",
+    kind: "dialog",
+    title: "Sidecar Logs",
+    triggerId: null,
+    layer: "MODAL",
+    zIndex: OVERLAY_LAYERS.MODAL,
+    backdropZ: OVERLAY_LAYERS.MODAL,
+    modal: true,
+    focusTrap: true,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: true }),
+    rect: Object.freeze({ x: 626, y: 231, w: 576, h: 520 }), // max-w-xl h-[520px]
+    routeOrAction: "dialog:sidecar:logs",
+    source: "parity/reverse/bundles/main.js@9287715, @9293494",
+  }),
+  Object.freeze({
+    id: "markdown-table-modal",
+    kind: "dialog",
+    title: "Table Preview",
+    triggerId: null,
+    layer: "MODAL",
+    zIndex: OVERLAY_LAYERS.MODAL,
+    backdropZ: OVERLAY_LAYERS.MODAL,
+    modal: true,
+    focusTrap: true,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: true }),
+    rect: Object.freeze({ x: 214, y: 140, w: 1400, h: 700 }),
+    routeOrAction: "dialog:markdown:table",
+    source: "parity/reverse/bundles/main.js@5534693",
+  }),
+  Object.freeze({
+    id: "raw-text-lightbox-modal",
+    kind: "dialog",
+    title: "Raw Text Preview",
+    triggerId: null,
+    layer: "MODAL",
+    zIndex: OVERLAY_LAYERS.MODAL,
+    backdropZ: OVERLAY_LAYERS.MODAL,
+    modal: true,
+    focusTrap: true,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: true }),
+    rect: Object.freeze({ x: 183, y: 147, w: 1463, h: 688 }), // w-[80vw] max-w-[90vw] max-h-[70vh]
+    routeOrAction: "dialog:raw_text:lightbox",
+    source: "parity/reverse/bundles/main.js@9707879",
+  }),
+  Object.freeze({
+    id: "webview-device-chooser",
+    kind: "dialog",
+    title: "Select Device",
+    triggerId: null,
+    layer: "DEVICE_CHOOSER",
+    zIndex: OVERLAY_LAYERS.DEVICE_CHOOSER,
+    backdropZ: 0,
+    modal: false,
+    focusTrap: false,
+    dismiss: Object.freeze({ escape: true, outsidePress: false, closeButton: true }),
+    rect: Object.freeze({ x: 704, y: 72, w: 360, h: 260 }),
+    routeOrAction: "browser:device_chooser",
+    source: "parity/reverse/bundles/main.js@6873549 (webview-device-chooser-bubble)",
+  }),
+  Object.freeze({
+    id: "nux-toast",
+    kind: "toast",
+    title: "Announcement",
+    triggerId: null,
+    layer: "NUX_TOAST",
+    zIndex: OVERLAY_LAYERS.NUX_TOAST,
+    backdropZ: 0,
+    modal: false,
+    focusTrap: false,
+    dismiss: Object.freeze({ escape: false, outsidePress: false, closeButton: true }),
+    rect: Object.freeze({ x: 1433, y: 820, w: 384, h: 96 }),
+    routeOrAction: "nux:toast:show",
+    source: "parity/reverse/bundles/main.js@10096300 (B1d)",
+  }),
+  Object.freeze({
+    id: "hotbox-popup",
+    kind: "popover",
+    title: "Hotbox",
+    triggerId: "titlebar-extension-shortcut",
+    layer: "HOTBOX",
+    zIndex: OVERLAY_LAYERS.HOTBOX,
+    backdropZ: 0,
+    modal: false,
+    focusTrap: false,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: true }),
+    rect: Object.freeze({ x: 1041, y: 40, w: 788, h: 943 }), // 17_hotbox.png right pane
+    routeOrAction: "grid_a.open_hotbox",
+    source: "web/ui/menus/captures/17_hotbox.json, 17_hotbox.png",
+  }),
 ]);
 
 const AGY_CLOSE_ICON_SVG =
@@ -361,6 +486,9 @@ export class OverlayController {
     this.registry = new Map(registry.map((def) => [def.id, def]));
     this.stack = [];
     this.returnFocusMap = new Map();
+    this.pendingLocks = new Set();
+    this.destructiveIds = new Set();
+    this.useCustomVdom = shouldUseCustomDialogs();
     this.toasts = [];
     this.toastSeq = 0;
     this.toastExpanded = false;
@@ -375,6 +503,34 @@ export class OverlayController {
       document.addEventListener("keydown", this._onKeyDown, true);
       document.addEventListener("pointerdown", this._onPointerDown, true);
     }
+  }
+
+  setPending(id, pending) {
+    if (!id) return;
+    if (pending) this.pendingLocks.add(id);
+    else this.pendingLocks.delete(id);
+    const el = this._resolveOverlayElement(id);
+    if (el) {
+      if (pending) el.setAttribute("data-pending", "true");
+      else el.removeAttribute("data-pending");
+    }
+  }
+
+  setDestructive(id, destructive) {
+    if (!id) return;
+    if (destructive) this.destructiveIds.add(id);
+    else this.destructiveIds.delete(id);
+  }
+
+  isDismissLocked(id, reason) {
+    if (!id) return false;
+    if (this.pendingLocks.has(id) && (reason === "outsidePress" || reason === "escape")) {
+      return true;
+    }
+    if (this.destructiveIds.has(id) && reason === "outsidePress") {
+      return true;
+    }
+    return false;
   }
 
   _loadState() {
@@ -416,14 +572,32 @@ export class OverlayController {
     return document.getElementById(id) || document.querySelector(`[data-testid="${id}"]`);
   }
 
-  open(id, openerEl = document.activeElement) {
+  open(id, openerEl = typeof document !== "undefined" ? document.activeElement : null, opts = {}) {
     const def = this.registry.get(id);
     const el = this._resolveOverlayElement(id);
     if (!def || !el) return false;
 
-    if (!this.stack.includes(id)) {
-      this.stack.push(id);
-      this.returnFocusMap.set(id, openerEl instanceof HTMLElement ? openerEl : null);
+    const finalFocus =
+      opts && opts.finalFocus instanceof HTMLElement
+        ? opts.finalFocus
+        : openerEl instanceof HTMLElement
+          ? openerEl
+          : null;
+
+    const existingIdx = this.stack.indexOf(id);
+    if (existingIdx !== -1) {
+      this.stack.splice(existingIdx, 1);
+    }
+    this.stack.push(id);
+    if (finalFocus || !this.returnFocusMap.has(id)) {
+      this.returnFocusMap.set(id, finalFocus);
+    }
+
+    if (opts && opts.pending !== undefined) this.setPending(id, Boolean(opts.pending));
+    if (opts && opts.destructive !== undefined) this.setDestructive(id, Boolean(opts.destructive));
+
+    if (this.useCustomVdom || shouldUseCustomDialogs()) {
+      el.setAttribute("data-csg-dialogs-mode", "custom");
     }
 
     el.hidden = false;
@@ -433,7 +607,7 @@ export class OverlayController {
     const dialogEl = el.querySelector('[role="dialog"], [role="alertdialog"], [data-popover-popup]');
     if (dialogEl) dialogEl.setAttribute("aria-hidden", "false");
 
-    if (def.kind === "popover" && openerEl instanceof HTMLElement) {
+    if (def.kind === "popover" && openerEl instanceof HTMLElement && id !== "hotbox-popup") {
       this._positionPopover(el, openerEl);
     }
 
@@ -451,10 +625,15 @@ export class OverlayController {
     return true;
   }
 
-  close(id) {
+  close(id, opts = {}) {
     const def = this.registry.get(id);
     const el = this._resolveOverlayElement(id);
     if (!def || !el) return false;
+
+    const reason = (opts && opts.reason) || "programmatic";
+    if (!(opts && opts.force) && this.isDismissLocked(id, reason)) {
+      return false;
+    }
 
     el.setAttribute("data-closed", "");
     el.removeAttribute("data-open");
@@ -463,12 +642,15 @@ export class OverlayController {
     if (dialogEl) dialogEl.setAttribute("aria-hidden", "true");
 
     this.stack = this.stack.filter((x) => x !== id);
+    this.pendingLocks.delete(id);
+    this.destructiveIds.delete(id);
     const opener = this.returnFocusMap.get(id);
     this.returnFocusMap.delete(id);
     if (opener && opener.isConnected) opener.focus({ preventScroll: true });
     dispatchDialogsJs2Wasm(J2W_DIALOGS_NODE.modalDismiss, J2W_EV_CLICK, {
       id: String(id || ""),
       kind: def.kind || "",
+      reason,
     });
     return true;
   }
@@ -502,41 +684,73 @@ export class OverlayController {
   _onKeyDown(ev) {
     if (ev.key === "Escape") {
       this.hideTooltip();
-      for (let i = this.stack.length - 1; i >= 0; i--) {
-        const id = this.stack[i];
-        const def = this.registry.get(id);
-        if (def && def.dismiss.escape) {
+      if (this.stack.length === 0) return;
+      const topId = this.stack[this.stack.length - 1];
+      const def = this.registry.get(topId);
+      /* Strict LIFO: Escape acts ONLY on the topmost active overlay. */
+      if (def && def.dismiss.escape && !this.isDismissLocked(topId, "escape")) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.close(topId, { reason: "escape" });
+      } else if (def && def.modal) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+      return;
+    }
+
+    if (this.stack.length === 0) return;
+    const topId = this.stack[this.stack.length - 1];
+    const def = this.registry.get(topId);
+
+    if (
+      topId === "webview-device-chooser" &&
+      (ev.key === "ArrowDown" || ev.key === "ArrowUp" || ev.key === "Home" || ev.key === "End")
+    ) {
+      const root = this._resolveOverlayElement(topId);
+      if (root) {
+        const opts = Array.from(root.querySelectorAll('[role="option"]:not([aria-disabled="true"])'));
+        if (opts.length > 0) {
           ev.preventDefault();
-          ev.stopPropagation();
-          this.close(id);
-          return;
+          const curIdx = opts.indexOf(document.activeElement);
+          let nextIdx = 0;
+          if (ev.key === "Home") nextIdx = 0;
+          else if (ev.key === "End") nextIdx = opts.length - 1;
+          else if (ev.key === "ArrowDown") nextIdx = curIdx < 0 ? 0 : (curIdx + 1) % opts.length;
+          else nextIdx = curIdx <= 0 ? opts.length - 1 : curIdx - 1;
+          opts[nextIdx].focus({ preventScroll: true });
         }
       }
       return;
     }
 
-    if (ev.key === "Tab" && this.stack.length > 0) {
-      const topId = this.stack[this.stack.length - 1];
-      const def = this.registry.get(topId);
+    if (ev.key === "Tab") {
       if (!def || !def.focusTrap) return;
-      const root = document.getElementById(topId);
+      const root = this._resolveOverlayElement(topId);
       if (!root) return;
       const focusables = Array.from(root.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
         (n) =>
           n.getClientRects().length > 0 &&
           !n.closest("[hidden]") &&
+          !n.closest('[aria-hidden="true"]') &&
           (typeof getComputedStyle !== "function" ||
             (getComputedStyle(n).visibility !== "hidden" && getComputedStyle(n).display !== "none"))
       );
-      if (focusables.length === 0) return;
+      if (focusables.length === 0) {
+        ev.preventDefault();
+        root.focus({ preventScroll: true });
+        return;
+      }
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
-      if (ev.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      const inside = active && root.contains(active);
+      if (ev.shiftKey && (!inside || active === first || active === root)) {
         ev.preventDefault();
-        last.focus();
-      } else if (!ev.shiftKey && document.activeElement === last) {
+        last.focus({ preventScroll: true });
+      } else if (!ev.shiftKey && (!inside || active === last)) {
         ev.preventDefault();
-        first.focus();
+        first.focus({ preventScroll: true });
       }
     }
   }
@@ -545,15 +759,15 @@ export class OverlayController {
     if (this.stack.length === 0) return;
     const topId = this.stack[this.stack.length - 1];
     const def = this.registry.get(topId);
-    if (!def || !def.dismiss.outsidePress) return;
+    if (!def || !def.dismiss.outsidePress || this.isDismissLocked(topId, "outsidePress")) return;
     const root = this._resolveOverlayElement(topId);
     if (!root) return;
     const panel =
-      root.querySelector('[role="dialog"].surface-opaque, [data-testid="sidebar-popover-backdrop"] + [role="dialog"], [role="dialog"], [role="alertdialog"], [data-popover-popup], .aux-drawer-popup, .quick-input-widget') ||
+      root.querySelector('[role="dialog"].surface-opaque, [data-testid="sidebar-popover-backdrop"] + [role="dialog"], [role="dialog"], [role="alertdialog"], [data-popover-popup], .aux-drawer-popup, .quick-input-widget, [data-testid="hotbox-popup"]') ||
       root;
     const trigger = def.triggerId ? document.getElementById(def.triggerId) : null;
     if (!panel.contains(ev.target) && (!trigger || !trigger.contains(ev.target))) {
-      this.close(topId);
+      this.close(topId, { reason: "outsidePress" });
     }
   }
 
@@ -574,10 +788,13 @@ export class OverlayController {
       description: String(description || message || ""),
       actionLabel,
       timeoutMs: Number.isFinite(effectiveMs) ? effectiveMs : 5000,
+      remainingMs: Number.isFinite(effectiveMs) ? effectiveMs : 5000,
+      startedAt: Date.now(),
+      paused: false,
       timer: 0,
     };
     this.toasts.unshift(entry);
-    while (this.toasts.length > 5) {
+    while (this.toasts.length > OVERLAY_MAX_TOASTS) {
       const dropped = this.toasts.pop();
       if (dropped && dropped.timer) clearTimeout(dropped.timer);
     }
@@ -586,6 +803,30 @@ export class OverlayController {
       entry.timer = setTimeout(() => this.dismissToast(id), entry.timeoutMs);
     }
     return id;
+  }
+
+  _pauseToastTimers() {
+    const now = Date.now();
+    for (const t of this.toasts) {
+      if (t.timeoutMs > 0 && t.timer && !t.paused) {
+        clearTimeout(t.timer);
+        t.timer = 0;
+        t.remainingMs = Math.max(0, t.remainingMs - (now - t.startedAt));
+        t.paused = true;
+      }
+    }
+  }
+
+  _resumeToastTimers() {
+    const now = Date.now();
+    for (const t of this.toasts) {
+      if (t.timeoutMs > 0 && t.paused) {
+        t.paused = false;
+        t.startedAt = now;
+        const delay = Math.max(250, t.remainingMs);
+        t.timer = setTimeout(() => this.dismissToast(t.id), delay);
+      }
+    }
   }
 
   dismissToast(id) {
@@ -598,6 +839,15 @@ export class OverlayController {
   }
 
   _renderToasts(viewport) {
+    if (!viewport._csgToastHoverBound) {
+      viewport._csgToastHoverBound = true;
+      viewport.addEventListener("pointerenter", () => this._pauseToastTimers());
+      viewport.addEventListener("pointerleave", () => this._resumeToastTimers());
+      viewport.addEventListener("focusin", () => this._pauseToastTimers());
+      viewport.addEventListener("focusout", (ev) => {
+        if (!viewport.contains(ev.relatedTarget)) this._resumeToastTimers();
+      });
+    }
     viewport.innerHTML = "";
     this.toasts.forEach((t, idx) => {
       const root = document.createElement("div");
@@ -652,37 +902,43 @@ export class OverlayController {
       "compact-tooltip surface-glass bg-card text-secondary-foreground border border-border rounded-md px-2 py-1 text-sm leading-[1.4] select-none max-w-[320px] break-words [overflow-wrap:anywhere] pointer-events-none";
     this.activeTooltipEl = tip;
 
+    const showFor = (target) => {
+      if (!target || !target.isConnected) return;
+      const text =
+        target.getAttribute("data-tooltip-content") ||
+        target.getAttribute("data-tooltip-text") ||
+        target.getAttribute("aria-label") ||
+        target.getAttribute("data-tooltip-id");
+      if (!text) return;
+      const r = target.getBoundingClientRect();
+      tip.textContent = text;
+      tip.hidden = false;
+      tip.removeAttribute("hidden");
+      tip.removeAttribute("data-closed");
+      tip.setAttribute("data-open", "");
+      const prevDescribed = (target.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+      if (!prevDescribed.includes(tip.id)) {
+        target.setAttribute("aria-describedby", [...prevDescribed, tip.id].join(" "));
+      }
+      this._activeTooltipAnchor = target;
+      const tw = tip.offsetWidth || 120;
+      const th = tip.offsetHeight || 28;
+      const vw = typeof window !== "undefined" ? window.innerWidth : 1829;
+      const vh = typeof window !== "undefined" ? window.innerHeight : 983;
+      const left = Math.max(8, Math.min(r.left + r.width / 2 - tw / 2, vw - tw - 8));
+      const top =
+        r.top - th - TOOLTIP_SIDE_OFFSET >= 8
+          ? r.top - th - TOOLTIP_SIDE_OFFSET
+          : Math.min(r.bottom + TOOLTIP_SIDE_OFFSET, vh - th - 8);
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+    };
+
     document.addEventListener("pointerover", (ev) => {
       const target = ev.target instanceof Element ? ev.target.closest("[data-tooltip-id]") : null;
       if (!target) return;
       clearTimeout(this.tooltipTimer);
-      this.tooltipTimer = setTimeout(() => {
-        if (!target.isConnected) return;
-        const text =
-          target.getAttribute("data-tooltip-content") ||
-          target.getAttribute("aria-label") ||
-          target.getAttribute("data-tooltip-id");
-        if (!text) return;
-        const r = target.getBoundingClientRect();
-        tip.textContent = text;
-        tip.hidden = false;
-        tip.removeAttribute("hidden");
-        tip.removeAttribute("data-closed");
-        tip.setAttribute("data-open", "");
-        const prevDescribed = (target.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
-        if (!prevDescribed.includes(tip.id)) {
-          target.setAttribute("aria-describedby", [...prevDescribed, tip.id].join(" "));
-        }
-        this._activeTooltipAnchor = target;
-        const tw = tip.offsetWidth || 120;
-        const th = tip.offsetHeight || 28;
-        const vw = typeof window !== "undefined" ? window.innerWidth : 1829;
-        const vh = typeof window !== "undefined" ? window.innerHeight : 983;
-        const left = Math.max(8, Math.min(r.left + r.width / 2 - tw / 2, vw - tw - 8));
-        const top = r.top - th - 6 >= 8 ? r.top - th - 6 : Math.min(r.bottom + 6, vh - th - 8);
-        tip.style.left = `${left}px`;
-        tip.style.top = `${top}px`;
-      }, 300);
+      this.tooltipTimer = setTimeout(() => showFor(target), 300);
     }, true);
 
     document.addEventListener("pointerout", (ev) => {
@@ -690,6 +946,24 @@ export class OverlayController {
       if (target) this.hideTooltip();
     }, true);
 
+    document.addEventListener("focusin", (ev) => {
+      const target = ev.target instanceof Element ? ev.target.closest("[data-tooltip-id]") : null;
+      if (!target) return;
+      if (typeof target.matches === "function") {
+        try {
+          if (!target.matches(":focus-visible")) return;
+        } catch {}
+      }
+      clearTimeout(this.tooltipTimer);
+      showFor(target);
+    }, true);
+
+    document.addEventListener("focusout", (ev) => {
+      const target = ev.target instanceof Element ? ev.target.closest("[data-tooltip-id]") : null;
+      if (target) this.hideTooltip();
+    }, true);
+
+    document.addEventListener("dragstart", () => this.hideTooltip(), true);
     document.addEventListener("scroll", () => this.hideTooltip(), { capture: true, passive: true });
   }
 
@@ -835,29 +1109,36 @@ export function installGlobalDialogBridge(controller) {
       const confirmLabel = cfg.confirmLabel || "Confirm";
       const cancelLabel = cfg.cancelLabel || "Cancel";
       const destructive = Boolean(cfg.destructive);
+      const pending = Boolean(cfg.pending);
+      const lockOutside = pending || (cfg.dismissOnOutsidePress === false) || (destructive && cfg.dismissOnOutsidePress !== true);
       if (typeof document === "undefined" || !document.body) {
         return Promise.resolve(false);
       }
       return new Promise((resolve) => {
         const prevFocus =
-          typeof HTMLElement !== "undefined" && document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null;
+          cfg.finalFocus instanceof HTMLElement
+            ? cfg.finalFocus
+            : typeof HTMLElement !== "undefined" && document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null;
         const existing = document.querySelector('[data-role="csg-confirm-modal-host"]');
         if (existing) existing.remove();
         const host = document.createElement("div");
         host.dataset.role = "csg-confirm-modal-host";
         host.setAttribute("data-modal-shell", "");
+        if (controller.useCustomVdom || shouldUseCustomDialogs()) {
+          host.setAttribute("data-csg-dialogs-mode", "custom");
+        }
         const backdrop = document.createElement("div");
         backdrop.setAttribute("data-modal-shell", "");
         backdrop.setAttribute("data-testid", "modal-backdrop");
-        backdrop.className = "absolute inset-0 animate-backdropFadeIn bg-black/25 z-[5000]";
+        backdrop.className = "fixed inset-0 animate-backdropFadeIn bg-black/25 z-[5000]";
         const pos = document.createElement("div");
-        pos.className = "flex items-center justify-center p-4 animate-modalFadeIn z-[5000] absolute inset-0";
+        pos.className = "agy-modal-positioner flex items-center justify-center p-4 animate-modalFadeIn z-[5000] fixed inset-0";
         const dlg = document.createElement("div");
         dlg.setAttribute("data-modal-shell", "");
         dlg.className =
-          "agy-dialog relative shadow-lg max-h-full bg-card border border-border rounded-xl flex flex-col outline-none w-full p-4 max-w-md animate-modalScaleIn";
+          "agy-dialog relative shadow-2xl max-h-[calc(100dvh-2rem)] bg-card border border-card-border rounded-2xl flex flex-col outline-none w-full p-5 max-w-md animate-modalScaleIn";
         dlg.setAttribute("role", "alertdialog");
         dlg.setAttribute("aria-modal", "true");
         dlg.setAttribute("aria-label", title);
@@ -921,7 +1202,7 @@ export function installGlobalDialogBridge(controller) {
           if (ev.key === "Escape") {
             ev.preventDefault();
             ev.stopPropagation();
-            finish(false);
+            if (!pending) finish(false);
             return;
           }
           if (ev.key === "Tab") {
@@ -938,7 +1219,9 @@ export function installGlobalDialogBridge(controller) {
             }
           }
         };
-        backdrop.addEventListener("click", () => finish(false));
+        backdrop.addEventListener("click", () => {
+          if (!lockOutside) finish(false);
+        });
         closeBtn.addEventListener("click", () => finish(false));
         cancelBtn.addEventListener("click", () => finish(false));
         okBtn.addEventListener("click", () => finish(true));

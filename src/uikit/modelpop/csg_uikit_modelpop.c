@@ -81,18 +81,18 @@ static const csg_model_family_icon_t k_family_icons[CSG_FAMILY_COUNT] = {
 		"main.js Terminal2Icon @3120163; ModelProvider.UNSPECIFIED"
 	},
 	[CSG_FAMILY_ANTIGRAVITY] = {
-		CSG_FAMILY_ANTIGRAVITY, "antigravity", "Antigravity",
-		"csg-icon-72", CSG_MODEL_ICON_PARITY, "0 0 180 180",
-		"M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z",
+		CSG_FAMILY_ANTIGRAVITY, "antigravity", "Darkmatter",
+		"csg-icon-72", CSG_MODEL_ICON_PARITY, "0 0 400 400",
+		"M11.5,335.8C13.9,298.9 89.8,279.4 155.6,278.8C173.7,274.8 180.7,282.1 177.8,298.3C175.4,302.8 178.5,306 189.4,308C209.6,311.7 229.6,315.6 225.8,332.3C226.4,356.2 171.4,366.8 115.2,365.5C51.4,366 9.4,356.1 11.5,335.8Z",
 		"#909bf5",
-		"main.js AntigravityIcon @3309279; captured sprite csg-icon-72"
+		"web/ui/brand/svg/darkmatter-logo.svg; captured sprite csg-icon-72"
 	},
 	[CSG_FAMILY_GOOGLE] = {
 		CSG_FAMILY_GOOGLE, "google", "Google Gemini",
 		NULL, CSG_MODEL_ICON_DESIGN, "0 -960 960 960",
 		"M480-100q-5.62,0-10.23-3.81t-6.62-9.81q-16.62-63.54-48.88-119.65T335.69-335.69T233.27-414.27T113.23-463.15q-5.62-2-9.42-6.62T100-480t3.81-10.23t9.42-6.62q63.92-16.62 120.04-48.88t102.42-78.58t78.58-102.42t48.88-120.04q2-5.62 6.42-9.42T480-860t10.12,3.81t6.12,9.42q17.23,63.92 49.5,120.04t78.58,102.42t102.42,78.58t120.04,48.88q5.62,2 9.42,6.62T860-480t-3.81,10.23t-9.42,6.62q-63.92,16.62-120.04,48.88T624.31-335.69T545.73-233.27T496.85-113.62q-2,6-6.62,9.81T480-100Z",
-		"#4285f4",
-		"main.js SparkIcon @3107023; ModelProvider.GOOGLE"
+		CSG_MODELPOP_GEMINI_STOP_6,
+		"Gemini palette #b668a4/#994b75/#caaa6f/#4cbd9f/#3990f9/#3884f4; ModelProvider.GOOGLE"
 	},
 	[CSG_FAMILY_ANTHROPIC] = {
 		CSG_FAMILY_ANTHROPIC, "anthropic", "Anthropic Claude",
@@ -177,6 +177,40 @@ static const csg_model_family_icon_t k_family_icons[CSG_FAMILY_COUNT] = {
 		"M180-140V-320.85q0-29.84 21.24-51.03t51.07-21.19H707.69q29.83,0 51.07,21.24T780-320.77V-140H180ZM365.77-448.46q-77.09,0-131.43-54.34T180-634.23t54.34-131.43T365.77-820H594.23q77.09,0 131.43,54.34T780-634.23T725.66-502.8T594.23-448.46H365.77Z",
 		"#0ea5e9",
 		"main.js Robot2Icon @3091225; Custom API Meta Llama"
+	},
+	[CSG_FAMILY_PUTER] = {
+		CSG_FAMILY_PUTER, "puter", "Puter",
+		NULL, CSG_MODEL_ICON_DESIGN, "0 -960 960 960",
+		"M260-180q-82.92,0-141.46-57.61T60-378.15q0-73.38 47-130.54t119.92-67.61Q246.15-666 317.12-723T480-780q108.54,0 184.27,75.73T740-520v20h12.31q63.23,4.92 105.46,50.85T900-340q0,66.92-46.54,113.46T740-180H260Z",
+		"#38bdf8",
+		"CloudIcon; Puter free-in-browser provider"
+	}
+};
+
+/*
+ * Default free-in-browser Puter model fallback list matching
+ * web/ui/modelpop/modelpop.js and web/ui/providers/puter_provider.js.
+ */
+static const csg_modelpop_puter_model_t k_puter_default_models[CSG_MODELPOP_PUTER_MODEL_COUNT] = {
+	{
+		"gpt-5-nano", "puter:gpt-5-nano", "GPT-5 Nano",
+		"Puter", "Free", CSG_FAMILY_OPENAI, true
+	},
+	{
+		"gpt-4o", "puter:gpt-4o", "GPT-4o",
+		"Puter", "Free", CSG_FAMILY_OPENAI, true
+	},
+	{
+		"claude-sonnet-4-5", "puter:claude-sonnet-4-5", "Claude Sonnet 4.5",
+		"Puter", "Free", CSG_FAMILY_ANTHROPIC, true
+	},
+	{
+		"gemini-2.5-flash", "puter:gemini-2.5-flash", "Gemini 2.5 Flash",
+		"Puter", "Free", CSG_FAMILY_GOOGLE, true
+	},
+	{
+		"deepseek-chat", "puter:deepseek-chat", "DeepSeek Chat",
+		"Puter", "Free", CSG_FAMILY_DEEPSEEK, true
 	}
 };
 
@@ -458,7 +492,7 @@ static const csg_uikit_node_t k_modelpop_nodes[] = {
 	{
 		615u, 614u, "div", "csg-effort-header",
 		"flex select-none items-center justify-between gap-1.5 px-2 py-1 text-sm font-medium text-muted-foreground",
-		"Thinking Effort",
+		"Reasoning Effort",
 		1052.0f, 724.0f, 168.0f, 24.0f, EV_EFFORT_INFO, CSG_MODELPOP_EV_CLICK
 	},
 	{
@@ -689,6 +723,13 @@ const csg_uikit_modelpop_desc_t *csg_uikit_modelpop_descriptor(void) {
 	return &k_modelpop_desc;
 }
 
+const csg_modelpop_puter_model_t *csg_modelpop_puter_defaults(size_t *out_count) {
+	if (out_count) {
+		*out_count = sizeof(k_puter_default_models) / sizeof(k_puter_default_models[0]);
+	}
+	return k_puter_default_models;
+}
+
 const csg_model_family_icon_t *csg_modelpop_family_get(csg_model_family_id_t id) {
 	if ((int)id < 0 || id >= CSG_FAMILY_COUNT) {
 		return &k_family_icons[CSG_FAMILY_UNSPECIFIED];
@@ -704,6 +745,18 @@ csg_model_family_id_t csg_modelpop_classify_family(
 	const char *m = model_name ? model_name : "";
 	const char *d = display_name ? display_name : "";
 
+	if (contains_ci(m, "puter:") || contains_ci(m, "puter/")) {
+		const char *inner = strchr(m, ':');
+		if (!inner) {
+			inner = strchr(m, '/');
+		}
+		if (inner && inner[1]) {
+			csg_model_family_id_t inner_fam =
+				csg_modelpop_classify_family(inner + 1, d, CSG_PROVIDER_COUNT);
+			return inner_fam == CSG_FAMILY_UNSPECIFIED ? CSG_FAMILY_PUTER : inner_fam;
+		}
+		return CSG_FAMILY_PUTER;
+	}
 	if (contains_ci(m, "deepseek") || contains_ci(d, "deepseek")) {
 		return CSG_FAMILY_DEEPSEEK;
 	}
@@ -931,6 +984,14 @@ bool csg_modelpop_select_model(csg_modelpop_state_t *state, const char *model_id
 	if (det && det->enabled) {
 		snprintf(state->selected_model_id, sizeof(state->selected_model_id), "%s", model_id);
 		return true;
+	}
+	for (size_t i = 0; i < sizeof(k_puter_default_models) / sizeof(k_puter_default_models[0]); ++i) {
+		if (strcmp(k_puter_default_models[i].model_name, model_id) == 0 ||
+		    strcmp(k_puter_default_models[i].id, model_id) == 0) {
+			snprintf(state->selected_model_id, sizeof(state->selected_model_id),
+			         "%s", k_puter_default_models[i].model_name);
+			return true;
+		}
 	}
 	return false;
 }

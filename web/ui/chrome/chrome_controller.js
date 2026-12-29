@@ -1,5 +1,5 @@
 /*
- * Antigravity Workbench Window Chrome, Frameless Controls, Zoom, Window State,
+ * Darkmatter Workbench Window Chrome, Frameless Controls, Zoom, Window State,
  * Context Menu, Machine Switcher, and Multi-Monitor Bridge Controller.
  *
  * Grounded in:
@@ -557,6 +557,75 @@ export function createMultiMonitorBridge(onLog = () => {}) {
   return { state, bridge };
 }
 
+/* Numeric surface ID registered in src/web/csg_uikit.h (CSG_SURF_ID_CHROME = 27) */
+export const CHROME_SURFACE_ID = 27;
+
+export function getChromeSurfaceId() {
+  if (typeof window !== "undefined") {
+    const map = window.CSG_SURFACE_IDS || window.CSG_SURFACES;
+    const raw = map && map.chrome;
+    if (typeof raw === "number" && Number.isInteger(raw) && raw > 0) return raw;
+  }
+  return CHROME_SURFACE_ID;
+}
+
+export function shouldUseCustomChrome() {
+  if (typeof window === "undefined") return false;
+  try {
+    const applier = window.CSGVdomApplier;
+    return Boolean(applier && typeof applier.shouldUseCustom === "function" && applier.shouldUseCustom("chrome"));
+  } catch (_e) {
+    return false;
+  }
+}
+
+export function mountChromeSurfaceAB(containerEl = null, options = {}) {
+  const surfaceId = getChromeSurfaceId();
+  if (!shouldUseCustomChrome()) {
+    return { mode: "js", surfaceId };
+  }
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return { mode: "js", surfaceId, fallback: true };
+  }
+  const applier = window.CSGVdomApplier;
+  if (!applier || typeof applier.mountSurface !== "function") {
+    return { mode: "js", surfaceId, fallback: true };
+  }
+  let target = containerEl || document.getElementById("csg-slot-chrome-vdom");
+  if (!target && document.body && typeof document.createElement === "function") {
+    target = document.createElement("div");
+    target.id = "csg-slot-chrome-vdom";
+    target.dataset.owner = "ui-chrome-vdom";
+    target.dataset.abMode = "custom";
+    target.hidden = true;
+    document.body.appendChild(target);
+  }
+  if (!target) {
+    return { mode: "js", surfaceId, fallback: true };
+  }
+  try {
+    target.dataset.abMode = "custom";
+    delete target.dataset.abFallback;
+    const pending = Promise.resolve(applier.mountSurface(surfaceId, target, options)).then(
+      (res) => {
+        if (!res || !(res.patchLen > 0)) {
+          target.dataset.abFallback = "js";
+          return { mode: "js", surfaceId, fallback: true, result: res || null };
+        }
+        return { mode: "custom", surfaceId, result: res };
+      },
+      () => {
+        target.dataset.abFallback = "js";
+        return { mode: "js", surfaceId, fallback: true };
+      }
+    );
+    return { mode: "custom", surfaceId, pending };
+  } catch (_e) {
+    target.dataset.abFallback = "js";
+    return { mode: "js", surfaceId, fallback: true };
+  }
+}
+
 /*
  * DOM hydration for web/ui/chrome/index.html
  */
@@ -564,6 +633,15 @@ export function hydrateChrome() {
   if (typeof document === "undefined") return null;
   if (window.__csgChromeBooted) return window.__csgChromeBooted;
   const body = document.body;
+
+  const abCustom = shouldUseCustomChrome();
+  let abMount = { mode: "js", surfaceId: getChromeSurfaceId() };
+  if (abCustom) {
+    body.dataset.abMode = "custom";
+    abMount = mountChromeSurfaceAB();
+  } else {
+    delete body.dataset.abMode;
+  }
 
   const ipc = createChromeIpcBridge();
   const mm = createMultiMonitorBridge();
@@ -827,7 +905,15 @@ export function hydrateChrome() {
   });
 
   body.dataset.csgChromeHydrated = "true";
-  window.__csgChromeBooted = { ipc, mm };
+  window.__csgChromeBooted = {
+    ipc,
+    mm,
+    surfaceId: getChromeSurfaceId(),
+    getSurfaceId: getChromeSurfaceId,
+    shouldUseCustom: shouldUseCustomChrome,
+    mountSurfaceAB: mountChromeSurfaceAB,
+    ab: abMount,
+  };
   window.CSGChrome = window.__csgChromeBooted;
   return window.__csgChromeBooted;
 }

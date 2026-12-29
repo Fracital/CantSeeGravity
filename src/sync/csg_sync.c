@@ -46,7 +46,12 @@ bool csg_sync_append(
     uint16_t value_len,
     uint64_t now_ms
 ) {
-    if (!s || !key || key[0] == '\0' || value_len > CSG_SYNC_VALUE_MAX) {
+    if (!s || !key || key[0] == '\0' || value_len > CSG_SYNC_VALUE_MAX ||
+        (value_len > 0u && !value)) {
+        return false;
+    }
+    size_t klen = strlen(key);
+    if (klen >= CSG_SYNC_KEY_MAX) {
         return false;
     }
     if (s->count >= CSG_SYNC_OPLOG_CAP) {
@@ -64,10 +69,6 @@ bool csg_sync_append(
     rec->device_id = s->device_id;
     rec->op = (uint8_t)op;
 
-    size_t klen = strlen(key);
-    if (klen >= CSG_SYNC_KEY_MAX) {
-        klen = CSG_SYNC_KEY_MAX - 1u;
-    }
     memcpy(rec->key, key, klen);
     rec->key[klen] = '\0';
 

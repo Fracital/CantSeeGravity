@@ -1,68 +1,97 @@
 /**
- * Data-driven Onboarding, Account Setup, Auto-Updater, Provisioning Splash,
- * Telemetry Opt-In, and Usage/Banked-Reset surfaces for Darkmatter.
- *
- * Zero npm/npx, zero bundler. Pure ES module.
- * Grounded in parity/reverse/bundles/main.js, parity/assets/fetched/i18n/en.json,
- * parity/dom/live_rip/settings.html, and parity/css/stylesheets/.
+ * Darkmatter Onboarding flow: local-first profile, avatar, appearance,
+ * QR / Sync Chain session linking, padded OAuth provider cards with runtime
+ * desktop gating, Puter browser sign-in, expandable API key setup, and calm
+ * guest skip. Zero corporate telemetry bloat, zero bundler, pure ES module.
  */
+
+export const ONBOARDING_COMPLETED_KEY = "csg.onboarding.completed.v1";
+export const PROFILE_STORAGE_KEY = "csg.profile.v1";
+export const SETTINGS_STORAGE_KEY = "csg.settings.state.v1";
+export const FESTIVE_STORAGE_KEY = "agy.festive.v1";
+export const SYNC_SESSIONS_STORAGE_KEY = "csg.sync.sessions.v1";
+export const SYNC_TOKEN_STORAGE_KEY = "csg.sync.token.v1";
+export const API_KEYS_STORAGE_KEY = "csg.apikeys.v1";
+export const CSG_ONB_STORAGE_KEY = "csg_onboarding_state_v1";
+
+export const INSTALL_COMMAND =
+  "curl -fsSL https://raw.githubusercontent.com/Fracital/Darkmatter/main/install.sh | sh";
+export const RELEASES_URL = "https://github.com/Fracital/Darkmatter/releases";
+export const DARKMATTER_LOGO_URL = "/brand/svg/darkmatter-logo.svg";
+export const DARCY_AVATAR_URL = "/assets/images/darcy-avatar.png";
+
+export const DEFAULT_PROFILE = Object.freeze({
+  displayName: "Darcy Reed",
+  avatarDataUrl: DARCY_AVATAR_URL,
+  presetId: "darcy",
+  guest: false
+});
+
+export const ONBOARDING_CAP_FLAGS = Object.freeze({
+  PUTER: 1 << 0,
+  WEB_OAUTH: 1 << 1,
+  DESKTOP_REQUIRED: 1 << 2,
+  API_KEY: 1 << 3,
+  GUEST: 1 << 4,
+  QR_SCAN: 1 << 5
+});
 
 export const ONBOARDING_STEPS = Object.freeze([
   {
     stepId: 2,
     key: "welcome-signin",
     label: "Sign In",
-    title: "Welcome to Antigravity!",
-    subtitle: "Sign in with your Google account or enterprise SSO to get started.",
+    title: "How do you want to use Darkmatter?",
+    subtitle: "Customize your profile, link a running session, or pick a provider.",
     testId: "onboarding-unified-sign-in"
   },
   {
     stepId: 1,
     key: "theme-picker",
     label: "Theme",
-    title: "Choose your theme",
-    subtitle: "Pick Stock Dark, Stock Light, or follow your system preference.",
-    testId: null
+    title: "Choose your appearance",
+    subtitle: "Pick T-Mobile Velvet, Stock Dark, Midnight Obsidian, or Stock Light.",
+    testId: "onboarding-theme-picker"
   },
   {
     stepId: 9,
     key: "interface-layout",
     label: "Interface Layout",
     title: "Interface Layout",
-    subtitle: "Configure your interface layout, chat input, application behavior, and workspace defaults.",
-    testId: null
+    subtitle: "Configure your interface layout, chat input, and workspace defaults.",
+    testId: "onboarding-interface-layout"
   },
   {
     stepId: 7,
     key: "terms-telemetry",
-    label: "Terms & Telemetry",
-    title: "Terms of Service & Data Use",
-    subtitle: "When toggled on, Antigravity collects usage data to help Google enhance performance and features.",
+    label: "Privacy",
+    title: "Local-First Privacy",
+    subtitle: "Darkmatter runs without corporate telemetry or marketing opt-ins by default.",
     testId: "post-onboarding-terms-body"
   },
   {
     stepId: 8,
     key: "starter-plugins",
-    label: "Starter Plugins",
-    title: "Build with Google",
-    subtitle: "Select starter plugins to install for your workspace.",
-    testId: null
+    label: "Providers",
+    title: "Choose your providers",
+    subtitle: "Use free browser providers, link a desktop session, or bring an API key.",
+    testId: "onboarding-starter-plugins"
   },
   {
     stepId: 10,
     key: "persona",
-    label: "Role",
-    title: "How will you use Antigravity?",
-    subtitle: "Select a role to tailor workspace suggestions.",
-    testId: null
+    label: "Profile",
+    title: "How do you want to use Darkmatter?",
+    subtitle: "Set your display name, avatar, and appearance right on arrival.",
+    testId: "onboarding-persona-picker"
   },
   {
     stepId: 4,
     key: "complete",
     label: "Done",
-    title: "Welcome to Antigravity",
+    title: "Welcome to Darkmatter",
     subtitle: "Your workspace is ready.",
-    testId: null
+    testId: "onboarding-complete-btn"
   }
 ]);
 
@@ -92,23 +121,668 @@ export const ANALYTICS_RPC_PATHS = Object.freeze([
 
 export const DEFAULT_ACCOUNTS = Object.freeze([]);
 
-function esc(s) {
+export const ONBOARDING_THEMES = Object.freeze([
+  Object.freeze({
+    id: "tmobile-card",
+    label: "T-Mobile Velvet",
+    bg: "#05000a",
+    card: "#0f0011",
+    accent: "#d6006c",
+    fg: "#ececef",
+    border: "#260019",
+    wallpaper: "tmobile-velvet",
+    light: false
+  }),
+  Object.freeze({
+    id: "default",
+    label: "Stock Dark",
+    bg: "#141418",
+    card: "#1b1b21",
+    accent: "#2f71e3",
+    fg: "#f3f3f7",
+    border: "#2a2a32",
+    wallpaper: "none",
+    light: false
+  }),
+  Object.freeze({
+    id: "abstract",
+    label: "Midnight Obsidian",
+    bg: "#08080a",
+    card: "#111114",
+    accent: "#f4f5f6",
+    fg: "#f4f5f6",
+    border: "#26262e",
+    wallpaper: "none",
+    light: false
+  }),
+  Object.freeze({
+    id: "light",
+    label: "Stock Light",
+    bg: "#f5f5f4",
+    card: "#ffffff",
+    accent: "#111111",
+    fg: "#111111",
+    border: "#d4d4d8",
+    wallpaper: "none",
+    light: true
+  })
+]);
+
+const VELVET_CREST_DATA_URL =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23d6006c'/%3E%3Cstop offset='1' stop-color='%233b0054'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='25' r='11' fill='%23ffffff' fill-opacity='0.9'/%3E%3Cpath d='M16 51c2-9 9-14 16-14s14 5 16 14' fill='%23ffffff' fill-opacity='0.9'/%3E%3C/svg%3E";
+
+const OBSIDIAN_PRISM_DATA_URL =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23101828'/%3E%3Cstop offset='1' stop-color='%234cbd9f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M32 12l16 32H16z' fill='%23ececef' fill-opacity='0.88'/%3E%3C/svg%3E";
+
+export const ONBOARDING_PRESET_AVATARS = Object.freeze([
+  Object.freeze({ id: "darcy", label: "Darcy", url: DARCY_AVATAR_URL }),
+  Object.freeze({ id: "syringe", label: "Darkmatter Logo", url: DARKMATTER_LOGO_URL }),
+  Object.freeze({ id: "velvet", label: "Velvet Crest", url: VELVET_CREST_DATA_URL }),
+  Object.freeze({ id: "prism", label: "Obsidian Prism", url: OBSIDIAN_PRISM_DATA_URL })
+]);
+
+export const ONBOARDING_PROVIDERS = Object.freeze([
+  Object.freeze({
+    id: "puter",
+    label: "Puter",
+    subtitle: "Instant multi-model AI right in your browser, no key required.",
+    badge: "Free in browser",
+    iconKey: "puter",
+    actionLabel: "Sign in with Puter",
+    capabilities: ONBOARDING_CAP_FLAGS.PUTER | ONBOARDING_CAP_FLAGS.WEB_OAUTH,
+    requiresDesktop: false
+  }),
+  Object.freeze({
+    id: "gemini",
+    label: "Google / Gemini",
+    subtitle: "Sign in with Google for Gemini models in the browser.",
+    badge: "Browser ready",
+    iconKey: "gemini",
+    actionLabel: "Continue with Gemini",
+    capabilities: ONBOARDING_CAP_FLAGS.WEB_OAUTH | ONBOARDING_CAP_FLAGS.API_KEY,
+    requiresDesktop: false
+  }),
+  Object.freeze({
+    id: "aistudio",
+    label: "AI Studio",
+    subtitle: "Connect Google AI Studio projects and Gemini keys.",
+    badge: "Browser ready",
+    iconKey: "aistudio",
+    actionLabel: "Connect AI Studio",
+    capabilities: ONBOARDING_CAP_FLAGS.WEB_OAUTH | ONBOARDING_CAP_FLAGS.API_KEY,
+    requiresDesktop: false
+  }),
+  Object.freeze({
+    id: "openai",
+    label: "OpenAI / ChatGPT",
+    subtitle: "Use GPT and o-series models directly from the web.",
+    badge: "Browser ready",
+    iconKey: "openai",
+    actionLabel: "Continue with OpenAI",
+    capabilities: ONBOARDING_CAP_FLAGS.WEB_OAUTH | ONBOARDING_CAP_FLAGS.API_KEY,
+    requiresDesktop: false
+  }),
+  Object.freeze({
+    id: "minimax",
+    label: "MiniMax",
+    subtitle: "Fast MiniMax reasoning and coding endpoints.",
+    badge: "Browser ready",
+    iconKey: "minimax",
+    actionLabel: "Connect MiniMax",
+    capabilities: ONBOARDING_CAP_FLAGS.WEB_OAUTH | ONBOARDING_CAP_FLAGS.API_KEY,
+    requiresDesktop: false
+  }),
+  Object.freeze({
+    id: "opencode",
+    label: "OpenCode",
+    subtitle: "OpenCode workspaces and models ready in browser.",
+    badge: "Browser ready",
+    iconKey: "opencode",
+    actionLabel: "Connect OpenCode",
+    capabilities: ONBOARDING_CAP_FLAGS.WEB_OAUTH | ONBOARDING_CAP_FLAGS.API_KEY,
+    requiresDesktop: false
+  }),
+  Object.freeze({
+    id: "freebuff",
+    label: "Freebuff",
+    subtitle: "Free community inference endpoints with quick start.",
+    badge: "Browser ready",
+    iconKey: "freebuff",
+    actionLabel: "Use Freebuff",
+    capabilities: ONBOARDING_CAP_FLAGS.WEB_OAUTH,
+    requiresDesktop: false
+  }),
+  Object.freeze({
+    id: "claude-cli",
+    label: "Claude Code CLI",
+    subtitle: "Local Claude Code runtime bridged from your desktop.",
+    badge: "Desktop app required",
+    iconKey: "claude",
+    actionLabel: "Connect Claude CLI",
+    capabilities: ONBOARDING_CAP_FLAGS.DESKTOP_REQUIRED | ONBOARDING_CAP_FLAGS.API_KEY,
+    requiresDesktop: true
+  }),
+  Object.freeze({
+    id: "gemini-cli",
+    label: "Gemini CLI",
+    subtitle: "Local Gemini CLI tools running on your workstation.",
+    badge: "Desktop app required",
+    iconKey: "gemini",
+    actionLabel: "Connect Gemini CLI",
+    capabilities: ONBOARDING_CAP_FLAGS.DESKTOP_REQUIRED,
+    requiresDesktop: true
+  }),
+  Object.freeze({
+    id: "local-firejail",
+    label: "Local Host / Firejail Agent",
+    subtitle: "Sandboxed local shell, git, and Firejail agent runtime.",
+    badge: "Desktop app required",
+    iconKey: "firejail",
+    actionLabel: "Attach Local Host",
+    capabilities: ONBOARDING_CAP_FLAGS.DESKTOP_REQUIRED | ONBOARDING_CAP_FLAGS.QR_SCAN,
+    requiresDesktop: true
+  })
+]);
+
+export const API_KEY_PROVIDERS = Object.freeze([
+  Object.freeze({ id: "gemini", label: "Gemini" }),
+  Object.freeze({ id: "anthropic", label: "Anthropic" }),
+  Object.freeze({ id: "openai", label: "OpenAI" }),
+  Object.freeze({ id: "openrouter", label: "OpenRouter" }),
+  Object.freeze({ id: "custom", label: "Custom OpenAI-compatible URL" })
+]);
+
+const SAFE_AVATAR_URL_RE = /^(?:\/[A-Za-z0-9_./-]+|https?:\/\/[^\s"'<>]+|data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+|data:image\/svg\+xml,%3Csvg[\s\S]+%3C\/svg%3E)$/i;
+const SAFE_UPLOAD_DATA_URL_RE = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+const AVATAR_MAX_DIM = 192;
+
+export function escapeHtml(s) {
   return String(s ?? "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function getStorage() {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) return window.localStorage;
+    if (typeof localStorage !== "undefined") return localStorage;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function readJson(key, fallback = null) {
+  const storage = getStorage();
+  if (!storage || typeof storage.getItem !== "function") return fallback;
+  try {
+    const raw = storage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(key, value) {
+  const storage = getStorage();
+  if (!storage || typeof storage.setItem !== "function") return false;
+  try {
+    storage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function dispatchAppEvent(name, detail) {
+  if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") return;
+  try {
+    const EventCtor =
+      (typeof window.CustomEvent === "function" && window.CustomEvent) ||
+      (typeof CustomEvent === "function" && CustomEvent);
+    if (EventCtor) {
+      window.dispatchEvent(new EventCtor(name, { detail }));
+    }
+  } catch {
+    /* ignore event dispatch errors in minimal environments */
+  }
+}
+
+function isSafeAvatarUrl(url) {
+  return typeof url === "string" && SAFE_AVATAR_URL_RE.test(url.trim());
+}
+
+function isSafeHttpUrl(raw) {
+  try {
+    const u = new URL(String(raw || "").trim());
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function renderGeminiSvg(uid) {
+  const p = `dm-gem-${uid}`;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">` +
+    `<defs>` +
+    `<linearGradient id="${p}-base" x1="15%" y1="15%" x2="85%" y2="85%"><stop offset="0%" stop-color="#b668a4"/><stop offset="48%" stop-color="#3884f4"/><stop offset="100%" stop-color="#4cbd9f"/></linearGradient>` +
+    `<radialGradient id="${p}-top" cx="50%" cy="6%" r="52%"><stop offset="0%" stop-color="#b668a4"/><stop offset="45%" stop-color="#994b75" stop-opacity="0.72"/><stop offset="100%" stop-color="#994b75" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="${p}-left" cx="6%" cy="50%" r="50%"><stop offset="0%" stop-color="#caaa6f"/><stop offset="48%" stop-color="#c8af6c" stop-opacity="0.78"/><stop offset="100%" stop-color="#c8af6c" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="${p}-bot" cx="50%" cy="94%" r="52%"><stop offset="0%" stop-color="#4cbd9f"/><stop offset="48%" stop-color="#3eaf91" stop-opacity="0.78"/><stop offset="100%" stop-color="#3eaf91" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="${p}-right" cx="94%" cy="50%" r="54%"><stop offset="0%" stop-color="#3990f9"/><stop offset="52%" stop-color="#3884f4" stop-opacity="0.82"/><stop offset="100%" stop-color="#3884f4" stop-opacity="0"/></radialGradient>` +
+    `</defs>` +
+    `<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${p}-base)"/>` +
+    `<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${p}-top)"/>` +
+    `<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${p}-left)"/>` +
+    `<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${p}-bot)"/>` +
+    `<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${p}-right)"/>` +
+    `</svg>`
+  );
+}
+
+function renderProviderIconSvg(iconKey, uid) {
+  switch (iconKey) {
+    case "gemini":
+      return renderGeminiSvg(uid);
+    case "aistudio":
+      return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"><defs><linearGradient id="dm-ais-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4285f4"/><stop offset="100%" stop-color="#9b72cb"/></linearGradient></defs><path d="M12 2c.7 5.2 4.8 9.3 10 10-5.2.7-9.3 4.8-10 10-.7-5.2-4.8-9.3-10-10 5.2-.7 9.3-4.8 10-10Z" fill="url(#dm-ais-${uid})"/></svg>`;
+    case "puter":
+      return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"><defs><linearGradient id="dm-put-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#dm-put-${uid})"/><path d="M8.5 16.5V7.5h4.2a2.9 2.9 0 0 1 0 5.8h-2v3.2H8.5Zm2.2-5.1h1.8a1.05 1.05 0 0 0 0-2.1h-1.8v2.1Z" fill="#ffffff"/></svg>`;
+    case "claude":
+      return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="#d97757"><path d="M4.71 15.96l4.72-2.65.08-.23-.08-.13h-.23l-.79-.05-2.69-.07-2.34-.1-2.26-.12-.57-.12-.53-.71.05-.35.48-.32.69.06 1.52.1 2.28.16 1.65.1 2.45.25h.39l.05-.16-.13-.1-.1-.09L7.2 9.48 4.65 7.79l-1.33-.97-.72-.49-.36-.46-.16-1 .65-.72.88.06.22.06.89.68 1.9 1.47 2.48 1.83.36.3.15-.1-.02-.08-.16-.27-1.35-2.44-1.44-2.48-.64-1.03-.17-.62c-.06-.25-.1-.47-.1-.73l.75-1.01.41-.13.99.13.42.36.62 1.41 1 2.22 1.55 3.02.45.9.24.83.09.25h.16v-.15l.13-1.7.24-2.1.23-2.69.08-.76.37-.9.74-.49.58.28.48.68-.07.44-.28 1.85-.56 2.9-.36 1.94h.21l.24-.24.98-1.3 1.65-2.06.73-.82.85-.9.54-.43h1.03l.76 1.13-.34 1.16-1.06 1.35-.88 1.14-1.26 1.7-.79 1.36.07.11.19-.02 2.85-.61 1.54-.28 1.84-.31.83.39.09.4-.33.81-1.97.48-2.31.46-3.44.81-.04.03.05.06 1.55.15.66.03h1.62l3.02.22.79.52.47.64-.08.48-1.21.62-1.64-.39-3.82-.91-1.31-.33h-.18v.11l1.09 1.07 2 1.81 2.51 2.33.13.58-.32.45-.34-.05-2.2-1.66-.85-.74-1.93-1.62h-.13v.17l.44.65 2.35 3.53.12 1.08-.17.35-.61.21-.67-.12-1.37-1.93-1.42-2.17-1.14-1.95-.14.08-.68 7.26-.32.37-.73.28-.61-.46-.32-.75.32-1.48.39-1.93.32-1.53.28-1.9.17-.63-.01-.04-.14.02-1.44 1.98-2.19 2.96-1.73 1.85-.41.17-.72-.37.07-.66.4-.59 2.4-3.05 1.44-1.89.94-1.09-.01-.16h-.06L6.3 18.23l-1.14.15-.49-.46.06-.75.23-.24 1.92-1.32z"/></svg>`;
+    case "openai":
+      return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="#10a37f"><path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z" fill="#10a37f"/></svg>`;
+    case "minimax":
+      return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><defs><linearGradient id="dm-mm-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff6b6b"/><stop offset="50%" stop-color="#e23b7c"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs><rect x="0.5" y="0.5" width="23" height="23" rx="5" fill="#000000"/><rect x="3.5" y="9" width="2.4" height="6" rx="1.2" fill="url(#dm-mm-${uid})"/><rect x="7.1" y="6" width="2.4" height="12" rx="1.2" fill="url(#dm-mm-${uid})"/><rect x="10.7" y="8" width="2.4" height="8" rx="1.2" fill="url(#dm-mm-${uid})"/><rect x="14.3" y="4.5" width="2.4" height="15" rx="1.2" fill="url(#dm-mm-${uid})"/><rect x="17.9" y="8.5" width="2.4" height="7" rx="1.2" fill="url(#dm-mm-${uid})"/></svg>`;
+    case "opencode":
+      return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="#8b5cf6" fill-rule="evenodd"><path d="M16 6H8v12h8V6zm4 16H4V2h16v20z"/></svg>`;
+    case "freebuff":
+      return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>`;
+    case "firejail":
+    default:
+      return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="22" height="22" viewBox="0 -960 960 960" fill="currentColor"><path d="M480-100.77q-130.77-35.38-215.38-154.23T180-520v-240l300-112.31L780-760v240q0,146.15-84.62,265T480-100.77Zm0-62.31q103.85-33 171.92-128.08T720-520v-198.46L480-808.46L240-718.46V-520q0,133.77 68.08,228.85T480-163.08ZM480-480Z"/></svg>`;
+  }
+}
+
+const ICON_QR_CAMERA = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-275.39q68.85,0 116.73-47.88T644.61-440T596.73-556.73T480-604.61T363.27-556.73T315.39-440t47.88,116.73T480-275.39Zm0-60q-44.31,0-74.46-30.15T375.38-440t30.15-74.46T480-544.62t74.46,30.15T584.62-440t-30.15,74.46T480-335.38ZM172.31-140Q142-140 121-161t-21-51.31V-667.69Q100-698 121-719t51.31-21H294.46l74-80H591.54l74,80H787.69Q818-740 839-719t21,51.31v455.38Q860-182 839-161t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-667.69q0-5.39-3.46-8.85T787.69-680H638.77l-73.38-80H394.62l-73.38,80H172.31q-5.39,0-8.85,3.46T160-667.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM480-440Z"/></svg>`;
+const ICON_LINK = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M432.31-298.46H281.54q-75.34,0-128.44-53.09T100-479.98t53.1-128.44t128.44-53.11H432.31v60H281.54q-50.38,0-85.96,35.58T160-480t35.58,85.96t85.96,35.58H432.31v60ZM330-450v-60H630v60H330ZM527.69-298.46v-60H678.46q50.38,0 85.96-35.58T800-480t-35.58-85.96t-85.96-35.58H527.69v-60H678.46q75.34,0 128.44,53.09T860-480.02T806.9-351.58T678.46-298.46H527.69Z"/></svg>`;
+const ICON_KEY = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M234.27-434.27Q215.39-453.15 215.39-480t18.88-45.73T280-544.61t45.73,18.88T344.61-480t-18.88,45.73T280-415.39t-45.73-18.88ZM280-260q-91.54,0-155.77-64.23T60-480t64.23-155.77T280-700q64.31,0 116.31,33.19T475.69-580H835.77l100,100L781.92-326.93l-74.23-55.77l-76.15,56.54L553.46-380H475.69q-27.38,53.23-79.38,86.62T280-260Zm0-60q57.54,0 99.65-34.77T434.62-440H572.31l57.62,39.85l78.15-57.15L776-405.38L850.62-480l-40-40h-376q-12.85-50.46-54.96-85.23T280-640q-66,0-113,47T120-480t47,113t113,47Z"/></svg>`;
+const ICON_DOWNLOAD = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M466.54-345.85q-6.23-2.31-11.85-7.92L330.31-478.15q-8.92-8.92-8.81-20.88t8.81-21.27q9.31-9.31 21.38-9.62t21.38,9L450-444V-750q0-12.77 8.62-21.38T480-780t21.38,8.62T510-750v306l76.92-76.92q8.92-8.92 21.19-8.81t21.58,9.42q8.69,9.31 9,21.08t-9,21.08L505.31-353.77q-5.62,5.62-11.85,7.92T480-343.54t-13.46-2.31ZM252.31-180Q222-180 201-201t-21-51.31v-78.46q0-12.77 8.62-21.38T210-360.77t21.38,8.62T240-330.77v78.46q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46v-78.46q0-12.77 8.62-21.38T750-360.77t21.38,8.62T780-330.77v78.46Q780-222 759-201t-51.31,21H252.31Z"/></svg>`;
+const ICON_CHEVRON_DOWN = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-344L240-584l56-56 184 184 184-184 56 56-240 240Z"/></svg>`;
+const ICON_UPLOAD = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M440-320v-326L336-542l-56-58 200-200 200 200-56 58-104-104v326h-80ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"/></svg>`;
+
+export function isDesktopRuntime(winOverride) {
+  const win = winOverride !== undefined ? winOverride : typeof window !== "undefined" ? window : null;
+  if (!win) return false;
+  if (win.__CSG_DESKTOP__ === true) return true;
+  if (win.electronAPI) return true;
+  if (win.electronUpdater && win.electronUpdater.__native === true) return true;
+  if (win.__TAURI__ || win.csgNative) return true;
+  const ua = win.navigator && typeof win.navigator.userAgent === "string" ? win.navigator.userAgent : "";
+  return /\b(Electron|DarkmatterDesktop|CSGDesktop)\b/i.test(ua);
+}
+
+export function shouldAutoOpenOnboarding(winOverride) {
+  const win = winOverride !== undefined ? winOverride : typeof window !== "undefined" ? window : null;
+  if (win && win.location && typeof win.location.search === "string") {
+    try {
+      const params = new URLSearchParams(win.location.search);
+      if (params.get("onboarding") === "1") return true;
+    } catch {
+      /* ignore malformed query string */
+    }
+  }
+  const storage = getStorage();
+  if (!storage || typeof storage.getItem !== "function") return false;
+  if (storage.getItem(ONBOARDING_COMPLETED_KEY) === "1") return false;
+  const saved = readJson(CSG_ONB_STORAGE_KEY, null);
+  if (saved && saved.prefs && saved.prefs["agy.onboarding"] === "true") return false;
+  return true;
+}
+
+export function parseSyncLinkInput(rawInput) {
+  const raw = String(rawInput || "").trim();
+  if (!raw) {
+    return { ok: false, error: "Paste a Sync Chain code, darkmatter://sync URI, or Hub URL." };
+  }
+  if (/^(javascript|data|vbscript):/i.test(raw)) {
+    return { ok: false, error: "That URL scheme is not allowed." };
+  }
+  if (/^darkmatter:\/\/sync\b/i.test(raw)) {
+    try {
+      const parsed = new URL(raw.replace(/^darkmatter:/i, "https:"));
+      const code = parsed.searchParams.get("code") || parsed.searchParams.get("token") || "";
+      const hub = parsed.searchParams.get("hub") || parsed.searchParams.get("url") || "";
+      const chainId = parsed.searchParams.get("chain") || parsed.searchParams.get("chainId") || "";
+      const name = parsed.searchParams.get("name") || "Linked Desktop Session";
+      if (hub && !isSafeHttpUrl(hub)) {
+        return { ok: false, error: "Sync URI contains an invalid Hub URL." };
+      }
+      if (!code && !hub) {
+        return { ok: false, error: "Sync URI is missing a code or hub parameter." };
+      }
+      return {
+        ok: true,
+        token: code,
+        session: {
+          id: `sync-${Date.now()}`,
+          kind: "darkmatter-daemon",
+          name,
+          hubUrl: hub,
+          chainId: chainId || "paired-uri",
+          hasPhrase: false,
+          source: "onboarding",
+          enrolled: true,
+          zeroNag: true,
+          linkedAt: new Date().toISOString()
+        }
+      };
+    } catch {
+      return { ok: false, error: "Could not parse darkmatter://sync URI." };
+    }
+  }
+  if (/^[a-z]+:\/\//i.test(raw)) {
+    if (!isSafeHttpUrl(raw)) {
+      return { ok: false, error: "Hub URL must start with http:// or https://." };
+    }
+    try {
+      const u = new URL(raw);
+      const token = u.searchParams.get("token") || "";
+      return {
+        ok: true,
+        token,
+        session: {
+          id: `hub-${u.host.replace(/[^a-zA-Z0-9.-]/g, "_")}`,
+          kind: "darkmatter-hub",
+          name: u.host,
+          hubUrl: u.origin + u.pathname.replace(/\/+$/, ""),
+          chainId: u.searchParams.get("chainId") || "",
+          hasPhrase: false,
+          source: "onboarding",
+          enrolled: true,
+          zeroNag: true,
+          linkedAt: new Date().toISOString()
+        }
+      };
+    } catch {
+      return { ok: false, error: "Invalid Hub URL." };
+    }
+  }
+  const words = raw.split(/\s+/).filter(Boolean);
+  if (words.length >= 12 && words.every((w) => /^[a-z0-9-]+$/i.test(w))) {
+    return {
+      ok: true,
+      token: words.join(" "),
+      session: {
+        id: `chain-${Date.now()}`,
+        kind: "sync-chain",
+        name: "Sync Chain Session",
+        hubUrl: "",
+        chainId: `words-${words.length}`,
+        hasPhrase: true,
+        source: "onboarding",
+        enrolled: true,
+        zeroNag: true,
+        linkedAt: new Date().toISOString()
+      }
+    };
+  }
+  if (/^[A-Za-z0-9_.:-]{12,}$/.test(raw)) {
+    return {
+      ok: true,
+      token: raw,
+      session: {
+        id: `token-${Date.now()}`,
+        kind: "sync-token",
+        name: "Linked Session",
+        hubUrl: "",
+        chainId: "direct-token",
+        hasPhrase: false,
+        source: "onboarding",
+        enrolled: true,
+        zeroNag: true,
+        linkedAt: new Date().toISOString()
+      }
+    };
+  }
+  return { ok: false, error: "Enter a 25-word Sync Chain code, darkmatter://sync URI, or Hub URL." };
+}
+
+function resolveTheme(themeId) {
+  const id = String(themeId || "").toLowerCase();
+  const alias = id === "stock-dark" ? "default" : id === "stock-light" ? "light" : id;
+  return ONBOARDING_THEMES.find((t) => t.id === alias) || ONBOARDING_THEMES[0];
+}
+
+function applyThemeLive(themeSpec) {
+  if (typeof document === "undefined") return;
+  const t = themeSpec || ONBOARDING_THEMES[0];
+  const root = document.documentElement;
+  if (root) {
+    root.setAttribute("data-csg-theme", t.id);
+    root.setAttribute("data-agy-theme", t.id);
+    root.setAttribute("data-agy-wallpaper", t.wallpaper || "none");
+    if (root.classList) {
+      root.classList.toggle("dark", !t.light);
+      root.classList.toggle("agy-theme-dark", !t.light);
+      root.classList.toggle("agy-theme-light", Boolean(t.light));
+    }
+    if (root.style) {
+      root.style.colorScheme = t.light ? "light" : "dark";
+      if (typeof root.style.setProperty === "function") {
+        root.style.setProperty("--background", t.bg);
+        root.style.setProperty("--foreground", t.fg);
+        root.style.setProperty("--card", t.card);
+        root.style.setProperty("--border", t.border);
+        root.style.setProperty("--primary", t.accent);
+        root.style.setProperty("--accent", t.accent);
+      }
+    }
+  }
+  if (document.body) {
+    document.body.setAttribute("data-agy-theme", t.id);
+    document.body.setAttribute("data-csg-theme", t.id);
+    if (document.body.classList) {
+      document.body.classList.toggle("dark", !t.light);
+    }
+  }
+}
+
+function loadSavedProfile() {
+  const raw = readJson(PROFILE_STORAGE_KEY, null);
+  if (raw && typeof raw === "object") {
+    const name = typeof raw.displayName === "string" && raw.displayName.trim()
+      ? raw.displayName.trim()
+      : DEFAULT_PROFILE.displayName;
+    const avatar = isSafeAvatarUrl(raw.avatarDataUrl)
+      ? raw.avatarDataUrl
+      : isSafeAvatarUrl(raw.avatarUrl)
+        ? raw.avatarUrl
+        : DEFAULT_PROFILE.avatarDataUrl;
+    return {
+      displayName: name,
+      avatarDataUrl: avatar,
+      presetId: typeof raw.presetId === "string" ? raw.presetId : "custom",
+      guest: Boolean(raw.guest)
+    };
+  }
+  return { ...DEFAULT_PROFILE };
+}
+
+function saveProfile(profile) {
+  const cleanName = String(profile.displayName || "").trim() || DEFAULT_PROFILE.displayName;
+  const cleanAvatar = isSafeAvatarUrl(profile.avatarDataUrl)
+    ? profile.avatarDataUrl
+    : DEFAULT_PROFILE.avatarDataUrl;
+  const payload = {
+    displayName: cleanName,
+    avatarDataUrl: cleanAvatar,
+    avatarUrl: cleanAvatar,
+    presetId: profile.presetId || "custom",
+    guest: Boolean(profile.guest),
+    updatedAt: new Date().toISOString()
+  };
+  writeJson(PROFILE_STORAGE_KEY, payload);
+  dispatchAppEvent("csg:profile-identity-changed", {
+    displayName: payload.displayName,
+    avatarDataUrl: payload.avatarDataUrl,
+    hasCustomAvatar: payload.presetId === "custom"
+  });
+  dispatchAppEvent("csg:profile-changed", payload);
+  dispatchAppEvent("csg:profile-updated", payload);
+  return payload;
+}
+
+function loadSavedThemeId() {
+  const settings = readJson(SETTINGS_STORAGE_KEY, null);
+  if (settings && typeof settings.theme === "string" && settings.theme) {
+    return resolveTheme(settings.theme).id;
+  }
+  const legacy = readJson(CSG_ONB_STORAGE_KEY, null);
+  if (legacy && typeof legacy.theme === "string" && legacy.theme) {
+    return resolveTheme(legacy.theme).id;
+  }
+  return ONBOARDING_THEMES[0].id;
+}
+
+function saveThemeSettings(themeSpec) {
+  const current = readJson(SETTINGS_STORAGE_KEY, {});
+  const next = {
+    ...(current && typeof current === "object" ? current : {}),
+    theme: themeSpec.id,
+    wallpaper: themeSpec.wallpaper,
+    accent: themeSpec.accent,
+    bg: themeSpec.bg,
+    light: Boolean(themeSpec.light),
+    glass: true
+  };
+  writeJson(SETTINGS_STORAGE_KEY, next);
+  applyThemeLive(themeSpec);
+  dispatchAppEvent("csg:theme-changed", { theme: themeSpec.id, preset: themeSpec });
+  return next;
+}
+
+function loadFestiveEnabled(now = new Date()) {
+  const raw = readJson(FESTIVE_STORAGE_KEY, null);
+  if (raw && typeof raw === "object") {
+    if (raw.userConfigured === true) {
+      return raw.snow !== false || raw.frost !== false || raw.christmasHat !== false;
+    }
+    if (raw.snow === false && raw.frost === false && raw.christmasHat === false) {
+      return false;
+    }
+  }
+  return now.getMonth() === 11;
+}
+
+function saveFestiveEnabled(enabled) {
+  const on = Boolean(enabled);
+  const payload = { snow: on, frost: on, christmasHat: on, userConfigured: true };
+  writeJson(FESTIVE_STORAGE_KEY, payload);
+  if (typeof document !== "undefined" && document.documentElement) {
+    document.documentElement.setAttribute("data-csg-festive", on ? "1" : "0");
+  }
+  dispatchAppEvent("csg:festive-changed", payload);
+  return payload;
+}
+
+function stripSyncSecrets(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const { token, enrolledToken, secret, phrase, authToken, bearerToken, ...meta } = raw;
+  void token;
+  void enrolledToken;
+  void secret;
+  void phrase;
+  void authToken;
+  void bearerToken;
+  return meta;
+}
+
+function saveEnrolledSyncToken(token) {
+  const clean = typeof token === "string" ? token.trim() : "";
+  if (!clean) return false;
+  const storage = getStorage();
+  if (!storage || typeof storage.setItem !== "function") return false;
+  try {
+    storage.setItem(SYNC_TOKEN_STORAGE_KEY, clean);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function loadSyncSessions() {
+  const raw = readJson(SYNC_SESSIONS_STORAGE_KEY, []);
+  return Array.isArray(raw) ? raw.map(stripSyncSecrets).filter(Boolean) : [];
+}
+
+function saveSyncSession(session, enrolledToken) {
+  const tokenToSave =
+    (typeof enrolledToken === "string" && enrolledToken.trim()) ||
+    (session && typeof session.enrolledToken === "string" && session.enrolledToken.trim()) ||
+    (session && typeof session.token === "string" && session.token.trim()) ||
+    "";
+  if (tokenToSave) {
+    saveEnrolledSyncToken(tokenToSave);
+  }
+  const cleanSession = stripSyncSecrets(session);
+  const list = loadSyncSessions();
+  const next = list.filter(
+    (item) => item.id !== cleanSession.id && !(cleanSession.hubUrl && item.hubUrl === cleanSession.hubUrl)
+  );
+  next.unshift(cleanSession);
+  writeJson(SYNC_SESSIONS_STORAGE_KEY, next);
+  dispatchAppEvent("csg:sync-session-linked", {
+    id: cleanSession.id,
+    kind: cleanSession.kind,
+    name: cleanSession.name,
+    hubUrl: cleanSession.hubUrl,
+    enrolled: true,
+    zeroNag: true
+  });
+  dispatchAppEvent("csg:accounts-changed", {
+    provider: "sync",
+    action: "link",
+    sessionId: cleanSession.id
+  });
+  return next;
+}
+
+function loadSavedApiKeys() {
+  const raw = readJson(API_KEYS_STORAGE_KEY, {});
+  return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+}
+
+function saveApiKeyRecord(provider, apiKey, baseUrl) {
+  const existing = loadSavedApiKeys();
+  const next = {
+    ...existing,
+    [provider]: {
+      provider,
+      apiKey,
+      baseUrl: baseUrl || "",
+      savedAt: new Date().toISOString()
+    }
+  };
+  writeJson(API_KEYS_STORAGE_KEY, next);
+  dispatchAppEvent("csg:apikeys-changed", { provider, saved: true });
+  return next;
 }
 
 function loadSessionAccounts(bridge) {
   if (bridge && Array.isArray(bridge.accounts) && bridge.accounts.length > 0) {
-    return bridge.accounts.map(a => ({ ...a }));
+    return bridge.accounts.map((a) => ({ ...a }));
   }
   if (typeof window !== "undefined") {
     if (window.csgAccountsApi && typeof window.csgAccountsApi.list === "function") {
       const live = window.csgAccountsApi.list();
       if (Array.isArray(live) && live.length > 0) {
-        return live.map(a => ({ ...a }));
+        return live.map((a) => ({ ...a }));
       }
     }
     const ssr = window.__CSG_SSR_STATE__;
@@ -124,7 +798,7 @@ function loadSessionAccounts(bridge) {
       }];
     }
   }
-  return DEFAULT_ACCOUNTS.map(a => ({ ...a }));
+  return DEFAULT_ACCOUNTS.map((a) => ({ ...a }));
 }
 
 export function createElectronUpdaterBridge(bridge = {}) {
@@ -180,78 +854,158 @@ export function createElectronUpdaterBridge(bridge = {}) {
   return api;
 }
 
-const CSG_ONB_STORAGE_KEY = "csg_onboarding_state_v1";
-
-function loadPersistedState() {
-  try {
-    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(CSG_ONB_STORAGE_KEY) : null;
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
+function saveLegacyState(state) {
+  const primary = state.accounts.find((a) => a.role === "primary") || state.accounts[0] || null;
+  writeJson(CSG_ONB_STORAGE_KEY, {
+    theme: state.theme,
+    layout: state.layout,
+    telemetryEnabled: false,
+    marketingEmailsEnabled: false,
+    holidayBannerDismissed: state.holidayBannerDismissed,
+    bankedResetsRemaining: state.bankedResetsRemaining,
+    primaryAccountId: primary ? primary.id : null,
+    prefs: state.prefs
+  });
 }
 
-function savePersistedState(state) {
-  try {
-    if (typeof localStorage === "undefined") return;
-    const primary = state.accounts.find(a => a.role === "primary") || state.accounts[0] || null;
-    localStorage.setItem(CSG_ONB_STORAGE_KEY, JSON.stringify({
-      theme: state.theme,
-      layout: state.layout,
-      telemetryEnabled: state.telemetryEnabled,
-      marketingEmailsEnabled: state.marketingEmailsEnabled,
-      holidayBannerDismissed: state.holidayBannerDismissed,
-      bankedResetsRemaining: state.bankedResetsRemaining,
-      primaryAccountId: primary ? primary.id : null,
-      prefs: state.prefs
-    }));
-  } catch {
-    /* ignore storage quota errors */
+function resizeImageFileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    if (!file) {
+      reject(new Error("No file selected."));
+      return;
+    }
+    const mime = String(file.type || "").toLowerCase();
+    if (!/^image\/(png|jpeg|jpg|webp|gif)$/.test(mime)) {
+      reject(new Error("Choose a PNG, JPEG, WebP, or GIF image."));
+      return;
+    }
+    if (typeof file.size === "number" && file.size > MAX_UPLOAD_BYTES) {
+      reject(new Error("Image must be 4 MiB or smaller."));
+      return;
+    }
+    if (typeof FileReader === "undefined") {
+      reject(new Error("File reading is unavailable in this browser."));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.onload = () => {
+      const rawUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!SAFE_UPLOAD_DATA_URL_RE.test(rawUrl)) {
+        reject(new Error("Unsupported image format."));
+        return;
+      }
+      if (typeof document === "undefined" || typeof Image === "undefined") {
+        resolve(rawUrl);
+        return;
+      }
+      try {
+        const img = new Image();
+        img.onerror = () => resolve(rawUrl);
+        img.onload = () => {
+          try {
+            const w = img.naturalWidth || img.width || AVATAR_MAX_DIM;
+            const h = img.naturalHeight || img.height || AVATAR_MAX_DIM;
+            const scale = Math.min(1, AVATAR_MAX_DIM / Math.max(w, h, 1));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(w * scale));
+            canvas.height = Math.max(1, Math.round(h * scale));
+            const ctx = canvas.getContext && canvas.getContext("2d");
+            if (!ctx) {
+              resolve(rawUrl);
+              return;
+            }
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const resized = canvas.toDataURL("image/png");
+            resolve(SAFE_UPLOAD_DATA_URL_RE.test(resized) ? resized : rawUrl);
+          } catch {
+            resolve(rawUrl);
+          }
+        };
+        img.src = rawUrl;
+      } catch {
+        resolve(rawUrl);
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function copyInstallCommand() {
+  const nav =
+    (typeof window !== "undefined" && window.navigator) ||
+    (typeof navigator !== "undefined" ? navigator : null);
+  if (nav && nav.clipboard && typeof nav.clipboard.writeText === "function") {
+    try {
+      await nav.clipboard.writeText(INSTALL_COMMAND);
+      return true;
+    } catch {
+      return false;
+    }
   }
+  return false;
 }
 
 export function createOnboardingController(mountEl, bridge = {}) {
   const updater = createElectronUpdaterBridge(bridge);
-  const saved = loadPersistedState();
+  const legacySaved = readJson(CSG_ONB_STORAGE_KEY, null);
   const prefs = Object.create(null);
   for (const k of ONBOARDING_PREF_KEYS) prefs[k] = "false";
-  prefs["agy.onboarding.lastLoginStrategy"] = "consumer";
+  prefs["agy.onboarding.lastLoginStrategy"] = "local";
   prefs["agy.onboarding.lastLoginUsername"] = "";
   prefs["agy.onboarding.lastWifProvider"] = "";
-  if (saved && saved.prefs && typeof saved.prefs === "object") {
+  if (legacySaved && legacySaved.prefs && typeof legacySaved.prefs === "object") {
     for (const k of ONBOARDING_PREF_KEYS) {
-      if (typeof saved.prefs[k] === "string") prefs[k] = saved.prefs[k];
+      if (typeof legacySaved.prefs[k] === "string") prefs[k] = legacySaved.prefs[k];
     }
   }
 
+  const profile = loadSavedProfile();
+  const initialTheme = resolveTheme(loadSavedThemeId());
+  const festiveEnabled = loadFestiveEnabled();
   const accounts = loadSessionAccounts(bridge);
-  if (saved && saved.primaryAccountId && accounts.some(a => a.id === saved.primaryAccountId)) {
-    for (const a of accounts) {
-      a.role = a.id === saved.primaryAccountId ? "primary" : "rotation";
-    }
-  }
+  const desktopRuntime =
+    typeof bridge.isDesktop === "boolean" ? bridge.isDesktop : isDesktopRuntime();
 
   const state = {
     open: true,
-    theme: (saved && saved.theme) || "stock-dark",
-    layout: (saved && saved.layout) || "software-engineering",
-    ssoExpanded: true,
-    ssoUrl: prefs["agy.onboarding.lastWifProvider"] || "",
-    authCode: "",
-    authCodeError: "",
-    telemetryEnabled: saved && typeof saved.telemetryEnabled === "boolean" ? saved.telemetryEnabled : true,
-    marketingEmailsEnabled: saved && typeof saved.marketingEmailsEnabled === "boolean" ? saved.marketingEmailsEnabled : false,
-    isUpdating: false,
-    holidayBannerDismissed: Boolean(saved && saved.holidayBannerDismissed),
-    bankedResetsRemaining: saved && typeof saved.bankedResetsRemaining === "number" ? saved.bankedResetsRemaining : 1,
-    provisionDistro: "",
-    provisionStatus: "",
+    desktopRuntime,
+    profile,
+    theme: initialTheme.id,
+    festiveEnabled,
+    layout: (legacySaved && legacySaved.layout) || "software-engineering",
+    syncInput: "",
+    syncError: "",
+    qrScanHintOpen: false,
+    linkedSessions: loadSyncSessions(),
+    connectedProviders: Object.create(null),
+    puterBusy: false,
+    copiedDesktopId: "",
+    apiKeyExpanded: false,
+    apiKeyProvider: "gemini",
+    apiKeyBaseUrl: "",
+    apiKeyValue: "",
+    apiKeyError: "",
+    savedApiKeyProviders: Object.keys(loadSavedApiKeys()),
+    statusKind: "",
+    statusNote: "",
+    telemetryEnabled: false,
+    marketingEmailsEnabled: false,
+    holidayBannerDismissed: Boolean(legacySaved && legacySaved.holidayBannerDismissed),
+    bankedResetsRemaining:
+      legacySaved && typeof legacySaved.bankedResetsRemaining === "number"
+        ? legacySaved.bankedResetsRemaining
+        : 1,
     accounts,
     prefs,
     updater,
-    analyticsLog: [],
-    statusNote: ""
+    analyticsLog: []
   };
+
+  function setStatus(kind, note) {
+    state.statusKind = kind || "";
+    state.statusNote = note || "";
+  }
 
   function recordCommandUsage(commandName) {
     state.analyticsLog.push({ rpc: ANALYTICS_RPC_PATHS[0], command: commandName, count: 1 });
@@ -261,6 +1015,51 @@ export function createOnboardingController(mountEl, bridge = {}) {
     state.analyticsLog.push({ rpc: ANALYTICS_RPC_PATHS[1], trajectoryId, steps, completed });
   }
 
+  function markComplete({ guest = false } = {}) {
+    state.profile.guest = Boolean(guest);
+    saveProfile(state.profile);
+    const storage = getStorage();
+    if (storage && typeof storage.setItem === "function") {
+      storage.setItem(ONBOARDING_COMPLETED_KEY, "1");
+    }
+    state.prefs["agy.onboarding"] = "true";
+    state.prefs["agy.onboarding.welcomeModalSeen"] = "true";
+    state.prefs["jetski.onboarding"] = "true";
+    saveLegacyState(state);
+    recordCortexTrajectory("onboarding-flow", ONBOARDING_STEPS.length, true);
+    if (typeof bridge.onOnboardingComplete === "function") {
+      bridge.onOnboardingComplete({
+        guest: state.profile.guest,
+        profile: { ...state.profile },
+        theme: state.theme
+      });
+    }
+    dispatchAppEvent("csg:onboarding-completed", {
+      guest: state.profile.guest,
+      theme: state.theme,
+      displayName: state.profile.displayName
+    });
+  }
+
+  function openSurface() {
+    state.open = true;
+    state.desktopRuntime =
+      typeof bridge.isDesktop === "boolean" ? bridge.isDesktop : isDesktopRuntime();
+    if (mountEl) {
+      mountEl.hidden = false;
+      if (mountEl.style) mountEl.style.display = "block";
+    }
+    render();
+  }
+
+  function closeSurface() {
+    state.open = false;
+    if (mountEl) {
+      mountEl.hidden = true;
+      if (mountEl.style) mountEl.style.display = "none";
+    }
+  }
+
   function setPrimaryAccount(accountId) {
     for (const a of state.accounts) {
       a.role = a.id === accountId ? "primary" : "rotation";
@@ -268,298 +1067,498 @@ export function createOnboardingController(mountEl, bridge = {}) {
     if (typeof bridge.setPrimaryAccount === "function") {
       bridge.setPrimaryAccount(accountId);
     }
-    const cur = state.accounts.find(a => a.role === "primary");
-    if (cur) state.prefs["agy.onboarding.lastLoginUsername"] = cur.email;
-    state.statusNote = "";
-    savePersistedState(state);
+    saveLegacyState(state);
     render();
   }
 
   function claimBankedReset() {
     if (state.bankedResetsRemaining <= 0) return;
     state.bankedResetsRemaining -= 1;
-    const primary = state.accounts.find(a => a.role === "primary") || state.accounts[0] || null;
-    if (typeof bridge.claimBankedReset === "function" && primary) {
-      bridge.claimBankedReset(primary.id, "gemini-neon-medium");
+    setStatus("success", "Reset applied.");
+    saveLegacyState(state);
+    render();
+  }
+
+  function updateGreetingLive() {
+    if (!mountEl || typeof mountEl.querySelectorAll !== "function") return;
+    const displayName = state.profile.displayName || DEFAULT_PROFILE.displayName;
+    for (const el of mountEl.querySelectorAll("[data-testid='onboarding-greeting-name']")) {
+      el.textContent = displayName;
     }
-    state.statusNote = "Your Gemini usage limits have been reset!";
-    savePersistedState(state);
-    render();
+    for (const el of mountEl.querySelectorAll("[data-testid='onboarding-guest-label']")) {
+      el.textContent = `${displayName} - Guest`;
+    }
+    for (const el of mountEl.querySelectorAll("[data-testid='onboarding-avatar-preview']")) {
+      el.setAttribute("alt", `${displayName} avatar`);
+    }
   }
 
-  function openSurface() {
-    state.open = true;
-    mountEl.hidden = false;
-    mountEl.style.display = "block";
+  async function handlePuterSignIn() {
+    if (state.puterBusy) return;
+    state.puterBusy = true;
+    setStatus("", "Opening Puter sign-in...");
     render();
+    try {
+      let provider =
+        bridge.puterProvider ||
+        (typeof window !== "undefined" && window.CSGPuterProvider ? window.CSGPuterProvider : null);
+      if (!provider || typeof provider.signIn !== "function") {
+        try {
+          const mod = await import("../providers/puter_provider.js");
+          provider = mod.default || mod;
+        } catch {
+          provider = null;
+        }
+      }
+      if (!provider || typeof provider.signIn !== "function") {
+        setStatus("error", "Puter provider is unavailable right now. Try another option or Guest mode.");
+        return;
+      }
+      const res = await provider.signIn();
+      if (res && res.ok && res.account) {
+        state.connectedProviders.puter = res.account;
+        setStatus("success", `Connected Puter as ${res.account.username || "Puter user"}.`);
+        dispatchAppEvent("csg:accounts-changed", {
+          provider: "puter",
+          action: "signin",
+          account: res.account
+        });
+      } else {
+        const msg = res && res.error && res.error.message ? res.error.message : "Puter sign-in did not complete.";
+        setStatus("error", msg);
+      }
+    } catch (err) {
+      setStatus("error", err && err.message ? err.message : "Puter sign-in failed.");
+    } finally {
+      state.puterBusy = false;
+      render();
+    }
   }
 
-  function closeSurface() {
-    state.open = false;
-    mountEl.hidden = true;
-    mountEl.style.display = "none";
+  function renderProviderCard(p, index) {
+    const locked = p.requiresDesktop && !state.desktopRuntime;
+    const connected = Boolean(state.connectedProviders[p.id]);
+    const isPuter = p.id === "puter";
+    const badgeClass = isPuter
+      ? "dm-pill dm-pill--accent"
+      : connected
+        ? "dm-pill dm-pill--success"
+        : locked
+          ? "dm-pill dm-pill--desktop"
+          : "dm-pill";
+    const badgeText = connected
+      ? p.id === "puter" && state.connectedProviders.puter.username
+        ? `Signed in: ${state.connectedProviders.puter.username}`
+        : "Connected"
+      : locked
+        ? "Desktop app required"
+        : p.requiresDesktop && state.desktopRuntime
+          ? "Desktop ready"
+          : p.badge;
+
+    const btnLabel = isPuter && state.puterBusy
+      ? "Signing in..."
+      : connected
+        ? "Connected"
+        : p.actionLabel;
+
+    const copied = state.copiedDesktopId === p.id;
+    const footerHtml = locked
+      ? `<button type="button" class="dm-btn dm-btn--primary dm-provider-card-dl" data-testid="onboarding-download-${escapeHtml(p.id)}" data-action="provider.download_desktop" data-val="${escapeHtml(p.id)}">${ICON_DOWNLOAD}<span>${copied ? "Install command copied" : "Download Darkmatter"}</span></button>
+         <a class="dm-releases-link" href="${RELEASES_URL}" target="_blank" rel="noreferrer" data-testid="onboarding-releases-${escapeHtml(p.id)}">Open Releases</a>`
+      : `<button type="button" class="dm-btn ${isPuter ? "dm-btn--primary" : ""} dm-provider-action-btn" data-testid="onboarding-provider-btn-${escapeHtml(p.id)}" data-action="provider.connect" data-val="${escapeHtml(p.id)}" ${isPuter && state.puterBusy ? "disabled" : ""}><span>${escapeHtml(btnLabel)}</span></button>`;
+
+    return `
+      <article class="dm-provider-card ${locked ? "dm-provider-card--dimmed" : ""}" data-testid="onboarding-provider-${escapeHtml(p.id)}" data-desktop-required="${p.requiresDesktop ? "true" : "false"}" data-desktop-locked="${locked ? "true" : "false"}">
+        <div class="dm-provider-card-main">
+          <div class="dm-provider-icon-well">${renderProviderIconSvg(p.iconKey, `${p.id}-${index}`)}</div>
+          <div class="dm-provider-body">
+            <div class="dm-provider-title-row">
+              <span class="dm-provider-name">${escapeHtml(p.label)}</span>
+              <span class="${badgeClass}" data-testid="onboarding-provider-badge-${escapeHtml(p.id)}">${escapeHtml(badgeText)}</span>
+            </div>
+            <p class="dm-provider-desc">${escapeHtml(p.subtitle)}</p>
+          </div>
+        </div>
+        <div class="dm-provider-footer">${footerHtml}</div>
+      </article>
+    `;
   }
 
   function render() {
-    document.body.setAttribute("data-agy-theme", state.theme);
-    mountEl.className = "relative isolate w-full h-full bg-background text-foreground";
+    if (!mountEl) return;
+    const themeSpec = resolveTheme(state.theme);
+    applyThemeLive(themeSpec);
 
-    const primary = state.accounts.find(a => a.role === "primary") || state.accounts[0] || null;
-    const nextAcct = state.accounts.find(a => a.role !== "primary") || primary;
-    const kwSelected = state.layout === "knowledge-work";
-    const seSelected = state.layout === "software-engineering";
+    const browserProviders = ONBOARDING_PROVIDERS.filter((p) => !p.requiresDesktop);
+    const desktopProviders = ONBOARDING_PROVIDERS.filter((p) => p.requiresDesktop);
+    const displayName = state.profile.displayName || DEFAULT_PROFILE.displayName;
+    const avatarSrc = isSafeAvatarUrl(state.profile.avatarDataUrl)
+      ? state.profile.avatarDataUrl
+      : DARCY_AVATAR_URL;
+    const linkedCount = state.linkedSessions.length;
+    const savedKeysCount = state.savedApiKeyProviders.length;
 
+    mountEl.className = "dm-onb-root";
     mountEl.innerHTML = `
-      <div data-testid="onboarding-brand-shell" class="onboarding-shell @container isolate w-full h-full relative flex flex-col items-center justify-start overflow-y-auto overflow-x-hidden select-none">
-        <div data-testid="onboarding-brand-glow" aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 overflow-hidden"><canvas class="block w-full h-full"></canvas></div>
-        <div class="mt-auto shrink-0 flex flex-col items-center max-w-full pt-16 pb-6 @lg:pt-8 @lg:pb-10">
-          <div class="w-12 h-12 text-foreground">
-            <div data-testid="onboarding-logo" class="relative w-full h-full">
-              <svg viewBox="14 15 178 178" fill="none" xmlns="http://www.w3.org/2000/svg" class="onboarding-intro-mark-sharp w-full h-full" aria-hidden="true"><path d="M175.277 181.636C185.19 189.071 200.06 184.115 186.429 170.484C145.536 130.83 154.211 21.7824 103.404 21.7824C52.598 21.7824 61.2723 130.83 20.3794 170.484C5.50927 185.354 21.6186 189.071 31.532 181.636C69.9465 155.614 67.4682 109.764 103.404 109.764C139.341 109.764 136.862 155.614 175.277 181.636Z" fill="currentColor"></path></svg>
+      <div class="dm-onb-shell" data-testid="onboarding-brand-shell" data-theme="${escapeHtml(themeSpec.id)}" data-desktop-runtime="${state.desktopRuntime ? "true" : "false"}">
+        <div class="dm-onb-backdrop" aria-hidden="true"></div>
+        <div class="dm-onb-container">
+
+          <header class="dm-onb-hero">
+            <div class="dm-onb-logo-frame" data-testid="onboarding-logo">
+              <img src="${DARKMATTER_LOGO_URL}" alt="Darkmatter logo" class="dm-onb-logo" width="50" height="50" />
             </div>
-          </div>
-          <div data-testid="onboarding-logo-caption" class="entrance-body mt-3 h-6 max-w-full px-6 flex items-center justify-center text-xs text-muted-foreground"></div>
-        </div>
+            <span class="dm-onb-eyebrow">Local-first &middot; Zero telemetry</span>
+            <h1 class="dm-onb-title">How do you want to use Darkmatter?</h1>
+            <p class="dm-onb-subtitle" data-testid="onboarding-welcome-subtitle">
+              Welcome, <strong data-testid="onboarding-greeting-name">${escapeHtml(displayName)}</strong>. Make it yours, link a running session, or pick a provider to jump straight in.
+            </p>
+          </header>
 
-        <div class="@container w-full h-full flex flex-col items-center justify-start pb-4 @lg:pb-0 relative select-none">
-          <div class="entrance-title text-3xl font-normal z-10 text-center px-4 max-w-full break-words">Welcome to Antigravity</div>
-          <div data-testid="onboarding-welcome-subtitle" class="entrance-body mt-2 min-h-5 text-sm text-muted-foreground z-10 text-center px-4 max-w-full break-words">Sign in with your Google account or enterprise SSO to get started.</div>
+          ${state.statusNote ? `
+            <div class="dm-onb-status" role="status" data-kind="${escapeHtml(state.statusKind)}" data-testid="onboarding-status-banner">
+              <span>${escapeHtml(state.statusNote)}</span>
+            </div>
+          ` : ""}
 
-          <div class="entrance-auth-panel w-full max-w-full px-4 flex flex-col items-center z-10 mt-5 @lg:mt-8">
-            <div class="relative border border-border bg-card rounded-2xl shadow-sm !bg-card/90 w-[480px] max-w-full max-h-[440px] overflow-y-auto [scrollbar-gutter:stable_both-edges] p-6 flex flex-col items-center gap-4 mb-4">
-              <button type="button" data-testid="onboarding-back" data-action="onboarding.nav.back" aria-label="Back" title="Back" class="agy-button agy-button-icon inline-flex items-center justify-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 rounded-md absolute top-6 left-5">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M294.92-450L522.77-222.15L480-180L180-480L480-780l42.77,42.15L294.92-510H780v60H294.92Z"></path></svg>
-              </button>
-
-              <div class="relative w-full">
-                <button type="button" data-testid="onboarding-unified-sign-in" data-action="onboarding.signin.google" title="Continue with Google" class="agy-button agy-button-lg inline-flex items-center justify-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 bg-primary text-primary-foreground hover:opacity-90 border-none h-9 text-base rounded-lg px-3 w-full shrink-0 gap-2 shadow-sm">
-                  <div class="w-4 h-4 flex items-center justify-center flex-shrink-0">
-                    <svg width="14" height="14" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M32.582 370.734C15.127 336.291 5.12 297.425 5.12 256c0-41.426 10.007-80.291 27.462-114.735C74.705 57.484 161.047 0 261.12 0c69.12 0 126.836 25.367 171.287 66.793l-73.31 73.309c-26.763-25.135-60.276-38.168-97.977-38.168-66.56 0-123.113 44.917-143.36 105.426-5.12 15.36-8.146 31.65-8.146 48.64 0 16.989 3.026 33.28 8.146 48.64l-.303.232h.303c20.247 60.51 76.8 105.426 143.36 105.426 34.443 0 63.534-9.31 86.341-24.67 27.23-18.152 45.382-45.148 51.433-77.032H261.12v-99.142h241.105c3.025 16.757 4.654 34.211 4.654 52.364 0 77.963-27.927 143.592-76.334 188.276-42.356 39.098-100.305 61.905-169.425 61.905-100.073 0-186.415-57.483-228.538-141.032v-.233z" fill="currentColor"></path></svg>
-                  </div>
-                  <span>Continue with Google</span>
-                </button>
-                <span data-testid="onboarding-last-used-badge" class="absolute -top-2 -right-2 px-1.5 py-0.5 rounded-full bg-background border border-border text-[10px] leading-none font-medium text-muted-foreground shadow-sm">Last used</span>
+          <section class="dm-onb-setup-grid" aria-label="Profile and appearance">
+            <div class="dm-onb-card">
+              <div>
+                <h2 class="dm-onb-section-title">Your Name &amp; Avatar</h2>
+                <p class="dm-onb-section-desc">Stored locally in your browser profile.</p>
               </div>
-
-              <div class="flex flex-col gap-0.5 mt-3 w-full">
-                <button type="button" data-testid="onboarding-enterprise-sso-toggle" data-action="onboarding.signin.sso_toggle" aria-expanded="${state.ssoExpanded}" class="flex items-center justify-between rounded-md py-1 text-left transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-border/80 disabled:cursor-not-allowed ${state.ssoExpanded ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}">
-                  <span>Use Google Cloud project instead</span>
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" class="flex-shrink-0" aria-hidden="true"><path d="M480-134.62L313.08-301.54l43.38-43.38L480-221.38L603.54-344.92l43.38,43.38L480-134.62Zm-123.54-478L313.08-656L480-822.92L646.92-656l-43.38,43.38L480-736.16L356.46-612.62Z"></path></svg>
+              <div class="dm-profile-row">
+                <button type="button" class="dm-profile-avatar-btn" data-action="profile.trigger_upload" title="Upload custom avatar" aria-label="Upload custom avatar">
+                  <img src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(displayName)} avatar" class="dm-profile-avatar-img" data-testid="onboarding-avatar-preview" width="56" height="56" />
                 </button>
-                ${state.ssoExpanded ? `
-                  <div class="flex flex-col gap-6 mt-2">
-                    <input type="url" data-testid="onboarding-sso-input" data-action="onboarding.signin.sso_url" value="${esc(state.ssoUrl)}" placeholder="https://auth.cloud.google/signin/locations/global/workforcePools/..." class="w-full h-9 px-3 rounded-lg bg-background border border-border text-base text-foreground text-ellipsis placeholder:text-muted-foreground/60 outline-none focus:border-border/80 focus:ring-1 focus:ring-border/80 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed" />
-                    <button type="button" data-testid="onboarding-sso-submit" data-action="onboarding.signin.sso_submit" class="agy-button agy-button-lg inline-flex items-center justify-center transition-colors select-none outline-none cursor-pointer h-9 text-base px-3 w-full shrink-0 gap-2 rounded-lg font-medium shadow-sm bg-foreground text-background hover:bg-foreground/90 disabled:opacity-50 disabled:cursor-not-allowed">
-                      <span>Sign In with SSO</span>
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" class="flex-shrink-0" aria-hidden="true"><path d="M665.08-450H180v-60H665.08L437.23-737.85L480-780L780-480L480-180l-42.77-42.15L665.08-450Z"></path></svg>
-                    </button>
+                <div class="dm-profile-fields">
+                  <label class="dm-label" for="dm-onb-display-name">Display Name</label>
+                  <input id="dm-onb-display-name" class="dm-input" type="text" maxlength="64" autocomplete="name" data-testid="onboarding-name-input" data-action="profile.name_input" value="${escapeHtml(displayName)}" placeholder="Darcy Reed" />
+                </div>
+              </div>
+              <div class="dm-avatar-bar" role="group" aria-label="Preset avatars">
+                ${ONBOARDING_PRESET_AVATARS.map((av) => `
+                  <button type="button" class="dm-avatar-preset" data-testid="onboarding-avatar-preset-${escapeHtml(av.id)}" data-action="profile.select_avatar" data-val="${escapeHtml(av.id)}" aria-pressed="${state.profile.presetId === av.id ? "true" : "false"}" title="${escapeHtml(av.label)}">
+                    <img src="${escapeHtml(av.url)}" alt="${escapeHtml(av.label)}" width="36" height="36" />
+                  </button>
+                `).join("")}
+                <button type="button" class="dm-avatar-upload-btn" data-testid="onboarding-avatar-upload-btn" data-action="profile.trigger_upload">${ICON_UPLOAD}<span>Upload</span></button>
+                <input id="dm-onb-avatar-file" class="dm-hidden-file" type="file" accept="image/*" data-testid="onboarding-avatar-file" data-action="profile.avatar_file" />
+              </div>
+            </div>
+
+            <div class="dm-onb-card" data-testid="onboarding-theme-picker">
+              <div>
+                <h2 class="dm-onb-section-title">Appearance</h2>
+                <p class="dm-onb-section-desc">Live preview across Darkmatter.</p>
+              </div>
+              <div class="dm-theme-grid" role="group" aria-label="Theme presets">
+                ${ONBOARDING_THEMES.map((t) => `
+                  <button type="button" class="dm-theme-swatch" data-testid="onboarding-theme-${escapeHtml(t.id)}" data-action="theme.select" data-val="${escapeHtml(t.id)}" aria-pressed="${themeSpec.id === t.id ? "true" : "false"}">
+                    <span class="dm-theme-chip" style="background:${escapeHtml(t.bg)};border-color:${escapeHtml(t.border)};" aria-hidden="true">
+                      <span class="dm-theme-chip-dot" style="background:${escapeHtml(t.accent)};"></span>
+                    </span>
+                    <span>${escapeHtml(t.label)}</span>
+                  </button>
+                `).join("")}
+              </div>
+              <button type="button" class="dm-festive-toggle" data-testid="onboarding-festive-toggle" data-action="theme.toggle_festive" aria-pressed="${state.festiveEnabled ? "true" : "false"}">
+                <span>Festive December snow &amp; frost</span>
+                <span class="dm-pill ${state.festiveEnabled ? "dm-pill--accent" : ""}">${state.festiveEnabled ? "On" : "Off"}</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="dm-onb-card dm-sync-card" data-testid="onboarding-sync-card" aria-label="Scan QR or link running session">
+            <div class="dm-onb-card-head">
+              <div>
+                <h2 class="dm-onb-section-title">Scan QR / Link Running Session</h2>
+                <p class="dm-onb-section-desc">Jump straight into a running Darkmatter daemon or paired desktop session from your phone or browser.</p>
+              </div>
+              ${linkedCount > 0 ? `<span class="dm-pill dm-pill--success" data-testid="onboarding-sync-linked-badge">${linkedCount} linked &middot; Zero-nag</span>` : `<span class="dm-pill dm-pill--accent">Instant sync</span>`}
+            </div>
+            <div class="dm-sync-actions">
+              <button type="button" class="dm-btn dm-btn--primary" data-testid="onboarding-scan-qr-btn" data-action="sync.scan_qr">
+                ${ICON_QR_CAMERA}<span>Scan QR Code</span>
+              </button>
+              <div class="dm-sync-form">
+                <input type="text" class="dm-input" autocomplete="off" spellcheck="false" data-testid="onboarding-sync-input" data-action="sync.input" value="${escapeHtml(state.syncInput)}" placeholder="25-word Sync Chain code, darkmatter://sync?..., or Hub URL" aria-label="Sync Chain code, URI, or Hub URL" />
+                <button type="button" class="dm-btn" data-testid="onboarding-sync-connect" data-action="sync.connect">
+                  ${ICON_LINK}<span>Connect Session</span>
+                </button>
+              </div>
+            </div>
+            ${state.syncError ? `<p class="dm-field-error" role="alert" data-testid="onboarding-sync-error">${escapeHtml(state.syncError)}</p>` : ""}
+            ${state.qrScanHintOpen ? `<div class="dm-sync-hint" data-testid="onboarding-qr-hint">QR scanner triggered. Point your camera at the desktop Sync modal QR code, or paste the 25-word Sync Chain code above.</div>` : ""}
+          </section>
+
+          <section class="dm-onb-card" aria-label="Browser-ready providers">
+            <div class="dm-onb-card-head">
+              <div>
+                <h2 class="dm-onb-section-title">Ready in Browser</h2>
+                <p class="dm-onb-section-desc">Full brightness, zero install required. Start with Puter free in your browser.</p>
+              </div>
+              <span class="dm-pill dm-pill--accent">${browserProviders.length} web ready</span>
+            </div>
+            <div class="dm-provider-grid" data-testid="onboarding-browser-providers">
+              ${browserProviders.map((p, idx) => renderProviderCard(p, idx)).join("")}
+            </div>
+
+            <div class="dm-subheading">
+              <div>
+                <h2 class="dm-onb-section-title">Desktop App Providers</h2>
+                <p class="dm-onb-section-desc">${state.desktopRuntime ? "Desktop runtime detected. Local CLI and Firejail agents are unlocked." : "Install the Darkmatter desktop app to unlock local CLI and Firejail agents."}</p>
+              </div>
+              <span class="dm-pill ${state.desktopRuntime ? "dm-pill--success" : "dm-pill--desktop"}">${state.desktopRuntime ? "Unlocked" : "Desktop required"}</span>
+            </div>
+            <div class="dm-provider-grid" data-testid="onboarding-desktop-providers">
+              ${desktopProviders.map((p, idx) => renderProviderCard(p, idx + browserProviders.length)).join("")}
+            </div>
+          </section>
+
+          <section class="dm-onb-card" data-testid="onboarding-apikey-card" aria-label="Use an API key">
+            <button type="button" class="dm-apikey-toggle" data-testid="onboarding-apikey-toggle" data-action="apikey.toggle" aria-expanded="${state.apiKeyExpanded ? "true" : "false"}">
+              <span class="dm-apikey-toggle-left">
+                <span class="dm-provider-icon-well">${ICON_KEY}</span>
+                <span>
+                  <span class="dm-provider-name" style="display:block;">Use an API Key</span>
+                  <span class="dm-onb-section-desc" style="display:block;">Gemini, Anthropic, OpenAI, OpenRouter, or custom OpenAI-compatible URL.</span>
+                </span>
+              </span>
+              <span style="display:flex;align-items:center;gap:8px;">
+                ${savedKeysCount > 0 ? `<span class="dm-pill dm-pill--success" data-testid="onboarding-apikey-saved-pill">${savedKeysCount} saved</span>` : ""}
+                ${ICON_CHEVRON_DOWN}
+              </span>
+            </button>
+            ${state.apiKeyExpanded ? `
+              <div class="dm-apikey-panel" data-testid="onboarding-apikey-panel">
+                <div class="dm-field">
+                  <label class="dm-label" for="dm-apikey-provider">Provider</label>
+                  <select id="dm-apikey-provider" class="dm-select" data-testid="onboarding-apikey-provider" data-action="apikey.provider">
+                    ${API_KEY_PROVIDERS.map((kp) => `<option value="${escapeHtml(kp.id)}" ${state.apiKeyProvider === kp.id ? "selected" : ""}>${escapeHtml(kp.label)}</option>`).join("")}
+                  </select>
+                </div>
+                <div class="dm-field">
+                  <label class="dm-label" for="dm-apikey-input">API Key</label>
+                  <input id="dm-apikey-input" type="password" class="dm-input" autocomplete="off" spellcheck="false" data-testid="onboarding-apikey-input" data-action="apikey.input" value="${escapeHtml(state.apiKeyValue)}" placeholder="Paste your API key" />
+                </div>
+                ${state.apiKeyProvider === "custom" ? `
+                  <div class="dm-field dm-field--full">
+                    <label class="dm-label" for="dm-apikey-base-url">OpenAI-compatible Base URL</label>
+                    <input id="dm-apikey-base-url" type="url" class="dm-input" autocomplete="off" spellcheck="false" data-testid="onboarding-apikey-baseurl" data-action="apikey.baseurl" value="${escapeHtml(state.apiKeyBaseUrl)}" placeholder="https://api.example.com/v1" />
                   </div>
                 ` : ""}
-              </div>
-
-              <button type="button" data-testid="onboarding-other-options-toggle" data-action="onboarding.signin.other_options" class="flex items-center gap-1 rounded-md px-1 py-1 text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-border/80">
-                <span>Having trouble signing in?</span>
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" class="flex-shrink-0 transition-transform" aria-hidden="true"><path d="M517.85-480l-184-184L376-706.15L602.15-480L376-253.85L333.85-296l184-184Z"></path></svg>
-              </button>
-
-              <button type="button" data-testid="onboarding-copy-sign-in-link" data-action="onboarding.signin.copy_link" class="text-sm text-secondary-foreground hover:text-foreground underline bg-transparent border-none outline-none cursor-pointer p-0 font-normal mt-1">Copy sign-in link</button>
-
-              <button type="button" data-testid="onboarding-switch-to-auth-code" data-action="onboarding.signin.switch_auth_code" class="text-sm text-muted-foreground hover:text-foreground underline bg-transparent border-none outline-none cursor-pointer p-0 font-normal">Trouble signing in? Enter authorization code</button>
-
-              <div data-testid="onboarding-auth-code-panel" class="w-full max-w-[360px] flex flex-col gap-2 mt-1">
-                <p class="text-sm text-muted-foreground text-center leading-relaxed">Sign in in your browser, then paste the authorization code shown on the callback page.</p>
-                <div class="flex flex-col gap-1.5">
-                  <label for="onboarding-auth-code-input" class="text-sm font-medium text-foreground">Authorization code</label>
-                  <input id="onboarding-auth-code-input" type="password" autocomplete="off" spellcheck="false" data-testid="onboarding-auth-code-input" data-action="onboarding.signin.auth_code_input" value="${esc(state.authCode)}" placeholder="Paste authorization code" class="w-full h-9 px-3 rounded-lg bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground/60 outline-none focus:border-border/80 focus:ring-1 focus:ring-border/80 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed" />
-                </div>
-                ${state.authCodeError ? `<div id="onboarding-auth-code-error" role="alert" data-testid="onboarding-auth-code-error" class="text-sm text-destructive leading-snug">${esc(state.authCodeError)}</div>` : ""}
-                <button type="button" data-testid="onboarding-auth-code-submit" data-action="onboarding.signin.auth_code_submit" class="agy-button agy-button-custom inline-flex items-center justify-center font-medium transition-colors select-none outline-none cursor-pointer bg-secondary text-secondary-foreground hover:text-foreground border-none w-full shrink-0 h-9 gap-2 rounded-lg text-sm shadow-sm">Submit code</button>
-              </div>
-
-              <button type="button" data-testid="onboarding-cancel-sign-in" data-action="onboarding.signin.cancel" class="agy-button agy-button-custom inline-flex items-center justify-center font-medium transition-colors select-none outline-none cursor-pointer text-link hover:underline bg-transparent border-none p-0 text-sm text-muted-foreground hover:text-secondary-foreground">Cancel</button>
-            </div>
-          </div>
-
-          <div class="w-full max-w-[624px] px-4 flex flex-col gap-6 mt-4 mb-8">
-            <div id="general-interface-layout">
-              <div id="project4kMode" role="radiogroup" aria-label="Interface Layout" class="grid grid-cols-2 gap-3">
-                <span role="radio" tabindex="${kwSelected ? "0" : "-1"}" aria-checked="${kwSelected}" aria-label="Knowledge Work" data-testid="mode-option-non-technical" data-action="onboarding.layout.knowledge_work" class="flex flex-col p-3.5 rounded-xl border text-left select-none cursor-pointer transition-all duration-150 ${kwSelected ? "border-primary bg-primary/10 ring-1 ring-primary" : "border-border bg-transparent hover:bg-secondary/60"}">
-                  <div class="text-foreground flex items-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M172.31-140Q142-140 121-161t-21-51.31V-627.69Q100-658 121-679t51.31-21H340v-67.69Q340-798 361-819t51.31-21H547.69Q578-840 599-819t21,51.31V-700H787.69Q818-700 839-679t21,51.31v415.38Q860-182 839-161t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-627.69q0-4.62-3.85-8.46T787.69-640H172.31q-4.62,0-8.46,3.85T160-627.69v415.38q0,4.62 3.85,8.46t8.46,3.85ZM400-700H560v-67.69q0-4.62-3.85-8.46T547.69-780H412.31q-4.62,0-8.46,3.85T400-767.69V-700Z"></path></svg>
-                  </div>
-                  <div class="mt-2"><span class="font-medium text-foreground leading-normal">Knowledge Work</span></div>
-                  <div class="text-sm text-muted-foreground mt-0.5 leading-snug">Simplified interface for research, writing, and everyday tasks.</div>
-                </span>
-                <span role="radio" tabindex="${seSelected ? "0" : "-1"}" aria-checked="${seSelected}" aria-label="Software Engineering" data-testid="mode-option-developer" data-action="onboarding.layout.software_engineering" class="flex flex-col p-3.5 rounded-xl border text-left select-none cursor-pointer transition-all duration-150 ${seSelected ? "border-primary bg-primary/10 ring-1 ring-primary" : "border-border bg-transparent hover:bg-secondary/60"}">
-                  <div class="text-foreground flex items-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M732.85-103.31q-6.23-2.31-11.85-7.92L519.31-312.54q-5.62-5.62-7.92-11.85t-2.31-13.46t2.31-13.46t7.92-11.85l75.77-75.77q5.62-5.62 11.85-7.92t13.46-2.31t13.46,2.31t11.85,7.92L847.38-237.23q5.62,5.62 7.92,11.85t2.31,13.46t-2.31,13.46t-7.92,11.85l-75.77,75.38q-5.62,5.62-11.85,7.92T746.31-101t-13.46-2.31Zm13.46-66.15l42.46-42.46L621-379.69l-42.46,42.46L746.31-169.46ZM198.92-103q-6.54-2.62-12.15-8.23L111.62-186q-5.62-5.62-8.23-12.15t-2.62-13.77t2.62-13.65t8.23-12.04L320.54-446.54h84.23L437.23-479L269.92-646.31h-57l-111-111l99.15-99.15l111,111v57L479.38-521.15L597.69-639.46l-58.39-58.39l50.61-50.61H488.08l-22.23-21.85L593.61-898.08l21.85,21.85V-774l50.61-50.61L816.54-674.92q15.85,15.46 23.88,35.23t8.04,41.85q0,19.38-6.69,37.35t-19.46,32.65l-83.46-83.46l-56.38,56.38l-42.38-42.38L446.54-403.77v84.38L238-111.23q-5.62,5.62-11.85,8.23t-13.46,2.62T198.92-103Zm13.77-66.84L396.16-353.31v-42.46H353.69L170.23-212.31l42.46,42.46Z"></path></svg>
-                  </div>
-                  <div class="mt-2"><span class="font-medium text-foreground leading-normal">Software Engineering</span></div>
-                  <div class="text-sm text-muted-foreground mt-0.5 leading-snug">Full interface for coding, developer tools, and managing agents.</div>
-                </span>
-              </div>
-            </div>
-
-            <div class="flex flex-col flex-1 min-h-0 outline-none">
-              <div data-testid="post-onboarding-terms-body" class="flex-1 min-h-0 overflow-y-auto text-sm font-semibold text-foreground">Terms of Service &amp; Data Use</div>
-            </div>
-
-            <div class="agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
-              <div id="account-telemetry" class="w-full">
-                <div data-testid="telemetry-setting-row" class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
-                  <div class="min-w-0 flex-1 flex flex-col gap-0.5">
-                    <div class="flex min-w-0 items-center gap-1.5"><span class="min-w-0">Enable telemetry</span></div>
-                    <span class="text-sm text-muted-foreground whitespace-pre-wrap">When toggled on, Antigravity collects usage data to help Google enhance performance and features.</span>
-                  </div>
-                  <span data-testid="telemetry-switch-tooltip-anchor" class="inline-flex">
-                    <button type="button" role="switch" data-testid="telemetry-switch" data-action="telemetry.toggle_enabled" aria-checked="${state.telemetryEnabled}" aria-label="Enable telemetry" class="relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 cursor-pointer ${state.telemetryEnabled ? "bg-primary" : "bg-secondary"}">
-                      <span class="inline-block rounded-full bg-white transition-transform duration-200 ease-in-out shadow-sm h-4 w-4 ${state.telemetryEnabled ? "translate-x-[24px] rtl:-translate-x-[24px]" : "translate-x-[4px] rtl:-translate-x-[4px]"}"></span>
-                    </button>
-                  </span>
-                </div>
-              </div>
-              <div id="account-marketing-emails" class="w-full">
-                <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
-                  <div class="min-w-0 flex-1 flex flex-col gap-0.5">
-                    <div class="flex min-w-0 items-center gap-1.5"><span class="min-w-0">Marketing emails</span></div>
-                    <span class="text-sm text-muted-foreground whitespace-pre-wrap">Receive product updates, tips, and promotions from Google Antigravity via email.</span>
-                  </div>
-                  <button type="button" role="switch" data-action="account.toggle_marketing_emails" aria-checked="${state.marketingEmailsEnabled}" aria-label="Marketing emails" class="relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 cursor-pointer ${state.marketingEmailsEnabled ? "bg-primary" : "bg-secondary"}">
-                    <span class="inline-block rounded-full bg-white transition-transform duration-200 ease-in-out shadow-sm h-4 w-4 ${state.marketingEmailsEnabled ? "translate-x-[24px] rtl:-translate-x-[24px]" : "translate-x-[4px] rtl:-translate-x-[4px]"}"></span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            ${!state.holidayBannerDismissed ? `
-              <div style="margin-inline: 14px;">
-                <div role="region" aria-label="Holiday reset gift" data-testid="holiday-hat-card-wrapper" data-open="true" class="relative overflow-hidden">
-                  <div data-testid="holiday-hat-card" class="rounded-t-2xl border border-border border-b-0 bg-card text-foreground" style="padding: 14px 16px 19px">
-                    <div class="flex items-start gap-3">
-                      <span aria-hidden="true" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M440-142.77Q330.08-159.15 255.04-243.46T180-440q0-61 24.08-116.88t67.46-98.19l42.77,42.77q-36.85,33.62-55.58,78.04T240-440q0,88 56.19,155.12T440-202.77v60ZM520-142v-60q86.62-17.54 143.31-83.96T720-440q0-100-70-170T480-680H465.85l54,54l-42.15,42.15L351.54-710L477.69-836.15L519.85-794l-54,54H480q125.54,0 212.77,87.23T780-440q0,112.92-73.92,197.08T520-142Z"></path></svg>
-                      </span>
-                      <div class="min-w-0 flex-1">
-                        <div data-testid="holiday-hat-title" class="text-sm font-medium text-foreground">A holiday reset, on us</div>
-                        <div data-testid="holiday-hat-subtitle" class="mt-0.5 text-xs text-muted-foreground">Your Gemini usage limits have been reset!</div>
-                      </div>
-                      <button type="button" aria-label="Hide holiday hat" data-testid="holiday-hat-close-button" data-action="usage.dismiss_holiday_gift" class="agy-button agy-button-icon-sm inline-flex items-center justify-center font-medium transition-colors select-none outline-none cursor-pointer bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-5 w-5 shrink-0 rounded-md ms-auto">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg>
-                      </button>
-                    </div>
-                    <div class="mt-3 flex flex-wrap items-center gap-2 ps-10">
-                      <button type="button" data-testid="holiday-hat-celebrate-button" data-action="accounts.claim_banked_reset" class="agy-button agy-button-xs inline-flex items-center justify-center font-medium transition-colors select-none outline-none cursor-pointer bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-6 text-sm rounded-md gap-1 px-2.5">Got it</button>
-                    </div>
-                  </div>
+                ${state.apiKeyError ? `<p class="dm-field-error dm-field--full" role="alert" data-testid="onboarding-apikey-error">${escapeHtml(state.apiKeyError)}</p>` : ""}
+                <div class="dm-field dm-field--full">
+                  <button type="button" class="dm-btn dm-btn--primary" data-testid="onboarding-apikey-save" data-action="apikey.save">Save Key &amp; Continue</button>
                 </div>
               </div>
             ` : ""}
+          </section>
 
-            ${primary ? `
-              <div class="flex items-center justify-between rounded-xl border border-border bg-card p-3">
-                <button type="button" data-primary="true" data-action="accounts.set_primary" data-val="${esc(nextAcct ? nextAcct.id : primary.id)}" class="flex flex-col text-left bg-transparent border-none p-0 cursor-pointer">
-                  <span class="text-sm font-medium text-foreground">${esc(primary.displayName)}</span>
-                  <span class="text-xs text-muted-foreground">${esc(primary.email)}</span>
-                </button>
-                <button type="button" data-testid="settings-account-refresh-button" aria-label="Refresh plan and quota" data-action="usage.refresh_plan_and_quota" class="agy-button agy-button-icon-lg inline-flex items-center justify-center font-medium transition-colors select-none outline-none cursor-pointer bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-7 w-7 shrink-0 rounded-lg">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M481.54-180q-125.62,0-212.81-87.17T181.54-479.94t87.19-212.83T481.54-780q70.15,0 132.77,31.19t104.15,88.04V-780h60v244.61H533.85v-60h158q-31.62-57.92-87.69-91.27T481.54-720q-100,0-170,70t-70,170t70,170t170,70q77,0 139-44t87-116h63.23Q743.54-302.08 663.5-241.04T481.54-180Z"></path></svg>
-                </button>
-              </div>
-            ` : ""}
-
-            <div data-testid="banked-resets-section" class="banked-vault-card">
-              <div class="agy-card bg-transparent rounded-xl border border-border overflow-hidden">
-                <div class="flex flex-col sm:flex-row items-stretch gap-5 p-2.5">
-                  <div class="flex flex-col justify-center items-start min-w-0">
-                    <div data-testid="banked-resets-count" class="flex flex-col items-start mb-3.5">
-                      <span class="text-5xl leading-none font-medium tracking-tight tabular-nums text-foreground">${state.bankedResetsRemaining}</span>
-                      <span class="text-sm text-muted-foreground">Banked Resets</span>
-                    </div>
-                    <button type="button" data-testid="banked-resets-use-button" data-action="accounts.claim_banked_reset" class="agy-button agy-button-sm inline-flex items-center justify-center font-medium transition-colors select-none outline-none cursor-pointer bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-7 text-base rounded-md gap-1.5 px-2.5">Use reset</button>
-                  </div>
-                </div>
-              </div>
+          <footer class="dm-onb-footer">
+            <div class="dm-guest-meta">
+              <strong style="font-size:13px;" data-testid="onboarding-guest-label">${escapeHtml(displayName)} &middot; Guest</strong>
+              <span class="dm-guest-caption">No account required. Change anything later in Settings.</span>
             </div>
-
-            <div class="flex flex-wrap items-center gap-3">
-              <div role="button" data-testid="manual-update-button" data-action="updates.trigger_manual_update" class="transition-all duration-[3000ms] ease-in-out overflow-hidden flex items-center whitespace-nowrap cursor-pointer hover:bg-primary/90 text-[11px] font-medium h-6 pl-2.5 pr-2 rounded-full text-primary-foreground w-[150px] bg-primary">${state.isUpdating ? "Updating..." : "Update Available"}</div>
-              <a href="https://antigravity.google/docs/changelog" target="_blank" rel="noreferrer" data-action="updates.open_changelog" class="text-link hover:underline text-sm">Open Changelog</a>
-              <button type="button" data-testid="update-confirm-modal-cancel" data-action="updates.confirm_cancel" class="agy-button agy-button-md inline-flex items-center justify-center font-medium transition-colors select-none outline-none cursor-pointer bg-secondary text-secondary-foreground hover:text-foreground border-none h-8 text-base rounded-lg gap-1.5 px-3">Cancel</button>
-              <button type="button" data-testid="update-confirm-modal-confirm" data-action="updates.confirm_apply" class="agy-button agy-button-md inline-flex items-center justify-center font-medium transition-colors select-none outline-none cursor-pointer bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-8 text-base rounded-lg gap-1.5 px-3">Restart to Update</button>
+            <div class="dm-footer-btns">
+              <button type="button" class="dm-btn dm-btn--ghost" data-testid="onboarding-guest-continue" data-action="onboarding.guest">Continue as Guest</button>
+              <button type="button" class="dm-btn dm-btn--primary" data-testid="onboarding-enter-btn" data-action="onboarding.enter">Enter Darkmatter</button>
             </div>
+          </footer>
 
-            ${state.provisionDistro ? `
-              <div class="bg-card text-foreground border border-border rounded-xl p-4">
-                <div class="text-sm font-medium text-foreground">Setting up WSL: ${esc(state.provisionDistro)}</div>
-                <div class="text-xs text-muted-foreground mt-1">${esc(state.provisionStatus)}</div>
-              </div>
-            ` : ""}
-          </div>
         </div>
       </div>
     `;
   }
 
   mountEl.addEventListener("input", (ev) => {
-    const el = ev.target.closest("[data-action]");
+    const el = ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
     if (!el) return;
     const act = el.getAttribute("data-action");
-    if (act === "onboarding.signin.sso_url") {
-      state.ssoUrl = el.value;
-      state.prefs["agy.onboarding.lastWifProvider"] = el.value;
-      savePersistedState(state);
-    } else if (act === "onboarding.signin.auth_code_input") {
-      state.authCode = el.value;
-      state.authCodeError = "";
+    if (act === "profile.name_input") {
+      state.profile.displayName = el.value;
+      saveProfile(state.profile);
+      updateGreetingLive();
+    } else if (act === "sync.input") {
+      state.syncInput = el.value;
+      state.syncError = "";
+    } else if (act === "apikey.input") {
+      state.apiKeyValue = el.value;
+      state.apiKeyError = "";
+    } else if (act === "apikey.baseurl") {
+      state.apiKeyBaseUrl = el.value;
+      state.apiKeyError = "";
+    }
+  });
+
+  mountEl.addEventListener("change", (ev) => {
+    const el = ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
+    if (!el) return;
+    const act = el.getAttribute("data-action");
+    if (act === "apikey.provider") {
+      state.apiKeyProvider = el.value;
+      state.apiKeyError = "";
+      render();
+    } else if (act === "profile.avatar_file") {
+      const file = el.files && el.files[0];
+      if (!file) return;
+      void resizeImageFileToDataUrl(file)
+        .then((dataUrl) => {
+          state.profile.avatarDataUrl = dataUrl;
+          state.profile.presetId = "custom";
+          saveProfile(state.profile);
+          setStatus("success", "Avatar updated.");
+          render();
+        })
+        .catch((err) => {
+          setStatus("error", err && err.message ? err.message : "Could not load avatar image.");
+          render();
+        });
     }
   });
 
   mountEl.addEventListener("click", (ev) => {
-    const btn = ev.target.closest("[data-action]");
+    const btn = ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
     if (!btn) return;
     const action = btn.getAttribute("data-action");
-    const val = btn.getAttribute("data-val");
+    const val = btn.getAttribute("data-val") || "";
     recordCommandUsage(action);
+
     switch (action) {
-      case "onboarding.signin.google": state.prefs["agy.onboarding.lastLoginStrategy"] = "consumer"; savePersistedState(state); render(); break;
-      case "onboarding.signin.sso_toggle": state.ssoExpanded = !state.ssoExpanded; render(); break;
-      case "onboarding.signin.sso_submit": state.prefs["agy.onboarding.lastLoginStrategy"] = "wif"; savePersistedState(state); render(); break;
-      case "onboarding.signin.copy_link": state.statusNote = "Copied!"; render(); break;
-      case "onboarding.signin.other_options": state.statusNote = "Expanded other sign-in options"; render(); break;
-      case "onboarding.signin.switch_auth_code": state.statusNote = "Switched to auth code"; render(); break;
-      case "onboarding.signin.auth_code_submit":
-        state.authCodeError = state.authCode ? "" : "Authorization code was rejected. Paste a fresh code and try again.";
+      case "profile.trigger_upload": {
+        const fileInput = mountEl.querySelector ? mountEl.querySelector("[data-testid='onboarding-avatar-file']") : null;
+        if (fileInput && typeof fileInput.click === "function") fileInput.click();
+        break;
+      }
+      case "profile.select_avatar": {
+        const preset = ONBOARDING_PRESET_AVATARS.find((a) => a.id === val);
+        if (preset) {
+          state.profile.avatarDataUrl = preset.url;
+          state.profile.presetId = preset.id;
+          saveProfile(state.profile);
+          setStatus("success", `Avatar set to ${preset.label}.`);
+          render();
+        }
+        break;
+      }
+      case "theme.select": {
+        const spec = resolveTheme(val);
+        state.theme = spec.id;
+        saveThemeSettings(spec);
+        saveLegacyState(state);
         render();
         break;
-      case "onboarding.signin.cancel": state.statusNote = "Sign-in cancelled"; render(); break;
-      case "onboarding.nav.back": state.statusNote = "Navigated back"; render(); break;
-      case "onboarding.layout.knowledge_work": state.layout = "knowledge-work"; savePersistedState(state); render(); break;
-      case "onboarding.layout.software_engineering": state.layout = "software-engineering"; savePersistedState(state); render(); break;
-      case "telemetry.toggle_enabled":
-      case "telemetry.switch_anchor":
-        state.telemetryEnabled = !state.telemetryEnabled;
-        savePersistedState(state);
+      }
+      case "theme.toggle_festive": {
+        state.festiveEnabled = !state.festiveEnabled;
+        saveFestiveEnabled(state.festiveEnabled);
         render();
         break;
-      case "account.toggle_marketing_emails": state.marketingEmailsEnabled = !state.marketingEmailsEnabled; savePersistedState(state); render(); break;
-      case "onboarding.complete_to_home":
-        state.prefs["agy.onboarding"] = "true";
-        state.prefs["agy.onboarding.welcomeModalSeen"] = "true";
-        state.prefs["jetski.onboarding"] = "true";
-        savePersistedState(state);
-        recordCortexTrajectory("onboarding-flow", 7, true);
-        if (typeof bridge.onOnboardingComplete === "function") bridge.onOnboardingComplete();
+      }
+      case "sync.scan_qr": {
+        state.qrScanHintOpen = true;
+        state.syncError = "";
+        dispatchAppEvent("csg:open-qr-sync", { mode: "scan", source: "onboarding" });
         render();
         break;
-      case "usage.dismiss_holiday_gift": state.holidayBannerDismissed = true; savePersistedState(state); render(); break;
-      case "accounts.claim_banked_reset": claimBankedReset(); break;
-      case "accounts.set_primary": setPrimaryAccount(val); break;
-      case "usage.open_view": state.statusNote = "Opened View Usage"; render(); break;
-      case "usage.refresh_plan_and_quota": state.statusNote = "Refreshed plan and quota"; render(); break;
-      case "updates.trigger_manual_update": state.isUpdating = !state.isUpdating; void updater.checkForUpdates(); render(); break;
-      case "updates.confirm_cancel": state.isUpdating = false; render(); break;
-      case "updates.confirm_apply": void updater.applyUpdate().then(() => updater.quitAndInstall()); state.isUpdating = false; render(); break;
-      case "updates.open_changelog": state.statusNote = "Opened changelog"; break;
+      }
+      case "sync.connect": {
+        const parsed = parseSyncLinkInput(state.syncInput);
+        if (!parsed.ok) {
+          state.syncError = parsed.error;
+          render();
+          break;
+        }
+        state.linkedSessions = saveSyncSession(parsed.session, parsed.token);
+        state.syncInput = "";
+        state.syncError = "";
+        setStatus("success", `Session linked: ${parsed.session.name}. Zero-nag access is saved.`);
+        render();
+        break;
+      }
+      case "provider.connect": {
+        if (val === "puter") {
+          void handlePuterSignIn();
+          break;
+        }
+        const provider = ONBOARDING_PROVIDERS.find((p) => p.id === val);
+        if (!provider) break;
+        if (provider.requiresDesktop && !state.desktopRuntime) {
+          setStatus("", `Download the Darkmatter desktop app to use ${provider.label}.`);
+          render();
+          break;
+        }
+        state.connectedProviders[provider.id] = { provider: provider.id, selectedAt: new Date().toISOString() };
+        state.prefs["agy.onboarding.lastLoginStrategy"] = provider.id;
+        saveLegacyState(state);
+        setStatus("success", `${provider.label} selected. Continue whenever you are ready.`);
+        dispatchAppEvent("csg:provider-selected", { provider: provider.id, desktop: state.desktopRuntime });
+        render();
+        break;
+      }
+      case "provider.download_desktop": {
+        state.copiedDesktopId = val;
+        void copyInstallCommand().then((copied) => {
+          setStatus(
+            "success",
+            copied
+              ? `Install command copied: ${INSTALL_COMMAND}`
+              : `Run in terminal: ${INSTALL_COMMAND}`
+          );
+          render();
+        });
+        break;
+      }
+      case "apikey.toggle": {
+        state.apiKeyExpanded = !state.apiKeyExpanded;
+        state.apiKeyError = "";
+        render();
+        break;
+      }
+      case "apikey.save": {
+        const key = String(state.apiKeyValue || "").trim();
+        const baseUrl = String(state.apiKeyBaseUrl || "").trim();
+        if (!key) {
+          state.apiKeyError = "Paste an API key before saving.";
+          render();
+          break;
+        }
+        if (state.apiKeyProvider === "custom" && !isSafeHttpUrl(baseUrl)) {
+          state.apiKeyError = "Enter a valid http:// or https:// base URL.";
+          render();
+          break;
+        }
+        const allKeys = saveApiKeyRecord(state.apiKeyProvider, key, baseUrl);
+        state.savedApiKeyProviders = Object.keys(allKeys);
+        state.apiKeyValue = "";
+        state.apiKeyError = "";
+        setStatus("success", `API key saved locally for ${state.apiKeyProvider}.`);
+        markComplete({ guest: false });
+        render();
+        break;
+      }
+      case "onboarding.guest": {
+        markComplete({ guest: true });
+        if (typeof bridge.onClose === "function") bridge.onClose({ guest: true });
+        else if (mountEl.classList && mountEl.classList.contains("dm-onb-overlay")) closeSurface();
+        else {
+          setStatus("success", `Ready as ${state.profile.displayName || DEFAULT_PROFILE.displayName} - Guest.`);
+          render();
+        }
+        break;
+      }
+      case "onboarding.enter": {
+        markComplete({ guest: false });
+        if (typeof bridge.onClose === "function") bridge.onClose({ guest: false });
+        else if (mountEl.classList && mountEl.classList.contains("dm-onb-overlay")) closeSurface();
+        else {
+          setStatus("success", "Preferences saved. Welcome to Darkmatter.");
+          render();
+        }
+        break;
+      }
     }
   });
 
@@ -572,9 +1571,12 @@ export function createOnboardingController(mountEl, bridge = {}) {
     setPrimaryAccount,
     claimBankedReset,
     recordCommandUsage,
-    recordCortexTrajectory
+    recordCortexTrajectory,
+    markComplete
   };
 }
+
+let _singletonCtrl = null;
 
 export function initOnboardingSurface(options = {}) {
   if (typeof document === "undefined") return null;
@@ -583,15 +1585,61 @@ export function initOnboardingSurface(options = {}) {
     mountEl = document.createElement("div");
     mountEl.id = "csg-onboarding-root";
     mountEl.hidden = true;
-    mountEl.style.display = "none";
+    if (mountEl.style) mountEl.style.display = "none";
     document.body.appendChild(mountEl);
   }
   const ctrl = createOnboardingController(mountEl, options.bridge || {});
-  if (options.startHidden) {
+  _singletonCtrl = ctrl;
+
+  const autoOpen = options.forceOpen === true ? true : options.startHidden === true ? false : shouldAutoOpenOnboarding();
+  if (autoOpen) {
+    ctrl.openSurface();
+  } else {
     ctrl.closeSurface();
   }
+
   if (typeof window !== "undefined") {
     window.csgOnboarding = ctrl;
   }
   return ctrl;
 }
+
+const CSGOnboardingApi = {
+  open(options = {}) {
+    if (!_singletonCtrl) {
+      return initOnboardingSurface({ ...options, forceOpen: true });
+    }
+    _singletonCtrl.openSurface();
+    return _singletonCtrl;
+  },
+  close() {
+    if (_singletonCtrl) _singletonCtrl.closeSurface();
+  },
+  isOpen() {
+    return Boolean(_singletonCtrl && _singletonCtrl.state && _singletonCtrl.state.open);
+  },
+  toggle(options = {}) {
+    return this.isOpen() ? this.close() : this.open(options);
+  },
+  init: initOnboardingSurface,
+  getController: () => _singletonCtrl,
+  openIfNeeded(options = {}) {
+    return shouldAutoOpenOnboarding() ? this.open(options) : null;
+  },
+  providers: ONBOARDING_PROVIDERS,
+  themes: ONBOARDING_THEMES,
+  presetAvatars: ONBOARDING_PRESET_AVATARS,
+  capabilities: ONBOARDING_CAP_FLAGS,
+  defaultProfile: DEFAULT_PROFILE,
+  installCommand: INSTALL_COMMAND,
+  releasesUrl: RELEASES_URL,
+  isDesktopRuntime,
+  shouldAutoOpenOnboarding,
+  parseSyncLinkInput
+};
+
+if (typeof window !== "undefined") {
+  window.CSGOnboarding = CSGOnboardingApi;
+}
+
+export default CSGOnboardingApi;

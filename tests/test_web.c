@@ -103,9 +103,13 @@ static void test_vdom_render_diff_and_no_alloc_idle(void) {
 static void test_remote_devbox_trust_mcp_sync_surface(void) {
 	csg_remote_surface_t rs;
 	csg_remote_surface_init(&rs);
-	assert(rs.host_count == 2u);
+	assert(rs.host_count == 1u);
 	assert(rs.tool_count == 8u);
 	assert(rs.sync.holywisp_auth_bound);
+
+	/* Explicit remote host registration (default state is local-only) */
+	assert(csg_remote_surface_add_host(&rs, "devbox", "ssh://devbox", true));
+	assert(rs.host_count == 2u);
 
 	/* Untrusted device MUST be rejected when connecting to devbox */
 	assert(!csg_remote_surface_connect_host(&rs, "devbox"));

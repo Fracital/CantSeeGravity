@@ -13,7 +13,110 @@
 (function () {
   "use strict";
 
+  const ACCOUNTS_SURFACE_ID = 7; /* CSG_SURF_ID_ACCOUNTS */
   const STORAGE_KEY = "csg.accounts.active_primary_id";
+  const PROFILE_STORAGE_KEY = "csg.profile.v1";
+  const PUTER_STORAGE_KEY = "csg.puter.account.v1";
+  const DEFAULT_GUEST_NAME = "Darcy Reed";
+  const DEFAULT_GUEST_TIER = "Guest";
+  const SUBMENU_OPEN_INTENT_MS = 85;
+  const SUBMENU_CLOSE_GRACE_MS = 280;
+
+  function shouldUseCustomAccounts() {
+    try {
+      return (
+        typeof window !== "undefined" &&
+        Boolean(
+          window.CSGVdomApplier &&
+          typeof window.CSGVdomApplier.shouldUseCustom === "function" &&
+          window.CSGVdomApplier.shouldUseCustom("accounts")
+        )
+      );
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function sanitizeAvatarSrc(raw) {
+    const src = String(raw || "").trim();
+    if (!src) return "";
+    if (/^(https?:|data:image\/|\/)/i.test(src)) return src;
+    return "";
+  }
+
+  function cleanDisplayName(raw) {
+    const s = String(raw || "").trim().replace(/^\?+\s*/, "");
+    if (!s || /^sign\s+in(\s+guest)?$/i.test(s)) return "";
+    return s;
+  }
+
+  function readSavedProfile() {
+    try {
+      const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return null;
+      return {
+        displayName: cleanDisplayName(parsed.displayName || parsed.display_name || parsed.name || ""),
+        avatarSrc: sanitizeAvatarSrc(parsed.avatarSrc || parsed.avatarUrl || parsed.avatar_url || parsed.avatar || "")
+      };
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function normalizePuterAccount(raw) {
+    if (!raw || typeof raw !== "object" || raw.signedIn === false) return null;
+    const email = String(raw.email || "").trim();
+    const rawName = cleanDisplayName(
+      raw.displayName || raw.display_name || raw.username || raw.user_name || raw.name || (email ? email.split("@")[0] : "")
+    );
+    if (!rawName && !email) return null;
+    return {
+      id: "puter:" + String(raw.uuid || raw.id || rawName || email),
+      email,
+      displayName: rawName || email,
+      provider: "puter",
+      planTier: String(raw.plan || "Puter"),
+      shortTier: "Puter",
+      planKey: "puter",
+      role: "primary",
+      quotaPct: 100,
+      avatarSrc: sanitizeAvatarSrc(raw.avatarUrl || raw.avatar_url || raw.avatar || raw.picture || "")
+    };
+  }
+
+  function readCachedPuterAccount() {
+    try {
+      const raw = window.localStorage.getItem(PUTER_STORAGE_KEY);
+      if (!raw) return null;
+      return normalizePuterAccount(JSON.parse(raw));
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function makeGuestAccount(profile) {
+    const displayName = (profile && profile.displayName) || DEFAULT_GUEST_NAME;
+    const avatarSrc = (profile && profile.avatarSrc) || "";
+    return {
+      id: "guest",
+      email: "",
+      displayName,
+      provider: "guest",
+      planTier: DEFAULT_GUEST_TIER,
+      shortTier: DEFAULT_GUEST_TIER,
+      planKey: "guest",
+      role: "primary",
+      quotaPct: 0,
+      avatarSrc
+    };
+  }
+
+  function getMonogramInitial(name) {
+    const clean = cleanDisplayName(name) || DEFAULT_GUEST_NAME;
+    return clean.charAt(0).toUpperCase();
+  }
 
   const J2W_PROFILE_NODE = Object.freeze({
     open: 711,
@@ -287,7 +390,7 @@
     if (!data || typeof data !== "object") {
       const loading = document.createElement("div");
       loading.className = "agy-menu-usage-loading";
-      loading.textContent = "Usage unavailable";
+      loading.textContent = "Usage unavailable on static web";
       hostEl.appendChild(loading);
       return isDomHost ? hostEl : hostEl.innerHTML;
     }
@@ -301,9 +404,9 @@
     if (agyList.length > 0) {
       const head = document.createElement("div");
       head.className = "agy-usage-section-head agy-usage-cols-4";
-      for (const lbl of ["Antigravity", "G 5h", "G Wk", "C 5h", "C Wk"]) {
+      for (const lbl of ["Darkmatter", "G 5h", "G Wk", "C 5h", "C Wk"]) {
         const s = document.createElement("span");
-        s.className = lbl === "Antigravity" ? "agy-usage-section-title" : "agy-usage-col-label";
+        s.className = lbl === "Darkmatter" ? "agy-usage-section-title" : "agy-usage-col-label";
         s.textContent = lbl;
         head.appendChild(s);
       }
@@ -460,15 +563,27 @@
     '<path d="M8 5v3.5l2.2 1.3"/>' +
     '</svg>';
 
-  function bindTitlebarUsageClock() {
-    const clockBtn = document.getElementById("titlebar-history-button");
-    if (!clockBtn || clockBtn.dataset.csgUsagePopoverBound === "1") return;
-    clockBtn.dataset.csgUsagePopoverBound = "1";
-    clockBtn.setAttribute("aria-label", "Toggle Usage");
-    clockBtn.title = "Toggle Usage";
-    clockBtn.innerHTML = LIVE_USAGE_TOGGLE_SVG;
-    ensureStyles();
+  function getUsageToggleButtons() {
+    const found = [];
+    const add = (el) => {
+      if (el && !found.includes(el)) found.push(el);
+    };
+    add(document.getElementById("agy-sidebar-usage-toggle-btn"));
+    for (const el of document.querySelectorAll('[data-testid="titlebar-usage-toggle"]')) add(el);
+    add(document.getElementById("titlebar-history-button"));
+    return found;
+  }
 
+  function syncUsageToggleAria(isOpen) {
+    const val = isOpen ? "true" : "false";
+    for (const btn of getUsageToggleButtons()) {
+      btn.setAttribute("aria-expanded", val);
+      btn.setAttribute("aria-pressed", val);
+    }
+  }
+
+  function ensureUsagePopover() {
+    ensureStyles();
     let pop = document.querySelector('[data-agy-usage-popover="1"]');
     if (!pop) {
       pop = document.createElement("div");
@@ -485,97 +600,215 @@
       host.appendChild(loading);
       pop.appendChild(host);
       document.body.appendChild(pop);
+    } else if (!pop.isConnected && document.body) {
+      document.body.appendChild(pop);
     }
+    return pop;
+  }
 
-    function positionPop() {
-      const vw = document.documentElement.clientWidth || window.innerWidth;
-      const vh = document.documentElement.clientHeight || window.innerHeight;
-      const ov = document.getElementById("csg-floating-overview-host");
-      const ovRect = ov ? ov.getBoundingClientRect() : null;
-      const ovVisible = Boolean(
-        ov &&
-        !ov.hidden &&
-        getComputedStyle(ov).display !== "none" &&
-        getComputedStyle(ov).visibility !== "hidden" &&
-        ovRect &&
-        ovRect.width > 0 &&
-        ovRect.height > 0
-      );
-      if (ovVisible) {
-        const belowTop = Math.max(8, Math.round(ovRect.bottom + 8));
-        const belowAvail = vh - belowTop - 12;
-        if (belowAvail >= 180) {
-          const rightPx = Math.max(8, Math.round(vw - ovRect.right));
-          pop.style.top = belowTop + "px";
-          pop.style.right = rightPx + "px";
-          pop.style.left = "auto";
-          pop.style.maxHeight = Math.round(belowAvail) + "px";
-        } else {
-          const sideTop = Math.max(8, Math.round(ovRect.top));
-          const sideRight = Math.min(vw - 328, Math.max(8, Math.round(vw - ovRect.left + 8)));
-          pop.style.top = sideTop + "px";
-          pop.style.right = Math.max(8, sideRight) + "px";
-          pop.style.left = "auto";
-          pop.style.maxHeight = Math.max(160, Math.round(vh - sideTop - 12)) + "px";
-        }
-        return;
-      }
-      const mainHome = document.querySelector("main#agy-home");
-      const mr = mainHome ? mainHome.getBoundingClientRect() : null;
-      if (mr && mr.width > 0 && mr.height > 0) {
-        const topPx = Math.max(8, Math.round(mr.top + 8));
-        const rightPx = Math.max(8, Math.round(vw - mr.right + 8));
+  function isOverviewHostMounted() {
+    const ov = document.getElementById("csg-floating-overview-host");
+    if (!ov || ov.hidden) return false;
+    const cs = typeof getComputedStyle === "function" ? getComputedStyle(ov) : null;
+    if (cs && (cs.display === "none" || cs.visibility === "hidden")) return false;
+    const r = ov.getBoundingClientRect();
+    return Boolean(r && r.width > 0 && r.height > 0);
+  }
+
+  function positionUsagePopover(pop, anchorEl) {
+    if (!pop) return;
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = document.documentElement.clientHeight || window.innerHeight;
+    const margin = 8;
+    const popW = 320;
+    const anchor = anchorEl && typeof anchorEl.getBoundingClientRect === "function" ? anchorEl : null;
+    const ar = anchor ? anchor.getBoundingClientRect() : null;
+    if (ar && ar.width > 0 && ar.height > 0) {
+      const belowSpace = vh - ar.bottom - margin - 6;
+      const aboveSpace = ar.top - margin - 6;
+      if (belowSpace >= 140 || belowSpace >= aboveSpace) {
+        const topPx = Math.max(margin, Math.round(ar.bottom + 6));
+        const rightPx = Math.max(margin, Math.min(vw - popW - margin, Math.round(vw - ar.right)));
         pop.style.top = topPx + "px";
+        pop.style.bottom = "auto";
         pop.style.right = rightPx + "px";
         pop.style.left = "auto";
-        pop.style.maxHeight = Math.max(160, Math.round(vh - topPx - 12)) + "px";
-        return;
+        pop.style.maxHeight = Math.max(140, Math.round(vh - topPx - margin)) + "px";
+      } else {
+        const bottomPx = Math.max(margin, Math.round(vh - ar.top + 6));
+        const leftPx = Math.max(margin, Math.min(vw - popW - margin, Math.round(ar.left)));
+        pop.style.top = "auto";
+        pop.style.bottom = bottomPx + "px";
+        pop.style.left = leftPx + "px";
+        pop.style.right = "auto";
+        pop.style.maxHeight = Math.max(140, Math.round(aboveSpace)) + "px";
       }
-      const r = clockBtn.getBoundingClientRect();
-      pop.style.top = Math.max(8, Math.round(r.bottom + 6)) + "px";
-      pop.style.right = Math.max(8, Math.round(vw - r.right)) + "px";
+      return;
+    }
+    const ov = document.getElementById("csg-floating-overview-host");
+    const ovRect = ov ? ov.getBoundingClientRect() : null;
+    const ovVisible = Boolean(
+      ov &&
+      !ov.hidden &&
+      getComputedStyle(ov).display !== "none" &&
+      getComputedStyle(ov).visibility !== "hidden" &&
+      ovRect &&
+      ovRect.width > 0 &&
+      ovRect.height > 0
+    );
+    if (ovVisible) {
+      const belowTop = Math.max(margin, Math.round(ovRect.bottom + 8));
+      const belowAvail = vh - belowTop - 12;
+      if (belowAvail >= 180) {
+        const rightPx = Math.max(margin, Math.round(vw - ovRect.right));
+        pop.style.top = belowTop + "px";
+        pop.style.bottom = "auto";
+        pop.style.right = rightPx + "px";
+        pop.style.left = "auto";
+        pop.style.maxHeight = Math.round(belowAvail) + "px";
+      } else {
+        const sideTop = Math.max(margin, Math.round(ovRect.top));
+        const sideRight = Math.min(vw - 328, Math.max(margin, Math.round(vw - ovRect.left + 8)));
+        pop.style.top = sideTop + "px";
+        pop.style.bottom = "auto";
+        pop.style.right = Math.max(margin, sideRight) + "px";
+        pop.style.left = "auto";
+        pop.style.maxHeight = Math.max(160, Math.round(vh - sideTop - 12)) + "px";
+      }
+      return;
+    }
+    const mainHome = document.querySelector("main#agy-home");
+    const mr = mainHome ? mainHome.getBoundingClientRect() : null;
+    if (mr && mr.width > 0 && mr.height > 0) {
+      const topPx = Math.max(margin, Math.round(mr.top + 8));
+      const rightPx = Math.max(margin, Math.round(vw - mr.right + 8));
+      pop.style.top = topPx + "px";
+      pop.style.bottom = "auto";
+      pop.style.right = rightPx + "px";
       pop.style.left = "auto";
+      pop.style.maxHeight = Math.max(160, Math.round(vh - topPx - 12)) + "px";
+      return;
+    }
+    pop.style.top = "48px";
+    pop.style.bottom = "auto";
+    pop.style.right = "12px";
+    pop.style.left = "auto";
+    pop.style.maxHeight = Math.max(160, Math.round(vh - 60)) + "px";
+  }
+
+  function closeUsagePopover(skipRelease) {
+    const livePop = document.querySelector('[data-agy-usage-popover="1"]');
+    if (livePop && !livePop.hidden) {
+      livePop.hidden = true;
+      syncUsageToggleAria(false);
+    }
+    if (!skipRelease) {
+      try {
+        if (window.CSGOverlayCoordinator && typeof window.CSGOverlayCoordinator.release === "function") {
+          window.CSGOverlayCoordinator.release("usage-popover");
+        }
+      } catch (_e) {}
+    }
+  }
+
+  let _lastUsageAnchor = null;
+  function toggleUsagePopover(anchorEl, forceOpen) {
+    const pop = ensureUsagePopover();
+    if (anchorEl) _lastUsageAnchor = anchorEl;
+    const activeAnchor = anchorEl || _lastUsageAnchor || getUsageToggleButtons()[0] || null;
+    if (
+      window.CSGOverviewPanel &&
+      typeof window.CSGOverviewPanel.toggleUsageSection === "function" &&
+      isOverviewHostMounted()
+    ) {
+      closeUsagePopover();
+      const isOpen = forceOpen === true
+        ? Boolean(window.CSGOverviewPanel.toggleUsageSection(true))
+        : (forceOpen === false
+          ? Boolean(window.CSGOverviewPanel.toggleUsageSection(false))
+          : Boolean(window.CSGOverviewPanel.toggleUsageSection()));
+      syncUsageToggleAria(isOpen);
+      if (window.CSGUsagePanel && typeof window.CSGUsagePanel.refresh === "function") {
+        void window.CSGUsagePanel.refresh(false);
+      }
+      return isOpen;
+    }
+    const willOpen = typeof forceOpen === "boolean" ? forceOpen : pop.hidden;
+    if (willOpen) {
+      try {
+        if (window.CSGOverlayCoordinator && typeof window.CSGOverlayCoordinator.claim === "function") {
+          window.CSGOverlayCoordinator.claim("usage-popover", () => closeUsagePopover(true));
+        }
+      } catch (_e) {}
+      pop.hidden = false;
+      syncUsageToggleAria(true);
+      positionUsagePopover(pop, activeAnchor);
+      const host = pop.querySelector('[data-agy-usage-host="titlebar-clock"]') || pop;
+      hydrateUsageHost(host, true);
+    } else {
+      closeUsagePopover();
+    }
+    return willOpen;
+  }
+
+  function bindTitlebarUsageClock() {
+    const buttons = getUsageToggleButtons();
+    if (buttons.length === 0) return;
+    const pop = ensureUsagePopover();
+
+    for (const clockBtn of buttons) {
+      if (clockBtn.dataset.csgUsagePopoverBound === "1") continue;
+      clockBtn.dataset.csgUsagePopoverBound = "1";
+      if (!clockBtn.getAttribute("aria-label")) {
+        clockBtn.setAttribute("aria-label", "Toggle Usage");
+      }
+      if (!clockBtn.title) {
+        clockBtn.title = "Toggle Usage";
+      }
+      if (clockBtn.id === "titlebar-history-button" || clockBtn.childElementCount === 0) {
+        clockBtn.innerHTML = LIVE_USAGE_TOGGLE_SVG;
+      }
+      clockBtn.addEventListener("click", (ev) => {
+        if (ev && ev.__csgUsageHandled) return;
+        if (ev) {
+          ev.__csgUsageHandled = true;
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+        }
+        if (typeof window.csgToggleUsagePopover === "function") {
+          window.csgToggleUsagePopover(clockBtn);
+        } else {
+          toggleUsagePopover(clockBtn);
+        }
+      }, true);
     }
 
+    if (document.documentElement.dataset.csgUsageDocBound === "1") return;
+    document.documentElement.dataset.csgUsageDocBound = "1";
+
     window.addEventListener("resize", () => {
-      if (!pop.hidden) positionPop();
+      if (!pop.hidden) positionUsagePopover(pop, _lastUsageAnchor || getUsageToggleButtons()[0] || null);
     });
 
-    clockBtn.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopImmediatePropagation();
-      if (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.toggleUsageSection === "function") {
-        pop.hidden = true;
-        const isOpen = window.CSGOverviewPanel.toggleUsageSection();
-        clockBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
-        clockBtn.setAttribute("aria-pressed", isOpen ? "true" : "false");
-        if (window.CSGUsagePanel && typeof window.CSGUsagePanel.refresh === "function") {
-          void window.CSGUsagePanel.refresh(false);
-        }
-        return;
-      }
-      const willOpen = pop.hidden;
-      pop.hidden = !willOpen;
-      clockBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
-      if (willOpen) {
-        positionPop();
-        hydrateUsageHost(pop.querySelector('[data-agy-usage-host="titlebar-clock"]'), true);
-      }
-    }, true);
-
     document.addEventListener("click", (ev) => {
-      if (pop.hidden) return;
-      if (!pop.contains(ev.target) && !clockBtn.contains(ev.target)) {
-        pop.hidden = true;
-        clockBtn.setAttribute("aria-expanded", "false");
+      const livePop = document.querySelector('[data-agy-usage-popover="1"]');
+      if (!livePop || livePop.hidden) return;
+      const onBtn = getUsageToggleButtons().some((b) => b.contains(ev.target));
+      if (!livePop.contains(ev.target) && !onBtn) {
+        closeUsagePopover();
       }
     });
 
     document.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape" && !pop.hidden) {
-        pop.hidden = true;
-        clockBtn.setAttribute("aria-expanded", "false");
+      const livePop = document.querySelector('[data-agy-usage-popover="1"]');
+      if (ev.key === "Escape" && livePop && !livePop.hidden) {
+        closeUsagePopover();
       }
+    });
+
+    window.addEventListener("csg:close-all-popovers", (ev) => {
+      const except = ev && ev.detail ? ev.detail.except : null;
+      if (except !== "usage-popover") closeUsagePopover(true);
     });
   }
 
@@ -625,6 +858,7 @@
     }
 
     const accounts = loadStoreAccounts();
+    let puterAccount = readCachedPuterAccount();
 
     let savedId = null;
     try { savedId = window.localStorage.getItem(STORAGE_KEY); } catch (_e) {}
@@ -635,7 +869,26 @@
     }
 
     function getActive() {
-      return accounts.find((a) => a.role === "primary") || accounts[0] || null;
+      const profile = readSavedProfile();
+      const storePrimary = accounts.find((a) => a.role === "primary") || accounts[0] || null;
+      if (storePrimary) {
+        const cleanName = cleanDisplayName(storePrimary.displayName) || (profile && profile.displayName) || DEFAULT_GUEST_NAME;
+        const avatarSrc = sanitizeAvatarSrc(storePrimary.avatarSrc) || (profile && profile.avatarSrc) || "";
+        const shortTier = cleanDisplayName(storePrimary.shortTier) || DEFAULT_GUEST_TIER;
+        return Object.assign({}, storePrimary, {
+          displayName: cleanName,
+          shortTier,
+          planKey: storePrimary.planKey || shortTier.toLowerCase(),
+          avatarSrc
+        });
+      }
+      if (puterAccount) {
+        return Object.assign({}, puterAccount, {
+          displayName: puterAccount.displayName || (profile && profile.displayName) || DEFAULT_GUEST_NAME,
+          avatarSrc: puterAccount.avatarSrc || (profile && profile.avatarSrc) || ""
+        });
+      }
+      return makeGuestAccount(profile);
     }
 
     let menu = document.getElementById("agy-account-menu");
@@ -649,22 +902,102 @@
       document.body.appendChild(menu);
     }
 
-    function syncTriggerUi(active) {
-      if (!active) return;
-      const tierText = active.shortTier ? " \u00b7 " + active.shortTier : "";
-      trigger.setAttribute("aria-label", (active.displayName || "Account") + tierText + " account menu");
-      trigger.setAttribute("title", active.email ? (active.displayName + " (" + active.email + ")") : (active.displayName || "Account"));
-      trigger.dataset.activeAccount = active.id || "";
-      if (active.email) trigger.dataset.accountEmail = active.email;
-      const nameEl = trigger.querySelector("#sidebar-account-name, .agy-sidebar-profile-name");
-      if (nameEl && active.displayName) nameEl.textContent = active.displayName;
-      const tierEl = trigger.querySelector("#sidebar-account-tier, .agy-sidebar-profile-plan");
-      if (tierEl && active.shortTier) tierEl.textContent = "\u00b7 " + active.shortTier;
-      const imgEl = trigger.querySelector("img.agy-sidebar-profile-avatar, #sidebar-account-avatar img");
-      if (imgEl && active.avatarSrc) {
-        imgEl.src = active.avatarSrc;
-        imgEl.alt = active.displayName || "";
+    function syncAvatarElement(displayName, avatarSrc) {
+      const safeSrc = sanitizeAvatarSrc(avatarSrc);
+      const initial = getMonogramInitial(displayName);
+      const avatarHost = trigger.querySelector("#sidebar-account-avatar");
+      if (avatarHost && avatarHost.tagName && avatarHost.tagName.toLowerCase() !== "img") {
+        if (safeSrc) {
+          let img = avatarHost.querySelector("img.agy-sidebar-profile-avatar");
+          if (!img) {
+            avatarHost.textContent = "";
+            img = document.createElement("img");
+            img.className = "agy-sidebar-profile-avatar h-full w-full rounded-full object-cover";
+            img.draggable = false;
+            img.referrerPolicy = "no-referrer";
+            img.width = 24;
+            img.height = 24;
+            img.addEventListener("error", () => {
+              avatarHost.textContent = getMonogramInitial(displayName);
+            }, { once: true });
+            avatarHost.appendChild(img);
+          }
+          if (img.getAttribute("src") !== safeSrc) img.src = safeSrc;
+          img.alt = displayName;
+        } else {
+          avatarHost.textContent = initial;
+        }
+        return;
       }
+      const imgEl = trigger.querySelector("img.agy-sidebar-profile-avatar, #sidebar-account-avatar img");
+      if (imgEl && safeSrc) {
+        imgEl.src = safeSrc;
+        imgEl.alt = displayName;
+      }
+    }
+
+    function syncTriggerUi(active) {
+      const resolved = active || getActive();
+      const displayName = cleanDisplayName(resolved.displayName) || DEFAULT_GUEST_NAME;
+      const shortTier = cleanDisplayName(resolved.shortTier) || DEFAULT_GUEST_TIER;
+      const tierText = " \u00b7 " + shortTier;
+      trigger.setAttribute("aria-label", displayName + tierText + " account menu");
+      trigger.setAttribute("title", resolved.email ? (displayName + " (" + resolved.email + ")") : (displayName + tierText));
+      trigger.dataset.activeAccount = resolved.id || "";
+      if (resolved.email) trigger.dataset.accountEmail = resolved.email;
+      else delete trigger.dataset.accountEmail;
+      if (resolved.provider) trigger.dataset.accountProvider = resolved.provider;
+      const nameEl = trigger.querySelector("#sidebar-account-name, .agy-sidebar-profile-name");
+      if (nameEl) nameEl.textContent = displayName;
+      const tierEl = trigger.querySelector("#sidebar-account-tier, .agy-sidebar-profile-plan");
+      if (tierEl) tierEl.textContent = "\u00b7 " + shortTier;
+      syncAvatarElement(displayName, resolved.avatarSrc);
+    }
+
+    function refreshAll() {
+      const active = getActive();
+      syncTriggerUi(active);
+      if (!menu.hidden) {
+        renderMenu();
+        positionMenu();
+      }
+    }
+
+    async function refreshPuterAccount() {
+      try {
+        const provider = typeof window !== "undefined" ? window.CSGPuterProvider : null;
+        if (!provider || typeof provider.getUser !== "function") return;
+        const user = await provider.getUser();
+        const next = normalizePuterAccount(user);
+        const prevKey = puterAccount ? (puterAccount.id + "|" + puterAccount.displayName + "|" + puterAccount.avatarSrc) : "";
+        const nextKey = next ? (next.id + "|" + next.displayName + "|" + next.avatarSrc) : "";
+        if (prevKey !== nextKey) {
+          puterAccount = next;
+          refreshAll();
+        }
+      } catch (_e) {}
+    }
+
+    function mountCustomAccountsSlot() {
+      if (!shouldUseCustomAccounts()) {
+        delete menu.dataset.abMode;
+        return;
+      }
+      menu.dataset.abMode = "custom";
+      try {
+        const applier = window.CSGVdomApplier;
+        if (!applier || typeof applier.mountSurface !== "function") return;
+        let slot = document.getElementById("csg-slot-accounts-vdom");
+        if (!slot) {
+          slot = document.createElement("div");
+          slot.id = "csg-slot-accounts-vdom";
+          slot.dataset.owner = "ui-accounts-vdom";
+          slot.dataset.abMode = "custom";
+          slot.hidden = true;
+          document.body.appendChild(slot);
+        }
+        Promise.resolve(applier.mountSurface(ACCOUNTS_SURFACE_ID, slot, { active: getActive() })).catch(() => {});
+      } catch (_e) {}
     }
 
     let switching = false;
@@ -756,11 +1089,19 @@
 
     let openSubmenuKey = null;
     let submenuCloseTimer = null;
+    let submenuOpenTimer = null;
 
     function clearSubmenuTimer() {
       if (submenuCloseTimer) {
         clearTimeout(submenuCloseTimer);
         submenuCloseTimer = null;
+      }
+    }
+
+    function clearSubmenuOpenTimer() {
+      if (submenuOpenTimer) {
+        clearTimeout(submenuOpenTimer);
+        submenuOpenTimer = null;
       }
     }
 
@@ -782,6 +1123,8 @@
         ? "left"
         : "right";
       sub.setAttribute("data-side", side);
+      const availW = Math.max(180, Math.round(side === "left" ? leftSpace : rightSpace));
+      sub.style.maxWidth = availW + "px";
       const desiredTop = rect.top - 6;
       const maxTop = Math.max(margin, vh - flyH - margin);
       const clampedTop = Math.max(margin, Math.min(desiredTop, maxTop));
@@ -878,6 +1221,7 @@
 
       const openThisSub = () => {
         clearSubmenuTimer();
+        clearSubmenuOpenTimer();
         closeOthers();
         openSubmenuKey = key;
         wrap.dataset.open = "1";
@@ -886,9 +1230,23 @@
         if (typeof onOpen === "function") onOpen(sub);
       };
 
+      const scheduleOpenThisSub = () => {
+        clearSubmenuTimer();
+        clearSubmenuOpenTimer();
+        if (openSubmenuKey && openSubmenuKey !== key) {
+          submenuOpenTimer = setTimeout(() => {
+            submenuOpenTimer = null;
+            openThisSub();
+          }, SUBMENU_OPEN_INTENT_MS);
+          return;
+        }
+        openThisSub();
+      };
+
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
         clearSubmenuTimer();
+        clearSubmenuOpenTimer();
         if (typeof onTriggerClick === "function" && onTriggerClick() === true) {
           return;
         }
@@ -903,10 +1261,11 @@
         }
       });
 
-      wrap.addEventListener("mouseenter", openThisSub);
+      wrap.addEventListener("mouseenter", scheduleOpenThisSub);
       wrap.addEventListener("focusin", openThisSub);
       sub.addEventListener("mouseenter", openThisSub);
       wrap.addEventListener("mouseleave", () => {
+        clearSubmenuOpenTimer();
         clearSubmenuTimer();
         submenuCloseTimer = setTimeout(() => {
           submenuCloseTimer = null;
@@ -917,7 +1276,7 @@
           if (openSubmenuKey === key) openSubmenuKey = null;
           wrap.dataset.open = "0";
           btn.setAttribute("aria-expanded", "false");
-        }, 280);
+        }, SUBMENU_CLOSE_GRACE_MS);
       });
 
       wrap.appendChild(btn);
@@ -927,7 +1286,7 @@
 
     function renderMenu() {
       const active = getActive();
-      const planKey = (active && (active.planKey || String(active.shortTier || "").toLowerCase())) || "free";
+      const planKey = (active && (active.planKey || String(active.shortTier || "").toLowerCase())) || "guest";
       const mmState = window.__agyMultiMonitorUi && typeof window.__agyMultiMonitorUi.getState === "function"
         ? window.__agyMultiMonitorUi.getState()
         : null;
@@ -958,11 +1317,11 @@
       head.className = "agy-menu-compact-head";
       const titleEl = document.createElement("span");
       titleEl.className = "agy-menu-title";
-      titleEl.textContent = active && active.displayName ? active.displayName : "Account";
+      titleEl.textContent = cleanDisplayName(active && active.displayName) || DEFAULT_GUEST_NAME;
       const planEl = document.createElement("span");
       planEl.className = "agy-menu-plan";
       planEl.setAttribute("data-plan", planKey);
-      planEl.textContent = active && active.shortTier ? "\u00b7 " + active.shortTier : "";
+      planEl.textContent = "\u00b7 " + (cleanDisplayName(active && active.shortTier) || DEFAULT_GUEST_TIER);
       head.appendChild(titleEl);
       head.appendChild(planEl);
       menu.appendChild(head);
@@ -997,21 +1356,25 @@
           usageHost = host;
         },
         "account-menu-usage-button",
-        () => {
+        (sub) => {
           dispatchProfileJs2Wasm(J2W_PROFILE_NODE.viewUsage, J2W_EV_CLICK, { action: "view_usage_submenu" });
-          if (usageHost) hydrateUsageHost(usageHost, false);
+          if (usageHost) {
+            hydrateUsageHost(usageHost, false);
+            const wrap = sub && sub.closest ? sub.closest(".agy-menu-item-wrap") : null;
+            if (wrap) {
+              requestAnimationFrame(() => positionSubmenu(wrap, sub));
+            }
+          }
         },
         () => {
           dispatchProfileJs2Wasm(J2W_PROFILE_NODE.viewUsage, J2W_EV_CLICK, { action: "view_usage" });
-          if (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.toggleUsageSection === "function") {
-            closeMenu();
-            window.CSGOverviewPanel.toggleUsageSection(true);
-            if (window.CSGUsagePanel && typeof window.CSGUsagePanel.refresh === "function") {
-              void window.CSGUsagePanel.refresh(false);
-            }
-            return true;
+          closeMenu();
+          if (typeof window.csgToggleUsagePopover === "function") {
+            window.csgToggleUsagePopover(trigger, true);
+          } else {
+            toggleUsagePopover(trigger, true);
           }
-          return false;
+          return true;
         }
       );
       const usageBtn = usageRow.querySelector("button.agy-menu-item");
@@ -1320,6 +1683,21 @@
 
     function openMenu() {
       dispatchProfileJs2Wasm(J2W_PROFILE_NODE.open, J2W_EV_CLICK, { action: "open" });
+      try {
+        if (window.CSGOverlayCoordinator && typeof window.CSGOverlayCoordinator.claim === "function") {
+          window.CSGOverlayCoordinator.claim("profile-dropdown", () => closeMenu(true));
+        }
+      } catch (_e) {}
+      for (const existing of document.querySelectorAll("#agy-account-menu")) {
+        if (existing !== menu && existing.dataset.owner !== "ui-accounts") {
+          existing.remove();
+        }
+      }
+      if (!menu.isConnected && document.body) {
+        document.body.appendChild(menu);
+      }
+      mountCustomAccountsSlot();
+      if (!puterAccount) void refreshPuterAccount();
       renderMenu();
       menu.hidden = false;
       positionMenu();
@@ -1332,15 +1710,23 @@
       }
     }
 
-    function closeMenu() {
+    function closeMenu(skipRelease) {
       clearSubmenuTimer();
+      clearSubmenuOpenTimer();
       openSubmenuKey = null;
       menu.hidden = true;
       trigger.setAttribute("aria-expanded", "false");
+      if (!skipRelease) {
+        try {
+          if (window.CSGOverlayCoordinator && typeof window.CSGOverlayCoordinator.release === "function") {
+            window.CSGOverlayCoordinator.release("profile-dropdown");
+          }
+        } catch (_e) {}
+      }
     }
 
     function toggleMenu() {
-      if (menu.hidden) {
+      if (menu.hidden || !menu.isConnected) {
         openMenu();
       } else {
         closeMenu();
@@ -1476,22 +1862,72 @@
       }
     });
 
+    window.addEventListener("csg:accounts-changed", (ev) => {
+      const detail = ev && ev.detail ? ev.detail : null;
+      if (detail && detail.provider === "puter") {
+        if (detail.action === "signOut" || !detail.account) {
+          puterAccount = null;
+        } else {
+          puterAccount = normalizePuterAccount(detail.account);
+        }
+        refreshAll();
+        return;
+      }
+      refreshAll();
+      void refreshPuterAccount();
+    });
+
+    window.addEventListener("csg:profile-updated", () => {
+      refreshAll();
+    });
+
+    window.addEventListener("csg:usage-updated", () => {
+      if (menu.hidden || openSubmenuKey !== "View Usage") return;
+      const wrap = menu.querySelector('.agy-menu-item-wrap[data-submenu-key="View Usage"]');
+      const sub = wrap ? wrap.querySelector(".agy-menu-submenu") : null;
+      if (wrap && sub) requestAnimationFrame(() => positionSubmenu(wrap, sub));
+    });
+
+    window.addEventListener("csg:close-all-popovers", (ev) => {
+      const except = ev && ev.detail ? ev.detail.except : null;
+      if (except !== "profile-dropdown") closeMenu(true);
+      if (except !== "usage-popover") closeUsagePopover(true);
+    });
+
+    window.addEventListener("storage", (ev) => {
+      if (!ev || !ev.key) return;
+      if (ev.key === PROFILE_STORAGE_KEY || ev.key === PUTER_STORAGE_KEY || ev.key === STORAGE_KEY) {
+        if (ev.key === PUTER_STORAGE_KEY) puterAccount = readCachedPuterAccount();
+        refreshAll();
+      }
+    });
+
     syncTriggerUi(getActive());
+    void refreshPuterAccount();
 
     const api = {
       open: openMenu,
       close: closeMenu,
       toggle: toggleMenu,
+      toggleUsage: toggleUsagePopover,
+      refresh: refreshAll,
       selectAccount,
       getActive,
       getAccounts: () => accounts.slice(),
+      surfaceId: ACCOUNTS_SURFACE_ID,
+      shouldUseCustom: shouldUseCustomAccounts,
       menuEl: menu
     };
     trigger._csgProfileDropdownApi = api;
     window.CSGProfileDropdown = {
       open: openMenu,
       close: closeMenu,
-      toggle: toggleMenu
+      toggle: toggleMenu,
+      toggleUsage: toggleUsagePopover,
+      refresh: refreshAll,
+      getActive,
+      surfaceId: ACCOUNTS_SURFACE_ID,
+      shouldUseCustom: shouldUseCustomAccounts
     };
 
     if (!window.csgAccountsApi) {
@@ -1528,7 +1964,11 @@
             return window.csgQrSyncModal.open();
           }
         })
-        .catch(() => {})
+        .catch(() => {
+          try {
+            window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { source: source || "account-menu" } }));
+          } catch (_e2) {}
+        })
         .finally(() => { qrSyncOpening = false; });
     } catch (_e) {
       qrSyncOpening = false;
@@ -1548,8 +1988,12 @@
     toggle: () => {
       const api = mountProfileDropdown();
       if (api) api.toggle();
-    }
+    },
+    toggleUsage: toggleUsagePopover
   };
+  if (typeof window.csgToggleUsagePopover !== "function") {
+    window.csgToggleUsagePopover = toggleUsagePopover;
+  }
   window.csgFetchUsage = fetchLiveUsage;
   window.csgRenderUsageCard = renderUsageCard;
   if (typeof window.csgOpenQrSync !== "function") {

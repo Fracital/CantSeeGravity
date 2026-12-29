@@ -281,7 +281,14 @@ const ANSI_FG_COLORS = Object.freeze({
 });
 
 export function parseAnsiSegments(text) {
-  const cleaned = String(text || "")
+  const raw = String(text || "");
+  if (!raw) return [];
+  const hot = typeof globalThis !== "undefined" ? globalThis.CSGHot : null;
+  if (hot && typeof hot.parseAnsiSegments === "function" && hot.isReady()) {
+    const hotSegs = hot.parseAnsiSegments(raw);
+    if (hotSegs !== null) return hotSegs;
+  }
+  const cleaned = raw
     .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
     .replace(/\x1b\[[0-9;?]*[A-Za-ln-z]/g, "");
   const re = /\x1b\[([0-9;]*)m/g;
@@ -333,11 +340,13 @@ export function renderAnsiLine(text) {
   row.className = "csg-term-line";
   const segments = parseAnsiSegments(text);
   for (const seg of segments) {
-    if (seg.classes.length === 0) {
+    if (seg.classes.length === 0 && !seg.fg && !seg.bg) {
       row.appendChild(document.createTextNode(seg.text));
     } else {
       const sp = document.createElement("span");
-      sp.className = seg.classes.join(" ");
+      if (seg.classes.length > 0) sp.className = seg.classes.join(" ");
+      if (seg.fg && /^#[0-9a-f]{6}$/i.test(seg.fg)) sp.style.color = seg.fg;
+      if (seg.bg && /^#[0-9a-f]{6}$/i.test(seg.bg)) sp.style.backgroundColor = seg.bg;
       sp.textContent = seg.text;
       row.appendChild(sp);
     }
@@ -345,19 +354,100 @@ export function renderAnsiLine(text) {
   return row;
 }
 
+/* Numeric surface ID matching CSG_SURF_ID_TERM_VIEW in src/web/csg_uikit.h */
+export const TERM_VIEW_SURFACE_ID = 30;
+
+export function shouldUseCustomTerminal() {
+  try {
+    const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+    return Boolean(applier && typeof applier.shouldUseCustom === "function" && applier.shouldUseCustom("terminal"));
+  } catch {
+    return false;
+  }
+}
+
+export function mountTerminalSurfaceAB(containerEl, opts = {}) {
+  const custom = shouldUseCustomTerminal();
+  if (!custom) {
+    if (containerEl && containerEl.dataset) containerEl.dataset.csgRenderMode = "js";
+    return { mode: "js", mounted: false };
+  }
+  const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+  if (!containerEl || !applier || typeof applier.mountSurface !== "function") {
+    return { mode: "custom", mounted: false, reason: "no_mount_surface" };
+  }
+  const globalId = typeof window !== "undefined" && Number.isInteger(window.CSG_TERM_VIEW_SURFACE_ID)
+    ? window.CSG_TERM_VIEW_SURFACE_ID
+    : TERM_VIEW_SURFACE_ID;
+  const surfaceId = Number.isInteger(opts.surfaceId) ? opts.surfaceId : globalId;
+  let slot = typeof containerEl.querySelector === "function"
+    ? containerEl.querySelector('[data-csg-vdom-slot="terminal"]')
+    : null;
+  if (!slot && opts.useSlot !== false && typeof document !== "undefined" && typeof document.createElement === "function") {
+    slot = document.createElement("div");
+    slot.id = "csg-vdom-terminal-slot";
+    if (typeof slot.setAttribute === "function") {
+      slot.setAttribute("data-csg-vdom-slot", "terminal");
+      slot.setAttribute("aria-hidden", "true");
+    }
+    slot.hidden = true;
+    if (typeof containerEl.appendChild === "function") containerEl.appendChild(slot);
+  }
+  const target = slot || containerEl;
+  if (containerEl.dataset) containerEl.dataset.csgRenderMode = "custom";
+  Promise.resolve(
+    applier.mountSurface(surfaceId, target, {
+      bindEvents: Boolean(opts.bindEvents),
+      surface: "terminal"
+    })
+  )
+    .then((res) => {
+      if (target && target.dataset && res && typeof res.opsApplied === "number") {
+        target.dataset.csgVdomOps = String(res.opsApplied);
+        target.dataset.csgVdomIsolated = res.usedIsolatedExport ? "1" : "0";
+      }
+    })
+    .catch(() => {
+      if (target && target.dataset) target.dataset.csgVdomOps = "0";
+    });
+  return { mode: "custom", mounted: true, surfaceId };
+}
+
 /* --- Terminal surface state --- */
 let nextTermId = 0;
+
+function getDuskApi() {
+  return typeof window !== "undefined" && window.CSGDusk ? window.CSGDusk : null;
+}
 
 function getInitialTerminalCwd() {
   try {
     const q = new URLSearchParams(window.location.search).get("cwd");
     if (q && q.trim()) return q.trim();
   } catch {}
+  const dusk = getDuskApi();
+  if (dusk && typeof dusk.HOME === "string" && dusk.HOME) return dusk.HOME;
   return "/home/dev/src/cantseegravity";
 }
 
 function formatCwdDisplay(cwd) {
-  return String(cwd || "/home/dev/src/cantseegravity").replace(/^\/home\/dev(?=\/|$)/, "~");
+  const raw = String(cwd || getInitialTerminalCwd());
+  const dusk = getDuskApi();
+  if (dusk && typeof dusk.HOME === "string" && dusk.HOME) {
+    const escHome = dusk.HOME.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const homeRe = new RegExp(`^${escHome}(?=/|$)`);
+    if (homeRe.test(raw)) return raw.replace(homeRe, "~");
+  }
+  return raw.replace(/^\/home\/dev(?=\/|$)/, "~");
+}
+
+function expandCwdForDusk(cwd) {
+  const raw = String(cwd || "");
+  const dusk = getDuskApi();
+  const home = dusk && typeof dusk.HOME === "string" && dusk.HOME ? dusk.HOME : "/home/user";
+  if (!raw || raw === "~") return home;
+  if (raw.startsWith("~/")) return `${home}${raw.slice(1)}`;
+  return raw;
 }
 
 function createPaneState(title = "bash", cwd = getInitialTerminalCwd()) {
@@ -370,8 +460,67 @@ function createPaneState(title = "bash", cwd = getInitialTerminalCwd()) {
     history: [],
     historyIdx: -1,
     running: false,
-    exitCode: null
+    exitCode: null,
+    duskShell: null,
+    duskShellPromise: null
   };
+}
+
+export async function resolveDuskShell(pane, opts = {}) {
+  if (opts.shell && typeof opts.shell.exec === "function") {
+    if (pane) pane.duskShell = opts.shell;
+    return opts.shell;
+  }
+  if (pane && pane.duskShell && typeof pane.duskShell.exec === "function") {
+    return pane.duskShell;
+  }
+  if (pane && pane.duskShellPromise) {
+    return pane.duskShellPromise;
+  }
+  const dusk = opts.dusk || getDuskApi();
+  if (!dusk) return null;
+
+  /* 1. Direct pre-initialized shell instance on window.CSGDusk.shell */
+  if (dusk.shell && typeof dusk.shell.exec === "function") {
+    if (pane) pane.duskShell = dusk.shell;
+    return dusk.shell;
+  }
+
+  /* 2. Lazy create via window.CSGDusk.createDuskRuntime or createDuskShell */
+  const initPromise = (async () => {
+    const startCwd = expandCwdForDusk(pane ? pane.cwd : getInitialTerminalCwd());
+    if (typeof dusk.createDuskRuntime === "function") {
+      const rt = await dusk.createDuskRuntime({ cwd: startCwd });
+      const sh = rt && rt.shell && typeof rt.shell.exec === "function" ? rt.shell : null;
+      if (pane && sh) pane.duskShell = sh;
+      return sh;
+    }
+    if (typeof dusk.createDuskShell === "function" && typeof dusk.createGuestVfs === "function") {
+      const vfs = await dusk.createGuestVfs();
+      const stomp = typeof dusk.createStompClient === "function" ? dusk.createStompClient() : null;
+      const git = typeof dusk.createGitClient === "function" ? dusk.createGitClient(vfs, stomp) : null;
+      const sh = dusk.createDuskShell({ vfs, git, stomp, cwd: startCwd });
+      if (pane && sh && typeof sh.exec === "function") pane.duskShell = sh;
+      return sh;
+    }
+    return null;
+  })().catch(() => null);
+
+  if (pane) pane.duskShellPromise = initPromise;
+  const resolved = await initPromise;
+  if (pane) pane.duskShellPromise = null;
+  return resolved;
+}
+
+export async function executeDuskCommand(pane, rawCmd, opts = {}) {
+  const shell = await resolveDuskShell(pane, opts);
+  if (!shell || typeof shell.exec !== "function") return null;
+  const result = await shell.exec(rawCmd);
+  const code = Number.isFinite(Number(result && result.code)) ? Number(result.code) : 0;
+  const stdout = String((result && result.stdout) ?? "");
+  const stderr = String((result && result.stderr) ?? "");
+  const nextCwd = typeof shell.getCwd === "function" ? formatCwdDisplay(shell.getCwd()) : (pane ? pane.cwd : "~");
+  return { code, stdout, stderr, cwd: nextCwd, shell };
 }
 
 const state = {
@@ -535,6 +684,9 @@ function runCommand(pane, rawCmd) {
   /* 2. Local screen clear */
   if (cmd === "clear") {
     pane.lines = [];
+    if (pane.duskShell && typeof pane.duskShell.clear === "function") {
+      pane.duskShell.clear();
+    }
     pane.exitCode = 0;
     dispatchTermJs2Wasm(J2W_TERM_NODE.clear, J2W_EV_CLICK, {
       termId: pane.id,
@@ -544,51 +696,95 @@ function runCommand(pane, rawCmd) {
     return;
   }
 
-  /* 3. Execute real bash command via authenticated /api/terminal/exec */
-  pane.running = true;
-  render();
-  fetch("/api/terminal/exec", {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ command: rawCmd, cwd: pane.cwd })
-  })
-    .then(async (resp) => {
-      const data = await resp.json().catch(() => null);
-      pane.running = false;
-      if (!resp.ok || !data || data.ok === false) {
-        const msg = (data && data.error) ? String(data.error) : `HTTP ${resp.status}`;
+  /* 3. Execute via real window.CSGDusk.shell when Dusk runtime is available */
+  const runHostExecFallback = () => {
+    fetch("/api/terminal/exec", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ command: rawCmd, cwd: pane.cwd })
+    })
+      .then(async (resp) => {
+        const data = await resp.json().catch(() => null);
+        pane.running = false;
+        if (!resp.ok || !data || data.ok === false) {
+          const msg = (data && data.error) ? String(data.error) : `HTTP ${resp.status}`;
+          appendLine(pane, `\x1b[31merror: ${msg}\x1b[0m`);
+          pane.exitCode = 1;
+          updateOutputCard(pane, cmd, `error: ${msg}`, 1);
+          render();
+          return;
+        }
+        if (data.cwd) {
+          pane.cwd = formatCwdDisplay(data.cwd);
+        }
+        const out = String(data.output ?? "").replace(/\n$/, "");
+        if (out.length > 0) {
+          for (const ln of out.split("\n")) {
+            appendLine(pane, ln);
+          }
+        }
+        const code = Number.isFinite(Number(data.exit_code)) ? Number(data.exit_code) : 0;
+        if (data.timed_out) {
+          appendLine(pane, "\x1b[31m[command timed out after 10s]\x1b[0m");
+        }
+        pane.exitCode = code;
+        updateOutputCard(pane, cmd, out, code);
+        render();
+      })
+      .catch((err) => {
+        pane.running = false;
+        const msg = err && err.message ? err.message : "network_error";
         appendLine(pane, `\x1b[31merror: ${msg}\x1b[0m`);
         pane.exitCode = 1;
         updateOutputCard(pane, cmd, `error: ${msg}`, 1);
         render();
-        return;
-      }
-      if (data.cwd) {
-        pane.cwd = formatCwdDisplay(data.cwd);
-      }
-      const out = String(data.output ?? "").replace(/\n$/, "");
-      if (out.length > 0) {
-        for (const ln of out.split("\n")) {
-          appendLine(pane, ln);
+      });
+  };
+
+  pane.running = true;
+  render();
+  if (getDuskApi() || pane.duskShell) {
+    executeDuskCommand(pane, rawCmd)
+      .then((res) => {
+        if (!res) {
+          runHostExecFallback();
+          return;
         }
-      }
-      const code = Number.isFinite(Number(data.exit_code)) ? Number(data.exit_code) : 0;
-      if (data.timed_out) {
-        appendLine(pane, "\x1b[31m[command timed out after 10s]\x1b[0m");
-      }
-      pane.exitCode = code;
-      updateOutputCard(pane, cmd, out, code);
-      render();
-    })
-    .catch((err) => {
-      pane.running = false;
-      const msg = err && err.message ? err.message : "network_error";
-      appendLine(pane, `\x1b[31merror: ${msg}\x1b[0m`);
-      pane.exitCode = 1;
-      updateOutputCard(pane, cmd, `error: ${msg}`, 1);
-      render();
-    });
+        pane.running = false;
+        if (res.cwd) pane.cwd = res.cwd;
+        const outText = res.stdout.replace(/\n$/, "");
+        const errText = res.stderr.replace(/\n$/, "");
+        if (outText.length > 0) {
+          for (const ln of outText.split("\n")) {
+            appendLine(pane, ln);
+          }
+        }
+        if (errText.length > 0) {
+          for (const ln of errText.split("\n")) {
+            appendLine(pane, `\x1b[31m${ln}\x1b[0m`);
+          }
+        }
+        const combined = errText
+          ? (outText ? `${outText}\n${errText}` : errText)
+          : outText;
+        pane.exitCode = res.code;
+        updateOutputCard(pane, cmd, combined, res.code);
+        render();
+      })
+      .catch((err) => {
+        pane.running = false;
+        const msg = err && err.message ? err.message : "dusk_shell_error";
+        appendLine(pane, `\x1b[31merror: ${msg}\x1b[0m`);
+        pane.exitCode = 1;
+        updateOutputCard(pane, cmd, `error: ${msg}`, 1);
+        render();
+      });
+    return;
+  }
+
+  /* 4. Host PTY fallback when window.CSGDusk is unavailable */
+  runHostExecFallback();
 }
 
 function addNewGroup(opts = {}) {
@@ -816,10 +1012,24 @@ function render() {
       } else if (ev.ctrlKey && ev.shiftKey && keyLower === "c") {
         const copied = copyTerminalSelection();
         if (copied) ev.preventDefault();
-      } else if (ev.ctrlKey && !ev.shiftKey && !ev.altKey && keyLower === "l") {
+      } else if (ev.key === "Tab" && pane.duskShell && typeof pane.duskShell.complete === "function") {
         ev.preventDefault();
-        pane.lines = [];
-        render();
+        const cur = input.value;
+        Promise.resolve(pane.duskShell.complete(cur))
+          .then((comp) => {
+            if (!comp || !Array.isArray(comp.matches) || comp.matches.length === 0) return;
+            if (comp.matches.length === 1) {
+              const replacement = comp.matches[0].value;
+              input.value = cur.slice(0, comp.start) + replacement;
+              pane.draft = input.value;
+            } else {
+              appendLine(pane, `\x1b[90m${pane.cwd} $\x1b[0m ${cur}`);
+              appendLine(pane, comp.matches.map((m) => m.value).join("  "));
+              pane.draft = cur;
+              render();
+            }
+          })
+          .catch(() => {});
       } else if (ev.key === "ArrowUp" && pane.history.length > 0) {
         ev.preventDefault();
         pane.historyIdx = Math.max(0, pane.historyIdx - 1);
@@ -1163,6 +1373,7 @@ if (els.panel && els.splitContainer) {
     els.standaloneView.dataset.conversationId = standalone.conversationId || "";
     els.standaloneView.dataset.stepIndex = standalone.stepIndex !== undefined ? String(standalone.stepIndex) : "";
   }
+  if (els.panel) mountTerminalSurfaceAB(els.panel);
   addNewGroup({ silent: true });
   els.splitContainer.addEventListener("click", (ev) => {
     const sel = window.getSelection?.()?.toString() || "";

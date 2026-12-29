@@ -100,6 +100,12 @@
     if (oldLen === 0) return [{ value: newArr.slice(), count: newLen, added: true, removed: false }];
     if (newLen === 0) return [{ value: oldArr.slice(), count: oldLen, added: false, removed: true }];
 
+    var hot = typeof globalThis !== 'undefined' ? globalThis.CSGHot : null;
+    if (hot && typeof hot.diffLines === 'function' && hot.isReady()) {
+      var hotChunks = hot.diffLines(oldArr, newArr, { ignoreWhitespace: ignoreWhitespace });
+      if (hotChunks !== null) return hotChunks;
+    }
+
     var maxEdit = oldLen + newLen;
     var bestPath = [{ newPos: -1, components: [] }];
 
@@ -287,6 +293,11 @@
 
   function tokenizeLine(line, lang) {
     if (!line) return [{ type: '', text: '' }];
+    var hot = typeof globalThis !== 'undefined' ? globalThis.CSGHot : null;
+    if (hot && typeof hot.tokenizeLine === 'function' && hot.isReady()) {
+      var hotToks = hot.tokenizeLine(line, lang || 'text');
+      if (hotToks !== null) return hotToks;
+    }
     var tokens = [];
     var kwRe = KEYWORDS[lang] || KEYWORDS.js;
     var rx = /(\/\/.*$|\/\*.*?\*\/|#(?:include|define|ifndef|ifdef|endif|pragma)\b|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?[uUlLfF]?\b|\b[A-Za-z_][A-Za-z0-9_]*(?=\s*\()|--[a-zA-Z0-9_-]+|\b[A-Za-z_][A-Za-z0-9_]*\b|[{}()\[\];,.:]|[+\-*/%=!<>&|^~?]+)/g;

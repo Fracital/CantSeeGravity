@@ -182,6 +182,26 @@ typedef struct csg_uikit_composer_menu_ref {
 	const char               *source_artifact;
 } csg_uikit_composer_menu_ref_t;
 
+/* Verbatim Local Permissions preset descriptor (parity/dom/menus/diffs/10_execution_mode_menu.json) */
+typedef struct csg_uikit_composer_perm_option {
+	const char *id;
+	const char *testid;
+	const char *label;
+	const char *description;
+	const char *badge;
+	bool        is_default;
+	bool        has_info_icon;
+	const char *icon_id;
+} csg_uikit_composer_perm_option_t;
+
+/* Verbatim Add Context (+) menu item descriptor (parity/dom/menus/diffs/09_composer_plus_menu.json) */
+typedef struct csg_uikit_composer_plus_item {
+	const char *id;
+	const char *label;
+	const char *badge;
+	const char *icon_id;
+} csg_uikit_composer_plus_item_t;
+
 typedef struct csg_uikit_composer_desc {
 	csg_uikit_surface_t                   surface;
 	csg_uikit_composer_layout_t           layout;
@@ -197,8 +217,14 @@ typedef enum csg_composer_view_kind {
 } csg_composer_view_kind_t;
 
 /* Accessors returning static const descriptors (zero heap allocation) */
-const csg_uikit_surface_t       *csg_uikit_composer_surface(void);
-const csg_uikit_composer_desc_t *csg_uikit_composer_descriptor(void);
+const csg_uikit_surface_t              *csg_uikit_composer_surface(void);
+const csg_uikit_composer_desc_t        *csg_uikit_composer_descriptor(void);
+size_t                                  csg_uikit_composer_perm_option_count(void);
+const csg_uikit_composer_perm_option_t *csg_uikit_composer_perm_options(void);
+const char                             *csg_uikit_composer_perm_header(void);
+size_t                                  csg_uikit_composer_plus_item_count(void);
+const csg_uikit_composer_plus_item_t   *csg_uikit_composer_plus_items(void);
+const char                             *csg_uikit_composer_plus_header(void);
 
 /* Scope (folder/branch) header visibility: true ONLY on new_conversation with no active conversation */
 bool     csg_uikit_composer_show_scope_header(csg_composer_view_kind_t view, bool has_active_conversation);

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Antigravity Overlays: Dialogs, Modals, Popovers, Sheets, Drawers, Toasts &amp; Tooltips</title>
+  <title>Darkmatter Overlays: Dialogs, Modals, Popovers, Sheets, Drawers, Toasts &amp; Tooltips</title>
   <link rel="stylesheet" href="./dialogs.css" />
   <style>
     * { box-sizing: border-box; }
@@ -128,9 +128,9 @@
       <button id="ssh-connect-host-option" type="button" class="agy-popover-item" data-testid="ssh-connect-host-option" data-ssh-host="devbox"><span id="ssh-connect-host-option-icon" class="agy-ssh-host-icon" data-testid="ssh-connect-host-option-icon"></span>devbox</button>
       <button id="ssh-connect-host-action" type="button" class="agy-dialog-close" data-testid="ssh-connect-host-action" data-ssh-host="devbox" data-ssh-host-action="hide" aria-label="Hide host">Hide</button>
       <button id="ssh-connect-hidden-hosts-toggle" type="button" class="agy-btn agy-btn--secondary agy-btn--xs" data-testid="ssh-connect-hidden-hosts-toggle" aria-expanded="false">Show hidden hosts</button>
-      <span id="ssh-host-label" class="agy-ssh-host-label" data-testid="ssh-host-label">SSH: devbox</span>
-      <span id="ssh-sign-in-subtitle" class="agy-ssh-signin-sub" data-testid="ssh-sign-in-subtitle">Sign in on devbox</span>
-      <button id="ssh-host-project-item" type="button" class="agy-popover-item" data-testid="ssh-host-project-item" data-ssh-host="devbox">devbox (~/src/cantseegravity)</button>
+      <span id="ssh-host-label" class="agy-ssh-host-label" data-testid="ssh-host-label">This Computer</span>
+      <span id="ssh-sign-in-subtitle" class="agy-ssh-signin-sub" data-testid="ssh-sign-in-subtitle">Sign in on remote host</span>
+      <button id="ssh-host-project-item" type="button" class="agy-popover-item" data-testid="ssh-host-project-item" data-ssh-host="">Remote host</button>
     </div>
 
     <!-- 11. QR Sync Enrollment & Scanner Modal (docs/sync/qr-enrollment-spec.md, 560x660 dead-center) -->
@@ -150,7 +150,7 @@
         <button id="qr-copy-all-words" type="button" class="agy-btn agy-btn--primary">Copy all 25 words</button>
         <button id="qr-sync-regenerate" type="button" class="agy-btn agy-btn--secondary">Regenerate</button>
         <video id="qr-scan-video" class="agy-qr-scan-video" playsinline muted></video>
-        <div id="qr-scan-camera-status" class="agy-qr-scan-status">Point camera at the Antigravity enrollment QR code</div>
+        <div id="qr-scan-camera-status" class="agy-qr-scan-status">Point camera at the Darkmatter enrollment QR code</div>
         <textarea id="qr-scan-manual-input" class="agy-qr-manual-input" placeholder="Paste QR JSON payload or 25 space-separated sync chain words..." aria-label="Manual sync code or 25 words"></textarea>
         <button id="qr-scan-manual-submit" type="button" class="agy-btn agy-btn--primary">Approve Device</button>
       </div>

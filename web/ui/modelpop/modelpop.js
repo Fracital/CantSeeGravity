@@ -49,21 +49,7 @@
   const ICON_METRICS = Object.freeze({ boxPx: 14, gapPx: 6 });
 
   /* Full-color brand SVGs embedded directly so standalone ES imports never fall back to monochrome */
-  const GEMINI_4COLOR_SVG =
-    '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo agy-model-logo">' +
-    '<defs>' +
-    '<linearGradient id="grad_gem_base" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient>' +
-    '<radialGradient id="grad_gem_r" cx="50%" cy="6%" r="46%"><stop offset="0%" stop-color="#EA4335"/><stop offset="45%" stop-color="#EA4335" stop-opacity="0.85"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient>' +
-    '<radialGradient id="grad_gem_y" cx="6%" cy="50%" r="46%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="45%" stop-color="#FBBC04" stop-opacity="0.85"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient>' +
-    '<radialGradient id="grad_gem_g" cx="50%" cy="94%" r="46%"><stop offset="0%" stop-color="#34A853"/><stop offset="45%" stop-color="#34A853" stop-opacity="0.85"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient>' +
-    '<radialGradient id="grad_gem_b" cx="94%" cy="50%" r="46%"><stop offset="0%" stop-color="#4285F4"/><stop offset="45%" stop-color="#4285F4" stop-opacity="0.85"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient>' +
-    '</defs>' +
-    '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#grad_gem_base)"/>' +
-    '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#grad_gem_r)"/>' +
-    '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#grad_gem_y)"/>' +
-    '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#grad_gem_g)"/>' +
-    '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#grad_gem_b)"/>' +
-    '</svg>';
+  const GEMINI_4COLOR_SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\" data-icon=\"\" data-agy-model-logo=\"gemini\" aria-hidden=\"true\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" class=\"shrink-0 select-none agy-gemini-logo agy-model-logo csg-family-icon\" style=\"display:block;width:14px;height:14px;\"><defs><linearGradient id=\"grad_gem_base\" x1=\"15%\" y1=\"15%\" x2=\"85%\" y2=\"85%\"><stop offset=\"0%\" stop-color=\"#b668a4\"/><stop offset=\"48%\" stop-color=\"#3884f4\"/><stop offset=\"100%\" stop-color=\"#4cbd9f\"/></linearGradient><radialGradient id=\"grad_gem_top\" cx=\"50%\" cy=\"6%\" r=\"52%\"><stop offset=\"0%\" stop-color=\"#b668a4\"/><stop offset=\"45%\" stop-color=\"#994b75\" stop-opacity=\"0.72\"/><stop offset=\"100%\" stop-color=\"#994b75\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"grad_gem_left\" cx=\"6%\" cy=\"50%\" r=\"50%\"><stop offset=\"0%\" stop-color=\"#caaa6f\"/><stop offset=\"48%\" stop-color=\"#c8af6c\" stop-opacity=\"0.78\"/><stop offset=\"100%\" stop-color=\"#c8af6c\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"grad_gem_bot\" cx=\"50%\" cy=\"94%\" r=\"52%\"><stop offset=\"0%\" stop-color=\"#4cbd9f\"/><stop offset=\"48%\" stop-color=\"#3eaf91\" stop-opacity=\"0.78\"/><stop offset=\"100%\" stop-color=\"#3eaf91\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"grad_gem_right\" cx=\"94%\" cy=\"50%\" r=\"54%\"><stop offset=\"0%\" stop-color=\"#3990f9\"/><stop offset=\"52%\" stop-color=\"#3884f4\" stop-opacity=\"0.82\"/><stop offset=\"100%\" stop-color=\"#3884f4\" stop-opacity=\"0\"/></radialGradient></defs><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#grad_gem_base)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#grad_gem_top)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#grad_gem_left)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#grad_gem_bot)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#grad_gem_right)\"/></svg>";
 
   const CLAUDE_CORAL_SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="claude" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#d97757" class="shrink-0 select-none agy-claude-logo agy-model-logo">' +
@@ -99,12 +85,14 @@
     '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="deepseek" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#4d6bfe" class="shrink-0 select-none agy-deepseek-logo agy-model-logo">' +
     '<path d="M21.4 10.6c-.9-.2-1.8.1-2.5.7-.4.3-.8.3-1.1 0-1.2-1.1-2.9-1.9-5.1-2.2-.8-.1-1.3-.7-1.1-1.5.2-.6.7-1 1.3-1 .5 0 .9-.4.9-.9s-.4-.9-.9-.9c-1.5 0-2.8 1-3.1 2.5-.1.6-.7 1.1-1.3 1.1-3.1.2-5.7 2.2-6.6 5.2-.5 1.8-.3 3.7.7 5.2.9 1.4 2.4 2.4 4.2 2.7 1.2.2 2.5.3 3.8.3 4.3 0 8.1-2 10.2-5.5.4-.7.8-1.5 1-2.3.3-.9.7-1.5 1.3-2 .4-.3.4-1-.1-1.2-.5-.2-1-.2-1.6-.2z" fill="#4d6bfe"/></svg>';
 
+  const AISTUDIO_CLEAN_SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\" data-icon=\"\" data-agy-model-logo=\"gemini\" aria-hidden=\"true\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" class=\"shrink-0 select-none agy-gemini-logo agy-model-logo csg-family-icon\" style=\"display:block;width:14px;height:14px;\"><defs><linearGradient id=\"grad_ais_g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#4285f4\"/><stop offset=\"100%\" stop-color=\"#9b72cb\"/></linearGradient></defs><path d=\"M12 2c.7 5.2 4.8 9.3 10 10-5.2.7-9.3 4.8-10 10-.7-5.2-4.8-9.3-10-10 5.2-.7 9.3-4.8 10-10Z\" fill=\"url(#grad_ais_g)\"/></svg>";
+
   const INLINE_BRAND_SVGS = Object.freeze({
     gemini: GEMINI_4COLOR_SVG,
     google: GEMINI_4COLOR_SVG,
     orchestrator: GEMINI_4COLOR_SVG,
-    aistudio: GEMINI_4COLOR_SVG,
-    "ai-studio": GEMINI_4COLOR_SVG,
+    aistudio: AISTUDIO_CLEAN_SVG,
+    "ai-studio": AISTUDIO_CLEAN_SVG,
     "gemini-cli": GEMINI_4COLOR_SVG,
     claude: CLAUDE_CORAL_SVG,
     anthropic: CLAUDE_CORAL_SVG,
@@ -136,11 +124,11 @@
   const MODEL_FAMILIES = Object.freeze({
     antigravity: {
       familyId: "antigravity",
-      displayName: "Antigravity",
+      displayName: "Darkmatter",
       spriteIconId: "csg-icon-72",
       status: "PARITY",
-      viewBox: "0 0 180 180",
-      svgPath: "M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z",
+      viewBox: "0 0 400 400",
+      svgPath: "",
       accent: "#909bf5"
     },
     google: {
@@ -150,7 +138,7 @@
       status: "DESIGN",
       viewBox: "0 -960 960 960",
       svgPath: "M480-100q-5.62,0-10.23-3.81t-6.62-9.81q-16.62-63.54-48.88-119.65T335.69-335.69T233.27-414.27T113.23-463.15q-5.62-2-9.42-6.62T100-480t3.81-10.23t9.42-6.62q63.92-16.62 120.04-48.88t102.42-78.58t78.58-102.42t48.88-120.04q2-5.62 6.42-9.42T480-860t10.12,3.81t6.12,9.42q17.23,63.92 49.5,120.04t78.58,102.42t102.42,78.58t120.04,48.88q5.62,2 9.42,6.62T860-480t-3.81,10.23t-9.42,6.62q-63.92,16.62-120.04,48.88T624.31-335.69T545.73-233.27T496.85-113.62q-2,6-6.62,9.81T480-100Z",
-      accent: "#4285f4"
+      accent: "#3884f4"
     },
     anthropic: {
       familyId: "anthropic",
@@ -277,8 +265,140 @@
       viewBox: "0 -960 960 960",
       svgPath: "M450-130V-350h60v80H830v60H510v80H450ZM130-210v-60H350v60H130ZM290-370v-80H130v-60H290v-80h60v220H290Zm160-80v-60H830v60H450ZM610-610V-830h60v80H830v60H670v80H610ZM130-690v-60H510v60H130Z",
       accent: "#94a3b8"
+    },
+    puter: {
+      familyId: "puter",
+      displayName: "Puter",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M260-180q-82.92,0-141.46-57.61T60-378.15q0-73.38 47-130.54t119.92-67.61Q246.15-666 317.12-723T480-780q108.54,0 184.27,75.73T740-520v20h12.31q63.23,4.92 105.46,50.85T900-340q0,66.92-46.54,113.46T740-180H260Z",
+      accent: "#38bdf8"
     }
   });
+
+  const PUTER_FALLBACK_MODELS = Object.freeze([
+    Object.freeze({
+      id: "gpt-5-nano",
+      modelName: "puter:gpt-5-nano",
+      displayName: "GPT-5 Nano",
+      familyId: "openai",
+      providerId: "puter",
+      free: true,
+      badges: Object.freeze(["Puter", "Free"])
+    }),
+    Object.freeze({
+      id: "gpt-4o",
+      modelName: "puter:gpt-4o",
+      displayName: "GPT-4o",
+      familyId: "openai",
+      providerId: "puter",
+      free: true,
+      badges: Object.freeze(["Puter", "Free"])
+    }),
+    Object.freeze({
+      id: "claude-sonnet-4-5",
+      modelName: "puter:claude-sonnet-4-5",
+      displayName: "Claude Sonnet 4.5",
+      familyId: "anthropic",
+      providerId: "puter",
+      free: true,
+      badges: Object.freeze(["Puter", "Free"])
+    }),
+    Object.freeze({
+      id: "gemini-2.5-flash",
+      modelName: "puter:gemini-2.5-flash",
+      displayName: "Gemini 2.5 Flash",
+      familyId: "google",
+      providerId: "puter",
+      free: true,
+      badges: Object.freeze(["Puter", "Free"])
+    }),
+    Object.freeze({
+      id: "deepseek-chat",
+      modelName: "puter:deepseek-chat",
+      displayName: "DeepSeek Chat",
+      familyId: "deepseek",
+      providerId: "puter",
+      free: true,
+      badges: Object.freeze(["Puter", "Free"])
+    })
+  ]);
+
+  const HOVER_OPEN_DELAY_MS = 75;
+  const HOVER_CLOSE_DELAY_MS = 180;
+
+  function normalizePuterModel(entry) {
+    if (!entry) return null;
+    const rawId = typeof entry === "string"
+      ? entry.trim()
+      : String(entry.id || entry.model || entry.modelName || entry.slug || "").trim();
+    if (!rawId) return null;
+    const stripped = rawId.replace(/^puter[:/]/i, "").trim();
+    if (!stripped) return null;
+    const disp = (typeof entry === "object" && (entry.displayName || entry.name || entry.label))
+      ? String(entry.displayName || entry.name || entry.label).trim()
+      : humanizeModelLabel(stripped, stripped);
+    const rawFam = (typeof entry === "object" && (entry.familyId || entry.family))
+      ? String(entry.familyId || entry.family).toLowerCase()
+      : "";
+    const fam = rawFam && MODEL_FAMILIES[rawFam]
+      ? rawFam
+      : classifyFamily(stripped, disp, "puter");
+    return {
+      id: stripped,
+      modelName: "puter:" + stripped,
+      displayName: disp || stripped,
+      familyId: fam,
+      providerId: "puter",
+      free: true,
+      badges: ["Puter", "Free"]
+    };
+  }
+
+  function resolvePuterModels(snap) {
+    const list = snap && Array.isArray(snap.puterModels) && snap.puterModels.length > 0
+      ? snap.puterModels
+      : PUTER_FALLBACK_MODELS;
+    const out = [];
+    const seen = new Set();
+    for (let i = 0; i < list.length; i++) {
+      const norm = normalizePuterModel(list[i]);
+      if (!norm || seen.has(norm.modelName)) continue;
+      seen.add(norm.modelName);
+      out.push(norm);
+    }
+    return out.length > 0 ? out : PUTER_FALLBACK_MODELS.map(function (m) {
+      return Object.assign({}, m, { badges: m.badges.slice() });
+    });
+  }
+
+  const MODELPOP_SURFACE_ID = 25; /* CSG_SURF_ID_MODELPOP */
+
+  function shouldUseCustomModelPop() {
+    try {
+      const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+      return Boolean(applier && typeof applier.shouldUseCustom === "function" && applier.shouldUseCustom("modelpop"));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function mountModelPopSurfaceAB(containerEl, opts) {
+    if (!containerEl || !shouldUseCustomModelPop()) {
+      return { mode: "js", mounted: false };
+    }
+    const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+    if (!applier || typeof applier.mountSurface !== "function") {
+      return { mode: "custom", mounted: false, reason: "no_mount_surface" };
+    }
+    const surfaceId = (opts && typeof opts.surfaceId === "number") ? opts.surfaceId : MODELPOP_SURFACE_ID;
+    Promise.resolve(applier.mountSurface(surfaceId, containerEl, {
+      bindEvents: Boolean(opts && opts.bindEvents),
+      surface: "modelpop"
+    })).catch(function () {});
+    return { mode: "custom", mounted: true, surfaceId: surfaceId };
+  }
 
   /* 11 real providers matching GET /api/providers and src/providers/csg_provider_table.c */
   const PROVIDERS = Object.freeze([
@@ -509,6 +629,7 @@
     if (providerId === "custom-openai") return "custom-openai";
     if (providerId === "opencode") return "opencode";
     if (providerId === "freebuff") return "freebuff";
+    if (providerId === "puter") return "puter";
     return "antigravity";
   }
 
@@ -594,6 +715,10 @@
       customApiKeyStatus: "Not configured",
       syncGeneration: 0,
       providersHydrated: false,
+      puterHydrated: false,
+      puterModels: PUTER_FALLBACK_MODELS.map(function (m) {
+        return Object.assign({}, m, { badges: m.badges.slice() });
+      }),
       providers: PROVIDERS.map(function (p) {
         return {
           id: p.id,
@@ -629,7 +754,7 @@
 
     const listeners = [];
 
-    function notify(reason) {
+    function notify(reason, extra) {
       state.syncGeneration += 1;
       const snap = getState();
       for (let i = 0; i < listeners.length; i++) {
@@ -637,8 +762,9 @@
       }
       if (typeof window !== "undefined") {
         if (typeof CustomEvent === "function") {
+          const detail = Object.assign({ reason: reason, state: snap }, extra || null);
           window.dispatchEvent(new CustomEvent("csg:modelpop:change", {
-            detail: { reason: reason, state: snap }
+            detail: detail
           }));
         }
         try {
@@ -671,9 +797,30 @@
         customApiKeyStatus: state.customApiKeyStatus,
         syncGeneration: state.syncGeneration,
         providersHydrated: state.providersHydrated,
+        puterHydrated: state.puterHydrated,
+        puterModels: state.puterModels.map(function (m) {
+          return Object.assign({}, m, { badges: Array.isArray(m.badges) ? m.badges.slice() : ["Puter", "Free"] });
+        }),
         providers: state.providers.map(function (p) { return Object.assign({}, p); }),
         detectedModels: state.detectedModels.map(function (m) { return Object.assign({}, m); })
       };
+    }
+
+    function syncPuterModels(models) {
+      if (!Array.isArray(models) || models.length === 0) return state.puterModels.length;
+      const merged = [];
+      const seen = new Set();
+      for (let i = 0; i < models.length; i++) {
+        const norm = normalizePuterModel(models[i]);
+        if (!norm || seen.has(norm.modelName)) continue;
+        seen.add(norm.modelName);
+        merged.push(norm);
+      }
+      if (merged.length === 0) return state.puterModels.length;
+      state.puterModels = merged;
+      state.puterHydrated = true;
+      notify("puter-models-sync");
+      return state.puterModels.length;
     }
 
     function hydrateProviders(payload) {
@@ -836,13 +983,29 @@
     }
 
     function selectModel(modelId) {
-      const isBuiltin = BUILTIN_MODELS.some(function (b) { return b.id === modelId; });
+      const builtin = BUILTIN_MODELS.find(function (b) { return b.id === modelId; });
       const custom = state.detectedModels.find(function (d) { return d.modelName === modelId && d.enabled; });
-      if (!isBuiltin && !custom) return false;
-      state.selectedModelId = modelId;
+      const puter = !builtin && !custom
+        ? state.puterModels.find(function (p) { return p.modelName === modelId || p.id === modelId; })
+        : null;
+      if (!builtin && !custom && !puter) return false;
+      state.selectedModelId = puter ? puter.modelName : modelId;
       state.pickerOpen = false;
       state.effortOpenFor = null;
-      notify("model-selected");
+      const extra = puter
+        ? {
+          modelId: puter.modelName,
+          rawModelId: puter.id,
+          providerId: "puter",
+          free: true,
+          badges: ["Puter", "Free"]
+        }
+        : {
+          modelId: state.selectedModelId,
+          providerId: builtin ? builtin.providerId : custom.providerId,
+          free: false
+        };
+      notify("model-selected", extra);
       return true;
     }
 
@@ -942,6 +1105,7 @@
       getState: getState,
       hydrateProviders: hydrateProviders,
       syncFromAdapter: syncFromAdapter,
+      syncPuterModels: syncPuterModels,
       setModelEnabled: setModelEnabled,
       addModel: addModel,
       removeModel: removeModel,
@@ -1251,7 +1415,8 @@
     { key: "minimax", label: "MiniMax", iconKey: "minimax", providerIds: ["minimax-code", "minimax"] },
     { key: "chatgpt", label: "ChatGPT", iconKey: "chatgpt", providerIds: ["openai", "chatgpt", "antigravity"], familyMatch: "openai" },
     { key: "aistudio", label: "AI Studio", iconKey: "aistudio", providerIds: ["ai-studio", "aistudio", "gemini-cli"] },
-    { key: "opencode", label: "OpenCode", iconKey: "opencode", providerIds: ["opencode"] }
+    { key: "opencode", label: "OpenCode", iconKey: "opencode", providerIds: ["opencode"] },
+    { key: "puter", label: "Puter", iconKey: "puter", providerIds: ["puter"], badge: "Free" }
   ]);
 
   const LIVE_PROVIDER_FALLBACK_MODELS = Object.freeze({
@@ -1324,6 +1489,9 @@
         '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
         renderFamilyIconHtml(p.iconKey) +
         '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(p.label) + "</span>" +
+        (p.badge
+          ? '<span class="csg-model-row-badge csg-puter-free-badge bg-secondary opacity-70 flex shrink-0 items-center gap-1 rounded-full px-1.5 text-sm whitespace-nowrap">' + escapeHtml(p.badge) + "</span>"
+          : "") +
         "</span>" +
         '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' +
         (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
@@ -1372,6 +1540,9 @@
   }
 
   function resolveLiveProviderModels(snap, key) {
+    if (key === "puter") {
+      return resolvePuterModels(snap);
+    }
     const spec = LIVE_AG_PROVIDER_SUBMENUS.find(function (p) { return p.key === key; });
     const detected = Array.isArray(snap && snap.detectedModels) ? snap.detectedModels : [];
     const matched = detected.filter(function (m) {
@@ -1446,19 +1617,25 @@
     let rows = "";
     for (let i = 0; i < list.length; i++) {
       const cm = list[i];
-      const selected = snap.selectedModelId === cm.modelName;
+      const selected = snap.selectedModelId === cm.modelName || (key === "puter" && snap.selectedModelId === cm.id);
       const label = humanizeModelLabel(cm.modelName, cm.displayName);
+      const badgesHtml = key === "puter"
+        ? '<span class="csg-model-row-badge csg-puter-badge bg-secondary opacity-70 flex shrink-0 items-center rounded-full px-1.5 text-xs whitespace-nowrap">Puter</span>' +
+          '<span class="csg-model-row-badge csg-puter-free-badge bg-secondary opacity-70 flex shrink-0 items-center rounded-full px-1.5 text-xs whitespace-nowrap">Free</span>'
+        : "";
       rows +=
         '<button type="button" role="menuitemradio" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
         'data-testid="model-selector-custom-item" data-model-id="' + escapeHtml(cm.modelName) + '" ' +
         'data-provider-id="' + escapeHtml(cm.providerId || key) + '" ' +
+        (key === "puter" ? 'data-model-free="true" data-raw-model-id="' + escapeHtml(cm.id || "") + '" ' : "") +
         (selected ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
         '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
         renderFamilyIconHtml(cm.familyId || spec.iconKey) +
         '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(label) + "</span>" +
+        badgesHtml +
         "</span>" +
         '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' +
-        (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
+        (selected ? '<span class="csg-model-row-check w-4 h-4 inline-flex items-center justify-center shrink-0" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
         "</span></button>";
     }
     return (
@@ -1768,38 +1945,26 @@
       const isDefault = i === 0;
       const selected = snap.selectedModelId === orchModelId && isDefault;
       rows +=
-        '<button type="button" role="menuitemradio" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
+        '<button type="button" role="menuitem" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
         'data-role="orchestrator-submenu-item" data-model-id="' + escapeHtml(orchModelId) + '" ' +
         'data-orch-base="' + escapeHtml(b.id) + '" ' +
+        'data-submenu-type="effort" aria-haspopup="menu" ' +
         (selected ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
         '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
         renderFamilyIconHtml(b.familyId) +
         '<span class="csg-model-row-label min-w-0 truncate text-sm text-left">' + escapeHtml(b.displayName) + "</span>" +
         '<span class="csg-model-row-effort shrink-0 opacity-70 text-sm">' + escapeHtml(snap.effort) + "</span>" +
         "</span>" +
-        '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-50">' +
+        '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' +
         (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
+        renderGlyphSvg("chevronRight", 14) +
         "</span></button>";
-    }
-    let effortBtns = "";
-    for (let i = 0; i < EFFORT_LEVELS.length; i++) {
-      const lv = EFFORT_LEVELS[i];
-      const active = snap.effort === lv;
-      effortBtns +=
-        '<button type="button" role="menuitemradio" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
-        'data-effort="' + escapeHtml(lv) + '" ' +
-        (active ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
-        '<span class="csg-model-row-label min-w-0 truncate">' + escapeHtml(lv) + "</span>" +
-        '<span class="csg-model-row-right">' + (active ? renderGlyphSvg("check", 14) : "") + "</span></button>";
     }
     return (
       '<div role="menu" data-agy-provider-flyout="orchestrator" data-side="right" data-align="start" data-open="" aria-orientation="vertical" ' +
       'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-family-flyout min-w-52 max-w-72">' +
       '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '"><span>Orchestrator Model</span></div>' +
       rows +
-      '<div class="csg-model-sep h-px bg-border my-1 -mx-1" role="separator" aria-orientation="horizontal"></div>' +
-      '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '"><span>Reasoning Effort</span></div>' +
-      effortBtns +
       "</div>"
     );
   }
@@ -1864,13 +2029,14 @@
       const domId = EFFORT_DOM_IDS[lv];
       const actionName = EFFORT_ACTIONS[lv] || ("modelpop.effort." + lv.toLowerCase());
       rows +=
-        '<button type="button" role="menuitemradio"' + (domId && !isLive ? ' id="' + domId + '"' : "") + ' class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
+        '<button type="button" role="menuitemradio"' + (domId && !isLive ? ' id="' + domId + '"' : "") +
+        ' class="' + AGY_OVERLAY_ITEM_CLASS + ' px-2 py-1 gap-1.5 text-sm ' + (active ? 'text-foreground' : 'text-secondary-foreground') + '" ' +
         'data-testid="model-selector-effort-option" data-effort="' + escapeHtml(lv) + '" ' +
         'data-action="' + escapeHtml(actionName) + '" ' +
         (active ? 'data-checked="" aria-checked="true" ' : 'data-unchecked="" aria-checked="false" ') +
         'data-selected="' + (active ? "true" : "false") + '">' +
-        '<span class="csg-model-row-label min-w-0 truncate">' + escapeHtml(lv) + "</span>" +
-        '<span class="csg-model-row-right" ' + (active ? 'data-checked="" ' : "") + 'aria-hidden="true">' + (active ? renderGlyphSvg("check", 14) : "") + "</span>" +
+        '<span class="csg-model-row-label min-w-0 truncate text-sm">' + escapeHtml(lv) + "</span>" +
+        '<span class="csg-model-row-right w-4 h-4 inline-flex items-center justify-center shrink-0 pl-1" ' + (active ? 'data-checked="" ' : "") + 'aria-hidden="true">' + (active ? renderGlyphSvg("check", 14) : "") + "</span>" +
         "</button>";
     }
     const headerTitle = "Reasoning Effort";
@@ -2157,18 +2323,31 @@
     }
   }
 
-  function openViewUsage() {
-    if (
-      typeof window !== "undefined" &&
-      window.CSGOverviewPanel &&
-      typeof window.CSGOverviewPanel.toggleUsageSection === "function"
-    ) {
-      window.CSGOverviewPanel.toggleUsageSection(true);
-      return true;
-    }
-    if (typeof window !== "undefined" && typeof CustomEvent === "function") {
-      window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage" } }));
-      return true;
+  function openViewUsage(opts) {
+    if (typeof window !== "undefined") {
+      const anchor = (opts && opts.anchorEl) || null;
+      if (typeof window.csgToggleUsagePopover === "function") {
+        window.csgToggleUsagePopover(anchor);
+        return true;
+      }
+      if (
+        window.CSGProfileDropdown &&
+        typeof window.CSGProfileDropdown.toggleUsage === "function"
+      ) {
+        window.CSGProfileDropdown.toggleUsage(anchor);
+        return true;
+      }
+      if (
+        window.CSGOverviewPanel &&
+        typeof window.CSGOverviewPanel.toggleUsageSection === "function"
+      ) {
+        window.CSGOverviewPanel.toggleUsageSection(true);
+        return true;
+      }
+      if (typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage" } }));
+        return true;
+      }
     }
     return false;
   }
@@ -2220,12 +2399,13 @@
     flyEl.style.maxHeight = isUsage ? "min(360px, calc(100vh - 120px))" : "calc(100vh - 96px)";
     flyEl.style.overflowY = "auto";
     const flyRect = flyEl.getBoundingClientRect();
-    const flyW = Math.min(vw - 24, Math.max(flyEl.offsetWidth || 0, flyRect.width || (isUsage ? 272 : 160)));
-    const flyH = Math.min(maxH, Math.max(flyEl.offsetHeight || 0, flyRect.height || 180));
-    let left = popRect.right + 2;
+    const flyW = Math.min(vw - 24, Math.max(flyEl.offsetWidth || 0, flyRect.width || (isUsage ? 272 : 176)));
+    const flyH = Math.min(maxH, Math.max(flyEl.offsetHeight || 0, flyRect.height || 124));
+    const gapPx = 4;
+    let left = popRect.right + gapPx;
     let side = "right";
     if (left + flyW > vw - 12) {
-      const leftCandidate = popRect.left - flyW - 2;
+      const leftCandidate = popRect.left - flyW - gapPx;
       if (leftCandidate >= 12) {
         left = leftCandidate;
         side = "left";
@@ -2233,6 +2413,7 @@
         left = Math.max(12, vw - flyW - 12);
       }
     }
+    left = Math.max(12, Math.min(left, Math.max(12, vw - flyW - 12)));
     let maxBottom = vh - 12;
     if (isUsage) {
       const composerBox = typeof document !== "undefined" ? document.getElementById("agent-input-box") : null;
@@ -2251,17 +2432,46 @@
       }
     }
     const desiredTop = isUsage ? (popRect.bottom - flyH) : (rowRect.top - 5);
-    const top = Math.max(12, Math.min(desiredTop, maxBottom - flyH));
+    const clampedTop = Math.max(12, Math.min(desiredTop, Math.max(12, maxBottom - flyH)));
+    const align = (!isUsage && clampedTop < desiredTop - 8) ? "end" : "start";
     flyEl.setAttribute("data-side", side);
+    flyEl.setAttribute("data-align", align);
     flyEl.style.position = "fixed";
     flyEl.style.left = Math.round(left) + "px";
-    flyEl.style.top = Math.round(top) + "px";
+    flyEl.style.top = Math.round(clampedTop) + "px";
+    flyEl.style.setProperty("--transform-origin", (side === "right" ? "left " : "right ") + (align === "end" ? "bottom" : "top"));
   }
 
   let sharedStore = null;
   let activeLiveSession = null;
   let lastProvidersFetchMs = 0;
   let providersFetchInFlight = null;
+  let puterModelsFetchInFlight = null;
+
+  function fetchPuterModels(opts) {
+    const store = (opts && opts.store) || getSharedStore();
+    const force = Boolean(opts && opts.force);
+    if (!force && puterModelsFetchInFlight) return puterModelsFetchInFlight;
+    const puter = typeof window !== "undefined" ? window.CSGPuterProvider : null;
+    if (!puter || typeof puter.listModels !== "function") {
+      return Promise.resolve(resolvePuterModels(store.getState()));
+    }
+    puterModelsFetchInFlight = Promise.resolve()
+      .then(function () { return puter.listModels(); })
+      .then(function (list) {
+        if (Array.isArray(list) && list.length > 0) {
+          store.syncPuterModels(list);
+        }
+        return resolvePuterModels(store.getState());
+      })
+      .catch(function () {
+        return resolvePuterModels(store.getState());
+      })
+      .finally(function () {
+        puterModelsFetchInFlight = null;
+      });
+    return puterModelsFetchInFlight;
+  }
 
   function fetchLiveProviders(opts) {
     const store = (opts && opts.store) || getSharedStore();
@@ -2344,7 +2554,24 @@
         variant: "",
         full: custom.displayName,
         familyId: custom.familyId,
-        id: custom.modelName
+        id: custom.modelName,
+        providerId: custom.providerId,
+        free: false
+      };
+    }
+    const puterList = resolvePuterModels(snap);
+    const puter = puterList.find(function (m) { return m.modelName === modelId || m.id === modelId; });
+    if (puter) {
+      return {
+        family: puter.displayName,
+        variant: "Puter Free",
+        full: puter.displayName,
+        familyId: puter.familyId,
+        id: puter.modelName,
+        rawModelId: puter.id,
+        providerId: "puter",
+        free: true,
+        badges: ["Puter", "Free"]
       };
     }
     return { family: modelId || "Orchestrator", variant: "", full: modelId || "Orchestrator", familyId: "antigravity", id: modelId };
@@ -2383,23 +2610,61 @@
     if (!activeLiveSession) return;
     const s = activeLiveSession;
     activeLiveSession = null;
+    if (s.subOpenTimer) clearTimeout(s.subOpenTimer);
+    if (s.subCloseTimer) clearTimeout(s.subCloseTimer);
+    if (s.openTimer) clearTimeout(s.openTimer);
     if (s.closeTimer) clearTimeout(s.closeTimer);
+    if (s.subFlyEl && s.subFlyEl.parentNode) s.subFlyEl.parentNode.removeChild(s.subFlyEl);
     if (s.flyEl && s.flyEl.parentNode) s.flyEl.parentNode.removeChild(s.flyEl);
     if (s.hostEl && s.hostEl.parentNode) s.hostEl.parentNode.removeChild(s.hostEl);
     if (s.onDocClick) document.removeEventListener("mousedown", s.onDocClick, true);
     if (s.onDocKey) document.removeEventListener("keydown", s.onDocKey, true);
     if (s.onResize) window.removeEventListener("resize", s.onResize);
     if (s.anchorEl) s.anchorEl.setAttribute("aria-expanded", "false");
+    if (typeof window !== "undefined" && window.CSGOverlayCoordinator && typeof window.CSGOverlayCoordinator.release === "function") {
+      window.CSGOverlayCoordinator.release("modelpop");
+    }
+  }
+
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("csg:close-all-popovers", function (ev) {
+      if (!ev || !ev.detail || ev.detail.except !== "modelpop") {
+        closeLivePicker();
+      }
+    });
   }
 
   function ensureLiveStylesheet() {
     if (typeof document === "undefined" || !document.head) return;
-    if (document.querySelector('link[data-csg-modelpop-css="1"]')) return;
+    if (document.querySelector('link[data-csg-modelpop-css="1"], link[href*="modelpop_append.css"]')) return;
     const link = document.createElement("link");
     link.rel = "stylesheet";
     link.href = "/ui/modelpop/modelpop_append.css";
     link.setAttribute("data-csg-modelpop-css", "1");
     document.head.appendChild(link);
+  }
+
+  function ensureTriggerChevron(triggerEl) {
+    if (!triggerEl || typeof document === "undefined" || !document.createElementNS) return;
+    const svgs = triggerEl.querySelectorAll ? Array.from(triggerEl.querySelectorAll("svg")) : [];
+    const hasChevron = svgs.some(function (s) {
+      return (s.dataset && s.dataset.csgModelChevron === "1") ||
+        (!(s.dataset && s.dataset.agyModelLogo) && (!s.classList || !s.classList.contains("agy-model-logo")));
+    });
+    if (hasChevron) return;
+    const NS = "http://www.w3.org/2000/svg";
+    const chev = document.createElementNS(NS, "svg");
+    chev.setAttribute("width", "14");
+    chev.setAttribute("height", "14");
+    chev.setAttribute("viewBox", "0 -960 960 960");
+    chev.setAttribute("fill", "currentColor");
+    chev.setAttribute("aria-hidden", "true");
+    chev.setAttribute("class", "shrink-0");
+    chev.setAttribute("data-csg-model-chevron", "1");
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", "M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z");
+    chev.appendChild(p);
+    triggerEl.appendChild(chev);
   }
 
   function initTriggerAria(triggerEl) {
@@ -2410,6 +2675,11 @@
     if (!triggerEl.hasAttribute("aria-expanded")) {
       triggerEl.setAttribute("aria-expanded", "false");
     }
+    if (triggerEl.style) {
+      triggerEl.style.padding = "0 4px 0 8px";
+      triggerEl.style.borderColor = "transparent";
+    }
+    ensureTriggerChevron(triggerEl);
   }
 
   function openLivePicker(anchorEl, opts) {
@@ -2430,14 +2700,64 @@
       hostEl: hostEl,
       flyEl: null,
       flyKey: null,
+      parentRowEl: null,
+      subFlyEl: null,
+      subFlyKey: null,
+      subParentRowEl: null,
+      openTimer: null,
       closeTimer: null,
+      subOpenTimer: null,
+      subCloseTimer: null,
       onDocClick: null,
       onDocKey: null,
       onResize: null
     };
     activeLiveSession = session;
+    if (typeof window !== "undefined" && window.CSGOverlayCoordinator && typeof window.CSGOverlayCoordinator.claim === "function") {
+      window.CSGOverlayCoordinator.claim("modelpop", function () { closeLivePicker(); });
+    }
+
+    function cancelSubFlyoutOpen() {
+      if (session.subOpenTimer) {
+        clearTimeout(session.subOpenTimer);
+        session.subOpenTimer = null;
+      }
+    }
+
+    function cancelSubFlyoutClose() {
+      if (session.subCloseTimer) {
+        clearTimeout(session.subCloseTimer);
+        session.subCloseTimer = null;
+      }
+    }
+
+    function closeSubFlyout() {
+      cancelSubFlyoutOpen();
+      cancelSubFlyoutClose();
+      if (session.subFlyEl && session.subFlyEl.parentNode) {
+        session.subFlyEl.parentNode.removeChild(session.subFlyEl);
+      }
+      session.subFlyEl = null;
+      session.subFlyKey = null;
+      session.subParentRowEl = null;
+    }
+
+    function scheduleSubFlyoutClose() {
+      cancelSubFlyoutOpen();
+      cancelSubFlyoutClose();
+      session.subCloseTimer = setTimeout(closeSubFlyout, HOVER_CLOSE_DELAY_MS);
+    }
+
+    function cancelFlyoutOpen() {
+      if (session.openTimer) {
+        clearTimeout(session.openTimer);
+        session.openTimer = null;
+      }
+    }
 
     function closeFlyout() {
+      cancelFlyoutOpen();
+      closeSubFlyout();
       if (session.closeTimer) {
         clearTimeout(session.closeTimer);
         session.closeTimer = null;
@@ -2447,11 +2767,13 @@
       }
       session.flyEl = null;
       session.flyKey = null;
+      session.parentRowEl = null;
     }
 
     function scheduleFlyoutClose() {
+      cancelFlyoutOpen();
       if (session.closeTimer) clearTimeout(session.closeTimer);
-      session.closeTimer = setTimeout(closeFlyout, 180);
+      session.closeTimer = setTimeout(closeFlyout, HOVER_CLOSE_DELAY_MS);
     }
 
     function cancelFlyoutClose() {
@@ -2459,6 +2781,86 @@
         clearTimeout(session.closeTimer);
         session.closeTimer = null;
       }
+    }
+
+    function openSubEffortFlyout(subRowEl, parentFlyEl) {
+      const baseId = subRowEl.getAttribute("data-orch-base") || subRowEl.getAttribute("data-model-id") || "";
+      const targetModelId = subRowEl.getAttribute("data-model-id") || baseId;
+      const subKey = "effort:" + baseId;
+      cancelFlyoutClose();
+      cancelSubFlyoutClose();
+      cancelSubFlyoutOpen();
+      if (session.subFlyKey === subKey && session.subFlyEl && session.subFlyEl.isConnected) return;
+      closeSubFlyout();
+
+      const snap = store.getState();
+      const wrap = document.createElement("div");
+      wrap.className = "csg-modelpop-layer csg-modelpop-live";
+      wrap.innerHTML = renderEffortSubmenuHtml(snap, { live: true, modelId: baseId });
+      const subFlyEl = wrap.firstElementChild;
+      if (!subFlyEl) return;
+      subFlyEl.classList.add("agy-effort-flyout", "csg-modelpop-live");
+      subFlyEl.setAttribute("data-level", "2");
+      document.body.appendChild(subFlyEl);
+      positionFlyout(subFlyEl, subRowEl, parentFlyEl);
+      session.subFlyEl = subFlyEl;
+      session.subFlyKey = subKey;
+      session.subParentRowEl = subRowEl;
+
+      subFlyEl.addEventListener("mouseenter", function () {
+        cancelFlyoutClose();
+        cancelSubFlyoutClose();
+      });
+      subFlyEl.addEventListener("mouseleave", function () {
+        scheduleSubFlyoutClose();
+        scheduleFlyoutClose();
+      });
+      subFlyEl.addEventListener("click", function (ev) {
+        const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+        if (!btn) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const eff = btn.getAttribute("data-effort");
+        if (eff) {
+          store.setEffort(eff);
+          if (targetModelId) store.selectModel(targetModelId);
+          applySelectionToTrigger(anchorEl, store.getState(), store.getState().selectedModelId);
+          closeLivePicker();
+        }
+      });
+    }
+
+    function scheduleSubEffortOpen(subRowEl, parentFlyEl) {
+      cancelFlyoutClose();
+      cancelSubFlyoutClose();
+      cancelSubFlyoutOpen();
+      const delay = session.subFlyEl ? HOVER_OPEN_DELAY_MS : 0;
+      if (delay <= 0) {
+        openSubEffortFlyout(subRowEl, parentFlyEl);
+        return;
+      }
+      session.subOpenTimer = setTimeout(function () {
+        session.subOpenTimer = null;
+        if (activeLiveSession === session && parentFlyEl && parentFlyEl.isConnected) {
+          openSubEffortFlyout(subRowEl, parentFlyEl);
+        }
+      }, delay);
+    }
+
+    function scheduleFlyoutOpen(rowEl, panelEl) {
+      cancelFlyoutClose();
+      cancelFlyoutOpen();
+      const delay = session.flyEl ? HOVER_OPEN_DELAY_MS : 0;
+      if (delay <= 0) {
+        openFlyoutForRow(rowEl, panelEl);
+        return;
+      }
+      session.openTimer = setTimeout(function () {
+        session.openTimer = null;
+        if (activeLiveSession === session && panelEl && panelEl.isConnected) {
+          openFlyoutForRow(rowEl, panelEl);
+        }
+      }, delay);
     }
 
     function openFlyoutForRow(rowEl, panelEl) {
@@ -2496,6 +2898,7 @@
       positionFlyout(flyEl, rowEl, panelEl);
       session.flyEl = flyEl;
       session.flyKey = flyKey;
+      session.parentRowEl = rowEl;
 
       if (stype === "usage") {
         fetchLiveUsage(false).then(function (data) {
@@ -2506,13 +2909,33 @@
         });
       }
 
-      flyEl.addEventListener("mouseenter", cancelFlyoutClose);
-      flyEl.addEventListener("mouseleave", scheduleFlyoutClose);
+      if (stype === "orchestrator") {
+        const subRows = flyEl.querySelectorAll('[data-submenu-type="effort"]');
+        for (let i = 0; i < subRows.length; i++) {
+          (function (subRowEl) {
+            subRowEl.addEventListener("mouseenter", function () { scheduleSubEffortOpen(subRowEl, flyEl); });
+            subRowEl.addEventListener("focus", function () { openSubEffortFlyout(subRowEl, flyEl); });
+          })(subRows[i]);
+        }
+      }
+
+      flyEl.addEventListener("mouseenter", function () {
+        cancelFlyoutClose();
+        cancelSubFlyoutClose();
+      });
+      flyEl.addEventListener("mouseleave", function () {
+        scheduleSubFlyoutClose();
+        scheduleFlyoutClose();
+      });
       flyEl.addEventListener("click", function (ev) {
         const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
         if (!btn) return;
         ev.preventDefault();
         ev.stopPropagation();
+        if (btn.getAttribute("data-submenu-type") === "effort") {
+          openSubEffortFlyout(btn, flyEl);
+          return;
+        }
         const eff = btn.getAttribute("data-effort");
         const mid = btn.getAttribute("data-model-id");
         if (eff) {
@@ -2532,6 +2955,15 @@
     }
 
     function renderHost() {
+      const ab = shouldUseCustomModelPop();
+      if (ab) {
+        const res = mountModelPopSurfaceAB(hostEl, { bindEvents: false });
+        if (res.mounted) {
+          hostEl.setAttribute("data-csg-render-mode", "custom");
+          return;
+        }
+      }
+      hostEl.setAttribute("data-csg-render-mode", "js");
       const snap = store.getState();
       hostEl.innerHTML = renderModelPickerHtml(snap, { live: true });
       const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
@@ -2540,7 +2972,7 @@
         const rows = panelEl.querySelectorAll("[data-submenu-type]");
         for (let i = 0; i < rows.length; i++) {
           (function (rowEl) {
-            rowEl.addEventListener("mouseenter", function () { openFlyoutForRow(rowEl, panelEl); });
+            rowEl.addEventListener("mouseenter", function () { scheduleFlyoutOpen(rowEl, panelEl); });
             rowEl.addEventListener("focus", function () { openFlyoutForRow(rowEl, panelEl); });
           })(rows[i]);
         }
@@ -2561,8 +2993,24 @@
         return;
       }
       if (action === "modelpop.usage.open") {
+        const usageAnchor = btn;
+        const hasGlobalPopover = typeof window !== "undefined" && (
+          typeof window.csgToggleUsagePopover === "function" ||
+          (window.CSGProfileDropdown && typeof window.CSGProfileDropdown.toggleUsage === "function") ||
+          (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.toggleUsageSection === "function")
+        );
+        if (hasGlobalPopover) {
+          const triggerRef = anchorEl || usageAnchor;
+          closeLivePicker();
+          openViewUsage({ anchorEl: triggerRef });
+          return;
+        }
         const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
         openFlyoutForRow(btn, panelEl);
+        if (!session.flyEl) {
+          closeLivePicker();
+          openViewUsage({ anchorEl: anchorEl || usageAnchor });
+        }
         return;
       }
       if (action === "modelpop.custom.add") {
@@ -2574,6 +3022,9 @@
         fetchLiveProviders({ store: store, force: true }).then(function () {
           if (activeLiveSession === session) renderHost();
         });
+        fetchPuterModels({ store: store, force: true }).then(function () {
+          if (activeLiveSession === session) renderHost();
+        });
         fetchLiveUsage(true);
         if (typeof window !== "undefined" && typeof CustomEvent === "function") {
           window.dispatchEvent(new CustomEvent("csg:modelpop:refresh-quota"));
@@ -2582,7 +3033,7 @@
       }
       const stype = btn.getAttribute("data-submenu-type");
       const mid = btn.getAttribute("data-model-id");
-      if (stype === "family" || stype === "provider") {
+      if (stype === "family" || stype === "provider" || stype === "effort" || stype === "orchestrator") {
         const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
         openFlyoutForRow(btn, panelEl);
         return;
@@ -2604,16 +3055,71 @@
     fetchLiveProviders({ store: store }).then(function () {
       if (activeLiveSession === session) renderHost();
     });
+    fetchPuterModels({ store: store }).then(function () {
+      if (activeLiveSession === session && session.flyKey === "provider:puter") {
+        const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
+        const puterRow = panelEl ? panelEl.querySelector('[data-family-group="puter"]') : null;
+        if (panelEl && puterRow) {
+          closeFlyout();
+          openFlyoutForRow(puterRow, panelEl);
+        }
+      }
+    });
 
     session.onDocClick = function (ev) {
       const t = ev.target;
       if (hostEl.contains(t)) return;
+      if (session.subFlyEl && session.subFlyEl.contains(t)) return;
       if (session.flyEl && session.flyEl.contains(t)) return;
       if (anchorEl && anchorEl.contains(t)) return;
       closeLivePicker();
     };
     session.onDocKey = function (ev) {
-      if (ev.key === "Escape") closeLivePicker();
+      if (ev.key === "Escape") {
+        if (session.subFlyEl) {
+          const retSubRow = session.subParentRowEl;
+          closeSubFlyout();
+          if (retSubRow && typeof retSubRow.focus === "function") retSubRow.focus();
+          return;
+        }
+        if (session.flyEl) {
+          const retRow = session.parentRowEl;
+          closeFlyout();
+          if (retRow && typeof retRow.focus === "function") retRow.focus();
+          return;
+        }
+        closeLivePicker();
+      } else if (ev.key === "ArrowLeft") {
+        if (session.subFlyEl) {
+          ev.preventDefault();
+          const retSubRow = session.subParentRowEl;
+          closeSubFlyout();
+          if (retSubRow && typeof retSubRow.focus === "function") retSubRow.focus();
+          return;
+        }
+        if (session.flyEl) {
+          ev.preventDefault();
+          const retRow = session.parentRowEl;
+          closeFlyout();
+          if (retRow && typeof retRow.focus === "function") retRow.focus();
+        }
+      } else if (ev.key === "ArrowRight") {
+        if (session.subFlyEl) {
+          const firstSubBtn = session.subFlyEl.querySelector("button");
+          if (firstSubBtn && typeof firstSubBtn.focus === "function") {
+            ev.preventDefault();
+            firstSubBtn.focus();
+          }
+          return;
+        }
+        if (session.flyEl) {
+          const firstBtn = session.flyEl.querySelector("button");
+          if (firstBtn && typeof firstBtn.focus === "function") {
+            ev.preventDefault();
+            firstBtn.focus();
+          }
+        }
+      }
     };
     session.onResize = function () {
       const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
@@ -2659,6 +3165,9 @@
     FAMILY_GROUP_META: FAMILY_GROUP_META,
     FAMILY_GROUP_ORDER: FAMILY_GROUP_ORDER,
     PROVIDERS: PROVIDERS,
+    PUTER_FALLBACK_MODELS: PUTER_FALLBACK_MODELS,
+    HOVER_OPEN_DELAY_MS: HOVER_OPEN_DELAY_MS,
+    HOVER_CLOSE_DELAY_MS: HOVER_CLOSE_DELAY_MS,
     BUILTIN_MODELS: BUILTIN_MODELS,
     BUNDLED_PERSONAS: BUNDLED_PERSONAS,
     THINKING_LEVEL_LABELS: THINKING_LEVEL_LABELS,
@@ -2674,6 +3183,12 @@
     createStore: createStore,
     getSharedStore: getSharedStore,
     fetchLiveProviders: fetchLiveProviders,
+    fetchPuterModels: fetchPuterModels,
+    resolvePuterModels: resolvePuterModels,
+    resolveModelDisplay: resolveModelDisplay,
+    MODELPOP_SURFACE_ID: MODELPOP_SURFACE_ID,
+    shouldUseCustomModelPop: shouldUseCustomModelPop,
+    mountModelPopSurfaceAB: mountModelPopSurfaceAB,
     fetchLiveUsage: fetchLiveUsage,
     readSharedUsageCache: readSharedUsageCache,
     writeSharedUsageCache: writeSharedUsageCache,

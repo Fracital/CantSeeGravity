@@ -734,3 +734,50 @@ html.agy-bg-active.agy-bg-glass #csg-frost-canvas {
 [role="alert"][hidden] {
   display: none;
 }
+
+/* Keep composer effort flyout above shell chrome and popovers (2147482600), below account menu (2147483000) */
+[data-agy-effort-flyout="1"],
+.agy-effort-flyout[data-agy-effort-flyout="1"] {
+  z-index: 2147482700 !important;
+}
+
+/* Keep permissions pill readable and mobile composer pills unclipped at <= 767px */
+@media (max-width: 767px) {
+  #csg-composer-footer,
+  #agent-input-box [data-testid="input-box-bottom-toolbar"],
+  [data-testid="input-box-bottom-toolbar"] {
+    flex-wrap: wrap;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  #csg-composer-footer-left {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #csg-composer-model-btn,
+  #agent-input-box [data-testid="model-selector-trigger"],
+  [data-testid="model-selector-trigger"] {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  #agent-input-box [data-testid="permissions-selector-trigger"],
+  [data-testid="permissions-selector-trigger"] {
+    height: auto;
+    min-height: 36px;
+    min-width: max-content;
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 0 10px;
+  }
+
+  [data-testid="permissions-selector-trigger"] > span {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    overflow: visible;
+  }
+}

@@ -103,27 +103,51 @@ static bool ct_str_eq(const char *a, const char *b) {
 	return diff == 0u;
 }
 
-static void gen_hex_token(char *out, size_t nbytes) {
+static bool gen_hex_token_checked(char *out, size_t nbytes) {
 	static const char hex[] = "0123456789abcdef";
 	uint8_t raw[32];
-	if (nbytes > sizeof(raw)) nbytes = sizeof(raw);
-	int fd = open("/dev/urandom", O_RDONLY);
-	if (fd >= 0) {
-		ssize_t r = read(fd, raw, nbytes);
-		(void)r;
-		close(fd);
-	} else {
-		uint64_t s = now_epoch_ms() ^ (uint64_t)getpid();
-		for (size_t i = 0u; i < nbytes; i++) {
-			s = s * 6364136223846793005ULL + 1442695040888963407ULL;
-			raw[i] = (uint8_t)(s >> 56);
-		}
+	if (!out || nbytes == 0u || nbytes > sizeof(raw)) {
+		if (out) out[0] = '\0';
+		return false;
 	}
+	int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+	if (fd < 0) {
+		out[0] = '\0';
+		return false;
+	}
+	size_t got = 0u;
+	while (got < nbytes) {
+		ssize_t r = read(fd, raw + got, nbytes - got);
+		if (r < 0) {
+			if (errno == EINTR) continue;
+			close(fd);
+			memset(raw, 0, sizeof(raw));
+			out[0] = '\0';
+			return false;
+		}
+		if (r == 0) {
+			close(fd);
+			memset(raw, 0, sizeof(raw));
+			out[0] = '\0';
+			return false;
+		}
+		got += (size_t)r;
+	}
+	close(fd);
 	for (size_t i = 0u; i < nbytes; i++) {
 		out[i * 2u] = hex[(raw[i] >> 4) & 0x0Fu];
 		out[i * 2u + 1u] = hex[raw[i] & 0x0Fu];
 	}
 	out[nbytes * 2u] = '\0';
+	memset(raw, 0, sizeof(raw));
+	return true;
+}
+
+static void gen_hex_token(char *out, size_t nbytes) {
+	if (!gen_hex_token_checked(out, nbytes)) {
+		fprintf(stderr, "csg_orch_daemon: fatal: /dev/urandom read failed\n");
+		abort();
+	}
 }
 
 static bool send_all(int fd, const uint8_t *buf, size_t len) {
@@ -192,12 +216,111 @@ static bool is_allowed_host(const char *host) {
 	       strcasecmp(name, "localhost") == 0;
 }
 
+static uint16_t g_listen_port = 0u;
+static char g_orch_api_token[160] = "";
+static bool g_orch_api_token_loaded = false;
+
+static void init_orch_api_token(void) {
+	if (g_orch_api_token_loaded) return;
+	g_orch_api_token_loaded = true;
+	const char *env_tok = getenv("CSG_ORCH_API_TOKEN");
+	if (!env_tok || env_tok[0] == '\0') env_tok = getenv("CSG_DAEMON_TOKEN");
+	if (env_tok && env_tok[0] != '\0') {
+		snprintf(g_orch_api_token, sizeof(g_orch_api_token), "%s", env_tok);
+	}
+}
+
+static bool has_valid_bearer_token(const char *req_buf) {
+	if (g_orch_api_token[0] == '\0') return false;
+	char auth_hdr[256] = "";
+	if (!extract_http_header(req_buf, "Authorization", auth_hdr, sizeof(auth_hdr))) {
+		return false;
+	}
+	if (strncasecmp(auth_hdr, "Bearer ", 7u) != 0) return false;
+	const char *tok = auth_hdr + 7u;
+	while (*tok == ' ' || *tok == '\t') tok++;
+	return ct_str_eq(tok, g_orch_api_token);
+}
+
+static int count_http_header(const char *req_buf, const char *hdr_end, const char *hdr_name) {
+	if (!req_buf || !hdr_name || hdr_name[0] == '\0') return 0;
+	size_t nlen = strlen(hdr_name);
+	const char *p = req_buf;
+	int count = 0;
+	while (*p && (!hdr_end || p < hdr_end)) {
+		if (!hdr_end && p[0] == '\r' && p[1] == '\n' && p[2] == '\r' && p[3] == '\n') break;
+		if ((p == req_buf || p[-1] == '\n') &&
+		    strncasecmp(p, hdr_name, nlen) == 0 && p[nlen] == ':') {
+			count++;
+		}
+		p++;
+	}
+	return count;
+}
+
+static bool parse_strict_content_length(
+	const char *req_buf,
+	const char *hdr_end,
+	size_t max_body,
+	size_t *out_len,
+	const char **out_err
+) {
+	*out_len = 0u;
+	if (out_err) *out_err = NULL;
+	int cl_count = count_http_header(req_buf, hdr_end, "Content-Length");
+	if (cl_count > 1) {
+		if (out_err) *out_err = "duplicate_content_length";
+		return false;
+	}
+	if (cl_count == 0) return true;
+	char cl_val[64] = "";
+	if (!extract_http_header(req_buf, "Content-Length", cl_val, sizeof(cl_val)) || cl_val[0] == '\0') {
+		if (out_err) *out_err = "invalid_content_length";
+		return false;
+	}
+	size_t val = 0u;
+	for (size_t i = 0u; cl_val[i] != '\0'; i++) {
+		unsigned char c = (unsigned char)cl_val[i];
+		if (!isdigit(c)) {
+			if (out_err) *out_err = "invalid_content_length";
+			return false;
+		}
+		size_t d = (size_t)(c - '0');
+		if (val > (max_body - d) / 10u) {
+			if (out_err) *out_err = "content_length_too_large";
+			return false;
+		}
+		val = val * 10u + d;
+	}
+	*out_len = val;
+	return true;
+}
+
+static bool has_query_token_param(const char *q) {
+	if (!q || q[0] == '\0') return false;
+	const char *p = (*q == '?') ? q + 1 : q;
+	while (*p) {
+		if (strncasecmp(p, "token=", 6u) == 0) return true;
+		const char *amp = strchr(p, '&');
+		if (!amp) break;
+		p = amp + 1;
+	}
+	return false;
+}
+
+static bool is_allowed_ui_port(const char *s) {
+	if (!is_digits_port(s)) return false;
+	unsigned long p = strtoul(s, NULL, 10);
+	if (p == 3000ul || p == 23103ul || p == 23104ul) return true;
+	if (g_listen_port > 0u && p == (unsigned long)g_listen_port) return true;
+	return false;
+}
+
 static bool is_allowed_origin(const char *origin) {
 	if (!origin || origin[0] == '\0') return false;
 	if (strcmp(origin, "https://cantseegravity.int.eli.gift") == 0) return true;
-	if (strcmp(origin, "http://127.0.0.1") == 0 || strcmp(origin, "http://localhost") == 0) return true;
-	if (strncmp(origin, "http://127.0.0.1:", 17) == 0 && is_digits_port(origin + 17)) return true;
-	if (strncmp(origin, "http://localhost:", 17) == 0 && is_digits_port(origin + 17)) return true;
+	if (strncmp(origin, "http://127.0.0.1:", 17) == 0 && is_allowed_ui_port(origin + 17)) return true;
+	if (strncmp(origin, "http://localhost:", 17) == 0 && is_allowed_ui_port(origin + 17)) return true;
 	return false;
 }
 
@@ -226,7 +349,7 @@ static void send_http(
 		"Content-Length: %zu\r\n"
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
-		"Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n"
+		"Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n"
 		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF\r\n"
 		"Vary: Origin, Cookie, Authorization\r\n"
 		"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
@@ -254,7 +377,7 @@ static void send_options_204(int fd) {
 		"HTTP/1.1 204 No Content\r\n"
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
-		"Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n"
+		"Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n"
 		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF\r\n"
 		"Vary: Origin\r\n"
 		"X-Content-Type-Options: nosniff\r\n"
@@ -4181,6 +4304,23 @@ static uint32_t count_cross_mentions(const char *text) {
 	return n;
 }
 
+static bool is_safe_model_id(const char *m) {
+	if (!m || m[0] == '\0') return false;
+	if (m[0] == '.' || m[0] == '-') return false;
+	size_t len = strlen(m);
+	if (len > 64u) return false;
+	for (size_t i = 0u; i < len; i++) {
+		unsigned char c = (unsigned char)m[i];
+		if (!(isalnum(c) || c == '.' || c == '_' || c == '-')) {
+			return false;
+		}
+		if (c == '.' && i > 0u && m[i - 1u] == '.') {
+			return false;
+		}
+	}
+	return true;
+}
+
 static int run_agy_agents_send(
 	const char *recipient,
 	const char *text,
@@ -4189,6 +4329,9 @@ static int run_agy_agents_send(
 	char *out_buf,
 	size_t out_cap
 ) {
+	if (!recipient || recipient[0] == '\0' || !text) return -1;
+	if (from_id && from_id[0] == '-') return -1;
+	if (title && title[0] == '-') return -1;
 	int pipefd[2];
 	if (pipe(pipefd) != 0) return -1;
 	pid_t pid = fork();
@@ -4202,7 +4345,7 @@ static int run_agy_agents_send(
 		dup2(pipefd[1], STDOUT_FILENO);
 		dup2(pipefd[1], STDERR_FILENO);
 		close(pipefd[1]);
-		const char *argv_list[12];
+		const char *argv_list[14];
 		int argc_n = 0;
 		argv_list[argc_n++] = "/home/dev/.local/bin/agy-agents";
 		argv_list[argc_n++] = "send";
@@ -4215,6 +4358,7 @@ static int run_agy_agents_send(
 			argv_list[argc_n++] = "--title";
 			argv_list[argc_n++] = title;
 		}
+		argv_list[argc_n++] = "--";
 		argv_list[argc_n++] = recipient;
 		argv_list[argc_n++] = text;
 		argv_list[argc_n] = NULL;
@@ -4261,8 +4405,13 @@ static int run_upstream_ai_completion(
 	char ekey[320];
 	json_escape_into(api_key, ekey, sizeof(ekey));
 	char url[320], hdr_auth[384], payload[1280], epayload[2048], cfg[3072];
+	if (model && model[0] != '\0' && !is_safe_model_id(model)) {
+		close(out_pipe[0]); close(out_pipe[1]);
+		close(in_pipe[0]); close(in_pipe[1]);
+		return -1;
+	}
 	if (strcmp(provider, "gemini") == 0) {
-		const char *gmod = (model && strncmp(model, "gemini", 6) == 0) ? model : "gemini-2.5-flash";
+		const char *gmod = (model && strncmp(model, "gemini", 6) == 0 && is_safe_model_id(model)) ? model : "gemini-2.5-flash";
 		snprintf(url, sizeof(url),
 		         "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent",
 		         gmod);
@@ -4270,7 +4419,7 @@ static int run_upstream_ai_completion(
 		snprintf(payload, sizeof(payload),
 		         "{\"contents\":[{\"parts\":[{\"text\":\"%s\"}]}]}", eprompt);
 	} else {
-		const char *omod = (model && strncmp(model, "gpt", 3) == 0) ? model : "gpt-4o-mini";
+		const char *omod = (model && strncmp(model, "gpt", 3) == 0 && is_safe_model_id(model)) ? model : "gpt-4o-mini";
 		snprintf(url, sizeof(url), "https://api.openai.com/v1/chat/completions");
 		snprintf(hdr_auth, sizeof(hdr_auth), "Authorization: Bearer %s", ekey);
 		snprintf(payload, sizeof(payload),
@@ -4367,7 +4516,7 @@ static void send_sse_headers(int fd) {
 		"Content-Type: text/event-stream; charset=utf-8\r\n"
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
-		"Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n"
+		"Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n"
 		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF\r\n"
 		"Vary: Origin, Cookie, Authorization\r\n"
 		"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
@@ -13125,27 +13274,66 @@ static void *daemon_worker_thread(void *arg) {
 		setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &sock_tv, sizeof(sock_tv));
 
 		char small_req[16384];
-		ssize_t n = recv(cfd, small_req, sizeof(small_req) - 1u, 0);
+		ssize_t n = 0;
+		const char *hdr_end = NULL;
+		uint64_t hdr_deadline = now_epoch_ms() + 5000ULL;
+		bool hdr_overflow = false;
+		for (;;) {
+			if ((size_t)n >= sizeof(small_req) - 1u) {
+				hdr_overflow = true;
+				break;
+			}
+			if (now_epoch_ms() >= hdr_deadline) {
+				break;
+			}
+			ssize_t r = recv(cfd, small_req + n, (sizeof(small_req) - 1u) - (size_t)n, 0);
+			if (r < 0) {
+				if (errno == EINTR) continue;
+				break;
+			}
+			if (r == 0) break;
+			n += r;
+			small_req[n] = '\0';
+			hdr_end = strstr(small_req, "\r\n\r\n");
+			if (hdr_end) break;
+		}
 		if (n <= 0) {
 			close(cfd);
 			continue;
 		}
-		small_req[n] = '\0';
-
-		const char *hdr_end = strstr(small_req, "\r\n\r\n");
+		if (memchr(small_req, '\0', (size_t)n) != NULL) {
+			send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"null_byte_rejected\"}");
+			close(cfd);
+			continue;
+		}
+		if (hdr_overflow && !hdr_end) {
+			send_json(cfd, 431, "Request Header Fields Too Large",
+			          "{\"ok\":false,\"error\":\"headers_too_large\"}");
+			close(cfd);
+			continue;
+		}
+		if (!hdr_end) {
+			send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"incomplete_headers\"}");
+			close(cfd);
+			continue;
+		}
+		size_t hdr_bytes = (size_t)((hdr_end + 4) - small_req);
+		if (count_http_header(small_req, hdr_end, "Transfer-Encoding") > 0) {
+			send_json(cfd, 400, "Bad Request",
+			          "{\"ok\":false,\"error\":\"transfer_encoding_rejected\"}");
+			close(cfd);
+			continue;
+		}
+		const size_t max_body_limit = (12u * 1024u * 1024u) - 1u - hdr_bytes;
 		size_t expected_body = 0u;
-		size_t hdr_bytes = 0u;
-		if (hdr_end) {
-			hdr_bytes = (size_t)((hdr_end + 4) - small_req);
-			const char *cl_p = small_req;
-			while (cl_p < hdr_end) {
-				if ((cl_p == small_req || cl_p[-1] == '\n') &&
-				    strncasecmp(cl_p, "Content-Length:", 15) == 0) {
-					expected_body = (size_t)strtoull(cl_p + 15, NULL, 10);
-					break;
-				}
-				cl_p++;
-			}
+		const char *cl_err = NULL;
+		if (!parse_strict_content_length(small_req, hdr_end, max_body_limit, &expected_body, &cl_err)) {
+			char cl_resp[128];
+			snprintf(cl_resp, sizeof(cl_resp), "{\"ok\":false,\"error\":\"%s\"}",
+			         cl_err ? cl_err : "invalid_content_length");
+			send_json(cfd, 400, "Bad Request", cl_resp);
+			close(cfd);
+			continue;
 		}
 
 		char method[16] = "";
@@ -13153,6 +13341,15 @@ static void *daemon_worker_thread(void *arg) {
 		if (sscanf(small_req, "%15s %511s", method, raw_path) != 2) {
 			set_cors_origin_from_req(small_req);
 			send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"bad_request\"}");
+			close(cfd);
+			continue;
+		}
+		if (count_http_header(small_req, hdr_end, "Host") != 1 ||
+		    count_http_header(small_req, hdr_end, "Origin") > 1 ||
+		    count_http_header(small_req, hdr_end, "Authorization") > 1 ||
+		    count_http_header(small_req, hdr_end, "Sec-Fetch-Site") > 1) {
+			send_json(cfd, 400, "Bad Request",
+			          "{\"ok\":false,\"error\":\"duplicate_or_missing_header\"}");
 			close(cfd);
 			continue;
 		}
@@ -13167,11 +13364,11 @@ static void *daemon_worker_thread(void *arg) {
 			continue;
 		}
 
-		/* Security gate 2: reject ?token= query parameters */
+		/* Security gate 2: reject ?token= query parameters (case-insensitive) */
 		char query_str[512] = "";
 		char *q = strchr(raw_path, '?');
 		if (q) {
-			if (strstr(q, "token=") != NULL) {
+			if (has_query_token_param(q)) {
 				send_json(cfd, 401, "Unauthorized",
 				          "{\"ok\":false,\"error\":\"query_token_rejected\"}");
 				close(cfd);
@@ -13187,14 +13384,18 @@ static void *daemon_worker_thread(void *arg) {
 			continue;
 		}
 
-		/* Security gate 3: strict Origin & Sec-Fetch-Site enforcement (anti-CSRF) */
+		/* Security gate 3: strict Origin, CSRF & bearer auth enforcement */
 		char req_origin[160] = "";
 		char req_sfs[64] = "";
+		char req_csrf[32] = "";
 		bool has_origin = extract_http_header(small_req, "Origin", req_origin, sizeof(req_origin));
 		bool has_sfs = extract_http_header(small_req, "Sec-Fetch-Site", req_sfs, sizeof(req_sfs));
+		bool has_csrf = extract_http_header(small_req, "X-CSG-CSRF", req_csrf, sizeof(req_csrf));
 		bool is_mutating = (strcmp(method, "POST") == 0 ||
 		                    strcmp(method, "PUT") == 0 ||
+		                    strcmp(method, "PATCH") == 0 ||
 		                    strcmp(method, "DELETE") == 0);
+		bool has_bearer = has_valid_bearer_token(small_req);
 		if (is_mutating) {
 			if (has_origin && !is_allowed_origin(req_origin)) {
 				send_json(cfd, 403, "Forbidden",
@@ -13208,6 +13409,19 @@ static void *daemon_worker_thread(void *arg) {
 				close(cfd);
 				continue;
 			}
+			if (g_orch_api_token[0] != '\0') {
+				if (!has_bearer) {
+					send_json(cfd, 401, "Unauthorized",
+					          "{\"ok\":false,\"error\":\"bearer_auth_required\"}");
+					close(cfd);
+					continue;
+				}
+			} else if (!has_origin && !(has_csrf && strcmp(req_csrf, "1") == 0)) {
+				send_json(cfd, 403, "Forbidden",
+				          "{\"ok\":false,\"error\":\"csrf_proof_required\"}");
+				close(cfd);
+				continue;
+			}
 		} else if (strcmp(method, "GET") == 0 && has_sfs && strcasecmp(req_sfs, "cross-site") == 0) {
 			if (!has_origin || !is_allowed_origin(req_origin)) {
 				send_json(cfd, 403, "Forbidden",
@@ -13215,6 +13429,12 @@ static void *daemon_worker_thread(void *arg) {
 				close(cfd);
 				continue;
 			}
+		}
+		if (g_orch_api_token[0] != '\0' && is_ag_proxy_path(raw_path) && !has_bearer) {
+			send_json(cfd, 401, "Unauthorized",
+			          "{\"ok\":false,\"error\":\"bearer_auth_required\"}");
+			close(cfd);
+			continue;
 		}
 
 		/* Wave 214: real Antigravity 2.43.1 mint/mods/HTTP+WS proxy (lock-free) */
@@ -13522,11 +13742,13 @@ static const char *w65_default_model_for_provider(csg_provider_id_t id) {
 	}
 }
 
-static void w65_ensure_config_path(const char *env_var, const char *filename, char *out, size_t cap) {
+static bool w65_ensure_config_path(const char *env_var, const char *filename, char *out, size_t cap) {
+	if (!out || cap == 0u) return false;
+	out[0] = '\0';
 	const char *env_p = getenv(env_var);
 	if (env_p && env_p[0] != '\0') {
-		snprintf(out, cap, "%s", env_p);
-		return;
+		int n = snprintf(out, cap, "%s", env_p);
+		return n > 0 && (size_t)n < cap;
 	}
 	const char *xdg = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
@@ -13539,17 +13761,56 @@ static void w65_ensure_config_path(const char *env_var, const char *filename, ch
 		(void)mkdir(cfg_root, 0700);
 		snprintf(dir, sizeof(dir), "%.240s/.config/cantseegravity", home);
 	} else {
-		snprintf(dir, sizeof(dir), "/tmp/cantseegravity-config");
+		/* Fail closed instead of falling back to a world-writable /tmp directory. */
+		return false;
 	}
 	(void)mkdir(dir, 0700);
-	snprintf(out, cap, "%s/%s", dir, filename);
+	struct stat dst;
+	if (lstat(dir, &dst) != 0 || !S_ISDIR(dst.st_mode) || dst.st_uid != getuid()) {
+		return false;
+	}
+	int n = snprintf(out, cap, "%s/%s", dir, filename);
+	return n > 0 && (size_t)n < cap;
+}
+
+static int w65_open_atomic_tmp(const char *dest_path, char *tpath, size_t tcap) {
+	if (!dest_path || !dest_path[0] || !tpath || tcap == 0u) return -1;
+	for (int attempt = 0; attempt < 8; attempt++) {
+		char rnd[25];
+		if (!gen_hex_token_checked(rnd, 12u)) return -1;
+		int n = snprintf(tpath, tcap, "%s.tmp.%s", dest_path, rnd);
+		if (n <= 0 || (size_t)n >= tcap) return -1;
+		int fd = open(tpath, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+		if (fd >= 0) {
+			if (fchmod(fd, 0600) != 0) {
+				close(fd);
+				unlink(tpath);
+				return -1;
+			}
+			return fd;
+		}
+		if (errno != EEXIST) return -1;
+	}
+	return -1;
 }
 
 static void w65_load_cred_vault(void) {
 	char vpath[384];
-	w65_ensure_config_path("CSG_CREDENTIALS_PATH", ".credentials.vault", vpath, sizeof(vpath));
-	FILE *f = fopen(vpath, "rb");
-	if (!f) return;
+	if (!w65_ensure_config_path("CSG_CREDENTIALS_PATH", ".credentials.vault", vpath, sizeof(vpath))) {
+		return;
+	}
+	int fd = open(vpath, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+	if (fd < 0) return;
+	struct stat st;
+	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_uid != getuid()) {
+		close(fd);
+		return;
+	}
+	FILE *f = fdopen(fd, "rb");
+	if (!f) {
+		close(fd);
+		return;
+	}
 	char line[1024];
 	int64_t now_s = (int64_t)(now_epoch_ms() / 1000ULL);
 	while (fgets(line, sizeof(line), f) != NULL) {
@@ -13575,10 +13836,11 @@ static void w65_load_cred_vault(void) {
 }
 
 static bool w65_save_cred_vault(void) {
-	char vpath[384], tpath[416];
-	w65_ensure_config_path("CSG_CREDENTIALS_PATH", ".credentials.vault", vpath, sizeof(vpath));
-	snprintf(tpath, sizeof(tpath), "%s.tmp", vpath);
-	int fd = open(tpath, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	char vpath[384], tpath[448];
+	if (!w65_ensure_config_path("CSG_CREDENTIALS_PATH", ".credentials.vault", vpath, sizeof(vpath))) {
+		return false;
+	}
+	int fd = w65_open_atomic_tmp(vpath, tpath, sizeof(tpath));
 	if (fd < 0) return false;
 	int64_t now_s = (int64_t)(now_epoch_ms() / 1000ULL);
 	char tok[CSG_CRED_TOKEN_LEN];
@@ -13591,14 +13853,23 @@ static bool w65_save_cred_vault(void) {
 		if (csg_cred_get_active_token(&g_w65_cred_store, sp->id, "default", "csg-local-daemon", now_s, tok, sizeof(tok)) == CSG_CRED_OK && tok[0] != '\0') {
 			int n = snprintf(row, sizeof(row), "%s\t%s\n", sp->slug, tok);
 			if (n > 0 && (size_t)n < sizeof(row)) {
-				if (write(fd, row, (size_t)n) != (ssize_t)n) ok = false;
+				size_t off = 0u;
+				while (off < (size_t)n) {
+					ssize_t w = write(fd, row + off, (size_t)n - off);
+					if (w < 0) {
+						if (errno == EINTR) continue;
+						ok = false;
+						break;
+					}
+					off += (size_t)w;
+				}
 			}
 		}
 	}
 	csg_secure_zero(tok, sizeof(tok));
 	csg_secure_zero(row, sizeof(row));
-	(void)fsync(fd);
-	close(fd);
+	if (fsync(fd) != 0) ok = false;
+	if (close(fd) != 0) ok = false;
 	if (!ok) {
 		unlink(tpath);
 		return false;
@@ -13614,9 +13885,23 @@ static void w65_ensure_cred_store(void) {
 	if (g_w65_cred_store_ready) return;
 	csg_cred_store_init(&g_w65_cred_store);
 	uint8_t pub[32];
-	for (size_t i = 0u; i < sizeof(pub); i++) {
-		pub[i] = (uint8_t)(0xA5u ^ (uint8_t)i);
+	int ufd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+	if (ufd < 0) {
+		fprintf(stderr, "csg_orch_daemon: fatal: /dev/urandom open failed\n");
+		abort();
 	}
+	size_t got = 0u;
+	while (got < sizeof(pub)) {
+		ssize_t r = read(ufd, pub + got, sizeof(pub) - got);
+		if (r < 0 && errno == EINTR) continue;
+		if (r <= 0) {
+			close(ufd);
+			fprintf(stderr, "csg_orch_daemon: fatal: /dev/urandom read failed\n");
+			abort();
+		}
+		got += (size_t)r;
+	}
+	close(ufd);
 	(void)csg_cred_trust_device(&g_w65_cred_store, "csg-local-daemon", "local-daemon", pub, (int64_t)(now_epoch_ms() / 1000ULL));
 	g_w65_cred_store_ready = true;
 	w65_load_cred_vault();
@@ -13663,19 +13948,100 @@ static void w65_init_provider_defaults(void) {
 
 static bool w65_is_safe_base_url(const char *u) {
 	if (!u || u[0] == '\0') return true;
-	if (strncmp(u, "https://", 8u) != 0 && strncmp(u, "http://", 7u) != 0) return false;
+	if (strlen(u) >= 240u) return false;
+	bool is_https = (strncmp(u, "https://", 8u) == 0);
+	bool is_http = (strncmp(u, "http://", 7u) == 0);
+	if (!is_https && !is_http) return false;
 	for (size_t i = 0u; u[i]; i++) {
 		unsigned char c = (unsigned char)u[i];
-		if (c <= 0x20u || c == 0x7fu || c == '"' || c == '\\' || c == '<' || c == '>') {
+		if (c <= 0x20u || c == 0x7fu || c == '"' || c == '\'' ||
+		    c == '\\' || c == '<' || c == '>' || c == '@') {
 			return false;
 		}
 	}
-	return strlen(u) < 240u;
+	const char *auth_start = u + (is_https ? 8u : 7u);
+	const char *auth_end = auth_start;
+	while (*auth_end && *auth_end != '/' && *auth_end != '?' && *auth_end != '#') {
+		auth_end++;
+	}
+	if (auth_end == auth_start) return false;
+	char host[160];
+	size_t alen = (size_t)(auth_end - auth_start);
+	if (alen >= sizeof(host)) return false;
+	if (auth_start[0] == '[') {
+		const char *rb = memchr(auth_start, ']', alen);
+		if (!rb) return false;
+		size_t hlen = (size_t)(rb - (auth_start + 1));
+		if (hlen == 0u || hlen >= sizeof(host)) return false;
+		memcpy(host, auth_start + 1, hlen);
+		host[hlen] = '\0';
+		if (rb + 1 < auth_end) {
+			char pbuf[16];
+			size_t plen = (size_t)(auth_end - (rb + 2));
+			if (rb[1] != ':' || plen == 0u || plen >= sizeof(pbuf)) return false;
+			memcpy(pbuf, rb + 2, plen);
+			pbuf[plen] = '\0';
+			if (!is_digits_port(pbuf)) return false;
+		}
+	} else {
+		const char *colon = memchr(auth_start, ':', alen);
+		size_t hlen = colon ? (size_t)(colon - auth_start) : alen;
+		if (hlen == 0u || hlen >= sizeof(host)) return false;
+		memcpy(host, auth_start, hlen);
+		host[hlen] = '\0';
+		if (colon) {
+			char pbuf[16];
+			size_t plen = (size_t)(auth_end - (colon + 1));
+			if (plen == 0u || plen >= sizeof(pbuf)) return false;
+			memcpy(pbuf, colon + 1, plen);
+			pbuf[plen] = '\0';
+			if (!is_digits_port(pbuf)) return false;
+		}
+	}
+	bool is_loopback = (strcmp(host, "127.0.0.1") == 0 ||
+	                    strcasecmp(host, "localhost") == 0 ||
+	                    strcmp(host, "::1") == 0);
+	/* Cleartext http:// is restricted to explicit loopback endpoints. */
+	if (is_http && !is_loopback) return false;
+	/* Block cloud metadata endpoints and link-local addresses. */
+	if (strcasecmp(host, "metadata.google.internal") == 0 ||
+	    strcasecmp(host, "metadata.goog") == 0 ||
+	    strcmp(host, "169.254.169.254") == 0 ||
+	    strncmp(host, "169.254.", 8u) == 0 ||
+	    strncasecmp(host, "fe80:", 5u) == 0 ||
+	    strcasecmp(host, "fd00:ec2::254") == 0) {
+		return false;
+	}
+	struct in_addr v4;
+	if (inet_pton(AF_INET, host, &v4) == 1) {
+		uint32_t ip = ntohl(v4.s_addr);
+		if ((ip & 0xFFFF0000u) == 0xA9FE0000u) return false; /* 169.254.0.0/16 */
+		if ((ip & 0xFF000000u) == 0x00000000u) return false; /* 0.0.0.0/8 */
+	}
+	struct in6_addr v6;
+	if (inet_pton(AF_INET6, host, &v6) == 1) {
+		const uint8_t *b = v6.s6_addr;
+		if (b[0] == 0xFEu && (b[1] & 0xC0u) == 0x80u) return false; /* fe80::/10 */
+		if (b[0] == 0xFDu && b[1] == 0x00u && b[2] == 0x0Eu && b[3] == 0xC2u &&
+		    b[14] == 0x02u && b[15] == 0x54u) return false; /* fd00:ec2::254 */
+		/* Reject IPv4-mapped metadata/link-local addresses (::ffff:169.254.x.x). */
+		bool is_v4mapped = true;
+		for (size_t i = 0u; i < 10u; i++) {
+			if (b[i] != 0u) { is_v4mapped = false; break; }
+		}
+		if (is_v4mapped && b[10] == 0xFFu && b[11] == 0xFFu) {
+			if (b[12] == 169u && b[13] == 254u) return false;
+			if (b[12] == 0u) return false;
+		}
+	}
+	return true;
 }
 
 static void w65_load_providers(void) {
 	char path[384];
-	w65_ensure_config_path("CSG_PROVIDERS_PATH", "providers.json", path, sizeof(path));
+	if (!w65_ensure_config_path("CSG_PROVIDERS_PATH", "providers.json", path, sizeof(path))) {
+		return;
+	}
 	if (strcmp(g_w65_providers_loaded_path, path) == 0) return;
 	snprintf(g_w65_providers_loaded_path, sizeof(g_w65_providers_loaded_path), "%s", path);
 	w65_ensure_cred_store();
@@ -13747,10 +14113,11 @@ static void w65_load_providers(void) {
 }
 
 static bool w65_save_providers(void) {
-	char path[384], tpath[416];
-	w65_ensure_config_path("CSG_PROVIDERS_PATH", "providers.json", path, sizeof(path));
-	snprintf(tpath, sizeof(tpath), "%s.tmp", path);
-	int fd = open(tpath, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	char path[384], tpath[448];
+	if (!w65_ensure_config_path("CSG_PROVIDERS_PATH", "providers.json", path, sizeof(path))) {
+		return false;
+	}
+	int fd = w65_open_atomic_tmp(path, tpath, sizeof(tpath));
 	if (fd < 0) return false;
 	static char out[32768];
 	size_t pos = 0u;
@@ -13977,7 +14344,9 @@ static void w65_parse_override_map_obj(const char *obj_json, csg_w65_prompt_over
 
 static void w65_load_prompts(void) {
 	char path[384];
-	w65_ensure_config_path("CSG_PROMPTS_PATH", "prompts.json", path, sizeof(path));
+	if (!w65_ensure_config_path("CSG_PROMPTS_PATH", "prompts.json", path, sizeof(path))) {
+		return;
+	}
 	if (strcmp(g_w65_prompts_loaded_path, path) == 0) return;
 	snprintf(g_w65_prompts_loaded_path, sizeof(g_w65_prompts_loaded_path), "%s", path);
 	w65_reset_prompts_in_memory();
@@ -14078,10 +14447,11 @@ static void w65_append_lit(char *out, size_t *pos, size_t cap, const char *lit) 
 }
 
 static bool w65_save_prompts(void) {
-	char path[384], tpath[416];
-	w65_ensure_config_path("CSG_PROMPTS_PATH", "prompts.json", path, sizeof(path));
-	snprintf(tpath, sizeof(tpath), "%s.tmp", path);
-	int fd = open(tpath, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	char path[384], tpath[448];
+	if (!w65_ensure_config_path("CSG_PROMPTS_PATH", "prompts.json", path, sizeof(path))) {
+		return false;
+	}
+	int fd = w65_open_atomic_tmp(path, tpath, sizeof(tpath));
 	if (fd < 0) return false;
 	static char out[65536];
 	static char ecust[8192], eapp[4096], econtent[4096];
@@ -14974,9 +15344,33 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						char pc_conf_buf[CSG_FJ_PATH_MAX] = "";
 						const char *pc_conf = NULL;
 						if (cfg.proxychains_enabled && cfg.proxy_count > 0u) {
-							snprintf(pc_conf_buf, sizeof(pc_conf_buf),
-							         "/tmp/csg-proxychains-%s.conf", cfg.name);
-							pc_conf = pc_conf_buf;
+							char pc_dir[320] = "";
+							const char *xdg_rt = getenv("XDG_RUNTIME_DIR");
+							const char *home_d = getenv("HOME");
+							if (xdg_rt && xdg_rt[0] != '\0') {
+								snprintf(pc_dir, sizeof(pc_dir), "%.240s/csg-proxychains", xdg_rt);
+							} else if (home_d && home_d[0] != '\0') {
+								char croot[300];
+								snprintf(croot, sizeof(croot), "%.240s/.config", home_d);
+								(void)mkdir(croot, 0700);
+								snprintf(croot, sizeof(croot), "%.240s/.config/cantseegravity", home_d);
+								(void)mkdir(croot, 0700);
+								snprintf(pc_dir, sizeof(pc_dir), "%.240s/.config/cantseegravity/proxychains", home_d);
+							}
+							if (pc_dir[0] != '\0') {
+								(void)mkdir(pc_dir, 0700);
+								struct stat pc_st;
+								if (lstat(pc_dir, &pc_st) == 0 && S_ISDIR(pc_st.st_mode) && pc_st.st_uid == getuid()) {
+									char pc_rnd[17];
+									if (gen_hex_token_checked(pc_rnd, 8u)) {
+										int pn = snprintf(pc_conf_buf, sizeof(pc_conf_buf),
+										                  "%s/%s-%s.conf", pc_dir, cfg.name, pc_rnd);
+										if (pn > 0 && (size_t)pn < sizeof(pc_conf_buf)) {
+											pc_conf = pc_conf_buf;
+										}
+									}
+								}
+							}
 						}
 						csg_fj_err_t berr = CSG_FJ_OK;
 						if (strcmp(action, "run") == 0) {
@@ -15755,11 +16149,13 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				s->input_events++;
 				s->frame_seq++;
 				s->expires_ms = now_ms + CSG_BV_SESSION_TTL_MS;
+				char ekind[80];
+				json_escape_into(kind, ekind, sizeof(ekind));
 				snprintf(out_buf, sizeof(out_buf),
 				         "{\"ok\":true,\"session_id\":\"%s\",\"input_type\":\"%s\","
 				         "\"x\":%d,\"y\":%d,\"lease_holder\":\"%s\","
 				         "\"input_events\":%u,\"frame_seq\":%u}",
-				         s->session_id, kind, s->cursor_x, s->cursor_y,
+				         s->session_id, ekind, s->cursor_x, s->cursor_y,
 				         s->lease_holder, s->input_events, s->frame_seq);
 				send_json(cfd, 200, "OK", out_buf);
 			}
@@ -17680,6 +18076,16 @@ int main(int argc, char **argv) {
 		close(lfd);
 		return 1;
 	}
+	{
+		struct sockaddr_in bound_addr;
+		socklen_t blen = (socklen_t)sizeof(bound_addr);
+		if (getsockname(lfd, (struct sockaddr *)&bound_addr, &blen) == 0) {
+			g_listen_port = ntohs(bound_addr.sin_port);
+		} else {
+			g_listen_port = port;
+		}
+	}
+	init_orch_api_token();
 
 	fprintf(stderr,
 	        "csg_orch_daemon listening on %s:%u mcp=%s/%s tools=%u connectrpc=307 workers=%d\n",

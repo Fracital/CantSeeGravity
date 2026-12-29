@@ -65,12 +65,14 @@ static const csg_pwa_manifest_spec_t CSG_PWA_MANIFEST = {
 };
 
 /*
- * Static immutable precache list synced 1:1 with web/ui/pwa/sw.js (csg-pwa-v7).
+ * Static immutable precache list synced 1:1 with web/ui/pwa/sw.js (csg-pwa-v8).
  * HTML navigations ("/", "/index.html", "/c/...") and mutable unhashed scripts/CSS
  * are strictly excluded per zero-leak SSR policy.
  */
 static const char *const CSG_PWA_PRECACHE[] = {
 	"/cantseegravity.wasm",
+	"/csg_hot.wasm",
+	"/brand/svg/darkmatter-logo.svg",
 	"/manifest.webmanifest",
 	"/favicon.ico",
 	"/apple-touch-icon.png",
@@ -139,7 +141,7 @@ const csg_pwa_manifest_spec_t *csg_pwa_manifest_spec(void) {
 }
 
 const char *csg_pwa_cache_name(void) {
-	return "csg-pwa-v7";
+	return "csg-pwa-v8";
 }
 
 const char *const *csg_pwa_precache_urls(size_t *out_count) {

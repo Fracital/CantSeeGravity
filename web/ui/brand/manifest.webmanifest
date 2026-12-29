@@ -6,44 +6,48 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
   "background_color": "#05000a",
   "theme_color": "#05000a",
   "icons": [
     {
-      "src": "/brand/icons/antigravity-32x32.png",
+      "src": "/brand/icons/darkmatter-32x32.png",
       "sizes": "32x32",
       "type": "image/png"
     },
     {
-      "src": "/brand/icons/antigravity-48x48.png",
+      "src": "/brand/icons/darkmatter-48x48.png",
       "sizes": "48x48",
       "type": "image/png"
     },
     {
-      "src": "/brand/icons/antigravity-128x128.png",
+      "src": "/brand/icons/darkmatter-128x128.png",
       "sizes": "128x128",
       "type": "image/png"
     },
     {
-      "src": "/brand/icons/antigravity-192x192.png",
+      "src": "/brand/icons/darkmatter-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/brand/icons/antigravity-256x256.png",
+      "src": "/brand/icons/darkmatter-256x256.png",
       "sizes": "256x256",
       "type": "image/png"
     },
     {
-      "src": "/brand/icons/antigravity-512x512.png",
+      "src": "/brand/icons/darkmatter-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/brand/icons/antigravity-maskable-512x512.png",
+      "src": "/brand/icons/darkmatter-maskable-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

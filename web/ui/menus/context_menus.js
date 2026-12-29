@@ -364,7 +364,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     items: Object.freeze([
       { id: "tray_running_agents", kind: "action", label: "No agents running", disabled: true, eventId: 1420 },
       { id: "tray_sep_1", kind: "separator" },
-      { id: "tray_toggle", kind: "action", label: "Toggle Antigravity", action: "ipc:tray.toggle", eventId: 1421 },
+      { id: "tray_toggle", kind: "action", label: "Toggle Darkmatter", action: "ipc:tray.toggle", eventId: 1421 },
       { id: "tray_wsl", kind: "action", label: "Connect to WSL", hasSubmenu: true, submenuId: "wsl_distros_submenu", action: "ipc:wsl.list_distros", eventId: 1422 },
       { id: "tray_quit", kind: "action", label: "Quit", shortcut: "Ctrl+Q", action: "ipc:app.quit", eventId: 1423 }
     ])
@@ -666,6 +666,197 @@ export const WSL_DISTROS_SUBMENU = Object.freeze({
   ])
 });
 
+export const PAGE_CONTEXT_MENU = Object.freeze({
+  id: "page_context_menu",
+  title: "Page Actions",
+  targetAttr: "page",
+  role: "menu",
+  testid: POPUP_TESTID,
+  cls: CLS_CTX_PANEL,
+  panelRect: Object.freeze({ x: 0, y: 0, w: 184, h: 98 }),
+  zIndex: MENU_Z_INDEX,
+  items: Object.freeze([
+    { id: "page_copy", kind: "action", label: "Copy", shortcut: "Ctrl+C", iconId: "copy", action: "page:copy", eventId: 1610 },
+    { id: "page_select_all", kind: "action", label: "Select All", shortcut: "Ctrl+A", action: "page:select_all", eventId: 1611 },
+    { id: "page_sep_1", kind: "separator" },
+    { id: "page_reload", kind: "action", label: "Reload", shortcut: "Ctrl+R", iconId: "refresh", action: "page:reload", eventId: 1612 }
+  ])
+});
+
+export const EDITABLE_CONTEXT_MENU = Object.freeze({
+  id: "editable_context_menu",
+  title: "Edit Actions",
+  targetAttr: "editable",
+  role: "menu",
+  testid: POPUP_TESTID,
+  cls: CLS_CTX_PANEL,
+  panelRect: Object.freeze({ x: 0, y: 0, w: 184, h: 126 }),
+  zIndex: MENU_Z_INDEX,
+  items: Object.freeze([
+    { id: "edit_cut", kind: "action", label: "Cut", shortcut: "Ctrl+X", action: "page:cut", eventId: 1613 },
+    { id: "edit_copy", kind: "action", label: "Copy", shortcut: "Ctrl+C", iconId: "copy", action: "page:copy", eventId: 1614 },
+    { id: "edit_paste", kind: "action", label: "Paste", shortcut: "Ctrl+V", action: "page:paste", eventId: 1615 },
+    { id: "edit_sep_1", kind: "separator" },
+    { id: "edit_select_all", kind: "action", label: "Select All", shortcut: "Ctrl+A", action: "page:select_all", eventId: 1616 }
+  ])
+});
+
+function clampNum(v, lo, hi) {
+  if (hi < lo) return lo;
+  return Math.max(lo, Math.min(hi, v));
+}
+
+export function pointInTriangle(px, py, ax, ay, bx, by, cx, cy) {
+  const d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+  const d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+  const d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+  const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+  const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+  return !(hasNeg && hasPos);
+}
+
+export function computeRootMenuPlacement(
+  triggerRect,
+  panelW,
+  panelH,
+  viewportW,
+  viewportH,
+  preferredSide = "bottom",
+  preferredAlign = "start",
+  gap = 4,
+  margin = 8
+) {
+  const vw = viewportW > 0 ? viewportW : 1440;
+  const vh = viewportH > 0 ? viewportH : 900;
+  const maxW = Math.max(120, vw - margin * 2);
+  const maxH = Math.max(80, vh - margin * 2);
+  const effW = Math.max(0, Math.min(panelW, maxW));
+  const effH = Math.max(0, Math.min(panelH, maxH));
+  const tr = triggerRect || { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 };
+  const trLeft = typeof tr.left === "number" ? tr.left : (tr.x || 0);
+  const trTop = typeof tr.top === "number" ? tr.top : (tr.y || 0);
+  const trW = typeof tr.width === "number" ? tr.width : (tr.w || 0);
+  const trH = typeof tr.height === "number" ? tr.height : (tr.h || 0);
+  const trRight = typeof tr.right === "number" ? tr.right : trLeft + trW;
+  const trBottom = typeof tr.bottom === "number" ? tr.bottom : trTop + trH;
+
+  let side = preferredSide || "bottom";
+  let align = preferredAlign || "start";
+  let flippedX = false;
+  let flippedY = false;
+  let x = trLeft;
+  let y = trBottom + gap;
+
+  if (side === "center") {
+    x = Math.round((vw - effW) / 2);
+    y = Math.round((vh - effH) / 2);
+  } else {
+    const spaceBelow = vh - (trBottom + gap) - margin;
+    const spaceAbove = trTop - gap - margin;
+    if (side === "bottom" && effH > spaceBelow && spaceAbove > spaceBelow) {
+      side = "top";
+      flippedY = true;
+    } else if (side === "top" && effH > spaceAbove && spaceBelow > spaceAbove) {
+      side = "bottom";
+      flippedY = true;
+    }
+
+    y = side === "top" ? trTop - effH - gap : trBottom + gap;
+
+    if (align === "end") x = trRight - effW;
+    else if (align === "center") x = trLeft + (trW - effW) / 2;
+    else x = trLeft;
+
+    if (x + effW > vw - margin && align === "start") {
+      const altX = trRight - effW;
+      if (altX >= margin) {
+        x = altX;
+        align = "end";
+        flippedX = true;
+      }
+    } else if (x < margin && align === "end") {
+      const altX = trLeft;
+      if (altX + effW <= vw - margin) {
+        x = altX;
+        align = "start";
+        flippedX = true;
+      }
+    }
+  }
+
+  return {
+    left: Math.round(clampNum(x, margin, vw - effW - margin)),
+    top: Math.round(clampNum(y, margin, vh - effH - margin)),
+    maxWidth: Math.round(maxW),
+    maxHeight: Math.round(maxH),
+    side,
+    align,
+    flippedX,
+    flippedY,
+    scrollable: panelH > maxH
+  };
+}
+
+export function computeSubmenuPlacement(
+  parentRect,
+  rowRect,
+  subW,
+  subH,
+  viewportW,
+  viewportH,
+  preferredSide = "right",
+  gap = 2,
+  margin = 8
+) {
+  const vw = viewportW > 0 ? viewportW : 1440;
+  const vh = viewportH > 0 ? viewportH : 900;
+  const maxW = Math.max(120, vw - margin * 2);
+  const maxH = Math.max(80, vh - margin * 2);
+  const effW = Math.max(0, Math.min(subW, maxW));
+  const effH = Math.max(0, Math.min(subH, maxH));
+  const prLeft = typeof parentRect.left === "number" ? parentRect.left : (parentRect.x || 0);
+  const prRight = typeof parentRect.right === "number" ? parentRect.right : prLeft + (parentRect.width || parentRect.w || 0);
+  const rrTop = typeof rowRect.top === "number" ? rowRect.top : (rowRect.y || 0);
+  const rrBottom = typeof rowRect.bottom === "number" ? rowRect.bottom : rrTop + (rowRect.height || rowRect.h || 0);
+
+  let side = preferredSide === "left" ? "left" : "right";
+  const spaceRight = vw - (prRight + gap) - margin;
+  const spaceLeft = prLeft - gap - margin;
+  let flippedX = false;
+  let flippedY = false;
+
+  if (side === "right" && effW > spaceRight && spaceLeft > spaceRight) {
+    side = "left";
+    flippedX = true;
+  } else if (side === "left" && effW > spaceLeft && spaceRight > spaceLeft) {
+    side = "right";
+    flippedX = true;
+  }
+
+  const rawX = side === "left" ? prLeft - effW - gap : prRight + gap;
+  let rawY = rrTop - 4;
+  if (rawY + effH > vh - margin) {
+    const flipY = rrBottom + 4 - effH;
+    if (flipY >= margin) {
+      rawY = flipY;
+      flippedY = true;
+    } else {
+      rawY = vh - effH - margin;
+    }
+  }
+
+  return {
+    left: Math.round(clampNum(rawX, margin, vw - effW - margin)),
+    top: Math.round(clampNum(rawY, margin, vh - effH - margin)),
+    maxWidth: Math.round(maxW),
+    maxHeight: Math.round(maxH),
+    side,
+    flippedX,
+    flippedY,
+    scrollable: subH > maxH
+  };
+}
+
 const EXTRA_CONTEXT_MENUS = Object.freeze([
   CONVERSATION_CONTEXT_MENU,
   TABSTRIP_CONTEXT_MENU,
@@ -679,7 +870,9 @@ const EXTRA_CONTEXT_MENUS = Object.freeze([
   APP_LOGO_FILE_SUBMENU,
   APP_LOGO_ZOOM_SUBMENU,
   JJ_PREVIOUS_WORKTREES_MENU,
-  WSL_DISTROS_SUBMENU
+  WSL_DISTROS_SUBMENU,
+  PAGE_CONTEXT_MENU,
+  EDITABLE_CONTEXT_MENU
 ]);
 
 export const ALL_MENUS = Object.freeze([
@@ -924,6 +1117,29 @@ export function executeMenuAction(action, detail = {}) {
     }
   } else if (action === "page:reload" && typeof window !== "undefined") {
     window.location.reload();
+  } else if (action === "page:select_all" && typeof document !== "undefined") {
+    const active = document.activeElement;
+    if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA") && typeof active.select === "function") {
+      active.select();
+    } else if (typeof document.execCommand === "function") {
+      try { document.execCommand("selectAll"); } catch {}
+    }
+  } else if (action === "page:cut" && typeof document !== "undefined") {
+    if (typeof document.execCommand === "function") {
+      try { document.execCommand("cut"); } catch {}
+    }
+  } else if (action === "page:paste" && typeof document !== "undefined") {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.readText) {
+      void navigator.clipboard.readText().then((clip) => {
+        const active = document.activeElement;
+        if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) {
+          const s = active.selectionStart ?? active.value.length;
+          const e = active.selectionEnd ?? active.value.length;
+          active.value = active.value.slice(0, s) + clip + active.value.slice(e);
+          active.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      }).catch(() => {});
+    }
   }
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("csg:menu-action", { detail: { action, ...detail } }));
@@ -964,8 +1180,38 @@ function buildVerbatimMenuPopup(def, opts = {}) {
   popup.dataset.menuId = def.id;
 
   const openSubmenus = [];
+  let activeSubmenuEntry = null;
+  let lastPointerX = 0;
+  let lastPointerY = 0;
+  let submenuOpenTimer = null;
+  let submenuCloseTimer = null;
+
+  const clearSubmenuTimers = () => {
+    if (submenuOpenTimer) {
+      clearTimeout(submenuOpenTimer);
+      submenuOpenTimer = null;
+    }
+    if (submenuCloseTimer) {
+      clearTimeout(submenuCloseTimer);
+      submenuCloseTimer = null;
+    }
+  };
+
+  const onPopupPointerMove = (ev) => {
+    lastPointerX = ev.clientX;
+    lastPointerY = ev.clientY;
+  };
+  if (typeof document !== "undefined" && !isNested) {
+    document.addEventListener("pointermove", onPopupPointerMove, { passive: true });
+  }
+
   const closeAllSubmenus = () => {
+    clearSubmenuTimers();
+    activeSubmenuEntry = null;
     for (const entry of openSubmenus) {
+      if (typeof entry.subPopup.__csgCloseSubmenus === "function") {
+        entry.subPopup.__csgCloseSubmenus();
+      }
       entry.trigger.setAttribute("aria-expanded", "false");
       entry.wrap.setAttribute("hidden", "");
       entry.wrap.setAttribute("data-closed", "");
@@ -979,6 +1225,51 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       entry.subPopup.removeAttribute("data-open");
       if (entry.wrap.parentElement !== popup && entry.anchorSibling) {
         popup.insertBefore(entry.wrap, entry.anchorSibling);
+      }
+    }
+  };
+
+  const isPointerTowardActiveSubmenu = (px, py) => {
+    if (!activeSubmenuEntry) return false;
+    const subRect = activeSubmenuEntry.subPopup.getBoundingClientRect();
+    const rowRect = activeSubmenuEntry.trigger.getBoundingClientRect();
+    if (!subRect.width || !subRect.height) return false;
+    const side = activeSubmenuEntry.wrap.getAttribute("data-side") || "right";
+    const edgeX = side === "left" ? subRect.right : subRect.left;
+    const ax = side === "left" ? rowRect.left + 8 : rowRect.right - 8;
+    const ay = rowRect.top + rowRect.height / 2;
+    return pointInTriangle(
+      px, py,
+      ax, ay,
+      edgeX, subRect.top - 10,
+      edgeX, subRect.bottom + 10
+    );
+  };
+
+  popup.__csgCloseSubmenus = closeAllSubmenus;
+  popup.__csgHasOpenSubmenu = () => !!activeSubmenuEntry;
+  popup.__csgCloseInnermostSubmenu = () => {
+    if (!activeSubmenuEntry) return false;
+    if (typeof activeSubmenuEntry.subPopup.__csgCloseInnermostSubmenu === "function" &&
+        activeSubmenuEntry.subPopup.__csgCloseInnermostSubmenu()) {
+      return true;
+    }
+    const trig = activeSubmenuEntry.trigger;
+    closeAllSubmenus();
+    if (trig && typeof trig.focus === "function") {
+      trig.focus({ preventScroll: true });
+      setHighlighted(trig);
+    }
+    return true;
+  };
+  popup.__csgCleanup = () => {
+    clearSubmenuTimers();
+    if (typeof document !== "undefined" && !isNested) {
+      document.removeEventListener("pointermove", onPopupPointerMove);
+    }
+    for (const entry of openSubmenus) {
+      if (typeof entry.subPopup.__csgCleanup === "function") {
+        entry.subPopup.__csgCleanup();
       }
     }
   };
@@ -1113,7 +1404,6 @@ function buildVerbatimMenuPopup(def, opts = {}) {
     row.dataset.itemId = item.id;
     if (item.destructive) {
       row.setAttribute("data-destructive", "true");
-      row.style.color = "#f87171";
     }
     if (item.disabled) {
       row.setAttribute("aria-disabled", "true");
@@ -1217,12 +1507,13 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       openSubmenus.push(entry);
 
       const openThisSubmenu = () => {
+        clearSubmenuTimers();
         const wasExpanded = row.getAttribute("aria-expanded") === "true";
         closeAllSubmenus();
         const parentRect = popup.getBoundingClientRect();
         const rowRect = row.getBoundingClientRect();
-        const vw = typeof window !== "undefined" ? window.innerWidth : 1829;
-        const vh = typeof window !== "undefined" ? window.innerHeight : 983;
+        const vw = typeof window !== "undefined" ? (window.visualViewport?.width || window.innerWidth) : 1440;
+        const vh = typeof window !== "undefined" ? (window.visualViewport?.height || window.innerHeight) : 900;
         if (!entry.anchorSibling) entry.anchorSibling = wrap.nextSibling;
         const host = popup.parentElement;
         if (host && wrap.parentElement !== host) {
@@ -1236,33 +1527,22 @@ function buildVerbatimMenuPopup(def, opts = {}) {
         wrap.style.transform = "none";
         subPopup.removeAttribute("data-closed");
         subPopup.setAttribute("data-open", "");
-        wrap.style.zIndex = String(def.zIndex || MENU_Z_INDEX);
+        wrap.style.zIndex = String((def.zIndex || MENU_Z_INDEX) + 10);
         const subRect = subPopup.getBoundingClientRect();
         const subW = subRect.width || subDef.panelRect?.w || 160;
         const subH = subRect.height || subDef.panelRect?.h || 90;
-        const maxSubW = Math.max(120, vw - 16);
-        const maxSubH = Math.max(80, vh - 16);
-        if (subW > maxSubW) {
-          subPopup.style.maxWidth = `${maxSubW}px`;
-        }
-        if (subH > maxSubH) {
-          subPopup.style.maxHeight = `${maxSubH}px`;
+        const placed = computeSubmenuPlacement(parentRect, rowRect, subW, subH, vw, vh, "right", 2, 8);
+        subPopup.style.maxWidth = `${placed.maxWidth}px`;
+        subPopup.style.maxHeight = `${placed.maxHeight}px`;
+        if (placed.scrollable) {
           subPopup.style.overflowY = "auto";
         }
-        const effW = Math.min(subW, maxSubW);
-        const effH = Math.min(subH, maxSubH);
-        let sx = Math.round(parentRect.right + 2);
-        let side = "right";
-        if (sx + effW > vw - 8) {
-          sx = Math.max(8, Math.round(parentRect.left - effW - 2));
-          side = "left";
-        }
-        const sy = Math.max(8, Math.min(vh - effH - 8, Math.round(rowRect.top - 4)));
-        wrap.setAttribute("data-side", side);
-        subPopup.setAttribute("data-side", side);
-        wrap.style.left = `${sx}px`;
-        wrap.style.top = `${sy}px`;
+        wrap.setAttribute("data-side", placed.side);
+        subPopup.setAttribute("data-side", placed.side);
+        wrap.style.left = `${placed.left}px`;
+        wrap.style.top = `${placed.top}px`;
         row.setAttribute("aria-expanded", "true");
+        activeSubmenuEntry = entry;
         if (!wasExpanded) {
           dispatchContextMenuJs2Wasm(J2W_CTX_MENU_NODE.submenuOpen, J2W_EV_CLICK, {
             menuId: String(def.id || ""),
@@ -1272,12 +1552,35 @@ function buildVerbatimMenuPopup(def, opts = {}) {
         }
       };
 
-      row.addEventListener("pointerenter", () => {
+      subPopup.addEventListener("pointerenter", () => {
+        clearSubmenuTimers();
+      });
+      row.addEventListener("pointerenter", (ev) => {
+        if (item.disabled) return;
         setHighlighted(row);
+        if (activeSubmenuEntry && activeSubmenuEntry !== entry) {
+          const px = typeof ev.clientX === "number" ? ev.clientX : lastPointerX;
+          const py = typeof ev.clientY === "number" ? ev.clientY : lastPointerY;
+          if (isPointerTowardActiveSubmenu(px, py)) {
+            if (submenuCloseTimer) clearTimeout(submenuCloseTimer);
+            submenuCloseTimer = setTimeout(() => {
+              submenuCloseTimer = null;
+              openThisSubmenu();
+            }, 220);
+            return;
+          }
+          if (submenuOpenTimer) clearTimeout(submenuOpenTimer);
+          submenuOpenTimer = setTimeout(() => {
+            submenuOpenTimer = null;
+            openThisSubmenu();
+          }, 60);
+          return;
+        }
         openThisSubmenu();
       });
       row.addEventListener("click", (ev) => {
         ev.stopPropagation();
+        if (item.disabled) return;
         setHighlighted(row);
         openThisSubmenu();
       });
@@ -1287,7 +1590,7 @@ function buildVerbatimMenuPopup(def, opts = {}) {
           ev.stopPropagation();
           setHighlighted(row);
           openThisSubmenu();
-          const firstSub = subPopup.querySelector("[role='menuitem']:not([aria-disabled='true'])");
+          const firstSub = subPopup.querySelector("[role='menuitem']:not([aria-disabled='true']), [role='menuitemcheckbox']:not([aria-disabled='true']), [role='menuitemradio']:not([aria-disabled='true'])");
           if (firstSub) firstSub.focus({ preventScroll: true });
         }
       });
@@ -1298,10 +1601,30 @@ function buildVerbatimMenuPopup(def, opts = {}) {
           closeAllSubmenus();
           row.focus({ preventScroll: true });
           setHighlighted(row);
+        } else if (ev.key === "Escape") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          closeAllSubmenus();
+          row.focus({ preventScroll: true });
+          setHighlighted(row);
         }
       });
     } else {
-      row.addEventListener("pointerenter", () => {
+      row.addEventListener("pointerenter", (ev) => {
+        const px = typeof ev.clientX === "number" ? ev.clientX : lastPointerX;
+        const py = typeof ev.clientY === "number" ? ev.clientY : lastPointerY;
+        if (activeSubmenuEntry && isPointerTowardActiveSubmenu(px, py)) {
+          if (submenuCloseTimer) clearTimeout(submenuCloseTimer);
+          submenuCloseTimer = setTimeout(() => {
+            submenuCloseTimer = null;
+            closeAllSubmenus();
+            if (!item.disabled) {
+              setHighlighted(row);
+              row.focus({ preventScroll: true });
+            }
+          }, 260);
+          return;
+        }
         closeAllSubmenus();
         if (!item.disabled) {
           setHighlighted(row);
@@ -1363,6 +1686,8 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       }
     } else if (ev.key === "Escape") {
       ev.preventDefault();
+      ev.stopPropagation();
+      if (popup.__csgCloseInnermostSubmenu?.()) return;
       onClose();
     }
   });
@@ -1379,21 +1704,40 @@ export function renderContextMenu(def, opts = {}) {
   positioner.style.position = "fixed";
   positioner.style.zIndex = String(def.zIndex || MENU_Z_INDEX);
 
-  const vw = typeof window !== "undefined" ? window.innerWidth : 1829;
-  const vh = typeof window !== "undefined" ? window.innerHeight : 983;
+  const vw = typeof window !== "undefined" ? (window.visualViewport?.width || window.innerWidth) : 1440;
+  const vh = typeof window !== "undefined" ? (window.visualViewport?.height || window.innerHeight) : 900;
   const w = def.panelRect?.w || 160;
   const h = def.panelRect?.h || 240;
   const rawX = typeof opts.x === "number" ? opts.x : (def.panelRect?.x || 22);
   const rawY = typeof opts.y === "number" ? opts.y : (def.panelRect?.y || 209);
-  const left = Math.max(8, Math.min(vw - w - 8, Math.round(rawX)));
-  const top = Math.max(8, Math.min(vh - h - 8, Math.round(rawY)));
-  positioner.style.left = `${left}px`;
-  positioner.style.top = `${top}px`;
+  const placed = computeRootMenuPlacement(
+    { left: rawX, top: rawY, width: 0, height: 0, right: rawX, bottom: rawY },
+    w,
+    h,
+    vw,
+    vh,
+    opts.side || "bottom",
+    opts.align || "start",
+    0,
+    8
+  );
+  positioner.style.left = `${placed.left}px`;
+  positioner.style.top = `${placed.top}px`;
+  positioner.setAttribute("data-side", placed.side);
+  positioner.setAttribute("data-align", placed.align);
 
   const popup = buildVerbatimMenuPopup(def, opts);
   positioner.appendChild(popup);
   positioner.dataset.rawX = String(rawX);
   positioner.dataset.rawY = String(rawY);
+  positioner.__csgCleanup = () => {
+    if (typeof popup.__csgCleanup === "function") popup.__csgCleanup();
+  };
+  positioner.__csgCloseInnermostSubmenu = () => {
+    return typeof popup.__csgCloseInnermostSubmenu === "function"
+      ? popup.__csgCloseInnermostSubmenu()
+      : false;
+  };
   return positioner;
 }
 
@@ -1401,8 +1745,8 @@ export function clampContextMenuToViewport(positioner) {
   if (!positioner || typeof window === "undefined") return;
   const popup = positioner.firstElementChild;
   if (!popup) return;
-  const vw = window.visualViewport?.width || window.innerWidth || 1829;
-  const vh = window.visualViewport?.height || window.innerHeight || 983;
+  const vw = window.visualViewport?.width || window.innerWidth || 1440;
+  const vh = window.visualViewport?.height || window.innerHeight || 900;
   const maxW = Math.max(120, vw - 16);
   const maxH = Math.max(80, vh - 16);
   popup.style.maxWidth = `${maxW}px`;
@@ -1415,10 +1759,21 @@ export function clampContextMenuToViewport(positioner) {
   const rawY = Number(positioner.dataset.rawY);
   const baseX = Number.isFinite(rawX) ? rawX : rect.left;
   const baseY = Number.isFinite(rawY) ? rawY : rect.top;
-  const left = Math.max(8, Math.min(vw - rect.width - 8, Math.round(baseX)));
-  const top = Math.max(8, Math.min(vh - rect.height - 8, Math.round(baseY)));
-  positioner.style.left = `${left}px`;
-  positioner.style.top = `${top}px`;
+  const placed = computeRootMenuPlacement(
+    { left: baseX, top: baseY, width: 0, height: 0, right: baseX, bottom: baseY },
+    rect.width,
+    rect.height,
+    vw,
+    vh,
+    positioner.getAttribute("data-side") || "bottom",
+    positioner.getAttribute("data-align") || "start",
+    0,
+    8
+  );
+  positioner.style.left = `${placed.left}px`;
+  positioner.style.top = `${placed.top}px`;
+  positioner.setAttribute("data-side", placed.side);
+  positioner.setAttribute("data-align", placed.align);
 }
 
 function resolveContextMenuForElement(el) {
@@ -1500,15 +1855,32 @@ function resolveContextMenuForElement(el) {
     cur = cur.parentElement;
   }
 
-  return null;
+  if (
+    startEl.tagName === "INPUT" ||
+    startEl.tagName === "TEXTAREA" ||
+    startEl.isContentEditable
+  ) {
+    return { def: EDITABLE_CONTEXT_MENU, host: startEl };
+  }
+
+  return { def: PAGE_CONTEXT_MENU, host: startEl };
 }
 
 export function bindContextMenus(rootEl = document.body) {
   let activeEl = null;
-  const close = () => {
+  let lastTriggerEl = null;
+  const close = (opts = {}) => {
     if (activeEl) {
+      if (typeof activeEl.__csgCleanup === "function") activeEl.__csgCleanup();
       activeEl.remove();
       activeEl = null;
+    }
+    if (opts && opts.restoreFocus && lastTriggerEl && lastTriggerEl.isConnected && typeof lastTriggerEl.focus === "function") {
+      try { lastTriggerEl.focus({ preventScroll: true }); } catch {}
+    }
+    lastTriggerEl = null;
+    if (typeof window !== "undefined") {
+      try { window.CSGOverlayCoordinator?.release?.("context-menus"); } catch {}
     }
   };
 
@@ -1516,15 +1888,26 @@ export function bindContextMenus(rootEl = document.body) {
     const def = typeof menuIdOrDef === "string" ? findContextMenuById(menuIdOrDef) : menuIdOrDef;
     if (!def) return null;
     close();
-    if (typeof window !== "undefined" && typeof window.CSGProfileDropdown?.close === "function") {
-      try { window.CSGProfileDropdown.close(); } catch {}
+    if (typeof window !== "undefined") {
+      try { window.CSGOverlayCoordinator?.claim?.("context-menus", () => close()); } catch {}
+      try { window.CsgMenusRuntime?.closeActiveMenu?.(); } catch {}
+      try { window.CSGProfileDropdown?.close?.(); } catch {}
     }
-    const pos = renderContextMenu(def, { x, y, onClose: close, context });
+    const acctMenu = document.getElementById("agy-account-menu");
+    if (acctMenu) {
+      if (acctMenu.dataset.owner === "ui-accounts") acctMenu.hidden = true;
+      else acctMenu.remove();
+    }
+    const acctBtn = document.getElementById("sidebar-account-footer-button");
+    if (acctBtn) acctBtn.setAttribute("aria-expanded", "false");
+    for (const pop of document.querySelectorAll(".csg-popover-menu, .csg-menu-surface")) pop.remove();
+    lastTriggerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const pos = renderContextMenu(def, { x, y, onClose: () => close({ restoreFocus: true }), context });
     document.body.appendChild(pos);
     clampContextMenuToViewport(pos);
     activeEl = pos;
     const popup = pos.firstElementChild;
-    const firstItem = popup?.querySelector("[role='menuitem']:not([aria-disabled='true']), [role='menuitemcheckbox']:not([aria-disabled='true'])");
+    const firstItem = popup?.querySelector("[role='menuitem']:not([aria-disabled='true']), [role='menuitemcheckbox']:not([aria-disabled='true']), [role='menuitemradio']:not([aria-disabled='true'])");
     if (firstItem && typeof firstItem.focus === "function") {
       firstItem.setAttribute("data-highlighted", "");
       firstItem.focus({ preventScroll: true });
@@ -1540,9 +1923,9 @@ export function bindContextMenus(rootEl = document.body) {
   };
 
   rootEl.addEventListener("contextmenu", (ev) => {
+    ev.preventDefault();
     const resolved = resolveContextMenuForElement(ev.target);
     if (!resolved || !resolved.def) return;
-    ev.preventDefault();
     const fileInfo = resolved.def === FILE_LINK_CONTEXT_MENU ? parseFileLinkTarget(resolved.host) : {};
     const targetText = (resolved.host.textContent || "").trim().slice(0, 4096);
     const convId = resolved.host.getAttribute("data-conversation-id") || resolved.host.getAttribute("data-id") || "";
@@ -1605,14 +1988,33 @@ export function bindContextMenus(rootEl = document.body) {
     if (activeEl && !activeEl.contains(ev.target)) close();
   });
   document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape") close();
+    if (ev.key === "Escape" && activeEl) {
+      if (activeEl.__csgCloseInnermostSubmenu?.()) {
+        ev.preventDefault();
+        return;
+      }
+      close({ restoreFocus: true });
+    }
   });
+
+  if (typeof window !== "undefined") {
+    window.addEventListener("resize", () => {
+      if (activeEl) clampContextMenuToViewport(activeEl);
+    });
+    window.addEventListener("csg:close-all-popovers", (ev) => {
+      if (ev?.detail?.except !== "context-menus") close();
+    });
+  }
 
   if (typeof window !== "undefined") {
     window.CsgContextMenus = {
       open,
       close,
       renderContextMenu,
+      clampContextMenuToViewport,
+      computeRootMenuPlacement,
+      computeSubmenuPlacement,
+      pointInTriangle,
       findContextMenuById,
       findContextMenuByTarget,
       getPinnedTabCount,
@@ -1630,7 +2032,9 @@ export function bindContextMenus(rootEl = document.body) {
       PLUGINS_SUBMENU,
       TITLEBAR_MORE_MENU,
       APP_LOGO_FILE_SUBMENU,
-      APP_LOGO_ZOOM_SUBMENU
+      APP_LOGO_ZOOM_SUBMENU,
+      PAGE_CONTEXT_MENU,
+      EDITABLE_CONTEXT_MENU
     };
   }
 

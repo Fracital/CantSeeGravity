@@ -196,7 +196,7 @@ static const csg_uikit_node_t k_footer_nodes[] = {
 		.tag = "button",
 		.dom_id = "environment-selector-trigger",
 		.classes = "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none",
-		.text = "Local Checkout",
+		.text = "Browser",
 		.x = 108.8f, .y = 90.0f, .w = 106.23f, .h = 20.0f,
 		.event_id = CSG_FOOTER_EV_SELECT_ENVIRONMENT, .event_mask = CSG_FOOTER_EVMASK_CLICK
 	},
@@ -513,7 +513,7 @@ static const csg_footer_status_item_t k_footer_status_items[] = {
 		.label = "Connection",
 		.default_value = "Connected 12ms",
 		.aria_label = "Language server connection and latency",
-		.artifact = "parity/screenshots/00_live_antigravity_main.png",
+		.artifact = "parity/screenshots/00_live_workbench_main.png",
 		.locator = "connection-banner+main.js:L22045",
 		.node_id = CSG_FOOTER_NODE_STATUS_CONN,
 		.event_id = CSG_FOOTER_EV_OPEN_CONN_STATUS,
@@ -666,6 +666,20 @@ static const csg_footer_anchor_t k_footer_anchors[85] = {
 	{ "shell-footer-0085", "system-tray-menu", "menu", "parity/reverse/asar/dist/tray.js", "module root", CSG_FOOTER_PROV_DESIGN }
 };
 
+static const csg_footer_target_desc_t k_footer_default_target = {
+	.id = "browser",
+	.label = "Browser",
+	.kind = "browser",
+	.icon_url = "/brand/svg/chrome-product-icon.svg"
+};
+
+static const csg_footer_account_desc_t k_footer_default_account = {
+	.display_name = "Darcy Reed",
+	.tier_label = "Guest",
+	.avatar_initial = "D",
+	.html_separator = "&middot;"
+};
+
 const csg_uikit_surface_t *csg_uikit_footer_surface(void) {
 	return &k_footer_surface;
 }
@@ -684,13 +698,112 @@ const csg_footer_anchor_t *csg_uikit_footer_anchors(size_t *out_count) {
 	return k_footer_anchors;
 }
 
+const csg_footer_target_desc_t *csg_uikit_footer_default_target(void) {
+	return &k_footer_default_target;
+}
+
+const csg_footer_account_desc_t *csg_uikit_footer_default_account(void) {
+	return &k_footer_default_account;
+}
+
+static bool csg_footer_has_real_host(const char *host) {
+	if (!host || host[0] == '\0') {
+		return false;
+	}
+	if (strcmp(host, "local") == 0 || strcmp(host, "browser") == 0) {
+		return false;
+	}
+	return true;
+}
+
+size_t csg_uikit_footer_format_target_label(
+	const char *mode,
+	const char *host,
+	const char *jail,
+	char *out_buf,
+	size_t out_cap
+) {
+	if (!out_buf || out_cap == 0) {
+		return 0;
+	}
+	out_buf[0] = '\0';
+
+	const char *m = (mode && mode[0] != '\0') ? mode : "browser";
+	const bool has_host = csg_footer_has_real_host(host);
+	const bool has_jail = (jail && jail[0] != '\0');
+	int n = 0;
+
+	if (strcmp(m, "firejail-host") == 0) {
+		n = has_jail
+			? snprintf(out_buf, out_cap, "JAIL: %s", jail)
+			: snprintf(out_buf, out_cap, "JAIL: none");
+	} else if (strcmp(m, "firejail-remote") == 0) {
+		if (has_jail && has_host) {
+			n = snprintf(out_buf, out_cap, "JAIL: %s (%s)", jail, host);
+		} else if (has_jail) {
+			n = snprintf(out_buf, out_cap, "JAIL: %s", jail);
+		} else if (has_host) {
+			n = snprintf(out_buf, out_cap, "SSH: %s", host);
+		} else {
+			n = snprintf(out_buf, out_cap, "JAIL: none");
+		}
+	} else if (strcmp(m, "host") == 0 || (host && strcmp(host, "local") == 0)) {
+		n = snprintf(out_buf, out_cap, "This Computer");
+	} else if (strcmp(m, "remote") == 0 && has_host) {
+		n = snprintf(out_buf, out_cap, "SSH: %s", host);
+	} else {
+		n = snprintf(out_buf, out_cap, "%s", k_footer_default_target.label);
+	}
+
+	if (n < 0) {
+		out_buf[0] = '\0';
+		return 0;
+	}
+	return ((size_t)n >= out_cap) ? (out_cap - 1) : (size_t)n;
+}
+
+size_t csg_uikit_footer_format_account_label(
+	const char *display_name,
+	const char *tier_label,
+	char *out_buf,
+	size_t out_cap
+) {
+	if (!out_buf || out_cap == 0) {
+		return 0;
+	}
+	out_buf[0] = '\0';
+
+	const char *name = (display_name && display_name[0] != '\0')
+		? display_name
+		: k_footer_default_account.display_name;
+	const char *tier = (tier_label && tier_label[0] != '\0')
+		? tier_label
+		: k_footer_default_account.tier_label;
+
+	int n = snprintf(out_buf, out_cap, "%s %s %s", name, k_footer_default_account.html_separator, tier);
+	if (n < 0) {
+		out_buf[0] = '\0';
+		return 0;
+	}
+	return ((size_t)n >= out_cap) ? (out_cap - 1) : (size_t)n;
+}
+
 size_t csg_uikit_footer_render_usage_json(
 	const csg_account_store_t *store,
 	int64_t now_sec,
 	char *out_buf,
 	size_t out_cap
 ) {
+#ifdef CSG_WASM
+	(void)store;
+	(void)now_sec;
+	if (out_buf && out_cap > 0) {
+		out_buf[0] = '\0';
+	}
+	return 0;
+#else
 	return csg_usage_render_json(store, now_sec, out_buf, out_cap);
+#endif
 }
 
 size_t csg_uikit_footer_render_usage_html(
@@ -699,7 +812,16 @@ size_t csg_uikit_footer_render_usage_html(
 	char *out_buf,
 	size_t out_cap
 ) {
+#ifdef CSG_WASM
+	(void)store;
+	(void)now_sec;
+	if (out_buf && out_cap > 0) {
+		out_buf[0] = '\0';
+	}
+	return 0;
+#else
 	return csg_usage_render_html(store, now_sec, out_buf, out_cap);
+#endif
 }
 
 size_t csg_uikit_footer_format_model_status(
@@ -716,6 +838,15 @@ size_t csg_uikit_footer_format_model_status(
 	}
 	out_buf[0] = '\0';
 
+#ifdef CSG_WASM
+	(void)provider_id;
+	(void)store;
+	(void)now_sec;
+	const char *prov_name = "Unknown Provider";
+	const char *mode = (mode_label && mode_label[0]) ? mode_label : "Turbo";
+	const char *model_display = (model_id && model_id[0]) ? model_id : "Orchestrator Gemini Neon Medium";
+	const csg_model_quota_t *quota = NULL;
+#else
 	const csg_provider_spec_t *prov = csg_provider_get(provider_id);
 	const char *prov_name = prov ? prov->display_name : "Unknown Provider";
 	const char *mode = (mode_label && mode_label[0]) ? mode_label : "Turbo";
@@ -729,6 +860,7 @@ size_t csg_uikit_footer_format_model_status(
 	if (!quota && primary && primary->quota_count > 0) {
 		quota = &primary->quotas[0];
 	}
+#endif
 
 	int n = 0;
 	if (quota) {
@@ -816,6 +948,7 @@ void csg_uikit_footer_mount_live(
 		provider_id, store, model_id, mode_label, now_sec, buf, sizeof(buf)
 	);
 
+#ifndef CSG_WASM
 	const csg_account_t *primary = store ? csg_accounts_select_for_ide(store) : NULL;
 	const csg_model_quota_t *quota = NULL;
 	if (primary && model_id && model_id[0]) {
@@ -829,6 +962,7 @@ void csg_uikit_footer_mount_live(
 			csg_vdom_text(v, CSG_FOOTER_NODE_MODEL_LABEL, quota->display_name);
 		}
 	}
+#endif
 
 	if (mode_label && mode_label[0]) {
 		csg_vdom_text(v, CSG_FOOTER_NODE_MODE_LABEL, mode_label);

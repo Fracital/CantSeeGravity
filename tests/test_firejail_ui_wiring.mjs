@@ -444,7 +444,7 @@ assert.equal(typeof globalThis.window.CSGRemoteSurface.renderRemoteTrustDialog, 
   });
   assert.equal(pRemote.ok, true);
   assert.equal(pRemote.offline, true);
-  assert.ok(pRemote.shell.includes("ssh -o BatchMode=yes -p 2222 ops@build.example.org -- firejail --join=build-rem bash -lc 'echo hi'"));
+  assert.ok(pRemote.shell.includes("ssh -o BatchMode=yes -p 2222 ops@build.example.org -- firejail --join=build-rem -- bash -lc 'echo hi'"));
 
   const pDaemon = await fj.previewJailCommand("https://orch.local", {
     action: "run",
@@ -482,7 +482,7 @@ assert.equal(typeof globalThis.window.CSGRemoteSurface.renderRemoteTrustDialog, 
   assert.equal(pBad.status, 400);
 }
 
-// 7. renderFirejailManagerPanel renders all required FirejailManager fields & glass tokens.
+// 7. renderFirejailManagerPanel renders 4-card vertical flow, verbatim cards/rows/switches & glass tokens.
 {
   const panelRoot = createFakeElement("div");
   const ctrl = fj.renderFirejailManagerPanel(panelRoot, {
@@ -495,8 +495,20 @@ assert.equal(typeof globalThis.window.CSGRemoteSurface.renderRemoteTrustDialog, 
   assert.ok(html.includes("surface-glass"));
   assert.ok(html.includes("bg-card"));
   assert.ok(html.includes("border-border"));
+  assert.ok(html.includes("csg-settings-card"), "panel must render .csg-settings-card");
+  assert.ok(html.includes("csg-settings-row"), "panel must render .csg-settings-row");
+  assert.ok(!html.includes('type="checkbox"'), "boolean flags must use role=switch, not raw checkbox inputs");
   for (const mode of ["host", "remote", "firejail-host", "firejail-remote"]) {
     assert.ok(html.includes(`data-testid="firejail-mode-${mode}"`), `missing mode button ${mode}`);
+  }
+  for (const sw of ["netNone", "noroot", "capsDropAll", "seccomp", "proxychainsEnabled"]) {
+    assert.ok(html.includes(`data-fj-switch="${sw}"`), `missing data-fj-switch=${sw}`);
+    assert.ok(html.includes(`data-fj-field="${sw}"`), `missing data-fj-field=${sw}`);
+    assert.ok(html.includes(`data-testid="firejail-field-${sw}"`), `missing data-testid for switch ${sw}`);
+    assert.ok(
+      new RegExp(`<button[^>]*role="switch"[^>]*data-fj-switch="${sw}"[^>]*class="csg-switch `).test(html),
+      `switch ${sw} must be a role="switch" .csg-switch button`,
+    );
   }
   for (const field of [
     "name",
@@ -506,6 +518,7 @@ assert.equal(typeof globalThis.window.CSGRemoteSurface.renderRemoteTrustDialog, 
     "noroot",
     "capsDropAll",
     "seccomp",
+    "proxychainsEnabled",
     "proxychains",
     "remoteHost",
     "remoteUser",
@@ -520,6 +533,120 @@ assert.equal(typeof globalThis.window.CSGRemoteSurface.renderRemoteTrustDialog, 
   assert.ok(html.includes("work-host"));
   assert.ok(html.includes("build-rem"));
   ctrl.destroy();
+
+  // Verify embeddedInSettings omits outer modal border/surface-glass chrome.
+  const embeddedRoot = createFakeElement("div");
+  const embeddedCtrl = fj.renderFirejailManagerPanel(embeddedRoot, {
+    embeddedInSettings: true,
+    storage,
+    fetchFn: async () => { throw new Error("offline"); },
+  });
+  await embeddedCtrl.refresh();
+  const embeddedHtml = embeddedRoot.innerHTML;
+  const outerTagMatch = embeddedHtml.match(/<div data-testid="firejail-manager-panel"[^>]*>/);
+  assert.ok(outerTagMatch, "embedded panel root must exist");
+  assert.ok(!outerTagMatch[0].includes("surface-glass"), "embeddedInSettings must omit outer surface-glass chrome");
+  assert.ok(!outerTagMatch[0].includes("border-border"), "embeddedInSettings must omit outer border chrome");
+  assert.ok(!embeddedHtml.includes("<h2"), "embeddedInSettings must not duplicate Firejail h2 heading");
+  embeddedCtrl.destroy();
+
+  // Verify switch click, Enter, and Space toggle aria-checked + live proxychains wrap + readFormInputs().
+  const switchEls = new Map();
+  const makeSwitchMock = (field, initial) => {
+    const attrs = new Map([
+      ["role", "switch"],
+      ["aria-checked", initial ? "true" : "false"],
+      ["data-fj-switch", field],
+      ["data-fj-field", field],
+    ]);
+    const handlers = new Map();
+    const thumb = { style: { transform: initial ? "translateX(24px)" : "translateX(4px)" } };
+    return {
+      style: { background: "" },
+      getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+      setAttribute: (k, v) => { attrs.set(k, String(v)); },
+      querySelector: (s) => (s === ".csg-switch-thumb" ? thumb : null),
+      addEventListener: (t, fn) => {
+        if (!handlers.has(t)) handlers.set(t, []);
+        handlers.get(t).push(fn);
+      },
+      _resetListeners: () => { handlers.clear(); },
+      _emit: (t, ev = {}) => {
+        for (const fn of handlers.get(t) || []) fn({ preventDefault() {}, ...ev });
+      },
+      _thumb: thumb,
+    };
+  };
+  for (const [field, init] of [
+    ["netNone", true],
+    ["noroot", true],
+    ["capsDropAll", true],
+    ["seccomp", true],
+    ["proxychainsEnabled", false],
+  ]) {
+    switchEls.set(field, makeSwitchMock(field, init));
+  }
+  const proxyWrap = { style: { display: "none" } };
+  const previewPre = { textContent: "" };
+  const saveFormHandlers = [];
+  let interactiveHtml = "";
+  const interactiveRoot = {
+    get innerHTML() { return interactiveHtml; },
+    set innerHTML(v) {
+      interactiveHtml = String(v ?? "");
+      saveFormHandlers.length = 0;
+      for (const el of switchEls.values()) el._resetListeners();
+    },
+    querySelector(sel) {
+      if (sel === '[data-fj-proxychains-wrap="1"]') return proxyWrap;
+      if (sel === '[data-testid="firejail-command-preview"]') return previewPre;
+      if (sel === '[data-fj-form="1"]') {
+        return { addEventListener: (t, fn) => { if (t === "submit") saveFormHandlers.push(fn); } };
+      }
+      if (sel === '[data-fj-field="name"]') return { value: "switch-test" };
+      if (sel === '[data-fj-field="privateDir"]') return { value: "~/jails/switch-test" };
+      if (sel === '[data-fj-field="profile"]') return { value: "" };
+      if (sel === '[data-fj-field="proxychainsText"]') return { value: "" };
+      if (sel === '[data-fj-field="remoteHost"]') return { value: "" };
+      if (sel === '[data-fj-field="remoteUser"]') return { value: "" };
+      if (sel === '[data-fj-field="remotePort"]') return { value: "" };
+      const m = sel.match(/^\[data-fj-field="([^"]+)"\]$/);
+      if (m && switchEls.has(m[1])) return switchEls.get(m[1]);
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel === "[data-fj-switch]") return [...switchEls.values()];
+      return [];
+    },
+  };
+  const swCtrl = fj.renderFirejailManagerPanel(interactiveRoot, {
+    embeddedInSettings: true,
+    storage,
+    fetchFn: async () => { throw new Error("offline"); },
+  });
+  await swCtrl.refresh();
+  // Click toggles proxychainsEnabled ON and reveals proxy wrap.
+  switchEls.get("proxychainsEnabled")._emit("click");
+  assert.equal(switchEls.get("proxychainsEnabled").getAttribute("aria-checked"), "true");
+  assert.equal(switchEls.get("proxychainsEnabled")._thumb.style.transform, "translateX(24px)");
+  assert.equal(proxyWrap.style.display, "flex");
+  // Enter toggles netNone OFF.
+  switchEls.get("netNone")._emit("keydown", { key: "Enter" });
+  assert.equal(switchEls.get("netNone").getAttribute("aria-checked"), "false");
+  assert.equal(switchEls.get("netNone")._thumb.style.transform, "translateX(4px)");
+  // Space toggles seccomp OFF.
+  switchEls.get("seccomp")._emit("keydown", { key: " " });
+  assert.equal(switchEls.get("seccomp").getAttribute("aria-checked"), "false");
+  // Submit runs readFormInputs() and persists toggled aria-checked values.
+  assert.ok(saveFormHandlers.length > 0, "form submit handler should be bound");
+  saveFormHandlers[0]({ preventDefault() {} });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(swCtrl.getState().form.netNone, false);
+  assert.equal(swCtrl.getState().form.seccomp, false);
+  assert.equal(swCtrl.getState().form.noroot, true);
+  assert.equal(swCtrl.getState().form.capsDropAll, true);
+  assert.equal(swCtrl.getState().form.proxychainsEnabled, true);
+  swCtrl.destroy();
 }
 
 // 8. remote_surface.js wiring: tabbed SSH + Firejail dialog and openFirejailManager().
@@ -536,10 +663,16 @@ assert.equal(typeof globalThis.window.CSGRemoteSurface.renderRemoteTrustDialog, 
   const portal = mount._children[0];
   assert.ok(portal, "portal should be appended");
   const dlg = portal._children[1]._children[0];
+  assert.equal(dlg.id, "csg-remote-trust-dialog");
   assert.ok(dlg.className.includes("surface-glass"));
   assert.ok(dlg.innerHTML.includes('data-testid="remote-tab-ssh"'));
   assert.ok(dlg.innerHTML.includes('data-testid="remote-tab-firejail"'));
   assert.ok(dlg.innerHTML.includes('data-testid="open-firejail-manager-btn"'));
+  assert.ok(dlg.innerHTML.includes("csg-rh-header"));
+  assert.ok(dlg.innerHTML.includes("csg-rh-body"));
+  assert.ok(dlg.innerHTML.includes("width:44px;height:44px"));
+  assert.ok(dlg.innerHTML.includes("csg-settings-card"));
+  assert.ok(dlg.innerHTML.includes("csg-settings-row"));
 
   // Calling openFirejailManager on an already-open SSH dialog switches tab instead of closing.
   hub.openFirejailManager(mount);

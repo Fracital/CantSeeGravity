@@ -349,8 +349,40 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
   color: var(--agy-theme-link, var(--primary));
 }
 
-#plugins-button {
+#plugins-button,
+#mcp-button {
   color: var(--agy-theme-link, var(--primary));
+}
+
+.csg-popover-card .csg-switch {
+  display: inline-flex;
+  align-items: center;
+  width: 32px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--sidebar-secondary);
+  padding: 2px;
+  flex-shrink: 0;
+  transition: background-color 150ms ease;
+}
+
+.csg-popover-card [aria-checked="true"] .csg-switch {
+  background: var(--primary);
+}
+
+.csg-popover-card .csg-switch-thumb {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transform: translateX(0);
+  transition: transform 150ms ease;
+}
+
+.csg-popover-card [aria-checked="true"] .csg-switch-thumb {
+  transform: translateX(14px);
 }
 
 html.agy-custom-theme-active #sidebar-pane {

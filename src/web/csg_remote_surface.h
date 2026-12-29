@@ -8,17 +8,41 @@
 #include <stdint.h>
 
 /*
- * Native C11 Remote Devbox + Trusted Device + HolyWisp MCP + Sync IDE Surface.
+ * Native C11 Remote SSH Host + Trusted Device + HolyWisp MCP + Sync IDE Surface.
  * - Pure ISO C11, zero heap allocations, zero idle timers.
  * - Security invariants:
  *   * Never stores or renders bearer tokens, session cookies, or sync seeds.
  *   * Device trust is scoped per device_id with explicit expiry and revocation.
  *   * Sync and HolyWisp MCP share one holyWisp identity and audit trail.
+ *   * Defaults to local ("This Computer") with zero fabricated remote hosts.
  */
 
 #define CSG_REMOTE_MAX_HOSTS   8u
 #define CSG_REMOTE_MAX_DEVICES 8u
 #define CSG_REMOTE_MAX_TOOLS   16u
+
+typedef enum csg_remote_tab {
+    CSG_REMOTE_TAB_SSH      = 0,
+    CSG_REMOTE_TAB_FIREJAIL = 1,
+} csg_remote_tab_t;
+
+typedef struct csg_remote_tab_desc {
+    csg_remote_tab_t tab;
+    const char *data_tab;
+    const char *test_id;
+    const char *label;
+} csg_remote_tab_desc_t;
+
+typedef struct csg_remote_header_desc {
+    const char *dialog_id;
+    const char *header_class;
+    const char *body_class;
+    const char *close_class;
+    uint16_t close_size_px;
+    uint16_t header_min_height_px;
+    const char *empty_title;
+    const char *empty_cta_label;
+} csg_remote_header_desc_t;
 
 typedef enum csg_remote_conn_state {
     CSG_REMOTE_DISCONNECTED = 0,
@@ -72,6 +96,7 @@ typedef struct csg_sync_surface_state {
 
 typedef struct csg_remote_surface {
     uint32_t active_host_idx;
+    csg_remote_tab_t active_tab;
     uint32_t host_count;
     csg_remote_host_entry_t hosts[CSG_REMOTE_MAX_HOSTS];
     uint32_t device_count;
@@ -83,7 +108,15 @@ typedef struct csg_remote_surface {
     bool trust_prompt_open;
 } csg_remote_surface_t;
 
+const csg_remote_header_desc_t *csg_remote_surface_header_desc(void);
+const csg_remote_tab_desc_t *csg_remote_surface_tabs(size_t *out_count);
 void csg_remote_surface_init(csg_remote_surface_t *s);
+bool csg_remote_surface_add_host(csg_remote_surface_t *s,
+                                 const char *alias,
+                                 const char *endpoint,
+                                 bool trusted_only);
+bool csg_remote_surface_clear_remote_hosts(csg_remote_surface_t *s);
+bool csg_remote_surface_set_tab(csg_remote_surface_t *s, csg_remote_tab_t tab);
 bool csg_remote_surface_connect_host(csg_remote_surface_t *s, const char *alias);
 bool csg_remote_surface_disconnect(csg_remote_surface_t *s);
 bool csg_remote_surface_set_device_trust(csg_remote_surface_t *s,

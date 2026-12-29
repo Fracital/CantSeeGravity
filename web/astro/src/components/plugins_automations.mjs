@@ -590,7 +590,7 @@ export function renderAutomationsSetupChatCardHtml(state = {}) {
     `<span aria-hidden="true" class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">${SVG_AUTO_AWESOME_18}</span>` +
     '<div class="min-w-0">' +
     '<p class="m-0 text-compact font-medium text-foreground">Set up automations in chat</p>' +
-    '<p class="m-0 mt-0.5 text-sm leading-relaxed text-muted-foreground">Describe what you want automated and Antigravity will configure the schedule and prompt for you.</p>' +
+    '<p class="m-0 mt-0.5 text-sm leading-relaxed text-muted-foreground">Describe what you want automated and Darkmatter will configure the schedule and prompt for you.</p>' +
     "</div>" +
     "</div>" +
     '<div class="flex shrink-0 items-center gap-2 pl-11 @min-[640px]/sidecars:pl-0">' +

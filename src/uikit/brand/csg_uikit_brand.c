@@ -83,9 +83,9 @@ static const csg_uikit_brand_desc_t k_brand_desc = {
 	&k_brand_surface,
 	k_brand_assets,
 	sizeof(k_brand_assets) / sizeof(k_brand_assets[0]),
-	"Antigravity",
+	"Darkmatter",
 	"2.43.1",
-	"antigravity-app.desktop",
+	"darkmatter-app.desktop",
 	"csg-brand-mark",
 	"csg-icon-72"
 };

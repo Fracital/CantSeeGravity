@@ -17,7 +17,7 @@ extern "C" {
 #endif
 
 /*
- * Static-const C11 descriptor for the Antigravity Account Switching,
+ * Static-const C11 descriptor for the Darkmatter Account Switching,
  * Primary Account, Multi-Provider Sign-In, Quota/Reset, BeyondCorp PAC,
  * and WebAuthn/caBLEv2 surfaces.
  *
@@ -237,6 +237,11 @@ typedef enum csg_webauthn_state {
 	CSG_WEBAUTHN_QR_ACTIVE = 2,
 	CSG_WEBAUTHN_ASSERTED = 3
 } csg_webauthn_state_t;
+
+/* Calm signed-out Guest defaults and shared profile storage key */
+#define CSG_ACCT_DEFAULT_GUEST_NAME  "Darcy Reed"
+#define CSG_ACCT_DEFAULT_GUEST_TIER  "Guest"
+#define CSG_ACCT_PROFILE_STORAGE_KEY "csg.profile.v1"
 
 /* Uniform family icon measurement from single @ui-brand canonical source (#370: 14x14, 6px gap) */
 #define CSG_ACCT_FAMILY_ICON_SIZE    CSG_BRAND_FAMILY_ICON_SIZE_F

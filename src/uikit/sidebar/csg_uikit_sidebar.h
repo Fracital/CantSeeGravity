@@ -11,7 +11,7 @@ extern "C" {
 #endif
 
 /*
- * Static-const C11 descriptor for the Antigravity Workbench Sidebar and
+ * Static-const C11 descriptor for the Darkmatter Workbench Sidebar and
  * Activity Rail surface (checklist slice shell-sidebar-0001..shell-sidebar-0062).
  *
  * Grounded in:
@@ -226,12 +226,24 @@ typedef struct csg_sidebar_parity_row {
 	csg_sidebar_source_kind_t  source_kind;
 } csg_sidebar_parity_row_t;
 
+/* Verbatim Material Symbols weight-300 SVG icon descriptor (zero malloc) */
+typedef struct csg_sidebar_icon {
+	const char *name;
+	const char *view_box;
+	const char *path_d;
+	const char *path_d2; /* NULL for single-path icons */
+	uint8_t     size;
+	uint8_t     stroked; /* 1 for stroke="currentColor" (status-task-running) */
+} csg_sidebar_icon_t;
+
 const csg_uikit_surface_t    *csg_uikit_sidebar_surface(void);
 const csg_uikit_node_t       *csg_uikit_sidebar_find_node(uint16_t id);
 const char                   *csg_uikit_sidebar_find_token(const char *css_var);
 const csg_sidebar_row_t        *csg_uikit_sidebar_rows(size_t *out_count);
 const csg_sidebar_project_t    *csg_uikit_sidebar_projects(size_t *out_count);
 const csg_sidebar_parity_row_t *csg_uikit_sidebar_parity_rows(size_t *out_count);
+const csg_sidebar_icon_t       *csg_uikit_sidebar_icons(size_t *out_count);
+const csg_sidebar_icon_t       *csg_uikit_sidebar_find_icon(const char *name);
 
 #ifdef __cplusplus
 }

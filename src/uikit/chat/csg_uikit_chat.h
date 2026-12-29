@@ -33,6 +33,27 @@ extern "C" {
 #define CSG_CHAT_ARTIFACT_MAX_WIDTH_PX       896.0f
 #define CSG_CHAT_AUTO_SCROLL_THRESHOLD_PX     25.0f
 #define CSG_CHAT_SCROLL_BTN_THRESHOLD_PX     100.0f
+#define CSG_CHAT_SPINNER_SIZE_PX              16.0f
+#define CSG_CHAT_SPINNER_DOT_PX                4.0f
+#define CSG_CHAT_SPINNER_GAP_PX                2.0f
+#define CSG_CHAT_ACTION_BTN_PX                24.0f
+#define CSG_CHAT_ACTION_ICON_PX               16.0f
+
+/* Verbatim Material Symbols weight-300 icon IDs for chat controls. */
+typedef enum {
+	CSG_CHAT_ICON_COPY = 0,
+	CSG_CHAT_ICON_CHECK,
+	CSG_CHAT_ICON_FORK,
+	CSG_CHAT_ICON_THUMB_UP,
+	CSG_CHAT_ICON_THUMB_DOWN,
+	CSG_CHAT_ICON_UNDO,
+	CSG_CHAT_ICON_CHEVRON_RIGHT,
+	CSG_CHAT_ICON_DIFFERENCE,
+	CSG_CHAT_ICON_ARTIFACT_DOC,
+	CSG_CHAT_ICON_SCROLL_DOWN,
+	CSG_CHAT_ICON_ERROR,
+	CSG_CHAT_ICON_COUNT
+} csg_chat_icon_id_t;
 
 /* Event IDs bound on chat surface nodes (1<<CSG_EV_CLICK = 0x02) */
 enum {
@@ -48,10 +69,16 @@ enum {
 	CSG_CHAT_EV_OPEN_ARTIFACT      = 420,
 	CSG_CHAT_EV_OPEN_FILE          = 421,
 	CSG_CHAT_EV_TOGGLE_DIFF_FILE   = 422,
+	CSG_CHAT_EV_REVIEW_DIFF        = 423,
 	CSG_CHAT_EV_SCROLL_BOTTOM      = 430,
 	CSG_CHAT_EV_DISMISS_BANNER     = 431,
+	CSG_CHAT_EV_OPEN_RUNNING_ITEMS = 432,
+	CSG_CHAT_EV_TOGGLE_WORKED_FOR  = 433,
 	CSG_CHAT_EV_SELECT_IMPORTED    = 440
 };
+
+/* Verbatim SVG markup lookup (NULL if id is out of range). */
+const char *csg_uikit_chat_icon_svg(csg_chat_icon_id_t id);
 
 /* Primary default chat surface (Conversation). */
 const csg_uikit_surface_t *csg_uikit_chat_surface(void);
@@ -61,6 +88,7 @@ const csg_uikit_surface_t *csg_uikit_chat_conversation_surface(void);
 const csg_uikit_surface_t *csg_uikit_chat_turn_diff_surface(void);
 const csg_uikit_surface_t *csg_uikit_chat_files_surface(void);
 const csg_uikit_surface_t *csg_uikit_chat_empty_surface(void);
+const csg_uikit_surface_t *csg_uikit_chat_status_card_surface(void);
 
 #ifdef __cplusplus
 }

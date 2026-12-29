@@ -106,6 +106,19 @@ export function serializeComposerPrompt(el) {
   return walk(el);
 }
 
+function isAmbientModalBlocking() {
+  if (typeof document === "undefined") return false;
+  const s = document.getElementById("csg-settings-dialog");
+  if (s && s.isConnected && !s.hidden && !s.classList.contains("hidden") && s.style.display !== "none") {
+    return true;
+  }
+  const t = document.getElementById("csg-remote-trust-dialog");
+  if (t && t.isConnected && !t.hidden && !t.classList.contains("hidden") && t.style.display !== "none") {
+    return true;
+  }
+  return false;
+}
+
 function prefersReducedMotion() {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
   try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; }
@@ -372,10 +385,11 @@ export class CsgComposerController {
       this._renderSnowFromC(0);
       return;
     }
+    if (isAmbientModalBlocking() || document.hidden) return;
     this.lastTs = performance.now();
     const frame = (ts) => {
       this.rafId = 0;
-      if (!this.snowEnabled || document.hidden || !this.wasm || prefersReducedMotion()) return;
+      if (!this.snowEnabled || document.hidden || !this.wasm || prefersReducedMotion() || isAmbientModalBlocking()) return;
       const dt = Math.min(0.1, Math.max(0.001, (ts - this.lastTs) / 1000));
       this.lastTs = ts;
       this.wasm.csg_composer_snow_step(dt);
@@ -431,7 +445,10 @@ export class CsgComposerController {
     if (this.snowCanvas.width !== pxW) this.snowCanvas.width = pxW;
     if (this.snowCanvas.height !== pxH) this.snowCanvas.height = pxH;
     if (this.frostCanvas) {
-      const cardEl = this.rootEl?.querySelector("#csg-composer-card") || this.frostCanvas.parentElement;
+      if (!this._cardEl || !this._cardEl.isConnected) {
+        this._cardEl = this.rootEl?.querySelector("#csg-composer-card") || this.frostCanvas.parentElement;
+      }
+      const cardEl = this._cardEl;
       this._cardCssW = cardEl ? (cardEl.offsetWidth || cardEl.clientWidth || 766) : 766;
       this._cardCssH = cardEl ? (cardEl.offsetHeight || cardEl.clientHeight || 80) : 80;
     }
@@ -600,17 +617,20 @@ export class CsgComposerController {
       }
     });
 
-    /* Pause C snow engine on tab hide (zero idle timers) */
-    document.addEventListener("visibilitychange", () => {
+    /* Pause C snow engine on tab hide or modal open (zero idle timers) */
+    const onPauseSync = (ev) => {
+      const paused = Boolean(document.hidden || (ev && ev.detail && ev.detail.paused) || isAmbientModalBlocking());
       if (this.wasm) {
-        this.wasm.csg_composer_snow_set_idle(document.hidden ? 1 : 0);
+        this.wasm.csg_composer_snow_set_idle(paused ? 1 : 0);
       }
-      if (document.hidden) {
+      if (paused) {
         this._stopSnowLoop();
       } else if (this.snowEnabled) {
         this._startSnowLoop();
       }
-    });
+    };
+    document.addEventListener("visibilitychange", onPauseSync);
+    window.addEventListener("csg:ambient-pause-changed", onPauseSync);
 
     /* Adaptive ResizeObserver for snow ridge + frost canvas (skip no-op callbacks to avoid layout shift) */
     if (typeof ResizeObserver === "function") {
@@ -727,6 +747,8 @@ export class CsgComposerController {
       this.sendBtn.addEventListener("click", () => {
         if (this.streaming) {
           this.stopStreaming();
+        } else if (this.sendBtn.dataset.mode === "voice-live") {
+          window.dispatchEvent(new CustomEvent("csg:voice-live-toggle", { detail: { source: "composer_footer" } }));
         } else {
           this.submit();
         }
@@ -790,7 +812,15 @@ export class CsgComposerController {
         const usageBtn = ev.target.closest("[data-model-action='view_usage']");
         if (usageBtn) {
           this.toggleMenu(null);
-          if (this.onViewUsage) this.onViewUsage();
+          if (this.onViewUsage) {
+            this.onViewUsage();
+          } else if (typeof window !== "undefined" && typeof window.csgToggleUsagePopover === "function") {
+            window.csgToggleUsagePopover();
+          } else if (typeof window !== "undefined" && typeof window.CSGProfileDropdown?.toggleUsage === "function") {
+            window.CSGProfileDropdown.toggleUsage();
+          } else {
+            window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage" } }));
+          }
           return;
         }
         const item = ev.target.closest("[data-model-name]");
@@ -1072,19 +1102,7 @@ export class CsgComposerController {
       this.placeholderEl.dataset.hidden = len > 0 ? "true" : "false";
     }
     if (this.sendBtn) {
-      const enabled = this.streaming || hasContent;
-      this.sendBtn.dataset.ready = enabled ? "true" : "false";
-      if (this.streaming) {
-        this.sendBtn.removeAttribute("data-empty");
-      } else {
-        this.sendBtn.setAttribute("data-empty", hasContent ? "0" : "1");
-      }
-      this.sendBtn.disabled = !enabled;
-      if (enabled) {
-        this.sendBtn.removeAttribute("aria-disabled");
-      } else {
-        this.sendBtn.setAttribute("aria-disabled", "true");
-      }
+      syncComposerSendOrVoiceLiveButton(this.sendBtn, { hasContent, streaming: this.streaming });
     }
   }
 
@@ -1378,10 +1396,28 @@ export class CsgComposerPalette {
 
   _autoGrow() {
     if (!this.inputEl || this.inputEl.tagName === "INPUT") return;
-    this.inputEl.style.height = "auto";
-    const nextH = Math.min(this.inputEl.scrollHeight || 40, 300);
-    this.inputEl.style.height = `${Math.max(40, nextH)}px`;
-    this.inputEl.style.overflowY = (this.inputEl.scrollHeight || 0) > 300 ? "auto" : "hidden";
+    if (this._autoGrowRaf) return;
+    const measureAndApply = () => {
+      this._autoGrowRaf = 0;
+      if (!this.inputEl || !this.inputEl.isConnected) return;
+      this.inputEl.style.height = "auto";
+      const sh = this.inputEl.scrollHeight || 0;
+      const nextH = `${Math.max(40, Math.min(sh || 40, 300))}px`;
+      const nextOverflow = sh > 300 ? "auto" : "hidden";
+      if (this._lastAutoGrowH !== nextH) {
+        this._lastAutoGrowH = nextH;
+      }
+      this.inputEl.style.height = nextH;
+      if (this._lastAutoGrowOverflow !== nextOverflow) {
+        this._lastAutoGrowOverflow = nextOverflow;
+        this.inputEl.style.overflowY = nextOverflow;
+      }
+    };
+    if (typeof requestAnimationFrame === "function") {
+      this._autoGrowRaf = requestAnimationFrame(measureAndApply);
+    } else {
+      measureAndApply();
+    }
   }
 
   pushHistory(text) {
@@ -1395,22 +1431,14 @@ export class CsgComposerPalette {
 
   setStreaming(active) {
     this.streaming = Boolean(active);
-    const sendBtn = this.hostEl?.querySelector('#csg-shell-send, #csg-composer-send-btn, [data-testid="send-button"], button[aria-label="Send message"], button[aria-label="Stop"]');
+    if (!this._sendBtnEl || !this._sendBtnEl.isConnected) {
+      this._sendBtnEl = this.hostEl?.querySelector('#csg-shell-send, #csg-composer-send-btn, [data-testid="send-button"], button[aria-label="Send message"], button[aria-label="Stop"]') || null;
+    }
+    const sendBtn = this._sendBtnEl;
     if (sendBtn) {
-      sendBtn.dataset.streaming = this.streaming ? "true" : "false";
-      sendBtn.setAttribute("aria-label", this.streaming ? "Stop" : "Send message");
-      if (this.streaming) {
-        sendBtn.removeAttribute("data-empty");
-        sendBtn.disabled = false;
-        sendBtn.removeAttribute("aria-disabled");
-      } else {
-        const text = serializeComposerPrompt(this.inputEl).trim();
-        const hasContent = text.length > 0 || this.attachments.length > 0;
-        sendBtn.setAttribute("data-empty", hasContent ? "0" : "1");
-        sendBtn.disabled = !hasContent;
-        if (hasContent) sendBtn.removeAttribute("aria-disabled");
-        else sendBtn.setAttribute("aria-disabled", "true");
-      }
+      const text = serializeComposerPrompt(this.inputEl).trim();
+      const hasContent = text.length > 0 || this.attachments.length > 0;
+      syncComposerSendOrVoiceLiveButton(sendBtn, { hasContent, streaming: this.streaming });
     }
     if (!this.streaming && this.abortController) {
       this.abortController = null;
@@ -2435,73 +2463,89 @@ export class CsgComposerPalette {
 }
 
 /* ============================================================================
- * Wave 26c: Agent Permissions / Execution Mode Selector (5 modes, Turbo default)
- * Works with verbatim Antigravity dropdown classes on both standalone composer
- * (#csg-composer-mode-btn) and live shell permissions trigger without colliding
- * with shell_hydrate.js.
+ * Agent Permissions / Execution Mode Selector (100% verbatim 3-item preset list
+ * from parity/dom/menus/diffs/10_execution_mode_menu.json, Turbo default)
  * ============================================================================ */
 
 export const PERMISSION_STORAGE_KEY = "csg.permission.mode";
 
+const AGY_GLASS_PANEL_STYLE = Object.freeze({
+  backgroundColor: "rgb(19, 19, 23)",
+  border: "1px solid rgba(255, 255, 255, 0.086)",
+  borderRadius: "12px",
+  padding: "4px",
+  gap: "1px",
+  boxShadow: "rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.376) 0px 20px 44px -12px, rgba(0, 0, 0, 0.275) 0px 3px 10px -2px",
+  backdropFilter: "blur(20px) saturate(1.6)",
+  color: "rgb(255, 255, 255)"
+});
+
+const AGY_INFO_CIRCLE_PATH = "M450-290h60V-520H450v230Zm52.92-307.75q9.38-9.29 9.38-23.02t-9.29-23.02T480-653.07t-23.02,9.29t-9.29,23.02t9.38,23.02T480-588.46t22.92-9.29ZM480.07-100q-78.84,0-148.2-29.92T211.18-211.13T129.93-331.76T100-479.93t29.92-148.2t81.21-120.68t120.63-81.25T479.93-860t148.2,29.92t120.68,81.21t81.25,120.63T860-480.07t-29.92,148.2T748.87-211.18T628.24-129.93T480.07-100ZM480-160q134,0 227-93t93-227T707-707T480-800T253-707T160-480t93,227t227,93Zm0-320Z";
+const AGY_CHECK_PATH = "M382-339.38L727.54-684.92q8.92-8.92 20.88-9.12t21.27,9.12T779-663.54t-9.31,21.38l-362.38,363Q396.46-268.31 382-268.31t-25.31-10.85l-167-167q-8.92-8.92-8.81-21.19t9.42-21.58t21.38-9.31t21.38,9.31L382-339.38Z";
+
 export const PERMISSION_MODES = Object.freeze([
   Object.freeze({
-    id: "Turbo",
-    label: "Turbo",
-    description: "Auto-run everything without restrictions.",
-    isDefault: true,
-    iconPath: "M502.92-344.77q9.38-9.38 9.38-22.92t-9.38-22.92T480-400t-22.92,9.38t-9.38,22.92t9.38,22.92T480-335.39t22.92-9.38ZM450-471.54h60V-664.61H450v193.08Zm30,370.77Q350.23-136.16 265.12-253.54T180-516V-746.15L480-858.46L780-746.15V-516q0,145.08-85.11,262.46T480-100.77ZM480-164q104-33 172-132t68-220V-705L480-794.62L240-705v189q0,121 68,220T480-164Zm0-315.62Z"
+    id: "Request Review",
+    label: "Request Review",
+    testid: "permissions-preset-option-default",
+    description: "Run commands in sandbox; ask before sensitive operations.",
+    badge: null,
+    hasInfoIcon: false,
+    isDefault: false,
+    iconPath: "M252.31-100q-29.92,0-51.11-21.19T180-172.31V-547.69q0-29.92 21.19-51.11T252.31-620H300v-80q0-74.92 52.54-127.46T480-880t127.46,52.54T660-700v80h47.69q29.92,0 51.11,21.19T780-547.69v375.38q0,29.92-21.19,51.11T707.69-100H252.31Zm0-60H707.69q5.39,0 8.85-3.46t3.46-8.85V-547.69q0-5.39-3.46-8.85T707.69-560H252.31q-5.39,0-8.85,3.46T240-547.69v375.38q0,5.39 3.46,8.85t8.85,3.46ZM529.58-310.42Q550-330.85 550-360t-20.42-49.58T480-430t-49.58,20.42T410-360t20.42,49.58T480-290t49.58-20.42ZM360-620H600v-80q0-50-35-85t-85-35t-85,35t-35,85v80ZM240-160q0,0 0-3.46t0-8.85V-547.69q0-5.39 0-8.85t0-3.46t0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z"
   }),
   Object.freeze({
     id: "Auto",
     label: "Auto",
-    description: "Auto-run safe actions automatically.",
+    testid: "permissions-preset-option-auto",
+    description: "Automatically decide if commands run.",
+    badge: null,
+    hasInfoIcon: false,
     isDefault: false,
-    iconPath: "M438-336l226-226-43-43-183 183-85-85-43 43 128 128Zm42 236q-130-35-215-153T180-516v-230l300-112 300 112v230q0 145-85 263T480-100Zm0-63q104-33 172-132t68-221v-189l-240-90-240 90v189q0 122 68 221t172 132Z"
+    iconPath: "M480-100.77Q350.23-136.16 265.12-253.54T180-516V-746.15L480-858.46L780-746.15V-516q0,145.08-85.11,262.46T480-100.77ZM480-164q104-33 172-132t68-220V-705L480-794.62L240-705v189q0,121 68,220T480-164Zm0-315.62Z"
   }),
   Object.freeze({
-    id: "Ask",
-    label: "Ask",
-    description: "Ask before running commands or edits.",
-    isDefault: false,
-    iconPath: "M478-240q21 0 35.5-14.5T528-290q0-21-14.5-35.5T478-340q-21 0-35.5 14.5T428-290q0 21 14.5 35.5T478-240Zm-36-154h74q0-33 7.5-52t42.5-52q26-26 41-49.5t15-56.5q0-56-41-86t-97-30q-57 0-92.5 30T342-618l66 26q5-18 22.5-39t53.5-21q32 0 48 17.5t16 38.5q0 20-12 37.5T506-526q-44 39-54 59t-10 73Zm38 294q-130-35-215-153T180-516v-230l300-112 300 112v230q0 145-85 263T480-100Zm0-63q104-33 172-132t68-221v-189l-240-90-240 90v189q0 122 68 221t172 132Z"
-  }),
-  Object.freeze({
-    id: "Plan",
-    label: "Plan",
-    description: "Plan only, read-only exploration.",
-    isDefault: false,
-    iconPath: "M320-240h320v-60H320v60Zm0-160h320v-60H320v60ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z"
-  }),
-  Object.freeze({
-    id: "Review",
-    label: "Review",
-    description: "Require review before applying changes.",
-    isDefault: false,
-    iconPath: "M480-320q75 0 127.5-52.5T660-500q0-75-52.5-127.5T480-680q-75 0-127.5 52.5T300-500q0 75 52.5 127.5T480-320Zm0-60q-50 0-85-35t-35-85q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35Zm0 180q-146 0-266-81.5T40-500q54-137 174-218.5T480-800q146 0 266 81.5T920-500q-54 137-174 218.5T480-200Zm0-60q119 0 218.5-64.5T854-500q-56-111-155.5-175.5T480-740q-119 0-218.5 64.5T106-500q56 111 155.5 175.5T480-260Z"
+    id: "Turbo",
+    label: "Turbo",
+    testid: "permissions-preset-option-turbo",
+    description: "Run all commands without restrictions.",
+    badge: "From settings",
+    hasInfoIcon: true,
+    isDefault: true,
+    iconPath: "M502.92-344.77q9.38-9.38 9.38-22.92t-9.38-22.92T480-400t-22.92,9.38t-9.38,22.92t9.38,22.92T480-335.39t22.92-9.38ZM450-471.54h60V-664.61H450v193.08Zm30,370.77Q350.23-136.16 265.12-253.54T180-516V-746.15L480-858.46L780-746.15V-516q0,145.08-85.11,262.46T480-100.77ZM480-164q104-33 172-132t68-220V-705L480-794.62L240-705v189q0,121 68,220T480-164Zm0-315.62Z"
   })
 ]);
 
 const PERM_TESTID_ATTR = "data-" + "testid";
 const PERM_TESTID_VALUE = "permissions-selector-trigger";
 const AGY_PERMISSION_MENU_CLASS =
-  "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[240px] scrollbar-none flex flex-col overflow-y-auto p-1 gap-px";
+  "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col overflow-y-auto p-1 gap-px max-w-[calc(100vw-16px)]";
 const AGY_PERMISSION_ITEM_CLASS =
-  "agy-overlay-item flex items-center justify-between gap-2 w-full rounded-md px-2 py-1.5 text-left text-sm cursor-pointer transition-colors hover:bg-secondary";
+  "agy-overlay-item group w-full pr-2 pl-2 text-left text-compact cursor-pointer outline-none no-focus-ring transition-colors select-none flex items-center rounded-md py-1.5 gap-1.5 focus:bg-secondary focus:text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground";
 
 export function normalizePermissionMode(raw) {
   const s = String(raw || "").trim().toLowerCase();
   if (!s) return "Turbo";
   if (s === "turbo") return "Turbo";
   if (s === "auto" || s === "fast") return "Auto";
-  if (s === "ask") return "Ask";
-  if (s === "plan" || s === "planning") return "Plan";
-  if (s === "review" || s === "request review" || s === "manual review") return "Review";
+  if (
+    s === "request review" ||
+    s === "request-review" ||
+    s === "default" ||
+    s === "review" ||
+    s === "manual review" ||
+    s === "ask" ||
+    s === "plan" ||
+    s === "planning"
+  ) {
+    return "Request Review";
+  }
   return "Turbo";
 }
 
 function findPermissionModeEntry(mode) {
   const norm = normalizePermissionMode(mode);
-  return PERMISSION_MODES.find((m) => m.id === norm) || PERMISSION_MODES[0];
+  return PERMISSION_MODES.find((m) => m.id === norm) || PERMISSION_MODES[2];
 }
 
 function readStoredPermissionMode() {
@@ -2514,18 +2558,151 @@ function readStoredPermissionMode() {
   return "Turbo";
 }
 
-function createPermissionIconSvg(entry) {
+function applyGlassPanelStyles(el) {
+  if (!el || !el.style) return;
+  el.style.backgroundColor = AGY_GLASS_PANEL_STYLE.backgroundColor;
+  el.style.border = AGY_GLASS_PANEL_STYLE.border;
+  el.style.borderRadius = AGY_GLASS_PANEL_STYLE.borderRadius;
+  el.style.padding = AGY_GLASS_PANEL_STYLE.padding;
+  el.style.gap = AGY_GLASS_PANEL_STYLE.gap;
+  el.style.boxShadow = AGY_GLASS_PANEL_STYLE.boxShadow;
+  el.style.backdropFilter = AGY_GLASS_PANEL_STYLE.backdropFilter;
+  el.style.webkitBackdropFilter = AGY_GLASS_PANEL_STYLE.backdropFilter;
+  el.style.color = AGY_GLASS_PANEL_STYLE.color;
+}
+
+function createMaterialIconSvg(pathD, size = 18, extraClass = "shrink-0", viewBox = "0 -960 960 960") {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("width", "14");
-  svg.setAttribute("height", "14");
-  svg.setAttribute("viewBox", "0 -960 960 960");
+  svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("viewBox", viewBox);
   svg.setAttribute("fill", "currentColor");
   svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("class", "shrink-0");
+  svg.setAttribute("class", extraClass);
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", entry.iconPath);
+  path.setAttribute("d", pathD);
   svg.appendChild(path);
   return svg;
+}
+
+function createPermissionIconSvg(entry, size = 14) {
+  return createMaterialIconSvg(entry.iconPath, size, "shrink-0");
+}
+
+function syncComposerSendOrVoiceLiveButton(btn, { hasContent = false, streaming = false } = {}) {
+  if (!btn) return;
+  btn.dataset.streaming = streaming ? "true" : "false";
+  const voiceIcon = btn.querySelector('[data-csg-voice-live-icon="1"]');
+  const arrowIcon = btn.querySelector('[data-csg-send-arrow-icon="1"]');
+  if (streaming) {
+    btn.dataset.ready = "true";
+    btn.dataset.mode = "stop";
+    btn.removeAttribute("data-empty");
+    btn.setAttribute("aria-label", "Stop");
+    btn.disabled = false;
+    btn.removeAttribute("aria-disabled");
+    if (voiceIcon) voiceIcon.classList.add("hidden");
+    if (arrowIcon) arrowIcon.classList.remove("hidden");
+    return;
+  }
+  if (hasContent) {
+    btn.dataset.ready = "true";
+    btn.dataset.mode = "send";
+    btn.setAttribute("data-empty", "0");
+    btn.setAttribute("aria-label", "Send message");
+    btn.disabled = false;
+    btn.removeAttribute("aria-disabled");
+    if (voiceIcon) voiceIcon.classList.add("hidden");
+    if (arrowIcon) arrowIcon.classList.remove("hidden");
+  } else {
+    btn.dataset.ready = "false";
+    btn.dataset.mode = "voice-live";
+    btn.setAttribute("data-empty", "1");
+    btn.setAttribute("aria-label", "Start Voice Live");
+    btn.disabled = false;
+    btn.removeAttribute("aria-disabled");
+    if (voiceIcon) voiceIcon.classList.remove("hidden");
+    if (arrowIcon) arrowIcon.classList.add("hidden");
+  }
+}
+
+function bindMenuKeyboardNav(menuEl, { onClose, triggerEl, getItems, inputEl } = {}) {
+  if (!menuEl) return;
+  const listItems = () => {
+    if (typeof getItems === "function") return getItems();
+    return Array.from(menuEl.querySelectorAll('[role="menuitem"], [role="menuitemradio"]')).filter((el) => !el.hidden && !el.disabled);
+  };
+  let activeIdx = -1;
+  const setActive = (idx) => {
+    const items = listItems();
+    if (!items.length) {
+      activeIdx = -1;
+      return;
+    }
+    const next = ((idx % items.length) + items.length) % items.length;
+    items.forEach((el, i) => {
+      if (i === next) {
+        el.setAttribute("data-highlighted", "");
+        el.style.backgroundColor = "rgba(255, 255, 255, 0.075)";
+      } else {
+        el.removeAttribute("data-highlighted");
+        el.style.backgroundColor = "";
+      }
+    });
+    activeIdx = next;
+    if (!inputEl && typeof items[next].focus === "function") {
+      items[next].focus();
+    } else if (typeof items[next].scrollIntoView === "function") {
+      items[next].scrollIntoView({ block: "nearest" });
+    }
+  };
+  menuEl.addEventListener("pointermove", (ev) => {
+    const items = listItems();
+    const hit = ev.target && typeof ev.target.closest === "function" ? ev.target.closest('[role="menuitem"], [role="menuitemradio"]') : null;
+    if (!hit) return;
+    const idx = items.indexOf(hit);
+    if (idx >= 0 && idx !== activeIdx) setActive(idx);
+  });
+  menuEl.addEventListener("keydown", (ev) => {
+    const items = listItems();
+    if (ev.key === "ArrowDown") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      setActive(activeIdx + 1);
+    } else if (ev.key === "ArrowUp") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      setActive(activeIdx <= 0 ? items.length - 1 : activeIdx - 1);
+    } else if (ev.key === "Home") {
+      if (inputEl && ev.target === inputEl) return;
+      ev.preventDefault();
+      setActive(0);
+    } else if (ev.key === "End") {
+      if (inputEl && ev.target === inputEl) return;
+      ev.preventDefault();
+      setActive(items.length - 1);
+    } else if (ev.key === "Enter" || (ev.key === " " && !(inputEl && ev.target === inputEl))) {
+      if (activeIdx >= 0 && items[activeIdx]) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        items[activeIdx].click();
+      }
+    } else if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (typeof onClose === "function") onClose();
+      if (triggerEl && typeof triggerEl.focus === "function") triggerEl.focus();
+    }
+  });
+}
+
+function shouldUseCustomComposer() {
+  try {
+    return typeof window !== "undefined" && Boolean(window.CSGVdomApplier?.shouldUseCustom?.("composer"));
+  } catch {
+    return false;
+  }
 }
 
 export class CsgPermissionModeController {
@@ -2567,8 +2744,16 @@ export class CsgPermissionModeController {
       staticMenu.querySelectorAll("[data-mode-value]").forEach((el) => {
         const checked = normalizePermissionMode(el.dataset.modeValue) === entry.id;
         el.setAttribute("aria-checked", String(checked));
+        el.style.color = checked ? "rgb(255, 255, 255)" : "rgb(188, 189, 198)";
         const chk = el.querySelector(".csg-check");
-        if (chk) chk.textContent = checked ? "\u2713" : "";
+        if (chk) {
+          chk.textContent = "";
+          if (checked) {
+            const checkSvg = createMaterialIconSvg(AGY_CHECK_PATH, 16, "shrink-0");
+            checkSvg.setAttribute(PERM_TESTID_ATTR, "menu-item-check");
+            chk.appendChild(checkSvg);
+          }
+        }
       });
     }
   }
@@ -2629,6 +2814,9 @@ export class CsgPermissionModeController {
 
   openMenu(triggerEl) {
     if (!triggerEl || typeof document === "undefined") return;
+    if (typeof window !== "undefined" && typeof window.csgChatBarSwitchers?.closePopover === "function") {
+      window.csgChatBarSwitchers.closePopover();
+    }
     this.closeMenu();
     document.querySelectorAll(".csg-popover-menu").forEach((el) => el.remove());
 
@@ -2636,16 +2824,37 @@ export class CsgPermissionModeController {
     menu.className = AGY_PERMISSION_MENU_CLASS;
     menu.setAttribute("role", "menu");
     menu.setAttribute("aria-orientation", "vertical");
-    menu.setAttribute("aria-label", "Agent permissions");
+    menu.setAttribute("aria-label", "Local Permissions");
+    menu.setAttribute(PERM_TESTID_ATTR, "permissions-menu");
+    menu.dataset.side = "top";
+    menu.dataset.align = "end";
     menu.dataset.permissionMenu = "true";
     menu.style.position = "fixed";
     menu.style.zIndex = "9999";
+    menu.style.width = "406px";
+    menu.style.maxWidth = "calc(100vw - 16px)";
+    applyGlassPanelStyles(menu);
+
+    const group = document.createElement("div");
+    group.setAttribute("role", "group");
+    group.setAttribute(PERM_TESTID_ATTR, "permissions-project-options");
+    group.className = "flex flex-col";
+    group.style.gap = "1px";
+
+    const hdrRow = document.createElement("div");
+    hdrRow.className = "flex items-center gap-1 select-none";
+    hdrRow.style.padding = "0px 8px 4px 8px";
 
     const hdr = document.createElement("div");
-    hdr.className = "text-sm px-2 pb-1 text-muted-foreground font-medium select-none";
+    hdr.className = "text-muted-foreground font-medium select-none truncate";
     hdr.setAttribute("role", "presentation");
+    hdr.style.fontSize = "12px";
+    hdr.style.fontWeight = "450";
+    hdr.style.lineHeight = "16px";
+    hdr.style.color = "rgb(135, 136, 143)";
     hdr.textContent = "Local Permissions";
-    menu.appendChild(hdr);
+    hdrRow.appendChild(hdr);
+    group.appendChild(hdrRow);
 
     const active = findPermissionModeEntry(this.mode);
     for (const entry of PERMISSION_MODES) {
@@ -2655,41 +2864,85 @@ export class CsgPermissionModeController {
       item.className = AGY_PERMISSION_ITEM_CLASS;
       item.setAttribute("role", "menuitemradio");
       item.setAttribute("aria-checked", String(checked));
+      item.setAttribute(PERM_TESTID_ATTR, entry.testid);
       item.dataset.permissionMode = entry.id;
-
-      const left = document.createElement("div");
-      left.className = "flex items-start gap-2 min-w-0";
+      item.style.padding = "6px 8px";
+      item.style.gap = "6px";
+      item.style.borderRadius = "7px";
+      item.style.minHeight = "46.5625px";
+      item.style.border = "0";
+      item.style.background = "transparent";
+      item.style.fontSize = "13px";
+      item.style.fontWeight = "350";
+      item.style.lineHeight = "18.5714px";
+      item.style.color = checked ? "rgb(255, 255, 255)" : "rgb(188, 189, 198)";
 
       const iconWrap = document.createElement("span");
-      iconWrap.className = "mt-0.5 text-secondary-foreground shrink-0";
-      iconWrap.appendChild(createPermissionIconSvg(entry));
+      iconWrap.setAttribute("data-icon", "");
+      iconWrap.className = "flex shrink-0 items-center justify-center";
+      iconWrap.style.width = "18px";
+      iconWrap.style.height = "18px";
+      iconWrap.appendChild(createPermissionIconSvg(entry, 18));
 
-      const textCol = document.createElement("div");
-      textCol.className = "flex flex-col min-w-0";
+      const textCol = document.createElement("span");
+      textCol.className = "flex min-w-0 flex-col";
 
       const titleRow = document.createElement("span");
-      titleRow.className = "font-medium text-foreground inline-flex items-center gap-1.5";
-      titleRow.textContent = entry.label;
-      if (entry.isDefault) {
-        const badge = document.createElement("span");
-        badge.className = "text-xs text-muted-foreground font-normal";
-        badge.textContent = "Default";
-        titleRow.appendChild(badge);
+      titleRow.className = "flex items-center gap-1.5 min-w-0";
+
+      const titleText = document.createElement("span");
+      titleText.className = "truncate";
+      titleText.textContent = entry.label;
+      titleRow.appendChild(titleText);
+
+      if (entry.badge) {
+        const badgeOuter = document.createElement("span");
+        badgeOuter.setAttribute(PERM_TESTID_ATTR, "permissions-default-tag");
+        badgeOuter.className = "shrink-0 whitespace-nowrap";
+
+        const badgeInner = document.createElement("span");
+        badgeInner.className = "bg-secondary opacity-70 flex items-center gap-1 rounded-full px-1.5";
+        badgeInner.style.fontSize = "12px";
+        badgeInner.style.fontWeight = "350";
+        badgeInner.style.lineHeight = "16px";
+        badgeInner.style.height = "16px";
+        badgeInner.style.color = "rgb(255, 255, 255)";
+        badgeInner.style.backgroundColor = "rgba(255, 255, 255, 0.075)";
+        badgeInner.style.padding = "0 6px";
+
+        const badgeLabel = document.createElement("span");
+        badgeLabel.textContent = entry.badge;
+        badgeInner.appendChild(badgeLabel);
+
+        if (entry.hasInfoIcon) {
+          badgeInner.appendChild(createMaterialIconSvg(AGY_INFO_CIRCLE_PATH, 12, "h-3 w-3 flex-none"));
+        }
+        badgeOuter.appendChild(badgeInner);
+        titleRow.appendChild(badgeOuter);
       }
 
       const desc = document.createElement("span");
-      desc.className = "text-xs text-muted-foreground";
+      desc.className = "truncate";
+      desc.style.fontSize = "12px";
+      desc.style.fontWeight = "350";
+      desc.style.lineHeight = "16px";
+      desc.style.color = "rgb(135, 136, 143)";
       desc.textContent = entry.description;
 
       textCol.append(titleRow, desc);
-      left.append(iconWrap, textCol);
 
-      const check = document.createElement("span");
-      check.className = "shrink-0 text-foreground font-medium w-4 text-right";
-      check.setAttribute("aria-hidden", "true");
-      check.textContent = checked ? "\u2713" : "";
+      const checkOuter = document.createElement("span");
+      checkOuter.className = "ml-auto flex shrink-0 items-center justify-center";
+      checkOuter.style.width = "16px";
+      checkOuter.style.height = "16px";
+      checkOuter.setAttribute("aria-hidden", "true");
+      if (checked) {
+        const checkSvg = createMaterialIconSvg(AGY_CHECK_PATH, 16, "shrink-0");
+        checkSvg.setAttribute(PERM_TESTID_ATTR, "menu-item-check");
+        checkOuter.appendChild(checkSvg);
+      }
 
-      item.append(left, check);
+      item.append(iconWrap, textCol, checkOuter);
       item.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -2697,8 +2950,14 @@ export class CsgPermissionModeController {
         this.closeMenu();
         triggerEl.focus();
       });
-      menu.appendChild(item);
+      group.appendChild(item);
     }
+
+    menu.appendChild(group);
+    bindMenuKeyboardNav(menu, {
+      onClose: () => this.closeMenu(),
+      triggerEl
+    });
 
     document.body.appendChild(menu);
     const rect = triggerEl.getBoundingClientRect();
@@ -2719,9 +2978,13 @@ export class CsgPermissionModeController {
     triggerEl.setAttribute("aria-expanded", "true");
     this.menuEl = menu;
     this.activeTrigger = triggerEl;
+    if (typeof window !== "undefined") {
+      window.CSGOverlayCoordinator?.claim?.("composer-popover", () => this.closeMenu());
+    }
   }
 
   closeMenu() {
+    const hadMenu = Boolean(this.menuEl);
     if (this.menuEl) {
       this.menuEl.remove();
       this.menuEl = null;
@@ -2729,6 +2992,9 @@ export class CsgPermissionModeController {
     if (this.activeTrigger) {
       this.activeTrigger.setAttribute("aria-expanded", "false");
       this.activeTrigger = null;
+    }
+    if (hadMenu && typeof window !== "undefined") {
+      window.CSGOverlayCoordinator?.release?.("composer-popover");
     }
   }
 
@@ -2812,6 +3078,9 @@ export class CsgPermissionModeController {
       document.addEventListener("click", this._onCaptureClick, true);
       document.addEventListener("click", this._onDocOutsideClick);
       document.addEventListener("keydown", this._onDocKeydown);
+      window.addEventListener("csg:close-all-popovers", (ev) => {
+        if (ev?.detail?.except !== "composer-popover") this.closeMenu();
+      });
       this._bound = true;
     }
     this.installStreamPayloadHook();
@@ -2880,34 +3149,33 @@ function createFourColorGeminiSparkleSvg(size = 14) {
 
   const lin = document.createElementNS(SVG_NS, "linearGradient");
   lin.setAttribute("id", ids.base);
-  lin.setAttribute("x1", "0%");
-  lin.setAttribute("y1", "0%");
-  lin.setAttribute("x2", "100%");
-  lin.setAttribute("y2", "100%");
+  lin.setAttribute("x1", "15%");
+  lin.setAttribute("y1", "15%");
+  lin.setAttribute("x2", "85%");
+  lin.setAttribute("y2", "85%");
   lin.append(
-    mkStop("0%", "#EA4335"),
-    mkStop("35%", "#FBBC04"),
-    mkStop("68%", "#34A853"),
-    mkStop("100%", "#4285F4")
+    mkStop("0%", "#b668a4"),
+    mkStop("48%", "#3884f4"),
+    mkStop("100%", "#4cbd9f")
   );
   defs.appendChild(lin);
 
   const radials = [
-    { gradId: ids.r, cx: "50%", cy: "6%", color: "#EA4335" },
-    { gradId: ids.y, cx: "6%", cy: "50%", color: "#FBBC04" },
-    { gradId: ids.g, cx: "50%", cy: "94%", color: "#34A853" },
-    { gradId: ids.b, cx: "94%", cy: "50%", color: "#4285F4" }
+    { gradId: ids.r, cx: "50%", cy: "6%", r: "52%", c0: "#b668a4", c1: "#994b75", mid: "45%", op: 0.72 },
+    { gradId: ids.y, cx: "6%", cy: "50%", r: "50%", c0: "#caaa6f", c1: "#c8af6c", mid: "48%", op: 0.78 },
+    { gradId: ids.g, cx: "50%", cy: "94%", r: "52%", c0: "#4cbd9f", c1: "#3eaf91", mid: "48%", op: 0.78 },
+    { gradId: ids.b, cx: "94%", cy: "50%", r: "54%", c0: "#3990f9", c1: "#3884f4", mid: "52%", op: 0.82 }
   ];
   for (const r of radials) {
     const rg = document.createElementNS(SVG_NS, "radialGradient");
     rg.setAttribute("id", r.gradId);
     rg.setAttribute("cx", r.cx);
     rg.setAttribute("cy", r.cy);
-    rg.setAttribute("r", "46%");
+    rg.setAttribute("r", r.r);
     rg.append(
-      mkStop("0%", r.color),
-      mkStop("45%", r.color, 0.85),
-      mkStop("100%", r.color, 0)
+      mkStop("0%", r.c0),
+      mkStop(r.mid, r.c1, r.op),
+      mkStop("100%", r.c1, 0)
     );
     defs.appendChild(rg);
   }
@@ -2923,12 +3191,21 @@ function createFourColorGeminiSparkleSvg(size = 14) {
   return svg;
 }
 
-/* Verbatim Antigravity Material Symbols paths from parity/dom/live_rip/{composer,usage}.html */
+/* Verbatim Antigravity Material Symbols paths from parity/dom/live_rip/{composer,usage}.html and captures/{09,11}_*.json */
 const SWITCHER_ICONS = Object.freeze({
   folder: "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H362q14.46,0 27.81,5.62T413-758.92L471.92-700H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-76.54-76.54q-1.92-1.92-4.04-2.69T362.38-720H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM160-240q0,0 0-3.46t0-8.85V-707.69q0-5.39 0-8.85t0-3.46t0,0.77t0,2.69V-640q0,0 0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z",
-  noProject: "M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q54 0 104-17.5t92-50.5L228-676q-33 42-50.5 92T160-480q0 134 93 227t227 93Zm252-124q33-42 50.5-92T800-480q0-134-93-227t-227-93q-54 0-104 17.5T284-732l448 448Z",
-  branch: "M85.39-150.77q-12.77,0-21.38-8.62t-8.62-21.38T64-202.15t21.38-8.62H874.61q12.77,0 21.38,8.62t8.62,21.38T896-159.39t-21.38,8.62H85.39Zm86.92-100q-30.31,0-51.31-21t-21-51.31V-738.46q0-30.31 21-51.31t51.31-21H787.69q30.31,0 51.31,21t21,51.31v415.38q0,30.31-21,51.31t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-738.46q0-4.62-3.85-8.46t-8.46-3.85H172.31q-4.62,0-8.46,3.85T160-738.46v415.38q0,4.62 3.85,8.46t8.46,3.85Zm-12.31,0q0,0 0-3.85t0-8.46V-738.46q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v415.38q0,4.62 0,8.46t0,3.85Z",
+  noProject: "M852.92-220.08L800-273V-627.69q0-5.39-3.46-8.85T787.69-640H434l-80-80l-60-60h85.54l80,80H787.69Q818-700 839-679t21,51.31v375.38q0,9.08-1.62,17.23t-5.46,15ZM825.54-49.54L695.08-180H172.31Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H180l60,60H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46H635.08L64.93-810.77l42.15-42.15L868.31-91.69L825.54-49.54ZM395.69-480ZM577-497Z",
+  computer: "M85.39-150.77q-12.77,0-21.38-8.62t-8.62-21.38T64-202.15t21.38-8.62H874.61q12.77,0 21.38,8.62t8.62,21.38T896-159.39t-21.38,8.62H85.39Zm86.92-100q-30.31,0-51.31-21t-21-51.31V-738.46q0-30.31 21-51.31t51.31-21H787.69q30.31,0 51.31,21t21,51.31v415.38q0,30.31-21,51.31t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-738.46q0-4.62-3.85-8.46t-8.46-3.85H172.31q-4.62,0-8.46,3.85T160-738.46v415.38q0,4.62 3.85,8.46t8.46,3.85Zm-12.31,0q0,0 0-3.85t0-8.46V-738.46q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v415.38q0,4.62 0,8.46t0,3.85Z",
+  branch: "M450-180V-467.85l-210-210V-560H180V-780H400v60H282.15L510-492.15V-180H450ZM580.15-536.77l-43.38-43.38L677.85-720H560v-60H780v220H720V-677.85L580.15-536.77Z",
+  search: "M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z",
+  settings: "M435.69-100q-20.46,0-35.35-13.58T382.23-147l-9.77-74.85q-16.08-5.38-32.96-15.08t-30.19-20.77L240-228.23q-18.85,8.31-37.88,1.62t-29.58-24.31l-45.08-78.15q-10.54-17.61-6.08-37.27t20.46-32.42l59.92-45q-1.38-8.92-1.96-17.92t-0.58-17.92q0-8.54 0.58-17.35t1.96-19.27l-59.92-45q-16-12.77-20.27-32.61t6.27-37.46l44.69-77q10.54-17.23 29.58-24.11T240-731l68.92,29.08q14.46-11.46 30.89-20.96t32.27-15.27L382.23-813q3.23-19.85 18.11-33.42T435.69-860h88.61q20.46,0 35.35,13.58T577.77-813l9.77,75.23q18,6.54 32.58,15.27t29.42,20.58L720.39-731q18.85-8.31 37.88-1.42t29.58,24.11l44.69,77.38q10.54,17.61 6.08,37.27t-20.46,32.42l-61.46,46.15q2.15,9.69 2.35,18.12T759.23-480q0,8.15-0.38,16.58t-2.77,19.27l60.31,45.39q16,12.77 20.65,32.42t-5.88,37.27l-45.31,77.77Q775.31-233.69 756.08-227T718-228.62l-68.46-29.46q-14.85,11.85-30.31,20.96t-31.69,14.88L577.77-147q-3.23,19.85-18.11,33.42T524.31-100H435.69ZM440-160h78.62L533-267.15q30.62-8 55.96-22.73t48.88-37.88L737.23-286l39.38-68l-86.77-65.38q5-15.54 6.81-30.46T698.46-480q0-15.62-1.81-30.15t-6.81-29.69L777.38-606L738-674L637.46-631.62q-20.08-21.46-48.12-37.92t-56.73-23.31L520-800H440.62L427.38-693.23q-30.62,7.23-56.54,22.15t-49.46,38.46L222-674l-39.38,68L269-541.62q-5,14.23-7,29.62t-2,32.38Q260-464 262-449t6.62,29.62l-86,65.38L222-286l99-42q22.77,23.38 48.69,38.31T427-266.77L440-160Zm40.46-200q49.92,0 84.96-35.04T600.46-480t-35.04-84.96T480.46-600q-50.54,0-85.27,35.04T360.46-480t34.73,84.96T480.46-360ZM480-480Z",
+  check: AGY_CHECK_PATH,
   attach: "M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z",
+  attachFile: "M706.92-334.23q0,97.46-67.81,165.85T474.23-100q-97.46,0-165.46-68.38t-68-165.85V-693.85q0-69.23 48.08-117.69T406.15-860t117.31,48.46t48.08,117.69v340.38q0,40.61-28.35,69.35t-68.96,28.73t-69.35-28.54t-28.73-69.54V-704.61h60v351.15q0,16.08 10.81,27.08t26.89,11t26.89-11t10.81-27.08V-694.23q-0.62-44.31-30.85-75.04T406.15-800t-74.85,30.92t-30.54,75.23v359.61q-0.62,72.54 50.15,123.38T474.23-160q71.54,0 121.5-50.85t51.19-123.38V-704.61h60v370.38Z",
+  mentionsAt: "M480-100q-78.77,0-148.11-29.96T211.23-211.23T129.96-331.89T100-480t29.96-148.11t81.27-120.65t120.65-81.27T480-860t148.11,29.96t120.65,81.27t81.27,120.65T860-480v48.77q0,54.77-37.62,93T730-300q-35.38,0-65.62-17.31t-47.77-47.62Q590.69-334 555.35-317T480-300q-74.92,0-127.46-52.54T300-480t52.54-127.46T480-660t127.46,52.54T660-480v48.77q0,29.46 20.27,50.35T730-360t49.73-20.88T800-431.23V-480q0-134-93-227T480-800T253-707T160-480t93,227t227,93H680v60H480Zm85-295q35-35 35-85t-35-85t-85-35t-85,35t-35,85t35,85t85,35t85-35Z",
+  browserRing: "M375.46-372.46Q418.62-329.31 480-329.31t104.54-43.15T627.69-477T584.54-581.54T480-624.69T375.46-581.54T332.31-477t43.15,104.54ZM480-255.46q11.85,0 23.08-1.19t22.08-3.81L438.46-110.77Q299-126.62 204.89-230.08t-94.11-246.8q0-38.84 7.42-75.37t22.27-69.82l147.62,255.8q28.6,49.87 79.35,80.34T480-255.46Zm0.09-443.07q-73.82,0-131.04,42.92T269.69-546.23L183-695.92q50.77-68.61 127.78-109.46t169.23-40.85q91.3,0 167.76,40.23T775.38-698.54H480.09Zm337.83,73.85q15.46,33.92 23.38,71.04t7.92,76.78q0,142.99-93.61,246.31T524.15-110.77L671.97-366.3q13.86-23.98 21.71-52.12T701.54-477q0-43.33-15.15-80.66t-41.85-67.03H817.92Z",
+  driveTriangle: "M276.39-140q-45.54,0-84.27-22.08t-61.19-60.61t-22.46-82.69t22.46-82.69L335.54-736.92q22.46-38.54 61.19-60.81T480-820t83.08,22.27t61,60.81L828.69-388.08q22.46,38.54 22.46,82.69t-22.46,82.69T767.5-162.08T683.61-140H276.39Zm0-60H483.77L338.85-450H237.77l-54.15,92.54q-14.77,24.54-14.27,52.58t14.27,52.19q13.77,24.54 38.81,38.62T276.39-200ZM480-326.54L552.23-450H407.77L480-326.54ZM553.69-200H683.61q28.92,0 53.27-14.08T776-252.69q14.77-24.15 14.77-52.19T776-357.46L671-536.77L514.46-266.54L553.69-200ZM272.23-510H586.69l49.85-85.77L571.39-706.92Q557-731.08 532.77-745.54T480-760q-28.92,0-53.46,14.27t-39.31,38.81L272.23-510Z",
+  actionsBox96: "M34.8076 65.435L65.4348 34.8076C66.0368 34.2056 66.3375 33.4985 66.3371 32.6863C66.3375 31.8741 66.0368 31.167 65.4348 30.565C64.8328 29.963 64.1257 29.6622 63.3135 29.6627C62.5012 29.6622 61.7941 29.963 61.1921 30.565L30.565 61.1924C29.963 61.7944 29.6622 62.5015 29.6627 63.3137C29.6622 64.1259 29.963 64.833 30.565 65.435C31.167 66.037 31.8741 66.3378 32.6863 66.3373C33.4985 66.3378 34.2056 66.037 34.8076 65.435ZM21.2308 82C19.2101 82 17.4998 81.3 16.0998 79.9C14.6998 78.5 13.9998 76.7897 13.9998 74.769V21.231C13.9998 19.2103 14.6998 17.5 16.0998 16.1C17.4998 14.7 19.2101 14 21.2308 14H74.7688C76.7894 14 78.4997 14.7 79.8997 16.1C81.2997 17.5 81.9997 19.2103 81.9997 21.231V74.769C81.9997 76.7897 81.2997 78.5 79.8997 79.9C78.4997 81.3 76.7894 82 74.7688 82H21.2308ZM21.2308 76H74.7688C75.0768 76 75.3588 75.8717 75.6148 75.615C75.8714 75.359 75.9998 75.077 75.9998 74.769V21.231C75.9998 20.923 75.8714 20.641 75.6148 20.385C75.3588 20.1283 75.0768 20 74.7688 20H21.2308C20.9228 20 20.6408 20.1283 20.3848 20.385C20.1281 20.641 19.9998 20.923 19.9998 21.231V74.769C19.9998 75.077 20.1281 75.359 20.3848 75.615C20.6408 75.8717 20.9228 76 21.2308 76Z",
   terminal: "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H160v400Zm140-40-56-56 103-104-104-104 57-56 160 160-160 160Zm180 0v-80h240v80H480Z",
   usage: "M100-140v-60H860v60H100Zm40-115.38V-500H240v244.61H140Zm193.08,0V-700h100v444.61h-100Zm193.46,0V-580h100v324.61h-100Zm193.46,0V-820H820v564.61H720Z",
   lock: "M240-80q-33 0-56.5-23.5T160-160v-400q0-33 23.5-56.5T240-640h40v-80q0-83 58.5-141.5T480-920q83 0 141.5 58.5T680-720v80h40q33 0 56.5 23.5T800-560v400q0 33-23.5 56.5T720-80H240Zm0-80h480v-400H240v400Zm240-120q33 0 56.5-23.5T560-360q0-33-23.5-56.5T480-440q-33 0-56.5 23.5T400-360q0 33 23.5 56.5T480-280ZM360-640h240v-80q0-50-35-85t-85-35q-50 0-85 35t-35 85v80ZM240-160v-400 400Z",
@@ -2936,30 +3213,28 @@ const SWITCHER_ICONS = Object.freeze({
   chevronRight: "M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"
 });
 
-function createBranchIconSvg(size = 14) {
+function createNewFolderIconSvg(size = 16) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("xmlns", ns);
   svg.setAttribute("width", String(size));
   svg.setAttribute("height", String(size));
-  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1.35");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("class", "shrink-0");
-  for (const [cx, cy] of [["4.5", "3.5"], ["4.5", "12.5"], ["11.5", "5.5"]]) {
-    const c = document.createElementNS(ns, "circle");
-    c.setAttribute("cx", cx);
-    c.setAttribute("cy", cy);
-    c.setAttribute("r", "1.5");
-    svg.appendChild(c);
-  }
-  const p = document.createElementNS(ns, "path");
-  p.setAttribute("d", "M4.5 5v6M11.5 7c0 2.5-1.8 3.5-7 3.5");
-  svg.appendChild(p);
+  svg.setAttribute("class", "text-secondary-foreground shrink-0");
+  const p1 = document.createElementNS(ns, "path");
+  p1.setAttribute("d", "M4 18V6V10.3672V10V18ZM4.30775 19.5C3.80258 19.5 3.375 19.325 3.025 18.975C2.675 18.625 2.5 18.1974 2.5 17.6922V6.30775C2.5 5.80258 2.675 5.375 3.025 5.025C3.375 4.675 3.80258 4.5 4.30775 4.5H9.05C9.291 4.5 9.52275 4.54683 9.74525 4.6405C9.96758 4.734 10.1608 4.86283 10.325 5.027L11.798 6.5H19.6923C20.1974 6.5 20.625 6.675 20.975 7.025C21.325 7.375 21.5 7.80258 21.5 8.30775V10.3172C21.5 10.5301 21.4282 10.7083 21.2845 10.852C21.141 10.9955 20.9628 11.0672 20.75 11.0672C20.5372 11.0672 20.359 10.9955 20.2155 10.852C20.0718 10.7083 20 10.5301 20 10.3172V8.30775C20 8.21792 19.9712 8.14417 19.9135 8.0865C19.8558 8.02883 19.7821 8 19.6923 8H11.1845L9.1845 6H4.30775C4.21792 6 4.14417 6.02883 4.0865 6.0865C4.02883 6.14417 4 6.21792 4 6.30775V17.6922C4 17.7821 4.02883 17.8558 4.0865 17.9135C4.14417 17.9712 4.21792 18 4.30775 18H11.3942C11.6071 18 11.7853 18.0718 11.9288 18.2155C12.0724 18.359 12.1442 18.5372 12.1442 18.75C12.1442 18.9628 12.0724 19.141 11.9288 19.2845C11.7853 19.4282 11.6071 19.5 11.3942 19.5H4.30775Z");
+  p1.setAttribute("fill", "currentColor");
+  const p2 = document.createElementNS(ns, "path");
+  p2.setAttribute("d", "M17.5 20V17.75H15.25C15.0372 17.75 14.859 17.6782 14.7155 17.5345C14.5718 17.391 14.5 17.2128 14.5 17C14.5 16.7872 14.5718 16.609 14.7155 16.4655C14.859 16.3218 15.0372 16.25 15.25 16.25H17.5V14C17.5 13.7872 17.5718 13.609 17.7155 13.4655C17.859 13.3218 18.0372 13.25 18.25 13.25C18.4628 13.25 18.641 13.3218 18.7845 13.4655C18.9282 13.609 19 13.7872 19 14V16.25H21.25C21.4628 16.25 21.641 16.3218 21.7845 16.4655C21.9282 16.609 22 16.7872 22 17C22 17.2128 21.9282 17.391 21.7845 17.5345C21.641 17.6782 21.4628 17.75 21.25 17.75H19V20C19 20.2128 18.9282 20.391 18.7845 20.5345C18.641 20.6782 18.4628 20.75 18.25 20.75C18.0372 20.75 17.859 20.6782 17.7155 20.5345C17.5718 20.391 17.5 20.2128 17.5 20Z");
+  p2.setAttribute("fill", "currentColor");
+  svg.append(p1, p2);
   return svg;
+}
+
+function createBranchIconSvg(size = 14) {
+  return createMaterialIconSvg(SWITCHER_ICONS.branch, size, "shrink-0");
 }
 
 function createSwitcherIconSvg(pathD, size = 14) {
@@ -3250,6 +3525,9 @@ export class CsgChatBarSwitchersController {
     this.activeEffort = "Medium";
     this.modelLocked = false;
     this.effortFlyout = null;
+    this._effortFlyoutRow = null;
+    this._effortCloseTimer = 0;
+    this._vpBound = false;
     this.fileInput = null;
     this.folderInput = null;
     this.speechRec = null;
@@ -3260,6 +3538,14 @@ export class CsgChatBarSwitchersController {
     this._onCaptureClick = this._handleCaptureClick.bind(this);
     this._onDocOutsideClick = this._handleDocOutsideClick.bind(this);
     this._onDocKeydown = this._handleDocKeydown.bind(this);
+    this._onViewportChange = () => {
+      if (this.activePopover && this.activeTrigger) {
+        this._positionPopover(this.activePopover, this.activeTrigger);
+      }
+      if (this.effortFlyout && this._effortFlyoutRow) {
+        this._positionEffortFlyout(this.effortFlyout, this._effortFlyoutRow);
+      }
+    };
   }
 
   _sel(testidVal) {
@@ -3438,14 +3724,48 @@ export class CsgChatBarSwitchersController {
     }
   }
 
+  _cancelEffortClose() {
+    if (this._effortCloseTimer) {
+      clearTimeout(this._effortCloseTimer);
+      this._effortCloseTimer = 0;
+    }
+  }
+
+  _scheduleEffortClose(delayMs = 180) {
+    this._cancelEffortClose();
+    if (!this.effortFlyout) return;
+    const win = typeof window !== "undefined" ? window : globalThis;
+    this._effortCloseTimer = win.setTimeout(() => {
+      this._effortCloseTimer = 0;
+      this.closeEffortFlyout();
+    }, delayMs);
+  }
+
   closeEffortFlyout() {
+    this._cancelEffortClose();
     if (this.effortFlyout) {
       this.effortFlyout.remove();
       this.effortFlyout = null;
     }
+    this._effortFlyoutRow = null;
+  }
+
+  _syncViewportListeners(active) {
+    if (typeof window === "undefined") return;
+    if (active && !this._vpBound) {
+      window.addEventListener("resize", this._onViewportChange);
+      window.addEventListener("scroll", this._onViewportChange, true);
+      this._vpBound = true;
+    } else if (!active && this._vpBound) {
+      window.removeEventListener("resize", this._onViewportChange);
+      window.removeEventListener("scroll", this._onViewportChange, true);
+      this._vpBound = false;
+    }
   }
 
   closePopover() {
+    const hadPopover = Boolean(this.activePopover);
+    this._syncViewportListeners(false);
     this.closeEffortFlyout();
     if (this.activePopover) {
       this.activePopover.remove();
@@ -3456,24 +3776,43 @@ export class CsgChatBarSwitchersController {
       this.activeTrigger = null;
     }
     this.activeKind = null;
+    if (hadPopover && typeof window !== "undefined") {
+      window.CSGOverlayCoordinator?.release?.("composer-popover");
+    }
   }
 
   _positionPopover(menu, triggerEl) {
-    document.body.appendChild(menu);
+    if (!menu || !triggerEl) return;
+    if (menu.parentNode !== document.body) {
+      document.body.appendChild(menu);
+    }
+    menu.style.position = "fixed";
+    menu.style.right = "auto";
+    menu.style.bottom = "auto";
+    const kind = (menu.dataset && menu.dataset.composerSwitcherMenu) || this.activeKind || "";
     const rect = triggerEl.getBoundingClientRect();
-    const boxEl = triggerEl.closest("#agent-input-box");
+    const isBottomBarTrigger = Boolean(
+      typeof triggerEl.closest === "function" &&
+      triggerEl.closest(`[${PERM_TESTID_ATTR}="input-box-bottom-toolbar"], #csg-composer-footer`)
+    );
+    const anchorDirect = kind === "add-context" || isBottomBarTrigger;
+    const boxEl = !anchorDirect && typeof triggerEl.closest === "function"
+      ? triggerEl.closest("#agent-input-box")
+      : null;
     const boxRect = boxEl ? boxEl.getBoundingClientRect() : null;
     const anchorTop = boxRect && boxRect.height > 0 ? Math.min(rect.top, boxRect.top) : rect.top;
+    const gap = anchorDirect ? 8 : 6;
     const menuRect = menu.getBoundingClientRect();
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 720;
-    let leftPos = Math.max(8, Math.min(rect.left, vw - menuRect.width - 8));
-    let topPos = anchorTop - menuRect.height - 6;
+    const leftPos = Math.max(8, Math.min(Math.round(rect.left), vw - menuRect.width - 8));
+    let topPos = Math.round(anchorTop - menuRect.height - gap);
     if (topPos < 8) {
-      topPos = Math.min(vh - menuRect.height - 8, rect.bottom + 6);
+      topPos = Math.round(Math.min(vh - menuRect.height - 8, rect.bottom + gap));
     }
-    menu.style.left = `${Math.round(leftPos)}px`;
-    menu.style.top = `${Math.round(Math.max(8, topPos))}px`;
+    menu.style.left = `${leftPos}px`;
+    menu.style.top = `${Math.max(8, topPos)}px`;
+    this._syncViewportListeners(true);
   }
 
   setProject(name, { persist = true, notify = true } = {}) {
@@ -3612,6 +3951,9 @@ export class CsgChatBarSwitchersController {
   }
 
   _createOverlayShell(kind, ariaLabel) {
+    if (typeof window !== "undefined" && typeof window.csgPermissionController?.closeMenu === "function") {
+      window.csgPermissionController.closeMenu();
+    }
     this.closePopover();
     document.querySelectorAll(".csg-popover-menu").forEach((el) => el.remove());
     const menu = document.createElement("div");
@@ -3676,55 +4018,213 @@ export class CsgChatBarSwitchersController {
 
   openProjectPicker(triggerEl) {
     const menu = this._createOverlayShell("project", "Select project");
+    menu.style.width = "248px";
+    menu.style.minWidth = "160px";
+    menu.style.maxWidth = "80vw";
+    applyGlassPanelStyles(menu);
+
+    const searchRow = document.createElement("div");
+    searchRow.setAttribute(PERM_TESTID_ATTR, "project-selector-search");
+    searchRow.className = "flex items-center outline-none no-focus-ring shrink-0";
+    searchRow.style.padding = "6px 12px 6px 10px";
+    searchRow.style.gap = "6px";
+    searchRow.style.margin = "-4px -4px 4px -4px";
+    searchRow.style.borderBottom = "1px solid rgba(255, 255, 255, 0.06)";
+
+    const searchIcon = createMaterialIconSvg(SWITCHER_ICONS.search, 16, "shrink-0");
+    searchIcon.style.color = "rgb(135, 136, 143)";
+
     const search = document.createElement("input");
-    search.type = "search";
+    search.type = "text";
     search.placeholder = "Search Projects";
     search.setAttribute("aria-label", "Search Projects");
-    search.className = "w-full rounded-md border border-border bg-secondary/40 px-2 py-1 text-sm text-foreground outline-none mb-1";
-    menu.appendChild(search);
+    search.className = "w-full bg-transparent outline-none no-focus-ring";
+    search.style.border = "0";
+    search.style.boxShadow = "none";
+    search.style.padding = "2px 0";
+    search.style.fontSize = "13px";
+    search.style.fontWeight = "350";
+    search.style.lineHeight = "18.5714px";
+    search.style.color = "rgb(255, 255, 255)";
+    searchRow.append(searchIcon, search);
+    menu.appendChild(searchRow);
 
     const listWrap = document.createElement("div");
-    listWrap.className = "flex flex-col gap-px max-h-[240px] overflow-y-auto";
+    listWrap.setAttribute(PERM_TESTID_ATTR, "project-selector-list");
+    listWrap.className = "max-h-64 overflow-y-auto flex flex-col scrollbar-none";
+    listWrap.style.gap = "1px";
+    listWrap.style.margin = "0 -4px";
+    listWrap.style.padding = "0 4px";
     menu.appendChild(listWrap);
+
+    const buildProjectRow = ({ name, isNone = false, isActive = false }) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.setAttribute("role", "menuitem");
+      item.setAttribute(PERM_TESTID_ATTR, isNone ? "project-selector-no-project" : "project-selector-item");
+      if (!isNone) item.dataset.projectName = name;
+      item.dataset.projectOption = name;
+      item.className = "agy-overlay-item group w-full text-left cursor-pointer outline-none no-focus-ring transition-colors select-none flex items-center min-w-0";
+      item.style.height = "26.5625px";
+      item.style.padding = isNone ? "4px 8px 4px 6px" : "4px 8px";
+      item.style.gap = "6px";
+      item.style.borderRadius = "7px";
+      item.style.border = "0";
+      item.style.background = "transparent";
+      item.style.fontSize = "13px";
+      item.style.fontWeight = "350";
+      item.style.lineHeight = "18.5714px";
+      item.style.color = isActive ? "rgb(255, 255, 255)" : "rgb(188, 189, 198)";
+
+      const iconWrap = document.createElement("span");
+      iconWrap.setAttribute("data-icon", "");
+      iconWrap.className = "relative inline-flex shrink-0";
+      const iconSvg = createMaterialIconSvg(isNone ? SWITCHER_ICONS.noProject : SWITCHER_ICONS.folder, 16, "shrink-0 w-4 h-4");
+      if (!isNone) iconSvg.setAttribute("data-project-icon", "folder");
+      iconWrap.appendChild(iconSvg);
+
+      const lbl = document.createElement("span");
+      lbl.className = "truncate flex-1 min-w-0";
+      lbl.textContent = name;
+
+      const trailing = document.createElement("span");
+      trailing.className = "ml-auto flex shrink-0 items-center";
+      trailing.style.gap = "8px";
+
+      const gear = document.createElement("span");
+      gear.setAttribute("role", "button");
+      gear.setAttribute("tabindex", "-1");
+      gear.setAttribute(PERM_TESTID_ATTR, "project-selector-item-settings");
+      gear.setAttribute("aria-label", "Project Settings");
+      gear.className = "inline-flex items-center justify-center shrink-0 opacity-0 group-hover:opacity-100 group-data-[highlighted]:opacity-100 transition-opacity";
+      gear.style.color = "rgb(135, 136, 143)";
+      gear.appendChild(createMaterialIconSvg(SWITCHER_ICONS.settings, 14, "shrink-0"));
+      gear.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.closePopover();
+        window.dispatchEvent(new CustomEvent("csg:project-settings", { detail: { project: isNone ? "" : name } }));
+      });
+      trailing.appendChild(gear);
+
+      if (isActive && !isNone) {
+        const chkWrap = document.createElement("span");
+        chkWrap.className = "flex shrink-0 items-center justify-center";
+        const chkSvg = createMaterialIconSvg(SWITCHER_ICONS.check, 14, "shrink-0");
+        chkSvg.setAttribute(PERM_TESTID_ATTR, "menu-item-check");
+        chkWrap.appendChild(chkSvg);
+        trailing.appendChild(chkWrap);
+      }
+
+      item.append(iconWrap, lbl, trailing);
+      item.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.setProject(name, { persist: true, notify: true });
+        this.closePopover();
+        triggerEl.focus();
+      });
+      return item;
+    };
+
+    const mkSep = () => {
+      const sep = document.createElement("div");
+      sep.setAttribute("role", "separator");
+      sep.style.height = "1px";
+      sep.style.backgroundColor = "rgba(255, 255, 255, 0.06)";
+      sep.style.margin = "4px -4px";
+      return sep;
+    };
+
+    const newProjGroup = document.createElement("div");
+    newProjGroup.setAttribute("role", "group");
+    newProjGroup.className = "flex flex-col";
+    newProjGroup.style.gap = "1px";
+    const newProjBtn = document.createElement("button");
+    newProjBtn.type = "button";
+    newProjBtn.setAttribute("role", "menuitem");
+    newProjBtn.className = "agy-overlay-item w-full text-left cursor-pointer outline-none no-focus-ring transition-colors select-none flex items-center";
+    newProjBtn.style.height = "26.5625px";
+    newProjBtn.style.padding = "4px 8px 4px 6px";
+    newProjBtn.style.gap = "6px";
+    newProjBtn.style.borderRadius = "7px";
+    newProjBtn.style.border = "0";
+    newProjBtn.style.background = "transparent";
+    newProjBtn.style.fontSize = "13px";
+    newProjBtn.style.fontWeight = "350";
+    newProjBtn.style.lineHeight = "18.5714px";
+    newProjBtn.style.color = "rgb(188, 189, 198)";
+    newProjBtn.dataset.workspaceAction = "new";
+    const newProjLabel = document.createElement("span");
+    newProjLabel.className = "truncate";
+    newProjLabel.textContent = "New Project";
+    newProjBtn.append(createNewFolderIconSvg(16), newProjLabel);
+    newProjBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.closePopover();
+      window.dispatchEvent(new CustomEvent("csg:composer:new-project"));
+    });
+    newProjGroup.appendChild(newProjBtn);
+
+    const noProjGroup = document.createElement("div");
+    noProjGroup.setAttribute("role", "group");
+    noProjGroup.className = "flex flex-col";
+    noProjGroup.style.gap = "1px";
+    noProjGroup.appendChild(buildProjectRow({
+      name: "No Project",
+      isNone: true,
+      isActive: !this.activeProject
+    }));
+
+    menu.append(mkSep(), newProjGroup, mkSep(), noProjGroup);
 
     const renderList = (projNames) => {
       const q = search.value.trim().toLowerCase();
-      listWrap.textContent = "";
-      const activeName = this.activeProject || "No Project";
-      const allEntries = ["No Project", ...projNames];
-      for (const name of allEntries) {
+      const frag = document.createDocumentFragment();
+      const activeName = this.activeProject || "";
+      let count = 0;
+      for (const name of projNames) {
+        if (!name || name === "No Project") continue;
         if (q && !name.toLowerCase().includes(q)) continue;
-        const isNone = name === "No Project";
-        const row = this._buildMenuItem({
-          label: name,
-          iconSvg: createSwitcherIconSvg(isNone ? SWITCHER_ICONS.noProject : SWITCHER_ICONS.folder, 14),
-          checked: activeName.toLowerCase() === name.toLowerCase(),
-          dataAttrs: { projectOption: name },
-          onSelect: () => {
-            this.setProject(name, { persist: true, notify: true });
-            this.closePopover();
-            triggerEl.focus();
-          }
-        });
-        listWrap.appendChild(row);
+        frag.appendChild(buildProjectRow({
+          name,
+          isNone: false,
+          isActive: Boolean(activeName) && activeName.toLowerCase() === name.toLowerCase()
+        }));
+        count++;
       }
-      if (!listWrap.children.length) {
+      if (!count) {
         const empty = document.createElement("div");
         empty.className = "px-2 py-1.5 text-xs text-muted-foreground";
         empty.textContent = "No matching projects";
-        listWrap.appendChild(empty);
+        frag.appendChild(empty);
+      }
+      if (typeof listWrap.replaceChildren === "function") {
+        listWrap.replaceChildren(frag);
+      } else {
+        listWrap.textContent = "";
+        listWrap.appendChild(frag);
       }
     };
 
     let currentNames = this._collectKnownProjects();
     renderList(currentNames);
     search.addEventListener("input", () => renderList(currentNames));
+    bindMenuKeyboardNav(menu, {
+      onClose: () => this.closePopover(),
+      triggerEl,
+      inputEl: search
+    });
 
     this._positionPopover(menu, triggerEl);
     triggerEl.setAttribute("aria-expanded", "true");
     this.activePopover = menu;
     this.activeTrigger = triggerEl;
     this.activeKind = "project";
+    if (typeof window !== "undefined") {
+      window.CSGOverlayCoordinator?.claim?.("composer-popover", () => this.closePopover());
+    }
     search.focus();
 
     this.refreshProjects().then((fresh) => {
@@ -3736,21 +4236,29 @@ export class CsgChatBarSwitchersController {
 
   openBranchPicker(triggerEl) {
     const menu = this._createOverlayShell("branch", "Select branch or environment");
+    applyGlassPanelStyles(menu);
     const hdr = document.createElement("div");
-    hdr.className = "text-xs px-2 pb-1 text-muted-foreground font-medium select-none";
+    hdr.className = "text-muted-foreground font-medium select-none";
+    hdr.style.fontSize = "12px";
+    hdr.style.fontWeight = "450";
+    hdr.style.lineHeight = "16px";
+    hdr.style.padding = "0 8px 4px 8px";
+    hdr.style.color = "rgb(135, 136, 143)";
     hdr.textContent = "Branch / Environment";
     menu.appendChild(hdr);
 
     const listWrap = document.createElement("div");
-    listWrap.className = "flex flex-col gap-px max-h-[220px] overflow-y-auto";
+    listWrap.className = "flex flex-col max-h-[220px] overflow-y-auto scrollbar-none";
+    listWrap.style.gap = "1px";
     menu.appendChild(listWrap);
 
     const renderList = (branches) => {
-      listWrap.textContent = "";
+      const frag = document.createDocumentFragment();
       for (const br of branches) {
+        const isLocal = String(br || "").toLowerCase() === "local checkout";
         const row = this._buildMenuItem({
           label: br,
-          iconSvg: createBranchIconSvg(14),
+          iconSvg: isLocal ? createMaterialIconSvg(SWITCHER_ICONS.computer, 14, "shrink-0") : createBranchIconSvg(14),
           checked: this.activeBranch.toLowerCase() === br.toLowerCase(),
           dataAttrs: { branchOption: br },
           onSelect: () => {
@@ -3759,16 +4267,29 @@ export class CsgChatBarSwitchersController {
             triggerEl.focus();
           }
         });
-        listWrap.appendChild(row);
+        frag.appendChild(row);
+      }
+      if (typeof listWrap.replaceChildren === "function") {
+        listWrap.replaceChildren(frag);
+      } else {
+        listWrap.textContent = "";
+        listWrap.appendChild(frag);
       }
     };
 
     renderList(this.branches);
+    bindMenuKeyboardNav(menu, {
+      onClose: () => this.closePopover(),
+      triggerEl
+    });
     this._positionPopover(menu, triggerEl);
     triggerEl.setAttribute("aria-expanded", "true");
     this.activePopover = menu;
     this.activeTrigger = triggerEl;
     this.activeKind = "branch";
+    if (typeof window !== "undefined") {
+      window.CSGOverlayCoordinator?.claim?.("composer-popover", () => this.closePopover());
+    }
 
     this.refreshBranches().then((fresh) => {
       if (this.activePopover !== menu) return;
@@ -3782,15 +4303,23 @@ export class CsgChatBarSwitchersController {
     menu.style.width = "160px";
     menu.style.minWidth = "160px";
     menu.style.maxWidth = "160px";
-    menu.style.padding = "4px";
+    applyGlassPanelStyles(menu);
+
+    const group = document.createElement("div");
+    group.setAttribute("role", "group");
+    group.className = "flex flex-col";
+    group.style.gap = "1px";
 
     const hdr = document.createElement("div");
-    hdr.className = "text-xs text-muted-foreground font-medium select-none";
+    hdr.className = "text-muted-foreground font-medium select-none";
     hdr.setAttribute("role", "presentation");
-    hdr.style.padding = "4px 8px 4px 6px";
+    hdr.style.padding = "0px 8px 4px 8px";
+    hdr.style.fontSize = "12px";
+    hdr.style.fontWeight = "450";
     hdr.style.lineHeight = "16px";
+    hdr.style.color = "rgb(135, 136, 143)";
     hdr.textContent = "Add Context";
-    menu.appendChild(hdr);
+    group.appendChild(hdr);
 
     const promptEl = document.getElementById("csg-shell-prompt") || document.getElementById("csg-composer-input");
     const insertAndTrigger = (prefix) => {
@@ -3822,11 +4351,11 @@ export class CsgChatBarSwitchersController {
       promptEl.dispatchEvent(new Event("input", { bubbles: true }));
     };
 
-    const driveIconPath = "M260-160q-91 0-155.5-63T40-377q0-78 47-139t123-78q25-92 100-149t170-57q117 0 198.5 81.5T760-520q69 8 114.5 59.5T920-340q0 75-52.5 127.5T740-160H260Zm0-80h480q42 0 71-29t29-71q0-42-29-71t-71-29h-60v-80q0-83-58.5-141.5T480-720q-83 0-141.5 58.5T280-520h-20q-58 0-99 41t-41 99q0 58 41 99t99 41Z";
     const items = [
       {
         label: "Files",
-        icon: AGY_TYPEAHEAD_ICON_PATHS.file,
+        icon: SWITCHER_ICONS.attachFile,
+        viewBox: "0 -960 960 960",
         action: () => {
           this.closePopover();
           if (this.fileInput) this.fileInput.click();
@@ -3835,6 +4364,7 @@ export class CsgChatBarSwitchersController {
       {
         label: "Folder",
         icon: SWITCHER_ICONS.folder,
+        viewBox: "0 -960 960 960",
         action: () => {
           this.closePopover();
           if (this.folderInput) this.folderInput.click();
@@ -3842,23 +4372,27 @@ export class CsgChatBarSwitchersController {
       },
       {
         label: "Mentions",
-        icon: AGY_TYPEAHEAD_ICON_PATHS.symbol,
+        icon: SWITCHER_ICONS.mentionsAt,
+        viewBox: "0 -960 960 960",
         action: () => insertAndTrigger("@")
       },
       {
         label: "Actions",
-        icon: AGY_TYPEAHEAD_ICON_PATHS.slash,
+        icon: SWITCHER_ICONS.actionsBox96,
+        viewBox: "0 0 96 96",
         action: () => insertAndTrigger("/")
       },
       {
         label: "Browser",
-        icon: AGY_TYPEAHEAD_ICON_PATHS.cmd_browser,
+        icon: SWITCHER_ICONS.browserRing,
+        viewBox: "0 -960 960 960",
         action: () => insertAndTrigger("/browser ")
       },
       {
         label: "Drive",
         badge: "Log in",
-        icon: driveIconPath,
+        icon: SWITCHER_ICONS.driveTriangle,
+        viewBox: "0 -960 960 960",
         action: () => {
           this.closePopover();
           window.dispatchEvent(new CustomEvent("csg:composer:drive-login"));
@@ -3870,19 +4404,20 @@ export class CsgChatBarSwitchersController {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.setAttribute("role", "menuitem");
-      btn.className = "flex w-full items-center gap-2 rounded-md text-left text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent outline-none";
-      btn.style.height = "26.6px";
-      btn.style.minHeight = "26.6px";
+      btn.className = "agy-overlay-item group flex w-full items-center text-left hover:bg-secondary cursor-pointer border-0 bg-transparent outline-none select-none";
+      btn.style.height = "26.5625px";
+      btn.style.minHeight = "26.5625px";
       btn.style.padding = "4px 8px 4px 6px";
+      btn.style.gap = "6px";
+      btn.style.borderRadius = "7px";
       btn.style.fontSize = "13px";
-      btn.style.lineHeight = "18px";
-      btn.style.fontWeight = "400";
+      btn.style.lineHeight = "18.5714px";
+      btn.style.fontWeight = "350";
+      btn.style.color = "rgb(188, 189, 198)";
       btn.dataset.contextOption = it.label;
 
-      const iconWrap = document.createElement("span");
-      iconWrap.className = "inline-flex items-center justify-center shrink-0 text-muted-foreground";
-      iconWrap.appendChild(createSwitcherIconSvg(it.icon, 14));
-      btn.appendChild(iconWrap);
+      const iconSvg = createMaterialIconSvg(it.icon, 14, "shrink-0 text-secondary-foreground w-3.5 h-3.5", it.viewBox);
+      btn.appendChild(iconSvg);
 
       const lbl = document.createElement("span");
       lbl.className = "truncate";
@@ -3892,9 +4427,11 @@ export class CsgChatBarSwitchersController {
       if (it.badge) {
         const badge = document.createElement("span");
         badge.className = "ml-auto shrink-0";
-        badge.style.color = "#f59e0b";
+        badge.style.color = "oklch(0.769 0.188 70.08)";
         badge.style.fontSize = "12px";
+        badge.style.fontWeight = "350";
         badge.style.lineHeight = "16px";
+        badge.style.paddingLeft = "12px";
         badge.textContent = it.badge;
         btn.appendChild(badge);
       }
@@ -3908,14 +4445,23 @@ export class CsgChatBarSwitchersController {
         });
         it.action();
       });
-      menu.appendChild(btn);
+      group.appendChild(btn);
     }
+
+    menu.appendChild(group);
+    bindMenuKeyboardNav(menu, {
+      onClose: () => this.closePopover(),
+      triggerEl
+    });
 
     this._positionPopover(menu, triggerEl);
     triggerEl.setAttribute("aria-expanded", "true");
     this.activePopover = menu;
     this.activeTrigger = triggerEl;
     this.activeKind = "add-context";
+    if (typeof window !== "undefined") {
+      window.CSGOverlayCoordinator?.claim?.("composer-popover", () => this.closePopover());
+    }
   }
 
   ensureModelTriggerChevron(btn) {
@@ -4023,7 +4569,25 @@ export class CsgChatBarSwitchersController {
     }
   }
 
+  _positionEffortFlyout(flyout, rowEl) {
+    if (!flyout || !rowEl) return;
+    const rr = rowEl.getBoundingClientRect();
+    const fr = flyout.getBoundingClientRect();
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    let leftPos = rr.right + 4;
+    if (leftPos + fr.width > vw - 8) leftPos = Math.max(8, rr.left - fr.width - 4);
+    const topPos = Math.max(8, Math.min(rr.top, vh - fr.height - 8));
+    flyout.style.left = `${Math.round(leftPos)}px`;
+    flyout.style.top = `${Math.round(topPos)}px`;
+  }
+
   openEffortFlyout(model, rowEl, triggerEl) {
+    this._cancelEffortClose();
+    if (this.effortFlyout && this._effortFlyoutRow === rowEl) {
+      this._positionEffortFlyout(this.effortFlyout, rowEl);
+      return;
+    }
     this.closeEffortFlyout();
     const efforts = Array.isArray(model?.thinkingEfforts) && model.thinkingEfforts.length
       ? model.thinkingEfforts
@@ -4033,18 +4597,20 @@ export class CsgChatBarSwitchersController {
     const flyout = document.createElement("div");
     flyout.className = AGY_PERMISSION_MENU_CLASS;
     flyout.setAttribute("role", "menu");
-    flyout.setAttribute("aria-label", `Thinking effort for ${model.label}`);
+    flyout.setAttribute("aria-label", `Reasoning Effort for ${model.label}`);
     flyout.dataset.agyEffortFlyout = "1";
     flyout.style.position = "fixed";
-    flyout.style.zIndex = "10000";
+    flyout.style.setProperty("z-index", "2147482700", "important");
     flyout.style.minWidth = "150px";
     flyout.style.background = "var(--popover, var(--agy-theme-card, var(--card, #131317)))";
     flyout.style.backdropFilter = "none";
     flyout.style.webkitBackdropFilter = "none";
+    flyout.addEventListener("mouseenter", () => this._cancelEffortClose());
+    flyout.addEventListener("mouseleave", () => this._scheduleEffortClose(180));
 
     const hdr = document.createElement("div");
     hdr.className = "text-xs px-2 pb-1 text-muted-foreground font-medium select-none";
-    hdr.textContent = "Thinking effort";
+    hdr.textContent = "Reasoning Effort";
     flyout.appendChild(hdr);
 
     for (const eff of efforts) {
@@ -4063,20 +4629,14 @@ export class CsgChatBarSwitchersController {
     }
 
     document.body.appendChild(flyout);
-    const rr = rowEl.getBoundingClientRect();
-    const fr = flyout.getBoundingClientRect();
-    const vw = window.innerWidth || 1280;
-    const vh = window.innerHeight || 720;
-    let leftPos = rr.right + 4;
-    if (leftPos + fr.width > vw - 8) leftPos = Math.max(8, rr.left - fr.width - 4);
-    const topPos = Math.max(8, Math.min(rr.top, vh - fr.height - 8));
-    flyout.style.left = `${Math.round(leftPos)}px`;
-    flyout.style.top = `${Math.round(topPos)}px`;
+    this._positionEffortFlyout(flyout, rowEl);
     this.effortFlyout = flyout;
+    this._effortFlyoutRow = rowEl;
   }
 
   openModelPicker(triggerEl) {
     const menu = this._createOverlayShell("model", "Select model");
+    menu.addEventListener("mouseleave", () => this._scheduleEffortClose(180));
 
     const listWrap = document.createElement("div");
     listWrap.className = "flex flex-col gap-px max-h-[260px] overflow-y-auto";
@@ -4113,14 +4673,17 @@ export class CsgChatBarSwitchersController {
           effBtn.addEventListener("click", (ev) => {
             ev.preventDefault();
             ev.stopPropagation();
+            this._cancelEffortClose();
             this.openEffortFlyout(m, row, triggerEl);
           });
           row.appendChild(effBtn);
           row.addEventListener("mouseenter", () => {
+            this._cancelEffortClose();
             this.openEffortFlyout(m, row, triggerEl);
           });
+          row.addEventListener("mouseleave", () => this._scheduleEffortClose(180));
         } else {
-          row.addEventListener("mouseenter", () => this.closeEffortFlyout());
+          row.addEventListener("mouseenter", () => this._scheduleEffortClose(180));
         }
         listWrap.appendChild(row);
       }
@@ -4140,7 +4703,13 @@ export class CsgChatBarSwitchersController {
       dataAttrs: { modelAction: "view-usage" },
       onSelect: () => {
         this.closePopover();
-        window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage" } }));
+        if (typeof window !== "undefined" && typeof window.csgToggleUsagePopover === "function") {
+          window.csgToggleUsagePopover();
+        } else if (typeof window !== "undefined" && typeof window.CSGProfileDropdown?.toggleUsage === "function") {
+          window.CSGProfileDropdown.toggleUsage();
+        } else {
+          window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage" } }));
+        }
       }
     }));
 
@@ -4149,10 +4718,14 @@ export class CsgChatBarSwitchersController {
     this.activePopover = menu;
     this.activeTrigger = triggerEl;
     this.activeKind = "model";
+    if (typeof window !== "undefined") {
+      window.CSGOverlayCoordinator?.claim?.("composer-popover", () => this.closePopover());
+    }
 
     this.refreshModels().then((fresh) => {
       if (this.activePopover !== menu) return;
       renderList(fresh);
+      this._positionPopover(menu, triggerEl);
     }).catch(() => {});
   }
 
@@ -4276,13 +4849,9 @@ export class CsgChatBarSwitchersController {
     sendBtn.dataset.streaming = "false";
     sendBtn.dataset.running = "false";
     sendBtn.classList.remove("is-running");
-    sendBtn.setAttribute("aria-label", "Send message");
     const promptEl = document.getElementById("csg-shell-prompt") || document.getElementById("csg-composer-input");
     const hasText = serializeComposerPrompt(promptEl).trim().length > 0;
-    sendBtn.setAttribute("data-empty", hasText ? "0" : "1");
-    sendBtn.disabled = !hasText;
-    if (hasText) sendBtn.removeAttribute("aria-disabled");
-    else sendBtn.setAttribute("aria-disabled", "true");
+    syncComposerSendOrVoiceLiveButton(sendBtn, { hasContent: hasText, streaming: false });
     return true;
   }
 
@@ -4374,7 +4943,13 @@ export class CsgChatBarSwitchersController {
 
     const sendBtn = target.closest(`#csg-shell-send, ${this._sel("send-button")}`);
     if (sendBtn) {
-      this.handleStopIfStreaming(sendBtn, ev);
+      if (this.handleStopIfStreaming(sendBtn, ev)) return;
+      if (sendBtn.dataset.mode === "voice-live") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        window.dispatchEvent(new CustomEvent("csg:voice-live-toggle", { detail: { source: "composer_footer" } }));
+      }
     }
   }
 
@@ -4446,7 +5021,9 @@ export class CsgChatBarSwitchersController {
       `#agent-input-box .csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-remove { position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; padding: 0; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: var(--card); color: var(--foreground); border: 1px solid var(--border); cursor: pointer; font-size: 0; }`,
       `[data-mention-menu] { z-index: 2147482000; }`,
       `[data-mention-menu] > div:first-child { max-height: 200px; overflow-y: auto; }`,
-      `[data-mention-menu] [role="option"] > div { height: 28px; min-height: 28px; outline: none; box-shadow: none; border: 0; }`
+      `[data-mention-menu] [role="option"] > div { height: 28px; min-height: 28px; outline: none; box-shadow: none; border: 0; }`,
+      `[data-agy-effort-flyout="1"], .agy-effort-flyout[data-agy-effort-flyout="1"] { z-index: 2147482700 !important; }`,
+      `@media (max-width: 767px) { #agent-input-box [${t}="input-box-bottom-toolbar"] { flex-wrap: wrap; max-width: 100%; box-sizing: border-box; } #agent-input-box [${t}="model-selector-trigger"] { min-width: 0; max-width: 100%; overflow: hidden; } #agent-input-box [${t}="permissions-selector-trigger"] { height: auto; min-height: 36px; min-width: max-content; flex-shrink: 0; white-space: nowrap; padding: 0 10px; } }`
     ].join("\n");
     document.head.appendChild(st);
   }
@@ -4515,6 +5092,9 @@ export class CsgChatBarSwitchersController {
       document.addEventListener("click", this._onCaptureClick, true);
       document.addEventListener("click", this._onDocOutsideClick);
       document.addEventListener("keydown", this._onDocKeydown);
+      window.addEventListener("csg:close-all-popovers", (ev) => {
+        if (ev?.detail?.except !== "composer-popover") this.closePopover();
+      });
       window.addEventListener("csg:open-conversation", (ev) => {
         if (this.modelLocked && this.activeModel) {
           this.setModel(this.activeModel, { persist: false, notify: false });
@@ -4556,6 +5136,8 @@ export class CsgChatBarSwitchersController {
 
 if (typeof window !== "undefined" && typeof document !== "undefined") {
   const bootComposerAndPalette = () => {
+    const useCustomComposer = shouldUseCustomComposer();
+    window.__csgUseCustomComposer = useCustomComposer;
     const apiBase = window.location.hostname === "cantseegravity.int.eli.gift"
       ? "https://cantseegravity.env.int.eli.gift"
       : "";

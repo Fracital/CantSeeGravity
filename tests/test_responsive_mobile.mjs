@@ -238,9 +238,11 @@ try {
   const desk = await evalJs(`(() => {
     const dock = document.getElementById("csg-mobile-dock");
     const top = document.getElementById("csg-mobile-topbar");
+    const auxHdr = document.getElementById("csg-mobile-aux-header");
     const sb = document.getElementById("sidebar-pane-wrap");
     const dockCs = dock ? getComputedStyle(dock) : null;
     const topCs = top ? getComputedStyle(top) : null;
+    const auxHdrCs = auxHdr ? getComputedStyle(auxHdr) : null;
     const sbRect = sb ? sb.getBoundingClientRect() : null;
     return {
       vpMode: document.documentElement.getAttribute("data-csg-viewport"),
@@ -248,6 +250,7 @@ try {
       clientW: document.documentElement.clientWidth,
       dockDisplay: dockCs?.display || "missing",
       topDisplay: topCs?.display || "missing",
+      auxHeaderDisplay: auxHdrCs?.display || "missing",
       sidebarWidth: sbRect ? Math.round(sbRect.width) : 0,
       hasViewportMetaMaxScale: (document.querySelector('meta[name="viewport"]')?.content || "").includes("maximum-scale"),
       hasContainerFooter: Boolean(document.querySelector('[data-testid="input-box-bottom-toolbar"]')?.className?.includes("@container/input-footer")),
@@ -259,6 +262,7 @@ try {
   assert.equal(desk.vpMode, "desktop", "desktop viewport attr");
   assert.equal(desk.dockDisplay, "none", "desktop dock must be hidden");
   assert.equal(desk.topDisplay, "none", "desktop topbar must be hidden");
+  assert.equal(desk.auxHeaderDisplay, "none", "desktop mobile aux header must be hidden");
   assert.ok(desk.sidebarWidth >= 200, `desktop sidebar should be visible, got ${desk.sidebarWidth}`);
   assert.ok(desk.scrollW <= desk.clientW + 1, `desktop overflow: ${desk.scrollW} > ${desk.clientW}`);
   assert.equal(desk.hasViewportMetaMaxScale, false, "maximum-scale must be removed from viewport meta");
@@ -329,22 +333,81 @@ try {
   await evalJs("new Promise((r) => setTimeout(r, 260))");
   assert.equal(await evalJs(`document.body.dataset.sidebarOpen`), "false", "drawer should close on backdrop tap");
 
-  // Aux bottom sheet open on Swarm and Terminal
+  // Horizontal wheel scroll on #csg-mobile-quick-bar
+  step = "mobile-390-hwheel";
+  const hwheel = await evalJs(`(() => {
+    const qb = document.getElementById("csg-mobile-quick-bar");
+    if (!qb) return { missing: true };
+    const added = [];
+    while (qb.scrollWidth <= qb.clientWidth + 40 && added.length < 8) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "csg-m-qchip";
+      b.textContent = "Extra " + (added.length + 1);
+      qb.appendChild(b);
+      added.push(b);
+    }
+    qb.scrollLeft = 0;
+    window.CSGMobileUI?.syncHScrollFades?.();
+    const fadeRightBefore = qb.getAttribute("data-scroll-right");
+    const before = qb.scrollLeft;
+    const ev = new WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true });
+    qb.dispatchEvent(ev);
+    const after = qb.scrollLeft;
+    const fadeLeftAfter = qb.getAttribute("data-scroll-left");
+    for (const b of added) b.remove();
+    qb.scrollLeft = 0;
+    window.CSGMobileUI?.syncHScrollFades?.();
+    return {
+      missing: false,
+      before,
+      after,
+      defaultPrevented: ev.defaultPrevented,
+      fadeRightBefore,
+      fadeLeftAfter,
+    };
+  })()`);
+  assert.equal(hwheel.missing, false, "quick bar must exist");
+  assert.equal(hwheel.fadeRightBefore, "1", "quick bar should show right overflow fade");
+  assert.ok(hwheel.after > hwheel.before, `vertical wheel should increase scrollLeft (${hwheel.before} -> ${hwheel.after})`);
+  assert.equal(hwheel.defaultPrevented, true, "wheel event should call preventDefault when scrolled");
+  assert.equal(hwheel.fadeLeftAfter, "1", "quick bar should show left overflow fade after scroll");
+
+  // Aux bottom sheet open on Swarm and Terminal + sticky header check
+  step = "mobile-390-aux";
   await evalJs(`document.querySelector('[data-m-dock-tab="swarm"]').click()`);
   await evalJs("new Promise((r) => setTimeout(r, 300))");
-  const auxSwarm = await evalJs(`(() => ({
-    auxOpen: document.body.dataset.auxOpen,
-    title: document.querySelector('[data-m-aux-title="1"]')?.textContent || "",
-    rectH: Math.round(document.getElementById("aux-side-panel-wrap").getBoundingClientRect().height),
-  }))()`);
+  const auxSwarm = await evalJs(`(() => {
+    const hdr = document.getElementById("csg-mobile-aux-header");
+    const cls = document.getElementById("csg-mobile-aux-close");
+    const hdrCs = hdr ? getComputedStyle(hdr) : null;
+    const clsCs = cls ? getComputedStyle(cls) : null;
+    const clsRect = cls ? cls.getBoundingClientRect() : null;
+    return {
+      auxOpen: document.body.dataset.auxOpen,
+      title: document.querySelector('[data-m-aux-title="1"]')?.textContent || "",
+      rectH: Math.round(document.getElementById("aux-side-panel-wrap").getBoundingClientRect().height),
+      hdrDisplay: hdrCs?.display || "missing",
+      hdrVis: hdrCs?.visibility || "missing",
+      clsDisplay: clsCs?.display || "missing",
+      clsTestId: cls?.getAttribute("data-testid") || "",
+      clsW: clsRect ? Math.round(clsRect.width) : 0,
+      clsH: clsRect ? Math.round(clsRect.height) : 0,
+    };
+  })()`);
   assert.equal(auxSwarm.auxOpen, "true", "swarm aux sheet should open");
   assert.equal(auxSwarm.title, "Swarm", "aux title should be Swarm");
   assert.ok(auxSwarm.rectH > 400, `aux bottom sheet height too small: ${auxSwarm.rectH}`);
+  assert.notEqual(auxSwarm.hdrDisplay, "none", "mobile aux header must be visible");
+  assert.equal(auxSwarm.hdrVis, "visible", "mobile aux header visibility must be visible");
+  assert.notEqual(auxSwarm.clsDisplay, "none", "mobile aux close button must be visible");
+  assert.equal(auxSwarm.clsTestId, "mobile-aux-close", "mobile aux close data-testid mismatch");
+  assert.ok(auxSwarm.clsW >= 44 && auxSwarm.clsH >= 44, `mobile aux close < 44px: ${auxSwarm.clsW}x${auxSwarm.clsH}`);
 
   await evalJs(`document.querySelector('[data-m-dock-tab="terminal"]').click()`);
   await evalJs("new Promise((r) => setTimeout(r, 240))");
   assert.equal(await evalJs(`document.querySelector('[data-m-aux-title="1"]')?.textContent`), "Terminal", "aux title should switch to Terminal");
-  await evalJs(`document.querySelector('[data-m-aux-close="1"]').click()`);
+  await evalJs(`document.getElementById("csg-mobile-aux-close").click()`);
   await evalJs("new Promise((r) => setTimeout(r, 280))");
   assert.equal(await evalJs(`document.body.dataset.auxOpen`), "false", "aux sheet should close");
 
@@ -378,6 +441,94 @@ try {
   assert.ok(qsState.hits >= 1, "quick switcher should match firejail");
   await evalJs(`window.CSGMobileUI.closeSheet()`);
 
+  // Settings master-detail mobile flow at 390x844
+  step = "mobile-390-settings";
+  await evalJs(`document.querySelector('[data-m-dock-tab="more"]').click()`);
+  await evalJs("new Promise((r) => setTimeout(r, 240))");
+  await evalJs(`document.querySelector('[data-m-more-item="settings"]').click()`);
+  let settingsReady = false;
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 120));
+    settingsReady = await evalJs(`Boolean(document.getElementById("csg-settings-dialog") && document.getElementById("csg-settings-mobile-bar"))`);
+    if (settingsReady) break;
+  }
+  assert.equal(settingsReady, true, "settings modal + #csg-settings-mobile-bar did not open");
+
+  const sList = await evalJs(`(() => {
+    const dlg = document.getElementById("csg-settings-dialog");
+    const bar = document.getElementById("csg-settings-mobile-bar");
+    const closeBtn = bar.querySelector('button[aria-label*="Close" i], #csg-settings-mobile-close');
+    const titleEl = bar.querySelector('[data-mobile-bar-title], #csg-settings-mobile-title, h1, h2, span');
+    const cRect = closeBtn ? closeBtn.getBoundingClientRect() : null;
+    const tRect = titleEl ? titleEl.getBoundingClientRect() : null;
+    const overlapsClose = Boolean(cRect && tRect && tRect.right > cRect.left + 1 && tRect.bottom > cRect.top + 1 && tRect.top < cRect.bottom - 1);
+    return {
+      view: dlg.getAttribute("data-mobile-view"),
+      barDisplay: getComputedStyle(bar).display,
+      hasClose: Boolean(closeBtn),
+      overlapsClose,
+    };
+  })()`);
+  assert.equal(sList.view, "list", "generic settings open at 390px must land in data-mobile-view=list");
+  assert.notEqual(sList.barDisplay, "none", "#csg-settings-mobile-bar must be visible at 390px");
+  assert.equal(sList.hasClose, true, "settings mobile bar close button missing");
+  assert.equal(sList.overlapsClose, false, "settings mobile bar title overlaps close button");
+
+  await evalJs(`document.querySelector('#csg-settings-dialog button[data-tab="voice"]')?.click()`);
+  await evalJs("new Promise((r) => setTimeout(r, 200))");
+  assert.equal(await evalJs(`document.getElementById("csg-settings-dialog")?.getAttribute("data-mobile-view")`), "detail", "tapping Voice must switch to detail");
+
+  await evalJs(`(document.getElementById("csg-settings-mobile-back") || document.querySelector('[data-testid="settings-mobile-back"]'))?.click()`);
+  await evalJs("new Promise((r) => setTimeout(r, 200))");
+  assert.equal(await evalJs(`document.getElementById("csg-settings-dialog")?.getAttribute("data-mobile-view")`), "list", "tapping back must return to list");
+
+  await evalJs(`document.querySelector('#csg-settings-dialog button[data-tab="firejail"]')?.click()`);
+  let fjRendered = false;
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 120));
+    fjRendered = await evalJs(`(() => {
+      const c = document.getElementById("csg-settings-content");
+      return Boolean(c && c.querySelector(".csg-settings-card") && c.querySelector(".csg-switch"));
+    })()`);
+    if (fjRendered) break;
+  }
+  assert.equal(await evalJs(`document.getElementById("csg-settings-dialog")?.getAttribute("data-mobile-view")`), "detail", "tapping Firejail must switch to detail");
+  assert.equal(fjRendered, true, "Firejail settings pane must render .csg-settings-card and .csg-switch");
+
+  await evalJs(`document.querySelector('#csg-settings-mobile-bar button[aria-label*="Close" i], #csg-settings-mobile-close')?.click()`);
+  await evalJs("new Promise((r) => setTimeout(r, 220))");
+  const settingsGone = await evalJs(`(() => {
+    const dlg = document.getElementById("csg-settings-dialog");
+    return !dlg || getComputedStyle(dlg).display === "none";
+  })()`);
+  assert.equal(settingsGone, true, "mobile settings close button must close modal");
+
+  // Chats dock tab hides #csg-plugins-view and #csg-automations-view
+  step = "mobile-390-chats-clears-views";
+  const chatsClear = await evalJs(`(() => {
+    const home = document.getElementById("agy-home");
+    let pv = document.getElementById("csg-plugins-view");
+    let created = false;
+    if (!pv && home) {
+      pv = document.createElement("div");
+      pv.id = "csg-plugins-view";
+      home.appendChild(pv);
+      created = true;
+    }
+    if (pv) {
+      pv.classList.remove("hidden");
+      pv.style.display = "flex";
+    }
+    document.body.dataset.csgDestination = "Plugins";
+    document.querySelector('[data-m-dock-tab="chats"]').click();
+    const hiddenNow = !pv || pv.classList.contains("hidden") || pv.style.display === "none";
+    const destAfter = document.body.dataset.csgDestination;
+    if (created && pv) pv.remove();
+    return { hiddenNow, destAfter };
+  })()`);
+  assert.equal(chatsClear.hiddenNow, true, "Chats dock tap must hide #csg-plugins-view");
+  assert.ok(chatsClear.destAfter === "NewRun" || chatsClear.destAfter === "Conversation", `expected NewRun/Conversation after Chats tap, got ${chatsClear.destAfter}`);
+
   // 4. Mobile 412x915 (Pixel)
   step = "mobile-412";
   await setViewport(412, 915, true);
@@ -396,7 +547,7 @@ try {
 
   console.log(
     `[PASS] test_responsive_mobile.mjs desktop=1440x900 tablet=768x1024 mobile=390x844,412x915 ` +
-      `dock=5 drawer=ok aux=swarm,terminal more=10 quickswitcher=ok touch>=${mHome.minTouchTarget.minW}x${mHome.minTouchTarget.minH} exceptions=0`
+      `dock=5 drawer=ok aux=swarm,terminal,header=ok hwheel=ok settings=list->voice->back->firejail->close more=10 quickswitcher=ok touch>=${mHome.minTouchTarget.minW}x${mHome.minTouchTarget.minH} exceptions=0`
   );
   for (const s of screenshots) {
     console.log(`Screenshot: ${s.path} | ${s.caption}`);

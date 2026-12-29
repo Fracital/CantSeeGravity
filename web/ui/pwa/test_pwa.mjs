@@ -378,11 +378,11 @@ async function main() {
     if (USE_DIST_DIRECT) {
       /* scripts/emit_dist_manifest.mjs stamps csg-pwa-<sha12> onto dist/web/sw.js. */
       assert(
-        declaredCacheName === "csg-pwa-v7" || /^csg-pwa-[0-9a-f]{12}$/.test(declaredCacheName),
+        declaredCacheName === "csg-pwa-v8" || /^csg-pwa-[0-9a-f]{12}$/.test(declaredCacheName),
         `unexpected dist CSG_CACHE_NAME=${declaredCacheName}`
       );
     } else {
-      assert(declaredCacheName === "csg-pwa-v7", `expected csg-pwa-v7 in web/ui/pwa/sw.js, got ${declaredCacheName}`);
+      assert(declaredCacheName === "csg-pwa-v8", `expected csg-pwa-v8 in web/ui/pwa/sw.js, got ${declaredCacheName}`);
     }
 
     /* 3. Headless Chrome CDP: SW registration, cache population, zero-leak checks, offline fallback, install flow */

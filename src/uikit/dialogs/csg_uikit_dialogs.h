@@ -38,8 +38,18 @@ enum {
 	CSG_OVERLAY_Z_QUICK_INPUT      = 5050,
 	CSG_OVERLAY_Z_POPOVER          = 6000,
 	CSG_OVERLAY_Z_WEBVIEW_CARD     = 6000,
+	CSG_OVERLAY_Z_DEVICE_CHOOSER   = 6000,
+	CSG_OVERLAY_Z_HOTBOX           = 6000,
 	CSG_OVERLAY_Z_TOAST            = 7000,
+	CSG_OVERLAY_Z_NUX_TOAST        = 7000,
 	CSG_OVERLAY_Z_TOOLTIP          = 8000
+};
+
+/* Overlay layout and stack limits matching OVERLAY_INVENTORY.md */
+enum {
+	CSG_OVERLAY_MAX_TOASTS          = 5,
+	CSG_OVERLAY_TOOLTIP_SIDE_OFFSET = 6,
+	CSG_OVERLAY_STACK_CAP           = 16
 };
 
 /* Overlay surface kinds */
@@ -64,6 +74,31 @@ enum {
 	CSG_DISMISS_POINTER_OUT   = (1u << 5),
 	CSG_DISMISS_SCROLL        = (1u << 6)
 };
+
+/* Focus and lock state bitmask for runtime overlay stack entries */
+enum {
+	CSG_OVERLAY_FLAG_MODAL         = (1u << 0),
+	CSG_OVERLAY_FLAG_FOCUS_TRAP    = (1u << 1),
+	CSG_OVERLAY_FLAG_AUTOFOCUS     = (1u << 2),
+	CSG_OVERLAY_FLAG_RESTORE_FOCUS = (1u << 3),
+	CSG_OVERLAY_FLAG_PENDING_LOCK  = (1u << 4),
+	CSG_OVERLAY_FLAG_DESTRUCTIVE   = (1u << 5),
+	CSG_OVERLAY_FLAG_SAFE_AREA     = (1u << 6)
+};
+
+/* Fixed-capacity, zero-allocation LIFO overlay stack entry */
+typedef struct csg_overlay_stack_entry {
+	const char *id;
+	uint16_t    z_index;
+	uint16_t    opener_node_id;
+	uint8_t     dismiss_flags;
+	uint8_t     state_flags;
+} csg_overlay_stack_entry_t;
+
+typedef struct csg_overlay_stack {
+	csg_overlay_stack_entry_t items[CSG_OVERLAY_STACK_CAP];
+	size_t                    count;
+} csg_overlay_stack_t;
 
 /* Data-driven overlay definition entry */
 typedef struct csg_overlay_def {
@@ -228,10 +263,37 @@ enum {
 
 const csg_uikit_surface_t      *csg_uikit_dialogs_surface(void);
 const csg_overlay_def_t        *csg_uikit_dialogs_registry(size_t *out_count);
+const csg_overlay_def_t        *csg_uikit_dialogs_extended_registry(size_t *out_count);
 const csg_overlay_def_t        *csg_uikit_dialogs_find_overlay(const char *id);
+const csg_overlay_def_t        *csg_uikit_dialogs_find_any_overlay(const char *id);
+const char                     *csg_overlay_kind_name(csg_overlay_kind_t kind);
 const csg_uikit_node_t         *csg_uikit_dialogs_find_node(uint16_t id);
 const char                     *csg_uikit_dialogs_find_token(const char *css_var);
 const csg_settings_modal_ref_t *csg_uikit_dialogs_settings_ref(void);
+
+/* Zero-alloc LIFO overlay stack helpers */
+void                             csg_overlay_stack_init(csg_overlay_stack_t *st);
+bool                             csg_overlay_stack_push(csg_overlay_stack_t *st,
+                                                        const char *id,
+                                                        uint16_t z_index,
+                                                        uint8_t dismiss_flags,
+                                                        uint8_t state_flags,
+                                                        uint16_t opener_node_id);
+bool                             csg_overlay_stack_pop(csg_overlay_stack_t *st,
+                                                       csg_overlay_stack_entry_t *out_entry);
+bool                             csg_overlay_stack_remove(csg_overlay_stack_t *st,
+                                                          const char *id,
+                                                          csg_overlay_stack_entry_t *out_entry);
+const csg_overlay_stack_entry_t *csg_overlay_stack_top(const csg_overlay_stack_t *st);
+bool                             csg_overlay_stack_contains(const csg_overlay_stack_t *st,
+                                                            const char *id);
+size_t                           csg_overlay_stack_depth(const csg_overlay_stack_t *st);
+bool                             csg_overlay_stack_set_pending(csg_overlay_stack_t *st,
+                                                               const char *id,
+                                                               bool pending);
+bool                             csg_overlay_stack_dismiss_top(csg_overlay_stack_t *st,
+                                                               uint8_t trigger_flag,
+                                                               csg_overlay_stack_entry_t *out_closed);
 
 #ifdef __cplusplus
 }

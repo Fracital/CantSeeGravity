@@ -28,6 +28,7 @@ const M_ICONS = {
   plus: SVG_ICON_USE("csg-icon-00", 20),
   automations: SVG_ICON_USE("csg-icon-01", 18),
   plugins: SVG_ICON_USE("csg-icon-02", 18),
+  mcp: '<svg width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M440-120v-80h-40q-66 0-113-47t-47-113v-100q-33-14-56.5-41.5T160-564v-156h80v-120h80v120h320v-120h80v120h80v156q0 35-23.5 62.5T720-460v100q0 66-47 113t-113 47h-40v80h-80ZM240-564q0 25 17.5 42.5T300-504h360q25 0 42.5-17.5T720-564v-76H240v76Zm160 284h160q33 0 56.5-23.5T640-360v-64H320v64q0 33 23.5 56.5T400-280Z"/></svg>',
   brand: '<svg width="20" height="20" viewBox="0 0 180 180" fill="currentColor" aria-hidden="true"><use href="#csg-icon-72" /></svg>',
   spark: '<svg width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-80q-2-158-112-268T100-460q158-2 268-112t112-268q2 158 112 268t268 112q-158 2-268 112T480-80Z"/></svg>',
   palette: '<svg width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 32.5-156t88-127Q256-817 330-848.5T488-880q80 0 151 27.5t124.5 76q53.5 48.5 85 115T880-518q0 115-70 176.5T640-280h-74q-9 0-12.5 5t-3.5 11q0 12 15 34.5t15 51.5q0 50-27.5 74T480-80Z"/></svg>',
@@ -58,8 +59,43 @@ const SETTINGS_PANES = [
   { id: "account", label: "Account", desc: "Profile, sync & devices" },
   { id: "usage", label: "Usage & Quota", desc: "Token budgets & limits" },
   { id: "keybindings", label: "Keybindings", desc: "Keyboard shortcuts" },
+  { id: "firejail", label: "Firejail", desc: "Isolated execution sandboxes" },
   { id: "mcp", label: "MCP Servers", desc: "Connected tool servers" },
 ];
+
+const HSCROLL_SELECTOR =
+  '#csg-mobile-quick-bar, #aux-side-panel [role="tablist"], #side-panel-tab-strip-scroller, .csg-mobile-qs-filters, .csg-m-qs-cats, [data-csg-hscroll="1"]';
+
+function syncHScrollFade(el) {
+  if (!el || typeof el.scrollWidth !== "number") return;
+  const maxScroll = el.scrollWidth - el.clientWidth;
+  if (maxScroll <= 2) {
+    el.removeAttribute("data-scroll-left");
+    el.removeAttribute("data-scroll-right");
+    return;
+  }
+  if (el.scrollLeft > 2) el.setAttribute("data-scroll-left", "1");
+  else el.removeAttribute("data-scroll-left");
+  if (el.scrollLeft < maxScroll - 2) el.setAttribute("data-scroll-right", "1");
+  else el.removeAttribute("data-scroll-right");
+}
+
+function syncAllHScrollFades() {
+  if (typeof document === "undefined") return;
+  const list = document.querySelectorAll(HSCROLL_SELECTOR);
+  for (const el of list) syncHScrollFade(el);
+}
+
+function scrollTabIntoViewSafe(tabEl) {
+  if (!tabEl || typeof tabEl.scrollIntoView !== "function") return;
+  try {
+    tabEl.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  } catch (_) {
+    try {
+      tabEl.scrollIntoView(false);
+    } catch (__) {}
+  }
+}
 
 function escapeHtml(str) {
   return String(str ?? "")
@@ -112,15 +148,22 @@ function fuzzyScore(query, text) {
 }
 
 function formatTargetShort(target) {
-  if (!target) return { label: "This Computer", hostLabel: "This Computer", jailLabel: "", mode: "host", jail: "", host: "local" };
-  const mode = String(target.mode || "host");
+  if (!target) {
+    return { label: "Browser", hostLabel: "Browser", jailLabel: "", mode: "browser", jail: "", host: "browser" };
+  }
+  const rawMode = String(target.mode || "browser").trim().toLowerCase();
   const jail = String(target.jail || "").trim();
-  const host = String(target.host || (mode === "host" || mode === "firejail-host" ? "local" : "devbox")).trim();
-  const isLocal = mode === "host" || mode === "firejail-host" || host === "local";
-  const hostLabel = isLocal ? "This Computer" : `SSH: ${host}`;
-  if (mode === "firejail-host" || mode === "firejail-remote") {
+  const rawHost = String(target.host || "").trim();
+  const isBrowser = rawMode === "browser" || rawHost.toLowerCase() === "browser";
+  const isLocal = !isBrowser && (rawMode === "host" || rawMode === "firejail-host" || rawHost === "local");
+  const host = isBrowser ? "browser" : (isLocal ? "local" : rawHost);
+  const hostLabel = isBrowser ? "Browser" : (isLocal ? "This Computer" : (host ? `SSH: ${host}` : "Browser"));
+  if (rawMode === "firejail-host" || rawMode === "firejail-remote") {
     const jailLabel = jail ? `JAIL: ${jail}` : "JAIL: none";
-    return { label: jailLabel, hostLabel, jailLabel, mode, jail, host };
+    return { label: jailLabel, hostLabel, jailLabel, mode: rawMode, jail, host };
+  }
+  if (isBrowser || (!isLocal && !host)) {
+    return { label: "Browser", hostLabel: "Browser", jailLabel: "", mode: "browser", jail: "", host: "browser" };
   }
   if (isLocal) {
     return { label: "Local", hostLabel: "This Computer", jailLabel: "", mode: "host", jail: "", host: "local" };
@@ -220,19 +263,35 @@ function initMobileResponsive() {
   const targetBtn = topbar.querySelector('[data-m-target="1"]');
   const targetLblEl = topbar.querySelector('[data-m-target-label="1"]');
 
+  const syncSidebarNavCurrent = () => {
+    const dest = body.dataset.csgDestination || "";
+    const mcpBtn = document.getElementById("mcp-button");
+    const pluginsBtn = document.getElementById("plugins-button");
+    const autoBtn = document.getElementById("automations-button");
+    if (dest === "MCP" || dest === "McpHub") {
+      mcpBtn?.setAttribute("aria-current", "page");
+      pluginsBtn?.removeAttribute("aria-current");
+      autoBtn?.removeAttribute("aria-current");
+    }
+  };
+
   const syncTitleAndTarget = () => {
     const activeTab = document.querySelector('#agy-browser-tabstrip .agy-tab[data-active="1"] .agy-tab-title');
     const breadcrumb = document.querySelector('#titlebar-service-announcement-slot [data-testid="breadcrumb-segment"]');
-    const isNewRun = body.dataset.csgDestination === "NewRun";
-    const nextTitle = isNewRun
-      ? "Darkmatter"
-      : (activeTab?.textContent?.trim() || breadcrumb?.textContent?.trim() || "Darkmatter");
+    const dest = body.dataset.csgDestination || "";
+    const isNewRun = dest === "NewRun";
+    const isMcp = dest === "MCP" || dest === "McpHub";
+    const nextTitle = isMcp
+      ? "MCP Hub"
+      : (isNewRun
+        ? "Darkmatter"
+        : (activeTab?.textContent?.trim() || breadcrumb?.textContent?.trim() || "Darkmatter"));
     if (titleEl) titleEl.textContent = nextTitle;
 
     const hooks = getHooks();
     const rawTarget = hooks && typeof hooks.getExecutionTarget === "function"
       ? hooks.getExecutionTarget()
-      : { mode: "remote", host: "devbox", jail: "" };
+      : { mode: "browser", host: "browser", jail: "" };
     const info = formatTargetShort(rawTarget);
     if (targetBtn) targetBtn.setAttribute("data-mode", info.mode);
     if (targetLblEl) targetLblEl.textContent = info.label;
@@ -342,6 +401,125 @@ function initMobileResponsive() {
     }
   };
 
+  const openFirejailSafe = () => {
+    const hooks = getHooks();
+    if (hooks && typeof hooks.openFirejailManager === "function") {
+      try {
+        const res = hooks.openFirejailManager();
+        if (res && typeof res.catch === "function") {
+          res.catch(() => {
+            if (typeof hooks.openSettings === "function") hooks.openSettings("firejail");
+          });
+        }
+        return;
+      } catch (_) {}
+    }
+    if (window.CSGRemoteSurface && typeof window.CSGRemoteSurface.openFirejailManager === "function") {
+      try {
+        window.CSGRemoteSurface.openFirejailManager();
+        return;
+      } catch (_) {}
+    }
+    if (hooks && typeof hooks.openSettings === "function") {
+      try {
+        hooks.openSettings("firejail");
+        return;
+      } catch (_) {}
+    }
+    toast("Firejail manager unavailable");
+  };
+
+  const openMcpHubSafe = (slug = "") => {
+    const hooks = getHooks();
+    if (hooks && typeof hooks.closeSidebar === "function") hooks.closeSidebar();
+    else body.dataset.sidebarOpen = "false";
+    if (hooks && typeof hooks.closeAux === "function") hooks.closeAux();
+    else body.dataset.auxOpen = "false";
+    const mcpBtn = document.getElementById("mcp-button");
+    if (mcpBtn) {
+      mcpBtn.setAttribute("aria-current", "page");
+      document.getElementById("plugins-button")?.removeAttribute("aria-current");
+      document.getElementById("automations-button")?.removeAttribute("aria-current");
+    }
+    body.dataset.csgDestination = "McpHub";
+    if (!slug && mcpBtn) {
+      mcpBtn.click();
+    } else {
+      window.dispatchEvent(new CustomEvent("csg:open-mcp", { detail: { source: "mobile", slug } }));
+    }
+    setActiveDock("more");
+    syncTitleAndTarget();
+    syncBackdrop();
+  };
+
+  const hideOverlayViewsAndReturnHome = () => {
+    const pluginsView = document.getElementById("csg-plugins-view");
+    const mcpView = document.getElementById("csg-mcp-view");
+    const autoView = document.getElementById("csg-automations-view");
+    const isVisible = (el) => Boolean(el && !el.classList.contains("hidden") && el.style.display !== "none");
+    const wasOverlay =
+      isVisible(pluginsView) ||
+      isVisible(mcpView) ||
+      isVisible(autoView) ||
+      body.dataset.csgDestination === "Plugins" ||
+      body.dataset.csgDestination === "MCP" ||
+      body.dataset.csgDestination === "McpHub" ||
+      body.dataset.csgDestination === "Automations";
+    if (pluginsView) {
+      pluginsView.classList.add("hidden");
+      pluginsView.style.display = "none";
+      pluginsView.setAttribute("aria-hidden", "true");
+    }
+    if (mcpView) {
+      mcpView.classList.add("hidden");
+      mcpView.style.display = "none";
+      mcpView.setAttribute("aria-hidden", "true");
+    }
+    if (autoView) {
+      autoView.classList.add("hidden");
+      autoView.style.display = "none";
+      autoView.setAttribute("aria-hidden", "true");
+    }
+    const clearNavActive = (el) => {
+      if (!el) return;
+      el.removeAttribute("aria-current");
+      el.classList.remove("bg-sidebar-secondary");
+      el.classList.add("bg-transparent");
+    };
+    if (!wasOverlay) return;
+    const homeScroll = document.getElementById("home-scroll");
+    const chatSlot = document.getElementById("csg-slot-chat");
+    const composerSlot = document.getElementById("csg-slot-composer");
+    const hasLiveChat = Boolean(chatSlot && chatSlot.querySelector(".csg-live-chat-thread"));
+    const showEl = (el) => {
+      if (!el) return;
+      el.hidden = false;
+      el.removeAttribute("hidden");
+      el.classList.remove("hidden");
+      el.removeAttribute("aria-hidden");
+      if (el.style.display === "none") el.style.display = "";
+    };
+    const hideEl = (el) => {
+      if (!el) return;
+      el.classList.add("hidden");
+      el.style.display = "none";
+      el.setAttribute("aria-hidden", "true");
+    };
+    showEl(composerSlot);
+    if (hasLiveChat) {
+      hideEl(homeScroll);
+      showEl(chatSlot);
+      body.dataset.csgDestination = "Conversation";
+    } else {
+      hideEl(chatSlot);
+      showEl(homeScroll);
+      body.dataset.csgDestination = "NewRun";
+    }
+    clearNavActive(document.getElementById("plugins-button"));
+    clearNavActive(document.getElementById("mcp-button"));
+    clearNavActive(document.getElementById("automations-button"));
+  };
+
   dock.addEventListener("click", (ev) => {
     const btn = ev.target.closest("[data-m-dock-tab]");
     if (!btn) return;
@@ -349,6 +527,7 @@ function initMobileResponsive() {
     const hooks = getHooks();
     if (tabId === "chats") {
       closeActiveMobileSheet();
+      hideOverlayViewsAndReturnHome();
       if (hooks) {
         hooks.closeAux();
         hooks.closeSidebar();
@@ -401,11 +580,13 @@ function initMobileResponsive() {
   const auxChrome = document.createElement("div");
   auxChrome.id = "csg-mobile-aux-chrome";
   auxChrome.innerHTML =
+    `<div id="csg-mobile-aux-header" class="csg-m-aux-header-wrap">` +
     `<div class="csg-m-aux-handle-bar" id="csg-mobile-aux-handle" aria-label="Drag to close panel"><span class="csg-m-aux-handle-pill"></span></div>` +
     `<div class="csg-m-aux-header">` +
     `<span class="csg-m-aux-title" data-m-aux-title="1">Side Panel</span>` +
     `<div class="csg-m-aux-actions" data-m-aux-actions="1"></div>` +
-    `<button type="button" class="csg-m-icon-btn" data-m-aux-close="1" aria-label="Close panel">${M_ICONS.close}</button>` +
+    `<button type="button" id="csg-mobile-aux-close" class="csg-m-icon-btn" data-m-aux-close="1" data-testid="mobile-aux-close" aria-label="Close panel">${M_ICONS.close}</button>` +
+    `</div>` +
     `</div>`;
   if (auxPanel) {
     auxPanel.insertBefore(auxChrome, auxPanel.firstChild);
@@ -601,20 +782,25 @@ function initMobileResponsive() {
     }
   }, { passive: true });
 
-  /* 7. Execution Target Switcher Sheet (Host / SSH / Firejail) */
+  /* 7. Execution Target Switcher Sheet (Host / Browser / SSH / Firejail) */
   const openTargetSwitcherSheet = () => {
     const hooks = getHooks();
-    const cur = hooks?.getExecutionTarget?.() || { mode: "remote", host: "devbox", jail: "" };
-    const curMode = String(cur.mode || "host");
-    const curHost = (curMode === "host" || curMode === "firejail-host") ? "local" : String(cur.host || "devbox");
+    const cur = hooks?.getExecutionTarget?.() || { mode: "browser", host: "browser", jail: "" };
+    const curMode = String(cur.mode || "browser").trim().toLowerCase();
+    const rawCurHost = String(cur.host || "").trim();
+    const curIsBrowser = curMode === "browser" || rawCurHost.toLowerCase() === "browser";
+    const curHost = curIsBrowser
+      ? "browser"
+      : ((curMode === "host" || curMode === "firejail-host") ? "local" : (rawCurHost || "browser"));
     const curJail = (curMode === "firejail-host" || curMode === "firejail-remote") ? String(cur.jail || "") : "";
     const pickHost = (nextHost) => {
       if (hooks && typeof hooks.selectHostLayer === "function") {
         hooks.selectHostLayer(nextHost);
         return;
       }
+      const isB = nextHost === "browser";
       const isLoc = nextHost === "local";
-      const nextMode = curJail ? (isLoc ? "firejail-host" : "firejail-remote") : (isLoc ? "host" : "remote");
+      const nextMode = curJail ? (isLoc ? "firejail-host" : "firejail-remote") : (isB ? "browser" : (isLoc ? "host" : "remote"));
       hooks?.selectExecutionTarget({ mode: nextMode, host: nextHost, jail: curJail });
     };
     const pickJail = (nextJail) => {
@@ -622,8 +808,9 @@ function initMobileResponsive() {
         hooks.selectJailLayer(nextJail);
         return;
       }
+      const isB = curHost === "browser";
       const isLoc = curHost === "local";
-      const nextMode = nextJail ? (isLoc ? "firejail-host" : "firejail-remote") : (isLoc ? "host" : "remote");
+      const nextMode = nextJail ? (isLoc ? "firejail-host" : "firejail-remote") : (isB ? "browser" : (isLoc ? "host" : "remote"));
       hooks?.selectExecutionTarget({ mode: nextMode, host: curHost, jail: nextJail });
     };
     const { root, panel, close } = createSheetRoot({ id: "csg-mobile-target-sheet" });
@@ -666,7 +853,9 @@ function initMobileResponsive() {
       const jailItems = [
         {
           label: "No Jail (direct)",
-          desc: curHost === "local" ? "Run directly on This Computer" : `Run directly on SSH: ${curHost}`,
+          desc: curHost === "browser"
+            ? "Run in Browser environment"
+            : (curHost === "local" ? "Run directly on This Computer" : `Run directly on SSH: ${curHost}`),
           icon: M_ICONS.shield,
           active: !curJail,
           run: () => pickJail(""),
@@ -686,7 +875,7 @@ function initMobileResponsive() {
 
       appendSectionLabel("Host");
       const hostItems = [];
-      if (curHost && curHost !== "local" && curHost !== "devbox") {
+      if (curHost && curHost !== "local" && curHost !== "browser") {
         hostItems.push({
           label: `SSH: ${curHost}`,
           desc: "Active SSH workspace",
@@ -697,11 +886,11 @@ function initMobileResponsive() {
       }
       hostItems.push(
         {
-          label: "SSH: devbox",
-          desc: "Remote SSH workspace",
-          icon: M_ICONS.terminal,
-          active: curHost === "devbox",
-          run: () => pickHost("devbox"),
+          label: "Browser",
+          desc: "Client-side browser environment",
+          icon: M_ICONS.spark,
+          active: curHost === "browser",
+          run: () => pickHost("browser"),
         },
         {
           label: "This Computer",
@@ -720,7 +909,7 @@ function initMobileResponsive() {
           desc: "Add, inspect, or select sandbox profiles",
           icon: M_ICONS.shield,
           active: false,
-          run: () => hooks?.openFirejailManager(),
+          run: () => openFirejailSafe(),
         },
         {
           label: "Manage Remote Hosts...",
@@ -759,15 +948,16 @@ function initMobileResponsive() {
 
     const cards = [
       { id: "palette", label: "Quick Switcher", sub: "Search everything", icon: M_ICONS.search, run: () => openQuickSwitcher() },
-      { id: "firejail", label: "Firejail Sandboxes", sub: "Isolated execution", icon: M_ICONS.shield, run: () => hooks?.openFirejailManager() },
-      { id: "plugins", label: "Plugins", sub: "Marketplace & MCP", icon: M_ICONS.plugins, run: () => { hooks?.openAuxTab("Plugins", "Plugins"); syncAuxChrome("Plugins"); syncBackdrop(); } },
+      { id: "firejail", label: "Firejail Sandboxes", sub: "Isolated execution", icon: M_ICONS.shield, run: () => openFirejailSafe() },
+      { id: "mcp", label: "MCP Hub", sub: "Servers & live tools", icon: M_ICONS.mcp, run: () => openMcpHubSafe() },
+      { id: "plugins", label: "Plugins", sub: "Marketplace & skills", icon: M_ICONS.plugins, run: () => { hooks?.openAuxTab("Plugins", "Plugins"); syncAuxChrome("Plugins"); syncBackdrop(); } },
       { id: "automations", label: "Automations", sub: "Scheduled runs", icon: M_ICONS.automations, run: () => document.getElementById("automations-button")?.click() },
       { id: "model", label: "Model & Thinking", sub: "Switch active model", icon: M_ICONS.spark, run: () => hooks?.openModelPicker() },
       { id: "theme", label: "Theme & Festivity", sub: currentTheme, icon: M_ICONS.palette, run: () => openThemeAndFestivitySheet() },
       { id: "usage", label: "Usage & Quota", sub: "Budgets & limits", icon: M_ICONS.usage, run: () => hooks?.openUsage() },
       { id: "qr", label: "QR Sync", sub: "Pair another device", icon: M_ICONS.qr, run: () => hooks?.openQrSync() },
       { id: "pwa", label: "Install PWA", sub: "Add to home screen", icon: M_ICONS.install, run: () => hooks?.openInstallPwa() },
-      { id: "settings", label: "Settings", sub: "Full preferences", icon: M_ICONS.settings, run: () => hooks?.openSettings("general") },
+      { id: "settings", label: "Settings", sub: "Full preferences", icon: M_ICONS.settings, run: () => hooks?.openSettings("") },
     ];
 
     panel.innerHTML =
@@ -875,6 +1065,9 @@ function initMobileResponsive() {
         { cat: "Files", label: "Open Swarm Board", desc: "Monitor active agents", icon: M_ICONS.swarm, run: () => { hooks?.openAuxTab("Swarm", "Swarm"); syncAuxChrome("Swarm"); setActiveDock("swarm"); syncBackdrop(); } },
         { cat: "Files", label: "Open Terminal", desc: "Integrated shell", icon: M_ICONS.terminal, run: () => { hooks?.openAuxTab("Terminal", "Terminal"); syncAuxChrome("Terminal"); setActiveDock("terminal"); syncBackdrop(); } }
       );
+      entries.push(
+        { cat: "MCP", label: "MCP Hub", desc: "Connect & inspect MCP servers", icon: M_ICONS.mcp, run: () => openMcpHubSafe() }
+      );
       for (const p of SETTINGS_PANES) {
         entries.push({
           cat: "Settings",
@@ -896,11 +1089,14 @@ function initMobileResponsive() {
       for (const j of hooks?.getCachedFirejailJails?.() || []) {
         const isRem = j.targetMode === "firejail-remote" || Boolean(j.remoteHost);
         const mode = isRem ? "firejail-remote" : "firejail-host";
-        const host = isRem ? String(j.remoteHost || "") : "local";
+        const rawHost = isRem ? String(j.remoteHost || "").trim() : "local";
+        const isBrowserHost = rawHost.toLowerCase() === "browser";
+        const host = isRem ? (rawHost || "browser") : "local";
+        const hostDesc = isBrowserHost ? "Browser" : (rawHost ? `SSH: ${rawHost}` : "Browser");
         entries.push({
           cat: "Sandboxes",
           label: `JAIL: ${j.name}`,
-          desc: isRem && host ? `SSH: ${host} | ${j.privateDir || "Firejail"}` : (j.privateDir || "Firejail"),
+          desc: isRem ? `${hostDesc} | ${j.privateDir || "Firejail"}` : (j.privateDir || "Firejail"),
           icon: M_ICONS.shield,
           run: () => { hooks?.selectExecutionTarget({ mode, host, jail: j.name }); syncTitleAndTarget(); },
         });
@@ -910,12 +1106,12 @@ function initMobileResponsive() {
         label: "Manage Firejail Sandboxes...",
         desc: "Create or configure sandbox profiles",
         icon: M_ICONS.shield,
-        run: () => hooks?.openFirejailManager(),
+        run: () => openFirejailSafe(),
       });
       return entries;
     };
 
-    const cats = ["All", "Chats", "Files", "Settings", "Themes", "Sandboxes"];
+    const cats = ["All", "Chats", "Files", "MCP", "Settings", "Themes", "Sandboxes"];
     panel.innerHTML =
       `<div class="csg-m-qs-bar">` +
       `<div class="csg-m-qs-input-wrap">${M_ICONS.search}<input type="search" class="csg-m-qs-input" data-m-qs-input="1" placeholder="Search chats, files, settings, themes..." aria-label="Quick switcher search" /></div>` +
@@ -1095,8 +1291,77 @@ function initMobileResponsive() {
   document.addEventListener("focusin", () => window.setTimeout(syncVisualViewport, 60));
   document.addEventListener("focusout", () => window.setTimeout(syncVisualViewport, 120));
 
-  /* 12. Sync Listeners */
-  window.addEventListener("resize", syncViewportAttr, { passive: true });
+  /* 12. Horizontal Scroll Wheel, Edge Fades & Active Tab Centering */
+  document.addEventListener("wheel", (ev) => {
+    if (ev.ctrlKey) return;
+    if (Math.abs(ev.deltaY) <= Math.abs(ev.deltaX)) return;
+    const container = ev.target?.closest?.(HSCROLL_SELECTOR);
+    if (!container) return;
+    const maxScroll = container.scrollWidth - container.clientWidth;
+    if (maxScroll <= 1) return;
+    let dy = ev.deltaY;
+    if (ev.deltaMode === 1) dy *= 16;
+    else if (ev.deltaMode === 2) dy *= container.clientWidth || 300;
+    const prev = container.scrollLeft;
+    const next = Math.max(0, Math.min(maxScroll, prev + dy));
+    if (next !== prev) {
+      container.scrollLeft = next;
+      ev.preventDefault();
+      syncHScrollFade(container);
+    }
+  }, { passive: false });
+
+  document.addEventListener("scroll", (ev) => {
+    const t = ev.target;
+    if (t && t.nodeType === 1 && t.matches?.(HSCROLL_SELECTOR)) {
+      syncHScrollFade(t);
+    }
+  }, { capture: true, passive: true });
+
+  document.addEventListener("click", (ev) => {
+    const mcpNav = ev.target?.closest?.("#sidebar-pane #mcp-button");
+    if (mcpNav && getViewportMode() === "mobile") {
+      mcpNav.setAttribute("aria-current", "page");
+      document.getElementById("plugins-button")?.removeAttribute("aria-current");
+      document.getElementById("automations-button")?.removeAttribute("aria-current");
+      body.dataset.csgDestination = "McpHub";
+      const hooks = getHooks();
+      if (hooks && typeof hooks.closeSidebar === "function") hooks.closeSidebar();
+      else body.dataset.sidebarOpen = "false";
+      if (hooks && typeof hooks.closeAux === "function") hooks.closeAux();
+      else body.dataset.auxOpen = "false";
+      setActiveDock("more");
+      syncTitleAndTarget();
+      syncBackdrop();
+      window.queueMicrotask(() => {
+        syncSidebarNavCurrent();
+        syncTitleAndTarget();
+        syncBackdrop();
+      });
+      return;
+    }
+    const tab = ev.target?.closest?.('#aux-side-panel [role="tablist"] [role="tab"], #side-panel-tab-strip-scroller .csg-aux-tab-pill, #side-panel-tab-strip-scroller [data-aux-tab]');
+    if (!tab) return;
+    const label = tab.getAttribute("data-aux-tab") || tab.textContent?.trim() || "";
+    if (label) {
+      currentAuxKind = label;
+      syncAuxChrome(label);
+    }
+    scrollTabIntoViewSafe(tab);
+    window.requestAnimationFrame(() => syncAllHScrollFades());
+  });
+
+  if (auxPanel) {
+    new MutationObserver(() => {
+      window.requestAnimationFrame(() => syncAllHScrollFades());
+    }).observe(auxPanel, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-selected", "data-active"] });
+  }
+
+  /* 13. Sync Listeners */
+  window.addEventListener("resize", () => {
+    syncViewportAttr();
+    syncAllHScrollFades();
+  }, { passive: true });
   window.addEventListener("csg:execution-target-changed", syncTitleAndTarget);
   window.addEventListener("csg:remote-host-switch", syncTitleAndTarget);
   window.addEventListener("csg:tab-activated", syncTitleAndTarget);
@@ -1112,11 +1377,22 @@ function initMobileResponsive() {
       syncAuxChrome(k);
     }
     syncBackdrop();
+    window.requestAnimationFrame(() => {
+      const activeAuxTab = document.querySelector(
+        '#aux-side-panel [role="tablist"] [aria-selected="true"], #side-panel-tab-strip-scroller [data-active="true"], #side-panel-tab-strip-scroller [data-active="1"]'
+      );
+      if (activeAuxTab) scrollTabIntoViewSafe(activeAuxTab);
+      syncAllHScrollFades();
+    });
   });
   window.addEventListener("csg:mobile-sidebar-change", syncBackdrop);
-  window.addEventListener("csg:mobile-aux-change", syncBackdrop);
+  window.addEventListener("csg:mobile-aux-change", () => {
+    syncBackdrop();
+    window.requestAnimationFrame(() => syncAllHScrollFades());
+  });
   new MutationObserver(() => {
     syncBackdrop();
+    syncSidebarNavCurrent();
     syncTitleAndTarget();
   }).observe(body, {
     attributes: true,
@@ -1130,12 +1406,14 @@ function initMobileResponsive() {
     openTargetSwitcherSheet,
     openThemeAndFestivitySheet,
     setActiveDock,
+    syncHScrollFades: syncAllHScrollFades,
     closeSheet: closeActiveMobileSheet,
   });
 
   syncViewportAttr();
   syncTitleAndTarget();
   syncAuxChrome("Overview");
+  window.requestAnimationFrame(() => syncAllHScrollFades());
 }
 
 if (typeof document !== "undefined") {

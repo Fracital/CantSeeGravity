@@ -76,6 +76,19 @@ export function maybeInstallMcpAppHostBridge(win = globalThis) {
   }
 }
 
+export const MCP_SURFACE_ID = 33; /* CSG_SURF_ID_MCP in src/web/csg_uikit.h */
+
+export function shouldUseCustomMcp() {
+  try {
+    return (
+      typeof window !== "undefined" &&
+      Boolean(window.CSGVdomApplier?.shouldUseCustom?.("mcp"))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export const MCP_EVENT_ACTIONS = Object.freeze({
   700: "mcp.view.open",
   701: "mcp.tab.marketplace",
@@ -161,7 +174,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
     return `
       <aside class="csg-mcp-sidebar" role="navigation" aria-label="Sidebar">
         <div class="csg-mcp-sidebar-header">
-          <span>Antigravity</span>
+          <span>Darkmatter</span>
           <span class="text-xs text-muted-foreground">MCP</span>
         </div>
         <div class="flex flex-col gap-1">
@@ -356,7 +369,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
               <span class="csg-badge" data-testid="plugin-connection-cloud">Cloud / MCP</span>
             </div>
             <p class="m-0 text-sm text-secondary-foreground">${esc(plugin.description)}</p>
-            <div class="text-xs text-muted-foreground mt-1" data-testid="plugin-sync-note">Synced across Antigravity workspaces when signed in.</div>
+            <div class="text-xs text-muted-foreground mt-1" data-testid="plugin-sync-note">Synced across Darkmatter workspaces when signed in.</div>
             <div class="text-xs text-muted-foreground" data-testid="plugin-detail-controls-note">Manage MCP server transport, OAuth scopes, hooks, and tool permissions below.</div>
           </div>
         </div>
@@ -763,7 +776,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
               <div class="flex items-center gap-3">
                 <h1 class="csg-mcp-title">Plugins</h1>
                 <div class="relative">
-                  <button type="button" class="csg-btn-secondary" data-testid="marketplace-switcher" data-action="toggle-switcher">Antigravity &blacktriangledown;</button>
+                  <button type="button" class="csg-btn-secondary" data-testid="marketplace-switcher" data-action="toggle-switcher">Darkmatter &blacktriangledown;</button>
                   <div class="${state.switcherMenuOpen ? "" : "csg-hidden"} csg-popover" style="left:0;right:auto" data-testid="marketplace-switcher-menu">
                     <button type="button" class="csg-mcp-nav-item" data-testid="marketplace-switcher-add" data-action="toggle-switcher">+ Add marketplace source</button>
                     <button type="button" class="csg-mcp-nav-item" data-testid="marketplace-switcher-manage" data-action="toggle-switcher">Manage marketplaces</button>
@@ -1087,7 +1100,84 @@ export function mountMcpSurface(root, initialOptions = {}) {
   }
 
   const baseRender = render;
+  let customMountAttempted = false;
+  let customMountActive = false;
+  let renderMode = "js";
+
+  function applyAbModeFallback() {
+    customMountActive = false;
+    renderMode = "custom-fallback";
+    if (root.dataset) {
+      root.dataset.abMode = "custom";
+      root.dataset.abFallback = "js";
+    }
+    baseRender();
+    applyPaneMetrics();
+  }
+
+  function tryMountCustomSurface() {
+    const applier =
+      typeof window !== "undefined" ? window.CSGVdomApplier : null;
+    const rawId =
+      initialOptions.surfaceId ??
+      (typeof window !== "undefined" ? window.CSG_MCP_SURFACE_ID : undefined) ??
+      MCP_SURFACE_ID;
+    const surfaceId = Number(rawId);
+    if (
+      !applier ||
+      typeof applier.mountSurface !== "function" ||
+      !Number.isFinite(surfaceId) ||
+      surfaceId <= 0
+    ) {
+      applyAbModeFallback();
+      return;
+    }
+    if (root.dataset) {
+      root.dataset.abMode = "custom";
+      delete root.dataset.abFallback;
+    }
+    customMountAttempted = true;
+    renderMode = "custom";
+    Promise.resolve(
+      applier.mountSurface(surfaceId, root, {
+        bindEvents: initialOptions.bindEvents !== false,
+        instance: initialOptions.wasmInstance,
+        wasmUrl: initialOptions.wasmUrl,
+      })
+    )
+      .then((res) => {
+        if (!res || res.patchLen === 0 || res.opsApplied === 0) {
+          applyAbModeFallback();
+          return;
+        }
+        customMountActive = true;
+        applyPaneMetrics();
+        root.dispatchEvent?.(
+          new CustomEvent("csg:mcp-ab-mounted", {
+            bubbles: true,
+            detail: {
+              surfaceId,
+              mode: "custom",
+              patchLen: res.patchLen,
+              opsApplied: res.opsApplied,
+            },
+          })
+        );
+      })
+      .catch(() => {
+        applyAbModeFallback();
+      });
+  }
+
   render = function renderWithPersistence() {
+    if (shouldUseCustomMcp() && !customMountAttempted && !customMountActive) {
+      tryMountCustomSurface();
+      return;
+    }
+    if (customMountActive) {
+      applyPaneMetrics();
+      return;
+    }
     baseRender();
     applyPaneMetrics();
   };
@@ -1150,6 +1240,11 @@ export function mountMcpSurface(root, initialOptions = {}) {
     resize: resizePane,
     setScrollTop,
     setTabScrollLeft,
+    surfaceId: MCP_SURFACE_ID,
+    shouldUseCustom: shouldUseCustomMcp,
+    get renderMode() {
+      return renderMode;
+    },
     holywisp: holywispEnvClient,
     callHolywispTool: callHolywispMcpTool,
   };
@@ -1190,6 +1285,8 @@ export function bootMcpSurface() {
   };
   const api = {
     mountMcpSurface,
+    surfaceId: MCP_SURFACE_ID,
+    shouldUseCustom: shouldUseCustomMcp,
     open: openOverlay,
     close: closeOverlay,
     holywisp: holywispEnvClient,

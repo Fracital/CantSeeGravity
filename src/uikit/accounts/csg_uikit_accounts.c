@@ -138,7 +138,7 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 	{
 		CSG_ACCT_NODE_SUBTITLE, CSG_ACCT_NODE_HEADER, "div", "agy-accounts-subtitle",
 		"text-muted-foreground text-sm",
-		"Manage your primary Antigravity account, rotation pool, provider sign-ins, and quota.",
+		"Manage your primary Darkmatter account, rotation pool, provider sign-ins, and quota.",
 		707.00f, 156.50f, 624.00f, 40.00f, 0, 0
 	},
 
@@ -263,7 +263,7 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 	{
 		CSG_ACCT_NODE_PROV_ANTIGRAVITY, CSG_ACCT_NODE_PROVIDERS_SECTION, "button", "provider-signin-antigravity",
 		"agy-provider-card rounded-xl border border-card-border bg-card p-3 text-left",
-		"Google Antigravity (Loopback PKCE S256)", 707.00f, 1523.92f, 306.00f, 133.08f,
+		"Google OAuth (Loopback PKCE S256)", 707.00f, 1523.92f, 306.00f, 133.08f,
 		CSG_ACCT_EV_SIGN_IN_ANTIGRAVITY, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 39: Gemini CLI OAuth sign-in */
@@ -572,10 +572,10 @@ static const csg_uikit_surface_t k_accounts_surface = {
  */
 static const csg_uikit_account_provider_t k_account_providers[] = {
 	{
-		"antigravity", "Google Antigravity", "signInAntigravityGoogle",
+		"antigravity", "Google OAuth", "signInAntigravityGoogle",
 		"Loopback PKCE S256",
-		"AntigravityIcon", "0 0 180 180",
-		"M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z",
+		"DarkmatterSyringeIcon", "0 0 400 400",
+		"M11.5,335.8C13.9,298.9 89.8,279.4 155.6,278.8C173.7,274.8 180.7,282.1 177.8,298.3C175.4,302.8 178.5,306 189.4,308C209.6,311.7 229.6,315.6 225.8,332.3C226.4,356.2 171.4,366.8 115.2,365.5C51.4,366 9.4,356.1 11.5,335.8Z",
 		(int)CSG_PROVIDER_ANTIGRAVITY, true,
 		CSG_ACCT_EV_SIGN_IN_ANTIGRAVITY
 	},
@@ -691,10 +691,11 @@ bool csg_uikit_accounts_format_footer_label(
 	if (!out_name || name_cap == 0 || !out_tier || tier_cap == 0) {
 		return false;
 	}
+#ifndef CSG_WASM
 	const csg_account_t *primary = store ? csg_accounts_select_for_ide(store) : NULL;
 	if (!primary) {
-		snprintf(out_name, name_cap, "%s", "Sign in");
-		snprintf(out_tier, tier_cap, "%s", "Free");
+		snprintf(out_name, name_cap, "%s", CSG_ACCT_DEFAULT_GUEST_NAME);
+		snprintf(out_tier, tier_cap, "%s", CSG_ACCT_DEFAULT_GUEST_TIER);
 		return false;
 	}
 	const char *name = primary->display_name[0] ? primary->display_name : primary->email;
@@ -709,11 +710,19 @@ bool csg_uikit_accounts_format_footer_label(
 		short_tier = "Plus";
 	} else if (strstr(primary->plan_tier, "Enterprise") != NULL) {
 		short_tier = "Enterprise";
+	} else if (strstr(primary->plan_tier, "Puter") != NULL) {
+		short_tier = "Puter";
 	} else if (primary->plan_tier[0]) {
 		short_tier = primary->plan_tier;
 	}
 	snprintf(out_tier, tier_cap, "%s", short_tier);
 	return true;
+#else
+	(void)store;
+	snprintf(out_name, name_cap, "%s", CSG_ACCT_DEFAULT_GUEST_NAME);
+	snprintf(out_tier, tier_cap, "%s", CSG_ACCT_DEFAULT_GUEST_TIER);
+	return false;
+#endif
 }
 
 static bool build_provider_signin(
@@ -721,6 +730,7 @@ static bool build_provider_signin(
 	const char *region,
 	csg_uikit_accounts_action_result_t *out
 ) {
+#ifndef CSG_WASM
 	const csg_provider_spec_t *spec = csg_provider_get(pid);
 	if (!spec) {
 		snprintf(out->summary, sizeof(out->summary), "unknown provider id %d", (int)pid);
@@ -750,6 +760,12 @@ static bool build_provider_signin(
 	         "oauth ready for %.48s (%.110s)", spec->display_name,
 	         out->oauth_req.auth_url[0] ? out->oauth_req.auth_url : spec->oauth.auth_url);
 	return true;
+#else
+	(void)pid;
+	(void)region;
+	snprintf(out->summary, sizeof(out->summary), "oauth sign-in handled by host");
+	return false;
+#endif
 }
 
 bool csg_uikit_accounts_dispatch_event(
@@ -768,6 +784,7 @@ bool csg_uikit_accounts_dispatch_event(
 	switch (event_id) {
 	case CSG_ACCT_EV_SET_PRIMARY: {
 		out->handled = true;
+#ifndef CSG_WASM
 		if (!store || !payload || !payload[0]) {
 			snprintf(out->summary, sizeof(out->summary), "set_primary: missing store or account_id");
 			return false;
@@ -783,9 +800,15 @@ bool csg_uikit_accounts_dispatch_event(
 			snprintf(out->summary, sizeof(out->summary), "set_primary: not found (%s)", payload);
 		}
 		return out->ok;
+#else
+		(void)store;
+		snprintf(out->summary, sizeof(out->summary), "set_primary: handled by host");
+		return false;
+#endif
 	}
 	case CSG_ACCT_EV_SELECT_FOR_IDE: {
 		out->handled = true;
+#ifndef CSG_WASM
 		if (!store) {
 			return false;
 		}
@@ -798,9 +821,15 @@ bool csg_uikit_accounts_dispatch_event(
 		         ide ? "ide_primary=%s" : "ide_primary=none",
 		         ide ? ide->email : "");
 		return out->ok;
+#else
+		(void)store;
+		snprintf(out->summary, sizeof(out->summary), "select_for_ide: handled by host");
+		return false;
+#endif
 	}
 	case CSG_ACCT_EV_SELECT_FOR_INFERENCE: {
 		out->handled = true;
+#ifndef CSG_WASM
 		if (!store) {
 			return false;
 		}
@@ -813,9 +842,16 @@ bool csg_uikit_accounts_dispatch_event(
 		         out->selection.used_rotation ? "true" : "false",
 		         out->selection.reason);
 		return out->ok;
+#else
+		(void)store;
+		(void)now_sec;
+		snprintf(out->summary, sizeof(out->summary), "select_for_inference: handled by host");
+		return false;
+#endif
 	}
 	case CSG_ACCT_EV_CLAIM_BANKED_RESET: {
 		out->handled = true;
+#ifndef CSG_WASM
 		if (!store || !payload || !payload[0]) {
 			snprintf(out->summary, sizeof(out->summary), "claim_banked_reset: missing payload");
 			return false;
@@ -840,9 +876,16 @@ bool csg_uikit_accounts_dispatch_event(
 		         "claim_banked_reset(%.48s, %.64s)=%s",
 		         acct_id, model_id, out->ok ? "claimed" : "unavailable");
 		return out->ok;
+#else
+		(void)store;
+		(void)now_sec;
+		snprintf(out->summary, sizeof(out->summary), "claim_banked_reset: handled by host");
+		return false;
+#endif
 	}
 	case CSG_ACCT_EV_TOGGLE_DISABLE: {
 		out->handled = true;
+#ifndef CSG_WASM
 		if (!store || !payload || !payload[0]) {
 			return false;
 		}
@@ -856,9 +899,15 @@ bool csg_uikit_accounts_dispatch_event(
 		snprintf(out->summary, sizeof(out->summary),
 		         "%s state=%s", a->email, csg_account_state_name(a->state));
 		return true;
+#else
+		(void)store;
+		snprintf(out->summary, sizeof(out->summary), "toggle_disable: handled by host");
+		return false;
+#endif
 	}
 	case CSG_ACCT_EV_REFRESH_USAGE: {
 		out->handled = true;
+#ifndef CSG_WASM
 		if (!store) {
 			return false;
 		}
@@ -867,6 +916,12 @@ bool csg_uikit_accounts_dispatch_event(
 		out->ok = (n > 0);
 		snprintf(out->summary, sizeof(out->summary), "usage_json_bytes=%zu", n);
 		return out->ok;
+#else
+		(void)store;
+		(void)now_sec;
+		snprintf(out->summary, sizeof(out->summary), "usage_refresh: handled by host");
+		return false;
+#endif
 	}
 	case CSG_ACCT_EV_SIGN_IN_ANTIGRAVITY:
 		out->handled = true;
@@ -919,6 +974,7 @@ bool csg_uikit_accounts_dispatch_event(
 		return true;
 	case CSG_ACCT_EV_OPEN_PROFILE_MENU: {
 		out->handled = true;
+#ifndef CSG_WASM
 		const csg_account_t *p = store ? csg_accounts_select_for_ide(store) : NULL;
 		out->selection.account = p;
 		out->selection.index = store ? store->primary_index : -1;
@@ -927,6 +983,11 @@ bool csg_uikit_accounts_dispatch_event(
 		         "profile_menu primary=%.64s",
 		         p ? p->display_name : "none");
 		return out->ok;
+#else
+		(void)store;
+		snprintf(out->summary, sizeof(out->summary), "profile_menu: handled by host");
+		return false;
+#endif
 	}
 	default:
 		return false;

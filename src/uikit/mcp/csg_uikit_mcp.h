@@ -56,6 +56,20 @@ extern "C" {
 #define CSG_MCP_MAX_SKILLS          16u
 #define CSG_MCP_MAX_PERMISSIONS     24u
 
+/*
+ * Registered numeric surface ID in src/web/csg_uikit.h and
+ * src/web/csg_ports_registry.c (CSG_SURF_ID_MCP = 33).
+ */
+#define CSG_MCP_SURFACE_ID_SUGGESTED 33u
+
+/* Real Gemini accent gradient stops (never muddy 4-color rainbow). */
+#define CSG_MCP_GEMINI_STOP_1 "#b668a4"
+#define CSG_MCP_GEMINI_STOP_2 "#994b75"
+#define CSG_MCP_GEMINI_STOP_3 "#caaa6f"
+#define CSG_MCP_GEMINI_STOP_4 "#4cbd9f"
+#define CSG_MCP_GEMINI_STOP_5 "#3990f9"
+#define CSG_MCP_GEMINI_STOP_6 "#3884f4"
+
 /* Security & resource constants verbatim from parity/reverse/asar/dist/ */
 #define CSG_MCP_APP_VIEW_SCHEME            "agy-mcp-app"
 #define CSG_MCP_APP_VIEW_PARTITION_PREFIX  "persist:agy-mcp-app-"
@@ -235,16 +249,22 @@ typedef struct csg_mcp_state {
 	bool          updates_popover_open;
 	bool          auto_updates_enabled;
 	bool          sidebar_plugins_collapsed;
+	bool          sidebar_more_open;
+	bool          submenu_open;
+	bool          visibility_menu_open;
 	bool          config_modal_open;
+	bool          revoke_all_modal_open;
 	int16_t       config_server_idx;
 	uint8_t       skill_location_filter; /* 0 = all, 1 = local, 2 = remote */
 	uint32_t      plugin_installed_mask;
+	uint32_t      plugin_update_pending_mask;
 	uint32_t      server_enabled_mask;
 	uint32_t      server_restart_count;
 	uint32_t      skill_enabled_mask;
 	uint32_t      perm_granted_mask;
 	uint8_t       elicitation_status; /* 0 = pending, 1 = submitted, 2 = declined */
 	bool          app_side_pane_open;
+	char          filter_category[32];
 	char          search_query[64];
 } csg_mcp_state_t;
 
@@ -254,10 +274,25 @@ const csg_uikit_surface_t        *csg_uikit_mcp_surface(void);
 const csg_mcp_anchor_desc_t      *csg_uikit_mcp_anchors(size_t *out_count);
 const csg_mcp_plugin_desc_t      *csg_uikit_mcp_find_plugin(const char *slug);
 const csg_mcp_server_desc_t      *csg_uikit_mcp_find_server(const char *name);
+const char                       *csg_uikit_mcp_tab_slug(csg_mcp_tab_t tab);
+const char                       *csg_uikit_mcp_transport_name(csg_mcp_transport_t transport);
+const char                       *csg_uikit_mcp_status_name(csg_mcp_server_status_t status);
 
 /* Pure state machine (zero heap alloc, zero timers). */
 void csg_uikit_mcp_state_init(csg_mcp_state_t *state);
 bool csg_uikit_mcp_handle_event(csg_mcp_state_t *state, uint16_t event_id, const char *payload);
+
+/*
+ * Zero-malloc binary VDOM patch emitters (src/web/csg_vdom.h wire format).
+ * csg_uikit_mcp_emit_surface() emits the static 137-node descriptor tree.
+ * csg_uikit_mcp_emit_patch() emits the full state-driven MCP DOM tree
+ * (sidebar, header, tabs, search, featured banner, plugin grid/detail,
+ * servers, skills, permissions, modals, hidden parity anchors).
+ * Both return bytes written, or 0 on invalid arguments or buffer overflow.
+ */
+uint32_t csg_uikit_mcp_emit_surface(uint8_t *out_buf, uint32_t out_cap);
+uint32_t csg_uikit_mcp_emit_patch(const csg_mcp_state_t *state,
+                                  uint8_t *out_buf, uint32_t out_cap);
 
 /*
  * Native security boundary validators grounded in parity/reverse/asar/dist/:

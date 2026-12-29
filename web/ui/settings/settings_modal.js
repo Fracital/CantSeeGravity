@@ -104,9 +104,52 @@ const BG_PREVIEW_STYLES = Object.freeze({
   "web-threads": "radial-gradient(circle at 30% 40%, rgba(255,255,255,0.78) 0 2px, transparent 10px), radial-gradient(circle at 72% 55%, rgba(192,132,252,0.85) 0 2px, transparent 12px), repeating-linear-gradient(32deg, transparent 0 7px, rgba(167,139,250,0.4) 7px 8px, transparent 8px 15px), #0c081c",
 });
 
+const MAX_WALLPAPER_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_WALLPAPER_VIDEO_BYTES = 16 * 1024 * 1024;
+const VALID_WALLPAPER_IMAGE_MIME_RE = /^image\/(png|jpeg|jpg|webp|gif)$/i;
+const VALID_WALLPAPER_VIDEO_MIME_RE = /^video\/(mp4|webm|ogg|quicktime)$/i;
+const VALID_WALLPAPER_DATA_URL_RE = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+
+function sanitizeBgCustomUrl(raw, opts = {}) {
+  const allowData = opts.allowData !== false;
+  const allowBlob = Boolean(opts.allowBlob);
+  const s = String(raw || "").trim();
+  if (!s || /[\x00-\x1f\x7f]/.test(s)) return "";
+  if (allowData && VALID_WALLPAPER_DATA_URL_RE.test(s)) {
+    return s;
+  }
+  if (/^data:/i.test(s)) return "";
+  if (s.startsWith("/")) {
+    if (s.startsWith("//") || s.startsWith("/\\")) return "";
+    return s;
+  }
+  try {
+    const u = new URL(s);
+    const proto = String(u.protocol || "").toLowerCase();
+    if (proto === "https:" || proto === "http:") return u.href;
+    if (allowBlob && proto === "blob:") return u.href;
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+function escapeCssUrl(url) {
+  return String(url || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/'/g, "\\'")
+    .replace(/\(/g, "\\(")
+    .replace(/\)/g, "\\)")
+    .replace(/[\r\n\f]+/g, "");
+}
+
 function getBgPreviewStyle(opt, customUrl) {
-  if (opt.id === "custom-wallpaper" && customUrl && !/\.(mp4|webm|ogg|mov)(\?|$)/i.test(customUrl)) {
-    return `url("${String(customUrl).replace(/"/g, '\\"')}") center / cover no-repeat`;
+  if (opt.id === "custom-wallpaper" && customUrl) {
+    const safeUrl = sanitizeBgCustomUrl(customUrl, { allowData: true, allowBlob: false });
+    if (safeUrl && !/\.(mp4|webm|ogg|mov)(\?|$)/i.test(safeUrl)) {
+      return `url("${escapeCssUrl(safeUrl)}") center / cover no-repeat`;
+    }
   }
   return BG_PREVIEW_STYLES[opt.id] || "linear-gradient(135deg, #1e1b4b 0%, #6d28d9 52%, #0ea5e9 100%)";
 }
@@ -476,8 +519,142 @@ function getInitialProjects(optProjects) {
 }
 
 const SETTINGS_STORAGE_KEY = "csg.settings.state.v1";
+const SYNC_SETTINGS_STORAGE_KEY = "csg.sync.settings.v1";
 const FESTIVE_STORAGE_KEY = "agy.festive.v1";
 const IDENTITY_STORAGE_KEY = "agy.identity.v1";
+
+const SYNC_CATEGORIES_META = Object.freeze([
+  { id: "accounts", stateKey: "syncCatAccounts", label: "Accounts & Keychain", description: "Encrypted provider credentials, API keys, and account pool." },
+  { id: "conversations", stateKey: "syncCatConversations", label: "Conversations & History", description: "Chat threads, pinned items, and archived history." },
+  { id: "settings", stateKey: "syncCatSettings", label: "Settings & Appearance", description: "Themes, wallpapers, shortcuts, and workspace defaults." },
+  { id: "firejail", stateKey: "syncCatFirejail", label: "Firejail Sandboxes", description: "Host and remote sandbox profiles and proxy chains." },
+  { id: "plugins", stateKey: "syncCatPlugins", label: "Plugins & MCP Servers", description: "Installed plugins, extensions, and MCP configurations." },
+]);
+
+const SYNC_FALLBACK_WORDLIST = Object.freeze([
+  "anchor", "arch", "atlas", "badge", "basin", "beacon", "birch", "blade",
+  "bloom", "border", "breeze", "bridge", "brook", "canyon", "cargo", "cedar",
+  "chalk", "cipher", "cliff", "cloud", "clover", "cobalt", "comet", "coral",
+  "crest", "delta", "drift", "ember", "falcon", "field", "flint", "forest",
+  "forge", "frost", "garden", "glade", "grain", "grove", "harbor", "haven",
+  "hazel", "helix", "hollow", "horizon", "ivory", "jasper", "kernel", "lantern",
+  "larch", "ledge", "linen", "lotus", "maple", "meadow", "mesa", "mirror",
+  "moss", "nectar", "north", "notch", "oak", "orbit", "orchid", "origin",
+]);
+
+function detectThisDeviceEntry() {
+  let name = "This Browser";
+  let platform = "Desktop";
+  try {
+    if (typeof navigator !== "undefined") {
+      const ua = String(navigator.userAgent || "");
+      const pf = String(navigator.platform || "");
+      if (/iPhone|iPad|Android|Mobile/i.test(ua)) {
+        platform = /iPad/i.test(ua) ? "Tablet" : "Mobile";
+        name = /iPhone/i.test(ua) ? "iPhone" : /iPad/i.test(ua) ? "iPad" : "Android Device";
+      } else if (/Mac/i.test(pf) || /Macintosh/i.test(ua)) {
+        platform = "macOS";
+        name = "Mac Desktop";
+      } else if (/Win/i.test(pf) || /Windows/i.test(ua)) {
+        platform = "Windows";
+        name = "Windows Desktop";
+      } else if (/Linux/i.test(pf) || /Linux/i.test(ua)) {
+        platform = "Linux";
+        name = "Linux Workstation";
+      }
+    }
+  } catch {}
+  return {
+    id: "this-device",
+    name,
+    platform,
+    lastSeen: "Active now",
+    active: true,
+    isThisDevice: true,
+  };
+}
+
+function generateFallbackSyncWords() {
+  const words = [];
+  const count = 25;
+  const listLen = SYNC_FALLBACK_WORDLIST.length;
+  const buf = typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function"
+    ? new Uint32Array(count)
+    : null;
+  if (buf) {
+    crypto.getRandomValues(buf);
+  }
+  for (let i = 0; i < count; i += 1) {
+    const idx = buf ? (buf[i] % listLen) : ((i * 7 + Date.now()) % listLen);
+    words.push(SYNC_FALLBACK_WORDLIST[idx]);
+  }
+  return words;
+}
+
+function parseInlineSyncCode(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return { ok: false, error: "Paste a 25-word recovery phrase or QR JSON payload." };
+  if (text.startsWith("{")) {
+    try {
+      const obj = JSON.parse(text);
+      if (!obj || typeof obj !== "object" || (!obj.enroll_code && !obj.chain_seed)) {
+        return { ok: false, error: "JSON payload is missing enroll_code or chain_seed." };
+      }
+      return { ok: true, kind: "json", payload: obj };
+    } catch {
+      return { ok: false, error: "Sync code JSON could not be parsed." };
+    }
+  }
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length !== 25) {
+    return { ok: false, error: `Expected 25 space-separated words, got ${words.length}.` };
+  }
+  for (let i = 0; i < words.length; i += 1) {
+    if (!/^[a-z]+$/.test(words[i])) {
+      return { ok: false, error: `Word #${i + 1} must contain lowercase ASCII letters only.` };
+    }
+  }
+  return { ok: true, kind: "words", words };
+}
+
+function loadSyncSettings() {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      const raw = window.localStorage.getItem(SYNC_SETTINGS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    }
+  } catch {}
+  return {};
+}
+
+function saveSyncSettingsToStorage(payload) {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem(SYNC_SETTINGS_STORAGE_KEY, JSON.stringify(payload));
+    }
+  } catch {}
+}
+
+function buildInlineSyncQrSvg(words) {
+  if (typeof window !== "undefined") {
+    if (typeof window.csgRenderQrSvg === "function") {
+      try {
+        const svg = window.csgRenderQrSvg(Array.isArray(words) ? words.join(" ") : String(words || ""));
+        if (typeof svg === "string" && svg.includes("<svg")) return svg;
+      } catch {}
+    }
+    if (window.csgQrSyncModal && typeof window.csgQrSyncModal.onRenderQrSvg === "function") {
+      try {
+        const svg = window.csgQrSyncModal.onRenderQrSvg(Array.isArray(words) ? words.join(" ") : String(words || ""));
+        if (typeof svg === "string" && svg.includes("<svg")) return svg;
+      } catch {}
+    }
+  }
+  return "";
+}
 const FALLBACK_AVATAR_URL = "/assets/images/darcy-avatar.8e9769ba.png";
 const VALID_AVATAR_DATA_URL_RE = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
@@ -568,6 +745,7 @@ function savePersistedSettings(state) {
         searchQuery,
         shortcutQuery,
         themeFilter,
+        colorsExpanded,
         bgSearchQuery,
         promptsLoaded,
         promptsLoading,
@@ -591,6 +769,15 @@ function savePersistedSettings(state) {
         modsQuery,
         feedbackSubmitting,
         feedbackAttachmentName,
+        syncCodeVisible,
+        syncJoinOpen,
+        syncLeaveConfirmOpen,
+        syncJoinDraft,
+        syncJoinError,
+        syncBusy,
+        syncFeedback,
+        syncFeedbackKind,
+        syncQrSvg,
         ...persist
       } = state;
       persist.queuedMessageBehavior = normalizeQueueBehavior(
@@ -616,24 +803,48 @@ function formatCharTokenCount(text) {
   return `${chars} chars / ~${estTokens} tok`;
 }
 
+const MOBILE_BREAKPOINT_PX = 767;
+
+function isMobileViewport() {
+  return typeof window !== "undefined" && window.innerWidth <= MOBILE_BREAKPOINT_PX;
+}
+
+function shouldUseCustomSettings() {
+  try {
+    return typeof window !== "undefined" && Boolean(window.CSGVdomApplier?.shouldUseCustom?.("settings"));
+  } catch {
+    return false;
+  }
+}
+
+const CSG_SURF_ID_SETTINGS = 5;
+
 export function mountSettingsModal(rootEl, opts = {}) {
   if (!rootEl) return null;
 
   const saved = opts.disablePersist ? {} : loadPersistedSettings();
+  const savedSync = opts.disablePersist ? {} : loadSyncSettings();
+  const savedSyncCats = savedSync.categories && typeof savedSync.categories === "object" ? savedSync.categories : {};
   const savedFestive = opts.disablePersist
     ? { ...resolveDefaultFestiveState(), userConfigured: false }
     : resolveFestivePrefs(getLocalStorageSafe());
   const savedIdentity = opts.disablePersist ? { displayName: "", planBadge: "", maskNativeIdentity: true, avatarDataUrl: FALLBACK_AVATAR_URL, hasCustomAvatar: false } : loadIdentityPrefs();
   const scrollByTab = new Map();
   let lastFocusedBeforeOpen = null;
+  let firejailPanelHandle = null;
+  let firejailMountSeq = 0;
+  let voicePanelHandle = null;
+  let voiceMountSeq = 0;
   const initialTheme = saved.theme || opts.theme || CSG_DEFAULT_APPEARANCE.theme;
   const initialQueuedBehavior = normalizeQueueBehavior(
     saved.queuedMessageBehavior || saved.queuedMessages || "queue"
   );
+  const explicitInitTab = String(opts.activeTab || opts.tab || opts.pane || "").trim().toLowerCase();
 
   const state = {
     open: opts.open !== false,
     activeTab: opts.activeTab || opts.tab || opts.pane || saved.activeTab || "general",
+    mobileView: (explicitInitTab && explicitInitTab !== "general") ? "detail" : "list",
     searchQuery: "",
     shortcutQuery: "",
     interfaceLayout: saved.interfaceLayout || "software_engineering",
@@ -661,8 +872,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
     sidebarVisible: saved.sidebarVisible !== undefined ? Boolean(saved.sidebarVisible) : true,
     sidebarPosition: opts.sidebar || saved.sidebarPosition || CSG_DEFAULT_APPEARANCE.sidebar,
     themeFilter: "all",
+    colorsExpanded: false,
     bgSearchQuery: "",
-    bgCustomUrl: saved.bgCustomUrl || "",
+    bgCustomUrl: sanitizeBgCustomUrl(saved.bgCustomUrl, { allowData: true, allowBlob: false }),
     accentOverride: saved.accentOverride || "",
     bgOverride: saved.bgOverride || "",
     ribbonOverride: saved.ribbonOverride || "",
@@ -698,7 +910,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     permSandboxMode: Boolean(saved.permSandboxMode),
     browserJsPolicy: saved.browserJsPolicy || "Always Proceed",
     browserIntegrated: saved.browserIntegrated !== undefined ? saved.browserIntegrated : true,
-    browserStreamMode: saved.browserStreamMode || "SSH Stream (devbox)",
+    browserStreamMode: saved.browserStreamMode || "SSH Stream",
     lowIdleMemoryMode: saved.lowIdleMemoryMode !== undefined ? saved.lowIdleMemoryMode : true,
     udpTransportPrimary: saved.udpTransportPrimary !== undefined ? saved.udpTransportPrimary : true,
     projects: getInitialProjects(opts.projects),
@@ -713,8 +925,36 @@ export function mountSettingsModal(rootEl, opts = {}) {
     holywispEnvsLoaded: false,
     holywispEnvStatus: "",
     holywispNewEnvName: "",
-    syncStatus: "Ready",
-    syncedDevices: Array.isArray(opts.syncedDevices) ? opts.syncedDevices : [],
+    syncStatus: savedSync.chainActive ? "Sync Chain Active" : (savedSync.mode === "local" ? "Local Only" : "Ready"),
+    syncedDevices: (() => {
+      const fromOpts = Array.isArray(opts.syncedDevices) ? opts.syncedDevices : null;
+      const fromSaved = Array.isArray(savedSync.devices) ? savedSync.devices : null;
+      const base = (fromOpts && fromOpts.length > 0) ? fromOpts : (fromSaved && fromSaved.length > 0 ? fromSaved : []);
+      if (base.some((d) => d && d.isThisDevice)) return base.map((d) => ({ ...d }));
+      return [detectThisDeviceEntry(), ...base.map((d) => ({ ...d }))];
+    })(),
+    syncChainActive: typeof savedSync.chainActive === "boolean" ? savedSync.chainActive : Boolean((savedSync.mode || saved.accountsMode || "server") === "server"),
+    syncServerUrl: typeof savedSync.serverUrl === "string"
+      ? savedSync.serverUrl
+      : (typeof window !== "undefined" && window.location && window.location.origin ? String(window.location.origin) : ""),
+    syncLastSynced: typeof savedSync.lastSynced === "string" ? savedSync.lastSynced : (saved.accountsLastSynced || "Never"),
+    syncLastError: "",
+    syncEverything: typeof savedSync.syncEverything === "boolean" ? savedSync.syncEverything : true,
+    syncCatAccounts: typeof savedSyncCats.accounts === "boolean" ? savedSyncCats.accounts : true,
+    syncCatConversations: typeof savedSyncCats.conversations === "boolean" ? savedSyncCats.conversations : true,
+    syncCatSettings: typeof savedSyncCats.settings === "boolean" ? savedSyncCats.settings : true,
+    syncCatFirejail: typeof savedSyncCats.firejail === "boolean" ? savedSyncCats.firejail : true,
+    syncCatPlugins: typeof savedSyncCats.plugins === "boolean" ? savedSyncCats.plugins : true,
+    syncRecoveryWords: Array.isArray(savedSync.recoveryWords) && savedSync.recoveryWords.length === 25 ? savedSync.recoveryWords.slice() : [],
+    syncQrSvg: "",
+    syncCodeVisible: false,
+    syncJoinOpen: false,
+    syncLeaveConfirmOpen: false,
+    syncJoinDraft: "",
+    syncJoinError: "",
+    syncBusy: false,
+    syncFeedback: "",
+    syncFeedbackKind: "info",
     feedbackType: "Bug Report",
     feedbackDescription: "",
     feedbackSteps: "",
@@ -767,14 +1007,14 @@ export function mountSettingsModal(rootEl, opts = {}) {
       }
       return def;
     })(),
-    accountsMode: saved.accountsMode || "server",
-    accountsSshHost: saved.accountsSshHost || "devbox",
+    accountsMode: (savedSync.mode === "local" || savedSync.mode === "server") ? savedSync.mode : (saved.accountsMode || "server"),
+    accountsSshHost: saved.accountsSshHost || "",
     accountsSshUser: saved.accountsSshUser || "dev",
     accountsSshPort: saved.accountsSshPort || "22",
     accountsLastSynced: saved.accountsLastSynced || "Never",
     accountsLastError: "",
     accountsLocalLabel: "",
-    accountsHidePii: Boolean(saved.accountsHidePii),
+    accountsHidePii: typeof savedSync.hideAccountPii === "boolean" ? savedSync.hideAccountPii : Boolean(saved.accountsHidePii),
     accountsProfiles: Array.isArray(saved.accountsProfiles) ? saved.accountsProfiles : [],
     mmEnabled: Boolean(saved.mmEnabled),
     mmWorkflowMode: saved.mmWorkflowMode || "active_inactive",
@@ -818,6 +1058,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
     usageLoaded: false,
     usageLoading: false,
     usageLiveStats: null,
+    customInstructionsAboutYou: typeof saved.customInstructionsAboutYou === "string" ? saved.customInstructionsAboutYou : "",
+    customInstructionsStyle: typeof saved.customInstructionsStyle === "string" ? saved.customInstructionsStyle : "",
+    customInstructionsPersona: typeof saved.customInstructionsPersona === "string" ? saved.customInstructionsPersona : "default",
     promptsLoaded: false,
     promptsLoading: false,
     promptsSaving: false,
@@ -1083,10 +1326,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
       <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
         <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
           <div>
-            <div class="text-sm font-medium text-foreground">SSH: devbox</div>
-            <div class="text-xs text-muted-foreground">Primary holyWisp devbox environment.</div>
+            <div class="text-sm font-medium text-foreground">No SSH hosts connected</div>
+            <div class="text-xs text-muted-foreground">Add or connect an SSH host via Remote Hub.</div>
           </div>
-          <button type="button" class="csg-select-pill" data-btn-event="${SETTINGS_EVENT_IDS.ENV_CONNECT_DEVBOX}">Connect</button>
+          <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="flex-shrink:0;white-space:nowrap;" data-btn-event="${SETTINGS_EVENT_IDS.ENV_CONNECT_DEVBOX}">Open Remote Hub</button>
         </div>
       </div>
     `;
@@ -1317,7 +1560,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
             wallpaper: wid,
             panelGlass: state.glass !== false,
             pointerMode: state.pointer || "subtle",
-            customMediaUrl: state.bgCustomUrl || "",
+            customMediaUrl: sanitizeBgCustomUrl(state.bgCustomUrl, { allowData: true, allowBlob: true }),
           },
         }));
       }
@@ -1402,9 +1645,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const tbPos = state.browserTabs === "bottom" ? "bottom" : "top";
     const sbOn = state.sidebarVisible !== false;
     const sbPos = state.sidebarPosition === "right" ? "right" : "left";
-    const curBadge = String(state.identityPlanBadge || "");
-    const maskOn = state.identityMaskNative !== false;
     const curFilter = state.themeFilter || "all";
+    const colorsOpen = Boolean(state.colorsExpanded);
 
     const themeCardsHtml = THEME_PRESETS.filter((preset) => {
       if (curFilter === "light" && !preset.light && preset.name !== "custom") return false;
@@ -1494,33 +1736,62 @@ export function mountSettingsModal(rootEl, opts = {}) {
         </button>`;
     }).join("");
 
-    const curPointer = String(state.pointer || "subtle");
-    const pointerBtnsHtml = [
-      ["off", "Off"],
-      ["subtle", "Subtle"],
-      ["normal", "Normal"],
-      ["reactive", "Reactive"],
-    ].map(([k, lbl]) => `<button type="button" class="agy-bg-seg-btn${curPointer === k ? " is-active" : ""}" data-ap-pointer="${k}">${lbl}</button>`).join("");
+    const renderApSwitchRow = (key, title, desc, checked, eventId) => {
+      const slug = key.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+      const lblId = `csg-ap-lbl-${slug}`;
+      const descId = `csg-ap-desc-${slug}`;
+      return `
+        <div class="csg-settings-row">
+          <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+            <div id="${lblId}" class="text-sm font-medium text-foreground">${escHtml(title)}</div>
+            <div id="${descId}" class="text-xs text-muted-foreground">${escHtml(desc)}</div>
+          </div>
+          <button type="button" role="switch" aria-checked="${checked ? "true" : "false"}"
+            aria-labelledby="${lblId}" aria-describedby="${descId}"
+            class="csg-switch" data-switch="${escHtml(key)}" data-event-id="${eventId}">
+            <span class="csg-switch-thumb" aria-hidden="true"></span>
+          </button>
+        </div>`;
+    };
+
+    const seasonalNote = state.festiveUserConfigured
+      ? "Manual override active"
+      : "Auto-on in December, off Jan-Nov";
 
     const festiveRowsHtml = [
-      ["festiveSnow", "Holiday Snow"],
-      ["festiveFrost", "Composer Frost"],
-      ["festiveChristmasHat", "Christmas Hat"],
-    ].map(([key, lbl]) => `
-      <div class="agy-ap-sidebar-row">
-        <span class="agy-ap-sidebar-row-label">${lbl}</span>
-        <div class="agy-bg-seg">
-          <button type="button" class="agy-bg-seg-btn${state[key] ? " is-active" : ""}" data-ap-festive-key="${key}" data-ap-festive-val="1">On</button>
-          <button type="button" class="agy-bg-seg-btn${!state[key] ? " is-active" : ""}" data-ap-festive-key="${key}" data-ap-festive-val="0">Off</button>
-        </div>
-      </div>`).join("");
+      ["festiveSnow", "Holiday Snow", "Gentle snowfall overlay in compatible themes."],
+      ["festiveFrost", "Composer Frost", "Subtle frost trim around the message composer."],
+      ["festiveChristmasHat", "Christmas Hat", "Small seasonal hat accent on app icons."],
+    ].map(([key, lbl, desc]) => renderApSwitchRow(key, lbl, desc, Boolean(state[key]), SETTINGS_EVENT_IDS.SNOW_TOGGLE)).join("");
 
-    const badgeBtnsHtml = [
-      ["", "Auto"],
-      ["Ultra", "Ultra"],
-      ["Pro", "Pro"],
-      ["Max", "Max"],
-    ].map(([val, lbl]) => `<button type="button" class="agy-bg-seg-btn${curBadge === val ? " is-active" : ""}" data-identity-badge-preset="${escHtml(val)}">${lbl}</button>`).join("");
+    const dedupNativeControls = [];
+    for (const grp of pane.groups) {
+      for (const c of grp.controls) {
+        if (c.key === "theme" || c.key === "seasonalTouches" || c.key === "darkPreset" || c.kind === "color") continue;
+        if (q && !(c.label.toLowerCase().includes(q) || (c.description || "").toLowerCase().includes(q) || grp.title.toLowerCase().includes(q))) {
+          continue;
+        }
+        dedupNativeControls.push(c);
+      }
+    }
+    const typographyCodePreviewHtml = state.themeCodePreview
+      ? `<div class="csg-settings-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+           <div class="text-xs font-medium text-muted-foreground">Live Code Preview</div>
+           <pre style="margin:0;padding:10px;border-radius:8px;background:var(--background);border:1px solid var(--border);font-family:'Google Sans Code',ui-monospace,monospace;font-size:12px;line-height:18px;color:var(--foreground);overflow-x:auto;">const theme = { name: "${escHtml(canonicalTheme)}", accent: "${escHtml(activeAccent)}" };</pre>
+         </div>`
+      : "";
+    const typographyCardHtml = dedupNativeControls.length > 0
+      ? `
+        <section class="csg-ap-section" data-agy-appearance-typography="1">
+          <div class="csg-ap-section-head">
+            <h3 class="csg-ap-section-title">Typography &amp; Chat</h3>
+          </div>
+          <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+            ${dedupNativeControls.map(renderControl).join("")}
+            ${typographyCodePreviewHtml}
+          </div>
+        </section>`
+      : "";
 
     return `
       <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${escHtml(pane.title)}</div>
@@ -1528,171 +1799,141 @@ export function mountSettingsModal(rootEl, opts = {}) {
       <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);margin-bottom:20px;">${escHtml(pane.subtitle)}</div>
 
       <div id="agy-appearance-panel">
-        <div class="agy-ap-sidebar-section" data-agy-appearance-sidebar="1">
-          <div class="agy-bg-title">Sidebar &amp; Tab Bar</div>
-          <div class="agy-ap-sidebar-row">
-            <span class="agy-ap-sidebar-row-label">Browser Tabs (Pinned)</span>
-            <div class="agy-ap-sidebar-controls">
-              <div class="agy-bg-seg">
-                <button type="button" class="agy-bg-seg-btn${tbOn ? " is-active" : ""}" data-ap-tb-enabled="1">On</button>
-                <button type="button" class="agy-bg-seg-btn${!tbOn ? " is-active" : ""}" data-ap-tb-enabled="0">Off</button>
-              </div>
-              <div class="agy-bg-seg">
-                <button type="button" class="agy-bg-seg-btn${tbOn && tbPos === "top" ? " is-active" : ""}" data-ap-tb-pos="top">Top</button>
-                <button type="button" class="agy-bg-seg-btn${tbOn && tbPos === "bottom" ? " is-active" : ""}" data-ap-tb-pos="bottom">Bottom</button>
+        <section class="csg-ap-section" data-agy-appearance-theme="1">
+          <div class="csg-ap-section-head">
+            <h3 class="csg-ap-section-title">Theme</h3>
+            <div class="csg-ap-row-controls">
+              <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-ap-theme-default="1" title="Reset to default theme">Default</button>
+              <div class="csg-segmented" role="group" aria-label="Filter themes">
+                <button type="button" aria-pressed="${curFilter === "all" ? "true" : "false"}" data-ap-theme-filter="all">All</button>
+                <button type="button" aria-pressed="${curFilter === "light" ? "true" : "false"}" data-ap-theme-filter="light">Light</button>
+                <button type="button" aria-pressed="${curFilter === "dark" ? "true" : "false"}" data-ap-theme-filter="dark">Dark</button>
               </div>
             </div>
           </div>
-          <div class="agy-ap-sidebar-row">
-            <span class="agy-ap-sidebar-row-label">Sidebar</span>
-            <div class="agy-ap-sidebar-controls">
-              <div class="agy-bg-seg">
-                <button type="button" class="agy-bg-seg-btn${sbOn ? " is-active" : ""}" data-ap-sb-visible="1">On</button>
-                <button type="button" class="agy-bg-seg-btn${!sbOn ? " is-active" : ""}" data-ap-sb-visible="0">Off</button>
-              </div>
-              <div class="agy-bg-seg">
-                <button type="button" class="agy-bg-seg-btn${sbOn && sbPos === "left" ? " is-active" : ""}" data-ap-sb-pos="left">Left</button>
-                <button type="button" class="agy-bg-seg-btn${sbOn && sbPos === "right" ? " is-active" : ""}" data-ap-sb-pos="right">Right</button>
-              </div>
+          <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden">
+            <div class="csg-ap-grid-wrap">
+              <div class="agy-theme-grid">${themeCardsHtml}</div>
             </div>
-          </div>
-          <div class="agy-ap-sidebar-hint">Browser tabs show your pinned conversations. Sidebar can be toggled and docked left or right independently.</div>
-        </div>
-
-        <div class="agy-ap-sidebar-section agy-ap-identity-section" data-agy-appearance-identity="1">
-          <div class="agy-bg-title">Profile Identity</div>
-          <div class="agy-ap-identity-row">
-            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;" data-identity-file="1" />
-            <button type="button" class="agy-ap-identity-avatar-btn" title="Click or drop an image to update profile picture" aria-label="Change profile picture" data-identity-avatar-btn="1">
-              <img src="${escHtml(state.identityAvatarUrl || FALLBACK_AVATAR_URL)}" alt="Profile avatar" class="agy-ap-identity-avatar" width="52" height="52" />
-              <span class="agy-ap-identity-avatar-overlay">Edit</span>
-            </button>
-            <div class="agy-ap-identity-fields">
-              <div class="agy-ap-identity-name-row">
-                <input type="text" class="agy-ap-identity-input" maxLength="80" placeholder="Display Name" value="${escHtml(state.identityDisplayName)}" aria-label="Profile display name" data-identity-name="1" />
-                <button type="button" class="agy-bg-seg-btn is-active" data-identity-save="1">Save</button>
-                ${state.identityHasCustomAvatar ? `<button type="button" class="agy-bg-seg-btn" data-identity-clear-pfp="1">Clear PFP</button>` : ""}
-                <button type="button" class="agy-bg-seg-btn" data-identity-reset="1">Reset</button>
-              </div>
-              <div class="agy-ap-sidebar-row">
-                <span class="agy-ap-sidebar-row-label">Plan Badge</span>
-                <div class="agy-ap-sidebar-controls">
-                  <div class="agy-bg-seg">${badgeBtnsHtml}</div>
-                  <input type="text" class="agy-ap-identity-input agy-ap-identity-badge-input" maxLength="24" placeholder="Auto" value="${escHtml(state.identityPlanBadge)}" aria-label="Profile plan badge" data-identity-badge="1" />
+            <div class="csg-ap-colors-collapse">
+              <div class="csg-settings-row" style="border-top:1px solid var(--border);border-bottom:none;">
+                <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+                  <div class="text-sm font-medium text-foreground">Colors</div>
+                  <div class="text-xs text-muted-foreground">Override accent, background, or shader tint.</div>
+                </div>
+                <div class="csg-ap-row-controls">
+                  <span class="csg-ap-colors-dots" aria-hidden="true">
+                    <span class="csg-ap-colors-dot" style="background:${escHtml(activeAccent)};"></span>
+                    <span class="csg-ap-colors-dot" style="background:${escHtml(activeBg)};"></span>
+                    <span class="csg-ap-colors-dot" style="background:${escHtml(activeRibbon)};"></span>
+                  </span>
+                  ${hasAnyOverride ? `<button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-ap-color-reset-all="1">Reset all</button>` : ""}
+                  <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-ap-colors-toggle="1"
+                    aria-expanded="${colorsOpen ? "true" : "false"}" aria-controls="csg-ap-colors-body">${colorsOpen ? "Hide" : "Customize"}</button>
                 </div>
               </div>
-              <div class="agy-ap-sidebar-row">
-                <span class="agy-ap-sidebar-row-label">Mask Native Identity</span>
-                <div class="agy-bg-seg">
-                  <button type="button" class="agy-bg-seg-btn${maskOn ? " is-active" : ""}" data-identity-mask-val="1">On</button>
-                  <button type="button" class="agy-bg-seg-btn${!maskOn ? " is-active" : ""}" data-identity-mask-val="0">Off</button>
-                </div>
+              ${colorsOpen ? `
+              <div id="csg-ap-colors-body" class="csg-ap-colors-body">
+                ${renderColorRow("accent", "Accent", activeAccent, Boolean(state.accentOverride), ACCENT_SWATCHES)}
+                ${renderColorRow("bg", "Background", activeBg, Boolean(state.bgOverride), BG_SWATCHES)}
+                ${renderColorRow("ribbon", "Ribbon / Shader", activeRibbon, Boolean(state.ribbonOverride), RIBBON_SWATCHES)}
+              </div>` : ""}
+            </div>
+          </div>
+        </section>
+
+        <section class="csg-ap-section" data-agy-appearance-background="1">
+          <div class="csg-ap-section-head">
+            <h3 class="csg-ap-section-title">Background &amp; Glass</h3>
+            <div class="csg-ap-row-controls">
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/ogg,video/quicktime" style="display:none;" data-ap-bg-file="1" />
+              <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="background:var(--primary);color:var(--primary-foreground);" data-ap-bg-upload="1">Upload</button>
+              <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-ap-bg-clear="1" style="${state.wallpaper === "none" ? "display:none;" : ""}">Reset</button>
+            </div>
+          </div>
+          <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+            ${renderApSwitchRow("glass", "Glass", "Translucent frosted surfaces over active wallpaper or shader.", state.glass !== false, SETTINGS_EVENT_IDS.DARK_PRESET)}
+            <div class="csg-settings-row">
+              <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+                <div class="text-sm font-medium text-foreground">Pointer</div>
+                <div class="text-xs text-muted-foreground">How strongly shaders react to cursor movement.</div>
+              </div>
+              <div class="csg-segmented" role="group" aria-label="Pointer reactivity">
+                ${[
+                  ["off", "Off"],
+                  ["subtle", "Subtle"],
+                  ["normal", "Normal"],
+                  ["reactive", "Reactive"],
+                ].map(([k, lbl]) => `<button type="button" aria-pressed="${curPointer === k ? "true" : "false"}" data-ap-pointer="${k}">${lbl}</button>`).join("")}
+              </div>
+            </div>
+            <div style="border-top:1px solid var(--border);">
+              <div class="csg-ap-inputs-row">
+                <input type="text" class="agy-bg-input" placeholder="Wallpaper image, GIF, or video URL..." value="${escHtml(state.bgCustomUrl && !state.bgCustomUrl.startsWith("data:") ? state.bgCustomUrl : "")}" data-ap-bg-url="1" />
+                <input type="search" class="agy-bg-input" placeholder="Search ${SETTINGS_WALLPAPERS.length} shaders..." value="${escHtml(state.bgSearchQuery)}" data-ap-bg-search="1" />
+              </div>
+              <div class="csg-ap-grid-wrap">
+                <div class="agy-bg-grid agy-bg-grid-compact" data-ap-bg-grid="1">${bgCardsHtml}</div>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div class="agy-ap-sidebar-section agy-ap-festive-section" data-agy-appearance-festive="1">
-          <div class="agy-bg-title">Festive Effects</div>
-          ${festiveRowsHtml}
-        </div>
-
-        <div class="agy-ap-head">
-          <div class="agy-bg-title">Theme</div>
-          <div style="display:inline-flex;align-items:center;gap:8px;">
-            <button type="button" class="agy-bg-seg-btn" data-ap-theme-default="1" title="Reset to default T-Mobile Card + T-Mobile Velvet theme">Default</button>
-            <div class="agy-bg-seg">
-              <button type="button" class="agy-bg-seg-btn${curFilter === "all" ? " is-active" : ""}" data-ap-theme-filter="all">All</button>
-              <button type="button" class="agy-bg-seg-btn${curFilter === "light" ? " is-active" : ""}" data-ap-theme-filter="light">Light</button>
-              <button type="button" class="agy-bg-seg-btn${curFilter === "dark" ? " is-active" : ""}" data-ap-theme-filter="dark">Dark</button>
+        <section class="csg-ap-section" data-agy-appearance-sidebar="1">
+          <div class="csg-ap-section-head">
+            <h3 class="csg-ap-section-title">Layout</h3>
+          </div>
+          <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+            <div class="csg-settings-row">
+              <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+                <div id="csg-ap-lbl-browser-tabs" class="text-sm font-medium text-foreground">Browser Tabs</div>
+                <div id="csg-ap-desc-browser-tabs" class="text-xs text-muted-foreground">Show pinned conversations in a tab bar.</div>
+              </div>
+              <div class="csg-ap-row-controls">
+                ${tbOn ? `
+                <div class="csg-segmented" role="group" aria-label="Browser tabs position">
+                  <button type="button" aria-pressed="${tbPos === "top" ? "true" : "false"}" data-ap-tb-pos="top">Top</button>
+                  <button type="button" aria-pressed="${tbPos === "bottom" ? "true" : "false"}" data-ap-tb-pos="bottom">Bottom</button>
+                </div>` : ""}
+                <button type="button" role="switch" aria-checked="${tbOn ? "true" : "false"}"
+                  aria-labelledby="csg-ap-lbl-browser-tabs" aria-describedby="csg-ap-desc-browser-tabs"
+                  class="csg-switch" data-switch="showBrowserTabBar" data-event-id="${SETTINGS_EVENT_IDS.DARK_PRESET}">
+                  <span class="csg-switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+            <div class="csg-settings-row">
+              <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+                <div id="csg-ap-lbl-sidebar" class="text-sm font-medium text-foreground">Sidebar</div>
+                <div id="csg-ap-desc-sidebar" class="text-xs text-muted-foreground">Toggle and dock the sidebar left or right.</div>
+              </div>
+              <div class="csg-ap-row-controls">
+                ${sbOn ? `
+                <div class="csg-segmented" role="group" aria-label="Sidebar position">
+                  <button type="button" aria-pressed="${sbPos === "left" ? "true" : "false"}" data-ap-sb-pos="left">Left</button>
+                  <button type="button" aria-pressed="${sbPos === "right" ? "true" : "false"}" data-ap-sb-pos="right">Right</button>
+                </div>` : ""}
+                <button type="button" role="switch" aria-checked="${sbOn ? "true" : "false"}"
+                  aria-labelledby="csg-ap-lbl-sidebar" aria-describedby="csg-ap-desc-sidebar"
+                  class="csg-switch" data-switch="sidebarVisible" data-event-id="${SETTINGS_EVENT_IDS.DARK_PRESET}">
+                  <span class="csg-switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div class="agy-theme-grid">${themeCardsHtml}</div>
-
-        <div class="agy-colors-section">
-          <div class="agy-colors-head">
-            <span class="agy-colors-title">Colors</span>
-            ${hasAnyOverride ? `<button type="button" class="agy-bg-seg-btn agy-color-reset" data-ap-color-reset-all="1">Reset all</button>` : ""}
+        <section class="csg-ap-section" data-agy-appearance-festive="1">
+          <div class="csg-ap-section-head">
+            <h3 class="csg-ap-section-title">Seasonal Effects</h3>
+            <span class="csg-ap-section-note">${seasonalNote}</span>
           </div>
-          ${renderColorRow("accent", "Accent", activeAccent, Boolean(state.accentOverride), ACCENT_SWATCHES)}
-          ${renderColorRow("bg", "Background", activeBg, Boolean(state.bgOverride), BG_SWATCHES)}
-          ${renderColorRow("ribbon", "Ribbon / Shader", activeRibbon, Boolean(state.ribbonOverride), RIBBON_SWATCHES)}
-        </div>
-
-        <div class="agy-ap-head agy-ap-head-bg">
-          <div class="agy-bg-title-wrap">
-            <div class="agy-bg-title">Background</div>
+          <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+            ${festiveRowsHtml}
           </div>
-          <div class="agy-bg-inline">
-            <input type="file" accept="image/*,video/*" style="display:none;" data-ap-bg-file="1" />
-            <button type="button" class="agy-bg-seg-btn is-active" data-ap-bg-upload="1">Upload</button>
-            <label class="agy-bg-check">
-              <input type="checkbox" data-ap-glass="1" ${state.glass !== false ? "checked" : ""} />
-              Glass
-            </label>
-            <button type="button" class="agy-bg-seg-btn" data-ap-bg-clear="1" style="${state.wallpaper === "none" ? "display:none;" : ""}">Reset</button>
-          </div>
-        </div>
+        </section>
 
-        <div class="agy-bg-row agy-bg-pointer-row">
-          <span class="agy-bg-pointer-label">Pointer</span>
-          <div class="agy-bg-seg">${pointerBtnsHtml}</div>
-        </div>
-
-        <div class="agy-ap-inputs">
-          <input type="text" class="agy-bg-input" placeholder="Wallpaper image/GIF/video URL..." value="${escHtml(state.bgCustomUrl && !state.bgCustomUrl.startsWith("data:") ? state.bgCustomUrl : "")}" data-ap-bg-url="1" />
-          <input type="search" class="agy-bg-input" placeholder="Search ${SETTINGS_WALLPAPERS.length} shaders..." value="${escHtml(state.bgSearchQuery)}" data-ap-bg-search="1" />
-        </div>
-
-        <div class="agy-bg-grid agy-bg-grid-compact" data-ap-bg-grid="1">${bgCardsHtml}</div>
-      </div>
-
-      <div class="csg-native-appearance-sections">
-        ${pane.groups.map((grp) => {
-          const controls = grp.controls.filter((c) => {
-            if (!q) return true;
-            return c.label.toLowerCase().includes(q) || (c.description || "").toLowerCase().includes(q) || grp.title.toLowerCase().includes(q);
-          });
-          if (controls.length === 0) return "";
-          if (grp.title === "Dark Theme") {
-            const baseControls = controls.filter((c) => c.kind !== "color");
-            const colorControls = controls.filter((c) => c.kind === "color");
-            const codePreviewHtml = state.themeCodePreview
-              ? `<div class="csg-settings-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-                   <div class="text-xs font-medium text-muted-foreground">Live Code Preview</div>
-                   <pre style="margin:0;padding:10px;border-radius:8px;background:var(--background);border:1px solid var(--border);font-family:'Google Sans Code',ui-monospace,monospace;font-size:12px;line-height:18px;color:var(--foreground);overflow-x:auto;">const theme = { name: "${escHtml(canonicalTheme)}", accent: "${escHtml(activeAccent)}" };</pre>
-                 </div>`
-              : "";
-            const advHtml = colorControls.length > 0
-              ? `<div class="csg-settings-row">
-                   <div>
-                     <div class="text-sm font-medium text-foreground">Advanced Settings</div>
-                     <div class="text-xs text-muted-foreground">Fine-tune background, foreground, and accent hex values.</div>
-                   </div>
-                   <button type="button" class="csg-select-pill" data-dark-advanced-toggle="1">${state.darkThemeAdvancedOpen ? "Hide" : "Show"}</button>
-                 </div>
-                 ${state.darkThemeAdvancedOpen ? colorControls.map(renderControl).join("") : ""}`
-              : "";
-            return `
-              <div style="margin-bottom:24px;">
-                <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0 0 8px 0;">${escHtml(grp.title)}</h3>
-                <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
-                  ${baseControls.map(renderControl).join("")}
-                  ${codePreviewHtml}
-                  ${advHtml}
-                </div>
-              </div>`;
-          }
-          return `
-            <div style="margin-bottom:24px;">
-              <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0 0 8px 0;">${escHtml(grp.title)}</h3>
-              <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
-                ${controls.map(renderControl).join("")}
-              </div>
-            </div>`;
-        }).join("")}
+        ${typographyCardHtml}
       </div>
       <div aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">${escHtml(pane.title)} settings loaded</div>
     `;
@@ -1925,7 +2166,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
                 <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
                   <div class="min-w-0 flex-1 flex flex-col gap-0.5">
                     <div class="flex min-w-0 items-center gap-1.5"><span class="min-w-0">Enable AI credit overages</span></div>
-                    <span class="text-sm text-muted-foreground whitespace-pre-wrap">When toggled on, Antigravity will use your AI credits to fulfill model requests once you're out of model quota.</span>
+                    <span class="text-sm text-muted-foreground whitespace-pre-wrap">When toggled on, Darkmatter will use your AI credits to fulfill model requests once you're out of model quota.</span>
                   </div>
                   <div class="shrink-0">
                     <button type="button" role="switch" aria-checked="${state.creditOverages}" class="csg-switch relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 cursor-pointer" data-switch="creditOverages" data-event-id="${SETTINGS_EVENT_IDS.USAGE_OVERAGE}">
@@ -1941,8 +2182,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
                   </div>
                   <div class="shrink-0">
                     <div class="flex gap-2 bg-transparent">
-                      <a href="https://antigravity.google/g1-activity" target="_blank" rel="noopener noreferrer" class="agy-button agy-button-sm inline-flex items-center transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 rounded-full gap-1.5 px-2.5" style="font-size:14px;font-weight:450;line-height:20px;">See Activity</a>
-                      <a href="https://antigravity.google/g1-credits" target="_blank" rel="noopener noreferrer" class="agy-button agy-button-sm inline-flex items-center transition-colors select-none outline-none cursor-pointer justify-center bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-7 rounded-full gap-1.5 px-2.5" style="font-size:14px;font-weight:450;line-height:20px;">Get More AI Credits</a>
+                      <a href="https://kali.best/activity" target="_blank" rel="noopener noreferrer" class="agy-button agy-button-sm inline-flex items-center transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 rounded-full gap-1.5 px-2.5" style="font-size:14px;font-weight:450;line-height:20px;">See Activity</a>
+                      <a href="https://kali.best/credits" target="_blank" rel="noopener noreferrer" class="agy-button agy-button-sm inline-flex items-center transition-colors select-none outline-none cursor-pointer justify-center bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-7 rounded-full gap-1.5 px-2.5" style="font-size:14px;font-weight:450;line-height:20px;">Get More AI Credits</a>
                     </div>
                   </div>
                 </div>
@@ -2433,6 +2674,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
       : "";
     const compiledText = compileEffectivePrompt();
     const compiledCount = formatCharTokenCount(compiledText);
+    const personaOpts = [
+      ["default", "Default"],
+      ["concise", "Concise Engineer"],
+      ["teacher", "Clear Teacher"],
+      ["reviewer", "Code Reviewer"],
+      ["creative", "Creative Partner"],
+    ].map(([id, lbl]) => `<option value="${id}" ${String(state.customInstructionsPersona || "default") === id ? "selected" : ""}>${lbl}</option>`).join("");
     return `
       <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${escHtml(pane.title)}</div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px;flex-wrap:wrap;">
@@ -2440,91 +2688,132 @@ export function mountSettingsModal(rootEl, opts = {}) {
           <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-open-subpane="models">&larr; Models</button>
           <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;">${escHtml(pane.title)}</h2>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap;">
-          <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prompt-reset-preset="1">Apply Preset Defaults</button>
-          <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prompt-reset-all="1">Reset All to Built-in Gemini Default</button>
-          <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="background:var(--primary);color:var(--primary-foreground);" data-prompt-save="1">${state.promptsSaving ? "Saving..." : "Save Prompts"}</button>
-        </div>
+        <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="background:var(--primary);color:var(--primary-foreground);" data-ci-save="1">Save Instructions</button>
       </div>
-      <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);margin-bottom:24px;">${escHtml(pane.subtitle)}</div>
+      <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);margin-bottom:20px;">${escHtml(pane.subtitle)}</div>
 
-      <div style="margin-bottom:24px;">
-        <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0 0 8px 0;">Preset &amp; Scope</h3>
-        <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden">
+      <section class="csg-ap-section" style="margin-bottom:20px;" data-custom-instructions-card="1">
+        <div class="csg-ap-section-head">
+          <h3 class="csg-ap-section-title">Custom Instructions</h3>
+        </div>
+        <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
           <div class="csg-settings-row">
-            <div>
-              <div class="text-sm font-medium text-foreground">Prompt Preset</div>
-              <div class="text-xs text-muted-foreground">${escHtml(activePresetObj && activePresetObj.description ? activePresetObj.description : "Select the base system prompt profile.")}</div>
+            <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+              <div class="text-sm font-medium text-foreground">Active Persona</div>
+              <div class="text-xs text-muted-foreground">Choose the default tone and working style for conversations.</div>
             </div>
             <span class="csg-select-wrap">
-              <select class="csg-select-pill" aria-label="Prompt Preset" data-prompt-preset="1">${presetOpts}</select>
+              <select class="csg-select-pill" aria-label="Active Persona" data-ci-field="persona">${personaOpts}</select>
               ${svgIcon("chevron_down", 12, "csg-select-chevron")}
             </span>
           </div>
-          <div class="csg-settings-row">
-            <div>
-              <div class="text-sm font-medium text-foreground">Per-Provider Override</div>
-              <div class="text-xs text-muted-foreground">Inspect or override the system prompt for a specific provider.</div>
-            </div>
-            <span class="csg-select-wrap">
-              <select class="csg-select-pill" aria-label="Per-Provider Override" data-prompt-provider-select="1">${providerOpts}</select>
-              ${svgIcon("chevron_down", 12, "csg-select-chevron")}
-            </span>
-          </div>
-          ${state.promptsProviderOverride !== "global" ? `
           <div class="csg-settings-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-              <span class="text-sm font-medium text-foreground">Provider Override (${escHtml(state.promptsProviderOverride)})</span>
-              <span class="text-xs text-muted-foreground" data-prompt-provider-count="1">${escHtml(formatCharTokenCount(activeProviderOverrideText))}</span>
-            </div>
-            <textarea class="csg-settings-textarea" rows="3" placeholder="Leave empty to inherit global sections..."
-              aria-label="Provider specific prompt override" data-prompt-provider-text="1">${escHtml(activeProviderOverrideText)}</textarea>
-          </div>` : ""}
-        </div>
-      </div>
-
-      <div style="margin-bottom:24px;">
-        <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0 0 8px 0;">Built-in Gemini Prompt Sections</h3>
-        <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden">
-          ${sectionCardsHtml}
-        </div>
-      </div>
-
-      <div style="margin-bottom:24px;">
-        <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0 0 8px 0;">Custom Override / Append</h3>
-        <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden">
-          <div class="csg-settings-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-              <span class="text-sm font-medium text-foreground">Custom Full System Prompt Override</span>
-              <span class="text-xs text-muted-foreground" data-prompt-custom-count="1">${escHtml(formatCharTokenCount(state.promptsCustomOverride))}</span>
-            </div>
-            <textarea class="csg-settings-textarea" rows="3" placeholder="Optional full replacement for all built-in sections..."
-              aria-label="Custom Override" data-prompt-custom="1">${escHtml(state.promptsCustomOverride)}</textarea>
+            <label for="csg-ci-about" class="text-sm font-medium text-foreground">About You</label>
+            <div class="text-xs text-muted-foreground">Role, projects, stack, or context Darkmatter should keep in mind.</div>
+            <textarea id="csg-ci-about" class="csg-settings-textarea" rows="3" placeholder="Example: Systems engineer working in C11, Node.js, and Linux..." data-ci-field="aboutYou">${escHtml(state.customInstructionsAboutYou)}</textarea>
           </div>
           <div class="csg-settings-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-              <span class="text-sm font-medium text-foreground">Append Instructions</span>
-              <span class="text-xs text-muted-foreground" data-prompt-append-count="1">${escHtml(formatCharTokenCount(state.promptsAppend))}</span>
-            </div>
-            <textarea class="csg-settings-textarea" rows="3" placeholder="Appended to the end of the compiled system prompt..."
-              aria-label="Append Instructions" data-prompt-append="1">${escHtml(state.promptsAppend)}</textarea>
+            <label for="csg-ci-style" class="text-sm font-medium text-foreground">Response Style &amp; Instructions</label>
+            <div class="text-xs text-muted-foreground">How answers should be formatted, phrased, and verified.</div>
+            <textarea id="csg-ci-style" class="csg-settings-textarea" rows="4" placeholder="Example: Be direct and concise. Prefer minimal diffs and run verification before finishing..." data-ci-field="style">${escHtml(state.customInstructionsStyle)}</textarea>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div style="margin-bottom:24px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-          <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0;">Compiled System Prompt Preview</h3>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span class="text-xs text-muted-foreground" data-prompt-preview-count="1">${escHtml(compiledCount)}</span>
-            <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prompt-preview-toggle="1">${state.promptsPreviewOpen ? "Hide Preview" : "Show Preview"}</button>
+      <details class="csg-ap-details" data-prompts-advanced="1">
+        <summary class="csg-ap-details-summary">Advanced System Prompt Overrides</summary>
+        <div class="csg-ap-details-body">
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+            <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prompt-reset-preset="1">Apply Preset Defaults</button>
+            <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prompt-reset-all="1">Reset Built-in Defaults</button>
+            <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="background:var(--primary);color:var(--primary-foreground);" data-prompt-save="1">${state.promptsSaving ? "Saving..." : "Save Overrides"}</button>
           </div>
+
+          <section class="csg-ap-section" style="margin-bottom:20px;">
+            <div class="csg-ap-section-head">
+              <h3 class="csg-ap-section-title">Preset &amp; Scope</h3>
+            </div>
+            <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+              <div class="csg-settings-row">
+                <div>
+                  <div class="text-sm font-medium text-foreground">Prompt Preset</div>
+                  <div class="text-xs text-muted-foreground">${escHtml(activePresetObj && activePresetObj.description ? activePresetObj.description : "Select the base system prompt profile.")}</div>
+                </div>
+                <span class="csg-select-wrap">
+                  <select class="csg-select-pill" aria-label="Prompt Preset" data-prompt-preset="1">${presetOpts}</select>
+                  ${svgIcon("chevron_down", 12, "csg-select-chevron")}
+                </span>
+              </div>
+              <div class="csg-settings-row">
+                <div>
+                  <div class="text-sm font-medium text-foreground">Per-Provider Override</div>
+                  <div class="text-xs text-muted-foreground">Inspect or override the system prompt for a specific provider.</div>
+                </div>
+                <span class="csg-select-wrap">
+                  <select class="csg-select-pill" aria-label="Per-Provider Override" data-prompt-provider-select="1">${providerOpts}</select>
+                  ${svgIcon("chevron_down", 12, "csg-select-chevron")}
+                </span>
+              </div>
+              ${state.promptsProviderOverride !== "global" ? `
+              <div class="csg-settings-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <span class="text-sm font-medium text-foreground">Provider Override (${escHtml(state.promptsProviderOverride)})</span>
+                  <span class="text-xs text-muted-foreground" data-prompt-provider-count="1">${escHtml(formatCharTokenCount(activeProviderOverrideText))}</span>
+                </div>
+                <textarea class="csg-settings-textarea" rows="3" placeholder="Leave empty to inherit global sections..."
+                  aria-label="Provider specific prompt override" data-prompt-provider-text="1">${escHtml(activeProviderOverrideText)}</textarea>
+              </div>` : ""}
+            </div>
+          </section>
+
+          <section class="csg-ap-section" style="margin-bottom:20px;">
+            <div class="csg-ap-section-head">
+              <h3 class="csg-ap-section-title">System Prompt Sections</h3>
+            </div>
+            <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+              ${sectionCardsHtml}
+            </div>
+          </section>
+
+          <section class="csg-ap-section" style="margin-bottom:20px;">
+            <div class="csg-ap-section-head">
+              <h3 class="csg-ap-section-title">Custom Override / Append</h3>
+            </div>
+            <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+              <div class="csg-settings-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <span class="text-sm font-medium text-foreground">Custom Full System Prompt Override</span>
+                  <span class="text-xs text-muted-foreground" data-prompt-custom-count="1">${escHtml(formatCharTokenCount(state.promptsCustomOverride))}</span>
+                </div>
+                <textarea class="csg-settings-textarea" rows="3" placeholder="Optional full replacement for all built-in sections..."
+                  aria-label="Custom Override" data-prompt-custom="1">${escHtml(state.promptsCustomOverride)}</textarea>
+              </div>
+              <div class="csg-settings-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <span class="text-sm font-medium text-foreground">Append Instructions</span>
+                  <span class="text-xs text-muted-foreground" data-prompt-append-count="1">${escHtml(formatCharTokenCount(state.promptsAppend))}</span>
+                </div>
+                <textarea class="csg-settings-textarea" rows="3" placeholder="Appended to the end of the compiled system prompt..."
+                  aria-label="Append Instructions" data-prompt-append="1">${escHtml(state.promptsAppend)}</textarea>
+              </div>
+            </div>
+          </section>
+
+          <section class="csg-ap-section">
+            <div class="csg-ap-section-head">
+              <h3 class="csg-ap-section-title">Compiled System Prompt Preview</h3>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="text-xs text-muted-foreground" data-prompt-preview-count="1">${escHtml(compiledCount)}</span>
+                <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prompt-preview-toggle="1">${state.promptsPreviewOpen ? "Hide Preview" : "Show Preview"}</button>
+              </div>
+            </div>
+            ${state.promptsPreviewOpen ? `
+            <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden" style="padding:12px 16px;">
+              <pre data-prompt-preview-body="1" style="margin:0;white-space:pre-wrap;word-break:break-word;font-family:'Google Sans Code', ui-monospace, monospace;font-size:12px;line-height:18px;color:var(--secondary-foreground);max-height:320px;overflow-y:auto;">${escHtml(compiledText || "(Empty system prompt)")}</pre>
+            </div>` : ""}
+          </section>
         </div>
-        ${state.promptsPreviewOpen ? `
-        <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden">
-          <pre data-prompt-preview-body="1" style="margin:0;white-space:pre-wrap;word-break:break-word;font-family:'Google Sans Code', ui-monospace, monospace;font-size:12px;line-height:18px;color:var(--secondary-foreground);max-height:320px;overflow-y:auto;">${escHtml(compiledText || "(Empty system prompt)")}</pre>
-        </div>` : ""}
-      </div>
+      </details>
     `;
   }
 
@@ -2853,6 +3142,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const planLabel = primary.planTier || "Google AI Ultra";
     const emailVal = state.hideNameAndEmail ? "Hidden" : (primary.email || "Not signed in");
     const controlsHtml = pane.groups[0].controls.map(renderControl).join("");
+    const curBadge = String(state.identityPlanBadge || "");
+    const badgePresetHtml = [
+      ["", "Auto"],
+      ["Ultra", "Ultra"],
+      ["Pro", "Pro"],
+      ["Max", "Max"],
+    ].map(([val, lbl]) => `<button type="button" aria-pressed="${curBadge === val ? "true" : "false"}" data-identity-badge-preset="${escHtml(val)}">${lbl}</button>`).join("");
     return `
       <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${escHtml(pane.title)}</div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px;">
@@ -2874,6 +3170,42 @@ export function mountSettingsModal(rootEl, opts = {}) {
         </div>
       </div>
 
+      <div style="margin-bottom:24px;" data-agy-account-identity="1">
+        <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;margin:0 0 8px 0;">Profile Identity</h3>
+        <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+          <div class="agy-ap-identity-row" style="padding:12px 16px;">
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;" data-identity-file="1" />
+            <button type="button" class="agy-ap-identity-avatar-btn" title="Click or drop an image to update profile picture" aria-label="Change profile picture" data-identity-avatar-btn="1">
+              <img src="${escHtml(state.identityAvatarUrl || FALLBACK_AVATAR_URL)}" alt="Profile avatar" class="agy-ap-identity-avatar" width="52" height="52" />
+              <span class="agy-ap-identity-avatar-overlay">Edit</span>
+            </button>
+            <div class="agy-ap-identity-fields">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <input type="text" class="csg-settings-input" style="flex:1 1 160px;" maxLength="80" placeholder="Display Name" value="${escHtml(state.identityDisplayName)}" aria-label="Display Name" data-identity-name="1" />
+                <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="background:var(--primary);color:var(--primary-foreground);" data-identity-save="1">Save</button>
+                ${state.identityHasCustomAvatar ? `<button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-identity-clear-pfp="1">Clear PFP</button>` : ""}
+                <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-identity-reset="1">Reset</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div class="csg-segmented" role="group" aria-label="Plan badge preset">${badgePresetHtml}</div>
+                <input type="text" class="csg-settings-input" style="max-width:120px;" maxLength="24" placeholder="Auto" value="${escHtml(state.identityPlanBadge)}" aria-label="Plan Badge" data-identity-badge="1" />
+              </div>
+            </div>
+          </div>
+          <div class="csg-settings-row">
+            <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+              <div id="csg-acct-lbl-mask" class="text-sm font-medium text-foreground">Mask Native Identity</div>
+              <div id="csg-acct-desc-mask" class="text-xs text-muted-foreground">Replace native account name and avatar with your custom profile identity.</div>
+            </div>
+            <button type="button" role="switch" aria-checked="${Boolean(state.identityMaskNative)}"
+              aria-labelledby="csg-acct-lbl-mask" aria-describedby="csg-acct-desc-mask"
+              class="csg-switch" data-identity-mask="1">
+              <span class="csg-switch-thumb" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div style="margin-bottom:24px;">
         <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;margin:0 0 8px 0;">Account</h3>
         <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
@@ -2892,7 +3224,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
           </div>
         </div>
         <div class="text-xs text-muted-foreground" style="margin-top:10px;">
-          By using this app, you agree to its <a href="https://antigravity.google/terms" target="_blank" rel="noopener noreferrer" style="color:var(--link, var(--primary));text-decoration:none;">Terms of Service</a>.
+          By using Darkmatter, you agree to its <a href="https://kali.best/terms" target="_blank" rel="noopener noreferrer" style="color:var(--link, var(--primary));text-decoration:none;">Terms of Service</a>.
         </div>
       </div>
     `;
@@ -3198,15 +3530,15 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
         <div style="margin-bottom:20px;">
           <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
-            <div class="csg-settings-row">
-              <div>
-                <div class="text-sm font-medium text-foreground">Account Backend Mode</div>
-                <div class="text-xs text-muted-foreground">Switch between remote SSH server sync and local profile snapshots.</div>
+            <div class="csg-settings-row" style="gap:12px;">
+              <div class="min-w-0 flex-1">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div class="text-sm font-medium text-foreground">Account Backend Mode</div>
+                  <span class="csg-settings-status-pill" data-status="${state.accountsMode === "server" ? "connected" : "local"}">${state.accountsMode === "server" ? "Server Sync" : "Local Only"}</span>
+                </div>
+                <div class="text-xs text-muted-foreground">${state.accountsMode === "server" ? "Synced via your encrypted sync chain. Local chats stay preserved when switching modes." : "Running locally with profile snapshots. Local chats stay preserved when switching modes."}</div>
               </div>
-              <div class="agy-bg-seg">
-                <button type="button" class="agy-bg-seg-btn${state.accountsMode === "server" ? " is-active" : ""}" data-acct-mode="server">Sync with server</button>
-                <button type="button" class="agy-bg-seg-btn${state.accountsMode === "local" ? " is-active" : ""}" data-acct-mode="local">Run locally</button>
-              </div>
+              <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="flex-shrink:0;white-space:nowrap;" data-open-subpane="sync">Manage Sync &amp; Keychain</button>
             </div>
             <div class="csg-settings-row">
               <div>
@@ -3226,7 +3558,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
           <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
             <div class="csg-settings-row">
               <div class="text-xs font-medium text-foreground" style="min-width:110px;">SSH Host</div>
-              <input type="text" class="csg-settings-input" style="max-width:300px;" value="${escHtml(state.accountsSshHost)}" placeholder="devbox" data-acct-ssh="host" />
+              <input type="text" class="csg-settings-input" style="max-width:300px;" value="${escHtml(state.accountsSshHost)}" placeholder="host.example.com" data-acct-ssh="host" />
             </div>
             <div class="csg-settings-row">
               <div class="text-xs font-medium text-foreground" style="min-width:110px;">SSH User (optional)</div>
@@ -3621,6 +3953,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
       ["appearance", "Appearance", "Festive Effects / Holiday Snow / Christmas Hat"],
       ["appearance", "Appearance", "Theme Presets & Colors"],
       ["appearance", "Appearance", "Background Shaders & Wallpapers"],
+      ["browser", "Browser", "Browser Subagent / Actuation Rules"],
+      ["firejail", "Firejail", "Sandboxes / Proxychains / Network Isolation / Seccomp"],
+      ["sync", "Sync", "Sync Chain / Keychain / Recovery Phrase / 25 Words / QR Code / Devices / Leave Sync Chain / Hide Account PII"],
+      ["voice", "Voice", "Nemotron Voice / Wake Phrase / hey agent / green apple / Sensitivity / ASR Engine / Mic Gain / TTS Voice"],
       ["models", "Models", "Persona Base Models"],
       ["models", "Models", "OpenCode Free Models"],
       ["models", "Models", "Freebuff Models"],
@@ -3643,12 +3979,485 @@ export function mountSettingsModal(rootEl, opts = {}) {
     return out.slice(0, 24);
   }
 
+  function destroyFirejailPanel() {
+    firejailMountSeq += 1;
+    if (firejailPanelHandle && typeof firejailPanelHandle.destroy === "function") {
+      try { firejailPanelHandle.destroy(); } catch {}
+    }
+    firejailPanelHandle = null;
+  }
+
+  function destroyVoicePanel() {
+    voiceMountSeq += 1;
+    if (voicePanelHandle && typeof voicePanelHandle.destroy === "function") {
+      try { voicePanelHandle.destroy(); } catch {}
+    }
+    voicePanelHandle = null;
+  }
+
+  function persistSyncSettings() {
+    const categories = {
+      accounts: Boolean(state.syncCatAccounts),
+      conversations: Boolean(state.syncCatConversations),
+      settings: Boolean(state.syncCatSettings),
+      firejail: Boolean(state.syncCatFirejail),
+      plugins: Boolean(state.syncCatPlugins),
+    };
+    const payload = {
+      mode: state.accountsMode === "local" ? "local" : "server",
+      chainActive: Boolean(state.syncChainActive),
+      serverUrl: String(state.syncServerUrl || ""),
+      lastSynced: String(state.syncLastSynced || "Never"),
+      syncEverything: Boolean(state.syncEverything),
+      categories,
+      hideAccountPii: Boolean(state.accountsHidePii),
+      devices: Array.isArray(state.syncedDevices) ? state.syncedDevices : [],
+      recoveryWords: Array.isArray(state.syncRecoveryWords) && state.syncRecoveryWords.length === 25 ? state.syncRecoveryWords : [],
+    };
+    if (!opts.disablePersist) {
+      saveSyncSettingsToStorage(payload);
+      savePersistedSettings(state);
+    }
+    return payload;
+  }
+
+  async function postSyncSettingsToDaemon(payload) {
+    if (typeof fetch !== "function" || opts.disableFetch) return false;
+    try {
+      const resp = await fetch("/api/sync/settings", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      return Boolean(resp && resp.ok);
+    } catch {
+      return false;
+    }
+  }
+
+  function ensureSyncWordsSync(forceNew = false) {
+    if (!forceNew && Array.isArray(state.syncRecoveryWords) && state.syncRecoveryWords.length === 25) {
+      if (!state.syncQrSvg) {
+        state.syncQrSvg = buildInlineSyncQrSvg(state.syncRecoveryWords);
+      }
+      return state.syncRecoveryWords;
+    }
+    state.syncRecoveryWords = generateFallbackSyncWords();
+    state.syncQrSvg = buildInlineSyncQrSvg(state.syncRecoveryWords);
+    persistSyncSettings();
+    return state.syncRecoveryWords;
+  }
+
+  async function mintSyncWordsFromDaemon(forceNew = false, allowLocalFallback = true) {
+    if (!forceNew && Array.isArray(state.syncRecoveryWords) && state.syncRecoveryWords.length === 25) {
+      if (!state.syncQrSvg) state.syncQrSvg = buildInlineSyncQrSvg(state.syncRecoveryWords);
+      return false;
+    }
+    if (typeof fetch === "function" && !opts.disableFetch) {
+      try {
+        let resp = await fetch("/api/sync/qr-code", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ttl_sec: 1800 }),
+        });
+        if (!resp.ok && (resp.status === 404 || resp.status === 405 || resp.status === 502 || resp.status === 503)) {
+          resp = await fetch("/v1/trust/qr-code", {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ttl_sec: 1800 }),
+          });
+        }
+        if (resp && resp.ok) {
+          const data = await resp.json().catch(() => ({}));
+          if (Array.isArray(data.words) && data.words.length === 25) {
+            state.syncRecoveryWords = data.words.map((w) => String(w || "").trim().toLowerCase());
+            if (typeof data.svg === "string" && data.svg.includes("<svg")) {
+              state.syncQrSvg = data.svg;
+            } else {
+              state.syncQrSvg = buildInlineSyncQrSvg(state.syncRecoveryWords);
+            }
+            state.syncChainActive = true;
+            state.syncStatus = "Sync Chain Active";
+            persistSyncSettings();
+            return true;
+          }
+        }
+      } catch {}
+    }
+    if (allowLocalFallback) {
+      ensureSyncWordsSync(true);
+    }
+    return false;
+  }
+
+  function renderVoicePane(pane) {
+    const controlsHtml = (pane.groups && pane.groups[0] && Array.isArray(pane.groups[0].controls))
+      ? pane.groups[0].controls.map(renderControl).join("")
+      : "";
+    return `
+      <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${escHtml(pane.title)}</div>
+      <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;margin:0 0 4px 0;">
+        ${escHtml(pane.title)}
+      </h2>
+      <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);margin-bottom:24px;">${escHtml(pane.subtitle)}</div>
+      <div style="margin-bottom:20px;">
+        <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;margin:0 0 8px 0;">Voice mode</h3>
+        <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+          ${controlsHtml}
+        </div>
+      </div>
+      <div id="csg-settings-voice-mount" data-role="settings-voice-mount"></div>
+      <div aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">${escHtml(pane.title)} settings loaded</div>
+    `;
+  }
+
+  function mountVoicePane() {
+    const mountEl = rootEl.querySelector("#csg-settings-voice-mount");
+    if (!mountEl) {
+      destroyVoicePanel();
+      return;
+    }
+    destroyVoicePanel();
+    const seq = voiceMountSeq;
+    const renderFallback = () => {
+      if (seq !== voiceMountSeq || !mountEl.isConnected) return;
+      mountEl.innerHTML = `
+        <div style="margin-bottom:20px;">
+          <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;margin:0 0 8px 0;">Nemotron Voice Agent</h3>
+          <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+            <div class="csg-settings-row">
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-medium text-foreground">Voice agent module unavailable</div>
+                <div class="text-xs text-muted-foreground">Start or install the Nemotron voice module (/ui/voice/nemotron_voice_agent.js) to configure the "hey agent" wake phrase, "green apple" end code word, sensitivity, ASR engine, mic gain, and TTS voice.</div>
+              </div>
+              <span class="csg-settings-status-pill">Offline</span>
+            </div>
+          </div>
+        </div>
+      `;
+    };
+    const tryMount = (mod) => {
+      if (seq !== voiceMountSeq || !state.open || state.activeTab !== "voice") return false;
+      if (!mountEl.isConnected) return false;
+      const voiceApi =
+        (typeof window !== "undefined" && window.CSGNemotronVoice) ||
+        (mod && mod.CSGNemotronVoice) ||
+        (mod && mod.default) ||
+        mod ||
+        null;
+      if (voiceApi && typeof voiceApi.renderSettingsPanel === "function") {
+        mountEl.dataset.csgVoiceMounted = "1";
+        voicePanelHandle = voiceApi.renderSettingsPanel(mountEl, {
+          embeddedInSettings: true,
+          apiBase: "",
+        }) || null;
+        return true;
+      }
+      return false;
+    };
+    if (tryMount(null)) return;
+    mountEl.innerHTML = `<div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden"><div class="csg-settings-row"><span class="text-sm text-muted-foreground">Loading Nemotron Voice settings...</span></div></div>`;
+    import("/ui/voice/nemotron_voice_agent.js")
+      .then((mod) => {
+        if (!tryMount(mod)) renderFallback();
+      })
+      .catch(() => {
+        renderFallback();
+      });
+  }
+
+  function renderSyncPane(pane) {
+    const isServer = state.accountsMode !== "local";
+    const statusLabel = isServer
+      ? (state.syncChainActive ? "Sync Chain Active" : "Server Sync")
+      : "Local Only";
+    const statusAttr = isServer
+      ? (state.syncChainActive ? "connected" : "key_set")
+      : "local";
+    const devices = Array.isArray(state.syncedDevices) && state.syncedDevices.length > 0
+      ? state.syncedDevices
+      : [detectThisDeviceEntry()];
+    const words = Array.isArray(state.syncRecoveryWords) ? state.syncRecoveryWords : [];
+    const deviceRowsHtml = devices.map((d) => {
+      const isThis = Boolean(d.isThisDevice);
+      const isMobileDev = /phone|mobile|android|ios|tablet|ipad/i.test(String(d.platform || "") + " " + String(d.name || ""));
+      return `
+        <div class="csg-settings-row" data-sync-device-row="${escHtml(d.id)}">
+          <div class="csg-sync-device-meta">
+            <span class="csg-sync-device-icon">${svgIcon(isMobileDev ? "smartphone" : "laptop", 16)}</span>
+            <div class="min-w-0 flex-1">
+              <div class="csg-sync-device-name-line">
+                <span class="text-sm font-medium text-foreground">${escHtml(d.name || "Device")}</span>
+                ${isThis ? '<span class="csg-sync-this-badge">This Device</span>' : ""}
+              </div>
+              <div class="text-xs text-muted-foreground">${escHtml(d.platform || "Desktop")} &middot; ${escHtml(d.lastSeen || "Recently active")}</div>
+            </div>
+          </div>
+          ${!isThis ? `<button type="button" class="csg-select-pill csg-sync-btn-danger" data-sync-remove-device="${escHtml(d.id)}" aria-label="Remove ${escHtml(d.name || "device")}">Remove</button>` : `<span class="csg-settings-status-pill" data-status="${d.active !== false ? "connected" : "local"}">${d.active !== false ? "Online" : "Idle"}</span>`}
+        </div>
+      `;
+    }).join("");
+
+    const phraseGridHtml = words.length === 25
+      ? words.map((w, i) => `
+          <button type="button" class="csg-sync-word-chip" data-sync-word-copy="${escHtml(w)}" title="Click to copy word ${i + 1}">
+            <span class="csg-sync-word-idx">${i + 1}</span>
+            <span class="csg-sync-word-text">${escHtml(w)}</span>
+          </button>`).join("")
+      : `<div class="text-xs text-muted-foreground">Recovery phrase has not been generated yet. Click Regenerate to create a 25-word phrase.</div>`;
+
+    const qrSlotHtml = state.syncQrSvg
+      ? state.syncQrSvg
+      : `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;color:#18181B;">
+           ${svgIcon("key", 28)}
+           <span style="font-size:11px;font-weight:500;line-height:14px;">Scannable QR ready in modal</span>
+           <button type="button" class="csg-select-pill csg-sync-btn" style="background:#18181B;color:#FFFFFF;height:24px;font-size:11px;padding:0 10px;" data-sync-open-qr-modal="1">Open QR</button>
+         </div>`;
+
+    const categoryRowsHtml = SYNC_CATEGORIES_META.map((cat) => {
+      const checked = Boolean(state[cat.stateKey]);
+      return `
+        <div class="csg-settings-row">
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-medium text-foreground">${escHtml(cat.label)}</div>
+            <div class="text-xs text-muted-foreground">${escHtml(cat.description)}</div>
+          </div>
+          <button type="button" role="switch" aria-checked="${checked}" aria-label="${escHtml(cat.label)}"
+            class="csg-switch" data-switch="${cat.stateKey}" data-sync-category="${cat.id}" data-event-id="${SETTINGS_EVENT_IDS.TAB_SYNC}">
+            <span class="csg-switch-thumb"></span>
+          </button>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="csg-sync-pane" data-role="settings-sync-pane">
+        <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${escHtml(pane.title)}</div>
+        <div>
+          <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;margin:0 0 4px 0;">
+            ${escHtml(pane.title)}
+          </h2>
+          <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);">${escHtml(pane.subtitle)}</div>
+        </div>
+
+        <div>
+          <h3 class="csg-sync-section-title">
+            <span>Sync Chain Status</span>
+            <span class="csg-settings-status-pill" data-status="${statusAttr}" data-sync-status-badge="1">${escHtml(statusLabel)}</span>
+          </h3>
+          <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+            <div class="csg-settings-row">
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-medium text-foreground">Sync Mode</div>
+                <div class="text-xs text-muted-foreground">Choose encrypted Server Sync across devices or run in Local Only mode.</div>
+              </div>
+              <div class="agy-bg-seg" role="group" aria-label="Sync Mode">
+                <button type="button" class="agy-bg-seg-btn${isServer ? " is-active" : ""}" data-sync-mode="server" aria-pressed="${isServer}">Server Sync</button>
+                <button type="button" class="agy-bg-seg-btn${!isServer ? " is-active" : ""}" data-sync-mode="local" aria-pressed="${!isServer}">Local Only</button>
+              </div>
+            </div>
+            <div class="csg-settings-row">
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-medium text-foreground">Sync Server URL</div>
+                <div class="text-xs text-muted-foreground">Endpoint used for zero-knowledge encrypted sync records.</div>
+              </div>
+              <input type="url" class="csg-settings-input" style="max-width:260px;" value="${escHtml(state.syncServerUrl)}" placeholder="https://sync.example.com" aria-label="Sync Server URL" data-sync-server-url="1" />
+            </div>
+            <div class="csg-settings-row">
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-medium text-foreground">Last Synced</div>
+                <div class="text-xs text-muted-foreground">${escHtml(state.syncLastSynced || "Never")}${state.syncLastError ? ` &middot; ${escHtml(state.syncLastError)}` : ""}</div>
+              </div>
+              <button type="button" class="csg-select-pill csg-sync-btn-primary" data-sync-now="1" ${state.syncBusy ? "disabled" : ""}>${state.syncBusy ? "Syncing..." : "Sync Now"}</button>
+            </div>
+            ${state.syncFeedback ? `<div class="csg-settings-row"><div class="csg-sync-feedback${state.syncFeedbackKind === "error" ? " is-error" : state.syncFeedbackKind === "success" ? " is-success" : ""}">${escHtml(state.syncFeedback)}</div></div>` : ""}
+          </div>
+        </div>
+
+        <div>
+          <h3 class="csg-sync-section-title">
+            <span>Devices on Sync Chain (${devices.length})</span>
+          </h3>
+          <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+            ${deviceRowsHtml}
+            <div class="csg-settings-row">
+              <div class="csg-sync-actions">
+                <button type="button" class="csg-select-pill csg-sync-btn-primary" data-sync-add-device="1">Add New Device</button>
+                <button type="button" class="csg-select-pill csg-sync-btn" data-sync-toggle-join="1" aria-expanded="${Boolean(state.syncJoinOpen)}">${state.syncJoinOpen ? "Hide Sync Code Input" : "Enter a Sync Code"}</button>
+              </div>
+            </div>
+            ${state.syncJoinOpen ? `
+            <div class="csg-sync-inline-panel" data-sync-join-panel="1">
+              <div class="text-xs text-muted-foreground">Paste a 25-word recovery phrase or QR JSON payload from another device on your sync chain.</div>
+              <textarea class="csg-settings-textarea" placeholder="word1 word2 ... word25" aria-label="25-word sync code" data-sync-join-input="1">${escHtml(state.syncJoinDraft)}</textarea>
+              ${state.syncJoinError ? `<div class="csg-sync-feedback is-error">${escHtml(state.syncJoinError)}</div>` : ""}
+              <div class="csg-sync-actions">
+                <button type="button" class="csg-select-pill csg-sync-btn-primary" data-sync-join-submit="1" ${state.syncBusy ? "disabled" : ""}>Join</button>
+                <button type="button" class="csg-select-pill csg-sync-btn" data-sync-toggle-join="1">Cancel</button>
+              </div>
+            </div>` : ""}
+          </div>
+        </div>
+
+        <div>
+          <h3 class="csg-sync-section-title">
+            <span>Keychain &amp; Recovery Phrase</span>
+            <span class="csg-settings-status-pill" data-status="${state.syncChainActive ? "connected" : "key_set"}">${state.syncChainActive ? "Zero-Knowledge Encrypted" : "Local Key Only"}</span>
+          </h3>
+          <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+            <div class="csg-settings-row">
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-medium text-foreground">25-Word Recovery Phrase &amp; QR</div>
+                <div class="text-xs text-muted-foreground">Treat this phrase like a password. It encrypts your keychain end-to-end before leaving this device.</div>
+              </div>
+              <button type="button" class="csg-select-pill csg-sync-btn" data-sync-toggle-code="1" aria-expanded="${Boolean(state.syncCodeVisible)}">${state.syncCodeVisible ? "Hide Sync Code" : "View Sync Code"}</button>
+            </div>
+            ${state.syncCodeVisible ? `
+            <div class="csg-sync-inline-panel" data-sync-recovery-panel="1">
+              <div class="csg-sync-recovery-layout">
+                <div class="csg-sync-qr-box" id="csg-sync-inline-qr-slot" aria-label="Sync QR code slot">
+                  ${qrSlotHtml}
+                </div>
+                <div class="csg-sync-words-grid" role="list" aria-label="25-word recovery phrase">
+                  ${phraseGridHtml}
+                </div>
+              </div>
+              <div class="csg-sync-actions">
+                <button type="button" class="csg-select-pill csg-sync-btn-primary" data-sync-copy-phrase="1">Copy</button>
+                <button type="button" class="csg-select-pill csg-sync-btn" data-sync-toggle-code="1">Hide</button>
+                <button type="button" class="csg-select-pill csg-sync-btn" data-sync-regenerate-phrase="1">Regenerate</button>
+                <button type="button" class="csg-select-pill csg-sync-btn" data-sync-open-qr-modal="1">Full QR View</button>
+              </div>
+            </div>` : ""}
+            <div class="csg-settings-row">
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-medium text-foreground">Hide Account PII</div>
+                <div class="text-xs text-muted-foreground">Mask email addresses and account identifiers across Sync and Account views.</div>
+              </div>
+              <button type="button" role="switch" aria-checked="${Boolean(state.accountsHidePii)}" aria-label="Hide Account PII"
+                class="csg-switch" data-switch="accountsHidePii" data-event-id="${SETTINGS_EVENT_IDS.ACCOUNT_HIDE_PII}">
+                <span class="csg-switch-thumb"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="csg-sync-section-title">
+            <span>Sync Data Categories</span>
+          </h3>
+          <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+            <div class="csg-settings-row">
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-medium text-foreground">Sync Everything</div>
+                <div class="text-xs text-muted-foreground">Enable all supported categories across your sync chain.</div>
+              </div>
+              <button type="button" role="switch" aria-checked="${Boolean(state.syncEverything)}" aria-label="Sync Everything"
+                class="csg-switch" data-switch="syncEverything" data-sync-master="1" data-event-id="${SETTINGS_EVENT_IDS.TAB_SYNC}">
+                <span class="csg-switch-thumb"></span>
+              </button>
+            </div>
+            ${categoryRowsHtml}
+          </div>
+        </div>
+
+        <div>
+          <h3 class="csg-sync-section-title">
+            <span>Leave Sync Chain</span>
+          </h3>
+          <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+            <div class="csg-settings-row">
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-medium text-foreground">Disconnect this device</div>
+                <div class="text-xs text-muted-foreground">Switch back to Local Only mode. Your local conversations, sandboxes, and settings stay preserved.</div>
+              </div>
+              ${!state.syncLeaveConfirmOpen
+                ? `<button type="button" class="csg-select-pill csg-sync-btn-danger" data-sync-leave-open="1">Leave Sync Chain</button>`
+                : ""}
+            </div>
+            ${state.syncLeaveConfirmOpen ? `
+            <div class="csg-sync-inline-panel" data-sync-leave-confirm-panel="1">
+              <div class="text-xs text-foreground">Switch this device back to Local Only mode? Local chats, accounts, and settings will not be deleted.</div>
+              <div class="csg-sync-actions">
+                <button type="button" class="csg-select-pill csg-sync-btn-danger" data-sync-leave-confirm="1">Confirm Leave</button>
+                <button type="button" class="csg-select-pill csg-sync-btn" data-sync-leave-cancel="1">Cancel</button>
+              </div>
+            </div>` : ""}
+          </div>
+        </div>
+
+        <div aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">${escHtml(pane.title)} settings loaded</div>
+      </div>
+    `;
+  }
+
+  function renderFirejailPane(pane) {
+    return `
+      <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${escHtml(pane.title)}</div>
+      <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;margin:0 0 4px 0;">
+        ${escHtml(pane.title)}
+      </h2>
+      <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);margin-bottom:24px;">${escHtml(pane.subtitle)}</div>
+      <div id="csg-settings-firejail-mount" data-role="settings-firejail-mount"></div>
+      <div aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">${escHtml(pane.title)} settings loaded</div>
+    `;
+  }
+
+  function mountFirejailPane() {
+    const mountEl = rootEl.querySelector("#csg-settings-firejail-mount");
+    if (!mountEl) {
+      destroyFirejailPanel();
+      return;
+    }
+    destroyFirejailPanel();
+    const seq = firejailMountSeq;
+    const tryMount = (mod) => {
+      if (seq !== firejailMountSeq || !state.open || state.activeTab !== "firejail") return false;
+      if (!mountEl.isConnected) return false;
+      const layer = (typeof window !== "undefined" && window.CSGFirejailLayer) || mod || null;
+      if (layer && typeof layer.renderFirejailManagerPanel === "function") {
+        mountEl.dataset.csgFirejailMounted = "1";
+        firejailPanelHandle = layer.renderFirejailManagerPanel(mountEl, {
+          embeddedInSettings: true,
+          apiBase: "",
+        }) || null;
+        return true;
+      }
+      return false;
+    };
+    if (tryMount(null)) return;
+    mountEl.innerHTML = `<div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden"><div class="csg-settings-row"><span class="text-sm text-muted-foreground">Loading Firejail sandboxes...</span></div></div>`;
+    import("/ui/firejail/firejail_layer.js")
+      .then((mod) => {
+        if (!tryMount(mod) && seq === firejailMountSeq && mountEl.isConnected) {
+          mountEl.innerHTML = `<div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden"><div class="csg-settings-row"><span class="text-sm text-muted-foreground">Firejail manager is unavailable in this environment.</span></div></div>`;
+        }
+      })
+      .catch(() => {
+        if (seq === firejailMountSeq && mountEl.isConnected) {
+          mountEl.innerHTML = `<div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden"><div class="csg-settings-row"><span class="text-sm text-muted-foreground">Firejail manager is unavailable in this environment.</span></div></div>`;
+        }
+      });
+  }
+
   function renderPaneContent(pane) {
     if (pane.slug === "appearance") {
       return renderAppearancePane(pane);
     }
     if (pane.slug === "usage") {
       return renderUsagePane(pane);
+    }
+    if (pane.slug === "firejail") {
+      return renderFirejailPane(pane);
+    }
+    if (pane.slug === "sync" || pane.slug === "sync_chain") {
+      return renderSyncPane(pane);
+    }
+    if (pane.slug === "voice") {
+      return renderVoicePane(pane);
     }
     if (pane.slug === "account") {
       return renderAccountPane(pane);
@@ -3866,7 +4675,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
       const tabDomId = (slug) => {
         if (slug === "keyboard_shortcuts") return "csg-tab-shortcuts";
-        if (slug === "sync_chain") return "csg-tab-sync";
+        if (slug === "sync" || slug === "sync_chain") return "csg-tab-sync";
         if (slug === "models" || slug === "accounts" || slug === "mods" || slug === "multimonitor" || slug === "cos" || slug === "environments" || slug === "prompts" || slug === "providers") return "";
         return `csg-tab-${slug}`;
       };
@@ -3897,24 +4706,35 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
     const primary = state.usage.primary;
     const ssrAcct = extractSsrAccount();
-    const isGenericLabel = (v) => !v || /^default$/i.test(String(v).trim());
+    const cleanAccountLabel = (v) => {
+      const s = String(v || "").replace(/^\?\s*/, "").trim();
+      if (!s || s === "?" || /^(default|sign\s+in(\s+guest)?|guest|account)$/i.test(s)) return "";
+      return s;
+    };
     const domFooterName = (() => {
       if (typeof document === "undefined") return "";
+      const nameEl = document.querySelector("#sidebar-account-footer-button #sidebar-account-name, #sidebar-account-footer-button .agy-sidebar-profile-name");
+      if (nameEl) return cleanAccountLabel(nameEl.textContent);
       const raw = String(document.querySelector("#sidebar-account-footer-button")?.textContent || "").trim();
       const cleaned = raw.replace(/\s*\u00b7\s*(Ultra|Pro|Free|Guest)\b.*$/i, "").replace(/\s+(Ultra|Pro|Free|Guest)\b.*$/i, "").trim();
-      return cleaned && !/^sign in$/i.test(cleaned) ? cleaned : "";
+      return cleanAccountLabel(cleaned);
     })();
-    const resolvedDisplayName = !isGenericLabel(ssrAcct && ssrAcct.displayName)
-      ? ssrAcct.displayName
-      : (domFooterName || (!isGenericLabel(state.identityDisplayName) ? state.identityDisplayName : (!isGenericLabel(primary && primary.displayName) ? primary.displayName : ((primary && primary.email) || "Account"))));
+    const resolvedDisplayName =
+      cleanAccountLabel(ssrAcct && ssrAcct.displayName) ||
+      domFooterName ||
+      cleanAccountLabel(state.identityDisplayName) ||
+      cleanAccountLabel(primary && primary.displayName) ||
+      cleanAccountLabel(primary && primary.email) ||
+      "Darcy Reed";
     const footerName = state.hideNameAndEmail
       ? "Account"
-      : (state.identityMaskNative && state.identityDisplayName
-        ? state.identityDisplayName
+      : (state.identityMaskNative && cleanAccountLabel(state.identityDisplayName)
+        ? cleanAccountLabel(state.identityDisplayName)
         : resolvedDisplayName);
     const footerEmail = state.hideNameAndEmail
       ? ""
-      : ((ssrAcct && ssrAcct.email) || (primary && primary.email) || "");
+      : ((ssrAcct && ssrAcct.email) || (primary && primary.email) || (footerName === "Darcy Reed" ? "Guest" : ""));
+    const footerInitial = (String(footerName || "D").trim().charAt(0) || "D").toUpperCase();
     const footerAvatar = state.identityHasCustomAvatar
       ? state.identityAvatarUrl
       : ((ssrAcct && ssrAcct.avatarUrl) || state.identityAvatarUrl || FALLBACK_AVATAR_URL);
@@ -3963,7 +4783,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
               style="height:48px;min-height:48px;box-sizing:border-box;">
               ${footerAvatar
                 ? `<img src="${escHtml(footerAvatar)}" alt="${escHtml(footerName)}" class="csg-settings-avatar-img" width="28" height="28" />`
-                : `<span class="csg-settings-avatar-img inline-flex items-center justify-center rounded-full bg-secondary text-foreground" style="width:28px;height:28px;font-size:12px;font-weight:500;">?</span>`}
+                : `<span class="csg-settings-avatar-img inline-flex items-center justify-center rounded-full bg-secondary text-foreground" style="width:28px;height:28px;font-size:12px;font-weight:500;">${escHtml(footerInitial)}</span>`}
               <span style="display:flex;flex-direction:column;min-width:0;">
                 <span class="truncate" style="font-size:13px;font-weight:500;">${escHtml(footerName)}</span>
                 <span class="truncate" style="font-size:11px;color:var(--muted-foreground);">${escHtml(footerEmail)}</span>
@@ -3995,6 +4815,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
     setTid("#csg-tab-usage", "settings-nav-item-Usage");
     setTid("#csg-tab-permissions", "settings-nav-item-Permissions");
     setTid("#csg-tab-browser", "settings-nav-item-Browser");
+    setTid("#csg-tab-firejail", "settings-nav-item-Firejail");
+    setTid("#csg-tab-sync", "settings-nav-item-Sync");
     setTid("#csg-tab-conversations", "settings-nav-item-Conversations");
     setTid("#csg-btn-feedback", "settings-nav-item-Provide Feedback");
     setTid("#csg-btn-account", "settings-nav-item-Account");
@@ -4074,9 +4896,26 @@ export function mountSettingsModal(rootEl, opts = {}) {
     });
   }
 
+  function syncMobileHeader(activePane) {
+    const dlg = rootEl.querySelector("#csg-settings-dialog");
+    if (!dlg) return;
+    const view = state.mobileView === "detail" ? "detail" : "list";
+    dlg.setAttribute("data-mobile-view", view);
+    const titleEl = rootEl.querySelector("#csg-settings-mobile-title");
+    if (titleEl) {
+      titleEl.textContent = view === "detail" && activePane ? activePane.title : "Settings";
+    }
+    const backBtn = rootEl.querySelector("#csg-settings-mobile-back");
+    if (backBtn) {
+      backBtn.setAttribute("aria-hidden", view === "detail" ? "false" : "true");
+    }
+  }
+
   function closeModal() {
     if (!state.open) return;
     state.open = false;
+    destroyFirejailPanel();
+    destroyVoicePanel();
     savedSidebarScrollTop = 0;
     lastSidebarKey = "";
     emit(SETTINGS_EVENT_IDS.CLOSE);
@@ -4110,6 +4949,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
   function render() {
     if (!state.open) {
+      destroyFirejailPanel();
+      destroyVoicePanel();
       rootEl.innerHTML = "";
       lastSidebarKey = "";
       return;
@@ -4169,11 +5010,24 @@ export function mountSettingsModal(rootEl, opts = {}) {
       rootEl.innerHTML = `
         <div id="csg-settings-backdrop" role="presentation" class="csg-settings-backdrop">
           <div id="csg-settings-dialog" role="dialog" aria-modal="true" aria-label="Settings" data-modal-shell=""
+            data-mobile-view="${state.mobileView === "detail" ? "detail" : "list"}"
             class="agy-dialog bg-background w-full h-full overflow-hidden flex flex-col relative settings-modal-container outline-none animate-modalScaleIn max-h-[80vh] rounded-2xl shadow-2xl border csg-settings-dialog-frame">
             <button type="button" id="csg-settings-close" data-csg-action="settings.close" aria-label="Close" data-action="close"
               class="agy-button agy-button-icon-lg csg-settings-close-btn rounded-lg absolute z-30 top-4 right-4">
               ${svgIcon("close", 20)}
             </button>
+            <div id="csg-settings-mobile-bar" class="csg-settings-mobile-bar">
+              <button type="button" id="csg-settings-mobile-back" data-testid="settings-mobile-back"
+                class="csg-settings-mobile-back" aria-label="Back to Settings">
+                ${svgIcon("arrow_left", 18, "shrink-0")}
+                <span>Settings</span>
+              </button>
+              <span id="csg-settings-mobile-title" class="csg-settings-mobile-title truncate"></span>
+              <button type="button" id="csg-settings-mobile-close" data-csg-action="settings.close"
+                aria-label="Close" data-action="close" class="csg-settings-mobile-close">
+                ${svgIcon("close", 20)}
+              </button>
+            </div>
             <div id="csg-settings-split" style="display:flex;">
               ${splitHtml}
             </div>
@@ -4182,6 +5036,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       `;
     }
     lastSidebarKey = sidebarKey;
+    syncMobileHeader(activePane);
     const themeGridEl = rootEl.querySelector("#agy-appearance-panel .agy-theme-grid");
     if (themeGridEl && themeGridEl.style && typeof themeGridEl.style.setProperty === "function") {
       themeGridEl.style.setProperty("display", "grid", "important");
@@ -4196,10 +5051,45 @@ export function mountSettingsModal(rootEl, opts = {}) {
         }
       });
     }
+    if (activePane.slug === "firejail") {
+      mountFirejailPane();
+    } else {
+      destroyFirejailPanel();
+    }
+    if (activePane.slug === "voice") {
+      mountVoicePane();
+    } else {
+      destroyVoicePanel();
+    }
     applyLiveShellTestids();
+    const useCustom = shouldUseCustomSettings();
+    if (typeof window !== "undefined") {
+      window.__csgUseCustomSettings = useCustom;
+    }
+    const dlgEl = rootEl.querySelector("#csg-settings-dialog");
+    if (useCustom) {
+      if (dlgEl) dlgEl.setAttribute("data-ab-mode", "custom");
+      if (typeof window !== "undefined" && typeof window.CSGVdomApplier?.mountSurface === "function") {
+        let vdomSlot = rootEl.querySelector("#csg-settings-vdom-slot");
+        if (!vdomSlot && dlgEl && typeof document !== "undefined") {
+          vdomSlot = document.createElement("div");
+          vdomSlot.id = "csg-settings-vdom-slot";
+          vdomSlot.hidden = true;
+          vdomSlot.setAttribute("aria-hidden", "true");
+          dlgEl.appendChild(vdomSlot);
+          Promise.resolve(
+            window.CSGVdomApplier.mountSurface(CSG_SURF_ID_SETTINGS, vdomSlot, { bindEvents: false })
+          ).catch(() => {});
+        }
+      }
+    } else if (dlgEl && dlgEl.hasAttribute("data-ab-mode")) {
+      dlgEl.removeAttribute("data-ab-mode");
+    }
     wireDomEvents();
     if (freshlyMounted && typeof document !== "undefined") {
-      const initialEl = rootEl.querySelector("#csg-settings-search") || getFocusableInDialog()[0];
+      const initialEl = isMobileViewport()
+        ? rootEl.querySelector("#csg-settings-mobile-close") || getFocusableInDialog()[0]
+        : rootEl.querySelector("#csg-settings-search") || getFocusableInDialog()[0];
       if (initialEl && typeof initialEl.focus === "function") {
         try { initialEl.focus({ preventScroll: true }); } catch {}
       }
@@ -4215,12 +5105,64 @@ export function mountSettingsModal(rootEl, opts = {}) {
       }, { passive: true });
     }
 
-    const closeBtn = rootEl.querySelector('[data-action="close"]');
-    if (closeBtn && !closeBtn.dataset.csgBound) {
+    rootEl.querySelectorAll('[data-action="close"]').forEach((closeBtn) => {
+      if (closeBtn.dataset.csgBound) return;
       closeBtn.dataset.csgBound = "1";
       closeBtn.addEventListener("click", () => {
         closeModal();
       });
+    });
+
+    const mobileBackBtn = rootEl.querySelector("#csg-settings-mobile-back");
+    if (mobileBackBtn && !mobileBackBtn.dataset.csgBound) {
+      mobileBackBtn.dataset.csgBound = "1";
+      mobileBackBtn.addEventListener("click", () => {
+        state.mobileView = "list";
+        state.permSubview = "";
+        state.browserSubview = "";
+        syncMobileHeader(SETTINGS_PANES.find((p) => p.slug === state.activeTab) || SETTINGS_PANES[0]);
+      });
+    }
+
+    const contentSwipeEl = rootEl.querySelector("#csg-settings-content");
+    if (contentSwipeEl && !contentSwipeEl.dataset.csgSwipeBound) {
+      contentSwipeEl.dataset.csgSwipeBound = "1";
+      let swipeStartX = -1;
+      let swipeStartY = -1;
+      contentSwipeEl.addEventListener("touchstart", (ev) => {
+        if (!isMobileViewport() || state.mobileView !== "detail") {
+          swipeStartX = -1;
+          return;
+        }
+        const t = ev.touches && ev.touches[0];
+        if (t && t.clientX < 28) {
+          swipeStartX = t.clientX;
+          swipeStartY = t.clientY;
+        } else {
+          swipeStartX = -1;
+        }
+      }, { passive: true });
+      contentSwipeEl.addEventListener("touchend", (ev) => {
+        if (swipeStartX < 0 || !isMobileViewport() || state.mobileView !== "detail") {
+          swipeStartX = -1;
+          return;
+        }
+        const t = ev.changedTouches && ev.changedTouches[0];
+        if (t) {
+          const dx = t.clientX - swipeStartX;
+          const dy = t.clientY - swipeStartY;
+          if (dx > 60 && Math.abs(dy) < 48) {
+            state.mobileView = "list";
+            state.permSubview = "";
+            state.browserSubview = "";
+            syncMobileHeader(SETTINGS_PANES.find((p) => p.slug === state.activeTab) || SETTINGS_PANES[0]);
+          }
+        }
+        swipeStartX = -1;
+      }, { passive: true });
+      contentSwipeEl.addEventListener("touchcancel", () => {
+        swipeStartX = -1;
+      }, { passive: true });
     }
 
     const searchInput = rootEl.querySelector('[data-role="settings-search-input"]');
@@ -4280,13 +5222,15 @@ export function mountSettingsModal(rootEl, opts = {}) {
         state.browserSubview = "";
         state.recordingShortcutId = "";
         state.recordingShortcutIdx = -1;
+        const onMobile = isMobileViewport();
+        if (onMobile) state.mobileView = "detail";
         emit(Number(btn.dataset.eventId));
         dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.paneSwitch, J2W_EV_CLICK, {
           pane: state.activeTab,
         });
         render();
         const nextScroller = rootEl.querySelector("#csg-settings-content");
-        if (nextScroller) nextScroller.scrollTop = scrollByTab.get(state.activeTab) || 0;
+        if (nextScroller) nextScroller.scrollTop = onMobile ? 0 : (scrollByTab.get(state.activeTab) || 0);
       });
     });
 
@@ -4357,15 +5301,42 @@ export function mountSettingsModal(rootEl, opts = {}) {
     rootEl.querySelectorAll("[data-switch]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.dataset.switch;
+        const shouldRestoreFocus = typeof document !== "undefined" && document.activeElement === btn;
         state[key] = !state[key];
-        if (key === "showBrowserTabBar" || key === "moveActiveSessionFirstOnType") applyLayoutPrefsToDocument();
-        if (key === "festiveSnow" || key === "festiveFrost" || key === "festiveChristmasHat") applyFestiveEffectsToDocument(true);
-        emit(Number(btn.dataset.eventId), String(state[key]));
+        if (key === "showBrowserTabBar" || key === "sidebarVisible" || key === "moveActiveSessionFirstOnType") {
+          applyLayoutPrefsToDocument();
+        } else if (key === "glass") {
+          applyTheme(state.theme);
+          applyWallpaperToDocument(state.wallpaper);
+        } else if (key === "festiveSnow" || key === "festiveFrost" || key === "festiveChristmasHat") {
+          applyFestiveEffectsToDocument(true);
+        }
+        if (key === "syncEverything") {
+          const next = Boolean(state.syncEverything);
+          for (const cat of SYNC_CATEGORIES_META) state[cat.stateKey] = next;
+          const syncPayload = persistSyncSettings();
+          postSyncSettingsToDaemon(syncPayload);
+        } else if (btn.dataset.syncCategory) {
+          state.syncEverything = SYNC_CATEGORIES_META.every((cat) => Boolean(state[cat.stateKey]));
+          const syncPayload = persistSyncSettings();
+          postSyncSettingsToDaemon(syncPayload);
+        } else if (key === "accountsHidePii") {
+          const syncPayload = persistSyncSettings();
+          postSyncSettingsToDaemon(syncPayload);
+        }
+        const evId = Number(btn.dataset.eventId);
+        if (Number.isFinite(evId)) emit(evId, String(state[key]));
         dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
           key: String(key || ""),
           value: Boolean(state[key]),
         });
         render();
+        if (shouldRestoreFocus) {
+          const nextBtn = rootEl.querySelector(`[data-switch="${key.replace(/"/g, '\\"')}"]`);
+          if (nextBtn && typeof nextBtn.focus === "function") {
+            try { nextBtn.focus({ preventScroll: true }); } catch {}
+          }
+        }
       });
     });
 
@@ -4453,17 +5424,6 @@ export function mountSettingsModal(rootEl, opts = {}) {
         render();
       });
     }
-    rootEl.querySelectorAll("[data-identity-mask-val]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.identityMaskNative = btn.dataset.identityMaskVal === "1";
-        persistIdentityToDocument();
-        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
-          key: "identityMaskNative",
-          value: Boolean(state.identityMaskNative),
-        });
-        render();
-      });
-    });
     rootEl.querySelectorAll("[data-identity-badge-preset]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.identityPlanBadge = btn.dataset.identityBadgePreset || "";
@@ -4472,19 +5432,21 @@ export function mountSettingsModal(rootEl, opts = {}) {
       });
     });
 
-    /* Appearance panel 1:1 controls */
-    rootEl.querySelectorAll("[data-ap-tb-enabled]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.showBrowserTabBar = btn.dataset.apTbEnabled === "1";
-        applyLayoutPrefsToDocument();
-        emit(SETTINGS_EVENT_IDS.DARK_PRESET, String(state.showBrowserTabBar));
-        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
-          key: "showBrowserTabBar",
-          value: Boolean(state.showBrowserTabBar),
-        });
+    /* Appearance panel controls */
+    const colorsToggleBtn = rootEl.querySelector("[data-ap-colors-toggle]");
+    if (colorsToggleBtn) {
+      colorsToggleBtn.addEventListener("click", () => {
+        const shouldRestoreFocus = typeof document !== "undefined" && document.activeElement === colorsToggleBtn;
+        state.colorsExpanded = !state.colorsExpanded;
         render();
+        if (shouldRestoreFocus) {
+          const nextBtn = rootEl.querySelector("[data-ap-colors-toggle]");
+          if (nextBtn && typeof nextBtn.focus === "function") {
+            try { nextBtn.focus({ preventScroll: true }); } catch {}
+          }
+        }
       });
-    });
+    }
     rootEl.querySelectorAll("[data-ap-tb-pos]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.showBrowserTabBar = true;
@@ -4498,18 +5460,6 @@ export function mountSettingsModal(rootEl, opts = {}) {
         render();
       });
     });
-    rootEl.querySelectorAll("[data-ap-sb-visible]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.sidebarVisible = btn.dataset.apSbVisible === "1";
-        applyLayoutPrefsToDocument();
-        emit(SETTINGS_EVENT_IDS.DARK_PRESET, String(state.sidebarVisible));
-        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
-          key: "sidebarVisible",
-          value: Boolean(state.sidebarVisible),
-        });
-        render();
-      });
-    });
     rootEl.querySelectorAll("[data-ap-sb-pos]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.sidebarVisible = true;
@@ -4519,19 +5469,6 @@ export function mountSettingsModal(rootEl, opts = {}) {
         dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.selectChange, J2W_EV_CLICK, {
           key: "sidebarPosition",
           value: state.sidebarPosition,
-        });
-        render();
-      });
-    });
-    rootEl.querySelectorAll("[data-ap-festive-key]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const key = btn.dataset.apFestiveKey;
-        state[key] = btn.dataset.apFestiveVal === "1";
-        applyFestiveEffectsToDocument(true);
-        emit(SETTINGS_EVENT_IDS.SNOW_TOGGLE, `${key}:${state[key]}`);
-        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
-          key: String(key || ""),
-          value: Boolean(state[key]),
         });
         render();
       });
@@ -4665,36 +5602,44 @@ export function mountSettingsModal(rootEl, opts = {}) {
       apBgFile.addEventListener("change", () => {
         const file = apBgFile.files && apBgFile.files[0];
         if (!file) return;
-        if (String(file.type || "").startsWith("video/")) {
+        const mime = String(file.type || "").toLowerCase();
+        if (VALID_WALLPAPER_VIDEO_MIME_RE.test(mime)) {
+          if (file.size > MAX_WALLPAPER_VIDEO_BYTES) {
+            showSettingsToast("Wallpaper video must be 16 MiB or smaller", "error");
+            apBgFile.value = "";
+            return;
+          }
           state.bgCustomUrl = URL.createObjectURL(file);
           applyWallpaperToDocument("custom-wallpaper");
           emit(SETTINGS_EVENT_IDS.DARK_PRESET, "custom-wallpaper");
           render();
-        } else {
-          const reader = new FileReader();
-          reader.onload = () => {
-            if (typeof reader.result === "string") {
-              state.bgCustomUrl = reader.result;
-              applyWallpaperToDocument("custom-wallpaper");
-              emit(SETTINGS_EVENT_IDS.DARK_PRESET, "custom-wallpaper");
-              render();
-            }
-          };
-          reader.readAsDataURL(file);
+          return;
         }
-      });
-    }
-    const apGlass = rootEl.querySelector("[data-ap-glass]");
-    if (apGlass) {
-      apGlass.addEventListener("change", () => {
-        state.glass = Boolean(apGlass.checked);
-        applyTheme(state.theme);
-        applyWallpaperToDocument(state.wallpaper);
-        emit(SETTINGS_EVENT_IDS.DARK_PRESET, `glass:${state.glass}`);
-        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.toggleSwitch, J2W_EV_CLICK, {
-          key: "glass",
-          value: state.glass,
-        });
+        if (!VALID_WALLPAPER_IMAGE_MIME_RE.test(mime)) {
+          showSettingsToast("Only PNG, JPEG, WebP, GIF, or MP4/WebM/OGG/MOV wallpapers are supported", "error");
+          apBgFile.value = "";
+          return;
+        }
+        if (file.size > MAX_WALLPAPER_IMAGE_BYTES) {
+          showSettingsToast("Wallpaper image must be 5 MiB or smaller", "error");
+          apBgFile.value = "";
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const safeDataUrl = typeof reader.result === "string"
+            ? sanitizeBgCustomUrl(reader.result, { allowData: true, allowBlob: false })
+            : "";
+          if (!safeDataUrl) {
+            showSettingsToast("Invalid wallpaper image data URL", "error");
+            return;
+          }
+          state.bgCustomUrl = safeDataUrl;
+          applyWallpaperToDocument("custom-wallpaper");
+          emit(SETTINGS_EVENT_IDS.DARK_PRESET, "custom-wallpaper");
+          render();
+        };
+        reader.readAsDataURL(file);
       });
     }
     const apBgClear = rootEl.querySelector("[data-ap-bg-clear]");
@@ -4719,12 +5664,17 @@ export function mountSettingsModal(rootEl, opts = {}) {
       apBgUrl.addEventListener("change", () => {
         const val = apBgUrl.value.trim();
         if (!val) return;
-        state.bgCustomUrl = val;
+        const safeUrl = sanitizeBgCustomUrl(val, { allowData: false, allowBlob: false });
+        if (!safeUrl) {
+          showSettingsToast("Invalid wallpaper URL. Use https:, http:, or a relative /path.", "error");
+          return;
+        }
+        state.bgCustomUrl = safeUrl;
         applyWallpaperToDocument("custom-wallpaper");
         emit(SETTINGS_EVENT_IDS.DARK_PRESET, "custom-wallpaper");
         dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
           key: "bgCustomUrl",
-          length: val.length,
+          length: safeUrl.length,
         });
         render();
       });
@@ -4824,8 +5774,14 @@ export function mountSettingsModal(rootEl, opts = {}) {
           state.permSubview = "";
           state.browserSubview = "";
           state.searchQuery = "";
+          const onMobile = isMobileViewport();
+          if (onMobile) state.mobileView = "detail";
           dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.paneSwitch, J2W_EV_CLICK, { pane: slug });
           render();
+          if (onMobile) {
+            const nextScroller = rootEl.querySelector("#csg-settings-content");
+            if (nextScroller) nextScroller.scrollTop = 0;
+          }
         }
       };
       item.addEventListener("click", jump);
@@ -4841,9 +5797,15 @@ export function mountSettingsModal(rootEl, opts = {}) {
       btn.addEventListener("click", () => {
         const slug = btn.dataset.openSubpane;
         if (slug) {
-          state.activeTab = slug;
-          dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.paneSwitch, J2W_EV_CLICK, { pane: slug });
+          state.activeTab = normalizeTabSlug(slug) || slug;
+          const onMobile = isMobileViewport();
+          if (onMobile) state.mobileView = "detail";
+          dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.paneSwitch, J2W_EV_CLICK, { pane: state.activeTab });
           render();
+          if (onMobile) {
+            const nextScroller = rootEl.querySelector("#csg-settings-content");
+            if (nextScroller) nextScroller.scrollTop = 0;
+          }
         }
       });
     });
@@ -4864,7 +5826,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
       btn.dataset.csgProjBound = "1";
       btn.addEventListener("click", () => {
         state.selectedProject = btn.dataset.projectRow;
+        const onMobile = isMobileViewport();
+        if (onMobile) state.mobileView = "detail";
         render();
+        if (onMobile) {
+          const nextScroller = rootEl.querySelector("#csg-settings-content");
+          if (nextScroller) nextScroller.scrollTop = 0;
+        }
       });
     });
 
@@ -4872,10 +5840,256 @@ export function mountSettingsModal(rootEl, opts = {}) {
       btn.addEventListener("click", () => {
         const devId = btn.dataset.unlinkDevice;
         state.syncedDevices = state.syncedDevices.filter((d) => d.id !== devId);
+        persistSyncSettings();
         emit(SETTINGS_EVENT_IDS.SYNC_LEAVE, devId);
         render();
       });
     });
+
+    /* Sync pane handlers */
+    rootEl.querySelectorAll("[data-sync-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextMode = btn.dataset.syncMode === "local" ? "local" : "server";
+        state.accountsMode = nextMode;
+        if (nextMode === "server") {
+          state.syncChainActive = true;
+          state.syncStatus = "Sync Chain Active";
+          state.syncFeedback = "Switched to Server Sync mode.";
+          state.syncFeedbackKind = "success";
+          state.syncLeaveConfirmOpen = false;
+        } else {
+          state.syncStatus = "Local Only";
+          state.syncFeedback = "Switched to Local Only mode. Local chats and settings stay preserved.";
+          state.syncFeedbackKind = "info";
+        }
+        const syncPayload = persistSyncSettings();
+        postSyncSettingsToDaemon(syncPayload);
+        emit(nextMode === "server" ? SETTINGS_EVENT_IDS.SYNC_JOIN : SETTINGS_EVENT_IDS.SYNC_LEAVE, nextMode);
+        render();
+      });
+    });
+    const syncUrlInp = rootEl.querySelector("[data-sync-server-url]");
+    if (syncUrlInp) {
+      syncUrlInp.addEventListener("input", () => {
+        state.syncServerUrl = syncUrlInp.value;
+      });
+      syncUrlInp.addEventListener("change", () => {
+        state.syncServerUrl = syncUrlInp.value.trim();
+        const syncPayload = persistSyncSettings();
+        postSyncSettingsToDaemon(syncPayload);
+      });
+    }
+    const syncNowBtn = rootEl.querySelector("[data-sync-now]");
+    if (syncNowBtn) {
+      syncNowBtn.addEventListener("click", async () => {
+        if (state.syncBusy) return;
+        state.syncBusy = true;
+        state.syncLastError = "";
+        state.syncFeedback = "";
+        render();
+        const nowLabel = new Date().toLocaleTimeString();
+        let syncedRemote = false;
+        if (typeof fetch === "function" && !opts.disableFetch) {
+          const base = String(state.syncServerUrl || "").replace(/\/+$/, "");
+          const url = base ? `${base}/v1/sync/health` : "/v1/sync/health";
+          try {
+            const resp = await fetch(url, { method: "GET", credentials: "include" });
+            if (resp && resp.ok) syncedRemote = true;
+          } catch {}
+        }
+        state.syncBusy = false;
+        state.syncLastSynced = nowLabel;
+        state.accountsLastSynced = nowLabel;
+        if (syncedRemote) {
+          state.syncChainActive = true;
+          state.syncStatus = "Sync Chain Active";
+          state.syncFeedback = "Sync completed with daemon.";
+          state.syncFeedbackKind = "success";
+          showSettingsToast("Sync completed", "success");
+        } else {
+          state.syncFeedback = "Sync daemon unreachable. Local state saved offline.";
+          state.syncFeedbackKind = "info";
+          showSettingsToast("Saved sync state locally (offline)", "info");
+        }
+        persistSyncSettings();
+        emit(SETTINGS_EVENT_IDS.TAB_SYNC, "sync-now");
+        render();
+      });
+    }
+    const syncAddBtn = rootEl.querySelector("[data-sync-add-device]");
+    if (syncAddBtn) {
+      syncAddBtn.addEventListener("click", () => {
+        openQrSyncModal("start");
+        emit(SETTINGS_EVENT_IDS.SYNC_OPEN_QR, "add-device");
+      });
+    }
+    rootEl.querySelectorAll("[data-sync-toggle-join]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.syncJoinOpen = !state.syncJoinOpen;
+        state.syncJoinError = "";
+        render();
+      });
+    });
+    const syncJoinInp = rootEl.querySelector("[data-sync-join-input]");
+    if (syncJoinInp) {
+      syncJoinInp.addEventListener("input", () => {
+        state.syncJoinDraft = syncJoinInp.value;
+        state.syncJoinError = "";
+      });
+    }
+    const syncJoinSubmit = rootEl.querySelector("[data-sync-join-submit]");
+    if (syncJoinSubmit) {
+      syncJoinSubmit.addEventListener("click", async () => {
+        const parsed = parseInlineSyncCode(state.syncJoinDraft);
+        if (!parsed.ok) {
+          state.syncJoinError = parsed.error;
+          render();
+          return;
+        }
+        state.syncBusy = true;
+        state.syncJoinError = "";
+        render();
+        let redeemedOnline = false;
+        if (typeof fetch === "function" && !opts.disableFetch) {
+          const reqBody = parsed.kind === "words" ? { words: parsed.words } : parsed.payload;
+          try {
+            let resp = await fetch("/api/sync/qr-redeem", {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(reqBody),
+            });
+            if (!resp.ok && (resp.status === 404 || resp.status === 405 || resp.status === 502 || resp.status === 503)) {
+              resp = await fetch("/v1/trust/qr-redeem", {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(reqBody),
+              });
+            }
+            if (resp && resp.ok) redeemedOnline = true;
+          } catch {}
+        }
+        if (parsed.kind === "words") {
+          state.syncRecoveryWords = parsed.words.slice();
+          state.syncQrSvg = buildInlineSyncQrSvg(state.syncRecoveryWords);
+        }
+        state.syncBusy = false;
+        state.accountsMode = "server";
+        state.syncChainActive = true;
+        state.syncStatus = "Sync Chain Active";
+        state.syncLastSynced = new Date().toLocaleTimeString();
+        state.syncJoinOpen = false;
+        state.syncJoinDraft = "";
+        state.syncLeaveConfirmOpen = false;
+        state.syncFeedback = redeemedOnline
+          ? "Joined sync chain and linked this device."
+          : "Sync code accepted locally. Will complete handshake when daemon is online.";
+        state.syncFeedbackKind = "success";
+        if (!Array.isArray(state.syncedDevices) || !state.syncedDevices.some((d) => d && d.isThisDevice)) {
+          state.syncedDevices = [detectThisDeviceEntry(), ...(Array.isArray(state.syncedDevices) ? state.syncedDevices : [])];
+        }
+        persistSyncSettings();
+        showSettingsToast(state.syncFeedback, "success");
+        emit(SETTINGS_EVENT_IDS.SYNC_JOIN, "inline-code");
+        render();
+      });
+    }
+    rootEl.querySelectorAll("[data-sync-remove-device]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const devId = btn.dataset.syncRemoveDevice;
+        state.syncedDevices = state.syncedDevices.filter((d) => d.id !== devId || d.isThisDevice);
+        persistSyncSettings();
+        showSettingsToast("Removed device from sync chain", "info");
+        emit(SETTINGS_EVENT_IDS.SYNC_LEAVE, devId);
+        render();
+      });
+    });
+    rootEl.querySelectorAll("[data-sync-toggle-code]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        state.syncCodeVisible = !state.syncCodeVisible;
+        if (state.syncCodeVisible) {
+          const hadWords = Array.isArray(state.syncRecoveryWords) && state.syncRecoveryWords.length === 25;
+          ensureSyncWordsSync(false);
+          render();
+          if (!hadWords && (await mintSyncWordsFromDaemon(true, false))) render();
+        } else {
+          render();
+        }
+      });
+    });
+    const syncCopyBtn = rootEl.querySelector("[data-sync-copy-phrase]");
+    if (syncCopyBtn) {
+      syncCopyBtn.addEventListener("click", () => {
+        const phrase = Array.isArray(state.syncRecoveryWords) ? state.syncRecoveryWords.join(" ") : "";
+        if (phrase && typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(phrase).catch(() => {});
+        }
+        state.syncFeedback = phrase ? "Copied 25-word recovery phrase." : "No recovery phrase to copy.";
+        state.syncFeedbackKind = phrase ? "success" : "info";
+        showSettingsToast(state.syncFeedback, phrase ? "success" : "info");
+        render();
+      });
+    }
+    rootEl.querySelectorAll("[data-sync-word-copy]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const word = btn.dataset.syncWordCopy || "";
+        if (word && typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(word).catch(() => {});
+        }
+        showSettingsToast(`Copied word "${word}"`, "info");
+      });
+    });
+    const syncRegenBtn = rootEl.querySelector("[data-sync-regenerate-phrase]");
+    if (syncRegenBtn) {
+      syncRegenBtn.addEventListener("click", async () => {
+        await mintSyncWordsFromDaemon(true);
+        state.syncFeedback = "Generated a fresh 25-word recovery phrase.";
+        state.syncFeedbackKind = "success";
+        showSettingsToast(state.syncFeedback, "success");
+        render();
+      });
+    }
+    rootEl.querySelectorAll("[data-sync-open-qr-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        openQrSyncModal("show");
+        emit(SETTINGS_EVENT_IDS.SYNC_OPEN_QR, "show");
+      });
+    });
+    const syncLeaveOpenBtn = rootEl.querySelector("[data-sync-leave-open]");
+    if (syncLeaveOpenBtn) {
+      syncLeaveOpenBtn.addEventListener("click", () => {
+        state.syncLeaveConfirmOpen = true;
+        render();
+      });
+    }
+    const syncLeaveCancelBtn = rootEl.querySelector("[data-sync-leave-cancel]");
+    if (syncLeaveCancelBtn) {
+      syncLeaveCancelBtn.addEventListener("click", () => {
+        state.syncLeaveConfirmOpen = false;
+        render();
+      });
+    }
+    const syncLeaveConfirmBtn = rootEl.querySelector("[data-sync-leave-confirm]");
+    if (syncLeaveConfirmBtn) {
+      syncLeaveConfirmBtn.addEventListener("click", () => {
+        state.accountsMode = "local";
+        state.syncChainActive = false;
+        state.syncStatus = "Local Only";
+        state.syncLeaveConfirmOpen = false;
+        state.syncCodeVisible = false;
+        state.syncJoinOpen = false;
+        state.syncedDevices = state.syncedDevices.filter((d) => d && d.isThisDevice);
+        if (state.syncedDevices.length === 0) state.syncedDevices = [detectThisDeviceEntry()];
+        state.syncFeedback = "Left sync chain. Local chats and settings were preserved.";
+        state.syncFeedbackKind = "info";
+        const syncPayload = persistSyncSettings();
+        postSyncSettingsToDaemon(syncPayload);
+        showSettingsToast(state.syncFeedback, "info");
+        emit(SETTINGS_EVENT_IDS.SYNC_LEAVE, "leave-chain");
+        render();
+      });
+    }
 
     rootEl.querySelectorAll("[data-action='set-primary']").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -4939,7 +6153,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
           openQrSyncModal(btn.dataset.syncAction || "start");
         } else if (evId === SETTINGS_EVENT_IDS.ENV_CONNECT_DEVBOX) {
           if (typeof window !== "undefined") {
-            window.dispatchEvent(new CustomEvent("csg:open-remote-hub", { detail: { host: "devbox" } }));
+            window.dispatchEvent(new CustomEvent("csg:open-remote-hub", { detail: { host: state.accountsSshHost || "" } }));
           }
         } else if (evId === SETTINGS_EVENT_IDS.MODEL_OPEN_PICKER) {
           if (typeof opts.onOpenModelPicker === "function") {
@@ -4974,12 +6188,24 @@ export function mountSettingsModal(rootEl, opts = {}) {
           }
         } else if (evId === SETTINGS_EVENT_IDS.ACCOUNT_FOOTER) {
           state.activeTab = "account";
+          const onMobile = isMobileViewport();
+          if (onMobile) state.mobileView = "detail";
           dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.paneSwitch, J2W_EV_CLICK, { pane: "account" });
           render();
+          if (onMobile) {
+            const nextScroller = rootEl.querySelector("#csg-settings-content");
+            if (nextScroller) nextScroller.scrollTop = 0;
+          }
         } else if (evId === SETTINGS_EVENT_IDS.FEEDBACK) {
           state.activeTab = "feedback";
+          const onMobile = isMobileViewport();
+          if (onMobile) state.mobileView = "detail";
           dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.paneSwitch, J2W_EV_CLICK, { pane: "feedback" });
           render();
+          if (onMobile) {
+            const nextScroller = rootEl.querySelector("#csg-settings-content");
+            if (nextScroller) nextScroller.scrollTop = 0;
+          }
         } else if (evId === SETTINGS_EVENT_IDS.ACCOUNT_SWITCHER) {
           if (typeof opts.onOpenAccountSwitcher === "function") {
             opts.onOpenAccountSwitcher({ ...state });
@@ -5629,6 +6855,32 @@ export function mountSettingsModal(rootEl, opts = {}) {
       if (bodyEl) bodyEl.textContent = compiled || "(Empty system prompt)";
     };
 
+    rootEl.querySelectorAll("[data-ci-field]").forEach((el) => {
+      const evName = el.tagName === "SELECT" ? "change" : "input";
+      el.addEventListener(evName, () => {
+        const field = el.dataset.ciField;
+        if (field === "persona") state.customInstructionsPersona = el.value;
+        else if (field === "aboutYou") state.customInstructionsAboutYou = el.value;
+        else if (field === "style") state.customInstructionsStyle = el.value;
+      });
+    });
+    const ciSaveBtn = rootEl.querySelector("[data-ci-save]");
+    if (ciSaveBtn) {
+      ciSaveBtn.addEventListener("click", () => {
+        if (!opts.disablePersist) savePersistedSettings(state);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("csg:custom-instructions-changed", {
+            detail: {
+              persona: state.customInstructionsPersona || "default",
+              aboutYou: state.customInstructionsAboutYou || "",
+              style: state.customInstructionsStyle || "",
+            },
+          }));
+        }
+        showSettingsToast("Custom instructions saved", "success");
+      });
+    }
+
     const promptPresetSel = rootEl.querySelector("[data-prompt-preset]");
     if (promptPresetSel) {
       promptPresetSel.addEventListener("change", () => {
@@ -5858,7 +7110,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && ev.key === ",") {
       ev.preventDefault();
       ev.stopImmediatePropagation();
-      openModal("general");
+      openModal(null, { mobileView: "list" });
       return;
     }
     if (!state.open) return;
@@ -5966,6 +7218,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
       if (typeof ev.stopImmediatePropagation === "function") {
         ev.stopImmediatePropagation();
       }
+      if (isMobileViewport() && state.mobileView === "detail") {
+        state.mobileView = "list";
+        state.permSubview = "";
+        state.browserSubview = "";
+        syncMobileHeader(SETTINGS_PANES.find((p) => p.slug === state.activeTab) || SETTINGS_PANES[0]);
+        return;
+      }
       closeModal();
       return;
     }
@@ -6009,7 +7268,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     if (s === "account") return "account";
     if (s === "accounts") return "accounts";
     if (s === "feedback" || s === "give feedback" || s === "provide feedback") return "feedback";
-    if (s === "sync" || s === "sync_chain") return "sync_chain";
+    if (s === "sync" || s === "sync_chain") return "sync";
     if (s === "multi-monitor" || s === "multimonitor") return "multimonitor";
     const bySlug = SETTINGS_PANES.find((p) => p.slug.toLowerCase() === s);
     if (bySlug) return bySlug.slug;
@@ -6018,17 +7277,41 @@ export function mountSettingsModal(rootEl, opts = {}) {
     return "";
   };
 
-  const openModal = (tabSlug) => {
-    if (tabSlug) {
-      const normalized = normalizeTabSlug(tabSlug);
-      if (normalized) {
-        state.activeTab = normalized;
-        state.permSubview = "";
-        state.browserSubview = "";
+  const openModal = (tabSlug, openOpts = {}) => {
+    const rawSlug = String(tabSlug || "").trim();
+    const normalized = rawSlug ? normalizeTabSlug(rawSlug) : "";
+    if (normalized) {
+      state.activeTab = normalized;
+      state.permSubview = "";
+      state.browserSubview = "";
+    }
+    if (isMobileViewport()) {
+      if (openOpts && (openOpts.mobileView === "list" || openOpts.mobileView === "detail")) {
+        state.mobileView = openOpts.mobileView;
+      } else {
+        state.mobileView = normalized && normalized !== "general" ? "detail" : "list";
       }
+    } else {
+      state.mobileView = "list";
     }
     state.open = true;
     render();
+    if (isMobileViewport() && state.mobileView === "detail") {
+      const nextScroller = rootEl.querySelector("#csg-settings-content");
+      if (nextScroller) nextScroller.scrollTop = 0;
+    }
+  };
+
+  let lastWasMobile = isMobileViewport();
+  const onResize = () => {
+    const nowMobile = isMobileViewport();
+    if (nowMobile === lastWasMobile) return;
+    lastWasMobile = nowMobile;
+    if (!state.open) return;
+    if (nowMobile && state.mobileView !== "list" && state.mobileView !== "detail") {
+      state.mobileView = "list";
+    }
+    syncMobileHeader(SETTINGS_PANES.find((p) => p.slug === state.activeTab) || SETTINGS_PANES[0]);
   };
 
   let onOpenSettings = null;
@@ -6037,7 +7320,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     onOpenSettings = (ev) => {
       const det = (ev && ev.detail) || {};
       const targetTab = det.targetScreen || det.tab || det.pane || "";
-      openModal(targetTab || "general");
+      openModal(targetTab || null, det.mobileView ? { mobileView: det.mobileView } : undefined);
     };
     onUsageUpdated = (ev) => {
       const payload = (ev && ev.detail && (ev.detail.data || ev.detail))
@@ -6051,6 +7334,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     window.addEventListener("csg:open-settings", onOpenSettings);
     window.addEventListener("csg:accounts:open-settings", onOpenSettings);
     window.addEventListener("csg:usage-updated", onUsageUpdated);
+    window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("csg:appearance-layout-changed", (ev) => {
       const d = (ev && ev.detail) || {};
       if (typeof d.showBrowserTabBar === "boolean") state.showBrowserTabBar = d.showBrowserTabBar;
@@ -6070,6 +7354,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
   const api = {
     getState: () => ({ ...state }),
+    useCustom: () => shouldUseCustomSettings(),
     setTab: (slug) => {
       openModal(slug || "general");
     },
@@ -6101,6 +7386,11 @@ export function mountSettingsModal(rootEl, opts = {}) {
       if (typeof window !== "undefined" && onUsageUpdated) {
         window.removeEventListener("csg:usage-updated", onUsageUpdated);
       }
+      if (typeof window !== "undefined") {
+        window.removeEventListener("resize", onResize);
+      }
+      destroyFirejailPanel();
+      destroyVoicePanel();
       if (typeof window !== "undefined" && window.__csgSettingsCtrl === api) {
         window.__csgSettingsCtrl = null;
       }

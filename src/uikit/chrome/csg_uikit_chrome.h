@@ -12,7 +12,7 @@ extern "C" {
 #endif
 
 /*
- * Static-const C11 descriptor for the Antigravity Workbench Window Chrome,
+ * Static-const C11 descriptor for the Darkmatter Workbench Window Chrome,
  * Traffic Lights / Custom Frameless Controls, Zoom Controller, Window Bounds,
  * and Multi-Monitor Bridge.
  *
@@ -45,6 +45,29 @@ extern "C" {
 
 /* Hub zoom step matching parity/reverse/asar/dist/hubZoom.js */
 #define CSG_HUB_ZOOM_STEP              0.5f
+
+/* Registered numeric surface ID in src/web/csg_uikit.h (CSG_SURF_ID_CHROME = 27) */
+#define CSG_CHROME_SUGGESTED_SURFACE_ID 27u
+
+/* Window control glyph kinds matching chrome_controller.js WINDOW_CONTROL_GLYPHS */
+enum {
+	CSG_CHROME_GLYPH_MINIMIZE = 0,
+	CSG_CHROME_GLYPH_MAXIMIZE = 1,
+	CSG_CHROME_GLYPH_RESTORE  = 2,
+	CSG_CHROME_GLYPH_CLOSE    = 3
+};
+
+/* Chrome platform modes matching web/ui/chrome/index.html data-chrome-platform */
+enum {
+	CSG_CHROME_PLATFORM_LINUX   = 0,
+	CSG_CHROME_PLATFORM_WINDOWS = 1,
+	CSG_CHROME_PLATFORM_MACOS   = 2
+};
+
+/* Independent zoom bounds matching chrome_controller.js (25%..500%) */
+#define CSG_CHROME_ZOOM_PCT_MIN        25
+#define CSG_CHROME_ZOOM_PCT_MAX        500
+#define CSG_CHROME_ZOOM_PCT_DEFAULT    100
 
 /* Node IDs (700..773) forming a 1:1 tree with web/ui/chrome/index.html */
 enum {
@@ -159,6 +182,13 @@ enum {
 	CSG_CHROME_EV_MM_REBALANCE          = 1716,
 	CSG_CHROME_EV_SSH_SWITCH_LOCAL      = 1717,
 	CSG_CHROME_EV_PWA_INSTALL           = 1718,
+	CSG_CHROME_EV_MEDIA_ZOOM_IN         = 1719,
+	CSG_CHROME_EV_MEDIA_ZOOM_OUT        = 1720,
+	CSG_CHROME_EV_MEDIA_ZOOM_RESET      = 1721,
+	CSG_CHROME_EV_MODAL_ZOOM_IN         = 1722,
+	CSG_CHROME_EV_MODAL_ZOOM_OUT        = 1723,
+	CSG_CHROME_EV_MODAL_ZOOM_RESET      = 1724,
+	CSG_CHROME_EV_TOOLBAR_ZOOM_CHANGE   = 1725,
 	CSG_CHROME_EV_TOGGLE_SIDEBAR        = 1008,
 	CSG_CHROME_EV_OPEN_SEARCH           = 1009,
 	CSG_CHROME_EV_TOGGLE_AUX_PANEL      = 1010,
@@ -209,10 +239,47 @@ typedef struct csg_mm_rebalance_result {
 	uint16_t secondary_count;
 } csg_mm_rebalance_result_t;
 
+typedef struct csg_chrome_ui_state {
+	bool     is_maximized;
+	bool     is_minimized;
+	bool     is_closed;
+	bool     devtools_open;
+	bool     sidebar_collapsed;
+	bool     aux_open;
+	bool     app_menu_open;
+	bool     zoom_submenu_open;
+	bool     more_menu_open;
+	bool     ctx_menu_open;
+	bool     ctx_submenu_open;
+	bool     mm_enabled;
+	uint8_t  platform;
+	float    zoom_level;
+	int16_t  media_viewport_pct;
+	int16_t  media_modal_pct;
+	int16_t  toolbar_zoom_pct;
+	uint32_t relaunch_count;
+	uint32_t resnap_count;
+	uint32_t rebalance_count;
+} csg_chrome_ui_state_t;
+
 const csg_uikit_surface_t      *csg_uikit_chrome_surface(void);
 const csg_uikit_node_t         *csg_uikit_chrome_find_node(uint16_t id);
 const char                     *csg_uikit_chrome_find_token(const char *css_var);
 const csg_chrome_ipc_channel_t *csg_uikit_chrome_ipc_table(size_t *out_count);
+
+/* Pure zero-alloc WASM binary VDOM patch emitter and UI state reducers */
+const char *csg_chrome_control_glyph_svg(uint8_t glyph_kind);
+void        csg_chrome_state_init(csg_chrome_ui_state_t *st);
+int32_t     csg_chrome_clamp_zoom_pct(int32_t pct);
+bool        csg_chrome_state_apply_event(
+	csg_chrome_ui_state_t *st,
+	uint16_t event_id,
+	int32_t value);
+uint32_t    csg_uikit_chrome_emit_patch(uint8_t *out_buf, uint32_t out_cap);
+uint32_t    csg_uikit_chrome_emit_state_patch(
+	const csg_chrome_ui_state_t *st,
+	uint8_t *out_buf,
+	uint32_t out_cap);
 
 /* Pure zero-alloc window bounds, zoom, and multi-monitor helpers */
 csg_window_state_t csg_window_state_resolve(

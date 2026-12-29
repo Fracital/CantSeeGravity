@@ -35,6 +35,18 @@ extern "C" {
 #define CSG_MODELPOP_MAX_DETECTED      CSG_IMPORT_MAX_MODELS
 #define CSG_MODELPOP_ICON_BOX_PX       14.0f
 #define CSG_MODELPOP_ICON_GAP_PX       6.0f
+#define CSG_MODELPOP_EFFORT_GAP_PX     4.0f
+#define CSG_MODELPOP_HOVER_OPEN_MS     75u
+#define CSG_MODELPOP_HOVER_CLOSE_MS    180u
+#define CSG_MODELPOP_PUTER_MODEL_COUNT 5u
+
+/* Sampled Gemini brand gradient stops (never muddy 4-color rainbow) */
+#define CSG_MODELPOP_GEMINI_STOP_1     "#b668a4"
+#define CSG_MODELPOP_GEMINI_STOP_2     "#994b75"
+#define CSG_MODELPOP_GEMINI_STOP_3     "#caaa6f"
+#define CSG_MODELPOP_GEMINI_STOP_4     "#4cbd9f"
+#define CSG_MODELPOP_GEMINI_STOP_5     "#3990f9"
+#define CSG_MODELPOP_GEMINI_STOP_6     "#3884f4"
 
 /* Event mask bits aligned with (1u << csg_dom_event_type_t) in csg_vdom.h */
 #define CSG_MODELPOP_EV_CLICK   ((uint8_t)(1u << CSG_EV_CLICK))   /* 0x02 */
@@ -65,6 +77,7 @@ typedef enum csg_model_family_id {
 	CSG_FAMILY_QWEN,        /* custom API family */
 	CSG_FAMILY_MISTRAL,     /* custom API family */
 	CSG_FAMILY_LLAMA,       /* custom API family */
+	CSG_FAMILY_PUTER,       /* Puter free-in-browser provider */
 	CSG_FAMILY_COUNT
 } csg_model_family_id_t;
 
@@ -198,6 +211,20 @@ typedef struct csg_modelpop_state {
 
 /* Shared VDOM surface descriptor consumed directly by csg_vdom_mount_surface() */
 const csg_uikit_surface_t *csg_uikit_modelpop_surface(void);
+
+/* Static const default free-in-browser Puter model entry. */
+typedef struct csg_modelpop_puter_model {
+	const char           *id;
+	const char           *model_name;
+	const char           *display_name;
+	const char           *provider_badge;
+	const char           *tier_badge;
+	csg_model_family_id_t family_id;
+	bool                  is_free;
+} csg_modelpop_puter_model_t;
+
+/* Default free-in-browser Puter model table (zero heap allocation). */
+const csg_modelpop_puter_model_t *csg_modelpop_puter_defaults(size_t *out_count);
 
 /* Full static const modelpop descriptor */
 const csg_uikit_modelpop_desc_t *csg_uikit_modelpop_descriptor(void);

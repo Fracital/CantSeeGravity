@@ -25,8 +25,11 @@ static csg_socket_t     g_sock;
 static csg_transport_t  g_transport;
 static csg_web_app_t    g_app;
 static uint8_t          g_scratch[4096u];
+static uint8_t          g_slot_patch_buf[CSG_VDOM_PATCH_CAP];
+static uint32_t         g_slot_patch_len = 0u;
 static csg_qr_matrix_t  g_qr_matrix;
 static bool             g_initialized = false;
+static bool             g_ports_registered = false;
 
 CSG_EXPORT uint32_t csg_wasm_init(float viewport_w, float viewport_h) {
 	csg_set_mock_clock_ms(1u);
@@ -130,6 +133,31 @@ CSG_EXPORT uint32_t csg_wasm_mount_port(uint16_t surface_id) {
 	csg_vdom_begin_frame(&g_app.vdom);
 	if (!csg_vdom_mount_registered(&g_app.vdom, (csg_uikit_surface_id_t)surface_id)) return 0;
 	return csg_vdom_commit(&g_app.vdom);
+}
+
+/* Isolated slot mount: emits a standalone CLEAR_ROOT + full surface stream
+ * into g_slot_patch_buf without mutating the global g_app.vdom trees. */
+CSG_EXPORT uint32_t csg_wasm_mount_surface_slot(uint16_t surface_id) {
+	if (!g_initialized && !g_ports_registered) {
+		(void)csg_web_register_all_ports();
+		g_ports_registered = true;
+	}
+	const csg_uikit_surface_t *surf = csg_vdom_get_surface((csg_uikit_surface_id_t)surface_id);
+	if (!surf) {
+		g_slot_patch_len = 0u;
+		return 0u;
+	}
+	g_slot_patch_len = csg_vdom_emit_surface_isolated(
+	    surf, g_slot_patch_buf, (uint32_t)sizeof(g_slot_patch_buf));
+	return g_slot_patch_len;
+}
+
+CSG_EXPORT const uint8_t *csg_wasm_slot_patch_ptr(void) {
+	return g_slot_patch_buf;
+}
+
+CSG_EXPORT uint32_t csg_wasm_slot_patch_len(void) {
+	return g_slot_patch_len;
 }
 
 CSG_EXPORT uint32_t csg_wasm_qr_encode(uint32_t payload_len, uint8_t ecc, uint8_t center_brand_hole) {

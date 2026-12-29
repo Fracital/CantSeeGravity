@@ -382,11 +382,11 @@ static const csg_uikit_node_t k_dialog_nodes[] = {
 	  17.0f, 426.84f, 478.0f, 21.0f, CSG_DIALOGS_EV_SSH_HOST_ACTION, CSG_DIALOGS_EVMASK_CLICK },
 	{ CSG_DIALOGS_NODE_SSH_HIDDEN_TOGGLE, CSG_DIALOGS_NODE_SSH_DIALOG, "button", "ssh-connect-hidden-hosts-toggle", "agy-btn agy-btn--secondary agy-btn--xs", "Show hidden hosts",
 	  17.0f, 447.84f, 478.0f, 21.0f, CSG_DIALOGS_EV_SSH_HIDDEN_TOGGLE, CSG_DIALOGS_EVMASK_CLICK },
-	{ CSG_DIALOGS_NODE_SSH_HOST_LABEL, CSG_DIALOGS_NODE_SSH_DIALOG, "span", "ssh-host-label", "agy-ssh-host-label", "SSH: devbox",
+	{ CSG_DIALOGS_NODE_SSH_HOST_LABEL, CSG_DIALOGS_NODE_SSH_DIALOG, "span", "ssh-host-label", "agy-ssh-host-label", "This Computer",
 	  17.0f, 468.84f, 478.0f, 20.0f, 0, 0 },
-	{ CSG_DIALOGS_NODE_SSH_SIGNIN_SUB, CSG_DIALOGS_NODE_SSH_DIALOG, "span", "ssh-sign-in-subtitle", "agy-ssh-signin-sub", "Sign in on devbox",
+	{ CSG_DIALOGS_NODE_SSH_SIGNIN_SUB, CSG_DIALOGS_NODE_SSH_DIALOG, "span", "ssh-sign-in-subtitle", "agy-ssh-signin-sub", "Sign in on remote host",
 	  17.0f, 488.84f, 478.0f, 20.0f, 0, 0 },
-	{ CSG_DIALOGS_NODE_SSH_PROJECT_ITEM, CSG_DIALOGS_NODE_SSH_DIALOG, "button", "ssh-host-project-item", "agy-popover-item", "devbox (~/src/cantseegravity)",
+	{ CSG_DIALOGS_NODE_SSH_PROJECT_ITEM, CSG_DIALOGS_NODE_SSH_DIALOG, "button", "ssh-host-project-item", "agy-popover-item", "Remote host",
 	  17.0f, 508.84f, 478.0f, 21.0f, CSG_DIALOGS_EV_SSH_PROJECT_SELECT, CSG_DIALOGS_EVMASK_CLICK },
 
 	/* 11. QR Sync Enrollment & Scanner Modal (docs/sync/qr-enrollment-spec.md, 560x660 dead-center @ 1829x983) */
@@ -420,7 +420,7 @@ static const csg_uikit_node_t k_dialog_nodes[] = {
 	  17.0f, 752.69f, 478.0f, 21.0f, CSG_DIALOGS_EV_QR_REGENERATE, CSG_DIALOGS_EVMASK_CLICK },
 	{ CSG_DIALOGS_NODE_QR_SCAN_VIDEO, CSG_DIALOGS_NODE_QR_FRAME, "video", "qr-scan-video", "agy-qr-scan-video", NULL,
 	  17.0f, 773.69f, 478.0f, 150.0f, 0, 0 },
-	{ CSG_DIALOGS_NODE_QR_SCAN_STATUS, CSG_DIALOGS_NODE_QR_FRAME, "div", "qr-scan-camera-status", "agy-qr-scan-status", "Point camera at the Antigravity enrollment QR code",
+	{ CSG_DIALOGS_NODE_QR_SCAN_STATUS, CSG_DIALOGS_NODE_QR_FRAME, "div", "qr-scan-camera-status", "agy-qr-scan-status", "Point camera at the Darkmatter enrollment QR code",
 	  17.0f, 923.69f, 478.0f, 20.0f, 0, 0 },
 	{ CSG_DIALOGS_NODE_QR_MANUAL_INPUT, CSG_DIALOGS_NODE_QR_FRAME, "textarea", "qr-scan-manual-input", "agy-qr-manual-input", NULL,
 	  17.0f, 943.69f, 478.0f, 36.0f, 0, 0 },
@@ -502,6 +502,90 @@ static const csg_uikit_surface_t k_dialogs_surface = {
 	.event_count = sizeof(k_dialog_events) / sizeof(k_dialog_events[0])
 };
 
+/* Additional overlay surfaces from OVERLAY_INVENTORY.md and 17_hotbox.{json,png}.
+ * Kept separate from k_overlay_registry so existing callers/tests expecting 18
+ * primary entries stay stable. */
+static const csg_overlay_def_t k_extended_overlay_registry[] = {
+	{
+		.id              = "sidecar-logs-dialog",
+		.kind            = CSG_OVERLAY_DIALOG,
+		.trigger_id      = "trigger-sidecar-logs",
+		.z_index         = CSG_OVERLAY_Z_MODAL,
+		.backdrop_z      = CSG_OVERLAY_Z_MODAL,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 626.0f, .y = 231.0f, .w = 576.0f, .h = 520.0f,
+		.route_or_action = "dialog:sidecar:logs",
+		.source_artifact = "parity/reverse/bundles/main.js@9287715, @9293494"
+	},
+	{
+		.id              = "markdown-table-modal",
+		.kind            = CSG_OVERLAY_DIALOG,
+		.trigger_id      = "trigger-markdown-table",
+		.z_index         = CSG_OVERLAY_Z_MODAL,
+		.backdrop_z      = CSG_OVERLAY_Z_MODAL,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 214.0f, .y = 140.0f, .w = 1400.0f, .h = 700.0f,
+		.route_or_action = "dialog:markdown:table",
+		.source_artifact = "parity/reverse/bundles/main.js@5534693"
+	},
+	{
+		.id              = "raw-text-lightbox-modal",
+		.kind            = CSG_OVERLAY_DIALOG,
+		.trigger_id      = "trigger-raw-text-lightbox",
+		.z_index         = CSG_OVERLAY_Z_MODAL,
+		.backdrop_z      = CSG_OVERLAY_Z_MODAL,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 183.0f, .y = 147.0f, .w = 1463.0f, .h = 688.0f,
+		.route_or_action = "dialog:raw_text:lightbox",
+		.source_artifact = "parity/reverse/bundles/main.js@9707879"
+	},
+	{
+		.id              = "webview-device-chooser",
+		.kind            = CSG_OVERLAY_DIALOG,
+		.trigger_id      = "trigger-webview-device-chooser",
+		.z_index         = CSG_OVERLAY_Z_DEVICE_CHOOSER,
+		.backdrop_z      = 0,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = false,
+		.focus_trap      = false,
+		.x               = 704.0f, .y = 72.0f, .w = 360.0f, .h = 260.0f,
+		.route_or_action = "browser:device_chooser",
+		.source_artifact = "parity/reverse/bundles/main.js@6873549 (webview-device-chooser-bubble)"
+	},
+	{
+		.id              = "nux-toast",
+		.kind            = CSG_OVERLAY_TOAST,
+		.trigger_id      = "trigger-nux-toast",
+		.z_index         = CSG_OVERLAY_Z_NUX_TOAST,
+		.backdrop_z      = 0,
+		.dismiss_flags   = CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = false,
+		.focus_trap      = false,
+		.x               = 1433.0f, .y = 820.0f, .w = 384.0f, .h = 96.0f,
+		.route_or_action = "nux:toast:show",
+		.source_artifact = "parity/reverse/bundles/main.js@10096300 (B1d)"
+	},
+	{
+		.id              = "hotbox-popup",
+		.kind            = CSG_OVERLAY_POPOVER,
+		.trigger_id      = "titlebar-extension-shortcut",
+		.z_index         = CSG_OVERLAY_Z_HOTBOX,
+		.backdrop_z      = 0,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = false,
+		.focus_trap      = false,
+		.x               = 1041.0f, .y = 40.0f, .w = 788.0f, .h = 943.0f,
+		.route_or_action = "grid_a.open_hotbox",
+		.source_artifact = "web/ui/menus/captures/17_hotbox.json, 17_hotbox.png"
+	}
+};
+
 const csg_uikit_surface_t *csg_uikit_dialogs_surface(void) {
 	return &k_dialogs_surface;
 }
@@ -513,6 +597,13 @@ const csg_overlay_def_t *csg_uikit_dialogs_registry(size_t *out_count) {
 	return k_overlay_registry;
 }
 
+const csg_overlay_def_t *csg_uikit_dialogs_extended_registry(size_t *out_count) {
+	if (out_count) {
+		*out_count = sizeof(k_extended_overlay_registry) / sizeof(k_extended_overlay_registry[0]);
+	}
+	return k_extended_overlay_registry;
+}
+
 const csg_overlay_def_t *csg_uikit_dialogs_find_overlay(const char *id) {
 	if (!id) return NULL;
 	size_t count = sizeof(k_overlay_registry) / sizeof(k_overlay_registry[0]);
@@ -522,6 +613,33 @@ const csg_overlay_def_t *csg_uikit_dialogs_find_overlay(const char *id) {
 		}
 	}
 	return NULL;
+}
+
+const csg_overlay_def_t *csg_uikit_dialogs_find_any_overlay(const char *id) {
+	const csg_overlay_def_t *found = csg_uikit_dialogs_find_overlay(id);
+	if (found) return found;
+	if (!id) return NULL;
+	size_t count = sizeof(k_extended_overlay_registry) / sizeof(k_extended_overlay_registry[0]);
+	for (size_t i = 0; i < count; i++) {
+		if (strcmp(k_extended_overlay_registry[i].id, id) == 0) {
+			return &k_extended_overlay_registry[i];
+		}
+	}
+	return NULL;
+}
+
+const char *csg_overlay_kind_name(csg_overlay_kind_t kind) {
+	switch (kind) {
+		case CSG_OVERLAY_DIALOG:      return "dialog";
+		case CSG_OVERLAY_ALERTDIALOG: return "alertdialog";
+		case CSG_OVERLAY_POPOVER:     return "popover";
+		case CSG_OVERLAY_SHEET:       return "sheet";
+		case CSG_OVERLAY_DRAWER:      return "drawer";
+		case CSG_OVERLAY_TOAST:       return "toast";
+		case CSG_OVERLAY_BANNER:      return "banner";
+		case CSG_OVERLAY_TOOLTIP:     return "tooltip";
+		default:                      return "unknown";
+	}
 }
 
 const csg_uikit_node_t *csg_uikit_dialogs_find_node(uint16_t id) {
@@ -545,4 +663,127 @@ const char *csg_uikit_dialogs_find_token(const char *css_var) {
 
 const csg_settings_modal_ref_t *csg_uikit_dialogs_settings_ref(void) {
 	return &k_settings_ref;
+}
+
+void csg_overlay_stack_init(csg_overlay_stack_t *st) {
+	if (!st) return;
+	memset(st, 0, sizeof(*st));
+}
+
+bool csg_overlay_stack_push(csg_overlay_stack_t *st,
+                            const char *id,
+                            uint16_t z_index,
+                            uint8_t dismiss_flags,
+                            uint8_t state_flags,
+                            uint16_t opener_node_id) {
+	if (!st || !id) return false;
+
+	for (size_t i = 0; i < st->count; i++) {
+		if (st->items[i].id && strcmp(st->items[i].id, id) == 0) {
+			csg_overlay_stack_entry_t existing = st->items[i];
+			for (size_t j = i + 1; j < st->count; j++) {
+				st->items[j - 1] = st->items[j];
+			}
+			existing.z_index       = z_index;
+			existing.dismiss_flags = dismiss_flags;
+			existing.state_flags   = state_flags;
+			st->items[st->count - 1] = existing;
+			return true;
+		}
+	}
+
+	if (st->count >= CSG_OVERLAY_STACK_CAP) return false;
+
+	csg_overlay_stack_entry_t *slot = &st->items[st->count++];
+	slot->id             = id;
+	slot->z_index        = z_index;
+	slot->opener_node_id = opener_node_id;
+	slot->dismiss_flags  = dismiss_flags;
+	slot->state_flags    = state_flags;
+	return true;
+}
+
+bool csg_overlay_stack_pop(csg_overlay_stack_t *st,
+                           csg_overlay_stack_entry_t *out_entry) {
+	if (!st || st->count == 0) return false;
+	st->count--;
+	if (out_entry) *out_entry = st->items[st->count];
+	memset(&st->items[st->count], 0, sizeof(st->items[st->count]));
+	return true;
+}
+
+bool csg_overlay_stack_remove(csg_overlay_stack_t *st,
+                              const char *id,
+                              csg_overlay_stack_entry_t *out_entry) {
+	if (!st || !id || st->count == 0) return false;
+	for (size_t i = st->count; i > 0; i--) {
+		size_t idx = i - 1;
+		if (st->items[idx].id && strcmp(st->items[idx].id, id) == 0) {
+			if (out_entry) *out_entry = st->items[idx];
+			for (size_t j = idx + 1; j < st->count; j++) {
+				st->items[j - 1] = st->items[j];
+			}
+			st->count--;
+			memset(&st->items[st->count], 0, sizeof(st->items[st->count]));
+			return true;
+		}
+	}
+	return false;
+}
+
+const csg_overlay_stack_entry_t *csg_overlay_stack_top(const csg_overlay_stack_t *st) {
+	if (!st || st->count == 0) return NULL;
+	return &st->items[st->count - 1];
+}
+
+bool csg_overlay_stack_contains(const csg_overlay_stack_t *st, const char *id) {
+	if (!st || !id) return false;
+	for (size_t i = 0; i < st->count; i++) {
+		if (st->items[i].id && strcmp(st->items[i].id, id) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+size_t csg_overlay_stack_depth(const csg_overlay_stack_t *st) {
+	return st ? st->count : 0;
+}
+
+bool csg_overlay_stack_set_pending(csg_overlay_stack_t *st,
+                                   const char *id,
+                                   bool pending) {
+	if (!st || !id) return false;
+	for (size_t i = 0; i < st->count; i++) {
+		if (st->items[i].id && strcmp(st->items[i].id, id) == 0) {
+			if (pending) st->items[i].state_flags |= CSG_OVERLAY_FLAG_PENDING_LOCK;
+			else st->items[i].state_flags &= (uint8_t)~CSG_OVERLAY_FLAG_PENDING_LOCK;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool csg_overlay_stack_dismiss_top(csg_overlay_stack_t *st,
+                                   uint8_t trigger_flag,
+                                   csg_overlay_stack_entry_t *out_closed) {
+	if (!st || st->count == 0 || trigger_flag == 0) return false;
+
+	const csg_overlay_stack_entry_t *top = &st->items[st->count - 1];
+	/* Respect pending/destructive locks strictly on the topmost overlay. */
+	if ((top->state_flags & CSG_OVERLAY_FLAG_PENDING_LOCK) != 0) {
+		if (trigger_flag == CSG_DISMISS_OUTSIDE_PRESS ||
+		    trigger_flag == CSG_DISMISS_ESCAPE) {
+			return false;
+		}
+	}
+	if ((top->state_flags & CSG_OVERLAY_FLAG_DESTRUCTIVE) != 0 &&
+	    trigger_flag == CSG_DISMISS_OUTSIDE_PRESS) {
+		return false;
+	}
+	if ((top->dismiss_flags & trigger_flag) == 0) {
+		return false;
+	}
+
+	return csg_overlay_stack_pop(st, out_closed);
 }

@@ -1,9 +1,17 @@
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "firejail/csg_firejail.h"
 
 #include <ctype.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #define CSG_FJ_JSON_MAX_BYTES (256u * 1024u)
 #define CSG_FJ_JSON_MAX_DEPTH 16u
@@ -105,6 +113,9 @@ bool csg_firejail_validate_name(const char *name) {
     if (!name || name[0] == '\0' || name[0] == '-') {
         return false;
     }
+    if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0) {
+        return false;
+    }
     for (i = 0u; name[i] != '\0'; i++) {
         unsigned char c = (unsigned char)name[i];
         if (i >= CSG_FJ_NAME_MAX - 1u) {
@@ -145,7 +156,7 @@ bool csg_firejail_validate_ssh_host(const char *host) {
     bool has_alnum = false;
     size_t i = 0u;
 
-    if (!host || host[0] == '\0' || host[0] == '-') {
+    if (!host || host[0] == '\0' || host[0] == '-' || host[0] == '.') {
         return false;
     }
     len = strlen(host);
@@ -160,20 +171,30 @@ bool csg_firejail_validate_ssh_host(const char *host) {
         start = 1u;
         end = len - 1u;
     } else {
+        if (host[len - 1u] == '.') {
+            return false;
+        }
         end = len;
     }
     for (i = start; i < end; i++) {
         unsigned char c = (unsigned char)host[i];
-        if (isalnum(c)) {
-            has_alnum = true;
-            continue;
-        }
         if (bracketed) {
+            if (isxdigit(c)) {
+                has_alnum = true;
+                continue;
+            }
             if (c != ':' && c != '.') {
                 return false;
             }
         } else {
-            if (c != '.' && c != '_' && c != '-' && c != ':') {
+            if (isalnum(c)) {
+                has_alnum = true;
+                continue;
+            }
+            if (c != '.' && c != '_' && c != '-') {
+                return false;
+            }
+            if (c == '.' && i > start && host[i - 1u] == '.') {
                 return false;
             }
         }
@@ -305,8 +326,59 @@ bool csg_firejail_validate_proxy_line(const char *line) {
     return true;
 }
 
-bool csg_firejail_validate_extra_flag(const char *flag) {
+static bool flag_in_list(const char *flag, const char *const *list, size_t n) {
     size_t i = 0u;
+    for (i = 0u; i < n; i++) {
+        if (strcmp(flag, list[i]) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool flag_has_allowed_prefix(const char *flag, const char *const *prefixes, size_t n, size_t *out_val_off) {
+    size_t i = 0u;
+    for (i = 0u; i < n; i++) {
+        size_t plen = strlen(prefixes[i]);
+        if (strncmp(flag, prefixes[i], plen) == 0 && flag[plen] != '\0') {
+            if (out_val_off) {
+                *out_val_off = plen;
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+bool csg_firejail_validate_extra_flag(const char *flag) {
+    static const char *const exact_allowed[] = {
+        "--nodbus", "--no3d", "--nosound", "--novideo", "--nodvd", "--notv",
+        "--nou2f", "--noinput", "--noprinters", "--nogroups", "--nonewprivs",
+        "--noroot", "--nouser", "--private-dev", "--private-tmp",
+        "--private-cache", "--private-etc", "--private-opt", "--private-srv",
+        "--private-cwd", "--seccomp", "--apparmor", "--disable-mnt",
+        "--caps.drop=all", "--ipc-namespace", "--net=none", "--netfilter",
+        "--machine-id", "--x11=none", "--x11=xorg", "--x11=xephyr",
+        "--memory-deny-write-execute", "--restrict-namespaces",
+        "--deterministic-exit-code", "--quiet", "--tab", "--keep-dev-shm",
+    };
+    static const char *const prefix_allowed[] = {
+        "--read-only=", "--whitelist=", "--blacklist=", "--protocol=",
+        "--seccomp.drop=", "--caps.drop=", "--rlimit-as=", "--rlimit-cpu=",
+        "--rlimit-fsize=", "--rlimit-nofile=", "--rlimit-nproc=",
+        "--timeout=", "--nice=", "--hostname=", "--dns=", "--ip=",
+        "--netns=", "--net=", "--cpu=", "--cgroups=",
+    };
+    static const char *const denied_prefixes[] = {
+        "--output", "--profile", "--private=", "--bind", "--env",
+        "--caps.keep", "--noprofile", "--nosandbox", "--ignore",
+        "--include", "--chroot", "--shell", "--overlay", "--writable-etc",
+        "--writable-var", "--join", "--shutdown", "--allow-debuggers",
+        "--allusers", "--trace", "--tracelog", "--private-home",
+    };
+    size_t i = 0u;
+    size_t val_off = 0u;
+
     if (!flag || flag[0] == '\0') {
         return false;
     }
@@ -319,7 +391,29 @@ bool csg_firejail_validate_extra_flag(const char *flag) {
             return false;
         }
     }
-    return true;
+    for (i = 0u; i < sizeof(denied_prefixes) / sizeof(denied_prefixes[0]); i++) {
+        size_t dlen = strlen(denied_prefixes[i]);
+        if (strncmp(flag, denied_prefixes[i], dlen) == 0) {
+            return false;
+        }
+    }
+    if (flag_in_list(flag, exact_allowed, sizeof(exact_allowed) / sizeof(exact_allowed[0]))) {
+        return true;
+    }
+    if (flag_has_allowed_prefix(flag, prefix_allowed, sizeof(prefix_allowed) / sizeof(prefix_allowed[0]), &val_off)) {
+        const char *val = flag + val_off;
+        if (has_parent_traversal(val) || val[0] == '\0') {
+            return false;
+        }
+        for (i = 0u; val[i] != '\0'; i++) {
+            unsigned char c = (unsigned char)val[i];
+            if (isspace(c) || c == '*' || c == '?' || c == '[' || c == ']') {
+                return false;
+            }
+        }
+        return true;
+    }
+    return false;
 }
 
 csg_fj_err_t csg_firejail_validate_config(const csg_firejail_config_t *cfg) {
@@ -1373,49 +1467,122 @@ csg_fj_err_t csg_firejail_serialize_jails_json(const csg_firejail_config_t *conf
     return err;
 }
 
+static bool fj_read_urandom_hex(char *out, size_t nbytes) {
+    static const char hex[] = "0123456789abcdef";
+    unsigned char raw[16];
+    size_t got = 0u;
+    int fd = -1;
+    size_t i = 0u;
+
+    if (!out || nbytes == 0u || nbytes > sizeof(raw)) {
+        return false;
+    }
+    fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        return false;
+    }
+    while (got < nbytes) {
+        ssize_t r = read(fd, raw + got, nbytes - got);
+        if (r < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            close(fd);
+            return false;
+        }
+        if (r == 0) {
+            close(fd);
+            return false;
+        }
+        got += (size_t)r;
+    }
+    close(fd);
+    for (i = 0u; i < nbytes; i++) {
+        out[i * 2u] = hex[(raw[i] >> 4) & 0x0fu];
+        out[i * 2u + 1u] = hex[raw[i] & 0x0fu];
+    }
+    out[nbytes * 2u] = '\0';
+    return true;
+}
+
+static bool fj_write_all_fd(int fd, const char *buf, size_t len) {
+    size_t off = 0u;
+    while (off < len) {
+        ssize_t w = write(fd, buf + off, len - off);
+        if (w < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            return false;
+        }
+        off += (size_t)w;
+    }
+    return true;
+}
+
 csg_fj_err_t csg_firejail_load_file(const char *path,
                                     csg_firejail_config_t *out,
                                     size_t max_out,
                                     size_t *out_count) {
     char *buf = NULL;
-    FILE *fp = NULL;
-    long sz = 0l;
-    size_t nread = 0u;
+    int fd = -1;
+    struct stat st;
+    size_t total = 0u;
     csg_fj_err_t err = CSG_FJ_OK;
 
     if (!path || !out || !out_count || !csg_firejail_validate_path(path)) {
         return CSG_FJ_ERR_INVALID_ARG;
     }
     *out_count = 0u;
-    fp = fopen(path, "rb");
-    if (!fp) {
+    fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) {
         return CSG_FJ_ERR_IO;
     }
-    if (fseek(fp, 0l, SEEK_END) != 0) {
-        fclose(fp);
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+        close(fd);
         return CSG_FJ_ERR_IO;
     }
-    sz = ftell(fp);
-    if (sz < 0l || (size_t)sz > CSG_FJ_JSON_MAX_BYTES) {
-        fclose(fp);
+    if (st.st_size < 0 || (size_t)st.st_size > CSG_FJ_JSON_MAX_BYTES) {
+        close(fd);
         return CSG_FJ_ERR_OVERFLOW;
     }
-    if (fseek(fp, 0l, SEEK_SET) != 0) {
-        fclose(fp);
-        return CSG_FJ_ERR_IO;
-    }
-    buf = (char *)malloc((size_t)sz + 1u);
+    buf = (char *)malloc((size_t)CSG_FJ_JSON_MAX_BYTES + 1u);
     if (!buf) {
-        fclose(fp);
+        close(fd);
         return CSG_FJ_ERR_OVERFLOW;
     }
-    nread = fread(buf, 1u, (size_t)sz, fp);
-    fclose(fp);
-    if (nread != (size_t)sz) {
-        free(buf);
-        return CSG_FJ_ERR_IO;
+    for (;;) {
+        size_t avail = CSG_FJ_JSON_MAX_BYTES - total;
+        ssize_t r = 0;
+        if (avail == 0u) {
+            char probe;
+            ssize_t pr = read(fd, &probe, 1u);
+            if (pr > 0) {
+                close(fd);
+                free(buf);
+                return CSG_FJ_ERR_OVERFLOW;
+            }
+            if (pr < 0 && errno == EINTR) {
+                continue;
+            }
+            break;
+        }
+        r = read(fd, buf + total, avail);
+        if (r < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            close(fd);
+            free(buf);
+            return CSG_FJ_ERR_IO;
+        }
+        if (r == 0) {
+            break;
+        }
+        total += (size_t)r;
     }
-    buf[nread] = '\0';
+    close(fd);
+    buf[total] = '\0';
     err = csg_firejail_parse_jails_json(buf, out, max_out, out_count);
     free(buf);
     return err;
@@ -1426,8 +1593,9 @@ csg_fj_err_t csg_firejail_save_file(const char *path,
                                     size_t count) {
     char *buf = NULL;
     size_t len = 0u;
-    FILE *fp = NULL;
-    size_t written = 0u;
+    char tmp_path[CSG_FJ_PATH_MAX + 48u];
+    int fd = -1;
+    int attempt = 0;
     csg_fj_err_t err = CSG_FJ_OK;
 
     if (!path || !csg_firejail_validate_path(path) || (!configs && count > 0u)) {
@@ -1442,16 +1610,47 @@ csg_fj_err_t csg_firejail_save_file(const char *path,
         free(buf);
         return err;
     }
-    fp = fopen(path, "wb");
-    if (!fp) {
+    for (attempt = 0; attempt < 8; attempt++) {
+        char rnd[25];
+        int n = 0;
+        if (!fj_read_urandom_hex(rnd, 12u)) {
+            free(buf);
+            return CSG_FJ_ERR_IO;
+        }
+        n = snprintf(tmp_path, sizeof(tmp_path), "%s.tmp.%s", path, rnd);
+        if (n < 0 || (size_t)n >= sizeof(tmp_path)) {
+            free(buf);
+            return CSG_FJ_ERR_OVERFLOW;
+        }
+        fd = open(tmp_path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+        if (fd >= 0) {
+            break;
+        }
+        if (errno != EEXIST) {
+            free(buf);
+            return CSG_FJ_ERR_IO;
+        }
+    }
+    if (fd < 0) {
         free(buf);
         return CSG_FJ_ERR_IO;
     }
-    written = fwrite(buf, 1u, len, fp);
-    if (written == len) {
-        written += fwrite("\n", 1u, 1u, fp);
+    if (fchmod(fd, 0600) != 0 ||
+        !fj_write_all_fd(fd, buf, len) ||
+        !fj_write_all_fd(fd, "\n", 1u) ||
+        fsync(fd) != 0) {
+        close(fd);
+        (void)unlink(tmp_path);
+        free(buf);
+        return CSG_FJ_ERR_IO;
     }
-    if (fclose(fp) != 0 || written != len + 1u) {
+    if (close(fd) != 0) {
+        (void)unlink(tmp_path);
+        free(buf);
+        return CSG_FJ_ERR_IO;
+    }
+    if (rename(tmp_path, path) != 0) {
+        (void)unlink(tmp_path);
         free(buf);
         return CSG_FJ_ERR_IO;
     }
@@ -1737,15 +1936,96 @@ static csg_fj_err_t append_firejail_spec(csg_firejail_argv_t *out,
     return CSG_FJ_OK;
 }
 
+static bool validate_cmd_arg(const char *arg) {
+    size_t i = 0u;
+    if (!arg) {
+        return false;
+    }
+    for (i = 0u; arg[i] != '\0'; i++) {
+        unsigned char c = (unsigned char)arg[i];
+        if (i >= CSG_FJ_ARG_MAX - 1u || c < 0x20u || c == 0x7fu) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool needs_remote_posix_quote(const char *s) {
+    size_t i = 0u;
+    if (!s || s[0] == '\0' || s[0] == '=' || s[0] == '~') {
+        return true;
+    }
+    for (i = 0u; s[i] != '\0'; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (!(isalnum(c) || c == '/' || c == '.' || c == '_' || c == '-' ||
+              c == '=' || c == ':' || c == '@' || c == '+')) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static csg_fj_err_t posix_quote_remote_arg(const char *arg, char *out, size_t out_cap) {
+    str_buf_t sb;
+    size_t i = 0u;
+    csg_fj_err_t err = CSG_FJ_OK;
+
+    if (!arg || !out || out_cap == 0u) {
+        return CSG_FJ_ERR_INVALID_ARG;
+    }
+    sb.buf = out;
+    sb.cap = out_cap;
+    sb.len = 0u;
+    out[0] = '\0';
+
+    if (!needs_remote_posix_quote(arg)) {
+        return sb_puts(&sb, arg);
+    }
+    if ((err = sb_append(&sb, "'", 1u)) != CSG_FJ_OK) {
+        return err;
+    }
+    for (i = 0u; arg[i] != '\0'; i++) {
+        if (arg[i] == '\'') {
+            err = sb_append(&sb, "'\\''", 4u);
+        } else {
+            err = sb_append(&sb, &arg[i], 1u);
+        }
+        if (err != CSG_FJ_OK) {
+            return err;
+        }
+    }
+    return sb_append(&sb, "'", 1u);
+}
+
+static csg_fj_err_t quote_remote_args_after(csg_firejail_argv_t *out, size_t start_idx) {
+    size_t i = 0u;
+    for (i = start_idx; i < out->argc; i++) {
+        char quoted[CSG_FJ_ARG_MAX];
+        csg_fj_err_t err = posix_quote_remote_arg(out->argv[i], quoted, sizeof(quoted));
+        if (err != CSG_FJ_OK) {
+            return err;
+        }
+        if (strcmp(quoted, out->argv[i]) != 0) {
+            err = copy_str_bounded(out->storage[i], CSG_FJ_ARG_MAX, quoted);
+            if (err != CSG_FJ_OK) {
+                return err;
+            }
+            out->argv[i] = out->storage[i];
+        }
+    }
+    return CSG_FJ_OK;
+}
+
 static csg_fj_err_t append_inner_cmd(csg_firejail_argv_t *out,
                                      const csg_firejail_config_t *cfg,
                                      const char *proxychains_conf,
                                      const char *const *cmd_argv,
                                      size_t cmd_argc) {
     size_t i = 0u;
+    bool use_proxy = proxy_active(cfg, proxychains_conf);
     csg_fj_err_t err = CSG_FJ_OK;
 
-    if (proxy_active(cfg, proxychains_conf)) {
+    if (use_proxy) {
         if (!csg_firejail_validate_path(proxychains_conf)) {
             return CSG_FJ_ERR_VALIDATION;
         }
@@ -1756,10 +2036,14 @@ static csg_fj_err_t append_inner_cmd(csg_firejail_argv_t *out,
             (err = argv_push(out, proxychains_conf)) != CSG_FJ_OK) {
             return err;
         }
+    } else if (cmd_argc > 0u && cmd_argv && cmd_argv[0] && strcmp(cmd_argv[0], "--") != 0) {
+        if ((err = argv_push(out, "--")) != CSG_FJ_OK) {
+            return err;
+        }
     }
     for (i = 0u; i < cmd_argc; i++) {
-        if (!cmd_argv || !cmd_argv[i]) {
-            return CSG_FJ_ERR_INVALID_ARG;
+        if (!cmd_argv || !validate_cmd_arg(cmd_argv[i])) {
+            return CSG_FJ_ERR_VALIDATION;
         }
         if ((err = argv_push(out, cmd_argv[i])) != CSG_FJ_OK) {
             return err;
@@ -1796,6 +2080,7 @@ csg_fj_err_t csg_firejail_build_remote_argv(const csg_firejail_config_t *cfg,
                                             size_t cmd_argc,
                                             csg_firejail_argv_t *out) {
     csg_fj_err_t err = CSG_FJ_OK;
+    size_t remote_start = 0u;
     if (!cfg || !out || (cmd_argc > 0u && !cmd_argv)) {
         return CSG_FJ_ERR_INVALID_ARG;
     }
@@ -1807,9 +2092,14 @@ csg_fj_err_t csg_firejail_build_remote_argv(const csg_firejail_config_t *cfg,
         return CSG_FJ_ERR_VALIDATION;
     }
     argv_reset(out);
-    if ((err = append_ssh_prefix(out, cfg)) != CSG_FJ_OK ||
-        (err = append_firejail_spec(out, cfg, proxychains_conf, false)) != CSG_FJ_OK ||
-        (err = append_inner_cmd(out, cfg, proxychains_conf, cmd_argv, cmd_argc)) != CSG_FJ_OK) {
+    if ((err = append_ssh_prefix(out, cfg)) != CSG_FJ_OK) {
+        argv_reset(out);
+        return err;
+    }
+    remote_start = out->argc;
+    if ((err = append_firejail_spec(out, cfg, proxychains_conf, false)) != CSG_FJ_OK ||
+        (err = append_inner_cmd(out, cfg, proxychains_conf, cmd_argv, cmd_argc)) != CSG_FJ_OK ||
+        (err = quote_remote_args_after(out, remote_start)) != CSG_FJ_OK) {
         argv_reset(out);
         return err;
     }
@@ -1836,6 +2126,7 @@ csg_fj_err_t csg_firejail_build_join_argv(const csg_firejail_config_t *cfg,
                                           size_t cmd_argc,
                                           csg_firejail_argv_t *out) {
     csg_fj_err_t err = CSG_FJ_OK;
+    size_t remote_start = 0u;
     if (!cfg || !out || (cmd_argc > 0u && !cmd_argv)) {
         return CSG_FJ_ERR_INVALID_ARG;
     }
@@ -1849,10 +2140,13 @@ csg_fj_err_t csg_firejail_build_join_argv(const csg_firejail_config_t *cfg,
             argv_reset(out);
             return err;
         }
+        remote_start = out->argc;
     }
     if ((err = argv_push(out, "firejail")) != CSG_FJ_OK ||
         (err = argv_push_kv(out, "--join", cfg->name)) != CSG_FJ_OK ||
-        (err = append_inner_cmd(out, cfg, proxychains_conf, cmd_argv, cmd_argc)) != CSG_FJ_OK) {
+        (err = append_inner_cmd(out, cfg, proxychains_conf, cmd_argv, cmd_argc)) != CSG_FJ_OK ||
+        (cfg->target_mode == CSG_FJ_TARGET_REMOTE &&
+         (err = quote_remote_args_after(out, remote_start)) != CSG_FJ_OK)) {
         argv_reset(out);
         return err;
     }

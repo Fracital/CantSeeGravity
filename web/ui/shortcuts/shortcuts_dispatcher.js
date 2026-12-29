@@ -50,6 +50,28 @@
     return typeof global !== "undefined" && Boolean(global.electron || global.electronNative);
   }
 
+  function shouldUseCustomDialogs() {
+    try {
+      return Boolean(
+        typeof window !== "undefined" &&
+          window.CSGVdomApplier &&
+          typeof window.CSGVdomApplier.shouldUseCustom === "function" &&
+          window.CSGVdomApplier.shouldUseCustom("dialogs")
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function isOverlayAbovePalette() {
+    var dlg = typeof global !== "undefined" ? global.csgDialogs : null;
+    if (!dlg || !Array.isArray(dlg.stack) || dlg.stack.length === 0) return false;
+    var topId = dlg.stack[dlg.stack.length - 1];
+    if (!topId || topId === "quick-input-widget" || topId === "search-quick-input-modal") return false;
+    var def = dlg.registry && typeof dlg.registry.get === "function" ? dlg.registry.get(topId) : null;
+    return Boolean(def && def.zIndex >= 5050);
+  }
+
   /* Exact prefix modes from parity/reverse/bundles/main.js (DX @7576931) */
   var FASTPICK_MODES = [
     { id: "Commands",      titleKey: "3294786816985037956", title: i18nMsg("3294786816985037956", "Commands"),      prefixes: ["commands:", ">"], placeholderKey: "7401191091186349127", placeholder: i18nMsg("7401191091186349127", "Search for commands..."),   hasSections: true  },
@@ -1870,6 +1892,7 @@
       }
     }
     if (this.paletteOpen && e.key === "Escape") {
+      if (isOverlayAbovePalette()) return null;
       if (typeof e.preventDefault === "function") e.preventDefault();
       this.closePalette();
       return null;
@@ -2013,13 +2036,21 @@
 
   CsgShortcutsController.prototype.openPalette = function (modeId) {
     if (modeId) this.setMode(modeId);
+    if (typeof document !== "undefined" && document.activeElement && !this.paletteOpen) {
+      this._returnFocusEl = document.activeElement;
+    }
     this.paletteOpen = true;
-    if (this.els.backdrop) this.els.backdrop.hidden = false;
+    if (this.els.backdrop) {
+      this.els.backdrop.hidden = false;
+      if (shouldUseCustomDialogs() && typeof this.els.backdrop.setAttribute === "function") {
+        this.els.backdrop.setAttribute("data-csg-dialogs-mode", "custom");
+      }
+    }
     if (this.els.prefixMenu) this.els.prefixMenu.hidden = true;
     this.renderResults();
-    if (this.els.input) {
+    if (this.els.input && typeof this.els.input.focus === "function") {
       this.els.input.focus();
-      this.els.input.select();
+      if (typeof this.els.input.select === "function") this.els.input.select();
     }
     dispatchShortcutsJs2Wasm(J2W_SHORTCUTS_NODE.paletteOpen, J2W_EV_CLICK, {
       mode: this.mode ? this.mode.id : ""
@@ -2031,6 +2062,10 @@
     this.paletteOpen = false;
     if (this.els.backdrop) this.els.backdrop.hidden = true;
     if (this.els.prefixMenu) this.els.prefixMenu.hidden = true;
+    if (wasOpen && this._returnFocusEl && this._returnFocusEl.isConnected && typeof this._returnFocusEl.focus === "function") {
+      this._returnFocusEl.focus({ preventScroll: true });
+    }
+    this._returnFocusEl = null;
     if (wasOpen) {
       dispatchShortcutsJs2Wasm(J2W_SHORTCUTS_NODE.paletteClose, J2W_EV_CLICK, {
         mode: this.mode ? this.mode.id : ""
@@ -2039,20 +2074,41 @@
   };
 
   CsgShortcutsController.prototype.buildGroups = function () {
-    var q = (this.query || "").trim().toLowerCase();
-    var filterFn = function (text) { return !q || (text || "").toLowerCase().indexOf(q) !== -1; };
+    var q = (this.query || "").trim();
+    var qLower = q.toLowerCase();
+    var filterFn = function (text) { return !qLower || (text || "").toLowerCase().indexOf(qLower) !== -1; };
+    var hot = typeof global !== "undefined" ? global.CSGHot : null;
+    var useHotFuzzy = Boolean(q && hot && typeof hot.fuzzyBatch === "function" && hot.isReady());
+
+    function filterAndRank(items, textFn) {
+      if (!q) return items.slice();
+      if (useHotFuzzy) {
+        var texts = new Array(items.length);
+        for (var i = 0; i < items.length; i++) texts[i] = textFn(items[i]);
+        var scored = hot.fuzzyBatch(q, texts, { topK: 0 });
+        if (scored !== null) {
+          var out = new Array(scored.length);
+          for (var j = 0; j < scored.length; j++) out[j] = items[scored[j].index];
+          return out;
+        }
+      }
+      return items.filter(function (it) { return filterFn(textFn(it)); });
+    }
 
     if (this.mode.id === "Conversations") {
       var self = this;
-      var convs = this.conversations.filter(function (c) {
-        if (!filterFn(c.title + " " + c.subtitle)) return false;
+      var filteredConvs = this.conversations.filter(function (c) {
         if (self.activeFilters.indexOf("unread") !== -1 && !c.unread) return false;
         if (self.activeFilters.indexOf("archived") !== -1 && !c.archived) return false;
         if (self.activeFilters.indexOf("scheduled") !== -1 && !c.scheduled) return false;
         return true;
-      }).sort(function (a, b) {
-        return self.sortBy === "last_user_prompt" ? (b.promptRank - a.promptRank) : (a.updatedRank - b.updatedRank);
-      }).map(function (c) {
+      });
+      var convs = (q
+        ? filterAndRank(filteredConvs, function (c) { return (c.title || "") + " " + (c.subtitle || ""); })
+        : filteredConvs.sort(function (a, b) {
+            return self.sortBy === "last_user_prompt" ? (b.promptRank - a.promptRank) : (a.updatedRank - b.updatedRank);
+          })
+      ).map(function (c) {
         return {
           id: c.id,
           label: c.title,
@@ -2076,9 +2132,11 @@
 
     if (this.mode.id === "Commands") {
       var byCat = { navigation: [], conversation: [], layout: [], other: [] };
-      this.shortcuts.forEach(function (s) {
-        if (s.hideFromCommandPalette) return;
-        if (!filterFn(s.label + " " + s.actionId + " " + s.category)) return;
+      var visibleShortcuts = this.shortcuts.filter(function (s) { return !s.hideFromCommandPalette; });
+      var rankedShortcuts = filterAndRank(visibleShortcuts, function (s) {
+        return (s.label || "") + " " + (s.actionId || "") + " " + (s.category || "");
+      });
+      rankedShortcuts.forEach(function (s) {
         var bucket = byCat[s.category] || byCat.other;
         bucket.push({
           id: "cmd:" + s.actionId,
@@ -2099,11 +2157,12 @@
     }
 
     if (this.mode.id === "Settings") {
-      var settingsItems = [
+      var allSettings = [
         { id: "set:general",   label: "General Settings",   subtitle: "/settings", actionId: "settings.open", payload: { tab: "General" } },
         { id: "set:shortcuts", label: "Keyboard Shortcuts", subtitle: "/settings?screen=Shortcuts", actionId: "openShortcutsOverlay" },
         { id: "set:plugins",   label: "Plugins",            subtitle: "/customizations", actionId: "plugins.browse" }
-      ].filter(function (x) { return filterFn(x.label + " " + x.subtitle); });
+      ];
+      var settingsItems = filterAndRank(allSettings, function (x) { return x.label + " " + x.subtitle; });
       return settingsItems.length ? [{ id: "settings", barrier: { type: "label", label: "Settings" }, items: settingsItems, showMoreCount: 0 }] : [];
     }
 
@@ -2111,9 +2170,8 @@
     var sourceItems = this.mode.id === "Files"
       ? this.files
       : (this.mode.id === "Projects" ? this.projects : this.codeSearchResults);
-    var matchedItems = sourceItems.filter(function (item) {
-      var text = typeof item === "string" ? item : ((item.label || item.title || "") + " " + (item.subtitle || item.path || ""));
-      return filterFn(text);
+    var matchedItems = filterAndRank(sourceItems, function (item) {
+      return typeof item === "string" ? item : ((item.label || item.title || "") + " " + (item.subtitle || item.path || ""));
     }).map(function (item, idx) {
       if (typeof item === "string") {
         return { id: "item:" + idx + ":" + item, label: item, subtitle: "", actionId: "files.open", payload: { path: item } };
@@ -2300,6 +2358,12 @@
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       this.setHighlighted(this.highlightedIndex - 1);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      this.setHighlighted(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      this.setHighlighted(this.renderedItems.length - 1);
     } else if (e.key === "Enter") {
       e.preventDefault();
       e.stopPropagation();

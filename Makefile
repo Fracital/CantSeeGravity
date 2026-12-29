@@ -3,6 +3,27 @@ CMAKE_FLAGS ?=
 ZIG ?= zig
 WASM_OUT ?= dist/web/cantseegravity.wasm
 COMPOSER_WASM_OUT ?= web/ui/composer/csg_composer_snow.wasm
+HOT_WASM_OUT ?= dist/web/csg_hot.wasm
+
+HOT_WASM_SOURCES := \
+	src/hot/csg_hot_diff.c \
+	src/hot/csg_hot_markdown.c \
+	src/hot/csg_hot_ansi.c \
+	src/hot/csg_hot_fuzzy.c \
+	src/hot/csg_hot_wasm_entry.c
+
+HOT_WASM_EXPORTS := \
+	-Wl,--export=csg_hot_version \
+	-Wl,--export=csg_hot_in_ptr \
+	-Wl,--export=csg_hot_in_cap \
+	-Wl,--export=csg_hot_out_ptr \
+	-Wl,--export=csg_hot_out_cap \
+	-Wl,--export=csg_hot_diff_lines \
+	-Wl,--export=csg_hot_tokenize_line \
+	-Wl,--export=csg_hot_render_markdown \
+	-Wl,--export=csg_hot_highlight_code \
+	-Wl,--export=csg_hot_parse_ansi \
+	-Wl,--export=csg_hot_fuzzy_batch
 
 COMPOSER_WASM_SOURCES := \
 	src/snow/csg_snow.c \
@@ -62,6 +83,33 @@ WASM_SOURCES := \
 	src/uikit/ports/sidebar-port/csg_sidebar_port.c \
 	src/uikit/ports/chat-runtime/csg_uikit_chat_runtime.c \
 	src/uikit/ports/hmr/csg_uikit_hmr.c \
+	src/uikit/composer/csg_uikit_composer.c \
+	src/uikit/menus/csg_uikit_menus.c \
+	src/uikit/dialogs/csg_uikit_dialogs.c \
+	src/uikit/settings/csg_uikit_settings.c \
+	src/uikit/accounts/csg_uikit_accounts.c \
+	src/uikit/agents/csg_uikit_agents.c \
+	src/uikit/chat/csg_uikit_chat.c \
+	src/uikit/chat/csg_uikit_status_expand.c \
+	src/uikit/terminal/csg_uikit_terminal.c \
+	src/uikit/terminal/csg_uikit_term_view.c \
+	src/uikit/sidebar/csg_uikit_sidebar.c \
+	src/uikit/header/csg_uikit_header.c \
+	src/uikit/footer/csg_uikit_footer.c \
+	src/uikit/modelpop/csg_uikit_modelpop.c \
+	src/uikit/firejail/csg_uikit_firejail.c \
+	src/uikit/automations/csg_uikit_automations.c \
+	src/uikit/chrome/csg_uikit_chrome.c \
+	src/uikit/mcp/csg_uikit_marketplace.c \
+	src/uikit/mcp/csg_uikit_mcp.c \
+	src/uikit/mcp/csg_uikit_mcp_hub.c \
+	src/uikit/browser/csg_uikit_browser.c \
+	src/uikit/orchestrator/csg_uikit_swarm_panel.c \
+	src/uikit/editor/csg_uikit_editor.c \
+	src/uikit/overview/csg_uikit_overview.c \
+	src/uikit/hotbox/csg_uikit_hotbox.c \
+	src/uikit/qr/csg_uikit_qr.c \
+	src/uikit/voice/csg_uikit_voice.c \
 	src/qr/csg_qr_core.c \
 	src/web/csg_wasm_entry.c
 
@@ -85,6 +133,9 @@ WASM_EXPORTS := \
 	-Wl,--export=csg_wasm_hmr_remount_surface \
 	-Wl,--export=csg_wasm_registered_port_count \
 	-Wl,--export=csg_wasm_mount_port \
+	-Wl,--export=csg_wasm_mount_surface_slot \
+	-Wl,--export=csg_wasm_slot_patch_ptr \
+	-Wl,--export=csg_wasm_slot_patch_len \
 	-Wl,--export=csg_wasm_qr_encode \
 	-Wl,--export=csg_wasm_qr_modules_ptr \
 	-Wl,--export=csg_wasm_qr_version \
@@ -133,6 +184,12 @@ wasm:
 		-DCSG_WASM=1 -Isrc $(COMPOSER_WASM_EXPORTS) \
 		-o $(COMPOSER_WASM_OUT) $(COMPOSER_WASM_SOURCES)
 	if command -v wasm-strip >/dev/null 2>&1; then wasm-strip $(COMPOSER_WASM_OUT); fi
+	ZIG_LOCAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/local \
+	ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/global \
+	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -O3 -Wl,--strip-all -Wl,--strip-debug -Wall -Wextra -Werror -Wpedantic \
+		-DCSG_WASM=1 -Isrc $(HOT_WASM_EXPORTS) \
+		-o $(HOT_WASM_OUT) $(HOT_WASM_SOURCES)
+	if command -v wasm-strip >/dev/null 2>&1; then wasm-strip $(HOT_WASM_OUT); fi
 	cp web/styles.css web/csg_runtime.js dist/web/
 	cp web/ui/pwa/sw.js dist/web/sw.js
 	if [ -f web/ui/pwa/_headers ]; then cp web/ui/pwa/_headers dist/web/_headers; fi
@@ -191,6 +248,21 @@ wasm:
 		mkdir -p dist/web/brand; \
 		cp web/ui/brand/brand-sprite*.svg dist/web/brand/; \
 	fi
+	if [ -d web/ui/brand/svg ]; then \
+		mkdir -p dist/web/brand/svg; \
+		cp -r web/ui/brand/svg/. dist/web/brand/svg/; \
+	fi
+	if [ -d web/ui/brand/icons ]; then \
+		mkdir -p dist/web/brand/icons; \
+		cp -r web/ui/brand/icons/. dist/web/brand/icons/; \
+		if [ -f web/ui/brand/icons/icon.ico ]; then \
+			cp web/ui/brand/icons/icon.ico dist/web/favicon.ico; \
+			if [ -d dist/web/pwa/icons ]; then cp web/ui/brand/icons/icon.ico dist/web/pwa/icons/favicon.ico; fi; \
+		fi; \
+		if [ -f web/ui/brand/icons/apple-touch-icon.png ]; then \
+			cp web/ui/brand/icons/apple-touch-icon.png dist/web/apple-touch-icon.png; \
+		fi; \
+	fi
 	if [ -f web/ui/shell/build_shell.mjs ] && [ -f web/ui/assets/manifest.json ]; then \
 		node web/ui/shell/build_shell.mjs >/dev/null; \
 	fi
@@ -210,13 +282,28 @@ wasm:
 		if [ -d web/ui/assets/i18n ]; then cp -r web/ui/assets/i18n dist/web/assets/; fi; \
 		if [ -d web/ui/assets/plugins ]; then cp -r web/ui/assets/plugins dist/web/assets/; fi; \
 	fi
-	if [ -d /home/dev/src/powermouse/dist ]; then \
-		mkdir -p dist/web/stomp; \
-		for f in controller.mjs holywisp.mjs serviceWorker.js rewriteWorker.js siteFrame.js; do \
-			if [ -f "/home/dev/src/powermouse/dist/$$f" ]; then cp "/home/dev/src/powermouse/dist/$$f" dist/web/stomp/; fi; \
-		done; \
-	fi
+	for stomp_dir in /home/dev/src/powermouse/dist "$(HOME)/src/powermouse/dist"; do \
+		if [ -d "$$stomp_dir" ]; then \
+			mkdir -p dist/web/stomp; \
+			for f in controller.mjs holywisp.mjs serviceWorker.js rewriteWorker.js siteFrame.js core.wasm codec.wasm brotliDec.wasm; do \
+				if [ -f "$$stomp_dir/$$f" ]; then cp "$$stomp_dir/$$f" dist/web/stomp/; fi; \
+			done; \
+			break; \
+		fi; \
+	done
 	node scripts/stage_ui_modules.mjs dist/web
+	if [ -f web/ui/menus/overlay_coordinator.js ]; then \
+		mkdir -p dist/web/ui/menus; \
+		cp web/ui/menus/overlay_coordinator.js dist/web/ui/menus/; \
+	fi
+	mkdir -p dist/web/ui/mcp
+	for f in plugins_runtime.js mcp_connectors_catalog.js mcp_hub_engine.js mcp_hub_view.js mcp_hub.css; do \
+		if [ -f "web/ui/mcp/$$f" ]; then cp "web/ui/mcp/$$f" "dist/web/ui/mcp/$$f"; fi; \
+	done
+	if [ -f web/ui/sync/darkmatter_realtime_client.js ]; then \
+		mkdir -p dist/web/ui/sync; \
+		cp web/ui/sync/darkmatter_realtime_client.js dist/web/ui/sync/; \
+	fi
 	mkdir -p dist/web/ui/components
 	for f in overview_aux_panel.mjs plugins_automations.mjs settings_dialog.mjs menus_dropdowns.mjs usage_dialogs.mjs sidebar_shell.mjs chat_thread_turns.mjs chat_status_card.mjs composer_box.mjs tabstrip_header.mjs; do \
 		if [ -f "web/astro/src/components/$$f" ]; then cp "web/astro/src/components/$$f" "dist/web/ui/components/$$f"; fi; \

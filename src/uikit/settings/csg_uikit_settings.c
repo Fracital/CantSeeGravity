@@ -256,7 +256,7 @@ static const csg_settings_control_desc_t k_settings_controls[] = {
 	  "You are subscribed to the best Google AI plan.", "Refresh quota and credits data",
 	  CSG_CTRL_BUTTON, 776.0f, 123.0f, 28.0f, 28.0f, "Refresh", NULL, CSG_SET_EV_USAGE_REFRESH, false },
 	{ 24, CSG_SET_TAB_USAGE, "Model Credits", "Enable AI credit overages",
-	  "When toggled on, Antigravity will use your AI credits to fulfill model requests once you're out of model quota.", "Enable AI credit overages",
+	  "When toggled on, Darkmatter will use your AI credits to fulfill model requests once you're out of model quota.", "Enable AI credit overages",
 	  CSG_CTRL_SWITCH, 1282.0f, 367.0f, 44.0f, 24.0f, "true", NULL, CSG_SET_EV_USAGE_OVERAGE, false },
 	{ 25, CSG_SET_TAB_USAGE, "Model Credits", "See Activity",
 	  "Available AI credits: 0", "See Activity",
@@ -529,7 +529,7 @@ static const csg_default_appearance_t k_default_appearance = {
 static const csg_theme_preset_desc_t k_theme_presets[] = {
 	{ "abstract",    "Abstract",    "Abstract homepage obsidian and crisp white.",                    "#08080a", "#f4f5f6", "#f4f5f6", "#f4f5f6", "threads", "subtle", true, "top", "left", false, false },
 	{ "tmobile-card","T-Mobile Card","Brushed obsidian metal, animated sweeping magenta velvet ribbons, and brushed platinum silver.", "#05000a", "#d6006c", "#ececef", "#7a003f", "tmobile-velvet", "subtle", true, "top", "left", false, false },
-	{ "default",     "Default",     "Native Antigravity theme.",                                      "#141418", "#f4f5f6", "#f3f3f7", "#f4f5f6", "threads", "subtle", true, "top", "left", false, true  },
+	{ "default",     "Default",     "Native Darkmatter theme.",                                       "#141418", "#f4f5f6", "#f3f3f7", "#f4f5f6", "threads", "subtle", true, "top", "left", false, true  },
 	{ "pink",        "Hot Pink",    "Luminous bright pink with crisp white text and hot-pink accents.", "#d9468f", "#ff2e93", "#ffffff", "#ffffff", "threads", "subtle", true, "top", "left", false, false },
 	{ "dark",        "Dark",        "Black and white.",                                               "#000000", "#ffffff", "#f2f2f2", "#ffffff", "threads", "subtle", true, "top", "left", false, false },
 	{ "light",       "Light",       "Paper white, ink black.",                                        "#f5f5f4", "#111111", "#111111", "#111111", "threads", "subtle", true, "top", "left", true,  false },
@@ -566,6 +566,99 @@ static const csg_theme_preset_desc_t k_theme_presets[] = {
 	{ "christmas",   "Christmas",   "Pine green, berry red, falling snow.",                           "#0c1f17", "#e23a3a", "#fbf3e4", "#e23a3a", "threads", "subtle", true, "top", "left", false, false },
 	{ "custom",      "Custom",      "Pick your own colours.",                                         "#0b0b10", "#f4f5f6", "#f2f2f2", "#f4f5f6", "threads", "subtle", true, "top", "left", false, false },
 };
+
+/*
+ * Live sidebar navigation items mirrored 1:1 from web/ui/settings/settings_data.js
+ * and web/ui/settings/settings_modal.js, including Firejail and Sync in Agent.
+ */
+static const csg_settings_nav_desc_t k_settings_live_nav_items[] = {
+	/* Preferences */
+	{ "general",            "General",            "preferences",    "csg-tab-general",       "settings-nav-item-General",          "general",            CSG_SET_EV_TAB_GENERAL,       false },
+	{ "appearance",         "Appearance",         "preferences",    "csg-tab-appearance",    "settings-nav-item-Appearance",       "appearance",         CSG_SET_EV_TAB_APPEARANCE,    false },
+	{ "voice",              "Voice",              "preferences",    "csg-tab-voice",         "settings-nav-item-Voice",            "voice",              CSG_SET_EV_TAB_VOICE,         false },
+	{ "keyboard_shortcuts", "Keyboard Shortcuts", "preferences",    "csg-tab-shortcuts",     "settings-nav-item-Shortcuts",        "keyboard_shortcuts", CSG_SET_EV_TAB_SHORTCUTS,     false },
+	{ "notifications",      "Notifications",      "preferences",    "csg-tab-notifications", "settings-nav-item-Notifications",    "notifications",      CSG_SET_EV_TAB_NOTIFICATIONS, false },
+	/* Agent */
+	{ "usage",              "Usage",              "agent",          "csg-tab-usage",         "settings-nav-item-Usage",            "usage",              CSG_SET_EV_TAB_USAGE,         false },
+	{ "permissions",        "Permissions",        "agent",          "csg-tab-permissions",   "settings-nav-item-Permissions",      "permissions",        CSG_SET_EV_TAB_PERMISSIONS,   false },
+	{ "browser",            "Browser",            "agent",          "csg-tab-browser",       "settings-nav-item-Browser",          "browser",            CSG_SET_EV_TAB_BROWSER,       false },
+	{ "firejail",           "Firejail",           "agent",          "csg-tab-firejail",      "settings-nav-item-Firejail",         "firejail",           CSG_SET_EV_TAB_FIREJAIL,      false },
+	{ "sync",               "Sync",               "agent",          "csg-tab-sync",          "settings-nav-item-Sync",             "sync",               CSG_SET_EV_TAB_SYNC,          false },
+	/* Not in Project */
+	{ "conversations",      "Conversations",      "not_in_project", "csg-tab-conversations", "settings-nav-item-Conversations",    "conversations",      CSG_SET_EV_TAB_CONVERSATIONS, false },
+	/* Footer */
+	{ "feedback",           "Give Feedback",      "footer",         "csg-btn-feedback",      "settings-nav-item-Provide Feedback", "conversations",      CSG_SET_EV_TAB_FEEDBACK,      false },
+	{ "account",            "Account",            "footer",         "csg-btn-account",       "settings-nav-item-Account",          "account",            CSG_SET_EV_TAB_ACCOUNT,       false },
+};
+
+/*
+ * Mobile two-level master-detail drill-down header descriptor matching
+ * web/ui/settings/settings_modal.js and web/ui/settings/settings_append.css.
+ */
+static const csg_settings_mobile_header_desc_t k_settings_mobile_header = {
+	.breakpoint_px   = 767u,
+	.dialog_attr     = "data-mobile-view",
+	.view_list       = "list",
+	.view_detail     = "detail",
+	.bar_id          = "csg-settings-mobile-bar",
+	.back_id         = "csg-settings-mobile-back",
+	.back_label      = "Settings",
+	.title_id        = "csg-settings-mobile-title",
+	.close_id        = "csg-settings-mobile-close",
+	.swipe_edge_px   = 28u,
+	.swipe_dx_px     = 60u,
+	.swipe_dy_max_px = 48u,
+};
+
+/*
+ * Shared Settings card, row, and toggle primitives matching
+ * web/ui/settings/settings_append.css and settings_modal.js.
+ */
+static const csg_settings_primitive_desc_t k_settings_primitives[] = {
+	{ "card",        "csg-settings-card",        NULL,     "Rounded bordered card grouping settings rows with hairline dividers." },
+	{ "row",         "csg-settings-row",         NULL,     "Horizontal label/description + trailing control row inside a card." },
+	{ "switch",      "csg-switch",               "switch", "Boolean toggle button using aria-checked true/false." },
+	{ "switch_thumb","csg-switch-thumb",         NULL,     "Sliding thumb span rendered inside a .csg-switch control." },
+	{ "status_pill", "csg-settings-status-pill", NULL,     "Inline status badge using data-status connected/key_set/local." },
+	{ "this_badge",  "csg-sync-this-badge",      NULL,     "Pill badge marking the current device inside the Sync devices card." },
+	{ "select_pill", "csg-select-pill",          NULL,     "Single-line non-wrapping action pill or select button." },
+};
+
+/*
+ * Five Brave-Sync-style encrypted data categories mirrored from settings_modal.js.
+ */
+static const csg_settings_sync_category_desc_t k_settings_sync_categories[] = {
+	{ "accounts",      "syncCatAccounts",      "Accounts & Keychain",     "Encrypted provider credentials, API keys, and account pool." },
+	{ "conversations", "syncCatConversations", "Conversations & History", "Chat threads, pinned items, and archived history." },
+	{ "settings",      "syncCatSettings",      "Settings & Appearance",   "Themes, wallpapers, shortcuts, and workspace defaults." },
+	{ "firejail",      "syncCatFirejail",      "Firejail Sandboxes",      "Host and remote sandbox profiles and proxy chains." },
+	{ "plugins",       "syncCatPlugins",       "Plugins & MCP Servers",   "Installed plugins, extensions, and MCP configurations." },
+};
+
+const csg_settings_nav_desc_t *csg_uikit_settings_nav_items(size_t *out_count) {
+	if (out_count) {
+		*out_count = sizeof(k_settings_live_nav_items) / sizeof(k_settings_live_nav_items[0]);
+	}
+	return k_settings_live_nav_items;
+}
+
+const csg_settings_mobile_header_desc_t *csg_uikit_settings_mobile_header(void) {
+	return &k_settings_mobile_header;
+}
+
+const csg_settings_primitive_desc_t *csg_uikit_settings_primitives(size_t *out_count) {
+	if (out_count) {
+		*out_count = sizeof(k_settings_primitives) / sizeof(k_settings_primitives[0]);
+	}
+	return k_settings_primitives;
+}
+
+const csg_settings_sync_category_desc_t *csg_uikit_settings_sync_categories(size_t *out_count) {
+	if (out_count) {
+		*out_count = sizeof(k_settings_sync_categories) / sizeof(k_settings_sync_categories[0]);
+	}
+	return k_settings_sync_categories;
+}
 
 const csg_uikit_settings_descriptor_t *csg_uikit_settings_get_descriptor(void) {
 	return &k_settings_descriptor;
@@ -671,17 +764,28 @@ bool csg_uikit_settings_handle_event(
 		return true;
 
 	case CSG_SET_EV_ACCOUNT_SET_PRIMARY:
+#ifndef CSG_WASM
 		if (accounts && payload && payload[0] != '\0') {
 			return csg_accounts_set_primary(accounts, payload);
 		}
+#else
+		(void)accounts;
+		(void)payload;
+#endif
 		return false;
 
 	case CSG_SET_EV_ACCOUNT_CLAIM_RESET:
+#ifndef CSG_WASM
 		if (accounts && payload && payload[0] != '\0') {
 			const csg_account_t *primary = csg_accounts_select_for_ide(accounts);
 			if (!primary) return false;
 			return csg_accounts_claim_banked_reset(accounts, primary->id, payload, now_sec);
 		}
+#else
+		(void)accounts;
+		(void)now_sec;
+		(void)payload;
+#endif
 		return false;
 
 	case CSG_SET_EV_SYNC_LOW_IDLE:
@@ -692,6 +796,10 @@ bool csg_uikit_settings_handle_event(
 		state->udp_transport_primary = !state->udp_transport_primary;
 		return true;
 
+	/*
+	 * CSG_SET_EV_TAB_FIREJAIL (649) and CSG_SET_EV_MOBILE_BACK (650) are handled
+	 * by the modal shell / Firejail panel without mutating the 11-tab enum state.
+	 */
 	default:
 		return false;
 	}
@@ -703,7 +811,14 @@ size_t csg_uikit_settings_render_usage_json(
 	char                      *out_buf,
 	size_t                     out_cap
 ) {
+#ifndef CSG_WASM
 	return csg_usage_render_json(accounts, now_sec, out_buf, out_cap);
+#else
+	(void)accounts;
+	(void)now_sec;
+	if (out_buf && out_cap > 0u) out_buf[0] = '\0';
+	return 0u;
+#endif
 }
 
 size_t csg_uikit_settings_render_usage_html(
@@ -712,5 +827,12 @@ size_t csg_uikit_settings_render_usage_html(
 	char                      *out_buf,
 	size_t                     out_cap
 ) {
+#ifndef CSG_WASM
 	return csg_usage_render_html(accounts, now_sec, out_buf, out_cap);
+#else
+	(void)accounts;
+	(void)now_sec;
+	if (out_buf && out_cap > 0u) out_buf[0] = '\0';
+	return 0u;
+#endif
 }

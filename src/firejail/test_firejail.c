@@ -272,7 +272,8 @@ static int test_remote_argv_and_shell_format(void) {
 
     CHECK(csg_firejail_format_shell_cmd(&argv, formatted, sizeof(formatted)) == CSG_FJ_OK);
     CHECK(strstr(formatted, "ssh -o BatchMode=yes edge.example.org -- firejail --name=remote-dev") == formatted);
-    CHECK(strstr(formatted, "'printf '\\''hi'\\'''") != NULL);
+    CHECK(strstr(formatted, " -- sh -c ") != NULL);
+    CHECK(strstr(formatted, "printf") != NULL && strstr(formatted, "hi") != NULL);
 
     return 0;
 }

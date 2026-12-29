@@ -11,7 +11,7 @@ extern "C" {
 #endif
 
 /*
- * Static-const C11 descriptor for the Antigravity Workbench Top Tab Strip & Header Row.
+ * Static-const C11 descriptor for the Darkmatter Workbench Top Tab Strip & Header Row.
  *
  * Grounded in:
  *   - parity/css/stylesheets/live.css (#agy-browser-tabstrip.agy-tabstrip--top, .agy-tab)
@@ -34,6 +34,9 @@ extern "C" {
 #define CSG_HEADER_MORE_MENU_Y 38.0f
 #define CSG_HEADER_MORE_MENU_W 180.0f
 #define CSG_HEADER_MORE_MENU_H 37.0f
+
+#define CSG_HEADER_BRAND_LOGO_PATH   "/brand/svg/darkmatter-logo.svg"
+#define CSG_HEADER_BRAND_LOGO_SYMBOL "csg-icon-72"
 
 /* Node IDs (1..36) forming the top tab strip + header row DOM tree */
 enum {
@@ -142,6 +145,8 @@ const csg_uikit_event_binding_t *csg_uikit_header_find_event(uint16_t event_id);
 const csg_header_tab_t          *csg_uikit_header_default_tabs(size_t *out_count);
 const csg_header_anchor_t       *csg_uikit_header_anchors(size_t *out_count);
 const char                      *csg_uikit_header_tab_kind_name(csg_header_tab_kind_t kind);
+const char                      *csg_uikit_header_brand_logo_path(void);
+const char                      *csg_uikit_header_brand_logo_symbol(void);
 
 #ifdef __cplusplus
 }

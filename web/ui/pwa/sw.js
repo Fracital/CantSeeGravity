@@ -13,10 +13,12 @@
  *   zero stale UI.
  */
 
-const CSG_CACHE_NAME = "csg-pwa-v7";
+const CSG_CACHE_NAME = "csg-pwa-v8";
 
 const CSG_PRECACHE_URLS = [
   "/cantseegravity.wasm",
+  "/csg_hot.wasm",
+  "/brand/svg/darkmatter-logo.svg",
   "/manifest.webmanifest",
   "/favicon.ico",
   "/apple-touch-icon.png",
@@ -31,18 +33,29 @@ const CSG_PRECACHE_URLS = [
 const CSG_HASHED_ASSET_RE = /\.[0-9a-f]{8}\.(css|js|svg|png|woff2|wasm)$/i;
 const CSG_MUTABLE_ASSET_RE = /\.(js|mjs|css|wasm)$/i;
 
+function normalizePathname(rawPathname) {
+  let p = String(rawPathname || "/");
+  try {
+    p = decodeURIComponent(p);
+  } catch (_) {
+    /* Keep raw pathname if percent-encoding is malformed. */
+  }
+  return p.replace(/^\/+/, "/").replace(/\/{2,}/g, "/");
+}
+
 function isImmutableAsset(pathname) {
-  if (pathname.startsWith("/ui/")) return false;
-  if (CSG_HASHED_ASSET_RE.test(pathname)) return true;
-  if (pathname.startsWith("/assets/fonts/")) return true;
-  if (pathname.startsWith("/pwa/icons/")) return true;
-  if (pathname === "/favicon.ico" || pathname === "/apple-touch-icon.png") return true;
+  const p = normalizePathname(pathname);
+  if (p.startsWith("/ui/")) return false;
+  if (CSG_HASHED_ASSET_RE.test(p)) return true;
+  if (p.startsWith("/assets/fonts/")) return true;
+  if (p.startsWith("/pwa/icons/")) return true;
+  if (p === "/favicon.ico" || p === "/apple-touch-icon.png") return true;
   return false;
 }
 
 function isSensitiveOrDocumentRequest(req, url) {
   if (req.mode === "navigate" || req.destination === "document") return true;
-  const p = url.pathname;
+  const p = normalizePathname(url.pathname);
   if (p === "/" || p === "/index.html" || p.startsWith("/c/") || p.endsWith(".html")) return true;
   if (
     p.startsWith("/api/") ||
@@ -112,11 +125,13 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  const normalizedPath = normalizePathname(url.pathname);
+
   /* Strictly network-only for HTML navigations, documents, /api/*, /_ssr/*, /v1/*, /sandbox/*. */
   if (isSensitiveOrDocumentRequest(req, url)) return;
 
   /* Cache-first ONLY for static immutable content-hashed assets, fonts, and icons. */
-  if (isImmutableAsset(url.pathname)) {
+  if (isImmutableAsset(normalizedPath)) {
     event.respondWith(
       caches.open(CSG_CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(req, { ignoreSearch: false });
@@ -132,7 +147,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   /* Network-first (no-store revalidation) for all unhashed .js/.mjs/.css/.wasm routes. */
-  if (CSG_MUTABLE_ASSET_RE.test(url.pathname)) {
+  if (CSG_MUTABLE_ASSET_RE.test(normalizedPath)) {
     event.respondWith(
       fetch(req, { cache: "no-store" })
         .then((resp) => {

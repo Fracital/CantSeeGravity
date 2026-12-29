@@ -1,7 +1,7 @@
 /*
  * CantSeeGravity Editor, Diff & File Viewer Renderer (web/ui/editor/editor_renderer.js).
  *
- * Rebuilds the real Antigravity surfaces grounded in parity/reverse/bundles/main.js:
+ * Rebuilds the real Darkmatter editor surfaces grounded in parity/reverse/bundles/main.js:
  *   - Side panel tab strip (data-side-panel-strip, data-active-tab-id, side-panel-tab-strip-scroller)
  *   - File tree (sidePanelV2/fileTreeTab @2633416 + ConversationFiles)
  *   - Breadcrumb (nav[aria-label="Breadcrumb"], live.css @136556)
@@ -17,6 +17,9 @@
 
   var E = root.CsgDiffEngine;
 
+  /* Canonical numeric surface ID matching CSG_SURF_ID_EDITOR (34) in src/web/csg_uikit.h */
+  var EDITOR_SURFACE_ID = 34;
+
   var J2W_EDITOR_NODE = Object.freeze({
     fileOpen: 601,
     tabSwitch: 602,
@@ -25,6 +28,86 @@
   });
   var J2W_EV_CLICK = 1 << 1;
   var J2W_EV_INPUT = 1 << 2;
+
+  function getHotStatus() {
+    var hot = typeof globalThis !== 'undefined' ? globalThis.CSGHot : null;
+    var ready = Boolean(hot && typeof hot.isReady === 'function' && hot.isReady());
+    var version = (ready && typeof hot.getVersion === 'function') ? hot.getVersion() : 0;
+    return {
+      ready: ready,
+      version: version,
+      engine: ready ? 'csg_hot_wasm' : 'js',
+      diffLines: Boolean(hot && typeof hot.diffLines === 'function'),
+      tokenizeLine: Boolean(hot && typeof hot.tokenizeLine === 'function')
+    };
+  }
+
+  function shouldUseCustomEditor() {
+    try {
+      var applier = typeof window !== 'undefined' ? window.CSGVdomApplier : null;
+      return Boolean(applier && typeof applier.shouldUseCustom === 'function' && applier.shouldUseCustom('editor'));
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function mountEditorSurfaceAB(containerEl, opts) {
+    if (!containerEl || !shouldUseCustomEditor()) {
+      if (containerEl && typeof containerEl.setAttribute === 'function') {
+        containerEl.setAttribute('data-ab-mode', 'js');
+      }
+      return { mode: 'js', mounted: false, surfaceId: EDITOR_SURFACE_ID };
+    }
+    containerEl.setAttribute('data-ab-mode', 'custom');
+    containerEl.setAttribute('data-csg-surface-id', String(EDITOR_SURFACE_ID));
+    var applier = typeof window !== 'undefined' ? window.CSGVdomApplier : null;
+    if (!applier) {
+      return { mode: 'custom', mounted: false, reason: 'no_applier', surfaceId: EDITOR_SURFACE_ID };
+    }
+    var surfaceId = (opts && typeof opts.surfaceId === 'number') ? opts.surfaceId : EDITOR_SURFACE_ID;
+    var directPatch = (opts && opts.patchBuffer) ||
+      (typeof window !== 'undefined' ? window.CSGEditorWasmPatch : null);
+    if (directPatch && typeof applier.applyPatchBuffer === 'function') {
+      try {
+        var applied = applier.applyPatchBuffer(containerEl, directPatch);
+        containerEl.setAttribute('data-csg-vdom-mounted', 'true');
+        return { mode: 'custom', mounted: true, direct: true, opsApplied: applied, surfaceId: surfaceId };
+      } catch (_e) {
+        containerEl.setAttribute('data-csg-vdom-fallback', 'js');
+      }
+    }
+    if (typeof applier.mountSurface !== 'function') {
+      return { mode: 'custom', mounted: false, reason: 'no_mount_surface', surfaceId: surfaceId };
+    }
+    var slot = null;
+    if (typeof document !== 'undefined') {
+      slot = document.getElementById('csg-slot-editor-vdom');
+      if (!slot && document.body) {
+        slot = document.createElement('div');
+        slot.id = 'csg-slot-editor-vdom';
+        slot.setAttribute('data-owner', 'ui-editor-vdom');
+        slot.setAttribute('data-ab-mode', 'custom');
+        slot.setAttribute('data-csg-surface-id', String(surfaceId));
+        slot.hidden = true;
+        document.body.appendChild(slot);
+      }
+    }
+    if (slot) {
+      Promise.resolve(applier.mountSurface(surfaceId, slot, {
+        bindEvents: Boolean(opts && opts.bindEvents),
+        surface: 'editor'
+      })).then(function (res) {
+        if (res && res.opsApplied > 0 && containerEl && typeof containerEl.setAttribute === 'function') {
+          containerEl.setAttribute('data-csg-vdom-mounted', 'true');
+        }
+      }).catch(function () {
+        if (containerEl && typeof containerEl.setAttribute === 'function') {
+          containerEl.setAttribute('data-csg-vdom-fallback', 'js');
+        }
+      });
+    }
+    return { mode: 'custom', mounted: Boolean(slot), surfaceId: surfaceId };
+  }
 
   function dispatchEditorJs2Wasm(nodeId, eventMask, payload) {
     try {
@@ -876,9 +959,22 @@
         }
       }
 
+      var abCustom = shouldUseCustomEditor();
+      if (container && typeof container.setAttribute === 'function') {
+        container.setAttribute('data-ab-mode', abCustom ? 'custom' : 'js');
+        if (abCustom) {
+          container.setAttribute('data-csg-surface-id', String(EDITOR_SURFACE_ID));
+        } else if (typeof container.removeAttribute === 'function') {
+          container.removeAttribute('data-csg-surface-id');
+        }
+      }
       var nextScrollEl = container.querySelector('[data-testid="diff-scroll-container"]');
       if (nextScrollEl) {
         nextScrollEl.scrollTop = sameTab ? prevScrollTop : 0;
+      }
+      if (abCustom && (!container.__csgEditorVdomMounted)) {
+        container.__csgEditorVdomMounted = true;
+        mountEditorSurfaceAB(container, { bindEvents: false });
       }
     }
 
@@ -1219,6 +1315,10 @@
     loadLiveFile: loadLiveFile,
     renderDiffCardHtml: renderDiffCardHtml,
     renderCodeViewerHtml: renderCodeViewerHtml,
+    EDITOR_SURFACE_ID: EDITOR_SURFACE_ID,
+    shouldUseCustomEditor: shouldUseCustomEditor,
+    mountEditorSurfaceAB: mountEditorSurfaceAB,
+    getHotStatus: getHotStatus,
     SAMPLE_TURN_DIFFS: SAMPLE_TURN_DIFFS
   };
 

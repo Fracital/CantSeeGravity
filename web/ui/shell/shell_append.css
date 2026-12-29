@@ -207,11 +207,52 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
 /* Hide conversation-only top-right titlebar icons & Overview whenever destination !== Conversation (#2018, #2105 item 2) */
 body:not([data-csg-destination="Conversation"]) #titlebar-edit-button,
 body:not([data-csg-destination="Conversation"]) #titlebar-more-actions,
+body:not([data-csg-destination="Conversation"]) #titlebar-open-editor,
 body:not([data-csg-destination="Conversation"]) #titlebar-artifacts-button,
 body:not([data-csg-destination="Conversation"]) #csg-floating-overview-host,
 body[data-csg-destination="Plugins"] #toggle-aux-sidebar,
+body[data-csg-destination="McpHub"] #toggle-aux-sidebar,
 body[data-csg-destination="Automations"] #toggle-aux-sidebar {
   display: none !important;
+}
+
+/* Right panel toggle stays pinned at top-right (0px shift) and swaps outline -> filled icon when open */
+#agy-header {
+  padding-right: 40px;
+}
+
+#top-right-cluster {
+  position: absolute;
+  top: 0;
+  right: 8px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  z-index: 50;
+}
+
+#toggle-aux-sidebar [data-aux-icon="open"] {
+  display: none !important;
+}
+
+#toggle-aux-sidebar [data-aux-icon="closed"] {
+  display: flex !important;
+}
+
+body[data-aux-open="true"] #toggle-aux-sidebar,
+#toggle-aux-sidebar[aria-expanded="true"] {
+  color: var(--foreground, #ececef);
+  background: var(--secondary, rgba(255, 255, 255, 0.08));
+}
+
+body[data-aux-open="true"] #toggle-aux-sidebar [data-aux-icon="closed"],
+#toggle-aux-sidebar[aria-expanded="true"] [data-aux-icon="closed"] {
+  display: none !important;
+}
+
+body[data-aux-open="true"] #toggle-aux-sidebar [data-aux-icon="open"],
+#toggle-aux-sidebar[aria-expanded="true"] [data-aux-icon="open"] {
+  display: flex !important;
 }
 
 /* Hide conversation timeline dots and floating Overview card outside active Conversation view (#1875, #1878) */
@@ -264,6 +305,8 @@ body[data-sidebar-collapsed="true"] #titlebar-service-announcement-slot {
 /* Place + new-tab button as non-overlapping shrink-0 sibling outside scrollable tabs (#1740 item 5, #2745 item 3) */
 #agy-browser-tabstrip .agy-tabstrip-tabs {
   flex: 0 1 auto !important;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   min-width: 0;
   max-width: calc(100% - 36px);
   overflow-x: auto;
@@ -280,6 +323,16 @@ body[data-sidebar-collapsed="true"] #titlebar-service-announcement-slot {
 
 /* Hide OS window buttons (-, [], x) in regular browser tabs; show only in Electron / window-controls-overlay PWA (#1613 item 2) */
 body[data-csg-browser-mode="1"] .agy-tabstrip-wincontrols {
+  display: none !important;
+}
+
+/* Hide web-only Download and GitHub buttons when running inside the desktop app */
+body[data-csg-desktop-app="1"] [data-web-only="1"],
+body[data-csg-browser-mode="0"] [data-web-only="1"],
+body[data-csg-desktop-app="1"] #tabstrip-downloads-btn,
+body[data-csg-desktop-app="1"] #tabstrip-github-btn,
+body[data-csg-browser-mode="0"] #tabstrip-downloads-btn,
+body[data-csg-browser-mode="0"] #tabstrip-github-btn {
   display: none !important;
 }
 
@@ -365,21 +418,35 @@ main#agy-home {
   overflow: hidden;
 }
 
-/* Subtle top/left inset hairline below top-right buttons; zero bottom border (#1584 B, #1589, #2076 item 3) */
+/* Complete 4-sided rounded inset frame matching real Antigravity */
 main#agy-home {
-  border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
-  border-left: 1px solid rgba(255, 255, 255, 0.06) !important;
-  border-bottom: 0 !important;
-  border-top-left-radius: 12px !important;
-  border-bottom-left-radius: 0 !important;
-  border-bottom-right-radius: 0 !important;
+  border: 1px solid color-mix(in srgb, var(--agy-theme-border, #260019) 70%, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
 }
 
 #agy-inset-shell,
 .agy-inset-shell {
-  border-bottom: 0 !important;
-  border-bottom-left-radius: 0 !important;
-  border-bottom-right-radius: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+#main-sheet {
+  margin: 0 8px 8px 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+@media (max-width: 767px) {
+  #main-sheet {
+    margin: 0 !important;
+  }
+  main#agy-home {
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-bottom: 0 !important;
+    border-radius: 0 !important;
+  }
 }
 
 #csg-slot-composer {
@@ -692,13 +759,36 @@ html.agy-custom-theme-active #conversations-section-header {
   color: var(--agy-theme-fg, #fbf3e4) !important;
 }
 
+/* Unified outer frame tint across tabstrip, sidebar, and header (zero seam) */
+html.agy-bg-active.agy-bg-glass #agy-header,
+#agy-header {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+html.agy-bg-active.agy-bg-glass #agy-browser-tabstrip.agy-tabstrip--top,
+#agy-browser-tabstrip.agy-tabstrip--top {
+  background: color-mix(in srgb, var(--agy-theme-sidebar, #09000c) 58%, transparent) !important;
+  backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+}
+
 html.agy-bg-active.agy-bg-glass #sidebar-pane {
   --border: rgba(255, 255, 255, 0.05);
-  background: color-mix(in srgb, var(--agy-theme-bg, #0c1f17) 42%, transparent) !important;
+  background: color-mix(in srgb, var(--agy-theme-sidebar, #09000c) 58%, transparent) !important;
   backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
   -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
   border-right: none !important;
   box-shadow: none !important;
+}
+
+html.agy-bg-active.agy-bg-glass #agy-shell,
+#agy-shell {
+  background: color-mix(in srgb, var(--agy-theme-sidebar, #09000c) 24%, transparent) !important;
 }
 
 .csg-threads-wallpaper,
@@ -1541,7 +1631,7 @@ body[data-agy-theme] .csg-send-btn:focus-visible,
 /* Captured dropdown menu surface (compiled_tailwind.css:14969-15113 + @ui-menus #801) */
 .csg-popover-menu {
   position: fixed;
-  z-index: 99992;
+  z-index: 2147482600;
   min-width: 210px;
   max-width: 300px;
   padding: 4px;
@@ -1624,6 +1714,14 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   cursor: pointer;
   user-select: none;
   gap: 8px;
+}
+
+/* Keep #csg-slot-chat hidden whenever inactive so #csg-slot-chat { display: block }
+ * cannot override .hidden and shift #home-greeting-mark on NewRun before JS sets inline display:none. */
+#csg-slot-chat.hidden,
+#csg-slot-chat[hidden],
+body:not([data-csg-destination="Conversation"]) #csg-slot-chat {
+  display: none !important;
 }
 
 #csg-slot-chat {
@@ -2094,4 +2192,37 @@ button[data-testid="send-button"].is-running {
   color: #ffffff !important;
   border-radius: 9999px !important;
   cursor: pointer !important;
+}
+
+/* Off-screen rendering skips and layout/style containment for long lists.
+ * Sticky section headers are excluded so scroll positioning stays exact. */
+.csg-live-chat-thread .csg-msg-user,
+.csg-live-chat-thread .csg-msg-assistant,
+.csg-live-chat-thread > [data-turn-seq],
+[data-csg-latest-turn-wrap="1"] {
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}
+
+#csg-conversations-list [data-testid="conversation-row-sidebar"],
+#csg-pinned-list [data-testid="conversation-row-sidebar"],
+#csg-projects-list [data-project-children] [data-testid="conversation-row-sidebar"] {
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 32px;
+}
+
+[data-testid="customization-card"] {
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
+
+[data-testid="sidecar-row"],
+[data-testid="cloud-trigger-row"],
+.agy-goal-card {
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
 }

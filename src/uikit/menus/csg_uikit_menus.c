@@ -620,3 +620,335 @@ const csg_uikit_node_t *csg_uikit_menus_node_find(uint16_t node_id) {
 	}
 	return NULL;
 }
+
+/* --------------------------------------------------------------------------
+ * 6. Static-const submenu descriptors mirroring JS registries 1:1
+ * -------------------------------------------------------------------------- */
+static const csg_menu_item_desc_t k_sub_plugins[] = {
+	{ "plug_manage", "Manage Plugins",     NULL, NULL, NULL, "plugins", "Manage Plugins",     "menuitem", NULL, 1570u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "plug_browse", "Browse Marketplace", NULL, NULL, NULL, "search",  "Browse Marketplace", "menuitem", NULL, 1571u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_item_desc_t k_sub_sidebar_group[] = {
+	{ "sg_status",  "Status",       NULL, NULL, NULL, NULL, "Status",       "menuitemradio", NULL, 1382u, CSG_MENU_ITEM_RADIO, 0u, 0u, 1u, 0u, 0u, 0u },
+	{ "sg_project", "Project",      NULL, NULL, NULL, NULL, "Project",      "menuitemradio", NULL, 1382u, CSG_MENU_ITEM_RADIO, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "sg_date",    "Last Updated", NULL, NULL, NULL, NULL, "Last Updated", "menuitemradio", NULL, 1382u, CSG_MENU_ITEM_RADIO, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "sg_none",    "None",         NULL, NULL, NULL, NULL, "None",         "menuitemradio", NULL, 1382u, CSG_MENU_ITEM_RADIO, 0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_item_desc_t k_sub_sidebar_sort[] = {
+	{ "ss_updated", "Last Updated", NULL, NULL, NULL, NULL, "Last Updated", "menuitemradio", NULL, 1383u, CSG_MENU_ITEM_RADIO, 0u, 0u, 1u, 0u, 0u, 0u },
+	{ "ss_prompt",  "Last Prompt",  NULL, NULL, NULL, NULL, "Last Prompt",  "menuitemradio", NULL, 1383u, CSG_MENU_ITEM_RADIO, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "ss_manual",  "Manual Order", NULL, NULL, NULL, NULL, "Manual Order", "menuitemradio", NULL, 1383u, CSG_MENU_ITEM_RADIO, 0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_item_desc_t k_sub_sidebar_filter[] = {
+	{ "sf_pinned",  "Pinned Only",  NULL, NULL, NULL, NULL, "Pinned Only",  "menuitemcheckbox", NULL, 1384u, CSG_MENU_ITEM_CHECKBOX, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "sf_unread",  "Unread Only",  NULL, NULL, NULL, NULL, "Unread Only",  "menuitemcheckbox", NULL, 1384u, CSG_MENU_ITEM_CHECKBOX, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "sf_running", "Running Only", NULL, NULL, NULL, NULL, "Running Only", "menuitemcheckbox", NULL, 1384u, CSG_MENU_ITEM_CHECKBOX, 0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_item_desc_t k_sub_conv_copy[] = {
+	{ "ccopy_name",    "Conversation Name", NULL, NULL, NULL, NULL, "Conversation Name", "menuitem", NULL, 1475u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "ccopy_id",      "Conversation ID",   NULL, NULL, NULL, NULL, "Conversation ID",   "menuitem", NULL, 1476u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "ccopy_project", "Project Name",      NULL, NULL, NULL, NULL, "Project Name",      "menuitem", NULL, 1477u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_item_desc_t k_sub_conv_fork[] = {
+	{ "cfork_current", "Fork in Current Folder", NULL, NULL, NULL, NULL, "Fork in Current Folder", "menuitem", NULL, 1480u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_item_desc_t k_sub_conv_split[] = {
+	{ "csplit_right", "Split Right", NULL, NULL, NULL, NULL, "Split Right", "menuitem", NULL, 1485u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "csplit_down",  "Split Down",  NULL, NULL, NULL, NULL, "Split Down",  "menuitem", NULL, 1487u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_item_desc_t k_sub_app_logo_file[] = {
+	{ "app_new_conv",    "New Conversation", NULL, NULL, "Ctrl+Shift+O", NULL, "New Conversation", "menuitem", NULL, 1401u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "app_new_window",  "New Window",       NULL, NULL, "Ctrl+Shift+N", NULL, "New Window",       "menuitem", NULL, 1402u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "app_open_folder", "Open Folder...",   NULL, NULL, "Ctrl+O",       NULL, "Open Folder...",   "menuitem", NULL, 1403u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "app_settings",    "Settings",         NULL, NULL, "Ctrl+,",       NULL, "Settings",         "menuitem", NULL, 1404u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_item_desc_t k_sub_app_logo_zoom[] = {
+	{ "app_zoom_in",    "Zoom In",     NULL, NULL, "Ctrl+=", NULL, "Zoom In",     "menuitem", NULL, 1412u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "app_zoom_out",   "Zoom Out",    NULL, NULL, "Ctrl+-", NULL, "Zoom Out",    "menuitem", NULL, 1413u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "app_reset_zoom", "Actual Size", NULL, NULL, "Ctrl+0", NULL, "Actual Size", "menuitem", NULL, 1414u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_item_desc_t k_sub_model_effort[] = {
+	{ "eff_low",    "Low",    "Fast responses for simple tasks.",         NULL, NULL, NULL, "Low",    "menuitemradio", NULL, 1351u, CSG_MENU_ITEM_RADIO, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "eff_medium", "Medium", "Balanced reasoning depth and speed.",      NULL, NULL, NULL, "Medium", "menuitemradio", NULL, 1351u, CSG_MENU_ITEM_RADIO, 0u, 0u, 1u, 0u, 0u, 0u },
+	{ "eff_high",   "High",   "Deeper reasoning for complex problems.",   NULL, NULL, NULL, "High",   "menuitemradio", NULL, 1351u, CSG_MENU_ITEM_RADIO, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "eff_max",    "Max",    "Maximum thinking budget before answering.",NULL, NULL, NULL, "Max",    "menuitemradio", NULL, 1351u, CSG_MENU_ITEM_RADIO, 0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_item_desc_t k_sub_tabstrip_groups[] = {
+	{ "tab_new_folder_group", "New Folder Group...", NULL, NULL, NULL, "folder_plus", "New Folder Group...", "menuitem", NULL, 1559u, CSG_MENU_ITEM_ACTION, 0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_item_desc_t k_sub_prev_worktrees[] = {
+	{ "wt_prev_empty", "No previous worktrees", NULL, NULL, NULL, NULL, "No previous worktrees", "presentation", NULL, 0u, CSG_MENU_ITEM_HEADER, 0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_item_desc_t k_sub_wsl_distros[] = {
+	{ "wsl_empty", "No WSL distributions", NULL, NULL, NULL, NULL, "No WSL distributions", "presentation", NULL, 0u, CSG_MENU_ITEM_HEADER, 0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_item_desc_t k_sub_account_usage[] = {
+	{ "acct_usage_loading", "Loading usage...", NULL, NULL, NULL, NULL, "Loading usage...", "presentation", NULL, 0u, CSG_MENU_ITEM_HEADER, 0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_item_desc_t k_sub_account_mm[] = {
+	{ "acct_mm_bridge",   "Multi-Monitor Bridge",   NULL, NULL, NULL, NULL, "Multi-Monitor Bridge",   "menuitemcheckbox", NULL, 1596u, CSG_MENU_ITEM_CHECKBOX, 0u, 0u, 0u, 0u, 0u, 0u },
+	{ "acct_mm_settings", "Multi-Monitor Settings", NULL, NULL, NULL, NULL, "Multi-Monitor Settings", "menuitem",         NULL, 1597u, CSG_MENU_ITEM_ACTION,   0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_item_desc_t k_sub_account_tabs[] = {
+	{ "acct_tabs_pinned",   "Browser Tabs (Pinned)", NULL, NULL, NULL, NULL, "Browser Tabs (Pinned)", "menuitemcheckbox", NULL, 1590u, CSG_MENU_ITEM_CHECKBOX, 0u, 0u, 1u, 0u, 0u, 0u },
+	{ "acct_tabs_top",      "Tabs on Top",           NULL, NULL, NULL, NULL, "Tabs on Top",           "menuitemradio",    NULL, 1591u, CSG_MENU_ITEM_RADIO,    0u, 0u, 1u, 0u, 0u, 0u },
+	{ "acct_tabs_bottom",   "Tabs on Bottom",        NULL, NULL, NULL, NULL, "Tabs on Bottom",        "menuitemradio",    NULL, 1592u, CSG_MENU_ITEM_RADIO,    0u, 0u, 0u, 0u, 0u, 0u },
+	{ "acct_sidebar_left",  "Sidebar Left",          NULL, NULL, NULL, NULL, "Sidebar Left",          "menuitemradio",    NULL, 1594u, CSG_MENU_ITEM_RADIO,    0u, 0u, 1u, 0u, 0u, 0u },
+	{ "acct_sidebar_right", "Sidebar Right",         NULL, NULL, NULL, NULL, "Sidebar Right",         "menuitemradio",    NULL, 1595u, CSG_MENU_ITEM_RADIO,    0u, 0u, 0u, 0u, 0u, 0u }
+};
+
+static const csg_menu_submenu_desc_t k_submenus[] = {
+	{ "plugins_submenu",              "Plugins",            "header_more_menu",       "more_plugins",   180.0f,  63.0f, CSG_MENU_SIDE_RIGHT, 1u, (uint16_t)(sizeof(k_sub_plugins) / sizeof(k_sub_plugins[0])),                   k_sub_plugins },
+	{ "sidebar_group_submenu",        "Group By",           "customize_sidebar",      "sb_group_by",    176.0f, 116.0f, CSG_MENU_SIDE_RIGHT, 0u, (uint16_t)(sizeof(k_sub_sidebar_group) / sizeof(k_sub_sidebar_group[0])),       k_sub_sidebar_group },
+	{ "sidebar_sort_submenu",         "Sort By",            "customize_sidebar",      "sb_sort_by",     176.0f,  90.0f, CSG_MENU_SIDE_RIGHT, 0u, (uint16_t)(sizeof(k_sub_sidebar_sort) / sizeof(k_sub_sidebar_sort[0])),         k_sub_sidebar_sort },
+	{ "sidebar_filter_submenu",       "Filters",            "customize_sidebar",      "sb_filters",     176.0f,  90.0f, CSG_MENU_SIDE_RIGHT, 0u, (uint16_t)(sizeof(k_sub_sidebar_filter) / sizeof(k_sub_sidebar_filter[0])),     k_sub_sidebar_filter },
+	{ "conv_copy_submenu",            "Copy",               "conversation_more",      "conv_copy",      160.0f,  90.0f, CSG_MENU_SIDE_RIGHT, 0u, (uint16_t)(sizeof(k_sub_conv_copy) / sizeof(k_sub_conv_copy[0])),               k_sub_conv_copy },
+	{ "conv_fork_submenu",            "Fork",               "conversation_more",      "conv_fork",      180.0f,  36.0f, CSG_MENU_SIDE_RIGHT, 0u, (uint16_t)(sizeof(k_sub_conv_fork) / sizeof(k_sub_conv_fork[0])),               k_sub_conv_fork },
+	{ "conv_split_submenu",           "Split",              "conversation_more",      "conv_split",     160.0f,  63.0f, CSG_MENU_SIDE_RIGHT, 0u, (uint16_t)(sizeof(k_sub_conv_split) / sizeof(k_sub_conv_split[0])),             k_sub_conv_split },
+	{ "app_logo_file_submenu",        "File",               "app_logo_menu",          "app_file",       210.0f, 120.0f, CSG_MENU_SIDE_RIGHT, 0u, (uint16_t)(sizeof(k_sub_app_logo_file) / sizeof(k_sub_app_logo_file[0])),       k_sub_app_logo_file },
+	{ "app_logo_zoom_submenu",        "Zoom",               "app_logo_menu",          "app_zoom",       180.0f,  92.0f, CSG_MENU_SIDE_RIGHT, 0u, (uint16_t)(sizeof(k_sub_app_logo_zoom) / sizeof(k_sub_app_logo_zoom[0])),       k_sub_app_logo_zoom },
+	{ "model_effort_submenu",         "Reasoning Effort",   "model_picker",           "model_gemini_neon", 240.0f, 196.0f, CSG_MENU_SIDE_RIGHT, 0u, (uint16_t)(sizeof(k_sub_model_effort) / sizeof(k_sub_model_effort[0])),       k_sub_model_effort },
+	{ "tabstrip_folder_groups_submenu", "Folder Groups",    "tabstrip_context_menu",  "tab_folder_groups", 196.0f, 36.0f, CSG_MENU_SIDE_RIGHT, 0u, (uint16_t)(sizeof(k_sub_tabstrip_groups) / sizeof(k_sub_tabstrip_groups[0])), k_sub_tabstrip_groups },
+	{ "jj_previous_worktrees_menu",   "Previous Worktrees", "jj_worktree_menu",       "wt_previous",    320.0f,  36.0f, CSG_MENU_SIDE_RIGHT, 1u, (uint16_t)(sizeof(k_sub_prev_worktrees) / sizeof(k_sub_prev_worktrees[0])),     k_sub_prev_worktrees },
+	{ "wsl_distros_submenu",          "Connect to WSL",     "tray_context_menu",      "tray_wsl",       204.0f,  36.0f, CSG_MENU_SIDE_RIGHT, 1u, (uint16_t)(sizeof(k_sub_wsl_distros) / sizeof(k_sub_wsl_distros[0])),           k_sub_wsl_distros },
+	{ "account_usage_submenu",        "View Usage",         "account_menu",           "acct_usage",     260.0f, 160.0f, CSG_MENU_SIDE_RIGHT, 1u, (uint16_t)(sizeof(k_sub_account_usage) / sizeof(k_sub_account_usage[0])),       k_sub_account_usage },
+	{ "account_multimonitor_submenu", "Multi-Monitor",      "account_menu",           "acct_mm",        216.0f,  84.0f, CSG_MENU_SIDE_RIGHT, 0u, (uint16_t)(sizeof(k_sub_account_mm) / sizeof(k_sub_account_mm[0])),             k_sub_account_mm },
+	{ "account_tabs_sidebar_submenu", "Tabs & Sidebar",     "account_menu",           "acct_tabs",      224.0f, 168.0f, CSG_MENU_SIDE_RIGHT, 0u, (uint16_t)(sizeof(k_sub_account_tabs) / sizeof(k_sub_account_tabs[0])),         k_sub_account_tabs }
+};
+
+uint16_t csg_uikit_menu_submenu_count(void) {
+	return (uint16_t)(sizeof(k_submenus) / sizeof(k_submenus[0]));
+}
+
+const csg_menu_submenu_desc_t *csg_uikit_menu_submenu_get(uint16_t index) {
+	if (index >= csg_uikit_menu_submenu_count()) return NULL;
+	return &k_submenus[index];
+}
+
+const csg_menu_submenu_desc_t *csg_uikit_menu_submenu_find(const char *submenu_id) {
+	if (!submenu_id) return NULL;
+	for (uint16_t i = 0; i < csg_uikit_menu_submenu_count(); i++) {
+		if (strcmp(k_submenus[i].id, submenu_id) == 0) {
+			return &k_submenus[i];
+		}
+	}
+	return NULL;
+}
+
+csg_menu_item_desc_t csg_uikit_menu_item_to_desc(const csg_menu_item_t *item) {
+	csg_menu_item_desc_t out;
+	memset(&out, 0, sizeof(out));
+	if (!item) return out;
+	out.id = item->id;
+	out.label = item->label;
+	out.description = item->sublabel;
+	out.badge = item->badge;
+	out.shortcut = item->shortcut;
+	out.icon_id = item->icon_id;
+	out.aria_label = item->aria_label;
+	out.role = item->role;
+	out.submenu_id = item->submenu_id;
+	out.event_id = item->event_id;
+	out.kind = item->kind;
+	out.has_submenu = (uint8_t)((item->flags & CSG_MENU_FLAG_HAS_SUBMENU) != 0u);
+	out.danger = (uint8_t)((item->flags & CSG_MENU_FLAG_DANGER) != 0u);
+	out.checked = (uint8_t)((item->flags & CSG_MENU_FLAG_CHECKED) != 0u);
+	out.disabled = (uint8_t)((item->flags & CSG_MENU_FLAG_DISABLED) != 0u);
+	out.accent_badge = (uint8_t)((item->flags & CSG_MENU_FLAG_ACCENT_BADGE) != 0u);
+	out.info_icon = (uint8_t)((item->flags & CSG_MENU_FLAG_INFO_ICON) != 0u);
+	return out;
+}
+
+static float csg_menu_clampf(float v, float lo, float hi) {
+	if (hi < lo) return lo;
+	if (v < lo) return lo;
+	if (v > hi) return hi;
+	return v;
+}
+
+csg_menu_placement_t csg_uikit_menu_place_root(csg_menu_rect_t trigger,
+                                               float panel_w,
+                                               float panel_h,
+                                               float viewport_w,
+                                               float viewport_h,
+                                               uint8_t preferred_side,
+                                               uint8_t preferred_align,
+                                               float gap_px,
+                                               float margin_px) {
+	csg_menu_placement_t out;
+	memset(&out, 0, sizeof(out));
+	float vw = viewport_w > 0.0f ? viewport_w : 1440.0f;
+	float vh = viewport_h > 0.0f ? viewport_h : 900.0f;
+	float margin = margin_px >= 0.0f ? margin_px : 8.0f;
+	float gap = gap_px >= 0.0f ? gap_px : 4.0f;
+
+	float max_w = vw - (margin * 2.0f);
+	float max_h = vh - (margin * 2.0f);
+	if (max_w < 120.0f) max_w = vw > 0.0f ? vw : 120.0f;
+	if (max_h < 80.0f) max_h = vh > 0.0f ? vh : 80.0f;
+
+	float eff_w = panel_w < max_w ? panel_w : max_w;
+	float eff_h = panel_h < max_h ? panel_h : max_h;
+	if (eff_w < 0.0f) eff_w = 0.0f;
+	if (eff_h < 0.0f) eff_h = 0.0f;
+
+	uint8_t side = preferred_side;
+	uint8_t align = preferred_align;
+	float x = trigger.x;
+	float y = trigger.y + trigger.h + gap;
+
+	if (side == CSG_MENU_SIDE_CENTER) {
+		x = (vw - eff_w) * 0.5f;
+		y = (vh - eff_h) * 0.5f;
+	} else {
+		float space_below = vh - (trigger.y + trigger.h + gap) - margin;
+		float space_above = (trigger.y - gap) - margin;
+		if (side == CSG_MENU_SIDE_BOTTOM) {
+			if (eff_h > space_below && space_above > space_below) {
+				side = CSG_MENU_SIDE_TOP;
+				out.flipped_y = 1u;
+			}
+		} else if (side == CSG_MENU_SIDE_TOP) {
+			if (eff_h > space_above && space_below > space_above) {
+				side = CSG_MENU_SIDE_BOTTOM;
+				out.flipped_y = 1u;
+			}
+		}
+
+		if (side == CSG_MENU_SIDE_TOP) {
+			y = trigger.y - eff_h - gap;
+		} else {
+			y = trigger.y + trigger.h + gap;
+		}
+
+		if (align == CSG_MENU_ALIGN_END) {
+			x = (trigger.x + trigger.w) - eff_w;
+		} else if (align == CSG_MENU_ALIGN_CENTER) {
+			x = trigger.x + (trigger.w - eff_w) * 0.5f;
+		} else {
+			x = trigger.x;
+		}
+
+		if (x + eff_w > vw - margin && align == CSG_MENU_ALIGN_START) {
+			float alt_x = (trigger.x + trigger.w) - eff_w;
+			if (alt_x >= margin) {
+				x = alt_x;
+				align = CSG_MENU_ALIGN_END;
+				out.flipped_x = 1u;
+			}
+		} else if (x < margin && align == CSG_MENU_ALIGN_END) {
+			float alt_x = trigger.x;
+			if (alt_x + eff_w <= vw - margin) {
+				x = alt_x;
+				align = CSG_MENU_ALIGN_START;
+				out.flipped_x = 1u;
+			}
+		}
+	}
+
+	out.x = csg_menu_clampf(x, margin, vw - eff_w - margin);
+	out.y = csg_menu_clampf(y, margin, vh - eff_h - margin);
+	out.max_w = max_w;
+	out.max_h = max_h;
+	out.side = side;
+	out.align = align;
+	out.scrollable = (uint8_t)(panel_h > max_h);
+	return out;
+}
+
+csg_menu_placement_t csg_uikit_menu_place_submenu(csg_menu_rect_t parent_panel,
+                                                  csg_menu_rect_t trigger_row,
+                                                  float sub_w,
+                                                  float sub_h,
+                                                  float viewport_w,
+                                                  float viewport_h,
+                                                  uint8_t preferred_side,
+                                                  float gap_px,
+                                                  float margin_px) {
+	csg_menu_placement_t out;
+	memset(&out, 0, sizeof(out));
+	float vw = viewport_w > 0.0f ? viewport_w : 1440.0f;
+	float vh = viewport_h > 0.0f ? viewport_h : 900.0f;
+	float margin = margin_px >= 0.0f ? margin_px : 8.0f;
+	float gap = gap_px >= 0.0f ? gap_px : 2.0f;
+
+	float max_w = vw - (margin * 2.0f);
+	float max_h = vh - (margin * 2.0f);
+	if (max_w < 120.0f) max_w = vw > 0.0f ? vw : 120.0f;
+	if (max_h < 80.0f) max_h = vh > 0.0f ? vh : 80.0f;
+
+	float eff_w = sub_w < max_w ? sub_w : max_w;
+	float eff_h = sub_h < max_h ? sub_h : max_h;
+	if (eff_w < 0.0f) eff_w = 0.0f;
+	if (eff_h < 0.0f) eff_h = 0.0f;
+
+	uint8_t side = (preferred_side == CSG_MENU_SIDE_LEFT) ? CSG_MENU_SIDE_LEFT : CSG_MENU_SIDE_RIGHT;
+	float space_right = vw - (parent_panel.x + parent_panel.w + gap) - margin;
+	float space_left = (parent_panel.x - gap) - margin;
+
+	float x = 0.0f;
+	if (side == CSG_MENU_SIDE_RIGHT) {
+		if (eff_w > space_right && space_left > space_right) {
+			side = CSG_MENU_SIDE_LEFT;
+			out.flipped_x = 1u;
+		}
+	} else {
+		if (eff_w > space_left && space_right > space_left) {
+			side = CSG_MENU_SIDE_RIGHT;
+			out.flipped_x = 1u;
+		}
+	}
+
+	if (side == CSG_MENU_SIDE_LEFT) {
+		x = parent_panel.x - eff_w - gap;
+	} else {
+		x = parent_panel.x + parent_panel.w + gap;
+	}
+
+	float y = trigger_row.y - 4.0f;
+	if (y + eff_h > vh - margin) {
+		float flipped_y = (trigger_row.y + trigger_row.h + 4.0f) - eff_h;
+		if (flipped_y >= margin) {
+			y = flipped_y;
+			out.flipped_y = 1u;
+		} else {
+			y = vh - eff_h - margin;
+		}
+	}
+
+	out.x = csg_menu_clampf(x, margin, vw - eff_w - margin);
+	out.y = csg_menu_clampf(y, margin, vh - eff_h - margin);
+	out.max_w = max_w;
+	out.max_h = max_h;
+	out.side = side;
+	out.align = CSG_MENU_ALIGN_START;
+	out.scrollable = (uint8_t)(sub_h > max_h);
+	return out;
+}
+
+int csg_uikit_menu_point_in_triangle(float px, float py,
+                                     float ax, float ay,
+                                     float bx, float by,
+                                     float cx, float cy) {
+	float d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+	float d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+	float d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+	int has_neg = (d1 < 0.0f) || (d2 < 0.0f) || (d3 < 0.0f);
+	int has_pos = (d1 > 0.0f) || (d2 > 0.0f) || (d3 > 0.0f);
+	return !(has_neg && has_pos);
+}

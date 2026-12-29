@@ -15,6 +15,7 @@ html,body{margin:0;padding:0;width:1829px;height:983px;background:#0c1f17;color:
 #sidebar-footer{position:fixed;left:8px;top:907px;width:240px;height:68px;display:flex;flex-direction:column;gap:2px;}
 </style></head>
 <body>
+  <button id="agy-sidebar-usage-toggle-btn" data-testid="titlebar-usage-toggle" type="button" style="position:fixed;top:12px;right:12px;width:28px;height:28px;">U</button>
   <div id="sidebar-footer">${FOOTER_HTML}</div>
   <script src="/profile_dropdown.js"></script>
 </body>
@@ -157,7 +158,7 @@ try {
   })()`);
 
   if (!menuInfo.open || menuInfo.menuCount !== 1 || !menuInfo.inElementsFromPoint ||
-      !menuInfo.hasHead || menuInfo.planAttr !== "ultra" ||
+      !menuInfo.hasHead || menuInfo.planAttr !== "guest" ||
       menuInfo.dividers !== 2 || menuInfo.lists !== 2 || menuInfo.items.length !== 8) {
     throw new Error("Menu failed open check: " + JSON.stringify(menuInfo));
   }
@@ -179,12 +180,80 @@ try {
     throw new Error("Sync action failed: " + JSON.stringify(after));
   }
 
+  // 4. Regression: simulate another menu/popover detaching #agy-account-menu, then re-open via trigger
+  await evalJs(`(() => {
+    const m = document.getElementById("agy-account-menu");
+    if (m) m.remove();
+  })()`);
+  await cdpClick(pfpRect.x, pfpRect.y);
+  await new Promise((r) => setTimeout(r, 150));
+  const reopened = await evalJs(`(() => {
+    const m = document.getElementById("agy-account-menu");
+    if (!m) return { exists: false };
+    const r = m.getBoundingClientRect();
+    return {
+      exists: true,
+      menuCount: document.querySelectorAll("#agy-account-menu").length,
+      isConnected: m.isConnected,
+      hidden: m.hidden,
+      expanded: document.getElementById("sidebar-account-footer-button").getAttribute("aria-expanded"),
+      height: r.height
+    };
+  })()`);
+  if (!reopened.exists || reopened.menuCount !== 1 || !reopened.isConnected ||
+      reopened.hidden || reopened.expanded !== "true" || !(reopened.height > 100)) {
+    throw new Error("Reopen after detach failed: " + JSON.stringify(reopened));
+  }
+
+  // 5. Clicking View Usage inside profile dropdown opens visible usage popover (even without CSGOverviewPanel)
+  const usageItem = await evalJs(`(() => {
+    const el = document.querySelector('[data-testid="account-menu-usage-button"]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  if (!usageItem) throw new Error("Missing account-menu-usage-button");
+  await cdpClick(usageItem.x, usageItem.y);
+  await new Promise((r) => setTimeout(r, 200));
+  const usagePopFromMenu = await evalJs(`(() => {
+    const p = document.querySelector('[data-agy-usage-popover="1"]');
+    if (!p) return { exists: false };
+    const r = p.getBoundingClientRect();
+    return { exists: true, hidden: p.hidden, w: r.width, h: r.height, text: p.textContent.trim() };
+  })()`);
+  if (!usagePopFromMenu.exists || usagePopFromMenu.hidden || !(usagePopFromMenu.w > 100 && usagePopFromMenu.h > 20)) {
+    throw new Error("View Usage popover failed to open from menu: " + JSON.stringify(usagePopFromMenu));
+  }
+
+  // Close usage popover via Escape, then test #agy-sidebar-usage-toggle-btn clock button
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape" });
+  await new Promise((r) => setTimeout(r, 100));
+  const clockRect = await evalJs(`(() => {
+    const el = document.getElementById("agy-sidebar-usage-toggle-btn");
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, bound: el.dataset.csgUsagePopoverBound || "" };
+  })()`);
+  if (clockRect.bound !== "1") throw new Error("Clock button was not bound: " + JSON.stringify(clockRect));
+  await cdpClick(clockRect.x, clockRect.y);
+  await new Promise((r) => setTimeout(r, 200));
+  const usagePopFromClock = await evalJs(`(() => {
+    const p = document.querySelector('[data-agy-usage-popover="1"]');
+    if (!p) return { exists: false };
+    const r = p.getBoundingClientRect();
+    return { exists: true, hidden: p.hidden, w: r.width, h: r.height, top: r.top, right: r.right, expanded: document.getElementById("agy-sidebar-usage-toggle-btn").getAttribute("aria-expanded") };
+  })()`);
+  if (!usagePopFromClock.exists || usagePopFromClock.hidden || usagePopFromClock.expanded !== "true" ||
+      !(usagePopFromClock.w > 100 && usagePopFromClock.h > 20)) {
+    throw new Error("View Usage popover failed to open from clock button: " + JSON.stringify(usagePopFromClock));
+  }
+
   if (exceptions.length > 0) {
     throw new Error("Uncaught runtime exceptions: " + JSON.stringify(exceptions));
   }
 
   console.log(
-    `PASS test_profile_dropdown_cdp items=${menuInfo.items.length} dividers=${menuInfo.dividers} lists=${menuInfo.lists} plan=${menuInfo.planAttr} menu_rect=(${Math.round(menuInfo.rect.x)},${Math.round(menuInfo.rect.y)},${Math.round(menuInfo.rect.w)}x${Math.round(menuInfo.rect.h)}) in_elementsFromPoint=${menuInfo.inElementsFromPoint} sync_fired=true exceptions=0`
+    `PASS test_profile_dropdown_cdp items=${menuInfo.items.length} dividers=${menuInfo.dividers} lists=${menuInfo.lists} plan=${menuInfo.planAttr} menu_rect=(${Math.round(menuInfo.rect.x)},${Math.round(menuInfo.rect.y)},${Math.round(menuInfo.rect.w)}x${Math.round(menuInfo.rect.h)}) in_elementsFromPoint=${menuInfo.inElementsFromPoint} sync_fired=true reopen_after_detach=true reopen_h=${Math.round(reopened.height)} usage_menu_h=${Math.round(usagePopFromMenu.h)} usage_clock_h=${Math.round(usagePopFromClock.h)} exceptions=0`
   );
   ws.close();
   chrome.kill("SIGKILL");

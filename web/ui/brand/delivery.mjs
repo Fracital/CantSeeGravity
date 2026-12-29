@@ -108,8 +108,12 @@ export function resolveBrandAsset(urlPath) {
 
 export function getBrandHeadTags() {
   return [
-    `  <title>Antigravity</title>`,
-    `  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>${String.fromCodePoint(0x1F381)}</text></svg>" />`,
+    `  <title>Darkmatter</title>`,
+    `  <link rel="icon" type="image/svg+xml" href="/brand/svg/darkmatter-logo.svg" />`,
+    `  <link rel="icon" type="image/png" sizes="192x192" href="/brand/icons/darkmatter-192x192.png" />`,
+    `  <link rel="icon" type="image/png" sizes="512x512" href="/brand/icons/darkmatter-512x512.png" />`,
+    `  <link rel="apple-touch-icon" sizes="180x180" href="/brand/icons/apple-touch-icon.png" />`,
+    `  <link rel="manifest" href="/manifest.webmanifest" />`,
     `  <link rel="stylesheet" href="/jetbox.css?v=4374f81b" />`,
     `  <link rel="stylesheet" href="/compiled_tailwind.css?v=b631f49d" />`
   ].join("\n");
@@ -137,7 +141,7 @@ export function getDownloadIconSvg(options = {}) {
  */
 export function getQrGlyphSvg(name, options = {}) {
   const slug = String(name || "").toLowerCase().replace(/^qr-/, "");
-  if (!slug || slug === "center-badge") return null;
+  if (!slug) return null;
   const filePath = path.join(__dirname, "svg", `qr-${slug}.svg`);
   if (!fs.existsSync(filePath)) return null;
   let raw = fs.readFileSync(filePath, "utf8");
@@ -165,7 +169,8 @@ export function getJointIconSvg(options = {}) {
  *             same family SVG is inlined multiple times on one HTML document.
  */
 export function getFamilyIconSvg(familyId, options = {}) {
-  const slug = String(familyId || "").toLowerCase().replace(/^family-/, "");
+  let slug = String(familyId || "").toLowerCase().replace(/^family-/, "");
+  if (slug === "orchestrator" || slug === "google") slug = "gemini";
   if (!slug || slug === "tokenmaxxing") return null;
   const filePath = path.join(__dirname, "svg", `family-${slug}.svg`);
   if (!fs.existsSync(filePath)) return null;
@@ -187,10 +192,8 @@ export function getFamilyIconSvg(familyId, options = {}) {
  * Fz(22) at main.js@3308785, and cy({name: "keyboard_arrow_down", size: 14}).
  */
 export function getHeaderLogoTriggerMarkup() {
-  const markSvg =
-    `<svg viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" width="22" height="22">` +
-    `<path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="currentColor"/>` +
-    `</svg>`;
+  const rawLogo = fs.readFileSync(path.join(__dirname, "svg/darkmatter-logo.svg"), "utf8").trim();
+  const markSvg = rawLogo.replace("<svg ", `<svg width="22" height="22" aria-hidden="true" `);
   const chevronSvg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">` +
     `<path d="M480-357.85L253.85-584L296-626.15l184,184l184-184L706.15-584L480-357.85Z"/>` +

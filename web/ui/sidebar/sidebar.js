@@ -46,6 +46,55 @@ const J2W_SIDEBAR_NODE = Object.freeze({
 });
 const J2W_EV_CLICK = 1 << 1;
 
+export const SIDEBAR_SURFACE_ID = 6; /* CSG_SURF_ID_SIDEBAR in src/web/csg_uikit.h */
+
+export function shouldUseCustomSidebar() {
+  try {
+    return (
+      typeof window !== "undefined" &&
+      Boolean(window.CSGVdomApplier?.shouldUseCustom?.("sidebar"))
+    );
+  } catch (_) {
+    return false;
+  }
+}
+
+function mountCustomSidebarSlot(hostEl, options = {}) {
+  if (!hostEl || typeof document === "undefined") return;
+  const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+  if (!applier || typeof applier.mountSurface !== "function") return;
+  let slot = document.getElementById("csg-vdom-sidebar-slot");
+  if (!slot) {
+    slot = document.createElement("div");
+    slot.id = "csg-vdom-sidebar-slot";
+    slot.setAttribute("data-csg-vdom-slot", "sidebar");
+    slot.setAttribute("aria-hidden", "true");
+    slot.hidden = true;
+    (document.body || hostEl).appendChild(slot);
+  }
+  const mountRoot =
+    slot.shadowRoot ||
+    (typeof slot.attachShadow === "function"
+      ? slot.attachShadow({ mode: "open" })
+      : slot);
+  hostEl.dataset.csgRenderMode = "custom";
+  Promise.resolve(
+    applier.mountSurface(SIDEBAR_SURFACE_ID, mountRoot, {
+      bindEvents: false,
+      ...options,
+    })
+  )
+    .then((res) => {
+      if (slot && res && typeof res.opsApplied === "number") {
+        slot.dataset.csgVdomOps = String(res.opsApplied);
+        slot.dataset.csgVdomIsolated = res.usedIsolatedExport ? "1" : "0";
+      }
+    })
+    .catch(() => {
+      if (slot) slot.dataset.csgVdomOps = "0";
+    });
+}
+
 function dispatchSidebarJs2Wasm(nodeId, eventMask, payload) {
   try {
     const client = typeof window !== "undefined" ? window.CSGJs2WasmClient : null;
@@ -73,6 +122,12 @@ export const SIDEBAR_ICONS = {
     viewBox: "0 -960 960 960",
     paths: [
       "M166.15-530q-15.37,0-25.76-10.39T130-566.15V-793.85q0-15.37 10.39-25.76T166.15-830H393.85q15.37,0 25.76,10.39T430-793.85v227.69q0,15.37-10.39,25.76T393.85-530H166.15ZM190-770v180V-770ZM566.15-530q-15.37,0-25.76-10.39T530-566.15V-793.85q0-15.37 10.39-25.76T566.15-830H793.85q15.37,0 25.76,10.39T830-793.85v227.69q0,15.37-10.39,25.76T793.85-530H566.15ZM590-770v180V-770ZM166.15-130q-15.37,0-25.76-10.39T130-166.15V-393.85q0-15.37 10.39-25.76T166.15-430H393.85q15.37,0 25.76,10.39T430-393.85v227.69q0,15.37-10.39,25.76T393.85-130H166.15ZM190-370v180V-370ZM679.99-130q-12.76,0-21.37-8.62T650-160v-90H559q-12.38,0-20.69-8.63T530-280.01t8.62-21.37T560-310h90v-91q0-12.38 8.63-20.69T680.01-430t21.37,8.62T710-400v90h91q12.38,0 20.69,8.63T830-279.99t-8.62,21.37T800-250H710v91q0,12.38-8.63,20.69T679.99-130ZM590-770v180H770V-770H590Zm-400,0v180H370V-770H190Zm0,400v180H370V-370H190Z",
+    ],
+  },
+  mcp: {
+    viewBox: "0 -960 960 960",
+    paths: [
+      "M208.85-197.69H713.46q3.85,0 6.35-2.69t2.5-6.54V-359q0-11 5.88-20.23t16.5-13.08l14.54-6.77q18.31-6.85 29.54-23.54T800-461.15q0-21.62-11.23-38.42t-29.54-24.04l-13.92-6.15q-10.62-3.85-16.81-12.77t-6.19-20.54V-715.38q0-4.23-2.5-6.73t-6.35-2.5H565.69q-13.46,0-23.23-8.35t-11.77-21.81l-3.08-20.92q-3.77-25.85-22.38-43.92t-44.08-18.08q-26.08,0-44.69,18.08t-22.38,43.92L391-754.77q-2,13.46-11.77,21.81T356-724.62H208.46q-3.46,0-5.96,2.5t-2.5,6.73V-624q51.77,17.15 84.15,62.04t32.38,100.81q0,57.31-32.19,102.19T200-297.69v90.77q0,3.85 2.5,6.54t6.35,2.69Zm0,60q-29,0-48.92-20.12T140-206.92V-323.85q0-9.85 6.65-17t16.5-9.15q39.77-8.38 66.58-38.62t26.81-72.54q0-39.77-26.81-70.08t-66.58-40.46q-9.85-2.62-16.5-9.96T140-598.85V-715.38q0-28.77 20.04-49t48.42-20.23H334.69q6.62-47.92 42.15-80.5t84.31-32.58q48.15,0 83.69,32.58t42.77,80.5H713.46q28.38,0 48.61,20.23t20.23,49v136.69q34.85,14.15 56.27,46.23T860-461.15q0,39.08-21.42,70.96t-56.27,46.58v136.69q0,29-20.23,49.11t-48.61,20.12H208.85ZM500-461.15Z",
     ],
   },
   chevronDown: {
@@ -151,7 +206,7 @@ export const DEFAULT_SIDEBAR_ROWS = [];
 export const DEFAULT_AGENT_ROWS = [];
 export const DEFAULT_TRUST_FOLDERS = [];
 
-/* Verbatim Antigravity Tailwind/component class strings from parity/dom/live_dom.json */
+/* Verbatim Tailwind/component class strings from parity/dom/live_dom.json */
 const AGY_NAV_BTN_BASE =
   "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 group/sidebar-button @container/sidebar-button select-none font-normal rounded-lg py-1.5 flex-grow w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden";
 const AGY_NAV_BTN_RAISED =
@@ -484,7 +539,7 @@ export function mountSidebar(container, initialData = {}) {
           <div id="sidebar-pane" class="h-full w-full flex flex-col pb-2 bg-sidebar" role="navigation" aria-label="Sidebar">
             <div id="sidebar-top-spacer" class="shrink-0 flex items-center justify-between pl-4 pr-2" style="height:40px;">
               <div class="flex items-center gap-2 min-w-0">
-                <span id="sidebar-header-wordmark" data-testid="sidebar-header-wordmark" class="sr-only">Antigravity</span>
+                <span id="sidebar-header-wordmark" data-testid="sidebar-header-wordmark" class="sr-only">Darkmatter</span>
                 ${wslBadge}
               </div>
               <div class="flex items-center gap-1 shrink-0">
@@ -495,9 +550,10 @@ export function mountSidebar(container, initialData = {}) {
 
             <div class="px-2">
               <div class="flex flex-col gap-1" data-testid="sidebar-navigation-items">
-                <a href="/" id="new-conversation-button" data-testid="new-conversation-button" class="${AGY_NAV_BTN_RAISED}">${svgHtml("add", 16)}<span class="truncate">New Conversation</span><kbd aria-hidden="true" data-testid="new-conversation-shortcut" class="agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans text-xs text-muted-foreground ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex group-focus-visible/sidebar-button:inline-flex">Ctrl+Shift+O</kbd></a>
+                <a href="/" id="new-conversation-button" data-testid="new-conversation-button" class="${AGY_NAV_BTN_RAISED}">${svgHtml("add", 16)}<span class="truncate">New Conversation</span><kbd aria-hidden="true" data-testid="new-conversation-shortcut" class="agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex group-focus-visible/sidebar-button:inline-flex">Ctrl+Shift+O</kbd></a>
                 <button type="button" id="automations-button" data-testid="automations-button" class="${AGY_NAV_BTN_GHOST}">${svgHtml("schedule", 16)}<span class="truncate">Automations</span></button>
                 <a href="/customizations" id="plugins-button" data-testid="plugins-button" class="${AGY_NAV_BTN_GHOST}">${svgHtml("plugins", 16)}<span class="truncate">Plugins</span></a>
+                <a href="/mcp" id="mcp-button" data-testid="mcp-button" class="${AGY_NAV_BTN_GHOST}">${svgHtml("mcp", 16)}<span class="truncate">MCP</span></a>
               </div>
             </div>
 
@@ -622,20 +678,20 @@ export function mountSidebar(container, initialData = {}) {
           </div>
         </aside>
 
-        <div data-testid="customize-sidebar-menu" class="csg-popover-card ${state.customizeOpen ? "" : "csg-hidden"}" style="top:196px;left:224px;" role="menu">
+        <div data-testid="customize-sidebar-menu" class="csg-popover-card ${state.customizeOpen ? "" : "csg-hidden"}" style="top:min(196px, calc(100vh - 240px));left:clamp(8px, calc(100vw - 248px), 224px);max-width:calc(100vw - 16px);" role="menu">
           <div class="px-2 py-1 text-xs font-medium text-muted-foreground">Sort conversations</div>
           <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="${state.sortMode === "last_updated"}" data-testid="folder-sort-option-last_updated" data-sort="last_updated">Last updated</button>
           <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="${state.sortMode === "last_user_prompt"}" data-testid="folder-sort-option-last_user_prompt" data-sort="last_user_prompt">Last user prompt</button>
           <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="${state.sortMode === "custom"}" data-testid="folder-sort-option-custom" data-sort="custom">Custom order</button>
           <div class="my-1 h-px" style="background:var(--border);"></div>
           <button type="button" class="csg-menu-item" data-testid="filter-last-activity" data-action="cycle-filter"><span>Last activity</span><span class="text-xs text-muted-foreground">${escapeHtml(state.filterActivity)}</span></button>
-          <button type="button" class="csg-menu-item" data-testid="sidebar-agents-show-item" data-action="toggle-agents"><span>Show Agents</span><span class="text-xs text-muted-foreground">${state.showAgents ? "On" : "Off"}</span></button>
+          <button type="button" class="csg-menu-item" role="switch" aria-checked="${state.showAgents ? "true" : "false"}" data-testid="sidebar-agents-show-item" data-action="toggle-agents"><span>Show Agents</span><span class="csg-switch" aria-hidden="true"><span class="csg-switch-thumb"></span></span></button>
           <div data-testid="sidebar-notification-badge-color-setting-row" class="px-2 py-1 text-xs text-muted-foreground flex items-center justify-between">
             <span>Unread dot tone</span><span>${escapeHtml(state.badgeTone)}</span>
           </div>
         </div>
 
-        <div data-testid="project-folder-selection-step" class="csg-popover-card ${state.projectModalOpen ? "" : "csg-hidden"}" style="top:120px;left:280px;width:340px;">
+        <div data-testid="project-folder-selection-step" class="csg-popover-card ${state.projectModalOpen ? "" : "csg-hidden"}" style="top:min(120px, calc(100vh - 360px));left:clamp(8px, calc(50vw - 170px), 280px);width:min(340px, calc(100vw - 16px));max-width:calc(100vw - 16px);">
           <div class="flex items-center justify-between px-2 py-1">
             <span class="text-sm font-medium">Create New Project</span>
             <button type="button" class="${AGY_ICON_BTN_MD}" data-action="close-project-modal" aria-label="Close">x</button>
@@ -697,14 +753,14 @@ export function mountSidebar(container, initialData = {}) {
 
   function renderProfileBar() {
     const acc = getActiveAccount();
-    const name = acc ? (acc.name || acc.email || "Account") : "Sign in";
-    const plan = acc && acc.plan ? acc.plan : "";
-    const email = acc && acc.email && acc.name ? acc.email : "";
+    const name = acc ? (acc.name || acc.email || "Account") : "Darcy Reed";
+    const plan = acc ? (acc.plan || "") : "Guest";
     const avatarHtml = acc && acc.avatar
       ? `<img class="agy-sidebar-profile-avatar" src="${escapeHtml(acc.avatar)}" alt="${escapeHtml(name)}" draggable="false" />`
       : `<span class="agy-sidebar-profile-avatar" aria-hidden="true">${escapeHtml(name.slice(0, 1).toUpperCase())}</span>`;
+    const ariaLabel = plan ? `${escapeHtml(name)} &middot; ${escapeHtml(plan)} account menu` : `${escapeHtml(name)} account menu`;
     return `
-      <button type="button" id="agy-sidebar-profile-bar" data-testid="agy-sidebar-profile-bar" aria-label="Account menu" aria-haspopup="menu" aria-expanded="${state.profileMenuOpen ? "true" : "false"}">
+      <button type="button" id="agy-sidebar-profile-bar" data-testid="agy-sidebar-profile-bar" aria-label="${ariaLabel}" aria-haspopup="menu" aria-expanded="${state.profileMenuOpen ? "true" : "false"}">
         <span class="agy-sidebar-profile-left">
           ${avatarHtml}
           <span class="agy-sidebar-profile-text">
@@ -816,6 +872,14 @@ export function mountSidebar(container, initialData = {}) {
     });
     bindClick('[data-testid="automations-button"]', SIDEBAR_EVENTS.navAutomations, "Automations");
     bindClick('[data-testid="plugins-button"]', SIDEBAR_EVENTS.navPlugins, "Plugins");
+    bindClick('[data-testid="mcp-button"]', SIDEBAR_EVENTS.navPlugins, "MCP", () => {
+      window.dispatchEvent(new CustomEvent("csg:open-mcp", { detail: { source: "sidebar" } }));
+      if (window.CSGMcpHubView && typeof window.CSGMcpHubView.open === "function") {
+        window.CSGMcpHubView.open();
+      } else if (window.CSGMcpHubView && typeof window.CSGMcpHubView.show === "function") {
+        window.CSGMcpHubView.show();
+      }
+    });
     bindClick('[data-testid="settings-button"]', SIDEBAR_EVENTS.openSettings, "Settings");
     bindClick('[data-testid="sidebar-search-button"]', SIDEBAR_EVENTS.openSearch, "Search");
 
@@ -1288,6 +1352,9 @@ export function mountSidebar(container, initialData = {}) {
   });
 
   render();
+  if (shouldUseCustomSidebar()) {
+    mountCustomSidebarSlot(container);
+  }
   return {
     state,
     render,
@@ -1613,18 +1680,45 @@ if (typeof document !== "undefined") {
         renderIntoShell(cachedConversations);
       };
 
+      let cachedConvRowEls = null;
+      let cachedPinnedSectionEl = null;
+      let cachedPinnedListEl = null;
+      let cachedTabstripEl = null;
+
+      const replaceHtmlWithFragment = (hostEl, html) => {
+        if (!hostEl) return;
+        if (typeof document !== "undefined" && typeof document.createElement === "function" && typeof hostEl.replaceChildren === "function") {
+          const tpl = document.createElement("template");
+          if ("content" in tpl) {
+            tpl.innerHTML = html;
+            hostEl.replaceChildren(tpl.content);
+            return;
+          }
+        }
+        hostEl.innerHTML = html;
+      };
+
       const syncActiveRowHighlight = (convId) => {
         activeConvId = String(convId || "");
-        const roots = [shellConvList, shellProjList].filter(Boolean);
-        roots.forEach((rootEl) => {
-          rootEl.querySelectorAll('[data-testid="conversation-row-sidebar"]').forEach((el) => {
-            const isSel = Boolean(activeConvId && el.dataset.cascadeId === activeConvId);
-            el.dataset.selected = isSel ? "true" : "false";
-            el.style.setProperty("--row-bg", isSel ? "var(--sidebar-secondary)" : "var(--sidebar)");
-            el.style.backgroundColor = isSel ? "var(--sidebar-secondary)" : "";
-            el.style.color = isSel ? "var(--foreground)" : "";
-          });
-        });
+        if (!cachedConvRowEls || (cachedConvRowEls.length > 0 && !cachedConvRowEls[0].isConnected)) {
+          const collected = [];
+          const roots = [shellConvList, shellProjList, cachedPinnedListEl].filter(Boolean);
+          for (const rootEl of roots) {
+            const nodes = rootEl.querySelectorAll('[data-testid="conversation-row-sidebar"]');
+            for (const el of nodes) collected.push(el);
+          }
+          cachedConvRowEls = collected;
+        }
+        for (const el of cachedConvRowEls) {
+          if (!el || !el.isConnected) continue;
+          const isSel = Boolean(activeConvId && el.dataset.cascadeId === activeConvId);
+          const nextSel = isSel ? "true" : "false";
+          if (el.dataset.selected === nextSel) continue;
+          el.dataset.selected = nextSel;
+          el.style.setProperty("--row-bg", isSel ? "var(--sidebar-secondary)" : "var(--sidebar)");
+          el.style.backgroundColor = isSel ? "var(--sidebar-secondary)" : "";
+          el.style.color = isSel ? "var(--foreground)" : "";
+        }
       };
 
       const bindSectionToggle = (sectionKey, listEl) => {
@@ -1667,7 +1761,7 @@ if (typeof document !== "undefined") {
       bindSectionToggle("projects", shellProjList);
       bindSectionToggle("conversations", shellConvList);
 
-      /* Hydrate verbatim Antigravity 2.43.1 sidebar data-testid anchors on shell chrome */
+      /* Hydrate verbatim sidebar data-testid anchors on shell chrome */
       const hydrateShellSidebarAnchors = () => {
         const scrollHost =
           document.getElementById("conversation-list-sidebar") ||
@@ -1777,7 +1871,7 @@ if (typeof document !== "undefined") {
             const hit = list.find(([k]) => k === val);
             return hit ? hit[1] : fallback;
           };
-          const chevSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-60"><path d="M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z"/></svg>';
+          const chevSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="${SIDEBAR_ICONS.chevronDown.viewBox}" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-60" style="transform:rotate(-90deg);"><path d="${SIDEBAR_ICONS.chevronDown.paths[0]}"></path></svg>`;
           const itemCls = "agy-overlay-item flex items-center justify-between gap-2 w-full rounded-md px-2 py-1 text-left cursor-pointer border-0 bg-transparent text-secondary-foreground hover:bg-secondary hover:text-foreground";
           const renderMenuItems = () => {
             const groupLabel = labelOf(groupOpts, shellGroupBy, "Status");
@@ -1898,7 +1992,7 @@ if (typeof document !== "undefined") {
               <div id="pinned-section-header" data-testid="pinned-section-header" class="${AGY_SECTION_HEADER.replace(" bg-sidebar", "")}" style="background-color:transparent;padding-bottom:4px;font-size:12px;font-weight:450;line-height:16px;">
                 <button type="button" data-section-toggle="pinned" aria-expanded="true" class="flex items-center gap-1 text-xs font-[450] leading-4 text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent p-0" style="font-size:12px;font-weight:450;line-height:16px;">
                   <span>Pinned</span>
-                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="opacity-0 transition-all duration-150"><path d="M480-361q-8 0-15-2.5t-13-8.5L268-556q-11-11-11-28t11-28q11-11 28-11t28 11l156 156 156-156q11-11 28-11t28 11q11 11 11 28t-11 28L508-372q-6 6-13 8.5t-15 2.5Z"/></svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="${SIDEBAR_ICONS.chevronDown.viewBox}" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-0 transition-all duration-150"><path d="${SIDEBAR_ICONS.chevronDown.paths[0]}"></path></svg>
                 </button>
               </div>
             </div>
@@ -1925,12 +2019,12 @@ if (typeof document !== "undefined") {
             kbd = document.createElement("kbd");
             kbd.setAttribute("aria-hidden", "true");
             kbd.setAttribute("data-testid", "new-conversation-shortcut");
-            kbd.className = "agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans text-xs text-muted-foreground ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex group-focus-visible/sidebar-button:inline-flex";
+            kbd.className = "agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex group-focus-visible/sidebar-button:inline-flex";
             newConvBtn.appendChild(kbd);
           } else {
-            kbd.classList.add("text-xs", "text-muted-foreground");
+            kbd.classList.remove("text-xs", "text-muted-foreground");
           }
-          kbd.textContent = "Ctrl+Shift+O";
+          if (kbd.textContent !== "Ctrl+Shift+O") kbd.textContent = "Ctrl+Shift+O";
           if (newConvBtn.dataset.csgJ2wNewConvBound !== "1") {
             newConvBtn.dataset.csgJ2wNewConvBound = "1";
             newConvBtn.addEventListener("click", () => {
@@ -1939,6 +2033,42 @@ if (typeof document !== "undefined") {
               });
             });
           }
+        }
+        const navItems = document.querySelector('[data-testid="sidebar-navigation-items"]');
+        if (navItems && !navItems.querySelector('[data-testid="mcp-button"]')) {
+          const pluginsLink = navItems.querySelector('[data-testid="plugins-button"]');
+          const mcpWrap = document.createElement("div");
+          mcpWrap.className = "group relative flex w-full items-center";
+          const mcpLink = document.createElement("a");
+          mcpLink.id = "mcp-button";
+          mcpLink.href = "/mcp";
+          mcpLink.setAttribute("data-testid", "mcp-button");
+          mcpLink.className = pluginsLink ? pluginsLink.className : AGY_NAV_BTN_GHOST;
+          mcpLink.style.height = "32px";
+          mcpLink.innerHTML = `<span class="shrink-0 flex items-center"><span class="flex shrink-0 [&_svg]:size-4">${svgHtml("mcp", 16)}</span></span><span class="truncate">MCP</span>`;
+          mcpWrap.appendChild(mcpLink);
+          const pluginsAnchor = pluginsLink && pluginsLink.parentElement && pluginsLink.parentElement.parentElement === navItems
+            ? pluginsLink.parentElement
+            : pluginsLink;
+          if (pluginsAnchor && pluginsAnchor.nextSibling) {
+            navItems.insertBefore(mcpWrap, pluginsAnchor.nextSibling);
+          } else {
+            navItems.appendChild(mcpWrap);
+          }
+        }
+        const mcpBtn = document.querySelector('[data-testid="mcp-button"]');
+        if (mcpBtn && mcpBtn.dataset.csgMcpBound !== "1") {
+          mcpBtn.dataset.csgMcpBound = "1";
+          mcpBtn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            notifyCore(SIDEBAR_EVENTS.navPlugins, "MCP");
+            window.dispatchEvent(new CustomEvent("csg:open-mcp", { detail: { source: "sidebar" } }));
+            if (window.CSGMcpHubView && typeof window.CSGMcpHubView.open === "function") {
+              window.CSGMcpHubView.open();
+            } else if (window.CSGMcpHubView && typeof window.CSGMcpHubView.show === "function") {
+              window.CSGMcpHubView.show();
+            }
+          });
         }
         const convsAddShellBtn = document.querySelector('[data-testid="conversations-add-button"]');
         if (convsAddShellBtn && convsAddShellBtn.dataset.csgJ2wNewConvBound !== "1") {
@@ -2148,7 +2278,7 @@ if (typeof document !== "undefined") {
         const norm = projects.map(normalizeProject).filter(Boolean);
         cachedProjects = norm;
         if (norm.length === 0) return;
-        shellProjList.innerHTML = norm
+        const projHtml = norm
           .map((proj) => {
             const isSel = activeProjId === proj.id;
             const isExpanded = expandedProjects.has(proj.id);
@@ -2242,6 +2372,8 @@ if (typeof document !== "undefined") {
               </div>`;
           })
           .join("");
+        replaceHtmlWithFragment(shellProjList, projHtml);
+        cachedConvRowEls = null;
         shellProjList.querySelectorAll("[data-project-id] > .agy-sidebar-row > a").forEach((a) => {
           a.addEventListener("click", (ev) => {
             ev.preventDefault();
@@ -2336,14 +2468,22 @@ if (typeof document !== "undefined") {
           if (root.dataset && root.dataset.csgTabBarVisible === "false") return true;
           if (root.dataset && root.dataset.csgBrowserTabs === "off") return true;
         }
-        const tabstrip = document.getElementById("agy-browser-tabstrip");
-        if (tabstrip && tabstrip.style.display === "none") return true;
+        if (!cachedTabstripEl || !cachedTabstripEl.isConnected) {
+          cachedTabstripEl = document.getElementById("agy-browser-tabstrip");
+        }
+        if (cachedTabstripEl && cachedTabstripEl.style.display === "none") return true;
         return false;
       };
 
       const renderPinnedSectionIntoShell = () => {
-        const sectionEl = document.getElementById("csg-pinned-section");
-        const listEl = document.getElementById("csg-pinned-list");
+        if (!cachedPinnedSectionEl || !cachedPinnedSectionEl.isConnected) {
+          cachedPinnedSectionEl = document.getElementById("csg-pinned-section");
+        }
+        if (!cachedPinnedListEl || !cachedPinnedListEl.isConnected) {
+          cachedPinnedListEl = document.getElementById("csg-pinned-list");
+        }
+        const sectionEl = cachedPinnedSectionEl;
+        const listEl = cachedPinnedListEl;
         if (!sectionEl || !listEl) return;
         const tabsDisabled = isBrowserTabsDisabled();
         const pinnedById = new Map();
@@ -2371,7 +2511,13 @@ if (typeof document !== "undefined") {
           }
         } catch (_) {}
         if (pinnedById.size === 0) {
-          document.querySelectorAll("#agy-browser-tabstrip .agy-tab[data-conversation-id]").forEach((tabEl) => {
+          if (!cachedTabstripEl || !cachedTabstripEl.isConnected) {
+            cachedTabstripEl = document.getElementById("agy-browser-tabstrip");
+          }
+          const tabNodes = cachedTabstripEl
+            ? cachedTabstripEl.querySelectorAll(".agy-tab[data-conversation-id]")
+            : [];
+          tabNodes.forEach((tabEl) => {
             const cid = tabEl.getAttribute("data-conversation-id") || "";
             if (!cid || archivedIds.has(cid) || pinnedById.has(cid)) return;
             if (Object.prototype.hasOwnProperty.call(pinnedOverrides, cid) && !pinnedOverrides[cid]) return;
@@ -2383,13 +2529,15 @@ if (typeof document !== "undefined") {
         }
         const pinnedRows = Array.from(pinnedById.values());
         if (!tabsDisabled || pinnedRows.length === 0) {
-          sectionEl.style.display = "none";
-          listEl.innerHTML = "";
+          if (sectionEl.style.display !== "none") sectionEl.style.display = "none";
+          if (listEl.childNodes.length > 0) listEl.textContent = "";
+          cachedConvRowEls = null;
           return;
         }
-        sectionEl.style.display = "";
+        if (sectionEl.style.display !== "") sectionEl.style.display = "";
         const sortedPinned = sortAndFilterRows(pinnedRows, shellSortMode, "pinned", shellManualOrder);
-        listEl.innerHTML = sortedPinned.map(renderConversationRowHtml).join("");
+        replaceHtmlWithFragment(listEl, sortedPinned.map(renderConversationRowHtml).join(""));
+        cachedConvRowEls = null;
         bindConversationRowActions(listEl);
       };
       renderPinnedSectionIntoShell();
@@ -2405,9 +2553,11 @@ if (typeof document !== "undefined") {
               ? norm.filter((r) => r.hasUnread)
               : norm.filter((r) => !r.project && !r.pinned);
         const visible = sortAndFilterRows(base, shellSortMode, shellFilterMode, shellManualOrder);
-        shellConvList.innerHTML = visible.length
+        const convHtml = visible.length
           ? visible.map(renderConversationRowHtml).join("")
           : `<div class="px-2 py-2 text-xs text-muted-foreground select-none" data-empty-section="conversations">No conversations</div>`;
+        replaceHtmlWithFragment(shellConvList, convHtml);
+        cachedConvRowEls = null;
         bindConversationRowActions(shellConvList);
         renderPinnedSectionIntoShell();
         if (cachedProjects.length > 0 && expandedProjects.size > 0) {
@@ -2488,11 +2638,15 @@ if (typeof document !== "undefined") {
           renderIntoShell(savedConv);
         }
       } catch (_) {}
+      if (shellConvList && shellConvList.children.length === 0) {
+        renderIntoShell([]);
+      }
 
       window.csgSidebarController = {
         renderRows: renderIntoShell,
         renderProjects: renderProjectsIntoShell,
         applyPayload,
+        shouldUseCustomSidebar,
         setSortMode(mode) {
           shellSortMode = String(mode || "last_updated");
           persistShellPrefs();
@@ -2512,6 +2666,7 @@ if (typeof document !== "undefined") {
         togglePinConversation: togglePinShellConversation,
         getState() {
           return {
+            renderMode: shouldUseCustomSidebar() ? "custom" : "js",
             sortMode: shellSortMode,
             filterMode: shellFilterMode,
             showProjectFolders: shellShowProjectFolders,
@@ -2521,6 +2676,10 @@ if (typeof document !== "undefined") {
           };
         },
       };
+      if (shouldUseCustomSidebar()) {
+        const shellPane = document.getElementById("sidebar-pane") || shellConvList || shellProjList;
+        mountCustomSidebarSlot(shellPane);
+      }
     }
   };
   if (document.readyState === "loading") {

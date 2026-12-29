@@ -75,7 +75,26 @@ typedef enum csg_uikit_surface_id {
 	CSG_SURF_ID_SIDEBAR_PORT    = 17,  /* events 2900..2999 */
 	CSG_SURF_ID_CHAT_RUNTIME    = 18,  /* events 3000..3099 */
 	CSG_SURF_ID_HMR             = 19,  /* events 3100..3199 */
-	CSG_SURF_ID_COUNT           = 20
+	CSG_SURF_ID_FIREJAIL        = 20,  /* events 3200..3299 */
+	CSG_SURF_ID_REMOTE          = 21,  /* events 3300..3399 */
+	CSG_SURF_ID_AUTOMATIONS     = 22,  /* events 3400..3499 */
+	CSG_SURF_ID_PLUGINS         = 23,  /* events 3500..3599 */
+	CSG_SURF_ID_AUX             = 24,  /* events 5100..5199 */
+	CSG_SURF_ID_MODELPOP        = 25,  /* events 600..699 */
+	CSG_SURF_ID_FOOTER          = 26,  /* events 1100..1199 */
+	CSG_SURF_ID_CHROME          = 27,  /* events 1700..1799 */
+	CSG_SURF_ID_STATUS_EXPAND   = 28,  /* events 5200..5299 */
+	CSG_SURF_ID_MARKETPLACE     = 29,  /* events 3600..3699 */
+	CSG_SURF_ID_TERM_VIEW       = 30,  /* events 5201..5214 */
+	CSG_SURF_ID_BROWSER         = 31,  /* events 1501..1531 */
+	CSG_SURF_ID_SWARM_PANEL     = 32,  /* events 9200..9299 */
+	CSG_SURF_ID_MCP             = 33,  /* events 200..336 */
+	CSG_SURF_ID_EDITOR          = 34,  /* events 1200..1299 */
+	CSG_SURF_ID_OVERVIEW        = 35,  /* events 5200..5299 */
+	CSG_SURF_ID_HOTBOX          = 36,  /* events 3600..3699 */
+	CSG_SURF_ID_QRSYNC          = 37,  /* events 9100..9199 */
+	CSG_SURF_ID_MCP_HUB         = 38,  /* events 770..786 */
+	CSG_SURF_ID_COUNT           = 39
 } csg_uikit_surface_id_t;
 
 #ifdef __cplusplus

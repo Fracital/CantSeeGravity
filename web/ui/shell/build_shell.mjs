@@ -4,7 +4,7 @@
  * Consumes:
  *   - getHeadTags({ deferJetbox: true }) and getInlineSpriteMarkup() from web/ui/assets/delivery.mjs
  *   - CSG_DEFAULT_APPEARANCE from web/ui/settings/settings_data.js (single source of truth)
- * Paints the complete Antigravity Christmas + threads shell on byte 1 with
+ * Paints the complete Darkmatter + threads shell on byte 1 with
  * zero spinner, zero external font CDN calls, and deduplicated inline SVG symbols.
  */
 
@@ -23,13 +23,22 @@ const __dirname = path.dirname(__filename);
 
 const headTags = getHeadTags({ deferJetbox: true });
 const rawInlineSprite = getInlineSpriteMarkup();
-const winControlsHtml = getTabstripWinControlsHtml();
+const githubOctocatBtnHtml =
+  '<a id="tabstrip-github-btn" href="https://github.com/Fracital/Darkmatter" target="_blank" rel="noopener noreferrer" class="agy-tabstrip-action" data-testid="tabstrip-github-button" data-web-only="1" aria-label="Darkmatter on GitHub" title="Darkmatter on GitHub">' +
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>' +
+  '</a>';
+const winControlsHtml = getTabstripWinControlsHtml().replace(
+  '<button id="tabstrip-downloads-btn"',
+  `${githubOctocatBtnHtml}<button id="tabstrip-downloads-btn" data-web-only="1"`
+);
 const winControlsCss = getTabstripWinControlsCss();
 const navArrowsHtml = getNavArrowsHtml();
 const openEditorButtonHtml = getOpenEditorButtonHtml();
 const defaultThemeCss = buildThemeCss(CSG_DEFAULT_APPEARANCE.theme);
-const orchestratorFamilySvg = '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo" style="display:block;width:14px;height:14px;"><defs><linearGradient id="csg-gem-sparkle" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient><radialGradient id="csg-gem-r" cx="50%" cy="6%" r="48%"><stop offset="0%" stop-color="#EA4335"/><stop offset="48%" stop-color="#EA4335" stop-opacity="0.92"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient><radialGradient id="csg-gem-y" cx="6%" cy="50%" r="48%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="48%" stop-color="#FBBC04" stop-opacity="0.92"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient><radialGradient id="csg-gem-g" cx="50%" cy="94%" r="48%"><stop offset="0%" stop-color="#34A853"/><stop offset="48%" stop-color="#34A853" stop-opacity="0.92"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient><radialGradient id="csg-gem-b" cx="94%" cy="50%" r="48%"><stop offset="0%" stop-color="#4285F4"/><stop offset="48%" stop-color="#4285F4" stop-opacity="0.95"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-sparkle)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-b)"/></svg>';
+const orchestratorFamilySvg = '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo agy-model-logo" style="display:block;width:14px;height:14px;"><defs><linearGradient id="csg-gem-sparkle" x1="15%" y1="15%" x2="85%" y2="85%"><stop offset="0%" stop-color="#b668a4"/><stop offset="48%" stop-color="#3884f4"/><stop offset="100%" stop-color="#4cbd9f"/></linearGradient><radialGradient id="csg-gem-r" cx="50%" cy="6%" r="52%"><stop offset="0%" stop-color="#b668a4"/><stop offset="45%" stop-color="#994b75" stop-opacity="0.72"/><stop offset="100%" stop-color="#994b75" stop-opacity="0"/></radialGradient><radialGradient id="csg-gem-y" cx="6%" cy="50%" r="50%"><stop offset="0%" stop-color="#caaa6f"/><stop offset="48%" stop-color="#c8af6c" stop-opacity="0.78"/><stop offset="100%" stop-color="#c8af6c" stop-opacity="0"/></radialGradient><radialGradient id="csg-gem-g" cx="50%" cy="94%" r="52%"><stop offset="0%" stop-color="#4cbd9f"/><stop offset="48%" stop-color="#3eaf91" stop-opacity="0.78"/><stop offset="100%" stop-color="#3eaf91" stop-opacity="0"/></radialGradient><radialGradient id="csg-gem-b" cx="94%" cy="50%" r="54%"><stop offset="0%" stop-color="#3990f9"/><stop offset="52%" stop-color="#3884f4" stop-opacity="0.82"/><stop offset="100%" stop-color="#3884f4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-sparkle)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-b)"/></svg>';
 const jointIconSvg = getJointIconSvg({ size: 18 });
+const chromeProductIconSvg = '<svg xmlns="http://www.w3.org/2000/svg" data-chrome-icon="/brand/svg/chrome-product-icon.svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M375.46-372.46Q418.62-329.31 480-329.31t104.54-43.15T627.69-477T584.54-581.54T480-624.69T375.46-581.54T332.31-477t43.15,104.54ZM480-255.46q11.85,0 23.08-1.19t22.08-3.81L438.46-110.77Q299-126.62 204.89-230.08t-94.11-246.8q0-38.84 7.42-75.37t22.27-69.82l147.62,255.8q28.6,49.87 79.35,80.34T480-255.46Zm0.09-443.07q-73.82,0-131.04,42.92T269.69-546.23L183-695.92q50.77-68.61 127.78-109.46t169.23-40.85q91.3,0 167.76,40.23T775.38-698.54H480.09Zm337.83,73.85q15.46,33.92 23.38,71.04t7.92,76.78q0,142.99-93.61,246.31T524.15-110.77L671.97-366.3q13.86-23.98 21.71-52.12T701.54-477q0-43.33-15.15-80.66t-41.85-67.03H817.92Z"/></svg>';
+const chromeProductIcon14Svg = chromeProductIconSvg.replace('width="16" height="16"', 'width="14" height="14"');
 const usageBarChartSvg = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pointer-events-none outline-none"><path d="M8 2a6 6 0 1 1-4.24 1.76"/><path d="M8 5v3.5l2.2 1.3"/></svg>';
 const overviewToggleBtnHtml =
   '<button id="titlebar-open-editor" type="button" data-testid="toggle-overview-panel" data-overview-panel-toggle="" aria-label="Toggle Overview" title="Toggle Overview (Ctrl+Alt+O)" aria-pressed="false" data-no-drag="" style="app-region: no-drag;" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary">' +
@@ -108,12 +117,14 @@ const html = `<!doctype html>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Darkmatter" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" type="image/svg+xml" href="/brand/svg/favicon.svg" />
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/woff2/google-sans-53.70ed1327.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/woff2/google-sans-26.6dc293df.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/woff2/google-sans-code-75.98eee6fe.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/woff2/google-sans-flex-85.6d0e3e0d.woff2" crossorigin />
+  <link rel="preload" as="fetch" href="/csg_hot.wasm" crossorigin />
 ${headTags}
   <link rel="stylesheet" href="shell_append.css" />
   <link rel="stylesheet" href="/ui/automations/automations.css" />
@@ -123,7 +134,7 @@ ${headTags}
   <script>(function(){try{var r=document.documentElement;var raw=localStorage.getItem("csg.settings.state.v1");if(raw){var s=JSON.parse(raw);if(s&&typeof s.theme==="string"&&s.theme){r.setAttribute("data-csg-theme",s.theme);r.setAttribute("data-agy-theme",s.theme);}if(s&&typeof s.wallpaper==="string"&&s.wallpaper){r.setAttribute("data-agy-wallpaper",s.wallpaper);}if(s&&s.showBrowserTabBar===false){r.setAttribute("data-agy-tabbar-enabled","0");}}if(localStorage.getItem("csg.tabstrip.visible")==="0"){r.setAttribute("data-agy-tabbar-enabled","0");}}catch(_){}})();</script>
 </head>
 <body class="dark overlay-scrollbars" data-agy-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-csg-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-agy-font="google-sans" data-csg-destination="NewRun">
-  <script>(function(){try{var r=document.documentElement,b=document.body;var t=r.getAttribute("data-csg-theme");if(t&&b){b.setAttribute("data-csg-theme",t);b.setAttribute("data-agy-theme",t);}}catch(_){}})();</script>
+  <script>(function(){try{var r=document.documentElement,b=document.body;var t=r.getAttribute("data-csg-theme");if(t&&b){b.setAttribute("data-csg-theme",t);b.setAttribute("data-agy-theme",t);}var w=window,ua=String((navigator&&navigator.userAgent)||""),isDesk=Boolean(w.__CSG_IS_DESKTOP__===true||w.csgDesktop===true||w.agyBridge||w.electronAPI||(w.chrome&&w.chrome.webview)||(w.webkit&&w.webkit.messageHandlers&&w.webkit.messageHandlers.csg)||(typeof process!=="undefined"&&process&&process.versions&&process.versions.electron)||/Electron|DarkmatterDesktop|CantSeeGravity/i.test(ua));if(b){b.dataset.csgDesktopApp=isDesk?"1":"0";b.dataset.csgBrowserMode=isDesk?"0":"1";}if(isDesk){var dl=document.getElementById("tabstrip-downloads-btn"),gh=document.getElementById("tabstrip-github-btn");if(dl)dl.hidden=true;if(gh)gh.hidden=true;}}catch(_){}})();</script>
   <!-- Full-viewport byte-1 wallpaper + WebGL threads ribbon shader canvas behind frosted glass panels (#1564) -->
   <div class="csg-threads-wallpaper" aria-hidden="true"></div>
   <canvas id="agy-bg-canvas" aria-hidden="true"></canvas>
@@ -155,7 +166,7 @@ ${tabsHtml}
               <div id="top-left-cluster" class="absolute left-0 top-0 flex items-center shrink-0 z-50" style="height: 40px; padding-top: 0px;">
                 <div class="flex items-center gap-1 pl-2" data-no-drag="" style="app-region: no-drag;">
                   <button id="app-logo-menu-trigger" type="button" data-testid="app-logo-menu-trigger" aria-label="Application Menu" aria-haspopup="menu" data-no-drag="" style="app-region: no-drag;" class="shrink-0 ml-1 mr-1 pl-1 pr-0.5 h-7 flex items-center rounded-lg text-secondary-foreground cursor-pointer outline-none hover:bg-secondary hover:text-foreground focus-visible:bg-secondary focus-visible:text-foreground data-[popup-open]:bg-secondary transition-[background-color,color]">
-                    <svg width="22" height="22" viewBox="0 0 180 180" fill="currentColor" aria-hidden="true"><use href="#csg-icon-72" /></svg>
+                    <svg width="22" height="22" viewBox="0 0 400 400" fill="none" aria-hidden="true"><use href="#csg-icon-72" /></svg>
                     ${iconUse("csg-icon-77", 14)}
                   </button>
                   <button id="sidebar-toggle" type="button" data-testid="sidebar-toggle" aria-label="Toggle Sidebar" aria-expanded="true" data-no-drag="" style="app-region: no-drag;" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
@@ -164,6 +175,18 @@ ${tabsHtml}
                   ${navArrowsHtml}
                   <button id="sidebar-search-button" type="button" data-testid="sidebar-search-button" aria-label="Search Conversations" data-no-drag="" style="app-region: no-drag;" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                     <span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center">${iconUse("csg-icon-86", 18, "pointer-events-none outline-none")}</span></span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 2b. Pinned Top-right Cluster: Right Side Panel toggle (never shifts when aux panel slides open) -->
+              <div id="top-right-cluster" class="absolute right-0 top-0 flex items-center shrink-0 z-50" style="right: 8px; height: 40px; padding-top: 0px;">
+                <div class="flex items-center gap-1" data-no-drag="" style="app-region: no-drag;">
+                  <button id="toggle-aux-sidebar" type="button" data-testid="toggle-aux-sidebar" aria-label="Toggle Side Panel" aria-expanded="false" aria-pressed="false" data-no-drag="" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary" style="app-region: no-drag;">
+                    <span class="relative flex items-center justify-center" style="width: 18px; height: 18px;">
+                      <span data-aux-icon="closed" class="absolute inset-0 flex items-center justify-center">${iconUse("csg-icon-87", 18, "pointer-events-none outline-none")}</span>
+                      <span data-aux-icon="open" class="absolute inset-0 flex items-center justify-center" style="display: none;"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><path d="M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM580-200V-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H580Z"/></svg></span>
+                    </span>
                   </button>
                 </div>
               </div>
@@ -195,6 +218,13 @@ ${tabsHtml}
                           <a id="plugins-button" href="/plugins" data-testid="plugins-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 group/sidebar-button @container/sidebar-button select-none font-normal rounded-lg py-1.5 flex-grow w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="height: 32px;">
                             <span class="shrink-0 flex items-center"><span class="flex shrink-0 [&_svg]:size-4">${iconUse("csg-icon-02", 16)}</span></span>
                             <span class="truncate">Plugins</span>
+                          </a>
+                        </div>
+
+                        <div class="group relative flex w-full items-center">
+                          <a id="mcp-button" href="/mcp" data-testid="mcp-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 group/sidebar-button @container/sidebar-button select-none font-normal rounded-lg py-1.5 flex-grow w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="height: 32px;">
+                            <span class="shrink-0 flex items-center"><span class="flex shrink-0 [&_svg]:size-4"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M440-120v-80h-40q-66 0-113-47t-47-113v-100q-33-14-56.5-41.5T160-564v-156h80v-120h80v120h320v-120h80v120h80v156q0 35-23.5 62.5T720-460v100q0 66-47 113t-113 47h-40v80h-80ZM240-564q0 25 17.5 42.5T300-504h360q25 0 42.5-17.5T720-564v-76H240v76Zm160 284h160q33 0 56.5-23.5T640-360v-64H320v64q0 33 23.5 56.5T400-280Z"/></svg></span></span>
+                            <span class="truncate">MCP</span>
                           </a>
                         </div>
                       </div>
@@ -237,13 +267,13 @@ ${tabsHtml}
                     <!-- 5. Sidebar Footer: continuous frosted glass over #sidebar-pane (no internal divider, #1535 B.2) -->
                     <div id="sidebar-footer" class="flex flex-col gap-px pt-2 px-2">
                       <button id="csg-jail-footer-btn" type="button" data-testid="sidebar-jail-button" data-jail-active="0" data-jail-name="" aria-label="Firejail sandbox switcher: JAIL: none" aria-haspopup="menu" aria-expanded="false" hidden class="agy-button agy-button-custom inline-flex items-center transition-colors select-none outline-none cursor-pointer group/sidebar-button rounded-lg w-full justify-start min-w-0 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="display: none; min-height: 36px; height: 36px; padding: 6px 10px; gap: 8px; border: 0; border-radius: 8px;">
-                        <span class="shrink-0 inline-flex items-center justify-center w-6 h-6 text-foreground/85" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-80q-139-35-229.5-159.5T160-516v-244l320-120 320 120v244q0 152-90.5 276.5T480-80Zm0-84q104-33 172-132t68-220v-189l-240-90-240 90v189q0 121 68 220t172 132Z"/></svg></span>
+                        <span class="shrink-0 inline-flex items-center justify-center w-6 h-6 text-foreground/85" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-100.77Q350.23-136.16 265.12-253.54T180-516V-746.15L480-858.46L780-746.15V-516q0,145.08-85.11,262.46T480-100.77ZM480-164q104-33 172-132t68-220V-705L480-794.62L240-705v189q0,121 68,220T480-164Zm0-315.62Z"/></svg></span>
                         <span data-jail-label="1" class="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-[1.25] text-foreground">JAIL: none</span>
                         <span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true">${iconUse("csg-icon-77", 12)}</span>
                       </button>
-                      <button id="csg-ssh-footer-btn" type="button" data-testid="sidebar-ssh-host-button" aria-label="Remote host switcher: SSH: devbox" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-custom inline-flex items-center transition-colors select-none outline-none cursor-pointer group/sidebar-button rounded-lg w-full justify-start min-w-0 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="min-height: 36px; height: 36px; padding: 6px 10px; gap: 8px; border: 0; border-radius: 8px;">
-                        <span class="shrink-0 inline-flex items-center justify-center w-6 h-6 text-foreground/85" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm120-80 160-160-160-160-56 56 104 104-104 104 56 56Zm200 0h200v-80H480v80Z"/></svg></span>
-                        <span data-ssh-label="1" class="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-[1.25] text-foreground">SSH: devbox</span>
+                      <button id="csg-ssh-footer-btn" type="button" data-testid="sidebar-ssh-host-button" data-execution-mode="browser" data-host-id="browser" aria-label="Workspace switcher: Browser" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-custom inline-flex items-center transition-colors select-none outline-none cursor-pointer group/sidebar-button rounded-lg w-full justify-start min-w-0 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="min-height: 36px; height: 36px; padding: 6px 10px; gap: 8px; border: 0; border-radius: 8px;">
+                        <span data-target-icon="1" class="shrink-0 inline-flex items-center justify-center w-6 h-6 text-foreground/85" aria-hidden="true">${chromeProductIconSvg}</span>
+                        <span data-ssh-label="1" class="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-[1.25] text-foreground">Browser</span>
                         <span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true">${iconUse("csg-icon-77", 12)}</span>
                       </button>
                       ${sidebarFooterHtml}
@@ -261,7 +291,7 @@ ${tabsHtml}
                 <!-- Main Sheet -->
                 <div id="main-sheet" class="agy-sheet browser-hole-ancestor relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent" style="margin-right: 8px; margin-bottom: 8px;">
                   <!-- 2b. Right Header Controls: breadcrumb/service announcement slot + toolbar -->
-                  <div id="agy-header" class="relative shrink-0 flex items-center justify-end gap-1 pr-2 @container/titlebar" data-main-content-header="true" style="height: 40px; app-region: drag;">
+                  <div id="agy-header" class="relative shrink-0 flex items-center justify-end gap-1 @container/titlebar" data-main-content-header="true" style="height: 40px; padding-right: 40px; app-region: drag;">
                     <div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5"><section aria-label="Announcements and tips" class="contents"></section></div>
                     <div id="pane-titlebar-toolbar" data-testid="pane-titlebar-toolbar" class="agy-layout-vars flex items-center justify-end shrink-0" style="transition: opacity 80ms ease-out; padding-right: 0;">
                       <div class="flex items-center gap-1" data-agy-usage-cluster="1" style="app-region: no-drag;">
@@ -277,16 +307,13 @@ ${tabsHtml}
                         </button>
                       </div>
                     </div>
-                    <button id="toggle-aux-sidebar" type="button" data-testid="toggle-aux-sidebar" aria-label="Toggle Side Panel" aria-expanded="false" data-no-drag="" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary" style="app-region: no-drag;">
-                      <span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center">${iconUse("csg-icon-87", 18, "pointer-events-none outline-none")}</span></span>
-                    </button>
                   </div>
 
                   <!-- 7. Home / NewRun Canvas over full-viewport WebGL threads shader (softly rounded inset stage, #1535 B.3) -->
                   <main id="agy-home" class="agy-home relative isolate w-full flex-1 min-h-0 flex flex-col items-center overflow-hidden rounded-xl">
                     <div id="home-scroll" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4">
                       <div id="home-greeting" data-testid="home-greeting" class="flex flex-col items-center select-none">
-                        <svg id="home-greeting-mark" width="112" height="112" viewBox="0 0 180 180" fill="none" aria-hidden="true" class="home-greeting-mark text-foreground transition-all"><use href="#csg-icon-72" /></svg>
+                        <svg id="home-greeting-mark" width="112" height="112" viewBox="0 0 400 400" fill="none" aria-hidden="true" class="home-greeting-mark transition-all"><use href="#csg-icon-72" /></svg>
                         <h1 id="home-greeting-title" class="home-greeting-title text-3xl font-normal tracking-tight text-center text-foreground">Where should we pick up?</h1>
                       </div>
                     </div>
@@ -306,13 +333,13 @@ ${tabsHtml}
                           </div>
                         </div>
                         <div id="csg-composer-workspace-bar" data-only-destination="NewRun" class="csg-workspace-bar flex items-center gap-1 px-2 mb-2 pb-1 text-xs leading-5 text-secondary-foreground">
-                          <button id="csg-remote-switcher" type="button" data-testid="remote-host-switcher" data-location-kind="local" data-location-label="This Computer" aria-label="Select remote host" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary py-1 text-base rounded-full gap-1 pl-2 pr-1.5 max-w-[200px] w-fit select-none font-normal text-foreground hover:text-foreground">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm0 0v-480 480Z"/></svg>
-                            <span id="csg-remote-label" class="truncate flex-1 min-w-0">This Computer</span>
+                          <button id="csg-remote-switcher" type="button" data-testid="remote-host-switcher" data-location-kind="browser" data-location-label="Browser" aria-label="Select workspace target: Browser" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary py-1 text-base rounded-full gap-1 pl-2 pr-1.5 max-w-[200px] w-fit select-none font-normal text-foreground hover:text-foreground">
+                            ${chromeProductIcon14Svg}
+                            <span id="csg-remote-label" class="truncate flex-1 min-w-0">Browser</span>
                             ${iconUse("csg-icon-77", 14)}
                           </button>
                           <button id="csg-jail-switcher" type="button" data-testid="jail-selector-trigger" data-jail-active="0" data-jail-name="" aria-label="Select Firejail sandbox" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary py-1 text-base rounded-full gap-1 pl-2 pr-1.5 max-w-[200px] w-fit select-none font-normal text-foreground hover:text-foreground">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M480-80q-139-35-229.5-159.5T160-516v-244l320-120 320 120v244q0 152-90.5 276.5T480-80Zm0-84q104-33 172-132t68-220v-189l-240-90-240 90v189q0 121 68 220t172 132Z"/></svg>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M480-100.77Q350.23-136.16 265.12-253.54T180-516V-746.15L480-858.46L780-746.15V-516q0,145.08-85.11,262.46T480-100.77ZM480-164q104-33 172-132t68-220V-705L480-794.62L240-705v189q0,121 68,220T480-164Zm0-315.62Z"/></svg>
                             <span id="csg-jail-label" class="truncate flex-1 min-w-0">Jail</span>
                             ${iconUse("csg-icon-77", 14)}
                           </button>
@@ -341,14 +368,15 @@ ${tabsHtml}
                           <div data-testid="input-box-bottom-toolbar" class="agy-composer-footer relative z-[1] flex w-full items-center justify-between py-1 gap-2 text-sm pl-1 pr-2 @container/input-footer">
                             <div class="flex min-w-0 flex-1 items-center gap-1">
                               <button type="button" data-testid="add-context-button" aria-label="Add Context" class="p-1.5 rounded-full text-secondary-foreground hover:bg-secondary cursor-pointer">${iconUse("csg-icon-80", 16)}</button>
-                              <button type="button" data-testid="model-selector-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Select model, current: Orchestrator Gemini Neon Medium" class="flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors min-w-0 max-w-full">
+                              <button type="button" data-testid="model-selector-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Select model, current: Orchestrator Gemini Neon Medium" style="padding: 0 4px 0 8px; border-color: transparent;" class="flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors min-w-0 max-w-full">
                                 ${orchestratorFamilySvg}
                                 <span data-testid="model-selector-trigger-label" class="min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap supports-[text-box:trim-both_cap_alphabetic]:[text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:my-[max(0px,calc((1lh-1cap)/2))]">Orchestrator</span>
                                 <span class="opacity-70">Gemini Neon Medium</span>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0" data-csg-model-chevron="1"><path d="M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z"></path></svg>
                               </button>
                             </div>
                             <div class="shrink-0 flex items-center gap-0.5">
-                              <button type="button" data-testid="permissions-selector-trigger" aria-label="Agent permissions preset selector, current: Turbo" class="flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors shrink-0 whitespace-nowrap @max-[400px]/input-footer:w-7 @max-[400px]/input-footer:pointer-coarse:w-9 @max-[400px]/input-footer:justify-center @max-[400px]/input-footer:!p-1.5">
+                              <button type="button" data-testid="permissions-selector-trigger" aria-label="Agent permissions preset selector, current: Turbo" style="border-color: transparent;" class="flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors shrink-0 whitespace-nowrap @max-[400px]/input-footer:w-7 @max-[400px]/input-footer:pointer-coarse:w-9 @max-[400px]/input-footer:justify-center @max-[400px]/input-footer:!p-1.5">
                                 ${iconUse("csg-icon-82", 14)}
                                 <span>Turbo</span>
                                 ${iconUse("csg-icon-83", 14)}
@@ -407,12 +435,48 @@ ${tabsHtml}
   <div id="csg-slot-settings"></div>
 
   <!-- 1:1 holiday snow + frost engine, single @ui-accounts PFP dropdown, WASM runtime, and post-paint hydration bridge -->
+  <script defer src="/ui/menus/overlay_coordinator.js"></script>
   <script defer src="holiday_snow.js"></script>
+  <script type="module" defer src="/ui/hot/csg_hot_bridge.js"></script>
   <script defer src="/profile_dropdown.js"></script>
   <script defer src="/pwa/pwa_install.js"></script>
+  <script type="module" defer src="/ui/providers/puter_provider.js"></script>
+  <script type="module" defer src="/ui/dusk/dusk_runtime.js"></script>
   <script type="module" defer src="csg_runtime.js"></script>
   <script type="module" defer src="shell_hydrate.js"></script>
+  <script type="module" defer src="/ui/voice/nemotron_voice_agent.js"></script>
+  <script type="module" defer src="/ui/vdom/csg_vdom_applier.js"></script>
   <script type="module" defer src="/ui/mobile/responsive_mobile.js"></script>
+  <script type="module">
+    (function () {
+      const openOnboarding = async (opts) => {
+        try {
+          const mod = await import("/ui/onboarding/onboarding_flow.js");
+          if (mod && typeof mod.openOnboarding === "function") {
+            return mod.openOnboarding(opts);
+          }
+          if (window.CSGOnboarding && typeof window.CSGOnboarding.open === "function") {
+            return window.CSGOnboarding.open(opts);
+          }
+          if (mod && typeof mod.initOnboardingSurface === "function") {
+            const ctrl = mod.initOnboardingSurface(opts || {});
+            if (ctrl && typeof ctrl.openSurface === "function") ctrl.openSurface();
+            return ctrl;
+          }
+        } catch (_) {}
+        return null;
+      };
+      window.csgOpenOnboarding = openOnboarding;
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const force = sp.get("onboarding") === "1";
+        const optInFirstRun = window.__CSG_AUTO_ONBOARDING__ === true;
+        if (force || optInFirstRun) {
+          void openOnboarding({ force });
+        }
+      } catch (_) {}
+    })();
+  </script>
 </body>
 </html>
 `;

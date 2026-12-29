@@ -1,10 +1,12 @@
 /*
- * Verbatim Antigravity 2.43.1 extracted components:
+ * Verbatim Darkmatter extracted components (based on captured 2.43.1 DOM):
  *   1. Right-sidepane tab strip (#aux-side-panel / [data-side-panel-strip="true"])
  *      Source: parity/dom/live_rip/aux_panel.html and main.js (pGb, yGe, AGe).
  *   2. Review Changes pane (Uncommitted header, collapsible groups, file rows,
  *      basename + RTL dirname, +N/-N diff stats, file diff accordions).
  *      Source: parity/reverse/bundles/main.js (NOd, MOd, SOd, IOd, FOd, Dzd, nGb, gOd, vOd, KKd).
+ *   3. Thin A/B switching via window.CSGVdomApplier?.shouldUseCustom?.("aux"),
+ *      preserving mobile sticky #csg-mobile-aux-header and tab-switch/close events.
  *
  * Pure state-driven renderers: plain JS, zero frameworks, zero innerHTML.
  * Plain ASCII punctuation only.
@@ -12,14 +14,74 @@
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-const ICON_PATHS = Object.freeze({
-  close: "M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z",
-  file: "M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM540-620V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-620H540Z",
-  chevron_right: "M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z",
-  keep: "M640-760v280l68 68q6 6 9 13.5t3 15.5v23q0 17-11.5 28.5T680-320H520v234q0 17-11.5 28.5T480-46q-17 0-28.5-11.5T440-86v-234H280q-17 0-28.5-11.5T240-360v-23q0-8 3-15.5t9-13.5l68-68v-280h-40q-17 0-28.5-11.5T240-800q0-17 11.5-28.5T280-840h400q17 0 28.5 11.5T720-800q0 17-11.5 28.5T680-760h-40Z",
-  review: "M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM200-212.31q0,4.62 3.85,8.46t8.46,3.85H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38ZM310-330h340v-60H310v60Zm0-120h340v-60H310v60Zm0-120h200v-60H310v60Z",
-  terminal: "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H787.69Q818-780 839-759t21,51.31v455.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-640H160v387.69q0,5.39 3.46,8.85t8.85,3.46ZM277.69-310l120-120-120-120-42.15,42.15L313.38-430l-77.84,77.85L277.69-310ZM480-310h200v-60H480v60Z",
-  tab: "M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM640-200H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H640v560Zm-60,0V-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H580Z"
+const ICON_SPECS = Object.freeze({
+  close: Object.freeze({
+    viewBox: "0 -960 960 960",
+    fill: "currentColor",
+    paths: Object.freeze([
+      "M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"
+    ])
+  }),
+  file: Object.freeze({
+    viewBox: "0 -960 960 960",
+    fill: "currentColor",
+    paths: Object.freeze([
+      "M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM540-620V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-620H540ZM240-800v180V-800v180v447.69q0,4.62 0,8.46t0,3.85t0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85Z"
+    ])
+  }),
+  chevron_right: Object.freeze({
+    viewBox: "0 -960 960 960",
+    fill: "currentColor",
+    paths: Object.freeze([
+      "M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"
+    ])
+  }),
+  keep: Object.freeze({
+    viewBox: "0 -960 960 960",
+    fill: "currentColor",
+    paths: Object.freeze([
+      "M640-760v280l68 68q6 6 9 13.5t3 15.5v23q0 17-11.5 28.5T680-320H520v234q0 17-11.5 28.5T480-46q-17 0-28.5-11.5T440-86v-234H280q-17 0-28.5-11.5T240-360v-23q0-8 3-15.5t9-13.5l68-68v-280h-40q-17 0-28.5-11.5T240-800q0-17 11.5-28.5T280-840h400q17 0 28.5 11.5T720-800q0 17-11.5 28.5T680-760h-40Z"
+    ])
+  }),
+  review: Object.freeze({
+    viewBox: "0 -960 960 960",
+    fill: "currentColor",
+    paths: Object.freeze([
+      "M510-530h60v-80h80v-60H570v-80H510v80H430v60h80v80ZM430-370H650v-60H430v60ZM332.31-220Q302-220 281-241t-21-51.31V-827.69Q260-858 281-879t51.31-21H610L820-690v397.69Q820-262 799-241t-51.31,21H332.31Zm0-60H747.69q4.62,0 8.46-3.85t3.85-8.46V-660L580-840H332.31q-4.62,0-8.46,3.85T320-827.69v535.38q0,4.62 3.85,8.46t8.46,3.85Zm-160,220Q142-60 121-81t-21-51.31V-660h60v527.69q0,4.62 3.85,8.46t8.46,3.85H580v60H172.31ZM320-280q0,0 0-3.85t0-8.46V-827.69q0-4.62 0-8.46t0-3.85v180v367.69q0,4.62 0,8.46t0,3.85Z"
+    ])
+  }),
+  terminal: Object.freeze({
+    viewBox: "0 0 24 24",
+    fill: "none",
+    pathFill: "currentColor",
+    evenOddFirst: true,
+    paths: Object.freeze([
+      "M4.02975 19.9703C4.38308 20.3234 4.80908 20.5 5.30775 20.5H18.6923C19.1909 20.5 19.6169 20.3234 19.9703 19.9703C20.3234 19.6169 20.5 19.1909 20.5 18.6923V5.30775C20.5 4.80908 20.3234 4.38308 19.9703 4.02975C19.6169 3.67658 19.1909 3.5 18.6923 3.5H5.30775C4.80908 3.5 4.38308 3.67658 4.02975 4.02975C3.67658 4.38308 3.5 4.80908 3.5 5.30775V18.6923C3.5 19.1909 3.67658 19.6169 4.02975 19.9703ZM5.09625 5.09625C5.16025 5.03208 5.23075 5 5.30775 5H18.6923C18.7693 5 18.8398 5.03208 18.9038 5.09625C18.9679 5.16025 19 5.23075 19 5.30775V18.6923C19 18.7693 18.9679 18.8398 18.9038 18.9038C18.8398 18.9679 18.7693 19 18.6923 19H5.30775C5.23075 19 5.16025 18.9679 5.09625 18.9038C5.03208 18.8398 5 18.7693 5 18.6923V5.30775C5 5.23075 5.03208 5.16025 5.09625 5.09625Z",
+      "M11.25 15.8122C11.0375 15.8122 10.8594 15.7403 10.7158 15.5965C10.5719 15.4526 10.5 15.2745 10.5 15.062C10.5 14.8493 10.5719 14.6712 10.7158 14.5277C10.8594 14.384 11.0375 14.3122 11.25 14.3122H15.25C15.4625 14.3122 15.6406 14.3841 15.7842 14.528C15.9281 14.6718 16 14.85 16 15.0625C16 15.2751 15.9281 15.4532 15.7842 15.5967C15.6406 15.7404 15.4625 15.8122 15.25 15.8122H11.25Z",
+      "M7.223 8.49222L8.72689 9.99995L7.22795 11.4915C7.07928 11.6401 7.00495 11.8167 7.00495 12.0212C7.00495 12.2257 7.07928 12.4023 7.22795 12.551C7.37661 12.6996 7.5517 12.774 7.7532 12.774C7.95453 12.774 8.1307 12.6996 8.2817 12.551L10.2076 10.6327C10.3883 10.4519 10.4786 10.2409 10.4786 9.99995C10.4786 9.75895 10.3883 9.54803 10.2076 9.3672L8.27675 7.43272C8.12575 7.28405 7.94959 7.20972 7.74825 7.20972C7.54675 7.20972 7.37166 7.28405 7.223 7.43272C7.07433 7.58138 7 7.75797 7 7.96247C7 8.16697 7.07433 8.34355 7.223 8.49222Z"
+    ])
+  }),
+  browser: Object.freeze({
+    viewBox: "0 -960 960 960",
+    fill: "currentColor",
+    paths: Object.freeze([
+      "M332.5-129.96q-69.35-29.96-120.96-81.58T129.96-332.5T100-480.31t29.96-147.5t81.58-120.65T332.5-830.04T480.31-860t147.5,29.96t120.65,81.58t81.58,120.65T860-480.31T830.04-332.5T748.46-211.54T627.81-129.96T480.31-100T332.5-129.96ZM480-160.85q30.62-40.62 51.54-81.92t34.08-90.31H394.38q13.92,50.54 34.46,91.85T480-160.85Zm-77.46-11q-23-33-41.31-75.04t-28.46-86.19H197.08q31.69,62.31 85,104.69t120.46,56.54Zm154.92,0Q624.61-186 677.92-228.38t85-104.69H627.23q-12.08,44.54-30.39,86.58t-39.39,74.65ZM171.92-393.08H320.62q-3.77-22.31-5.46-43.73T313.46-480t1.69-43.19t5.46-43.73H171.92q-5.77,20.38-8.85,42.38T160-480t3.08,44.54t8.85,42.38Zm208.69,0H579.39q3.77-22.31 5.46-43.35T586.54-480t-1.69-43.58t-5.46-43.35H380.61q-3.77,22.31-5.46,43.35T373.46-480t1.69,43.58t5.46,43.35Zm258.77,0H788.08q5.77-20.38 8.85-42.38T800-480t-3.08-44.54t-8.85-42.38H639.38q3.77,22.31 5.46,43.73T646.54-480t-1.69,43.19t-5.46,43.73ZM627.23-626.92H762.92Q730.85-690 678.5-731.62T557.46-788.54q23,34.92 40.92,76.39t28.85,85.23Zm-232.85,0H565.62q-13.92-50.15-35.04-92.42T480-799.15q-29.46,37.54-50.58,79.81t-35.04,92.42Zm-197.31,0H332.77q10.92-43.77 28.85-85.23t40.92-76.39q-69.08,15.31-121.23,57.12t-84.23,104.5Z"
+    ])
+  }),
+  overview: Object.freeze({
+    viewBox: "0 -960 960 960",
+    fill: "currentColor",
+    paths: Object.freeze([
+      "M290-290H550v-60H290v60Zm0-160H670v-60H290v60Zm0-160H670v-60H290v60ZM212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H747.69Q778-820 799-799t21,51.31v535.38Q820-182 799-161t-51.31,21H212.31Zm0-60H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85ZM200-760q0,0 0,3.46t0,8.85v535.38q0,5.39 0,8.85t0,3.46t0-3.46t0-8.85V-747.69q0-5.39 0-8.85t0-3.46Z"
+    ])
+  }),
+  tab: Object.freeze({
+    viewBox: "0 -960 960 960",
+    fill: "currentColor",
+    paths: Object.freeze([
+      "M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM640-200H747.69q4.62,0 8.46,0t3.85,0V-747.69q0-4.62-3.85-8.46T747.69-760H640v560Zm-60,0V-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H580Zm60,0H747.69q4.62,0 8.46,0t3.85,0t-3.85,0t-8.46,0H640Z"
+    ])
+  })
 });
 
 export const VERBATIM_CLASSES = Object.freeze({
@@ -96,17 +158,26 @@ function vnode(tag, attrs = null, children = [], isSvg = false) {
 }
 
 function svgIconNode(name, size = 16, className = "") {
-  const pathD = ICON_PATHS[name] || ICON_PATHS.tab;
+  const spec = ICON_SPECS[name] || ICON_SPECS.tab;
   const attrs = {
     xmlns: SVG_NS,
     width: String(size),
     height: String(size),
-    viewBox: "0 -960 960 960",
-    fill: "currentColor",
+    viewBox: spec.viewBox,
+    fill: spec.fill,
     "aria-hidden": "true"
   };
   if (className) attrs.class = className;
-  return vnode("svg", attrs, [vnode("path", { d: pathD }, [], true)], true);
+  const pathNodes = spec.paths.map((d, idx) => {
+    const pAttrs = { d };
+    if (spec.evenOddFirst && idx === 0) {
+      pAttrs["fill-rule"] = "evenodd";
+      pAttrs["clip-rule"] = "evenodd";
+    }
+    if (spec.pathFill) pAttrs.fill = spec.pathFill;
+    return vnode("path", pAttrs, [], true);
+  });
+  return vnode("svg", attrs, pathNodes, true);
 }
 
 const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
@@ -240,12 +311,14 @@ function resolveTabIconName(tab) {
   const icon = String(tab?.icon || tab?.type || tab?.kind || "").toLowerCase();
   if (icon === "review" || icon === "reviewchanges" || icon === "diff") return "review";
   if (icon === "terminal" || icon === "pty") return "terminal";
+  if (icon === "browser" || icon === "web" || icon === "globe") return "browser";
+  if (icon === "overview") return "overview";
   if (icon === "file" || icon === "fileview") return "file";
   return "tab";
 }
 
 /**
- * Build verbatim Antigravity 2.43.1 right-sidepane tab strip virtual tree.
+ * Build verbatim Darkmatter right-sidepane tab strip virtual tree.
  * Enforces compact tab widths (shrink-0, min-w-12, max-w-[200px] truncate)
  * instead of stretched/too-wide tabs.
  */
@@ -677,7 +750,7 @@ function normalizeReviewState(input = {}) {
 }
 
 /**
- * Build verbatim Antigravity 2.43.1 Review pane virtual tree.
+ * Build verbatim Darkmatter Review pane virtual tree.
  * Includes Uncommitted header, +N/-N diff counters, collapsible groups (MOd),
  * changed file rows (FOd/Dzd/nGb/KKd), and collapsible file diff cards (gOd/vOd).
  */
@@ -971,4 +1044,216 @@ export function renderExtractedAuxAndReview(state = {}, options = {}) {
       options
     )
   };
+}
+
+export const AUX_SURFACE_ID = 24; /* CSG_SURF_ID_AUX in src/web/csg_uikit.h */
+
+const _auxDelegatedContainers = new WeakSet();
+const _auxHandlerMap = new WeakMap();
+
+export function shouldUseCustomAux() {
+  try {
+    return typeof window !== "undefined" && Boolean(window.CSGVdomApplier?.shouldUseCustom?.("aux"));
+  } catch {
+    return false;
+  }
+}
+
+export function resolveAuxMode() {
+  try {
+    if (typeof window !== "undefined" && typeof window.CSGVdomApplier?.getMode === "function") {
+      const m = window.CSGVdomApplier.getMode("aux");
+      if (m === "custom" || m === "js") return m;
+    }
+  } catch {}
+  return shouldUseCustomAux() ? "custom" : "js";
+}
+
+function getMobileAuxHeaderNode(containerEl) {
+  if (!containerEl || typeof containerEl.querySelector !== "function") return null;
+  const chrome = containerEl.querySelector("#csg-mobile-aux-chrome");
+  if (chrome && chrome.parentNode === containerEl) return chrome;
+  const header = containerEl.querySelector("#csg-mobile-aux-header");
+  if (header && header.parentNode === containerEl) return header;
+  return null;
+}
+
+function ensureAuxContentSlot(containerEl, doc) {
+  const existing = typeof containerEl.querySelector === "function"
+    ? containerEl.querySelector('[data-csg-aux-content="true"]')
+    : null;
+  if (existing) return existing;
+  const mobileHeader = getMobileAuxHeaderNode(containerEl);
+  if (!mobileHeader) return containerEl;
+  const slot = doc.createElement("div");
+  slot.setAttribute("data-csg-aux-content", "true");
+  slot.className = "flex flex-col flex-1 min-h-0 min-w-0";
+  if (mobileHeader.nextSibling && typeof containerEl.insertBefore === "function") {
+    containerEl.insertBefore(slot, mobileHeader.nextSibling);
+  } else {
+    containerEl.appendChild(slot);
+  }
+  return slot;
+}
+
+function clearElement(el) {
+  if (!el) return;
+  if (typeof el.replaceChildren === "function") {
+    el.replaceChildren();
+    return;
+  }
+  while (el.firstChild) {
+    el.removeChild(el.firstChild);
+  }
+}
+
+function bindAuxDelegatedEvents(containerEl, handlers) {
+  if (!containerEl || typeof containerEl.addEventListener !== "function") return;
+  _auxHandlerMap.set(containerEl, handlers || {});
+  if (_auxDelegatedContainers.has(containerEl)) return;
+  _auxDelegatedContainers.add(containerEl);
+
+  containerEl.addEventListener("click", (ev) => {
+    const target = ev && ev.target;
+    if (!target || typeof target.closest !== "function") return;
+    if (target.closest("#csg-mobile-aux-header")) return;
+    const h = _auxHandlerMap.get(containerEl) || {};
+
+    const closeTabBtn = target.closest("[data-tab-close-id]");
+    if (closeTabBtn) {
+      if (typeof ev.stopPropagation === "function") ev.stopPropagation();
+      const tabId = closeTabBtn.getAttribute("data-tab-close-id") || "";
+      if (typeof h.onTabClose === "function") h.onTabClose(tabId, ev);
+      return;
+    }
+
+    const tabBtn = target.closest("[data-tab-id]");
+    if (tabBtn) {
+      const tabId = tabBtn.getAttribute("data-tab-id") || "";
+      if (typeof h.onTabSelect === "function") h.onTabSelect(tabId, ev);
+      return;
+    }
+
+    const reviewCloseBtn = target.closest('[data-review-close="true"]');
+    if (reviewCloseBtn) {
+      if (typeof h.onReviewClose === "function") h.onReviewClose(ev);
+      return;
+    }
+
+    const groupToggleBtn = target.closest("[data-review-group-toggle]");
+    if (groupToggleBtn) {
+      const key = groupToggleBtn.getAttribute("data-review-group-toggle") || "";
+      if (typeof h.onGroupToggle === "function") h.onGroupToggle(key, ev);
+      return;
+    }
+
+    const fileToggleBtn = target.closest("[data-diff-accordion-toggle]");
+    if (fileToggleBtn) {
+      const pathStr = fileToggleBtn.getAttribute("data-diff-accordion-toggle") || "";
+      if (typeof h.onFileToggle === "function") h.onFileToggle(pathStr, ev);
+      return;
+    }
+
+    const jumpBtn = target.closest("[data-diff-jump]");
+    if (jumpBtn) {
+      const pathStr = jumpBtn.getAttribute("data-diff-jump") || "";
+      if (typeof h.onFileJump === "function") h.onFileJump(pathStr, ev);
+    }
+  });
+}
+
+/**
+ * Mount the Aux tab strip (and optional Review pane) with thin A/B switching.
+ * Always keeps mobile sticky #csg-mobile-aux-header intact and preserves
+ * delegated tab-switch and close handlers in both "js" and "custom" modes.
+ */
+export function mountAuxSurface(containerEl, state = {}, options = {}) {
+  const doc = options?.doc || (typeof document !== "undefined" ? document : null);
+  if (!containerEl || !doc) return { mode: "js", mounted: false, reason: "no-container" };
+
+  const mobileHeader = getMobileAuxHeaderNode(containerEl);
+  const targetEl = ensureAuxContentSlot(containerEl, doc);
+
+  bindAuxDelegatedEvents(containerEl, {
+    onTabSelect: options.onTabSelect,
+    onTabClose: options.onTabClose,
+    onReviewClose: options.onReviewClose,
+    onGroupToggle: options.onGroupToggle,
+    onFileToggle: options.onFileToggle,
+    onFileJump: options.onFileJump
+  });
+
+  const useCustom = shouldUseCustomAux();
+  const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+  const surfaceId = Number(
+    options.surfaceId ?? (typeof window !== "undefined" ? window.CSG_AUX_SURFACE_ID : undefined) ?? AUX_SURFACE_ID
+  );
+
+  if (useCustom && applier && typeof applier.mountSurface === "function" && surfaceId > 0) {
+    const promise = Promise.resolve(
+      applier.mountSurface(surfaceId, targetEl, {
+        bindEvents: options.bindEvents !== false,
+        instance: options.instance,
+        wasmUrl: options.wasmUrl
+      })
+    )
+      .then((res) => {
+        if (res && res.patchLen === 0) {
+          clearElement(targetEl);
+          targetEl.appendChild(renderAuxTabStripDom(state, doc));
+          if (options.includeReview) {
+            targetEl.appendChild(renderReviewPaneDom(state, doc));
+          }
+          return { surfaceId, fallback: true };
+        }
+        return res;
+      })
+      .catch(() => {
+        clearElement(targetEl);
+        targetEl.appendChild(renderAuxTabStripDom(state, doc));
+        if (options.includeReview) {
+          targetEl.appendChild(renderReviewPaneDom(state, doc));
+        }
+        return { surfaceId, fallback: true };
+      });
+    return {
+      mode: "custom",
+      mounted: true,
+      surfaceId,
+      preservedMobileHeader: Boolean(mobileHeader),
+      targetEl,
+      promise
+    };
+  }
+
+  clearElement(targetEl);
+  targetEl.appendChild(renderAuxTabStripDom(state, doc));
+  if (options.includeReview) {
+    targetEl.appendChild(renderReviewPaneDom(state, doc));
+  }
+  return {
+    mode: useCustom ? "custom-fallback" : "js",
+    mounted: true,
+    preservedMobileHeader: Boolean(mobileHeader),
+    targetEl
+  };
+}
+
+if (typeof window !== "undefined") {
+  window.CSGAuxTabs = Object.freeze({
+    AUX_SURFACE_ID,
+    VERBATIM_CLASSES,
+    shouldUseCustomAux,
+    resolveAuxMode,
+    buildAuxTabStripTree,
+    renderAuxTabStripHtml,
+    renderAuxTabStripDom,
+    renderAuxTabStrip,
+    buildReviewPaneTree,
+    renderReviewPaneHtml,
+    renderReviewPaneDom,
+    renderReviewPane,
+    renderExtractedAuxAndReview,
+    mountAuxSurface
+  });
 }

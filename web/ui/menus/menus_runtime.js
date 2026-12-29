@@ -17,7 +17,7 @@
  *   - [aria-label="More options"]        -> conversation_more (16_conversation_more.json)
  *   - #sidebar-search-button             -> search_modal (07_search_modal.json)
  */
-import { MENU_REGISTRY, renderMenu } from "./menu_registry.js";
+import { MENU_REGISTRY, SUBMENU_REGISTRY, renderMenu } from "./menu_registry.js";
 import {
   ALL_MENUS,
   CONTEXT_MENU_REGISTRY,
@@ -25,12 +25,13 @@ import {
   TITLEBAR_MORE_MENU,
   bindContextMenus,
   clampContextMenuToViewport,
+  computeRootMenuPlacement,
   executeMenuAction,
   renderContextMenu
 } from "./context_menus.js";
 
 const TRIGGER_MAP = Object.freeze([
-  { selector: "[aria-label='Antigravity menu']", menuId: "app_logo_menu", side: "bottom", align: "start", verbatimCtx: true },
+  { selector: "[aria-label='Darkmatter menu'], [aria-label='Antigravity menu']", menuId: "app_logo_menu", side: "bottom", align: "start", verbatimCtx: true },
   { selector: "[aria-label='More actions']", menuId: "titlebar_more_menu", side: "bottom", align: "end", verbatimCtx: true },
   { selector: "[aria-label^='Select project']", menuId: "workspace_picker", side: "top", align: "start" },
   { selector: "[aria-label='Select branch'], [aria-label='Select Environment']", menuId: "jj_worktree_menu", side: "top", align: "start", verbatimCtx: true },
@@ -71,29 +72,51 @@ function ensureMenuStyles() {
   document.head.appendChild(link);
 }
 
+export function shouldUseCustomMenus() {
+  try {
+    return !!(
+      typeof window !== "undefined" &&
+      window.CSGVdomApplier?.shouldUseCustom?.("menus")
+    );
+  } catch {
+    return false;
+  }
+}
+
 let activeMenuEl = null;
 let activeMenuId = null;
 let activeTriggerEl = null;
+let activeMenuSide = "bottom";
+let activeMenuAlign = "start";
 let lastSubmenuKey = "";
 
-export function closeActiveMenu() {
+export function closeActiveMenu(opts = {}) {
+  const prevTrigger = activeTriggerEl;
   if (activeMenuEl) {
+    if (typeof activeMenuEl.__csgCleanup === "function") {
+      activeMenuEl.__csgCleanup();
+    }
     activeMenuEl.remove();
     activeMenuEl = null;
   }
-  if (activeTriggerEl) {
-    activeTriggerEl.setAttribute("aria-expanded", "false");
-    activeTriggerEl.removeAttribute("data-popup-open");
+  if (prevTrigger) {
+    prevTrigger.setAttribute("aria-expanded", "false");
+    prevTrigger.removeAttribute("data-popup-open");
     activeTriggerEl = null;
+    if (opts && opts.restoreFocus && prevTrigger.isConnected && typeof prevTrigger.focus === "function") {
+      try { prevTrigger.focus({ preventScroll: true }); } catch {}
+    }
   }
   activeMenuId = null;
   lastSubmenuKey = "";
+  if (typeof window !== "undefined") {
+    try { window.CSGOverlayCoordinator?.release?.("menus-runtime"); } catch {}
+  }
 }
 
 function positionMenu(panel, triggerEl, side, align) {
-  const tr = triggerEl.getBoundingClientRect();
-  const vw = window.visualViewport?.width || window.innerWidth;
-  const vh = window.visualViewport?.height || window.innerHeight;
+  const vw = window.visualViewport?.width || window.innerWidth || 1440;
+  const vh = window.visualViewport?.height || window.innerHeight || 900;
   const maxW = Math.max(120, vw - 16);
   const maxH = Math.max(80, vh - 16);
   panel.style.maxWidth = `${maxW}px`;
@@ -101,24 +124,27 @@ function positionMenu(panel, triggerEl, side, align) {
   if (panel.scrollHeight > maxH) {
     panel.style.overflowY = "auto";
   }
+  const tr = triggerEl ? triggerEl.getBoundingClientRect() : { left: 8, top: 8, right: 8, bottom: 8, width: 0, height: 0 };
   const pr = panel.getBoundingClientRect();
-  let left = tr.left;
-  let top = tr.bottom + 4;
-
-  if (side === "center") {
-    left = Math.round((vw - pr.width) / 2);
-    top = Math.round((vh - pr.height) / 2);
-  } else {
-    if (side === "top") top = tr.top - pr.height - 4;
-    if (align === "end") left = tr.right - pr.width;
-    else if (align === "center") left = tr.left + (tr.width - pr.width) / 2;
-  }
-
-  left = Math.max(5, Math.min(vw - pr.width - 5, left));
-  top = Math.max(5, Math.min(vh - pr.height - 5, top));
+  const placed = computeRootMenuPlacement(
+    tr,
+    pr.width,
+    pr.height,
+    vw,
+    vh,
+    side || "bottom",
+    align || "start",
+    4,
+    8
+  );
   panel.style.position = "fixed";
-  panel.style.left = `${Math.round(left)}px`;
-  panel.style.top = `${Math.round(top)}px`;
+  panel.style.left = `${placed.left}px`;
+  panel.style.top = `${placed.top}px`;
+  panel.setAttribute("data-side", placed.side);
+  panel.setAttribute("data-align", placed.align);
+  if (placed.scrollable) {
+    panel.style.overflowY = "auto";
+  }
 }
 
 const STORAGE_KEY = "csg_menus_state_v1";
@@ -204,59 +230,94 @@ function applySelectionToTrigger(menuId, item, triggerEl) {
 export function openMenuForTrigger(menuId, triggerEl, side, align) {
   ensureMenuStyles();
   if (activeMenuId === menuId && activeTriggerEl === triggerEl) {
-    closeActiveMenu();
+    closeActiveMenu({ restoreFocus: true });
     return null;
   }
   closeActiveMenu();
-  const acctMenu = document.getElementById("agy-account-menu");
-  if (acctMenu) acctMenu.remove();
-  const acctBtn = document.getElementById("sidebar-account-footer-button");
-  if (acctBtn) acctBtn.setAttribute("aria-expanded", "false");
-  for (const pop of document.querySelectorAll(".csg-popover-menu")) pop.remove();
   const def = ALL_MENUS.find((m) => m.id === menuId);
   if (!def) return null;
+  if (typeof window !== "undefined") {
+    try { window.CSGOverlayCoordinator?.claim?.("menus-runtime", () => closeActiveMenu()); } catch {}
+    try { window.CsgContextMenus?.close?.(); } catch {}
+    try { window.CSGProfileDropdown?.close?.(); } catch {}
+  }
+  const acctMenu = document.getElementById("agy-account-menu");
+  if (acctMenu) {
+    if (acctMenu.dataset.owner === "ui-accounts") acctMenu.hidden = true;
+    else acctMenu.remove();
+  }
+  const acctBtn = document.getElementById("sidebar-account-footer-button");
+  if (acctBtn) acctBtn.setAttribute("aria-expanded", "false");
+  for (const pop of document.querySelectorAll(".csg-popover-menu, .csg-menu-surface")) pop.remove();
 
+  const resolvedSide = side || def.anchorSide || "bottom";
+  const resolvedAlign = align || def.anchorAlign || "start";
   let panel = null;
-  if (
-    menuId === "app_logo_menu" ||
-    menuId === "jj_worktree_menu" ||
-    menuId === "conversation_context_menu" ||
-    menuId === "titlebar_more_menu" ||
-    def === CONVERSATION_CONTEXT_MENU ||
-    def === TITLEBAR_MORE_MENU
-  ) {
-    const tr = triggerEl ? triggerEl.getBoundingClientRect() : { left: 22, right: 202, top: 837, bottom: 205 };
-    const menuW = def.panelRect?.w || 180;
-    const menuH = def.panelRect?.h || 180;
-    const x = align === "end" ? tr.right - menuW : tr.left;
-    const y = side === "top" ? tr.top - menuH - 4 : tr.bottom + 4;
-    panel = renderContextMenu(def, {
-      x,
-      y,
-      side: side || "bottom",
-      align: align || "start",
-      onClose: closeActiveMenu
-    });
-    document.body.appendChild(panel);
-    clampContextMenuToViewport(panel);
-  } else {
-    panel = renderMenu(def, { open: true, autofocus: true });
-    document.body.appendChild(panel);
-    clampContextMenuToViewport(panel);
-    positionMenu(panel, triggerEl, side || def.anchorSide, align || def.anchorAlign);
+
+  if (shouldUseCustomMenus() && typeof window.CSGVdomApplier?.mountSurface === "function") {
+    const slot = document.createElement("div");
+    slot.className = "csg-menu-surface agy-overlay surface-glass bg-card text-foreground rounded-[12px] border border-border shadow-md";
+    slot.setAttribute("role", def.role || "menu");
+    slot.setAttribute("data-menu-id", def.id);
+    slot.setAttribute("data-ab-mode", "custom");
+    document.body.appendChild(slot);
+    try {
+      window.CSGVdomApplier.mountSurface("menus", slot, { menuId: def.id });
+      panel = slot;
+      positionMenu(panel, triggerEl, resolvedSide, resolvedAlign);
+    } catch {
+      slot.remove();
+      panel = null;
+    }
+  }
+
+  if (!panel) {
+    if (
+      menuId === "app_logo_menu" ||
+      menuId === "jj_worktree_menu" ||
+      menuId === "conversation_context_menu" ||
+      menuId === "titlebar_more_menu" ||
+      def === CONVERSATION_CONTEXT_MENU ||
+      def === TITLEBAR_MORE_MENU
+    ) {
+      const tr = triggerEl ? triggerEl.getBoundingClientRect() : { left: 22, right: 202, top: 837, bottom: 205 };
+      const menuW = def.panelRect?.w || 180;
+      const menuH = def.panelRect?.h || 180;
+      const x = resolvedAlign === "end" ? tr.right - menuW : tr.left;
+      const y = resolvedSide === "top" ? tr.top - menuH - 4 : tr.bottom + 4;
+      panel = renderContextMenu(def, {
+        x,
+        y,
+        side: resolvedSide,
+        align: resolvedAlign,
+        onClose: () => closeActiveMenu({ restoreFocus: true })
+      });
+      document.body.appendChild(panel);
+      clampContextMenuToViewport(panel);
+    } else {
+      panel = renderMenu(def, {
+        open: true,
+        autofocus: true,
+        onClose: () => closeActiveMenu({ restoreFocus: true })
+      });
+      document.body.appendChild(panel);
+      positionMenu(panel, triggerEl, resolvedSide, resolvedAlign);
+    }
   }
 
   activeMenuEl = panel;
   activeMenuId = menuId;
   activeTriggerEl = triggerEl;
+  activeMenuSide = resolvedSide;
+  activeMenuAlign = resolvedAlign;
   if (triggerEl) {
     triggerEl.setAttribute("aria-expanded", "true");
     triggerEl.setAttribute("data-popup-open", "");
   }
   dispatchMenuJs2Wasm(J2W_MENU_NODE.menuOpen, J2W_EV_CLICK, {
     menuId: String(menuId || ""),
-    side: String(side || def.anchorSide || ""),
-    align: String(align || def.anchorAlign || "")
+    side: String(resolvedSide),
+    align: String(resolvedAlign)
   });
   return panel;
 }
@@ -294,7 +355,7 @@ export function installMenusRuntime(root = document) {
 
   const prevDispatch = window.CsgMenuDispatch;
   window.CsgMenuDispatch = (ev) => {
-    const def = ALL_MENUS.find((m) => m.id === ev.menuId);
+    const def = ALL_MENUS.find((m) => m.id === ev.menuId) || SUBMENU_REGISTRY[ev.menuId];
     const item = def?.items?.find((i) => i.id === ev.itemId);
     if (ev.type === "hover" && item && item.hasSubmenu && ev.menuId !== "model_picker") {
       const subKey = `${ev.menuId || ""}:${ev.itemId || ""}`;
@@ -335,7 +396,7 @@ export function installMenusRuntime(root = document) {
   root.addEventListener("click", (ev) => {
     const target = ev.target instanceof Element ? ev.target : null;
     if (!target) return;
-    if (activeMenuEl && activeMenuEl.contains(target)) return;
+    if (activeMenuEl && (activeMenuEl.contains(target) || target.closest("[data-nested], .csg-menu-submenu-panel"))) return;
 
     const isLive = isLiveShellDocument(root);
     for (const entry of TRIGGER_MAP) {
@@ -385,12 +446,27 @@ export function installMenusRuntime(root = document) {
     }
     if (ev.key === "Escape" && activeMenuEl) {
       ev.preventDefault();
-      closeActiveMenu();
+      if (activeMenuEl.__csgCloseInnermostSubmenu?.()) return;
+      closeActiveMenu({ restoreFocus: true });
     }
   }, true);
 
+  const reclampOpenMenu = () => {
+    if (!activeMenuEl) return;
+    if (activeMenuEl.classList.contains("csg-menu-surface")) {
+      positionMenu(activeMenuEl, activeTriggerEl, activeMenuSide, activeMenuAlign);
+    } else {
+      clampContextMenuToViewport(activeMenuEl);
+    }
+  };
+  window.addEventListener("resize", reclampOpenMenu);
+  window.visualViewport?.addEventListener?.("resize", reclampOpenMenu);
+  window.addEventListener("csg:close-all-popovers", (ev) => {
+    if (ev?.detail?.except !== "menus-runtime") closeActiveMenu();
+  });
+
   bindContextMenus(document.body);
-  window.CsgMenusRuntime = { openMenuForTrigger, closeActiveMenu, loadPersistedState, restorePersistedState, TRIGGER_MAP, MENU_REGISTRY, CONTEXT_MENU_REGISTRY };
+  window.CsgMenusRuntime = { openMenuForTrigger, closeActiveMenu, shouldUseCustomMenus, loadPersistedState, restorePersistedState, TRIGGER_MAP, MENU_REGISTRY, CONTEXT_MENU_REGISTRY };
 }
 
 if (typeof document !== "undefined") {

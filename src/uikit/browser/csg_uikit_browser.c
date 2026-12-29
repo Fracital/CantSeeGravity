@@ -492,8 +492,303 @@ static const csg_browser_security_module_t k_security_modules[] = {
 	{ "browser-actuator-0283", "webviewUploadValidation.js", "parity/reverse/asar/dist/webviewUploadValidation.js", "File upload path/type validation gate before guest submission", CSG_PARITY_REAL },
 };
 
+/* Verbatim browser & Chrome icons (matching web/ui/brand/svg/chrome-product-icon.svg) */
+static const csg_browser_icon_desc_t k_browser_icons[] = {
+	{
+		"chrome",
+		CSG_BROWSER_CHROME_ICON_PATH,
+		CSG_BROWSER_CHROME_ICON_VIEWBOX,
+		CSG_BROWSER_CHROME_ICON_PATH_D,
+		16u,
+		16u
+	},
+	{
+		"back",
+		NULL,
+		"0 -960 960 960",
+		"M294.92-450L522.77-222.15L480-180L180-480L480-780l42.77,42.15L294.92-510H780v60H294.92Z",
+		16u,
+		16u
+	},
+	{
+		"forward",
+		NULL,
+		"0 -960 960 960",
+		"M665.08-450H180v-60H665.08L437.23-737.85L480-780L780-480L480-180l-42.77-42.15L665.08-450Z",
+		16u,
+		16u
+	},
+	{
+		"reload",
+		NULL,
+		"0 -960 960 960",
+		"M481.54-180q-125.62,0-212.81-87.17T181.54-479.94t87.19-212.83T481.54-780q70.15,0 132.77,31.19t104.15,88.04V-780h60v244.61H533.85v-60h158q-31.62-57.92-87.69-91.27T481.54-720q-100,0-170,70t-70,170t70,170t170,70q77,0 139-44t87-116h63.23Q743.54-302.08 663.5-241.04T481.54-180Z",
+		16u,
+		16u
+	}
+};
+
+/* STOMP relay endpoints & required assets matching web/ui/dusk/dusk_stomp.js */
+static const char *const k_stomp_relays[CSG_BROWSER_STOMP_RELAY_COUNT] = {
+	"wss://vibeos.fracit.al/wisp/",
+	"wss://wisp.baby/",
+	"wss://holywisp.fracit.al/"
+};
+
+static const char *const k_stomp_assets[CSG_BROWSER_STOMP_ASSET_COUNT] = {
+	"controller.mjs",
+	"holywisp.mjs",
+	"serviceWorker.js",
+	"rewriteWorker.js",
+	"siteFrame.js"
+};
+
+/* Denied permissions when agent is controlling guest view (guestPermissionPolicy.js) */
+static const char *const k_agent_denied_permissions[] = {
+	"fullscreen",
+	"automatic-fullscreen",
+	"pointerLock",
+	"keyboardLock"
+};
+
+/* Compact widget node tree mirroring mountIntegratedBrowserWidget() DOM/CSS/events */
+static const csg_uikit_node_t k_browser_widget_nodes[] = {
+	{ CSG_BROWSER_NODE_COMPUTER_LIVE_PANE,   0,                                    "div",    "computer-live-pane",                  "flex h-full min-h-0 w-full flex-col overflow-hidden bg-background text-foreground", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_BROWSER_NODE_HEADER_STRIP,         CSG_BROWSER_NODE_COMPUTER_LIVE_PANE,  "div",    "browser-widget-toolbar",              "flex items-center gap-1 w-full min-w-0", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_BROWSER_NODE_BUILTIN_BACK,         CSG_BROWSER_NODE_HEADER_STRIP,        "button", "builtin-browser-back",                "flex items-center justify-center rounded p-1 text-secondary-foreground shrink-0", "Back", 0.0f, 0.0f, 0.0f, 0.0f, CSG_BROWSER_EV_CERT_BACK, CSG_BROWSER_EVMASK_CLICK },
+	{ CSG_BROWSER_NODE_BUILTIN_FORWARD,      CSG_BROWSER_NODE_HEADER_STRIP,        "button", "builtin-browser-forward",             "flex items-center justify-center rounded p-1 text-secondary-foreground shrink-0", "Forward", 0.0f, 0.0f, 0.0f, 0.0f, 0, CSG_BROWSER_EVMASK_CLICK },
+	{ CSG_BROWSER_NODE_BUILTIN_RELOAD,       CSG_BROWSER_NODE_HEADER_STRIP,        "button", "builtin-browser-reload",              "flex items-center justify-center rounded p-1 text-secondary-foreground shrink-0", "Reload", 0.0f, 0.0f, 0.0f, 0.0f, CSG_BROWSER_EV_ERROR_RETRY, CSG_BROWSER_EVMASK_CLICK },
+	{ CSG_BROWSER_NODE_URL_BAR,              CSG_BROWSER_NODE_HEADER_STRIP,        "form",   "browser-url-bar",                     "flex items-center gap-1 w-full min-w-0", "", 0.0f, 0.0f, 0.0f, 0.0f, CSG_BROWSER_EV_NAVIGATE, CSG_BROWSER_EVMASK_SUBMIT },
+	{ CSG_BROWSER_NODE_OMNIBOX_PILL,         CSG_BROWSER_NODE_URL_BAR,             "div",    "browser-omnibox-pill",                "relative flex-1 min-w-0 h-7 pl-1 pr-7 rounded-full bg-secondary/50 border flex items-center gap-1", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_BROWSER_NODE_URL_INPUT,            CSG_BROWSER_NODE_OMNIBOX_PILL,        "input",  "browser-url-input",                   "w-full min-w-0 bg-transparent border-0 focus:outline-none px-1 text-foreground", "", 0.0f, 0.0f, 0.0f, 0.0f, CSG_BROWSER_EV_URL_INPUT, CSG_BROWSER_EVMASK_INPUT | CSG_BROWSER_EVMASK_KEYDOWN },
+	{ CSG_BROWSER_NODE_BAR_DOWNLOADS,        CSG_BROWSER_NODE_URL_BAR,             "button", "webview-url-bar-downloads",           "flex items-center justify-center rounded p-1 text-secondary-foreground shrink-0 relative", "Downloads", 0.0f, 0.0f, 0.0f, 0.0f, CSG_BROWSER_EV_TOGGLE_DOWNLOADS, CSG_BROWSER_EVMASK_CLICK },
+	{ CSG_BROWSER_NODE_BAR_INSPECT,          CSG_BROWSER_NODE_URL_BAR,             "button", "webview-url-bar-inspect-button",      "flex items-center justify-center rounded p-1 text-secondary-foreground shrink-0", "Inspect", 0.0f, 0.0f, 0.0f, 0.0f, CSG_BROWSER_EV_TOGGLE_INSPECT, CSG_BROWSER_EVMASK_CLICK },
+	{ CSG_BROWSER_NODE_BAR_SCREENSHOT,       CSG_BROWSER_NODE_URL_BAR,             "button", "webview-url-bar-screenshot",          "flex items-center justify-center rounded p-1 text-secondary-foreground shrink-0", "Screenshot", 0.0f, 0.0f, 0.0f, 0.0f, CSG_BROWSER_EV_CAPTURE_SCREENSHOT, CSG_BROWSER_EVMASK_CLICK },
+	{ CSG_BROWSER_NODE_BAR_OPEN_EXTERNAL,    CSG_BROWSER_NODE_URL_BAR,             "button", "webview-url-bar-open-external",       "flex items-center justify-center rounded p-1 text-secondary-foreground shrink-0", "Open externally", 0.0f, 0.0f, 0.0f, 0.0f, CSG_BROWSER_EV_OPEN_EXTERNAL, CSG_BROWSER_EVMASK_CLICK },
+	{ CSG_BROWSER_NODE_COMPUTER_LIVE_STAGE,  CSG_BROWSER_NODE_COMPUTER_LIVE_PANE,  "div",    "computer-live-stage",                 "no-focus-ring relative min-h-0 flex-1 overflow-hidden bg-computer-live-stage outline-none", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_BROWSER_NODE_BUILTIN_WEBVIEW_POOL, CSG_BROWSER_NODE_COMPUTER_LIVE_STAGE, "div",    "builtin-browser-webview-pool",        "w-full h-full", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_BROWSER_NODE_WEBVIEW_FRAME,        CSG_BROWSER_NODE_BUILTIN_WEBVIEW_POOL,"iframe", "browser-webview-frame",               "w-full h-full border-0 bg-background", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_BROWSER_NODE_REMOTE_TAKE_CTRL_BOX, CSG_BROWSER_NODE_COMPUTER_LIVE_STAGE, "div",    "remote-stream-take-control-container","agc-stop-wrap", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_BROWSER_NODE_REMOTE_TAKE_CTRL_BTN, CSG_BROWSER_NODE_REMOTE_TAKE_CTRL_BOX,"button", "remote-stream-take-control-button",   "shadow-lg backdrop-blur-sm", "Take control", 0.0f, 0.0f, 0.0f, 0.0f, CSG_BROWSER_EV_AGENT_STOP, CSG_BROWSER_EVMASK_CLICK }
+};
+
+static const csg_uikit_surface_t k_browser_widget_surface = {
+	"browser-widget",
+	k_browser_widget_nodes,
+	sizeof(k_browser_widget_nodes) / sizeof(k_browser_widget_nodes[0]),
+	k_browser_tokens,
+	sizeof(k_browser_tokens) / sizeof(k_browser_tokens[0]),
+	k_browser_events,
+	sizeof(k_browser_events) / sizeof(k_browser_events[0])
+};
+
+static char csg_browser_ascii_lower(char c) {
+	return (c >= 'A' && c <= 'Z') ? (char)(c + ('a' - 'A')) : c;
+}
+
+/* Match scheme prefix ignoring ASCII whitespace/control characters (<= 0x20, 0x7f). */
+static bool csg_browser_has_scheme_ci(const char *s, const char *scheme_lower) {
+	size_t i = 0u;
+	size_t j = 0u;
+	while (scheme_lower[j] != '\0') {
+		unsigned char c;
+		while (s[i] != '\0') {
+			c = (unsigned char)s[i];
+			if (c > 0x20u && c != 0x7fu) break;
+			i++;
+		}
+		if (s[i] == '\0') return false;
+		if (csg_browser_ascii_lower(s[i]) != scheme_lower[j]) return false;
+		i++;
+		j++;
+	}
+	return true;
+}
+
+static bool csg_browser_is_bare_loopback(const char *s) {
+	static const char *const k_hosts[] = { "localhost", "127.0.0.1" };
+	for (size_t h = 0u; h < 2u; h++) {
+		const char *host = k_hosts[h];
+		size_t i = 0u;
+		while (host[i] != '\0' && csg_browser_ascii_lower(s[i]) == host[i]) {
+			i++;
+		}
+		if (host[i] == '\0') {
+			char next = s[i];
+			if (next == '\0' || next == ':' || next == '/') {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+static bool csg_browser_str_eq_exact(const char *s, const char *target) {
+	while (*s != '\0' && *target != '\0') {
+		if (*s != *target) return false;
+		s++;
+		target++;
+	}
+	return (*s == '\0' && *target == '\0');
+}
+
 const csg_uikit_surface_t *csg_uikit_browser_surface(void) {
 	return &k_browser_surface;
+}
+
+const csg_uikit_surface_t *csg_uikit_browser_widget_surface(void) {
+	return &k_browser_widget_surface;
+}
+
+const csg_browser_icon_desc_t *csg_uikit_browser_icons(size_t *out_count) {
+	if (out_count) *out_count = sizeof(k_browser_icons) / sizeof(k_browser_icons[0]);
+	return k_browser_icons;
+}
+
+const char *const *csg_uikit_browser_stomp_relays(size_t *out_count) {
+	if (out_count) *out_count = sizeof(k_stomp_relays) / sizeof(k_stomp_relays[0]);
+	return k_stomp_relays;
+}
+
+const char *const *csg_uikit_browser_stomp_assets(size_t *out_count) {
+	if (out_count) *out_count = sizeof(k_stomp_assets) / sizeof(k_stomp_assets[0]);
+	return k_stomp_assets;
+}
+
+csg_browser_nav_check_t csg_uikit_browser_check_nav_url(const char *raw_url, bool allow_about) {
+	csg_browser_nav_check_t res;
+	res.allowed = false;
+	res.dangerous = false;
+	res.security = CSG_BROWSER_SEC_NEUTRAL;
+	res.scheme = "";
+
+	if (!raw_url) return res;
+
+	/* Trim leading ASCII whitespace */
+	while (*raw_url != '\0' && ((unsigned char)*raw_url <= 0x20u || (unsigned char)*raw_url == 0x7fu)) {
+		raw_url++;
+	}
+	if (*raw_url == '\0') return res;
+
+	/* Check explicit about:blank / about:srcdoc (ignoring trailing whitespace) */
+	if (allow_about) {
+		const char *end = raw_url + strlen(raw_url);
+		while (end > raw_url && ((unsigned char)end[-1] <= 0x20u || (unsigned char)end[-1] == 0x7fu)) {
+			end--;
+		}
+		size_t len = (size_t)(end - raw_url);
+		if ((len == 11u && strncmp(raw_url, "about:blank", 11u) == 0) ||
+		    (len == 12u && strncmp(raw_url, "about:srcdoc", 12u) == 0)) {
+			res.allowed = true;
+			res.dangerous = false;
+			res.security = CSG_BROWSER_SEC_NEUTRAL;
+			res.scheme = "about:";
+			return res;
+		}
+	}
+
+	static const char *const k_blocked[] = {
+		"javascript:",
+		"data:",
+		"vbscript:",
+		"file:",
+		"filesystem:",
+		"blob:",
+		"about:"
+	};
+	for (size_t i = 0u; i < sizeof(k_blocked) / sizeof(k_blocked[0]); i++) {
+		if (csg_browser_has_scheme_ci(raw_url, k_blocked[i])) {
+			res.allowed = false;
+			res.dangerous = true;
+			res.security = CSG_BROWSER_SEC_DANGEROUS;
+			res.scheme = k_blocked[i];
+			return res;
+		}
+	}
+
+	if (csg_browser_has_scheme_ci(raw_url, "https:")) {
+		res.allowed = true;
+		res.security = CSG_BROWSER_SEC_SECURE;
+		res.scheme = "https:";
+		return res;
+	}
+	if (csg_browser_has_scheme_ci(raw_url, "http:")) {
+		res.allowed = true;
+		res.security = CSG_BROWSER_SEC_INSECURE;
+		res.scheme = "http:";
+		return res;
+	}
+
+	/* Bare loopback host (localhost / 127.0.0.1 with optional :port or /path) defaults to http: */
+	if (csg_browser_is_bare_loopback(raw_url)) {
+		res.allowed = true;
+		res.security = CSG_BROWSER_SEC_INSECURE;
+		res.scheme = "http:";
+		return res;
+	}
+
+	/* Check if an unknown explicit scheme is present before any '/', '?', '#' */
+	size_t k = 0u;
+	char first = raw_url[0];
+	if ((first >= 'a' && first <= 'z') || (first >= 'A' && first <= 'Z')) {
+		k = 1u;
+		while (raw_url[k] != '\0') {
+			char ch = raw_url[k];
+			if (ch == ':') {
+				res.allowed = false;
+				res.dangerous = true;
+				res.security = CSG_BROWSER_SEC_DANGEROUS;
+				res.scheme = "unknown:";
+				return res;
+			}
+			if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+			    (ch >= '0' && ch <= '9') || ch == '+' || ch == '-' || ch == '.') {
+				k++;
+				continue;
+			}
+			break;
+		}
+	}
+
+	res.allowed = true;
+	res.security = CSG_BROWSER_SEC_SECURE;
+	res.scheme = "https:";
+	return res;
+}
+
+const char *csg_uikit_browser_security_label(csg_browser_security_state_t security) {
+	switch (security) {
+		case CSG_BROWSER_SEC_INSECURE:
+			return "Not secure";
+		case CSG_BROWSER_SEC_DANGEROUS:
+			return "! Not secure";
+		case CSG_BROWSER_SEC_SECURE:
+		case CSG_BROWSER_SEC_NEUTRAL:
+		default:
+			return "";
+	}
+}
+
+const char *csg_uikit_browser_mode_name(csg_browser_transport_mode_t mode) {
+	switch (mode) {
+		case CSG_BROWSER_MODE_LOCAL:
+			return "local";
+		case CSG_BROWSER_MODE_REMOTE:
+			return "remote";
+		case CSG_BROWSER_MODE_STOMP_WEB:
+		default:
+			return "stomp-web";
+	}
+}
+
+bool csg_uikit_browser_permission_denied(const char *permission, bool agent_controlling) {
+	if (!agent_controlling || !permission) return false;
+	for (size_t i = 0u; i < sizeof(k_agent_denied_permissions) / sizeof(k_agent_denied_permissions[0]); i++) {
+		if (csg_browser_str_eq_exact(permission, k_agent_denied_permissions[i])) {
+			return true;
+		}
+	}
+	return false;
 }
 
 const csg_uikit_node_t *csg_uikit_browser_find_node(uint16_t id) {

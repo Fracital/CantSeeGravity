@@ -4,10 +4,11 @@
 
 /*
  * Static-const Workbench Top Tab Strip & Header Row descriptor.
- * Matches master's live Antigravity top strip (13 conversation pill tabs,
- * circular "+" button, window controls) and 40px header row (logo mark +
- * chevron dropdown, sidebar toggle, dimmed back/forward, search | more,
- * pencil/hotbox, history clock, split side panel toggle).
+ * Matches the Darkmatter top strip (runtime-driven conversation pill tabs,
+ * circular "+" button, window controls) and 40px header row (Darkmatter
+ * syringe logo mark /brand/svg/darkmatter-logo.svg / #csg-icon-72 + chevron
+ * dropdown, sidebar toggle, dimmed back/forward, search | more, pencil/hotbox,
+ * history clock, split side panel toggle).
  * Shared 41 CSS custom properties match src/uikit/shell/csg_uikit_shell.c.
  */
 
@@ -405,4 +406,12 @@ const char *csg_uikit_header_tab_kind_name(csg_header_tab_kind_t kind) {
 		return "file";
 	}
 	return k_tab_kind_names[idx];
+}
+
+const char *csg_uikit_header_brand_logo_path(void) {
+	return CSG_HEADER_BRAND_LOGO_PATH;
+}
+
+const char *csg_uikit_header_brand_logo_symbol(void) {
+	return CSG_HEADER_BRAND_LOGO_SYMBOL;
 }

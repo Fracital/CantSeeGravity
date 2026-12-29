@@ -786,12 +786,80 @@ static const csg_uikit_composer_desc_t k_composer_desc = {
 	.menu_count = sizeof(k_composer_menus) / sizeof(k_composer_menus[0])
 };
 
+/* Verbatim Local Permissions presets (10_execution_mode_menu.json) */
+static const csg_uikit_composer_perm_option_t k_composer_perm_options[] = {
+	{
+		.id            = "Request Review",
+		.testid        = "permissions-preset-option-default",
+		.label         = "Request Review",
+		.description   = "Run commands in sandbox; ask before sensitive operations.",
+		.badge         = NULL,
+		.is_default    = false,
+		.has_info_icon = false,
+		.icon_id       = "lock_w300"
+	},
+	{
+		.id            = "Auto",
+		.testid        = "permissions-preset-option-auto",
+		.label         = "Auto",
+		.description   = "Automatically decide if commands run.",
+		.badge         = NULL,
+		.is_default    = false,
+		.has_info_icon = false,
+		.icon_id       = "shield_w300"
+	},
+	{
+		.id            = "Turbo",
+		.testid        = "permissions-preset-option-turbo",
+		.label         = "Turbo",
+		.description   = "Run all commands without restrictions.",
+		.badge         = "From settings",
+		.is_default    = true,
+		.has_info_icon = true,
+		.icon_id       = "shield_turbo_w300"
+	}
+};
+
+/* Verbatim Add Context (+) menu items (09_composer_plus_menu.json) */
+static const csg_uikit_composer_plus_item_t k_composer_plus_items[] = {
+	{ .id = "files",    .label = "Files",    .badge = NULL,     .icon_id = "attach_file_w300" },
+	{ .id = "folder",   .label = "Folder",   .badge = NULL,     .icon_id = "folder_w300" },
+	{ .id = "mentions", .label = "Mentions", .badge = NULL,     .icon_id = "alternate_email_w300" },
+	{ .id = "actions",  .label = "Actions",  .badge = NULL,     .icon_id = "slash_box_96" },
+	{ .id = "browser",  .label = "Browser",  .badge = NULL,     .icon_id = "browser_ring_w300" },
+	{ .id = "drive",    .label = "Drive",    .badge = "Log in", .icon_id = "drive_triangle_w300" }
+};
+
 const csg_uikit_surface_t *csg_uikit_composer_surface(void) {
 	return &k_composer_desc.surface;
 }
 
 const csg_uikit_composer_desc_t *csg_uikit_composer_descriptor(void) {
 	return &k_composer_desc;
+}
+
+size_t csg_uikit_composer_perm_option_count(void) {
+	return sizeof(k_composer_perm_options) / sizeof(k_composer_perm_options[0]);
+}
+
+const csg_uikit_composer_perm_option_t *csg_uikit_composer_perm_options(void) {
+	return k_composer_perm_options;
+}
+
+const char *csg_uikit_composer_perm_header(void) {
+	return "Local Permissions";
+}
+
+size_t csg_uikit_composer_plus_item_count(void) {
+	return sizeof(k_composer_plus_items) / sizeof(k_composer_plus_items[0]);
+}
+
+const csg_uikit_composer_plus_item_t *csg_uikit_composer_plus_items(void) {
+	return k_composer_plus_items;
+}
+
+const char *csg_uikit_composer_plus_header(void) {
+	return "Add Context";
 }
 
 bool csg_uikit_composer_show_scope_header(csg_composer_view_kind_t view, bool has_active_conversation) {

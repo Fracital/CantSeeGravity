@@ -28,7 +28,9 @@ extern "C" {
  *   - parity/reverse/bundles/main.js (86 data-testid anchors + toast-viewport L19906)
  *   - parity/reverse/asar/dist/tray.js (system tray status & agent count)
  *
- * Zero heap allocation, zero idle timers, static const data only.
+ * Default static web target is Chrome-icon "Browser" (Dusk + STOMP + VFS + Git)
+ * above calm "Darcy Reed . Guest". Zero heap allocation, zero idle timers,
+ * zero hardcoded remote host defaults, static const data only.
  */
 
 typedef enum csg_footer_node_id {
@@ -148,10 +150,59 @@ typedef struct csg_footer_anchor {
 	csg_footer_provenance_t provenance;
 } csg_footer_anchor_t;
 
+/*
+ * Default execution target descriptor for static web (no hardcoded SSH host).
+ */
+typedef struct csg_footer_target_desc {
+	const char *id;
+	const char *label;
+	const char *kind;
+	const char *icon_url;
+} csg_footer_target_desc_t;
+
+/*
+ * Calm signed-out account descriptor (no "?" or "Sign in Guest").
+ */
+typedef struct csg_footer_account_desc {
+	const char *display_name;
+	const char *tier_label;
+	const char *avatar_initial;
+	const char *html_separator;
+} csg_footer_account_desc_t;
+
 /* Static const descriptor accessors (zero heap allocation). */
 const csg_uikit_surface_t      *csg_uikit_footer_surface(void);
 const csg_footer_status_item_t *csg_uikit_footer_status_items(size_t *out_count);
 const csg_footer_anchor_t      *csg_uikit_footer_anchors(size_t *out_count);
+const csg_footer_target_desc_t *csg_uikit_footer_default_target(void);
+const csg_footer_account_desc_t *csg_uikit_footer_default_account(void);
+
+/*
+ * Format stacked footer target label (zero heap allocation):
+ *   browser / empty -> "Browser"
+ *   host / local    -> "This Computer"
+ *   firejail-host   -> "JAIL: <jail>" or "JAIL: none"
+ *   firejail-remote -> "JAIL: <jail> (<host>)" / "JAIL: <jail>" / "SSH: <host>"
+ *   remote + host   -> "SSH: <host>"
+ */
+size_t csg_uikit_footer_format_target_label(
+	const char *mode,
+	const char *host,
+	const char *jail,
+	char *out_buf,
+	size_t out_cap
+);
+
+/*
+ * Format calm signed-out / account label (zero heap allocation):
+ *   defaults to "Darcy Reed" and "Guest" (outputs "Darcy Reed . Guest").
+ */
+size_t csg_uikit_footer_format_account_label(
+	const char *display_name,
+	const char *tier_label,
+	char *out_buf,
+	size_t out_cap
+);
 
 /*
  * Live @infra quota/usage bindings (delegates directly to csg_usage_ui.h).

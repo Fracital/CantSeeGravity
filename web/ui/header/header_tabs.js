@@ -1,11 +1,12 @@
 /*
  * Data-driven Workbench Top Tab Strip & Header Row controller.
- * Matches live Antigravity 2.43.1:
+ * Matches the Darkmatter top strip and 40px header row:
  *   - Runtime-driven pinned-only top pill tabs with relative ages and active state
  *   - Circular "+" new tab button + minimize/maximize/close window controls
- *   - Header row: logo mark + chevron dropdown, sidebar toggle, back/forward arrows,
- *     search magnifier on left; more actions, view usage, overview, hotbox,
- *     and split panel toggle on right.
+ *   - Header row: Darkmatter syringe logo mark (darkmatter-logo.svg / csg-icon-72)
+ *     + chevron dropdown, sidebar toggle, back/forward arrows, search magnifier
+ *     on left; more actions, view usage, overview, hotbox, and split panel toggle
+ *     on right.
  */
 
 (function () {
@@ -348,7 +349,44 @@
     updateHistoryButtons();
   }
 
+  const CSG_HEADER_SURFACE_ID = 9;
+  const BRAND_LOGO_PATH = '/brand/svg/darkmatter-logo.svg';
+  const BRAND_LOGO_SYMBOL = 'csg-icon-72';
+
+  function shouldUseCustomHeader() {
+    try {
+      return Boolean(window.CSGVdomApplier?.shouldUseCustom?.('header'));
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function mountHeaderSurfaceAB(containerEl, options) {
+    if (!shouldUseCustomHeader()) {
+      return { mode: 'js', surfaceId: CSG_HEADER_SURFACE_ID };
+    }
+    const applier = window.CSGVdomApplier;
+    const target = containerEl ||
+      document.getElementById('workbench-header-root') ||
+      (document.getElementById('agy-browser-tabstrip') && document.getElementById('agy-browser-tabstrip').parentElement) ||
+      null;
+    if (!applier || typeof applier.mountSurface !== 'function' || !target) {
+      return { mode: 'js', surfaceId: CSG_HEADER_SURFACE_ID, fallback: true };
+    }
+    try {
+      const mountResult = applier.mountSurface(CSG_HEADER_SURFACE_ID, target, options || {});
+      return { mode: 'custom', surfaceId: CSG_HEADER_SURFACE_ID, result: mountResult };
+    } catch (_err) {
+      return { mode: 'js', surfaceId: CSG_HEADER_SURFACE_ID, fallback: true };
+    }
+  }
+
   window.CSGHeader = {
+    surfaceId: CSG_HEADER_SURFACE_ID,
+    brandLogoPath: BRAND_LOGO_PATH,
+    brandLogoSymbol: BRAND_LOGO_SYMBOL,
+    shouldUseCustomHeader: shouldUseCustomHeader,
+    mountHeaderSurfaceAB: mountHeaderSurfaceAB,
     getTabs: function () { return state.tabs.slice(); },
     setTabs: setTabs,
     addTab: addTab,
@@ -358,6 +396,10 @@
   };
 
   document.addEventListener('DOMContentLoaded', function () {
+    if (shouldUseCustomHeader()) {
+      const ab = mountHeaderSurfaceAB();
+      if (ab && ab.mode === 'custom') return;
+    }
     renderTabs();
     renderAnchorRegistry();
     updateHistoryButtons();

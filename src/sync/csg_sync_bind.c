@@ -1,7 +1,18 @@
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "csg_sync_bind.h"
 
 #include <stdio.h>
 #include <string.h>
+#if !defined(__EMSCRIPTEN__) && !defined(_WIN32)
+#include <errno.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #define CSG_SYNC_ENV_MAGIC0 0x43u /* 'C' */
 #define CSG_SYNC_ENV_MAGIC1 0x53u /* 'S' */
@@ -305,12 +316,77 @@ static bool encode_envelope(
     return true;
 }
 
+static unsigned char ascii_lower(unsigned char c) {
+    return (c >= 'A' && c <= 'Z') ? (unsigned char)(c + 32) : c;
+}
+
+static bool starts_with_ci(const char *s, const char *pfx) {
+    while (*pfx != '\0') {
+        if (*s == '\0' || ascii_lower((unsigned char)*s) != ascii_lower((unsigned char)*pfx)) {
+            return false;
+        }
+        s++;
+        pfx++;
+    }
+    return true;
+}
+
+static bool is_auth_delim(char c) {
+    return c == '\0' || c == ':' || c == '/' || c == '?' || c == '#';
+}
+
+static bool is_valid_sync_base_url(const char *url) {
+    if (!url || url[0] == '\0') {
+        return false;
+    }
+    for (const unsigned char *p = (const unsigned char *)url; *p != '\0'; ++p) {
+        if (*p <= 0x20u || *p >= 0x7Fu || *p == '\\') {
+            return false;
+        }
+    }
+    const char *auth = NULL;
+    bool is_https = false;
+    if (starts_with_ci(url, "https://")) {
+        auth = url + 8u;
+        is_https = true;
+    } else if (starts_with_ci(url, "http://")) {
+        auth = url + 7u;
+    } else {
+        return false;
+    }
+    if (*auth == '\0' || *auth == '/' || *auth == '?' || *auth == '#' || *auth == ':') {
+        return false;
+    }
+    /* Reject userinfo (@) in authority to prevent host confusion. */
+    for (const char *q = auth; *q != '\0' && *q != '/' && *q != '?' && *q != '#'; ++q) {
+        if (*q == '@') {
+            return false;
+        }
+    }
+    if (is_https) {
+        return true;
+    }
+    if (strncmp(auth, "127.0.0.1", 9u) == 0 && is_auth_delim(auth[9])) {
+        return true;
+    }
+    if (starts_with_ci(auth, "localhost") && is_auth_delim(auth[9])) {
+        return true;
+    }
+    if (strncmp(auth, "[::1]", 5u) == 0 && is_auth_delim(auth[5])) {
+        return true;
+    }
+    return false;
+}
+
 static bool decode_envelope(
     const csg_hw_sync_record_t *wire,
     csg_sync_record_t *out_rec,
     uint8_t *out_key_version
 ) {
     if (!wire || !out_rec || wire->entity_id[0] == '\0') {
+        return false;
+    }
+    if (!wire->payload && wire->payload_len > 0u) {
         return false;
     }
     memset(out_rec, 0, sizeof(*out_rec));
@@ -445,6 +521,9 @@ int csg_sync_bind_set_url(csg_sync_binding_t *b, const char *base_url) {
     if (strlen(base_url) >= CSG_HW_URL_MAX) {
         return CSG_HW_SYNC_ERR_BUF;
     }
+    if (!is_valid_sync_base_url(base_url)) {
+        return CSG_HW_SYNC_ERR_ARG;
+    }
     if (b->transport.set_base_url && b->transport.ctx) {
         int rc = b->transport.set_base_url(b->transport.ctx, base_url);
         if (rc != CSG_HW_SYNC_OK) {
@@ -557,12 +636,16 @@ static void requeue_records(
     const csg_sync_record_t *recs,
     uint32_t count
 ) {
-    for (uint32_t i = 0; i < count; ++i) {
+    if (!s || !recs || count == 0u) {
+        return;
+    }
+    /* Prepend failed batch back onto the head preserving original FIFO order. */
+    for (uint32_t i = count; i > 0u; --i) {
         if (s->count >= CSG_SYNC_OPLOG_CAP) {
             break;
         }
-        uint32_t slot = (s->head + s->count) % CSG_SYNC_OPLOG_CAP;
-        s->oplog[slot] = recs[i];
+        s->head = (s->head + CSG_SYNC_OPLOG_CAP - 1u) % CSG_SYNC_OPLOG_CAP;
+        s->oplog[s->head] = recs[i - 1u];
         s->count++;
     }
 }
@@ -934,6 +1017,96 @@ bool csg_sync_bridge_push_storage(
 #ifndef __EMSCRIPTEN__
 static uint8_t g_state_io_buf[CSG_SYNC_STATE_BUF_MAX];
 
+#ifndef _WIN32
+static bool bind_write_all_fd(int fd, const uint8_t *buf, size_t len) {
+    size_t done = 0u;
+    while (done < len) {
+        ssize_t n = write(fd, buf + done, len - done);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            return false;
+        }
+        if (n == 0) return false;
+        done += (size_t)n;
+    }
+    return true;
+}
+
+bool csg_sync_bind_save_file(const csg_sync_binding_t *b, const char *path) {
+    if (!b || !path || path[0] == '\0') {
+        return false;
+    }
+    size_t len = 0u;
+    if (!csg_sync_bind_serialize_state(b, g_state_io_buf, sizeof(g_state_io_buf), &len)) {
+        return false;
+    }
+    char tmp_path[528];
+    int n = snprintf(tmp_path, sizeof(tmp_path), "%s.tmp.XXXXXX", path);
+    if (n <= 0 || (size_t)n >= sizeof(tmp_path)) {
+        return false;
+    }
+    int fd = mkstemp(tmp_path);
+    if (fd < 0) {
+        return false;
+    }
+    bool ok = fchmod(fd, S_IRUSR | S_IWUSR) == 0 &&
+              bind_write_all_fd(fd, g_state_io_buf, len) &&
+              fsync(fd) == 0;
+    int rc = close(fd);
+    if (!ok || rc != 0) {
+        (void)unlink(tmp_path);
+        return false;
+    }
+    if (rename(tmp_path, path) != 0) {
+        (void)unlink(tmp_path);
+        return false;
+    }
+    return true;
+}
+
+bool csg_sync_bind_load_file(csg_sync_binding_t *b, const char *path) {
+    if (!b || !path || path[0] == '\0') {
+        return false;
+    }
+    int fd = open(path, O_RDONLY | O_NOFOLLOW);
+    if (fd < 0) {
+        return false;
+    }
+    struct stat sb;
+    if (fstat(fd, &sb) != 0 || !S_ISREG(sb.st_mode) ||
+        sb.st_size <= 0 || (uint64_t)sb.st_size > sizeof(g_state_io_buf)) {
+        (void)close(fd);
+        return false;
+    }
+    size_t total = 0u;
+    while (total < sizeof(g_state_io_buf)) {
+        ssize_t n = read(fd, g_state_io_buf + total, sizeof(g_state_io_buf) - total);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            (void)close(fd);
+            return false;
+        }
+        if (n == 0) break;
+        total += (size_t)n;
+    }
+    uint8_t extra = 0u;
+    if (total == sizeof(g_state_io_buf)) {
+        ssize_t n;
+        do {
+            n = read(fd, &extra, 1u);
+        } while (n < 0 && errno == EINTR);
+        if (n != 0) {
+            (void)close(fd);
+            return false;
+        }
+    }
+    (void)close(fd);
+    if (total == 0u) {
+        return false;
+    }
+    return csg_sync_bind_deserialize_state(b, g_state_io_buf, total);
+}
+#else
 bool csg_sync_bind_save_file(const csg_sync_binding_t *b, const char *path) {
     if (!b || !path || path[0] == '\0') {
         return false;
@@ -957,9 +1130,7 @@ bool csg_sync_bind_save_file(const csg_sync_binding_t *b, const char *path) {
         (void)remove(tmp_path);
         return false;
     }
-#ifdef _WIN32
     (void)remove(path);
-#endif
     if (rename(tmp_path, path) != 0) {
         (void)remove(tmp_path);
         return false;
@@ -983,6 +1154,7 @@ bool csg_sync_bind_load_file(csg_sync_binding_t *b, const char *path) {
     }
     return csg_sync_bind_deserialize_state(b, g_state_io_buf, rd);
 }
+#endif
 #endif
 
 /* ---- Direct holyWisp libholywisp-sync.a bridge ---- */

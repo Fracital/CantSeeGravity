@@ -18,7 +18,93 @@ const CLS_MENU_ITEM =
   "rounded-md py-1 gap-1.5 text-secondary-foreground " +
   "[&:has(>svg:first-child)]:pl-1.5 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>.material-symbols-outlined:first-child)]:pl-1.5";
 
+const CHEVRON_DOWN_14_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+  '<path d="M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z"></path>' +
+  "</svg>";
+
 export const MENU_Z_INDEX = 2147482000;
+
+export const SUBMENU_REGISTRY = Object.freeze({
+  plugins_submenu: Object.freeze({
+    id: "plugins_submenu",
+    title: "Plugins",
+    width: 180,
+    items: Object.freeze([
+      { id: "plug_manage", kind: "action", label: "Manage Plugins", iconId: "plugins", action: "plugins:open", role: "menuitem", eventId: 1570 },
+      { id: "plug_browse", kind: "action", label: "Browse Marketplace", iconId: "search", action: "plugins:marketplace", role: "menuitem", eventId: 1571 }
+    ])
+  }),
+  sidebar_group_submenu: Object.freeze({
+    id: "sidebar_group_submenu",
+    title: "Group By",
+    width: 176,
+    items: Object.freeze([
+      { id: "sg_status", kind: "radio", label: "Status", checked: true, role: "menuitemradio", eventId: 1382 },
+      { id: "sg_project", kind: "radio", label: "Project", checked: false, role: "menuitemradio", eventId: 1382 },
+      { id: "sg_date", kind: "radio", label: "Last Updated", checked: false, role: "menuitemradio", eventId: 1382 },
+      { id: "sg_none", kind: "radio", label: "None", checked: false, role: "menuitemradio", eventId: 1382 }
+    ])
+  }),
+  sidebar_sort_submenu: Object.freeze({
+    id: "sidebar_sort_submenu",
+    title: "Sort By",
+    width: 176,
+    items: Object.freeze([
+      { id: "ss_updated", kind: "radio", label: "Last Updated", checked: true, role: "menuitemradio", eventId: 1383 },
+      { id: "ss_prompt", kind: "radio", label: "Last Prompt", checked: false, role: "menuitemradio", eventId: 1383 },
+      { id: "ss_manual", kind: "radio", label: "Manual Order", checked: false, role: "menuitemradio", eventId: 1383 }
+    ])
+  }),
+  sidebar_filter_submenu: Object.freeze({
+    id: "sidebar_filter_submenu",
+    title: "Filters",
+    width: 176,
+    items: Object.freeze([
+      { id: "sf_pinned", kind: "checkbox", label: "Pinned Only", checked: false, role: "menuitemcheckbox", eventId: 1384 },
+      { id: "sf_unread", kind: "checkbox", label: "Unread Only", checked: false, role: "menuitemcheckbox", eventId: 1384 },
+      { id: "sf_running", kind: "checkbox", label: "Running Only", checked: false, role: "menuitemcheckbox", eventId: 1384 }
+    ])
+  }),
+  model_effort_submenu: Object.freeze({
+    id: "model_effort_submenu",
+    title: "Reasoning Effort",
+    width: 224,
+    items: Object.freeze([
+      { id: "eff_low", kind: "radio", label: "Low", sublabel: "Fast responses for simple tasks.", checked: false, role: "menuitemradio", eventId: 1351 },
+      { id: "eff_medium", kind: "radio", label: "Medium", sublabel: "Balanced reasoning depth and speed.", checked: true, role: "menuitemradio", eventId: 1351 },
+      { id: "eff_high", kind: "radio", label: "High", sublabel: "Deeper reasoning for complex problems.", checked: false, role: "menuitemradio", eventId: 1351 },
+      { id: "eff_max", kind: "radio", label: "Max", sublabel: "Maximum thinking budget before answering.", checked: false, role: "menuitemradio", eventId: 1351 }
+    ])
+  }),
+  conv_copy_submenu: Object.freeze({
+    id: "conv_copy_submenu",
+    title: "Copy",
+    width: 168,
+    items: Object.freeze([
+      { id: "ccopy_name", testid: "conversation-copy-conversation-name", kind: "action", label: "Conversation Name", action: "conv:copy_name", role: "menuitem", eventId: 1475 },
+      { id: "ccopy_id", testid: "conversation-copy-conversation-id", kind: "action", label: "Conversation ID", action: "conv:copy_id", role: "menuitem", eventId: 1476 },
+      { id: "ccopy_project", testid: "conversation-copy-project-name", kind: "action", label: "Project Name", action: "conv:copy_project", role: "menuitem", eventId: 1477 }
+    ])
+  }),
+  conv_fork_submenu: Object.freeze({
+    id: "conv_fork_submenu",
+    title: "Fork",
+    width: 184,
+    items: Object.freeze([
+      { id: "cfork_current", testid: "conversation-fork-fork-in-current-folder", kind: "action", label: "Fork in Current Folder", action: "conv:fork_current_folder", role: "menuitem", eventId: 1480 }
+    ])
+  }),
+  conv_split_submenu: Object.freeze({
+    id: "conv_split_submenu",
+    title: "Split",
+    width: 160,
+    items: Object.freeze([
+      { id: "csplit_right", testid: "conversation-split-split-right", kind: "action", label: "Split Right", action: "conv:split_right", role: "menuitem", eventId: 1485 },
+      { id: "csplit_down", testid: "conversation-split-split-down", kind: "action", label: "Split Down", action: "conv:split_down", role: "menuitem", eventId: 1487 }
+    ])
+  })
+});
 
 export const MENU_REGISTRY = Object.freeze([
   Object.freeze({
@@ -124,7 +210,7 @@ export const MENU_REGISTRY = Object.freeze([
     anchorAlign: "end",
     zIndex: MENU_Z_INDEX,
     items: Object.freeze([
-      { id: "more_plugins", kind: "action", label: "Plugins", iconId: "plugins", hasSubmenu: true, submenuId: "plugins_submenu", role: "menuitem", eventId: 1340, rect: { x: 1582, y: 43, w: 170, h: 27 } }
+      { id: "more_plugins", testid: "plugins-submenu-trigger", kind: "action", label: "Plugins", iconId: "plugins", hasSubmenu: true, submenuId: "plugins_submenu", role: "menuitem", eventId: 1340, rect: { x: 1582, y: 43, w: 170, h: 27 } }
     ])
   }),
 
@@ -214,6 +300,7 @@ export const MENU_REGISTRY = Object.freeze([
   Object.freeze({
     id: "customize_sidebar",
     title: "Customize Sidebar",
+    testid: "customize-sidebar-menu",
     role: "menu",
     cls: CLS_OVERLAY_BASE + " !w-60",
     anchorDomId: "csg-sidebar-customize-btn",
@@ -225,12 +312,12 @@ export const MENU_REGISTRY = Object.freeze([
     anchorAlign: "start",
     zIndex: MENU_Z_INDEX,
     items: Object.freeze([
-      { id: "sb_group_by", kind: "action", label: "Group By", shortcut: "Status", hasSubmenu: true, role: "menuitem", eventId: 1382, rect: { x: 229, y: 200, w: 230, h: 27 } },
-      { id: "sb_sort_by", kind: "action", label: "Sort By", shortcut: "Last Updated", hasSubmenu: true, disabled: true, role: "menuitem", eventId: 1383, rect: { x: 229, y: 228, w: 230, h: 27 } },
-      { id: "sb_filters", kind: "action", label: "Filters", hasSubmenu: true, role: "menuitem", eventId: 1384, rect: { x: 229, y: 255, w: 230, h: 27 } },
+      { id: "sb_group_by", testid: "customize-group-by", kind: "action", label: "Group By", shortcut: "Status", hasSubmenu: true, submenuId: "sidebar_group_submenu", role: "menuitem", eventId: 1382, rect: { x: 229, y: 200, w: 230, h: 27 } },
+      { id: "sb_sort_by", testid: "filter-sort-by", kind: "action", label: "Sort By", shortcut: "Last Updated", hasSubmenu: true, submenuId: "sidebar_sort_submenu", disabled: true, role: "menuitem", eventId: 1383, rect: { x: 229, y: 228, w: 230, h: 27 } },
+      { id: "sb_filters", testid: "customize-advanced-filters", kind: "action", label: "Filters", hasSubmenu: true, submenuId: "sidebar_filter_submenu", role: "menuitem", eventId: 1384, rect: { x: 229, y: 255, w: 230, h: 27 } },
       { id: "sb_archived", kind: "checkbox", label: "Archived Only", checked: false, role: "menuitemcheckbox", eventId: 1385, rect: { x: 229, y: 283, w: 230, h: 27 } },
       { id: "sb_sep_1", kind: "separator", rect: { x: 225, y: 314, w: 238, h: 1 } },
-      { id: "sb_advanced", kind: "action", label: "Advanced", role: "menuitem", eventId: 1386, rect: { x: 229, y: 320, w: 230, h: 27 } }
+      { id: "sb_advanced", testid: "customize-advanced-trigger", kind: "action", label: "Advanced", hasChevronDown: true, role: "menuitem", eventId: 1386, rect: { x: 229, y: 320, w: 230, h: 27 } }
     ])
   }),
 
@@ -269,17 +356,17 @@ export const MENU_REGISTRY = Object.freeze([
     anchorAlign: "start",
     zIndex: MENU_Z_INDEX,
     items: Object.freeze([
-      { id: "conv_rename", kind: "action", label: "Rename", iconId: "pencil", role: "menuitem", eventId: 1390, rect: { x: 225, y: 230, w: 170, h: 27 } },
-      { id: "conv_unpin", kind: "action", label: "Unpin", iconId: "unpin", role: "menuitem", eventId: 1391, rect: { x: 225, y: 258, w: 170, h: 27 } },
-      { id: "conv_mark_unread", kind: "action", label: "Mark Unread", iconId: "mark_unread", role: "menuitem", eventId: 1392, rect: { x: 225, y: 285, w: 170, h: 27 } },
+      { id: "conv_rename", testid: "conversation-rename-menu-item", kind: "action", label: "Rename", iconId: "pencil", role: "menuitem", eventId: 1390, rect: { x: 225, y: 230, w: 170, h: 27 } },
+      { id: "conv_unpin", testid: "conversation-pin-menu-item", kind: "action", label: "Unpin", iconId: "unpin", role: "menuitem", eventId: 1391, rect: { x: 225, y: 258, w: 170, h: 27 } },
+      { id: "conv_mark_unread", testid: "conversation-mark-read-menu-item", kind: "action", label: "Mark Unread", iconId: "mark_unread", role: "menuitem", eventId: 1392, rect: { x: 225, y: 285, w: 170, h: 27 } },
       { id: "conv_sep_1", kind: "separator", rect: { x: 221, y: 317, w: 178, h: 1 } },
-      { id: "conv_new_tab", kind: "action", label: "Open in New Tab", iconId: "open_new_tab", role: "menuitem", eventId: 1393, rect: { x: 225, y: 323, w: 170, h: 27 } },
-      { id: "conv_copy", kind: "action", label: "Copy", iconId: "copy", hasSubmenu: true, role: "menuitem", eventId: 1394, rect: { x: 225, y: 350, w: 170, h: 27 } },
-      { id: "conv_fork", kind: "action", label: "Fork", iconId: "git_fork", hasSubmenu: true, role: "menuitem", eventId: 1395, rect: { x: 225, y: 378, w: 170, h: 27 } },
-      { id: "conv_split", kind: "action", label: "Split", iconId: "split_pane", hasSubmenu: true, role: "menuitem", eventId: 1396, rect: { x: 225, y: 405, w: 170, h: 27 } },
+      { id: "conv_new_tab", testid: "conversation-open-in-new-tab-menu-item", kind: "action", label: "Open in New Tab", iconId: "open_new_tab", role: "menuitem", eventId: 1393, rect: { x: 225, y: 323, w: 170, h: 27 } },
+      { id: "conv_copy", testid: "conversation-copy-submenu", kind: "action", label: "Copy", iconId: "copy", hasSubmenu: true, submenuId: "conv_copy_submenu", role: "menuitem", eventId: 1394, rect: { x: 225, y: 350, w: 170, h: 27 } },
+      { id: "conv_fork", kind: "action", label: "Fork", iconId: "git_fork", hasSubmenu: true, submenuId: "conv_fork_submenu", role: "menuitem", eventId: 1395, rect: { x: 225, y: 378, w: 170, h: 27 } },
+      { id: "conv_split", testid: "conversation-split-submenu", kind: "action", label: "Split", iconId: "split_pane", hasSubmenu: true, submenuId: "conv_split_submenu", role: "menuitem", eventId: 1396, rect: { x: 225, y: 405, w: 170, h: 27 } },
       { id: "conv_sep_2", kind: "separator", rect: { x: 221, y: 437, w: 178, h: 1 } },
-      { id: "conv_archive", kind: "action", label: "Archive", iconId: "archive", role: "menuitem", eventId: 1397, rect: { x: 225, y: 443, w: 170, h: 27 } },
-      { id: "conv_delete", kind: "action", label: "Delete", iconId: "trash", destructive: true, role: "menuitem", eventId: 1398, rect: { x: 225, y: 471, w: 170, h: 27 } }
+      { id: "conv_archive", testid: "conversation-archive-menu-item", kind: "action", label: "Archive", iconId: "archive", role: "menuitem", eventId: 1397, rect: { x: 225, y: 443, w: 170, h: 27 } },
+      { id: "conv_delete", testid: "conversation-delete-menu-item", kind: "action", label: "Delete", iconId: "trash", destructive: true, role: "menuitem", eventId: 1398, rect: { x: 225, y: 471, w: 170, h: 27 } }
     ])
   })
 ]);
@@ -358,6 +445,39 @@ function dispatchMenuEvent(menuId, itemId, eventId, type, payload = "") {
   }
 }
 
+function menuPointInTriangle(px, py, ax, ay, bx, by, cx, cy) {
+  const d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+  const d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+  const d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+  const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+  const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+  return !(hasNeg && hasPos);
+}
+
+function placeSubmenuRect(parentRect, rowRect, subW, subH, vw, vh) {
+  const margin = 8;
+  const gap = 2;
+  const maxW = Math.max(120, vw - margin * 2);
+  const maxH = Math.max(80, vh - margin * 2);
+  const effW = Math.max(0, Math.min(subW, maxW));
+  const effH = Math.max(0, Math.min(subH, maxH));
+  const spaceRight = vw - (parentRect.right + gap) - margin;
+  const spaceLeft = parentRect.left - gap - margin;
+  let side = "right";
+  if (effW > spaceRight && spaceLeft > spaceRight) {
+    side = "left";
+  }
+  const rawX = side === "left" ? parentRect.left - effW - gap : parentRect.right + gap;
+  let rawY = rowRect.top - 4;
+  if (rawY + effH > vh - margin) {
+    const flipY = rowRect.bottom + 4 - effH;
+    rawY = flipY >= margin ? flipY : vh - effH - margin;
+  }
+  const left = Math.round(Math.max(margin, Math.min(vw - effW - margin, rawX)));
+  const top = Math.round(Math.max(margin, Math.min(vh - effH - margin, rawY)));
+  return { left, top, maxW: Math.round(maxW), maxH: Math.round(maxH), side, scrollable: subH > maxH };
+}
+
 export function renderMenu(def, opts = {}) {
   const panel = document.createElement("div");
   const panelDomIds = {
@@ -372,17 +492,30 @@ export function renderMenu(def, opts = {}) {
     pinned_actions: "csg-menu-pinned-actions",
     conversation_more: "csg-menu-conversation-more"
   };
-  panel.id = panelDomIds[def.id] || `csg-menu-${def.id.replace(/_/g, "-")}`;
-  panel.className = `csg-menu-surface ${def.cls}`;
+  const isNested = !!opts.nested;
+  panel.id = opts.domId || panelDomIds[def.id] || `csg-menu-${def.id.replace(/_/g, "-")}`;
+  panel.className = `csg-menu-surface ${def.cls || CLS_OVERLAY_BASE}`;
   panel.setAttribute("role", def.role || "menu");
+  if ((def.role || "menu") === "menu") {
+    panel.setAttribute("aria-orientation", "vertical");
+  }
+  if (def.testid) {
+    panel.setAttribute("data-testid", def.testid);
+  }
   panel.setAttribute("data-menu-id", def.id);
-  panel.setAttribute("data-side", def.anchorSide || "bottom");
+  panel.setAttribute("data-side", def.anchorSide || (isNested ? "right" : "bottom"));
   panel.setAttribute("data-align", def.anchorAlign || "start");
   panel.setAttribute("data-open", opts.open === false ? "false" : "true");
-  panel.style.setProperty("width", `${def.panelRect.w}px`, "important");
+  if (isNested) panel.setAttribute("data-nested", "");
+  if (def.panelRect?.w) {
+    panel.style.setProperty("width", `${def.panelRect.w}px`, "important");
+  } else if (def.width) {
+    panel.style.width = `${def.width}px`;
+  }
   panel.style.zIndex = String(def.zIndex || MENU_Z_INDEX);
 
   const exact = !!opts.exactParity;
+  const onClose = typeof opts.onClose === "function" ? opts.onClose : null;
   const applyExactRect = (node, r, isPanel = false) => {
     if (!exact || !r) return;
     if (isPanel) {
@@ -406,7 +539,7 @@ export function renderMenu(def, opts = {}) {
 
   if (exact) {
     applyExactRect(panel, def.panelRect, true);
-  } else if (opts.absolute) {
+  } else if (opts.absolute && def.panelRect) {
     panel.style.left = `${def.panelRect.x}px`;
     panel.style.top = `${def.panelRect.y}px`;
   }
@@ -418,7 +551,67 @@ export function renderMenu(def, opts = {}) {
   }
 
   const itemEls = [];
+  const submenuEntries = [];
+  let activeSubmenu = null;
+  let openTimer = null;
+  let closeTimer = null;
+  let lastPointerX = 0;
+  let lastPointerY = 0;
   let searchInputEl = null;
+
+  const clearTimers = () => {
+    if (openTimer) { clearTimeout(openTimer); openTimer = null; }
+    if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+  };
+
+  const onPointerMove = (ev) => {
+    lastPointerX = ev.clientX;
+    lastPointerY = ev.clientY;
+  };
+  if (typeof document !== "undefined" && !isNested && !exact) {
+    document.addEventListener("pointermove", onPointerMove, { passive: true });
+  }
+
+  const closeAllSubmenus = () => {
+    clearTimers();
+    activeSubmenu = null;
+    for (const entry of submenuEntries) {
+      entry.trigger.setAttribute("aria-expanded", "false");
+      if (entry.subPanel.parentElement) entry.subPanel.remove();
+    }
+  };
+
+  const isMovingTowardSubmenu = (px, py) => {
+    if (!activeSubmenu || !activeSubmenu.subPanel.isConnected) return false;
+    const subRect = activeSubmenu.subPanel.getBoundingClientRect();
+    const rowRect = activeSubmenu.trigger.getBoundingClientRect();
+    if (!subRect.width || !subRect.height) return false;
+    const side = activeSubmenu.subPanel.getAttribute("data-side") || "right";
+    const edgeX = side === "left" ? subRect.right : subRect.left;
+    const ax = side === "left" ? rowRect.left + 8 : rowRect.right - 8;
+    const ay = rowRect.top + rowRect.height / 2;
+    return menuPointInTriangle(px, py, ax, ay, edgeX, subRect.top - 10, edgeX, subRect.bottom + 10);
+  };
+
+  panel.__csgCloseInnermostSubmenu = () => {
+    if (!activeSubmenu) return false;
+    if (activeSubmenu.subPanel.__csgCloseInnermostSubmenu?.()) return true;
+    const trig = activeSubmenu.trigger;
+    closeAllSubmenus();
+    if (trig && typeof trig.focus === "function") {
+      trig.focus({ preventScroll: true });
+      itemEls.forEach((other) => other.removeAttribute("data-highlighted"));
+      trig.setAttribute("data-highlighted", "");
+    }
+    return true;
+  };
+
+  panel.__csgCleanup = () => {
+    closeAllSubmenus();
+    if (typeof document !== "undefined" && !isNested && !exact) {
+      document.removeEventListener("pointermove", onPointerMove);
+    }
+  };
 
   for (const item of def.items) {
     if (exact && item.offscreen) continue;
@@ -507,11 +700,15 @@ export function renderMenu(def, opts = {}) {
     el.id = item.domId || `csg-mi-${item.id.replace(/_/g, "-")}`;
     el.className = CLS_MENU_ITEM;
     applyExactRect(el, item.rect);
+    if (item.testid) el.setAttribute("data-testid", item.testid);
     el.setAttribute("role", item.role || "menuitem");
     el.setAttribute("tabindex", item.disabled ? "-1" : "0");
     el.dataset.itemId = item.id;
     el.dataset.searchText = `${item.label || ""} ${item.sublabel || ""} ${item.inlineSub || ""}`;
     if (item.footer) el.dataset.footer = "true";
+    if (item.destructive) {
+      el.setAttribute("data-destructive", "true");
+    }
     if (item.disabled) {
       el.setAttribute("aria-disabled", "true");
       el.setAttribute("data-disabled", "true");
@@ -522,6 +719,7 @@ export function renderMenu(def, opts = {}) {
     }
     if (item.kind === "checkbox" || item.kind === "radio") {
       el.setAttribute("aria-checked", item.checked ? "true" : "false");
+      el.setAttribute(item.checked ? "data-checked" : "data-unchecked", "");
     }
 
     const ic = makeIconSpan(item.iconId);
@@ -582,7 +780,7 @@ export function renderMenu(def, opts = {}) {
 
     if (item.shortcut) {
       const sc = document.createElement("span");
-      sc.className = "csg-menu-shortcut";
+      sc.className = item.hasSubmenu ? "csg-menu-inline-value" : "csg-menu-shortcut";
       sc.textContent = item.shortcut;
       trailing.appendChild(sc);
     }
@@ -600,31 +798,150 @@ export function renderMenu(def, opts = {}) {
 
     if (item.hasSubmenu && MENU_ICONS.chevron_right) {
       const ch = document.createElement("span");
-      ch.className = "inline-flex items-center opacity-60";
+      ch.className = "csg-menu-chevron";
       ch.innerHTML = MENU_ICONS.chevron_right;
       trailing.appendChild(ch);
+    } else if (item.hasChevronDown) {
+      const chd = document.createElement("span");
+      chd.className = "csg-menu-chevron";
+      chd.innerHTML = CHEVRON_DOWN_14_SVG;
+      trailing.appendChild(chd);
     }
 
     if (trailing.childNodes.length > 0) {
       el.appendChild(trailing);
     }
 
-    el.addEventListener("pointerenter", () => {
+    const subDef = !exact && item.hasSubmenu && item.submenuId ? SUBMENU_REGISTRY[item.submenuId] : null;
+    let subEntry = null;
+    if (subDef && !item.disabled) {
+      const subPanel = renderMenu(
+        {
+          id: subDef.id,
+          title: subDef.title,
+          role: "menu",
+          cls: CLS_OVERLAY_BASE + " csg-menu-submenu-panel",
+          panelRect: { x: 0, y: 0, w: subDef.width || 180, h: 120 },
+          zIndex: (def.zIndex || MENU_Z_INDEX) + 10,
+          items: subDef.items
+        },
+        {
+          nested: true,
+          open: true,
+          onClose: () => {
+            closeAllSubmenus();
+            if (onClose) onClose();
+          }
+        }
+      );
+      subPanel.setAttribute("data-nested", "");
+      subEntry = { trigger: el, subPanel };
+      submenuEntries.push(subEntry);
+
+      const openSubmenu = () => {
+        clearTimers();
+        closeAllSubmenus();
+        document.body.appendChild(subPanel);
+        subPanel.style.position = "fixed";
+        const parentRect = panel.getBoundingClientRect();
+        const rowRect = el.getBoundingClientRect();
+        const vw = window.visualViewport?.width || window.innerWidth || 1440;
+        const vh = window.visualViewport?.height || window.innerHeight || 900;
+        const subRect = subPanel.getBoundingClientRect();
+        const placed = placeSubmenuRect(
+          parentRect,
+          rowRect,
+          subRect.width || subDef.width || 180,
+          subRect.height || 120,
+          vw,
+          vh
+        );
+        subPanel.style.maxWidth = `${placed.maxW}px`;
+        subPanel.style.maxHeight = `${placed.maxH}px`;
+        subPanel.style.left = `${placed.left}px`;
+        subPanel.style.top = `${placed.top}px`;
+        subPanel.setAttribute("data-side", placed.side);
+        if (placed.scrollable) subPanel.style.overflowY = "auto";
+        el.setAttribute("aria-expanded", "true");
+        activeSubmenu = subEntry;
+        dispatchMenuEvent(def.id, item.id, item.eventId, "hover");
+      };
+
+      subPanel.addEventListener("pointerenter", () => clearTimers());
+      subPanel.addEventListener("keydown", (ev) => {
+        if (ev.key === "ArrowLeft" || ev.key === "Escape") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          closeAllSubmenus();
+          el.focus({ preventScroll: true });
+          itemEls.forEach((other) => other.removeAttribute("data-highlighted"));
+          el.setAttribute("data-highlighted", "");
+        }
+      });
+      el.addEventListener("keydown", (ev) => {
+        if (ev.key === "ArrowRight") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          openSubmenu();
+          const first = subPanel.querySelector("[role='menuitem']:not([aria-disabled='true']), [role='menuitemcheckbox']:not([aria-disabled='true']), [role='menuitemradio']:not([aria-disabled='true'])");
+          if (first) {
+            first.setAttribute("data-highlighted", "");
+            first.focus({ preventScroll: true });
+          }
+        }
+      });
+      el.__csgOpenSubmenu = openSubmenu;
+    }
+
+    el.addEventListener("pointerenter", (ev) => {
       if (item.disabled) return;
+      if (activeSubmenu && activeSubmenu !== subEntry && isMovingTowardSubmenu(ev.clientX, ev.clientY)) {
+        if (closeTimer) clearTimeout(closeTimer);
+        closeTimer = setTimeout(() => {
+          closeTimer = null;
+          for (const other of itemEls) other.removeAttribute("data-highlighted");
+          el.setAttribute("data-highlighted", "");
+          if (subEntry && el.__csgOpenSubmenu) el.__csgOpenSubmenu();
+          else closeAllSubmenus();
+        }, 240);
+        return;
+      }
       for (const other of itemEls) other.removeAttribute("data-highlighted");
       el.setAttribute("data-highlighted", "");
-      dispatchMenuEvent(def.id, item.id, item.eventId, "hover");
+      if (subEntry && el.__csgOpenSubmenu) {
+        if (activeSubmenu && activeSubmenu !== subEntry) {
+          if (openTimer) clearTimeout(openTimer);
+          openTimer = setTimeout(() => {
+            openTimer = null;
+            el.__csgOpenSubmenu();
+          }, 60);
+        } else {
+          el.__csgOpenSubmenu();
+        }
+      } else {
+        closeAllSubmenus();
+        dispatchMenuEvent(def.id, item.id, item.eventId, "hover");
+      }
     });
 
     el.addEventListener("click", () => {
       if (item.disabled) return;
+      if (subEntry && el.__csgOpenSubmenu) {
+        el.__csgOpenSubmenu();
+        return;
+      }
       if (item.kind === "checkbox") {
         const next = el.getAttribute("aria-checked") !== "true";
         el.setAttribute("aria-checked", next ? "true" : "false");
+        el.removeAttribute(next ? "data-unchecked" : "data-checked");
+        el.setAttribute(next ? "data-checked" : "data-unchecked", "");
       } else if (item.kind === "radio") {
         for (const other of itemEls) {
           if (other.getAttribute("role") === "menuitemradio") {
-            other.setAttribute("aria-checked", other === el ? "true" : "false");
+            const isActive = other === el;
+            other.setAttribute("aria-checked", isActive ? "true" : "false");
+            other.removeAttribute(isActive ? "data-unchecked" : "data-checked");
+            other.setAttribute(isActive ? "data-checked" : "data-unchecked", "");
             const existing = other.querySelector(".csg-menu-check");
             if (existing) existing.remove();
           }
@@ -653,21 +970,47 @@ export function renderMenu(def, opts = {}) {
   panel.addEventListener("keydown", (ev) => {
     const enabled = itemEls.filter((e) => e.getAttribute("aria-disabled") !== "true" && e.style.display !== "none");
     if (!enabled.length) return;
-    const cur = enabled.findIndex((e) => e.hasAttribute("data-highlighted"));
+    const cur = enabled.findIndex((e) => e.hasAttribute("data-highlighted") || e === document.activeElement);
     if (ev.key === "ArrowDown") {
       ev.preventDefault();
+      ev.stopPropagation();
       const next = enabled[(cur + 1) % enabled.length];
       enabled.forEach((e) => e.removeAttribute("data-highlighted"));
       next.setAttribute("data-highlighted", "");
-      next.focus();
+      next.focus({ preventScroll: true });
     } else if (ev.key === "ArrowUp") {
       ev.preventDefault();
+      ev.stopPropagation();
       const prev = enabled[(cur - 1 + enabled.length) % enabled.length];
       enabled.forEach((e) => e.removeAttribute("data-highlighted"));
       prev.setAttribute("data-highlighted", "");
-      prev.focus();
+      prev.focus({ preventScroll: true });
+    } else if (ev.key === "Home") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      enabled.forEach((e) => e.removeAttribute("data-highlighted"));
+      enabled[0].setAttribute("data-highlighted", "");
+      enabled[0].focus({ preventScroll: true });
+    } else if (ev.key === "End") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const last = enabled[enabled.length - 1];
+      enabled.forEach((e) => e.removeAttribute("data-highlighted"));
+      last.setAttribute("data-highlighted", "");
+      last.focus({ preventScroll: true });
+    } else if (ev.key === "Enter" || ev.key === " ") {
+      if (cur >= 0 && document.activeElement !== searchInputEl) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        enabled[cur].click();
+      }
     } else if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (panel.__csgCloseInnermostSubmenu?.()) return;
+      panel.__csgCleanup?.();
       panel.setAttribute("data-open", "false");
+      if (onClose) onClose();
       dispatchMenuEvent(def.id, "", def.triggerEventId, "close");
     }
   });

@@ -1495,6 +1495,7 @@ export class CsgComposerVoiceDock {
   constructor(hostEl) {
     this.hostEl = hostEl;
     this.state = { callOpen: false, muted: false, agentMuted: false, speed: 1.0, dictationOpen: false, language: 'auto', connectors: [] };
+    this._nemotronPill = null;
   }
   setVoiceState(patch = {}) {
     Object.assign(this.state, patch);
@@ -1527,6 +1528,149 @@ export class CsgComposerVoiceDock {
     this.state.connectors = Array.isArray(list) ? list.slice() : [];
     return this.state.connectors;
   }
+  attachNemotronVoice(agentOrOpts = {}) {
+    this.detachNemotronVoice();
+    this._nemotronPill = mountNemotronVoicePill(this.hostEl, agentOrOpts);
+    return this._nemotronPill;
+  }
+  detachNemotronVoice() {
+    if (this._nemotronPill && typeof this._nemotronPill.destroy === 'function') {
+      this._nemotronPill.destroy();
+    }
+    this._nemotronPill = null;
+  }
+}
+
+export function formatVoicePillText(snapshot) {
+  const snap = snapshot && typeof snapshot === 'object' ? snapshot : {};
+  const cfg = snap.config && typeof snap.config === 'object' ? snap.config : {};
+  const wakePhrase = typeof cfg.wakePhrase === 'string' && cfg.wakePhrase.trim() ? cfg.wakePhrase.trim() : 'hey agent';
+  const stopPhrase = typeof cfg.stopPhrase === 'string' && cfg.stopPhrase.trim() ? cfg.stopPhrase.trim() : 'green apple';
+  const st = String(snap.state || 'idle');
+  if (st === 'capturing_command') {
+    const preview = typeof snap.interimTranscript === 'string' ? snap.interimTranscript.trim() : '';
+    if (preview) {
+      const clipped = preview.length > 36 ? preview.slice(0, 33) + '...' : preview;
+      return 'Capturing: "' + clipped + '" (say ' + stopPhrase + ')';
+    }
+    return 'Capturing... say ' + stopPhrase;
+  }
+  if (st === 'listening_wake') {
+    return 'Listening: ' + wakePhrase;
+  }
+  if (cfg.enabled === false) {
+    return 'Voice off';
+  }
+  return 'Voice: ' + wakePhrase;
+}
+
+export function mountNemotronVoicePill(hostEl, options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const agent = typeof opts.subscribe === 'function'
+    ? opts
+    : opts.agent || (typeof window !== 'undefined' && window.CSGNemotronVoice ? window.CSGNemotronVoice : null);
+  const doc = opts.document || hostEl?.ownerDocument || (typeof document !== 'undefined' ? document : null);
+  if (!hostEl || !doc || typeof doc.createElement !== 'function') {
+    return { element: null, update() {}, destroy() {} };
+  }
+
+  let pill = typeof hostEl.querySelector === 'function'
+    ? hostEl.querySelector('[data-testid="voice-live-pill"]')
+    : null;
+  let created = false;
+  if (!pill) {
+    pill = doc.createElement('button');
+    pill.type = 'button';
+    pill.className = 'csg-voice-live-pill';
+    pill.setAttribute('data-testid', 'voice-live-pill');
+    pill.setAttribute('aria-label', 'Toggle Nemotron voice listening');
+    pill.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:999px;font-size:11px;line-height:18px;border:1px solid rgba(128,128,128,0.28);background:transparent;color:inherit;cursor:pointer;';
+    created = true;
+  }
+
+  const dot = doc.createElement('span');
+  dot.className = 'csg-voice-pill-dot';
+  dot.setAttribute('data-voice-pill-dot', '1');
+  dot.style.cssText = 'width:6px;height:6px;border-radius:999px;background:#6b7280;flex-shrink:0;';
+
+  const label = doc.createElement('span');
+  label.className = 'csg-voice-pill-label';
+  label.setAttribute('data-voice-pill-label', '1');
+
+  const rmsTrack = doc.createElement('span');
+  rmsTrack.className = 'csg-voice-rms-bar';
+  rmsTrack.setAttribute('data-voice-rms-bar', '1');
+  rmsTrack.style.cssText = 'display:inline-block;width:28px;height:4px;border-radius:999px;background:rgba(128,128,128,0.25);overflow:hidden;flex-shrink:0;';
+
+  const rmsFill = doc.createElement('span');
+  rmsFill.className = 'csg-voice-rms-fill';
+  rmsFill.setAttribute('data-voice-rms-fill', '1');
+  rmsFill.style.cssText = 'display:block;height:100%;width:0%;background:#22c55e;transition:width 80ms linear;';
+  rmsTrack.appendChild(rmsFill);
+
+  if (typeof pill.replaceChildren === 'function') {
+    pill.replaceChildren(dot, label, rmsTrack);
+  } else {
+    if (Array.isArray(pill.children)) pill.children.length = 0;
+    pill.appendChild(dot);
+    pill.appendChild(label);
+    pill.appendChild(rmsTrack);
+  }
+
+  if (created && typeof hostEl.appendChild === 'function') {
+    hostEl.appendChild(pill);
+  }
+
+  const onToggleClick = () => {
+    if (agent && typeof agent.toggle === 'function') {
+      void agent.toggle();
+    }
+  };
+  if (typeof pill.addEventListener === 'function') {
+    pill.addEventListener('click', onToggleClick);
+  }
+
+  function update(snapshot) {
+    const snap = snapshot && typeof snapshot === 'object' ? snapshot : {};
+    const st = String(snap.state || 'idle');
+    const rms = Math.max(0, Math.min(100, Math.round(Number(snap.rmsLevel) || 0)));
+    label.textContent = formatVoicePillText(snap);
+    if (typeof pill.setAttribute === 'function') {
+      pill.setAttribute('data-voice-state', st);
+      pill.setAttribute('aria-pressed', String(st === 'listening_wake' || st === 'capturing_command'));
+    }
+    if (dot.style) {
+      dot.style.background = st === 'capturing_command'
+        ? '#ef4444'
+        : st === 'listening_wake'
+          ? '#22c55e'
+          : '#6b7280';
+    }
+    if (rmsFill.style) {
+      rmsFill.style.width = String(rms) + '%';
+    }
+  }
+
+  let unsubscribe = null;
+  if (agent && typeof agent.subscribe === 'function') {
+    unsubscribe = agent.subscribe(update);
+  } else {
+    update(agent && typeof agent.getState === 'function' ? agent.getState() : { state: 'idle' });
+  }
+
+  return {
+    element: pill,
+    update,
+    destroy() {
+      if (typeof unsubscribe === 'function') unsubscribe();
+      if (typeof pill.removeEventListener === 'function') {
+        pill.removeEventListener('click', onToggleClick);
+      }
+      if (created && typeof pill.remove === 'function') {
+        pill.remove();
+      }
+    }
+  };
 }
 
 export function findParityAnchor(rowIdOrTestid) {

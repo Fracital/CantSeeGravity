@@ -1,28 +1,78 @@
 /**
- * CantSeeGravity - 1:1 Antigravity 2.43.1 Plugins Marketplace Renderer & Controller
+ * CantSeeGravity / Darkmatter - 1:1 Plugins Marketplace Renderer & Controller
  *
- * Grounded verbatim in:
- *   - parity/dom/live_rip/plugins.html (.agy-spotlight-host, .agy-spotlight-card,
- *     .agy-spotlight-stage, .agy-spotlight-panel, .agy-card, .agy-pill)
- *   - docs/parity/audit/css-plugins.md (GAP-01..GAP-12)
- *   - docs/parity/menu-audit/plugins-and-automations.md (GAP-02..GAP-15)
+ * Wired to:
+ *   - window.CSGPluginRuntime (web/ui/mcp/plugins_runtime.js) for dual
+ *     persistence (localStorage + Dusk VFS + live /api/plugins/* backend)
+ *   - window.CSGVdomApplier for ?ab=marketplace&mode=js|custom A/B toggle
+ *   - src/uikit/mcp/csg_uikit_marketplace.{h,c} (CSG_SURF_ID_MARKETPLACE = 29)
  *
- * Exports window.CSGPluginsMarketplace = {
- *   SHELF_DESCRIPTIONS,
- *   FEATURED_MEMBERS,
- *   renderPluginsFeaturedCarousel,
- *   renderPluginsHeader,
- *   renderPluginCard,
- *   renderPluginsFooter,
- *   bindPluginsMarketplaceEvents,
- *   mount,
- * };
- *
- * Zero npm/npx, zero bundler, plain ASCII only.
+ * Zero npm/npx, zero bundler, zero eval/new Function, plain ASCII only.
  */
 
 (function (globalScope) {
   "use strict";
+
+  const MARKETPLACE_SURFACE_ID = 29; /* CSG_SURF_ID_MARKETPLACE */
+  const MAX_CUSTOM_JSON_BYTES = 128 * 1024;
+  const PLUGINS_VFS_ROOT = "/home/user/.darkmatter/plugins";
+
+  function shouldUseCustom() {
+    try {
+      const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+      return Boolean(
+        applier &&
+          typeof applier.shouldUseCustom === "function" &&
+          applier.shouldUseCustom("marketplace")
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function mountSurfaceAB(containerEl, opts) {
+    if (!containerEl || !shouldUseCustom()) {
+      return { mode: "js", mounted: false, surfaceId: MARKETPLACE_SURFACE_ID };
+    }
+    const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+    if (!applier || typeof applier.mountSurface !== "function") {
+      return {
+        mode: "custom",
+        mounted: false,
+        reason: "no_mount_surface",
+        surfaceId: MARKETPLACE_SURFACE_ID,
+      };
+    }
+    const surfaceId =
+      opts && typeof opts.surfaceId === "number"
+        ? opts.surfaceId
+        : MARKETPLACE_SURFACE_ID;
+    const promise = Promise.resolve(
+      applier.mountSurface(surfaceId, containerEl, {
+        bindEvents: Boolean(opts && opts.bindEvents),
+        wasmUrl: opts && opts.wasmUrl,
+        instance: opts && opts.instance,
+      })
+    ).then(
+      function (res) {
+        if (opts && typeof opts.onMounted === "function") opts.onMounted(res);
+        return res;
+      },
+      function (err) {
+        if (opts && typeof opts.onFallback === "function") opts.onFallback(err);
+        return null;
+      }
+    );
+    return { mode: "custom", mounted: true, surfaceId: surfaceId, promise: promise };
+  }
+
+  function getRuntime() {
+    try {
+      if (globalScope && globalScope.CSGPluginRuntime) return globalScope.CSGPluginRuntime;
+      if (typeof window !== "undefined" && window.CSGPluginRuntime) return window.CSGPluginRuntime;
+    } catch (_) {}
+    return null;
+  }
 
   const J2W_PLUGINS_NODE = Object.freeze({
     tabSwitch: 801,
@@ -42,6 +92,15 @@
     } catch (_) {}
   }
 
+  function dispatchRouteEvent(detail) {
+    try {
+      if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("csg:plugin-route", { detail: detail }));
+      }
+    } catch (_) {}
+  }
+
+  /* Material Symbols inline SVGs (viewBox 0 -960 960 960) */
   const PLUS_SVG_16 =
     '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="-mr-1"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"></path></svg>';
 
@@ -56,6 +115,12 @@
 
   const FILTER_SVG_16 =
     '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M441.15-260q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T441.15-320h77.31q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T518.46-260H441.15Zm-155-190q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T286.15-510H673.46q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T673.46-450H286.15ZM170-640q-12.75,0-21.37-8.63T140-670.01t8.62-21.37T170-700h620q12.75,0 21.37,8.63T820-669.99t-8.62,21.37T790-640H170Z"></path></svg>';
+
+  const BACK_ARROW_SVG_16 =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="m274.92-450 227.69 227.69L460-180 160-480l300-300 42.61 42.31L274.92-510H800v60H274.92Z"></path></svg>';
+
+  const CLOSE_SVG_18 =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M256-213.85 213.85-256l224-224-224-224L256-746.15l224 224 224-224L746.15-704l-224 224 224 224L704-213.85l-224-224-224 224Z"></path></svg>';
 
   const FALLBACK_ICON_SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M160-520v-280h280v280H160Zm0 360v-280h280v280H160Zm360-360v-280h280v280H520Zm0 360v-280h280v280H520Z"></path></svg>';
@@ -78,9 +143,18 @@
       "APIs, services, and tools to build, test, secure, and run your apps.",
     business:
       "Payments, CRM, accounting, data, identity, customer support, marketing, and workflow automation.",
+    "reverse-engineering":
+      "Binary analysis, decompilation, and symbol inspection tools.",
+    "game-dev":
+      "Game engines, studio bridges, and asset automation tools.",
+    "infra-ops":
+      "Cloud infrastructure, edge deployments, DNS, and observability tools.",
     "more-plugins": "Explore other marketplace plugins",
+    custom: "Plugins installed from JSON manifests, HTTPS URLs, or VFS paths.",
   });
 
+  /* Rotations aligned with live rip: Firebase 0, Notion 3, Context7 -2, Linear 4, Dynatrace -3, Stripe 2.
+   * Only Firebase and Stripe have real bundled icons; the others use clean monogram tiles. */
   const FEATURED_MEMBERS = Object.freeze([
     {
       id: "firebase",
@@ -102,7 +176,7 @@
       eyebrow: "Featured",
       description:
         "Search, read, create, and update Notion pages and databases directly from your workspace.",
-      icon: "/assets/plugins/google-docs-1776a343a2.svg",
+      icon: "",
       fallbackGlyph: "N",
       left: "27%",
       top: "66%",
@@ -116,7 +190,7 @@
       eyebrow: "Featured",
       description:
         "Pull up-to-date library documentation and code examples directly into your agent context.",
-      icon: "/assets/plugins/chrome-devtools-436fb1eb56.svg",
+      icon: "",
       fallbackGlyph: "C7",
       left: "42%",
       top: "32%",
@@ -130,11 +204,11 @@
       eyebrow: "Featured",
       description:
         "Plan sprints, triage issues, and update project milestones in Linear without leaving your editor.",
-      icon: "/assets/plugins/blender-e6a50bce44.svg",
+      icon: "",
       fallbackGlyph: "L",
       left: "58%",
       top: "64%",
-      rotate: "2deg",
+      rotate: "4deg",
       swayDur: "7.8s",
       swayDelay: "-0.8s",
     },
@@ -144,7 +218,7 @@
       eyebrow: "Featured",
       description:
         "Investigate production issues with real Dynatrace data: problems and root causes, logs, metrics, traces, and vulnerabilities, via skills and the MCP server.",
-      icon: "/assets/plugins/google-drive-54781dd911.svg",
+      icon: "",
       fallbackGlyph: "D",
       left: "73%",
       top: "34%",
@@ -162,10 +236,37 @@
       fallbackGlyph: "S",
       left: "88%",
       top: "63%",
-      rotate: "3deg",
+      rotate: "2deg",
       swayDur: "6.9s",
       swayDelay: "-1.9s",
     },
+  ]);
+
+  const FILTER_CATEGORIES = Object.freeze([
+    { id: "all", label: "All categories" },
+    { id: "google-workspace", label: "Google Workspace" },
+    { id: "build-with-google", label: "Build with Google" },
+    { id: "design-creative-media", label: "Design, Creative & Media" },
+    { id: "robotics-hardware-engineering", label: "Robotics & Hardware Engineering" },
+    { id: "science", label: "Science" },
+    { id: "productivity-project-management", label: "Productivity & Project Management" },
+    { id: "cloud-hosting-deployment", label: "Cloud Hosting & Deployment" },
+    { id: "developer-tools", label: "Developer Tools" },
+    { id: "business", label: "Business" },
+    { id: "reverse-engineering", label: "Reverse Engineering" },
+    { id: "game-dev", label: "Game Dev" },
+    { id: "infra-ops", label: "Infra & Ops" },
+    { id: "more-plugins", label: "More Plugins" },
+    { id: "custom", label: "Custom Plugins" },
+  ]);
+
+  const DETAIL_TABS = Object.freeze([
+    { id: "overview", label: "Overview" },
+    { id: "skills", label: "Skills" },
+    { id: "commands", label: "Slash Commands" },
+    { id: "mcp", label: "MCP Servers" },
+    { id: "permissions", label: "Permissions" },
+    { id: "auth", label: "Auth / Sign-in" },
   ]);
 
   const SPOTLIGHT_STYLE_BLOCK =
@@ -178,11 +279,13 @@
     ".agy-spotlight-host:hover .agy-spotlight-progress-running, .agy-spotlight-host:focus-within .agy-spotlight-progress-running { animation-play-state: paused; } " +
     ".agy-spotlight-card { display: flex; flex-direction: column; height: auto; border-radius: 24px; } " +
     ".agy-spotlight-stage { position: relative; display: block; width: 100%; height: 176px; flex: none; overflow: hidden; isolation: isolate; } " +
+    ".agy-spotlight-bg-light { background: radial-gradient(60% 75% at 15% 40%, rgba(120, 158, 255, 0.34), rgba(120, 158, 255, 0) 70%), radial-gradient(55% 65% at 90% 90%, rgba(92, 122, 240, 0.28), rgba(92, 122, 240, 0) 70%), rgb(243, 245, 252); } " +
+    ".agy-spotlight-bg-dark { background: radial-gradient(60% 75% at 15% 40%, rgba(91, 140, 255, 0.5), rgba(91, 140, 255, 0) 70%), radial-gradient(55% 65% at 90% 90%, rgba(47, 75, 230, 0.5), rgba(47, 75, 230, 0) 70%), rgb(17, 22, 40); } " +
     ".agy-spotlight-panel { display: flex; flex-direction: column; justify-content: center; width: 100%; padding: 18px 24px 20px; flex-shrink: 0; min-width: 0; position: relative; z-index: 2; color: var(--foreground, #f5f5f7); opacity: 1; visibility: visible; background: var(--card, color(srgb 0.0784314 0.0784314 0.0941176 / 0.84)); } " +
     ".agy-spotlight-panel > .agy-spotlight-panel-grid { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; align-items: center; } " +
-    '.agy-spotlight-panel-grid > .agy-spotlight-panel-item { grid-area: 1 / 1 / 2 / 2; min-width: 0; flex-direction: column; } ' +
-    '.agy-spotlight-panel-grid > .agy-spotlight-panel-item[aria-hidden="false"] { display: flex; opacity: 1; visibility: visible; pointer-events: auto; position: relative; z-index: 2; } ' +
-    '.agy-spotlight-panel-grid > .agy-spotlight-panel-item[aria-hidden="true"] { display: none; opacity: 0; visibility: hidden; pointer-events: none; } ' +
+    ".agy-spotlight-panel-grid > .agy-spotlight-panel-item { grid-area: 1 / 1 / 2 / 2; min-width: 0; display: flex; flex-direction: column; transition: opacity 140ms ease-in, visibility 140ms ease-in; } " +
+    '.agy-spotlight-panel-grid > .agy-spotlight-panel-item[aria-hidden="false"] { opacity: 1; visibility: visible; pointer-events: auto; position: relative; z-index: 2; transition: opacity 200ms ease-out 140ms, visibility 0ms; } ' +
+    '.agy-spotlight-panel-grid > .agy-spotlight-panel-item[aria-hidden="true"] { opacity: 0; visibility: hidden; pointer-events: none; position: relative; z-index: 1; } ' +
     ".agy-spotlight-tile { width: clamp(46px, 11.5cqw, 58px); height: clamp(46px, 11.5cqw, 58px); border: 0; padding: 0; background: transparent; } " +
     ".agy-spotlight-tile:focus-visible .agy-spotlight-progress-ring { animation: none; stroke-dashoffset: 0; } " +
     "@container agy-spotlight (min-width: 580px) { " +
@@ -191,19 +294,66 @@
     ".agy-spotlight-panel { width: clamp(268px, 42.1cqw, 350px); padding: 0 clamp(20px, 3.85cqw, 32px); } " +
     ".agy-spotlight-tile { width: clamp(50px, 7.7cqw, 64px); height: clamp(50px, 7.7cqw, 64px); } " +
     "} " +
-    ".csg-mkt-card { background: color(srgb 0.0784314 0.0784314 0.0941176 / 0.66); border: 1px solid var(--border, rgba(255,255,255,0.06)); border-radius: 12px; padding: 16px 18px; } " +
-    ".csg-mkt-card:hover { background: color(srgb 0.101961 0.101961 0.121569 / 0.78); } " +
-    ".csg-mkt-card-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; font-weight: 350; line-height: 18px; } " +
+    ".csg-mkt-card { background: transparent; } " +
+    ".csg-mkt-card:hover { background: color-mix(in srgb, var(--muted, rgba(255,255,255,0.06)) 70%, transparent); } " +
+    ".csg-mkt-detail-card { background: var(--card, #0f0011); border: 1px solid var(--border, #260019); } " +
+    ".csg-mkt-badge { display: inline-flex; align-items: center; border-radius: 6px; padding: 1px 6px; font-size: 11px; line-height: 16px; font-weight: 500; white-space: nowrap; } " +
+    ".csg-mkt-badge-muted { background: var(--secondary, rgba(255,255,255,0.08)); color: var(--secondary-foreground, #c4b8c8); } " +
+    ".csg-mkt-badge-accent { background: color-mix(in srgb, var(--primary, #d6006c) 22%, transparent); color: var(--foreground, #ececef); border: 1px solid color-mix(in srgb, var(--primary, #d6006c) 45%, transparent); } " +
+    ".csg-mkt-badge-warn { background: color-mix(in srgb, var(--warning, #f3c949) 18%, transparent); color: var(--warning, #f3c949); } " +
+    ".csg-mkt-badge-ok { background: color-mix(in srgb, var(--success, #7aae66) 18%, transparent); color: var(--success, #7aae66); } " +
+    ".csg-switch { position: relative; display: inline-flex; align-items: center; width: 44px; height: 24px; padding: 2px; border-radius: 9999px; border: 1px solid var(--border, #260019); background: var(--secondary, rgba(255,255,255,0.12)); cursor: pointer; transition: background 150ms ease, border-color 150ms ease; flex-shrink: 0; } " +
+    '.csg-switch[aria-checked="true"] { background: var(--primary, #d6006c); border-color: var(--primary, #d6006c); } ' +
+    ".csg-switch-thumb { width: 18px; height: 18px; border-radius: 9999px; background: #ffffff; transform: translateX(0); transition: transform 150ms ease; display: block; } " +
+    '.csg-switch[aria-checked="true"] .csg-switch-thumb { transform: translateX(20px); } ' +
+    ".csg-switch:disabled { opacity: 0.5; cursor: not-allowed; } " +
+    ".csg-mkt-modal-backdrop { position: fixed; inset: 0; z-index: 99995; background: rgba(0, 0, 0, 0.62); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 16px; } " +
+    ".csg-mkt-modal-sheet { width: 100%; max-width: 600px; max-height: 90dvh; display: flex; flex-direction: column; border-radius: 16px; border: 1px solid var(--border, #260019); background: var(--card, #0f0011); color: var(--foreground, #ececef); overflow: hidden; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65); } " +
+    ".csg-mkt-confirm-backdrop { z-index: 99997; } " +
+    ".csg-mkt-perm-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 10px; border: 1px solid var(--border, #260019); background: var(--background, #05000a); } " +
+    ".csg-mkt-perm-btn { min-height: 30px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--muted-foreground, #c4b8c8); font-size: 12px; font-weight: 500; cursor: pointer; } " +
+    '.csg-mkt-perm-btn[aria-pressed="true"][data-perm-val="allow"] { background: color-mix(in srgb, var(--success, #7aae66) 22%, transparent); color: var(--success, #7aae66); } ' +
+    '.csg-mkt-perm-btn[aria-pressed="true"][data-perm-val="ask"] { background: color-mix(in srgb, var(--warning, #f3c949) 22%, transparent); color: var(--warning, #f3c949); } ' +
+    '.csg-mkt-perm-btn[aria-pressed="true"][data-perm-val="deny"] { background: color-mix(in srgb, var(--error, #de5555) 22%, transparent); color: var(--error, #de5555); } ' +
     '.agy-spotlight-host [data-testid="marketplace-filter-menu"][hidden], .agy-spotlight-host [data-testid="marketplace-filter-menu"].hidden, [data-testid="marketplace-filter-menu"][hidden], [data-testid="marketplace-filter-menu"].hidden { display: none; } ' +
-    "@media (prefers-reduced-motion: reduce) { .agy-spotlight-host .agy-spotlight-sway-shell, .agy-spotlight-host .agy-spotlight-ring-svg, .agy-spotlight-host .agy-spotlight-progress-ring { animation: none; } .agy-spotlight-host .agy-spotlight-progress-ring { stroke-dashoffset: 0; } } " +
+    "@media (max-width: 767px) { " +
+    '.csg-mkt-search-input { font-size: 16px !important; height: 44px !important; } ' +
+    '.csg-mkt-filter-btn { width: 44px !important; height: 44px !important; } ' +
+    '.csg-mkt-modal-backdrop { align-items: flex-end; padding: 0; } ' +
+    '.csg-mkt-modal-sheet { max-width: 100vw; border-radius: 16px 16px 0 0; max-height: 88dvh; } ' +
+    '.csg-mkt-perm-btn { min-height: 44px; } ' +
+    '.agy-spotlight-stage { display: flex; flex-direction: row; align-items: center; gap: 10px; height: auto; padding: 14px 12px; overflow-x: auto; scroll-snap-type: x mandatory; } ' +
+    '.agy-spotlight-tile { position: relative !important; left: auto !important; top: auto !important; transform: none !important; flex: 0 0 60px; width: 60px; height: 60px; scroll-snap-align: center; } ' +
+    '.agy-spotlight-sway-shell { animation: none !important; } ' +
+    "} " +
+    "@media (prefers-reduced-motion: reduce) { .agy-spotlight-host .agy-spotlight-sway-shell, .agy-spotlight-host .agy-spotlight-ring-svg, .agy-spotlight-host .agy-spotlight-progress-ring, .csg-switch, .csg-switch-thumb, .agy-spotlight-panel-item { animation: none !important; transition: none !important; } .agy-spotlight-host .agy-spotlight-progress-ring { stroke-dashoffset: 0; } } " +
     "</style>";
 
+  function cleanDisplayText(raw) {
+    return String(raw == null ? "" : raw)
+      .replace(/[\u2013\u2014]/g, "-")
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201c\u201d]/g, '"')
+      .replace(/\u2026/g, "...")
+      .replace(/[^\x09\x0a\x0d\x20-\x7e]/g, "")
+      .replace(/\bAntigravity\b/g, "Darkmatter")
+      .replace(/\bantigravity\b/g, "darkmatter");
+  }
+
   function esc(str) {
-    return String(str == null ? "" : str)
+    return cleanDisplayText(str)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function safeIconPath(raw) {
+    if (!raw || typeof raw !== "string") return "";
+    const s = raw.trim();
+    if (s.startsWith("/assets/plugins/") && !s.includes("..")) return s;
+    if (s.startsWith("https://")) return s;
+    return "";
   }
 
   function renderProgressRingSvg() {
@@ -215,32 +365,34 @@
     );
   }
 
+  function normalizeSlug(raw) {
+    return String(raw || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+
   function normalizeFeaturedMembers(featuredList, installedSet) {
     if (Array.isArray(featuredList) && featuredList.length >= 2) {
       return featuredList.slice(0, 6).map(function (item, idx) {
         const base = FEATURED_MEMBERS[idx % FEATURED_MEMBERS.length];
-        const name = item.headline || item.name || item.title || base.name;
-        const slug = String(item.id || name)
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-");
+        const name = cleanDisplayText(item.headline || item.name || item.title || base.name);
+        const slug = normalizeSlug(item.id || name);
+        const icon = safeIconPath(item.icon) || base.icon;
         return {
           id: slug,
           name: name,
-          eyebrow: item.eyebrow || "Featured",
-          description: item.description || item.desc || base.description,
-          icon:
-            item.icon && typeof item.icon === "string" && item.icon.startsWith("/")
-              ? item.icon
-              : base.icon,
+          eyebrow: cleanDisplayText(item.eyebrow || "Featured"),
+          description: cleanDisplayText(item.description || item.desc || base.description),
+          icon: icon,
           fallbackGlyph: base.fallbackGlyph,
           left: base.left,
           top: base.top,
           rotate: base.rotate,
           swayDur: base.swayDur,
           swayDelay: base.swayDelay,
-          installed: Boolean(
-            item.installed || (installedSet && installedSet.has(slug))
-          ),
+          installed: Boolean(item.installed || (installedSet && installedSet.has(slug))),
         };
       });
     }
@@ -252,24 +404,18 @@
             : featuredList
           : null;
       return Object.assign({}, m, {
-        name: (override && (override.headline || override.name || override.title)) || m.name,
-        eyebrow: (override && override.eyebrow) || m.eyebrow,
-        description: (override && (override.description || override.desc)) || m.description,
+        name: cleanDisplayText((override && (override.headline || override.name || override.title)) || m.name),
+        eyebrow: cleanDisplayText((override && override.eyebrow) || m.eyebrow),
+        description: cleanDisplayText((override && (override.description || override.desc)) || m.description),
         installed: Boolean(installedSet && installedSet.has(m.id)),
       });
     });
   }
 
-  /**
-   * Renders the verbatim Antigravity 2.43.1 Featured Spotlight Carousel.
-   */
   function renderPluginsFeaturedCarousel(opts) {
     const o = opts || {};
     const members = normalizeFeaturedMembers(o.featured, o.installedSet);
-    const activeIdx = Math.max(
-      0,
-      Math.min(members.length - 1, Number(o.activeIndex) || 0)
-    );
+    const activeIdx = Math.max(0, Math.min(members.length - 1, Number(o.activeIndex) || 0));
 
     const tilesHtml = members
       .map(function (m, idx) {
@@ -286,11 +432,15 @@
           ? '<img src="' +
             esc(m.icon) +
             '" alt="" class="w-full h-full rounded-[inherit] object-contain" style="width:100%;height:100%;display:block;object-fit:contain;" decoding="sync" loading="eager" referrerpolicy="no-referrer" />'
-          : '<span class="text-base font-semibold text-foreground">' +
+          : '<span class="text-base font-semibold text-foreground" aria-hidden="true">' +
             esc(m.fallbackGlyph) +
             "</span>";
         return (
-          '<button type="button" role="tab" data-testid="featured-carousel-member-tile" data-member-index="' +
+          '<button type="button" role="tab" id="csg-spot-tab-' +
+          idx +
+          '" aria-controls="csg-spot-panel-' +
+          idx +
+          '" data-testid="featured-carousel-member-tile" data-member-index="' +
           idx +
           '" data-member-id="' +
           esc(m.id) +
@@ -339,32 +489,36 @@
           ? "agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-foreground border-none h-7 text-base rounded-md gap-1.5 px-3"
           : "agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-7 text-base rounded-md gap-1.5 pl-2 pr-3";
         return (
-          '<div role="tabpanel" data-member-panel="' +
+          '<div role="tabpanel" id="csg-spot-panel-' +
+          idx +
+          '" aria-labelledby="csg-spot-tab-' +
+          idx +
+          '" data-member-panel="' +
           idx +
           '" aria-hidden="' +
           (active ? "false" : "true") +
           '" class="agy-spotlight-panel-item col-start-1 row-start-1 min-w-0 flex flex-col">' +
-          '<span ' +
+          '<span data-spot-role="eyebrow" ' +
           (active ? 'data-testid="featured-carousel-eyebrow" ' : "") +
           'class="text-sm font-medium text-muted-foreground truncate">' +
           esc(m.eyebrow) +
           "</span>" +
-          '<h3 ' +
+          '<h3 data-spot-role="headline" ' +
           (active ? 'data-testid="featured-carousel-headline" ' : "") +
-          'class="mt-1 text-2xl leading-tight font-semibold tracking-tight text-foreground m-0 truncate" style="font-size:20px;font-weight:550;line-height:25px;">' +
+          'class="mt-1 text-2xl leading-tight font-semibold tracking-tight text-foreground m-0 truncate">' +
           esc(m.name) +
           "</h3>" +
-          '<p ' +
+          '<p data-spot-role="description" ' +
           (active ? 'data-testid="featured-carousel-description" ' : "") +
-          'class="mt-2.5 text-sm leading-relaxed text-muted-foreground m-0 line-clamp-3" style="font-size:12px;font-weight:350;line-height:19.5px;" title="' +
+          'class="mt-2.5 text-sm leading-relaxed text-muted-foreground m-0 line-clamp-3" title="' +
           esc(m.description) +
           '">' +
           esc(m.description) +
           "</p>" +
-          '<div ' +
+          '<div data-spot-role="actions" ' +
           (active ? 'data-testid="featured-carousel-actions" ' : "") +
           'class="mt-4 flex items-center gap-2">' +
-          '<span ' +
+          '<span data-spot-role="primary-action" ' +
           (active ? 'data-testid="featured-carousel-primary-action" ' : "") +
           'class="inline-flex items-center min-h-7">' +
           '<button type="button" class="' +
@@ -378,9 +532,7 @@
           '" tabindex="' +
           (active ? "0" : "-1") +
           '">' +
-          (m.installed
-            ? ""
-            : '<span class="shrink-0 flex items-center">' + PLUS_SVG_16 + "</span>") +
+          (m.installed ? "" : '<span class="shrink-0 flex items-center">' + PLUS_SVG_16 + "</span>") +
           addLabel +
           "</button></span>" +
           '<a href="#plugins/' +
@@ -405,8 +557,9 @@
       '" class="agy-spotlight-host">' +
       SPOTLIGHT_STYLE_BLOCK +
       '<div class="agy-spotlight-card relative border border-border bg-card overflow-hidden">' +
-      '<div role="tablist" aria-label="Plugins in Featured" data-testid="featured-carousel-stage" class="agy-spotlight-stage">' +
-      '<div aria-hidden="true" class="absolute inset-0 -z-10" style="background:radial-gradient(60% 75% at 15% 40%, rgba(91, 140, 255, 0.5), rgba(91, 140, 255, 0) 70%), radial-gradient(55% 65% at 90% 90%, rgba(47, 75, 230, 0.5), rgba(47, 75, 230, 0) 70%), rgb(17, 22, 40);"></div>' +
+      '<div role="tablist" aria-label="Plugins in Featured" data-testid="featured-carousel-stage" class="agy-spotlight-stage" data-csg-hscroll="1">' +
+      '<div aria-hidden="true" class="agy-spotlight-bg-light absolute inset-0 -z-10 dark:hidden"></div>' +
+      '<div aria-hidden="true" class="agy-spotlight-bg-dark absolute inset-0 -z-10 hidden dark:block"></div>' +
       tilesHtml +
       "</div>" +
       '<div class="agy-spotlight-panel"><div class="agy-spotlight-panel-grid grid">' +
@@ -417,27 +570,20 @@
 
   function renderPluginsHeader(opts) {
     const o = opts || {};
-    const activeTab = o.activeTab === "installed" ? "installed" : "browse";
+    const activeTab =
+      o.activeTab === "installed" || o.activeTab === "updates" ? o.activeTab : "browse";
     const query = String(o.query || "");
     const filterOpen = Boolean(o.filterOpen);
     const activeFilter = String(o.filterCategory || "all");
-    const browseCls =
-      activeTab === "browse"
-        ? "agy-pill inline-flex items-center justify-center h-full px-2.5 rounded-full shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary bg-secondary text-foreground active"
-        : "agy-pill inline-flex items-center justify-center h-full px-2.5 rounded-full shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary text-secondary-foreground hover:text-foreground";
-    const installedCls =
-      activeTab === "installed"
-        ? "agy-pill inline-flex items-center justify-center h-full px-2.5 rounded-full shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary bg-secondary text-foreground active"
-        : "agy-pill inline-flex items-center justify-center h-full px-2.5 rounded-full shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary text-secondary-foreground hover:text-foreground";
+    const updatesCount = Math.max(0, Number(o.updatesCount) || 0);
 
-    const filterItems = [
-      { id: "all", label: "All categories" },
-      { id: "google-workspace", label: "Google Workspace" },
-      { id: "build-with-google", label: "Build with Google" },
-      { id: "developer-tools", label: "Developer Tools" },
-      { id: "cloud-hosting-deployment", label: "Cloud Hosting & Deployment" },
-      { id: "business", label: "Business" },
-    ];
+    function tabCls(tabId) {
+      const base =
+        "agy-pill inline-flex items-center justify-center h-full px-2 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary text-sm gap-1.5";
+      return activeTab === tabId
+        ? base + " bg-secondary text-foreground active"
+        : base + " text-secondary-foreground hover:text-foreground";
+    }
 
     const filterMenuHtml =
       '<div data-testid="marketplace-filter-menu" role="menu" data-open="' +
@@ -446,56 +592,72 @@
       (filterOpen ? "" : " hidden") +
       ' style="display:' +
       (filterOpen ? "flex" : "none") +
-      ';flex-direction:column;position:absolute;right:0;top:calc(100% + 6px);z-index:30;" class="' +
+      ';flex-direction:column;position:absolute;right:0;top:calc(100% + 6px);z-index:30;max-height:360px;overflow-y:auto;" class="' +
       (filterOpen ? "" : "hidden ") +
-      'absolute right-0 top-10 z-30 min-w-[210px] rounded-xl border border-border bg-card p-1.5 shadow-xl">' +
-      filterItems
-        .map(function (fi) {
-          const sel = fi.id === activeFilter;
-          return (
-            '<button type="button" role="menuitemradio" aria-checked="' +
-            (sel ? "true" : "false") +
-            '" data-mkt-action="filter-select" data-filter-id="' +
-            esc(fi.id) +
-            '" class="w-full text-left px-2.5 py-1.5 rounded-lg text-sm border-none cursor-pointer transition-colors ' +
-            (sel
-              ? "bg-secondary text-foreground font-medium"
-              : "bg-transparent text-secondary-foreground hover:bg-secondary/60 hover:text-foreground") +
-            '">' +
-            esc(fi.label) +
-            "</button>"
-          );
-        })
-        .join("") +
+      'absolute right-0 top-10 z-30 min-w-[230px] rounded-xl border border-border bg-card p-1.5 shadow-xl">' +
+      FILTER_CATEGORIES.map(function (fi) {
+        const sel = fi.id === activeFilter;
+        return (
+          '<button type="button" role="menuitemradio" aria-checked="' +
+          (sel ? "true" : "false") +
+          '" data-mkt-action="filter-select" data-filter-id="' +
+          esc(fi.id) +
+          '" class="w-full text-left px-2.5 py-1.5 rounded-lg text-sm border-none cursor-pointer transition-colors ' +
+          (sel
+            ? "bg-secondary text-foreground font-medium"
+            : "bg-transparent text-secondary-foreground hover:bg-secondary/60 hover:text-foreground") +
+          '">' +
+          esc(fi.label) +
+          "</button>"
+        );
+      }).join("") +
       "</div>";
+
+    const updatesBadge =
+      updatesCount > 0
+        ? '<span data-testid="plugins-updates-badge" class="csg-mkt-badge csg-mkt-badge-accent">' +
+          updatesCount +
+          "</span>"
+        : "";
 
     return (
       '<div class="sticky top-0 z-20 bg-background">' +
       '<div class="w-full max-w-4xl mx-auto px-4 sm:px-8 pt-8 pb-4 flex flex-col gap-4">' +
       '<div class="flex flex-wrap items-center justify-between gap-2 sm:gap-4">' +
-      '<h1 class="text-xl font-medium text-foreground select-none sm:px-3 m-0" style="font-size:18px;font-weight:450;line-height:28px;">Plugins</h1>' +
-      '<div class="flex items-center gap-2.5">' +
-      '<nav aria-label="Plugins views" class="agy-pill inline-flex items-center h-8 rounded-full border border-border bg-secondary/20 p-0.5 gap-0.5 select-none" style="border-radius:9999px;" data-testid="plugins-tabs">' +
+      '<h1 class="text-xl font-medium text-foreground select-none sm:px-3 m-0">Plugins</h1>' +
+      '<div class="flex flex-wrap items-center gap-2">' +
+      '<button type="button" data-testid="plugins-add-custom-button" data-mkt-action="open-custom-modal" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-foreground hover:opacity-90 border border-border h-8 text-sm rounded-lg gap-1.5 px-2.5">' +
+      '<span class="shrink-0 flex items-center">' +
+      PLUS_SVG_16 +
+      "</span>Add Custom</button>" +
+      '<nav aria-label="Plugins views" class="agy-pill inline-flex items-center h-8 rounded-lg border border-border bg-secondary/20 p-0.5 gap-0.5 select-none" data-testid="plugins-tabs">' +
       '<a ' +
       (activeTab === "browse" ? 'aria-current="page" data-status="active" ' : "") +
       'data-testid="plugins-tab-browse" data-mkt-action="switch-tab" data-tab="browse" href="/plugins" class="' +
-      browseCls +
-      '" style="border-radius:9999px;font-size:14px;font-weight:350;line-height:20px;">Marketplace</a>' +
+      tabCls("browse") +
+      '">Marketplace</a>' +
       '<a ' +
       (activeTab === "installed" ? 'aria-current="page" data-status="active" ' : "") +
       'data-testid="plugins-tab-installed" data-mkt-action="switch-tab" data-tab="installed" href="/plugins/installed" class="' +
-      installedCls +
-      '" style="border-radius:9999px;font-size:14px;font-weight:350;line-height:20px;">Installed</a>' +
+      tabCls("installed") +
+      '">Installed</a>' +
+      '<a ' +
+      (activeTab === "updates" ? 'aria-current="page" data-status="active" ' : "") +
+      'data-testid="plugins-tab-updates" data-mkt-action="switch-tab" data-tab="updates" href="/plugins/updates" class="' +
+      tabCls("updates") +
+      '">Updates' +
+      updatesBadge +
+      "</a>" +
       "</nav></div></div>" +
       '<div class="relative flex items-center gap-2">' +
       '<div class="min-w-0 flex-1"><div class="flex items-center">' +
-      '<div class="agy-field focus-within-ring relative flex items-center h-8 grow rounded-lg bg-muted border border-border transition-colors" style="background-color:rgba(255,255,255,0.043);border:1px solid rgba(255,255,255,0.14);">' +
+      '<div class="agy-field focus-within-ring relative flex items-center h-8 grow rounded-lg bg-muted border border-border transition-colors">' +
       SEARCH_SVG_16 +
-      '<input type="text" placeholder="Search plugins..." data-testid="customizations-search" class="w-full h-full !pl-7 pr-3 placeholder:text-placeholder bg-transparent outline-none no-focus-ring text-foreground select-text" style="height:30px;font-size:14px;font-weight:350;" value="' +
+      '<input type="text" placeholder="Search plugins..." data-testid="customizations-search" class="csg-mkt-search-input w-full h-full !pl-7 pr-3 placeholder:text-placeholder bg-transparent outline-none no-focus-ring text-foreground select-text text-sm" value="' +
       esc(query) +
       '" />' +
       "</div></div></div>" +
-      '<button type="button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer bg-muted border border-border text-secondary-foreground hover:text-foreground agy-pill h-8 w-8 shrink-0 flex items-center justify-center rounded-full" style="border-radius:9999px;width:32px;height:32px;background-color:rgba(255,255,255,0.043);" aria-label="Filter plugins" aria-haspopup="menu" aria-expanded="' +
+      '<button type="button" class="csg-mkt-filter-btn agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer bg-muted border border-border text-secondary-foreground hover:text-foreground agy-pill h-8 w-8 shrink-0 flex items-center justify-center rounded-lg" aria-label="Filter plugins" aria-haspopup="menu" aria-expanded="' +
       (filterOpen ? "true" : "false") +
       '" data-testid="marketplace-filter-button" data-mkt-action="toggle-filter">' +
       FILTER_SVG_16 +
@@ -505,15 +667,32 @@
     );
   }
 
+  function renderBadgesHtml(p) {
+    const out = [];
+    if (p.builtin) {
+      out.push('<span data-testid="customization-builtin-badge" class="csg-mkt-badge csg-mkt-badge-muted">Built-in</span>');
+    }
+    if (p.source === "custom" || p.source === "url" || p.source === "vfs") {
+      out.push('<span data-testid="customization-custom-badge" class="csg-mkt-badge csg-mkt-badge-muted">Custom</span>');
+    }
+    if (p.updateAvailable) {
+      out.push('<span data-testid="customization-update-badge" class="csg-mkt-badge csg-mkt-badge-accent">Update</span>');
+    }
+    if (p.installed && p.enabled === false) {
+      out.push('<span data-testid="customization-disabled-badge" class="csg-mkt-badge csg-mkt-badge-muted">Disabled</span>');
+    }
+    if (p.auth && p.auth.required && p.auth.status !== "connected") {
+      out.push('<span data-testid="customization-auth-badge" class="csg-mkt-badge csg-mkt-badge-warn">Auth required</span>');
+    }
+    return out.join("");
+  }
+
   function renderPluginCard(p) {
-    const slug = String(p.id || p.slug || p.name || "plugin")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-");
-    const name = String(p.name || slug);
-    const desc = String(p.desc || p.description || "Integrate and automate workflows.");
+    const slug = normalizeSlug(p.id || p.slug || p.name || "plugin");
+    const name = cleanDisplayText(p.displayName || p.name || slug);
+    const desc = cleanDisplayText(p.desc || p.description || "Integrate and automate workflows.");
     const installed = Boolean(p.installed);
-    const iconSrc =
-      p.icon && typeof p.icon === "string" && p.icon.startsWith("/") ? p.icon : "";
+    const iconSrc = safeIconPath(p.icon);
     const iconHtml = iconSrc
       ? '<img src="' +
         esc(iconSrc) +
@@ -526,11 +705,11 @@
       '" data-plugin-id="' +
       esc(slug) +
       '">' +
-      '<div class="flex items-center gap-3 min-h-[72px]">' +
+      '<div class="flex items-center gap-3 p-3 min-h-[72px]">' +
       '<div class="flex items-center justify-center flex-shrink-0 overflow-hidden w-12 h-12 rounded-xl" style="width:48px;height:48px;">' +
       iconHtml +
       "</div>" +
-      '<div class="flex-1 min-w-0 flex flex-col gap-0.5 pr-2">' +
+      '<div class="flex-1 min-w-0 flex flex-col gap-0.5 pr-4">' +
       '<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">' +
       '<div title="' +
       esc(name) +
@@ -543,8 +722,10 @@
       esc(name) +
       '" class="rounded-sm after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary text-left text-foreground no-underline">' +
       esc(name) +
-      "</a></div></div>" +
-      '<div class="csg-mkt-card-desc text-muted-foreground" title="' +
+      "</a></div>" +
+      renderBadgesHtml(p) +
+      "</div>" +
+      '<div class="text-sm text-muted-foreground truncate" title="' +
       esc(desc) +
       '">' +
       esc(desc) +
@@ -574,19 +755,30 @@
     return (
       '<footer aria-label="Marketplace notice" data-testid="marketplace-footer" class="mt-4 border-t border-border/60 pt-5 px-3">' +
       '<p data-testid="third-party-tools-disclaimer" class="m-0 text-sm text-muted-foreground leading-relaxed">' +
-      "Google does not control the availability or functionality of third party developer tools. Your data from third party developer tools connected to your Antigravity instance may be shared with Google. Google will protect any such data in accordance with the Google Privacy Policy, found here: " +
+      "Google does not control the availability or functionality of third party developer tools. Your data from third party developer tools connected to your Darkmatter instance may be shared with Google. Google will protect any such data in accordance with the Google Privacy Policy, found here: " +
       '<span class="inline"><a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" class="text-link hover:underline">https://policies.google.com/privacy</a></span></p></footer>'
     );
   }
 
-  /**
-   * Binds all interactive behaviors on a rendered Plugins Marketplace container:
-   * - Featured spotlight tile selection + 4000ms auto-advance (paused on hover/focus)
-   * - Featured +Add & Details buttons
-   * - Card + (install), ... (more actions), and title/card click (details)
-   * - Filter button & filter popover menu (closes on Escape or outside click)
-   * - Marketplace / Installed tabs & search input
-   */
+  function movePanelTestIds(panels, activeIdx) {
+    const roleMap = {
+      eyebrow: "featured-carousel-eyebrow",
+      headline: "featured-carousel-headline",
+      description: "featured-carousel-description",
+      actions: "featured-carousel-actions",
+      "primary-action": "featured-carousel-primary-action",
+    };
+    panels.forEach(function (panel, i) {
+      const active = i === activeIdx;
+      Object.keys(roleMap).forEach(function (role) {
+        const el = panel.querySelector('[data-spot-role="' + role + '"]');
+        if (!el) return;
+        if (active) el.setAttribute("data-testid", roleMap[role]);
+        else el.removeAttribute("data-testid");
+      });
+    });
+  }
+
   function bindPluginsMarketplaceEvents(host, callbacks) {
     if (!host) return function () {};
     const cb = callbacks || {};
@@ -600,9 +792,7 @@
     function selectFeaturedIndex(nextIdx) {
       const spot = getSpotlight();
       if (!spot) return;
-      const tiles = Array.from(
-        spot.querySelectorAll('[data-testid="featured-carousel-member-tile"]')
-      );
+      const tiles = Array.from(spot.querySelectorAll('[data-testid="featured-carousel-member-tile"]'));
       const panels = Array.from(spot.querySelectorAll("[data-member-panel]"));
       if (!tiles.length) return;
       const idx = ((nextIdx % tiles.length) + tiles.length) % tiles.length;
@@ -625,9 +815,7 @@
         if (shell) {
           const oldRing = shell.querySelector(".agy-spotlight-ring-svg");
           if (oldRing) oldRing.remove();
-          if (active) {
-            shell.insertAdjacentHTML("beforeend", renderProgressRingSvg());
-          }
+          if (active) shell.insertAdjacentHTML("beforeend", renderProgressRingSvg());
         }
       });
 
@@ -638,6 +826,7 @@
           ctrl.setAttribute("tabindex", active ? "0" : "-1");
         });
       });
+      movePanelTestIds(panels, idx);
 
       if (typeof cb.onFeaturedSelect === "function") {
         cb.onFeaturedSelect(idx, tiles[idx].getAttribute("data-member-id") || "");
@@ -658,8 +847,22 @@
       }, 4000);
     }
 
+    function closeFilterMenu() {
+      const menu = host.querySelector('[data-testid="marketplace-filter-menu"]');
+      const btn = host.querySelector('[data-testid="marketplace-filter-button"]');
+      if (menu && !menu.classList.contains("hidden")) {
+        menu.classList.add("hidden");
+        menu.setAttribute("hidden", "");
+        menu.hidden = true;
+        menu.setAttribute("data-open", "false");
+        menu.style.display = "none";
+        if (btn) btn.setAttribute("aria-expanded", "false");
+        if (typeof cb.onFilterToggle === "function") cb.onFilterToggle(false);
+      }
+    }
+
     function onClick(ev) {
-      const tile = ev.target.closest('[data-testid="featured-carousel-member-tile"]');
+      const tile = ev.target && ev.target.closest ? ev.target.closest('[data-testid="featured-carousel-member-tile"]') : null;
       if (tile && host.contains(tile)) {
         const idx = Number(tile.getAttribute("data-member-index")) || 0;
         selectFeaturedIndex(idx);
@@ -667,7 +870,7 @@
         return;
       }
 
-      const actEl = ev.target.closest("[data-mkt-action]");
+      const actEl = ev.target && ev.target.closest ? ev.target.closest("[data-mkt-action]") : null;
       if (actEl && host.contains(actEl)) {
         const act = actEl.getAttribute("data-mkt-action");
         const pluginId = actEl.getAttribute("data-plugin-id") || "";
@@ -676,12 +879,8 @@
         if (act === "switch-tab") {
           ev.preventDefault();
           const nextTab = actEl.getAttribute("data-tab") || "browse";
-          dispatchPluginsJs2Wasm(J2W_PLUGINS_NODE.tabSwitch, J2W_EV_CLICK, {
-            tab: nextTab,
-          });
-          if (typeof cb.onTabChange === "function") {
-            cb.onTabChange(nextTab);
-          }
+          dispatchPluginsJs2Wasm(J2W_PLUGINS_NODE.tabSwitch, J2W_EV_CLICK, { tab: nextTab });
+          if (typeof cb.onTabChange === "function") cb.onTabChange(nextTab);
           return;
         }
         if (act === "toggle-filter") {
@@ -715,16 +914,7 @@
         }
         if (act === "filter-select") {
           const fid = actEl.getAttribute("data-filter-id") || "all";
-          const menu = host.querySelector('[data-testid="marketplace-filter-menu"]');
-          const btn = host.querySelector('[data-testid="marketplace-filter-button"]');
-          if (menu) {
-            menu.classList.add("hidden");
-            menu.setAttribute("hidden", "");
-            menu.hidden = true;
-            menu.setAttribute("data-open", "false");
-            menu.style.display = "none";
-          }
-          if (btn) btn.setAttribute("aria-expanded", "false");
+          closeFilterMenu();
           dispatchPluginsJs2Wasm(J2W_PLUGINS_NODE.searchFilter, J2W_EV_CLICK, {
             action: "filter_select",
             category: fid,
@@ -739,24 +929,24 @@
             action: act,
             pluginId: pluginId,
           });
-          if (typeof cb.onInstall === "function") {
-            cb.onInstall(pluginId, pluginName, actEl);
-          }
+          if (typeof cb.onInstall === "function") cb.onInstall(pluginId, pluginName, actEl);
           return;
         }
         if (act === "featured-details" || act === "open-detail") {
           ev.preventDefault();
-          if (typeof cb.onOpenDetail === "function") {
-            cb.onOpenDetail(pluginId, pluginName);
-          }
+          if (typeof cb.onOpenDetail === "function") cb.onOpenDetail(pluginId, pluginName);
+          return;
+        }
+        if (act === "detail-tab") {
+          ev.preventDefault();
+          const dt = actEl.getAttribute("data-detail-tab") || "overview";
+          if (typeof cb.onDetailTab === "function") cb.onDetailTab(dt);
           return;
         }
         if (act === "card-more") {
           ev.preventDefault();
           ev.stopPropagation();
-          if (typeof cb.onCardMore === "function") {
-            cb.onCardMore(pluginId, pluginName, actEl);
-          }
+          if (typeof cb.onCardMore === "function") cb.onCardMore(pluginId, pluginName, actEl);
           return;
         }
         if (act === "plugin-toggle") {
@@ -766,9 +956,18 @@
             action: "toggle",
             pluginId: pluginId,
           });
-          if (typeof cb.onToggle === "function") {
-            cb.onToggle(pluginId, pluginName, actEl);
-          }
+          if (typeof cb.onToggle === "function") cb.onToggle(pluginId, pluginName, actEl);
+          return;
+        }
+        if (act === "plugin-update") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (typeof cb.onUpdate === "function") cb.onUpdate(pluginId, pluginName);
+          return;
+        }
+        if (act === "update-all") {
+          ev.preventDefault();
+          if (typeof cb.onUpdateAll === "function") cb.onUpdateAll();
           return;
         }
         if (act === "plugin-uninstall") {
@@ -778,15 +977,44 @@
             action: "uninstall",
             pluginId: pluginId,
           });
-          if (typeof cb.onUninstall === "function") {
+          if (typeof cb.onUninstallRequest === "function") {
+            cb.onUninstallRequest(pluginId, pluginName, actEl);
+          } else if (typeof cb.onUninstall === "function") {
             cb.onUninstall(pluginId, pluginName, actEl);
           }
           return;
         }
         if (act === "detail-back") {
           ev.preventDefault();
-          if (typeof cb.onDetailBack === "function") {
-            cb.onDetailBack();
+          if (typeof cb.onDetailBack === "function") cb.onDetailBack();
+          return;
+        }
+        if (act === "open-custom-modal") {
+          ev.preventDefault();
+          if (typeof cb.onOpenCustomModal === "function") cb.onOpenCustomModal();
+          return;
+        }
+        if (act === "set-permission") {
+          ev.preventDefault();
+          const permKey = actEl.getAttribute("data-perm-key") || "";
+          const permVal = actEl.getAttribute("data-perm-val") || "";
+          if (typeof cb.onSetPermission === "function") cb.onSetPermission(pluginId, permKey, permVal);
+          return;
+        }
+        if (act === "copy-slash") {
+          ev.preventDefault();
+          const cmd = actEl.getAttribute("data-cmd") || "";
+          if (typeof cb.onCopySlash === "function") cb.onCopySlash(cmd, actEl);
+          return;
+        }
+        if (act === "toggle-skill-preview") {
+          ev.preventDefault();
+          const pre = actEl.parentElement ? actEl.parentElement.querySelector("[data-skill-body]") : null;
+          if (pre) {
+            const nextHidden = !pre.hidden;
+            pre.hidden = nextHidden;
+            actEl.setAttribute("aria-expanded", nextHidden ? "false" : "true");
+            actEl.textContent = nextHidden ? "Show SKILL.md" : "Hide SKILL.md";
           }
           return;
         }
@@ -794,73 +1022,36 @@
 
       const openMenu = host.querySelector('[data-testid="marketplace-filter-menu"]:not(.hidden)');
       if (openMenu && !openMenu.contains(ev.target)) {
-        openMenu.classList.add("hidden");
-        openMenu.hidden = true;
-        openMenu.style.display = "none";
-        const btn = host.querySelector('[data-testid="marketplace-filter-button"]');
-        if (btn) btn.setAttribute("aria-expanded", "false");
-        if (typeof cb.onFilterToggle === "function") cb.onFilterToggle(false);
+        closeFilterMenu();
       }
-      if (typeof cb.onOutsideClick === "function") {
-        cb.onOutsideClick(ev.target);
-      }
+      if (typeof cb.onOutsideClick === "function") cb.onOutsideClick(ev.target);
     }
 
     function onInput(ev) {
       const target = ev.target;
-      if (
-        target &&
-        target.getAttribute &&
-        target.getAttribute("data-testid") === "customizations-search"
-      ) {
+      if (target && target.getAttribute && target.getAttribute("data-testid") === "customizations-search") {
         const qVal = String(target.value || "");
         dispatchPluginsJs2Wasm(J2W_PLUGINS_NODE.searchFilter, J2W_EV_INPUT, {
           action: "search",
           queryLength: qVal.length,
         });
         if (typeof cb.onSearchInput === "function") {
-          cb.onSearchInput(
-            qVal,
-            typeof target.selectionStart === "number" ? target.selectionStart : null
-          );
+          cb.onSearchInput(qVal, typeof target.selectionStart === "number" ? target.selectionStart : null);
         }
       }
     }
 
     function onKeyDown(ev) {
       if (ev.key === "Escape") {
-        const menu = host.querySelector('[data-testid="marketplace-filter-menu"]');
-        const btn = host.querySelector('[data-testid="marketplace-filter-button"]');
-        if (menu && !menu.classList.contains("hidden")) {
-          menu.classList.add("hidden");
-          menu.hidden = true;
-          menu.style.display = "none";
-          if (btn) {
-            btn.setAttribute("aria-expanded", "false");
-            btn.focus();
-          }
-          if (typeof cb.onFilterToggle === "function") cb.onFilterToggle(false);
-        }
-        if (typeof cb.onEscape === "function") {
-          cb.onEscape();
-        }
+        closeFilterMenu();
+        if (typeof cb.onEscape === "function") cb.onEscape();
       }
     }
 
     function onDocumentClick(ev) {
       if (host.contains(ev.target)) return;
-      const openMenu = host.querySelector('[data-testid="marketplace-filter-menu"]:not(.hidden)');
-      if (openMenu) {
-        openMenu.classList.add("hidden");
-        openMenu.hidden = true;
-        openMenu.style.display = "none";
-        const btn = host.querySelector('[data-testid="marketplace-filter-button"]');
-        if (btn) btn.setAttribute("aria-expanded", "false");
-        if (typeof cb.onFilterToggle === "function") cb.onFilterToggle(false);
-      }
-      if (typeof cb.onOutsideClick === "function") {
-        cb.onOutsideClick(ev.target);
-      }
+      closeFilterMenu();
+      if (typeof cb.onOutsideClick === "function") cb.onOutsideClick(ev.target);
     }
 
     function onMouseEnter() {
@@ -894,14 +1085,6 @@
     };
   }
 
-  function normalizeSlug(raw) {
-    return String(raw || "")
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]+/g, "-")
-      .replace(/^-+|-+$/g, "");
-  }
-
   let cachedCatalog = null;
 
   function buildFallbackCatalog() {
@@ -912,99 +1095,148 @@
           id: "google-workspace",
           title: "Google Workspace",
           cards: [
-            {
-              id: "google-docs",
-              name: "Google Docs",
-              description: "Read, draft, and edit docs.",
-              icon: "/assets/plugins/google-docs-1776a343a2.svg",
-            },
-            {
-              id: "google-sheets",
-              name: "Google Sheets",
-              description: "Read, write, and format spreadsheets.",
-              icon: "/assets/plugins/google-sheets-b8bb9ebe4a.svg",
-            },
-            {
-              id: "google-slides",
-              name: "Google Slides",
-              description: "Read, edit, and export presentations.",
-              icon: "/assets/plugins/google-slides-70dda24bb9.svg",
-            },
-            {
-              id: "google-drive",
-              name: "Google Drive",
-              description: "Search, upload, download, and share files.",
-              icon: "/assets/plugins/google-drive-54781dd911.svg",
-            },
-            {
-              id: "google-calendar",
-              name: "Google Calendar",
-              description: "Check availability, schedule events, and RSVP.",
-              icon: "/assets/plugins/google-calendar-ed077fc37f.svg",
-            },
-            {
-              id: "gmail",
-              name: "Gmail",
-              description: "Search, read, draft, and send emails in Gmail.",
-              icon: "/assets/plugins/gmail-6d1c562e58.svg",
-            },
+            { id: "google-docs", name: "Google Docs", description: "Read, draft, and edit docs.", icon: "/assets/plugins/google-docs-1776a343a2.svg" },
+            { id: "google-sheets", name: "Google Sheets", description: "Read, write, and format spreadsheets.", icon: "/assets/plugins/google-sheets-b8bb9ebe4a.svg" },
+            { id: "google-slides", name: "Google Slides", description: "Read, edit, and export presentations.", icon: "/assets/plugins/google-slides-70dda24bb9.svg" },
+            { id: "google-drive", name: "Google Drive", description: "Search, upload, download, and share files.", icon: "/assets/plugins/google-drive-54781dd911.svg" },
+            { id: "google-calendar", name: "Google Calendar", description: "Check availability, schedule events, and RSVP.", icon: "/assets/plugins/google-calendar-ed077fc37f.svg" },
+            { id: "gmail", name: "Gmail", description: "Search, read, draft, and send emails in Gmail.", icon: "/assets/plugins/gmail-6d1c562e58.svg" },
           ],
         },
         {
           id: "build-with-google",
           title: "Build with Google",
           cards: [
-            {
-              id: "gemini-api",
-              name: "Gemini API",
-              description:
-                "Build applications and shell workflows with the Gemini Interactions API, Decisions API, Live API, Embeddings and File Search RAG, Genie 4 interactive worlds, and Gemini API CLI.",
-              icon: "/assets/plugins/gemini-api-b3be9f0dee.png",
-            },
-            {
-              id: "chrome-devtools",
-              name: "Chrome DevTools",
-              description:
-                "Reliable automation, in-depth debugging, and performance analysis in Chrome using Chrome DevTools and Puppeteer",
-              icon: "/assets/plugins/chrome-devtools-436fb1eb56.svg",
-            },
-            {
-              id: "android-cli",
-              name: "Android CLI",
-              description: "Core tools and knowledge required to develop for Android.",
-              icon: "/assets/plugins/android-cli-18f80fdfd1.png",
-            },
-            {
-              id: "firebase",
-              name: "Firebase",
-              description:
-                "Prototype, build & run modern apps that users love with Firebase's backend, AI, and operational infrastructure.",
-              icon: "/assets/plugins/firebase-4e2c1dfed0.svg",
-            },
-            {
-              id: "google-antigravity-sdk",
-              name: "Google Antigravity SDK",
-              description: "Using the Google Antigravity Python SDK to build AI agents",
-              icon: "/assets/plugins/google-antigravity-sdk-4a83ae6b02.png",
-            },
-            {
-              id: "google-developer-knowledge",
-              name: "Google Developer Knowledge",
-              description:
-                "Search and retrieve official documentation across Google Cloud, Gemini, Android, Firebase, Flutter, and Web.",
-              icon: "/assets/plugins/google-developer-knowledge-d5c2169284.svg",
-            },
+            { id: "gemini-api", name: "Gemini API", description: "Build applications and shell workflows with the Gemini API.", icon: "/assets/plugins/gemini-api-b3be9f0dee.png" },
+            { id: "chrome-devtools", name: "Chrome DevTools", description: "Reliable automation, in-depth debugging, and performance analysis in Chrome.", icon: "/assets/plugins/chrome-devtools-436fb1eb56.svg" },
+            { id: "android-cli", name: "Android CLI", description: "Core tools and knowledge required to develop for Android.", icon: "/assets/plugins/android-cli-18f80fdfd1.png" },
+            { id: "firebase", name: "Firebase", description: "Prototype, build & run modern apps with Firebase's backend, AI, and operational infrastructure.", icon: "/assets/plugins/firebase-4e2c1dfed0.svg" },
+            { id: "google-developer-knowledge", name: "Google Developer Knowledge", description: "Search and retrieve official documentation across Google Cloud, Gemini, Android, Firebase, Flutter, and Web.", icon: "/assets/plugins/google-developer-knowledge-d5c2169284.svg" },
+          ],
+        },
+        {
+          id: "design-creative-media",
+          title: "Design, Creative & Media",
+          cards: [
+            { id: "blender", name: "Blender", description: "3D modeling, scene inspection, and rendering workflows.", icon: "/assets/plugins/blender-e6a50bce44.svg" },
+            { id: "canva", name: "Canva", description: "Create and update designs, slides, and graphics.", icon: "/assets/plugins/canva-a7c5c31404.svg" },
+            { id: "figma", name: "Figma", description: "Inspect components, variables, and design tokens.", icon: "/assets/plugins/figma-f6c22aed87.svg" },
+          ],
+        },
+        {
+          id: "cloud-hosting-deployment",
+          title: "Cloud Hosting & Deployment",
+          cards: [
+            { id: "cloudflare", name: "Cloudflare", description: "Manage Workers, Pages, DNS, and edge configuration.", icon: "/assets/plugins/cloudflare-e9fbc9125d.png" },
+            { id: "netlify", name: "Netlify", description: "Deploy sites, previews, and serverless functions.", icon: "/assets/plugins/netlify-c6075790fe.svg" },
+            { id: "railway", name: "Railway", description: "Deploy services, logs, and databases on Railway.", icon: "/assets/plugins/railway-32a0128738.svg" },
+            { id: "vercel", name: "Vercel", description: "Ship web apps and inspect deployments on Vercel.", icon: "/assets/plugins/vercel-f1f64405bc.svg" },
+          ],
+        },
+        {
+          id: "developer-tools",
+          title: "Developer Tools",
+          cards: [
+            { id: "auth0", name: "Auth0", description: "Manage identity tenants, apps, and login flows.", icon: "/assets/plugins/auth0-73e8092674.png" },
+            { id: "better-stack", name: "Better Stack", description: "Query logs, incidents, and uptime monitors.", icon: "/assets/plugins/better-stack-a8cde38fae.svg" },
+            { id: "browserbase", name: "Browserbase", description: "Run remote headless browser automation sessions.", icon: "/assets/plugins/browserbase-99c40a27c5.svg" },
+            { id: "clerk", name: "Clerk", description: "Manage auth users, organizations, and webhooks.", icon: "/assets/plugins/clerk-2ffe3265db.svg" },
+          ],
+        },
+        {
+          id: "business",
+          title: "Business",
+          cards: [
+            { id: "stripe", name: "Stripe", description: "Manage customers, products, subscriptions, and invoices.", icon: "/assets/plugins/stripe-f9bdc72d25.svg" },
+            { id: "intercom", name: "Intercom", description: "Search customer conversations and help articles.", icon: "/assets/plugins/intercom-683a78fdd6.svg" },
+          ],
+        },
+        {
+          id: "more-plugins",
+          title: "More Plugins",
+          cards: [
+            { id: "github", name: "GitHub", description: "Work with repositories, pull requests, issues, and Actions.", icon: "/assets/plugins/github-d01c2b8fc5.svg" },
+            { id: "n8n", name: "n8n", description: "Trigger and inspect workflow automations.", icon: "/assets/plugins/n8n-3b6c5e05f1.svg" },
           ],
         },
       ],
     };
   }
 
-  /**
-   * Mounts the live Plugins Marketplace & Installed manager into `container`.
-   * Fetches installed plugins from `${apiBase}/api/plugins` (credentials: "include")
-   * and wires Install, Toggle, Uninstall, and Details to `/api/plugins/{install,toggle,uninstall}`.
-   */
+  function mergeRuntimeCatalog(baseCatalog, runtime, installedMap) {
+    const sections = (baseCatalog.sections || []).map(function (sec) {
+      return {
+        id: sec.id,
+        title: sec.title,
+        description: sec.description,
+        cards: (sec.cards || []).slice(),
+      };
+    });
+    const bySection = new Map();
+    const seenIds = new Set();
+    sections.forEach(function (sec) {
+      bySection.set(normalizeSlug(sec.id || sec.title), sec);
+      sec.cards.forEach(function (c) {
+        seenIds.add(normalizeSlug(c.id || c.name));
+      });
+    });
+
+    function addCard(item) {
+      const slug = normalizeSlug(item.id);
+      if (!slug || seenIds.has(slug)) return;
+      const isCustom = item.source === "custom" || item.source === "url" || item.source === "vfs";
+      const catSlug = isCustom ? "custom" : normalizeSlug(item.category || "more-plugins") || "more-plugins";
+      let sec = bySection.get(catSlug);
+      if (!sec) {
+        const labelObj = FILTER_CATEGORIES.find(function (fc) {
+          return fc.id === catSlug;
+        });
+        sec = {
+          id: catSlug,
+          title: labelObj ? labelObj.label : catSlug,
+          cards: [],
+        };
+        sections.push(sec);
+        bySection.set(catSlug, sec);
+      }
+      sec.cards.push({
+        id: item.id,
+        name: cleanDisplayText(item.displayName || item.name || item.id),
+        description: cleanDisplayText(item.description || ""),
+        icon: safeIconPath(item.icon),
+        version: item.version || "1.0.0",
+        latestVersion: item.latestVersion || "",
+        updateAvailable: Boolean(item.updateAvailable),
+        source: item.source || "catalog",
+        auth: item.auth || null,
+      });
+      seenIds.add(slug);
+    }
+
+    if (runtime && typeof runtime.listCatalog === "function") {
+      const rtItems = runtime.listCatalog();
+      if (Array.isArray(rtItems)) rtItems.forEach(addCard);
+    }
+    if (installedMap && typeof installedMap.forEach === "function") {
+      installedMap.forEach(function (entry) {
+        if (!entry || entry.installed === false) return;
+        addCard(entry);
+      });
+    }
+
+    return {
+      featured: baseCatalog.featured || FEATURED_MEMBERS.slice(),
+      sections: sections,
+    };
+  }
+
+  function createSafeEl(tag, cls, text) {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text !== undefined && text !== null) el.textContent = cleanDisplayText(text);
+    return el;
+  }
+
   function mount(container, opts) {
     if (!container) return null;
     const o = opts || {};
@@ -1021,12 +1253,11 @@
       return container._csgMktController;
     }
 
-    if (
-      container._csgMktController &&
-      typeof container._csgMktController.destroy === "function"
-    ) {
+    if (container._csgMktController && typeof container._csgMktController.destroy === "function") {
       container._csgMktController.destroy();
     }
+
+    const runtime = o.runtime || getRuntime();
 
     const state = {
       apiBase: String(
@@ -1036,12 +1267,14 @@
             ? globalScope.CSG_ORCH_API_BASE
             : ""
       ).replace(/\/+$/, ""),
-      activeTab: o.activeTab === "installed" ? "installed" : "browse",
+      activeTab:
+        o.activeTab === "installed" || o.activeTab === "updates" ? o.activeTab : "browse",
       query: String(o.query || ""),
       filterCategory: String(o.filterCategory || "all"),
       filterOpen: false,
       activeFeaturedIdx: 0,
-      selectedPluginId: null,
+      selectedPluginId: o.selectedPluginId ? normalizeSlug(o.selectedPluginId) : null,
+      activeDetailTab: "overview",
       openCardMenuId: null,
       catalog:
         o.catalog && Array.isArray(o.catalog.sections)
@@ -1051,10 +1284,16 @@
       installedLoaded: false,
       busyIds: new Set(),
       notice: "",
+      uninstallTarget: null,
+      customModal: null,
       destroyed: false,
     };
 
     let unbindEvents = null;
+    let customActive = false;
+    let unsubscribeRuntime = null;
+    let modalEl = null;
+    let confirmEl = null;
 
     function apiUrl(path) {
       return state.apiBase ? state.apiBase + path : path;
@@ -1068,8 +1307,45 @@
       return s;
     }
 
-    function findCatalogItem(pluginId) {
+    function getUpdatesList() {
+      const list = [];
+      state.installedMap.forEach(function (entry) {
+        if (entry && entry.installed !== false && entry.updateAvailable) {
+          list.push(entry);
+        }
+      });
+      return list;
+    }
+
+    function syncInstalledFromRuntime() {
+      if (!runtime || typeof runtime.listInstalled !== "function") return;
+      const list = runtime.listInstalled();
+      const next = new Map();
+      (Array.isArray(list) ? list : []).forEach(function (item) {
+        if (!item || !item.id) return;
+        const pid = normalizeSlug(item.id);
+        next.set(pid, Object.assign({}, item, { id: item.id, installed: item.installed !== false, enabled: item.enabled !== false }));
+      });
+      state.installedMap = next;
+      state.installedLoaded = true;
+    }
+
+    function findPluginDetail(pluginId) {
       const target = normalizeSlug(pluginId);
+      const inst = state.installedMap.get(target) || state.installedMap.get(pluginId) || null;
+      if (runtime && typeof runtime.getPlugin === "function") {
+        const rtRec = runtime.getPlugin(target);
+        if (rtRec) {
+          return Object.assign({}, rtRec, inst || {}, {
+            id: rtRec.id,
+            name: cleanDisplayText((inst && inst.displayName) || rtRec.displayName || rtRec.name || target),
+            description: cleanDisplayText((inst && inst.description) || rtRec.description || ""),
+            icon: safeIconPath((inst && inst.icon) || rtRec.icon || rtRec.logo),
+            installed: Boolean(inst && inst.installed !== false),
+            enabled: Boolean(inst && inst.enabled !== false),
+          });
+        }
+      }
       const sections = (state.catalog && state.catalog.sections) || [];
       for (let i = 0; i < sections.length; i++) {
         const cards = sections[i].cards || [];
@@ -1078,10 +1354,23 @@
           if (cid === target) {
             return {
               id: cards[j].id || cid,
-              name: cards[j].name || cid,
-              description: cards[j].description || cards[j].desc || "",
-              icon: cards[j].icon || "",
+              name: cleanDisplayText(cards[j].name || cid),
+              description: cleanDisplayText(cards[j].description || cards[j].desc || ""),
+              icon: safeIconPath(cards[j].icon),
               sectionTitle: sections[i].title || "",
+              category: sections[i].id || "",
+              version: cards[j].version || (inst && inst.version) || "1.0.0",
+              latestVersion: cards[j].latestVersion || "",
+              updateAvailable: Boolean((inst && inst.updateAvailable) || cards[j].updateAvailable),
+              source: (inst && inst.source) || cards[j].source || "catalog",
+              installed: Boolean(inst && inst.installed !== false),
+              enabled: Boolean(inst && inst.enabled !== false),
+              skills: (inst && inst.skills) || [],
+              rules: (inst && inst.rules) || [],
+              slashCommands: (inst && inst.slashCommands) || [],
+              mcpServers: (inst && inst.mcpServers) || [],
+              permissions: (inst && inst.permissions) || {},
+              auth: (inst && inst.auth) || cards[j].auth || null,
             };
           }
         }
@@ -1094,24 +1383,40 @@
             description: FEATURED_MEMBERS[k].description,
             icon: FEATURED_MEMBERS[k].icon,
             sectionTitle: "Featured",
+            category: "featured",
+            version: (inst && inst.version) || "1.0.0",
+            installed: Boolean(inst && inst.installed !== false),
+            enabled: Boolean(inst && inst.enabled !== false),
+            skills: (inst && inst.skills) || [],
+            rules: (inst && inst.rules) || [],
+            slashCommands: (inst && inst.slashCommands) || [],
+            mcpServers: (inst && inst.mcpServers) || [],
+            permissions: (inst && inst.permissions) || {},
+            auth: (inst && inst.auth) || null,
           };
         }
       }
-      const inst = state.installedMap.get(pluginId) || state.installedMap.get(target);
       if (inst) {
-        return {
-          id: inst.id || target,
-          name: inst.displayName || inst.name || target,
-          description: inst.description || "",
-          icon: inst.logo && String(inst.logo).startsWith("/") ? inst.logo : "",
-          sectionTitle: inst.builtin ? "Built-in" : "Installed",
-        };
+        return Object.assign({}, inst, {
+          name: cleanDisplayText(inst.displayName || inst.name || target),
+          description: cleanDisplayText(inst.description || ""),
+          icon: safeIconPath(inst.icon || inst.logo),
+          sectionTitle: inst.builtin ? "Built-in" : inst.source === "custom" || inst.source === "url" || inst.source === "vfs" ? "Custom" : "Installed",
+        });
       }
       return null;
     }
 
     function renderCardActionMenu(pluginId, pluginName, entry) {
       const enabled = entry ? entry.enabled !== false : true;
+      const updateItem =
+        entry && entry.updateAvailable
+          ? '<button type="button" role="menuitem" data-mkt-action="plugin-update" data-plugin-id="' +
+            esc(pluginId) +
+            '" data-plugin-name="' +
+            esc(pluginName) +
+            '" class="w-full text-left px-2.5 py-1.5 rounded-lg text-sm border-none bg-transparent text-foreground hover:bg-secondary/60 cursor-pointer transition-colors">Update</button>'
+          : "";
       return (
         '<div role="menu" data-mkt-role="card-menu" class="absolute right-0 top-8 z-30 min-w-[168px] rounded-xl border border-border bg-card p-1.5 shadow-xl flex flex-col gap-0.5">' +
         '<button type="button" role="menuitem" data-mkt-action="open-detail" data-plugin-id="' +
@@ -1119,6 +1424,7 @@
         '" data-plugin-name="' +
         esc(pluginName) +
         '" class="w-full text-left px-2.5 py-1.5 rounded-lg text-sm border-none bg-transparent text-secondary-foreground hover:bg-secondary/60 hover:text-foreground cursor-pointer transition-colors">Details</button>' +
+        updateItem +
         '<button type="button" role="menuitem" data-mkt-action="plugin-toggle" data-plugin-id="' +
         esc(pluginId) +
         '" data-plugin-name="' +
@@ -1135,59 +1441,362 @@
       );
     }
 
+    function renderDetailTabBody(info) {
+      const tab = state.activeDetailTab || "overview";
+      const skills = Array.isArray(info.skills) ? info.skills : [];
+      const rules = Array.isArray(info.rules) ? info.rules : [];
+      const commands = Array.isArray(info.slashCommands) ? info.slashCommands : [];
+      const servers = Array.isArray(info.mcpServers) ? info.mcpServers : [];
+      const perms = info.permissions && typeof info.permissions === "object" ? info.permissions : {};
+      const active = Boolean(info.installed && info.enabled);
+
+      if (tab === "skills") {
+        if (!skills.length) {
+          return '<p class="m-0 text-sm text-muted-foreground py-4">This plugin does not register any skills.</p>';
+        }
+        return (
+          '<div class="flex flex-col gap-3">' +
+          skills
+            .map(function (sk) {
+              const body = sk.content ? cleanDisplayText(sk.content) : "";
+              return (
+                '<div class="rounded-xl border border-border p-4 flex flex-col gap-2">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div class="font-medium text-foreground text-sm">' +
+                esc(sk.name || sk.id) +
+                "</div>" +
+                '<span class="csg-mkt-badge ' +
+                (active ? "csg-mkt-badge-ok" : "csg-mkt-badge-muted") +
+                '">' +
+                (active ? "Active" : "Inactive") +
+                "</span></div>" +
+                (sk.description ? '<p class="m-0 text-xs text-muted-foreground">' + esc(sk.description) + "</p>" : "") +
+                (body
+                  ? '<div><button type="button" data-mkt-action="toggle-skill-preview" aria-expanded="false" class="agy-button agy-button-sm h-7 px-2.5 rounded-md border border-border bg-secondary text-xs text-foreground cursor-pointer">Show SKILL.md</button>' +
+                    '<pre data-skill-body="1" hidden class="mt-2 p-3 rounded-lg bg-background border border-border text-xs overflow-x-auto whitespace-pre-wrap m-0">' +
+                    esc(body) +
+                    "</pre></div>"
+                  : "") +
+                "</div>"
+              );
+            })
+            .join("") +
+          "</div>"
+        );
+      }
+
+      if (tab === "commands") {
+        if (!commands.length) {
+          return '<p class="m-0 text-sm text-muted-foreground py-4">This plugin does not register any slash commands.</p>';
+        }
+        return (
+          '<div class="flex flex-col gap-2">' +
+          commands
+            .map(function (cmd) {
+              const trigger = cmd.trigger || "/" + String(cmd.command || "").replace(/^\/+/, "");
+              return (
+                '<div class="rounded-xl border border-border p-3 flex flex-wrap items-center justify-between gap-3">' +
+                '<div class="min-w-0 flex-1 flex flex-col gap-1">' +
+                '<div class="flex flex-wrap items-center gap-2">' +
+                '<code class="px-2 py-0.5 rounded-md bg-secondary text-xs font-mono text-foreground">' +
+                esc(trigger) +
+                "</code>" +
+                '<span class="csg-mkt-badge ' +
+                (active ? "csg-mkt-badge-ok" : "csg-mkt-badge-muted") +
+                '">' +
+                (active ? "Active" : "Inactive") +
+                "</span></div>" +
+                (cmd.description ? '<p class="m-0 text-xs text-muted-foreground">' + esc(cmd.description) + "</p>" : "") +
+                "</div>" +
+                '<button type="button" data-mkt-action="copy-slash" data-cmd="' +
+                esc(trigger) +
+                '" class="agy-button agy-button-sm h-7 px-2.5 rounded-md border border-border bg-secondary text-xs text-foreground cursor-pointer">Copy ' +
+                esc(trigger) +
+                "</button></div>"
+              );
+            })
+            .join("") +
+          "</div>"
+        );
+      }
+
+      if (tab === "mcp") {
+        if (!servers.length) {
+          return '<p class="m-0 text-sm text-muted-foreground py-4">This plugin does not declare any MCP servers.</p>';
+        }
+        return (
+          '<div class="flex flex-col gap-3">' +
+          servers
+            .map(function (srv) {
+              const ep = srv.url || srv.command || "local-daemon";
+              return (
+                '<div class="rounded-xl border border-border p-4 flex flex-wrap items-center justify-between gap-3">' +
+                '<div class="min-w-0 flex-1 flex flex-col gap-1">' +
+                '<div class="flex flex-wrap items-center gap-2">' +
+                '<span class="font-medium text-sm text-foreground">' +
+                esc(srv.name || srv.id) +
+                "</span>" +
+                '<span class="csg-mkt-badge csg-mkt-badge-muted">' +
+                esc(srv.transport || "streamable-http") +
+                "</span></div>" +
+                '<code class="text-xs text-muted-foreground break-all">' +
+                esc(ep) +
+                "</code></div>" +
+                '<a href="#mcp/' +
+                esc(srv.id) +
+                '" class="agy-button agy-button-sm inline-flex items-center h-7 px-2.5 rounded-md border border-border bg-secondary text-xs text-foreground no-underline">Open in MCP Hub</a></div>'
+              );
+            })
+            .join("") +
+          "</div>"
+        );
+      }
+
+      if (tab === "permissions") {
+        const permEntries = Object.keys(perms);
+        if (!permEntries.length) {
+          return '<p class="m-0 text-sm text-muted-foreground py-4">This plugin requests no special permissions.</p>';
+        }
+        const elevatedSet = new Set(
+          runtime && Array.isArray(runtime.ELEVATED_PERMISSIONS)
+            ? runtime.ELEVATED_PERMISSIONS
+            : ["shell", "filesystem", "credentials", "network", "browser"]
+        );
+        return (
+          '<div class="flex flex-col gap-2">' +
+          permEntries
+            .map(function (key) {
+              const val = String(perms[key] || "ask").toLowerCase();
+              const isElev = elevatedSet.has(key);
+              const btns = info.installed
+                ? '<div class="csg-mkt-perm-group" role="group" aria-label="Permission for ' +
+                  esc(key) +
+                  '">' +
+                  ["allow", "ask", "deny"]
+                    .map(function (opt) {
+                      const pressed = val === opt ? "true" : "false";
+                      const lbl = opt === "allow" ? "Allow" : opt === "deny" ? "Deny" : "Ask";
+                      return (
+                        '<button type="button" class="csg-mkt-perm-btn" data-mkt-action="set-permission" data-plugin-id="' +
+                        esc(info.id) +
+                        '" data-perm-key="' +
+                        esc(key) +
+                        '" data-perm-val="' +
+                        opt +
+                        '" aria-pressed="' +
+                        pressed +
+                        '">' +
+                        lbl +
+                        "</button>"
+                      );
+                    })
+                    .join("") +
+                  "</div>"
+                : '<span class="csg-mkt-badge csg-mkt-badge-muted">' + esc(val) + "</span>";
+              return (
+                '<div class="rounded-xl border border-border p-3 flex flex-wrap items-center justify-between gap-3">' +
+                '<div class="flex items-center gap-2">' +
+                '<code class="text-sm font-mono text-foreground">' +
+                esc(key) +
+                "</code>" +
+                (isElev ? '<span class="csg-mkt-badge csg-mkt-badge-warn">Elevated</span>' : '<span class="csg-mkt-badge csg-mkt-badge-muted">Standard</span>') +
+                "</div>" +
+                btns +
+                "</div>"
+              );
+            })
+            .join("") +
+          "</div>"
+        );
+      }
+
+      if (tab === "auth") {
+        const auth = info.auth || { type: "none", required: false, status: "not-required", label: "None" };
+        if (!auth.required && auth.type === "none") {
+          return '<p class="m-0 text-sm text-muted-foreground py-4">No authentication required.</p>';
+        }
+        return (
+          '<div class="rounded-xl border border-border p-4 flex flex-col gap-2">' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+          '<span class="font-medium text-sm text-foreground">' +
+          esc(auth.label || auth.type) +
+          "</span>" +
+          '<span class="csg-mkt-badge ' +
+          (auth.status === "connected" ? "csg-mkt-badge-ok" : "csg-mkt-badge-warn") +
+          '">' +
+          (auth.status === "connected" ? "Connected" : "Sign-in / Setup required") +
+          "</span></div>" +
+          '<p class="m-0 text-xs text-muted-foreground">Type: ' +
+          esc(auth.type) +
+          ". Secrets and API keys are never stored in plugin manifests or local browser storage; configure credentials in the local daemon vault or backend session.</p></div>"
+        );
+      }
+
+      /* Overview tab */
+      const inactiveBanner =
+        info.installed && !info.enabled
+          ? '<div class="rounded-lg border border-border bg-secondary/50 px-3 py-2 text-xs text-muted-foreground">This plugin is installed but disabled. Its skills, rules, slash commands, and MCP servers are inactive.</div>'
+          : "";
+      const storageLoc =
+        info.source === "backend" ? "Backend plugin store" : PLUGINS_VFS_ROOT + "/" + normalizeSlug(info.id) + "/";
+      return (
+        '<div class="flex flex-col gap-4">' +
+        inactiveBanner +
+        '<p class="m-0 text-sm text-muted-foreground leading-relaxed">' +
+        esc(info.description || "Integrate and automate workflows with Darkmatter.") +
+        "</p>" +
+        '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' +
+        '<div class="rounded-xl border border-border p-3"><div class="text-xs text-muted-foreground">Skills</div><div class="text-lg font-medium text-foreground">' +
+        skills.length +
+        "</div></div>" +
+        '<div class="rounded-xl border border-border p-3"><div class="text-xs text-muted-foreground">Rules</div><div class="text-lg font-medium text-foreground">' +
+        rules.length +
+        "</div></div>" +
+        '<div class="rounded-xl border border-border p-3"><div class="text-xs text-muted-foreground">Commands</div><div class="text-lg font-medium text-foreground">' +
+        commands.length +
+        "</div></div>" +
+        '<div class="rounded-xl border border-border p-3"><div class="text-xs text-muted-foreground">MCP Servers</div><div class="text-lg font-medium text-foreground">' +
+        servers.length +
+        "</div></div></div>" +
+        '<div class="rounded-xl border border-border p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">' +
+        '<div><span class="text-muted-foreground">Plugin ID: </span><code class="text-foreground">' +
+        esc(info.id) +
+        "</code></div>" +
+        '<div><span class="text-muted-foreground">Version: </span><span class="text-foreground">v' +
+        esc(info.version || "1.0.0") +
+        "</span></div>" +
+        '<div><span class="text-muted-foreground">Source: </span><span class="text-foreground">' +
+        esc(info.source || "catalog") +
+        "</span></div>" +
+        '<div><span class="text-muted-foreground">Storage: </span><code class="text-foreground break-all">' +
+        esc(storageLoc) +
+        "</code></div>" +
+        (info.author
+          ? '<div><span class="text-muted-foreground">Author: </span><span class="text-foreground">' +
+            esc(info.author) +
+            "</span></div>"
+          : "") +
+        "</div></div>"
+      );
+    }
+
     function renderDetailView(pluginId) {
-      const info = findCatalogItem(pluginId) || {
+      const info = findPluginDetail(pluginId) || {
         id: pluginId,
         name: pluginId,
-        description: "Antigravity plugin integration.",
+        description: "Darkmatter plugin integration.",
         icon: "",
         sectionTitle: "Plugins",
+        version: "1.0.0",
+        installed: false,
+        enabled: false,
+        skills: [],
+        rules: [],
+        slashCommands: [],
+        mcpServers: [],
+        permissions: {},
       };
       const slug = normalizeSlug(info.id);
-      const inst = state.installedMap.get(info.id) || state.installedMap.get(slug) || null;
-      const isInstalled = Boolean(inst && inst.installed !== false);
-      const isEnabled = Boolean(inst && inst.enabled !== false);
+      const isInstalled = Boolean(info.installed);
+      const isEnabled = Boolean(info.enabled);
       const isBusy = state.busyIds.has(info.id) || state.busyIds.has(slug);
-      const iconHtml =
-        info.icon && info.icon.startsWith("/")
-          ? '<img src="' +
-            esc(info.icon) +
-            '" alt="" class="w-full h-full rounded-[inherit] object-contain" decoding="async" referrerpolicy="no-referrer" />'
-          : FALLBACK_ICON_SVG;
+      const iconSrc = safeIconPath(info.icon);
+      const iconHtml = iconSrc
+        ? '<img src="' +
+          esc(iconSrc) +
+          '" alt="" class="w-full h-full rounded-[inherit] object-contain" decoding="async" referrerpolicy="no-referrer" />'
+        : FALLBACK_ICON_SVG;
 
       const actionsHtml = isInstalled
-        ? '<button type="button" data-mkt-action="plugin-toggle" data-plugin-id="' +
+        ? '<label class="inline-flex items-center gap-2 cursor-pointer select-none">' +
+          '<span class="text-xs text-muted-foreground" data-testid="plugin-detail-switch-label">' +
+          (isEnabled ? "Enabled" : "Disabled") +
+          "</span>" +
+          '<button type="button" role="switch" aria-checked="' +
+          (isEnabled ? "true" : "false") +
+          '" aria-label="Enable ' +
+          esc(info.name) +
+          '" data-testid="plugin-detail-toggle" data-mkt-action="plugin-toggle" data-plugin-id="' +
+          esc(info.id) +
+          '" data-plugin-name="' +
+          esc(info.name) +
+          '" ' +
+          (isBusy || info.locked ? "disabled " : "") +
+          'class="csg-switch"><span class="csg-switch-thumb"></span></button></label>' +
+          (info.updateAvailable
+            ? '<button type="button" data-testid="plugin-detail-update" data-mkt-action="plugin-update" data-plugin-id="' +
+              esc(info.id) +
+              '" data-plugin-name="' +
+              esc(info.name) +
+              '" ' +
+              (isBusy ? "disabled " : "") +
+              'class="agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-primary text-primary-foreground hover:opacity-90 border-none h-8 text-sm rounded-lg px-3">Update' +
+              (info.latestVersion ? " to v" + esc(info.latestVersion) : "") +
+              "</button>"
+            : "") +
+          (!info.locked
+            ? '<button type="button" data-testid="plugin-detail-uninstall" data-mkt-action="plugin-uninstall" data-plugin-id="' +
+              esc(info.id) +
+              '" data-plugin-name="' +
+              esc(info.name) +
+              '" ' +
+              (isBusy ? "disabled " : "") +
+              'class="agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-destructive hover:bg-secondary border border-border h-8 text-sm rounded-lg px-3">Uninstall</button>'
+            : "")
+        : '<button type="button" data-testid="plugin-detail-install" data-mkt-action="card-install" data-plugin-id="' +
           esc(info.id) +
           '" data-plugin-name="' +
           esc(info.name) +
           '" ' +
           (isBusy ? "disabled " : "") +
-          'class="agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-secondary text-foreground hover:opacity-90 border-none h-8 text-base rounded-lg px-3">' +
-          (isEnabled ? "Disable" : "Enable") +
-          "</button>" +
-          '<button type="button" data-mkt-action="plugin-uninstall" data-plugin-id="' +
-          esc(info.id) +
-          '" data-plugin-name="' +
-          esc(info.name) +
-          '" ' +
-          (isBusy ? "disabled " : "") +
-          'class="agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-secondary text-secondary-foreground hover:text-foreground border-none h-8 text-base rounded-lg px-3">Uninstall</button>'
-        : '<button type="button" data-mkt-action="card-install" data-plugin-id="' +
-          esc(info.id) +
-          '" data-plugin-name="' +
-          esc(info.name) +
-          '" ' +
-          (isBusy ? "disabled " : "") +
-          'class="agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-8 text-base rounded-lg gap-1.5 pl-2.5 pr-3.5"><span class="shrink-0 flex items-center">' +
+          'class="agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-8 text-sm rounded-lg gap-1.5 pl-2.5 pr-3.5"><span class="shrink-0 flex items-center">' +
           PLUS_SVG_16 +
           "</span>Install</button>";
 
+      const backLabel =
+        state.activeTab === "installed"
+          ? "Back to Installed"
+          : state.activeTab === "updates"
+            ? "Back to Updates"
+            : "Back to Marketplace";
+
+      const tabsHtml = DETAIL_TABS.map(function (t) {
+        const count =
+          t.id === "skills"
+            ? (info.skills || []).length
+            : t.id === "commands"
+              ? (info.slashCommands || []).length
+              : t.id === "mcp"
+                ? (info.mcpServers || []).length
+                : t.id === "permissions"
+                  ? Object.keys(info.permissions || {}).length
+                  : null;
+        const active = state.activeDetailTab === t.id;
+        return (
+          '<button type="button" role="tab" aria-selected="' +
+          (active ? "true" : "false") +
+          '" data-testid="plugin-detail-tab-' +
+          t.id +
+          '" data-mkt-action="detail-tab" data-detail-tab="' +
+          t.id +
+          '" class="inline-flex items-center gap-1 px-2.5 h-8 rounded-md text-xs font-medium whitespace-nowrap border-none cursor-pointer transition-colors ' +
+          (active
+            ? "bg-secondary text-foreground"
+            : "bg-transparent text-secondary-foreground hover:text-foreground") +
+          '">' +
+          esc(t.label) +
+          (count !== null ? ' <span class="text-muted-foreground">(' + count + ")</span>" : "") +
+          "</button>"
+        );
+      }).join("");
+
       return (
-        '<div class="flex flex-col gap-5">' +
-        '<div><button type="button" data-mkt-action="detail-back" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-sm rounded-md px-2.5">&larr; Back to ' +
-        (state.activeTab === "installed" ? "Installed" : "Marketplace") +
+        '<div class="flex flex-col gap-4" data-testid="plugin-detail-view">' +
+        '<div><button type="button" data-testid="plugin-detail-back" data-mkt-action="detail-back" class="agy-button agy-button-sm inline-flex items-center gap-1.5 font-medium transition-colors select-none outline-none cursor-pointer bg-secondary text-secondary-foreground hover:text-foreground border-none h-8 text-sm rounded-md px-2.5">' +
+        BACK_ARROW_SVG_16 +
+        esc(backLabel) +
         "</button></div>" +
-        '<div class="agy-card csg-mkt-card rounded-2xl p-6 flex flex-col gap-4">' +
+        '<div class="csg-mkt-detail-card rounded-2xl p-5 flex flex-col gap-5">' +
         '<div class="flex flex-wrap items-start justify-between gap-4">' +
         '<div class="flex items-center gap-4 min-w-0">' +
         '<div class="flex items-center justify-center flex-shrink-0 overflow-hidden w-14 h-14 rounded-2xl bg-card border border-border">' +
@@ -1197,20 +1806,24 @@
         '<h2 class="m-0 text-xl font-medium text-foreground truncate">' +
         esc(info.name) +
         "</h2>" +
-        '<div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">' +
+        '<div class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">' +
         "<span>" +
-        esc(info.sectionTitle || "Marketplace") +
+        esc(info.sectionTitle || info.category || "Marketplace") +
         "</span>" +
-        (inst && inst.version ? "<span>v" + esc(inst.version) + "</span>" : "") +
-        "<span>" +
-        (isInstalled ? (isEnabled ? "Installed - Enabled" : "Installed - Disabled") : "Available") +
-        "</span></div></div></div>" +
-        '<div class="flex items-center gap-2">' +
+        "<span>v" +
+        esc(info.version || "1.0.0") +
+        "</span>" +
+        renderBadgesHtml(info) +
+        "</div></div></div>" +
+        '<div class="flex flex-wrap items-center gap-2">' +
         actionsHtml +
         "</div></div>" +
-        '<p class="m-0 text-sm text-muted-foreground leading-relaxed">' +
-        esc(info.description || "Integrate and automate workflows with Antigravity.") +
-        "</p></div></div>"
+        '<div role="tablist" aria-label="Plugin details" data-testid="plugin-detail-tabs" class="flex items-center gap-1 overflow-x-auto border-b border-border pb-2" data-csg-hscroll="1">' +
+        tabsHtml +
+        "</div>" +
+        '<div data-testid="plugin-detail-tab-panel">' +
+        renderDetailTabBody(info) +
+        "</div></div></div>"
       );
     }
 
@@ -1219,8 +1832,8 @@
       const rows = [];
       state.installedMap.forEach(function (entry) {
         if (!entry || entry.installed === false) return;
-        const name = String(entry.displayName || entry.name || entry.id || "");
-        const desc = String(entry.description || "");
+        const name = cleanDisplayText(entry.displayName || entry.name || entry.id || "");
+        const desc = cleanDisplayText(entry.description || "");
         if (
           q &&
           name.toLowerCase().indexOf(q) === -1 &&
@@ -1241,9 +1854,9 @@
           '<p class="m-0 text-sm text-muted-foreground">' +
           (q
             ? "Try a different search query or browse the Marketplace."
-            : "Install plugins from the Marketplace to connect tools and MCP servers.") +
+            : "Install plugins from the Marketplace or add a custom manifest.") +
           "</p>" +
-          '<button type="button" data-mkt-action="switch-tab" data-tab="browse" class="mt-2 agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer bg-secondary text-foreground border-none h-7 text-sm rounded-md px-3">Browse Marketplace</button>' +
+          '<button type="button" data-mkt-action="switch-tab" data-tab="browse" class="mt-2 agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer bg-secondary text-foreground border-none h-8 text-sm rounded-md px-3">Browse Marketplace</button>' +
           "</div>"
         );
       }
@@ -1251,17 +1864,12 @@
       const cardsHtml = rows
         .map(function (entry) {
           const pid = String(entry.id || normalizeSlug(entry.name));
-          const name = String(entry.displayName || entry.name || pid);
-          const desc = String(entry.description || "Installed Antigravity plugin.");
+          const name = cleanDisplayText(entry.displayName || entry.name || pid);
+          const desc = cleanDisplayText(entry.description || "Installed Darkmatter plugin.");
           const enabled = entry.enabled !== false;
           const busy = state.busyIds.has(pid);
-          const catInfo = findCatalogItem(pid);
-          const iconSrc =
-            entry.logo && String(entry.logo).startsWith("/")
-              ? entry.logo
-              : catInfo && catInfo.icon
-                ? catInfo.icon
-                : "";
+          const detail = findPluginDetail(pid);
+          const iconSrc = safeIconPath(entry.icon || entry.logo || (detail && detail.icon));
           const iconHtml = iconSrc
             ? '<img src="' +
               esc(iconSrc) +
@@ -1274,12 +1882,12 @@
             '" data-plugin-id="' +
             esc(pid) +
             '">' +
-            '<div class="flex items-center gap-3 min-h-[72px]">' +
+            '<div class="flex items-center gap-3 p-3 min-h-[72px]">' +
             '<div class="flex items-center justify-center flex-shrink-0 overflow-hidden w-12 h-12 rounded-xl">' +
             iconHtml +
             "</div>" +
-            '<div class="flex-1 min-w-0 flex flex-col gap-0.5 pr-2">' +
-            '<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">' +
+            '<div class="flex-1 min-w-0 flex flex-col gap-0.5 pr-4">' +
+            '<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">' +
             '<a href="#plugins/' +
             esc(pid) +
             '" data-mkt-action="open-detail" data-plugin-id="' +
@@ -1289,36 +1897,32 @@
             '" class="font-medium text-foreground truncate no-underline hover:underline">' +
             esc(name) +
             "</a>" +
-            '<span class="text-xs text-muted-foreground">' +
-            (enabled ? "Enabled" : "Disabled") +
-            (entry.version ? " - v" + esc(entry.version) : "") +
-            "</span></div>" +
-            '<div class="csg-mkt-card-desc text-muted-foreground" title="' +
+            renderBadgesHtml(entry) +
+            "</div>" +
+            '<div class="text-sm text-muted-foreground truncate" title="' +
             esc(desc) +
             '">' +
             esc(desc) +
             "</div></div>" +
-            '<div class="relative z-10 flex-shrink-0 flex items-center gap-1.5">' +
-            '<button type="button" ' +
+            '<div class="relative z-10 flex-shrink-0 flex items-center gap-2">' +
+            '<button type="button" role="switch" aria-checked="' +
+            (enabled ? "true" : "false") +
+            '" aria-label="Enable ' +
+            esc(name) +
+            '" ' +
             (busy ? "disabled " : "") +
             'data-mkt-action="plugin-toggle" data-plugin-id="' +
             esc(pid) +
             '" data-plugin-name="' +
             esc(name) +
-            '" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 ' +
-            (enabled
-              ? "bg-secondary text-foreground hover:opacity-90"
-              : "bg-primary text-primary-foreground hover:opacity-90") +
-            ' border-none h-7 text-xs rounded-md px-2.5">' +
-            (enabled ? "Disable" : "Enable") +
-            "</button>" +
+            '" class="csg-switch"><span class="csg-switch-thumb"></span></button>' +
             '<button type="button" ' +
             (busy ? "disabled " : "") +
             'data-mkt-action="plugin-uninstall" data-plugin-id="' +
             esc(pid) +
             '" data-plugin-name="' +
             esc(name) +
-            '" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary border-none h-7 text-xs rounded-md px-2">Uninstall</button>' +
+            '" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 bg-transparent text-muted-foreground hover:text-destructive hover:bg-secondary border-none h-8 text-xs rounded-md px-2">Uninstall</button>' +
             "</div></div></div>"
           );
         })
@@ -1327,11 +1931,62 @@
       return (
         '<section aria-label="Installed plugins" class="flex flex-col gap-3">' +
         '<div class="px-3 flex items-center justify-between">' +
-        '<h2 class="m-0 text-base font-medium text-foreground">Installed (' +
+        '<h2 class="m-0 text-lg font-medium text-foreground">Installed (' +
         rows.length +
         ")</h2></div>" +
-        '<div class="grid grid-cols-1 gap-3">' +
+        '<div class="grid grid-cols-1 gap-2">' +
         cardsHtml +
+        "</div></section>"
+      );
+    }
+
+    function renderUpdatesView() {
+      const updates = getUpdatesList();
+      if (!updates.length) {
+        return (
+          '<div class="px-3 py-12 flex flex-col items-start gap-2" data-testid="plugins-updates-empty">' +
+          '<p class="m-0 text-base font-medium text-foreground">All plugins are up to date</p>' +
+          '<p class="m-0 text-sm text-muted-foreground">Installed plugins are running the latest available versions.</p>' +
+          "</div>"
+        );
+      }
+      const rowsHtml = updates
+        .map(function (entry) {
+          const pid = String(entry.id);
+          const name = cleanDisplayText(entry.displayName || entry.name || pid);
+          const nextVer = entry.latestVersion || "latest";
+          return (
+            '<div class="agy-card csg-mkt-card rounded-xl p-3 flex flex-wrap items-center justify-between gap-3" data-testid="plugin-update-row" data-plugin-id="' +
+            esc(pid) +
+            '">' +
+            '<div class="min-w-0 flex-1 flex flex-col gap-0.5">' +
+            '<div class="font-medium text-foreground truncate">' +
+            esc(name) +
+            "</div>" +
+            '<div class="text-xs text-muted-foreground">v' +
+            esc(entry.version || "1.0.0") +
+            " -> v" +
+            esc(nextVer) +
+            "</div></div>" +
+            '<button type="button" data-mkt-action="plugin-update" data-plugin-id="' +
+            esc(pid) +
+            '" data-plugin-name="' +
+            esc(name) +
+            '" class="agy-button agy-button-sm h-8 px-3 rounded-lg bg-primary text-primary-foreground border-none cursor-pointer text-xs font-medium">Update</button></div>'
+          );
+        })
+        .join("");
+
+      return (
+        '<section aria-label="Plugin updates" class="flex flex-col gap-3">' +
+        '<div class="px-3 flex items-center justify-between">' +
+        '<h2 class="m-0 text-lg font-medium text-foreground">Updates (' +
+        updates.length +
+        ")</h2>" +
+        '<button type="button" data-mkt-action="update-all" class="agy-button agy-button-sm h-8 px-3 rounded-lg bg-secondary text-foreground border border-border cursor-pointer text-xs font-medium">Update all</button>' +
+        "</div>" +
+        '<div class="grid grid-cols-1 gap-2">' +
+        rowsHtml +
         "</div></section>"
       );
     }
@@ -1357,21 +2012,27 @@
 
       sections.forEach(function (sec) {
         const secId = normalizeSlug(sec.id || sec.title);
-        if (catFilter !== "all" && secId !== catFilter) return;
+        if (catFilter !== "all" && catFilter !== "custom" && secId !== catFilter) return;
         const cards = (sec.cards || []).filter(function (c) {
+          const slug = normalizeSlug(c.id || c.name);
+          const entry = state.installedMap.get(slug) || state.installedMap.get(c.id) || null;
+          if (catFilter === "custom") {
+            const src = (entry && entry.source) || c.source || "";
+            if (src !== "custom" && src !== "url" && src !== "vfs") return false;
+          }
           if (!q) return true;
-          const n = String(c.name || "").toLowerCase();
-          const d = String(c.description || c.desc || "").toLowerCase();
+          const n = cleanDisplayText(c.name || "").toLowerCase();
+          const d = cleanDisplayText(c.description || c.desc || "").toLowerCase();
           const cid = String(c.id || "").toLowerCase();
           return n.indexOf(q) !== -1 || d.indexOf(q) !== -1 || cid.indexOf(q) !== -1;
         });
         if (!cards.length) return;
         totalCards += cards.length;
-        const shelfDesc = sec.description || SHELF_DESCRIPTIONS[secId] || "";
+        const shelfDesc = cleanDisplayText(sec.description || SHELF_DESCRIPTIONS[secId] || "");
         const cardsHtml = cards
           .map(function (c) {
             const slug = normalizeSlug(c.id || c.name);
-            const entry = state.installedMap.get(c.id) || state.installedMap.get(slug) || null;
+            const entry = state.installedMap.get(slug) || state.installedMap.get(c.id) || null;
             const isInstalled = Boolean(entry && entry.installed !== false);
             let cardHtml = renderPluginCard({
               id: c.id || slug,
@@ -1379,17 +2040,18 @@
               description: c.description || c.desc,
               icon: c.icon,
               installed: isInstalled,
+              enabled: entry ? entry.enabled !== false : false,
+              builtin: Boolean((entry && entry.builtin) || c.builtin),
+              source: (entry && entry.source) || c.source || "catalog",
+              updateAvailable: Boolean((entry && entry.updateAvailable) || c.updateAvailable),
+              auth: (entry && entry.auth) || c.auth || null,
             });
             if (isInstalled && state.openCardMenuId === (c.id || slug)) {
               const menuHtml = renderCardActionMenu(c.id || slug, c.name || slug, entry);
               const marker = "</button></div></div></div>";
               const idx = cardHtml.lastIndexOf(marker);
               if (idx !== -1) {
-                cardHtml =
-                  cardHtml.slice(0, idx) +
-                  "</button>" +
-                  menuHtml +
-                  "</div></div></div>";
+                cardHtml = cardHtml.slice(0, idx) + "</button>" + menuHtml + "</div></div></div>";
               }
             }
             return cardHtml;
@@ -1400,15 +2062,13 @@
           '<section aria-label="' +
             esc(sec.title || secId) +
             '" class="flex flex-col gap-3">' +
-            '<div class="px-3 flex flex-col gap-0.5">' +
-            '<h2 class="m-0 text-base font-medium text-foreground">' +
+            '<div class="px-3 flex flex-col gap-1">' +
+            '<h2 class="m-0 text-lg font-medium text-foreground">' +
             esc(sec.title || secId) +
             "</h2>" +
-            (shelfDesc
-              ? '<p class="m-0 text-xs text-muted-foreground">' + esc(shelfDesc) + "</p>"
-              : "") +
+            (shelfDesc ? '<p class="m-0 text-sm text-muted-foreground">' + esc(shelfDesc) + "</p>" : "") +
             "</div>" +
-            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+            '<div class="grid gap-2 grid-cols-1 sm:grid-cols-2">' +
             cardsHtml +
             "</div></section>"
         );
@@ -1425,13 +2085,7 @@
       return parts.join("");
     }
 
-    function render(preserveSearchCaret) {
-      if (state.destroyed) return;
-      if (unbindEvents) {
-        unbindEvents();
-        unbindEvents = null;
-      }
-
+    function renderBodyContent() {
       const noticeHtml = state.notice
         ? '<div role="status" class="px-3 py-2 rounded-lg bg-secondary/70 border border-border text-xs text-foreground">' +
           esc(state.notice) +
@@ -1442,40 +2096,372 @@
         ? renderDetailView(state.selectedPluginId)
         : state.activeTab === "installed"
           ? renderInstalledView()
-          : renderBrowseView();
+          : state.activeTab === "updates"
+            ? renderUpdatesView()
+            : renderBrowseView();
 
-      container.innerHTML =
-        '<div class="flex-1 min-h-0 min-w-0 overflow-y-auto custom-scrollbar flex flex-col bg-background">' +
-        renderPluginsHeader({
-          activeTab: state.activeTab,
-          query: state.query,
-          filterOpen: state.filterOpen,
-          filterCategory: state.filterCategory,
-        }) +
-        '<div class="w-full max-w-4xl mx-auto px-4 sm:px-8 pb-20 flex flex-col gap-6">' +
-        noticeHtml +
-        bodyHtml +
-        "</div></div>";
+      return noticeHtml + bodyHtml;
+    }
 
-      if (typeof preserveSearchCaret === "number") {
-        const searchEl = container.querySelector('[data-testid="customizations-search"]');
-        if (searchEl && typeof searchEl.focus === "function") {
-          searchEl.focus();
-          if (typeof searchEl.setSelectionRange === "function") {
-            searchEl.setSelectionRange(preserveSearchCaret, preserveSearchCaret);
-          }
+    function destroyModals() {
+      if (confirmEl && confirmEl.parentNode) confirmEl.parentNode.removeChild(confirmEl);
+      confirmEl = null;
+      if (modalEl && modalEl.parentNode) modalEl.parentNode.removeChild(modalEl);
+      modalEl = null;
+    }
+
+    function renderUninstallDialog() {
+      if (confirmEl && confirmEl.parentNode) confirmEl.parentNode.removeChild(confirmEl);
+      confirmEl = null;
+      if (!state.uninstallTarget || state.destroyed) return;
+      const target = state.uninstallTarget;
+      const info = findPluginDetail(target.id) || { id: target.id, name: target.name, version: "1.0.0", skills: [], rules: [], slashCommands: [], mcpServers: [] };
+
+      const backdrop = createSafeEl("div", "csg-mkt-modal-backdrop csg-mkt-confirm-backdrop");
+      backdrop.setAttribute("data-testid", "plugin-uninstall-dialog");
+      backdrop.setAttribute("role", "alertdialog");
+      backdrop.setAttribute("aria-modal", "true");
+
+      const sheet = createSafeEl("div", "csg-mkt-modal-sheet p-5 flex flex-col gap-3");
+      sheet.style.maxWidth = "440px";
+      sheet.appendChild(createSafeEl("h3", "m-0 text-base font-medium text-foreground", "Uninstall " + info.name + "?"));
+      sheet.appendChild(
+        createSafeEl(
+          "p",
+          "m-0 text-sm text-muted-foreground",
+          "Removes " + info.id + " v" + (info.version || "1.0.0") + " and deactivates " +
+            (info.skills || []).length + " skills, " +
+            (info.rules || []).length + " rules, " +
+            (info.slashCommands || []).length + " commands, and " +
+            (info.mcpServers || []).length + " MCP servers immediately."
+        )
+      );
+
+      const bar = createSafeEl("div", "flex items-center justify-end gap-2 mt-2");
+      const cancelBtn = createSafeEl("button", "agy-button agy-button-sm h-9 px-3 rounded-lg bg-secondary text-foreground border border-border cursor-pointer text-sm", "Cancel");
+      cancelBtn.type = "button";
+      cancelBtn.setAttribute("data-testid", "plugin-uninstall-cancel");
+      cancelBtn.addEventListener("click", function () {
+        state.uninstallTarget = null;
+        renderUninstallDialog();
+      });
+
+      const okBtn = createSafeEl("button", "agy-button agy-button-sm h-9 px-3 rounded-lg bg-destructive text-white border-none cursor-pointer text-sm font-medium", "Uninstall");
+      okBtn.type = "button";
+      okBtn.setAttribute("data-testid", "plugin-uninstall-confirm");
+      okBtn.addEventListener("click", function () {
+        const pid = target.id;
+        state.uninstallTarget = null;
+        renderUninstallDialog();
+        uninstallPlugin(pid);
+      });
+
+      bar.appendChild(cancelBtn);
+      bar.appendChild(okBtn);
+      sheet.appendChild(bar);
+      backdrop.appendChild(sheet);
+      backdrop.addEventListener("click", function (ev) {
+        if (ev.target === backdrop) {
+          state.uninstallTarget = null;
+          renderUninstallDialog();
         }
+      });
+
+      document.body.appendChild(backdrop);
+      confirmEl = backdrop;
+      cancelBtn.focus();
+    }
+
+    function renderCustomModal() {
+      if (modalEl && modalEl.parentNode) modalEl.parentNode.removeChild(modalEl);
+      modalEl = null;
+      if (!state.customModal || state.destroyed) return;
+      const cm = state.customModal;
+
+      const backdrop = createSafeEl("div", "csg-mkt-modal-backdrop");
+      backdrop.setAttribute("role", "dialog");
+      backdrop.setAttribute("aria-modal", "true");
+      backdrop.setAttribute("data-testid", "custom-plugin-modal");
+
+      const sheet = createSafeEl("div", "csg-mkt-modal-sheet");
+
+      const head = createSafeEl("div", "flex items-center justify-between px-5 py-3 border-b border-border");
+      head.appendChild(createSafeEl("h3", "m-0 text-base font-medium text-foreground", "Install Custom Plugin"));
+      const closeBtn = createSafeEl("button", "agy-button agy-button-icon h-9 w-9 rounded-lg bg-transparent text-muted-foreground hover:text-foreground border-none cursor-pointer flex items-center justify-center");
+      closeBtn.type = "button";
+      closeBtn.setAttribute("aria-label", "Close");
+      closeBtn.innerHTML = CLOSE_SVG_18;
+      closeBtn.addEventListener("click", function () {
+        state.customModal = null;
+        renderCustomModal();
+      });
+      head.appendChild(closeBtn);
+      sheet.appendChild(head);
+
+      const body = createSafeEl("div", "p-5 flex flex-col gap-3 overflow-y-auto flex-1");
+
+      if (cm.step === "preview" && cm.preview) {
+        const p = cm.preview;
+        const pWrap = createSafeEl("div", "flex flex-col gap-3");
+        pWrap.setAttribute("data-testid", "custom-plugin-preview");
+
+        const top = createSafeEl("div", "flex items-center justify-between gap-2");
+        top.appendChild(createSafeEl("div", "text-base font-medium text-foreground", p.displayName || p.name || p.id));
+        top.appendChild(createSafeEl("span", "csg-mkt-badge csg-mkt-badge-muted", "v" + (p.version || "1.0.0")));
+        pWrap.appendChild(top);
+
+        pWrap.appendChild(createSafeEl("div", "text-xs text-muted-foreground", "ID: " + p.id + " | Source: " + cm.tab));
+        if (p.description) pWrap.appendChild(createSafeEl("p", "m-0 text-sm text-muted-foreground", p.description));
+
+        const summary = createSafeEl(
+          "div",
+          "rounded-lg border border-border p-3 text-xs text-foreground",
+          (p.skills || []).length + " skills, " +
+            (p.rules || []).length + " rules, " +
+            (p.slashCommands || []).length + " commands, " +
+            (p.mcpServers || []).length + " MCP servers, " +
+            Object.keys(p.permissions || {}).length + " permissions"
+        );
+        pWrap.appendChild(summary);
+
+        const trustRow = createSafeEl("label", "inline-flex items-center gap-2 text-xs text-foreground cursor-pointer");
+        const trustBox = document.createElement("input");
+        trustBox.type = "checkbox";
+        trustBox.checked = Boolean(cm.trusted);
+        trustBox.addEventListener("change", function () {
+          cm.trusted = trustBox.checked;
+          installBtn.disabled = !cm.trusted || cm.busy;
+        });
+        trustRow.appendChild(trustBox);
+        trustRow.appendChild(document.createTextNode("I trust this plugin source"));
+        pWrap.appendChild(trustRow);
+
+        if (cm.error) {
+          pWrap.appendChild(createSafeEl("div", "text-xs text-destructive", cm.error));
+        }
+        body.appendChild(pWrap);
+
+        const foot = createSafeEl("div", "flex items-center justify-end gap-2 px-5 py-3 border-t border-border");
+        const backBtn = createSafeEl("button", "agy-button agy-button-sm h-9 px-3 rounded-lg bg-secondary text-foreground border border-border cursor-pointer text-sm", "Back");
+        backBtn.type = "button";
+        backBtn.addEventListener("click", function () {
+          cm.step = "input";
+          cm.error = "";
+          renderCustomModal();
+        });
+        const installBtn = createSafeEl("button", "agy-button agy-button-sm h-9 px-3 rounded-lg bg-primary text-primary-foreground border-none cursor-pointer text-sm font-medium", cm.busy ? "Installing..." : "Install Plugin");
+        installBtn.type = "button";
+        installBtn.setAttribute("data-testid", "custom-plugin-install-confirm");
+        installBtn.disabled = !cm.trusted || cm.busy;
+        installBtn.addEventListener("click", function () {
+          if (!runtime || typeof runtime.installCustom !== "function") {
+            cm.error = "Plugin runtime is not available.";
+            renderCustomModal();
+            return;
+          }
+          cm.busy = true;
+          cm.error = "";
+          renderCustomModal();
+          const inputPayload =
+            cm.tab === "url"
+              ? { type: "url", url: cm.urlVal }
+              : cm.tab === "vfs"
+                ? { type: "vfs", path: cm.vfsVal }
+                : { type: "json", raw: cm.jsonVal };
+          Promise.resolve(runtime.installCustom(inputPayload))
+            .then(function (res) {
+              if (state.destroyed) return;
+              if (!res || !res.ok) {
+                cm.busy = false;
+                cm.error = "Install failed: " + (res && res.error ? res.error : "unknown_error");
+                renderCustomModal();
+                return;
+              }
+              syncInstalledFromRuntime();
+              state.catalog = mergeRuntimeCatalog(state.catalog, runtime, state.installedMap);
+              state.selectedPluginId = res.plugin ? normalizeSlug(res.plugin.id) : null;
+              state.activeDetailTab = "overview";
+              state.customModal = null;
+              renderCustomModal();
+              render();
+            })
+            .catch(function () {
+              cm.busy = false;
+              cm.error = "Install failed.";
+              renderCustomModal();
+            });
+        });
+        foot.appendChild(backBtn);
+        foot.appendChild(installBtn);
+        sheet.appendChild(body);
+        sheet.appendChild(foot);
+      } else {
+        const tabs = createSafeEl("div", "grid grid-cols-3 gap-1 p-1 rounded-lg border border-border bg-background");
+        [
+          { id: "json", label: "Paste JSON" },
+          { id: "url", label: "HTTPS URL" },
+          { id: "vfs", label: "VFS Path" },
+        ].forEach(function (t) {
+          const btn = createSafeEl(
+            "button",
+            "h-9 rounded-md border-none cursor-pointer text-xs font-medium " +
+              (cm.tab === t.id ? "bg-secondary text-foreground" : "bg-transparent text-muted-foreground hover:text-foreground"),
+            t.label
+          );
+          btn.type = "button";
+          btn.setAttribute("data-testid", "custom-plugin-tab-" + t.id);
+          btn.addEventListener("click", function () {
+            cm.tab = t.id;
+            cm.error = "";
+            renderCustomModal();
+          });
+          tabs.appendChild(btn);
+        });
+        body.appendChild(tabs);
+
+        if (cm.tab === "json") {
+          const ta = document.createElement("textarea");
+          ta.className = "w-full rounded-lg border border-border bg-background text-foreground p-3 font-mono text-sm";
+          ta.style.minHeight = "180px";
+          ta.placeholder = '{\n  "id": "my-plugin",\n  "name": "My Plugin",\n  "version": "1.0.0",\n  "description": "Custom Darkmatter plugin",\n  "slashCommands": [{ "command": "hello", "description": "Say hello" }]\n}';
+          ta.value = cm.jsonVal || "";
+          ta.addEventListener("input", function () {
+            cm.jsonVal = ta.value;
+          });
+          body.appendChild(ta);
+        } else if (cm.tab === "url") {
+          const inp = document.createElement("input");
+          inp.type = "url";
+          inp.className = "w-full h-10 rounded-lg border border-border bg-background text-foreground px-3 text-sm";
+          inp.placeholder = "https://example.com/plugin.json";
+          inp.value = cm.urlVal || "";
+          inp.addEventListener("input", function () {
+            cm.urlVal = inp.value;
+          });
+          body.appendChild(inp);
+          body.appendChild(createSafeEl("div", "text-xs text-muted-foreground", "HTTPS only (loopback HTTP permitted for local testing). Redirects and private IPs are blocked."));
+        } else {
+          const inp = document.createElement("input");
+          inp.type = "text";
+          inp.className = "w-full h-10 rounded-lg border border-border bg-background text-foreground px-3 text-sm";
+          inp.placeholder = PLUGINS_VFS_ROOT + "/my-plugin/manifest.json";
+          inp.value = cm.vfsVal || "";
+          inp.addEventListener("input", function () {
+            cm.vfsVal = inp.value;
+          });
+          body.appendChild(inp);
+          body.appendChild(createSafeEl("div", "text-xs text-muted-foreground", "Path must reside under " + PLUGINS_VFS_ROOT + "/."));
+        }
+
+        if (cm.error) {
+          body.appendChild(createSafeEl("div", "rounded-lg border border-destructive/50 px-3 py-2 text-xs text-destructive", cm.error));
+        }
+
+        const foot = createSafeEl("div", "flex items-center justify-end gap-2 px-5 py-3 border-t border-border");
+        const cancelBtn = createSafeEl("button", "agy-button agy-button-sm h-9 px-3 rounded-lg bg-secondary text-foreground border border-border cursor-pointer text-sm", "Cancel");
+        cancelBtn.type = "button";
+        cancelBtn.addEventListener("click", function () {
+          state.customModal = null;
+          renderCustomModal();
+        });
+        const nextBtn = createSafeEl("button", "agy-button agy-button-sm h-9 px-3 rounded-lg bg-primary text-primary-foreground border-none cursor-pointer text-sm font-medium", "Validate & Preview");
+        nextBtn.type = "button";
+        nextBtn.setAttribute("data-testid", "custom-plugin-validate-btn");
+        nextBtn.addEventListener("click", function () {
+          cm.error = "";
+          if (!runtime) {
+            cm.error = "Plugin runtime is not available.";
+            renderCustomModal();
+            return;
+          }
+          if (cm.tab === "json") {
+            const raw = String(cm.jsonVal || "").trim();
+            if (!raw || raw.length > MAX_CUSTOM_JSON_BYTES) {
+              cm.error = "Paste a valid JSON manifest (under 128 KiB).";
+              renderCustomModal();
+              return;
+            }
+            let parsed;
+            try {
+              parsed = JSON.parse(raw);
+            } catch (_) {
+              cm.error = "Invalid JSON syntax.";
+              renderCustomModal();
+              return;
+            }
+            const check = runtime.validateManifest(parsed, { strict: true, source: "custom" });
+            if (!check.ok) {
+              cm.error = "Validation error: " + (check.error || "invalid_manifest");
+              renderCustomModal();
+              return;
+            }
+            cm.preview = check.manifest;
+            cm.step = "preview";
+            cm.trusted = false;
+            renderCustomModal();
+            return;
+          }
+          if (cm.tab === "url") {
+            const check = runtime.validateRemoteUrl(String(cm.urlVal || "").trim(), { allowSameOriginPath: false });
+            if (!check.ok) {
+              cm.error = "Invalid URL: " + check.error;
+              renderCustomModal();
+              return;
+            }
+            cm.preview = { id: "remote-manifest", displayName: "Remote Manifest", version: "fetch", description: check.url, skills: [], rules: [], slashCommands: [], mcpServers: [], permissions: {} };
+            cm.step = "preview";
+            cm.trusted = false;
+            renderCustomModal();
+            return;
+          }
+          const vp = String(cm.vfsVal || "").trim();
+          if (!vp.startsWith(PLUGINS_VFS_ROOT + "/") || vp.includes("..")) {
+            cm.error = "VFS path must start with " + PLUGINS_VFS_ROOT + "/ without '..'.";
+            renderCustomModal();
+            return;
+          }
+          cm.preview = { id: "vfs-manifest", displayName: "Local VFS Manifest", version: "local", description: vp, skills: [], rules: [], slashCommands: [], mcpServers: [], permissions: {} };
+          cm.step = "preview";
+          cm.trusted = false;
+          renderCustomModal();
+        });
+        foot.appendChild(cancelBtn);
+        foot.appendChild(nextBtn);
+        sheet.appendChild(body);
+        sheet.appendChild(foot);
       }
 
-      unbindEvents = bindPluginsMarketplaceEvents(container, {
+      backdrop.appendChild(sheet);
+      backdrop.addEventListener("click", function (ev) {
+        if (ev.target === backdrop) {
+          state.customModal = null;
+          renderCustomModal();
+        }
+      });
+      document.body.appendChild(backdrop);
+      modalEl = backdrop;
+    }
+
+    function updateResultsOnly() {
+      const resultsEl = container.querySelector('[data-testid="customizations-results"]');
+      if (!resultsEl) {
+        render();
+        return;
+      }
+      resultsEl.innerHTML = renderBodyContent();
+    }
+
+    function buildEventCallbacks() {
+      return {
         onFeaturedSelect: function (idx) {
           state.activeFeaturedIdx = idx;
         },
         onTabChange: function (tab) {
-          state.activeTab = tab === "installed" ? "installed" : "browse";
+          state.activeTab = tab === "installed" || tab === "updates" ? tab : "browse";
           state.selectedPluginId = null;
           state.openCardMenuId = null;
           state.notice = "";
+          dispatchRouteEvent({ view: state.activeTab, pluginId: null, detailTab: null, source: "ui" });
           render();
         },
         onFilterToggle: function (isOpen) {
@@ -1487,10 +2473,10 @@
           state.openCardMenuId = null;
           render();
         },
-        onSearchInput: function (val, caret) {
+        onSearchInput: function (val) {
           state.query = val;
           state.openCardMenuId = null;
-          render(caret);
+          updateResultsOnly();
         },
         onInstall: function (pluginId, pluginName) {
           installPlugin(pluginId, pluginName);
@@ -1498,17 +2484,70 @@
         onToggle: function (pluginId) {
           togglePlugin(pluginId);
         },
+        onUpdate: function (pluginId) {
+          updatePlugin(pluginId);
+        },
+        onUpdateAll: function () {
+          const ups = getUpdatesList();
+          ups.reduce(function (p, entry) {
+            return p.then(function () {
+              return updatePlugin(entry.id);
+            });
+          }, Promise.resolve());
+        },
+        onUninstallRequest: function (pluginId, pluginName) {
+          state.openCardMenuId = null;
+          state.uninstallTarget = { id: pluginId, name: pluginName || pluginId };
+          renderUninstallDialog();
+        },
         onUninstall: function (pluginId) {
           uninstallPlugin(pluginId);
         },
         onOpenDetail: function (pluginId) {
-          state.selectedPluginId = pluginId;
+          state.selectedPluginId = normalizeSlug(pluginId);
+          state.activeDetailTab = "overview";
           state.openCardMenuId = null;
+          dispatchRouteEvent({ view: "detail", pluginId: state.selectedPluginId, detailTab: "overview", source: "ui" });
+          render();
+        },
+        onDetailTab: function (tabId) {
+          state.activeDetailTab = tabId || "overview";
+          dispatchRouteEvent({ view: "detail", pluginId: state.selectedPluginId, detailTab: state.activeDetailTab, source: "ui" });
           render();
         },
         onDetailBack: function () {
           state.selectedPluginId = null;
+          dispatchRouteEvent({ view: state.activeTab, pluginId: null, detailTab: null, source: "ui" });
           render();
+        },
+        onOpenCustomModal: function () {
+          state.customModal = { tab: "json", step: "input", jsonVal: "", urlVal: "", vfsVal: "", error: "", preview: null, trusted: false, busy: false };
+          dispatchRouteEvent({ view: "custom-install", pluginId: null, detailTab: null, source: "ui" });
+          renderCustomModal();
+        },
+        onSetPermission: function (pluginId, permKey, permVal) {
+          if (runtime && typeof runtime.setPermission === "function") {
+            Promise.resolve(runtime.setPermission(pluginId, permKey, permVal)).then(function () {
+              if (!state.destroyed) {
+                syncInstalledFromRuntime();
+                render();
+              }
+            });
+          }
+        },
+        onCopySlash: function (cmd, btnEl) {
+          try {
+            if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+              navigator.clipboard.writeText(cmd).catch(function () {});
+            }
+          } catch (_) {}
+          if (btnEl) {
+            const orig = btnEl.textContent;
+            btnEl.textContent = "Copied";
+            setTimeout(function () {
+              if (btnEl.isConnected) btnEl.textContent = orig;
+            }, 1400);
+          }
         },
         onCardMore: function (pluginId) {
           state.openCardMenuId = state.openCardMenuId === pluginId ? null : pluginId;
@@ -1524,29 +2563,74 @@
           }
         },
         onEscape: function () {
+          if (state.uninstallTarget) {
+            state.uninstallTarget = null;
+            renderUninstallDialog();
+            return;
+          }
+          if (state.customModal) {
+            state.customModal = null;
+            renderCustomModal();
+            return;
+          }
           if (state.openCardMenuId) {
             state.openCardMenuId = null;
             render();
           }
         },
-      });
+      };
+    }
+
+    function render() {
+      if (state.destroyed) return;
+      customActive = false;
+      if (unbindEvents) {
+        unbindEvents();
+        unbindEvents = null;
+      }
+
+      container.innerHTML =
+        '<div class="flex-1 min-h-0 min-w-0 overflow-y-auto [scrollbar-gutter:stable] custom-scrollbar flex flex-col bg-background">' +
+        renderPluginsHeader({
+          activeTab: state.activeTab,
+          query: state.query,
+          filterOpen: state.filterOpen,
+          filterCategory: state.filterCategory,
+          updatesCount: getUpdatesList().length,
+        }) +
+        '<div class="w-full max-w-4xl mx-auto px-4 sm:px-8 pt-2 pb-20 flex flex-col gap-4" data-testid="customizations-marketplace">' +
+        '<div class="flex flex-col gap-10" data-testid="customizations-results">' +
+        renderBodyContent() +
+        "</div></div></div>";
+
+      unbindEvents = bindPluginsMarketplaceEvents(container, buildEventCallbacks());
     }
 
     function applyInstalledList(list) {
       const next = new Map();
       (Array.isArray(list) ? list : []).forEach(function (item) {
         if (!item || !item.id) return;
-        const pid = String(item.id);
+        const pid = normalizeSlug(item.id);
         next.set(pid, {
-          id: pid,
-          name: item.name || pid,
-          displayName: item.displayName || item.name || pid,
-          version: item.version || "",
-          description: item.description || "",
+          id: item.id,
+          name: cleanDisplayText(item.name || pid),
+          displayName: cleanDisplayText(item.displayName || item.name || pid),
+          version: item.version || "1.0.0",
+          latestVersion: item.latestVersion || "",
+          updateAvailable: Boolean(item.updateAvailable),
+          description: cleanDisplayText(item.description || ""),
+          icon: safeIconPath(item.icon || item.logo),
           logo: item.logo || "",
+          source: item.source || "backend",
           builtin: Boolean(item.builtin),
           installed: item.installed !== false,
           enabled: item.enabled !== false,
+          skills: item.skills || [],
+          rules: item.rules || [],
+          slashCommands: item.slashCommands || [],
+          mcpServers: item.mcpServers || [],
+          permissions: item.permissions || {},
+          auth: item.auth || null,
         });
       });
       state.installedMap = next;
@@ -1554,6 +2638,19 @@
     }
 
     function fetchInstalled(skipRender) {
+      if (runtime && typeof runtime.syncFromBackend === "function") {
+        syncInstalledFromRuntime();
+        return Promise.resolve(runtime.syncFromBackend())
+          .then(function () {
+            if (state.destroyed) return [];
+            syncInstalledFromRuntime();
+            if (!skipRender && !customActive) render();
+            return runtime.listInstalled();
+          })
+          .catch(function () {
+            return runtime.listInstalled();
+          });
+      }
       if (typeof fetch !== "function") return Promise.resolve([]);
       return fetch(apiUrl("/api/plugins"), { credentials: "include" })
         .then(function (r) {
@@ -1563,7 +2660,7 @@
           if (state.destroyed) return [];
           if (data && Array.isArray(data.plugins)) {
             applyInstalledList(data.plugins);
-            if (!skipRender) render();
+            if (!skipRender && !customActive) render();
             return data.plugins;
           }
           return [];
@@ -1575,7 +2672,20 @@
 
     function fetchCatalog(skipRender) {
       if (o.catalog && Array.isArray(o.catalog.sections)) {
-        return Promise.resolve(o.catalog);
+        state.catalog = mergeRuntimeCatalog(o.catalog, runtime, state.installedMap);
+        return Promise.resolve(state.catalog);
+      }
+      if (runtime && typeof runtime.loadCatalog === "function") {
+        return Promise.resolve(runtime.loadCatalog())
+          .then(function () {
+            if (state.destroyed) return state.catalog;
+            state.catalog = mergeRuntimeCatalog(cachedCatalog || buildFallbackCatalog(), runtime, state.installedMap);
+            if (!skipRender && !customActive) render();
+            return state.catalog;
+          })
+          .catch(function () {
+            return state.catalog;
+          });
       }
       if (cachedCatalog && Array.isArray(cachedCatalog.sections)) {
         state.catalog = cachedCatalog;
@@ -1591,7 +2701,7 @@
           if (cat && Array.isArray(cat.sections)) {
             cachedCatalog = cat;
             state.catalog = cat;
-            if (!skipRender) render();
+            if (!skipRender && !customActive) render();
           }
           return state.catalog;
         })
@@ -1603,11 +2713,34 @@
     function installPlugin(pluginId, pluginName) {
       const pid = normalizeSlug(pluginId || pluginName);
       if (!pid) return Promise.resolve(null);
-      const info = findCatalogItem(pid) || {};
-      const disp = pluginName || info.name || pid;
-      const desc = info.description || "";
-      const prev = state.installedMap.get(pid);
+      const info = findPluginDetail(pid) || {};
+      const disp = cleanDisplayText(pluginName || info.name || pid);
+      const desc = cleanDisplayText(info.description || "");
 
+      if (runtime && typeof runtime.install === "function") {
+        state.busyIds.add(pid);
+        state.notice = "";
+        return Promise.resolve(runtime.install(pid))
+          .then(function (res) {
+            state.busyIds.delete(pid);
+            if (!res || !res.ok) {
+              state.notice = "Could not install " + disp + ".";
+            } else {
+              syncInstalledFromRuntime();
+              state.catalog = mergeRuntimeCatalog(state.catalog, runtime, state.installedMap);
+            }
+            if (!state.destroyed) render();
+            return res;
+          })
+          .catch(function () {
+            state.busyIds.delete(pid);
+            state.notice = "Could not install " + disp + ".";
+            if (!state.destroyed) render();
+            return null;
+          });
+      }
+
+      const prev = state.installedMap.get(pid);
       state.busyIds.add(pid);
       state.notice = "";
       state.installedMap.set(pid, {
@@ -1616,18 +2749,16 @@
         displayName: disp,
         version: (prev && prev.version) || "1.0.0",
         description: desc,
-        logo: info.icon || "",
+        icon: info.icon || "",
         builtin: false,
         installed: true,
         enabled: true,
       });
       render();
-
       if (typeof fetch !== "function") {
         state.busyIds.delete(pid);
         return Promise.resolve({ ok: true, id: pid, installed: true, enabled: true });
       }
-
       return fetch(apiUrl("/api/plugins/install"), {
         method: "POST",
         credentials: "include",
@@ -1643,12 +2774,6 @@
             if (prev) state.installedMap.set(pid, prev);
             else state.installedMap.delete(pid);
             state.notice = "Could not install " + disp + ".";
-          } else {
-            const cur = state.installedMap.get(pid);
-            if (cur) {
-              cur.installed = data.installed !== false;
-              cur.enabled = data.enabled !== false;
-            }
           }
           if (!state.destroyed) render();
           return data;
@@ -1664,46 +2789,60 @@
     }
 
     function togglePlugin(pluginId) {
-      const pid = String(pluginId || "").trim();
+      const pid = normalizeSlug(pluginId);
       if (!pid) return Promise.resolve(null);
-      const cur = state.installedMap.get(pid) || state.installedMap.get(normalizeSlug(pid));
-      const key = cur ? cur.id : normalizeSlug(pid);
+      if (runtime && typeof runtime.toggle === "function") {
+        state.busyIds.add(pid);
+        state.openCardMenuId = null;
+        state.notice = "";
+        return Promise.resolve(runtime.toggle(pid))
+          .then(function (res) {
+            state.busyIds.delete(pid);
+            if (!res || !res.ok) state.notice = "Could not update plugin state.";
+            else syncInstalledFromRuntime();
+            if (!state.destroyed) render();
+            return res;
+          })
+          .catch(function () {
+            state.busyIds.delete(pid);
+            state.notice = "Could not update plugin state.";
+            if (!state.destroyed) render();
+            return null;
+          });
+      }
+
+      const cur = state.installedMap.get(pid);
       const prevEnabled = cur ? cur.enabled !== false : true;
       const nextEnabled = !prevEnabled;
-
-      state.busyIds.add(key);
+      state.busyIds.add(pid);
       state.openCardMenuId = null;
       state.notice = "";
       if (cur) cur.enabled = nextEnabled;
       render();
-
       if (typeof fetch !== "function") {
-        state.busyIds.delete(key);
-        return Promise.resolve({ ok: true, id: key, enabled: nextEnabled });
+        state.busyIds.delete(pid);
+        return Promise.resolve({ ok: true, id: pid, enabled: nextEnabled });
       }
-
       return fetch(apiUrl("/api/plugins/toggle"), {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: key, enabled: nextEnabled }),
+        body: JSON.stringify({ id: pid, enabled: nextEnabled }),
       })
         .then(function (r) {
           return r && r.ok ? r.json() : Promise.reject(new Error("toggle_failed"));
         })
         .then(function (data) {
-          state.busyIds.delete(key);
+          state.busyIds.delete(pid);
           if (!data || data.ok === false) {
             if (cur) cur.enabled = prevEnabled;
             state.notice = "Could not update plugin state.";
-          } else if (cur && typeof data.enabled === "boolean") {
-            cur.enabled = data.enabled;
           }
           if (!state.destroyed) render();
           return data;
         })
         .catch(function () {
-          state.busyIds.delete(key);
+          state.busyIds.delete(pid);
           if (cur) cur.enabled = prevEnabled;
           state.notice = "Could not update plugin state.";
           if (!state.destroyed) render();
@@ -1711,56 +2850,108 @@
         });
     }
 
-    function uninstallPlugin(pluginId) {
-      const pid = String(pluginId || "").trim();
-      if (!pid) return Promise.resolve(null);
-      const cur = state.installedMap.get(pid) || state.installedMap.get(normalizeSlug(pid));
-      const key = cur ? cur.id : normalizeSlug(pid);
-      const prev = cur ? Object.assign({}, cur) : null;
-
-      state.busyIds.add(key);
+    function updatePlugin(pluginId) {
+      const pid = normalizeSlug(pluginId);
+      if (!pid || !runtime || typeof runtime.update !== "function") return Promise.resolve(null);
+      state.busyIds.add(pid);
       state.openCardMenuId = null;
       state.notice = "";
-      state.installedMap.delete(key);
-      render();
+      return Promise.resolve(runtime.update(pid))
+        .then(function (res) {
+          state.busyIds.delete(pid);
+          if (!res || !res.ok) state.notice = "Could not update plugin.";
+          else syncInstalledFromRuntime();
+          if (!state.destroyed) render();
+          return res;
+        })
+        .catch(function () {
+          state.busyIds.delete(pid);
+          state.notice = "Could not update plugin.";
+          if (!state.destroyed) render();
+          return null;
+        });
+    }
 
-      if (typeof fetch !== "function") {
-        state.busyIds.delete(key);
-        return Promise.resolve({ ok: true, id: key, installed: false, enabled: false });
+    function uninstallPlugin(pluginId) {
+      const pid = normalizeSlug(pluginId);
+      if (!pid) return Promise.resolve(null);
+      if (runtime && typeof runtime.uninstall === "function") {
+        state.busyIds.add(pid);
+        state.openCardMenuId = null;
+        state.notice = "";
+        return Promise.resolve(runtime.uninstall(pid))
+          .then(function (res) {
+            state.busyIds.delete(pid);
+            if (!res || !res.ok) state.notice = "Could not uninstall plugin.";
+            else syncInstalledFromRuntime();
+            if (!state.destroyed) render();
+            return res;
+          })
+          .catch(function () {
+            state.busyIds.delete(pid);
+            state.notice = "Could not uninstall plugin.";
+            if (!state.destroyed) render();
+            return null;
+          });
       }
 
+      const cur = state.installedMap.get(pid);
+      const prev = cur ? Object.assign({}, cur) : null;
+      state.busyIds.add(pid);
+      state.openCardMenuId = null;
+      state.notice = "";
+      state.installedMap.delete(pid);
+      render();
+      if (typeof fetch !== "function") {
+        state.busyIds.delete(pid);
+        return Promise.resolve({ ok: true, id: pid, installed: false, enabled: false });
+      }
       return fetch(apiUrl("/api/plugins/uninstall"), {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: key }),
+        body: JSON.stringify({ id: pid }),
       })
         .then(function (r) {
           return r && r.ok ? r.json() : Promise.reject(new Error("uninstall_failed"));
         })
         .then(function (data) {
-          state.busyIds.delete(key);
+          state.busyIds.delete(pid);
           if (!data || data.ok === false) {
-            if (prev) state.installedMap.set(key, prev);
+            if (prev) state.installedMap.set(pid, prev);
             state.notice = "Could not uninstall plugin.";
           }
           if (!state.destroyed) render();
           return data;
         })
         .catch(function () {
-          state.busyIds.delete(key);
-          if (prev) state.installedMap.set(key, prev);
+          state.busyIds.delete(pid);
+          if (prev) state.installedMap.set(pid, prev);
           state.notice = "Could not uninstall plugin.";
           if (!state.destroyed) render();
           return null;
         });
     }
 
+    if (runtime && typeof runtime.subscribe === "function") {
+      unsubscribeRuntime = runtime.subscribe(function () {
+        if (state.destroyed || customActive) return;
+        syncInstalledFromRuntime();
+        state.catalog = mergeRuntimeCatalog(state.catalog, runtime, state.installedMap);
+        render();
+      });
+    }
+
+    if (runtime && typeof runtime.listInstalled === "function") {
+      syncInstalledFromRuntime();
+      state.catalog = mergeRuntimeCatalog(state.catalog, runtime, state.installedMap);
+    }
+
     const controller = {
       render: render,
       refresh: function () {
         return Promise.all([fetchCatalog(true), fetchInstalled(true)]).then(function (res) {
-          if (!state.destroyed) render();
+          if (!state.destroyed && !customActive) render();
           return res;
         });
       },
@@ -1769,6 +2960,7 @@
       },
       install: installPlugin,
       toggle: togglePlugin,
+      update: updatePlugin,
       uninstall: uninstallPlugin,
       getState: function () {
         return {
@@ -1777,11 +2969,18 @@
           query: state.query,
           filterCategory: state.filterCategory,
           selectedPluginId: state.selectedPluginId,
+          activeDetailTab: state.activeDetailTab,
           installedCount: getInstalledSet().size,
+          updatesCount: getUpdatesList().length,
         };
       },
       destroy: function () {
         state.destroyed = true;
+        destroyModals();
+        if (unsubscribeRuntime) {
+          unsubscribeRuntime();
+          unsubscribeRuntime = null;
+        }
         if (unbindEvents) {
           unbindEvents();
           unbindEvents = null;
@@ -1793,14 +2992,64 @@
     };
 
     container._csgMktController = controller;
+    if (shouldUseCustom()) {
+      let fallbackTriggered = false;
+      customActive = true;
+      const abRes = mountSurfaceAB(container, {
+        surfaceId: o.surfaceId,
+        wasmUrl: o.wasmUrl,
+        instance: o.instance,
+        bindEvents: false,
+        onMounted: function (res) {
+          if (state.destroyed) return;
+          if (!res || !res.patchLen) {
+            customActive = false;
+            if (!fallbackTriggered) {
+              fallbackTriggered = true;
+              container.setAttribute("data-csg-render-mode", "js-fallback");
+              render();
+            }
+            return;
+          }
+          if (unbindEvents) {
+            unbindEvents();
+            unbindEvents = null;
+          }
+          container.setAttribute("data-csg-render-mode", "custom");
+          unbindEvents = bindPluginsMarketplaceEvents(container, buildEventCallbacks());
+        },
+        onFallback: function () {
+          customActive = false;
+          if (state.destroyed || fallbackTriggered) return;
+          fallbackTriggered = true;
+          container.setAttribute("data-csg-render-mode", "js-fallback");
+          render();
+        },
+      });
+      if (!abRes.mounted) {
+        customActive = false;
+        container.setAttribute("data-csg-render-mode", "js");
+        render();
+        controller.refresh();
+        return controller;
+      }
+      Promise.all([fetchCatalog(true), fetchInstalled(true)]).catch(function () {});
+      return controller;
+    }
+    container.setAttribute("data-csg-render-mode", "js");
     render();
     controller.refresh();
     return controller;
   }
 
   const api = Object.freeze({
+    MARKETPLACE_SURFACE_ID: MARKETPLACE_SURFACE_ID,
     SHELF_DESCRIPTIONS: SHELF_DESCRIPTIONS,
     FEATURED_MEMBERS: FEATURED_MEMBERS,
+    FILTER_CATEGORIES: FILTER_CATEGORIES,
+    DETAIL_TABS: DETAIL_TABS,
+    shouldUseCustom: shouldUseCustom,
+    mountSurfaceAB: mountSurfaceAB,
     renderPluginsFeaturedCarousel: renderPluginsFeaturedCarousel,
     renderPluginsHeader: renderPluginsHeader,
     renderPluginCard: renderPluginCard,

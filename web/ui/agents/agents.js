@@ -1,18 +1,81 @@
 /*
- * Data-driven Antigravity Agent Surfaces Controller
+ * Data-driven Darkmatter Agent Surfaces Controller
  *
  * Aligns 1:1 with:
  *   - @infra (src/accounts/csg_accounts.h/.c): primary vs rotation account model,
  *     quota_floor_pct = 5.0, default 5 models from csg_account_seed_default_models.
  *   - @oauth (src/providers/csg_provider_table.c, src/adapter/csg_tool_adapter.c):
  *     exact provider slugs and 1:1 native tool names.
- *   - Captured Antigravity DOM/state machine (parity/reverse/bundles/main.js):
+ *   - Captured DOM/state machine (parity/reverse/bundles/main.js):
  *     SubagentNode, kCa sort order, CortexStepStatus, CascadeRunStatus,
  *     status-loading-spinner, status-unread-dot (Vld tone map), Local Permissions.
+ *   - Thin A/B toggle (?ab=agents&mode=js|custom) via window.CSGVdomApplier
+ *     backed by pure-C11 zero-malloc emitter src/uikit/agents/csg_uikit_agents.c.
  */
 
 (function () {
   "use strict";
+
+  const AGENTS_SURFACE_ID = 8; /* CSG_SURF_ID_AGENTS in src/web/csg_uikit.h */
+
+  function getAgentsRenderMode() {
+    try {
+      const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+      if (applier && typeof applier.getMode === "function") {
+        return applier.getMode("agents");
+      }
+      if (applier && typeof applier.shouldUseCustom === "function") {
+        return applier.shouldUseCustom("agents") ? "custom" : "js";
+      }
+    } catch {}
+    return "js";
+  }
+
+  function shouldUseCustomAgents() {
+    try {
+      const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+      return Boolean(
+        applier &&
+          typeof applier.shouldUseCustom === "function" &&
+          applier.shouldUseCustom("agents")
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  let customMountPromise = null;
+  function mountCustomAgentsSurface(containerEl, options) {
+    const root = containerEl || (typeof document !== "undefined" ? document.getElementById("agy-agents-root") : null);
+    if (!shouldUseCustomAgents()) {
+      if (root && root.dataset) delete root.dataset.abMode;
+      return Promise.resolve({ mode: "js", mounted: false });
+    }
+    if (root && root.dataset) {
+      root.dataset.abMode = "custom";
+    }
+    const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+    if (!applier || typeof applier.mountSurface !== "function" || typeof document === "undefined") {
+      return Promise.resolve({ mode: "custom", mounted: false, reason: "applier-unavailable" });
+    }
+    if (customMountPromise && !(options && options.force)) {
+      return customMountPromise;
+    }
+    let slot = (options && options.slot) || document.getElementById("csg-slot-agents-vdom");
+    if (!slot) {
+      slot = document.createElement("div");
+      slot.id = "csg-slot-agents-vdom";
+      slot.dataset.owner = "ui-agents-vdom";
+      slot.dataset.abMode = "custom";
+      slot.hidden = true;
+      (document.body || root).appendChild(slot);
+    }
+    customMountPromise = Promise.resolve()
+      .then(() => applier.mountSurface(AGENTS_SURFACE_ID, slot, options || {}))
+      .then((res) => ({ mode: "custom", mounted: Boolean(res && res.patchLen > 0), surfaceId: AGENTS_SURFACE_ID, result: res }))
+      .catch(() => ({ mode: "custom", mounted: false, surfaceId: AGENTS_SURFACE_ID, reason: "wasm-fallback" }));
+    return customMountPromise;
+  }
 
   const J2W_AGENTS_NODE = Object.freeze({
     select: 811,
@@ -66,7 +129,7 @@
   /* Exact provider native tool tables from src/adapter/csg_tool_adapter.c */
   const PROVIDER_TOOLS = {
     antigravity: {
-      label: "Google Antigravity",
+      label: "Darkmatter",
       read_file: "read_file",
       write_file: "write_file",
       edit_file: "edit_file",
@@ -181,8 +244,8 @@
 
   /* Verbatim 16x16 family SVGs matching live.css .agy-model-logo */
   const FAMILY_SVGS = Object.freeze({
-    orchestrator: "<svg xmlns=\"http://www.w3.org/2000/svg\" data-icon=\"\" data-agy-model-logo=\"orchestrator\" data-agy-orch-family-icon=\"1\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" class=\"agy-model-logo shrink-0 select-none agy-gemini-logo\" style=\"display:block;width:16px;height:16px;\"><defs><linearGradient id=\"agy-gem-base\" x1=\"0%\" y1=\"0%\" x2=\"100%\" y2=\"100%\"><stop offset=\"0%\" stop-color=\"#EA4335\"/><stop offset=\"35%\" stop-color=\"#FBBC04\"/><stop offset=\"68%\" stop-color=\"#34A853\"/><stop offset=\"100%\" stop-color=\"#4285F4\"/></linearGradient><radialGradient id=\"agy-gem-r\" cx=\"50%\" cy=\"6%\" r=\"46%\"><stop offset=\"0%\" stop-color=\"#EA4335\"/><stop offset=\"45%\" stop-color=\"#EA4335\" stop-opacity=\"0.85\"/><stop offset=\"100%\" stop-color=\"#EA4335\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"agy-gem-y\" cx=\"6%\" cy=\"50%\" r=\"46%\"><stop offset=\"0%\" stop-color=\"#FBBC04\"/><stop offset=\"45%\" stop-color=\"#FBBC04\" stop-opacity=\"0.85\"/><stop offset=\"100%\" stop-color=\"#FBBC04\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"agy-gem-g\" cx=\"50%\" cy=\"94%\" r=\"46%\"><stop offset=\"0%\" stop-color=\"#34A853\"/><stop offset=\"45%\" stop-color=\"#34A853\" stop-opacity=\"0.85\"/><stop offset=\"100%\" stop-color=\"#34A853\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"agy-gem-b\" cx=\"94%\" cy=\"50%\" r=\"46%\"><stop offset=\"0%\" stop-color=\"#4285F4\"/><stop offset=\"45%\" stop-color=\"#4285F4\" stop-opacity=\"0.85\"/><stop offset=\"100%\" stop-color=\"#4285F4\" stop-opacity=\"0\"/></radialGradient></defs><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-gem-base)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-gem-r)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-gem-y)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-gem-g)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-gem-b)\"/></svg>",
-    gemini: "<svg xmlns=\"http://www.w3.org/2000/svg\" data-icon=\"\" data-agy-model-logo=\"gemini\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" class=\"agy-model-logo shrink-0 select-none agy-gemini-logo\" style=\"display:block;width:16px;height:16px;\"><defs><linearGradient id=\"agy-gem-base\" x1=\"0%\" y1=\"0%\" x2=\"100%\" y2=\"100%\"><stop offset=\"0%\" stop-color=\"#EA4335\"/><stop offset=\"35%\" stop-color=\"#FBBC04\"/><stop offset=\"68%\" stop-color=\"#34A853\"/><stop offset=\"100%\" stop-color=\"#4285F4\"/></linearGradient><radialGradient id=\"agy-gem-r\" cx=\"50%\" cy=\"6%\" r=\"46%\"><stop offset=\"0%\" stop-color=\"#EA4335\"/><stop offset=\"45%\" stop-color=\"#EA4335\" stop-opacity=\"0.85\"/><stop offset=\"100%\" stop-color=\"#EA4335\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"agy-gem-y\" cx=\"6%\" cy=\"50%\" r=\"46%\"><stop offset=\"0%\" stop-color=\"#FBBC04\"/><stop offset=\"45%\" stop-color=\"#FBBC04\" stop-opacity=\"0.85\"/><stop offset=\"100%\" stop-color=\"#FBBC04\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"agy-gem-g\" cx=\"50%\" cy=\"94%\" r=\"46%\"><stop offset=\"0%\" stop-color=\"#34A853\"/><stop offset=\"45%\" stop-color=\"#34A853\" stop-opacity=\"0.85\"/><stop offset=\"100%\" stop-color=\"#34A853\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"agy-gem-b\" cx=\"94%\" cy=\"50%\" r=\"46%\"><stop offset=\"0%\" stop-color=\"#4285F4\"/><stop offset=\"45%\" stop-color=\"#4285F4\" stop-opacity=\"0.85\"/><stop offset=\"100%\" stop-color=\"#4285F4\" stop-opacity=\"0\"/></radialGradient></defs><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-gem-base)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-gem-r)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-gem-y)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-gem-g)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-gem-b)\"/></svg>",
+    orchestrator: "<svg xmlns=\"http://www.w3.org/2000/svg\" data-icon=\"\" data-agy-model-logo=\"orchestrator\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" class=\"shrink-0 select-none agy-gemini-logo agy-model-logo csg-family-icon\" style=\"display:block;width:16px;height:16px;\"><defs><linearGradient id=\"agy-ag-orch-base\" x1=\"15%\" y1=\"15%\" x2=\"85%\" y2=\"85%\"><stop offset=\"0%\" stop-color=\"#b668a4\"/><stop offset=\"48%\" stop-color=\"#3884f4\"/><stop offset=\"100%\" stop-color=\"#4cbd9f\"/></linearGradient><radialGradient id=\"agy-ag-orch-top\" cx=\"50%\" cy=\"6%\" r=\"52%\"><stop offset=\"0%\" stop-color=\"#b668a4\"/><stop offset=\"45%\" stop-color=\"#994b75\" stop-opacity=\"0.72\"/><stop offset=\"100%\" stop-color=\"#994b75\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"agy-ag-orch-left\" cx=\"6%\" cy=\"50%\" r=\"50%\"><stop offset=\"0%\" stop-color=\"#caaa6f\"/><stop offset=\"48%\" stop-color=\"#c8af6c\" stop-opacity=\"0.78\"/><stop offset=\"100%\" stop-color=\"#c8af6c\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"agy-ag-orch-bot\" cx=\"50%\" cy=\"94%\" r=\"52%\"><stop offset=\"0%\" stop-color=\"#4cbd9f\"/><stop offset=\"48%\" stop-color=\"#3eaf91\" stop-opacity=\"0.78\"/><stop offset=\"100%\" stop-color=\"#3eaf91\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"agy-ag-orch-right\" cx=\"94%\" cy=\"50%\" r=\"54%\"><stop offset=\"0%\" stop-color=\"#3990f9\"/><stop offset=\"52%\" stop-color=\"#3884f4\" stop-opacity=\"0.82\"/><stop offset=\"100%\" stop-color=\"#3884f4\" stop-opacity=\"0\"/></radialGradient></defs><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-ag-orch-base)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-ag-orch-top)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-ag-orch-left)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-ag-orch-bot)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-ag-orch-right)\"/></svg>",
+    gemini: "<svg xmlns=\"http://www.w3.org/2000/svg\" data-icon=\"\" data-agy-model-logo=\"gemini\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" class=\"shrink-0 select-none agy-gemini-logo agy-model-logo csg-family-icon\" style=\"display:block;width:16px;height:16px;\"><defs><linearGradient id=\"agy-ag-gem-base\" x1=\"15%\" y1=\"15%\" x2=\"85%\" y2=\"85%\"><stop offset=\"0%\" stop-color=\"#b668a4\"/><stop offset=\"48%\" stop-color=\"#3884f4\"/><stop offset=\"100%\" stop-color=\"#4cbd9f\"/></linearGradient><radialGradient id=\"agy-ag-gem-top\" cx=\"50%\" cy=\"6%\" r=\"52%\"><stop offset=\"0%\" stop-color=\"#b668a4\"/><stop offset=\"45%\" stop-color=\"#994b75\" stop-opacity=\"0.72\"/><stop offset=\"100%\" stop-color=\"#994b75\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"agy-ag-gem-left\" cx=\"6%\" cy=\"50%\" r=\"50%\"><stop offset=\"0%\" stop-color=\"#caaa6f\"/><stop offset=\"48%\" stop-color=\"#c8af6c\" stop-opacity=\"0.78\"/><stop offset=\"100%\" stop-color=\"#c8af6c\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"agy-ag-gem-bot\" cx=\"50%\" cy=\"94%\" r=\"52%\"><stop offset=\"0%\" stop-color=\"#4cbd9f\"/><stop offset=\"48%\" stop-color=\"#3eaf91\" stop-opacity=\"0.78\"/><stop offset=\"100%\" stop-color=\"#3eaf91\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"agy-ag-gem-right\" cx=\"94%\" cy=\"50%\" r=\"54%\"><stop offset=\"0%\" stop-color=\"#3990f9\"/><stop offset=\"52%\" stop-color=\"#3884f4\" stop-opacity=\"0.82\"/><stop offset=\"100%\" stop-color=\"#3884f4\" stop-opacity=\"0\"/></radialGradient></defs><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-ag-gem-base)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-ag-gem-top)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-ag-gem-left)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-ag-gem-bot)\"/><path d=\"M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z\" fill=\"url(#agy-ag-gem-right)\"/></svg>",
     claude: "<svg xmlns=\"http://www.w3.org/2000/svg\" data-icon=\"\" data-agy-model-logo=\"claude\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"#d97757\" class=\"agy-model-logo shrink-0 select-none agy-claude-logo\" style=\"display:block;width:16px;height:16px;color:#d97757;\"><path d=\"M4.71 15.96l4.72-2.65.08-.23-.08-.13h-.23l-.79-.05-2.69-.07-2.34-.1-2.26-.12-.57-.12-.53-.71.05-.35.48-.32.69.06 1.52.1 2.28.16 1.65.1 2.45.25h.39l.05-.16-.13-.1-.1-.09L7.2 9.48 4.65 7.79l-1.33-.97-.72-.49-.36-.46-.16-1 .65-.72.88.06.22.06.89.68 1.9 1.47 2.48 1.83.36.3.15-.1-.02-.08-.16-.27-1.35-2.44-1.44-2.48-.64-1.03-.17-.62c-.06-.25-.1-.47-.1-.73l.75-1.01.41-.13.99.13.42.36.62 1.41 1 2.22 1.55 3.02.45.9.24.83.09.25h.16v-.15l.13-1.7.24-2.1.23-2.69.08-.76.37-.9.74-.49.58.28.48.68-.07.44-.28 1.85-.56 2.9-.36 1.94h.21l.24-.24.98-1.3 1.65-2.06.73-.82.85-.9.54-.43h1.03l.76 1.13-.34 1.16-1.06 1.35-.88 1.14-1.26 1.7-.79 1.36.07.11.19-.02 2.85-.61 1.54-.28 1.84-.31.83.39.09.4-.33.81-1.97.48-2.31.46-3.44.81-.04.03.05.06 1.55.15.66.03h1.62l3.02.22.79.52.47.64-.08.48-1.21.62-1.64-.39-3.82-.91-1.31-.33h-.18v.11l1.09 1.07 2 1.81 2.51 2.33.13.58-.32.45-.34-.05-2.2-1.66-.85-.74-1.93-1.62h-.13v.17l.44.65 2.35 3.53.12 1.08-.17.35-.61.21-.67-.12-1.37-1.93-1.42-2.17-1.14-1.95-.14.08-.68 7.26-.32.37-.73.28-.61-.46-.32-.75.32-1.48.39-1.93.32-1.53.28-1.9.17-.63-.01-.04-.14.02-1.44 1.98-2.19 2.96-1.73 1.85-.41.17-.72-.37.07-.66.4-.59 2.4-3.05 1.44-1.89.94-1.09-.01-.16h-.06L6.3 18.23l-1.14.15-.49-.46.06-.75.23-.24 1.92-1.32z\"/></svg>",
     openai: "<svg xmlns=\"http://www.w3.org/2000/svg\" data-icon=\"\" data-agy-model-logo=\"chatgpt\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"#10a37f\" class=\"agy-model-logo shrink-0 select-none agy-openai-logo\" style=\"display:block;width:16px;height:16px;color:#10a37f;\"><path d=\"M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z\" fill=\"#10a37f\"/></svg>",
     deepseek: "<svg xmlns=\"http://www.w3.org/2000/svg\" data-icon=\"\" data-agy-model-logo=\"deepseek\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"#4d6bfe\" class=\"agy-model-logo shrink-0 select-none agy-deepseek-logo\" style=\"display:block;width:16px;height:16px;color:#4d6bfe;\"><path d=\"M21.4 10.6c-.9-.2-1.8.1-2.5.7-.4.3-.8.3-1.1 0-1.2-1.1-2.9-1.9-5.1-2.2-.8-.1-1.3-.7-1.1-1.5.2-.6.7-1 1.3-1 .5 0 .9-.4.9-.9s-.4-.9-.9-.9c-1.5 0-2.8 1-3.1 2.5-.1.6-.7 1.1-1.3 1.1-3.1.2-5.7 2.2-6.6 5.2-.5 1.8-.3 3.7.7 5.2.9 1.4 2.4 2.4 4.2 2.7 1.2.2 2.5.3 3.8.3 4.3 0 8.1-2 10.2-5.5.4-.7.8-1.5 1-2.3.3-.9.7-1.5 1.3-2 .4-.3.4-1-.1-1.2-.5-.2-1-.2-1.6-.2zM9.2 14.3c-.7 0-1.2-.5-1.2-1.2s.5-1.2 1.2-1.2 1.2.5 1.2 1.2-.5 1.2-1.2 1.2zm6.8 2.4c-1.2 1.5-3.1 2.3-5.2 2.3-1.1 0-2.2-.1-3.2-.4-.4-.1-.6-.5-.5-.9.1-.4.5-.6.9-.5.9.2 1.8.3 2.8.3 1.7 0 3.2-.6 4.1-1.7.3-.3.7-.4 1-.1.3.3.4.7.1 1z\" fill=\"#4d6bfe\"/></svg>",
@@ -303,7 +366,7 @@
           { id: "sa-1b", title: "Bundle State Machine Parser", modelFamily: "claude", modelLabel: "Claude Sonnet 5.5", status: "done", needsAttention: false, expanded: false, children: [] }
         ]
       },
-      { id: "sa-3", title: "Devbox Disk Cleaner and Kruger Unstick", modelFamily: "gemini", modelLabel: "Gemini Neon", status: "running", needsAttention: false, expanded: false, children: [] },
+      { id: "sa-3", title: "Workspace Disk Cleaner and Kruger Unstick", modelFamily: "gemini", modelLabel: "Gemini Neon", status: "running", needsAttention: false, expanded: false, children: [] },
       { id: "sa-4", title: "Provider Tool Adapter Parity Audit", modelFamily: "claude", modelLabel: "Claude Sonnet 5.5", status: "done", needsAttention: false, expanded: false, children: [] },
       { id: "sa-5", title: "Primary Account Quota Verifier", modelFamily: "orchestrator", modelLabel: "Orchestrator Gemini Neon", status: "done", needsAttention: false, expanded: false, children: [] },
       { id: "sa-6", title: "Status Pill Contrast Checker", modelFamily: "gemini", modelLabel: "Gemini Hydrogen", status: "done", needsAttention: false, expanded: false, children: [] },
@@ -787,7 +850,7 @@
         "Orchestrator: " + escapeHtmlText(state.orchestratorMode) + "</button></div>" +
         '<div id="agent-selector-submenu" data-testid="agent-selector-submenu" class="flex items-center justify-between px-2 py-1 text-xs">' +
         '<span id="agent-selector-label" data-testid="agent-selector-label" class="text-muted-foreground">Agent</span>' +
-        '<span id="agent-selector-option" data-testid="agent-selector-option" class="text-foreground">Antigravity Orchestrator</span></div>' +
+        '<span id="agent-selector-option" data-testid="agent-selector-option" class="text-foreground">Darkmatter Orchestrator</span></div>' +
         '<button type="button" class="agy-overlay-item w-full px-2 py-1 text-left text-compact cursor-pointer select-none flex items-center justify-between gap-1.5 rounded-md focus:bg-secondary focus:text-foreground hover:bg-secondary hover:text-foreground text-secondary-foreground bg-transparent border-0" id="orchestrator-picker-default" data-testid="orchestrator-picker-default">' +
         '<span class="min-w-0 truncate">Default (Gemini Pro)</span><span class="text-xs text-muted-foreground" id="orchestrator-picker-effort" data-testid="orchestrator-picker-effort">Medium</span></button>' +
         MODELS.map((m) => {
@@ -907,8 +970,8 @@
         state.liveSwarms = v.items;
       } else if (v.ok && v.board_uri) {
         state.liveSwarms = [{
-          id: v.authority || "ssh-remote+devbox",
-          title: (v.authority || "devbox") + " (" + (v.mcp_tools != null ? v.mcp_tools : 0) + " MCP tools)",
+          id: v.authority || "local",
+          title: (v.authority || "Workspace") + " (" + (v.mcp_tools != null ? v.mcp_tools : 0) + " MCP tools)",
           status: v.mcp_connected ? "connected" : "idle",
           memberCount: v.active_subagents != null ? v.active_subagents : 0,
           boardUri: v.board_uri
@@ -927,8 +990,8 @@
     return { swarms: state.liveSwarms, skills: state.liveSkills };
   }
 
-  /* All 24 official Antigravity tool names (Wave 20 parity catalog) */
-  const ANTIGRAVITY_24_TOOLS = Object.freeze([
+  /* All 24 official agent tool names (Wave 20 parity catalog) */
+  const AGENT_24_TOOLS = Object.freeze([
     "read_file", "write_file", "edit_file", "run_command", "manage_task",
     "define_subagent", "invoke_subagent", "manage_subagents", "send_message",
     "swarm", "post_message", "read_board", "swarm_wait",
@@ -1047,7 +1110,7 @@
     return res.ok ? await res.json() : null;
   }
 
-  async function callAntigravityTool(name, args, apiBase) {
+  async function callAgentTool(name, args, apiBase) {
     const base = resolveApiBase(apiBase);
     if (typeof fetch !== "function") return null;
     const res = await fetch(base + "/api/tools/call", {
@@ -1187,9 +1250,13 @@
 
     if (typeof window !== "undefined") {
       window.CsgAgentsSurface = Object.freeze({
+        surfaceId: AGENTS_SURFACE_ID,
         actions: AGENTS_ACTIONS,
         getState: () => JSON.parse(JSON.stringify(state)),
         getFamilySvg: familyIconHTML,
+        getRenderMode: getAgentsRenderMode,
+        shouldUseCustom: shouldUseCustomAgents,
+        mountSurfaceAB: mountCustomAgentsSurface,
         nativeToolName,
         openContextMenu,
         closeContextMenu,
@@ -1202,8 +1269,8 @@
         invokeSubagent: invokeSubagentLive,
         messageSubagent: messageSubagentLive,
         killSubagent: killSubagentLive,
-        callTool: callAntigravityTool,
-        antigravityTools: ANTIGRAVITY_24_TOOLS,
+        callTool: callAgentTool,
+        agentTools: AGENT_24_TOOLS,
         swarmBoardUrl: "sidecar://swarm/swarm_board/"
       });
     }
@@ -1291,6 +1358,7 @@
     }
 
     renderAll();
+    mountCustomAgentsSurface(document.getElementById("agy-agents-root"));
     refreshAccountState("");
     refreshSwarmsAndSkills("");
     refreshSubagentsAndTools("");

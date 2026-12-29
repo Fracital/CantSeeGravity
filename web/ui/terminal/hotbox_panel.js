@@ -3,9 +3,14 @@
  * plugins/john-book/sidecars/john_book/ into CantSeeGravity.
  *
  * Exports:
+ *   - CSG_HOTBOX_SURFACE_ID
+ *   - shouldUseCustomHotbox()
+ *   - mountHotboxSurfaceAB(hostEl, options)
  *   - renderHotboxHtml(options)
  *   - mountHotboxPanel(hostEl, conversationId, options)
- *   - window.CSGHotboxPanel = { mountHotboxPanel, renderHotboxHtml }
+ *   - window.CSGHotboxPanel = { CSG_HOTBOX_SURFACE_ID, shouldUseCustomHotbox, mountHotboxSurfaceAB, mountHotboxPanel, renderHotboxHtml }
+ *
+ * Supports ?ab=hotbox&mode=js|custom via window.CSGVdomApplier.
  *
  * NOTE: Per user rule, the "Live" badge with the green dot is intentionally
  * omitted from the Hotbox header. All other surfaces (Refresh button, title
@@ -23,6 +28,78 @@ const J2W_HOTBOX_NODE = Object.freeze({
 });
 const J2W_EV_CLICK = 1 << 1;
 const J2W_EV_INPUT = 1 << 2;
+
+export const CSG_HOTBOX_SURFACE_ID = 36;
+const CSG_HOTBOX_SURFACE_KEY = "hotbox";
+
+export function shouldUseCustomHotbox() {
+  try {
+    const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+    return Boolean(
+      applier &&
+      typeof applier.shouldUseCustom === "function" &&
+      applier.shouldUseCustom(CSG_HOTBOX_SURFACE_KEY)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function tryEmitHotboxFromWasm(hostEl, applier, options = {}) {
+  try {
+    const rt = typeof window !== "undefined" ? (window.csgRuntime || window.CSGRuntime) : null;
+    const ex = options.instance?.exports || rt?.instance?.exports || rt?.exports || null;
+    if (
+      !ex ||
+      !ex.memory ||
+      typeof ex.csg_wasm_hotbox_emit_tab_patch !== "function" ||
+      typeof ex.csg_wasm_hotbox_patch_ptr !== "function"
+    ) {
+      return 0;
+    }
+    const tabMap = { overview: 0, board: 1, notes: 2 };
+    const barMap = { shame: 0, grinding: 1, proud: 2 };
+    const tabCode = tabMap[options.activeTab] ?? 0;
+    const round = Math.max(1, Number(options.round || 1) || 1);
+    const isDark = options.theme === "light" ? 0 : 1;
+    const holdingCtx = options.holdingContext ? 1 : 0;
+    const puffCount = Math.max(0, Number(options.puffCount || 0) || 0);
+    const barCode = barMap[options.barStatus] ?? 1;
+    const patchLen = ex.csg_wasm_hotbox_emit_tab_patch(tabCode, round, isDark, holdingCtx, puffCount, barCode);
+    if (!patchLen) return 0;
+    const patchPtr = ex.csg_wasm_hotbox_patch_ptr();
+    const bytes = new Uint8Array(ex.memory.buffer, patchPtr, patchLen).slice();
+    return applier.applyPatchBuffer(hostEl, bytes);
+  } catch {
+    return 0;
+  }
+}
+
+export async function mountHotboxSurfaceAB(hostEl, options = {}) {
+  if (!hostEl) return { mode: "js", ok: false, reason: "no-host", surfaceId: CSG_HOTBOX_SURFACE_ID };
+  const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+  const surfaceId = Number.isInteger(options.surfaceId) ? options.surfaceId : CSG_HOTBOX_SURFACE_ID;
+  if (!applier) {
+    return { mode: "js", ok: false, reason: "applier-unavailable", surfaceId };
+  }
+  if (options.patchBuffer && typeof applier.applyPatchBuffer === "function") {
+    const opsApplied = applier.applyPatchBuffer(hostEl, options.patchBuffer);
+    return { mode: "custom", ok: opsApplied > 0, surfaceId, opsApplied, source: "patch-buffer" };
+  }
+  const wasmOps = tryEmitHotboxFromWasm(hostEl, applier, options);
+  if (wasmOps > 0) {
+    return { mode: "custom", ok: true, surfaceId, opsApplied: wasmOps, source: "wasm-hotbox-emitter" };
+  }
+  if (typeof applier.mountSurface === "function") {
+    try {
+      const res = await applier.mountSurface(surfaceId, hostEl, options);
+      return { mode: "custom", ok: Boolean(res && res.opsApplied > 0), surfaceId, source: "mount-surface", ...res };
+    } catch (err) {
+      return { mode: "js", ok: false, reason: String(err?.message || err || "mount-failed"), surfaceId };
+    }
+  }
+  return { mode: "js", ok: false, reason: "mount-unavailable", surfaceId };
+}
 
 function dispatchHotboxJs2Wasm(nodeId, eventMask, payload) {
   try {
@@ -2549,16 +2626,49 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
   const isDetached = () => hostEl.isConnected === false;
   const q = (name) => hostEl.querySelector(`[data-hb-el="${name}"]`);
 
-  hostEl.innerHTML = renderHotboxHtml({
-    conversationId: cid,
-    book: state.book,
-    swarmMembers: state.swarmMembers,
-    swarmBoard: state.swarmBoard,
-    activeTab: state.tab,
-    theme: detectTheme()
-  });
+  const useCustom = options.forceJs !== true && shouldUseCustomHotbox();
+  const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+  let renderMode = "js";
+  let mountedFromCustom = false;
 
-  const rootEl = hostEl.querySelector(".csg-hotbox-root");
+  if (useCustom && applier) {
+    const abOpts = {
+      activeTab: state.tab,
+      round: state.book.round || 1,
+      theme: detectTheme(),
+      holdingContext: Boolean(state.book.holdingContext),
+      puffCount: Number(state.book.puffCount) || 0,
+      barStatus: state.book.targetBar?.status || "grinding",
+      patchBuffer: options.patchBuffer,
+      instance: options.instance
+    };
+    if (options.patchBuffer && typeof applier.applyPatchBuffer === "function") {
+      try {
+        if (applier.applyPatchBuffer(hostEl, options.patchBuffer) > 0 && q("app")) {
+          renderMode = "custom";
+          mountedFromCustom = true;
+        }
+      } catch {}
+    } else if (typeof applier.applyPatchBuffer === "function") {
+      if (tryEmitHotboxFromWasm(hostEl, applier, abOpts) > 0 && q("app")) {
+        renderMode = "custom";
+        mountedFromCustom = true;
+      }
+    }
+  }
+
+  if (!mountedFromCustom) {
+    hostEl.innerHTML = renderHotboxHtml({
+      conversationId: cid,
+      book: state.book,
+      swarmMembers: state.swarmMembers,
+      swarmBoard: state.swarmBoard,
+      activeTab: state.tab,
+      theme: detectTheme()
+    });
+  }
+
+  let rootEl = hostEl.querySelector(".csg-hotbox-root");
 
   function showToast(msg, isError = false) {
     const el = q("toast");
@@ -3054,176 +3164,178 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
   }
 
   /* Event bindings */
-  for (const btn of hostEl.querySelectorAll("[data-hb-tab]")) {
-    btn.addEventListener("click", () => setTab(btn.getAttribute("data-hb-tab")));
-  }
+  function bindEvents() {
+    for (const btn of hostEl.querySelectorAll("[data-hb-tab]")) {
+      btn.addEventListener("click", () => setTab(btn.getAttribute("data-hb-tab")));
+    }
 
-  const refreshBtn = q("btn-refresh");
-  if (refreshBtn) refreshBtn.addEventListener("click", () => fetchLiveData(true));
+    const refreshBtn = q("btn-refresh");
+    if (refreshBtn) refreshBtn.addEventListener("click", () => fetchLiveData(true));
 
-  const bluntDisplay = q("blunt-display");
-  const bluntForm = q("blunt-form");
-  const bluntInput = q("blunt-input");
-  const bluntCancel = q("blunt-cancel");
-  const openBluntEditor = () => {
-    state.editingBlunt = true;
-    if (bluntDisplay) bluntDisplay.classList.add("hb-hidden");
-    if (bluntForm) bluntForm.classList.remove("hb-hidden");
+    const bluntDisplay = q("blunt-display");
+    const bluntForm = q("blunt-form");
+    const bluntInput = q("blunt-input");
+    const bluntCancel = q("blunt-cancel");
+    const openBluntEditor = () => {
+      state.editingBlunt = true;
+      if (bluntDisplay) bluntDisplay.classList.add("hb-hidden");
+      if (bluntForm) bluntForm.classList.remove("hb-hidden");
+      if (bluntInput) {
+        bluntInput.value = q("blunt-text")?.textContent || "";
+        bluntInput.focus();
+        bluntInput.select();
+      }
+    };
+    const closeBluntEditor = () => {
+      state.editingBlunt = false;
+      if (bluntForm) bluntForm.classList.add("hb-hidden");
+      if (bluntDisplay) bluntDisplay.classList.remove("hb-hidden");
+    };
+    if (bluntDisplay) bluntDisplay.addEventListener("click", openBluntEditor);
+    if (bluntCancel) bluntCancel.addEventListener("click", closeBluntEditor);
     if (bluntInput) {
-      bluntInput.value = q("blunt-text")?.textContent || "";
-      bluntInput.focus();
-      bluntInput.select();
-    }
-  };
-  const closeBluntEditor = () => {
-    state.editingBlunt = false;
-    if (bluntForm) bluntForm.classList.add("hb-hidden");
-    if (bluntDisplay) bluntDisplay.classList.remove("hb-hidden");
-  };
-  if (bluntDisplay) bluntDisplay.addEventListener("click", openBluntEditor);
-  if (bluntCancel) bluntCancel.addEventListener("click", closeBluntEditor);
-  if (bluntInput) {
-    bluntInput.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") { e.preventDefault(); closeBluntEditor(); }
-    });
-  }
-  if (bluntForm) {
-    bluntForm.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const text = bluntInput?.value.trim() || "";
-      if (text) applyAction("setInTheBlunt", { text });
-      closeBluntEditor();
-    });
-  }
-
-  const graphWrap = q("graph-wrap");
-  if (graphWrap) {
-    graphWrap.addEventListener("click", (e) => {
-      const node = e.target.closest?.(".svg-seat[data-seat]");
-      if (node) applyAction("pass", { to: node.getAttribute("data-seat") });
-    });
-    graphWrap.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" && e.key !== " ") return;
-      const node = e.target.closest?.(".svg-seat[data-seat]");
-      if (!node) return;
-      e.preventDefault();
-      applyAction("pass", { to: node.getAttribute("data-seat") });
-    });
-  }
-
-  const addSeatForm = q("add-seat-form");
-  const toggleAddSeatBtn = hostEl.querySelector('[data-hb-action="toggleAddSeat"]');
-  const setAddSeatOpen = (open) => {
-    if (addSeatForm) addSeatForm.classList.toggle("hb-hidden", !open);
-    if (toggleAddSeatBtn) {
-      toggleAddSeatBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      toggleAddSeatBtn.classList.toggle("is-active", open);
-    }
-    if (open) q("seat-name")?.focus();
-  };
-
-  for (const btn of hostEl.querySelectorAll("[data-hb-action]")) {
-    btn.addEventListener("click", () => {
-      const act = btn.getAttribute("data-hb-action");
-      if (act === "toggleAddSeat") {
-        const nextOpen = Boolean(addSeatForm?.classList.contains("hb-hidden"));
-        setAddSeatOpen(nextOpen);
-        dispatchHotboxJs2Wasm(J2W_HOTBOX_NODE.actionSelect, J2W_EV_CLICK, {
-          action: "toggleAddSeat",
-          open: nextOpen
-        });
-      } else {
-        applyAction(act);
-      }
-    });
-  }
-
-  const cancelAddBtn = q("btn-cancel-add-seat");
-  if (cancelAddBtn) cancelAddBtn.addEventListener("click", () => setAddSeatOpen(false));
-  if (addSeatForm) {
-    addSeatForm.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const nameEl = q("seat-name");
-      const roleEl = q("seat-role");
-      const iconEl = q("seat-icon");
-      if (applyAction("addSeat", { name: nameEl?.value, role: roleEl?.value, icon: iconEl?.value })) {
-        if (nameEl) nameEl.value = "";
-        if (roleEl) roleEl.value = "";
-        if (iconEl) iconEl.value = "";
-        setAddSeatOpen(false);
-      }
-    });
-  }
-
-  const seatsList = q("seats-list");
-  if (seatsList) {
-    seatsList.addEventListener("click", (e) => {
-      const passBtn = e.target.closest?.("[data-pass-seat]");
-      if (passBtn) { applyAction("pass", { to: passBtn.getAttribute("data-pass-seat") }); return; }
-      const rmBtn = e.target.closest?.("[data-remove-seat]");
-      if (rmBtn) applyAction("removeSeat", { name: rmBtn.getAttribute("data-remove-seat") });
-    });
-  }
-
-  const targetPills = q("target-pills");
-  if (targetPills) {
-    targetPills.addEventListener("click", (e) => {
-      const btn = e.target.closest?.("[data-bar-status]");
-      if (btn) applyAction("setTargetBar", { status: btn.getAttribute("data-bar-status") });
-    });
-  }
-
-  const filterPills = q("filter-pills");
-  if (filterPills) {
-    filterPills.addEventListener("click", (e) => {
-      const pill = e.target.closest?.("[data-filter]");
-      if (!pill) return;
-      state.filter = pill.getAttribute("data-filter") || "all";
-      dispatchHotboxJs2Wasm(J2W_HOTBOX_NODE.filter, J2W_EV_INPUT, { filter: state.filter });
-      renderAll();
-    });
-  }
-
-  const feedEl = q("feed");
-  if (feedEl) {
-    feedEl.addEventListener("click", (e) => {
-      const btn = e.target.closest?.(".crown-btn[data-crown-id]");
-      if (!btn) return;
-      applyAction("crown", {
-        id: btn.getAttribute("data-crown-id"),
-        uncrown: btn.getAttribute("data-uncrown") === "1"
+      bluntInput.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { e.preventDefault(); closeBluntEditor(); }
       });
-    });
-  }
+    }
+    if (bluntForm) {
+      bluntForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const text = bluntInput?.value.trim() || "";
+        if (text) applyAction("setInTheBlunt", { text });
+        closeBluntEditor();
+      });
+    }
 
-  const composerForm = q("composer");
-  if (composerForm) {
-    composerForm.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const seat = q("comp-seat")?.value;
-      const kind = q("comp-kind")?.value;
-      const titleEl = q("comp-title");
-      const textEl = q("comp-text");
-      if (applyAction("append", { seat, kind, title: titleEl?.value, text: textEl?.value })) {
-        if (titleEl) titleEl.value = "";
-        if (textEl) textEl.value = "";
-      }
-    });
-  }
+    const graphWrap = q("graph-wrap");
+    if (graphWrap) {
+      graphWrap.addEventListener("click", (e) => {
+        const node = e.target.closest?.(".svg-seat[data-seat]");
+        if (node) applyAction("pass", { to: node.getAttribute("data-seat") });
+      });
+      graphWrap.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        const node = e.target.closest?.(".svg-seat[data-seat]");
+        if (!node) return;
+        e.preventDefault();
+        applyAction("pass", { to: node.getAttribute("data-seat") });
+      });
+    }
 
-  const copyJsonBtn = q("btn-copy-json");
-  if (copyJsonBtn) {
-    copyJsonBtn.addEventListener("click", async (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const text = q("json-pre")?.textContent || "{}";
-      try {
-        await navigator.clipboard.writeText(text);
-        showToast("Copied JSON to clipboard");
-      } catch {
-        showToast("Clipboard copy failed", true);
+    const addSeatForm = q("add-seat-form");
+    const toggleAddSeatBtn = hostEl.querySelector('[data-hb-action="toggleAddSeat"]');
+    const setAddSeatOpen = (open) => {
+      if (addSeatForm) addSeatForm.classList.toggle("hb-hidden", !open);
+      if (toggleAddSeatBtn) {
+        toggleAddSeatBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        toggleAddSeatBtn.classList.toggle("is-active", open);
       }
-    });
+      if (open) q("seat-name")?.focus();
+    };
+
+    for (const btn of hostEl.querySelectorAll("[data-hb-action]")) {
+      btn.addEventListener("click", () => {
+        const act = btn.getAttribute("data-hb-action");
+        if (act === "toggleAddSeat") {
+          const nextOpen = Boolean(addSeatForm?.classList.contains("hb-hidden"));
+          setAddSeatOpen(nextOpen);
+          dispatchHotboxJs2Wasm(J2W_HOTBOX_NODE.actionSelect, J2W_EV_CLICK, {
+            action: "toggleAddSeat",
+            open: nextOpen
+          });
+        } else {
+          applyAction(act);
+        }
+      });
+    }
+
+    const cancelAddBtn = q("btn-cancel-add-seat");
+    if (cancelAddBtn) cancelAddBtn.addEventListener("click", () => setAddSeatOpen(false));
+    if (addSeatForm) {
+      addSeatForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const nameEl = q("seat-name");
+        const roleEl = q("seat-role");
+        const iconEl = q("seat-icon");
+        if (applyAction("addSeat", { name: nameEl?.value, role: roleEl?.value, icon: iconEl?.value })) {
+          if (nameEl) nameEl.value = "";
+          if (roleEl) roleEl.value = "";
+          if (iconEl) iconEl.value = "";
+          setAddSeatOpen(false);
+        }
+      });
+    }
+
+    const seatsList = q("seats-list");
+    if (seatsList) {
+      seatsList.addEventListener("click", (e) => {
+        const passBtn = e.target.closest?.("[data-pass-seat]");
+        if (passBtn) { applyAction("pass", { to: passBtn.getAttribute("data-pass-seat") }); return; }
+        const rmBtn = e.target.closest?.("[data-remove-seat]");
+        if (rmBtn) applyAction("removeSeat", { name: rmBtn.getAttribute("data-remove-seat") });
+      });
+    }
+
+    const targetPills = q("target-pills");
+    if (targetPills) {
+      targetPills.addEventListener("click", (e) => {
+        const btn = e.target.closest?.("[data-bar-status]");
+        if (btn) applyAction("setTargetBar", { status: btn.getAttribute("data-bar-status") });
+      });
+    }
+
+    const filterPills = q("filter-pills");
+    if (filterPills) {
+      filterPills.addEventListener("click", (e) => {
+        const pill = e.target.closest?.("[data-filter]");
+        if (!pill) return;
+        state.filter = pill.getAttribute("data-filter") || "all";
+        dispatchHotboxJs2Wasm(J2W_HOTBOX_NODE.filter, J2W_EV_INPUT, { filter: state.filter });
+        renderAll();
+      });
+    }
+
+    const feedEl = q("feed");
+    if (feedEl) {
+      feedEl.addEventListener("click", (e) => {
+        const btn = e.target.closest?.(".crown-btn[data-crown-id]");
+        if (!btn) return;
+        applyAction("crown", {
+          id: btn.getAttribute("data-crown-id"),
+          uncrown: btn.getAttribute("data-uncrown") === "1"
+        });
+      });
+    }
+
+    const composerForm = q("composer");
+    if (composerForm) {
+      composerForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const seat = q("comp-seat")?.value;
+        const kind = q("comp-kind")?.value;
+        const titleEl = q("comp-title");
+        const textEl = q("comp-text");
+        if (applyAction("append", { seat, kind, title: titleEl?.value, text: textEl?.value })) {
+          if (titleEl) titleEl.value = "";
+          if (textEl) textEl.value = "";
+        }
+      });
+    }
+
+    const copyJsonBtn = q("btn-copy-json");
+    if (copyJsonBtn) {
+      copyJsonBtn.addEventListener("click", async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const text = q("json-pre")?.textContent || "{}";
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast("Copied JSON to clipboard");
+        } catch {
+          showToast("Clipboard copy failed", true);
+        }
+      });
+    }
   }
 
   function destroy() {
@@ -3237,10 +3349,53 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
     if (smokeEngine) { smokeEngine.stop(); smokeEngine = null; }
   }
 
+  bindEvents();
   initSmoke();
   renderAll();
   dispatchHotboxJs2Wasm(J2W_HOTBOX_NODE.open, J2W_EV_CLICK, { action: "open", tab: state.tab });
   fetchLiveData(false);
+
+  if (useCustom && !mountedFromCustom && applier && typeof applier.mountSurface === "function") {
+    mountHotboxSurfaceAB(hostEl, {
+      surfaceId: options.surfaceId,
+      activeTab: state.tab,
+      round: state.book.round || 1,
+      theme: detectTheme(),
+      holdingContext: Boolean(state.book.holdingContext),
+      puffCount: Number(state.book.puffCount) || 0,
+      barStatus: state.book.targetBar?.status || "grinding",
+      instance: options.instance,
+      wasmUrl: options.wasmUrl
+    })
+      .then((res) => {
+        if (destroyed || isDetached() || !res || !res.ok) return;
+        renderMode = "custom";
+        if (!q("app")) {
+          // Bare descriptor mount lacks data-hb-* attributes; restore interactive DOM.
+          hostEl.innerHTML = renderHotboxHtml({
+            conversationId: cid,
+            book: state.book,
+            swarmMembers: state.swarmMembers,
+            swarmBoard: state.swarmBoard,
+            activeTab: state.tab,
+            theme: detectTheme()
+          });
+        }
+        rootEl = hostEl.querySelector(".csg-hotbox-root");
+        bindEvents();
+        if (smokeEngine) {
+          smokeEngine.stop();
+          smokeEngine = null;
+        }
+        if (resizeObserver) {
+          resizeObserver.disconnect();
+          resizeObserver = null;
+        }
+        initSmoke();
+        renderAll();
+      })
+      .catch(() => {});
+  }
 
   if (options.fetchLive !== false) {
     pollTimer = setInterval(() => {
@@ -3274,6 +3429,8 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
       round: state.book.round,
       activeHolder: state.book.activeHolder,
       seatCount: (state.book.seats || []).length,
+      renderMode,
+      surfaceId: CSG_HOTBOX_SURFACE_ID,
       destroyed
     }),
     destroy
@@ -3285,6 +3442,9 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
 if (typeof window !== "undefined") {
   window.csgMountHotboxPanel = mountHotboxPanel;
   window.CSGHotboxPanel = Object.freeze({
+    CSG_HOTBOX_SURFACE_ID,
+    shouldUseCustomHotbox,
+    mountHotboxSurfaceAB,
     mountHotboxPanel,
     renderHotboxHtml
   });

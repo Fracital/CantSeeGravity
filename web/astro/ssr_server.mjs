@@ -264,7 +264,7 @@ function isOriginAllowedForSession(req) {
   const reqHost = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
   const origin = String(req.headers.origin || "").trim();
   if (!origin) {
-    return isLoopbackHost(reqHost) || Boolean(req.headers["x-forwarded-proto"]);
+    return isLoopbackHost(reqHost);
   }
   try {
     const u = new URL(origin);
@@ -275,6 +275,56 @@ function isOriginAllowedForSession(req) {
   } catch {
     return false;
   }
+}
+
+function constTimeEqStr(a, b) {
+  const ha = crypto.createHash("sha256").update(String(a || "")).digest();
+  const hb = crypto.createHash("sha256").update(String(b || "")).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+const qrRedeemRateMap = new Map();
+const QR_REDEEM_MAX_FAILS = 5;
+const QR_REDEEM_LOCKOUT_MS = 60000;
+
+function checkQrRedeemRateLimit(req) {
+  const ip = String(req.socket?.remoteAddress || "unknown");
+  const now = Date.now();
+  const entry = qrRedeemRateMap.get(ip);
+  if (entry && entry.lockedUntil > now) {
+    return { allowed: false, retryAfter: Math.ceil((entry.lockedUntil - now) / 1000) };
+  }
+  if (entry && entry.lockedUntil && entry.lockedUntil <= now) {
+    qrRedeemRateMap.delete(ip);
+  }
+  return { allowed: true, ip };
+}
+
+function recordQrRedeemFailure(ip) {
+  const now = Date.now();
+  if (qrRedeemRateMap.size >= 1024) {
+    for (const [k, v] of qrRedeemRateMap) {
+      if (v.lockedUntil <= now && now - v.lastFail > QR_REDEEM_LOCKOUT_MS) qrRedeemRateMap.delete(k);
+    }
+  }
+  const entry = qrRedeemRateMap.get(ip) || { fails: 0, lockedUntil: 0, lastFail: now };
+  entry.fails += 1;
+  entry.lastFail = now;
+  if (entry.fails >= QR_REDEEM_MAX_FAILS) {
+    entry.lockedUntil = now + QR_REDEEM_LOCKOUT_MS;
+    entry.fails = 0;
+  }
+  qrRedeemRateMap.set(ip, entry);
+}
+
+function hasValidBootstrapProof(req) {
+  const expected = String(process.env.CSG_SSR_SESSION_SECRET || process.env.CSG_SESSION_BOOTSTRAP_TOKEN || "").trim();
+  if (!expected) return false;
+  const auth = String(req.headers.authorization || "").trim();
+  const m = auth.match(/^Bearer\s+(.+)$/i);
+  const presented = m ? m[1].trim() : String(req.headers["x-csg-bootstrap-token"] || "").trim();
+  if (!presented) return false;
+  return constTimeEqStr(presented, expected);
 }
 
 const server = http.createServer(async (req, res) => {
@@ -322,6 +372,11 @@ const server = http.createServer(async (req, res) => {
         res.end(errBody);
         return;
       }
+      const hasAuthProof = hasValidBootstrapProof(req) || (await verifyRequestAuthCached(req));
+      if (!hasAuthProof) {
+        sendJson(res, 401, { ok: false, error: "unauthorized" });
+        return;
+      }
       const nowMs = Date.now();
       let orchOk = nowMs < orchHealthyUntilMs;
       const probePaths = ["/api/remote/info", "/health", "/api/remote/info"];
@@ -357,15 +412,15 @@ const server = http.createServer(async (req, res) => {
       }
       const cookieVal = mintSsrSessionCookie();
       const reqHost = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
-      const fwdProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
-      const isPlainLoopback = isLoopbackHost(reqHost) && fwdProto !== "https" && !req.socket?.encrypted;
+      const isPlainLoopback = isLoopbackHost(reqHost) && !req.socket?.encrypted;
+      const cookieName = isPlainLoopback ? "csg_session" : "__Host-csg_session";
       const cookieAttrs = [
-        `csg_session=${cookieVal}`,
+        `${cookieName}=${cookieVal}`,
         "Path=/",
         "HttpOnly",
         ...(isPlainLoopback ? [] : ["Secure"]),
         "SameSite=Strict",
-        "Max-Age=2592000",
+        "Max-Age=86400",
       ].join("; ");
       const okBody = JSON.stringify({ ok: true });
       res.writeHead(200, {
@@ -492,6 +547,16 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 401, { ok: false, error: "unauthorized" });
         return;
       }
+      const rl = checkQrRedeemRateLimit(req);
+      if (!rl.allowed) {
+        res.writeHead(429, {
+          ...NO_STORE_HEADERS,
+          "Content-Type": "application/json; charset=utf-8",
+          "Retry-After": String(rl.retryAfter),
+        });
+        res.end(JSON.stringify({ ok: false, error: "rate_limited" }));
+        return;
+      }
       const bodyRes = await readJsonBody(req, 16384);
       if (!bodyRes.ok) {
         sendJson(res, bodyRes.status, { ok: false, error: bodyRes.error });
@@ -504,14 +569,15 @@ const server = http.createServer(async (req, res) => {
       let matchedKey = "";
       const enrollCode = typeof reqData.enroll_code === "string" ? reqData.enroll_code.trim().toLowerCase() : "";
       if (enrollCode && /^[0-9a-f]{32}$/.test(enrollCode)) {
-        const entry = pendingQrEnrollments.get(enrollCode);
-        if (entry) {
-          if (entry.exp <= nowSec) {
-            pendingQrEnrollments.delete(enrollCode);
-            sendJson(res, 400, { ok: false, error: "enrollment_expired" });
-            return;
+        for (const [code, entry] of pendingQrEnrollments) {
+          if (constTimeEqStr(code, enrollCode)) {
+            if (entry.exp <= nowSec) {
+              pendingQrEnrollments.delete(code);
+              sendJson(res, 400, { ok: false, error: "enrollment_expired" });
+              return;
+            }
+            matchedKey = code;
           }
-          matchedKey = enrollCode;
         }
       } else {
         let wordsArr = null;
@@ -523,23 +589,24 @@ const server = http.createServer(async (req, res) => {
         if (wordsArr && wordsArr.length === 25) {
           const wordsKey = wordsArr.join(" ");
           for (const [code, entry] of pendingQrEnrollments) {
-            if (entry.wordsKey === wordsKey) {
+            if (constTimeEqStr(entry.wordsKey, wordsKey)) {
               if (entry.exp <= nowSec) {
                 pendingQrEnrollments.delete(code);
                 sendJson(res, 400, { ok: false, error: "enrollment_expired" });
                 return;
               }
               matchedKey = code;
-              break;
             }
           }
         }
       }
 
       if (!matchedKey) {
+        recordQrRedeemFailure(rl.ip);
         sendJson(res, 400, { ok: false, error: "invalid_or_expired_enrollment" });
         return;
       }
+      qrRedeemRateMap.delete(rl.ip);
 
       pendingQrEnrollments.delete(matchedKey);
       const rawDeviceId = typeof reqData.device_id === "string" ? reqData.device_id.trim() : "";
@@ -635,7 +702,7 @@ function scrubPreloadSecrets(val, depth = 0) {
   if (Array.isArray(val)) return val.map((item) => scrubPreloadSecrets(item, depth + 1));
   const out = {};
   for (const [k, v] of Object.entries(val)) {
-    if (/^(apiKey|api_key|token|accessToken|refreshToken|idToken|secret|cookie|cookies|csrf|csrfToken|password|authorization|credential|credentials|syncWord)$/i.test(k)) {
+    if (/^(apiKey|api_key|token|enrolledToken|bearerToken|accessToken|access_token|refreshToken|refresh_token|idToken|id_token|secret|privateKey|private_key|passphrase|phrase|wordsKey|chain_seed|chainSeed|enroll_code|enrollCode|cookie|cookies|csrf|csrfToken|password|authorization|credential|credentials|syncWord)$/i.test(k)) {
       continue;
     }
     out[k] = scrubPreloadSecrets(v, depth + 1);
@@ -978,7 +1045,15 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
           if (typeof cb === "function") accountListeners.add(cb);
           return () => { accountListeners.delete(cb); };
         },
-        openExternal: (u) => { try { if (u) window.open(u, "_blank", "noopener,noreferrer"); } catch {} },
+        openExternal: (u) => {
+          try {
+            if (!u) return;
+            const parsed = new URL(String(u), window.location.origin);
+            if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+              window.open(parsed.href, "_blank", "noopener,noreferrer");
+            }
+          } catch {}
+        },
         setAutoSwitch: async (v) => ({ ok: true, autoSwitch: Boolean(v) }),
         signInAntigravityGoogle: async () => ({ ok: false, error: "desktop_only" }),
         switchProfile: async (p) => ({ ok: true, activeProfile: p || fallbackStatus.activeProfile }),
@@ -1008,7 +1083,15 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
         isLinux: !isMacPlatform,
         isWindows: false,
         getAppVersion: () => "2.43.1",
-        openExternal: (u) => { try { if (u) window.open(u, "_blank", "noopener,noreferrer"); } catch {} },
+        openExternal: (u) => {
+          try {
+            if (!u) return;
+            const parsed = new URL(String(u), window.location.origin);
+            if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+              window.open(parsed.href, "_blank", "noopener,noreferrer");
+            }
+          } catch {}
+        },
       };
     } else {
       window.electron.isMac = isMacPlatform;
@@ -1027,14 +1110,16 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
     const normalizeSshHostsPayload = ${normalizeSshHostsPayload.toString()};
     const filterSshHosts = ${filterSshHosts.toString()};
     let sshState = normalizeSshHostsPayload(preload.sshHosts || {});
+    const CHROME_ICON_14_SVG = '<svg xmlns="http://www.w3.org/2000/svg" data-chrome-icon="/brand/svg/chrome-product-icon.svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M375.46-372.46Q418.62-329.31 480-329.31t104.54-43.15T627.69-477T584.54-581.54T480-624.69T375.46-581.54T332.31-477t43.15,104.54ZM480-255.46q11.85,0 23.08-1.19t22.08-3.81L438.46-110.77Q299-126.62 204.89-230.08t-94.11-246.8q0-38.84 7.42-75.37t22.27-69.82l147.62,255.8q28.6,49.87 79.35,80.34T480-255.46Zm0.09-443.07q-73.82,0-131.04,42.92T269.69-546.23L183-695.92q50.77-68.61 127.78-109.46t169.23-40.85q91.3,0 167.76,40.23T775.38-698.54H480.09Zm337.83,73.85q15.46,33.92 23.38,71.04t7.92,76.78q0,142.99-93.61,246.31T524.15-110.77L671.97-366.3q13.86-23.98 21.71-52.12T701.54-477q0-43.33-15.15-80.66t-41.85-67.03H817.92Z"/></svg>';
+    const SSH_ICON_14_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-secondary-foreground shrink-0" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9l3 3-3 3M11 15h5"/></svg>';
     const getActiveHost = () => {
       if (window.__csgActiveSshHost) return window.__csgActiveSshHost;
       if (sshState.currentHost && sshState.currentHost !== "edge") return sshState.currentHost;
       try {
         const saved = localStorage.getItem("csg.activeSshHost");
-        if (saved && /^[a-zA-Z0-9._:-]{1,128}$/.test(saved)) return saved;
+        if (saved && saved !== "browser" && /^[a-zA-Z0-9._:-]{1,128}$/.test(saved)) return saved;
       } catch {}
-      return "devbox";
+      return "";
     };
     const refreshSshHosts = async () => {
       try {
@@ -1049,6 +1134,7 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
       }
     };
     const syncComposerHost = (host) => {
+      if (!host || host === "browser" || host === "local") return;
       const btns = document.querySelectorAll("button");
       for (const b of btns) {
         if (b.id === "csg-ssh-host-bar" || b.closest("#csg-ssh-host-menu")) continue;
@@ -1367,15 +1453,15 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
             const brandBtn = document.createElement("button");
             brandBtn.id = "csg-brand-menu-btn";
             brandBtn.type = "button";
-            brandBtn.title = "Antigravity menu";
-            brandBtn.setAttribute("aria-label", "Antigravity menu");
+            brandBtn.title = "Darkmatter menu";
+            brandBtn.setAttribute("aria-label", "Darkmatter menu");
             brandBtn.setAttribute("aria-haspopup", "menu");
             brandBtn.setAttribute("aria-expanded", "false");
             brandBtn.setAttribute("data-testid", "app-logo-menu-trigger");
             brandBtn.style.cssText = "display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border:0;border-radius:6px;background:transparent;color:#ececef;cursor:pointer;flex-shrink:0;";
             brandBtn.onmouseenter = () => { brandBtn.style.background = "rgba(255,255,255,0.08)"; };
             brandBtn.onmouseleave = () => { brandBtn.style.background = "transparent"; };
-            brandBtn.innerHTML = '<svg viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" width="18" height="18" aria-hidden="true"><path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="currentColor"/></svg><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.65"><path d="M6 9l6 6 6-6"/></svg>';
+            brandBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none" width="18" height="18" aria-hidden="true"><defs><linearGradient id="csg-ssr-plG" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#a7afd5"/><stop offset="100%" stop-color="#898eb9"/></linearGradient><linearGradient id="csg-ssr-capLipG" x1="-51.2" y1="0" x2="56.1" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#505467" stop-opacity="0.79"/><stop offset="52%" stop-color="#505467" stop-opacity="0.91"/><stop offset="100%" stop-color="#505467" stop-opacity="0.34"/></linearGradient><linearGradient id="csg-ssr-liqG" x1="0" y1="-14.8" x2="0" y2="133.3" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#e98602"/><stop offset="52%" stop-color="#e25b02"/><stop offset="100%" stop-color="#971d02"/></linearGradient><linearGradient id="csg-ssr-nbG" x1="0" y1="-78" x2="0" y2="115" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#6e70aa" stop-opacity="0.49"/><stop offset="30%" stop-color="#000062" stop-opacity="0.98"/><stop offset="68%" stop-color="#000062" stop-opacity="0.98"/><stop offset="100%" stop-color="#363b8a" stop-opacity="1"/></linearGradient><linearGradient id="csg-ssr-drG" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0%" stop-color="#f27c00"/><stop offset="100%" stop-color="#e05a00"/></linearGradient><linearGradient id="csg-ssr-pdG" x1="0.2" y1="0" x2="0.5" y2="1"><stop offset="0%" stop-color="#f98300"/><stop offset="100%" stop-color="#e45a00"/></linearGradient><radialGradient id="csg-ssr-drGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffd580" stop-opacity="0.49"/><stop offset="100%" stop-color="#ff9900" stop-opacity="0"/></radialGradient><clipPath id="csg-ssr-brClip"><path d="M-56.4,-98.2A55.6,18.4 0 0 1 54.8,-98.2L54.8,105.5Q54.8,133.3 27.3,133.3L-28.9,133.3Q-56.4,133.3 -56.4,105.5Z"/></clipPath><clipPath id="csg-ssr-drClip"><path d="M47.6,56.8C34,75.9 4.3,105.5 2.6,151.8C2.8,176.9 20.6,186.5 47.8,185.2C67.7,183.8 70.7,166.7 53.3,146.4C46,125.4 40.5,89.9 47.6,56.8Z"/></clipPath><clipPath id="csg-ssr-pdClip"><path d="M11.5,335.8C13.9,298.9 89.8,279.4 155.6,278.8C173.7,274.8 180.7,282.1 177.8,298.3C175.4,302.8 178.5,306 189.4,308C209.6,311.7 229.6,315.6 225.8,332.3C226.4,356.2 171.4,366.8 115.2,365.5C51.4,366 9.4,356.1 11.5,335.8Z"/></clipPath></defs><ellipse cx="116.9" cy="356.8" rx="109.4" ry="20.8" fill="#191919" fill-opacity="0.26"/><ellipse cx="328.1" cy="352.5" rx="72.5" ry="16" fill="#191919" fill-opacity="0.23"/><g transform="translate(181.5,159.5) rotate(-38.55)"><rect x="-55.5" y="169" width="111.8" height="52" rx="31" ry="22.5" fill="#505467" stroke="#505467" stroke-width="9.1" stroke-linejoin="round"/><rect x="-17.4" y="128" width="34.8" height="60" fill="#505467" stroke="#505467" stroke-width="9.1" stroke-linejoin="round"/><rect x="-55.5" y="169" width="111.8" height="52" rx="31" ry="22.5" fill="url(#csg-ssr-plG)"/><rect x="-17.4" y="128" width="34.8" height="60" fill="url(#csg-ssr-plG)"/><path d="M-56.4,-98.2A55.6,18.4 0 0 1 54.8,-98.2L54.8,105.5Q54.8,133.3 27.3,133.3L-28.9,133.3Q-56.4,133.3 -56.4,105.5Z" fill="#99cccc" fill-opacity="0.32"/><g clip-path="url(#csg-ssr-brClip)"><path d="M-62.4,-14.8C-12.8,-4.6 10.3,20.1 60.8,39.8L60.8,139.3L-62.4,139.3Z" fill="url(#csg-ssr-liqG)"/><path d="M-58.4,-14.8C-12.8,-4.6 10.3,20.1 56.8,39.8" stroke="#ffc066" stroke-width="2" stroke-opacity="0.36" fill="none"/><rect x="-40.3" y="-86" width="22.8" height="214" fill="#474781" fill-opacity="0.33"/><path d="M12.5,128Q48.7,124 48.7,87.7" stroke="#fff4f0" stroke-width="12.3" stroke-linecap="round" stroke-opacity="0.72" fill="none"/><rect x="27.5" y="-82" width="8.4" height="206" fill="#ffffff" fill-opacity="0.75"/><rect x="40.6" y="-82" width="7.1" height="202" fill="#ffffff" fill-opacity="0.88"/><rect x="36.2" y="-78" width="5.3" height="193" fill="url(#csg-ssr-nbG)"/><rect x="8.6" y="-72.5" width="36.8" height="9.7" fill="#ffffff" fill-opacity="0.63"/><rect x="8.6" y="-51" width="36.8" height="11.4" fill="#ffffff"/><rect x="8.6" y="-4.6" width="36.8" height="11.4" fill="#ffffff"/><rect x="8.6" y="41.6" width="36.8" height="11.4" fill="#ffffff"/><rect x="8.6" y="88" width="36.8" height="11.4" fill="#ffffff"/></g><ellipse cx="-0.8" cy="-98.2" rx="54.7" ry="17.5" fill="#d1e7ee"/><path d="M-54.4,-98.2A53.6,18.4 0 0 0 52.8,-98.2" fill="none" stroke="url(#csg-ssr-capLipG)" stroke-width="8.9" stroke-linecap="round"/><ellipse cx="-24" cy="-91.7" rx="13.6" ry="6.5" transform="rotate(2 -24 -91.7)" fill="#ffffff" fill-opacity="0.96"/><path d="M-56.4,-98.2A55.6,18.4 0 0 1 54.8,-98.2L54.8,105.5Q54.8,133.3 27.3,133.3L-28.9,133.3Q-56.4,133.3 -56.4,105.5Z" fill="none" stroke="#505467" stroke-width="9.1" stroke-linejoin="round"/><ellipse cx="-37.8" cy="116.8" rx="7.3" ry="11.2" transform="rotate(-31.3 -37.8 116.8)" fill="#ffffff" fill-opacity="0.87"/><path d="M0,-185.3L-12.4,-99Q0,-93 12.4,-99Z" fill="#2b5050"/><path d="M0.6,-182.3L1.4,-100L8.2,-101Z" fill="#d7e0e0" fill-opacity="0.87"/></g><g><path d="M47.6,56.8C34,75.9 4.3,105.5 2.6,151.8C2.8,176.9 20.6,186.5 47.8,185.2C67.7,183.8 70.7,166.7 53.3,146.4C46,125.4 40.5,89.9 47.6,56.8Z" fill="url(#csg-ssr-drG)"/><g clip-path="url(#csg-ssr-drClip)"><path d="M16.6,129.8C10.6,157.8 12.6,169.2 41.8,175.2" stroke="#ffc870" stroke-width="4.8" stroke-linecap="round" stroke-opacity="0.37" fill="none"/><ellipse cx="26" cy="164" rx="18" ry="11" fill="url(#csg-ssr-drGlow)"/><path d="M47.6,56.8C34,75.9 4.3,105.5 2.6,151.8C2.8,176.9 20.6,186.5 47.8,185.2C67.7,183.8 70.7,166.7 53.3,146.4C46,125.4 40.5,89.9 47.6,56.8Z" fill="none" stroke="#a73c00" stroke-width="14" stroke-linejoin="round"/><ellipse cx="27" cy="163" rx="11.3" ry="6.3" transform="rotate(15.3 27 163)" fill="#ffffff" fill-opacity="0.96"/></g></g><g><path d="M11.5,335.8C13.9,298.9 89.8,279.4 155.6,278.8C173.7,274.8 180.7,282.1 177.8,298.3C175.4,302.8 178.5,306 189.4,308C209.6,311.7 229.6,315.6 225.8,332.3C226.4,356.2 171.4,366.8 115.2,365.5C51.4,366 9.4,356.1 11.5,335.8Z" fill="url(#csg-ssr-pdG)"/><g clip-path="url(#csg-ssr-pdClip)"><path d="M34,323C45,306 88,294 135,289" stroke="#ffc978" stroke-width="4.9" stroke-linecap="round" stroke-opacity="0.21" fill="none"/><path d="M33.4,326.3C43.3,340.5 123.3,346.3 175.9,340C198.9,336.1 207.3,327.5 210,319.5" stroke="#ffce88" stroke-width="10" stroke-linecap="round" stroke-opacity="0.8" fill="none"/><path d="M160.7,296.7C157.1,312.7 152.9,312.1 163.3,313.1" stroke="#ffce88" stroke-width="11.1" stroke-linecap="round" stroke-opacity="0.84" fill="none"/><path d="M11.5,335.8C13.9,298.9 89.8,279.4 155.6,278.8C173.7,274.8 180.7,282.1 177.8,298.3C175.4,302.8 178.5,306 189.4,308C209.6,311.7 229.6,315.6 225.8,332.3C226.4,356.2 171.4,366.8 115.2,365.5C51.4,366 9.4,356.1 11.5,335.8Z" fill="none" stroke="#a73800" stroke-width="16.3" stroke-linejoin="round"/><ellipse cx="54.3" cy="335.6" rx="10.7" ry="6.9" transform="rotate(25 54.3 335.6)" fill="#ffffff" fill-opacity="0.96"/></g></g></svg><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.65"><path d="M6 9l6 6 6-6"/></svg>';
             brandBtn.onclick = (e) => { e.stopPropagation(); toggleBrandMenu(); };
             const logoSibling = allText.parentElement && allText.parentElement.querySelector('[data-testid="sidebar-header-logo"]');
             if (logoSibling) logoSibling.style.display = "none";
@@ -1416,16 +1502,21 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
         }
         const profBar = document.getElementById("agy-sidebar-profile-bar");
         if (profBar && profBar.parentElement && !document.getElementById("csg-ssh-host-bar")) {
+          const hasRealHost = Boolean(activeHost && activeHost !== "browser" && activeHost !== "local");
+          const targetLabel = hasRealHost ? ("SSH: " + activeHost) : "Browser";
+          const targetAttr = hasRealHost ? activeHost : "browser";
+          const targetAria = hasRealHost ? ("Remote host switcher: SSH: " + activeHost) : "Workspace switcher: Browser";
+          const targetIcon = hasRealHost ? SSH_ICON_14_SVG : CHROME_ICON_14_SVG;
           const sshBar = document.createElement("button");
           sshBar.id = "csg-ssh-host-bar";
           sshBar.type = "button";
           sshBar.setAttribute("data-testid", "sidebar-ssh-host-button");
-          sshBar.setAttribute("data-ssh-host", activeHost);
-          sshBar.setAttribute("aria-label", "Remote host switcher: SSH: " + activeHost);
+          sshBar.setAttribute("data-ssh-host", targetAttr);
+          sshBar.setAttribute("aria-label", targetAria);
           sshBar.setAttribute("aria-haspopup", "menu");
           sshBar.setAttribute("aria-expanded", "false");
           sshBar.className = "group w-full flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm text-foreground hover:bg-secondary bg-transparent border-0 text-left cursor-pointer";
-          sshBar.innerHTML = '<span class="flex items-center gap-2 min-w-0 flex-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-secondary-foreground shrink-0" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9l3 3-3 3M11 15h5"/></svg><span id="csg-ssh-host-label" class="truncate" data-testid="ssh-host-label">SSH: ' + activeHost + '</span></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted-foreground shrink-0" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+          sshBar.innerHTML = '<span class="flex items-center gap-2 min-w-0 flex-1">' + targetIcon + '<span id="csg-ssh-host-label" class="truncate" data-testid="ssh-host-label">' + targetLabel + '</span></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted-foreground shrink-0" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
           sshBar.onclick = (e) => { e.stopPropagation(); void toggleSshMenu(); };
           profBar.parentElement.insertBefore(sshBar, profBar);
         }
@@ -2354,12 +2445,16 @@ async function proxyAgRealHttp(req, res, url) {
       "Content-Type": "application/json; charset=utf-8",
     });
     res.end(JSON.stringify({ ok: false, error: "not_found" }));
-  } catch (err) {
-    res.writeHead(500, {
-      ...NO_STORE_HEADERS,
-      "Content-Type": "application/json; charset=utf-8",
-    });
-    res.end(JSON.stringify({ ok: false, error: String(err?.message || err) }));
+  } catch (_err) {
+    if (!res.headersSent) {
+      res.writeHead(500, {
+        ...NO_STORE_HEADERS,
+        "Content-Type": "application/json; charset=utf-8",
+      });
+      res.end(JSON.stringify({ ok: false, error: "internal_error" }));
+    } else {
+      try { res.end(); } catch {}
+    }
   }
 });
 
@@ -2368,6 +2463,11 @@ server.on("upgrade", async (req, socket, head) => {
     const url = new URL(req.url || "/", `http://${req.headers.host || HOST}`);
     if (url.pathname !== "/connect-websocket") {
       socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    if (!isOriginAllowedForSession(req)) {
+      socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       socket.destroy();
       return;
     }
@@ -2381,16 +2481,18 @@ server.on("upgrade", async (req, socket, head) => {
     const orchU = new URL(ORCH_URL);
     const up = net.connect(Number(orchU.port || 80), orchU.hostname, () => {
       try { up.setKeepAlive(true, 15000); up.setNoDelay(true); up.setTimeout(0); } catch {}
-      const lines = [`GET ${url.pathname}${url.search} HTTP/1.1`];
-      lines.push(`Host: ${orchU.host}`);
-      lines.push(`Origin: http://${orchU.host}`);
+      const cleanHdr = (s) => String(s).replace(/[\r\n]/g, "");
+      const lines = [`GET ${cleanHdr(url.pathname + url.search)} HTTP/1.1`];
+      lines.push(`Host: ${cleanHdr(orchU.host)}`);
+      lines.push(`Origin: http://${cleanHdr(orchU.host)}`);
       for (const [k, v] of Object.entries(req.headers)) {
         const kl = k.toLowerCase();
         if (kl === "host" || kl === "origin") continue;
+        const ck = cleanHdr(k);
         if (Array.isArray(v)) {
-          for (const item of v) lines.push(`${k}: ${item}`);
+          for (const item of v) lines.push(`${ck}: ${cleanHdr(item)}`);
         } else if (v !== undefined) {
-          lines.push(`${k}: ${v}`);
+          lines.push(`${ck}: ${cleanHdr(v)}`);
         }
       }
       up.write(`${lines.join("\r\n")}\r\n\r\n`);

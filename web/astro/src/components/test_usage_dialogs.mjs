@@ -427,7 +427,7 @@ test("renderConfirmDialogHtml and renderOnboardingDialogHtml pass parity checks"
     referenceTestids: ["mode-option-non-technical", "mode-option-developer", "telemetry-setting-row"],
     allowedClasses: DIALOG_ALLOWED_CLASSES,
   });
-  assert.ok(onbReport.textContent.includes("Welcome to Antigravity"));
+  assert.ok(onbReport.textContent.includes("Welcome to Darkmatter"));
   assert.ok(onbReport.textContent.includes("Banked Resets"));
 });
 

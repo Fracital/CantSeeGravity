@@ -65,6 +65,19 @@
     return Number.isFinite(d) && d > 0 ? Math.min(2, d) : 1;
   }
 
+  function isMotionDialogOpen() {
+    if (typeof document === "undefined") return false;
+    var s = document.getElementById("csg-settings-dialog");
+    if (s && s.isConnected && !s.hidden && !s.classList.contains("hidden") && s.style.display !== "none") {
+      return true;
+    }
+    var t = document.getElementById("csg-remote-trust-dialog");
+    if (t && t.isConnected && !t.hidden && !t.classList.contains("hidden") && t.style.display !== "none") {
+      return true;
+    }
+    return false;
+  }
+
   /* Sce(ctx, dpr): reset transform, clear full backing store, reapply DPR scale */
   function clearCanvasDpr(ctx, dpr) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -522,9 +535,13 @@
       animLastTs = 0;
     }
 
+    function isFrostPaused() {
+      return destroyed || reducedMotion || document.hidden || isMotionDialogOpen();
+    }
+
     function animStep(ts) {
       animRaf = 0;
-      if (destroyed || document.hidden) {
+      if (isFrostPaused()) {
         animLastTs = 0;
         return;
       }
@@ -546,9 +563,7 @@
 
     function scheduleAnim() {
       if (
-        !destroyed &&
-        !reducedMotion &&
-        !document.hidden &&
+        !isFrostPaused() &&
         animRaf === 0 &&
         Math.abs(targetGrow - curGrow) > 0.003
       ) {
@@ -617,13 +632,18 @@
     }
 
     function onVisChange() {
-      if (document.hidden) stopAnim();
+      if (document.hidden || isMotionDialogOpen()) stopAnim();
       else sync();
+    }
+    function onPauseEvent(ev) {
+      if (ev && ev.detail && ev.detail.paused) stopAnim();
+      else if (!isFrostPaused()) scheduleAnim();
     }
     function onContextRestored() {
       sync();
     }
     document.addEventListener("visibilitychange", onVisChange);
+    window.addEventListener("csg:ambient-pause-changed", onPauseEvent);
     canvas.addEventListener("contextrestored", onContextRestored);
 
     function cleanupFrostListeners() {
@@ -637,6 +657,7 @@
         inputEl.removeEventListener("input", onFrostInput);
       }
       document.removeEventListener("visibilitychange", onVisChange);
+      window.removeEventListener("csg:ambient-pause-changed", onPauseEvent);
       canvas.removeEventListener("contextrestored", onContextRestored);
     }
 
@@ -1083,7 +1104,7 @@
           window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     function isAnimActive() {
-      return !destroyed && !reducedMotion && ioVisible && !document.hidden;
+      return !destroyed && !reducedMotion && ioVisible && !document.hidden && !isMotionDialogOpen();
     }
 
     function currentPalette() {
@@ -1362,10 +1383,15 @@
     if (inputEl) inputEl.addEventListener("input", onInput, { passive: true });
 
     function onVis() {
-      if (!document.hidden) sync(true);
+      if (!document.hidden && !isMotionDialogOpen()) sync(true);
       else stop();
     }
+    function onSnowPauseEvent(ev) {
+      if (ev && ev.detail && ev.detail.paused) stop();
+      else if (isAnimActive()) start();
+    }
     document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("csg:ambient-pause-changed", onSnowPauseEvent);
 
     /* Verbatim hover-arm detection over snow region without stealing composer clicks (main.js:20763-20765) */
     var hoverRaf = 0;
@@ -1439,6 +1465,7 @@
       window.removeEventListener("blur", onPointerLeave);
       document.documentElement.removeEventListener("pointerleave", onPointerLeave);
       document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("csg:ambient-pause-changed", onSnowPauseEvent);
     }
 
     function dismissSnow() {

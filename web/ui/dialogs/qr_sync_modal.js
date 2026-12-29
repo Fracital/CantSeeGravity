@@ -1,17 +1,23 @@
 /*
- * Antigravity QR Sync Enrollment & Scanner Modal
+ * Darkmatter QR Sync Enrollment & Scanner Modal
  * StandardModal (max-w-lg, 512px) on bg-card grounded in docs/sync/qr-enrollment-spec.md,
- * parity/reverse/bundles/main.js, and parity/css/stylesheets/compiled_tailwind.css.
+ * remoteSyncHub.js, and src/daemon/darkmatter_daemon.h.
  *
  * Renders:
- *   - 240x240px crisp inline SVG QR (from C11 core via @orchestrator / @ui-assets)
- *     with >=4-module quiet zone (#ffffff bg, #0d0d11 modules)
- *   - 5x5 numbered grid of all 25 Brave-v2 compatible sync chain words
+ *   - 240x240px crisp inline SVG QR (from C11 core via /assets/qr_render.mjs)
+ *     with >=4-module quiet zone (#ffffff bg, #0d0d11 modules) and optional
+ *     Estrogen syringe center badge (/brand/svg/qr-center-badge.svg)
+ *   - 5x5 numbered grid of all 25 sync chain words
  *     (click any word to copy, plus "Copy all 25 words" with copied flash)
  *   - 7 real states: generating, ready, copied, expired, scanning, scanned, failed
  *   - Scanner tab: getUserMedia + BarcodeDetector (where supported), camera permission
- *     handling, graceful fallback message, and manual paste fallback feeding the
- *     exact POST /v1/trust/enroll + /v1/trust/approve flow.
+ *     handling, graceful fallback message, and manual paste fallback feeding
+ *     POST /api/sync/qr-redeem (fallback POST /v1/trust/qr-redeem).
+ *   - Enforces zero innerHTML with untrusted data (strict DOMParser SVG sanitizer)
+ *     and strict URL/URI validation blocking javascript:/data:/vbscript:.
+ *   - Stores enrolled bearer token ONLY in localStorage["csg.sync.token.v1"],
+ *     never inside localStorage["csg.sync.sessions.v1"] (metadata only).
+ *   - Supports ?ab=qrsync&mode=js|custom A/B toggle via window.CSGVdomApplier.
  */
 
 export const QR_MODAL_STATES = Object.freeze([
@@ -27,11 +33,69 @@ export const QR_MODAL_STATES = Object.freeze([
 export const QR_SPEC_LIMITS = Object.freeze({
   WORD_COUNT: 25,
   DEFAULT_TTL_SEC: 1800,
+  DAEMON_TTL_SEC: 300,
+  MIN_TTL_SEC: 30,
   MAX_TTL_SEC: 3600,
   MODAL_WIDTH_PX: 512,
   QR_SIZE_PX: 240,
   QUIET_ZONE_MODULES: 4,
 });
+
+export const QR_SYNC_SURFACE_ID = 37; /* CSG_SURF_ID_QRSYNC */
+export const QR_CENTER_BADGE_PATH = "/brand/svg/qr-center-badge.svg";
+export const SYNC_TOKEN_STORAGE_KEY = "csg.sync.token.v1";
+export const SYNC_SESSIONS_STORAGE_KEY = "csg.sync.sessions.v1";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const XLINK_NS = "http://www.w3.org/1999/xlink";
+
+const BLOCKED_URI_SCHEMES = Object.freeze([
+  "javascript:",
+  "data:",
+  "vbscript:",
+  "file:",
+  "filesystem:",
+  "blob:",
+  "about:",
+]);
+
+const ALLOWED_SVG_TAGS = new Set([
+  "svg",
+  "g",
+  "path",
+  "rect",
+  "circle",
+  "ellipse",
+  "line",
+  "polyline",
+  "polygon",
+  "defs",
+  "clippath",
+  "lineargradient",
+  "radialgradient",
+  "stop",
+  "title",
+  "image",
+]);
+
+const SENSITIVE_SESSION_KEYS = Object.freeze([
+  "token",
+  "enrolledToken",
+  "bearer",
+  "accessToken",
+  "refreshToken",
+  "secret",
+  "chain_seed",
+  "chainSeed",
+  "enroll_code",
+  "enrollCode",
+  "code",
+  "phrase",
+  "words",
+  "syncWords",
+  "password",
+  "apiKey",
+]);
 
 const FOCUSABLE_SEL =
   'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -53,6 +117,305 @@ function dispatchQrJs2Wasm(nodeId, eventMask, payload) {
     const raw = typeof payload === "string" ? payload : JSON.stringify(payload || {});
     Promise.resolve(client.dispatchEvent(nodeId, eventMask, raw)).catch(() => {});
   } catch {}
+}
+
+function resolveStorage(storage) {
+  if (storage) return storage;
+  try {
+    return typeof globalThis !== "undefined" && globalThis.localStorage
+      ? globalThis.localStorage
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getEnrolledBearerToken(storage = null) {
+  const st = resolveStorage(storage);
+  if (!st || typeof st.getItem !== "function") return null;
+  try {
+    const val = st.getItem(SYNC_TOKEN_STORAGE_KEY);
+    return typeof val === "string" && val.trim() ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveEnrolledBearerToken(token, storage = null) {
+  const st = resolveStorage(storage);
+  if (!st || typeof st.setItem !== "function") return false;
+  try {
+    const clean = typeof token === "string" ? token.trim() : "";
+    if (!clean) {
+      if (typeof st.removeItem === "function") st.removeItem(SYNC_TOKEN_STORAGE_KEY);
+      return true;
+    }
+    st.setItem(SYNC_TOKEN_STORAGE_KEY, clean);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeSessionMetadata(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const copy = {};
+  for (const key of Object.keys(raw)) {
+    if (SENSITIVE_SESSION_KEYS.includes(key)) continue;
+    copy[key] = raw[key];
+  }
+  const kind = String(copy.kind || "darkmatter-daemon").trim().toLowerCase();
+  const id = String(copy.id || copy.deviceId || copy.device_id || "").trim();
+  const endpointRaw = typeof copy.endpoint === "string" ? copy.endpoint.trim() : "";
+  const endpointCheck = endpointRaw ? validateSyncHubUrl(endpointRaw) : null;
+  const endpoint = endpointCheck && endpointCheck.ok ? endpointCheck.url : undefined;
+  const host = typeof copy.host === "string" && isSafeHostValue(copy.host) ? copy.host.trim() : undefined;
+  const label = String(copy.label || copy.name || id || host || kind).trim();
+  const chainId = copy.chainId || copy.syncChainId
+    ? String(copy.chainId || copy.syncChainId).trim()
+    : undefined;
+  if (!id && !endpoint && !host) return null;
+  return {
+    id: id || `${kind}:${endpoint || host || label}`,
+    kind,
+    label,
+    name: String(copy.name || label).trim(),
+    host,
+    endpoint,
+    chainId,
+    isDefault: false,
+    online: copy.online !== false,
+    capabilities: Array.isArray(copy.capabilities)
+      ? [...new Set(copy.capabilities.map(String))]
+      : ["sync", "qr"],
+    ts: Number.isFinite(Number(copy.ts)) ? Number(copy.ts) : Date.now(),
+  };
+}
+
+export function recordEnrolledSessionMetadata(meta, storage = null) {
+  const st = resolveStorage(storage);
+  if (!st || typeof st.getItem !== "function" || typeof st.setItem !== "function") return false;
+  const clean = sanitizeSessionMetadata(meta);
+  if (!clean) return false;
+  try {
+    let existing = [];
+    const raw = st.getItem(SYNC_SESSIONS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      existing = Array.isArray(parsed) ? parsed : [];
+    }
+    const next = [];
+    let replaced = false;
+    for (const item of existing) {
+      const safeItem = sanitizeSessionMetadata(item);
+      if (!safeItem) continue;
+      if (safeItem.id === clean.id || (clean.endpoint && safeItem.endpoint === clean.endpoint)) {
+        next.push({ ...safeItem, ...clean, ts: clean.ts });
+        replaced = true;
+      } else {
+        next.push(safeItem);
+      }
+    }
+    if (!replaced) next.push(clean);
+    st.setItem(SYNC_SESSIONS_STORAGE_KEY, JSON.stringify(next));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/*
+ * Strip ASCII whitespace and control characters before scheme checks so inputs
+ * like " java\tscript:alert(1)" cannot bypass URL validation.
+ */
+function stripSchemeObfuscation(raw) {
+  const s = String(raw || "");
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    if (code <= 0x20 || code === 0x7f) continue;
+    out += s[i];
+  }
+  return out;
+}
+
+export function isBlockedUriScheme(raw) {
+  if (typeof raw !== "string") return true;
+  const compact = stripSchemeObfuscation(raw).toLowerCase();
+  for (const scheme of BLOCKED_URI_SCHEMES) {
+    if (compact.startsWith(scheme)) return true;
+  }
+  return false;
+}
+
+function isSafeHostValue(raw) {
+  if (typeof raw !== "string") return false;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 255) return false;
+  if (/[\s/\\@,?#'"%\x00-\x1f\x7f]/.test(trimmed)) return false;
+  if (isBlockedUriScheme(trimmed)) return false;
+  if (trimmed.startsWith("[")) {
+    const m = /^\[([0-9a-fA-F:]+)\](?::(\d{1,5}))?$/.exec(trimmed);
+    if (!m) return false;
+    if (m[2]) {
+      const p = Number(m[2]);
+      if (!Number.isInteger(p) || p < 1 || p > 65535) return false;
+    }
+    return true;
+  }
+  const m = /^([A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?)(?::(\d{1,5}))?$/.exec(trimmed);
+  if (!m) return false;
+  if (m[2]) {
+    const p = Number(m[2]);
+    if (!Number.isInteger(p) || p < 1 || p > 65535) return false;
+  }
+  return true;
+}
+
+export function validateSyncHubUrl(raw) {
+  if (typeof raw !== "string") {
+    return { ok: false, blocked: true, error: "Hub URL must be a string", url: "" };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: false, blocked: true, error: "Hub URL must not be empty", url: "" };
+  }
+  if (/[\x00-\x1f\x7f]/.test(trimmed) || isBlockedUriScheme(trimmed)) {
+    return { ok: false, blocked: true, error: "Blocked URI scheme", url: "" };
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, blocked: true, error: "Invalid hub URL", url: "" };
+  }
+  const protocol = parsed.protocol.toLowerCase();
+  if (protocol !== "http:" && protocol !== "https:") {
+    return { ok: false, blocked: true, error: `Unsupported hub protocol: ${protocol}`, url: "" };
+  }
+  if (parsed.username || parsed.password || !parsed.hostname) {
+    return { ok: false, blocked: true, error: "Hub URL must not contain credentials", url: "" };
+  }
+  return {
+    ok: true,
+    blocked: false,
+    url: parsed.origin + (parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/+$/, "")),
+    origin: parsed.origin,
+    host: parsed.host,
+    protocol,
+  };
+}
+
+export function validateSyncUri(raw) {
+  if (typeof raw !== "string") {
+    return { ok: false, blocked: true, error: "URI must be a string", uri: "" };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: false, blocked: true, error: "URI must not be empty", uri: "" };
+  }
+  if (/[\x00-\x1f\x7f]/.test(trimmed) || isBlockedUriScheme(trimmed)) {
+    return { ok: false, blocked: true, error: "Blocked URI scheme", uri: "" };
+  }
+  const lower = stripSchemeObfuscation(trimmed).toLowerCase();
+  if (lower.startsWith("http://") || lower.startsWith("https://")) {
+    const check = validateSyncHubUrl(trimmed);
+    if (!check.ok) return { ok: false, blocked: true, error: check.error, uri: "" };
+    return { ok: true, blocked: false, uri: trimmed, scheme: check.protocol, hub: check.url };
+  }
+  if (!lower.startsWith("darkmatter://sync")) {
+    return { ok: false, blocked: true, error: "URI must use http(s):// or darkmatter://sync", uri: "" };
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, blocked: true, error: "Malformed darkmatter://sync URI", uri: "" };
+  }
+  if (parsed.protocol.toLowerCase() !== "darkmatter:" || parsed.hostname.toLowerCase() !== "sync") {
+    return { ok: false, blocked: true, error: "URI host must be darkmatter://sync", uri: "" };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, blocked: true, error: "Sync URI must not contain credentials", uri: "" };
+  }
+  const codeRaw = (parsed.searchParams.get("code") || parsed.searchParams.get("enroll_code") || "").trim().toLowerCase();
+  if (codeRaw && !/^[0-9a-f]{32}$/.test(codeRaw)) {
+    return { ok: false, blocked: true, error: "Sync URI code must be 32 lowercase hex chars", uri: "" };
+  }
+  const hubParam = parsed.searchParams.get("hub");
+  let hubUrl = "";
+  let hubHost = "";
+  if (hubParam) {
+    const candidate = /^https?:\/\//i.test(hubParam) ? hubParam : `http://${hubParam}`;
+    const hubCheck = validateSyncHubUrl(candidate);
+    if (!hubCheck.ok) {
+      return { ok: false, blocked: true, error: `Invalid hub in sync URI: ${hubCheck.error}`, uri: "" };
+    }
+    hubUrl = hubCheck.url;
+    hubHost = hubCheck.host;
+  }
+  return {
+    ok: true,
+    blocked: false,
+    uri: trimmed,
+    scheme: "darkmatter:",
+    code: codeRaw || undefined,
+    hub: hubUrl || undefined,
+    host: hubHost || undefined,
+  };
+}
+
+export function parseSyncUri(raw) {
+  const res = validateSyncUri(raw);
+  if (!res.ok) return { ok: false, error: res.error, blocked: res.blocked };
+  if (res.scheme !== "darkmatter:") {
+    return { ok: false, error: "Expected darkmatter://sync URI" };
+  }
+  if (!res.code) {
+    return { ok: false, error: "darkmatter://sync URI missing 32-hex code" };
+  }
+  return {
+    ok: true,
+    payload: {
+      v: 2,
+      host: res.host || "127.0.0.1",
+      hub: res.hub,
+      enroll_code: res.code,
+      uri: res.uri,
+      exp: Math.floor(Date.now() / 1000) + QR_SPEC_LIMITS.DAEMON_TTL_SEC,
+    },
+  };
+}
+
+export function shouldUseCustomQrSync() {
+  try {
+    const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+    return Boolean(
+      applier &&
+      typeof applier.shouldUseCustom === "function" &&
+      applier.shouldUseCustom("qrsync")
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function mountQrSyncSurfaceAB(containerEl, opts = {}) {
+  if (!containerEl || !shouldUseCustomQrSync()) {
+    return { mode: "js", mounted: false };
+  }
+  const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+  if (!applier || typeof applier.mountSurface !== "function") {
+    return { mode: "custom", mounted: false, reason: "no_mount_surface" };
+  }
+  const surfaceId = typeof opts.surfaceId === "number" ? opts.surfaceId : QR_SYNC_SURFACE_ID;
+  Promise.resolve(
+    applier.mountSurface(surfaceId, containerEl, {
+      bindEvents: Boolean(opts.bindEvents),
+      surface: "qrsync",
+    })
+  ).catch(() => {});
+  return { mode: "custom", mounted: true, surfaceId };
 }
 
 const QR_MODAL_SHELL_CSS = `
@@ -86,56 +449,391 @@ const BTN_PRIMARY_CLASS =
 const BTN_SECONDARY_CLASS =
   "agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-base rounded-md gap-1.5 px-2.5";
 
-const ICON_CONTENT_COPY_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg>';
+const BTN_ICON_CLASS =
+  "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-7 w-7 shrink-0 rounded-md";
 
-const ICON_CHECK_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg>';
+const ICON_PATHS = Object.freeze({
+  copy: "M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z",
+  check: "M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z",
+  close: "M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z",
+});
 
-const ICON_CLOSE_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg>';
+function clearElementChildren(el) {
+  if (!el) return;
+  if (typeof el.replaceChildren === "function") {
+    el.replaceChildren();
+    return;
+  }
+  while (el.firstChild) el.removeChild(el.firstChild);
+}
 
-const QR_MODAL_HTML = `<div id="qr-sync-modal" hidden data-qr-state="generating" data-qr-mode="present" aria-hidden="true">
-  <div id="qr-sync-backdrop" role="presentation" data-modal-shell="" data-closed="" data-testid="modal-backdrop" hidden class="fixed inset-0 animate-backdropFadeIn bg-black/50 z-[5000]" style="user-select: none; -webkit-user-select: none;"></div>
-  <div id="qr-sync-positioner" class="flex items-center justify-center p-4 animate-modalFadeIn z-[5000] fixed inset-0 pointer-events-none">
-    <div id="qr-sync-frame" role="dialog" aria-modal="true" aria-labelledby="qr-sync-title" tabindex="-1" data-modal-shell="" data-closed="" data-base-ui-focusable="" hidden class="agy-dialog relative pointer-events-auto shadow-2xl max-h-full bg-card border border-card-border rounded-2xl flex flex-col outline-none w-full p-5 max-w-lg animate-modalScaleIn">
-      <div id="qr-sync-header" class="flex items-center mb-4 justify-between gap-2">
-        <h2 id="qr-sync-title" class="text-lg font-medium text-foreground">Link Device with Sync Chain</h2>
-        <div class="flex items-center gap-1 shrink-0">
-          <button id="qr-copy-all-words" type="button" class="agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-7 w-7 shrink-0 rounded-md" title="Copy 25 sync words" aria-label="Copy 25 sync words">${ICON_CONTENT_COPY_SVG}</button>
-          <button id="qr-sync-close" type="button" data-autofocus="true" class="agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-7 w-7 shrink-0 rounded-md" title="Close" aria-label="Close">${ICON_CLOSE_SVG}</button>
-        </div>
-      </div>
-      <div class="overflow-y-auto flex-1 min-h-0">
-        <div role="tablist" class="flex items-center gap-2 mb-3">
-          <button id="qr-tab-present" type="button" class="${BTN_PRIMARY_CLASS}" role="tab" aria-selected="true" aria-controls="qr-panel-present">Show QR &amp; Words</button>
-          <button id="qr-tab-scan" type="button" class="${BTN_SECONDARY_CLASS}" role="tab" aria-selected="false" aria-controls="qr-panel-scan">Scan / Paste Code</button>
-        </div>
-        <div id="qr-sync-status-badge" class="text-sm text-muted-foreground mb-3" role="status" aria-live="polite">Generating enrollment code...</div>
-        <div id="qr-panel-present" role="tabpanel" aria-labelledby="qr-tab-present" class="flex flex-col gap-3">
-          <div id="qr-sync-svg-slot" class="mx-auto flex h-[240px] w-[240px] items-center justify-center overflow-hidden rounded-xl bg-white text-[#0d0d11] shadow-md" aria-label="Enrollment QR code"></div>
-          <div id="qr-sync-ttl" class="text-center text-sm text-muted-foreground tabular-nums">Expires in 30:00</div>
-          <div class="flex items-center justify-center gap-2">
-            <button id="qr-toggle-words" type="button" class="${BTN_SECONDARY_CLASS}" aria-expanded="false" aria-controls="qr-sync-words-grid">Can't scan?</button>
-            <button id="qr-sync-regenerate" type="button" class="${BTN_SECONDARY_CLASS}" hidden>Regenerate</button>
-          </div>
-          <div id="qr-sync-words-grid" class="grid grid-cols-5 gap-2 w-full" style="grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-height:240px;overflow-y:auto;" aria-label="25 sync chain words" hidden></div>
-        </div>
-        <div id="qr-panel-scan" role="tabpanel" aria-labelledby="qr-tab-scan" class="flex flex-col gap-3" hidden>
-          <video id="qr-scan-video" class="mx-auto h-[240px] w-[240px] rounded-xl bg-black object-cover" playsinline muted></video>
-          <div id="qr-scan-camera-status" class="text-center text-sm text-secondary-foreground">Point camera at the Antigravity enrollment QR code</div>
-          <div class="flex items-center justify-center">
-            <button id="qr-scan-capture" type="button" class="${BTN_SECONDARY_CLASS}" hidden>Capture / Decode</button>
-          </div>
-          <textarea id="qr-scan-manual-input" class="w-full h-24 p-3 rounded-md bg-muted text-foreground border border-border focus:outline-none focus:ring-1 resize-none font-mono text-sm" placeholder="Paste QR JSON payload or 25 space-separated sync chain words..." aria-label="Manual sync code or 25 words"></textarea>
-          <div class="flex items-center justify-end gap-2">
-            <button id="qr-scan-manual-submit" type="button" class="${BTN_PRIMARY_CLASS}">Link Device</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>`;
+function createIconSvgElement(doc, kind) {
+  const pathData = ICON_PATHS[kind];
+  if (!pathData || typeof doc.createElementNS !== "function") return null;
+  const svg = doc.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("width", "16");
+  svg.setAttribute("height", "16");
+  svg.setAttribute("viewBox", "0 -960 960 960");
+  svg.setAttribute("fill", "currentColor");
+  svg.setAttribute("aria-hidden", "true");
+  const path = doc.createElementNS(SVG_NS, "path");
+  path.setAttribute("d", pathData);
+  svg.appendChild(path);
+  return svg;
+}
+
+function setButtonIcon(btn, kind) {
+  if (!btn) return;
+  const doc = btn.ownerDocument || (typeof document !== "undefined" ? document : null);
+  if (!doc) return;
+  const svg = createIconSvgElement(doc, kind);
+  clearElementChildren(btn);
+  if (svg) btn.appendChild(svg);
+}
+
+function sanitizeSvgNodeTree(root) {
+  if (!root || !root.nodeName) return null;
+  const rootTag = root.nodeName.toLowerCase();
+  if (rootTag !== "svg") return null;
+
+  const walk = (el) => {
+    const children = Array.from(el.childNodes || []);
+    for (const child of children) {
+      if (child.nodeType === 1) {
+        const tag = String(child.nodeName || "").toLowerCase();
+        if (!ALLOWED_SVG_TAGS.has(tag)) {
+          el.removeChild(child);
+          continue;
+        }
+        if (child.attributes) {
+          const drop = [];
+          for (let i = 0; i < child.attributes.length; i++) {
+            const attr = child.attributes[i];
+            const name = String(attr.name || "");
+            const lower = name.toLowerCase();
+            const val = String(attr.value || "").trim();
+            if (lower.startsWith("on") || lower === "style") {
+              drop.push(name);
+              continue;
+            }
+            if (lower === "href" || lower === "xlink:href") {
+              const safeLocalRef = val.startsWith("#") && /^[#][A-Za-z0-9._-]+$/.test(val);
+              const safeBadge = tag === "image" && val === QR_CENTER_BADGE_PATH;
+              if (!safeLocalRef && !safeBadge) {
+                drop.push(name);
+              }
+              continue;
+            }
+            if (val.toLowerCase().includes("javascript:") || val.toLowerCase().includes("vbscript:")) {
+              drop.push(name);
+            }
+          }
+          for (const name of drop) {
+            child.removeAttribute(name);
+            if (name.toLowerCase() === "xlink:href" && typeof child.removeAttributeNS === "function") {
+              child.removeAttributeNS(XLINK_NS, "href");
+            }
+          }
+        }
+        walk(child);
+      } else if (child.nodeType !== 3) {
+        el.removeChild(child);
+      }
+    }
+  };
+
+  if (root.attributes) {
+    const dropRoot = [];
+    for (let i = 0; i < root.attributes.length; i++) {
+      const name = String(root.attributes[i].name || "");
+      const lower = name.toLowerCase();
+      if (lower.startsWith("on") || lower === "style") dropRoot.push(name);
+    }
+    for (const name of dropRoot) root.removeAttribute(name);
+  }
+  walk(root);
+  return root;
+}
+
+function attachEstrogenCenterBadgeIfNeeded(svgEl, doc) {
+  if (!svgEl || !doc || typeof doc.createElementNS !== "function") return;
+  if (svgEl.getAttribute("data-qr-center-mark") !== "1") return;
+  if (svgEl.querySelector && svgEl.querySelector(".csg-qr-center-badge")) return;
+  const vb = (svgEl.getAttribute("viewBox") || "").trim().split(/\s+/).map(Number);
+  if (vb.length !== 4 || !vb.every(Number.isFinite) || vb[2] <= 0 || vb[3] <= 0) return;
+  const badgeSize = Math.round(vb[2] * 0.2 * 100) / 100;
+  const x = Math.round(((vb[2] - badgeSize) / 2) * 100) / 100;
+  const y = Math.round(((vb[3] - badgeSize) / 2) * 100) / 100;
+  const img = doc.createElementNS(SVG_NS, "image");
+  img.setAttribute("href", QR_CENTER_BADGE_PATH);
+  img.setAttribute("x", String(x));
+  img.setAttribute("y", String(y));
+  img.setAttribute("width", String(badgeSize));
+  img.setAttribute("height", String(badgeSize));
+  img.setAttribute("class", "csg-qr-center-badge");
+  img.setAttribute("aria-hidden", "true");
+  svgEl.appendChild(img);
+}
+
+function mountSanitizedSvg(containerEl, svgMarkup) {
+  if (!containerEl || typeof svgMarkup !== "string") return false;
+  const trimmed = svgMarkup.trim();
+  if (!trimmed.startsWith("<svg") || typeof DOMParser !== "function") return false;
+  const doc = containerEl.ownerDocument || (typeof document !== "undefined" ? document : null);
+  if (!doc) return false;
+  try {
+    const parser = new DOMParser();
+    const parsed = parser.parseFromString(trimmed, "image/svg+xml");
+    if (!parsed || parsed.querySelector("parsererror")) return false;
+    const rawSvg = parsed.documentElement;
+    if (!rawSvg || rawSvg.nodeName.toLowerCase() !== "svg") return false;
+    const imported = typeof doc.importNode === "function" ? doc.importNode(rawSvg, true) : rawSvg;
+    const clean = sanitizeSvgNodeTree(imported);
+    if (!clean) return false;
+    attachEstrogenCenterBadgeIfNeeded(clean, doc);
+    if (typeof containerEl.replaceChildren === "function") {
+      containerEl.replaceChildren(clean);
+    } else {
+      clearElementChildren(containerEl);
+      containerEl.appendChild(clean);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function createEl(doc, tag, attrs = {}, text = "") {
+  const el = doc.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    el.setAttribute(k, v === true ? "" : String(v));
+  }
+  if (text) el.textContent = text;
+  return el;
+}
+
+function buildQrModalDom(doc, rootId) {
+  const root = createEl(doc, "div", {
+    id: rootId,
+    hidden: true,
+    "data-qr-state": "generating",
+    "data-qr-mode": "present",
+    "aria-hidden": "true",
+    "data-csg-dynamic-root": "1",
+  });
+
+  const backdrop = createEl(doc, "div", {
+    id: "qr-sync-backdrop",
+    role: "presentation",
+    "data-modal-shell": "",
+    "data-closed": "",
+    "data-testid": "modal-backdrop",
+    hidden: true,
+    class: "fixed inset-0 animate-backdropFadeIn bg-black/50 z-[5000]",
+  });
+  backdrop.style.userSelect = "none";
+  backdrop.style.webkitUserSelect = "none";
+
+  const positioner = createEl(doc, "div", {
+    id: "qr-sync-positioner",
+    class:
+      "flex items-center justify-center p-4 animate-modalFadeIn z-[5000] fixed inset-0 pointer-events-none",
+  });
+
+  const frame = createEl(doc, "div", {
+    id: "qr-sync-frame",
+    role: "dialog",
+    "aria-modal": "true",
+    "aria-labelledby": "qr-sync-title",
+    tabindex: "-1",
+    "data-modal-shell": "",
+    "data-closed": "",
+    "data-base-ui-focusable": "",
+    hidden: true,
+    class:
+      "agy-dialog relative pointer-events-auto shadow-2xl max-h-full bg-card border border-card-border rounded-2xl flex flex-col outline-none w-full p-5 max-w-lg animate-modalScaleIn",
+  });
+
+  const header = createEl(doc, "div", {
+    id: "qr-sync-header",
+    class: "flex items-center mb-4 justify-between gap-2",
+  });
+  const title = createEl(
+    doc,
+    "h2",
+    { id: "qr-sync-title", class: "text-lg font-medium text-foreground" },
+    "Link Device with Sync Chain"
+  );
+  const headerBtns = createEl(doc, "div", { class: "flex items-center gap-1 shrink-0" });
+  const copyBtn = createEl(doc, "button", {
+    id: "qr-copy-all-words",
+    type: "button",
+    class: BTN_ICON_CLASS,
+    title: "Copy 25 sync words",
+    "aria-label": "Copy 25 sync words",
+  });
+  setButtonIcon(copyBtn, "copy");
+  const closeBtn = createEl(doc, "button", {
+    id: "qr-sync-close",
+    type: "button",
+    "data-autofocus": "true",
+    class: BTN_ICON_CLASS,
+    title: "Close",
+    "aria-label": "Close",
+  });
+  setButtonIcon(closeBtn, "close");
+  headerBtns.append(copyBtn, closeBtn);
+  header.append(title, headerBtns);
+
+  const body = createEl(doc, "div", { class: "overflow-y-auto flex-1 min-h-0" });
+  const tablist = createEl(doc, "div", { role: "tablist", class: "flex items-center gap-2 mb-3" });
+  const tabPresent = createEl(
+    doc,
+    "button",
+    {
+      id: "qr-tab-present",
+      type: "button",
+      class: BTN_PRIMARY_CLASS,
+      role: "tab",
+      "aria-selected": "true",
+      "aria-controls": "qr-panel-present",
+    },
+    "Show QR & Words"
+  );
+  const tabScan = createEl(
+    doc,
+    "button",
+    {
+      id: "qr-tab-scan",
+      type: "button",
+      class: BTN_SECONDARY_CLASS,
+      role: "tab",
+      "aria-selected": "false",
+      "aria-controls": "qr-panel-scan",
+    },
+    "Scan / Paste Code"
+  );
+  tablist.append(tabPresent, tabScan);
+
+  const statusBadge = createEl(
+    doc,
+    "div",
+    {
+      id: "qr-sync-status-badge",
+      class: "text-sm text-muted-foreground mb-3",
+      role: "status",
+      "aria-live": "polite",
+    },
+    "Generating enrollment code..."
+  );
+
+  const panelPresent = createEl(doc, "div", {
+    id: "qr-panel-present",
+    role: "tabpanel",
+    "aria-labelledby": "qr-tab-present",
+    class: "flex flex-col gap-3",
+  });
+  const svgSlot = createEl(doc, "div", {
+    id: "qr-sync-svg-slot",
+    class:
+      "mx-auto flex h-[240px] w-[240px] items-center justify-center overflow-hidden rounded-xl bg-white text-[#0d0d11] shadow-md",
+    "aria-label": "Enrollment QR code",
+  });
+  const ttlEl = createEl(
+    doc,
+    "div",
+    { id: "qr-sync-ttl", class: "text-center text-sm text-muted-foreground tabular-nums" },
+    "Expires in 05:00"
+  );
+  const presActions = createEl(doc, "div", { class: "flex items-center justify-center gap-2" });
+  const toggleWordsBtn = createEl(
+    doc,
+    "button",
+    {
+      id: "qr-toggle-words",
+      type: "button",
+      class: BTN_SECONDARY_CLASS,
+      "aria-expanded": "false",
+      "aria-controls": "qr-sync-words-grid",
+    },
+    "Can't scan?"
+  );
+  const regenBtn = createEl(
+    doc,
+    "button",
+    {
+      id: "qr-sync-regenerate",
+      type: "button",
+      class: BTN_SECONDARY_CLASS,
+      hidden: true,
+    },
+    "Regenerate"
+  );
+  presActions.append(toggleWordsBtn, regenBtn);
+
+  const wordsGrid = createEl(doc, "div", {
+    id: "qr-sync-words-grid",
+    class: "grid grid-cols-5 gap-2 w-full",
+    "aria-label": "25 sync chain words",
+    hidden: true,
+  });
+  wordsGrid.style.gridTemplateColumns = "repeat(5,minmax(0,1fr))";
+  wordsGrid.style.gap = "6px";
+  wordsGrid.style.maxHeight = "240px";
+  wordsGrid.style.overflowY = "auto";
+  panelPresent.append(svgSlot, ttlEl, presActions, wordsGrid);
+
+  const panelScan = createEl(doc, "div", {
+    id: "qr-panel-scan",
+    role: "tabpanel",
+    "aria-labelledby": "qr-tab-scan",
+    class: "flex flex-col gap-3",
+    hidden: true,
+  });
+  const video = createEl(doc, "video", {
+    id: "qr-scan-video",
+    class: "mx-auto h-[240px] w-[240px] rounded-xl bg-black object-cover",
+    playsinline: "",
+    muted: "",
+  });
+  const camStatus = createEl(
+    doc,
+    "div",
+    { id: "qr-scan-camera-status", class: "text-center text-sm text-secondary-foreground" },
+    "Point camera at the Darkmatter enrollment QR code"
+  );
+  const capRow = createEl(doc, "div", { class: "flex items-center justify-center" });
+  const captureBtn = createEl(
+    doc,
+    "button",
+    { id: "qr-scan-capture", type: "button", class: BTN_SECONDARY_CLASS, hidden: true },
+    "Capture / Decode"
+  );
+  capRow.append(captureBtn);
+  const manualInput = createEl(doc, "textarea", {
+    id: "qr-scan-manual-input",
+    class:
+      "w-full h-24 p-3 rounded-md bg-muted text-foreground border border-border focus:outline-none focus:ring-1 resize-none font-mono text-sm",
+    placeholder: "Paste QR JSON payload, darkmatter://sync URI, or 25 sync chain words...",
+    "aria-label": "Manual sync code or 25 words",
+  });
+  const subRow = createEl(doc, "div", { class: "flex items-center justify-end gap-2" });
+  const submitBtn = createEl(
+    doc,
+    "button",
+    { id: "qr-scan-manual-submit", type: "button", class: BTN_PRIMARY_CLASS },
+    "Link Device"
+  );
+  subRow.append(submitBtn);
+  panelScan.append(video, camStatus, capRow, manualInput, subRow);
+
+  body.append(tablist, statusBadge, panelPresent, panelScan);
+  frame.append(header, body);
+  positioner.append(frame);
+  root.append(backdrop, positioner);
+  return root;
+}
 
 function ensureQrModalShellStyle() {
   if (typeof document === "undefined" || !document.head) return;
@@ -152,12 +850,8 @@ export function ensureQrModalRoot(rootId = "qr-sync-modal") {
   if (root) return root;
   ensureQrModalShellStyle();
   if (!document.body) return null;
-  const tpl = document.createElement("template");
-  tpl.innerHTML = QR_MODAL_HTML.trim();
-  root = tpl.content.firstElementChild;
-  if (root && rootId !== "qr-sync-modal") root.id = rootId;
+  root = buildQrModalDom(document, rootId);
   if (root) {
-    root.dataset.csgDynamicRoot = "1";
     document.body.appendChild(root);
   }
   return root;
@@ -166,8 +860,12 @@ export function ensureQrModalRoot(rootId = "qr-sync-modal") {
 export function validateQrPayload(raw) {
   let obj = raw;
   if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (isBlockedUriScheme(trimmed)) {
+      return { ok: false, error: "Blocked URI scheme in QR payload" };
+    }
     try {
-      obj = JSON.parse(raw.trim());
+      obj = JSON.parse(trimmed);
     } catch {
       return { ok: false, error: "Payload is not valid JSON" };
     }
@@ -178,15 +876,44 @@ export function validateQrPayload(raw) {
   if (obj.v !== 2) {
     return { ok: false, error: `Unsupported QR version: ${String(obj.v)}` };
   }
-  if (typeof obj.host !== "string" || !obj.host.trim()) {
-    return { ok: false, error: "Missing host" };
+
+  let hubUrl = "";
+  let hostStr = typeof obj.host === "string" ? obj.host.trim() : "";
+  if (obj.hub !== undefined && obj.hub !== null && obj.hub !== "") {
+    const hubCheck = validateSyncHubUrl(String(obj.hub));
+    if (!hubCheck.ok) {
+      return { ok: false, error: hubCheck.error };
+    }
+    hubUrl = hubCheck.url;
+    if (!hostStr) hostStr = hubCheck.host;
   }
-  if (typeof obj.chain_seed !== "string" || !/^[0-9a-f]{64}$/.test(obj.chain_seed)) {
-    return { ok: false, error: "chain_seed must be 64 lowercase hex chars" };
+  if (!isSafeHostValue(hostStr)) {
+    return { ok: false, error: "Missing or invalid host" };
   }
-  if (typeof obj.enroll_code !== "string" || !/^[0-9a-f]{32}$/.test(obj.enroll_code)) {
+
+  let uriStr = "";
+  if (obj.uri !== undefined && obj.uri !== null && obj.uri !== "") {
+    const uriCheck = validateSyncUri(String(obj.uri));
+    if (!uriCheck.ok) {
+      return { ok: false, error: uriCheck.error };
+    }
+    uriStr = uriCheck.uri;
+  }
+
+  const enrollCode = String(obj.enroll_code || obj.code || "").trim().toLowerCase();
+  if (!/^[0-9a-f]{32}$/.test(enrollCode)) {
     return { ok: false, error: "enroll_code must be 32 lowercase hex chars" };
   }
+
+  const hasSeed = obj.chain_seed !== undefined && obj.chain_seed !== null && obj.chain_seed !== "";
+  if (hasSeed) {
+    if (typeof obj.chain_seed !== "string" || !/^[0-9a-f]{64}$/.test(obj.chain_seed)) {
+      return { ok: false, error: "chain_seed must be 64 lowercase hex chars" };
+    }
+  } else if (!hubUrl && !uriStr) {
+    return { ok: false, error: "chain_seed must be 64 lowercase hex chars" };
+  }
+
   const nowSec = Math.floor(Date.now() / 1000);
   const exp = Number(obj.exp);
   if (!Number.isFinite(exp) || exp <= 0) {
@@ -198,7 +925,17 @@ export function validateQrPayload(raw) {
   if (exp - nowSec > QR_SPEC_LIMITS.MAX_TTL_SEC) {
     return { ok: false, error: "Enrollment QR TTL exceeds 3600s cap" };
   }
-  return { ok: true, payload: obj };
+
+  const normalized = {
+    ...obj,
+    v: 2,
+    host: hostStr,
+    enroll_code: enrollCode,
+    exp,
+  };
+  if (hubUrl) normalized.hub = hubUrl;
+  if (uriStr) normalized.uri = uriStr;
+  return { ok: true, payload: normalized };
 }
 
 export function parseSyncWordsInput(raw) {
@@ -228,6 +965,7 @@ export class QrSyncModalController {
     this.mode = "present"; // "present" | "scan"
     this.payload = null;
     this.words = [];
+    this.uri = "";
     this.expiresAt = 0;
     this.errorMessage = "";
     this.cameraStatus = "idle"; // "idle" | "requesting" | "active" | "denied" | "unsupported"
@@ -240,8 +978,8 @@ export class QrSyncModalController {
     this.returnFocusEl = null;
     this._root = null;
     this._isOpen = false;
+    this._abMountResult = null;
 
-    // Injectable hooks for @Main Worker (edge routes) and @ui-assets / @orchestrator (C11 QR renderer)
     this.onMintEnrollment = opts.onMintEnrollment || null;
     this.onRenderQrSvg = opts.onRenderQrSvg || null;
     this.onApprovePayload = opts.onApprovePayload || null;
@@ -301,6 +1039,16 @@ export class QrSyncModalController {
     if (!root) return false;
     if (!root.isConnected && typeof document !== "undefined" && document.body) {
       document.body.appendChild(root);
+    }
+    if (shouldUseCustomQrSync() && !this._abMountResult) {
+      const slot = document.getElementById("csg-qrsync-ab-slot") || document.createElement("div");
+      if (!slot.id) {
+        slot.id = "csg-qrsync-ab-slot";
+        slot.setAttribute("hidden", "");
+        slot.setAttribute("data-ab-surface", "qrsync");
+        root.appendChild(slot);
+      }
+      this._abMountResult = mountQrSyncSurfaceAB(slot, { bindEvents: false });
     }
     const alreadyOpen = this.isOpen();
     if (!alreadyOpen || !this.returnFocusEl) {
@@ -438,7 +1186,7 @@ export class QrSyncModalController {
   }
 
   switchMode(mode) {
-    this.mode = (mode === "scan" || mode === "join") ? "scan" : "present";
+    this.mode = mode === "scan" || mode === "join" ? "scan" : "present";
     if (this.mode !== "scan") {
       this.stopScanner();
     }
@@ -480,7 +1228,7 @@ export class QrSyncModalController {
     }
   }
 
-  presentEnrollment({ payload, words, svgMarkup }) {
+  presentEnrollment({ payload, words, uri = "", svgMarkup = null }) {
     const check = validateQrPayload(payload);
     if (!check.ok) {
       this.setState(check.expired ? "expired" : "failed", check.error);
@@ -490,8 +1238,18 @@ export class QrSyncModalController {
       this.setState("failed", `Expected ${QR_SPEC_LIMITS.WORD_COUNT} sync words`);
       return false;
     }
+    let safeUri = "";
+    if (uri) {
+      const uriCheck = validateSyncUri(uri);
+      if (!uriCheck.ok) {
+        this.setState("failed", uriCheck.error);
+        return false;
+      }
+      safeUri = uriCheck.uri;
+    }
     this.payload = check.payload;
     this.words = words.slice();
+    this.uri = safeUri || check.payload.uri || "";
     this.expiresAt = check.payload.exp;
 
     this._renderQrSurface(svgMarkup);
@@ -505,15 +1263,13 @@ export class QrSyncModalController {
     const root = this.getRoot();
     const box = root?.querySelector("#qr-sync-svg-slot");
     if (!box) return;
-    if (typeof svgMarkup === "string" && svgMarkup.trim().startsWith("<svg")) {
-      box.innerHTML = svgMarkup;
+    if (typeof svgMarkup === "string" && mountSanitizedSvg(box, svgMarkup)) {
       return;
     }
     const payloadJson = this.payload ? JSON.stringify(this.payload) : "";
     if (this.onRenderQrSvg && payloadJson) {
       const rendered = this.onRenderQrSvg(payloadJson);
-      if (typeof rendered === "string" && rendered.trim().startsWith("<svg")) {
-        box.innerHTML = rendered;
+      if (typeof rendered === "string" && mountSanitizedSvg(box, rendered)) {
         return;
       }
     }
@@ -539,8 +1295,8 @@ export class QrSyncModalController {
             this.onRenderQrSvg = fn;
             const svg = fn(JSON.stringify(this.payload));
             const target = this.getRoot()?.querySelector("#qr-sync-svg-slot");
-            if (target && typeof svg === "string" && svg.trim().startsWith("<svg")) {
-              target.innerHTML = svg;
+            if (target && typeof svg === "string") {
+              mountSanitizedSvg(target, svg);
             }
           }
         })
@@ -553,7 +1309,7 @@ export class QrSyncModalController {
     const root = this.getRoot();
     const grid = root?.querySelector("#qr-sync-words-grid");
     if (!grid) return;
-    grid.innerHTML = "";
+    clearElementChildren(grid);
     this.words.forEach((word, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -726,7 +1482,7 @@ export class QrSyncModalController {
       if (captureBtn) captureBtn.hidden = true;
       if (statusEl) {
         statusEl.textContent =
-          "Camera unavailable in this context. Paste the QR JSON or 25 sync chain words below.";
+          "Camera unavailable in this context. Paste the QR JSON, darkmatter://sync URI, or 25 sync chain words below.";
       }
       return false;
     }
@@ -745,7 +1501,7 @@ export class QrSyncModalController {
       }
       if (hasDetector) {
         if (captureBtn) captureBtn.hidden = true;
-        if (statusEl) statusEl.textContent = "Point camera at the Antigravity enrollment QR code";
+        if (statusEl) statusEl.textContent = "Point camera at the Darkmatter enrollment QR code";
         const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
         const loop = async () => {
           if (this.state !== "scanning" || !this.mediaStream) return;
@@ -814,7 +1570,11 @@ export class QrSyncModalController {
   async submitScannedRaw(rawText) {
     const trimmed = String(rawText || "").trim();
     if (!trimmed) {
-      this.setState("failed", "Paste a QR payload JSON or 25 sync chain words");
+      this.setState("failed", "Paste a QR payload JSON, darkmatter://sync URI, or 25 sync chain words");
+      return false;
+    }
+    if (isBlockedUriScheme(trimmed)) {
+      this.setState("failed", "Blocked URI scheme in scanned input");
       return false;
     }
     let validated;
@@ -824,6 +1584,15 @@ export class QrSyncModalController {
         this.setState(validated.expired ? "expired" : "failed", validated.error);
         return false;
       }
+    } else if (/^darkmatter:\/\//i.test(trimmed)) {
+      validated = parseSyncUri(trimmed);
+      if (!validated.ok) {
+        this.setState("failed", validated.error);
+        return false;
+      }
+    } else if (/^https?:\/\//i.test(trimmed)) {
+      this.setState("failed", "HTTP(S) links cannot redeem directly; paste darkmatter://sync URI, JSON payload, or 25 words");
+      return false;
     } else {
       const wordsRes = parseSyncWordsInput(trimmed);
       if (!wordsRes.ok) {
@@ -865,7 +1634,7 @@ export class QrSyncModalController {
     const copyBtn = root.querySelector("#qr-copy-all-words");
     if (copyBtn) {
       const isCopied = this.state === "copied";
-      copyBtn.innerHTML = isCopied ? ICON_CHECK_SVG : ICON_CONTENT_COPY_SVG;
+      setButtonIcon(copyBtn, isCopied ? "check" : "copy");
       copyBtn.setAttribute("title", isCopied ? "Copied 25 sync words" : "Copy 25 sync words");
       copyBtn.setAttribute("aria-label", isCopied ? "Copied 25 sync words" : "Copy 25 sync words");
       if (isCopied) {
@@ -934,62 +1703,227 @@ export class QrSyncModalController {
   }
 }
 
-export function createEdgeQrHandlers({ baseUrl = "", apiBase = "", getOwnerBearer = null, renderQrSvg = null } = {}) {
-  const effectiveBase = baseUrl || apiBase || "";
+function normalizeMintResponse(data, renderQrSvg) {
+  if (!data || typeof data !== "object" || data.ok === false) {
+    return null;
+  }
+  const nowSec = Math.floor(Date.now() / 1000);
+  const words = Array.isArray(data.words)
+    ? data.words
+    : typeof data.phrase === "string"
+      ? data.phrase.trim().split(/\s+/).filter(Boolean)
+      : [];
+
+  let safeUri = "";
+  if (typeof data.uri === "string" && data.uri.trim()) {
+    const uriCheck = validateSyncUri(data.uri);
+    if (!uriCheck.ok) {
+      throw new Error(`Rejected unsafe QR URI: ${uriCheck.error}`);
+    }
+    safeUri = uriCheck.uri;
+  }
+
+  let safeHub = "";
+  let hubHost = "";
+  if (typeof data.hub === "string" && data.hub.trim()) {
+    const hubCheck = validateSyncHubUrl(data.hub);
+    if (!hubCheck.ok) {
+      throw new Error(`Rejected unsafe hub URL: ${hubCheck.error}`);
+    }
+    safeHub = hubCheck.url;
+    hubHost = hubCheck.host;
+  }
+
+  let payload = null;
+  if (data.payload) {
+    payload = typeof data.payload === "string" ? JSON.parse(data.payload) : { ...data.payload };
+    if (safeHub && !payload.hub) payload.hub = safeHub;
+    if (safeUri && !payload.uri) payload.uri = safeUri;
+  } else {
+    const code = String(data.enroll_code || data.code || "").trim().toLowerCase();
+    if (!/^[0-9a-f]{32}$/.test(code)) {
+      return null;
+    }
+    const exp = Number.isFinite(Number(data.exp)) && Number(data.exp) > 0
+      ? Number(data.exp)
+      : Number.isFinite(Number(data.expiresAt)) && Number(data.expiresAt) > 0
+        ? Math.floor(Number(data.expiresAt) / 1000)
+        : nowSec + QR_SPEC_LIMITS.DAEMON_TTL_SEC;
+    payload = {
+      v: 2,
+      host: hubHost || "127.0.0.1",
+      hub: safeHub || undefined,
+      uri: safeUri || undefined,
+      enroll_code: code,
+      exp,
+    };
+  }
+
+  const svgMarkup =
+    typeof renderQrSvg === "function"
+      ? renderQrSvg(JSON.stringify(payload))
+      : null;
+
+  return {
+    payload,
+    words,
+    uri: safeUri,
+    chainId: data.syncChainId || data.chainId || undefined,
+    hub: safeHub || undefined,
+    svgMarkup,
+  };
+}
+
+function buildRedeemRequestBody(payloadOrWords, opts = {}) {
+  const out = {};
+  if (payloadOrWords && Array.isArray(payloadOrWords.words)) {
+    const words = payloadOrWords.words.map((w) => String(w || "").trim().toLowerCase()).filter(Boolean);
+    out.words = words;
+    out.phrase = words.join(" ");
+  } else if (payloadOrWords && typeof payloadOrWords === "object") {
+    const code = String(payloadOrWords.enroll_code || payloadOrWords.code || "").trim().toLowerCase();
+    if (code) {
+      out.enroll_code = code;
+      out.code = code;
+    }
+    if (typeof payloadOrWords.phrase === "string" && payloadOrWords.phrase.trim()) {
+      out.phrase = payloadOrWords.phrase.trim();
+    }
+  }
+  const devId = opts.deviceId || opts.device_id || "";
+  if (typeof devId === "string" && devId.trim()) {
+    out.device_id = devId.trim();
+    out.deviceLabel = devId.trim();
+  }
+  return out;
+}
+
+export function createEdgeQrHandlers({
+  baseUrl = "",
+  apiBase = "",
+  getOwnerBearer = null,
+  renderQrSvg = null,
+  storage = null,
+  ttlSec = QR_SPEC_LIMITS.DAEMON_TTL_SEC,
+  deviceId = "",
+  fetchImpl = null,
+} = {}) {
+  const rawBase = String(baseUrl || apiBase || "").trim();
+  let effectiveBase = "";
+  if (rawBase) {
+    const check = validateSyncHubUrl(rawBase);
+    if (!check.ok) {
+      throw new Error(`Invalid Sync Hub baseUrl: ${check.error}`);
+    }
+    effectiveBase = check.url;
+  }
+  const doFetch = typeof fetchImpl === "function" ? fetchImpl : (...args) => fetch(...args);
+  const clampedTtl = Math.min(
+    QR_SPEC_LIMITS.DAEMON_TTL_SEC,
+    Math.max(QR_SPEC_LIMITS.MIN_TTL_SEC, Math.floor(Number(ttlSec) || QR_SPEC_LIMITS.DAEMON_TTL_SEC))
+  );
+
   return {
     async onMintEnrollment() {
-      const headers = { "Content-Type": "application/json" };
-      const bearer = typeof getOwnerBearer === "function" ? await getOwnerBearer() : null;
+      const headers = {
+        "Content-Type": "application/json",
+        "X-CSG-CSRF": "1",
+      };
+      const ownerBearer = typeof getOwnerBearer === "function" ? await getOwnerBearer() : null;
+      const bearer = ownerBearer || getEnrolledBearerToken(storage);
       if (bearer) headers.Authorization = `Bearer ${bearer}`;
-      const body = JSON.stringify({ ttl_sec: QR_SPEC_LIMITS.DEFAULT_TTL_SEC });
-      let res = await fetch(`${effectiveBase}/api/sync/qr-code`, {
+      const body = JSON.stringify({ ttl_sec: clampedTtl });
+      let res = await doFetch(`${effectiveBase}/api/sync/qr-code`, {
         method: "POST",
-        credentials: "include",
+        credentials: "omit",
         headers,
         body,
       });
       if (!res.ok && (res.status === 404 || res.status === 405 || res.status === 502 || res.status === 503)) {
-        res = await fetch(`${effectiveBase}/v1/trust/qr-code`, {
+        res = await doFetch(`${effectiveBase}/v1/sync/qr-code`, {
           method: "POST",
-          credentials: "include",
+          credentials: "omit",
           headers,
           body,
         });
       }
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.payload) {
+      if (!res.ok) {
         throw new Error(data.error || `POST /api/sync/qr-code failed (${res.status})`);
       }
-      const payload = typeof data.payload === "string" ? JSON.parse(data.payload) : data.payload;
-      const words = Array.isArray(data.words) ? data.words : [];
-      const svgMarkup =
-        typeof data.svg === "string"
-          ? data.svg
-          : typeof renderQrSvg === "function"
-            ? renderQrSvg(JSON.stringify(payload))
-            : null;
-      return { payload, words, svgMarkup };
+      const normalized = normalizeMintResponse(data, renderQrSvg);
+      if (!normalized) {
+        throw new Error(data.error || "Sync Hub returned invalid QR enrollment payload");
+      }
+      return normalized;
     },
     onRenderQrSvg: renderQrSvg,
     async onApprovePayload(payloadOrWords) {
-      const body = JSON.stringify(payloadOrWords);
-      let res = await fetch(`${effectiveBase}/api/sync/qr-redeem`, {
+      const reqObj = buildRedeemRequestBody(payloadOrWords, { deviceId });
+      const body = JSON.stringify(reqObj);
+      const headers = {
+        "Content-Type": "application/json",
+        "X-CSG-CSRF": "1",
+      };
+      let res = await doFetch(`${effectiveBase}/api/sync/qr-redeem`, {
         method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        credentials: "omit",
+        headers,
         body,
       });
       if (!res.ok && (res.status === 404 || res.status === 405 || res.status === 502 || res.status === 503)) {
-        res = await fetch(`${effectiveBase}/v1/trust/qr-redeem`, {
+        res = await doFetch(`${effectiveBase}/v1/trust/qr-redeem`, {
           method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
+          credentials: "omit",
+          headers,
           body,
         });
       }
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.ok === false) {
         throw new Error(data.error || `POST /api/sync/qr-redeem failed (${res.status})`);
+      }
+
+      const enrolledToken = typeof data.token === "string" ? data.token.trim() : "";
+      if (enrolledToken) {
+        saveEnrolledBearerToken(enrolledToken, storage);
+      }
+
+      const resolvedHub = typeof data.hub === "string" && validateSyncHubUrl(data.hub).ok
+        ? validateSyncHubUrl(data.hub).url
+        : effectiveBase || undefined;
+      const resolvedHost = payloadOrWords && typeof payloadOrWords.host === "string" && isSafeHostValue(payloadOrWords.host)
+        ? payloadOrWords.host.trim()
+        : undefined;
+      const resolvedDeviceId = data.deviceId || data.device_id || deviceId || undefined;
+      const resolvedChainId = data.syncChainId || data.chainId || undefined;
+
+      recordEnrolledSessionMetadata(
+        {
+          id: resolvedDeviceId || resolvedHub || resolvedHost || "darkmatter-sync",
+          kind: "darkmatter-daemon",
+          label: resolvedDeviceId || resolvedHost || "Synced Device",
+          host: resolvedHost,
+          endpoint: resolvedHub,
+          chainId: resolvedChainId,
+          online: true,
+          capabilities: ["sync", "qr"],
+          ts: Date.now(),
+        },
+        storage
+      );
+
+      if (typeof window !== "undefined") {
+        const metaDetail = {
+          deviceId: resolvedDeviceId,
+          chainId: resolvedChainId,
+          hub: resolvedHub,
+          endpoint: resolvedHub,
+          persistent: data.persistent !== false,
+          hasToken: Boolean(enrolledToken),
+        };
+        window.dispatchEvent(new CustomEvent("csg:sync-enrolled", { detail: metaDetail }));
+        window.dispatchEvent(new CustomEvent("csg:sync-session-linked", { detail: metaDetail }));
       }
       return data;
     },
@@ -1034,7 +1968,10 @@ export async function openQrSyncModal(opts = {}) {
 
 if (typeof window !== "undefined") {
   window.csgOpenQrSync = (openerEl = null, opts = {}) => {
-    const isPlainOpts = openerEl && typeof openerEl === "object" && !(typeof HTMLElement !== "undefined" && openerEl instanceof HTMLElement);
+    const isPlainOpts =
+      openerEl &&
+      typeof openerEl === "object" &&
+      !(typeof HTMLElement !== "undefined" && openerEl instanceof HTMLElement);
     const merged = isPlainOpts
       ? { ...openerEl, ...(opts && typeof opts === "object" ? opts : {}) }
       : { ...(opts && typeof opts === "object" ? opts : {}) };

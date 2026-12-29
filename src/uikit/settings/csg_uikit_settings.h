@@ -128,7 +128,15 @@ typedef enum csg_settings_event_id {
 	CSG_SET_EV_TAB_MODS            = 633,
 	CSG_SET_EV_TAB_MULTIMONITOR    = 634,
 	CSG_SET_EV_TAB_COS             = 635,
-	CSG_SET_EV_TAB_ENVIRONMENTS    = 636
+	CSG_SET_EV_TAB_ENVIRONMENTS    = 636,
+	CSG_SET_EV_TAB_ACCOUNT         = 639,
+	CSG_SET_EV_TAB_FEEDBACK        = 640,
+	CSG_SET_EV_ACCOUNT_TELEMETRY   = 641,
+	CSG_SET_EV_ACCOUNT_MARKETING   = 642,
+	CSG_SET_EV_ACCOUNT_HIDE_PII    = 643,
+	CSG_SET_EV_ACCOUNT_SIGN_OUT    = 644,
+	CSG_SET_EV_TAB_FIREJAIL        = 649,
+	CSG_SET_EV_MOBILE_BACK         = 650
 } csg_settings_event_id_t;
 
 typedef enum csg_settings_control_kind {
@@ -250,13 +258,57 @@ typedef struct csg_theme_preset_desc {
 	bool        is_native;
 } csg_theme_preset_desc_t;
 
+typedef struct csg_settings_nav_desc {
+	const char *slug;
+	const char *label;
+	const char *section_id;
+	const char *dom_id;
+	const char *test_id;
+	const char *icon_name;
+	uint16_t    event_id;
+	bool        is_design;
+} csg_settings_nav_desc_t;
+
+typedef struct csg_settings_mobile_header_desc {
+	uint16_t    breakpoint_px;
+	const char *dialog_attr;
+	const char *view_list;
+	const char *view_detail;
+	const char *bar_id;
+	const char *back_id;
+	const char *back_label;
+	const char *title_id;
+	const char *close_id;
+	uint16_t    swipe_edge_px;
+	uint16_t    swipe_dx_px;
+	uint16_t    swipe_dy_max_px;
+} csg_settings_mobile_header_desc_t;
+
+typedef struct csg_settings_primitive_desc {
+	const char *name;
+	const char *class_name;
+	const char *role;
+	const char *description;
+} csg_settings_primitive_desc_t;
+
+typedef struct csg_settings_sync_category_desc {
+	const char *id;
+	const char *state_key;
+	const char *label;
+	const char *description;
+} csg_settings_sync_category_desc_t;
+
 /* Accessors returning static const descriptors (zero heap alloc). */
-const csg_uikit_settings_descriptor_t *csg_uikit_settings_get_descriptor(void);
-const csg_uikit_surface_t             *csg_uikit_settings_surface(void);
-const csg_settings_pane_desc_t        *csg_uikit_settings_find_pane(csg_settings_tab_t tab);
-const csg_default_appearance_t        *csg_uikit_settings_default_appearance(void);
-const csg_theme_preset_desc_t         *csg_uikit_settings_theme_presets(size_t *out_count);
-const csg_theme_preset_desc_t         *csg_uikit_settings_find_theme(const char *name);
+const csg_uikit_settings_descriptor_t   *csg_uikit_settings_get_descriptor(void);
+const csg_uikit_surface_t               *csg_uikit_settings_surface(void);
+const csg_settings_pane_desc_t          *csg_uikit_settings_find_pane(csg_settings_tab_t tab);
+const csg_default_appearance_t          *csg_uikit_settings_default_appearance(void);
+const csg_theme_preset_desc_t           *csg_uikit_settings_theme_presets(size_t *out_count);
+const csg_theme_preset_desc_t           *csg_uikit_settings_find_theme(const char *name);
+const csg_settings_nav_desc_t           *csg_uikit_settings_nav_items(size_t *out_count);
+const csg_settings_mobile_header_desc_t *csg_uikit_settings_mobile_header(void);
+const csg_settings_primitive_desc_t     *csg_uikit_settings_primitives(size_t *out_count);
+const csg_settings_sync_category_desc_t *csg_uikit_settings_sync_categories(size_t *out_count);
 
 /*
  * Event handler routing settings DOM events into csg_settings_state_t and

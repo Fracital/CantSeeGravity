@@ -31,7 +31,7 @@ int main(void) {
 	CHECK(desc->surface == surf);
 	CHECK(strcmp(surf->name, "brand") == 0);
 	CHECK(surf->node_count == 20u);
-	CHECK(strcmp(desc->product_name, "Antigravity") == 0);
+	CHECK(strcmp(desc->product_name, "Darkmatter") == 0);
 	CHECK(strcmp(desc->app_version, "2.43.1") == 0);
 	CHECK(strcmp(desc->watermark_sprite_id, "csg-brand-mark") == 0);
 	CHECK(strcmp(desc->assets_sprite_alias_id, "csg-icon-72") == 0);

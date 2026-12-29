@@ -14,9 +14,9 @@ extern "C" {
 #endif
 
 /*
- * Static-const C11 descriptor + zero-alloc runtime contract for Antigravity
- * Onboarding, Account Setup, Auto-Updater, Provisioning Splash, Telemetry
- * Opt-In, and Usage/Banked-Reset surfaces.
+ * Static-const C11 descriptor + zero-alloc runtime contract for Darkmatter
+ * Onboarding, Account Setup, Auto-Updater, Provisioning Splash, Zero-Telemetry
+ * Defaults, Provider Capabilities, and Usage/Banked-Reset surfaces.
  *
  * Covers all 42 checklist rows updater-onboarding-0001..0042 in
  * docs/checklist/feature_parity.json:
@@ -218,6 +218,40 @@ enum {
 #define CSG_ONB_EVMASK_CLICK (1u << 1)
 #define CSG_ONB_EVMASK_INPUT (1u << 2)
 
+/* Darkmatter onboarding provider capability flags */
+#define CSG_ONB_CAP_PUTER            (1u << 0)
+#define CSG_ONB_CAP_WEB_OAUTH        (1u << 1)
+#define CSG_ONB_CAP_DESKTOP_REQUIRED (1u << 2)
+#define CSG_ONB_CAP_API_KEY          (1u << 3)
+#define CSG_ONB_CAP_GUEST            (1u << 4)
+#define CSG_ONB_CAP_QR_SCAN          (1u << 5)
+
+/* Static-const provider capability descriptor (zero heap allocation) */
+typedef struct csg_onb_provider_spec {
+	const char *id;
+	const char *label;
+	const char *subtitle;
+	const char *badge;
+	uint32_t    capabilities;
+	bool        requires_desktop;
+	bool        web_ready;
+} csg_onb_provider_spec_t;
+
+/* Default profile, theme, and install metadata for Darkmatter onboarding */
+typedef struct csg_onb_defaults {
+	const char *display_name;
+	const char *avatar_url;
+	const char *logo_url;
+	const char *theme_id;
+	const char *theme_label;
+	const char *wallpaper_id;
+	const char *bg_hex;
+	const char *accent_hex;
+	const char *install_cmd;
+	const char *releases_url;
+	bool        festive_december_default;
+} csg_onb_defaults_t;
+
 /* Static-const surface and lookup accessors */
 const csg_uikit_surface_t      *csg_uikit_onboarding_surface(void);
 const csg_uikit_node_t         *csg_uikit_onboarding_find_node(uint16_t id);
@@ -227,6 +261,15 @@ const csg_onb_pref_spec_t      *csg_uikit_onboarding_pref_specs(size_t *out_coun
 const csg_updater_ipc_spec_t   *csg_uikit_onboarding_updater_ipc_specs(size_t *out_count);
 const csg_analytics_rpc_spec_t *csg_uikit_onboarding_analytics_rpcs(size_t *out_count);
 const char                     *csg_uikit_onboarding_changelog_url(void);
+
+/* Provider capability and profile/theme default accessors (zero malloc) */
+const csg_onb_provider_spec_t  *csg_uikit_onboarding_providers(size_t *out_count);
+const csg_onb_provider_spec_t  *csg_uikit_onboarding_find_provider(const char *id);
+const csg_onb_defaults_t       *csg_uikit_onboarding_defaults(void);
+bool csg_uikit_onboarding_provider_is_available(
+	const csg_onb_provider_spec_t *provider,
+	bool is_desktop
+);
 
 /* Zero-alloc onboarding preference store (updater-onboarding-0001..0008) */
 void        csg_onb_prefs_init(csg_onb_prefs_t *prefs);

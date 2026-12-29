@@ -10,9 +10,14 @@
 #include <hiredis/hiredis.h>
 #endif
 
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 struct csg_sync_store {
     uint32_t backends;
@@ -50,20 +55,102 @@ static void copy_str(char *dst, size_t cap, const char *src) {
     dst[n] = '\0';
 }
 
+static bool valid_redis_key_seg(const char *s) {
+    if (!s || s[0] == '\0') return false;
+    for (const unsigned char *p = (const unsigned char *)s; *p != '\0'; ++p) {
+        if (*p == ':' || *p <= 0x20u || *p == 0x7Fu) return false;
+    }
+    return true;
+}
+
+static bool write_all_fd(int fd, const void *buf, size_t len) {
+    const unsigned char *p = (const unsigned char *)buf;
+    size_t done = 0u;
+    while (done < len) {
+        ssize_t n = write(fd, p + done, len - done);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            return false;
+        }
+        if (n == 0) return false;
+        done += (size_t)n;
+    }
+    return true;
+}
+
+static bool read_all_fd(int fd, void *buf, size_t len) {
+    unsigned char *p = (unsigned char *)buf;
+    size_t done = 0u;
+    while (done < len) {
+        ssize_t n = read(fd, p + done, len - done);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            return false;
+        }
+        if (n == 0) return false;
+        done += (size_t)n;
+    }
+    return true;
+}
+
 #ifdef CSG_HAVE_HIREDIS
+static bool parse_strict_int(const char *s, const char *end, int min_val, int max_val, int *out) {
+    if (!s || !end || s >= end) return false;
+    char buf[32];
+    size_t len = (size_t)(end - s);
+    if (len == 0u || len >= sizeof(buf)) return false;
+    for (size_t i = 0u; i < len; ++i) {
+        if (s[i] < '0' || s[i] > '9') return false;
+    }
+    memcpy(buf, s, len);
+    buf[len] = '\0';
+    errno = 0;
+    char *ep = NULL;
+    long v = strtol(buf, &ep, 10);
+    if (errno != 0 || ep != buf + len || v < (long)min_val || v > (long)max_val) {
+        return false;
+    }
+    *out = (int)v;
+    return true;
+}
+
 static bool parse_redis_uri(
     const char *uri,
     char *out_host,
     size_t host_cap,
     int *out_port,
+    char *out_user,
+    size_t user_cap,
     char *out_pass,
     size_t pass_cap,
-    int *out_db
+    int *out_db,
+    bool *out_tls
 ) {
-    if (!uri || strncmp(uri, "redis://", 8u) != 0) return false;
-    const char *p = uri + 8u;
+    if (!uri || !out_host || host_cap == 0u || !out_port ||
+        !out_user || user_cap == 0u || !out_pass || pass_cap == 0u ||
+        !out_db || !out_tls) {
+        return false;
+    }
+    for (const unsigned char *c = (const unsigned char *)uri; *c != '\0'; ++c) {
+        if (*c <= 0x20u || *c == 0x7Fu) return false;
+    }
+
+    const char *p = NULL;
+    bool tls = false;
+    if (strncmp(uri, "rediss://", 9u) == 0) {
+        tls = true;
+        p = uri + 9u;
+    } else if (strncmp(uri, "redis://", 8u) == 0) {
+        tls = false;
+        p = uri + 8u;
+    } else {
+        return false;
+    }
+
     *out_port = 6379;
     *out_db = 0;
+    *out_tls = tls;
+    out_user[0] = '\0';
     out_pass[0] = '\0';
 
     const char *slash = strchr(p, '/');
@@ -71,29 +158,63 @@ static bool parse_redis_uri(
     if (at && (!slash || at < slash)) {
         const char *colon = strchr(p, ':');
         if (colon && colon < at) {
+            size_t ulen = (size_t)(colon - p);
             size_t plen = (size_t)(at - (colon + 1));
-            if (plen >= pass_cap) plen = pass_cap - 1u;
-            memcpy(out_pass, colon + 1, plen);
+            if (ulen >= user_cap || plen >= pass_cap) return false;
+            if (ulen > 0u) memcpy(out_user, p, ulen);
+            out_user[ulen] = '\0';
+            if (plen > 0u) memcpy(out_pass, colon + 1, plen);
+            out_pass[plen] = '\0';
+        } else {
+            size_t plen = (size_t)(at - p);
+            if (plen >= pass_cap) return false;
+            if (plen > 0u) memcpy(out_pass, p, plen);
             out_pass[plen] = '\0';
         }
         p = at + 1;
     }
+
     const char *host_end = slash ? slash : (p + strlen(p));
-    const char *port_sep = strchr(p, ':');
-    if (port_sep && port_sep < host_end) {
-        size_t hlen = (size_t)(port_sep - p);
-        if (hlen == 0u || hlen >= host_cap) return false;
-        memcpy(out_host, p, hlen);
+    if (p >= host_end) return false;
+
+    const char *port_sep = NULL;
+    if (*p == '[') {
+        const char *rb = strchr(p, ']');
+        if (!rb || rb >= host_end || rb == p + 1) return false;
+        size_t hlen = (size_t)(rb - (p + 1));
+        if (hlen >= host_cap) return false;
+        memcpy(out_host, p + 1, hlen);
         out_host[hlen] = '\0';
-        *out_port = atoi(port_sep + 1);
+        if (rb + 1 < host_end) {
+            if (rb[1] != ':') return false;
+            port_sep = rb + 1;
+        }
     } else {
-        size_t hlen = (size_t)(host_end - p);
-        if (hlen == 0u || hlen >= host_cap) return false;
-        memcpy(out_host, p, hlen);
-        out_host[hlen] = '\0';
+        port_sep = strchr(p, ':');
+        if (port_sep && port_sep < host_end) {
+            size_t hlen = (size_t)(port_sep - p);
+            if (hlen == 0u || hlen >= host_cap) return false;
+            memcpy(out_host, p, hlen);
+            out_host[hlen] = '\0';
+        } else {
+            size_t hlen = (size_t)(host_end - p);
+            if (hlen == 0u || hlen >= host_cap) return false;
+            memcpy(out_host, p, hlen);
+            out_host[hlen] = '\0';
+            port_sep = NULL;
+        }
+    }
+
+    if (port_sep) {
+        if (!parse_strict_int(port_sep + 1, host_end, 1, 65535, out_port)) {
+            return false;
+        }
     }
     if (slash && slash[1] != '\0') {
-        *out_db = atoi(slash + 1);
+        const char *db_end = slash + 1 + strlen(slash + 1);
+        if (!parse_strict_int(slash + 1, db_end, 0, 1024, out_db)) {
+            return false;
+        }
     }
     return true;
 }
@@ -101,28 +222,33 @@ static bool parse_redis_uri(
 
 static void load_fallback_file(csg_sync_store_t *st) {
     if (!st || st->fallback_file[0] == '\0') return;
-    FILE *f = fopen(st->fallback_file, "rb");
-    if (!f) return;
+    int fd = open(st->fallback_file, O_RDONLY | O_NOFOLLOW);
+    if (fd < 0) return;
+    struct stat sb;
+    if (fstat(fd, &sb) != 0 || !S_ISREG(sb.st_mode)) {
+        (void)close(fd);
+        return;
+    }
     char magic[8] = {0};
-    if (fread(magic, 1u, 8u, f) != 8u || memcmp(magic, "CSGSTR01", 8u) != 0) {
-        (void)fclose(f);
+    if (!read_all_fd(fd, magic, 8u) || memcmp(magic, "CSGSTR01", 8u) != 0) {
+        (void)close(fd);
         return;
     }
     size_t cc = 0u, rc = 0u, dc = 0u, sc = 0u;
     uint64_t nseq = 0u;
-    if (fread(&cc, sizeof(cc), 1u, f) == 1u &&
-        fread(&rc, sizeof(rc), 1u, f) == 1u &&
-        fread(&dc, sizeof(dc), 1u, f) == 1u &&
-        fread(&sc, sizeof(sc), 1u, f) == 1u &&
-        fread(&nseq, sizeof(nseq), 1u, f) == 1u &&
+    if (read_all_fd(fd, &cc, sizeof(cc)) &&
+        read_all_fd(fd, &rc, sizeof(rc)) &&
+        read_all_fd(fd, &dc, sizeof(dc)) &&
+        read_all_fd(fd, &sc, sizeof(sc)) &&
+        read_all_fd(fd, &nseq, sizeof(nseq)) &&
         cc <= CSG_STORE_MEM_CHAINS &&
         rc <= CSG_STORE_MEM_RECORDS &&
         dc <= CSG_STORE_MEM_DEVICES &&
         sc <= CSG_STORE_MEM_SNAPSHOTS) {
-        if ((cc == 0u || fread(st->chains, sizeof(csg_store_chain_t), cc, f) == cc) &&
-            (rc == 0u || fread(st->records, sizeof(csg_store_record_t), rc, f) == rc) &&
-            (dc == 0u || fread(st->devices, sizeof(csg_store_device_t), dc, f) == dc) &&
-            (sc == 0u || fread(st->snapshots, sizeof(csg_store_snapshot_t), sc, f) == sc)) {
+        if ((cc == 0u || read_all_fd(fd, st->chains, sizeof(csg_store_chain_t) * cc)) &&
+            (rc == 0u || read_all_fd(fd, st->records, sizeof(csg_store_record_t) * rc)) &&
+            (dc == 0u || read_all_fd(fd, st->devices, sizeof(csg_store_device_t) * dc)) &&
+            (sc == 0u || read_all_fd(fd, st->snapshots, sizeof(csg_store_snapshot_t) * sc))) {
             st->chain_count = cc;
             st->record_count = rc;
             st->device_count = dc;
@@ -130,33 +256,35 @@ static void load_fallback_file(csg_sync_store_t *st) {
             st->next_seq = nseq;
         }
     }
-    (void)fclose(f);
+    (void)close(fd);
 }
 
 bool csg_sync_store_flush_fallback(const csg_sync_store_t *st) {
     if (!st || st->fallback_file[0] == '\0') return false;
-    char tmp[300];
-    int n = snprintf(tmp, sizeof(tmp), "%s.tmp", st->fallback_file);
+    char tmp[320];
+    int n = snprintf(tmp, sizeof(tmp), "%s.tmp.XXXXXX", st->fallback_file);
     if (n <= 0 || (size_t)n >= sizeof(tmp)) return false;
-    FILE *f = fopen(tmp, "wb");
-    if (!f) return false;
-    bool ok = fwrite("CSGSTR01", 1u, 8u, f) == 8u &&
-              fwrite(&st->chain_count, sizeof(st->chain_count), 1u, f) == 1u &&
-              fwrite(&st->record_count, sizeof(st->record_count), 1u, f) == 1u &&
-              fwrite(&st->device_count, sizeof(st->device_count), 1u, f) == 1u &&
-              fwrite(&st->snapshot_count, sizeof(st->snapshot_count), 1u, f) == 1u &&
-              fwrite(&st->next_seq, sizeof(st->next_seq), 1u, f) == 1u &&
-              (st->chain_count == 0u || fwrite(st->chains, sizeof(csg_store_chain_t), st->chain_count, f) == st->chain_count) &&
-              (st->record_count == 0u || fwrite(st->records, sizeof(csg_store_record_t), st->record_count, f) == st->record_count) &&
-              (st->device_count == 0u || fwrite(st->devices, sizeof(csg_store_device_t), st->device_count, f) == st->device_count) &&
-              (st->snapshot_count == 0u || fwrite(st->snapshots, sizeof(csg_store_snapshot_t), st->snapshot_count, f) == st->snapshot_count);
-    int crc = fclose(f);
+    int fd = mkstemp(tmp);
+    if (fd < 0) return false;
+    bool ok = fchmod(fd, S_IRUSR | S_IWUSR) == 0 &&
+              write_all_fd(fd, "CSGSTR01", 8u) &&
+              write_all_fd(fd, &st->chain_count, sizeof(st->chain_count)) &&
+              write_all_fd(fd, &st->record_count, sizeof(st->record_count)) &&
+              write_all_fd(fd, &st->device_count, sizeof(st->device_count)) &&
+              write_all_fd(fd, &st->snapshot_count, sizeof(st->snapshot_count)) &&
+              write_all_fd(fd, &st->next_seq, sizeof(st->next_seq)) &&
+              (st->chain_count == 0u || write_all_fd(fd, st->chains, sizeof(csg_store_chain_t) * st->chain_count)) &&
+              (st->record_count == 0u || write_all_fd(fd, st->records, sizeof(csg_store_record_t) * st->record_count)) &&
+              (st->device_count == 0u || write_all_fd(fd, st->devices, sizeof(csg_store_device_t) * st->device_count)) &&
+              (st->snapshot_count == 0u || write_all_fd(fd, st->snapshots, sizeof(csg_store_snapshot_t) * st->snapshot_count)) &&
+              fsync(fd) == 0;
+    int crc = close(fd);
     if (!ok || crc != 0) {
-        (void)remove(tmp);
+        (void)unlink(tmp);
         return false;
     }
     if (rename(tmp, st->fallback_file) != 0) {
-        (void)remove(tmp);
+        (void)unlink(tmp);
         return false;
     }
     return true;
@@ -194,35 +322,46 @@ csg_sync_store_t *csg_sync_store_open(
 #ifdef CSG_HAVE_HIREDIS
     if (effective_redis && effective_redis[0] != '\0') {
         char rhost[128] = {0};
+        char ruser[128] = {0};
         char rpass[128] = {0};
         int rport = 6379;
         int rdb = 0;
-        if (parse_redis_uri(effective_redis, rhost, sizeof(rhost), &rport, rpass, sizeof(rpass), &rdb)) {
-            struct timeval tv = {2, 0};
-            redisContext *rc = redisConnectWithTimeout(rhost, rport, tv);
-            if (rc && rc->err == 0) {
-                bool auth_ok = true;
-                if (rpass[0] != '\0') {
-                    redisReply *rep = (redisReply *)redisCommand(rc, "AUTH %s", rpass);
-                    if (!rep || rep->type == REDIS_REPLY_ERROR) auth_ok = false;
-                    if (rep) freeReplyObject(rep);
-                }
-                if (auth_ok && rdb > 0) {
-                    redisReply *rep = (redisReply *)redisCommand(rc, "SELECT %d", rdb);
-                    if (!rep || rep->type == REDIS_REPLY_ERROR) auth_ok = false;
-                    if (rep) freeReplyObject(rep);
-                }
-                memset(rpass, 0, sizeof(rpass));
-                if (auth_ok) {
-                    st->redis = rc;
-                    st->backends |= CSG_STORE_BACKEND_REDIS;
-                } else {
+        bool rtls = false;
+        if (parse_redis_uri(effective_redis, rhost, sizeof(rhost), &rport,
+                            ruser, sizeof(ruser), rpass, sizeof(rpass), &rdb, &rtls)) {
+            /* Refuse to downgrade rediss:// to plaintext when TLS support is absent. */
+            if (!rtls) {
+                struct timeval tv = {2, 0};
+                redisContext *rc = redisConnectWithTimeout(rhost, rport, tv);
+                if (rc && rc->err == 0) {
+                    bool auth_ok = true;
+                    if (ruser[0] != '\0' && rpass[0] != '\0') {
+                        redisReply *rep = (redisReply *)redisCommand(rc, "AUTH %s %s", ruser, rpass);
+                        if (!rep || rep->type == REDIS_REPLY_ERROR) auth_ok = false;
+                        if (rep) freeReplyObject(rep);
+                    } else if (rpass[0] != '\0') {
+                        redisReply *rep = (redisReply *)redisCommand(rc, "AUTH %s", rpass);
+                        if (!rep || rep->type == REDIS_REPLY_ERROR) auth_ok = false;
+                        if (rep) freeReplyObject(rep);
+                    }
+                    if (auth_ok && rdb > 0) {
+                        redisReply *rep = (redisReply *)redisCommand(rc, "SELECT %d", rdb);
+                        if (!rep || rep->type == REDIS_REPLY_ERROR) auth_ok = false;
+                        if (rep) freeReplyObject(rep);
+                    }
+                    if (auth_ok) {
+                        st->redis = rc;
+                        st->backends |= CSG_STORE_BACKEND_REDIS;
+                    } else {
+                        redisFree(rc);
+                    }
+                } else if (rc) {
                     redisFree(rc);
                 }
-            } else if (rc) {
-                redisFree(rc);
             }
         }
+        memset(ruser, 0, sizeof(ruser));
+        memset(rpass, 0, sizeof(rpass));
     }
 #endif
 
@@ -594,7 +733,8 @@ csg_store_err_t csg_sync_store_upsert_device(
     csg_sync_store_t *st,
     const csg_store_device_t *dev
 ) {
-    if (!st || !dev || dev->sync_chain_id[0] == '\0' || dev->device_id[0] == '\0') {
+    if (!st || !dev || !valid_redis_key_seg(dev->sync_chain_id) ||
+        !valid_redis_key_seg(dev->device_id)) {
         return CSG_STORE_ERR_ARG;
     }
 #ifdef CSG_HAVE_LIBPQ
@@ -627,11 +767,21 @@ csg_store_err_t csg_sync_store_upsert_device(
 #endif
 #ifdef CSG_HAVE_HIREDIS
     if (st->redis) {
-        redisReply *rep = (redisReply *)redisCommand(
-            st->redis, "SET csg:trust:%s:%s %u EX 3600",
-            dev->sync_chain_id, dev->device_id, (unsigned)dev->state
-        );
+        redisReply *rep = NULL;
+        if (dev->state == 2u) {
+            rep = (redisReply *)redisCommand(
+                st->redis, "SET csg:trust:%s:%s 2",
+                dev->sync_chain_id, dev->device_id
+            );
+        } else {
+            rep = (redisReply *)redisCommand(
+                st->redis, "SET csg:trust:%s:%s %u EX 3600",
+                dev->sync_chain_id, dev->device_id, (unsigned)dev->state
+            );
+        }
+        bool ok = rep && rep->type != REDIS_REPLY_ERROR;
         if (rep) freeReplyObject(rep);
+        if (!ok) return CSG_STORE_ERR_BACKEND;
     }
 #endif
     if (st->backends & CSG_STORE_BACKEND_POSTGRES) return CSG_STORE_OK;
@@ -653,7 +803,9 @@ csg_store_err_t csg_sync_store_get_device(
     const char *device_id,
     csg_store_device_t *out_dev
 ) {
-    if (!st || !sync_chain_id || !device_id || !out_dev) return CSG_STORE_ERR_ARG;
+    if (!st || !valid_redis_key_seg(sync_chain_id) || !valid_redis_key_seg(device_id) || !out_dev) {
+        return CSG_STORE_ERR_ARG;
+    }
 #ifdef CSG_HAVE_LIBPQ
     if (st->pg) {
         const char *params[2] = {sync_chain_id, device_id};
@@ -703,12 +855,19 @@ csg_store_err_t csg_sync_store_revoke_device(
     const char *device_id,
     int64_t revoked_sec
 ) {
-    if (!st || !sync_chain_id || !device_id) return CSG_STORE_ERR_ARG;
+    if (!st || !valid_redis_key_seg(sync_chain_id) || !valid_redis_key_seg(device_id)) {
+        return CSG_STORE_ERR_ARG;
+    }
+    bool redis_err = false;
 #ifdef CSG_HAVE_HIREDIS
     if (st->redis) {
+        /* Omit short TTL so revoked devices never silently re-activate in Redis. */
         redisReply *rep = (redisReply *)redisCommand(
-            st->redis, "SET csg:trust:%s:%s 2 EX 3600", sync_chain_id, device_id
+            st->redis, "SET csg:trust:%s:%s 2", sync_chain_id, device_id
         );
+        if (!rep || rep->type == REDIS_REPLY_ERROR) {
+            redis_err = true;
+        }
         if (rep) freeReplyObject(rep);
     }
 #endif
@@ -728,7 +887,7 @@ csg_store_err_t csg_sync_store_revoke_device(
         const char *nt = PQcmdTuples(res);
         int affected = nt ? atoi(nt) : 0;
         PQclear(res);
-        if (s != PGRES_COMMAND_OK) return CSG_STORE_ERR_BACKEND;
+        if (s != PGRES_COMMAND_OK || redis_err) return CSG_STORE_ERR_BACKEND;
         return affected > 0 ? CSG_STORE_OK : CSG_STORE_ERR_NOTFOUND;
     }
 #endif
@@ -739,10 +898,10 @@ csg_store_err_t csg_sync_store_revoke_device(
             st->devices[i].token_hash[0] = '\0';
             st->devices[i].revoked_sec = revoked_sec;
             st->devices[i].updated_ms = revoked_sec * 1000LL;
-            return CSG_STORE_OK;
+            return redis_err ? CSG_STORE_ERR_BACKEND : CSG_STORE_OK;
         }
     }
-    return CSG_STORE_ERR_NOTFOUND;
+    return redis_err ? CSG_STORE_ERR_BACKEND : CSG_STORE_ERR_NOTFOUND;
 }
 
 /* ---- Hot API Snapshot Cache (Redis + Postgres / memory fallback) ---- */
@@ -751,7 +910,8 @@ csg_store_err_t csg_sync_store_cache_put(
     csg_sync_store_t *st,
     const csg_store_snapshot_t *snap
 ) {
-    if (!st || !snap || snap->sync_chain_id[0] == '\0' || snap->endpoint_key[0] == '\0') {
+    if (!st || !snap || !valid_redis_key_seg(snap->sync_chain_id) ||
+        !valid_redis_key_seg(snap->endpoint_key)) {
         return CSG_STORE_ERR_ARG;
     }
     int32_t ttl = snap->ttl_sec > 0 ? snap->ttl_sec : 30;
@@ -807,7 +967,9 @@ csg_store_err_t csg_sync_store_cache_get(
     int64_t now_ms,
     csg_store_snapshot_t *out_snap
 ) {
-    if (!st || !sync_chain_id || !endpoint_key || !out_snap) return CSG_STORE_ERR_ARG;
+    if (!st || !valid_redis_key_seg(sync_chain_id) || !valid_redis_key_seg(endpoint_key) || !out_snap) {
+        return CSG_STORE_ERR_ARG;
+    }
 #ifdef CSG_HAVE_HIREDIS
     if (st->redis) {
         redisReply *rep = (redisReply *)redisCommand(
@@ -815,10 +977,15 @@ csg_store_err_t csg_sync_store_cache_get(
         );
         if (rep) {
             if (rep->type == REDIS_REPLY_STRING && rep->str) {
+                if (rep->len >= sizeof(out_snap->payload_json)) {
+                    freeReplyObject(rep);
+                    return CSG_STORE_ERR_FULL;
+                }
                 memset(out_snap, 0, sizeof(*out_snap));
                 copy_str(out_snap->sync_chain_id, sizeof(out_snap->sync_chain_id), sync_chain_id);
                 copy_str(out_snap->endpoint_key, sizeof(out_snap->endpoint_key), endpoint_key);
-                copy_str(out_snap->payload_json, sizeof(out_snap->payload_json), rep->str);
+                memcpy(out_snap->payload_json, rep->str, rep->len);
+                out_snap->payload_json[rep->len] = '\0';
                 out_snap->updated_ms = now_ms;
                 freeReplyObject(rep);
                 return CSG_STORE_OK;
@@ -850,10 +1017,15 @@ csg_store_err_t csg_sync_store_cache_get(
             PQclear(res);
             return CSG_STORE_ERR_NOTFOUND;
         }
+        const char *payload = PQgetvalue(res, 0, 0);
+        if (!payload || strlen(payload) >= sizeof(out_snap->payload_json)) {
+            PQclear(res);
+            return CSG_STORE_ERR_FULL;
+        }
         memset(out_snap, 0, sizeof(*out_snap));
         copy_str(out_snap->sync_chain_id, sizeof(out_snap->sync_chain_id), sync_chain_id);
         copy_str(out_snap->endpoint_key, sizeof(out_snap->endpoint_key), endpoint_key);
-        copy_str(out_snap->payload_json, sizeof(out_snap->payload_json), PQgetvalue(res, 0, 0));
+        copy_str(out_snap->payload_json, sizeof(out_snap->payload_json), payload);
         copy_str(out_snap->etag, sizeof(out_snap->etag), PQgetvalue(res, 0, 1));
         out_snap->ttl_sec = ttl;
         out_snap->updated_ms = ums;
@@ -880,7 +1052,9 @@ csg_store_err_t csg_sync_store_cache_invalidate(
     const char *sync_chain_id,
     const char *endpoint_key
 ) {
-    if (!st || !sync_chain_id || !endpoint_key) return CSG_STORE_ERR_ARG;
+    if (!st || !valid_redis_key_seg(sync_chain_id) || !valid_redis_key_seg(endpoint_key)) {
+        return CSG_STORE_ERR_ARG;
+    }
 #ifdef CSG_HAVE_HIREDIS
     if (st->redis) {
         redisReply *rep = (redisReply *)redisCommand(

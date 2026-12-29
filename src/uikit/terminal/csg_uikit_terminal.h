@@ -13,8 +13,8 @@ extern "C" {
 #endif
 
 /*
- * Static-const C11 descriptor and CSG1 wire codec for the Antigravity
- * terminal surface, inline command/output card, and shell integration.
+ * Static-const C11 descriptor and CSG1 wire codec for the Darkmatter
+ * terminal surface, Aux side panel, inline command/output card, and shell integration.
  *
  * Grounded in:
  *   - parity/dom/geometry.json (shell idx=5..6 1829x983, aux pane idx=884..891 628.8x983, strip h=40)
@@ -200,11 +200,105 @@ typedef struct {
 	uint8_t  data[CSG_TERM_WIRE_MAX_DATA];
 } csg_term_wire_msg_t;
 
+/* Aux side panel geometry constants (parity/dom/live_rip/aux_panel.html) */
+#define CSG_AUX_STRIP_H          40.0f
+#define CSG_AUX_HEADER_H         40.0f
+#define CSG_AUX_TAB_MIN_W        48.0f /* min-w-12 */
+#define CSG_AUX_TAB_MAX_W       200.0f /* max-w-[200px] */
+#define CSG_AUX_RIGHT_CLUSTER_W  76.0f
+#define CSG_AUX_REVIEW_SIDEBAR_W 288.0f /* w-72 */
+
+/* Node IDs (1..27) for the decoupled Aux side panel surface tree */
+enum {
+	CSG_AUX_NODE_ROOT            = 1,  /* #aux-side-panel */
+	CSG_AUX_NODE_MOBILE_HEADER   = 2,  /* #csg-mobile-aux-header */
+	CSG_AUX_NODE_MOBILE_TITLE    = 3,  /* [data-m-aux-title="1"] */
+	CSG_AUX_NODE_MOBILE_CLOSE    = 4,  /* #csg-mobile-aux-close */
+	CSG_AUX_NODE_STRIP           = 5,  /* [data-side-panel-strip="true"] */
+	CSG_AUX_NODE_SCROLLER        = 6,  /* [data-testid="side-panel-tab-strip-scroller"] */
+	CSG_AUX_NODE_TAB_OVERVIEW    = 7,  /* pinned Overview tab */
+	CSG_AUX_NODE_TAB_REVIEW      = 8,  /* Review Changes tab */
+	CSG_AUX_NODE_TAB_FILES       = 9,  /* Files tab */
+	CSG_AUX_NODE_TAB_BROWSER     = 10, /* Browser tab */
+	CSG_AUX_NODE_TAB_TERMINAL    = 11, /* Terminal tab */
+	CSG_AUX_NODE_TAB_CLOSE       = 12, /* close button inside closable tab */
+	CSG_AUX_NODE_BODY            = 13, /* [data-side-panel-body="true"] */
+	CSG_AUX_NODE_HEADER_OVERVIEW = 14, /* Overview tab pane header */
+	CSG_AUX_NODE_HEADER_BROWSER  = 15, /* Browser tab pane header */
+	CSG_AUX_NODE_HEADER_TERMINAL = 16, /* Terminal tab pane header */
+	CSG_AUX_NODE_HEADER_REVIEW   = 17, /* [data-testid="review-changes-header"] */
+	CSG_AUX_NODE_REVIEW_COUNT    = 18, /* Uncommitted file count pill */
+	CSG_AUX_NODE_REVIEW_STATS    = 19, /* +N/-N diff stats */
+	CSG_AUX_NODE_REVIEW_CLOSE    = 20, /* [data-review-close="true"] */
+	CSG_AUX_NODE_REVIEW_MAIN     = 21, /* [data-review-main-scroll="true"] */
+	CSG_AUX_NODE_REVIEW_SIDEBAR  = 22, /* review aside sidebar */
+	CSG_AUX_NODE_REVIEW_SECTION  = 23, /* [data-testid="review-changes-section-agentEdits"] */
+	CSG_AUX_NODE_REVIEW_FILE_ROW = 24, /* [data-testid="changed-file-row"] */
+	CSG_AUX_NODE_REVIEW_LOADING  = 25, /* [data-testid="review-changes-loading"] */
+	CSG_AUX_NODE_REVIEW_EMPTY    = 26, /* empty state ("No file changes") */
+	CSG_AUX_NODE_TOGGLE_BTN      = 27  /* [data-testid="toggle-aux-sidebar"] */
+};
+
+/* Event handler IDs (5101..5110 reserved for Aux side panel surface) */
+enum {
+	CSG_AUX_EV_SELECT_TAB        = 5101,
+	CSG_AUX_EV_CLOSE_TAB         = 5102,
+	CSG_AUX_EV_CLOSE_PANEL       = 5103,
+	CSG_AUX_EV_CLOSE_REVIEW      = 5104,
+	CSG_AUX_EV_TOGGLE_GROUP      = 5105,
+	CSG_AUX_EV_TOGGLE_FILE       = 5106,
+	CSG_AUX_EV_JUMP_FILE         = 5107,
+	CSG_AUX_EV_TOGGLE_SIDE_PANEL = 5108,
+	CSG_AUX_EV_MOBILE_SWITCH     = 5109,
+	CSG_AUX_EV_MOBILE_CLOSE      = 5110
+};
+
+/* Verbatim Material Symbols weight-300 icon IDs for Aux tabs & headers */
+typedef enum {
+	CSG_AUX_ICON_CLOSE         = 0,
+	CSG_AUX_ICON_FILE          = 1,
+	CSG_AUX_ICON_REVIEW        = 2,
+	CSG_AUX_ICON_TERMINAL      = 3,
+	CSG_AUX_ICON_BROWSER       = 4,
+	CSG_AUX_ICON_OVERVIEW      = 5,
+	CSG_AUX_ICON_TAB           = 6,
+	CSG_AUX_ICON_CHEVRON_RIGHT = 7,
+	CSG_AUX_ICON_KEEP          = 8,
+	CSG_AUX_ICON_COUNT         = 9
+} csg_aux_icon_id_t;
+
+typedef struct {
+	const char *name;
+	const char *view_box;
+	uint16_t    width;
+	uint16_t    height;
+	uint8_t     path_count;
+	const char *paths[3];
+} csg_uikit_aux_icon_t;
+
+typedef struct {
+	const char *id;
+	const char *title;
+	const char *icon_name;
+	bool        default_pinned;
+	bool        default_closable;
+} csg_uikit_aux_tab_desc_t;
+
 /* Descriptor accessors (zero heap allocation, static const) */
 const csg_uikit_surface_t       *csg_uikit_terminal_surface(void);
 const csg_uikit_node_t          *csg_uikit_terminal_find_node(uint16_t id);
 const char                      *csg_uikit_terminal_find_token(const char *css_var);
 const csg_uikit_event_binding_t *csg_uikit_terminal_find_event(uint16_t event_id);
+
+/* Aux side panel descriptors & verbatim icon accessors (zero heap allocation) */
+const csg_uikit_surface_t        *csg_uikit_aux_surface(void);
+const csg_uikit_node_t           *csg_uikit_aux_find_node(uint16_t id);
+const char                       *csg_uikit_aux_find_token(const char *css_var);
+const csg_uikit_event_binding_t  *csg_uikit_aux_find_event(uint16_t event_id);
+const csg_uikit_aux_icon_t       *csg_uikit_aux_icon_by_id(csg_aux_icon_id_t id);
+const csg_uikit_aux_icon_t       *csg_uikit_aux_find_icon(const char *name);
+const csg_uikit_aux_tab_desc_t   *csg_uikit_aux_tabs(size_t *out_count);
+const csg_uikit_aux_tab_desc_t   *csg_uikit_aux_find_tab(const char *id);
 
 /* Wire codec + CSG1 transport helpers (zero heap allocation) */
 size_t    csg_term_wire_encode(uint8_t *out, size_t cap, const csg_term_wire_msg_t *msg);

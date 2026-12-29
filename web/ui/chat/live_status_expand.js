@@ -21,6 +21,7 @@ const TID_ATTR = "data-testi" + "d";
 const LIVE_STATUS_SEL = '[data-csg-live-status="1"]:not([data-csg-subagents-btn="1"])';
 const IDLE_STATUS_SEL = '[data-csg-idle-status="1"], [' + TID_ATTR + '="idle-status-text"]';
 const LIVE_PANEL_ATTR = "data-csg-live-status-panel";
+export const STATUS_EXPAND_SURFACE_ID = 28; /* CSG_SURF_ID_STATUS_EXPAND */
 const EXPANDED_BY_CONV = new Map();
 const CUSTOM_GETTERS = new WeakMap();
 const LAST_STEPS_BY_CONV = new Map();
@@ -111,6 +112,187 @@ const ICON_STOP_CIRCLE_SVG =
 function resolveAllowedStepIconKey(rawIcon) {
   if (typeof rawIcon !== "string" || !rawIcon) return "";
   return /^(?:terminal|file|edit|search|board|tool)$/.test(rawIcon) ? rawIcon : "";
+}
+
+export function shouldUseCustomStatusExpand() {
+  try {
+    const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+    return Boolean(
+      applier &&
+      typeof applier.shouldUseCustom === "function" &&
+      applier.shouldUseCustom("status-expand")
+    );
+  } catch (_) {
+    return false;
+  }
+}
+
+export function mountStatusExpandSurfaceAB(containerEl, opts = {}) {
+  if (!containerEl || !shouldUseCustomStatusExpand()) {
+    return { mode: "js", mounted: false };
+  }
+  const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+  if (!applier || typeof applier.mountSurface !== "function") {
+    return { mode: "custom", mounted: false, reason: "no_mount_surface" };
+  }
+  const surfaceId = (opts && typeof opts.surfaceId === "number")
+    ? opts.surfaceId
+    : STATUS_EXPAND_SURFACE_ID;
+  Promise.resolve(applier.mountSurface(surfaceId, containerEl, {
+    bindEvents: Boolean(opts && opts.bindEvents),
+    surface: "status-expand"
+  })).catch(() => {});
+  return { mode: "custom", mounted: true, surfaceId };
+}
+
+function getLinkedWasmExports() {
+  if (typeof window === "undefined") return null;
+  const candidates = [window.csgRuntime, window.CSGRuntime];
+  for (const rt of candidates) {
+    if (!rt) continue;
+    if (rt.instance && rt.instance.exports) return rt.instance.exports;
+    if (rt.exports && rt.exports.memory) return rt.exports;
+  }
+  return null;
+}
+
+function bindStepRowHandlers(rootEl) {
+  if (!rootEl || typeof rootEl.querySelectorAll !== "function") return;
+  const pills = rootEl.querySelectorAll("button[data-uri]");
+  for (const pill of pills) {
+    if (pill._csgPillBound) continue;
+    pill._csgPillBound = true;
+    const safeHref = pill.getAttribute("data-uri") || "";
+    const rawPath = pill.getAttribute("title") || safeHref;
+    pill.addEventListener("click", (ev) => {
+      if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+      if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("csg:open-file", { detail: { uri: safeHref, path: rawPath } }));
+      }
+    });
+  }
+  const triggers = rootEl.querySelectorAll('[data-csg-step-toggle="1"]');
+  for (const trigger of triggers) {
+    if (trigger._csgToggleBound) continue;
+    trigger._csgToggleBound = true;
+    const rel = trigger.nextElementSibling;
+    const chevWrap = trigger.querySelector("span.inline-flex.shrink-0.items-center");
+    const toggleRow = (ev) => {
+      if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+      const next = trigger.getAttribute("aria-expanded") !== "true";
+      trigger.setAttribute("aria-expanded", next ? "true" : "false");
+      const chevSvg = chevWrap ? chevWrap.firstElementChild : null;
+      if (chevSvg && chevSvg.classList) {
+        chevSvg.classList.toggle("rotate-90", next);
+        chevSvg.classList.toggle("text-secondary-foreground", next);
+      }
+      if (rel) setCollapsibleOpen(rel, next);
+    };
+    trigger.addEventListener("click", toggleRow);
+    trigger.addEventListener("keydown", (ev) => {
+      if (ev && (ev.key === "Enter" || ev.key === " ")) {
+        ev.preventDefault();
+        toggleRow(ev);
+      }
+    });
+  }
+}
+
+function bindRunningCardHandlers(cardEl) {
+  if (!cardEl || typeof cardEl.querySelectorAll !== "function") return;
+  const rows = cardEl.querySelectorAll(`[${TID_ATTR}="subagent-node"]`);
+  for (const row of rows) {
+    if (row._csgSubagentBound) continue;
+    row._csgSubagentBound = true;
+    const labelEl = row.querySelector("span.truncate");
+    const saId = row.getAttribute("data-csg-subagent-id") || (labelEl ? labelEl.textContent : "") || "Subagent";
+    const stopBtn = row.querySelector(`[${TID_ATTR}="subagent-stop"]`);
+    if (stopBtn) {
+      stopBtn.addEventListener("click", (ev) => {
+        if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+        if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+          window.dispatchEvent(new CustomEvent("csg:stop-subagent", { detail: { subagentId: saId } }));
+        }
+      });
+    }
+    row.addEventListener("click", () => {
+      closeRunningItemsPopover();
+      if (typeof window !== "undefined") {
+        if (typeof window.csgOpenAuxTab === "function") window.csgOpenAuxTab("Subagents");
+        if (typeof CustomEvent === "function") {
+          window.dispatchEvent(new CustomEvent("csg:open-aux-tab", {
+            detail: { kind: "Subagents", title: "Subagents", subagentId: saId }
+          }));
+        }
+      }
+    });
+  }
+}
+
+function tryApplyWasmStepsPatch(innerEl, steps) {
+  const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+  const ex = getLinkedWasmExports();
+  if (
+    !applier ||
+    typeof applier.applyPatchBuffer !== "function" ||
+    !ex ||
+    typeof ex.csg_wasm_status_expand_emit_steps !== "function" ||
+    typeof ex.csg_wasm_slot_patch_ptr !== "function" ||
+    typeof ex.csg_wasm_scratch_ptr !== "function" ||
+    typeof ex.csg_wasm_scratch_cap !== "function"
+  ) {
+    return false;
+  }
+  try {
+    const encoder = new globalThis.TextEncoder();
+    const payload = encoder.encode(JSON.stringify(steps));
+    const cap = ex.csg_wasm_scratch_cap();
+    if (payload.byteLength > cap) return false;
+    const sPtr = ex.csg_wasm_scratch_ptr();
+    new Uint8Array(ex.memory.buffer, sPtr, payload.byteLength).set(payload);
+    const patchLen = ex.csg_wasm_status_expand_emit_steps(payload.byteLength);
+    if (patchLen <= 0) return false;
+    const pPtr = ex.csg_wasm_slot_patch_ptr();
+    const patch = new Uint8Array(ex.memory.buffer, pPtr, patchLen).slice();
+    applier.applyPatchBuffer(innerEl, patch);
+    bindStepRowHandlers(innerEl);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function tryApplyWasmRunningCardPatch(cardEl, subagents, tasks) {
+  const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+  const ex = getLinkedWasmExports();
+  if (
+    !applier ||
+    typeof applier.applyPatchBuffer !== "function" ||
+    !ex ||
+    typeof ex.csg_wasm_status_expand_emit_running_card !== "function" ||
+    typeof ex.csg_wasm_slot_patch_ptr !== "function" ||
+    typeof ex.csg_wasm_scratch_ptr !== "function" ||
+    typeof ex.csg_wasm_scratch_cap !== "function"
+  ) {
+    return false;
+  }
+  try {
+    const encoder = new globalThis.TextEncoder();
+    const payload = encoder.encode(JSON.stringify({ subagents, tasks }));
+    const cap = ex.csg_wasm_scratch_cap();
+    if (payload.byteLength > cap) return false;
+    const sPtr = ex.csg_wasm_scratch_ptr();
+    new Uint8Array(ex.memory.buffer, sPtr, payload.byteLength).set(payload);
+    const patchLen = ex.csg_wasm_status_expand_emit_running_card(payload.byteLength);
+    if (patchLen <= 0) return false;
+    const pPtr = ex.csg_wasm_slot_patch_ptr();
+    const patch = new Uint8Array(ex.memory.buffer, pPtr, patchLen).slice();
+    applier.applyPatchBuffer(cardEl, patch);
+    bindRunningCardHandlers(cardEl);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 function buildFileExtIconEl(fileBase) {
@@ -383,7 +565,7 @@ export function getLiveStepsFromSnapshot(snapshot) {
     }
   }
 
-  /* Real Antigravity does not mix Swarm Worker subagent rows into the expanded Working tool drawer */
+  /* Keep Swarm Worker subagent rows out of the expanded Working tool drawer */
 
   /* Never repeat the live status header's own focus text inside its expanded drawer */
   const headerFocus = String(snapshot.status_summary || snapshot.focus || snapshot.status_message || "").trim().toLowerCase();
@@ -644,6 +826,12 @@ export function renderLiveStepsInto(panelEl, steps, fallbackLabel = "") {
     panelEl.appendChild(inner);
   }
   const list = Array.isArray(steps) ? steps : [];
+  const useCustom = shouldUseCustomStatusExpand();
+  if (useCustom && tryApplyWasmStepsPatch(inner, list)) {
+    panelEl.setAttribute("data-csg-render-mode", "custom");
+    return;
+  }
+  panelEl.setAttribute("data-csg-render-mode", useCustom ? "custom-fallback" : "js");
   const rowsHost = document.createElement("div");
   rowsHost.className = "flex flex-col gap-0.5";
 
@@ -923,6 +1111,13 @@ export function renderRunningItemsCardContent(cardEl, overviewData) {
     return st === "running" || st === "working" || st === "waiting" || st === "active";
   });
   const tasks = (Array.isArray(data.background_tasks) ? data.background_tasks : []).filter((t) => t && t.running !== false);
+
+  const useCustom = shouldUseCustomStatusExpand();
+  if (useCustom && tryApplyWasmRunningCardPatch(cardEl, subagents, tasks)) {
+    cardEl.setAttribute("data-csg-render-mode", "custom");
+    return subagents.length + tasks.length;
+  }
+  cardEl.setAttribute("data-csg-render-mode", useCustom ? "custom-fallback" : "js");
 
   cardEl.innerHTML = "";
   const divider = document.createElement("div");
@@ -1258,6 +1453,9 @@ export function installLiveStatusDelegation(rootEl = null) {
 
 if (typeof window !== "undefined") {
   window.CSGLiveStatusExpand = {
+    STATUS_EXPAND_SURFACE_ID,
+    shouldUseCustomStatusExpand,
+    mountStatusExpandSurfaceAB,
     attach,
     installLiveStatusDelegation,
     renderLiveStepsInto,

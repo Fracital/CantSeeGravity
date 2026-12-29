@@ -20,6 +20,160 @@ const SHELL_EVENTS = {
   sshSwitchToThisComputer: 1011,
 };
 
+/* Shared document.body attribute MutationObserver dispatcher so independent
+ * modules do not stack duplicate observers over the same element. */
+const _csgBodyAttrHandlers = new Map();
+let _csgBodyAttrObserver = null;
+function onBodyAttrChange(attrNames, handler) {
+  if (typeof handler !== "function" || !Array.isArray(attrNames)) return;
+  for (const name of attrNames) {
+    let set = _csgBodyAttrHandlers.get(name);
+    if (!set) {
+      set = new Set();
+      _csgBodyAttrHandlers.set(name, set);
+    }
+    set.add(handler);
+  }
+  if (typeof MutationObserver !== "function" || !document.body) return;
+  if (_csgBodyAttrObserver) {
+    _csgBodyAttrObserver.disconnect();
+  } else {
+    _csgBodyAttrObserver = new MutationObserver((records) => {
+      const toRun = new Set();
+      for (const rec of records) {
+        if (rec.type !== "attributes" || !rec.attributeName) continue;
+        const handlers = _csgBodyAttrHandlers.get(rec.attributeName);
+        if (handlers) {
+          for (const fn of handlers) toRun.add(fn);
+        }
+      }
+      for (const fn of toRun) fn();
+    });
+  }
+  _csgBodyAttrObserver.observe(document.body, {
+    attributes: true,
+    attributeFilter: Array.from(_csgBodyAttrHandlers.keys()),
+  });
+}
+
+/* Shared ambient animation pause gate: pause background WebGL and snow loops
+ * when the tab is hidden, reduced motion is requested, or a heavy modal dialog
+ * (#csg-settings-dialog / #csg-remote-trust-dialog) is open on top. */
+const _csgAmbientPauseListeners = new Set();
+let _csgAmbientPauseInstalled = false;
+let _csgAmbientReducedMql = null;
+let _csgLastAmbientPaused = false;
+let _csgObservedDialogs = new Map();
+
+function _isElementDialogVisible(el) {
+  if (!el || !el.isConnected) return false;
+  if (el.hidden || el.classList.contains("hidden")) return false;
+  if (el.style && el.style.display === "none") return false;
+  return true;
+}
+
+function isAmbientDialogOpen() {
+  if (typeof document === "undefined") return false;
+  const settingsDlg = document.getElementById("csg-settings-dialog");
+  if (_isElementDialogVisible(settingsDlg)) return true;
+  const trustDlg = document.getElementById("csg-remote-trust-dialog");
+  if (_isElementDialogVisible(trustDlg)) return true;
+  return false;
+}
+
+function prefersAmbientReducedMotion() {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  if (!_csgAmbientReducedMql) {
+    _csgAmbientReducedMql = window.matchMedia("(prefers-reduced-motion: reduce)");
+  }
+  return Boolean(_csgAmbientReducedMql && _csgAmbientReducedMql.matches);
+}
+
+function _notifyAmbientPauseChange() {
+  const paused = Boolean(document.hidden) || prefersAmbientReducedMotion() || isAmbientDialogOpen();
+  if (paused === _csgLastAmbientPaused) return;
+  _csgLastAmbientPaused = paused;
+  for (const fn of _csgAmbientPauseListeners) {
+    try { fn(paused); } catch (_) {}
+  }
+  try {
+    window.dispatchEvent(new CustomEvent("csg:ambient-pause-changed", { detail: { paused } }));
+  } catch (_) {}
+}
+
+function _syncObservedDialogs() {
+  if (typeof MutationObserver !== "function" || typeof document === "undefined") return;
+  const ids = ["csg-settings-dialog", "csg-remote-trust-dialog"];
+  const live = new Set();
+  for (const id of ids) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    live.add(el);
+    if (!_csgObservedDialogs.has(el)) {
+      const obs = new MutationObserver(_notifyAmbientPauseChange);
+      obs.observe(el, { attributes: true, attributeFilter: ["class", "style", "hidden", "open"] });
+      _csgObservedDialogs.set(el, obs);
+    }
+  }
+  for (const [el, obs] of _csgObservedDialogs.entries()) {
+    if (!live.has(el)) {
+      obs.disconnect();
+      _csgObservedDialogs.delete(el);
+    }
+  }
+  _notifyAmbientPauseChange();
+}
+
+function subscribeAmbientPause(fn) {
+  if (typeof fn !== "function") return () => {};
+  _csgAmbientPauseListeners.add(fn);
+  if (!_csgAmbientPauseInstalled && typeof document !== "undefined") {
+    _csgAmbientPauseInstalled = true;
+    _csgLastAmbientPaused = Boolean(document.hidden) || prefersAmbientReducedMotion() || isAmbientDialogOpen();
+    document.addEventListener("visibilitychange", _notifyAmbientPauseChange);
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+      if (!_csgAmbientReducedMql) {
+        _csgAmbientReducedMql = window.matchMedia("(prefers-reduced-motion: reduce)");
+      }
+      if (_csgAmbientReducedMql && typeof _csgAmbientReducedMql.addEventListener === "function") {
+        _csgAmbientReducedMql.addEventListener("change", _notifyAmbientPauseChange);
+      } else if (_csgAmbientReducedMql && typeof _csgAmbientReducedMql.addListener === "function") {
+        _csgAmbientReducedMql.addListener(_notifyAmbientPauseChange);
+      }
+    }
+    if (typeof MutationObserver === "function" && document.body) {
+      _syncObservedDialogs();
+      const bodyChildObs = new MutationObserver((records) => {
+        for (const rec of records) {
+          if (rec.type === "childList" && (rec.addedNodes.length || rec.removedNodes.length)) {
+            let relevant = false;
+            for (const n of rec.addedNodes) {
+              if (n && n.nodeType === 1 && (n.id === "csg-settings-dialog" || n.id === "csg-remote-trust-dialog")) {
+                relevant = true;
+                break;
+              }
+            }
+            if (!relevant) {
+              for (const n of rec.removedNodes) {
+                if (n && n.nodeType === 1 && (n.id === "csg-settings-dialog" || n.id === "csg-remote-trust-dialog")) {
+                  relevant = true;
+                  break;
+                }
+              }
+            }
+            if (relevant) {
+              _syncObservedDialogs();
+              break;
+            }
+          }
+        }
+      });
+      bodyChildObs.observe(document.body, { childList: true });
+    }
+  }
+  return () => _csgAmbientPauseListeners.delete(fn);
+}
+
 /* Lightweight frosted toast renderer so window.csgToast() never silently drops (#3045, featgap-b-5) */
 function installShellToastRenderer() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
@@ -652,8 +806,11 @@ function startChristmasSnow() {
     let lastPuffMsLib = 0;
     let prevLenLib = 0;
 
+    const isSnowPausedLib = () =>
+      stoppedLib || document.hidden || reducedMotion || prefersAmbientReducedMotion() || isAmbientDialogOpen();
+
     const scheduleLib = () => {
-      if (document.hidden || reducedMotion) return;
+      if (isSnowPausedLib()) return;
       if (sim.hasActivePuffs()) {
         if (timerIdLib !== null) {
           window.clearTimeout(timerIdLib);
@@ -663,7 +820,7 @@ function startChristmasSnow() {
       } else if (!rafIdLib && timerIdLib === null) {
         timerIdLib = window.setTimeout(() => {
           timerIdLib = null;
-          if (!document.hidden && !reducedMotion && !rafIdLib) {
+          if (!isSnowPausedLib() && !rafIdLib) {
             rafIdLib = window.requestAnimationFrame(stepLib);
           }
         }, 70);
@@ -676,7 +833,7 @@ function startChristmasSnow() {
         stopSnowLib();
         return;
       }
-      if (document.hidden) {
+      if (isSnowPausedLib()) {
         lastTsLib = 0;
         return;
       }
@@ -702,12 +859,11 @@ function startChristmasSnow() {
           scheduleLib();
         }
         prevLenLib = len;
-      });
+      }, { passive: true });
     }
 
     let stoppedLib = false;
-    const stopSnowLib = () => {
-      stoppedLib = true;
+    const cancelSnowLibFrames = () => {
       if (rafIdLib) {
         window.cancelAnimationFrame(rafIdLib);
         rafIdLib = 0;
@@ -716,16 +872,23 @@ function startChristmasSnow() {
         window.clearTimeout(timerIdLib);
         timerIdLib = null;
       }
+      lastTsLib = 0;
     };
-    wireSnowDismissControl(stopSnowLib);
-
-    document.addEventListener("visibilitychange", () => {
-      if (!stoppedLib && !document.hidden && !rafIdLib && timerIdLib === null) {
-        lastTsLib = 0;
-        rafIdLib = window.requestAnimationFrame(stepLib);
+    const unsubPauseLib = subscribeAmbientPause((paused) => {
+      if (stoppedLib) return;
+      if (paused) {
+        cancelSnowLibFrames();
+      } else {
+        scheduleLib();
       }
     });
-    rafIdLib = window.requestAnimationFrame(stepLib);
+    const stopSnowLib = () => {
+      stoppedLib = true;
+      cancelSnowLibFrames();
+      unsubPauseLib();
+    };
+    wireSnowDismissControl(stopSnowLib);
+    scheduleLib();
     return;
   }
 
@@ -839,7 +1002,7 @@ function startChristmasSnow() {
         emitPuff(5, 0.74);
       }
       prevLen = len;
-    });
+    }, { passive: true });
   }
 
   const drawFrame = (dt) => {
@@ -942,40 +1105,57 @@ function startChristmasSnow() {
   drawFrame(0);
   if (reducedMotion) return;
 
+  let stoppedFallback = false;
+  const isFallbackPaused = () =>
+    stoppedFallback || document.hidden || reducedMotion || prefersAmbientReducedMotion() || isAmbientDialogOpen();
+
+  const scheduleFallback = () => {
+    if (!isFallbackPaused() && !rafId) {
+      rafId = window.requestAnimationFrame(step);
+    }
+  };
+
   const step = (ts) => {
+    rafId = 0;
     if (!canvas.isConnected || (canvas.dataset && canvas.dataset.csgSnowOwner === "composer")) {
       stoppedFallback = true;
-      rafId = 0;
       lastTs = 0;
+      unsubPauseFallback();
       return;
     }
-    if (document.hidden) {
-      rafId = 0;
+    if (isFallbackPaused()) {
       lastTs = 0;
       return;
     }
     const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
     lastTs = ts;
     drawFrame(dt);
-    rafId = window.requestAnimationFrame(step);
+    scheduleFallback();
   };
 
-  let stoppedFallback = false;
+  const unsubPauseFallback = subscribeAmbientPause((paused) => {
+    if (stoppedFallback) return;
+    if (paused) {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastTs = 0;
+    } else {
+      lastTs = 0;
+      scheduleFallback();
+    }
+  });
+
   wireSnowDismissControl(() => {
     stoppedFallback = true;
+    unsubPauseFallback();
     if (rafId) {
       window.cancelAnimationFrame(rafId);
       rafId = 0;
     }
   });
-
-  document.addEventListener("visibilitychange", () => {
-    if (!stoppedFallback && !document.hidden && !rafId) {
-      lastTs = 0;
-      rafId = window.requestAnimationFrame(step);
-    }
-  });
-  rafId = window.requestAnimationFrame(step);
+  scheduleFallback();
 }
 
 /* 1:1 port of the real Antigravity WebGL threads & tmobile-velvet shaders from backgrounds.js
@@ -1110,12 +1290,18 @@ function startThreads2DFallback(canvas) {
   let windowVisible = !document.hidden;
   const pauseOnBlur = false;
 
-  const isPaused = () => !windowVisible || document.hidden || (pauseOnBlur && !windowFocused);
+  const isPaused = () =>
+    !windowVisible ||
+    document.hidden ||
+    prefersAmbientReducedMotion() ||
+    isAmbientDialogOpen() ||
+    (pauseOnBlur && !windowFocused);
 
   let w = 1;
   let h = 1;
+  let resizeRaf = 0;
   const resize = () => {
-    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     w = Math.max(1, Math.round(window.innerWidth * dpr));
     h = Math.max(1, Math.round(window.innerHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) {
@@ -1124,10 +1310,23 @@ function startThreads2DFallback(canvas) {
     }
   };
   resize();
-  window.addEventListener("resize", resize);
+  window.addEventListener("resize", () => {
+    if (resizeRaf) return;
+    resizeRaf = window.requestAnimationFrame(() => {
+      resizeRaf = 0;
+      resize();
+      if (isPaused()) drawFrame(performance.now());
+    });
+  }, { passive: true });
 
   const startMs = performance.now();
   let rafId = 0;
+  const stop = () => {
+    if (rafId) {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  };
   const schedule = () => {
     if (!isPaused() && !rafId) rafId = window.requestAnimationFrame(draw);
   };
@@ -1141,9 +1340,7 @@ function startThreads2DFallback(canvas) {
     }
   }, { passive: true });
 
-  const draw = (now) => {
-    rafId = 0;
-    if (isPaused()) return;
+  const drawFrame = (now) => {
     const shaderId = resolveActiveWallpaperId();
     const t = (now - startMs) * 0.00055;
     const pal = readThreadsPalette(shaderId);
@@ -1172,7 +1369,6 @@ function startThreads2DFallback(canvas) {
       grad.addColorStop(1, "rgba(230,214,227,0)");
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
-      rafId = window.requestAnimationFrame(draw);
       return;
     }
 
@@ -1215,26 +1411,36 @@ function startThreads2DFallback(canvas) {
       ctx.stroke();
     }
     ctx.restore();
-    rafId = window.requestAnimationFrame(draw);
   };
-  document.addEventListener("visibilitychange", () => {
+
+  const draw = (now) => {
+    rafId = 0;
+    if (isPaused()) return;
+    drawFrame(now);
+    schedule();
+  };
+  subscribeAmbientPause((paused) => {
     windowVisible = !document.hidden;
-    if (windowVisible) schedule();
+    if (paused) stop();
+    else schedule();
   });
   window.CSGWallpaper = Object.freeze({
     getWallpaper: () => resolveActiveWallpaperId(),
     setWallpaper: (id) => {
       if (id) document.documentElement.setAttribute("data-agy-wallpaper", String(id));
+      drawFrame(performance.now());
       schedule();
     },
     setPauseOnBlur: () => {
       schedule();
     },
     syncPalette: () => {
+      drawFrame(performance.now());
       schedule();
     },
   });
-  draw(startMs);
+  drawFrame(startMs);
+  schedule();
 }
 
 function startThreadsWallpaper() {
@@ -1260,14 +1466,22 @@ function startThreadsWallpaper() {
   let targetMx = 0.5;
   let targetMy = 0.5;
 
+  let lastParallaxDx = "";
+  let lastParallaxDy = "";
+  let cachedCustomMedia = null;
   const updateCustomWallpaperParallax = () => {
     const dx = ((mx - 0.5) * -18).toFixed(2);
     const dy = ((my - 0.5) * -14).toFixed(2);
+    if (dx === lastParallaxDx && dy === lastParallaxDy) return;
+    lastParallaxDx = dx;
+    lastParallaxDy = dy;
     document.documentElement.style.setProperty("--csg-wallpaper-px", `${dx}px`);
     document.documentElement.style.setProperty("--csg-wallpaper-py", `${dy}px`);
-    const customMedia = document.querySelector(".csg-custom-wallpaper-media, [data-csg-custom-wallpaper='1']");
-    if (customMedia) {
-      customMedia.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.04)`;
+    if (!cachedCustomMedia || !cachedCustomMedia.isConnected) {
+      cachedCustomMedia = document.querySelector(".csg-custom-wallpaper-media, [data-csg-custom-wallpaper='1']");
+    }
+    if (cachedCustomMedia) {
+      cachedCustomMedia.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.04)`;
     }
   };
 
@@ -1565,8 +1779,9 @@ function startThreadsWallpaper() {
     gl.uniform2f(activeProg.uRes, canvas.width || 1, canvas.height || 1);
   };
 
+  let resizeRaf = 0;
   const resize = () => {
-    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const w = Math.max(1, Math.round(window.innerWidth * dpr));
     const h = Math.max(1, Math.round(window.innerHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) {
@@ -1581,19 +1796,38 @@ function startThreadsWallpaper() {
   };
   resize();
   activateShader(activeShaderId);
-  window.addEventListener("resize", resize);
+  window.addEventListener("resize", () => {
+    if (resizeRaf) return;
+    resizeRaf = window.requestAnimationFrame(() => {
+      resizeRaf = 0;
+      resize();
+      if (isPaused() && activeShaderId !== "none" && !gl.isContextLost()) {
+        drawFrame(performance.now());
+      }
+    });
+  }, { passive: true });
 
   const isPaused = () =>
-    activeShaderId === "none" || !windowVisible || document.hidden || (pauseOnBlur && !windowFocused) || gl.isContextLost();
+    activeShaderId === "none" ||
+    !windowVisible ||
+    document.hidden ||
+    prefersAmbientReducedMotion() ||
+    isAmbientDialogOpen() ||
+    (pauseOnBlur && !windowFocused) ||
+    gl.isContextLost();
 
   const startMs = performance.now();
   let rafId = 0;
+  const stop = () => {
+    if (rafId) {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  };
   const schedule = () => {
     if (!isPaused() && !rafId) rafId = window.requestAnimationFrame(draw);
   };
-  const draw = (now) => {
-    rafId = 0;
-    if (isPaused()) return;
+  const drawFrame = (now) => {
     mx += (targetMx - mx) * 0.14;
     my += (targetMy - my) * 0.14;
     updateCustomWallpaperParallax();
@@ -1601,7 +1835,12 @@ function startThreadsWallpaper() {
     gl.uniform1f(activeProg.uTime, (now - startMs) * 0.001);
     gl.uniform2f(activeProg.uMouse, mx, my);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    rafId = window.requestAnimationFrame(draw);
+  };
+  const draw = (now) => {
+    rafId = 0;
+    if (isPaused()) return;
+    drawFrame(now);
+    schedule();
   };
 
   window.addEventListener("pointermove", (ev) => {
@@ -1621,14 +1860,20 @@ function startThreadsWallpaper() {
   });
   window.addEventListener("blur", () => {
     windowFocused = false;
+    if (pauseOnBlur) stop();
   });
-  document.addEventListener("visibilitychange", () => {
+  subscribeAmbientPause((paused) => {
     windowVisible = !document.hidden;
-    if (windowVisible) schedule();
+    if (paused) stop();
+    else schedule();
   });
 
   const syncFromThemeOrAttr = () => {
+    cachedCustomMedia = null;
     activateShader(resolveActiveWallpaperId());
+    if (activeShaderId !== "none" && !gl.isContextLost()) {
+      drawFrame(performance.now());
+    }
     schedule();
   };
   window.addEventListener("csg:preferences-synced", syncFromThemeOrAttr);
@@ -1641,9 +1886,7 @@ function startThreadsWallpaper() {
   if (typeof MutationObserver === "function") {
     const attrObs = new MutationObserver(syncFromThemeOrAttr);
     attrObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-agy-wallpaper", "data-csg-theme"] });
-    if (document.body) {
-      attrObs.observe(document.body, { attributes: true, attributeFilter: ["data-agy-theme", "data-csg-theme"] });
-    }
+    onBodyAttrChange(["data-agy-theme", "data-csg-theme"], syncFromThemeOrAttr);
   }
 
   canvas.addEventListener("webglcontextlost", (ev) => {
@@ -1979,11 +2222,12 @@ export function hydrateShell() {
       }
       if (chatSlot) {
         chatSlot.classList.add("hidden");
+        chatSlot.style.display = "none";
         chatSlot.innerHTML = "";
       }
       window.dispatchEvent(new CustomEvent("csg:new-conversation"));
       const input = document.getElementById("csg-shell-prompt");
-      if (input) input.focus();
+      if (input) input.focus({ preventScroll: true });
       notifyCore(SHELL_EVENTS.newConversation, "NewRun");
     });
   }
@@ -1991,6 +2235,7 @@ export function hydrateShell() {
     const chatSlot = document.getElementById("csg-slot-chat");
     if (chatSlot) {
       chatSlot.classList.add("hidden");
+      chatSlot.style.display = "none";
       chatSlot.innerHTML = "";
     }
   });
@@ -2015,6 +2260,7 @@ export function hydrateShell() {
       }
       if (chatSlot) {
         chatSlot.classList.add("hidden");
+        chatSlot.style.display = "none";
         chatSlot.innerHTML = "";
       }
     }
@@ -2024,6 +2270,19 @@ export function hydrateShell() {
   if (tabstripNewTab) {
     tabstripNewTab.addEventListener("click", (ev) => {
       ev.preventDefault();
+      const homeScroll = document.getElementById("home-scroll");
+      const chatSlot = document.getElementById("csg-slot-chat");
+      const alreadyOnNewRun =
+        body.dataset.csgDestination === "NewRun" &&
+        Boolean(homeScroll) &&
+        !homeScroll.hidden &&
+        !homeScroll.classList.contains("hidden") &&
+        (!chatSlot || chatSlot.classList.contains("hidden"));
+      if (alreadyOnNewRun) {
+        const input = document.getElementById("csg-shell-prompt");
+        if (input) input.focus({ preventScroll: true });
+        return;
+      }
       document.getElementById("new-conversation-button")?.click();
     });
   }
@@ -2065,8 +2324,12 @@ function setupShellDropdownsAndProjects() {
     if (activePopover && activePopover.parentNode) {
       activePopover.parentNode.removeChild(activePopover);
     }
+    try { window.CSGProfileDropdown?.close?.(); } catch {}
     const acctMenu = document.getElementById("agy-account-menu");
-    if (acctMenu) acctMenu.remove();
+    if (acctMenu) {
+      if (acctMenu.dataset.owner === "ui-accounts") acctMenu.hidden = true;
+      else acctMenu.remove();
+    }
     const acctBtn = document.getElementById("sidebar-account-footer-button");
     if (acctBtn) acctBtn.setAttribute("aria-expanded", "false");
     try { window.CSGMenus?.closeAll?.(); } catch {}
@@ -2079,7 +2342,14 @@ function setupShellDropdownsAndProjects() {
     if (activeTrigger) activeTrigger.setAttribute("aria-expanded", "false");
     activePopover = null;
     activeTrigger = null;
+    try { window.CSGOverlayCoordinator?.release?.("shell-popover"); } catch (_) {}
   };
+
+  window.addEventListener("csg:close-all-popovers", (ev) => {
+    if (ev?.detail?.except !== "shell-popover" && activePopover) {
+      closePopover();
+    }
+  });
 
   const POPOVER_CHECK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" style="margin-left:auto;flex-shrink:0;"><path d="M382-253.85L168.62-467.23q-8.31-8.31-8.5-20.88t8.5-21.27T189.69-518t21.08,8.69L382-338.15l367.23-367.23q8.31-8.31 20.88-8.5t21.27,8.5T800-684.31t-8.69,21.08L403.08-275q-9.62,9.62-21.08,9.62T360.92-275Z"></path></svg>';
 
@@ -2089,6 +2359,7 @@ function setupShellDropdownsAndProjects() {
       return null;
     }
     closePopover();
+    try { window.CSGOverlayCoordinator?.claim?.("shell-popover", closePopover); } catch (_) {}
     const pop = document.createElement("div");
     pop.className = "csg-popover-menu";
     pop.setAttribute("role", opts.role || "menu");
@@ -2725,7 +2996,7 @@ function setupShellDropdownsAndProjects() {
       }
       if (key.includes("gemini") || key.includes("orchestrator") || key.includes("neon") || key.includes("carbon") || key.includes("hydrogen")) {
         const gid = `csg-sh-gem-${++gemIconSeq}-`;
-        return `<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo" style="display:block;width:14px;height:14px;"><defs><linearGradient id="${gid}b" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient><radialGradient id="${gid}r" cx="50%" cy="6%" r="48%"><stop offset="0%" stop-color="#EA4335"/><stop offset="48%" stop-color="#EA4335" stop-opacity="0.92"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient><radialGradient id="${gid}y" cx="6%" cy="50%" r="48%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="48%" stop-color="#FBBC04" stop-opacity="0.92"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient><radialGradient id="${gid}g" cx="50%" cy="94%" r="48%"><stop offset="0%" stop-color="#34A853"/><stop offset="48%" stop-color="#34A853" stop-opacity="0.92"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient><radialGradient id="${gid}u" cx="94%" cy="50%" r="48%"><stop offset="0%" stop-color="#4285F4"/><stop offset="48%" stop-color="#4285F4" stop-opacity="0.95"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}b)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}u)"/></svg>`;
+        return `<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo agy-model-logo" style="display:block;width:14px;height:14px;"><defs><linearGradient id="${gid}b" x1="15%" y1="15%" x2="85%" y2="85%"><stop offset="0%" stop-color="#b668a4"/><stop offset="48%" stop-color="#3884f4"/><stop offset="100%" stop-color="#4cbd9f"/></linearGradient><radialGradient id="${gid}r" cx="50%" cy="6%" r="52%"><stop offset="0%" stop-color="#b668a4"/><stop offset="45%" stop-color="#994b75" stop-opacity="0.72"/><stop offset="100%" stop-color="#994b75" stop-opacity="0"/></radialGradient><radialGradient id="${gid}y" cx="6%" cy="50%" r="50%"><stop offset="0%" stop-color="#caaa6f"/><stop offset="48%" stop-color="#c8af6c" stop-opacity="0.78"/><stop offset="100%" stop-color="#c8af6c" stop-opacity="0"/></radialGradient><radialGradient id="${gid}g" cx="50%" cy="94%" r="52%"><stop offset="0%" stop-color="#4cbd9f"/><stop offset="48%" stop-color="#3eaf91" stop-opacity="0.78"/><stop offset="100%" stop-color="#3eaf91" stop-opacity="0"/></radialGradient><radialGradient id="${gid}u" cx="94%" cy="50%" r="54%"><stop offset="0%" stop-color="#3990f9"/><stop offset="52%" stop-color="#3884f4" stop-opacity="0.82"/><stop offset="100%" stop-color="#3884f4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}b)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}u)"/></svg>`;
       }
       return '<svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-72" /></svg>';
     };
@@ -3043,7 +3314,7 @@ function setupShellDropdownsAndProjects() {
 
       const rect = moreBtn.getBoundingClientRect();
       menu.style.position = "fixed";
-      menu.style.zIndex = "99992";
+      menu.style.zIndex = "2147482600";
       menu.style.top = `${Math.round(rect.bottom + 4)}px`;
       menu.style.right = `${Math.max(8, Math.round(window.innerWidth - rect.right))}px`;
 
@@ -3229,17 +3500,171 @@ function setupShellDropdownsAndProjects() {
     });
   }
 
-  const historyTitleBtn = document.getElementById("titlebar-history-button");
-  if (historyTitleBtn) {
-    historyTitleBtn.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
+  const USAGE_POPOVER_SEL = '[data-agy-usage-popover="1"]';
+  const closeAnchoredUsagePopover = () => {
+    const existing = document.querySelector(USAGE_POPOVER_SEL);
+    if (existing) existing.remove();
+    const btn = document.getElementById("agy-sidebar-usage-toggle-btn") || document.querySelector('[data-testid="titlebar-usage-toggle"]');
+    if (btn) btn.setAttribute("aria-pressed", "false");
+    window.dispatchEvent(new CustomEvent("csg:usage-toggle", { detail: { open: false } }));
+    try { window.CSGOverlayCoordinator?.release?.("usage-popover"); } catch (_) {}
+  };
+
+  window.addEventListener("csg:close-all-popovers", (ev) => {
+    if (ev?.detail?.except !== "usage-popover" && document.querySelector(USAGE_POPOVER_SEL)) {
+      closeAnchoredUsagePopover();
+    }
+  });
+
+  const openAnchoredUsagePopover = (anchorEl) => {
+    const existing = document.querySelector(USAGE_POPOVER_SEL);
+    if (existing) {
+      closeAnchoredUsagePopover();
+      return false;
+    }
+    try { window.CSGOverlayCoordinator?.claim?.("usage-popover", closeAnchoredUsagePopover); } catch (_) {}
+    const pop = document.createElement("div");
+    pop.setAttribute("data-agy-usage-popover", "1");
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", "Usage");
+    pop.style.cssText =
+      "position:fixed;z-index:2147482110;width:min(320px,calc(100vw - 16px));padding:12px 14px;border-radius:12px;border:1px solid var(--border,rgba(255,255,255,0.12));background:color-mix(in srgb,var(--card,#0f0011) 94%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:var(--foreground,#ececef);box-shadow:0 16px 36px -10px rgba(0,0,0,0.55);display:flex;flex-direction:column;gap:8px;font-size:12.5px;";
+
+    const head = document.createElement("div");
+    head.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;";
+    const title = document.createElement("span");
+    title.style.cssText = "font-size:13px;font-weight:600;";
+    title.textContent = "Usage";
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Close usage popover");
+    closeBtn.textContent = "x";
+    closeBtn.style.cssText = "border:0;background:transparent;color:var(--muted-foreground,#87888f);cursor:pointer;width:24px;height:24px;border-radius:6px;font-size:14px;";
+    closeBtn.addEventListener("click", (e) => { e.stopPropagation(); closeAnchoredUsagePopover(); });
+    head.appendChild(title);
+    head.appendChild(closeBtn);
+    pop.appendChild(head);
+
+    const bodyBox = document.createElement("div");
+    bodyBox.style.cssText = "display:flex;flex-direction:column;gap:6px;color:var(--muted-foreground,#87888f);font-size:12px;line-height:1.4;";
+    bodyBox.textContent = "Loading usage...";
+    pop.appendChild(bodyBox);
+
+    document.body.appendChild(pop);
+    const btn = anchorEl || document.getElementById("agy-sidebar-usage-toggle-btn") || document.querySelector('[data-testid="titlebar-usage-toggle"]');
+    if (btn && typeof btn.getBoundingClientRect === "function") {
+      const r = btn.getBoundingClientRect();
+      const pr = pop.getBoundingClientRect();
+      const left = Math.max(8, Math.min(window.innerWidth - (pr.width || 320) - 8, r.right - (pr.width || 320)));
+      const top = Math.max(40, Math.min(window.innerHeight - (pr.height || 120) - 8, r.bottom + 6));
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+      btn.setAttribute("aria-pressed", "true");
+    } else {
+      pop.style.right = "12px";
+      pop.style.top = "82px";
+    }
+    window.dispatchEvent(new CustomEvent("csg:usage-toggle", { detail: { open: true } }));
+
+    const onOutside = (ev) => {
+      if (!pop.isConnected) {
+        document.removeEventListener("pointerdown", onOutside, true);
+        document.removeEventListener("keydown", onEsc, true);
+        return;
+      }
+      if (pop.contains(ev.target)) return;
+      if (btn && btn.contains(ev.target)) return;
+      closeAnchoredUsagePopover();
+      document.removeEventListener("pointerdown", onOutside, true);
+      document.removeEventListener("keydown", onEsc, true);
+    };
+    const onEsc = (ev) => {
+      if (ev.key === "Escape") {
+        closeAnchoredUsagePopover();
+        document.removeEventListener("pointerdown", onOutside, true);
+        document.removeEventListener("keydown", onEsc, true);
+      }
+    };
+    window.setTimeout(() => {
+      document.addEventListener("pointerdown", onOutside, true);
+      document.addEventListener("keydown", onEsc, true);
+    }, 0);
+
+    const ac = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ac ? window.setTimeout(() => { try { ac.abort(); } catch (_) {} }, 2500) : null;
+    fetch(`${ENV_API_BASE}/api/usage`, { credentials: "include", signal: ac ? ac.signal : undefined })
+      .then((resp) => {
+        if (timer !== null) window.clearTimeout(timer);
+        const ctype = String(resp.headers?.get?.("content-type") || "").toLowerCase();
+        if (!resp.ok || !ctype.includes("json")) throw new Error("unavailable");
+        return resp.json();
+      })
+      .then((data) => {
+        if (!pop.isConnected) return;
+        const rows = Array.isArray(data?.quotas)
+          ? data.quotas
+          : (Array.isArray(data?.models) ? data.models : []);
+        bodyBox.textContent = "";
+        if (!rows.length) {
+          bodyBox.textContent = "No active quota records for this session.";
+          return;
+        }
+        for (const q of rows.slice(0, 6)) {
+          const line = document.createElement("div");
+          line.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--foreground,#ececef);";
+          const name = document.createElement("span");
+          name.textContent = String(q.display_name || q.name || q.model || q.id || "Model");
+          const val = document.createElement("span");
+          val.style.cssText = "color:var(--muted-foreground,#87888f);font-variant-numeric:tabular-nums;";
+          const pct = q.remaining_pct ?? q.remainingPct ?? q.percent;
+          val.textContent = typeof pct === "number" ? `${Math.round(pct)}%` : String(q.status || "OK");
+          line.appendChild(name);
+          line.appendChild(val);
+          bodyBox.appendChild(line);
+        }
+      })
+      .catch(() => {
+        if (timer !== null) window.clearTimeout(timer);
+        if (!pop.isConnected) return;
+        bodyBox.textContent = "Usage unavailable on static web";
+      });
+    return true;
+  };
+
+  window.csgToggleUsagePopover = (anchorEl, forceOpen) => {
+    const inConv = document.body.dataset.csgDestination === "Conversation";
+    if (inConv && overviewHandle && typeof overviewHandle.toggleUsageSection === "function") {
+      closeAnchoredUsagePopover();
       if (typeof toggleFloatingOverviewUsage === "function") {
         toggleFloatingOverviewUsage();
-      } else if (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.toggleUsageSection === "function") {
-        window.CSGOverviewPanel.toggleUsageSection();
+        return true;
       }
+    }
+    if (forceOpen === true && document.querySelector(USAGE_POPOVER_SEL)) {
+      return true;
+    }
+    if (forceOpen === false) {
+      closeAnchoredUsagePopover();
+      return false;
+    }
+    return openAnchoredUsagePopover(anchorEl);
+  };
+
+  const bindUsageClockBtn = (el) => {
+    if (!el || el.dataset.csgUsageBound === "1") return;
+    el.dataset.csgUsageBound = "1";
+    el.addEventListener("click", (ev) => {
+      if (ev && ev.__csgUsageHandled) return;
+      if (ev) ev.__csgUsageHandled = true;
+      ev.preventDefault();
+      ev.stopPropagation();
+      window.csgToggleUsagePopover(el);
     });
+  };
+  bindUsageClockBtn(document.getElementById("titlebar-history-button"));
+  bindUsageClockBtn(document.getElementById("agy-sidebar-usage-toggle-btn"));
+  for (const uEl of document.querySelectorAll('[data-testid="titlebar-usage-toggle"]')) {
+    bindUsageClockBtn(uEl);
   }
 
   /* 5b. Settings modal & Sidebar search dialog */
@@ -3459,8 +3884,9 @@ function setupShellDropdownsAndProjects() {
       { label: "Appearance", keywords: "theme colors font wallpaper glass", shortcut: "", run: () => window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "appearance", pane: "appearance" } })) },
       { label: "New Conversation", keywords: "new chat thread start", shortcut: "Ctrl+Shift+O", run: () => document.getElementById("new-conversation-button")?.click() },
       { label: "Automations", keywords: "cron schedule jobs", shortcut: "", run: () => document.getElementById("automations-button")?.click() },
-      { label: "Plugins", keywords: "plugins marketplace extensions mcp", shortcut: "", run: () => document.getElementById("plugins-button")?.click() },
-      { label: "Toggle Sidebar", keywords: "sidebar hide show navigation", shortcut: "Ctrl+B", run: () => { const b = document.getElementById("sidebar-toggle-button"); if (b) b.click(); else window.dispatchEvent(new CustomEvent("csg:shortcut", { detail: { actionId: "toggle-sidebar" } })); } },
+      { label: "Plugins", keywords: "plugins marketplace extensions", shortcut: "", run: () => document.getElementById("plugins-button")?.click() },
+      { label: "MCP Hub", keywords: "mcp servers connectors tools ida roblox holywisp", shortcut: "", run: () => document.getElementById("mcp-button")?.click() },
+      { label: "Toggle Sidebar", keywords: "sidebar hide show navigation", shortcut: "Ctrl+B", run: () => { const b = document.getElementById("sidebar-toggle"); if (b) b.click(); else window.dispatchEvent(new CustomEvent("csg:shortcut", { detail: { actionId: "toggleSidebar" } })); } },
       { label: "Toggle Overview", keywords: "overview aux panel editor", shortcut: "", run: () => { const b = document.getElementById("titlebar-open-editor"); if (b) b.click(); else window.dispatchEvent(new CustomEvent("csg:open-aux-view", { detail: { view: "Overview" } })); } },
       { label: "Toggle Terminal", keywords: "terminal shell console", shortcut: "Ctrl+`", run: () => window.dispatchEvent(new CustomEvent("csg:toggle-terminal-pane", { detail: { forceOpen: false } })) },
       { label: "Sync", keywords: "qr sync pair device", shortcut: "", run: () => { if (typeof window.csgOpenQrSync === "function") window.csgOpenQrSync(null, { baseUrl: "" }); else window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { baseUrl: "" } })); } },
@@ -3798,7 +4224,8 @@ function setupShellDropdownsAndProjects() {
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
 
   const renderMarkdownFallback = (md) => {
     if (window.CSGChatRenderer && typeof window.CSGChatRenderer.renderMarkdown === "function") {
@@ -3830,17 +4257,30 @@ function setupShellDropdownsAndProjects() {
     activeBottomLockCleanup = null;
   };
   let lastChatSbwVal = "";
+  let cachedChatGutterBoth = null;
+  let cachedChatSlotEl = null;
   let chatSbwRafPending = false;
-  const syncChatScrollbarCompensation = () => {
-    const slot = document.getElementById("csg-slot-chat");
+  let chatScrollRafPending = false;
+  const getChatSlotCached = () => {
+    if (!cachedChatSlotEl || !cachedChatSlotEl.isConnected) {
+      cachedChatSlotEl = document.getElementById("csg-slot-chat");
+      cachedChatGutterBoth = null;
+    }
+    return cachedChatSlotEl;
+  };
+  const syncChatScrollbarCompensation = (refreshGutter = false) => {
+    const slot = getChatSlotCached();
     if (!slot) return;
-    let gutter = "";
-    try {
-      if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
-        gutter = String(window.getComputedStyle(slot).scrollbarGutter || "");
-      }
-    } catch (_) {}
-    const nextVal = gutter.includes("both-edges")
+    if (refreshGutter || cachedChatGutterBoth === null) {
+      let gutter = "";
+      try {
+        if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+          gutter = String(window.getComputedStyle(slot).scrollbarGutter || "");
+        }
+      } catch (_) {}
+      cachedChatGutterBoth = gutter.includes("both-edges");
+    }
+    const nextVal = cachedChatGutterBoth
       ? "0px"
       : `${Math.max(0, Math.round(slot.offsetWidth - slot.clientWidth))}px`;
     if (nextVal !== lastChatSbwVal) {
@@ -3853,12 +4293,11 @@ function setupShellDropdownsAndProjects() {
     chatSbwRafPending = true;
     const run = () => {
       chatSbwRafPending = false;
-      syncChatScrollbarCompensation();
-      if (checkRepin) {
-        const slot = document.getElementById("csg-slot-chat");
-        if (slot && slot.dataset.csgStickyBottom === "1" && (slot.scrollHeight || 0) !== lastChatSlotScrollH) {
-          maybeRepinChatOnResize();
-        }
+      const slot = getChatSlotCached();
+      const scrollH = slot ? (slot.scrollHeight || 0) : 0;
+      syncChatScrollbarCompensation(checkRepin);
+      if (checkRepin && slot && slot.dataset.csgStickyBottom === "1" && scrollH !== lastChatSlotScrollH) {
+        maybeRepinChatOnResize();
       }
     };
     if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
@@ -3868,7 +4307,7 @@ function setupShellDropdownsAndProjects() {
     }
   };
   const maybeRepinChatOnResize = () => {
-    const slot = document.getElementById("csg-slot-chat");
+    const slot = getChatSlotCached();
     if (!slot || document.body.dataset.csgDestination !== "Conversation") return;
     const curH = slot.clientHeight || 0;
     const curW = slot.clientWidth || 0;
@@ -3883,16 +4322,17 @@ function setupShellDropdownsAndProjects() {
     const changed = prevH === 0 || curH !== prevH || curW !== prevW || curSH !== prevSH;
     if (slot.dataset.csgStickyBottom === "1" && changed) {
       stickyRepinActive = true;
-      slot.scrollTop = slot.scrollHeight;
-      lastChatSlotScrollTop = slot.scrollTop || 0;
-      lastChatSlotScrollH = slot.scrollHeight || 0;
+      slot.scrollTop = curSH;
+      lastChatSlotScrollTop = curSH;
+      lastChatSlotScrollH = curSH;
       if (typeof activeSyncAtBottomFn === "function") activeSyncAtBottomFn();
       if (typeof window.requestAnimationFrame === "function") {
         window.requestAnimationFrame(() => {
           if (slot.dataset.csgStickyBottom === "1") {
-            slot.scrollTop = slot.scrollHeight;
-            lastChatSlotScrollTop = slot.scrollTop || 0;
-            lastChatSlotScrollH = slot.scrollHeight || 0;
+            const nextSH = slot.scrollHeight || 0;
+            slot.scrollTop = nextSH;
+            lastChatSlotScrollTop = nextSH;
+            lastChatSlotScrollH = nextSH;
             if (typeof activeSyncAtBottomFn === "function") activeSyncAtBottomFn();
           }
           stickyRepinActive = false;
@@ -3903,7 +4343,7 @@ function setupShellDropdownsAndProjects() {
     }
   };
   const observeChatScrollbarCompensation = (optThread) => {
-    const slot = document.getElementById("csg-slot-chat");
+    const slot = getChatSlotCached();
     if (!slot) return;
     const thread = optThread || slot.querySelector(".csg-live-chat-thread");
     if (!chatSbwObserved) {
@@ -3934,35 +4374,45 @@ function setupShellDropdownsAndProjects() {
       slot.addEventListener(
         "scroll",
         () => {
-          const curTop = slot.scrollTop || 0;
-          const curSH = slot.scrollHeight || 0;
-          const curCH = slot.clientHeight || 0;
-          const curCW = slot.clientWidth || 0;
-          const geomChanged = curCH !== lastChatSlotClientH || curCW !== lastChatSlotClientW || curSH !== lastChatSlotScrollH;
-          const dist = Math.max(0, curSH - curCH - curTop);
-          if (stickyRepinActive) {
+          if (chatScrollRafPending) return;
+          chatScrollRafPending = true;
+          const runScroll = () => {
+            chatScrollRafPending = false;
+            const curTop = slot.scrollTop || 0;
+            const curSH = slot.scrollHeight || 0;
+            const curCH = slot.clientHeight || 0;
+            const curCW = slot.clientWidth || 0;
+            const geomChanged = curCH !== lastChatSlotClientH || curCW !== lastChatSlotClientW || curSH !== lastChatSlotScrollH;
+            const dist = Math.max(0, curSH - curCH - curTop);
+            if (stickyRepinActive) {
+              lastChatSlotClientH = curCH;
+              lastChatSlotClientW = curCW;
+              lastChatSlotScrollTop = curTop;
+              lastChatSlotScrollH = curSH;
+              syncChatScrollbarCompensation(false);
+              return;
+            }
+            if (dist <= 48) {
+              if (slot.dataset.csgStickyBottom !== "1") slot.dataset.csgStickyBottom = "1";
+            } else if (slot.dataset.csgStickyBottom === "1" && geomChanged) {
+              maybeRepinChatOnResize();
+              syncChatScrollbarCompensation(false);
+              return;
+            } else if (!geomChanged && (curTop < lastChatSlotScrollTop - 2 || curSH === lastChatSlotScrollH)) {
+              if (slot.dataset.csgStickyBottom !== "0") slot.dataset.csgStickyBottom = "0";
+              cancelBottomLock();
+            }
             lastChatSlotClientH = curCH;
             lastChatSlotClientW = curCW;
             lastChatSlotScrollTop = curTop;
             lastChatSlotScrollH = curSH;
-            syncChatScrollbarCompensation();
-            return;
+            syncChatScrollbarCompensation(false);
+          };
+          if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+            window.requestAnimationFrame(runScroll);
+          } else {
+            runScroll();
           }
-          if (dist <= 48) {
-            slot.dataset.csgStickyBottom = "1";
-          } else if (slot.dataset.csgStickyBottom === "1" && geomChanged) {
-            maybeRepinChatOnResize();
-            syncChatScrollbarCompensation();
-            return;
-          } else if (!geomChanged && (curTop < lastChatSlotScrollTop - 2 || curSH === lastChatSlotScrollH)) {
-            slot.dataset.csgStickyBottom = "0";
-            cancelBottomLock();
-          }
-          lastChatSlotClientH = curCH;
-          lastChatSlotClientW = curCW;
-          lastChatSlotScrollTop = curTop;
-          lastChatSlotScrollH = curSH;
-          syncChatScrollbarCompensation();
         },
         { passive: true }
       );
@@ -3981,8 +4431,7 @@ function setupShellDropdownsAndProjects() {
       window.addEventListener(
         "resize",
         () => {
-          syncChatScrollbarCompensation();
-          maybeRepinChatOnResize();
+          scheduleChatScrollbarSync(true);
         },
         { passive: true }
       );
@@ -3994,7 +4443,7 @@ function setupShellDropdownsAndProjects() {
       chatSbwObservedThread = thread;
       chatSbwRo.observe(thread);
     }
-    syncChatScrollbarCompensation();
+    syncChatScrollbarCompensation(true);
   };
 
   const ensureChatThreadContainer = () => {
@@ -4066,57 +4515,285 @@ function setupShellDropdownsAndProjects() {
     return bubble;
   };
 
-  let puterSdkPromise = null;
-  const loadPuterSdk = () => {
-    if (typeof window !== "undefined" && window.puter && window.puter.ai && typeof window.puter.ai.chat === "function") {
-      return Promise.resolve(window.puter);
+  const prewarmPuterSdk = () => {
+    try {
+      if (window.CSGPuterProvider && typeof window.CSGPuterProvider.loadSdk === "function") {
+        window.CSGPuterProvider.loadSdk().catch(() => null);
+      }
+    } catch (_) {}
+  };
+  if (typeof window !== "undefined") {
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(prewarmPuterSdk, { timeout: 2500 });
+    } else {
+      window.setTimeout(prewarmPuterSdk, 800);
     }
-    if (!puterSdkPromise) {
-      puterSdkPromise = new Promise((resolve, reject) => {
-        const s = document.createElement("script");
-        s.src = "https://js.puter.com/v2/";
-        s.async = true;
-        s.onload = () => {
-          if (window.puter && window.puter.ai) resolve(window.puter);
-          else reject(new Error("puter_unavailable"));
+  }
+
+  const loadSavedApiKeyRecord = () => {
+    try {
+      const raw = window.localStorage.getItem("csg.apikeys.v1");
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const list = Array.isArray(parsed)
+        ? parsed
+        : (parsed && typeof parsed === "object"
+          ? Object.entries(parsed).map(([k, v]) => (v && typeof v === "object" ? { provider: k, ...v } : { provider: k, apiKey: String(v || "") }))
+          : []);
+      for (const entry of list) {
+        if (!entry || typeof entry !== "object") continue;
+        const apiKey = String(entry.apiKey || entry.key || "").trim();
+        if (!apiKey) continue;
+        return {
+          provider: String(entry.provider || "openai").trim().toLowerCase(),
+          apiKey,
+          model: String(entry.model || "").trim(),
+          baseUrl: String(entry.baseUrl || "").trim(),
         };
-        s.onerror = () => {
-          puterSdkPromise = null;
-          reject(new Error("puter_load_failed"));
-        };
-        document.head.appendChild(s);
-      });
-    }
-    return puterSdkPromise;
+      }
+    } catch (_) {}
+    return null;
   };
 
-  const streamViaPuter = async (text, assistantBubble) => {
-    if (!assistantBubble) return;
-    assistantBubble.innerHTML = `<span style="color:var(--muted-foreground,#87888f);font-size:12.5px;">Connecting to Puter AI...</span>`;
+  const isSafeApiBaseUrl = (urlStr) => {
     try {
-      const puter = await loadPuterSdk();
-      const resp = await puter.ai.chat(text, { model: "gpt-4o-mini", stream: true });
+      const u = new URL(urlStr);
+      if (u.protocol === "https:") return true;
+      if (u.protocol === "http:" && (u.hostname === "127.0.0.1" || u.hostname === "localhost" || u.hostname === "[::1]")) {
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  };
+
+  const streamViaSavedApiKey = async (text, rec, assistantBubble) => {
+    assistantBubble.textContent = "";
+    const statusSpan = document.createElement("span");
+    statusSpan.style.cssText = "color:var(--muted-foreground,#87888f);font-size:12.5px;";
+    statusSpan.textContent = `Connecting to ${rec.provider}...`;
+    assistantBubble.appendChild(statusSpan);
+    try {
+      let resp = null;
       let accum = "";
-      if (resp && typeof resp[Symbol.asyncIterator] === "function") {
-        for await (const part of resp) {
-          const chunk = typeof part === "string" ? part : (part?.text || part?.message?.content || "");
-          if (chunk) {
-            accum += chunk;
+      if (rec.provider === "gemini" || rec.provider === "google") {
+        const model = rec.model || "gemini-2.5-flash";
+        resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": rec.apiKey },
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text }] }] }),
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        accum = data?.candidates?.[0]?.content?.parts?.map((p) => p?.text || "").join("") || "";
+      } else if (rec.provider === "anthropic") {
+        const model = rec.model || "claude-sonnet-4-5";
+        resp = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-api-key": rec.apiKey,
+            "anthropic-version": "2023-06-01",
+          },
+          body: JSON.stringify({ model, max_tokens: 1024, messages: [{ role: "user", content: text }] }),
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        accum = Array.isArray(data?.content) ? data.content.map((c) => c?.text || "").join("") : "";
+      } else {
+        const endpoint = rec.baseUrl
+          ? `${rec.baseUrl.replace(/\/+$/, "")}/chat/completions`
+          : (rec.provider === "openrouter"
+            ? "https://openrouter.ai/api/v1/chat/completions"
+            : "https://api.openai.com/v1/chat/completions");
+        if (!isSafeApiBaseUrl(endpoint)) throw new Error("insecure_api_base_url");
+        const model = rec.model || "gpt-4o-mini";
+        resp = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${rec.apiKey}` },
+          body: JSON.stringify({ model, messages: [{ role: "user", content: text }] }),
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        accum = data?.choices?.[0]?.message?.content || "";
+      }
+      if (accum) {
+        assistantBubble.innerHTML = renderMarkdownFallback(accum);
+      } else {
+        assistantBubble.textContent = "Provider returned an empty response.";
+      }
+    } catch (err) {
+      assistantBubble.textContent = `Unable to reach ${rec.provider} (${String(err?.message || "error")}).`;
+    }
+  };
+
+  const runPuterStream = async (text, assistantBubble) => {
+    assistantBubble.textContent = "";
+    const statusSpan = document.createElement("span");
+    statusSpan.style.cssText = "color:var(--muted-foreground,#87888f);font-size:12.5px;";
+    statusSpan.textContent = "Connecting to Puter AI...";
+    assistantBubble.appendChild(statusSpan);
+    try {
+      const puterApi = window.CSGPuterProvider;
+      if (!puterApi || typeof puterApi.streamChat !== "function") {
+        throw new Error("puter_provider_unavailable");
+      }
+      let accum = "";
+      const result = await puterApi.streamChat(
+        [{ role: "user", content: text }],
+        { model: "gpt-4o-mini" },
+        (chunk) => {
+          if (chunk && typeof chunk.text === "string") {
+            accum = chunk.text;
+          } else if (chunk && typeof chunk.delta === "string") {
+            accum += chunk.delta;
+          }
+          if (accum) {
             assistantBubble.innerHTML = renderMarkdownFallback(accum);
             const chatSlot = document.getElementById("csg-slot-chat");
             if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
           }
         }
-      } else if (resp) {
-        accum = typeof resp === "string" ? resp : (resp?.message?.content || resp?.text || "");
+      );
+      if (!accum && result && typeof result.text === "string") {
+        accum = result.text;
         if (accum) assistantBubble.innerHTML = renderMarkdownFallback(accum);
       }
+      if (!accum && result && result.error) {
+        throw new Error(String(result.error));
+      }
       if (!accum) {
-        assistantBubble.innerHTML = `<div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);color:var(--muted-foreground,#87888f);font-size:13px;">AI provider returned an empty response.</div>`;
+        const emptyBox = document.createElement("div");
+        emptyBox.style.cssText = "padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);color:var(--muted-foreground,#87888f);font-size:13px;";
+        emptyBox.textContent = "AI provider returned an empty response.";
+        assistantBubble.textContent = "";
+        assistantBubble.appendChild(emptyBox);
       }
     } catch (err) {
-      assistantBubble.innerHTML = `<div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(226,58,58,0.35);color:#f8b4b4;font-size:13px;">Unable to reach AI stream (${escapeChatHtml(err?.message || "offline")}).</div>`;
+      const errBox = document.createElement("div");
+      errBox.style.cssText = "padding:8px 10px;border-radius:8px;border:1px solid rgba(226,58,58,0.35);color:#f8b4b4;font-size:13px;";
+      errBox.textContent = `Unable to reach AI stream (${String(err?.message || "offline")}).`;
+      assistantBubble.textContent = "";
+      assistantBubble.appendChild(errBox);
     }
+  };
+
+  const renderInlineAiConnectCard = (pendingText, assistantBubble) => {
+    assistantBubble.textContent = "";
+    const card = document.createElement("div");
+    card.setAttribute("data-testid", "inline-ai-connect-card");
+    card.style.cssText = "display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--border,rgba(255,255,255,0.10));background:color-mix(in srgb,var(--card,#0f0011) 90%,transparent);color:var(--foreground,#ececef);max-width:520px;";
+
+    const title = document.createElement("div");
+    title.style.cssText = "font-size:13.5px;font-weight:500;";
+    title.textContent = "Connect an AI provider to reply";
+    card.appendChild(title);
+
+    const sub = document.createElement("div");
+    sub.style.cssText = "font-size:12.5px;line-height:1.45;color:var(--muted-foreground,#87888f);";
+    sub.textContent = "Choose how to run this message. Nothing opens until you click.";
+    card.appendChild(sub);
+
+    const note = document.createElement("div");
+    note.style.cssText = "font-size:12px;color:#f8b4b4;display:none;";
+
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;";
+
+    const mkBtn = (label, primary, testid) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("data-testid", testid);
+      b.textContent = label;
+      b.style.cssText = primary
+        ? "height:32px;padding:0 12px;border-radius:8px;border:0;background:var(--primary,#d6006c);color:var(--primary-foreground,#fff);font-size:12.5px;font-weight:500;cursor:pointer;"
+        : "height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--border,rgba(255,255,255,0.14));background:transparent;color:var(--foreground,#ececef);font-size:12.5px;font-weight:500;cursor:pointer;";
+      return b;
+    };
+
+    const puterBtn = mkBtn("Continue with Puter (Free)", true, "inline-connect-puter");
+    puterBtn.addEventListener("click", async () => {
+      note.style.display = "none";
+      const puterApi = window.CSGPuterProvider;
+      if (!puterApi || typeof puterApi.signIn !== "function") {
+        note.textContent = "Puter provider is unavailable right now.";
+        note.style.display = "block";
+        return;
+      }
+      puterBtn.disabled = true;
+      puterBtn.textContent = "Signing in...";
+      try {
+        const res = await puterApi.signIn();
+        if (res && res.error) {
+          throw new Error(String(res.error));
+        }
+        await runPuterStream(pendingText, assistantBubble);
+      } catch (err) {
+        puterBtn.disabled = false;
+        puterBtn.textContent = "Continue with Puter (Free)";
+        note.textContent = `Puter sign-in failed (${String(err?.message || "cancelled")}).`;
+        note.style.display = "block";
+      }
+    });
+
+    const keyBtn = mkBtn("Add API Key", false, "inline-connect-apikey");
+    keyBtn.addEventListener("click", () => {
+      if (typeof window.csgOpenOnboarding === "function") {
+        void window.csgOpenOnboarding({ force: true, section: "apikey" });
+      } else {
+        document.getElementById("settings-button")?.click();
+      }
+    });
+
+    const qrBtn = mkBtn("Link Running Session (QR)", false, "inline-connect-qr");
+    qrBtn.addEventListener("click", () => {
+      if (typeof window.csgOpenQrSync === "function") {
+        window.csgOpenQrSync({ mode: "scan" });
+      } else if (window.csgQrSyncModal && typeof window.csgQrSyncModal.open === "function") {
+        window.csgQrSyncModal.open({ mode: "scan" });
+      } else {
+        window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { mode: "scan" } }));
+      }
+    });
+
+    row.appendChild(puterBtn);
+    row.appendChild(keyBtn);
+    row.appendChild(qrBtn);
+    card.appendChild(row);
+    card.appendChild(note);
+    assistantBubble.appendChild(card);
+    const chatSlot = document.getElementById("csg-slot-chat");
+    if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+  };
+
+  const streamViaPuter = async (text, assistantBubble) => {
+    if (!assistantBubble) return;
+    const savedKey = loadSavedApiKeyRecord();
+    if (savedKey) {
+      await streamViaSavedApiKey(text, savedKey, assistantBubble);
+      return;
+    }
+    const puterApi = window.CSGPuterProvider;
+    if (puterApi && typeof puterApi.isSignedIn === "function" && puterApi.isSignedIn()) {
+      await runPuterStream(text, assistantBubble);
+      return;
+    }
+    renderInlineAiConnectCard(text, assistantBubble);
+  };
+
+  const shouldTryBackendStream = () => {
+    if (typeof window === "undefined") return false;
+    if (window.__CSG_SSR_STATE__?.authenticated === true) return true;
+    try {
+      const host = String(window.location?.hostname || "").toLowerCase();
+      if (host === "kali.best" || host.endsWith(".kali.best") || host.endsWith(".pages.dev") || window.location?.protocol === "file:") {
+        let hasToken = false;
+        try { hasToken = Boolean(window.localStorage.getItem("csg.sync.token.v1")); } catch (_) {}
+        return hasToken || Boolean(remoteState?.connected);
+      }
+    } catch (_) {}
+    return true;
   };
 
   const readSseStream = async (resp, onEvent) => {
@@ -4938,6 +5615,7 @@ function setupShellDropdownsAndProjects() {
     }
   };
 
+  let cachedTimelineDotEls = [];
   const syncActiveTimelineDot = () => {
     const homeMain = document.getElementById("agy-home");
     const chatSlot = document.getElementById("csg-slot-chat");
@@ -4945,13 +5623,15 @@ function setupShellDropdownsAndProjects() {
     if (!homeMain || !chatSlot || !thread) return;
     const rail = homeMain.querySelector('[data-testid="conversation-navigator"]');
     if (!rail) return;
-    const userEls = getUserMessageEls(thread);
+    const userEls = timelineTurnsRef.length ? timelineTurnsRef : getUserMessageEls(thread);
     if (!userEls.length || !timelineNavTurns.length) return;
+    /* Read phase: collect bounding rects before touching any DOM state */
     const slotRect = chatSlot.getBoundingClientRect();
     const anchorY = slotRect.top + slotRect.height * 0.35;
     let bestEl = null;
     let bestDist = Infinity;
     for (const el of userEls) {
+      if (!el || !el.isConnected) continue;
       const r = el.getBoundingClientRect();
       const d = Math.abs(r.top - anchorY);
       if (d < bestDist) {
@@ -4974,14 +5654,18 @@ function setupShellDropdownsAndProjects() {
         }
       }
     }
-    if (matchedIdx < 0) return;
-    const dots = Array.from(rail.querySelectorAll('[data-testid="conversation-navigator-turn"]'));
+    if (matchedIdx < 0 || matchedIdx === timelineActiveTurnIdx) return;
+    const dots = cachedTimelineDotEls.length && cachedTimelineDotEls[0].isConnected
+      ? cachedTimelineDotEls
+      : Array.from(rail.querySelectorAll('[data-testid="conversation-navigator-turn"]'));
+    cachedTimelineDotEls = dots;
     const hasDot = dots.some((d) => Number(d.getAttribute("data-turn-index")) === matchedIdx);
     if (!hasDot && rail.getAttribute("data-mode") === "chapters") {
       timelineActiveTurnIdx = matchedIdx;
       renderChatTimeline(thread, timelineNavTurns);
       return;
     }
+    /* Write phase: mutate dot active classes in one pass */
     timelineActiveTurnIdx = matchedIdx;
     dots.forEach((dot) => {
       setDotActiveState(dot, Number(dot.getAttribute("data-turn-index")) === matchedIdx);
@@ -5105,9 +5789,14 @@ function setupShellDropdownsAndProjects() {
     downBtn.className = "pointer-events-auto absolute left-0 top-full flex h-3.5 w-7 cursor-pointer items-center justify-center border-0 bg-transparent text-muted-foreground opacity-0 outline-none no-focus-ring transition-opacity duration-150 hover:text-foreground group-hover/rail:opacity-100";
     downBtn.innerHTML = NAV_CHEVRON_DOWN_SVG;
 
+    let lastTopFade = null;
+    let lastBotFade = null;
     const updateMasks = () => {
       const topFade = scrollable && list.scrollTop > 4;
       const botFade = scrollable && list.scrollTop + listH < contentH - 4;
+      if (topFade === lastTopFade && botFade === lastBotFade) return;
+      lastTopFade = topFade;
+      lastBotFade = botFade;
       if (topFade || botFade) {
         const mask = `linear-gradient(to bottom, ${topFade ? "transparent" : "black"}, black 20px, black calc(100% - 20px), ${botFade ? "transparent" : "black"})`;
         list.style.maskImage = mask;
@@ -5120,11 +5809,16 @@ function setupShellDropdownsAndProjects() {
       downBtn.style.display = botFade ? "flex" : "none";
     };
 
+    let listScrollRaf = 0;
     upBtn.addEventListener("click", () => list.scrollBy({ top: -132, behavior: "smooth" }));
     downBtn.addEventListener("click", () => list.scrollBy({ top: 132, behavior: "smooth" }));
     list.addEventListener("scroll", () => {
       timelineNavListScrollTop = list.scrollTop;
-      updateMasks();
+      if (listScrollRaf) return;
+      listScrollRaf = window.requestAnimationFrame(() => {
+        listScrollRaf = 0;
+        updateMasks();
+      });
     }, { passive: true });
 
     /* Verbatim Gte/Ete frosted hover popover card container */
@@ -5219,6 +5913,8 @@ function setupShellDropdownsAndProjects() {
       positionCard(btn);
     };
 
+    const listFrag = document.createDocumentFragment();
+    const nextDotEls = [];
     for (const it of items) {
       if (it.kind === "bar") {
         const chap = it.chapter;
@@ -5249,7 +5945,7 @@ function setupShellDropdownsAndProjects() {
           jumpToNavTurn(chap.startIndex);
         });
         li.appendChild(btn);
-        list.appendChild(li);
+        listFrag.appendChild(li);
       } else {
         const i = it.index;
         const li = document.createElement("li");
@@ -5278,9 +5974,12 @@ function setupShellDropdownsAndProjects() {
           jumpToNavTurn(i);
         });
         li.appendChild(btn);
-        list.appendChild(li);
+        listFrag.appendChild(li);
+        nextDotEls.push(btn);
       }
     }
+    list.appendChild(listFrag);
+    cachedTimelineDotEls = nextDotEls;
 
     wrap.appendChild(upBtn);
     wrap.appendChild(list);
@@ -6353,6 +7052,7 @@ function setupShellDropdownsAndProjects() {
         chatSlot.removeEventListener("scroll", activeSyncAtBottomFn);
         activeSyncAtBottomFn = null;
       }
+      let lastAtBottom = null;
       const syncAtBottom = () => {
         const sh = chatSlot.scrollHeight || 0;
         const ch = chatSlot.clientHeight || 0;
@@ -6360,12 +7060,16 @@ function setupShellDropdownsAndProjects() {
         const st = chatSlot.scrollTop || 0;
         const dist = Math.max(0, sh - ch - st);
         const atBottom = sh <= ch + 48 || dist <= 48;
-        if (atBottom) chatSlot.dataset.csgStickyBottom = "1";
+        if (atBottom && chatSlot.dataset.csgStickyBottom !== "1") {
+          chatSlot.dataset.csgStickyBottom = "1";
+        }
         const geomMatch = lastChatSlotClientH > 0 && ch === lastChatSlotClientH && cw === lastChatSlotClientW && sh === lastChatSlotScrollH;
         if (!stickyRepinActive && !atBottom && (geomMatch || chatSlot.dataset.csgStickyBottom === "0")) {
-          chatSlot.dataset.csgStickyBottom = "0";
+          if (chatSlot.dataset.csgStickyBottom !== "0") chatSlot.dataset.csgStickyBottom = "0";
           cancelBottomLock();
         }
+        if (atBottom === lastAtBottom) return;
+        lastAtBottom = atBottom;
         pill.setAttribute("data-at-bottom", atBottom ? "1" : "0");
         pill.setAttribute("data-visible", atBottom ? "false" : "true");
         pill.classList.toggle("opacity-0", atBottom);
@@ -6378,6 +7082,14 @@ function setupShellDropdownsAndProjects() {
         pill.setAttribute("aria-hidden", atBottom ? "true" : "false");
         pill.tabIndex = atBottom ? -1 : 0;
       };
+      let atBottomScrollRaf = 0;
+      const scheduleSyncAtBottom = () => {
+        if (atBottomScrollRaf) return;
+        atBottomScrollRaf = window.requestAnimationFrame(() => {
+          atBottomScrollRaf = 0;
+          syncAtBottom();
+        });
+      };
       if (typeof pill._csgScrollClick === "function") {
         pill.removeEventListener("click", pill._csgScrollClick);
       }
@@ -6386,16 +7098,17 @@ function setupShellDropdownsAndProjects() {
         ev.stopPropagation();
         const scroller = document.getElementById("csg-slot-chat") || chatSlot;
         if (!scroller) return;
-        const targetTop = Math.max(0, (scroller.scrollHeight || 0) - (scroller.clientHeight || 0));
+        const sh = scroller.scrollHeight || 0;
+        const targetTop = Math.max(0, sh - (scroller.clientHeight || 0));
         scroller.scrollTop = targetTop;
         scroller.dataset.csgStickyBottom = "1";
-        lastChatSlotScrollTop = scroller.scrollTop || 0;
-        lastChatSlotScrollH = scroller.scrollHeight || 0;
+        lastChatSlotScrollTop = targetTop;
+        lastChatSlotScrollH = sh;
         syncAtBottom();
       };
       pill.addEventListener("click", pill._csgScrollClick);
       activeSyncAtBottomFn = syncAtBottom;
-      chatSlot.addEventListener("scroll", syncAtBottom, { passive: true });
+      chatSlot.addEventListener("scroll", scheduleSyncAtBottom, { passive: true });
       syncAtBottom();
     }
     return pill;
@@ -7371,11 +8084,24 @@ function setupShellDropdownsAndProjects() {
       let accum = "";
       let usedFallback = false;
       let injectedToDevbox = false;
+      if (!shouldTryBackendStream()) {
+        if (assistantBubble) {
+          usedFallback = true;
+          assistantBubble.style.display = "";
+          streamViaPuter(msgText, assistantBubble);
+        }
+        return;
+      }
       const streamUrl = `${ENV_API_BASE}/api/messages/stream`;
+      const connectAbort = typeof AbortController === "function" ? new AbortController() : null;
+      const connectTimer = connectAbort
+        ? window.setTimeout(() => { try { connectAbort.abort(); } catch (_) {} }, 1500)
+        : null;
       fetch(streamUrl, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+        signal: connectAbort ? connectAbort.signal : undefined,
         body: JSON.stringify({
           conversation_id: activeConversationId || undefined,
           text: msgText,
@@ -7383,7 +8109,11 @@ function setupShellDropdownsAndProjects() {
         }),
       })
         .then((resp) => {
-          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          if (connectTimer !== null) window.clearTimeout(connectTimer);
+          const ctype = String(resp.headers?.get?.("content-type") || "").toLowerCase();
+          if (!resp.ok || !ctype.includes("text/event-stream")) {
+            throw new Error(`HTTP ${resp.status} non-sse`);
+          }
           return readSseStream(resp, (evName, payload) => {
             if (!assistantBubble || usedFallback) return;
             if (evName === "injected") {
@@ -7451,6 +8181,7 @@ function setupShellDropdownsAndProjects() {
           });
         })
         .catch(() => {
+          if (connectTimer !== null) window.clearTimeout(connectTimer);
           if (assistantBubble && !accum && !usedFallback && !injectedToDevbox) {
             usedFallback = true;
             assistantBubble.style.display = "";
@@ -7494,6 +8225,12 @@ function setupShellDropdownsAndProjects() {
       try { slug = decodeURIComponent(rawSlug); } catch (_) {}
       return { view: "plugins", slug: slug === "installed" ? "" : slug.trim(), cid: "" };
     }
+    if (p === "/mcp" || p.startsWith("/mcp/")) {
+      const rawSlug = p.length > 4 ? p.slice(5) : "";
+      let slug = rawSlug;
+      try { slug = decodeURIComponent(rawSlug); } catch (_) {}
+      return { view: "mcp", slug: slug.trim(), cid: "" };
+    }
     if (p === "/automations" || p.startsWith("/automations/")) {
       return { view: "automations", slug: "", cid: "" };
     }
@@ -7520,6 +8257,9 @@ function setupShellDropdownsAndProjects() {
       if (view === "plugins") {
         const slug = String(opts?.slug || "").trim();
         nextUrl = slug ? `/plugins/${encodeURIComponent(slug)}` : "/plugins";
+      } else if (view === "mcp") {
+        const slug = String(opts?.slug || "").trim();
+        nextUrl = slug ? `/mcp/${encodeURIComponent(slug)}` : "/mcp";
       } else if (view === "automations") {
         nextUrl = "/automations";
       } else if (view === "chat") {
@@ -7602,9 +8342,28 @@ function setupShellDropdownsAndProjects() {
     sendBtn.style.removeProperty("background");
     sendBtn.style.removeProperty("background-color");
     sendBtn.style.removeProperty("color");
-    /* Auto-grow multiline prompt smoothly (#1735) */
-    promptEl.style.height = "auto";
-    promptEl.style.height = `${Math.min(200, Math.max(40, promptEl.scrollHeight || 40))}px`;
+    /* Batch auto-grow measurement inside rAF to avoid forced sync reflow per keystroke (#1735) */
+    schedulePromptAutoGrow();
+  };
+  let promptAutoGrowRaf = 0;
+  let lastPromptGrowH = "";
+  const schedulePromptAutoGrow = () => {
+    if (promptAutoGrowRaf || !promptEl) return;
+    const run = () => {
+      promptAutoGrowRaf = 0;
+      if (!promptEl.isConnected) return;
+      promptEl.style.height = "auto";
+      const nextH = `${Math.min(200, Math.max(40, promptEl.scrollHeight || 40))}px`;
+      if (nextH !== lastPromptGrowH) {
+        lastPromptGrowH = nextH;
+      }
+      promptEl.style.height = nextH;
+    };
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      promptAutoGrowRaf = window.requestAnimationFrame(run);
+    } else {
+      run();
+    }
   };
   syncSendBtnEmptyState();
   if (composerBoxEl && promptEl) {
@@ -7614,7 +8373,7 @@ function setupShellDropdownsAndProjects() {
     });
   }
   if (promptEl) {
-    promptEl.addEventListener("input", syncSendBtnEmptyState);
+    promptEl.addEventListener("input", syncSendBtnEmptyState, { passive: true });
     promptEl.addEventListener("keydown", (ev) => {
       if (ev.isComposing || ev.keyCode === 229) return;
       if (ev.key === "Enter" && !ev.shiftKey) {
@@ -7691,22 +8450,39 @@ function setupShellDropdownsAndProjects() {
   /* 8. Remote Host Picker, SSH Hosts, holyWisp Environments, Plugins & Skills, Pinned Tabs, Aux Tabs (#1535)
      Real Antigravity 16x16 Material Symbols (monitor, computer/SSH, cloud, check, shield_lock, plugins) */
   const TRUST_ICONS = {
-    monitor: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm0 0v-480 480Z"/></svg>',
-    computer: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H160v400Zm140-40-56-56 103-104-104-104 57-56 160 160-160 160Zm180 0v-80h240v80H480Z"/></svg>',
+    chrome: '<svg xmlns="http://www.w3.org/2000/svg" data-chrome-icon="/brand/svg/chrome-product-icon.svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M375.46-372.46Q418.62-329.31 480-329.31t104.54-43.15T627.69-477T584.54-581.54T480-624.69T375.46-581.54T332.31-477t43.15,104.54ZM480-255.46q11.85,0 23.08-1.19t22.08-3.81L438.46-110.77Q299-126.62 204.89-230.08t-94.11-246.8q0-38.84 7.42-75.37t22.27-69.82l147.62,255.8q28.6,49.87 79.35,80.34T480-255.46Zm0.09-443.07q-73.82,0-131.04,42.92T269.69-546.23L183-695.92q50.77-68.61 127.78-109.46t169.23-40.85q91.3,0 167.76,40.23T775.38-698.54H480.09Zm337.83,73.85q15.46,33.92 23.38,71.04t7.92,76.78q0,142.99-93.61,246.31T524.15-110.77L671.97-366.3q13.86-23.98 21.71-52.12T701.54-477q0-43.33-15.15-80.66t-41.85-67.03H817.92Z"/></svg>',
+    monitor: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M85.39-150.77q-12.77,0-21.38-8.62t-8.62-21.38T64-202.15t21.38-8.62H874.61q12.77,0 21.38,8.62t8.62,21.38T896-159.39t-21.38,8.62H85.39Zm86.92-100q-30.31,0-51.31-21t-21-51.31V-738.46q0-30.31 21-51.31t51.31-21H787.69q30.31,0 51.31,21t21,51.31v415.38q0,30.31-21,51.31t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-738.46q0-4.62-3.85-8.46t-8.46-3.85H172.31q-4.62,0-8.46,3.85T160-738.46v415.38q0,4.62 3.85,8.46t8.46,3.85Zm-12.31,0q0,0 0-3.85t0-8.46V-738.46q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v415.38q0,4.62 0,8.46t0,3.85Z"/></svg>',
+    computer: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M85.39-150.77q-12.77,0-21.38-8.62t-8.62-21.38T64-202.15t21.38-8.62H874.61q12.77,0 21.38,8.62t8.62,21.38T896-159.39t-21.38,8.62H85.39Zm86.92-100q-30.31,0-51.31-21t-21-51.31V-738.46q0-30.31 21-51.31t51.31-21H787.69q30.31,0 51.31,21t21,51.31v415.38q0,30.31-21,51.31t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-738.46q0-4.62-3.85-8.46t-8.46-3.85H172.31q-4.62,0-8.46,3.85T160-738.46v415.38q0,4.62 3.85,8.46t8.46,3.85Zm-12.31,0q0,0 0-3.85t0-8.46V-738.46q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v415.38q0,4.62 0,8.46t0,3.85Z"/></svg>',
     cloud: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M260-160q-91 0-155.5-63T40-377q0-78 47-139t123-78q25-92 100-149t170-57q117 0 198.5 81.5T760-520q69 8 114.5 59.5T920-340q0 75-52.5 127.5T740-160H260Zm0-80h480q42 0 71-29t29-71q0-42-29-71t-71-29h-60v-80q0-83-58.5-141.5T480-720q-83 0-141.5 58.5T280-520h-20q-58 0-99 41t-41 99q0 58 41 99t99 41Z"/></svg>',
-    shield_lock: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100q-29.92,0-51.11-21.19T180-172.31V-547.69q0-29.92 21.19-51.11T252.31-620H300v-80q0-74.92 52.54-127.46T480-880t127.46,52.54T660-700v80h47.69q29.92,0 51.11,21.19T780-547.69v375.38q0,29.92-21.19,51.11T707.69-100H252.31Zm0-60H707.69q5.39,0 8.85-3.46t3.46-8.85V-547.69q0-5.39-3.46-8.85T707.69-560H252.31q-5.39,0-8.85,3.46T240-547.69v375.38q0,5.39 3.46,8.85t8.85,3.46ZM529.58-310.42Q550-330.85 550-360t-20.42-49.58T480-430t-49.58,20.42T410-360t20.42,49.58T480-290t49.58-20.42ZM360-620H600v-80q0-50-35-85t-85-35t-85,35t-35,85v80Z"></path></svg>',
+    shield_lock: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100q-29.92,0-51.11-21.19T180-172.31V-547.69q0-29.92 21.19-51.11T252.31-620H300v-80q0-74.92 52.54-127.46T480-880t127.46,52.54T660-700v80h47.69q29.92,0 51.11,21.19T780-547.69v375.38q0,29.92-21.19,51.11T707.69-100H252.31Zm0-60H707.69q5.39,0 8.85-3.46t3.46-8.85V-547.69q0-5.39-3.46-8.85T707.69-560H252.31q-5.39,0-8.85,3.46T240-547.69v375.38q0,5.39 3.46,8.85t8.85,3.46ZM529.58-310.42Q550-330.85 550-360t-20.42-49.58T480-430t-49.58,20.42T410-360t20.42,49.58T480-290t49.58-20.42ZM360-620H600v-80q0-50-35-85t-85-35t-85,35t-35,85v80ZM240-160q0,0 0-3.46t0-8.85V-547.69q0-5.39 0-8.85t0-3.46t0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z"></path></svg>',
     plugins: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M208.85-197.69H713.46q3.85,0 6.35-2.69t2.5-6.54V-359q0-11 5.88-20.23t16.5-13.08l14.54-6.77q18.31-6.85 29.54-23.54T800-461.15q0-21.62-11.23-38.42t-29.54-24.04l-13.92-6.15q-10.62-3.85-16.81-12.77t-6.19-20.54V-715.38q0-4.23-2.5-6.73t-6.35-2.5H565.69q-13.46,0-23.23-8.35t-11.77-21.81l-3.08-20.92q-3.77-25.85-22.38-43.92t-44.08-18.08q-26.08,0-44.69,18.08t-22.38,43.92L391-754.77q-2,13.46-11.77,21.81T356-724.62H208.46q-3.46,0-5.96,2.5t-2.5,6.73V-624q51.77,17.15 84.15,62.04t32.38,100.81q0,57.31-32.19,102.19T200-297.69v90.77q0,3.85 2.5,6.54t6.35,2.69Z"></path></svg>',
     check: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M382-339.38L727.54-684.92q8.92-8.92 20.88-9.12t21.27,9.12T779-663.54t-9.31,21.38l-362.38,363Q396.46-268.31 382-268.31t-25.31-10.85l-167-167q-8.92-8.92-8.81-21.19t9.42-21.58t21.38-9.31t21.38,9.31L382-339.38Z"></path></svg>',
+    chrome14: '<svg xmlns="http://www.w3.org/2000/svg" data-chrome-icon="/brand/svg/chrome-product-icon.svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M375.46-372.46Q418.62-329.31 480-329.31t104.54-43.15T627.69-477T584.54-581.54T480-624.69T375.46-581.54T332.31-477t43.15,104.54ZM480-255.46q11.85,0 23.08-1.19t22.08-3.81L438.46-110.77Q299-126.62 204.89-230.08t-94.11-246.8q0-38.84 7.42-75.37t22.27-69.82l147.62,255.8q28.6,49.87 79.35,80.34T480-255.46Zm0.09-443.07q-73.82,0-131.04,42.92T269.69-546.23L183-695.92q50.77-68.61 127.78-109.46t169.23-40.85q91.3,0 167.76,40.23T775.38-698.54H480.09Zm337.83,73.85q15.46,33.92 23.38,71.04t7.92,76.78q0,142.99-93.61,246.31T524.15-110.77L671.97-366.3q13.86-23.98 21.71-52.12T701.54-477q0-43.33-15.15-80.66t-41.85-67.03H817.92Z"/></svg>',
+  };
+
+  const isRealHostId = (val) => {
+    const h = String(val || "").trim();
+    return Boolean(h && h !== "local" && h !== "browser" && h !== "edge");
+  };
+
+  const shouldUseCustomFooter = () => {
+    try {
+      return Boolean(window.CSGVdomApplier?.shouldUseCustom?.("footer"));
+    } catch (_) {
+      return false;
+    }
   };
 
   const remoteState = {
     trustState: "TRUSTED",
-    deviceId: "devbox-browser-01",
+    deviceId: "browser-local-01",
     fingerprintHex: "a4f9c210e8b31d77",
-    selectedHost: "devbox",
+    selectedHost: "browser",
+    selectedSessionId: "",
     connected: false,
     syncState: "ready",
-    sshHosts: [{ id: "devbox", label: "SSH: devbox", host: "devbox", authority: "ssh-remote+devbox" }],
+    sshHosts: [],
+    syncSessions: [],
     cloudEnvs: [],
     skills: [],
   };
@@ -7717,33 +8493,81 @@ function setupShellDropdownsAndProjects() {
     "</svg>";
 
   const firejailState = {
-    mode: "remote",
+    mode: "browser",
     jail: "",
     jails: [],
     fetched: false,
   };
 
   const getActiveHostId = () => {
-    const mode = String(firejailState.mode || "remote");
+    const mode = String(firejailState.mode || "browser");
+    if (mode === "browser") return "browser";
     if (mode === "host" || mode === "firejail-host") return "local";
     const h = String(remoteState.selectedHost || "").trim();
-    return h && h !== "local" ? h : "devbox";
+    return isRealHostId(h) ? h : "browser";
   };
 
   const getActiveJailName = () => {
-    const mode = String(firejailState.mode || "remote");
+    const mode = String(firejailState.mode || "browser");
     if (mode !== "firejail-host" && mode !== "firejail-remote") return "";
     return String(firejailState.jail || "").trim();
   };
 
   const formatCombinedTargetLabel = (mode, host, jail) => {
-    if (mode === "firejail-host") return jail ? `JAIL: ${jail}` : "JAIL: none";
-    if (mode === "firejail-remote") {
-      if (jail) return host && host !== "local" ? `JAIL: ${jail} (${host})` : `JAIL: ${jail}`;
-      return host && host !== "local" ? `SSH: ${host}` : "JAIL: none";
+    const m = String(mode || "browser").trim().toLowerCase();
+    const h = String(host || "").trim();
+    const hasReal = isRealHostId(h);
+    if (m === "firejail-host") return jail ? `JAIL: ${jail}` : "JAIL: none";
+    if (m === "firejail-remote") {
+      if (jail) return hasReal ? `JAIL: ${jail} (${h})` : `JAIL: ${jail}`;
+      return hasReal ? `SSH: ${h}` : "Browser";
     }
-    if (mode === "host" || host === "local") return "This Computer";
-    return `SSH: ${host}`;
+    if (m === "host" || h === "local") return "This Computer";
+    if (m === "remote" && hasReal) return `SSH: ${h}`;
+    return "Browser";
+  };
+
+  const normalizeSyncSessionEntry = (entry) => {
+    if (!entry || typeof entry !== "object") return null;
+    const id = String(entry.id || entry.sessionId || "").trim();
+    if (!id || id === "browser") return null;
+    const rawKind = String(entry.kind || entry.type || "sync").trim().toLowerCase();
+    const kind = rawKind === "antigravity" || rawKind === "darkmatter-daemon" || rawKind === "ssh"
+      ? rawKind
+      : "sync";
+    const name = String(entry.name || entry.label || entry.host || id).trim();
+    const host = String(entry.host || "").trim();
+    const endpoint = String(entry.endpoint || entry.url || "").trim();
+    return { id, kind, name, host, endpoint };
+  };
+
+  const loadCachedSyncSessions = () => {
+    try {
+      const raw = window.localStorage.getItem("csg.sync.sessions.v1");
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.sessions) ? parsed.sessions : []);
+      return list.map(normalizeSyncSessionEntry).filter(Boolean);
+    } catch (_) {
+      return [];
+    }
+  };
+
+  const mergeUniqueSyncSessions = (lists) => {
+    const out = [];
+    const seen = new Set();
+    for (const list of lists) {
+      if (!Array.isArray(list)) continue;
+      for (const raw of list) {
+        const item = normalizeSyncSessionEntry(raw);
+        if (!item) continue;
+        const key = `${item.kind}:${item.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(item);
+      }
+    }
+    return out;
   };
 
   const hydratePersistedTargetState = () => {
@@ -7756,6 +8580,25 @@ function setupShellDropdownsAndProjects() {
         }
       }
     } catch (_) {}
+
+    const ssr = window.__CSG_SSR_STATE__ || null;
+    if (ssr && Array.isArray(ssr.sshHosts)) {
+      for (const raw of ssr.sshHosts) {
+        const hid = String(typeof raw === "string" ? raw : (raw?.host || raw?.id || "")).trim();
+        if (!isRealHostId(hid)) continue;
+        if (!remoteState.sshHosts.some((h) => (h.id || h.host) === hid)) {
+          remoteState.sshHosts.push({
+            id: hid,
+            label: (typeof raw === "object" && raw?.label) ? raw.label : `SSH: ${hid}`,
+            host: hid,
+            authority: (typeof raw === "object" && raw?.authority) ? raw.authority : `ssh-remote+${hid}`,
+          });
+        }
+      }
+    }
+
+    remoteState.syncSessions = mergeUniqueSyncSessions([loadCachedSyncSessions()]);
+
     let restored = false;
     try {
       const rawExec = window.localStorage.getItem("csg_execution_target");
@@ -7764,12 +8607,22 @@ function setupShellDropdownsAndProjects() {
         if (parsed && typeof parsed === "object" && parsed.mode) {
           const mode = String(parsed.mode).trim().toLowerCase();
           const jail = typeof parsed.jail === "string" ? parsed.jail.trim() : "";
-          const host = String(parsed.host || parsed.remoteHost || (mode === "host" || mode === "firejail-host" ? "local" : "devbox")).trim();
-          firejailState.mode = mode;
-          firejailState.jail = (mode === "firejail-host" || mode === "firejail-remote") ? jail : "";
-          remoteState.selectedHost = (mode === "host" || mode === "firejail-host") ? "local" : (host || "devbox");
-          if (mode !== "host" || jail) remoteState.connected = true;
-          restored = true;
+          const rawHost = String(parsed.host || parsed.remoteHost || "").trim();
+          if (mode === "remote" || mode === "firejail-remote") {
+            if (isRealHostId(rawHost)) {
+              firejailState.mode = mode;
+              firejailState.jail = mode === "firejail-remote" ? jail : "";
+              remoteState.selectedHost = rawHost;
+              remoteState.connected = true;
+              restored = true;
+            }
+          } else {
+            firejailState.mode = mode;
+            firejailState.jail = mode === "firejail-host" ? jail : "";
+            remoteState.selectedHost = mode === "browser" ? "browser" : "local";
+            if (jail) remoteState.connected = true;
+            restored = true;
+          }
         }
       }
     } catch (_) {}
@@ -7781,12 +8634,22 @@ function setupShellDropdownsAndProjects() {
           if (parsed && typeof parsed === "object" && parsed.mode) {
             const mode = String(parsed.mode).trim().toLowerCase();
             const jail = typeof parsed.jail === "string" ? parsed.jail.trim() : "";
-            const host = String(parsed.remoteHost || parsed.host || (mode === "host" || mode === "firejail-host" ? "local" : "devbox")).trim();
-            firejailState.mode = mode;
-            firejailState.jail = (mode === "firejail-host" || mode === "firejail-remote") ? jail : "";
-            remoteState.selectedHost = (mode === "host" || mode === "firejail-host") ? "local" : (host || "devbox");
-            if (mode !== "host" || jail) remoteState.connected = true;
-            restored = true;
+            const rawHost = String(parsed.remoteHost || parsed.host || "").trim();
+            if (mode === "remote" || mode === "firejail-remote") {
+              if (isRealHostId(rawHost)) {
+                firejailState.mode = mode;
+                firejailState.jail = mode === "firejail-remote" ? jail : "";
+                remoteState.selectedHost = rawHost;
+                remoteState.connected = true;
+                restored = true;
+              }
+            } else {
+              firejailState.mode = mode;
+              firejailState.jail = mode === "firejail-host" ? jail : "";
+              remoteState.selectedHost = mode === "browser" ? "browser" : "local";
+              if (jail) remoteState.connected = true;
+              restored = true;
+            }
           }
         }
       } catch (_) {}
@@ -7796,14 +8659,32 @@ function setupShellDropdownsAndProjects() {
         const savedRemote = window.localStorage.getItem("csg_active_remote");
         if (savedRemote && savedRemote.trim()) {
           const h = savedRemote.trim();
-          remoteState.selectedHost = h;
-          firejailState.mode = h === "local" ? "host" : "remote";
-          if (h !== "local") remoteState.connected = true;
+          if (h === "browser") {
+            remoteState.selectedHost = "browser";
+            firejailState.mode = "browser";
+            restored = true;
+          } else if (h === "local") {
+            remoteState.selectedHost = "local";
+            firejailState.mode = "host";
+            restored = true;
+          } else if (isRealHostId(h)) {
+            remoteState.selectedHost = h;
+            firejailState.mode = "remote";
+            remoteState.connected = true;
+            restored = true;
+          }
         }
       } catch (_) {}
     }
+    if (!restored && ssr && isRealHostId(ssr.sshHost)) {
+      const ssrHost = String(ssr.sshHost).trim();
+      remoteState.selectedHost = ssrHost;
+      firejailState.mode = "remote";
+      remoteState.connected = true;
+      restored = true;
+    }
     const curHost = getActiveHostId();
-    if (curHost && curHost !== "local" && !remoteState.sshHosts.some((h) => (h.id || h.host) === curHost)) {
+    if (isRealHostId(curHost) && !remoteState.sshHosts.some((h) => (h.id || h.host) === curHost)) {
       remoteState.sshHosts.push({
         id: curHost,
         label: `SSH: ${curHost}`,
@@ -7896,11 +8777,18 @@ function setupShellDropdownsAndProjects() {
   };
 
   const syncExecutionTargetUi = (target) => {
-    const mode = String(target.mode || firejailState.mode || "remote").trim().toLowerCase();
-    const host = String(target.host || target.remoteHost || (mode === "host" || mode === "firejail-host" ? "local" : (remoteState.selectedHost || "devbox"))).trim();
+    const mode = String(target.mode || firejailState.mode || "browser").trim().toLowerCase();
+    const rawHost = String(target.host || target.remoteHost || "").trim();
+    const host = (mode === "browser")
+      ? "browser"
+      : (mode === "host" || mode === "firejail-host")
+        ? "local"
+        : (isRealHostId(rawHost) ? rawHost : (isRealHostId(remoteState.selectedHost) ? remoteState.selectedHost : "browser"));
     const isFirejail = mode === "firejail-host" || mode === "firejail-remote";
     const jail = isFirejail ? String(target.jail || "").trim() : "";
-    const hostLabel = (mode === "host" || mode === "firejail-host" || host === "local") ? "This Computer" : `SSH: ${host}`;
+    const isBrowser = mode === "browser" || host === "browser";
+    const isLocal = !isBrowser && (mode === "host" || mode === "firejail-host" || host === "local");
+    const hostLabel = isBrowser ? "Browser" : (isLocal ? "This Computer" : `SSH: ${host}`);
     const jailFooterText = jail ? `JAIL: ${jail}` : "JAIL: none";
     const jailPillText = jail ? `JAIL: ${jail}` : "Jail";
     const displayLabel = target.label || formatCombinedTargetLabel(mode, host, jail);
@@ -7909,9 +8797,15 @@ function setupShellDropdownsAndProjects() {
     if (remoteLabelEl) remoteLabelEl.textContent = hostLabel;
     const remoteBtn = document.getElementById("csg-remote-switcher");
     if (remoteBtn) {
-      remoteBtn.setAttribute("data-location-kind", hostLabel === "This Computer" ? "local" : "remote");
+      remoteBtn.setAttribute("data-location-kind", isBrowser ? "browser" : (isLocal ? "local" : "remote"));
       remoteBtn.setAttribute("data-location-label", hostLabel);
-      remoteBtn.setAttribute("aria-label", `Select host: ${hostLabel}`);
+      remoteBtn.setAttribute("aria-label", `Select workspace target: ${hostLabel}`);
+      const firstIcon = remoteBtn.querySelector("svg");
+      if (firstIcon) {
+        const tmp = document.createElement("span");
+        tmp.innerHTML = isBrowser ? TRUST_ICONS.chrome14 : (isLocal ? TRUST_ICONS.monitor.replace('width="16" height="16"', 'width="14" height="14"') : TRUST_ICONS.computer.replace('width="16" height="16"', 'width="14" height="14"'));
+        if (tmp.firstElementChild) firstIcon.replaceWith(tmp.firstElementChild);
+      }
     }
 
     const jailLabelEl = document.getElementById("csg-jail-label");
@@ -7927,9 +8821,13 @@ function setupShellDropdownsAndProjects() {
     if (sshFooterBtn) {
       const sshFooterLbl = sshFooterBtn.querySelector('[data-ssh-label="1"]');
       if (sshFooterLbl) sshFooterLbl.textContent = hostLabel;
-      sshFooterBtn.setAttribute("aria-label", `Remote host switcher: ${hostLabel}`);
+      const iconSlot = sshFooterBtn.querySelector('[data-target-icon="1"]');
+      if (iconSlot) {
+        iconSlot.innerHTML = isBrowser ? TRUST_ICONS.chrome : (isLocal ? TRUST_ICONS.monitor : TRUST_ICONS.computer);
+      }
+      sshFooterBtn.setAttribute("aria-label", isBrowser ? "Workspace switcher: Browser" : `Remote host switcher: ${hostLabel}`);
       sshFooterBtn.setAttribute("data-execution-mode", mode);
-      sshFooterBtn.setAttribute("data-host-id", hostLabel === "This Computer" ? "local" : host);
+      sshFooterBtn.setAttribute("data-host-id", isBrowser ? "browser" : (isLocal ? "local" : host));
       if (jail) sshFooterBtn.setAttribute("data-firejail-name", jail);
       else sshFooterBtn.removeAttribute("data-firejail-name");
     }
@@ -7945,60 +8843,70 @@ function setupShellDropdownsAndProjects() {
     syncJailFooterVisibility();
 
     try {
-      window.localStorage.setItem("csg_execution_target", JSON.stringify({ mode, host, remoteHost: host === "local" ? "" : host, jail, label: displayLabel }));
+      window.localStorage.setItem("csg_execution_target", JSON.stringify({ mode, host, remoteHost: isRealHostId(host) ? host : "", jail, label: displayLabel }));
     } catch (_) {}
     window.dispatchEvent(new CustomEvent("csg:execution-target-changed", {
-      detail: { mode, host, remoteHost: host === "local" ? "" : host, jail, hostLabel, jailLabel: jailFooterText, label: displayLabel },
+      detail: { mode, host, remoteHost: isRealHostId(host) ? host : "", jail, hostLabel, jailLabel: jailFooterText, label: displayLabel },
     }));
   };
 
   const selectExecutionTarget = (target = {}) => {
-    const mode = String(target.mode || "host").trim().toLowerCase();
+    const mode = String(target.mode || "browser").trim().toLowerCase();
     const isFirejail = mode === "firejail-host" || mode === "firejail-remote";
     const isRemote = mode === "remote" || mode === "firejail-remote";
-    const rawHost = String(target.host || target.remoteHost || (isRemote ? (remoteState.selectedHost && remoteState.selectedHost !== "local" ? remoteState.selectedHost : "devbox") : "local")).trim();
-    const host = isRemote ? (rawHost === "local" ? "devbox" : rawHost) : "local";
+    const rawHost = String(target.host || target.remoteHost || "").trim();
+    const host = isRemote
+      ? (isRealHostId(rawHost) ? rawHost : (isRealHostId(remoteState.selectedHost) ? remoteState.selectedHost : "browser"))
+      : (mode === "browser" ? "browser" : "local");
+    const effectiveMode = isRemote && host === "browser" ? "browser" : mode;
     const jail = isFirejail ? String(target.jail || "").trim() : "";
-    firejailState.mode = mode;
+    firejailState.mode = effectiveMode;
     firejailState.jail = jail;
     remoteState.selectedHost = host;
-    remoteState.connected = isRemote || Boolean(jail);
-    if (isRemote && host && !remoteState.sshHosts.some((h) => (h.id || h.host) === host)) {
+    remoteState.connected = (effectiveMode === "remote" || effectiveMode === "firejail-remote") && isRealHostId(host) || Boolean(jail);
+    if (isRemote && isRealHostId(host) && !remoteState.sshHosts.some((h) => (h.id || h.host) === host)) {
       remoteState.sshHosts.push({ id: host, label: `SSH: ${host}`, host, authority: `ssh-remote+${host}` });
     }
-    const label = target.label || formatCombinedTargetLabel(mode, host, jail);
-    syncExecutionTargetUi({ mode, host, jail, label });
+    const label = target.label || formatCombinedTargetLabel(effectiveMode, host, jail);
+    syncExecutionTargetUi({ mode: effectiveMode, host, jail, label });
     try {
       window.localStorage.setItem("csg_active_remote", remoteState.selectedHost);
     } catch (_) {}
     try {
       window.localStorage.setItem("csg.firejail.selection.v1", JSON.stringify({
-        mode,
+        mode: effectiveMode,
         jail,
-        remoteHost: isRemote ? host : "",
+        remoteHost: isRemote && isRealHostId(host) ? host : "",
         remoteUser: String(target.remoteUser || ""),
         remotePort: Number(target.remotePort || 0) || 0,
       }));
     } catch (_) {}
-    fetch(`${ENV_API_BASE}/api/firejail/select`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        mode,
-        jail,
-        remoteHost: isRemote ? host : "",
-        host: isRemote ? host : "",
-      }),
-    }).catch(() => null);
-    if (!isFirejail && host !== "local" && window.csgRemoteHub && typeof window.csgRemoteHub.connectHost === "function") {
+    if (effectiveMode !== "browser") {
+      fetch(`${ENV_API_BASE}/api/firejail/select`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: effectiveMode,
+          jail,
+          remoteHost: isRemote && isRealHostId(host) ? host : "",
+          host: isRemote && isRealHostId(host) ? host : "",
+        }),
+      }).catch(() => null);
+    }
+    if (!isFirejail && isRealHostId(host) && window.csgRemoteHub && typeof window.csgRemoteHub.connectHost === "function") {
       Promise.resolve(window.csgRemoteHub.connectHost(host)).catch(() => null);
     }
-    window.dispatchEvent(new CustomEvent("csg:remote-host-switch", { detail: { host: remoteState.selectedHost, label, mode, jail } }));
+    window.dispatchEvent(new CustomEvent("csg:remote-host-switch", { detail: { host: remoteState.selectedHost, label, mode: effectiveMode, jail } }));
   };
 
   const selectHostLayer = (hostId, _label) => {
-    const cleanHost = String(hostId || "local").trim() || "local";
+    const cleanHost = String(hostId || "browser").trim() || "browser";
+    if (cleanHost === "browser") {
+      remoteState.selectedSessionId = "";
+      selectExecutionTarget({ mode: "browser", host: "browser", jail: "", label: "Browser" });
+      return;
+    }
     const isLocal = cleanHost === "local";
     const activeJail = getActiveJailName();
     if (activeJail) {
@@ -8040,7 +8948,9 @@ function setupShellDropdownsAndProjects() {
     return [
       {
         label: "No Jail (direct)",
-        desc: getActiveHostId() === "local" ? "Run directly on This Computer" : `Run directly on SSH: ${getActiveHostId()}`,
+        desc: getActiveHostId() === "browser"
+          ? "Run directly in Browser (Dusk)"
+          : (getActiveHostId() === "local" ? "Run directly on This Computer" : `Run directly on SSH: ${getActiveHostId()}`),
         icon: "csg-icon-76",
         active: !activeJail,
         onSelect: () => selectJailLayer(""),
@@ -8192,24 +9102,187 @@ function setupShellDropdownsAndProjects() {
     selectHostLayer(hostId, label);
   };
 
+  const discoverLiveSyncSessions = async () => {
+    const cached = loadCachedSyncSessions();
+    const collected = [cached];
+    if (window.CSGDusk && typeof window.CSGDusk.discoverSyncSessions === "function") {
+      try {
+        const res = await window.CSGDusk.discoverSyncSessions();
+        const list = Array.isArray(res) ? res : (Array.isArray(res?.sessions) ? res.sessions : []);
+        collected.push(list);
+      } catch (_) {}
+    }
+    const headers = {};
+    let bearerToken = "";
+    try { bearerToken = String(window.localStorage.getItem("csg.sync.token.v1") || "").trim(); } catch (_) {}
+    if (bearerToken) {
+      headers.Authorization = `Bearer ${bearerToken}`;
+    }
+    for (const ep of ["/v1/sync/sessions", "/api/sync/sessions"]) {
+      try {
+        const r = await fetch(`${ENV_API_BASE}${ep}`, { credentials: "include", headers });
+        if (r && r.ok) {
+          const ctype = String(r.headers?.get?.("content-type") || "");
+          if (!ctype || ctype.includes("json")) {
+            const data = await r.json();
+            const list = Array.isArray(data) ? data : (Array.isArray(data?.sessions) ? data.sessions : (data?.id ? [data] : []));
+            collected.push(list);
+          }
+        }
+      } catch (_) {}
+    }
+    remoteState.syncSessions = mergeUniqueSyncSessions(collected);
+    return remoteState.syncSessions;
+  };
+
   const fetchLiveSshHostsAndEnvs = () => {
+    const applyHostsPayload = (data) => {
+      const rawList = Array.isArray(data) ? data : (Array.isArray(data?.hosts) ? data.hosts : []);
+      const cleaned = [];
+      for (const h of rawList) {
+        const hid = String(typeof h === "string" ? h : (h?.host || h?.id || "")).trim();
+        if (!isRealHostId(hid)) continue;
+        cleaned.push({
+          id: hid,
+          label: (typeof h === "object" && h?.label) ? h.label : `SSH: ${hid}`,
+          host: hid,
+          authority: (typeof h === "object" && h?.authority) ? h.authority : `ssh-remote+${hid}`,
+        });
+      }
+      if (cleaned.length) remoteState.sshHosts = cleaned;
+      return cleaned;
+    };
     fetch(`${ENV_API_BASE}/api/ssh/hosts`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data && Array.isArray(data.hosts) && data.hosts.length) {
-          remoteState.sshHosts = data.hosts.map((h) => ({
-            id: h.host || h.id || "devbox",
-            label: h.label || `SSH: ${h.host || h.id}`,
-            host: h.host || h.id || "devbox",
-            authority: h.authority || `ssh-remote+${h.host || h.id}`,
-          }));
+        if (!data || !applyHostsPayload(data).length) {
+          return fetch(`${ENV_API_BASE}/api/ssh`, { credentials: "include" })
+            .then((r2) => (r2.ok ? r2.json() : null))
+            .then((d2) => { if (d2) applyHostsPayload(d2); });
         }
+        return null;
       })
       .catch(() => null);
     fetch(`${ENV_API_BASE}/api/envs`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data && Array.isArray(data.envs)) remoteState.cloudEnvs = data.envs;
+      })
+      .catch(() => null);
+    void discoverLiveSyncSessions();
+  };
+
+  const selectSyncSession = (session) => {
+    if (!session) return;
+    remoteState.selectedSessionId = session.id;
+    const kindLabel = session.kind === "antigravity"
+      ? "Darkmatter"
+      : (session.kind === "darkmatter-daemon" ? "darkmatter-daemon" : session.kind);
+    const displayHost = isRealHostId(session.host) ? session.host : session.id;
+    const targetLabel = `${session.name} [${kindLabel}]`;
+    if (session.kind === "ssh" && isRealHostId(session.host)) {
+      selectHostLayer(session.host, `SSH: ${session.host}`);
+      return;
+    }
+    remoteState.selectedHost = displayHost;
+    remoteState.connected = true;
+    firejailState.mode = "remote";
+    firejailState.jail = "";
+    syncExecutionTargetUi({
+      mode: "remote",
+      host: displayHost,
+      jail: "",
+      label: targetLabel,
+    });
+    window.dispatchEvent(new CustomEvent("csg:sync-session-selected", { detail: { session } }));
+  };
+
+  const buildTargetSwitcherItems = (opts = {}) => {
+    const curMode = String(firejailState.mode || "browser").trim().toLowerCase();
+    const curHost = getActiveHostId();
+    const isBrowserActive = curMode === "browser" || curHost === "browser";
+    const items = [
+      {
+        label: "Browser",
+        desc: "Dusk VFS + Git + Terminal + STOMP",
+        iconHtml: TRUST_ICONS.chrome,
+        active: isBrowserActive && !remoteState.selectedSessionId,
+        onSelect: () => selectHostLayer("browser", "Browser"),
+      },
+    ];
+    for (const s of remoteState.syncSessions) {
+      const kindBadge = s.kind === "antigravity"
+        ? "Darkmatter"
+        : (s.kind === "darkmatter-daemon" ? "darkmatter-daemon" : s.kind);
+      items.push({
+        label: `${s.name} [${kindBadge}]`,
+        desc: s.endpoint || s.host || "Sync Chain Session",
+        iconHtml: s.kind === "darkmatter-daemon" ? TRUST_ICONS.shield_lock : TRUST_ICONS.cloud,
+        active: remoteState.selectedSessionId === s.id,
+        onSelect: () => selectSyncSession(s),
+      });
+    }
+    const seen = new Set();
+    for (const h of remoteState.sshHosts) {
+      const hid = String(h.id || h.host || "").trim();
+      if (!isRealHostId(hid) || seen.has(hid)) continue;
+      seen.add(hid);
+      const hLabel = h.label || `SSH: ${hid}`;
+      items.push({
+        label: hLabel,
+        desc: "SSH Host",
+        iconHtml: TRUST_ICONS.computer,
+        active: !remoteState.selectedSessionId && hid === curHost,
+        onSelect: () => {
+          remoteState.selectedSessionId = "";
+          selectHostLayer(hid, hLabel);
+        },
+      });
+    }
+    if (opts.includeLocal !== false) {
+      items.push({
+        label: "This Computer",
+        desc: "Local workspace",
+        icon: "csg-icon-76",
+        active: !remoteState.selectedSessionId && curHost === "local",
+        onSelect: () => {
+          remoteState.selectedSessionId = "";
+          selectHostLayer("local", "This Computer");
+        },
+      });
+    }
+    if (opts.includeManage !== false) {
+      items.push(
+        {
+          label: "Connect to Host...",
+          icon: "csg-icon-00",
+          onSelect: () => renderRemoteTrustDialog(),
+        },
+        {
+          label: "Manage Remotes",
+          icon: "csg-icon-02",
+          onSelect: () => renderRemoteTrustDialog(),
+        }
+      );
+    }
+    return items;
+  };
+
+  const openTargetSwitcherPopover = (trigger, menuId, opts = {}) => {
+    const snap = () => JSON.stringify([
+      remoteState.syncSessions.map((s) => `${s.kind}:${s.id}:${s.name}`),
+      remoteState.sshHosts.map((h) => h.id || h.host),
+    ]);
+    const before = snap();
+    openPopover(trigger, menuId, buildTargetSwitcherItems(opts), opts);
+    fetchLiveSshHostsAndEnvs();
+    discoverLiveSyncSessions()
+      .then(() => {
+        if (activeTrigger !== trigger || !activePopover) return;
+        if (snap() !== before) {
+          closePopover();
+          openPopover(trigger, menuId, buildTargetSwitcherItems(opts), opts);
+        }
       })
       .catch(() => null);
   };
@@ -8274,9 +9347,9 @@ function setupShellDropdownsAndProjects() {
     dlg.querySelector('[data-close-remote="1"]')?.addEventListener("click", () => dlg.remove());
     for (const hBtn of dlg.querySelectorAll("[data-remote-host]")) {
       hBtn.addEventListener("click", () => {
-        const hid = hBtn.getAttribute("data-remote-host") || "devbox";
+        const hid = hBtn.getAttribute("data-remote-host") || "browser";
         const hlbl = hBtn.getAttribute("data-host-label") || hid;
-        remoteState.connected = hid !== "local";
+        remoteState.connected = isRealHostId(hid);
         connectSshHost(hid, hlbl);
         dlg.remove();
       });
@@ -8305,14 +9378,16 @@ function setupShellDropdownsAndProjects() {
     (document.getElementById("csg-slot-menus") || document.body).appendChild(dlg);
   };
 
-  /* Mutually-exclusive main view router (#2018 item 1): "home" | "chat" | "plugins" | "automations" */
+  /* Mutually-exclusive main view router (#2018 item 1): "home" | "chat" | "plugins" | "mcp" | "automations" */
   function setActiveMainView(view) {
     const homeScroll = document.getElementById("home-scroll");
     const chatSlot = document.getElementById("csg-slot-chat");
     const composerSlot = document.getElementById("csg-slot-composer");
     const pluginsHost = document.getElementById("csg-plugins-view");
+    const mcpHost = document.getElementById("csg-mcp-view");
     const autoHost = document.getElementById("csg-automations-view");
     const pluginsNav = document.getElementById("plugins-button");
+    const mcpNav = document.getElementById("mcp-button");
     const autoNav = document.getElementById("automations-button");
 
     const toggleEl = (el, show, displayWhenShown = "") => {
@@ -8347,6 +9422,7 @@ function setupShellDropdownsAndProjects() {
     toggleEl(chatSlot, view === "chat");
     toggleEl(composerSlot, view === "home" || view === "chat");
     toggleEl(pluginsHost, view === "plugins", "flex");
+    toggleEl(mcpHost, view === "mcp", "flex");
     toggleEl(autoHost, view === "automations", "flex");
 
     if (pluginsNav) {
@@ -8359,6 +9435,16 @@ function setupShellDropdownsAndProjects() {
       if (isPlugins) pluginsNav.setAttribute("aria-current", "page");
       else pluginsNav.removeAttribute("aria-current");
     }
+    if (mcpNav) {
+      const isMcp = view === "mcp";
+      mcpNav.classList.toggle("bg-sidebar-secondary", isMcp);
+      mcpNav.classList.toggle("bg-transparent", !isMcp);
+      mcpNav.classList.toggle("hover:bg-sidebar-muted", !isMcp);
+      mcpNav.classList.remove("bg-sidebar-muted");
+      mcpNav.style.border = "";
+      if (isMcp) mcpNav.setAttribute("aria-current", "page");
+      else mcpNav.removeAttribute("aria-current");
+    }
     if (autoNav) {
       const isAuto = view === "automations";
       autoNav.classList.toggle("bg-sidebar-secondary", isAuto);
@@ -8370,8 +9456,14 @@ function setupShellDropdownsAndProjects() {
       else autoNav.removeAttribute("aria-current");
     }
 
-    const destMap = { home: "NewRun", chat: "Conversation", plugins: "Plugins", automations: "Automations" };
+    const destMap = { home: "NewRun", chat: "Conversation", plugins: "Plugins", mcp: "McpHub", automations: "Automations" };
     document.body.dataset.csgDestination = destMap[view] || "NewRun";
+    const openEditorBtnEl = document.getElementById("titlebar-open-editor");
+    if (openEditorBtnEl) {
+      const showOverview = view === "chat";
+      openEditorBtnEl.hidden = !showOverview;
+      openEditorBtnEl.style.display = showOverview ? "" : "none";
+    }
     if (view !== "chat") {
       updateConversationBreadcrumb("", "");
       renderChatTimeline(null);
@@ -8489,8 +9581,7 @@ function setupShellDropdownsAndProjects() {
         bodyHtml +=
           `<footer aria-label="Marketplace notice" ${tidAttr}="marketplace-footer" class="mt-4 border-t border-border/60 pt-5 px-3">` +
           `<p ${tidAttr}="third-party-tools-disclaimer" class="m-0 text-sm text-muted-foreground leading-relaxed">` +
-          `Google does not control the availability or functionality of third party developer tools. Your data from third party developer tools connected to your Antigravity instance may be shared with Google. Google will protect any such data in accordance with the Google Privacy Policy, found here: ` +
-          `<span class="inline"><a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" class="text-link hover:underline">https://policies.google.com/privacy</a></span></p></footer>`;
+          `Third-party plugins and MCP servers run with the permissions you grant them inside Darkmatter. Review each plugin's requested tools and permissions before enabling it.</p></footer>`;
       }
     } else {
       const allItems = pluginsActiveTab === "installed"
@@ -8721,6 +9812,82 @@ function setupShellDropdownsAndProjects() {
         }
       })
       .catch(() => null);
+  };
+
+  const ensureMcpHubCss = () => {
+    if (document.querySelector('link[href*="/ui/mcp/mcp_hub.css"]')) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/ui/mcp/mcp_hub.css";
+    document.head.appendChild(link);
+  };
+
+  let mcpModulesPromise = null;
+  const loadMcpHubModules = () => {
+    if (!mcpModulesPromise) {
+      mcpModulesPromise = Promise.all([
+        import("/ui/mcp/mcp_connectors_catalog.js").catch(() => null),
+        import("/ui/mcp/mcp_hub_engine.js").catch(() => null),
+        import("/ui/mcp/plugins_runtime.js").catch(() => null),
+        import("/ui/mcp/mcp_hub_view.js").catch(() => null),
+      ]);
+    }
+    return mcpModulesPromise;
+  };
+
+  const openMcpHubView = (opts = {}) => {
+    const slug = String(opts?.slug || "").trim();
+    syncUrlForView("mcp", { fromPopstate: Boolean(opts?.fromPopstate), slug });
+    const homeMain = document.getElementById("agy-home");
+    if (!homeMain) return;
+    ensureMcpHubCss();
+    let host = document.getElementById("csg-mcp-view");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "csg-mcp-view";
+      host.className = "flex-1 flex flex-col overflow-hidden h-full min-h-0 w-full bg-background";
+      host.style.cssText = "flex:1 1 0%;min-height:0;width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;";
+      homeMain.appendChild(host);
+    }
+    host.dataset.csgMcpSlug = slug;
+    setActiveMainView("mcp");
+    host.style.display = "flex";
+    const tryMount = (mod) => {
+      const api = window.CSGMcpHubView || (mod && (mod.CSGMcpHubView || mod.default || mod));
+      if (api && typeof api.mount === "function") {
+        if (document.body.dataset.csgDestination === "McpHub") {
+          api.mount(host, { apiBase: ENV_API_BASE, slug });
+          if (slug) {
+            window.dispatchEvent(new CustomEvent("csg:mcp-route", { detail: { slug } }));
+          }
+        }
+        return true;
+      }
+      return false;
+    };
+    if (tryMount(null)) return;
+    if (!host.hasChildNodes()) {
+      const msg = document.createElement("div");
+      msg.style.cssText = "padding:24px;color:var(--muted-foreground,#87888f);font-size:13px;";
+      msg.textContent = "Loading MCP Hub...";
+      host.appendChild(msg);
+    }
+    loadMcpHubModules()
+      .then((mods) => {
+        if (document.body.dataset.csgDestination !== "McpHub") return;
+        const viewMod = mods && mods[3];
+        if (!tryMount(viewMod)) {
+          mcpModulesPromise = null;
+          host.textContent = "";
+          const err = document.createElement("div");
+          err.style.cssText = "padding:24px;color:var(--muted-foreground,#87888f);font-size:13px;";
+          err.textContent = "MCP Hub is initializing. Try again in a moment.";
+          host.appendChild(err);
+        }
+      })
+      .catch(() => {
+        mcpModulesPromise = null;
+      });
   };
 
   /* Automations 1:1 full-pane mount (#1900 item 2, #1929 dedicated host, #1943, #1981, #2018 item 2) */
@@ -9277,19 +10444,24 @@ function setupShellDropdownsAndProjects() {
   };
   const syncSshFooterVisibility = () => {
     const sshFooterBtn = document.getElementById("csg-ssh-footer-btn");
-    if (!sshFooterBtn) return;
-    if (isSshConnectedOrAuthed()) {
+    if (sshFooterBtn) {
       sshFooterBtn.hidden = false;
       sshFooterBtn.style.display = "";
+      const mode = String(firejailState.mode || "browser").trim().toLowerCase();
+      const curHost = getActiveHostId();
+      const isBrowser = mode === "browser" || curHost === "browser";
       const sshLbl = sshFooterBtn.querySelector('[data-ssh-label="1"]');
-      const curTxt = (sshLbl?.textContent || "").trim();
-      if (sshLbl && (!curTxt || curTxt === "Connect Remote")) {
-        sshLbl.textContent = "SSH: devbox";
-        sshFooterBtn.setAttribute("aria-label", "Remote host switcher: SSH: devbox");
+      const iconSlot = sshFooterBtn.querySelector('[data-target-icon="1"]');
+      if (isBrowser) {
+        if (sshLbl && !(sshLbl.textContent || "").trim()) sshLbl.textContent = "Browser";
+        if (iconSlot && !iconSlot.querySelector("[data-chrome-icon]")) iconSlot.innerHTML = TRUST_ICONS.chrome;
+        sshFooterBtn.setAttribute("aria-label", "Workspace switcher: Browser");
+      } else if (isRealHostId(curHost)) {
+        if (sshLbl && (!(sshLbl.textContent || "").trim() || sshLbl.textContent.trim() === "Connect Remote")) {
+          sshLbl.textContent = `SSH: ${curHost}`;
+          sshFooterBtn.setAttribute("aria-label", `Remote host switcher: SSH: ${curHost}`);
+        }
       }
-    } else {
-      sshFooterBtn.hidden = true;
-      sshFooterBtn.style.display = "none";
     }
     syncJailFooterVisibility();
   };
@@ -9343,9 +10515,10 @@ function setupShellDropdownsAndProjects() {
             const liveFooter = document.getElementById("sidebar-footer");
             if (!liveFooter) return;
             const acct = (window.__CSG_SSR_STATE__ && window.__CSG_SSR_STATE__.account) || {};
+            const activeHost = getActiveHostId();
             const html = mod.renderSshFooterHtml({
               authenticated: true,
-              sshHost: "devbox",
+              sshHost: isRealHostId(activeHost) ? activeHost : "",
               account: {
                 name: String(acct.name || acct.display_name || "Darcy Reed"),
                 tier: String(acct.tier || acct.plan || "Ultra"),
@@ -10072,16 +11245,25 @@ function setupShellDropdownsAndProjects() {
     const syncAuxOpenAttr = () => {
       const isOpen = document.body.dataset.auxOpen === "true";
       const open = isOpen ? "true" : "false";
+      const auxToggleBtnEl = document.getElementById("toggle-aux-sidebar");
+      if (auxToggleBtnEl) {
+        auxToggleBtnEl.setAttribute("aria-expanded", open);
+        auxToggleBtnEl.setAttribute("aria-pressed", open);
+      }
       if (auxOpenHost) {
-        auxOpenHost.setAttribute("data-aux-pane-open", open);
-        auxOpenHost.setAttribute("data-side-panel-open", open);
+        if (auxOpenHost.getAttribute("data-aux-pane-open") !== open) {
+          auxOpenHost.setAttribute("data-aux-pane-open", open);
+        }
+        if (auxOpenHost.getAttribute("data-side-panel-open") !== open) {
+          auxOpenHost.setAttribute("data-side-panel-open", open);
+        }
       }
       if (isOpen && !lastAuxOpenState) {
         focusAuxOverviewSearch();
       }
       lastAuxOpenState = isOpen;
     };
-    new MutationObserver(syncAuxOpenAttr).observe(document.body, { attributes: true, attributeFilter: ["data-aux-open"] });
+    onBodyAttrChange(["data-aux-open"], syncAuxOpenAttr);
     syncAuxOpenAttr();
 
     const AUX_TAB_ICONS = {
@@ -10199,7 +11381,7 @@ function setupShellDropdownsAndProjects() {
     if (!window.__csgAuxTermMsgBound) {
       window.__csgAuxTermMsgBound = true;
       window.addEventListener("message", (ev) => {
-        if (ev.origin && ev.origin !== window.location.origin) return;
+        if (ev.origin !== window.location.origin) return;
         if (ev.data && ev.data.type === "csg:terminal-close-panel") {
           closeAuxTabById("aux-terminal");
         }
@@ -11468,15 +12650,8 @@ function setupShellDropdownsAndProjects() {
   applyHeaderButtonTooltips();
 
   const usageToggleBtn = document.getElementById("agy-sidebar-usage-toggle-btn");
-  if (usageToggleBtn && usageToggleBtn.dataset.csgUsageBound !== "1") {
-    usageToggleBtn.dataset.csgUsageBound = "1";
-    usageToggleBtn.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (typeof toggleFloatingOverviewUsage === "function") {
-        toggleFloatingOverviewUsage();
-      }
-    });
+  if (usageToggleBtn) {
+    bindUsageClockBtn(usageToggleBtn);
     window.addEventListener("csg:usage-toggle", (ev) => {
       const isOpen = Boolean(ev && ev.detail && ev.detail.open);
       usageToggleBtn.setAttribute("aria-pressed", isOpen ? "true" : "false");
@@ -11690,11 +12865,15 @@ function setupShellDropdownsAndProjects() {
       openSearchConversationsPalette(scope);
     },
     getExecutionTarget() {
+      const curHost = getActiveHostId();
       return {
-        mode: firejailState.mode || (remoteState.selectedHost === "local" ? "host" : "remote"),
-        host: remoteState.selectedHost || "devbox",
+        mode: firejailState.mode || "browser",
+        host: curHost,
         jail: firejailState.jail || "",
       };
+    },
+    shouldUseCustomFooter() {
+      return shouldUseCustomFooter();
     },
     selectExecutionTarget(target) {
       selectExecutionTarget(target);
@@ -11796,19 +12975,22 @@ function setupShellDropdownsAndProjects() {
   let overviewAutoHidden = false;
   let overviewWasOpenBeforeAutoHide = false;
 
+  let overviewRaf = 0;
+  let lastOverviewReserve = "";
   const syncOverviewAutoHide = () => {
     const homeMain = document.getElementById("agy-home");
     const host = document.getElementById("csg-floating-overview-host");
     const auxOpen = document.body.dataset.auxOpen === "true";
+    const winW = window.innerWidth;
     const homeRect = homeMain ? homeMain.getBoundingClientRect() : null;
-    const homeW = homeRect ? homeRect.width : window.innerWidth;
+    const homeW = homeRect ? homeRect.width : winW;
     const threadEl = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
     const threadRect = threadEl ? threadEl.getBoundingClientRect() : null;
     const wouldOverlapThread = Boolean(
       homeRect && threadRect && threadRect.width > 0 && homeRect.right - 348 < threadRect.right + 12
     );
     /* Anti-overlap threshold (#3401, #3583): require viewport > 1736px (256px sidebar + 1480px pane), homeW >= 1480px, AND zero thread overlap */
-    const shouldHide = auxOpen || window.innerWidth <= 1736 || (homeW > 0 && homeW < 1480) || wouldOverlapThread;
+    const shouldHide = auxOpen || winW <= 1736 || (homeW > 0 && homeW < 1480) || wouldOverlapThread;
     if (shouldHide) {
       if (!overviewAutoHidden) {
         overviewAutoHidden = true;
@@ -11817,12 +12999,17 @@ function setupShellDropdownsAndProjects() {
           overviewHandle.setOpen(false, { fromSync: true, persist: false });
         }
       }
-      if (host) host.setAttribute("data-auto-hidden", "1");
-      if (homeMain) homeMain.style.setProperty("--csg-overview-reserve", "0px");
+      if (host && host.getAttribute("data-auto-hidden") !== "1") {
+        host.setAttribute("data-auto-hidden", "1");
+      }
+      if (homeMain && lastOverviewReserve !== "0px") {
+        lastOverviewReserve = "0px";
+        homeMain.style.setProperty("--csg-overview-reserve", "0px");
+      }
     } else {
       if (overviewAutoHidden) {
         overviewAutoHidden = false;
-        if (host) host.removeAttribute("data-auto-hidden");
+        if (host && host.hasAttribute("data-auto-hidden")) host.removeAttribute("data-auto-hidden");
         if (overviewWasOpenBeforeAutoHide && overviewHandle && typeof overviewHandle.setOpen === "function") {
           overviewHandle.setOpen(true, { fromSync: true, persist: false });
         }
@@ -11833,21 +13020,27 @@ function setupShellDropdownsAndProjects() {
       const isVisiblyOpen = Boolean(
         overviewHandle && typeof overviewHandle.isOpen === "function" && overviewHandle.isOpen()
       );
-      if (homeMain) {
-        homeMain.style.setProperty("--csg-overview-reserve", isVisiblyOpen && wouldOverlapThread ? "336px" : "0px");
+      const nextReserve = isVisiblyOpen && wouldOverlapThread ? "336px" : "0px";
+      if (homeMain && nextReserve !== lastOverviewReserve) {
+        lastOverviewReserve = nextReserve;
+        homeMain.style.setProperty("--csg-overview-reserve", nextReserve);
       }
     }
   };
+  const scheduleOverviewAutoHide = () => {
+    if (overviewRaf) return;
+    overviewRaf = window.requestAnimationFrame(() => {
+      overviewRaf = 0;
+      syncOverviewAutoHide();
+    });
+  };
 
-  new MutationObserver(syncOverviewAutoHide).observe(document.body, {
-    attributes: true,
-    attributeFilter: ["data-aux-open"],
-  });
+  onBodyAttrChange(["data-aux-open"], scheduleOverviewAutoHide);
   const homeMainForObs = document.getElementById("agy-home");
   if (homeMainForObs && typeof ResizeObserver === "function") {
-    new ResizeObserver(syncOverviewAutoHide).observe(homeMainForObs);
+    new ResizeObserver(scheduleOverviewAutoHide).observe(homeMainForObs);
   }
-  window.addEventListener("resize", syncOverviewAutoHide, { passive: true });
+  window.addEventListener("resize", scheduleOverviewAutoHide, { passive: true });
 
   /* Draggable left (#sidebar-sash) and right ([data-split-sash="aux"]) resize sashes (#3121) */
   const setupDraggableSashes = () => {
@@ -12144,20 +13337,27 @@ function setupShellDropdownsAndProjects() {
     const footer = document.getElementById("sidebar-footer");
     const acctBtn = document.getElementById("sidebar-account-footer-button");
     if (!footer || !acctBtn) return;
+    if (shouldUseCustomFooter()) {
+      footer.setAttribute("data-ab-mode", "custom");
+    } else if (footer.getAttribute("data-ab-mode")) {
+      footer.removeAttribute("data-ab-mode");
+    }
     let row = document.getElementById("csg-ssh-footer-btn");
     if (!row) {
       row = document.createElement("button");
       row.id = "csg-ssh-footer-btn";
       row.type = "button";
       row.setAttribute("data-testid", "sidebar-ssh-host-button");
-      row.setAttribute("aria-label", "Remote host switcher: SSH: devbox");
+      row.setAttribute("data-execution-mode", "browser");
+      row.setAttribute("data-host-id", "browser");
+      row.setAttribute("aria-label", "Workspace switcher: Browser");
       row.setAttribute("aria-haspopup", "menu");
       row.setAttribute("aria-expanded", "false");
       row.className = "agy-button agy-button-custom inline-flex items-center transition-colors select-none outline-none cursor-pointer group/sidebar-button rounded-lg w-full justify-start min-w-0 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted";
       row.style.cssText = "min-height: 36px; height: 36px; padding: 6px 10px; gap: 8px; border: 0; border-radius: 8px;";
       row.innerHTML =
-        `<span class="shrink-0 inline-flex items-center justify-center w-6 h-6 text-foreground/85" aria-hidden="true">${TRUST_ICONS.computer}</span>` +
-        `<span data-ssh-label="1" class="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-[1.25] text-foreground">SSH: devbox</span>` +
+        `<span data-target-icon="1" class="shrink-0 inline-flex items-center justify-center w-6 h-6 text-foreground/85" aria-hidden="true">${TRUST_ICONS.chrome}</span>` +
+        `<span data-ssh-label="1" class="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-[1.25] text-foreground">Browser</span>` +
         `<span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true"><svg width="12" height="12" fill="currentColor" aria-hidden="true"><use href="#csg-icon-77" /></svg></span>`;
       footer.insertBefore(row, acctBtn);
     }
@@ -12169,121 +13369,221 @@ function setupShellDropdownsAndProjects() {
     row.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
-      fetchLiveSshHostsAndEnvs();
-      const curHost = getActiveHostId();
-      const seen = new Set();
-      const hostItems = [];
-      for (const h of remoteState.sshHosts) {
-        const hid = String(h.id || h.host || "devbox");
-        if (seen.has(hid)) continue;
-        seen.add(hid);
-        const hLabel = h.label || `SSH: ${hid}`;
-        hostItems.push({
-          label: hLabel,
-          iconHtml: TRUST_ICONS.computer,
-          active: hid === curHost,
-          onSelect: () => selectHostLayer(hid, hLabel),
-        });
-      }
-      if (!seen.has("devbox")) {
-        hostItems.unshift({
-          label: "SSH: devbox",
-          iconHtml: TRUST_ICONS.computer,
-          active: curHost === "devbox",
-          onSelect: () => selectHostLayer("devbox", "SSH: devbox"),
-        });
-      }
-      openPopover(
-        row,
-        "ssh-footer-switcher",
-        [
-          ...hostItems,
-          {
-            label: "Local",
-            icon: "csg-icon-76",
-            active: curHost === "local",
-            onSelect: () => selectHostLayer("local", "This Computer"),
-          },
-          {
-            label: "Connect to Host...",
-            icon: "csg-icon-00",
-            onSelect: () => renderRemoteTrustDialog(),
-          },
-          {
-            label: "Manage Remotes",
-            icon: "csg-icon-02",
-            onSelect: () => renderRemoteTrustDialog(),
-          },
-        ],
-        { above: true }
-      );
+      openTargetSwitcherPopover(row, "ssh-footer-switcher", { above: true });
     });
   };
   mountSshFooterRow();
   syncExecutionTargetUi({ mode: firejailState.mode, host: getActiveHostId(), jail: getActiveJailName() });
   fetchFirejailJails().catch(() => null);
 
-  /* Top-right tabstrip Downloads popover (#tabstrip-downloads-btn) */
+  const detectDesktopAppRuntime = () => {
+    try {
+      const w = window;
+      const ua = String((navigator && navigator.userAgent) || "");
+      return Boolean(
+        w.__CSG_IS_DESKTOP__ === true ||
+          w.csgDesktop === true ||
+          w.agyBridge ||
+          w.electronAPI ||
+          (w.chrome && w.chrome.webview) ||
+          (w.webkit && w.webkit.messageHandlers && w.webkit.messageHandlers.csg) ||
+          (typeof process !== "undefined" && process && process.versions && process.versions.electron) ||
+          /Electron|DarkmatterDesktop|CantSeeGravity/i.test(ua)
+      );
+    } catch (_) {
+      return false;
+    }
+  };
+
+  /* Top-right tabstrip Downloads self-contained dropdown popover (#tabstrip-downloads-btn)
+   * Eliminates the redundant second #csg-install-modal popup entirely. */
   const setupTabstripDownloadsButton = () => {
     const downloadsBtn = document.getElementById("tabstrip-downloads-btn");
+    const githubBtn = document.getElementById("tabstrip-github-btn");
+    const isDesktop = detectDesktopAppRuntime();
+    if (document.body && document.body.dataset) {
+      document.body.dataset.csgDesktopApp = isDesktop ? "1" : "0";
+      document.body.dataset.csgBrowserMode = isDesktop ? "0" : "1";
+    }
+    if (isDesktop) {
+      if (downloadsBtn) downloadsBtn.hidden = true;
+      if (githubBtn) githubBtn.hidden = true;
+      return;
+    }
+    if (downloadsBtn) downloadsBtn.hidden = false;
+    if (githubBtn) githubBtn.hidden = false;
     if (!downloadsBtn || downloadsBtn.dataset.csgDownloadsBound === "1") return;
     downloadsBtn.dataset.csgDownloadsBound = "1";
-    const DL_ICON_SVG =
-      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
-      '<path d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"/>' +
+    const INSTALL_CMD = "curl -fsSL https://raw.githubusercontent.com/Fracital/Darkmatter/main/install.sh | sh";
+    const RELEASES_URL = "https://github.com/Fracital/Darkmatter/releases";
+    const DROPDOWN_ID = "csg-downloads-dropdown";
+    const COPY_ICON_SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+      '<path d="M362.31-260Q332-260 311-281t-21-51.31V-787.69Q290-818 311-839t51.31-21H697.69Q728-860 749-839t21,51.31v455.38Q770-302 749-281t-51.31,21H362.31Zm0-60H697.69q4.62,0 8.46-3.85t3.85-8.46V-787.69q0-4.62-3.85-8.46T697.69-800H362.31q-4.62,0-8.46,3.85T350-787.69v455.38q0,4.62 3.85,8.46t8.46,3.85Zm-140,200Q192-120 171-141t-21-51.31V-677.69q0-12.77 8.62-21.38T180-707.69t21.38,8.62T210-677.69v485.38q0,4.62 3.85,8.46t8.46,3.85H587.69q12.77,0 21.38,8.62T617.69-150t-8.62,21.38T587.69-120H222.31Z"></path>' +
+      "</svg>";
+    const CHECK_ICON_SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+      '<path d="M382-339.38L727.54-684.92q8.92-8.92 20.88-9.12t21.27,9.12T779-663.54t-9.31,21.38l-362.38,363Q396.46-268.31 382-268.31t-25.31-10.85l-167-167q-8.92-8.92-8.81-21.19t9.42-21.58t21.38-9.31t21.38,9.31L382-339.38Z"></path>' +
       "</svg>";
     const EXPORT_ICON_SVG =
       '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
-      '<path d="M240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z"/>' +
+      '<path d="M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM540-620V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-620H540Z"/>' +
       "</svg>";
+
+    const closeDropdown = () => {
+      const existing = document.getElementById(DROPDOWN_ID);
+      if (existing) existing.remove();
+      downloadsBtn.setAttribute("aria-expanded", "false");
+      try { window.CSGOverlayCoordinator?.release?.("downloads-dropdown"); } catch (_) {}
+    };
+
+    window.addEventListener("csg:close-all-popovers", (ev) => {
+      if (ev?.detail?.except !== "downloads-dropdown" && document.getElementById(DROPDOWN_ID)) {
+        closeDropdown();
+      }
+    });
+
     const exportActiveTranscript = () => {
       const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
       const text = thread ? (thread.innerText || "").trim() : "";
-      if (!text) {
-        if (typeof window.csgOpenInstallModal === "function") window.csgOpenInstallModal();
-        return;
-      }
+      if (!text) return;
       const cid = activeConversationId || "conversation";
       const blob = new Blob([text + "\n"], { type: "text/markdown;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `cantseegravity-${cid.slice(0, 12)}.md`;
+      a.download = `darkmatter-${cid.slice(0, 12)}.md`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
+
+    downloadsBtn.setAttribute("aria-haspopup", "menu");
+    downloadsBtn.setAttribute("aria-expanded", "false");
+
     downloadsBtn.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
+      const already = document.getElementById(DROPDOWN_ID);
+      if (already) {
+        closeDropdown();
+        return;
+      }
+      try { window.CSGOverlayCoordinator?.claim?.("downloads-dropdown", closeDropdown); } catch (_) {}
       const hasThread = Boolean(document.querySelector("#csg-slot-chat .csg-live-chat-thread"));
-      const items = [
-        {
-          label: "Darkmatter Desktop & CLI",
-          desc: "Install native desktop shell and CLI",
-          iconHtml: DL_ICON_SVG,
-          onSelect: () => {
-            if (typeof window.csgOpenInstallModal === "function") window.csgOpenInstallModal();
-          },
-        },
-        {
-          label: "Install Web App (PWA)",
-          desc: "Run as a standalone app window",
-          iconHtml: TRUST_ICONS.computer,
-          onSelect: () => {
-            if (typeof window.csgOpenInstallModal === "function") window.csgOpenInstallModal();
-          },
-        },
-        {
-          label: hasThread ? "Export Active Chat (.md)" : "Recent Exports",
-          desc: hasThread ? "Download current transcript as Markdown" : "Open a conversation to export Markdown",
-          iconHtml: EXPORT_ICON_SVG,
-          onSelect: () => exportActiveTranscript(),
-        },
-      ];
-      const pop = openPopover(downloadsBtn, "tabstrip-downloads", items, { alignRight: true });
-      if (pop) pop.style.zIndex = "2147482150";
+      const rect = downloadsBtn.getBoundingClientRect();
+      const drop = document.createElement("div");
+      drop.id = DROPDOWN_ID;
+      drop.setAttribute("role", "menu");
+      drop.setAttribute("aria-label", "Downloads and Install");
+      drop.className = "agy-overlay surface-glass bg-card text-foreground rounded-xl border border-border shadow-2xl";
+      drop.style.cssText =
+        `position:fixed;top:${Math.round(rect.bottom + 6)}px;right:${Math.max(8, Math.round(window.innerWidth - rect.right))}px;` +
+        "width:min(352px,calc(100vw - 16px));z-index:2147482150;padding:8px;display:flex;flex-direction:column;gap:6px;" +
+        "background:var(--popover,var(--card,#131317));backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);";
+
+      const canPwa = Boolean(window.CSGPwa && typeof window.CSGPwa.canPrompt === "function" && window.CSGPwa.canPrompt());
+      drop.innerHTML =
+        `<button type="button" role="menuitem" data-dl-pwa="1" ${canPwa ? 'data-pwa-installable="1"' : ""} class="agy-overlay-item w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 hover:bg-secondary cursor-pointer transition-colors" style="border:0;background:transparent;color:inherit;">` +
+        `<span class="shrink-0 flex items-center justify-center w-5 h-5 text-secondary-foreground">${TRUST_ICONS.computer}</span>` +
+        `<span class="flex flex-col min-w-0 flex-1">` +
+        `<span style="font-size:13px;font-weight:500;line-height:18px;">Install Web App (PWA)</span>` +
+        `<span style="font-size:11.5px;line-height:15px;color:var(--muted-foreground,#87888f);">Standalone offline-capable app window</span>` +
+        `</span>` +
+        `</button>` +
+        `<div data-dl-pwa-hint="1" style="display:none;font-size:11.5px;line-height:15px;color:var(--muted-foreground,#87888f);padding:0 10px 4px;">Use your browser address bar or menu -&gt; Install Darkmatter.</div>` +
+        `<div style="height:1px;background:var(--border,rgba(255,255,255,0.08));margin:2px 0;"></div>` +
+        `<div style="display:flex;flex-direction:column;gap:6px;padding:4px 8px 6px;">` +
+        `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">` +
+        `<span style="font-size:13px;font-weight:500;line-height:18px;">Darkmatter Desktop &amp; CLI</span>` +
+        `<a href="${RELEASES_URL}" target="_blank" rel="noopener noreferrer" style="font-size:11.5px;color:var(--link,#6a9fcb);text-decoration:none;white-space:nowrap;">GitHub Releases</a>` +
+        `</div>` +
+        `<div class="rounded-lg border border-border" style="position:relative;padding:8px 36px 8px 10px;background:rgba(0,0,0,0.34);">` +
+        `<code style="display:block;white-space:pre-wrap;word-break:break-all;font-family:var(--font-mono,monospace);font-size:11px;line-height:1.45;color:var(--foreground,#fbf3e4);">${INSTALL_CMD}</code>` +
+        `<button type="button" data-dl-copy="1" aria-label="Copy install command" title="Copy command" class="rounded-md border border-border bg-muted/60 hover:bg-secondary flex items-center justify-center cursor-pointer transition-colors" style="position:absolute;top:6px;right:6px;width:24px;height:24px;color:inherit;">${COPY_ICON_SVG}</button>` +
+        `</div>` +
+        `</div>` +
+        `<div style="height:1px;background:var(--border,rgba(255,255,255,0.08));margin:2px 0;"></div>` +
+        `<button type="button" role="menuitem" data-dl-export="1" ${hasThread ? "" : 'disabled aria-disabled="true"'} class="agy-overlay-item w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 ${hasThread ? "hover:bg-secondary cursor-pointer" : "opacity-50 cursor-not-allowed"} transition-colors" style="border:0;background:transparent;color:inherit;">` +
+        `<span class="shrink-0 flex items-center justify-center w-5 h-5 text-secondary-foreground">${EXPORT_ICON_SVG}</span>` +
+        `<span class="flex flex-col min-w-0 flex-1">` +
+        `<span style="font-size:13px;font-weight:500;line-height:18px;">Export Active Chat (.md)</span>` +
+        `<span style="font-size:11.5px;line-height:15px;color:var(--muted-foreground,#87888f);">${hasThread ? "Download current transcript as Markdown" : "Open a conversation to export Markdown"}</span>` +
+        `</span>` +
+        `</button>`;
+
+      const pwaItem = drop.querySelector('[data-dl-pwa="1"]');
+      const hintEl = drop.querySelector('[data-dl-pwa-hint="1"]');
+      pwaItem?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (window.CSGPwa && typeof window.CSGPwa.promptInstall === "function") {
+          Promise.resolve(window.CSGPwa.promptInstall())
+            .then((res) => {
+              if (res && (res.prompted || res.outcome === "accepted")) {
+                closeDropdown();
+              } else if (hintEl) {
+                hintEl.style.display = "block";
+              }
+            })
+            .catch(() => {
+              if (hintEl) hintEl.style.display = "block";
+            });
+          return;
+        }
+        if (hintEl) hintEl.style.display = "block";
+      });
+
+      const copyBtn = drop.querySelector('[data-dl-copy="1"]');
+      copyBtn?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const done = () => {
+          copyBtn.innerHTML = CHECK_ICON_SVG;
+          copyBtn.setAttribute("aria-label", "Copied install command");
+          copyBtn.setAttribute("title", "Copied");
+          copyBtn.dataset.copied = "1";
+          window.setTimeout(() => {
+            copyBtn.innerHTML = COPY_ICON_SVG;
+            copyBtn.setAttribute("aria-label", "Copy install command");
+            copyBtn.setAttribute("title", "Copy command");
+            delete copyBtn.dataset.copied;
+          }, 1600);
+        };
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(INSTALL_CMD).then(done).catch(done);
+        } else {
+          done();
+        }
+      });
+
+      const expBtn = drop.querySelector('[data-dl-export="1"]');
+      expBtn?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!hasThread) return;
+        exportActiveTranscript();
+        closeDropdown();
+      });
+
+      const onOutside = (e) => {
+        if (!drop.contains(e.target) && !downloadsBtn.contains(e.target)) {
+          closeDropdown();
+          document.removeEventListener("mousedown", onOutside, true);
+          document.removeEventListener("keydown", onEsc, true);
+        }
+      };
+      const onEsc = (e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeDropdown();
+          document.removeEventListener("mousedown", onOutside, true);
+          document.removeEventListener("keydown", onEsc, true);
+        }
+      };
+
+      document.body.appendChild(drop);
+      downloadsBtn.setAttribute("aria-expanded", "true");
+      document.addEventListener("mousedown", onOutside, true);
+      document.addEventListener("keydown", onEsc, true);
     });
   };
   setupTabstripDownloadsButton();
@@ -12295,13 +13595,18 @@ function setupShellDropdownsAndProjects() {
     trigger.dataset.csgVerbatimMenuBound = "1";
 
     const closeAccountMenu = () => {
+      try { window.CSGProfileDropdown?.close?.(); } catch {}
       const menu = document.getElementById("agy-account-menu");
-      if (menu) menu.remove();
+      if (menu) {
+        if (menu.dataset.owner === "ui-accounts") menu.hidden = true;
+        else menu.remove();
+      }
       trigger.setAttribute("aria-expanded", "false");
     };
 
     const openAccountMenu = () => {
       const existing = document.getElementById("agy-account-menu");
+      if (existing && existing.dataset.owner === "ui-accounts") return;
       if (existing && existing.getAttribute("data-verbatim-profile") === "1") {
         closeAccountMenu();
         return;
@@ -12314,7 +13619,7 @@ function setupShellDropdownsAndProjects() {
       menu.setAttribute("data-verbatim-profile", "1");
       menu.setAttribute("role", "menu");
       menu.setAttribute("aria-label", "Account menu");
-      menu.style.cssText = "position: fixed; left: 8px; bottom: 52px; z-index: 99992;";
+      menu.style.cssText = "position: fixed; left: 8px; bottom: 52px; z-index: 2147482600;";
       menu.innerHTML =
         `<div class="agy-menu-compact-head"><span class="agy-menu-title">Darcy Reed</span><span class="agy-menu-plan" data-plan="ultra">&middot; Ultra</span></div>` +
         `<div class="agy-m3-divider"></div>` +
@@ -12460,11 +13765,24 @@ function setupShellDropdownsAndProjects() {
     });
   }
 
-  /* Wave 66b (#3266): URL routing for /plugins, /plugins/<slug>, /automations, and popstate */
+  const mcpBtn = document.getElementById("mcp-button");
+  if (mcpBtn) {
+    mcpBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      openMcpHubView();
+    });
+  }
+  window.addEventListener("csg:open-mcp", (ev) => {
+    openMcpHubView({ slug: String(ev?.detail?.slug || "").trim() });
+  });
+
+  /* Wave 66b (#3266): URL routing for /plugins, /plugins/<slug>, /mcp, /mcp/<slug>, /automations, and popstate */
   window.addEventListener("popstate", () => {
     const route = parseShellRoute();
     if (route.view === "plugins") {
       openPluginsAndSkillsView({ fromPopstate: true, slug: route.slug });
+    } else if (route.view === "mcp") {
+      openMcpHubView({ fromPopstate: true, slug: route.slug });
     } else if (route.view === "automations") {
       openAutomationsView({ fromPopstate: true });
     } else if (route.view === "chat" && route.cid) {
@@ -12479,6 +13797,9 @@ function setupShellDropdownsAndProjects() {
   if (bootRoute.view === "plugins" || document.body.dataset.csgDestination === "Plugins") {
     resumedInitialConv = true;
     openPluginsAndSkillsView({ fromPopstate: true, slug: bootRoute.slug });
+  } else if (bootRoute.view === "mcp" || document.body.dataset.csgDestination === "McpHub") {
+    resumedInitialConv = true;
+    openMcpHubView({ fromPopstate: true, slug: bootRoute.slug });
   } else if (bootRoute.view === "automations" || document.body.dataset.csgDestination === "Automations") {
     resumedInitialConv = true;
     openAutomationsView({ fromPopstate: true });
@@ -12503,7 +13824,7 @@ function setupShellDropdownsAndProjects() {
     if (savedBranch && branchLabel) branchLabel.textContent = savedBranch;
     if (remoteLabel) {
       const curHost = getActiveHostId();
-      remoteLabel.textContent = curHost === "local" ? "This Computer" : `SSH: ${curHost}`;
+      remoteLabel.textContent = formatCombinedTargetLabel(firejailState.mode, curHost, getActiveJailName());
     }
   } catch (_) {}
 
@@ -12584,36 +13905,7 @@ function setupShellDropdownsAndProjects() {
   if (remoteBtn) {
     remoteBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      fetchLiveSshHostsAndEnvs();
-      const curHost = getActiveHostId();
-      const sshItems = remoteState.sshHosts.map((h) => ({
-        label: h.label || `SSH: ${h.id}`,
-        desc: "SSH Hosts",
-        icon: "csg-icon-87",
-        active: h.id === curHost,
-        onSelect: () => selectHostLayer(h.id, h.label),
-      }));
-      openPopover(
-        remoteBtn,
-        "remote-host-switcher",
-        [
-          {
-            label: "This Computer",
-            desc: "Local workspace",
-            icon: "csg-icon-76",
-            active: curHost === "local",
-            onSelect: () => selectHostLayer("local", "This Computer"),
-          },
-          ...sshItems,
-          {
-            label: "holyWisp Environment",
-            desc: `${remoteState.cloudEnvs.length} cloud envs / + Create New`,
-            icon: "csg-icon-02",
-            onSelect: () => renderRemoteTrustDialog(),
-          },
-        ],
-        { above: true }
-      );
+      openTargetSwitcherPopover(remoteBtn, "remote-host-switcher", { above: true, includeLocal: true, includeManage: true });
     });
   }
 
@@ -12637,14 +13929,13 @@ function setupShellDropdownsAndProjects() {
   /* Wave 41b (#2404 item 3, #2912): 1:1 Keyboard Tab focus order & inert collapsed sidebars */
   const syncCollapsedPaneInert = () => {
     const sb = document.getElementById("sidebar-pane") || document.getElementById("agy-sidebar");
-    if (sb) sb.inert = document.body.dataset.sidebarCollapsed === "true";
+    const nextSbInert = document.body.dataset.sidebarCollapsed === "true";
+    if (sb && sb.inert !== nextSbInert) sb.inert = nextSbInert;
     const aux = document.getElementById("aux-side-panel");
-    if (aux) aux.inert = document.body.dataset.auxOpen !== "true";
+    const nextAuxInert = document.body.dataset.auxOpen !== "true";
+    if (aux && aux.inert !== nextAuxInert) aux.inert = nextAuxInert;
   };
-  new MutationObserver(syncCollapsedPaneInert).observe(document.body, {
-    attributes: true,
-    attributeFilter: ["data-sidebar-collapsed", "data-aux-open"],
-  });
+  onBodyAttrChange(["data-sidebar-collapsed", "data-aux-open"], syncCollapsedPaneInert);
   syncCollapsedPaneInert();
 
   const composerTabChain = () => [
@@ -12730,7 +14021,14 @@ function setupWorkbenchZoom() {
     }
     return { level, factor };
   };
-  window.addEventListener("resize", () => syncZoomedViewport(Math.pow(1.2, level)));
+  let zoomResizeRaf = 0;
+  window.addEventListener("resize", () => {
+    if (zoomResizeRaf) return;
+    zoomResizeRaf = window.requestAnimationFrame(() => {
+      zoomResizeRaf = 0;
+      syncZoomedViewport(Math.pow(1.2, level));
+    });
+  }, { passive: true });
 
   try {
     const saved = window.localStorage.getItem(ZOOM_KEY);

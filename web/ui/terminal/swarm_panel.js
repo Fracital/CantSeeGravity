@@ -1,5 +1,5 @@
 /*
- * Real Antigravity Swarm UI panel wired to live GET /api/swarm?id=<cid>&board_limit=50.
+ * Real Swarm UI panel wired to live GET /api/swarm?id=<cid>&board_limit=50.
  *
  * Exposes window.csgRenderSwarmPanel(hostEl, conversationId, options) for
  * #aux-side-panel and sidecar://swarm/swarm_board/ ("Open the Swarm UI").
@@ -16,6 +16,52 @@ const SWARM_BOARD_ICON_URI = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDov
 const SVG_SWARM = `<span class="flex" style="width:16px;height:16px;"><img src="${SWARM_BOARD_ICON_URI}" alt="" class="w-full h-full rounded-sm object-contain" /></span>`;
 
 const SWARM_TAB_ORDER = ["overview", "board", "members", "graph"];
+const SWARM_PANEL_AB_KEY = "swarm-panel";
+export const SWARM_PANEL_SURFACE_ID = 32;
+
+export function shouldUseCustomSwarmPanel() {
+  try {
+    const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+    return Boolean(
+      applier &&
+      typeof applier.shouldUseCustom === "function" &&
+      applier.shouldUseCustom(SWARM_PANEL_AB_KEY)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function resolveSwarmPanelMode() {
+  try {
+    const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+    if (applier && typeof applier.getMode === "function") {
+      const m = applier.getMode(SWARM_PANEL_AB_KEY);
+      if (m === "custom" || m === "js") return m;
+    }
+  } catch {}
+  return shouldUseCustomSwarmPanel() ? "custom" : "js";
+}
+
+function resolveSwarmSurfaceId(options = {}) {
+  if (options && Number.isInteger(Number(options.surfaceId)) && Number(options.surfaceId) > 0) {
+    return Number(options.surfaceId);
+  }
+  if (typeof window !== "undefined") {
+    const applier = window.CSGVdomApplier;
+    const fromApplier = applier && applier.SURFACE_IDS
+      ? (applier.SURFACE_IDS.swarmPanel ?? applier.SURFACE_IDS["swarm-panel"] ?? applier.SURFACE_IDS.swarm_panel)
+      : undefined;
+    if (fromApplier != null && Number.isInteger(Number(fromApplier)) && Number(fromApplier) > 0) {
+      return Number(fromApplier);
+    }
+    const fromWin = window.CSG_SWARM_PANEL_SURFACE_ID;
+    if (fromWin != null && Number.isInteger(Number(fromWin)) && Number(fromWin) > 0) {
+      return Number(fromWin);
+    }
+  }
+  return SWARM_PANEL_SURFACE_ID;
+}
 
 const J2W_SWARM_NODE = Object.freeze({
   filter: 741,
@@ -364,7 +410,7 @@ function renderGraphTab({ members }) {
     const angle = (2 * Math.PI * idx) / Math.max(1, active.length) - Math.PI / 2;
     const x = Math.round(cx + rx * Math.cos(angle));
     const y = Math.round(cy + ry * Math.sin(angle));
-    const fill = m.state === "working" ? "var(--success, #22c55e)" : "var(--primary, #2F71E3)";
+    const fill = m.state === "working" ? "var(--success, #4cbd9f)" : "var(--primary, #3884f4)";
     const tooltip = `${m.name} (${m.state}${m.model ? ", " + m.model : ""})`;
     const clickable = Boolean(m.conversationId);
     edges.push(`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.2" />`);
@@ -481,8 +527,22 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
   let destroyed = false;
   let fetchEpoch = 0;
   let activeAbort = null;
+  let customMountPending = false;
+  let customSurfaceMounted = false;
+  let customFallbackToJs = false;
 
   const isDetached = () => hostEl.isConnected === false;
+
+  const setAbAttrs = (modeName, fallbackName = "") => {
+    if (typeof hostEl.setAttribute !== "function") return;
+    hostEl.setAttribute("data-ab-component", SWARM_PANEL_AB_KEY);
+    hostEl.setAttribute("data-ab-mode", modeName);
+    if (fallbackName) {
+      hostEl.setAttribute("data-ab-fallback", fallbackName);
+    } else if (typeof hostEl.removeAttribute === "function") {
+      hostEl.removeAttribute("data-ab-fallback");
+    }
+  };
 
   const destroy = () => {
     destroyed = true;
@@ -591,7 +651,116 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
     });
   };
 
-  const paint = () => {
+  const hydrateCustomSkeletonAttrs = () => {
+    if (typeof hostEl.querySelector !== "function") return;
+    const byCsgId = (id) => hostEl.querySelector(`[data-csg-id="${id}"]`);
+    const rootEl = byCsgId(1);
+    if (rootEl && typeof rootEl.setAttribute === "function") {
+      rootEl.setAttribute("data-swarm-panel", "true");
+    }
+    const hdrEl = byCsgId(2);
+    if (hdrEl && typeof hdrEl.setAttribute === "function") {
+      hdrEl.setAttribute("data-swarm-header", "true");
+    }
+    const iconWrapEl = byCsgId(3);
+    if (iconWrapEl && iconWrapEl.style && typeof iconWrapEl.style.setProperty === "function") {
+      iconWrapEl.style.setProperty("width", "16px");
+      iconWrapEl.style.setProperty("height", "16px");
+    }
+    const iconImgEl = byCsgId(4);
+    if (iconImgEl && typeof iconImgEl.setAttribute === "function") {
+      iconImgEl.setAttribute("src", SWARM_BOARD_ICON_URI);
+      iconImgEl.setAttribute("alt", "");
+    }
+    const titleEl = byCsgId(5);
+    if (titleEl && typeof titleEl.setAttribute === "function") {
+      titleEl.setAttribute("data-swarm-title", "true");
+    }
+    const tablistEl = byCsgId(6);
+    if (tablistEl && typeof tablistEl.setAttribute === "function") {
+      tablistEl.setAttribute("role", "tablist");
+      tablistEl.setAttribute("data-swarm-tablist", "true");
+    }
+    const tabMap = [
+      [7, "overview"],
+      [8, "board"],
+      [9, "members"],
+      [10, "graph"]
+    ];
+    for (const [cid, name] of tabMap) {
+      const btn = byCsgId(cid);
+      if (btn && typeof btn.setAttribute === "function") {
+        btn.setAttribute("type", "button");
+        btn.setAttribute("role", "tab");
+        btn.setAttribute("data-swarm-tab", name);
+        btn.setAttribute("aria-controls", `swarm-tabpanel-${name}`);
+        btn.setAttribute("aria-selected", state.activeTab === name ? "true" : "false");
+        btn.setAttribute("tabindex", state.activeTab === name ? "0" : "-1");
+      }
+    }
+    const bodyEl = byCsgId(11);
+    if (bodyEl && typeof bodyEl.setAttribute === "function") {
+      bodyEl.setAttribute("data-swarm-body", "true");
+    }
+  };
+
+  const tryMountCustomSurface = () => {
+    if (!shouldUseCustomSwarmPanel() || customFallbackToJs) return false;
+    setAbAttrs("custom");
+    const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+    const surfaceId = resolveSwarmSurfaceId(options);
+    if (!applier || typeof applier.mountSurface !== "function" || surfaceId <= 0) {
+      customFallbackToJs = true;
+      setAbAttrs("custom", "js");
+      return false;
+    }
+    if (customSurfaceMounted) return false;
+    if (customMountPending) return true;
+    customMountPending = true;
+    Promise.resolve(
+      applier.mountSurface(surfaceId, hostEl, {
+        bindEvents: options.bindEvents !== false,
+        instance: options.instance,
+        wasmUrl: options.wasmUrl
+      })
+    )
+      .then((res) => {
+        customMountPending = false;
+        if (destroyed || isDetached()) {
+          if (isDetached()) destroy();
+          return;
+        }
+        if (!res || !res.patchLen) {
+          customFallbackToJs = true;
+          setAbAttrs("custom", "js");
+          paintJs();
+          return;
+        }
+        customSurfaceMounted = true;
+        setAbAttrs("custom");
+        hydrateCustomSkeletonAttrs();
+        state.renderedMode = "active";
+        state.renderedTab = "";
+        bindShellControls();
+        bindBodyActions(hostEl);
+        if (state.data && state.data.active !== false) {
+          paintJs();
+        }
+      })
+      .catch(() => {
+        customMountPending = false;
+        if (destroyed || isDetached()) {
+          if (isDetached()) destroy();
+          return;
+        }
+        customFallbackToJs = true;
+        setAbAttrs("custom", "js");
+        paintJs();
+      });
+    return true;
+  };
+
+  const paintJs = () => {
     if (destroyed) return;
     if (isDetached()) {
       destroy();
@@ -683,6 +852,22 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
 
     const nextPanel = bodyHost.querySelector?.("[data-swarm-tab-panel]");
     if (nextPanel && prevScrollTop > 0) nextPanel.scrollTop = prevScrollTop;
+  };
+
+  const paint = () => {
+    if (destroyed) return;
+    if (isDetached()) {
+      destroy();
+      return;
+    }
+    if (shouldUseCustomSwarmPanel() && !customSurfaceMounted && !customFallbackToJs) {
+      if (tryMountCustomSurface()) return;
+    } else if (shouldUseCustomSwarmPanel()) {
+      setAbAttrs("custom", customFallbackToJs ? "js" : "");
+    } else if (resolveSwarmPanelMode() === "js") {
+      setAbAttrs("js");
+    }
+    paintJs();
   };
 
   const applyValidPayload = (data) => {
@@ -814,6 +999,8 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
       boardFilter: state.boardFilter,
       loading: state.loading,
       hasData: Boolean(state.data && state.data.active !== false),
+      renderMode: resolveSwarmPanelMode(),
+      customSurfaceMounted,
       destroyed
     }),
     destroy
@@ -825,6 +1012,10 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
 if (typeof window !== "undefined") {
   window.csgRenderSwarmPanel = renderSwarmPanel;
   window.CSGSwarmPanel = Object.freeze({
+    abComponentKey: SWARM_PANEL_AB_KEY,
+    surfaceId: SWARM_PANEL_SURFACE_ID,
+    shouldUseCustomSwarmPanel,
+    resolveSwarmPanelMode,
     renderSwarmPanelHtml,
     renderSwarmPanel
   });

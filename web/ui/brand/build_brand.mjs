@@ -368,10 +368,7 @@ function main() {
     `</defs></svg>`;
 
   // Verbatim tight-cropped mark from parity/reverse/bundles/main.js @3329730 (W$a)
-  const antigravityMarkTightSvg =
-    `<svg viewBox="14 15 178 178" fill="none" xmlns="http://www.w3.org/2000/svg">` +
-    `<path d="M175.277 181.636C185.19 189.071 200.06 184.115 186.429 170.484C145.536 130.83 154.211 21.7824 103.404 21.7824C52.598 21.7824 61.2723 130.83 20.3794 170.484C5.50927 185.354 21.6186 189.071 31.532 181.636C69.9465 155.614 67.4682 109.764 103.404 109.764C139.341 109.764 136.862 155.614 175.277 181.636Z" fill="currentColor"/>` +
-    `</svg>`;
+  const antigravityMarkTightSvg = fs.readFileSync(path.join(SVG_DIR, "darkmatter-mark-tight.svg"), "utf8").trim();
 
   // Verbatim GoogleGLogo from parity/reverse/bundles/main.js @3330966 (Hz)
   const googleGLogoSvg =
@@ -442,12 +439,8 @@ function main() {
     };
   });
 
-  // QR center brand badge (high-contrast Antigravity A mark on white rounded plate for ECC H center hole)
-  const qrCenterBadgeSvg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 180 180" fill="none">` +
-    `<rect x="4" y="4" width="172" height="172" rx="34" fill="#FFFFFF" stroke="#070708" stroke-width="6"/>` +
-    `<path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="#070708"/>` +
-    `</svg>`;
+  // QR center brand badge (high-contrast Darkmatter estrogen syringe on white rounded plate for ECC H center hole)
+  const qrCenterBadgeSvg = fs.readFileSync(path.join(SVG_DIR, "qr-center-badge.svg"), "utf8").trim();
 
   // Extract verbatim John Book / Blunt Rotation joint SVG from parity/dom/live_dom.json
   // (rect 1766, 11, 18x18 inside right titlebar toolbar, data:image/svg+xml;charset=utf-8,...)
@@ -710,23 +703,23 @@ function main() {
 
   // 5. Generate manifest.webmanifest (PWA manifest with real 192, 512, and maskable 512 PNGs)
   const webmanifest = {
-    name: asarPkg.productName || "Antigravity",
-    short_name: asarPkg.productName || "Antigravity",
-    description: asarPkg.description || "Antigravity - Agentic Desktop Application",
+    name: "Darkmatter",
+    short_name: "Darkmatter",
+    description: "Darkmatter - Agentic Desktop Application",
     id: "/",
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#070708",
-    theme_color: "#070708",
+    background_color: "#05000a",
+    theme_color: "#05000a",
     icons: [
-      { src: "/brand/icons/antigravity-32x32.png", sizes: "32x32", type: "image/png" },
-      { src: "/brand/icons/antigravity-48x48.png", sizes: "48x48", type: "image/png" },
-      { src: "/brand/icons/antigravity-128x128.png", sizes: "128x128", type: "image/png" },
-      { src: "/brand/icons/antigravity-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/brand/icons/antigravity-256x256.png", sizes: "256x256", type: "image/png" },
-      { src: "/brand/icons/antigravity-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/brand/icons/antigravity-maskable-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
+      { src: "/brand/icons/darkmatter-32x32.png", sizes: "32x32", type: "image/png" },
+      { src: "/brand/icons/darkmatter-48x48.png", sizes: "48x48", type: "image/png" },
+      { src: "/brand/icons/darkmatter-128x128.png", sizes: "128x128", type: "image/png" },
+      { src: "/brand/icons/darkmatter-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/brand/icons/darkmatter-256x256.png", sizes: "256x256", type: "image/png" },
+      { src: "/brand/icons/darkmatter-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/brand/icons/darkmatter-maskable-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
     ]
   };
   const webmanifestStr = JSON.stringify(webmanifest, null, 2) + "\n";

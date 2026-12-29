@@ -19,6 +19,237 @@ import {
 
 const AUTO_SCROLL_THRESHOLD_PX = 25;   /* parity/reverse/bundles/main.js @5062502 */
 const SCROLL_BTN_THRESHOLD_PX = 100;   /* parity/reverse/bundles/main.js @5062502 */
+export const CSG_CHAT_SURFACE_ID = 3;  /* CSG_SURF_ID_CHAT in src/web/csg_uikit.h */
+
+export function shouldUseCustomChat() {
+  try {
+    const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+    return Boolean(applier && typeof applier.shouldUseCustom === "function" && applier.shouldUseCustom("chat"));
+  } catch {
+    return false;
+  }
+}
+
+export async function mountChatSurfaceAB(containerEl, opts = {}) {
+  if (!containerEl || !shouldUseCustomChat()) {
+    return { mode: "js", mounted: false };
+  }
+  const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+  if (!applier || typeof applier.mountSurface !== "function") {
+    return { mode: "custom", mounted: false, reason: "no_mount_surface" };
+  }
+  containerEl.setAttribute("data-csg-render-mode", "custom");
+  const res = await applier.mountSurface(CSG_CHAT_SURFACE_ID, containerEl, opts);
+  return { mode: "custom", mounted: true, ...res };
+}
+
+function getPuterProvider(opts = null) {
+  if (opts && opts.provider && typeof opts.provider === "object") return opts.provider;
+  if (typeof window !== "undefined" && window.CSGPuterProvider) return window.CSGPuterProvider;
+  if (typeof globalThis !== "undefined" && globalThis.CSGPuterProvider) return globalThis.CSGPuterProvider;
+  return null;
+}
+
+function normalizePuterMessages(messages) {
+  if (Array.isArray(messages)) {
+    return messages.map((m) => {
+      if (m && typeof m === "object") {
+        return {
+          role: String(m.role || "user"),
+          content: String(m.content ?? m.text ?? "")
+        };
+      }
+      return { role: "user", content: String(m ?? "") };
+    });
+  }
+  if (typeof messages === "string" && messages.length > 0) {
+    return [{ role: "user", content: messages }];
+  }
+  return [];
+}
+
+function stripPuterModelPrefix(model) {
+  const s = String(model || "").trim();
+  return s.replace(/^puter[:/]/i, "").trim();
+}
+
+function isStaticFallbackError(err) {
+  if (!err) return false;
+  const status = Number(err.status || 0);
+  if (status === 404 || status === 405 || status === 501 || status === 502 || status === 503) {
+    return true;
+  }
+  const msg = String(err.message || err).toLowerCase();
+  return (
+    msg.includes("failed to fetch") ||
+    msg.includes("networkerror") ||
+    msg.includes("load failed") ||
+    msg.includes("message stream failed (404)") ||
+    msg.includes("message stream failed (405)") ||
+    msg.includes("message stream failed (501)") ||
+    msg.includes("message stream failed (502)") ||
+    msg.includes("message stream failed (503)")
+  );
+}
+
+/*
+ * Puter live streaming chat hook with rAF coalescing.
+ * Activates only when CSGPuterProvider.isSignedIn() is true AND either
+ * the selected provider/model targets Puter or no local daemon backend
+ * responds on static web (opts.noBackend / opts.staticFallback).
+ */
+export async function streamWithPuterIfActive(messages, opts = {}, onChunk = null) {
+  const o = opts && typeof opts === "object" ? opts : {};
+  const puter = getPuterProvider(o);
+  if (!puter || typeof puter.streamChat !== "function") {
+    return { handled: false, reason: "no_provider" };
+  }
+
+  let signedIn = false;
+  try {
+    signedIn = Boolean(typeof puter.isSignedIn === "function" ? puter.isSignedIn() : false);
+  } catch {
+    signedIn = false;
+  }
+  if (!signedIn) {
+    return { handled: false, reason: "not_signed_in" };
+  }
+
+  const rawModel = String(o.model || "").trim();
+  const providerName = String(o.providerName || o.selectedProvider || "").trim().toLowerCase();
+  const isPuterSelected = providerName === "puter" || /^puter[:/]/i.test(rawModel) || Boolean(o.forcePuter);
+  const isStaticFallback = Boolean(o.noBackend || o.staticFallback);
+  if (!isPuterSelected && !isStaticFallback) {
+    return { handled: false, reason: "provider_not_selected" };
+  }
+
+  const normalizedMessages = normalizePuterMessages(messages);
+  const model = stripPuterModelPrefix(rawModel) || undefined;
+  const signal = o.signal || undefined;
+  const streamOpts = {};
+  if (model) streamOpts.model = model;
+  if (signal) streamOpts.signal = signal;
+  if (typeof o.temperature === "number") streamOpts.temperature = o.temperature;
+  if (typeof o.maxTokens === "number") streamOpts.maxTokens = o.maxTokens;
+
+  let pendingDelta = "";
+  let latestText = "";
+  let chunks = 0;
+  let rafScheduled = false;
+  let rafHandle = null;
+  let finished = false;
+
+  const emit = (payload) => {
+    if (typeof onChunk !== "function") return;
+    try { onChunk(payload); } catch {}
+  };
+
+  const cancelScheduledFlush = () => {
+    if (rafHandle !== null && typeof cancelAnimationFrame === "function") {
+      try { cancelAnimationFrame(rafHandle); } catch {}
+    }
+    rafHandle = null;
+    rafScheduled = false;
+  };
+
+  const flushPending = (doneFlag) => {
+    cancelScheduledFlush();
+    if (doneFlag) {
+      const delta = pendingDelta;
+      pendingDelta = "";
+      finished = true;
+      emit({ delta, text: latestText, done: true, provider: "puter", model: model || "" });
+      return;
+    }
+    if (!pendingDelta || finished) return;
+    const delta = pendingDelta;
+    pendingDelta = "";
+    emit({ delta, text: latestText, done: false, provider: "puter", model: model || "" });
+  };
+
+  const scheduleFlush = () => {
+    if (rafScheduled || finished) return;
+    rafScheduled = true;
+    const run = () => {
+      rafHandle = null;
+      rafScheduled = false;
+      if (signal && signal.aborted) {
+        finished = true;
+        return;
+      }
+      if (!pendingDelta || finished) return;
+      const delta = pendingDelta;
+      pendingDelta = "";
+      emit({ delta, text: latestText, done: false, provider: "puter", model: model || "" });
+    };
+    if (typeof requestAnimationFrame === "function") {
+      rafHandle = requestAnimationFrame(run);
+    } else {
+      queueMicrotask(run);
+    }
+  };
+
+  const handleChunk = (ev) => {
+    if (signal && signal.aborted) {
+      cancelScheduledFlush();
+      finished = true;
+      return;
+    }
+    const delta = typeof ev === "string" ? ev : String(ev?.delta ?? "");
+    if (delta) {
+      pendingDelta += delta;
+      chunks++;
+    }
+    if (ev && typeof ev === "object" && typeof ev.text === "string") {
+      latestText = ev.text;
+    } else if (delta) {
+      latestText += delta;
+    }
+    if (ev && typeof ev === "object" && ev.done === true) {
+      flushPending(true);
+    } else if (delta) {
+      scheduleFlush();
+    }
+  };
+
+  try {
+    const res = await puter.streamChat(normalizedMessages, streamOpts, handleChunk);
+    if (res && typeof res === "object" && typeof res.text === "string" && res.text.length >= latestText.length) {
+      latestText = res.text;
+    } else if (typeof res === "string" && res.length >= latestText.length) {
+      if (res.length > latestText.length) pendingDelta += res.slice(latestText.length);
+      latestText = res;
+    }
+    if (!finished && !(signal && signal.aborted)) {
+      flushPending(true);
+    } else {
+      cancelScheduledFlush();
+    }
+    return {
+      handled: true,
+      ok: true,
+      provider: "puter",
+      model: model || "",
+      text: latestText,
+      chunks
+    };
+  } catch (err) {
+    cancelScheduledFlush();
+    if (!finished && pendingDelta) {
+      flushPending(false);
+    }
+    finished = true;
+    return {
+      handled: true,
+      ok: false,
+      provider: "puter",
+      model: model || "",
+      text: latestText,
+      chunks,
+      error: err && err.message ? String(err.message) : String(err || "Puter stream error")
+    };
+  }
+}
 
 const J2W_CHAT_NODE = Object.freeze({
   toolGroupToggle: 301,
@@ -44,15 +275,49 @@ function dispatchChatJs2Wasm(nodeId, eventMask, payload) {
   } catch {}
 }
 
-/* Verbatim greeting SVG from parity/assets/svg_icons.json[72] (112x112) */
-const GREETING_MARK_SVG = `<svg viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" width="112" height="112" aria-hidden="true" class="home-greeting-mark text-foreground transition-all"><path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="currentColor" fill-opacity="0.22"/></svg>`;
+/* Darkmatter Estrogen syringe logo from web/ui/brand/svg/darkmatter-logo.svg (112x112) */
+const GREETING_MARK_SVG = `<svg viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg" width="112" height="112" aria-hidden="true" class="home-greeting-mark transition-all"><defs><linearGradient id="csg-gm-plG" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#a7afd5"/><stop offset="100%" stop-color="#898eb9"/></linearGradient><linearGradient id="csg-gm-capLipG" x1="-51.2" y1="0" x2="56.1" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#505467" stop-opacity="0.79"/><stop offset="52%" stop-color="#505467" stop-opacity="0.91"/><stop offset="100%" stop-color="#505467" stop-opacity="0.34"/></linearGradient><linearGradient id="csg-gm-liqG" x1="0" y1="-14.8" x2="0" y2="133.3" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#e98602"/><stop offset="52%" stop-color="#e25b02"/><stop offset="100%" stop-color="#971d02"/></linearGradient><linearGradient id="csg-gm-nbG" x1="0" y1="-78" x2="0" y2="115" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#6e70aa" stop-opacity="0.49"/><stop offset="30%" stop-color="#000062" stop-opacity="0.98"/><stop offset="68%" stop-color="#000062" stop-opacity="0.98"/><stop offset="100%" stop-color="#363b8a" stop-opacity="1"/></linearGradient><linearGradient id="csg-gm-drG" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0%" stop-color="#f27c00"/><stop offset="100%" stop-color="#e05a00"/></linearGradient><linearGradient id="csg-gm-pdG" x1="0.2" y1="0" x2="0.5" y2="1"><stop offset="0%" stop-color="#f98300"/><stop offset="100%" stop-color="#e45a00"/></linearGradient><radialGradient id="csg-gm-drGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffd580" stop-opacity="0.49"/><stop offset="100%" stop-color="#ff9900" stop-opacity="0"/></radialGradient><clipPath id="csg-gm-brClip"><path d="M-56.4,-98.2A55.6,18.4 0 0 1 54.8,-98.2L54.8,105.5Q54.8,133.3 27.3,133.3L-28.9,133.3Q-56.4,133.3 -56.4,105.5Z"/></clipPath><clipPath id="csg-gm-drClip"><path d="M47.6,56.8C34,75.9 4.3,105.5 2.6,151.8C2.8,176.9 20.6,186.5 47.8,185.2C67.7,183.8 70.7,166.7 53.3,146.4C46,125.4 40.5,89.9 47.6,56.8Z"/></clipPath><clipPath id="csg-gm-pdClip"><path d="M11.5,335.8C13.9,298.9 89.8,279.4 155.6,278.8C173.7,274.8 180.7,282.1 177.8,298.3C175.4,302.8 178.5,306 189.4,308C209.6,311.7 229.6,315.6 225.8,332.3C226.4,356.2 171.4,366.8 115.2,365.5C51.4,366 9.4,356.1 11.5,335.8Z"/></clipPath></defs><ellipse cx="116.9" cy="356.8" rx="109.4" ry="20.8" fill="#191919" fill-opacity="0.26"/><ellipse cx="328.1" cy="352.5" rx="72.5" ry="16" fill="#191919" fill-opacity="0.23"/><g transform="translate(181.5,159.5) rotate(-38.55)"><rect x="-55.5" y="169" width="111.8" height="52" rx="31" ry="22.5" fill="#505467" stroke="#505467" stroke-width="9.1" stroke-linejoin="round"/><rect x="-17.4" y="128" width="34.8" height="60" fill="#505467" stroke="#505467" stroke-width="9.1" stroke-linejoin="round"/><rect x="-55.5" y="169" width="111.8" height="52" rx="31" ry="22.5" fill="url(#csg-gm-plG)"/><rect x="-17.4" y="128" width="34.8" height="60" fill="url(#csg-gm-plG)"/><path d="M-56.4,-98.2A55.6,18.4 0 0 1 54.8,-98.2L54.8,105.5Q54.8,133.3 27.3,133.3L-28.9,133.3Q-56.4,133.3 -56.4,105.5Z" fill="#99cccc" fill-opacity="0.32"/><g clip-path="url(#csg-gm-brClip)"><path d="M-62.4,-14.8C-12.8,-4.6 10.3,20.1 60.8,39.8L60.8,139.3L-62.4,139.3Z" fill="url(#csg-gm-liqG)"/><path d="M-58.4,-14.8C-12.8,-4.6 10.3,20.1 56.8,39.8" stroke="#ffc066" stroke-width="2" stroke-opacity="0.36" fill="none"/><rect x="-40.3" y="-86" width="22.8" height="214" fill="#474781" fill-opacity="0.33"/><path d="M12.5,128Q48.7,124 48.7,87.7" stroke="#fff4f0" stroke-width="12.3" stroke-linecap="round" stroke-opacity="0.72" fill="none"/><rect x="27.5" y="-82" width="8.4" height="206" fill="#ffffff" fill-opacity="0.75"/><rect x="40.6" y="-82" width="7.1" height="202" fill="#ffffff" fill-opacity="0.88"/><rect x="36.2" y="-78" width="5.3" height="193" fill="url(#csg-gm-nbG)"/><rect x="8.6" y="-72.5" width="36.8" height="9.7" fill="#ffffff" fill-opacity="0.63"/><rect x="8.6" y="-51" width="36.8" height="11.4" fill="#ffffff"/><rect x="8.6" y="-4.6" width="36.8" height="11.4" fill="#ffffff"/><rect x="8.6" y="41.6" width="36.8" height="11.4" fill="#ffffff"/><rect x="8.6" y="88" width="36.8" height="11.4" fill="#ffffff"/></g><ellipse cx="-0.8" cy="-98.2" rx="54.7" ry="17.5" fill="#d1e7ee"/><path d="M-54.4,-98.2A53.6,18.4 0 0 0 52.8,-98.2" fill="none" stroke="url(#csg-gm-capLipG)" stroke-width="8.9" stroke-linecap="round"/><ellipse cx="-24" cy="-91.7" rx="13.6" ry="6.5" transform="rotate(2 -24 -91.7)" fill="#ffffff" fill-opacity="0.96"/><path d="M-56.4,-98.2A55.6,18.4 0 0 1 54.8,-98.2L54.8,105.5Q54.8,133.3 27.3,133.3L-28.9,133.3Q-56.4,133.3 -56.4,105.5Z" fill="none" stroke="#505467" stroke-width="9.1" stroke-linejoin="round"/><ellipse cx="-37.8" cy="116.8" rx="7.3" ry="11.2" transform="rotate(-31.3 -37.8 116.8)" fill="#ffffff" fill-opacity="0.87"/><path d="M0,-185.3L-12.4,-99Q0,-93 12.4,-99Z" fill="#2b5050"/><path d="M0.6,-182.3L1.4,-100L8.2,-101Z" fill="#d7e0e0" fill-opacity="0.87"/></g><g><path d="M47.6,56.8C34,75.9 4.3,105.5 2.6,151.8C2.8,176.9 20.6,186.5 47.8,185.2C67.7,183.8 70.7,166.7 53.3,146.4C46,125.4 40.5,89.9 47.6,56.8Z" fill="url(#csg-gm-drG)"/><g clip-path="url(#csg-gm-drClip)"><path d="M16.6,129.8C10.6,157.8 12.6,169.2 41.8,175.2" stroke="#ffc870" stroke-width="4.8" stroke-linecap="round" stroke-opacity="0.37" fill="none"/><ellipse cx="26" cy="164" rx="18" ry="11" fill="url(#csg-gm-drGlow)"/><path d="M47.6,56.8C34,75.9 4.3,105.5 2.6,151.8C2.8,176.9 20.6,186.5 47.8,185.2C67.7,183.8 70.7,166.7 53.3,146.4C46,125.4 40.5,89.9 47.6,56.8Z" fill="none" stroke="#a73c00" stroke-width="14" stroke-linejoin="round"/><ellipse cx="27" cy="163" rx="11.3" ry="6.3" transform="rotate(15.3 27 163)" fill="#ffffff" fill-opacity="0.96"/></g></g><g><path d="M11.5,335.8C13.9,298.9 89.8,279.4 155.6,278.8C173.7,274.8 180.7,282.1 177.8,298.3C175.4,302.8 178.5,306 189.4,308C209.6,311.7 229.6,315.6 225.8,332.3C226.4,356.2 171.4,366.8 115.2,365.5C51.4,366 9.4,356.1 11.5,335.8Z" fill="url(#csg-gm-pdG)"/><g clip-path="url(#csg-gm-pdClip)"><path d="M34,323C45,306 88,294 135,289" stroke="#ffc978" stroke-width="4.9" stroke-linecap="round" stroke-opacity="0.21" fill="none"/><path d="M33.4,326.3C43.3,340.5 123.3,346.3 175.9,340C198.9,336.1 207.3,327.5 210,319.5" stroke="#ffce88" stroke-width="10" stroke-linecap="round" stroke-opacity="0.8" fill="none"/><path d="M160.7,296.7C157.1,312.7 152.9,312.1 163.3,313.1" stroke="#ffce88" stroke-width="11.1" stroke-linecap="round" stroke-opacity="0.84" fill="none"/><path d="M11.5,335.8C13.9,298.9 89.8,279.4 155.6,278.8C173.7,274.8 180.7,282.1 177.8,298.3C175.4,302.8 178.5,306 189.4,308C209.6,311.7 229.6,315.6 225.8,332.3C226.4,356.2 171.4,366.8 115.2,365.5C51.4,366 9.4,356.1 11.5,335.8Z" fill="none" stroke="#a73800" stroke-width="16.3" stroke-linejoin="round"/><ellipse cx="54.3" cy="335.6" rx="10.7" ry="6.9" transform="rotate(25 54.3 335.6)" fill="#ffffff" fill-opacity="0.96"/></g></g></svg>`;
+
+function hasControlChar(s) {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c <= 0x1f || c === 0x7f) return true;
+  }
+  return false;
+}
+
+function isSafeDocChipHref(rawHref) {
+  const href = String(rawHref || "").trim();
+  if (!href || hasControlChar(href) || href.includes("\\")) return false;
+  if (href.startsWith("/") && !href.startsWith("//")) return true;
+  return /^https?:\/\//i.test(href);
+}
+
+function isSafeBrainRelPath(relPath) {
+  const raw = String(relPath || "");
+  if (!raw || raw.startsWith("/") || raw.includes("\\") || hasControlChar(raw)) return false;
+  let decoded = raw;
+  for (let pass = 0; pass < 3; pass++) {
+    let next = decoded;
+    try { next = decodeURIComponent(decoded); } catch { return false; }
+    if (next === decoded) break;
+    decoded = next;
+  }
+  if (decoded.startsWith("/") || decoded.includes("\\") || hasControlChar(decoded)) return false;
+  const segs = decoded.split("/");
+  for (let i = 0; i < segs.length; i++) {
+    if (segs[i] === ".." || segs[i] === ".") return false;
+  }
+  return true;
+}
 
 function escapeHtml(str) {
   return String(str || "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 const STICKER_MAX_INDEX = 26;
@@ -237,6 +502,7 @@ export function normalizeStreamTurn(raw, index = 0) {
     const brainRe = /^(?:file:\/\/)?\/home\/[^/\s]+\/\.?gemini\/antigravity\/brain\/(.+)$/;
     const mUrl = rawUrl.match(brainRe);
     if (mUrl) {
+      if (!isSafeBrainRelPath(mUrl[1])) return;
       rawPath = `brain/${mUrl[1]}`;
       rawUrl = `/api/attachments?path=${encodeURIComponent(rawPath)}`;
     } else if (!rawPath && rawUrl.startsWith("file://")) {
@@ -245,6 +511,7 @@ export function normalizeStreamTurn(raw, index = 0) {
     }
     const mPath = rawPath.match(brainRe);
     if (mPath) {
+      if (!isSafeBrainRelPath(mPath[1])) return;
       rawPath = `brain/${mPath[1]}`;
       if (!rawUrl || /^file:\/\//i.test(rawUrl)) {
         rawUrl = `/api/attachments?path=${encodeURIComponent(rawPath)}`;
@@ -536,6 +803,9 @@ function resolveAttachmentSrc(rawUrl, rawPath, mime = "", inlineData = "") {
   const brainRe = /^(?:file:\/\/)?\/home\/[^/\s]+\/\.?gemini\/antigravity\/brain\/(.+)$/;
   const brainMatch = (url || path).match(brainRe);
   if (brainMatch) {
+    if (!isSafeBrainRelPath(brainMatch[1])) {
+      return { url: "", path: "", fallbackUrl: "" };
+    }
     path = `brain/${brainMatch[1]}`;
     url = buildApiUrl(path);
   } else if (url) {
@@ -592,7 +862,7 @@ export function renderAttachmentsStrip(attachments) {
     const chip = document.createElement("a");
     chip.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-secondary text-foreground text-xs no-underline";
     chip.setAttribute("data-test" + "id", "user-message-document-chip");
-    if (href && /^(?:https?:\/\/|\/|data:)/i.test(href)) {
+    if (isSafeDocChipHref(href)) {
       chip.href = href;
       chip.target = "_blank";
       chip.rel = "noopener noreferrer";
@@ -614,8 +884,11 @@ export function renderAttachmentsStrip(attachments) {
     const url = resolved.url;
     const fallbackUrl = resolved.fallbackUrl;
     const filename = String(att.filename || att.name || (rawPath ? rawPath.split("/").pop() : "attachment"));
-    const isImage = mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif)$/i.test(filename) || /^data:image\//i.test(url);
-    if (isImage && url) {
+    const isSvgData = /^data:image\/svg\+xml/i.test(url) || mime === "image/svg+xml";
+    const isRasterDataUrl = /^data:image\/(?:png|jpe?g|webp|gif|avif)[;,]/i.test(url);
+    const isImage = !isSvgData && (mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif)$/i.test(filename) || isRasterDataUrl);
+    const isSafeThumbUrl = isImage && (isSafeDocChipHref(url) || isRasterDataUrl);
+    if (isSafeThumbUrl) {
       /* Verbatim main.js:17628 + ref/chat_thread.json 66x66 rounded-xl thumbnail above user bubble */
       const btn = document.createElement("button");
       btn.type = "button";
@@ -929,6 +1202,9 @@ function renderInlineMarkdown(text, opts = null) {
       if (stickerId !== null && Number.isInteger(stickerId)) {
         return renderStickerHtml(stickerId);
       }
+      if (!isSafeBrainRelPath(relPath)) {
+        return alt;
+      }
       return `<img src="/api/attachments?path=${encodeURIComponent("brain/" + relPath)}" alt="${alt}" class="max-w-full rounded-lg border border-border my-1" loading="lazy" decoding="async">`;
     }
   );
@@ -1155,6 +1431,48 @@ function highlightMarkdownSrc(raw) {
   }).join("\n");
 }
 
+const HOT_LRU_MAX = 256;
+const highlightLruCache = new Map();
+const markdownLruCache = new Map();
+const HOT_SUPPORTED_HL_LANGS = new Set([
+  "plain", "text", "txt", "log", "plaintext",
+  "c", "cpp", "rust", "go", "js", "ts", "python",
+  "shell", "css", "json", "markup", "diff", "sql",
+  "yaml", "toml", "ini"
+]);
+
+function lruGet(cache, key) {
+  if (!cache.has(key)) return undefined;
+  const val = cache.get(key);
+  cache.delete(key);
+  cache.set(key, val);
+  return val;
+}
+
+function lruSet(cache, key, val) {
+  if (cache.has(key)) cache.delete(key);
+  else if (cache.size >= HOT_LRU_MAX) {
+    const oldest = cache.keys().next().value;
+    cache.delete(oldest);
+  }
+  cache.set(key, val);
+}
+
+function canUseHotMarkdown(mdText) {
+  if (
+    mdText.includes("$$") ||
+    mdText.includes("[!") ||
+    mdText.includes("file://") ||
+    mdText.includes("sticker:") ||
+    mdText.includes("conversation://") ||
+    mdText.includes("sidecar://") ||
+    mdText.includes("@[")
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function highlightCode(lang, codeText) {
   const raw = String(codeText || "");
   const rawLang = String(lang || "").trim().toLowerCase();
@@ -1170,6 +1488,23 @@ export function highlightCode(lang, codeText) {
   ) {
     return escapeHtml(raw);
   }
+
+  const useCache = raw.length <= 16384;
+  const cacheKey = useCache ? `${canonical}\0${raw}` : "";
+  if (useCache) {
+    const cached = lruGet(highlightLruCache, cacheKey);
+    if (cached !== undefined) return cached;
+  }
+
+  const hot = typeof globalThis !== "undefined" ? globalThis.CSGHot : null;
+  if (hot && typeof hot.highlightCode === "function" && hot.isReady() && HOT_SUPPORTED_HL_LANGS.has(canonical)) {
+    const hotOut = hot.highlightCode(canonical, raw);
+    if (hotOut !== null) {
+      if (useCache) lruSet(highlightLruCache, cacheKey, hotOut);
+      return hotOut;
+    }
+  }
+
   if (canonical === "diff") return highlightDiff(raw);
   if (canonical === "markup") return highlightMarkup(raw);
   if (canonical === "css") return highlightCss(raw);
@@ -1185,7 +1520,7 @@ export function highlightCode(lang, codeText) {
 
   const tokenRx = /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|(#[^\n]*)|(--[^\n]*)|(;;?[^\n]*)|(\$[a-zA-Z_][a-zA-Z0-9_]*|\$\{[^}]+\})|\b(0x[0-9a-fA-F_]+|0b[01_]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?[uUlLfF]*)\b|\b([a-zA-Z_][a-zA-Z0-9_]*)(?=\s*\()|\b([a-zA-Z_][a-zA-Z0-9_]*)\b|([=+\-*/%&|^!~<>?:]+)|([{}()[\];,.])/g;
 
-  return highlightByTokens(raw, tokenRx, (m) => {
+  const result = highlightByTokens(raw, tokenRx, (m) => {
     const [full, str, cCm, hCm, dCm, sCm, envVar, num, fnName, ident, op, punct] = m;
     if (str) return `<span class="tok-str">${escapeHtml(str)}</span>`;
     if (cCm) return `<span class="tok-cm">${escapeHtml(cCm)}</span>`;
@@ -1217,6 +1552,8 @@ export function highlightCode(lang, codeText) {
     if (punct) return `<span class="tok-punct">${escapeHtml(punct)}</span>`;
     return escapeHtml(full);
   });
+  if (useCache) lruSet(highlightLruCache, cacheKey, result);
+  return result;
 }
 
 export function extractCrossProjectMentions(text) {
@@ -1419,7 +1756,7 @@ export class ChatSseStreamClient {
     }
   }
 
-  async sendMessageStream({ text, conversationId = "", model = "", onOptimistic = null } = {}) {
+  async sendMessageStream({ text, conversationId = "", model = "", provider = "", signal = null, messages = null, onOptimistic = null } = {}) {
     const optimisticTurn = {
       role: "user",
       content: text,
@@ -1428,13 +1765,74 @@ export class ChatSseStreamClient {
     };
     if (typeof onOptimistic === "function") onOptimistic(optimisticTurn);
 
+    const puterMessages = Array.isArray(messages) && messages.length > 0
+      ? messages
+      : [{ role: "user", content: text }];
+
+    const runPuterFallback = async (noBackendFlag) => {
+      const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+      let firstEventMs = null;
+      let totalEvents = 0;
+      const puterRes = await streamWithPuterIfActive(
+        puterMessages,
+        {
+          model,
+          providerName: provider,
+          signal,
+          noBackend: noBackendFlag
+        },
+        (chunk) => {
+          if (firstEventMs === null) {
+            firstEventMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
+          }
+          totalEvents++;
+          if (chunk.done) {
+            this._enqueue({ event: "done", data: { text: chunk.text, provider: "puter", model: chunk.model } });
+          } else if (chunk.delta) {
+            this._enqueue({ event: "delta", data: { delta: chunk.delta, text: chunk.text, provider: "puter", model: chunk.model } });
+          }
+        }
+      );
+      if (!puterRes.handled) return null;
+      if (!puterRes.ok && puterRes.error) {
+        totalEvents++;
+        this._enqueue({ event: "error", data: { error: puterRes.error, provider: "puter" } });
+      }
+      this.flushSync();
+      return { totalEvents, firstEventMs: firstEventMs ?? 0, optimisticTurn, provider: "puter", model: puterRes.model || model };
+    };
+
+    const explicitPuter = String(provider || "").trim().toLowerCase() === "puter" || /^puter[:/]/i.test(String(model || "").trim());
+    if (explicitPuter) {
+      const res = await runPuterFallback(false);
+      if (res) return res;
+    }
+
     const url = `${this.endpointBase}/api/messages/stream`;
-    const resp = await this.fetchImpl(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify({ text, conversationId, model })
-    });
-    if (!resp.ok) throw new Error(`Message stream failed (${resp.status})`);
+    let resp;
+    try {
+      resp = await this.fetchImpl(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+        body: JSON.stringify({ text, conversationId, model }),
+        ...(signal ? { signal } : {})
+      });
+    } catch (err) {
+      if (isStaticFallbackError(err)) {
+        const res = await runPuterFallback(true);
+        if (res) return res;
+      }
+      throw err;
+    }
+    if (!resp.ok) {
+      const err = new Error(`Message stream failed (${resp.status})`);
+      err.status = resp.status;
+      if (isStaticFallbackError(err)) {
+        const res = await runPuterFallback(true);
+        if (res) return res;
+      }
+      throw err;
+    }
     const stats = await this._consumeResponseStream(resp);
     return { ...stats, optimisticTurn };
   }
@@ -2538,6 +2936,14 @@ export class ChatSurfaceController {
   }
 
   render() {
+    if (shouldUseCustomChat()) {
+      this.rootEl.setAttribute("data-csg-render-mode", "custom");
+      const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+      if (applier && typeof applier.mountSurface === "function") {
+        Promise.resolve(applier.mountSurface(CSG_CHAT_SURFACE_ID, this.rootEl)).catch(() => {});
+        return;
+      }
+    }
     this.rootEl.textContent = "";
     const shell = document.createElement("section");
     shell.id = "csg-chat-pane";
@@ -2554,7 +2960,7 @@ export class ChatSurfaceController {
     const select = document.createElement("select");
     select.className = "csg-chat-select";
     select.setAttribute("data-csg-action", "chat.imported.select");
-    select.setAttribute("aria-label", "Imported Antigravity conversations");
+    select.setAttribute("aria-label", "Imported Darkmatter conversations");
     const convs = this.data?.conversations || [];
     convs.forEach((c, idx) => {
       const opt = document.createElement("option");
@@ -6238,20 +6644,42 @@ export function animateLatestTurnSend(threadEl, viewportEl, reservedOffsetPx = D
 }
 
 export function renderMarkdown(mdText) {
+  const raw = String(mdText || "");
+  if (!raw) return "";
+  const useCache = raw.length <= 32768;
+  if (useCache) {
+    const cached = lruGet(markdownLruCache, raw);
+    if (cached !== undefined) return cached;
+  }
+  const hot = typeof globalThis !== "undefined" ? globalThis.CSGHot : null;
+  if (hot && typeof hot.renderMarkdown === "function" && hot.isReady() && canUseHotMarkdown(raw)) {
+    const hotHtml = hot.renderMarkdown(raw);
+    if (hotHtml !== null) {
+      if (useCache) lruSet(markdownLruCache, raw, hotHtml);
+      return hotHtml;
+    }
+  }
   if (typeof document === "undefined") {
-    return renderInlineMarkdown(mdText);
+    const out = renderInlineMarkdown(raw);
+    if (useCache) lruSet(markdownLruCache, raw, out);
+    return out;
   }
   const tmp = document.createElement("div");
-  tmp.appendChild(renderMarkdownToNodes(mdText));
-  if (typeof tmp.innerHTML === "string" && tmp.innerHTML.length > 0) {
-    return tmp.innerHTML;
-  }
-  return renderInlineMarkdown(mdText);
+  tmp.appendChild(renderMarkdownToNodes(raw));
+  const out = typeof tmp.innerHTML === "string" && tmp.innerHTML.length > 0
+    ? tmp.innerHTML
+    : renderInlineMarkdown(raw);
+  if (useCache) lruSet(markdownLruCache, raw, out);
+  return out;
 }
 
 if (typeof window !== "undefined") {
   window.CSGChatHighlightCode = highlightCode;
   window.CSGChatRenderer = {
+    CSG_CHAT_SURFACE_ID,
+    shouldUseCustomChat,
+    mountChatSurfaceAB,
+    streamWithPuterIfActive,
     renderMarkdownToNodes,
     renderMarkdown,
     renderInlineMarkdown,

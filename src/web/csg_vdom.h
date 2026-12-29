@@ -26,8 +26,10 @@ typedef enum {
 	CSG_PATCH_SET_ATTR    = 0x03,
 	CSG_PATCH_REMOVE_ATTR = 0x04,
 	CSG_PATCH_SET_STYLE   = 0x05,
-	CSG_PATCH_REMOVE_NODE = 0x06,
-	CSG_PATCH_CLEAR_ROOT  = 0x07
+	CSG_PATCH_REMOVE_NODE      = 0x06,
+	CSG_PATCH_CLEAR_ROOT       = 0x07,
+	CSG_PATCH_SET_SVG          = 0x08,
+	CSG_PATCH_REPLACE_CHILDREN = 0x09
 } csg_patch_op_t;
 
 typedef enum {
@@ -95,6 +97,10 @@ bool                       csg_vdom_register_surface(csg_uikit_surface_id_t id,
                                                      const csg_uikit_surface_t *surface);
 const csg_uikit_surface_t *csg_vdom_get_surface(csg_uikit_surface_id_t id);
 bool                       csg_vdom_mount_registered(csg_vdom_t *v, csg_uikit_surface_id_t id);
+
+/* Emit a standalone full-mount patch stream into out_buf without mutating any vdom trees. */
+uint32_t csg_vdom_emit_surface_isolated(const csg_uikit_surface_t *surface,
+                                        uint8_t *out_buf, uint32_t out_cap);
 
 /* Diff back against front, emit compact binary patches, swap buffers */
 uint32_t csg_vdom_commit(csg_vdom_t *v);

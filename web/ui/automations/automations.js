@@ -1,11 +1,14 @@
 /*
- * Antigravity Automations & Scheduled Runs surface controller.
+ * Darkmatter Automations & Scheduled Runs surface controller.
  * Data-driven renderer matching parity/reverse/bundles/main.js
  * (L22877-22878, L23650-23890) and parity/screenshots/02_automations.png.
  * All SVG paths extracted unclipped from parity/assets/fetched/main.js.
  */
 
 (function () {
+const AB_COMPONENT_KEY = "plugins-auto";
+const CSG_SURF_ID_AUTOMATIONS = 22;
+const CSG_SURF_ID_PLUGINS = 23;
 const J2W_AUTOMATIONS_NODE = Object.freeze({
   create: 701,
   connect: 702,
@@ -14,6 +17,14 @@ const J2W_AUTOMATIONS_NODE = Object.freeze({
 });
 const J2W_EV_CLICK = 1 << 1;
 const J2W_EV_SUBMIT = 1 << 3;
+
+function shouldUseCustomPluginsAuto() {
+  try {
+    return typeof window !== "undefined" && Boolean(window.CSGVdomApplier?.shouldUseCustom?.(AB_COMPONENT_KEY));
+  } catch (_) {
+    return false;
+  }
+}
 
 function dispatchAutomationsJs2Wasm(nodeId, eventMask, payload) {
   try {
@@ -46,7 +57,9 @@ const ICONS = {
   terminal: "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H787.69Q818-780 839-759t21,51.31v455.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-640H160v387.69q0,4.62 3.85,8.46t8.46,3.85ZM300-294.23L258.23-336l103-104l-104-104L300-585.77L445.77-440L300-294.23ZM490-290v-60H710v60H490Z",
   article: "M290-290H550v-60H290v60Zm0-160H670v-60H290v60Zm0-160H670v-60H290v60ZM212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H747.69Q778-820 799-799t21,51.31v535.38Q820-182 799-161t-51.31,21H212.31Zm0-60H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85ZM200-760q0,0 0,3.46t0,8.85v535.38q0,5.39 0,8.85t0,3.46t0-3.46t0-8.85V-747.69q0-5.39 0-8.85t0-3.46Z",
   chat: "M250-410H550v-60H250v60Zm0-120H710v-60H250v60Zm0-120H710v-60H250v60ZM100-118.46V-787.69Q100-818 121-839t51.31-21H787.69Q818-860 839-839t21,51.31v455.38Q860-302 839-281t-51.31,21H241.54L100-118.46ZM216-320H787.69q4.62,0 8.46-3.85t3.85-8.46V-787.69q0-4.62-3.85-8.46T787.69-800H172.31q-4.62,0-8.46,3.85T160-787.69v523.08L216-320Zm-56,0V-787.69q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v455.38q0,4.62 0,8.46t0,3.85Z",
-  search: "M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"
+  search: "M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z",
+  filter: "M441.15-260q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T441.15-320h77.31q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T518.46-260H441.15Zm-155-190q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T286.15-510H673.46q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T673.46-450H286.15ZM170-640q-12.75,0-21.37-8.63T140-670.01t8.62-21.37T170-700H790q12.75,0 21.37,8.63T820-669.99t-8.62,21.37T790-640H170Z",
+  plugins: "M166.15-530q-15.37,0-25.76-10.39T130-566.15V-793.85q0-15.37 10.39-25.76T166.15-830H393.85q15.37,0 25.76,10.39T430-793.85v227.69q0,15.37-10.39,25.76T393.85-530H166.15ZM190-770v180V-770ZM566.15-530q-15.37,0-25.76-10.39T530-566.15V-793.85q0-15.37 10.39-25.76T566.15-830H793.85q15.37,0 25.76,10.39T830-793.85v227.69q0,15.37-10.39,25.76T793.85-530H566.15ZM590-770v180V-770ZM166.15-130q-15.37,0-25.76-10.39T130-166.15V-393.85q0-15.37 10.39-25.76T166.15-430H393.85q15.37,0 25.76,10.39T430-393.85v227.69q0,15.37-10.39,25.76T393.85-130H166.15ZM190-370v180V-370ZM679.99-130q-12.76,0-21.37-8.62T650-160v-90H559q-12.38,0-20.69-8.63T530-280.01t8.62-21.37T560-310h90v-91q0-12.38 8.63-20.69T680.01-430t21.37,8.62T710-400v90h91q12.38,0 20.69,8.63T830-279.99t-8.62,21.37T800-250H710v91q0,12.38-8.63,20.69T679.99-130ZM590-770v180H770V-770H590Zm-400,0v180H370V-770H190Zm0,400v180H370V-370H190Z"
 };
 
 function iconSvg(name, size = 16) {
@@ -1181,6 +1194,57 @@ function resolveMount() {
   return mountContainer || document.querySelector('[data-role="automations-mount"]');
 }
 
+function renderCustomSurface(root) {
+  const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+  if (!applier || typeof applier.mountSurface !== "function") {
+    return false;
+  }
+  const surfaceRef =
+    (applier.SURFACE_IDS && applier.SURFACE_IDS.automations != null
+      ? Number(applier.SURFACE_IDS.automations)
+      : (typeof window !== "undefined" && window.CSG_SURFACE_IDS && window.CSG_SURFACE_IDS.automations != null
+        ? Number(window.CSG_SURFACE_IDS.automations)
+        : CSG_SURF_ID_AUTOMATIONS));
+  root.setAttribute("data-ab-mode", "custom");
+  root.setAttribute("data-ab-component", AB_COMPONENT_KEY);
+  if (!Number.isInteger(surfaceRef) || surfaceRef <= 0) {
+    root.setAttribute("data-ab-fallback", "js");
+    renderJsSurface(root);
+    return true;
+  }
+  let slot = root.querySelector('[data-role="csg-vdom-slot"]');
+  if (!slot) {
+    slot = document.createElement("div");
+    slot.setAttribute("data-role", "csg-vdom-slot");
+    slot.className = "agy-container";
+    root.innerHTML = "";
+    root.appendChild(slot);
+  }
+  Promise.resolve(applier.mountSurface(surfaceRef, slot)).then((res) => {
+    if (!shouldUseCustomPluginsAuto()) return;
+    if (!res || !res.opsApplied) {
+      root.setAttribute("data-ab-fallback", "js");
+      renderJsSurface(root);
+    }
+  }).catch(() => {
+    if (!shouldUseCustomPluginsAuto()) return;
+    root.setAttribute("data-ab-fallback", "js");
+    renderJsSurface(root);
+  });
+  return true;
+}
+
+function renderJsSurface(root) {
+  if (state.viewMode === "create") {
+    root.innerHTML = renderCreateView();
+  } else if (state.viewMode === "detail") {
+    const item = state.automations.find(a => a.id === state.selectedId);
+    root.innerHTML = item ? renderDetailView(item) : renderListView(false);
+  } else {
+    root.innerHTML = renderListView(state.viewMode === "empty");
+  }
+}
+
 function render() {
   const root = resolveMount();
   if (!root) return;
@@ -1195,14 +1259,10 @@ function render() {
     btn.classList.toggle("is-active", btn.dataset.mode === state.viewMode || (state.viewMode === "detail" && btn.dataset.mode === "list"));
   });
 
-  if (state.viewMode === "create") {
-    root.innerHTML = renderCreateView();
-  } else if (state.viewMode === "detail") {
-    const item = state.automations.find(a => a.id === state.selectedId);
-    root.innerHTML = item ? renderDetailView(item) : renderListView(false);
-  } else {
-    root.innerHTML = renderListView(state.viewMode === "empty");
+  if (shouldUseCustomPluginsAuto() && renderCustomSurface(root)) {
+    return;
   }
+  renderJsSurface(root);
 }
 
 function getScheduleRef(scope) {
@@ -1699,6 +1759,9 @@ function ensureStylesheetLoaded() {
 
 /* Host / Orchestrator integration hook */
 window.CSGAutomations = {
+  abComponentKey: AB_COMPONENT_KEY,
+  surfaceIds: Object.freeze({ automations: CSG_SURF_ID_AUTOMATIONS, plugins: CSG_SURF_ID_PLUGINS }),
+  shouldUseCustom: shouldUseCustomPluginsAuto,
   actions: CSG_ACTIONS,
   ensureStylesheetLoaded,
   mount: (el) => {

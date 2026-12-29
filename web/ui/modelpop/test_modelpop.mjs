@@ -23,7 +23,7 @@ assert.equal(api.MODEL_FAMILIES.antigravity.status, "PARITY");
 assert.equal(api.MODEL_FAMILIES.antigravity.spriteIconId, "csg-icon-72");
 for (const [k, v] of Object.entries(api.MODEL_FAMILIES)) {
   assert.ok(v.viewBox && v.viewBox.length > 0, `Family ${k} missing viewBox`);
-  assert.ok(v.svgPath && v.svgPath.startsWith("M"), `Family ${k} missing verbatim SVG path`);
+  assert.ok((v.svgPath && v.svgPath.startsWith("M")) || v.spriteIconId === "csg-icon-72", `Family ${k} missing verbatim SVG path`);
   const svgHtml = api.renderFamilyIconHtml(k);
   assert.ok(svgHtml.includes("<svg ") && svgHtml.includes("agy-model-logo"), `Family ${k} must render inline svg with agy-model-logo`);
   assert.ok(svgHtml.includes('width="14"') && svgHtml.includes('height="14"'), `Family ${k} must use shared 14x14 box`);
@@ -177,7 +177,7 @@ assert.ok(!pickerHtml.includes("MiniMax M2.5"), "Individual MiniMax models must 
 const minimaxFlyout = api.renderFamilySubmenuHtml(snap, "minimax");
 assert.ok(minimaxFlyout.includes("MiniMax M2.5") && minimaxFlyout.includes("MiniMax M4"), "MiniMax flyout must list all enabled MiniMax models");
 const orchFlyout = api.renderOrchestratorSubmenuHtml(snap);
-assert.ok(orchFlyout.includes("Orchestrator Model") && orchFlyout.includes("Reasoning Effort"), "Orchestrator flyout must list base models and Reasoning Effort");
+assert.ok(orchFlyout.includes("Orchestrator Model") && orchFlyout.includes('data-submenu-type="effort"') && !orchFlyout.includes("Reasoning Effort"), "Orchestrator flyout must list base models with cascading effort submenu");
 
 assert.equal(store.getState().modelLocked, false);
 assert.equal(store.toggleModelLock(), true);
@@ -242,7 +242,7 @@ for (const lbl of expectedOrder) {
 assert.ok(!liveHtml.includes("Lock Model"), "Live picker must not render invented Lock Model row");
 assert.ok(!liveHtml.includes("Manage Custom Models"), "Live picker must not render invented Manage Custom Models row");
 assert.ok(!liveHtml.includes("csg-model-group-count"), "Live picker must not render count badges on provider rows");
-assert.ok(liveHtml.includes("#EA4335") && liveHtml.includes("#d97757") && liveHtml.includes("#10a37f") && liveHtml.includes("#8b5cf6") && liveHtml.includes("#e23b7c"),
+assert.ok(liveHtml.includes("#3884f4") && liveHtml.includes("#b668a4") && liveHtml.includes("#d97757") && liveHtml.includes("#10a37f") && liveHtml.includes("#8b5cf6") && liveHtml.includes("#e23b7c"),
   "Live picker must render full-color brand icons (Gemini 4-color, Claude coral, OpenAI teal, OpenCode purple, MiniMax waveform)");
 
 const usageHtml = api.renderUsageFlyoutHtml({

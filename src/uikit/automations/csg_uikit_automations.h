@@ -12,8 +12,8 @@ extern "C" {
 #endif
 
 /*
- * Static-const C11 descriptor for the Antigravity Automations & Scheduled Runs
- * surfaces (checklist ids automations-0001..automations-0037).
+ * Static-const C11 descriptor for the Darkmatter Automations, Scheduled Runs,
+ * and Plugins Marketplace surfaces (checklist ids automations-0001..0037).
  *
  * Grounded in:
  *   - parity/dom/controls.json (index 0: Automations button 240x32 at 128,92)
@@ -229,6 +229,125 @@ bool csg_automation_format_cron(csg_automation_repeat_t repeat,
                                 const char *time_zone,
                                 char *out_buf,
                                 size_t out_cap);
+
+/*
+ * Verbatim Material Symbols weight-300 icon registry (viewBox="0 -960 960 960")
+ * extracted from parity/dom/live_rip/{plugins,automations}.html and
+ * parity/assets/svg_icons.json (including M85.39 computer-with-stand).
+ */
+typedef enum csg_plugins_auto_icon_id {
+	CSG_PA_ICON_SCHEDULE = 0,
+	CSG_PA_ICON_ADD,
+	CSG_PA_ICON_AUTO_AWESOME,
+	CSG_PA_ICON_PLAY_ARROW,
+	CSG_PA_ICON_PLAY_ARROW_FILL,
+	CSG_PA_ICON_RESTART_ALT,
+	CSG_PA_ICON_MORE_VERT,
+	CSG_PA_ICON_EDIT,
+	CSG_PA_ICON_DELETE,
+	CSG_PA_ICON_CHECK,
+	CSG_PA_ICON_WARNING,
+	CSG_PA_ICON_ERROR,
+	CSG_PA_ICON_CHEVRON_RIGHT,
+	CSG_PA_ICON_CLOSE,
+	CSG_PA_ICON_ARROW_BACK,
+	CSG_PA_ICON_COMPUTER,
+	CSG_PA_ICON_CLOUD,
+	CSG_PA_ICON_BOLT,
+	CSG_PA_ICON_TERMINAL,
+	CSG_PA_ICON_ARTICLE,
+	CSG_PA_ICON_CHAT,
+	CSG_PA_ICON_SEARCH,
+	CSG_PA_ICON_FILTER,
+	CSG_PA_ICON_PLUGINS,
+	CSG_PA_ICON_COUNT
+} csg_plugins_auto_icon_id_t;
+
+typedef struct csg_plugins_auto_icon {
+	csg_plugins_auto_icon_id_t id;
+	const char                *name;
+	uint16_t                   default_size;
+	const char                *path_d;
+} csg_plugins_auto_icon_t;
+
+const char *csg_plugins_auto_icon_path(csg_plugins_auto_icon_id_t id);
+const char *csg_plugins_auto_icon_name(csg_plugins_auto_icon_id_t id);
+size_t      csg_plugins_auto_icon_count(void);
+
+/*
+ * Verbatim Plugins & Customizations surface descriptor
+ * (grounded in parity/dom/live_rip/plugins.html, zero heap, Darkmatter copy).
+ * Separate from csg_uikit_automations_surface() so the existing 81-node
+ * Automations descriptor and tests stay intact.
+ */
+enum {
+	CSG_PLUG_NODE_ROOT               = 1,
+	CSG_PLUG_NODE_NAV_BUTTON         = 2,  /* data-testid="plugins-button" */
+	CSG_PLUG_NODE_STICKY_HEADER      = 3,
+	CSG_PLUG_NODE_TITLE              = 4,  /* "Plugins" */
+	CSG_PLUG_NODE_TABS               = 5,  /* data-testid="plugins-tabs" */
+	CSG_PLUG_NODE_TAB_BROWSE         = 6,  /* data-testid="plugins-tab-browse" */
+	CSG_PLUG_NODE_TAB_INSTALLED      = 7,  /* data-testid="plugins-tab-installed" */
+	CSG_PLUG_NODE_SEARCH             = 8,  /* data-testid="customizations-search" */
+	CSG_PLUG_NODE_FILTER_BTN         = 9,  /* data-testid="marketplace-filter-button" */
+	CSG_PLUG_NODE_MARKETPLACE        = 10, /* data-testid="customizations-marketplace" */
+	CSG_PLUG_NODE_FEATURED           = 11, /* data-testid="featured-carousel" */
+	CSG_PLUG_NODE_FEATURED_STAGE     = 12, /* data-testid="featured-carousel-stage" */
+	CSG_PLUG_NODE_FEATURED_EYEBROW   = 13, /* data-testid="featured-carousel-eyebrow" */
+	CSG_PLUG_NODE_FEATURED_HEADLINE  = 14, /* data-testid="featured-carousel-headline" */
+	CSG_PLUG_NODE_FEATURED_DESC      = 15, /* data-testid="featured-carousel-description" */
+	CSG_PLUG_NODE_FEATURED_ACTIONS   = 16, /* data-testid="featured-carousel-actions" */
+	CSG_PLUG_NODE_CARD               = 17, /* data-testid="customization-card" */
+	CSG_PLUG_NODE_INSTALLED          = 18, /* data-testid="customizations-installed" */
+	CSG_PLUG_NODE_INSTALLED_PLUGINS  = 19, /* data-testid="customizations-installed-plugins" */
+	CSG_PLUG_NODE_FOOTER             = 20, /* data-testid="marketplace-footer" */
+	CSG_PLUG_NODE_DISCLAIMER         = 21  /* data-testid="third-party-tools-disclaimer" */
+};
+
+enum {
+	CSG_PLUG_EV_OPEN_VIEW     = 8101,
+	CSG_PLUG_EV_TAB_BROWSE    = 8102,
+	CSG_PLUG_EV_TAB_INSTALLED = 8103,
+	CSG_PLUG_EV_SEARCH_INPUT  = 8104,
+	CSG_PLUG_EV_FILTER_TOGGLE = 8105,
+	CSG_PLUG_EV_CARD_INSTALL  = 8106,
+	CSG_PLUG_EV_CARD_MORE     = 8107,
+	CSG_PLUG_EV_CARD_DETAILS  = 8108
+};
+
+const csg_uikit_surface_t *csg_uikit_plugins_surface(void);
+
+typedef enum csg_plugins_auto_card_kind {
+	CSG_PA_CARD_PLUGIN = 0,
+	CSG_PA_CARD_AUTO_EMPTY = 1,
+	CSG_PA_CARD_AUTO_OAUTH_CALLOUT = 2,
+	CSG_PA_CARD_AUTO_REMOTE_CHAT = 3
+} csg_plugins_auto_card_kind_t;
+
+typedef struct csg_plugins_auto_card {
+	csg_plugins_auto_card_kind_t kind;
+	const char                  *testid;
+	const char                  *title;
+	const char                  *description;
+	const char                  *action_label;
+	csg_plugins_auto_icon_id_t   icon_id;
+	bool                         installed;
+} csg_plugins_auto_card_t;
+
+const csg_plugins_auto_card_t *csg_plugins_auto_cards(void);
+size_t                         csg_plugins_auto_card_count(void);
+
+/*
+ * Zero-malloc verbatim HTML card renderers matching live_rip/automations.html
+ * and live_rip/plugins.html (caller-supplied buffer, HTML-escaped).
+ */
+bool csg_plugins_auto_render_automations_empty_html(char *out_buf, size_t out_cap);
+bool csg_plugins_auto_render_plugin_card_html(const char *name,
+                                              const char *description,
+                                              const char *href,
+                                              bool installed,
+                                              char *out_buf,
+                                              size_t out_cap);
 
 #ifdef __cplusplus
 }

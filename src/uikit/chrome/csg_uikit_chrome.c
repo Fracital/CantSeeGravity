@@ -1,6 +1,5 @@
 #include "uikit/chrome/csg_uikit_chrome.h"
 
-#include <math.h>
 #include <string.h>
 
 /*
@@ -26,7 +25,7 @@ static const csg_uikit_node_t k_chrome_nodes[] = {
 	{ CSG_CHROME_NODE_LEGACY_RESERVE, CSG_CHROME_NODE_TOP_LEFT_CLUSTER, "div",
 	  "legacy-window-controls-reserve", "", "", 0.00f, 18.19f, 96.00f, 814.39f, 0, 0 },
 	{ CSG_CHROME_NODE_BRAND_TRIGGER, CSG_CHROME_NODE_TOP_LEFT_CLUSTER, "button",
-	  "app-logo-menu-trigger", "chrome-brand-trigger", "Antigravity",
+	  "app-logo-menu-trigger", "chrome-brand-trigger", "Darkmatter",
 	  0.00f, 832.58f, 78.23f, 21.00f, CSG_CHROME_EV_APP_LOGO_MENU, CSG_CHROME_EVMASK_CLICK },
 	{ CSG_CHROME_NODE_BTN_SIDEBAR_TOGGLE, CSG_CHROME_NODE_TOP_LEFT_CLUSTER, "button",
 	  "sidebar-toggle", "agy-button agy-button-icon-lg", "",
@@ -509,4 +508,381 @@ csg_mm_rebalance_result_t csg_multimonitor_rebalance(
 		}
 	}
 	return res;
+}
+
+/*
+ * Pure zero-malloc binary VDOM patch emitter and UI state reducers.
+ * Wire format matches src/web/csg_vdom.c and web/ui/vdom/csg_vdom_applier.js.
+ */
+
+#define CSG_CHROME_OP_CREATE_ELEM 0x01u
+#define CSG_CHROME_OP_SET_TEXT    0x02u
+#define CSG_CHROME_OP_SET_ATTR    0x03u
+#define CSG_CHROME_OP_REMOVE_ATTR 0x04u
+#define CSG_CHROME_OP_CLEAR_ROOT  0x07u
+#define CSG_CHROME_OP_SET_SVG     0x08u
+
+static const char *const k_glyph_minimize_svg =
+	"<svg aria-hidden=\"true\" width=\"13\" height=\"13\" viewBox=\"0 0 13 13\" "
+	"fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" "
+	"stroke-linecap=\"round\" stroke-linejoin=\"round\">"
+	"<path d=\"M1.5 6.5h10\"/></svg>";
+
+static const char *const k_glyph_maximize_svg =
+	"<svg aria-hidden=\"true\" width=\"13\" height=\"13\" viewBox=\"0 0 13 13\" "
+	"fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" "
+	"stroke-linecap=\"round\" stroke-linejoin=\"round\">"
+	"<rect x=\"1.5\" y=\"1.5\" width=\"10\" height=\"10\" rx=\"1.6\"/></svg>";
+
+static const char *const k_glyph_restore_svg =
+	"<svg aria-hidden=\"true\" width=\"13\" height=\"13\" viewBox=\"0 0 13 13\" "
+	"fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" "
+	"stroke-linecap=\"round\" stroke-linejoin=\"round\">"
+	"<rect x=\"1.5\" y=\"3.5\" width=\"8\" height=\"8\" rx=\"1.3\"/>"
+	"<path d=\"M3.5 3.5V2.7A1.2 1.2 0 0 1 4.7 1.5H10.3A1.2 1.2 0 0 1 11.5 2.7"
+	"V8.3A1.2 1.2 0 0 1 10.3 9.5H9.5\"/></svg>";
+
+static const char *const k_glyph_close_svg =
+	"<svg aria-hidden=\"true\" width=\"13\" height=\"13\" viewBox=\"0 0 13 13\" "
+	"fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" "
+	"stroke-linecap=\"round\" stroke-linejoin=\"round\">"
+	"<path d=\"M2 2l9 9M11 2l-9 9\"/></svg>";
+
+const char *csg_chrome_control_glyph_svg(uint8_t glyph_kind) {
+	switch (glyph_kind) {
+	case CSG_CHROME_GLYPH_MINIMIZE: return k_glyph_minimize_svg;
+	case CSG_CHROME_GLYPH_MAXIMIZE: return k_glyph_maximize_svg;
+	case CSG_CHROME_GLYPH_RESTORE:  return k_glyph_restore_svg;
+	case CSG_CHROME_GLYPH_CLOSE:    return k_glyph_close_svg;
+	default:                        return NULL;
+	}
+}
+
+void csg_chrome_state_init(csg_chrome_ui_state_t *st) {
+	if (!st) return;
+	memset(st, 0, sizeof(*st));
+	st->platform           = CSG_CHROME_PLATFORM_LINUX;
+	st->media_viewport_pct = CSG_CHROME_ZOOM_PCT_DEFAULT;
+	st->media_modal_pct    = CSG_CHROME_ZOOM_PCT_DEFAULT;
+	st->toolbar_zoom_pct   = CSG_CHROME_ZOOM_PCT_DEFAULT;
+}
+
+int32_t csg_chrome_clamp_zoom_pct(int32_t pct) {
+	if (pct < CSG_CHROME_ZOOM_PCT_MIN) return CSG_CHROME_ZOOM_PCT_MIN;
+	if (pct > CSG_CHROME_ZOOM_PCT_MAX) return CSG_CHROME_ZOOM_PCT_MAX;
+	return pct;
+}
+
+static void chrome_close_all_menus(csg_chrome_ui_state_t *st) {
+	st->app_menu_open     = false;
+	st->zoom_submenu_open = false;
+	st->more_menu_open    = false;
+	st->ctx_menu_open     = false;
+	st->ctx_submenu_open  = false;
+}
+
+bool csg_chrome_state_apply_event(
+	csg_chrome_ui_state_t *st,
+	uint16_t event_id,
+	int32_t value) {
+	if (!st) return false;
+	switch (event_id) {
+	case CSG_CHROME_EV_WINDOW_MINIMIZE:
+		st->is_minimized = true;
+		return true;
+	case CSG_CHROME_EV_WINDOW_MAXIMIZE:
+		st->is_maximized = (value != 0) ? true : !st->is_maximized;
+		if (st->is_maximized) st->is_minimized = false;
+		return true;
+	case CSG_CHROME_EV_WINDOW_CLOSE:
+		st->is_closed = true;
+		return true;
+	case CSG_CHROME_EV_TOGGLE_SIDEBAR:
+		st->sidebar_collapsed = !st->sidebar_collapsed;
+		return true;
+	case CSG_CHROME_EV_TOGGLE_AUX_PANEL:
+		st->aux_open = !st->aux_open;
+		return true;
+	case CSG_CHROME_EV_APP_LOGO_MENU: {
+		bool will_open = !st->app_menu_open;
+		chrome_close_all_menus(st);
+		st->app_menu_open = will_open;
+		return true;
+	}
+	case CSG_CHROME_EV_MORE_ACTIONS: {
+		bool will_open = !st->more_menu_open;
+		chrome_close_all_menus(st);
+		st->more_menu_open = will_open;
+		return true;
+	}
+	case CSG_CHROME_EV_CONTEXT_MENU_OPEN:
+		chrome_close_all_menus(st);
+		st->ctx_menu_open = true;
+		return true;
+	case CSG_CHROME_EV_CONTEXT_MENU_CLOSE:
+		chrome_close_all_menus(st);
+		return true;
+	case CSG_CHROME_EV_COPY_TITLEBAR_LINK:
+		chrome_close_all_menus(st);
+		return true;
+	case CSG_CHROME_EV_ZOOM_IN:
+		st->zoom_level = csg_hub_zoom_step(st->zoom_level, CSG_ZOOM_IN, true);
+		return true;
+	case CSG_CHROME_EV_ZOOM_OUT:
+		st->zoom_level = csg_hub_zoom_step(st->zoom_level, CSG_ZOOM_OUT, true);
+		return true;
+	case CSG_CHROME_EV_ZOOM_RESET:
+		st->zoom_level = csg_hub_zoom_step(st->zoom_level, CSG_ZOOM_RESET, true);
+		return true;
+	case CSG_CHROME_EV_TOGGLE_DEVTOOLS:
+		st->devtools_open = !st->devtools_open;
+		return true;
+	case CSG_CHROME_EV_RELAUNCH_APP:
+		st->relaunch_count++;
+		return true;
+	case CSG_CHROME_EV_MM_TOGGLE_ENABLED:
+		st->mm_enabled = !st->mm_enabled;
+		return true;
+	case CSG_CHROME_EV_MM_RESNAP:
+		st->resnap_count++;
+		return true;
+	case CSG_CHROME_EV_MM_REBALANCE:
+		st->rebalance_count++;
+		return true;
+	case CSG_CHROME_EV_MEDIA_ZOOM_IN:
+		st->media_viewport_pct = (int16_t)csg_chrome_clamp_zoom_pct((int32_t)st->media_viewport_pct + 25);
+		return true;
+	case CSG_CHROME_EV_MEDIA_ZOOM_OUT:
+		st->media_viewport_pct = (int16_t)csg_chrome_clamp_zoom_pct((int32_t)st->media_viewport_pct - 25);
+		return true;
+	case CSG_CHROME_EV_MEDIA_ZOOM_RESET:
+		st->media_viewport_pct = CSG_CHROME_ZOOM_PCT_DEFAULT;
+		return true;
+	case CSG_CHROME_EV_MODAL_ZOOM_IN:
+		st->media_modal_pct = (int16_t)csg_chrome_clamp_zoom_pct((int32_t)st->media_modal_pct + 25);
+		return true;
+	case CSG_CHROME_EV_MODAL_ZOOM_OUT:
+		st->media_modal_pct = (int16_t)csg_chrome_clamp_zoom_pct((int32_t)st->media_modal_pct - 25);
+		return true;
+	case CSG_CHROME_EV_MODAL_ZOOM_RESET:
+		st->media_modal_pct = CSG_CHROME_ZOOM_PCT_DEFAULT;
+		return true;
+	case CSG_CHROME_EV_TOOLBAR_ZOOM_CHANGE:
+		st->toolbar_zoom_pct = (int16_t)csg_chrome_clamp_zoom_pct(value);
+		return true;
+	default:
+		return false;
+	}
+}
+
+typedef struct csg_chrome_pw {
+	uint8_t *buf;
+	uint32_t cap;
+	uint32_t len;
+	bool     overflow;
+} csg_chrome_pw_t;
+
+static size_t chrome_cstr_len(const char *s) {
+	if (!s) return 0u;
+	size_t n = 0u;
+	while (s[n] != '\0') n++;
+	return n;
+}
+
+static bool chrome_pw_u8(csg_chrome_pw_t *w, uint8_t b) {
+	if (w->overflow || w->len >= w->cap) {
+		w->overflow = true;
+		return false;
+	}
+	w->buf[w->len++] = b;
+	return true;
+}
+
+static bool chrome_pw_u16(csg_chrome_pw_t *w, uint16_t x) {
+	if (w->overflow || (w->cap - w->len) < 2u) {
+		w->overflow = true;
+		return false;
+	}
+	w->buf[w->len++] = (uint8_t)((x >> 8) & 0xFFu);
+	w->buf[w->len++] = (uint8_t)(x & 0xFFu);
+	return true;
+}
+
+static bool chrome_pw_bytes(csg_chrome_pw_t *w, const void *src, size_t n) {
+	if (w->overflow || n > (size_t)(w->cap - w->len)) {
+		w->overflow = true;
+		return false;
+	}
+	if (n > 0u) memcpy(w->buf + w->len, src, n);
+	w->len += (uint32_t)n;
+	return true;
+}
+
+static void chrome_emit_create(csg_chrome_pw_t *w, uint16_t id, uint16_t pid, const char *tag) {
+	size_t tlen = chrome_cstr_len(tag);
+	if (tlen > 255u) tlen = 255u;
+	if (!chrome_pw_u8(w, CSG_CHROME_OP_CREATE_ELEM)) return;
+	chrome_pw_u16(w, id);
+	chrome_pw_u16(w, pid);
+	chrome_pw_u8(w, (uint8_t)tlen);
+	chrome_pw_bytes(w, tag, tlen);
+}
+
+static void chrome_emit_text(csg_chrome_pw_t *w, uint16_t id, const char *text) {
+	size_t len = chrome_cstr_len(text);
+	if (len > 65535u) len = 65535u;
+	if (!chrome_pw_u8(w, CSG_CHROME_OP_SET_TEXT)) return;
+	chrome_pw_u16(w, id);
+	chrome_pw_u16(w, (uint16_t)len);
+	chrome_pw_bytes(w, text, len);
+}
+
+static void chrome_emit_attr(csg_chrome_pw_t *w, uint16_t id, const char *k, const char *v) {
+	size_t klen = chrome_cstr_len(k);
+	size_t vlen = chrome_cstr_len(v);
+	if (klen > 255u) klen = 255u;
+	if (vlen > 65535u) vlen = 65535u;
+	if (!chrome_pw_u8(w, CSG_CHROME_OP_SET_ATTR)) return;
+	chrome_pw_u16(w, id);
+	chrome_pw_u8(w, (uint8_t)klen);
+	chrome_pw_bytes(w, k, klen);
+	chrome_pw_u16(w, (uint16_t)vlen);
+	chrome_pw_bytes(w, v, vlen);
+}
+
+static void chrome_emit_rm_attr(csg_chrome_pw_t *w, uint16_t id, const char *k) {
+	size_t klen = chrome_cstr_len(k);
+	if (klen > 255u) klen = 255u;
+	if (!chrome_pw_u8(w, CSG_CHROME_OP_REMOVE_ATTR)) return;
+	chrome_pw_u16(w, id);
+	chrome_pw_u8(w, (uint8_t)klen);
+	chrome_pw_bytes(w, k, klen);
+}
+
+static void chrome_emit_svg(csg_chrome_pw_t *w, uint16_t id, const char *svg) {
+	size_t len = chrome_cstr_len(svg);
+	if (len > 65535u) len = 65535u;
+	if (!chrome_pw_u8(w, CSG_CHROME_OP_SET_SVG)) return;
+	chrome_pw_u16(w, id);
+	chrome_pw_u16(w, (uint16_t)len);
+	chrome_pw_bytes(w, svg, len);
+}
+
+static void chrome_emit_hidden(csg_chrome_pw_t *w, uint16_t id, bool open) {
+	if (open) chrome_emit_rm_attr(w, id, "hidden");
+	else chrome_emit_attr(w, id, "hidden", "");
+}
+
+static void chrome_fmt_pct(int32_t pct, char out[8]) {
+	int32_t v = csg_chrome_clamp_zoom_pct(pct);
+	uint32_t pos = 0u;
+	if (v >= 100) {
+		out[pos++] = (char)('0' + (v / 100));
+		v %= 100;
+		out[pos++] = (char)('0' + (v / 10));
+		out[pos++] = (char)('0' + (v % 10));
+	} else {
+		out[pos++] = (char)('0' + (v / 10));
+		out[pos++] = (char)('0' + (v % 10));
+	}
+	out[pos++] = '%';
+	out[pos] = '\0';
+}
+
+uint32_t csg_uikit_chrome_emit_patch(uint8_t *out_buf, uint32_t out_cap) {
+	if (!out_buf || out_cap == 0u) return 0u;
+	csg_chrome_pw_t w = { out_buf, out_cap, 0u, false };
+	if (!chrome_pw_u8(&w, CSG_CHROME_OP_CLEAR_ROOT)) return 0u;
+
+	for (size_t i = 0; i < k_chrome_surface.node_count; i++) {
+		const csg_uikit_node_t *sn = &k_chrome_nodes[i];
+		const char *tag = (sn->tag && sn->tag[0]) ? sn->tag : "div";
+		chrome_emit_create(&w, sn->id, sn->parent_id, tag);
+		if (sn->dom_id && sn->dom_id[0]) {
+			chrome_emit_attr(&w, sn->id, "id", sn->dom_id);
+			chrome_emit_attr(&w, sn->id, "data-testid", sn->dom_id);
+		}
+		if (sn->classes && sn->classes[0]) {
+			chrome_emit_attr(&w, sn->id, "class", sn->classes);
+		}
+		if (sn->text && sn->text[0]) {
+			chrome_emit_text(&w, sn->id, sn->text);
+		}
+		if (sn->id == CSG_CHROME_NODE_BTN_WIN_MINIMIZE) {
+			chrome_emit_attr(&w, sn->id, "aria-label", "Minimize");
+			chrome_emit_attr(&w, sn->id, "title", "Minimize");
+			chrome_emit_svg(&w, sn->id, k_glyph_minimize_svg);
+		} else if (sn->id == CSG_CHROME_NODE_BTN_WIN_MAXIMIZE) {
+			chrome_emit_attr(&w, sn->id, "aria-label", "Maximize");
+			chrome_emit_attr(&w, sn->id, "title", "Maximize");
+			chrome_emit_svg(&w, sn->id, k_glyph_maximize_svg);
+		} else if (sn->id == CSG_CHROME_NODE_BTN_WIN_CLOSE) {
+			chrome_emit_attr(&w, sn->id, "aria-label", "Close");
+			chrome_emit_attr(&w, sn->id, "title", "Close");
+			chrome_emit_svg(&w, sn->id, k_glyph_close_svg);
+		}
+		if (w.overflow) return 0u;
+	}
+	return w.overflow ? 0u : w.len;
+}
+
+uint32_t csg_uikit_chrome_emit_state_patch(
+	const csg_chrome_ui_state_t *st,
+	uint8_t *out_buf,
+	uint32_t out_cap) {
+	if (!st || !out_buf || out_cap == 0u) return 0u;
+	csg_chrome_pw_t w = { out_buf, out_cap, 0u, false };
+
+	const char *max_label = st->is_maximized ? "Restore" : "Maximize";
+	chrome_emit_attr(&w, CSG_CHROME_NODE_BTN_WIN_MAXIMIZE, "aria-label", max_label);
+	chrome_emit_attr(&w, CSG_CHROME_NODE_BTN_WIN_MAXIMIZE, "title", max_label);
+	chrome_emit_svg(
+		&w,
+		CSG_CHROME_NODE_BTN_WIN_MAXIMIZE,
+		st->is_maximized ? k_glyph_restore_svg : k_glyph_maximize_svg);
+
+	chrome_emit_attr(
+		&w,
+		CSG_CHROME_NODE_BTN_SIDEBAR_TOGGLE,
+		"aria-expanded",
+		st->sidebar_collapsed ? "false" : "true");
+	chrome_emit_attr(
+		&w,
+		CSG_CHROME_NODE_BTN_AUX_TOGGLE,
+		"aria-expanded",
+		st->aux_open ? "true" : "false");
+	chrome_emit_attr(
+		&w,
+		CSG_CHROME_NODE_BRAND_TRIGGER,
+		"aria-expanded",
+		st->app_menu_open ? "true" : "false");
+	chrome_emit_attr(
+		&w,
+		CSG_CHROME_NODE_BTN_MORE_ACTIONS,
+		"aria-expanded",
+		st->more_menu_open ? "true" : "false");
+
+	chrome_emit_hidden(&w, CSG_CHROME_NODE_APP_LOGO_MENU, st->app_menu_open);
+	chrome_emit_hidden(&w, CSG_CHROME_NODE_APP_LOGO_ZOOM_SUBMENU, st->zoom_submenu_open);
+	chrome_emit_hidden(&w, CSG_CHROME_NODE_TITLEBAR_MORE_MENU, st->more_menu_open);
+	chrome_emit_hidden(&w, CSG_CHROME_NODE_CONTEXT_MENU_POPUP, st->ctx_menu_open);
+	chrome_emit_hidden(&w, CSG_CHROME_NODE_CONTEXT_MENU_SUBMENU, st->ctx_submenu_open);
+
+	const char *plat = "linux";
+	if (st->platform == CSG_CHROME_PLATFORM_WINDOWS) plat = "windows";
+	else if (st->platform == CSG_CHROME_PLATFORM_MACOS) plat = "macos";
+	chrome_emit_attr(&w, CSG_CHROME_NODE_ROOT, "data-chrome-platform", plat);
+
+	char pct_buf[8];
+	chrome_fmt_pct((int32_t)st->media_viewport_pct, pct_buf);
+	chrome_emit_text(&w, CSG_CHROME_NODE_MEDIA_ZOOM_PERCENT, pct_buf);
+
+	chrome_fmt_pct((int32_t)st->media_modal_pct, pct_buf);
+	chrome_emit_text(&w, CSG_CHROME_NODE_MODAL_ZOOM_RESET, pct_buf);
+
+	chrome_fmt_pct((int32_t)st->toolbar_zoom_pct, pct_buf);
+	chrome_emit_attr(&w, CSG_CHROME_NODE_TOOLBAR_ZOOM_LEVEL, "value", pct_buf);
+
+	if (w.overflow) return 0u;
+	return w.len;
 }

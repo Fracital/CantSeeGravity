@@ -1,6 +1,6 @@
 /*
  * Verbatim Overview + Subagents + Background Tasks panel ported line-by-line
- * from parity/dom/live_rip/chat_thread.html (Antigravity 2.43.1).
+ * from parity/dom/live_rip/chat_thread.html (v2.43.1).
  *
  * Zero invented inline layout styles; uses verbatim Tailwind classes and
  * verbatim Material Symbols SVGs from parity/dom/live_rip/chat_thread.html.
@@ -24,6 +24,71 @@ import {
   renderGoalRow as renderBridgeGoalRow,
   renderArtifactRow as renderBridgeArtifactRow,
 } from "../extracted/astro_surface_bridge.js";
+
+export const OVERVIEW_SURFACE_ID = 35; /* CSG_SURF_ID_OVERVIEW */
+
+function resolveOverviewSurfaceId(options) {
+  if (options && typeof options.surfaceId === "number") return options.surfaceId;
+  try {
+    const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+    if (applier && applier.SURFACE_IDS && typeof applier.SURFACE_IDS.overview === "number") {
+      return applier.SURFACE_IDS.overview;
+    }
+    if (typeof window !== "undefined" && window.CSG_SURFACE_IDS && typeof window.CSG_SURFACE_IDS.overview === "number") {
+      return window.CSG_SURFACE_IDS.overview;
+    }
+  } catch {}
+  return OVERVIEW_SURFACE_ID;
+}
+
+export function getOverviewRenderMode() {
+  try {
+    const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+    if (applier && typeof applier.getMode === "function") {
+      return applier.getMode("overview");
+    }
+  } catch {}
+  return "js";
+}
+
+export function shouldUseCustomOverview() {
+  try {
+    return (
+      typeof window !== "undefined" &&
+      Boolean(
+        window.CSGVdomApplier &&
+        typeof window.CSGVdomApplier.shouldUseCustom === "function" &&
+        window.CSGVdomApplier.shouldUseCustom("overview")
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function mountOverviewSurfaceAB(containerEl, options = {}) {
+  const surfaceId = resolveOverviewSurfaceId(options);
+  if (!containerEl || !shouldUseCustomOverview()) {
+    return { mode: "js", surfaceId, usedCustom: false };
+  }
+  const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+  if (!applier || typeof applier.mountSurface !== "function") {
+    return { mode: "js", surfaceId, usedCustom: false, fallback: true };
+  }
+  try {
+    const res = await applier.mountSurface(surfaceId, containerEl, {
+      bindEvents: false,
+      ...(options.mountOptions || {})
+    });
+    if (res && Number(res.patchLen || 0) > 0) {
+      if (typeof containerEl.setAttribute === "function") {
+        containerEl.setAttribute("data-ab-mode", "custom");
+      }
+      return { mode: "custom", surfaceId, usedCustom: true, result: res };
+    }
+  } catch {}
+  return { mode: "js", surfaceId, usedCustom: false, fallback: true };
+}
 
 export const OVERVIEW_TESTIDS = Object.freeze([
   "toggle-overview-panel",
@@ -307,7 +372,7 @@ export function renderUsageMatrixFallbackHtml(data) {
   if (agyList.length > 0) {
     parts.push(
       '<div class="agy-usage-section-head agy-usage-cols-3">' +
-      '<span class="agy-usage-section-title">Antigravity</span>' +
+      '<span class="agy-usage-section-title">Darkmatter</span>' +
       '<span class="agy-usage-col-label">G 5h</span><span class="agy-usage-col-label">G Wk</span>' +
       '<span class="agy-usage-col-label">C 5h</span></div>'
     );
@@ -1175,8 +1240,11 @@ export function mountOverviewPanel(containerEl, options = {}) {
     }
   };
 
-  const paint = () => {
-    containerEl.innerHTML = renderOverviewPanelHtml(state);
+  let customMountPending = false;
+  let customMounted = false;
+  let customMountFailed = false;
+
+  const bindPanelInteractions = () => {
     positionPluginsSubmenu();
     for (const btn of containerEl.querySelectorAll("button[data-overview-nav]")) {
       const tabName = btn.getAttribute("data-overview-nav");
@@ -1436,6 +1504,70 @@ export function mountOverviewPanel(containerEl, options = {}) {
     }
   };
 
+  const paintJs = () => {
+    containerEl.innerHTML = renderOverviewPanelHtml(state);
+    bindPanelInteractions();
+  };
+
+  const tryMountCustomOverview = () => {
+    if (
+      destroyed ||
+      customMounted ||
+      customMountPending ||
+      customMountFailed ||
+      !shouldUseCustomOverview()
+    ) {
+      return false;
+    }
+    const applier = typeof window !== "undefined" ? window.CSGVdomApplier : null;
+    if (!applier || typeof applier.mountSurface !== "function") {
+      return false;
+    }
+    const surfaceId = resolveOverviewSurfaceId(options);
+    customMountPending = true;
+    try {
+      Promise.resolve(applier.mountSurface(surfaceId, containerEl, { bindEvents: false }))
+        .then((res) => {
+          customMountPending = false;
+          if (destroyed) return;
+          if (res && Number(res.patchLen || 0) > 0) {
+            customMounted = true;
+            if (typeof containerEl.setAttribute === "function") {
+              containerEl.setAttribute("data-ab-mode", "custom");
+            }
+            bindPanelInteractions();
+          } else {
+            customMountFailed = true;
+            if (typeof containerEl.setAttribute === "function") {
+              containerEl.setAttribute("data-ab-mode", "js-fallback");
+            }
+            paintJs();
+          }
+        })
+        .catch(() => {
+          customMountPending = false;
+          if (destroyed) return;
+          customMountFailed = true;
+          if (typeof containerEl.setAttribute === "function") {
+            containerEl.setAttribute("data-ab-mode", "js-fallback");
+          }
+          paintJs();
+        });
+      return true;
+    } catch {
+      customMountPending = false;
+      customMountFailed = true;
+      return false;
+    }
+  };
+
+  const paint = () => {
+    if (!customMounted && shouldUseCustomOverview() && tryMountCustomOverview()) {
+      return;
+    }
+    paintJs();
+  };
+
   const fetchOverview = () => {
     if (destroyed || options.fetchLive === false || !fetchImpl) return Promise.resolve();
     if (typeof document !== "undefined" && document.hidden) return Promise.resolve();
@@ -1676,8 +1808,12 @@ export function toggleUsageSection(force) {
 
 if (typeof window !== "undefined") {
   window.CSGOverviewPanel = Object.freeze({
+    OVERVIEW_SURFACE_ID,
     OVERVIEW_TESTIDS,
     OVERVIEW_SECTION_ITEMS,
+    getOverviewRenderMode,
+    shouldUseCustomOverview,
+    mountOverviewSurfaceAB,
     formatNicheStatusSummary,
     renderReviewDetailHtml,
     renderOverviewPanelHtml,

@@ -44,20 +44,48 @@ static const char *tool_state_str(csg_mcp_tool_state_t st) {
     }
 }
 
+static const csg_remote_header_desc_t k_remote_header_desc = {
+    .dialog_id            = "csg-remote-trust-dialog",
+    .header_class         = "csg-rh-header",
+    .body_class           = "csg-rh-body",
+    .close_class          = "csg-rh-close",
+    .close_size_px        = 44u,
+    .header_min_height_px = 56u,
+    .empty_title          = "No SSH hosts connected",
+    .empty_cta_label      = "Add SSH Host",
+};
+
+static const csg_remote_tab_desc_t k_remote_tabs[] = {
+    { CSG_REMOTE_TAB_SSH,      "ssh",      "remote-tab-ssh",      "SSH Hosts" },
+    { CSG_REMOTE_TAB_FIREJAIL, "firejail", "remote-tab-firejail", "Firejail Sandboxes" },
+};
+
+static const char *tab_state_str(csg_remote_tab_t tab) {
+    return (tab == CSG_REMOTE_TAB_FIREJAIL) ? "firejail" : "ssh";
+}
+
+const csg_remote_header_desc_t *csg_remote_surface_header_desc(void) {
+    return &k_remote_header_desc;
+}
+
+const csg_remote_tab_desc_t *csg_remote_surface_tabs(size_t *out_count) {
+    if (out_count) {
+        *out_count = sizeof(k_remote_tabs) / sizeof(k_remote_tabs[0]);
+    }
+    return k_remote_tabs;
+}
+
 void csg_remote_surface_init(csg_remote_surface_t *s) {
     if (!s) return;
     memset(s, 0, sizeof(*s));
 
-    s->host_count = 2u;
+    s->active_host_idx = 0u;
+    s->active_tab = CSG_REMOTE_TAB_SSH;
+    s->host_count = 1u;
     copy_str(s->hosts[0].alias, sizeof(s->hosts[0].alias), "This Computer");
     copy_str(s->hosts[0].endpoint, sizeof(s->hosts[0].endpoint), "local");
     s->hosts[0].trusted_only = false;
     s->hosts[0].state = CSG_REMOTE_CONNECTED;
-
-    copy_str(s->hosts[1].alias, sizeof(s->hosts[1].alias), "devbox");
-    copy_str(s->hosts[1].endpoint, sizeof(s->hosts[1].endpoint), "https://cantseegravity.int.eli.gift/api/remote/devbox");
-    s->hosts[1].trusted_only = true;
-    s->hosts[1].state = CSG_REMOTE_DISCONNECTED;
 
     s->device_count = 1u;
     copy_str(s->devices[0].device_id, sizeof(s->devices[0].device_id), "dev-web-current");
@@ -83,6 +111,48 @@ void csg_remote_surface_init(csg_remote_surface_t *s) {
     copy_str(s->sync.chain_prefix, sizeof(s->sync.chain_prefix), "unpaired");
     s->sync.cursor_seq = 0u;
     s->sync.domains_mask = 0x0Fu;
+}
+
+bool csg_remote_surface_add_host(csg_remote_surface_t *s,
+                                 const char *alias,
+                                 const char *endpoint,
+                                 bool trusted_only) {
+    if (!s || !alias || !alias[0]) return false;
+    for (uint32_t i = 0; i < s->host_count; ++i) {
+        if (strcmp(s->hosts[i].alias, alias) == 0) {
+            if (endpoint && endpoint[0]) {
+                copy_str(s->hosts[i].endpoint, sizeof(s->hosts[i].endpoint), endpoint);
+            }
+            s->hosts[i].trusted_only = trusted_only;
+            return true;
+        }
+    }
+    if (s->host_count >= CSG_REMOTE_MAX_HOSTS) return false;
+    csg_remote_host_entry_t *entry = &s->hosts[s->host_count++];
+    memset(entry, 0, sizeof(*entry));
+    copy_str(entry->alias, sizeof(entry->alias), alias);
+    copy_str(entry->endpoint, sizeof(entry->endpoint),
+             (endpoint && endpoint[0]) ? endpoint : alias);
+    entry->trusted_only = trusted_only;
+    entry->state = CSG_REMOTE_DISCONNECTED;
+    return true;
+}
+
+bool csg_remote_surface_clear_remote_hosts(csg_remote_surface_t *s) {
+    if (!s) return false;
+    if (s->host_count > 1u) {
+        memset(&s->hosts[1], 0, (CSG_REMOTE_MAX_HOSTS - 1u) * sizeof(s->hosts[0]));
+        s->host_count = 1u;
+    }
+    s->active_host_idx = 0u;
+    return true;
+}
+
+bool csg_remote_surface_set_tab(csg_remote_surface_t *s, csg_remote_tab_t tab) {
+    if (!s) return false;
+    if (tab != CSG_REMOTE_TAB_SSH && tab != CSG_REMOTE_TAB_FIREJAIL) return false;
+    s->active_tab = tab;
+    return true;
 }
 
 bool csg_remote_surface_connect_host(csg_remote_surface_t *s, const char *alias) {
@@ -165,11 +235,21 @@ bool csg_remote_surface_render(const csg_remote_surface_t *s,
                                uint16_t parent_id) {
     if (!s || !vdom) return false;
     const uint16_t root = 900u;
+    const csg_remote_conn_state_t conn =
+        (s->active_host_idx < s->host_count)
+            ? s->hosts[s->active_host_idx].state
+            : CSG_REMOTE_DISCONNECTED;
+    const char *active_endpoint =
+        (s->active_host_idx < s->host_count)
+            ? s->hosts[s->active_host_idx].endpoint
+            : "local";
+
     if (!csg_vdom_elem(vdom, root, parent_id, "section")) return false;
     csg_vdom_attr(vdom, root, "id", "csg-remote-hub");
-    csg_vdom_attr(vdom, root, "data-testid", "remote-devbox-hub");
-    csg_vdom_attr(vdom, root, "data-conn-state",
-                  conn_state_str(s->hosts[s->active_host_idx].state));
+    csg_vdom_attr(vdom, root, "data-testid", "remote-ssh-hub");
+    csg_vdom_attr(vdom, root, "data-conn-state", conn_state_str(conn));
+    csg_vdom_attr(vdom, root, "data-active-host", active_endpoint);
+    csg_vdom_attr(vdom, root, "data-active-tab", tab_state_str(s->active_tab));
 
     const uint16_t trust_node = 901u;
     if (!csg_vdom_elem(vdom, trust_node, root, "div")) return false;
@@ -193,6 +273,55 @@ bool csg_remote_surface_render(const csg_remote_surface_t *s,
         csg_vdom_attr(vdom, tid, "data-mcp-tool", s->tools[i].name);
         csg_vdom_attr(vdom, tid, "data-tool-state", tool_state_str(s->tools[i].state));
         csg_vdom_text(vdom, tid, s->tools[i].name);
+    }
+
+    const uint16_t dlg_node = 920u;
+    if (!csg_vdom_elem(vdom, dlg_node, root, "div")) return false;
+    csg_vdom_attr(vdom, dlg_node, "id", k_remote_header_desc.dialog_id);
+    csg_vdom_attr(vdom, dlg_node, "role", "dialog");
+    csg_vdom_attr(vdom, dlg_node, "aria-modal", "true");
+
+    const uint16_t header_node = 921u;
+    if (!csg_vdom_elem(vdom, header_node, dlg_node, "div")) return false;
+    csg_vdom_attr(vdom, header_node, "class", k_remote_header_desc.header_class);
+
+    const uint16_t tablist_node = 922u;
+    if (!csg_vdom_elem(vdom, tablist_node, header_node, "div")) return false;
+    csg_vdom_attr(vdom, tablist_node, "role", "tablist");
+    csg_vdom_attr(vdom, tablist_node, "aria-label", "Remote and sandbox views");
+
+    size_t tab_count = sizeof(k_remote_tabs) / sizeof(k_remote_tabs[0]);
+    for (size_t i = 0; i < tab_count; ++i) {
+        uint16_t tab_id = (uint16_t)(923u + i);
+        if (!csg_vdom_elem(vdom, tab_id, tablist_node, "button")) return false;
+        csg_vdom_attr(vdom, tab_id, "role", "tab");
+        csg_vdom_attr(vdom, tab_id, "data-remote-tab", k_remote_tabs[i].data_tab);
+        csg_vdom_attr(vdom, tab_id, "data-testid", k_remote_tabs[i].test_id);
+        csg_vdom_attr(vdom, tab_id, "aria-selected",
+                      s->active_tab == k_remote_tabs[i].tab ? "true" : "false");
+        csg_vdom_text(vdom, tab_id, k_remote_tabs[i].label);
+    }
+
+    const uint16_t close_node = 925u;
+    if (!csg_vdom_elem(vdom, close_node, header_node, "button")) return false;
+    csg_vdom_attr(vdom, close_node, "class", k_remote_header_desc.close_class);
+    csg_vdom_attr(vdom, close_node, "data-close-remote", "1");
+    csg_vdom_attr(vdom, close_node, "aria-label", "Close");
+
+    const uint16_t body_node = 926u;
+    if (!csg_vdom_elem(vdom, body_node, dlg_node, "div")) return false;
+    csg_vdom_attr(vdom, body_node, "class", k_remote_header_desc.body_class);
+
+    if (s->host_count <= 1u) {
+        const uint16_t empty_node = 927u;
+        if (!csg_vdom_elem(vdom, empty_node, body_node, "div")) return false;
+        csg_vdom_attr(vdom, empty_node, "data-testid", "ssh-hosts-empty-state");
+        csg_vdom_text(vdom, empty_node, k_remote_header_desc.empty_title);
+
+        const uint16_t add_btn = 928u;
+        if (!csg_vdom_elem(vdom, add_btn, empty_node, "button")) return false;
+        csg_vdom_attr(vdom, add_btn, "data-testid", "ssh-add-host-button");
+        csg_vdom_text(vdom, add_btn, k_remote_header_desc.empty_cta_label);
     }
     return true;
 }

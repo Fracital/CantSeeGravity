@@ -165,13 +165,17 @@ body .no-focus-ring:focus-visible {
 /* --- FastPick Viewport & Dialog (main.js S2, s_d, r_d, q_d, p_d, n_d, m_d, WI) --- */
 
 [data-testid="fast-pick-viewport"] {
-  position: absolute;
+  position: fixed;
   inset: 0;
   display: flex;
   justify-content: center;
   align-items: flex-start;
   z-index: 5050;
   padding-top: 25vh;
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  box-sizing: border-box;
 }
 
 .agy-fastpick,
@@ -182,16 +186,49 @@ body .no-focus-ring:focus-visible {
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(255, 255, 255, 0.05);
   width: 40rem;
   max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 25vh - 1rem);
   display: flex;
   flex-direction: column;
   overflow: visible;
   height: fit-content;
+  box-sizing: border-box;
 }
 
 @media (min-width: 640px) {
   .agy-fastpick,
   [data-testid="fastpick"] {
     max-width: 95vw;
+  }
+}
+
+[data-testid="fastpick"] [role="listbox"] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  overflow-y: auto;
+  max-height: 50vh;
+  padding: 0.25rem;
+}
+
+@media (max-width: 767px) {
+  [data-testid="fast-pick-viewport"] {
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
+  }
+
+  .agy-fastpick,
+  [data-testid="fastpick"],
+  .quick-input-widget {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)) - 12px);
+    overflow: hidden;
+  }
+
+  [data-testid="fastpick"] [role="listbox"] {
+    max-height: min(50vh, calc(100dvh - 130px));
   }
 }
 
