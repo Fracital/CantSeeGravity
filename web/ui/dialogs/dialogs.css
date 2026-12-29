@@ -48,7 +48,7 @@
 }
 
 body[data-agy-theme] {
-  --focus-ring-color: var(--primary);
+  --focus-ring-color: rgb(0 0 0 / 0.18);
   --focus-ring-offset-color: var(--background);
   --glass-shadow: 0 12px 32px -12px rgb(16 32 80 / 0.18),
     0 2px 6px -2px rgb(16 32 80 / 0.06);
@@ -57,15 +57,15 @@ body[data-agy-theme] {
   --nux-radius-xl: 20px;
   --nux-radius-2xl: 24px;
   --nux-radius-pill: 9999px;
-  --nux-focus-ring: var(--primary);
+  --nux-focus-ring: rgb(0 0 0 / 0.22);
   --nux-chip-shadow: 0 4px 12px -4px rgb(16 24 40 / 0.16),
     0 1px 2px rgb(16 24 40 / 0.06);
 }
 
 @supports (color: color-mix(in lab, red, red)) {
   body[data-agy-theme] {
-    --focus-ring-color: color-mix(in srgb, var(--primary) 38%, transparent);
-    --nux-focus-ring: color-mix(in srgb, var(--primary) 55%, transparent);
+    --focus-ring-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+    --nux-focus-ring: color-mix(in srgb, var(--foreground) 26%, transparent);
   }
 }
 
@@ -77,8 +77,8 @@ body[data-agy-theme].dark {
   --card-border: rgb(255 255 255 / 0.08);
   --border: rgb(255 255 255 / 0.06);
   --glass: #131317;
-  --glass-border: rgb(255 255 255 / 0.085);
-  --glass-highlight: rgb(255 255 255 / 0.085);
+  --glass-border: rgb(255 255 255 / 0.08);
+  --glass-highlight: rgb(255 255 255 / 0.08);
   --foreground: #FFFFFF;
   --secondary-foreground: #BCBDC6;
   --muted-foreground: #87888F;
@@ -90,6 +90,8 @@ body[data-agy-theme].dark {
   --warning: #f3c949;
   --success: #7aae66;
   --scrim: rgb(0 0 0 / 0.64);
+  --focus-ring-color: rgb(255 255 255 / 0.22);
+  --nux-focus-ring: rgb(255 255 255 / 0.26);
   --glass-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.6),
     0 2px 8px -2px rgb(0 0 0 / 0.4);
   --nux-chip-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.5),
@@ -229,7 +231,7 @@ body[data-agy-theme] .quick-input-widget.surface-glass {
   max-height: calc(100dvh - 2rem);
   padding: 1.25rem;
   border-radius: 1rem;
-  border: 1px solid var(--card-border, var(--border));
+  border: 1px solid var(--card-border, var(--border, rgb(255 255 255 / 0.08)));
   background-color: var(--card);
   color: var(--foreground);
   font-family: var(--font-sans);
@@ -239,6 +241,38 @@ body[data-agy-theme] .quick-input-widget.surface-glass {
   outline: none;
   overflow-y: auto;
   box-sizing: border-box;
+}
+
+/* Match live.css:2565-2650 frosted glass and subtle borders for outer dialogs */
+html.agy-bg-active.agy-bg-glass .agy-dialog,
+html.agy-bg-active.agy-bg-glass [data-testid="webview-prompt-card"],
+html.agy-bg-active.agy-bg-glass [data-testid="webview-device-chooser-bubble"],
+html.agy-bg-active.agy-bg-glass .agy-hotbox-popup {
+  background-color: color-mix(in srgb, var(--agy-theme-bg, var(--card, #0a0a0c)) 74%, transparent);
+  backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px));
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px));
+  border-color: var(--agy-theme-border, var(--card-border, rgb(255 255 255 / 0.08)));
+  isolation: isolate;
+}
+
+html.agy-bg-active.agy-bg-glass.agy-theme-light .agy-dialog,
+html.agy-bg-active.agy-bg-glass.agy-theme-light [data-testid="webview-prompt-card"],
+html.agy-bg-active.agy-bg-glass.agy-theme-light [data-testid="webview-device-chooser-bubble"],
+html.agy-bg-active.agy-bg-glass.agy-theme-light .agy-hotbox-popup,
+html.agy-bg-active.agy-bg-glass.light .agy-dialog,
+html.agy-bg-active.agy-bg-glass.light [data-testid="webview-prompt-card"],
+html.agy-bg-active.agy-bg-glass.light [data-testid="webview-device-chooser-bubble"],
+html.agy-bg-active.agy-bg-glass.light .agy-hotbox-popup {
+  background-color: color-mix(in srgb, var(--agy-theme-bg, #ffffff) 74%, transparent);
+  border-color: var(--agy-theme-border, rgb(0 0 0 / 0.10));
+}
+
+.agy-dialog :is(button, input, textarea, select, [tabindex]):focus-visible,
+.quick-input-widget input:focus-visible,
+.toast-root:focus-visible,
+.toast-root button:focus-visible {
+  outline: 1.5px solid var(--focus-ring-color, color-mix(in srgb, var(--foreground) 24%, transparent));
+  outline-offset: 2px;
 }
 
 .agy-dialog.max-w-md,

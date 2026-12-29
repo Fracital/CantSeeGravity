@@ -166,17 +166,25 @@ body:not([data-csg-destination]) {
   height: min(786px, 80vh);
   max-height: 80vh;
   background-color: color-mix(in srgb, var(--agy-theme-bg, var(--card, #0a0a0c)) 74%, transparent);
-  backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 10px));
-  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 10px));
+  backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px));
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px));
   color: var(--foreground);
   font-weight: 350;
-  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14));
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.08));
   border-radius: 24px;
   box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
   overflow: hidden;
   display: flex;
   flex-direction: column;
   isolation: isolate;
+}
+
+[data-csg-theme="stock-light"] .csg-settings-dialog-frame,
+[data-csg-theme="stock-light"] #csg-settings-dialog,
+html.agy-theme-light .csg-settings-dialog-frame,
+html.agy-theme-light #csg-settings-dialog {
+  background-color: color-mix(in srgb, var(--agy-theme-bg, #ffffff) 74%, transparent);
+  border-color: var(--agy-theme-border, rgba(0, 0, 0, 0.10));
 }
 
 .csg-settings-close-btn,
@@ -238,7 +246,7 @@ body:not([data-csg-destination]) {
   border-radius: 9999px;
   object-fit: cover;
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 #csg-settings-split {
@@ -269,8 +277,8 @@ body:not([data-csg-destination]) {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 0 0 12px 0;
+  gap: 2px;
+  padding: 0 0 8px 0;
   scrollbar-width: none;
 }
 
@@ -316,7 +324,9 @@ body:not([data-csg-destination]) {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 8px 12px;
+  padding: 12px 16px;
+  min-height: 48px;
+  box-sizing: border-box;
   background: transparent;
   border-bottom: 1px solid var(--border);
 }
@@ -325,7 +335,8 @@ body:not([data-csg-destination]) {
   border-bottom: none;
 }
 
-.csg-segmented {
+.csg-segmented,
+body[data-agy-theme] #csg-settings-dialog .csg-segmented {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -333,19 +344,21 @@ body:not([data-csg-destination]) {
   height: 32px;
   box-sizing: border-box;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--agy-theme-surface-2, var(--sidebar-secondary, rgb(255 255 255 / 0.09))) 58%, transparent);
-  border: 1px solid var(--agy-theme-border, var(--border));
+  background-color: color-mix(in srgb, var(--agy-theme-surface-2, var(--sidebar-secondary, rgb(255 255 255 / 0.06))) 58%, transparent);
+  border: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.08)));
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.22);
   user-select: none;
 }
 
-.csg-segmented button {
+.csg-segmented button,
+body[data-agy-theme] #csg-settings-dialog .csg-segmented button {
   border: none;
   background: transparent;
   color: var(--secondary-foreground);
-  font-size: 14px;
-  font-weight: 350;
+  font-size: 13px;
+  font-weight: 400;
   height: 26px;
-  padding: 0 8px;
+  padding: 0 10px;
   border-radius: 9999px;
   cursor: pointer;
   white-space: nowrap;
@@ -355,14 +368,28 @@ body:not([data-csg-destination]) {
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-.csg-segmented button:hover {
+.csg-segmented button:hover,
+body[data-agy-theme] #csg-settings-dialog .csg-segmented button:hover {
   color: var(--foreground);
 }
 
 .csg-segmented button[aria-pressed="true"],
-.csg-segmented button[data-pressed=""] {
-  background: color-mix(in srgb, var(--agy-theme-surface-2, var(--sidebar-secondary)) 85%, transparent);
-  color: var(--foreground);
+.csg-segmented button[data-pressed=""],
+body[data-agy-theme] #csg-settings-dialog .csg-segmented button[aria-pressed="true"],
+body[data-agy-theme] #csg-settings-dialog .csg-segmented button[data-pressed=""],
+body[data-agy-theme] #csg-settings-dialog [data-slot="toggle-group"] > button[data-pressed] {
+  background-color: color-mix(in srgb, var(--foreground, #ffffff) 14%, transparent);
+  color: var(--foreground, #ffffff);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+[data-csg-theme="stock-light"] .csg-segmented button[aria-pressed="true"],
+[data-csg-theme="stock-light"] .csg-segmented button[data-pressed=""],
+html.agy-theme-light .csg-segmented button[aria-pressed="true"],
+html.agy-theme-light .csg-segmented button[data-pressed=""] {
+  background-color: #ffffff;
+  color: #18181b;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 0.5px rgb(0 0 0 / 0.06);
 }
 
 .csg-switch {
@@ -371,17 +398,19 @@ body:not([data-csg-destination]) {
   border-radius: 9999px;
   border: none;
   background: var(--sidebar-secondary);
+  box-shadow: inset 0 0 0 1px var(--border, rgba(255, 255, 255, 0.08));
   position: relative;
   cursor: pointer;
   padding: 0;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  transition: background-color 200ms ease-in-out;
+  transition: background-color 200ms ease-in-out, box-shadow 200ms ease-in-out;
 }
 
 .csg-switch[aria-checked="true"] {
   background: var(--primary);
+  box-shadow: none;
 }
 
 .csg-switch-thumb {
@@ -426,9 +455,9 @@ body:not([data-csg-destination]) {
 }
 
 .csg-radio-card[aria-checked="true"] {
-  border-color: var(--primary, #2F71E3);
-  box-shadow: 0 0 0 1px var(--primary, #2F71E3);
-  background: color-mix(in srgb, var(--primary, #2F71E3) 10%, transparent);
+  border-color: color-mix(in srgb, var(--foreground, #ffffff) 28%, transparent);
+  box-shadow: none;
+  background: color-mix(in srgb, var(--foreground, #ffffff) 6%, transparent);
 }
 
 .csg-design-badge {
@@ -481,9 +510,47 @@ button.csg-select-pill {
 .csg-select-pill:focus-visible,
 .csg-switch:focus-visible,
 .csg-radio-card:focus-visible,
-.csg-segmented button:focus-visible {
-  outline: 2px solid var(--agy-m3-accent, #8ab4f8);
+.csg-segmented button:focus-visible,
+.csg-settings-nav-row:focus-visible,
+.csg-settings-close-btn:focus-visible,
+.csg-shortcut-pill:focus-visible {
+  outline: 1.5px solid color-mix(in srgb, var(--foreground, #ffffff) 26%, transparent);
   outline-offset: 2px;
+}
+
+.csg-settings-search-field,
+body[data-agy-theme] #csg-settings-dialog .csg-settings-search-field {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  height: 34px;
+  min-height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.08)));
+  background-color: color-mix(in srgb, var(--agy-theme-input-bg, var(--agy-theme-surface, #141418)) 64%, transparent);
+  box-shadow: none;
+  outline: none;
+  box-sizing: border-box;
+  overflow: hidden;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.csg-settings-search-field:focus-within,
+body[data-agy-theme] #csg-settings-dialog .csg-settings-search-field:focus-within {
+  border-color: color-mix(in srgb, var(--foreground, #ffffff) 24%, transparent);
+  background-color: color-mix(in srgb, var(--agy-theme-input-focus-bg, var(--agy-theme-surface, #1a1a1f)) 78%, transparent);
+  outline: none;
+  box-shadow: none;
+}
+
+.csg-settings-search-field > input {
+  outline: none;
+  box-shadow: none;
+  border: 0;
+  background: transparent;
 }
 
 .csg-select-chevron {
@@ -538,8 +605,9 @@ input.csg-select-pill.csg-color-invalid,
 
 .csg-settings-textarea:focus-visible,
 .csg-settings-input:focus-visible {
-  border-color: var(--primary, #e23a3a);
-  outline: 1px solid var(--primary, #e23a3a);
+  border-color: color-mix(in srgb, var(--foreground, #ffffff) 24%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--foreground, #ffffff) 14%, transparent);
+  outline-offset: 0;
 }
 
 .csg-settings-input {
@@ -602,7 +670,7 @@ input.csg-select-pill.csg-color-invalid,
 .agy-ap-identity-avatar-btn:hover,
 .agy-ap-identity-avatar-btn:focus-visible,
 .agy-ap-identity-avatar-btn.is-dragover {
-  border-color: var(--agy-theme-accent, var(--primary, #e23a3a));
+  border-color: color-mix(in srgb, var(--foreground, #ffffff) 32%, transparent);
   transform: scale(1.04);
   outline: none;
 }
@@ -1459,7 +1527,7 @@ html.agy-bg-active.agy-bg-glass [role="dialog"] .csg-ap-colors-collapse {
 }
 
 .agy-bg-input:focus {
-  border-color: var(--agy-m3-accent, var(--primary));
+  border-color: color-mix(in srgb, var(--foreground, #ffffff) 28%, transparent);
 }
 
 #agy-appearance-panel .agy-theme-grid,
@@ -1849,7 +1917,7 @@ html.agy-bg-active.agy-bg-glass [role="dialog"] .csg-ap-colors-collapse {
 
 .agy-color-hex-input:focus {
   outline: none;
-  border-color: var(--agy-m3-accent, var(--primary));
+  border-color: color-mix(in srgb, var(--foreground, #ffffff) 28%, transparent);
 }
 
 .agy-color-swatches {
@@ -2067,7 +2135,7 @@ html.agy-bg-active.agy-bg-glass [role="dialog"] .csg-ap-colors-collapse {
 }
 
 .csg-shortcut-icon-btn:focus-visible {
-  outline: 2px solid var(--agy-m3-accent, var(--primary, #2F71E3));
+  outline: 1.5px solid color-mix(in srgb, var(--foreground, #ffffff) 26%, transparent);
   outline-offset: 2px;
 }
 
@@ -2093,7 +2161,7 @@ html.agy-bg-active.agy-bg-glass [role="dialog"] .csg-ap-colors-collapse {
 }
 
 .csg-subview-back:focus-visible {
-  outline: 2px solid var(--agy-m3-accent, var(--primary, #2F71E3));
+  outline: 1.5px solid color-mix(in srgb, var(--foreground, #ffffff) 26%, transparent);
   outline-offset: 2px;
 }
 

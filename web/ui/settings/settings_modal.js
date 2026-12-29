@@ -4630,11 +4630,11 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const shortcutSearch =
       pane.slug === "keyboard_shortcuts"
         ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:18px;">
-            <div class="agy-field relative flex items-center rounded-full border border-border" style="flex:1;height:32px;border-radius:9999px;background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar-muted)) 58%, transparent);border-color:var(--agy-theme-border, var(--border));box-sizing:border-box;">
+            <div class="agy-field csg-settings-search-field relative flex items-center rounded-lg border border-border" style="flex:1;height:34px;border-radius:8px;box-sizing:border-box;">
               ${svgIcon("search", 16, "absolute left-2.5 text-muted-foreground pointer-events-none")}
               <input type="text" aria-label="Search shortcuts" placeholder="Search shortcuts..." value="${escHtml(state.shortcutQuery)}"
                 data-shortcut-search="true" class="w-full h-full bg-transparent outline-none no-focus-ring text-foreground placeholder:text-placeholder"
-                style="height:30px;padding:0 12px 0 32px;font-size:13px;color:var(--foreground);box-sizing:border-box;" />
+                style="height:32px;padding:0 12px 0 32px;font-size:13px;color:var(--foreground);box-sizing:border-box;" />
             </div>
             ${hasShortcutOverrides ? `<button type="button" class="csg-select-pill" data-sc-reset-all="1">Reset All</button>` : ""}
           </div>`
@@ -4655,7 +4655,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
   function renderSidebar() {
     const q = state.searchQuery.trim().toLowerCase();
     const secHtml = SETTINGS_SECTIONS.map((sec, secIdx) => {
-      const hdrPad = secIdx === 0 ? "padding:4px 16px 2px 16px;" : "padding:16px 16px 2px 16px;";
+      const hdrPad = secIdx === 0 ? "padding:4px 16px 2px 16px;" : "padding:10px 16px 2px 16px;";
       if (sec.id === "projects") {
         const projList = Array.isArray(state.projects) ? state.projects : [];
         const visibleProjects = state.projectsExpanded ? projList : projList.slice(0, 3);
@@ -4774,12 +4774,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
       <aside id="csg-settings-sidebar" class="csg-settings-sidebar-col settings-sidebar h-full flex flex-col bg-sidebar" data-role="settings-sidebar">
         <div class="csg-settings-sidebar-scroll flex-1 min-h-0 overflow-y-auto">
           <div class="sticky top-0" style="padding:12px 8px 4px 8px;background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar, #0a0a0c)) 68%, transparent);z-index:6;box-sizing:border-box;">
-            <div class="agy-field relative flex items-center rounded-lg bg-sidebar-muted border border-border" style="height:32px;background-color:rgba(255,255,255,0.043);border:1px solid rgba(255,255,255,0.14);box-sizing:border-box;">
+            <div class="agy-field csg-settings-search-field relative flex items-center rounded-lg border border-border" style="height:34px;box-sizing:border-box;">
               ${svgIcon("search", 16, "absolute left-2 text-muted-foreground pointer-events-none")}
               <input type="text" id="csg-settings-search" data-csg-action="settings.search" role="combobox" aria-label="Search settings" aria-expanded="${hasSearchQuery ? "true" : "false"}" aria-controls="csg-settings-search-results" data-role="settings-search-input"
                 placeholder="Search settings" value="${escHtml(state.searchQuery)}"
                 class="w-full h-full !pl-7 pr-7 text-sm bg-transparent outline-none no-focus-ring text-foreground placeholder:text-placeholder"
-                style="height:30px;color:var(--foreground);box-sizing:border-box;" />
+                style="height:32px;color:var(--foreground);box-sizing:border-box;" />
             </div>
             <ul id="csg-settings-search-results" role="listbox" aria-label="Settings search results" class="m-0 p-0 list-none flex flex-col gap-0.5 csg-settings-search-results"${hasSearchQuery ? "" : " hidden"}>${searchResultsHtml}</ul>
           </div>

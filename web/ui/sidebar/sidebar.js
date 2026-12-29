@@ -398,7 +398,7 @@ export function mountSidebar(container, initialData = {}) {
     }
     return visibleProjects
       .map((proj) => {
-        const active = proj.id === state.activeProjectId ? ' data-active="true"' : "";
+        const active = proj.id === state.activeProjectId ? ' data-active="true" data-selected="true"' : "";
         return `
           <div class="pb-[1px]" data-project-row="true" data-project-id="${escapeHtml(proj.id)}">
             <div class="${AGY_SIDEBAR_ROW}" style="--row-bg: var(--sidebar);"${active}>
@@ -443,7 +443,7 @@ export function mountSidebar(container, initialData = {}) {
     }
     return items
       .map((row) => {
-        const active = row.id === state.activeId ? ' data-active="true"' : "";
+        const active = row.id === state.activeId ? ' data-active="true" data-selected="true"' : "";
         const statusIndicator = row.taskRunning || row.status === "task_running"
           ? `<div class="${AGY_ROW_STATUS}">${AGY_STATUS_TASK_RUNNING_SVG}</div>`
           : row.loading || row.is_running
@@ -613,6 +613,7 @@ export function mountSidebar(container, initialData = {}) {
                     </div>
                   </div>
                   <div data-testid="sidebar-pinned-rows" class="flex flex-col gap-px">${pinnedHtml}</div>
+                  <div data-testid="sidebar-pinned-divider" class="mx-2 my-1.5 h-px shrink-0" style="background:var(--border);"></div>
 
                   <div data-testid="unread-section-header" class="${AGY_SECTION_HEADER} mt-3">
                     <div class="flex min-w-0 flex-1 items-center gap-1.5">

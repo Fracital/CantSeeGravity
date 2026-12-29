@@ -34,14 +34,14 @@
   var FROST_SPAN = 175 * (1 + 0.36); /* Nce = 238 */
   var FROST_DARK_PALETTE = {
     hazeRgb: "196,224,255",
-    hazeAlpha0: 0.13,
-    hazeAlpha1: 0.05,
+    hazeAlpha0: 0.12,
+    hazeAlpha1: 0.045,
     speckRgb: "230,242,255",
     speckAlphaScale: 1,
     fernRgb: "226,240,255",
     fernAlphaScale: 1,
     rimRgb: "235,246,255",
-    rimAlpha: 0.42,
+    rimAlpha: 0.3,
   };
   var FROST_LIGHT_PALETTE = {
     hazeRgb: "110,162,218",
@@ -244,31 +244,48 @@
     }
   }
 
-  function drawFrostCorner(ctx, tx, ty, sx, sy, scale, seed, grow, radius, pal) {
+  function frostEdgeFade(pos, limit) {
+    if (!Number.isFinite(limit) || limit <= 0) return 1;
+    var start = limit * 0.55;
+    if (pos <= start) return 1;
+    var t = clamp01(1 - (pos - start) / Math.max(1, limit - start));
+    return t * t;
+  }
+
+  function drawFrostCorner(ctx, tx, ty, sx, sy, scale, seed, grow, radius, pal, maxW, maxH) {
     var span = 175 * scale * (0.25 + 0.75 * grow);
     if (span <= 1) return;
-    radius = Math.max(1, Math.min(radius, span));
+    var boundX = Number.isFinite(maxW) && maxW > 0 ? maxW : span;
+    var boundY = Number.isFinite(maxH) && maxH > 0 ? maxH : span;
+    var fillW = Math.min(span, boundX);
+    var fillH = Math.min(span, boundY);
+    var hazeSpanX = Math.min(span, boundX * 0.96);
+    var hazeSpanY = Math.min(span, boundY * 0.96);
+    var hazeRadius = Math.max(1, Math.min(hazeSpanX, hazeSpanY) * 1.15);
+    radius = Math.max(1, Math.min(radius, Math.min(fillW, fillH)));
     var data = buildFrostCornerData(seed, scale, radius);
     ctx.save();
     ctx.translate(tx, ty);
     ctx.scale(sx, sy);
-    var haze = ctx.createRadialGradient(0, 0, 0, 0, 0, span);
+
+    /* Keep haze fading softly to 0 before hitting opposite canvas edges. */
+    var haze = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.min(span, Math.max(hazeRadius, 48)));
     haze.addColorStop(0, "rgba(" + pal.hazeRgb + "," + pal.hazeAlpha0 * grow + ")");
     haze.addColorStop(0.45, "rgba(" + pal.hazeRgb + "," + pal.hazeAlpha1 * grow + ")");
     haze.addColorStop(1, "rgba(" + pal.hazeRgb + ",0)");
     ctx.fillStyle = haze;
-    ctx.fillRect(0, 0, span, span);
+    ctx.fillRect(0, 0, fillW, fillH);
 
     var maxAlpha = 0.35 * pal.speckAlphaScale * grow;
     if (maxAlpha > 0.002) {
       var buckets = [[], [], [], [], [], [], [], []];
       for (var i = 0; i < data.specks.length; i++) {
         var sp = data.specks[i];
-        if (sp.d <= span) {
-          var bi = Math.min(
-            7,
-            Math.floor((((1 - sp.d / span) * sp.baseAlpha * pal.speckAlphaScale * grow) / maxAlpha) * 8)
-          );
+        if (sp.d <= span && sp.x <= boundX && sp.y <= boundY) {
+          var edgeMul = frostEdgeFade(sp.x, boundX) * frostEdgeFade(sp.y, boundY);
+          if (edgeMul < 0.02) continue;
+          var eff = (1 - sp.d / span) * sp.baseAlpha * pal.speckAlphaScale * grow * edgeMul;
+          var bi = Math.min(7, Math.floor((eff / maxAlpha) * 8));
           buckets[bi].push(sp);
         }
       }
@@ -286,30 +303,53 @@
     ctx.strokeStyle = "rgb(" + pal.fernRgb + ")";
     for (var fi = 0; fi < data.ferns.length; fi++) {
       var fn = data.ferns[fi];
+      if (fn.x > boundX || fn.y > boundY) continue;
+      var fnEdge = frostEdgeFade(fn.x, boundX) * frostEdgeFade(fn.y, boundY);
+      if (fnEdge < 0.05) continue;
+      var fnLen = Math.min(fn.len, Math.max(4, Math.min(boundX - fn.x * 0.15, boundY - fn.y * 0.15) * 0.55));
       drawFrostFern(
         ctx,
         fn.seed,
         fn.x,
         fn.y,
         fn.a,
-        fn.len,
+        fnLen,
         0,
-        fn.baseAlpha * pal.fernAlphaScale,
+        fn.baseAlpha * pal.fernAlphaScale * fnEdge,
         clamp01(grow * 1.7 - (1 - fn.near) * 0.7)
       );
     }
 
     ctx.globalAlpha = 1;
-    var rim = ctx.createRadialGradient(0, 0, 0, 0, 0, span * 0.9);
-    rim.addColorStop(0, "rgba(" + pal.rimRgb + "," + pal.rimAlpha * grow + ")");
-    rim.addColorStop(1, "rgba(" + pal.rimRgb + ",0)");
-    ctx.strokeStyle = rim;
+    var rimSpanX = Math.max(radius, Math.min(span * 0.9, boundX * 0.85));
+    var rimSpanY = Math.max(radius, Math.min(span * 0.9, boundY * 0.85));
+    var arcR = Math.max(0.5, radius - 0.5);
     ctx.lineWidth = 1;
+
+    /* Horizontal rim segment fading to 0 along +x before opposite edge. */
+    var rimX = ctx.createLinearGradient(0, 0, rimSpanX, 0);
+    rimX.addColorStop(0, "rgba(" + pal.rimRgb + "," + pal.rimAlpha * grow + ")");
+    rimX.addColorStop(1, "rgba(" + pal.rimRgb + ",0)");
+    ctx.strokeStyle = rimX;
     ctx.beginPath();
-    ctx.moveTo(span, 0.5);
+    ctx.moveTo(rimSpanX, 0.5);
     ctx.lineTo(radius, 0.5);
-    ctx.arc(radius, radius, Math.max(0.5, radius - 0.5), -Math.PI / 2, Math.PI, true);
-    ctx.lineTo(0.5, span);
+    ctx.stroke();
+
+    /* Rounded corner arc hugging the inner border-radius. */
+    ctx.strokeStyle = "rgba(" + pal.rimRgb + "," + (pal.rimAlpha * grow * 0.92) + ")";
+    ctx.beginPath();
+    ctx.arc(radius, radius, arcR, -Math.PI / 2, Math.PI, true);
+    ctx.stroke();
+
+    /* Vertical rim segment fading to 0 along +y before opposite edge. */
+    var rimY = ctx.createLinearGradient(0, 0, 0, rimSpanY);
+    rimY.addColorStop(0, "rgba(" + pal.rimRgb + "," + pal.rimAlpha * grow + ")");
+    rimY.addColorStop(1, "rgba(" + pal.rimRgb + ",0)");
+    ctx.strokeStyle = rimY;
+    ctx.beginPath();
+    ctx.moveTo(0.5, radius);
+    ctx.lineTo(0.5, rimSpanY);
     ctx.stroke();
     ctx.restore();
   }
@@ -342,8 +382,8 @@
     if (grow < 0.01 || w <= 0 || h <= 0) return;
     var scale = Math.min(1, (w * 0.92) / FROST_SPAN);
     if (scale <= 0) return;
-    drawFrostCorner(ctx, w, 0, -1, 1, scale, 7, grow, tr, pal);
-    drawFrostCorner(ctx, 0, h, 1, -1, 0.36 * scale, 23, grow, bl, pal);
+    drawFrostCorner(ctx, w, 0, -1, 1, scale, 7, grow, tr, pal, w, h);
+    drawFrostCorner(ctx, 0, h, 1, -1, 0.5 * scale, 23, grow, bl, pal, w, h);
   }
 
   var SEASONAL_TOUCHES_KEY = "jetski.seasonalTouches.enabled";
@@ -606,8 +646,13 @@
         syncRetryTimer = null;
       }
       var cs = window.getComputedStyle(hostEl);
-      trRadius = readBorderRadius(cs, "borderTopRightRadius", 20);
-      blRadius = readBorderRadius(cs, "borderBottomLeftRadius", 20);
+      var bTop = parseFloat(cs.borderTopWidth) || 0;
+      var bRight = parseFloat(cs.borderRightWidth) || 0;
+      var bBottom = parseFloat(cs.borderBottomWidth) || 0;
+      var bLeft = parseFloat(cs.borderLeftWidth) || 0;
+      trRadius = Math.max(1, readBorderRadius(cs, "borderTopRightRadius", 20) - Math.max(bTop, bRight));
+      blRadius = Math.max(1, readBorderRadius(cs, "borderBottomLeftRadius", 20) - Math.max(bBottom, bLeft));
+      overlay.style.borderRadius = "inherit";
       w = nw;
       h = nh;
       dpr = getDpr();

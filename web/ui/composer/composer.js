@@ -3795,13 +3795,12 @@ export class CsgChatBarSwitchersController {
       typeof triggerEl.closest === "function" &&
       triggerEl.closest(`[${PERM_TESTID_ATTR}="input-box-bottom-toolbar"], #csg-composer-footer`)
     );
-    const anchorDirect = kind === "add-context" || isBottomBarTrigger;
-    const boxEl = !anchorDirect && typeof triggerEl.closest === "function"
+    const boxEl = typeof triggerEl.closest === "function"
       ? triggerEl.closest("#agent-input-box")
       : null;
     const boxRect = boxEl ? boxEl.getBoundingClientRect() : null;
     const anchorTop = boxRect && boxRect.height > 0 ? Math.min(rect.top, boxRect.top) : rect.top;
-    const gap = anchorDirect ? 8 : 6;
+    const gap = kind === "add-context" || isBottomBarTrigger ? 8 : 6;
     const menuRect = menu.getBoundingClientRect();
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 720;

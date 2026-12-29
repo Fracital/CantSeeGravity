@@ -2777,7 +2777,7 @@ export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
 
   const chip = document.createElement("div");
   if (bindPrimaryIds) chip.id = "csg-code-lang-0";
-  chip.className = isMermaid ? "csg-code-lang font-sans text-base text-muted-foreground csg-mermaid-badge" : "csg-code-lang font-sans text-base text-muted-foreground";
+  chip.className = isMermaid ? "csg-code-lang font-sans text-xs font-medium text-muted-foreground csg-mermaid-badge" : "csg-code-lang font-sans text-xs font-medium text-muted-foreground";
   chip.textContent = isMermaid ? "Mermaid" : (rawLang || "text");
 
   const hdrRight = document.createElement("div");
@@ -2790,7 +2790,7 @@ export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
   copyBtn.setAttribute("aria-label", "Copy");
   copyBtn.setAttribute("title", "Copy");
   copyBtn.dataset.csgCopyBound = "1";
-  copyBtn.className = "csg-code-copy appearance-none bg-transparent border-0 p-0 cursor-pointer text-secondary-foreground hover:text-foreground transition-colors";
+  copyBtn.className = "csg-code-copy appearance-none bg-transparent border-0 p-1 rounded-md cursor-pointer text-secondary-foreground hover:text-foreground hover:bg-secondary/60 transition-colors";
   copyBtn.innerHTML = ICON_COPY_SVG;
   copyBtn.addEventListener("click", () => {
     if (navigator.clipboard && navigator.clipboard.writeText) {

@@ -1,0 +1,83 @@
+/*
+ * Sash hover and drag parity overrides for #sidebar-sash and [data-split-sash="aux"].
+ * Replaces the scaleY(0) -> scaleY(1) slide-in animation from shell_append.css with a
+ * simple vertical line and subtle outline/halo that fades in via pure opacity.
+ */
+
+#sidebar-sash,
+[data-split-sash="aux"] {
+  width: 8px;
+  margin-left: 0;
+  background: transparent !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  cursor: col-resize;
+  user-select: none;
+  touch-action: none;
+}
+
+#sidebar-sash {
+  z-index: 40;
+  pointer-events: auto;
+}
+
+[data-split-sash="aux"] {
+  margin-right: -8px;
+  flex-shrink: 0;
+  z-index: 35;
+}
+
+body[data-sidebar-collapsed="true"] #sidebar-sash {
+  display: none;
+  pointer-events: none;
+}
+
+#sidebar-sash::before,
+[data-split-sash="aux"]::before {
+  content: none !important;
+}
+
+#sidebar-sash::after,
+[data-split-sash="aux"]::after {
+  content: "";
+  position: absolute;
+  top: var(--sash-line-top, 40px);
+  bottom: var(--card-gap, 8px);
+  left: 50%;
+  margin-left: -1px;
+  width: 2px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.28);
+  background-color: rgba(255, 255, 255, 0.28);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 0 6px rgba(0, 0, 0, 0.45);
+  clip-path: none !important;
+  transform: none !important;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, box-shadow 120ms ease !important;
+  transition-delay: 0ms !important;
+  pointer-events: none;
+}
+
+#sidebar-sash:hover::after,
+#sidebar-sash:focus-visible::after,
+[data-split-sash="aux"]:hover::after,
+[data-split-sash="aux"]:focus-visible::after {
+  opacity: 1 !important;
+  transform: none !important;
+  clip-path: none !important;
+  transition-duration: 120ms !important;
+  transition-delay: 0ms !important;
+}
+
+#sidebar-sash[data-dragging="1"]::after,
+[data-split-sash="aux"][data-dragging="1"]::after {
+  opacity: 1 !important;
+  background: rgba(255, 255, 255, 0.45) !important;
+  background-color: rgba(255, 255, 255, 0.45) !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 0 6px rgba(0, 0, 0, 0.5) !important;
+  transform: none !important;
+  clip-path: none !important;
+  transition-duration: 120ms !important;
+  transition-delay: 0ms !important;
+}

@@ -852,7 +852,7 @@ export class OverlayController {
     this.toasts.forEach((t, idx) => {
       const root = document.createElement("div");
       root.className =
-        "toast-root agy-toast surface-glass bg-card text-foreground rounded-xl border border-border shadow-lg w-full box-border select-none touch-none pointer-events-auto data-[ending-style]:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-primary";
+        "toast-root agy-toast surface-glass bg-card text-foreground rounded-xl border border-border shadow-lg w-full box-border select-none touch-none pointer-events-auto data-[ending-style]:pointer-events-none focus:outline-none focus-visible:outline-[1.5px] focus-visible:outline-offset-[-1px] focus-visible:outline-[var(--focus-ring-color)]";
       root.style.setProperty("--toast-index", String(idx));
       root.style.setProperty("--toast-offset-y", `${idx * 78}px`);
       root.setAttribute("data-toast-id", t.id);
@@ -869,7 +869,7 @@ export class OverlayController {
       const closeBtn = document.createElement("button");
       closeBtn.type = "button";
       closeBtn.className =
-        "text-secondary-foreground hover:text-foreground p-0.5 leading-none shrink-0 cursor-pointer transition-colors rounded-sm focus:outline-none focus-visible:outline-2 focus-visible:outline-primary";
+        "text-secondary-foreground hover:text-foreground p-0.5 leading-none shrink-0 cursor-pointer transition-colors rounded-sm focus:outline-none focus-visible:outline-[1.5px] focus-visible:outline-[var(--focus-ring-color)]";
       closeBtn.setAttribute("aria-label", "Dismiss notification");
       closeBtn.setAttribute("data-testid", "toast-notification-dismiss");
       closeBtn.setAttribute("data-toast-dismiss", t.id);

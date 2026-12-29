@@ -141,20 +141,28 @@ html.agy-bg-active #csg-composer-root {
 /* Clean dark frosted glass composer card matching real Antigravity (live.css:2269-2282) */
 html.agy-bg-active.agy-bg-glass .surface-composer-card,
 html.agy-bg-active.agy-bg-glass .surface-composer > .surface-composer-card,
-html.agy-bg-active.agy-bg-glass .surface-composer:focus-within > .surface-composer-card,
-html.agy-bg-active.agy-bg-glass #csg-composer-card {
+html.agy-bg-active.agy-bg-glass #csg-composer-card,
+html.agy-bg-active.agy-bg-glass #agent-input-box {
   background: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 58%, transparent) !important;
   background-color: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 58%, transparent) !important;
   backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
   -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
-  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.12)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.20) !important;
   isolation: isolate;
 }
 
+html.agy-bg-active.agy-bg-glass .surface-composer:focus-within > .surface-composer-card,
+html.agy-bg-active.agy-bg-glass #csg-composer-card:focus-within,
+html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
+  border-color: rgba(255, 255, 255, 0.11) !important;
+  outline: none !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24) !important;
+}
+
 #csg-composer-frost-wrap {
   inset: 0;
-  contain: strict;
+  contain: layout style;
   pointer-events: none;
 }
 
@@ -167,12 +175,30 @@ html.agy-bg-active.agy-bg-glass #csg-composer-card {
   pointer-events: none !important;
 }
 
+[data-testid="holiday-frost-overlay"] {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  contain: layout style !important;
+  pointer-events: none;
+}
+
 #csg-composer-snow-overlay > canvas,
 [data-testid="holiday-snow-overlay"] > canvas,
 [data-testid="holiday-frost-overlay"] > canvas {
   will-change: transform !important;
   transform: translateZ(0) !important;
   backface-visibility: hidden !important;
+}
+
+[data-testid="holiday-frost-overlay"] > canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 /* Snow canvas geometry: (639, 732, 800x124) relative to .surface-composer (655, 833, 768x118) */
@@ -263,7 +289,7 @@ html.agy-bg-active.agy-bg-glass #csg-composer-card {
   --glass-border: rgba(255, 255, 255, 0.10);
   --accent: #e23a3a;
   --agy-theme-bg: #0c1f17;
-  --agy-theme-border: rgba(255, 255, 255, 0.14);
+  --agy-theme-border: rgba(255, 255, 255, 0.08);
   --agy-panel-blur: 10px;
   --agy-theme-accent: #e23a3a;
   --agy-theme-accent-fg: #ffffff;
@@ -369,7 +395,7 @@ html.agy-bg-active.agy-bg-glass #csg-composer-card {
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding: 2px;
+  padding: 2px 4px;
   min-height: 32px;
 }
 
@@ -680,9 +706,21 @@ html.agy-bg-active.agy-bg-glass #csg-composer-card {
   font-size: 12px;
   line-height: 16px;
   font-weight: 350;
-  padding: 0 4px 0 8px;
-  color: var(--secondary-foreground);
+  letter-spacing: -0.005em;
+  gap: 5px;
+  padding: 0 6px 0 8px;
+  color: color-mix(in srgb, var(--foreground) 88%, transparent);
   border-color: transparent;
+}
+
+[data-testid="model-selector-trigger"] [data-testid="model-selector-trigger-label"] {
+  font-weight: 450;
+  color: color-mix(in srgb, var(--foreground) 92%, transparent);
+}
+
+[data-testid="model-selector-trigger"] > span.opacity-70 {
+  opacity: 0.62;
+  font-weight: 350;
 }
 
 [data-testid="model-selector-trigger"]:hover {
@@ -719,6 +757,13 @@ html.agy-bg-active.agy-bg-glass #csg-composer-card {
   opacity: 1;
   transition: none;
   pointer-events: none;
+}
+
+#csg-frost-canvas {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
 }
 
 /* Queued Messages & Error Banner use verbatim Antigravity Tailwind classes from

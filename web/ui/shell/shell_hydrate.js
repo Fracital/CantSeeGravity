@@ -3203,13 +3203,15 @@ function setupShellDropdownsAndProjects() {
       menu.className = "bg-popover border border-border rounded-xl shadow-lg p-1 text-sm select-none";
       menu.style.cssText = `position:fixed;left:${Math.round(rect.left)}px;top:${Math.round(rect.bottom + 6)}px;min-width:180px;z-index:99995;`;
       const chevronSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-60"><path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"/></svg>';
-      const addSubmenuParent = (title, items) => {
+      const fileMenuIconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-75"><path d="M180-160q-24.75,0-42.37-17.63T120-220V-740q0-24.75 17.63-42.37T180-800H400l60,60H780q24.75,0 42.37,17.63T840-680v460q0,24.75-17.63,42.37T780-160H180Zm0-60H780V-680H435.38l-60-60H180v520Z"/></svg>';
+      const zoomMenuIconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-75"><path d="M784-120L532-372q-30,24-69,38t-83,14q-109,0-184.5-75.5T120-580t75.5-184.5T380-840t184.5,75.5T640-580q0,44-14,83t-38,69L840-176l-56,56ZM380-400q75,0 127.5-52.5T560-580t-52.5-127.5T380-760t-127.5,52.5T200-580t52.5,127.5T380-400Zm-30-80v-70h-70v-60h70v-70h60v70h70v60h-70v70h-60Z"/></svg>';
+      const addSubmenuParent = (title, iconSvg, items) => {
         const wrap = document.createElement("div");
         wrap.className = "relative";
         const trigger = document.createElement("button");
         trigger.type = "button";
-        trigger.className = "flex items-center justify-between w-full px-2.5 py-1.5 rounded-md text-xs text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer border-0 bg-transparent text-left";
-        trigger.innerHTML = `<span>${escapeChatHtml(title)}</span>${chevronSvg}`;
+        trigger.className = "flex items-center justify-between gap-2 w-full px-2.5 py-1.5 rounded-md text-xs text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer border-0 bg-transparent text-left";
+        trigger.innerHTML = `<span class="flex items-center gap-2">${iconSvg}<span>${escapeChatHtml(title)}</span></span>${chevronSvg}`;
         const sub = document.createElement("div");
         sub.setAttribute("role", "menu");
         sub.className = "hidden bg-popover border border-border rounded-xl shadow-lg p-1";
@@ -3232,13 +3234,13 @@ function setupShellDropdownsAndProjects() {
         wrap.appendChild(sub);
         menu.appendChild(wrap);
       };
-      addSubmenuParent("File", [
+      addSubmenuParent("File", fileMenuIconSvg, [
         { label: "New Conversation", shortcut: "Ctrl+Shift+O", onRun: () => document.getElementById("new-conversation-button")?.click() },
         { label: "New Window", shortcut: "Ctrl+Shift+N", onRun: () => window.open(window.location.href, "_blank", "noopener") },
         { label: "Open Folder...", shortcut: "Ctrl+O", onRun: () => document.querySelector('[data-testid="sidebar-add-project-button"]')?.click() },
         { label: "Settings", shortcut: "Ctrl+,", onRun: () => document.getElementById("settings-button")?.click() },
       ]);
-      addSubmenuParent("Zoom", [
+      addSubmenuParent("Zoom", zoomMenuIconSvg, [
         { label: "Zoom In", shortcut: "Ctrl+=", onRun: () => applyZoom(curZoom + 0.1) },
         { label: "Zoom Out", shortcut: "Ctrl+-", onRun: () => applyZoom(curZoom - 0.1) },
         { label: "Actual Size", shortcut: "Ctrl+0", onRun: () => applyZoom(1) },
@@ -3247,7 +3249,7 @@ function setupShellDropdownsAndProjects() {
       sep.className = "h-px bg-border my-1 -mx-1";
       menu.appendChild(sep);
       const ver = document.createElement("div");
-      ver.className = "px-2.5 py-1 text-xs text-muted-foreground select-none";
+      ver.className = "px-2.5 py-1 text-xs font-semibold text-foreground select-none";
       ver.textContent = "Version 2.43.1";
       menu.appendChild(ver);
       document.body.appendChild(menu);
@@ -3635,7 +3637,35 @@ function setupShellDropdownsAndProjects() {
       .catch(() => {
         if (timer !== null) window.clearTimeout(timer);
         if (!pop.isConnected) return;
-        bodyBox.textContent = "Usage unavailable on static web";
+        const localPayload =
+          typeof window.csgBuildLocalUsagePayload === "function"
+            ? window.csgBuildLocalUsagePayload()
+            : null;
+        if (localPayload && Array.isArray(localPayload.quotas || localPayload.models)) {
+          bodyBox.textContent = "";
+          const rows = localPayload.quotas || localPayload.models || [];
+          for (const q of rows) {
+            const line = document.createElement("div");
+            line.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;padding:3px 0;";
+            const name = document.createElement("span");
+            name.style.cssText = "color:var(--foreground,#f3f4f6);";
+            name.textContent = String(q.display_name || q.name || q.model || q.id || "Model");
+            const val = document.createElement("span");
+            val.style.cssText = "color:var(--muted-foreground,#87888f);font-variant-numeric:tabular-nums;";
+            const pct = q.remaining_pct ?? q.remainingPct ?? q.percent;
+            val.textContent = typeof pct === "number" ? `${Math.round(pct)}%` : String(q.status || "OK");
+            line.appendChild(name);
+            line.appendChild(val);
+            bodyBox.appendChild(line);
+          }
+          const foot = document.createElement("div");
+          foot.style.cssText = "margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.06);font-size:11px;color:var(--muted-foreground,#87888f);";
+          const reqs = localPayload.requestsTotal ?? localPayload.requests_total ?? 0;
+          foot.textContent = `Local session ledger: ${reqs} requests`;
+          bodyBox.appendChild(foot);
+          return;
+        }
+        bodyBox.textContent = "No usage recorded yet";
       });
     return true;
   };
@@ -12142,7 +12172,94 @@ function setupShellDropdownsAndProjects() {
       activateAuxTab(tab);
     };
 
+    const ensureAuxRightPanelStyle = () => {
+      if (document.getElementById("csg-aux-right-panel-parity")) return;
+      const st = document.createElement("style");
+      st.id = "csg-aux-right-panel-parity";
+      st.textContent =
+        "#aux-side-panel,#aux-side-panel-wrap{background:var(--sidebar,rgba(17,17,20,0.72));border-left:1px solid rgba(255,255,255,0.06)!important;box-shadow:none!important;}" +
+        'body[data-aux-open="true"] #csg-slot-aux{border:0!important;border-radius:0!important;margin:0!important;box-shadow:none!important;background:transparent!important;}' +
+        '[data-testid="aux-pane-overview"]{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;}' +
+        '[data-testid="aux-pane-overview"]:has([data-aux-search="1"]){padding:12px 16px 20px!important;gap:12px!important;align-items:stretch!important;}' +
+        '[data-testid="aux-pane-overview"]:has([data-aux-search="1"])>*{max-width:100%!important;margin-inline:0!important;}' +
+        '[data-testid="aux-pane-overview"] div:has(>[data-aux-search="1"]){height:36px!important;min-height:36px!important;padding-inline:14px!important;border-radius:9999px!important;border:1px solid rgba(255,255,255,0.08)!important;background:rgba(255,255,255,0.03)!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}' +
+        '[data-testid="aux-pane-overview"] div:has(>[data-aux-search="1"]):focus-within,html[data-csg-theme="christmas"] [data-testid="aux-pane-overview"] div:has(>[data-aux-search="1"]):focus-within,body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(>[data-aux-search="1"]):focus-within{border-color:rgba(255,255,255,0.16)!important;background:rgba(255,255,255,0.045)!important;outline:none!important;box-shadow:none!important;}' +
+        '[data-testid="aux-pane-overview"] [data-aux-search="1"]{font-size:13.5px!important;color:var(--foreground,#f5f5f7)!important;}' +
+        '[data-testid="aux-pane-overview"] [data-aux-search="1"]::placeholder{color:rgba(255,255,255,0.45)!important;}' +
+        '[data-testid="aux-pane-overview"] [data-aux-actions="1"]{display:flex;flex-direction:column;gap:2px!important;}' +
+        '[data-testid="aux-pane-overview"] [data-aux-actions="1"]>button{height:34px!important;min-height:34px!important;padding:6px 8px!important;gap:10px!important;border-radius:8px!important;font-size:13.5px!important;line-height:20px!important;color:rgba(255,255,255,0.88)!important;background:transparent!important;border:0!important;}' +
+        '[data-testid="aux-pane-overview"] [data-aux-actions="1"]>button svg{opacity:0.88;}' +
+        '[data-testid="aux-pane-overview"] [data-aux-actions="1"]>button:hover{background:rgba(255,255,255,0.06)!important;color:var(--foreground,#ffffff)!important;}' +
+        '[data-testid="aux-pane-overview"] [data-aux-more="1"]{position:static!important;right:auto!important;color:rgba(255,255,255,0.65)!important;opacity:0.65;width:28px;height:28px;}' +
+        '[data-testid="aux-pane-overview"] [data-aux-more="1"]:hover{opacity:1;color:#ffffff!important;}' +
+        '[data-testid="aux-pane-overview"] [data-aux-live-sections="1"]{margin-top:10px;gap:16px!important;}' +
+        '[data-testid="aux-pane-overview"] .csg-aux-section-head{display:flex;align-items:center;gap:6px;padding:4px 8px;font-size:12.5px;font-weight:500;color:rgba(255,255,255,0.55);user-select:none;}' +
+        '[data-testid="aux-pane-overview"] .csg-aux-section-count{display:inline-flex;align-items:center;justify-content:center;min-width:16px;padding:1px 5px;border-radius:9999px;font-size:10.5px;line-height:14px;font-weight:500;background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.7);}' +
+        '[data-testid="aux-pane-overview"] .csg-aux-section-row{display:flex;align-items:center;gap:8px;width:100%;padding:5px 8px;border-radius:8px;border:0;background:transparent;color:rgba(255,255,255,0.78);font-size:13px;line-height:18px;text-align:left;cursor:pointer;}' +
+        '[data-testid="aux-pane-overview"] .csg-aux-section-row:hover{background:rgba(255,255,255,0.06);color:#ffffff;}' +
+        '[data-testid="aux-pane-overview"] .csg-aux-see-all{display:inline-flex;align-items:center;padding:3px 8px;border:0;background:transparent;color:rgba(255,255,255,0.45);font-size:12px;cursor:pointer;text-align:left;}' +
+        '[data-testid="aux-pane-overview"] .csg-aux-see-all:hover{color:rgba(255,255,255,0.85);}';
+      document.head.appendChild(st);
+    };
+
+    const renderAuxLiveSectionsHtml = (data) => {
+      const artifacts = Array.isArray(data?.artifacts?.items) ? data.artifacts.items : (Array.isArray(data?.artifacts) ? data.artifacts : []);
+      const subagents = Array.isArray(data?.subagents?.items) ? data.subagents.items : (Array.isArray(data?.subagents) ? data.subagents : []);
+      const tasks = Array.isArray(data?.background_tasks?.items) ? data.background_tasks.items : (Array.isArray(data?.background_tasks) ? data.background_tasks : (Array.isArray(data?.tasks) ? data.tasks : []));
+      const artCount = Math.max(typeof data?.artifacts_count === "number" ? data.artifacts_count : 0, artifacts.length);
+      const subCount = Math.max(typeof data?.subagents_count === "number" ? data.subagents_count : 0, subagents.length);
+      const taskCount = Math.max(typeof data?.background_tasks_count === "number" ? data.background_tasks_count : 0, tasks.length);
+
+      const svgFileDoc = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-60"><path d="M330-250H630v-60H330v60Zm0-160H630v-60H330v60ZM252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM540-620V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-620H540Z"/></svg>`;
+      const svgCircleCheck = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 opacity-65"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>`;
+      const svgCircleSlash = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 opacity-50"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>`;
+      const svgCircleX = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#de5555" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 opacity-85"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>`;
+      const svgTermSm = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="shrink-0 opacity-60"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.02975 19.9703C4.38308 20.3234 4.80908 20.5 5.30775 20.5H18.6923C19.1909 20.5 19.6169 20.3234 19.9703 19.9703C20.3234 19.6169 20.5 19.1909 20.5 18.6923V5.30775C20.5 4.80908 20.3234 4.38308 19.9703 4.02975C19.6169 3.67658 19.1909 3.5 18.6923 3.5H5.30775C4.80908 3.5 4.38308 3.67658 4.02975 4.02975C3.67658 4.38308 3.5 4.80908 3.5 5.30775V18.6923C3.5 19.1909 3.67658 19.6169 4.02975 19.9703ZM5.09625 5.09625C5.16025 5.03208 5.23075 5 5.30775 5H18.6923C18.7693 5 18.8398 5.03208 18.9038 5.09625C18.9679 5.16025 19 5.23075 19 5.30775V18.6923C19 18.7693 18.9679 18.8398 18.9038 18.9038C18.8398 18.9679 18.7693 19 18.6923 19H5.30775C5.23075 19 5.16025 18.9679 5.09625 18.9038C5.03208 18.8398 5 18.7693 5 18.6923V5.30775C5 5.23075 5.03208 5.16025 5.09625 5.09625Z" fill="currentColor"/><path d="M11.25 15.8122H15.25V14.3122H11.25V15.8122ZM7.223 8.49222L8.72689 9.99995L7.22795 11.4915L8.2817 12.551L10.4786 9.99995L8.27675 7.43272L7.223 8.49222Z" fill="currentColor"/></svg>`;
+      const svgSpinSm = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 animate-spin opacity-60"><path d="M332.55-129.9q-69.29-29.9-121.02-81.63T129.9-332.55T100-480.35t29.96-147.5t81.58-120.61t121.04-81.58T480-860q12.75,0 21.37,8.63T510-829.99t-8.62,21.37T480-800q-133,0-226.5,93.5T160-480t93.5,226.5T480-160t226.5-93.5T800-480q0-12.77 8.63-21.38T830.01-510t21.37,8.62T860-480q0,77.99-29.96,147.42T748.46-211.54T627.85-129.96T480.35-100t-147.8-29.9Z"/></svg>`;
+
+      const artRows = artifacts.slice(0, 4).map((a) => {
+        const uri = String(a?.path || a?.uri || "");
+        const title = String(a?.title || a?.name || uri.split("/").pop() || "Artifact");
+        return `<button type="button" data-aux-artifact-uri="${esc(uri)}" data-aux-artifact-title="${esc(title)}" class="csg-aux-section-row">${svgFileDoc}<span class="truncate">${esc(title)}</span></button>`;
+      }).join("");
+      const artSeeAll = artCount > 4
+        ? `<button type="button" data-aux-see-all="artifacts" class="csg-aux-see-all">See all</button>`
+        : "";
+
+      const subRows = subagents.slice(0, 4).map((s) => {
+        const st = String(s?.status || s?.state || "").toLowerCase();
+        const sid = String(s?.id || s?.conversation_id || "");
+        const label = String(s?.title || s?.name || sid || "Subagent");
+        const icon = (st === "running" || st === "working")
+          ? svgSpinSm
+          : ((st === "killed" || st === "stopped" || st === "cancelled" || st === "canceled" || st === "failed" || st === "error") ? svgCircleSlash : svgCircleCheck);
+        return `<button type="button" data-aux-subagent-id="${esc(sid)}" class="csg-aux-section-row">${icon}<span class="truncate">${esc(label)}</span></button>`;
+      }).join("");
+      const subSeeAll = subCount > 4
+        ? `<button type="button" data-aux-see-all="subagents" class="csg-aux-see-all">See all</button>`
+        : "";
+
+      const taskRows = tasks.slice(0, 4).map((t) => {
+        const st = String(t?.status || t?.state || "").toLowerCase();
+        const label = String(t?.title || t?.label || t?.command || t?.name || t?.id || "Task");
+        const icon = (st === "failed" || st === "error" || st === "killed")
+          ? svgCircleX
+          : ((st === "running" || st === "working") ? svgSpinSm : svgTermSm);
+        return `<button type="button" data-aux-task-id="${esc(t?.id || "")}" class="csg-aux-section-row">${icon}<span class="truncate">${esc(label)}</span></button>`;
+      }).join("");
+      const taskSeeAll = taskCount > 4
+        ? `<button type="button" data-aux-see-all="tasks" class="csg-aux-see-all">See all</button>`
+        : "";
+
+      return (
+        `<div class="flex flex-col gap-0.5"><div class="csg-aux-section-head"><span>Artifacts</span><span class="csg-aux-section-count">${artCount}</span></div>${artRows}${artSeeAll}</div>` +
+        `<div class="flex flex-col gap-0.5"><div class="csg-aux-section-head"><span>Subagents</span><span class="csg-aux-section-count">${subCount}</span></div>${subRows}${subSeeAll}</div>` +
+        `<div class="flex flex-col gap-0.5"><div class="csg-aux-section-head"><span>Background Tasks</span><span class="csg-aux-section-count">${taskCount}</span></div>${taskRows}${taskSeeAll}</div>`
+      );
+    };
+
     const renderAuxLauncher = (focusSearch) => {
+      ensureAuxRightPanelStyle();
       activeAuxTabId = "newTab__empty";
       renderAuxTabStrip();
       const isConv = Boolean(activeConversationId) && document.body.dataset.csgDestination === "Conversation";
@@ -12155,40 +12272,29 @@ function setupShellDropdownsAndProjects() {
         return;
       }
       auxSlot.dataset.auxLauncherMode = launcherMode;
-      const reviewBtnHtml = isConv
-        ? `<button type="button" data-aux-action="Review" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
-          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100Q222-100 201-121t-21-51.31v-615.38Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM450-450v-110h60v110h110v60H510v110h-60v-110H340v-60h110Z"/></svg>` +
-          `<span class="flex-1 truncate">Review</span></button>`
-        : "";
-      const sideQuestionBtnHtml = isConv
-        ? `<button type="button" data-aux-action="SideQuestion" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
-          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M120-160v-640q0-24.75 17.63-42.37T180-860h600q24.75,0 42.37,17.63T840-800v480q0,24.75-17.63,42.37T780-260H220L120-160Zm80-160h580v-480H180v500l20-20Z"/></svg>` +
-          `<span class="flex-1 truncate">Side Question</span></button>`
-        : "";
+      const svgReviewOutline = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M510-530h60v-80h80v-60H570v-80H510v80H430v60h80v80ZM430-370H650v-60H430v60ZM332.31-220Q302-220 281-241t-21-51.31V-827.69Q260-858 281-879t51.31-21H610L820-690v397.69Q820-262 799-241t-51.31,21H332.31Zm0-60H747.69q4.62,0 8.46-3.85t3.85-8.46V-660L580-840H332.31q-4.62,0-8.46,3.85T320-827.69v535.38q0,4.62 3.85,8.46t8.46,3.85Zm-160,220Q142-60 121-81t-21-51.31V-660h60v527.69q0,4.62 3.85,8.46t8.46,3.85H580v60H172.31Z"/></svg>`;
+      const svgFilesOutline = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM540-620V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-620H540Z"/></svg>`;
+      const svgTerminalOutline = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="shrink-0"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.02975 19.9703C4.38308 20.3234 4.80908 20.5 5.30775 20.5H18.6923C19.1909 20.5 19.6169 20.3234 19.9703 19.9703C20.3234 19.6169 20.5 19.1909 20.5 18.6923V5.30775C20.5 4.80908 20.3234 4.38308 19.9703 4.02975C19.6169 3.67658 19.1909 3.5 18.6923 3.5H5.30775C4.80908 3.5 4.38308 3.67658 4.02975 4.02975C3.67658 4.38308 3.5 4.80908 3.5 5.30775V18.6923C3.5 19.1909 3.67658 19.6169 4.02975 19.9703ZM5.09625 5.09625C5.16025 5.03208 5.23075 5 5.30775 5H18.6923C18.7693 5 18.8398 5.03208 18.9038 5.09625C18.9679 5.16025 19 5.23075 19 5.30775V18.6923C19 18.7693 18.9679 18.8398 18.9038 18.9038C18.8398 18.9679 18.7693 19 18.6923 19H5.30775C5.23075 19 5.16025 18.9679 5.09625 18.9038C5.03208 18.8398 5 18.7693 5 18.6923V5.30775C5 5.23075 5.03208 5.16025 5.09625 5.09625Z" fill="currentColor"/><path d="M11.25 15.8122C11.0375 15.8122 10.8594 15.7403 10.7158 15.5965C10.5719 15.4526 10.5 15.2745 10.5 15.062C10.5 14.8493 10.5719 14.6712 10.7158 14.5277C10.8594 14.384 11.0375 14.3122 11.25 14.3122H15.25C15.4625 14.3122 15.6406 14.3841 15.7842 14.528C15.9281 14.6718 16 14.85 16 15.0625C16 15.2751 15.9281 15.4532 15.7842 15.5967C15.6406 15.7404 15.4625 15.8122 15.25 15.8122H11.25Z" fill="currentColor"/><path d="M7.223 8.49222L8.72689 9.99995L7.22795 11.4915C7.07928 11.6401 7.00495 11.8167 7.00495 12.0212C7.00495 12.2257 7.07928 12.4023 7.22795 12.551C7.37661 12.6996 7.5517 12.774 7.7532 12.774C7.95453 12.774 8.1307 12.6996 8.2817 12.551L10.2076 10.6327C10.3883 10.4519 10.4786 10.2409 10.4786 9.99995C10.4786 9.75895 10.3883 9.54803 10.2076 9.3672L8.27675 7.43272C8.12575 7.28405 7.94959 7.20972 7.74825 7.20972C7.54675 7.20972 7.37166 7.28405 7.223 7.43272C7.07433 7.58138 7 7.75797 7 7.96247C7 8.16697 7.07433 8.34355 7.223 8.49222Z" fill="currentColor"/></svg>`;
+      const svgSideQuestionOutline = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M240-520h360v-60H240v60Zm0-130h480v-60H240v60Zm470 330v-110H600v-60h110v-110h60v110h110v60H770v110h-60ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v260h-60v-260H160v520h360v60H200L80-80Z"/></svg>`;
+      const svgPluginsHollow = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M208.85-197.69H713.46q3.85,0 6.35-2.69t2.5-6.54V-359q0-11 5.88-20.23t16.5-13.08l14.54-6.77q18.31-6.85 29.54-23.54T800-461.15q0-21.62-11.23-38.42t-29.54-24.04l-13.92-6.15q-10.62-3.85-16.81-12.77t-6.19-20.54V-715.38q0-4.23-2.5-6.73t-6.35-2.5H565.69q-13.46,0-23.23-8.35t-11.77-21.81l-3.08-20.92q-3.77-25.85-22.38-43.92t-44.08-18.08q-26.08,0-44.69,18.08t-22.38,43.92L391-754.77q-2,13.46-11.77,21.81T356-724.62H208.46q-3.46,0-5.96,2.5t-2.5,6.73V-624q51.77,17.15 84.15,62.04t32.38,100.81q0,57.31-32.19,102.19T200-297.69v90.77q0,3.85 2.5,6.54t6.35,2.69Zm0,60q-29,0-48.92-20.12T140-206.92V-323.85q0-9.85 6.65-17t16.5-9.15q39.77-8.38 66.58-38.62t26.81-72.54q0-39.77-26.81-70.08t-66.58-40.46q-9.85-2.62-16.5-9.96T140-598.85V-715.38q0-28.77 20.04-49t48.42-20.23H334.69q6.62-47.92 42.15-80.5t84.31-32.58q48.15,0 83.69,32.58t42.77,80.5H713.46q28.38,0 48.61,20.23t20.23,49v136.69q34.85,14.15 56.27,46.23T860-461.15q0,39.08-21.42,70.96t-56.27,46.58v136.69q0,29-20.23,49.11t-48.61,20.12H208.85ZM500-461.15Z"/></svg>`;
       auxSlot.innerHTML =
-        `<div data-testid="aux-pane-overview" class="flex flex-col justify-start h-full w-full overflow-y-auto pt-8 px-6 pb-6 gap-5 bg-transparent">` +
+        `<div data-testid="aux-pane-overview" class="flex flex-col justify-start h-full w-full overflow-y-auto pt-3 px-3.5 pb-5 gap-3 bg-transparent">` +
         `<div class="w-full flex items-center gap-1.5">` +
-        `<div class="flex items-center gap-2 h-9 px-3 flex-1 min-w-0 rounded-lg border border-border bg-secondary/40 text-sm text-foreground transition-colors">` +
-        `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"/></svg>` +
+        `<div class="flex items-center gap-2 h-8 px-3 flex-1 min-w-0 rounded-full border border-border bg-transparent text-sm text-foreground transition-colors">` +
+        `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground opacity-70"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"/></svg>` +
         `<input type="text" data-aux-search="1" placeholder="Search tabs, files and more" class="w-full h-full bg-transparent border-0 outline-none no-focus-ring text-sm text-foreground placeholder:text-placeholder" style="outline:none;box-shadow:none;" />` +
         `</div>` +
-        `<button type="button" data-aux-more="1" aria-label="Side panel options" class="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-189.23q-24.75,0-42.37-17.62T420-249.23t17.62-42.37T480-309.23t42.37,17.62T540-249.23t-17.62,42.37T480-189.23ZM480-420q-24.75,0-42.37-17.62T420-480t17.62-42.37T480-540t42.37,17.62T540-480t-17.62,42.37T480-420Zm0-230.77q-24.75,0-42.37-17.62T420-710.77t17.62-42.37T480-770.77t42.37,17.62T540-710.77t-17.62,42.37T480-650.77Z"/></svg></button>` +
+        `<button type="button" data-aux-more="1" aria-label="Side panel options" class="inline-flex items-center justify-center h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-189.23q-24.75,0-42.37-17.62T420-249.23t17.62-42.37T480-309.23t42.37,17.62T540-249.23t-17.62,42.37T480-189.23ZM480-420q-24.75,0-42.37-17.62T420-480t17.62-42.37T480-540t42.37,17.62T540-480t-17.62,42.37T480-420Zm0-230.77q-24.75,0-42.37-17.62T420-710.77t17.62-42.37T480-770.77t42.37,17.62T540-710.77t-17.62,42.37T480-650.77Z"/></svg></button>` +
         `</div>` +
         `<div data-aux-actions="1" class="flex flex-col gap-0.5">` +
-        reviewBtnHtml +
-        `<button type="button" data-aux-action="Files" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
-        `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100Q222-100 201-121t-21-51.31v-615.38Q180-818 201-839t51.31-21h310.77L780-643.08v470.77Q780-142 759-121t-51.31,21H252.31ZM533.08-615.38V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-615.38H533.08Z"/></svg>` +
-        `<span class="flex-1 truncate">Open File</span></button>` +
-        `<button type="button" data-aux-action="Terminal" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
-        `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H787.69Q818-780 839-759t21,51.31v455.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-640H160v387.69q0,4.62 3.85,8.46t8.46,3.85ZM309.54-322.15l-42.16-42.16L371.69-468.62L267.38-572.92l42.16-42.16L456-468.62L309.54-322.15ZM490-320v-60H690v60H490Z"/></svg>` +
-        `<span class="flex-1 truncate">Terminal</span></button>` +
-        sideQuestionBtnHtml +
-        `<button type="button" data-aux-action="Plugins" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
-        `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M380-120v-120H240q-24.75,0-42.37-17.63T180-300v-140h120q29.7,0 50.85-21.15T372-512q0-29.7-21.15-50.85T300-584H180v-136q0-24.75 17.63-42.37T240-780h140v-100q0-24.75 17.63-42.37T440-940t42.37,17.63T500-880v100h140q24.75,0 42.37,17.63T700-720v140h100q24.75,0 42.37,17.63T860-520t-17.63,42.37T800-460H700v160q0,24.75-17.63,42.37T640-240H500v120H380Z"/></svg>` +
-        `<span class="flex-1 truncate">Plugins</span></button>` +
+        `<button type="button" data-aux-action="Review" class="flex items-center gap-2 w-full px-2 py-1.5 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">${svgReviewOutline}<span class="flex-1 truncate">Review</span></button>` +
+        `<button type="button" data-aux-action="Files" class="flex items-center gap-2 w-full px-2 py-1.5 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">${svgFilesOutline}<span class="flex-1 truncate">Open File</span></button>` +
+        `<button type="button" data-aux-action="Terminal" class="flex items-center gap-2 w-full px-2 py-1.5 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">${svgTerminalOutline}<span class="flex-1 truncate">Terminal</span></button>` +
+        `<button type="button" data-aux-action="SideQuestion" class="flex items-center gap-2 w-full px-2 py-1.5 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">${svgSideQuestionOutline}<span class="flex-1 truncate">Side Question</span></button>` +
+        `<button type="button" data-aux-action="Plugins" class="flex items-center gap-2 w-full px-2 py-1.5 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">${svgPluginsHollow}<span class="flex-1 truncate">Plugins</span></button>` +
         `</div>` +
         `<div data-aux-file-matches="1" class="flex flex-col gap-0.5 empty:hidden"></div>` +
-        `<div data-aux-live-sections="1" class="flex flex-col gap-4 empty:hidden"></div>` +
+        `<div data-aux-live-sections="1" class="flex flex-col gap-3 empty:hidden">${renderAuxLiveSectionsHtml(null)}</div>` +
         `</div>`;
 
       auxSlot.querySelectorAll("[data-aux-action]").forEach((btn) => {
@@ -12271,8 +12377,31 @@ function setupShellDropdownsAndProjects() {
         });
       }
 
-      /* Hydrate live Subagents (top 3 + See all) & Background Tasks (top 4 + See all) from GET /api/overview */
+      /* Hydrate live Artifacts, Subagents, and Background Tasks from GET /api/overview */
       const liveHost = auxSlot.querySelector('[data-aux-live-sections="1"]');
+      const bindAuxLiveSectionHandlers = () => {
+        if (!liveHost) return;
+        liveHost.querySelectorAll("[data-aux-artifact-uri]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const uri = btn.getAttribute("data-aux-artifact-uri") || "";
+            if (uri) openFileInAuxPane(uri);
+          });
+        });
+        liveHost.querySelectorAll("[data-aux-subagent-id]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const sid = btn.getAttribute("data-aux-subagent-id");
+            if (sid && typeof openDevboxConversation === "function") openDevboxConversation(sid);
+          });
+        });
+        liveHost.querySelectorAll("[data-aux-task-id]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            openAuxTabByKind("Terminal", "Terminal");
+          });
+        });
+        liveHost.querySelector('[data-aux-see-all="artifacts"]')?.addEventListener("click", () => openAuxTabByKind("Files", "Files"));
+        liveHost.querySelector('[data-aux-see-all="subagents"]')?.addEventListener("click", () => openAuxTabByKind("Subagents", "Subagents"));
+        liveHost.querySelector('[data-aux-see-all="tasks"]')?.addEventListener("click", () => openAuxTabByKind("Tasks", "Background Tasks"));
+      };
       const cidParam = activeConversationId ? `?id=${encodeURIComponent(activeConversationId)}` : "";
       if (auxLauncherAbort) {
         try { auxLauncherAbort.abort(); } catch (_) {}
@@ -12286,48 +12415,8 @@ function setupShellDropdownsAndProjects() {
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (!liveHost || !data || activeAuxTabId !== "newTab__empty") return;
-          const subagents = Array.isArray(data.subagents?.items) ? data.subagents.items : Array.isArray(data.subagents) ? data.subagents : [];
-          const tasks = Array.isArray(data.background_tasks) ? data.background_tasks : Array.isArray(data.tasks) ? data.tasks : [];
-          let html = "";
-          if (subagents.length) {
-            const activeSubs = subagents.filter((s) => {
-              const st = String(s.status || s.state || "").toLowerCase();
-              const nm = String(s.title || s.name || "").toLowerCase();
-              return (st === "running" || st === "waiting") && !nm.includes("(self)");
-            });
-            const displaySubs = activeSubs.length > 0 ? activeSubs : subagents.slice(0, 3);
-            const rows = displaySubs.slice(0, 6).map((s) =>
-              `<button type="button" data-aux-subagent-id="${esc(s.id || s.conversation_id || "")}" class="flex items-center justify-between gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left">` +
-              `<span class="truncate">${esc(s.title || s.name || s.id || "Subagent")}</span>` +
-              `<span class="text-muted-foreground shrink-0">${esc(s.status || s.state || "")}</span></button>`
-            ).join("");
-            html +=
-              `<div class="flex flex-col gap-1"><div class="flex items-center justify-between px-2.5 text-xs text-muted-foreground">` +
-              `<span>Subagents ${subagents.length}</span>` +
-              (subagents.length > displaySubs.length ? `<button type="button" data-aux-see-all="subagents" class="text-xs text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent">See all</button>` : "") +
-              `</div>${rows}</div>`;
-          }
-          if (tasks.length) {
-            const rows = tasks.slice(0, 4).map((t) =>
-              `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-secondary-foreground">` +
-              `<span class="truncate">${esc(t.title || t.command || t.name || t.id || "Task")}</span>` +
-              `<span class="text-muted-foreground shrink-0">${esc(t.status || t.state || "")}</span></div>`
-            ).join("");
-            html +=
-              `<div class="flex flex-col gap-1"><div class="flex items-center justify-between px-2.5 text-xs text-muted-foreground">` +
-              `<span>Background Tasks ${tasks.length}</span>` +
-              (tasks.length > 4 ? `<button type="button" data-aux-see-all="tasks" class="text-xs text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent">See all</button>` : "") +
-              `</div>${rows}</div>`;
-          }
-          liveHost.innerHTML = html;
-          liveHost.querySelectorAll("[data-aux-subagent-id]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const sid = btn.getAttribute("data-aux-subagent-id");
-              if (sid && typeof openDevboxConversation === "function") openDevboxConversation(sid);
-            });
-          });
-          liveHost.querySelector('[data-aux-see-all="subagents"]')?.addEventListener("click", () => openAuxTabByKind("Subagents", "Subagents"));
-          liveHost.querySelector('[data-aux-see-all="tasks"]')?.addEventListener("click", () => openAuxTabByKind("Tasks", "Background Tasks"));
+          liveHost.innerHTML = renderAuxLiveSectionsHtml(data);
+          bindAuxLiveSectionHandlers();
         })
         .catch(() => {});
     };
@@ -13092,6 +13181,12 @@ function setupShellDropdownsAndProjects() {
     const auxSplit = document.getElementById("aux-pane-split");
     const auxWrap = document.getElementById("aux-side-panel-wrap");
 
+    const syncSidebarSashPos = (widthOverride) => {
+      if (!sbSash || !sbWrap) return;
+      if (document.body.dataset.sidebarCollapsed === "true") return;
+      const w = typeof widthOverride === "number" ? widthOverride : sbWrap.getBoundingClientRect().width;
+      if (w > 0) sbSash.style.left = `${Math.round(w) - 4}px`;
+    };
     const applySidebarWidth = (px) => {
       const clamped = Math.max(200, Math.min(440, Math.round(px)));
       if (sbWrap) {
@@ -13102,7 +13197,7 @@ function setupShellDropdownsAndProjects() {
       if (document.documentElement) {
         document.documentElement.style.setProperty("--sidebar-width", `${clamped}px`);
       }
-      if (sbSash) sbSash.style.left = `${clamped - 4}px`;
+      syncSidebarSashPos(clamped);
       return clamped;
     };
     const applyAuxWidth = (px) => {
@@ -13115,14 +13210,18 @@ function setupShellDropdownsAndProjects() {
     try {
       const savedSb = Number(window.localStorage.getItem("csg.sidebarWidth") || 0);
       if (savedSb >= 200 && savedSb <= 440) applySidebarWidth(savedSb);
+      else syncSidebarSashPos();
       const savedAux = Number(window.localStorage.getItem("csg.auxWidth") || 0);
       if (savedAux >= 560) applyAuxWidth(savedAux);
-    } catch (_) {}
+    } catch (_) {
+      syncSidebarSashPos();
+    }
 
     if (sbSash && sbWrap && sbSash.dataset.csgSashBound !== "1") {
       sbSash.dataset.csgSashBound = "1";
       sbSash.style.zIndex = "40";
       sbSash.style.pointerEvents = "auto";
+      window.addEventListener("resize", () => syncSidebarSashPos(), { passive: true });
       let sbDragging = false;
       const startSidebarDrag = (ev, usePointer) => {
         if (sbDragging || ev.button !== 0 || document.body.dataset.sidebarCollapsed === "true") return;

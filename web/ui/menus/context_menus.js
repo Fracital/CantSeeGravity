@@ -1936,6 +1936,13 @@ export function bindContextMenus(rootEl = document.body) {
     const pos = renderContextMenu(def, { x, y, onClose: () => close({ restoreFocus: true }), context });
     document.body.appendChild(pos);
     clampContextMenuToViewport(pos);
+    if (def.id === "editable_context_menu" && context.composerBoxTop > 0) {
+      const mRect = (pos.firstElementChild || pos).getBoundingClientRect();
+      const targetTop = Math.round(context.composerBoxTop - mRect.height - 8);
+      if (targetTop >= 8 && mRect.bottom > context.composerBoxTop - 8) {
+        pos.style.top = `${targetTop}px`;
+      }
+    }
     activeEl = pos;
     const popup = pos.firstElementChild;
     const firstItem = popup?.querySelector("[role='menuitem']:not([aria-disabled='true']), [role='menuitemcheckbox']:not([aria-disabled='true']), [role='menuitemradio']:not([aria-disabled='true'])");
@@ -1992,9 +1999,12 @@ export function bindContextMenus(rootEl = document.body) {
     const multiMonitorActive =
       !!(typeof window !== "undefined" && window.agyMultiMonitorBridge && window.agyMultiMonitorBridge.active) ||
       document.body.getAttribute("data-multimonitor-active") === "1";
+    const composerBox = ev.target && typeof ev.target.closest === "function" ? ev.target.closest("#agent-input-box") : null;
+    const composerBoxTop = composerBox ? composerBox.getBoundingClientRect().top : 0;
     open(resolved.def, ev.clientX, ev.clientY, {
       text: targetText,
       targetText: targetText.slice(0, 120),
+      composerBoxTop,
       conversationId: convId,
       conversationTitle: convTitle,
       projectName,
