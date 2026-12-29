@@ -355,7 +355,14 @@ html {
   background-color: var(--agy-theme-bg, var(--background, #05000a)) !important;
 }
 
+html.agy-bg-active,
+html.agy-bg-active.agy-bg-glass,
+html.agy-bg-active[data-agy-theme] {
+  background-color: var(--agy-theme-bg, #05000a) !important;
+}
+
 html.agy-bg-active body.dark[data-agy-theme],
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body,
 body.dark,
 body {
   box-sizing: border-box;
@@ -365,8 +372,21 @@ body {
   max-height: 100% !important;
   min-height: 0 !important;
   margin: 0;
-  padding-top: var(--agy-tabstrip-h, 36px);
+  padding-top: 0 !important;
   overflow: hidden;
+}
+
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root {
+  padding-top: var(--agy-tabstrip-h, 36px) !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-height: 100vh !important;
+  max-height: 100dvh !important;
+  box-sizing: border-box !important;
+}
+
+html[data-agy-tabbar-enabled="0"] #root {
+  padding-top: 0 !important;
 }
 
 #agy-shell,

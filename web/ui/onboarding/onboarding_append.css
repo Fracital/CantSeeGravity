@@ -19,12 +19,12 @@ body[data-agy-theme].dark {
   --muted: rgb(255 255 255 / 0.042);
   --muted-foreground: #9b99a8;
   --placeholder: #736f82;
-  --border: rgb(255 255 255 / 0.09);
+  --border: rgb(255 255 255 / 0.06);
   --card: #0f0011;
-  --card-border: rgb(255 255 255 / 0.1);
+  --card-border: rgb(255 255 255 / 0.08);
   --sidebar: #09000c;
   --glass: #0f0011;
-  --glass-border: rgb(255 255 255 / 0.1);
+  --glass-border: rgb(255 255 255 / 0.08);
   --glass-highlight: rgb(255 255 255 / 0.08);
   --glass-shadow: 0 20px 56px -16px rgb(0 0 0 / 0.72), 0 4px 14px -4px rgb(0 0 0 / 0.45);
   --cta: #d6006c;
@@ -112,8 +112,8 @@ body {
   --dm-card-elev: #170016;
   --dm-fg: #ececef;
   --dm-muted: #a6a0b3;
-  --dm-border: rgba(255, 255, 255, 0.1);
-  --dm-border-strong: rgba(255, 255, 255, 0.22);
+  --dm-border: rgba(255, 255, 255, 0.07);
+  --dm-border-strong: rgba(255, 255, 255, 0.16);
   --dm-accent: #d6006c;
   --dm-accent-fg: #ffffff;
   --dm-accent-soft: rgba(214, 0, 108, 0.16);
@@ -144,8 +144,8 @@ body {
   --dm-card-elev: #23232b;
   --dm-fg: #f3f3f7;
   --dm-muted: #a2a3ae;
-  --dm-border: rgba(255, 255, 255, 0.1);
-  --dm-border-strong: rgba(255, 255, 255, 0.22);
+  --dm-border: rgba(255, 255, 255, 0.07);
+  --dm-border-strong: rgba(255, 255, 255, 0.16);
   --dm-accent: #2f71e3;
   --dm-accent-fg: #ffffff;
   --dm-accent-soft: rgba(47, 113, 227, 0.18);

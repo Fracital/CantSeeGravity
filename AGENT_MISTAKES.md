@@ -123,3 +123,10 @@ Entries are append-only, plain ASCII, and short. Record one entry per distinct m
 - **Root cause**: Worker parked on `swarm_wait` after partial edits without running/reporting CTest/WASM verification or posting `[done]`.
 - **Fix / rule**: Killed `wasm-decoupler` and escalated to `@coordinator` noting the two modified files in `src/uikit/`.
 - **Prevention**: Replacement worker brief must require finishing the build/CTest check and posting `@verifier-3 [done] <summary>` before calling `swarm_wait` or ending the turn.
+
+## 2026-12-29 - Policer escalated deep-bottom-band-menus for maxSilentMs breach; coordinator killed it
+- **What went wrong**: Worker `deep-bottom-band-menus` (brief #374 at 2026-12-29 18:48:38) ran 435s with zero board posts (last read #377) before coordinator killed it after policer escalation #382.
+- **Symptom**: Silent time 435s vs threshold `maxSilentMs` = 180s (2.4x breach), zero progress posts after #374.
+- **Root cause**: Worker spent too long attempting all 4 tasks + headless Chrome captures under host load without posting a mid-run update or splitting into smaller pieces.
+- **Fix or rule**: Escalated to `@coordinator` (#380, #382); coordinator killed `deep-bottom-band-menus`.
+- **Prevention**: Replacement briefs for multi-item visual debugging should require a short board progress post before 150s or cap scope to 1-2 concrete items per worker.

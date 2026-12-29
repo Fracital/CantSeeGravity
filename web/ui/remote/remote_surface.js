@@ -656,7 +656,48 @@ export function createRemoteHubController(options = {}) {
   padding: 0;
   overflow: hidden;
   max-height: min(88vh, 820px);
+  width: 100%;
+  max-width: min(560px, calc(100vw - 32px));
+  margin: auto;
+  border-radius: 14px;
+  border: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.08)));
+  background: color-mix(in srgb, var(--agy-theme-card, var(--card, #131317)) 86%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 20px 56px -16px rgb(0 0 0 / 0.72), 0 4px 14px -4px rgb(0 0 0 / 0.45);
   box-sizing: border-box;
+}
+#csg-remote-trust-dialog.max-w-2xl {
+  max-width: min(680px, calc(100vw - 32px));
+}
+[data-csg-remote-center="1"] {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  z-index: 5000;
+}
+#csg-remote-trust-dialog [data-testid="ssh-connect-host-input"] {
+  color-scheme: dark;
+  border: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.08)));
+  background: color-mix(in srgb, var(--agy-theme-input-bg, var(--sidebar-muted, rgba(255, 255, 255, 0.05))) 68%, transparent);
+  color: var(--foreground, #ececef);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+#csg-remote-trust-dialog [data-testid="ssh-connect-host-input"]::placeholder {
+  color: var(--muted-foreground, #87888f);
+}
+#csg-remote-trust-dialog [data-testid="ssh-connect-host-input"]:focus-visible {
+  border-color: color-mix(in srgb, var(--foreground, #ececef) 24%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--foreground, #ececef) 14%, transparent);
+  outline-offset: 0;
+}
+#csg-remote-trust-dialog button:focus-visible {
+  outline: 1.5px solid color-mix(in srgb, var(--foreground, #ececef) 26%, transparent);
+  outline-offset: 2px;
 }
 #csg-remote-trust-dialog .csg-rh-header {
   flex: 0 0 auto;
@@ -720,6 +761,63 @@ export function createRemoteHubController(options = {}) {
 }
 #csg-remote-trust-dialog .csg-rh-host-row:hover {
   background: var(--muted, rgba(255, 255, 255, 0.05));
+}
+#csg-remote-trust-dialog .csg-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.07)));
+}
+#csg-remote-trust-dialog .csg-settings-row:last-child {
+  border-bottom: none;
+}
+#csg-remote-trust-dialog [data-testid="ssh-machine-switcher-status"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#csg-remote-trust-dialog .csg-settings-card {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+#csg-remote-trust-dialog .text-muted-foreground {
+  color: var(--muted-foreground, #9a9ba5);
+}
+#csg-remote-trust-dialog .text-foreground {
+  color: var(--foreground, #ececef);
+}
+#csg-remote-trust-dialog .text-sm {
+  font-size: 13px;
+  line-height: 1.4;
+}
+#csg-remote-trust-dialog .text-xs {
+  font-size: 12px;
+  line-height: 1.4;
+}
+#csg-remote-trust-dialog .font-medium {
+  font-weight: 500;
+}
+#csg-remote-trust-dialog .truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#csg-remote-trust-dialog .shrink-0 {
+  flex-shrink: 0;
+}
+#csg-remote-trust-dialog .flex {
+  display: flex;
+}
+#csg-remote-trust-dialog .items-center {
+  align-items: center;
+}
+#csg-remote-trust-dialog .gap-1 {
+  gap: 4px;
+}
+#csg-remote-trust-dialog .gap-1\.5 {
+  gap: 6px;
 }
 @media (max-width: 767px) {
   [data-csg-remote-center="1"] {
@@ -980,7 +1078,7 @@ export function createRemoteHubController(options = {}) {
         `<div class="${rowCls}" style="flex-direction:column;align-items:stretch;gap:8px;padding:12px 14px;box-sizing:border-box;">` +
         `<p class="text-xs text-muted-foreground" style="margin:0;">Enter a host to connect via SSH or choose a configured host below.</p>` +
         `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;">` +
-        `<input type="text" data-autofocus="true" data-testid="ssh-connect-host-input" placeholder="user@host:port" autocomplete="off" autocapitalize="off" spellcheck="false" class="csg-settings-input flex-1 min-w-0 rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground outline-none" style="flex:1 1 180px;min-width:0;min-height:34px;padding:6px 10px;border-radius:8px;border:1px solid var(--agy-theme-border,var(--border,rgba(255,255,255,0.10)));background:color-mix(in srgb,var(--agy-theme-input-bg,var(--sidebar-muted,rgba(255,255,255,0.05)))) 68%,transparent);color:var(--foreground,#fff);font-size:13px;box-sizing:border-box;" />` +
+        `<input type="text" data-autofocus="true" data-testid="ssh-connect-host-input" placeholder="user@host:port" autocomplete="off" autocapitalize="off" spellcheck="false" class="csg-settings-input flex-1 min-w-0 rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground outline-none" style="flex:1 1 180px;min-width:0;min-height:34px;padding:6px 10px;border-radius:8px;border:1px solid var(--agy-theme-border,var(--border,rgba(255,255,255,0.08)));background:color-mix(in srgb,var(--agy-theme-input-bg,var(--sidebar-muted,rgba(255,255,255,0.05))) 68%,transparent);color:var(--foreground,#ececef);font-size:13px;box-sizing:border-box;" />` +
         `<button type="button" data-testid="ssh-connect-button" class="csg-select-pill agy-button agy-button-md inline-flex items-center justify-center font-medium cursor-pointer bg-primary text-primary-foreground border-none rounded-full px-4" style="background:var(--primary,#2F71E3);color:var(--primary-foreground,#fff);border:none;border-radius:9999px;height:34px;padding:0 16px;font-size:13px;font-weight:500;cursor:pointer;flex-shrink:0;">Connect</button>` +
         `</div>` +
         `<div role="group" data-testid="ssh-config-file" class="flex items-center gap-1 min-w-0 text-xs text-muted-foreground">` +

@@ -347,7 +347,7 @@ function renderBoardTab({ board, filter }) {
   const labelId = "swarm-tab-board";
   return (
     `<div id="${panelId}" class="flex flex-col gap-2 p-3 overflow-y-auto flex-1 min-h-0" role="tabpanel" aria-labelledby="${labelId}" data-swarm-tab-panel="board">` +
-    `<input type="search" aria-label="Filter board messages" data-swarm-board-filter="true" value="${escapeHtml(filter)}" placeholder="Filter board messages..." class="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary" />` +
+    `<input type="search" aria-label="Filter board messages" data-swarm-board-filter="true" value="${escapeHtml(filter)}" placeholder="Filter board messages..." class="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-white/20" />` +
     `<div class="flex flex-col gap-1.5" data-swarm-board-list="true">${renderBoardRowsHtml({ board, filter })}</div>` +
     "</div>"
   );

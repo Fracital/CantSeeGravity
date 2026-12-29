@@ -23,9 +23,10 @@
   --muted-foreground: #87888F;
   --secondary: rgb(255 255 255 / 0.075);
   --secondary-foreground: #BCBDC6;
-  --border: rgb(255 255 255 / 0.06);
+  --border: rgba(255, 255, 255, 0.06);
   --card: #131317;
-  --card-border: rgb(255 255 255 / 0.08);
+  --card-border: rgba(255, 255, 255, 0.08);
+  --focus-ring: rgba(255, 255, 255, 0.18);
   --sidebar: #111114;
   --shell: #111114;
   --shell-canvas: #111114;
@@ -177,10 +178,66 @@
 .xterm-strikethrough { text-decoration: line-through; }
 
 /* --- Terminal surface typography & ANSI SGR colors --- */
+#bottom-terminal-panel-header {
+  background-color: var(--background, #070708);
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.06));
+}
+
+#bottom-terminal-panel-title {
+  color: var(--secondary-foreground, #BCBDC6);
+  font-weight: 500;
+}
+
+#bottom-terminal-panel-active-shell {
+  border: 1px solid transparent;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+#bottom-terminal-panel-active-shell:hover {
+  background-color: var(--secondary);
+  border-color: var(--card-border, rgba(255, 255, 255, 0.08));
+}
+
+#bottom-terminal-panel-sidebar {
+  border-left: 1px solid var(--border, rgba(255, 255, 255, 0.06));
+}
+
+#bottom-terminal-panel-empty [data-csg-role="empty-new-btn"] {
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.08));
+  background-color: rgba(255, 255, 255, 0.06);
+  color: var(--foreground, #FFFFFF);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+#bottom-terminal-panel-empty [data-csg-role="empty-new-btn"]:hover {
+  background-color: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+#terminal-output-card {
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.08));
+  border-radius: 10px;
+  background-color: var(--card, #131317);
+}
+
+#terminal-output-card-header {
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.06));
+  background-color: rgba(255, 255, 255, 0.025);
+}
+
+#terminal-output-card-pre {
+  background-color: var(--background, #070708);
+  color: #e4e4e7;
+  font-size: 12.5px;
+  line-height: 1.55;
+  padding: 10px 12px;
+}
+
 .csg-term-line {
   white-space: pre-wrap;
   word-break: break-all;
   min-height: 18px;
+  line-height: 1.48;
 }
 
 .csg-term-prompt-row {
@@ -188,6 +245,7 @@
   align-items: baseline;
   gap: 6px;
   min-height: 20px;
+  padding: 2px 0;
 }
 
 .csg-term-input {
@@ -248,6 +306,23 @@
   transition: background-color 120ms ease, color 120ms ease;
 }
 
+/* --- Neutral focus rings (no jarring hot-pink outlines) --- */
+#bottom-terminal-panel button:focus:not(:focus-visible),
+#terminal-output-card button:focus:not(:focus-visible),
+.csg-term-input:focus:not(:focus-visible) {
+  outline: none;
+}
+
+#bottom-terminal-panel button:focus-visible,
+#terminal-output-card button:focus-visible,
+.csg-term-icon-btn:focus-visible,
+.csg-term-menu-item:focus-visible,
+#bottom-terminal-panel-active-shell:focus-visible,
+#bottom-terminal-panel-empty [data-csg-role="empty-new-btn"]:focus-visible {
+  outline: 1px solid var(--focus-ring, rgba(255, 255, 255, 0.18));
+  outline-offset: -1px;
+}
+
 .csg-term-icon-btn:hover {
   background-color: var(--secondary);
   color: var(--foreground);
@@ -271,8 +346,8 @@
   padding: 4px;
   border-radius: 12px;
   background: var(--card, #131317);
-  border: 1px solid var(--border, rgb(255 255 255 / 0.085));
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.08));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   z-index: 40;
   display: none;
   flex-direction: column;
@@ -281,10 +356,10 @@
 
 .agy-selection-pill.surface-glass {
   background-color: var(--glass, #191919);
-  border-color: var(--glass-border, #191919);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.08));
   -webkit-backdrop-filter: blur(20px) saturate(1.6);
   backdrop-filter: blur(20px) saturate(1.6);
-  box-shadow: inset 0 1px 0 var(--glass-highlight, transparent), var(--glass-shadow, 0 8px 24px rgb(0 0 0 / 0.35));
+  box-shadow: inset 0 1px 0 var(--glass-highlight, transparent), var(--glass-shadow, 0 8px 24px rgba(0, 0, 0, 0.35));
   border-radius: var(--nux-radius-pill, 9999px);
 }
 
@@ -411,7 +486,7 @@
   color: var(--foreground);
 }
 
-/* Dark scrollbars for docked terminal viewport, output card, and task sidebar */
+/* Thin 6px dark overlay scrollbars for docked terminal viewport, output card, and task sidebar */
 html,
 body,
 main,
@@ -420,7 +495,7 @@ main,
 #terminals-and-tasks-sidebar,
 [data-csg-role="sidebar-list"] {
   color-scheme: dark;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
   scrollbar-width: thin;
 }
 
@@ -431,8 +506,8 @@ main::-webkit-scrollbar,
 #terminal-output-card-pre::-webkit-scrollbar,
 #terminals-and-tasks-sidebar::-webkit-scrollbar,
 [data-csg-role="sidebar-list"]::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 html::-webkit-scrollbar-track,
@@ -452,10 +527,8 @@ main::-webkit-scrollbar-thumb,
 #terminal-output-card-pre::-webkit-scrollbar-thumb,
 #terminals-and-tasks-sidebar::-webkit-scrollbar-thumb,
 [data-csg-role="sidebar-list"]::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 9999px;
-  border: 2px solid transparent;
-  background-clip: content-box;
 }
 
 html::-webkit-scrollbar-thumb:hover,
@@ -465,9 +538,7 @@ main::-webkit-scrollbar-thumb:hover,
 #terminal-output-card-pre::-webkit-scrollbar-thumb:hover,
 #terminals-and-tasks-sidebar::-webkit-scrollbar-thumb:hover,
 [data-csg-role="sidebar-list"]::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.32);
-  border: 2px solid transparent;
-  background-clip: content-box;
+  background: rgba(255, 255, 255, 0.26);
 }
 
 html::-webkit-scrollbar-corner,
