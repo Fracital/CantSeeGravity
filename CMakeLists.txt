@@ -94,6 +94,14 @@ if(NOT CSG_WASM AND NOT EMSCRIPTEN)
     endif()
   endif()
 
+  if(UNIX AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/daemon/darkmatter_daemon.c")
+    add_executable(darkmatter-daemon
+      src/daemon/darkmatter_daemon.c
+      src/daemon/darkmatter_ipc.c
+    )
+    target_include_directories(darkmatter-daemon PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  endif()
+
   find_library(CSG_SQLITE3_LIB sqlite3)
   find_path(CSG_SQLITE3_INCLUDE_DIR sqlite3.h)
   if(CSG_SQLITE3_LIB AND CSG_SQLITE3_INCLUDE_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/accounts/csg_accounts.c")
@@ -490,5 +498,18 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       target_link_libraries(csg_test_firejail PRIVATE csg_firejail)
       add_test(NAME csg_test_firejail COMMAND csg_test_firejail WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     endif()
+  endif()
+
+  if(UNIX AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/daemon/darkmatter_daemon.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/daemon/test_darkmatter_daemon.c")
+    add_executable(csg_test_darkmatter_daemon
+      src/daemon/darkmatter_daemon.c
+      src/daemon/darkmatter_ipc.c
+      src/daemon/test_darkmatter_daemon.c
+    )
+    target_include_directories(csg_test_darkmatter_daemon PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_definitions(csg_test_darkmatter_daemon PRIVATE DM_NO_MAIN)
+    target_compile_options(csg_test_darkmatter_daemon PRIVATE -UNDEBUG)
+    add_test(NAME csg_test_darkmatter_daemon COMMAND csg_test_darkmatter_daemon WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
 endif()
