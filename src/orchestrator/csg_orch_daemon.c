@@ -11390,8 +11390,13 @@ static size_t render_thread_snapshot_json(
 
 	/* artifacts (*.md under brain/<cid>/) */
 	size_t art_len = render_conv_artifacts_json(conv_id, sc->sub_buf, sizeof(sc->sub_buf));
-	if (art_len >= 2u && pos + art_len + 32u < cap) {
-		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"artifacts\":%.*s", (int)art_len, sc->sub_buf));
+	if (art_len >= 2u && art_len < sizeof(sc->sub_buf) && pos < cap && art_len + 32u < cap - pos) {
+		static const char art_hdr[] = ",\"artifacts\":";
+		memcpy(snap_out + pos, art_hdr, sizeof(art_hdr) - 1u);
+		pos += sizeof(art_hdr) - 1u;
+		memcpy(snap_out + pos, sc->sub_buf, art_len);
+		pos += art_len;
+		snap_out[pos] = '\0';
 	} else if (pos + 16u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"artifacts\":[]"));
 	}
