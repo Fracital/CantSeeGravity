@@ -481,20 +481,140 @@ static bool ascii_ieq(const char *a, const char *b, size_t len) {
 	return true;
 }
 
-static bool is_ident_start(uint8_t c) {
-	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+/* Bit flags for single-table byte classification in tokenizer hot loops. */
+#define TOK_CH_IDENT_START 0x01u
+#define TOK_CH_IDENT_CONT  0x02u
+#define TOK_CH_DIGIT       0x04u
+#define TOK_CH_HEX         0x08u
+#define TOK_CH_PUNCT       0x10u
+#define TOK_CH_OP          0x20u
+#define TOK_CH_SPECIAL     0x40u
+
+static const uint8_t k_tok_ch[256] = {
+	/* 0x00..0x1F */
+	0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,
+	0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,
+	/* 0x20..0x2F: ' ' ! " # $ % & ' ( ) * + , - . / */
+	0,
+	TOK_CH_OP|TOK_CH_SPECIAL,
+	TOK_CH_SPECIAL,
+	TOK_CH_SPECIAL,
+	TOK_CH_SPECIAL,
+	TOK_CH_OP|TOK_CH_SPECIAL,
+	TOK_CH_OP|TOK_CH_SPECIAL,
+	TOK_CH_SPECIAL,
+	TOK_CH_PUNCT|TOK_CH_SPECIAL,
+	TOK_CH_PUNCT|TOK_CH_SPECIAL,
+	TOK_CH_OP|TOK_CH_SPECIAL,
+	TOK_CH_OP|TOK_CH_SPECIAL,
+	TOK_CH_PUNCT|TOK_CH_SPECIAL,
+	TOK_CH_OP|TOK_CH_SPECIAL,
+	TOK_CH_PUNCT|TOK_CH_SPECIAL,
+	TOK_CH_OP|TOK_CH_SPECIAL,
+	/* 0x30..0x39: '0'..'9' */
+	TOK_CH_IDENT_CONT|TOK_CH_DIGIT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_CONT|TOK_CH_DIGIT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_CONT|TOK_CH_DIGIT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_CONT|TOK_CH_DIGIT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_CONT|TOK_CH_DIGIT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_CONT|TOK_CH_DIGIT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_CONT|TOK_CH_DIGIT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_CONT|TOK_CH_DIGIT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_CONT|TOK_CH_DIGIT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_CONT|TOK_CH_DIGIT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	/* 0x3A..0x40: : ; < = > ? @ */
+	TOK_CH_PUNCT|TOK_CH_SPECIAL,
+	TOK_CH_PUNCT|TOK_CH_SPECIAL,
+	TOK_CH_OP|TOK_CH_SPECIAL,
+	TOK_CH_OP|TOK_CH_SPECIAL,
+	TOK_CH_OP|TOK_CH_SPECIAL,
+	TOK_CH_OP|TOK_CH_SPECIAL,
+	TOK_CH_SPECIAL,
+	/* 0x41..0x46: 'A'..'F' */
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	/* 0x47..0x5A: 'G'..'Z' */
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	/* 0x5B..0x60: [ \ ] ^ _ ` */
+	TOK_CH_PUNCT|TOK_CH_SPECIAL,
+	0,
+	TOK_CH_PUNCT|TOK_CH_SPECIAL,
+	TOK_CH_OP|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_SPECIAL,
+	/* 0x61..0x66: 'a'..'f' */
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_HEX|TOK_CH_SPECIAL,
+	/* 0x67..0x7A: 'g'..'z' */
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	TOK_CH_IDENT_START|TOK_CH_IDENT_CONT|TOK_CH_SPECIAL,
+	/* 0x7B..0x7F: { | } ~ DEL */
+	TOK_CH_PUNCT|TOK_CH_SPECIAL,
+	TOK_CH_OP|TOK_CH_SPECIAL,
+	TOK_CH_PUNCT|TOK_CH_SPECIAL,
+	TOK_CH_OP|TOK_CH_SPECIAL,
+	0
+};
+
+static inline bool is_ident_start(uint8_t c) {
+	return (k_tok_ch[c] & TOK_CH_IDENT_START) != 0u;
 }
 
-static bool is_ident_char(uint8_t c) {
-	return is_ident_start(c) || (c >= '0' && c <= '9');
+static inline bool is_ident_char(uint8_t c) {
+	return (k_tok_ch[c] & TOK_CH_IDENT_CONT) != 0u;
 }
 
-static bool is_digit(uint8_t c) {
-	return c >= '0' && c <= '9';
+static inline bool is_digit(uint8_t c) {
+	return (k_tok_ch[c] & TOK_CH_DIGIT) != 0u;
 }
 
-static bool is_hex(uint8_t c) {
-	return is_digit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+static inline bool is_hex(uint8_t c) {
+	return (k_tok_ch[c] & TOK_CH_HEX) != 0u;
 }
 
 uint32_t csg_hot_lang_from_name(const char *name, size_t len) {
@@ -552,26 +672,36 @@ uint32_t csg_hot_lang_from_name(const char *name, size_t len) {
 	return CSG_HOT_LANG_TEXT;
 }
 
-static bool word_in_list(const uint8_t *w, uint32_t len,
-                         const char *const *list, size_t count, bool ci) {
-	uint8_t c0 = ci ? to_lower_ascii(w[0]) : w[0];
-	for (size_t i = 0; i < count; ++i) {
-		const char *k = list[i];
-		uint8_t k0 = ci ? to_lower_ascii((uint8_t)k[0]) : (uint8_t)k[0];
-		if (k0 != c0) continue;
-		uint32_t j = 1u;
+static bool word_in_sorted_list(const uint8_t *w, uint32_t len,
+                                const char *const *list, size_t count, bool ci) {
+	size_t lo = 0u;
+	size_t hi = count;
+	while (lo < hi) {
+		size_t mid = lo + ((hi - lo) >> 1);
+		const char *k = list[mid];
+		int cmp = 0;
+		uint32_t j = 0u;
 		while (j < len && k[j] != '\0') {
 			uint8_t wc = ci ? to_lower_ascii(w[j]) : w[j];
-			uint8_t kc = ci ? to_lower_ascii((uint8_t)k[j]) : (uint8_t)k[j];
-			if (wc != kc) break;
+			uint8_t kc = (uint8_t)k[j];
+			if (wc != kc) {
+				cmp = (int)wc - (int)kc;
+				break;
+			}
 			j++;
 		}
-		if (j == len && k[j] == '\0') return true;
+		if (cmp == 0) {
+			if (j == len && k[j] == '\0') return true;
+			cmp = (j == len) ? -1 : 1;
+		}
+		if (cmp < 0) hi = mid;
+		else lo = mid + 1u;
 	}
 	return false;
 }
 
 static bool is_keyword(uint32_t lang, const uint8_t *w, uint32_t len) {
+	if (len < 2u || len > 14u) return false;
 	static const char *const kw_js[] = {
 		"async","await","break","case","catch","class","const","continue","debugger",
 		"default","delete","do","else","export","extends","false","finally","for","from",
@@ -589,11 +719,11 @@ static bool is_keyword(uint32_t lang, const uint8_t *w, uint32_t len) {
 		"unknown","var","void","while","yield"
 	};
 	static const char *const kw_c[] = {
+		"NULL","_Bool","_Static_assert",
 		"auto","bool","break","case","char","const","continue","default","do","double",
 		"else","enum","extern","false","float","for","goto","if","inline","int","long",
-		"NULL","register","restrict","return","short","signed","sizeof","static","struct",
-		"switch","true","typedef","union","unsigned","void","volatile","while",
-		"_Bool","_Static_assert"
+		"register","restrict","return","short","signed","sizeof","static","struct",
+		"switch","true","typedef","union","unsigned","void","volatile","while"
 	};
 	static const char *const kw_cpp[] = {
 		"auto","bool","break","case","catch","char","class","const","constexpr","continue",
@@ -604,9 +734,10 @@ static bool is_keyword(uint32_t lang, const uint8_t *w, uint32_t len) {
 		"typedef","typename","union","unsigned","using","virtual","void","volatile","while"
 	};
 	static const char *const kw_rust[] = {
+		"Self",
 		"as","async","await","break","const","continue","crate","dyn","else","enum",
 		"extern","false","fn","for","if","impl","in","let","loop","match","mod","move",
-		"mut","pub","ref","return","self","Self","static","struct","super","trait",
+		"mut","pub","ref","return","self","static","struct","super","trait",
 		"true","type","unsafe","use","where","while"
 	};
 	static const char *const kw_py[] = {
@@ -625,59 +756,58 @@ static bool is_keyword(uint32_t lang, const uint8_t *w, uint32_t len) {
 		"fi","for","function","if","in","local","printf","readonly","return","select",
 		"set","shift","source","then","time","true","unset","until","while"
 	};
-	static const char *const kw_json[] = { "true","false","null" };
+	static const char *const kw_json[] = { "false","null","true" };
 	static const char *const kw_sql[] = {
-		"SELECT","FROM","WHERE","INSERT","INTO","VALUES","UPDATE","SET","DELETE","CREATE",
-		"TABLE","INDEX","VIEW","DROP","ALTER","ADD","JOIN","LEFT","RIGHT","INNER","OUTER",
-		"ON","GROUP","BY","ORDER","HAVING","LIMIT","OFFSET","AS","AND","OR","NOT","NULL",
-		"IS","IN","EXISTS","DISTINCT","UNION","ALL","CASE","WHEN","THEN","ELSE","END",
-		"PRIMARY","KEY","FOREIGN","REFERENCES","DEFAULT","UNIQUE","BEGIN","COMMIT","ROLLBACK"
+		"add","all","alter","and","as","begin","by","case","commit","create",
+		"default","delete","distinct","drop","else","end","exists","foreign","from","group",
+		"having","in","index","inner","insert","into","is","join","key","left",
+		"limit","not","null","offset","on","or","order","outer","primary","references",
+		"right","rollback","select","set","table","then","union","unique","update","values",
+		"view","when","where"
 	};
 	static const char *const kw_css[] = {
-		"important","from","to","and","not","only","screen","print","var","calc","rgb","rgba","hsl"
+		"and","calc","from","hsl","important","not","only","print","rgb","rgba","screen","to","var"
 	};
 
 	switch (lang) {
 	case CSG_HOT_LANG_C:
-		return word_in_list(w, len, kw_c, sizeof(kw_c) / sizeof(kw_c[0]), false);
+		return word_in_sorted_list(w, len, kw_c, sizeof(kw_c) / sizeof(kw_c[0]), false);
 	case CSG_HOT_LANG_CPP:
-		return word_in_list(w, len, kw_cpp, sizeof(kw_cpp) / sizeof(kw_cpp[0]), false);
+		return word_in_sorted_list(w, len, kw_cpp, sizeof(kw_cpp) / sizeof(kw_cpp[0]), false);
 	case CSG_HOT_LANG_TS:
-		return word_in_list(w, len, kw_ts, sizeof(kw_ts) / sizeof(kw_ts[0]), false);
+		return word_in_sorted_list(w, len, kw_ts, sizeof(kw_ts) / sizeof(kw_ts[0]), false);
 	case CSG_HOT_LANG_RUST:
-		return word_in_list(w, len, kw_rust, sizeof(kw_rust) / sizeof(kw_rust[0]), false);
+		return word_in_sorted_list(w, len, kw_rust, sizeof(kw_rust) / sizeof(kw_rust[0]), false);
 	case CSG_HOT_LANG_PYTHON:
-		return word_in_list(w, len, kw_py, sizeof(kw_py) / sizeof(kw_py[0]), false);
+		return word_in_sorted_list(w, len, kw_py, sizeof(kw_py) / sizeof(kw_py[0]), false);
 	case CSG_HOT_LANG_GO:
-		return word_in_list(w, len, kw_go, sizeof(kw_go) / sizeof(kw_go[0]), false);
+		return word_in_sorted_list(w, len, kw_go, sizeof(kw_go) / sizeof(kw_go[0]), false);
 	case CSG_HOT_LANG_SHELL:
-		return word_in_list(w, len, kw_sh, sizeof(kw_sh) / sizeof(kw_sh[0]), false);
+		return word_in_sorted_list(w, len, kw_sh, sizeof(kw_sh) / sizeof(kw_sh[0]), false);
 	case CSG_HOT_LANG_JSON:
-		return word_in_list(w, len, kw_json, sizeof(kw_json) / sizeof(kw_json[0]), false);
+		return word_in_sorted_list(w, len, kw_json, sizeof(kw_json) / sizeof(kw_json[0]), false);
 	case CSG_HOT_LANG_SQL:
-		return word_in_list(w, len, kw_sql, sizeof(kw_sql) / sizeof(kw_sql[0]), true);
+		return word_in_sorted_list(w, len, kw_sql, sizeof(kw_sql) / sizeof(kw_sql[0]), true);
 	case CSG_HOT_LANG_CSS:
-		return word_in_list(w, len, kw_css, sizeof(kw_css) / sizeof(kw_css[0]), true);
+		return word_in_sorted_list(w, len, kw_css, sizeof(kw_css) / sizeof(kw_css[0]), true);
 	case CSG_HOT_LANG_JS:
 	default:
-		return word_in_list(w, len, kw_js, sizeof(kw_js) / sizeof(kw_js[0]), false);
+		return word_in_sorted_list(w, len, kw_js, sizeof(kw_js) / sizeof(kw_js[0]), false);
 	}
 }
 
 static bool is_type_name(const uint8_t *w, uint32_t len) {
-	static const char *const types[] = {
-		"size_t","ssize_t","ptrdiff_t","uintptr_t",
-		"int8_t","int16_t","int32_t","int64_t",
-		"uint8_t","uint16_t","uint32_t","uint64_t",
-		"i8","i16","i32","i64","isize","u8","u16","u32","u64","usize",
-		"f16","f32","f64","str","String","Vec","Option","Result","Box","Arc",
-		"any","boolean","number","string","object","symbol","bigint",
-		"Promise","Map","Set","Array","Uint8Array","Record"
-	};
 	if (len >= 3u && w[len - 2u] == '_' && w[len - 1u] == 't' && is_ident_start(w[0])) {
 		return true;
 	}
-	return word_in_list(w, len, types, sizeof(types) / sizeof(types[0]), false);
+	if (len < 2u || len > 10u) return false;
+	static const char *const types[] = {
+		"Arc","Array","Box","Map","Option","Promise","Record","Result","Set","String",
+		"Uint8Array","Vec","any","bigint","boolean","f16","f32","f64",
+		"i16","i32","i64","i8","isize","number","object","str","string","symbol",
+		"u16","u32","u64","u8","usize"
+	};
+	return word_in_sorted_list(w, len, types, sizeof(types) / sizeof(types[0]), false);
 }
 
 static void tokenize_diff_bytes(const uint8_t *src, uint32_t len,
@@ -966,22 +1096,16 @@ uint32_t csg_hot_tokenize_bytes_cb(const uint8_t *src, uint32_t src_len,
 			continue;
 		}
 		/* Punctuation */
-		if (c == '{' || c == '}' || c == '(' || c == ')' || c == '[' || c == ']' ||
-		    c == ';' || c == ',' || c == '.' || c == ':') {
+		if ((k_tok_ch[c] & TOK_CH_PUNCT) != 0u) {
 			emit(ctx, i, 1u, CSG_HOT_TOK_PUNCT);
 			i++;
 			count++;
 			continue;
 		}
 		/* Operators */
-		if (c == '=' || c == '+' || c == '-' || c == '*' || c == '/' || c == '%' ||
-		    c == '&' || c == '|' || c == '^' || c == '!' || c == '~' || c == '<' ||
-		    c == '>' || c == '?') {
+		if ((k_tok_ch[c] & TOK_CH_OP) != 0u) {
 			uint32_t s = i++;
-			while (i < src_len && (src[i] == '=' || src[i] == '+' || src[i] == '-' ||
-			       src[i] == '*' || src[i] == '%' || src[i] == '&' || src[i] == '|' ||
-			       src[i] == '^' || src[i] == '!' || src[i] == '~' || src[i] == '<' ||
-			       src[i] == '>' || src[i] == '?')) {
+			while (i < src_len && ((k_tok_ch[src[i]] & TOK_CH_OP) != 0u) && src[i] != '/') {
 				i++;
 			}
 			emit(ctx, s, i - s, CSG_HOT_TOK_OPERATOR);
@@ -990,16 +1114,7 @@ uint32_t csg_hot_tokenize_bytes_cb(const uint8_t *src, uint32_t src_len,
 		}
 		/* Whitespace / other plain bytes coalesced */
 		uint32_t s = i++;
-		while (i < src_len) {
-			uint8_t d = src[i];
-			if (is_ident_start(d) || is_digit(d) || d == '"' || d == '\'' || d == '`' ||
-			    d == '/' || d == '#' || d == '$' || d == '@' || d == '{' || d == '}' ||
-			    d == '(' || d == ')' || d == '[' || d == ']' || d == ';' || d == ',' ||
-			    d == '.' || d == ':' || d == '=' || d == '+' || d == '-' || d == '*' ||
-			    d == '%' || d == '&' || d == '|' || d == '^' || d == '!' || d == '~' ||
-			    d == '<' || d == '>' || d == '?') {
-				break;
-			}
+		while (i < src_len && (k_tok_ch[src[i]] & TOK_CH_SPECIAL) == 0u) {
 			i++;
 		}
 		emit(ctx, s, i - s, CSG_HOT_TOK_PLAIN);
@@ -1023,11 +1138,12 @@ static uint32_t count_utf16_units(const uint8_t *s, uint32_t len) {
 	uint32_t units = 0u;
 	uint32_t i = 0u;
 	while (i < len) {
+		uint32_t ascii_start = i;
+		while (i < len && s[i] < 0x80u) i++;
+		units += (i - ascii_start);
+		if (i >= len) break;
 		uint8_t b = s[i];
-		if (b < 0x80u) {
-			units += 1u;
-			i += 1u;
-		} else if ((b & 0xE0u) == 0xC0u) {
+		if ((b & 0xE0u) == 0xC0u) {
 			units += 1u;
 			i += 2u;
 		} else if ((b & 0xF0u) == 0xE0u) {

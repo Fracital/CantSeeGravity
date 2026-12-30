@@ -69,7 +69,10 @@ function pickContrastFg(bgHex, darkCandidate, lightCandidate) {
 }
 
 function pickAccentFg(accentHex) {
-  return relativeLuminance(accentHex) > 0.42 ? "#141418" : "#ffffff";
+  const light = "#ffffff";
+  if (contrastRatio(light, accentHex) >= 4.5) return light;
+  if (contrastRatio("#141418", accentHex) >= 4.5) return "#141418";
+  return contrastRatio("#0a0a0c", accentHex) >= contrastRatio(light, accentHex) ? "#0a0a0c" : light;
 }
 
 function ensureContrast(fgHex, bgHex, minRatio, targetFg) {
@@ -188,7 +191,7 @@ export const RAW_THEME_PRESETS = Object.freeze([
   { name: "abstract", label: "Abstract", description: "Abstract homepage obsidian and crisp white.", background: "#08080a", accent: "#f4f5f6", fg: "#f4f5f6", sidebar: "#0c0c0f", card: "#111114", secondary: "#18181d", muted: "#141418", composerBg: "#111114", inputBg: "#0d0d10", inputFocusBg: "#16161b", border: "#26262e" },
   { name: "tmobile-card", label: "T-Mobile Card", description: "Brushed obsidian metal, animated sweeping magenta velvet ribbons, and brushed platinum silver.", background: "#05000a", accent: "#d6006c", fg: "#ececef", sidebar: "#09000c", card: "#0f0011", secondary: "#170013", muted: "#120010", composerBg: "#0c000e", inputBg: "#08000a", inputFocusBg: "#150013", border: "#260019", ribbon: "#7a003f", recommendedBg: "tmobile-velvet" },
   { name: "default", label: "Default", description: "Native Antigravity theme.", native: true, background: "#141418", accent: "#f4f5f6", fg: "#f3f3f7" },
-  { name: "pink", label: "Hot Pink", description: "Luminous bright pink with crisp white text and hot-pink accents.", background: "#d9468f", accent: "#ff2e93", ribbon: "#ffffff", fg: "#ffffff", sidebar: "#c2317a", sidebarActive: "#85134d", hoverBg: "#8e1854", selectedBg: "#7a1046", card: "#bc2e75", secondary: "#a82466", muted: "#b22a6e", composerBg: "#b82d72", inputBg: "#9f1e5f", inputFocusBg: "#8d1753", border: "#f39bc5" },
+  { name: "pink", label: "Hot Pink", description: "Luminous bright pink with crisp white text and hot-pink accents.", background: "#cb3380", accent: "#ff2e93", ribbon: "#ffffff", fg: "#ffffff", sidebar: "#c2317a", sidebarActive: "#85134d", hoverBg: "#8e1854", selectedBg: "#7a1046", card: "#bc2e75", secondary: "#a82466", muted: "#b22a6e", composerBg: "#b82d72", inputBg: "#9f1e5f", inputFocusBg: "#8d1753", border: "#f39bc5" },
   { name: "dark", label: "Dark", description: "Black and white.", background: "#000000", accent: "#ffffff", fg: "#f2f2f2" },
   { name: "light", label: "Light", description: "Paper white, ink black.", background: "#f5f5f4", accent: "#111111", fg: "#111111" },
   { name: "blue", label: "Blue", description: "Deep navy, electric accent.", background: "#070b16", accent: "#5b8cff", fg: "#f2f2f2" },
@@ -335,8 +338,10 @@ export function derivePresetTokens(raw, overrides) {
   const composerBorder = mixHex(baseFg, bg, light ? 0.22 : 0.20);
 
   const contrastTarget = light ? lightInk : "#ffffff";
-  const fg = ensureContrast(baseFg, card, light ? 5.5 : 4.5, contrastTarget);
-  const fgMuted = ensureContrast(mixHex(fg, bg, light ? 0.72 : 0.80), card, 4.5, fg);
+  let fg = ensureContrast(baseFg, card, light ? 5.5 : 4.5, contrastTarget);
+  fg = ensureContrast(fg, bg, light ? 5.5 : 4.5, contrastTarget);
+  let fgMuted = ensureContrast(mixHex(fg, bg, light ? 0.72 : 0.80), card, 4.5, fg);
+  fgMuted = ensureContrast(fgMuted, bg, 4.5, fg);
   const placeholder = ensureContrast(mixHex(fg, inputBg, 0.70), inputBg, 4.5, fg);
 
   const sidebarActive = ensureSurfaceContrast(
@@ -353,7 +358,8 @@ export function derivePresetTokens(raw, overrides) {
   const selectedBg = ensureSurfaceContrast(raw.selectedBg && !hasBgOverride ? raw.selectedBg : sidebarActive, fg, 6.0);
   const selectedFg = ensureContrast(fg, selectedBg, 6.0, pickContrastFg(selectedBg, lightInk, "#ffffff"));
   const accentHover = ensureSurfaceContrast(mixHex(accent, bg, light ? 0.16 : 0.24), fg, 5.0);
-  const linkColor = contrastRatio(accent, bg) >= 4.5 && contrastRatio(accent, card) >= 4.5 ? accent : ensureContrast(accent, card, 4.5, fg);
+  let linkColor = contrastRatio(accent, bg) >= 4.5 && contrastRatio(accent, card) >= 4.5 ? accent : ensureContrast(accent, card, 4.5, fg);
+  linkColor = ensureContrast(linkColor, bg, 4.5, fg);
   const newChatBg = ensureSurfaceContrast(light ? mixHex(accent, "#ffffff", 0.12) : mixHex(accent, bg, 0.16), fg, 4.5);
   const newChatBorder = mixHex(accent, bg, 0.34);
   const newChatFg = pickContrastFg(newChatBg, lightInk, "#ffffff");
@@ -601,15 +607,15 @@ html.agy-custom-theme-active.agy-bg-active [data-theme] {
 html.agy-custom-theme-active.agy-bg-active.agy-bg-glass,
 html.agy-custom-theme-active.agy-bg-active.agy-bg-glass body,
 html.agy-custom-theme-active.agy-bg-active.agy-bg-glass body[data-agy-theme] {
-  --sidebar: color-mix(in srgb, ${t.sidebar} 60%, transparent) !important;
-  --color-sidebar: color-mix(in srgb, ${t.sidebar} 60%, transparent) !important;
-  --sidebar-secondary: color-mix(in srgb, ${selectedBg} 82%, transparent) !important;
-  --color-sidebar-secondary: color-mix(in srgb, ${selectedBg} 82%, transparent) !important;
-  --onyx-selected: color-mix(in srgb, ${selectedBg} 82%, transparent) !important;
-  --card: color-mix(in srgb, ${t.card} 66%, transparent) !important;
-  --color-card: color-mix(in srgb, ${t.card} 66%, transparent) !important;
-  --secondary: color-mix(in srgb, ${t.secondary} 64%, transparent) !important;
-  --color-secondary: color-mix(in srgb, ${t.secondary} 64%, transparent) !important;
+  --sidebar: color-mix(in srgb, ${t.sidebar} ${t.light ? "92%" : "60%"}, transparent) !important;
+  --color-sidebar: color-mix(in srgb, ${t.sidebar} ${t.light ? "92%" : "60%"}, transparent) !important;
+  --sidebar-secondary: color-mix(in srgb, ${selectedBg} ${t.light ? "92%" : "82%"}, transparent) !important;
+  --color-sidebar-secondary: color-mix(in srgb, ${selectedBg} ${t.light ? "92%" : "82%"}, transparent) !important;
+  --onyx-selected: color-mix(in srgb, ${selectedBg} ${t.light ? "92%" : "82%"}, transparent) !important;
+  --card: color-mix(in srgb, ${t.card} ${t.light ? "94%" : "66%"}, transparent) !important;
+  --color-card: color-mix(in srgb, ${t.card} ${t.light ? "94%" : "66%"}, transparent) !important;
+  --secondary: color-mix(in srgb, ${t.secondary} ${t.light ? "92%" : "64%"}, transparent) !important;
+  --color-secondary: color-mix(in srgb, ${t.secondary} ${t.light ? "92%" : "64%"}, transparent) !important;
 }
 html.agy-custom-theme-active [role="dialog"],
 html.agy-custom-theme-active [role="alertdialog"],
@@ -640,7 +646,7 @@ html.agy-custom-theme-active [role="listbox"] {
 }
 html.agy-custom-theme-active.agy-bg-active.agy-bg-glass [role="dialog"],
 html.agy-custom-theme-active.agy-bg-active.agy-bg-glass [role="alertdialog"] {
-  background-color: color-mix(in srgb, ${t.bg} 74%, transparent) !important;
+  background-color: color-mix(in srgb, ${t.bg} ${t.light ? "95%" : "74%"}, transparent) !important;
   backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px)) !important;
   -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px)) !important;
   border: 1px solid ${t.border} !important;
@@ -698,8 +704,11 @@ html.agy-custom-theme-active [role="dialog"] > aside button:not([role="switch"])
 html.agy-custom-theme-active [role="dialog"] > nav button:not([role="switch"]):hover,
 html.agy-custom-theme-active [role="dialog"] [role="tab"]:hover,
 html.agy-custom-theme-active [role="dialog"] [role="tab"]:focus-visible,
+html.agy-custom-theme-active [role="dialog"] button:not(.agy-btn-primary):not(.agy-theme-card):not(.agy-bg-card):not(.agy-color-swatch):not(.agy-accent-swatch):not(.agy-color-swatch-btn):not(.agy-bg-color):not(.agy-m3-remove-btn):not([role="switch"]):not([data-ap-bg-upload]):not([class*="bg-red-"]):hover,
+html.agy-custom-theme-active [role="dialog"] button:not(.agy-btn-primary):not(.agy-theme-card):not(.agy-bg-card):not(.agy-color-swatch):not(.agy-accent-swatch):not(.agy-color-swatch-btn):not(.agy-bg-color):not(.agy-m3-remove-btn):not([role="switch"]):not([data-ap-bg-upload]):not([class*="bg-red-"]):focus-visible,
 html.agy-custom-theme-active [role="menu"] [role="menuitem"]:hover,
 html.agy-custom-theme-active [role="menu"] [role="menuitem"][data-highlighted],
+html.agy-custom-theme-active [role="menu"] [role="menuitem"][aria-expanded="true"],
 html.agy-custom-theme-active [role="menu"] [role="menuitem"]:focus-visible,
 html.agy-custom-theme-active [role="menu"] button:not(.agy-m3-remove-btn):not([class*="bg-red-"]):hover,
 html.agy-custom-theme-active [role="listbox"] [role="option"]:hover,
@@ -775,16 +784,10 @@ export function applyThemeToDocument(presetOrName, customOpts) {
     document.head.appendChild(styleEl);
   }
   const cssText = buildThemeCss(t, opts);
-  styleEl.textContent = cssText;
+  if (styleEl.textContent !== cssText) {
+    styleEl.textContent = cssText;
+  }
   const useGlass = opts.glass !== undefined ? Boolean(opts.glass) : true;
-  try {
-    if (typeof window !== "undefined" && window.localStorage) {
-      window.localStorage.setItem(
-        "csg.theme.css.v1",
-        JSON.stringify({ theme: t.name, light: Boolean(t.light), glass: useGlass, bg: t.bg, css: cssText })
-      );
-    }
-  } catch (_) {}
   document.documentElement.classList.add("agy-custom-theme-active", "agy-bg-active");
   document.documentElement.classList.toggle("agy-bg-glass", useGlass);
   document.documentElement.classList.toggle("dark", !t.light);
@@ -806,14 +809,15 @@ export function applyThemeToDocument(presetOrName, customOpts) {
   }
   try {
     if (typeof window !== "undefined" && window.localStorage) {
-      window.localStorage.setItem("csg.theme.boot.v1", JSON.stringify({
+      const bootPayload = JSON.stringify({
         theme: t.name,
         rawTheme: typeof presetOrName === "string" ? presetOrName : t.name,
         light: Boolean(t.light),
         glass: useGlass,
         bg: t.bg,
         css: cssText,
-      }));
+      });
+      window.localStorage.setItem("csg.theme.boot.v1", bootPayload);
     }
   } catch {}
   return t;

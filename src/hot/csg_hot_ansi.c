@@ -313,8 +313,9 @@ uint32_t csg_hot_parse_ansi_buf(const uint8_t *in, uint32_t in_len,
 		}
 		uint8_t b = in[i];
 		if (b < 0x80u) {
-			utf16_pos += 1u;
-			i += 1u;
+			uint32_t start = i++;
+			while (i < in_len && in[i] < 0x80u && in[i] != 0x1Bu) i++;
+			utf16_pos += (i - start);
 		} else if ((b & 0xE0u) == 0xC0u && i + 1u < in_len) {
 			utf16_pos += 1u;
 			i += 2u;

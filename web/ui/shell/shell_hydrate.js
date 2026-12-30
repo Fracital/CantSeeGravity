@@ -90,12 +90,23 @@ function _isElementDialogVisible(el) {
   return true;
 }
 
+function _isMobileViewport() {
+  if (typeof window === "undefined") return false;
+  return (window.innerWidth || document.documentElement?.clientWidth || 1280) <= 767;
+}
+
 function isAmbientDialogOpen() {
   if (typeof document === "undefined") return false;
   const settingsDlg = document.getElementById("csg-settings-dialog");
   if (_isElementDialogVisible(settingsDlg)) return true;
   const trustDlg = document.getElementById("csg-remote-trust-dialog");
   if (_isElementDialogVisible(trustDlg)) return true;
+  if (_isMobileViewport() && document.body) {
+    if (document.body.dataset.sidebarOpen === "true" || document.body.dataset.auxOpen === "true") {
+      return true;
+    }
+    if (document.querySelector(".csg-mobile-sheet-root")) return true;
+  }
   return false;
 }
 
@@ -166,14 +177,14 @@ function subscribeAmbientPause(fn) {
           if (rec.type === "childList" && (rec.addedNodes.length || rec.removedNodes.length)) {
             let relevant = false;
             for (const n of rec.addedNodes) {
-              if (n && n.nodeType === 1 && (n.id === "csg-settings-dialog" || n.id === "csg-remote-trust-dialog")) {
+              if (n && n.nodeType === 1 && (n.id === "csg-settings-dialog" || n.id === "csg-remote-trust-dialog" || n.classList?.contains("csg-mobile-sheet-root"))) {
                 relevant = true;
                 break;
               }
             }
             if (!relevant) {
               for (const n of rec.removedNodes) {
-                if (n && n.nodeType === 1 && (n.id === "csg-settings-dialog" || n.id === "csg-remote-trust-dialog")) {
+                if (n && n.nodeType === 1 && (n.id === "csg-settings-dialog" || n.id === "csg-remote-trust-dialog" || n.classList?.contains("csg-mobile-sheet-root"))) {
                   relevant = true;
                   break;
                 }
@@ -187,6 +198,11 @@ function subscribeAmbientPause(fn) {
         }
       });
       bodyChildObs.observe(document.body, { childList: true });
+      const bodyOverlayObs = new MutationObserver(_notifyAmbientPauseChange);
+      bodyOverlayObs.observe(document.body, {
+        attributes: true,
+        attributeFilter: ["data-sidebar-open", "data-aux-open"],
+      });
     }
   }
   return () => _csgAmbientPauseListeners.delete(fn);
@@ -780,7 +796,12 @@ function wireSnowDismissControl(stopFn) {
           setHovered(false);
           return;
         }
-        const ea = document.body.hasAttribute("data-agy-theme") ? 5 : 0;
+        const ea =
+          typeof window !== "undefined" &&
+          window.CSGHolidaySnow &&
+          typeof window.CSGHolidaySnow.getThemeOffsetPx === "function"
+            ? window.CSGHolidaySnow.getThemeOffsetPx()
+            : 0;
         const r = overlay.getBoundingClientRect();
         const topBound = r.top - ea - 96;
         const inside = r.width > 0 && px >= r.left - 16 && px <= r.right + 16 && py >= topBound && py <= r.top + 8;
@@ -866,7 +887,7 @@ function startChristmasSnow() {
     const dprLib = Math.min(2, window.devicePixelRatio || 1);
     const hostEl = canvas.parentElement;
     const boxW = Math.max(320, Math.round((hostEl && hostEl.getBoundingClientRect().width) || 768));
-    const ea = snowLib.getThemeOffsetPx ? snowLib.getThemeOffsetPx() : 5;
+    const ea = snowLib.getThemeOffsetPx ? snowLib.getThemeOffsetPx() : 0;
     const cw = boxW + 32;
     const ch = 124;
     canvas.style.left = "-16px";
@@ -998,7 +1019,12 @@ function startChristmasSnow() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const host = canvas.parentElement;
   const boxW = Math.max(320, Math.round((host && host.getBoundingClientRect().width) || 768));
-  const Ea = document.body.hasAttribute("data-agy-theme") ? 5 : 0;
+  const Ea =
+    typeof window !== "undefined" &&
+    window.CSGHolidaySnow &&
+    typeof window.CSGHolidaySnow.getThemeOffsetPx === "function"
+      ? window.CSGHolidaySnow.getThemeOffsetPx()
+      : 0;
   const W = boxW + 32;
   const H = 124;
   canvas.style.left = "-16px";
@@ -1403,7 +1429,7 @@ function startThreads2DFallback(canvas) {
   let h = 1;
   let resizeRaf = 0;
   const resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = _isMobileViewport() ? 0.55 : Math.min(window.devicePixelRatio || 1, 1.5);
     const rect = canvas.getBoundingClientRect();
     const cssW = Math.max(1, rect.width || window.innerWidth || document.documentElement.clientWidth || 1);
     const cssH = Math.max(1, rect.height || window.innerHeight || document.documentElement.clientHeight || 1);
@@ -1530,9 +1556,15 @@ function startThreads2DFallback(canvas) {
     ctx.restore();
   };
 
+  let last2dDrawMs = 0;
   const draw = (now) => {
     rafId = 0;
     if (isPaused()) return;
+    if (_isMobileViewport() && last2dDrawMs > 0 && now - last2dDrawMs < 32) {
+      schedule();
+      return;
+    }
+    last2dDrawMs = now;
     drawFrame(now);
     schedule();
   };
@@ -1587,20 +1619,20 @@ function startThreadsWallpaper() {
   let lastParallaxDx = "";
   let lastParallaxDy = "";
   let cachedCustomMedia = null;
+  let customMediaChecked = false;
   const updateCustomWallpaperParallax = () => {
+    if (!cachedCustomMedia || !cachedCustomMedia.isConnected) {
+      if (customMediaChecked) return;
+      cachedCustomMedia = document.querySelector(".csg-custom-wallpaper-media, [data-csg-custom-wallpaper='1']");
+      customMediaChecked = true;
+      if (!cachedCustomMedia) return;
+    }
     const dx = ((mx - 0.5) * -18).toFixed(2);
     const dy = ((my - 0.5) * -14).toFixed(2);
     if (dx === lastParallaxDx && dy === lastParallaxDy) return;
     lastParallaxDx = dx;
     lastParallaxDy = dy;
-    document.documentElement.style.setProperty("--csg-wallpaper-px", `${dx}px`);
-    document.documentElement.style.setProperty("--csg-wallpaper-py", `${dy}px`);
-    if (!cachedCustomMedia || !cachedCustomMedia.isConnected) {
-      cachedCustomMedia = document.querySelector(".csg-custom-wallpaper-media, [data-csg-custom-wallpaper='1']");
-    }
-    if (cachedCustomMedia) {
-      cachedCustomMedia.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.04)`;
-    }
+    cachedCustomMedia.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.04)`;
   };
 
   const glOpts = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power" };
@@ -1787,19 +1819,29 @@ function startThreadsWallpaper() {
       float rw = r + wave;
 
       float pDist = rw - 0.88;
-      float pTrough = exp(-pow((pDist - 0.085) / 0.095, 2.0)) * 0.82 + exp(-pow((pDist + 0.115) / 0.095, 2.0)) * 0.85;
-      float pFlank = exp(-pow(pDist / 0.105, 2.0));
-      float pCore = exp(-pow((pDist - 0.005) / 0.046, 2.0));
-      float pGlint = pow(0.5 + 0.5 * sin(ang * 2.4 - t * 1.35 + m.x * 2.4), 3.0);
+      float pt1 = (pDist - 0.085) / 0.095;
+      float pt2 = (pDist + 0.115) / 0.095;
+      float pTrough = exp(-(pt1 * pt1)) * 0.82 + exp(-(pt2 * pt2)) * 0.85;
+      float pf1 = pDist / 0.105;
+      float pFlank = exp(-(pf1 * pf1));
+      float pc1 = (pDist - 0.005) / 0.046;
+      float pCore = exp(-(pc1 * pc1));
+      float pg0 = 0.5 + 0.5 * sin(ang * 2.4 - t * 1.35 + m.x * 2.4);
+      float pGlint = pg0 * pg0 * pg0;
 
       float sDist = rw - 1.07;
-      float sFlank = exp(-pow(sDist / 0.052, 2.0));
-      float sCore = exp(-pow(sDist / 0.022, 2.0));
-      float sGlint = pow(0.5 + 0.5 * sin(ang * 3.0 + t * 1.05 - m.y * 2.0), 3.0);
+      float sf1 = sDist / 0.052;
+      float sFlank = exp(-(sf1 * sf1));
+      float sc1 = sDist / 0.022;
+      float sCore = exp(-(sc1 * sc1));
+      float sg0 = 0.5 + 0.5 * sin(ang * 3.0 + t * 1.05 - m.y * 2.0);
+      float sGlint = sg0 * sg0 * sg0;
 
       float uDist = rw - 0.43;
-      float uFold = exp(-pow(uDist / 0.16, 2.0)) * smoothstep(-0.3, 0.8, uv.x - uv.y * 0.45);
-      float uCrest = exp(-pow((uDist - 0.015) / 0.06, 2.0)) * smoothstep(0.1, 0.9, uv.x);
+      float uf1 = uDist / 0.16;
+      float uFold = exp(-(uf1 * uf1)) * smoothstep(-0.3, 0.8, uv.x - uv.y * 0.45);
+      float uc1 = (uDist - 0.015) / 0.06;
+      float uCrest = exp(-(uc1 * uc1)) * smoothstep(0.1, 0.9, uv.x);
 
       col = mix(col, vec3(0.0, 0.0, 0.006), clamp(pTrough, 0.0, 0.92));
       vec3 magentaBody = mix(vec3(0.43, 0.0, 0.22), u_ribbon * 0.48, 0.45);
@@ -1807,12 +1849,13 @@ function startThreadsWallpaper() {
 
       col += plumMid * (uFold * 0.26 * breathe) + magentaBody * (uCrest * 0.12 * (0.75 + 0.25 * sin(t * 0.9 + ang * 2.0)));
       col += plumMid * (pFlank * 0.40) + magentaBody * (pCore * (0.48 + 0.22 * pGlint));
-      col += magentaBright * (pow(pCore, 2.0) * (0.14 + 0.20 * pGlint));
+      col += magentaBright * ((pCore * pCore) * (0.14 + 0.20 * pGlint));
       col += plumMid * (sFlank * 0.26) + magentaBody * (sCore * (0.32 + 0.18 * sGlint));
 
       float sweepPos = 0.5 + 0.58 * sin(t * 0.55) + m.x * 0.35;
       float diag = uv.x * 0.72 + uv.y * 0.45;
-      float sheenBand = exp(-pow((diag - sweepPos) / 0.16, 2.0));
+      float sh1 = (diag - sweepPos) / 0.16;
+      float sheenBand = exp(-(sh1 * sh1));
       vec3 platinum = vec3(0.90, 0.84, 0.89);
       float sheenMask = 0.04 + 0.48 * (pCore + sCore * 0.6 + uCrest * 0.45);
       col += platinum * (sheenBand * sheenMask * 0.14);
@@ -1828,18 +1871,30 @@ function startThreadsWallpaper() {
     if (!sh) return null;
     gl.shaderSource(sh, src);
     gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) return null;
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      gl.deleteShader(sh);
+      return null;
+    }
     return sh;
   };
   const buildProgram = (fragSrc) => {
     const vsh = compile(gl.VERTEX_SHADER, vertSrc);
     const fsh = compile(gl.FRAGMENT_SHADER, fragSrc);
-    if (!vsh || !fsh) return null;
+    if (!vsh || !fsh) {
+      if (vsh) gl.deleteShader(vsh);
+      if (fsh) gl.deleteShader(fsh);
+      return null;
+    }
     const p = gl.createProgram();
     gl.attachShader(p, vsh);
     gl.attachShader(p, fsh);
     gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
+    gl.deleteShader(vsh);
+    gl.deleteShader(fsh);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      gl.deleteProgram(p);
+      return null;
+    }
     return {
       prog: p,
       locPos: gl.getAttribLocation(p, "a_pos"),
@@ -1854,11 +1909,23 @@ function startThreadsWallpaper() {
     };
   };
 
-  const programs = {
-    threads: buildProgram(threadsFragSrc),
-    "tmobile-velvet": buildProgram(tmobileVelvetFragSrc),
+  /* Compile only the active shader on boot; compile alternate shaders lazily on switch. */
+  const shaderSources = {
+    threads: threadsFragSrc,
+    "tmobile-velvet": tmobileVelvetFragSrc,
   };
-  if (!programs.threads) {
+  const programs = Object.create(null);
+  const getProgram = (id) => {
+    const key = shaderSources[id] ? id : "threads";
+    if (programs[key] === undefined) {
+      programs[key] = buildProgram(shaderSources[key]);
+    }
+    return programs[key] || (key !== "threads" ? getProgram("threads") : null);
+  };
+
+  let activeShaderId = resolveActiveWallpaperId();
+  let activeProg = activeShaderId === "none" ? null : getProgram(activeShaderId);
+  if (activeShaderId !== "none" && !activeProg) {
     startThreads2DFallback(canvas);
     return;
   }
@@ -1868,9 +1935,7 @@ function startThreadsWallpaper() {
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
 
-  let activeShaderId = resolveActiveWallpaperId();
-  let activeProg = programs[activeShaderId] || programs.threads;
-
+  let boundProg = null;
   const activateShader = (nextId) => {
     const id = String(nextId || resolveActiveWallpaperId()).trim().toLowerCase();
     activeShaderId = id;
@@ -1878,10 +1943,18 @@ function startThreadsWallpaper() {
       canvas.style.opacity = "0";
       return;
     }
+    const nextProg = getProgram(id);
+    if (!nextProg) {
+      canvas.style.opacity = "0";
+      return;
+    }
     canvas.style.opacity = "1";
     document.documentElement.classList.add("agy-bg-active", "agy-bg-glass");
-    activeProg = programs[id] || programs.threads;
-    gl.useProgram(activeProg.prog);
+    activeProg = nextProg;
+    if (boundProg !== activeProg.prog) {
+      gl.useProgram(activeProg.prog);
+      boundProg = activeProg.prog;
+    }
     gl.enableVertexAttribArray(activeProg.locPos);
     gl.vertexAttribPointer(activeProg.locPos, 2, gl.FLOAT, false, 0, 0);
     const pal = readThreadsPalette(id);
@@ -1899,7 +1972,8 @@ function startThreadsWallpaper() {
 
   let resizeRaf = 0;
   const resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    /* On mobile (<=767px), render soft velvet/ribbon shader at 0.55x CSS scale (7.4x fewer pixels). */
+    const dpr = _isMobileViewport() ? 0.55 : Math.min(window.devicePixelRatio || 1, 1.5);
     const rect = canvas.getBoundingClientRect();
     const cssW = Math.max(1, rect.width || window.innerWidth || document.documentElement.clientWidth || 1);
     const cssH = Math.max(1, rect.height || window.innerHeight || document.documentElement.clientHeight || 1);
@@ -1911,7 +1985,10 @@ function startThreadsWallpaper() {
       gl.viewport(0, 0, w, h);
     }
     if (activeProg && activeProg.uRes) {
-      gl.useProgram(activeProg.prog);
+      if (boundProg !== activeProg.prog) {
+        gl.useProgram(activeProg.prog);
+        boundProg = activeProg.prog;
+      }
       gl.uniform2f(activeProg.uRes, w, h);
     }
   };
@@ -1961,17 +2038,27 @@ function startThreadsWallpaper() {
     if (!isPaused() && !rafId) rafId = window.requestAnimationFrame(draw);
   };
   const drawFrame = (now) => {
+    if (!activeProg) return;
     mx += (targetMx - mx) * 0.14;
     my += (targetMy - my) * 0.14;
     updateCustomWallpaperParallax();
-    gl.useProgram(activeProg.prog);
+    if (boundProg !== activeProg.prog) {
+      gl.useProgram(activeProg.prog);
+      boundProg = activeProg.prog;
+    }
     gl.uniform1f(activeProg.uTime, (now - startMs) * 0.001);
     gl.uniform2f(activeProg.uMouse, mx, my);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
+  let lastGlDrawMs = 0;
   const draw = (now) => {
     rafId = 0;
     if (isPaused()) return;
+    if (_isMobileViewport() && lastGlDrawMs > 0 && now - lastGlDrawMs < 32) {
+      schedule();
+      return;
+    }
+    lastGlDrawMs = now;
     drawFrame(now);
     schedule();
   };
@@ -2089,7 +2176,8 @@ function setupPwaInstall() {
   const openInstallModal = () => {
     const existing = document.getElementById(INSTALL_MODAL_ID);
     if (existing) {
-      existing.remove();
+      if (typeof existing._csgCloseModal === "function") existing._csgCloseModal();
+      else existing.remove();
       return;
     }
     const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -2128,12 +2216,12 @@ function setupPwaInstall() {
       `<h2 style="margin:0;font-size:16px;font-weight:600;line-height:22px;letter-spacing:-0.01em;">Install Darkmatter</h2>` +
       `<span style="font-size:12.5px;line-height:18px;color:var(--muted-foreground,#87888f);">Run as a standalone Web App (PWA) or install the native CLI and desktop shell.</span>` +
       `</div>` +
-      `<button type="button" data-install-close="1" aria-label="Close Install Modal" class="h-8 w-8 rounded-full border border-border bg-muted/60 hover:bg-secondary flex items-center justify-center shrink-0 cursor-pointer transition-colors" style="color:inherit;">${CLOSE_ICON_SVG}</button>` +
+      `<button type="button" data-install-close="1" aria-label="Close Install Modal" class="agy-button agy-button-icon h-9 w-9 rounded-full border border-border bg-muted/60 hover:bg-secondary flex items-center justify-center shrink-0 cursor-pointer transition-colors" style="color:inherit;">${CLOSE_ICON_SVG}</button>` +
       `</div>` +
       `<section class="rounded-xl border border-border bg-muted/30" style="display:flex;flex-direction:column;gap:8px;padding:14px;">` +
       `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">` +
       `<div style="display:flex;flex-direction:column;gap:2px;"><span style="font-size:13.5px;font-weight:500;line-height:19px;">1. Install as Web App (PWA)</span><span style="font-size:12px;line-height:17px;color:var(--muted-foreground,#87888f);">Instant offline-capable app window directly from your browser.</span></div>` +
-      `<button type="button" data-install-pwa="1" class="rounded-full shrink-0 cursor-pointer transition-colors" style="height:32px;padding:0 14px;border:0;background:var(--primary,#e23a3a);color:#ffffff;font-size:13px;font-weight:500;">Install PWA</button>` +
+      `<button type="button" data-install-pwa="1" class="agy-button agy-button-md rounded-full shrink-0 cursor-pointer transition-colors" style="height:34px;padding:0 14px;border:0;background:var(--primary,#d6006c);color:var(--primary-foreground,#ffffff);font-size:13px;font-weight:500;">Install PWA</button>` +
       `</div>` +
       `<div data-install-pwa-hint="1" style="display:none;font-size:12px;line-height:17px;color:var(--muted-foreground,#87888f);padding-top:4px;">Use your browser address bar or menu -&gt; "Install Darkmatter" / "Add to Home Screen".</div>` +
       `</section>` +
@@ -2144,7 +2232,7 @@ function setupPwaInstall() {
       `</div>` +
       `<div class="relative rounded-lg border border-border" style="position:relative;padding:10px 12px;background:rgba(0,0,0,0.34);overflow:hidden;">` +
       `<code style="display:block;white-space:pre-wrap;word-break:break-all;padding-right:40px;font-family:var(--font-mono,monospace);font-size:12px;line-height:1.5;color:var(--foreground,#fbf3e4);">${INSTALL_CMD}</code>` +
-      `<button type="button" data-install-copy="1" aria-label="Copy install command" title="Copy command" class="absolute top-2 right-2 h-7 w-7 rounded-md border border-border bg-muted/60 hover:bg-secondary flex items-center justify-center cursor-pointer transition-colors" style="color:inherit;">${COPY_ICON_SVG}</button>` +
+      `<button type="button" data-install-copy="1" aria-label="Copy install command" title="Copy command" class="agy-button agy-button-icon absolute top-2 right-2 h-7 w-7 rounded-md border border-border bg-muted/60 hover:bg-secondary flex items-center justify-center cursor-pointer transition-colors" style="color:inherit;">${COPY_ICON_SVG}</button>` +
       `</div>` +
       `</section>`;
 
@@ -2168,6 +2256,7 @@ function setupPwaInstall() {
         try { prevFocus.focus({ preventScroll: true }); } catch (_) { prevFocus.focus(); }
       }
     };
+    backdrop._csgCloseModal = closeModal;
     const trapModalTab = (container, ev) => {
       const focusables = Array.from(
         container.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
@@ -2393,13 +2482,19 @@ export function hydrateShell() {
   const fullscreenToggle = document.getElementById("toggle-fullscreen-btn");
   if (fullscreenToggle && !fullscreenToggle.dataset.csgFullscreenBound) {
     fullscreenToggle.dataset.csgFullscreenBound = "1";
+    const syncFullscreenAria = () => {
+      const active = Boolean(document.fullscreenElement);
+      fullscreenToggle.setAttribute("aria-pressed", active ? "true" : "false");
+      fullscreenToggle.setAttribute("aria-label", active ? "Exit Fullscreen" : "Toggle Fullscreen");
+    };
+    document.addEventListener("fullscreenchange", syncFullscreenAria);
+    syncFullscreenAria();
     fullscreenToggle.addEventListener("click", () => {
       try {
-        if (document.fullscreenElement) {
-          document.exitFullscreen();
-        } else {
-          document.documentElement.requestFullscreen();
-        }
+        const res = document.fullscreenElement
+          ? document.exitFullscreen()
+          : document.documentElement.requestFullscreen();
+        if (res && typeof res.catch === "function") res.catch(() => {});
       } catch (_) {}
     });
   }
@@ -3490,11 +3585,8 @@ function setupShellDropdownsAndProjects() {
       }
       return modelPopPreloadPromise;
     };
-    if (typeof window.requestIdleCallback === "function") {
-      window.requestIdleCallback(() => { ensureModelPopPreloaded(false); }, { timeout: 1200 });
-    } else {
-      window.setTimeout(() => { ensureModelPopPreloaded(false); }, 400);
-    }
+    modelBtn.addEventListener("pointerenter", () => { ensureModelPopPreloaded(false); }, { once: true, passive: true });
+    modelBtn.addEventListener("focus", () => { ensureModelPopPreloaded(false); }, { once: true, passive: true });
 
     modelBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -3544,10 +3636,14 @@ function setupShellDropdownsAndProjects() {
   /* 5. Exact 3-item A v App logo dropdown (File >, Zoom >, divider, Version 2.43.1, #2112 item 1) */
   const logoBtn = document.getElementById("app-logo-menu-trigger");
   if (logoBtn) {
-    let curZoom = 1;
-    const applyZoom = (next) => {
-      curZoom = Math.min(1.5, Math.max(0.7, Math.round(next * 10) / 10));
-      document.documentElement.style.zoom = String(curZoom);
+    const runAppZoom = (action) => {
+      if (window.CSGZoom && typeof window.CSGZoom.apply === "function") {
+        window.CSGZoom.apply(action);
+        return;
+      }
+      const cur = parseFloat(document.documentElement.dataset.csgZoomLevel || "0") || 0;
+      const next = action === "in" ? cur + 0.5 : action === "out" ? cur - 0.5 : 0;
+      window.dispatchEvent(new CustomEvent("csg:zoom-change", { detail: { zoomLevel: next } }));
     };
     const buildSubmenuRow = (label, shortcut, onRun, closeAll) => {
       const btn = document.createElement("button");
@@ -3614,9 +3710,9 @@ function setupShellDropdownsAndProjects() {
         { label: "Settings", shortcut: "Ctrl+,", onRun: () => document.getElementById("settings-button")?.click() },
       ]);
       addSubmenuParent("Zoom", zoomMenuIconSvg, [
-        { label: "Zoom In", shortcut: "Ctrl+=", onRun: () => applyZoom(curZoom + 0.1) },
-        { label: "Zoom Out", shortcut: "Ctrl+-", onRun: () => applyZoom(curZoom - 0.1) },
-        { label: "Actual Size", shortcut: "Ctrl+0", onRun: () => applyZoom(1) },
+        { label: "Zoom In", shortcut: "Ctrl+=", onRun: () => runAppZoom("in") },
+        { label: "Zoom Out", shortcut: "Ctrl+-", onRun: () => runAppZoom("out") },
+        { label: "Actual Size", shortcut: "Ctrl+0", onRun: () => runAppZoom("reset") },
       ]);
       const runtimeAppVersion = String(
         (window.__APP_CONFIG__ && window.__APP_CONFIG__.appVersion) ||
@@ -3992,16 +4088,20 @@ function setupShellDropdownsAndProjects() {
     const btns = [];
     const addBtn = (el) => { if (el && !btns.includes(el)) btns.push(el); };
     addBtn(document.getElementById("agy-sidebar-usage-toggle-btn"));
-    for (const el of document.querySelectorAll('[data-testid="titlebar-usage-toggle"]')) addBtn(el);
+    addBtn(document.getElementById("csg-mobile-aux-usage-btn"));
+    for (const el of document.querySelectorAll('[data-testid="titlebar-usage-toggle"], [data-m-aux-usage="1"]')) addBtn(el);
     addBtn(document.getElementById("titlebar-history-button"));
     for (const b of btns) {
       b.setAttribute("aria-pressed", val);
       b.setAttribute("aria-expanded", val);
+      if (b.hasAttribute("data-m-aux-usage")) b.setAttribute("data-active", open ? "1" : "0");
     }
   };
 
   window.csgToggleUsagePopover = (_anchorEl, forceOpen) => {
-    closeAnchoredUsagePopover();
+    if (document.querySelector(USAGE_POPOVER_SEL)) {
+      closeAnchoredUsagePopover();
+    }
     let nextOpen = false;
     if (typeof toggleAuxOverviewUsageSection === "function") {
       nextOpen = Boolean(toggleAuxOverviewUsageSection(forceOpen));
@@ -4125,7 +4225,6 @@ function setupShellDropdownsAndProjects() {
     }
   };
   const preloadSettingsModule = () => {
-    ensureSettingsStylesheet();
     if (!settingsModulePromise) {
       settingsModulePromise = import("/ui/settings/settings_modal.js").catch(() => {
         settingsModulePromise = null;
@@ -4134,8 +4233,14 @@ function setupShellDropdownsAndProjects() {
     }
     return settingsModulePromise;
   };
-  /* Eagerly preload settings module + CSS on boot so cold Ctrl+, opens under 100ms */
-  queueMicrotask(() => { preloadSettingsModule(); });
+  /* Preload settings JS on hover/focus intent (CSS stays deferred until modal opens) */
+  for (const trigId of ["sidebar-account-footer-button", "app-logo-menu-trigger"]) {
+    const trigEl = document.getElementById(trigId);
+    if (trigEl) {
+      trigEl.addEventListener("pointerenter", preloadSettingsModule, { once: true, passive: true });
+      trigEl.addEventListener("focus", preloadSettingsModule, { once: true, passive: true });
+    }
+  }
   const openRealSettingsModal = async () => {
     const slot = document.getElementById("csg-slot-settings");
     if (!slot) return;
@@ -4267,6 +4372,8 @@ function setupShellDropdownsAndProjects() {
     };
     const onSearchDocKeydown = (e) => {
       if (e.key === "Escape" && overlay.isConnected) {
+        const topId = window.CSGOverlayCoordinator?.peek?.();
+        if (topId && topId !== "search-palette") return;
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -4308,6 +4415,7 @@ function setupShellDropdownsAndProjects() {
     const filterBtn = document.createElement("button");
     filterBtn.type = "button";
     filterBtn.setAttribute("aria-label", "Filter pinned");
+    filterBtn.setAttribute("aria-pressed", "false");
     filterBtn.className = "inline-flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent shrink-0";
     filterBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M400-240v-80h160v80H400ZM240-440v-80h480v80H240ZM120-640v-80h720v80H120Z"/></svg>';
 
@@ -4598,6 +4706,7 @@ function setupShellDropdownsAndProjects() {
     });
     filterBtn.addEventListener("click", () => {
       pinnedOnly = !pinnedOnly;
+      filterBtn.setAttribute("aria-pressed", String(pinnedOnly));
       filterBtn.classList.toggle("bg-secondary", pinnedOnly);
       filterBtn.classList.toggle("text-foreground", pinnedOnly);
       renderList();
@@ -4605,6 +4714,8 @@ function setupShellDropdownsAndProjects() {
     input.addEventListener("input", renderList);
     overlay.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        const topId = window.CSGOverlayCoordinator?.peek?.();
+        if (topId && topId !== "search-palette") return;
         e.preventDefault();
         e.stopPropagation();
         close();
@@ -5005,13 +5116,6 @@ function setupShellDropdownsAndProjects() {
       }
     } catch (_) {}
   };
-  if (typeof window !== "undefined") {
-    if (typeof window.requestIdleCallback === "function") {
-      window.requestIdleCallback(prewarmPuterSdk, { timeout: 2500 });
-    } else {
-      window.setTimeout(prewarmPuterSdk, 800);
-    }
-  }
 
   const loadSavedApiKeyRecord = () => {
     try {
@@ -5112,7 +5216,7 @@ function setupShellDropdownsAndProjects() {
       }
     } catch (err) {
       const errBox = document.createElement("div");
-      errBox.className = "csg-inline-error-banner rounded-lg border border-error/20 bg-error/10 p-3 text-sm text-error flex items-start gap-2.5";
+      errBox.className = "csg-inline-error-banner w-full box-border rounded-lg border border-error/20 bg-error/10 p-3 text-sm text-error flex items-start gap-2.5";
       errBox.setAttribute("role", "alert");
       errBox.textContent = `Unable to reach ${rec.provider} (${sanitizeUserErrorMessage(err?.message, "connection error")}).`;
       assistantBubble.textContent = "";
@@ -5127,7 +5231,7 @@ function setupShellDropdownsAndProjects() {
     statusSpan.innerHTML = '<span class="shimmer-text-mask"><span class="shimmer-text-track"><span class="shimmer-text-content">Connecting to Puter AI</span></span></span>';
     assistantBubble.appendChild(statusSpan);
     try {
-      const puterApi = window.CSGPuterProvider;
+      const puterApi = window.CSGPuterProvider || (typeof window.csgEnsurePuter === "function" ? await window.csgEnsurePuter() : null);
       if (!puterApi || typeof puterApi.streamChat !== "function") {
         throw new Error("puter_provider_unavailable");
       }
@@ -5211,7 +5315,7 @@ function setupShellDropdownsAndProjects() {
     const puterBtn = mkBtn("Continue with Puter (Free)", true, "inline-connect-puter");
     puterBtn.addEventListener("click", async () => {
       note.style.display = "none";
-      const puterApi = window.CSGPuterProvider;
+      const puterApi = window.CSGPuterProvider || (typeof window.csgEnsurePuter === "function" ? await window.csgEnsurePuter() : null);
       if (!puterApi || typeof puterApi.signIn !== "function") {
         note.textContent = "Puter provider is unavailable right now.";
         note.style.display = "block";
@@ -5287,7 +5391,7 @@ function setupShellDropdownsAndProjects() {
       await streamViaSavedApiKey(text, savedKey, assistantBubble);
       return;
     }
-    const puterApi = window.CSGPuterProvider;
+    const puterApi = window.CSGPuterProvider || (typeof window.csgEnsurePuter === "function" ? await window.csgEnsurePuter() : null);
     if (puterApi && typeof puterApi.isSignedIn === "function" && puterApi.isSignedIn()) {
       await runPuterStream(text, assistantBubble);
       return;
@@ -7755,6 +7859,10 @@ function setupShellDropdownsAndProjects() {
       composerOuter.appendChild(pill);
     }
     if (pill) {
+      if (typeof chatSlot._csgScrollAtBottomHandler === "function") {
+        chatSlot.removeEventListener("scroll", chatSlot._csgScrollAtBottomHandler);
+        chatSlot._csgScrollAtBottomHandler = null;
+      }
       if (activeSyncAtBottomFn) {
         chatSlot.removeEventListener("scroll", activeSyncAtBottomFn);
         activeSyncAtBottomFn = null;
@@ -7816,6 +7924,7 @@ function setupShellDropdownsAndProjects() {
       };
       pill.addEventListener("click", pill._csgScrollClick);
       activeSyncAtBottomFn = syncAtBottom;
+      chatSlot._csgScrollAtBottomHandler = scheduleSyncAtBottom;
       chatSlot.addEventListener("scroll", scheduleSyncAtBottom, { passive: true });
       syncAtBottom();
     }
@@ -9037,8 +9146,9 @@ function setupShellDropdownsAndProjects() {
       sendBtn.getAttribute("data-testid") === "send-button-loading";
     if (typeof promptEl.value !== "string") {
       const hasChip = Boolean(promptEl.querySelector && promptEl.querySelector("[data-slash-chip], [data-mention-chip], [data-csg-chip]"));
-      const rawPromptText = String(promptEl.textContent ?? "").replace(/\u200B/g, "");
-      if (!hasChip && rawPromptText === "") {
+      const rawPromptText = String(promptEl.textContent ?? "").replace(/[\u200B\r\n]/g, "");
+      const brCount = promptEl.querySelectorAll ? promptEl.querySelectorAll("br").length : 0;
+      if (!hasChip && rawPromptText === "" && brCount <= 1) {
         if (promptEl.innerHTML !== "") promptEl.innerHTML = "";
         promptEl.setAttribute("data-empty", "1");
       } else {
@@ -9073,11 +9183,17 @@ function setupShellDropdownsAndProjects() {
       promptAutoGrowRaf = 0;
       if (!promptEl.isConnected) return;
       promptEl.style.height = "auto";
-      const nextH = `${Math.min(200, Math.max(40, promptEl.scrollHeight || 40))}px`;
+      const sh = promptEl.scrollHeight || 40;
+      const csMax = typeof window !== "undefined" && typeof window.getComputedStyle === "function"
+        ? parseFloat(window.getComputedStyle(promptEl).maxHeight)
+        : NaN;
+      const maxH = Number.isFinite(csMax) && csMax > 0 ? csMax : 200;
+      const nextH = `${Math.min(maxH, Math.max(40, sh))}px`;
       if (nextH !== lastPromptGrowH) {
         lastPromptGrowH = nextH;
       }
       promptEl.style.height = nextH;
+      promptEl.style.overflowY = sh > maxH ? "auto" : "hidden";
     };
     if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
       promptAutoGrowRaf = window.requestAnimationFrame(run);
@@ -9539,7 +9655,9 @@ function setupShellDropdownsAndProjects() {
         const list = Array.isArray(st?.jails) ? st.jails : [];
         firejailState.jails = list.filter((j) => j && typeof j.name === "string" && j.name.trim());
         if (st?.source === "daemon") {
-          if (st.activeMode) firejailState.mode = st.activeMode;
+          if (st.activeMode && (st.hasExplicitActiveMode || st.activeMode !== "host" || firejailState.mode !== "browser")) {
+            firejailState.mode = st.activeMode;
+          }
           if (typeof st.activeJail === "string") firejailState.jail = st.activeJail;
           if (st.activeRemoteHost) remoteState.selectedHost = st.activeRemoteHost;
         }
@@ -10169,9 +10287,10 @@ function setupShellDropdownsAndProjects() {
   const discoverLiveSyncSessions = async () => {
     const cached = loadCachedSyncSessions();
     const collected = [cached];
-    if (window.CSGDusk && typeof window.CSGDusk.discoverSyncSessions === "function") {
+    const duskApi = window.CSGDusk || (typeof window.csgEnsureDusk === "function" ? await window.csgEnsureDusk() : null);
+    if (duskApi && typeof duskApi.discoverSyncSessions === "function") {
       try {
-        const res = await window.CSGDusk.discoverSyncSessions();
+        const res = await duskApi.discoverSyncSessions();
         const list = Array.isArray(res) ? res : (Array.isArray(res?.sessions) ? res.sessions : []);
         collected.push(list);
       } catch (_) {}
@@ -10363,7 +10482,10 @@ function setupShellDropdownsAndProjects() {
     const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     fetchLiveSshHostsAndEnvs();
     const existingBackdrop = document.getElementById("csg-remote-trust-backdrop");
-    if (existingBackdrop) existingBackdrop.remove();
+    if (existingBackdrop) {
+      if (typeof existingBackdrop._csgCloseRemote === "function") existingBackdrop._csgCloseRemote();
+      else existingBackdrop.remove();
+    }
     const existing = document.getElementById("csg-remote-trust-dialog");
     if (existing) existing.remove();
     const backdrop = document.createElement("div");
@@ -10389,6 +10511,7 @@ function setupShellDropdownsAndProjects() {
         try { prevFocus.focus({ preventScroll: true }); } catch (_) { prevFocus.focus(); }
       }
     };
+    backdrop._csgCloseRemote = closeRemote;
     const onRemoteEsc = (ev) => {
       if (ev.key === "Escape") {
         ev.preventDefault();
@@ -12434,6 +12557,7 @@ function setupShellDropdownsAndProjects() {
 
     const focusAuxOverviewSearch = () => {
       if (document.body.dataset.auxOpen !== "true") return;
+      if (document.documentElement.getAttribute("data-csg-viewport") === "mobile") return;
       const input = auxSlot.querySelector('[data-testid="aux-pane-overview"] [data-aux-search="1"]');
       if (!input) return;
       window.requestAnimationFrame(() => {
@@ -12447,6 +12571,15 @@ function setupShellDropdownsAndProjects() {
     };
 
     let lastAuxOpenState = false;
+    let activeAuxPaneHandle = null;
+    const destroyActiveAuxPaneHandle = () => {
+      if (activeAuxPaneHandle && typeof activeAuxPaneHandle.destroy === "function") {
+        try {
+          activeAuxPaneHandle.destroy();
+        } catch {}
+      }
+      activeAuxPaneHandle = null;
+    };
     const syncAuxOpenAttr = () => {
       const isOpen = document.body.dataset.auxOpen === "true";
       const open = isOpen ? "true" : "false";
@@ -12464,6 +12597,9 @@ function setupShellDropdownsAndProjects() {
         }
       }
       if (isOpen && !lastAuxOpenState) {
+        if (!auxSlot.firstElementChild && typeof renderAuxLauncher === "function") {
+          renderAuxLauncher(false);
+        }
         focusAuxOverviewSearch();
       }
       lastAuxOpenState = isOpen;
@@ -12474,6 +12610,8 @@ function setupShellDropdownsAndProjects() {
     const AUX_TAB_ICONS = {
       Hotbox: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0"><defs><linearGradient id="tab-jb-cone" x1="5" y1="19" x2="18" y2="6" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#e5dac6"/><stop offset="100%" stop-color="#fbf7ee"/></linearGradient><linearGradient id="tab-jb-filter" x1="3" y1="21" x2="7.5" y2="16.5" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#b88146"/><stop offset="100%" stop-color="#dfb178"/></linearGradient><radialGradient id="tab-jb-ember" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#fff4b8"/><stop offset="50%" stop-color="#ff8a24"/><stop offset="100%" stop-color="#e0311d"/></radialGradient></defs><path d="M18.4 5.2 C18.1 3.7, 19.6 3.1, 19.2 1.7" stroke="#9ca3af" stroke-width="1.25" stroke-linecap="round" opacity="0.7"/><path d="M20.6 6.4 C21.4 5.2, 20.5 4.2, 21.3 3.1" stroke="#9ca3af" stroke-width="1.05" stroke-linecap="round" opacity="0.5"/><path d="M6.2 15.6 L15.9 5.5 L18.7 8.3 L8.6 18.0 Z" fill="url(#tab-jb-cone)" stroke="#a3947c" stroke-width="0.9" stroke-linejoin="round"/><path d="M9.6 12.1 L12.2 14.5 M12.8 8.8 L15.5 11.3" stroke="#cbbda5" stroke-width="0.7" stroke-linecap="round"/><path d="M3.2 18.7 L6.2 15.6 L8.6 18.0 L5.5 21.0 C4.9 21.5, 4.0 21.4, 3.5 20.8 C2.9 20.2, 2.8 19.3, 3.2 18.7 Z" fill="url(#tab-jb-filter)" stroke="#8c5e2d" stroke-width="0.9" stroke-linejoin="round"/><path d="M15.6 5.8 L18.4 8.6 L19.4 7.6 L16.6 4.8 Z" fill="#52525b"/><path d="M16.6 4.8 L19.4 7.6 C20.3 6.8, 20.2 5.4, 19.3 4.6 C18.5 3.8, 17.3 3.9, 16.6 4.8 Z" fill="url(#tab-jb-ember)"/><circle cx="18.3" cy="5.8" r="0.9" fill="#fff7cc" opacity="0.95"/></svg>',
       Swarm: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M480-360q-50 0-85-35t-35-85q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35Zm0-360q-33 0-56.5-23.5T400-800q0-33 23.5-56.5T480-880q33 0 56.5 23.5T560-800q0 33-23.5 56.5T480-720Zm0 640q-33 0-56.5-23.5T400-160q0-33 23.5-56.5T480-240q33 0 56.5 23.5T560-160q0 33-23.5 56.5T480-80Z"/></svg>',
+      Subagents: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><circle cx="5" cy="5" r="1.5"/><circle cx="11" cy="5" r="1.5"/><circle cx="5" cy="11" r="1.5"/><circle cx="11" cy="11" r="1.5"/></svg>',
+      Tasks: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm120-80 160-160-160-160-56 56 104 104-104 104 56 56Zm200 0h200v-80H480v80Z"/></svg>',
       Review: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M510-530h60v-80h80v-60H570v-80H510v80H430v60h80v80ZM430-370H650v-60H430v60ZM332.31-220Q302-220 281-241t-21-51.31V-827.69Q260-858 281-879t51.31-21H610L820-690v397.69Q820-262 799-241t-51.31,21H332.31Zm0-60H747.69q4.62,0 8.46-3.85t3.85-8.46V-660L580-840H332.31q-4.62,0-8.46,3.85T320-827.69v535.38q0,4.62 3.85,8.46t8.46,3.85Zm-160,220Q142-60 121-81t-21-51.31V-660h60v527.69q0,4.62 3.85,8.46t8.46,3.85H580v60H172.31ZM320-280q0,0 0-3.85t0-8.46V-827.69q0-4.62 0-8.46t0-3.85v180v367.69q0,4.62 0,8.46t0,3.85Z"/></svg>',
       SideQuestion: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M240-520h360v-60H240v60Zm0-130h480v-60H240v60Zm470 330v-110H600v-60h110v-110h60v110h110v60H770v110h-60ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v260h-60v-260H160v520h360v60H200L80-80Z"/></svg>',
       Files: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM540-620V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-620H540ZM240-800v180V-800v180v447.69q0,4.62 0,8.46t0,3.85t0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85Z"/></svg>',
@@ -12588,8 +12726,35 @@ function setupShellDropdownsAndProjects() {
       window.__csgAuxTermMsgBound = true;
       window.addEventListener("message", (ev) => {
         if (ev.origin !== window.location.origin) return;
-        if (ev.data && ev.data.type === "csg:terminal-close-panel") {
+        const msg = ev.data;
+        if (!msg || typeof msg.type !== "string") return;
+        if (msg.type === "csg:terminal-close-panel") {
           closeAuxTabById("aux-terminal");
+        } else if (msg.type === "csg:terminal-quote-result" && msg.detail?.ok) {
+          const textToInsert = String(msg.detail.formatted || msg.detail.text || "").trim();
+          const promptEl =
+            document.getElementById("csg-shell-prompt") ||
+            document.querySelector('#agent-input-box [contenteditable="true"], #agent-input-box textarea');
+          if (promptEl && textToInsert) {
+            if ("value" in promptEl) {
+              const cur = String(promptEl.value || "").trim();
+              promptEl.value = cur ? `${cur}\n${textToInsert}\n` : `${textToInsert}\n`;
+            } else {
+              const cur = (promptEl.innerText || "").trim();
+              promptEl.textContent = cur ? `${cur}\n${textToInsert}\n` : `${textToInsert}\n`;
+            }
+            promptEl.dispatchEvent(new Event("input", { bubbles: true }));
+            promptEl.focus();
+          }
+        } else if (msg.type === "csg:terminal-side-question-result" && msg.detail?.ok) {
+          const qText = String(msg.detail.text || "").trim();
+          if (qText && typeof openAuxTabByKind === "function") {
+            openAuxTabByKind("SideQuestion", "Side Question", {
+              context: { source: "terminal", cwd: msg.detail.cwd || "" },
+              initialPrompt: qText,
+              conversationId: activeConversationId || ""
+            });
+          }
         }
       });
     }
@@ -12601,13 +12766,13 @@ function setupShellDropdownsAndProjects() {
       closedAuxTabs.push(removed);
       if (closedAuxTabs.length > 16) closedAuxTabs.shift();
       if (activeAuxTabId === tid) {
+        destroyActiveAuxPaneHandle();
         const next = auxTabs[Math.min(idx, auxTabs.length - 1)] || null;
         if (next) {
           activateAuxTab(next);
         } else {
           activeAuxTabId = "newTab__empty";
-          auxSlot.innerHTML = "";
-          renderAuxTabStrip();
+          renderAuxLauncher(false);
           setAuxPanelOpen(false);
         }
       } else {
@@ -13017,69 +13182,49 @@ function setupShellDropdownsAndProjects() {
       activeAuxTabId = tab.id;
       renderAuxTabStrip();
       const isSub = tab.kind === "Subagents";
-      const cid = activeConversationId || getInitialConversationId() || "";
+      const cid = tab.conversationId || activeConversationId || getInitialConversationId() || "";
       tab.conversationId = cid;
-      const cidParam = cid ? `?id=${encodeURIComponent(cid)}` : "";
-      auxSlot.innerHTML =
-        `<div data-testid="aux-pane-overview" data-aux-list-conv-id="${esc(cid)}" class="flex flex-col h-full w-full overflow-y-auto p-4 gap-2 text-sm">` +
-        `<div class="flex items-center justify-between gap-2"><span class="font-medium text-foreground">${esc(tab.label)}</span><div class="flex items-center gap-1.5 shrink-0"><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span>${auxPaneCloseBtnHtml(tab.id, tab.label)}</div></div>` +
-        `<div data-aux-list class="flex flex-col gap-1"></div></div>`;
-      bindAuxPaneCloseBtn(tab.id);
-      const listEl = auxSlot.querySelector("[data-aux-list]");
-      const statusEl = auxSlot.querySelector("[data-aux-status]");
-      const overviewUrls = Array.from(new Set([
-        `/api/overview${cidParam}`,
-        ...(remoteBase ? [`${remoteBase}/api/overview${cidParam}`] : [])
-      ]));
-      (async () => {
-        let data = null;
-        for (const u of overviewUrls) {
-          try {
-            const r = await fetch(u, { credentials: "include", cache: "no-store" });
-            if (r && r.ok) {
-              const j = await r.json().catch(() => null);
-              if (j && typeof j === "object") { data = j; break; }
-            }
-          } catch (_) {}
-        }
-        if (!listEl || activeAuxTabId !== tab.id || tab.conversationId !== (activeConversationId || getInitialConversationId() || "")) return;
-        if (!data) { if (statusEl) statusEl.textContent = "offline"; return; }
-        const rawItems = isSub
-          ? (Array.isArray(data?.subagents?.items) ? data.subagents.items : Array.isArray(data?.subagents) ? data.subagents : [])
-          : (Array.isArray(data?.background_tasks) ? data.background_tasks : Array.isArray(data?.tasks) ? data.tasks : []);
-        const activeItems = isSub
-          ? rawItems.filter((it) => {
-              const st = String(it?.status || it?.state || "").toLowerCase();
-              const nm = String(it?.title || it?.name || "").toLowerCase();
-              return (st === "running" || st === "working" || st === "waiting") && !nm.includes("(self)");
-            })
-          : rawItems;
-        const items = isSub ? (activeItems.length > 0 ? activeItems : rawItems.filter((it) => !String(it?.title || it?.name || "").toLowerCase().includes("(self)"))) : rawItems;
-        if (statusEl) statusEl.textContent = isSub ? `${rawItems.length} total` : `${items.length} total`;
-        if (!items.length) {
-          listEl.innerHTML = `<div class="text-xs text-muted-foreground">${isSub ? "No active subagents" : "None active."}</div>`;
-          return;
-        }
-        const swarmIconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-70"><circle cx="5" cy="5" r="1.5"/><circle cx="11" cy="5" r="1.5"/><circle cx="5" cy="11" r="1.5"/><circle cx="11" cy="11" r="1.5"/></svg>';
-        listEl.innerHTML = items.map((it) => {
-          const sid = String(it.id || it.conversation_id || "");
-          const title = String(it.title || it.command || it.name || sid || "Item");
-          const st = String(it.status || it.state || "");
-          return isSub
-            ? `<button type="button" data-aux-subagent-id="${esc(sid)}" class="flex items-center justify-between gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left"><span class="inline-flex items-center gap-2 min-w-0">${swarmIconSvg}<span class="truncate">${esc(title)}</span></span><span class="text-muted-foreground shrink-0">${esc(st)}</span></button>`
-            : `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-secondary-foreground"><span class="truncate">${esc(title)}</span><span class="text-muted-foreground shrink-0">${esc(st)}</span></div>`;
-        }).join("");
-        listEl.querySelectorAll("[data-aux-subagent-id]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            const sid = btn.getAttribute("data-aux-subagent-id");
+      auxSlot.innerHTML = `<div class="flex flex-col h-full w-full overflow-hidden" data-csg-aux-list-host="${isSub ? "subagents" : "tasks"}"></div>`;
+      const listHost = auxSlot.firstElementChild;
+      const mountRich = (mod) => {
+        const api = window.CSGSubagentsTasksView || mod;
+        const mountFn = isSub ? api?.mountSubagentsListView : api?.mountBackgroundTasksListView;
+        if (typeof mountFn !== "function") return false;
+        if (activeAuxTabId !== tab.id || !listHost || !listHost.isConnected) return true;
+        const handle = mountFn(listHost, {
+          conversationId: cid,
+          remoteBase,
+          onBack: () => openAuxTabByKind("Overview", "Overview"),
+          onOpenConversation: (agent) => {
+            const sid = String(agent?.id || agent?.conversation_id || "");
             if (sid && typeof openDevboxConversation === "function") openDevboxConversation(sid);
-          });
+          },
+          onOpenTerminal: () => openAuxTabByKind("Terminal", "Terminal")
         });
-      })();
+        if (isSub && tab.focusSubagent && handle && typeof handle.openDetail === "function") {
+          const target = tab.focusSubagent;
+          tab.focusSubagent = null;
+          handle.openDetail(target);
+        } else if (!isSub && tab.focusTask && handle && typeof handle.openDetail === "function") {
+          const target = tab.focusTask;
+          tab.focusTask = null;
+          handle.openDetail(target);
+        }
+        return true;
+      };
+      if (!mountRich(null)) {
+        import("/ui/terminal/subagents_tasks_view.js")
+          .then((mod) => {
+            if (mod && !window.CSGSubagentsTasksView) window.CSGSubagentsTasksView = mod;
+            mountRich(mod);
+          })
+          .catch(() => {});
+      }
     };
 
     const activateAuxTab = (tab) => {
       if (!tab) return;
+      destroyActiveAuxPaneHandle();
       if (tab.kind === "file") return renderCodeFileTab(tab);
       if (tab.kind === "Terminal") {
         activeAuxTabId = tab.id;
@@ -13126,14 +13271,17 @@ function setupShellDropdownsAndProjects() {
         renderAuxTabStrip();
         auxSlot.innerHTML = `<div class="flex flex-col h-full w-full overflow-hidden" data-csg-swarm-host="1"></div>`;
         const swarmHost = auxSlot.firstElementChild;
-        const cid = activeConversationId || getInitialConversationId() || "";
+        const cid = tab.conversationId || activeConversationId || getInitialConversationId() || "";
         if (typeof window.csgRenderSwarmPanel === "function") {
-          window.csgRenderSwarmPanel(swarmHost, cid);
+          window.csgRenderSwarmPanel(swarmHost, cid, { remoteBase });
         } else {
           import("/ui/terminal/swarm_panel.js")
             .then((mod) => {
               const fn = window.csgRenderSwarmPanel || mod?.renderSwarmPanel || mod?.csgRenderSwarmPanel;
-              if (typeof fn === "function") fn(swarmHost, cid);
+              if (typeof fn === "function" && !window.csgRenderSwarmPanel) window.csgRenderSwarmPanel = fn;
+              if (typeof fn === "function" && activeAuxTabId === tab.id && swarmHost && swarmHost.isConnected) {
+                fn(swarmHost, cid, { remoteBase });
+              }
             })
             .catch(() => {});
         }
@@ -13143,7 +13291,7 @@ function setupShellDropdownsAndProjects() {
       if (tab.kind === "Review") {
         activeAuxTabId = tab.id;
         renderAuxTabStrip();
-        auxSlot.innerHTML = `<div class="flex flex-col h-full w-full overflow-hidden" data-csg-review-host="1"></div>`;
+        auxSlot.innerHTML = `<div class="flex flex-col h-full w-full overflow-hidden" data-csg-review-host="1"><div class="p-4 text-xs text-muted-foreground">Loading diff...</div></div>`;
         const revHost = auxSlot.firstElementChild;
         const cid = tab.conversationId || activeConversationId || getInitialConversationId() || "";
         const mountRev = (mod) => {
@@ -13153,7 +13301,7 @@ function setupShellDropdownsAndProjects() {
               : null) ||
             (mod && typeof mod.mountReviewDiffPane === "function" ? mod.mountReviewDiffPane : null);
           if (typeof fn === "function" && activeAuxTabId === tab.id && revHost.isConnected) {
-            fn(revHost, {
+            activeAuxPaneHandle = fn(revHost, {
               conversationId: cid,
               remoteBase,
               file: tab.focusFile || "",
@@ -13190,7 +13338,7 @@ function setupShellDropdownsAndProjects() {
               : null) ||
             (mod && typeof mod.mountSideQuestionPane === "function" ? mod.mountSideQuestionPane : null);
           if (typeof fn === "function" && activeAuxTabId === tab.id && sqHost.isConnected) {
-            fn(sqHost, {
+            activeAuxPaneHandle = fn(sqHost, {
               conversationId: cid,
               remoteBase,
               context: tab.context || null,
@@ -13237,6 +13385,10 @@ function setupShellDropdownsAndProjects() {
       if (tab.kind === "Artifacts") {
         activeAuxTabId = tab.id;
         renderAuxTabStrip();
+        if (window.__csgActiveArtifactsHandle && typeof window.__csgActiveArtifactsHandle.destroy === "function") {
+          try { window.__csgActiveArtifactsHandle.destroy(); } catch (_) {}
+          window.__csgActiveArtifactsHandle = null;
+        }
         auxSlot.innerHTML = `<div class="flex flex-col h-full w-full overflow-hidden" data-csg-artifacts-host="1"></div>`;
         const artHost = auxSlot.firstElementChild;
         const cid = tab.conversationId || activeConversationId || getInitialConversationId() || "";
@@ -13247,7 +13399,7 @@ function setupShellDropdownsAndProjects() {
               : null) ||
             (mod && typeof mod.mountArtifactsView === "function" ? mod.mountArtifactsView : null);
           if (typeof fn === "function" && activeAuxTabId === tab.id && artHost.isConnected) {
-            fn(artHost, {
+            window.__csgActiveArtifactsHandle = fn(artHost, {
               artifacts: Array.isArray(tab.initialArtifacts) ? tab.initialArtifacts : [],
               remoteBase,
               conversationId: cid,
@@ -13259,12 +13411,38 @@ function setupShellDropdownsAndProjects() {
                 const p = String(art?.path || art?.uri || "").trim();
                 if (!p) return;
                 if (art?.category === "images") {
+                  const photoDetail = {
+                    path: p,
+                    uri: p,
+                    name: art.name || art.title || "",
+                    title: art.title || "",
+                    src: art.previewUrl || "",
+                    url: art.previewUrl || "",
+                    size: typeof art.size === "number" ? art.size : 0,
+                    artifact: art,
+                    remoteBase,
+                    conversationId: cid
+                  };
                   const ev = new CustomEvent("csg:open-photo", {
-                    detail: { path: p, uri: p, title: art.title || "", artifact: art, conversationId: cid },
+                    detail: photoDetail,
                     cancelable: true
                   });
                   window.dispatchEvent(ev);
                   if (ev.defaultPrevented) return;
+                  if (window.CSGPhotoViewer && typeof window.CSGPhotoViewer.openPhotoViewerInAuxPanel === "function") {
+                    window.CSGPhotoViewer.openPhotoViewerInAuxPanel(photoDetail);
+                    return;
+                  }
+                  import("/ui/terminal/photo_viewer.js")
+                    .then((pvMod) => {
+                      if (pvMod && typeof pvMod.openPhotoViewerInAuxPanel === "function") {
+                        pvMod.openPhotoViewerInAuxPanel(photoDetail);
+                      } else {
+                        openFileInAuxPane(p);
+                      }
+                    })
+                    .catch(() => openFileInAuxPane(p));
+                  return;
                 }
                 openFileInAuxPane(p);
               }
@@ -13296,12 +13474,14 @@ function setupShellDropdownsAndProjects() {
         if (typeof toggleAuxOverviewUsageSection === "function") {
           toggleAuxOverviewUsageSection(true);
         }
+        window.dispatchEvent(new CustomEvent("csg:aux-tab-change", { detail: { tab: "Overview" } }));
         return;
       }
       if (kind === "Launcher" || kind === "Overview") {
         setAuxPanelOpen(true);
         activeAuxTabId = "newTab__empty";
         renderAuxLauncher(false);
+        window.dispatchEvent(new CustomEvent("csg:aux-tab-change", { detail: { tab: "Overview" } }));
         return;
       }
       setAuxPanelOpen(true);
@@ -13321,6 +13501,8 @@ function setupShellDropdownsAndProjects() {
         if (opts.viewMode !== undefined) tab.viewMode = String(opts.viewMode || "");
         if (opts.category !== undefined) tab.category = String(opts.category || "all");
         if (opts.query !== undefined) tab.query = String(opts.query || "");
+        if (opts.focusSubagent !== undefined) tab.focusSubagent = opts.focusSubagent || null;
+        if (opts.focusTask !== undefined) tab.focusTask = opts.focusTask || null;
       }
       activateAuxTab(tab);
       window.dispatchEvent(new CustomEvent("csg:aux-tab-change", { detail: { tab: kind } }));
@@ -13377,12 +13559,13 @@ function setupShellDropdownsAndProjects() {
         '[data-testid="aux-pane-overview"] .csg-aux-see-all{display:inline-flex;align-items:center;padding:2px 8px;border:0;background:transparent;color:var(--muted-foreground);font-size:12px;line-height:16px;cursor:pointer;text-align:left;border-radius:6px;transition:background-color 140ms ease,color 140ms ease,transform 80ms ease;}' +
         '[data-testid="aux-pane-overview"] .csg-aux-see-all:hover{color:var(--foreground);background:var(--secondary,color-mix(in srgb,var(--foreground) 8%,transparent));}' +
         '[data-testid="aux-pane-overview"] .csg-aux-see-all:active{color:var(--foreground);background:color-mix(in srgb,var(--foreground) 14%,transparent);transform:scale(0.97);}' +
-        '#agy-sidebar-usage-toggle-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--muted-foreground);cursor:pointer;flex-shrink:0;transition:background-color 140ms ease,color 140ms ease,border-color 140ms ease,transform 80ms ease;}' +
+        '#agy-sidebar-usage-toggle-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:9999px;background:transparent;color:var(--secondary-foreground,var(--agy-theme-fg,var(--foreground)));cursor:pointer;flex-shrink:0;transition:background-color 140ms ease,color 140ms ease,transform 80ms ease;}' +
         '#agy-sidebar-usage-toggle-btn:hover{background:color-mix(in srgb,var(--foreground) 8%,transparent);color:var(--foreground);}' +
         '#agy-sidebar-usage-toggle-btn:active{background:color-mix(in srgb,var(--foreground) 14%,transparent);color:var(--foreground);transform:scale(0.95);}' +
-        '#agy-sidebar-usage-toggle-btn[aria-pressed="true"]{background:color-mix(in srgb,var(--agy-m3-accent,var(--primary,#d6006c)) 16%,transparent);border-color:color-mix(in srgb,var(--agy-m3-accent,var(--primary,#d6006c)) 68%,transparent);color:var(--foreground);}' +
+        '#agy-sidebar-usage-toggle-btn[aria-pressed="true"]{background:color-mix(in srgb,var(--agy-m3-accent,var(--primary,#d6006c)) 16%,transparent);color:var(--foreground);}' +
         '#agy-sidebar-usage-toggle-btn[aria-pressed="true"]:hover{background:color-mix(in srgb,var(--agy-m3-accent,var(--primary,#d6006c)) 22%,transparent);}' +
-        '#agy-sidebar-usage-section{width:100%;box-sizing:border-box;padding:0;}' +
+        '#agy-sidebar-usage-section{width:100%;box-sizing:border-box;padding:0;transition:margin-top 200ms cubic-bezier(0.2,0.8,0.2,1);}' +
+        '#agy-sidebar-usage-section:not([data-open="true"]){margin-top:-12px;}' +
         '.agy-sidebar-usage-collapse{display:grid;grid-template-rows:0fr;opacity:0;transform:translateY(-4px);pointer-events:none;transition:grid-template-rows 200ms cubic-bezier(0.2,0.8,0.2,1),opacity 180ms ease,transform 200ms cubic-bezier(0.2,0.8,0.2,1);}' +
         '#agy-sidebar-usage-section[data-open="true"] .agy-sidebar-usage-collapse{grid-template-rows:1fr;opacity:1;transform:translateY(0);pointer-events:auto;}' +
         '.agy-sidebar-usage-inner{overflow:hidden;min-height:0;border-radius:10px;border:1px solid var(--border);background:color-mix(in srgb,var(--card) 85%,transparent);margin:2px 0 6px;padding:6px 8px;}' +
@@ -13506,7 +13689,7 @@ function setupShellDropdownsAndProjects() {
       const renderCell = (val) => {
         let pct = null;
         if (typeof val === "number" && Number.isFinite(val)) {
-          pct = Math.max(0, Math.min(100, Math.round(val > 0 && val < 1 ? val * 100 : val)));
+          pct = Math.max(0, Math.min(100, Math.round(val > 0 && val <= 1 ? val * 100 : val)));
         } else if (val && typeof val === "object") {
           const raw = val.remainingFraction != null ? val.remainingFraction * 100 : (val.remaining_pct != null ? val.remaining_pct : val.pct);
           if (typeof raw === "number" && Number.isFinite(raw)) pct = Math.max(0, Math.min(100, Math.round(raw)));
@@ -13614,6 +13797,7 @@ function setupShellDropdownsAndProjects() {
         setAuxPanelOpen(true);
         activeAuxTabId = "newTab__empty";
         renderAuxLauncher(false);
+        window.dispatchEvent(new CustomEvent("csg:aux-tab-change", { detail: { tab: "Overview" } }));
       }
       const sec = auxSlot.querySelector("#agy-sidebar-usage-section");
       if (sec) {
@@ -13662,7 +13846,8 @@ function setupShellDropdownsAndProjects() {
         `<div class="w-full flex items-center gap-1.5">` +
         `<div class="flex items-center gap-2 h-8 px-2.5 flex-1 min-w-0 rounded-lg border border-border bg-transparent text-sm text-foreground transition-colors">` +
         `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground opacity-70"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"/></svg>` +
-        `<input type="text" data-aux-search="1" placeholder="Search tabs, files and more" class="w-full h-full bg-transparent border-0 outline-none no-focus-ring text-sm text-foreground placeholder:text-placeholder" style="outline:none;box-shadow:none;" />` +
+        '<input type="text" data-aux-search="1" placeholder="Search tabs, files and more" class="w-full h-full bg-transparent border-0 outline-none no-focus-ring text-sm text-foreground placeholder:text-placeholder" style="outline:none;box-shadow:none;" />' +
+        '<button type="button" data-aux-search-clear="1" aria-label="Clear search" hidden class="inline-flex items-center justify-center h-5 w-5 rounded text-muted-foreground hover:text-foreground border-0 bg-transparent cursor-pointer shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"/></svg></button>' +
         `</div>` +
         `<button type="button" data-aux-more="1" aria-label="Side panel options" class="inline-flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-189.23q-24.75,0-42.37-17.62T420-249.23t17.62-42.37T480-309.23t42.37,17.62T540-249.23t-17.62,42.37T480-189.23ZM480-420q-24.75,0-42.37-17.62T420-480t17.62-42.37T480-540t42.37,17.62T540-480t-17.62,42.37T480-420Zm0-230.77q-24.75,0-42.37-17.62T420-710.77t17.62-42.37T480-770.77t42.37,17.62T540-710.77t-17.62,42.37T480-650.77Z"/></svg></button>` +
         `</div>` +
@@ -13724,18 +13909,68 @@ function setupShellDropdownsAndProjects() {
       }
 
       const searchEl = auxSlot.querySelector('[data-aux-search="1"]');
+      const searchClearEl = auxSlot.querySelector('[data-aux-search-clear="1"]');
+      const actionsWrapEl = auxSlot.querySelector('[data-aux-actions="1"]');
       const fileMatchesEl = auxSlot.querySelector('[data-aux-file-matches="1"]');
+      const liveHost = auxSlot.querySelector('[data-aux-live-sections="1"]');
+      const filterLiveSections = (nq) => {
+        if (!liveHost) return 0;
+        let liveVisible = 0;
+        const groups = Array.from(liveHost.children);
+        for (const grp of groups) {
+          const rows = Array.from(grp.querySelectorAll(".csg-aux-section-row"));
+          const seeAll = grp.querySelector(".csg-aux-see-all");
+          if (!nq) {
+            grp.style.display = "";
+            for (const r of rows) r.style.display = "";
+            if (seeAll) seeAll.style.display = "";
+            liveVisible += rows.length;
+            continue;
+          }
+          let grpHits = 0;
+          for (const r of rows) {
+            const hay = `${r.textContent || ""} ${r.getAttribute("data-aux-artifact-uri") || ""}`.toLowerCase();
+            const hit = hay.includes(nq);
+            r.style.display = hit ? "" : "none";
+            if (hit) grpHits += 1;
+          }
+          if (seeAll) seeAll.style.display = "none";
+          grp.style.display = grpHits > 0 ? "" : "none";
+          liveVisible += grpHits;
+        }
+        liveHost.style.display = !nq || liveVisible > 0 ? "" : "none";
+        return liveVisible;
+      };
+      const syncSearchEmptyState = (q, actionHits, liveHits, fileHits) => {
+        if (!fileMatchesEl) return;
+        const existingEmpty = fileMatchesEl.querySelector('[data-aux-search-empty="1"]');
+        if (q && actionHits === 0 && liveHits === 0 && fileHits === 0) {
+          if (!existingEmpty) {
+            fileMatchesEl.innerHTML = `<div data-aux-search-empty="1" class="px-2 py-2 text-xs text-muted-foreground">No matches for "${esc(q)}"</div>`;
+          } else {
+            existingEmpty.textContent = `No matches for "${q}"`;
+          }
+        } else if (existingEmpty) {
+          existingEmpty.remove();
+        }
+      };
       if (searchEl) {
         if (focusSearch || document.body.dataset.auxOpen === "true") {
           focusAuxOverviewSearch();
         }
-        searchEl.addEventListener("input", () => {
+        const applySearchFilter = () => {
           const q = String(searchEl.value || "").trim();
           const nq = q.toLowerCase();
+          if (searchClearEl) searchClearEl.hidden = !q;
+          let visibleCount = 0;
           auxSlot.querySelectorAll("[data-aux-action]").forEach((btn) => {
             const label = (btn.textContent || "").toLowerCase();
-            btn.style.display = !nq || label.includes(nq) ? "" : "none";
+            const show = !nq || label.includes(nq);
+            btn.style.display = show ? "" : "none";
+            if (show) visibleCount += 1;
           });
+          if (actionsWrapEl) actionsWrapEl.style.display = visibleCount > 0 ? "" : "none";
+          const liveHits = filterLiveSections(nq);
           if (auxSearchTimer !== null) window.clearTimeout(auxSearchTimer);
           if (auxSearchAbort) {
             try { auxSearchAbort.abort(); } catch (_) {}
@@ -13745,6 +13980,7 @@ function setupShellDropdownsAndProjects() {
             if (fileMatchesEl) fileMatchesEl.innerHTML = "";
             return;
           }
+          if (fileMatchesEl) fileMatchesEl.innerHTML = "";
           auxSearchTimer = window.setTimeout(() => {
             auxSearchTimer = null;
             const cidParam = activeConversationId ? `&id=${encodeURIComponent(activeConversationId)}` : "";
@@ -13758,9 +13994,11 @@ function setupShellDropdownsAndProjects() {
               .then((data) => {
                 if (auxSearchAbort === sCtrl) auxSearchAbort = null;
                 if (!fileMatchesEl || activeAuxTabId !== "newTab__empty") return;
+                if (String(searchEl.value || "").trim() !== q) return;
                 const files = Array.isArray(data?.files) ? data.files : [];
                 if (!files.length) {
                   fileMatchesEl.innerHTML = "";
+                  syncSearchEmptyState(q, visibleCount, filterLiveSections(nq), 0);
                   return;
                 }
                 fileMatchesEl.innerHTML =
@@ -13773,14 +14011,36 @@ function setupShellDropdownsAndProjects() {
                   b.addEventListener("click", () => openFileInAuxPane(b.getAttribute("data-aux-match-file")));
                 });
               })
-              .catch(() => {});
+              .catch(() => {
+                if (auxSearchAbort === sCtrl) auxSearchAbort = null;
+                if (String(searchEl.value || "").trim() !== q) return;
+                syncSearchEmptyState(q, visibleCount, filterLiveSections(nq), 0);
+              });
           }, 160);
+        };
+        searchEl.addEventListener("input", applySearchFilter);
+        searchEl.addEventListener("keydown", (ev) => {
+          if (ev.key === "Escape" && searchEl.value) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            searchEl.value = "";
+            applySearchFilter();
+          }
         });
+        if (searchClearEl) {
+          searchClearEl.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            searchEl.value = "";
+            applySearchFilter();
+            searchEl.focus();
+          });
+        }
       }
 
       /* Hydrate live Artifacts, Subagents, and Background Tasks from GET /api/overview */
-      const liveHost = auxSlot.querySelector('[data-aux-live-sections="1"]');
       let cachedAuxArtifacts = [];
+      let cachedAuxSubagents = [];
+      let cachedAuxTasks = [];
       const bindAuxLiveSectionHandlers = () => {
         if (!liveHost) return;
         liveHost.querySelectorAll("[data-aux-artifact-uri]").forEach((btn) => {
@@ -13791,13 +14051,24 @@ function setupShellDropdownsAndProjects() {
         });
         liveHost.querySelectorAll("[data-aux-subagent-id]").forEach((btn) => {
           btn.addEventListener("click", () => {
-            const sid = btn.getAttribute("data-aux-subagent-id");
-            if (sid && typeof openDevboxConversation === "function") openDevboxConversation(sid);
+            const sid = btn.getAttribute("data-aux-subagent-id") || "";
+            const found = cachedAuxSubagents.find((s) => String(s?.id || s?.conversation_id || "") === sid);
+            if (found) {
+              openAuxTabByKind("Subagents", "Subagents", { focusSubagent: found });
+            } else if (sid && typeof openDevboxConversation === "function") {
+              openDevboxConversation(sid);
+            }
           });
         });
         liveHost.querySelectorAll("[data-aux-task-id]").forEach((btn) => {
           btn.addEventListener("click", () => {
-            openAuxTabByKind("Terminal", "Terminal");
+            const tid = btn.getAttribute("data-aux-task-id") || "";
+            const found = cachedAuxTasks.find((t) => String(t?.id || "") === tid);
+            if (found) {
+              openAuxTabByKind("Tasks", "Background Tasks", { focusTask: found });
+            } else {
+              openAuxTabByKind("Tasks", "Background Tasks");
+            }
           });
         });
         liveHost.querySelector('[data-aux-artifacts-head="1"]')?.addEventListener("click", () => openAuxTabByKind("Artifacts", "Artifacts", { artifacts: cachedAuxArtifacts }));
@@ -13821,8 +14092,13 @@ function setupShellDropdownsAndProjects() {
         .then((data) => {
           if (!liveHost || !data || activeAuxTabId !== "newTab__empty") return;
           cachedAuxArtifacts = Array.isArray(data?.artifacts?.items) ? data.artifacts.items : (Array.isArray(data?.artifacts) ? data.artifacts : []);
+          cachedAuxSubagents = Array.isArray(data?.subagents?.items) ? data.subagents.items : (Array.isArray(data?.subagents) ? data.subagents : []);
+          cachedAuxTasks = Array.isArray(data?.background_tasks) ? data.background_tasks : (Array.isArray(data?.tasks) ? data.tasks : []);
           liveHost.innerHTML = renderAuxLiveSectionsHtml(data);
           bindAuxLiveSectionHandlers();
+          if (searchEl && String(searchEl.value || "").trim()) {
+            filterLiveSections(String(searchEl.value || "").trim().toLowerCase());
+          }
         })
         .catch(() => {});
     };
@@ -14758,9 +15034,10 @@ function setupShellDropdownsAndProjects() {
       auxSash.setAttribute("role", "separator");
       auxSash.setAttribute("aria-orientation", "vertical");
       auxSash.setAttribute("aria-label", "Resize side panel");
+      auxSash.setAttribute("tabindex", "0");
       auxSplit.insertBefore(auxSash, auxWrap);
       let auxDragging = false;
-      auxSash.addEventListener("pointerdown", (ev) => {
+      const startAuxDrag = (ev, usePointer) => {
         if (auxDragging || ev.button !== 0 || document.body.dataset.auxOpen !== "true") return;
         auxDragging = true;
         ev.preventDefault();
@@ -14768,7 +15045,7 @@ function setupShellDropdownsAndProjects() {
         const startX = ev.clientX;
         const startW = auxWrap.getBoundingClientRect().width || 720;
         let lastW = startW;
-        const activePointerId = typeof ev.pointerId === "number" ? ev.pointerId : null;
+        const activePointerId = usePointer && typeof ev.pointerId === "number" ? ev.pointerId : null;
         let pointerCaptured = false;
         let cleaned = false;
         auxSash.setAttribute("data-dragging", "1");
@@ -14811,13 +15088,45 @@ function setupShellDropdownsAndProjects() {
           window.removeEventListener("pointermove", onMove);
           window.removeEventListener("pointerup", onUp);
           window.removeEventListener("pointercancel", onUp);
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
           try { window.localStorage.setItem("csg.auxWidth", String(lastW)); } catch (_) {}
         };
-        auxSash.addEventListener("lostpointercapture", onUp);
-        window.addEventListener("blur", onUp);
-        window.addEventListener("pointermove", onMove);
-        window.addEventListener("pointerup", onUp);
-        window.addEventListener("pointercancel", onUp);
+        if (usePointer) {
+          auxSash.addEventListener("lostpointercapture", onUp);
+          window.addEventListener("blur", onUp);
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+          window.addEventListener("pointercancel", onUp);
+        } else {
+          window.addEventListener("blur", onUp);
+          window.addEventListener("mousemove", onMove);
+          window.addEventListener("mouseup", onUp);
+        }
+      };
+      auxSash.addEventListener("pointerdown", (ev) => startAuxDrag(ev, true));
+      auxSash.addEventListener("mousedown", (ev) => startAuxDrag(ev, false));
+      const resetAuxWidth = () => {
+        auxWrap.style.removeProperty("--aux-pane-width-user");
+        try { window.localStorage.removeItem("csg.auxWidth"); } catch (_) {}
+      };
+      auxSash.addEventListener("dblclick", (ev) => {
+        if (document.body.dataset.auxOpen !== "true") return;
+        ev.preventDefault();
+        resetAuxWidth();
+      });
+      auxSash.addEventListener("keydown", (ev) => {
+        if (document.body.dataset.auxOpen !== "true") return;
+        const step = ev.shiftKey ? 64 : 24;
+        if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+          ev.preventDefault();
+          const curW = auxWrap.getBoundingClientRect().width || 592;
+          const nextW = applyAuxWidth(curW + (ev.key === "ArrowLeft" ? step : -step));
+          try { window.localStorage.setItem("csg.auxWidth", String(nextW)); } catch (_) {}
+        } else if (ev.key === "Home") {
+          ev.preventDefault();
+          resetAuxWidth();
+        }
       });
     }
   };
@@ -15168,7 +15477,7 @@ function setupShellDropdownsAndProjects() {
         `<a href="${RELEASES_URL}" target="_blank" rel="noopener noreferrer" style="font-size:11.5px;color:var(--link,#6a9fcb);text-decoration:none;white-space:nowrap;">GitHub Releases</a>` +
         `</div>` +
         `<div class="rounded-lg border border-border" style="position:relative;padding:8px 36px 8px 10px;background:rgba(0,0,0,0.34);">` +
-        `<code style="display:block;white-space:pre-wrap;word-break:break-all;font-family:var(--font-mono,monospace);font-size:11px;line-height:1.45;color:var(--foreground,#fbf3e4);">${INSTALL_CMD}</code>` +
+        `<code style="display:block;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;font-family:var(--font-mono,monospace);font-size:11px;line-height:1.45;color:var(--foreground,#fbf3e4);">${INSTALL_CMD}</code>` +
         `<button type="button" data-dl-copy="1" aria-label="Copy install command" title="Copy command" class="rounded-md border border-border bg-muted/60 hover:bg-secondary flex items-center justify-center cursor-pointer transition-colors" style="position:absolute;top:6px;right:6px;width:24px;height:24px;color:inherit;">${COPY_ICON_SVG}</button>` +
         `</div>` +
         `</div>` +
@@ -15810,7 +16119,7 @@ function setupWorkbenchZoom() {
 
   const clampLevel = (v) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Number.isFinite(v) ? v : 0));
 
-  const syncZoomedViewport = (factor) => {
+  const syncZoomedViewport = (factor, emitEvent = true) => {
     const body = document.body;
     const root = document.documentElement;
     if (!body || !root) return;
@@ -15823,11 +16132,13 @@ function setupWorkbenchZoom() {
     body.style.removeProperty("max-height");
     const safeFactor = Number.isFinite(factor) && factor > 0 ? factor : 1;
     root.style.setProperty("--csg-zoom-factor", String(safeFactor));
-    window.dispatchEvent(new CustomEvent("csg:zoom-viewport-synced", { detail: { factor: safeFactor } }));
+    if (emitEvent) {
+      window.dispatchEvent(new CustomEvent("csg:zoom-viewport-synced", { detail: { zoomLevel: level, zoomFactor: safeFactor, factor: safeFactor } }));
+    }
   };
 
   const applyZoomLevel = (nextLevel, persist = true) => {
-    level = Math.round(clampLevel(nextLevel) * 10000) / 10000;
+    level = Math.round(clampLevel(nextLevel) * 1e6) / 1e6;
     const factor = Math.pow(1.2, level);
     const root = document.documentElement;
     if (Math.abs(level) < 1e-6) {
@@ -15836,22 +16147,22 @@ function setupWorkbenchZoom() {
       root.style.setProperty("--csg-zoom-factor", "1");
       root.style.setProperty("--app-font-scale", "1");
       root.style.removeProperty("--font-size");
-      syncZoomedViewport(1);
+      syncZoomedViewport(1, false);
     } else {
       root.style.zoom = String(factor);
       root.style.setProperty("--csg-zoom-factor", String(factor));
       root.style.setProperty("--app-font-scale", "1");
       root.style.removeProperty("--font-size");
-      syncZoomedViewport(factor);
+      syncZoomedViewport(factor, false);
     }
     root.dataset.csgZoomLevel = String(level);
-    root.dataset.csgZoomFactor = String(Math.round(factor * 10000) / 10000);
+    root.dataset.csgZoomFactor = String(Math.round(factor * 1e6) / 1e6);
     if (persist) {
       try {
         window.localStorage.setItem(ZOOM_KEY, String(level));
       } catch (_) {}
     }
-    window.dispatchEvent(new CustomEvent("csg:zoom-viewport-synced", { detail: { zoomLevel: level, zoomFactor: factor } }));
+    window.dispatchEvent(new CustomEvent("csg:zoom-viewport-synced", { detail: { zoomLevel: level, zoomFactor: factor, factor } }));
     return { level, factor };
   };
   let zoomResizeRaf = 0;
@@ -15955,6 +16266,7 @@ function setupWorkbenchZoom() {
         root.setAttribute("data-agy-browser-tabs", enabled ? pos : "off");
         root.setAttribute("data-agy-sidebar-visible", sbVis ? "1" : "0");
         root.setAttribute("data-agy-sidebar", sbSide);
+        root.setAttribute("data-agy-sidebar-side", sbSide);
         if (root.dataset) {
           root.dataset.csgTabBarVisible = enabled ? "true" : "false";
           root.dataset.csgBrowserTabs = enabled ? pos : "off";
@@ -16107,7 +16419,7 @@ function setupWorkbenchZoom() {
     };
 
     const resolveTooltipText = (anchor) => {
-      if (!anchor) return "";
+      if (!anchor || anchor.hasAttribute("data-csg-tooltip-suppressed")) return "";
       if (anchor.id === "csg-shell-send") {
         const aria = (anchor.getAttribute("aria-label") || "").trim();
         if (aria) return aria;
@@ -16143,6 +16455,7 @@ function setupWorkbenchZoom() {
         if (el !== tipEl) el.remove();
       });
     };
+    window.__csgHideCompactTooltip = hideTooltip;
 
     const positionTooltip = (anchor) => {
       if (!anchor || !anchor.isConnected) {

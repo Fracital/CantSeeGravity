@@ -537,9 +537,9 @@ body {
 }
 
 .csg-badge[data-tone="design"] {
-  color: #60a5fa;
-  border-color: rgba(96, 165, 250, 0.35);
-  background: rgba(96, 165, 250, 0.12);
+  color: var(--agy-theme-accent, var(--primary));
+  border-color: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 35%, transparent);
+  background: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 12%, transparent);
 }
 
 .csg-popover {

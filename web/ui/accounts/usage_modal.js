@@ -203,7 +203,7 @@
   function extractPct(win) {
     if (win == null) return null;
     if (typeof win === "number" && Number.isFinite(win)) {
-      return Math.max(0, Math.min(100, Math.round(win > 0 && win < 1 ? win * 100 : win)));
+      return Math.max(0, Math.min(100, Math.round(win > 0 && win <= 1 ? win * 100 : win)));
     }
     if (typeof win !== "object") return null;
     if (win.disabled === true) return null;
@@ -730,40 +730,7 @@
         void refresh(true);
       });
 
-      const closeUsageModal = () => {
-        if (backdrop.hidden) return;
-        backdrop.hidden = true;
-        const opener = backdrop._csgOpener;
-        backdrop._csgOpener = null;
-        if (opener && opener.isConnected && typeof opener.focus === "function") {
-          try { opener.focus({ preventScroll: true }); } catch (_) { opener.focus(); }
-        }
-      };
-
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "agy-usage-modal-btn agy-add-modal-close";
-      closeBtn.title = "Close";
-      closeBtn.setAttribute("aria-label", "Close Usage dialog");
-      closeBtn.innerHTML = USAGE_CLOSE_SVG;
-      closeBtn.addEventListener("click", closeUsageModal);
-
-      actions.appendChild(refreshBtn);
-      actions.appendChild(closeBtn);
-      top.appendChild(titleWrap);
-      top.appendChild(actions);
-
-      const host = document.createElement("div");
-      host.setAttribute("data-agy-usage-host", "sidebar-modal");
-
-      modal.appendChild(top);
-      modal.appendChild(host);
-      backdrop.appendChild(modal);
-
-      backdrop.addEventListener("click", (ev) => {
-        if (ev.target === backdrop) closeUsageModal();
-      });
-      document.addEventListener("keydown", (ev) => {
+      const onUsageKeyDown = (ev) => {
         if (backdrop.hidden) return;
         if (ev.key === "Escape") {
           ev.preventDefault();
@@ -792,6 +759,46 @@
             first.focus();
           }
         }
+      };
+
+      const closeUsageModal = () => {
+        if (backdrop.hidden) return;
+        backdrop.hidden = true;
+        document.removeEventListener("keydown", onUsageKeyDown);
+        const opener = backdrop._csgOpener;
+        backdrop._csgOpener = null;
+        if (opener && opener.isConnected && typeof opener.focus === "function") {
+          try { opener.focus({ preventScroll: true }); } catch (_) { opener.focus(); }
+        }
+      };
+      backdrop._csgCloseUsageModal = closeUsageModal;
+      backdrop._csgBindUsageKeyDown = () => {
+        document.removeEventListener("keydown", onUsageKeyDown);
+        document.addEventListener("keydown", onUsageKeyDown);
+      };
+
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "agy-usage-modal-btn agy-add-modal-close";
+      closeBtn.title = "Close";
+      closeBtn.setAttribute("aria-label", "Close Usage dialog");
+      closeBtn.innerHTML = USAGE_CLOSE_SVG;
+      closeBtn.addEventListener("click", closeUsageModal);
+
+      actions.appendChild(refreshBtn);
+      actions.appendChild(closeBtn);
+      top.appendChild(titleWrap);
+      top.appendChild(actions);
+
+      const host = document.createElement("div");
+      host.setAttribute("data-agy-usage-host", "sidebar-modal");
+
+      modal.appendChild(top);
+      modal.appendChild(host);
+      backdrop.appendChild(modal);
+
+      backdrop.addEventListener("click", (ev) => {
+        if (ev.target === backdrop) closeUsageModal();
       });
 
       document.body.appendChild(backdrop);
@@ -801,6 +808,9 @@
       backdrop._csgOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }
     backdrop.hidden = false;
+    if (typeof backdrop._csgBindUsageKeyDown === "function") {
+      backdrop._csgBindUsageKeyDown();
+    }
     const closeBtnEl = backdrop.querySelector(".agy-add-modal-close");
     if (closeBtnEl && typeof closeBtnEl.focus === "function") {
       try { closeBtnEl.focus({ preventScroll: true }); } catch (_) { closeBtnEl.focus(); }
@@ -815,7 +825,10 @@
 
   function closeUsageModal() {
     const backdrop = document.querySelector('[data-agy-usage-backdrop="1"]');
-    if (backdrop) backdrop.hidden = true;
+    if (backdrop) {
+      if (typeof backdrop._csgCloseUsageModal === "function") backdrop._csgCloseUsageModal();
+      else backdrop.hidden = true;
+    }
   }
 
   window.CSGUsagePanel = {

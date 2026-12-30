@@ -59,15 +59,22 @@
     return Math.max(0, Math.min(1, v));
   }
 
-  /* B3(): devicePixelRatio helper (snow clamped <= 1.5 for smooth 60+ fps) */
+  function isMobileSnowViewport() {
+    if (typeof window === "undefined") return false;
+    return (window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 1280) <= 767;
+  }
+
+  /* B3(): devicePixelRatio helper (clamped lower on mobile to cut canvas fill overhead) */
   function getDpr() {
     var d = typeof window !== "undefined" ? window.devicePixelRatio : 1;
-    return Number.isFinite(d) && d > 0 ? Math.min(2, d) : 1;
+    var cap = isMobileSnowViewport() ? 1.25 : 2;
+    return Number.isFinite(d) && d > 0 ? Math.min(cap, d) : 1;
   }
 
   function getSnowDpr() {
     var d = typeof window !== "undefined" ? window.devicePixelRatio : 1;
-    return Number.isFinite(d) && d > 0 ? Math.min(1.5, d) : 1;
+    var cap = isMobileSnowViewport() ? 1.0 : 1.5;
+    return Number.isFinite(d) && d > 0 ? Math.min(cap, d) : 1;
   }
 
   var SNOW_CTX_OPTS = { alpha: true, desynchronized: true };
@@ -98,6 +105,12 @@
     if (t && t.isConnected && !t.hidden && !t.classList.contains("hidden") && t.style.display !== "none") {
       return true;
     }
+    if (isMobileSnowViewport() && document.body) {
+      if (document.body.dataset.sidebarOpen === "true" || document.body.dataset.auxOpen === "true") {
+        return true;
+      }
+      if (document.querySelector(".csg-mobile-sheet-root")) return true;
+    }
     return false;
   }
 
@@ -126,13 +139,19 @@
     return ctx;
   }
 
-  /* kde(): 5px theme offset when body[data-agy-theme] is active */
+  /* Outer composer collar offset: 0px when custom/glass theme or shell neutralizes the 5px collar */
   function getThemeOffsetPx() {
-    return typeof document !== "undefined" &&
-      document.body &&
-      document.body.hasAttribute("data-agy-theme")
-      ? 5
-      : 0;
+    if (typeof document === "undefined") return 0;
+    var root = document.documentElement;
+    var body = document.body;
+    if (
+      (root && (root.classList.contains("agy-custom-theme-active") || root.classList.contains("agy-bg-active"))) ||
+      (body && body.hasAttribute("data-agy-theme")) ||
+      document.getElementById("antigravity.agentSidePanelInputBox")
+    ) {
+      return 0;
+    }
+    return 5;
   }
 
   /* hde() / Qce(seed): Mulberry32 deterministic PRNG (verbatim from main.js:20740,20746) */
@@ -231,6 +250,51 @@
     return { specks: specks, ferns: ferns };
   }
 
+  /* Reusable 8-bucket speck buffer + 6-bucket fern path batcher to cut draw calls in renderHolidayFrost. */
+  var _speckBuckets = [[], [], [], [], [], [], [], []];
+
+  function collectFrostFern(buckets, seed, x, y, ang, len, depth, alpha, progress) {
+    if (progress <= 0 || len < 2.5) return;
+    var rand = createPrng(seed);
+    var segs = Math.max(3, Math.round(len / 4.5));
+    var step = len / segs;
+    var cx = x;
+    var cy = y;
+    for (var s = 1; s <= segs; s++) {
+      ang += (rand() - 0.5) * 0.16;
+      var t = s / segs;
+      var tPrev = (s - 1) / segs;
+      var r1 = rand();
+      var r2 = rand();
+      var nx = cx + Math.cos(ang) * step;
+      var ny = cy + Math.sin(ang) * step;
+      if (tPrev < progress) {
+        var frac = clamp01((progress - tPrev) * segs);
+        var segAlpha = clamp01(alpha * (1 - t * 0.7));
+        var segW = Math.max(0.45, (1.05 - depth * 0.28) * (1 - t * 0.45));
+        /* Quantize into 6 buckets (3 width tiers x 2 alpha tiers) to cut ~600 strokes to <=6. */
+        var wTier = segW > 0.82 ? 2 : segW > 0.6 ? 1 : 0;
+        var aTier = segAlpha > 0.22 ? 1 : 0;
+        var bIdx = wTier * 2 + aTier;
+        var b = buckets[bIdx];
+        b.path.moveTo(cx, cy);
+        b.path.lineTo(cx + (nx - cx) * frac, cy + (ny - cy) * frac);
+        b.alphaSum += segAlpha;
+        b.widthSum += segW;
+        b.count++;
+        if ((depth < 1 || (depth < 2 && len > 13)) && s < segs && frac >= 1) {
+          var subLen = len * 0.36 * (1 - t * 0.8) * (0.7 + r1 * 0.6);
+          var subProg = clamp01(((progress - t) / (1 - t + 0.001)) * 1.15);
+          var subSeed = (seed * 31 + s * 7) % 2147483000;
+          collectFrostFern(buckets, subSeed + 1, nx, ny, ang + 0.95, subLen, depth + 1, alpha * 0.8, subProg);
+          collectFrostFern(buckets, subSeed + 2, nx, ny, ang - 0.95, subLen * (0.6 + r2 * 0.6), depth + 1, alpha * 0.8, subProg);
+        }
+      }
+      cx = nx;
+      cy = ny;
+    }
+  }
+
   function drawFrostFern(ctx, seed, x, y, ang, len, depth, alpha, progress) {
     if (progress <= 0 || len < 2.5) return;
     var rand = createPrng(seed);
@@ -301,7 +365,7 @@
 
     var maxAlpha = 0.35 * pal.speckAlphaScale * grow;
     if (maxAlpha > 0.002) {
-      var buckets = [[], [], [], [], [], [], [], []];
+      for (var bi0 = 0; bi0 < 8; bi0++) _speckBuckets[bi0].length = 0;
       for (var i = 0; i < data.specks.length; i++) {
         var sp = data.specks[i];
         if (sp.d <= span && sp.x <= boundX && sp.y <= boundY) {
@@ -309,38 +373,73 @@
           if (edgeMul < 0.02) continue;
           var eff = (1 - sp.d / span) * sp.baseAlpha * pal.speckAlphaScale * grow * edgeMul;
           var bi = Math.min(7, Math.floor((eff / maxAlpha) * 8));
-          buckets[bi].push(sp);
+          _speckBuckets[bi].push(sp);
         }
       }
       ctx.fillStyle = "rgb(" + pal.speckRgb + ")";
       for (var b = 0; b < 8; b++) {
-        if (buckets[b].length === 0) continue;
+        var bList = _speckBuckets[b];
+        if (bList.length === 0) continue;
         ctx.globalAlpha = clamp01(((b + 0.5) / 8) * maxAlpha);
-        for (var j = 0; j < buckets[b].length; j++) {
-          var pt = buckets[b][j];
-          ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+        ctx.beginPath();
+        for (var j = 0; j < bList.length; j++) {
+          var pt = bList[j];
+          ctx.rect(pt.x, pt.y, pt.size, pt.size);
         }
+        ctx.fill();
+        bList.length = 0;
       }
     }
 
     ctx.strokeStyle = "rgb(" + pal.fernRgb + ")";
+    var useFernBatch = typeof Path2D !== "undefined";
+    var fernBuckets = null;
+    if (useFernBatch) {
+      fernBuckets = [];
+      for (var fbi = 0; fbi < 6; fbi++) {
+        fernBuckets.push({ path: new Path2D(), alphaSum: 0, widthSum: 0, count: 0 });
+      }
+    }
     for (var fi = 0; fi < data.ferns.length; fi++) {
       var fn = data.ferns[fi];
       if (fn.x > boundX || fn.y > boundY) continue;
       var fnEdge = frostEdgeFade(fn.x, boundX) * frostEdgeFade(fn.y, boundY);
       if (fnEdge < 0.05) continue;
       var fnLen = Math.min(fn.len, Math.max(4, Math.min(boundX - fn.x * 0.15, boundY - fn.y * 0.15) * 0.55));
-      drawFrostFern(
-        ctx,
-        fn.seed,
-        fn.x,
-        fn.y,
-        fn.a,
-        fnLen,
-        0,
-        fn.baseAlpha * pal.fernAlphaScale * fnEdge,
-        clamp01(grow * 1.7 - (1 - fn.near) * 0.7)
-      );
+      if (fernBuckets) {
+        collectFrostFern(
+          fernBuckets,
+          fn.seed,
+          fn.x,
+          fn.y,
+          fn.a,
+          fnLen,
+          0,
+          fn.baseAlpha * pal.fernAlphaScale * fnEdge,
+          clamp01(grow * 1.7 - (1 - fn.near) * 0.7)
+        );
+      } else {
+        drawFrostFern(
+          ctx,
+          fn.seed,
+          fn.x,
+          fn.y,
+          fn.a,
+          fnLen,
+          0,
+          fn.baseAlpha * pal.fernAlphaScale * fnEdge,
+          clamp01(grow * 1.7 - (1 - fn.near) * 0.7)
+        );
+      }
+    }
+    if (fernBuckets) {
+      for (var fbj = 0; fbj < fernBuckets.length; fbj++) {
+        var fb = fernBuckets[fbj];
+        if (fb.count === 0) continue;
+        ctx.globalAlpha = clamp01(fb.alphaSum / fb.count);
+        ctx.lineWidth = fb.widthSum / fb.count;
+        ctx.stroke(fb.path);
+      }
     }
 
     ctx.globalAlpha = 1;
@@ -1337,7 +1436,7 @@
       }
       var dpr = getSnowDpr();
       var hasTheme = document.body.hasAttribute("data-agy-theme");
-      var ea = hasTheme ? 5 : 0;
+      var ea = getThemeOffsetPx();
       var parent = overlay.parentElement;
       var cr =
         (parent
@@ -1419,6 +1518,10 @@
         lastTs = 0;
         return;
       }
+      if (isMobileSnowViewport() && lastTs > 0 && ts - lastTs < 32) {
+        scheduleNext();
+        return;
+      }
       try {
         var dt = lastTs > 0 ? Math.min(0.1, (ts - lastTs) / 1000) : 0.016;
         lastTs = ts;
@@ -1480,11 +1583,23 @@
       }, 1200);
     }
 
+    var syncResizeRaf = 0;
+    var cachedOverlayRect = null;
+    function invalidateOverlayRect() {
+      cachedOverlayRect = null;
+    }
+    function scheduleResizeSync() {
+      cachedOverlayRect = null;
+      if (syncResizeRaf !== 0 || destroyed) return;
+      syncResizeRaf = window.requestAnimationFrame(function () {
+        syncResizeRaf = 0;
+        if (!destroyed) sync(false);
+      });
+    }
+
     var ro =
       typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(function () {
-            sync(false);
-          })
+        ? new ResizeObserver(scheduleResizeSync)
         : null;
     if (ro) ro.observe(overlay);
 
@@ -1515,7 +1630,7 @@
     }
 
     function onWindowResize() {
-      sync(false);
+      scheduleResizeSync();
     }
     if (typeof window !== "undefined") {
       window.addEventListener("resize", onWindowResize, { passive: true });
@@ -1711,7 +1826,7 @@
             setDismissHover(false);
             return;
           }
-          var r = overlay.getBoundingClientRect();
+          var r = cachedOverlayRect || (cachedOverlayRect = overlay.getBoundingClientRect());
           var ea = getThemeOffsetPx();
           var topBound = r.top - ea - 96;
           if (dismissTopOverride !== null) {
@@ -1738,6 +1853,10 @@
 
     function cleanupListeners() {
       stop();
+      if (syncResizeRaf !== 0) {
+        window.cancelAnimationFrame(syncResizeRaf);
+        syncResizeRaf = 0;
+      }
       if (watchdogId !== null) {
         window.clearInterval(watchdogId);
         watchdogId = null;
@@ -1749,6 +1868,10 @@
       if (clampRaf !== 0) {
         window.cancelAnimationFrame(clampRaf);
         clampRaf = 0;
+      }
+      if (syncResizeRaf !== 0) {
+        window.cancelAnimationFrame(syncResizeRaf);
+        syncResizeRaf = 0;
       }
       if (ro) ro.disconnect();
       if (mo) mo.disconnect();
@@ -1790,11 +1913,17 @@
         var c2 = canvas.getContext("2d");
         if (c2) c2.clearRect(0, 0, canvas.width, canvas.height);
       }
-      /* Unmount snow and companion frost overlays (matching cde/ode returning null) */
+      /* Unmount snow and properly destroy companion frost overlays so their listeners/observers never leak */
       unmountOverlayElement(overlay);
       var frostOverlays = document.querySelectorAll('[data-testid="holiday-frost-overlay"]');
       for (var fi = 0; fi < frostOverlays.length; fi++) {
-        unmountOverlayElement(frostOverlays[fi]);
+        var fEl = frostOverlays[fi];
+        var fHandle = activeFrostMounts && activeFrostMounts.get(fEl);
+        if (fHandle && typeof fHandle.destroy === "function") {
+          fHandle.destroy();
+        } else {
+          unmountOverlayElement(fEl);
+        }
       }
       if (typeof opts.onDismiss === "function") opts.onDismiss();
     }

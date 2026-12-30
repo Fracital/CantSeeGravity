@@ -1988,22 +1988,31 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
     null;
 
   const SCROLL_BTN_BASE_CLS = "agy-button agy-button-custom agy-scroll-bottom absolute left-1/2 bottom-4 h-8 w-8 rounded-full bg-muted border border-border text-foreground hover:bg-secondary z-20 flex items-center justify-center cursor-pointer outline-none";
+  const composerHost = viewportEl.id === "csg-slot-chat"
+    ? (typeof document !== "undefined" ? (document.getElementById("antigravity.agentSidePanelInputBox") || document.getElementById("csg-slot-composer")) : null)
+    : null;
+  const pillHost = composerHost || viewportEl.parentElement;
   let scrollPill = opts.scrollToBottomBtn || null;
+  let ownsScrollPill = false;
   if (!scrollPill && typeof document !== "undefined") {
-    scrollPill = document.createElement("button");
-    scrollPill.type = "button";
-    scrollPill.setAttribute("aria-label", "Scroll to bottom");
-    scrollPill.setAttribute("data-test" + "id", "scroll-to-bottom-button");
-    scrollPill.className = `${SCROLL_BTN_BASE_CLS} opacity-0 pointer-events-none shadow-none`;
-    scrollPill.style.transform = "translate(-50%, 16px)";
-    scrollPill.style.transition = "opacity 300ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), transform 300ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), background-color 150ms ease, color 150ms ease";
-    scrollPill.innerHTML = ICON_SCROLL_DOWN_SVG;
-    const composerHost = viewportEl.id === "csg-slot-chat"
-      ? (document.getElementById("antigravity.agentSidePanelInputBox") || document.getElementById("csg-slot-composer"))
-      : null;
-    const host = composerHost || viewportEl.parentElement;
-    if (host && typeof host.appendChild === "function") {
-      host.appendChild(scrollPill);
+    const existingPill = (pillHost && typeof pillHost.querySelector === "function"
+      ? pillHost.querySelector('[data-testid="scroll-to-bottom-button"], .agy-scroll-bottom')
+      : null) || (viewportEl.id === "csg-slot-chat" ? document.querySelector('[data-testid="scroll-to-bottom-button"]') : null);
+    if (existingPill) {
+      scrollPill = existingPill;
+    } else {
+      scrollPill = document.createElement("button");
+      scrollPill.type = "button";
+      scrollPill.setAttribute("aria-label", "Scroll to bottom");
+      scrollPill.setAttribute("data-test" + "id", "scroll-to-bottom-button");
+      scrollPill.className = `${SCROLL_BTN_BASE_CLS} opacity-0 pointer-events-none shadow-none`;
+      scrollPill.style.transform = "translate(-50%, 16px)";
+      scrollPill.style.transition = "opacity 300ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), transform 300ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), background-color 150ms ease, color 150ms ease";
+      scrollPill.innerHTML = ICON_SCROLL_DOWN_SVG;
+      if (pillHost && typeof pillHost.appendChild === "function") {
+        pillHost.appendChild(scrollPill);
+        ownsScrollPill = true;
+      }
     }
   }
 
@@ -2051,6 +2060,7 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
 
   function scrollToBottom(smooth = false) {
     autoScrollEnabled = true;
+    if (viewportEl.dataset) viewportEl.dataset.csgStickyBottom = "1";
     const targetTop = Math.max(0, (viewportEl.scrollHeight || 0) - (viewportEl.clientHeight || 0));
     if (smooth && typeof viewportEl.scrollTo === "function") {
       try {
@@ -2157,6 +2167,7 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
   const onScroll = () => {
     const dist = distanceFromBottom();
     autoScrollEnabled = dist <= nearBottomThreshold;
+    if (viewportEl.dataset) viewportEl.dataset.csgStickyBottom = autoScrollEnabled ? "1" : "0";
     syncScrollPill();
     if ((viewportEl.scrollTop || 0) <= loadOlderThreshold && hasMore && !loadingOlder) {
       loadOlder().catch(() => {});
@@ -2241,7 +2252,7 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
     if (loadOlderBtn) loadOlderBtn.removeEventListener("click", onLoadOlderClick);
     if (scrollPill) {
       scrollPill.removeEventListener("click", onScrollPillClick);
-      if (!opts.scrollToBottomBtn && scrollPill.parentElement) {
+      if (ownsScrollPill && scrollPill.parentElement) {
         scrollPill.remove();
       }
     }
@@ -2268,13 +2279,17 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
 
 export function createInlineErrorBanner({ kind = "connection", message = "", detail = "", onRetry = null, onDismiss = null } = {}) {
   /* Wave 42b: verbatim Antigravity error alert card (main.js border-error/20 bg-error/10 p-3 text-sm text-error) */
+  const normKind = String(kind || "error").toLowerCase();
+  const isQuota = normKind === "quota";
   const banner = document.createElement("div");
-  banner.className = "csg-inline-error-banner w-full box-border rounded-lg border border-error/20 bg-error/10 p-3 text-sm text-error flex items-start gap-2.5";
+  banner.className = isQuota
+    ? "csg-inline-error-banner is-quota w-full box-border rounded-lg p-3 text-sm flex items-start gap-2.5"
+    : "csg-inline-error-banner w-full box-border rounded-lg border border-error/20 bg-error/10 p-3 text-sm text-error flex items-start gap-2.5";
   banner.setAttribute("role", "alert");
-  banner.setAttribute("data-error-kind", String(kind || "error"));
+  banner.setAttribute("data-error-kind", normKind);
 
   const iconWrap = document.createElement("span");
-  iconWrap.className = "inline-flex shrink-0 mt-0.5 text-error";
+  iconWrap.className = "inline-flex shrink-0 mt-0.5 text-current";
   iconWrap.innerHTML = ICON_ERROR_SVG;
   banner.appendChild(iconWrap);
 
@@ -2300,7 +2315,7 @@ export function createInlineErrorBanner({ kind = "connection", message = "", det
     if (typeof onRetry === "function") {
       const retryBtn = document.createElement("button");
       retryBtn.type = "button";
-      retryBtn.className = "csg-error-btn csg-error-btn--retry px-2 py-0.5 rounded-md border border-error/30 bg-transparent text-xs font-medium text-error hover:bg-error/15 cursor-pointer";
+      retryBtn.className = "csg-error-btn csg-error-btn--retry px-2 py-0.5 rounded-md text-xs font-medium cursor-pointer";
       retryBtn.textContent = "Retry";
       retryBtn.addEventListener("click", () => {
         dispatchChatJs2Wasm(J2W_CHAT_NODE.responseRetry, J2W_EV_CLICK, {
@@ -2314,7 +2329,7 @@ export function createInlineErrorBanner({ kind = "connection", message = "", det
     if (typeof onDismiss === "function") {
       const dismissBtn = document.createElement("button");
       dismissBtn.type = "button";
-      dismissBtn.className = "csg-error-btn csg-error-btn--dismiss px-1.5 py-0.5 rounded-md border-0 bg-transparent text-xs text-error/80 hover:text-error cursor-pointer";
+      dismissBtn.className = "csg-error-btn csg-error-btn--dismiss px-1.5 py-0.5 rounded-md border-0 text-xs cursor-pointer";
       dismissBtn.setAttribute("aria-label", "Dismiss");
       dismissBtn.textContent = "Dismiss";
       dismissBtn.addEventListener("click", () => onDismiss());
@@ -6990,21 +7005,60 @@ if (typeof window !== "undefined") {
             const codeEl = box && box.querySelector("pre > code, pre");
             if (codeEl) textToCopy = codeEl.textContent || "";
           }
-          if (textToCopy && navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(textToCopy).catch(() => {});
-          }
           if (act === "chat.code.copy") {
             dispatchChatJs2Wasm(J2W_CHAT_NODE.codeBlockCopy, J2W_EV_CLICK, {
               bytes: textToCopy.length
             });
           }
-          const origLabel = copyBtn.getAttribute("aria-label") || "Copy";
-          copyBtn.innerHTML = ICON_CHECK_SVG;
-          copyBtn.setAttribute("aria-label", "Copied");
-          setTimeout(() => {
-            copyBtn.innerHTML = ICON_COPY_SVG;
-            copyBtn.setAttribute("aria-label", origLabel);
-          }, 1000);
+          if (!copyBtn.dataset.csgOrigAriaLabel) {
+            const cur = copyBtn.getAttribute("aria-label");
+            copyBtn.dataset.csgOrigAriaLabel = (cur && cur !== "Copied" && cur !== "Copy failed") ? cur : "Copy";
+          }
+          const origLabel = copyBtn.dataset.csgOrigAriaLabel;
+          const showCopied = (ok) => {
+            if (copyBtn.__csgCopyResetTimer) clearTimeout(copyBtn.__csgCopyResetTimer);
+            if (ok) {
+              copyBtn.innerHTML = ICON_CHECK_SVG;
+              copyBtn.setAttribute("aria-label", "Copied");
+              copyBtn.setAttribute("title", "Copied");
+              copyBtn.dataset.copied = "1";
+              copyBtn.classList.add("is-copied");
+            } else {
+              copyBtn.setAttribute("aria-label", "Copy failed");
+              copyBtn.setAttribute("title", "Copy failed");
+            }
+            copyBtn.__csgCopyResetTimer = setTimeout(() => {
+              copyBtn.__csgCopyResetTimer = null;
+              copyBtn.innerHTML = ICON_COPY_SVG;
+              copyBtn.setAttribute("aria-label", origLabel);
+              copyBtn.setAttribute("title", origLabel);
+              delete copyBtn.dataset.copied;
+              copyBtn.classList.remove("is-copied");
+            }, 1500);
+          };
+          const fallbackCopy = () => {
+            try {
+              const ta = document.createElement("textarea");
+              ta.value = textToCopy;
+              ta.setAttribute("readonly", "");
+              ta.style.cssText = "position:fixed;top:-9999px;left:-9999px;opacity:0;";
+              document.body.appendChild(ta);
+              ta.select();
+              const ok = document.execCommand("copy");
+              ta.remove();
+              return Boolean(ok);
+            } catch (_) {
+              return false;
+            }
+          };
+          if (textToCopy && navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(textToCopy).then(
+              () => showCopied(true),
+              () => showCopied(fallbackCopy())
+            );
+          } else {
+            showCopied(textToCopy ? fallbackCopy() : true);
+          }
           return;
         }
         const codeWrapBtn = t.closest('button[data-csg-action="chat.code.wrap"]');

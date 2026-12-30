@@ -9,6 +9,8 @@
 .csg-automations-root,
 #csg-automations-root,
 #csg-automations-view.csg-automations-root {
+  container-type: inline-size;
+  container-name: sidecars;
   --secondary-hover: color-mix(in srgb, var(--foreground, #FFFFFF) 12%, transparent);
   --border-strong: var(--card-border, var(--border, rgba(255, 255, 255, 0.08)));
   --focus-ring: rgba(255, 255, 255, 0.26);
@@ -235,6 +237,8 @@ body:has(> #csg-automations-root.agy-shell) {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
+  container-name: sidecars;
   background-color: var(--background, #070708);
   border: 1px solid var(--border, rgba(255, 255, 255, 0.06));
   border-radius: 12px;
@@ -369,6 +373,8 @@ textarea:focus:not(:focus-visible),
   line-height: 20px;
   cursor: pointer;
   user-select: none;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease, filter 120ms ease;
 }
 
@@ -389,7 +395,7 @@ textarea:focus:not(:focus-visible),
 }
 
 .agy-btn-secondary {
-  background-color: color(srgb 0.101961 0.101961 0.121569 / 0.64);
+  background-color: var(--secondary, color(srgb 0.101961 0.101961 0.121569 / 0.64));
   color: var(--secondary-foreground);
   border: none;
 }
@@ -477,6 +483,15 @@ textarea:focus:not(:focus-visible),
   color: var(--foreground);
   font-size: 13px;
   line-height: 18px;
+}
+
+.agy-oauth-callout .agy-btn-secondary {
+  background-color: color-mix(in srgb, var(--foreground, #FFFFFF) 8%, transparent);
+  border: 1px solid var(--border-strong);
+}
+
+.agy-oauth-callout .agy-btn-secondary:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--foreground, #FFFFFF) 14%, transparent);
 }
 
 .agy-oauth-callout-text {
@@ -572,9 +587,9 @@ textarea:focus:not(:focus-visible),
 
 .agy-empty-title {
   margin: 0;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 350;
-  line-height: 26px;
+  line-height: 24px;
   color: var(--foreground);
 }
 
@@ -776,8 +791,8 @@ textarea:focus:not(:focus-visible),
   width: 32px;
   height: 18px;
   border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background-color: rgba(255, 255, 255, 0.14);
+  border: 1px solid color-mix(in srgb, var(--foreground, #FFFFFF) 14%, transparent);
+  background-color: color-mix(in srgb, var(--foreground, #FFFFFF) 16%, transparent);
   padding: 0;
   cursor: pointer;
   flex-shrink: 0;
@@ -785,7 +800,7 @@ textarea:focus:not(:focus-visible),
 }
 
 .agy-switch:hover {
-  background-color: rgba(255, 255, 255, 0.22);
+  background-color: color-mix(in srgb, var(--foreground, #FFFFFF) 24%, transparent);
 }
 
 .agy-switch[aria-checked="true"] {
@@ -804,7 +819,7 @@ textarea:focus:not(:focus-visible),
   width: 12px;
   height: 12px;
   border-radius: 9999px;
-  background-color: var(--foreground);
+  background-color: var(--primary-foreground, #FFFFFF);
   transition: transform 140ms ease;
 }
 
@@ -1054,7 +1069,7 @@ select.agy-select {
 }
 
 .agy-select option {
-  background-color: #131317;
+  background-color: var(--card, #131317);
   color: var(--foreground);
 }
 
@@ -1244,6 +1259,8 @@ select.agy-select {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: 9999px;
   background-color: var(--warning-soft);
@@ -1431,6 +1448,49 @@ select.agy-select {
   opacity: 1;
 }
 
+/* Narrow container layout (e.g. when right side panel is open at 1440px desktop) */
+@container sidecars (max-width: 700px) {
+  .agy-container {
+    padding: 24px 16px 64px;
+  }
+
+  .agy-group-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+
+  .agy-group-header > .agy-group-col {
+    display: none;
+  }
+
+  .agy-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+
+  .agy-row .agy-cell-time,
+  .agy-row .agy-cell-last {
+    display: none;
+  }
+
+  .agy-row-hover-actions {
+    opacity: 0.85;
+  }
+
+  .agy-oauth-callout {
+    flex-wrap: wrap;
+  }
+
+  .agy-remote-chat-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .agy-remote-chat-actions {
+    padding-left: 44px;
+  }
+}
+
 /* Responsive mobile layout (<= 768px): collapse fixed 256px sidebar & 4-col rows to single column */
 @media (max-width: 768px) {
   .agy-shell {
@@ -1461,9 +1521,18 @@ select.agy-select {
   .agy-container {
     width: 100%;
     max-width: 100%;
-    padding-left: 12px;
-    padding-right: 12px;
+    padding: 16px 12px 24px;
+    gap: 14px;
     box-sizing: border-box;
+  }
+
+  .agy-pad-x,
+  .agy-search-wrap {
+    padding: 0;
+  }
+
+  .agy-empty-state {
+    padding: 40px 4px;
   }
 
   .agy-header-row {
@@ -1474,6 +1543,7 @@ select.agy-select {
   .agy-group-header {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
+    padding: 14px 2px 6px;
   }
 
   .agy-group-header > :nth-child(n + 2) {
@@ -1483,11 +1553,39 @@ select.agy-select {
   .agy-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
-    padding: 10px 12px;
+    padding: 12px;
+    margin-bottom: 8px;
     height: auto;
+    border: 1px solid var(--border);
+    background-color: color-mix(in srgb, var(--card, #111114) 55%, transparent);
   }
 
-  .agy-row-actions,
+  .agy-row > .agy-cell-time::before {
+    content: "Next: ";
+    color: var(--muted-foreground);
+    opacity: 0.75;
+  }
+
+  .agy-row > .agy-cell-last::before {
+    content: "Last: ";
+    color: var(--muted-foreground);
+    opacity: 0.75;
+  }
+
+  .agy-row-hover-actions {
+    opacity: 0.9;
+    gap: 4px;
+  }
+
+  .agy-row-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding-top: 8px;
+    margin-top: 2px;
+    border-top: 1px solid var(--border);
+  }
+
   .agy-header-actions {
     flex-wrap: wrap;
     justify-content: flex-start;
@@ -1504,6 +1602,118 @@ select.agy-select {
 
   .agy-remote-chat-actions {
     padding-left: 44px;
+  }
+
+  /* Create & Detail headers stack cleanly on narrow screens */
+  .agy-detail-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .agy-detail-top > .agy-header-actions {
+    justify-content: flex-end;
+  }
+
+  .agy-detail-title {
+    font-size: 18px;
+    line-height: 24px;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  .agy-input-title {
+    font-size: 22px;
+    line-height: 28px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  [data-testid="new-sidecar-modal"] .agy-row-meta,
+  .agy-schedule-controls .agy-row-meta {
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  [data-role="new-sidecar-cron"],
+  [data-role="new-sidecar-project"] {
+    min-width: 0 !important;
+    flex: 1 1 100% !important;
+    width: 100%;
+  }
+
+  .agy-select {
+    max-width: 100%;
+  }
+
+  .agy-day-pills {
+    flex-wrap: wrap;
+  }
+
+  /* Detail pipeline stacks vertically without cramped columns */
+  .agy-pipeline,
+  .agy-pipeline.has-reads {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .agy-pipeline-arrow {
+    display: none;
+  }
+
+  .agy-pipeline-cell + .agy-pipeline-arrow + .agy-pipeline-cell {
+    border-top: 1px solid var(--border);
+  }
+
+  /* Schedule editor rows stack label above controls */
+  .agy-editor-row {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .agy-editor-label {
+    width: auto;
+    padding-top: 0;
+  }
+
+  /* Backoff alert stacks Retry button below error message */
+  .agy-backoff-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  /* Run history rows stack timestamp above readable summary */
+  .agy-run-row {
+    grid-template-columns: 16px minmax(0, 1fr) 16px;
+    grid-template-rows: auto auto;
+    column-gap: 10px;
+    row-gap: 2px;
+    padding: 10px 12px;
+  }
+
+  .agy-run-row > .agy-run-status {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .agy-run-row > .agy-cell-time {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+
+  .agy-run-row > .agy-run-summary {
+    grid-column: 2;
+    grid-row: 2;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .agy-run-row > :last-child {
+    grid-column: 3;
+    grid-row: 1 / span 2;
   }
 }
 }

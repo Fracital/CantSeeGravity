@@ -1078,7 +1078,8 @@ export async function fetchJailsState(apiBase = "", opts = {}) {
   if (res.ok && res.data && res.data.ok !== false) {
     const data = res.data;
     const jails = Array.isArray(data.jails) ? data.jails : [];
-    const activeMode = safeNormalizeMode(data.activeMode || TARGET_MODES.HOST);
+    const hasExplicitActiveMode = typeof data.activeMode === "string" && data.activeMode.trim().length > 0;
+    const activeMode = safeNormalizeMode(hasExplicitActiveMode ? data.activeMode : TARGET_MODES.HOST);
     const activeJail = typeof data.activeJail === "string" ? data.activeJail : "";
     const activeRemoteHost = typeof data.activeRemoteHost === "string" ? data.activeRemoteHost : "";
     const activeRemoteUser = typeof data.activeRemoteUser === "string" ? data.activeRemoteUser : "";
@@ -1089,6 +1090,7 @@ export async function fetchJailsState(apiBase = "", opts = {}) {
       offline: false,
       configPath: typeof data.configPath === "string" ? data.configPath : "",
       firejailAvailable: Boolean(data.firejailAvailable),
+      hasExplicitActiveMode,
       activeMode,
       activeJail,
       activeRemoteHost,
@@ -2277,7 +2279,8 @@ export function renderFirejailManagerPanel(container, opts = {}) {
       `</div>` +
       `<div class="${CARD_CLS}" style="${CARD_STYLE}">` +
       `<div class="${ROW_CLS} csg-fj-row" style="flex-wrap:wrap;gap:8px;">` +
-      `<input type="text" data-fj-field="previewCmd" value="${escapeHtml(panelState.previewCmd)}" placeholder="sh" autocomplete="off" spellcheck="false" class="${INPUT_CLS} font-mono" style="${INPUT_STYLE}flex:1 1 160px;max-width:100%;" />` +
+      `<label class="text-xs text-muted-foreground" for="csg-fj-preview-cmd" style="flex-shrink:0;">Command</label>` +
+      `<input id="csg-fj-preview-cmd" type="text" data-fj-field="previewCmd" aria-label="Command to preview" value="${escapeHtml(panelState.previewCmd)}" placeholder="sh" autocomplete="off" spellcheck="false" class="${INPUT_CLS} font-mono" style="${INPUT_STYLE}flex:1 1 160px;max-width:100%;" />` +
       `<button type="button" data-fj-copy-preview="1" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">${FJ_SVG.copy}<span>Copy</span></button>` +
       `</div>` +
       `<div class="csg-fj-field-row">` +

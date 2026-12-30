@@ -170,18 +170,29 @@ static bool is_safe_url(const uint8_t *url, uint32_t len, bool is_image) {
 /* --- Inline Markdown parser (single-pass, zero regex) --- */
 
 static uint32_t find_char(const uint8_t *s, uint32_t start, uint32_t end, uint8_t ch) {
-	for (uint32_t i = start; i < end; ++i) {
-		if (s[i] == ch) return i;
+	if (start >= end) return end;
+	const uint8_t *p = (const uint8_t *)memchr(s + start, (int)ch, (size_t)(end - start));
+	return p ? (uint32_t)(p - s) : end;
+}
+
+static uint32_t find_pair(const uint8_t *s, uint32_t start, uint32_t end, uint8_t ch) {
+	uint32_t i = start;
+	while (i + 1u < end) {
+		const uint8_t *p = (const uint8_t *)memchr(s + i, (int)ch, (size_t)(end - 1u - i));
+		if (!p) return end;
+		uint32_t idx = (uint32_t)(p - s);
+		if (s[idx + 1u] == ch) return idx;
+		i = idx + 1u;
 	}
 	return end;
 }
 
-static uint32_t find_pair(const uint8_t *s, uint32_t start, uint32_t end, uint8_t ch) {
-	for (uint32_t i = start; i + 1u < end; ++i) {
-		if (s[i] == ch && s[i + 1u] == ch) return i;
-	}
-	return end;
-}
+/* Inline special bytes: ` * ~ _ ! [ h & < > " */
+static const uint8_t k_md_inline_special[256] = {
+	['`'] = 1u, ['*'] = 1u, ['~'] = 1u, ['_'] = 1u,
+	['!'] = 1u, ['['] = 1u, ['h'] = 1u,
+	['&'] = 1u, ['<'] = 1u, ['>'] = 1u, ['"'] = 1u
+};
 
 static bool is_word_char(uint8_t c) {
 	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
@@ -195,6 +206,12 @@ static bool is_url_char(uint8_t c) {
 static void render_inline(html_buf_t *hb, const uint8_t *s, uint32_t len, bool in_link) {
 	uint32_t i = 0u;
 	while (i < len && !hb->overflow) {
+		uint32_t plain_start = i;
+		while (i < len && !k_md_inline_special[s[i]]) i++;
+		if (i > plain_start) {
+			hb_put_bytes(hb, s + plain_start, i - plain_start);
+			if (i >= len || hb->overflow) break;
+		}
 		uint8_t c = s[i];
 
 		/* Inline code span: `...` */
@@ -401,8 +418,8 @@ typedef struct line_slice {
 static line_slice_t next_line(const uint8_t *md, uint32_t md_len, uint32_t *pos) {
 	line_slice_t ls;
 	uint32_t s = *pos;
-	uint32_t e = s;
-	while (e < md_len && md[e] != '\n') e++;
+	const uint8_t *nl = (const uint8_t *)memchr(md + s, '\n', (size_t)(md_len - s));
+	uint32_t e = nl ? (uint32_t)(nl - md) : md_len;
 	ls.ptr = md + s;
 	ls.len = (e > s && md[e - 1u] == '\r') ? (e - s - 1u) : (e - s);
 	*pos = (e < md_len) ? (e + 1u) : md_len;
@@ -512,10 +529,7 @@ static bool parse_ul_line(line_slice_t ls, line_slice_t *inner) {
 }
 
 static bool line_has_pipe(line_slice_t ls) {
-	for (uint32_t i = 0u; i < ls.len; ++i) {
-		if (ls.ptr[i] == '|') return true;
-	}
-	return false;
+	return memchr(ls.ptr, '|', (size_t)ls.len) != NULL;
 }
 
 static bool is_table_sep(line_slice_t ls) {

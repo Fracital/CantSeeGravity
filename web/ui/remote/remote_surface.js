@@ -641,8 +641,6 @@ export function createRemoteHubController(options = {}) {
             (payloadJson) => window.CSGRuntime.encodeQr(payloadJson, { ecc: 3, centerBrandHole: true }),
             { centerMarkVerified: true }
           );
-        } else if (renderMod && typeof renderMod.renderQrSvg === "function") {
-          onRenderQrSvg = (payload) => renderMod.renderQrSvg(payload);
         }
         qrModalCtrl = modalMod.wireQrSyncModal({
           onMintEnrollment: mintQrEnrollment,
@@ -652,16 +650,7 @@ export function createRemoteHubController(options = {}) {
       }
     }
     if (qrModalCtrl) {
-      await qrModalCtrl.open(openerEl);
-      if (mode === "scan") {
-        if (typeof qrModalCtrl.startScanner === "function") {
-          await qrModalCtrl.startScanner();
-        } else if (typeof qrModalCtrl.switchMode === "function") {
-          qrModalCtrl.switchMode("scan");
-        }
-      } else if (typeof qrModalCtrl.switchMode === "function") {
-        qrModalCtrl.switchMode("present");
-      }
+      await qrModalCtrl.open(openerEl, mode);
       return true;
     }
     return false;
@@ -782,6 +771,41 @@ export function createRemoteHubController(options = {}) {
   background: var(--sidebar-secondary, rgba(255, 255, 255, 0.09));
   color: var(--foreground, #fff);
 }
+#csg-remote-trust-dialog .csg-rh-close:active {
+  background: color-mix(in srgb, var(--foreground, #fff) 16%, transparent);
+  transform: scale(0.96);
+}
+#csg-remote-trust-dialog .csg-rh-tab {
+  transition: background-color 120ms ease, color 120ms ease, filter 120ms ease, transform 90ms ease;
+}
+#csg-remote-trust-dialog .csg-rh-tab:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+#csg-remote-trust-dialog .csg-rh-tab:active:not(:disabled) {
+  filter: brightness(0.92);
+  transform: translateY(0.5px) scale(0.98);
+}
+#csg-remote-trust-dialog [data-testid="ssh-connect-button"] {
+  transition: filter 120ms ease, transform 90ms ease, box-shadow 120ms ease;
+}
+#csg-remote-trust-dialog [data-testid="ssh-connect-button"]:hover:not(:disabled) {
+  filter: brightness(1.1);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--primary, #d6006c) 38%, transparent);
+}
+#csg-remote-trust-dialog [data-testid="ssh-connect-button"]:active:not(:disabled) {
+  filter: brightness(0.92);
+  transform: translateY(0.5px) scale(0.98);
+}
+#csg-remote-trust-dialog .csg-select-pill:not([data-testid="ssh-connect-button"]) {
+  transition: background-color 120ms ease, color 120ms ease, filter 120ms ease, transform 90ms ease;
+}
+#csg-remote-trust-dialog .csg-select-pill:not([data-testid="ssh-connect-button"]):hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+#csg-remote-trust-dialog .csg-select-pill:not([data-testid="ssh-connect-button"]):active:not(:disabled) {
+  filter: brightness(0.92);
+  transform: translateY(0.5px) scale(0.98);
+}
 #csg-remote-trust-dialog .csg-rh-host-row {
   display: flex;
   align-items: center;
@@ -803,6 +827,9 @@ export function createRemoteHubController(options = {}) {
 }
 #csg-remote-trust-dialog .csg-rh-host-row:hover {
   background: var(--muted, rgba(255, 255, 255, 0.05));
+}
+#csg-remote-trust-dialog .csg-rh-host-row:active {
+  background: color-mix(in srgb, var(--foreground, #fff) 10%, transparent);
 }
 #csg-remote-trust-dialog .csg-settings-row {
   display: flex;
@@ -863,31 +890,29 @@ export function createRemoteHubController(options = {}) {
 }
 @media (max-width: 767px) {
   [data-csg-remote-center="1"] {
-    padding: 0 !important;
-    align-items: stretch !important;
-    justify-content: stretch !important;
+    padding: max(16px, env(safe-area-inset-top, 0px)) 12px max(16px, env(safe-area-inset-bottom, 0px)) 12px !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
   #csg-remote-trust-dialog {
-    width: 100vw !important;
-    max-width: 100vw !important;
-    height: 100dvh !important;
-    max-height: 100dvh !important;
-    border-radius: 0 !important;
-    border: none !important;
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    height: auto !important;
+    max-height: calc(100dvh - max(32px, env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px) + 24px)) !important;
+    border-radius: 16px !important;
+    border: 1px solid var(--agy-theme-border, var(--card-border, rgba(255, 255, 255, 0.10))) !important;
     padding-top: 0 !important;
     padding-bottom: 0 !important;
   }
   #csg-remote-trust-dialog .csg-rh-header {
-    padding-top: calc(8px + env(safe-area-inset-top, 0px));
-    padding-left: 12px;
-    padding-right: 6px;
+    padding: 8px 8px 8px 12px;
   }
   #csg-remote-trust-dialog .csg-rh-tab {
-    min-height: 40px;
+    min-height: 36px;
     padding: 0 10px;
   }
   #csg-remote-trust-dialog .csg-rh-body {
-    padding: 14px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+    padding: 14px;
   }
   #csg-remote-trust-dialog [data-testid="ssh-connect-host-input"] {
     min-height: 44px;
@@ -990,10 +1015,16 @@ export function createRemoteHubController(options = {}) {
       firejailPanelCtrl = null;
     };
 
+    let portalClosed = false;
     const closePortal = () => {
+      if (portalClosed) return;
+      portalClosed = true;
       destroyFirejailPanel();
       if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
-        document.removeEventListener("keydown", onKeyDown);
+        document.removeEventListener("keydown", onKeyDown, true);
+      }
+      if (typeof window !== "undefined" && window.CSGOverlayCoordinator && typeof window.CSGOverlayCoordinator.release === "function") {
+        window.CSGOverlayCoordinator.release("remote-trust-dialog");
       }
       if (activeDialogCtx && activeDialogCtx.portal === portal) {
         activeDialogCtx = null;
@@ -1003,10 +1034,22 @@ export function createRemoteHubController(options = {}) {
         try { prevFocus.focus({ preventScroll: true }); } catch (_) { prevFocus.focus(); }
       }
     };
+    if (typeof window !== "undefined" && window.CSGOverlayCoordinator) {
+      if (typeof window.CSGOverlayCoordinator.claim === "function") {
+        window.CSGOverlayCoordinator.claim("remote-trust-dialog", closePortal);
+      }
+      if (typeof window.CSGOverlayCoordinator.push === "function") {
+        window.CSGOverlayCoordinator.push("remote-trust-dialog", closePortal);
+      }
+    }
 
     const onKeyDown = (ev) => {
       if (ev.key === "Escape") {
+        const topId = typeof window !== "undefined" && window.CSGOverlayCoordinator?.peek?.();
+        if (topId && topId !== "remote-trust-dialog") return;
         ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
         closePortal();
       }
     };
@@ -1018,7 +1061,7 @@ export function createRemoteHubController(options = {}) {
       }
     });
     if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
-      document.addEventListener("keydown", onKeyDown);
+      document.addEventListener("keydown", onKeyDown, true);
     }
 
     const renderBody = () => {
@@ -1033,8 +1076,8 @@ export function createRemoteHubController(options = {}) {
       const fjTabCls = !sshTabActive
         ? "csg-rh-tab agy-button agy-button-sm inline-flex items-center justify-center rounded-full px-3 h-8 text-xs font-medium bg-primary text-primary-foreground border-none cursor-pointer gap-1.5"
         : "csg-rh-tab agy-button agy-button-sm inline-flex items-center justify-center rounded-full px-3 h-8 text-xs font-medium bg-transparent text-muted-foreground hover:text-foreground border-none cursor-pointer gap-1.5";
-      const sshTabStyle = `${tabBaseStyle}${sshTabActive ? "background:var(--primary,#2F71E3);color:var(--primary-foreground,#fff);" : "background:transparent;color:var(--muted-foreground,#87888f);"}`;
-      const fjTabStyle = `${tabBaseStyle}${!sshTabActive ? "background:var(--primary,#2F71E3);color:var(--primary-foreground,#fff);" : "background:transparent;color:var(--muted-foreground,#87888f);"}`;
+      const sshTabStyle = `${tabBaseStyle}${sshTabActive ? "background:var(--primary,#d6006c);color:var(--primary-foreground,#fff);" : "background:transparent;color:var(--muted-foreground,#87888f);"}`;
+      const fjTabStyle = `${tabBaseStyle}${!sshTabActive ? "background:var(--primary,#d6006c);color:var(--primary-foreground,#fff);" : "background:transparent;color:var(--muted-foreground,#87888f);"}`;
 
       const headerHtml =
         `<div class="csg-rh-header" style="flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 14px;border-bottom:1px solid var(--border,rgba(255,255,255,0.08));min-height:56px;box-sizing:border-box;">` +
@@ -1093,7 +1136,7 @@ export function createRemoteHubController(options = {}) {
               const aliasAttr = escapeHtml(h.alias);
               const subtitle = h.host && h.host !== h.alias ? escapeHtml(h.host) : `ssh-remote+${aliasAttr}`;
               const rowBg = active
-                ? "background:color-mix(in srgb,var(--primary,#2F71E3) 8%,transparent);"
+                ? "background:color-mix(in srgb,var(--primary,#d6006c) 8%,transparent);"
                 : "";
               const statusBadge = active
                 ? `<span class="csg-settings-status-pill" data-status="connected" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;background:var(--secondary,rgba(255,255,255,0.075));color:var(--foreground,#fff);">Connected</span>`
@@ -1137,7 +1180,7 @@ export function createRemoteHubController(options = {}) {
         `<p class="text-xs text-muted-foreground" style="margin:0;">Enter a host to connect via SSH or choose a configured host below.</p>` +
         `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;">` +
         `<input type="text" data-autofocus="true" data-testid="ssh-connect-host-input" placeholder="user@host:port" autocomplete="off" autocapitalize="off" spellcheck="false" class="csg-settings-input flex-1 min-w-0 rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground outline-none" style="flex:1 1 180px;min-width:0;min-height:34px;padding:6px 10px;border-radius:8px;border:1px solid var(--agy-theme-border,var(--border,rgba(255,255,255,0.08)));background:color-mix(in srgb,var(--agy-theme-input-bg,var(--sidebar-muted,rgba(255,255,255,0.05))) 68%,transparent);color:var(--foreground,#ececef);font-size:13px;box-sizing:border-box;" />` +
-        `<button type="button" data-testid="ssh-connect-button" class="csg-select-pill agy-button agy-button-md inline-flex items-center justify-center font-medium cursor-pointer bg-primary text-primary-foreground border-none rounded-full px-4" style="background:var(--primary,#2F71E3);color:var(--primary-foreground,#fff);border:none;border-radius:9999px;height:34px;padding:0 16px;font-size:13px;font-weight:500;cursor:pointer;flex-shrink:0;">Connect</button>` +
+        `<button type="button" data-testid="ssh-connect-button" class="csg-select-pill agy-button agy-button-md inline-flex items-center justify-center font-medium cursor-pointer bg-primary text-primary-foreground border-none rounded-full px-4" style="background:var(--primary,#d6006c);color:var(--primary-foreground,#fff);border:none;border-radius:9999px;height:34px;padding:0 16px;font-size:13px;font-weight:500;cursor:pointer;flex-shrink:0;">Connect</button>` +
         `</div>` +
         `<div role="group" data-testid="ssh-config-file" class="flex items-center gap-1 min-w-0 text-xs text-muted-foreground">` +
         `<span class="flex items-center gap-1 min-w-0"><span class="shrink-0">Config: </span><span data-testid="ssh-config-file-name" class="min-w-0 truncate text-foreground">~/.ssh/config</span></span>` +

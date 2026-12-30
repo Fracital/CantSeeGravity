@@ -28,14 +28,21 @@ static int csg_strcasecmp_ascii(const char *a, const char *b) {
 
 static bool csg_contains_ci(const char *hay, const char *needle) {
     if (!hay || !needle || !*needle) return false;
-    size_t nlen = strlen(needle);
+    uint8_t n0 = csg_ascii_lower((uint8_t)needle[0]);
+    if (needle[1] == '\0') {
+        for (const char *p = hay; *p; p++) {
+            if (csg_ascii_lower((uint8_t)*p) == n0) return true;
+        }
+        return false;
+    }
     for (const char *p = hay; *p; p++) {
-        size_t i = 0;
-        while (i < nlen && p[i] &&
+        if (csg_ascii_lower((uint8_t)*p) != n0) continue;
+        size_t i = 1u;
+        while (needle[i] && p[i] &&
                csg_ascii_lower((uint8_t)p[i]) == csg_ascii_lower((uint8_t)needle[i])) {
             i++;
         }
-        if (i == nlen) return true;
+        if (needle[i] == '\0') return true;
     }
     return false;
 }
@@ -265,18 +272,48 @@ int32_t csg_acct_resolve_active(
     return -1;
 }
 
+/* Fast ring level+pct evaluation without circumference/dash trig math. */
+static inline void csg_acct_ring_eval_fast(
+    double remaining_frac,
+    bool disabled_gated,
+    csg_acct_ring_level_t *out_level,
+    int32_t *out_pct
+) {
+    if (disabled_gated) {
+        *out_level = CSG_RING_LOW;
+        *out_pct = 0;
+        return;
+    }
+    if (!isfinite(remaining_frac) || remaining_frac < 0.0) {
+        *out_level = CSG_RING_UNKNOWN;
+        *out_pct = -1;
+        return;
+    }
+    double f = remaining_frac > 1.0 ? 1.0 : remaining_frac;
+    if (f >= 0.5) {
+        *out_level = CSG_RING_OK;
+    } else if (f >= 0.2) {
+        *out_level = CSG_RING_WARN;
+    } else {
+        *out_level = CSG_RING_LOW;
+    }
+    *out_pct = (int32_t)(f * 100.0 + 0.5);
+}
+
 static double csg_acct_avg_known_quota(const csg_acct_hot_entry_t *e) {
-    double sum = 0.0;
+    int32_t sum = 0;
     int known = 0;
     for (uint32_t c = 0u; c < CSG_ACCT_RING_COLS; c++) {
         bool dis = ((e->ring_disabled_mask >> c) & 1u) != 0u;
-        csg_acct_ring_state_t st = csg_acct_ring_eval(e->ring_frac[c], dis, CSG_ACCT_DEFAULT_RING_RADIUS);
-        if (st.known) {
-            sum += (double)st.pct;
+        csg_acct_ring_level_t lvl;
+        int32_t pct;
+        csg_acct_ring_eval_fast(e->ring_frac[c], dis, &lvl, &pct);
+        if (pct >= 0) {
+            sum += pct;
             known++;
         }
     }
-    return known > 0 ? (sum / (double)known) : -1.0;
+    return known > 0 ? ((double)sum / (double)known) : -1.0;
 }
 
 static const char *csg_acct_sort_name(const csg_acct_hot_entry_t *e) {
@@ -286,39 +323,34 @@ static const char *csg_acct_sort_name(const csg_acct_hot_entry_t *e) {
     return "";
 }
 
-static int csg_acct_compare_entries(const csg_acct_hot_entry_t *entries, uint32_t ia, uint32_t ib) {
-    const csg_acct_hot_entry_t *a = &entries[ia];
-    const csg_acct_hot_entry_t *b = &entries[ib];
+typedef struct csg_acct_sort_key {
+    uint8_t provider;
+    uint8_t active_in;
+    uint8_t in_pool;
+    uint8_t plan_rank;
+    double avg_quota;
+    const char *name;
+} csg_acct_sort_key_t;
+
+static int csg_acct_compare_keys(const csg_acct_sort_key_t *keys, uint32_t ia, uint32_t ib) {
+    const csg_acct_sort_key_t *a = &keys[ia];
+    const csg_acct_sort_key_t *b = &keys[ib];
 
     /* 1. Provider group order (Antigravity first, then Claude, AI Studio, ...). */
     if (a->provider != b->provider) {
         return (a->provider < b->provider) ? -1 : 1;
     }
-
     /* 2. Active in-pool non-suspended first. */
-    bool a_in = (a->flags & CSG_ACCT_FLAG_IN_POOL) != 0u && (a->flags & CSG_ACCT_FLAG_SUSPENDED) == 0u;
-    bool b_in = (b->flags & CSG_ACCT_FLAG_IN_POOL) != 0u && (b->flags & CSG_ACCT_FLAG_SUSPENDED) == 0u;
-    bool a_act = a_in && ((a->flags & CSG_ACCT_FLAG_ACTIVE) != 0u);
-    bool b_act = b_in && ((b->flags & CSG_ACCT_FLAG_ACTIVE) != 0u);
-    if (a_act != b_act) return a_act ? -1 : 1;
-
+    if (a->active_in != b->active_in) return a->active_in ? -1 : 1;
     /* 3. In-pool before excluded/suspended. */
-    if (a_in != b_in) return a_in ? -1 : 1;
-
+    if (a->in_pool != b->in_pool) return a->in_pool ? -1 : 1;
     /* 4. Higher plan tier rank first. */
-    uint32_t ra = csg_acct_plan_rank(csg_acct_classify_plan(a->plan_raw));
-    uint32_t rb = csg_acct_plan_rank(csg_acct_classify_plan(b->plan_raw));
-    if (ra != rb) return (ra > rb) ? -1 : 1;
-
+    if (a->plan_rank != b->plan_rank) return (a->plan_rank > b->plan_rank) ? -1 : 1;
     /* 5. Higher average known quota first. */
-    double qa = csg_acct_avg_known_quota(a);
-    double qb = csg_acct_avg_known_quota(b);
-    if (qa != qb) return (qa > qb) ? -1 : 1;
-
+    if (a->avg_quota != b->avg_quota) return (a->avg_quota > b->avg_quota) ? -1 : 1;
     /* 6. Case-insensitive display label. */
-    int cmp = csg_strcasecmp_ascii(csg_acct_sort_name(a), csg_acct_sort_name(b));
+    int cmp = csg_strcasecmp_ascii(a->name, b->name);
     if (cmp != 0) return cmp;
-
     /* 7. Stable tie-break on original index. */
     return (ia < ib) ? -1 : (ia > ib ? 1 : 0);
 }
@@ -330,14 +362,25 @@ uint32_t csg_acct_sort_indices(
 ) {
     if (!entries || !out_indices || count == 0u) return 0u;
     uint32_t limit = count > CSG_ACCT_HOT_MAX ? CSG_ACCT_HOT_MAX : count;
+    /* Precompute sort keys once in O(N) to avoid O(N^2) plan/ring re-evaluation. */
+    csg_acct_sort_key_t keys[CSG_ACCT_HOT_MAX];
     for (uint32_t i = 0u; i < limit; i++) {
+        const csg_acct_hot_entry_t *e = &entries[i];
+        bool in_p = (e->flags & CSG_ACCT_FLAG_IN_POOL) != 0u &&
+                    (e->flags & CSG_ACCT_FLAG_SUSPENDED) == 0u;
+        keys[i].provider = e->provider;
+        keys[i].in_pool = in_p ? 1u : 0u;
+        keys[i].active_in = (in_p && (e->flags & CSG_ACCT_FLAG_ACTIVE) != 0u) ? 1u : 0u;
+        keys[i].plan_rank = (uint8_t)csg_acct_plan_rank(csg_acct_classify_plan(e->plan_raw));
+        keys[i].avg_quota = csg_acct_avg_known_quota(e);
+        keys[i].name = csg_acct_sort_name(e);
         out_indices[i] = i;
     }
-    /* Insertion sort: zero heap allocation, O(N) on nearly-sorted pools. */
+    /* Insertion sort over precomputed keys: zero heap allocation, stable. */
     for (uint32_t i = 1u; i < limit; i++) {
         uint32_t cur = out_indices[i];
         uint32_t j = i;
-        while (j > 0u && csg_acct_compare_entries(entries, cur, out_indices[j - 1u]) < 0) {
+        while (j > 0u && csg_acct_compare_keys(keys, cur, out_indices[j - 1u]) < 0) {
             out_indices[j] = out_indices[j - 1u];
             j--;
         }
@@ -359,9 +402,11 @@ uint64_t csg_acct_row_sig(const csg_acct_hot_entry_t *entry) {
 
     for (uint32_t c = 0u; c < CSG_ACCT_RING_COLS; c++) {
         bool dis = ((entry->ring_disabled_mask >> c) & 1u) != 0u;
-        csg_acct_ring_state_t st = csg_acct_ring_eval(entry->ring_frac[c], dis, CSG_ACCT_DEFAULT_RING_RADIUS);
-        uint8_t tag = (uint8_t)((dis ? 0x80u : 0u) | ((uint8_t)st.level & 0x0fu));
-        int16_t pct16 = (int16_t)st.pct;
+        csg_acct_ring_level_t lvl;
+        int32_t pct;
+        csg_acct_ring_eval_fast(entry->ring_frac[c], dis, &lvl, &pct);
+        uint8_t tag = (uint8_t)((dis ? 0x80u : 0u) | ((uint8_t)lvl & 0x0fu));
+        int16_t pct16 = (int16_t)pct;
         h = csg_fnv_bytes(h, &tag, sizeof(tag));
         h = csg_fnv_bytes(h, &pct16, sizeof(pct16));
     }
@@ -382,7 +427,21 @@ uint32_t csg_acct_diff_rows(
     uint32_t p_lim = prev_count > CSG_ACCT_HOT_MAX ? CSG_ACCT_HOT_MAX : prev_count;
     uint32_t n_lim = next_count > CSG_ACCT_HOT_MAX ? CSG_ACCT_HOT_MAX : next_count;
     uint8_t matched_prev[CSG_ACCT_HOT_MAX];
-    memset(matched_prev, 0, sizeof(matched_prev));
+    memset(matched_prev, 0, p_lim);
+
+    /* Open-addressed 512-slot hash index over prev_keys (load <= 0.5). */
+    uint16_t hash_idx[512];
+    if (prev_keys && p_lim > 8u) {
+        memset(hash_idx, 0xff, sizeof(hash_idx));
+        for (uint32_t pi = 0u; pi < p_lim; pi++) {
+            uint64_t k = prev_keys[pi];
+            uint32_t slot = (uint32_t)((k ^ (k >> 32) ^ (k >> 17)) & 511u);
+            while (hash_idx[slot] != 0xffffu) {
+                slot = (slot + 1u) & 511u;
+            }
+            hash_idx[slot] = (uint16_t)pi;
+        }
+    }
 
     uint32_t op_count = 0u;
 
@@ -391,11 +450,24 @@ uint32_t csg_acct_diff_rows(
         uint64_t ns = next_sigs ? next_sigs[ni] : 0u;
         int32_t found = -1;
         if (prev_keys) {
-            for (uint32_t pi = 0u; pi < p_lim; pi++) {
-                if (!matched_prev[pi] && prev_keys[pi] == nk) {
-                    found = (int32_t)pi;
-                    matched_prev[pi] = 1u;
-                    break;
+            if (p_lim > 8u) {
+                uint32_t slot = (uint32_t)((nk ^ (nk >> 32) ^ (nk >> 17)) & 511u);
+                while (hash_idx[slot] != 0xffffu) {
+                    uint32_t pi = hash_idx[slot];
+                    if (!matched_prev[pi] && prev_keys[pi] == nk) {
+                        found = (int32_t)pi;
+                        matched_prev[pi] = 1u;
+                        break;
+                    }
+                    slot = (slot + 1u) & 511u;
+                }
+            } else {
+                for (uint32_t pi = 0u; pi < p_lim; pi++) {
+                    if (!matched_prev[pi] && prev_keys[pi] == nk) {
+                        found = (int32_t)pi;
+                        matched_prev[pi] = 1u;
+                        break;
+                    }
                 }
             }
         }
@@ -587,21 +659,35 @@ uint32_t csg_hot_accounts_process_buf(
 
     for (uint32_t i = 0u; i < count; i++) {
         const csg_acct_hot_entry_t *e = &entries[i];
-        uint64_t sig = csg_acct_row_sig(e);
+        uint64_t h = 14695981039346656037ULL;
+        h = csg_fnv_str(h, e->key);
+        h = csg_fnv_str(h, e->email);
+        h = csg_fnv_str(h, e->nickname);
+        h = csg_fnv_str(h, e->plan_raw);
+        h = csg_fnv_bytes(h, &e->provider, sizeof(e->provider));
+        h = csg_fnv_bytes(h, &e->flags, sizeof(e->flags));
+
+        for (uint32_t c = 0u; c < CSG_ACCT_RING_COLS; c++) {
+            bool dis = ((e->ring_disabled_mask >> c) & 1u) != 0u;
+            csg_acct_ring_level_t lvl;
+            int32_t pct;
+            csg_acct_ring_eval_fast(e->ring_frac[c], dis, &lvl, &pct);
+            uint8_t tag = (uint8_t)((dis ? 0x80u : 0u) | ((uint8_t)lvl & 0x0fu));
+            int16_t pct16 = (int16_t)pct;
+            h = csg_fnv_bytes(h, &tag, sizeof(tag));
+            h = csg_fnv_bytes(h, &pct16, sizeof(pct16));
+            out_buf[out_pos + 14u + c] = (uint8_t)lvl;
+            out_buf[out_pos + 18u + c] = (uint8_t)(int8_t)(pct < 0 ? -1 : pct);
+        }
+
         uint32_t badges = csg_acct_classify_badges(e->flags);
         csg_acct_plan_kind_t pk = csg_acct_classify_plan(e->plan_raw);
         uint32_t prank = csg_acct_plan_rank(pk);
 
-        csg_wr_u64(out_buf + out_pos + 0, sig);
+        csg_wr_u64(out_buf + out_pos + 0, h);
         csg_wr_u32(out_buf + out_pos + 8, badges);
         out_buf[out_pos + 12] = (uint8_t)pk;
         out_buf[out_pos + 13] = (uint8_t)prank;
-        for (uint32_t c = 0u; c < CSG_ACCT_RING_COLS; c++) {
-            bool dis = ((e->ring_disabled_mask >> c) & 1u) != 0u;
-            csg_acct_ring_state_t st = csg_acct_ring_eval(e->ring_frac[c], dis, CSG_ACCT_DEFAULT_RING_RADIUS);
-            out_buf[out_pos + 14u + c] = (uint8_t)st.level;
-            out_buf[out_pos + 18u + c] = (uint8_t)(int8_t)(st.pct < 0 ? -1 : st.pct);
-        }
         out_buf[out_pos + 22] = 0u;
         out_buf[out_pos + 23] = 0u;
         out_pos += 24u;

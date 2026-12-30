@@ -44,7 +44,7 @@ html:not(.agy-custom-theme-active)[data-theme="stock-dark"] {
   --csg-selection-tint: color-mix(in srgb, var(--agy-m3-accent, var(--primary, #d6006c)) 10%, transparent);
   --agy-m3-accent: #d6006c;
   --agy-m3-surface-hover: rgba(232, 234, 237, 0.08);
-  --agy-m3-surface-active: rgba(138, 180, 248, 0.14);
+  --agy-m3-surface-active: color-mix(in srgb, var(--agy-m3-accent, var(--primary, #d6006c)) 14%, transparent);
   --focus-ring-color: rgb(0 0 0 / 0.10);
   --shell-canvas: #0b0b0e;
 }
@@ -190,10 +190,14 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 }
 
 #csg-composer-snow-overlay > canvas,
-[data-testid="holiday-snow-overlay"] > canvas,
-[data-testid="holiday-frost-overlay"] > canvas {
+[data-testid="holiday-snow-overlay"] > canvas {
   will-change: transform !important;
   transform: translateZ(0) !important;
+  backface-visibility: hidden !important;
+}
+
+[data-testid="holiday-frost-overlay"] > canvas {
+  will-change: auto !important;
   backface-visibility: hidden !important;
 }
 
@@ -616,15 +620,11 @@ html:not(.agy-custom-theme-active)[data-theme="christmas"] {
   overflow: hidden;
 }
 
-/* Captured composer menus positioned relative to #csg-composer-root (655, 833) */
+/* Crisp 1-axis scaleY unfurl matching real Antigravity popovers (no horizontal shrink or overshoot) */
 @keyframes csgComposerMenuIn {
   0% {
     opacity: 0;
-    transform: translate3d(0, 6px, 0) scale(0.96);
-  }
-  65% {
-    opacity: 1;
-    transform: translate3d(0, -1.5px, 0) scale(1.005);
+    transform: translate3d(0, 4px, 0) scaleY(0.94);
   }
   100% {
     opacity: 1;
@@ -651,7 +651,7 @@ html:not(.agy-custom-theme-active)[data-theme="christmas"] {
 }
 
 .csg-composer-menu:not([hidden]) {
-  animation: csgComposerMenuIn 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: csgComposerMenuIn 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .csg-composer-menu[hidden] {
@@ -836,11 +836,11 @@ html:not(.agy-custom-theme-active)[data-theme="christmas"] {
 /* Verbatim T_b slash/mention popout scroll cap and z-index above floating scroll button */
 [data-mention-menu] {
   z-index: 2147482000;
-  transform-origin: bottom left;
+  transform-origin: bottom center;
 }
 
 [data-mention-menu]:not([hidden]) {
-  animation: csgComposerMenuIn 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: csgComposerMenuIn 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 [data-mention-menu] > div:first-child {

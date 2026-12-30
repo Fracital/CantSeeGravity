@@ -70,20 +70,54 @@ function syncHScrollFade(el) {
   if (!el || typeof el.scrollWidth !== "number") return;
   const maxScroll = el.scrollWidth - el.clientWidth;
   if (maxScroll <= 2) {
-    el.removeAttribute("data-scroll-left");
-    el.removeAttribute("data-scroll-right");
+    if (el.hasAttribute("data-scroll-left")) el.removeAttribute("data-scroll-left");
+    if (el.hasAttribute("data-scroll-right")) el.removeAttribute("data-scroll-right");
     return;
   }
-  if (el.scrollLeft > 2) el.setAttribute("data-scroll-left", "1");
-  else el.removeAttribute("data-scroll-left");
-  if (el.scrollLeft < maxScroll - 2) el.setAttribute("data-scroll-right", "1");
-  else el.removeAttribute("data-scroll-right");
+  const wantLeft = el.scrollLeft > 2;
+  const wantRight = el.scrollLeft < maxScroll - 2;
+  if (wantLeft) {
+    if (!el.hasAttribute("data-scroll-left")) el.setAttribute("data-scroll-left", "1");
+  } else if (el.hasAttribute("data-scroll-left")) {
+    el.removeAttribute("data-scroll-left");
+  }
+  if (wantRight) {
+    if (!el.hasAttribute("data-scroll-right")) el.setAttribute("data-scroll-right", "1");
+  } else if (el.hasAttribute("data-scroll-right")) {
+    el.removeAttribute("data-scroll-right");
+  }
 }
 
+let _hscrollFadeRaf = 0;
 function syncAllHScrollFades() {
   if (typeof document === "undefined") return;
-  const list = document.querySelectorAll(HSCROLL_SELECTOR);
-  for (const el of list) syncHScrollFade(el);
+  if (_hscrollFadeRaf) return;
+  _hscrollFadeRaf = window.requestAnimationFrame(() => {
+    _hscrollFadeRaf = 0;
+    const list = document.querySelectorAll(HSCROLL_SELECTOR);
+    const measurements = [];
+    for (const el of list) {
+      if (!el || typeof el.scrollWidth !== "number") continue;
+      measurements.push([el, el.scrollWidth - el.clientWidth, el.scrollLeft]);
+    }
+    for (const [el, maxScroll, scrollLeft] of measurements) {
+      if (maxScroll <= 2) {
+        if (el.hasAttribute("data-scroll-left")) el.removeAttribute("data-scroll-left");
+        if (el.hasAttribute("data-scroll-right")) el.removeAttribute("data-scroll-right");
+        continue;
+      }
+      if (scrollLeft > 2) {
+        if (!el.hasAttribute("data-scroll-left")) el.setAttribute("data-scroll-left", "1");
+      } else if (el.hasAttribute("data-scroll-left")) {
+        el.removeAttribute("data-scroll-left");
+      }
+      if (scrollLeft < maxScroll - 2) {
+        if (!el.hasAttribute("data-scroll-right")) el.setAttribute("data-scroll-right", "1");
+      } else if (el.hasAttribute("data-scroll-right")) {
+        el.removeAttribute("data-scroll-right");
+      }
+    }
+  });
 }
 
 function scrollTabIntoViewSafe(tabEl) {
@@ -176,12 +210,19 @@ function formatTargetShort(target) {
   return { label: hostLabel, hostLabel, jailLabel: "", mode: "remote", jail: "", host };
 }
 
+let activeMobileSheetClose = null;
+
 function closeActiveMobileSheet() {
-  const existing = document.querySelector(".csg-mobile-sheet-root");
-  if (existing) existing.remove();
+  if (typeof activeMobileSheetClose === "function") {
+    const fn = activeMobileSheetClose;
+    activeMobileSheetClose = null;
+    try { fn("programmatic"); } catch (_) {}
+  }
+  const leftovers = document.querySelectorAll(".csg-mobile-sheet-root");
+  for (const el of leftovers) el.remove();
 }
 
-function createSheetRoot({ full = false, id = "", ariaLabel = "Sheet" } = {}) {
+function createSheetRoot({ full = false, id = "", ariaLabel = "Sheet", onClose = null } = {}) {
   closeActiveMobileSheet();
   const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const root = document.createElement("div");
@@ -191,13 +232,23 @@ function createSheetRoot({ full = false, id = "", ariaLabel = "Sheet" } = {}) {
   root.setAttribute("aria-modal", "true");
   root.setAttribute("aria-label", ariaLabel);
   root.tabIndex = -1;
-  const close = () => {
+  let closed = false;
+  const close = (reason = "close") => {
+    if (closed) return;
+    closed = true;
+    if (activeMobileSheetClose === close) activeMobileSheetClose = null;
     document.removeEventListener("keydown", onSheetKeyDown, true);
+    window.CSGOverlayCoordinator?.release?.("mobile-sheet");
     root.remove();
+    if (typeof onClose === "function") {
+      try { onClose(reason); } catch (_) {}
+    }
     if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === "function") {
       try { prevFocus.focus({ preventScroll: true }); } catch (_) { prevFocus.focus(); }
     }
   };
+  activeMobileSheetClose = close;
+  window.CSGOverlayCoordinator?.claim?.("mobile-sheet", () => close("coordinator"));
   const onSheetKeyDown = (ev) => {
     if (!root.isConnected) {
       document.removeEventListener("keydown", onSheetKeyDown, true);
@@ -206,7 +257,7 @@ function createSheetRoot({ full = false, id = "", ariaLabel = "Sheet" } = {}) {
     if (ev.key === "Escape") {
       ev.preventDefault();
       ev.stopPropagation();
-      close();
+      close("escape");
       return;
     }
     if (ev.key === "Tab") {
@@ -233,7 +284,7 @@ function createSheetRoot({ full = false, id = "", ariaLabel = "Sheet" } = {}) {
   };
   document.addEventListener("keydown", onSheetKeyDown, true);
   root.addEventListener("click", (ev) => {
-    if (ev.target === root) close();
+    if (ev.target === root) close("backdrop");
   });
   const panel = document.createElement("div");
   panel.className = full ? "csg-mobile-sheet-panel csg-m-full" : "csg-mobile-sheet-panel";
@@ -286,11 +337,36 @@ function initMobileResponsive() {
   backdrop.setAttribute("aria-hidden", "true");
   body.appendChild(backdrop);
 
+  let lastSidebarOpen = false;
+  const closeOrphanedSidebarPopovers = () => {
+    const acctMenu = document.getElementById("agy-account-menu");
+    if (acctMenu && !acctMenu.hidden) {
+      acctMenu.hidden = true;
+      const acctBtn = document.getElementById("sidebar-account-footer-button") || document.getElementById("agy-sidebar-profile-bar");
+      if (acctBtn) acctBtn.setAttribute("aria-expanded", "false");
+    }
+    const projDlg = document.querySelector('[data-testid="project-folder-selection-step"]');
+    if (projDlg && projDlg.style.display === "block") {
+      projDlg.style.display = "none";
+    }
+    const openPopovers = document.querySelectorAll('.csg-popover-menu[data-popover-key="create-project"], .csg-popover-menu[data-popover-key="ssh-target"], .csg-popover-menu[data-popover-key="jail-target"]');
+    for (const pop of openPopovers) pop.remove();
+  };
+
   const syncBackdrop = () => {
     const mode = getViewportMode();
     const sidebarOpen = body.dataset.sidebarOpen === "true" || (mode === "tablet" && body.dataset.sidebarCollapsed === "false");
     const auxOpen = mode === "mobile" && body.dataset.auxOpen === "true";
     backdrop.setAttribute("data-visible", sidebarOpen || auxOpen ? "1" : "0");
+    const drawerBtn = document.querySelector('#csg-mobile-topbar [data-m-drawer="1"]');
+    if (drawerBtn) {
+      drawerBtn.setAttribute("aria-expanded", sidebarOpen ? "true" : "false");
+      drawerBtn.setAttribute("aria-label", sidebarOpen ? "Close menu" : "Open menu");
+    }
+    if (lastSidebarOpen && !sidebarOpen && (mode === "mobile" || mode === "tablet")) {
+      closeOrphanedSidebarPopovers();
+    }
+    lastSidebarOpen = sidebarOpen;
   };
 
   backdrop.addEventListener("click", () => {
@@ -315,13 +391,13 @@ function initMobileResponsive() {
   topbar.id = "csg-mobile-topbar";
   topbar.setAttribute("aria-label", "Mobile navigation bar");
   topbar.innerHTML =
-    `<button type="button" class="csg-m-icon-btn" data-m-drawer="1" aria-label="Open menu">${M_ICONS.menu}</button>` +
+    `<button type="button" class="csg-m-icon-btn" data-m-drawer="1" aria-expanded="false" aria-label="Open menu">${M_ICONS.menu}</button>` +
     `<button type="button" class="csg-m-title-pill" data-m-switcher="1" aria-label="Open quick switcher">` +
     `<span class="csg-m-title-brand">${M_ICONS.brand}</span>` +
     `<span class="csg-m-title-text" data-m-title="1">Darkmatter</span>` +
     `</button>` +
-    `<button type="button" class="csg-m-target-chip" data-m-target="1" data-mode="host" aria-label="Switch execution target">` +
-    `<span class="csg-m-target-chip-inner"><span class="csg-m-target-label" data-m-target-label="1">Local</span></span>` +
+    `<button type="button" class="csg-m-target-chip" data-m-target="1" data-mode="browser" aria-label="Switch execution target">` +
+    `<span class="csg-m-target-chip-inner"><span class="csg-m-target-label" data-m-target-label="1">Browser</span></span>` +
     `</button>` +
     `<button type="button" class="csg-m-icon-btn" data-m-new="1" aria-label="New conversation">${M_ICONS.plus}</button>`;
   body.appendChild(topbar);
@@ -332,13 +408,25 @@ function initMobileResponsive() {
 
   const syncSidebarNavCurrent = () => {
     const dest = body.dataset.csgDestination || "";
+    const newConvBtn = document.getElementById("new-conversation-button");
     const mcpBtn = document.getElementById("mcp-button");
     const pluginsBtn = document.getElementById("plugins-button");
     const autoBtn = document.getElementById("automations-button");
-    if (dest === "MCP" || dest === "McpHub") {
-      mcpBtn?.setAttribute("aria-current", "page");
-      pluginsBtn?.removeAttribute("aria-current");
-      autoBtn?.removeAttribute("aria-current");
+    const activeId =
+      dest === "MCP" || dest === "McpHub"
+        ? "mcp-button"
+        : dest === "Plugins"
+          ? "plugins-button"
+          : dest === "Automations"
+            ? "automations-button"
+            : dest === "NewRun"
+              ? "new-conversation-button"
+              : "";
+    if (!activeId) return;
+    for (const btn of [newConvBtn, mcpBtn, pluginsBtn, autoBtn]) {
+      if (!btn) continue;
+      if (btn.id === activeId) btn.setAttribute("aria-current", "page");
+      else btn.removeAttribute("aria-current");
     }
   };
 
@@ -390,17 +478,27 @@ function initMobileResponsive() {
 
   topbar.querySelector('[data-m-drawer="1"]')?.addEventListener("click", () => {
     const hooks = getHooks();
+    const opening = body.dataset.sidebarOpen !== "true";
+    if (opening) {
+      closeActiveMobileSheet();
+      window.CSGOverlayCoordinator?.closeAll?.();
+      if (getViewportMode() === "mobile" && body.dataset.auxOpen === "true") {
+        if (hooks) hooks.closeAux();
+        else body.dataset.auxOpen = "false";
+        setActiveDock("chats");
+      }
+    }
     if (hooks) hooks.toggleSidebar();
     else {
-      const open = body.dataset.sidebarOpen !== "true";
-      body.dataset.sidebarOpen = open ? "true" : "false";
-      body.dataset.sidebarCollapsed = open ? "false" : "true";
+      body.dataset.sidebarOpen = opening ? "true" : "false";
+      body.dataset.sidebarCollapsed = opening ? "false" : "true";
     }
     syncBackdrop();
   });
 
   topbar.querySelector('[data-m-new="1"]')?.addEventListener("click", () => {
     closeActiveMobileSheet();
+    window.CSGOverlayCoordinator?.closeAll?.();
     const hooks = getHooks();
     if (hooks) {
       hooks.closeAux();
@@ -415,17 +513,28 @@ function initMobileResponsive() {
 
   const titlePill = topbar.querySelector('[data-m-switcher="1"]');
   let titleSwipeStartX = 0;
-  let titleSwipeMoved = false;
+  let titleSwipeTouchId = null;
+  let titleSwipeMovedUntil = 0;
   titlePill?.addEventListener("touchstart", (ev) => {
     if (!ev.touches || !ev.touches.length) return;
     titleSwipeStartX = ev.touches[0].clientX;
-    titleSwipeMoved = false;
+    titleSwipeTouchId = ev.touches[0].identifier;
+  }, { passive: true });
+  titlePill?.addEventListener("touchcancel", () => {
+    titleSwipeTouchId = null;
   }, { passive: true });
   titlePill?.addEventListener("touchend", (ev) => {
     if (!ev.changedTouches || !ev.changedTouches.length) return;
-    const dx = ev.changedTouches[0].clientX - titleSwipeStartX;
+    const touch = titleSwipeTouchId === null
+      ? ev.changedTouches[0]
+      : Array.from(ev.changedTouches).find((t) => t.identifier === titleSwipeTouchId);
+    titleSwipeTouchId = null;
+    if (!touch) return;
+    const dx = touch.clientX - titleSwipeStartX;
     if (Math.abs(dx) > 42) {
-      titleSwipeMoved = true;
+      // Only suppress a synthetic click emitted immediately after this swipe,
+      // never swallow a subsequent real tap.
+      titleSwipeMovedUntil = Date.now() + 80;
       const hooks = getHooks();
       if (hooks && hooks.cyclePinnedTab(dx < 0 ? 1 : -1)) {
         syncTitleAndTarget();
@@ -435,10 +544,11 @@ function initMobileResponsive() {
     }
   }, { passive: true });
   titlePill?.addEventListener("click", () => {
-    if (titleSwipeMoved) {
-      titleSwipeMoved = false;
+    if (Date.now() < titleSwipeMovedUntil) {
+      titleSwipeMovedUntil = 0;
       return;
     }
+    titleSwipeMovedUntil = 0;
     openQuickSwitcher();
   });
 
@@ -593,6 +703,26 @@ function initMobileResponsive() {
     clearNavActive(document.getElementById("automations-button"));
   };
 
+  const resolveDockForAuxKind = (kind) => {
+    const k = String(kind || "").trim().toLowerCase();
+    if (k === "swarm" || k === "overview") return "swarm";
+    if (k === "files" || k === "review") return "files";
+    if (k === "terminal") return "terminal";
+    if (k === "plugins") return "more";
+    return "chats";
+  };
+
+  const resolveRestingDockTab = () => {
+    const dest = body.dataset.csgDestination || "";
+    if (dest === "MCP" || dest === "McpHub" || dest === "Plugins" || dest === "Automations") {
+      return "more";
+    }
+    if (body.dataset.auxOpen === "true") {
+      return resolveDockForAuxKind(currentAuxKind);
+    }
+    return "chats";
+  };
+
   dock.addEventListener("click", (ev) => {
     const btn = ev.target.closest("[data-m-dock-tab]");
     if (!btn) return;
@@ -600,22 +730,36 @@ function initMobileResponsive() {
     const hooks = getHooks();
     if (tabId === "chats") {
       closeActiveMobileSheet();
+      window.CSGOverlayCoordinator?.closeAll?.();
       hideOverlayViewsAndReturnHome();
       if (hooks) {
         hooks.closeAux();
         hooks.closeSidebar();
       } else {
         body.dataset.auxOpen = "false";
+        body.dataset.sidebarOpen = "false";
       }
       setActiveDock("chats");
+      syncTitleAndTarget();
       syncBackdrop();
       return;
     }
     if (tabId === "swarm") {
       closeActiveMobileSheet();
+      window.CSGOverlayCoordinator?.closeAll?.();
+      if (body.dataset.sidebarOpen === "true") {
+        if (hooks) hooks.closeSidebar();
+        else body.dataset.sidebarOpen = "false";
+      }
+      const alreadySwarmOpen =
+        body.dataset.auxOpen === "true" &&
+        currentAuxKind === "Swarm" &&
+        Boolean(document.querySelector('[data-csg-swarm-host="1"]'));
       currentAuxKind = "Swarm";
-      if (hooks) hooks.openAuxTab("Swarm", "Swarm");
-      else body.dataset.auxOpen = "true";
+      if (!alreadySwarmOpen) {
+        if (hooks) hooks.openAuxTab("Swarm", "Swarm");
+        else body.dataset.auxOpen = "true";
+      }
       syncAuxChrome("Swarm");
       setActiveDock("swarm");
       syncBackdrop();
@@ -623,6 +767,11 @@ function initMobileResponsive() {
     }
     if (tabId === "files") {
       closeActiveMobileSheet();
+      window.CSGOverlayCoordinator?.closeAll?.();
+      if (body.dataset.sidebarOpen === "true") {
+        if (hooks) hooks.closeSidebar();
+        else body.dataset.sidebarOpen = "false";
+      }
       currentAuxKind = "Files";
       if (hooks) hooks.openAuxTab("Files", "Files");
       else body.dataset.auxOpen = "true";
@@ -633,6 +782,11 @@ function initMobileResponsive() {
     }
     if (tabId === "terminal") {
       closeActiveMobileSheet();
+      window.CSGOverlayCoordinator?.closeAll?.();
+      if (body.dataset.sidebarOpen === "true") {
+        if (hooks) hooks.closeSidebar();
+        else body.dataset.sidebarOpen = "false";
+      }
       currentAuxKind = "Terminal";
       if (hooks) hooks.openAuxTab("Terminal", "Terminal");
       else body.dataset.auxOpen = "true";
@@ -642,6 +796,16 @@ function initMobileResponsive() {
       return;
     }
     if (tabId === "more") {
+      if (document.getElementById("csg-mobile-more-sheet")) {
+        closeActiveMobileSheet();
+        setActiveDock(resolveRestingDockTab());
+        syncBackdrop();
+        return;
+      }
+      if (body.dataset.sidebarOpen === "true") {
+        if (hooks) hooks.closeSidebar();
+        else body.dataset.sidebarOpen = "false";
+      }
       setActiveDock("more");
       openMoreActionSheet();
     }
@@ -665,27 +829,45 @@ function initMobileResponsive() {
     auxPanel.insertBefore(auxChrome, auxPanel.firstChild);
   }
 
+  const AUX_TITLE_LABELS = Object.freeze({
+    SideQuestion: "Side Question",
+    Tasks: "Background Tasks",
+    Launcher: "Overview",
+  });
+
   const syncAuxChrome = (kind) => {
     const k = kind || currentAuxKind || "Overview";
+    body.dataset.mAuxKind = k;
     const tEl = auxChrome.querySelector('[data-m-aux-title="1"]');
     const actEl = auxChrome.querySelector('[data-m-aux-actions="1"]');
-    if (tEl) tEl.textContent = k;
+    if (tEl) tEl.textContent = AUX_TITLE_LABELS[k] || k;
     if (!actEl) return;
     const hooks = getHooks();
+    const usageOpen = document.getElementById("agy-sidebar-usage-section")?.getAttribute("data-open") === "true";
+    const usageBtnHtml =
+      `<button type="button" id="csg-mobile-aux-usage-btn" class="csg-m-aux-pill-btn csg-m-aux-icon-pill" data-m-aux-usage="1" data-active="${usageOpen ? "1" : "0"}" aria-pressed="${usageOpen ? "true" : "false"}" aria-label="Toggle Usage">${M_ICONS.usage}</button>`;
     if (k === "Swarm" || k === "Overview") {
       actEl.innerHTML =
         `<button type="button" class="csg-m-aux-pill-btn" data-m-aux-switch="Swarm" data-active="${k === "Swarm" ? "1" : "0"}">Swarm</button>` +
-        `<button type="button" class="csg-m-aux-pill-btn" data-m-aux-switch="Overview" data-active="${k === "Overview" ? "1" : "0"}">Overview</button>`;
+        `<button type="button" class="csg-m-aux-pill-btn" data-m-aux-switch="Overview" data-active="${k === "Overview" ? "1" : "0"}">Overview</button>` +
+        (k === "Overview" ? usageBtnHtml : "");
     } else if (k === "Files" || k === "Review") {
       actEl.innerHTML =
+        `<button type="button" class="csg-m-aux-pill-btn" data-m-aux-switch="Overview" data-active="0">Overview</button>` +
         `<button type="button" class="csg-m-aux-pill-btn" data-m-aux-switch="Files" data-active="${k === "Files" ? "1" : "0"}">Files</button>` +
         `<button type="button" class="csg-m-aux-pill-btn" data-m-aux-switch="Review" data-active="${k === "Review" ? "1" : "0"}">Diff</button>`;
     } else if (k === "Terminal") {
       const info = formatTargetShort(hooks?.getExecutionTarget?.());
       actEl.innerHTML =
+        `<button type="button" class="csg-m-aux-pill-btn" data-m-aux-switch="Overview" data-active="0">Overview</button>` +
         `<button type="button" class="csg-m-aux-pill-btn" data-m-aux-target="1">${M_ICONS.shield}<span data-m-aux-target-label="1">${escapeHtml(info.label)}</span></button>`;
+    } else if (k === "Hotbox") {
+      actEl.innerHTML =
+        `<button type="button" class="csg-m-aux-pill-btn" data-m-aux-switch="Swarm" data-active="0">Swarm</button>` +
+        `<button type="button" class="csg-m-aux-pill-btn" data-m-aux-switch="Overview" data-active="0">Overview</button>`;
     } else {
-      actEl.innerHTML = "";
+      actEl.innerHTML =
+        `<button type="button" class="csg-m-aux-pill-btn" data-m-aux-switch="Overview" data-active="0">Overview</button>`;
     }
   };
 
@@ -699,9 +881,22 @@ function initMobileResponsive() {
       syncBackdrop();
       return;
     }
+    const usageBtn = ev.target.closest('[data-m-aux-usage="1"]');
+    if (usageBtn) {
+      const nextOpen = typeof window.csgToggleUsagePopover === "function"
+        ? Boolean(window.csgToggleUsagePopover(usageBtn))
+        : false;
+      usageBtn.setAttribute("data-active", nextOpen ? "1" : "0");
+      usageBtn.setAttribute("aria-pressed", nextOpen ? "true" : "false");
+      return;
+    }
     const switchBtn = ev.target.closest("[data-m-aux-switch]");
     if (switchBtn) {
       const nextKind = switchBtn.getAttribute("data-m-aux-switch");
+      if (nextKind === currentAuxKind && body.dataset.auxOpen === "true") {
+        syncAuxChrome(nextKind);
+        return;
+      }
       currentAuxKind = nextKind;
       getHooks()?.openAuxTab(nextKind, nextKind);
       syncAuxChrome(nextKind);
@@ -716,6 +911,7 @@ function initMobileResponsive() {
   if (auxWrap) {
     let dragStartY = 0;
     let dragStartTime = 0;
+    let dragTouchId = null;
     let dragging = false;
     let lastDelta = 0;
 
@@ -723,6 +919,7 @@ function initMobileResponsive() {
       if (getViewportMode() !== "mobile" || !ev.touches?.length) return;
       if (ev.target.closest("button")) return;
       dragging = true;
+      dragTouchId = ev.touches[0].identifier;
       dragStartY = ev.touches[0].clientY;
       dragStartTime = Date.now();
       lastDelta = 0;
@@ -731,19 +928,25 @@ function initMobileResponsive() {
 
     auxChrome.addEventListener("touchmove", (ev) => {
       if (!dragging || !ev.touches?.length) return;
-      const dy = Math.max(0, ev.touches[0].clientY - dragStartY);
+      const touch = dragTouchId === null
+        ? ev.touches[0]
+        : Array.from(ev.touches).find((t) => t.identifier === dragTouchId);
+      if (!touch) return;
+      const dy = Math.max(0, touch.clientY - dragStartY);
       lastDelta = dy;
       auxWrap.style.setProperty("transform", `translate3d(0, ${dy}px, 0)`, "important");
     }, { passive: true });
 
-    const endDrag = () => {
+    const endDrag = (ev) => {
       if (!dragging) return;
+      const isCancel = ev && ev.type === "touchcancel";
       dragging = false;
+      dragTouchId = null;
       auxWrap.classList.remove("csg-dragging");
       const elapsed = Math.max(1, Date.now() - dragStartTime);
       const velocity = lastDelta / elapsed;
       auxWrap.style.removeProperty("transform");
-      if (lastDelta > 110 || velocity > 0.55) {
+      if (!isCancel && (lastDelta > 110 || velocity > 0.55)) {
         const hooks = getHooks();
         if (hooks) hooks.closeAux();
         else body.dataset.auxOpen = "false";
@@ -778,12 +981,8 @@ function initMobileResponsive() {
     }
   }
 
-  const insertIntoComposer = (snippet) => {
-    const promptEl = document.getElementById("csg-shell-prompt");
-    if (!promptEl) return;
-    const cur = promptEl.textContent || "";
-    const sep = cur && !cur.endsWith(" ") ? " " : "";
-    promptEl.textContent = cur + sep + snippet;
+  const setComposerPromptText = (promptEl, nextText) => {
+    promptEl.textContent = nextText;
     promptEl.dispatchEvent(new Event("input", { bubbles: true }));
     promptEl.focus();
     try {
@@ -796,58 +995,176 @@ function initMobileResponsive() {
     } catch (_) {}
   };
 
+  const insertIntoComposer = (snippet) => {
+    const promptEl = document.getElementById("csg-shell-prompt");
+    if (!promptEl) return;
+    const cur = promptEl.textContent || "";
+    const sep = cur && !cur.endsWith(" ") ? " " : "";
+    setComposerPromptText(promptEl, cur + sep + snippet);
+  };
+
+  const toggleSlashCommandInComposer = (cmd) => {
+    const promptEl = document.getElementById("csg-shell-prompt");
+    if (!promptEl) return false;
+    const cur = promptEl.textContent || "";
+    const trimmed = cur.trim();
+    const escaped = cmd.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const trailingRe = new RegExp(`(?:^|\\s)${escaped}\\s*$`);
+    const leadingRe = new RegExp(`^${escaped}(?:\\s+|$)`);
+    if (trimmed === cmd || trailingRe.test(cur)) {
+      const next = cur.replace(trailingRe, "").replace(/\s+$/, "");
+      setComposerPromptText(promptEl, next);
+      return false;
+    }
+    if (leadingRe.test(trimmed)) {
+      const next = trimmed.replace(leadingRe, "");
+      setComposerPromptText(promptEl, next);
+      return false;
+    }
+    const sep = cur && !cur.endsWith(" ") ? " " : "";
+    setComposerPromptText(promptEl, cur + sep + cmd + " ");
+    return true;
+  };
+
+  const syncQuickPillStates = () => {
+    const promptEl = document.getElementById("csg-shell-prompt");
+    const txt = (promptEl?.textContent || "").trim();
+    const swarmChip = quickBar.querySelector('[data-qact="swarm"]');
+    const planChip = quickBar.querySelector('[data-qact="plan"]');
+    const filesChip = quickBar.querySelector('[data-qact="files"]');
+    const voiceChip = quickBar.querySelector('[data-qact="voice"]');
+    const hasSwarm = /(?:^|\s)\/swarm(?:\s|$)/.test(txt);
+    const hasPlan = /(?:^|\s)\/plan(?:\s|$)/.test(txt);
+    const mentionOpen = window.csgComposerPalette?.mode === "mention";
+    const micBtn = document.getElementById("csg-shell-mic");
+    const voiceOn = Boolean(micBtn && (micBtn.getAttribute("aria-pressed") === "true" || micBtn.dataset.recording === "true"));
+    if (swarmChip) {
+      swarmChip.setAttribute("aria-pressed", hasSwarm ? "true" : "false");
+      swarmChip.setAttribute("data-active", hasSwarm ? "1" : "0");
+    }
+    if (planChip) {
+      planChip.setAttribute("aria-pressed", hasPlan ? "true" : "false");
+      planChip.setAttribute("data-active", hasPlan ? "1" : "0");
+    }
+    if (filesChip) {
+      filesChip.setAttribute("aria-pressed", mentionOpen ? "true" : "false");
+      filesChip.setAttribute("data-active", mentionOpen ? "1" : "0");
+    }
+    if (voiceChip) {
+      voiceChip.setAttribute("aria-pressed", voiceOn ? "true" : "false");
+      voiceChip.setAttribute("data-active", voiceOn ? "1" : "0");
+    }
+  };
+
+  document.getElementById("csg-shell-prompt")?.addEventListener("input", syncQuickPillStates);
+
   quickBar.addEventListener("click", (ev) => {
     const chip = ev.target.closest("[data-qact]");
     if (!chip) return;
+    // Stop propagation so document outside-click handlers in composer.js do not immediately
+    // dismiss popovers (Attach, @files, Model) opened synchronously by this quick pill.
+    ev.stopPropagation();
     const act = chip.getAttribute("data-qact");
     const hooks = getHooks();
-    if (act === "swarm") insertIntoComposer("/swarm ");
-    else if (act === "plan") insertIntoComposer("/plan ");
-    else if (act === "files") {
-      insertIntoComposer("@");
-      window.csgComposerPalette?.openMentions?.("");
+    if (act === "swarm") {
+      toggleSlashCommandInComposer("/swarm");
+      syncQuickPillStates();
+    } else if (act === "plan") {
+      toggleSlashCommandInComposer("/plan");
+      syncQuickPillStates();
+    } else if (act === "files") {
+      const pal = window.csgComposerPalette;
+      const promptEl = document.getElementById("csg-shell-prompt");
+      if (pal && pal.mode === "mention") {
+        pal.close?.();
+        if (promptEl && /(?:^|\s)@$/.test(promptEl.textContent || "")) {
+          setComposerPromptText(promptEl, (promptEl.textContent || "").replace(/(?:^|\s)@$/, ""));
+        }
+      } else {
+        if (!promptEl || !/(?:^|\s)@$/.test(promptEl.textContent || "")) {
+          insertIntoComposer("@");
+        }
+        pal?.openMentions?.("");
+      }
+      syncQuickPillStates();
     } else if (act === "model") {
       if (hooks) hooks.openModelPicker(chip);
       else document.querySelector('[data-testid="model-selector-trigger"]')?.click();
     } else if (act === "target" || act === "jail") {
-      openTargetSwitcherSheet();
+      if (document.getElementById("csg-mobile-target-sheet")) {
+        closeActiveMobileSheet();
+      } else {
+        openTargetSwitcherSheet();
+      }
     } else if (act === "attach") {
       document.querySelector('[data-testid="add-context-button"]')?.click();
     } else if (act === "voice") {
       document.getElementById("csg-shell-mic")?.click();
+      window.setTimeout(syncQuickPillStates, 30);
     }
   });
 
   /* 6. Edge-Swipe Gesture to Open/Close Sidebar Drawer */
   let edgeStartX = 0;
   let edgeStartY = 0;
+  let edgeTouchId = null;
   let edgeTracking = false;
+
+  const hasBlockingOverlayForEdgeSwipe = () => {
+    if (body.dataset.auxOpen === "true") return true;
+    if (document.querySelector(".csg-mobile-sheet-root")) return true;
+    if (window.CSGOverlayCoordinator?.hasActive?.()) return true;
+    const modals = document.querySelectorAll('[role="dialog"], [data-modal-shell], #csg-settings-backdrop, #csg-remote-trust-dialog, #qr-sync-frame');
+    for (const el of modals) {
+      if (!el || el.hidden || el.getAttribute("aria-hidden") === "true") continue;
+      const cs = getComputedStyle(el);
+      if (cs.display !== "none" && cs.visibility !== "hidden" && parseFloat(cs.opacity) > 0) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) return true;
+      }
+    }
+    return false;
+  };
+
   document.addEventListener("touchstart", (ev) => {
     if (getViewportMode() !== "mobile" || !ev.touches?.length) return;
     const t = ev.touches[0];
     const sidebarOpen = body.dataset.sidebarOpen === "true";
-    if (!sidebarOpen && t.clientX < EDGE_SWIPE_PX && !document.querySelector(".csg-mobile-sheet-root")) {
+    if (!sidebarOpen && t.clientX < EDGE_SWIPE_PX && !hasBlockingOverlayForEdgeSwipe()) {
       edgeTracking = true;
+      edgeTouchId = t.identifier;
       edgeStartX = t.clientX;
       edgeStartY = t.clientY;
     } else if (sidebarOpen) {
       edgeTracking = true;
+      edgeTouchId = t.identifier;
       edgeStartX = t.clientX;
       edgeStartY = t.clientY;
     } else {
       edgeTracking = false;
+      edgeTouchId = null;
     }
+  }, { passive: true });
+
+  document.addEventListener("touchcancel", () => {
+    edgeTracking = false;
+    edgeTouchId = null;
   }, { passive: true });
 
   document.addEventListener("touchend", (ev) => {
     if (!edgeTracking || !ev.changedTouches?.length) return;
+    const t = edgeTouchId === null
+      ? ev.changedTouches[0]
+      : Array.from(ev.changedTouches).find((c) => c.identifier === edgeTouchId);
     edgeTracking = false;
-    const t = ev.changedTouches[0];
+    edgeTouchId = null;
+    if (!t) return;
     const dx = t.clientX - edgeStartX;
     const dy = Math.abs(t.clientY - edgeStartY);
     if (dy > Math.abs(dx)) return;
     const hooks = getHooks();
     if (body.dataset.sidebarOpen !== "true" && dx > SWIPE_COMMIT_PX) {
+      if (hasBlockingOverlayForEdgeSwipe()) return;
       if (hooks) hooks.openSidebar();
       else body.dataset.sidebarOpen = "true";
       syncBackdrop();
@@ -915,6 +1232,7 @@ function initMobileResponsive() {
           `<span style="flex:1 1 auto;min-width:0;"><span>${escapeHtml(it.label)}</span><span class="csg-m-action-desc">${escapeHtml(it.desc)}</span></span>` +
           `${it.active ? M_ICONS.check : ""}`;
         btn.addEventListener("click", () => {
+          if (!root.isConnected) return;
           close();
           it.run();
           syncTitleAndTarget();
@@ -1014,26 +1332,30 @@ function initMobileResponsive() {
   /* 8. More Frosted Bottom Action Sheet */
   const openMoreActionSheet = () => {
     const hooks = getHooks();
-    const currentTheme = html.getAttribute("data-csg-theme") || "tmobile-card";
-    const { panel, close, root } = createSheetRoot({ id: "csg-mobile-more-sheet" });
-    root.addEventListener("click", (ev) => {
-      if (ev.target === root && activeDockTab === "more") {
-        setActiveDock(body.dataset.auxOpen === "true" ? (currentAuxKind || "chats").toLowerCase() : "chats");
-      }
+    const rawTheme = html.getAttribute("data-csg-theme") || html.getAttribute("data-agy-theme") || "tmobile-card";
+    const currentThemeLabel = THEMES.find((t) => t.id === rawTheme)?.label || rawTheme;
+    const { panel, close } = createSheetRoot({
+      id: "csg-mobile-more-sheet",
+      ariaLabel: "More actions",
+      onClose: (reason) => {
+        if (reason !== "action" && activeDockTab === "more") {
+          setActiveDock(resolveRestingDockTab());
+        }
+      },
     });
 
     const cards = [
       { id: "palette", label: "Quick Switcher", sub: "Search everything", icon: M_ICONS.search, run: () => openQuickSwitcher() },
-      { id: "firejail", label: "Firejail Sandboxes", sub: "Isolated execution", icon: M_ICONS.shield, run: () => openFirejailSafe() },
-      { id: "mcp", label: "MCP Hub", sub: "Servers & live tools", icon: M_ICONS.mcp, run: () => openMcpHubSafe() },
-      { id: "plugins", label: "Plugins", sub: "Marketplace & skills", icon: M_ICONS.plugins, run: () => { hooks?.openAuxTab("Plugins", "Plugins"); syncAuxChrome("Plugins"); syncBackdrop(); } },
-      { id: "automations", label: "Automations", sub: "Scheduled runs", icon: M_ICONS.automations, run: () => document.getElementById("automations-button")?.click() },
-      { id: "model", label: "Model & Thinking", sub: "Switch active model", icon: M_ICONS.spark, run: () => hooks?.openModelPicker() },
-      { id: "theme", label: "Theme", sub: currentTheme, icon: M_ICONS.palette, run: () => openThemeAndFestivitySheet() },
-      { id: "usage", label: "Usage & Quota", sub: "Budgets & limits", icon: M_ICONS.usage, run: () => hooks?.openUsage() },
-      { id: "qr", label: "QR Sync", sub: "Pair another device", icon: M_ICONS.qr, run: () => hooks?.openQrSync() },
-      { id: "pwa", label: "Install PWA", sub: "Add to home screen", icon: M_ICONS.install, run: () => hooks?.openInstallPwa() },
-      { id: "settings", label: "Settings", sub: "Full preferences", icon: M_ICONS.settings, run: () => hooks?.openSettings("") },
+      { id: "firejail", label: "Firejail", sub: "Sandbox profiles", icon: M_ICONS.shield, run: () => { setActiveDock(resolveRestingDockTab()); openFirejailSafe(); } },
+      { id: "mcp", label: "MCP Hub", sub: "Servers & tools", icon: M_ICONS.mcp, run: () => openMcpHubSafe() },
+      { id: "plugins", label: "Plugins", sub: "Skills & add-ons", icon: M_ICONS.plugins, run: () => { hooks?.openAuxTab("Plugins", "Plugins"); syncAuxChrome("Plugins"); setActiveDock("more"); syncBackdrop(); } },
+      { id: "automations", label: "Automations", sub: "Scheduled runs", icon: M_ICONS.automations, run: () => { body.dataset.csgDestination = "Automations"; document.getElementById("automations-button")?.click(); setActiveDock("more"); syncTitleAndTarget(); syncBackdrop(); } },
+      { id: "model", label: "Models", sub: "Model & thinking", icon: M_ICONS.spark, run: () => { setActiveDock(resolveRestingDockTab()); hooks?.openModelPicker(); } },
+      { id: "theme", label: "Theme", sub: currentThemeLabel, icon: M_ICONS.palette, run: () => openThemeAndFestivitySheet() },
+      { id: "usage", label: "Usage & Quota", sub: "Budgets & limits", icon: M_ICONS.usage, run: () => { currentAuxKind = "Overview"; hooks?.openUsage(); syncAuxChrome("Overview"); setActiveDock("swarm"); syncBackdrop(); } },
+      { id: "qr", label: "QR Sync", sub: "Pair a device", icon: M_ICONS.qr, run: () => { setActiveDock(resolveRestingDockTab()); hooks?.openQrSync(); } },
+      { id: "pwa", label: "Install PWA", sub: "Add to home", icon: M_ICONS.install, run: () => { setActiveDock(resolveRestingDockTab()); hooks?.openInstallPwa(); } },
+      { id: "settings", label: "Settings", sub: "Full preferences", icon: M_ICONS.settings, run: () => { setActiveDock(resolveRestingDockTab()); hooks?.openSettings(""); } },
     ];
 
     panel.innerHTML =
@@ -1052,17 +1374,16 @@ function initMobileResponsive() {
       btn.setAttribute("data-m-more-item", c.id);
       btn.innerHTML =
         `<span class="csg-m-more-icon">${c.icon}</span>` +
-        `<span class="csg-m-more-text"><span>${escapeHtml(c.label)}</span><span class="csg-m-more-sub">${escapeHtml(c.sub)}</span></span>`;
+        `<span class="csg-m-more-text"><span class="csg-m-more-label">${escapeHtml(c.label)}</span><span class="csg-m-more-sub">${escapeHtml(c.sub)}</span></span>`;
       btn.addEventListener("click", () => {
-        close();
+        close("action");
         c.run();
       });
       grid.appendChild(btn);
     }
 
     panel.querySelector('[data-m-close="1"]')?.addEventListener("click", () => {
-      close();
-      setActiveDock(body.dataset.auxOpen === "true" ? (currentAuxKind || "chats").toLowerCase() : "chats");
+      close("button");
     });
   };
 
@@ -1070,7 +1391,13 @@ function initMobileResponsive() {
     const hooks = getHooks();
     const activeTheme = html.getAttribute("data-csg-theme") || "tmobile-card";
     const festiveOn = html.dataset.csgFestiveSnow !== "0";
-    const { panel, close } = createSheetRoot({ id: "csg-mobile-theme-sheet" });
+    const { panel, close } = createSheetRoot({
+      id: "csg-mobile-theme-sheet",
+      ariaLabel: "Theme",
+      onClose: () => {
+        if (activeDockTab === "more") setActiveDock(resolveRestingDockTab());
+      },
+    });
     panel.innerHTML =
       `<div class="csg-m-sheet-head">` +
       `<div><div class="csg-m-sheet-title">Theme</div><div class="csg-m-sheet-subtitle">Live shaders, colors & seasonal snow</div></div>` +
@@ -1114,8 +1441,13 @@ function initMobileResponsive() {
   /* 9. Mobile Quick Switcher / Fuzzy Command Palette */
   const openQuickSwitcher = (initialCat = "All") => {
     const hooks = getHooks();
-    const { panel, close } = createSheetRoot({ full: true, id: "csg-mobile-quick-switcher" });
+    const { panel, close } = createSheetRoot({ full: true, id: "csg-mobile-quick-switcher", ariaLabel: "Quick Switcher" });
+    if (activeDockTab === "more") {
+      setActiveDock(body.dataset.auxOpen === "true" ? (currentAuxKind || "chats").toLowerCase() : "chats");
+    }
     let activeCat = initialCat;
+    let activeIdx = -1;
+    let currentEntries = [];
 
     const buildEntries = () => {
       const entries = [];
@@ -1190,35 +1522,61 @@ function initMobileResponsive() {
     const cats = ["All", "Chats", "Files", "MCP", "Settings", "Themes", "Sandboxes"];
     panel.innerHTML =
       `<div class="csg-m-qs-bar">` +
-      `<div class="csg-m-qs-input-wrap">${M_ICONS.search}<input type="search" class="csg-m-qs-input no-focus-ring" data-m-qs-input="1" placeholder="Search chats, files, settings, themes..." aria-label="Quick switcher search" /></div>` +
+      `<div class="csg-m-qs-input-wrap">${M_ICONS.search}<input type="search" class="csg-m-qs-input no-focus-ring" data-m-qs-input="1" placeholder="Search chats, files, settings..." aria-label="Quick switcher search" /><button type="button" class="csg-m-qs-clear" data-m-qs-clear="1" aria-label="Clear search" hidden>${M_ICONS.close}</button></div>` +
       `<button type="button" class="csg-m-icon-btn" data-m-close="1" aria-label="Close switcher">${M_ICONS.close}</button>` +
       `</div>` +
       `<div class="csg-m-qs-cats" data-m-qs-cats="1">` +
       cats.map((c) => `<button type="button" class="csg-m-qs-cat" data-m-qs-cat="${c}" aria-pressed="${c === activeCat ? "true" : "false"}">${c}</button>`).join("") +
       `</div>` +
-      `<div class="csg-m-qs-results" data-m-qs-results="1" role="listbox"></div>`;
+      `<div class="csg-m-qs-results" data-m-qs-results="1" role="listbox" aria-label="Quick switcher results"></div>`;
 
     const inputEl = panel.querySelector('[data-m-qs-input="1"]');
+    const clearBtn = panel.querySelector('[data-m-qs-clear="1"]');
     const catsEl = panel.querySelector('[data-m-qs-cats="1"]');
     const resultsEl = panel.querySelector('[data-m-qs-results="1"]');
+
+    const syncHighlight = (nextIdx, scroll = false) => {
+      const rows = Array.from(resultsEl.querySelectorAll('.csg-m-action-row[role="option"]'));
+      if (!rows.length) {
+        activeIdx = -1;
+        return;
+      }
+      activeIdx = ((nextIdx % rows.length) + rows.length) % rows.length;
+      rows.forEach((row, idx) => {
+        const isSel = idx === activeIdx;
+        row.setAttribute("aria-selected", isSel ? "true" : "false");
+        if (isSel) row.setAttribute("data-highlighted", "true");
+        else row.removeAttribute("data-highlighted");
+      });
+      if (scroll && rows[activeIdx]) {
+        rows[activeIdx].scrollIntoView({ block: "nearest" });
+      }
+    };
+
     const render = () => {
       const q = inputEl?.value || "";
+      if (clearBtn) clearBtn.hidden = q.length === 0;
       const scored = buildEntries()
         .filter((e) => activeCat === "All" || e.cat === activeCat)
         .map((e) => ({ e, s: Math.max(fuzzyScore(q, e.label), fuzzyScore(q, e.desc) * 0.7) }))
         .filter((x) => x.s > 0)
         .sort((a, b) => b.s - a.s)
         .slice(0, 40);
+      currentEntries = scored.map((x) => x.e);
       resultsEl.innerHTML = "";
+      resultsEl.scrollTop = 0;
+      activeIdx = -1;
       if (!scored.length) {
         resultsEl.innerHTML = `<div style="padding:24px 12px;text-align:center;font-size:13px;color:var(--muted-foreground);">No matches found.</div>`;
         return;
       }
-      for (const { e } of scored) {
+      for (let i = 0; i < scored.length; i++) {
+        const { e } = scored[i];
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "csg-m-action-row";
         btn.setAttribute("role", "option");
+        btn.setAttribute("aria-selected", "false");
         btn.innerHTML =
           `<span class="csg-m-qs-icon">${e.icon}</span>` +
           `<span class="csg-m-qs-text"><span class="csg-m-qs-label">${escapeHtml(e.label)}</span><span class="csg-m-action-desc">${escapeHtml(e.desc)}</span></span>` +
@@ -1232,6 +1590,29 @@ function initMobileResponsive() {
     };
 
     inputEl?.addEventListener("input", render);
+    inputEl?.addEventListener("keydown", (ev) => {
+      if (ev.key === "ArrowDown") {
+        ev.preventDefault();
+        syncHighlight(activeIdx < 0 ? 0 : activeIdx + 1, true);
+      } else if (ev.key === "ArrowUp") {
+        ev.preventDefault();
+        syncHighlight(activeIdx < 0 ? currentEntries.length - 1 : activeIdx - 1, true);
+      } else if (ev.key === "Enter" && currentEntries.length > 0) {
+        ev.preventDefault();
+        const pick = currentEntries[activeIdx >= 0 ? activeIdx : 0];
+        if (pick) {
+          close();
+          pick.run();
+        }
+      }
+    });
+    clearBtn?.addEventListener("click", () => {
+      if (!inputEl) return;
+      inputEl.value = "";
+      render();
+      inputEl.focus();
+    });
+    catsEl?.addEventListener("scroll", () => syncHScrollFade(catsEl), { passive: true });
     catsEl?.addEventListener("click", (ev) => {
       const b = ev.target.closest("[data-m-qs-cat]");
       if (!b) return;
@@ -1247,7 +1628,7 @@ function initMobileResponsive() {
     render();
     syncHScrollFade(catsEl);
     window.requestAnimationFrame(() => syncHScrollFade(catsEl));
-    window.setTimeout(() => inputEl?.focus(), 40);
+    window.setTimeout(() => { if (inputEl && inputEl.isConnected) inputEl.focus(); }, 40);
   };
 
   /* 10. Touch Long-Press Action Sheets (450ms, cancels on >10px move) */
@@ -1400,13 +1781,34 @@ function initMobileResponsive() {
   }, { capture: true, passive: true });
 
   document.addEventListener("click", (ev) => {
+    const newConvNav = ev.target?.closest?.("#sidebar-pane #new-conversation-button");
+    if (newConvNav && getViewportMode() === "mobile") {
+      closeActiveMobileSheet();
+      hideOverlayViewsAndReturnHome();
+      const hooks = getHooks();
+      if (hooks && typeof hooks.closeSidebar === "function") hooks.closeSidebar();
+      else body.dataset.sidebarOpen = "false";
+      if (hooks && typeof hooks.closeAux === "function") hooks.closeAux();
+      else body.dataset.auxOpen = "false";
+      setActiveDock("chats");
+      syncSidebarNavCurrent();
+      syncTitleAndTarget();
+      syncBackdrop();
+      window.queueMicrotask(() => {
+        syncSidebarNavCurrent();
+        syncTitleAndTarget();
+        syncBackdrop();
+      });
+      return;
+    }
     const overlayNav = ev.target?.closest?.("#sidebar-pane #mcp-button, #sidebar-pane #plugins-button, #sidebar-pane #automations-button");
     if (overlayNav && getViewportMode() === "mobile") {
       const navId = overlayNav.id;
+      const newConvBtn = document.getElementById("new-conversation-button");
       const mcpBtn = document.getElementById("mcp-button");
       const pluginsBtn = document.getElementById("plugins-button");
       const autoBtn = document.getElementById("automations-button");
-      for (const b of [mcpBtn, pluginsBtn, autoBtn]) {
+      for (const b of [newConvBtn, mcpBtn, pluginsBtn, autoBtn]) {
         if (!b) continue;
         if (b.id === navId) b.setAttribute("aria-current", "page");
         else b.removeAttribute("aria-current");
@@ -1446,9 +1848,14 @@ function initMobileResponsive() {
     window.requestAnimationFrame(() => syncAllHScrollFades());
   });
 
+  let auxMutObsRaf = 0;
   if (auxPanel) {
     new MutationObserver(() => {
-      window.requestAnimationFrame(() => syncAllHScrollFades());
+      if (auxMutObsRaf) return;
+      auxMutObsRaf = window.requestAnimationFrame(() => {
+        auxMutObsRaf = 0;
+        syncAllHScrollFades();
+      });
     }).observe(auxPanel, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-selected", "data-active"] });
   }
 
@@ -1463,13 +1870,24 @@ function initMobileResponsive() {
   window.addEventListener("csg:pinned-tabs-updated", syncTitleAndTarget);
   window.addEventListener("csg:new-conversation", () => {
     syncTitleAndTarget();
-    if (getViewportMode() === "mobile") setActiveDock("chats");
+    if (getViewportMode() === "mobile") {
+      const hooks = getHooks();
+      if (hooks && typeof hooks.closeSidebar === "function") hooks.closeSidebar();
+      else body.dataset.sidebarOpen = "false";
+      setActiveDock("chats");
+      syncBackdrop();
+    }
   });
   window.addEventListener("csg:aux-tab-change", (ev) => {
     const k = String(ev?.detail?.tab || "");
     if (k) {
       currentAuxKind = k;
       syncAuxChrome(k);
+      if (getViewportMode() === "mobile" && body.dataset.auxOpen === "true") {
+        if (k === "Terminal") setActiveDock("terminal");
+        else if (k === "Swarm" || k === "Overview") setActiveDock("swarm");
+        else if (k === "Files" || k === "Review") setActiveDock("files");
+      }
     }
     syncBackdrop();
     window.requestAnimationFrame(() => {
@@ -1480,6 +1898,31 @@ function initMobileResponsive() {
       syncAllHScrollFades();
     });
   });
+  window.addEventListener("csg:usage-toggle", (ev) => {
+    const isOpen = Boolean(ev?.detail?.open);
+    const mUsageBtn = document.getElementById("csg-mobile-aux-usage-btn");
+    if (mUsageBtn) {
+      mUsageBtn.setAttribute("data-active", isOpen ? "1" : "0");
+      mUsageBtn.setAttribute("aria-pressed", isOpen ? "true" : "false");
+    }
+    if (isOpen && getViewportMode() === "mobile" && body.dataset.auxOpen === "true") {
+      currentAuxKind = "Overview";
+      syncAuxChrome("Overview");
+      syncBackdrop();
+    }
+  });
+  window.addEventListener("csg:close-all-popovers", (ev) => {
+    const except = String(ev?.detail?.except || "");
+    if (getViewportMode() !== "mobile") return;
+    if (except === "settings-modal" || except === "remote-trust-dialog" || except === "qr-sync-modal" || except === "mobile-sheet") {
+      if (body.dataset.sidebarOpen === "true") {
+        const hooks = getHooks();
+        if (hooks && typeof hooks.closeSidebar === "function") hooks.closeSidebar();
+        else body.dataset.sidebarOpen = "false";
+        syncBackdrop();
+      }
+    }
+  });
   window.addEventListener("csg:mobile-sidebar-change", syncBackdrop);
   window.addEventListener("csg:mobile-aux-change", () => {
     syncBackdrop();
@@ -1489,6 +1932,14 @@ function initMobileResponsive() {
     syncBackdrop();
     syncSidebarNavCurrent();
     syncTitleAndTarget();
+    if (getViewportMode() === "mobile" && body.dataset.auxOpen !== "true") {
+      delete body.dataset.mAuxKind;
+      const activeBtn = dock.querySelector('[data-active="1"]');
+      const activeId = activeBtn?.getAttribute("data-m-dock-tab") || "";
+      if (activeId === "terminal" || activeId === "swarm" || activeId === "files") {
+        setActiveDock("chats");
+      }
+    }
   }).observe(body, {
     attributes: true,
     attributeFilter: ["data-sidebar-open", "data-sidebar-collapsed", "data-aux-open", "data-csg-destination"],

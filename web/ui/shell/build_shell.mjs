@@ -31,16 +31,25 @@ const winControlsHtml = getTabstripWinControlsHtml().replace(
   '<button id="tabstrip-downloads-btn"',
   `${githubOctocatBtnHtml}<button id="tabstrip-downloads-btn" data-web-only="1"`
 );
-const winControlsCss = getTabstripWinControlsCss();
+const compactCss = (css) =>
+  String(css || "")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\s*\n\s*/g, " ")
+    .replace(/\s*([{}:;,])\s*/g, "$1")
+    .replace(/;}/g, "}")
+    .trim();
+const winControlsCss = compactCss(getTabstripWinControlsCss()) +
+  "@media (min-width:1181px){#csg-mobile-topbar,#csg-mobile-dock,#csg-mobile-backdrop,#csg-mobile-aux-chrome,#csg-mobile-aux-header,#csg-mobile-quick-bar,.csg-mobile-sheet-root{display:none!important;visibility:hidden!important;pointer-events:none!important;}}" +
+  '#aux-side-panel [role="tablist"][data-scroll-right="1"]:not([data-scroll-left="1"]),#side-panel-tab-strip-scroller[data-scroll-right="1"]:not([data-scroll-left="1"]),[data-csg-hscroll="1"][data-scroll-right="1"]:not([data-scroll-left="1"]){-webkit-mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 28px),transparent 100%);mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 28px),transparent 100%);}' +
+  '#aux-side-panel [role="tablist"][data-scroll-left="1"]:not([data-scroll-right="1"]),#side-panel-tab-strip-scroller[data-scroll-left="1"]:not([data-scroll-right="1"]),[data-csg-hscroll="1"][data-scroll-left="1"]:not([data-scroll-right="1"]){-webkit-mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 100%);mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 100%);}' +
+  '#aux-side-panel [role="tablist"][data-scroll-left="1"][data-scroll-right="1"],#side-panel-tab-strip-scroller[data-scroll-left="1"][data-scroll-right="1"],[data-csg-hscroll="1"][data-scroll-left="1"][data-scroll-right="1"]{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%);}';
 const navArrowsHtml = getNavArrowsHtml();
 const openEditorButtonHtml = getOpenEditorButtonHtml();
-const defaultThemeCss = buildThemeCss(CSG_DEFAULT_APPEARANCE.theme);
-const coreBootThemesJson = JSON.stringify({
-  "stock-dark": { name: "default", light: false, wp: "none", css: buildThemeCss("stock-dark") },
-  "default": { name: "default", light: false, wp: "none", css: buildThemeCss("default") },
-  "light": { name: "light", light: true, wp: "none", css: buildThemeCss("light") },
-  "stock-light": { name: "light", light: true, wp: "none", css: buildThemeCss("stock-light") },
-  "christmas": { name: "christmas", light: false, wp: "threads", css: buildThemeCss("christmas") },
+const defaultThemeCss = compactCss(buildThemeCss(CSG_DEFAULT_APPEARANCE.theme));
+const coreBootMetaJson = JSON.stringify({
+  "default": { name: "default", light: false, wp: "none" },
+  "light": { name: "light", light: true, wp: "none" },
+  "christmas": { name: "christmas", light: false, wp: "threads" },
 });
 const prepaintThemeMap = {};
 for (const p of THEME_PRESETS) {
@@ -153,14 +162,14 @@ const html = `<!doctype html>
 ${headTags}
   <link rel="stylesheet" href="shell_append.css" />
   <link rel="stylesheet" href="sash_parity.css" />
-  <link rel="stylesheet" href="/ui/motion/motion.css" />
   <link rel="stylesheet" href="/ui/dialogs/dialogs.css" />
   <link rel="stylesheet" href="/ui/composer/composer_append.css" />
-  <link rel="stylesheet" href="/ui/automations/automations.css" />
-  <link rel="stylesheet" href="/ui/mobile/responsive_mobile.css" />
+  <link rel="stylesheet" href="/ui/mobile/responsive_mobile.css" media="(max-width: 1180px)" />
+  <link rel="preload" as="style" href="/ui/motion/motion.css" onload="this.onload=null;this.rel='stylesheet'" />
+  <noscript><link rel="stylesheet" href="/ui/motion/motion.css" /></noscript>
   <style id="agy-theme-style">${defaultThemeCss}</style>
   <style>${winControlsCss}</style>
-  <script>(function(){var r=document.documentElement;r.setAttribute("data-csg-prepaint","1");try{var core=${coreBootThemesJson};var AL=${prepaintThemeAliasJson};var PM=${prepaintThemeMapJson};var s=null;try{var raw=localStorage.getItem("csg.settings.state.v1");if(raw){var p=JSON.parse(raw);if(p&&typeof p==="object"&&!Array.isArray(p))s=p;}}catch(_){}var theme=s&&typeof s.theme==="string"&&s.theme?s.theme.trim().toLowerCase():"";var canon=theme?(AL[theme]||theme):"";var isLight=false;if(canon&&canon!=="${CSG_DEFAULT_APPEARANCE.theme}"){var boot=null;try{var bRaw=localStorage.getItem("csg.theme.boot.v1")||localStorage.getItem("csg.theme.css.v1");if(bRaw){var bp=JSON.parse(bRaw);if(bp&&typeof bp.css==="string"&&(bp.theme===canon||bp.theme===theme||bp.rawTheme===theme))boot=bp;}}catch(_){}var entry=boot||core[theme]||core[canon]||null;if(!entry&&PM[canon]){var t=PM[canon];entry={name:canon,light:t[11]===1,bg:t[0],wp:"none",css:":root,html.agy-custom-theme-active,html.agy-custom-theme-active body,body[data-agy-theme],[data-csg-theme=\\""+canon+"\\"]{--agy-theme-bg:"+t[0]+";--agy-theme-sidebar:"+t[1]+";--agy-theme-sidebar-active:"+t[2]+";--agy-theme-hover-bg:"+t[3]+";--agy-theme-selected-bg:"+t[2]+";--agy-theme-card:"+t[4]+";--agy-theme-surface:"+t[4]+";--agy-theme-secondary:"+t[5]+";--agy-theme-muted:"+t[6]+";--agy-theme-border:"+t[7]+";--agy-theme-fg:"+t[8]+";--agy-theme-fg-muted:"+t[9]+";--agy-theme-accent:"+t[10]+";--background:"+t[0]+";--color-background:"+t[0]+";--shell:"+t[0]+";--shell-canvas:"+t[0]+";--sidebar:"+t[1]+";--color-sidebar:"+t[1]+";--card:"+t[4]+";--secondary:"+t[5]+";--muted:"+t[6]+";--border:"+t[7]+";--foreground:"+t[8]+";--muted-foreground:"+t[9]+";--primary:"+t[10]+";}"};}var appliedName=entry&&entry.name?entry.name:canon;r.setAttribute("data-csg-theme",appliedName);r.setAttribute("data-agy-theme",appliedName);if(entry){var st=document.getElementById("agy-theme-style");if(st&&entry.css)st.textContent=entry.css;isLight=Boolean(entry.light);r.classList.toggle("dark",!isLight);r.classList.toggle("agy-theme-dark",!isLight);r.classList.toggle("agy-theme-light",isLight);r.style.colorScheme=isLight?"light":"dark";if(entry.bg){r.style.backgroundColor=entry.bg;var mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.setAttribute("content",entry.bg);}if(entry.glass===false){r.classList.remove("agy-bg-glass");r.style.setProperty("--agy-panel-blur","0px");}}if(!(s&&typeof s.wallpaper==="string"&&s.wallpaper)){r.setAttribute("data-agy-wallpaper",(entry&&entry.wp)||"none");}}if(s&&typeof s.wallpaper==="string"&&s.wallpaper){r.setAttribute("data-agy-wallpaper",s.wallpaper);}if(s&&s.glass===false){r.classList.remove("agy-bg-glass");r.style.setProperty("--agy-panel-blur","0px");}if(s&&s.showBrowserTabBar===false){r.setAttribute("data-agy-tabbar-enabled","0");}var tv=localStorage.getItem("csg.tabstrip.visible");if(tv==="0"){r.setAttribute("data-agy-tabbar-enabled","0");}var tp=localStorage.getItem("csg.tabstrip.position")||(s&&typeof s.browserTabs==="string"?s.browserTabs:"");if(tp==="bottom"){r.setAttribute("data-agy-tabbar-pos","bottom");}var ss=localStorage.getItem("csg.sidebar.side")||(s&&typeof s.sidebarPosition==="string"?s.sidebarPosition:"");if(ss==="right"||ss==="left"){r.setAttribute("data-agy-sidebar",ss);}var sw=localStorage.getItem("csg.sidebarWidth")||localStorage.getItem("csg.sidebar.width")||localStorage.getItem("agy.sidebar.width");if(sw){var swNum=Math.round(Number(sw));if(Number.isFinite(swNum)&&swNum>0){var clamped=Math.max(200,Math.min(440,swNum));r.style.setProperty("--sidebar-width-user",clamped+"px");r.style.setProperty("--sidebar-width",clamped+"px");}}var sc=localStorage.getItem("csg.sidebar.collapsed");var sv=localStorage.getItem("csg.sidebar.visible");if(sc==="1"||sc==="true"||sv==="0"||(s&&s.sidebarVisible===false&&sc!=="0"&&sc!=="false"&&sv!=="1")){r.setAttribute("data-sidebar-collapsed","true");}var fOn=new Date().getMonth()===11;var fSt={snow:fOn,frost:fOn,christmasHat:fOn};try{var fRaw=localStorage.getItem("agy.festive.v1");if(fRaw){var fp=JSON.parse(fRaw);if(fp&&typeof fp==="object"&&(fp.userConfigured===true||fp.snow===false||fp.frost===false||fp.christmasHat===false)){fSt={snow:fp.snow!==false,frost:fp.frost!==false,christmasHat:fp.christmasHat!==false};}}}catch(_){}var fRules=[];if(!fSt.snow)fRules.push('[data-testid="holiday-snow-overlay"],#csg-snow-canvas{display:none!important;}');if(!fSt.frost)fRules.push('[data-testid="holiday-frost-overlay"],[data-testid="holiday-frost-dismiss-button"],#csg-frost-canvas{display:none!important;}');if(!fSt.christmasHat)fRules.push('[data-testid^="holiday-hat-"]{display:none!important;}');if(fRules.length){var fs=document.createElement("style");fs.setAttribute("data-csg-festive-style","1");fs.textContent=fRules.join("");document.head.appendChild(fs);}}catch(_){}finally{requestAnimationFrame(function(){requestAnimationFrame(function(){r.removeAttribute("data-csg-prepaint");});});}})();</script>
+  <script>(function(){var r=document.documentElement;r.setAttribute("data-csg-prepaint","1");try{var core=${coreBootMetaJson};var AL=${prepaintThemeAliasJson};var PM=${prepaintThemeMapJson};var s=null;try{var raw=localStorage.getItem("csg.settings.state.v1");if(raw){var p=JSON.parse(raw);if(p&&typeof p==="object"&&!Array.isArray(p))s=p;}}catch(_){}var theme=s&&typeof s.theme==="string"&&s.theme?s.theme.trim().toLowerCase():"";var canon=theme?(AL[theme]||theme):"";var isLight=false;if(canon&&canon!=="${CSG_DEFAULT_APPEARANCE.theme}"){var boot=null;try{var bRaw=localStorage.getItem("csg.theme.boot.v1")||localStorage.getItem("csg.theme.css.v1");if(bRaw){var bp=JSON.parse(bRaw);if(bp&&typeof bp.css==="string"&&(bp.theme===canon||bp.theme===theme||bp.rawTheme===theme))boot=bp;}}catch(_){}var meta=core[canon]||core[theme]||null;var entry=boot||null;if(!entry&&PM[canon]){var t=PM[canon];var lt=t[11]===1;var name=meta?meta.name:canon;entry={name:name,light:lt,bg:t[0],wp:meta?meta.wp:"none",css:":root,html.agy-custom-theme-active,html.agy-custom-theme-active body,html.agy-custom-theme-active body.dark,body[data-agy-theme],body[data-agy-theme].dark,body[data-csg-theme=\\""+name+"\\"],[data-csg-theme=\\""+name+"\\"]{--agy-theme-bg:"+t[0]+";--agy-theme-sidebar:"+t[1]+";--agy-theme-sidebar-active:"+t[2]+";--agy-theme-hover-bg:"+t[3]+";--agy-theme-hover-fg:"+t[8]+";--agy-theme-selected-bg:"+t[2]+";--agy-theme-selected-fg:"+t[8]+";--agy-theme-card:"+t[4]+";--agy-theme-surface:"+t[4]+";--agy-theme-raised:"+t[5]+";--agy-theme-secondary:"+t[5]+";--agy-theme-muted:"+t[6]+";--agy-theme-border:"+t[7]+";--agy-theme-fg:"+t[8]+";--agy-theme-fg-muted:"+t[9]+";--agy-theme-accent:"+t[10]+";--body-background:"+t[0]+"!important;--background:"+t[0]+"!important;--color-background:"+t[0]+"!important;--shell:"+t[0]+"!important;--shell-canvas:"+t[0]+"!important;--bg-primary:"+t[0]+"!important;--bg-secondary:"+t[4]+"!important;--bg-tertiary:"+t[5]+"!important;--sidebar:"+t[1]+"!important;--color-sidebar:"+t[1]+"!important;--sidebar-secondary:"+t[2]+"!important;--sidebar-accent:"+t[3]+"!important;--sidebar-foreground:"+t[8]+"!important;--sidebar-border:"+t[7]+"!important;--card:"+t[4]+"!important;--color-card:"+t[4]+"!important;--card-foreground:"+t[8]+"!important;--secondary:"+t[5]+"!important;--color-secondary:"+t[5]+"!important;--muted:"+t[6]+"!important;--muted-foreground:"+t[9]+"!important;--border:"+t[7]+"!important;--color-border:"+t[7]+"!important;--foreground:"+t[8]+"!important;--color-foreground:"+t[8]+"!important;--text-primary:"+t[8]+"!important;--text-secondary:"+t[9]+"!important;--primary:"+t[10]+"!important;--color-primary:"+t[10]+"!important;color-scheme:"+(lt?"light":"dark")+";}"};}var appliedName=entry&&entry.name?entry.name:canon;r.setAttribute("data-csg-theme",appliedName);r.setAttribute("data-agy-theme",appliedName);if(entry){var st=document.getElementById("agy-theme-style");if(st&&entry.css)st.textContent=entry.css;isLight=Boolean(entry.light);r.classList.toggle("dark",!isLight);r.classList.toggle("agy-theme-dark",!isLight);r.classList.toggle("agy-theme-light",isLight);r.style.colorScheme=isLight?"light":"dark";if(entry.bg){r.style.backgroundColor=entry.bg;var mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.setAttribute("content",entry.bg);}if(entry.glass===false){r.classList.remove("agy-bg-glass");r.style.setProperty("--agy-panel-blur","0px");}}if(!(s&&typeof s.wallpaper==="string"&&s.wallpaper)){r.setAttribute("data-agy-wallpaper",(entry&&entry.wp)||"none");}}if(s&&typeof s.wallpaper==="string"&&s.wallpaper){r.setAttribute("data-agy-wallpaper",s.wallpaper);}if(s&&s.glass===false){r.classList.remove("agy-bg-glass");r.style.setProperty("--agy-panel-blur","0px");}if(s&&s.showBrowserTabBar===false){r.setAttribute("data-agy-tabbar-enabled","0");}var tv=localStorage.getItem("csg.tabstrip.visible");if(tv==="0"){r.setAttribute("data-agy-tabbar-enabled","0");}var tp=localStorage.getItem("csg.tabstrip.position")||(s&&typeof s.browserTabs==="string"?s.browserTabs:"");if(tp==="bottom"){r.setAttribute("data-agy-tabbar-pos","bottom");}var ss=localStorage.getItem("csg.sidebar.side")||(s&&typeof s.sidebarPosition==="string"?s.sidebarPosition:"");if(ss==="right"||ss==="left"){r.setAttribute("data-agy-sidebar",ss);}var sw=localStorage.getItem("csg.sidebarWidth")||localStorage.getItem("csg.sidebar.width")||localStorage.getItem("agy.sidebar.width");if(sw){var swNum=Math.round(Number(sw));if(Number.isFinite(swNum)&&swNum>0){var clamped=Math.max(200,Math.min(440,swNum));r.style.setProperty("--sidebar-width-user",clamped+"px");r.style.setProperty("--sidebar-width",clamped+"px");}}var sc=localStorage.getItem("csg.sidebar.collapsed");var sv=localStorage.getItem("csg.sidebar.visible");if(sc==="1"||sc==="true"||sv==="0"||(s&&s.sidebarVisible===false&&sc!=="0"&&sc!=="false"&&sv!=="1")){r.setAttribute("data-sidebar-collapsed","true");}var fOn=new Date().getMonth()===11;var fSt={snow:fOn,frost:fOn,christmasHat:fOn};try{var fRaw=localStorage.getItem("agy.festive.v1");if(fRaw){var fp=JSON.parse(fRaw);if(fp&&typeof fp==="object"&&(fp.userConfigured===true||fp.snow===false||fp.frost===false||fp.christmasHat===false)){fSt={snow:fp.snow!==false,frost:fp.frost!==false,christmasHat:fp.christmasHat!==false};}}}catch(_){}var fRules=[];if(!fSt.snow)fRules.push('[data-testid="holiday-snow-overlay"],#csg-snow-canvas{display:none!important;}');if(!fSt.frost)fRules.push('[data-testid="holiday-frost-overlay"],[data-testid="holiday-frost-dismiss-button"],#csg-frost-canvas{display:none!important;}');if(!fSt.christmasHat)fRules.push('[data-testid^="holiday-hat-"]{display:none!important;}');if(fRules.length){var fs=document.createElement("style");fs.setAttribute("data-csg-festive-style","1");fs.textContent=fRules.join("");document.head.appendChild(fs);}}catch(_){}finally{requestAnimationFrame(function(){requestAnimationFrame(function(){r.removeAttribute("data-csg-prepaint");});});}})();</script>
 </head>
 <body class="dark overlay-scrollbars" data-agy-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-csg-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-agy-font="google-sans" data-csg-destination="NewRun">
   <script>(function(){try{var r=document.documentElement,b=document.body;var t=r.getAttribute("data-csg-theme");if(t&&b){b.setAttribute("data-csg-theme",t);b.setAttribute("data-agy-theme",t);}if(r.classList.contains("agy-theme-light")&&b){b.classList.remove("dark");}if(r.getAttribute("data-sidebar-collapsed")==="true"&&b){b.setAttribute("data-sidebar-collapsed","true");}var w=window,ua=String((navigator&&navigator.userAgent)||""),isDesk=Boolean(w.__CSG_IS_DESKTOP__===true||w.csgDesktop===true||w.agyBridge||w.electronAPI||(w.chrome&&w.chrome.webview)||(w.webkit&&w.webkit.messageHandlers&&w.webkit.messageHandlers.csg)||(typeof process!=="undefined"&&process&&process.versions&&process.versions.electron)||/Electron|DarkmatterDesktop|CantSeeGravity/i.test(ua));if(b){b.dataset.csgDesktopApp=isDesk?"1":"0";b.dataset.csgBrowserMode=isDesk?"0":"1";}if(isDesk){var dl=document.getElementById("tabstrip-downloads-btn"),gh=document.getElementById("tabstrip-github-btn");if(dl)dl.hidden=true;if(gh)gh.hidden=true;}}catch(_){}})();</script>
@@ -177,9 +186,7 @@ ${headTags}
       <!-- 1. Top Browser Tab Strip using verbatim live.css:4669-5525 .agy-tab classes + @ui-chrome window controls -->
       <div id="agy-browser-tabstrip" class="agy-tabstrip--top" role="tablist" aria-label="Open conversations">
         <div class="agy-tabstrip-viewport" style="display:flex;align-items:center;flex:1 1 auto;min-width:0;gap:4px;">
-          <div class="agy-tabstrip-tabs">
-${tabsHtml}
-          </div>
+          <div class="agy-tabstrip-tabs">${tabsHtml}</div>
           <button id="tabstrip-new-tab" type="button" class="agy-tabstrip-new" aria-label="New tab" data-csg-tooltip="New tab">${iconUse("csg-icon-00", 14)}</button>
         </div>
         ${winControlsHtml}
@@ -194,7 +201,7 @@ ${tabsHtml}
               <!-- 2. Top-left Header Cluster: Logo mark + dropdown, sidebar toggle, back/forward, search (#316 item 2) -->
               <div id="top-left-cluster" class="absolute left-0 top-0 flex items-center shrink-0 z-50" style="height: 40px; padding-top: 0px;">
                 <div class="flex items-center gap-1 pl-2" data-no-drag="" style="app-region: no-drag;">
-                  <button id="app-logo-menu-trigger" type="button" data-testid="app-logo-menu-trigger" aria-label="Application Menu" data-csg-tooltip="Application Menu" aria-haspopup="menu" aria-expanded="false" data-no-drag="" style="app-region: no-drag;" class="shrink-0 ml-1 mr-1 pl-1 pr-0.5 h-7 flex items-center rounded-lg text-secondary-foreground cursor-pointer outline-none hover:bg-secondary hover:text-foreground focus-visible:bg-secondary focus-visible:text-foreground data-[popup-open]:bg-secondary transition-[background-color,color]">
+                  <button id="app-logo-menu-trigger" type="button" data-testid="app-logo-menu-trigger" aria-label="Application Menu" data-csg-tooltip="Application Menu" aria-haspopup="menu" aria-expanded="false" data-no-drag="" style="app-region: no-drag;" class="shrink-0 pl-1 pr-0.5 h-7 flex items-center rounded-lg text-secondary-foreground cursor-pointer outline-none hover:bg-secondary hover:text-foreground focus-visible:bg-secondary focus-visible:text-foreground data-[popup-open]:bg-secondary transition-[background-color,color]">
                     <img src="/brand/svg/darkmatter-logo.svg" width="22" height="22" alt="" aria-hidden="true" style="display:block;width:22px;height:22px;flex-shrink:0;" />
                     ${iconUse("csg-icon-77", 14)}
                   </button>
@@ -392,7 +399,7 @@ ${tabsHtml}
                         <div id="csg-mobile-quick-bar" aria-label="Quick actions"><button type="button" class="csg-m-qchip" data-accent="1" data-qact="swarm">/swarm</button><button type="button" class="csg-m-qchip" data-qact="plan">/plan</button><button type="button" class="csg-m-qchip" data-qact="files">@files</button><button type="button" class="csg-m-qchip" data-qact="model">Model</button><button type="button" class="csg-m-qchip" data-qact="jail" data-jail-chip="1" hidden style="display:none;"><span data-m-qjail-label="1">JAIL: none</span></button><button type="button" class="csg-m-qchip" data-qact="target"><span data-m-qtarget-label="1">Browser</span></button><button type="button" class="csg-m-qchip" data-qact="attach">Attach</button><button type="button" class="csg-m-qchip" data-qact="voice">Voice</button></div>
                         <div id="antigravity.agentSidePanelInputBox" class="relative w-full surface-composer">
                           <div data-testid="holiday-snow-overlay" data-context-fraction="0.50" class="pointer-events-none absolute inset-0 z-[2]">
-                            <canvas id="csg-snow-canvas" width="800" height="124" aria-hidden="true" style="position: absolute; left: -16px; top: -101px; width: calc(100% + 32px); height: 124px; pointer-events: none; z-index: 2;"></canvas>
+                            <canvas id="csg-snow-canvas" width="800" height="124" aria-hidden="true" style="position: absolute; left: -16px; top: -96px; width: calc(100% + 32px); height: 124px; pointer-events: none; z-index: 2;"></canvas>
                             <div data-testid="holiday-snow-ridge-hit" class="pointer-events-auto absolute left-4 right-4 h-[8px] [&_:not(.select-none,.select-none_*,img,video)]:[-webkit-touch-callout:default]" style="top: var(--snow-ridge-top, -8px);"></div>
                             <button type="button" data-testid="holiday-frost-dismiss-button" aria-label="Turn off snow" style="top: var(--snow-dismiss-top, -97px); right: -12px;" class="absolute z-[3] flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-[opacity,background-color] duration-150 hover:bg-secondary hover:text-foreground focus:pointer-events-auto focus:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-events-auto can-hover:pointer-events-none can-hover:opacity-0"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg></button>
                           </div>
@@ -420,7 +427,7 @@ ${tabsHtml}
                               <button id="csg-shell-mic" type="button" aria-label="Voice input" data-csg-tooltip="Voice input" class="inline-flex items-center justify-center w-7 h-7 p-1.5 rounded-full text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer transition-colors">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M409.04-449.04Q380-478.08 380-520V-760q0-41.92 29.04-70.96T480-860t70.96,29.04T580-760v240q0,41.92-29.04,70.96T480-420t-70.96-29.04ZM480-640ZM450-130V-261.85q-99-11.31-164.5-84.92T220-520h60q0,83 58.5,141.5T480-320t141.5-58.5T680-520h60q0,99.61-65.5,173.23T510-261.85V-130H450Zm58.5-361.5Q520-503 520-520V-760q0-17-11.5-28.5T480-800t-28.5,11.5T440-760v240q0,17 11.5,28.5T480-480t28.5-11.5Z"></path></svg>
                               </button>
-                              <button id="csg-shell-send" type="button" data-testid="send-button" aria-label="Send message" data-csg-tooltip="Send message" data-empty="1" class="agy-send-button flex items-center justify-center w-7 h-7 p-1.5 rounded-full transition-all duration-150 text-muted-foreground bg-secondary cursor-not-allowed">${iconUse("csg-icon-84", 16)}</button>
+                              <button id="csg-shell-send" type="button" data-testid="send-button" aria-label="Send message" data-csg-tooltip="Send message" data-empty="1" disabled aria-disabled="true" class="agy-send-button flex items-center justify-center w-7 h-7 p-1.5 rounded-full transition-all duration-150 text-muted-foreground bg-secondary cursor-not-allowed">${iconUse("csg-icon-84", 16)}</button>
                             </div>
                           </div>
                           </div>
@@ -477,16 +484,44 @@ ${tabsHtml}
   <script type="module" defer src="/ui/hot/csg_hot_bridge.js"></script>
   <script defer src="/profile_dropdown.js"></script>
   <script defer src="/pwa/pwa_install.js"></script>
-  <script type="module" defer src="/ui/providers/puter_provider.js"></script>
-  <script type="module" defer src="/ui/dusk/dusk_runtime.js"></script>
   <script type="module" defer src="csg_runtime.js"></script>
   <script type="module" defer src="/ui/settings/theme_presets.js"></script>
+  <script type="module" defer src="/ui/dialogs/dialogs_registry.js"></script>
   <script type="module" defer src="shell_hydrate.js"></script>
   <script type="module" defer src="/ui/voice/nemotron_voice_agent.js"></script>
   <script type="module" defer src="/ui/vdom/csg_vdom_applier.js"></script>
   <script type="module" defer src="/ui/mobile/responsive_mobile.js"></script>
   <script type="module">
     (function () {
+      let puterPromise = null;
+      let duskPromise = null;
+      window.csgEnsurePuter = () => {
+        if (window.CSGPuterProvider) return Promise.resolve(window.CSGPuterProvider);
+        if (!puterPromise) {
+          puterPromise = import("/ui/providers/puter_provider.js")
+            .then((m) => window.CSGPuterProvider || m?.default || m || null)
+            .catch(() => { puterPromise = null; return null; });
+        }
+        return puterPromise;
+      };
+      window.csgEnsureDusk = () => {
+        if (window.CSGDusk) return Promise.resolve(window.CSGDusk);
+        if (!duskPromise) {
+          duskPromise = import("/ui/dusk/dusk_runtime.js")
+            .then((m) => window.CSGDusk || m?.CSGDusk || m?.default || m || null)
+            .catch(() => { duskPromise = null; return null; });
+        }
+        return duskPromise;
+      };
+      const scheduleIdleModules = () => {
+        setTimeout(() => {
+          const run = () => { void window.csgEnsureDusk(); void window.csgEnsurePuter(); };
+          if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 5000 });
+          else setTimeout(run, 1000);
+        }, 4000);
+      };
+      if (document.readyState === "complete") scheduleIdleModules();
+      else window.addEventListener("load", scheduleIdleModules, { once: true });
       const openOnboarding = async (opts) => {
         try {
           const mod = await import("/ui/onboarding/onboarding_flow.js");

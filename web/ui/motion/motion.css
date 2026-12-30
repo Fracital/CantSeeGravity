@@ -1176,17 +1176,16 @@ body[data-agy-theme].dark .agy-send-button:not(:disabled) {
   transform: translateZ(0) !important;
   backface-visibility: hidden !important;
 }
+/* Static frost overlay only fades via opacity; avoid redundant will-change compositor layers. */
 [data-testid="holiday-frost-overlay"] {
   contain: strict !important;
   isolation: isolate !important;
   z-index: 0 !important;
   pointer-events: none !important;
-  will-change: transform !important;
-  transform: translateZ(0) !important;
+  will-change: auto !important;
 }
 [data-testid="holiday-frost-overlay"] > canvas {
-  will-change: transform !important;
-  transform: translateZ(0) !important;
+  will-change: auto !important;
   backface-visibility: hidden !important;
 }
 /* Match live.css:2148-2156 verbatim: pin Radix/Floating-UI portals and active dialogs

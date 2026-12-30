@@ -235,10 +235,17 @@ const PHOTO_VIEWER_CSS = `
 }
 .csg-pv-seg-btn:hover {
   color: var(--foreground);
+  background: color-mix(in srgb, var(--secondary) 55%, transparent);
 }
-.csg-pv-seg-btn[aria-pressed="true"] {
-  background: var(--secondary);
-  color: var(--foreground);
+#aux-side-panel .csg-pv-seg-btn:not(:disabled):hover {
+  background-color: color-mix(in srgb, var(--secondary) 55%, transparent) !important;
+  color: var(--foreground) !important;
+}
+.csg-pv-seg-btn[aria-pressed="true"],
+#aux-side-panel .csg-pv-seg-btn[aria-pressed="true"]:not(:disabled):hover {
+  background-color: var(--secondary) !important;
+  color: var(--foreground) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 90%, transparent);
 }
 .csg-pv-zoom-group {
   display: inline-flex;
@@ -423,6 +430,8 @@ const PHOTO_VIEWER_CSS = `
   line-height: 20px;
   text-align: center;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  transform: scale(var(--pv-inv-zoom, 1));
+  transform-origin: top left;
 }
 .csg-pv-selection {
   position: absolute;
@@ -445,6 +454,8 @@ const PHOTO_VIEWER_CSS = `
   line-height: 15px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  transform: scale(var(--pv-inv-zoom, 1));
+  transform-origin: top right;
 }
 .csg-pv-composer {
   position: absolute;
@@ -520,8 +531,15 @@ const PHOTO_VIEWER_CSS = `
   font-weight: 500;
   cursor: pointer;
 }
-.csg-pv-btn-primary:hover {
-  opacity: 0.92;
+.csg-pv-btn-primary:hover,
+#aux-side-panel .csg-pv-btn-primary:not(:disabled):hover {
+  background-color: color-mix(in srgb, var(--primary) 88%, #ffffff) !important;
+  color: var(--primary-foreground, #ffffff) !important;
+}
+.csg-pv-btn-primary:active,
+#aux-side-panel .csg-pv-btn-primary:not(:disabled):active {
+  background-color: color-mix(in srgb, var(--primary) 80%, #000000) !important;
+  color: var(--primary-foreground, #ffffff) !important;
 }
 .csg-pv-menu {
   position: absolute;
@@ -555,6 +573,9 @@ const PHOTO_VIEWER_CSS = `
 }
 .csg-pv-menu-item:hover {
   background: var(--secondary);
+}
+#aux-side-panel .csg-pv-menu-item:not(:disabled):active {
+  transform: none !important;
 }
 .csg-pv-menu-sep {
   height: 1px;
@@ -653,6 +674,87 @@ const PHOTO_VIEWER_CSS = `
   font-size: 13px;
   color: var(--muted-foreground);
   pointer-events: none;
+}
+@media (max-width: 767px) {
+  .csg-pv-header {
+    height: 44px;
+    min-height: 44px;
+    padding: 0 8px 0 10px;
+    gap: 6px;
+  }
+  .csg-pv-icon-btn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    touch-action: manipulation;
+  }
+  .csg-pv-toolbar {
+    height: auto;
+    min-height: 44px;
+    flex-wrap: wrap;
+    row-gap: 6px;
+    column-gap: 8px;
+    padding: 6px 10px;
+    overflow-x: visible;
+  }
+  .csg-pv-seg-btn {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    touch-action: manipulation;
+  }
+  .csg-pv-zoom-group {
+    gap: 2px;
+  }
+  .csg-pv-zoom-btn,
+  .csg-pv-zoom-pct {
+    height: 32px;
+    min-height: 32px;
+    min-width: 32px;
+    padding: 0 8px;
+    font-size: 12.5px;
+    touch-action: manipulation;
+  }
+  .csg-pv-hint {
+    padding: 8px 10px 6px;
+  }
+  .csg-pv-drawer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 100%;
+    height: 55%;
+    max-height: 55%;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--card) 96%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    z-index: 35;
+  }
+  .csg-pv-composer {
+    width: min(320px, calc(100% - 16px));
+  }
+  .csg-pv-btn-ghost,
+  .csg-pv-btn-primary {
+    min-height: 34px;
+    height: 34px;
+    padding: 0 12px;
+    touch-action: manipulation;
+  }
+  .csg-pv-menu {
+    top: 40px;
+  }
+  .csg-pv-menu-item {
+    min-height: 38px;
+    padding: 8px 10px;
+    font-size: 13px;
+    touch-action: manipulation;
+  }
 }
 `;
 
@@ -799,23 +901,42 @@ function resolveApiBase(overrideBase) {
 async function resolveImageSource({ path, src, sizeBytes, remoteBase, conversationId, fetchFn }) {
   const mime = guessMimeType(path || src);
   if (src && typeof src === "string") {
-    let bytes = Number(sizeBytes) || 0;
-    if (!bytes && src.startsWith("data:")) {
-      bytes = estimateDataUrlBytes(src);
+    let resolvedSrc = src;
+    if (/\/api\/file\?/i.test(resolvedSrc) && !/[?&]raw=1(?:&|$)/i.test(resolvedSrc)) {
+      resolvedSrc += "&raw=1";
     }
-    if (!bytes && typeof fetchFn === "function" && !src.startsWith("data:") && !src.startsWith("blob:")) {
+    let bytes = Number(sizeBytes) || 0;
+    if (!bytes && resolvedSrc.startsWith("data:")) {
+      bytes = estimateDataUrlBytes(resolvedSrc);
+    }
+    if (!bytes && typeof fetchFn === "function" && !resolvedSrc.startsWith("data:") && !resolvedSrc.startsWith("blob:")) {
       try {
-        const res = await fetchFn(src, { credentials: "include" });
+        const res = await fetchFn(resolvedSrc, { credentials: "include" });
         if (res && res.ok) {
-          const blob = await res.blob();
-          bytes = blob.size || bytes;
-          if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
-            return { url: URL.createObjectURL(blob), revoke: true, sizeBytes: bytes };
+          const ct = String(res.headers?.get?.("content-type") || "").toLowerCase();
+          if (ct.includes("json")) {
+            const json = await res.json().catch(() => null);
+            if (json) {
+              const sz = Number(json.size || json.sizeBytes || 0);
+              if (typeof json.dataUrl === "string" && json.dataUrl.startsWith("data:")) {
+                return { url: json.dataUrl, revoke: false, sizeBytes: sz || estimateDataUrlBytes(json.dataUrl) };
+              }
+              if (typeof json.content === "string" && json.content.length > 0) {
+                const dataUrl = `data:${json.mime || mime};base64,${json.content}`;
+                return { url: dataUrl, revoke: false, sizeBytes: sz || estimateDataUrlBytes(dataUrl) };
+              }
+            }
+          } else {
+            const blob = await res.blob();
+            bytes = blob.size || bytes;
+            if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+              return { url: URL.createObjectURL(blob), revoke: true, sizeBytes: bytes };
+            }
           }
         }
       } catch {}
     }
-    return { url: src, revoke: false, sizeBytes: bytes };
+    return { url: resolvedSrc, revoke: false, sizeBytes: bytes };
   }
 
   /* 1. Try Dusk VFS first for local workspace / guest files */
@@ -917,6 +1038,7 @@ export function mountPhotoViewer(containerEl, options = {}) {
   let destroyed = false;
   let spacePanning = false;
   let dragState = null;
+  let loadSeq = 0;
 
   const crumbs = buildBreadcrumbSegments(state.path, state.title);
   const crumbsHtml = [
@@ -1016,6 +1138,7 @@ export function mountPhotoViewer(containerEl, options = {}) {
 
   const applyTransform = () => {
     surfaceEl.style.transform = `translate3d(${Math.round(state.panX * 100) / 100}px, ${Math.round(state.panY * 100) / 100}px, 0) scale(${state.zoom})`;
+    surfaceEl.style.setProperty("--pv-inv-zoom", String(Number((1 / Math.max(MIN_ZOOM, state.zoom)).toFixed(4))));
     zoomPctEl.textContent = `${Math.round(state.zoom * 100)}%`;
     imgEl.setAttribute("data-pixelated", state.grid || state.zoom >= 2 ? "true" : "false");
     positionComposer();
@@ -1103,10 +1226,14 @@ export function mountPhotoViewer(containerEl, options = {}) {
   const positionComposer = () => {
     if (!composerEl || !state.draftBox) return;
     const rect = stageEl.getBoundingClientRect();
+    const sw = rect.width || 400;
+    const sh = rect.height || 300;
+    const cw = composerEl.offsetWidth || 272;
+    const ch = composerEl.offsetHeight || 168;
     const boxLeft = state.panX + state.draftBox.x * state.zoom;
     const boxBottom = state.panY + (state.draftBox.y + state.draftBox.h) * state.zoom;
-    const left = Math.max(8, Math.min((rect.width || 400) - 284, boxLeft));
-    const top = Math.max(8, Math.min((rect.height || 300) - 150, boxBottom + 8));
+    const left = Math.max(8, Math.min(Math.max(8, sw - cw - 8), boxLeft));
+    const top = Math.max(8, Math.min(Math.max(8, sh - ch - 8), boxBottom + 8));
     composerEl.style.left = `${Math.round(left)}px`;
     composerEl.style.top = `${Math.round(top)}px`;
   };
@@ -1119,7 +1246,8 @@ export function mountPhotoViewer(containerEl, options = {}) {
     selBoxEl.style.top = `${box.y}px`;
     selBoxEl.style.width = `${box.w}px`;
     selBoxEl.style.height = `${box.h}px`;
-    selDimEl.textContent = `${Math.round(box.w)} \u00d7 ${Math.round(box.h)}`;
+    /* Hide drag dimension badge once composer opens (composer header already shows Region WxH). */
+    selDimEl.style.display = "none";
 
     composerEl = document.createElement("div");
     composerEl.className = "csg-pv-composer";
@@ -1325,12 +1453,9 @@ export function mountPhotoViewer(containerEl, options = {}) {
   };
 
   const loadImage = async () => {
+    const seq = ++loadSeq;
     statusEl.style.display = "flex";
     statusEl.textContent = "Loading image...";
-    if (state.objectUrl) {
-      try { URL.revokeObjectURL(state.objectUrl); } catch {}
-      state.objectUrl = null;
-    }
     const resolved = await resolveImageSource({
       path: state.path,
       src: state.src,
@@ -1339,11 +1464,15 @@ export function mountPhotoViewer(containerEl, options = {}) {
       conversationId: options.conversationId,
       fetchFn: fetchImpl
     });
-    if (destroyed) {
+    if (destroyed || seq !== loadSeq) {
       if (resolved.revoke && resolved.url) {
         try { URL.revokeObjectURL(resolved.url); } catch {}
       }
       return;
+    }
+    if (state.objectUrl) {
+      try { URL.revokeObjectURL(state.objectUrl); } catch {}
+      state.objectUrl = null;
     }
     if (resolved.revoke) state.objectUrl = resolved.url;
     if (resolved.sizeBytes > 0) state.sizeBytes = resolved.sizeBytes;
@@ -1353,12 +1482,13 @@ export function mountPhotoViewer(containerEl, options = {}) {
       updateMeta();
       return;
     }
-    imgEl.onload = () => {
-      if (destroyed) return;
+    const handleLoaded = () => {
+      if (destroyed || seq !== loadSeq) return;
       state.loaded = true;
       state.error = "";
       state.naturalWidth = imgEl.naturalWidth || 0;
       state.naturalHeight = imgEl.naturalHeight || 0;
+      imgEl.style.visibility = "visible";
       surfaceEl.style.width = `${state.naturalWidth}px`;
       surfaceEl.style.height = `${state.naturalHeight}px`;
       statusEl.style.display = "none";
@@ -1366,15 +1496,24 @@ export function mountPhotoViewer(containerEl, options = {}) {
       fitToView();
       renderAnnotations();
     };
+    imgEl.onload = handleLoaded;
     imgEl.onerror = () => {
       if (destroyed) return;
       state.loaded = false;
       state.error = `Failed to decode image: ${state.title}`;
+      imgEl.style.visibility = "hidden";
       statusEl.style.display = "flex";
       statusEl.textContent = state.error;
       updateMeta();
     };
+    /* Clear src first when reloading the identical URL/data-URI so onload fires reliably. */
+    if (imgEl.getAttribute("src") === resolved.url) {
+      imgEl.removeAttribute("src");
+    }
     imgEl.src = resolved.url;
+    if (imgEl.complete && imgEl.naturalWidth > 0) {
+      handleLoaded();
+    }
   };
 
   /* Event bindings */
@@ -1508,6 +1647,7 @@ export function mountPhotoViewer(containerEl, options = {}) {
       selBoxEl.style.top = `${y}px`;
       selBoxEl.style.width = `${w}px`;
       selBoxEl.style.height = `${h}px`;
+      selDimEl.style.display = "";
       selDimEl.textContent = `${Math.round(w)} \u00d7 ${Math.round(h)}`;
     }
   });
@@ -1533,16 +1673,47 @@ export function mountPhotoViewer(containerEl, options = {}) {
   stageEl.addEventListener("pointerup", finishPointerDrag);
   stageEl.addEventListener("pointercancel", finishPointerDrag);
 
+  const cleanup = () => {
+    if (destroyed) return;
+    destroyed = true;
+    closeComposer();
+    if (resizeObs) {
+      try { resizeObs.disconnect(); } catch {}
+    }
+    document.removeEventListener("keydown", onKeyDown);
+    document.removeEventListener("keyup", onKeyUp);
+    document.removeEventListener("click", onDocClick);
+    if (state.objectUrl) {
+      try { URL.revokeObjectURL(state.objectUrl); } catch {}
+      state.objectUrl = null;
+    }
+  };
+
+  const isViewerVisible = () => {
+    if (destroyed) return false;
+    if (!rootEl.isConnected) {
+      cleanup();
+      return false;
+    }
+    if (document.body && document.body.dataset.auxOpen === "false") return false;
+    const r = rootEl.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+
   /* Keyboard shortcuts (+, -, 0, 1, g, a, h, Escape, Space pan) */
   const onKeyDown = (ev) => {
-    if (destroyed || !rootEl.isConnected) return;
+    if (!isViewerVisible()) return;
     const tag = String(ev.target?.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || ev.target?.isContentEditable) return;
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const k = ev.key;
-    if (k === " " && !spacePanning) {
-      spacePanning = true;
-      stageEl.setAttribute("data-mode", "pan");
+    if (k === " ") {
+      if (tag === "button" || tag === "a" || ev.target?.getAttribute?.("role") === "button") return;
+      ev.preventDefault();
+      if (!spacePanning) {
+        spacePanning = true;
+        stageEl.setAttribute("data-mode", "pan");
+      }
       return;
     }
     if (k === "+" || k === "=") {
@@ -1569,6 +1740,7 @@ export function mountPhotoViewer(containerEl, options = {}) {
     } else if (k === "Escape") {
       if (state.moreMenuOpen) setMoreMenuOpen(false);
       else if (composerEl) closeComposer();
+      else if (state.drawerOpen) setDrawerOpen(false);
     }
   };
 
@@ -1580,6 +1752,10 @@ export function mountPhotoViewer(containerEl, options = {}) {
   };
 
   const onDocClick = (ev) => {
+    if (!rootEl.isConnected) {
+      cleanup();
+      return;
+    }
     if (state.moreMenuOpen && !ev.target?.closest?.(".csg-pv-header-actions")) {
       setMoreMenuOpen(false);
     }
@@ -1592,8 +1768,14 @@ export function mountPhotoViewer(containerEl, options = {}) {
   let resizeObs = null;
   if (typeof ResizeObserver === "function") {
     resizeObs = new ResizeObserver(() => {
+      if (!rootEl.isConnected) {
+        cleanup();
+        return;
+      }
       if (!destroyed && state.loaded && Math.abs(state.zoom - state.fitZoom) < 0.01) {
         fitToView();
+      } else if (!destroyed && composerEl) {
+        positionComposer();
       }
     });
     resizeObs.observe(stageEl);
@@ -1652,20 +1834,7 @@ export function mountPhotoViewer(containerEl, options = {}) {
       renderAnnotations();
       return entry;
     },
-    destroy: () => {
-      destroyed = true;
-      closeComposer();
-      if (resizeObs) {
-        try { resizeObs.disconnect(); } catch {}
-      }
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("keyup", onKeyUp);
-      document.removeEventListener("click", onDocClick);
-      if (state.objectUrl) {
-        try { URL.revokeObjectURL(state.objectUrl); } catch {}
-        state.objectUrl = null;
-      }
-    }
+    destroy: cleanup
   };
 }
 
@@ -1705,6 +1874,7 @@ if (typeof window !== "undefined") {
   if (!window.__csgPhotoViewerEventBound && typeof window.addEventListener === "function") {
     window.__csgPhotoViewerEventBound = true;
     window.addEventListener("csg:open-photo", (ev) => {
+      if (typeof ev?.preventDefault === "function") ev.preventDefault();
       const detail = ev?.detail || {};
       openPhotoViewerInAuxPanel(detail);
     });

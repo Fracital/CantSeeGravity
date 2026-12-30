@@ -451,11 +451,76 @@ const QR_MODAL_SHELL_CSS = `
 #qr-sync-frame {
   border-radius: 16px !important;
 }
+#qr-sync-frame [role="tablist"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+#qr-sync-frame [role="tablist"] [role="tab"] {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 36px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 8px;
+}
+#qr-sync-frame [role="tablist"] [role="tab"][aria-selected="true"] {
+  background: var(--primary, #d6006c) !important;
+  color: var(--primary-foreground, #ffffff) !important;
+  border-color: transparent !important;
+}
+#qr-sync-frame [role="tablist"] [role="tab"][aria-selected="false"] {
+  background: var(--secondary, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--secondary-foreground, #d1d1d9) !important;
+  border-color: var(--border, rgba(255, 255, 255, 0.08)) !important;
+}
+#qr-sync-words-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+#qr-sync-svg-slot {
+  max-width: 100%;
+}
 #qr-sync-svg-slot[data-qr-slot-fallback] {
   background: var(--muted, rgba(255, 255, 255, 0.05)) !important;
   color: var(--secondary-foreground, #bcbdc6) !important;
   border: 1px solid var(--card-border, var(--border, rgba(255, 255, 255, 0.08))) !important;
   box-shadow: none !important;
+}
+@media (max-width: 640px) {
+  #qr-sync-positioner {
+    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)) !important;
+  }
+  #qr-sync-frame {
+    padding: 16px !important;
+    max-height: calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom))) !important;
+    overflow-x: hidden;
+  }
+  #qr-sync-frame [role="tablist"] [role="tab"] {
+    min-height: 40px;
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+  #qr-sync-words-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #qr-sync-svg-slot {
+    width: min(240px, 100%) !important;
+    height: min(240px, calc(100vw - 64px)) !important;
+  }
+  #qr-scan-video {
+    width: min(220px, 100%) !important;
+    height: min(220px, calc(100vw - 80px)) !important;
+  }
+}
+@media (max-width: 380px) {
+  #qr-sync-words-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 [data-modal-shell][data-closed] {
   animation: none;
@@ -806,14 +871,10 @@ function buildQrModalDom(doc, rootId) {
 
   const wordsGrid = createEl(doc, "div", {
     id: "qr-sync-words-grid",
-    class: "grid grid-cols-5 gap-2 w-full",
+    class: "grid gap-1.5 w-full",
     "aria-label": "25 sync chain words",
     hidden: true,
   });
-  wordsGrid.style.gridTemplateColumns = "repeat(5,minmax(0,1fr))";
-  wordsGrid.style.gap = "6px";
-  wordsGrid.style.maxHeight = "240px";
-  wordsGrid.style.overflowY = "auto";
   panelPresent.append(svgSlot, ttlEl, presActions, wordsGrid);
 
   const panelScan = createEl(doc, "div", {
@@ -994,6 +1055,8 @@ export class QrSyncModalController {
   constructor(opts = {}) {
     this.rootId = opts.rootId || "qr-sync-modal";
     this.state = "generating";
+    this._presentState = "generating";
+    this._presentError = "";
     this.mode = "present"; // "present" | "scan"
     this.payload = null;
     this.words = [];
@@ -1056,6 +1119,10 @@ export class QrSyncModalController {
     } else if (nextState !== "copied") {
       this.errorMessage = "";
     }
+    if (this.mode === "present" && (nextState === "generating" || nextState === "ready" || nextState === "expired" || nextState === "failed")) {
+      this._presentState = nextState;
+      this._presentError = nextState === "failed" ? this.errorMessage : "";
+    }
     this._syncDomState();
     if (typeof window !== "undefined") {
       window.dispatchEvent(
@@ -1095,6 +1162,14 @@ export class QrSyncModalController {
       }
     }
 
+    if (typeof window !== "undefined" && window.CSGOverlayCoordinator) {
+      if (typeof window.CSGOverlayCoordinator.claim === "function") {
+        window.CSGOverlayCoordinator.claim("qr-sync-modal", () => this.close());
+      }
+      if (typeof window.CSGOverlayCoordinator.push === "function") {
+        window.CSGOverlayCoordinator.push("qr-sync-modal", () => this.close());
+      }
+    }
     this._isOpen = true;
     const backdrop = root.querySelector("#qr-sync-backdrop");
     const positioner = root.querySelector("#qr-sync-positioner");
@@ -1104,7 +1179,7 @@ export class QrSyncModalController {
     root.style.removeProperty("display");
     root.style.position = "fixed";
     root.style.inset = "0";
-    root.style.zIndex = "2147482100";
+    root.style.zIndex = "2147482200";
     root.removeAttribute("data-closed");
     root.setAttribute("data-open", "");
     root.setAttribute("aria-hidden", "false");
@@ -1116,8 +1191,8 @@ export class QrSyncModalController {
       el.removeAttribute("data-closed");
       el.setAttribute("data-open", "");
     }
-    if (backdrop) backdrop.style.zIndex = "2147482100";
-    if (positioner) positioner.style.zIndex = "2147482101";
+    if (backdrop) backdrop.style.zIndex = "2147482200";
+    if (positioner) positioner.style.zIndex = "2147482201";
 
     if (typeof window !== "undefined") {
       window.removeEventListener("keydown", this._onKeyDown, true);
@@ -1126,7 +1201,9 @@ export class QrSyncModalController {
       document.removeEventListener("keydown", this._onKeyDown, true);
       document.addEventListener("keydown", this._onKeyDown, true);
     }
+    backdrop?.removeEventListener("click", this._onBackdropClick);
     backdrop?.addEventListener("click", this._onBackdropClick);
+    positioner?.removeEventListener("click", this._onPositionerClick);
     positioner?.addEventListener("click", this._onPositionerClick);
 
     this.toggleWords(false, { silent: true });
@@ -1152,6 +1229,9 @@ export class QrSyncModalController {
 
   close() {
     this._isOpen = false;
+    if (typeof window !== "undefined" && window.CSGOverlayCoordinator && typeof window.CSGOverlayCoordinator.release === "function") {
+      window.CSGOverlayCoordinator.release("qr-sync-modal");
+    }
     const root = typeof document !== "undefined" ? (document.getElementById(this.rootId) || this._root) : this._root;
     this.stopScanner();
     this._clearTimers();
@@ -1198,7 +1278,8 @@ export class QrSyncModalController {
   }
 
   toggleWords(force, opts = {}) {
-    const next = typeof force === "boolean" ? force : !this.wordsVisible;
+    const hasWords = Array.isArray(this.words) && this.words.length === QR_SPEC_LIMITS.WORD_COUNT;
+    const next = hasWords ? (typeof force === "boolean" ? force : !this.wordsVisible) : false;
     this.wordsVisible = next;
     const root = this.getRoot();
     if (!root) return next;
@@ -1240,14 +1321,40 @@ export class QrSyncModalController {
     const scanPanel = root.querySelector("#qr-panel-scan");
     if (presentPanel) presentPanel.hidden = !isPresent;
     if (scanPanel) scanPanel.hidden = isPresent;
-    const showRegen = this.state === "expired" || this.state === "failed";
-    const regenBtn = root.querySelector("#qr-sync-regenerate");
-    if (regenBtn) regenBtn.hidden = !isPresent || !showRegen;
+    if (isPresent) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const hasValid = Boolean(this.payload && this.words.length === QR_SPEC_LIMITS.WORD_COUNT);
+      if (hasValid) {
+        const nextSt = this.expiresAt > 0 && nowSec >= this.expiresAt ? "expired" : "ready";
+        this.state = nextSt;
+        this.errorMessage = "";
+        this._presentState = nextSt;
+        this._syncDomState();
+      } else if (this._presentState === "failed" || this._presentState === "expired") {
+        this.state = this._presentState;
+        this.errorMessage = this._presentState === "failed" ? (this._presentError || "Enrollment failed") : "";
+        this._syncDomState();
+      } else {
+        this.state = "generating";
+        this.errorMessage = "";
+        this._syncDomState();
+        if (this.onMintEnrollment && this.isOpen() && !this._mintInFlight) {
+          void this.generate();
+        }
+      }
+    } else {
+      const showRegen = this.state === "expired" || this.state === "failed";
+      const regenBtn = root.querySelector("#qr-sync-regenerate");
+      if (regenBtn) regenBtn.hidden = !isPresent || !showRegen;
+    }
   }
 
   async generate() {
+    if (this._mintInFlight) return false;
+    this._mintInFlight = true;
     this.setState("generating");
     if (!this.onMintEnrollment) {
+      this._mintInFlight = false;
       this.setState("failed", "Enrollment route handler not wired");
       return false;
     }
@@ -1257,6 +1364,8 @@ export class QrSyncModalController {
     } catch (err) {
       this.setState("failed", err instanceof Error ? err.message : String(err));
       return false;
+    } finally {
+      this._mintInFlight = false;
     }
   }
 
@@ -1511,15 +1620,19 @@ export class QrSyncModalController {
 
     if (!hasCamera) {
       this.cameraStatus = "unsupported";
+      if (videoEl) videoEl.hidden = true;
       if (captureBtn) captureBtn.hidden = true;
       if (statusEl) {
         statusEl.textContent =
-          "Camera unavailable in this context. Paste the QR JSON, darkmatter://sync URI, or 25 sync chain words below.";
+          "Paste the QR JSON, darkmatter://sync URI, or 25 sync chain words below.";
       }
+      const badge = root?.querySelector("#qr-sync-status-badge");
+      if (badge) badge.textContent = "Camera unavailable in this context";
       return false;
     }
 
     this.cameraStatus = "requesting";
+    if (videoEl) videoEl.hidden = false;
     if (statusEl) statusEl.textContent = "Requesting camera permission...";
     try {
       this.mediaStream = await navigator.mediaDevices.getUserMedia({
@@ -1528,6 +1641,7 @@ export class QrSyncModalController {
       });
       this.cameraStatus = "active";
       if (videoEl) {
+        videoEl.hidden = false;
         videoEl.srcObject = this.mediaStream;
         await videoEl.play();
       }
@@ -1572,13 +1686,16 @@ export class QrSyncModalController {
       return true;
     } catch (err) {
       this.cameraStatus = "denied";
+      if (videoEl) videoEl.hidden = true;
       if (captureBtn) captureBtn.hidden = true;
-      const msg =
+      const shortErr =
         err && err.name === "NotAllowedError"
-          ? "Camera permission denied. Use the manual paste fallback below."
-          : "Unable to access camera. Use the manual paste fallback below.";
-      if (statusEl) statusEl.textContent = msg;
-      this.setState("failed", msg);
+          ? "Camera permission denied"
+          : "Camera unavailable";
+      if (statusEl) {
+        statusEl.textContent = "Paste the QR JSON, darkmatter://sync URI, or 25 sync chain words below.";
+      }
+      this.setState("failed", shortErr);
       return false;
     }
   }
@@ -1798,6 +1915,8 @@ export class QrSyncModalController {
     const isEsc = ev.key === "Escape" || ev.key === "Esc" || ev.code === "Escape" || ev.keyCode === 27;
     if (isEsc) {
       if (!this.isOpen()) return;
+      const topId = typeof window !== "undefined" && window.CSGOverlayCoordinator?.peek?.();
+      if (topId && topId !== "qr-sync-modal") return;
       ev.preventDefault();
       ev.stopPropagation();
       if (typeof ev.stopImmediatePropagation === "function") {
@@ -1886,10 +2005,14 @@ function normalizeMintResponse(data, renderQrSvg) {
     };
   }
 
-  const svgMarkup =
-    typeof renderQrSvg === "function"
-      ? renderQrSvg(JSON.stringify(payload))
-      : null;
+  let svgMarkup = null;
+  if (typeof renderQrSvg === "function") {
+    try {
+      svgMarkup = renderQrSvg(JSON.stringify(payload));
+    } catch {
+      svgMarkup = null;
+    }
+  }
 
   return {
     payload,
@@ -2064,18 +2187,22 @@ export function wireQrSyncModal(opts = {}) {
       : { ...createEdgeQrHandlers(opts), ...opts };
   const ctrl = new QrSyncModalController(merged);
   const root = ctrl.getRoot();
+  if (root) {
+    root._csgQrCtrl = ctrl;
+  }
   if (root && root.getAttribute("data-qr-wired") !== "1") {
     root.setAttribute("data-qr-wired", "1");
-    root.querySelector("#qr-sync-close")?.addEventListener("click", () => ctrl.close());
-    root.querySelector("#qr-tab-present")?.addEventListener("click", () => ctrl.switchMode("present"));
-    root.querySelector("#qr-tab-scan")?.addEventListener("click", () => ctrl.startScanner());
-    root.querySelector("#qr-copy-all-words")?.addEventListener("click", () => ctrl.copyAllWords());
-    root.querySelector("#qr-toggle-words")?.addEventListener("click", () => ctrl.toggleWords());
-    root.querySelector("#qr-sync-regenerate")?.addEventListener("click", () => ctrl.generate());
-    root.querySelector("#qr-scan-capture")?.addEventListener("click", () => ctrl.captureFrame());
+    const active = () => root._csgQrCtrl || ctrl;
+    root.querySelector("#qr-sync-close")?.addEventListener("click", () => active().close());
+    root.querySelector("#qr-tab-present")?.addEventListener("click", () => active().switchMode("present"));
+    root.querySelector("#qr-tab-scan")?.addEventListener("click", () => active().startScanner());
+    root.querySelector("#qr-copy-all-words")?.addEventListener("click", () => active().copyAllWords());
+    root.querySelector("#qr-toggle-words")?.addEventListener("click", () => active().toggleWords());
+    root.querySelector("#qr-sync-regenerate")?.addEventListener("click", () => active().generate());
+    root.querySelector("#qr-scan-capture")?.addEventListener("click", () => active().captureFrame());
     root.querySelector("#qr-scan-manual-submit")?.addEventListener("click", () => {
       const input = root.querySelector("#qr-scan-manual-input");
-      ctrl.submitScannedRaw(input?.value || "");
+      active().submitScannedRaw(input?.value || "");
     });
   }
   if (typeof window !== "undefined") {

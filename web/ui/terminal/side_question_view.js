@@ -64,6 +64,9 @@ function ensureSideQuestionStyles() {
   flex-direction: column;
   height: 100%;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   overflow: hidden;
   background: transparent;
   color: var(--foreground);
@@ -78,6 +81,11 @@ function ensureSideQuestionStyles() {
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
   position: relative;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.csg-sq-title-mobile {
+  display: none;
 }
 .csg-sq-icon-btn {
   display: inline-flex;
@@ -93,28 +101,50 @@ function ensureSideQuestionStyles() {
   cursor: pointer;
   font-size: 11px;
   gap: 4px;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 140ms ease, color 140ms ease, transform 80ms ease;
 }
 .csg-sq-icon-btn:hover {
   background: var(--secondary);
   color: var(--foreground);
+}
+.csg-sq-icon-btn:active {
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
+  color: var(--foreground);
+  transform: scale(0.96);
+}
+@keyframes csgSqPopUnfurl {
+  from { opacity: 0; transform: scaleY(0.94); }
+  to { opacity: 1; transform: scaleY(1); }
 }
 .csg-sq-history-pop {
   position: absolute;
   top: 40px;
   right: 10px;
   width: 240px;
+  max-width: calc(100vw - 24px);
   max-height: 260px;
   overflow-y: auto;
   z-index: 30;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: var(--card);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  /* Opaque surface prevents glass theme bleed-through from the context bar behind it */
+  background-color: var(--background, #140818);
+  background: rgb(from var(--card, var(--background, #140818)) r g b / 0.98);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   padding: 4px;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  box-sizing: border-box;
+  transform-origin: top right;
+  animation: csgSqPopUnfurl 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .csg-sq-history-pop {
+    animation: none;
+  }
 }
 .csg-sq-history-item {
   display: flex;
@@ -182,6 +212,10 @@ function ensureSideQuestionStyles() {
   background: var(--secondary);
   color: var(--foreground);
 }
+.csg-sq-chip:active {
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
+  transform: scale(0.985);
+}
 .csg-sq-msg {
   display: flex;
   flex-direction: column;
@@ -202,11 +236,14 @@ function ensureSideQuestionStyles() {
 }
 .csg-sq-msg-assistant {
   align-self: stretch;
+  min-width: 0;
+  max-width: 100%;
   padding: 2px 2px;
   color: var(--foreground);
   font-size: 12.5px;
   line-height: 1.55;
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 .csg-sq-msg-assistant pre {
   margin: 6px 0;
@@ -214,6 +251,8 @@ function ensureSideQuestionStyles() {
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--background);
+  max-width: 100%;
+  box-sizing: border-box;
   overflow-x: auto;
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: 11.5px;
@@ -225,6 +264,7 @@ function ensureSideQuestionStyles() {
   padding: 1px 4px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  overflow-wrap: anywhere;
 }
 .csg-sq-msg-assistant pre code {
   padding: 0;
@@ -285,13 +325,68 @@ function ensureSideQuestionStyles() {
   background: var(--agy-m3-accent, var(--primary));
   color: var(--primary-foreground, #ffffff);
   cursor: pointer;
-  transition: opacity 120ms ease;
+  transition: opacity 120ms ease, transform 80ms ease;
+}
+.csg-sq-send-btn:active:not(:disabled) {
+  transform: scale(0.94);
 }
 .csg-sq-send-btn:disabled {
   background: var(--secondary);
   color: var(--muted-foreground);
   cursor: default;
   opacity: 0.6;
+}
+@media (max-width: 767px) {
+  /* Mobile bottom sheet header already shows "Side Question" and Close */
+  .csg-sq-root [data-sq-close="1"] {
+    display: none;
+  }
+  .csg-sq-title-desktop {
+    display: none;
+  }
+  .csg-sq-title-mobile {
+    display: inline;
+  }
+  .csg-sq-header {
+    padding: 6px 10px;
+  }
+  .csg-sq-icon-btn {
+    height: 32px;
+    min-width: 32px;
+    padding: 0 7px;
+    font-size: 12px;
+  }
+  .csg-sq-history-pop {
+    top: 44px;
+    right: 8px;
+    width: min(260px, calc(100vw - 20px));
+  }
+  .csg-sq-history-item {
+    min-height: 34px;
+    padding: 7px 10px;
+    font-size: 12.5px;
+  }
+  .csg-sq-context-bar {
+    margin: 8px 10px 0;
+  }
+  .csg-sq-thread {
+    padding: 10px;
+    gap: 10px;
+  }
+  .csg-sq-chip {
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+  .csg-sq-composer-wrap {
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .csg-sq-input {
+    font-size: 14px;
+  }
+  .csg-sq-send-btn {
+    width: 34px;
+    height: 34px;
+  }
 }
 `;
   document.head.appendChild(st);
@@ -700,11 +795,12 @@ export function mountSideQuestionPane(containerEl, options = {}) {
       `<div class="csg-sq-header">` +
       `<div style="display:flex;align-items:center;gap:7px;min-width:0;">` +
       SVG_ICONS.sideQuestion +
-      `<span style="font-weight:500;font-size:13px;color:var(--foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Side Question</span>` +
+      `<span class="csg-sq-title-desktop" style="font-weight:500;font-size:13px;color:var(--foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Side Question</span>` +
+      `<span class="csg-sq-title-mobile" style="font-weight:500;font-size:12.5px;color:var(--muted-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(thread.title || "New side question")}</span>` +
       `</div>` +
       `<div style="display:flex;align-items:center;gap:2px;flex-shrink:0;">` +
       `<button type="button" class="csg-sq-icon-btn" data-sq-new-thread="1" title="New side question thread" aria-label="New thread">${SVG_ICONS.plus}</button>` +
-      `<button type="button" class="csg-sq-icon-btn" data-sq-history-toggle="1" title="Thread history" aria-label="Thread history">${SVG_ICONS.history}</button>` +
+      `<button type="button" class="csg-sq-icon-btn" data-sq-history-toggle="1" aria-expanded="${state.historyOpen ? "true" : "false"}" title="Thread history" aria-label="Thread history">${SVG_ICONS.history}</button>` +
       `<button type="button" class="csg-sq-icon-btn" data-sq-clear-thread="1" title="Clear thread" aria-label="Clear thread">${SVG_ICONS.trash}</button>` +
       (showCloseButton
         ? `<button type="button" class="csg-sq-icon-btn" data-sq-close="1" data-aux-pane-close="1" title="Close Side Question" aria-label="Close Side Question">${SVG_ICONS.close}</button>`
@@ -787,10 +883,28 @@ export function mountSideQuestionPane(containerEl, options = {}) {
       btn.addEventListener("click", () => {
         const mid = btn.getAttribute("data-sq-copy");
         const m = getActiveThread()?.messages.find((x) => x.id === mid);
-        if (m && navigator?.clipboard?.writeText) {
-          navigator.clipboard.writeText(m.text).catch(() => {});
+        if (!m) return;
+        const markCopied = () => {
           btn.textContent = "Copied";
           window.setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+        };
+        const fallbackCopy = () => {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = m.text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            ta.remove();
+            markCopied();
+          } catch {}
+        };
+        if (navigator?.clipboard?.writeText) {
+          navigator.clipboard.writeText(m.text).then(markCopied, fallbackCopy);
+        } else {
+          fallbackCopy();
         }
       });
     });
@@ -822,6 +936,27 @@ export function mountSideQuestionPane(containerEl, options = {}) {
     containerEl.querySelector('[data-sq-stop="1"]')?.addEventListener("click", stopStream);
   };
 
+  const onDocPointerDown = (ev) => {
+    if (isDestroyed || !state.historyOpen) return;
+    const pop = containerEl.querySelector('[data-sq-history-pop="1"]');
+    const toggleBtn = containerEl.querySelector('[data-sq-history-toggle="1"]');
+    if (pop && pop.contains(ev.target)) return;
+    if (toggleBtn && toggleBtn.contains(ev.target)) return;
+    state.historyOpen = false;
+    paint();
+  };
+  const onDocKeyDown = (ev) => {
+    if (isDestroyed || !state.historyOpen) return;
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      state.historyOpen = false;
+      paint();
+    }
+  };
+  document.addEventListener("pointerdown", onDocPointerDown, true);
+  document.addEventListener("click", onDocPointerDown, true);
+  document.addEventListener("keydown", onDocKeyDown);
+
   paint();
   if (options.autoFocus !== false) {
     containerEl.querySelector('[data-sq-input="1"]')?.focus();
@@ -830,6 +965,9 @@ export function mountSideQuestionPane(containerEl, options = {}) {
   return {
     destroy() {
       isDestroyed = true;
+      document.removeEventListener("pointerdown", onDocPointerDown, true);
+      document.removeEventListener("click", onDocPointerDown, true);
+      document.removeEventListener("keydown", onDocKeyDown);
       stopStream();
     },
     sendQuestion,

@@ -331,8 +331,8 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 #conversations-section-header:hover button,
 #conversations-section-header button:hover,
 #conversations-section-header button[data-agy-hover="1"] {
-  background-color: var(--agy-theme-hover-bg, var(--agy-theme-hover, var(--sidebar-muted)));
-  color: var(--agy-theme-fg, var(--foreground));
+  background-color: var(--agy-theme-hover-bg, var(--sidebar-muted));
+  color: var(--agy-theme-hover-fg, var(--foreground));
 }
 
 #csg-projects-list .agy-sidebar-row,
@@ -423,8 +423,9 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 
 #csg-projects-list .agy-sidebar-row:hover,
 [data-testid="sidebar-projects-rows"] .agy-sidebar-row:hover {
-  background-color: var(--sidebar-muted);
-  --row-bg: var(--sidebar-muted);
+  background-color: var(--agy-theme-hover-bg, var(--sidebar-muted));
+  color: var(--agy-theme-hover-fg, var(--foreground));
+  --row-bg: var(--agy-theme-hover-bg, var(--sidebar-muted));
 }
 
 #csg-projects-list .agy-row-action-btn[data-action="project-new-conv"],
@@ -440,13 +441,18 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 
 #plugins-button,
 #plugins-button > span.truncate,
-#plugins-button svg {
+#plugins-button svg,
+#mcp-button,
+#mcp-button > span.truncate,
+#mcp-button svg {
   color: var(--agy-theme-link, var(--link));
   font-weight: var(--font-weight-normal, 350);
 }
 
 #plugins-button:hover,
-#plugins-button:focus-visible {
+#plugins-button:focus-visible,
+#mcp-button:hover,
+#mcp-button:focus-visible {
   background-color: var(--agy-theme-hover-bg, var(--sidebar-muted));
   color: var(--agy-theme-hover-fg, var(--foreground));
   text-decoration: underline;
@@ -456,17 +462,16 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 #plugins-button:hover > span.truncate,
 #plugins-button:hover svg,
 #plugins-button:focus-visible > span.truncate,
-#plugins-button:focus-visible svg {
+#plugins-button:focus-visible svg,
+#mcp-button:hover > span.truncate,
+#mcp-button:hover svg,
+#mcp-button:focus-visible > span.truncate,
+#mcp-button:focus-visible svg {
   color: var(--agy-theme-hover-fg, var(--foreground));
 }
 
-#mcp-button {
-  color: var(--agy-theme-fg, var(--foreground));
-  font-weight: var(--font-weight-normal, 350);
-}
-
 #automations-button:hover,
-#mcp-button:hover {
+#automations-button:focus-visible {
   background-color: var(--agy-theme-hover-bg, var(--sidebar-muted));
   color: var(--agy-theme-hover-fg, var(--foreground));
   text-decoration: none;
@@ -652,7 +657,8 @@ body[data-aux-open="true"] .csg-aux-panel {
 
 #agy-sidebar-profile-bar:hover,
 #agy-sidebar-profile-bar[aria-expanded="true"] {
-  background: var(--sidebar-muted);
+  background: var(--agy-theme-hover-bg, var(--sidebar-muted));
+  color: var(--agy-theme-hover-fg, var(--foreground));
 }
 
 #agy-account-menu {

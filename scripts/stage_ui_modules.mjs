@@ -12,10 +12,12 @@ const distDir = path.resolve(process.argv[2] || "dist/web");
 const uiSrcRoot = path.resolve("web/ui");
 const uiDstRoot = path.join(distDir, "ui");
 fs.rmSync(path.join(uiDstRoot, "ports/hmr"), { recursive: true, force: true });
+fs.rmSync(path.join(uiDstRoot, "assets"), { recursive: true, force: true });
 
 const SKIP_DIRS = new Set(["captures", "assets", "upstream", "pristine", "woff2", "icons", "svg", "fonts", "images", "hmr"]);
 const SKIP_PREFIXES = ["test_", "verify_", "build_", "check_"];
 const ALLOWED_EXTS = new Set([".js", ".css", ".json", ".wasm"]);
+const DUP_UPSTREAM_CSS = new Set(["compiled_tailwind.css", "live.css", "jetbox.css"]);
 
 // Top-level files already staged by Makefile at dist/web root or /pwa/
 const TOP_LEVEL_MAP = {
@@ -58,6 +60,14 @@ function walk(dir, relPrefix = "") {
       if (!isProductionFile(ent.name) && rel !== "terminal/index.html" && rel !== "upstream_host/index.html") continue;
       // Skip duplicate sw.js under brand/ (web/ui/pwa/sw.js is canonical)
       if (rel === "brand/sw.js") continue;
+      // Skip duplicate standalone harness copies of upstream CSS everywhere except terminal/css/ (used by terminal/index.html)
+      if (DUP_UPSTREAM_CSS.has(ent.name) && !rel.startsWith("terminal/css/")) {
+        const staleDst = path.join(uiDstRoot, rel);
+        for (const p of [staleDst, `${staleDst}.br`, `${staleDst}.gz`]) {
+          if (fs.existsSync(p)) fs.unlinkSync(p);
+        }
+        continue;
+      }
       const dst = path.join(uiDstRoot, rel);
       fs.mkdirSync(path.dirname(dst), { recursive: true });
       const buf = fs.readFileSync(full);

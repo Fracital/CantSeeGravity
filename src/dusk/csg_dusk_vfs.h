@@ -119,6 +119,9 @@ typedef struct csg_dusk_vfs {
     csg_vfs_node_t *nodes;
     size_t node_count;
     size_t node_cap;
+    int32_t *hash_slots;
+    size_t hash_cap;
+    size_t hash_tombstones;
     uint64_t next_ino;
     size_t used_bytes;
     size_t used_inodes;

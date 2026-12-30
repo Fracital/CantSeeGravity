@@ -1761,11 +1761,13 @@ export function renderSettingsPanel(container, opts = {}) {
     return { wrap, card };
   }
 
-  function makeRow(labelText, descText, controlEl, rowTestId) {
+  function makeRow(labelText, descText, controlEl, rowTestId, stacked = false) {
     const attrs = rowTestId ? { "data-testid": rowTestId } : {};
     const row = el(
       "div",
-      "csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center",
+      stacked
+        ? "csg-settings-row csg-voice-row-stacked py-2.5 px-3 w-full bg-transparent flex flex-col gap-2.5"
+        : "csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center",
       attrs
     );
     const left = el("div", "min-w-0 flex-1 flex flex-col gap-0.5");
@@ -2023,7 +2025,7 @@ export function renderSettingsPanel(container, opts = {}) {
   renderAliases();
   aliasesCard.card.appendChild(aliasList);
 
-  const addRowCtrl = el("div", "", { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;" });
+  const addRowCtrl = el("div", "csg-voice-alias-controls");
   const aliasPhraseInp = el("input", "csg-voice-input", { type: "text", placeholder: "Spoken phrase", "aria-label": "Alias phrase" });
   const aliasActionSel = el("select", "csg-select-pill", { "aria-label": "Alias action" });
   for (const act of ALIAS_ACTIONS) {
@@ -2047,7 +2049,7 @@ export function renderSettingsPanel(container, opts = {}) {
   addRowCtrl.appendChild(wrapSelectWithChevron(aliasActionSel));
   addRowCtrl.appendChild(aliasValueInp);
   addRowCtrl.appendChild(addAliasBtn);
-  aliasesCard.card.appendChild(makeRow("Add Alias", "Create a new custom spoken command.", addRowCtrl));
+  aliasesCard.card.appendChild(makeRow("Add Alias", "Create a new custom spoken command.", addRowCtrl, null, true));
   root.appendChild(aliasesCard.wrap);
 
   // Card 5: Test Wake / Stop Simulator

@@ -44,8 +44,8 @@
   mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
 }
 
-/* Compact desktop (1024px - 1180px): keep composer model trigger single-line when both sidebars are open */
-@media (min-width: 1024px) and (max-width: 1180px) {
+/* Tablet and compact desktop (768px - 1180px): keep composer model trigger single-line when aux panel is open */
+@media (min-width: 768px) and (max-width: 1180px) {
   [data-testid="model-selector-trigger"] {
     min-width: 0 !important;
     max-width: 100% !important;
@@ -61,9 +61,9 @@
     white-space: nowrap;
   }
 
-  /* When aux panel is open at 1024-1180px, the composer narrows to ~400px:
+  /* When aux panel is open at 768-1180px, the composer narrows to ~380-440px:
      hide the secondary model sublabel and shrink permissions to icon-only so
-     the model chevron, permissions shield, mic, and send buttons never collide. */
+     the model chevron, permissions shield, mic, and send buttons never collide or wrap. */
   body[data-aux-open="true"] [data-testid="model-selector-trigger"] > span.opacity-70 {
     display: none !important;
   }
@@ -197,6 +197,12 @@
     pointer-events: auto !important;
   }
 
+  html body[data-aux-open="true"] #aux-side-panel {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
   html body[data-aux-open="true"] #aux-side-panel #csg-slot-aux {
     margin: 0 !important;
     border-radius: 0 !important;
@@ -204,6 +210,8 @@
     box-shadow: none !important;
     background: transparent !important;
     height: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
   }
 
   #sidebar-toggle,
@@ -350,6 +358,9 @@
     margin-top: 14px !important;
     font-size: 22px !important;
     line-height: 28px !important;
+    max-width: 100% !important;
+    padding-inline: 4px !important;
+    text-wrap: balance;
   }
 
   /* Mobile Top Bar (48px + safe-area-inset-top), pinned above drawers so toggles never shift */
@@ -369,9 +380,9 @@
     box-sizing: border-box;
     transform: none !important;
     transition: none !important;
-    background: color-mix(in srgb, var(--sidebar, var(--background, #09000c)) 74%, transparent);
-    backdrop-filter: blur(18px) saturate(1.35);
-    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    background: color-mix(in srgb, var(--sidebar, var(--background, #09000c)) 84%, transparent);
+    backdrop-filter: blur(10px) saturate(1.25);
+    -webkit-backdrop-filter: blur(10px) saturate(1.25);
     border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
     color: var(--foreground, #ececef);
     font-family: var(--font-sans);
@@ -408,6 +419,11 @@
   .csg-m-icon-btn:active {
     background: var(--secondary, rgba(255, 255, 255, 0.09));
     transform: scale(0.94);
+  }
+
+  .csg-m-icon-btn[data-m-drawer="1"][aria-expanded="true"] {
+    background: color-mix(in srgb, var(--primary, #d6006c) 18%, var(--secondary, rgba(255, 255, 255, 0.08)));
+    color: var(--foreground, #ffffff);
   }
 
   .csg-m-title-pill {
@@ -514,17 +530,18 @@
     position: fixed;
     inset: 0;
     z-index: 58;
-    background: rgba(0, 0, 0, 0.56);
-    backdrop-filter: blur(5px);
-    -webkit-backdrop-filter: blur(5px);
+    background: rgba(0, 0, 0, 0.58);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     opacity: 0;
-    transition: opacity 220ms ease, visibility 220ms ease;
+    transition: opacity 200ms ease, visibility 0s linear 200ms;
   }
 
   #csg-mobile-backdrop[data-visible="1"] {
     visibility: visible !important;
     pointer-events: auto !important;
     opacity: 1;
+    transition: opacity 200ms ease, visibility 0s linear 0s;
   }
 
   #root {
@@ -552,14 +569,13 @@
     flex-basis: min(304px, 84vw) !important;
     height: calc(100dvh - var(--mobile-topbar-offset)) !important;
     padding: 0 !important;
-    background: color-mix(in srgb, var(--sidebar, var(--background, #09000c)) 86%, transparent) !important;
-    backdrop-filter: blur(22px) saturate(1.35) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(1.35) !important;
+    background: color-mix(in srgb, var(--sidebar, var(--background, #09000c)) 92%, transparent) !important;
+    backdrop-filter: blur(12px) saturate(1.25) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(1.25) !important;
     border-right: 1px solid var(--border, rgba(255, 255, 255, 0.10)) !important;
     box-shadow: 20px 0 48px rgba(0, 0, 0, 0.55) !important;
     transform: translate3d(-100%, 0, 0) !important;
-    transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 240ms !important;
-    will-change: transform;
+    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 220ms !important;
   }
 
   html body:not([data-sidebar-open="true"]) #sidebar-pane {
@@ -582,7 +598,8 @@
     flex-basis: min(304px, 84vw) !important;
     height: calc(100dvh - var(--mobile-topbar-offset)) !important;
     transform: translate3d(0, 0, 0) !important;
-    transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0s !important;
+    will-change: transform;
+    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0s !important;
   }
 
   html body[data-sidebar-open="true"] #sidebar-pane {
@@ -643,6 +660,36 @@
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary, #d6006c) 40%, transparent);
   }
 
+  /* Touch devices have no hover: keep Projects/Conversations chevrons and Add Project button visible with touch-sized hit targets */
+  #sidebar-pane [data-testid="projects-section-header"],
+  #sidebar-pane [data-testid="conversations-section-header"] {
+    min-height: 36px !important;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+  }
+
+  #sidebar-pane [data-sidebar-section-toggle] {
+    min-height: 36px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+  }
+
+  #sidebar-pane [data-testid="projects-section-header"] .opacity-0,
+  #sidebar-pane [data-testid="conversations-section-header"] .opacity-0,
+  #sidebar-pane .group\/section-header .opacity-0 {
+    opacity: 1 !important;
+  }
+
+  #sidebar-pane [data-testid="sidebar-add-project-button"] {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    opacity: 1 !important;
+    color: var(--muted-foreground, #c4b8c8) !important;
+    border-radius: 8px !important;
+  }
+
   #csg-projects-list button:not(.agy-row-action-btn):not([data-row-action]),
   #csg-projects-list a:not(.absolute),
   #csg-conversations-list button:not(.agy-row-action-btn):not([data-row-action]),
@@ -660,6 +707,63 @@
     min-height: 44px !important;
   }
 
+  /* Match Profile popover width cleanly to the mobile drawer inner width so footer chevrons never poke out */
+  #agy-account-menu {
+    width: min(287px, calc(84vw - 16px)) !important;
+    min-width: 0 !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - var(--mobile-topbar-offset, 48px) - 72px) !important;
+    overflow-y: auto !important;
+    box-sizing: border-box !important;
+  }
+
+  #agy-account-menu .agy-menu-item {
+    min-height: 40px !important;
+    height: auto !important;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+  }
+
+  #agy-account-menu .agy-menu-item .agy-menu-item-chev {
+    transition: transform 140ms ease, opacity 120ms ease;
+  }
+
+  #agy-account-menu .agy-menu-item[aria-expanded="true"] .agy-menu-item-chev {
+    transform: rotate(90deg);
+  }
+
+  /* Expand account menu submenus inline on mobile so they never overflow past 375px/390px viewports */
+  #agy-account-menu .agy-menu-submenu,
+  #agy-account-menu .agy-menu-submenu[data-side="left"],
+  #agy-account-menu .agy-menu-submenu[data-side="inline"],
+  #agy-account-menu .agy-menu-submenu.agy-menu-usage-submenu {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    margin: 4px 0 !important;
+    box-shadow: none !important;
+    animation: none !important;
+    overflow-x: hidden !important;
+  }
+
+  #agy-account-menu .agy-menu-submenu.agy-menu-usage-submenu {
+    overflow-x: auto !important;
+  }
+
+  #agy-account-menu .agy-menu-submenu::before {
+    display: none !important;
+  }
+
+  #agy-account-menu .agy-usage-matrix {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
   /* 5-Tab Frosted Bottom Navigation Dock */
   #csg-mobile-dock {
     display: grid !important;
@@ -674,9 +778,9 @@
     height: var(--mobile-dock-offset);
     padding: 4px 4px env(safe-area-inset-bottom, 0px) 4px;
     box-sizing: border-box;
-    background: color-mix(in srgb, var(--sidebar, var(--background, #09000c)) 78%, transparent);
-    backdrop-filter: blur(18px) saturate(1.4);
-    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    background: color-mix(in srgb, var(--sidebar, var(--background, #09000c)) 86%, transparent);
+    backdrop-filter: blur(10px) saturate(1.25);
+    -webkit-backdrop-filter: blur(10px) saturate(1.25);
     border-top: 1px solid var(--border, rgba(255, 255, 255, 0.09));
     box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.36);
     transform-origin: center bottom;
@@ -765,24 +869,28 @@
     border-radius: 20px 20px 0 0 !important;
     border: 0 !important;
     border-top: 1px solid var(--border, rgba(255, 255, 255, 0.14)) !important;
-    background: color-mix(in srgb, var(--background, #0f0011) 92%, transparent) !important;
-    background-color: color-mix(in srgb, var(--background, #0f0011) 92%, transparent) !important;
-    backdrop-filter: blur(22px) saturate(1.4) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(1.4) !important;
+    background: color-mix(in srgb, var(--background, #0f0011) 95%, transparent) !important;
+    background-color: color-mix(in srgb, var(--background, #0f0011) 95%, transparent) !important;
+    backdrop-filter: blur(12px) saturate(1.25) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(1.25) !important;
     box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.58) !important;
+    visibility: hidden !important;
     opacity: 0 !important;
     pointer-events: none !important;
     overflow: hidden !important;
     transform-origin: center bottom !important;
     transform: translate3d(0, 100%, 0) !important;
-    transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease !important;
+    transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease, visibility 0s linear 280ms !important;
+    will-change: transform;
   }
 
   html body[data-aux-open="true"] #aux-side-panel-wrap,
   html.agy-bg-active.agy-bg-glass body[data-aux-open="true"] #aux-side-panel-wrap {
+    visibility: visible !important;
     opacity: 1 !important;
     pointer-events: auto !important;
     transform: translate3d(0, 0, 0) !important;
+    transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease, visibility 0s linear 0s !important;
   }
 
   html body[data-aux-open="true"] #aux-side-panel-wrap.csg-dragging,
@@ -811,12 +919,32 @@
     position: sticky;
     top: 0;
     z-index: 10;
-    background: color-mix(in srgb, var(--card, var(--background, #0f0011)) 94%, transparent);
-    backdrop-filter: blur(18px) saturate(1.35);
-    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    background: color-mix(in srgb, var(--card, var(--background, #0f0011)) 96%, transparent);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.1));
     touch-action: none;
     user-select: none;
+  }
+
+  /* Zero-blur opaque surface when Terminal is active so Dusk WASM text and input stay razor-sharp */
+  html body[data-m-aux-kind="Terminal"] #aux-side-panel-wrap,
+  html.agy-bg-active.agy-bg-glass body[data-m-aux-kind="Terminal"] #aux-side-panel-wrap {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: #0b0b0f !important;
+    background-color: #0b0b0f !important;
+  }
+
+  html body[data-m-aux-kind="Terminal"] #csg-mobile-aux-chrome {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: #0b0b0f !important;
+  }
+
+  html body[data-m-aux-kind="Terminal"] #csg-mobile-backdrop {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 
   #csg-mobile-aux-header {
@@ -915,6 +1043,32 @@
     font-weight: 600;
   }
 
+  .csg-m-aux-pill-btn.csg-m-aux-icon-pill {
+    width: 32px;
+    min-width: 32px;
+    padding: 0;
+  }
+
+  /* Keep inline Usage matrix breathing cleanly at 375px and 390px viewports */
+  [data-agy-usage-host="right-sidebar"] .agy-usage-acct-row,
+  [data-agy-usage-host="right-sidebar"] .agy-usage-section-head {
+    gap: 6px;
+  }
+
+  [data-agy-usage-host="right-sidebar"] .agy-usage-cols-3 {
+    grid-template-columns: minmax(96px, 1fr) repeat(3, minmax(46px, auto));
+  }
+
+  [data-agy-usage-host="right-sidebar"] .agy-usage-cols-2 {
+    grid-template-columns: minmax(112px, 1fr) repeat(2, minmax(48px, auto));
+  }
+
+  [data-agy-usage-host="right-sidebar"] .agy-usage-col-label,
+  [data-agy-usage-host="right-sidebar"] .agy-usage-cell {
+    min-width: 46px;
+    gap: 4px;
+  }
+
   /* On mobile, #csg-mobile-aux-chrome and the bottom dock own aux navigation.
      Hide the desktop #side-panel-strip so Swarm/Overview/Files tabs are never
      duplicated beneath the mobile sheet header. */
@@ -963,6 +1117,24 @@
     background: color-mix(in srgb, var(--primary, #d6006c) 24%, var(--secondary, #2b001c)) !important;
     border-color: color-mix(in srgb, var(--primary, #d6006c) 64%, transparent) !important;
     font-weight: 500 !important;
+  }
+
+  /* Prevent Hotbox active tab ::after underline from double-bordering the mobile tab pill
+     and keep Hotbox tabs aligned flush inside .hb-header. */
+  #aux-side-panel .csg-hotbox-root .hb-tab.active::after {
+    display: none !important;
+  }
+
+  #aux-side-panel .csg-hotbox-root .hb-tabs {
+    padding: 4px 0 8px !important;
+    margin-top: 6px !important;
+  }
+
+  /* Avoid stacking a third horizontal border between #csg-mobile-aux-chrome and
+     [data-swarm-tablist] on mobile Swarm sheets. */
+  #aux-side-panel [data-swarm-header="true"] {
+    border-bottom: 0 !important;
+    padding: 8px 12px 2px !important;
   }
 
   /* Guard nested buttons inside .csg-aux-tab-pill and icon-only + launcher button
@@ -1117,9 +1289,9 @@
     padding: 0 10px;
     border-radius: 9999px;
     border: 1px solid var(--border, rgba(255, 255, 255, 0.10));
-    background: color-mix(in srgb, var(--card, #0f0011) 72%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: color-mix(in srgb, var(--card, #0f0011) 86%, transparent);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     color: var(--secondary-foreground, #c4b8c8);
     font-family: var(--font-sans);
     font-size: 12px;
@@ -1132,9 +1304,11 @@
     transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   }
 
-  .csg-m-qchip:active {
+  .csg-m-qchip:active,
+  .csg-m-qchip[data-active="1"],
+  .csg-m-qchip[aria-pressed="true"] {
     background: color-mix(in srgb, var(--primary, #d6006c) 22%, var(--card, #0f0011));
-    border-color: color-mix(in srgb, var(--primary, #d6006c) 50%, transparent);
+    border-color: color-mix(in srgb, var(--primary, #d6006c) 55%, transparent);
     color: var(--foreground, #ececef);
   }
 
@@ -1155,6 +1329,55 @@
     line-height: 22px !important;
     min-height: 40px !important;
     max-height: 132px !important;
+  }
+
+  #csg-shell-prompt:empty::before,
+  #csg-shell-prompt[data-empty="1"]::before {
+    font-size: 16px !important;
+    line-height: 22px !important;
+  }
+
+  /* Mobile @ mention and / slash popover clamping and touch-friendly rows */
+  [data-mention-menu] {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  [data-mention-menu] > div:first-child {
+    max-height: min(200px, calc(100dvh - var(--mobile-topbar-offset, 48px) - var(--csg-vkb-inset, 0px) - 180px)) !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  [data-mention-menu] [role="option"] > div {
+    min-height: 36px !important;
+    height: auto !important;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+  }
+
+  /* Mobile attachment chips: scroll cap, safe width clamping, tappable remove buttons */
+  #agent-input-box .csg-composer-attachments {
+    max-height: 92px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #agent-input-box .csg-composer-att-chip {
+    max-width: calc(100% - 8px);
+  }
+
+  #agent-input-box .csg-composer-att-chip:not([data-image="1"]) .csg-composer-att-remove {
+    width: 20px;
+    height: 20px;
+  }
+
+  #agent-input-box .csg-composer-att-chip[data-image="1"] .csg-composer-att-remove,
+  #agent-input-box .csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-remove {
+    width: 18px !important;
+    height: 18px !important;
+    top: -5px !important;
+    right: -5px !important;
   }
 
   [data-testid="input-box-bottom-toolbar"] {
@@ -1230,22 +1453,26 @@
     box-sizing: border-box !important;
   }
 
-  #csg-plugins-view .grid:not([data-testid="featured-carousel-stage"] > .grid),
+  #csg-plugins-view .grid:not([data-testid="featured-carousel-stage"] > .grid):not(.grid-cols-2),
   #csg-plugins-view [data-testid="featured-carousel"],
+  #csg-mcp-view .grid:not([data-testid="featured-carousel-stage"] > .grid):not(.grid-cols-2),
+  #csg-mcp-view [data-testid="featured-carousel"],
   #csg-automations-view .grid,
   #csg-automations-view .agy-group-header,
   #csg-automations-view .agy-row {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 
-  #csg-plugins-view [data-testid="featured-carousel"] > div:not(.agy-spotlight-card) {
+  #csg-plugins-view [data-testid="featured-carousel"] > div:not(.agy-spotlight-card),
+  #csg-mcp-view [data-testid="featured-carousel"] > div:not(.agy-spotlight-card) {
     border-left: 0 !important;
     padding: 16px !important;
   }
 
   #csg-plugins-view .agy-spotlight-stage,
   #csg-mcp-view .agy-spotlight-stage {
-    gap: 8px !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
     padding: 12px 10px !important;
     scrollbar-width: none !important;
   }
@@ -1257,9 +1484,23 @@
 
   #csg-plugins-view .agy-spotlight-tile,
   #csg-mcp-view .agy-spotlight-tile {
-    flex: 0 0 54px !important;
-    width: 54px !important;
-    height: 54px !important;
+    flex: 0 0 48px !important;
+    width: 48px !important;
+    height: 48px !important;
+  }
+
+  #csg-plugins-view [data-testid="plugins-tabs"] {
+    padding: 3px !important;
+    min-height: 44px !important;
+    height: 44px !important;
+    box-sizing: border-box !important;
+  }
+
+  #csg-plugins-view [data-testid="plugins-tabs"] > a {
+    min-height: 36px !important;
+    height: 36px !important;
+    padding-inline: 8px !important;
+    min-width: 0 !important;
   }
 
   #csg-plugins-view [data-testid="featured-carousel-stage"] > .grid {
@@ -1267,11 +1508,13 @@
     gap: 12px !important;
   }
 
-  #csg-plugins-view .sticky > div {
+  #csg-plugins-view .sticky > div,
+  #csg-mcp-view .sticky > div {
     padding: 16px 12px 12px 12px !important;
   }
 
-  #csg-plugins-view [data-testid="customizations-marketplace"] {
+  #csg-plugins-view [data-testid="customizations-marketplace"],
+  #csg-mcp-view [data-testid="customizations-marketplace"] {
     padding-bottom: 12px !important;
   }
 
@@ -1290,12 +1533,107 @@
   .csg-live-chat-thread {
     width: 100% !important;
     max-width: 100% !important;
+    min-width: 0 !important;
     margin-inline: 0 !important;
     padding-top: 12px !important;
   }
 
+  .csg-live-chat-thread [data-testid="agent-response"] {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: break-word;
+  }
+
   .csg-live-chat-thread .csg-msg-user {
     max-width: 88% !important;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .csg-live-chat-thread :not(pre) > code {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  /* Code blocks on mobile: inner horizontal scroll with zero page overflow and >=36px copy tap target */
+  .csg-live-chat-thread .md-code-surface,
+  .csg-live-chat-thread .csg-codeblock {
+    max-width: 100% !important;
+    min-width: 0;
+  }
+
+  .csg-live-chat-thread .md-code-surface > .p-3,
+  .csg-live-chat-thread .csg-codeblock > .p-3,
+  .csg-live-chat-thread .csg-code-pre {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+
+  .csg-live-chat-thread .csg-codeblock-header {
+    min-height: 40px;
+    padding: 2px 6px 2px 12px;
+  }
+
+  .csg-live-chat-thread .csg-code-copy {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 6px;
+  }
+
+  /* Markdown tables on mobile: expand inside .md-table-scroll instead of crushing columns mid-word */
+  .csg-live-chat-thread .md-table-bleed {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: hidden;
+  }
+
+  .csg-live-chat-thread .md-table-bleed > .md-table-host {
+    max-width: 100% !important;
+    min-width: 0;
+  }
+
+  .csg-live-chat-thread .md-table-bleed > .md-table-host > .md-table-scroll {
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+
+  .csg-live-chat-thread .md-table-bleed > .md-table-host > .md-table-scroll > table {
+    width: max-content !important;
+    min-width: 100% !important;
+    table-layout: auto !important;
+  }
+
+  .csg-live-chat-thread .md-table-bleed > .md-table-host > .md-table-scroll > table th,
+  .csg-live-chat-thread .md-table-bleed > .md-table-host > .md-table-scroll > table td {
+    max-width: 220px;
+    padding: 8px 10px;
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+
+  .csg-live-chat-thread .md-table-bleed > .md-table-host > .md-table-scroll > table td code {
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  /* Float scroll-to-bottom pill cleanly above #csg-mobile-quick-bar with 40px touch target */
+  #antigravity\.agentSidePanelInputBox > .agy-scroll-bottom,
+  #csg-slot-composer > .agy-scroll-bottom,
+  [data-testid="scroll-to-bottom-button"] {
+    bottom: calc(100% + 58px) !important;
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+  }
+
+  html[data-csg-vkb-open="1"] #antigravity\.agentSidePanelInputBox > .agy-scroll-bottom,
+  html[data-csg-vkb-open="1"] #csg-slot-composer > .agy-scroll-bottom,
+  html[data-csg-vkb-open="1"] [data-testid="scroll-to-bottom-button"] {
+    bottom: calc(100% + 12px) !important;
   }
 
   /* Lift toasts above mobile bottom dock and keyboard */
@@ -1321,18 +1659,18 @@
     z-index: 2147482150;
     flex-direction: column;
     justify-content: flex-end;
-    background: rgba(0, 0, 0, 0.56);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(0, 0, 0, 0.62);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     animation: csg-m-fade-in 160ms ease-out;
   }
 
   .csg-mobile-sheet-root.csg-m-sheet-modal {
     justify-content: flex-start;
     padding: env(safe-area-inset-top, 0px) 0 0 0;
-    background: color-mix(in srgb, var(--background, #05000a) 82%, transparent);
-    backdrop-filter: blur(22px) saturate(1.35);
-    -webkit-backdrop-filter: blur(22px) saturate(1.35);
+    background: color-mix(in srgb, var(--background, #05000a) 90%, transparent);
+    backdrop-filter: blur(12px) saturate(1.25);
+    -webkit-backdrop-filter: blur(12px) saturate(1.25);
   }
 
   .csg-mobile-sheet-panel {
@@ -1347,9 +1685,9 @@
     flex-direction: column;
     border-radius: 22px 22px 0 0;
     border-top: 1px solid var(--border, rgba(255, 255, 255, 0.14));
-    background: color-mix(in srgb, var(--card, #0f0011) 88%, transparent);
-    backdrop-filter: blur(22px) saturate(1.4);
-    -webkit-backdrop-filter: blur(22px) saturate(1.4);
+    background: color-mix(in srgb, var(--card, #0f0011) 94%, transparent);
+    backdrop-filter: blur(12px) saturate(1.25);
+    -webkit-backdrop-filter: blur(12px) saturate(1.25);
     box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.58);
     padding: 8px 12px calc(16px + env(safe-area-inset-bottom, 0px)) 12px;
     box-sizing: border-box;
@@ -1383,6 +1721,11 @@
     margin-bottom: 10px;
   }
 
+  .csg-m-sheet-head > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
   .csg-m-sheet-title {
     font-size: 15px;
     font-weight: 600;
@@ -1395,7 +1738,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 240px;
+    max-width: 100%;
   }
 
   .csg-m-more-grid {
@@ -1452,16 +1795,25 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    gap: 1px;
+    gap: 2px;
+  }
+
+  .csg-m-more-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 16px;
+    white-space: normal;
+    overflow-wrap: break-word;
   }
 
   .csg-m-more-sub {
     font-size: 11px;
     font-weight: 400;
+    line-height: 14px;
     color: var(--muted-foreground, #c4b8c8);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: break-word;
   }
 
   .csg-m-action-list {
@@ -1511,6 +1863,12 @@
   }
 
   /* Quick Switcher / Fuzzy Command Palette */
+  html #csg-mobile-quick-switcher[role="dialog"].csg-mobile-sheet-root.csg-m-sheet-modal,
+  body[data-agy-theme] #csg-mobile-quick-switcher[role="dialog"].csg-mobile-sheet-root.csg-m-sheet-modal {
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
   .csg-m-qs-bar {
     flex-shrink: 0;
     display: flex;
@@ -1524,13 +1882,18 @@
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     height: 44px;
-    padding: 0 12px;
+    padding: 0 10px 0 12px;
     border-radius: 12px;
     border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
     background: color-mix(in srgb, var(--card, #0f0011) 78%, transparent);
     transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .csg-m-qs-input-wrap > svg {
+    flex-shrink: 0;
+    color: var(--muted-foreground, #c4b8c8);
   }
 
   .csg-m-qs-input-wrap:focus-within {
@@ -1559,8 +1922,41 @@
     background: transparent !important;
     color: var(--foreground, #ececef);
     font-family: var(--font-sans);
-    font-size: 15px;
+    font-size: 14.5px;
     line-height: 1.35;
+  }
+
+  .csg-m-qs-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
+
+  .csg-m-qs-clear {
+    appearance: none;
+    -webkit-appearance: none;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--secondary, rgba(255, 255, 255, 0.10)) 85%, transparent);
+    color: var(--muted-foreground, #c4b8c8);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .csg-m-qs-clear[hidden] {
+    display: none !important;
+  }
+
+  .csg-m-qs-clear > svg {
+    width: 13px;
+    height: 13px;
   }
 
   .csg-m-qs-cats {
@@ -1572,8 +1968,8 @@
     overflow-y: hidden;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
-    padding: 2px 16px 12px 0;
-    scroll-padding-inline: 12px;
+    padding: 2px 4px 10px 4px;
+    scroll-padding-inline: 10px;
     box-sizing: border-box;
   }
 
@@ -1599,6 +1995,7 @@
     white-space: nowrap;
     flex-shrink: 0;
     cursor: pointer;
+    touch-action: manipulation;
     transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   }
 
@@ -1608,32 +2005,43 @@
     color: var(--foreground, #ececef);
   }
 
-  /* Beat global [role="listbox"] and [role="listbox"] [role="option"] menu rules from first-paint.css */
+  /* Beat global [role="listbox"] and [role="listbox"] [role="option"] menu/glass rules from first-paint.css */
+  html #csg-mobile-quick-switcher .csg-m-qs-results[role="listbox"],
+  body[data-agy-theme] #csg-mobile-quick-switcher .csg-m-qs-results[role="listbox"],
   #csg-mobile-quick-switcher .csg-m-qs-results[role="listbox"],
   .csg-m-qs-results {
     flex: 1 1 auto;
     min-height: 0;
+    overflow-x: hidden;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    padding: 6px 4px 20px 4px;
-    border-radius: 14px;
+    gap: 2px !important;
+    padding: 4px 0 20px 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
     box-sizing: border-box;
   }
 
+  html #csg-mobile-quick-switcher .csg-m-qs-results[role="listbox"] .csg-m-action-row[role="option"],
+  body[data-agy-theme] #csg-mobile-quick-switcher .csg-m-qs-results[role="listbox"] .csg-m-action-row[role="option"],
   #csg-mobile-quick-switcher .csg-m-qs-results[role="listbox"] .csg-m-action-row[role="option"],
   #csg-mobile-quick-switcher .csg-m-action-row {
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 12px !important;
     width: 100%;
-    min-height: 52px;
-    padding: 10px 12px;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
+    min-height: 52px !important;
+    padding: 10px 12px !important;
+    border: 0 !important;
+    border-radius: 10px !important;
+    background: transparent !important;
     color: var(--foreground, #ececef);
     font-family: var(--font-sans);
     font-size: 14px;
@@ -1646,9 +2054,16 @@
     transition: background-color 120ms ease;
   }
 
+  html #csg-mobile-quick-switcher .csg-m-qs-results[role="listbox"] .csg-m-action-row[role="option"]:hover,
+  html #csg-mobile-quick-switcher .csg-m-qs-results[role="listbox"] .csg-m-action-row[role="option"]:active,
+  html #csg-mobile-quick-switcher .csg-m-qs-results[role="listbox"] .csg-m-action-row[role="option"][data-highlighted="true"],
+  html #csg-mobile-quick-switcher .csg-m-qs-results[role="listbox"] .csg-m-action-row[role="option"][aria-selected="true"],
   #csg-mobile-quick-switcher .csg-m-action-row:hover,
-  #csg-mobile-quick-switcher .csg-m-action-row:active {
-    background: color-mix(in srgb, var(--primary, #d6006c) 14%, var(--secondary, rgba(255, 255, 255, 0.06)));
+  #csg-mobile-quick-switcher .csg-m-action-row:active,
+  #csg-mobile-quick-switcher .csg-m-action-row[data-highlighted="true"],
+  #csg-mobile-quick-switcher .csg-m-action-row[aria-selected="true"] {
+    background: var(--agy-theme-hover-bg, color-mix(in srgb, var(--primary, #d6006c) 16%, var(--secondary, rgba(255, 255, 255, 0.06)))) !important;
+    color: var(--agy-theme-hover-fg, var(--foreground, #ececef)) !important;
   }
 
   .csg-m-qs-icon {
@@ -1694,7 +2109,7 @@
 
   .csg-m-qs-badge {
     margin-left: auto;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -1704,6 +2119,261 @@
     background: color-mix(in srgb, var(--secondary, rgba(255, 255, 255, 0.07)) 70%, transparent);
     color: var(--muted-foreground, #c4b8c8);
     flex-shrink: 0;
+  }
+
+  /* Touch-target (>=44px), safe-area-inset, and legibility pass (Group E-1) */
+  #csg-mobile-topbar {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: max(6px, env(safe-area-inset-left, 0px));
+    padding-right: max(6px, env(safe-area-inset-right, 0px));
+  }
+
+  #csg-mobile-dock {
+    padding-left: max(4px, env(safe-area-inset-left, 0px));
+    padding-right: max(4px, env(safe-area-inset-right, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .csg-m-dock-btn {
+    font-size: 11.5px;
+    line-height: 14px;
+  }
+
+  .csg-m-target-chip-inner {
+    font-size: 12px;
+    height: 30px;
+    padding: 0 10px;
+  }
+
+  #sidebar-pane {
+    padding-left: env(safe-area-inset-left, 0px) !important;
+  }
+
+  #sidebar-pane [data-testid="projects-section-header"],
+  #sidebar-pane [data-testid="conversations-section-header"],
+  #sidebar-pane [data-sidebar-section-toggle] {
+    min-height: 44px !important;
+  }
+
+  #sidebar-pane [data-testid="sidebar-add-project-button"] {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+
+  #agy-account-menu .agy-menu-item {
+    min-height: 44px !important;
+  }
+
+  /* Keep composer workspace bar and quick action chips visually compact (26px) while guaranteeing >=44px tap hitboxes */
+  #csg-composer-workspace-bar button,
+  #csg-mobile-quick-bar .csg-m-qchip,
+  #csg-mobile-quick-bar .csg-m-qpill,
+  #csg-mobile-quick-bar .csg-mobile-quick-chip,
+  .csg-m-qchip {
+    position: relative;
+    min-height: 26px !important;
+    height: 26px !important;
+    min-width: 44px !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+    line-height: 1 !important;
+  }
+
+  #csg-composer-workspace-bar button::after,
+  #csg-mobile-quick-bar .csg-m-qchip::after {
+    content: "";
+    position: absolute;
+    inset: -9px 0;
+  }
+
+  /* Composer bottom toolbar: 44px touch targets for all 5 controls without overflowing 360px/375px viewports */
+  [data-testid="input-box-bottom-toolbar"] {
+    gap: 4px !important;
+    padding: 4px 6px !important;
+    min-height: 48px !important;
+  }
+
+  [data-testid="add-context-button"],
+  #csg-shell-mic,
+  #csg-shell-send {
+    min-width: 44px !important;
+    min-height: 44px !important;
+    width: 44px !important;
+    height: 44px !important;
+  }
+
+  [data-testid="model-selector-trigger"] {
+    min-height: 44px !important;
+    height: 44px !important;
+    font-size: 13.5px !important;
+  }
+
+  [data-testid="permissions-selector-trigger"] {
+    min-width: 44px !important;
+    min-height: 44px !important;
+    height: 44px !important;
+    padding: 0 6px !important;
+  }
+
+  /* Aux bottom sheet header pills and inner tablists: >=44px tap targets + safe-area sides */
+  .csg-m-aux-header {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(8px, env(safe-area-inset-right, 0px));
+  }
+
+  .csg-m-aux-pill-btn {
+    min-height: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    padding: 0 14px !important;
+    font-size: 13.5px !important;
+  }
+
+  #aux-side-panel [role="tablist"] {
+    min-height: 48px !important;
+  }
+
+  #aux-side-panel [role="tablist"] > [role="tab"] {
+    min-height: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    padding: 0 14px !important;
+    font-size: 13.5px !important;
+  }
+
+  #aux-side-panel-wrap {
+    padding-left: env(safe-area-inset-left, 0px) !important;
+    padding-right: env(safe-area-inset-right, 0px) !important;
+  }
+
+  /* Mobile sheets: safe-area horizontal insets + >=44px Quick Switcher input, clear, and category chips + 16px input anti-zoom */
+  .csg-mobile-sheet-panel {
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .csg-m-qs-input-wrap {
+    min-height: 46px;
+    height: 46px;
+  }
+
+  body[data-agy-theme] #csg-mobile-quick-switcher .csg-m-qs-input,
+  #csg-mobile-quick-switcher .csg-m-qs-input,
+  .csg-m-qs-input {
+    font-size: 16px !important;
+    min-height: 44px !important;
+  }
+
+  .csg-m-qs-clear {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    margin-right: -8px;
+    background: transparent;
+  }
+
+  .csg-m-qs-cat {
+    min-height: 44px;
+    height: 44px;
+    min-width: 44px;
+    padding: 0 14px;
+    font-size: 13.5px;
+  }
+
+  /* Plugins, MCP Hub, and Automations: >=44px controls, 16px search/form inputs (no iOS focus zoom), safe-area horizontal clearance */
+  #csg-plugins-view,
+  #csg-mcp-view,
+  #csg-automations-view {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  #csg-plugins-view .agy-button,
+  #csg-plugins-view .agy-pill,
+  #csg-plugins-view button.agy-button-icon,
+  #csg-mcp-view .agy-button,
+  #csg-mcp-view .agy-pill,
+  #csg-mcp-view button.agy-button-icon,
+  #csg-automations-view .agy-btn {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    padding-inline: 14px !important;
+  }
+
+  #csg-plugins-view button.agy-button-icon,
+  #csg-mcp-view button.agy-button-icon {
+    width: 44px !important;
+    height: 44px !important;
+    padding: 0 !important;
+  }
+
+  #csg-plugins-view input[type="search"],
+  #csg-plugins-view input[type="text"],
+  #csg-mcp-view input[type="search"],
+  #csg-mcp-view input[type="text"],
+  #csg-automations-view input[type="text"],
+  #csg-automations-view input[type="search"],
+  #csg-automations-view textarea,
+  #csg-automations-view select,
+  #csg-settings-dialog input[type="text"],
+  #csg-settings-dialog input[type="search"],
+  #csg-settings-dialog input[type="email"],
+  #csg-settings-dialog input[type="url"],
+  #csg-settings-dialog input[type="password"],
+  #csg-settings-dialog textarea,
+  #csg-settings-dialog select {
+    font-size: 16px !important;
+    min-height: 44px !important;
+  }
+
+  #csg-settings-dialog {
+    padding-left: env(safe-area-inset-left, 0px) !important;
+    padding-right: env(safe-area-inset-right, 0px) !important;
+  }
+
+  #csg-settings-sidebar .agy-field {
+    min-height: 44px !important;
+    height: 44px !important;
+  }
+
+  #csg-settings-sidebar #csg-proj-show-all,
+  #csg-settings-sidebar #csg-jails-show-all,
+  #csg-settings-sidebar .csg-settings-empty-action,
+  #csg-settings-sidebar .csg-settings-section-add-btn {
+    min-height: 44px !important;
+  }
+
+  /* Multi-viewport polish (360px-430px): prevent Workspace Files header title truncation and keep narrow cards crisp */
+  .csg-wf-header {
+    flex-wrap: wrap !important;
+    row-gap: 6px !important;
+  }
+
+  .csg-wf-title-wrap {
+    flex: 1 0 auto !important;
+    min-width: fit-content !important;
+  }
+
+  .csg-wf-toolbar {
+    flex-wrap: wrap !important;
+    margin-left: auto !important;
+  }
+
+  /* Keep primary model names intact on 360px viewports; let secondary sublabel shrink first */
+  .csg-model-row-label {
+    flex-shrink: 0 !important;
+  }
+
+  /* Let Local Permissions descriptions wrap cleanly instead of truncating on narrow phones */
+  [data-testid="permissions-menu"] [role="menuitemradio"] span.truncate,
+  #csg-exec-mode-menu .csg-exec-mode-desc {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
   }
 
   @keyframes csg-m-fade-in {
@@ -1722,6 +2392,13 @@
     to {
       transform: translate3d(0, 0, 0);
     }
+  }
+}
+
+@media (max-width: 389px) {
+  .csg-m-more-card {
+    padding: 10px 9px;
+    gap: 8px;
   }
 }
 

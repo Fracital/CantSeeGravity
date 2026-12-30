@@ -1380,7 +1380,8 @@ export class CsgComposerPalette {
         this._sendBtnEl = this.hostEl?.querySelector('#csg-shell-send, #csg-composer-send-btn, [data-testid="send-button"], button[aria-label="Send message"], button[aria-label="Stop"]') || null;
       }
       if (this._sendBtnEl) {
-        const hasContent = !isEmpty || this.attachments.length > 0;
+        const hasShellAtt = Boolean(this.hostEl?.querySelector(".csg-composer-attachments .csg-composer-att-chip"));
+        const hasContent = !isEmpty || this.attachments.length > 0 || hasShellAtt;
         syncComposerSendOrVoiceLiveButton(this._sendBtnEl, { hasContent, streaming: this.streaming });
       }
     };
@@ -1396,14 +1397,44 @@ export class CsgComposerPalette {
     });
     this.inputEl.addEventListener("paste", (ev) => {
       const items = ev.clipboardData?.items;
-      if (!items) return;
-      for (const item of items) {
-        if (item.kind === "file") {
-          const file = item.getAsFile();
-          if (file) {
-            ev.preventDefault();
-            this.uploadAttachment(file).catch(() => {});
+      let handledFile = false;
+      if (items) {
+        for (const item of items) {
+          if (item.kind === "file") {
+            const file = item.getAsFile();
+            if (file) {
+              ev.preventDefault();
+              handledFile = true;
+              this.uploadAttachment(file).catch(() => {});
+            }
           }
+        }
+      }
+      if (handledFile) return;
+      if (this.inputEl.isContentEditable && ev.clipboardData && typeof ev.clipboardData.getData === "function") {
+        const plain = ev.clipboardData.getData("text/plain");
+        if (plain) {
+          ev.preventDefault();
+          let inserted = false;
+          try {
+            inserted = document.execCommand("insertText", false, plain);
+          } catch {}
+          if (!inserted) {
+            const sel = window.getSelection?.();
+            if (sel && sel.rangeCount > 0 && this.inputEl.contains(sel.getRangeAt(0).startContainer)) {
+              const range = sel.getRangeAt(0);
+              range.deleteContents();
+              const tn = document.createTextNode(plain);
+              range.insertNode(tn);
+              range.setStartAfter(tn);
+              range.collapse(true);
+              sel.removeAllRanges();
+              sel.addRange(range);
+            } else {
+              this.inputEl.appendChild(document.createTextNode(plain));
+            }
+          }
+          this.inputEl.dispatchEvent(new Event("input", { bubbles: true }));
         }
       }
     });
@@ -1437,8 +1468,10 @@ export class CsgComposerPalette {
       if (!this.inputEl || !this.inputEl.isConnected) return;
       this.inputEl.style.height = "auto";
       const sh = this.inputEl.scrollHeight || 0;
-      const nextH = `${Math.max(40, Math.min(sh || 40, 300))}px`;
-      const nextOverflow = sh > 300 ? "auto" : "hidden";
+      const csMax = typeof getComputedStyle === "function" ? parseFloat(getComputedStyle(this.inputEl).maxHeight) : NaN;
+      const maxH = Number.isFinite(csMax) && csMax > 0 ? csMax : 300;
+      const nextH = `${Math.max(40, Math.min(sh || 40, maxH))}px`;
+      const nextOverflow = sh > maxH ? "auto" : "hidden";
       if (this._lastAutoGrowH !== nextH) {
         this._lastAutoGrowH = nextH;
       }
@@ -1472,7 +1505,8 @@ export class CsgComposerPalette {
     const sendBtn = this._sendBtnEl;
     if (sendBtn) {
       const text = serializeComposerPrompt(this.inputEl).trim();
-      const hasContent = text.length > 0 || this.attachments.length > 0;
+      const hasShellAtt = Boolean(this.hostEl?.querySelector(".csg-composer-attachments .csg-composer-att-chip"));
+      const hasContent = text.length > 0 || this.attachments.length > 0 || hasShellAtt;
       syncComposerSendOrVoiceLiveButton(sendBtn, { hasContent, streaming: this.streaming });
     }
     if (!this.streaming && this.abortController) {
@@ -2740,8 +2774,8 @@ function syncComposerSendOrVoiceLiveButton(btn, { hasContent = false, streaming 
     btn.dataset.mode = "send";
     btn.setAttribute("data-empty", "1");
     btn.setAttribute("aria-label", "Send message");
-    btn.disabled = false;
-    btn.removeAttribute("aria-disabled");
+    btn.disabled = true;
+    btn.setAttribute("aria-disabled", "true");
     if (arrowIcon) arrowIcon.classList.remove("hidden");
   }
 }
@@ -2953,9 +2987,13 @@ export class CsgPermissionModeController {
     menu.dataset.permissionMenu = "true";
     menu.style.position = "fixed";
     menu.style.zIndex = "2147482600";
-    menu.style.minWidth = "406px";
-    menu.style.width = "max-content";
+    menu.style.minWidth = "min(406px, calc(100vw - 16px))";
+    menu.style.width = "min(406px, calc(100vw - 16px))";
     menu.style.maxWidth = "calc(100vw - 16px)";
+    menu.style.maxHeight = "calc(100dvh - 16px)";
+    menu.style.overflowY = "auto";
+    menu.style.overflowX = "hidden";
+    menu.style.boxSizing = "border-box";
     applyGlassPanelStyles(menu);
 
     const group = document.createElement("div");
@@ -3049,17 +3087,22 @@ export class CsgPermissionModeController {
           tip.className = "compact-tooltip csg-compact-tooltip agy-overlay surface-glass";
           tip.setAttribute("role", "tooltip");
           tip.setAttribute("data-csg-tooltip-popup", "1");
+          tip.style.setProperty("z-index", "2147483500", "important");
           tip.textContent = "Default from Settings -> Permissions. Click to open Settings.";
           document.body.appendChild(tip);
           const br = badgeOuter.getBoundingClientRect();
           const tr = tip.getBoundingClientRect();
-          const vw = window.innerWidth || 1280;
+          const vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth || 1280;
+          const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 720;
+          const tipTop = br.top - tr.height - 6 >= 8 ? br.top - tr.height - 6 : br.bottom + 6;
           tip.style.left = `${Math.round(Math.max(8, Math.min(br.left + br.width / 2 - tr.width / 2, vw - tr.width - 8)))}px`;
-          tip.style.top = `${Math.round(br.top - tr.height - 6 >= 8 ? br.top - tr.height - 6 : br.bottom + 6)}px`;
+          tip.style.top = `${Math.round(Math.max(8, Math.min(tipTop, Math.max(8, vh - tr.height - 8))))}px`;
           this._tooltipEl = tip;
         };
         badgeOuter.addEventListener("mouseenter", showTagTooltip);
         badgeOuter.addEventListener("mouseleave", () => this._hideTooltip());
+        badgeOuter.addEventListener("focus", showTagTooltip);
+        badgeOuter.addEventListener("blur", () => this._hideTooltip());
         badgeOuter.addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
@@ -3108,29 +3151,49 @@ export class CsgPermissionModeController {
     });
 
     document.body.appendChild(menu);
-    const rect = triggerEl.getBoundingClientRect();
-    const menuRect = menu.getBoundingClientRect();
-    const menuW = menu.offsetWidth || menuRect.width;
-    const menuH = menu.offsetHeight || menuRect.height;
-    const vw = window.innerWidth || 1280;
-    const vh = window.innerHeight || 720;
-    const gap = 6;
-    if (rect.right - menuW >= 8) {
-      menu.style.left = "auto";
-      menu.style.right = `${Math.round(Math.max(8, vw - rect.right))}px`;
-    } else {
-      menu.style.left = "8px";
-      menu.style.right = "auto";
-    }
-    const topPos = rect.top - menuH - gap;
-    if (topPos >= 8) {
-      menu.dataset.side = "top";
-      menu.style.top = "auto";
-      menu.style.bottom = `${Math.round(vh - rect.top + gap)}px`;
-    } else {
-      menu.dataset.side = "bottom";
-      menu.style.bottom = "auto";
-      menu.style.top = `${Math.round(Math.min(vh - menuH - 8, rect.bottom + gap))}px`;
+    const positionMenu = () => {
+      if (!menu.isConnected || !triggerEl.isConnected) return;
+      const rect = triggerEl.getBoundingClientRect();
+      const vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth || 1280;
+      const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 720;
+      const gap = 6;
+      const margin = 8;
+      const spaceAbove = rect.top - gap - margin;
+      const spaceBelow = vh - rect.bottom - gap - margin;
+      const openAbove = spaceAbove >= spaceBelow || spaceAbove >= 180;
+      const availH = Math.max(120, Math.min(vh - margin * 2, openAbove ? spaceAbove : spaceBelow));
+      menu.style.maxHeight = `${Math.round(availH)}px`;
+      const menuRect = menu.getBoundingClientRect();
+      const menuW = Math.min(vw - margin * 2, menu.offsetWidth || menuRect.width);
+      const menuH = Math.min(availH, menu.offsetHeight || menuRect.height);
+      const alignEnd = rect.right - menuW >= margin;
+      if (alignEnd) {
+        menu.dataset.align = "end";
+        menu.style.left = "auto";
+        menu.style.right = `${Math.round(Math.max(margin, vw - rect.right))}px`;
+      } else {
+        menu.dataset.align = "start";
+        menu.style.left = `${margin}px`;
+        menu.style.right = "auto";
+      }
+      if (openAbove) {
+        menu.dataset.side = "top";
+        menu.style.top = "auto";
+        menu.style.bottom = `${Math.round(Math.max(margin, vh - rect.top + gap))}px`;
+      } else {
+        menu.dataset.side = "bottom";
+        menu.style.bottom = "auto";
+        menu.style.top = `${Math.round(Math.max(margin, Math.min(vh - menuH - margin, rect.bottom + gap)))}px`;
+      }
+      const origin = `${openAbove ? "bottom" : "top"} ${alignEnd ? "right" : "left"}`;
+      menu.style.setProperty("--transform-origin", origin);
+      menu.style.transformOrigin = origin;
+    };
+    positionMenu();
+    this._onMenuResize = () => positionMenu();
+    window.addEventListener("resize", this._onMenuResize);
+    if (window.visualViewport && typeof window.visualViewport.addEventListener === "function") {
+      window.visualViewport.addEventListener("resize", this._onMenuResize);
     }
 
     triggerEl.setAttribute("aria-expanded", "true");
@@ -3150,6 +3213,13 @@ export class CsgPermissionModeController {
 
   closeMenu() {
     this._hideTooltip();
+    if (this._onMenuResize) {
+      window.removeEventListener("resize", this._onMenuResize);
+      if (window.visualViewport && typeof window.visualViewport.removeEventListener === "function") {
+        window.visualViewport.removeEventListener("resize", this._onMenuResize);
+      }
+      this._onMenuResize = null;
+    }
     const hadMenu = Boolean(this.menuEl);
     if (this.menuEl) {
       this.menuEl.remove();
@@ -5107,6 +5177,21 @@ export class CsgChatBarSwitchersController {
       clearTimeout(this._tooltipTimer);
       this._tooltipTimer = null;
     }
+    /* Suppress hover .compact-tooltip while status toast is open so "Voice input" never overlaps */
+    anchorEl.setAttribute("data-csg-tooltip-suppressed", "1");
+    if (typeof window !== "undefined" && typeof window.__csgHideCompactTooltip === "function") {
+      window.__csgHideCompactTooltip();
+    }
+    const prevTooltipAttr = anchorEl.getAttribute("data-csg-tooltip");
+    if (prevTooltipAttr !== null) {
+      anchorEl.dataset.csgSavedTooltip = prevTooltipAttr;
+      anchorEl.removeAttribute("data-csg-tooltip");
+    }
+    document.querySelectorAll('#csg-compact-tooltip, [data-csg-tooltip-popup="1"]').forEach((el) => {
+      el.hidden = true;
+      el.removeAttribute("data-open");
+      el.setAttribute("data-closed", "");
+    });
     const tip = document.createElement("div");
     tip.setAttribute("role", "status");
     tip.className = "agy-overlay surface-glass bg-card text-foreground border border-border rounded-lg px-2.5 py-1.5 text-xs shadow-md";
@@ -5127,6 +5212,11 @@ export class CsgChatBarSwitchersController {
       if (this.tooltipEl === tip) {
         tip.remove();
         this.tooltipEl = null;
+      }
+      anchorEl.removeAttribute("data-csg-tooltip-suppressed");
+      if (anchorEl.dataset.csgSavedTooltip !== undefined) {
+        anchorEl.setAttribute("data-csg-tooltip", anchorEl.dataset.csgSavedTooltip);
+        delete anchorEl.dataset.csgSavedTooltip;
       }
       anchorEl.removeEventListener("mouseleave", dismiss);
       anchorEl.removeEventListener("blur", dismiss);
@@ -5402,6 +5492,7 @@ export class CsgChatBarSwitchersController {
       `button[${t}="holiday-hat-close-button"] > svg { color: var(--muted-foreground); width: 14px; height: 14px; font-size: 14px; line-height: 20px; font-weight: 450; }`,
       /* 1:1 36x36 square image thumbnails with 14x14 corner close button and no filename pill in live shell */
       `#agent-input-box .csg-composer-attachments { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px 2px; }`,
+      `#agent-input-box .csg-composer-attachments:empty { display: none; padding: 0; }`,
       `#agent-input-box .csg-composer-att-chip:has(.csg-composer-att-thumb) { position: relative; display: inline-block; width: 36px; height: 36px; padding: 0; border-radius: 6px; overflow: visible; border: none; background: transparent; max-width: 36px; }`,
       `#agent-input-box .csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-thumb { display: block; width: 36px; height: 36px; object-fit: cover; border-radius: 6px; overflow: hidden; }`,
       `#agent-input-box .csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-name { display: none; }`,

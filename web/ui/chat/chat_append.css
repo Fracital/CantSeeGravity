@@ -439,12 +439,18 @@ body {
   border-radius: 0.375rem;
   color: var(--secondary-foreground);
   cursor: pointer;
-  transition: color 150ms ease, background-color 150ms ease;
+  transition: color 120ms ease, background-color 120ms ease, transform 90ms ease;
 }
 
 .csg-code-copy:hover {
   color: var(--foreground);
-  background-color: var(--secondary, rgba(255, 255, 255, 0.075));
+  background-color: var(--agy-hover-bg, var(--secondary, rgba(255, 255, 255, 0.09)));
+}
+
+.csg-code-copy:active {
+  color: var(--foreground);
+  background-color: var(--agy-m3-surface-active, color-mix(in srgb, var(--foreground, #ffffff) 14%, transparent));
+  transform: scale(0.94);
 }
 
 .csg-code-copy:focus-visible {
@@ -453,7 +459,9 @@ body {
 }
 
 .csg-code-copy.is-copied,
-.csg-code-copy[data-copied="1"] {
+.csg-code-copy.is-copied:hover,
+.csg-code-copy[data-copied="1"],
+.csg-code-copy[data-copied="1"]:hover {
   color: var(--success, #4ade80);
 }
 
@@ -974,6 +982,16 @@ body {
   padding: 8px 12px;
   text-align: left;
   vertical-align: top;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.md-table-bleed > .md-table-host > .md-table-scroll > table td,
+.csg-msg-body td {
+  /* Prevent .prose overflow-wrap:anywhere from splitting short tokens mid-word; .md-table-scroll handles horizontal overflow */
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: normal;
 }
 
 .md-table-bleed > .md-table-host > .md-table-scroll > table th:first-child,
@@ -1099,20 +1117,57 @@ body {
 .csg-error-btn {
   cursor: pointer;
   user-select: none;
+  background: transparent;
+  color: inherit;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, filter 120ms ease, transform 90ms ease;
+}
+
+.csg-inline-error-banner .csg-error-btn--retry {
+  border: 1px solid color-mix(in oklab, var(--error, #de5555) 35%, transparent);
+  color: var(--error, #de5555);
+}
+
+.csg-inline-error-banner .csg-error-btn--dismiss {
+  border: 0;
+  color: color-mix(in oklab, var(--error, #de5555) 85%, transparent);
 }
 
 .csg-inline-error-banner button:hover:not(:disabled),
 .csg-error-btn:hover:not(:disabled) {
   background: color-mix(in oklab, var(--error, #de5555) 18%, transparent);
-  border-color: color-mix(in oklab, var(--error, #de5555) 45%, transparent);
+  border-color: color-mix(in oklab, var(--error, #de5555) 50%, transparent);
   color: var(--error, #de5555);
 }
 
 .csg-inline-error-banner button:active:not(:disabled),
 .csg-error-btn:active:not(:disabled) {
-  background: color-mix(in oklab, var(--error, #de5555) 26%, transparent);
-  transform: translateY(0.5px) scale(0.98);
+  background: color-mix(in oklab, var(--error, #de5555) 28%, transparent);
+  transform: translateY(0.5px) scale(0.97);
+}
+
+.csg-inline-error-banner.is-quota .csg-error-btn--retry,
+.csg-inline-error-banner[data-error-kind="quota"] .csg-error-btn--retry {
+  border: 1px solid color-mix(in oklab, var(--warning, #f3c949) 38%, transparent);
+  color: var(--warning, #f3c949);
+}
+
+.csg-inline-error-banner.is-quota .csg-error-btn--dismiss,
+.csg-inline-error-banner[data-error-kind="quota"] .csg-error-btn--dismiss {
+  border: 0;
+  color: color-mix(in oklab, var(--warning, #f3c949) 85%, transparent);
+}
+
+.csg-inline-error-banner.is-quota button:hover:not(:disabled),
+.csg-inline-error-banner[data-error-kind="quota"] button:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--warning, #f3c949) 18%, transparent);
+  border-color: color-mix(in oklab, var(--warning, #f3c949) 55%, transparent);
+  color: var(--warning, #f3c949);
+}
+
+.csg-inline-error-banner.is-quota button:active:not(:disabled),
+.csg-inline-error-banner[data-error-kind="quota"] button:active:not(:disabled) {
+  background: color-mix(in oklab, var(--warning, #f3c949) 28%, transparent);
+  transform: translateY(0.5px) scale(0.97);
 }
 
 .csg-inline-auth-card {
@@ -1893,6 +1948,7 @@ svg.csg-wf-chevron.rotate-90,
 }
 
 /* Scroll-to-bottom floating button (opaque frosted pill with crisp contrast over thread prose) */
+body[data-agy-theme] .agy-scroll-bottom,
 .agy-scroll-bottom,
 [data-testid="scroll-to-bottom-button"] {
   background-color: var(--card, #18181d);
@@ -1903,10 +1959,28 @@ svg.csg-wf-chevron.rotate-90,
   -webkit-backdrop-filter: blur(12px);
 }
 
+#antigravity\.agentSidePanelInputBox > .agy-scroll-bottom,
+#csg-slot-composer > .agy-scroll-bottom {
+  /* Clear composer snow cap cleanly without colliding with the top border */
+  bottom: calc(100% + 16px) !important;
+}
+
+body[data-agy-theme] .agy-scroll-bottom:hover,
 .agy-scroll-bottom:hover,
 [data-testid="scroll-to-bottom-button"]:hover {
-  background-color: color-mix(in srgb, var(--card, #18181d) 82%, var(--foreground, #ffffff) 18%);
-  border-color: color-mix(in srgb, var(--foreground, #ffffff) 22%, transparent);
+  background-color: var(--agy-hover-bg, color-mix(in srgb, var(--card, #18181d) 82%, var(--foreground, #ffffff) 18%));
+  background-image: none;
+  border-color: color-mix(in srgb, var(--foreground, #ffffff) 26%, transparent);
+  color: var(--foreground, #ffffff);
+}
+
+body[data-agy-theme] .agy-scroll-bottom:active,
+.agy-scroll-bottom:active,
+[data-testid="scroll-to-bottom-button"]:active {
+  background-color: var(--agy-m3-surface-active, color-mix(in srgb, var(--card, #18181d) 72%, var(--foreground, #ffffff) 28%));
+  background-image: none;
+  border-color: color-mix(in srgb, var(--foreground, #ffffff) 32%, transparent);
+  transform: translate(-50%, 1px) scale(0.95) !important;
 }
 
 /* Wave 31b + Wave 32f + Wave 46b: verbatim full-width dark rounded changed-files-card */

@@ -322,13 +322,22 @@
     '.csg-mkt-perm-btn[aria-pressed="true"][data-perm-val="deny"] { background: color-mix(in srgb, var(--error, #de5555) 22%, transparent); color: var(--error, #de5555); } ' +
     '.agy-spotlight-host [data-testid="marketplace-filter-menu"][hidden], .agy-spotlight-host [data-testid="marketplace-filter-menu"].hidden, [data-testid="marketplace-filter-menu"][hidden], [data-testid="marketplace-filter-menu"].hidden { display: none; } ' +
     "@media (max-width: 767px) { " +
+    '.csg-mkt-header-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 8px; } ' +
+    '.csg-mkt-header-actions { display: contents; } ' +
+    '.csg-mkt-header-top [data-testid="plugins-tabs"] { order: 3; width: 100%; height: 36px; justify-content: space-between; } ' +
+    '.csg-mkt-header-top [data-testid="plugins-tabs"] > a { flex: 1 1 0%; } ' +
+    '.csg-mkt-search-wrap { height: 44px !important; } ' +
     '.csg-mkt-search-input { font-size: 16px !important; height: 44px !important; } ' +
     '.csg-mkt-filter-btn { width: 44px !important; height: 44px !important; } ' +
+    '[data-testid="marketplace-filter-menu"] { max-width: calc(100vw - 24px); max-height: min(360px, 52dvh) !important; } ' +
+    '[data-testid="plugin-detail-tabs"] { scrollbar-width: none; } ' +
+    '[data-testid="plugin-detail-tabs"]::-webkit-scrollbar { display: none; } ' +
     '.csg-mkt-modal-backdrop { align-items: flex-end; padding: 0; } ' +
-    '.csg-mkt-modal-sheet { max-width: 100vw; border-radius: 16px 16px 0 0; max-height: 88dvh; } ' +
+    '.csg-mkt-modal-sheet { max-width: 100vw; border-radius: 16px 16px 0 0; max-height: 88dvh; padding-bottom: env(safe-area-inset-bottom, 0px); } ' +
+    '.csg-mkt-confirm-backdrop .csg-mkt-modal-sheet { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); } ' +
     '.csg-mkt-perm-btn { min-height: 44px; } ' +
-    '.agy-spotlight-stage { display: flex; flex-direction: row; align-items: center; gap: 10px; height: auto; padding: 14px 12px; overflow-x: auto; scroll-snap-type: x mandatory; } ' +
-    '.agy-spotlight-tile { position: relative !important; left: auto !important; top: auto !important; transform: none !important; flex: 0 0 60px; width: 60px; height: 60px; scroll-snap-align: center; } ' +
+    '.agy-spotlight-stage { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; height: auto; padding: 12px 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } ' +
+    '.agy-spotlight-tile { position: relative !important; left: auto !important; top: auto !important; transform: none !important; flex: 0 0 48px; width: 48px; height: 48px; scroll-snap-align: center; } ' +
     '.agy-spotlight-sway-shell { animation: none !important; } ' +
     "} " +
     "@media (prefers-reduced-motion: reduce) { .agy-spotlight-host .agy-spotlight-sway-shell, .agy-spotlight-host .agy-spotlight-ring-svg, .agy-spotlight-host .agy-spotlight-progress-ring, .csg-switch, .csg-switch-thumb, .agy-spotlight-panel-item { animation: none !important; transition: none !important; } .agy-spotlight-host .agy-spotlight-progress-ring { stroke-dashoffset: 0; } } " +
@@ -567,7 +576,7 @@
       '<section aria-label="Featured" data-testid="featured-carousel" data-picked="false" data-active-index="' +
       activeIdx +
       '" class="agy-spotlight-host">' +
-      SPOTLIGHT_STYLE_BLOCK +
+      (o.includeStyles === false ? "" : SPOTLIGHT_STYLE_BLOCK) +
       '<div class="agy-spotlight-card relative border border-border bg-card overflow-hidden">' +
       '<div role="tablist" aria-label="Plugins in Featured" data-testid="featured-carousel-stage" class="agy-spotlight-stage" data-csg-hscroll="1">' +
       '<div aria-hidden="true" class="agy-spotlight-bg-light absolute inset-0 -z-10 dark:hidden"></div>' +
@@ -636,9 +645,9 @@
     return (
       '<div class="sticky top-0 z-20 bg-background">' +
       '<div class="w-full max-w-4xl mx-auto px-4 sm:px-8 pt-8 pb-4 flex flex-col gap-4">' +
-      '<div class="flex flex-wrap items-center justify-between gap-2 sm:gap-4">' +
+      '<div class="csg-mkt-header-top flex flex-wrap items-center justify-between gap-2 sm:gap-4">' +
       '<h1 class="text-xl font-medium text-foreground select-none sm:px-3 m-0">Plugins</h1>' +
-      '<div class="flex flex-wrap items-center gap-2">' +
+      '<div class="csg-mkt-header-actions flex flex-wrap items-center gap-2">' +
       '<button type="button" data-testid="plugins-add-custom-button" data-mkt-action="open-custom-modal" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-foreground hover:opacity-90 border border-border h-8 text-sm rounded-lg gap-1.5 px-2.5">' +
       '<span class="shrink-0 flex items-center">' +
       PLUS_SVG_16 +
@@ -2054,6 +2063,7 @@
             featured: state.catalog && state.catalog.featured,
             installedSet: installedSet,
             activeIndex: state.activeFeaturedIdx,
+            includeStyles: false,
           })
         );
       }
@@ -2663,6 +2673,7 @@
       }
 
       container.innerHTML =
+        SPOTLIGHT_STYLE_BLOCK +
         '<div class="flex-1 min-h-0 min-w-0 overflow-y-auto [scrollbar-gutter:stable] custom-scrollbar flex flex-col bg-background">' +
         renderPluginsHeader({
           activeTab: state.activeTab,
@@ -2676,6 +2687,15 @@
         '<div class="flex flex-col gap-10" data-testid="customizations-results">' +
         renderBodyContent() +
         "</div></div></div></div>";
+
+      if (state.selectedPluginId) {
+        const activeTabBtn = container.querySelector('[data-testid="plugin-detail-tabs"] [aria-selected="true"]');
+        if (activeTabBtn && typeof activeTabBtn.scrollIntoView === "function") {
+          try {
+            activeTabBtn.scrollIntoView({ block: "nearest", inline: "nearest" });
+          } catch (_) {}
+        }
+      }
 
       unbindEvents = bindPluginsMarketplaceEvents(container, buildEventCallbacks());
     }

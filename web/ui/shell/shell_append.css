@@ -48,7 +48,7 @@ body[data-agy-theme="stock-dark"] {
   --scrim: rgb(0 0 0 / 0.64);
   --error: #de5555;
   --warning: #f3c949;
-  --link: #6a9fcb;
+  --link: var(--agy-theme-link, #ececef);
   --success: #7aae66;
   --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -112,7 +112,7 @@ body[data-agy-theme="christmas"] {
   --agy-theme-bg: #0c1f17;
   --agy-theme-fg: #F4FBF7;
   --agy-theme-accent: #e23a3a;
-  --agy-m3-accent: #8ab4f8;
+  --agy-m3-accent: #e23a3a;
   --csg-selection-blue: var(--primary);
   --agy-theme-link: #ea7873;
   --link: #ea7873;
@@ -169,6 +169,25 @@ html[data-csg-prepaint="1"] #aux-side-panel-wrap {
   align-items: center !important;
   justify-content: center !important;
   border-radius: 9999px !important;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 80ms ease !important;
+}
+
+#tabstrip-github-btn:hover,
+#tabstrip-downloads-btn:hover {
+  background-color: var(--agy-tabstrip-surface-hover, rgba(255, 255, 255, 0.14)) !important;
+  color: var(--agy-tabstrip-fg, var(--foreground)) !important;
+}
+
+#tabstrip-github-btn:active,
+#tabstrip-downloads-btn:active {
+  background-color: color-mix(in srgb, var(--agy-tabstrip-fg, var(--foreground)) 18%, transparent) !important;
+  color: var(--agy-tabstrip-fg, var(--foreground)) !important;
+  transform: scale(0.95) !important;
+}
+
+#tabstrip-downloads-btn[aria-expanded="true"] {
+  background-color: var(--agy-tabstrip-surface-hover, rgba(255, 255, 255, 0.14)) !important;
+  color: var(--agy-tabstrip-fg, var(--foreground)) !important;
 }
 
 html[data-agy-tabbar-enabled="0"] #agy-browser-tabstrip {
@@ -247,6 +266,7 @@ html.agy-bg-active.agy-bg-glass [data-testid="conversation-list-sidebar"] [data-
 html.agy-bg-active.agy-bg-glass [data-testid="conversation-list-sidebar"] [data-testid="section-header"] .bg-sidebar,
 html.agy-bg-active.agy-bg-glass [data-testid="bottom-sticky-shelves"],
 #conversation-list-sidebar .group\/section-header:has(#projects-section-header),
+[data-testid="section-header"][data-title="Projects"],
 [data-testid="section-header"][data-title="Projects"] > .group\/section-header {
   --sidebar: var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) !important;
   --color-sidebar: var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) !important;
@@ -256,6 +276,12 @@ html.agy-bg-active.agy-bg-glass [data-testid="bottom-sticky-shelves"],
   min-height: 24px;
   border-radius: 0;
   margin: 0;
+}
+
+[data-testid="section-header"][data-title="Projects"] {
+  position: sticky;
+  top: 0;
+  z-index: 10;
 }
 
 html.agy-bg-active.agy-bg-glass:is(.agy-theme-light, .light) [data-testid="conversation-list-sidebar"] [data-index]:has(> [data-testid="section-header"]),
@@ -279,8 +305,12 @@ html.agy-bg-active.agy-bg-glass:is(.agy-theme-light, .light) [data-testid="botto
 #conversation-list-sidebar .group\/section-header:has(#projects-section-header):focus-within [data-testid="customize-sidebar-button"],
 [data-testid="projects-section-header"]:hover [data-testid="customize-sidebar-button"],
 [data-testid="projects-section-header"]:focus-within [data-testid="customize-sidebar-button"],
-[data-testid="customize-sidebar-button"][aria-expanded="true"] {
-  opacity: 1;
+[data-testid="customize-sidebar-button"][aria-expanded="true"],
+#conversation-list-sidebar .group\/section-header:hover .group-hover\/section-header\:opacity-100,
+#conversation-list-sidebar .group\/section-header:focus-within .group-focus-within\/section-header\:opacity-100,
+[data-testid="projects-section-header"]:hover .group-hover\/section-header\:opacity-100,
+[data-testid="projects-section-header"]:focus-within .group-focus-within\/section-header\:opacity-100 {
+  opacity: 1 !important;
   pointer-events: auto;
 }
 
@@ -334,8 +364,8 @@ body[data-csg-destination="McpHub"] #toggle-aux-sidebar {
 #top-right-cluster button:not(:disabled):hover,
 #agy-header button:not(:disabled):hover,
 #aux-side-panel button:not(:disabled):hover {
-  background-color: var(--secondary, rgba(255, 255, 255, 0.08)) !important;
-  color: var(--foreground) !important;
+  background-color: var(--agy-theme-hover-bg, var(--secondary, rgba(255, 255, 255, 0.08))) !important;
+  color: var(--agy-theme-hover-fg, var(--foreground)) !important;
 }
 
 #top-left-cluster button:not(:disabled):active,
@@ -439,11 +469,22 @@ body[data-sidebar-collapsed="true"] #titlebar-service-announcement-slot {
   scrollbar-width: none;
 }
 
+#agy-browser-tabstrip .agy-tabstrip-tabs:empty {
+  display: none !important;
+}
+
 #agy-browser-tabstrip .agy-tabstrip-new,
 #tabstrip-new-tab {
   position: static !important;
   flex: 0 0 auto !important;
   flex-shrink: 0 !important;
+  transition: background-color 140ms ease, color 140ms ease, transform 80ms ease;
+}
+
+#agy-browser-tabstrip .agy-tabstrip-new:active,
+#tabstrip-new-tab:active {
+  background-color: color-mix(in srgb, var(--agy-tabstrip-fg, var(--foreground)) 18%, transparent);
+  transform: scale(0.95);
 }
 
 /* Hide OS window buttons (-, [], x) in regular browser tabs; show only in Electron / window-controls-overlay PWA (#1613 item 2) */
@@ -471,14 +512,22 @@ body[data-csg-browser-mode="0"] #tabstrip-github-btn {
 /* Keep shell containers transparent so full-viewport wallpaper + WebGL threads shine through (#1564, #1584 A, #1588) */
 html {
   box-sizing: border-box;
-  width: calc(100vw / var(--csg-zoom-factor, 1));
-  max-width: calc(100vw / var(--csg-zoom-factor, 1));
+  --csg-vw: calc(100vw / var(--csg-zoom-factor, 1));
+  --csg-vh: calc(100dvh / var(--csg-zoom-factor, 1));
+  width: var(--csg-vw);
+  max-width: var(--csg-vw);
   height: calc(100vh / var(--csg-zoom-factor, 1));
-  height: calc(100dvh / var(--csg-zoom-factor, 1));
+  height: var(--csg-vh);
   min-height: 0;
-  max-height: calc(100dvh / var(--csg-zoom-factor, 1));
+  max-height: var(--csg-vh);
   overflow: hidden;
   background-color: var(--agy-theme-bg, var(--background)) !important;
+}
+
+/* Prevent double-zoom (factor^2) when html applies workbench zoom */
+#main-sheet #agy-home,
+#page-container {
+  zoom: 1 !important;
 }
 
 html.agy-bg-active,
@@ -1000,8 +1049,20 @@ body[data-csg-destination="NewRun"] #new-conversation-button > span.truncate,
   color: var(--agy-theme-hover-fg, var(--foreground));
 }
 
+#plugins-button,
+#plugins-button > span.truncate,
+#plugins-button svg,
+#mcp-button,
+#mcp-button > span.truncate,
+#mcp-button svg {
+  color: var(--agy-theme-link, var(--link));
+  font-weight: var(--font-weight-normal, 350);
+}
+
 #plugins-button:hover,
-#plugins-button:focus-visible {
+#plugins-button:focus-visible,
+#mcp-button:hover,
+#mcp-button:focus-visible {
   background-color: var(--agy-theme-hover-bg, var(--sidebar-muted));
   color: var(--agy-theme-hover-fg, var(--foreground));
   text-decoration: underline;
@@ -1011,13 +1072,17 @@ body[data-csg-destination="NewRun"] #new-conversation-button > span.truncate,
 #plugins-button:hover > span.truncate,
 #plugins-button:hover svg,
 #plugins-button:focus-visible > span.truncate,
-#plugins-button:focus-visible svg {
+#plugins-button:focus-visible svg,
+#mcp-button:hover > span.truncate,
+#mcp-button:hover svg,
+#mcp-button:focus-visible > span.truncate,
+#mcp-button:focus-visible svg {
   color: var(--agy-theme-hover-fg, var(--foreground));
 }
 
 /* Smooth hover background for sidebar nav buttons (non-link <button> elements keep text-decoration: none) and rows */
 #automations-button:hover,
-#mcp-button:hover {
+#automations-button:focus-visible {
   background-color: var(--agy-theme-hover-bg, var(--sidebar-muted));
   color: var(--agy-theme-hover-fg, var(--foreground));
   text-decoration: none;
@@ -1275,12 +1340,18 @@ html.agy-custom-theme-active #new-conversation-button:focus-visible svg,
 html.agy-custom-theme-active #plugins-button:hover > span.truncate,
 html.agy-custom-theme-active #plugins-button:hover svg,
 html.agy-custom-theme-active #plugins-button:focus-visible > span.truncate,
-html.agy-custom-theme-active #plugins-button:focus-visible svg {
+html.agy-custom-theme-active #plugins-button:focus-visible svg,
+html.agy-custom-theme-active #mcp-button:hover > span.truncate,
+html.agy-custom-theme-active #mcp-button:hover svg,
+html.agy-custom-theme-active #mcp-button:focus-visible > span.truncate,
+html.agy-custom-theme-active #mcp-button:focus-visible svg {
   color: var(--agy-theme-hover-fg, var(--foreground));
 }
 
 html.agy-custom-theme-active #plugins-button:hover,
-html.agy-custom-theme-active #plugins-button:focus-visible {
+html.agy-custom-theme-active #plugins-button:focus-visible,
+html.agy-custom-theme-active #mcp-button:hover,
+html.agy-custom-theme-active #mcp-button:focus-visible {
   background-color: var(--agy-theme-hover-bg, var(--sidebar-muted));
   color: var(--agy-theme-hover-fg, var(--foreground));
   text-decoration: underline;
@@ -1288,7 +1359,6 @@ html.agy-custom-theme-active #plugins-button:focus-visible {
 }
 
 html.agy-custom-theme-active #automations-button,
-html.agy-custom-theme-active #mcp-button,
 html.agy-custom-theme-active [data-testid="pinned-section-header"],
 html.agy-custom-theme-active #csg-conversations-list [data-testid="conversation-row-sidebar"],
 html.agy-custom-theme-active #csg-conversations-list .agy-sidebar-row,
@@ -1303,7 +1373,12 @@ html.agy-custom-theme-active #mcp-button {
 }
 
 html.agy-custom-theme-active [data-testid="sidebar-add-project-button"] > svg {
-  color: var(--muted-foreground) !important;
+  color: var(--muted-foreground);
+}
+
+html.agy-custom-theme-active [data-testid="sidebar-add-project-button"]:hover > svg,
+html.agy-custom-theme-active [data-testid="sidebar-add-project-button"]:focus-visible > svg {
+  color: var(--agy-theme-hover-fg, var(--foreground)) !important;
 }
 
 html.agy-custom-theme-active #projects-section-header,
@@ -1336,9 +1411,15 @@ html.agy-custom-theme-active #conversations-section-header button {
 #projects-section-header button[data-agy-hover="1"],
 #conversations-section-header:hover button,
 #conversations-section-header button:hover,
-#conversations-section-header button[data-agy-hover="1"] {
-  background-color: var(--agy-theme-hover, rgba(255, 255, 255, 0.06)) !important;
-  color: var(--agy-theme-fg, var(--foreground)) !important;
+#conversations-section-header button[data-agy-hover="1"],
+html.agy-custom-theme-active #projects-section-header:hover button,
+html.agy-custom-theme-active #projects-section-header button:hover,
+html.agy-custom-theme-active #projects-section-header button[data-agy-hover="1"],
+html.agy-custom-theme-active #conversations-section-header:hover button,
+html.agy-custom-theme-active #conversations-section-header button:hover,
+html.agy-custom-theme-active #conversations-section-header button[data-agy-hover="1"] {
+  background-color: var(--agy-theme-hover-bg, var(--sidebar-muted)) !important;
+  color: var(--agy-theme-hover-fg, var(--foreground)) !important;
 }
 
 /* Continuous frosted glass across sidebar and header; opaque dark browser tabstrip */
@@ -1596,9 +1677,19 @@ body:not([data-aux-open="true"]) [data-testid="aux-pane-overview"] {
 }
 
 body[data-aux-open="true"] #aux-side-panel-wrap {
-  width: var(--aux-pane-width-user, clamp(308px, calc((100vw - var(--sidebar-width, 256px)) * 0.5), 860px));
-  min-width: 308px;
-  max-width: min(65vw, calc(100vw - 301px));
+  width: var(
+    --aux-pane-width-user,
+    clamp(
+      min(260px, calc(var(--csg-vw, 100vw) * 0.45)),
+      calc((var(--csg-vw, 100vw) - var(--sidebar-width, 256px)) * 0.5),
+      860px
+    )
+  );
+  min-width: min(308px, max(200px, calc(var(--csg-vw, 100vw) - var(--sidebar-width, 256px) - 240px)));
+  max-width: min(
+    calc(var(--csg-vw, 100vw) * 0.65),
+    max(200px, calc(var(--csg-vw, 100vw) - var(--sidebar-width, 256px) - 220px))
+  );
   opacity: 1;
   overflow: hidden;
   pointer-events: auto;
@@ -1974,6 +2065,10 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
   pointer-events: auto;
 }
 
+#agy-sidebar-usage-section:not([data-open="true"]) {
+  margin-top: -12px;
+}
+
 #agy-sidebar-usage-section:not([data-open="true"]) .agy-sidebar-usage-inner {
   margin: 0;
   padding: 0;
@@ -2074,10 +2169,14 @@ body[data-aux-open="true"][data-aux-maximized="true"] #aux-side-panel-wrap {
   backface-visibility: hidden;
 }
 
+[data-testid="holiday-frost-overlay"] {
+  will-change: auto !important;
+}
+
 [data-testid="holiday-frost-overlay"] canvas,
 #csg-frost-canvas {
   contain: strict;
-  transform: translate3d(0, 0, 0);
+  will-change: auto !important;
 }
 
 /* Kill ghost double-border / thick black outer ring on composer wrapper (live.css:2259-2266) */
@@ -3186,7 +3285,7 @@ button[aria-label^="Agent permissions"] > span {
   height: 28px !important;
   min-width: 28px !important;
   min-height: 28px !important;
-  border-radius: 9999px;
+  border-radius: 9999px !important;
 }
 
 /* Snow dismiss X button hover state (verbatim main.js:20767-20768) */
@@ -3432,31 +3531,36 @@ body[data-agy-theme="christmas"] button[data-testid="send-button"].is-running {
 @keyframes csgSubmenuInRight {
   0% {
     opacity: 0;
-    transform: translate3d(-4px, -6px, 0) scale(0.96);
+    transform: translate3d(-8px, 0, 0) scaleX(0.95);
   }
   65% {
     opacity: 1;
-    transform: translate3d(0, 1.5px, 0) scale(1.005);
+    transform: translate3d(1px, 0, 0) scaleX(1.005);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: none;
   }
 }
 
 @keyframes csgSubmenuInLeft {
   0% {
     opacity: 0;
-    transform: translate3d(4px, -6px, 0) scale(0.96);
+    transform: translate3d(8px, 0, 0) scaleX(0.95);
   }
   65% {
     opacity: 1;
-    transform: translate3d(0, 1.5px, 0) scale(1.005);
+    transform: translate3d(-1px, 0, 0) scaleX(1.005);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: none;
   }
+}
+
+html[data-agy-sidebar="right"]:not([data-agy-sidebar-visible="0"]) #sidebar-split,
+html[data-agy-sidebar-side="right"]:not([data-agy-sidebar-visible="0"]) #sidebar-split {
+  flex-direction: row-reverse;
 }
 
 @keyframes csgPopupInTop {

@@ -209,6 +209,10 @@ function scheduleToSummary(s) {
     case "hours": return `Every ${s.everyHours} hours`;
     case "daily": return `Every day at ${t}`;
     case "weekdays": return `Every weekday at ${t}`;
+    case "weekly": {
+      const d = (s.days && s.days.length) ? s.days[0] : 1;
+      return `Every ${WEEKDAY_NAMES[d] || "Monday"} at ${t}`;
+    }
     case "days": {
       const ds = (s.days || [1]).map(d => WEEKDAY_NAMES[d]).join(", ");
       return `${ds} at ${t}`;
@@ -224,6 +228,7 @@ function scheduleToCron(s) {
   if (s.repeat === "hourly") expr = `${s.minute} * * * *`;
   else if (s.repeat === "hours") expr = `${s.minute} */${s.everyHours} * * *`;
   else if (s.repeat === "weekdays") expr = `${s.minute} ${s.hour} * * 1-5`;
+  else if (s.repeat === "weekly") expr = `${s.minute} ${s.hour} * * ${(s.days && s.days.length) ? s.days[0] : 1}`;
   else if (s.repeat === "days") expr = `${s.minute} ${s.hour} * * ${(s.days || [1]).join(",")}`;
   else if (s.repeat === "monthly") expr = `${s.minute} ${s.hour} ${s.dayOfMonth} * *`;
   return s.timeZone ? `CRON_TZ=${s.timeZone} ${expr}` : expr;
@@ -273,7 +278,7 @@ const state = {
     kind: "local",
     triggerType: "cron",
     eventTriggerName: "On PR review requested",
-    cronExpr: "0 9 * * *",
+    cronExpr: "CRON_TZ=America/Los_Angeles 0 9 * * *",
     projectName: "cantseegravity",
     enabled: true,
     prompt: "",
@@ -535,7 +540,7 @@ async function createLiveSchedule(cron, prompt, isDaemon = true, extra = {}) {
 }
 
 function renderGoalsSection() {
-  if (!state.goals.length && !state.schedules.length) return "";
+  if (!state.goals.length) return "";
   const cards = state.goals.map(g => {
     const steps = Array.isArray(g.steps) ? g.steps : [];
     const isPaused = g.status === "paused";
@@ -619,9 +624,10 @@ function showToast(msg, type = "info") {
 
 function renderScheduleEditor(sched, onPrefix) {
   const isCustom = sched.repeat === "hours" || sched.repeat === "days" || sched.repeat === "monthly";
-  const repeatVal = isCustom ? "custom" : (sched.repeat === "days" && sched.days.length === 1 ? "weekly" : sched.repeat);
+  const repeatVal = isCustom ? "custom" : sched.repeat;
   const customUnit = sched.repeat === "hours" ? "hours" : (sched.repeat === "monthly" ? "month" : "week");
   const showTime = sched.repeat !== "hourly" && sched.repeat !== "hours";
+  const weeklyDay = (Array.isArray(sched.days) && sched.days.length) ? sched.days[0] : 1;
 
   let timeOpts = "";
   for (let h = 0; h < 24; h++) {
@@ -642,6 +648,12 @@ function renderScheduleEditor(sched, onPrefix) {
           <option value="weekly" ${repeatVal === "weekly" ? "selected" : ""}>Every week</option>
           <option value="custom" ${repeatVal === "custom" ? "selected" : ""}>Custom</option>
         </select>
+        ${repeatVal === "weekly" ? `
+          <span class="agy-cell-muted">on</span>
+          <select class="agy-select" data-testid="schedule-weekday" data-action="sched-weekday" data-scope="${onPrefix}" aria-label="Day of week">
+            ${DAY_ORDER.map(d => `<option value="${d}" ${weeklyDay === d ? "selected" : ""}>${WEEKDAY_NAMES[d]}</option>`).join("")}
+          </select>
+        ` : ""}
         ${showTime && !isCustom ? `
           <span class="agy-cell-muted">at</span>
           <select class="agy-select" data-testid="schedule-time" data-action="sched-time" data-scope="${onPrefix}" aria-label="Time">${timeOpts}</select>
@@ -805,7 +817,7 @@ async function authorizeOfflineCredentials() {
   render();
   if (!connected) {
     if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-      window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { pane: "accounts", section: "accounts" } }));
+      window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "account", pane: "account", section: "account" } }));
     }
     showToast("Open Settings > Accounts to connect an account for offline automations");
   }
@@ -865,8 +877,12 @@ function renderListView(forceEmpty) {
             ? `<button type="button" class="agy-btn agy-btn-ghost agy-btn-icon" data-testid="automation-run-now" data-action="run-now-row" data-id="${esc(a.id)}" aria-label="Run ${esc(a.name)} now" title="Run Now">${iconSvg("play_arrow", 18)}</button>`
             : "");
 
+        const evRaw = (a.eventTriggerName || "event").trim();
+        const evLabel = /^when\b/i.test(evRaw)
+          ? evRaw
+          : (/^on\b/i.test(evRaw) ? `When ${evRaw.replace(/^on\s+/i, "").toLowerCase()}` : `When ${evRaw.toLowerCase()}`);
         const metaParts = [
-          a.triggerType === "event" ? `When ${(a.eventTriggerName || "event").toLowerCase()}` : (a.cronExpr || scheduleToSummary(a.schedule)),
+          a.triggerType === "event" ? evLabel : (a.cronExpr || scheduleToSummary(a.schedule)),
           a.kind === "cloud" ? "Cloud" : a.projectName
         ].filter(Boolean);
 
@@ -983,7 +999,7 @@ function renderDetailView(item) {
           <div class="agy-section-header">
             <h2 class="agy-section-heading">Settings</h2>
           </div>
-          <div class="agy-pipeline ${readsText ? "has-reads" : ""}" data-testid="automation-settings-edit" data-action="toggle-settings-edit">
+          <div role="button" tabindex="0" class="agy-pipeline ${readsText ? "has-reads" : ""}" data-testid="automation-settings-edit" data-action="toggle-settings-edit">
             <div class="agy-pipeline-cell" data-testid="automation-schedule-value">
               <span class="agy-pipeline-icon">${iconSvg(item.triggerType === "event" ? "bolt" : "schedule", 16)}</span>
               <span class="agy-pipeline-meta">
@@ -1138,7 +1154,7 @@ function renderCreateView() {
         <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;">
           <div style="display:flex;align-items:center;gap:10px;">
             <input type="text" class="agy-input-title" data-testid="new-sidecar-name" placeholder="Automation title" value="${esc(d.name)}" />
-            ${missingName ? `<span class="agy-pill-required" data-testid="new-sidecar-title-required"><span class="agy-pill-required-dot"></span>Required</span>` : ""}
+            <span class="agy-pill-required" data-testid="new-sidecar-title-required" style="${missingName ? "" : "display:none;"}"><span class="agy-pill-required-dot"></span>Required</span>
           </div>
           <div class="agy-inline-group">
             <button type="button" class="agy-select" style="display:inline-flex;align-items:center;gap:6px;" data-testid="automation-kind-toggle" data-action="toggle-create-kind" aria-label="Where it runs">
@@ -1177,7 +1193,7 @@ function renderCreateView() {
       <section style="display:flex;flex-direction:column;gap:8px;">
         <h2 class="agy-section-heading">Schedule &amp; Workspace</h2>
         <div class="agy-inline-group" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-          <input type="text" class="agy-input" data-role="new-sidecar-cron" placeholder="Cron expression (e.g. 0 9 * * *)" value="${esc(d.cronExpr || scheduleToCron(d.schedule))}" aria-label="Cron expression" style="flex:1;min-width:180px;font-family:var(--font-mono);" />
+          <input type="text" class="agy-input" data-role="new-sidecar-cron" placeholder="Cron expression (e.g. 0 9 * * *)" value="${esc(d.cronExpr || scheduleToCron(d.schedule))}" aria-label="Cron expression" style="flex:1.4;min-width:240px;font-family:var(--font-mono);" />
           <input type="text" class="agy-input" data-role="new-sidecar-project" placeholder="Workspace / project" value="${esc(d.projectName || "cantseegravity")}" aria-label="Workspace or project" style="flex:1;min-width:160px;" />
           <div style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--secondary-foreground);">
             <button type="button" role="switch" aria-checked="${String(d.enabled !== false)}" class="agy-switch" data-role="new-sidecar-enabled" data-action="toggle-create-enabled" aria-label="Enable automation on creation">
@@ -1191,7 +1207,7 @@ function renderCreateView() {
       <section style="display:flex;flex-direction:column;gap:8px;">
         <h2 class="agy-section-heading">
           Instructions
-          ${missingPrompt ? `<span class="agy-pill-required" data-testid="new-sidecar-instructions-required"><span class="agy-pill-required-dot"></span>Required</span>` : ""}
+          <span class="agy-pill-required" data-testid="new-sidecar-instructions-required" style="${missingPrompt ? "" : "display:none;"}"><span class="agy-pill-required-dot"></span>Required</span>
         </h2>
         <textarea class="agy-textarea" data-testid="new-sidecar-prompt" placeholder="What should the agent do on each run? For example: summarize new bugs assigned to me and anything that changed overnight.">${esc(d.prompt)}</textarea>
       </section>
@@ -1320,7 +1336,7 @@ document.addEventListener("click", (ev) => {
     return;
   }
   if (action === "back-to-list") {
-    state.viewMode = "list";
+    state.viewMode = state.automations.length ? "list" : "empty";
     state.selectedId = null;
     render();
     return;
@@ -1581,8 +1597,14 @@ document.addEventListener("click", (ev) => {
     const cronVal = (d.cronExpr && d.cronExpr.trim()) || (d.triggerType === "cron" && d.schedule ? scheduleToCron(d.schedule) : "");
     const projVal = (d.projectName && d.projectName.trim()) || "cantseegravity";
     const enabledVal = d.enabled !== false;
+    const baseId = d.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `automation-${Date.now()}`;
+    let uniqueId = baseId;
+    let suffix = 2;
+    while (state.automations.some(a => a.id === uniqueId)) {
+      uniqueId = `${baseId}-${suffix++}`;
+    }
     const newItem = {
-      id: d.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      id: uniqueId,
       name: d.name.trim(),
       kind: d.kind,
       mode: "agent",
@@ -1632,7 +1654,7 @@ document.addEventListener("click", (ev) => {
     ).then(() => fetchLiveSchedules());
     state.createDraft.name = "";
     state.createDraft.prompt = "";
-    state.createDraft.cronExpr = "0 9 * * *";
+    state.createDraft.cronExpr = scheduleToCron(state.createDraft.schedule);
     state.createDraft.enabled = true;
     state.selectedId = newItem.id;
     state.viewMode = "list";
@@ -1653,8 +1675,12 @@ document.addEventListener("change", (ev) => {
   };
   if (action === "sched-repeat" && s) {
     if (t.value === "custom") { s.repeat = "days"; s.days = s.days && s.days.length ? s.days : [1, 3, 5]; }
-    else if (t.value === "weekly") { s.repeat = "days"; s.days = [1]; }
+    else if (t.value === "weekly") { s.repeat = "weekly"; s.days = [Array.isArray(s.days) && s.days.length ? s.days[0] : 1]; }
     else { s.repeat = t.value; }
+    syncCreateCron();
+    render();
+  } else if (action === "sched-weekday" && s) {
+    s.days = [Number(t.value)];
     syncCreateCron();
     render();
   } else if (action === "sched-time" && s) {
@@ -1749,6 +1775,9 @@ document.addEventListener("keydown", (ev) => {
     state.editingTitle = false;
     state.showAllRuns = false;
     render();
+  } else if ((ev.key === "Enter" || ev.key === " ") && t.dataset.action === "toggle-settings-edit") {
+    ev.preventDefault();
+    t.click();
   }
 });
 

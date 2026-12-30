@@ -114,16 +114,13 @@ svg.agy-model-logo:not(.agy-composer-model-icon) {
   --font-size: 14px;
 }
 
-/* Workbench zoom layer isolation: scale content pane; keep titlebar, traffic lights, and sidebar chrome in device pixels. */
+/* Workbench zoom layer: html owns the single authoritative zoom factor; keep inner panes at 1 so content never double-zooms (factor^2). */
 #agy-browser-tabstrip,
 .agy-tabstrip-wincontrols,
-#sidebar-pane {
-  zoom: 1;
-}
-
+#sidebar-pane,
 #main-sheet #agy-home,
 #page-container {
-  zoom: var(--csg-zoom-factor, 1);
+  zoom: 1;
 }
 
 /* Transparent parent chain (live.css:2197-2248): backdrop-filter is invisible over an opaque parent */

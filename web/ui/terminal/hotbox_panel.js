@@ -1401,7 +1401,7 @@ const HOTBOX_CSS = `
   color: var(--hb-fg-muted);
 }
 .csg-hotbox-root .spurts-table tr:last-child td { border-bottom: none; }
-.csg-hotbox-root .spurts-table code { font-family: var(--hb-mono); font-size: 12px; }
+.csg-hotbox-root .spurts-table code { font-family: var(--hb-mono); font-size: 12px; color: var(--hb-fg); background: transparent; padding: 0; }
 .csg-hotbox-root .status-chip {
   font-size: 11px;
   font-family: var(--hb-mono);
@@ -2341,19 +2341,30 @@ export function filterHotboxSwarmMembers(swarmMembers, book) {
   return out;
 }
 
-export function filterHotboxSwarmBoard(swarmBoard, book) {
+export function filterHotboxSwarmBoard(swarmBoard, book, rawSwarmMembers = null) {
   if (!Array.isArray(swarmBoard) || !swarmBoard.length) return [];
   const allowed = buildAllowedHotboxSeats(book);
   if (!allowed.size) return [];
+  const inactiveFromSwarm = new Set();
+  if (rawSwarmMembers && typeof rawSwarmMembers === "object") {
+    for (const [name, member] of Object.entries(rawSwarmMembers)) {
+      const key = String(name || "").trim().toLowerCase();
+      if (!key) continue;
+      const st = normalizeMemberState(member);
+      if (st === "killed" || st === "stopped") inactiveFromSwarm.add(key);
+    }
+  }
   return swarmBoard.filter((m) => {
     const author = String(m?.agent || m?.sender || m?.author || "")
       .trim()
       .toLowerCase();
-    if (!author || !allowed.has(author)) return false;
+    if (!author || !allowed.has(author) || inactiveFromSwarm.has(author)) return false;
     if (author === "coordinator") {
       const text = String(m?.text || "").trim();
       const mention = /^@([a-z0-9][a-z0-9_-]*)/i.exec(text);
-      if (mention && !allowed.has(mention[1].toLowerCase())) return false;
+      if (mention && (!allowed.has(mention[1].toLowerCase()) || inactiveFromSwarm.has(mention[1].toLowerCase()))) {
+        return false;
+      }
     }
     return true;
   });
@@ -2445,7 +2456,7 @@ function renderFeedHtml(book, swarmBoard, swarmMembers, filter) {
 export function renderHotboxHtml(options = {}) {
   const book = options.book || defaultBook(options.conversationId || "");
   const swarmMembers = filterHotboxSwarmMembers(options.swarmMembers, book);
-  const swarmBoard = filterHotboxSwarmBoard(options.swarmBoard, book);
+  const swarmBoard = filterHotboxSwarmBoard(options.swarmBoard, book, options.swarmMembers);
   const tele = options.telemetry || computeTelemetry(book, swarmMembers, swarmBoard, null, Date.now());
   const activeTab = options.activeTab || "overview";
   const bar = book.targetBar || { label: "Target Bar", current: "", target: "", status: "grinding" };
@@ -2976,7 +2987,11 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
     const crowned = entries.filter((e) => e.kind === "john-of-all-johns");
     const johns = entries.filter((e) => e.kind === "john" || e.kind === "john-of-all-johns");
     const dreNotes = entries.filter((e) => e.kind === "note" || e.seat === "dre");
-    const spurts = book.dispatchedBuilders || [];
+    const allowedSeats = buildAllowedHotboxSeats(book);
+    const spurts = (book.dispatchedBuilders || []).filter((b) => {
+      const name = String(b?.name || "").trim().toLowerCase();
+      return Boolean(name && allowedSeats.has(name));
+    });
 
     const notesEmpty = q("notes-empty");
     if (notesEmpty) notesEmpty.classList.toggle("hb-hidden", crowned.length + johns.length + dreNotes.length + spurts.length > 0);
@@ -3201,13 +3216,15 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
       }
 
       if (swarmRes && typeof swarmRes === "object" && swarmRes.active !== false) {
-        const membersMap = filterHotboxSwarmMembers(extractSwarmMembersMap(swarmRes), state.book);
+        const rawMembersMap = extractSwarmMembersMap(swarmRes);
+        const membersMap = filterHotboxSwarmMembers(rawMembersMap, state.book);
         state.swarmMembers = membersMap;
         state.swarmBoard = filterHotboxSwarmBoard(
           Array.isArray(swarmRes.board) ? swarmRes.board : [],
-          state.book
+          state.book,
+          rawMembersMap
         );
-        state.swarmHead = Number(swarmRes.board_total ?? state.swarmBoard.length) || 0;
+        state.swarmHead = state.swarmBoard.length;
 
         const goalTitle = String(swarmRes?.plan?.goal?.title || swarmRes?.members?.title || "").trim();
         if (goalTitle && !state.userEditedBlunt) {

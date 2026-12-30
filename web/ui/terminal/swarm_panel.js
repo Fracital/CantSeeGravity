@@ -297,10 +297,10 @@ function renderOverviewTab({ data, members, board, showAllRunning }) {
     `<div class="flex flex-col gap-1.5">${runningRows}</div>` +
     moreBtn +
     "</div>" +
-    '<div class="rounded-lg border border-border bg-card/40 px-2.5 py-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">' +
+    '<button type="button" data-swarm-summary-open="members" class="w-full text-left rounded-lg border border-border bg-card/40 hover:bg-secondary/60 px-2.5 py-2 flex items-center justify-between gap-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer transition-colors">' +
     `<span class="truncate">${doneCount} of ${totalTasks} tasks done - ${inReviewCount} in review - ${runningCount + waiting.length} threads open</span>` +
     SVG_CHEVRON +
-    "</div>" +
+    "</button>" +
     '<div class="flex flex-col gap-1.5 pt-1" data-swarm-progress="true">' +
     '<div class="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">' +
     `<span>PROGRESS (${pct}%)</span>` +
@@ -393,7 +393,11 @@ function renderMembersTab({ members, board }) {
 }
 
 function renderGraphTab({ members }) {
-  const allActive = members.filter((m) => m.state === "working" || m.state === "waiting");
+  const allActive = members.filter(
+    (m) =>
+      (m.state === "working" || m.state === "waiting") &&
+      String(m.name || "").trim().toLowerCase() !== "coordinator"
+  );
   const active = allActive.slice(0, 14);
   const overflow = Math.max(0, allActive.length - active.length);
   const cx = 180;
@@ -560,6 +564,13 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
     if (moreBtn) {
       moreBtn.addEventListener("click", () => {
         state.showAllRunning = !state.showAllRunning;
+        paint();
+      });
+    }
+    const summaryBtn = scopeEl.querySelector('[data-swarm-summary-open]');
+    if (summaryBtn) {
+      summaryBtn.addEventListener("click", () => {
+        state.activeTab = summaryBtn.getAttribute("data-swarm-summary-open") || "members";
         paint();
       });
     }

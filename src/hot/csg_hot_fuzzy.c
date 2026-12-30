@@ -39,19 +39,30 @@ static bool is_sep(uint8_t c) {
 }
 
 static bool contains_substr(const uint8_t *text, uint32_t tlen,
-                            const uint8_t *query, uint32_t qlen,
+                            const uint8_t *q_cmp, uint32_t qlen,
                             bool case_sensitive, uint32_t *pos_out) {
 	if (qlen > tlen) return false;
-	uint8_t q0 = case_sensitive ? query[0] : lower_ascii(query[0]);
+	uint8_t q0 = q_cmp[0];
 	uint32_t limit = tlen - qlen;
+	if (case_sensitive) {
+		uint32_t i = 0u;
+		while (i <= limit) {
+			const uint8_t *p = (const uint8_t *)memchr(text + i, (int)q0, (size_t)(limit - i + 1u));
+			if (!p) return false;
+			uint32_t idx = (uint32_t)(p - text);
+			if (qlen == 1u || memcmp(p + 1u, q_cmp + 1u, (size_t)(qlen - 1u)) == 0) {
+				if (pos_out) *pos_out = idx;
+				return true;
+			}
+			i = idx + 1u;
+		}
+		return false;
+	}
 	for (uint32_t i = 0u; i <= limit; ++i) {
-		uint8_t c = case_sensitive ? text[i] : lower_ascii(text[i]);
-		if (c != q0) continue;
+		if (lower_ascii(text[i]) != q0) continue;
 		bool ok = true;
 		for (uint32_t j = 1u; j < qlen; ++j) {
-			uint8_t tc = case_sensitive ? text[i + j] : lower_ascii(text[i + j]);
-			uint8_t qc = case_sensitive ? query[j] : lower_ascii(query[j]);
-			if (tc != qc) { ok = false; break; }
+			if (lower_ascii(text[i + j]) != q_cmp[j]) { ok = false; break; }
 		}
 		if (ok) {
 			if (pos_out) *pos_out = i;
@@ -70,7 +81,7 @@ static bool is_boundary_at(const uint8_t *text, uint32_t ti) {
 }
 
 static bool score_fuzzy_pass(const uint8_t *text, uint32_t tlen,
-                             const uint8_t *query, uint32_t qlen,
+                             const uint8_t *query, const uint8_t *q_cmp, uint32_t qlen,
                              bool case_sensitive, bool boundary_only,
                              int32_t *score_out, bool *all_good_out) {
 	uint32_t qi = 0u;
@@ -78,12 +89,13 @@ static bool score_fuzzy_pass(const uint8_t *text, uint32_t tlen,
 	int32_t prev_match = -1;
 	int32_t streak = 0;
 	bool all_good = true;
+	uint8_t cq = q_cmp[0];
+	uint8_t raw_q = query[0];
 
-	for (uint32_t ti = 0u; ti < tlen && qi < qlen; ++ti) {
+	for (uint32_t ti = 0u; ti < tlen; ++ti) {
+		if (tlen - ti < qlen - qi) return false;
 		uint8_t raw_t = text[ti];
-		uint8_t raw_q = query[qi];
 		uint8_t ct = case_sensitive ? raw_t : lower_ascii(raw_t);
-		uint8_t cq = case_sensitive ? raw_q : lower_ascii(raw_q);
 		if (ct != cq) continue;
 
 		bool is_bnd = is_boundary_at(text, ti);
@@ -114,16 +126,20 @@ static bool score_fuzzy_pass(const uint8_t *text, uint32_t tlen,
 		}
 		prev_match = (int32_t)ti;
 		qi++;
+		if (qi == qlen) {
+			*score_out = score;
+			if (all_good_out) *all_good_out = all_good;
+			return true;
+		}
+		cq = q_cmp[qi];
+		raw_q = query[qi];
 	}
 
-	if (qi != qlen) return false;
-	*score_out = score;
-	if (all_good_out) *all_good_out = all_good;
-	return true;
+	return false;
 }
 
 static bool score_fuzzy_item(const uint8_t *text, uint32_t tlen,
-                             const uint8_t *query, uint32_t qlen,
+                             const uint8_t *query, const uint8_t *q_cmp, uint32_t qlen,
                              bool case_sensitive, int32_t *score_out) {
 	if (qlen == 0u) {
 		*score_out = 0;
@@ -133,18 +149,18 @@ static bool score_fuzzy_item(const uint8_t *text, uint32_t tlen,
 
 	int32_t score_gen = 0;
 	bool all_good = true;
-	if (!score_fuzzy_pass(text, tlen, query, qlen, case_sensitive, false, &score_gen, &all_good)) {
+	if (!score_fuzzy_pass(text, tlen, query, q_cmp, qlen, case_sensitive, false, &score_gen, &all_good)) {
 		return false;
 	}
 	if (!all_good) {
 		int32_t score_bnd = 0;
-		if (score_fuzzy_pass(text, tlen, query, qlen, case_sensitive, true, &score_bnd, NULL)) {
+		if (score_fuzzy_pass(text, tlen, query, q_cmp, qlen, case_sensitive, true, &score_bnd, NULL)) {
 			if (score_bnd > score_gen) score_gen = score_bnd;
 		}
 	}
 
 	uint32_t sub_pos = 0u;
-	if (contains_substr(text, tlen, query, qlen, case_sensitive, &sub_pos)) {
+	if (contains_substr(text, tlen, q_cmp, qlen, case_sensitive, &sub_pos)) {
 		score_gen += 18;
 		if (sub_pos == 0u) score_gen += 24;
 		else if (is_sep(text[sub_pos - 1u])) score_gen += 10;
@@ -216,6 +232,20 @@ uint32_t csg_hot_fuzzy_batch_buf(const uint8_t *in, uint32_t in_len,
 		return 4u;
 	}
 
+	/* Pre-lowercase query once per batch to avoid per-byte lowercasing in inner loops. */
+	static uint8_t q_lower_buf[4096];
+	const uint8_t *q_cmp = query;
+	if (!case_sensitive && qlen > 0u) {
+		if (qlen <= sizeof(q_lower_buf)) {
+			for (uint32_t qi = 0u; qi < qlen; ++qi) {
+				q_lower_buf[qi] = lower_ascii(query[qi]);
+			}
+			q_cmp = q_lower_buf;
+		} else {
+			return 0u;
+		}
+	}
+
 	uint32_t count = 0u;
 	for (uint32_t i = 0u; i < item_count; ++i) {
 		uint32_t ilen = read_u32_le(lens_p + i * 4u);
@@ -224,7 +254,7 @@ uint32_t csg_hot_fuzzy_batch_buf(const uint8_t *in, uint32_t in_len,
 		pos += ilen;
 
 		int32_t score = 0;
-		if (!score_fuzzy_item(item, ilen, query, qlen, case_sensitive, &score)) continue;
+		if (!score_fuzzy_item(item, ilen, query, q_cmp, qlen, case_sensitive, &score)) continue;
 
 		csg_fuzzy_match_t cand;
 		cand.index = i;

@@ -219,7 +219,7 @@ wasm-dusk:
 	mkdir -p dist/web $(BUILD_DIR)/zig-cache/local $(BUILD_DIR)/zig-cache/global
 	ZIG_LOCAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/local \
 	ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/global \
-	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -O3 -Wl,--strip-all -Wl,--strip-debug -Wall -Wextra -Werror -Wpedantic \
+	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -Oz -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--strip-all -Wl,--strip-debug -Wall -Wextra -Werror -Wpedantic \
 		-DCSG_WASM=1 -Isrc $(DUSK_WASM_EXPORTS) \
 		-o $(DUSK_WASM_OUT) $(DUSK_WASM_SOURCES)
 	if command -v wasm-strip >/dev/null 2>&1; then wasm-strip $(DUSK_WASM_OUT); fi
@@ -240,7 +240,7 @@ wasm:
 	if command -v wasm-strip >/dev/null 2>&1; then wasm-strip $(COMPOSER_WASM_OUT); fi
 	ZIG_LOCAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/local \
 	ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/global \
-	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -O3 -Wl,--strip-all -Wl,--strip-debug -Wall -Wextra -Werror -Wpedantic \
+	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -O3 -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--strip-all -Wl,--strip-debug -Wall -Wextra -Werror -Wpedantic \
 		-DCSG_WASM=1 -Isrc $(HOT_WASM_EXPORTS) \
 		-o $(HOT_WASM_OUT) $(HOT_WASM_SOURCES)
 	if command -v wasm-strip >/dev/null 2>&1; then wasm-strip $(HOT_WASM_OUT); fi

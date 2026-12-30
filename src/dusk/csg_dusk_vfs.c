@@ -17,6 +17,7 @@
 struct csg_vfs_node {
     char *path;
     size_t path_len;
+    uint64_t path_hash;
     uint8_t type;
     uint8_t flags;
     uint64_t ino;
@@ -68,15 +69,19 @@ static uint64_t get_u64_le(const uint8_t *p) {
 }
 
 static uint32_t vfs_crc32(const uint8_t *data, size_t len) {
+    /* 16-entry nibble table: ~4x faster than bit-by-bit with only 64 bytes of rodata. */
+    static const uint32_t k_tbl[16] = {
+        0x00000000u, 0x1db71064u, 0x3b6e20c8u, 0x26d930acu,
+        0x76dc4190u, 0x6b6b51f4u, 0x4db26158u, 0x5005713cu,
+        0xedb88320u, 0xf00f9344u, 0xd6d6a3e8u, 0xcb61b38cu,
+        0x9b64c2b0u, 0x86d3d2d4u, 0xa00ae278u, 0xbdbdf21cu
+    };
     uint32_t crc = 0xffffffffu;
     size_t i;
-    int bit;
     for (i = 0; i < len; i++) {
         crc ^= (uint32_t)data[i];
-        for (bit = 0; bit < 8; bit++) {
-            uint32_t mask = (uint32_t)-(int32_t)(crc & 1u);
-            crc = (crc >> 1) ^ (0xedb88320u & mask);
-        }
+        crc = (crc >> 4) ^ k_tbl[crc & 0x0fu];
+        crc = (crc >> 4) ^ k_tbl[crc & 0x0fu];
     }
     return ~crc;
 }
@@ -302,11 +307,92 @@ static void node_free_contents(csg_vfs_node_t *n) {
     memset(n, 0, sizeof(*n));
 }
 
+#define CSG_VFS_HASH_EMPTY     (-1)
+#define CSG_VFS_HASH_TOMBSTONE (-2)
+
+static uint64_t vfs_path_hash(const char *s, size_t len) {
+    uint64_t h = 14695981039346656037ULL;
+    size_t i;
+    for (i = 0; i < len; i++) {
+        h ^= (uint64_t)(unsigned char)s[i];
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
+static void vfs_hash_rebuild(csg_dusk_vfs_t *vfs, size_t min_cap) {
+    size_t cap = 64u;
+    int32_t *slots;
+    size_t i;
+    size_t mask;
+    while (cap < min_cap) {
+        if (cap > (size_t)-1 / 2u) return;
+        cap *= 2u;
+    }
+    if (cap > (size_t)-1 / sizeof(int32_t)) return;
+    slots = (int32_t *)malloc(cap * sizeof(int32_t));
+    if (!slots) return;
+    for (i = 0; i < cap; i++) slots[i] = CSG_VFS_HASH_EMPTY;
+    mask = cap - 1u;
+    for (i = 0; i < vfs->node_count; i++) {
+        size_t pos = (size_t)(vfs->nodes[i].path_hash & mask);
+        while (slots[pos] >= 0) {
+            pos = (pos + 1u) & mask;
+        }
+        slots[pos] = (int32_t)i;
+    }
+    free(vfs->hash_slots);
+    vfs->hash_slots = slots;
+    vfs->hash_cap = cap;
+    vfs->hash_tombstones = 0u;
+}
+
+static void vfs_hash_insert(csg_dusk_vfs_t *vfs, int32_t node_idx) {
+    size_t mask;
+    size_t pos;
+    if (!vfs->hash_slots ||
+        (vfs->node_count + vfs->hash_tombstones) * 10u >= vfs->hash_cap * 7u) {
+        size_t target = vfs->node_count * 2u + 16u;
+        vfs_hash_rebuild(vfs, target);
+        if (vfs->hash_slots) return;
+    }
+    if (!vfs->hash_slots) return;
+    mask = vfs->hash_cap - 1u;
+    pos = (size_t)(vfs->nodes[node_idx].path_hash & mask);
+    while (vfs->hash_slots[pos] >= 0) {
+        pos = (pos + 1u) & mask;
+    }
+    if (vfs->hash_slots[pos] == CSG_VFS_HASH_TOMBSTONE && vfs->hash_tombstones > 0u) {
+        vfs->hash_tombstones--;
+    }
+    vfs->hash_slots[pos] = node_idx;
+}
+
 static int node_find_index(const csg_dusk_vfs_t *vfs, const char *canon_path) {
     size_t i;
+    size_t len;
     if (!vfs || !canon_path) return -1;
+    len = strlen(canon_path);
+    if (vfs->hash_slots && vfs->hash_cap > 0u) {
+        uint64_t h = vfs_path_hash(canon_path, len);
+        size_t mask = vfs->hash_cap - 1u;
+        size_t pos = (size_t)(h & mask);
+        for (;;) {
+            int32_t idx = vfs->hash_slots[pos];
+            if (idx == CSG_VFS_HASH_EMPTY) return -1;
+            if (idx >= 0) {
+                const csg_vfs_node_t *n = &vfs->nodes[idx];
+                if (n->path_hash == h && n->path_len == len &&
+                    memcmp(n->path, canon_path, len) == 0) {
+                    return (int)idx;
+                }
+            }
+            pos = (pos + 1u) & mask;
+        }
+    }
     for (i = 0; i < vfs->node_count; i++) {
-        if (strcmp(vfs->nodes[i].path, canon_path) == 0) {
+        if (vfs->nodes[i].path_len == len &&
+            memcmp(vfs->nodes[i].path, canon_path, len) == 0) {
             return (int)i;
         }
     }
@@ -385,7 +471,8 @@ static int vfs_insert_node(csg_dusk_vfs_t *vfs,
     rc = vfs_reserve_nodes(vfs, vfs->node_count + 1u);
     if (rc != CSG_VFS_OK) return rc;
 
-    path_copy = vfs_strdup_len(canon_path, strlen(canon_path));
+    size_t path_len = strlen(canon_path);
+    path_copy = vfs_strdup_len(canon_path, path_len);
     if (!path_copy) return CSG_VFS_ERR_ENOMEM;
 
     if (data_len > 0) {
@@ -400,7 +487,8 @@ static int vfs_insert_node(csg_dusk_vfs_t *vfs,
     n = &vfs->nodes[vfs->node_count++];
     memset(n, 0, sizeof(*n));
     n->path = path_copy;
-    n->path_len = strlen(path_copy);
+    n->path_len = path_len;
+    n->path_hash = vfs_path_hash(path_copy, path_len);
     n->type = type;
     n->flags = flags;
     n->ino = vfs->next_ino++;
@@ -415,6 +503,7 @@ static int vfs_insert_node(csg_dusk_vfs_t *vfs,
     n->size = data_len;
     n->cap = data_len;
 
+    vfs_hash_insert(vfs, (int32_t)(vfs->node_count - 1u));
     vfs->used_bytes += add_bytes;
     vfs->used_inodes += add_inodes;
     if (out_node) *out_node = n;
@@ -424,18 +513,48 @@ static int vfs_insert_node(csg_dusk_vfs_t *vfs,
 static void vfs_remove_index(csg_dusk_vfs_t *vfs, int idx) {
     csg_vfs_node_t *n;
     size_t last;
+    uint64_t removed_hash;
     if (!vfs || idx < 0 || (size_t)idx >= vfs->node_count) return;
     n = &vfs->nodes[idx];
+    removed_hash = n->path_hash;
     if (vfs_counts_as_inode(n->path, n->type) && vfs->used_inodes > 0) {
         vfs->used_inodes--;
     }
     if (vfs_counts_as_bytes(n->type) && vfs->used_bytes >= n->size) {
         vfs->used_bytes -= n->size;
     }
+    if (vfs->hash_slots && vfs->hash_cap > 0u) {
+        size_t mask = vfs->hash_cap - 1u;
+        size_t pos = (size_t)(removed_hash & mask);
+        for (;;) {
+            int32_t s = vfs->hash_slots[pos];
+            if (s == CSG_VFS_HASH_EMPTY) break;
+            if (s == idx) {
+                vfs->hash_slots[pos] = CSG_VFS_HASH_TOMBSTONE;
+                vfs->hash_tombstones++;
+                break;
+            }
+            pos = (pos + 1u) & mask;
+        }
+    }
     node_free_contents(n);
     last = vfs->node_count - 1u;
     if ((size_t)idx != last) {
+        uint64_t moved_hash = vfs->nodes[last].path_hash;
         vfs->nodes[idx] = vfs->nodes[last];
+        if (vfs->hash_slots && vfs->hash_cap > 0u) {
+            size_t mask = vfs->hash_cap - 1u;
+            size_t pos = (size_t)(moved_hash & mask);
+            for (;;) {
+                int32_t s = vfs->hash_slots[pos];
+                if (s == CSG_VFS_HASH_EMPTY) break;
+                if (s == (int32_t)last) {
+                    vfs->hash_slots[pos] = (int32_t)idx;
+                    break;
+                }
+                pos = (pos + 1u) & mask;
+            }
+        }
     }
     vfs->node_count = last;
 }
@@ -789,6 +908,7 @@ void csg_vfs_free(csg_dusk_vfs_t *vfs) {
         node_free_contents(&vfs->nodes[i]);
     }
     free(vfs->nodes);
+    free(vfs->hash_slots);
     memset(vfs, 0, sizeof(*vfs));
 }
 
@@ -858,6 +978,12 @@ int csg_vfs_overlay_discard(csg_dusk_vfs_t *upper) {
         node_free_contents(&upper->nodes[i]);
     }
     upper->node_count = 0;
+    if (upper->hash_slots) {
+        for (i = 0; i < upper->hash_cap; i++) {
+            upper->hash_slots[i] = CSG_VFS_HASH_EMPTY;
+        }
+    }
+    upper->hash_tombstones = 0;
     upper->used_bytes = 0;
     upper->used_inodes = 0;
     return CSG_VFS_OK;
@@ -1046,9 +1172,13 @@ int csg_vfs_overlay_commit(csg_dusk_vfs_t *upper, csg_dusk_vfs_t *target_lower) 
         node_free_contents(&target_lower->nodes[i]);
     }
     free(target_lower->nodes);
+    free(target_lower->hash_slots);
     target_lower->nodes = staged.nodes;
     target_lower->node_count = staged.node_count;
     target_lower->node_cap = staged.node_cap;
+    target_lower->hash_slots = staged.hash_slots;
+    target_lower->hash_cap = staged.hash_cap;
+    target_lower->hash_tombstones = staged.hash_tombstones;
     target_lower->next_ino = staged.next_ino;
     target_lower->used_bytes = staged.used_bytes;
     target_lower->used_inodes = staged.used_inodes;
@@ -2272,9 +2402,13 @@ int csg_vfs_import_snapshot(csg_dusk_vfs_t *vfs,
         node_free_contents(&vfs->nodes[i]);
     }
     free(vfs->nodes);
+    free(vfs->hash_slots);
     vfs->nodes = tmp.nodes;
     vfs->node_count = tmp.node_count;
     vfs->node_cap = tmp.node_cap;
+    vfs->hash_slots = tmp.hash_slots;
+    vfs->hash_cap = tmp.hash_cap;
+    vfs->hash_tombstones = tmp.hash_tombstones;
     vfs->next_ino = tmp.next_ino;
     vfs->used_bytes = tmp.used_bytes;
     vfs->used_inodes = tmp.used_inodes;

@@ -149,7 +149,7 @@ export const ONBOARDING_THEMES = Object.freeze([
     label: "Stock Dark",
     bg: "#141418",
     card: "#1b1b21",
-    accent: "#2f71e3",
+    accent: "#f3f3f7",
     fg: "#f3f3f7",
     border: "#2a2a32",
     wallpaper: "none",
@@ -964,7 +964,23 @@ async function copyInstallCommand() {
   return false;
 }
 
+function ensureOnboardingStylesheet() {
+  if (typeof document === "undefined" || !document.head) return;
+  if (document.getElementById("dm-onboarding-stylesheet")) return;
+  const links = document.querySelectorAll ? document.querySelectorAll('link[rel="stylesheet"]') : [];
+  for (const lnk of links) {
+    const href = lnk.getAttribute ? String(lnk.getAttribute("href") || "") : "";
+    if (href.includes("onboarding_append.css")) return;
+  }
+  const link = document.createElement("link");
+  link.id = "dm-onboarding-stylesheet";
+  link.rel = "stylesheet";
+  link.href = "/ui/onboarding/onboarding_append.css";
+  document.head.appendChild(link);
+}
+
 export function createOnboardingController(mountEl, bridge = {}) {
+  ensureOnboardingStylesheet();
   const updater = createElectronUpdaterBridge(bridge);
   const legacySaved = readJson(CSG_ONB_STORAGE_KEY, null);
   const prefs = Object.create(null);
@@ -1143,12 +1159,25 @@ export function createOnboardingController(mountEl, bridge = {}) {
     });
   }
 
+  let prevFocusEl = null;
+
   function onOverlayKeyDown(ev) {
     if (!state.open) return;
     if (ev && (ev.key === "Escape" || ev.key === "Esc" || ev.code === "Escape")) {
+      const topId = typeof window !== "undefined" && window.CSGOverlayCoordinator?.peek?.();
+      if (topId && topId !== "onboarding") return;
+      if (state.sshMenuOpen) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+        state.sshMenuOpen = false;
+        render();
+        return;
+      }
       if (mountEl && mountEl.classList && mountEl.classList.contains("dm-onb-overlay")) {
         ev.preventDefault();
         ev.stopPropagation();
+        if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
         if (typeof bridge.onClose === "function") bridge.onClose({ dismissed: true });
         else closeSurface();
       }
@@ -1174,6 +1203,13 @@ export function createOnboardingController(mountEl, bridge = {}) {
   }
 
   function openSurface() {
+    ensureOnboardingStylesheet();
+    if ((!state.open || !prevFocusEl) && typeof document !== "undefined") {
+      const cur = document.activeElement;
+      if (cur && cur !== document.body && typeof cur.focus === "function" && (!mountEl || !mountEl.contains || !mountEl.contains(cur))) {
+        prevFocusEl = cur;
+      }
+    }
     state.open = true;
     state.desktopRuntime =
       typeof bridge.isDesktop === "boolean" ? bridge.isDesktop : isDesktopRuntime();
@@ -1184,22 +1220,39 @@ export function createOnboardingController(mountEl, bridge = {}) {
         mountEl.style.display = isOverlay ? "flex" : "block";
       }
     }
-    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-      window.removeEventListener("keydown", onOverlayKeyDown, true);
-      window.addEventListener("keydown", onOverlayKeyDown, true);
+    if (typeof window !== "undefined") {
+      try { window.CSGOverlayCoordinator?.push?.("onboarding", closeSurface); } catch (_) {}
+      if (typeof window.addEventListener === "function") {
+        window.removeEventListener("keydown", onOverlayKeyDown, true);
+        window.addEventListener("keydown", onOverlayKeyDown, true);
+      }
     }
     render();
+    if (mountEl && mountEl.classList && mountEl.classList.contains("dm-onb-overlay")) {
+      const firstFocusable = mountEl.querySelector('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      if (firstFocusable && typeof firstFocusable.focus === "function") {
+        try { firstFocusable.focus({ preventScroll: true }); } catch (_) { firstFocusable.focus(); }
+      }
+    }
     runAutoScan(false);
   }
 
   function closeSurface() {
     state.open = false;
-    if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
-      window.removeEventListener("keydown", onOverlayKeyDown, true);
+    if (typeof window !== "undefined") {
+      try { window.CSGOverlayCoordinator?.release?.("onboarding"); } catch (_) {}
+      if (typeof window.removeEventListener === "function") {
+        window.removeEventListener("keydown", onOverlayKeyDown, true);
+      }
     }
     if (mountEl) {
       mountEl.hidden = true;
       if (mountEl.style) mountEl.style.display = "none";
+    }
+    const target = prevFocusEl;
+    prevFocusEl = null;
+    if (target && target.isConnected && typeof target.focus === "function") {
+      try { target.focus({ preventScroll: true }); } catch (_) { target.focus(); }
     }
   }
 
@@ -1374,10 +1427,12 @@ export function createOnboardingController(mountEl, bridge = {}) {
     const isOverlayMode = Boolean(mountEl.classList && mountEl.classList.contains("dm-onb-overlay"));
     mountEl.className = isOverlayMode ? "dm-onb-root dm-onb-overlay" : "dm-onb-root";
     if (isOverlayMode) {
-      mountEl.setAttribute("role", "dialog");
-      mountEl.setAttribute("aria-modal", "true");
-      mountEl.setAttribute("aria-label", "Welcome to Darkmatter");
-    } else {
+      if (typeof mountEl.setAttribute === "function") {
+        mountEl.setAttribute("role", "dialog");
+        mountEl.setAttribute("aria-modal", "true");
+        mountEl.setAttribute("aria-label", "Welcome to Darkmatter");
+      }
+    } else if (typeof mountEl.removeAttribute === "function") {
       mountEl.removeAttribute("role");
       mountEl.removeAttribute("aria-modal");
       mountEl.removeAttribute("aria-label");
@@ -1506,7 +1561,7 @@ export function createOnboardingController(mountEl, bridge = {}) {
                   <div class="dm-imported-acct-row">
                     <div class="dm-imported-acct-main">
                       <span class="dm-imported-acct-email">${escapeHtml(acct.email || acct.displayName || "Account")}</span>
-                      <span class="dm-imported-acct-meta">${escapeHtml(acct.provider || "antigravity")}${acct.plan ? ` &middot; ${escapeHtml(acct.plan)}` : ""}</span>
+                      <span class="dm-imported-acct-meta">${escapeHtml(acct.provider || "darkmatter")}${acct.plan ? ` &middot; ${escapeHtml(acct.plan)}` : ""}</span>
                     </div>
                     <span class="dm-pill dm-pill--neutral">${escapeHtml(acct.sourceHost || "local")}</span>
                   </div>
@@ -1774,7 +1829,19 @@ export function createOnboardingController(mountEl, bridge = {}) {
       case "sync.scan_qr": {
         state.qrScanHintOpen = true;
         state.syncError = "";
-        dispatchAppEvent("csg:open-qr-sync", { mode: "scan", source: "onboarding" });
+        const openDetail = { mode: "scan", source: "onboarding", baseUrl: "" };
+        if (typeof window !== "undefined" && typeof window.csgOpenQrSync === "function") {
+          void Promise.resolve(window.csgOpenQrSync(null, openDetail)).catch(() => {});
+        } else {
+          void import("../dialogs/qr_sync_modal.js")
+            .then((mod) => {
+              if (mod && typeof mod.openQrSyncModal === "function") {
+                return mod.openQrSyncModal(openDetail);
+              }
+            })
+            .catch(() => {});
+        }
+        dispatchAppEvent("csg:open-qr-sync", openDetail);
         render();
         break;
       }
@@ -1905,6 +1972,10 @@ export function initOnboardingSurface(options = {}) {
   if (!mountEl) {
     mountEl = document.createElement("div");
     mountEl.id = "csg-onboarding-root";
+    mountEl.className = "dm-onb-root dm-onb-overlay";
+    mountEl.setAttribute("role", "dialog");
+    mountEl.setAttribute("aria-modal", "true");
+    mountEl.setAttribute("aria-label", "Darkmatter Onboarding");
     mountEl.hidden = true;
     if (mountEl.style) mountEl.style.display = "none";
     document.body.appendChild(mountEl);

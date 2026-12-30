@@ -236,7 +236,8 @@
       "line-height:1.25;text-align:left;cursor:pointer;box-sizing:border-box;transition:background-color 120ms ease,color 120ms ease;" +
       "}" +
       "#agy-account-menu .agy-menu-item:hover,#agy-account-menu .agy-menu-item[aria-expanded='true']{" +
-      "background:color-mix(in srgb,var(--agy-theme-fg,#ffffff) 10%,transparent);" +
+      "background:var(--agy-theme-hover-bg,color-mix(in srgb,var(--agy-theme-fg,#ffffff) 10%,transparent));" +
+      "color:var(--agy-theme-hover-fg,var(--agy-theme-fg,var(--foreground,#f3f4f6)));" +
       "}" +
       "#agy-account-menu .agy-menu-item:active{" +
       "background:color-mix(in srgb,var(--agy-theme-fg,#ffffff) 14%,transparent);" +
@@ -1568,8 +1569,44 @@
       submenuOpenTargetKey = null;
     }
 
+    function isCompactMobileViewport() {
+      const vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+      if (vw > 767) return false;
+      return Boolean(
+        document.getElementById("csg-mobile-topbar") ||
+        (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.csgViewport === "mobile")
+      );
+    }
+
+    function closeMobileDrawerIfOpen() {
+      if (!isCompactMobileViewport()) return;
+      try {
+        const hooks = window.__csgMobileHooks || window.CSGMobileHooks || null;
+        if (hooks && typeof hooks.closeSidebar === "function") {
+          hooks.closeSidebar();
+        } else if (document.body && document.body.dataset.sidebarOpen === "true") {
+          document.body.dataset.sidebarOpen = "false";
+        }
+      } catch (_e) {}
+    }
+
     function positionSubmenu(wrap, sub) {
       if (!wrap || !sub) return;
+      if (isCompactMobileViewport()) {
+        sub.setAttribute("data-side", "inline");
+        sub.style.top = "";
+        sub.style.minWidth = "";
+        sub.style.maxWidth = "";
+        sub.style.maxHeight = "";
+        sub.style.overflowY = "";
+        positionMenu();
+        try {
+          if (typeof wrap.scrollIntoView === "function") {
+            wrap.scrollIntoView({ block: "nearest", behavior: "auto" });
+          }
+        } catch (_e) {}
+        return;
+      }
       const vw = window.innerWidth || document.documentElement.clientWidth;
       const vh = window.innerHeight || document.documentElement.clientHeight;
       const margin = 8;
@@ -1730,11 +1767,12 @@
         ev.stopPropagation();
         clearSubmenuTimer();
         clearSubmenuOpenTimer();
+        const isMobile = isCompactMobileViewport();
         if (typeof onTriggerClick === "function" && onTriggerClick() === true) {
           return;
         }
         const isOpen = wrap.dataset.open === "1";
-        if (isOpen && (Date.now() - lastAutoOpenAt < 1000 || (typeof wrap.matches === "function" && wrap.matches(":hover")))) {
+        if (!isMobile && isOpen && (Date.now() - lastAutoOpenAt < 1000 || (typeof wrap.matches === "function" && wrap.matches(":hover")))) {
           positionSubmenu(wrap, sub);
           return;
         }
@@ -1744,19 +1782,31 @@
         btn.setAttribute("aria-expanded", isOpen ? "false" : "true");
         if (!isOpen) {
           positionSubmenu(wrap, sub);
-          if (!window.matchMedia || !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          if (!isMobile && (!window.matchMedia || !window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
             sub.style.animation = "none";
             void sub.offsetWidth;
             sub.style.animation = "";
           }
           if (typeof onOpen === "function") onOpen(sub);
+        } else if (isMobile) {
+          positionMenu();
         }
       });
 
-      wrap.addEventListener("mouseenter", scheduleOpenThisSub);
-      wrap.addEventListener("focusin", openThisSub);
-      sub.addEventListener("mouseenter", openThisSub);
+      wrap.addEventListener("mouseenter", () => {
+        if (isCompactMobileViewport()) return;
+        scheduleOpenThisSub();
+      });
+      wrap.addEventListener("focusin", () => {
+        if (isCompactMobileViewport()) return;
+        openThisSub();
+      });
+      sub.addEventListener("mouseenter", () => {
+        if (isCompactMobileViewport()) return;
+        openThisSub();
+      });
       wrap.addEventListener("mouseleave", () => {
+        if (isCompactMobileViewport()) return;
         clearSubmenuOpenTimer(key);
         clearSubmenuTimer();
         submenuCloseTimer = setTimeout(() => {
@@ -1829,6 +1879,7 @@
 
       list1.appendChild(makeSimpleRow("Accounts", () => {
         closeMenu();
+        closeMobileDrawerIfOpen();
         openSettingsTab("accounts");
       }));
 
@@ -1859,6 +1910,9 @@
           }
         },
         () => {
+          if (isCompactMobileViewport()) {
+            return false;
+          }
           dispatchProfileJs2Wasm(J2W_PROFILE_NODE.viewUsage, J2W_EV_CLICK, { action: "view_usage" });
           closeMenu();
           if (typeof window.csgToggleUsagePopover === "function") {
@@ -1948,6 +2002,7 @@
           sub.appendChild(makeSimpleRow("Multi-Monitor Settings...", () => {
             dispatchProfileJs2Wasm(J2W_PROFILE_NODE.multiMonitor, J2W_EV_CLICK, { action: "multi_monitor_settings" });
             closeMenu();
+            closeMobileDrawerIfOpen();
             openSettingsTab("multimonitor");
           }));
         },
@@ -1974,6 +2029,7 @@
             if (window.__agyTabStrip && typeof window.__agyTabStrip.toggleTabBar === "function") {
               window.__agyTabStrip.toggleTabBar();
               renderMenu();
+              scheduleReposition();
             } else {
               closeMenu();
               openSettingsTab("appearance");
@@ -1988,6 +2044,7 @@
               if (window.__agyTabStrip && typeof window.__agyTabStrip.setTabBarPosition === "function") {
                 window.__agyTabStrip.setTabBarPosition(id);
                 renderMenu();
+                scheduleReposition();
               } else {
                 closeMenu();
                 openSettingsTab("appearance");
@@ -2006,6 +2063,7 @@
             if (window.__agyTabStrip && typeof window.__agyTabStrip.toggleSidebar === "function") {
               window.__agyTabStrip.toggleSidebar();
               renderMenu();
+              scheduleReposition();
             } else {
               closeMenu();
               openSettingsTab("appearance");
@@ -2020,6 +2078,7 @@
               if (window.__agyTabStrip && typeof window.__agyTabStrip.setSidebarPosition === "function") {
                 window.__agyTabStrip.setSidebarPosition(id);
                 renderMenu();
+                scheduleReposition();
               } else {
                 closeMenu();
                 openSettingsTab("appearance");
@@ -2050,12 +2109,14 @@
       list2.appendChild(makeSimpleRow("Appearance", () => {
         dispatchProfileJs2Wasm(J2W_PROFILE_NODE.appearance, J2W_EV_CLICK, { action: "appearance" });
         closeMenu();
+        closeMobileDrawerIfOpen();
         openSettingsTab("appearance");
       }));
 
       const settingsBtn = makeSimpleRow("Settings", () => {
         dispatchProfileJs2Wasm(J2W_PROFILE_NODE.settings, J2W_EV_CLICK, { action: "settings" });
         closeMenu();
+        closeMobileDrawerIfOpen();
         openSettingsTab("general");
       }, "account-menu-settings-button");
       settingsBtn.setAttribute("data-testid", "account-menu-settings-button");
@@ -2063,6 +2124,7 @@
 
       list2.appendChild(makeSimpleRow("SSH / Remote", () => {
         closeMenu();
+        closeMobileDrawerIfOpen();
         if (typeof window.csgOpenRemoteHub === "function") {
           window.csgOpenRemoteHub();
         } else {
@@ -2073,6 +2135,7 @@
 
       const syncBtn = makeSimpleRow("Sync", () => {
         closeMenu();
+        closeMobileDrawerIfOpen();
         openQrSyncSafe("account-menu");
       }, "account-menu-sync-button");
       syncBtn.setAttribute("data-testid", "account-menu-sync-button");
@@ -2125,24 +2188,73 @@
       }
     }
 
+    let lastValidTriggerRect = null;
     function positionMenu() {
       const vw = window.innerWidth || document.documentElement.clientWidth;
       const vh = window.innerHeight || document.documentElement.clientHeight;
       const margin = 8;
+      const isMobile = isCompactMobileViewport();
       const rect = trigger.getBoundingClientRect();
-      const menuW = Math.max(248, Math.round(menu.offsetWidth || menu.getBoundingClientRect().width || 248));
+      const triggerVisible = rect.width > 0 && rect.height > 0 && rect.left >= -20 && rect.right <= vw + 20;
+      if (triggerVisible) {
+        lastValidTriggerRect = {
+          left: rect.left,
+          right: rect.right,
+          top: rect.top,
+          bottom: rect.bottom,
+          width: rect.width,
+          height: rect.height
+        };
+      }
+      const anchorRect = triggerVisible
+        ? rect
+        : (lastValidTriggerRect || { left: margin, right: margin + 240, top: vh - 46, bottom: vh - 8, width: 240, height: 38 });
+      const hasAnchor = triggerVisible || Boolean(lastValidTriggerRect);
+      const menuW = Math.min(
+        vw - margin * 2,
+        Math.max(isMobile ? 220 : 248, Math.round(menu.offsetWidth || menu.getBoundingClientRect().width || 248))
+      );
       const menuH = Math.round(menu.offsetHeight || menu.getBoundingClientRect().height || 364);
-      let left = Math.round(rect.left);
+      let left = hasAnchor ? Math.round(anchorRect.left) : margin;
       if (left + menuW > vw - margin) {
-        left = Math.round(rect.right - menuW);
+        left = hasAnchor ? Math.round(anchorRect.right - menuW) : margin;
       }
       left = Math.max(margin, Math.min(left, Math.max(margin, vw - menuW - margin)));
-      const desiredBottom = Math.round(vh - rect.top + 6);
+
+      if (isMobile) {
+        const topbarEl = document.getElementById("csg-mobile-topbar");
+        const topbarH = topbarEl ? Math.round(topbarEl.getBoundingClientRect().height || 48) : 48;
+        const dockEl = document.getElementById("csg-mobile-dock");
+        const dockH = dockEl ? Math.round(dockEl.getBoundingClientRect().height || 56) : 56;
+        const topMin = topbarH + margin;
+        const bottomGap = triggerVisible
+          ? Math.max(margin, Math.round(vh - rect.top + 6))
+          : (dockH + margin);
+        const availH = Math.max(180, vh - topMin - bottomGap);
+        menu.style.position = "fixed";
+        menu.style.left = left + "px";
+        menu.style.top = "auto";
+        menu.style.bottom = bottomGap + "px";
+        menu.style.maxHeight = availH + "px";
+        menu.style.overflowY = "auto";
+        const subs = menu.querySelectorAll(".agy-menu-submenu");
+        for (const s of subs) {
+          s.setAttribute("data-side", "inline");
+          s.style.top = "";
+          s.style.minWidth = "";
+          s.style.maxWidth = "";
+          s.style.maxHeight = "";
+          s.style.overflowY = "";
+        }
+        return;
+      }
+
+      const desiredBottom = Math.max(margin, Math.round(vh - anchorRect.top + 6));
       const maxTop = Math.max(margin, vh - menuH - margin);
-      const top = Math.max(margin, Math.min(Math.round(rect.top - menuH - 6), maxTop));
+      const top = Math.max(margin, Math.min(Math.round(anchorRect.top - menuH - 6), maxTop));
       menu.style.position = "fixed";
       menu.style.left = left + "px";
-      if (rect.top - menuH - 6 >= margin) {
+      if (anchorRect.top - menuH - 6 >= margin) {
         menu.style.top = "auto";
         menu.style.bottom = desiredBottom + "px";
       } else {
@@ -2179,11 +2291,11 @@
     const reclampOnViewportChange = () => {
       if (!menu.hidden) scheduleReposition();
     };
-    window.addEventListener("resize", reclampOnViewportChange);
+    window.addEventListener("resize", reclampOnViewportChange, { passive: true });
     if (window.visualViewport && typeof window.visualViewport.addEventListener === "function") {
-      window.visualViewport.addEventListener("resize", reclampOnViewportChange);
+      window.visualViewport.addEventListener("resize", reclampOnViewportChange, { passive: true });
     }
-    window.addEventListener("scroll", reclampOnViewportChange, true);
+    window.addEventListener("scroll", reclampOnViewportChange, { capture: true, passive: true });
 
     function getTopLevelItems() {
       return Array.from(
@@ -2370,6 +2482,18 @@
       } else if (key === "Escape") {
         ev.preventDefault();
         ev.stopPropagation();
+        const openWrap = menu.querySelector('.agy-menu-item-wrap[data-open="1"]');
+        if (openWrap) {
+          openWrap.dataset.open = "0";
+          const parentBtn = openWrap.querySelector(":scope > button.agy-menu-item");
+          if (parentBtn) {
+            parentBtn.setAttribute("aria-expanded", "false");
+            if (typeof parentBtn.focus === "function") parentBtn.focus();
+          }
+          openSubmenuKey = null;
+          if (isCompactMobileViewport()) positionMenu();
+          return;
+        }
         closeMenu();
         trigger.focus();
       }
@@ -2392,6 +2516,18 @@
       if (ev.key === "Escape" && !ev.defaultPrevented && !menu.hidden) {
         ev.preventDefault();
         ev.stopPropagation();
+        const openWrap = menu.querySelector('.agy-menu-item-wrap[data-open="1"]');
+        if (openWrap) {
+          openWrap.dataset.open = "0";
+          const parentBtn = openWrap.querySelector(":scope > button.agy-menu-item");
+          if (parentBtn) {
+            parentBtn.setAttribute("aria-expanded", "false");
+            if (typeof parentBtn.focus === "function") parentBtn.focus();
+          }
+          openSubmenuKey = null;
+          if (isCompactMobileViewport()) positionMenu();
+          return;
+        }
         closeMenu();
         trigger.focus();
         return;
@@ -2407,7 +2543,7 @@
           }
         }
       }
-    });
+    }, true);
 
     window.addEventListener("csg:accounts-changed", (ev) => {
       const detail = ev && ev.detail ? ev.detail : null;

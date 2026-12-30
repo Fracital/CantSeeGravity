@@ -447,10 +447,10 @@ csg_fj_err_t csg_sandbox_policy_from_config(const csg_firejail_config_t *cfg,
 
 /* ---- Hardened path canonicalizer and prefix matcher ---- */
 
-csg_fj_err_t csg_sandbox_canonicalize_path(const char *raw_path,
-                                           char *out,
-                                           size_t out_cap) {
-    size_t len = 0u;
+static csg_fj_err_t canonicalize_path_n(const char *raw_path,
+                                        size_t len,
+                                        char *out,
+                                        size_t out_cap) {
     size_t i = 0u;
     size_t o = 0u;
     size_t seg_start = 0u;
@@ -458,8 +458,11 @@ csg_fj_err_t csg_sandbox_canonicalize_path(const char *raw_path,
     if (!raw_path || !out || out_cap < 2u) {
         return CSG_FJ_ERR_INVALID_ARG;
     }
-    len = strlen(raw_path);
     if (len == 0u || len >= CSG_FJ_PATH_MAX) {
+        return CSG_FJ_ERR_VALIDATION;
+    }
+    /* Require absolute paths for canonical sandbox evaluation. */
+    if (raw_path[0] != '/') {
         return CSG_FJ_ERR_VALIDATION;
     }
     for (i = 0u; i < len; i++) {
@@ -467,11 +470,6 @@ csg_fj_err_t csg_sandbox_canonicalize_path(const char *raw_path,
         if (c < 0x20u || c == 0x7fu || c == '\\') {
             return CSG_FJ_ERR_VALIDATION;
         }
-    }
-
-    /* Require absolute paths for canonical sandbox evaluation. */
-    if (raw_path[0] != '/') {
-        return CSG_FJ_ERR_VALIDATION;
     }
 
     out[o++] = '/';
@@ -512,22 +510,41 @@ csg_fj_err_t csg_sandbox_canonicalize_path(const char *raw_path,
     return CSG_FJ_OK;
 }
 
+csg_fj_err_t csg_sandbox_canonicalize_path(const char *raw_path,
+                                           char *out,
+                                           size_t out_cap) {
+    if (!raw_path || !out || out_cap < 2u) {
+        return CSG_FJ_ERR_INVALID_ARG;
+    }
+    return canonicalize_path_n(raw_path, strlen(raw_path), out, out_cap);
+}
+
 static bool path_matches_prefix(const char *path, const char *prefix) {
-    size_t plen = 0u;
+    size_t i = 0u;
     if (!path || !prefix || prefix[0] == '\0') {
         return false;
     }
-    if (strcmp(prefix, "/") == 0) {
+    if (prefix[0] == '/' && prefix[1] == '\0') {
         return path[0] == '/';
     }
-    plen = strlen(prefix);
-    while (plen > 1u && prefix[plen - 1u] == '/') {
-        plen--;
-    }
-    if (strncmp(path, prefix, plen) != 0) {
+    if (path[0] != prefix[0] || path[1] != prefix[1]) {
         return false;
     }
-    return path[plen] == '\0' || path[plen] == '/';
+    /* Single-pass prefix match ignoring trailing slashes on prefix. */
+    while (prefix[i] != '\0') {
+        if (path[i] != prefix[i]) {
+            if (prefix[i] == '/') {
+                size_t j = i;
+                while (prefix[j] == '/') j++;
+                if (prefix[j] == '\0') {
+                    return path[i] == '\0' || path[i] == '/';
+                }
+            }
+            return false;
+        }
+        i++;
+    }
+    return path[i] == '\0' || path[i] == '/';
 }
 
 static bool path_in_list(const char *path,
@@ -1400,9 +1417,7 @@ csg_sandbox_decision_t csg_sandbox_check_path_n(const csg_sandbox_policy_t *poli
                                                 const char *path,
                                                 size_t path_len,
                                                 uint32_t access_flags) {
-    char raw[CSG_FJ_PATH_MAX];
     char canon[CSG_FJ_PATH_MAX];
-    size_t i = 0u;
     bool allowed_root = false;
 
     if (!policy) {
@@ -1419,16 +1434,7 @@ csg_sandbox_decision_t csg_sandbox_check_path_n(const csg_sandbox_policy_t *poli
     if (!path || path_len == 0u || path_len >= CSG_FJ_PATH_MAX) {
         return CSG_SB_DENY_INVALID_PATH;
     }
-    /* Reject embedded null bytes inside the slice. */
-    for (i = 0u; i < path_len; i++) {
-        if (path[i] == '\0') {
-            return CSG_SB_DENY_INVALID_PATH;
-        }
-    }
-    memcpy(raw, path, path_len);
-    raw[path_len] = '\0';
-
-    if (csg_sandbox_canonicalize_path(raw, canon, sizeof(canon)) != CSG_FJ_OK) {
+    if (canonicalize_path_n(path, path_len, canon, sizeof(canon)) != CSG_FJ_OK) {
         return CSG_SB_DENY_INVALID_PATH;
     }
 

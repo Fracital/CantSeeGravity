@@ -363,8 +363,8 @@ body {
 #agy-account-menu .agy-menu-item:hover:not(:disabled),
 #agy-account-menu .agy-menu-item:focus-visible:not(:disabled),
 #agy-account-menu .agy-menu-item[aria-expanded="true"] {
-  background-color: color-mix(in srgb, var(--agy-theme-fg, #ffffff) 10%, transparent);
-  color: var(--agy-theme-fg, var(--foreground, #f3f4f6));
+  background-color: var(--agy-theme-hover-bg, color-mix(in srgb, var(--agy-theme-fg, #ffffff) 10%, transparent));
+  color: var(--agy-theme-hover-fg, var(--agy-theme-fg, var(--foreground, #f3f4f6)));
 }
 
 #agy-account-menu .agy-menu-item-left {
@@ -440,11 +440,15 @@ body {
   }
 
   #agy-account-menu .agy-menu-submenu {
-    left: 0;
-    right: 0;
-    top: calc(100% + 4px);
+    position: static;
+    left: auto;
+    right: auto;
+    top: auto;
+    width: 100%;
     min-width: 0;
-    max-width: calc(100vw - 32px);
+    max-width: 100%;
+    margin: 4px 0;
+    box-shadow: none;
   }
 }
 
@@ -722,11 +726,11 @@ body {
 @keyframes csgTooltipEnter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 4px, 0) scale(0.96);
+    transform: translate3d(0, 4px, 0) scaleY(0.96);
   }
   65% {
     opacity: 1;
-    transform: translate3d(0, -1px, 0) scale(1.005);
+    transform: translate3d(0, -1px, 0) scaleY(1.005);
   }
   100% {
     opacity: 1;
@@ -737,7 +741,7 @@ body {
 .csg-compact-tooltip,
 .compact-tooltip[data-csg-tooltip-popup="1"] {
   position: fixed;
-  z-index: 2147483500;
+  z-index: 2147483500 !important;
   max-width: min(260px, calc(100vw - 16px));
   padding: 5px 9px;
   border-radius: var(--nux-radius-lg, 10px);
@@ -801,8 +805,12 @@ body {
 .csg-exec-mode-menu,
 [data-testid="execution-mode-menu"],
 [data-testid="permissions-menu"] {
-  width: 406px;
+  width: min(406px, calc(100vw - 16px));
   max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
   padding: 4px;
   gap: 1px;
   border-radius: var(--nux-radius-md, 12px);

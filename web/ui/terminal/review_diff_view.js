@@ -99,6 +99,9 @@ function ensureReviewDiffStyles() {
   flex-direction: column;
   height: 100%;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   overflow: hidden;
   background: transparent;
   color: var(--foreground);
@@ -112,6 +115,8 @@ function ensureReviewDiffStyles() {
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .csg-rev-toolbar {
   display: flex;
@@ -123,6 +128,8 @@ function ensureReviewDiffStyles() {
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--foreground) 2.5%, transparent);
   flex-shrink: 0;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .csg-rev-seg {
   display: inline-flex;
@@ -145,8 +152,12 @@ function ensureReviewDiffStyles() {
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease;
 }
-.csg-rev-seg-btn:hover {
+.csg-rev-seg-btn:hover:not([aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
   color: var(--foreground);
+}
+.csg-rev-seg-btn:active {
+  transform: scale(0.98);
 }
 .csg-rev-seg-btn[aria-pressed="true"] {
   background: var(--secondary);
@@ -166,11 +177,16 @@ function ensureReviewDiffStyles() {
   cursor: pointer;
   font-size: 11px;
   gap: 4px;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 140ms ease, color 140ms ease, transform 80ms ease;
 }
 .csg-rev-icon-btn:hover:not(:disabled) {
   background: var(--secondary);
   color: var(--foreground);
+}
+.csg-rev-icon-btn:active:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
+  color: var(--foreground);
+  transform: scale(0.96);
 }
 .csg-rev-icon-btn:disabled {
   opacity: 0.4;
@@ -179,6 +195,8 @@ function ensureReviewDiffStyles() {
 .csg-rev-filter-wrap {
   display: flex;
   align-items: center;
+  flex: 1 1 130px;
+  min-width: 0;
   gap: 6px;
   height: 26px;
   padding: 0 8px;
@@ -186,6 +204,7 @@ function ensureReviewDiffStyles() {
   border: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
   background: color-mix(in srgb, var(--foreground) 3%, transparent);
   color: var(--muted-foreground);
+  box-sizing: border-box;
 }
 .csg-rev-filter-wrap:focus-within {
   border-color: color-mix(in srgb, var(--foreground) 18%, transparent);
@@ -232,6 +251,9 @@ function ensureReviewDiffStyles() {
   background: color-mix(in srgb, var(--foreground) 6%, transparent);
   color: var(--foreground);
 }
+.csg-rev-file-row:active {
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
 .csg-rev-file-row[data-active="true"] {
   background: var(--secondary);
   color: var(--foreground);
@@ -271,6 +293,8 @@ function ensureReviewDiffStyles() {
   justify-content: space-between;
   gap: 8px;
   padding: 3px 10px;
+  position: sticky;
+  left: 0;
   background: color-mix(in srgb, var(--secondary) 85%, transparent);
   color: var(--muted-foreground);
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
@@ -278,6 +302,10 @@ function ensureReviewDiffStyles() {
   line-height: 18px;
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
+}
+/* First hunk sits flush under .csg-rev-diff-card-head border-bottom: avoid 2px double border */
+[data-diff-hunk="0"] > .csg-rev-hunk-head {
+  border-top: 0;
 }
 .csg-rev-hunk-head[data-hunk-active="true"] {
   box-shadow: inset 2px 0 0 var(--agy-m3-accent, var(--primary));
@@ -290,6 +318,7 @@ function ensureReviewDiffStyles() {
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: 11.5px;
   line-height: 19px;
+  width: max-content;
   min-width: 100%;
 }
 .csg-rev-line:hover .csg-rev-line-add-comment {
@@ -376,6 +405,11 @@ function ensureReviewDiffStyles() {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  position: sticky;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
 }
 .csg-rev-comment-box[data-resolved="true"] {
   opacity: 0.62;
@@ -411,6 +445,9 @@ function ensureReviewDiffStyles() {
 .csg-rev-btn-primary:hover {
   opacity: 0.9;
 }
+.csg-rev-btn-primary:active {
+  transform: scale(0.97);
+}
 .csg-rev-btn-secondary {
   height: 24px;
   padding: 0 9px;
@@ -421,9 +458,100 @@ function ensureReviewDiffStyles() {
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
+  transition: opacity 120ms ease, transform 80ms ease;
 }
 .csg-rev-btn-secondary:hover {
   opacity: 0.88;
+}
+.csg-rev-btn-secondary:active {
+  transform: scale(0.97);
+}
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  /* Touch devices cannot hover; keep add-comment affordance subtly visible without cluttering desktop */
+  .csg-rev-line-add-comment {
+    opacity: 0.65;
+  }
+}
+@media (max-width: 767px) {
+  /* Mobile bottom sheet header already renders the Close button */
+  .csg-rev-root [data-review-close="true"] {
+    display: none;
+  }
+  .csg-rev-header {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .csg-rev-toolbar {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .csg-rev-seg-btn {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .csg-rev-icon-btn {
+    height: 30px;
+    min-width: 30px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .csg-rev-btn-primary,
+  .csg-rev-btn-secondary {
+    height: 30px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  .csg-rev-filter-wrap {
+    flex: 1 1 100%;
+    height: 32px;
+  }
+  .csg-rev-filter-input {
+    font-size: 13px;
+  }
+  .csg-rev-tree {
+    max-height: 28%;
+    padding: 4px 8px;
+  }
+  .csg-rev-file-row {
+    min-height: 34px;
+    padding: 6px 8px;
+    font-size: 12.5px;
+  }
+  .csg-rev-diff-scroll {
+    padding: 8px;
+    gap: 8px;
+  }
+  .csg-rev-diff-card-head {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .csg-rev-line {
+    grid-template-columns: 22px 30px 30px 14px minmax(0, 1fr);
+    font-size: 11px;
+    line-height: 22px;
+  }
+  .csg-rev-line-add-comment {
+    width: 18px;
+    height: 18px;
+    margin: 2px 0 0 2px;
+  }
+  .csg-rev-split-row {
+    font-size: 10.5px;
+    line-height: 20px;
+  }
+  .csg-rev-split-cell {
+    grid-template-columns: 18px 26px 12px minmax(0, 1fr);
+    scrollbar-width: thin;
+  }
+  .csg-rev-comment-box {
+    margin: 6px 8px;
+    left: 8px;
+    max-width: calc(100% - 16px);
+  }
+  .csg-rev-comment-textarea {
+    font-size: 13px;
+  }
 }
 `;
   document.head.appendChild(st);
@@ -885,7 +1013,12 @@ export function mountReviewDiffPane(containerEl, options = {}) {
             const btnHtml = canComment
               ? `<button type="button" class="csg-rev-line-add-comment" data-add-comment-file="${escHtml(filePath)}" data-add-comment-side="${side}" data-add-comment-line="${lineNum}" data-add-comment-text="${escHtml(r.text)}" aria-label="Add comment on line ${lineNum}" title="Add inline comment">${SVG_ICONS.plus}</button>`
               : `<span></span>`;
-            const commentsHtml = canComment ? renderInlineCommentsHtml(filePath, side, lineNum) : "";
+            const commentsHtml = canComment
+              ? renderInlineCommentsHtml(filePath, side, lineNum) +
+                (r.type === "ctx" && r.oldLine != null
+                  ? renderInlineCommentsHtml(filePath, "old", r.oldLine)
+                  : "")
+              : "";
             return (
               `<div class="csg-rev-line ${cls}" data-diff-line="${lineNum ?? ""}">` +
               btnHtml +
@@ -934,13 +1067,13 @@ export function mountReviewDiffPane(containerEl, options = {}) {
               `<div class="csg-rev-split-row">` +
               `<div class="csg-rev-split-cell ${leftCls}">` +
               leftBtn +
-              `<span class="csg-rev-ln">${left && left.oldLine != null ? left.oldLine : ""}</span>` +
+              `<span class="csg-rev-ln" ${left && left.oldLine != null ? `data-add-comment-file="${escHtml(filePath)}" data-add-comment-side="old" data-add-comment-line="${left.oldLine}" data-add-comment-text="${escHtml(left.text)}"` : ""}>${left && left.oldLine != null ? left.oldLine : ""}</span>` +
               `<span class="csg-rev-sign">${left ? escHtml(left.sign) : ""}</span>` +
               `<span class="csg-rev-code">${left ? escHtml(left.text) || " " : " "}</span>` +
               `</div>` +
               `<div class="csg-rev-split-cell ${rightCls}">` +
               rightBtn +
-              `<span class="csg-rev-ln">${right && right.newLine != null ? right.newLine : ""}</span>` +
+              `<span class="csg-rev-ln" ${right && right.newLine != null ? `data-add-comment-file="${escHtml(filePath)}" data-add-comment-side="new" data-add-comment-line="${right.newLine}" data-add-comment-text="${escHtml(right.text)}"` : ""}>${right && right.newLine != null ? right.newLine : ""}</span>` +
               `<span class="csg-rev-sign">${right ? escHtml(right.sign) : ""}</span>` +
               `<span class="csg-rev-code">${right ? escHtml(right.text) || " " : " "}</span>` +
               `</div></div>` +
@@ -1151,7 +1284,7 @@ export function mountReviewDiffPane(containerEl, options = {}) {
       diffBodyHtml =
         `<section data-diff-file="${escHtml(fp)}" class="csg-rev-diff-card">` +
         `<div class="csg-rev-diff-card-head">` +
-        `<span style="font-family:var(--font-mono);font-size:11.5px;color:var(--foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(fp)}">${escHtml(fp)}</span>` +
+        `<span style="min-width:0;flex:1 1 auto;font-family:var(--font-mono);font-size:11.5px;color:var(--foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escHtml(fp)}">${escHtml(fp)}</span>` +
         `<span style="display:inline-flex;align-items:center;gap:8px;flex-shrink:0;font-family:var(--font-mono);font-size:11px;font-variant-numeric:tabular-nums;">` +
         `<span style="color:var(--success,#7aae66);">+${add}</span>` +
         `<span style="color:var(--error,#de5555);">-${del}</span>` +
@@ -1492,6 +1625,10 @@ if (typeof window !== "undefined") {
     window.addEventListener("csg:open-review-diff", (ev) => {
       if (ev?.defaultPrevented) return;
       const detail = ev?.detail || {};
+      /* When docked Right Side Pane (#csg-slot-aux) is present, shell_hydrate owns csg:open-review-diff unless modal is explicit */
+      if (!detail.modal && typeof document !== "undefined" && document.getElementById("csg-slot-aux")) {
+        return;
+      }
       openReviewDiffView({
         conversationId: detail.conversation_id || detail.conversationId || "",
         file: detail.file || "",

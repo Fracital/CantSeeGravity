@@ -1140,12 +1140,14 @@ export function installGlobalDialogBridge(controller) {
         const backdrop = document.createElement("div");
         backdrop.setAttribute("data-modal-shell", "");
         backdrop.setAttribute("data-testid", "modal-backdrop");
-        backdrop.className = "fixed inset-0 animate-backdropFadeIn bg-black/55 backdrop-blur-[2px] z-[5000]";
+        backdrop.className = "fixed inset-0 animate-backdropFadeIn bg-black/55 backdrop-blur-[2px] z-[2147482600]";
+        backdrop.style.zIndex = "2147482600";
         backdrop.style.background = "rgba(0, 0, 0, 0.55)";
         backdrop.style.backdropFilter = "blur(2px)";
         backdrop.style.webkitBackdropFilter = "blur(2px)";
         const pos = document.createElement("div");
-        pos.className = "agy-modal-positioner flex items-center justify-center p-4 animate-modalFadeIn z-[5000] fixed inset-0";
+        pos.className = "agy-modal-positioner flex items-center justify-center p-4 animate-modalFadeIn z-[2147482601] fixed inset-0";
+        pos.style.zIndex = "2147482601";
         const dlg = document.createElement("div");
         dlg.setAttribute("data-modal-shell", "");
         dlg.className =
@@ -1193,8 +1195,12 @@ export function installGlobalDialogBridge(controller) {
           destructive,
         });
 
+        let settled = false;
         const finish = (val) => {
+          if (settled) return;
+          settled = true;
           document.removeEventListener("keydown", onKey, true);
+          try { window.CSGOverlayCoordinator?.release?.("csg-confirm"); } catch (_) {}
           host.remove();
           if (prevFocus && prevFocus.isConnected) {
             prevFocus.focus({ preventScroll: true });
@@ -1209,10 +1215,14 @@ export function installGlobalDialogBridge(controller) {
           );
           resolve(val);
         };
+        try { window.CSGOverlayCoordinator?.push?.("csg-confirm", () => finish(false)); } catch (_) {}
         const onKey = (ev) => {
           if (ev.key === "Escape") {
+            const topId = window.CSGOverlayCoordinator?.peek?.();
+            if (topId && topId !== "csg-confirm") return;
             ev.preventDefault();
             ev.stopPropagation();
+            if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
             if (!pending) finish(false);
             return;
           }

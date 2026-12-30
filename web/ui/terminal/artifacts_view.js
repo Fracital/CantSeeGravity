@@ -20,6 +20,7 @@ export const ARTIFACT_CATEGORIES = Object.freeze([
 
 const VIEW_MODE_STORAGE_KEY = "csg.artifacts.viewMode";
 const ARTIFACTS_STYLE_ID = "csg-artifacts-view-style";
+const LAST_ARTIFACTS_CACHE = new Map();
 
 const IMAGE_EXTS = new Set([
   "png", "jpg", "jpeg", "webp", "gif", "svg", "bmp", "ico", "avif", "heic", "heif"
@@ -255,6 +256,7 @@ const SVG_OPEN_TAB = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height=
 const SVG_REFRESH = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-160q-134,0-227-93t-93-227t93-227t227-93q69,0 132,28.5T720-690v-110h60v230H550v-60h138q-34-54-90.5-82T480-740q-109,0-184.5,75.5T220-480t75.5,184.5T480-220q84,0 151.5-47.5T726-392h63q-29,105-115.5,168.5T480-160Z"/></svg>';
 const SVG_BACK = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M560-253.85 333.85-480 560-706.15 602.15-664 418.15-480l184,184L560-253.85Z"/></svg>';
 const SVG_CHECK = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M382-253.85L168.62-467.23l42.77-42.77L382-339.38L748.62-706l42.77,42.77L382-253.85Z"/></svg>';
+const SVG_CLEAR = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"/></svg>';
 
 function iconForCategory(category) {
   if (category === "images") return SVG_IMAGE;
@@ -279,7 +281,7 @@ const ARTIFACTS_VIEW_CSS = `
   height: 100%;
   min-height: 0;
   min-width: 0;
-  background: var(--background);
+  background: transparent;
   color: var(--foreground);
   overflow: hidden;
   font-family: inherit;
@@ -288,8 +290,7 @@ const ARTIFACTS_VIEW_CSS = `
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px 8px;
-  border-bottom: 1px solid var(--border);
+  padding: 10px 12px 6px;
   flex-shrink: 0;
 }
 .csg-art-title-wrap {
@@ -334,15 +335,24 @@ const ARTIFACTS_VIEW_CSS = `
   color: var(--muted-foreground);
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease, transform 80ms ease;
 }
 .csg-art-icon-btn:hover {
-  background: var(--secondary);
+  background: var(--secondary, color-mix(in srgb, var(--foreground) 8%, transparent));
   color: var(--foreground);
+}
+.csg-art-icon-btn:active {
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
+  color: var(--foreground);
+  transform: scale(0.94);
+}
+.csg-art-icon-btn:focus-visible {
+  outline: 1px solid var(--focus-ring, color-mix(in srgb, var(--foreground) 24%, transparent));
+  outline-offset: -1px;
 }
 .csg-art-icon-btn[aria-pressed="true"],
 .csg-art-icon-btn.is-active {
-  background: var(--secondary);
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
   color: var(--foreground);
 }
 .csg-art-view-seg {
@@ -352,7 +362,7 @@ const ARTIFACTS_VIEW_CSS = `
   padding: 2px;
   border-radius: 7px;
   border: 1px solid var(--border);
-  background: var(--card);
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
   flex-shrink: 0;
 }
 .csg-art-view-seg .csg-art-icon-btn {
@@ -364,7 +374,7 @@ const ARTIFACTS_VIEW_CSS = `
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px 8px;
+  padding: 2px 12px 10px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
@@ -375,13 +385,14 @@ const ARTIFACTS_VIEW_CSS = `
   height: 32px;
   padding: 0 10px;
   border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--card);
+  border: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
+  background: color-mix(in srgb, var(--foreground) 3.5%, transparent);
   color: var(--muted-foreground);
-  transition: border-color 140ms ease;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 .csg-art-search-box:focus-within {
-  border-color: var(--primary);
+  border-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
   color: var(--foreground);
 }
 .csg-art-search-input {
@@ -398,6 +409,28 @@ const ARTIFACTS_VIEW_CSS = `
 .csg-art-search-input::placeholder {
   color: var(--muted-foreground);
   opacity: 0.72;
+}
+.csg-art-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.csg-art-search-clear:hover {
+  background: var(--secondary, color-mix(in srgb, var(--foreground) 8%, transparent));
+  color: var(--foreground);
+}
+.csg-art-search-clear[hidden] {
+  display: none;
 }
 .csg-art-filters {
   display: flex;
@@ -419,15 +452,24 @@ const ARTIFACTS_VIEW_CSS = `
   line-height: 16px;
   font-weight: 450;
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, transform 80ms ease;
 }
 .csg-art-filter-pill:hover {
-  background: var(--secondary);
+  background: var(--secondary, color-mix(in srgb, var(--foreground) 8%, transparent));
   color: var(--foreground);
 }
+.csg-art-filter-pill:active {
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
+  color: var(--foreground);
+  transform: scale(0.97);
+}
+.csg-art-filter-pill:focus-visible {
+  outline: 1px solid var(--focus-ring, color-mix(in srgb, var(--foreground) 24%, transparent));
+  outline-offset: -1px;
+}
 .csg-art-filter-pill[aria-pressed="true"] {
-  background: var(--secondary);
-  border-color: var(--border);
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  border-color: color-mix(in srgb, var(--foreground) 14%, transparent);
   color: var(--foreground);
 }
 .csg-art-filter-count {
@@ -459,11 +501,19 @@ const ARTIFACTS_VIEW_CSS = `
   background: transparent;
   color: var(--foreground);
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 80ms ease;
 }
 .csg-art-row:hover {
-  background: var(--secondary);
+  background: var(--secondary, color-mix(in srgb, var(--foreground) 8%, transparent));
   border-color: var(--border);
+}
+.csg-art-row:active {
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+  transform: scale(0.99);
+}
+.csg-art-row:focus-visible {
+  outline: 1px solid var(--focus-ring, color-mix(in srgb, var(--foreground) 24%, transparent));
+  outline-offset: -1px;
 }
 .csg-art-row-icon {
   display: inline-flex;
@@ -542,14 +592,21 @@ const ARTIFACTS_VIEW_CSS = `
   flex-direction: column;
   border-radius: 10px;
   border: 1px solid var(--border);
-  background: var(--card);
+  background: color-mix(in srgb, var(--card) 72%, transparent);
   overflow: hidden;
   cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 80ms ease;
 }
 .csg-art-card:hover {
-  border-color: var(--primary);
-  background: var(--secondary);
+  border-color: color-mix(in srgb, var(--foreground) 18%, transparent);
+  background: var(--secondary, color-mix(in srgb, var(--foreground) 8%, transparent));
+}
+.csg-art-card:active {
+  transform: scale(0.985);
+}
+.csg-art-card:focus-visible {
+  outline: 1px solid var(--focus-ring, color-mix(in srgb, var(--foreground) 24%, transparent));
+  outline-offset: -1px;
 }
 .csg-art-card-preview {
   position: relative;
@@ -558,7 +615,7 @@ const ARTIFACTS_VIEW_CSS = `
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--background);
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
   border-bottom: 1px solid var(--border);
   overflow: hidden;
   color: var(--muted-foreground);
@@ -640,6 +697,67 @@ const ARTIFACTS_VIEW_CSS = `
   color: var(--muted-foreground);
   font-size: 12px;
   line-height: 18px;
+}
+@media (max-width: 767px) {
+  .csg-art-header {
+    min-height: 46px;
+    padding: 6px 10px;
+  }
+  .csg-art-icon-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    touch-action: manipulation;
+  }
+  .csg-art-view-seg .csg-art-icon-btn {
+    width: 34px;
+    height: 32px;
+    min-width: 34px;
+    min-height: 32px;
+  }
+  .csg-art-controls {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .csg-art-search-box {
+    height: 38px;
+  }
+  .csg-art-search-input {
+    font-size: 14px;
+  }
+  .csg-art-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+  .csg-art-filters::-webkit-scrollbar {
+    display: none;
+  }
+  .csg-art-filter-pill {
+    min-height: 34px;
+    height: 34px;
+    padding: 0 11px;
+    font-size: 12.5px;
+    flex-shrink: 0;
+    touch-action: manipulation;
+  }
+  .csg-art-row {
+    min-height: 48px;
+    padding: 8px 10px;
+    touch-action: manipulation;
+  }
+  .csg-art-row-actions,
+  .csg-art-card-actions {
+    opacity: 1;
+  }
+  .csg-art-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
 }
 `;
 
@@ -888,7 +1006,7 @@ export function renderArtifactsViewHtml({
     `<button type="button" class="csg-art-icon-btn" data-art-refresh="1" title="Refresh artifacts" aria-label="Refresh artifacts">${SVG_REFRESH}</button>` +
     `</div>` +
     `<div class="csg-art-controls">` +
-    `<div class="csg-art-search-box">${SVG_SEARCH}<input type="text" class="csg-art-search-input" data-testid="artifacts-search-input" data-art-search="1" value="${escapeAttr(query)}" placeholder="Search artifacts by name or path..." aria-label="Search artifacts" /></div>` +
+    `<div class="csg-art-search-box">${SVG_SEARCH}<input type="text" class="csg-art-search-input" data-testid="artifacts-search-input" data-art-search="1" value="${escapeAttr(query)}" placeholder="Search artifacts by name or path..." aria-label="Search artifacts" /><button type="button" class="csg-art-search-clear" data-art-search-clear="1" title="Clear search" aria-label="Clear search"${query ? "" : " hidden"}>${SVG_CLEAR}</button></div>` +
     `<div class="csg-art-filters" role="group" aria-label="Filter artifacts by type">${filterPills}</div>` +
     `</div>` +
     `<div class="csg-art-body custom-scrollbar">${bodyInner}</div>` +
@@ -992,8 +1110,14 @@ export function mountArtifactsView(containerEl, options = {}) {
     ? options.fetchFn
     : (typeof fetch === "function" ? fetch.bind(globalThis) : null);
 
+  const convKey = String(options.conversationId || options.conversation_id || "__default__");
+  const initialArtifacts = dedupeAndMergeArtifacts([
+    options.artifacts || [],
+    (!Array.isArray(options.artifacts) || options.artifacts.length === 0) ? (LAST_ARTIFACTS_CACHE.get(convKey) || []) : []
+  ]);
+  if (initialArtifacts.length > 0) LAST_ARTIFACTS_CACHE.set(convKey, initialArtifacts.slice());
   const state = {
-    artifacts: dedupeAndMergeArtifacts([options.artifacts || []]),
+    artifacts: initialArtifacts,
     viewMode: options.viewMode === "grid" || options.viewMode === "list" ? options.viewMode : readViewModePref(),
     category: options.category || "all",
     query: options.query || "",
@@ -1020,12 +1144,38 @@ export function mountArtifactsView(containerEl, options = {}) {
     const isImage = (art.category || classifyArtifactType(art)) === "images";
     if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
       if (isImage) {
+        const photoDetail = {
+          path: targetPath,
+          uri: targetPath,
+          name: art.name || art.title || "",
+          title: art.title || "",
+          src: art.previewUrl || "",
+          url: art.previewUrl || "",
+          size: typeof art.size === "number" ? art.size : 0,
+          artifact: art,
+          remoteBase,
+          conversationId: state.conversationId
+        };
         const photoEv = new CustomEvent("csg:open-photo", {
-          detail: { path: targetPath, uri: targetPath, title: art.title, artifact: art, conversationId: state.conversationId },
+          detail: photoDetail,
           cancelable: true
         });
         window.dispatchEvent(photoEv);
         if (photoEv.defaultPrevented) return;
+        if (window.CSGPhotoViewer && typeof window.CSGPhotoViewer.openPhotoViewerInAuxPanel === "function") {
+          window.CSGPhotoViewer.openPhotoViewerInAuxPanel(photoDetail);
+          return;
+        }
+        import("./photo_viewer.js")
+          .then((mod) => {
+            if (mod && typeof mod.openPhotoViewerInAuxPanel === "function") {
+              mod.openPhotoViewerInAuxPanel(photoDetail);
+            }
+          })
+          .catch(() => {
+            window.dispatchEvent(new CustomEvent("csg:open-file", { detail: photoDetail, cancelable: true }));
+          });
+        return;
       }
       const openEv = new CustomEvent("csg:open-file", {
         detail: { path: targetPath, uri: targetPath, title: art.title, artifact: art, conversationId: state.conversationId },
@@ -1036,6 +1186,134 @@ export function mountArtifactsView(containerEl, options = {}) {
         detail: { id: art.id, uri: targetPath, path: targetPath, title: art.title, category: art.category }
       }));
     }
+  };
+
+  const bindItemListeners = (scopeEl) => {
+    if (!scopeEl) return;
+    scopeEl.querySelectorAll("[data-artifact-id]").forEach((itemEl) => {
+      const id = itemEl.getAttribute("data-artifact-id") || "";
+      const uri = itemEl.getAttribute("data-artifact-uri") || "";
+      const art = findArtifactById(id, uri);
+      if (!art) return;
+
+      itemEl.addEventListener("click", (ev) => {
+        const actBtn = ev.target?.closest?.("[data-art-action]");
+        if (actBtn) {
+          ev.stopPropagation();
+          const act = actBtn.getAttribute("data-art-action");
+          if (act === "open") {
+            openArtifact(art);
+          } else if (act === "copy") {
+            const p = art.path || art.uri || "";
+            if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+              navigator.clipboard.writeText(p).catch(() => {});
+            }
+            if (actBtn._csgCopyTimer) {
+              clearTimeout(actBtn._csgCopyTimer);
+              actBtn._csgCopyTimer = null;
+            }
+            actBtn.innerHTML = SVG_CHECK;
+            actBtn.setAttribute("data-copied", "1");
+            actBtn._csgCopyTimer = setTimeout(() => {
+              actBtn._csgCopyTimer = null;
+              if (actBtn.isConnected) {
+                actBtn.innerHTML = SVG_COPY;
+                actBtn.removeAttribute("data-copied");
+              }
+            }, 1200);
+          } else if (act === "download") {
+            const vfsSync =
+              (options.vfs && typeof options.vfs.readFile === "function" ? options.vfs : null) ||
+              (typeof window !== "undefined" && window.CSGDusk && window.CSGDusk.vfs && typeof window.CSGDusk.vfs.readFile === "function"
+                ? window.CSGDusk.vfs
+                : null);
+            triggerArtifactDownload(art, {
+              vfs: vfsSync,
+              remoteBase,
+              conversationId: state.conversationId,
+              fetchFn: fetchImpl
+            }).catch(() => {});
+          }
+          return;
+        }
+        openArtifact(art);
+      });
+
+      itemEl.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          openArtifact(art);
+        }
+      });
+    });
+  };
+
+  const renderBodyInnerHtml = (normalized, filtered) => {
+    const isGrid = state.viewMode === "grid";
+    if (state.loading && normalized.length === 0) {
+      return `<div class="csg-art-empty" data-testid="artifacts-loading">Loading artifacts...</div>`;
+    }
+    if (filtered.length === 0) {
+      const msg = state.query || state.category !== "all"
+        ? "No artifacts match the active filter."
+        : "No artifacts in this session yet.";
+      return `<div class="csg-art-empty" data-testid="artifacts-empty">${escapeHtml(msg)}</div>`;
+    }
+    if (isGrid) {
+      return (
+        `<div role="list" class="csg-art-grid" data-testid="artifacts-grid">` +
+        filtered.map((a) => renderArtifactGridCardHtml(a, { remoteBase, conversationId: state.conversationId })).join("") +
+        `</div>`
+      );
+    }
+    return (
+      `<div role="list" class="csg-art-list" data-testid="artifacts-list">` +
+      filtered.map(renderArtifactListRowHtml).join("") +
+      `</div>`
+    );
+  };
+
+  const updateResultsOnly = () => {
+    if (destroyed) return;
+    const rootEl = containerEl.querySelector('[data-testid="aux-pane-artifacts"]');
+    const bodyEl = containerEl.querySelector(".csg-art-body");
+    if (!rootEl || !bodyEl) {
+      paint(false);
+      return;
+    }
+    const normalized = dedupeAndMergeArtifacts([state.artifacts]);
+    const counts = countArtifactsByCategory(normalized);
+    const filtered = filterArtifacts(normalized, { category: state.category, query: state.query });
+    const isGrid = state.viewMode === "grid";
+
+    rootEl.setAttribute("data-view-mode", isGrid ? "grid" : "list");
+
+    const countEl = containerEl.querySelector('[data-testid="artifacts-total-count"]');
+    if (countEl) {
+      countEl.textContent = `${filtered.length}${filtered.length !== normalized.length ? ` / ${normalized.length}` : ""}`;
+    }
+
+    containerEl.querySelectorAll("[data-art-view-mode]").forEach((btn) => {
+      const active = (btn.getAttribute("data-art-view-mode") === "grid") === isGrid;
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+      btn.classList.toggle("is-active", active);
+    });
+
+    containerEl.querySelectorAll("[data-art-filter]").forEach((btn) => {
+      const id = btn.getAttribute("data-art-filter") || "all";
+      btn.setAttribute("aria-pressed", id === state.category ? "true" : "false");
+      const cntEl = btn.querySelector(".csg-art-filter-count");
+      if (cntEl) cntEl.textContent = String(counts[id] || 0);
+    });
+
+    const clearBtn = containerEl.querySelector('[data-art-search-clear="1"]');
+    if (clearBtn) {
+      if (state.query) clearBtn.removeAttribute("hidden");
+      else clearBtn.setAttribute("hidden", "");
+    }
+
+    bodyEl.innerHTML = renderBodyInnerHtml(normalized, filtered);
+    bindItemListeners(bodyEl);
   };
 
   const paint = (preserveFocus = false) => {
@@ -1067,9 +1345,18 @@ export function mountArtifactsView(containerEl, options = {}) {
       }
       searchInput.addEventListener("input", () => {
         state.query = searchInput.value;
-        paint(true);
+        updateResultsOnly();
       });
     }
+
+    containerEl.querySelector('[data-art-search-clear="1"]')?.addEventListener("click", () => {
+      state.query = "";
+      if (searchInput) {
+        searchInput.value = "";
+        searchInput.focus();
+      }
+      updateResultsOnly();
+    });
 
     containerEl.querySelector('[data-art-back="1"]')?.addEventListener("click", () => {
       if (typeof options.onBack === "function") {
@@ -1089,7 +1376,7 @@ export function mountArtifactsView(containerEl, options = {}) {
         if (state.viewMode !== nextMode) {
           state.viewMode = nextMode;
           writeViewModePref(nextMode);
-          paint(false);
+          updateResultsOnly();
         }
       });
     });
@@ -1099,70 +1386,19 @@ export function mountArtifactsView(containerEl, options = {}) {
         const nextCat = btn.getAttribute("data-art-filter") || "all";
         if (state.category !== nextCat) {
           state.category = nextCat;
-          paint(false);
+          updateResultsOnly();
         }
       });
     });
 
-    containerEl.querySelectorAll("[data-artifact-id]").forEach((itemEl) => {
-      const id = itemEl.getAttribute("data-artifact-id") || "";
-      const uri = itemEl.getAttribute("data-artifact-uri") || "";
-      const art = findArtifactById(id, uri);
-      if (!art) return;
-
-      itemEl.addEventListener("click", (ev) => {
-        const actBtn = ev.target?.closest?.("[data-art-action]");
-        if (actBtn) {
-          ev.stopPropagation();
-          const act = actBtn.getAttribute("data-art-action");
-          if (act === "open") {
-            openArtifact(art);
-          } else if (act === "copy") {
-            const p = art.path || art.uri || "";
-            if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-              navigator.clipboard.writeText(p).catch(() => {});
-            }
-            const orig = actBtn.innerHTML;
-            actBtn.innerHTML = SVG_CHECK;
-            actBtn.setAttribute("data-copied", "1");
-            setTimeout(() => {
-              if (actBtn.isConnected) {
-                actBtn.innerHTML = orig;
-                actBtn.removeAttribute("data-copied");
-              }
-            }, 1200);
-          } else if (act === "download") {
-            const vfsSync =
-              (options.vfs && typeof options.vfs.readFile === "function" ? options.vfs : null) ||
-              (typeof window !== "undefined" && window.CSGDusk && window.CSGDusk.vfs && typeof window.CSGDusk.vfs.readFile === "function"
-                ? window.CSGDusk.vfs
-                : null);
-            triggerArtifactDownload(art, {
-              vfs: vfsSync,
-              remoteBase,
-              conversationId: state.conversationId,
-              fetchFn: fetchImpl
-            }).catch(() => {});
-          }
-          return;
-        }
-        openArtifact(art);
-      });
-
-      itemEl.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter" || ev.key === " ") {
-          ev.preventDefault();
-          openArtifact(art);
-        }
-      });
-    });
+    bindItemListeners(containerEl.querySelector(".csg-art-body"));
   };
 
   const refresh = async () => {
     if (destroyed) return state.artifacts;
     const myEpoch = ++loadEpoch;
     state.loading = true;
-    paint(false);
+    updateResultsOnly();
 
     const sources = [];
     if (Array.isArray(options.artifacts) && options.artifacts.length > 0) {
@@ -1176,38 +1412,58 @@ export function mountArtifactsView(containerEl, options = {}) {
       } catch {}
     }
 
-    const vfs = await resolveDuskVfs(options.vfs);
-    if (vfs) {
-      const vfsArts = await collectArtifactsFromDuskVfs(vfs);
-      if (vfsArts.length > 0) sources.push(vfsArts);
-    }
+    const vfsPromise = (async () => {
+      try {
+        const vfs = await Promise.race([
+          resolveDuskVfs(options.vfs),
+          new Promise((res) => setTimeout(() => res(null), 1500))
+        ]);
+        if (vfs) {
+          const vfsArts = await collectArtifactsFromDuskVfs(vfs);
+          if (vfsArts.length > 0) return vfsArts;
+        }
+      } catch {}
+      return [];
+    })();
 
-    if (fetchImpl && options.fetchLive !== false) {
-      const cidParam = state.conversationId ? `?id=${encodeURIComponent(state.conversationId)}` : "";
-      const urls = Array.from(new Set([
-        `/api/overview${cidParam}`,
-        ...(remoteBase ? [`${remoteBase}/api/overview${cidParam}`] : []),
-        ...(state.conversationId ? [`/api/thread/snapshot?id=${encodeURIComponent(state.conversationId)}&limit=1`] : []),
-        ...(state.conversationId && remoteBase ? [`${remoteBase}/api/thread/snapshot?id=${encodeURIComponent(state.conversationId)}&limit=1`] : [])
-      ]));
-      for (const u of urls) {
-        try {
-          const r = await fetchImpl(u, { credentials: "include", cache: "no-store" });
-          if (r && r.ok) {
-            const j = await r.json().catch(() => null);
-            const items = Array.isArray(j?.artifacts?.items)
-              ? j.artifacts.items
-              : (Array.isArray(j?.artifacts) ? j.artifacts : []);
-            if (items.length > 0) sources.push(items);
-          }
-        } catch {}
+    const apiPromise = (async () => {
+      const apiItems = [];
+      if (fetchImpl && options.fetchLive !== false) {
+        const cidParam = state.conversationId ? `?id=${encodeURIComponent(state.conversationId)}` : "";
+        const urls = Array.from(new Set([
+          `/api/overview${cidParam}`,
+          ...(remoteBase ? [`${remoteBase}/api/overview${cidParam}`] : []),
+          ...(state.conversationId ? [`/api/thread/snapshot?id=${encodeURIComponent(state.conversationId)}&limit=1`] : []),
+          ...(state.conversationId && remoteBase ? [`${remoteBase}/api/thread/snapshot?id=${encodeURIComponent(state.conversationId)}&limit=1`] : [])
+        ]));
+        for (const u of urls) {
+          try {
+            const r = await fetchImpl(u, { credentials: "include", cache: "no-store" });
+            if (r && r.ok) {
+              const j = await r.json().catch(() => null);
+              const items = Array.isArray(j?.artifacts?.items)
+                ? j.artifacts.items
+                : (Array.isArray(j?.artifacts) ? j.artifacts : []);
+              if (items.length > 0) apiItems.push(...items);
+            }
+          } catch {}
+        }
       }
-    }
+      return apiItems;
+    })();
+
+    const [vfsArts, apiArts] = await Promise.all([vfsPromise, apiPromise]);
+    if (vfsArts.length > 0) sources.push(vfsArts);
+    if (apiArts.length > 0) sources.push(apiArts);
 
     if (destroyed || myEpoch !== loadEpoch) return state.artifacts;
-    state.artifacts = dedupeAndMergeArtifacts(sources);
+    const merged = dedupeAndMergeArtifacts(sources);
+    if (merged.length > 0 || state.artifacts.length === 0) {
+      state.artifacts = merged;
+    }
+    if (state.artifacts.length > 0) LAST_ARTIFACTS_CACHE.set(convKey, state.artifacts.slice());
     state.loading = false;
-    paint(false);
+    updateResultsOnly();
     return state.artifacts;
   };
 

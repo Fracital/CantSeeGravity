@@ -887,8 +887,8 @@ export function copyTerminalSelection(fallbackText = "") {
 
 function runCommand(pane, rawCmd) {
   const cmd = rawCmd.trim();
-  appendLine(pane, `\x1b[90m${pane.cwd} $\x1b[0m ${rawCmd}`);
   if (!cmd) {
+    appendLine(pane, `\x1b[90m${pane.cwd} $\x1b[0m ${rawCmd}`);
     render();
     return;
   }
@@ -902,6 +902,7 @@ function runCommand(pane, rawCmd) {
 
   /* 1. Try real CSG1 transport first */
   if (transport.sendTerm(TERM_OP_INPUT, pane.id, textEncoder.encode(rawCmd + "\n"))) {
+    appendLine(pane, `\x1b[90m${pane.cwd} $\x1b[0m ${rawCmd}`);
     pane.running = true;
     render();
     return;
@@ -922,8 +923,8 @@ function runCommand(pane, rawCmd) {
     return;
   }
 
-  /* 3. Execute via real window.CSGDusk.shell when Dusk runtime is available */
-  const runHostExecFallback = () => {
+  /* 3. Serialize async commands per pane so prompt + output never interleave */
+  const runHostExecFallback = () =>
     fetch("/api/terminal/exec", {
       method: "POST",
       credentials: "include",
@@ -966,19 +967,19 @@ function runCommand(pane, rawCmd) {
         updateOutputCard(pane, cmd, `error: ${msg}`, 1);
         render();
       });
-  };
 
-  pane.running = true;
-  render();
-  if (isHostExecPreferred(pane)) {
-    runHostExecFallback();
-    return;
-  }
-
-  executeDuskCommand(pane, rawCmd)
-    .then((res) => {
+  const executeOne = async () => {
+    appendLine(pane, `\x1b[90m${pane.cwd} $\x1b[0m ${rawCmd}`);
+    pane.running = true;
+    render();
+    if (isHostExecPreferred(pane)) {
+      await runHostExecFallback();
+      return;
+    }
+    try {
+      const res = await executeDuskCommand(pane, rawCmd);
       if (!res) {
-        runHostExecFallback();
+        await runHostExecFallback();
         return;
       }
       pane.running = false;
@@ -1001,15 +1002,17 @@ function runCommand(pane, rawCmd) {
       pane.exitCode = res.code;
       updateOutputCard(pane, cmd, combined, res.code);
       render();
-    })
-    .catch((err) => {
+    } catch (err) {
       pane.running = false;
       const msg = err && err.message ? err.message : "dusk_shell_error";
       appendLine(pane, `\x1b[31merror: ${msg}\x1b[0m`);
       pane.exitCode = 1;
       updateOutputCard(pane, cmd, `error: ${msg}`, 1);
       render();
-    });
+    }
+  };
+
+  pane.cmdChain = (pane.cmdChain || Promise.resolve()).then(executeOne, executeOne);
 }
 
 function addNewGroup(opts = {}) {
@@ -1146,8 +1149,8 @@ function render() {
   } else {
     els.panelExitBadge.textContent = `exit ${activePane.exitCode}`;
     els.panelExitBadge.className = activePane.exitCode === 0
-      ? "ml-2 text-xs font-mono text-muted-foreground"
-      : "ml-2 text-xs font-mono text-error";
+      ? "ml-2 shrink-0 whitespace-nowrap text-xs font-mono text-muted-foreground"
+      : "ml-2 shrink-0 whitespace-nowrap text-xs font-mono text-error";
   }
 
   const isSplit = group.panes.length > 1;
@@ -1560,6 +1563,11 @@ els.splitContainer?.addEventListener("mouseup", (ev) => {
   els.selPopup.style.top = `${Math.max(8, Math.min(ev.clientY - rect.top - popH - 6, maxTop))}px`;
 });
 
+/* Preserve text selection when clicking Quote / Side Question buttons */
+els.selPopup?.addEventListener("mousedown", (ev) => {
+  ev.preventDefault();
+});
+
 els.btnSelQuote?.addEventListener("click", () => {
   const pane = getPaneById(state.activePaneId);
   const txt = window.getSelection()?.toString() || "";
@@ -1674,9 +1682,34 @@ function syncThemeFromParent() {
       try {
         const pRootCs = window.parent.getComputedStyle(pDoc.documentElement);
         const pBodyCs = pDoc.body ? window.parent.getComputedStyle(pDoc.body) : null;
+        const isNonOpaqueColor = (v) => {
+          if (!v) return true;
+          const s = v.toLowerCase().trim();
+          if (s === "transparent") return true;
+          const rgbaM = s.match(/rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*([\d.]+)\s*\)/);
+          if (rgbaM && parseFloat(rgbaM[1]) < 0.99) return true;
+          const slashM = s.match(/\/\s*([\d.]+)(%?)\s*\)/);
+          if (slashM) {
+            const a = parseFloat(slashM[1]);
+            if (slashM[2] === "%" ? a < 99 : a < 0.99) return true;
+          }
+          return false;
+        };
         for (const tok of tokens) {
           const val = (pBodyCs?.getPropertyValue(tok) || pRootCs?.getPropertyValue(tok) || "").trim();
-          if (val) document.documentElement.style.setProperty(tok, val);
+          if (!val) continue;
+          if (tok === "--background" && isNonOpaqueColor(val)) {
+            const canvasVal = (pBodyCs?.getPropertyValue("--shell-canvas") || pRootCs?.getPropertyValue("--shell-canvas") || "").trim();
+            const cardVal = (pBodyCs?.getPropertyValue("--card") || pRootCs?.getPropertyValue("--card") || "").trim();
+            const opaqueBg = !isNonOpaqueColor(canvasVal)
+              ? canvasVal
+              : !isNonOpaqueColor(cardVal)
+                ? cardVal
+                : "#0b0b0f";
+            document.documentElement.style.setProperty("--background", opaqueBg);
+            continue;
+          }
+          document.documentElement.style.setProperty(tok, val);
         }
         const themeName =
           pDoc.body?.getAttribute("data-agy-theme") ||

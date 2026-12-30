@@ -50,7 +50,7 @@
 @keyframes csgSubmenuBounce {
   0% {
     opacity: 0;
-    transform: translate3d(var(--csg-mp-enter-x, -8px), 0, 0) scaleX(0.95);
+    transform: translate3d(var(--csg-mp-enter-x, var(--csg-menu-enter-x, -8px)), 0, 0) scaleX(0.95);
   }
   65% {
     opacity: 1;
@@ -65,11 +65,11 @@
 @keyframes csgTooltipEnter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 4px, 0) scale(0.96);
+    transform: translate3d(0, 4px, 0) scaleY(0.96);
   }
   65% {
     opacity: 1;
-    transform: translate3d(0, -1px, 0) scale(1.005);
+    transform: translate3d(0, -1px, 0) scaleY(1.005);
   }
   100% {
     opacity: 1;
@@ -80,7 +80,7 @@
 .csg-compact-tooltip,
 .compact-tooltip[data-csg-tooltip-popup="1"] {
   position: fixed;
-  z-index: 2147483500;
+  z-index: 2147483500 !important;
   max-width: min(260px, calc(100vw - 16px));
   padding: 5px 9px;
   border-radius: var(--nux-radius-lg, 10px);
@@ -164,9 +164,27 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-  max-height: calc(100vh - 210px);
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: calc(100dvh - 140px);
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   scrollbar-width: none;
+}
+
+@media (max-width: 767px) {
+  .csg-modelpop-live .csg-model-picker-panel {
+    min-width: min(320px, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+  }
+
+  .csg-modelpop-live .agy-overlay-item,
+  .agy-effort-flyout.csg-modelpop-live .agy-overlay-item {
+    min-height: 36px;
+    height: auto;
+    padding: 6px 8px;
+  }
 }
 
 .csg-modelpop-live .csg-model-picker-header {
@@ -334,6 +352,16 @@
 .agy-effort-flyout.csg-modelpop-live[data-agy-kali-flyout] .agy-overlay-item,
 .agy-effort-flyout.csg-modelpop-live[data-agy-kali-base-flyout] .agy-overlay-item {
   white-space: nowrap;
+}
+
+.agy-effort-flyout.csg-modelpop-live[data-agy-provider-flyout="puter"],
+.agy-effort-flyout.csg-modelpop-live.agy-overlay.surface-glass[data-agy-provider-flyout="puter"] {
+  width: min(296px, calc(100vw - 24px));
+}
+
+.agy-effort-flyout.csg-modelpop-live[data-agy-provider-flyout="puter"] .agy-overlay-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 24px;
 }
 
 .agy-effort-flyout.csg-modelpop-live[data-agy-effort-flyout="1"],

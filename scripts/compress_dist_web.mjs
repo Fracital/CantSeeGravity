@@ -35,13 +35,28 @@ let count = 0;
 let pruned = 0;
 
 function compressFile(full) {
+  const srcStat = fs.statSync(full);
+  const brPath = `${full}.br`;
+  const gzPath = `${full}.gz`;
+  if (
+    fs.existsSync(brPath) &&
+    fs.existsSync(gzPath) &&
+    fs.statSync(brPath).mtimeMs >= srcStat.mtimeMs &&
+    fs.statSync(gzPath).mtimeMs >= srcStat.mtimeMs
+  ) {
+    rawTotal += srcStat.size;
+    brTotal += fs.statSync(brPath).size;
+    gzTotal += fs.statSync(gzPath).size;
+    count++;
+    return;
+  }
   const raw = fs.readFileSync(full);
   const br = zlib.brotliCompressSync(raw, {
     params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 },
   });
   const gz = zlib.gzipSync(raw, { level: 9 });
-  fs.writeFileSync(`${full}.br`, br);
-  fs.writeFileSync(`${full}.gz`, gz);
+  fs.writeFileSync(brPath, br);
+  fs.writeFileSync(gzPath, gz);
   rawTotal += raw.length;
   brTotal += br.length;
   gzTotal += gz.length;
@@ -72,6 +87,7 @@ function walkSubdir(dir) {
   for (const ent of entries) {
     const full = path.join(dir, ent.name);
     if (ent.isDirectory()) {
+      if (ent.name === "upstream" || ent.name === "pristine") continue;
       walkSubdir(full);
     } else if (ent.isFile()) {
       if (ent.name.endsWith(".br") || ent.name.endsWith(".gz")) continue;
@@ -104,6 +120,7 @@ for (const name of topTargets) {
 
 walkSubdir(path.join(distDir, "ui"));
 walkSubdir(path.join(distDir, "stomp"));
+walkSubdir(path.join(distDir, "assets/css"));
 
 console.log(
   `[compress-web] files=${count} pruned=${pruned} raw=${rawTotal}B br=${brTotal}B gz=${gzTotal}B`

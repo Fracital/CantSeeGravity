@@ -876,6 +876,20 @@
     const doc = (containerEl && containerEl.ownerDocument) || globalScope.document;
     const options = opts || {};
 
+    if (containerEl && containerEl._csgMcpController) {
+      const existing = containerEl._csgMcpController;
+      if (!options.forceRemount) {
+        const nextSlug = options.initialSlug || options.slug;
+        if (nextSlug && typeof existing.openDrawer === "function") {
+          existing.openDrawer(String(nextSlug));
+        } else if (typeof existing.render === "function") {
+          existing.render();
+        }
+        return existing;
+      }
+      if (typeof existing.destroy === "function") existing.destroy();
+    }
+
     const state = {
       query: "",
       filter: "all",
@@ -899,6 +913,7 @@
       modalOpen: false,
       modalTab: "http",
       modalError: "",
+      modalDraft: { name: "", target: "", json: "" },
       filterOpen: false,
       activeFeaturedIdx: 0,
       toastMsg: "",
@@ -1062,9 +1077,32 @@
       render();
     }
 
+    function mapEngineTransport(t) {
+      const low = String(t || "").toLowerCase();
+      if (low === "sse") return "sse";
+      if (low === "stdio" || low === "daemon") return "stdio";
+      return "streamable-http";
+    }
+
+    function syncCustomToEngine(norm) {
+      const engine = getEngine();
+      if (!engine || typeof engine.addCustomServer !== "function" || !norm) return;
+      try {
+        engine.addCustomServer({
+          id: norm.id,
+          name: norm.name,
+          description: norm.description || "Custom MCP server",
+          transport: mapEngineTransport(norm.transport),
+          endpoint: norm.endpoint || "",
+          command: norm.command || "",
+        });
+      } catch (_) {}
+    }
+
     async function connectServer(id) {
       const c = getConnector(id);
       if (!c) return;
+      if (c.isCustom) syncCustomToEngine(c);
       state.statuses[id] = "connecting";
       const t0 = Date.now();
       pushLog(id, "TX", "initialize", 1, null, { client: "darkmatter", protocolVersion: "2025-03-26" });
@@ -1254,6 +1292,7 @@
     function closeModal() {
       state.modalOpen = false;
       state.modalError = "";
+      state.modalDraft = { name: "", target: "", json: "" };
       render();
     }
 
@@ -1268,9 +1307,11 @@
       next.push(norm);
       state.customConnectors = next;
       saveJsonStorage(CUSTOM_KEY, next);
+      syncCustomToEngine(norm);
       loadConnectors();
       state.modalOpen = false;
       state.modalError = "";
+      state.modalDraft = { name: "", target: "", json: "" };
       showToast("Added " + norm.name);
       render();
       return true;
@@ -1364,13 +1405,15 @@
       body.appendChild(el(doc, "div", { className: "text-sm text-muted-foreground truncate", title: c.description }, c.description));
 
       const actionWrap = el(doc, "div", { className: "relative z-10 flex-shrink-0 flex items-center" });
-      const ctaLabel = (isConn ? "Manage " : "Connect ") + c.name;
+      const isBusy = status === "connecting" || status === "probing";
+      const ctaLabel = isBusy ? ("Connecting " + c.name) : ((isConn ? "Manage " : "Connect ") + c.name);
       const cta = el(doc, "button", {
         type: "button",
-        className: "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-6 w-6 shrink-0 rounded-md disabled:opacity-100",
+        className: "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-6 w-6 shrink-0 rounded-md disabled:opacity-50",
         "data-testid": "mcp-card-cta-" + c.id,
         "aria-label": ctaLabel,
         title: ctaLabel,
+        disabled: isBusy ? true : null,
       });
       cta.appendChild(buildSvgIcon(doc, isConn ? "more-vert-22" : "plus-22", 22));
       cta.addEventListener("click", function (ev) {
@@ -1380,11 +1423,27 @@
       });
       actionWrap.appendChild(cta);
 
+      card.addEventListener("click", function (ev) {
+        if (ev && ev.target && typeof ev.target.closest === "function") {
+          if (ev.target.closest('[data-testid^="mcp-card-cta-"]')) return;
+          if (ev.target.closest("a")) return;
+        }
+        openDrawer(c.id, "overview");
+      });
+
       inner.appendChild(iconBox);
       inner.appendChild(body);
       inner.appendChild(actionWrap);
       card.appendChild(inner);
       return card;
+    }
+
+    function isTextInputFocused() {
+      const ae = doc && doc.activeElement;
+      if (!ae || !containerEl) return false;
+      const tag = String(ae.tagName || "").toUpperCase();
+      if (tag !== "INPUT" && tag !== "TEXTAREA") return false;
+      return typeof containerEl.contains === "function" ? containerEl.contains(ae) : false;
     }
 
     function scheduleSpotlightAdvance(count) {
@@ -1395,7 +1454,7 @@
       if (count < 2 || typeof setTimeout !== "function") return;
       spotlightTimer = setTimeout(function () {
         if (!containerEl || !containerEl.isConnected) return;
-        if (!spotlightHovered) {
+        if (!spotlightHovered && !state.modalOpen && !state.drawerOpen && !isTextInputFocused()) {
           state.activeFeaturedIdx = (state.activeFeaturedIdx + 1) % count;
           render();
         } else {
@@ -1438,7 +1497,9 @@
         const m = members[i];
         const pos = FEATURED_POSITIONS[i % FEATURED_POSITIONS.length];
         const active = i === activeIdx;
-        const isConn = getStatus(m.id) === "connected";
+        const mStatus = getStatus(m.id);
+        const isConn = mStatus === "connected";
+        const isBusy = mStatus === "connecting" || mStatus === "probing";
 
         const tileCls = active
           ? "agy-spotlight-tile no-focus-ring absolute rounded-[18px] cursor-pointer transition-[transform,opacity] duration-300 ease-out z-10 opacity-100"
@@ -1478,7 +1539,13 @@
           style: "width:64%;height:64%;",
         });
         const ico = buildSvgIcon(doc, m.id, 38);
-        ico.setAttribute("style", "width:100%;height:100%;display:block;");
+        const icoTag = String(ico.tagName || "").toUpperCase();
+        ico.setAttribute(
+          "style",
+          icoTag === "IMG"
+            ? "width:100%;height:100%;display:block;object-fit:contain;border-radius:22%;"
+            : "width:100%;height:100%;display:block;"
+        );
         iconFrame.appendChild(ico);
         shell.appendChild(iconFrame);
         if (active) shell.appendChild(buildSvgIcon(doc, "spotlight-ring", 64));
@@ -1525,15 +1592,16 @@
           className: isConn
             ? "agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-foreground border-none h-7 text-base rounded-md gap-1.5 px-3"
             : "agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-7 text-base rounded-md gap-1.5 pl-2 pr-3",
-          "aria-label": (isConn ? "Manage " : "Connect ") + m.name,
+          "aria-label": isBusy ? ("Connecting " + m.name) : ((isConn ? "Manage " : "Connect ") + m.name),
           tabindex: active ? "0" : "-1",
+          disabled: isBusy ? true : null,
         });
-        if (!isConn) {
+        if (!isConn && !isBusy) {
           const pIconWrap = el(doc, "span", { className: "shrink-0 flex items-center" });
           pIconWrap.appendChild(buildSvgIcon(doc, "plus-16", 16));
           primaryBtn.appendChild(pIconWrap);
         }
-        primaryBtn.appendChild(el(doc, "span", null, isConn ? "Manage" : "Connect"));
+        primaryBtn.appendChild(el(doc, "span", null, isBusy ? "Connecting..." : (isConn ? "Manage" : "Connect")));
         primaryBtn.addEventListener("click", (function (srv, conn) {
           return function () {
             if (conn) openDrawer(srv.id, "overview");
@@ -1601,11 +1669,13 @@
           await connectServer(c.id);
         });
 
+        const isBusy = status === "connecting" || status === "probing";
         const bToggle = el(doc, "button", {
           type: "button",
           className: isConn ? "csg-mh-btn csg-mh-btn-danger csg-mh-btn-sm" : "csg-mh-btn csg-mh-btn-primary csg-mh-btn-sm",
           "data-testid": "mcp-action-toggle-conn",
-        }, isConn ? "Disconnect" : "Connect");
+          disabled: isBusy ? true : null,
+        }, isBusy ? "Connecting..." : (isConn ? "Disconnect" : "Connect"));
         bToggle.addEventListener("click", function () {
           if (isConn) disconnectServer(c.id);
           else connectServer(c.id);
@@ -2070,6 +2140,10 @@
           className: "csg-mh-textarea",
           "data-testid": "mcp-import-json-input",
           placeholder: '{"mcpServers":{"my-srv":{"url":"https://mcp.example.com"}}}',
+          value: state.modalDraft.json,
+        });
+        jsonArea.addEventListener("input", function (ev) {
+          state.modalDraft.json = ev.target.value;
         });
         f.appendChild(jsonArea);
         f.appendChild(el(doc, "p", { className: "csg-mh-hint" }, "Values matching token/secret/password are never stored in browser logs."));
@@ -2082,6 +2156,10 @@
           className: "csg-mh-input",
           "data-testid": "mcp-custom-name",
           placeholder: "e.g. Internal Docs MCP",
+          value: state.modalDraft.name,
+        });
+        nameInput.addEventListener("input", function (ev) {
+          state.modalDraft.name = ev.target.value;
         });
         nf.appendChild(nameInput);
         body.appendChild(nf);
@@ -2100,6 +2178,10 @@
           className: "csg-mh-input",
           "data-testid": "mcp-custom-target",
           placeholder: state.modalTab === "stdio" ? "my-mcp-bin --stdio" : "https://mcp.example.com/mcp",
+          value: state.modalDraft.target,
+        });
+        targetInput.addEventListener("input", function (ev) {
+          state.modalDraft.target = ev.target.value;
         });
         tf.appendChild(targetInput);
         body.appendChild(tf);
@@ -2223,6 +2305,25 @@
         }
       }
 
+      let focusRestoreId = null;
+      let focusSelStart = null;
+      let focusSelEnd = null;
+      const prevActive = doc.activeElement;
+      if (prevActive && typeof prevActive.getAttribute === "function") {
+        const prevTid = prevActive.getAttribute("data-testid");
+        if (
+          prevTid === "mcp-hub-search-input" ||
+          prevTid === "mcp-tools-search" ||
+          prevTid === "mcp-custom-name" ||
+          prevTid === "mcp-custom-target" ||
+          prevTid === "mcp-import-json-input"
+        ) {
+          focusRestoreId = prevTid;
+          if (typeof prevActive.selectionStart === "number") focusSelStart = prevActive.selectionStart;
+          if (typeof prevActive.selectionEnd === "number") focusSelEnd = prevActive.selectionEnd;
+        }
+      }
+
       while (containerEl.firstChild) containerEl.removeChild(containerEl.firstChild);
 
       let connectedCount = 0;
@@ -2241,13 +2342,15 @@
       const hdrInner = el(doc, "div", { className: "w-full max-w-4xl mx-auto px-4 sm:px-8 pt-8 pb-4 flex flex-col gap-4" });
 
       const titleRow = el(doc, "div", { className: "flex flex-wrap items-center justify-between gap-2 sm:gap-4" });
-      titleRow.appendChild(el(doc, "h1", { className: "text-xl font-medium text-foreground select-none sm:px-3 m-0" }, "MCP Hub"));
-
-      const rightActions = el(doc, "div", { className: "flex flex-wrap items-center gap-2" });
-      rightActions.appendChild(el(doc, "span", {
-        className: "text-sm text-muted-foreground whitespace-nowrap px-1",
+      const titleLeft = el(doc, "div", { className: "flex items-center gap-2.5 min-w-0" });
+      titleLeft.appendChild(el(doc, "h1", { className: "text-xl font-medium text-foreground select-none sm:px-3 m-0" }, "MCP Hub"));
+      titleLeft.appendChild(el(doc, "span", {
+        className: "text-xs text-muted-foreground whitespace-nowrap",
         "data-testid": "mcp-metric-connected",
       }, connectedCount + " connected"));
+      titleRow.appendChild(titleLeft);
+
+      const rightActions = el(doc, "div", { className: "flex flex-wrap items-center gap-2" });
 
       const bAdd = el(doc, "button", {
         type: "button",
@@ -2418,8 +2521,14 @@
 
       if (!flagship.length && !eco.length && !custom.length) {
         const empty = el(doc, "div", { className: "px-3 py-12 flex flex-col items-start gap-2" });
-        empty.appendChild(el(doc, "p", { className: "m-0 text-base font-medium text-foreground" }, "No MCP servers found"));
-        empty.appendChild(el(doc, "p", { className: "m-0 text-sm text-muted-foreground" }, "Try clearing your search or category filter."));
+        const emptyTitle = (!q && state.filter === "connected")
+          ? "No connected MCP servers"
+          : "No MCP servers found";
+        const emptySub = (!q && state.filter === "connected")
+          ? "Connect a server from All or add a custom endpoint."
+          : "Try clearing your search or category filter.";
+        empty.appendChild(el(doc, "p", { className: "m-0 text-base font-medium text-foreground" }, emptyTitle));
+        empty.appendChild(el(doc, "p", { className: "m-0 text-sm text-muted-foreground" }, emptySub));
         results.appendChild(empty);
       }
 
@@ -2438,6 +2547,37 @@
       }
 
       containerEl.appendChild(root);
+
+      if (focusRestoreId && typeof containerEl.querySelector === "function") {
+        const restored = containerEl.querySelector('[data-testid="' + focusRestoreId + '"]');
+        if (restored && typeof restored.focus === "function") {
+          try {
+            restored.focus({ preventScroll: true });
+          } catch (_) {
+            restored.focus();
+          }
+          if (typeof restored.setSelectionRange === "function" && focusSelStart !== null) {
+            try {
+              restored.setSelectionRange(focusSelStart, focusSelEnd !== null ? focusSelEnd : focusSelStart);
+            } catch (_) {}
+          }
+        }
+      }
+    }
+
+    function onDocClick(ev) {
+      if (!state.filterOpen) return;
+      const target = ev && ev.target;
+      if (target && typeof target.closest === "function") {
+        if (
+          target.closest('[data-testid="marketplace-filter-menu"]') ||
+          target.closest('[data-testid="marketplace-filter-button"]')
+        ) {
+          return;
+        }
+      }
+      state.filterOpen = false;
+      render();
     }
 
     function onKeyDown(ev) {
@@ -2458,6 +2598,7 @@
     loadConnectors();
     if (doc && typeof doc.addEventListener === "function") {
       doc.addEventListener("keydown", onKeyDown);
+      doc.addEventListener("click", onDocClick);
     }
     if (globalScope && typeof globalScope.addEventListener === "function") {
       globalScope.addEventListener("csg:mcp-hub-engine-ready", onEngineReady);
@@ -2472,7 +2613,7 @@
     }
     render();
 
-    return {
+    const ctrl = {
       render: render,
       refreshAll: refreshAll,
       openDrawer: openDrawer,
@@ -2484,10 +2625,17 @@
       setOs: function (os) { state.os = os; render(); },
       getState: function () { return state; },
       destroy: function () {
-        if (spotlightTimer) clearTimeout(spotlightTimer);
-        if (state.toastTimer) clearTimeout(state.toastTimer);
+        if (spotlightTimer) {
+          clearTimeout(spotlightTimer);
+          spotlightTimer = null;
+        }
+        if (state.toastTimer) {
+          clearTimeout(state.toastTimer);
+          state.toastTimer = null;
+        }
         if (doc && typeof doc.removeEventListener === "function") {
           doc.removeEventListener("keydown", onKeyDown);
+          doc.removeEventListener("click", onDocClick);
         }
         if (globalScope && typeof globalScope.removeEventListener === "function") {
           globalScope.removeEventListener("csg:mcp-hub-engine-ready", onEngineReady);
@@ -2495,8 +2643,13 @@
           globalScope.removeEventListener("csg:mcp-hub-changed", onEngineReady);
           globalScope.removeEventListener("dm:mcp-os-change", onEngineReady);
         }
+        if (containerEl && containerEl._csgMcpController === ctrl) {
+          delete containerEl._csgMcpController;
+        }
       },
     };
+    if (containerEl) containerEl._csgMcpController = ctrl;
+    return ctrl;
   }
 
   const api = {

@@ -689,18 +689,28 @@
     return out;
   }
 
+  const familyIconHtmlCache = Object.create(null);
+
   function renderFamilyIconHtml(familyId, idPrefix) {
-    const info = getFamilyIcon(familyId);
     const key = String(familyId || "antigravity").toLowerCase();
+    if (!idPrefix && familyIconHtmlCache[key]) {
+      return familyIconHtmlCache[key];
+    }
+    const info = getFamilyIcon(familyId);
     const externalSvgs = (typeof window !== "undefined" && window.CSGBrandFamilySvgs) || BRAND_SVGS;
     const verbatim =
       (externalSvgs && (externalSvgs[key] || externalSvgs[info.familyId])) ||
       INLINE_BRAND_SVGS[key] ||
       INLINE_BRAND_SVGS[info.familyId];
+    const hasDefsId = Boolean(verbatim && verbatim.indexOf("id=") !== -1);
     let innerSvg;
     if (verbatim) {
-      const pfx = idPrefix || ("grad_" + (++svgInstanceSeq) + "_");
-      innerSvg = prefixSvgDefs(verbatim, pfx);
+      if (hasDefsId || idPrefix) {
+        const pfx = idPrefix || ("grad_" + (++svgInstanceSeq) + "_");
+        innerSvg = prefixSvgDefs(verbatim, pfx);
+      } else {
+        innerSvg = verbatim;
+      }
     } else {
       innerSvg =
         '<svg class="agy-model-logo csg-family-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" ' +
@@ -708,13 +718,16 @@
         '<path d="' + escapeHtml(info.svgPath) + '"></path></svg>';
     }
     const familyCls = "agy-" + escapeHtml(key === "kali" ? "kali" : info.familyId) + "-logo";
-    return (
+    const out =
       '<span class="csg-family-icon agy-model-logo ' + familyCls + ' shrink-0 inline-flex items-center justify-center" data-icon="" data-testid="model-selector-icon" ' +
       'data-family="' + escapeHtml(key === "kali" ? "kali" : info.familyId) + '" data-icon-status="' + escapeHtml(info.status) + '" ' +
       'title="' + escapeHtml(key === "kali" ? "Kali" : info.displayName) + '">' +
       innerSvg +
-      "</span>"
-    );
+      "</span>";
+    if (!idPrefix && !hasDefsId) {
+      familyIconHtmlCache[key] = out;
+    }
+    return out;
   }
 
   function createStore(initialAdapterModels) {
@@ -1652,39 +1665,46 @@
       .replace(/\bGPT (\d)/g, "GPT-$1");
   }
 
-  function renderLiveProviderSubmenuHtml(snap, key) {
+  function renderLiveProviderRowHtml(cm, key, spec, selectedModelId) {
+    const selected = selectedModelId === cm.modelName || (key === "puter" && selectedModelId === cm.id);
+    const label = humanizeModelLabel(cm.modelName, cm.displayName);
+    const badgesHtml = key === "puter"
+      ? '<span class="csg-model-row-badge csg-puter-badge bg-secondary opacity-70 flex shrink-0 items-center rounded-full px-1.5 text-xs whitespace-nowrap">Puter</span>' +
+        '<span class="csg-model-row-badge csg-puter-free-badge bg-secondary opacity-70 flex shrink-0 items-center rounded-full px-1.5 text-xs whitespace-nowrap">Free</span>'
+      : "";
+    return (
+      '<button type="button" role="menuitemradio" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
+      'data-testid="model-selector-custom-item" data-model-id="' + escapeHtml(cm.modelName) + '" ' +
+      'data-provider-id="' + escapeHtml(cm.providerId || key) + '" ' +
+      (key === "puter" ? 'data-model-free="true" data-raw-model-id="' + escapeHtml(cm.id || "") + '" ' : "") +
+      (selected ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
+      '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
+      renderFamilyIconHtml(cm.familyId || spec.iconKey) +
+      '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(label) + "</span>" +
+      badgesHtml +
+      "</span>" +
+      '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' +
+      (selected ? '<span class="csg-model-row-check w-4 h-4 inline-flex items-center justify-center shrink-0" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
+      "</span></button>"
+    );
+  }
+
+  function renderLiveProviderSubmenuHtml(snap, key, opts) {
     const spec = LIVE_AG_PROVIDER_SUBMENUS.find(function (p) { return p.key === key; });
     if (!spec) return renderFamilySubmenuHtml(snap, key);
     const list = resolveLiveProviderModels(snap, key);
-    let rows = "";
-    for (let i = 0; i < list.length; i++) {
-      const cm = list[i];
-      const selected = snap.selectedModelId === cm.modelName || (key === "puter" && snap.selectedModelId === cm.id);
-      const label = humanizeModelLabel(cm.modelName, cm.displayName);
-      const badgesHtml = key === "puter"
-        ? '<span class="csg-model-row-badge csg-puter-badge bg-secondary opacity-70 flex shrink-0 items-center rounded-full px-1.5 text-xs whitespace-nowrap">Puter</span>' +
-          '<span class="csg-model-row-badge csg-puter-free-badge bg-secondary opacity-70 flex shrink-0 items-center rounded-full px-1.5 text-xs whitespace-nowrap">Free</span>'
-        : "";
-      rows +=
-        '<button type="button" role="menuitemradio" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
-        'data-testid="model-selector-custom-item" data-model-id="' + escapeHtml(cm.modelName) + '" ' +
-        'data-provider-id="' + escapeHtml(cm.providerId || key) + '" ' +
-        (key === "puter" ? 'data-model-free="true" data-raw-model-id="' + escapeHtml(cm.id || "") + '" ' : "") +
-        (selected ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
-        '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
-        renderFamilyIconHtml(cm.familyId || spec.iconKey) +
-        '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(label) + "</span>" +
-        badgesHtml +
-        "</span>" +
-        '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' +
-        (selected ? '<span class="csg-model-row-check w-4 h-4 inline-flex items-center justify-center shrink-0" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
-        "</span></button>";
+    const limit = (opts && typeof opts.maxInitial === "number" && opts.maxInitial > 0)
+      ? Math.min(list.length, opts.maxInitial)
+      : list.length;
+    const parts = new Array(limit);
+    for (let i = 0; i < limit; i++) {
+      parts[i] = renderLiveProviderRowHtml(list[i], key, spec, snap.selectedModelId);
     }
     return (
-      '<div role="menu" data-agy-provider-flyout="' + escapeHtml(spec.key) + '" data-side="right" data-align="start" data-open="" aria-orientation="vertical" ' +
+      '<div role="menu" data-agy-provider-flyout="' + escapeHtml(spec.key) + '" data-csg-total-items="' + list.length + '" data-side="right" data-align="start" data-open="" aria-orientation="vertical" ' +
       'aria-label="' + escapeHtml(spec.label) + ' models" ' +
       'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-family-flyout min-w-52 max-w-72">' +
-      rows +
+      parts.join("") +
       "</div>"
     );
   }
@@ -2430,10 +2450,20 @@
     const anchorRect = anchorEl && anchorEl.getBoundingClientRect
       ? anchorEl.getBoundingClientRect()
       : { left: 16, right: 240, top: vh - 48, bottom: vh - 20 };
-    panelEl.style.maxHeight = "calc(100dvh - 16px)";
+    const spaceAbove = anchorRect.top - gap - margin;
+    const spaceBelow = vh - (anchorRect.bottom + gap) - margin;
+    let side = preferredSide === "bottom" ? "bottom" : "top";
+    if (side === "top" && spaceAbove < 200 && spaceBelow > spaceAbove) {
+      side = "bottom";
+    } else if (side === "bottom" && spaceBelow < 200 && spaceAbove > spaceBelow) {
+      side = "top";
+    }
+    const availH = Math.max(160, Math.min(vh - margin * 2, side === "top" ? spaceAbove : spaceBelow));
+    panelEl.style.maxHeight = Math.round(availH) + "px";
+    panelEl.style.overflowX = "hidden";
     const panelRect = panelEl.getBoundingClientRect();
     const panelW = Math.min(vw - margin * 2, Math.max(panelEl.offsetWidth || 0, panelRect.width || 340));
-    const panelH = Math.min(vh - margin * 2, Math.max(panelEl.offsetHeight || 0, panelRect.height || 260));
+    const panelH = Math.min(availH, Math.max(panelEl.offsetHeight || 0, panelRect.height || 260));
     let align = preferredAlign === "end" ? "end" : "start";
     let left = align === "end" ? (anchorRect.right - panelW) : anchorRect.left;
     if (align === "start" && left + panelW > vw - margin && anchorRect.right - panelW >= margin) {
@@ -2444,14 +2474,6 @@
       align = "start";
     }
     left = Math.max(margin, Math.min(left, Math.max(margin, vw - panelW - margin)));
-    const spaceAbove = anchorRect.top - gap - margin;
-    const spaceBelow = vh - (anchorRect.bottom + gap) - margin;
-    let side = preferredSide === "bottom" ? "bottom" : "top";
-    if (side === "top" && panelH > spaceAbove && spaceBelow > spaceAbove) {
-      side = "bottom";
-    } else if (side === "bottom" && panelH > spaceBelow && spaceAbove > spaceBelow) {
-      side = "top";
-    }
     const rawTop = side === "bottom" ? (anchorRect.bottom + gap) : (anchorRect.top - panelH - gap);
     const top = Math.max(margin, Math.min(rawTop, Math.max(margin, vh - panelH - margin)));
     const origin = (side === "bottom" ? "top " : "bottom ") + (align === "end" ? "right" : "left");
@@ -2474,18 +2496,38 @@
     const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 800;
     const isUsage = flyEl.hasAttribute("data-agy-usage-flyout");
     const isProvider = flyEl.hasAttribute("data-agy-provider-flyout");
-    const rowRect = rowEl && rowEl.getBoundingClientRect
+    const rowRect = rowEl && rowEl.isConnected && rowEl.getBoundingClientRect
       ? rowEl.getBoundingClientRect()
-      : { left: 0, right: 200, top: 80, bottom: 112 };
-    const popRect = popEl && popEl.getBoundingClientRect ? popEl.getBoundingClientRect() : rowRect;
+      : null;
+    /* Use settled layout box for fixed popEl so mid-animation scaleX/translateX does not shift nested flyouts */
+    let popRect = rowRect || { left: 0, right: 200, top: 80, bottom: 112 };
+    if (popEl && popEl.isConnected) {
+      const sLeft = popEl.style && popEl.style.position === "fixed" ? parseFloat(popEl.style.left) : NaN;
+      const sTop = popEl.style && popEl.style.position === "fixed" ? parseFloat(popEl.style.top) : NaN;
+      if (Number.isFinite(sLeft) && Number.isFinite(sTop) && popEl.offsetWidth > 0 && popEl.offsetHeight > 0) {
+        popRect = {
+          left: sLeft,
+          right: sLeft + popEl.offsetWidth,
+          top: sTop,
+          bottom: sTop + popEl.offsetHeight,
+          width: popEl.offsetWidth,
+          height: popEl.offsetHeight
+        };
+      } else if (popEl.getBoundingClientRect) {
+        popRect = popEl.getBoundingClientRect();
+      }
+    }
+    const effRowRect = rowRect || popRect;
     const margin = 8;
-    const topMargin = isProvider ? Math.max(margin, 44) : margin;
+    const topMargin = (vw <= 767) ? Math.max(margin, 56) : (isProvider ? Math.max(margin, 44) : margin);
     const maxH = isUsage
       ? Math.min(360, Math.max(180, vh - 120))
       : isProvider
         ? Math.min(420, Math.max(180, vh - topMargin - margin - 48))
         : Math.min(480, Math.max(180, vh - margin * 2));
     flyEl.style.maxHeight = Math.round(maxH) + "px";
+    flyEl.style.maxWidth = Math.max(140, Math.round(vw - margin * 2)) + "px";
+    flyEl.style.overflowX = "hidden";
     flyEl.style.overflowY = "auto";
     flyEl.style.overscrollBehavior = "contain";
     const flyRect = flyEl.getBoundingClientRect();
@@ -2521,7 +2563,7 @@
         maxBottom = Math.min(maxBottom, popRect.bottom);
       }
     }
-    const desiredTop = isUsage ? (popRect.bottom - flyH) : (rowRect.top - 5);
+    const desiredTop = isUsage ? (popRect.bottom - flyH) : (effRowRect.top - 5);
     const clampedTop = Math.max(topMargin, Math.min(desiredTop, Math.max(topMargin, maxBottom - flyH)));
     const align = (!isUsage && clampedTop < desiredTop - 8) ? "end" : "start";
     const valign = align === "end" ? "up" : "down";
@@ -2534,6 +2576,13 @@
     if (flyEl.style.position !== "fixed") flyEl.style.position = "fixed";
     if (flyEl.style.left !== nextLeft) flyEl.style.left = nextLeft;
     if (flyEl.style.top !== nextTop) flyEl.style.top = nextTop;
+    const enterX = side === "left" ? "8px" : "-8px";
+    if (flyEl.style.getPropertyValue("--csg-mp-enter-x") !== enterX) {
+      flyEl.style.setProperty("--csg-mp-enter-x", enterX);
+    }
+    if (flyEl.style.getPropertyValue("--csg-menu-enter-x") !== enterX) {
+      flyEl.style.setProperty("--csg-menu-enter-x", enterX);
+    }
     if (flyEl.style.getPropertyValue("--transform-origin") !== origin) {
       flyEl.style.setProperty("--transform-origin", origin);
     }
@@ -2770,13 +2819,16 @@
     tip.className = "compact-tooltip csg-compact-tooltip agy-overlay surface-glass";
     tip.setAttribute("role", "tooltip");
     tip.setAttribute("data-csg-tooltip-popup", "1");
+    tip.style.setProperty("z-index", "2147483500", "important");
     tip.textContent = text;
     document.body.appendChild(tip);
     const r = anchorEl.getBoundingClientRect();
     const tr = tip.getBoundingClientRect();
-    const vw = (typeof window !== "undefined" && window.innerWidth) || 1280;
+    const vw = (typeof window !== "undefined" && ((window.visualViewport && window.visualViewport.width) || window.innerWidth)) || 1280;
+    const vh = (typeof window !== "undefined" && ((window.visualViewport && window.visualViewport.height) || window.innerHeight)) || 800;
     const left = Math.max(8, Math.min(r.left + r.width / 2 - tr.width / 2, vw - tr.width - 8));
-    const top = r.top - tr.height - 6 >= 8 ? (r.top - tr.height - 6) : (r.bottom + 6);
+    const rawTop = r.top - tr.height - 6 >= 8 ? (r.top - tr.height - 6) : (r.bottom + 6);
+    const top = Math.max(8, Math.min(rawTop, Math.max(8, vh - tr.height - 8)));
     tip.style.left = Math.round(left) + "px";
     tip.style.top = Math.round(top) + "px";
     activeCompactTooltipEl = tip;
@@ -2792,6 +2844,9 @@
     if (s.openTimer) clearTimeout(s.openTimer);
     if (s.closeTimer) clearTimeout(s.closeTimer);
     if (s.onResizeRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(s.onResizeRaf);
+    if (s.panelRo && typeof s.panelRo.disconnect === "function") {
+      try { s.panelRo.disconnect(); } catch (_) {}
+    }
     if (s.subFlyEl && s.subFlyEl.parentNode) s.subFlyEl.parentNode.removeChild(s.subFlyEl);
     if (s.flyEl && s.flyEl.parentNode) s.flyEl.parentNode.removeChild(s.flyEl);
     if (s.hostEl && s.hostEl.parentNode) s.hostEl.parentNode.removeChild(s.hostEl);
@@ -2827,6 +2882,11 @@
     link.rel = "stylesheet";
     link.href = "/ui/modelpop/modelpop_append.css";
     link.setAttribute("data-csg-modelpop-css", "1");
+    link.addEventListener("load", function () {
+      if (activeLiveSession && typeof activeLiveSession.onResize === "function") {
+        activeLiveSession.onResize();
+      }
+    });
     document.head.appendChild(link);
   }
 
@@ -2965,6 +3025,7 @@
     }
 
     function closeFlyout() {
+      hideCompactTooltip();
       cancelFlyoutOpen();
       closeSubFlyout();
       if (session.closeTimer) {
@@ -3012,8 +3073,10 @@
       subFlyEl.setAttribute("data-level", "2");
       subFlyEl.style.position = "fixed";
       subFlyEl.style.visibility = "hidden";
+      subFlyEl.style.animation = "none";
       document.body.appendChild(subFlyEl);
       positionFlyout(subFlyEl, subRowEl, parentFlyEl);
+      subFlyEl.style.animation = "";
       subFlyEl.style.visibility = "";
       session.subFlyEl = subFlyEl;
       session.subFlyKey = subKey;
@@ -3084,13 +3147,22 @@
       closeFlyout();
 
       const snap = store.getState();
+      const PROVIDER_INITIAL_CHUNK = 48;
+      let providerDeferred = null;
       let html = "";
       if (stype === "orchestrator") {
         html = renderOrchestratorSubmenuHtml(snap);
       } else if (stype === "effort") {
         html = renderEffortSubmenuHtml(snap, { live: true, modelId: gkey });
       } else if (stype === "provider") {
-        html = renderLiveProviderSubmenuHtml(snap, gkey);
+        const spec = LIVE_AG_PROVIDER_SUBMENUS.find(function (p) { return p.key === gkey; });
+        const list = spec ? resolveLiveProviderModels(snap, gkey) : [];
+        if (spec && list.length > PROVIDER_INITIAL_CHUNK) {
+          html = renderLiveProviderSubmenuHtml(snap, gkey, { maxInitial: PROVIDER_INITIAL_CHUNK });
+          providerDeferred = { list: list, spec: spec, key: gkey, selectedModelId: snap.selectedModelId, offset: PROVIDER_INITIAL_CHUNK };
+        } else {
+          html = renderLiveProviderSubmenuHtml(snap, gkey);
+        }
       } else if (stype === "family") {
         html = renderFamilySubmenuHtml(snap, gkey);
       } else if (stype === "usage") {
@@ -3107,13 +3179,48 @@
       flyEl.classList.add("agy-effort-flyout", "csg-modelpop-live");
       flyEl.style.position = "fixed";
       flyEl.style.visibility = "hidden";
+      flyEl.style.animation = "none";
       document.body.appendChild(flyEl);
       applyUsageBarWidths(flyEl);
       positionFlyout(flyEl, rowEl, panelEl);
+      flyEl.style.animation = "";
       flyEl.style.visibility = "";
       session.flyEl = flyEl;
       session.flyKey = flyKey;
       session.parentRowEl = rowEl;
+
+      if (providerDeferred) {
+        const CHUNK_SIZE = 120;
+        const appendNextBatch = function () {
+          if (activeLiveSession !== session || !flyEl.isConnected) return;
+          const end = Math.min(providerDeferred.list.length, providerDeferred.offset + CHUNK_SIZE);
+          const parts = new Array(end - providerDeferred.offset);
+          for (let idx = providerDeferred.offset; idx < end; idx++) {
+            parts[idx - providerDeferred.offset] = renderLiveProviderRowHtml(
+              providerDeferred.list[idx],
+              providerDeferred.key,
+              providerDeferred.spec,
+              providerDeferred.selectedModelId
+            );
+          }
+          const tpl = document.createElement("template");
+          tpl.innerHTML = parts.join("");
+          flyEl.appendChild(tpl.content);
+          providerDeferred.offset = end;
+          if (providerDeferred.offset < providerDeferred.list.length) {
+            if (typeof requestAnimationFrame === "function") {
+              requestAnimationFrame(appendNextBatch);
+            } else {
+              setTimeout(appendNextBatch, 0);
+            }
+          }
+        };
+        if (typeof requestAnimationFrame === "function") {
+          requestAnimationFrame(appendNextBatch);
+        } else {
+          setTimeout(appendNextBatch, 0);
+        }
+      }
 
       if (stype === "usage") {
         fetchLiveUsage(false).then(function (data) {
@@ -3148,7 +3255,13 @@
         ev.preventDefault();
         ev.stopPropagation();
         if (btn.getAttribute("data-submenu-type") === "effort") {
-          openSubEffortFlyout(btn, flyEl);
+          const baseId = btn.getAttribute("data-orch-base") || btn.getAttribute("data-model-id") || "";
+          const subKey = "effort:" + baseId;
+          if (session.subFlyKey === subKey && session.subFlyEl && session.subFlyEl.isConnected) {
+            closeSubFlyout();
+          } else {
+            openSubEffortFlyout(btn, flyEl);
+          }
           return;
         }
         const eff = btn.getAttribute("data-effort");
@@ -3180,11 +3293,12 @@
       }
       hostEl.setAttribute("data-csg-render-mode", "js");
       const snap = store.getState();
+      const puterList = snap.puterModels || [];
       const renderKey = [
         snap.selectedModelId || "",
         snap.effort || "",
         snap.modelLocked ? "1" : "0",
-        (snap.puterModels || []).map(function (m) { return m.modelName || m.id || ""; }).join(","),
+        puterList.length + ":" + (puterList[0] ? (puterList[0].modelName || puterList[0].id || "") : ""),
         (snap.detectedModels || []).map(function (m) { return (m.modelName || "") + ":" + (m.enabled ? "1" : "0"); }).join(",")
       ].join("|");
       const existingPanel = hostEl.querySelector('[data-testid="model-selector-panel"]');
@@ -3218,6 +3332,7 @@
         const scrollEl = panelEl.querySelector(".csg-model-picker-scroll");
         if (scrollEl) {
           scrollEl.addEventListener("scroll", function () {
+            hideCompactTooltip();
             if (session.flyEl && session.flyEl.isConnected) {
               positionFlyout(session.flyEl, session.parentRowEl || panelEl, panelEl);
             }
@@ -3225,6 +3340,30 @@
               positionFlyout(session.subFlyEl, session.subParentRowEl || session.flyEl, session.flyEl);
             }
           }, { passive: true });
+        }
+        if (typeof ResizeObserver === "function") {
+          if (session.panelRo && typeof session.panelRo.disconnect === "function") {
+            try { session.panelRo.disconnect(); } catch (_) {}
+          }
+          session.panelRo = new ResizeObserver(function () {
+            if (activeLiveSession === session && typeof session.onResize === "function") {
+              session.onResize();
+            }
+          });
+          session.panelRo.observe(panelEl);
+        }
+        if (isRerender && session.flyEl && session.flyEl.isConnected && session.flyKey) {
+          const parts = session.flyKey.split(":");
+          const fType = parts[0];
+          const fKey = parts.slice(1).join(":");
+          const freshRow = panelEl.querySelector(
+            '[data-submenu-type="' + fType + '"][data-family-group="' + fKey + '"], ' +
+            '[data-submenu-type="' + fType + '"][data-model-id="' + fKey + '"]'
+          );
+          if (freshRow) {
+            session.parentRowEl = freshRow;
+            positionFlyout(session.flyEl, freshRow, panelEl);
+          }
         }
         panelEl.addEventListener("mouseleave", scheduleFlyoutClose);
         panelEl.addEventListener("mouseenter", cancelFlyoutClose);
@@ -3297,7 +3436,11 @@
       const stype = btn.getAttribute("data-submenu-type");
       const mid = btn.getAttribute("data-model-id");
       const clickedRight = Boolean(ev.target && ev.target.closest && ev.target.closest(".csg-model-row-right"));
-      if (stype === "effort" && mid && !clickedRight) {
+      const isCompactOrCoarse = typeof window !== "undefined" && (
+        (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches) ||
+        window.innerWidth <= 767
+      );
+      if (stype === "effort" && mid && !clickedRight && !isCompactOrCoarse) {
         store.selectModel(mid);
         applySelectionToTrigger(anchorEl, store.getState(), mid);
         closeLivePicker();
@@ -3305,7 +3448,13 @@
       }
       if (stype === "family" || stype === "provider" || stype === "effort" || stype === "orchestrator") {
         const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
-        openFlyoutForRow(btn, panelEl);
+        const gkey = btn.getAttribute("data-family-group") || mid || "";
+        const flyKey = stype + ":" + gkey;
+        if (session.flyKey === flyKey && session.flyEl && session.flyEl.isConnected) {
+          closeFlyout();
+        } else {
+          openFlyoutForRow(btn, panelEl);
+        }
         return;
       }
       if (mid) {
