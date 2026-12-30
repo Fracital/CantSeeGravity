@@ -164,6 +164,31 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
 }
 
 /* Verbatim Antigravity New Conversation button (.agy-sidebar-raised) and hover-only shortcut hint */
+#sidebar-navigation-items a,
+#sidebar-navigation-items button,
+[data-testid="sidebar-navigation-items"] a,
+[data-testid="sidebar-navigation-items"] button,
+#new-conversation-button,
+#automations-button,
+#plugins-button,
+#mcp-button,
+#new-conversation-button[aria-current="page"],
+#automations-button[aria-current="page"],
+#plugins-button[aria-current="page"],
+#mcp-button[aria-current="page"],
+#new-conversation-button[data-selected="true"],
+#automations-button[data-selected="true"],
+#plugins-button[data-selected="true"],
+#mcp-button[data-selected="true"],
+#new-conversation-button[data-active="true"],
+#automations-button[data-active="true"],
+#plugins-button[data-active="true"],
+#mcp-button[data-active="true"] {
+  justify-content: flex-start !important;
+  text-align: left !important;
+  font-weight: 350;
+}
+
 #new-conversation-button,
 #new-conversation-button.agy-sidebar-raised {
   height: 32px;
@@ -171,24 +196,33 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
   border-radius: 8px;
   background-color: transparent;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.065), inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.3);
-  color: var(--agy-theme-accent, var(--primary));
-  font-weight: 350;
+  color: var(--agy-theme-link, var(--link));
+  font-weight: var(--font-weight-normal, 350);
 }
 
 #new-conversation-button > span.truncate,
 #new-conversation-button svg {
-  color: var(--agy-theme-accent, var(--primary));
-  font-weight: 350;
+  color: var(--agy-theme-link, var(--link));
+  font-weight: var(--font-weight-normal, 350);
 }
 
 #new-conversation-button:hover,
-#new-conversation-button.agy-sidebar-raised:hover {
+#new-conversation-button.agy-sidebar-raised:hover,
+#new-conversation-button:focus-visible,
+#new-conversation-button.agy-sidebar-raised:focus-visible {
   border: 0;
-  background-color: rgba(255, 255, 255, 0.04);
-  color: var(--agy-theme-accent, var(--primary));
+  background-color: var(--agy-theme-hover-bg, var(--sidebar-muted));
+  color: var(--agy-theme-hover-fg, var(--foreground));
   text-decoration: underline;
   text-underline-offset: 2px;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09), inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 1px 3px rgb(0 0 0 / 0.4);
+}
+
+#new-conversation-button:hover > span.truncate,
+#new-conversation-button:hover svg,
+#new-conversation-button:focus-visible > span.truncate,
+#new-conversation-button:focus-visible svg {
+  color: var(--agy-theme-hover-fg, var(--foreground));
 }
 
 #new-conversation-button [data-testid="new-conversation-shortcut"] {
@@ -239,18 +273,44 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 
 [data-testid="projects-section-header"],
 #conversation-list-sidebar .group\/section-header:has(#projects-section-header) {
-  background-color: rgba(255, 255, 255, 0.03);
-  border-radius: 4px;
+  background-color: transparent;
+}
+
+[data-testid="projects-section-header"] [data-testid="customize-sidebar-button"],
+#conversation-list-sidebar .group\/section-header:has(#projects-section-header) [data-testid="customize-sidebar-button"] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+[data-testid="projects-section-header"]:hover [data-testid="customize-sidebar-button"],
+[data-testid="projects-section-header"]:focus-within [data-testid="customize-sidebar-button"],
+#conversation-list-sidebar .group\/section-header:has(#projects-section-header):hover [data-testid="customize-sidebar-button"],
+#conversation-list-sidebar .group\/section-header:has(#projects-section-header):focus-within [data-testid="customize-sidebar-button"],
+[data-testid="customize-sidebar-button"][aria-expanded="true"] {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 [data-testid="projects-section-header"] h2,
+#projects-section-header {
+  font-size: 12px;
+  font-weight: var(--font-weight-medium, 450);
+  line-height: 16px;
+  color: color-mix(in srgb, var(--foreground, #ffffff) 50%, transparent);
+}
+
 [data-testid="conversations-section-header"] h2,
-#projects-section-header,
 #conversations-section-header {
   font-size: 12px;
   font-weight: 450;
   line-height: 16px;
   color: color-mix(in srgb, var(--foreground, #ffffff) 50%, transparent);
+}
+
+[data-empty-section="conversations"] {
+  font-size: 13px;
+  line-height: 18px;
 }
 
 [data-testid="projects-section-header"] h2 button,
@@ -381,13 +441,35 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 #plugins-button,
 #plugins-button > span.truncate,
 #plugins-button svg {
-  color: var(--agy-theme-accent, var(--primary));
-  font-weight: 350;
+  color: var(--agy-theme-link, var(--link));
+  font-weight: var(--font-weight-normal, 350);
+}
+
+#plugins-button:hover,
+#plugins-button:focus-visible {
+  background-color: var(--agy-theme-hover-bg, var(--sidebar-muted));
+  color: var(--agy-theme-hover-fg, var(--foreground));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+#plugins-button:hover > span.truncate,
+#plugins-button:hover svg,
+#plugins-button:focus-visible > span.truncate,
+#plugins-button:focus-visible svg {
+  color: var(--agy-theme-hover-fg, var(--foreground));
 }
 
 #mcp-button {
   color: var(--agy-theme-fg, var(--foreground));
-  font-weight: 350;
+  font-weight: var(--font-weight-normal, 350);
+}
+
+#automations-button:hover,
+#mcp-button:hover {
+  background-color: var(--agy-theme-hover-bg, var(--sidebar-muted));
+  color: var(--agy-theme-hover-fg, var(--foreground));
+  text-decoration: none;
 }
 
 .csg-popover-card .csg-switch {
@@ -483,7 +565,7 @@ body[data-sidebar-resizing="true"] [data-testid="sidebar-sash"] .bg-border {
 
 .csg-popover-card {
   position: absolute;
-  z-index: 60;
+  z-index: 2147482600;
   width: 240px;
   border-radius: 10px;
   border: 1px solid var(--card-border);
@@ -577,7 +659,7 @@ body[data-aux-open="true"] .csg-aux-panel {
   position: absolute;
   bottom: 76px;
   left: 8px;
-  z-index: 2147482000;
+  z-index: 2147483000;
   min-width: 248px;
   max-width: 290px;
   padding: 6px;

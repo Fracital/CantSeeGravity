@@ -136,11 +136,18 @@ self.addEventListener("fetch", (event) => {
       caches.open(CSG_CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(req, { ignoreSearch: false });
         if (cached) return cached;
-        const resp = await fetch(req);
-        if (isResponseCacheable(resp)) {
-          cache.put(req, resp.clone()).catch(() => {});
+        try {
+          const resp = await fetch(req);
+          if (isResponseCacheable(resp)) {
+            cache.put(req, resp.clone()).catch(() => {});
+          }
+          return resp;
+        } catch (_) {
+          return new Response("", {
+            status: 503,
+            statusText: "Offline"
+          });
         }
-        return resp;
       })
     );
     return;

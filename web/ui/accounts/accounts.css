@@ -11,7 +11,7 @@
 html.dark {
   --background: #070708;
   --foreground: #FFFFFF;
-  --primary: #2F71E3;
+  --primary: #d6006c;
   --primary-foreground: #FFFFFF;
   --error: #de5555;
   --warning: #f3c949;
@@ -444,7 +444,7 @@ body {
 .agy-nav-item:focus-visible,
 .agy-btn:focus-visible,
 .agy-switch:focus-visible {
-  outline: 2px solid var(--agy-m3-accent, #8ab4f8);
+  outline: 1.5px solid var(--nux-focus-ring, color-mix(in srgb, var(--foreground) 26%, transparent));
   outline-offset: 1px;
 }
 
@@ -531,12 +531,17 @@ body {
 }
 
 .agy-btn.primary {
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--agy-m3-accent, var(--primary, #d6006c));
+  color: var(--agy-m3-accent-fg, var(--primary-foreground, #ffffff));
 }
 
-.agy-btn.primary:hover {
-  opacity: 0.92;
+.agy-btn.primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.agy-btn.primary:active:not(:disabled) {
+  filter: brightness(0.92);
+  transform: translateY(0.5px) scale(0.98);
 }
 
 .agy-btn.secondary {
@@ -545,8 +550,13 @@ body {
   border-color: var(--border);
 }
 
-.agy-btn.secondary:hover {
+.agy-btn.secondary:hover:not(:disabled) {
   background: rgb(255 255 255 / 0.12);
+}
+
+.agy-btn.secondary:active:not(:disabled) {
+  background: rgb(255 255 255 / 0.18);
+  transform: translateY(0.5px) scale(0.98);
 }
 
 .agy-btn.danger {
@@ -555,8 +565,13 @@ body {
   border-color: rgb(222 85 85 / 0.35);
 }
 
-.agy-btn.danger:hover {
+.agy-btn.danger:hover:not(:disabled) {
   background: rgb(222 85 85 / 0.28);
+}
+
+.agy-btn.danger:active:not(:disabled) {
+  background: rgb(222 85 85 / 0.36);
+  transform: translateY(0.5px) scale(0.98);
 }
 
 /* Toggle switch */
@@ -829,11 +844,18 @@ body {
   background: transparent;
   color: var(--muted-foreground);
   cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 80ms ease;
 }
 
 .agy-sidebar-usage-refresh:hover {
   background: color-mix(in srgb, var(--foreground) 10%, transparent);
   color: var(--foreground);
+}
+
+.agy-sidebar-usage-refresh:active {
+  background: color-mix(in srgb, var(--foreground) 16%, transparent);
+  color: var(--foreground);
+  transform: scale(0.93);
 }
 
 .agy-usage-matrix {

@@ -3,8 +3,6 @@
  * binary VDOM patch decoder and safe DOM patch applier (zero frameworks).
  */
 
-const ENV_ORIGIN = "https://cantseegravity.env.int.eli.gift";
-
 const SAFE_VDOM_TAGS = new Set(
   "div,span,p,a,button,ul,ol,li,section,article,header,footer,main,nav,aside,h1,h2,h3,h4,h5,h6,pre,code,strong,em,small,br,hr,label,input,textarea,form,table,thead,tbody,tr,th,td,img".split(",")
 );
@@ -146,11 +144,13 @@ export function applyVdomPatchOps(rootEl, ops, nodeMap) {
 
 function resolveApiBase() {
   if (typeof window === "undefined") return "";
-  if (typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) {
-    return window.__CSG_API_BASE__.trim().replace(/\/+$/, "");
-  }
-  const host = String(window.location?.hostname || "");
-  return host === "cantseegravity.int.eli.gift" ? ENV_ORIGIN : "";
+  const configured =
+    (typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
+    (window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
+    (typeof window.CSG_ORCH_API_BASE === "string" && window.CSG_ORCH_API_BASE.trim()) ||
+    (typeof window.CSG_ENV_API_BASE === "string" && window.CSG_ENV_API_BASE.trim()) ||
+    "";
+  return configured ? configured.replace(/\/+$/, "") : "";
 }
 
 function makeFallback(status, extra) {

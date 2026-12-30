@@ -25,19 +25,38 @@
     "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H391.92l80,80H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-80-80H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM160-240q0,0 0-3.46t0-8.85V-707.69q0-5.39 0-8.85t0-3.46v80q0,0 0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z";
 
   function loadProjects() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (_) {
-      return [];
+    const out = [];
+    const seen = new Set();
+    for (const key of [STORAGE_KEY, "csg_user_projects_v1"]) {
+      try {
+        const raw = localStorage.getItem(key);
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) {
+          for (const p of parsed) {
+            if (!p || !p.name) continue;
+            const lower = String(p.name).trim().toLowerCase();
+            if (!lower || seen.has(lower)) continue;
+            seen.add(lower);
+            out.push(p);
+          }
+        }
+      } catch (_) {}
     }
+    return out;
   }
 
   function saveProjects(list) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      localStorage.setItem("csg_user_projects_v1", JSON.stringify(list));
     } catch (_) {}
+  }
+
+  function sanitizeHref(raw, fallback) {
+    const s = String(raw == null ? "" : raw).trim();
+    if (!s || /[\x00-\x1f\x7f]/.test(s)) return fallback;
+    if (/^\/(?!\/|\\)/.test(s) || /^#/.test(s) || /^https?:\/\//i.test(s)) return s;
+    return fallback;
   }
 
   function escapeHtml(s) {
@@ -58,7 +77,20 @@
       (p) => p && p.name
     );
     if (!visible.length) {
-      if (listEl.children.length === 0) listEl.innerHTML = "";
+      if (listEl.querySelector("[data-project-name], [data-project-id]")) return;
+      listEl.innerHTML =
+        '<div data-empty-section="projects" class="flex items-center justify-between gap-2 px-2 py-1.5 text-xs text-muted-foreground select-none">' +
+        '<span>No projects yet</span>' +
+        '<button type="button" data-action="empty-add-project" class="px-1.5 py-0.5 rounded text-xs text-foreground hover:bg-sidebar-muted cursor-pointer border-0 bg-transparent">Add Project</button>' +
+        '</div>';
+      const emptyBtn = listEl.querySelector('[data-action="empty-add-project"]');
+      if (emptyBtn) {
+        emptyBtn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          document.querySelector('[data-testid="sidebar-add-project-button"]')?.click();
+        });
+      }
       return;
     }
     listEl.innerHTML = visible
@@ -66,7 +98,7 @@
         (p) => `
       <div class="pb-[1px]" data-project-row="true" data-project-id="${escapeHtml(p.id)}">
         <div class="relative w-full select-none [-webkit-touch-callout:none] cursor-pointer flex flex-row justify-between rounded-lg agy-sidebar-row group px-2 py-1.5 items-center hover:bg-sidebar-muted" style="--row-bg: var(--sidebar); font-size:14px; line-height:20px; font-weight:350;">
-          <a href="${escapeHtml(p.href || "/?project=" + encodeURIComponent(p.id || p.name))}" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 absolute inset-0 no-underline focus-visible:![--tw-ring-inset:inset] rounded-lg" aria-label="${escapeHtml(p.name)}" draggable="false"></a>
+          <a href="${escapeHtml(sanitizeHref(p.href, "/?project=" + encodeURIComponent(p.id || p.name)))}" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 absolute inset-0 no-underline focus-visible:![--tw-ring-inset:inset] rounded-lg" aria-label="${escapeHtml(p.name)}" draggable="false"></a>
           <div class="relative flex gap-1.5 grow min-w-0 items-center pointer-events-none">
             <svg viewBox="0 -960 960 960" width="14" height="14" fill="currentColor" class="shrink-0 text-muted-foreground" style="opacity:0.72;" aria-hidden="true"><path d="${FOLDER_ICON_PATH}"/></svg>
             <span class="truncate text-sm leading-5 font-[350] text-secondary-foreground group-hover:text-foreground flex-1 min-w-0" style="font-size:14px;line-height:20px;font-weight:350;">${escapeHtml(p.name)}</span>
@@ -176,6 +208,7 @@
             window.csgRuntime.dispatchEvent(2130, 1, proj.id);
           }
           window.dispatchEvent(new CustomEvent("csg:project-created", { detail: { project: proj } }));
+          window.dispatchEvent(new CustomEvent("csg:projects-updated", { detail: projects.slice() }));
         }
         if (nameInp) nameInp.value = "";
         if (pathInp) pathInp.value = "";

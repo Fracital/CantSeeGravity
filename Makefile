@@ -48,6 +48,7 @@ DUSK_WASM_EXPORTS := \
 	-Wl,--export=csg_dusk_sandbox_load_profile
 
 HOT_WASM_SOURCES := \
+	src/accounts/csg_accounts_hot.c \
 	src/hot/csg_hot_diff.c \
 	src/hot/csg_hot_markdown.c \
 	src/hot/csg_hot_ansi.c \
@@ -65,7 +66,9 @@ HOT_WASM_EXPORTS := \
 	-Wl,--export=csg_hot_render_markdown \
 	-Wl,--export=csg_hot_highlight_code \
 	-Wl,--export=csg_hot_parse_ansi \
-	-Wl,--export=csg_hot_fuzzy_batch
+	-Wl,--export=csg_hot_fuzzy_batch \
+	-Wl,--export=csg_hot_accounts_eval_ring \
+	-Wl,--export=csg_hot_accounts_process
 
 COMPOSER_WASM_SOURCES := \
 	src/snow/csg_snow.c \
@@ -388,16 +391,10 @@ dev:
 test-hmr: wasm
 	node tools/hmr/test_hmr_headless.mjs
 
-test-wasm-dusk:
-	mkdir -p dist/web $(BUILD_DIR)/zig-cache/local $(BUILD_DIR)/zig-cache/global
-	ZIG_LOCAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/local \
-	ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/global \
-	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -O3 -Wl,--strip-all -Wl,--strip-debug -Wall -Wextra -Werror -Wpedantic \
-		-DCSG_WASM=1 -Isrc $(DUSK_WASM_EXPORTS) \
-		-o $(DUSK_WASM_OUT) $(DUSK_WASM_SOURCES)
-	if command -v wasm-strip >/dev/null 2>&1; then wasm-strip $(DUSK_WASM_OUT); fi
+test-wasm-dusk: wasm-dusk
+	node tests/test_dusk_wasm.mjs
 
-wasm: wasm
+test-wasm: wasm
 	node tests/test_wasm.mjs
 
 test: build test-wasm

@@ -27,7 +27,7 @@ const SHELL_HTML_CANDIDATES = [
 
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://js.puter.com https://*.puter.com",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://js.puter.com https://*.puter.com https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   "img-src 'self' data: blob: https:",
@@ -35,7 +35,7 @@ export const CONTENT_SECURITY_POLICY = [
   "connect-src 'self' data: blob: https: wss:",
   "worker-src 'self' blob:",
   "frame-src 'self' blob: https:",
-  "frame-ancestors 'none'",
+  "frame-ancestors 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -50,7 +50,7 @@ export const NO_STORE_HEADERS = Object.freeze({
   "CDN-Cache-Control": "no-store",
   "Content-Security-Policy": CONTENT_SECURITY_POLICY,
   "Cross-Origin-Resource-Policy": "same-origin",
-  "X-Frame-Options": "DENY",
+  "X-Frame-Options": "SAMEORIGIN",
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
@@ -2068,7 +2068,7 @@ export function injectSsrIntoShellHtml(state) {
     ? (sanitizeSsrHref(String(acctObj.avatar_url || acctObj.avatar || "").trim()) || "/assets/images/darcy-avatar.8e9769ba.png")
     : "";
   const sshHostRaw = safeState.authenticated
-    ? String(safeState.ssh_host || safeState.sshHost || acctObj.ssh_host || "devbox").trim()
+    ? String(safeState.ssh_host || safeState.sshHost || acctObj.ssh_host || "").trim()
     : "";
   const sidebarConvs = safeState.authenticated && Array.isArray(safeState.conversations)
     ? safeState.conversations
@@ -2290,10 +2290,14 @@ export function injectSsrIntoShellHtml(state) {
         /<button([^>]*\bid="csg-ssh-footer-btn"[^>]*?)style="([^"]*)"/i,
         '<button$1hidden style="display:none;$2"'
       )
-      .replace(/Remote host switcher: SSH: devbox/g, "Remote host switcher")
-      .replace(/SSH: devbox/g, "")
+      .replace(/Remote host switcher: SSH: [^"]+/g, "Remote host switcher")
+      .replace(/SSH: [a-zA-Z0-9._:-]+/g, "")
       .replace(/\s*data-active-account="acct-primary"/g, "")
       .replace(/(<span id="csg-workspace-label"[^>]*>)cantseegravity(<\/span>)/g, "$1No Project$2")
+      .replace(
+        /(<button\s+id="csg-branch-picker"\b[^>]*?)(>)/i,
+        '$1 hidden style="display:none;" aria-hidden="true"$2'
+      )
       .replace(/aria-label="Select model, current: [^"]*"/g, 'aria-label="Select model"')
       .replace(
         /(<span data-testid="model-selector-trigger-label"[^>]*>)[^<]*((?:\s*<\/span>)?\s*<span class="opacity-70">)[^<]*(<\/span>)/,

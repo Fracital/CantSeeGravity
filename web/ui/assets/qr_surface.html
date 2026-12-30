@@ -57,7 +57,8 @@
 
     const copyLinkSlot = document.querySelector('[data-testid="rc-pairing-copy-link-row"]');
     if (copyLinkSlot) {
-      copyLinkSlot.innerHTML = renderCopyLinkRowHtml("https://antigravity.google/pair", { copied: false });
+      const pairOrigin = (window.location && /^https?:/i.test(window.location.origin)) ? window.location.origin : "";
+      copyLinkSlot.innerHTML = renderCopyLinkRowHtml(`${pairOrigin}/pair`, { copied: false });
     }
 
     const codeSlot = document.querySelector('[data-testid="rc-pairing-code-slot"]');

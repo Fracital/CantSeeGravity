@@ -15,7 +15,7 @@
 html.dark {
   --background: #070708;
   --foreground: #ffffff;
-  --primary: #2f71e3;
+  --primary: #d6006c;
   --primary-foreground: #ffffff;
   --secondary: rgb(255 255 255 / 0.075);
   --secondary-foreground: #bcbdc6;
@@ -30,7 +30,7 @@ html.dark {
   --sidebar-muted: rgb(255 255 255 / 0.048);
   --glass: #131317;
   --glass-border: rgb(255 255 255 / 0.085);
-  --cta: #007acc;
+  --cta: #d6006c;
   --cta-foreground: #ffffff;
   --success: #7aae66;
   --warning: #f3c949;
@@ -323,16 +323,22 @@ body {
   padding: 0 16px;
   border-radius: 9999px;
   border: none;
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--agy-m3-accent, var(--primary, #d6006c));
+  color: var(--agy-m3-accent-fg, var(--primary-foreground, #ffffff));
   font-size: 14px;
   font-weight: 350;
   line-height: 20px;
   cursor: pointer;
+  transition: filter 120ms ease, transform 90ms ease;
 }
 
-.csg-btn-primary:hover {
-  filter: brightness(1.08);
+.csg-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.csg-btn-primary:active:not(:disabled) {
+  filter: brightness(0.92);
+  transform: translateY(0.5px) scale(0.98);
 }
 
 .csg-btn-secondary {
@@ -348,10 +354,16 @@ body {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 90ms ease;
 }
 
-.csg-btn-secondary:hover {
+.csg-btn-secondary:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.12);
+}
+
+.csg-btn-secondary:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+  transform: translateY(0.5px) scale(0.98);
 }
 
 .csg-btn-destructive {
@@ -367,6 +379,16 @@ body {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+  transition: filter 120ms ease, transform 90ms ease;
+}
+
+.csg-btn-destructive:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.csg-btn-destructive:active:not(:disabled) {
+  filter: brightness(0.92);
+  transform: translateY(0.5px) scale(0.98);
 }
 
 /* Category sections & 2-col plugin grid (03_plugins.png) */

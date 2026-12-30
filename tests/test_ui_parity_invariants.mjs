@@ -33,8 +33,8 @@ assert.ok(menusAppend.includes("prefers-reduced-motion"), "menus_append.css must
 
 assert.ok(settingsModal.includes("jail:__new__"), "Settings sidebar must include + New Jail row");
 assert.ok(settingsModal.includes("renderJailDetailPane"), "Settings must render dedicated jail detail pane");
-assert.ok(settingsAppend.includes("font-weight: 600"), "Settings active tab must be bold 600");
-assert.ok(shellAppend.includes("font-weight: 600"), "Main sidebar active tab must be bold 600");
+assert.ok(settingsAppend.includes("font-weight: 350"), "Settings active tab must keep steady font-weight 350");
+assert.ok(shellAppend.includes("font-weight: 350"), "Main sidebar active tab must keep steady font-weight 350");
 assert.ok(sidebar.includes("syncActiveNavButtons"), "sidebar.js must keep active nav button state synced");
 
 assert.ok(shellAppend.includes("--dm-text-xs: 11px"), "shell_append.css must define canonical --dm-text-xs: 11px");

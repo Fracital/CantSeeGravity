@@ -405,7 +405,14 @@
     if (docEl && typeof docEl.setAttribute === "function") {
       docEl.setAttribute("data-csg-route", snap.view || "home");
       docEl.setAttribute("data-csg-view", snap.view || "home");
-      docEl.setAttribute("data-sidebar-collapsed", snap.sidebarOpen ? "false" : "true");
+      if (root.CSGSidebarController && typeof root.CSGSidebarController.setCollapsed === "function") {
+        root.CSGSidebarController.setCollapsed(!snap.sidebarOpen, { persist: false, notify: false });
+      } else {
+        docEl.setAttribute("data-sidebar-collapsed", snap.sidebarOpen ? "false" : "true");
+        if (doc.body && doc.body.dataset) {
+          doc.body.dataset.sidebarCollapsed = snap.sidebarOpen ? "false" : "true";
+        }
+      }
       if (typeof docEl.removeAttribute === "function") {
         docEl.removeAttribute("data-csg-tray-hidden");
       }

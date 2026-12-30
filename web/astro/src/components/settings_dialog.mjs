@@ -58,30 +58,8 @@ export const CORE_SETTINGS_PANES = Object.freeze([
 
 export const SYNC_PANE_ID = "sync";
 
-/* 21 projects so expanded sidebar = 5 Preferences + 3 Agent + 21 Projects + 1 Conversations + 1 Feedback + 1 Account = 32 items */
-export const DEFAULT_SETTINGS_PROJECTS = Object.freeze([
-  Object.freeze({ slug: "cantseegravity", label: "cantseegravity" }),
-  Object.freeze({ slug: "vibeos", label: "vibeos" }),
-  Object.freeze({ slug: "KrunkNative", label: "KrunkNative" }),
-  Object.freeze({ slug: "holywisp", label: "holywisp" }),
-  Object.freeze({ slug: "infra", label: "infra" }),
-  Object.freeze({ slug: "vibebox", label: "vibebox" }),
-  Object.freeze({ slug: "js2wasm", label: "js2wasm" }),
-  Object.freeze({ slug: "lil-xan", label: "lil-xan" }),
-  Object.freeze({ slug: "antigravity-mods", label: "antigravity-mods" }),
-  Object.freeze({ slug: "edge-proxy", label: "edge-proxy" }),
-  Object.freeze({ slug: "sync-daemon", label: "sync-daemon" }),
-  Object.freeze({ slug: "uikit-c11", label: "uikit-c11" }),
-  Object.freeze({ slug: "desktop-shell", label: "desktop-shell" }),
-  Object.freeze({ slug: "wayland-bridge", label: "wayland-bridge" }),
-  Object.freeze({ slug: "shader-lab", label: "shader-lab" }),
-  Object.freeze({ slug: "mcp-gateway", label: "mcp-gateway" }),
-  Object.freeze({ slug: "parity-suite", label: "parity-suite" }),
-  Object.freeze({ slug: "bench-harness", label: "bench-harness" }),
-  Object.freeze({ slug: "qr-codec", label: "qr-codec" }),
-  Object.freeze({ slug: "docs-site", label: "docs-site" }),
-  Object.freeze({ slug: "dotfiles", label: "dotfiles" }),
-]);
+/* Projects are supplied dynamically from real saved/open workspaces; default is empty. */
+export const DEFAULT_SETTINGS_PROJECTS = Object.freeze([]);
 
 export const THEME_GRID_PRESETS = Object.freeze([
   Object.freeze({ id: "default-dark", label: "Default Dark", bg: "#070708", fg: "#f4f4f5", accent: "#6366f1" }),

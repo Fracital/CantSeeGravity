@@ -53,13 +53,13 @@ function escapeHtml(raw) {
 
 export function resolveEnvApiBase() {
   if (typeof window !== "undefined") {
-    if (typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) {
-      return window.__CSG_API_BASE__.trim().replace(/\/+$/, "");
-    }
-    const host = window.location && window.location.hostname ? window.location.hostname : "";
-    if (host === "cantseegravity.int.eli.gift") {
-      return "https://cantseegravity.env.int.eli.gift";
-    }
+    const configured =
+      (typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
+      (window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
+      (typeof window.CSG_ORCH_API_BASE === "string" && window.CSG_ORCH_API_BASE.trim()) ||
+      (typeof window.CSG_ENV_API_BASE === "string" && window.CSG_ENV_API_BASE.trim()) ||
+      "";
+    if (configured) return configured.replace(/\/+$/, "");
   }
   return "";
 }

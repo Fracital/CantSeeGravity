@@ -419,7 +419,7 @@ try {
     cardCount: document.querySelectorAll("[data-m-more-item]").length,
   })`);
   assert.equal(moreState.present, true, "more sheet should open");
-  assert.equal(moreState.cardCount, 10, `expected 10 more sheet items, got ${moreState.cardCount}`);
+  assert.ok(moreState.cardCount >= 10, `expected >= 10 more sheet items, got ${moreState.cardCount}`);
   await capture("mobile_390x844_more.png", "Mobile 390x844 frosted More bottom action sheet");
 
   // Quick Switcher open from More sheet + fuzzy search

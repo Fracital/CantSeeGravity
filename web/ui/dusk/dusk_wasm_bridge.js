@@ -54,7 +54,7 @@ const REQUIRED_EXPORTS = [
   "csg_dusk_sandbox_load_profile",
 ];
 
-function createWasiImports() {
+function createWasiImports(memRef) {
   const noop = () => 0;
   return {
     wasi_snapshot_preview1: {
@@ -64,10 +64,11 @@ function createWasiImports() {
       environ_sizes_get: noop,
       clock_res_get: (id, ptr) => 0,
       clock_time_get: (id, precision, outPtr) => {
-        if (typeof _activeMemory === "undefined" || !_activeMemory) return 0;
-        const view = new DataView(_activeMemory.buffer);
+        const mem = memRef ? memRef.memory : null;
+        if (!mem) return 0;
+        const view = new DataView(mem.buffer);
         const p = outPtr >>> 0;
-        if (p + 8 <= _activeMemory.buffer.byteLength) {
+        if (p + 8 <= mem.buffer.byteLength) {
           const ns = BigInt(Date.now()) * 1000000n;
           view.setBigUint64(p, ns, true);
         }
@@ -97,13 +98,14 @@ function createWasiImports() {
         throw new Error(`csg_dusk.wasm proc_exit(${code})`);
       },
       random_get: (ptr, len) => {
-        if (!_activeMemory) return 0;
+        const mem = memRef ? memRef.memory : null;
+        if (!mem) return 0;
         const p = ptr >>> 0;
         const n = len >>> 0;
-        if (p > _activeMemory.buffer.byteLength || n > _activeMemory.buffer.byteLength - p) {
+        if (p > mem.buffer.byteLength || n > mem.buffer.byteLength - p) {
           return 21;
         }
-        const slice = new Uint8Array(_activeMemory.buffer, p, n);
+        const slice = new Uint8Array(mem.buffer, p, n);
         if (globalThis.crypto && typeof globalThis.crypto.getRandomValues === "function") {
           globalThis.crypto.getRandomValues(slice);
         } else {
@@ -115,8 +117,6 @@ function createWasiImports() {
     },
   };
 }
-
-let _activeMemory = null;
 
 function createMemoryHelpers(exp) {
   const mem = exp.memory;
@@ -203,7 +203,7 @@ function createMemoryHelpers(exp) {
   };
 }
 
-export function createDuskWasmBridgeFromInstance(instance) {
+export function createDuskWasmBridgeFromInstance(instance, memRef = null) {
   if (!instance || !instance.exports) {
     throw new TypeError("Invalid WebAssembly.Instance");
   }
@@ -213,7 +213,9 @@ export function createDuskWasmBridgeFromInstance(instance) {
       throw new Error(`csg_dusk.wasm missing required export: ${name}`);
     }
   }
-  _activeMemory = exp.memory;
+  if (memRef) {
+    memRef.memory = exp.memory;
+  }
   if (typeof exp._initialize === "function") {
     exp._initialize();
   }
@@ -333,7 +335,8 @@ export function createDuskWasmBridgeFromInstance(instance) {
 }
 
 export async function loadDuskWasm(source = "/csg_dusk.wasm") {
-  const imports = createWasiImports();
+  const memRef = { memory: null };
+  const imports = createWasiImports(memRef);
   let instance;
   if (source instanceof ArrayBuffer || ArrayBuffer.isView(source)) {
     const bytes = source instanceof ArrayBuffer
@@ -354,7 +357,7 @@ export async function loadDuskWasm(source = "/csg_dusk.wasm") {
     const mod = await WebAssembly.instantiate(bytes, imports);
     instance = mod.instance;
   }
-  return createDuskWasmBridgeFromInstance(instance);
+  return createDuskWasmBridgeFromInstance(instance, memRef);
 }
 
 export default loadDuskWasm;

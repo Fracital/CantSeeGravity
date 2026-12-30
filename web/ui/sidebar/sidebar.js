@@ -255,6 +255,22 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+function sanitizeHref(raw, fallback = "/") {
+  const s = String(raw == null ? "" : raw).trim();
+  if (!s || /[\x00-\x1f\x7f]/.test(s)) return fallback;
+  if (/^\/(?!\/|\\)/.test(s) || /^#/.test(s) || /^https?:\/\//i.test(s)) return s;
+  return fallback;
+}
+
+function sanitizeAvatarSrc(raw) {
+  const s = String(raw == null ? "" : raw).trim();
+  if (!s || /[\x00-\x1f\x7f"'<>]/.test(s)) return "";
+  if (/^https?:\/\/[^\s"'<>]+$/i.test(s)) return s;
+  if (/^\/(?!\/|\\)[^\s"'<>]*$/.test(s)) return s;
+  if (/^data:image\/(?:png|jpe?g|gif|webp|avif);base64,[A-Za-z0-9+/=]+$/i.test(s)) return s;
+  return "";
+}
+
 const SIDEBAR_ORDER_STORAGE_KEY = "agy.sidebar.order.v1";
 const SIDEBAR_ARCHIVED_STORAGE_KEY = "agy.sidebar.archived.v1";
 const SIDEBAR_PINNED_STORAGE_KEY = "agy.sidebar.pinned.v1";
@@ -265,7 +281,12 @@ function loadStoredJson(key, fallback) {
     const raw = localStorage.getItem(key);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
-    return parsed !== null && parsed !== undefined ? parsed : fallback;
+    if (parsed === null || parsed === undefined) return fallback;
+    if (Array.isArray(fallback) && !Array.isArray(parsed)) return fallback;
+    if (fallback && typeof fallback === "object" && !Array.isArray(fallback)) {
+      if (typeof parsed !== "object" || Array.isArray(parsed)) return fallback;
+    }
+    return parsed;
   } catch (_) {
     return fallback;
   }
@@ -394,7 +415,7 @@ export function mountSidebar(container, initialData = {}) {
   function renderProjectList() {
     const visibleProjects = state.projects.filter((p) => p && isValidWorkspaceProjectName(p.name));
     if (visibleProjects.length === 0) {
-      return `<div class="px-2 py-2 text-xs text-muted-foreground select-none" data-empty-section="projects">No projects</div>`;
+      return `<div class="flex items-center justify-between gap-2 px-2 py-1.5 text-xs text-muted-foreground select-none" data-empty-section="projects"><span>No projects yet</span><button type="button" data-action="open-project-modal" class="px-1.5 py-0.5 rounded text-xs text-foreground hover:bg-sidebar-muted cursor-pointer border-0 bg-transparent">Add Project</button></div>`;
     }
     return visibleProjects
       .map((proj) => {
@@ -402,7 +423,7 @@ export function mountSidebar(container, initialData = {}) {
         return `
           <div class="pb-[1px]" data-project-row="true" data-project-id="${escapeHtml(proj.id)}">
             <div class="${AGY_SIDEBAR_ROW}" style="--row-bg: var(--sidebar);"${active}>
-              <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" draggable="false"></a>
+              <a href="${escapeHtml(sanitizeHref(proj.href, "/"))}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" draggable="false"></a>
               <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
                 <span class="shrink-0 flex items-center text-muted-foreground opacity-72">${svgHtml("folder", 14)}</span>
                 <span class="truncate text-sm leading-5 text-secondary-foreground group-hover:text-foreground flex-1 min-w-0">${escapeHtml(proj.name)}</span>
@@ -460,7 +481,7 @@ export function mountSidebar(container, initialData = {}) {
         return `
           <div class="pb-[1px]">
             <div draggable="true" data-testid="conversation-row-sidebar" data-row-id="${escapeHtml(row.id)}" data-section="${sectionKey}" class="${AGY_SIDEBAR_ROW}" style="--row-bg: var(--sidebar);"${active}>
-              <a href="${escapeHtml(row.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(row.title)}"></a>
+              <a href="${escapeHtml(sanitizeHref(row.href, "/"))}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(row.title)}"></a>
               <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
                 <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-sm leading-5 text-secondary-foreground group-hover:text-foreground">
                   <div class="flex items-center gap-1.5 min-w-0 w-full">
@@ -522,7 +543,25 @@ export function mountSidebar(container, initialData = {}) {
       : state.projectsOpen
         ? renderProjectList()
         : "";
-    const conversationsHtml = state.loadingSkeleton ? "" : state.conversationsOpen ? renderRowList("conversations") : "";
+    const convItems = sortAndFilterRows(
+      state.rows.filter(
+        (r) =>
+          r &&
+          r.section === "conversations" &&
+          !r.archived &&
+          !r.is_subagent &&
+          !r.isSubagent &&
+          !r.parent_conversation_id &&
+          !r.parentConversationId &&
+          r.title &&
+          !STANDALONE_UUID_RE.test(String(r.title).trim())
+      ),
+      state.sortMode,
+      state.filterActivity,
+      state.manualOrder
+    );
+    const showConversationsSection = state.loadingSkeleton || convItems.length > 0;
+    const conversationsHtml = state.loadingSkeleton ? "" : state.conversationsOpen && convItems.length > 0 ? renderRowList("conversations") : "";
     const pinnedHtml = state.inboxMode && !state.loadingSkeleton && state.pinnedOpen ? renderRowList("pinned") : "";
     const unreadHtml = state.inboxMode && !state.loadingSkeleton && state.unreadOpen ? renderRowList("unread") : "";
     const wslBadge = state.wslDistro
@@ -585,7 +624,7 @@ export function mountSidebar(container, initialData = {}) {
                 </div>
                 <div data-testid="sidebar-projects-rows" class="flex flex-col gap-px mt-1.5">${projectsHtml}</div>
 
-                <div data-testid="conversations-section-header" class="${AGY_SECTION_HEADER} mt-3">
+                <div data-testid="conversations-section-header" class="${AGY_SECTION_HEADER} mt-3"${showConversationsSection ? "" : ' style="display:none;"'}>
                   <div class="flex min-w-0 flex-1 items-center gap-1.5">
                     <h2 class="text-xs select-none m-0 min-w-0 flex items-center text-foreground/50 font-[450] leading-4" style="font-size:12px;font-weight:450;line-height:16px;">
                       <button type="button" class="${AGY_SECTION_TOGGLE}" data-action="toggle-conversations" aria-expanded="${state.conversationsOpen ? "true" : "false"}">
@@ -597,7 +636,7 @@ export function mountSidebar(container, initialData = {}) {
                     <button type="button" class="${AGY_ICON_BTN_SM}" data-testid="conversations-add-button" data-action="conversations-add" aria-label="New Conversation" title="New Conversation (Ctrl+N)">${svgHtml("add", 14)}</button>
                   </div>
                 </div>
-                <div data-testid="sidebar-conversations-rows" class="flex flex-col gap-px">${conversationsHtml}</div>
+                <div data-testid="sidebar-conversations-rows" class="flex flex-col gap-px"${showConversationsSection ? "" : ' style="display:none;"'}>${conversationsHtml}</div>
 
                 <div class="${state.inboxMode ? "" : "csg-hidden"}">
                   <div data-testid="pinned-section-header" class="${AGY_SECTION_HEADER} mt-3">
@@ -757,8 +796,9 @@ export function mountSidebar(container, initialData = {}) {
     const acc = getActiveAccount();
     const name = acc ? (acc.name || acc.email || "Account") : "Darcy Reed";
     const plan = acc ? (acc.plan || "") : "Guest";
-    const avatarHtml = acc && acc.avatar
-      ? `<img class="agy-sidebar-profile-avatar" src="${escapeHtml(acc.avatar)}" alt="${escapeHtml(name)}" draggable="false" />`
+    const safeAvatar = acc ? sanitizeAvatarSrc(acc.avatar) : "";
+    const avatarHtml = safeAvatar
+      ? `<img class="agy-sidebar-profile-avatar" src="${escapeHtml(safeAvatar)}" alt="${escapeHtml(name)}" draggable="false" width="24" height="24" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='/ui/accounts/avatar.png';}" />`
       : `<span class="agy-sidebar-profile-avatar" aria-hidden="true">${escapeHtml(name.slice(0, 1).toUpperCase())}</span>`;
     const ariaLabel = plan ? `${escapeHtml(name)} &middot; ${escapeHtml(plan)} account menu` : `${escapeHtml(name)} account menu`;
     return `
@@ -781,8 +821,9 @@ export function mountSidebar(container, initialData = {}) {
       ? state.accounts
           .map((acc) => {
             const isCurrent = active && acc.id === active.id;
-            const avatar = acc.avatar
-              ? `<img class="agy-sidebar-profile-avatar" src="${escapeHtml(acc.avatar)}" alt="${escapeHtml(acc.name || acc.email || "")}" draggable="false" />`
+            const safeAccAvatar = sanitizeAvatarSrc(acc.avatar);
+            const avatar = safeAccAvatar
+              ? `<img class="agy-sidebar-profile-avatar" src="${escapeHtml(safeAccAvatar)}" alt="${escapeHtml(acc.name || acc.email || "")}" draggable="false" width="24" height="24" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='/ui/accounts/avatar.png';}" />`
               : `<span class="agy-sidebar-profile-avatar" aria-hidden="true">${escapeHtml((acc.name || acc.email || "A").slice(0, 1).toUpperCase())}</span>`;
             return `
               <button type="button" class="agy-account-menu-item" role="menuitemradio" aria-checked="${isCurrent ? "true" : "false"}" data-account-id="${escapeHtml(acc.id)}">
@@ -839,10 +880,16 @@ export function mountSidebar(container, initialData = {}) {
   function bindEvents() {
     const body = document.body;
     const toggleBtn = container.querySelector('[data-testid="sidebar-toggle"]');
-    if (toggleBtn) {
+    if (toggleBtn && !toggleBtn.dataset.csgSidebarToggleBound && !window.CSGSidebarController) {
+      toggleBtn.dataset.csgSidebarToggleBound = "1";
       toggleBtn.addEventListener("click", () => {
+        if (window.CSGSidebarController && typeof window.CSGSidebarController.toggle === "function") {
+          window.CSGSidebarController.toggle();
+          return;
+        }
         const collapsed = body.dataset.sidebarCollapsed === "true";
         body.dataset.sidebarCollapsed = collapsed ? "false" : "true";
+        document.documentElement.setAttribute("data-sidebar-collapsed", collapsed ? "false" : "true");
         toggleBtn.setAttribute("aria-expanded", collapsed ? "true" : "false");
         notifyCore(SIDEBAR_EVENTS.toggleSidebar, body.dataset.sidebarCollapsed);
       });
@@ -1247,23 +1294,62 @@ export function mountSidebar(container, initialData = {}) {
 
     const sash = container.querySelector('[data-testid="sidebar-sash"]');
     if (sash) {
+      let sashDragging = false;
       sash.addEventListener("pointerdown", (ev) => {
+        if (sashDragging || ev.button !== 0) return;
+        sashDragging = true;
         ev.preventDefault();
+        const activePointerId = typeof ev.pointerId === "number" ? ev.pointerId : null;
+        let pointerCaptured = false;
+        let cleaned = false;
         body.dataset.sidebarResizing = "true";
+        if (activePointerId !== null && typeof sash.setPointerCapture === "function") {
+          try {
+            sash.setPointerCapture(activePointerId);
+            pointerCaptured = true;
+          } catch (_) {}
+        }
         const onMove = (moveEv) => {
+          if (cleaned) return;
+          if (activePointerId !== null && typeof moveEv.pointerId === "number" && moveEv.pointerId !== activePointerId) return;
           const w = Math.max(200, Math.min(480, Math.round(moveEv.clientX)));
           state.sidebarWidth = w;
           document.documentElement.style.setProperty("--sidebar-width", `${w}px`);
           document.documentElement.style.setProperty("--csg-sidebar-width", `${w}px`);
         };
-        const onUp = () => {
+        const onUp = (upEv) => {
+          if (cleaned) return;
+          if (
+            upEv &&
+            (upEv.type === "pointerup" || upEv.type === "pointercancel") &&
+            activePointerId !== null &&
+            typeof upEv.pointerId === "number" &&
+            upEv.pointerId !== activePointerId
+          ) {
+            return;
+          }
+          cleaned = true;
+          sashDragging = false;
           body.dataset.sidebarResizing = "false";
+          if (pointerCaptured && activePointerId !== null && typeof sash.releasePointerCapture === "function") {
+            try {
+              if (typeof sash.hasPointerCapture !== "function" || sash.hasPointerCapture(activePointerId)) {
+                sash.releasePointerCapture(activePointerId);
+              }
+            } catch (_) {}
+          }
+          sash.removeEventListener("lostpointercapture", onUp);
+          window.removeEventListener("blur", onUp);
           window.removeEventListener("pointermove", onMove);
           window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
           notifyCore(SIDEBAR_EVENTS.resizeSash, String(state.sidebarWidth));
         };
+        sash.addEventListener("lostpointercapture", onUp);
+        window.addEventListener("blur", onUp);
         window.addEventListener("pointermove", onMove);
         window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
       });
     }
   }
@@ -1704,12 +1790,12 @@ if (typeof document !== "undefined") {
       const syncActiveNavButtons = () => {
         const dest = (document.body && document.body.dataset && document.body.dataset.csgDestination) || "NewRun";
         const pairs = [
-          ["new-conversation-button", dest === "NewRun", false],
-          ["automations-button", dest === "Automations", true],
-          ["plugins-button", dest === "Plugins", true],
-          ["mcp-button", dest === "McpHub", true],
+          ["new-conversation-button", dest === "NewRun"],
+          ["automations-button", dest === "Automations"],
+          ["plugins-button", dest === "Plugins"],
+          ["mcp-button", dest === "McpHub"],
         ];
-        for (const [id, isSel, boldWhenSelected] of pairs) {
+        for (const [id, isSel] of pairs) {
           const el = document.getElementById(id);
           if (!el) continue;
           el.dataset.selected = isSel ? "true" : "false";
@@ -1718,7 +1804,7 @@ if (typeof document !== "undefined") {
           } else {
             el.removeAttribute("aria-current");
           }
-          el.style.fontWeight = isSel && boldWhenSelected ? "600" : "";
+          el.style.fontWeight = "";
         }
       };
 
@@ -1742,7 +1828,7 @@ if (typeof document !== "undefined") {
           el.style.setProperty("--row-bg", isSel ? "var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c))" : "var(--sidebar)");
           el.style.backgroundColor = isSel ? "var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c))" : "";
           el.style.color = isSel ? "var(--foreground)" : "";
-          el.style.fontWeight = isSel ? "600" : "";
+          el.style.fontWeight = "";
         }
       };
 
@@ -1849,7 +1935,7 @@ if (typeof document !== "undefined") {
             visibleCustomBtn.innerHTML = svgHtml("tune", 16);
             actionsHost.appendChild(visibleCustomBtn);
             if (customBtn && customBtn !== visibleCustomBtn) {
-              customBtn.removeAttribute("data-testid");
+              customBtn.remove();
             }
           }
         }
@@ -1873,7 +1959,7 @@ if (typeof document !== "undefined") {
           pop.setAttribute("data-open", "");
           pop.className = "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none p-1 flex flex-col gap-px";
           const r = anchorEl ? anchorEl.getBoundingClientRect() : { left: 220, right: 240, bottom: 238 };
-          pop.style.cssText = `position:fixed;top:${Math.round(r.bottom + 4)}px;left:${Math.max(8, Math.round(r.left))}px;width:240px;z-index:99990;`;
+          pop.style.cssText = `position:fixed;top:${Math.round(r.bottom + 4)}px;left:${Math.max(8, Math.round(r.left))}px;width:240px;z-index:2147482600;`;
           const groupOpts = [
             ["status", "Status"],
             ["project", "Projects"],
@@ -1995,7 +2081,7 @@ if (typeof document !== "undefined") {
         if (document.body && document.body.dataset.csgCustomizeDelegated !== "1") {
           document.body.dataset.csgCustomizeDelegated = "1";
           document.addEventListener("click", (ev) => {
-            const btn = ev.target && ev.target.closest('[data-testid="customize-sidebar-button"]');
+            const btn = ev.target && ev.target.closest('[data-testid="customize-sidebar-button"], button[aria-label="Customize Sidebar"]');
             if (!btn) return;
             ev.preventDefault();
             ev.stopPropagation();
@@ -2128,7 +2214,7 @@ if (typeof document !== "undefined") {
         scrollHost.querySelectorAll(".agy-sidebar-row").forEach((rowEl) => {
           rowEl.style.fontSize = "var(--dm-text-base, 14px)";
           rowEl.style.lineHeight = "20px";
-          rowEl.style.fontWeight = rowEl.dataset.selected === "true" ? "550" : "";
+          rowEl.style.fontWeight = "";
         });
         syncActiveNavButtons();
       };
@@ -2145,7 +2231,7 @@ if (typeof document !== "undefined") {
       const renderConversationRowHtml = (row) => {
         const isSel = Boolean(activeConvId && row.id === activeConvId);
         const selStyle = isSel
-          ? "--row-bg: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); background-color: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); color: var(--foreground); border-top-color: transparent; padding: 5px 8px 6px; font-size: var(--dm-text-base, 14px); line-height: 20px; font-weight: 550;"
+          ? "--row-bg: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); background-color: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); color: var(--foreground); border-top-color: transparent; padding: 5px 8px 6px; font-size: var(--dm-text-base, 14px); line-height: 20px;"
           : "--row-bg: var(--sidebar); border-top-color: transparent; padding: 5px 8px 6px; font-size: var(--dm-text-base, 14px); line-height: 20px;";
         const statusParts = [];
         if (row.taskRunning) statusParts.push(AGY_STATUS_TASK_RUNNING_SVG);
@@ -2164,7 +2250,7 @@ if (typeof document !== "undefined") {
         return `
           <div class="pb-[1px]">
             <div draggable="true" data-testid="conversation-row-sidebar" data-cascade-id="${escapeHtml(row.id)}" data-row-id="${escapeHtml(row.id)}" data-pinned="${row.pinned ? "true" : "false"}" data-subtext="" data-selected="${isSel ? "true" : "false"}" class="${AGY_SIDEBAR_ROW}" style="${selStyle}">
-              <a href="${escapeHtml(row.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(row.title)}" draggable="false"></a>
+              <a href="${escapeHtml(sanitizeHref(row.href, "/"))}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(row.title)}" draggable="false"></a>
               <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none" style="gap:8px;">
                 <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-sm leading-5 text-secondary-foreground group-hover:text-foreground">
                   <div class="flex items-center gap-1.5 min-w-0 w-full" style="gap:6px;">
@@ -2311,13 +2397,28 @@ if (typeof document !== "undefined") {
         if (!shellProjList || !Array.isArray(projects)) return;
         const norm = projects.map(normalizeProject).filter(Boolean);
         cachedProjects = norm;
-        if (norm.length === 0) return;
+        if (norm.length === 0) {
+          shellProjList.innerHTML =
+            '<div data-empty-section="projects" class="flex items-center justify-between gap-2 px-2 py-1.5 text-xs text-muted-foreground select-none">' +
+            '<span>No projects yet</span>' +
+            '<button type="button" data-action="empty-add-project" class="px-1.5 py-0.5 rounded text-xs text-foreground hover:bg-sidebar-muted cursor-pointer border-0 bg-transparent">Add Project</button>' +
+            '</div>';
+          const addBtn = shellProjList.querySelector('[data-action="empty-add-project"]');
+          if (addBtn) {
+            addBtn.addEventListener("click", (ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              document.querySelector('[data-testid="sidebar-add-project-button"]')?.click();
+            });
+          }
+          return;
+        }
         const projHtml = norm
           .map((proj) => {
             const isSel = activeProjId === proj.id;
             const isExpanded = expandedProjects.has(proj.id);
             const selStyle = isSel
-              ? "--row-bg: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); background-color: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); color: var(--foreground); font-size: var(--dm-text-base, 14px); line-height: 20px; font-weight: 550;"
+              ? "--row-bg: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); background-color: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); color: var(--foreground); font-size: var(--dm-text-base, 14px); line-height: 20px;"
               : "--row-bg: var(--sidebar); font-size: var(--dm-text-base, 14px); line-height: 20px;";
             let childrenHtml = "";
             if (isExpanded) {
@@ -2388,7 +2489,7 @@ if (typeof document !== "undefined") {
             return `
               <div class="pb-[1px]" data-project-row="true" data-project-id="${escapeHtml(proj.id)}">
                 <div class="${AGY_SIDEBAR_ROW}" data-selected="${isSel ? "true" : "false"}" data-expanded="${isExpanded ? "true" : "false"}" style="${selStyle}">
-                  <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" aria-expanded="${isExpanded ? "true" : "false"}" draggable="false"></a>
+                  <a href="${escapeHtml(sanitizeHref(proj.href, "/"))}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" aria-expanded="${isExpanded ? "true" : "false"}" draggable="false"></a>
                   <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
                     <span class="shrink-0 flex items-center text-muted-foreground opacity-72">${svgHtml(isExpanded ? "folderOpen" : "folder", 14)}</span>
                     <span class="truncate text-sm leading-5 text-secondary-foreground group-hover:text-foreground flex-1 min-w-0">${escapeHtml(proj.name)}</span>
@@ -2587,10 +2688,22 @@ if (typeof document !== "undefined") {
               ? norm.filter((r) => r.hasUnread)
               : norm.filter((r) => !r.project && !r.pinned);
         const visible = sortAndFilterRows(base, shellSortMode, shellFilterMode, shellManualOrder);
-        const convHtml = visible.length
-          ? visible.map(renderConversationRowHtml).join("")
-          : `<div class="px-2 py-1 text-xs text-muted-foreground select-none" data-empty-section="conversations">No conversations</div>`;
-        replaceHtmlWithFragment(shellConvList, convHtml);
+        const convHdr = document.getElementById("conversations-section-header");
+        const convHdrRow = convHdr
+          ? convHdr.closest(".group\\/section-header") || convHdr
+          : document.querySelector('[data-testid="conversations-section-header"]');
+        if (visible.length === 0) {
+          if (convHdrRow) convHdrRow.style.display = "none";
+          shellConvList.style.display = "none";
+          replaceHtmlWithFragment(
+            shellConvList,
+            `<div class="px-2 py-1 text-[13px] leading-[18px] text-muted-foreground select-none" data-empty-section="conversations" style="font-size:13px;line-height:18px;">No conversations</div>`
+          );
+        } else {
+          if (convHdrRow) convHdrRow.style.display = "";
+          shellConvList.style.display = "";
+          replaceHtmlWithFragment(shellConvList, visible.map(renderConversationRowHtml).join(""));
+        }
         cachedConvRowEls = null;
         bindConversationRowActions(shellConvList);
         renderPinnedSectionIntoShell();
@@ -2662,11 +2775,47 @@ if (typeof document !== "undefined") {
         }
       } catch (_) {}
 
+      window.addEventListener("csg:project-created", () => {
+        try {
+          const merged = [];
+          const seen = new Set();
+          for (const key of ["csg_sidebar_projects", "csg_user_projects_v1"]) {
+            const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+            if (Array.isArray(parsed)) {
+              for (const p of parsed) {
+                const name = String(typeof p === "string" ? p : (p?.name || "")).trim();
+                if (name && !seen.has(name.toLowerCase())) {
+                  seen.add(name.toLowerCase());
+                  merged.push(typeof p === "string" ? { id: `proj-${name.toLowerCase()}`, name } : p);
+                }
+              }
+            }
+          }
+          if (merged.length > 0) renderProjectsIntoShell(merged);
+        } catch (_) {}
+      });
       try {
-        const savedProj = JSON.parse(localStorage.getItem("csg_sidebar_projects") || "[]");
-        if (Array.isArray(savedProj) && savedProj.length > 0 && shellProjList && shellProjList.children.length === 0) {
-          renderProjectsIntoShell(savedProj);
+        const savedProj = [];
+        const seenSaved = new Set();
+        for (const key of ["csg_sidebar_projects", "csg_user_projects_v1"]) {
+          const list = JSON.parse(localStorage.getItem(key) || "[]");
+          if (Array.isArray(list)) {
+            for (const p of list) {
+              const name = String(typeof p === "string" ? p : (p?.name || "")).trim();
+              if (name && !seenSaved.has(name.toLowerCase())) {
+                seenSaved.add(name.toLowerCase());
+                savedProj.push(typeof p === "string" ? { id: `proj-${name.toLowerCase()}`, name } : p);
+              }
+            }
+          }
         }
+        if (savedProj.length > 0 && shellProjList && !shellProjList.querySelector("[data-project-name]")) {
+          renderProjectsIntoShell(savedProj);
+        } else if (shellProjList && shellProjList.children.length === 0) {
+          renderProjectsIntoShell([]);
+        }
+      } catch (_) {}
+      try {
         const savedConv = JSON.parse(localStorage.getItem("csg_sidebar_conversations") || "[]");
         if (Array.isArray(savedConv) && savedConv.length > 0 && shellConvList && shellConvList.children.length === 0) {
           renderIntoShell(savedConv);

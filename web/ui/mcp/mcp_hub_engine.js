@@ -443,7 +443,11 @@ function normalizeToolsList(rawTools) {
 export function createMcpHubEngine(opts = {}) {
   const storage = resolveStorage(opts);
   const fetchFn = opts.fetchImpl || globalThis.fetch;
-  const daemonOriginRaw = opts.daemonOrigin || MCP_DAEMON_DEFAULT_ORIGIN;
+  const runtimeDaemonOrigin =
+    (typeof window !== "undefined" && typeof window.__CSG_DAEMON_URL__ === "string" && window.__CSG_DAEMON_URL__.trim()) ||
+    (typeof window !== "undefined" && window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.daemonOrigin === "string" && window.__APP_CONFIG__.daemonOrigin.trim()) ||
+    "";
+  const daemonOriginRaw = opts.daemonOrigin || runtimeDaemonOrigin || MCP_DAEMON_DEFAULT_ORIGIN;
   const daemonOriginCheck = validateMcpUrl(daemonOriginRaw);
   const daemonOrigin = daemonOriginCheck.ok
     ? daemonOriginCheck.url.replace(/\/+$/, "")
@@ -962,7 +966,7 @@ export function createMcpHubEngine(opts = {}) {
         needsDaemon: true,
         authRequired: false,
         latencyMs,
-        error: "Start darkmatter-daemon on 127.0.0.1:29415 to link local MCP servers.",
+        error: "Start darkmatter-daemon to link local MCP servers.",
         servers: [],
       };
     }

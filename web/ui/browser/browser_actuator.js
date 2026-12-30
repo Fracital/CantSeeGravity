@@ -220,7 +220,11 @@ export class BrowserActuatorController {
     const duskStomp = opts.duskStomp || getDuskStomp();
     const rawMode = opts.mode || 'local';
     this.mode = rawMode === 'remote' ? 'remote' : rawMode;
-    this.remoteBaseUrl = (opts.remoteBaseUrl || 'https://cantseegravity.env.int.eli.gift').replace(/\/+$/, '');
+    const defaultRemoteBase =
+      (typeof window !== 'undefined' && typeof window.__CSG_API_BASE__ === 'string' && window.__CSG_API_BASE__.trim()) ||
+      (typeof window !== 'undefined' && window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === 'string' && window.__APP_CONFIG__.apiBase.trim()) ||
+      (typeof window !== 'undefined' && window.location && window.location.origin && /^https?:/i.test(window.location.origin) ? window.location.origin : '');
+    this.remoteBaseUrl = (opts.remoteBaseUrl || defaultRemoteBase).replace(/\/+$/, '');
     this.remoteSessionId = opts.remoteSessionId ? String(opts.remoteSessionId) : '';
     const defaultDir = (duskStomp && duskStomp.directory) || (duskApi && duskApi.STOMP_DEFAULT_DIRECTORY) || DEFAULT_STOMP_DIRECTORY;
     const defaultRelay =
@@ -1336,10 +1340,14 @@ function init() {
     setDropdownOpen(urlInput.value.trim().length > 0);
     ctrl._log('browser:omnibox-input', { value: urlInput.value });
   });
-  byTestId('browser-autocomplete-option')?.addEventListener('click', () => {
+  byTestId('browser-autocomplete-option')?.addEventListener('click', (e) => {
     setDropdownOpen(false);
-    ctrl._log('browser:autocomplete-select', { url: 'http://127.0.0.1:3000' });
-    void ctrl.navigate('tab-1', 'http://127.0.0.1:3000');
+    const chosen = (e.currentTarget && (e.currentTarget.dataset.url || e.currentTarget.textContent) || '').trim();
+    const fallbackUrl = (typeof window !== 'undefined' && window.location && /^https?:/i.test(window.location.origin)) ? window.location.origin : '';
+    const targetUrl = chosen || fallbackUrl;
+    if (!targetUrl) return;
+    ctrl._log('browser:autocomplete-select', { url: targetUrl });
+    void ctrl.navigate('tab-1', targetUrl);
   });
   byTestId('browser-history-delete-item')?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1565,7 +1573,10 @@ export function mountIntegratedBrowserWidget(container, opts = {}) {
     leaseContainerEl: leaseContainer,
     leaseBtnEl: leaseBtn,
     mode: initialMode,
-    remoteBaseUrl: opts.remoteBaseUrl || 'https://cantseegravity.env.int.eli.gift',
+    remoteBaseUrl: opts.remoteBaseUrl ||
+      (typeof window !== 'undefined' && typeof window.__CSG_API_BASE__ === 'string' && window.__CSG_API_BASE__.trim()) ||
+      (typeof window !== 'undefined' && window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === 'string' && window.__APP_CONFIG__.apiBase.trim()) ||
+      (typeof window !== 'undefined' && window.location && window.location.origin && /^https?:/i.test(window.location.origin) ? window.location.origin : ''),
     remoteSessionId: opts.remoteSessionId ? String(opts.remoteSessionId) : '',
     stompBaseUrl: opts.stompBaseUrl || (duskStomp && duskStomp.directory) || DEFAULT_STOMP_DIRECTORY,
     stompRelayUrl:

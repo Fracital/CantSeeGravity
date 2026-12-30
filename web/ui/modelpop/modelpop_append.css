@@ -17,15 +17,87 @@
   border-color: transparent;
 }
 
-@keyframes csgModelPopEnter {
-  from {
+@keyframes csgModelPopBounceTop {
+  0% {
     opacity: 0;
-    transform: translate3d(var(--csg-mp-enter-x, 0px), var(--csg-mp-enter-y, 4px), 0) scale(0.97);
+    transform: translate3d(0, 6px, 0) scale(0.96);
   }
-  to {
+  65% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, -2px, 0) scale(1.005);
   }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes csgModelPopBounceDown {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.96);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes csgSubmenuBounce {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--csg-mp-enter-x, -4px), -6px, 0) scale(0.96);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes csgTooltipEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.96);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -1px, 0) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.csg-compact-tooltip,
+.compact-tooltip[data-csg-tooltip-popup="1"] {
+  position: fixed;
+  z-index: 2147483500;
+  max-width: min(260px, calc(100vw - 16px));
+  padding: 5px 9px;
+  border-radius: var(--nux-radius-lg, 10px);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.1));
+  background-color: var(--popover, var(--card, #131317));
+  color: var(--foreground, #ffffff);
+  font-family: var(--font-sans, "Google Sans Flex", "Google Sans", system-ui, -apple-system, sans-serif);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.086)),
+    var(--nux-chip-shadow, 0 4px 12px -4px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.3));
+  pointer-events: none;
+  white-space: normal;
+  word-wrap: break-word;
+  animation: csgTooltipEnter 150ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 .csg-modelpop-live.csg-modelpop-layer {
@@ -50,7 +122,7 @@
   flex-direction: column;
   gap: 1px;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: var(--nux-radius-md, 12px);
   border: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.086)));
   background-color: var(--popover, var(--agy-theme-card, var(--card, #131317)));
   color: var(--agy-theme-fg, var(--foreground, #ffffff));
@@ -73,15 +145,14 @@
   overflow: hidden;
   contain: layout style;
   --csg-mp-enter-x: 0px;
-  --csg-mp-enter-y: 4px;
-  will-change: transform, opacity;
-  backface-visibility: hidden;
-  animation: csgModelPopEnter 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --csg-mp-enter-y: 6px;
+  animation: csgModelPopBounceTop 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 .csg-modelpop-live .csg-model-picker-panel[data-side="bottom"] {
   --csg-mp-enter-x: 0px;
-  --csg-mp-enter-y: -4px;
+  --csg-mp-enter-y: -6px;
+  animation: csgModelPopBounceDown 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 .csg-modelpop-live .csg-model-picker-panel[data-no-enter-anim="1"],
@@ -157,15 +228,38 @@
 .csg-modelpop-live .agy-overlay-item:hover,
 .csg-modelpop-live .agy-overlay-item:focus-visible,
 .csg-modelpop-live .agy-overlay-item[data-highlighted],
-.csg-modelpop-live .agy-overlay-item[data-highlighted="true"] {
-  background: var(--secondary, rgba(255, 255, 255, 0.075));
+.csg-modelpop-live .agy-overlay-item[data-highlighted="true"],
+.agy-effort-flyout.csg-modelpop-live .agy-overlay-item:hover,
+.agy-effort-flyout.csg-modelpop-live .agy-overlay-item:focus-visible,
+.agy-effort-flyout.csg-modelpop-live .agy-overlay-item[data-highlighted] {
+  background: var(--secondary, rgb(255 255 255 / 0.075));
   color: var(--agy-theme-fg, var(--foreground, #ffffff));
 }
 
-.csg-modelpop-live .agy-overlay-item[data-selected],
+.csg-modelpop-live .agy-overlay-item:active,
+.agy-effort-flyout.csg-modelpop-live .agy-overlay-item:active {
+  background: color-mix(in srgb, var(--foreground, #ffffff) 12%, transparent);
+}
+
 .csg-modelpop-live .agy-overlay-item[data-selected="true"],
-.csg-modelpop-live .agy-overlay-item[data-checked] {
+.csg-modelpop-live .agy-overlay-item[data-checked],
+.csg-modelpop-live .agy-overlay-item[aria-checked="true"],
+.agy-effort-flyout.csg-modelpop-live .agy-overlay-item[data-selected="true"],
+.agy-effort-flyout.csg-modelpop-live .agy-overlay-item[data-checked],
+.agy-effort-flyout.csg-modelpop-live .agy-overlay-item[aria-checked="true"] {
+  background: color-mix(in srgb, var(--secondary, rgb(255 255 255 / 0.075)) 70%, transparent);
   color: var(--agy-theme-fg, var(--foreground, #ffffff));
+}
+
+.csg-modelpop-live .agy-overlay-item[data-selected="true"]:hover,
+.csg-modelpop-live .agy-overlay-item[data-checked]:hover,
+.agy-effort-flyout.csg-modelpop-live .agy-overlay-item[data-selected="true"]:hover,
+.agy-effort-flyout.csg-modelpop-live .agy-overlay-item[data-checked]:hover {
+  background: var(--secondary, rgb(255 255 255 / 0.075));
+}
+
+.csg-modelpop-live [data-csg-tooltip] {
+  cursor: help;
 }
 
 .csg-modelpop-live .csg-family-icon,
@@ -197,7 +291,7 @@
   flex-direction: column;
   gap: 1px;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: var(--nux-radius-md, 12px);
   border: 1px solid var(--border, var(--agy-theme-border, rgba(255, 255, 255, 0.086)));
   background-color: var(--card, var(--agy-theme-card, var(--agy-theme-surface, #131317)));
   color: var(--agy-theme-fg, var(--foreground, #ffffff));
@@ -216,15 +310,13 @@
   contain: layout style;
   transform-origin: var(--transform-origin, left top);
   --csg-mp-enter-x: -4px;
-  --csg-mp-enter-y: 0px;
-  will-change: transform, opacity;
-  backface-visibility: hidden;
-  animation: csgModelPopEnter 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --csg-mp-enter-y: -6px;
+  animation: csgSubmenuBounce 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 .agy-effort-flyout.csg-modelpop-live[data-side="left"] {
   --csg-mp-enter-x: 4px;
-  --csg-mp-enter-y: 0px;
+  --csg-mp-enter-y: -6px;
 }
 
 .agy-effort-flyout.csg-modelpop-live[data-agy-provider-flyout],
@@ -268,14 +360,10 @@
 }
 
 .agy-effort-flyout.csg-modelpop-live[data-starting-style] {
-  opacity: 0;
-  transform: translateX(-8px) scaleX(0.95);
   will-change: transform, opacity;
 }
 
 .agy-effort-flyout.csg-modelpop-live[data-side="left"][data-starting-style] {
-  opacity: 0;
-  transform: translateX(8px) scaleX(0.95);
   will-change: transform, opacity;
 }
 

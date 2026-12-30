@@ -1502,6 +1502,53 @@
     "target": "ipc:menu:hub-toggle-devtools"
   },
   {
+    "actionId": "electron.zoomReset",
+    "label": "Actual Size",
+    "category": "layout",
+    "scope": "window",
+    "winLinux": [
+      "Ctrl+0"
+    ],
+    "macOS": [
+      "\u23180"
+    ],
+    "disableInWeb": true,
+    "hideFromCommandPalette": false,
+    "target": "ipc:menu:hub-reset-zoom"
+  },
+  {
+    "actionId": "electron.zoomIn",
+    "label": "Zoom In",
+    "category": "layout",
+    "scope": "window",
+    "winLinux": [
+      "Ctrl++",
+      "Ctrl+="
+    ],
+    "macOS": [
+      "\u2318+",
+      "\u2318="
+    ],
+    "disableInWeb": true,
+    "hideFromCommandPalette": false,
+    "target": "ipc:menu:hub-zoom-in"
+  },
+  {
+    "actionId": "electron.zoomOut",
+    "label": "Zoom Out",
+    "category": "layout",
+    "scope": "window",
+    "winLinux": [
+      "Ctrl+-"
+    ],
+    "macOS": [
+      "\u2318-"
+    ],
+    "disableInWeb": true,
+    "hideFromCommandPalette": false,
+    "target": "ipc:menu:hub-zoom-out"
+  },
+  {
     "actionId": "composer.sendMessage",
     "label": "Send Message (Enter / Ctrl+Enter)",
     "category": "conversation",

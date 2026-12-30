@@ -518,6 +518,12 @@ export function resetOpfsWarningForTests() {
  */
 function openIdbDatabase(dbName) {
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const done = (fn, val) => {
+      if (settled) return;
+      settled = true;
+      fn(val);
+    };
     const req = indexedDB.open(dbName, 1);
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -525,45 +531,144 @@ function openIdbDatabase(dbName) {
         db.createObjectStore("entries", { keyPath: "path" });
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error || new Error("IndexedDB open failed"));
+    req.onblocked = () => {
+      done(reject, domError("InvalidStateError", "IndexedDB open blocked by another connection"));
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => {
+        try { db.close(); } catch {}
+      };
+      done(resolve, db);
+    };
+    req.onerror = () => done(reject, req.error || new Error("IndexedDB open failed"));
   });
+}
+
+function deleteIdbDatabase(dbName) {
+  return new Promise((resolve) => {
+    if (typeof indexedDB === "undefined" || !indexedDB || typeof indexedDB.deleteDatabase !== "function") {
+      resolve(false);
+      return;
+    }
+    try {
+      const req = indexedDB.deleteDatabase(dbName);
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => resolve(false);
+      req.onblocked = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+function normalizeIdbBytes(raw) {
+  if (raw instanceof Uint8Array) return raw.slice();
+  if (ArrayBuffer.isView(raw)) {
+    return new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength).slice();
+  }
+  if (raw instanceof ArrayBuffer) return new Uint8Array(raw.slice(0));
+  if (Array.isArray(raw)) return Uint8Array.from(raw);
+  return new Uint8Array(0);
 }
 
 function idbGet(db, path) {
   return new Promise((resolve, reject) => {
-    const tx = db.transaction("entries", "readonly");
+    let tx;
+    try {
+      tx = db.transaction("entries", "readonly");
+    } catch (err) {
+      reject(err);
+      return;
+    }
     const req = tx.objectStore("entries").get(path);
     req.onsuccess = () => resolve(req.result || null);
-    req.onerror = () => reject(req.error || new Error("IndexedDB get failed"));
+    req.onerror = () => reject(req.error || tx.error || new Error("IndexedDB get failed"));
+    tx.onabort = () => reject(tx.error || req.error || new Error("IndexedDB get aborted"));
   });
 }
 
 function idbPut(db, record) {
   return new Promise((resolve, reject) => {
-    const tx = db.transaction("entries", "readwrite");
+    let settled = false;
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+    let tx;
+    try {
+      tx = db.transaction("entries", "readwrite");
+    } catch (err) {
+      fail(err);
+      return;
+    }
     const req = tx.objectStore("entries").put(record);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error || new Error("IndexedDB put failed"));
+    req.onerror = () => fail(req.error || tx.error || new Error("IndexedDB put failed"));
+    tx.onerror = () => fail(tx.error || req.error || new Error("IndexedDB put failed"));
+    tx.onabort = () => fail(tx.error || req.error || domError("QuotaExceededError", "IndexedDB put aborted"));
+    tx.oncomplete = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
   });
 }
 
 function idbDelete(db, path) {
   return new Promise((resolve, reject) => {
-    const tx = db.transaction("entries", "readwrite");
+    let settled = false;
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+    let tx;
+    try {
+      tx = db.transaction("entries", "readwrite");
+    } catch (err) {
+      fail(err);
+      return;
+    }
     const req = tx.objectStore("entries").delete(path);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error || new Error("IndexedDB delete failed"));
+    req.onerror = () => fail(req.error || tx.error || new Error("IndexedDB delete failed"));
+    tx.onerror = () => fail(tx.error || req.error || new Error("IndexedDB delete failed"));
+    tx.onabort = () => fail(tx.error || req.error || new Error("IndexedDB delete aborted"));
+    tx.oncomplete = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
   });
 }
 
 function idbAllKeys(db) {
   return new Promise((resolve, reject) => {
-    const tx = db.transaction("entries", "readonly");
+    let tx;
+    try {
+      tx = db.transaction("entries", "readonly");
+    } catch (err) {
+      reject(err);
+      return;
+    }
     const req = tx.objectStore("entries").getAllKeys();
     req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
-    req.onerror = () => reject(req.error || new Error("IndexedDB getAllKeys failed"));
+    req.onerror = () => reject(req.error || tx.error || new Error("IndexedDB getAllKeys failed"));
+    tx.onabort = () => reject(tx.error || req.error || new Error("IndexedDB getAllKeys aborted"));
   });
+}
+
+async function openAndEnsureIdbRoot(dbName) {
+  const db = await openIdbDatabase(dbName);
+  if (!db.objectStoreNames || !db.objectStoreNames.contains("entries")) {
+    try { db.close(); } catch {}
+    throw domError("NotFoundError", "IndexedDB entries store missing");
+  }
+  const existingRoot = await idbGet(db, "/");
+  if (!existingRoot || existingRoot.kind !== "directory") {
+    await idbPut(db, { path: "/", kind: "directory", name: "", lastModified: Date.now() });
+  }
+  return db;
 }
 
 export async function createIndexedDbDirectoryHandle(dbName = "csg-dusk-vfs-v1") {
@@ -572,13 +677,16 @@ export async function createIndexedDbDirectoryHandle(dbName = "csg-dusk-vfs-v1")
   }
   let db;
   try {
-    db = await openIdbDatabase(dbName);
+    db = await openAndEnsureIdbRoot(dbName);
   } catch {
-    return null;
-  }
-  const existingRoot = await idbGet(db, "/");
-  if (!existingRoot) {
-    await idbPut(db, { path: "/", kind: "directory", name: "", lastModified: Date.now() });
+    // Recover once from a corrupted or schema-mismatched IndexedDB store.
+    const deleted = await deleteIdbDatabase(dbName);
+    if (!deleted) return null;
+    try {
+      db = await openAndEnsureIdbRoot(dbName);
+    } catch {
+      return null;
+    }
   }
 
   const makeFileHandle = (fullPath, name) => ({
@@ -591,8 +699,10 @@ export async function createIndexedDbDirectoryHandle(dbName = "csg-dusk-vfs-v1")
     async getFile() {
       const rec = await idbGet(db, fullPath);
       if (!rec || rec.kind !== "file") throw domError("NotFoundError");
-      const bytes = rec.data instanceof Uint8Array ? rec.data.slice() : new Uint8Array(rec.data || 0);
-      const lastModified = rec.lastModified || Date.now();
+      const bytes = normalizeIdbBytes(rec.data);
+      const lastModified = typeof rec.lastModified === "number" && Number.isFinite(rec.lastModified)
+        ? rec.lastModified
+        : Date.now();
       if (typeof File === "function") {
         return new File([bytes], name, { lastModified });
       }
@@ -608,7 +718,7 @@ export async function createIndexedDbDirectoryHandle(dbName = "csg-dusk-vfs-v1")
       let buffer = new Uint8Array(0);
       if (options?.keepExistingData) {
         const rec = await idbGet(db, fullPath);
-        if (rec?.data) buffer = new Uint8Array(rec.data).slice();
+        if (rec?.data) buffer = normalizeIdbBytes(rec.data);
       }
       let offset = 0;
       let closed = false;

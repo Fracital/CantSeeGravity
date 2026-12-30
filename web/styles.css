@@ -20,6 +20,8 @@
 html, body, #csg-root {
   height: 100%;
   width: 100%;
+  background-color: #05000a;
+  color: #fbf3e4;
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 14px;
 }

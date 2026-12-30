@@ -18,12 +18,53 @@
 import { openReviewDiffView } from "./review_diff_view.js";
 import { renderSwarmPanel } from "./swarm_panel.js";
 import {
+  mountWorkspaceFilesView,
+  openWorkspaceFilesView
+} from "./workspace_files_view.js";
+import {
+  mountArtifactsView,
+  renderArtifactsViewHtml,
+  classifyArtifactType,
+  filterArtifacts
+} from "./artifacts_view.js";
+import {
+  isImageFilePath,
+  mountPhotoViewer,
+  openPhotoViewerInAuxPanel,
+  PHOTO_VIEWER_TESTIDS
+} from "./photo_viewer.js";
+import {
+  OVERVIEW_HUB_SECTIONS,
+  ensureSubagentsTasksStyle,
+  filterOverviewSearchItems,
+  mountOverviewHub,
+  mountSubagentsListView,
+  mountSubagentDetailView,
+  mountBackgroundTasksListView,
+  mountBackgroundTaskDetailView
+} from "./subagents_tasks_view.js";
+import {
   renderReviewDetail as renderBridgeReviewDetail,
   renderSubagentRow as renderBridgeSubagentRow,
   renderBackgroundTaskRow as renderBridgeBackgroundTaskRow,
   renderGoalRow as renderBridgeGoalRow,
   renderArtifactRow as renderBridgeArtifactRow,
 } from "../extracted/astro_surface_bridge.js";
+
+export {
+  isImageFilePath,
+  mountPhotoViewer,
+  openPhotoViewerInAuxPanel,
+  PHOTO_VIEWER_TESTIDS,
+  OVERVIEW_HUB_SECTIONS,
+  ensureSubagentsTasksStyle,
+  filterOverviewSearchItems,
+  mountOverviewHub,
+  mountSubagentsListView,
+  mountSubagentDetailView,
+  mountBackgroundTasksListView,
+  mountBackgroundTaskDetailView
+};
 
 export const OVERVIEW_SURFACE_ID = 35; /* CSG_SURF_ID_OVERVIEW */
 
@@ -954,7 +995,7 @@ const SECTION_BTN_CLASS = "flex w-full items-center gap-1.5 rounded-lg border-no
 const SECTION_CHEVRON_CLASS = "shrink-0 text-muted-foreground group-hover:text-secondary-foreground transition-[color,opacity,transform] duration-150 can-hover:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-opacity";
 
 function escapeHtml(s) {
-  return String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
 function readOverviewOpenPref(fallback = true) {
@@ -1038,14 +1079,11 @@ function resolveOverviewApiBase(overrideBase) {
   if (typeof overrideBase === "string" && overrideBase.length > 0) {
     return overrideBase.replace(/\/+$/, "");
   }
-  const winBase = typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string"
-    ? window.__CSG_API_BASE__.trim()
-    : "";
-  if (winBase) return winBase.replace(/\/+$/, "");
-  const host = typeof location !== "undefined" && typeof location.hostname === "string"
-    ? location.hostname
-    : "";
-  return host === "cantseegravity.int.eli.gift" ? "https://cantseegravity.env.int.eli.gift" : "";
+  const winBase =
+    (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
+    (typeof window !== "undefined" && window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
+    "";
+  return winBase ? winBase.replace(/\/+$/, "") : "";
 }
 
 export function openArtifactInAuxPanel({
@@ -1072,6 +1110,17 @@ export function openArtifactInAuxPanel({
   if (auxHost) {
     auxHost.setAttribute("data-aux-pane-open", "true");
     auxHost.setAttribute("data-side-panel-open", "true");
+  }
+  if (isImageFilePath(targetPath)) {
+    const fetcher = typeof fetchFn === "function" ? fetchFn : (typeof fetch === "function" ? fetch : null);
+    const handle = openPhotoViewerInAuxPanel({
+      path: targetPath,
+      title: title || targetPath.split(/[\\/]/).pop() || "Image",
+      remoteBase,
+      conversationId,
+      fetchFn: fetcher
+    });
+    if (handle) return true;
   }
   if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
     const openEv = new CustomEvent("csg:open-file", { detail: { path: targetPath, title }, cancelable: true });
@@ -1117,6 +1166,184 @@ export function openArtifactInAuxPanel({
     }
   }
   return true;
+}
+
+export function openArtifactsSeeAllInAuxPanel({
+  artifacts = [],
+  remoteBase = "",
+  conversationId = "",
+  viewMode = "",
+  category = "all",
+  query = "",
+  vfs = null,
+  fetchFn = null,
+  onOpenArtifact = null,
+  onBack = null
+} = {}) {
+  remoteBase = resolveOverviewApiBase(remoteBase);
+  if (typeof document === "undefined") return null;
+
+  if (document.body) document.body.dataset.auxOpen = "true";
+  const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
+  if (auxToggleBtn) auxToggleBtn.setAttribute("aria-expanded", "true");
+  const auxHost = document.querySelector("[data-aux-pane-open]");
+  if (auxHost) {
+    auxHost.setAttribute("data-aux-pane-open", "true");
+    auxHost.setAttribute("data-side-panel-open", "true");
+  }
+
+  const list = Array.isArray(artifacts) && artifacts.length > 0
+    ? artifacts
+    : (activeOverviewHandle && typeof activeOverviewHandle.getArtifacts === "function"
+      ? activeOverviewHandle.getArtifacts()
+      : []);
+
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+    const ev = new CustomEvent("csg:open-aux-view", {
+      detail: {
+        view: "Artifacts",
+        tab: "Artifacts",
+        artifacts: list,
+        conversationId,
+        remoteBase,
+        viewMode,
+        category,
+        query
+      },
+      cancelable: true
+    });
+    window.dispatchEvent(ev);
+    if (ev.defaultPrevented) return { delegated: true };
+  }
+
+  const auxSlot = document.getElementById("csg-slot-aux");
+  if (!auxSlot) return null;
+  return mountArtifactsView(auxSlot, {
+    artifacts: list,
+    remoteBase,
+    conversationId,
+    viewMode: viewMode || undefined,
+    category,
+    query,
+    vfs,
+    fetchFn,
+    onOpenArtifact: onOpenArtifact || ((art) => {
+      openArtifactInAuxPanel({
+        path: art.path || art.uri || "",
+        uri: art.uri || art.path || "",
+        title: art.title || art.name || "",
+        remoteBase,
+        conversationId,
+        fetchFn
+      });
+    }),
+    onBack
+  });
+}
+
+export function openSubagentsSeeAllInAuxPanel({
+  subagents = [],
+  remoteBase = "",
+  conversationId = "",
+  fetchFn = null,
+  fetchLive = true,
+  onBack = null
+} = {}) {
+  if (typeof document === "undefined") return null;
+  if (document.body) document.body.dataset.auxOpen = "true";
+  const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
+  if (auxToggleBtn) auxToggleBtn.setAttribute("aria-expanded", "true");
+  const auxSlot = document.getElementById("csg-slot-aux");
+  if (!auxSlot) return null;
+  return mountSubagentsListView(auxSlot, {
+    subagents,
+    remoteBase: resolveOverviewApiBase(remoteBase),
+    conversationId,
+    fetchFn,
+    fetchLive,
+    onBack
+  });
+}
+
+export function openSubagentDetailInAuxPanel(subagent, {
+  remoteBase = "",
+  conversationId = "",
+  fetchFn = null,
+  fetchLive = true,
+  onBack = null
+} = {}) {
+  if (typeof document === "undefined") return null;
+  if (document.body) document.body.dataset.auxOpen = "true";
+  const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
+  if (auxToggleBtn) auxToggleBtn.setAttribute("aria-expanded", "true");
+  const auxSlot = document.getElementById("csg-slot-aux");
+  if (!auxSlot) return null;
+  return mountSubagentDetailView(auxSlot, subagent, {
+    remoteBase: resolveOverviewApiBase(remoteBase),
+    conversationId,
+    fetchFn,
+    fetchLive,
+    onBack
+  });
+}
+
+export function openBackgroundTasksSeeAllInAuxPanel({
+  backgroundTasks = [],
+  remoteBase = "",
+  conversationId = "",
+  fetchFn = null,
+  fetchLive = true,
+  onBack = null
+} = {}) {
+  if (typeof document === "undefined") return null;
+  if (document.body) document.body.dataset.auxOpen = "true";
+  const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
+  if (auxToggleBtn) auxToggleBtn.setAttribute("aria-expanded", "true");
+  const auxSlot = document.getElementById("csg-slot-aux");
+  if (!auxSlot) return null;
+  return mountBackgroundTasksListView(auxSlot, {
+    backgroundTasks,
+    remoteBase: resolveOverviewApiBase(remoteBase),
+    conversationId,
+    fetchFn,
+    fetchLive,
+    onBack
+  });
+}
+
+export function openBackgroundTaskDetailInAuxPanel(task, {
+  remoteBase = "",
+  conversationId = "",
+  fetchFn = null,
+  fetchLive = true,
+  onBack = null
+} = {}) {
+  if (typeof document === "undefined") return null;
+  if (document.body) document.body.dataset.auxOpen = "true";
+  const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
+  if (auxToggleBtn) auxToggleBtn.setAttribute("aria-expanded", "true");
+  const auxSlot = document.getElementById("csg-slot-aux");
+  if (!auxSlot) return null;
+  return mountBackgroundTaskDetailView(auxSlot, task, {
+    remoteBase: resolveOverviewApiBase(remoteBase),
+    conversationId,
+    fetchFn,
+    fetchLive,
+    onBack
+  });
+}
+
+export function openOverviewHubInAuxPanel(options = {}) {
+  if (typeof document === "undefined") return null;
+  if (document.body) document.body.dataset.auxOpen = "true";
+  const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
+  if (auxToggleBtn) auxToggleBtn.setAttribute("aria-expanded", "true");
+  const auxSlot = document.getElementById("csg-slot-aux");
+  if (!auxSlot) return null;
+  return mountOverviewHub(auxSlot, {
+    ...options,
+    remoteBase: resolveOverviewApiBase(options.remoteBase)
+  });
 }
 
 export function openAuxSidePanel(tab, opts = null) {
@@ -1172,9 +1399,12 @@ export function openOrToggleInlineTerminal({ forceOpen = false } = {}) {
     } else {
       const auxSlot = document.getElementById("csg-slot-aux");
       if (auxSlot && !auxSlot.querySelector('iframe[src*="/ui/terminal/"]')) {
-        const wsName = document.getElementById("csg-workspace-label")?.textContent?.trim() || "";
-        const termSrc = wsName && !/\s/.test(wsName)
-          ? `/ui/terminal/index.html?cwd=${encodeURIComponent("/home/dev/src/" + wsName)}`
+        const wsLabelEl = document.getElementById("csg-workspace-label");
+        const wsPath = (typeof window !== "undefined" && typeof window.__CSG_ACTIVE_WORKSPACE_PATH__ === "string"
+          ? window.__CSG_ACTIVE_WORKSPACE_PATH__.trim()
+          : "") || (wsLabelEl?.dataset?.workspacePath || "").trim();
+        const termSrc = wsPath
+          ? `/ui/terminal/index.html?cwd=${encodeURIComponent(wsPath)}`
           : "/ui/terminal/index.html";
         auxSlot.innerHTML =
           `<iframe src="${termSrc}" title="Terminal" class="w-full h-full border-0 bg-background" style="min-height:280px;"></iframe>`;
@@ -1753,7 +1983,11 @@ export function mountOverviewPanel(containerEl, options = {}) {
         } else if (tab === "Terminal") {
           openOrToggleInlineTerminal({ forceOpen: true });
         } else if (tab === "Files") {
+          const hasDockedStrip = typeof document !== "undefined" && Boolean(document.getElementById("side-panel-tab-strip-scroller"));
           openAuxSidePanel("Files", { remoteBase, conversationId: state.conversationId });
+          if (!hasDockedStrip) {
+            openWorkspaceFilesView({ remoteBase, conversationId: state.conversationId });
+          }
         } else if (tab === "Plugins") {
           ev.stopPropagation();
           clearPluginsHoverClose();
@@ -1839,11 +2073,41 @@ export function mountOverviewPanel(containerEl, options = {}) {
     }
     renderUsageInsideOverview(false);
     const tasksSeeAll = containerEl.querySelector('[data-overview-tasks-see-all="true"]');
-    if (tasksSeeAll) tasksSeeAll.addEventListener("click", () => { state.showAllTasks = !state.showAllTasks; paint(); });
+    if (tasksSeeAll) {
+      tasksSeeAll.addEventListener("click", () => {
+        const hasDockedAux = typeof document !== "undefined" && Boolean(document.getElementById("csg-slot-aux"));
+        if (hasDockedAux) {
+          openBackgroundTasksSeeAllInAuxPanel({
+            backgroundTasks: state.backgroundTasks,
+            remoteBase,
+            conversationId: state.conversationId,
+            fetchFn: fetchImpl
+          });
+          return;
+        }
+        state.showAllTasks = !state.showAllTasks;
+        paint();
+      });
+    }
     const goalsSeeAll = containerEl.querySelector('[data-overview-goals-see-all="true"]');
     if (goalsSeeAll) goalsSeeAll.addEventListener("click", () => { state.showAllGoals = !state.showAllGoals; paint(); });
     const artSeeAll = containerEl.querySelector('[data-overview-artifacts-see-all="true"]');
-    if (artSeeAll) artSeeAll.addEventListener("click", () => { state.showAllArtifacts = !state.showAllArtifacts; paint(); });
+    if (artSeeAll) {
+      artSeeAll.addEventListener("click", () => {
+        const hasDockedAux = typeof document !== "undefined" && Boolean(document.getElementById("csg-slot-aux"));
+        if (hasDockedAux) {
+          openArtifactsSeeAllInAuxPanel({
+            artifacts: state.artifacts,
+            remoteBase,
+            conversationId: state.conversationId,
+            fetchFn: fetchImpl
+          });
+          return;
+        }
+        state.showAllArtifacts = !state.showAllArtifacts;
+        paint();
+      });
+    }
     for (const goalBtn of containerEl.querySelectorAll("[data-goal-id]")) {
       goalBtn.addEventListener("click", () => {
         window.dispatchEvent(new CustomEvent("csg:goal-click", {
@@ -1860,6 +2124,16 @@ export function mountOverviewPanel(containerEl, options = {}) {
     const seeAllBtn = containerEl.querySelector('[data-overview-see-all="true"]');
     if (seeAllBtn) {
       seeAllBtn.addEventListener("click", () => {
+        const hasDockedAux = typeof document !== "undefined" && Boolean(document.getElementById("csg-slot-aux"));
+        if (hasDockedAux) {
+          openSubagentsSeeAllInAuxPanel({
+            subagents: state.subagents,
+            remoteBase,
+            conversationId: state.conversationId,
+            fetchFn: fetchImpl
+          });
+          return;
+        }
         state.showAllSubagents = !state.showAllSubagents;
         paint();
       });
@@ -2053,6 +2327,15 @@ export function mountOverviewPanel(containerEl, options = {}) {
       ? `${remoteBase}/api/conversations/${encodeURIComponent(reqCid)}/overview`
       : `${remoteBase}/api/overview`;
     const fallbackUrl = reqCid ? `${remoteBase}/api/overview${qs}` : null;
+
+    const isGuestNoRemote =
+      typeof window !== "undefined" &&
+      window.__CSG_SSR_STATE__ &&
+      window.__CSG_SSR_STATE__.authenticated === false &&
+      !window.__APP_CONFIG__;
+    if (isGuestNoRemote) {
+      return Promise.resolve(null);
+    }
 
     const loadOverviewJson = () => fetchImpl(primaryUrl, fetchOpts)
       .then((r) => (r && r.ok ? r.json().catch(() => null) : null))
@@ -2291,7 +2574,29 @@ if (typeof window !== "undefined") {
     renderGoalRowHtml,
     renderArtifactRowHtml,
     isSafeArtifactPath,
+    isImageFilePath,
+    mountPhotoViewer,
+    openPhotoViewerInAuxPanel,
+    PHOTO_VIEWER_TESTIDS,
     openArtifactInAuxPanel,
+    openArtifactsSeeAllInAuxPanel,
+    openSubagentsSeeAllInAuxPanel,
+    openSubagentDetailInAuxPanel,
+    openBackgroundTasksSeeAllInAuxPanel,
+    openBackgroundTaskDetailInAuxPanel,
+    openOverviewHubInAuxPanel,
+    OVERVIEW_HUB_SECTIONS,
+    filterOverviewSearchItems,
+    mountOverviewHub,
+    mountSubagentsListView,
+    mountSubagentDetailView,
+    mountBackgroundTasksListView,
+    mountBackgroundTaskDetailView,
+    mountArtifactsView,
+    renderArtifactsViewHtml,
+    classifyArtifactType,
+    filterArtifacts,
+    getArtifacts: () => (activeOverviewHandle ? activeOverviewHandle.getArtifacts() : []),
     openAuxSidePanel,
     openOrToggleInlineTerminal,
     renderSwarmPanel,

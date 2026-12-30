@@ -122,14 +122,40 @@ function readSsrSshHosts() {
   return [];
 }
 
+function getOrCreateBrowserDeviceId() {
+  const key = "csg.device.id.v1";
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      const existing = String(window.localStorage.getItem(key) || "").trim();
+      if (existing && /^[a-zA-Z0-9._-]{4,64}$/.test(existing)) return existing;
+    }
+  } catch (_) {}
+  let generated = "";
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      generated = `dev-${crypto.randomUUID().slice(0, 12)}`;
+    } else if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+      const bytes = new Uint8Array(6);
+      crypto.getRandomValues(bytes);
+      generated = `dev-${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+    }
+  } catch (_) {}
+  if (!generated) generated = `dev-${Date.now().toString(36)}`;
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem(key, generated);
+    }
+  } catch (_) {}
+  return generated;
+}
+
 export function createRemoteHubController(options = {}) {
   const apiBase = options.apiBase || "";
-  const defaultEnvBase =
-    typeof window !== "undefined" &&
-    window.location &&
-    /(?:^|\.)cantseegravity\.int\.eli\.gift$/i.test(String(window.location.hostname || ""))
-      ? "https://cantseegravity.env.int.eli.gift"
-      : "";
+  const defaultEnvBase = (
+    (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
+    (typeof window !== "undefined" && window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
+    ""
+  ).replace(/\/+$/, "");
   const remoteEnvBase = options.remoteEnvBase || defaultEnvBase;
   const initialHosts = Array.isArray(options.sshHosts)
     ? normalizeSshHostList(options.sshHosts)
@@ -146,11 +172,9 @@ export function createRemoteHubController(options = {}) {
     },
     remoteAuthority: "",
     connState: "connected",
-    deviceId: "dev-web-current",
+    deviceId: getOrCreateBrowserDeviceId(),
     deviceTrust: "pending",
-    trustedDevices: [
-      { id: "dev-web-current", label: "Current Browser", state: "pending" },
-    ],
+    trustedDevices: [],
     sshHosts: initialHosts,
     activeEnv: "",
     envSubmenuOpen: false,
@@ -280,6 +304,15 @@ export function createRemoteHubController(options = {}) {
 
   async function fetchSshHosts(baseOverride) {
     const base = baseOverride || remoteEnvBase;
+    if (
+      !baseOverride &&
+      typeof window !== "undefined" &&
+      window.__CSG_SSR_STATE__ &&
+      window.__CSG_SSR_STATE__.authenticated === false &&
+      !window.__APP_CONFIG__
+    ) {
+      return { ok: false, hosts: state.sshHosts };
+    }
     const candidates = [`${base}/api/ssh/hosts`, `${base}/api/remote/hosts`, `${base}/api/ssh`];
     for (const url of candidates) {
       try {
@@ -304,6 +337,15 @@ export function createRemoteHubController(options = {}) {
 
   async function probeDevboxModels(baseOverride) {
     const base = baseOverride || remoteEnvBase;
+    if (
+      !baseOverride &&
+      typeof window !== "undefined" &&
+      window.__CSG_SSR_STATE__ &&
+      window.__CSG_SSR_STATE__.authenticated === false &&
+      !window.__APP_CONFIG__
+    ) {
+      return { ok: false, count: state.hydrated.models.length, models: state.hydrated.models };
+    }
     try {
       const [modelsRes] = await Promise.allSettled([
         secureFetchAbsoluteJson(`${base}/api/models`, { method: "GET" }),
@@ -659,11 +701,11 @@ export function createRemoteHubController(options = {}) {
   width: 100%;
   max-width: min(560px, calc(100vw - 32px));
   margin: auto;
-  border-radius: 14px;
-  border: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.08)));
-  background: color-mix(in srgb, var(--agy-theme-card, var(--card, #131317)) 86%, transparent);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  border-radius: 16px;
+  border: 1px solid var(--agy-theme-border, var(--card-border, rgba(255, 255, 255, 0.08)));
+  background: color-mix(in srgb, var(--agy-theme-card, var(--card, #131317)) 96%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 20px 56px -16px rgb(0 0 0 / 0.72), 0 4px 14px -4px rgb(0 0 0 / 0.45);
   box-sizing: border-box;
 }
@@ -678,7 +720,7 @@ export function createRemoteHubController(options = {}) {
   justify-content: center;
   padding: 16px;
   box-sizing: border-box;
-  z-index: 5000;
+  z-index: 2147482150;
 }
 #csg-remote-trust-dialog [data-testid="ssh-connect-host-input"] {
   color-scheme: dark;
@@ -891,17 +933,30 @@ export function createRemoteHubController(options = {}) {
     const useCustomRemote = shouldUseCustomRemote();
     let firejailPanelCtrl = null;
 
+    const prevFocus =
+      typeof document !== "undefined" &&
+      typeof HTMLElement !== "undefined" &&
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     const portal = document.createElement("div");
     portal.setAttribute("data-base-ui-portal", "");
 
     const backdrop = document.createElement("div");
     backdrop.setAttribute("data-modal-shell", "");
     backdrop.setAttribute("data-testid", "modal-backdrop");
-    backdrop.className = "fixed inset-0 animate-backdropFadeIn bg-black/25 z-[5000]";
+    backdrop.className = "fixed inset-0 animate-backdropFadeIn bg-black/55 backdrop-blur-[2px] z-[2147482150]";
+    if (backdrop.style) {
+      backdrop.style.zIndex = "2147482150";
+      backdrop.style.background = "rgba(0, 0, 0, 0.55)";
+      backdrop.style.backdropFilter = "blur(2px)";
+      backdrop.style.webkitBackdropFilter = "blur(2px)";
+    }
 
     const centerWrap = document.createElement("div");
     centerWrap.setAttribute("data-csg-remote-center", "1");
-    centerWrap.className = "flex items-center justify-center p-4 animate-modalFadeIn z-[5000] fixed inset-0";
+    centerWrap.className = "flex items-center justify-center p-4 animate-modalFadeIn z-[2147482150] fixed inset-0";
+    if (centerWrap.style) centerWrap.style.zIndex = "2147482151";
 
     const dlg = document.createElement("div");
     dlg.id = "csg-remote-trust-dialog";
@@ -944,6 +999,9 @@ export function createRemoteHubController(options = {}) {
         activeDialogCtx = null;
       }
       portal.remove();
+      if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === "function") {
+        try { prevFocus.focus({ preventScroll: true }); } catch (_) { prevFocus.focus(); }
+      }
     };
 
     const onKeyDown = (ev) => {
@@ -1038,7 +1096,7 @@ export function createRemoteHubController(options = {}) {
                 ? "background:color-mix(in srgb,var(--primary,#2F71E3) 8%,transparent);"
                 : "";
               const statusBadge = active
-                ? `<span class="csg-settings-status-pill" data-status="connected" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;background:color-mix(in srgb,var(--success,#7aae66) 20%,transparent);color:var(--success,#7aae66);">Connected</span>`
+                ? `<span class="csg-settings-status-pill" data-status="connected" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;background:var(--secondary,rgba(255,255,255,0.075));color:var(--foreground,#fff);">Connected</span>`
                 : `<span class="shrink-0 text-muted-foreground" style="opacity:0.6;">${REMOTE_HUB_ICONS.chevronRight14}</span>`;
               return (
                 `<button type="button" data-testid="ssh-connect-host-option" data-ssh-host="${aliasAttr}"` +

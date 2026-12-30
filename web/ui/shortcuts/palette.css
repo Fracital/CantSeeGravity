@@ -7,8 +7,8 @@
  * (S2, s_d, r_d, q_d, p_d, n_d, m_d, WI, YI).
  */
 
-:root,
-body[data-agy-theme].dark {
+:root:not(.agy-custom-theme-active),
+html:not(.agy-custom-theme-active) body[data-agy-theme].dark {
   --background: #070708;
   --shell: #111114;
   --sidebar: #111114;
@@ -170,7 +170,7 @@ body .no-focus-ring:focus-visible {
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  z-index: 5050;
+  z-index: 2147482400;
   padding-top: 25vh;
   padding-left: max(0.75rem, env(safe-area-inset-left));
   padding-right: max(0.75rem, env(safe-area-inset-right));
@@ -205,9 +205,26 @@ body .no-focus-ring:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  overflow-x: hidden;
   overflow-y: auto;
   max-height: 50vh;
   padding: 0.25rem;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground, #e8eaed) 18%, transparent) transparent;
+}
+
+[data-testid="fastpick"] [role="listbox"]::-webkit-scrollbar {
+  display: block;
+  width: 6px;
+}
+
+[data-testid="fastpick"] [role="listbox"]::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[data-testid="fastpick"] [role="listbox"]::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--foreground, #e8eaed) 18%, transparent);
+  border-radius: 9999px;
 }
 
 @media (max-width: 767px) {

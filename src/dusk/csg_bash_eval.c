@@ -2400,6 +2400,19 @@ typedef struct csg_redir_saved {
     char *err_path;
 } csg_redir_saved_t;
 
+static const char *bash_vfs_err_str(int rc) {
+    switch (rc) {
+        case CSG_VFS_ERR_EACCES: return "Permission denied";
+        case CSG_VFS_ERR_EROFS: return "Read-only file system";
+        case CSG_VFS_ERR_EISDIR: return "Is a directory";
+        case CSG_VFS_ERR_ENOTDIR: return "Not a directory";
+        case CSG_VFS_ERR_ENOSPC: return "No space left on device";
+        case CSG_VFS_ERR_ENAMETOOLONG: return "File name too long";
+        case CSG_VFS_ERR_ELOOP: return "Too many levels of symbolic links";
+        default: return "No such file or directory";
+    }
+}
+
 static int apply_redirs(csg_bash_t *sh, const csg_redir_t *redirs,
                         size_t count, csg_exec_ctx_t *base,
                         csg_exec_ctx_t *eff, csg_redir_saved_t *sv) {
@@ -2450,7 +2463,9 @@ static int apply_redirs(csg_bash_t *sh, const csg_redir_t *redirs,
             if (rc != CSG_VFS_OK) {
                 csg_sbuf_append_str(base->err, "bash: ");
                 csg_sbuf_append_str(base->err, tgt);
-                csg_sbuf_append_str(base->err, ": No such file or directory\n");
+                csg_sbuf_append_str(base->err, ": ");
+                csg_sbuf_append_str(base->err, bash_vfs_err_str(rc));
+                csg_sbuf_append_char(base->err, '\n');
                 free(tgt);
                 return -1;
             }
@@ -2507,33 +2522,48 @@ static int apply_redirs(csg_bash_t *sh, const csg_redir_t *redirs,
     return 0;
 }
 
-static void finish_redirs(csg_bash_t *sh, csg_exec_ctx_t *base, csg_redir_saved_t *sv) {
-    if (sv->merge_err_to_out && sv->cap_err.len > 0) {
-        if (sv->redir_out_file) {
-            csg_sbuf_append(&sv->cap_out, sv->cap_err.data, sv->cap_err.len);
-        } else {
-            csg_sbuf_append(base->out, sv->cap_err.data, sv->cap_err.len);
+static int finish_redirs(csg_bash_t *sh, csg_exec_ctx_t *base, csg_redir_saved_t *sv, bool flush) {
+    int err = 0;
+    if (flush) {
+        if (sv->merge_err_to_out && sv->cap_err.len > 0) {
+            if (sv->redir_out_file) {
+                csg_sbuf_append(&sv->cap_out, sv->cap_err.data, sv->cap_err.len);
+            } else {
+                csg_sbuf_append(base->out, sv->cap_err.data, sv->cap_err.len);
+            }
         }
-    }
-    if (sv->merge_out_to_err && sv->cap_out.len > 0) {
-        csg_sbuf_append(base->err, sv->cap_out.data, sv->cap_out.len);
-    }
-    if (sv->redir_out_file && sv->out_path && sh->vfs) {
-        const char *d = sv->cap_out.data ? sv->cap_out.data : "";
-        if (sv->redir_out_append) {
-            csg_vfs_append_file(sh->vfs, sv->out_path, d, sv->cap_out.len);
-        } else {
-            csg_vfs_write_file(sh->vfs, sv->out_path, d, sv->cap_out.len,
-                               CSG_VFS_DEFAULT_FILE_MODE);
+        if (sv->merge_out_to_err && sv->cap_out.len > 0) {
+            csg_sbuf_append(base->err, sv->cap_out.data, sv->cap_out.len);
         }
-    }
-    if (sv->redir_err_file && sv->err_path && sh->vfs) {
-        const char *d = sv->cap_err.data ? sv->cap_err.data : "";
-        if (sv->redir_err_append) {
-            csg_vfs_append_file(sh->vfs, sv->err_path, d, sv->cap_err.len);
-        } else {
-            csg_vfs_write_file(sh->vfs, sv->err_path, d, sv->cap_err.len,
-                               CSG_VFS_DEFAULT_FILE_MODE);
+        if (sv->redir_out_file && sv->out_path && sh->vfs) {
+            const char *d = sv->cap_out.data ? sv->cap_out.data : "";
+            int wrc = sv->redir_out_append
+                ? csg_vfs_append_file(sh->vfs, sv->out_path, d, sv->cap_out.len)
+                : csg_vfs_write_file(sh->vfs, sv->out_path, d, sv->cap_out.len,
+                                     CSG_VFS_DEFAULT_FILE_MODE);
+            if (wrc != CSG_VFS_OK) {
+                csg_sbuf_append_str(base->err, "bash: ");
+                csg_sbuf_append_str(base->err, sv->out_path);
+                csg_sbuf_append_str(base->err, ": ");
+                csg_sbuf_append_str(base->err, bash_vfs_err_str(wrc));
+                csg_sbuf_append_char(base->err, '\n');
+                err = -1;
+            }
+        }
+        if (sv->redir_err_file && sv->err_path && sh->vfs) {
+            const char *d = sv->cap_err.data ? sv->cap_err.data : "";
+            int wrc = sv->redir_err_append
+                ? csg_vfs_append_file(sh->vfs, sv->err_path, d, sv->cap_err.len)
+                : csg_vfs_write_file(sh->vfs, sv->err_path, d, sv->cap_err.len,
+                                     CSG_VFS_DEFAULT_FILE_MODE);
+            if (wrc != CSG_VFS_OK) {
+                csg_sbuf_append_str(base->err, "bash: ");
+                csg_sbuf_append_str(base->err, sv->err_path);
+                csg_sbuf_append_str(base->err, ": ");
+                csg_sbuf_append_str(base->err, bash_vfs_err_str(wrc));
+                csg_sbuf_append_char(base->err, '\n');
+                err = -1;
+            }
         }
     }
     csg_sbuf_free(&sv->cap_out);
@@ -2541,13 +2571,14 @@ static void finish_redirs(csg_bash_t *sh, csg_exec_ctx_t *base, csg_redir_saved_
     free(sv->stdin_override);
     free(sv->out_path);
     free(sv->err_path);
+    return err;
 }
 
 static int eval_simple(csg_bash_t *sh, const csg_ast_t *node, csg_exec_ctx_t *base) {
     csg_exec_ctx_t eff;
     csg_redir_saved_t sv;
     if (apply_redirs(sh, node->redirs, node->redir_count, base, &eff, &sv) != 0) {
-        finish_redirs(sh, base, &sv);
+        (void)finish_redirs(sh, base, &sv, false);
         return 1;
     }
 
@@ -2599,7 +2630,7 @@ static int eval_simple(csg_bash_t *sh, const csg_ast_t *node, csg_exec_ctx_t *ba
             }
             sh->recursion_depth--;
             free(script);
-            finish_redirs(sh, base, &sv);
+            if (finish_redirs(sh, base, &sv, true) != 0) rc = 1;
             return rc;
         }
     }
@@ -2622,7 +2653,7 @@ static int eval_simple(csg_bash_t *sh, const csg_ast_t *node, csg_exec_ctx_t *ba
             free(v);
         }
         free(argv);
-        finish_redirs(sh, base, &sv);
+        if (finish_redirs(sh, base, &sv, true) != 0) sh->last_status = 1;
         return sh->last_status;
     }
 
@@ -2708,7 +2739,7 @@ static int eval_simple(csg_bash_t *sh, const csg_ast_t *node, csg_exec_ctx_t *ba
     }
     for (size_t i = 0; i < argc; i++) free(argv[i]);
     free(argv);
-    finish_redirs(sh, base, &sv);
+    if (finish_redirs(sh, base, &sv, true) != 0) rc = 1;
     return rc;
 }
 
@@ -2793,19 +2824,19 @@ static int eval_ast(csg_bash_t *sh, const csg_ast_t *node, csg_exec_ctx_t *io) {
             csg_exec_ctx_t eff;
             csg_redir_saved_t sv;
             if (apply_redirs(sh, node->redirs, node->redir_count, io, &eff, &sv) != 0) {
-                finish_redirs(sh, io, &sv);
+                (void)finish_redirs(sh, io, &sv, false);
                 return 1;
             }
             csg_bash_t *sub = bash_clone_subshell(sh);
             if (!sub) {
-                finish_redirs(sh, io, &sv);
+                (void)finish_redirs(sh, io, &sv, false);
                 return 1;
             }
             rc = eval_ast(sub, node->as.group.body, &eff);
             if (sub->limit_hit) sh->limit_hit = true;
             sh->alloc_count = sub->alloc_count;
             csg_bash_destroy(sub);
-            finish_redirs(sh, io, &sv);
+            if (finish_redirs(sh, io, &sv, true) != 0) rc = 1;
             sh->last_status = rc;
             return rc;
         }
@@ -2814,11 +2845,11 @@ static int eval_ast(csg_bash_t *sh, const csg_ast_t *node, csg_exec_ctx_t *io) {
             csg_exec_ctx_t eff;
             csg_redir_saved_t sv;
             if (apply_redirs(sh, node->redirs, node->redir_count, io, &eff, &sv) != 0) {
-                finish_redirs(sh, io, &sv);
+                (void)finish_redirs(sh, io, &sv, false);
                 return 1;
             }
             rc = eval_ast(sh, node->as.group.body, &eff);
-            finish_redirs(sh, io, &sv);
+            if (finish_redirs(sh, io, &sv, true) != 0) rc = 1;
             sh->last_status = rc;
             return rc;
         }
@@ -2827,7 +2858,7 @@ static int eval_ast(csg_bash_t *sh, const csg_ast_t *node, csg_exec_ctx_t *io) {
             csg_exec_ctx_t eff;
             csg_redir_saved_t sv;
             if (apply_redirs(sh, node->redirs, node->redir_count, io, &eff, &sv) != 0) {
-                finish_redirs(sh, io, &sv);
+                (void)finish_redirs(sh, io, &sv, false);
                 return 1;
             }
             bool matched = false;
@@ -2842,7 +2873,7 @@ static int eval_ast(csg_bash_t *sh, const csg_ast_t *node, csg_exec_ctx_t *io) {
             if (!matched && node->as.if_stmt.else_body) {
                 rc = eval_ast(sh, node->as.if_stmt.else_body, &eff);
             }
-            finish_redirs(sh, io, &sv);
+            if (finish_redirs(sh, io, &sv, true) != 0) rc = 1;
             sh->last_status = rc;
             return rc;
         }
@@ -2851,7 +2882,7 @@ static int eval_ast(csg_bash_t *sh, const csg_ast_t *node, csg_exec_ctx_t *io) {
             csg_exec_ctx_t eff;
             csg_redir_saved_t sv;
             if (apply_redirs(sh, node->redirs, node->redir_count, io, &eff, &sv) != 0) {
-                finish_redirs(sh, io, &sv);
+                (void)finish_redirs(sh, io, &sv, false);
                 return 1;
             }
             char **items = NULL;
@@ -2900,7 +2931,7 @@ static int eval_ast(csg_bash_t *sh, const csg_ast_t *node, csg_exec_ctx_t *io) {
             sh->loop_depth--;
             for (size_t i = 0; i < icnt; i++) free(items[i]);
             free(items);
-            finish_redirs(sh, io, &sv);
+            if (finish_redirs(sh, io, &sv, true) != 0) rc = 1;
             sh->last_status = rc;
             return rc;
         }
@@ -2911,7 +2942,7 @@ static int eval_ast(csg_bash_t *sh, const csg_ast_t *node, csg_exec_ctx_t *io) {
             csg_exec_ctx_t eff;
             csg_redir_saved_t sv;
             if (apply_redirs(sh, node->redirs, node->redir_count, io, &eff, &sv) != 0) {
-                finish_redirs(sh, io, &sv);
+                (void)finish_redirs(sh, io, &sv, false);
                 return 1;
             }
             sh->loop_depth++;
@@ -2938,7 +2969,7 @@ static int eval_ast(csg_bash_t *sh, const csg_ast_t *node, csg_exec_ctx_t *io) {
                 }
             }
             sh->loop_depth--;
-            finish_redirs(sh, io, &sv);
+            if (finish_redirs(sh, io, &sv, true) != 0) rc = 1;
             sh->last_status = rc;
             return rc;
         }
@@ -2947,7 +2978,7 @@ static int eval_ast(csg_bash_t *sh, const csg_ast_t *node, csg_exec_ctx_t *io) {
             csg_exec_ctx_t eff;
             csg_redir_saved_t sv;
             if (apply_redirs(sh, node->redirs, node->redir_count, io, &eff, &sv) != 0) {
-                finish_redirs(sh, io, &sv);
+                (void)finish_redirs(sh, io, &sv, false);
                 return 1;
             }
             char *word = expand_word_scalar(sh, node->as.case_stmt.word, eff.err);
@@ -2966,7 +2997,7 @@ static int eval_ast(csg_bash_t *sh, const csg_ast_t *node, csg_exec_ctx_t *io) {
                 }
             }
             free(word);
-            finish_redirs(sh, io, &sv);
+            if (finish_redirs(sh, io, &sv, true) != 0) rc = 1;
             sh->last_status = rc;
             return rc;
         }

@@ -452,7 +452,14 @@ CSG_DUSK_EXPORT int32_t csg_dusk_vfs_import(uint32_t len) {
 	int rc = ensure_initialized();
 	if (rc != CSG_VFS_OK) return rc;
 	if (len == 0u || len > CSG_DUSK_IN_CAP) return CSG_VFS_ERR_EINVAL;
-	return csg_vfs_import_snapshot(&g_vfs, g_in_buf, (size_t)len);
+	rc = csg_vfs_import_snapshot(&g_vfs, g_in_buf, (size_t)len);
+	if (rc == CSG_VFS_OK && g_bash) {
+		const char *bcwd = csg_bash_get_cwd(g_bash);
+		if (!bcwd || !csg_vfs_is_dir(&g_vfs, bcwd)) {
+			(void)csg_bash_set_cwd(g_bash, g_vfs.cwd);
+		}
+	}
+	return rc;
 }
 
 CSG_DUSK_EXPORT int32_t csg_dusk_get_cwd(void) {
@@ -554,10 +561,14 @@ CSG_DUSK_EXPORT int32_t csg_dusk_sandbox_load_profile(uint32_t text_len) {
 	csg_firejail_profile_t prof;
 	csg_sandbox_policy_t next_policy;
 	csg_fj_err_t ferr;
+	uint32_t i = 0u;
 	int rc = ensure_initialized();
 	if (rc != CSG_VFS_OK) return rc;
 	if (text_len == 0u || text_len >= CSG_DUSK_IN_CAP || text_len > CSG_FJ_PROFILE_MAX_BYTES) {
 		return CSG_VFS_ERR_EINVAL;
+	}
+	for (i = 0u; i < text_len; i++) {
+		if (g_in_buf[i] == 0u) return CSG_VFS_ERR_EINVAL;
 	}
 	text = (char *)malloc((size_t)text_len + 1u);
 	if (!text) return CSG_VFS_ERR_ENOMEM;

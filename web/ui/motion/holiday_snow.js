@@ -576,7 +576,7 @@
       overlay = document.createElement("div");
       overlay.setAttribute("aria-hidden", "true");
       overlay.setAttribute("data-testid", "holiday-frost-overlay");
-      overlay.className = "pointer-events-none absolute inset-0 -z-[1] overflow-hidden rounded-[inherit]";
+      overlay.className = "pointer-events-none absolute inset-0 z-[0] overflow-hidden rounded-[inherit]";
       hostEl.appendChild(overlay);
     }
     var canvas = overlay.querySelector("canvas");
@@ -592,12 +592,16 @@
     var dpr = getDpr();
     var trRadius = 20;
     var blRadius = 20;
+    var frostReducedMql =
+      opts.reducedMotion == null &&
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
     var reducedMotion =
       opts.reducedMotion != null
         ? Boolean(opts.reducedMotion)
-        : typeof window !== "undefined" &&
-          window.matchMedia &&
-          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        : Boolean(frostReducedMql && frostReducedMql.matches);
     var inputEl =
       opts.inputEl ||
       hostEl.querySelector("input, textarea, [contenteditable]");
@@ -765,6 +769,19 @@
     function onContextRestored() {
       drawStaticFrost(true);
     }
+    function onFrostReducedMotionChange(ev) {
+      reducedMotion = Boolean(ev && ev.matches);
+      canvas.style.transition = reducedMotion ? "none" : "opacity 220ms ease";
+      applyFrostOpacity();
+    }
+    if (frostReducedMql) {
+      if (typeof frostReducedMql.addEventListener === "function") {
+        frostReducedMql.addEventListener("change", onFrostReducedMotionChange);
+      } else if (typeof frostReducedMql.addListener === "function") {
+        frostReducedMql.addListener(onFrostReducedMotionChange);
+      }
+      if (reducedMotion) canvas.style.transition = "none";
+    }
     document.addEventListener("visibilitychange", onVisChange);
     window.addEventListener("csg:ambient-pause-changed", onPauseEvent);
     canvas.addEventListener("contextrestored", onContextRestored);
@@ -775,6 +792,13 @@
       if (activeFrostCanvases) activeFrostCanvases.delete(canvas);
       if (ro) ro.disconnect();
       if (themeMo) themeMo.disconnect();
+      if (frostReducedMql) {
+        if (typeof frostReducedMql.removeEventListener === "function") {
+          frostReducedMql.removeEventListener("change", onFrostReducedMotionChange);
+        } else if (typeof frostReducedMql.removeListener === "function") {
+          frostReducedMql.removeListener(onFrostReducedMotionChange);
+        }
+      }
       if (typeof unsubTextLen === "function") unsubTextLen();
       if (!unsubTextLen && inputEl) {
         inputEl.removeEventListener("input", onFrostInput);
@@ -1263,17 +1287,30 @@
     var lastDpr = getSnowDpr();
     var destroyed = false;
     var ioVisible = true;
+    var snowReducedMql =
+      opts.reducedMotion == null &&
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
     var reducedMotion =
       opts.reducedMotion != null
         ? Boolean(opts.reducedMotion)
-        : typeof window !== "undefined" &&
-          window.matchMedia &&
-          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        : Boolean(snowReducedMql && snowReducedMql.matches);
     var cachedPalette = currentPalette();
     var dialogOpenCached = isMotionDialogOpen();
 
     function isAnimActive() {
-      return !destroyed && !reducedMotion && ioVisible && !document.hidden && !dialogOpenCached;
+      if (destroyed || reducedMotion || !ioVisible || document.hidden || dialogOpenCached) {
+        return false;
+      }
+      if (
+        document.documentElement.classList.contains("no-animations") ||
+        (document.body && document.body.classList.contains("no-animations"))
+      ) {
+        return false;
+      }
+      return true;
     }
 
     function currentPalette() {
@@ -1429,9 +1466,11 @@
         dialogOpenCached = isMotionDialogOpen();
         if (dialogOpenCached) return;
         if (!canvas.isConnected) return;
-        var rect = overlay.getBoundingClientRect ? overlay.getBoundingClientRect() : null;
-        if (rect && rect.width > 0 && rect.height > 0 && !ioVisible) {
-          ioVisible = true;
+        if (!ioVisible) {
+          var rect = overlay.getBoundingClientRect ? overlay.getBoundingClientRect() : null;
+          if (rect && rect.width > 0 && rect.height > 0) {
+            ioVisible = true;
+          }
         }
         if (!ctx || lastW <= 0 || canvas.width <= 1 || getSnowDpr() !== lastDpr) {
           sync(true);
@@ -1630,6 +1669,23 @@
         start();
       }
     }
+    function onSnowReducedMotionChange(ev) {
+      reducedMotion = Boolean(ev && ev.matches);
+      if (reducedMotion) {
+        stop();
+        drawStatic();
+      } else if (isAnimActive()) {
+        sync(false);
+        start();
+      }
+    }
+    if (snowReducedMql) {
+      if (typeof snowReducedMql.addEventListener === "function") {
+        snowReducedMql.addEventListener("change", onSnowReducedMotionChange);
+      } else if (typeof snowReducedMql.addListener === "function") {
+        snowReducedMql.addListener(onSnowReducedMotionChange);
+      }
+    }
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("csg:ambient-pause-changed", onSnowPauseEvent);
 
@@ -1713,6 +1769,13 @@
       document.documentElement.removeEventListener("pointerleave", onPointerLeave);
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("csg:ambient-pause-changed", onSnowPauseEvent);
+      if (snowReducedMql) {
+        if (typeof snowReducedMql.removeEventListener === "function") {
+          snowReducedMql.removeEventListener("change", onSnowReducedMotionChange);
+        } else if (typeof snowReducedMql.removeListener === "function") {
+          snowReducedMql.removeListener(onSnowReducedMotionChange);
+        }
+      }
     }
 
     function dismissSnow() {

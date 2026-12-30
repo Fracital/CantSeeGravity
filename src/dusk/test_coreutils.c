@@ -416,6 +416,19 @@ static void test_git_workflow(csg_coreutils_ctx *ctx)
 	RUN(r, ctx, "/repo", NULL, "cat", "readme.md");
 	CHECK(r.code == 0 && r.out && strcmp(r.out, "line1\n") == 0);
 	res_free(&r);
+
+	/* tr range expansion + empty SET2 OOB guard + sed zero-length match preservation */
+	RUN(r, ctx, "/repo", "hello world\n", "tr", "a-z", "A-Z");
+	CHECK(r.code == 0 && r.out && strcmp(r.out, "HELLO WORLD\n") == 0);
+	res_free(&r);
+
+	RUN(r, ctx, "/repo", "abc\n", "tr", "a", "");
+	CHECK(r.code == 1 && r.err && strstr(r.err, "string2 must be non-empty") != NULL);
+	res_free(&r);
+
+	RUN(r, ctx, "/repo", "abc\n", "sed", "s/a*/X/g");
+	CHECK(r.code == 0 && r.out && strcmp(r.out, "XbXcX\n") == 0);
+	res_free(&r);
 }
 
 int main(void)

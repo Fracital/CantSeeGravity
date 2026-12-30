@@ -112,7 +112,11 @@ export function createSseParser(onFrame) {
 }
 
 export function createDarkmatterRealtimeClient(options = {}) {
-  const baseUrl = normalizeBaseUrl(options.baseUrl || "http://127.0.0.1:29415");
+  const defaultOrigin =
+    (typeof window !== "undefined" && typeof window.__CSG_DAEMON_URL__ === "string" && window.__CSG_DAEMON_URL__.trim()) ||
+    (typeof window !== "undefined" && window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.daemonOrigin === "string" && window.__APP_CONFIG__.daemonOrigin.trim()) ||
+    (typeof window !== "undefined" && window.location && /^https?:/i.test(window.location.origin) ? window.location.origin : "");
+  const baseUrl = normalizeBaseUrl(options.baseUrl || defaultOrigin);
   const fetchFn = options.fetchImpl || globalThis.fetch;
   const reconnectMinMs = Number.isFinite(options.reconnectMinMs) ? options.reconnectMinMs : 300;
   const reconnectMaxMs = Number.isFinite(options.reconnectMaxMs) ? options.reconnectMaxMs : 10000;

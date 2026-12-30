@@ -2278,5 +2278,12 @@ int csg_vfs_import_snapshot(csg_dusk_vfs_t *vfs,
     vfs->next_ino = tmp.next_ino;
     vfs->used_bytes = tmp.used_bytes;
     vfs->used_inodes = tmp.used_inodes;
+    {
+        const csg_vfs_node_t *cwd_node = vfs_lookup_effective(vfs, vfs->cwd, NULL);
+        if (!cwd_node || cwd_node->type != CSG_VFS_NODE_DIR) {
+            vfs->cwd[0] = '/';
+            vfs->cwd[1] = '\0';
+        }
+    }
     return CSG_VFS_OK;
 }

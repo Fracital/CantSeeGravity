@@ -146,18 +146,22 @@
       ".agy-usage-pct-muted{color:var(--muted-foreground);}" +
       "[data-agy-usage-host='right-sidebar'] .agy-usage-matrix{padding:0;gap:2px;min-width:0;width:100%;max-width:100%;overflow-x:hidden;}" +
       "[data-agy-usage-host='right-sidebar'] .agy-usage-acct-row,[data-agy-usage-host='right-sidebar'] .agy-usage-section-head{padding-left:2px;padding-right:2px;gap:3px;}" +
-      "[data-agy-usage-host='right-sidebar'] .agy-usage-pct{font-size:10px;}" +
+      "[data-agy-usage-host='right-sidebar'] .agy-usage-cols-3{grid-template-columns:minmax(116px,1fr) repeat(3,minmax(44px,auto));}" +
+      "[data-agy-usage-host='right-sidebar'] .agy-usage-cols-2{grid-template-columns:minmax(116px,1fr) repeat(2,minmax(44px,auto));}" +
+      "[data-agy-usage-host='right-sidebar'] .agy-usage-col-label,[data-agy-usage-host='right-sidebar'] .agy-usage-cell{min-width:44px;}" +
+      "[data-agy-usage-host='right-sidebar'] .agy-usage-pct{font-size:10px;width:26px;}" +
       "@keyframes csg-usage-fade-in{from{opacity:0;}to{opacity:1;}}" +
       "@keyframes csg-usage-modal-in{from{opacity:0;transform:translate3d(0,4px,0) scale(0.97);}to{opacity:1;transform:translate3d(0,0,0) scale(1);}}" +
-      "[data-agy-usage-backdrop='1']{position:fixed;inset:0;z-index:2147482020;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,0.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);animation:csg-usage-fade-in 160ms ease;}" +
+      "[data-agy-usage-backdrop='1']{position:fixed;inset:0;z-index:2147482200;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,0.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);animation:csg-usage-fade-in 160ms ease;}" +
       "[data-agy-usage-backdrop='1'][hidden]{display:none;}" +
       "[data-agy-usage-modal='1']{width:min(520px,calc(100vw - 32px));max-height:80vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;border-radius:14px;background:var(--popover,var(--agy-theme-card,var(--card,#0e0e11)));backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid rgba(255,255,255,0.14);box-shadow:0 12px 32px rgba(0,0,0,0.36);color:var(--agy-theme-fg,var(--foreground,#f3f4f6));font-family:'Google Sans',Roboto,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;box-sizing:border-box;will-change:transform,opacity;animation:csg-usage-modal-in 150ms cubic-bezier(0.16,1,0.3,1);}" +
       "@media (prefers-reduced-motion:reduce){[data-agy-usage-backdrop='1'],[data-agy-usage-modal='1']{animation:none !important;transition:none !important;}}" +
       ".agy-usage-modal-top{display:flex;align-items:center;justify-content:space-between;gap:10px;}" +
       ".agy-usage-modal-actions{display:inline-flex;align-items:center;gap:6px;}" +
-      ".agy-usage-modal-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border-radius:6px;border:0;background:transparent;color:var(--muted-foreground);cursor:pointer;}" +
+      ".agy-usage-modal-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border-radius:6px;border:0;background:transparent;color:var(--muted-foreground);cursor:pointer;transition:background-color 140ms ease,color 140ms ease,transform 80ms ease;}" +
       ".agy-usage-modal-btn:hover{background:color-mix(in srgb,var(--foreground) 10%,transparent);color:var(--foreground);}" +
-      ".agy-usage-modal-btn:focus-visible{outline:2px solid var(--agy-m3-accent,var(--primary,#2F71E3));outline-offset:2px;}" +
+      ".agy-usage-modal-btn:active{background:color-mix(in srgb,var(--foreground) 16%,transparent);color:var(--foreground);transform:scale(0.93);}" +
+      ".agy-usage-modal-btn:focus-visible{outline:1.5px solid var(--nux-focus-ring,color-mix(in srgb,var(--foreground) 26%,transparent));outline-offset:1px;}" +
       ".agy-usage-title-wrap{display:inline-flex;align-items:center;gap:6px;}";
     document.head.appendChild(style);
   }
@@ -179,17 +183,21 @@
       const parsed = Date.parse(trimmed);
       if (Number.isFinite(parsed)) {
         sec = Math.max(0, Math.floor((parsed - Date.now()) / 1000));
+      } else if (/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(trimmed)) {
+        return "";
       } else {
         return trimmed;
       }
     }
     if (sec <= 0) return "";
-    const d = Math.floor(sec / 86400);
-    const h = Math.floor((sec % 86400) / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    if (d > 0) return d + "d " + h + "h";
-    if (h > 0) return h + "h " + m + "m";
-    return Math.max(1, m) + "m";
+    const totalMinutes = Math.floor(sec / 60);
+    if (totalMinutes < 1) return "<1m";
+    const d = Math.floor(totalMinutes / 1440);
+    const h = Math.floor((totalMinutes % 1440) / 60);
+    const m = totalMinutes % 60;
+    if (d > 0) return h > 0 ? d + "d " + h + "h" : d + "d";
+    if (h > 0) return m > 0 ? h + "h " + m + "m" : h + "h";
+    return m + "m";
   }
 
   function extractPct(win) {
@@ -260,7 +268,10 @@
       cell.appendChild(pctEl);
       cell.title = (titlePrefix ? titlePrefix + ": " : "") + pct + "% left" + (resetShort ? ", resets in " + resetShort : "");
     } else {
-      const label = win && typeof win === "object" && win.label ? String(win.label) : "--";
+      let label = win && typeof win === "object" && win.label ? String(win.label) : "--";
+      if (/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(label)) {
+        label = formatResetShort(label) || "--";
+      }
       const dashEl = document.createElement("span");
       dashEl.className = "agy-usage-pct agy-usage-pct--label agy-usage-pct-muted";
       dashEl.style.opacity = "0.55";
@@ -488,7 +499,7 @@
         const claudeQ = legacy.find((q) => /claude/i.test(String(q.id || q.label || "")));
         agyRows.push({
           brand: "Gemini",
-          plan: String(data.plan || "Ultra"),
+          plan: String(data.plan || ""),
           active: true,
           paused: false,
           pausedLabel: "Off",
@@ -601,11 +612,11 @@
     if (!force && cachedUsageData && now - cachedUsageAt < 15000) {
       return cachedUsageData;
     }
-    const apiBase = (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__)
-      ? window.__CSG_API_BASE__.replace(/\/+$/, "")
-      : ((typeof window !== "undefined" && window.location && window.location.hostname === "cantseegravity.int.eli.gift")
-        ? "https://cantseegravity.env.int.eli.gift"
-        : "");
+    const apiBase = (
+      (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
+      (typeof window !== "undefined" && window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
+      ""
+    ).replace(/\/+$/, "");
     const urls = apiBase ? Array.from(new Set(["/api/usage", apiBase + "/api/usage"])) : ["/api/usage"];
     for (const u of urls) {
       try {
@@ -694,6 +705,7 @@
       modal.setAttribute("role", "dialog");
       modal.setAttribute("aria-modal", "true");
       modal.setAttribute("aria-label", "Usage");
+      modal.tabIndex = -1;
 
       const top = document.createElement("div");
       top.className = "agy-usage-modal-top";
@@ -718,15 +730,23 @@
         void refresh(true);
       });
 
+      const closeUsageModal = () => {
+        if (backdrop.hidden) return;
+        backdrop.hidden = true;
+        const opener = backdrop._csgOpener;
+        backdrop._csgOpener = null;
+        if (opener && opener.isConnected && typeof opener.focus === "function") {
+          try { opener.focus({ preventScroll: true }); } catch (_) { opener.focus(); }
+        }
+      };
+
       const closeBtn = document.createElement("button");
       closeBtn.type = "button";
       closeBtn.className = "agy-usage-modal-btn agy-add-modal-close";
       closeBtn.title = "Close";
       closeBtn.setAttribute("aria-label", "Close Usage dialog");
       closeBtn.innerHTML = USAGE_CLOSE_SVG;
-      closeBtn.addEventListener("click", () => {
-        backdrop.hidden = true;
-      });
+      closeBtn.addEventListener("click", closeUsageModal);
 
       actions.appendChild(refreshBtn);
       actions.appendChild(closeBtn);
@@ -741,16 +761,50 @@
       backdrop.appendChild(modal);
 
       backdrop.addEventListener("click", (ev) => {
-        if (ev.target === backdrop) backdrop.hidden = true;
+        if (ev.target === backdrop) closeUsageModal();
       });
       document.addEventListener("keydown", (ev) => {
-        if (ev.key === "Escape" && !backdrop.hidden) backdrop.hidden = true;
+        if (backdrop.hidden) return;
+        if (ev.key === "Escape") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          closeUsageModal();
+          return;
+        }
+        if (ev.key === "Tab") {
+          const focusables = Array.from(
+            modal.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+          ).filter((el) => el && !el.hidden && el.getBoundingClientRect().width > 0);
+          if (!focusables.length) {
+            ev.preventDefault();
+            modal.focus();
+            return;
+          }
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (ev.shiftKey) {
+            if (document.activeElement === first || !modal.contains(document.activeElement)) {
+              ev.preventDefault();
+              last.focus();
+            }
+          } else if (document.activeElement === last || !modal.contains(document.activeElement)) {
+            ev.preventDefault();
+            first.focus();
+          }
+        }
       });
 
       document.body.appendChild(backdrop);
     }
 
+    if (backdrop.hidden) {
+      backdrop._csgOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
     backdrop.hidden = false;
+    const closeBtnEl = backdrop.querySelector(".agy-add-modal-close");
+    if (closeBtnEl && typeof closeBtnEl.focus === "function") {
+      try { closeBtnEl.focus({ preventScroll: true }); } catch (_) { closeBtnEl.focus(); }
+    }
     const host = backdrop.querySelector('[data-agy-usage-host="sidebar-modal"]');
     if (host) {
       renderInto(host, null);

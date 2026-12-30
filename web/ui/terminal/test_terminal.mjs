@@ -697,4 +697,54 @@ assert.equal(custMenuMounted, null, "Second click must remove Customize Sections
 custHandle.destroy();
 globalThis.document.createElement = origCreateEl;
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok wave56=ok wave57b=ok wave60=ok wave61d=ok wave62=ok wave66=ok wave68=ok wave70=ok wave76=ok");
+/* 23. Verify Hotbox strict filtering to active john-book.json members */
+const hbMod = await import(path.join(__dirname, "hotbox_panel.js"));
+const testBook = {
+  round: 2,
+  activeHolder: "diogenes",
+  seats: [
+    { name: "diogenes", role: "Cynic", icon: "D", status: "active" },
+    { name: "dre", role: "Dispatcher", icon: "R", active: true },
+    { name: "ghost-inactive", role: "Retired", icon: "G", active: false },
+    { name: "killed-seat", role: "Removed", icon: "K", status: "killed" }
+  ],
+  entries: [],
+  dispatchedBuilders: [
+    { name: "diogenes", johnTitle: "Active member", status: "working" },
+    { name: "sweep-header-tabs", johnTitle: "Unrelated worker", status: "working" }
+  ]
+};
+assert.deepEqual(hbMod.getActiveBookSeats(testBook).map((s) => s.name), ["diogenes", "dre"]);
+const filteredMembers = hbMod.filterHotboxSwarmMembers({
+  diogenes: { status: "working", role: "worker" },
+  dre: { status: "killed", role: "worker" },
+  "sweep-header-tabs": { status: "working", role: "worker" },
+  policer: { status: "working", role: "worker" }
+}, testBook);
+assert.deepEqual(Object.keys(filteredMembers), ["diogenes"]);
+const filteredBoard = hbMod.filterHotboxSwarmBoard([
+  { seq: 1, agent: "diogenes", text: "In rotation" },
+  { seq: 2, agent: "ghost-inactive", text: "Should be filtered out" },
+  { seq: 3, agent: "sweep-header-tabs", text: "Should be filtered out" }
+], testBook);
+assert.equal(filteredBoard.length, 1);
+assert.equal(filteredBoard[0].agent, "diogenes");
+const hbFilteredHtml = hbMod.renderHotboxHtml({
+  book: testBook,
+  swarmMembers: {
+    diogenes: { status: "working", role: "worker" },
+    "sweep-header-tabs": { status: "working", role: "worker" },
+    policer: { status: "working", role: "worker" }
+  },
+  swarmBoard: [
+    { seq: 1, agent: "diogenes", text: "Allowed message" },
+    { seq: 2, agent: "policer", text: "Blocked message" }
+  ]
+});
+assert.ok(hbFilteredHtml.includes("1 working"), "Hotbox must count only active john-book.json working members");
+assert.ok(!hbFilteredHtml.includes("ghost-inactive"), "Hotbox must exclude inactive seats");
+assert.ok(!hbFilteredHtml.includes("killed-seat"), "Hotbox must exclude killed seats");
+assert.ok(!hbFilteredHtml.includes("sweep-header-tabs"), "Hotbox must exclude unrelated swarm workers");
+assert.ok(!hbFilteredHtml.includes("Blocked message"), "Hotbox board must exclude non-john-book messages");
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok wave56=ok wave57b=ok wave60=ok wave61d=ok wave62=ok wave66=ok wave68=ok wave70=ok wave76=ok hotbox_strict_filter=ok");

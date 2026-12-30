@@ -25,7 +25,7 @@ const DEFAULT_CONFIG = Object.freeze({
     "/assets/css/live.css",
   ]),
   productName: "antigravity",
-  appVersion: "2.43.1",
+  appVersion: "",
   releaseChannel: "stable",
   devMode: false,
   csrfToken: "",

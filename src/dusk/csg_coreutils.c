@@ -1676,17 +1676,33 @@ static int cmd_sed(cu_run_t *r, int argc, const char *const *argv)
 			cu_buf_t outl = {0};
 			const char *cur = line;
 			bool changed = false;
+			bool prev_nonempty_end = false;
 			for (;;) {
 				size_t ms = 0, ml = 0;
 				if (!cu_rx_search(sub_pat, cur, false, &ms, &ml)) {
 					cu_buf_puts(&outl, cur);
 					break;
 				}
+				/* POSIX sed: after a non-empty match, skip a 0-length match at the same boundary. */
+				if (prev_nonempty_end && ms == 0 && ml == 0) {
+					if (*cur == '\0') break;
+					cu_buf_putc(&outl, *cur);
+					cur++;
+					prev_nonempty_end = false;
+					continue;
+				}
 				cu_buf_append(&outl, cur, ms);
 				cu_buf_puts(&outl, sub_rep);
 				changed = true;
-				if (ml == 0 && cur[ms] == '\0') break;
-				cur += ms + (ml ? ml : 1u);
+				if (ml == 0) {
+					if (cur[ms] == '\0') break;
+					cu_buf_putc(&outl, cur[ms]);
+					cur += ms + 1u;
+					prev_nonempty_end = false;
+				} else {
+					cur += ms + ml;
+					prev_nonempty_end = true;
+				}
 				if (!sub_global) {
 					cu_buf_puts(&outl, cur);
 					break;
@@ -2033,6 +2049,34 @@ static int cmd_cut(cu_run_t *r, int argc, const char *const *argv)
 	return 0;
 }
 
+static size_t cu_tr_expand_set(const char *src, char *dst, size_t cap)
+{
+	size_t out = 0;
+	for (size_t i = 0; src[i] != '\0' && out < cap; i++) {
+		unsigned char c = (unsigned char)src[i];
+		if (c == '\\' && src[i + 1] != '\0') {
+			i++;
+			if (src[i] == 'n') c = '\n';
+			else if (src[i] == 't') c = '\t';
+			else if (src[i] == 'r') c = '\r';
+			else c = (unsigned char)src[i];
+			dst[out++] = (char)c;
+			continue;
+		}
+		if (src[i + 1] == '-' && src[i + 2] != '\0') {
+			unsigned char end = (unsigned char)src[i + 2];
+			if (c <= end) {
+				for (unsigned int ch = c; ch <= end && out < cap; ch++)
+					dst[out++] = (char)ch;
+				i += 2;
+				continue;
+			}
+		}
+		dst[out++] = (char)c;
+	}
+	return out;
+}
+
 static int cmd_tr(cu_run_t *r, int argc, const char *const *argv)
 {
 	bool opt_d = false;
@@ -2046,16 +2090,25 @@ static int cmd_tr(cu_run_t *r, int argc, const char *const *argv)
 		cu_buf_puts(&r->err, "tr: missing operand\n");
 		return 1;
 	}
+	char set1[512];
+	char set2[512];
+	size_t s1l = cu_tr_expand_set(s1, set1, sizeof(set1));
+	size_t s2l = opt_d ? 0u : cu_tr_expand_set(s2, set2, sizeof(set2));
+	if (!opt_d && s2l == 0u) {
+		cu_buf_puts(&r->err, "tr: when not truncating set1, string2 must be non-empty\n");
+		return 1;
+	}
 	for (size_t i = 0; i < r->stdin_len; i++) {
 		char c = r->stdin_buf[i];
-		const char *pos = strchr(s1, c);
+		size_t idx = s1l;
+		for (size_t j = 0; j < s1l; j++) {
+			if (set1[j] == c) { idx = j; break; }
+		}
 		if (opt_d) {
-			if (!pos) cu_buf_putc(&r->out, c);
+			if (idx == s1l) cu_buf_putc(&r->out, c);
 		} else {
-			if (pos) {
-				size_t idx = (size_t)(pos - s1);
-				size_t s2l = strlen(s2);
-				cu_buf_putc(&r->out, idx < s2l ? s2[idx] : s2[s2l - 1u]);
+			if (idx < s1l) {
+				cu_buf_putc(&r->out, idx < s2l ? set2[idx] : set2[s2l - 1u]);
 			} else {
 				cu_buf_putc(&r->out, c);
 			}

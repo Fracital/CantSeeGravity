@@ -471,6 +471,9 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
   }
 
   function applyHubZoom(action) {
+    if (window.CSGZoom && window.CSGZoom.__authoritative && typeof window.CSGZoom.apply === "function") {
+      return window.CSGZoom.apply(action);
+    }
     const cur = readZoomLevel();
     let next = 0;
     if (action === "in") next = Math.min(ZOOM_MAX, cur + ZOOM_STEP);
@@ -487,7 +490,8 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
     if (root) {
       const isDefault = Math.abs(factor - 1) < 1e-6;
       root.style.zoom = isDefault ? "" : String(factor);
-      root.style.height = isDefault ? "" : `calc(100dvh / ${factor})`;
+      root.style.removeProperty("height");
+      root.style.removeProperty("width");
       root.style.setProperty("--csg-zoom-level", String(next));
       root.style.setProperty("--csg-zoom-factor", String(factor));
       root.style.setProperty("--app-zoom-factor", String(factor));
@@ -502,11 +506,13 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
   }
 
   applyHubZoom("restore");
-  window.CSGZoom = Object.freeze({
-    getLevel: readZoomLevel,
-    getFactor: () => Math.pow(1.2, readZoomLevel()),
-    apply: applyHubZoom,
-  });
+  if (!(window.CSGZoom && window.CSGZoom.__authoritative)) {
+    window.CSGZoom = Object.freeze({
+      getLevel: readZoomLevel,
+      getFactor: () => Math.pow(1.2, readZoomLevel()),
+      apply: applyHubZoom,
+    });
+  }
 
   window.addEventListener("keydown", (ev) => {
     const mod = ev.metaKey || ev.ctrlKey;
@@ -563,7 +569,23 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
       bootDeps
         .then(() => {
           if (typeof window.csgRemoteHub?.hydrateDevboxRemote === "function") {
-            Promise.resolve(window.csgRemoteHub.hydrateDevboxRemote("devbox")).catch(() => {});
+            const pickHost = () => {
+              const ssrHost = String(window.__CSG_SSR_STATE__?.sshHost || "").trim();
+              if (ssrHost && ssrHost !== "local" && ssrHost !== "browser" && ssrHost !== "edge") return ssrHost;
+              try {
+                const saved = String(
+                  window.localStorage.getItem("csg_active_remote") ||
+                  window.localStorage.getItem("csg.activeSshHost") ||
+                  ""
+                ).trim();
+                if (saved && saved !== "local" && saved !== "browser" && saved !== "edge") return saved;
+              } catch (_) {}
+              return "";
+            };
+            const configuredHost = pickHost();
+            if (configuredHost) {
+              Promise.resolve(window.csgRemoteHub.hydrateDevboxRemote(configuredHost)).catch(() => {});
+            }
           }
         })
         .catch(() => {});

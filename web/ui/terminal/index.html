@@ -23,7 +23,7 @@
       <div id="terminal-output-card" data-testid="terminal-output-card" class="group/terminal-card mt-0.5 flex flex-col overflow-hidden rounded-lg border border-border shadow-sm bg-background">
         <div id="terminal-output-card-header" data-testid="terminal-output-card-header" class="relative flex items-start gap-2 border-b border-border px-3 py-1.5 font-mono text-sm">
           <span class="shrink-0 text-muted-foreground">
-            <span data-csg-role="card-cwd" title="Working directory: ~/src/cantseegravity">~/src/cantseegravity</span>
+            <span data-csg-role="card-cwd" title="Working directory: ~">~</span>
             <span> $</span>
           </span>
           <span data-csg-role="card-command" class="min-w-0 flex-1 whitespace-pre-wrap break-all text-foreground"></span>
@@ -45,22 +45,22 @@
     </div>
   </main>
 
-  <!-- Full-height real devbox terminal panel -->
+  <!-- Full-height real terminal panel -->
   <section id="bottom-terminal-panel" data-testid="bottom-terminal-panel" class="relative flex-1 w-full bg-background flex flex-col min-h-0">
     <div id="bottom-terminal-panel-resize-handle" data-testid="bottom-terminal-panel-resize-handle" class="hidden absolute -top-1 left-0 right-0 h-2 cursor-row-resize z-10 touch-none" title="Resize Terminal Panel"></div>
 
     <!-- Verbatim h-9 (36px) header bar (SCe @11794394: no bottom border, no invented clear/maximize buttons) -->
     <header id="bottom-terminal-panel-header" data-testid="bottom-terminal-panel-header" class="shrink-0 h-9 flex items-center gap-0.5 pl-3 pr-2">
       <span id="bottom-terminal-panel-title" data-testid="bottom-terminal-panel-title" class="text-muted-foreground truncate min-w-0 text-sm">Terminal</span>
-      <span id="terminal-cwd-breadcrumb" data-testid="terminal-cwd-breadcrumb" class="ml-2 text-xs font-mono text-muted-foreground truncate min-w-0 max-w-[260px]" title="Working directory: ~/src/cantseegravity">~/src/cantseegravity</span>
-      <span id="terminal-exit-code" data-testid="terminal-exit-code" class="ml-2 text-xs font-mono text-muted-foreground"></span>
+      <span id="terminal-cwd-breadcrumb" data-testid="terminal-cwd-breadcrumb" class="ml-2 text-xs font-mono text-muted-foreground truncate min-w-0 max-w-[260px]" title="Working directory: ~">~</span>
+      <span id="terminal-exit-code" data-testid="terminal-exit-code" class="ml-2 shrink-0 whitespace-nowrap text-xs font-mono text-muted-foreground"></span>
       <span id="terminal-password-warning" data-testid="terminal-password-warning" role="note" aria-label="Password prompts are blocked" class="csg-term-hidden ml-2 inline-flex items-center text-xs text-muted-foreground"></span>
 
       <div id="bottom-terminal-panel-spacer" data-testid="bottom-terminal-panel-spacer" class="flex-1"></div>
 
       <!-- Verbatim YBe @11746024: active shell dropdown (shown when <2 terminal groups) -->
       <div data-csg-role="active-shell-dropdown" class="csg-term-dropdown">
-        <button id="bottom-terminal-panel-active-shell" type="button" data-testid="bottom-terminal-panel-active-shell" class="inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-sm text-foreground hover:bg-secondary border-0 bg-transparent cursor-pointer min-w-0">
+        <button id="bottom-terminal-panel-active-shell" type="button" data-testid="bottom-terminal-panel-active-shell" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-sm text-foreground hover:bg-secondary border-0 bg-transparent cursor-pointer min-w-0">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="shrink-0">
             <path fill-rule="evenodd" clip-rule="evenodd" d="M4.02975 19.9703C4.38308 20.3234 4.80908 20.5 5.30775 20.5H18.6923C19.1909 20.5 19.6169 20.3234 19.9703 19.9703C20.3234 19.6169 20.5 19.1909 20.5 18.6923V5.30775C20.5 4.80908 20.3234 4.38308 19.9703 4.02975C19.6169 3.67658 19.1909 3.5 18.6923 3.5H5.30775C4.80908 3.5 4.38308 3.67658 4.02975 4.02975C3.67658 4.38308 3.5 4.80908 3.5 5.30775V18.6923C3.5 19.1909 3.67658 19.6169 4.02975 19.9703ZM5.09625 5.09625C5.16025 5.03208 5.23075 5 5.30775 5H18.6923C18.7693 5 18.8398 5.03208 18.9038 5.09625C18.9679 5.16025 19 5.23075 19 5.30775V18.6923C19 18.7693 18.9679 18.8398 18.9038 18.9038C18.8398 18.9679 18.7693 19 18.6923 19H5.30775C5.23075 19 5.16025 18.9679 5.09625 18.9038C5.03208 18.8398 5 18.7693 5 18.6923V5.30775C5 5.23075 5.03208 5.16025 5.09625 5.09625Z" fill="currentColor"></path>
             <path d="M11.25 15.8122C11.0375 15.8122 10.8594 15.7403 10.7158 15.5965C10.5719 15.4526 10.5 15.2745 10.5 15.062C10.5 14.8493 10.5719 14.6712 10.7158 14.5277C10.8594 14.384 11.0375 14.3122 11.25 14.3122H15.25C15.4625 14.3122 15.6406 14.3841 15.7842 14.528C15.9281 14.6718 16 14.85 16 15.0625C16 15.2751 15.9281 15.4532 15.7842 15.5967C15.6406 15.7404 15.4625 15.8122 15.25 15.8122H11.25Z" fill="currentColor"></path>

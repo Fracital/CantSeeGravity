@@ -534,11 +534,19 @@ export class OverlayController {
   }
 
   _loadState() {
+    const defaults = { dismissedBanners: [], sshConfigFile: "~/.ssh/config", sshLastHost: "" };
     try {
       const raw = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
-      return raw ? JSON.parse(raw) : { dismissedBanners: [], sshConfigFile: "~/.ssh/config", sshLastHost: "" };
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return defaults;
+      return {
+        dismissedBanners: Array.isArray(parsed.dismissedBanners) ? parsed.dismissedBanners : [],
+        sshConfigFile: typeof parsed.sshConfigFile === "string" ? parsed.sshConfigFile : "~/.ssh/config",
+        sshLastHost: typeof parsed.sshLastHost === "string" ? parsed.sshLastHost : "",
+      };
     } catch {
-      return { dismissedBanners: [], sshConfigFile: "~/.ssh/config", sshLastHost: "" };
+      return defaults;
     }
   }
 
@@ -1110,7 +1118,7 @@ export function installGlobalDialogBridge(controller) {
       const cancelLabel = cfg.cancelLabel || "Cancel";
       const destructive = Boolean(cfg.destructive);
       const pending = Boolean(cfg.pending);
-      const lockOutside = pending || (cfg.dismissOnOutsidePress === false) || (destructive && cfg.dismissOnOutsidePress !== true);
+      const lockOutside = pending || (cfg.dismissOnOutsidePress === false);
       if (typeof document === "undefined" || !document.body) {
         return Promise.resolve(false);
       }
@@ -1147,33 +1155,33 @@ export function installGlobalDialogBridge(controller) {
         dlg.setAttribute("aria-label", title);
         dlg.tabIndex = -1;
         const hdr = document.createElement("div");
-        hdr.className = "flex items-center mb-4 justify-between";
+        hdr.className = "flex items-center mb-3 justify-between gap-2";
         const h2 = document.createElement("h2");
         h2.className = "text-lg font-medium text-foreground";
         h2.textContent = title;
         const closeBtn = document.createElement("button");
         closeBtn.type = "button";
         closeBtn.className =
-          "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md";
+          "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-7 w-7 shrink-0 flex items-center justify-center rounded-md";
         closeBtn.setAttribute("aria-label", "Close");
         closeBtn.innerHTML = AGY_CLOSE_ICON_SVG;
         hdr.append(h2, closeBtn);
         const body = document.createElement("div");
-        body.className = "overflow-y-auto flex-1 min-h-0";
+        body.className = "overflow-y-auto flex-1 min-h-0 mb-5 text-sm leading-relaxed text-secondary-foreground";
         body.textContent = message;
         const footer = document.createElement("div");
-        footer.className = "flex justify-end gap-3";
+        footer.className = "flex items-center justify-end gap-2.5";
         const cancelBtn = document.createElement("button");
         cancelBtn.type = "button";
         cancelBtn.className =
-          "agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-secondary text-secondary-foreground hover:text-foreground border-none h-8 text-base rounded-lg gap-1.5 px-2.5";
+          "agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-secondary text-secondary-foreground hover:text-foreground border-none h-8 text-base rounded-lg gap-1.5 px-3.5";
         cancelBtn.textContent = cancelLabel;
         const okBtn = document.createElement("button");
         okBtn.type = "button";
         okBtn.setAttribute("data-autofocus", "true");
         okBtn.className = destructive
-          ? "agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-red-500 hover:bg-red-600 text-white border-none h-8 text-base rounded-lg gap-1.5 px-2.5"
-          : "agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-8 text-base rounded-lg gap-1.5 px-2.5";
+          ? "agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-red-500 hover:bg-red-600 text-white border-none h-8 text-base rounded-lg gap-1.5 px-3.5"
+          : "agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-8 text-base rounded-lg gap-1.5 px-3.5";
         okBtn.textContent = confirmLabel;
         footer.append(cancelBtn, okBtn);
         dlg.append(hdr, body, footer);
@@ -1224,6 +1232,9 @@ export function installGlobalDialogBridge(controller) {
         };
         backdrop.addEventListener("click", () => {
           if (!lockOutside) finish(false);
+        });
+        pos.addEventListener("click", (ev) => {
+          if (ev.target === pos && !lockOutside) finish(false);
         });
         closeBtn.addEventListener("click", () => finish(false));
         cancelBtn.addEventListener("click", () => finish(false));

@@ -208,7 +208,7 @@ class CsgTerminalTransport {
         });
       }
     } catch {
-      this.onStatus("CSG1: connect-failed (local-loopback)");
+      this.onStatus("Dusk WASM shell");
     }
   }
 
@@ -476,7 +476,7 @@ function formatCwdDisplay(cwd) {
     const homeRe = new RegExp(`^${escHome}(?=/|$)`);
     if (homeRe.test(raw)) return raw.replace(homeRe, "~");
   }
-  return raw.replace(/^\/home\/dev(?=\/|$)/, "~");
+  return raw.replace(/^\/home\/(?:user|dev)(?=\/|$)/, "~");
 }
 
 function expandCwdForDusk(cwd) {
@@ -617,6 +617,9 @@ function syncFirejailPolicyToDusk(bridge) {
   if (typeof els !== "undefined" && els && els.panel && els.panel.dataset) {
     els.panel.dataset.csgJailName = jailName;
     els.panel.dataset.csgSandboxActive = applied ? "1" : "0";
+  }
+  if (typeof els !== "undefined" && els && els.activeShellBtn) {
+    els.activeShellBtn.title = jailName && applied ? `Active shell (Firejail: ${jailName})` : "Active shell";
   }
   return { jailName, applied };
 }
@@ -1023,11 +1026,23 @@ function addNewGroup(opts = {}) {
     });
   }
   render();
+  if (!opts.skipEagerDusk && !isHostExecPreferred(pane)) {
+    resolveDuskShell(pane)
+      .then((sh) => {
+        if (!sh || typeof sh.getCwd !== "function") return;
+        const resolvedCwd = formatCwdDisplay(sh.getCwd());
+        if (pane.cwd !== resolvedCwd) {
+          pane.cwd = resolvedCwd;
+          render();
+        }
+      })
+      .catch(() => {});
+  }
 }
 
 function splitGroup(group) {
   if (!group) return;
-  const pane = createPaneState("bash", group.panes[0]?.cwd || "~/src/cantseegravity");
+  const pane = createPaneState("bash", group.panes[0]?.cwd || getInitialTerminalCwd());
   group.panes.push(pane);
   state.activeGroupId = group.anchorId;
   state.activePaneId = pane.id;
@@ -1038,6 +1053,9 @@ function splitGroup(group) {
     split: true
   });
   render();
+  if (!isHostExecPreferred(pane)) {
+    resolveDuskShell(pane).catch(() => {});
+  }
 }
 
 function killGroup(group) {
@@ -1083,17 +1101,19 @@ function renderSidebar() {
     const splitBtn = document.createElement("button");
     splitBtn.type = "button";
     splitBtn.title = "Split Terminal";
+    splitBtn.setAttribute("aria-label", "Split Terminal");
     splitBtn.dataset.testid = `bottom-terminal-panel-split-${g.anchorId}`;
     splitBtn.className = "flex items-center justify-center w-5 h-5 rounded shrink-0 border-none bg-transparent cursor-pointer text-muted-foreground hover:text-foreground";
-    splitBtn.textContent = "+";
+    splitBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"></path></svg>';
     splitBtn.addEventListener("click", (ev) => { ev.stopPropagation(); splitGroup(g); });
 
     const killBtn = document.createElement("button");
     killBtn.type = "button";
     killBtn.title = "Kill Terminal";
+    killBtn.setAttribute("aria-label", "Kill Terminal");
     killBtn.dataset.testid = `bottom-terminal-panel-kill-${g.anchorId}`;
     killBtn.className = "flex items-center justify-center w-5 h-5 rounded shrink-0 border-none bg-transparent cursor-pointer text-muted-foreground hover:text-foreground";
-    killBtn.textContent = "x";
+    killBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg>';
     killBtn.addEventListener("click", (ev) => { ev.stopPropagation(); killGroup(g); });
 
     actionsWrap.append(splitBtn, killBtn);
@@ -1131,6 +1151,7 @@ function render() {
   }
 
   const isSplit = group.panes.length > 1;
+  if (els.splitContainer.dataset) els.splitContainer.dataset.split = isSplit ? "true" : "false";
   group.panes.forEach((pane, idx) => {
     if (idx > 0) {
       const divider = document.createElement("div");
@@ -1139,7 +1160,7 @@ function render() {
       divider.setAttribute("role", "separator");
       divider.setAttribute("aria-orientation", "vertical");
       divider.setAttribute("aria-label", "Resize split terminal");
-      divider.className = "relative w-px shrink-0 cursor-col-resize bg-border hover:bg-primary/60 active:bg-primary transition-colors";
+      divider.className = "csg-term-split-divider relative w-px shrink-0 cursor-col-resize bg-border hover:bg-primary/60 active:bg-primary transition-colors";
       divider.addEventListener("pointerdown", (ev) => {
         if (ev.button !== 0) return;
         const leftPane = divider.previousElementSibling;
@@ -1175,8 +1196,9 @@ function render() {
     const paneEl = document.createElement("div");
     paneEl.id = `terminal-pane-${pane.id}`;
     paneEl.dataset.testid = `terminal-pane-${pane.id}`;
+    paneEl.dataset.termId = String(pane.id);
     paneEl.dataset.active = isFocused ? "true" : "false";
-    paneEl.className = `relative min-w-0 h-full overflow-hidden flex-1 xterm ${isSplit && isFocused ? "ring-1 ring-inset ring-primary/50" : ""}`;
+    paneEl.className = "relative min-w-0 h-full overflow-hidden flex-1 xterm";
 
     const viewport = document.createElement("div");
     if (idx === 0) {
@@ -1198,7 +1220,7 @@ function render() {
       cwdSpan.id = "terminal-prompt";
       cwdSpan.dataset.testid = "terminal-prompt";
     }
-    cwdSpan.className = "shrink-0 text-muted-foreground";
+    cwdSpan.className = "csg-term-prompt shrink-0 text-muted-foreground";
     cwdSpan.textContent = `${pane.cwd} $`;
 
     const input = document.createElement("input");
@@ -1216,11 +1238,42 @@ function render() {
       if (state.activePaneId !== pane.id) {
         state.activePaneId = pane.id;
         els.panelCwdPill.textContent = pane.cwd;
+        els.panelCwdPill.title = `Working directory: ${pane.cwd}`;
+        if (pane.exitCode === null) {
+          els.panelExitBadge.textContent = "";
+        } else {
+          els.panelExitBadge.textContent = `exit ${pane.exitCode}`;
+          els.panelExitBadge.className = pane.exitCode === 0
+            ? "ml-2 shrink-0 whitespace-nowrap text-xs font-mono text-muted-foreground"
+            : "ml-2 shrink-0 whitespace-nowrap text-xs font-mono text-error";
+        }
+        for (const el of els.splitContainer.querySelectorAll(".xterm[data-term-id]")) {
+          el.dataset.active = el.dataset.termId === String(pane.id) ? "true" : "false";
+        }
         dispatchTermJs2Wasm(J2W_TERM_NODE.tabSwitch, J2W_EV_CLICK, {
           groupId: group.anchorId,
           paneId: pane.id
         });
       }
+    });
+    input.addEventListener("paste", (ev) => {
+      const text = ev.clipboardData?.getData("text/plain");
+      if (!text || !/[\r\n]/.test(text)) return;
+      ev.preventDefault();
+      const normalized = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+      const lines = normalized.split("\n");
+      const start = input.selectionStart ?? input.value.length;
+      const end = input.selectionEnd ?? input.value.length;
+      const firstLine = input.value.slice(0, start) + lines[0];
+      const tail = input.value.slice(end);
+      const lastIdx = lines.length - 1;
+      for (let i = 0; i < lastIdx; i++) {
+        const lineCmd = i === 0 ? firstLine : lines[i];
+        if (lineCmd.trim()) runCommand(pane, lineCmd);
+      }
+      const nextVal = lines[lastIdx] + tail;
+      input.value = nextVal;
+      pane.draft = nextVal;
     });
     input.addEventListener("input", () => {
       pane.draft = input.value;
@@ -1263,6 +1316,18 @@ function render() {
       } else if (ev.ctrlKey && ev.shiftKey && keyLower === "c") {
         const copied = copyTerminalSelection();
         if (copied) ev.preventDefault();
+      } else if (ev.ctrlKey && ev.shiftKey && keyLower === "v") {
+        if (typeof navigator !== "undefined" && navigator.clipboard?.readText) {
+          ev.preventDefault();
+          navigator.clipboard.readText().then((txt) => {
+            if (!txt) return;
+            const start = input.selectionStart ?? input.value.length;
+            const end = input.selectionEnd ?? input.value.length;
+            const clean = txt.replace(/\r?\n/g, " ");
+            input.value = input.value.slice(0, start) + clean + input.value.slice(end);
+            pane.draft = input.value;
+          }).catch(() => {});
+        }
       } else if (ev.key === "Tab" && pane.duskShell && typeof pane.duskShell.complete === "function") {
         ev.preventDefault();
         const cur = input.value;
@@ -1399,25 +1464,50 @@ function render() {
 }
 
 /* --- Controls wiring --- */
+function setActiveShellMenuOpen(open) {
+  if (!els.activeShellMenu) return;
+  els.activeShellMenu.classList.toggle("open", Boolean(open));
+  if (els.activeShellBtn) {
+    els.activeShellBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+}
+
 els.activeShellBtn?.addEventListener("click", () => {
-  els.activeShellMenu.classList.toggle("open");
+  const nextOpen = !els.activeShellMenu.classList.contains("open");
+  setActiveShellMenuOpen(nextOpen);
 });
 document.addEventListener("click", (ev) => {
   if (els.activeShellDropdown && !els.activeShellDropdown.contains(ev.target)) {
-    els.activeShellMenu.classList.remove("open");
+    setActiveShellMenuOpen(false);
+  }
+  if (els.selPopup && !els.selPopup.classList.contains("csg-term-hidden") && !els.selPopup.contains(ev.target)) {
+    const sel = window.getSelection?.()?.toString().trim() || "";
+    if (!sel) els.selPopup.classList.add("csg-term-hidden");
+  }
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape") return;
+  if (els.activeShellMenu && els.activeShellMenu.classList.contains("open")) {
+    setActiveShellMenuOpen(false);
+    els.activeShellBtn?.focus?.();
+  }
+  if (els.selPopup && !els.selPopup.classList.contains("csg-term-hidden")) {
+    els.selPopup.classList.add("csg-term-hidden");
   }
 });
 els.menuSplitBtn?.addEventListener("click", () => {
-  els.activeShellMenu.classList.remove("open");
+  setActiveShellMenuOpen(false);
   splitGroup(getActiveGroup());
 });
 els.menuKillBtn?.addEventListener("click", () => {
-  els.activeShellMenu.classList.remove("open");
+  setActiveShellMenuOpen(false);
   killGroup(getActiveGroup());
 });
 els.btnNew?.addEventListener("click", () => addNewGroup());
 els.btnEmptyNew?.addEventListener("click", () => addNewGroup());
 els.btnClose?.addEventListener("click", () => {
+  setActiveShellMenuOpen(false);
+  els.selPopup?.classList.add("csg-term-hidden");
   els.panel.classList.add("csg-term-hidden");
   relayResultToShell("csg:terminal-close-panel", { action: "close_panel" });
 });
@@ -1459,14 +1549,15 @@ els.splitContainer?.addEventListener("mouseup", (ev) => {
     els.selPopup.classList.add("csg-term-hidden");
     return;
   }
-  const rect = els.panel.getBoundingClientRect();
+  const anchorEl = els.selPopup.offsetParent || els.panel;
+  const rect = anchorEl.getBoundingClientRect();
   els.selPopup.classList.remove("csg-term-hidden");
   const popW = els.selPopup.offsetWidth || 220;
   const popH = els.selPopup.offsetHeight || 30;
   const maxLeft = Math.max(8, rect.width - popW - 8);
-  const maxTop = Math.max(40, rect.height - popH - 8);
+  const maxTop = Math.max(8, rect.height - popH - 8);
   els.selPopup.style.left = `${Math.max(8, Math.min(ev.clientX - rect.left, maxLeft))}px`;
-  els.selPopup.style.top = `${Math.max(40, Math.min(ev.clientY - rect.top - popH - 6, maxTop))}px`;
+  els.selPopup.style.top = `${Math.max(8, Math.min(ev.clientY - rect.top - popH - 6, maxTop))}px`;
 });
 
 els.btnSelQuote?.addEventListener("click", () => {
@@ -1502,7 +1593,7 @@ function relayResultToShell(resultEvent, payload) {
 
 export function handleTerminalBridgeEvent(kind, detail = {}) {
   const pane = getPaneById(state.activePaneId) || getActiveGroup()?.panes[0] || null;
-  const cwd = detail.cwd || pane?.cwd || "~/src/cantseegravity";
+  const cwd = detail.cwd || pane?.cwd || getInitialTerminalCwd();
   const termId = detail.termId ?? pane?.id ?? 0;
 
   if (kind === "quote") {

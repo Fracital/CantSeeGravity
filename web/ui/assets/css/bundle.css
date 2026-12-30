@@ -31159,10 +31159,10 @@ svg.agy-model-logo:not(.agy-composer-model-icon) {
   --csg-glass-surface-menu: color-mix(in srgb, var(--agy-theme-card, var(--agy-theme-surface, #131317)) 84%, transparent);
   /* Captured border & divider system (parity/css/custom_properties.json; --border/--card-border/--glass-border/--glass-highlight/--glass-shadow come from compiled_tailwind.css) */
   --csg-border-width: 1px;
-  --card-edge: rgb(255 255 255 / 0.1);
+  --card-edge: rgba(255, 255, 255, 0.08);
   --card-radius: 0.75rem;
-  --sash-line: rgb(255 255 255 / 0.22);
-  --sash-glow: rgb(255 255 255 / 0.05);
+  --sash-line: rgba(255, 255, 255, 0.10);
+  --sash-glow: rgba(255, 255, 255, 0.04);
   --nux-composer-radius: var(--nux-radius-xl);
   --nux-composer-frame-radius: calc(var(--nux-composer-radius) + 1px);
   /* Captured z-index ladder (parity/css/stylesheets/live.css:2083,2104,2113,2143,4671,6190) */
@@ -31244,16 +31244,16 @@ html.agy-bg-active.agy-bg-glass [data-testid="aux-side-panel"] {
   background-color: color-mix(in srgb, var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) 60%, transparent);
   backdrop-filter: blur(min(var(--agy-panel-blur, 8px), 12px));
   -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 8px), 12px));
-  border-left: 1px solid var(--glass-border, rgb(255 255 255 / 0.085));
+  border-left: 1px solid var(--glass-border, rgba(255, 255, 255, 0.08));
   isolation: isolate;
 }
 
-/* 3. Titlebar / browser tab strip (live.css:4649,4660,4677-4681): use theme-aware --agy-tabstrip-bg */
+/* 3. Titlebar / browser tab strip: match shell_append.css opaque dark surface with zero frosted flash */
 html.agy-bg-active.agy-bg-glass #agy-browser-tabstrip {
-  background-color: var(--agy-tabstrip-bg);
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
-  border-bottom: 1px solid var(--glass-border, rgb(255 255 255 / 0.085));
+  background-color: #07000b;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   isolation: isolate;
 }
 
@@ -31264,8 +31264,8 @@ html.agy-bg-active.agy-bg-glass #agent-input-box {
   background-color: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 72%, transparent);
   backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px));
   -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px));
-  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14));
-  box-shadow: inset 0 1px 0 var(--glass-highlight, rgb(255 255 255 / 0.085)), 0 8px 28px rgba(0, 0, 0, 0.16);
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.08));
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.06)), 0 8px 28px rgba(0, 0, 0, 0.16);
   isolation: isolate;
 }
 
@@ -31275,7 +31275,7 @@ html.agy-bg-active.agy-bg-glass [role="alertdialog"] {
   background-color: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 74%, transparent) !important;
   backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px)) !important;
   -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px)) !important;
-  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14)) !important;
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.08)) !important;
   box-shadow: var(--glass-shadow);
   isolation: isolate;
 }
@@ -31297,8 +31297,8 @@ html.agy-bg-active.agy-bg-glass .csg-tooltip {
   background-color: color-mix(in srgb, var(--agy-theme-card, var(--agy-theme-bg, #131317)) 84%, transparent) !important;
   backdrop-filter: blur(12px) saturate(130%) !important;
   -webkit-backdrop-filter: blur(12px) saturate(130%) !important;
-  border: 1px solid var(--glass-border, rgb(255 255 255 / 0.085)) !important;
-  box-shadow: inset 0 1px 0 var(--glass-highlight, rgb(255 255 255 / 0.085)), 0 4px 16px rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.06)), 0 4px 16px rgba(0, 0, 0, 0.35);
   border-radius: 6px;
 }
 
@@ -31309,8 +31309,8 @@ html.agy-bg-active.agy-bg-glass [role="status"].csg-toast {
   background-color: color-mix(in srgb, var(--agy-theme-card, #131317) 82%, transparent) !important;
   backdrop-filter: blur(16px) saturate(140%) !important;
   -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
-  border: 1px solid var(--glass-border, rgb(255 255 255 / 0.085)) !important;
-  box-shadow: inset 0 1px 0 var(--glass-highlight, rgb(255 255 255 / 0.085)), var(--glass-shadow);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.06)), var(--glass-shadow);
   border-radius: var(--nux-radius-md, 12px);
   isolation: isolate;
 }
@@ -31322,8 +31322,8 @@ html.agy-bg-active.agy-bg-glass [data-testid="command-palette"] {
   background-color: color-mix(in srgb, var(--agy-theme-bg, #131317) 78%, transparent) !important;
   backdrop-filter: blur(20px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
-  border: 1px solid var(--glass-border, rgb(255 255 255 / 0.085)) !important;
-  box-shadow: inset 0 1px 0 var(--glass-highlight, rgb(255 255 255 / 0.085)), var(--glass-shadow);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.06)), var(--glass-shadow);
   border-radius: var(--nux-radius-lg, 16px);
   isolation: isolate;
 }
@@ -31347,43 +31347,53 @@ html.agy-bg-active.agy-bg-glass .csg-hover-card {
   background-color: color-mix(in srgb, var(--agy-theme-card, #131317) 84%, transparent) !important;
   backdrop-filter: blur(16px) saturate(140%) !important;
   -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
-  border: 1px solid var(--glass-border, rgb(255 255 255 / 0.085)) !important;
-  box-shadow: inset 0 1px 0 var(--glass-highlight, rgb(255 255 255 / 0.085)), var(--glass-shadow);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.06)), var(--glass-shadow);
   border-radius: var(--nux-radius-md, 12px);
   isolation: isolate;
 }
 
 /* 13. Segmented controls follow upstream opaque --onyx-well (compiled_tailwind.css:15474-15483) */
 
-/* 14. Overlay scrollbars for primary scroll containers (respects compiled_tailwind.css:13911-13918 .overlay-scrollbars/.scrollbar-none) */
+/* 14. Overlay scrollbars for primary scroll containers (matches real Antigravity 6px pill thumb, hover fade, and inset padding) */
 #sidebar-pane,
 #conversation-list-sidebar,
+[data-testid="conversation-list-sidebar"],
 #csg-slot-chat,
 #home-scroll,
 #aux-side-panel,
+[data-testid="aux-side-panel"],
+[data-testid="overview-panel"],
 #csg-settings-dialog,
 .overflow-y-auto,
 .overflow-auto {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
+  scrollbar-gutter: auto;
 }
 
 #sidebar-pane:hover,
 #conversation-list-sidebar:hover,
+[data-testid="conversation-list-sidebar"]:hover,
 #csg-slot-chat:hover,
 #home-scroll:hover,
 #aux-side-panel:hover,
+[data-testid="aux-side-panel"]:hover,
+[data-testid="overview-panel"]:hover,
 #csg-settings-dialog:hover,
 .overflow-y-auto:hover,
 .overflow-auto:hover {
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  scrollbar-color: color-mix(in srgb, var(--foreground, #e8eaed) 18%, transparent) transparent;
 }
 
 #sidebar-pane::-webkit-scrollbar,
 #conversation-list-sidebar::-webkit-scrollbar,
+[data-testid="conversation-list-sidebar"]::-webkit-scrollbar,
 #csg-slot-chat::-webkit-scrollbar,
 #home-scroll::-webkit-scrollbar,
 #aux-side-panel::-webkit-scrollbar,
+[data-testid="aux-side-panel"]::-webkit-scrollbar,
+[data-testid="overview-panel"]::-webkit-scrollbar,
 #csg-settings-dialog::-webkit-scrollbar,
 .overflow-y-auto::-webkit-scrollbar,
 .overflow-auto::-webkit-scrollbar {
@@ -31396,12 +31406,18 @@ html.agy-bg-active.agy-bg-glass .csg-hover-card {
 #sidebar-pane::-webkit-scrollbar-corner,
 #conversation-list-sidebar::-webkit-scrollbar-track,
 #conversation-list-sidebar::-webkit-scrollbar-corner,
+[data-testid="conversation-list-sidebar"]::-webkit-scrollbar-track,
+[data-testid="conversation-list-sidebar"]::-webkit-scrollbar-corner,
 #csg-slot-chat::-webkit-scrollbar-track,
 #csg-slot-chat::-webkit-scrollbar-corner,
 #home-scroll::-webkit-scrollbar-track,
 #home-scroll::-webkit-scrollbar-corner,
 #aux-side-panel::-webkit-scrollbar-track,
 #aux-side-panel::-webkit-scrollbar-corner,
+[data-testid="aux-side-panel"]::-webkit-scrollbar-track,
+[data-testid="aux-side-panel"]::-webkit-scrollbar-corner,
+[data-testid="overview-panel"]::-webkit-scrollbar-track,
+[data-testid="overview-panel"]::-webkit-scrollbar-corner,
 #csg-settings-dialog::-webkit-scrollbar-track,
 #csg-settings-dialog::-webkit-scrollbar-corner,
 .overflow-y-auto::-webkit-scrollbar-track,
@@ -31409,13 +31425,17 @@ html.agy-bg-active.agy-bg-glass .csg-hover-card {
 .overflow-auto::-webkit-scrollbar-track,
 .overflow-auto::-webkit-scrollbar-corner {
   background: transparent;
+  margin: 2px 0;
 }
 
 #sidebar-pane::-webkit-scrollbar-button,
 #conversation-list-sidebar::-webkit-scrollbar-button,
+[data-testid="conversation-list-sidebar"]::-webkit-scrollbar-button,
 #csg-slot-chat::-webkit-scrollbar-button,
 #home-scroll::-webkit-scrollbar-button,
 #aux-side-panel::-webkit-scrollbar-button,
+[data-testid="aux-side-panel"]::-webkit-scrollbar-button,
+[data-testid="overview-panel"]::-webkit-scrollbar-button,
 #csg-settings-dialog::-webkit-scrollbar-button,
 .overflow-y-auto::-webkit-scrollbar-button,
 .overflow-auto::-webkit-scrollbar-button {
@@ -31426,46 +31446,59 @@ html.agy-bg-active.agy-bg-glass .csg-hover-card {
 
 #sidebar-pane::-webkit-scrollbar-thumb,
 #conversation-list-sidebar::-webkit-scrollbar-thumb,
+[data-testid="conversation-list-sidebar"]::-webkit-scrollbar-thumb,
 #csg-slot-chat::-webkit-scrollbar-thumb,
 #home-scroll::-webkit-scrollbar-thumb,
 #aux-side-panel::-webkit-scrollbar-thumb,
+[data-testid="aux-side-panel"]::-webkit-scrollbar-thumb,
+[data-testid="overview-panel"]::-webkit-scrollbar-thumb,
 #csg-settings-dialog::-webkit-scrollbar-thumb,
 .overflow-y-auto::-webkit-scrollbar-thumb,
 .overflow-auto::-webkit-scrollbar-thumb {
-  background: transparent;
+  background-color: transparent;
   border-radius: 9999px;
   border: 1px solid transparent;
   background-clip: padding-box;
+  transition: background-color 150ms ease;
 }
 
 #sidebar-pane:hover::-webkit-scrollbar-thumb,
 #conversation-list-sidebar:hover::-webkit-scrollbar-thumb,
+[data-testid="conversation-list-sidebar"]:hover::-webkit-scrollbar-thumb,
 #csg-slot-chat:hover::-webkit-scrollbar-thumb,
 #home-scroll:hover::-webkit-scrollbar-thumb,
 #aux-side-panel:hover::-webkit-scrollbar-thumb,
+[data-testid="aux-side-panel"]:hover::-webkit-scrollbar-thumb,
+[data-testid="overview-panel"]:hover::-webkit-scrollbar-thumb,
 #csg-settings-dialog:hover::-webkit-scrollbar-thumb,
 .overflow-y-auto:hover::-webkit-scrollbar-thumb,
 .overflow-auto:hover::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
+  background-color: color-mix(in srgb, var(--foreground, #e8eaed) 16%, transparent);
 }
 
 #sidebar-pane::-webkit-scrollbar-thumb:hover,
 #sidebar-pane::-webkit-scrollbar-thumb:active,
 #conversation-list-sidebar::-webkit-scrollbar-thumb:hover,
 #conversation-list-sidebar::-webkit-scrollbar-thumb:active,
+[data-testid="conversation-list-sidebar"]::-webkit-scrollbar-thumb:hover,
+[data-testid="conversation-list-sidebar"]::-webkit-scrollbar-thumb:active,
 #csg-slot-chat::-webkit-scrollbar-thumb:hover,
 #csg-slot-chat::-webkit-scrollbar-thumb:active,
 #home-scroll::-webkit-scrollbar-thumb:hover,
 #home-scroll::-webkit-scrollbar-thumb:active,
 #aux-side-panel::-webkit-scrollbar-thumb:hover,
 #aux-side-panel::-webkit-scrollbar-thumb:active,
+[data-testid="aux-side-panel"]::-webkit-scrollbar-thumb:hover,
+[data-testid="aux-side-panel"]::-webkit-scrollbar-thumb:active,
+[data-testid="overview-panel"]::-webkit-scrollbar-thumb:hover,
+[data-testid="overview-panel"]::-webkit-scrollbar-thumb:active,
 #csg-settings-dialog::-webkit-scrollbar-thumb:hover,
 #csg-settings-dialog::-webkit-scrollbar-thumb:active,
 .overflow-y-auto::-webkit-scrollbar-thumb:hover,
 .overflow-y-auto::-webkit-scrollbar-thumb:active,
 .overflow-auto::-webkit-scrollbar-thumb:hover,
 .overflow-auto::-webkit-scrollbar-thumb:active {
-  background: rgba(255, 255, 255, 0.28);
+  background-color: color-mix(in srgb, var(--foreground, #e8eaed) 28%, transparent);
 }
 
 .scrollbar-none {
@@ -31492,7 +31525,7 @@ body[data-agy-theme] .text-muted-foreground {
 
 /*
  * Sidebar nav, section header, glyph, and breadcrumb colors.
- * Unlayered to beat compiled_tailwind.css utilities while preserving theme polarity.
+ * Uses verbatim Antigravity themePresets.js link/hover tokens.
  */
 html #sidebar-pane a.agy-button,
 html #new-conversation-button,
@@ -31500,7 +31533,10 @@ html #plugins-button,
 html [data-testid="sidebar-navigation-items"] a,
 html #new-conversation-button svg,
 html #plugins-button svg,
-html [data-testid="sidebar-navigation-items"] a svg,
+html [data-testid="sidebar-navigation-items"] a svg {
+  color: var(--agy-theme-link, var(--link));
+}
+
 html nav[aria-label="Breadcrumb"] a,
 html [data-testid="breadcrumb"] a {
   color: var(--agy-theme-fg, var(--foreground));
@@ -31508,30 +31544,249 @@ html [data-testid="breadcrumb"] a {
 
 html #sidebar-pane button.agy-button,
 html #automations-button,
+html #mcp-button,
 html [data-testid="sidebar-navigation-items"] button,
 html #automations-button svg,
+html #mcp-button svg,
 html [data-testid="sidebar-navigation-items"] button svg {
   color: var(--agy-theme-fg, var(--foreground));
 }
 
-html #automations-button:hover,
+html #new-conversation-button:hover,
+html #new-conversation-button:focus-visible,
 html #plugins-button:hover,
-html [data-testid="sidebar-navigation-items"] a:not(#new-conversation-button):hover,
+html #plugins-button:focus-visible,
+html [data-testid="sidebar-navigation-items"] a:hover,
+html [data-testid="sidebar-navigation-items"] a:focus-visible {
+  background-color: var(--agy-theme-hover-bg, var(--sidebar-muted));
+  color: var(--agy-theme-hover-fg, var(--foreground));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+html #new-conversation-button:hover *,
+html #new-conversation-button:focus-visible *,
+html #plugins-button:hover *,
+html #plugins-button:focus-visible *,
+html [data-testid="sidebar-navigation-items"] a:hover *,
+html [data-testid="sidebar-navigation-items"] a:focus-visible * {
+  color: var(--agy-theme-hover-fg, var(--foreground));
+}
+
+html #automations-button:hover,
+html #mcp-button:hover,
 html [data-testid="sidebar-navigation-items"] button:hover {
-  background-color: var(--agy-theme-hover-bg, var(--sidebar-muted, rgba(255, 255, 255, 0.048)));
+  background-color: var(--agy-theme-hover-bg, var(--sidebar-muted));
+  color: var(--agy-theme-hover-fg, var(--foreground));
+  text-decoration: none;
 }
 
 html #new-conversation-button[aria-current="page"],
 html #automations-button[aria-pressed="true"],
 html #plugins-button[aria-current="page"],
 html [data-testid="sidebar-navigation-items"] [aria-current="page"] {
-  background-color: var(--agy-theme-selected-bg, var(--sidebar-secondary, rgba(255, 255, 255, 0.09)));
+  background-color: var(--agy-theme-selected-bg, var(--sidebar-secondary));
 }
 
 html #sidebar-pane .group\/section-header,
 html #sidebar-pane .group\/section-header span,
 html #sidebar-pane .group\/section-header button {
-  color: var(--agy-theme-fg-muted, var(--muted-foreground, #87888f));
+  color: var(--agy-theme-fg-muted, var(--muted-foreground));
+}
+
+/* Sticky section headers inside the sidebar list stay opaque in glass mode (live.css:2274-2282). */
+html.agy-bg-active.agy-bg-glass [data-testid="conversation-list-sidebar"] [data-testid="section-header"],
+html.agy-bg-active.agy-bg-glass [data-testid="conversation-list-sidebar"] [data-testid="section-header"] .bg-sidebar {
+  background-color: var(--agy-theme-sidebar, var(--sidebar));
+}
+
+/* Sidebar nav item geometry matching verbatim compiled_tailwind.css:15690 (.agy-sidebar-raised). */
+html #sidebar-pane [data-testid="sidebar-navigation-items"] .agy-button {
+  min-height: 32px;
+  font-size: var(--text-base, 14px);
+  line-height: 20px;
+  font-weight: var(--font-weight-normal, 350);
+  border-radius: 8px;
+}
+
+html #new-conversation-button.agy-sidebar-raised {
+  border: 0;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.065), inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.3);
+}
+
+html #sidebar-pane [data-testid="projects-section-header"],
+html #sidebar-pane [data-testid="conversations-section-header"],
+html #sidebar-pane [data-testid="pinned-section-header"],
+html #sidebar-pane [data-testid="unread-section-header"] {
+  min-height: 24px;
+  padding: 4px 4px 4px 8px;
+}
+
+html #sidebar-pane [data-testid="projects-section-header"] h2,
+html #sidebar-pane [data-testid="conversations-section-header"] h2,
+html #sidebar-pane [data-testid="pinned-section-header"] h2,
+html #sidebar-pane [data-testid="unread-section-header"] h2 {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 450;
+  letter-spacing: normal;
+}
+
+html #sidebar-pane .agy-sidebar-row {
+  border-radius: 7px;
+  padding: 5px 8px;
+  transition: background-color 120ms ease;
+}
+
+html #sidebar-pane .agy-sidebar-row:hover {
+  background-color: var(--agy-theme-hover-bg, var(--sidebar-muted, rgba(255, 255, 255, 0.05)));
+  --row-bg: var(--agy-theme-hover-bg, var(--sidebar-muted, rgba(255, 255, 255, 0.05)));
+}
+
+html #sidebar-pane .agy-sidebar-row[data-active="true"],
+html #sidebar-pane .agy-sidebar-row[data-selected="true"] {
+  background-color: var(--onyx-selected, var(--sidebar-secondary, rgba(255, 255, 255, 0.08)));
+  --row-bg: var(--onyx-selected, var(--sidebar-secondary, rgba(255, 255, 255, 0.08)));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+/* Subtle pinned conversation divider matching real Antigravity sidebar chrome. */
+html #sidebar-pane [data-testid="sidebar-pinned-divider"],
+html #sidebar-pane #sidebar-divider-top,
+html #sidebar-pane #sidebar-divider-bottom {
+  height: 1px;
+  background-color: var(--border, rgba(255, 255, 255, 0.06));
+}
+
+html #sidebar-pane #csg-pinned-section {
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.06));
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+}
+
+/* Bottom profile footer parity with live.css:4099-4226. */
+html #sidebar-footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 0;
+}
+
+html #sidebar-footer #agy-sidebar-profile-bar {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html #sidebar-footer .agy-sidebar-profile-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+html #sidebar-footer .agy-sidebar-profile-avatar {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 9999px;
+  object-fit: cover;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+html #sidebar-footer .agy-sidebar-profile-text {
+  display: inline-flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  line-height: 1.25;
+}
+
+html #sidebar-footer .agy-sidebar-profile-name {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+html #sidebar-footer .agy-sidebar-profile-plan {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.25;
+  margin-left: 5px;
+  flex-shrink: 0;
+  color: var(--agy-theme-fg-muted, var(--muted-foreground));
+}
+
+html #sidebar-footer .agy-sidebar-profile-chevron {
+  width: 12px;
+  height: 12px;
+  margin-left: auto;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.72;
+}
+
+/* Neutral focus states for bottom account footer button and #agy-account-menu rows (zero click-open outline, neutral keyboard ring). */
+html #sidebar-account-footer-button:focus:not(:focus-visible),
+html #agy-sidebar-profile-bar:focus:not(:focus-visible),
+html #sidebar-footer button:focus:not(:focus-visible),
+html #agy-account-menu button:focus:not(:focus-visible),
+html #agy-account-menu [role="menuitem"]:focus:not(:focus-visible),
+html #agy-account-menu [role="menuitemradio"]:focus:not(:focus-visible),
+html #csg-profile-dropdown button:focus:not(:focus-visible),
+html [data-testid="profile-dropdown-menu"] button:focus:not(:focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+  --tw-ring-color: transparent !important;
+}
+
+html #sidebar-account-footer-button:focus-visible,
+html #agy-sidebar-profile-bar:focus-visible,
+html #sidebar-footer button:focus-visible,
+html #agy-account-menu button:focus-visible,
+html #agy-account-menu [role="menuitem"]:focus-visible,
+html #agy-account-menu [role="menuitemradio"]:focus-visible,
+html #csg-profile-dropdown button:focus-visible,
+html [data-testid="profile-dropdown-menu"] button:focus-visible {
+  outline: 1px solid rgba(255, 255, 255, 0.18) !important;
+  outline-offset: -1px !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow: none !important;
+  --tw-ring-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+html.light #sidebar-account-footer-button:focus-visible,
+html.light #agy-sidebar-profile-bar:focus-visible,
+html.light #sidebar-footer button:focus-visible,
+html.light #agy-account-menu button:focus-visible,
+html.light #agy-account-menu [role="menuitem"]:focus-visible,
+html.light #agy-account-menu [role="menuitemradio"]:focus-visible {
+  outline: 1px solid rgba(10, 10, 12, 0.18) !important;
+  outline-offset: -1px !important;
+  border-color: rgba(10, 10, 12, 0.18) !important;
+  box-shadow: none !important;
+  --tw-ring-color: rgba(10, 10, 12, 0.18) !important;
 }
 
 /* Inner composer input ring suppression (matches live.css:2314); preserve upstream compiled_tailwind.css:14383-14388 focus-ring tokens */
@@ -31705,9 +31960,9 @@ html.light,
 [data-csg-theme="stock-light"] {
   --agy-m3-accent: #1a73e8;
   --agy-m3-surface-active: rgba(26, 115, 232, 0.10);
-  --csg-selection-blue: #2F71E3;
-  --csg-selection-ring: rgba(47, 113, 227, 0.35);
-  --csg-selection-tint: rgba(47, 113, 227, 0.10);
+  --csg-selection-blue: var(--agy-theme-accent, var(--primary));
+  --csg-selection-ring: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 35%, transparent);
+  --csg-selection-tint: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 10%, transparent);
   --onyx-selected: #ebecef;
 }
 
@@ -31717,14 +31972,14 @@ body.dark,
 [data-csg-theme="stock-dark"] {
   --agy-m3-accent: #8ab4f8;
   --agy-m3-surface-active: rgba(138, 180, 248, 0.14);
-  --csg-selection-blue: #2F71E3;
-  --csg-selection-ring: rgba(47, 113, 227, 0.35);
-  --csg-selection-tint: rgba(47, 113, 227, 0.10);
+  --csg-selection-blue: var(--agy-theme-accent, var(--primary));
+  --csg-selection-ring: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 35%, transparent);
+  --csg-selection-tint: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 10%, transparent);
   --onyx-selected: #1F1F24;
-  --glass-border: rgb(255 255 255 / 0.085);
-  --glass-highlight: rgb(255 255 255 / 0.085);
-  --border: rgb(255 255 255 / 0.06);
-  --card-border: rgb(255 255 255 / 0.08);
+  --glass-border: rgba(255, 255, 255, 0.07);
+  --glass-highlight: rgba(255, 255, 255, 0.06);
+  --border: rgba(255, 255, 255, 0.06);
+  --card-border: rgba(255, 255, 255, 0.08);
 }
 
 html.agy-bg-active.agy-bg-glass,
@@ -31854,8 +32109,8 @@ html.agy-bg-active.agy-bg-glass body.dark {
 
 .csg-qr-word-chip[data-copied="1"],
 .csg-qr-copy-all[data-copied="1"] {
-  border-color: var(--csg-selection-blue, #2F71E3);
-  background-color: var(--csg-selection-tint, rgba(47, 113, 227, 0.10));
+  border-color: var(--csg-selection-blue, var(--primary));
+  background-color: var(--csg-selection-tint, color-mix(in srgb, var(--primary) 10%, transparent));
 }
 
 .csg-qr-word-idx {
@@ -31923,8 +32178,8 @@ html.agy-bg-active.agy-bg-glass body.dark {
   top: 14px;
   height: 2px;
   border-radius: 9999px;
-  background: var(--csg-selection-blue, #2F71E3);
-  box-shadow: 0 0 12px var(--csg-selection-ring, rgba(47, 113, 227, 0.35));
+  background: var(--csg-selection-blue, var(--primary));
+  box-shadow: 0 0 12px var(--csg-selection-ring, color-mix(in srgb, var(--primary) 35%, transparent));
 }
 
 .csg-qr-status-copied,

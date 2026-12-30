@@ -10,6 +10,8 @@ const distDir = process.argv[2] || "dist/web";
 const topTargets = [
   "index.html",
   "cantseegravity.wasm",
+  "csg_hot.wasm",
+  "csg_dusk.wasm",
   "csg_runtime.js",
   "sw.js",
   "pwa_install.js",
@@ -17,6 +19,7 @@ const topTargets = [
   "sidebar_projects.js",
   "manifest.webmanifest",
   "shell_append.css",
+  "sash_parity.css",
   "shell_hydrate.js",
   "holiday_snow.js",
   "styles.css",

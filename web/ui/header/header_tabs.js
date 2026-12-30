@@ -211,7 +211,9 @@
       if (!document.querySelector('[data-testid="' + a.testid + '"]')) {
         el.setAttribute('data-testid', a.testid);
       }
-      el.innerHTML = '<code>' + a.testid + '</code>';
+      const codeEl = document.createElement('code');
+      codeEl.textContent = String(a.testid || '');
+      el.appendChild(codeEl);
       const meta = document.createElement('span');
       meta.textContent = a.id + ' | ' + a.provenance;
       chip.appendChild(el);

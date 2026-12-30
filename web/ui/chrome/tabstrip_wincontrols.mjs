@@ -39,13 +39,13 @@ export function getOpenEditorButtonHtml() {
 
 export function getNavArrowsHtml() {
   const btnClass =
-    "agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 pointer-events-none h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary";
+    "agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:cursor-default justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary";
   return (
     '<div class="flex items-center gap-1">' +
-    `<button type="button" data-testid="header-nav-back" disabled aria-disabled="true" aria-label="Back" style="-webkit-app-region: no-drag;" class="${btnClass}">` +
+    `<button type="button" data-testid="header-nav-back" disabled aria-disabled="true" aria-label="Back" data-csg-tooltip="Back" style="-webkit-app-region: no-drag;" class="${btnClass}">` +
     `<span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none">${TABSTRIP_WIN_GLYPHS.arrowBack}</svg></span></span>` +
     "</button>" +
-    `<button type="button" data-testid="header-nav-forward" disabled aria-disabled="true" aria-label="Forward" style="-webkit-app-region: no-drag;" class="${btnClass}">` +
+    `<button type="button" data-testid="header-nav-forward" disabled aria-disabled="true" aria-label="Forward" data-csg-tooltip="Forward" style="-webkit-app-region: no-drag;" class="${btnClass}">` +
     `<span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none">${TABSTRIP_WIN_GLYPHS.arrowForward}</svg></span></span>` +
     "</button>" +
     "</div>"
@@ -145,20 +145,24 @@ export function getSidePanelTabScrollerHtml() {
 export function getTabstripWinControlsCss() {
   return `/* Verbatim from parity/css/stylesheets/live.css:L4669-4713, L4787-4828, L4967-4996, L5593-5645 */
 html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body {
-  padding-top: var(--agy-tabstrip-h) !important;
-  height: 100vh !important;
-  max-height: 100vh !important;
+  padding-top: 0 !important;
+  height: 100% !important;
+  max-height: 100% !important;
   box-sizing: border-box !important;
   overflow: hidden !important;
 }
-html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root,
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root {
+  padding-top: var(--agy-tabstrip-h) !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+}
 html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root > div:first-child,
 html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root > div[class*="h-[100dvh]"],
 html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root > div[class*="h-screen"] {
-  height: calc(100vh - var(--agy-tabstrip-h)) !important;
-  height: calc(100dvh - var(--agy-tabstrip-h)) !important;
-  max-height: calc(100vh - var(--agy-tabstrip-h)) !important;
-  max-height: calc(100dvh - var(--agy-tabstrip-h)) !important;
+  height: 100% !important;
+  max-height: 100% !important;
   min-height: 0 !important;
 }
 #agy-browser-tabstrip {
@@ -284,17 +288,17 @@ html[data-agy-sidebar-visible="1"] .agy-tabstrip-actions:not(:has(> .agy-tabstri
 export function getTabstripWinControlsHtml() {
   return (
     '<div class="agy-tabstrip-actions">' +
-    '<button id="tabstrip-downloads-btn" type="button" class="agy-tabstrip-action" data-testid="tabstrip-downloads-button" aria-label="Downloads" aria-haspopup="menu" aria-expanded="false" title="Downloads">' +
+    '<button id="tabstrip-downloads-btn" type="button" class="agy-tabstrip-action" data-testid="tabstrip-downloads-button" aria-label="Downloads" aria-haspopup="menu" aria-expanded="false" data-csg-tooltip="Downloads">' +
     `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor">${TABSTRIP_WIN_GLYPHS.download}</svg>` +
     "</button>" +
     '<div class="agy-tabstrip-wincontrols" data-window-controls="">' +
-    '<button type="button" class="agy-tabstrip-winbtn agy-tabstrip-winbtn--min" data-testid="window-control-minimize" aria-label="Minimize" title="Minimize">' +
+    '<button type="button" class="agy-tabstrip-winbtn agy-tabstrip-winbtn--min" data-testid="window-control-minimize" aria-label="Minimize" data-csg-tooltip="Minimize">' +
     `<svg aria-hidden="true" width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${TABSTRIP_WIN_GLYPHS.minimize}</svg>` +
     "</button>" +
-    '<button type="button" class="agy-tabstrip-winbtn agy-tabstrip-winbtn--max" data-testid="window-control-maximize" aria-label="Maximize" title="Maximize">' +
+    '<button type="button" class="agy-tabstrip-winbtn agy-tabstrip-winbtn--max" data-testid="window-control-maximize" aria-label="Maximize" data-csg-tooltip="Maximize">' +
     `<svg aria-hidden="true" width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${TABSTRIP_WIN_GLYPHS.maximize}</svg>` +
     "</button>" +
-    '<button type="button" class="agy-tabstrip-winbtn agy-tabstrip-winbtn--close" data-testid="window-control-close" aria-label="Close" title="Close">' +
+    '<button type="button" class="agy-tabstrip-winbtn agy-tabstrip-winbtn--close" data-testid="window-control-close" aria-label="Close" data-csg-tooltip="Close">' +
     `<svg aria-hidden="true" width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${TABSTRIP_WIN_GLYPHS.close}</svg>` +
     "</button>" +
     "</div>" +

@@ -11,8 +11,20 @@
  * the real C snow engine (src/snow/csg_snow.c -> csg_snow_pack_vertices()).
  */
 
-:root,
-[data-theme="stock-dark"] {
+:root {
+  --snow-ridge-top: -8px;
+  --snow-dismiss-top: -97px;
+  --composer-outer-bg: var(--agy-theme-composer-bg, var(--card, rgb(13, 13, 17)));
+  --composer-shadow:
+    rgba(0, 0, 0, 0.275) 0px 1px 2px 0px inset,
+    var(--composer-outer-bg) 0px 0px 0px 4px,
+    var(--card-border, rgba(255, 255, 255, 0.067)) 0px 0px 0px 5px,
+    rgba(0, 0, 0, 0.36) 0px 18px 40px -12px,
+    rgba(0, 0, 0, 0.25) 0px 2px 8px -2px;
+}
+
+:root:not(.agy-custom-theme-active),
+html:not(.agy-custom-theme-active)[data-theme="stock-dark"] {
   --border: rgb(255 255 255 / 0.06);
   --card: #131317;
   --card-border: rgb(255 255 255 / 0.08);
@@ -25,25 +37,16 @@
   --glass-border: rgb(255 255 255 / 0.085);
   --glass-highlight: rgb(255 255 255 / 0.085);
   --cta-foreground: #ffffff;
-  --primary: #2F71E3;
+  --primary: #d6006c;
   --primary-foreground: #FFFFFF;
-  --csg-selection-blue: #2F71E3;
-  --csg-selection-ring: rgba(47, 113, 227, 0.35);
-  --csg-selection-tint: rgba(47, 113, 227, 0.10);
-  --agy-m3-accent: #8ab4f8;
+  --csg-selection-blue: #d6006c;
+  --csg-selection-ring: color-mix(in srgb, var(--agy-m3-accent, var(--primary, #d6006c)) 35%, transparent);
+  --csg-selection-tint: color-mix(in srgb, var(--agy-m3-accent, var(--primary, #d6006c)) 10%, transparent);
+  --agy-m3-accent: #d6006c;
   --agy-m3-surface-hover: rgba(232, 234, 237, 0.08);
   --agy-m3-surface-active: rgba(138, 180, 248, 0.14);
   --focus-ring-color: rgb(0 0 0 / 0.10);
-  --snow-ridge-top: -8px;
-  --snow-dismiss-top: -97px;
   --shell-canvas: #0b0b0e;
-  --composer-outer-bg: rgb(13, 13, 17);
-  --composer-shadow:
-    rgba(0, 0, 0, 0.275) 0px 1px 2px 0px inset,
-    rgb(13, 13, 17) 0px 0px 0px 4px,
-    rgba(255, 255, 255, 0.067) 0px 0px 0px 5px,
-    rgba(0, 0, 0, 0.36) 0px 18px 40px -12px,
-    rgba(0, 0, 0, 0.25) 0px 2px 8px -2px;
 }
 
 /* CSG_THEME_SNOW tokens (src/ui/csg_theme.c, snow_default_on = 1) */
@@ -241,6 +244,34 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
   height: 54.4px;
 }
 
+/* Composer error banner: full-width in flow directly above composer, crisp button hover/active */
+[data-testid="chat-composer-error"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+}
+
+[data-testid="chat-composer-error"] button,
+.surface-composer button {
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease, filter 120ms ease, transform 90ms ease;
+}
+
+[data-testid="chat-composer-error"] button:hover:not(:disabled) {
+  background-color: color-mix(in oklab, var(--error, #de5555) 20%, transparent);
+  color: var(--foreground, #ffffff);
+}
+
+[data-testid="chat-composer-error"] button:active:not(:disabled) {
+  background-color: color-mix(in oklab, var(--error, #de5555) 30%, transparent);
+  transform: translateY(0.5px) scale(0.98);
+}
+
+.surface-composer button:active:not(:disabled) {
+  transform: translateY(0.5px) scale(0.97);
+}
+
 /* Verbatim focus-ring neutralization from parity/css/stylesheets/live.css:2287-2316:
    no red accent outline on chat bar click; caret + captured border only. */
 .surface-composer:focus,
@@ -360,7 +391,7 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 }
 
 /* Default Christmas appearance tokens (#316: accent #e23a3a, bg #0c1f17) */
-[data-theme="christmas"] {
+html:not(.agy-custom-theme-active)[data-theme="christmas"] {
   --border: rgba(255, 255, 255, 0.08);
   --card: #101f19;
   --card-border: rgba(255, 255, 255, 0.10);
@@ -404,6 +435,7 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 #csg-composer-send-btn.is-running,
 #csg-composer-send-btn[data-running="true"],
 #csg-composer-send-btn[data-streaming="true"],
+.agy-send-button[data-ready="true"],
 .agy-send-button.is-running,
 .agy-send-button[data-running="true"],
 .agy-send-button[data-streaming="true"] {
@@ -419,6 +451,7 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 #csg-composer-send-btn.is-running:hover,
 #csg-composer-send-btn[data-running="true"]:hover,
 #csg-composer-send-btn[data-streaming="true"]:hover,
+.agy-send-button[data-ready="true"]:hover,
 .agy-send-button.is-running:hover,
 .agy-send-button[data-running="true"]:hover,
 .agy-send-button[data-streaming="true"]:hover {
@@ -430,6 +463,7 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 #csg-composer-send-btn.is-running svg,
 #csg-composer-send-btn[data-running="true"] svg,
 #csg-composer-send-btn[data-streaming="true"] svg,
+.agy-send-button[data-ready="true"] svg,
 .agy-send-button.is-running svg,
 .agy-send-button[data-running="true"] svg,
 .agy-send-button[data-streaming="true"] svg {
@@ -437,8 +471,8 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 }
 
 #csg-composer-send-btn:focus-visible {
-  outline: 2px solid var(--nux-focus-ring, var(--accent));
-  outline-offset: 2px;
+  outline: 1.5px solid var(--nux-focus-ring, color-mix(in srgb, var(--foreground) 26%, transparent));
+  outline-offset: 1px;
   box-shadow: none;
 }
 
@@ -470,8 +504,8 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 }
 
 #csg-composer-plus-btn:focus-visible {
-  outline: 2px solid var(--nux-focus-ring, var(--primary));
-  outline-offset: 2px;
+  outline: 1.5px solid var(--nux-focus-ring, color-mix(in srgb, var(--foreground) 26%, transparent));
+  outline-offset: 1px;
 }
 
 /* Baseline and gap alignment for composer footer controls (live_rip/composer.json .agy-composer-footer) */
@@ -536,8 +570,8 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 #csg-composer-mode-btn:focus-visible,
 #csg-composer-workspace-btn:focus-visible,
 #csg-composer-env-btn:focus-visible {
-  outline: 2px solid var(--nux-focus-ring, var(--primary));
-  outline-offset: 2px;
+  outline: 1.5px solid var(--nux-focus-ring, color-mix(in srgb, var(--foreground) 26%, transparent));
+  outline-offset: 1px;
 }
 
 /* Captured cap[874] span("Turbo") vertical margin (computed_styles[874]: margin-top/bottom 3.7px) */
@@ -584,13 +618,17 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 
 /* Captured composer menus positioned relative to #csg-composer-root (655, 833) */
 @keyframes csgComposerMenuIn {
-  from {
+  0% {
     opacity: 0;
-    transform: translate3d(0, 4px, 0) scale(0.97);
+    transform: translate3d(0, 6px, 0) scale(0.96);
   }
-  to {
+  65% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, -1.5px, 0) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -602,7 +640,7 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
   gap: 1px;
   background-color: var(--glass);
   border: 1px solid var(--glass-border);
-  border-radius: 10px;
+  border-radius: var(--nux-radius-md, 12px);
   box-shadow:
     inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.085)),
     var(--glass-shadow, 0 20px 44px -12px rgba(0, 0, 0, 0.376), 0 3px 10px -2px rgba(0, 0, 0, 0.275));
@@ -613,8 +651,7 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 }
 
 .csg-composer-menu:not([hidden]) {
-  animation: csgComposerMenuIn 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  backface-visibility: hidden;
+  animation: csgComposerMenuIn 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 .csg-composer-menu[hidden] {
@@ -676,7 +713,7 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
   width: 100%;
   padding: 5px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: calc(var(--nux-radius-md, 12px) - var(--nux-overlay-inset, 5px));
   background: transparent;
   color: var(--foreground);
   font-size: 13px;
@@ -693,7 +730,7 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 
 .csg-composer-menu .csg-menu-item:focus-visible {
   background-color: var(--agy-m3-surface-hover, rgba(232, 234, 237, 0.08));
-  outline: 2px solid var(--nux-focus-ring, var(--primary));
+  outline: 1.5px solid var(--nux-focus-ring, color-mix(in srgb, var(--foreground) 26%, transparent));
   outline-offset: 1px;
 }
 
@@ -760,8 +797,8 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
   padding: 1px 6px;
   margin: 0 2px;
   border-radius: 6px;
-  background: rgba(47, 113, 227, 0.14);
-  border: 1px solid rgba(47, 113, 227, 0.35);
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
   color: var(--foreground, #ffffff);
   font-size: 12px;
   line-height: 18px;
@@ -803,8 +840,7 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 }
 
 [data-mention-menu]:not([hidden]) {
-  animation: csgComposerMenuIn 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  backface-visibility: hidden;
+  animation: csgComposerMenuIn 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 [data-mention-menu] > div:first-child {
@@ -818,8 +854,12 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-.agy-send-button[data-empty="1"]:not(.is-running):not([data-running="true"]):not([data-streaming="true"]) {
+.agy-send-button[data-empty="1"]:not([data-mode="voice-live"]):not(.is-running):not([data-running="true"]):not([data-streaming="true"]) {
   cursor: not-allowed;
+}
+
+.agy-send-button[data-mode="voice-live"] {
+  cursor: pointer;
 }
 
 /* Wave 66b: first-paint model-selector-trigger metrics matching live_rip/composer.json */
@@ -944,10 +984,163 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
   }
 }
 
+/* Byte-1 layout parity rules matching composer.js:_injectParityStyles() so first paint has zero CLS */
+#agent-input-box {
+  padding: 4px;
+  gap: 0;
+  border-radius: 20px;
+  box-sizing: border-box;
+}
+
+#agent-input-box,
+#agent-input-box [data-testid="input-box-bottom-toolbar"],
+#agent-input-box [data-testid="permissions-selector-trigger"],
+[data-testid="holiday-snow-overlay"],
+[data-testid="holiday-frost-overlay"],
+[data-testid="holiday-snow-ridge-hit"] {
+  font-weight: 350;
+}
+
+#agent-input-box [data-testid="input-box-bottom-toolbar"] {
+  font-size: 12px;
+  line-height: 16px;
+  min-height: 32px;
+  height: 32px;
+  padding: 2px;
+  gap: 4px;
+  box-sizing: border-box;
+}
+
+#agent-input-box [data-testid="add-context-button"] {
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  background: transparent;
+  color: var(--secondary-foreground, rgb(188, 189, 198));
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+#agent-input-box [data-testid="model-selector-trigger"] {
+  height: 28px;
+  min-height: 28px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 350;
+  gap: 4px;
+  padding: 0 4px 0 8px;
+  border-color: transparent;
+}
+
+#agent-input-box [data-testid="model-selector-trigger"]:has(> svg:first-child),
+#agent-input-box [data-testid="model-selector-trigger"]:has(> [data-icon]:first-child),
+#agent-input-box [data-testid="model-selector-trigger"]:has(> .google-symbols:first-child) {
+  padding-left: 6px;
+}
+
+#agent-input-box [data-testid="permissions-selector-trigger"] {
+  height: 28px;
+  min-height: 28px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 350;
+  gap: 4px;
+  padding: 0 4px 0 6px;
+  border-radius: 9999px;
+  border-color: transparent;
+}
+
+#agent-input-box [data-testid="send-button"] {
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 350;
+  border-radius: 9999px;
+}
+
+body[data-agy-theme] [data-testid="project-selector-trigger"],
+[data-testid="project-selector-trigger"] {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 350;
+  height: 28px;
+  min-height: 28px;
+  padding: 4px 6px 4px 8px;
+  gap: 4px;
+  border-radius: 9999px;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+#csg-workspace-picker > [data-icon="project"],
+#csg-workspace-picker > span:first-child {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+#csg-workspace-picker > [data-icon="project"] > svg,
+#csg-workspace-picker > svg:first-child {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+#csg-remote-switcher,
+#csg-jail-switcher,
+#csg-workspace-picker,
+#csg-branch-picker {
+  height: 28px;
+  min-height: 28px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 350;
+  border-radius: 9999px;
+  border: 0;
+  outline: none;
+  white-space: nowrap;
+}
+
+#csg-branch-picker {
+  padding: 0 4px;
+  gap: 2px;
+}
+
+#csg-branch-picker[hidden],
+#csg-composer-env-wrap[hidden] {
+  display: none !important;
+}
+
+#csg-shell-prompt {
+  position: relative;
+  padding: 8px;
+  min-height: 40px;
+  max-height: 300px;
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .csg-composer-menu,
   [data-mention-menu] {
-    animation: none;
+    animation: none !important;
   }
 
   #csg-composer-card,
@@ -960,6 +1153,6 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
   #csg-composer-env-btn,
   .csg-composer-menu .csg-menu-item,
   [data-mention-menu] [role="option"] > div {
-    transition: none;
+    transition: none !important;
   }
 }

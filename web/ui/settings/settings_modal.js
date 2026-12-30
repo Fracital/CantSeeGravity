@@ -34,6 +34,17 @@ import {
   resolveThemeTokens,
 } from "./theme_presets.js";
 import "../extracted/astro_surface_bridge.js";
+import {
+  SSH_PICKER_ICONS,
+  discoverRemoteTargets,
+  formatTargetLabel,
+  loadKeychainAccounts,
+  loadSshSyncPrefs,
+  mergeImportedAccounts,
+  pullAccountsFromTarget,
+  saveSshSyncPrefs,
+  targetIconHtml,
+} from "../sync/ssh_account_sync.js";
 
 const BG_PREVIEW_STYLES = Object.freeze({
   none: "linear-gradient(135deg, rgba(128,128,140,0.14) 0%, rgba(128,128,140,0.05) 100%)",
@@ -206,8 +217,23 @@ function extractSsrAccount() {
     email: acct.email ? String(acct.email) : "",
     displayName: String(acct.displayName || acct.display_name || acct.name || ""),
     planTier,
-    avatarUrl: String(acct.avatarUrl || acct.avatar_url || ""),
+    avatarUrl: sanitizeSafeAvatarUrl(acct.avatarUrl || acct.avatar_url || ""),
   };
+}
+
+function sanitizeSafeAvatarUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s || /[\x00-\x1f\x7f"'<>]/.test(s)) return "";
+  if (/^https?:\/\/[^\s"'<>]+$/i.test(s)) return s;
+  if (/^\/(?!\/|\\)[^\s"'<>]*$/.test(s)) return s;
+  if (/^data:image\/(?:png|jpe?g|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i.test(s)) return s;
+  return "";
+}
+
+function sanitizeExternalHttpUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s || /[\x00-\x1f\x7f"'<>]/.test(s)) return "";
+  return /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : "";
 }
 
 function formatPlanTierLabel(rawPlan, fallback = "Free") {
@@ -464,12 +490,7 @@ function defaultUsageData() {
       planTier,
       state: acct ? "active" : "signed_out",
       flexCredits: 0,
-      models: [
-        { modelId: "gemini-neon", displayName: "Gemini Models - Weekly Limit Remaining", tier: planTier, remainingPct: 100.0, resetIn: "23h 34m", bankedReset: false, isNew: true },
-        { modelId: "gemini-5h", displayName: "Gemini Models - Five Hour Limit Remaining", tier: planTier, remainingPct: 100.0, resetIn: "2h 48m", bankedReset: true, isNew: false },
-        { modelId: "claude-gpt-wk", displayName: "Claude and GPT models - Weekly Limit Remaining", tier: "Partner", remainingPct: 100.0, resetIn: "3d 4h", bankedReset: false, isNew: false },
-        { modelId: "claude-gpt-5h", displayName: "Claude and GPT models - Five Hour Limit Remaining", tier: "Partner", remainingPct: 100.0, resetIn: "Ready", bankedReset: false, isNew: false },
-      ],
+      models: [],
     },
     rotationPool: {
       total: baseAccounts.length,
@@ -489,33 +510,43 @@ function defaultUsageData() {
 
 function getInitialProjects(optProjects) {
   if (Array.isArray(optProjects) && optProjects.length > 0) return optProjects;
+  const seen = new Set();
+  const collected = [];
+  const pushProj = (p) => {
+    if (!p) return;
+    const name = String(typeof p === "string" ? p : ((p.name || p.label || p.slug || p.title) || "")).trim();
+    const path = typeof p === "string" ? "" : String(p.path || p.root || p.workspacePath || "").trim();
+    const lower = name.toLowerCase();
+    if (!name || lower === "no project" || lower === "select project" || lower === "project" || seen.has(lower)) return;
+    seen.add(lower);
+    collected.push({ slug: name, label: name, path });
+  };
   try {
+    const synced = typeof window !== "undefined" && Array.isArray(window.csgSyncedProjects) ? window.csgSyncedProjects : [];
+    for (const p of synced) pushProj(p);
     const ssr = typeof window !== "undefined" ? window.__CSG_SSR_STATE__ : null;
-    const ssrList = ssr && Array.isArray(ssr.projects) ? ssr.projects : null;
-    if (ssrList && ssrList.length > 0) {
-      const mapped = ssrList.map((p) => {
-        const name = typeof p === "string" ? p : ((p && (p.name || p.label || p.slug || p.title)) || "");
-        return { slug: name, label: name };
-      }).filter((p) => p.label);
-      if (mapped.length > 0) return mapped;
+    const ssrList = ssr && Array.isArray(ssr.projects) ? ssr.projects : [];
+    for (const p of ssrList) pushProj(p);
+    if (typeof window !== "undefined" && window.localStorage) {
+      for (const key of ["csg_user_projects_v1", "csg_sidebar_projects"]) {
+        try {
+          const raw = window.localStorage.getItem(key);
+          const parsed = raw ? JSON.parse(raw) : [];
+          if (Array.isArray(parsed)) {
+            for (const p of parsed) pushProj(p);
+          }
+        } catch {}
+      }
     }
     if (typeof document !== "undefined") {
       const domRows = document.querySelectorAll("[data-project-slug], [data-project-name]");
-      if (domRows.length > 0) {
-        const seen = new Set();
-        const fromDom = [];
-        domRows.forEach((el) => {
-          const name = (el.getAttribute("data-project-name") || el.getAttribute("data-project-slug") || "").trim();
-          if (name && !seen.has(name.toLowerCase())) {
-            seen.add(name.toLowerCase());
-            fromDom.push({ slug: name, label: name });
-          }
-        });
-        if (fromDom.length > 0) return fromDom;
-      }
+      domRows.forEach((el) => {
+        const name = (el.getAttribute("data-project-name") || el.getAttribute("data-project-slug") || "").trim();
+        if (name) pushProj({ name });
+      });
     }
   } catch {}
-  return SETTINGS_PROJECTS;
+  return collected.length > 0 ? collected : SETTINGS_PROJECTS;
 }
 
 const SETTINGS_STORAGE_KEY = "csg.settings.state.v1";
@@ -719,7 +750,12 @@ function loadPersistedSettings() {
   try {
     if (typeof window !== "undefined" && window.localStorage) {
       const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
     }
   } catch {}
   return {};
@@ -762,6 +798,7 @@ function savePersistedSettings(state) {
         providerTestStatus,
         providerSavingSlug,
         projectsExpanded,
+        jailsExpanded,
         permSubview,
         browserSubview,
         recordingShortcutId,
@@ -783,7 +820,23 @@ function savePersistedSettings(state) {
       persist.queuedMessageBehavior = normalizeQueueBehavior(
         state.queuedMessages || state.queuedMessageBehavior
       );
-      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(persist));
+      try {
+        window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(persist));
+      } catch (err) {
+        const isQuota = Boolean(
+          err && (err.name === "QuotaExceededError" || err.name === "NS_ERROR_DOM_QUOTA_REACHED" || err.code === 22 || err.code === 1014)
+        );
+        if (isQuota && typeof persist.bgCustomUrl === "string" && persist.bgCustomUrl.length > 256) {
+          try {
+            window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ ...persist, bgCustomUrl: "" }));
+            showSettingsToast("Storage quota full: saved settings without oversized custom wallpaper.", "warning");
+            return;
+          } catch {}
+        }
+        if (isQuota) {
+          showSettingsToast("Browser storage quota exceeded; settings could not be saved.", "warning");
+        }
+      }
     }
   } catch {}
 }
@@ -880,7 +933,17 @@ export function mountSettingsModal(rootEl, opts = {}) {
     ribbonOverride: saved.ribbonOverride || "",
     moveActiveSessionFirstOnType: saved.moveActiveSessionFirstOnType !== undefined
       ? Boolean(saved.moveActiveSessionFirstOnType)
-      : (typeof window !== "undefined" && window.localStorage && window.localStorage.getItem("csg.tabstrip.moveActiveFirstOnType") === "1"),
+      : (() => {
+          try {
+            return Boolean(
+              typeof window !== "undefined" &&
+              window.localStorage &&
+              window.localStorage.getItem("csg.tabstrip.moveActiveFirstOnType") === "1"
+            );
+          } catch {
+            return false;
+          }
+        })(),
     contrast: saved.contrast || "Default",
     font: saved.font || "Google Sans",
     fontSize: saved.fontSize || "14px",
@@ -916,6 +979,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     projects: getInitialProjects(opts.projects),
     projectsLoaded: false,
     projectsExpanded: false,
+    jailsExpanded: false,
     telemetryEnabled: saved.telemetryEnabled !== undefined ? saved.telemetryEnabled : false,
     marketingEmails: Boolean(saved.marketingEmails),
     hideNameAndEmail: Boolean(saved.hideNameAndEmail),
@@ -955,6 +1019,33 @@ export function mountSettingsModal(rootEl, opts = {}) {
     syncBusy: false,
     syncFeedback: "",
     syncFeedbackKind: "info",
+    syncRemoteTargets: (() => {
+      const prefs = loadSshSyncPrefs();
+      const base = [];
+      if (prefs.host) {
+        base.push({
+          id: prefs.host,
+          kind: "ssh",
+          host: prefs.host,
+          user: prefs.user || "",
+          port: prefs.port || "22",
+          label: `SSH: ${prefs.host}`,
+          desc: "SSH Host",
+        });
+      }
+      return base;
+    })(),
+    syncRemoteTargetsLoaded: false,
+    syncSelectedTargetId: (() => {
+      const prefs = loadSshSyncPrefs();
+      return prefs.selectedId || prefs.host || "";
+    })(),
+    syncSshMenuOpen: false,
+    syncCustomSshOpen: false,
+    syncPullBusy: false,
+    syncPullFeedback: "",
+    syncPullFeedbackKind: "info",
+    syncKeychainAccounts: loadKeychainAccounts(),
     feedbackType: "Bug Report",
     feedbackDescription: "",
     feedbackSteps: "",
@@ -1020,7 +1111,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     })(),
     accountsMode: (savedSync.mode === "local" || savedSync.mode === "server") ? savedSync.mode : (saved.accountsMode || "server"),
     accountsSshHost: saved.accountsSshHost || "",
-    accountsSshUser: saved.accountsSshUser || "dev",
+    accountsSshUser: saved.accountsSshUser || "",
     accountsSshPort: saved.accountsSshPort || "22",
     accountsLastSynced: saved.accountsLastSynced || "Never",
     accountsLastError: "",
@@ -1035,7 +1126,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     mmIdleGrace: saved.mmIdleGrace || "30s",
     cosRunning: true,
     cosPort: 38291,
-    cosRoots: Array.isArray(saved.cosRoots) ? saved.cosRoots : ["/home/dev/src"],
+    cosRoots: Array.isArray(saved.cosRoots) ? saved.cosRoots : [],
     cosNewRoot: "",
     cosCapFs: saved.cosCapFs !== undefined ? Boolean(saved.cosCapFs) : true,
     cosCapTerminal: saved.cosCapTerminal !== undefined ? Boolean(saved.cosCapTerminal) : true,
@@ -1373,7 +1464,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
         if (!list) return;
         state.projects = list.map((p) => {
           const name = typeof p === "string" ? p : (p.name || p.label || p.slug || "");
-          return { slug: name, label: name };
+          const path = typeof p === "string" ? "" : (p.path || p.root || p.workspacePath || "");
+          return { slug: name, label: name, path };
         }).filter((p) => p.label);
         if (state.open) render();
       })
@@ -1426,6 +1518,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         window.localStorage.setItem("csg.tabstrip.visible", tabbarEnabled ? "1" : "0");
         window.localStorage.setItem("csg.sidebar.side", sbPos);
         window.localStorage.setItem("csg.sidebar.visible", sbVisible ? "1" : "0");
+        window.localStorage.setItem("csg.sidebar.collapsed", sbVisible ? "0" : "1");
       }
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("csg:appearance-layout-changed", {
@@ -1977,6 +2070,24 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const pool = u.rotationPool;
     const stats = state.usageLiveStats;
     const circumference = 81.68140899333463;
+    const formatResetRelative = (raw) => {
+      const s = String(raw || "").trim();
+      if (!s) return "";
+      if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+        const ms = Date.parse(s) - Date.now();
+        if (Number.isFinite(ms)) {
+          if (ms <= 0) return "now";
+          const mins = Math.round(ms / 60000);
+          const days = Math.floor(mins / 1440);
+          const hrs = Math.floor((mins % 1440) / 60);
+          const remMins = mins % 60;
+          if (days > 0) return `${days}d ${hrs}h`;
+          if (hrs > 0) return `${hrs}h ${remMins}m`;
+          return `${remMins}m`;
+        }
+      }
+      return s;
+    };
     const renderQuotaRows = (list) => list
       .map((m) => {
         const pct = Math.max(0, Math.min(100, Number(m.remainingPct) || 0));
@@ -1985,7 +2096,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const barCol = quotaColor(pct);
         const emailText = escHtml(primary && primary.email ? primary.email : "");
         const modelName = escHtml(m.displayName);
-        const resetText = escHtml(m.resetIn);
+        const resetText = escHtml(formatResetRelative(m.resetIn));
         const modelIdAttr = escHtml(m.modelId);
         const emailSuffix = emailText ? ` ${emailText}` : "";
         const descText = pct >= 100
@@ -1996,7 +2107,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
             <div class="min-w-0 flex-1 flex flex-col gap-0.5">
               <div class="flex min-w-0 items-center gap-1.5">
                 <span class="min-w-0"><span>${modelName}</span></span>
-                ${m.isNew ? '<span class="text-xs" style="color:#6a9fcb;">New</span>' : ""}
+                ${m.isNew ? '<span class="text-xs" style="color:var(--link);">New</span>' : ""}
               </div>
               <span class="text-sm text-muted-foreground whitespace-pre-wrap">${descText}</span>
               <div class="w-full h-1 rounded-full overflow-hidden mt-1" style="background:var(--muted);">
@@ -2037,7 +2148,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       : `
         <div class="space-y-2">
           <div class="flex flex-col gap-1"><div class="flex items-center justify-between"><div class="flex items-center gap-1.5"><h3 class="m-0 font-medium">Model Quota</h3></div></div></div>
-          <div><div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">${renderQuotaRows(allModels)}</div></div>
+          <div><div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">${allModels.length > 0 ? renderQuotaRows(allModels) : '<div class="py-2 px-3 w-full bg-transparent text-sm text-muted-foreground">No model quota data available yet.</div>'}</div></div>
         </div>`;
 
     const renderMiniRing = (pct, label, resetText, fallbackLabel) => {
@@ -2175,7 +2286,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
                 <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
                   <div class="min-w-0 flex-1 flex flex-col gap-0.5">
                     <div class="flex min-w-0 items-center gap-1.5"><span class="min-w-0"><div class="font-medium">Your plan: ${escHtml(primary && primary.planTier ? primary.planTier : "Free")}</div></span></div>
-                    <span class="text-sm text-muted-foreground whitespace-pre-wrap">You are subscribed to the best Google AI plan.</span>
+                    <span class="text-sm text-muted-foreground whitespace-pre-wrap">${escHtml(primary && primary.planTier && !/^(free|guest)$/i.test(primary.planTier) ? `Active plan: ${primary.planTier}.` : "Sign in to connect an account and view plan quota.")}</span>
                   </div>
                 </div>
               </div>
@@ -2211,8 +2322,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
                   </div>
                   <div class="shrink-0">
                     <div class="flex gap-2 bg-transparent">
-                      <a href="https://kali.best/activity" target="_blank" rel="noopener noreferrer" class="agy-button agy-button-sm inline-flex items-center transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 rounded-full gap-1.5 px-2.5" style="font-size:14px;font-weight:450;line-height:20px;">See Activity</a>
-                      <a href="https://kali.best/credits" target="_blank" rel="noopener noreferrer" class="agy-button agy-button-sm inline-flex items-center transition-colors select-none outline-none cursor-pointer justify-center bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-7 rounded-full gap-1.5 px-2.5" style="font-size:14px;font-weight:450;line-height:20px;">Get More AI Credits</a>
+                      <a href="${escHtml(((typeof window !== "undefined" && window.__APP_CONFIG__ && window.__APP_CONFIG__.activityUrl) || "/activity"))}" target="_blank" rel="noopener noreferrer" class="agy-button agy-button-sm inline-flex items-center transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 rounded-full gap-1.5 px-2.5" style="font-size:14px;font-weight:450;line-height:20px;">See Activity</a>
+                      <a href="${escHtml(((typeof window !== "undefined" && window.__APP_CONFIG__ && window.__APP_CONFIG__.creditsUrl) || "/credits"))}" target="_blank" rel="noopener noreferrer" class="agy-button agy-button-sm inline-flex items-center transition-colors select-none outline-none cursor-pointer justify-center bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-7 rounded-full gap-1.5 px-2.5" style="font-size:14px;font-weight:450;line-height:20px;">Get More AI Credits</a>
                     </div>
                   </div>
                 </div>
@@ -3168,7 +3279,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
   function renderAccountPane(pane) {
     const primary = state.usage && state.usage.primary ? state.usage.primary : {};
-    const planLabel = primary.planTier || "Google AI Ultra";
+    const planLabel = primary.planTier || "Guest";
     const emailVal = state.hideNameAndEmail ? "Hidden" : (primary.email || "Not signed in");
     const controlsHtml = pane.groups[0].controls.map(renderControl).join("");
     const curBadge = String(state.identityPlanBadge || "");
@@ -3205,7 +3316,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
           <div class="agy-ap-identity-row" style="padding:12px 16px;">
             <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;" data-identity-file="1" />
             <button type="button" class="agy-ap-identity-avatar-btn" title="Click or drop an image to update profile picture" aria-label="Change profile picture" data-identity-avatar-btn="1">
-              <img src="${escHtml(state.identityAvatarUrl || FALLBACK_AVATAR_URL)}" alt="Profile avatar" class="agy-ap-identity-avatar" width="52" height="52" />
+              <img src="${escHtml(state.identityAvatarUrl || FALLBACK_AVATAR_URL)}" alt="Profile avatar" class="agy-ap-identity-avatar" width="52" height="52" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='/ui/accounts/avatar.png';}" />
               <span class="agy-ap-identity-avatar-overlay">Edit</span>
             </button>
             <div class="agy-ap-identity-fields">
@@ -3241,7 +3352,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
           <div class="csg-settings-row">
             <div>
               <div class="text-sm font-medium text-foreground">Your plan: ${escHtml(planLabel)}</div>
-              <div class="text-xs text-muted-foreground">You are subscribed to the best Google AI plan.</div>
+              <div class="text-xs text-muted-foreground">${escHtml(planLabel && !/^(free|guest)$/i.test(planLabel) ? `Active plan: ${planLabel}.` : "Sign in to view your account plan.")}</div>
             </div>
           </div>
           <div class="csg-settings-row">
@@ -3253,7 +3364,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
           </div>
         </div>
         <div class="text-xs text-muted-foreground" style="margin-top:10px;">
-          By using Darkmatter, you agree to its <a href="https://kali.best/terms" target="_blank" rel="noopener noreferrer" style="color:var(--link, var(--primary));text-decoration:none;">Terms of Service</a>.
+          By using Darkmatter, you agree to its <a href="${escHtml(((typeof window !== "undefined" && window.__APP_CONFIG__ && window.__APP_CONFIG__.termsUrl) || "/terms"))}" target="_blank" rel="noopener noreferrer" style="color:var(--link, var(--primary));text-decoration:none;">Terms of Service</a>.
         </div>
       </div>
     `;
@@ -3272,7 +3383,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;margin:0 0 4px 0;">${escHtml(pane.title)}</h2>
       <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);margin-bottom:24px;">${escHtml(pane.subtitle)}</div>
 
-      <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden" style="gap:16px;">
+      <div class="agy-card bg-transparent rounded-xl border border-border overflow-hidden" style="padding:16px 18px;display:flex;flex-direction:column;gap:16px;">
         <div>
           <div class="text-sm font-medium text-foreground" style="margin-bottom:8px;">Feedback Type</div>
           <div role="radiogroup" aria-label="Feedback Type" style="display:flex;flex-wrap:wrap;gap:6px;">${typeRadios}</div>
@@ -3341,11 +3452,15 @@ export function mountSettingsModal(rootEl, opts = {}) {
     ].map(([key, lbl]) => {
       const cur = state.personaModels[key] || "Gemini Neon Medium";
       const optsHtml = baseModelOpts.map((m) => `<option value="${escHtml(m)}" ${m === cur ? "selected" : ""}>${escHtml(m)}</option>`).join("");
+      const lowerLbl = lbl.toLowerCase();
+      const personaDesc = lowerLbl.endsWith("persona")
+        ? `Underlying model for ${lowerLbl}`
+        : `Underlying model for ${lowerLbl} persona`;
       return `
         <div class="csg-settings-row">
           <div>
             <div class="text-sm font-medium text-foreground">${escHtml(lbl)}</div>
-            <div class="text-xs text-muted-foreground">Underlying model for ${escHtml(lbl.toLowerCase())} persona</div>
+            <div class="text-xs text-muted-foreground">${escHtml(personaDesc)}</div>
           </div>
           <span class="csg-select-wrap">
             <select class="csg-select-pill" data-persona-model="${escHtml(key)}">${optsHtml}</select>
@@ -3493,134 +3608,395 @@ export function mountSettingsModal(rootEl, opts = {}) {
     `;
   }
 
-  function renderAccountsPane(pane) {
+  const ACCT_RING_COLS = [
+    { id: "gemini-5h", family: "gemini", window: "5h", label: "5h", title: "Gemini 5-hour" },
+    { id: "gemini-weekly", family: "gemini", window: "weekly", label: "Wk", title: "Gemini weekly" },
+    { id: "3p-5h", family: "claude", window: "5h", label: "5h", title: "Claude and GPT 5-hour" },
+    { id: "3p-weekly", family: "claude", window: "weekly", label: "Wk", title: "Claude and GPT weekly" },
+  ];
+  const ACCT_RING_RADIUS = 8;
+  const ACCT_RING_CIRCUMFERENCE = 2 * Math.PI * ACCT_RING_RADIUS;
+  const ACCT_REFRESH_SVG = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.5"/><path d="M13.5 2.5v3h-3"/></svg>';
+  const ACCT_DELETE_SVG = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8h5.8l.6-8M7 7v3.5M9 7v3.5"/></svg>';
+  const ACCT_HDR_REFRESH_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.5"/><path d="M13.5 2.5v3h-3"/></svg>';
+  const ACCT_AVATAR_COLORS = ["#1a73e8", "#7c3aed", "#0d9488", "#d97706", "#db2777", "#2563eb", "#059669"];
+
+  function acctProviderCode(providerRaw) {
+    const p = String(providerRaw || "antigravity").trim().toLowerCase();
+    if (!p || p === "antigravity" || p === "google" || p === "darkmatter") return 0;
+    if (p === "claude") return 1;
+    if (p === "aistudio") return 2;
+    if (p === "geminiweb") return 3;
+    if (p === "minimax") return 4;
+    if (p === "opencode") return 5;
+    if (p === "freebuff") return 6;
+    if (p === "chatgpt") return 7;
+    return 8;
+  }
+
+  function acctProviderLabel(providerRaw) {
+    const p = String(providerRaw || "antigravity").trim().toLowerCase();
+    if (!p || p === "antigravity" || p === "google" || p === "darkmatter") return "Antigravity";
+    if (p === "claude") return "Claude";
+    if (p === "aistudio") return "AI Studio";
+    if (p === "geminiweb") return "Gemini Web";
+    if (p === "minimax") return "MiniMax";
+    if (p === "opencode") return "OpenCode";
+    if (p === "freebuff") return "Freebuff";
+    if (p === "chatgpt") return "ChatGPT";
+    return String(providerRaw || "Provider");
+  }
+
+  function acctPlanBucketKey(planLabel) {
+    const k = String(planLabel || "").trim().toLowerCase();
+    if (!k) return "unknown";
+    if (k.includes("ultra")) return "ultra";
+    if (k.includes("max")) return "max";
+    if (k.includes("enterprise")) return "enterprise";
+    if (k.includes("pro")) return "pro";
+    if (k.includes("teams")) return "teams";
+    if (k.includes("standard")) return "standard";
+    if (k.includes("free")) return "free";
+    return "unknown";
+  }
+
+  function acctEvalRingHot(frac, disabledGated) {
+    const hot = typeof window !== "undefined" ? window.CSGHot : null;
+    if (hot && typeof hot.evalAccountRing === "function") {
+      const res = hot.evalAccountRing(frac, Boolean(disabledGated), ACCT_RING_RADIUS);
+      if (res) return res;
+    }
+    if (disabledGated) {
+      return { known: true, level: "low", pct: 0, dash: 0, circumference: ACCT_RING_CIRCUMFERENCE };
+    }
+    if (typeof frac !== "number" || !Number.isFinite(frac) || frac < 0) {
+      return { known: false, level: "unknown", pct: null, dash: 0, circumference: ACCT_RING_CIRCUMFERENCE };
+    }
+    const f = Math.max(0, Math.min(1, frac));
+    const level = f >= 0.5 ? "ok" : f >= 0.2 ? "warn" : "low";
+    return {
+      known: true,
+      level,
+      pct: Math.round(f * 100),
+      dash: Math.round(f * ACCT_RING_CIRCUMFERENCE * 100) / 100,
+      circumference: ACCT_RING_CIRCUMFERENCE,
+    };
+  }
+
+  function acctPctToFrac(val) {
+    if (val === null || val === undefined || val === "") return -1;
+    const n = Number(val);
+    if (!Number.isFinite(n)) return -1;
+    if (n > 1) return Math.max(0, Math.min(1, n / 100));
+    if (n < 0) return -1;
+    return n;
+  }
+
+  function acctRenderRingHtml(col, frac, disabledGated, resetText) {
+    const st = acctEvalRingHot(frac, disabledGated);
+    const reset = String(resetText || "").trim();
+    const tip = disabledGated
+      ? `${col.title}: 0% left (weekly limit reached${reset ? `, resets in ${reset}` : ""})`
+      : st.known
+        ? `${col.title}: ${st.pct}% left${reset && reset.toLowerCase() !== "ready" ? `, resets in ${reset}` : ""}`
+        : `${col.title}: quota unknown`;
+    const arcSvg = st.known && st.dash > 0
+      ? `<circle class="agy-ring-arc" cx="11" cy="11" r="${ACCT_RING_RADIUS}" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="${st.dash} ${st.circumference}" transform="rotate(-90 11 11)"></circle>`
+      : "";
+    return `<span class="agy-ring agy-ring--${st.level}" data-ring-id="${escHtml(col.id)}" title="${escHtml(tip)}" aria-label="${escHtml(tip)}"><svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><circle class="agy-ring-track" cx="11" cy="11" r="${ACCT_RING_RADIUS}" fill="none" stroke-width="3"></circle>${arcSvg}</svg></span>`;
+  }
+
+  function acctAvatarHtml(acct, idx) {
+    const label = String(acct.nickname || acct.email || acct.label || "A").trim();
+    const ch = (label[0] || "A").toUpperCase();
+    const bg = ACCT_AVATAR_COLORS[idx % ACCT_AVATAR_COLORS.length];
+    if (acct.avatarUrl) {
+      return `<img class="csg-acct-avatar-img" src="${escHtml(acct.avatarUrl)}" alt="" width="28" height="28" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='/ui/accounts/avatar.png';}" />`;
+    }
+    return `<span class="agy-m3-avatar" style="background:${bg};" aria-hidden="true">${escHtml(ch)}</span>`;
+  }
+
+  function collectUnifiedAccountsForSettings() {
     const primary = state.usage && state.usage.primary ? state.usage.primary : {};
     const pool = (state.usage && state.usage.rotationPool && Array.isArray(state.usage.rotationPool.accounts))
       ? state.usage.rotationPool.accounts
       : [];
     const providerAccts = (state.usage && Array.isArray(state.usage.providers)) ? state.usage.providers : [];
-    const allAccts = [];
+    const nicknames = state.accountsNicknames && typeof state.accountsNicknames === "object" ? state.accountsNicknames : {};
+    const overrides = state.accountsOverrides && typeof state.accountsOverrides === "object" ? state.accountsOverrides : {};
+    const removedSet = state.accountsRemovedIds instanceof Set ? state.accountsRemovedIds : new Set();
+
+    const rawList = [];
     const seenKeys = new Set();
-    const pushAcct = (item) => {
-      const key = String(item.email || item.id || "").trim().toLowerCase();
-      if (!key || seenKeys.has(key)) return;
-      seenKeys.add(key);
-      allAccts.push(item);
+    const pushItem = (item) => {
+      if (!item || typeof item !== "object") return;
+      const id = String(item.id || item.email || item.label || "").trim();
+      const email = String(item.email || "").trim();
+      const prov = String(item.provider || "antigravity").trim().toLowerCase();
+      const dedup = `${prov}::${(email || id).toLowerCase()}`;
+      if (!id || removedSet.has(id) || seenKeys.has(dedup)) return;
+      seenKeys.add(dedup);
+      const ov = overrides[id] || {};
+      const inPool = ov.inPool !== undefined ? Boolean(ov.inPool) : (item.inPool !== false && !item.disabled && !item.paused);
+      const suspended = ov.suspended !== undefined ? Boolean(ov.suspended) : Boolean(item.suspended || item.state === "suspended");
+      const active = ov.active !== undefined ? Boolean(ov.active) : Boolean(item.active || item.isPrimary);
+      const nickname = nicknames[id] !== undefined ? String(nicknames[id]) : String(item.nickname || "");
+      rawList.push({
+        id,
+        email: email || String(item.label || id),
+        label: String(item.label || ""),
+        nickname,
+        provider: prov,
+        providerCode: acctProviderCode(prov),
+        plan: String(item.plan || item.planTier || ""),
+        inPool,
+        suspended,
+        authExpired: Boolean(item.authExpired || item.state === "auth_expired"),
+        reauth: Boolean(item.reauth),
+        active: inPool && !suspended && active,
+        avatarUrl: item.avatarUrl || (active && prov === "antigravity" ? "/ui/accounts/avatar.png" : ""),
+        ringFracs: [
+          acctPctToFrac(item.g5h ?? item.fiveHour),
+          acctPctToFrac(item.gWk ?? item.weekly),
+          acctPctToFrac(item.c5h),
+          acctPctToFrac(item.cWk),
+        ],
+        ringResets: [
+          String(item.g5hReset || item.fiveHourReset || ""),
+          String(item.gWkReset || item.weeklyReset || ""),
+          String(item.c5hReset || ""),
+          String(item.cWkReset || ""),
+        ],
+        ringDisabledMask: Number(item.ringDisabledMask || 0),
+      });
     };
+
+    for (const a of pool) pushItem(a);
     if (primary.email || primary.displayName) {
-      pushAcct({
-        id: primary.id || "primary",
-        email: primary.email || primary.displayName || "Primary Account",
-        label: primary.displayName || "primary",
-        isPrimary: true,
-        state: primary.state || "active",
+      const mList = Array.isArray(primary.models) ? primary.models : [];
+      const findModelPct = (rx) => {
+        const hit = mList.find((m) => rx.test(String(m?.modelId || m?.displayName || "")));
+        return hit ? hit.remainingPct : null;
+      };
+      const findModelReset = (rx) => {
+        const hit = mList.find((m) => rx.test(String(m?.modelId || m?.displayName || "")));
+        return hit ? String(hit.resetIn || "") : "";
+      };
+      pushItem({
+        id: primary.id || primary.email || "primary",
+        email: primary.email || primary.displayName || "Account",
+        label: primary.displayName || "",
+        plan: primary.planTier || "",
+        provider: "antigravity",
+        active: true,
+        inPool: true,
+        g5h: findModelPct(/gemini-5h|five hour/i),
+        gWk: findModelPct(/gemini-neon|gemini.*weekly/i),
+        c5h: findModelPct(/claude.*5h/i),
+        cWk: findModelPct(/claude.*wk|claude.*weekly/i),
+        g5hReset: findModelReset(/gemini-5h|five hour/i),
+        gWkReset: findModelReset(/gemini-neon|gemini.*weekly/i),
+        c5hReset: findModelReset(/claude.*5h/i),
+        cWkReset: findModelReset(/claude.*wk|claude.*weekly/i),
       });
     }
-    for (const a of pool) {
-      pushAcct({ ...a, isPrimary: Boolean(a.isPrimary) && allAccts.length === 0 });
+    for (const pr of providerAccts) pushItem(pr);
+    for (const p of state.accountsProfiles) pushItem(p);
+
+    const activeKey = String(state.accountsActiveId || "").trim();
+    const hot = typeof window !== "undefined" ? window.CSGHot : null;
+    let hotRes = null;
+    if (hot && typeof hot.processAccountsPool === "function" && rawList.length > 0) {
+      hotRes = hot.processAccountsPool(
+        rawList.map((a) => ({
+          key: a.id,
+          email: a.email,
+          nickname: a.nickname,
+          plan: a.plan,
+          providerCode: a.providerCode,
+          flags:
+            (a.inPool ? 1 : 0) |
+            (a.active ? 2 : 0) |
+            (a.suspended ? 4 : 0) |
+            (a.authExpired ? 8 : 0) |
+            (a.reauth ? 16 : 0),
+          ringFracs: a.ringFracs,
+          ringDisabledMask: a.ringDisabledMask,
+        })),
+        { activeKey, hidePii: Boolean(state.accountsHidePii), fallbackFirstInPool: true }
+      );
     }
-    for (const pr of providerAccts) {
-      pushAcct({ ...pr, isPrimary: false });
+
+    if (hotRes && Array.isArray(hotRes.sortedIndices) && hotRes.sortedIndices.length === rawList.length) {
+      const ordered = [];
+      for (let i = 0; i < hotRes.sortedIndices.length; i += 1) {
+        const idx = hotRes.sortedIndices[i];
+        const a = rawList[idx];
+        const hr = hotRes.rows[idx];
+        ordered.push({
+          ...a,
+          active: idx === hotRes.activeIndex,
+          planKey: hr.planKey || acctPlanBucketKey(a.plan),
+          planLabel: hr.planLabel || a.plan,
+          rowSig: hr.sig,
+          badgeMask: hr.badges,
+        });
+      }
+      return ordered;
     }
-    for (const p of state.accountsProfiles) {
-      pushAcct(p);
+
+    let resolvedActive = -1;
+    if (activeKey) {
+      resolvedActive = rawList.findIndex(
+        (a) => a.inPool && !a.suspended && (a.id.toLowerCase() === activeKey.toLowerCase() || a.email.toLowerCase() === activeKey.toLowerCase())
+      );
     }
-    const acctRows = allAccts.length > 0
-      ? allAccts.map((a) => {
-          const displayEmail = state.accountsHidePii ? "hidden@account" : (a.email || a.label || "Account");
+    if (resolvedActive < 0) resolvedActive = rawList.findIndex((a) => a.inPool && !a.suspended && a.active);
+    if (resolvedActive < 0) resolvedActive = rawList.findIndex((a) => a.inPool && !a.suspended);
+
+    return rawList.map((a, idx) => ({
+      ...a,
+      active: idx === resolvedActive,
+      planKey: acctPlanBucketKey(a.plan),
+      planLabel: a.plan,
+      rowSig: `${a.id}:${a.email}:${a.nickname}:${a.inPool ? 1 : 0}:${idx === resolvedActive ? 1 : 0}:${a.suspended ? 1 : 0}`,
+      badgeMask: (a.suspended ? 1 : 0) | (!a.inPool ? 2 : 0) | (a.authExpired ? 4 : 0) | (a.reauth ? 8 : 0),
+    }));
+  }
+
+  function renderAccountsPane(_pane) {
+    const accounts = collectUnifiedAccountsForSettings();
+    const hidePii = Boolean(state.accountsHidePii);
+    const autoSwitch = state.accountsAutoSwitch !== false;
+    const editingId = String(state.accountsEditingId || "");
+
+    const headerRowHtml = accounts.length > 0
+      ? `
+        <div class="agy-acct-head" role="presentation">
+          <span class="agy-acct-head-lead">Account</span>
+          <span class="agy-acct-head-plan">Plan</span>
+          <span class="agy-acct-rings">
+            <span class="agy-acct-head-group" data-family="gemini">
+              <span class="agy-acct-head-title" title="Gemini models">Gemini</span>
+              <span class="agy-acct-head-labels"><span title="Gemini 5-hour">5h</span><span title="Gemini weekly">Wk</span></span>
+            </span>
+            <span class="agy-acct-head-group" data-family="claude">
+              <span class="agy-acct-head-title" title="Claude and GPT models">Claude</span>
+              <span class="agy-acct-head-labels"><span title="Claude and GPT 5-hour">5h</span><span title="Claude and GPT weekly">Wk</span></span>
+            </span>
+          </span>
+          <span class="agy-acct-head-tail" title="In pool">On</span>
+          <span class="agy-acct-col-refresh" aria-hidden="true"></span>
+          <span class="agy-acct-head-del"></span>
+        </div>`
+      : "";
+
+    const rowsHtml = accounts.length > 0
+      ? accounts.map((a, idx) => {
+          const provLabel = acctProviderLabel(a.provider);
+          const displayLabel = a.nickname || a.email || a.label || a.id;
+          const visibleLabel = hidePii ? (a.provider === "claude" ? "Claude" : provLabel) : displayLabel;
+          const fullTitle = hidePii
+            ? visibleLabel
+            : (a.nickname && a.email && a.nickname !== a.email ? `${a.nickname} (${a.email})` : displayLabel);
+          const planText = a.planLabel ? `&middot; ${escHtml(a.planLabel)}` : "";
+          const isEditing = editingId === a.id;
+
+          const badgeParts = [`<span class="agy-acct-badge agy-acct-badge--muted">${escHtml(provLabel)}</span>`];
+          if (a.suspended) badgeParts.push('<span class="agy-acct-badge agy-acct-badge--suspended">Suspended</span>');
+          if (!a.inPool) badgeParts.push('<span class="agy-acct-badge agy-acct-badge--off">Off</span>');
+          if (a.authExpired) badgeParts.push('<span class="agy-acct-badge agy-acct-badge--suspended">Auth expired</span>');
+          if (a.reauth) badgeParts.push('<span class="agy-acct-badge agy-acct-badge--cooldown">Re-auth</span>');
+
+          const ringsHtml = ACCT_RING_COLS.map((col, ci) =>
+            acctRenderRingHtml(col, a.ringFracs[ci], ((a.ringDisabledMask >> ci) & 1) !== 0, a.ringResets[ci])
+          ).join("");
+
+          const nameLineHtml = isEditing
+            ? `<input type="text" class="agy-acct-nick-input" value="${escHtml(a.nickname || a.email)}" placeholder="Enter name (empty to reset)" maxlength="64" data-acct-nick-input="${escHtml(a.id)}" />`
+            : `<span class="agy-m3-email" title="${escHtml(fullTitle)}" data-acct-email="${escHtml(a.id)}">${escHtml(visibleLabel)}</span><button type="button" class="agy-acct-edit-btn" title="Rename" aria-label="Rename" data-acct-rename="${escHtml(a.id)}">Rename</button>`;
+
           return `
-            <div class="csg-settings-row">
-              <div class="min-w-0 flex-1">
-                <div class="text-sm font-medium text-foreground">
-                  ${escHtml(displayEmail)}
-                  ${a.isPrimary ? '<span class="csg-settings-status-pill" data-status="connected" style="margin-left:6px;">Primary</span>' : ""}
+            <div class="agy-m3-pool-item agy-acct-row"
+              data-profile="${escHtml(a.id)}"
+              data-provider="${escHtml(a.provider)}"
+              data-agy-row-sig="${escHtml(a.rowSig || "")}"
+              ${a.active ? 'data-active="true"' : ""}
+              ${!a.inPool ? 'data-excluded="true"' : ""}
+              ${a.suspended ? 'data-suspended="true"' : ""}
+              ${a.inPool ? 'data-clickable="true"' : ""}
+              ${isEditing ? 'data-editing="true"' : ""}
+              title="${a.inPool ? (autoSwitch ? "Make this the active account" : "Use only this account") : ""}">
+              <div class="csg-acct-lead">
+                ${acctAvatarHtml(a, idx)}
+                <div class="agy-m3-account-meta">
+                  <div class="agy-acct-name-line"${isEditing ? ' data-editing="true"' : ""}>${nameLineHtml}</div>
+                  <span class="agy-acct-badges">${badgeParts.join("")}</span>
                 </div>
-                <div class="text-xs text-muted-foreground">Profile: ${escHtml(a.label || "default")} &middot; Status: ${escHtml(a.state || "ready")}</div>
               </div>
-              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-                ${!a.isPrimary ? `<button type="button" class="csg-select-pill" data-acct-set-primary="${escHtml(a.id)}">Set Primary</button>` : ""}
-                ${!a.isPrimary ? `<button type="button" class="csg-select-pill" style="color:var(--error,#de5555);" data-acct-remove="${escHtml(a.id)}">Remove</button>` : ""}
-              </div>
+              <span class="agy-acct-plan" data-plan="${escHtml(a.planKey || "unknown")}" title="${a.planLabel ? `Plan: ${escHtml(a.planLabel)}` : "Plan unknown"}">${planText}</span>
+              <span class="agy-acct-rings">${ringsHtml}</span>
+              <label class="agy-provider-switch agy-acct-switch" data-acct-switch-wrap="1">
+                <input type="checkbox" class="agy-provider-toggle agy-acct-toggle" role="switch"
+                  ${a.inPool ? "checked" : ""}
+                  aria-checked="${a.inPool ? "true" : "false"}"
+                  aria-label="${a.inPool ? "Disable" : "Enable"} ${escHtml(fullTitle)}"
+                  title="${a.suspended && !a.inPool ? "Marked suspended; turn on to clear suspension and retry this account." : (a.inPool ? "In pool. Turn off to stop using this account." : "Off. Turn on to use this account.")}"
+                  data-acct-pool-toggle="${escHtml(a.id)}" />
+                <span class="agy-provider-switch-track"></span>
+              </label>
+              <button type="button" class="agy-m3-refresh-btn agy-acct-refresh" data-agy-acct-refresh="1" data-acct-row-refresh="${escHtml(a.id)}" title="Refresh ${escHtml(fullTitle)}" aria-label="Refresh ${escHtml(fullTitle)}">${ACCT_REFRESH_SVG}</button>
+              <button type="button" class="agy-m3-remove-btn agy-acct-delete" data-acct-remove="${escHtml(a.id)}" title="Delete ${escHtml(fullTitle)} permanently" aria-label="Delete ${escHtml(fullTitle)} permanently">${ACCT_DELETE_SVG}</button>
             </div>`;
         }).join("")
-      : `<div class="csg-settings-row"><div class="text-xs text-muted-foreground">No saved accounts yet. Save a local profile or sync with a remote server below.</div></div>`;
+      : '<div class="agy-m3-section-label agy-acct-empty">No accounts in pool yet. Click Add Account to connect one.</div>';
+
+    const addInlineHtml = state.accountsAddOpen
+      ? `
+        <form class="csg-acct-add-inline" data-acct-add-form="1">
+          <input type="email" class="csg-settings-input" placeholder="Account email (e.g. user@gmail.com)" value="${escHtml(state.accountsAddEmail || "")}" data-acct-add-email="1" required />
+          <input type="text" class="csg-settings-input" style="max-width:160px;" placeholder="Nickname (optional)" value="${escHtml(state.accountsAddNick || "")}" data-acct-add-nick="1" />
+          <button type="submit" class="csg-acct-hdr-btn csg-acct-hdr-btn--primary">Connect</button>
+          <button type="button" class="csg-acct-hdr-btn csg-acct-hdr-btn--secondary" data-acct-add-cancel="1">Cancel</button>
+        </form>`
+      : "";
 
     return `
       <div id="agy-settings-accounts-view">
-        <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${escHtml(pane.title)}</div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-          <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;">${escHtml(pane.title)}</h2>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <button type="button" class="csg-select-pill" data-acct-refresh="1">Refresh</button>
-            <button type="button" class="csg-select-pill" data-open-subpane="providers">Providers</button>
+        <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / Accounts</div>
+        <div class="csg-acct-header">
+          <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;">Accounts</h2>
+          <div class="csg-acct-header-actions">
+            <button type="button" class="csg-acct-hdr-btn csg-acct-hdr-btn--secondary${state.accountsRefreshing ? " is-spinning" : ""}" data-acct-refresh="1" ${state.accountsRefreshing ? "disabled" : ""}>${ACCT_HDR_REFRESH_SVG}<span>Refresh</span></button>
+            <button type="button" class="csg-acct-hdr-btn csg-acct-hdr-btn--primary" data-acct-add="1">Add Account</button>
           </div>
         </div>
-        <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);margin-bottom:20px;">Choose remote server sync or local accounts. Chats stay preserved when switching backends.</div>
-
-        <div style="margin-bottom:20px;">
-          <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
-            <div class="csg-settings-row" style="gap:12px;">
-              <div class="min-w-0 flex-1">
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <div class="text-sm font-medium text-foreground">Account Backend Mode</div>
-                  <span class="csg-settings-status-pill" data-status="${state.accountsMode === "server" ? "connected" : "local"}">${state.accountsMode === "server" ? "Server Sync" : "Local Only"}</span>
-                </div>
-                <div class="text-xs text-muted-foreground">${state.accountsMode === "server" ? "Synced via your encrypted sync chain. Local chats stay preserved when switching modes." : "Running locally with profile snapshots. Local chats stay preserved when switching modes."}</div>
-              </div>
-              <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="flex-shrink:0;white-space:nowrap;" data-open-subpane="sync">Manage Sync &amp; Keychain</button>
-            </div>
-            <div class="csg-settings-row">
-              <div>
-                <div class="text-sm font-medium text-foreground">Hide Account PII</div>
-                <div class="text-xs text-muted-foreground">Mask email addresses in the Account Manager list.</div>
-              </div>
-              <button type="button" role="switch" aria-checked="${Boolean(state.accountsHidePii)}" class="csg-switch" data-switch="accountsHidePii" data-event-id="${SETTINGS_EVENT_IDS.ACCOUNT_HIDE_PII}">
-                <span class="csg-switch-thumb"></span>
-              </button>
-            </div>
+        ${addInlineHtml}
+        <div class="csg-acct-controls-bar">
+          <div class="agy-autoswitch-copy">
+            <div class="agy-autoswitch-title">Auto-switch</div>
+            <div class="agy-autoswitch-sub">When an account hits a limit, requests move to the next account with quota.</div>
+          </div>
+          <div class="csg-acct-controls-toggles">
+            <label class="agy-hide-pii-control">
+              <span class="agy-provider-switch">
+                <input type="checkbox" class="agy-provider-toggle" role="switch" ${hidePii ? "checked" : ""} aria-checked="${hidePii ? "true" : "false"}" aria-label="Hide PII in account list" data-acct-hide-pii="1" />
+                <span class="agy-provider-switch-track"></span>
+              </span>
+              <span>Hide PII</span>
+            </label>
+            <label class="agy-autoswitch" title="On: fail over when an account hits a limit. Off: use only the selected account.">
+              <span class="agy-autoswitch-label">Auto-switch</span>
+              <span class="agy-provider-switch">
+                <input type="checkbox" class="agy-provider-toggle agy-autoswitch-toggle" role="switch" ${autoSwitch ? "checked" : ""} aria-checked="${autoSwitch ? "true" : "false"}" aria-label="Auto-switch accounts" data-acct-autoswitch="1" />
+                <span class="agy-provider-switch-track"></span>
+              </span>
+            </label>
           </div>
         </div>
-
-        ${state.accountsMode === "server" ? `
-        <div style="margin-bottom:20px;">
-          <h3 style="font-size:14px;font-weight:450;margin:0 0 8px 0;">Remote SSH Sync</h3>
-          <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
-            <div class="csg-settings-row">
-              <div class="text-xs font-medium text-foreground" style="min-width:110px;">SSH Host</div>
-              <input type="text" class="csg-settings-input" style="max-width:300px;" value="${escHtml(state.accountsSshHost)}" placeholder="host.example.com" data-acct-ssh="host" />
-            </div>
-            <div class="csg-settings-row">
-              <div class="text-xs font-medium text-foreground" style="min-width:110px;">SSH User (optional)</div>
-              <input type="text" class="csg-settings-input" style="max-width:300px;" value="${escHtml(state.accountsSshUser)}" placeholder="dev" data-acct-ssh="user" />
-            </div>
-            <div class="csg-settings-row">
-              <div class="text-xs font-medium text-foreground" style="min-width:110px;">SSH Port</div>
-              <input type="text" class="csg-settings-input" style="max-width:300px;" value="${escHtml(state.accountsSshPort)}" placeholder="22" data-acct-ssh="port" />
-            </div>
-            <div class="csg-settings-row">
-              <div class="text-xs text-muted-foreground">Last synced: ${escHtml(state.accountsLastSynced)}${state.accountsLastError ? ` &middot; Error: ${escHtml(state.accountsLastError)}` : ""}</div>
-              <button type="button" class="csg-select-pill" style="background:var(--primary);color:var(--primary-foreground);" data-acct-sync-now="1">Connect &amp; Sync now</button>
-            </div>
-          </div>
-        </div>` : `
-        <div style="margin-bottom:20px;">
-          <h3 style="font-size:14px;font-weight:450;margin:0 0 8px 0;">Local Profile Snapshot</h3>
-          <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
-            <div class="csg-settings-row" style="gap:8px;">
-              <input type="text" class="csg-settings-input" placeholder="Profile label (e.g. default, work, secondary)" value="${escHtml(state.accountsLocalLabel)}" data-acct-local-label="1" />
-              <button type="button" class="csg-select-pill" style="background:var(--primary);color:var(--primary-foreground);" data-acct-save-local="1">Save current account</button>
-            </div>
-          </div>
-        </div>`}
-
-        <div style="margin-bottom:20px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-            <h3 style="font-size:14px;font-weight:450;margin:0;">Accounts (${allAccts.length})</h3>
-            <button type="button" class="csg-select-pill" data-acct-add="1">Add Account</button>
-          </div>
-          <div class="agy-acct-list csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border" data-role="settings-accounts-manager-slot">
-            ${acctRows}
-          </div>
+        <div class="agy-m3-account-list agy-acct-list" data-role="settings-accounts-manager-slot">
+          ${headerRowHtml}
+          ${rowsHtml}
         </div>
       </div>
     `;
@@ -3984,7 +4360,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       ["appearance", "Appearance", "Background Shaders & Wallpapers"],
       ["browser", "Browser", "Browser Subagent / Actuation Rules"],
       ["firejail", "Firejail", "Sandboxes / Proxychains / Network Isolation / Seccomp"],
-      ["sync", "Sync", "Sync Chain / Keychain / Recovery Phrase / 25 Words / QR Code / Devices / Leave Sync Chain / Hide Account PII"],
+      ["sync", "Sync", "Sync Chain / Keychain / Remote SSH / Pull Accounts from Server / SSH Host / Recovery Phrase / 25 Words / QR Code / Devices / Leave Sync Chain / Hide Account PII"],
       ["voice", "Voice", "Nemotron Voice / Wake Phrase / hey agent / green apple / Sensitivity / ASR Engine / Mic Gain / TTS Voice"],
       ["models", "Models", "Persona Base Models"],
       ["models", "Models", "OpenCode Free Models"],
@@ -3993,7 +4369,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       ["models", "Models", "System Prompts"],
       ["account", "Account", "Sign Out / Plan / Email"],
       ["feedback", "Give Feedback", "Bug Report / Feature Request"],
-      ["accounts", "Accounts", "Remote SSH Sync / Local Profile Snapshot"],
+      ["accounts", "Accounts", "Accounts / Quota Rotation / Auto-switch / Hide PII"],
       ["multimonitor", "Multi-Monitor", "Multi-Monitor Bridge / Swap Monitors / Re-snap"],
       ["cos", "COS", "COS Status / Roots / Capabilities / Plugins / Tunnel & MCP"],
     ];
@@ -4198,14 +4574,89 @@ export function mountSettingsModal(rootEl, opts = {}) {
       });
   }
 
+  function getSelectedSyncTarget() {
+    const targets = Array.isArray(state.syncRemoteTargets) ? state.syncRemoteTargets : [];
+    if (state.syncSelectedTargetId === "__custom__" || state.syncCustomSshOpen) {
+      const h = String(state.accountsSshHost || "").trim();
+      return {
+        id: "__custom__",
+        kind: "custom",
+        host: h,
+        user: String(state.accountsSshUser || "").trim(),
+        port: String(state.accountsSshPort || "22").trim(),
+        label: h ? `SSH: ${h}` : "Custom SSH Host",
+        desc: "Custom SSH Host",
+      };
+    }
+    const found = targets.find((t) => t && (t.id === state.syncSelectedTargetId || t.host === state.syncSelectedTargetId));
+    return found || targets[0] || null;
+  }
+
+  function refreshSyncRemoteTargets(force = false) {
+    if (!force && state.syncRemoteTargetsLoaded) return;
+    state.syncRemoteTargetsLoaded = true;
+    void discoverRemoteTargets({ disableFetch: Boolean(opts.disableFetch) })
+      .then((targets) => {
+        if (Array.isArray(targets) && targets.length > 0) {
+          state.syncRemoteTargets = targets;
+          if (!state.syncCustomSshOpen && !targets.some((t) => t.id === state.syncSelectedTargetId)) {
+            state.syncSelectedTargetId = targets[0].id;
+          }
+          if (state.open && (state.activeTab === "sync" || state.activeTab === "sync_chain")) {
+            render();
+          }
+        }
+      })
+      .catch(() => {});
+  }
+
   function renderSyncPane(pane) {
+    refreshSyncRemoteTargets(false);
     const isServer = state.accountsMode !== "local";
     const statusLabel = isServer
       ? (state.syncChainActive ? "Sync Chain Active" : "Server Sync")
       : "Local Only";
-    const statusAttr = isServer
-      ? (state.syncChainActive ? "connected" : "key_set")
-      : "local";
+    const selectedTarget = getSelectedSyncTarget();
+    const selectedTargetLabel = formatTargetLabel(selectedTarget);
+    const remoteTargets = Array.isArray(state.syncRemoteTargets) ? state.syncRemoteTargets : [];
+    const keychainAccounts = Array.isArray(state.syncKeychainAccounts) ? state.syncKeychainAccounts : [];
+    const sshMenuItemsHtml = (remoteTargets.length > 0
+      ? remoteTargets.map((t) => {
+          const isSelected = !state.syncCustomSshOpen && selectedTarget && selectedTarget.id === t.id;
+          return `
+        <button type="button" role="menuitem" class="csg-ssh-picker-item${isSelected ? " is-active" : ""}" data-sync-ssh-select="${escHtml(t.id)}">
+          <span class="csg-ssh-picker-item-icon">${targetIconHtml(t)}</span>
+          <span class="csg-ssh-picker-item-body">
+            <span class="csg-ssh-picker-item-label">${escHtml(formatTargetLabel(t))}</span>
+            <span class="csg-ssh-picker-item-desc">${escHtml(t.desc || "SSH Host")}</span>
+          </span>
+          <span class="csg-ssh-picker-item-check">${isSelected ? SSH_PICKER_ICONS.check : ""}</span>
+        </button>`;
+        }).join("")
+      : `<div class="csg-ssh-picker-empty text-xs text-muted-foreground" role="presentation" style="padding:8px 12px;">No SSH hosts configured</div>`) + `
+      <div class="csg-ssh-picker-sep" role="separator"></div>
+      <button type="button" role="menuitem" class="csg-ssh-picker-item${state.syncCustomSshOpen ? " is-active" : ""}" data-sync-ssh-select="__custom__">
+        <span class="csg-ssh-picker-item-icon">${SSH_PICKER_ICONS.plus}</span>
+        <span class="csg-ssh-picker-item-body">
+          <span class="csg-ssh-picker-item-label">Custom SSH Host...</span>
+          <span class="csg-ssh-picker-item-desc">Enter host, user, and port</span>
+        </span>
+        <span class="csg-ssh-picker-item-check">${state.syncCustomSshOpen ? SSH_PICKER_ICONS.check : ""}</span>
+      </button>`;
+
+    const keychainRowsHtml = keychainAccounts.length > 0
+      ? keychainAccounts.map((a) => {
+          const emailText = state.accountsHidePii ? "hidden@account" : (a.email || a.label || "Account");
+          return `
+            <div class="csg-settings-row csg-sync-keychain-acct-row" data-sync-keychain-acct="${escHtml(a.id || emailText)}">
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-medium text-foreground truncate">${escHtml(emailText)}</div>
+                <div class="text-xs text-muted-foreground">${escHtml(a.provider || "antigravity")}${a.plan ? ` &middot; ${escHtml(a.plan)}` : ""} &middot; Source: ${escHtml(a.sourceHost || "local")}</div>
+              </div>
+              <span class="csg-sync-neutral-tag">${escHtml(a.sourceHost || "keychain")}</span>
+            </div>`;
+        }).join("")
+      : "";
     const devices = Array.isArray(state.syncedDevices) && state.syncedDevices.length > 0
       ? state.syncedDevices
       : [detectThisDeviceEntry()];
@@ -4225,7 +4676,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
               <div class="text-xs text-muted-foreground">${escHtml(d.platform || "Desktop")} &middot; ${escHtml(d.lastSeen || "Recently active")}</div>
             </div>
           </div>
-          ${!isThis ? `<button type="button" class="csg-select-pill csg-sync-btn-danger" data-sync-remove-device="${escHtml(d.id)}" aria-label="Remove ${escHtml(d.name || "device")}">Remove</button>` : `<span class="csg-settings-status-pill" data-status="${d.active !== false ? "connected" : "local"}">${d.active !== false ? "Online" : "Idle"}</span>`}
+          ${!isThis ? `<button type="button" class="csg-select-pill csg-sync-btn-danger" data-sync-remove-device="${escHtml(d.id)}" aria-label="Remove ${escHtml(d.name || "device")}">Remove</button>` : `<span class="csg-sync-neutral-tag">${d.active !== false ? "Online" : "Idle"}</span>`}
         </div>
       `;
     }).join("");
@@ -4275,7 +4726,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         <div>
           <h3 class="csg-sync-section-title">
             <span>Sync Chain Status</span>
-            <span class="csg-settings-status-pill" data-status="${statusAttr}" data-sync-status-badge="1">${escHtml(statusLabel)}</span>
+            <span class="csg-sync-neutral-tag" data-sync-status-badge="1">${escHtml(statusLabel)}</span>
           </h3>
           <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
             <div class="csg-settings-row">
@@ -4308,6 +4759,69 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
         <div>
           <h3 class="csg-sync-section-title">
+            <span>Remote SSH &amp; Server Keychain Pull</span>
+            <span class="csg-sync-neutral-tag">${keychainAccounts.length} in keychain</span>
+          </h3>
+          <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border divide-y divide-border" style="overflow:visible;position:relative;z-index:20;">
+            <div class="csg-settings-row" style="gap:12px;flex-wrap:wrap;">
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-medium text-foreground">Pull Accounts from SSH Host or Daemon</div>
+                <div class="text-xs text-muted-foreground">Pick a connected SSH host, daemon, or custom SSH server to import accounts directly into your local keychain.</div>
+              </div>
+              <div class="csg-sync-pull-controls">
+                <div class="csg-ssh-picker-wrap" data-sync-ssh-picker="1">
+                  <button type="button" class="csg-ssh-picker-btn agy-button agy-button-custom inline-flex items-center transition-colors select-none outline-none cursor-pointer justify-center bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary py-1 text-base rounded-full gap-1 pl-2 pr-1.5 max-w-[220px] w-fit min-w-0 font-normal"
+                    data-sync-ssh-picker-trigger="1"
+                    data-testid="sync-ssh-host-picker"
+                    aria-haspopup="menu"
+                    aria-expanded="${state.syncSshMenuOpen ? "true" : "false"}"
+                    aria-label="Select SSH host: ${escHtml(selectedTargetLabel)}">
+                    ${targetIconHtml(selectedTarget)}
+                    <span class="truncate flex-1 min-w-0" data-sync-ssh-picker-label="1">${escHtml(selectedTargetLabel)}</span>
+                    ${SSH_PICKER_ICONS.chevron}
+                  </button>
+                  ${state.syncSshMenuOpen ? `
+                  <div class="csg-ssh-picker-menu agy-overlay" role="menu" data-sync-ssh-menu="1" data-testid="sync-ssh-host-menu">
+                    ${sshMenuItemsHtml}
+                  </div>` : ""}
+                </div>
+                <button type="button" class="csg-select-pill csg-sync-btn-primary" data-sync-pull-accounts="1" data-testid="sync-pull-accounts-btn" ${state.syncPullBusy ? "disabled" : ""}>
+                  ${SSH_PICKER_ICONS.pull}
+                  <span>${state.syncPullBusy ? "Pulling..." : "Pull Accounts from Server"}</span>
+                </button>
+              </div>
+            </div>
+            ${state.syncCustomSshOpen ? `
+            <div class="csg-sync-inline-panel" data-sync-custom-ssh-panel="1">
+              <div class="csg-sync-ssh-grid">
+                <label class="csg-sync-ssh-field">
+                  <span class="text-xs font-medium text-foreground">SSH Host</span>
+                  <input type="text" class="csg-settings-input" value="${escHtml(state.accountsSshHost)}" placeholder="host.example.com or ssh-alias" data-sync-ssh-field="host" />
+                </label>
+                <label class="csg-sync-ssh-field">
+                  <span class="text-xs font-medium text-foreground">SSH User (optional)</span>
+                  <input type="text" class="csg-settings-input" value="${escHtml(state.accountsSshUser)}" placeholder="username" data-sync-ssh-field="user" />
+                </label>
+                <label class="csg-sync-ssh-field">
+                  <span class="text-xs font-medium text-foreground">SSH Port</span>
+                  <input type="text" class="csg-settings-input" value="${escHtml(state.accountsSshPort)}" placeholder="22" data-sync-ssh-field="port" />
+                </label>
+              </div>
+            </div>` : ""}
+            <div class="csg-settings-row">
+              <div class="min-w-0 flex-1">
+                <div class="text-xs text-muted-foreground">
+                  Last pulled: ${escHtml(state.accountsLastSynced || "Never")}${state.syncPullFeedback ? ` &middot; <span class="csg-sync-feedback${state.syncPullFeedbackKind === "error" ? " is-error" : ""}">${escHtml(state.syncPullFeedback)}</span>` : ""}
+                </div>
+              </div>
+              <button type="button" class="csg-select-pill csg-sync-btn" data-sync-toggle-custom-ssh="1">${state.syncCustomSshOpen ? "Hide SSH Options" : "SSH Options"}</button>
+            </div>
+            ${keychainRowsHtml}
+          </div>
+        </div>
+
+        <div>
+          <h3 class="csg-sync-section-title">
             <span>Devices on Sync Chain (${devices.length})</span>
           </h3>
           <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
@@ -4334,7 +4848,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         <div>
           <h3 class="csg-sync-section-title">
             <span>Keychain &amp; Recovery Phrase</span>
-            <span class="csg-settings-status-pill" data-status="${state.syncChainActive ? "connected" : "key_set"}">${state.syncChainActive ? "Zero-Knowledge Encrypted" : "Local Key Only"}</span>
+            <span class="csg-sync-neutral-tag">${state.syncChainActive ? "Zero-Knowledge Encrypted" : "Local Key Only"}</span>
           </h3>
           <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
             <div class="csg-settings-row">
@@ -4433,6 +4947,79 @@ export function mountSettingsModal(rootEl, opts = {}) {
   function getJailNameFromTab(slug) {
     if (!isJailTab(slug)) return "";
     return slug.slice(5);
+  }
+
+  function isProjectTab(slug) {
+    return typeof slug === "string" && slug.startsWith("project:") && slug.length > 8;
+  }
+
+  function getProjectSlugFromTab(slug) {
+    if (!isProjectTab(slug)) return "";
+    return slug.slice(8);
+  }
+
+  function renderProjectDetailPane(projectSlug) {
+    const projList = Array.isArray(state.projects) ? state.projects : [];
+    const proj = projList.find((p) => p && (p.slug === projectSlug || p.label === projectSlug)) || {
+      slug: projectSlug,
+      label: projectSlug,
+      path: "",
+    };
+    const label = String(proj.label || proj.slug || projectSlug);
+    const pathText = proj.path ? String(proj.path) : "Managed workspace";
+    return `
+      <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / Projects / ${escHtml(label)}</div>
+      <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;margin:0 0 4px 0;">
+        ${escHtml(label)}
+      </h2>
+      <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);margin-bottom:24px;">Project settings and workspace configuration for ${escHtml(label)}.</div>
+      <div style="margin-bottom:24px;">
+        <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0 0 8px 0;">Workspace</h3>
+        <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+          <div class="csg-settings-row">
+            <div>
+              <div class="text-sm font-medium text-foreground">Project Name</div>
+              <div class="text-xs text-muted-foreground">Active project selected in Settings</div>
+            </div>
+            <span class="text-sm text-foreground">${escHtml(label)}</span>
+          </div>
+          <div class="csg-settings-row">
+            <div>
+              <div class="text-sm font-medium text-foreground">Workspace Root</div>
+              <div class="text-xs text-muted-foreground">Directory backing conversations in this project</div>
+            </div>
+            <span class="text-xs text-muted-foreground">${escHtml(pathText)}</span>
+          </div>
+        </div>
+      </div>
+      <div style="margin-bottom:24px;">
+        <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0 0 8px 0;">Project Controls</h3>
+        <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+          <div class="csg-settings-row">
+            <div>
+              <div class="text-sm font-medium text-foreground">Permissions &amp; Tooling</div>
+              <div class="text-xs text-muted-foreground">Configure command, file, and network policies for this workspace.</div>
+            </div>
+            <button type="button" class="csg-select-pill" data-open-subpane="permissions">Open Permissions</button>
+          </div>
+          <div class="csg-settings-row">
+            <div>
+              <div class="text-sm font-medium text-foreground">Firejail Sandbox</div>
+              <div class="text-xs text-muted-foreground">Assign or configure a Firejail sandbox profile for this project.</div>
+            </div>
+            <button type="button" class="csg-select-pill" data-open-subpane="firejail">Open Firejail</button>
+          </div>
+          <div class="csg-settings-row">
+            <div>
+              <div class="text-sm font-medium text-foreground">Rules &amp; Conversations</div>
+              <div class="text-xs text-muted-foreground">Inspect rules, skills, workflows, and MCP breakdowns.</div>
+            </div>
+            <button type="button" class="csg-select-pill" data-open-subpane="conversations">Open Conversations</button>
+          </div>
+        </div>
+      </div>
+      <div aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">${escHtml(label)} project settings loaded</div>
+    `;
   }
 
   function loadFirejailLayerMod() {
@@ -4567,7 +5154,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const missingHtml = !isNew && !existing
       ? `<div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden">
           <div class="csg-settings-row">
-            <span class="text-sm text-muted-foreground">No Firejail profile named "${escHtml(jailName)}" was found. Create it with "+ New Jail" in the sidebar.</span>
+            <span class="text-sm text-muted-foreground">No Firejail profile named "${escHtml(jailName)}" was found. Create it with "Add Jail" in the sidebar.</span>
           </div>
         </div>`
       : "";
@@ -4770,7 +5357,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
                 <div class="agy-ap-identity-row">
                   <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;" data-identity-file="1" />
                   <button type="button" class="agy-ap-identity-avatar-btn" title="Click or drop an image to update profile picture" aria-label="Change profile picture" data-identity-avatar-btn="1">
-                    <img src="${escHtml(state.identityAvatarUrl || FALLBACK_AVATAR_URL)}" alt="Profile avatar" class="agy-ap-identity-avatar" width="52" height="52" />
+                    <img src="${escHtml(state.identityAvatarUrl || FALLBACK_AVATAR_URL)}" alt="Profile avatar" class="agy-ap-identity-avatar" width="52" height="52" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='/ui/accounts/avatar.png';}" />
                     <span class="agy-ap-identity-avatar-overlay">Edit</span>
                   </button>
                   <div class="agy-ap-identity-fields">
@@ -4824,7 +5411,6 @@ export function mountSettingsModal(rootEl, opts = {}) {
                           <div style="font-size:11px;color:var(--muted-foreground);">${escHtml(d.lastSeen)}</div>
                         </div>
                         <div style="display:flex;align-items:center;gap:8px;">
-                          <span class="inline-block h-2 w-2 rounded-full ${d.active ? "bg-green-500" : "bg-muted-foreground"}"></span>
                           <button type="button" class="csg-device-unlink-btn" data-unlink-device="${escHtml(d.id)}" aria-label="Unlink ${escHtml(d.name)}">Unlink</button>
                         </div>
                       </div>`).join("") : `<div class="text-xs text-muted-foreground" style="padding:4px 0;">No paired devices yet. Start or join a sync chain above to pair devices.</div>`}
@@ -4833,8 +5419,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
               </div>
               <hr class="csg-settings-section-divider" />`
             : `<div ${wrapId ? `id="${wrapId}"` : ""} class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">${controls.map(renderControl).join("")}</div>`;
-        const learnMoreHtml = grp.learnMoreUrl
-          ? ` <a href="${escHtml(grp.learnMoreUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--link, #ea7873);text-decoration:none;">Learn more.</a>`
+        const safeLearnMoreUrl = sanitizeExternalHttpUrl(grp.learnMoreUrl);
+        const learnMoreHtml = safeLearnMoreUrl
+          ? ` <a href="${escHtml(safeLearnMoreUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--link, #ea7873);text-decoration:none;">Learn more.</a>`
           : "";
         return `
           <div style="margin-bottom:24px;">
@@ -4849,7 +5436,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const shortcutSearch =
       pane.slug === "keyboard_shortcuts"
         ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:18px;">
-            <div class="agy-field csg-settings-search-field relative flex items-center rounded-lg border border-border" style="flex:1;height:34px;border-radius:8px;box-sizing:border-box;">
+            <div class="agy-field csg-settings-search-field relative flex items-center rounded-full border border-border" style="flex:1;box-sizing:border-box;">
               ${svgIcon("search", 16, "absolute left-2.5 text-muted-foreground pointer-events-none")}
               <input type="text" aria-label="Search shortcuts" placeholder="Search shortcuts..." value="${escHtml(state.shortcutQuery)}"
                 data-shortcut-search="true" class="w-full h-full bg-transparent outline-none no-focus-ring text-foreground placeholder:text-placeholder"
@@ -4878,29 +5465,72 @@ export function mountSettingsModal(rootEl, opts = {}) {
       if (sec.id === "projects") {
         const projList = Array.isArray(state.projects) ? state.projects : [];
         const visibleProjects = state.projectsExpanded ? projList : projList.slice(0, 3);
+        const projHdrAction = projList.length > 0
+          ? `<button type="button" data-action="settings-add-project" class="csg-settings-section-add-btn" aria-label="Add Project" title="Add Project">Add Project</button>`
+          : "";
         const items = visibleProjects.length > 0
           ? visibleProjects.map(
             (p) => {
               const sel = state.selectedProject === p.slug;
-              const slugLower = p.slug.toLowerCase();
-              const isCaptured = slugLower === "cantseegravity" || slugLower === "vibeos" || slugLower === "holywisp";
               return `
           <div class="relative group/nav-item mx-2">
             <button type="button" class="csg-settings-nav-row" data-project-row="${escHtml(p.slug)}" data-role="settings-nav-item-${escHtml(p.label)}" aria-selected="${sel ? "true" : "false"}">
               ${svgIcon("folder", 16, "shrink-0")}
-              <span ${isCaptured ? `id="csg-proj-${escHtml(slugLower)}"` : ""} class="truncate flex-1">${escHtml(p.label)}</span>
+              <span class="truncate flex-1">${escHtml(p.label)}</span>
             </button>
           </div>`;
             }
           ).join("")
-          : `<div style="padding:4px 16px;font-size:12px;color:var(--muted-foreground);">No projects found</div>`;
+          : `<div data-empty-section="settings-projects" class="csg-settings-empty-row">
+              <span>No projects yet</span>
+              <button type="button" data-action="settings-add-project" class="csg-settings-empty-action">Add Project</button>
+            </div>`;
         const showToggleBtn = projList.length > 3
-          ? `<button type="button" id="csg-proj-show-all" class="text-muted-foreground hover:text-foreground cursor-pointer border-none text-left" style="background:transparent;font-size:12px;line-height:16px;height:20px;margin:0 16px;padding:2px 0;">${state.projectsExpanded ? "Show Less" : "Show All"}</button>`
+          ? `<button type="button" id="csg-proj-show-all" class="csg-settings-show-all-btn text-muted-foreground hover:text-foreground cursor-pointer border-none text-left">${state.projectsExpanded ? "Show Less" : "Show All"}</button>`
+          : "";
+        const jails = Array.isArray(state.firejailJails) ? state.firejailJails : [];
+        const filteredJails = q
+          ? jails.filter((j) => String(j.name || "").toLowerCase().includes(q) || String(j.privateDir || "").toLowerCase().includes(q))
+          : jails;
+        const visibleJails = state.jailsExpanded ? filteredJails : filteredJails.slice(0, 3);
+        const jailHdrAction = jails.length > 0
+          ? `<button type="button" data-csg-action="settings.tab.jail.new" data-role="settings-nav-item-new-jail" data-action="settings-add-jail" data-jail-new="1" data-event-id="${SETTINGS_EVENT_IDS.TAB_FIREJAIL}" class="csg-settings-section-add-btn" aria-label="Add Jail" title="Add Jail">Add Jail</button>`
+          : "";
+        const jailItems = visibleJails.length > 0
+          ? visibleJails.map((j) => {
+              const name = String(j.name || "").trim();
+              const tabKey = `jail:${name}`;
+              const active = state.activeTab === tabKey;
+              const runningDot = j.running
+                ? `<span class="csg-jail-running-dot" title="Running" aria-label="Running"></span>`
+                : "";
+              return `
+                <div class="relative group/nav-item mx-2">
+                  <button type="button" data-csg-action="settings.tab.jail" data-role="settings-nav-item-jail-${escHtml(name)}" data-tab="${escHtml(tabKey)}" data-jail-name="${escHtml(name)}" data-event-id="${SETTINGS_EVENT_IDS.TAB_FIREJAIL}"
+                    aria-current="${active ? "page" : "false"}"
+                    aria-selected="${active ? "true" : "false"}"
+                    class="csg-settings-nav-row flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left outline-none ${active ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
+                    ${active ? 'style="background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);"' : ""}>
+                    ${svgIcon("permissions", 16, "shrink-0")}
+                    <span class="truncate flex-1">${escHtml(name)}</span>
+                    ${runningDot}
+                  </button>
+                </div>`;
+            }).join("")
+          : `<div data-empty-section="settings-jails" class="csg-settings-empty-row">
+              <span>${q && jails.length > 0 ? "No matching jails" : "No jails yet"}</span>
+              <button type="button" data-csg-action="settings.tab.jail.new" data-role="settings-nav-item-new-jail" data-action="settings-add-jail" data-jail-new="1" data-event-id="${SETTINGS_EVENT_IDS.TAB_FIREJAIL}" class="csg-settings-empty-action">Add Jail</button>
+            </div>`;
+        const showJailsToggleBtn = filteredJails.length > 3
+          ? `<button type="button" id="csg-jails-show-all" class="csg-settings-show-all-btn text-muted-foreground hover:text-foreground cursor-pointer border-none text-left">${state.jailsExpanded ? "Show Less" : "Show All"}</button>`
           : "";
         return `
-          <div style="${hdrPad}"><h2 id="csg-sec-projects" class="m-0 uppercase text-muted-foreground select-none" style="font-size:11px;font-weight:550;line-height:16px;letter-spacing:-0.165px;">${sec.label}</h2></div>
-          <div class="flex flex-col" style="gap:1px;">${items}</div>
+          <div class="csg-settings-section-hdr" style="${hdrPad}"><h2 id="csg-sec-projects" class="m-0 uppercase text-muted-foreground select-none" style="font-size:11px;font-weight:550;line-height:16px;letter-spacing:-0.165px;">${sec.label}</h2>${projHdrAction}</div>
+          <div class="flex flex-col gap-0.5">${items}</div>
           ${showToggleBtn}
+          <div class="csg-settings-section-hdr" style="padding:10px 16px 2px 16px;"><h2 id="csg-sec-jails" class="m-0 uppercase text-muted-foreground select-none" style="font-size:11px;font-weight:550;line-height:16px;letter-spacing:-0.165px;">Jails</h2>${jailHdrAction}</div>
+          <div class="flex flex-col gap-0.5">${jailItems}</div>
+          ${showJailsToggleBtn}
         `;
       }
 
@@ -4929,7 +5559,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
                 aria-current="${active ? "page" : "false"}"
                 aria-selected="${active ? "true" : "false"}"
                 class="csg-settings-nav-row flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left outline-none ${active ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
-                ${active ? 'style="background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;"' : ""}>
+                ${active ? 'style="background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);"' : ""}>
                 ${p.icon ? svgIcon(p.icon, 16) : ""}
                 <span class="truncate flex-1">${p.label}</span>
               </button>
@@ -4937,57 +5567,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
         })
         .join("");
 
-      const jailsBlockHtml = sec.id === "not_in_project"
-        ? (() => {
-            const jails = Array.isArray(state.firejailJails) ? state.firejailJails : [];
-            const filteredJails = q
-              ? jails.filter((j) => String(j.name || "").toLowerCase().includes(q) || String(j.privateDir || "").toLowerCase().includes(q))
-              : jails;
-            const jailRows = filteredJails
-              .map((j) => {
-                const name = String(j.name || "").trim();
-                const tabKey = `jail:${name}`;
-                const active = state.activeTab === tabKey;
-                const runningDot = j.running
-                  ? `<span class="csg-jail-running-dot" title="Running" aria-label="Running"></span>`
-                  : "";
-                return `
-                  <div class="relative group/nav-item mx-2">
-                    <button type="button" data-csg-action="settings.tab.jail" data-role="settings-nav-item-jail-${escHtml(name)}" data-tab="${escHtml(tabKey)}" data-jail-name="${escHtml(name)}" data-event-id="${SETTINGS_EVENT_IDS.TAB_FIREJAIL}"
-                      aria-current="${active ? "page" : "false"}"
-                      aria-selected="${active ? "true" : "false"}"
-                      class="csg-settings-nav-row flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left outline-none ${active ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
-                      ${active ? 'style="background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;"' : ""}>
-                      ${svgIcon("permissions", 16, "shrink-0")}
-                      <span class="truncate flex-1">${escHtml(name)}</span>
-                      ${runningDot}
-                    </button>
-                  </div>`;
-              })
-              .join("");
-            const newActive = state.activeTab === "jail:__new__";
-            const newRow = `
-              <div class="relative group/nav-item mx-2">
-                <button type="button" data-csg-action="settings.tab.jail.new" data-role="settings-nav-item-new-jail" data-tab="jail:__new__" data-jail-new="1" data-event-id="${SETTINGS_EVENT_IDS.TAB_FIREJAIL}"
-                  aria-current="${newActive ? "page" : "false"}"
-                  aria-selected="${newActive ? "true" : "false"}"
-                  class="csg-settings-nav-row csg-settings-nav-row-new-jail flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left outline-none ${newActive ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
-                  ${newActive ? 'style="background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;"' : ""}>
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>
-                  <span class="truncate flex-1">New Jail</span>
-                </button>
-              </div>`;
-            return `
-              <div style="padding:10px 16px 2px 16px;"><h2 id="csg-sec-jails" class="m-0 uppercase text-muted-foreground select-none" style="font-size:11px;font-weight:550;line-height:16px;letter-spacing:-0.165px;">Jails</h2></div>
-              <div class="flex flex-col" style="gap:1px;">${jailRows}${newRow}</div>
-            `;
-          })()
-        : "";
-
       return `
         <div style="${hdrPad}"><h2 ${secDomId ? `id="${secDomId}"` : ""} class="m-0 uppercase text-muted-foreground select-none" style="font-size:11px;font-weight:550;line-height:16px;letter-spacing:-0.165px;">${sec.label}</h2></div>
-        <div class="flex flex-col" style="gap:1px;">${items}</div>
-        ${jailsBlockHtml}
+        <div class="flex flex-col gap-0.5">${items}</div>
       `;
     }).join("");
 
@@ -5034,17 +5616,17 @@ export function mountSettingsModal(rootEl, opts = {}) {
       ? (searchMatches.length > 0
           ? searchMatches.map((m) => `
               <li role="option" tabindex="0" class="csg-settings-search-item" data-search-jump="${escHtml(m.paneSlug)}">
-                <span class="truncate font-medium">${escHtml(m.label)}</span>
-                <span class="csg-settings-search-pane-tag truncate">${escHtml(m.breadcrumb)}</span>
+                <span class="csg-settings-search-label">${escHtml(m.label)}</span>
+                <span class="csg-settings-search-pane-tag">${escHtml(m.breadcrumb)}</span>
               </li>`).join("")
-          : `<li role="option" class="text-xs text-muted-foreground" style="padding:6px 8px;">No matching settings</li>`)
+          : `<li role="option" class="csg-settings-search-empty">No matching settings</li>`)
       : "";
     const feedbackActive = state.activeTab === "feedback";
     const accountActive = state.activeTab === "account";
     return `
       <aside id="csg-settings-sidebar" class="csg-settings-sidebar-col settings-sidebar h-full flex flex-col bg-sidebar" data-role="settings-sidebar">
         <div class="csg-settings-sidebar-scroll flex-1 min-h-0 overflow-y-auto">
-          <div class="sticky top-0" style="padding:12px 8px 4px 8px;background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar, #0e0e11)) 68%, transparent);z-index:6;box-sizing:border-box;">
+          <div class="csg-settings-search-sticky sticky top-0">
             <div class="agy-field csg-settings-search-field relative flex items-center rounded-full border border-border" style="height:32px;box-sizing:border-box;">
               ${svgIcon("search", 16, "absolute left-2 text-muted-foreground pointer-events-none")}
               <input type="text" id="csg-settings-search" data-csg-action="settings.search" role="combobox" aria-label="Search settings" aria-expanded="${hasSearchQuery ? "true" : "false"}" aria-controls="csg-settings-search-results" data-role="settings-search-input"
@@ -5052,7 +5634,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
                 class="w-full h-full !pl-7 pr-7 text-sm bg-transparent outline-none no-focus-ring text-foreground placeholder:text-placeholder"
                 style="height:30px;color:var(--foreground);box-sizing:border-box;" />
             </div>
-            <ul id="csg-settings-search-results" role="listbox" aria-label="Settings search results" class="m-0 p-0 list-none flex flex-col gap-0.5 csg-settings-search-results"${hasSearchQuery ? "" : " hidden"}>${searchResultsHtml}</ul>
+            <ul id="csg-settings-search-results" role="listbox" aria-label="Settings search results" class="csg-settings-search-results"${hasSearchQuery ? "" : " hidden"}>${searchResultsHtml}</ul>
           </div>
           ${secHtml}
         </div>
@@ -5062,19 +5644,19 @@ export function mountSettingsModal(rootEl, opts = {}) {
               aria-current="${feedbackActive ? "page" : "false"}"
               aria-selected="${feedbackActive ? "true" : "false"}"
               class="csg-settings-nav-row flex items-center w-full rounded-lg cursor-pointer border-none text-left gap-1.5 px-2 py-1 outline-none ${feedbackActive ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
-              style="height:28px;min-height:28px;line-height:20px;box-sizing:border-box;${feedbackActive ? "background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;" : ""}">
+              style="height:28px;min-height:28px;line-height:20px;box-sizing:border-box;${feedbackActive ? "background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);" : ""}">
               ${svgIcon("conversations", 16)}
               <span>Give Feedback</span>
             </button>
           </div>
-          <div style="padding:6px 8px;border-top:1px solid var(--border);">
+          <div style="padding:8px;border-top:1px solid var(--border);">
             <button type="button" id="csg-btn-account" data-csg-action="settings.account_footer" data-role="settings-nav-item-Account" data-btn-event="${SETTINGS_EVENT_IDS.ACCOUNT_FOOTER}"
               aria-current="${accountActive ? "page" : "false"}"
               aria-selected="${accountActive ? "true" : "false"}"
               class="csg-settings-nav-row flex items-center w-full rounded-lg cursor-pointer border-none text-left gap-2 group px-2 py-1 outline-none ${accountActive ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
-              style="height:48px;min-height:48px;padding:6px 8px;box-sizing:border-box;${accountActive ? "background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;" : ""}">
+              style="height:48px;min-height:48px;padding:6px 8px;box-sizing:border-box;${accountActive ? "background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);" : ""}">
               ${footerAvatar
-                ? `<img src="${escHtml(footerAvatar)}" alt="${escHtml(footerName)}" class="csg-settings-avatar-img" width="28" height="28" />`
+                ? `<img src="${escHtml(footerAvatar)}" alt="${escHtml(footerName)}" class="csg-settings-avatar-img" width="28" height="28" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='/ui/accounts/avatar.png';}" />`
                 : `<span class="csg-settings-avatar-img inline-flex items-center justify-center rounded-full bg-secondary text-foreground" style="width:28px;height:28px;font-size:12px;font-weight:500;">${escHtml(footerInitial)}</span>`}
               <span style="display:flex;flex-direction:column;min-width:0;">
                 <span class="truncate" style="font-size:13px;font-weight:500;">${escHtml(footerName)}</span>
@@ -5151,6 +5733,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     return JSON.stringify([
       state.searchQuery,
       Boolean(state.projectsExpanded),
+      Boolean(state.jailsExpanded),
       projSlugs,
       jailSnap,
       Boolean(state.hideNameAndEmail),
@@ -5174,7 +5757,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       btn.classList.toggle("hover:bg-sidebar-muted", !active);
       btn.style.background = active ? activeBg : "transparent";
       btn.style.color = active ? "var(--foreground)" : "";
-      btn.style.fontWeight = active ? "600" : "";
+      btn.style.fontWeight = "";
     });
     const feedbackBtn = sidebarEl.querySelector("#csg-btn-feedback");
     if (feedbackBtn) {
@@ -5185,7 +5768,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       feedbackBtn.classList.toggle("hover:bg-sidebar-muted", !feedbackActive);
       feedbackBtn.style.background = feedbackActive ? activeBg : "transparent";
       feedbackBtn.style.color = feedbackActive ? "var(--foreground)" : "";
-      feedbackBtn.style.fontWeight = feedbackActive ? "600" : "";
+      feedbackBtn.style.fontWeight = "";
     }
     const accountBtn = sidebarEl.querySelector("#csg-btn-account");
     if (accountBtn) {
@@ -5196,14 +5779,14 @@ export function mountSettingsModal(rootEl, opts = {}) {
       accountBtn.classList.toggle("hover:bg-sidebar-muted", !accountActive);
       accountBtn.style.background = accountActive ? activeBg : "transparent";
       accountBtn.style.color = accountActive ? "var(--foreground)" : "";
-      accountBtn.style.fontWeight = accountActive ? "600" : "";
+      accountBtn.style.fontWeight = "";
     }
     sidebarEl.querySelectorAll("[data-project-row]").forEach((btn) => {
       const sel = state.selectedProject === btn.dataset.projectRow;
       btn.setAttribute("aria-selected", sel ? "true" : "false");
       btn.style.background = sel ? activeBg : "transparent";
       btn.style.color = sel ? "var(--foreground)" : "";
-      btn.style.fontWeight = sel ? "600" : "";
+      btn.style.fontWeight = "";
     });
   }
 
@@ -5311,10 +5894,19 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const prevBgGrid = rootEl.querySelector("[data-ap-bg-grid]");
     const prevBgGridTop = prevBgGrid ? prevBgGrid.scrollTop : 0;
     const activeJailName = isJailTab(state.activeTab) ? getJailNameFromTab(state.activeTab) : "";
+    const activeProjectSlug = isProjectTab(state.activeTab) ? getProjectSlugFromTab(state.activeTab) : "";
     const activePane = activeJailName
       ? { slug: state.activeTab, title: activeJailName === "__new__" ? "New Jail" : activeJailName, subtitle: "" }
+      : activeProjectSlug
+      ? { slug: state.activeTab, title: activeProjectSlug, subtitle: "" }
       : (SETTINGS_PANES.find((p) => p.slug === state.activeTab) || SETTINGS_PANES[0]);
-    const renderActiveHtml = () => (activeJailName ? renderJailDetailPane(activeJailName) : renderPaneContent(activePane));
+    const renderActiveHtml = () => (
+      activeJailName
+        ? renderJailDetailPane(activeJailName)
+        : activeProjectSlug
+        ? renderProjectDetailPane(activeProjectSlug)
+        : renderPaneContent(activePane)
+    );
     const sidebarKey = computeSidebarKey();
     let freshlyMounted = false;
     if (existingSplit && rootEl.querySelector("#csg-settings-dialog")) {
@@ -5536,6 +6128,22 @@ export function mountSettingsModal(rootEl, opts = {}) {
       });
       searchInput.addEventListener("compositionend", (ev) => {
         commitSearch(ev.target.value);
+      });
+      searchInput.addEventListener("keydown", (ev) => {
+        const listEl = rootEl.querySelector("#csg-settings-search-results");
+        if (!listEl || listEl.hidden) return;
+        const items = Array.from(listEl.querySelectorAll("[data-search-jump]"));
+        if (!items.length) return;
+        if (ev.key === "ArrowDown" || ev.key === "ArrowUp" || ev.key === "Home" || ev.key === "End") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const idx = ev.key === "ArrowUp" || ev.key === "End" ? items.length - 1 : 0;
+          items[idx].focus();
+        } else if (ev.key === "Enter" && !ev.isComposing && ev.keyCode !== 229) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          items[0].click();
+        }
       });
     }
 
@@ -6286,6 +6894,51 @@ export function mountSettingsModal(rootEl, opts = {}) {
       });
     }
 
+    const showAllJailsBtn = rootEl.querySelector("#csg-jails-show-all");
+    if (showAllJailsBtn && !showAllJailsBtn.dataset.csgBound) {
+      showAllJailsBtn.dataset.csgBound = "1";
+      showAllJailsBtn.addEventListener("click", () => {
+        state.jailsExpanded = !state.jailsExpanded;
+        render();
+      });
+    }
+
+    rootEl.querySelectorAll('[data-action="settings-add-project"]').forEach((addProjSettingsBtn) => {
+      if (addProjSettingsBtn.dataset.csgBound) return;
+      addProjSettingsBtn.dataset.csgBound = "1";
+      addProjSettingsBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        close();
+        window.setTimeout(() => {
+          document.querySelector('[data-testid="sidebar-add-project-button"]')?.click();
+        }, 0);
+      });
+    });
+
+    rootEl.querySelectorAll('[data-action="settings-add-jail"]').forEach((addJailSettingsBtn) => {
+      if (addJailSettingsBtn.dataset.csgBound) return;
+      addJailSettingsBtn.dataset.csgBound = "1";
+      addJailSettingsBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        state.activeTab = "jail:__new__";
+        state.selectedProject = "";
+        state.permSubview = "";
+        state.browserSubview = "";
+        state.firejailError = "";
+        state.firejailStatus = "";
+        const onMobile = isMobileViewport();
+        if (onMobile) state.mobileView = "detail";
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.paneSwitch, J2W_EV_CLICK, { pane: "jail:__new__" });
+        render();
+        if (onMobile) {
+          const nextScroller = rootEl.querySelector("#csg-settings-content");
+          if (nextScroller) nextScroller.scrollTop = 0;
+        }
+      });
+    });
+
     rootEl.querySelectorAll("[data-search-jump]").forEach((item) => {
       if (item.dataset.csgBound) return;
       item.dataset.csgBound = "1";
@@ -6293,6 +6946,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const slug = item.dataset.searchJump;
         if (slug) {
           state.activeTab = slug;
+          state.selectedProject = "";
           state.permSubview = "";
           state.browserSubview = "";
           state.searchQuery = "";
@@ -6311,6 +6965,34 @@ export function mountSettingsModal(rootEl, opts = {}) {
         if (ev.key === "Enter" || ev.key === " ") {
           ev.preventDefault();
           jump();
+          return;
+        }
+        const listEl = rootEl.querySelector("#csg-settings-search-results");
+        const items = listEl ? Array.from(listEl.querySelectorAll("[data-search-jump]")) : [];
+        const idx = items.indexOf(item);
+        if (idx === -1 || !items.length) return;
+        if (ev.key === "ArrowDown") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          items[(idx + 1) % items.length].focus();
+        } else if (ev.key === "ArrowUp") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (idx === 0) {
+            const sInput = rootEl.querySelector('[data-role="settings-search-input"]');
+            if (sInput) sInput.focus();
+            else items[items.length - 1].focus();
+          } else {
+            items[idx - 1].focus();
+          }
+        } else if (ev.key === "Home") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          items[0].focus();
+        } else if (ev.key === "End") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          items[items.length - 1].focus();
         }
       });
     });
@@ -6320,6 +7002,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const slug = btn.dataset.openSubpane;
         if (slug) {
           state.activeTab = normalizeTabSlug(slug) || slug;
+          state.selectedProject = "";
           const onMobile = isMobileViewport();
           if (onMobile) state.mobileView = "detail";
           dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.paneSwitch, J2W_EV_CLICK, { pane: state.activeTab });
@@ -6347,9 +7030,15 @@ export function mountSettingsModal(rootEl, opts = {}) {
       if (btn.dataset.csgProjBound) return;
       btn.dataset.csgProjBound = "1";
       btn.addEventListener("click", () => {
-        state.selectedProject = btn.dataset.projectRow;
+        const slug = String(btn.dataset.projectRow || "").trim();
+        if (!slug) return;
+        state.selectedProject = slug;
+        state.activeTab = `project:${slug}`;
+        state.permSubview = "";
+        state.browserSubview = "";
         const onMobile = isMobileViewport();
         if (onMobile) state.mobileView = "detail";
+        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.paneSwitch, J2W_EV_CLICK, { pane: state.activeTab });
         render();
         if (onMobile) {
           const nextScroller = rootEl.querySelector("#csg-settings-content");
@@ -6369,6 +7058,110 @@ export function mountSettingsModal(rootEl, opts = {}) {
     });
 
     /* Sync pane handlers */
+    const syncSshTrigger = rootEl.querySelector("[data-sync-ssh-picker-trigger]");
+    if (syncSshTrigger) {
+      syncSshTrigger.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        state.syncSshMenuOpen = !state.syncSshMenuOpen;
+        if (state.syncSshMenuOpen) refreshSyncRemoteTargets(true);
+        render();
+      });
+    }
+    rootEl.querySelectorAll("[data-sync-ssh-select]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const id = btn.dataset.syncSshSelect || "";
+        state.syncSshMenuOpen = false;
+        if (id === "__custom__") {
+          state.syncCustomSshOpen = true;
+          state.syncSelectedTargetId = "__custom__";
+        } else {
+          state.syncCustomSshOpen = false;
+          state.syncSelectedTargetId = id;
+          const chosen = (state.syncRemoteTargets || []).find((t) => t && t.id === id);
+          if (chosen && chosen.host) {
+            state.accountsSshHost = chosen.host;
+            if (chosen.user) state.accountsSshUser = chosen.user;
+            if (chosen.port) state.accountsSshPort = chosen.port;
+            saveSshSyncPrefs({ host: chosen.host, selectedId: id });
+          }
+        }
+        render();
+      });
+    });
+    const syncToggleCustomSsh = rootEl.querySelector("[data-sync-toggle-custom-ssh]");
+    if (syncToggleCustomSsh) {
+      syncToggleCustomSsh.addEventListener("click", () => {
+        state.syncCustomSshOpen = !state.syncCustomSshOpen;
+        state.syncSshMenuOpen = false;
+        render();
+      });
+    }
+    rootEl.querySelectorAll("[data-sync-ssh-field]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const f = inp.dataset.syncSshField;
+        if (f === "host") state.accountsSshHost = inp.value;
+        else if (f === "user") state.accountsSshUser = inp.value;
+        else if (f === "port") state.accountsSshPort = inp.value;
+        saveSshSyncPrefs({
+          host: state.accountsSshHost,
+          user: state.accountsSshUser,
+          port: state.accountsSshPort,
+        });
+      });
+    });
+    const syncPullBtn = rootEl.querySelector("[data-sync-pull-accounts]");
+    if (syncPullBtn) {
+      syncPullBtn.addEventListener("click", async () => {
+        if (state.syncPullBusy) return;
+        const target = getSelectedSyncTarget();
+        if (!target || (target.kind === "custom" && !String(target.host || "").trim())) {
+          state.syncCustomSshOpen = true;
+          state.syncPullFeedback = "Enter an SSH host before pulling accounts.";
+          state.syncPullFeedbackKind = "error";
+          render();
+          return;
+        }
+        state.syncPullBusy = true;
+        state.syncSshMenuOpen = false;
+        state.syncPullFeedback = `Pulling accounts from ${formatTargetLabel(target)}...`;
+        state.syncPullFeedbackKind = "info";
+        render();
+        const result = await pullAccountsFromTarget(target, {
+          disableFetch: Boolean(opts.disableFetch),
+          user: state.accountsSshUser,
+          port: state.accountsSshPort,
+        });
+        state.syncPullBusy = false;
+        state.accountsLastSynced = result.timestamp || new Date().toLocaleTimeString();
+        state.accountsLastError = result.error || "";
+        state.syncKeychainAccounts = Array.isArray(result.accounts) ? result.accounts : loadKeychainAccounts();
+        const mergedProfiles = mergeImportedAccounts(
+          Array.isArray(state.accountsProfiles) ? state.accountsProfiles : [],
+          state.syncKeychainAccounts,
+          result.sourceLabel
+        );
+        state.accountsProfiles = mergedProfiles.accounts;
+        state.syncPullFeedback = result.message;
+        state.syncPullFeedbackKind = result.ok ? "info" : "error";
+        persistSyncSettings();
+        fetchLiveUsage(true);
+        showSettingsToast(result.message, result.ok ? "success" : "info");
+        emit(SETTINGS_EVENT_IDS.TAB_SYNC, `pull-accounts:${target.id}`);
+        render();
+      });
+    }
+    if (state.syncSshMenuOpen) {
+      const onSyncMenuOutsideClick = (ev) => {
+        if (!ev.target || !ev.target.closest || !ev.target.closest("[data-sync-ssh-picker]")) {
+          state.syncSshMenuOpen = false;
+          document.removeEventListener("click", onSyncMenuOutsideClick, true);
+          if (state.open && (state.activeTab === "sync" || state.activeTab === "sync_chain")) render();
+        }
+      };
+      document.addEventListener("click", onSyncMenuOutsideClick, true);
+    }
+
     rootEl.querySelectorAll("[data-sync-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const nextMode = btn.dataset.syncMode === "local" ? "local" : "server";
@@ -6687,12 +7480,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
           if (typeof opts.onAutoDetectModels === "function") {
             opts.onAutoDetectModels({ ...state });
           } else if (typeof fetch === "function" && !opts.disableFetch) {
-            const modelsUrl =
-              typeof window !== "undefined" &&
-              window.location &&
-              /(?:^|\.)cantseegravity\.int\.eli\.gift$/i.test(String(window.location.hostname || ""))
-                ? "https://cantseegravity.env.int.eli.gift/api/models"
-                : "/api/models";
+            const modelsApiBase = (
+              (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
+              (typeof window !== "undefined" && window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
+              ""
+            ).replace(/\/+$/, "");
+            const modelsUrl = `${modelsApiBase}/api/models`;
             fetch(modelsUrl, { credentials: "include" })
               .then((r) => (r.ok ? r.json() : null))
               .then((data) => {
@@ -7126,104 +7919,227 @@ export function mountSettingsModal(rootEl, opts = {}) {
     });
 
     /* Account Manager handlers */
-    rootEl.querySelectorAll("[data-acct-mode]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.accountsMode = btn.dataset.acctMode === "local" ? "local" : "server";
-        emit(SETTINGS_EVENT_IDS.TAB_ACCOUNTS, state.accountsMode);
+    const acctRefreshBtn = rootEl.querySelector("[data-acct-refresh]");
+    if (acctRefreshBtn) {
+      acctRefreshBtn.addEventListener("click", () => {
+        if (state.accountsRefreshing) return;
+        state.accountsRefreshing = true;
         render();
-      });
-    });
-    rootEl.querySelectorAll("[data-acct-ssh]").forEach((inp) => {
-      inp.addEventListener("input", () => {
-        const f = inp.dataset.acctSsh;
-        if (f === "host") state.accountsSshHost = inp.value;
-        else if (f === "user") state.accountsSshUser = inp.value;
-        else if (f === "port") state.accountsSshPort = inp.value;
-        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
-          key: `acctSsh:${f || ""}`,
-          length: inp.value.length,
+        Promise.resolve(fetchLiveUsage(true)).finally(() => {
+          state.accountsRefreshing = false;
+          showSettingsToast("Refreshed accounts", "info");
+          render();
         });
-      });
-    });
-    const acctSyncBtn = rootEl.querySelector("[data-acct-sync-now]");
-    if (acctSyncBtn) {
-      acctSyncBtn.addEventListener("click", () => {
-        state.accountsLastSynced = new Date().toLocaleTimeString();
-        state.accountsLastError = "";
-        fetchLiveUsage(true);
-        showSettingsToast(`Synced accounts with ${state.accountsSshHost || "server"}`, "success");
-        emit(SETTINGS_EVENT_IDS.TAB_ACCOUNTS, "sync-now");
-        render();
-      });
-    }
-    const acctLocalInp = rootEl.querySelector("[data-acct-local-label]");
-    if (acctLocalInp) {
-      acctLocalInp.addEventListener("input", () => {
-        state.accountsLocalLabel = acctLocalInp.value;
-        dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.textEditorInput, J2W_EV_INPUT, {
-          key: "accountsLocalLabel",
-          length: acctLocalInp.value.length,
-        });
-      });
-    }
-    const acctSaveLocal = rootEl.querySelector("[data-acct-save-local]");
-    if (acctSaveLocal) {
-      acctSaveLocal.addEventListener("click", () => {
-        const lbl = String(state.accountsLocalLabel || "").trim() || `profile-${state.accountsProfiles.length + 1}`;
-        state.accountsProfiles.push({
-          id: `prof-${Date.now()}`,
-          email: (state.usage && state.usage.primary && state.usage.primary.email) || `${lbl}@local`,
-          label: lbl,
-          state: "saved",
-          isPrimary: false,
-        });
-        state.accountsLocalLabel = "";
-        showSettingsToast(`Saved local profile "${lbl}"`, "success");
-        emit(SETTINGS_EVENT_IDS.TAB_ACCOUNTS, `save:${lbl}`);
-        render();
       });
     }
     const acctAddBtn = rootEl.querySelector("[data-acct-add]");
     if (acctAddBtn) {
       acctAddBtn.addEventListener("click", () => {
-        const idx = state.accountsProfiles.length + 1;
-        state.accountsProfiles.push({
-          id: `acct-${Date.now()}`,
-          email: `account${idx}@local`,
-          label: `account-${idx}`,
-          state: "ready",
-          isPrimary: false,
-        });
-        showSettingsToast("Added account profile", "success");
+        if (typeof window !== "undefined" && typeof window.openAddAccountModal === "function") {
+          window.openAddAccountModal();
+          return;
+        }
+        state.accountsAddOpen = !state.accountsAddOpen;
         emit(SETTINGS_EVENT_IDS.TAB_ACCOUNTS, "add");
+        render();
+        if (state.accountsAddOpen) {
+          const emailInp = rootEl.querySelector("[data-acct-add-email]");
+          if (emailInp) emailInp.focus();
+        }
+      });
+    }
+    const acctAddCancel = rootEl.querySelector("[data-acct-add-cancel]");
+    if (acctAddCancel) {
+      acctAddCancel.addEventListener("click", () => {
+        state.accountsAddOpen = false;
+        state.accountsAddEmail = "";
+        state.accountsAddNick = "";
         render();
       });
     }
-    const acctRefreshBtn = rootEl.querySelector("[data-acct-refresh]");
-    if (acctRefreshBtn) {
-      acctRefreshBtn.addEventListener("click", () => {
-        fetchLiveUsage(true);
-        showSettingsToast("Refreshed accounts", "info");
+    const acctAddEmail = rootEl.querySelector("[data-acct-add-email]");
+    if (acctAddEmail) {
+      acctAddEmail.addEventListener("input", () => {
+        state.accountsAddEmail = acctAddEmail.value;
       });
     }
-    rootEl.querySelectorAll("[data-acct-set-primary]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const id = btn.dataset.acctSetPrimary;
-        const prof = state.accountsProfiles.find((p) => p.id === id);
-        if (prof && state.usage && state.usage.primary) {
-          state.usage.primary.email = prof.email;
-          state.usage.primary.displayName = prof.label;
-          showSettingsToast(`Switched primary account to ${prof.label}`, "success");
-          emit(SETTINGS_EVENT_IDS.ACCOUNT_SET_PRIMARY, id);
+    const acctAddNick = rootEl.querySelector("[data-acct-add-nick]");
+    if (acctAddNick) {
+      acctAddNick.addEventListener("input", () => {
+        state.accountsAddNick = acctAddNick.value;
+      });
+    }
+    const acctAddForm = rootEl.querySelector("[data-acct-add-form]");
+    if (acctAddForm) {
+      acctAddForm.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const email = String(state.accountsAddEmail || "").trim();
+        if (!email) return;
+        const nick = String(state.accountsAddNick || "").trim();
+        state.accountsProfiles.push({
+          id: `acct-${Date.now()}`,
+          email,
+          nickname: nick,
+          label: nick || email,
+          provider: "antigravity",
+          plan: "Pro",
+          inPool: true,
+          active: false,
+          state: "ready",
+        });
+        state.accountsAddOpen = false;
+        state.accountsAddEmail = "";
+        state.accountsAddNick = "";
+        showSettingsToast(`Added ${nick || email}`, "success");
+        emit(SETTINGS_EVENT_IDS.TAB_ACCOUNTS, "add:commit");
+        render();
+      });
+    }
+    const acctHidePii = rootEl.querySelector("[data-acct-hide-pii]");
+    if (acctHidePii) {
+      acctHidePii.addEventListener("change", () => {
+        state.accountsHidePii = Boolean(acctHidePii.checked);
+        emit(SETTINGS_EVENT_IDS.ACCOUNT_HIDE_PII, state.accountsHidePii ? "1" : "0");
+        render();
+      });
+    }
+    const acctAutoSw = rootEl.querySelector("[data-acct-autoswitch]");
+    if (acctAutoSw) {
+      acctAutoSw.addEventListener("change", () => {
+        state.accountsAutoSwitch = Boolean(acctAutoSw.checked);
+        if (window.agyAccountBridge && typeof window.agyAccountBridge.setAutoSwitch === "function") {
+          Promise.resolve(window.agyAccountBridge.setAutoSwitch(state.accountsAutoSwitch)).catch(() => {});
+        }
+        emit(SETTINGS_EVENT_IDS.TAB_ACCOUNTS, `autoswitch:${state.accountsAutoSwitch}`);
+        render();
+      });
+    }
+    rootEl.querySelectorAll("[data-acct-switch-wrap]").forEach((el) => {
+      el.addEventListener("click", (ev) => ev.stopPropagation());
+    });
+    rootEl.querySelectorAll("[data-acct-pool-toggle]").forEach((chk) => {
+      chk.addEventListener("click", (ev) => ev.stopPropagation());
+      chk.addEventListener("change", () => {
+        const id = chk.dataset.acctPoolToggle;
+        const next = Boolean(chk.checked);
+        if (!state.accountsOverrides) state.accountsOverrides = {};
+        state.accountsOverrides[id] = {
+          ...(state.accountsOverrides[id] || {}),
+          inPool: next,
+          suspended: next ? false : (state.accountsOverrides[id] && state.accountsOverrides[id].suspended),
+          active: next ? (state.accountsOverrides[id] && state.accountsOverrides[id].active) : false,
+        };
+        const bridge = window.agyAccountBridge;
+        if (bridge) {
+          if (next && typeof bridge.enableProfile === "function") {
+            Promise.resolve(bridge.enableProfile(id)).catch(() => {});
+          } else if (!next && typeof bridge.disableProfile === "function") {
+            Promise.resolve(bridge.disableProfile(id)).catch(() => {});
+          }
+        }
+        emit(SETTINGS_EVENT_IDS.TAB_ACCOUNTS, `pool:${id}:${next}`);
+        render();
+      });
+    });
+    rootEl.querySelectorAll("[data-acct-row-refresh]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (btn.disabled) return;
+        btn.disabled = true;
+        btn.classList.add("is-spinning");
+        const row = btn.closest(".agy-acct-row");
+        if (row) row.setAttribute("data-refreshing", "true");
+        Promise.resolve(fetchLiveUsage(true)).finally(() => {
+          btn.classList.remove("is-spinning");
+          btn.disabled = false;
+          if (row) row.removeAttribute("data-refreshing");
           render();
+        });
+      });
+    });
+    rootEl.querySelectorAll("[data-acct-rename]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        state.accountsEditingId = btn.dataset.acctRename || "";
+        render();
+        const inp = rootEl.querySelector("[data-acct-nick-input]");
+        if (inp) {
+          inp.focus();
+          if (typeof inp.select === "function") inp.select();
         }
       });
     });
+    rootEl.querySelectorAll("[data-acct-email]").forEach((el) => {
+      el.addEventListener("dblclick", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        state.accountsEditingId = el.dataset.acctEmail || "";
+        render();
+        const inp = rootEl.querySelector("[data-acct-nick-input]");
+        if (inp) {
+          inp.focus();
+          if (typeof inp.select === "function") inp.select();
+        }
+      });
+    });
+    const nickInp = rootEl.querySelector("[data-acct-nick-input]");
+    if (nickInp) {
+      let done = false;
+      const commitNick = () => {
+        if (done) return;
+        done = true;
+        const id = nickInp.dataset.acctNickInput || "";
+        const val = String(nickInp.value || "").trim().slice(0, 64);
+        if (!state.accountsNicknames) state.accountsNicknames = {};
+        state.accountsNicknames[id] = val;
+        state.accountsEditingId = "";
+        if (window.agyAccountBridge && typeof window.agyAccountBridge.setNickname === "function") {
+          Promise.resolve(window.agyAccountBridge.setNickname(id, val)).catch(() => {});
+        }
+        render();
+      };
+      nickInp.addEventListener("click", (ev) => ev.stopPropagation());
+      nickInp.addEventListener("keydown", (ev) => {
+        ev.stopPropagation();
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          commitNick();
+        } else if (ev.key === "Escape") {
+          ev.preventDefault();
+          done = true;
+          state.accountsEditingId = "";
+          render();
+        }
+      });
+      nickInp.addEventListener("blur", commitNick);
+    }
     rootEl.querySelectorAll("[data-acct-remove]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
         const id = btn.dataset.acctRemove;
+        if (!(state.accountsRemovedIds instanceof Set)) state.accountsRemovedIds = new Set();
+        state.accountsRemovedIds.add(id);
         state.accountsProfiles = state.accountsProfiles.filter((p) => p.id !== id);
+        if (window.agyAccountBridge && typeof window.agyAccountBridge.removeProfile === "function") {
+          Promise.resolve(window.agyAccountBridge.removeProfile(id)).catch(() => {});
+        }
         emit(SETTINGS_EVENT_IDS.TAB_ACCOUNTS, `remove:${id}`);
+        render();
+      });
+    });
+    rootEl.querySelectorAll("#agy-settings-accounts-view .agy-acct-row[data-clickable='true']").forEach((row) => {
+      row.addEventListener("click", () => {
+        if (row.dataset.editing === "true") return;
+        const id = row.dataset.profile || "";
+        if (!id) return;
+        state.accountsActiveId = id;
+        if (window.agyAccountBridge && typeof window.agyAccountBridge.switchProfile === "function") {
+          Promise.resolve(window.agyAccountBridge.switchProfile(id)).catch(() => {});
+        }
+        emit(SETTINGS_EVENT_IDS.ACCOUNT_SET_PRIMARY, id);
         render();
       });
     });
@@ -7720,6 +8636,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
           }
           return;
         }
+        const topMenuOpen = document.querySelector(
+          '#agy-account-menu:not([hidden]), .csg-popover-menu, #csg-model-selector-panel:not([hidden]), [data-testid="permissions-menu"]:not([hidden]), [data-agy-usage-popover="1"]:not([hidden])'
+        );
+        if (topMenuOpen) {
+          const mRect = typeof topMenuOpen.getBoundingClientRect === "function" ? topMenuOpen.getBoundingClientRect() : null;
+          if (!mRect || mRect.width > 0 || mRect.height > 0) return;
+        }
         const openDialogs = document.querySelectorAll('[role="dialog"]');
         for (const dlg of openDialogs) {
           if (dlg === settingsDlg || (settingsDlg && settingsDlg.contains(dlg))) continue;
@@ -7790,6 +8713,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const s = trimmed.toLowerCase();
     if (!s) return "";
     if (s.startsWith("jail:") && trimmed.length > 5) return `jail:${trimmed.slice(5).trim()}`;
+    if (s.startsWith("project:") && trimmed.length > 8) return `project:${trimmed.slice(8).trim()}`;
     if (s === "new-jail" || s === "new_jail") return "jail:__new__";
     if (s === "shortcuts" || s === "keyboard shortcuts" || s === "keyboard_shortcuts") return "keyboard_shortcuts";
     if (s === "account") return "account";
@@ -7873,6 +8797,14 @@ export function mountSettingsModal(rootEl, opts = {}) {
         if (state.open) render();
       }
     };
+    const syncProjectsFromRuntime = () => {
+      const next = getInitialProjects();
+      state.projects = Array.isArray(next) ? next : [];
+      if (state.open) render();
+    };
+    window.addEventListener("csg:project-created", syncProjectsFromRuntime);
+    window.addEventListener("csg:projects-updated", syncProjectsFromRuntime);
+    window.addEventListener("csg:sidebar-set-data", syncProjectsFromRuntime);
     window.addEventListener("csg:open-settings", onOpenSettings);
     window.addEventListener("csg:accounts:open-settings", onOpenSettings);
     window.addEventListener("csg:usage-updated", onUsageUpdated);

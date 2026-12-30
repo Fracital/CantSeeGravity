@@ -221,12 +221,8 @@ export const SETTINGS_SECTIONS = Object.freeze([
   { id: "not_in_project", label: "Not in Project", rect: { x: 420, y: 661, w: 192, h: 16 } },
 ]);
 
-/* Fallback project list used only until live GET /api/projects resolves */
-export const SETTINGS_PROJECTS = Object.freeze([
-  { slug: "cantseegravity", label: "cantseegravity", rect: { x: 442, y: 531, w: 170, h: 20 } },
-  { slug: "vibeos", label: "vibeos", rect: { x: 442, y: 561, w: 170, h: 20 } },
-  { slug: "holyWisp", label: "holyWisp", rect: { x: 442, y: 591, w: 170, h: 20 } },
-]);
+/* Dynamic project list populated from live GET /api/projects or SSR state */
+export const SETTINGS_PROJECTS = Object.freeze([]);
 
 export const SETTINGS_PANES = Object.freeze([
   {
@@ -765,7 +761,7 @@ export const SETTINGS_PANES = Object.freeze([
       {
         title: "Global Permissions",
         description: "Configure global allowed and denied resource permissions.",
-        learnMoreUrl: "https://kali.best/docs/permissions",
+        learnMoreUrl: "/docs/permissions",
         layout: "card",
         controls: [
           {
@@ -1016,15 +1012,15 @@ export const SETTINGS_PANES = Object.freeze([
     slug: "accounts",
     section: "hidden",
     label: "Accounts",
-    title: "Account Manager",
-    subtitle: "Manage remote server sync, local profile snapshots, and multi-account quota rotation.",
+    title: "Accounts",
+    subtitle: "Manage accounts, quota rotation, and active provider profiles.",
     icon: "accounts",
     navRect: { x: 442, y: 491, w: 170, h: 20 },
     eventId: SETTINGS_EVENT_IDS.TAB_ACCOUNTS,
     isDesign: false,
     groups: [
       {
-        title: "Account Manager",
+        title: "Accounts",
         layout: "accounts_manager",
         controls: [],
       },
@@ -1308,7 +1304,7 @@ export const SETTINGS_PROVIDERS_DEFAULT = Object.freeze([
   { slug: "anthropic", display_name: "Anthropic API", wire: "anthropic-messages", auth_mode: "api_key", oauth_flow: "api_key_or_bearer", default_base_url: "https://api.anthropic.com", custom_base_url: "", enabled: true, has_credentials: false, active_default: false, default_model: "claude-sonnet-4-6", models: ["claude-sonnet-4-6", "claude-opus-4-6", "claude-haiku-4-5"], extra_headers: {} },
   { slug: "openai", display_name: "OpenAI / Codex", wire: "openai-chat", auth_mode: "api_key", oauth_flow: "api_key_or_bearer", default_base_url: "https://api.openai.com", custom_base_url: "", enabled: true, has_credentials: false, active_default: false, default_model: "gpt-5.4", models: ["gpt-5.4", "gpt-5.4-mini", "o3", "codex-mini-latest"], extra_headers: {} },
   { slug: "openrouter", display_name: "OpenRouter", wire: "openai-chat", auth_mode: "api_key", oauth_flow: "api_key_or_bearer", default_base_url: "https://openrouter.ai/api", custom_base_url: "", enabled: false, has_credentials: false, active_default: false, default_model: "anthropic/claude-sonnet-4.6", models: ["anthropic/claude-sonnet-4.6", "google/gemini-2.5-pro", "openai/gpt-5.4"], extra_headers: {} },
-  { slug: "custom-openai", display_name: "Custom OpenAI-Compatible / Estro", wire: "openai-chat", auth_mode: "api_key", oauth_flow: "api_key_or_bearer", default_base_url: "http://127.0.0.1:8000", custom_base_url: "", enabled: false, has_credentials: false, active_default: false, default_model: "estro-default", models: ["default", "estro-default"], extra_headers: {} },
+  { slug: "custom-openai", display_name: "Custom OpenAI-Compatible / Estro", wire: "openai-chat", auth_mode: "api_key", oauth_flow: "api_key_or_bearer", default_base_url: "", custom_base_url: "", enabled: false, has_credentials: false, active_default: false, default_model: "estro-default", models: ["default", "estro-default"], extra_headers: {} },
 ]);
 
 /* All 22 preference keys from docs/checklist/feature_parity.json (settings-keys-0057..0078) */

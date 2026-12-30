@@ -852,15 +852,15 @@
   }
 }
 
-/* Source: parity/css/stylesheets/live.css:3051-3060 */
+/* Source: parity/css/stylesheets/live.css:3181-3188 */
 @keyframes agy-dialog-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 6px, 0) scale(0.97);
+    transform: scale(0.96) translateY(4px);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: scale(1) translateY(0);
   }
 }
 
@@ -944,20 +944,20 @@
 .animate-slideIn { transition: opacity 150ms var(--ease-expo-out), transform 150ms var(--ease-expo-out); }
 .animate-slideIn[data-starting-style], .animate-slideIn[data-ending-style] {
   opacity: 0;
-  transform: translate3d(0, -6px, 0) scale(0.97);
+  transform: translateY(-8px) scaleY(0.95);
 }
 .animate-slideIn[data-side="top"][data-starting-style], .animate-slideIn[data-side="top"][data-ending-style] {
-  transform: translate3d(0, 6px, 0) scale(0.97);
+  transform: translateY(8px) scaleY(0.95);
 }
 .animate-slideIn[data-side="right"][data-starting-style], .animate-slideIn[data-side="right"][data-ending-style] {
-  transform: translate3d(-6px, 0, 0) scale(0.97);
+  transform: translateX(-8px) scaleX(0.95);
 }
 .animate-slideIn[data-side="left"][data-starting-style], .animate-slideIn[data-side="left"][data-ending-style] {
-  transform: translate3d(6px, 0, 0) scale(0.97);
+  transform: translateX(8px) scaleX(0.95);
 }
 .animate-slideIn[data-side="top-right"][data-starting-style], .animate-slideIn[data-side="top-right"][data-ending-style] {
   opacity: 0;
-  transform: translate3d(0, -6px, 0) scale(0.97);
+  transform: translateY(-8px) scale(0.95);
 }
 .animate-slideIn[data-instant] {
   transition: none !important;
@@ -988,8 +988,8 @@ html:not([data-csg-prepaint="1"]) #aux-side-panel-wrap {
 .agy-m3-refresh-btn.is-spinning svg, .agy-geminiweb-spinner { animation: agy-acct-spin 700ms linear infinite; }
 .agy-tab-status--working { animation: agy-tab-spin 0.9s linear infinite; }
 .agy-mm-mini-pane[data-running="1"] .agy-mm-mini-dot { animation: agy-pulse-dot 1.3s ease-in-out infinite; }
-#agy-add-account-backdrop, #agy-sidebar-usage-backdrop { animation: agy-fade-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)); }
-#agy-add-account-modal, #agy-sidebar-usage-modal { animation: agy-dialog-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)); }
+#agy-add-account-backdrop, #agy-sidebar-usage-backdrop { animation: agy-fade-in 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)); }
+#agy-add-account-modal, #agy-sidebar-usage-modal { animation: agy-dialog-in 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)); }
 html[data-agy-voice="recording"] button[aria-label*="dictate" i] { animation: agyVoicePulse 1.35s ease-in-out infinite; }
 .agy-voice-pill[data-state="recording"] .agy-voice-pill-dot { animation: agyVoicePulse 1.1s ease-in-out infinite; }
 
@@ -1189,15 +1189,14 @@ body[data-agy-theme].dark .agy-send-button:not(:disabled) {
   transform: translateZ(0) !important;
   backface-visibility: hidden !important;
 }
-[role="tooltip"],
-[data-radix-popper-content-wrapper],
-[data-floating-ui-portal],
+/* Match live.css:2148-2156 verbatim: pin Radix/Floating-UI portals and active dialogs
+   above snow/frost without crushing higher menu, submenu, popover, or tooltip layers. */
+[data-radix-popper-content-wrapper]:not([hidden]):not([data-state="closed"]),
+[data-floating-ui-portal]:not([hidden]):not([data-state="closed"]),
 .react-tooltip,
 [role="alert"]:not(#agy-setup-backdrop *),
-[role="dialog"],
-[role="alertdialog"],
-[role="menu"],
-[role="listbox"] {
+[role="dialog"]:not([hidden]):not([data-state="closed"]):not(.csg-popover-menu):not(#csg-search-dialog),
+[role="alertdialog"]:not([hidden]):not([data-state="closed"]) {
   z-index: 2147482000 !important;
 }
 
@@ -1223,6 +1222,16 @@ body[data-agy-theme].dark .agy-send-button:not(:disabled) {
   .agy-effort-flyout,
   .agy-effort-flyout-item,
   .animate-slideIn,
+  .animate-spin,
+  .animate-pulse,
+  .animate-fade-in,
+  .animate-unread-ping,
+  .animate-download-drop,
+  .animate-download-halo,
+  .animate-shimmer,
+  .animate-pulse-strong,
+  .animate-overview-panel,
+  [data-testid="overview-panel-host-gutter"],
   .agy-modal-backdrop,
   .agy-dialog,
   .quick-input-widget,
@@ -1232,13 +1241,20 @@ body[data-agy-theme].dark .agy-send-button:not(:disabled) {
   .agy-tab-close,
   .agy-tabstrip-new,
   .agy-tabstrip-action,
+  .csg-aux-tab-pill,
+  .csg-aux-tab-close,
+  .csg-compact-tooltip,
   #agy-add-account-backdrop,
   #agy-add-account-modal,
   #agy-sidebar-usage-backdrop,
   #agy-sidebar-usage-modal,
+  .agy-m3-refresh-btn.is-spinning svg,
+  .agy-geminiweb-spinner,
   .agy-collab-typing-dot,
   .agy-tab-status--working,
-  .agy-mm-mini-dot {
+  .agy-mm-mini-dot,
+  .agy-voice-pill[data-state="recording"] .agy-voice-pill-dot,
+  html[data-agy-voice="recording"] button[aria-label*="dictate" i] {
     animation: none !important;
     transition: none !important;
   }

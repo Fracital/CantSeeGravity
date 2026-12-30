@@ -205,6 +205,43 @@ try {
     throw new Error("Reopen after detach failed: " + JSON.stringify(reopened));
   }
 
+  // 4b. Open Tabs & Sidebar submenu via click and verify non-overlap + dynamic resize clamping
+  const tabsWrap = await evalJs(`(() => {
+    const w = document.querySelector('#agy-account-menu .agy-menu-item-wrap[data-submenu-key="Tabs & Sidebar"] > button.agy-menu-item');
+    if (!w) return null;
+    const r = w.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  if (!tabsWrap) throw new Error("Missing Tabs & Sidebar submenu trigger");
+  await cdpClick(tabsWrap.x, tabsWrap.y);
+  await new Promise((r) => setTimeout(r, 200));
+
+  for (const [rw, rh] of [[1440, 900], [520, 440], [1829, 983]]) {
+    await send("Emulation.setDeviceMetricsOverride", { width: rw, height: rh, deviceScaleFactor: 1, mobile: false });
+    await new Promise((r) => setTimeout(r, 150));
+    const subCheck = await evalJs(`(() => {
+      const m = document.getElementById("agy-account-menu");
+      const wrap = m && m.querySelector('.agy-menu-item-wrap[data-submenu-key="Tabs & Sidebar"]');
+      const sub = wrap && wrap.querySelector(".agy-menu-submenu");
+      if (!m || !wrap || !sub || wrap.dataset.open !== "1") return { ok: false };
+      const mr = m.getBoundingClientRect();
+      const sr = sub.getBoundingClientRect();
+      return {
+        ok: true,
+        vw: window.innerWidth,
+        vh: window.innerHeight,
+        side: sub.getAttribute("data-side"),
+        mr: { l: Math.round(mr.left), t: Math.round(mr.top), r: Math.round(mr.right), b: Math.round(mr.bottom) },
+        sr: { l: Math.round(sr.left), t: Math.round(sr.top), r: Math.round(sr.right), b: Math.round(sr.bottom), w: Math.round(sr.width), h: Math.round(sr.height) },
+        overlapsMenu: sub.getAttribute("data-side") === "right" ? sr.left < mr.right : sr.right > mr.left,
+        clipsViewport: sr.left < 0 || sr.top < 0 || sr.right > window.innerWidth || sr.bottom > window.innerHeight
+      };
+    })()`);
+    if (!subCheck.ok || subCheck.overlapsMenu || subCheck.clipsViewport) {
+      throw new Error(`Submenu resize/overlap check failed at ${rw}x${rh}: ` + JSON.stringify(subCheck));
+    }
+  }
+
   // 5. Clicking View Usage inside profile dropdown opens visible usage popover (even without CSGOverviewPanel)
   const usageItem = await evalJs(`(() => {
     const el = document.querySelector('[data-testid="account-menu-usage-button"]');

@@ -1637,6 +1637,15 @@ export function createPluginRuntime(opts = {}) {
   loadFromStorage();
 
   async function syncFromBackend() {
+    if (
+      typeof window !== "undefined" &&
+      window.__CSG_SSR_STATE__ &&
+      window.__CSG_SSR_STATE__.authenticated === false &&
+      !window.__APP_CONFIG__
+    ) {
+      backendMode = "static";
+      return { ok: false, backendMode, plugins: listInstalled() };
+    }
     const fetchFn = resolveFetch();
     if (typeof fetchFn !== "function") {
       backendMode = "static";

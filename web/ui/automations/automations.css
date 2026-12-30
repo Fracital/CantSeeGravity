@@ -9,39 +9,42 @@
 .csg-automations-root,
 #csg-automations-root,
 #csg-automations-view.csg-automations-root {
-  --background: #070708;
-  --foreground: #FFFFFF;
-  --card: #131317;
-  --primary: #2F71E3;
-  --primary-foreground: #FFFFFF;
-  --secondary: rgb(255 255 255 / 0.075);
-  --secondary-hover: rgb(255 255 255 / 0.12);
-  --secondary-foreground: #BCBDC6;
-  --muted: rgb(255 255 255 / 0.042);
-  --muted-foreground: #87888F;
-  --border: rgba(255, 255, 255, 0.06);
-  --border-strong: rgba(255, 255, 255, 0.08);
-  --focus-ring: rgba(255, 255, 255, 0.18);
-  --sidebar: #111114;
-  --sidebar-muted: rgb(255 255 255 / 0.048);
-  --sidebar-secondary: rgb(255 255 255 / 0.09);
-  --error: #de5555;
-  --error-soft: rgb(222 85 85 / 0.12);
-  --warning: #f3c949;
-  --warning-soft: rgb(243 201 73 / 0.12);
-  --success: #7aae66;
-  --success-soft: rgb(122 174 102 / 0.12);
-  --placeholder: #636470;
+  --secondary-hover: color-mix(in srgb, var(--foreground, #FFFFFF) 12%, transparent);
+  --border-strong: var(--card-border, var(--border, rgba(255, 255, 255, 0.08)));
+  --focus-ring: rgba(255, 255, 255, 0.26);
+  --error-soft: color-mix(in srgb, var(--error, #de5555) 12%, transparent);
+  --warning-soft: color-mix(in srgb, var(--warning, #f3c949) 12%, transparent);
+  --success-soft: color-mix(in srgb, var(--success, #7aae66) 12%, transparent);
   --radius-lg: 8px;
   --radius-xl: 12px;
   --font-sans: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  color: var(--foreground);
+  color: var(--foreground, #FFFFFF);
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 350;
   line-height: 20px;
   -webkit-font-smoothing: antialiased;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+#csg-automations-view.csg-automations-root::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+#csg-automations-view.csg-automations-root::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#csg-automations-view.csg-automations-root::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+#csg-automations-view.csg-automations-root::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.26);
 }
 
 .csg-automations-root *,
@@ -60,7 +63,7 @@ body:has(> #csg-automations-root.agy-shell) {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: #111114;
+  background-color: var(--sidebar, #111114);
 }
 
 .csg-automations-root.agy-shell,
@@ -102,7 +105,7 @@ body:has(> #csg-automations-root.agy-shell) {
 
 .agy-brand {
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium, 450);
   letter-spacing: -0.01em;
   color: var(--foreground);
 }
@@ -232,10 +235,16 @@ body:has(> #csg-automations-root.agy-shell) {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background-color: var(--background);
-  border: 1px solid var(--border);
+  background-color: var(--background, #070708);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.06));
   border-radius: 12px;
   overflow: hidden;
+}
+
+/* Embedded inside main#agy-home (which owns the 12px inset frame) -> avoid double border */
+main#agy-home #csg-automations-view .agy-automations-view {
+  border: 0;
+  border-radius: 0;
 }
 
 .agy-scroll-area {
@@ -290,13 +299,13 @@ textarea:focus:not(:focus-visible),
 .agy-trigger-choice:focus-visible,
 .agy-run-row:focus-visible,
 .agy-row:focus-visible {
-  outline: 1px solid var(--focus-ring);
-  outline-offset: -1px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
-.agy-switch:focus-visible,
-.agy-day-pill:focus-visible {
-  outline-offset: 2px;
+.agy-run-row:focus-visible,
+.agy-row:focus-visible {
+  outline-offset: -2px;
 }
 
 /* Centered column: main.js pLe max-w-[880px] */
@@ -351,7 +360,7 @@ textarea:focus:not(:focus-visible),
   justify-content: center;
   gap: 6px;
   height: 32px;
-  padding: 0 12px 0 10px;
+  padding: 0 14px;
   border-radius: 9999px;
   border: 0 none;
   font-family: inherit;
@@ -360,7 +369,12 @@ textarea:focus:not(:focus-visible),
   line-height: 20px;
   cursor: pointer;
   user-select: none;
-  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease, filter 120ms ease;
+}
+
+.agy-btn:has(> span > svg),
+.agy-btn:has(> svg) {
+  padding: 0 12px 0 10px;
 }
 
 .agy-btn > span {
@@ -385,17 +399,27 @@ textarea:focus:not(:focus-visible),
   color: var(--foreground);
 }
 
+.agy-btn-secondary:active:not(:disabled) {
+  filter: brightness(0.92);
+  transform: translateY(0.5px) scale(0.98);
+}
+
 .agy-btn-primary {
-  background: var(--primary, #2F71E3);
-  background-color: var(--primary, #2F71E3);
-  color: var(--primary-foreground, #FFFFFF);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: var(--agy-m3-accent, var(--primary, #d6006c));
+  background-color: var(--agy-m3-accent, var(--primary, #d6006c));
+  color: var(--agy-m3-accent-fg, var(--primary-foreground, #FFFFFF));
+  border: none;
+  border-radius: 9999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .agy-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
+  filter: brightness(1.1);
+}
+
+.agy-btn-primary:active:not(:disabled) {
+  filter: brightness(0.92);
+  transform: translateY(0.5px) scale(0.98);
 }
 
 .agy-btn-rect {
@@ -415,17 +439,23 @@ textarea:focus:not(:focus-visible),
 
 .agy-btn-xs {
   height: 24px;
-  padding: 0 8px;
+  padding: 0 10px;
   font-size: 12px;
 }
 
 .agy-btn-sm {
   height: 28px;
-  padding: 0 12px 0 10px;
+  padding: 0 12px;
   font-size: 13px;
 }
 
-.agy-btn-icon {
+.agy-btn-sm:has(> span > svg),
+.agy-btn-sm:has(> svg) {
+  padding: 0 12px 0 10px;
+}
+
+.agy-btn-icon,
+.agy-btn-icon:has(> svg) {
   width: 28px;
   height: 28px;
   padding: 0;
@@ -438,10 +468,12 @@ textarea:focus:not(:focus-visible),
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
   padding: 8px 12px;
   border-radius: 8px;
   border: 1px solid var(--border-strong);
-  background-color: rgba(255, 255, 255, 0.025);
+  background-color: var(--muted);
   color: var(--foreground);
   font-size: 13px;
   line-height: 18px;
@@ -472,7 +504,7 @@ textarea:focus:not(:focus-visible),
   padding: 14px 16px;
   border-radius: 12px;
   border: 1px solid var(--border-strong);
-  background-color: rgba(47, 113, 227, 0.045);
+  background-color: color-mix(in srgb, var(--primary) 6%, transparent);
 }
 
 .agy-remote-chat-lead {
@@ -491,7 +523,7 @@ textarea:focus:not(:focus-visible),
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  background-color: rgb(47 113 227 / 0.10);
+  background-color: color-mix(in srgb, var(--primary) 12%, transparent);
   color: var(--primary);
 }
 
@@ -502,7 +534,7 @@ textarea:focus:not(:focus-visible),
 .agy-remote-chat-title {
   margin: 0;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium, 450);
   line-height: 20px;
   color: var(--foreground);
 }
@@ -540,9 +572,9 @@ textarea:focus:not(:focus-visible),
 
 .agy-empty-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 350;
-  line-height: 24px;
+  line-height: 26px;
   color: var(--foreground);
 }
 
@@ -610,7 +642,7 @@ textarea:focus:not(:focus-visible),
   column-gap: 16px;
   padding: 20px 12px 4px;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-normal, 350);
   color: var(--muted-foreground);
   user-select: none;
 }
@@ -729,11 +761,12 @@ textarea:focus:not(:focus-visible),
   display: flex;
   align-items: center;
   gap: 2px;
-  opacity: 0.85;
+  opacity: 0.55;
   transition: opacity 120ms ease;
 }
 
-.agy-row:hover .agy-row-hover-actions {
+.agy-row:hover .agy-row-hover-actions,
+.agy-row:focus-within .agy-row-hover-actions {
   opacity: 1;
 }
 
@@ -743,17 +776,25 @@ textarea:focus:not(:focus-visible),
   width: 32px;
   height: 18px;
   border-radius: 9999px;
-  border: 1px solid var(--border);
-  background-color: var(--secondary);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: rgba(255, 255, 255, 0.14);
   padding: 0;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.agy-switch:hover {
+  background-color: rgba(255, 255, 255, 0.22);
 }
 
 .agy-switch[aria-checked="true"] {
-  background-color: var(--primary);
-  border-color: var(--primary);
+  background-color: var(--agy-m3-accent, var(--primary, #d6006c));
+  border-color: var(--agy-m3-accent, var(--primary, #d6006c));
+}
+
+.agy-switch[aria-checked="true"]:hover {
+  filter: brightness(1.08);
 }
 
 .agy-switch-thumb {
@@ -790,7 +831,7 @@ textarea:focus:not(:focus-visible),
 .agy-detail-title {
   margin: 0;
   font-size: 20px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium, 450);
   color: var(--foreground);
   white-space: nowrap;
   overflow: hidden;
@@ -806,7 +847,7 @@ textarea:focus:not(:focus-visible),
   color: var(--foreground);
   font-family: inherit;
   font-size: 20px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium, 450);
   outline: none;
   transition: border-color 120ms ease;
 }
@@ -830,7 +871,7 @@ textarea:focus:not(:focus-visible),
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--font-weight-normal, 350);
   color: var(--muted-foreground);
 }
 
@@ -962,7 +1003,8 @@ textarea:focus:not(:focus-visible),
   gap: 10px;
 }
 
-.agy-select {
+.agy-select,
+.agy-input {
   height: 32px;
   padding: 0 10px;
   border-radius: 8px;
@@ -972,22 +1014,47 @@ textarea:focus:not(:focus-visible),
   font-family: inherit;
   font-size: 13px;
   font-weight: 450;
-  cursor: pointer;
   outline: none;
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 
-.agy-select:hover {
-  border-color: rgba(255, 255, 255, 0.14);
+.agy-select {
+  cursor: pointer;
 }
 
-.agy-select:focus-visible {
+select.agy-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 -960 960 960' fill='%2387888f'%3E%3Cpath d='M480-360 280-560h400L480-360Z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 14px 14px;
+}
+
+.agy-input {
+  cursor: text;
+  font-weight: 350;
+}
+
+.agy-input::placeholder {
+  color: var(--placeholder);
+}
+
+.agy-select:hover,
+.agy-input:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.agy-select:focus-visible,
+.agy-input:focus,
+.agy-input:focus-visible {
   border-color: var(--focus-ring);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
 .agy-select option {
-  background-color: var(--card);
+  background-color: #131317;
   color: var(--foreground);
 }
 
@@ -1000,18 +1067,26 @@ textarea:focus:not(:focus-visible),
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   background: transparent;
   color: var(--muted-foreground);
   font-family: inherit;
   font-size: 12px;
+  font-weight: 450;
   cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.agy-day-pill:hover:not(.is-active) {
+  background-color: var(--muted);
+  color: var(--foreground);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .agy-day-pill.is-active {
-  background-color: var(--primary);
-  border-color: var(--primary);
-  color: var(--primary-foreground);
+  background-color: var(--agy-m3-accent, var(--primary, #d6006c));
+  border-color: var(--agy-m3-accent, var(--primary, #d6006c));
+  color: var(--primary-foreground, #FFFFFF);
 }
 
 /* Alerts & Banners */
@@ -1088,7 +1163,7 @@ textarea:focus:not(:focus-visible),
   color: var(--foreground);
   font-family: inherit;
   font-size: 28px;
-  font-weight: 400;
+  font-weight: var(--font-weight-normal, 350);
   outline: none;
   padding: 0;
 }
@@ -1174,7 +1249,7 @@ textarea:focus:not(:focus-visible),
   background-color: var(--warning-soft);
   color: var(--warning);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium, 450);
 }
 
 .agy-pill-required-dot {
@@ -1205,17 +1280,30 @@ textarea:focus:not(:focus-visible),
   gap: 8px;
   padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   background: transparent;
-  color: var(--foreground);
+  color: var(--secondary-foreground);
   font-family: inherit;
   font-size: 13px;
+  font-weight: 450;
   cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.agy-trigger-choice:hover:not(:disabled):not(.is-selected) {
+  background-color: var(--muted);
+  color: var(--foreground);
+}
+
+.agy-trigger-choice:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .agy-trigger-choice.is-selected {
-  border-color: var(--primary);
-  background-color: rgb(47 113 227 / 0.12);
+  border-color: var(--agy-m3-accent, var(--primary, #d6006c));
+  background-color: color-mix(in srgb, var(--agy-m3-accent, var(--primary, #d6006c)) 12%, transparent);
+  color: var(--foreground);
 }
 
 /* Goals (/goal) and Schedules (/schedule) live panel styles */
@@ -1276,7 +1364,7 @@ textarea:focus:not(:focus-visible),
 
 .agy-goal-title {
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium, 450);
   color: var(--foreground);
 }
 
@@ -1323,7 +1411,7 @@ textarea:focus:not(:focus-visible),
   background-color: var(--error);
 }
 
-.agy-toast {
+[data-role="toast"].agy-toast {
   position: fixed;
   right: 20px;
   bottom: 20px;
@@ -1339,7 +1427,7 @@ textarea:focus:not(:focus-visible),
   transition: opacity 160ms ease;
 }
 
-.agy-toast.is-visible {
+[data-role="toast"].agy-toast.is-visible {
   opacity: 1;
 }
 

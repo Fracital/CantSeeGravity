@@ -550,7 +550,7 @@ function appendInnerCmd(argv, jail, cmdArgv, proxychainsConf) {
   }
   if (Array.isArray(cmdArgv) && cmdArgv.length > 0) {
     const first = String(cmdArgv[0]);
-    if (first !== "--") {
+    if (!hasProxy && first !== "--") {
       argv.push("--");
     }
     for (const part of cmdArgv) {
@@ -2058,8 +2058,8 @@ export function renderFirejailManagerPanel(container, opts = {}) {
       remoteHost: panelState.activeRemoteHost,
     });
     const sourceBadge = panelState.offline
-      ? `<span class="csg-settings-status-pill" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;background:var(--muted,rgba(255,255,255,0.06));color:var(--muted-foreground,#87888f);">Offline local store</span>`
-      : `<span class="csg-settings-status-pill" data-status="connected" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;background:color-mix(in srgb,var(--success,#7aae66) 20%,transparent);color:var(--success,#7aae66);">Live daemon${panelState.firejailAvailable ? " (ready)" : ""}</span>`;
+      ? `<span class="csg-settings-status-pill" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;background:var(--muted,rgba(255,255,255,0.06));color:var(--muted-foreground,#87888f);">Offline</span>`
+      : `<span class="csg-settings-status-pill" data-status="connected" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;background:var(--secondary,rgba(255,255,255,0.075));color:var(--foreground,#fff);">Live daemon${panelState.firejailAvailable ? " (ready)" : ""}</span>`;
 
     const modeButtonsHtml = MODE_OPTIONS.map(([mode, label]) => {
       const active = panelState.activeMode === mode;
@@ -2077,20 +2077,18 @@ export function renderFirejailManagerPanel(container, opts = {}) {
           const isRemote = Boolean(j.remoteHost) || isRemoteMode(j.targetMode || TARGET_MODES.HOST);
           const isRunning = Boolean(j.running);
           const isSelected = panelState.activeJail === j.name;
-          const dotColor = isRunning ? "var(--success, #7aae66)" : "var(--muted-foreground, #87888f)";
           const statusLabel = isRunning ? (j.pid ? `Running (PID ${escapeHtml(j.pid)})` : "Running") : "Stopped";
           const scopeLabel = isRemote ? `SSH: ${escapeHtml(j.remoteHost || "unset")}` : "Local host";
           const activeBadge = isSelected
-            ? `<span class="csg-settings-status-pill" data-status="connected" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;background:color-mix(in srgb,var(--primary,#2F71E3) 20%,transparent);color:var(--foreground,#fff);">Active</span>`
+            ? `<span class="csg-settings-status-pill" data-status="connected" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;background:var(--secondary,rgba(255,255,255,0.075));color:var(--foreground,#fff);">Active</span>`
             : "";
           const rowBg = isSelected
-            ? "background:color-mix(in srgb,var(--primary,#2F71E3) 8%,transparent);"
+            ? "background:color-mix(in srgb,var(--secondary,rgba(255,255,255,0.075)) 60%,transparent);"
             : "background:transparent;";
           return (
             `<div data-testid="firejail-jail-row" data-jail-name="${escapeHtml(j.name)}" class="${ROW_CLS} csg-fj-row" style="${rowBg}">` +
             `<div style="min-width:0;flex:1 1 180px;display:flex;flex-direction:column;gap:2px;">` +
             `<div style="display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;">` +
-            `<span style="display:inline-block;width:8px;height:8px;border-radius:9999px;flex-shrink:0;background:${dotColor};" title="${statusLabel}"></span>` +
             `<span class="text-sm font-medium text-foreground" style="overflow-wrap:anywhere;">${escapeHtml(j.name)}</span>` +
             `${activeBadge}` +
             `<span class="csg-settings-status-pill" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;background:var(--muted,rgba(255,255,255,0.06));color:var(--muted-foreground,#87888f);">${scopeLabel}</span>` +
@@ -2168,17 +2166,17 @@ export function renderFirejailManagerPanel(container, opts = {}) {
 
     const backToHostBtn = panelState.activeMode !== TARGET_MODES.HOST
       ? `<button type="button" data-fj-mode="host" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">Use This Computer</button>`
-      : `<span class="csg-settings-status-pill" data-status="connected" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;background:color-mix(in srgb,var(--success,#7aae66) 20%,transparent);color:var(--success,#7aae66);">Local</span>`;
+      : `<span class="csg-settings-status-pill" data-status="connected" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;background:var(--secondary,rgba(255,255,255,0.075));color:var(--foreground,#fff);">Local</span>`;
 
     const FJ_SVG = {
-      refresh: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>',
-      upload: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
-      download: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
-      plus: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
-      save: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>',
-      stop: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>',
-      trash: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
-      copy: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+      refresh: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M481.54-180q-125.62,0-212.81-87.17T181.54-479.94t87.19-212.83T481.54-780q70.15,0 132.77,31.19t104.15,88.04V-780h60v244.61H533.85v-60h158q-31.62-57.92-87.69-91.27T481.54-720q-100,0-170,70t-70,170t70,170t170,70q77,0 139-44t87-116h63.23Q743.54-302.08 663.5-241.04T481.54-180Z"/></svg>',
+      upload: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M450-320v-386L324-580l-42-42 198-198 198 198-42 42-126-126v386h-60ZM212.31-140Q182-140 161-161t-21-51.31V-340h60v127.69q0,4.62 3.85,8.46t8.46,3.85H747.69q4.62,0 8.46-3.85t3.85-8.46V-340h60v127.69Q820-182 799-161t-51.31,21H212.31Z"/></svg>',
+      download: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-320 282-518l42-42 126 126v-386h60v386l126-126 42 42-198 198ZM212.31-140Q182-140 161-161t-21-51.31V-340h60v127.69q0,4.62 3.85,8.46t8.46,3.85H747.69q4.62,0 8.46-3.85t3.85-8.46V-340h60v127.69Q820-182 799-161t-51.31,21H212.31Z"/></svg>',
+      plus: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"/></svg>',
+      save: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M820-680v467.69Q820-182 799-161t-51.31,21H212.31Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H680l140,140Zm-60,25.38L654.62-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H747.69q4.62,0 8.46-3.85t3.85-8.46V-654.62ZM480-270q45,0 77.5-32.5T590-380q0-45-32.5-77.5T480-490q-45,0-77.5,32.5T370-380q0,45 32.5,77.5T480-270ZM260-580h320v-120H260v120Z"/></svg>',
+      stop: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M330-330H630V-630H330v300ZM480.07-100q-78.84,0-148.2-29.92T211.18-211.13T129.93-331.76T100-479.93t29.92-148.2t81.21-120.68t120.63-81.25T479.93-860t148.2,29.92t120.68,81.21t81.25,120.63T860-480.07t-29.92,148.2T748.87-211.18T628.24-129.93T480.07-100ZM480-160q134,0 227-93t93-227T707-707T480-800T253-707T160-480t93,227t227,93Zm0-320Z"/></svg>',
+      trash: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M292.31-140q-29.92,0-51.11-21.19T220-212.31V-720H180v-60H360v-35.38H600V-780H780v60H740v507.69Q740-182 719-161t-51.31,21H292.31ZM680-720H280v507.69q0,5.39 3.46,8.85t8.85,3.46H667.69q4.62,0 8.46-3.85t3.85-8.46V-720ZM376.16-280h60V-640h-60v360Zm147.69,0h60V-640h-60v360ZM280-720v507.69q0,5.39 0,8.85t0,3.46t0-3.46t0-8.85V-720Z"/></svg>',
+      copy: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M362.31-260Q332-260 311-281t-21-51.31V-787.69Q290-818 311-839t51.31-21H697.69Q728-860 749-839t21,51.31v455.38Q770-302 749-281t-51.31,21H362.31Zm0-60H697.69q4.62,0 8.46-3.85t3.85-8.46V-787.69q0-4.62-3.85-8.46T697.69-800H362.31q-4.62,0-8.46,3.85T350-787.69v455.38q0,4.62 3.85,8.46t8.46,3.85Zm-140,200Q192-120 171-141t-21-51.31V-677.69q0-12.77 8.62-21.38T180-707.69t21.38,8.62T210-677.69v485.38q0,4.62 3.85,8.46t8.46,3.85H587.69q12.77,0 21.38,8.62T617.69-150t-8.62,21.38T587.69-120H222.31ZM350-320q0,0 0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v455.38q0,4.62 0,8.46t0,3.85Z"/></svg>',
     };
 
     container.innerHTML =

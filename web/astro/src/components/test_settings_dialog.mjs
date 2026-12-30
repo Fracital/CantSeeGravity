@@ -136,9 +136,14 @@ test("open state matches parity/dom/live_rip/settings.html modal shell and testi
 });
 
 test("32-item sidebar when projectsExpanded=true and 14 items + Show All when collapsed", () => {
-  assert.equal(DEFAULT_SETTINGS_PROJECTS.length, 21);
+  assert.equal(DEFAULT_SETTINGS_PROJECTS.length, 0);
+  const sampleProjects = Array.from({ length: 21 }, (_, i) => ({
+    slug: `project-${i + 1}`,
+    label: `project-${i + 1}`,
+  }));
   const expandedHtml = renderSettingsSidebarHtml({
     authenticated: true,
+    projects: sampleProjects,
     projectsExpanded: true,
     activePane: "general",
   });
@@ -148,6 +153,7 @@ test("32-item sidebar when projectsExpanded=true and 14 items + Show All when co
 
   const collapsedHtml = renderSettingsSidebarHtml({
     authenticated: true,
+    projects: sampleProjects,
     projectsExpanded: false,
     activePane: "general",
   });
@@ -357,7 +363,7 @@ test("compact binary ArrayBuffer/DataView state codec round-trips faithfully", (
       avatarUrl: "https://example.com/avatar.png",
       availableCredits: 98765,
     },
-    projects: DEFAULT_SETTINGS_PROJECTS,
+    projects: Array.from({ length: 21 }, (_, i) => ({ slug: `project-${i + 1}`, label: `project-${i + 1}` })),
     rotationPool: [
       { id: "acct-1", email: "one@example.com", label: "One", plan: "Ultra", state: "primary", g5h: 95, gWk: 80, c5h: 90, cWk: 70 },
       { id: "acct-2", email: "two@example.com", label: "Two", plan: "Pro", state: "disabled", g5h: 0, gWk: 0, c5h: -1, cWk: -1 },

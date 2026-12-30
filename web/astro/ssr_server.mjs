@@ -821,13 +821,15 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
     }
     if (!localStorage.getItem("agy.tabbar.enabled")) localStorage.setItem("agy.tabbar.enabled", "1");
     if (!localStorage.getItem("agy.tabbar.pos")) localStorage.setItem("agy.tabbar.pos", "top");
+  } catch {}
+  try {
     const isDecember = new Date().getMonth() === 11;
     let festiveState = { snow: isDecember, frost: isDecember, christmasHat: isDecember };
     try {
       const rawFestive = localStorage.getItem("agy.festive.v1");
       if (rawFestive) {
         const pf = JSON.parse(rawFestive);
-        if (pf && typeof pf === "object") {
+        if (pf && typeof pf === "object" && !Array.isArray(pf)) {
           const explicitOff = pf.snow === false || pf.frost === false || pf.christmasHat === false;
           if (pf.userConfigured === true || explicitOff) {
             festiveState = {
@@ -857,6 +859,8 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
       }
       festiveStyleEl.textContent = festiveRules.join("\\n");
     }
+  } catch {}
+  try {
     if (window.isSecureContext && typeof navigator !== "undefined" && navigator.serviceWorker && typeof navigator.serviceWorker.register === "function") {
       navigator.serviceWorker.getRegistration?.("/").then((existing) => {
         if (!existing) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
@@ -864,6 +868,8 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
         navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
       });
     }
+  } catch {}
+  try {
     const SIDEBAR_INBOX_KEYS = ${JSON.stringify(SIDEBAR_INBOX_KEYS)};
     if (localStorage.getItem("csg_sidebar_projects_migrated_v1") !== "1") {
       localStorage.setItem("projectsGroupBy", "project");

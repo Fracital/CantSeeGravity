@@ -1348,7 +1348,7 @@ export class CsgComposerPalette {
     this.popoverEl.style.left = "0";
     this.popoverEl.style.right = "0";
     this.popoverEl.style.zIndex = "2147482000";
-    this.popoverEl.style.borderRadius = "16px";
+    this.popoverEl.style.borderRadius = "12px";
     this.popoverEl.style.border = "1px solid var(--border)";
     this.popoverEl.style.background = "var(--popover, var(--agy-theme-card, var(--card, #131317)))";
     this.popoverEl.style.backdropFilter = "none";
@@ -1367,14 +1367,24 @@ export class CsgComposerPalette {
     const syncEmpty = () => {
       if (!this.inputEl || typeof this.inputEl.value === "string") return;
       const hasChip = Boolean(this.inputEl.querySelector && this.inputEl.querySelector("[data-slash-chip], [data-mention-chip], [data-csg-chip]"));
-      const rawText = (this.inputEl.textContent || "").replace(/\u200B/g, "");
-      if (!hasChip && rawText === "") {
+      const rawText = (this.inputEl.textContent || "").replace(/[\u200B\r\n]/g, "");
+      const brCount = this.inputEl.querySelectorAll ? this.inputEl.querySelectorAll("br").length : 0;
+      const isEmpty = !hasChip && rawText === "" && brCount <= 1;
+      if (isEmpty) {
         if (this.inputEl.innerHTML !== "") this.inputEl.innerHTML = "";
         this.inputEl.setAttribute("data-empty", "1");
       } else {
         this.inputEl.removeAttribute("data-empty");
       }
+      if (!this._sendBtnEl || !this._sendBtnEl.isConnected) {
+        this._sendBtnEl = this.hostEl?.querySelector('#csg-shell-send, #csg-composer-send-btn, [data-testid="send-button"], button[aria-label="Send message"], button[aria-label="Stop"]') || null;
+      }
+      if (this._sendBtnEl) {
+        const hasContent = !isEmpty || this.attachments.length > 0;
+        syncComposerSendOrVoiceLiveButton(this._sendBtnEl, { hasContent, streaming: this.streaming });
+      }
     };
+    this._syncEmpty = syncEmpty;
     this.inputEl.addEventListener("keyup", syncEmpty);
     this.inputEl.addEventListener("cut", () => setTimeout(syncEmpty, 0));
     this.inputEl.addEventListener("blur", syncEmpty);
@@ -1516,7 +1526,12 @@ export class CsgComposerPalette {
         "Content-Type": "application/json",
         "X-CSG-CSRF": "1"
       };
-      const uploadBase = this.apiBase || "https://cantseegravity.env.int.eli.gift";
+      const uploadBase = (
+        this.apiBase ||
+        (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
+        (typeof window !== "undefined" && window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
+        ""
+      ).replace(/\/+$/, "");
       let res = await fetch(`${uploadBase}/api/attachments/upload`, {
         method: "POST",
         credentials: "include",
@@ -1637,34 +1652,41 @@ export class CsgComposerPalette {
       seen.add(key);
       merged.push({ ...b });
     }
-    try {
-      const candidates = this._buildApiCandidates("/api/slash-commands");
-      let data = null;
-      for (const url of candidates) {
-        try {
-          const res = await fetch(url, { credentials: "include", headers: { Accept: "application/json" } });
-          if (res.ok) {
-            data = await res.json();
-            break;
-          }
-        } catch {}
-      }
-      if (data) {
-        const rows = Array.isArray(data.commands) ? data.commands : (Array.isArray(data) ? data : []);
-        for (const r of rows) {
-          const cleanName = String(r.name || "").replace(/^\/+/, "").trim();
-          const key = cleanName.toLowerCase();
-          if (!key || seen.has(key)) continue;
-          seen.add(key);
-          merged.push({
-            name: `/${cleanName}`,
-            description: r.description || "",
-            icon: r.icon || "skill",
-            sourceLabel: r.sourceLabel || r.source || ""
-          });
+    const isGuestNoRemote =
+      typeof window !== "undefined" &&
+      window.__CSG_SSR_STATE__ &&
+      window.__CSG_SSR_STATE__.authenticated === false &&
+      !window.__APP_CONFIG__;
+    if (!isGuestNoRemote) {
+      try {
+        const candidates = this._buildApiCandidates("/api/slash-commands");
+        let data = null;
+        for (const url of candidates) {
+          try {
+            const res = await fetch(url, { credentials: "include", headers: { Accept: "application/json" } });
+            if (res.ok) {
+              data = await res.json();
+              break;
+            }
+          } catch {}
         }
-      }
-    } catch {}
+        if (data) {
+          const rows = Array.isArray(data.commands) ? data.commands : (Array.isArray(data) ? data : []);
+          for (const r of rows) {
+            const cleanName = String(r.name || "").replace(/^\/+/, "").trim();
+            const key = cleanName.toLowerCase();
+            if (!key || seen.has(key)) continue;
+            seen.add(key);
+            merged.push({
+              name: `/${cleanName}`,
+              description: r.description || "",
+              icon: r.icon || "skill",
+              sourceLabel: r.sourceLabel || r.source || ""
+            });
+          }
+        }
+      } catch {}
+    }
     this.slashCommands = merged;
     return this.slashCommands;
   }
@@ -1710,6 +1732,15 @@ export class CsgComposerPalette {
   }
 
   async fetchMentions(q = "") {
+    if (
+      typeof window !== "undefined" &&
+      window.__CSG_SSR_STATE__ &&
+      window.__CSG_SSR_STATE__.authenticated === false &&
+      !window.__APP_CONFIG__
+    ) {
+      this._mentionsLoading = false;
+      return this.mentionCache;
+    }
     const reqSeq = ++this._mentionReqSeq;
     this._mentionsLoading = true;
     const qs = q ? `?q=${encodeURIComponent(q)}` : "";
@@ -1783,10 +1814,13 @@ export class CsgComposerPalette {
   }
 
   _onInput() {
-    if (this.inputEl && typeof this.inputEl.value !== "string") {
+    if (typeof this._syncEmpty === "function") {
+      this._syncEmpty();
+    } else if (this.inputEl && typeof this.inputEl.value !== "string") {
       const hasChip = Boolean(this.inputEl.querySelector && this.inputEl.querySelector("[data-slash-chip], [data-mention-chip], [data-csg-chip]"));
-      const rawText = (this.inputEl.textContent || "").replace(/\u200B/g, "");
-      if (!hasChip && rawText === "") {
+      const rawText = (this.inputEl.textContent || "").replace(/[\u200B\r\n]/g, "");
+      const brCount = this.inputEl.querySelectorAll ? this.inputEl.querySelectorAll("br").length : 0;
+      if (!hasChip && rawText === "" && brCount <= 1) {
         if (this.inputEl.innerHTML !== "") this.inputEl.innerHTML = "";
         this.inputEl.setAttribute("data-empty", "1");
       } else {
@@ -2628,9 +2662,42 @@ function createPermissionIconSvg(entry, size = 14) {
 function syncComposerSendOrVoiceLiveButton(btn, { hasContent = false, streaming = false } = {}) {
   if (!btn) return;
   btn.dataset.streaming = streaming ? "true" : "false";
+  btn.dataset.running = streaming ? "true" : "false";
   const voiceIcon = btn.querySelector('[data-csg-voice-live-icon="1"]');
-  const arrowIcon = btn.querySelector('[data-csg-send-arrow-icon="1"]');
+  let arrowIcon = btn.querySelector('[data-csg-send-arrow-icon="1"]');
+  if (!arrowIcon) {
+    const existingSvg = Array.from(btn.querySelectorAll("svg")).find(
+      (s) => s.getAttribute("data-csg-voice-live-icon") !== "1" && s.getAttribute("data-csg-stop-icon") !== "1"
+    );
+    if (existingSvg) {
+      existingSvg.setAttribute("data-csg-send-arrow-icon", "1");
+      arrowIcon = existingSvg;
+    }
+  }
+  let stopIcon = btn.querySelector('[data-csg-stop-icon="1"]');
   if (streaming) {
+    if (!stopIcon && btn.ownerDocument) {
+      const ns = "http://www.w3.org/2000/svg";
+      stopIcon = btn.ownerDocument.createElementNS(ns, "svg");
+      stopIcon.setAttribute("data-csg-stop-icon", "1");
+      stopIcon.setAttribute("xmlns", ns);
+      stopIcon.setAttribute("width", "14");
+      stopIcon.setAttribute("height", "14");
+      stopIcon.setAttribute("viewBox", "0 0 16 16");
+      stopIcon.setAttribute("fill", "currentColor");
+      stopIcon.setAttribute("aria-hidden", "true");
+      stopIcon.setAttribute("class", "w-3.5 h-3.5");
+      const rect = btn.ownerDocument.createElementNS(ns, "rect");
+      rect.setAttribute("x", "3");
+      rect.setAttribute("y", "3");
+      rect.setAttribute("width", "10");
+      rect.setAttribute("height", "10");
+      rect.setAttribute("rx", "2");
+      stopIcon.appendChild(rect);
+      btn.appendChild(stopIcon);
+    }
+    btn.classList.add("is-running", "cursor-pointer");
+    btn.classList.remove("cursor-not-allowed", "text-muted-foreground", "bg-secondary");
     btn.dataset.ready = "true";
     btn.dataset.mode = "stop";
     btn.removeAttribute("data-empty");
@@ -2638,10 +2705,15 @@ function syncComposerSendOrVoiceLiveButton(btn, { hasContent = false, streaming 
     btn.disabled = false;
     btn.removeAttribute("aria-disabled");
     if (voiceIcon) voiceIcon.classList.add("hidden");
-    if (arrowIcon) arrowIcon.classList.remove("hidden");
+    if (arrowIcon) arrowIcon.classList.add("hidden");
+    if (stopIcon) stopIcon.classList.remove("hidden");
     return;
   }
+  btn.classList.remove("is-running");
+  if (stopIcon) stopIcon.classList.add("hidden");
   if (hasContent) {
+    btn.classList.remove("cursor-not-allowed", "text-muted-foreground", "bg-secondary");
+    btn.classList.add("cursor-pointer");
     btn.dataset.ready = "true";
     btn.dataset.mode = "send";
     btn.setAttribute("data-empty", "0");
@@ -2650,15 +2722,27 @@ function syncComposerSendOrVoiceLiveButton(btn, { hasContent = false, streaming 
     btn.removeAttribute("aria-disabled");
     if (voiceIcon) voiceIcon.classList.add("hidden");
     if (arrowIcon) arrowIcon.classList.remove("hidden");
-  } else {
+  } else if (voiceIcon) {
+    btn.classList.remove("cursor-not-allowed");
+    btn.classList.add("cursor-pointer");
     btn.dataset.ready = "false";
     btn.dataset.mode = "voice-live";
     btn.setAttribute("data-empty", "1");
     btn.setAttribute("aria-label", "Start Voice Live");
     btn.disabled = false;
     btn.removeAttribute("aria-disabled");
-    if (voiceIcon) voiceIcon.classList.remove("hidden");
+    voiceIcon.classList.remove("hidden");
     if (arrowIcon) arrowIcon.classList.add("hidden");
+  } else {
+    btn.classList.add("cursor-not-allowed", "text-muted-foreground", "bg-secondary");
+    btn.classList.remove("cursor-pointer");
+    btn.dataset.ready = "false";
+    btn.dataset.mode = "send";
+    btn.setAttribute("data-empty", "1");
+    btn.setAttribute("aria-label", "Send message");
+    btn.disabled = false;
+    btn.removeAttribute("aria-disabled");
+    if (arrowIcon) arrowIcon.classList.remove("hidden");
   }
 }
 
@@ -2679,7 +2763,7 @@ function bindMenuKeyboardNav(menuEl, { onClose, triggerEl, getItems, inputEl } =
     items.forEach((el, i) => {
       if (i === next) {
         el.setAttribute("data-highlighted", "");
-        el.style.backgroundColor = "rgba(255, 255, 255, 0.075)";
+        el.style.backgroundColor = "var(--secondary)";
       } else {
         el.removeAttribute("data-highlighted");
         el.style.backgroundColor = "";
@@ -2779,7 +2863,7 @@ export class CsgPermissionModeController {
       staticMenu.querySelectorAll("[data-mode-value]").forEach((el) => {
         const checked = normalizePermissionMode(el.dataset.modeValue) === entry.id;
         el.setAttribute("aria-checked", String(checked));
-        el.style.color = checked ? "rgb(255, 255, 255)" : "rgb(188, 189, 198)";
+        el.style.color = checked ? "var(--foreground)" : "var(--secondary-foreground)";
         const chk = el.querySelector(".csg-check");
         if (chk) {
           chk.textContent = "";
@@ -2849,11 +2933,14 @@ export class CsgPermissionModeController {
 
   openMenu(triggerEl) {
     if (!triggerEl || typeof document === "undefined") return;
-    if (typeof window !== "undefined" && typeof window.csgChatBarSwitchers?.closePopover === "function") {
-      window.csgChatBarSwitchers.closePopover();
+    if (typeof window !== "undefined") {
+      window.CSGModelPop?.closeLivePicker?.();
+      if (typeof window.csgChatBarSwitchers?.closePopover === "function") {
+        window.csgChatBarSwitchers.closePopover();
+      }
     }
     this.closeMenu();
-    document.querySelectorAll(".csg-popover-menu").forEach((el) => el.remove());
+    document.querySelectorAll(".csg-popover-menu, #csg-model-selector-panel, .csg-modelpop-live, .agy-effort-flyout").forEach((el) => el.remove());
 
     const menu = document.createElement("div");
     menu.className = AGY_PERMISSION_MENU_CLASS;
@@ -2865,7 +2952,7 @@ export class CsgPermissionModeController {
     menu.dataset.align = "end";
     menu.dataset.permissionMenu = "true";
     menu.style.position = "fixed";
-    menu.style.zIndex = "9999";
+    menu.style.zIndex = "2147482600";
     menu.style.minWidth = "406px";
     menu.style.width = "max-content";
     menu.style.maxWidth = "calc(100vw - 16px)";
@@ -2887,7 +2974,7 @@ export class CsgPermissionModeController {
     hdr.style.fontSize = "12px";
     hdr.style.fontWeight = "450";
     hdr.style.lineHeight = "16px";
-    hdr.style.color = "rgb(135, 136, 143)";
+    hdr.style.color = "var(--muted-foreground)";
     hdr.textContent = "Local Permissions";
     hdrRow.appendChild(hdr);
     group.appendChild(hdrRow);
@@ -2911,7 +2998,7 @@ export class CsgPermissionModeController {
       item.style.fontSize = "13px";
       item.style.fontWeight = "350";
       item.style.lineHeight = "18.5714px";
-      item.style.color = checked ? "rgb(255, 255, 255)" : "rgb(188, 189, 198)";
+      item.style.color = checked ? "var(--foreground)" : "var(--secondary-foreground)";
 
       const iconWrap = document.createElement("span");
       iconWrap.setAttribute("data-icon", "");
@@ -2934,6 +3021,7 @@ export class CsgPermissionModeController {
       if (entry.badge) {
         const badgeOuter = document.createElement("span");
         badgeOuter.setAttribute(PERM_TESTID_ATTR, "permissions-default-tag");
+        badgeOuter.setAttribute("data-csg-tooltip", "Default from Settings -> Permissions. Click to open Settings.");
         badgeOuter.className = "shrink-0 whitespace-nowrap";
 
         const badgeInner = document.createElement("span");
@@ -2942,8 +3030,8 @@ export class CsgPermissionModeController {
         badgeInner.style.fontWeight = "350";
         badgeInner.style.lineHeight = "16px";
         badgeInner.style.height = "16px";
-        badgeInner.style.color = "rgb(255, 255, 255)";
-        badgeInner.style.backgroundColor = "rgba(255, 255, 255, 0.075)";
+        badgeInner.style.color = "var(--foreground)";
+        badgeInner.style.backgroundColor = "var(--secondary)";
         badgeInner.style.padding = "0 6px";
 
         const badgeLabel = document.createElement("span");
@@ -2954,6 +3042,30 @@ export class CsgPermissionModeController {
           badgeInner.appendChild(createMaterialIconSvg(AGY_INFO_CIRCLE_PATH, 12, "h-3 w-3 flex-none"));
         }
         badgeOuter.appendChild(badgeInner);
+
+        const showTagTooltip = () => {
+          this._hideTooltip();
+          const tip = document.createElement("div");
+          tip.className = "compact-tooltip csg-compact-tooltip agy-overlay surface-glass";
+          tip.setAttribute("role", "tooltip");
+          tip.setAttribute("data-csg-tooltip-popup", "1");
+          tip.textContent = "Default from Settings -> Permissions. Click to open Settings.";
+          document.body.appendChild(tip);
+          const br = badgeOuter.getBoundingClientRect();
+          const tr = tip.getBoundingClientRect();
+          const vw = window.innerWidth || 1280;
+          tip.style.left = `${Math.round(Math.max(8, Math.min(br.left + br.width / 2 - tr.width / 2, vw - tr.width - 8)))}px`;
+          tip.style.top = `${Math.round(br.top - tr.height - 6 >= 8 ? br.top - tr.height - 6 : br.bottom + 6)}px`;
+          this._tooltipEl = tip;
+        };
+        badgeOuter.addEventListener("mouseenter", showTagTooltip);
+        badgeOuter.addEventListener("mouseleave", () => this._hideTooltip());
+        badgeOuter.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          this.closeMenu();
+          window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "permissions" } }));
+        });
         titleRow.appendChild(badgeOuter);
       }
 
@@ -2962,7 +3074,7 @@ export class CsgPermissionModeController {
       desc.style.fontSize = "12px";
       desc.style.fontWeight = "350";
       desc.style.lineHeight = "16px";
-      desc.style.color = "rgb(135, 136, 143)";
+      desc.style.color = "var(--muted-foreground)";
       desc.textContent = entry.description;
 
       textCol.append(titleRow, desc);
@@ -3029,7 +3141,15 @@ export class CsgPermissionModeController {
     }
   }
 
+  _hideTooltip() {
+    if (this._tooltipEl) {
+      this._tooltipEl.remove();
+      this._tooltipEl = null;
+    }
+  }
+
   closeMenu() {
+    this._hideTooltip();
     const hadMenu = Boolean(this.menuEl);
     if (this.menuEl) {
       this.menuEl.remove();
@@ -3564,10 +3684,10 @@ export class CsgChatBarSwitchersController {
     this.activeTrigger = null;
     this.activeKind = null;
     this.projects = [];
-    this.branches = ["Local Checkout", "main"];
+    this.branches = [];
     this.models = SWITCHER_FALLBACK_MODELS.map(normalizeModelRecord).filter(Boolean);
     this.activeProject = "";
-    this.activeBranch = "main";
+    this.activeBranch = "";
     this.activeModel = "";
     this.activeEffort = "Medium";
     this.modelLocked = false;
@@ -3624,12 +3744,17 @@ export class CsgChatBarSwitchersController {
     return null;
   }
 
+  _isNeutralProject(raw) {
+    const s = String(raw || "").trim().toLowerCase();
+    return !s || s === "no project" || s === "project" || s === "select project";
+  }
+
   _collectKnownProjects() {
     const names = [];
     const seen = new Set();
     const pushName = (raw) => {
       const name = String(raw || "").trim();
-      if (!name || name === "No Project") return;
+      if (this._isNeutralProject(name)) return;
       const key = name.toLowerCase();
       if (seen.has(key)) return;
       seen.add(key);
@@ -3670,37 +3795,116 @@ export class CsgChatBarSwitchersController {
     return this._collectKnownProjects();
   }
 
+  _syncBranchVisibility() {
+    if (typeof document === "undefined") return;
+    const hasRealBranch = Boolean(this.activeProject && !this._isNeutralProject(this.activeProject) && this.activeBranch && this.branches.length > 0);
+    const labelEl = document.getElementById("csg-branch-label") || document.getElementById("csg-composer-env-label");
+    if (labelEl) labelEl.textContent = hasRealBranch ? this.activeBranch : "";
+    const triggers = document.querySelectorAll(`#csg-branch-picker, ${this._sel("branch-pill-trigger")}, ${this._sel("environment-selector-trigger")}`);
+    triggers.forEach((btn) => {
+      btn.hidden = !hasRealBranch;
+      btn.style.display = hasRealBranch ? "" : "none";
+      btn.dataset.hasBranch = hasRealBranch ? "1" : "0";
+      btn.dataset.activeBranch = hasRealBranch ? this.activeBranch : "";
+      btn.setAttribute("aria-label", hasRealBranch ? `Select branch, current: ${this.activeBranch}` : "Select branch");
+    });
+    const envWrap = document.getElementById("csg-composer-env-wrap");
+    if (envWrap) {
+      envWrap.hidden = !hasRealBranch;
+      envWrap.style.display = hasRealBranch ? "" : "none";
+    }
+  }
+
   async refreshBranches() {
-    const list = ["Local Checkout"];
-    const seen = new Set(["local checkout"]);
+    if (this._isNeutralProject(this.activeProject)) {
+      this.branches = [];
+      this.activeBranch = "";
+      this._syncBranchVisibility();
+      return this.branches;
+    }
+    const list = [];
+    const seen = new Set();
+    let current = "";
     const add = (b) => {
       const s = String(b || "").trim();
-      if (!s) return;
+      if (!s || s.toLowerCase() === "local checkout") return;
       const k = s.toLowerCase();
       if (seen.has(k)) return;
       seen.add(k);
       list.push(s);
     };
-    if (this.activeBranch) add(this.activeBranch);
-    if (typeof fetch === "function") {
-      const qs = this.activeProject && this.activeProject !== "No Project"
-        ? `?project=${encodeURIComponent(this.activeProject)}`
-        : "";
+
+    /* 1. Check in-browser Dusk VFS git state when available */
+    try {
+      const dusk = typeof window !== "undefined" ? (window.csgDuskRuntime || window.__csgDuskRuntime || null) : null;
+      if (dusk && dusk.vfs && typeof dusk.vfs.readFile === "function") {
+        const proj = this.activeProject;
+        const candidates = [];
+        const cwd = dusk.shell && typeof dusk.shell.getCwd === "function" ? String(dusk.shell.getCwd() || "") : "";
+        if (cwd) candidates.push(cwd);
+        if (proj.startsWith("/")) candidates.push(proj);
+        else {
+          candidates.push(`/home/user/${proj}`);
+          candidates.push(`/${proj}`);
+          candidates.push("/home/user/project");
+        }
+        for (const dir of candidates) {
+          const cleanDir = dir.replace(/\/+$/, "") || "/";
+          const headPath = cleanDir === "/" ? "/.git/HEAD" : `${cleanDir}/.git/HEAD`;
+          try {
+            const headText = String(await dusk.vfs.readFile(headPath) || "").trim();
+            if (headText) {
+              const refMatch = headText.match(/^ref:\s*refs\/heads\/(.+)$/);
+              const cur = refMatch ? refMatch[1].trim() : headText.slice(0, 7);
+              if (cur) {
+                current = cur;
+                add(cur);
+              }
+              if (typeof dusk.vfs.readdir === "function") {
+                try {
+                  const heads = await dusk.vfs.readdir(cleanDir === "/" ? "/.git/refs/heads" : `${cleanDir}/.git/refs/heads`);
+                  if (Array.isArray(heads)) {
+                    for (const h of heads) add(typeof h === "string" ? h : h?.name);
+                  }
+                } catch {}
+              }
+              break;
+            }
+          } catch {}
+        }
+      }
+    } catch {}
+
+    /* 2. Query daemon git branches endpoint */
+    if (!list.length && typeof fetch === "function") {
+      const qs = `?project=${encodeURIComponent(this.activeProject)}`;
       for (const ep of [`${this.apiBase}/api/git/branches${qs}`, `${this.apiBase}/api/branches${qs}`]) {
         try {
           const r = await fetch(ep, { credentials: "include" });
           if (r.ok) {
+            const ct = String(r.headers?.get?.("content-type") || "");
+            if (!ct.includes("json")) continue;
             const data = await r.json().catch(() => null);
             const raw = Array.isArray(data?.branches) ? data.branches : (Array.isArray(data) ? data : []);
-            if (data?.current) add(data.current);
+            if (data?.current) {
+              current = String(data.current).trim();
+              add(current);
+            }
             for (const b of raw) add(typeof b === "string" ? b : (b?.name || b?.branch || b?.ref));
             break;
           }
         } catch {}
       }
     }
-    add("main");
     this.branches = list;
+    if (list.length > 0) {
+      let savedBranch = "";
+      try { savedBranch = String(window.localStorage?.getItem(SWITCHER_BRANCH_KEY) || "").trim(); } catch {}
+      this.activeBranch = (savedBranch && list.includes(savedBranch)) ? savedBranch : (current || list[0]);
+    } else {
+      this.activeBranch = "";
+    }
+    this._syncBranchVisibility();
     return this.branches;
   }
 
@@ -3728,7 +3932,12 @@ export class CsgChatBarSwitchersController {
   }
 
   async refreshModels() {
-    if (typeof fetch === "function") {
+    const isGuestNoRemote =
+      typeof window !== "undefined" &&
+      window.__CSG_SSR_STATE__ &&
+      window.__CSG_SSR_STATE__.authenticated === false &&
+      !window.__APP_CONFIG__;
+    if (typeof fetch === "function" && !isGuestNoRemote) {
       try {
         const r = await fetch(`${this.apiBase}/api/models`, { credentials: "include" });
         if (r.ok) {
@@ -3912,58 +4121,94 @@ export class CsgChatBarSwitchersController {
     this._syncViewportListeners(true);
   }
 
+  _syncProjectIcon(cleared) {
+    if (typeof document === "undefined") return;
+    const triggers = document.querySelectorAll(`${this._sel("project-selector-trigger")}, #csg-workspace-picker, #csg-project-picker`);
+    triggers.forEach((btn) => {
+      btn.dataset.projectSelection = cleared ? "none" : "project";
+      const labelEl = btn.querySelector("#csg-workspace-label, #csg-composer-workspace-label");
+      const iconWrap = btn.querySelector('[data-icon="project"], [data-icon]') ||
+        (btn.firstElementChild && btn.firstElementChild.tagName === "SPAN" && btn.firstElementChild !== labelEl
+          ? btn.firstElementChild
+          : null);
+      const nextSvg = createMaterialIconSvg(
+        cleared ? SWITCHER_ICONS.noProject : SWITCHER_ICONS.folder,
+        16,
+        "shrink-0 w-4 h-4"
+      );
+      nextSvg.setAttribute("data-project-icon", cleared ? "folder_off" : "folder");
+      if (iconWrap) {
+        iconWrap.setAttribute("data-icon", "project");
+        iconWrap.replaceChildren(nextSvg);
+      } else {
+        const leadingSvg = btn.querySelector(":scope > svg:first-child");
+        if (leadingSvg) leadingSvg.replaceWith(nextSvg);
+      }
+    });
+  }
+
   setProject(name, { persist = true, notify = true } = {}) {
-    const val = String(name || "").trim() || "No Project";
-    const cleared = val === "No Project";
-    this.activeProject = cleared ? "" : val;
+    const raw = String(name || "").trim();
+    const cleared = this._isNeutralProject(raw);
+    const disp = cleared ? "Select project" : raw;
+    this.activeProject = cleared ? "" : raw;
     if (typeof window !== "undefined") {
       window.__csgActiveProject = this.activeProject;
     }
     const labelEl = document.getElementById("csg-workspace-label") || document.getElementById("csg-composer-workspace-label");
-    if (labelEl) labelEl.textContent = val;
+    if (labelEl) labelEl.textContent = disp;
     const triggers = document.querySelectorAll(`${this._sel("project-selector-trigger")}, #csg-workspace-picker, #csg-project-picker`);
     triggers.forEach((btn) => {
       btn.dataset.activeProject = this.activeProject;
-      btn.setAttribute("aria-label", `Select project, current: ${val}`);
-      const sp = btn.querySelector("span");
-      if (sp && sp !== labelEl) sp.textContent = val;
+      btn.setAttribute("aria-label", cleared ? "Select project" : `Select project, current: ${disp}`);
+      const sp = btn.querySelector("#csg-workspace-label, #csg-composer-workspace-label");
+      if (sp && sp !== labelEl) sp.textContent = disp;
     });
+    this._syncProjectIcon(cleared);
+    if (cleared) {
+      this.branches = [];
+      this.activeBranch = "";
+      this._syncBranchVisibility();
+    } else {
+      this.refreshBranches().catch(() => {});
+    }
     if (persist) {
       try {
         if (window.localStorage) {
-          window.localStorage.setItem(SWITCHER_PROJECT_KEY, val);
+          if (cleared) {
+            window.localStorage.removeItem(SWITCHER_PROJECT_KEY);
+            window.localStorage.removeItem(SWITCHER_BRANCH_KEY);
+          } else {
+            window.localStorage.setItem(SWITCHER_PROJECT_KEY, disp);
+          }
         }
       } catch {}
     }
     if (notify && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("csg:project-selected", {
-        detail: { name: val, project: this.activeProject, id: this.activeProject, cleared }
+        detail: { name: this.activeProject, label: disp, project: this.activeProject, id: this.activeProject, cleared }
       }));
       window.dispatchEvent(new CustomEvent("csg:project-switch", {
-        detail: { project: val, cleared }
+        detail: { project: this.activeProject, cleared }
       }));
     }
   }
 
   setBranch(branch, { persist = true, notify = true } = {}) {
-    const val = String(branch || "").trim() || "Local Checkout";
+    const val = String(branch || "").trim();
     this.activeBranch = val;
     if (typeof window !== "undefined") {
       window.__csgActiveBranch = val;
     }
-    const labelEl = document.getElementById("csg-branch-label") || document.getElementById("csg-composer-env-label");
-    if (labelEl) labelEl.textContent = val;
-    const triggers = document.querySelectorAll(`#csg-branch-picker, ${this._sel("branch-pill-trigger")}, ${this._sel("environment-selector-trigger")}`);
-    triggers.forEach((btn) => {
-      btn.dataset.activeBranch = val;
-      btn.setAttribute("aria-label", `Select branch, current: ${val}`);
-      const sp = btn.querySelector("span");
-      if (sp && sp !== labelEl) sp.textContent = val;
-    });
+    if (val && !this.branches.includes(val)) {
+      this.branches.push(val);
+    }
+    this._syncBranchVisibility();
     if (persist) {
       try {
         if (window.localStorage) {
-          window.localStorage.setItem(SWITCHER_BRANCH_KEY, val);
+          if (val) window.localStorage.setItem(SWITCHER_BRANCH_KEY, val);
+          else window.localStorage.removeItem(SWITCHER_BRANCH_KEY);
         }
       } catch {}
     }
@@ -4060,7 +4305,7 @@ export class CsgChatBarSwitchersController {
     menu.setAttribute("aria-label", ariaLabel);
     menu.dataset.composerSwitcherMenu = kind;
     menu.style.position = "fixed";
-    menu.style.zIndex = "9999";
+    menu.style.zIndex = "2147482600";
     menu.style.background = "var(--popover, var(--agy-theme-card, var(--card, #131317)))";
     menu.style.backdropFilter = "none";
     menu.style.webkitBackdropFilter = "none";
@@ -4126,10 +4371,10 @@ export class CsgChatBarSwitchersController {
     searchRow.style.padding = "6px 12px 6px 10px";
     searchRow.style.gap = "6px";
     searchRow.style.margin = "-4px -4px 4px -4px";
-    searchRow.style.borderBottom = "1px solid rgba(255, 255, 255, 0.06)";
+    searchRow.style.borderBottom = "1px solid var(--border)";
 
     const searchIcon = createMaterialIconSvg(SWITCHER_ICONS.search, 16, "shrink-0");
-    searchIcon.style.color = "rgb(135, 136, 143)";
+    searchIcon.style.color = "var(--muted-foreground)";
 
     const search = document.createElement("input");
     search.type = "text";
@@ -4142,7 +4387,7 @@ export class CsgChatBarSwitchersController {
     search.style.fontSize = "13px";
     search.style.fontWeight = "350";
     search.style.lineHeight = "18.5714px";
-    search.style.color = "rgb(255, 255, 255)";
+    search.style.color = "var(--foreground)";
     searchRow.append(searchIcon, search);
     menu.appendChild(searchRow);
 
@@ -4171,7 +4416,7 @@ export class CsgChatBarSwitchersController {
       item.style.fontSize = "13px";
       item.style.fontWeight = "350";
       item.style.lineHeight = "18.5714px";
-      item.style.color = isActive ? "rgb(255, 255, 255)" : "rgb(188, 189, 198)";
+      item.style.color = isActive ? "var(--foreground)" : "var(--secondary-foreground)";
 
       const iconWrap = document.createElement("span");
       iconWrap.setAttribute("data-icon", "");
@@ -4194,7 +4439,7 @@ export class CsgChatBarSwitchersController {
       gear.setAttribute(PERM_TESTID_ATTR, "project-selector-item-settings");
       gear.setAttribute("aria-label", "Project Settings");
       gear.className = "inline-flex items-center justify-center shrink-0 opacity-0 group-hover:opacity-100 group-data-[highlighted]:opacity-100 transition-opacity";
-      gear.style.color = "rgb(135, 136, 143)";
+      gear.style.color = "var(--muted-foreground)";
       gear.appendChild(createMaterialIconSvg(SWITCHER_ICONS.settings, 14, "shrink-0"));
       gear.addEventListener("click", (ev) => {
         ev.preventDefault();
@@ -4228,7 +4473,7 @@ export class CsgChatBarSwitchersController {
       const sep = document.createElement("div");
       sep.setAttribute("role", "separator");
       sep.style.height = "1px";
-      sep.style.backgroundColor = "rgba(255, 255, 255, 0.06)";
+      sep.style.backgroundColor = "var(--border)";
       sep.style.margin = "4px -4px";
       return sep;
     };
@@ -4250,7 +4495,7 @@ export class CsgChatBarSwitchersController {
     newProjBtn.style.fontSize = "13px";
     newProjBtn.style.fontWeight = "350";
     newProjBtn.style.lineHeight = "18.5714px";
-    newProjBtn.style.color = "rgb(188, 189, 198)";
+    newProjBtn.style.color = "var(--secondary-foreground)";
     newProjBtn.dataset.workspaceAction = "new";
     const newProjLabel = document.createElement("span");
     newProjLabel.className = "truncate";
@@ -4333,7 +4578,11 @@ export class CsgChatBarSwitchersController {
   }
 
   openBranchPicker(triggerEl) {
-    const menu = this._createOverlayShell("branch", "Select branch or environment");
+    if (this._isNeutralProject(this.activeProject) || !this.branches.length) {
+      this._syncBranchVisibility();
+      return;
+    }
+    const menu = this._createOverlayShell("branch", "Select branch");
     applyGlassPanelStyles(menu);
     const hdr = document.createElement("div");
     hdr.className = "text-muted-foreground font-medium select-none";
@@ -4341,7 +4590,7 @@ export class CsgChatBarSwitchersController {
     hdr.style.fontWeight = "450";
     hdr.style.lineHeight = "16px";
     hdr.style.padding = "0 8px 4px 8px";
-    hdr.style.color = "rgb(135, 136, 143)";
+    hdr.style.color = "var(--muted-foreground)";
     hdr.textContent = "Branch / Environment";
     menu.appendChild(hdr);
 
@@ -4416,7 +4665,7 @@ export class CsgChatBarSwitchersController {
     hdr.style.fontSize = "12px";
     hdr.style.fontWeight = "450";
     hdr.style.lineHeight = "16px";
-    hdr.style.color = "rgb(135, 136, 143)";
+    hdr.style.color = "var(--muted-foreground)";
     hdr.textContent = "Add Context";
     group.appendChild(hdr);
 
@@ -4512,7 +4761,7 @@ export class CsgChatBarSwitchersController {
       btn.style.fontSize = "13px";
       btn.style.lineHeight = "18.5714px";
       btn.style.fontWeight = "350";
-      btn.style.color = "rgb(188, 189, 198)";
+      btn.style.color = "var(--secondary-foreground)";
       btn.dataset.contextOption = it.label;
 
       const iconSvg = createMaterialIconSvg(it.icon, 14, "shrink-0 text-secondary-foreground w-3.5 h-3.5", it.viewBox);
@@ -4862,7 +5111,7 @@ export class CsgChatBarSwitchersController {
     tip.setAttribute("role", "status");
     tip.className = "agy-overlay surface-glass bg-card text-foreground border border-border rounded-lg px-2.5 py-1.5 text-xs shadow-md";
     tip.style.position = "fixed";
-    tip.style.zIndex = "9999";
+    tip.style.zIndex = "2147483500";
     tip.textContent = text;
     document.body.appendChild(tip);
     const r = anchorEl.getBoundingClientRect();
@@ -5077,6 +5326,9 @@ export class CsgChatBarSwitchersController {
   }
 
   _openModelPopOrFallback(modelBtn) {
+    if (typeof window !== "undefined") {
+      window.csgPermissionController?.closeMenu?.();
+    }
     if (typeof window !== "undefined" && window.CSGModelPop && typeof window.CSGModelPop.openLivePicker === "function") {
       window.CSGModelPop.openLivePicker(modelBtn);
       return;
@@ -5136,12 +5388,15 @@ export class CsgChatBarSwitchersController {
       `#agent-input-box [${t}="send-button"] { width: 28px; height: 28px; padding: 6px; font-size: 14px; line-height: 20px; font-weight: 350; border-radius: 9999px; }`,
       `#agent-input-box [${t}="send-button"][data-mode="voice-live"]:not(:disabled) { cursor: pointer; }`,
       `#agent-input-box [${t}="send-button"][data-empty="1"]:not([data-mode="voice-live"]):not(.is-running):not([data-running="true"]):not([data-streaming="true"]), #agent-input-box [${t}="send-button"]:disabled:not(.is-running):not([data-running="true"]):not([data-streaming="true"]) { background-color: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 45%, var(--agy-theme-card, var(--card))); opacity: 0.72; cursor: not-allowed; }`,
-      `#agent-input-box [${t}="send-button"].is-running, #agent-input-box [${t}="send-button"][data-running="true"], #agent-input-box [${t}="send-button"][data-streaming="true"] { background-color: var(--primary, var(--agy-theme-accent)); color: var(--primary-foreground, #ffffff); opacity: 1; cursor: pointer; border-radius: 9999px; }`,
-      `#agent-input-box [${t}="send-button"].is-running:hover, #agent-input-box [${t}="send-button"][data-running="true"]:hover, #agent-input-box [${t}="send-button"][data-streaming="true"]:hover { opacity: 0.92; }`,
-      `body[data-agy-theme] [${t}="project-selector-trigger"], [${t}="project-selector-trigger"] { font-size: 14px; line-height: 20px; font-weight: 350; height: 28px; min-height: 28px; padding: 4px 6px 4px 8px; gap: 4px; border-radius: 9999px; }`,
-      `#csg-workspace-picker > svg:first-child { width: 16px; height: 16px; flex-shrink: 0; }`,
-      `#csg-remote-switcher, #csg-jail-switcher, #csg-workspace-picker, #csg-branch-picker { height: 28px; min-height: 28px; font-size: 14px; line-height: 20px; font-weight: 350; border-radius: 9999px; }`,
+      `#agent-input-box [${t}="send-button"][data-ready="true"], #agent-input-box [${t}="send-button"].is-running, #agent-input-box [${t}="send-button"][data-running="true"], #agent-input-box [${t}="send-button"][data-streaming="true"] { background-color: var(--primary, var(--agy-theme-accent)); color: var(--primary-foreground, #ffffff); opacity: 1; cursor: pointer; border-radius: 9999px; }`,
+      `#agent-input-box [${t}="send-button"][data-ready="true"]:hover, #agent-input-box [${t}="send-button"].is-running:hover, #agent-input-box [${t}="send-button"][data-running="true"]:hover, #agent-input-box [${t}="send-button"][data-streaming="true"]:hover { opacity: 0.92; }`,
+      `body[data-agy-theme] [${t}="project-selector-trigger"], [${t}="project-selector-trigger"] { font-size: 14px; line-height: 20px; font-weight: 350; height: 28px; min-height: 28px; padding: 4px 6px 4px 8px; gap: 4px; border-radius: 9999px; border: 0; outline: none; box-shadow: none; white-space: nowrap; }`,
+      `#csg-workspace-picker > [data-icon="project"], #csg-workspace-picker > span:first-child { width: 16px; height: 16px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; }`,
+      `#csg-workspace-picker > [data-icon="project"] > svg, #csg-workspace-picker > svg:first-child { width: 16px; height: 16px; flex-shrink: 0; }`,
+      `#csg-remote-switcher, #csg-jail-switcher, #csg-workspace-picker, #csg-branch-picker { height: 28px; min-height: 28px; font-size: 14px; line-height: 20px; font-weight: 350; border-radius: 9999px; border: 0; outline: none; white-space: nowrap; }`,
+      `#csg-remote-switcher:focus, #csg-jail-switcher:focus, #csg-workspace-picker:focus, #csg-branch-picker:focus { outline: none; box-shadow: none; }`,
       `#csg-branch-picker { padding: 0 4px; gap: 2px; }`,
+      `#csg-branch-picker[hidden], #csg-composer-env-wrap[hidden] { display: none !important; }`,
       `button[${t}="holiday-frost-dismiss-button"] > svg { color: var(--muted-foreground); width: 12px; height: 12px; font-size: 14px; line-height: 20px; font-weight: 350; }`,
       `button[${t}="holiday-hat-close-button"] { font-weight: 450; }`,
       `button[${t}="holiday-hat-close-button"] > svg { color: var(--muted-foreground); width: 14px; height: 14px; font-size: 14px; line-height: 20px; font-weight: 450; }`,
@@ -5202,9 +5457,15 @@ export class CsgChatBarSwitchersController {
     this._upgradeShellAttachmentCloseButtons();
     try {
       const savedProj = window.localStorage?.getItem(SWITCHER_PROJECT_KEY);
-      if (savedProj) this.setProject(savedProj, { persist: false, notify: false });
-      const savedBranch = window.localStorage?.getItem(SWITCHER_BRANCH_KEY);
-      if (savedBranch) this.setBranch(savedBranch, { persist: false, notify: false });
+      if (savedProj && !this._isNeutralProject(savedProj)) {
+        this.setProject(savedProj, { persist: false, notify: false });
+      } else {
+        this.activeProject = "";
+        this.branches = [];
+        this.activeBranch = "";
+        this._syncProjectIcon(true);
+        this._syncBranchVisibility();
+      }
       const savedModelRaw = window.localStorage?.getItem(SWITCHER_MODEL_KEY);
       if (savedModelRaw) {
         let parsed = savedModelRaw;
@@ -5278,9 +5539,14 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
   const bootComposerAndPalette = () => {
     const useCustomComposer = shouldUseCustomComposer();
     window.__csgUseCustomComposer = useCustomComposer;
-    const apiBase = window.location.hostname === "cantseegravity.int.eli.gift"
-      ? "https://cantseegravity.env.int.eli.gift"
-      : "";
+    const apiBase = (
+      (typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
+      (window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
+      (typeof window.CSG_ORCH_API_BASE === "string" && window.CSG_ORCH_API_BASE.trim()) ||
+      (typeof window.CSG_ENV_API_BASE === "string" && window.CSG_ENV_API_BASE.trim()) ||
+      (document.querySelector('meta[name="csg-api-base"]')?.getAttribute("content")?.trim()) ||
+      ""
+    ).replace(/\/+$/, "");
     const permCtrl = new CsgPermissionModeController({ apiBase }).attach();
     window.csgPermissionController = permCtrl;
     const switchersCtrl = new CsgChatBarSwitchersController({ apiBase }).attach();

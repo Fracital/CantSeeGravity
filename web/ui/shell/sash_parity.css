@@ -23,9 +23,15 @@
 }
 
 [data-split-sash="aux"] {
-  margin-right: -8px;
+  margin-left: -4px;
+  margin-right: -4px;
   flex-shrink: 0;
   z-index: 35;
+}
+
+[data-split-sash="aux"]::after {
+  top: 0 !important;
+  bottom: 0 !important;
 }
 
 body[data-sidebar-collapsed="true"] #sidebar-sash {

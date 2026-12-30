@@ -240,11 +240,15 @@
     window.removeEventListener("pointermove", onSplitterPointerMove, true);
     window.removeEventListener("pointerup", onSplitterPointerUp, true);
     window.removeEventListener("pointercancel", onSplitterPointerCancel, true);
+    window.removeEventListener("blur", stopSplitterDrag);
     if (st.splitter) {
+      st.splitter.removeEventListener("lostpointercapture", onSplitterLostCapture);
       st.splitter.removeAttribute("data-dragging");
       if (st.pointerCaptured && typeof st.splitter.releasePointerCapture === "function") {
         try {
-          st.splitter.releasePointerCapture(st.pointerId);
+          if (typeof st.splitter.hasPointerCapture !== "function" || st.splitter.hasPointerCapture(st.pointerId)) {
+            st.splitter.releasePointerCapture(st.pointerId);
+          }
         } catch {}
       }
     }
@@ -278,6 +282,11 @@
 
   function onSplitterPointerCancel(ev) {
     if (!splitterDragState || ev.pointerId !== splitterDragState.pointerId) return;
+    stopSplitterDrag();
+  }
+
+  function onSplitterLostCapture(ev) {
+    if (!splitterDragState || (ev && typeof ev.pointerId === "number" && ev.pointerId !== splitterDragState.pointerId)) return;
     stopSplitterDrag();
   }
 
@@ -326,6 +335,8 @@
           prevUserSelect,
           prevCursor
         };
+        splitter.addEventListener("lostpointercapture", onSplitterLostCapture);
+        window.addEventListener("blur", stopSplitterDrag);
         window.addEventListener("pointermove", onSplitterPointerMove, true);
         window.addEventListener("pointerup", onSplitterPointerUp, true);
         window.addEventListener("pointercancel", onSplitterPointerCancel, true);
@@ -371,7 +382,8 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function renderSplitTurnNode(turn, index) {
@@ -406,11 +418,13 @@
 
   async function hydrateSplitStream(bodyEl, cid) {
     if (!bodyEl || !cid) return;
-    const base =
-      (window.CSG_ORCH_BASE && String(window.CSG_ORCH_BASE)) ||
-      (window.location && window.location.origin && /cantseegravity\.int\.eli\.gift/i.test(window.location.origin)
-        ? "https://cantseegravity.env.int.eli.gift"
-        : window.location.origin);
+    const base = (
+      (typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
+      (window.CSG_ORCH_BASE && String(window.CSG_ORCH_BASE).trim()) ||
+      (window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
+      (window.location && window.location.origin) ||
+      ""
+    ).replace(/\/+$/, "");
     const url = `${base}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=20`;
     try {
       const resp = await fetch(url, { credentials: "include", headers: { Accept: "text/event-stream, application/json" } });
@@ -513,7 +527,7 @@
       '<div class="flex items-center justify-between gap-2 px-3 h-10 shrink-0 border-b border-border">' +
       `<span class="truncate text-sm font-medium text-foreground" data-role="split-pane-title">${escapeHtml(label)}</span>` +
       '<button type="button" class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer" data-role="split-pane-close" aria-label="Close split view" title="Close split view">' +
-      '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.75 2.75l6.5 6.5M9.25 2.75l-6.5 6.5"/></svg>' +
+      '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"/></svg>' +
       "</button>" +
       "</div>" +
       '<div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col gap-3" data-role="split-pane-thread"></div>';
@@ -582,11 +596,15 @@
     window.removeEventListener("pointermove", onPointerMove, true);
     window.removeEventListener("pointerup", onPointerUp, true);
     window.removeEventListener("pointercancel", onPointerCancel, true);
+    window.removeEventListener("blur", onTabWindowBlur);
 
     const { el, strip, rootEl, active, splitZone, dropTarget, dropPos } = st;
+    el.removeEventListener("lostpointercapture", onTabLostCapture);
     if (st.pointerCaptured && typeof el.releasePointerCapture === "function") {
       try {
-        el.releasePointerCapture(st.pointerId);
+        if (typeof el.hasPointerCapture !== "function" || el.hasPointerCapture(st.pointerId)) {
+          el.releasePointerCapture(st.pointerId);
+        }
       } catch {}
     }
 
@@ -640,6 +658,8 @@
           st.pointerCaptured = true;
         } catch {}
       }
+      st.el.addEventListener("lostpointercapture", onTabLostCapture);
+      window.addEventListener("blur", onTabWindowBlur);
       st.el.classList.add("agy-tab--dragging");
       if (st.rootEl) st.rootEl.classList.add("agy-tabstrip--dragging");
     }
@@ -685,6 +705,16 @@
 
   function onPointerCancel(ev) {
     if (!ptrState || ev.pointerId !== ptrState.pointerId) return;
+    finishDrag(false);
+  }
+
+  function onTabLostCapture(ev) {
+    if (!ptrState || (ev && typeof ev.pointerId === "number" && ev.pointerId !== ptrState.pointerId)) return;
+    finishDrag(false);
+  }
+
+  function onTabWindowBlur() {
+    if (!ptrState) return;
     finishDrag(false);
   }
 

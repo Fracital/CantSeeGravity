@@ -340,6 +340,10 @@
       avatarEl.innerHTML = '<img src="' + DEFAULT_AVATAR_SRC + '" alt="Darcy Reed" draggable="false" referrerpolicy="no-referrer" width="28" height="28" style="width:100%;height:100%;object-fit:cover;display:block;" />';
       planTitleEl.textContent = "Your plan: Guest";
       primaryEmailEl.textContent = "Guest";
+      const usagePlan = $("agy-usage-plan-label");
+      if (usagePlan) usagePlan.textContent = "Your plan: Guest";
+      const usagePlanDesc = $("agy-usage-plan-desc");
+      if (usagePlanDesc) usagePlanDesc.textContent = "Sign in to view your plan and quota details.";
       return;
     }
 
@@ -350,14 +354,21 @@
       primaryEmailEl.textContent = "Hidden (HIDE_ACCOUNT_INFO)";
     } else {
       const safeAvatar = escapeHtml(sanitizeAvatarUrl(primary.avatarUrl || DEFAULT_AVATAR_SRC));
-      avatarEl.innerHTML = '<img src="' + safeAvatar + '" alt="" draggable="false" referrerpolicy="no-referrer" width="28" height="28" style="width:100%;height:100%;object-fit:cover;display:block;" />';
+      avatarEl.innerHTML = '<img src="' + safeAvatar + '" alt="" draggable="false" referrerpolicy="no-referrer" width="28" height="28" style="width:100%;height:100%;object-fit:cover;display:block;" onerror="if(!this.dataset.fb){this.dataset.fb=\'1\';this.src=\'' + DEFAULT_AVATAR_SRC + '\';}" />';
       nameEl.textContent = primary.displayName;
       emailEl.textContent = primary.email;
       primaryEmailEl.textContent = primary.email;
     }
-    planTitleEl.textContent = "Your plan: " + primary.planTier;
+    const resolvedPlan = primary.planTier || "Guest";
+    planTitleEl.textContent = "Your plan: " + resolvedPlan;
     const usagePlan = $("agy-usage-plan-label");
-    if (usagePlan) usagePlan.textContent = "Your plan: " + primary.planTier;
+    if (usagePlan) usagePlan.textContent = "Your plan: " + resolvedPlan;
+    const usagePlanDesc = $("agy-usage-plan-desc");
+    if (usagePlanDesc) {
+      usagePlanDesc.textContent = /ultra/i.test(resolvedPlan)
+        ? "Active plan: " + resolvedPlan + "."
+        : "Sign in to view your plan and quota details.";
+    }
   }
 
   function renderPoolList() {
@@ -471,50 +482,72 @@
     const googleAccounts = state.accounts.filter(
       (a) => a.provider === "antigravity" || a.provider === "gemini-cli" || a.provider === "ai-studio"
     );
-    const geminiWeeklySummary = googleAccounts
-      .map((a) => a.email + ": " + a.geminiWeeklyPct + "% (" + a.resetIn + ")")
-      .join(" | ");
-    const gemini5hSummary = googleAccounts
-      .map((a) => a.email + ": " + a.gemini5hPct + "% (" + a.resetIn + ")")
-      .join(" | ");
-    const maxGeminiWeekly = googleAccounts.reduce((m, a) => Math.max(m, a.geminiWeeklyPct), 0);
-    const maxGemini5h = googleAccounts.reduce((m, a) => Math.max(m, a.gemini5hPct), 0);
+    if (googleAccounts.length === 0) {
+      geminiHost.innerHTML =
+        '<div class="agy-card-row" id="agy-quota-gemini-row">' +
+        '  <div class="agy-row-text">' +
+        '    <div class="agy-row-label">No connected Gemini accounts</div>' +
+        '    <div class="agy-row-desc">Sign in to view Gemini weekly and five-hour quota.</div>' +
+        "  </div>" +
+        '  <div class="agy-quota-ring-wrap"><span class="agy-quota-pct">--</span></div>' +
+        "</div>";
+    } else {
+      const geminiWeeklySummary = googleAccounts
+        .map((a) => escapeHtml(a.email) + ": " + a.geminiWeeklyPct + "% (" + escapeHtml(a.resetIn || "--") + ")")
+        .join(" | ");
+      const gemini5hSummary = googleAccounts
+        .map((a) => escapeHtml(a.email) + ": " + a.gemini5hPct + "% (" + escapeHtml(a.resetIn || "--") + ")")
+        .join(" | ");
+      const maxGeminiWeekly = googleAccounts.reduce((m, a) => Math.max(m, a.geminiWeeklyPct), 0);
+      const maxGemini5h = googleAccounts.reduce((m, a) => Math.max(m, a.gemini5hPct), 0);
 
-    geminiHost.innerHTML =
-      '<div class="agy-card-row" id="agy-quota-gemini-row">' +
-      '  <div class="agy-row-text">' +
-      '    <div class="agy-row-label">Weekly Limit Remaining</div>' +
-      '    <div class="agy-row-desc">' + geminiWeeklySummary + "</div>" +
-      "  </div>" +
-      '  <div class="agy-quota-ring-wrap"><span class="agy-quota-pct">' + maxGeminiWeekly + "%</span>" +
-      createQuotaRingSvg(maxGeminiWeekly) + "</div>" +
-      "</div>" +
-      '<div class="agy-card-row">' +
-      '  <div class="agy-row-text">' +
-      '    <div class="agy-row-label">Five Hour Limit Remaining</div>' +
-      '    <div class="agy-row-desc">' + gemini5hSummary + "</div>" +
-      "  </div>" +
-      '  <div class="agy-quota-ring-wrap"><span class="agy-quota-pct">' + maxGemini5h + "%</span>" +
-      createQuotaRingSvg(maxGemini5h) + "</div>" +
-      "</div>";
+      geminiHost.innerHTML =
+        '<div class="agy-card-row" id="agy-quota-gemini-row">' +
+        '  <div class="agy-row-text">' +
+        '    <div class="agy-row-label">Weekly Limit Remaining</div>' +
+        '    <div class="agy-row-desc">' + geminiWeeklySummary + "</div>" +
+        "  </div>" +
+        '  <div class="agy-quota-ring-wrap"><span class="agy-quota-pct">' + maxGeminiWeekly + "%</span>" +
+        createQuotaRingSvg(maxGeminiWeekly) + "</div>" +
+        "</div>" +
+        '<div class="agy-card-row">' +
+        '  <div class="agy-row-text">' +
+        '    <div class="agy-row-label">Five Hour Limit Remaining</div>' +
+        '    <div class="agy-row-desc">' + gemini5hSummary + "</div>" +
+        "  </div>" +
+        '  <div class="agy-quota-ring-wrap"><span class="agy-quota-pct">' + maxGemini5h + "%</span>" +
+        createQuotaRingSvg(maxGemini5h) + "</div>" +
+        "</div>";
+    }
 
     const claudeAccounts = state.accounts.filter(
       (a) => a.provider === "claude-code" || a.provider === "chatgpt-web" || a.provider === "antigravity"
     );
-    const claudeSummary = claudeAccounts
-      .map((a) => a.email + ": " + a.claudeWeeklyPct + "% (" + a.resetIn + ")")
-      .join(" | ");
-    const maxClaude = claudeAccounts.reduce((m, a) => Math.max(m, a.claudeWeeklyPct), 0);
+    if (claudeAccounts.length === 0) {
+      claudeHost.innerHTML =
+        '<div class="agy-card-row" id="agy-quota-claude-row">' +
+        '  <div class="agy-row-text">' +
+        '    <div class="agy-row-label">No connected Claude or GPT accounts</div>' +
+        '    <div class="agy-row-desc">Sign in to view partner model quota.</div>' +
+        "  </div>" +
+        '  <div class="agy-quota-ring-wrap"><span class="agy-quota-pct">--</span></div>' +
+        "</div>";
+    } else {
+      const claudeSummary = claudeAccounts
+        .map((a) => escapeHtml(a.email) + ": " + a.claudeWeeklyPct + "% (" + escapeHtml(a.resetIn || "--") + ")")
+        .join(" | ");
+      const maxClaude = claudeAccounts.reduce((m, a) => Math.max(m, a.claudeWeeklyPct), 0);
 
-    claudeHost.innerHTML =
-      '<div class="agy-card-row" id="agy-quota-claude-row">' +
-      '  <div class="agy-row-text">' +
-      '    <div class="agy-row-label">Weekly Limit Remaining</div>' +
-      '    <div class="agy-row-desc">' + claudeSummary + "</div>" +
-      "  </div>" +
-      '  <div class="agy-quota-ring-wrap"><span class="agy-quota-pct">' + maxClaude + "%</span>" +
-      createQuotaRingSvg(maxClaude) + "</div>" +
-      "</div>";
+      claudeHost.innerHTML =
+        '<div class="agy-card-row" id="agy-quota-claude-row">' +
+        '  <div class="agy-row-text">' +
+        '    <div class="agy-row-label">Weekly Limit Remaining</div>' +
+        '    <div class="agy-row-desc">' + claudeSummary + "</div>" +
+        "  </div>" +
+        '  <div class="agy-quota-ring-wrap"><span class="agy-quota-pct">' + maxClaude + "%</span>" +
+        createQuotaRingSvg(maxClaude) + "</div>" +
+        "</div>";
+    }
   }
 
   function renderProvidersGrid() {
@@ -715,12 +748,27 @@
 
     const pacBtn = $("agy-beyondcorp-pac-reload");
     if (pacBtn) {
-      pacBtn.addEventListener("click", () => {
-        state.pacState = "EXTENSION_FOUND";
+      pacBtn.addEventListener("click", async () => {
         const badge = $("agy-pac-badge");
-        badge.className = "agy-badge success";
-        badge.textContent = "PAC FOUND";
-        showStatus("BeyondCorp PAC rescan: found beyondcorp_bundled.pac.js (ext aihpiglmnhnhijdnjghpfnlledckkhja)");
+        if (window.agyAccountBridge && typeof window.agyAccountBridge.rescanPac === "function") {
+          try {
+            const res = await window.agyAccountBridge.rescanPac();
+            const found = Boolean(res && res.found);
+            state.pacState = found ? "EXTENSION_FOUND" : "UNCONFIGURED";
+            if (badge) {
+              badge.className = "agy-badge " + (found ? "success" : "muted");
+              badge.textContent = found ? "PAC FOUND" : "UNCONFIGURED";
+            }
+            showStatus(found ? "BeyondCorp PAC rescan: configuration loaded." : "BeyondCorp PAC rescan: no PAC configuration found.");
+            return;
+          } catch (_e) {}
+        }
+        state.pacState = "UNCONFIGURED";
+        if (badge) {
+          badge.className = "agy-badge muted";
+          badge.textContent = "UNCONFIGURED";
+        }
+        showStatus("BeyondCorp PAC rescan requires the desktop bridge.");
       });
     }
 
@@ -728,11 +776,23 @@
     const qrBox = $("agy-cable-qr-box");
     const qrCancel = $("agy-cable-qr-cancel");
     if (qrBtn && qrBox) {
-      qrBtn.addEventListener("click", () => {
-        state.cableQrActive = true;
-        $("agy-cable-qr-uri").textContent = "FIDO:/0194827165493028174650912837465";
-        qrBox.classList.remove("hidden");
-        showStatus("caBLEv2 QR session active on webauthn:cable-get-assertion");
+      qrBtn.addEventListener("click", async () => {
+        if (window.agyAccountBridge && typeof window.agyAccountBridge.startCableAssertion === "function") {
+          try {
+            const res = await window.agyAccountBridge.startCableAssertion();
+            const uri = res && typeof res.uri === "string" ? res.uri.trim() : "";
+            if (uri) {
+              state.cableQrActive = true;
+              $("agy-cable-qr-uri").textContent = uri;
+              qrBox.classList.remove("hidden");
+              showStatus("caBLEv2 QR session active.");
+              return;
+            }
+          } catch (_e) {}
+        }
+        state.cableQrActive = false;
+        qrBox.classList.add("hidden");
+        showStatus("caBLEv2 passkey bridge requires the desktop bridge.");
       });
     }
     if (qrCancel && qrBox) {
@@ -835,7 +895,7 @@
     av.style.cssText =
       "width:24px;height:24px;flex:0 0 24px;border-radius:9999px;overflow:hidden;" +
       "display:inline-flex;align-items:center;justify-content:center;" +
-      "background:var(--primary,#2F71E3);color:#FFFFFF;font-size:11px;font-weight:600;";
+      "background:var(--agy-m3-accent,var(--primary,#d6006c));color:var(--agy-m3-accent-fg,#FFFFFF);font-size:11px;font-weight:600;";
     if (avatarUrl) {
       const img = document.createElement("img");
       img.src = avatarUrl;

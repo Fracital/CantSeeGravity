@@ -6,6 +6,17 @@
  */
 
 export const ONBOARDING_COMPLETED_KEY = "csg.onboarding.completed.v1";
+import {
+  SSH_PICKER_ICONS,
+  autoScanAndImportAccounts,
+  formatTargetLabel,
+  loadKeychainAccounts,
+  loadSshSyncPrefs,
+  mergeImportedAccounts,
+  pullAccountsFromTarget,
+  saveSshSyncPrefs,
+  targetIconHtml
+} from "../sync/ssh_account_sync.js";
 export const PROFILE_STORAGE_KEY = "csg.profile.v1";
 export const SETTINGS_STORAGE_KEY = "csg.settings.state.v1";
 export const FESTIVE_STORAGE_KEY = "agy.festive.v1";
@@ -321,7 +332,14 @@ function readJson(key, fallback = null) {
   if (!storage || typeof storage.getItem !== "function") return fallback;
   try {
     const raw = storage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (parsed === null || parsed === undefined) return fallback;
+    if (Array.isArray(fallback) && !Array.isArray(parsed)) return fallback;
+    if (fallback && typeof fallback === "object" && !Array.isArray(fallback)) {
+      if (typeof parsed !== "object" || Array.isArray(parsed)) return fallback;
+    }
+    return parsed;
   } catch {
     return fallback;
   }
@@ -967,6 +985,21 @@ export function createOnboardingController(mountEl, bridge = {}) {
   const desktopRuntime =
     typeof bridge.isDesktop === "boolean" ? bridge.isDesktop : isDesktopRuntime();
 
+  const initialSshPrefs = loadSshSyncPrefs();
+  const initialSshTargets = [];
+  if (initialSshPrefs.host) {
+    initialSshTargets.push({
+      id: initialSshPrefs.host,
+      kind: "ssh",
+      host: initialSshPrefs.host,
+      user: initialSshPrefs.user || "",
+      port: initialSshPrefs.port || "22",
+      label: `SSH: ${initialSshPrefs.host}`,
+      desc: "SSH Host"
+    });
+  }
+  const initialKeychainAccounts = loadKeychainAccounts();
+
   const state = {
     open: true,
     desktopRuntime,
@@ -978,6 +1011,19 @@ export function createOnboardingController(mountEl, bridge = {}) {
     syncError: "",
     qrScanHintOpen: false,
     linkedSessions: loadSyncSessions(),
+    autoScanState: "idle",
+    autoScanSummary: "",
+    importedAccounts: initialKeychainAccounts,
+    sshTargets: initialSshTargets,
+    selectedSshTargetId: initialSshPrefs.selectedId || initialSshPrefs.host || "",
+    sshMenuOpen: false,
+    customSshOpen: false,
+    customSshHost: initialSshPrefs.host || "",
+    customSshUser: initialSshPrefs.user || "",
+    customSshPort: initialSshPrefs.port || "22",
+    sshPullBusy: false,
+    sshPullNote: "",
+    sshPullError: "",
     connectedProviders: Object.create(null),
     puterBusy: false,
     copiedDesktopId: "",
@@ -1005,6 +1051,62 @@ export function createOnboardingController(mountEl, bridge = {}) {
   function setStatus(kind, note) {
     state.statusKind = kind || "";
     state.statusNote = note || "";
+  }
+
+  function getSelectedSshTarget() {
+    const list = Array.isArray(state.sshTargets) ? state.sshTargets : [];
+    if (state.selectedSshTargetId === "__custom__" || state.customSshOpen) {
+      const h = String(state.customSshHost || "").trim();
+      return {
+        id: "__custom__",
+        kind: "custom",
+        host: h,
+        user: String(state.customSshUser || "").trim(),
+        port: String(state.customSshPort || "22").trim(),
+        label: h ? `SSH: ${h}` : "Custom SSH Host",
+        desc: "Custom SSH Host"
+      };
+    }
+    const found = list.find((t) => t && (t.id === state.selectedSshTargetId || t.host === state.selectedSshTargetId));
+    return found || list[0] || null;
+  }
+
+  function runAutoScan(force = false) {
+    if (!force && state.autoScanState !== "idle") return;
+    state.autoScanState = "scanning";
+    state.autoScanSummary = "Scanning connected local daemon and SSH hosts...";
+    if (state.open) render();
+    void autoScanAndImportAccounts({ disableFetch: Boolean(bridge.disableFetch) })
+      .then((res) => {
+        if (Array.isArray(res.targets) && res.targets.length > 0) {
+          state.sshTargets = res.targets;
+          if (!state.customSshOpen && !res.targets.some((t) => t.id === state.selectedSshTargetId)) {
+            state.selectedSshTargetId = res.targets[0].id;
+          }
+        }
+        state.importedAccounts = Array.isArray(res.accounts) ? res.accounts : loadKeychainAccounts();
+        if (state.importedAccounts.length > 0) {
+          const merged = mergeImportedAccounts(state.accounts, state.importedAccounts, "");
+          state.accounts = merged.accounts;
+        }
+        state.autoScanState = "done";
+        const targetLabel = state.sshTargets[0] ? formatTargetLabel(state.sshTargets[0]) : "local daemon";
+        if (res.added > 0) {
+          state.autoScanSummary = `Auto-imported ${res.added} account${res.added === 1 ? "" : "s"} from ${res.scannedSources[0] || targetLabel}.`;
+        } else if (state.importedAccounts.length > 0) {
+          state.autoScanSummary = `${state.importedAccounts.length} account${state.importedAccounts.length === 1 ? "" : "s"} ready in local keychain.`;
+        } else if (state.sshTargets.length > 0) {
+          state.autoScanSummary = `Scanned ${targetLabel}. Pick an SSH host below to pull accounts.`;
+        } else {
+          state.autoScanSummary = "No SSH hosts configured yet. Add a custom SSH host below to pull accounts.";
+        }
+        if (state.open) render();
+      })
+      .catch(() => {
+        state.autoScanState = "done";
+        state.autoScanSummary = "Pick an SSH host below to pull accounts into your local keychain.";
+        if (state.open) render();
+      });
   }
 
   function recordCommandUsage(commandName) {
@@ -1050,6 +1152,24 @@ export function createOnboardingController(mountEl, bridge = {}) {
         if (typeof bridge.onClose === "function") bridge.onClose({ dismissed: true });
         else closeSurface();
       }
+      return;
+    }
+    if (ev && ev.key === "Tab" && mountEl && mountEl.classList && mountEl.classList.contains("dm-onb-overlay")) {
+      const focusables = Array.from(
+        mountEl.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+      ).filter((el) => el && !el.hidden && typeof el.getBoundingClientRect === "function" && el.getBoundingClientRect().width > 0);
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (ev.shiftKey) {
+        if (document.activeElement === first || !mountEl.contains(document.activeElement)) {
+          ev.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last || !mountEl.contains(document.activeElement)) {
+        ev.preventDefault();
+        first.focus();
+      }
     }
   }
 
@@ -1069,6 +1189,7 @@ export function createOnboardingController(mountEl, bridge = {}) {
       window.addEventListener("keydown", onOverlayKeyDown, true);
     }
     render();
+    runAutoScan(false);
   }
 
   function closeSurface() {
@@ -1220,9 +1341,47 @@ export function createOnboardingController(mountEl, bridge = {}) {
       : DARCY_AVATAR_URL;
     const linkedCount = state.linkedSessions.length;
     const savedKeysCount = state.savedApiKeyProviders.length;
+    const selectedSshTarget = getSelectedSshTarget();
+    const selectedSshLabel = formatTargetLabel(selectedSshTarget);
+    const sshTargets = Array.isArray(state.sshTargets) ? state.sshTargets : [];
+    const importedAccounts = Array.isArray(state.importedAccounts) ? state.importedAccounts : [];
+    const sshMenuItemsHtml = (sshTargets.length > 0
+      ? sshTargets.map((t) => {
+          const isActive = !state.customSshOpen && selectedSshTarget && selectedSshTarget.id === t.id;
+          return `
+        <button type="button" role="menuitem" class="dm-ssh-picker-item${isActive ? " is-active" : ""}" data-action="ssh.select_target" data-val="${escapeHtml(t.id)}">
+          <span class="dm-ssh-picker-item-icon">${targetIconHtml(t)}</span>
+          <span class="dm-ssh-picker-item-body">
+            <span class="dm-ssh-picker-item-label">${escapeHtml(formatTargetLabel(t))}</span>
+            <span class="dm-ssh-picker-item-desc">${escapeHtml(t.desc || "SSH Host")}</span>
+          </span>
+          <span class="dm-ssh-picker-item-check">${isActive ? SSH_PICKER_ICONS.check : ""}</span>
+        </button>
+      `;
+        }).join("")
+      : `<div class="dm-ssh-picker-empty" role="presentation" style="padding:8px 12px;font-size:12px;color:var(--muted-foreground);">No SSH hosts configured</div>`) + `
+      <div class="dm-ssh-picker-sep" role="separator"></div>
+      <button type="button" role="menuitem" class="dm-ssh-picker-item${state.customSshOpen ? " is-active" : ""}" data-action="ssh.select_target" data-val="__custom__">
+        <span class="dm-ssh-picker-item-icon">${SSH_PICKER_ICONS.plus}</span>
+        <span class="dm-ssh-picker-item-body">
+          <span class="dm-ssh-picker-item-label">Custom SSH Host...</span>
+          <span class="dm-ssh-picker-item-desc">Enter host, user, and port</span>
+        </span>
+        <span class="dm-ssh-picker-item-check">${state.customSshOpen ? SSH_PICKER_ICONS.check : ""}</span>
+      </button>
+    `;
 
     const isOverlayMode = Boolean(mountEl.classList && mountEl.classList.contains("dm-onb-overlay"));
     mountEl.className = isOverlayMode ? "dm-onb-root dm-onb-overlay" : "dm-onb-root";
+    if (isOverlayMode) {
+      mountEl.setAttribute("role", "dialog");
+      mountEl.setAttribute("aria-modal", "true");
+      mountEl.setAttribute("aria-label", "Welcome to Darkmatter");
+    } else {
+      mountEl.removeAttribute("role");
+      mountEl.removeAttribute("aria-modal");
+      mountEl.removeAttribute("aria-label");
+    }
     mountEl.innerHTML = `
       <div class="dm-onb-shell" data-testid="onboarding-brand-shell" data-theme="${escapeHtml(themeSpec.id)}" data-desktop-runtime="${state.desktopRuntime ? "true" : "false"}">
         <div class="dm-onb-backdrop" aria-hidden="true"></div>
@@ -1254,7 +1413,7 @@ export function createOnboardingController(mountEl, bridge = {}) {
               </div>
               <div class="dm-profile-row">
                 <button type="button" class="dm-profile-avatar-btn" data-action="profile.trigger_upload" title="Upload custom avatar" aria-label="Upload custom avatar">
-                  <img src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(displayName)} avatar" class="dm-profile-avatar-img" data-testid="onboarding-avatar-preview" width="56" height="56" />
+                  <img src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(displayName)} avatar" class="dm-profile-avatar-img" data-testid="onboarding-avatar-preview" width="56" height="56" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='/ui/accounts/avatar.png';}" />
                 </button>
                 <div class="dm-profile-fields">
                   <label class="dm-label" for="dm-onb-display-name">Display Name</label>
@@ -1264,7 +1423,7 @@ export function createOnboardingController(mountEl, bridge = {}) {
               <div class="dm-avatar-bar" role="group" aria-label="Preset avatars">
                 ${ONBOARDING_PRESET_AVATARS.map((av) => `
                   <button type="button" class="dm-avatar-preset" data-testid="onboarding-avatar-preset-${escapeHtml(av.id)}" data-action="profile.select_avatar" data-val="${escapeHtml(av.id)}" aria-pressed="${state.profile.presetId === av.id ? "true" : "false"}" title="${escapeHtml(av.label)}">
-                    <img src="${escapeHtml(av.url)}" alt="${escapeHtml(av.label)}" width="36" height="36" />
+                    <img src="${escapeHtml(av.url)}" alt="${escapeHtml(av.label)}" width="36" height="36" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='/ui/accounts/avatar.png';}" />
                   </button>
                 `).join("")}
                 <button type="button" class="dm-avatar-upload-btn" data-testid="onboarding-avatar-upload-btn" data-action="profile.trigger_upload">${ICON_UPLOAD}<span>Upload</span></button>
@@ -1294,16 +1453,71 @@ export function createOnboardingController(mountEl, bridge = {}) {
             </div>
           </section>
 
-          <section class="dm-onb-card dm-sync-card" data-testid="onboarding-sync-card" aria-label="Scan QR or link running session">
+          <section class="dm-onb-card dm-sync-card" data-testid="onboarding-sync-card" aria-label="Auto-scan, pull accounts from server, or link running session">
             <div class="dm-onb-card-head">
               <div>
-                <h2 class="dm-onb-section-title">Scan QR / Link Running Session</h2>
-                <p class="dm-onb-section-desc">Jump straight into a running Darkmatter daemon or paired desktop session from your phone or browser.</p>
+                <h2 class="dm-onb-section-title">Sync Keychain &amp; Pull Accounts</h2>
+                <p class="dm-onb-section-desc" data-testid="onboarding-autoscan-summary">${escapeHtml(state.autoScanSummary || "Auto-scans connected local daemon and SSH hosts, or pull accounts directly from a server.")}</p>
               </div>
-              ${linkedCount > 0 ? `<span class="dm-pill dm-pill--success" data-testid="onboarding-sync-linked-badge">${linkedCount} linked &middot; Zero-nag</span>` : `<span class="dm-pill dm-pill--accent">Instant sync</span>`}
+              <span class="dm-pill dm-pill--neutral" data-testid="onboarding-keychain-count">${importedAccounts.length > 0 ? `${importedAccounts.length} in keychain` : (linkedCount > 0 ? `${linkedCount} linked` : "Keychain ready")}</span>
             </div>
+
+            <div class="dm-ssh-pull-bar" data-testid="onboarding-ssh-pull-bar">
+              <div class="dm-ssh-picker-wrap" data-onb-ssh-picker="1">
+                <button type="button" class="dm-ssh-picker-btn" data-testid="onboarding-ssh-host-picker" data-action="ssh.toggle_menu" aria-haspopup="menu" aria-expanded="${state.sshMenuOpen ? "true" : "false"}" aria-label="Select SSH host: ${escapeHtml(selectedSshLabel)}">
+                  ${targetIconHtml(selectedSshTarget)}
+                  <span class="dm-ssh-picker-label">${escapeHtml(selectedSshLabel)}</span>
+                  ${SSH_PICKER_ICONS.chevron}
+                </button>
+                ${state.sshMenuOpen ? `
+                  <div class="dm-ssh-picker-menu" role="menu" data-testid="onboarding-ssh-host-menu">
+                    ${sshMenuItemsHtml}
+                  </div>
+                ` : ""}
+              </div>
+              <button type="button" class="dm-btn dm-btn--primary dm-ssh-pull-btn" data-testid="onboarding-pull-from-server" data-action="ssh.pull" ${state.sshPullBusy ? "disabled" : ""}>
+                ${SSH_PICKER_ICONS.pull}<span>${state.sshPullBusy ? "Pulling..." : "Pull from Server"}</span>
+              </button>
+            </div>
+
+            ${state.customSshOpen ? `
+              <div class="dm-ssh-custom-grid" data-testid="onboarding-custom-ssh-fields">
+                <div class="dm-field">
+                  <label class="dm-label" for="dm-onb-ssh-host">SSH Host</label>
+                  <input id="dm-onb-ssh-host" type="text" class="dm-input" autocomplete="off" spellcheck="false" data-action="ssh.host_input" value="${escapeHtml(state.customSshHost)}" placeholder="host.example.com or ssh-alias" />
+                </div>
+                <div class="dm-field">
+                  <label class="dm-label" for="dm-onb-ssh-user">SSH User</label>
+                  <input id="dm-onb-ssh-user" type="text" class="dm-input" autocomplete="off" spellcheck="false" data-action="ssh.user_input" value="${escapeHtml(state.customSshUser)}" placeholder="username" />
+                </div>
+                <div class="dm-field">
+                  <label class="dm-label" for="dm-onb-ssh-port">Port</label>
+                  <input id="dm-onb-ssh-port" type="text" class="dm-input" autocomplete="off" spellcheck="false" data-action="ssh.port_input" value="${escapeHtml(state.customSshPort)}" placeholder="22" />
+                </div>
+              </div>
+            ` : ""}
+
+            ${state.sshPullError ? `<p class="dm-field-error" role="alert" data-testid="onboarding-ssh-error">${escapeHtml(state.sshPullError)}</p>` : ""}
+            ${state.sshPullNote && !state.sshPullError ? `<p class="dm-ssh-pull-note" role="status" data-testid="onboarding-ssh-note">${escapeHtml(state.sshPullNote)}</p>` : ""}
+
+            ${importedAccounts.length > 0 ? `
+              <div class="dm-imported-accounts" data-testid="onboarding-imported-accounts" aria-label="Imported accounts preview">
+                ${importedAccounts.slice(0, 5).map((acct) => `
+                  <div class="dm-imported-acct-row">
+                    <div class="dm-imported-acct-main">
+                      <span class="dm-imported-acct-email">${escapeHtml(acct.email || acct.displayName || "Account")}</span>
+                      <span class="dm-imported-acct-meta">${escapeHtml(acct.provider || "antigravity")}${acct.plan ? ` &middot; ${escapeHtml(acct.plan)}` : ""}</span>
+                    </div>
+                    <span class="dm-pill dm-pill--neutral">${escapeHtml(acct.sourceHost || "local")}</span>
+                  </div>
+                `).join("")}
+              </div>
+            ` : ""}
+
+            <div class="dm-sync-divider"></div>
+
             <div class="dm-sync-actions">
-              <button type="button" class="dm-btn dm-btn--primary" data-testid="onboarding-scan-qr-btn" data-action="sync.scan_qr">
+              <button type="button" class="dm-btn" data-testid="onboarding-scan-qr-btn" data-action="sync.scan_qr">
                 ${ICON_QR_CAMERA}<span>Scan QR Code</span>
               </button>
               <div class="dm-sync-form">
@@ -1408,6 +1622,16 @@ export function createOnboardingController(mountEl, bridge = {}) {
     } else if (act === "sync.input") {
       state.syncInput = el.value;
       state.syncError = "";
+    } else if (act === "ssh.host_input") {
+      state.customSshHost = el.value;
+      state.sshPullError = "";
+      saveSshSyncPrefs({ host: state.customSshHost });
+    } else if (act === "ssh.user_input") {
+      state.customSshUser = el.value;
+      saveSshSyncPrefs({ user: state.customSshUser });
+    } else if (act === "ssh.port_input") {
+      state.customSshPort = el.value;
+      saveSshSyncPrefs({ port: state.customSshPort });
     } else if (act === "apikey.input") {
       state.apiKeyValue = el.value;
       state.apiKeyError = "";
@@ -1450,12 +1674,73 @@ export function createOnboardingController(mountEl, bridge = {}) {
       return;
     }
     const btn = ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
-    if (!btn) return;
+    if (!btn) {
+      if (state.sshMenuOpen && (!ev.target || !ev.target.closest || !ev.target.closest("[data-onb-ssh-picker]"))) {
+        state.sshMenuOpen = false;
+        render();
+      }
+      return;
+    }
     const action = btn.getAttribute("data-action");
     const val = btn.getAttribute("data-val") || "";
     recordCommandUsage(action);
 
     switch (action) {
+      case "ssh.toggle_menu": {
+        state.sshMenuOpen = !state.sshMenuOpen;
+        render();
+        break;
+      }
+      case "ssh.select_target": {
+        state.sshMenuOpen = false;
+        state.sshPullError = "";
+        if (val === "__custom__") {
+          state.customSshOpen = true;
+          state.selectedSshTargetId = "__custom__";
+        } else {
+          state.customSshOpen = false;
+          state.selectedSshTargetId = val || "";
+          const chosen = (state.sshTargets || []).find((t) => t && t.id === val);
+          if (chosen && chosen.host) {
+            state.customSshHost = chosen.host;
+            saveSshSyncPrefs({ host: chosen.host, selectedId: chosen.id });
+          }
+        }
+        render();
+        break;
+      }
+      case "ssh.pull": {
+        if (state.sshPullBusy) break;
+        const target = getSelectedSshTarget();
+        if (!target || (target.kind === "custom" && !String(target.host || "").trim())) {
+          state.customSshOpen = true;
+          state.sshPullError = "Enter an SSH host before pulling accounts.";
+          render();
+          break;
+        }
+        state.sshPullBusy = true;
+        state.sshMenuOpen = false;
+        state.sshPullError = "";
+        state.sshPullNote = `Pulling accounts from ${formatTargetLabel(target)}...`;
+        render();
+        void pullAccountsFromTarget(target, {
+          disableFetch: Boolean(bridge.disableFetch),
+          user: state.customSshUser,
+          port: state.customSshPort
+        }).then((res) => {
+          state.sshPullBusy = false;
+          state.importedAccounts = Array.isArray(res.accounts) ? res.accounts : loadKeychainAccounts();
+          if (state.importedAccounts.length > 0) {
+            const merged = mergeImportedAccounts(state.accounts, state.importedAccounts, res.sourceLabel);
+            state.accounts = merged.accounts;
+          }
+          state.sshPullNote = res.message;
+          if (!res.ok && res.error) state.sshPullError = res.message;
+          else state.sshPullError = "";
+          render();
+        });
+        break;
+      }
       case "profile.trigger_upload": {
         const fileInput = mountEl.querySelector ? mountEl.querySelector("[data-testid='onboarding-avatar-file']") : null;
         if (fileInput && typeof fileInput.click === "function") fileInput.click();
@@ -1597,9 +1882,11 @@ export function createOnboardingController(mountEl, bridge = {}) {
   });
 
   render();
+  runAutoScan(false);
   return {
     state,
     render,
+    runAutoScan,
     openSurface,
     closeSurface,
     setPrimaryAccount,

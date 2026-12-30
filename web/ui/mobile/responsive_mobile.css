@@ -44,6 +44,40 @@
   mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
 }
 
+/* Compact desktop (1024px - 1180px): keep composer model trigger single-line when both sidebars are open */
+@media (min-width: 1024px) and (max-width: 1180px) {
+  [data-testid="model-selector-trigger"] {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  [data-testid="model-selector-trigger"] > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* When aux panel is open at 1024-1180px, the composer narrows to ~400px:
+     hide the secondary model sublabel and shrink permissions to icon-only so
+     the model chevron, permissions shield, mic, and send buttons never collide. */
+  body[data-aux-open="true"] [data-testid="model-selector-trigger"] > span.opacity-70 {
+    display: none !important;
+  }
+
+  body[data-aux-open="true"] [data-testid="permissions-selector-trigger"] > span {
+    display: none !important;
+  }
+
+  body[data-aux-open="true"] [data-testid="permissions-selector-trigger"] {
+    padding: 0 6px !important;
+    gap: 2px !important;
+  }
+}
+
 /* Tablet (768px - 1023px): collapsible sidebar drawer + slide-over aux panel */
 @media (min-width: 768px) and (max-width: 1023px) {
   html,
@@ -61,34 +95,56 @@
     z-index: auto !important;
   }
 
-  #sidebar-pane-wrap {
+  #top-left-cluster {
+    z-index: 70 !important;
+  }
+
+  html.agy-bg-active.agy-bg-glass #agy-header,
+  #agy-header {
+    margin-right: -8px !important;
+    max-width: none !important;
+  }
+
+  html #sidebar-pane-wrap,
+  html[data-sidebar-collapsed="true"] #sidebar-pane-wrap,
+  body[data-sidebar-collapsed="true"] #sidebar-pane-wrap,
+  body[data-sidebar-collapsed="true"]:not([data-sidebar-open="true"]) #sidebar-pane-wrap {
     position: fixed !important;
-    top: var(--agy-tabstrip-h, 36px);
-    bottom: 0;
-    left: 0;
+    top: var(--agy-tabstrip-h, 36px) !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: auto !important;
     z-index: 65 !important;
     width: min(280px, 42vw) !important;
+    min-width: 0 !important;
     max-width: 300px !important;
-    height: auto !important;
+    flex-basis: min(280px, 42vw) !important;
+    height: calc(100dvh - var(--agy-tabstrip-h, 36px)) !important;
+    padding: 0 !important;
     background: color-mix(in srgb, var(--sidebar, var(--background, #09000c)) 84%, transparent) !important;
     backdrop-filter: blur(18px) saturate(1.35) !important;
     -webkit-backdrop-filter: blur(18px) saturate(1.35) !important;
     border-right: 1px solid var(--border, rgba(255, 255, 255, 0.10)) !important;
     box-shadow: 16px 0 40px rgba(0, 0, 0, 0.42);
-    transform: translateX(-100%);
-    transition: transform 240ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
+    transform: translate3d(-100%, 0, 0) !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transition: transform 240ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), visibility 0s linear 240ms !important;
   }
 
-  body[data-sidebar-collapsed="false"] #sidebar-pane-wrap,
-  body[data-sidebar-open="true"] #sidebar-pane-wrap {
-    transform: translateX(0);
+  html body[data-sidebar-collapsed="false"] #sidebar-pane-wrap,
+  html body[data-sidebar-open="true"] #sidebar-pane-wrap {
+    transform: translate3d(0, 0, 0) !important;
     visibility: visible !important;
     pointer-events: auto !important;
+    transition: transform 240ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), visibility 0s linear 0s !important;
   }
 
-  body[data-sidebar-collapsed="true"]:not([data-sidebar-open="true"]) #sidebar-pane-wrap {
-    transform: translateX(-100%);
-    pointer-events: none;
+  /* On tablet (768px - 1023px), keep #aux-side-panel-wrap as a real side-by-side flex split
+     inside #aux-pane-split (below #agy-header) with a single 1px divider line, never fixed/overlaid
+     on top of #agy-home or #agy-header. */
+  #sidebar-pane {
+    padding-top: 44px !important;
   }
 
   #sidebar-sash {
@@ -98,7 +154,7 @@
   #main-sheet {
     width: 100% !important;
     max-width: 100vw !important;
-    margin-right: 0 !important;
+    margin-right: 8px !important;
   }
 
   body[data-sidebar-collapsed="false"] #titlebar-service-announcement-slot {
@@ -106,23 +162,48 @@
   }
 
   #aux-side-panel-wrap {
-    position: fixed !important;
-    top: var(--agy-tabstrip-h, 36px);
-    right: 0;
-    bottom: 0;
-    z-index: 62 !important;
-    max-width: min(460px, 86vw) !important;
-    height: auto !important;
-    border-left: 1px solid var(--border, rgba(255, 255, 255, 0.10)) !important;
-    background: color-mix(in srgb, var(--card, var(--background, #0f0011)) 86%, transparent) !important;
-    backdrop-filter: blur(18px) saturate(1.35) !important;
-    -webkit-backdrop-filter: blur(18px) saturate(1.35) !important;
-    box-shadow: -16px 0 40px rgba(0, 0, 0, 0.42);
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    height: 100% !important;
+    z-index: 30 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 
-  body[data-aux-open="true"] #aux-side-panel-wrap {
-    width: min(420px, 60vw) !important;
-    min-width: 300px !important;
+  body:not([data-aux-open="true"]) #aux-side-panel-wrap {
+    width: 0 !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    border-left: 0 !important;
+    pointer-events: none !important;
+    visibility: hidden !important;
+  }
+
+  html body[data-aux-open="true"] #aux-side-panel-wrap {
+    position: relative !important;
+    top: auto !important;
+    bottom: auto !important;
+    height: 100% !important;
+    width: clamp(280px, 42%, 440px) !important;
+    min-width: 280px !important;
+    max-width: 50% !important;
+    border-left: 1px solid var(--border) !important;
+    background: color-mix(in srgb, var(--card) 28%, transparent) !important;
+    z-index: 30 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
+
+  html body[data-aux-open="true"] #aux-side-panel #csg-slot-aux {
+    margin: 0 !important;
+    border-radius: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    height: 100% !important;
   }
 
   #sidebar-toggle,
@@ -172,12 +253,31 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* Release #root stacking context so drawer (z:64) and aux sheet (z:68) sit unblurred above backdrop (z:58) */
+  /* Release ancestor stacking contexts (#main-sheet has Tailwind z-0) so drawer (z:64)
+     and aux sheet (z:68) paint sharply above #csg-mobile-backdrop (z:58) with zero blur. */
   #root {
     position: relative !important;
     z-index: auto !important;
     height: 100dvh !important;
     max-height: 100dvh !important;
+  }
+
+  #root,
+  #csg-viewport,
+  #csg-viewport > div,
+  #csg-theme-root,
+  #agy-shell,
+  #agy-inset-shell,
+  #sidebar-split,
+  #aux-pane-split,
+  #main-sheet {
+    z-index: auto !important;
+    isolation: auto !important;
+    transform: none !important;
+    filter: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    contain: none !important;
   }
 
   #root,
@@ -201,6 +301,7 @@
   #agy-browser-tabstrip,
   .agy-tabstrip-wincontrols,
   #top-left-cluster,
+  #top-right-cluster,
   #sidebar-sash,
   #sidebar-sash + div,
   #agy-header,
@@ -431,15 +532,24 @@
     z-index: auto !important;
   }
 
-  #sidebar-pane-wrap {
+  /* Keep drawer dimensions fixed and animate pure horizontal translate3d(-100% <-> 0) */
+  html #sidebar-pane-wrap,
+  html[data-sidebar-collapsed="true"] #sidebar-pane-wrap,
+  body[data-sidebar-collapsed="true"] #sidebar-pane-wrap,
+  body:not([data-sidebar-open="true"]) #sidebar-pane-wrap {
     display: flex !important;
     visibility: hidden !important;
     pointer-events: none !important;
     position: fixed !important;
-    inset: var(--mobile-topbar-offset) auto 0 0 !important;
+    top: var(--mobile-topbar-offset) !important;
+    right: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
     z-index: 64 !important;
     width: min(304px, 84vw) !important;
+    min-width: 0 !important;
     max-width: 84vw !important;
+    flex-basis: min(304px, 84vw) !important;
     height: calc(100dvh - var(--mobile-topbar-offset)) !important;
     padding: 0 !important;
     background: color-mix(in srgb, var(--sidebar, var(--background, #09000c)) 86%, transparent) !important;
@@ -448,38 +558,46 @@
     border-right: 1px solid var(--border, rgba(255, 255, 255, 0.10)) !important;
     box-shadow: 20px 0 48px rgba(0, 0, 0, 0.55) !important;
     transform: translate3d(-100%, 0, 0) !important;
-    transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), visibility 240ms ease !important;
+    transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 240ms !important;
+    will-change: transform;
   }
 
-  body:not([data-sidebar-open="true"]) #sidebar-pane {
+  html body:not([data-sidebar-open="true"]) #sidebar-pane {
     display: flex !important;
-    visibility: hidden !important;
+    visibility: inherit !important;
     pointer-events: none !important;
+    width: 100% !important;
+    padding-top: 6px !important;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    background: transparent !important;
   }
 
-  body[data-sidebar-open="true"] #agy-sidebar,
-  body[data-sidebar-open="true"] #sidebar-pane-wrap {
+  html body[data-sidebar-open="true"] #sidebar-pane-wrap {
     display: flex !important;
     visibility: visible !important;
     pointer-events: auto !important;
     width: min(304px, 84vw) !important;
+    min-width: 0 !important;
     max-width: 84vw !important;
     flex-basis: min(304px, 84vw) !important;
     height: calc(100dvh - var(--mobile-topbar-offset)) !important;
     transform: translate3d(0, 0, 0) !important;
+    transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0s !important;
   }
 
-  body[data-sidebar-open="true"] #sidebar-pane {
+  html body[data-sidebar-open="true"] #sidebar-pane {
     display: flex !important;
     visibility: visible !important;
     pointer-events: auto !important;
+    width: 100% !important;
     padding-top: 6px !important;
     padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
     background: transparent !important;
   }
 
   #sidebar-pane #sidebar-top-spacer {
-    height: 40px !important;
+    height: 8px !important;
+    min-height: 8px !important;
     padding-left: 14px !important;
     padding-right: 8px !important;
   }
@@ -521,7 +639,7 @@
   body[data-csg-destination="McpHub"] #sidebar-pane #mcp-button {
     background: color-mix(in srgb, var(--primary, #d6006c) 18%, var(--sidebar-secondary, #2b001c)) !important;
     color: var(--foreground, #ececef) !important;
-    font-weight: 500 !important;
+    font-weight: 350 !important;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary, #d6006c) 40%, transparent);
   }
 
@@ -627,8 +745,11 @@
     flex-shrink: 0;
   }
 
-  /* Draggable Mobile Aux Bottom Sheet (#aux-side-panel-wrap): slide strictly vertical */
-  #aux-side-panel-wrap {
+  /* Draggable Mobile Aux Bottom Sheet (#aux-side-panel-wrap): slide strictly vertical.
+     Beat html.agy-bg-active.agy-bg-glass #aux-side-panel-wrap (shell_append.css)
+     and runtime-injected desktop aux parity styles (overview_panel.js / terminal_append.css). */
+  html body #aux-side-panel-wrap,
+  html.agy-bg-active.agy-bg-glass body #aux-side-panel-wrap {
     position: fixed !important;
     left: 0 !important;
     right: 0 !important;
@@ -644,7 +765,8 @@
     border-radius: 20px 20px 0 0 !important;
     border: 0 !important;
     border-top: 1px solid var(--border, rgba(255, 255, 255, 0.14)) !important;
-    background: color-mix(in srgb, var(--card, var(--background, #0f0011)) 90%, transparent) !important;
+    background: color-mix(in srgb, var(--background, #0f0011) 92%, transparent) !important;
+    background-color: color-mix(in srgb, var(--background, #0f0011) 92%, transparent) !important;
     backdrop-filter: blur(22px) saturate(1.4) !important;
     -webkit-backdrop-filter: blur(22px) saturate(1.4) !important;
     box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.58) !important;
@@ -656,19 +778,21 @@
     transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease !important;
   }
 
-  body[data-aux-open="true"] #aux-side-panel-wrap {
+  html body[data-aux-open="true"] #aux-side-panel-wrap,
+  html.agy-bg-active.agy-bg-glass body[data-aux-open="true"] #aux-side-panel-wrap {
     opacity: 1 !important;
     pointer-events: auto !important;
     transform: translate3d(0, 0, 0) !important;
   }
 
-  body[data-aux-open="true"] #aux-side-panel-wrap.csg-dragging {
+  html body[data-aux-open="true"] #aux-side-panel-wrap.csg-dragging,
+  html.agy-bg-active.agy-bg-glass body[data-aux-open="true"] #aux-side-panel-wrap.csg-dragging {
     transition: none !important;
   }
 
   /* Prevent shell_append.css from snapping #aux-side-panel to width: 0 mid-close */
-  #aux-side-panel,
-  body:not([data-aux-open="true"]) #aux-side-panel {
+  html body #aux-side-panel,
+  html body:not([data-aux-open="true"]) #aux-side-panel {
     width: 100% !important;
     min-width: 100% !important;
     max-width: 100% !important;
@@ -687,10 +811,10 @@
     position: sticky;
     top: 0;
     z-index: 10;
-    background: color-mix(in srgb, var(--card, var(--background, #0f0011)) 90%, transparent);
+    background: color-mix(in srgb, var(--card, var(--background, #0f0011)) 94%, transparent);
     backdrop-filter: blur(18px) saturate(1.35);
     -webkit-backdrop-filter: blur(18px) saturate(1.35);
-    border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+    border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.1));
     touch-action: none;
     user-select: none;
   }
@@ -730,15 +854,16 @@
     justify-content: space-between;
     gap: 8px;
     min-height: 44px;
-    padding: 0 6px 4px 14px;
+    padding: 0 8px 6px 16px;
     box-sizing: border-box;
   }
 
   .csg-m-aux-title {
     flex: 1 1 auto;
     min-width: 0;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
+    line-height: 20px;
     color: var(--foreground, #ececef);
     white-space: nowrap;
     overflow: hidden;
@@ -756,7 +881,7 @@
   .csg-m-aux-actions {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     flex-shrink: 0;
   }
 
@@ -765,9 +890,10 @@
     -webkit-appearance: none;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
-    height: 34px;
-    min-height: 34px;
+    height: 32px;
+    min-height: 32px;
     padding: 0 12px;
     border-radius: 9999px;
     border: 1px solid var(--border, rgba(255, 255, 255, 0.16));
@@ -779,6 +905,7 @@
     white-space: nowrap;
     cursor: pointer;
     touch-action: manipulation;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
   }
 
   .csg-m-aux-pill-btn[data-active="1"] {
@@ -788,49 +915,37 @@
     font-weight: 600;
   }
 
-  #side-panel-strip {
-    position: relative !important;
-    left: auto !important;
-    top: auto !important;
-    width: 100% !important;
-    height: 44px !important;
-    min-height: 44px !important;
-    padding: 0 8px !important;
-    display: flex !important;
-    align-items: center !important;
-    gap: 6px !important;
-    box-sizing: border-box !important;
-    background: color-mix(in srgb, var(--card, var(--background, #0f0011)) 92%, transparent) !important;
-    border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.12)) !important;
+  /* On mobile, #csg-mobile-aux-chrome and the bottom dock own aux navigation.
+     Hide the desktop #side-panel-strip so Swarm/Overview/Files tabs are never
+     duplicated beneath the mobile sheet header. */
+  html body #aux-side-panel #side-panel-strip {
+    display: none !important;
   }
 
-  #side-panel-tab-strip-scroller,
+  /* Keep inner panel tablists (e.g. Swarm Overview/Board/Members/Graph and Hotbox tabs)
+     cleanly scrollable with single-layer styling and zero double borders. */
   #aux-side-panel [role="tablist"] {
     display: flex !important;
     align-items: center !important;
     gap: 6px !important;
-    min-height: 36px !important;
-    padding: 4px 2px !important;
+    min-height: 38px !important;
+    padding: 4px 12px !important;
     overflow-x: auto !important;
     scrollbar-width: none !important;
   }
 
-  #side-panel-tab-strip-scroller::-webkit-scrollbar,
-  #aux-side-panel [role="tablist"]::-webkit-scrollbar {
+  #aux-side-panel [role="tablist"]::-webkit-scrollbar,
+  #side-panel-tab-strip-scroller::-webkit-scrollbar {
     display: none;
   }
 
-  #aux-side-panel [role="tablist"] [role="tab"],
-  #side-panel-tab-strip-scroller .csg-aux-tab-pill,
-  #side-panel-tab-strip-scroller [data-aux-tab],
-  #side-panel-tab-strip-scroller button,
-  #side-panel-tab-strip-scroller a {
+  #aux-side-panel [role="tablist"] > [role="tab"] {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
     gap: 6px !important;
-    height: 34px !important;
-    min-height: 34px !important;
+    height: 32px !important;
+    min-height: 32px !important;
     padding: 0 12px !important;
     border-radius: 8px !important;
     font-size: 13px !important;
@@ -838,24 +953,42 @@
     line-height: 18px !important;
     white-space: nowrap !important;
     flex-shrink: 0 !important;
-    color: color-mix(in srgb, var(--foreground, #f5f5f7) 86%, transparent) !important;
-    background: color-mix(in srgb, var(--secondary, rgba(255, 255, 255, 0.08)) 65%, transparent) !important;
-    border: 1px solid var(--border, rgba(255, 255, 255, 0.14)) !important;
+    color: color-mix(in srgb, var(--foreground, #f5f5f7) 82%, transparent) !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
   }
 
-  #aux-side-panel [role="tablist"] [role="tab"][aria-selected="true"],
-  #side-panel-tab-strip-scroller [data-active="true"],
-  #side-panel-tab-strip-scroller [data-active="1"],
-  #side-panel-tab-strip-scroller .csg-aux-tab-pill[data-active="true"] {
+  #aux-side-panel [role="tablist"] > [role="tab"][aria-selected="true"] {
     color: var(--foreground, #ffffff) !important;
-    background: color-mix(in srgb, var(--primary, #d6006c) 26%, var(--secondary, #2b001c)) !important;
-    border-color: color-mix(in srgb, var(--primary, #d6006c) 68%, transparent) !important;
-    font-weight: 600 !important;
+    background: color-mix(in srgb, var(--primary, #d6006c) 24%, var(--secondary, #2b001c)) !important;
+    border-color: color-mix(in srgb, var(--primary, #d6006c) 64%, transparent) !important;
+    font-weight: 500 !important;
   }
 
-  body[data-aux-open="true"] #csg-slot-aux {
+  /* Guard nested buttons inside .csg-aux-tab-pill and icon-only + launcher button
+     against ever getting double borders or crushed padding if shown. */
+  #side-panel-tab-strip-scroller .csg-aux-tab-pill > [data-aux-tab],
+  #side-panel-tab-strip-scroller .csg-aux-tab-pill > .csg-aux-tab-close {
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  #side-panel-tab-strip-scroller [data-aux-home="1"] {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    padding: 0 !important;
+    border-radius: 9999px !important;
+  }
+
+  html body[data-aux-open="true"] #aux-side-panel #csg-slot-aux {
     margin: 0 !important;
+    border: 0 !important;
     border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
   }
 
   /* Composer + Quick Action Bar */
@@ -872,12 +1005,18 @@
   }
 
   #csg-composer-workspace-bar {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: safe center !important;
+    width: 100% !important;
     flex-wrap: nowrap !important;
     overflow-x: auto !important;
+    overflow-y: hidden !important;
     scrollbar-width: none !important;
     -webkit-overflow-scrolling: touch;
     margin-bottom: 4px !important;
-    padding: 0 2px 2px !important;
+    padding: 0 4px 2px !important;
+    box-sizing: border-box !important;
   }
 
   #csg-composer-workspace-bar::-webkit-scrollbar {
@@ -885,20 +1024,49 @@
   }
 
   #csg-composer-workspace-bar button {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     flex-shrink: 0 !important;
     max-width: none !important;
-    height: 32px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 0 6px !important;
+    gap: 4px !important;
     font-size: 12px !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+    outline: none !important;
+  }
+
+  #csg-composer-workspace-bar button > svg,
+  #csg-composer-workspace-bar button > span[data-icon],
+  #csg-composer-workspace-bar button > span {
+    display: inline-flex !important;
+    align-items: center !important;
+    line-height: 1 !important;
+  }
+
+  #csg-composer-workspace-bar button:not([data-jail-active="1"]) {
+    box-shadow: none !important;
+  }
+
+  #csg-composer-workspace-bar button[hidden] {
+    display: none !important;
   }
 
   #csg-mobile-quick-bar {
     display: flex !important;
     visibility: visible !important;
     pointer-events: auto !important;
-    align-items: center;
+    align-items: center !important;
+    justify-content: safe center !important;
+    flex-wrap: nowrap !important;
     gap: 5px;
     width: 100%;
-    padding: 0 2px 6px 2px;
+    margin-inline: auto;
+    padding: 0 4px 6px 4px;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
@@ -910,6 +1078,7 @@
     display: none;
   }
 
+  #csg-composer-workspace-bar[data-scroll-right="1"]:not([data-scroll-left="1"]),
   #csg-mobile-quick-bar[data-scroll-right="1"]:not([data-scroll-left="1"]),
   .csg-mobile-qs-filters[data-scroll-right="1"]:not([data-scroll-left="1"]),
   .csg-m-qs-cats[data-scroll-right="1"]:not([data-scroll-left="1"]) {
@@ -917,6 +1086,7 @@
     mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
   }
 
+  #csg-composer-workspace-bar[data-scroll-left="1"]:not([data-scroll-right="1"]),
   #csg-mobile-quick-bar[data-scroll-left="1"]:not([data-scroll-right="1"]),
   .csg-mobile-qs-filters[data-scroll-left="1"]:not([data-scroll-right="1"]),
   .csg-m-qs-cats[data-scroll-left="1"]:not([data-scroll-right="1"]) {
@@ -924,6 +1094,7 @@
     mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 100%);
   }
 
+  #csg-composer-workspace-bar[data-scroll-left="1"][data-scroll-right="1"],
   #csg-mobile-quick-bar[data-scroll-left="1"][data-scroll-right="1"],
   .csg-mobile-qs-filters[data-scroll-left="1"][data-scroll-right="1"],
   .csg-m-qs-cats[data-scroll-left="1"][data-scroll-right="1"] {
@@ -931,15 +1102,19 @@
     mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
   }
 
+  #csg-mobile-quick-bar .csg-m-qchip,
+  #csg-mobile-quick-bar .csg-m-qpill,
+  #csg-mobile-quick-bar .csg-mobile-quick-chip,
   .csg-m-qchip {
     appearance: none;
     -webkit-appearance: none;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    height: 36px;
-    min-height: 36px;
-    padding: 0 8px;
+    justify-content: center;
+    gap: 5px;
+    height: 26px;
+    min-height: 26px;
+    padding: 0 10px;
     border-radius: 9999px;
     border: 1px solid var(--border, rgba(255, 255, 255, 0.10));
     background: color-mix(in srgb, var(--card, #0f0011) 72%, transparent);
@@ -1063,9 +1238,28 @@
     grid-template-columns: minmax(0, 1fr) !important;
   }
 
-  #csg-plugins-view [data-testid="featured-carousel"] > div {
+  #csg-plugins-view [data-testid="featured-carousel"] > div:not(.agy-spotlight-card) {
     border-left: 0 !important;
     padding: 16px !important;
+  }
+
+  #csg-plugins-view .agy-spotlight-stage,
+  #csg-mcp-view .agy-spotlight-stage {
+    gap: 8px !important;
+    padding: 12px 10px !important;
+    scrollbar-width: none !important;
+  }
+
+  #csg-plugins-view .agy-spotlight-stage::-webkit-scrollbar,
+  #csg-mcp-view .agy-spotlight-stage::-webkit-scrollbar {
+    display: none;
+  }
+
+  #csg-plugins-view .agy-spotlight-tile,
+  #csg-mcp-view .agy-spotlight-tile {
+    flex: 0 0 54px !important;
+    width: 54px !important;
+    height: 54px !important;
   }
 
   #csg-plugins-view [data-testid="featured-carousel-stage"] > .grid {
@@ -1124,7 +1318,7 @@
     pointer-events: auto !important;
     position: fixed;
     inset: 0;
-    z-index: 99995;
+    z-index: 2147482150;
     flex-direction: column;
     justify-content: flex-end;
     background: rgba(0, 0, 0, 0.56);
@@ -1318,6 +1512,7 @@
 
   /* Quick Switcher / Fuzzy Command Palette */
   .csg-m-qs-bar {
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1326,35 +1521,60 @@
 
   .csg-m-qs-input-wrap {
     flex: 1 1 auto;
+    min-width: 0;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     height: 44px;
     padding: 0 12px;
     border-radius: 12px;
     border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
     background: color-mix(in srgb, var(--card, #0f0011) 78%, transparent);
+    transition: border-color 140ms ease, box-shadow 140ms ease;
   }
 
-  .csg-m-qs-input {
+  .csg-m-qs-input-wrap:focus-within {
+    border-color: color-mix(in srgb, var(--primary, #d6006c) 48%, var(--border, rgba(255, 255, 255, 0.16)));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary, #d6006c) 20%, transparent);
+  }
+
+  body[data-agy-theme] #csg-mobile-quick-switcher .csg-m-qs-input,
+  body[data-agy-theme] #csg-mobile-quick-switcher .csg-m-qs-input:focus,
+  body[data-agy-theme] #csg-mobile-quick-switcher .csg-m-qs-input:focus-visible,
+  #csg-mobile-quick-switcher .csg-m-qs-input,
+  #csg-mobile-quick-switcher .csg-m-qs-input:focus,
+  #csg-mobile-quick-switcher .csg-m-qs-input:focus-visible,
+  .csg-m-qs-input,
+  .csg-m-qs-input:focus,
+  .csg-m-qs-input:focus-visible {
     flex: 1 1 auto;
     min-width: 0;
     height: 100%;
-    border: 0;
-    background: transparent;
+    border: 0 !important;
+    outline: none !important;
+    outline-offset: 0 !important;
+    box-shadow: none !important;
+    --tw-ring-offset-shadow: 0 0 #0000 !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
+    background: transparent !important;
     color: var(--foreground, #ececef);
     font-family: var(--font-sans);
-    font-size: 16px;
-    outline: none;
+    font-size: 15px;
+    line-height: 1.35;
   }
 
   .csg-m-qs-cats {
+    flex-shrink: 0;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     overflow-x: auto;
+    overflow-y: hidden;
     scrollbar-width: none;
-    padding-bottom: 10px;
+    -webkit-overflow-scrolling: touch;
+    padding: 2px 16px 12px 0;
+    scroll-padding-inline: 12px;
+    box-sizing: border-box;
   }
 
   .csg-m-qs-cats::-webkit-scrollbar {
@@ -1364,17 +1584,22 @@
   .csg-m-qs-cat {
     appearance: none;
     -webkit-appearance: none;
-    height: 36px;
-    padding: 0 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    padding: 0 14px;
     border-radius: 9999px;
     border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
     background: color-mix(in srgb, var(--secondary, rgba(255, 255, 255, 0.06)) 65%, transparent);
     color: color-mix(in srgb, var(--foreground, #f5f5f7) 84%, transparent);
     font-size: 13px;
     font-weight: 500;
+    line-height: 1;
     white-space: nowrap;
     flex-shrink: 0;
     cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   }
 
   .csg-m-qs-cat[aria-pressed="true"] {
@@ -1383,24 +1608,100 @@
     color: var(--foreground, #ececef);
   }
 
+  /* Beat global [role="listbox"] and [role="listbox"] [role="option"] menu rules from first-paint.css */
+  #csg-mobile-quick-switcher .csg-m-qs-results[role="listbox"],
   .csg-m-qs-results {
     flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding-bottom: 20px;
+    gap: 2px;
+    padding: 6px 4px 20px 4px;
+    border-radius: 14px;
+    box-sizing: border-box;
+  }
+
+  #csg-mobile-quick-switcher .csg-m-qs-results[role="listbox"] .csg-m-action-row[role="option"],
+  #csg-mobile-quick-switcher .csg-m-action-row {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--foreground, #ececef);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+    box-sizing: border-box;
+    transition: background-color 120ms ease;
+  }
+
+  #csg-mobile-quick-switcher .csg-m-action-row:hover,
+  #csg-mobile-quick-switcher .csg-m-action-row:active {
+    background: color-mix(in srgb, var(--primary, #d6006c) 14%, var(--secondary, rgba(255, 255, 255, 0.06)));
+  }
+
+  .csg-m-qs-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    color: var(--primary, #d6006c);
+  }
+
+  .csg-m-qs-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    line-height: 1.35;
+  }
+
+  .csg-m-qs-label {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--foreground, #ececef);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #csg-mobile-quick-switcher .csg-m-action-desc {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--muted-foreground, #c4b8c8);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .csg-m-qs-badge {
     margin-left: auto;
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 600;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
-    padding: 2px 7px;
+    padding: 3px 8px;
     border-radius: 9999px;
-    background: color-mix(in srgb, var(--secondary, rgba(255, 255, 255, 0.08)) 85%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border, rgba(255, 255, 255, 0.10)) 80%, transparent);
+    background: color-mix(in srgb, var(--secondary, rgba(255, 255, 255, 0.07)) 70%, transparent);
     color: var(--muted-foreground, #c4b8c8);
     flex-shrink: 0;
   }

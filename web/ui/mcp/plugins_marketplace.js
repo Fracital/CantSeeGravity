@@ -295,26 +295,26 @@
     ".agy-spotlight-panel { width: clamp(268px, 42.1cqw, 350px); padding: 0 clamp(20px, 3.85cqw, 32px); } " +
     ".agy-spotlight-tile { width: clamp(50px, 7.7cqw, 64px); height: clamp(50px, 7.7cqw, 64px); } " +
     "} " +
-    ".csg-mkt-card { background: transparent; border: 1px solid transparent; transition: background-color 140ms ease, border-color 140ms ease; } " +
-    ".csg-mkt-card:hover { background: color-mix(in srgb, var(--muted, rgba(255,255,255,0.06)) 70%, transparent); border-color: var(--border, rgba(255,255,255,0.07)); } " +
+    ".csg-mkt-card { background: transparent; border: 1px solid transparent; border-radius: 12px; transition: background-color 140ms ease, border-color 140ms ease; } " +
+    ".csg-mkt-card:hover { background: color-mix(in srgb, var(--muted, rgba(255,255,255,0.06)) 70%, transparent); border-color: var(--border, rgba(255,255,255,0.08)); } " +
     ".csg-mkt-icon-box { background: var(--card, #131317); border: 1px solid var(--border, rgba(255,255,255,0.06)); border-radius: 12px; color: var(--foreground, #FFFFFF); } " +
-    ".csg-mkt-search-wrap:focus-within { border-color: color-mix(in srgb, var(--primary, #2F71E3) 45%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary, #2F71E3) 45%, transparent); } " +
+    ".csg-mkt-search-wrap:focus-within { border-color: color-mix(in srgb, var(--agy-m3-accent, var(--primary, #d6006c)) 45%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--agy-m3-accent, var(--primary, #d6006c)) 45%, transparent); } " +
     ".csg-mkt-detail-card { background: var(--card, #131317); border: 1px solid var(--border, rgba(255,255,255,0.08)); } " +
     ".csg-mkt-badge { display: inline-flex; align-items: center; border-radius: 6px; padding: 1px 6px; font-size: 11px; line-height: 16px; font-weight: 500; white-space: nowrap; } " +
     ".csg-mkt-badge-muted { background: var(--secondary, rgba(255,255,255,0.075)); color: var(--secondary-foreground, #BCBDC6); } " +
-    ".csg-mkt-badge-accent { background: color-mix(in srgb, var(--primary, #2F71E3) 22%, transparent); color: var(--foreground, #FFFFFF); border: 1px solid color-mix(in srgb, var(--primary, #2F71E3) 45%, transparent); } " +
+    ".csg-mkt-badge-accent { background: color-mix(in srgb, var(--agy-m3-accent, var(--primary)) 22%, transparent); color: var(--foreground, #FFFFFF); border: 1px solid color-mix(in srgb, var(--agy-m3-accent, var(--primary)) 45%, transparent); } " +
     ".csg-mkt-badge-warn { background: color-mix(in srgb, var(--warning, #f3c949) 18%, transparent); color: var(--warning, #f3c949); } " +
-    ".csg-mkt-badge-ok { background: color-mix(in srgb, var(--success, #7aae66) 18%, transparent); color: var(--success, #7aae66); } " +
+    ".csg-mkt-badge-ok { background: var(--secondary, rgba(255,255,255,0.075)); color: var(--foreground, #FFFFFF); } " +
     ".csg-switch { position: relative; display: inline-flex; align-items: center; width: 44px; height: 24px; padding: 2px; border-radius: 9999px; border: 1px solid var(--border, rgba(255,255,255,0.08)); background: var(--secondary, rgba(255,255,255,0.12)); cursor: pointer; transition: background 150ms ease, border-color 150ms ease; flex-shrink: 0; } " +
-    '.csg-switch[aria-checked="true"] { background: var(--primary, #2F71E3); border-color: var(--primary, #2F71E3); } ' +
+    '.csg-switch[aria-checked="true"] { background: var(--agy-m3-accent, var(--primary, #d6006c)); border-color: var(--agy-m3-accent, var(--primary, #d6006c)); } ' +
     ".csg-switch-thumb { width: 18px; height: 18px; border-radius: 9999px; background: #ffffff; transform: translateX(0); transition: transform 150ms ease; display: block; } " +
     '.csg-switch[aria-checked="true"] .csg-switch-thumb { transform: translateX(20px); } ' +
     ".csg-switch:disabled { opacity: 0.5; cursor: not-allowed; } " +
     "@keyframes csg-mkt-fade-in { from { opacity: 0; } to { opacity: 1; } } " +
     "@keyframes csg-mkt-scale-in { from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.97); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } } " +
-    ".csg-mkt-modal-backdrop { position: fixed; inset: 0; z-index: 99995; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; padding: 16px; animation: csg-mkt-fade-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards; } " +
+    ".csg-mkt-modal-backdrop { position: fixed; inset: 0; z-index: 2147482150; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; padding: 16px; animation: csg-mkt-fade-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards; } " +
     ".csg-mkt-modal-sheet { width: 100%; max-width: 600px; max-height: 90dvh; display: flex; flex-direction: column; border-radius: 16px; border: 1px solid var(--border, rgba(255,255,255,0.08)); background: var(--card, #131317); color: var(--foreground, #FFFFFF); overflow: hidden; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65); animation: csg-mkt-scale-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards; backface-visibility: hidden; } " +
-    ".csg-mkt-confirm-backdrop { z-index: 99997; } " +
+    ".csg-mkt-confirm-backdrop { z-index: 2147482200; } " +
     ".csg-mkt-perm-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--border, rgba(255,255,255,0.08)); background: var(--background, #05000a); } " +
     ".csg-mkt-perm-btn { min-height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground, #87888F); font-size: 12px; font-weight: 500; cursor: pointer; } " +
     '.csg-mkt-perm-btn[aria-pressed="true"][data-perm-val="allow"] { background: color-mix(in srgb, var(--success, #7aae66) 22%, transparent); color: var(--success, #7aae66); } ' +
@@ -345,19 +345,25 @@
       .replace(/\bantigravity\b/g, "darkmatter");
   }
 
-  function esc(str) {
-    return cleanDisplayText(str)
+  function escRaw(str) {
+    return String(str == null ? "" : str)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function esc(str) {
+    return escRaw(cleanDisplayText(str));
   }
 
   function safeIconPath(raw) {
     if (!raw || typeof raw !== "string") return "";
     const s = raw.trim();
+    if (!s || /[\x00-\x1f\x7f"'<>]/.test(s)) return "";
     if (s.startsWith("/assets/plugins/") && !s.includes("..")) return s;
-    if (s.startsWith("https://")) return s;
+    if (/^https:\/\/[^\s"'<>]+$/i.test(s)) return s;
     if (s.startsWith("data:image/svg+xml;charset=utf-8,")) return s;
     return "";
   }
@@ -436,7 +442,7 @@
           : "agy-spotlight-sway-shell relative flex items-center justify-center w-full h-full rounded-[18px] bg-card ring-1 ring-border shadow-[0_12px_26px_rgba(0,0,0,0.40)]";
         const imgHtml = m.icon
           ? '<img src="' +
-            esc(m.icon) +
+            escRaw(m.icon) +
             '" alt="" class="w-full h-full rounded-[inherit] object-contain" style="width:100%;height:100%;display:block;object-fit:contain;" decoding="sync" loading="eager" referrerpolicy="no-referrer" />'
           : '<span class="text-base font-semibold text-foreground" aria-hidden="true">' +
             esc(m.fallbackGlyph) +
@@ -449,7 +455,7 @@
           '" data-testid="featured-carousel-member-tile" data-member-index="' +
           idx +
           '" data-member-id="' +
-          esc(m.id) +
+          escRaw(m.id) +
           '" data-member-name="' +
           esc(m.name) +
           '" aria-selected="' +
@@ -530,7 +536,7 @@
           '<button type="button" class="' +
           addCls +
           '" data-mkt-action="featured-add" data-plugin-id="' +
-          esc(m.id) +
+          escRaw(m.id) +
           '" data-plugin-name="' +
           esc(m.name) +
           '" aria-label="Add ' +
@@ -542,9 +548,9 @@
           addLabel +
           "</button></span>" +
           '<a href="#plugins/' +
-          esc(m.id) +
+          escRaw(m.id) +
           '" data-mkt-action="featured-details" data-plugin-id="' +
-          esc(m.id) +
+          escRaw(m.id) +
           '" data-plugin-name="' +
           esc(m.name) +
           '" aria-label="Details for ' +
@@ -586,7 +592,7 @@
     const activeCls = "bg-secondary text-foreground active";
     function tabCls(tabId) {
       const base =
-        "agy-pill inline-flex items-center justify-center h-full px-2 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary";
+        "agy-pill inline-flex items-center justify-center gap-1.5 h-full px-2 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary";
       return activeTab === tabId
         ? base + " " + activeCls
         : base + " text-secondary-foreground hover:text-foreground";
@@ -664,8 +670,14 @@
       esc(query) +
       '" />' +
       "</div></div></div>" +
-      '<button type="button" class="csg-mkt-filter-btn agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer bg-muted border border-border text-secondary-foreground hover:text-foreground agy-pill h-8 w-8 shrink-0 flex items-center justify-center rounded-lg" aria-label="Filter plugins" aria-haspopup="menu" aria-expanded="' +
+      '<button type="button" class="csg-mkt-filter-btn agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer ' +
+      (activeFilter !== "all"
+        ? "bg-secondary border border-primary/50 text-foreground"
+        : "bg-muted border border-border text-secondary-foreground hover:text-foreground") +
+      ' agy-pill h-8 w-8 shrink-0 flex items-center justify-center rounded-lg" aria-label="Filter plugins" aria-haspopup="menu" aria-expanded="' +
       (filterOpen ? "true" : "false") +
+      '" data-filter-active="' +
+      (activeFilter !== "all" ? "true" : "false") +
       '" data-testid="marketplace-filter-button" data-mkt-action="toggle-filter">' +
       FILTER_SVG_16 +
       "</button>" +
@@ -702,7 +714,7 @@
     const iconSrc = safeIconPath(p.icon);
     const iconHtml = iconSrc
       ? '<img src="' +
-        esc(iconSrc) +
+        escRaw(iconSrc) +
         '" alt="" class="rounded-[inherit] object-contain" style="width:30px;height:30px;display:block;object-fit:contain;" width="30" height="30" decoding="sync" loading="eager" referrerpolicy="no-referrer" />'
       : FALLBACK_ICON_SVG;
 
@@ -710,7 +722,7 @@
       '<div class="agy-card csg-mkt-card relative isolate rounded-xl transition-colors" data-testid="customization-card" data-card-name="' +
       esc(name) +
       '" data-plugin-id="' +
-      esc(slug) +
+      escRaw(slug) +
       '">' +
       '<div class="flex items-center gap-3 p-3 min-h-[72px]">' +
       '<div class="csg-mkt-icon-box flex items-center justify-center flex-shrink-0 overflow-hidden w-12 h-12 rounded-xl" style="width:48px;height:48px;">' +
@@ -722,9 +734,9 @@
       esc(name) +
       '" class="font-medium text-foreground truncate min-w-0 max-w-full">' +
       '<a href="#plugins/' +
-      esc(slug) +
+      escRaw(slug) +
       '" data-mkt-action="open-detail" data-plugin-id="' +
-      esc(slug) +
+      escRaw(slug) +
       '" data-plugin-name="' +
       esc(name) +
       '" class="rounded-sm after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary text-left text-foreground no-underline">' +
@@ -741,7 +753,7 @@
       '<button type="button" class="agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-6 w-6 shrink-0 rounded-md disabled:opacity-100" data-mkt-action="' +
       (installed ? "card-more" : "card-install") +
       '" data-plugin-id="' +
-      esc(slug) +
+      escRaw(slug) +
       '" data-plugin-name="' +
       esc(name) +
       '" aria-label="' +
@@ -796,7 +808,7 @@
       return host.querySelector('[data-testid="featured-carousel"]');
     }
 
-    function selectFeaturedIndex(nextIdx) {
+    function selectFeaturedIndex(nextIdx, userPicked) {
       const spot = getSpotlight();
       if (!spot) return;
       const tiles = Array.from(spot.querySelectorAll('[data-testid="featured-carousel-member-tile"]'));
@@ -804,6 +816,7 @@
       if (!tiles.length) return;
       const idx = ((nextIdx % tiles.length) + tiles.length) % tiles.length;
       spot.setAttribute("data-active-index", String(idx));
+      if (userPicked) spot.setAttribute("data-picked", "true");
 
       tiles.forEach(function (tile, i) {
         const active = i === idx;
@@ -854,7 +867,7 @@
       }, 4000);
     }
 
-    function closeFilterMenu() {
+    function closeFilterMenu(restoreFocus) {
       const menu = host.querySelector('[data-testid="marketplace-filter-menu"]');
       const btn = host.querySelector('[data-testid="marketplace-filter-button"]');
       if (menu && !menu.classList.contains("hidden")) {
@@ -863,7 +876,12 @@
         menu.hidden = true;
         menu.setAttribute("data-open", "false");
         menu.style.display = "none";
-        if (btn) btn.setAttribute("aria-expanded", "false");
+        if (btn) {
+          btn.setAttribute("aria-expanded", "false");
+          if (restoreFocus && typeof btn.focus === "function") {
+            try { btn.focus({ preventScroll: true }); } catch (_) { btn.focus(); }
+          }
+        }
         if (typeof cb.onFilterToggle === "function") cb.onFilterToggle(false);
       }
     }
@@ -872,7 +890,7 @@
       const tile = ev.target && ev.target.closest ? ev.target.closest('[data-testid="featured-carousel-member-tile"]') : null;
       if (tile && host.contains(tile)) {
         const idx = Number(tile.getAttribute("data-member-index")) || 0;
-        selectFeaturedIndex(idx);
+        selectFeaturedIndex(idx, true);
         scheduleNext();
         return;
       }
@@ -1050,34 +1068,43 @@
 
     function onKeyDown(ev) {
       if (ev.key === "Escape") {
-        closeFilterMenu();
+        closeFilterMenu(true);
         if (typeof cb.onEscape === "function") cb.onEscape();
+        return;
+      }
+      const tile = ev.target && ev.target.closest ? ev.target.closest('[data-testid="featured-carousel-member-tile"]') : null;
+      if (tile && host.contains(tile)) {
+        const spot = getSpotlight();
+        const tiles = spot ? Array.from(spot.querySelectorAll('[data-testid="featured-carousel-member-tile"]')) : [];
+        if (!tiles.length) return;
+        const cur = Number(tile.getAttribute("data-member-index")) || 0;
+        let next = null;
+        if (ev.key === "ArrowRight" || ev.key === "ArrowDown") next = (cur + 1) % tiles.length;
+        else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") next = (cur - 1 + tiles.length) % tiles.length;
+        else if (ev.key === "Home") next = 0;
+        else if (ev.key === "End") next = tiles.length - 1;
+        if (next !== null) {
+          ev.preventDefault();
+          selectFeaturedIndex(next, true);
+          scheduleNext();
+          if (tiles[next] && typeof tiles[next].focus === "function") {
+            try { tiles[next].focus({ preventScroll: true }); } catch (_) { tiles[next].focus(); }
+          }
+        }
       }
     }
 
     function onDocumentClick(ev) {
       if (host.contains(ev.target)) return;
-      closeFilterMenu();
+      closeFilterMenu(false);
       if (typeof cb.onOutsideClick === "function") cb.onOutsideClick(ev.target);
-    }
-
-    function onMouseEnter() {
-      hovered = true;
-    }
-    function onMouseLeave() {
-      hovered = false;
     }
 
     host.addEventListener("click", onClick);
     host.addEventListener("input", onInput);
     document.addEventListener("click", onDocumentClick);
     document.addEventListener("keydown", onKeyDown);
-    const spot = getSpotlight();
-    if (spot) {
-      spot.addEventListener("mouseenter", onMouseEnter);
-      spot.addEventListener("mouseleave", onMouseLeave);
-      scheduleNext();
-    }
+    scheduleNext();
 
     return function destroy() {
       if (autoTimer) clearTimeout(autoTimer);
@@ -1085,10 +1112,6 @@
       host.removeEventListener("input", onInput);
       document.removeEventListener("click", onDocumentClick);
       document.removeEventListener("keydown", onKeyDown);
-      if (spot) {
-        spot.removeEventListener("mouseenter", onMouseEnter);
-        spot.removeEventListener("mouseleave", onMouseLeave);
-      }
     };
   }
 
@@ -1301,6 +1324,14 @@
     let unsubscribeRuntime = null;
     let modalEl = null;
     let confirmEl = null;
+    let modalPrevFocus = null;
+    let confirmPrevFocus = null;
+
+    function restoreFocusEl(el) {
+      if (el && el.isConnected && typeof el.focus === "function") {
+        try { el.focus({ preventScroll: true }); } catch (_) { el.focus(); }
+      }
+    }
 
     function apiUrl(path) {
       return state.apiBase ? state.apiBase + path : path;
@@ -1419,7 +1450,7 @@
       const updateItem =
         entry && entry.updateAvailable
           ? '<button type="button" role="menuitem" data-mkt-action="plugin-update" data-plugin-id="' +
-            esc(pluginId) +
+            escRaw(pluginId) +
             '" data-plugin-name="' +
             esc(pluginName) +
             '" class="w-full text-left px-2.5 py-1.5 rounded-lg text-sm border-none bg-transparent text-foreground hover:bg-secondary/60 cursor-pointer transition-colors">Update</button>'
@@ -1427,20 +1458,20 @@
       return (
         '<div role="menu" data-mkt-role="card-menu" class="absolute right-0 top-8 z-30 min-w-[168px] rounded-xl border border-border bg-card p-1.5 shadow-xl flex flex-col gap-0.5">' +
         '<button type="button" role="menuitem" data-mkt-action="open-detail" data-plugin-id="' +
-        esc(pluginId) +
+        escRaw(pluginId) +
         '" data-plugin-name="' +
         esc(pluginName) +
         '" class="w-full text-left px-2.5 py-1.5 rounded-lg text-sm border-none bg-transparent text-secondary-foreground hover:bg-secondary/60 hover:text-foreground cursor-pointer transition-colors">Details</button>' +
         updateItem +
         '<button type="button" role="menuitem" data-mkt-action="plugin-toggle" data-plugin-id="' +
-        esc(pluginId) +
+        escRaw(pluginId) +
         '" data-plugin-name="' +
         esc(pluginName) +
         '" class="w-full text-left px-2.5 py-1.5 rounded-lg text-sm border-none bg-transparent text-secondary-foreground hover:bg-secondary/60 hover:text-foreground cursor-pointer transition-colors">' +
         (enabled ? "Disable" : "Enable") +
         "</button>" +
         '<button type="button" role="menuitem" data-mkt-action="plugin-uninstall" data-plugin-id="' +
-        esc(pluginId) +
+        escRaw(pluginId) +
         '" data-plugin-name="' +
         esc(pluginName) +
         '" class="w-full text-left px-2.5 py-1.5 rounded-lg text-sm border-none bg-transparent text-destructive hover:bg-secondary/60 cursor-pointer transition-colors">Uninstall</button>' +
@@ -1550,7 +1581,7 @@
                 esc(ep) +
                 "</code></div>" +
                 '<a href="#mcp/' +
-                esc(srv.id) +
+                escRaw(srv.id) +
                 '" class="agy-button agy-button-sm inline-flex items-center h-7 px-2.5 rounded-md border border-border bg-secondary text-xs text-foreground no-underline">Open in MCP Hub</a></div>'
               );
             })
@@ -1585,7 +1616,7 @@
                       const lbl = opt === "allow" ? "Allow" : opt === "deny" ? "Deny" : "Ask";
                       return (
                         '<button type="button" class="csg-mkt-perm-btn" data-mkt-action="set-permission" data-plugin-id="' +
-                        esc(info.id) +
+                        escRaw(info.id) +
                         '" data-perm-key="' +
                         esc(key) +
                         '" data-perm-val="' +
@@ -1667,7 +1698,7 @@
         "</div></div></div>" +
         '<div class="rounded-xl border border-border p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">' +
         '<div><span class="text-muted-foreground">Plugin ID: </span><code class="text-foreground">' +
-        esc(info.id) +
+        escRaw(info.id) +
         "</code></div>" +
         '<div><span class="text-muted-foreground">Version: </span><span class="text-foreground">v' +
         esc(info.version || "1.0.0") +
@@ -1676,7 +1707,7 @@
         esc(info.source || "catalog") +
         "</span></div>" +
         '<div><span class="text-muted-foreground">Storage: </span><code class="text-foreground break-all">' +
-        esc(storageLoc) +
+        escRaw(storageLoc) +
         "</code></div>" +
         (info.author
           ? '<div><span class="text-muted-foreground">Author: </span><span class="text-foreground">' +
@@ -1710,8 +1741,8 @@
       const iconSrc = safeIconPath(info.icon);
       const iconHtml = iconSrc
         ? '<img src="' +
-          esc(iconSrc) +
-          '" alt="" class="w-full h-full rounded-[inherit] object-contain" decoding="async" referrerpolicy="no-referrer" />'
+          escRaw(iconSrc) +
+          '" alt="" class="w-full h-full rounded-[inherit] object-contain" style="width:36px;height:36px;display:block;object-fit:contain;" decoding="async" referrerpolicy="no-referrer" />'
         : FALLBACK_ICON_SVG;
 
       const actionsHtml = isInstalled
@@ -1724,7 +1755,7 @@
           '" aria-label="Enable ' +
           esc(info.name) +
           '" data-testid="plugin-detail-toggle" data-mkt-action="plugin-toggle" data-plugin-id="' +
-          esc(info.id) +
+          escRaw(info.id) +
           '" data-plugin-name="' +
           esc(info.name) +
           '" ' +
@@ -1732,7 +1763,7 @@
           'class="csg-switch"><span class="csg-switch-thumb"></span></button></label>' +
           (info.updateAvailable
             ? '<button type="button" data-testid="plugin-detail-update" data-mkt-action="plugin-update" data-plugin-id="' +
-              esc(info.id) +
+              escRaw(info.id) +
               '" data-plugin-name="' +
               esc(info.name) +
               '" ' +
@@ -1743,7 +1774,7 @@
             : "") +
           (!info.locked
             ? '<button type="button" data-testid="plugin-detail-uninstall" data-mkt-action="plugin-uninstall" data-plugin-id="' +
-              esc(info.id) +
+              escRaw(info.id) +
               '" data-plugin-name="' +
               esc(info.name) +
               '" ' +
@@ -1751,7 +1782,7 @@
               'class="agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-destructive hover:bg-secondary border border-border h-8 text-sm rounded-lg px-3">Uninstall</button>'
             : "")
         : '<button type="button" data-testid="plugin-detail-install" data-mkt-action="card-install" data-plugin-id="' +
-          esc(info.id) +
+          escRaw(info.id) +
           '" data-plugin-name="' +
           esc(info.name) +
           '" ' +
@@ -1879,7 +1910,7 @@
           const iconSrc = safeIconPath(entry.icon || entry.logo || (detail && detail.icon));
           const iconHtml = iconSrc
             ? '<img src="' +
-              esc(iconSrc) +
+              escRaw(iconSrc) +
               '" alt="" class="rounded-[inherit] object-contain" style="width:30px;height:30px;display:block;object-fit:contain;" decoding="async" referrerpolicy="no-referrer" />'
             : FALLBACK_ICON_SVG;
 
@@ -1887,7 +1918,7 @@
             '<div class="agy-card csg-mkt-card relative isolate rounded-xl transition-colors" data-testid="customization-card" data-card-name="' +
             esc(name) +
             '" data-plugin-id="' +
-            esc(pid) +
+            escRaw(pid) +
             '">' +
             '<div class="flex items-center gap-3 p-3 min-h-[72px]">' +
             '<div class="csg-mkt-icon-box flex items-center justify-center flex-shrink-0 overflow-hidden w-12 h-12 rounded-xl" style="width:48px;height:48px;">' +
@@ -1896,12 +1927,12 @@
             '<div class="flex-1 min-w-0 flex flex-col gap-0.5 pr-2">' +
             '<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">' +
             '<a href="#plugins/' +
-            esc(pid) +
+            escRaw(pid) +
             '" data-mkt-action="open-detail" data-plugin-id="' +
-            esc(pid) +
+            escRaw(pid) +
             '" data-plugin-name="' +
             esc(name) +
-            '" class="font-medium text-foreground truncate no-underline hover:underline">' +
+            '" class="rounded-sm after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary font-medium text-foreground truncate no-underline hover:underline">' +
             esc(name) +
             "</a>" +
             renderBadgesHtml(entry) +
@@ -1919,14 +1950,14 @@
             '" ' +
             (busy ? "disabled " : "") +
             'data-mkt-action="plugin-toggle" data-plugin-id="' +
-            esc(pid) +
+            escRaw(pid) +
             '" data-plugin-name="' +
             esc(name) +
             '" class="csg-switch"><span class="csg-switch-thumb"></span></button>' +
             '<button type="button" ' +
             (busy ? "disabled " : "") +
             'data-mkt-action="plugin-uninstall" data-plugin-id="' +
-            esc(pid) +
+            escRaw(pid) +
             '" data-plugin-name="' +
             esc(name) +
             '" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 bg-transparent text-muted-foreground hover:text-destructive hover:bg-secondary border-none h-8 text-xs rounded-md px-2">Uninstall</button>' +
@@ -1948,13 +1979,26 @@
     }
 
     function renderUpdatesView() {
-      const updates = getUpdatesList();
+      const q = state.query.trim().toLowerCase();
+      const allUpdates = getUpdatesList();
+      const updates = q
+        ? allUpdates.filter(function (entry) {
+            const name = cleanDisplayText(entry.displayName || entry.name || entry.id || "").toLowerCase();
+            const desc = cleanDisplayText(entry.description || "").toLowerCase();
+            return name.indexOf(q) !== -1 || desc.indexOf(q) !== -1 || String(entry.id || "").toLowerCase().indexOf(q) !== -1;
+          })
+        : allUpdates;
       if (!updates.length) {
         return (
           '<div class="px-3 py-12 flex flex-col items-start gap-2" data-testid="plugins-updates-empty">' +
-          '<p class="m-0 text-base font-medium text-foreground">All plugins are up to date</p>' +
-          '<p class="m-0 text-sm text-muted-foreground">Installed plugins are running the latest available versions.</p>' +
-          "</div>"
+          '<p class="m-0 text-base font-medium text-foreground">' +
+          (q && allUpdates.length ? "No matching plugin updates" : "All plugins are up to date") +
+          "</p>" +
+          '<p class="m-0 text-sm text-muted-foreground">' +
+          (q && allUpdates.length
+            ? "Try clearing your search query to see available updates."
+            : "Installed plugins are running the latest available versions.") +
+          "</p></div>"
         );
       }
       const rowsHtml = updates
@@ -1964,7 +2008,7 @@
           const nextVer = entry.latestVersion || "latest";
           return (
             '<div class="agy-card csg-mkt-card rounded-xl p-3 flex flex-wrap items-center justify-between gap-3" data-testid="plugin-update-row" data-plugin-id="' +
-            esc(pid) +
+            escRaw(pid) +
             '">' +
             '<div class="min-w-0 flex-1 flex flex-col gap-0.5">' +
             '<div class="font-medium text-foreground truncate">' +
@@ -1976,7 +2020,7 @@
             esc(nextVer) +
             "</div></div>" +
             '<button type="button" data-mkt-action="plugin-update" data-plugin-id="' +
-            esc(pid) +
+            escRaw(pid) +
             '" data-plugin-name="' +
             esc(name) +
             '" class="agy-button agy-button-sm h-8 px-3 rounded-lg bg-primary text-primary-foreground border-none cursor-pointer text-xs font-medium">Update</button></div>'
@@ -2118,9 +2162,20 @@
     }
 
     function renderUninstallDialog() {
+      const hadConfirm = Boolean(confirmEl);
       if (confirmEl && confirmEl.parentNode) confirmEl.parentNode.removeChild(confirmEl);
       confirmEl = null;
-      if (!state.uninstallTarget || state.destroyed) return;
+      if (!state.uninstallTarget || state.destroyed) {
+        if (hadConfirm) {
+          const prev = confirmPrevFocus;
+          confirmPrevFocus = null;
+          restoreFocusEl(prev);
+        }
+        return;
+      }
+      if (!hadConfirm) {
+        confirmPrevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      }
       const target = state.uninstallTarget;
       const info = findPluginDetail(target.id) || { id: target.id, name: target.name, version: "1.0.0", skills: [], rules: [], slashCommands: [], mcpServers: [] };
 
@@ -2180,9 +2235,20 @@
     }
 
     function renderCustomModal() {
+      const hadModal = Boolean(modalEl);
       if (modalEl && modalEl.parentNode) modalEl.parentNode.removeChild(modalEl);
       modalEl = null;
-      if (!state.customModal || state.destroyed) return;
+      if (!state.customModal || state.destroyed) {
+        if (hadModal) {
+          const prev = modalPrevFocus;
+          modalPrevFocus = null;
+          restoreFocusEl(prev);
+        }
+        return;
+      }
+      if (!hadModal) {
+        modalPrevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      }
       const cm = state.customModal;
 
       const backdrop = createSafeEl("div", "csg-mkt-modal-backdrop");
@@ -2659,7 +2725,15 @@
             return runtime.listInstalled();
           });
       }
-      if (typeof fetch !== "function") return Promise.resolve([]);
+      if (
+        typeof fetch !== "function" ||
+        (typeof window !== "undefined" &&
+          window.__CSG_SSR_STATE__ &&
+          window.__CSG_SSR_STATE__.authenticated === false &&
+          !window.__APP_CONFIG__)
+      ) {
+        return Promise.resolve([]);
+      }
       return fetch(apiUrl("/api/plugins"), { credentials: "include" })
         .then(function (r) {
           return r && r.ok ? r.json() : null;

@@ -72,7 +72,8 @@ function esc(str) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 /* Data-driven automations list: each entry maps 1:1 to main.js Sidecar / CloudTrigger */
@@ -236,11 +237,13 @@ function getGroup(item) {
 
 function resolveEnvApiBase() {
   if (typeof window !== "undefined") {
-    if (typeof window.CSG_ORCH_API_BASE === "string" && window.CSG_ORCH_API_BASE) return window.CSG_ORCH_API_BASE;
-    if (typeof window.CSG_ENV_API_BASE === "string" && window.CSG_ENV_API_BASE) return window.CSG_ENV_API_BASE;
-    if (window.location && window.location.hostname === "cantseegravity.int.eli.gift") {
-      return "https://cantseegravity.env.int.eli.gift";
-    }
+    const configured =
+      (typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
+      (typeof window.CSG_ORCH_API_BASE === "string" && window.CSG_ORCH_API_BASE.trim()) ||
+      (typeof window.CSG_ENV_API_BASE === "string" && window.CSG_ENV_API_BASE.trim()) ||
+      (window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
+      "";
+    if (configured) return configured.replace(/\/+$/, "");
   }
   return "";
 }
@@ -599,10 +602,16 @@ const CSG_ACTIONS = {
 };
 
 let toastTimer = null;
-function showToast(msg) {
+function showToast(msg, type = "info") {
+  const clean = String(msg || "").split(/\r?\n/)[0].trim();
+  if (!clean) return;
+  if (typeof window !== "undefined" && typeof window.csgToast === "function") {
+    window.csgToast(clean, { type });
+    return;
+  }
   const el = document.querySelector('[data-role="toast"]');
   if (!el) return;
-  el.textContent = msg;
+  el.textContent = clean;
   el.classList.add("is-visible");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove("is-visible"), 2200);
@@ -1168,12 +1177,14 @@ function renderCreateView() {
       <section style="display:flex;flex-direction:column;gap:8px;">
         <h2 class="agy-section-heading">Schedule &amp; Workspace</h2>
         <div class="agy-inline-group" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-          <input type="text" class="agy-select" data-role="new-sidecar-cron" placeholder="Cron expression (e.g. 0 9 * * *)" value="${esc(d.cronExpr || scheduleToCron(d.schedule))}" aria-label="Cron expression" style="flex:1;min-width:180px;font-family:var(--font-mono);" />
-          <input type="text" class="agy-select" data-role="new-sidecar-project" placeholder="Workspace / project" value="${esc(d.projectName || "cantseegravity")}" aria-label="Workspace or project" style="flex:1;min-width:160px;" />
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
-            <input type="checkbox" data-role="new-sidecar-enabled" ${d.enabled !== false ? "checked" : ""} />
+          <input type="text" class="agy-input" data-role="new-sidecar-cron" placeholder="Cron expression (e.g. 0 9 * * *)" value="${esc(d.cronExpr || scheduleToCron(d.schedule))}" aria-label="Cron expression" style="flex:1;min-width:180px;font-family:var(--font-mono);" />
+          <input type="text" class="agy-input" data-role="new-sidecar-project" placeholder="Workspace / project" value="${esc(d.projectName || "cantseegravity")}" aria-label="Workspace or project" style="flex:1;min-width:160px;" />
+          <div style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--secondary-foreground);">
+            <button type="button" role="switch" aria-checked="${String(d.enabled !== false)}" class="agy-switch" data-role="new-sidecar-enabled" data-action="toggle-create-enabled" aria-label="Enable automation on creation">
+              <span class="agy-switch-thumb"></span>
+            </button>
             <span>Enabled</span>
-          </label>
+          </div>
         </div>
       </section>
 
@@ -1517,6 +1528,11 @@ document.addEventListener("click", (ev) => {
     render();
     return;
   }
+  if (action === "toggle-create-enabled") {
+    state.createDraft.enabled = !(state.createDraft.enabled !== false);
+    render();
+    return;
+  }
   if (action === "create-trigger-type") {
     state.createDraft.triggerType = target.dataset.trigger;
     render();
@@ -1530,6 +1546,9 @@ document.addEventListener("click", (ev) => {
       if (set.has(day) && set.size > 1) set.delete(day);
       else set.add(day);
       s.days = Array.from(set).sort((a, b) => a - b);
+      if (target.dataset.scope === "create") {
+        state.createDraft.cronExpr = scheduleToCron(s);
+      }
       render();
     }
     return;
@@ -1627,24 +1646,34 @@ document.addEventListener("change", (ev) => {
   const action = t.dataset.action;
   if (!action) return;
   const s = getScheduleRef(t.dataset.scope);
+  const syncCreateCron = () => {
+    if (t.dataset.scope === "create" && s) {
+      state.createDraft.cronExpr = scheduleToCron(s);
+    }
+  };
   if (action === "sched-repeat" && s) {
     if (t.value === "custom") { s.repeat = "days"; s.days = s.days && s.days.length ? s.days : [1, 3, 5]; }
     else if (t.value === "weekly") { s.repeat = "days"; s.days = [1]; }
     else { s.repeat = t.value; }
+    syncCreateCron();
     render();
   } else if (action === "sched-time" && s) {
     const [h, m] = t.value.split(":").map(Number);
     s.hour = h;
     s.minute = m;
+    syncCreateCron();
     render();
   } else if (action === "sched-every-hours" && s) {
     s.everyHours = Number(t.value);
+    syncCreateCron();
     render();
   } else if (action === "sched-custom-unit" && s) {
     s.repeat = t.value === "hours" ? "hours" : (t.value === "month" ? "monthly" : "days");
+    syncCreateCron();
     render();
   } else if (action === "sched-dom" && s) {
     s.dayOfMonth = Number(t.value);
+    syncCreateCron();
     render();
   } else if (action === "draft-model") {
     state.draftModel = t.value;
@@ -1664,12 +1693,18 @@ document.addEventListener("input", (ev) => {
     rerenderSearchInput(t, t.selectionStart, t.selectionEnd);
   } else if (t.dataset.testid === "new-sidecar-name") {
     state.createDraft.name = t.value;
-    const btn = resolveMount()?.querySelector('[data-testid="new-sidecar-submit"]');
+    const mount = resolveMount();
+    const btn = mount?.querySelector('[data-testid="new-sidecar-submit"]');
     if (btn) btn.disabled = !state.createDraft.name.trim() || !state.createDraft.prompt.trim();
+    const pill = mount?.querySelector('[data-testid="new-sidecar-title-required"]');
+    if (pill) pill.style.display = state.createDraft.name.trim() ? "none" : "";
   } else if (t.dataset.testid === "new-sidecar-prompt") {
     state.createDraft.prompt = t.value;
-    const btn = resolveMount()?.querySelector('[data-testid="new-sidecar-submit"]');
+    const mount = resolveMount();
+    const btn = mount?.querySelector('[data-testid="new-sidecar-submit"]');
     if (btn) btn.disabled = !state.createDraft.name.trim() || !state.createDraft.prompt.trim();
+    const pill = mount?.querySelector('[data-testid="new-sidecar-instructions-required"]');
+    if (pill) pill.style.display = state.createDraft.prompt.trim() ? "none" : "";
   } else if (t.dataset.role === "new-sidecar-cron") {
     state.createDraft.cronExpr = t.value;
   } else if (t.dataset.role === "new-sidecar-project") {

@@ -168,27 +168,6 @@ export const MENU_REGISTRY = Object.freeze([
     scrollable: true,
     items: Object.freeze([
       { id: "ws_search", kind: "search", placeholder: "Search Projects", iconId: "search", eventId: 1320, rect: { x: 695, y: 463, w: 202, h: 23 } },
-      { id: "ws_cantseegravity", kind: "action", label: "cantseegravity", iconId: "folder_project", checked: true, role: "menuitem", eventId: 1321, rect: { x: 667, y: 498, w: 238, h: 27 } },
-      { id: "ws_vibeos", kind: "action", label: "vibeos", iconId: "folder_project", role: "menuitem", eventId: 1322, rect: { x: 697, y: 529, w: 180, h: 19 } },
-      { id: "ws_holywisp", kind: "action", label: "holyWisp", iconId: "folder_project", role: "menuitem", eventId: 1323, rect: { x: 697, y: 557, w: 180, h: 19 } },
-      { id: "ws_krunknative", kind: "action", label: "KrunkNative", iconId: "folder_project", role: "menuitem", eventId: 1324, rect: { x: 697, y: 584, w: 180, h: 19 } },
-      { id: "ws_powermouse", kind: "action", label: "powerMouse", iconId: "folder_project", role: "menuitem", eventId: 1325, rect: { x: 697, y: 612, w: 180, h: 19 } },
-      { id: "ws_infra", kind: "action", label: "infra", iconId: "folder_project", role: "menuitem", eventId: 1326, rect: { x: 697, y: 639, w: 180, h: 19 } },
-      { id: "ws_holt", kind: "action", label: "holt", iconId: "folder_project", role: "menuitem", eventId: 1327, rect: { x: 697, y: 667, w: 180, h: 19 } },
-      { id: "ws_fracital", kind: "action", label: "fracital", iconId: "folder_project", role: "menuitem", eventId: 1328, rect: { x: 667, y: 691, w: 238, h: 27 } },
-      { id: "ws_kewl", kind: "action", label: "kewl", iconId: "folder_project", role: "menuitem", eventId: 1329, rect: { x: 697, y: 722, w: 180, h: 19 } },
-      { id: "ws_poppytroppy", offscreen: true, kind: "action", label: "poppytroppy", iconId: "folder_project", role: "menuitem", eventId: 1329, rect: { x: 667, y: 746, w: 238, h: 27 } },
-      { id: "ws_estrogen", offscreen: true, kind: "action", label: "estrogen", iconId: "folder_project", role: "menuitem", eventId: 1329, rect: { x: 667, y: 773, w: 238, h: 27 } },
-      { id: "ws_wisp_baby", offscreen: true, kind: "action", label: "wisp.baby", iconId: "folder_project", role: "menuitem", eventId: 1329, rect: { x: 667, y: 801, w: 238, h: 27 } },
-      { id: "ws_flyinggorilla", offscreen: true, kind: "action", label: "FlyingGorilla", iconId: "folder_project", role: "menuitem", eventId: 1329, rect: { x: 667, y: 828, w: 238, h: 27 } },
-      { id: "ws_abstractv2", offscreen: true, kind: "action", label: "abstractv2", iconId: "folder_project", role: "menuitem", eventId: 1329, rect: { x: 667, y: 856, w: 238, h: 27 } },
-      { id: "ws_website2", offscreen: true, kind: "action", label: "website2", iconId: "folder_project", role: "menuitem", eventId: 1329, rect: { x: 667, y: 883, w: 238, h: 27 } },
-      { id: "ws_systemya", offscreen: true, kind: "action", label: "SystemYA", iconId: "folder_project", role: "menuitem", eventId: 1329, rect: { x: 667, y: 911, w: 238, h: 27 } },
-      { id: "ws_home", offscreen: true, kind: "action", label: "home", iconId: "folder_project", role: "menuitem", eventId: 1329, rect: { x: 667, y: 939, w: 238, h: 27 } },
-      { id: "ws_stompv1", offscreen: true, kind: "action", label: "stompV1", iconId: "folder_project", role: "menuitem", eventId: 1329, rect: { x: 667, y: 966, w: 238, h: 27 } },
-      { id: "ws_cloaks", offscreen: true, kind: "action", label: "cloaks-fracital", iconId: "folder_project", role: "menuitem", eventId: 1329, rect: { x: 667, y: 994, w: 238, h: 27 } },
-      { id: "ws_specifications", offscreen: true, kind: "action", label: "specifications", iconId: "folder_project", role: "menuitem", eventId: 1329, rect: { x: 667, y: 1021, w: 238, h: 27 } },
-      { id: "ws_cli_project", offscreen: true, kind: "action", label: "CLI Project", iconId: "folder_project", role: "menuitem", eventId: 1329, rect: { x: 667, y: 1049, w: 238, h: 27 } },
       { id: "ws_sep_1", kind: "separator", footer: true, rect: { x: 663, y: 622, w: 246, h: 1 } },
       { id: "ws_new_project", kind: "action", label: "New Project", iconId: "folder_plus", footer: true, role: "menuitem", eventId: 1330, rect: { x: 695, y: 769, w: 72, h: 19 } },
       { id: "ws_sep_2", kind: "separator", footer: true, rect: { x: 663, y: 796, w: 246, h: 1 } },
@@ -255,13 +234,7 @@ export const MENU_REGISTRY = Object.freeze([
     items: Object.freeze([
       { id: "search_scope", domId: "csg-mi-search-scope", kind: "button", label: "Conversations", role: "button", eventId: 1360, rect: { x: 600, y: 251, w: 133, h: 28 } },
       { id: "search_input", domId: "csg-mi-search-input", kind: "search", placeholder: "Search for conversations...", iconId: "search", eventId: 1361, rect: { x: 732, y: 255, w: 473, h: 20 } },
-      { id: "search_filter", domId: "csg-mi-search-filter", kind: "button", label: "", ariaLabel: "Sort and filter conversations", role: "button", eventId: 1362, rect: { x: 1206, y: 253, w: 24, h: 24 } },
-      { id: "search_row_0", domId: "csg-mi-search-row-0", kind: "action", label: "cantseegravity", inlineSub: "cantseegravity", shortcut: "3m", checked: true, role: "option", eventId: 1363, rect: { x: 600, y: 288, w: 630, h: 32 } },
-      { id: "search_row_1", domId: "csg-mi-search-row-1", kind: "action", label: "kruger", inlineSub: "KrunkNative", shortcut: "7m", role: "option", eventId: 1364, rect: { x: 600, y: 322, w: 630, h: 32 } },
-      { id: "search_row_2", domId: "csg-mi-search-row-2", kind: "action", label: "holyWisp", inlineSub: "holyWisp", shortcut: "8m", role: "option", eventId: 1365, rect: { x: 600, y: 356, w: 630, h: 32 } },
-      { id: "search_row_3", domId: "csg-mi-search-row-3", kind: "action", label: "vibeOS", inlineSub: "vibeos", shortcut: "12m", role: "option", eventId: 1366, rect: { x: 600, y: 390, w: 630, h: 32 } },
-      { id: "search_row_4", domId: "csg-mi-search-row-4", kind: "action", label: "powerMouse", inlineSub: "powerMouse", shortcut: "1h", role: "option", eventId: 1367, rect: { x: 600, y: 424, w: 630, h: 32 } },
-      { id: "search_more", domId: "csg-mi-search-more", kind: "action", label: "Show 96 more...", role: "option", eventId: 1368, rect: { x: 600, y: 1308, w: 630, h: 32 } }
+      { id: "search_filter", domId: "csg-mi-search-filter", kind: "button", label: "", ariaLabel: "Sort and filter conversations", role: "button", eventId: 1362, rect: { x: 1206, y: 253, w: 24, h: 24 } }
     ])
   }),
 

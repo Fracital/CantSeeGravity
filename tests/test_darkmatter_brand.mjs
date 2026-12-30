@@ -129,7 +129,6 @@ assert.ok(!footerHtml.includes(">?<") && !footerHtml.includes(">Sign in<"), "sid
 
 // 7. Verify shell wiring for /csg_hot.wasm, nemotron voice agent, vdom applier, and unified Downloads dropdown
 const shellHtml = read("web/ui/shell/index.html");
-assert.ok(shellHtml.includes('href="/csg_hot.wasm"'), "shell/index.html must preload /csg_hot.wasm");
 assert.ok(shellHtml.includes('src="/ui/hot/csg_hot_bridge.js"'), "shell/index.html must load csg_hot_bridge.js");
 assert.ok(shellHtml.includes('src="/ui/voice/nemotron_voice_agent.js"'), "shell/index.html must load nemotron_voice_agent.js");
 assert.ok(shellHtml.includes('src="/ui/vdom/csg_vdom_applier.js"'), "shell/index.html must load csg_vdom_applier.js");

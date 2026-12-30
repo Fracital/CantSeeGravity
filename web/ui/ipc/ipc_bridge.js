@@ -69,10 +69,14 @@
         if (changes && typeof changes === "object") {
           Object.keys(changes).forEach(function (k) {
             var v = changes[k];
-            if (v === null || v === undefined) {
-              window.localStorage.removeItem(STORAGE_PREFIX + k);
-            } else {
-              window.localStorage.setItem(STORAGE_PREFIX + k, JSON.stringify(v));
+            try {
+              if (v === null || v === undefined) {
+                window.localStorage.removeItem(STORAGE_PREFIX + k);
+              } else {
+                window.localStorage.setItem(STORAGE_PREFIX + k, JSON.stringify(v));
+              }
+            } catch (_storageErr) {
+              /* Ignore QuotaExceededError / SecurityError so callers never crash. */
             }
           });
           storageListeners.forEach(function (cb) { cb(changes); });
@@ -203,12 +207,15 @@
       zoomOut: function () {},
       resetZoom: function () {},
       openExternal: function (url) {
-        if (
-          typeof url === "string" &&
-          /^[a-z][a-z0-9+.-]*:/i.test(url) &&
-          !/^(?:javascript|vbscript|data):/i.test(url)
-        ) {
-          if (typeof window.open === "function") window.open(url, "_blank", "noopener,noreferrer");
+        if (typeof url === "string") {
+          var clean = url.trim();
+          if (
+            clean &&
+            !/[\x00-\x1f\x7f]/.test(clean) &&
+            /^(?:https?:\/\/|mailto:)/i.test(clean)
+          ) {
+            if (typeof window.open === "function") window.open(clean, "_blank", "noopener,noreferrer");
+          }
         }
         return Promise.resolve();
       },

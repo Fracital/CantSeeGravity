@@ -78,15 +78,26 @@ function findComposerAnchor() {
   return null;
 }
 
+function isSafeThumbSrc(raw) {
+  const s = String(raw || "").trim();
+  if (!s || /[\x00-\x1f\x7f"'<>]/.test(s)) return false;
+  if (/^https?:\/\/[^\s"'<>]+$/i.test(s)) return true;
+  if (/^\/(?!\/|\\)[^\s"'<>]*$/.test(s)) return true;
+  if (/^blob:https?:\/\//i.test(s)) return true;
+  if (/^data:image\/(?:png|jpe?g|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i.test(s)) return true;
+  return false;
+}
+
 function getImageThumbs(attachments) {
   if (!Array.isArray(attachments)) return [];
   const thumbs = [];
   for (const att of attachments) {
     if (!att) continue;
-    const url = String(att.dataUrl || att.url || att.src || "");
-    const mime = String(att.mime || att.mimeType || "");
+    const url = String(att.dataUrl || att.url || att.src || "").trim();
+    const mime = String(att.mime || att.mimeType || "").toLowerCase();
     const name = String(att.filename || att.name || "");
-    if (url && (mime.startsWith("image/") || /^data:image\//i.test(url) || /\.(png|jpe?g|webp|gif)$/i.test(name))) {
+    if (mime === "image/svg+xml" || /^data:image\/svg\+xml/i.test(url)) continue;
+    if (isSafeThumbSrc(url) && (mime.startsWith("image/") || /^data:image\//i.test(url) || /\.(png|jpe?g|webp|gif|avif)$/i.test(name))) {
       thumbs.push({ url, alt: name || "Queued attachment" });
     }
   }

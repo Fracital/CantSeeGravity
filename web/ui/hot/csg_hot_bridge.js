@@ -202,9 +202,12 @@ export function initFromBytesSync(bytes) {
   }
 }
 
+let initSource = null;
+
 export async function initHotWasm(source = "/csg_hot.wasm") {
   if (isReady()) return true;
-  if (initPromise && !source) return initPromise;
+  if (initPromise && (!source || source === initSource)) return initPromise;
+  initSource = source;
   const p = (async () => {
     try {
       const imports = createWasiStubs();
@@ -580,6 +583,142 @@ export function fuzzyBatch(query, items, opts) {
   }
 }
 
+const ACCT_RING_LEVELS = ["unknown", "ok", "warn", "low"];
+const ACCT_PLAN_KEYS = ["unknown", "free", "standard", "teams", "pro", "enterprise", "max", "ultra"];
+const ACCT_PLAN_LABELS = ["", "Free", "Standard", "Teams", "Pro", "Enterprise", "Max", "Ultra"];
+
+export function evalAccountRing(remainingFrac, disabledGated = false, radius = 8) {
+  if (!isReady() || typeof wasmExports?.csg_hot_accounts_eval_ring !== "function") return null;
+  try {
+    ensureViews();
+    const dv = new DataView(memBuf);
+    const f = typeof remainingFrac === "number" && Number.isFinite(remainingFrac) ? remainingFrac : -1;
+    dv.setFloat64(inPtr, f, true);
+    dv.setUint32(inPtr + 8, disabledGated ? 1 : 0, true);
+    dv.setFloat32(inPtr + 12, radius > 0 ? radius : 8, true);
+    const outBytes = wasmExports.csg_hot_accounts_eval_ring(16) >>> 0;
+    if (outBytes < 32 || outBytes > outCap) return null;
+    const known = dv.getUint32(outPtr, true) !== 0;
+    const levelIdx = dv.getUint32(outPtr + 4, true);
+    const pct = dv.getInt32(outPtr + 8, true);
+    const dash = dv.getFloat64(outPtr + 16, true);
+    const circumference = dv.getFloat64(outPtr + 24, true);
+    return {
+      known,
+      level: ACCT_RING_LEVELS[levelIdx] || "unknown",
+      pct: known ? pct : null,
+      dash,
+      circumference
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function processAccountsPool(entries, opts = {}) {
+  if (!isReady() || typeof wasmExports?.csg_hot_accounts_process !== "function") return null;
+  if (!Array.isArray(entries)) return null;
+  const count = Math.min(entries.length, 256);
+  try {
+    ensureViews();
+    const dv = new DataView(memBuf);
+    const activeKey = String(opts.activeKey || "");
+    const hidePii = Boolean(opts.hidePii);
+    const fallbackInPool = opts.fallbackFirstInPool !== false;
+    const batchFlags = (hidePii ? 1 : 0) | (fallbackInPool ? 2 : 0);
+
+    let pos = 16;
+    const akeyLen = activeKey ? encodeIntoInBuf(activeKey, pos) : 0;
+    if (akeyLen < 0) return null;
+    pos += akeyLen;
+
+    dv.setUint32(inPtr + 0, count, true);
+    dv.setUint32(inPtr + 4, batchFlags, true);
+    dv.setUint32(inPtr + 8, akeyLen, true);
+    dv.setUint32(inPtr + 12, 0, true);
+
+    for (let i = 0; i < count; i++) {
+      const e = entries[i] || {};
+      if (pos + 32 >= inCap) return null;
+      const recStart = pos;
+      memU8[inPtr + recStart + 0] = Number(e.providerCode || 0) & 0xff;
+      memU8[inPtr + recStart + 1] = Number(e.ringDisabledMask || 0) & 0xff;
+      dv.setUint16(inPtr + recStart + 2, 0, true);
+      dv.setUint32(inPtr + recStart + 4, Number(e.flags || 0) >>> 0, true);
+      const rings = Array.isArray(e.ringFracs) ? e.ringFracs : [];
+      for (let c = 0; c < 4; c++) {
+        const v = rings[c];
+        dv.setFloat32(inPtr + recStart + 8 + c * 4, typeof v === "number" && Number.isFinite(v) ? v : -1, true);
+      }
+      pos = recStart + 32;
+      const kLen = encodeIntoInBuf(String(e.key || ""), pos);
+      if (kLen < 0) return null;
+      pos += kLen;
+      const emLen = encodeIntoInBuf(String(e.email || ""), pos);
+      if (emLen < 0) return null;
+      pos += emLen;
+      const nkLen = encodeIntoInBuf(String(e.nickname || ""), pos);
+      if (nkLen < 0) return null;
+      pos += nkLen;
+      const plLen = encodeIntoInBuf(String(e.plan || ""), pos);
+      if (plLen < 0) return null;
+      pos += plLen;
+
+      dv.setUint16(inPtr + recStart + 24, kLen, true);
+      dv.setUint16(inPtr + recStart + 26, emLen, true);
+      dv.setUint16(inPtr + recStart + 28, nkLen, true);
+      dv.setUint16(inPtr + recStart + 30, plLen, true);
+    }
+
+    const outBytes = wasmExports.csg_hot_accounts_process(pos) >>> 0;
+    const expected = 16 + count * 4 + count * 24;
+    if (outBytes < expected || outBytes > outCap) return null;
+
+    const outCount = dv.getUint32(outPtr + 0, true);
+    const activeIndex = dv.getInt32(outPtr + 4, true);
+    const sortedIndices = new Array(outCount);
+    let op = outPtr + 16;
+    for (let i = 0; i < outCount; i++) {
+      sortedIndices[i] = dv.getUint32(op, true);
+      op += 4;
+    }
+
+    const rows = new Array(outCount);
+    for (let i = 0; i < outCount; i++) {
+      const lo = dv.getUint32(op + 0, true);
+      const hi = dv.getUint32(op + 4, true);
+      const badges = dv.getUint32(op + 8, true);
+      const planKind = memU8[op + 12];
+      const planRank = memU8[op + 13];
+      const ringLevels = [
+        ACCT_RING_LEVELS[memU8[op + 14]] || "unknown",
+        ACCT_RING_LEVELS[memU8[op + 15]] || "unknown",
+        ACCT_RING_LEVELS[memU8[op + 16]] || "unknown",
+        ACCT_RING_LEVELS[memU8[op + 17]] || "unknown"
+      ];
+      const ringPcts = [
+        dv.getInt8(op + 18),
+        dv.getInt8(op + 19),
+        dv.getInt8(op + 20),
+        dv.getInt8(op + 21)
+      ];
+      rows[i] = {
+        sig: `${hi.toString(16)}_${lo.toString(16)}`,
+        badges,
+        planKey: ACCT_PLAN_KEYS[planKind] || "unknown",
+        planLabel: ACCT_PLAN_LABELS[planKind] || "",
+        planRank,
+        ringLevels,
+        ringPcts
+      };
+      op += 24;
+    }
+    return { activeIndex, sortedIndices, rows };
+  } catch {
+    return null;
+  }
+}
+
 export { initHotWasm as init, diffLinesRaw as diffLines };
 
 export const CSGHot = Object.freeze({
@@ -597,7 +736,9 @@ export const CSGHot = Object.freeze({
   renderMarkdown,
   parseAnsiSegments,
   parseAnsiRaw,
-  fuzzyBatch
+  fuzzyBatch,
+  evalAccountRing,
+  processAccountsPool
 });
 
 if (typeof globalThis !== "undefined") {

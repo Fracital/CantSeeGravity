@@ -424,22 +424,51 @@ const QR_MODAL_SHELL_CSS = `
   to { opacity: 1; }
 }
 @keyframes modalScaleIn {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+  from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes qrSpinnerRotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 .animate-modalFadeIn {
-  animation: modalFadeIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: modalFadeIn 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .animate-backdropFadeIn {
-  animation: modalFadeIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: modalFadeIn 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .animate-modalScaleIn {
-  animation: modalScaleIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: modalScaleIn 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.csg-qr-spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: 2px solid var(--border, rgba(255, 255, 255, 0.14));
+  border-top-color: var(--foreground, #ffffff);
+  animation: qrSpinnerRotate 700ms linear infinite;
+}
+#qr-sync-frame {
+  border-radius: 16px !important;
+}
+#qr-sync-svg-slot[data-qr-slot-fallback] {
+  background: var(--muted, rgba(255, 255, 255, 0.05)) !important;
+  color: var(--secondary-foreground, #bcbdc6) !important;
+  border: 1px solid var(--card-border, var(--border, rgba(255, 255, 255, 0.08))) !important;
+  box-shadow: none !important;
 }
 [data-modal-shell][data-closed] {
   animation: none;
   transition: none;
   pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-modalFadeIn,
+  .animate-backdropFadeIn,
+  .animate-modalScaleIn,
+  .csg-qr-spinner {
+    animation: none !important;
+  }
 }
 `;
 
@@ -456,6 +485,7 @@ const ICON_PATHS = Object.freeze({
   copy: "M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z",
   check: "M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z",
   close: "M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z",
+  alert: "M480-280q17 0 28.5-11.5T520-320q0-17-11.5-28.5T480-360q-17 0-28.5 11.5T440-320q0 17 11.5 28.5T480-280Zm-40-160h80v-240h-80v240Zm40 360q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Z",
 });
 
 function clearElementChildren(el) {
@@ -680,7 +710,6 @@ function buildQrModalDom(doc, rootId) {
   const closeBtn = createEl(doc, "button", {
     id: "qr-sync-close",
     type: "button",
-    "data-autofocus": "true",
     class: BTN_ICON_CLASS,
     title: "Close",
     "aria-label": "Close",
@@ -740,14 +769,14 @@ function buildQrModalDom(doc, rootId) {
   const svgSlot = createEl(doc, "div", {
     id: "qr-sync-svg-slot",
     class:
-      "mx-auto flex h-[240px] w-[240px] items-center justify-center overflow-hidden rounded-xl bg-white text-[#0d0d11] shadow-md",
+      "mx-auto flex h-[240px] w-[240px] flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-border bg-muted p-5 text-center text-secondary-foreground",
     "aria-label": "Enrollment QR code",
   });
   const ttlEl = createEl(
     doc,
     "div",
-    { id: "qr-sync-ttl", class: "text-center text-sm text-muted-foreground tabular-nums" },
-    "Expires in 05:00"
+    { id: "qr-sync-ttl", class: "text-center text-sm text-muted-foreground tabular-nums", hidden: true },
+    ""
   );
   const presActions = createEl(doc, "div", { class: "flex items-center justify-center gap-2" });
   const toggleWordsBtn = createEl(
@@ -1106,7 +1135,7 @@ export class QrSyncModalController {
     dispatchQrJs2Wasm(J2W_QR_NODE.modalOpen, J2W_EV_CLICK, {
       mode: startScan ? "scan" : "present",
     });
-    const firstFocusable = root.querySelector('[data-autofocus="true"]') || root.querySelector(FOCUSABLE_SEL);
+    const firstFocusable = root.querySelector('[data-autofocus="true"]') || dialog || root.querySelector(FOCUSABLE_SEL);
     if (firstFocusable instanceof HTMLElement) firstFocusable.focus({ preventScroll: true });
 
     if (startScan) {
@@ -1635,9 +1664,11 @@ export class QrSyncModalController {
       badge.textContent = labels[this.state] || this.state;
     }
     const copyBtn = root.querySelector("#qr-copy-all-words");
+    const hasWords = this.words.length === QR_SPEC_LIMITS.WORD_COUNT;
     if (copyBtn) {
       const isCopied = this.state === "copied";
       setButtonIcon(copyBtn, isCopied ? "check" : "copy");
+      copyBtn.disabled = !hasWords;
       copyBtn.setAttribute("title", isCopied ? "Copied 25 sync words" : "Copy 25 sync words");
       copyBtn.setAttribute("aria-label", isCopied ? "Copied 25 sync words" : "Copy 25 sync words");
       if (isCopied) {
@@ -1646,10 +1677,103 @@ export class QrSyncModalController {
         copyBtn.removeAttribute("data-copied");
       }
     }
+    const toggleWordsBtn = root.querySelector("#qr-toggle-words");
+    if (toggleWordsBtn) {
+      toggleWordsBtn.hidden = !hasWords;
+    }
+    const ttlEl = root.querySelector("#qr-sync-ttl");
+    if (ttlEl) {
+      if (this.state === "ready" || this.state === "copied") {
+        ttlEl.hidden = false;
+      } else if (this.state === "expired") {
+        ttlEl.hidden = false;
+        ttlEl.textContent = "Code expired";
+      } else {
+        ttlEl.hidden = true;
+      }
+    }
+    const slot = root.querySelector("#qr-sync-svg-slot");
+    if (slot) {
+      const doc = slot.ownerDocument || (typeof document !== "undefined" ? document : null);
+      if (this.state === "ready" || this.state === "copied") {
+        slot.className =
+          "mx-auto flex h-[240px] w-[240px] items-center justify-center overflow-hidden rounded-xl bg-white text-[#0d0d11] shadow-md";
+        slot.removeAttribute("data-qr-slot-fallback");
+        if (slot.style) {
+          slot.style.removeProperty("background");
+          slot.style.removeProperty("color");
+          slot.style.removeProperty("border");
+        }
+      } else if (this.state === "failed" && doc) {
+        slot.className =
+          "mx-auto flex h-[240px] w-[240px] flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-border bg-muted p-5 text-center text-secondary-foreground";
+        slot.setAttribute("data-qr-slot-fallback", "failed");
+        if (slot.style) {
+          slot.style.background = "var(--muted, rgba(255, 255, 255, 0.05))";
+          slot.style.color = "var(--secondary-foreground, #bcbdc6)";
+          slot.style.border = "1px solid var(--card-border, var(--border, rgba(255, 255, 255, 0.08)))";
+        }
+        clearElementChildren(slot);
+        const iconWrap = createEl(doc, "div", { class: "text-error opacity-90 mb-0.5" });
+        const alertSvg = createIconSvgElement(doc, "alert");
+        if (alertSvg) {
+          alertSvg.setAttribute("width", "28");
+          alertSvg.setAttribute("height", "28");
+          iconWrap.appendChild(alertSvg);
+        }
+        const heading = createEl(
+          doc,
+          "div",
+          { class: "text-sm font-medium text-foreground" },
+          "QR code unavailable"
+        );
+        const detail = createEl(
+          doc,
+          "div",
+          { class: "text-xs text-muted-foreground leading-relaxed" },
+          this.errorMessage || "Unable to reach Sync Hub"
+        );
+        const hint = createEl(
+          doc,
+          "div",
+          { class: "text-xs text-muted-foreground/80 mt-1" },
+          "Retry below or switch to Scan / Paste Code"
+        );
+        slot.append(iconWrap, heading, detail, hint);
+      } else if (this.state === "generating" && doc) {
+        slot.className =
+          "mx-auto flex h-[240px] w-[240px] flex-col items-center justify-center gap-2.5 overflow-hidden rounded-xl border border-border bg-muted p-5 text-center text-muted-foreground";
+        slot.setAttribute("data-qr-slot-fallback", "generating");
+        clearElementChildren(slot);
+        const spinner = createEl(doc, "div", { class: "csg-qr-spinner", "aria-hidden": "true" });
+        const label = createEl(doc, "div", { class: "text-xs text-muted-foreground" }, "Generating QR code...");
+        slot.append(spinner, label);
+      } else if (this.state === "expired" && doc) {
+        slot.className =
+          "mx-auto flex h-[240px] w-[240px] flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-border bg-muted p-5 text-center text-secondary-foreground";
+        slot.setAttribute("data-qr-slot-fallback", "expired");
+        clearElementChildren(slot);
+        const heading = createEl(
+          doc,
+          "div",
+          { class: "text-sm font-medium text-foreground" },
+          "Enrollment code expired"
+        );
+        const hint = createEl(
+          doc,
+          "div",
+          { class: "text-xs text-muted-foreground leading-relaxed" },
+          "Click Regenerate to mint a fresh QR code"
+        );
+        slot.append(heading, hint);
+      }
+    }
     const regenBtn = root.querySelector("#qr-sync-regenerate");
     if (regenBtn) {
-      regenBtn.hidden =
-        this.mode !== "present" || (this.state !== "expired" && this.state !== "failed");
+      const showRegen = this.mode === "present" && (this.state === "expired" || this.state === "failed");
+      regenBtn.hidden = !showRegen;
+      regenBtn.textContent = this.state === "failed" ? "Retry" : "Regenerate";
+      regenBtn.className = showRegen ? BTN_PRIMARY_CLASS : BTN_SECONDARY_CLASS;
     }
   }
 

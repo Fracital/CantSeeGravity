@@ -563,18 +563,20 @@ export function renderAutomationsConnectBannerHtml(state = {}) {
   const s = normalizeAutomationsState(state);
   if (!s.showConnectBanner) return "";
   const message = s.pendingOptionNames.length > 0
-    ? `Connect your account to authorize ${s.pendingOptionNames.join(", ")} for remote automations.`
-    : "Connect your account to run automations while you are away.";
-  const btnText = s.isAuthorizingCredentials ? "Connecting..." : "Connect";
+    ? `Connect an account for ${s.pendingOptionNames.join(", ")} so the agent can run automations while you're offline.`
+    : "Connect an account so the agent can run automations while you're offline.";
+  const btnText = s.isAuthorizingCredentials ? "Refreshing credentials..." : "Connect";
   const disabledAttr = s.isAuthorizingCredentials ? " disabled" : "";
 
   return (
-    '<div data-testid="remote-automation-oauth-consent-callout" class="flex items-center justify-between gap-3 rounded-lg border border-border bg-secondary/40 px-3 py-2 text-foreground">' +
-    '<div class="flex items-center gap-2 text-left">' +
-    SVG_WARNING_16 +
+    '<div class="agy-pad-x">' +
+    '<div data-testid="remote-automation-oauth-consent-callout" class="agy-oauth-callout">' +
+    '<div class="agy-oauth-callout-text">' +
+    `<span class="agy-oauth-callout-icon">${SVG_WARNING_16}</span>` +
     `<span>${escapeHtml(message)}</span>` +
     "</div>" +
-    `<button type="button" data-testid="remote-automation-authorize-credentials"${disabledAttr} class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-base rounded-md gap-1.5 px-2.5 shrink-0">${escapeHtml(btnText)}</button>` +
+    `<button type="button" data-testid="remote-automation-authorize-credentials" data-action="authorize-offline-credentials"${disabledAttr} class="agy-btn agy-btn-secondary agy-btn-sm">${escapeHtml(btnText)}</button>` +
+    "</div>" +
     "</div>"
   );
 }
@@ -584,17 +586,17 @@ export function renderAutomationsSetupChatCardHtml(state = {}) {
   if (!s.showSetupInChatCard) return "";
 
   return (
-    '<div class="px-3">' +
-    '<section data-testid="remote-automation-chat-card" aria-label="Set up automations in chat" class="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3.5 @min-[640px]/sidecars:flex-row @min-[640px]/sidecars:items-center @min-[640px]/sidecars:justify-between">' +
-    '<div class="flex items-start gap-3 min-w-0">' +
-    `<span aria-hidden="true" class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">${SVG_AUTO_AWESOME_18}</span>` +
-    '<div class="min-w-0">' +
-    '<p class="m-0 text-compact font-medium text-foreground">Set up automations in chat</p>' +
-    '<p class="m-0 mt-0.5 text-sm leading-relaxed text-muted-foreground">Describe what you want automated and Darkmatter will configure the schedule and prompt for you.</p>' +
+    '<div class="agy-pad-x">' +
+    '<section data-testid="remote-automation-chat-card" aria-label="Set up remote automation in chat" class="agy-remote-chat-card">' +
+    '<div class="agy-remote-chat-lead">' +
+    `<span aria-hidden="true" class="agy-remote-chat-icon">${SVG_AUTO_AWESOME_18}</span>` +
+    '<div class="agy-remote-chat-copy">' +
+    '<p class="agy-remote-chat-title">Set up or change a remote automation in chat</p>' +
+    '<p class="agy-remote-chat-body">Describe what should run and when - the agent will ask any follow-up questions and configure the schedule for you.</p>' +
     "</div>" +
     "</div>" +
-    '<div class="flex shrink-0 items-center gap-2 pl-11 @min-[640px]/sidecars:pl-0">' +
-    `<button type="button" data-testid="remote-automation-chat-setup" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-7 text-base rounded-md gap-1.5 pl-2.5 pr-3"><span class="shrink-0 flex items-center">${SVG_CHAT_14}</span>Set up in chat</button>` +
+    '<div class="agy-remote-chat-actions">' +
+    `<button type="button" data-testid="remote-automation-chat-setup" data-action="setup-remote-in-chat" class="agy-btn agy-btn-primary agy-btn-sm"><span class="shrink-0 flex items-center">${SVG_CHAT_14}</span>Set up in chat</button>` +
     "</div>" +
     "</section>" +
     "</div>"

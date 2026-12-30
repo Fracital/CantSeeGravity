@@ -450,7 +450,9 @@ export function buildThemeCss(presetOrName, customOpts) {
   const codeFg = t.name === "tmobile-card"
     ? "#f472b6"
     : (t.light ? t.accent : `color-mix(in srgb, ${t.accent} 55%, #ffffff)`);
-  return `:root, html.agy-custom-theme-active, html.agy-custom-theme-active body, body[data-agy-theme], [data-csg-theme="${t.name}"] {
+  const glassHighlight = t.light ? "rgba(255, 255, 255, 0.85)" : "rgba(255, 255, 255, 0.09)";
+  const selBlue = t.native ? "#2f71e3" : t.accent;
+  return `:root, html.agy-custom-theme-active, html.agy-custom-theme-active body, html.agy-custom-theme-active body.dark, body[data-agy-theme], body[data-agy-theme].dark, body[data-csg-theme="${t.name}"], [data-csg-theme="${t.name}"] {
   --agy-theme-bg: ${t.bg};
   --agy-theme-sidebar: ${t.sidebar};
   --agy-theme-sidebar-active: ${t.selectedBg};
@@ -488,47 +490,118 @@ export function buildThemeCss(presetOrName, customOpts) {
   --agy-hover-fg: ${t.hoverFg};
   --agy-text: ${t.fg};
   --agy-accent: ${t.accent};
-  --background: ${t.bg};
-  --color-background: ${t.bg};
-  --shell: ${t.bg};
-  --shell-canvas: ${t.bg};
-  --sidebar: ${t.sidebar};
-  --color-sidebar: ${t.sidebar};
-  --sidebar-secondary: ${t.selectedBg};
-  --sidebar-accent: ${t.hoverBg};
-  --sidebar-muted: color-mix(in srgb, ${t.fg} 4.8%, transparent);
-  --color-sidebar-muted: color-mix(in srgb, ${t.fg} 4.8%, transparent);
-  --card: ${t.card};
-  --card-border: ${t.border};
-  --glass: ${t.card};
-  --glass-border: ${t.composerBorder};
-  --secondary: ${t.secondary};
-  --secondary-foreground: ${t.fg};
-  --muted: ${t.muted};
-  --muted-foreground: ${t.fgMuted};
-  --placeholder: ${t.placeholder};
-  --color-placeholder: ${t.placeholder};
-  --foreground: ${t.fg};
-  --border: ${t.border};
-  --primary: ${t.accent};
-  --primary-foreground: ${t.accentFg};
-  --accent: ${t.hoverBg};
-  --color-accent: ${t.hoverBg};
-  --accent-foreground: ${t.hoverFg};
-  --accent-hover: ${t.accentHover};
-  --link: ${t.linkColor};
-  --color-link: ${t.linkColor};
+  --body-background: ${t.bg} !important;
+  --background: ${t.bg} !important;
+  --color-background: ${t.bg} !important;
+  --shell: ${t.bg} !important;
+  --shell-canvas: ${t.bg} !important;
+  --sidebar: ${t.sidebar} !important;
+  --color-sidebar: ${t.sidebar} !important;
+  --sidebar-secondary: ${t.selectedBg} !important;
+  --sidebar-accent: ${t.hoverBg} !important;
+  --sidebar-muted: color-mix(in srgb, ${t.fg} 4.8%, transparent) !important;
+  --color-sidebar-muted: color-mix(in srgb, ${t.fg} 4.8%, transparent) !important;
+  --card: ${t.card} !important;
+  --color-card: ${t.card} !important;
+  --card-border: ${t.border} !important;
+  --glass: ${t.card} !important;
+  --glass-border: ${t.composerBorder} !important;
+  --glass-highlight: ${glassHighlight} !important;
+  --secondary: ${t.secondary} !important;
+  --color-secondary: ${t.secondary} !important;
+  --secondary-foreground: ${t.fg} !important;
+  --muted: ${t.muted} !important;
+  --color-muted: ${t.muted} !important;
+  --muted-foreground: ${t.fgMuted} !important;
+  --color-muted-foreground: ${t.fgMuted} !important;
+  --placeholder: ${t.placeholder} !important;
+  --color-placeholder: ${t.placeholder} !important;
+  --foreground: ${t.fg} !important;
+  --color-foreground: ${t.fg} !important;
+  --border: ${t.border} !important;
+  --color-border: ${t.border} !important;
+  --primary: ${t.accent} !important;
+  --color-primary: ${t.accent} !important;
+  --primary-foreground: ${t.accentFg} !important;
+  --accent: ${t.hoverBg} !important;
+  --color-accent: ${t.hoverBg} !important;
+  --accent-foreground: ${t.hoverFg} !important;
+  --accent-hover: ${t.accentHover} !important;
+  --link: ${t.linkColor} !important;
+  --color-link: ${t.linkColor} !important;
   --ribbon: ${t.ribbon};
-  --agy-m3-accent: ${t.accent};
-  --agy-m3-accent-fg: ${t.accentFg};
-  --agy-m3-text: ${t.fg};
-  --agy-m3-text-muted: ${t.fgMuted};
-  --agy-m3-surface: ${t.card};
-  --agy-m3-surface-subtle: ${t.secondary};
-  --agy-m3-surface-hover: ${t.hoverBg};
-  --agy-m3-surface-active: ${t.selectedBg};
-  --agy-m3-input-bg: ${t.inputBg};
-  --agy-m3-border: ${t.border};
+  --agy-m3-accent: ${t.accent} !important;
+  --agy-m3-accent-fg: ${t.accentFg} !important;
+  --agy-m3-text: ${t.fg} !important;
+  --agy-m3-text-muted: ${t.fgMuted} !important;
+  --agy-m3-surface: ${t.card} !important;
+  --agy-m3-surface-subtle: ${t.secondary} !important;
+  --agy-m3-surface-hover: ${t.hoverBg} !important;
+  --agy-m3-surface-active: ${t.selectedBg} !important;
+  --agy-m3-input-bg: ${t.inputBg} !important;
+  --agy-m3-border: ${t.border} !important;
+  --csg-selection-blue: ${selBlue} !important;
+  --csg-selection-ring: color-mix(in srgb, ${selBlue} 35%, transparent) !important;
+  --csg-selection-tint: color-mix(in srgb, ${selBlue} 10%, transparent) !important;
+  color-scheme: ${t.light ? "light" : "dark"};
+}
+html.agy-custom-theme-active.agy-bg-active,
+html.agy-custom-theme-active.agy-bg-active body,
+html.agy-custom-theme-active.agy-bg-active body[data-agy-theme],
+html.agy-custom-theme-active.agy-bg-active [data-theme] {
+  --body-background: transparent !important;
+  --background: transparent !important;
+  --color-background: transparent !important;
+  --shell: transparent !important;
+  --shell-canvas: transparent !important;
+}
+html.agy-custom-theme-active.agy-bg-active.agy-bg-glass,
+html.agy-custom-theme-active.agy-bg-active.agy-bg-glass body,
+html.agy-custom-theme-active.agy-bg-active.agy-bg-glass body[data-agy-theme] {
+  --sidebar: color-mix(in srgb, ${t.sidebar} 60%, transparent) !important;
+  --color-sidebar: color-mix(in srgb, ${t.sidebar} 60%, transparent) !important;
+  --card: color-mix(in srgb, ${t.card} 66%, transparent) !important;
+  --color-card: color-mix(in srgb, ${t.card} 66%, transparent) !important;
+  --secondary: color-mix(in srgb, ${t.secondary} 64%, transparent) !important;
+  --color-secondary: color-mix(in srgb, ${t.secondary} 64%, transparent) !important;
+}
+html.agy-custom-theme-active [role="dialog"],
+html.agy-custom-theme-active [role="alertdialog"],
+html.agy-custom-theme-active [role="menu"],
+html.agy-custom-theme-active [role="listbox"] {
+  --background: ${t.bg} !important;
+  --color-background: ${t.bg} !important;
+  --shell: ${t.bg} !important;
+  --sidebar: ${t.sidebar} !important;
+  --color-sidebar: ${t.sidebar} !important;
+  --card: ${t.card} !important;
+  --color-card: ${t.card} !important;
+  --secondary: ${t.secondary} !important;
+  --muted: ${t.muted} !important;
+  --border: ${t.border} !important;
+  --foreground: ${t.fg} !important;
+  --muted-foreground: ${t.fgMuted} !important;
+  --primary: ${t.accent} !important;
+}
+html.agy-custom-theme-active a:not(.agy-tabstrip-action):not([role="tab"]) {
+  color: ${t.linkColor};
+}
+html.agy-custom-theme-active a:not(.agy-tabstrip-action):not([role="tab"]):hover,
+html.agy-custom-theme-active a:not(.agy-tabstrip-action):not([role="tab"]):focus-visible {
+  color: ${t.hoverFg};
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+html.agy-custom-theme-active aside a:hover,
+html.agy-custom-theme-active aside a:focus-visible {
+  background-color: ${t.hoverBg};
+  color: ${t.hoverFg};
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+html.agy-custom-theme-active aside a:hover *,
+html.agy-custom-theme-active aside a:focus-visible * {
+  color: ${t.hoverFg};
 }`;
 }
 
@@ -543,8 +616,17 @@ export function applyThemeToDocument(presetOrName, customOpts) {
     styleEl.setAttribute("data-role", "agy-theme-style");
     document.head.appendChild(styleEl);
   }
-  styleEl.textContent = buildThemeCss(t, opts);
+  const cssText = buildThemeCss(t, opts);
+  styleEl.textContent = cssText;
   const useGlass = opts.glass !== undefined ? Boolean(opts.glass) : true;
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem(
+        "csg.theme.css.v1",
+        JSON.stringify({ theme: t.name, light: Boolean(t.light), glass: useGlass, bg: t.bg, css: cssText })
+      );
+    }
+  } catch (_) {}
   document.documentElement.classList.add("agy-custom-theme-active", "agy-bg-active");
   document.documentElement.classList.toggle("agy-bg-glass", useGlass);
   document.documentElement.classList.toggle("dark", !t.light);
@@ -555,9 +637,27 @@ export function applyThemeToDocument(presetOrName, customOpts) {
   document.documentElement.setAttribute("data-agy-theme", t.name);
   document.documentElement.style.setProperty("--agy-panel-blur", useGlass ? "10px" : "0px");
   if (document.body) {
+    document.body.classList.toggle("dark", !t.light);
+    document.body.classList.toggle("light", Boolean(t.light));
     document.body.setAttribute("data-agy-theme", t.name);
     document.body.setAttribute("data-csg-theme", t.name);
   }
+  const themeRoot = document.getElementById("csg-theme-root");
+  if (themeRoot) {
+    themeRoot.classList.toggle("dark", !t.light);
+  }
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem("csg.theme.boot.v1", JSON.stringify({
+        theme: t.name,
+        rawTheme: typeof presetOrName === "string" ? presetOrName : t.name,
+        light: Boolean(t.light),
+        glass: useGlass,
+        bg: t.bg,
+        css: cssText,
+      }));
+    }
+  } catch {}
   return t;
 }
 
@@ -582,7 +682,10 @@ export function applySavedAppearanceFromStorage() {
     glass: saved.glass !== undefined ? Boolean(saved.glass) : CSG_DEFAULT_APPEARANCE.glass,
   };
   const resolved = applyThemeToDocument(themeName, customOpts);
-  const wallpaper = saved.wallpaper || (resolved && resolved.recommendedBg) || CSG_DEFAULT_APPEARANCE.wallpaper;
+  const defaultWp = resolved && resolved.recommendedBg
+    ? resolved.recommendedBg
+    : (resolved && (resolved.native || resolved.light) ? "none" : CSG_DEFAULT_APPEARANCE.wallpaper);
+  const wallpaper = saved.wallpaper || defaultWp;
   if (wallpaper) {
     document.documentElement.setAttribute("data-agy-wallpaper", String(wallpaper));
   }

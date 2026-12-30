@@ -180,9 +180,11 @@ function isValidSdk(candidate) {
 function getGlobalPuter() {
   try {
     if (typeof window !== "undefined" && isValidSdk(window.puter)) {
+      try { window.puter.quiet = true; } catch (_) {}
       return window.puter;
     }
     if (typeof globalThis !== "undefined" && isValidSdk(globalThis.puter)) {
+      try { globalThis.puter.quiet = true; } catch (_) {}
       return globalThis.puter;
     }
   } catch {
@@ -558,6 +560,7 @@ export function loadSdk(opts = {}) {
     const onLoad = () => {
       const loaded = getGlobalPuter();
       if (loaded) {
+        try { loaded.quiet = true; } catch (_) {}
         finish(loaded, null);
       } else {
         finish(
@@ -604,6 +607,16 @@ export function loadSdk(opts = {}) {
         finish(null, makeError("no_dom_parent", "No DOM element available to mount script", true));
         return;
       }
+
+      try {
+        if (typeof window !== "undefined") {
+          if (window.puter && typeof window.puter === "object") {
+            window.puter.quiet = true;
+          } else if (window.puter === undefined) {
+            window.puter = { quiet: true };
+          }
+        }
+      } catch (_) {}
 
       const script = doc.createElement("script");
       script.src = targetUrl;

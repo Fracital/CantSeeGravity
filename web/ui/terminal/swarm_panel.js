@@ -84,18 +84,15 @@ function resolveApiBase(overrideBase) {
   if (typeof overrideBase === "string" && overrideBase.length > 0) {
     return overrideBase.replace(/\/+$/, "");
   }
-  const winBase = typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string"
-    ? window.__CSG_API_BASE__.trim()
-    : "";
-  if (winBase) return winBase.replace(/\/+$/, "");
-  const host = typeof location !== "undefined" && typeof location.hostname === "string"
-    ? location.hostname
-    : "";
-  return host === "cantseegravity.int.eli.gift" ? "https://cantseegravity.env.int.eli.gift" : "";
+  const winBase =
+    (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
+    (typeof window !== "undefined" && window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
+    "";
+  return winBase ? winBase.replace(/\/+$/, "") : "";
 }
 
 function escapeHtml(s) {
-  return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
 function isValidSwarmPayload(data) {

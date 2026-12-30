@@ -372,7 +372,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
       { id: "app_file", kind: "action", label: "File", iconId: "file_text", hasSubmenu: true, submenuId: "app_logo_file_submenu", action: "menu:app_file", eventId: 1401 },
       { id: "app_zoom", kind: "action", label: "Zoom", iconId: "zoom_in", hasSubmenu: true, submenuId: "app_logo_zoom_submenu", action: "menu:app_zoom", eventId: 1412 },
       { id: "app_sep_1", kind: "separator" },
-      { id: "app_version", kind: "header", label: "Version 2.43.1", cls: "px-2 py-1 text-xs font-semibold text-foreground select-none" }
+      { id: "app_version", kind: "header", label: "", cls: "px-2 py-1 text-xs font-semibold text-foreground select-none" }
     ])
   }),
 
@@ -968,12 +968,13 @@ function parseFileLinkTarget(el) {
 
 function getMenuApiBase() {
   if (typeof window === "undefined") return "";
-  if (typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__) {
-    return window.__CSG_API_BASE__.replace(/\/+$/, "");
-  }
-  const host = window.location?.hostname || "";
-  if (host === "cantseegravity.int.eli.gift") return "https://cantseegravity.env.int.eli.gift";
-  return "";
+  const configured =
+    (typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
+    (window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
+    (typeof window.CSG_ORCH_API_BASE === "string" && window.CSG_ORCH_API_BASE.trim()) ||
+    (typeof window.CSG_ENV_API_BASE === "string" && window.CSG_ENV_API_BASE.trim()) ||
+    "";
+  return configured ? configured.replace(/\/+$/, "") : "";
 }
 
 function postConversationApi(endpoint, payload) {
@@ -985,6 +986,97 @@ function postConversationApi(endpoint, payload) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   }).catch(() => {});
+}
+
+function copyTextWithFallback(text) {
+  if (!text) return false;
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    void navigator.clipboard.writeText(text).catch(() => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.cssText = "position:fixed;top:-9999px;left:-9999px;opacity:0;";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      } catch {}
+    });
+    return true;
+  }
+  if (typeof document !== "undefined" && typeof document.execCommand === "function") {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;top:-9999px;left:-9999px;opacity:0;";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return Boolean(ok);
+    } catch {}
+  }
+  return false;
+}
+
+function isTextInputEl(el) {
+  return Boolean(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA"));
+}
+
+function insertTextIntoTarget(targetEl, text, savedStart, savedEnd, savedRange) {
+  if (!targetEl || !targetEl.isConnected) return false;
+  if (typeof targetEl.focus === "function") {
+    try { targetEl.focus({ preventScroll: true }); } catch {}
+  }
+  if (isTextInputEl(targetEl)) {
+    const val = String(targetEl.value || "");
+    const s = typeof savedStart === "number" ? savedStart : (targetEl.selectionStart ?? val.length);
+    const e = typeof savedEnd === "number" ? savedEnd : (targetEl.selectionEnd ?? s);
+    targetEl.value = val.slice(0, s) + text + val.slice(e);
+    const nextPos = s + text.length;
+    if (typeof targetEl.setSelectionRange === "function") {
+      try { targetEl.setSelectionRange(nextPos, nextPos); } catch {}
+    }
+    targetEl.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  }
+  if (targetEl.isContentEditable) {
+    try {
+      const sel = window.getSelection();
+      let range = savedRange && targetEl.contains(savedRange.startContainer) ? savedRange.cloneRange() : null;
+      if (!range && sel && sel.rangeCount > 0 && targetEl.contains(sel.anchorNode)) {
+        range = sel.getRangeAt(0);
+      }
+      if (range) {
+        range.deleteContents();
+        const node = document.createTextNode(text);
+        range.insertNode(node);
+        range.setStartAfter(node);
+        range.collapse(true);
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      } else {
+        const node = document.createTextNode(text);
+        targetEl.appendChild(node);
+        if (sel) {
+          const r = document.createRange();
+          r.setStartAfter(node);
+          r.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(r);
+        }
+      }
+    } catch {
+      targetEl.textContent = String(targetEl.textContent || "") + text;
+    }
+    targetEl.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  }
+  return false;
 }
 
 export function executeMenuAction(action, detail = {}) {
@@ -1102,13 +1194,28 @@ export function executeMenuAction(action, detail = {}) {
       window.open(href, "_blank", "noopener,noreferrer");
     }
   } else if (action.startsWith("route:")) {
-    const path = action.slice(6);
-    if (typeof window !== "undefined" && window.history?.pushState) {
+    const path = action.slice(6).trim();
+    if (
+      path &&
+      path.startsWith("/") &&
+      !path.startsWith("//") &&
+      !path.startsWith("/\\") &&
+      !/[\x00-\x1f\x7f]/.test(path) &&
+      typeof window !== "undefined" &&
+      window.history?.pushState
+    ) {
       window.history.pushState({}, "", path);
       window.dispatchEvent(new PopStateEvent("popstate"));
     }
   } else if (action.startsWith("url:")) {
-    if (typeof window !== "undefined") window.open(action.slice(4), "_blank", "noopener,noreferrer");
+    const targetUrl = action.slice(4).trim();
+    if (
+      /^https?:\/\//i.test(targetUrl) &&
+      !/[\x00-\x1f\x7f]/.test(targetUrl) &&
+      typeof window !== "undefined"
+    ) {
+      window.open(targetUrl, "_blank", "noopener,noreferrer");
+    }
   } else if (
     action === "page:copy" ||
     action.endsWith(":copy") ||
@@ -1131,36 +1238,84 @@ export function executeMenuAction(action, detail = {}) {
       text = detail.href || detail.text || detail.targetText || "";
     } else {
       text =
+        detail.selectedText ||
         detail.text ||
         (typeof window !== "undefined" ? String(window.getSelection?.() || "") : "") ||
         detail.targetText ||
         "";
     }
-    if (text && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(text).catch(() => {});
-    }
+    copyTextWithFallback(text);
   } else if (action === "page:reload" && typeof window !== "undefined") {
     window.location.reload();
   } else if (action === "page:select_all" && typeof document !== "undefined") {
-    const active = document.activeElement;
-    if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA") && typeof active.select === "function") {
-      active.select();
+    const target = (detail.sourceEl && detail.sourceEl.isConnected) ? detail.sourceEl : document.activeElement;
+    if (target && typeof target.focus === "function") {
+      try { target.focus({ preventScroll: true }); } catch {}
+    }
+    if (isTextInputEl(target) && typeof target.select === "function") {
+      target.select();
+    } else if (target && target.isContentEditable && typeof window !== "undefined") {
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const sel = window.getSelection();
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      } catch {}
     } else if (typeof document.execCommand === "function") {
       try { document.execCommand("selectAll"); } catch {}
     }
   } else if (action === "page:cut" && typeof document !== "undefined") {
-    if (typeof document.execCommand === "function") {
+    const target = (detail.sourceEl && detail.sourceEl.isConnected) ? detail.sourceEl : document.activeElement;
+    if (isTextInputEl(target)) {
+      const val = String(target.value || "");
+      const s = typeof detail.selStart === "number" ? detail.selStart : (target.selectionStart ?? 0);
+      const e = typeof detail.selEnd === "number" ? detail.selEnd : (target.selectionEnd ?? s);
+      const cutText = e > s ? val.slice(s, e) : (detail.selectedText || "");
+      if (cutText) {
+        copyTextWithFallback(cutText);
+        insertTextIntoTarget(target, "", s, e, null);
+      }
+    } else if (target && target.isContentEditable) {
+      let cutText = detail.selectedText || "";
+      let range = detail.selRange && target.contains(detail.selRange.startContainer) ? detail.selRange.cloneRange() : null;
+      if (!range && typeof window !== "undefined") {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0 && target.contains(sel.anchorNode)) {
+          range = sel.getRangeAt(0);
+          if (!cutText) cutText = String(sel);
+        }
+      }
+      if (cutText) {
+        copyTextWithFallback(cutText);
+        if (range) {
+          if (typeof target.focus === "function") {
+            try { target.focus({ preventScroll: true }); } catch {}
+          }
+          range.deleteContents();
+          range.collapse(true);
+          const sel = window.getSelection();
+          if (sel) {
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+          target.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      }
+    } else if (typeof document.execCommand === "function") {
       try { document.execCommand("cut"); } catch {}
     }
   } else if (action === "page:paste" && typeof document !== "undefined") {
+    const target = (detail.sourceEl && detail.sourceEl.isConnected) ? detail.sourceEl : document.activeElement;
+    const savedStart = detail.selStart;
+    const savedEnd = detail.selEnd;
+    const savedRange = detail.selRange;
     if (typeof navigator !== "undefined" && navigator.clipboard?.readText) {
       void navigator.clipboard.readText().then((clip) => {
-        const active = document.activeElement;
-        if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) {
-          const s = active.selectionStart ?? active.value.length;
-          const e = active.selectionEnd ?? active.value.length;
-          active.value = active.value.slice(0, s) + clip + active.value.slice(e);
-          active.dispatchEvent(new Event("input", { bubbles: true }));
+        if (typeof clip === "string" && clip.length > 0) {
+          insertTextIntoTarget(target, clip, savedStart, savedEnd, savedRange);
         }
       }).catch(() => {});
     }
@@ -1472,8 +1627,26 @@ function buildVerbatimMenuPopup(def, opts = {}) {
           : "px-2 py-1 text-xs font-medium text-muted-foreground select-none"
       );
       if (item.id === "app_version") {
+        const ver = String(
+          (typeof window !== "undefined" &&
+            ((window.__APP_CONFIG__ && window.__APP_CONFIG__.appVersion) ||
+              window.__CSG_VERSION__ ||
+              (window.__CSG_SSR_STATE__ && window.__CSG_SSR_STATE__.appVersion) ||
+              (typeof document !== "undefined" && document.querySelector('meta[name="csg-app-version"]')?.getAttribute("content")))) ||
+            item.label ||
+            ""
+        ).trim();
+        if (!ver) {
+          if (popup.lastElementChild && popup.lastElementChild.getAttribute("role") === "separator") {
+            popup.lastElementChild.remove();
+          }
+          continue;
+        }
         hdr.className = item.cls || "px-2 py-1 text-xs font-semibold text-foreground select-none";
         hdr.style.fontWeight = "600";
+        hdr.textContent = /^Version\s+/i.test(ver) ? ver : `Version ${ver}`;
+        popup.appendChild(hdr);
+        continue;
       }
       hdr.textContent = item.label || "";
       popup.appendChild(hdr);
@@ -2185,8 +2358,31 @@ export function bindContextMenus(rootEl = document.body) {
       document.body.getAttribute("data-multimonitor-active") === "1";
     const composerBox = ev.target && typeof ev.target.closest === "function" ? ev.target.closest("#agent-input-box") : null;
     const composerBoxTop = composerBox ? composerBox.getBoundingClientRect().top : 0;
+    const sourceEl = resolved.host instanceof HTMLElement ? resolved.host : (ev.target instanceof HTMLElement ? ev.target : null);
+    let selStart = null;
+    let selEnd = null;
+    let selRange = null;
+    let selectedText = "";
+    if (isTextInputEl(sourceEl)) {
+      selStart = typeof sourceEl.selectionStart === "number" ? sourceEl.selectionStart : null;
+      selEnd = typeof sourceEl.selectionEnd === "number" ? sourceEl.selectionEnd : null;
+      if (selStart !== null && selEnd !== null && selEnd > selStart) {
+        selectedText = String(sourceEl.value || "").slice(selStart, selEnd);
+      }
+    } else if (typeof window !== "undefined") {
+      const sel = window.getSelection?.();
+      if (sel && sel.rangeCount > 0) {
+        selectedText = String(sel);
+        try { selRange = sel.getRangeAt(0).cloneRange(); } catch {}
+      }
+    }
     open(resolved.def, ev.clientX, ev.clientY, {
-      text: targetText,
+      sourceEl,
+      selStart,
+      selEnd,
+      selRange,
+      selectedText,
+      text: selectedText || targetText,
       targetText: targetText.slice(0, 120),
       composerBoxTop,
       conversationId: convId,

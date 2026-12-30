@@ -2,6 +2,7 @@
  * WebAssembly reactor entry point for Darkmatter's C11 hot-path engines.
  * Compiles with zero malloc under -std=c11 -O3 -Wall -Wextra -Werror -Wpedantic.
  */
+#include "accounts/csg_accounts_hot.h"
 #include "hot/csg_hot_ansi.h"
 #include "hot/csg_hot_diff.h"
 #include "hot/csg_hot_fuzzy.h"
@@ -69,4 +70,14 @@ CSG_HOT_EXPORT uint32_t csg_hot_parse_ansi(uint32_t in_len) {
 CSG_HOT_EXPORT uint32_t csg_hot_fuzzy_batch(uint32_t in_len) {
 	if (in_len > CSG_HOT_IN_CAP) return 0u;
 	return csg_hot_fuzzy_batch_buf(g_in_buf, in_len, g_out_buf, CSG_HOT_OUT_CAP);
+}
+
+CSG_HOT_EXPORT uint32_t csg_hot_accounts_eval_ring(uint32_t in_len) {
+	if (in_len > CSG_HOT_IN_CAP) return 0u;
+	return csg_hot_accounts_eval_ring_buf(g_in_buf, in_len, g_out_buf, CSG_HOT_OUT_CAP);
+}
+
+CSG_HOT_EXPORT uint32_t csg_hot_accounts_process(uint32_t in_len) {
+	if (in_len > CSG_HOT_IN_CAP) return 0u;
+	return csg_hot_accounts_process_buf(g_in_buf, in_len, g_out_buf, CSG_HOT_OUT_CAP);
 }

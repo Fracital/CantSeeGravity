@@ -442,7 +442,7 @@
   /* Render a standalone read-only code viewer aligned with main.js @5167009 */
   function renderCodeViewerHtml(file) {
     if (!file) {
-      return '<div class="flex items-center justify-center p-6 text-sm text-muted-foreground select-none"></div>';
+      return '<div class="flex items-center justify-center p-6 text-sm text-muted-foreground select-none">No file selected</div>';
     }
     var lines = String(file.modifiedContent || '').split('\n');
     var lw = Math.max(2, String(lines.length).length) + 'ch';
@@ -468,153 +468,6 @@
     '</div>';
   }
 
-  /* Demo TurnDiff payload matching cortex_pb.TrajectoryFileDiff shape */
-  var SAMPLE_TURN_DIFFS = [
-    {
-      uri: 'src/web/csg_uikit.h',
-      isArtifactFile: false,
-      hasModelEdited: true,
-      originalContent: [
-        '#ifndef CSG_UIKIT_H',
-        '#define CSG_UIKIT_H',
-        '',
-        '#include <stddef.h>',
-        '#include <stdint.h>',
-        '',
-        '/* Shared static-const descriptor ABI */',
-        '/* Zero heap allocation, zero idle timers */',
-        '/* Consumed by csg_vdom_mount_surface() */',
-        '/* Layout rects grounded in geometry.json */',
-        '/* Token values grounded in custom_properties.json */',
-        '/* Event masks match csg_dom_event_type_t */',
-        '/* Verified under -O3 -DNDEBUG -Wpedantic */',
-        '/* Keep struct alignment deterministic */',
-        '/* End header preamble */',
-        '',
-        'typedef struct csg_uikit_node {',
-        '    uint16_t id;',
-        '    uint16_t parent_id;',
-        '    const char *tag;',
-        '    const char *classes;',
-        '    const char *text;',
-        '    float x;',
-        '    float y;',
-        '    float w;',
-        '    float h;',
-        '} csg_uikit_node_t;',
-        '',
-        'typedef struct csg_uikit_token {',
-        '    const char *css_var;',
-        '    const char *value;',
-        '} csg_uikit_token_t;',
-        '',
-        'typedef struct csg_uikit_surface {',
-        '    const char *name;',
-        '    const csg_uikit_node_t *nodes;',
-        '    size_t node_count;',
-        '} csg_uikit_surface_t;',
-        '',
-        '#endif /* CSG_UIKIT_H */'
-      ].join('\n'),
-      modifiedContent: [
-        '#ifndef CSG_UIKIT_H',
-        '#define CSG_UIKIT_H',
-        '',
-        '#include <stddef.h>',
-        '#include <stdint.h>',
-        '',
-        '/* Shared static-const descriptor ABI */',
-        '/* Zero heap allocation, zero idle timers */',
-        '/* Consumed by csg_vdom_mount_surface() */',
-        '/* Layout rects grounded in geometry.json */',
-        '/* Token values grounded in custom_properties.json */',
-        '/* Event masks match csg_dom_event_type_t */',
-        '/* Verified under -O3 -DNDEBUG -Wpedantic */',
-        '/* Keep struct alignment deterministic */',
-        '/* End header preamble */',
-        '',
-        'typedef struct csg_uikit_node {',
-        '    uint16_t    id;',
-        '    uint16_t    parent_id;',
-        '    const char *tag;',
-        '    const char *dom_id;',
-        '    const char *classes;',
-        '    const char *text;',
-        '    float       x;',
-        '    float       y;',
-        '    float       w;',
-        '    float       h;',
-        '    uint16_t    event_id;',
-        '    uint8_t     event_mask;',
-        '} csg_uikit_node_t;',
-        '',
-        'typedef struct csg_uikit_token {',
-        '    const char *css_var;',
-        '    const char *value;',
-        '} csg_uikit_token_t;',
-        '',
-        'typedef struct csg_uikit_event_binding {',
-        '    uint16_t    event_id;',
-        '    const char *dom_event;',
-        '    const char *action_name;',
-        '} csg_uikit_event_binding_t;',
-        '',
-        'typedef struct csg_uikit_surface {',
-        '    const char                      *name;',
-        '    const csg_uikit_node_t          *nodes;',
-        '    size_t                           node_count;',
-        '    const csg_uikit_token_t         *tokens;',
-        '    size_t                           token_count;',
-        '    const csg_uikit_event_binding_t *events;',
-        '    size_t                           event_count;',
-        '} csg_uikit_surface_t;',
-        '',
-        '#endif /* CSG_UIKIT_H */'
-      ].join('\n')
-    },
-    {
-      uri: 'src/uikit/editor/csg_uikit_editor.c',
-      isArtifactFile: false,
-      hasModelEdited: true,
-      originalContent: '',
-      modifiedContent: [
-        '#include "csg_uikit_editor.h"',
-        '',
-        'static const csg_uikit_token_t k_editor_tokens[] = {',
-        '    { "--editor-diff-inserted-line-background", "#1e863829" },',
-        '    { "--editor-diff-removed-line-background",  "#ff00001f" },',
-        '    { "--editor-line-number-foreground",        "#636D83" }',
-        '};',
-        '',
-        'const csg_uikit_surface_t *csg_uikit_editor_surface(void) {',
-        '    return &k_diff_surface;',
-        '}'
-      ].join('\n')
-    },
-    {
-      uri: 'web/ui/editor/editor_append.css',
-      isArtifactFile: false,
-      hasModelEdited: true,
-      originalContent: [
-        ':root {',
-        '  --editor-diff-inserted-line-background: #22c55e22;',
-        '  --editor-diff-removed-line-background: #ef444422;',
-        '  --editor-line-number-foreground: #6b7280;',
-        '}'
-      ].join('\n'),
-      modifiedContent: [
-        ':root, .theme-dark {',
-        '  /* Atom One Dark verbatim from parity/reverse/bundles/main.js @2084103 */',
-        '  --editor-diff-inserted-line-background: #1e863829;',
-        '  --editor-diff-inserted-text-background: #1e86383c;',
-        '  --editor-diff-removed-line-background: #ff00001f;',
-        '  --editor-diff-removed-text-background: #ff000034;',
-        '  --editor-line-number-foreground: #636D83;',
-        '}'
-      ].join('\n')
-    }
-  ];
-
   function resolveInitialRoute() {
     if (typeof window === 'undefined' || !window.location) return { activeTab: 'review', route: '/files' };
     var p = window.location.pathname || '';
@@ -627,12 +480,16 @@
   }
 
   function mountEditorApp(container, payloads, opts) {
-    var rawPayloads = payloads || SAMPLE_TURN_DIFFS;
+    var rawPayloads = Array.isArray(payloads) ? payloads : [];
     var initRoute = resolveInitialRoute();
+    var initialTabs = ['review', 'files'];
+    if (initRoute.activeTab && initRoute.activeTab !== 'review' && initRoute.activeTab !== 'files') {
+      initialTabs.push(initRoute.activeTab);
+    }
     var state = {
       route: initRoute.route,
       activeTab: initRoute.activeTab,
-      openTabs: ['review', 'files', 'src/web/csg_uikit.h'],
+      openTabs: initialTabs,
       renderSideBySide: false,
       ignoreWhitespace: false,
       wordWrap: true,
@@ -653,7 +510,7 @@
       commentDraft: '',
       comments: [],
       treeFilter: '',
-      expandedDirs: { 'src': true, 'src/web': true, 'src/uikit/editor': true, 'web/ui/editor': true },
+      expandedDirs: {},
       collapsedFiles: {},
       expansionStates: {}
     };
@@ -1219,7 +1076,7 @@
       render: render,
       state: state,
       setPayloads: function (nextPayloads) {
-        rawPayloads = Array.isArray(nextPayloads) && nextPayloads.length > 0 ? nextPayloads : SAMPLE_TURN_DIFFS;
+        rawPayloads = Array.isArray(nextPayloads) ? nextPayloads : [];
         render();
       },
       openFilePayload: function (uri, content) {
@@ -1240,7 +1097,7 @@
     };
   }
 
-  /* Live API loaders for GET /api/diff and GET /api/file (fallback to SAMPLE_TURN_DIFFS only offline) */
+  /* Live API loaders for GET /api/diff and GET /api/file (honest empty state when unavailable) */
   function normalizeDiffResponse(data) {
     if (!data) return null;
     if (Array.isArray(data)) return data;
@@ -1272,14 +1129,14 @@
     var base = String(apiBase || '').replace(/\/+$/, '');
     var qs = convId ? ('?id=' + encodeURIComponent(convId)) : '';
     var url = base + '/api/diff' + qs;
-    if (typeof fetch !== 'function') return Promise.resolve(SAMPLE_TURN_DIFFS);
+    if (typeof fetch !== 'function') return Promise.resolve([]);
     return fetch(url, { credentials: 'include' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
         var norm = normalizeDiffResponse(data);
-        return (norm && norm.length > 0) ? norm : SAMPLE_TURN_DIFFS;
+        return (norm && norm.length > 0) ? norm : [];
       })
-      .catch(function () { return SAMPLE_TURN_DIFFS; });
+      .catch(function () { return []; });
   }
 
   function loadLiveFile(apiBase, filePath, convId) {
@@ -1318,18 +1175,26 @@
     EDITOR_SURFACE_ID: EDITOR_SURFACE_ID,
     shouldUseCustomEditor: shouldUseCustomEditor,
     mountEditorSurfaceAB: mountEditorSurfaceAB,
-    getHotStatus: getHotStatus,
-    SAMPLE_TURN_DIFFS: SAMPLE_TURN_DIFFS
+    getHotStatus: getHotStatus
   };
 
   if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', function () {
       var el = document.getElementById('csg-editor-diff-panel');
       if (el) {
-        var initial = (root.__CSG_EDITOR_FILES__ && Array.isArray(root.__CSG_EDITOR_FILES__))
-          ? root.__CSG_EDITOR_FILES__
-          : SAMPLE_TURN_DIFFS;
-        mountEditorApp(el, initial);
+        var hasPreloaded = Array.isArray(root.__CSG_EDITOR_FILES__);
+        var initial = hasPreloaded ? root.__CSG_EDITOR_FILES__ : [];
+        var app = mountEditorApp(el, initial);
+        if (!hasPreloaded) {
+          var sp = new URLSearchParams((typeof window !== 'undefined' && window.location && window.location.search) || '');
+          var apiBase = (typeof root.__CSG_API_BASE__ === 'string' && root.__CSG_API_BASE__) || '';
+          var convId = sp.get('id') || sp.get('conversation_id') || '';
+          loadLiveDiff(apiBase, convId).then(function (livePayloads) {
+            if (Array.isArray(livePayloads) && livePayloads.length > 0) {
+              app.setPayloads(livePayloads);
+            }
+          });
+        }
       }
     });
   }

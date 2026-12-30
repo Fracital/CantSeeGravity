@@ -276,6 +276,26 @@ int main(void) {
         csg_bash_result_free(&r);
     }
 
+    /* 11. Redirection write failure propagation (nonexistent dir and read-only VFS) */
+    {
+        csg_bash_limits_t lim;
+        csg_bash_limits_default(&lim);
+        csg_bash_set_limits(sh, &lim);
+
+        csg_bash_result_t r;
+        csg_bash_exec(sh, "echo nope > /no/such/dir/file.txt", &r);
+        check_true("redir_enoent_fail",
+                   r.exit_code != 0 && r.stderr_buf && strstr(r.stderr_buf, "No such file or directory") != NULL);
+        csg_bash_result_free(&r);
+
+        csg_vfs_set_read_only(&vfs, true);
+        csg_bash_exec(sh, "echo nope > /ro.txt", &r);
+        check_true("redir_erofs_fail",
+                   r.exit_code != 0 && r.stderr_buf && strstr(r.stderr_buf, "Read-only file system") != NULL);
+        csg_bash_result_free(&r);
+        csg_vfs_set_read_only(&vfs, false);
+    }
+
     csg_bash_destroy(sh);
     csg_vfs_free(&vfs);
 

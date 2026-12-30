@@ -64,7 +64,7 @@ const SETTINGS_PANES = [
 ];
 
 const HSCROLL_SELECTOR =
-  '#csg-mobile-quick-bar, #aux-side-panel [role="tablist"], #side-panel-tab-strip-scroller, .csg-mobile-qs-filters, .csg-m-qs-cats, [data-csg-hscroll="1"]';
+  '#csg-composer-workspace-bar, #csg-mobile-quick-bar, #aux-side-panel [role="tablist"], #side-panel-tab-strip-scroller, .csg-mobile-qs-filters, .csg-m-qs-cats, [data-csg-hscroll="1"]';
 
 function syncHScrollFade(el) {
   if (!el || typeof el.scrollWidth !== "number") return;
@@ -107,6 +107,11 @@ function escapeHtml(str) {
 }
 
 function getViewportMode() {
+  if (typeof window.matchMedia === "function") {
+    if (window.matchMedia(`(max-width: ${MOBILE_MAX_WIDTH}px)`).matches) return "mobile";
+    if (window.matchMedia(`(max-width: ${TABLET_MAX_WIDTH}px)`).matches) return "tablet";
+    return "desktop";
+  }
   const w = window.innerWidth || document.documentElement.clientWidth || 1280;
   if (w <= MOBILE_MAX_WIDTH) return "mobile";
   if (w <= TABLET_MAX_WIDTH) return "tablet";
@@ -176,21 +181,72 @@ function closeActiveMobileSheet() {
   if (existing) existing.remove();
 }
 
-function createSheetRoot({ full = false, id = "" } = {}) {
+function createSheetRoot({ full = false, id = "", ariaLabel = "Sheet" } = {}) {
   closeActiveMobileSheet();
+  const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const root = document.createElement("div");
   root.className = full ? "csg-mobile-sheet-root csg-m-sheet-modal" : "csg-mobile-sheet-root";
   if (id) root.id = id;
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
+  root.setAttribute("aria-label", ariaLabel);
+  root.tabIndex = -1;
+  const close = () => {
+    document.removeEventListener("keydown", onSheetKeyDown, true);
+    root.remove();
+    if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === "function") {
+      try { prevFocus.focus({ preventScroll: true }); } catch (_) { prevFocus.focus(); }
+    }
+  };
+  const onSheetKeyDown = (ev) => {
+    if (!root.isConnected) {
+      document.removeEventListener("keydown", onSheetKeyDown, true);
+      return;
+    }
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      close();
+      return;
+    }
+    if (ev.key === "Tab") {
+      const focusables = Array.from(
+        root.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+      ).filter((el) => el && !el.hidden && el.getBoundingClientRect().width > 0);
+      if (!focusables.length) {
+        ev.preventDefault();
+        root.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (ev.shiftKey) {
+        if (document.activeElement === first || !root.contains(document.activeElement)) {
+          ev.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last || !root.contains(document.activeElement)) {
+        ev.preventDefault();
+        first.focus();
+      }
+    }
+  };
+  document.addEventListener("keydown", onSheetKeyDown, true);
   root.addEventListener("click", (ev) => {
-    if (ev.target === root) root.remove();
+    if (ev.target === root) close();
   });
   const panel = document.createElement("div");
   panel.className = full ? "csg-mobile-sheet-panel csg-m-full" : "csg-mobile-sheet-panel";
   root.appendChild(panel);
   document.body.appendChild(root);
-  return { root, panel, close: () => root.remove() };
+  queueMicrotask(() => {
+    if (!root.isConnected || root.contains(document.activeElement)) return;
+    const first = root.querySelector('input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])') || root;
+    if (first && typeof first.focus === "function") {
+      try { first.focus({ preventScroll: true }); } catch (_) { first.focus(); }
+    }
+  });
+  return { root, panel, close };
 }
 
 function initMobileResponsive() {
@@ -202,9 +258,20 @@ function initMobileResponsive() {
   let activeDockTab = "chats";
   let currentAuxKind = "";
 
+  let lastViewportMode = "";
   const syncViewportAttr = () => {
     const mode = getViewportMode();
+    const prevMode = lastViewportMode;
+    lastViewportMode = mode;
     html.setAttribute("data-csg-viewport", mode);
+    if (mode === "tablet" && prevMode !== "tablet" && body.dataset.sidebarOpen !== "true") {
+      if (window.CSGSidebarController && typeof window.CSGSidebarController.setCollapsed === "function") {
+        window.CSGSidebarController.setCollapsed(true, { persist: false, notify: false });
+      } else {
+        body.dataset.sidebarCollapsed = "true";
+        html.setAttribute("data-sidebar-collapsed", "true");
+      }
+    }
     if (mode !== "mobile") {
       closeActiveMobileSheet();
       html.removeAttribute("data-csg-vkb-open");
@@ -281,11 +348,17 @@ function initMobileResponsive() {
     const dest = body.dataset.csgDestination || "";
     const isNewRun = dest === "NewRun";
     const isMcp = dest === "MCP" || dest === "McpHub";
+    const isPlugins = dest === "Plugins";
+    const isAutomations = dest === "Automations";
     const nextTitle = isMcp
       ? "MCP Hub"
-      : (isNewRun
-        ? "Darkmatter"
-        : (activeTab?.textContent?.trim() || breadcrumb?.textContent?.trim() || "Darkmatter"));
+      : (isPlugins
+        ? "Plugins"
+        : (isAutomations
+          ? "Automations"
+          : (isNewRun
+            ? "Darkmatter"
+            : (activeTab?.textContent?.trim() || breadcrumb?.textContent?.trim() || "Darkmatter"))));
     if (titleEl) titleEl.textContent = nextTitle;
 
     const hooks = getHooks();
@@ -682,24 +755,27 @@ function initMobileResponsive() {
     auxChrome.addEventListener("touchcancel", endDrag, { passive: true });
   }
 
-  /* 5. Composer Quick Action Bar */
-  const quickBar = document.createElement("div");
-  quickBar.id = "csg-mobile-quick-bar";
-  quickBar.setAttribute("aria-label", "Quick actions");
-  quickBar.innerHTML =
-    `<button type="button" class="csg-m-qchip" data-accent="1" data-qact="swarm">/swarm</button>` +
-    `<button type="button" class="csg-m-qchip" data-qact="plan">/plan</button>` +
-    `<button type="button" class="csg-m-qchip" data-qact="files">@files</button>` +
-    `<button type="button" class="csg-m-qchip" data-qact="model">Model</button>` +
-    `<button type="button" class="csg-m-qchip" data-qact="jail" data-jail-chip="1" hidden style="display:none;"><span data-m-qjail-label="1">JAIL: none</span></button>` +
-    `<button type="button" class="csg-m-qchip" data-qact="target"><span data-m-qtarget-label="1">Local</span></button>` +
-    `<button type="button" class="csg-m-qchip" data-qact="attach">Attach</button>` +
-    `<button type="button" class="csg-m-qchip" data-qact="voice">Voice</button>`;
+  /* 5. Composer Quick Action Bar (adopt SSR bar when present to avoid mobile CLS) */
+  let quickBar = document.getElementById("csg-mobile-quick-bar");
+  if (!quickBar) {
+    quickBar = document.createElement("div");
+    quickBar.id = "csg-mobile-quick-bar";
+    quickBar.setAttribute("aria-label", "Quick actions");
+    quickBar.innerHTML =
+      `<button type="button" class="csg-m-qchip" data-accent="1" data-qact="swarm">/swarm</button>` +
+      `<button type="button" class="csg-m-qchip" data-qact="plan">/plan</button>` +
+      `<button type="button" class="csg-m-qchip" data-qact="files">@files</button>` +
+      `<button type="button" class="csg-m-qchip" data-qact="model">Model</button>` +
+      `<button type="button" class="csg-m-qchip" data-qact="jail" data-jail-chip="1" hidden style="display:none;"><span data-m-qjail-label="1">JAIL: none</span></button>` +
+      `<button type="button" class="csg-m-qchip" data-qact="target"><span data-m-qtarget-label="1">Browser</span></button>` +
+      `<button type="button" class="csg-m-qchip" data-qact="attach">Attach</button>` +
+      `<button type="button" class="csg-m-qchip" data-qact="voice">Voice</button>`;
 
-  const composerWrap = document.querySelector("#csg-slot-composer .csg-composer-wrap");
-  const inputBox = document.getElementById("antigravity.agentSidePanelInputBox");
-  if (composerWrap && inputBox) {
-    composerWrap.insertBefore(quickBar, inputBox);
+    const composerWrap = document.querySelector("#csg-slot-composer .csg-composer-wrap");
+    const inputBox = document.getElementById("antigravity.agentSidePanelInputBox");
+    if (composerWrap && inputBox) {
+      composerWrap.insertBefore(quickBar, inputBox);
+    }
   }
 
   const insertIntoComposer = (snippet) => {
@@ -1114,7 +1190,7 @@ function initMobileResponsive() {
     const cats = ["All", "Chats", "Files", "MCP", "Settings", "Themes", "Sandboxes"];
     panel.innerHTML =
       `<div class="csg-m-qs-bar">` +
-      `<div class="csg-m-qs-input-wrap">${M_ICONS.search}<input type="search" class="csg-m-qs-input" data-m-qs-input="1" placeholder="Search chats, files, settings, themes..." aria-label="Quick switcher search" /></div>` +
+      `<div class="csg-m-qs-input-wrap">${M_ICONS.search}<input type="search" class="csg-m-qs-input no-focus-ring" data-m-qs-input="1" placeholder="Search chats, files, settings, themes..." aria-label="Quick switcher search" /></div>` +
       `<button type="button" class="csg-m-icon-btn" data-m-close="1" aria-label="Close switcher">${M_ICONS.close}</button>` +
       `</div>` +
       `<div class="csg-m-qs-cats" data-m-qs-cats="1">` +
@@ -1123,6 +1199,7 @@ function initMobileResponsive() {
       `<div class="csg-m-qs-results" data-m-qs-results="1" role="listbox"></div>`;
 
     const inputEl = panel.querySelector('[data-m-qs-input="1"]');
+    const catsEl = panel.querySelector('[data-m-qs-cats="1"]');
     const resultsEl = panel.querySelector('[data-m-qs-results="1"]');
     const render = () => {
       const q = inputEl?.value || "";
@@ -1143,8 +1220,8 @@ function initMobileResponsive() {
         btn.className = "csg-m-action-row";
         btn.setAttribute("role", "option");
         btn.innerHTML =
-          `<span style="display:inline-flex;flex-shrink:0;color:var(--primary,#d6006c);">${e.icon}</span>` +
-          `<span style="flex:1 1 auto;min-width:0;"><span>${escapeHtml(e.label)}</span><span class="csg-m-action-desc">${escapeHtml(e.desc)}</span></span>` +
+          `<span class="csg-m-qs-icon">${e.icon}</span>` +
+          `<span class="csg-m-qs-text"><span class="csg-m-qs-label">${escapeHtml(e.label)}</span><span class="csg-m-action-desc">${escapeHtml(e.desc)}</span></span>` +
           `<span class="csg-m-qs-badge">${escapeHtml(e.cat)}</span>`;
         btn.addEventListener("click", () => {
           close();
@@ -1155,17 +1232,21 @@ function initMobileResponsive() {
     };
 
     inputEl?.addEventListener("input", render);
-    panel.querySelector('[data-m-qs-cats="1"]')?.addEventListener("click", (ev) => {
+    catsEl?.addEventListener("click", (ev) => {
       const b = ev.target.closest("[data-m-qs-cat]");
       if (!b) return;
       activeCat = b.getAttribute("data-m-qs-cat") || "All";
       for (const btn of panel.querySelectorAll("[data-m-qs-cat]")) {
         btn.setAttribute("aria-pressed", btn.getAttribute("data-m-qs-cat") === activeCat ? "true" : "false");
       }
+      scrollTabIntoViewSafe(b);
+      window.setTimeout(() => syncHScrollFade(catsEl), 180);
       render();
     });
     panel.querySelector('[data-m-close="1"]')?.addEventListener("click", close);
     render();
+    syncHScrollFade(catsEl);
+    window.requestAnimationFrame(() => syncHScrollFade(catsEl));
     window.setTimeout(() => inputEl?.focus(), 40);
   };
 
@@ -1319,12 +1400,20 @@ function initMobileResponsive() {
   }, { capture: true, passive: true });
 
   document.addEventListener("click", (ev) => {
-    const mcpNav = ev.target?.closest?.("#sidebar-pane #mcp-button");
-    if (mcpNav && getViewportMode() === "mobile") {
-      mcpNav.setAttribute("aria-current", "page");
-      document.getElementById("plugins-button")?.removeAttribute("aria-current");
-      document.getElementById("automations-button")?.removeAttribute("aria-current");
-      body.dataset.csgDestination = "McpHub";
+    const overlayNav = ev.target?.closest?.("#sidebar-pane #mcp-button, #sidebar-pane #plugins-button, #sidebar-pane #automations-button");
+    if (overlayNav && getViewportMode() === "mobile") {
+      const navId = overlayNav.id;
+      const mcpBtn = document.getElementById("mcp-button");
+      const pluginsBtn = document.getElementById("plugins-button");
+      const autoBtn = document.getElementById("automations-button");
+      for (const b of [mcpBtn, pluginsBtn, autoBtn]) {
+        if (!b) continue;
+        if (b.id === navId) b.setAttribute("aria-current", "page");
+        else b.removeAttribute("aria-current");
+      }
+      if (navId === "mcp-button") body.dataset.csgDestination = "McpHub";
+      else if (navId === "plugins-button") body.dataset.csgDestination = "Plugins";
+      else if (navId === "automations-button") body.dataset.csgDestination = "Automations";
       const hooks = getHooks();
       if (hooks && typeof hooks.closeSidebar === "function") hooks.closeSidebar();
       else body.dataset.sidebarOpen = "false";
@@ -1340,14 +1429,20 @@ function initMobileResponsive() {
       });
       return;
     }
-    const tab = ev.target?.closest?.('#aux-side-panel [role="tablist"] [role="tab"], #side-panel-tab-strip-scroller .csg-aux-tab-pill, #side-panel-tab-strip-scroller [data-aux-tab]');
-    if (!tab) return;
-    const label = tab.getAttribute("data-aux-tab") || tab.textContent?.trim() || "";
-    if (label) {
-      currentAuxKind = label;
-      syncAuxChrome(label);
+    const stripTab = ev.target?.closest?.("#side-panel-tab-strip-scroller .csg-aux-tab-pill, #side-panel-tab-strip-scroller [data-aux-tab]");
+    if (stripTab) {
+      const label = stripTab.getAttribute("data-aux-tab") || stripTab.textContent?.trim() || "";
+      if (label) {
+        currentAuxKind = label;
+        syncAuxChrome(label);
+      }
+      scrollTabIntoViewSafe(stripTab);
+      window.requestAnimationFrame(() => syncAllHScrollFades());
+      return;
     }
-    scrollTabIntoViewSafe(tab);
+    const innerTab = ev.target?.closest?.('#aux-side-panel [role="tablist"] > [role="tab"]');
+    if (!innerTab) return;
+    scrollTabIntoViewSafe(innerTab);
     window.requestAnimationFrame(() => syncAllHScrollFades());
   });
 

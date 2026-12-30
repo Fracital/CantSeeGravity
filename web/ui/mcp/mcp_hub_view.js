@@ -381,24 +381,15 @@
     }
 
     if (base === "holywisp") {
-      const svg = svgEl(doc, "svg", {
-        xmlns: SVG_NS,
+      return el(doc, "img", {
+        src: "/assets/plugins/holywisp-29fdbb4826.png",
+        alt: "",
         width: String(s),
         height: String(s),
-        viewBox: "0 0 32 32",
-        fill: "none",
+        draggable: "false",
         "aria-hidden": "true",
+        style: `width:${s}px;height:${s}px;display:block;object-fit:contain;border-radius:22%;`,
       });
-      svg.appendChild(svgEl(doc, "rect", { x: "2", y: "2", width: "28", height: "28", rx: "7", fill: "#180b24" }));
-      svg.appendChild(svgEl(doc, "path", {
-        d: "M16.5 5.5c1.1 3.6 5.2 5.9 5.5 11.1.2 4.1-2.5 7.9-6 8.4-3.7-.4-6.3-3.5-6.1-7.4.1-2.5 1.3-4.6 2.8-6.4-.1 1.6.6 2.6 1.6 3 .2-3.4.9-6.2 2.2-8.7z",
-        fill: "#a855f7",
-      }));
-      svg.appendChild(svgEl(doc, "path", {
-        d: "M16.3 12.2c.9 2.3 3.1 3.8 3 6.9-.1 2.4-1.6 4.4-3.3 4.8-1.9-.3-3.4-2.1-3.3-4.2.1-1.9 1.2-3.2 2.2-4.6.2 1.1.7 1.6 1.4 1.8-.2-1.8-.2-3.2 0-4.7z",
-        fill: "#34d399",
-      }));
-      return svg;
     }
 
     if (base === "github") {
@@ -610,7 +601,7 @@
         ry: "18",
         fill: "none",
         "stroke-width": "2.5",
-        style: "stroke:var(--primary);stroke-opacity:0.24;",
+        style: "stroke:var(--agy-m3-accent,var(--primary,#d6006c));stroke-opacity:0.24;",
       }));
       rSvg.appendChild(svgEl(doc, "rect", {
         x: "0",
@@ -625,7 +616,7 @@
         pathLength: "100",
         "stroke-dasharray": "100",
         class: "agy-spotlight-progress-ring agy-spotlight-progress-running",
-        style: "stroke:var(--primary);",
+        style: "stroke:var(--agy-m3-accent,var(--primary,#d6006c));",
       }));
       return rSvg;
     }
@@ -759,7 +750,13 @@
       if (!globalScope.localStorage) return fallback;
       const raw = globalScope.localStorage.getItem(key);
       if (!raw) return fallback;
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      if (parsed === null || parsed === undefined) return fallback;
+      if (Array.isArray(fallback) && !Array.isArray(parsed)) return fallback;
+      if (fallback && typeof fallback === "object" && !Array.isArray(fallback)) {
+        if (typeof parsed !== "object" || Array.isArray(parsed)) return fallback;
+      }
+      return parsed;
     } catch (_) {
       return fallback;
     }
@@ -998,8 +995,14 @@
       while (list.length > LOG_RING_MAX) list.shift();
     }
 
-    function showToast(msg) {
-      state.toastMsg = String(msg || "");
+    function showToast(msg, type) {
+      const clean = String(msg || "").split(/\r?\n/)[0].trim();
+      if (!clean) return;
+      if (globalScope && typeof globalScope.csgToast === "function") {
+        globalScope.csgToast(clean, { type: type || "info" });
+        return;
+      }
+      state.toastMsg = clean;
       if (state.toastTimer) clearTimeout(state.toastTimer);
       render();
       if (typeof setTimeout === "function") {
@@ -1092,7 +1095,7 @@
         const ms = Date.now() - t0;
         if (c.isLocal && !state.daemonOnline) {
           state.statuses[id] = "needs-daemon";
-          pushLog(id, "ERR", "initialize", 1, ms, { error: "darkmatter-daemon offline on 127.0.0.1:29415" });
+          pushLog(id, "ERR", "initialize", 1, ms, { error: "darkmatter-daemon offline" });
           showToast(c.name + " needs darkmatter-daemon running");
         } else {
           state.statuses[id] = "error";
@@ -1498,7 +1501,7 @@
         pItem.appendChild(el(doc, "h3", {
           "data-spot-role": "headline",
           "data-testid": active ? "featured-carousel-headline" : null,
-          className: "mt-1 text-2xl leading-tight font-semibold tracking-tight text-foreground m-0 truncate",
+          className: "text-2xl leading-tight font-semibold tracking-tight text-foreground m-0 truncate",
         }, m.name));
         pItem.appendChild(el(doc, "p", {
           "data-spot-role": "description",
@@ -1710,7 +1713,7 @@
             "p",
             { className: "csg-mh-tool-desc" },
             state.daemonOnline
-              ? "darkmatter-daemon reachable on 127.0.0.1:29415. Enrolled requests authenticate automatically."
+              ? "darkmatter-daemon reachable. Enrolled requests authenticate automatically."
               : "Local daemon offline (optional for cloud and same-origin connectors)."
           )
         );
@@ -2266,22 +2269,23 @@
       for (let i = 0; i < VIEW_TABS.length; i++) {
         const vt = VIEW_TABS[i];
         const active = state.filter === vt.id;
-        const baseCls = "agy-pill inline-flex items-center justify-center h-full px-2 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary text-sm gap-1.5";
-        const tabBtn = el(doc, "button", {
-          type: "button",
+        const baseCls = "agy-pill inline-flex items-center justify-center h-full px-2 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary";
+        const tabLink = el(doc, "a", {
+          href: "#mcp/" + vt.id,
           "aria-current": active ? "page" : null,
           "data-status": active ? "active" : null,
           "data-testid": "mcp-tab-" + vt.id,
           className: active ? baseCls + " bg-secondary text-foreground active" : baseCls + " text-secondary-foreground hover:text-foreground",
         }, vt.label);
-        tabBtn.addEventListener("click", (function (tid) {
-          return function () {
+        tabLink.addEventListener("click", (function (tid) {
+          return function (ev) {
+            if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
             state.filter = tid;
             state.filterOpen = false;
             render();
           };
         })(vt.id));
-        nav.appendChild(tabBtn);
+        nav.appendChild(tabLink);
       }
       rightActions.appendChild(nav);
       titleRow.appendChild(rightActions);
@@ -2298,7 +2302,7 @@
         placeholder: "Search MCP servers...",
         "data-testid": "mcp-hub-search-input",
         "aria-label": "Search MCP servers",
-        className: "csg-mkt-search-input w-full h-full !pl-7 pr-3 placeholder:text-placeholder bg-transparent outline-none no-focus-ring text-foreground select-text text-sm",
+        className: "csg-mkt-search-input w-full h-full !pl-7 pr-3 placeholder:text-placeholder bg-transparent outline-none no-focus-ring text-foreground select-text",
         value: state.query,
       });
       sInput.addEventListener("input", function (ev) {
@@ -2413,9 +2417,9 @@
       );
 
       if (!flagship.length && !eco.length && !custom.length) {
-        const empty = el(doc, "div", { className: "px-3 py-12" });
-        empty.appendChild(el(doc, "p", { className: "m-0 text-base text-foreground" }, "No MCP servers found"));
-        empty.appendChild(el(doc, "p", { className: "m-0 mt-1 text-sm text-muted-foreground" }, "Try clearing your search or category filter."));
+        const empty = el(doc, "div", { className: "px-3 py-12 flex flex-col items-start gap-2" });
+        empty.appendChild(el(doc, "p", { className: "m-0 text-base font-medium text-foreground" }, "No MCP servers found"));
+        empty.appendChild(el(doc, "p", { className: "m-0 text-sm text-muted-foreground" }, "Try clearing your search or category filter."));
         results.appendChild(empty);
       }
 

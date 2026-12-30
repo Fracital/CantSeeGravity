@@ -125,7 +125,8 @@
 			.replace(/&/g, "&amp;")
 			.replace(/</g, "&lt;")
 			.replace(/>/g, "&gt;")
-			.replace(/"/g, "&quot;");
+			.replace(/"/g, "&quot;")
+			.replace(/'/g, "&#39;");
 	}
 
 	var state = {
@@ -138,7 +139,7 @@
 		mode: "Turbo",
 		latencyMs: 0,
 		connected: true,
-		appVersion: "2.43.1",
+		appVersion: (typeof window !== "undefined" && ((window.__APP_CONFIG__ && window.__APP_CONFIG__.appVersion) || window.__CSG_VERSION__)) || "",
 		quotaSummary: ""
 	};
 

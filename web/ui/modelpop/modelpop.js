@@ -662,7 +662,8 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   /* Verbatim Antigravity dropdown & menu item class strings from parity/dom/live_rip/dropdowns.html */
@@ -722,9 +723,15 @@
       selectedModelId: "orchestrator-gemini-neon-medium",
       effort: "Medium",
       execMode: "turbo",
-      modelLocked: (typeof window !== "undefined" && window.localStorage)
-        ? window.localStorage.getItem("csg_model_locked") === "1"
-        : false,
+      modelLocked: (function () {
+        try {
+          return typeof window !== "undefined" && window.localStorage
+            ? window.localStorage.getItem("csg_model_locked") === "1"
+            : false;
+        } catch (_) {
+          return false;
+        }
+      })(),
       pickerOpen: false,
       effortOpenFor: null,
       execMenuOpen: false,
@@ -1005,10 +1012,13 @@
     function selectModel(modelId) {
       const builtin = BUILTIN_MODELS.find(function (b) { return b.id === modelId; });
       const custom = state.detectedModels.find(function (d) { return d.modelName === modelId && d.enabled; });
-      const puter = !builtin && !custom
+      const livePrimary = !builtin && !custom
+        ? LIVE_AG_PRIMARY_ROWS.find(function (r) { return r.id === modelId; })
+        : null;
+      const puter = !builtin && !custom && !livePrimary
         ? state.puterModels.find(function (p) { return p.modelName === modelId || p.id === modelId; })
         : null;
-      if (!builtin && !custom && !puter) return false;
+      if (!builtin && !custom && !livePrimary && !puter) return false;
       state.selectedModelId = puter ? puter.modelName : modelId;
       state.pickerOpen = false;
       state.effortOpenFor = null;
@@ -1022,7 +1032,7 @@
         }
         : {
           modelId: state.selectedModelId,
-          providerId: builtin ? builtin.providerId : custom.providerId,
+          providerId: builtin ? builtin.providerId : (custom ? custom.providerId : "antigravity"),
           free: false
         };
       notify("model-selected", extra);
@@ -1462,6 +1472,16 @@
     ]
   });
 
+  const MODEL_TOOLTIPS = Object.freeze({
+    "gemini-neon": "Gemini Neon: fast reasoning model with 1M context window. Hover to adjust reasoning effort.",
+    "orchestrator-gemini-neon-medium": "Orchestrator: coordinates specialized sub-agents using the selected base model and effort.",
+    "claude-sonnet-5-5": "Claude Sonnet 5.5: strong coding and analysis model. Hover to adjust reasoning effort.",
+    "gemini-helium": "Gemini Helium: high-throughput coding model with extended reasoning. Hover to adjust effort.",
+    "gemini-hydrogen": "Gemini Hydrogen: balanced general-purpose Gemini model. Hover to adjust reasoning effort.",
+    "persona:kali-neon@minimax:MiniMax-M4": "Kali Neon: security persona powered by MiniMax M4. Hover to adjust reasoning effort.",
+    "persona:kali-helium@minimax:MiniMax-M3.1-Flash": "Kali Helium: fast security persona powered by MiniMax M3.1 Flash. Hover to adjust effort."
+  });
+
   function renderLiveModelPickerHtml(snap) {
     const curId = snap.selectedModelId || "orchestrator-gemini-neon-medium";
     const curEffort = snap.effort || "Medium";
@@ -1474,6 +1494,8 @@
       const testid = r.isOrchestrator ? "model-selector-orchestrator" : "model-selector-effort-group-row";
       const showChevron = !(r.isOrchestrator && selected);
       const showInfo = r.hasInfo && !(r.isOrchestrator && selected);
+      const tipText = MODEL_TOOLTIPS[r.id] || (r.displayName + ": hover to adjust reasoning effort.");
+      const tipAttr = ' data-csg-tooltip="' + escapeHtml(tipText) + '"';
       primaryRows +=
         '<button type="button" role="menuitem" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
         'data-testid="' + testid + '" data-model-id="' + escapeHtml(r.id) + '" ' +
@@ -1484,11 +1506,11 @@
         '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(r.displayName) + "</span>" +
         '<span class="csg-model-row-effort shrink-0 opacity-70 text-sm">' + escapeHtml(effText) + "</span>" +
         (r.hasNew
-          ? '<span data-agy-new-badge="1" class="csg-model-row-badge bg-secondary opacity-70 flex shrink-0 items-center gap-1 rounded-full px-1.5 text-sm whitespace-nowrap">' +
+          ? '<span data-agy-new-badge="1" class="csg-model-row-badge bg-secondary opacity-70 flex shrink-0 items-center gap-1 rounded-full px-1.5 text-sm whitespace-nowrap"' + tipAttr + '>' +
             '<span>New</span>' +
-            (showInfo ? '<span class="inline-flex h-3 w-3 flex-none items-center justify-center" aria-hidden="true">' + renderGlyphSvg("info", 12) + "</span>" : "") +
+            (showInfo ? '<span class="inline-flex h-3 w-3 flex-none items-center justify-center" data-testid="model-selector-info-icon" aria-hidden="true">' + renderGlyphSvg("info", 12) + "</span>" : "") +
             "</span>"
-          : (showInfo ? '<span class="csg-model-row-info inline-flex h-3 w-3 flex-none items-center justify-center opacity-60" aria-hidden="true">' + renderGlyphSvg("info", 12) + "</span>" : "")) +
+          : (showInfo ? '<span class="csg-model-row-info inline-flex h-3 w-3 flex-none items-center justify-center opacity-60" data-testid="model-selector-info-icon"' + tipAttr + ' aria-hidden="true">' + renderGlyphSvg("info", 12) + "</span>" : "")) +
         "</span>" +
         '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' +
         (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
@@ -1520,7 +1542,7 @@
     }
 
     return (
-      '<div role="menu" id="csg-model-selector-panel" data-side="top" data-align="start" data-open="" aria-orientation="vertical" class="' + AGY_OVERLAY_PANEL_CLASS + ' csg-model-picker-panel min-w-64 max-w-[min(24rem,calc(100vw-16px))] !w-max" data-testid="model-selector-panel">' +
+      '<div role="menu" id="csg-model-selector-panel" data-side="top" data-align="start" data-open="" aria-orientation="vertical" aria-label="Select model" class="' + AGY_OVERLAY_PANEL_CLASS + ' csg-model-picker-panel min-w-64 max-w-[min(24rem,calc(100vw-16px))] !w-max" data-testid="model-selector-panel">' +
       '<div id="csg-model-selector-header" class="csg-model-picker-header ' + AGY_HEADER_CLASS + '" data-testid="model-selector-header">' +
       "<span>Model</span>" +
       '<button type="button" id="csg-model-selector-refresh" class="csg-model-picker-icon-btn agy-button agy-button-icon-sm h-5 w-5 shrink-0 flex items-center justify-center rounded-md" data-testid="model-selector-header-refresh" ' +
@@ -1923,7 +1945,7 @@
     const isLocked = Boolean(snap.modelLocked);
 
     return (
-      '<div role="menu" id="csg-model-selector-panel" data-side="top" data-align="start" data-open="" aria-orientation="vertical" class="' + AGY_OVERLAY_PANEL_CLASS + ' csg-model-picker-panel min-w-64 max-w-[min(24rem,calc(100vw-16px))] !w-max" data-testid="model-selector-panel">' +
+      '<div role="menu" id="csg-model-selector-panel" data-side="top" data-align="start" data-open="" aria-orientation="vertical" aria-label="Select model" class="' + AGY_OVERLAY_PANEL_CLASS + ' csg-model-picker-panel min-w-64 max-w-[min(24rem,calc(100vw-16px))] !w-max" data-testid="model-selector-panel">' +
       '<div id="csg-model-selector-header" class="csg-model-picker-header ' + AGY_HEADER_CLASS + '" data-testid="model-selector-header">' +
       "<span>Model</span>" +
       '<button type="button" id="csg-model-selector-refresh" class="csg-model-picker-icon-btn agy-button agy-button-icon-sm h-5 w-5 shrink-0 flex items-center justify-center rounded-md" data-testid="model-selector-header-refresh" ' +
@@ -2113,7 +2135,7 @@
         '<span class="csg-exec-mode-body flex min-w-0 flex-1 flex-col">' +
         '<span class="csg-exec-mode-title"><span>' + escapeHtml(m.label) + "</span>" +
         (m.badge
-          ? '<span class="csg-exec-mode-badge-wrap shrink-0 whitespace-nowrap" data-testid="permissions-default-tag">' +
+          ? '<span class="csg-exec-mode-badge-wrap shrink-0 whitespace-nowrap" data-testid="permissions-default-tag" data-csg-tooltip="Default from Settings -> Permissions. Click to open Settings.">' +
             '<span class="csg-model-row-badge bg-secondary opacity-70 flex items-center gap-1 rounded-full px-1.5">' +
             '<span>' + escapeHtml(m.badge) + "</span>" +
             renderGlyphSvg("info", 12) +
@@ -2451,14 +2473,21 @@
     const vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth || 1280;
     const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 800;
     const isUsage = flyEl.hasAttribute("data-agy-usage-flyout");
+    const isProvider = flyEl.hasAttribute("data-agy-provider-flyout");
     const rowRect = rowEl && rowEl.getBoundingClientRect
       ? rowEl.getBoundingClientRect()
       : { left: 0, right: 200, top: 80, bottom: 112 };
     const popRect = popEl && popEl.getBoundingClientRect ? popEl.getBoundingClientRect() : rowRect;
     const margin = 8;
-    const maxH = isUsage ? Math.min(360, Math.max(180, vh - 120)) : Math.max(180, vh - margin * 2);
-    flyEl.style.maxHeight = isUsage ? "min(360px, calc(100dvh - 120px))" : "calc(100dvh - 16px)";
+    const topMargin = isProvider ? Math.max(margin, 44) : margin;
+    const maxH = isUsage
+      ? Math.min(360, Math.max(180, vh - 120))
+      : isProvider
+        ? Math.min(420, Math.max(180, vh - topMargin - margin - 48))
+        : Math.min(480, Math.max(180, vh - margin * 2));
+    flyEl.style.maxHeight = Math.round(maxH) + "px";
     flyEl.style.overflowY = "auto";
+    flyEl.style.overscrollBehavior = "contain";
     const flyRect = flyEl.getBoundingClientRect();
     const flyW = Math.min(vw - margin * 2, Math.max(flyEl.offsetWidth || 0, flyRect.width || (isUsage ? 272 : 176)));
     const flyH = Math.min(maxH, Math.max(flyEl.offsetHeight || 0, flyRect.height || 124));
@@ -2493,7 +2522,7 @@
       }
     }
     const desiredTop = isUsage ? (popRect.bottom - flyH) : (rowRect.top - 5);
-    const clampedTop = Math.max(margin, Math.min(desiredTop, Math.max(margin, maxBottom - flyH)));
+    const clampedTop = Math.max(topMargin, Math.min(desiredTop, Math.max(topMargin, maxBottom - flyH)));
     const align = (!isUsage && clampedTop < desiredTop - 8) ? "end" : "start";
     const valign = align === "end" ? "up" : "down";
     const origin = (side === "right" ? "left " : "right ") + (align === "end" ? "bottom" : "top");
@@ -2581,6 +2610,24 @@
     if (!sharedStore) {
       sharedStore = createStore();
       if (typeof window !== "undefined") {
+        try {
+          if (window.localStorage) {
+            const savedEffort = window.localStorage.getItem("csg_active_effort") || window.localStorage.getItem("csg.thinking.effort");
+            if (savedEffort && EFFORT_LEVELS.indexOf(savedEffort) !== -1) {
+              sharedStore.setEffort(savedEffort);
+            }
+            const savedId = window.localStorage.getItem("csg_active_model_id");
+            if (savedId) {
+              sharedStore.selectModel(savedId);
+            } else {
+              const savedJson = window.localStorage.getItem("csg.selected.model");
+              if (savedJson) {
+                const parsed = JSON.parse(savedJson);
+                if (parsed && parsed.id) sharedStore.selectModel(parsed.id);
+              }
+            }
+          }
+        } catch (_) {}
         if (Array.isArray(window.csgSyncedModels) && window.csgSyncedModels.length) {
           sharedStore.syncFromAdapter(window.csgSyncedModels.map(function (m) {
             const name = typeof m === "string" ? m : (m.id || m.modelName || m.name || m.label || "");
@@ -2643,6 +2690,18 @@
         badges: ["Puter", "Free"]
       };
     }
+    const liveRow = LIVE_AG_PRIMARY_ROWS.find(function (r) { return r.id === modelId; });
+    if (liveRow) {
+      const sub = liveRow.effortText ? liveRow.effortText : snap.effort;
+      return {
+        family: liveRow.displayName,
+        variant: sub || "",
+        full: liveRow.displayName + (sub ? " " + sub : ""),
+        familyId: liveRow.iconKey,
+        id: liveRow.id,
+        providerId: "antigravity"
+      };
+    }
     return { family: modelId || "Orchestrator", variant: "", full: modelId || "Orchestrator", familyId: "antigravity", id: modelId };
   }
 
@@ -2664,10 +2723,30 @@
       if (spans[0]) spans[0].textContent = info.family;
       if (spans[1]) spans[1].textContent = info.variant;
     }
+    anchorEl.dataset.selectedModel = info.full;
+    anchorEl.setAttribute("data-model-selected", "true");
+    anchorEl.setAttribute("data-model-label", info.full);
     anchorEl.setAttribute("aria-label", "Select model, current: " + info.full);
     try {
-      if (typeof window !== "undefined" && window.localStorage) {
-        window.localStorage.setItem("csg_active_model", info.full);
+      if (typeof window !== "undefined") {
+        window.__csgSelectedModel = info.full;
+        window.__csgThinkingEffort = snap.effort;
+        if (window.localStorage) {
+          window.localStorage.setItem("csg_active_model", info.full);
+          if (info.id) window.localStorage.setItem("csg_active_model_id", info.id);
+          if (snap.effort) {
+            window.localStorage.setItem("csg_active_effort", snap.effort);
+            window.localStorage.setItem("csg.thinking.effort", snap.effort);
+          }
+          window.localStorage.setItem("csg.selected.model", JSON.stringify({
+            id: info.id || "",
+            label: info.full,
+            full: info.full,
+            primary: info.family,
+            sub: info.variant || "",
+            family: info.familyId || "antigravity"
+          }));
+        }
       }
     } catch (_) {}
     if (typeof window !== "undefined" && typeof CustomEvent === "function") {
@@ -2675,7 +2754,36 @@
     }
   }
 
-  function closeLivePicker() {
+  let activeCompactTooltipEl = null;
+
+  function hideCompactTooltip() {
+    if (activeCompactTooltipEl && activeCompactTooltipEl.parentNode) {
+      activeCompactTooltipEl.parentNode.removeChild(activeCompactTooltipEl);
+    }
+    activeCompactTooltipEl = null;
+  }
+
+  function showCompactTooltip(anchorEl, text) {
+    if (typeof document === "undefined" || !anchorEl || !text) return;
+    hideCompactTooltip();
+    const tip = document.createElement("div");
+    tip.className = "compact-tooltip csg-compact-tooltip agy-overlay surface-glass";
+    tip.setAttribute("role", "tooltip");
+    tip.setAttribute("data-csg-tooltip-popup", "1");
+    tip.textContent = text;
+    document.body.appendChild(tip);
+    const r = anchorEl.getBoundingClientRect();
+    const tr = tip.getBoundingClientRect();
+    const vw = (typeof window !== "undefined" && window.innerWidth) || 1280;
+    const left = Math.max(8, Math.min(r.left + r.width / 2 - tr.width / 2, vw - tr.width - 8));
+    const top = r.top - tr.height - 6 >= 8 ? (r.top - tr.height - 6) : (r.bottom + 6);
+    tip.style.left = Math.round(left) + "px";
+    tip.style.top = Math.round(top) + "px";
+    activeCompactTooltipEl = tip;
+  }
+
+  function closeLivePicker(opts) {
+    hideCompactTooltip();
     if (!activeLiveSession) return;
     const s = activeLiveSession;
     activeLiveSession = null;
@@ -2698,6 +2806,9 @@
     if (s.anchorEl) s.anchorEl.setAttribute("aria-expanded", "false");
     if (typeof window !== "undefined" && window.CSGOverlayCoordinator && typeof window.CSGOverlayCoordinator.release === "function") {
       window.CSGOverlayCoordinator.release("modelpop");
+    }
+    if (opts && opts.restoreFocus && s.anchorEl && s.anchorEl.isConnected && typeof s.anchorEl.focus === "function") {
+      try { s.anchorEl.focus({ preventScroll: true }); } catch (_) { s.anchorEl.focus(); }
     }
   }
 
@@ -2757,11 +2868,30 @@
     ensureTriggerChevron(triggerEl);
   }
 
+  function closeCompanionsBeforeOpen() {
+    if (typeof window !== "undefined") {
+      if (window.csgPermissionController && typeof window.csgPermissionController.closeMenu === "function") {
+        window.csgPermissionController.closeMenu();
+      }
+      if (window.csgChatBarSwitchers && typeof window.csgChatBarSwitchers.closePopover === "function") {
+        window.csgChatBarSwitchers.closePopover();
+      }
+    }
+    if (typeof document !== "undefined") {
+      const sel = '[data-testid="permissions-menu"], #csg-exec-mode-menu, [data-composer-switcher-menu], .csg-popover-menu';
+      const nodes = document.querySelectorAll(sel);
+      for (let i = 0; i < nodes.length; i++) {
+        if (nodes[i] && nodes[i].parentNode) nodes[i].parentNode.removeChild(nodes[i]);
+      }
+    }
+  }
+
   function openLivePicker(anchorEl, opts) {
     if (typeof document === "undefined") return null;
     ensureLiveStylesheet();
     initTriggerAria(anchorEl);
     const wasSame = activeLiveSession && activeLiveSession.anchorEl === anchorEl;
+    closeCompanionsBeforeOpen();
     closeLivePicker();
     if (wasSame && !(opts && opts.forceOpen)) return null;
 
@@ -2882,19 +3012,9 @@
       subFlyEl.setAttribute("data-level", "2");
       subFlyEl.style.position = "fixed";
       subFlyEl.style.visibility = "hidden";
-      subFlyEl.setAttribute("data-starting-style", "");
       document.body.appendChild(subFlyEl);
       positionFlyout(subFlyEl, subRowEl, parentFlyEl);
       subFlyEl.style.visibility = "";
-      if (typeof requestAnimationFrame === "function") {
-        requestAnimationFrame(function () {
-          requestAnimationFrame(function () {
-            if (subFlyEl.isConnected) subFlyEl.removeAttribute("data-starting-style");
-          });
-        });
-      } else {
-        subFlyEl.removeAttribute("data-starting-style");
-      }
       session.subFlyEl = subFlyEl;
       session.subFlyKey = subKey;
       session.subParentRowEl = subRowEl;
@@ -2987,20 +3107,10 @@
       flyEl.classList.add("agy-effort-flyout", "csg-modelpop-live");
       flyEl.style.position = "fixed";
       flyEl.style.visibility = "hidden";
-      flyEl.setAttribute("data-starting-style", "");
       document.body.appendChild(flyEl);
       applyUsageBarWidths(flyEl);
       positionFlyout(flyEl, rowEl, panelEl);
       flyEl.style.visibility = "";
-      if (typeof requestAnimationFrame === "function") {
-        requestAnimationFrame(function () {
-          requestAnimationFrame(function () {
-            if (flyEl.isConnected) flyEl.removeAttribute("data-starting-style");
-          });
-        });
-      } else {
-        flyEl.removeAttribute("data-starting-style");
-      }
       session.flyEl = flyEl;
       session.flyKey = flyKey;
       session.parentRowEl = rowEl;
@@ -3121,6 +3231,19 @@
       }
     }
 
+    hostEl.addEventListener("mouseover", function (ev) {
+      const tipTarget = ev.target && ev.target.closest ? ev.target.closest("[data-csg-tooltip]") : null;
+      if (tipTarget) {
+        const text = tipTarget.getAttribute("data-csg-tooltip");
+        if (text) showCompactTooltip(tipTarget, text);
+      }
+    });
+    hostEl.addEventListener("mouseout", function (ev) {
+      const tipTarget = ev.target && ev.target.closest ? ev.target.closest("[data-csg-tooltip]") : null;
+      if (tipTarget && (!ev.relatedTarget || !tipTarget.contains(ev.relatedTarget))) {
+        hideCompactTooltip();
+      }
+    });
     hostEl.addEventListener("click", function (ev) {
       const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
       if (!btn) return;
@@ -3173,6 +3296,13 @@
       }
       const stype = btn.getAttribute("data-submenu-type");
       const mid = btn.getAttribute("data-model-id");
+      const clickedRight = Boolean(ev.target && ev.target.closest && ev.target.closest(".csg-model-row-right"));
+      if (stype === "effort" && mid && !clickedRight) {
+        store.selectModel(mid);
+        applySelectionToTrigger(anchorEl, store.getState(), mid);
+        closeLivePicker();
+        return;
+      }
       if (stype === "family" || stype === "provider" || stype === "effort" || stype === "orchestrator") {
         const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
         openFlyoutForRow(btn, panelEl);
@@ -3216,6 +3346,8 @@
     };
     session.onDocKey = function (ev) {
       if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
         if (session.subFlyEl) {
           const retSubRow = session.subParentRowEl;
           closeSubFlyout();
@@ -3228,7 +3360,7 @@
           if (retRow && typeof retRow.focus === "function") retRow.focus();
           return;
         }
-        closeLivePicker();
+        closeLivePicker({ restoreFocus: true });
       } else if (ev.key === "ArrowLeft") {
         if (session.subFlyEl) {
           ev.preventDefault();

@@ -785,6 +785,15 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
         continue;
       }
 
+      const escHtml = (v) =>
+        String(v == null ? "" : v)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      const safeLabel = escHtml(resolvedLabel);
+
       if (isTmbDropdown) {
         const wrap = doc.createElement("div");
         const opt = doc.createElement("button");
@@ -795,9 +804,9 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
         if (nonSelectable) opt.tabIndex = -1;
         opt.className = CTX_APP_CLS_TMB_OPTION + (nonSelectable ? " pointer-events-none" : " hover:bg-secondary");
         const shortcutHtml = item.accelerator
-          ? `<span class="ml-4 text-sm opacity-50 font-sans">${formatShortcutHint(item.accelerator)}</span>`
+          ? `<span class="ml-4 text-sm opacity-50 font-sans">${escHtml(formatShortcutHint(item.accelerator))}</span>`
           : "";
-        opt.innerHTML = `<span>${resolvedLabel}</span>${shortcutHtml}`;
+        opt.innerHTML = `<span>${safeLabel}</span>${shortcutHtml}`;
         if (!nonSelectable) {
           opt.addEventListener("click", (ev) => {
             ev.stopPropagation();
@@ -827,14 +836,14 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
 
       const iconHtml = item.iconId && CTX_APP_ICONS[item.iconId] ? CTX_APP_ICONS[item.iconId] : "";
       const shortcutHtml = item.accelerator
-        ? `<span class="ml-auto pl-4 whitespace-nowrap text-sm text-muted-foreground font-sans">${formatShortcutHint(item.accelerator)}</span>`
+        ? `<span class="ml-auto pl-4 whitespace-nowrap text-sm text-muted-foreground font-sans">${escHtml(formatShortcutHint(item.accelerator))}</span>`
         : "";
       if (item.hasSubmenu) {
         row.innerHTML =
-          `<span class="flex items-center gap-1.5 min-w-0 flex-1 truncate">${iconHtml}<span>${resolvedLabel}</span></span>` +
+          `<span class="flex items-center gap-1.5 min-w-0 flex-1 truncate">${iconHtml}<span>${safeLabel}</span></span>` +
           `<span class="flex shrink-0 pl-1 opacity-50">${CTX_APP_ICONS.chevron_right}</span>`;
       } else {
-        row.innerHTML = `${iconHtml}<span class="truncate">${resolvedLabel}</span>${shortcutHtml}`;
+        row.innerHTML = `${iconHtml}<span class="truncate">${safeLabel}</span>${shortcutHtml}`;
       }
 
       row.addEventListener("click", (ev) => {

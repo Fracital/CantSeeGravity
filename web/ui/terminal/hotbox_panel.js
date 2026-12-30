@@ -522,9 +522,14 @@ const HOTBOX_CSS = `
   display: flex;
   gap: 4px;
   margin-top: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.csg-hotbox-root .hb-tabs::-webkit-scrollbar { display: none; }
 .csg-hotbox-root .hb-tab {
   position: relative;
+  flex: none;
+  white-space: nowrap;
   border: none;
   background: transparent;
   min-height: 34px;
@@ -595,7 +600,9 @@ const HOTBOX_CSS = `
 .csg-hotbox-root .tab-body {
   display: none;
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
 }
 .csg-hotbox-root .tab-body[data-hb-panel="board"] {
@@ -615,6 +622,7 @@ const HOTBOX_CSS = `
 }
 
 .csg-hotbox-root .hb-card {
+  min-width: 0;
   background: var(--hb-surface);
   border: 1px solid var(--hb-border);
   border-radius: var(--r-lg);
@@ -1051,12 +1059,24 @@ const HOTBOX_CSS = `
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   min-height: 44px;
   padding: 7px 10px;
   border-radius: var(--r-md);
   border: 1px solid var(--hb-border);
   background: var(--hb-field);
+  overflow: hidden;
   transition: border-color var(--ease), background var(--ease);
+}
+@media (max-width: 420px) {
+  .csg-hotbox-root .seat-row {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .csg-hotbox-root .seat-right {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
 .csg-hotbox-root .seat-row:hover { border-color: var(--hb-border-strong); }
 .csg-hotbox-root .seat-row.active {
@@ -1303,7 +1323,7 @@ const HOTBOX_CSS = `
 }
 .csg-hotbox-root .swarm-role { color: var(--hb-fg-faint); }
 .csg-hotbox-root .entry-title { font-size: 13px; font-weight: 600; color: var(--hb-fg); margin-bottom: 3px; overflow-wrap: anywhere; }
-.csg-hotbox-root .entry-text { font-size: 13px; line-height: 1.5; color: var(--hb-fg-2); white-space: pre-wrap; overflow-wrap: break-word; }
+.csg-hotbox-root .entry-text { font-size: 13px; line-height: 1.5; color: var(--hb-fg-2); white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word; }
 .csg-hotbox-root .crown-btn {
   flex: none;
   border: 1px solid var(--hb-border-strong);
@@ -1366,7 +1386,7 @@ const HOTBOX_CSS = `
   color: var(--hb-fg-muted);
   margin-bottom: 3px;
 }
-.csg-hotbox-root .table-wrap { overflow-x: auto; }
+.csg-hotbox-root .table-wrap { overflow-x: auto; max-width: 100%; min-width: 0; }
 .csg-hotbox-root .spurts-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .csg-hotbox-root .spurts-table th, .csg-hotbox-root .spurts-table td {
   text-align: left;
@@ -2020,8 +2040,12 @@ function createSmokeEngine(canvasEl) {
 }
 
 function renderGraphSvgHtml(book, tele, swarmMembers) {
-  const seats = book.seats || [];
-  const builders = book.dispatchedBuilders || [];
+  const seats = getActiveBookSeats(book);
+  const allowed = buildAllowedHotboxSeats(book);
+  const builders = (book.dispatchedBuilders || []).filter((b) => {
+    const name = String(b?.name || "").trim().toLowerCase();
+    return Boolean(name && allowed.has(name));
+  });
   if (!seats.length) {
     return { svg: '<p class="empty-note">No rotation seats configured yet.</p>', origin: null };
   }
@@ -2210,7 +2234,7 @@ function renderTelemetryRowsHtml(tele) {
 }
 
 function renderSeatsListHtml(book, tele, swarmBoard) {
-  const seats = book.seats || [];
+  const seats = getActiveBookSeats(book);
   if (!seats.length) return '<p class="empty-note">No seats configured yet.</p>';
 
   const activeIdx = seats.findIndex((s) => s.name === book.activeHolder);
@@ -2272,11 +2296,29 @@ function renderSeatsListHtml(book, tele, swarmBoard) {
     .join("");
 }
 
+const INACTIVE_SEAT_STATES = new Set(["killed", "stopped", "inactive", "removed", "archived"]);
+
+export function isSeatActive(seat) {
+  if (!seat) return false;
+  if (typeof seat === "string") return seat.trim().length > 0;
+  if (typeof seat !== "object") return false;
+  const name = String(seat.name || "").trim();
+  if (!name) return false;
+  if (seat.active === false || seat.removed === true) return false;
+  const st = String(seat.status || seat.state || "").trim().toLowerCase();
+  if (st && INACTIVE_SEAT_STATES.has(st)) return false;
+  return true;
+}
+
+export function getActiveBookSeats(book) {
+  const seats = book && Array.isArray(book.seats) ? book.seats : [];
+  return seats.filter(isSeatActive);
+}
+
 function buildAllowedHotboxSeats(book) {
   const allowed = new Set();
-  const seats = book && Array.isArray(book.seats) ? book.seats : [];
-  for (const s of seats) {
-    const name = String(s && typeof s === "object" ? s.name : s || "")
+  for (const s of getActiveBookSeats(book)) {
+    const name = String(typeof s === "object" ? s.name : s || "")
       .trim()
       .toLowerCase();
     if (name) allowed.add(name);
@@ -2284,7 +2326,22 @@ function buildAllowedHotboxSeats(book) {
   return allowed;
 }
 
-function filterHotboxSwarmBoard(swarmBoard, book) {
+export function filterHotboxSwarmMembers(swarmMembers, book) {
+  const out = {};
+  if (!swarmMembers || typeof swarmMembers !== "object") return out;
+  const allowed = buildAllowedHotboxSeats(book);
+  if (!allowed.size) return out;
+  for (const [name, member] of Object.entries(swarmMembers)) {
+    const key = String(name || "").trim().toLowerCase();
+    if (!key || !allowed.has(key)) continue;
+    const st = normalizeMemberState(member);
+    if (st === "killed" || st === "stopped") continue;
+    out[key] = { ...member, status: st };
+  }
+  return out;
+}
+
+export function filterHotboxSwarmBoard(swarmBoard, book) {
   if (!Array.isArray(swarmBoard) || !swarmBoard.length) return [];
   const allowed = buildAllowedHotboxSeats(book);
   if (!allowed.size) return [];
@@ -2387,7 +2444,7 @@ function renderFeedHtml(book, swarmBoard, swarmMembers, filter) {
 
 export function renderHotboxHtml(options = {}) {
   const book = options.book || defaultBook(options.conversationId || "");
-  const swarmMembers = options.swarmMembers || {};
+  const swarmMembers = filterHotboxSwarmMembers(options.swarmMembers, book);
   const swarmBoard = filterHotboxSwarmBoard(options.swarmBoard, book);
   const tele = options.telemetry || computeTelemetry(book, swarmMembers, swarmBoard, null, Date.now());
   const activeTab = options.activeTab || "overview";
@@ -2400,7 +2457,8 @@ export function renderHotboxHtml(options = {}) {
   const graphRes = renderGraphSvgHtml(book, tele, swarmMembers);
   const theme = options.theme || "dark";
 
-  const seatOptions = (book.seats || [])
+  const activeSeats = getActiveBookSeats(book);
+  const seatOptions = activeSeats
     .map((s) => `<option value="${esc(s.name)}"${s.name === book.activeHolder ? " selected" : ""}>${esc(s.name)}</option>`)
     .join("");
 
@@ -2509,7 +2567,7 @@ export function renderHotboxHtml(options = {}) {
     '<section class="hb-card members-card" aria-label="Members and Rotation">' +
     '<div class="card-head">' +
     '<h2 class="card-title">Members &amp; Rotation</h2>' +
-    `<span class="hb-badge tabular" data-hb-el="seats-count">${esc((book.seats || []).length)}</span>` +
+    `<span class="hb-badge tabular" data-hb-el="seats-count">${esc(activeSeats.length)}</span>` +
     "</div>" +
     `<div class="seats-list" data-hb-el="seats-list" role="list">${renderSeatsListHtml(book, tele, swarmBoard)}</div>` +
     "</section>" +
@@ -2871,17 +2929,18 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
     if (teleBody) teleBody.innerHTML = renderTelemetryRowsHtml(tele);
 
     const seatsCount = q("seats-count");
-    if (seatsCount) seatsCount.textContent = String((book.seats || []).length);
+    const activeSeats = getActiveBookSeats(book);
+    if (seatsCount) seatsCount.textContent = String(activeSeats.length);
     const seatsList = q("seats-list");
     if (seatsList) seatsList.innerHTML = renderSeatsListHtml(book, tele, state.swarmBoard);
 
     const compSeat = q("comp-seat");
     if (compSeat) {
       const prevVal = compSeat.value;
-      compSeat.innerHTML = (book.seats || [])
+      compSeat.innerHTML = activeSeats
         .map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`)
         .join("");
-      if (prevVal && (book.seats || []).some((s) => s.name === prevVal)) compSeat.value = prevVal;
+      if (prevVal && activeSeats.some((s) => s.name === prevVal)) compSeat.value = prevVal;
       else if (book.activeHolder) compSeat.value = book.activeHolder;
     }
 
@@ -3142,7 +3201,7 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
       }
 
       if (swarmRes && typeof swarmRes === "object" && swarmRes.active !== false) {
-        const membersMap = extractSwarmMembersMap(swarmRes);
+        const membersMap = filterHotboxSwarmMembers(extractSwarmMembersMap(swarmRes), state.book);
         state.swarmMembers = membersMap;
         state.swarmBoard = filterHotboxSwarmBoard(
           Array.isArray(swarmRes.board) ? swarmRes.board : [],

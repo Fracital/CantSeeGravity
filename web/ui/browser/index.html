@@ -24,7 +24,7 @@
         <button class="btn btn-secondary" data-act="jail" type="button">script-jail:run</button>
         <button class="btn btn-secondary" data-act="ax" type="button">computer:axSnapshot (DESIGN)</button>
       </div>
-      <img data-act-shot-img class="screenshot-preview" alt="Captured webview screenshot" />
+      <img data-act-shot-img class="screenshot-preview" alt="Captured webview screenshot" hidden />
       <pre data-act-log class="actuator-log mono"></pre>
     </aside>
 
@@ -73,7 +73,7 @@
             <div id="browser-autocomplete-dropdown" data-testid="browser-autocomplete-dropdown" role="listbox" data-open="false">
               <div class="browser-autocomplete-row">
                 <div id="browser-autocomplete-option" data-testid="browser-autocomplete-option" role="option" aria-selected="false">
-                  <span>http://127.0.0.1:3000</span>
+                  <span data-role="browser-autocomplete-url"></span>
                 </div>
                 <button id="browser-history-delete-item" data-testid="browser-history-delete-item" type="button" style="margin-left:auto;">Remove</button>
               </div>

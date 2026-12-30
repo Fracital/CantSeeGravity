@@ -29,8 +29,8 @@ export const DEFAULT_CONFIG = Object.freeze({
   chimeVolume: 70,
   masterMuted: false,
   asrEngine: "auto",
-  computeUrl: "http://127.0.0.1:18765",
-  companionPort: 18764,
+  computeUrl: "",
+  companionPort: 0,
   inputDeviceId: "",
   outputDeviceId: "",
 });
@@ -1743,9 +1743,12 @@ export function renderSettingsPanel(container, opts = {}) {
   }
 
   function makeCard(titleText, descText) {
-    const wrap = el("div", "csg-voice-settings-group", { style: "display:flex;flex-direction:column;gap:8px;margin-bottom:16px;" });
+    const wrap = el("div", "csg-voice-settings-group", { style: "display:flex;flex-direction:column;gap:8px;margin-bottom:20px;" });
     if (titleText) {
-      wrap.appendChild(el("div", "text-xs font-medium text-muted-foreground", { textContent: titleText }));
+      wrap.appendChild(el("h3", "m-0 text-foreground", {
+        style: "display:inline-block;font-size:14px;font-weight:450;line-height:20px;margin:0;",
+        textContent: titleText,
+      }));
     }
     if (descText) {
       wrap.appendChild(el("div", "text-xs text-muted-foreground", { textContent: descText }));
@@ -1826,6 +1829,36 @@ export function renderSettingsPanel(container, opts = {}) {
     return inp;
   }
 
+  function wrapSelectWithChevron(sel) {
+    const wrap = el("span", "csg-select-wrap");
+    wrap.appendChild(sel);
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    let svg;
+    if (typeof doc.createElementNS === "function") {
+      svg = doc.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("xmlns", SVG_NS);
+      svg.setAttribute("width", "12");
+      svg.setAttribute("height", "12");
+      svg.setAttribute("viewBox", "0 -960 960 960");
+      svg.setAttribute("fill", "currentColor");
+      svg.setAttribute("aria-hidden", "true");
+      svg.setAttribute("class", "csg-select-chevron");
+      const p = doc.createElementNS(SVG_NS, "path");
+      p.setAttribute("d", "M480-357.85L253.85-584L296-626.15l184,184l184-184L706.15-584L480-357.85Z");
+      svg.appendChild(p);
+    } else {
+      svg = el("svg", "csg-select-chevron", {
+        width: "12",
+        height: "12",
+        viewBox: "0 -960 960 960",
+        fill: "currentColor",
+        "aria-hidden": "true",
+      });
+    }
+    wrap.appendChild(svg);
+    return wrap;
+  }
+
   function addSelectRow(card, key, labelText, descText, items) {
     const cfg = agent.getConfig();
     const sel = el("select", "csg-select-pill", {
@@ -1840,7 +1873,7 @@ export function renderSettingsPanel(container, opts = {}) {
     sel.addEventListener("change", () => {
       agent.updateConfig({ [key]: sel.value });
     });
-    card.appendChild(makeRow(labelText, descText, sel));
+    card.appendChild(makeRow(labelText, descText, wrapSelectWithChevron(sel)));
     return sel;
   }
 
@@ -1856,12 +1889,19 @@ export function renderSettingsPanel(container, opts = {}) {
       "data-voice-key": key,
     });
     slider.value = String(cfg[key] ?? min);
+    const syncSliderFill = () => {
+      const span = max - min;
+      const pct = span > 0 ? Math.max(0, Math.min(100, ((Number(slider.value) - min) / span) * 100)) : 0;
+      slider.style.background = `linear-gradient(to right, var(--primary) ${pct}%, var(--sidebar-secondary) ${pct}%)`;
+    };
+    syncSliderFill();
     const readout = el("span", "text-xs text-muted-foreground", {
       style: "min-width:42px;text-align:right;",
       textContent: formatFn(Number(slider.value)),
     });
     slider.addEventListener("input", () => {
       readout.textContent = formatFn(Number(slider.value));
+      syncSliderFill();
     });
     slider.addEventListener("change", () => {
       const v = Number(slider.value);
@@ -1919,7 +1959,7 @@ export function renderSettingsPanel(container, opts = {}) {
       }
     });
   });
-  micWrap.appendChild(micSelect);
+  micWrap.appendChild(wrapSelectWithChevron(micSelect));
   micWrap.appendChild(refreshMicBtn);
   audio.card.appendChild(makeRow("Input Microphone", "Audio input device for wake detection.", micWrap));
 
@@ -2004,7 +2044,7 @@ export function renderSettingsPanel(container, opts = {}) {
     renderAliases();
   });
   addRowCtrl.appendChild(aliasPhraseInp);
-  addRowCtrl.appendChild(aliasActionSel);
+  addRowCtrl.appendChild(wrapSelectWithChevron(aliasActionSel));
   addRowCtrl.appendChild(aliasValueInp);
   addRowCtrl.appendChild(addAliasBtn);
   aliasesCard.card.appendChild(makeRow("Add Alias", "Create a new custom spoken command.", addRowCtrl));
