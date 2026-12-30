@@ -802,6 +802,12 @@
     return frostHandle;
   }
 
+  /* Precomputed Gaussian weights for o = -5..5 (Math.exp(-o*o / 8)) */
+  var SNOW_LAND_WEIGHTS = new Float32Array(11);
+  for (var _wo = -5; _wo <= 5; _wo++) {
+    SNOW_LAND_WEIGHTS[_wo + 5] = Math.exp((-_wo * _wo) / 8);
+  }
+
   /* jde(): real Antigravity snow particle, ridge drift, and puff simulation */
   function createSnowSim() {
     var rand = createPrng();
@@ -812,6 +818,10 @@
     var canvasH = 0;
     var ridge = { x: 0, y: 0, w: 0 };
     var contextFraction = 0;
+    var activeFlakeCount = 20;
+    var cachedSpritePal = null;
+    var cachedFlakeSprite = null;
+    var cachedPuffSprite = null;
     var cornerRadius = 26;
     var edgeMargin = 16;
     var driftH = new Float32Array(0);
@@ -823,6 +833,21 @@
     var gradCtx = null;
     var gradPalette = null;
     var gradRidgeY = -1;
+
+    function updateActiveFlakeCount() {
+      activeFlakeCount = Math.min(
+        flakes.length,
+        Math.round(20 + 24 * Math.pow(clamp01(contextFraction), 1.5))
+      );
+    }
+
+    function ensurePaletteSprites(palette) {
+      if (cachedSpritePal !== palette) {
+        cachedSpritePal = palette;
+        cachedFlakeSprite = getFlakeSprite(palette.flakeRgb);
+        cachedPuffSprite = getFlakeSprite(palette.puffRgb);
+      }
+    }
 
     function rebuildTarget(len) {
       var base = 3.2 + 8.8 * Math.pow(clamp01(contextFraction), 1.8);
@@ -915,6 +940,7 @@
             );
           }
         }
+        updateActiveFlakeCount();
       },
 
       setContextFraction: function (frac, opts) {
@@ -922,6 +948,7 @@
         var prev = contextFraction;
         var drop = Boolean(opts && opts.compacted) || prev - frac >= 0.15;
         contextFraction = frac;
+        updateActiveFlakeCount();
         var len = driftH.length;
         if (len > 0) {
           rebuildTarget(len);
@@ -950,12 +977,14 @@
         return flakes.length;
       },
 
-      stepAndDraw: function (ctx, tSec, dt, palette) {
+      stepAndDraw: function (ctx, tSec, dt, palette, skipClear) {
         if (!ctx) return;
         if (ctx.canvas && ctx.canvas.isConnected === false) return;
         var len = driftH.length;
-        ctx.clearRect(0, 0, canvasW, canvasH);
+        if (!skipClear) ctx.clearRect(0, 0, canvasW, canvasH);
         if (canvasW <= 0 || canvasH <= 0 || len <= edgeMargin * 2) return;
+
+        ensurePaletteSprites(palette);
 
         if (dt > 0) {
           var relax = Math.min(1, dt * 4);
@@ -975,13 +1004,10 @@
           }
           if (changed) pathDirty = true;
 
-          var activeFlakes = Math.min(
-            flakes.length,
-            Math.round(20 + 24 * Math.pow(clamp01(contextFraction), 1.5))
-          );
-          var flakeSprite = getFlakeSprite(palette.flakeRgb);
+          var flakeSprite = cachedFlakeSprite;
           if (!flakeSprite) ctx.fillStyle = "rgb(" + palette.flakeRgb + ")";
-          for (var fIdx = 0; fIdx < activeFlakes; fIdx++) {
+          var ridgeBottom = ridge.y + 4;
+          for (var fIdx = 0; fIdx < activeFlakeCount; fIdx++) {
             var fl = flakes[fIdx];
             var prevY = fl.y;
             fl.y += fl.vy * dt;
@@ -1002,7 +1028,7 @@
                         );
                     var nextH = Math.min(
                       maxH,
-                      driftH[pCol] + 0.3 * fl.r * Math.exp((-o * o) / 8)
+                      driftH[pCol] + 0.3 * fl.r * SNOW_LAND_WEIGHTS[o + 5]
                     );
                     if (nextH > driftH[pCol]) {
                       driftH[pCol] = nextH;
@@ -1022,8 +1048,8 @@
               fl.a *
               palette.flakeAlphaScale *
               clamp01(fl.y / 22) *
-              (fl.y > ridge.y + 4
-                ? clamp01(1 - (fl.y - (ridge.y + 4)) / 18)
+              (fl.y > ridgeBottom
+                ? clamp01(1 - (fl.y - ridgeBottom) / 18)
                 : 1);
             if (alpha > 0.01) {
               ctx.globalAlpha = clamp01(alpha);
@@ -1040,7 +1066,7 @@
         }
 
         if (dt > 0 && puffs.length > 0) {
-          var puffSprite = getFlakeSprite(palette.puffRgb);
+          var puffSprite = cachedPuffSprite;
           if (!puffSprite) ctx.fillStyle = "rgb(" + palette.puffRgb + ")";
           for (var pi = puffs.length - 1; pi >= 0; pi--) {
             var pf = puffs[pi];
@@ -1170,10 +1196,11 @@
       overlay.setAttribute("data-testid", "holiday-snow-overlay");
       overlay.setAttribute("data-context-fraction", initialFraction.toFixed(2));
       overlay.className = "pointer-events-none absolute inset-0 z-[2]";
-      overlay.style.contain = "layout";
+      overlay.style.contain = "layout style";
       hostEl.appendChild(overlay);
     } else {
       overlay.setAttribute("data-context-fraction", initialFraction.toFixed(2));
+      overlay.style.contain = "layout style";
     }
 
     var canvas = overlay.querySelector("canvas");
@@ -1183,6 +1210,9 @@
       canvas.className = "pointer-events-none absolute block";
       overlay.appendChild(canvas);
     }
+    canvas.style.contain = "strict";
+    canvas.style.willChange = "transform";
+    canvas.style.transform = "translate3d(0, 0, 0)";
 
     /* Verbatim holiday-snow-ridge-hit from main.js:20766-20767 */
     var contextMenuEnabled = opts.contextMenuEnabled !== false;
@@ -1311,7 +1341,7 @@
       if (ctx) {
         try {
           clearCanvasDpr(ctx, lastDpr);
-          sim.stepAndDraw(ctx, 0, 0, cachedPalette);
+          sim.stepAndDraw(ctx, 0, 0, cachedPalette, true);
         } catch (_) {}
       }
     }
@@ -1334,20 +1364,12 @@
 
     function scheduleNext() {
       if (!isAnimActive()) return;
-      if (sim.hasActivePuffs()) {
-        if (timerId !== null) {
-          window.clearTimeout(timerId);
-          timerId = null;
-        }
-        if (rafId === 0) rafId = window.requestAnimationFrame(tick);
-      } else if (rafId === 0 && timerId === null) {
-        timerId = window.setTimeout(function () {
-          timerId = null;
-          if (isAnimActive() && rafId === 0) {
-            rafId = window.requestAnimationFrame(tick);
-          }
-        }, 70);
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+        timerId = null;
       }
+      /* Run directly on rAF (no 70ms setTimeout throttle) for locked 60fps snow. */
+      if (rafId === 0) rafId = window.requestAnimationFrame(tick);
     }
 
     function tick(ts) {
@@ -1365,7 +1387,7 @@
         lastTs = ts;
         if (ctx) {
           clearCanvasDpr(ctx, lastDpr);
-          sim.stepAndDraw(ctx, ts / 1000, dt, cachedPalette);
+          sim.stepAndDraw(ctx, ts / 1000, dt, cachedPalette, true);
         }
       } catch (_) {
         lastTs = 0;

@@ -15,9 +15,9 @@
   --muted: rgb(255 255 255 / 0.042);
   --muted-foreground: #87888F;
   --border: rgb(255 255 255 / 0.06);
-  --card: #131317;
+  --card: #141418;
   --card-border: rgb(255 255 255 / 0.08);
-  --sidebar: #111114;
+  --sidebar: #0e0e11;
   --sidebar-secondary: rgb(255 255 255 / 0.09);
   --sidebar-muted: rgb(255 255 255 / 0.048);
   --glass-border: rgb(255 255 255 / 0.085);
@@ -25,7 +25,7 @@
   --warning: #f3c949;
   --error: #de5555;
   --color-background: #070708;
-  --color-sidebar: #111114;
+  --color-sidebar: #0e0e11;
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -146,6 +146,46 @@ body:not([data-csg-destination]) {
   background: #070708;
 }
 
+@keyframes csgSettingsBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes csgSettingsBackdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes csgSettingsDialogIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes csgSettingsDialogOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.98);
+  }
+}
+
 .csg-settings-backdrop,
 #csg-settings-backdrop {
   position: fixed;
@@ -158,6 +198,14 @@ body:not([data-csg-destination]) {
   backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
   z-index: 2147482000;
+  animation: csgSettingsBackdropIn 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity;
+}
+
+.csg-settings-backdrop.is-closing,
+#csg-settings-backdrop.is-closing {
+  animation: csgSettingsBackdropOut 140ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  pointer-events: none;
 }
 
 .csg-settings-dialog-frame,
@@ -179,6 +227,39 @@ body:not([data-csg-destination]) {
   display: flex;
   flex-direction: column;
   isolation: isolate;
+  transform-origin: center center;
+  animation: csgSettingsDialogIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity, transform;
+}
+
+.csg-settings-dialog-frame.is-closing,
+#csg-settings-dialog.is-closing {
+  animation: csgSettingsDialogOut 140ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .csg-settings-backdrop,
+  #csg-settings-backdrop,
+  .csg-settings-backdrop.is-closing,
+  #csg-settings-backdrop.is-closing,
+  .csg-settings-dialog-frame,
+  #csg-settings-dialog,
+  .csg-settings-dialog-frame.is-closing,
+  #csg-settings-dialog.is-closing {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .csg-settings-nav-row,
+  .csg-settings-close-btn,
+  .csg-radio-card,
+  .csg-switch,
+  .csg-switch-thumb,
+  .csg-segmented button,
+  .csg-settings-search-field {
+    transition: none !important;
+  }
 }
 
 [data-csg-theme="stock-light"] .csg-settings-dialog-frame,
@@ -225,14 +306,23 @@ html.agy-theme-light #csg-settings-dialog {
   border-radius: 8px;
   border: none;
   background: transparent;
-  color: var(--secondary-foreground);
+  color: var(--foreground);
   font-size: 14px;
   font-weight: 350;
   line-height: 20px;
   text-align: left;
   cursor: pointer;
   box-sizing: border-box;
-  transition: background-color 80ms ease, color 80ms ease;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.csg-settings-nav-row > span {
+  color: var(--secondary-foreground);
+}
+
+#csg-btn-account,
+.csg-settings-nav-row[data-role="settings-nav-item-Account"] {
+  gap: 8px;
 }
 
 #csg-settings-sidebar button[data-tab]:not([aria-current="page"]):not(:hover),
@@ -240,16 +330,17 @@ html.agy-theme-light #csg-settings-dialog {
 #csg-settings-sidebar #csg-btn-feedback:not([aria-current="page"]):not(:hover),
 #csg-settings-sidebar #csg-btn-account:not([aria-current="page"]):not(:hover) {
   background: transparent;
-  transition: none;
 }
 
-.csg-settings-nav-row:hover,
-#csg-settings-sidebar button[data-tab]:hover,
-#csg-settings-sidebar button[data-project-row]:hover,
-#csg-settings-sidebar #csg-btn-feedback:hover,
-#csg-settings-sidebar #csg-btn-account:hover {
-  background: var(--agy-theme-hover-bg, rgba(255, 255, 255, 0.06));
-  color: var(--foreground);
+@media (hover: hover) {
+  .csg-settings-nav-row:hover,
+  #csg-settings-sidebar button[data-tab]:hover,
+  #csg-settings-sidebar button[data-project-row]:hover,
+  #csg-settings-sidebar #csg-btn-feedback:hover,
+  #csg-settings-sidebar #csg-btn-account:hover {
+    background: var(--agy-theme-hover-bg, rgba(255, 255, 255, 0.06));
+    color: var(--foreground);
+  }
 }
 
 .csg-settings-nav-row[aria-current="page"],
@@ -502,22 +593,24 @@ html.agy-theme-light .csg-segmented button[data-pressed=""] {
   box-sizing: border-box;
   border-radius: 12px;
   border: 1px solid var(--agy-theme-border, var(--border));
-  background: color-mix(in srgb, var(--agy-theme-card, var(--card, #141418)) 58%, transparent);
+  background: transparent;
   color: var(--foreground);
   text-align: left;
   cursor: pointer;
   user-select: none;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 
-.csg-radio-card:hover {
-  background: color-mix(in srgb, var(--sidebar-secondary) 60%, transparent);
+@media (hover: hover) {
+  .csg-radio-card:hover {
+    background: color-mix(in srgb, var(--sidebar-secondary) 60%, transparent);
+  }
 }
 
 .csg-radio-card[aria-checked="true"] {
-  border-color: color-mix(in srgb, var(--foreground, #ffffff) 28%, transparent);
-  box-shadow: none;
-  background: color-mix(in srgb, var(--foreground, #ffffff) 6%, transparent);
+  border-color: var(--primary, #2f71e3);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary, #2f71e3) 38%, transparent);
+  background: color-mix(in srgb, var(--primary, #2f71e3) 10%, transparent);
 }
 
 .csg-design-badge {
@@ -586,16 +679,16 @@ body[data-agy-theme] #csg-settings-dialog .csg-settings-search-field {
   flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-start;
-  height: 30px;
-  min-height: 30px;
-  border-radius: 8px;
-  border: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.08)));
-  background-color: color-mix(in srgb, var(--agy-theme-input-bg, var(--agy-theme-surface, #141418)) 64%, transparent);
+  height: 32px;
+  min-height: 32px;
+  border-radius: 9999px;
+  border: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.06)));
+  background-color: var(--agy-theme-input-bg, var(--sidebar-muted, rgba(255, 255, 255, 0.047)));
   box-shadow: none;
   outline: none;
   box-sizing: border-box;
   overflow: hidden;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  transition: border-color 120ms ease, background-color 120ms ease;
 }
 
 .csg-settings-search-field:focus-within,
@@ -836,7 +929,7 @@ input.csg-select-pill.csg-color-invalid,
   line-height: 20px;
   box-sizing: border-box;
   background: transparent;
-  color: var(--secondary-foreground);
+  color: var(--foreground);
 }
 
 #csg-settings-sidebar button[data-project-row] {
@@ -852,7 +945,7 @@ input.csg-select-pill.csg-color-invalid,
   border-radius: 8px;
   width: 100%;
   background: transparent;
-  color: var(--secondary-foreground);
+  color: var(--foreground);
   cursor: pointer;
   box-sizing: border-box;
 }
@@ -2569,4 +2662,34 @@ html.agy-bg-active.agy-bg-glass [role="dialog"] .csg-ap-colors-collapse {
   .csg-sync-words-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+.csg-voice-input {
+  width: 220px;
+  max-width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--foreground);
+  background: var(--input, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  border-radius: 8px;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.csg-voice-input:hover {
+  border-color: var(--ring, rgba(255, 255, 255, 0.28));
+}
+
+.csg-voice-input:focus {
+  border-color: var(--primary, var(--agy-theme-accent, #d6006c));
+}
+
+#csg-settings-content input[type="range"],
+.csg-voice-slider {
+  accent-color: var(--primary, var(--agy-theme-accent, #d6006c));
+  cursor: pointer;
 }

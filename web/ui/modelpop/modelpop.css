@@ -22,7 +22,7 @@
   --error: #de5555;
   --radius-sm: 4px;
   --radius-md: 6px;
-  --overlay-radius: 12px;
+  --overlay-radius: 10px;
   --overlay-backdrop: none;
   --overlay-shadow: rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.376) 0px 20px 44px -12px, rgba(0, 0, 0, 0.275) 0px 3px 10px -2px;
   --text-xs: 11px;
@@ -76,7 +76,7 @@
   flex-direction: column;
   gap: 1px;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid var(--border);
   background-color: var(--popover, var(--card));
   color: var(--foreground);
@@ -93,6 +93,7 @@
   width: 354px;
   max-width: min(24rem, calc(100vw - 16px));
   max-height: min(560px, calc(100dvh - 16px));
+  border-radius: 10px;
 }
 
 .csg-model-picker-header {
@@ -578,14 +579,37 @@ img.agy-model-logo {
   gap: 8px;
 }
 
+@keyframes csgModelPopEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--csg-mp-enter-x, 0px), var(--csg-mp-enter-y, 4px), 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.csg-modelpop-layer.csg-modelpop-live {
+  position: fixed;
+  inset: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+  contain: layout style;
+  z-index: 2147482000;
+}
+
 /* Live interactive Antigravity model picker & flyout submenus (1:1 parity) */
 .csg-modelpop-live .csg-model-picker-panel {
+  position: fixed;
   min-width: min(334px, calc(100vw - 24px));
   width: max-content;
   max-width: min(384px, calc(100vw - 24px));
   max-height: calc(100vh - 96px);
   padding: 4px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.086)));
   background-color: var(--popover, var(--agy-theme-card, var(--card, #131317)));
   backdrop-filter: none;
@@ -594,6 +618,22 @@ img.agy-model-logo {
               rgba(0, 0, 0, 0.376) 0px 20px 44px -12px,
               rgba(0, 0, 0, 0.275) 0px 3px 10px -2px;
   overflow: hidden;
+  pointer-events: auto;
+  --csg-mp-enter-x: 0px;
+  --csg-mp-enter-y: 4px;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: csgModelPopEnter 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.csg-modelpop-live .csg-model-picker-panel[data-side="bottom"] {
+  --csg-mp-enter-x: 0px;
+  --csg-mp-enter-y: -4px;
+}
+
+.csg-modelpop-live .csg-model-picker-panel[data-no-enter-anim="1"],
+.agy-effort-flyout[data-no-enter-anim="1"] {
+  animation: none;
 }
 
 .csg-modelpop-live .csg-model-picker-scroll {
@@ -670,7 +710,26 @@ img.agy-model-logo {
               rgba(0, 0, 0, 0.275) 0px 3px 10px -2px;
   overflow-y: auto;
   scrollbar-width: none;
+  pointer-events: auto;
+  --csg-mp-enter-x: -4px;
+  --csg-mp-enter-y: 0px;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: csgModelPopEnter 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
   z-index: 2147482100;
+}
+
+.agy-effort-flyout[data-side="left"] {
+  --csg-mp-enter-x: 4px;
+  --csg-mp-enter-y: 0px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .csg-modelpop-live .csg-model-picker-panel,
+  .agy-effort-flyout {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .agy-effort-flyout[data-side="right"]::before {

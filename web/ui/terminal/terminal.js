@@ -504,6 +504,140 @@ function createPaneState(title = "bash", cwd = getInitialTerminalCwd()) {
   };
 }
 
+const DEFAULT_BLACKLIST_PATHS = Object.freeze([
+  "/etc/shadow",
+  "/etc/gshadow",
+  "/etc/sudoers",
+  "/etc/sudoers.d",
+  "/root",
+  "/proc/kcore",
+  "/proc/self/mem",
+  "/proc/sysrq-trigger",
+  "/dev/mem",
+  "/dev/kmem",
+  "/sys/kernel/debug"
+]);
+
+const DEFAULT_READ_ONLY_PATHS = Object.freeze([
+  "/etc/passwd",
+  "/etc/group",
+  "/etc/hosts",
+  "/etc/resolv.conf"
+]);
+
+function getAccessibleStorage() {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) return window.localStorage;
+  } catch {}
+  try {
+    if (typeof window !== "undefined" && window.parent && window.parent !== window && window.parent.localStorage) {
+      return window.parent.localStorage;
+    }
+  } catch {}
+  return null;
+}
+
+function readActiveFirejailProfile() {
+  const storage = getAccessibleStorage();
+  if (!storage) return { jailName: "", profile: null };
+  try {
+    const rawSel = storage.getItem("csg.firejail.selection.v1");
+    const sel = rawSel ? JSON.parse(rawSel) : null;
+    const mode = sel && typeof sel.mode === "string" ? sel.mode : "";
+    const jailName = sel && typeof sel.jail === "string" ? sel.jail.trim() : "";
+    if (!jailName || (mode && mode !== "firejail-host" && mode !== "firejail-remote")) {
+      return { jailName: "", profile: null };
+    }
+    const rawProfiles = storage.getItem("csg.firejail.profiles.v1");
+    const list = rawProfiles ? JSON.parse(rawProfiles) : [];
+    const found = Array.isArray(list)
+      ? list.find((item) => item && typeof item.name === "string" && item.name.trim() === jailName)
+      : null;
+    return { jailName, profile: found || null };
+  } catch {
+    return { jailName: "", profile: null };
+  }
+}
+
+export function serializeFirejailProfile(jail) {
+  if (!jail || typeof jail !== "object") return "";
+  const lines = [];
+  const pushDirective = (directive, value) => {
+    const v = String(value || "").trim();
+    if (!v || /[\r\n]/.test(v)) return;
+    lines.push(`${directive} ${v}`);
+  };
+  const pushPaths = (directive, entries) => {
+    if (!entries) return;
+    const list = Array.isArray(entries) ? entries : String(entries).split(/[\n,]+/);
+    for (const entry of list) {
+      const p = String(entry || "").trim();
+      if (p && p.startsWith("/") && !/[\r\n]/.test(p)) {
+        lines.push(`${directive} ${p}`);
+      }
+    }
+  };
+
+  if (jail.nonewprivs !== false) lines.push("nonewprivs");
+  if (jail.nogroups !== false) lines.push("nogroups");
+  if (jail.seccomp !== false) lines.push("seccomp");
+  if (jail.capsDropAll !== false) lines.push("caps.drop all");
+  if (jail.privateTmp !== false) lines.push("private-tmp");
+  if (jail.net === "none" || jail.netNone === true) lines.push("net none");
+  else if (typeof jail.net === "string" && jail.net.trim()) pushDirective("net", jail.net);
+  if (jail.private === true || jail.privateHome === true) lines.push("private");
+
+  for (const p of DEFAULT_BLACKLIST_PATHS) pushDirective("blacklist", p);
+  for (const p of DEFAULT_READ_ONLY_PATHS) pushDirective("read-only", p);
+  pushPaths("blacklist", jail.blacklist || jail.blacklistPaths);
+  pushPaths("read-only", jail.readOnly || jail.read_only || jail.readOnlyPaths);
+  pushPaths("whitelist", jail.whitelist || jail.whitelistPaths);
+  return lines.join("\n") + "\n";
+}
+
+function syncFirejailPolicyToDusk(bridge) {
+  if (!bridge || !bridge.sandbox || typeof bridge.sandbox.resetPolicy !== "function") {
+    return { jailName: "", applied: false };
+  }
+  const { jailName, profile } = readActiveFirejailProfile();
+  let applied = false;
+  try {
+    if (profile && typeof bridge.sandbox.loadProfile === "function") {
+      const text = serializeFirejailProfile(profile);
+      const rc = text ? bridge.sandbox.loadProfile(text) : -1;
+      applied = rc === 0;
+      if (!applied) bridge.sandbox.resetPolicy();
+    } else {
+      bridge.sandbox.resetPolicy();
+      applied = true;
+    }
+  } catch {
+    try { bridge.sandbox.resetPolicy(); } catch {}
+  }
+  if (typeof els !== "undefined" && els && els.panel && els.panel.dataset) {
+    els.panel.dataset.csgJailName = jailName;
+    els.panel.dataset.csgSandboxActive = applied ? "1" : "0";
+  }
+  return { jailName, applied };
+}
+
+function syncFirejailPolicyAllPanes() {
+  for (const g of state.groups) {
+    for (const p of g.panes) {
+      if (p && p.duskShell && p.duskShell.wasm) {
+        syncFirejailPolicyToDusk(p.duskShell.wasm);
+      }
+    }
+  }
+}
+
+function isWasmExecutionEnabled(opts = {}) {
+  if (opts.useWasm === false) return false;
+  if (opts.wasmSource) return true;
+  if (typeof window !== "undefined" && window.CSG_DUSK_WASM_URL === false) return false;
+  return true;
+}
+
 export async function resolveDuskShell(pane, opts = {}) {
   if (opts.shell && typeof opts.shell.exec === "function") {
     if (pane) pane.duskShell = opts.shell;
@@ -524,31 +658,42 @@ export async function resolveDuskShell(pane, opts = {}) {
     return dusk.shell;
   }
 
-  /* 2. Lazy create via window.CSGDusk.createDuskRuntime or createDuskShell */
+  /* 2. Lazy create via Dusk WASM (/csg_dusk.wasm) first, then JS Dusk fallback */
   const initPromise = (async () => {
     const homeCwd = typeof dusk.HOME === "string" && dusk.HOME ? dusk.HOME : "/home/user";
     const requestedCwd = expandCwdForDusk(pane ? pane.cwd : getInitialTerminalCwd());
-    if (opts.wasmSource || (typeof window !== "undefined" && window.CSG_DUSK_WASM_URL)) {
-      if (typeof dusk.loadDuskWasm === "function") {
-        try {
-          const wasmUrl = opts.wasmSource || window.CSG_DUSK_WASM_URL || "/csg_dusk.wasm";
-          const bridge = await dusk.loadDuskWasm(wasmUrl);
-          if (requestedCwd) bridge.setCwd(requestedCwd);
-          const sh = {
-            isWasm: true,
-            wasm: bridge,
-            exec: (cmd) => Promise.resolve(bridge.execLine(cmd)),
-            getCwd: () => bridge.getCwd(),
-            setCwd: (cwd) => bridge.setCwd(cwd),
-            clear: () => {},
-          };
-          if (pane) {
-            pane.duskShell = sh;
-            pane.cwd = formatCwdDisplay(sh.getCwd());
-          }
-          return sh;
-        } catch {}
-      }
+    if (isWasmExecutionEnabled(opts) && typeof dusk.loadDuskWasm === "function") {
+      try {
+        const customUrl = typeof window !== "undefined" && typeof window.CSG_DUSK_WASM_URL === "string"
+          ? window.CSG_DUSK_WASM_URL
+          : "";
+        const wasmUrl = opts.wasmSource || customUrl || "/csg_dusk.wasm";
+        const bridge = await dusk.loadDuskWasm(wasmUrl);
+        if (requestedCwd) {
+          const cwdRc = bridge.setCwd(requestedCwd);
+          if (cwdRc !== 0) bridge.setCwd(homeCwd);
+        }
+        syncFirejailPolicyToDusk(bridge);
+        const sh = {
+          isWasm: true,
+          engine: "wasm",
+          wasm: bridge,
+          exec: (cmd) => Promise.resolve(bridge.execLine(cmd)),
+          getCwd: () => bridge.getCwd(),
+          setCwd: (cwd) => bridge.setCwd(cwd),
+          clear: () => {},
+        };
+        if (pane) {
+          pane.duskShell = sh;
+          pane.engine = "wasm";
+          pane.cwd = formatCwdDisplay(sh.getCwd());
+        }
+        if (typeof window !== "undefined") window.CSG_TERM_ENGINE = "wasm";
+        if (typeof els !== "undefined" && els && els.panel && els.panel.dataset) {
+          els.panel.dataset.csgTermEngine = "wasm";
+        }
+        return sh;
+      } catch {}
     }
     const resolveExistingCwd = async (vfs, candidate) => {
       if (!candidate || !vfs || typeof vfs.stat !== "function") return candidate || homeCwd;
@@ -993,7 +1138,36 @@ function render() {
       divider.dataset.testid = `terminal-split-divider-${idx - 1}`;
       divider.setAttribute("role", "separator");
       divider.setAttribute("aria-orientation", "vertical");
+      divider.setAttribute("aria-label", "Resize split terminal");
       divider.className = "relative w-px shrink-0 cursor-col-resize bg-border hover:bg-primary/60 active:bg-primary transition-colors";
+      divider.addEventListener("pointerdown", (ev) => {
+        if (ev.button !== 0) return;
+        const leftPane = divider.previousElementSibling;
+        const rightPane = divider.nextElementSibling;
+        if (!leftPane || !rightPane) return;
+        ev.preventDefault();
+        try { divider.setPointerCapture(ev.pointerId); } catch {}
+        const startX = ev.clientX;
+        const leftStart = leftPane.getBoundingClientRect().width;
+        const rightStart = rightPane.getBoundingClientRect().width;
+        const total = Math.max(240, leftStart + rightStart);
+        const minPane = 120;
+        const onMove = (m) => {
+          const dx = m.clientX - startX;
+          const nextLeft = Math.max(minPane, Math.min(total - minPane, leftStart + dx));
+          const pct = (nextLeft / total) * 100;
+          leftPane.style.flex = `0 0 ${pct}%`;
+          rightPane.style.flex = `1 1 0%`;
+        };
+        const onUp = () => {
+          divider.removeEventListener("pointermove", onMove);
+          divider.removeEventListener("pointerup", onUp);
+          divider.removeEventListener("pointercancel", onUp);
+        };
+        divider.addEventListener("pointermove", onMove);
+        divider.addEventListener("pointerup", onUp);
+        divider.addEventListener("pointercancel", onUp);
+      });
       els.splitContainer.appendChild(divider);
     }
 
@@ -1475,6 +1649,34 @@ if (els.panel && els.splitContainer) {
     input?.focus?.();
   });
   els.splitContainer.querySelector(".csg-term-input")?.focus?.();
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("storage", (ev) => {
+      if (!ev || ev.key === "csg.firejail.selection.v1" || ev.key === "csg.firejail.profiles.v1" || ev.key === null) {
+        syncFirejailPolicyAllPanes();
+      }
+    });
+    window.addEventListener("csg:firejail-changed", syncFirejailPolicyAllPanes);
+    try {
+      if (window.parent && window.parent !== window && typeof window.parent.addEventListener === "function") {
+        window.parent.addEventListener("csg:firejail-changed", syncFirejailPolicyAllPanes);
+      }
+    } catch {}
+  }
+  if (typeof ResizeObserver !== "undefined" && els.splitContainer) {
+    let resizeRaf = 0;
+    const ro = new ResizeObserver(() => {
+      if (resizeRaf) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0;
+        const viewports = els.splitContainer.querySelectorAll(".xterm-viewport");
+        for (const vp of viewports) {
+          const nearBottom = vp.scrollHeight - vp.scrollTop - vp.clientHeight <= 48;
+          if (nearBottom) vp.scrollTop = vp.scrollHeight;
+        }
+      });
+    });
+    ro.observe(els.splitContainer);
+  }
   const serverUrl = new URLSearchParams(window.location.search).get("server");
   transport.connect(serverUrl);
 }

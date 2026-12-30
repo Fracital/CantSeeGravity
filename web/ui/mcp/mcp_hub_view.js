@@ -651,7 +651,7 @@
       svg.appendChild(svgEl(doc, "path", { d: "M18 6L6 18M6 6l12 12" }));
     } else {
       /* Custom / generic MCP plug-node mark */
-      svg.setAttribute("stroke", "#d6006c");
+      svg.setAttribute("stroke", "currentColor");
       svg.appendChild(svgEl(doc, "circle", { cx: "12", cy: "12", r: "3.2" }));
       svg.appendChild(svgEl(doc, "circle", { cx: "5.5", cy: "6.5", r: "1.8" }));
       svg.appendChild(svgEl(doc, "circle", { cx: "18.5", cy: "6.5", r: "1.8" }));

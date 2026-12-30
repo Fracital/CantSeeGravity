@@ -135,15 +135,24 @@
       ".agy-usage-ring{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex-shrink:0;}" +
       ".agy-usage-pct{display:inline-block;width:28px;text-align:right;flex-shrink:0;font-size:11px;line-height:1;}" +
       ".agy-usage-pct--label{width:auto;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:right;line-height:1.2;}" +
-      ".agy-usage-ring-green{stroke:var(--success,#7aae66);}" +
-      ".agy-usage-ring-yellow{stroke:var(--warning,#f3c949);}" +
-      ".agy-usage-ring-red{stroke:var(--warning,#f3c949);}" +
-      ".agy-usage-ring-muted{stroke:rgba(255,255,255,0.28);}" +
+      ".agy-usage-ring-green{stroke:var(--color-green-600,#4e7c3d);}" +
+      ".agy-usage-ring-yellow{stroke:var(--color-yellow-600,oklch(68.1% 0.162 75.834));}" +
+      ".agy-usage-ring-red{stroke:var(--color-red-600,#cb3d3d);}" +
+      ".agy-usage-ring-muted{stroke:currentColor;}" +
+      "html.light .agy-usage-ring-green,html.agy-theme-light .agy-usage-ring-green{stroke:var(--color-green-500,#63984f);}" +
+      "html.light .agy-usage-ring-yellow,html.agy-theme-light .agy-usage-ring-yellow{stroke:var(--color-yellow-500,oklch(79.5% 0.184 86.047));}" +
+      "html.light .agy-usage-ring-red,html.agy-theme-light .agy-usage-ring-red{stroke:var(--color-red-500,#de5555);}" +
       ".agy-usage-pct-warn{color:var(--warning,#f3c949);font-weight:500;}" +
       ".agy-usage-pct-muted{color:var(--muted-foreground);}" +
-      "[data-agy-usage-backdrop='1']{position:fixed;inset:0;z-index:2147482020;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,0.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);}" +
+      "[data-agy-usage-host='right-sidebar'] .agy-usage-matrix{padding:0;gap:2px;min-width:0;width:100%;max-width:100%;overflow-x:hidden;}" +
+      "[data-agy-usage-host='right-sidebar'] .agy-usage-acct-row,[data-agy-usage-host='right-sidebar'] .agy-usage-section-head{padding-left:2px;padding-right:2px;gap:3px;}" +
+      "[data-agy-usage-host='right-sidebar'] .agy-usage-pct{font-size:10px;}" +
+      "@keyframes csg-usage-fade-in{from{opacity:0;}to{opacity:1;}}" +
+      "@keyframes csg-usage-modal-in{from{opacity:0;transform:translate3d(0,4px,0) scale(0.97);}to{opacity:1;transform:translate3d(0,0,0) scale(1);}}" +
+      "[data-agy-usage-backdrop='1']{position:fixed;inset:0;z-index:2147482020;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,0.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);animation:csg-usage-fade-in 160ms ease;}" +
       "[data-agy-usage-backdrop='1'][hidden]{display:none;}" +
-      "[data-agy-usage-modal='1']{width:min(520px,calc(100vw - 32px));max-height:80vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;border-radius:14px;background:var(--popover,var(--agy-theme-card,var(--card,#0e0e11)));backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 20px 48px rgba(0,0,0,0.44);color:var(--agy-theme-fg,var(--foreground,#f3f4f6));font-family:'Google Sans',Roboto,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;box-sizing:border-box;}" +
+      "[data-agy-usage-modal='1']{width:min(520px,calc(100vw - 32px));max-height:80vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;border-radius:14px;background:var(--popover,var(--agy-theme-card,var(--card,#0e0e11)));backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid rgba(255,255,255,0.14);box-shadow:0 12px 32px rgba(0,0,0,0.36);color:var(--agy-theme-fg,var(--foreground,#f3f4f6));font-family:'Google Sans',Roboto,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;box-sizing:border-box;will-change:transform,opacity;animation:csg-usage-modal-in 150ms cubic-bezier(0.16,1,0.3,1);}" +
+      "@media (prefers-reduced-motion:reduce){[data-agy-usage-backdrop='1'],[data-agy-usage-modal='1']{animation:none !important;transition:none !important;}}" +
       ".agy-usage-modal-top{display:flex;align-items:center;justify-content:space-between;gap:10px;}" +
       ".agy-usage-modal-actions{display:inline-flex;align-items:center;gap:6px;}" +
       ".agy-usage-modal-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border-radius:6px;border:0;background:transparent;color:var(--muted-foreground);cursor:pointer;}" +
@@ -210,20 +219,22 @@
 
   function buildCircularRingSvg(pct) {
     const clamped = pct === null ? 0 : Math.max(0, Math.min(100, pct));
-    const r = 5.5;
+    const r = 13;
     const c = 2 * Math.PI * r;
     const offset = c * (1 - clamped / 100);
     const strokeClass =
       pct === null
-        ? "agy-usage-ring-muted"
-        : pct >= 50
-          ? "agy-usage-ring-green"
-          : "agy-usage-ring-yellow";
+        ? "stroke-current agy-usage-ring-muted"
+        : pct < 10
+          ? "stroke-red-500 dark:stroke-red-600 agy-usage-ring-red"
+          : pct < 25
+            ? "stroke-yellow-500 dark:stroke-yellow-600 agy-usage-ring-yellow"
+            : "stroke-green-500 dark:stroke-green-600 agy-usage-ring-green";
     return (
-      '<svg viewBox="0 0 14 14" width="14" height="14" class="w-3.5 h-3.5 shrink-0" shape-rendering="geometricPrecision" aria-hidden="true">' +
-      '<circle cx="7" cy="7" r="' + r + '" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.6"/>' +
-      '<circle cx="7" cy="7" r="' + r + '" fill="none" class="' + strokeClass + '" stroke-width="1.6" stroke-linecap="round" ' +
-      'stroke-dasharray="' + c.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" transform="rotate(-90 7 7)"/>' +
+      '<svg viewBox="0 0 32 32" width="14" height="14" class="w-3.5 h-3.5 shrink-0" shape-rendering="geometricPrecision" aria-hidden="true">' +
+      '<circle cx="16" cy="16" r="' + r + '" fill="none" stroke="currentColor" stroke-opacity="0.32" stroke-width="3.2" class="text-muted-foreground"/>' +
+      '<circle cx="16" cy="16" r="' + r + '" fill="none" class="' + strokeClass + '" stroke-width="4" stroke-linecap="butt" ' +
+      'stroke-dasharray="' + c.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" transform="rotate(-90 16 16)"/>' +
       "</svg>"
     );
   }
@@ -244,7 +255,7 @@
       ringWrap.innerHTML = buildCircularRingSvg(pct);
       cell.appendChild(ringWrap);
       const pctEl = document.createElement("span");
-      pctEl.className = pct < 50 ? "agy-usage-pct agy-usage-pct-warn" : "agy-usage-pct agy-usage-pct-muted";
+      pctEl.className = pct <= 20 ? "agy-usage-pct font-medium text-warning agy-usage-pct-warn" : "agy-usage-pct text-muted-foreground agy-usage-pct-muted";
       pctEl.textContent = pct + "%";
       cell.appendChild(pctEl);
       cell.title = (titlePrefix ? titlePrefix + ": " : "") + pct + "% left" + (resetShort ? ", resets in " + resetShort : "");
@@ -501,20 +512,6 @@
     let data = isDomHost ? maybeData : hostElOrData;
     hostEl.textContent = "";
 
-    const getLocalUsagePayload = () => {
-      if (typeof window !== "undefined" && typeof window.csgBuildLocalUsagePayload === "function") {
-        try {
-          const local = window.csgBuildLocalUsagePayload();
-          if (local && typeof local === "object") return local;
-        } catch (_e) {}
-      }
-      return null;
-    };
-
-    if (!data || typeof data !== "object") {
-      data = getLocalUsagePayload();
-    }
-
     if (!data || typeof data !== "object") {
       const msg = document.createElement("div");
       msg.className = "agy-menu-usage-loading";
@@ -523,16 +520,7 @@
       return isDomHost ? hostEl : hostEl.innerHTML;
     }
 
-    let norm = normalizeUsagePayload(data);
-    if (norm.agyRows.length === 0 && norm.providerRows.length === 0) {
-      const localData = getLocalUsagePayload();
-      if (localData) {
-        const localNorm = normalizeUsagePayload(localData);
-        if (localNorm.agyRows.length > 0 || localNorm.providerRows.length > 0) {
-          norm = localNorm;
-        }
-      }
-    }
+    const norm = normalizeUsagePayload(data);
     if (norm.agyRows.length === 0 && norm.providerRows.length === 0) {
       const empty = document.createElement("div");
       empty.className = "agy-menu-usage-loading";
@@ -638,16 +626,6 @@
           cachedUsageData = fallback;
           cachedUsageAt = Date.now();
           return fallback;
-        }
-      } catch (_e) {}
-    }
-    if (typeof window.csgBuildLocalUsagePayload === "function") {
-      try {
-        const local = window.csgBuildLocalUsagePayload();
-        if (local && typeof local === "object") {
-          cachedUsageData = local;
-          cachedUsageAt = Date.now();
-          return local;
         }
       } catch (_e) {}
     }

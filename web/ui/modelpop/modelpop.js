@@ -2433,13 +2433,17 @@
     const rawTop = side === "bottom" ? (anchorRect.bottom + gap) : (anchorRect.top - panelH - gap);
     const top = Math.max(margin, Math.min(rawTop, Math.max(margin, vh - panelH - margin)));
     const origin = (side === "bottom" ? "top " : "bottom ") + (align === "end" ? "right" : "left");
-    panelEl.setAttribute("data-side", side);
-    panelEl.setAttribute("data-align", align);
-    panelEl.style.position = "fixed";
-    panelEl.style.left = Math.round(left) + "px";
-    panelEl.style.top = Math.round(top) + "px";
-    panelEl.style.setProperty("--transform-origin", origin);
-    panelEl.style.transformOrigin = origin;
+    const nextLeft = Math.round(left) + "px";
+    const nextTop = Math.round(top) + "px";
+    if (panelEl.getAttribute("data-side") !== side) panelEl.setAttribute("data-side", side);
+    if (panelEl.getAttribute("data-align") !== align) panelEl.setAttribute("data-align", align);
+    if (panelEl.style.position !== "fixed") panelEl.style.position = "fixed";
+    if (panelEl.style.left !== nextLeft) panelEl.style.left = nextLeft;
+    if (panelEl.style.top !== nextTop) panelEl.style.top = nextTop;
+    if (panelEl.style.getPropertyValue("--transform-origin") !== origin) {
+      panelEl.style.setProperty("--transform-origin", origin);
+    }
+    if (panelEl.style.transformOrigin !== origin) panelEl.style.transformOrigin = origin;
   }
 
   function positionFlyout(flyEl, rowEl, popEl) {
@@ -2491,14 +2495,20 @@
     const desiredTop = isUsage ? (popRect.bottom - flyH) : (rowRect.top - 5);
     const clampedTop = Math.max(margin, Math.min(desiredTop, Math.max(margin, maxBottom - flyH)));
     const align = (!isUsage && clampedTop < desiredTop - 8) ? "end" : "start";
+    const valign = align === "end" ? "up" : "down";
     const origin = (side === "right" ? "left " : "right ") + (align === "end" ? "bottom" : "top");
-    flyEl.setAttribute("data-side", side);
-    flyEl.setAttribute("data-align", align);
-    flyEl.style.position = "fixed";
-    flyEl.style.left = Math.round(left) + "px";
-    flyEl.style.top = Math.round(clampedTop) + "px";
-    flyEl.style.setProperty("--transform-origin", origin);
-    flyEl.style.transformOrigin = origin;
+    const nextLeft = Math.round(left) + "px";
+    const nextTop = Math.round(clampedTop) + "px";
+    if (flyEl.getAttribute("data-side") !== side) flyEl.setAttribute("data-side", side);
+    if (flyEl.getAttribute("data-align") !== align) flyEl.setAttribute("data-align", align);
+    if (flyEl.getAttribute("data-valign") !== valign) flyEl.setAttribute("data-valign", valign);
+    if (flyEl.style.position !== "fixed") flyEl.style.position = "fixed";
+    if (flyEl.style.left !== nextLeft) flyEl.style.left = nextLeft;
+    if (flyEl.style.top !== nextTop) flyEl.style.top = nextTop;
+    if (flyEl.style.getPropertyValue("--transform-origin") !== origin) {
+      flyEl.style.setProperty("--transform-origin", origin);
+    }
+    if (flyEl.style.transformOrigin !== origin) flyEl.style.transformOrigin = origin;
   }
 
   let sharedStore = null;
@@ -2673,6 +2683,7 @@
     if (s.subCloseTimer) clearTimeout(s.subCloseTimer);
     if (s.openTimer) clearTimeout(s.openTimer);
     if (s.closeTimer) clearTimeout(s.closeTimer);
+    if (s.onResizeRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(s.onResizeRaf);
     if (s.subFlyEl && s.subFlyEl.parentNode) s.subFlyEl.parentNode.removeChild(s.subFlyEl);
     if (s.flyEl && s.flyEl.parentNode) s.flyEl.parentNode.removeChild(s.flyEl);
     if (s.hostEl && s.hostEl.parentNode) s.hostEl.parentNode.removeChild(s.hostEl);
@@ -2758,10 +2769,14 @@
     const hostEl = document.createElement("div");
     hostEl.className = "csg-modelpop-layer csg-modelpop-live";
     hostEl.setAttribute("data-csg-modelpop-live", "1");
+    /* Lock host to zero-size fixed layer before append so opening never causes body CLS */
+    hostEl.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;overflow:visible;pointer-events:none;z-index:2147482000;";
+    hostEl.style.cssText = "position:fixed;inset:0;width:0;height:0;overflow:visible;pointer-events:none;contain:layout style;z-index:2147482000;";
 
     const session = {
       anchorEl: anchorEl || null,
       hostEl: hostEl,
+      lastRenderedKey: "",
       flyEl: null,
       flyKey: null,
       parentRowEl: null,
@@ -2865,8 +2880,21 @@
       if (!subFlyEl) return;
       subFlyEl.classList.add("agy-effort-flyout", "csg-modelpop-live");
       subFlyEl.setAttribute("data-level", "2");
+      subFlyEl.style.position = "fixed";
+      subFlyEl.style.visibility = "hidden";
+      subFlyEl.setAttribute("data-starting-style", "");
       document.body.appendChild(subFlyEl);
       positionFlyout(subFlyEl, subRowEl, parentFlyEl);
+      subFlyEl.style.visibility = "";
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            if (subFlyEl.isConnected) subFlyEl.removeAttribute("data-starting-style");
+          });
+        });
+      } else {
+        subFlyEl.removeAttribute("data-starting-style");
+      }
       session.subFlyEl = subFlyEl;
       session.subFlyKey = subKey;
       session.subParentRowEl = subRowEl;
@@ -2957,9 +2985,22 @@
       const flyEl = wrap.firstElementChild;
       if (!flyEl) return;
       flyEl.classList.add("agy-effort-flyout", "csg-modelpop-live");
+      flyEl.style.position = "fixed";
+      flyEl.style.visibility = "hidden";
+      flyEl.setAttribute("data-starting-style", "");
       document.body.appendChild(flyEl);
       applyUsageBarWidths(flyEl);
       positionFlyout(flyEl, rowEl, panelEl);
+      flyEl.style.visibility = "";
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            if (flyEl.isConnected) flyEl.removeAttribute("data-starting-style");
+          });
+        });
+      } else {
+        flyEl.removeAttribute("data-starting-style");
+      }
       session.flyEl = flyEl;
       session.flyKey = flyKey;
       session.parentRowEl = rowEl;
@@ -3029,16 +3070,51 @@
       }
       hostEl.setAttribute("data-csg-render-mode", "js");
       const snap = store.getState();
+      const renderKey = [
+        snap.selectedModelId || "",
+        snap.effort || "",
+        snap.modelLocked ? "1" : "0",
+        (snap.puterModels || []).map(function (m) { return m.modelName || m.id || ""; }).join(","),
+        (snap.detectedModels || []).map(function (m) { return (m.modelName || "") + ":" + (m.enabled ? "1" : "0"); }).join(",")
+      ].join("|");
+      const existingPanel = hostEl.querySelector('[data-testid="model-selector-panel"]');
+      if (existingPanel && session.lastRenderedKey === renderKey) {
+        return;
+      }
+      const isRerender = Boolean(existingPanel);
+      session.lastRenderedKey = renderKey;
       hostEl.innerHTML = renderModelPickerHtml(snap, { live: true });
       const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
       if (panelEl) {
+        if (isRerender) panelEl.setAttribute("data-no-enter-anim", "1");
+        panelEl.style.position = "fixed";
+        panelEl.style.visibility = "hidden";
         positionPanelAboveTrigger(panelEl, anchorEl);
+        panelEl.style.visibility = "";
         const rows = panelEl.querySelectorAll("[data-submenu-type]");
         for (let i = 0; i < rows.length; i++) {
           (function (rowEl) {
             rowEl.addEventListener("mouseenter", function () { scheduleFlyoutOpen(rowEl, panelEl); });
             rowEl.addEventListener("focus", function () { openFlyoutForRow(rowEl, panelEl); });
           })(rows[i]);
+        }
+        const plainRows = panelEl.querySelectorAll("button:not([data-submenu-type])");
+        for (let j = 0; j < plainRows.length; j++) {
+          plainRows[j].addEventListener("mouseenter", function () {
+            cancelFlyoutOpen();
+            scheduleFlyoutClose();
+          });
+        }
+        const scrollEl = panelEl.querySelector(".csg-model-picker-scroll");
+        if (scrollEl) {
+          scrollEl.addEventListener("scroll", function () {
+            if (session.flyEl && session.flyEl.isConnected) {
+              positionFlyout(session.flyEl, session.parentRowEl || panelEl, panelEl);
+            }
+            if (session.subFlyEl && session.subFlyEl.isConnected && session.flyEl && session.flyEl.isConnected) {
+              positionFlyout(session.subFlyEl, session.subParentRowEl || session.flyEl, session.flyEl);
+            }
+          }, { passive: true });
         }
         panelEl.addEventListener("mouseleave", scheduleFlyoutClose);
         panelEl.addEventListener("mouseenter", cancelFlyoutClose);
@@ -3185,16 +3261,26 @@
         }
       }
     };
+    session.onResizeRaf = 0;
     session.onResize = function () {
-      const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
-      if (panelEl) {
-        positionPanelAboveTrigger(panelEl, anchorEl, { side: "top", align: "start", gap: 6, margin: 8 });
-      }
-      if (session.flyEl && session.flyEl.isConnected && panelEl) {
-        positionFlyout(session.flyEl, session.parentRowEl || panelEl, panelEl);
-      }
-      if (session.subFlyEl && session.subFlyEl.isConnected && session.flyEl && session.flyEl.isConnected) {
-        positionFlyout(session.subFlyEl, session.subParentRowEl || session.flyEl, session.flyEl);
+      if (session.onResizeRaf) return;
+      const run = function () {
+        session.onResizeRaf = 0;
+        const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
+        if (panelEl) {
+          positionPanelAboveTrigger(panelEl, anchorEl, { side: "top", align: "start", gap: 6, margin: 8 });
+        }
+        if (session.flyEl && session.flyEl.isConnected && panelEl) {
+          positionFlyout(session.flyEl, session.parentRowEl || panelEl, panelEl);
+        }
+        if (session.subFlyEl && session.subFlyEl.isConnected && session.flyEl && session.flyEl.isConnected) {
+          positionFlyout(session.subFlyEl, session.subParentRowEl || session.flyEl, session.flyEl);
+        }
+      };
+      if (typeof requestAnimationFrame === "function") {
+        session.onResizeRaf = requestAnimationFrame(run);
+      } else {
+        run();
       }
     };
     document.addEventListener("mousedown", session.onDocClick, true);

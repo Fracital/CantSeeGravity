@@ -1087,7 +1087,7 @@ export class CsgComposerController {
   _syncInputState() {
     if (this.inputEl && typeof this.inputEl.value !== "string") {
       const hasChip = Boolean(this.inputEl.querySelector && this.inputEl.querySelector("[data-slash-chip], [data-mention-chip], [data-csg-chip]"));
-      const rawText = (this.inputEl.textContent || "").trim();
+      const rawText = (this.inputEl.textContent || "").replace(/\u200B/g, "");
       if (!hasChip && rawText === "") {
         if (this.inputEl.innerHTML !== "") this.inputEl.innerHTML = "";
         this.inputEl.setAttribute("data-empty", "1");
@@ -1364,6 +1364,21 @@ export class CsgComposerPalette {
       this._autoGrow();
       this._onInput();
     });
+    const syncEmpty = () => {
+      if (!this.inputEl || typeof this.inputEl.value === "string") return;
+      const hasChip = Boolean(this.inputEl.querySelector && this.inputEl.querySelector("[data-slash-chip], [data-mention-chip], [data-csg-chip]"));
+      const rawText = (this.inputEl.textContent || "").replace(/\u200B/g, "");
+      if (!hasChip && rawText === "") {
+        if (this.inputEl.innerHTML !== "") this.inputEl.innerHTML = "";
+        this.inputEl.setAttribute("data-empty", "1");
+      } else {
+        this.inputEl.removeAttribute("data-empty");
+      }
+    };
+    this.inputEl.addEventListener("keyup", syncEmpty);
+    this.inputEl.addEventListener("cut", () => setTimeout(syncEmpty, 0));
+    this.inputEl.addEventListener("blur", syncEmpty);
+    this.inputEl.addEventListener("compositionend", syncEmpty);
     this.inputEl.addEventListener("keydown", (ev) => this._onKeyDown(ev), true);
     this.hostEl.addEventListener("click", (ev) => {
       if (ev.target.closest("button, a, input, textarea, select, [tabindex], [role='button'], [role='menuitem'], [role='tab'], [role='switch'], [role='checkbox'], [role='option'], [role='menu'], [role='listbox']")) return;
@@ -1770,7 +1785,8 @@ export class CsgComposerPalette {
   _onInput() {
     if (this.inputEl && typeof this.inputEl.value !== "string") {
       const hasChip = Boolean(this.inputEl.querySelector && this.inputEl.querySelector("[data-slash-chip], [data-mention-chip], [data-csg-chip]"));
-      if (!hasChip && (this.inputEl.textContent || "").trim() === "") {
+      const rawText = (this.inputEl.textContent || "").replace(/\u200B/g, "");
+      if (!hasChip && rawText === "") {
         if (this.inputEl.innerHTML !== "") this.inputEl.innerHTML = "";
         this.inputEl.setAttribute("data-empty", "1");
       } else {
@@ -2982,15 +2998,28 @@ export class CsgPermissionModeController {
     document.body.appendChild(menu);
     const rect = triggerEl.getBoundingClientRect();
     const menuRect = menu.getBoundingClientRect();
+    const menuW = menu.offsetWidth || menuRect.width;
+    const menuH = menu.offsetHeight || menuRect.height;
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 720;
-    let leftPos = Math.max(8, Math.min(rect.right - menuRect.width, vw - menuRect.width - 8));
-    let topPos = rect.top - menuRect.height - 6;
-    if (topPos < 8) {
-      topPos = Math.min(vh - menuRect.height - 8, rect.bottom + 6);
+    const gap = 6;
+    if (rect.right - menuW >= 8) {
+      menu.style.left = "auto";
+      menu.style.right = `${Math.round(Math.max(8, vw - rect.right))}px`;
+    } else {
+      menu.style.left = "8px";
+      menu.style.right = "auto";
     }
-    menu.style.left = `${Math.round(leftPos)}px`;
-    menu.style.top = `${Math.round(Math.max(8, topPos))}px`;
+    const topPos = rect.top - menuH - gap;
+    if (topPos >= 8) {
+      menu.dataset.side = "top";
+      menu.style.top = "auto";
+      menu.style.bottom = `${Math.round(vh - rect.top + gap)}px`;
+    } else {
+      menu.dataset.side = "bottom";
+      menu.style.bottom = "auto";
+      menu.style.top = `${Math.round(Math.min(vh - menuH - 8, rect.bottom + gap))}px`;
+    }
 
     triggerEl.setAttribute("aria-expanded", "true");
     this.menuEl = menu;
@@ -3615,10 +3644,13 @@ export class CsgChatBarSwitchersController {
       for (const p of ssr.projects) pushName(typeof p === "string" ? p : (p?.name || p?.title || p?.id));
     }
     for (const p of this.projects) pushName(p);
+    if (this.activeProject) pushName(this.activeProject);
     if (typeof document !== "undefined") {
       document.querySelectorAll(this._sel("project-row-sidebar")).forEach((row) => {
         pushName(row.getAttribute("data-project-name") || row.getAttribute("data-project") || row.textContent);
       });
+      const pillLabel = document.getElementById("csg-workspace-label");
+      if (pillLabel && pillLabel.textContent) pushName(pillLabel.textContent);
     }
     return names;
   }
@@ -3854,17 +3886,18 @@ export class CsgChatBarSwitchersController {
     const kind = (menu.dataset && menu.dataset.composerSwitcherMenu) || this.activeKind || "";
     const rect = triggerEl.getBoundingClientRect();
     const gap = 6;
-    const menuRect = menu.getBoundingClientRect();
+    const menuW = menu.offsetWidth || menu.getBoundingClientRect().width;
+    const menuH = menu.offsetHeight || menu.getBoundingClientRect().height;
     const vw = window.visualViewport?.width || window.innerWidth || 1280;
     const vh = window.visualViewport?.height || window.innerHeight || 720;
     const rawLeft = Math.round(rect.left);
-    const leftPos = Math.max(8, Math.min(rawLeft, vw - menuRect.width - 8));
-    const align = rawLeft + menuRect.width > vw - 8 ? "end" : "start";
+    const leftPos = Math.max(8, Math.min(rawLeft, vw - menuW - 8));
+    const align = rawLeft + menuW > vw - 8 ? "end" : "start";
     let side = "top";
-    let topPos = Math.round(rect.top - menuRect.height - gap);
+    let topPos = Math.round(rect.top - menuH - gap);
     if (topPos < 8) {
       side = "bottom";
-      topPos = Math.round(Math.min(vh - menuRect.height - 8, rect.bottom + gap));
+      topPos = Math.round(Math.min(vh - menuH - 8, rect.bottom + gap));
     }
     const origin = side === "top"
       ? (align === "end" ? "bottom right" : "bottom left")
@@ -4295,6 +4328,7 @@ export class CsgChatBarSwitchersController {
       if (this.activePopover !== menu) return;
       currentNames = fresh;
       renderList(currentNames);
+      this._positionPopover(menu, triggerEl);
     }).catch(() => {});
   }
 
@@ -4358,6 +4392,7 @@ export class CsgChatBarSwitchersController {
     this.refreshBranches().then((fresh) => {
       if (this.activePopover !== menu) return;
       renderList(fresh);
+      this._positionPopover(menu, triggerEl);
     }).catch(() => {});
   }
 
@@ -4637,18 +4672,22 @@ export class CsgChatBarSwitchersController {
     if (!flyout || !rowEl) return;
     const rr = rowEl.getBoundingClientRect();
     const fr = flyout.getBoundingClientRect();
+    const flyW = Math.max(flyout.offsetWidth || 0, fr.width || 0);
+    const flyH = Math.max(flyout.offsetHeight || 0, fr.height || 0);
     const vw = window.visualViewport?.width || window.innerWidth || 1280;
     const vh = window.visualViewport?.height || window.innerHeight || 720;
     let side = "right";
     let leftPos = rr.right + 4;
-    if (leftPos + fr.width > vw - 8) {
+    if (leftPos + flyW > vw - 8) {
       side = "left";
-      leftPos = Math.max(8, rr.left - fr.width - 4);
+      leftPos = Math.max(8, rr.left - flyW - 4);
     }
-    const topPos = Math.max(8, Math.min(rr.top, vh - fr.height - 8));
-    const origin = side === "left" ? "right top" : "left top";
+    const topPos = Math.max(8, Math.min(rr.top, vh - flyH - 8));
+    const valign = topPos < rr.top - 8 ? "up" : "down";
+    const origin = (side === "left" ? "right " : "left ") + (valign === "up" ? "bottom" : "top");
     flyout.setAttribute("data-side", side);
-    flyout.setAttribute("data-align", "start");
+    flyout.setAttribute("data-align", valign === "up" ? "end" : "start");
+    flyout.setAttribute("data-valign", valign);
     flyout.style.setProperty("--transform-origin", origin);
     flyout.style.setProperty("--csg-menu-enter-y", "0px");
     flyout.style.transformOrigin = origin;
@@ -4669,10 +4708,11 @@ export class CsgChatBarSwitchersController {
     if (!efforts.length || !rowEl) return;
 
     const flyout = document.createElement("div");
-    flyout.className = AGY_PERMISSION_MENU_CLASS;
+    flyout.className = `${AGY_PERMISSION_MENU_CLASS} agy-effort-flyout`;
     flyout.setAttribute("role", "menu");
     flyout.setAttribute("aria-label", `Reasoning Effort for ${model.label}`);
     flyout.dataset.agyEffortFlyout = "1";
+    flyout.setAttribute("data-starting-style", "");
     flyout.style.position = "fixed";
     flyout.style.setProperty("z-index", "2147482700", "important");
     flyout.style.minWidth = "150px";
@@ -4704,6 +4744,15 @@ export class CsgChatBarSwitchersController {
 
     document.body.appendChild(flyout);
     this._positionEffortFlyout(flyout, rowEl);
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (flyout.isConnected) flyout.removeAttribute("data-starting-style");
+        });
+      });
+    } else {
+      flyout.removeAttribute("data-starting-style");
+    }
     this.effortFlyout = flyout;
     this._effortFlyoutRow = rowEl;
   }
@@ -5075,15 +5124,24 @@ export class CsgChatBarSwitchersController {
     const st = document.createElement("style");
     st.dataset.csgComposerParity = "1";
     st.textContent = [
+      `#agent-input-box { padding: 4px; gap: 0; border-radius: 20px; box-sizing: border-box; }`,
       `#agent-input-box, #agent-input-box [${t}="input-box-bottom-toolbar"], #agent-input-box [${t}="permissions-selector-trigger"], [${t}="holiday-snow-overlay"], [${t}="holiday-frost-overlay"], [${t}="holiday-snow-ridge-hit"] { font-weight: 350; }`,
-      `#agent-input-box [${t}="model-selector-trigger"] { height: 28px; min-height: 28px; font-size: 12px; line-height: 16px; font-weight: 350; padding: 0 4px 0 8px; border-color: transparent; }`,
+      `#agent-input-box [${t}="input-box-bottom-toolbar"] { font-size: 12px; line-height: 16px; min-height: 32px; height: 32px; padding: 2px; gap: 4px; box-sizing: border-box; }`,
+      `#agent-input-box [${t}="add-context-button"] { width: 28px; height: 28px; padding: 6px; font-size: 14px; line-height: 20px; background: transparent; color: var(--secondary-foreground, rgb(188, 189, 198)); border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }`,
+      `#agent-input-box [${t}="add-context-button"]:hover { background-color: var(--secondary); color: var(--foreground); opacity: 1; }`,
+      `#agent-input-box [${t}="model-selector-trigger"] { height: 28px; min-height: 28px; font-size: 12px; line-height: 16px; font-weight: 350; gap: 4px; padding: 0 4px 0 8px; border-color: transparent; }`,
+      `#agent-input-box [${t}="model-selector-trigger"]:has(> svg:first-child), #agent-input-box [${t}="model-selector-trigger"]:has(> [data-icon]:first-child), #agent-input-box [${t}="model-selector-trigger"]:has(> .google-symbols:first-child) { padding-left: 6px; }`,
       `#agent-input-box [${t}="model-selector-trigger"]:focus:not(:focus-visible), #agent-input-box [${t}="model-selector-trigger"]:hover { border-color: transparent; outline: none; box-shadow: none; }`,
-      `#agent-input-box [${t}="permissions-selector-trigger"] { height: 28px; min-height: 28px; font-size: 12px; line-height: 16px; font-weight: 350; border-radius: 9999px; border-color: transparent; }`,
-      `#agent-input-box [${t}="send-button"] { font-size: 14px; line-height: 20px; font-weight: 350; }`,
-      `#agent-input-box [${t}="send-button"][data-empty="1"]:not(.is-running):not([data-running="true"]):not([data-streaming="true"]), #agent-input-box [${t}="send-button"]:disabled:not(.is-running):not([data-running="true"]):not([data-streaming="true"]) { background-color: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 45%, var(--agy-theme-card, var(--card))); opacity: 0.72; cursor: not-allowed; }`,
+      `#agent-input-box [${t}="permissions-selector-trigger"] { height: 28px; min-height: 28px; font-size: 12px; line-height: 16px; font-weight: 350; gap: 4px; padding: 0 4px 0 6px; border-radius: 9999px; border-color: transparent; }`,
+      `#agent-input-box [${t}="send-button"] { width: 28px; height: 28px; padding: 6px; font-size: 14px; line-height: 20px; font-weight: 350; border-radius: 9999px; }`,
+      `#agent-input-box [${t}="send-button"][data-mode="voice-live"]:not(:disabled) { cursor: pointer; }`,
+      `#agent-input-box [${t}="send-button"][data-empty="1"]:not([data-mode="voice-live"]):not(.is-running):not([data-running="true"]):not([data-streaming="true"]), #agent-input-box [${t}="send-button"]:disabled:not(.is-running):not([data-running="true"]):not([data-streaming="true"]) { background-color: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 45%, var(--agy-theme-card, var(--card))); opacity: 0.72; cursor: not-allowed; }`,
       `#agent-input-box [${t}="send-button"].is-running, #agent-input-box [${t}="send-button"][data-running="true"], #agent-input-box [${t}="send-button"][data-streaming="true"] { background-color: var(--primary, var(--agy-theme-accent)); color: var(--primary-foreground, #ffffff); opacity: 1; cursor: pointer; border-radius: 9999px; }`,
       `#agent-input-box [${t}="send-button"].is-running:hover, #agent-input-box [${t}="send-button"][data-running="true"]:hover, #agent-input-box [${t}="send-button"][data-streaming="true"]:hover { opacity: 0.92; }`,
-      `[${t}="project-selector-trigger"] { font-size: 14px; line-height: 20px; }`,
+      `body[data-agy-theme] [${t}="project-selector-trigger"], [${t}="project-selector-trigger"] { font-size: 14px; line-height: 20px; font-weight: 350; height: 28px; min-height: 28px; padding: 4px 6px 4px 8px; gap: 4px; border-radius: 9999px; }`,
+      `#csg-workspace-picker > svg:first-child { width: 16px; height: 16px; flex-shrink: 0; }`,
+      `#csg-remote-switcher, #csg-jail-switcher, #csg-workspace-picker, #csg-branch-picker { height: 28px; min-height: 28px; font-size: 14px; line-height: 20px; font-weight: 350; border-radius: 9999px; }`,
+      `#csg-branch-picker { padding: 0 4px; gap: 2px; }`,
       `button[${t}="holiday-frost-dismiss-button"] > svg { color: var(--muted-foreground); width: 12px; height: 12px; font-size: 14px; line-height: 20px; font-weight: 350; }`,
       `button[${t}="holiday-hat-close-button"] { font-weight: 450; }`,
       `button[${t}="holiday-hat-close-button"] > svg { color: var(--muted-foreground); width: 14px; height: 14px; font-size: 14px; line-height: 20px; font-weight: 450; }`,
@@ -5097,7 +5155,8 @@ export class CsgChatBarSwitchersController {
       `[data-mention-menu] > div:first-child { max-height: 200px; overflow-y: auto; }`,
       `[data-mention-menu] [role="option"] > div { height: 28px; min-height: 28px; outline: none; box-shadow: none; border: 0; }`,
       `[data-agy-effort-flyout="1"], .agy-effort-flyout[data-agy-effort-flyout="1"] { z-index: 2147482700 !important; }`,
-      `#csg-shell-prompt[data-empty="1"]::before { content: attr(data-placeholder); color: var(--placeholder, var(--muted-foreground)); pointer-events: none; }`,
+      `#csg-shell-prompt { position: relative; padding: 8px; min-height: 40px; max-height: 300px; font-size: 14px; font-weight: 350; line-height: 24px; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; }`,
+      `#csg-shell-prompt[data-empty="1"]::before { content: attr(data-placeholder); position: absolute; left: 8px; right: 8px; top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 24px; font-size: 14px; font-weight: 350; color: var(--foreground); opacity: 0.6; pointer-events: none; }`,
       `#csg-model-selector-panel[data-side="top"], [${t}="model-selector-panel"][data-side="top"] { --transform-origin: bottom left; transform-origin: bottom left; }`,
       `#csg-model-selector-panel[data-side="top"][data-align="end"], [${t}="model-selector-panel"][data-side="top"][data-align="end"] { --transform-origin: bottom right; transform-origin: bottom right; }`,
       `#csg-model-selector-panel[data-side="bottom"], [${t}="model-selector-panel"][data-side="bottom"] { --transform-origin: top left; transform-origin: top left; }`,

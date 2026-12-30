@@ -723,7 +723,7 @@ export function renderSshFooterHtml(state) {
   const sshBtnHtml = safeHost
     ? `<button id="csg-ssh-footer-btn" type="button" data-testid="sidebar-ssh-host-button" aria-label="Remote host switcher: SSH: ${safeHost}" aria-haspopup="menu" aria-expanded="${s.sshMenuOpen ? "true" : "false"}" class="agy-button agy-button-custom inline-flex items-center transition-colors select-none outline-none cursor-pointer group/sidebar-button rounded-lg w-full justify-start min-w-0 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="min-height: 36px; height: 36px; padding: 6px 10px; gap: 8px; border: 0; border-radius: 8px;">` +
       `<span class="shrink-0 inline-flex items-center justify-center w-6 h-6 text-foreground/85" aria-hidden="true">${SVG_SSH_TERMINAL}</span>` +
-      `<span data-ssh-label="1" class="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-[1.25] text-foreground">SSH: ${safeHost}</span>` +
+      `<span data-ssh-label="1" class="min-w-0 flex-1 truncate text-left text-[13px] font-normal leading-[1.25] text-foreground" style="font-size: 13px; font-weight: 400; line-height: 1.25;">SSH: ${safeHost}</span>` +
       `<span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true">${SVG_PROFILE_CHEVRON}</span>` +
       "</button>"
     : "";
@@ -757,7 +757,7 @@ export function renderSshFooterHtml(state) {
         ? `<span id="sidebar-account-tier" class="agy-sidebar-profile-plan shrink-0 text-muted-foreground" style="font-size: 13px; font-weight: 400; line-height: 1.25; margin-left: 5px;">&middot; ${safeTier}</span>`
         : "") +
       "</span>" +
-      `<span id="sidebar-account-chevron" class="agy-sidebar-profile-chevron shrink-0 inline-flex items-center justify-center text-muted-foreground" style="width: 14px; height: 14px; margin-left: 4px; opacity: 0.85;" aria-hidden="true">${SVG_PROFILE_CHEVRON}</span>` +
+      `<span id="sidebar-account-chevron" class="agy-sidebar-profile-chevron shrink-0 inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true">${SVG_PROFILE_CHEVRON}</span>` +
       "</button>"
     : "";
 

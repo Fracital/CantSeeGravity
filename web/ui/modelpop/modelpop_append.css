@@ -17,7 +17,26 @@
   border-color: transparent;
 }
 
+@keyframes csgModelPopEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--csg-mp-enter-x, 0px), var(--csg-mp-enter-y, 4px), 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 .csg-modelpop-live.csg-modelpop-layer {
+  position: fixed;
+  inset: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+  contain: layout style;
+  z-index: 2147482000;
   font-family: var(--font-sans, "Google Sans Flex", "Google Sans", system-ui, -apple-system, sans-serif);
   font-size: 12px;
   font-weight: 450;
@@ -26,13 +45,12 @@
 }
 
 .csg-modelpop-live .agy-overlay.surface-glass,
-.csg-modelpop-live .csg-model-picker-panel,
-.agy-effort-flyout.csg-modelpop-live {
+.csg-modelpop-live .csg-model-picker-panel {
   display: flex;
   flex-direction: column;
   gap: 1px;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.086)));
   background-color: var(--popover, var(--agy-theme-card, var(--card, #131317)));
   color: var(--agy-theme-fg, var(--foreground, #ffffff));
@@ -43,14 +61,32 @@
               rgba(0, 0, 0, 0.275) 0px 3px 10px -2px;
   max-height: calc(100vh - 96px);
   box-sizing: border-box;
+  pointer-events: auto;
   z-index: 2147482000;
 }
 
 .csg-modelpop-live .csg-model-picker-panel {
+  position: fixed;
   min-width: min(334px, calc(100vw - 24px));
   width: max-content;
   max-width: min(384px, calc(100vw - 24px));
   overflow: hidden;
+  contain: layout style;
+  --csg-mp-enter-x: 0px;
+  --csg-mp-enter-y: 4px;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: csgModelPopEnter 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.csg-modelpop-live .csg-model-picker-panel[data-side="bottom"] {
+  --csg-mp-enter-x: 0px;
+  --csg-mp-enter-y: -4px;
+}
+
+.csg-modelpop-live .csg-model-picker-panel[data-no-enter-anim="1"],
+.agy-effort-flyout.csg-modelpop-live[data-no-enter-anim="1"] {
+  animation: none;
 }
 
 .csg-modelpop-live .csg-model-picker-scroll {
@@ -67,8 +103,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  height: 24px;
   min-height: 24px;
-  padding: 2px 8px 4px 8px;
+  padding: 0 8px 4px 8px;
   border: 0;
   border-bottom: 0;
   font-size: 12px;
@@ -85,30 +122,36 @@
   justify-content: space-between;
   gap: 6px;
   width: 100%;
-  height: 26px;
-  min-height: 26px;
+  height: 24px;
+  min-height: 24px;
   padding: 4px 8px;
   border: 0;
-  border-radius: calc(var(--nux-radius-md, 8px) - var(--nux-overlay-inset, 1px));
+  border-radius: 7px;
   background: transparent;
   color: var(--secondary-foreground, #bcbdc6);
   font-family: inherit;
   font-size: 13px;
-  font-weight: 450;
-  line-height: 18px;
+  font-weight: 350;
+  line-height: 18.5714px;
   text-align: left;
   cursor: pointer;
   box-sizing: border-box;
   user-select: none;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)),
+              color 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.csg-modelpop-live [data-testid="model-selector-view-usage"] {
+  padding: 4px 8px 4px 6px;
 }
 
 .csg-modelpop-live .csg-model-row-label,
 .agy-effort-flyout.csg-modelpop-live .csg-model-row-label,
 .csg-modelpop-live .csg-model-row-effort,
 .agy-effort-flyout.csg-modelpop-live .csg-model-row-effort {
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 12px;
+  font-weight: 350;
+  line-height: 16px;
 }
 
 .csg-modelpop-live .agy-overlay-item:hover,
@@ -131,8 +174,8 @@
 .csg-modelpop-live svg.agy-model-logo,
 .csg-modelpop-live .csg-family-icon img,
 .csg-modelpop-live img.agy-model-logo {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -146,19 +189,101 @@
   margin: 4px -4px;
 }
 
-.agy-effort-flyout.csg-modelpop-live {
+.agy-effort-flyout.csg-modelpop-live,
+.agy-effort-flyout.csg-modelpop-live.agy-overlay,
+.agy-effort-flyout.csg-modelpop-live.agy-overlay.surface-glass {
   position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border, var(--agy-theme-border, rgba(255, 255, 255, 0.086)));
+  background-color: var(--card, var(--agy-theme-card, var(--agy-theme-surface, #131317)));
+  color: var(--agy-theme-fg, var(--foreground, #ffffff));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), 0 1px 4px rgba(0, 0, 0, 0.16);
+  width: max-content;
   min-width: 160px;
   max-width: min(260px, calc(100vw - 24px));
+  max-height: calc(100vh - 16px);
+  box-sizing: border-box;
   overflow-y: auto;
   scrollbar-width: none;
+  pointer-events: auto;
   z-index: 2147482100;
+  contain: layout style;
+  transform-origin: var(--transform-origin, left top);
+  --csg-mp-enter-x: -4px;
+  --csg-mp-enter-y: 0px;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  animation: csgModelPopEnter 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.agy-effort-flyout.csg-modelpop-live[data-side="left"] {
+  --csg-mp-enter-x: 4px;
+  --csg-mp-enter-y: 0px;
+}
+
+.agy-effort-flyout.csg-modelpop-live[data-agy-provider-flyout],
+.agy-effort-flyout.csg-modelpop-live.agy-overlay.surface-glass[data-agy-provider-flyout],
+.agy-effort-flyout.csg-modelpop-live[data-agy-kali-flyout],
+.agy-effort-flyout.csg-modelpop-live.agy-overlay.surface-glass[data-agy-kali-flyout],
+.agy-effort-flyout.csg-modelpop-live[data-agy-kali-base-flyout],
+.agy-effort-flyout.csg-modelpop-live.agy-overlay.surface-glass[data-agy-kali-base-flyout] {
+  width: max-content;
+  min-width: min(252px, calc(100vw - 24px));
+  max-width: min(380px, calc(100vw - 24px));
+}
+
+.agy-effort-flyout.csg-modelpop-live[data-agy-provider-flyout] .agy-overlay-item,
+.agy-effort-flyout.csg-modelpop-live[data-agy-kali-flyout] .agy-overlay-item,
+.agy-effort-flyout.csg-modelpop-live[data-agy-kali-base-flyout] .agy-overlay-item {
+  white-space: nowrap;
+}
+
+.agy-effort-flyout.csg-modelpop-live[data-agy-effort-flyout="1"],
+.agy-effort-flyout.csg-modelpop-live.agy-overlay.surface-glass[data-agy-effort-flyout="1"] {
+  z-index: 2147482200;
+}
+
+.agy-effort-flyout.csg-modelpop-live[data-side="right"] {
+  --transform-origin: left top;
+}
+
+.agy-effort-flyout.csg-modelpop-live[data-side="left"] {
+  --transform-origin: right top;
+}
+
+.agy-effort-flyout.csg-modelpop-live[data-side="right"][data-valign="up"],
+.agy-effort-flyout.csg-modelpop-live[data-side="right"][data-align="end"] {
+  --transform-origin: left bottom;
+}
+
+.agy-effort-flyout.csg-modelpop-live[data-side="left"][data-valign="up"],
+.agy-effort-flyout.csg-modelpop-live[data-side="left"][data-align="end"] {
+  --transform-origin: right bottom;
+}
+
+.agy-effort-flyout.csg-modelpop-live[data-starting-style] {
+  opacity: 0;
+  transform: translateX(-8px) scaleX(0.95);
+  will-change: transform, opacity;
+}
+
+.agy-effort-flyout.csg-modelpop-live[data-side="left"][data-starting-style] {
+  opacity: 0;
+  transform: translateX(8px) scaleX(0.95);
+  will-change: transform, opacity;
 }
 
 .agy-effort-flyout.csg-modelpop-live .csg-model-picker-header {
-  font-weight: 500;
+  font-weight: 450;
 }
 
+.agy-effort-flyout.csg-modelpop-live::before,
 .agy-effort-flyout.csg-modelpop-live[data-side="right"]::before {
   content: "";
   position: absolute;
@@ -170,13 +295,18 @@
 }
 
 .agy-effort-flyout.csg-modelpop-live[data-side="left"]::before {
-  content: "";
-  position: absolute;
-  top: -8px;
-  bottom: -8px;
+  left: auto;
   right: -12px;
-  width: 16px;
-  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .csg-modelpop-live .csg-model-picker-panel,
+  .agy-effort-flyout.csg-modelpop-live,
+  .agy-effort-flyout.csg-modelpop-live .agy-overlay-item,
+  .csg-modelpop-live .agy-overlay-item {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .csg-usage-flyout.csg-modelpop-live {
@@ -189,7 +319,7 @@
 
 .csg-modelpop-live .csg-usage-status {
   font-size: 11px;
-  font-weight: 400;
+  font-weight: 350;
   opacity: 0.7;
 }
 
@@ -202,9 +332,9 @@
 
 .csg-modelpop-live .csg-usage-group-head {
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 450;
   line-height: 14px;
-  letter-spacing: 0.02em;
+  letter-spacing: normal;
   color: var(--muted-foreground, #87888f);
   padding: 2px 0 0 0;
   user-select: none;
@@ -246,7 +376,7 @@
   padding-left: 12px;
   font-variant-numeric: tabular-nums;
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 450;
   color: var(--secondary-foreground, #bcbdc6);
   flex-shrink: 0;
 }

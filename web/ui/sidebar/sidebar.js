@@ -440,7 +440,7 @@ export function mountSidebar(container, initialData = {}) {
     const items = sortAndFilterRows(baseItems, state.sortMode, state.filterActivity, state.manualOrder);
     if (items.length === 0) {
       const emptyLabel = sectionKey === "conversations" ? "No conversations" : `No ${sectionKey} conversations`;
-      return `<div class="px-2 py-2 text-xs text-muted-foreground select-none" data-empty-section="${sectionKey}">${emptyLabel}</div>`;
+      return `<div class="px-2 py-1 text-xs text-muted-foreground select-none" data-empty-section="${sectionKey}">${emptyLabel}</div>`;
     }
     return items
       .map((row) => {
@@ -1704,12 +1704,12 @@ if (typeof document !== "undefined") {
       const syncActiveNavButtons = () => {
         const dest = (document.body && document.body.dataset && document.body.dataset.csgDestination) || "NewRun";
         const pairs = [
-          ["new-conversation-button", dest === "NewRun"],
-          ["automations-button", dest === "Automations"],
-          ["plugins-button", dest === "Plugins"],
-          ["mcp-button", dest === "McpHub"],
+          ["new-conversation-button", dest === "NewRun", false],
+          ["automations-button", dest === "Automations", true],
+          ["plugins-button", dest === "Plugins", true],
+          ["mcp-button", dest === "McpHub", true],
         ];
-        for (const [id, isSel] of pairs) {
+        for (const [id, isSel, boldWhenSelected] of pairs) {
           const el = document.getElementById(id);
           if (!el) continue;
           el.dataset.selected = isSel ? "true" : "false";
@@ -1718,7 +1718,7 @@ if (typeof document !== "undefined") {
           } else {
             el.removeAttribute("aria-current");
           }
-          el.style.fontWeight = isSel ? "600" : "";
+          el.style.fontWeight = isSel && boldWhenSelected ? "600" : "";
         }
       };
 
@@ -2115,12 +2115,12 @@ if (typeof document !== "undefined") {
         ["projects-section-header", "conversations-section-header"].forEach((hid) => {
           const h = document.getElementById(hid);
           if (!h) return;
-          h.style.fontSize = "var(--dm-text-xs, 12px)";
+          h.style.fontSize = "12px";
           h.style.fontWeight = "450";
           h.style.lineHeight = "16px";
           const btn = h.querySelector("button");
           if (btn) {
-            btn.style.fontSize = "var(--dm-text-xs, 12px)";
+            btn.style.fontSize = "12px";
             btn.style.fontWeight = "450";
             btn.style.lineHeight = "16px";
           }
@@ -2589,7 +2589,7 @@ if (typeof document !== "undefined") {
         const visible = sortAndFilterRows(base, shellSortMode, shellFilterMode, shellManualOrder);
         const convHtml = visible.length
           ? visible.map(renderConversationRowHtml).join("")
-          : `<div class="px-2 py-2 text-xs text-muted-foreground select-none" data-empty-section="conversations">No conversations</div>`;
+          : `<div class="px-2 py-1 text-xs text-muted-foreground select-none" data-empty-section="conversations">No conversations</div>`;
         replaceHtmlWithFragment(shellConvList, convHtml);
         cachedConvRowEls = null;
         bindConversationRowActions(shellConvList);

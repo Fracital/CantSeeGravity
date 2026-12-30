@@ -535,8 +535,8 @@ html #sidebar-pane [data-testid="pinned-section-header"] h2,
 html #sidebar-pane [data-testid="unread-section-header"] h2 {
   font-size: 12px;
   line-height: 16px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
+  font-weight: 450;
+  letter-spacing: normal;
 }
 
 html #sidebar-pane .agy-sidebar-row {
@@ -654,22 +654,27 @@ html #sidebar-footer .agy-sidebar-profile-chevron {
   opacity: 0.72;
 }
 
-/* Neutral focus states for bottom account footer button and #agy-account-menu rows (fixes hot-pink focus ring). */
-html #sidebar-account-footer-button:focus,
+/* Neutral focus states for bottom account footer button and #agy-account-menu rows (zero click-open outline, neutral keyboard ring). */
+html #sidebar-account-footer-button:focus:not(:focus-visible),
+html #agy-sidebar-profile-bar:focus:not(:focus-visible),
+html #sidebar-footer button:focus:not(:focus-visible),
+html #agy-account-menu button:focus:not(:focus-visible),
+html #agy-account-menu [role="menuitem"]:focus:not(:focus-visible),
+html #agy-account-menu [role="menuitemradio"]:focus:not(:focus-visible),
+html #csg-profile-dropdown button:focus:not(:focus-visible),
+html [data-testid="profile-dropdown-menu"] button:focus:not(:focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+  --tw-ring-color: transparent !important;
+}
+
 html #sidebar-account-footer-button:focus-visible,
-html #agy-sidebar-profile-bar:focus,
 html #agy-sidebar-profile-bar:focus-visible,
-html #sidebar-footer button:focus,
 html #sidebar-footer button:focus-visible,
-html #agy-account-menu button:focus,
 html #agy-account-menu button:focus-visible,
-html #agy-account-menu [role="menuitem"]:focus,
 html #agy-account-menu [role="menuitem"]:focus-visible,
-html #agy-account-menu [role="menuitemradio"]:focus,
 html #agy-account-menu [role="menuitemradio"]:focus-visible,
-html #csg-profile-dropdown button:focus,
 html #csg-profile-dropdown button:focus-visible,
-html [data-testid="profile-dropdown-menu"] button:focus,
 html [data-testid="profile-dropdown-menu"] button:focus-visible {
   outline: 1px solid rgba(255, 255, 255, 0.18) !important;
   outline-offset: -1px !important;

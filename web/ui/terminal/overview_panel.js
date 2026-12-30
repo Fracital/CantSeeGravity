@@ -371,49 +371,31 @@ function renderUsageRingCellHtml(val) {
   const r = 13;
   const c = 2 * Math.PI * r;
   const offset = c * (1 - pct / 100);
-  const strokeColor = pct < 25 ? "var(--warning, #f3c949)" : "var(--success, #7aae66)";
-  const pctCls = pct <= 20 ? "agy-usage-pct text-warning" : "agy-usage-pct text-muted-foreground";
+  const strokeCls = pct < 10
+    ? "stroke-red-500 dark:stroke-red-600 agy-usage-ring-red"
+    : pct < 25
+      ? "stroke-yellow-500 dark:stroke-yellow-600 agy-usage-ring-yellow"
+      : "stroke-green-500 dark:stroke-green-600 agy-usage-ring-green";
+  const pctCls = pct <= 20
+    ? "agy-usage-pct font-medium text-warning agy-usage-pct-warn"
+    : "agy-usage-pct text-muted-foreground agy-usage-pct-muted";
   return (
     '<span class="agy-usage-cell tabular-nums">' +
-    `<span class="agy-usage-ring"><svg viewBox="0 0 32 32" width="14" height="14" aria-hidden="true">` +
-    '<circle cx="16" cy="16" r="13" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="3.2"></circle>' +
-    `<circle cx="16" cy="16" r="13" fill="none" stroke="${strokeColor}" stroke-width="4" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}" transform="rotate(-90 16 16)"></circle></svg></span>` +
+    `<span class="agy-usage-ring"><svg viewBox="0 0 32 32" width="14" height="14" class="w-3.5 h-3.5 shrink-0" shape-rendering="geometricPrecision" aria-hidden="true">` +
+    '<circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-opacity="0.32" stroke-width="3.2" class="text-muted-foreground"></circle>' +
+    `<circle cx="16" cy="16" r="13" fill="none" class="${strokeCls}" stroke-width="4" stroke-linecap="butt" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}" transform="rotate(-90 16 16)"></circle></svg></span>` +
     `<span class="${pctCls}">${pct}%</span>` +
     "</span>"
   );
 }
 
 export function renderUsageMatrixFallbackHtml(data) {
-  const getLocalUsagePayload = () => {
-    if (typeof window !== "undefined" && typeof window.csgBuildLocalUsagePayload === "function") {
-      try {
-        const local = window.csgBuildLocalUsagePayload();
-        if (local && typeof local === "object") return local;
-      } catch (_e) {}
-    }
-    return null;
-  };
-  let payload = data;
-  let usedLocal = false;
-  if (!payload || typeof payload !== "object") {
-    payload = getLocalUsagePayload();
-    usedLocal = Boolean(payload);
-  }
-  if (!payload || typeof payload !== "object") {
+  if (!data || typeof data !== "object") {
     return '<div class="agy-menu-usage-loading">Usage unavailable</div>';
   }
-  let agyList = Array.isArray(payload.antigravity) ? payload.antigravity : [];
-  let provList = Array.isArray(payload.providers) ? payload.providers : [];
-  let legacyQuotas = Array.isArray(payload.quotas) ? payload.quotas : (Array.isArray(payload.models) ? payload.models : []);
-  if (agyList.length === 0 && provList.length === 0 && legacyQuotas.length === 0 && !usedLocal) {
-    const local = getLocalUsagePayload();
-    if (local) {
-      payload = local;
-      agyList = Array.isArray(payload.antigravity) ? payload.antigravity : [];
-      provList = Array.isArray(payload.providers) ? payload.providers : [];
-      legacyQuotas = Array.isArray(payload.quotas) ? payload.quotas : (Array.isArray(payload.models) ? payload.models : []);
-    }
-  }
+  const agyList = Array.isArray(data.antigravity) ? data.antigravity : [];
+  const provList = Array.isArray(data.providers) ? data.providers : [];
+  const legacyQuotas = Array.isArray(data.quotas) ? data.quotas : (Array.isArray(data.models) ? data.models : []);
   const parts = [];
   if (agyList.length > 0) {
     parts.push(
@@ -601,6 +583,8 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
 [data-testid="aux-pane-overview"] [data-aux-search="1"] {
   font-size: 13px !important;
   line-height: 18px !important;
+  font-weight: 400 !important;
+  padding: 0 !important;
   color: var(--foreground, #f5f5f7) !important;
 }
 [data-testid="aux-pane-overview"] [data-aux-search="1"]::placeholder {
@@ -612,6 +596,10 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
   gap: 2px !important;
 }
 [data-testid="aux-pane-overview"] [data-aux-actions="1"] > button {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  width: 100% !important;
   height: 30px !important;
   min-height: 30px !important;
   padding: 0 8px !important;
@@ -620,9 +608,11 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
   font-size: 13px !important;
   line-height: 18px !important;
   font-weight: 400 !important;
+  text-align: left !important;
   color: rgba(255, 255, 255, 0.88) !important;
   background: transparent !important;
   border: 0 !important;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 [data-testid="aux-pane-overview"] [data-aux-actions="1"] > button svg {
   opacity: 0.82;
@@ -638,8 +628,10 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
   opacity: 0.7 !important;
   width: 28px !important;
   height: 28px !important;
+  padding: 0 !important;
   border-radius: 6px !important;
   flex-shrink: 0 !important;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
 }
 [data-testid="aux-pane-overview"] [data-aux-more="1"]:hover,
 [data-testid="aux-pane-overview"] [data-aux-more="1"]:focus-visible {
@@ -674,6 +666,7 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
   font-variant-numeric: tabular-nums;
   background: transparent;
   color: rgba(255, 255, 255, 0.42);
+  opacity: 1;
 }
 [data-testid="aux-pane-overview"] .csg-aux-section-row {
   display: flex;
@@ -681,6 +674,7 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
   gap: 8px;
   width: 100%;
   height: 28px;
+  min-height: 28px;
   padding: 0 8px;
   border-radius: 6px;
   border: 0;
@@ -688,8 +682,10 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
   color: rgba(255, 255, 255, 0.82);
   font-size: 13px;
   line-height: 18px;
+  font-weight: 400;
   text-align: left;
   cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 [data-testid="aux-pane-overview"] .csg-aux-section-row:hover {
   background: rgba(255, 255, 255, 0.06);
@@ -701,18 +697,61 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
   padding: 2px 8px;
   border: 0;
   background: transparent;
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--muted-foreground, rgb(135, 136, 143));
   font-size: 12px;
   line-height: 16px;
+  font-weight: 350;
   cursor: pointer;
   text-align: left;
+  transition: color 120ms ease;
 }
 [data-testid="aux-pane-overview"] .csg-aux-see-all:hover {
   color: rgba(255, 255, 255, 0.85);
 }
 [data-testid="overview-panel-host-gutter"] {
+  border-radius: 12px !important;
   border-color: rgba(255, 255, 255, 0.08) !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42) !important;
+}
+[data-testid="overview-panel"] [data-testid^="overview-panel-row-"],
+[data-testid="overview-panel"] [data-testid="subagent-node"],
+[data-testid="overview-panel"] [data-testid="background-task-row"] {
+  height: 32px;
+  min-height: 32px;
+  padding: 6px 8px;
+  gap: 6px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 350;
+  color: var(--secondary-foreground, rgb(188, 189, 198));
+  transition: background-color 120ms ease, color 120ms ease;
+}
+[data-testid="overview-panel"] > div:first-child .agy-hover-label,
+[data-testid="overview-panel"] button[data-overview-subagents-toggle="true"] > .agy-hover-label,
+[data-testid="overview-panel"] button[data-overview-tasks-toggle="true"] > .agy-hover-label,
+[data-testid="overview-panel"] button[data-overview-goals-toggle="true"] > .agy-hover-label,
+[data-testid="overview-panel"] button[data-overview-artifacts-toggle="true"] > .agy-hover-label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 450;
+  opacity: 0.5;
+}
+[data-testid="overview-panel"] [data-overview-subagents-count],
+[data-testid="overview-panel"] [data-overview-tasks-count],
+[data-testid="overview-panel"] [data-overview-goals-count],
+[data-testid="overview-panel"] [data-overview-artifacts-count] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: 9999px;
+  font-size: 10px;
+  line-height: 10px;
+  font-weight: 450;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgb(255, 255, 255);
+  opacity: 0.5;
 }
 /* Verbatim usage matrix rules from live.css:6114-6183,7858-8036 */
 [data-agy-usage-host="right-sidebar"],
@@ -887,6 +926,18 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
   text-align: right;
   line-height: 1.2;
 }
+.agy-usage-ring-green { stroke: var(--color-green-600, #4e7c3d); }
+.agy-usage-ring-yellow { stroke: var(--color-yellow-600, oklch(68.1% 0.162 75.834)); }
+.agy-usage-ring-red { stroke: var(--color-red-600, #cb3d3d); }
+.agy-usage-ring-muted { stroke: currentColor; }
+html.light .agy-usage-ring-green,
+html.agy-theme-light .agy-usage-ring-green { stroke: var(--color-green-500, #63984f); }
+html.light .agy-usage-ring-yellow,
+html.agy-theme-light .agy-usage-ring-yellow { stroke: var(--color-yellow-500, oklch(79.5% 0.184 86.047)); }
+html.light .agy-usage-ring-red,
+html.agy-theme-light .agy-usage-ring-red { stroke: var(--color-red-500, #de5555); }
+.agy-usage-pct-warn { color: var(--warning, #f3c949); font-weight: 500; }
+.agy-usage-pct-muted { color: var(--muted-foreground); }
 `;
 
 export function ensureAuxRightPanelParityStyle() {
@@ -1210,7 +1261,7 @@ export function renderOverviewPanelHtml({
     : "";
   const goalsSection = sec.goals && (allGoals.length > 0 || goalsCount > 0)
     ? '<div class="p-1" data-overview-goals-section="true">' +
-      `<button type="button" data-overview-goals-toggle="true" aria-expanded="${goalsExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Goals</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-goals-count>${goalsCount}</span>${goalsChevron}</button>` +
+      `<button type="button" data-overview-goals-toggle="true" aria-expanded="${goalsExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-xs opacity-50 font-[450] leading-4 select-none group-hover:opacity-100 transition-opacity">Goals</span><span class="text-[10px] font-[450] opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-goals-count>${goalsCount}</span>${goalsChevron}</button>` +
       renderCollapsibleWrap("goals", goalsExpanded, `<div data-testid="overview-goals-body"><div class="flex flex-col gap-px" data-overview-goals-list="true">${visibleGoals.map(renderGoalRowHtml).join("")}</div>${seeAllGoalsBtn}</div>`) +
       "</div>"
     : "";
@@ -1224,7 +1275,7 @@ export function renderOverviewPanelHtml({
     : "";
   const artifactsSection = sec.artifacts && (allArtifacts.length > 0 || artifactsCount > 0)
     ? '<div class="p-1" data-overview-artifacts-section="true">' +
-      `<button type="button" data-overview-artifacts-toggle="true" aria-expanded="${artifactsExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Artifacts</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-artifacts-count>${artifactsCount}</span>${artifactsChevron}</button>` +
+      `<button type="button" data-overview-artifacts-toggle="true" aria-expanded="${artifactsExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-xs opacity-50 font-[450] leading-4 select-none group-hover:opacity-100 transition-opacity">Artifacts</span><span class="text-[10px] font-[450] opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-artifacts-count>${artifactsCount}</span>${artifactsChevron}</button>` +
       renderCollapsibleWrap("artifacts", artifactsExpanded, `<div class="flex flex-col gap-px" data-overview-artifacts-list="true">${visibleArtifacts.map(renderArtifactRowHtml).join("")}</div>${seeAllArtifactsBtn}`) +
       "</div>"
     : "";
@@ -1261,14 +1312,14 @@ export function renderOverviewPanelHtml({
 
   const subagentsSection = sec.subagents
     ? '<div class="p-1" data-overview-subagents-section="true">' +
-      `<button type="button" data-overview-subagents-toggle="true" aria-expanded="${subagentsExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Subagents</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-subagents-count>${subTotal}</span>${subChevron}</button>` +
+      `<button type="button" data-overview-subagents-toggle="true" aria-expanded="${subagentsExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-xs opacity-50 font-[450] leading-4 select-none group-hover:opacity-100 transition-opacity">Subagents</span><span class="text-[10px] font-[450] opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-subagents-count>${subTotal}</span>${subChevron}</button>` +
       renderCollapsibleWrap("subagents", subagentsExpanded, `<div class="flex flex-col gap-px" data-overview-subagents="true">${subagentRows}</div>${seeAllBtn}`) +
       "</div>"
     : "";
 
   const tasksSection = sec.backgroundTasks
     ? '<div class="p-1" data-overview-tasks-section="true">' +
-      `<button type="button" data-overview-tasks-toggle="true" aria-expanded="${tasksExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Background Tasks</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-tasks-count>${tasksTotal}</span>${taskChevron}</button>` +
+      `<button type="button" data-overview-tasks-toggle="true" aria-expanded="${tasksExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-xs opacity-50 font-[450] leading-4 select-none group-hover:opacity-100 transition-opacity">Background Tasks</span><span class="text-[10px] font-[450] opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-tasks-count>${tasksTotal}</span>${taskChevron}</button>` +
       renderCollapsibleWrap("backgroundTasks", tasksExpanded, `<div class="flex flex-col gap-px" data-overview-tasks-list="true">${taskRows}</div>${seeAllTasksBtn}`) +
       "</div>"
     : "";
@@ -1277,11 +1328,11 @@ export function renderOverviewPanelHtml({
     '<div data-testid="overview-panel-host" tabindex="-1" class="relative flex h-full w-full min-h-0 min-w-0 outline-none">' +
     '<div aria-hidden="true" class="pointer-events-none absolute left-0 top-0 h-0 w-0 overflow-hidden">' +
     '<div data-testid="overview-panel-settled-sentinel" class="agy-layout-vars invisible h-0" style="width: var(--settled-content-width);"></div></div>' +
-    `<div data-testid="overview-panel-host-gutter" role="region" aria-label="Overview" data-open="${open ? "true" : "false"}" aria-hidden="${open ? "false" : "true"}" class="animate-overview-panel ${open ? "pointer-events-auto" : "pointer-events-none"} origin-top-right absolute top-2 right-2 flex flex-col overflow-hidden max-h-[calc(100%-1rem)] rounded-xl border border-border bg-card z-30 shadow-md" style="width: 320px; max-width: calc(100% - 16px); opacity: ${open ? "1" : "0"}; visibility: ${open ? "visible" : "hidden"}; pointer-events: ${open ? "auto" : "none"}; transform: ${open ? "translateY(0) scale(1)" : "translateY(-8px) scale(0.95)"};">` +
+    `<div data-testid="overview-panel-host-gutter" role="region" aria-label="Overview" data-open="${open ? "true" : "false"}" aria-hidden="${open ? "false" : "true"}" class="animate-overview-panel ${open ? "pointer-events-auto" : "pointer-events-none"} origin-top-right absolute top-2 right-2 flex flex-col overflow-hidden max-h-[calc(100%-1rem)] rounded-xl border border-border bg-card z-30 shadow-md" style="width: 320px; max-width: calc(100% - 16px); opacity: ${open ? "1" : "0"}; visibility: ${open ? "visible" : "hidden"}; pointer-events: ${open ? "auto" : "none"}; transform: ${open ? "translate3d(0, 0, 0) scale(1)" : "translate3d(0, -8px, 0) scale(0.95)"};">` +
     '<div data-testid="overview-panel" data-layout="single" class="flex flex-auto w-full min-h-0 flex-col">' +
     '<div class="flex shrink-0 flex-col px-1 pt-1 pb-px">' +
     '<div class="flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring bg-transparent py-1 pl-2 pr-1.5">' +
-    '<span class="agy-hover-label text-sm opacity-50 font-medium select-none">Overview</span>' +
+    '<span class="agy-hover-label text-xs opacity-50 font-[450] leading-4 select-none">Overview</span>' +
     '<span class="ml-auto flex items-center -my-1 pointer-coarse:-my-2">' +
     `<button type="button" aria-label="Customize Sections" title="Customize Sections" data-testid="overview-panel-customize-trigger" class="group flex items-center justify-center border-none bg-transparent outline-none focus-visible:ring-1 focus-visible:ring-ring text-muted-foreground hover:text-foreground disabled:pointer-events-none transition-colors cursor-pointer h-5 w-5 rounded-md hover:bg-secondary pointer-coarse:h-7 pointer-coarse:w-7 pointer-coarse:-mr-0.5" tabindex="0" aria-haspopup="menu" data-no-drag="" aria-expanded="${customizeOpen ? "true" : "false"}">${SVG_MORE}</button>` +
     "</span></div></div>" +
@@ -1498,7 +1549,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
         gutter.style.opacity = state.open ? "1" : "0";
         gutter.style.visibility = state.open ? "visible" : "hidden";
         gutter.style.pointerEvents = state.open ? "auto" : "none";
-        gutter.style.transform = state.open ? "translateY(0) scale(1)" : "translateY(-8px) scale(0.95)";
+        gutter.style.transform = state.open ? "translate3d(0, 0, 0) scale(1)" : "translate3d(0, -8px, 0) scale(0.95)";
       }
     } else {
       paint();

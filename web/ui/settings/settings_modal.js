@@ -2004,7 +2004,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
               </div>
             </div>
             <div class="shrink-0">
-              <div class="flex flex-row flex-wrap items-center gap-3 flex-shrink-0 justify-end" style="min-width:96px;gap:12px;">
+              <div class="flex flex-row items-center gap-3 flex-shrink-0 justify-end" style="min-width:96px;gap:12px;">
+                ${m.bankedReset ? `<button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-action="claim-reset" data-model="${modelIdAttr}">Claim Reset</button>` : ""}
                 <span class="font-semibold text-foreground text-right whitespace-nowrap">${Math.round(pct)}%</span>
                 <div class="relative flex-shrink-0" style="width:32px;height:32px;">
                   <div class="relative rounded-full bg-muted/20 dark:bg-muted/10 flex items-center justify-center flex-shrink-0 w-full h-full">
@@ -2014,7 +2015,6 @@ export function mountSettingsModal(rootEl, opts = {}) {
                     </svg>
                   </div>
                 </div>
-                ${m.bankedReset ? `<button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-action="claim-reset" data-model="${modelIdAttr}">Claim Reset</button>` : ""}
               </div>
             </div>
           </div>`;
@@ -4876,7 +4876,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
   function renderSidebar() {
     const q = state.searchQuery.trim().toLowerCase();
     const secHtml = SETTINGS_SECTIONS.map((sec, secIdx) => {
-      const hdrPad = secIdx === 0 ? "padding:4px 16px 2px 16px;" : "padding:6px 16px 2px 16px;";
+      const hdrPad = secIdx === 0 ? "padding:4px 16px 2px 16px;" : "padding:10px 16px 2px 16px;";
       if (sec.id === "projects") {
         const projList = Array.isArray(state.projects) ? state.projects : [];
         const visibleProjects = state.projectsExpanded ? projList : projList.slice(0, 3);
@@ -4980,7 +4980,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
                 </button>
               </div>`;
             return `
-              <div style="padding:6px 16px 2px 16px;"><h2 id="csg-sec-jails" class="m-0 uppercase text-muted-foreground select-none" style="font-size:11px;font-weight:550;line-height:16px;letter-spacing:-0.165px;">Jails</h2></div>
+              <div style="padding:10px 16px 2px 16px;"><h2 id="csg-sec-jails" class="m-0 uppercase text-muted-foreground select-none" style="font-size:11px;font-weight:550;line-height:16px;letter-spacing:-0.165px;">Jails</h2></div>
               <div class="flex flex-col" style="gap:1px;">${jailRows}${newRow}</div>
             `;
           })()
@@ -5020,9 +5020,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
       : (state.identityMaskNative && cleanAccountLabel(state.identityDisplayName)
         ? cleanAccountLabel(state.identityDisplayName)
         : resolvedDisplayName);
+    const rawFooterEmail = (ssrAcct && ssrAcct.email) || (primary && primary.email) || "";
     const footerEmail = state.hideNameAndEmail
       ? ""
-      : ((ssrAcct && ssrAcct.email) || (primary && primary.email) || (footerName === "Darcy Reed" ? "Guest" : ""));
+      : (rawFooterEmail && rawFooterEmail.toLowerCase() !== footerName.toLowerCase()
+        ? rawFooterEmail
+        : (footerName === "Darcy Reed" ? "Guest" : ""));
     const footerInitial = (String(footerName || "D").trim().charAt(0) || "D").toUpperCase();
     const footerAvatar = state.identityHasCustomAvatar
       ? state.identityAvatarUrl
@@ -5043,13 +5046,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
     return `
       <aside id="csg-settings-sidebar" class="csg-settings-sidebar-col settings-sidebar h-full flex flex-col bg-sidebar" data-role="settings-sidebar">
         <div class="csg-settings-sidebar-scroll flex-1 min-h-0 overflow-y-auto">
-          <div class="sticky top-0" style="padding:8px 8px 4px 8px;background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar, #0a0a0c)) 68%, transparent);z-index:6;box-sizing:border-box;">
-            <div class="agy-field csg-settings-search-field relative flex items-center rounded-lg border border-border" style="height:30px;box-sizing:border-box;">
+          <div class="sticky top-0" style="padding:12px 8px 4px 8px;background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar, #0e0e11)) 68%, transparent);z-index:6;box-sizing:border-box;">
+            <div class="agy-field csg-settings-search-field relative flex items-center rounded-full border border-border" style="height:32px;box-sizing:border-box;">
               ${svgIcon("search", 16, "absolute left-2 text-muted-foreground pointer-events-none")}
               <input type="text" id="csg-settings-search" data-csg-action="settings.search" role="combobox" aria-label="Search settings" aria-expanded="${hasSearchQuery ? "true" : "false"}" aria-controls="csg-settings-search-results" data-role="settings-search-input"
                 placeholder="Search settings" value="${escHtml(state.searchQuery)}"
                 class="w-full h-full !pl-7 pr-7 text-sm bg-transparent outline-none no-focus-ring text-foreground placeholder:text-placeholder"
-                style="height:28px;color:var(--foreground);box-sizing:border-box;" />
+                style="height:30px;color:var(--foreground);box-sizing:border-box;" />
             </div>
             <ul id="csg-settings-search-results" role="listbox" aria-label="Settings search results" class="m-0 p-0 list-none flex flex-col gap-0.5 csg-settings-search-results"${hasSearchQuery ? "" : " hidden"}>${searchResultsHtml}</ul>
           </div>
@@ -5221,6 +5224,22 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
   }
 
+  let closeAnimTimer = null;
+
+  function cancelCloseAnim() {
+    if (closeAnimTimer) {
+      clearTimeout(closeAnimTimer);
+      closeAnimTimer = null;
+    }
+    const backdrop = rootEl.querySelector("#csg-settings-backdrop");
+    const dlg = rootEl.querySelector("#csg-settings-dialog");
+    if (backdrop) backdrop.classList.remove("is-closing");
+    if (dlg) {
+      dlg.classList.remove("is-closing");
+      dlg.setAttribute("data-open", "");
+    }
+  }
+
   function closeModal() {
     if (!state.open) return;
     state.open = false;
@@ -5229,11 +5248,29 @@ export function mountSettingsModal(rootEl, opts = {}) {
     savedSidebarScrollTop = 0;
     lastSidebarKey = "";
     emit(SETTINGS_EVENT_IDS.CLOSE);
-    render();
-    if (lastFocusedBeforeOpen && lastFocusedBeforeOpen.isConnected && typeof lastFocusedBeforeOpen.focus === "function") {
-      try { lastFocusedBeforeOpen.focus(); } catch {}
-    }
+    const focusBack = lastFocusedBeforeOpen;
     lastFocusedBeforeOpen = null;
+    const backdrop = rootEl.querySelector("#csg-settings-backdrop");
+    const dlg = rootEl.querySelector("#csg-settings-dialog");
+    const reduceMotion = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (backdrop && dlg && !reduceMotion) {
+      backdrop.classList.add("is-closing");
+      dlg.classList.add("is-closing");
+      dlg.removeAttribute("data-open");
+      if (closeAnimTimer) clearTimeout(closeAnimTimer);
+      closeAnimTimer = setTimeout(() => {
+        closeAnimTimer = null;
+        if (!state.open) {
+          rootEl.innerHTML = "";
+        }
+      }, 150);
+    } else {
+      cancelCloseAnim();
+      render();
+    }
+    if (focusBack && focusBack.isConnected && typeof focusBack.focus === "function") {
+      try { focusBack.focus(); } catch {}
+    }
   }
 
   function openLiveModelPicker(anchorEl) {
@@ -7791,6 +7828,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       state.mobileView = "list";
     }
     state.open = true;
+    cancelCloseAnim();
     render();
     refreshFirejailJails(true);
     if (isMobileViewport() && state.mobileView === "detail") {

@@ -53,7 +53,7 @@ function dispatchContextMenuJs2Wasm(nodeId, eventMask, payload) {
 }
 
 export const CLS_CTX_PANEL =
-  "agy-overlay bg-card text-foreground rounded-[10px] border border-border " +
+  "agy-overlay bg-card text-foreground rounded-[12px] border border-border " +
   "shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col " +
   "gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]";
 
@@ -290,8 +290,8 @@ export const TITLEBAR_MORE_MENU = Object.freeze({
   role: "menu",
   testid: POPUP_TESTID,
   cls:
-    "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border " +
-    "shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col " +
+    "agy-overlay surface-glass bg-card text-foreground rounded-[12px] border border-border " +
+    "shadow-md outline-none no-focus-ring scrollbar-none flex flex-col " +
     "animate-slideIn origin-[var(--transform-origin)] p-1 gap-px min-w-[180px]",
   itemCls: CLS_DROPDOWN_ITEM,
   submenuTriggerCls: CLS_DROPDOWN_SUBMENU_TRIGGER,
@@ -359,8 +359,8 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     role: "menu",
     testid: POPUP_TESTID,
     cls:
-      "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border " +
-      "shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col " +
+      "agy-overlay surface-glass bg-card text-foreground rounded-[12px] border border-border " +
+      "shadow-md outline-none no-focus-ring scrollbar-none flex flex-col " +
       "animate-slideIn origin-[var(--transform-origin)] p-1 gap-px min-w-[180px]",
     itemCls: CLS_DROPDOWN_ITEM,
     submenuTriggerCls: CLS_DROPDOWN_SUBMENU_TRIGGER,
@@ -1695,6 +1695,11 @@ function buildVerbatimMenuPopup(def, opts = {}) {
         wrap.style.transform = "none";
         subPopup.removeAttribute("data-closed");
         subPopup.setAttribute("data-open", "");
+        if (typeof window !== "undefined" && (!window.matchMedia || !window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+          subPopup.style.animation = "none";
+          void subPopup.offsetWidth;
+          subPopup.style.animation = "";
+        }
         wrap.style.zIndex = String((def.zIndex || MENU_Z_INDEX) + 10);
         repositionSubmenuEntry(entry);
         row.setAttribute("aria-expanded", "true");

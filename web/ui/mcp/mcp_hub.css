@@ -89,7 +89,7 @@
   min-width: 0;
   position: relative;
   z-index: 2;
-  color: var(--foreground, #f5f5f7);
+  color: var(--foreground, #FFFFFF);
   opacity: 1;
   visibility: visible;
   background: var(--card, color(srgb 0.0784314 0.0784314 0.0941176 / 0.84));
@@ -160,28 +160,31 @@
   }
 }
 
-/* Cards, icon box, search field, badges (copied 1:1 from plugins_marketplace.js) */
+/* Cards, icon box, search field, badges (copied 1:1 from plugins_marketplace.js / plugins.json) */
 .csg-mkt-card {
-  background: transparent;
-  border: 1px solid transparent;
+  background: color(srgb 0.0784314 0.0784314 0.0941176 / 0.66);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.06));
+  border-radius: 12px;
+  padding: 16px 18px;
+  gap: 12px;
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 .csg-mkt-card:hover {
   background: color-mix(in srgb, var(--muted, rgba(255, 255, 255, 0.06)) 70%, transparent);
-  border-color: var(--border, rgba(255, 255, 255, 0.07));
+  border-color: var(--border, rgba(255, 255, 255, 0.08));
 }
 
 .csg-mkt-icon-box {
-  background: var(--card, #0f0011);
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.07));
+  background: var(--card, #131317);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.06));
   border-radius: 12px;
-  color: var(--foreground, #f5f5f7);
+  color: var(--foreground, #FFFFFF);
 }
 
 .csg-mkt-search-wrap:focus-within {
-  border-color: color-mix(in srgb, var(--primary, #d6006c) 45%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary, #d6006c) 45%, transparent);
+  border-color: color-mix(in srgb, var(--primary, #2F71E3) 45%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary, #2F71E3) 45%, transparent);
 }
 
 .csg-mkt-badge {
@@ -196,14 +199,14 @@
 }
 
 .csg-mkt-badge-muted {
-  background: var(--secondary, rgba(255, 255, 255, 0.08));
-  color: var(--secondary-foreground, #c4b8c8);
+  background: var(--secondary, rgba(255, 255, 255, 0.075));
+  color: var(--secondary-foreground, #BCBDC6);
 }
 
 .csg-mkt-badge-accent {
-  background: color-mix(in srgb, var(--primary, #d6006c) 22%, transparent);
-  color: var(--foreground, #ececef);
-  border: 1px solid color-mix(in srgb, var(--primary, #d6006c) 45%, transparent);
+  background: color-mix(in srgb, var(--primary, #2F71E3) 22%, transparent);
+  color: var(--foreground, #FFFFFF);
+  border: 1px solid color-mix(in srgb, var(--primary, #2F71E3) 45%, transparent);
 }
 
 .csg-mkt-badge-warn {
@@ -228,18 +231,18 @@
 
 /* MCP Hub Inspector Drawer, Modal, and Toast tokens */
 :root {
-  --dm-mh-bg: var(--background, #05000a);
-  --dm-mh-card: var(--card, #0f0011);
-  --dm-mh-accent: var(--primary, #d6006c);
-  --dm-mh-accent-bright: var(--primary, #ff2d92);
-  --dm-mh-accent-soft: color-mix(in srgb, var(--primary, #d6006c) 18%, transparent);
-  --dm-mh-accent-ring: color-mix(in srgb, var(--primary, #d6006c) 45%, transparent);
-  --dm-mh-text: var(--foreground, #f5f5f7);
-  --dm-mh-text-2: var(--secondary-foreground, #c9bfd0);
-  --dm-mh-muted: var(--muted-foreground, #93859d);
-  --dm-mh-border: var(--border, rgba(255, 255, 255, 0.07));
-  --dm-mh-border-strong: var(--border, rgba(255, 255, 255, 0.08));
-  --dm-mh-secondary: var(--secondary, rgba(255, 255, 255, 0.08));
+  --dm-mh-bg: var(--background, #070708);
+  --dm-mh-card: var(--card, #131317);
+  --dm-mh-accent: var(--primary, #2F71E3);
+  --dm-mh-accent-bright: var(--primary, #4B8AF0);
+  --dm-mh-accent-soft: color-mix(in srgb, var(--primary, #2F71E3) 18%, transparent);
+  --dm-mh-accent-ring: color-mix(in srgb, var(--primary, #2F71E3) 45%, transparent);
+  --dm-mh-text: var(--foreground, #FFFFFF);
+  --dm-mh-text-2: var(--secondary-foreground, #BCBDC6);
+  --dm-mh-muted: var(--muted-foreground, #87888F);
+  --dm-mh-border: var(--border, rgba(255, 255, 255, 0.06));
+  --dm-mh-border-strong: var(--card-border, rgba(255, 255, 255, 0.08));
+  --dm-mh-secondary: var(--secondary, rgba(255, 255, 255, 0.075));
   --dm-mh-ok: var(--success, #7aae66);
   --dm-mh-err: var(--error, #de5555);
   --dm-mh-err-soft: color-mix(in srgb, var(--error, #de5555) 18%, transparent);
@@ -361,20 +364,49 @@
   pointer-events: none;
 }
 
+@keyframes csg-mh-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes csg-mh-scale-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes csg-mh-drawer-in {
+  from {
+    transform: translate3d(24px, 0, 0);
+    opacity: 0;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
 /* Backdrop & Slide-over Inspector Drawer */
 .csg-mh-backdrop {
   position: fixed;
   inset: 0;
   z-index: 90;
-  background: rgba(5, 0, 10, 0.62);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
   display: flex;
   justify-content: flex-end;
+  animation: csg-mh-fade-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
 }
 
 .csg-mh-backdrop[hidden] {
   display: none;
+  animation: none;
 }
 
 .csg-mh-drawer {
@@ -393,6 +425,8 @@
   color: var(--dm-mh-text);
   overflow: hidden;
   transition: transform 180ms ease;
+  animation: csg-mh-drawer-in 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+  backface-visibility: hidden;
 }
 
 .csg-mh-sheet-handle {
@@ -719,10 +753,12 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
+  animation: csg-mh-fade-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
 }
 
 .csg-mh-modal-backdrop[hidden] {
   display: none;
+  animation: none;
 }
 
 .csg-mh-modal {
@@ -736,6 +772,8 @@
   border: 1px solid var(--dm-mh-border-strong);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
   overflow: hidden;
+  animation: csg-mh-scale-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+  backface-visibility: hidden;
 }
 
 .csg-mh-modal-head {

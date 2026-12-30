@@ -2491,10 +2491,10 @@ function setupShellDropdownsAndProjects() {
       const animStyle = document.createElement("style");
       animStyle.id = "csg-popover-anim-style";
       animStyle.textContent =
-        "@keyframes csgPopoverInTop{from{opacity:0;transform:scale(0.96) translateY(4px);}to{opacity:1;transform:scale(1) translateY(0);}}" +
-        "@keyframes csgPopoverInBottom{from{opacity:0;transform:scale(0.96) translateY(-4px);}to{opacity:1;transform:scale(1) translateY(0);}}" +
-        ".csg-popover-menu[data-csg-side=\"top\"]{animation:csgPopoverInTop 140ms cubic-bezier(0.16,1,0.3,1) both;}" +
-        ".csg-popover-menu[data-csg-side=\"bottom\"]{animation:csgPopoverInBottom 140ms cubic-bezier(0.16,1,0.3,1) both;}" +
+        "@keyframes csgPopoverInTop{from{opacity:0;transform:translate3d(0,4px,0) scale(0.97);}to{opacity:1;transform:translate3d(0,0,0) scale(1);}}" +
+        "@keyframes csgPopoverInBottom{from{opacity:0;transform:translate3d(0,-4px,0) scale(0.97);}to{opacity:1;transform:translate3d(0,0,0) scale(1);}}" +
+        ".csg-popover-menu[data-csg-side=\"top\"]{animation:csgPopoverInTop 150ms cubic-bezier(0.16,1,0.3,1) both;}" +
+        ".csg-popover-menu[data-csg-side=\"bottom\"]{animation:csgPopoverInBottom 150ms cubic-bezier(0.16,1,0.3,1) both;}" +
         "@media (prefers-reduced-motion:reduce){.csg-popover-menu[data-csg-side]{animation:none !important;opacity:1;transform:none;}}";
       document.head.appendChild(animStyle);
     }
@@ -4454,6 +4454,7 @@ function setupShellDropdownsAndProjects() {
     if (homeScroll) homeScroll.classList.add("hidden");
     if (chatSlot) {
       chatSlot.classList.remove("hidden");
+      chatSlot.style.removeProperty("display");
       chatSlot.style.overflowY = "auto";
     }
     document.body.dataset.csgDestination = "Conversation";
@@ -8053,6 +8054,8 @@ function setupShellDropdownsAndProjects() {
 
       const convList = document.getElementById("csg-conversations-list");
       if (convList && !activeConversationId) {
+        const emptyEl = convList.querySelector('[data-empty-section="conversations"]');
+        if (emptyEl) emptyEl.remove();
         const row = document.createElement("button");
         row.type = "button";
         row.className = "csg-conv-row w-full text-left truncate";
@@ -8320,6 +8323,16 @@ function setupShellDropdownsAndProjects() {
       sendBtn.classList.contains("is-running") ||
       sendBtn.getAttribute("aria-label") === "Stop" ||
       sendBtn.getAttribute("data-testid") === "send-button-loading";
+    if (typeof promptEl.value !== "string") {
+      const hasChip = Boolean(promptEl.querySelector && promptEl.querySelector("[data-slash-chip], [data-mention-chip], [data-csg-chip]"));
+      const rawPromptText = String(promptEl.textContent ?? "").replace(/\u200B/g, "");
+      if (!hasChip && rawPromptText === "") {
+        if (promptEl.innerHTML !== "") promptEl.innerHTML = "";
+        promptEl.setAttribute("data-empty", "1");
+      } else {
+        promptEl.removeAttribute("data-empty");
+      }
+    }
     const hasText = String(promptEl.value ?? promptEl.textContent ?? "").trim().length > 0 || pendingAttachments.length > 0;
     if (isRunningNow) {
       sendBtn.removeAttribute("data-empty");
@@ -9015,7 +9028,7 @@ function setupShellDropdownsAndProjects() {
       {
         label: "New Jail",
         iconHtml: JAIL_SHIELD_PLUS_SVG,
-        onSelect: () => openJailSettings("jail:new"),
+        onSelect: () => openJailSettings("jail:__new__"),
       },
       {
         label: "No Jail",
@@ -9176,7 +9189,7 @@ function setupShellDropdownsAndProjects() {
         ev.preventDefault();
         ev.stopPropagation();
         closeFn();
-        openJailSettings("jail:new");
+        openJailSettings("jail:__new__");
       });
       newJailGroup.appendChild(newJailBtn);
 
@@ -13619,9 +13632,17 @@ function setupShellDropdownsAndProjects() {
     };
 
     try {
-      const savedSb = Number(window.localStorage.getItem("csg.sidebarWidth") || 0);
-      if (savedSb >= 200 && savedSb <= 440) applySidebarWidth(savedSb);
-      else syncSidebarSashPos();
+      const savedSbRaw =
+        window.localStorage.getItem("csg.sidebarWidth") ||
+        window.localStorage.getItem("csg.sidebar.width") ||
+        window.localStorage.getItem("agy.sidebar.width");
+      const savedSb = savedSbRaw ? Math.round(Number(savedSbRaw)) : 0;
+      if (Number.isFinite(savedSb) && savedSb > 0) {
+        const clamped = applySidebarWidth(savedSb);
+        syncSidebarSashPos(clamped);
+      } else {
+        syncSidebarSashPos();
+      }
       const savedAux = Number(window.localStorage.getItem("csg.auxWidth") || 0);
       if (savedAux >= 560) applyAuxWidth(savedAux);
     } catch (_) {
@@ -13658,7 +13679,10 @@ function setupShellDropdownsAndProjects() {
           window.removeEventListener("pointercancel", onUp);
           window.removeEventListener("mousemove", onMove);
           window.removeEventListener("mouseup", onUp);
-          try { window.localStorage.setItem("csg.sidebarWidth", String(lastW)); } catch (_) {}
+          try {
+            window.localStorage.setItem("csg.sidebarWidth", String(lastW));
+            window.localStorage.setItem("csg.sidebar.width", String(lastW));
+          } catch (_) {}
         };
         if (usePointer) {
           window.addEventListener("pointermove", onMove);
@@ -13850,8 +13874,8 @@ function setupShellDropdownsAndProjects() {
       row.style.cssText = "display: none; min-height: 36px; height: 36px; padding: 6px 10px; gap: 8px; border: 0; border-radius: 8px;";
       row.innerHTML =
         `<span class="shrink-0 inline-flex items-center justify-center w-6 h-6 text-foreground/85" aria-hidden="true">${JAIL_SHIELD_SVG}</span>` +
-        `<span data-jail-label="1" class="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-[1.25] text-foreground">JAIL: none</span>` +
-        `<span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true"><svg width="12" height="12" fill="currentColor" aria-hidden="true"><use href="#csg-icon-77" /></svg></span>`;
+        `<span data-jail-label="1" class="min-w-0 flex-1 truncate text-left text-[13px] font-normal leading-[1.25] text-foreground" style="font-size: 13px; font-weight: 400; line-height: 1.25;">JAIL: none</span>` +
+        `<span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 12px; height: 12px; display: block;"><polyline points="6 9 12 15 18 9"></polyline></svg></span>`;
     }
     if (row.parentNode !== footer || row.nextElementSibling !== anchor) {
       footer.insertBefore(row, anchor);
@@ -13894,8 +13918,8 @@ function setupShellDropdownsAndProjects() {
       row.style.cssText = "min-height: 36px; height: 36px; padding: 6px 10px; gap: 8px; border: 0; border-radius: 8px;";
       row.innerHTML =
         `<span data-target-icon="1" class="shrink-0 inline-flex items-center justify-center w-6 h-6 text-foreground/85" aria-hidden="true">${TRUST_ICONS.chrome}</span>` +
-        `<span data-ssh-label="1" class="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-[1.25] text-foreground">Browser</span>` +
-        `<span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true"><svg width="12" height="12" fill="currentColor" aria-hidden="true"><use href="#csg-icon-77" /></svg></span>`;
+        `<span data-ssh-label="1" class="min-w-0 flex-1 truncate text-left text-[13px] font-normal leading-[1.25] text-foreground" style="font-size: 13px; font-weight: 400; line-height: 1.25;">Browser</span>` +
+        `<span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 12px; height: 12px; display: block;"><polyline points="6 9 12 15 18 9"></polyline></svg></span>`;
       footer.insertBefore(row, acctBtn);
     }
     mountJailFooterRow();
@@ -14416,6 +14440,7 @@ function setupShellDropdownsAndProjects() {
   }
 
   if (branchBtn) {
+    const branchItemIconHtml = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M450-180V-467.85l-210-210V-560H180V-780H400v60H282.15L510-492.15V-180H450ZM580.15-536.77l-43.38-43.38L677.85-720H560v-60H780v220H720V-677.85L580.15-536.77Z"></path></svg>';
     branchBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       const current = branchLabel?.textContent?.trim() || "main";
@@ -14425,7 +14450,7 @@ function setupShellDropdownsAndProjects() {
         "branch-picker",
         branches.map((br) => ({
           label: br,
-          icon: "csg-icon-79",
+          iconHtml: branchItemIconHtml,
           active: br === current,
           onSelect: () => {
             if (branchLabel) branchLabel.textContent = br;

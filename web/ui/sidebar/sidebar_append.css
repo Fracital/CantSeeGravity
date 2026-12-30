@@ -169,16 +169,23 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
   height: 32px;
   border: 0;
   border-radius: 8px;
-  background-color: var(--onyx-raised, #15151A);
+  background-color: transparent;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.065), inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.3);
-  color: var(--agy-theme-accent, var(--foreground));
+  color: var(--agy-theme-accent, var(--primary));
+  font-weight: 350;
+}
+
+#new-conversation-button > span.truncate,
+#new-conversation-button svg {
+  color: var(--agy-theme-accent, var(--primary));
+  font-weight: 350;
 }
 
 #new-conversation-button:hover,
 #new-conversation-button.agy-sidebar-raised:hover {
   border: 0;
-  background-color: var(--onyx-raised, #15151A);
-  color: var(--agy-theme-accent, var(--foreground));
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--agy-theme-accent, var(--primary));
   text-decoration: underline;
   text-underline-offset: 2px;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09), inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 1px 3px rgb(0 0 0 / 0.4);
@@ -227,6 +234,13 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 [data-testid="conversations-section-header"],
 #conversation-list-sidebar .group\/section-header {
   padding: 4px 4px 4px 8px;
+  min-height: 24px;
+}
+
+[data-testid="projects-section-header"],
+#conversation-list-sidebar .group\/section-header:has(#projects-section-header) {
+  background-color: rgba(255, 255, 255, 0.03);
+  border-radius: 4px;
 }
 
 [data-testid="projects-section-header"] h2,
@@ -236,7 +250,7 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
   font-size: 12px;
   font-weight: 450;
   line-height: 16px;
-  color: var(--agy-theme-fg-muted, var(--muted-foreground));
+  color: color-mix(in srgb, var(--foreground, #ffffff) 50%, transparent);
 }
 
 [data-testid="projects-section-header"] h2 button,
@@ -273,7 +287,16 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 
 #csg-conversations-list .agy-sidebar-row,
 [data-testid="sidebar-conversations-rows"] .agy-sidebar-row,
-[data-testid="conversation-row-sidebar"],
+[data-testid="conversation-row-sidebar"] {
+  height: 32px;
+  padding: 5px 8px 6px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 350;
+  color: var(--agy-theme-fg, var(--foreground));
+}
+
 #automations-button {
   font-size: 14px;
   line-height: 20px;
@@ -356,8 +379,15 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 }
 
 #plugins-button,
+#plugins-button > span.truncate,
+#plugins-button svg {
+  color: var(--agy-theme-accent, var(--primary));
+  font-weight: 350;
+}
+
 #mcp-button {
-  color: var(--agy-theme-link, var(--foreground));
+  color: var(--agy-theme-fg, var(--foreground));
+  font-weight: 350;
 }
 
 .csg-popover-card .csg-switch {

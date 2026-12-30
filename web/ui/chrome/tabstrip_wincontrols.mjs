@@ -42,10 +42,10 @@ export function getNavArrowsHtml() {
     "agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 pointer-events-none h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary";
   return (
     '<div class="flex items-center gap-1">' +
-    `<button type="button" disabled aria-label="Back" style="-webkit-app-region: no-drag;" class="${btnClass}">` +
+    `<button type="button" data-testid="header-nav-back" disabled aria-disabled="true" aria-label="Back" style="-webkit-app-region: no-drag;" class="${btnClass}">` +
     `<span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none">${TABSTRIP_WIN_GLYPHS.arrowBack}</svg></span></span>` +
     "</button>" +
-    `<button type="button" disabled aria-label="Forward" style="-webkit-app-region: no-drag;" class="${btnClass}">` +
+    `<button type="button" data-testid="header-nav-forward" disabled aria-disabled="true" aria-label="Forward" style="-webkit-app-region: no-drag;" class="${btnClass}">` +
     `<span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none">${TABSTRIP_WIN_GLYPHS.arrowForward}</svg></span></span>` +
     "</button>" +
     "</div>"
@@ -167,13 +167,13 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root > div[class*=
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 10px;
+  padding: 5px 8px 5px 10px;
   box-sizing: border-box;
   background: var(--agy-tabstrip-bg);
   color: var(--agy-tabstrip-fg);
   border: 0 solid var(--agy-tabstrip-border);
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   font-family: "Google Sans", "Inter", system-ui, -apple-system, sans-serif;
   user-select: none;
 }
@@ -245,10 +245,10 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root > div[class*=
 .agy-tabstrip-actions {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex: 0 0 auto;
   padding-left: 8px;
-  border-left: 1px solid var(--agy-tabstrip-border);
+  border-left: 0;
 }
 .agy-tabstrip-actions:empty {
   display: none;
@@ -262,14 +262,14 @@ html[data-agy-sidebar-visible="1"] .agy-tabstrip-actions:not(:has(> .agy-tabstri
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border: 1px solid transparent;
-  border-radius: 50%;
+  border-radius: 9999px;
   background: transparent;
-  color: var(--agy-tabstrip-muted);
+  color: var(--secondary-foreground, var(--agy-tabstrip-muted));
   cursor: pointer;
-  transition: background 130ms ease, color 130ms ease, border-color 130ms ease;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 .agy-tabstrip-action svg {
   width: 16px;

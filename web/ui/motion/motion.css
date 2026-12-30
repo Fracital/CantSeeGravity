@@ -856,11 +856,11 @@
 @keyframes agy-dialog-in {
   from {
     opacity: 0;
-    transform: scale(0.96) translateY(4px);
+    transform: translate3d(0, 6px, 0) scale(0.97);
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
@@ -944,25 +944,35 @@
 .animate-slideIn { transition: opacity 150ms var(--ease-expo-out), transform 150ms var(--ease-expo-out); }
 .animate-slideIn[data-starting-style], .animate-slideIn[data-ending-style] {
   opacity: 0;
-  transform: translateY(-8px) scaleY(0.95);
+  transform: translate3d(0, -6px, 0) scale(0.97);
 }
 .animate-slideIn[data-side="top"][data-starting-style], .animate-slideIn[data-side="top"][data-ending-style] {
-  transform: translateY(8px) scaleY(0.95);
+  transform: translate3d(0, 6px, 0) scale(0.97);
 }
 .animate-slideIn[data-side="right"][data-starting-style], .animate-slideIn[data-side="right"][data-ending-style] {
-  transform: translateX(-8px) scaleX(0.95);
+  transform: translate3d(-6px, 0, 0) scale(0.97);
 }
 .animate-slideIn[data-side="left"][data-starting-style], .animate-slideIn[data-side="left"][data-ending-style] {
-  transform: translateX(8px) scaleX(0.95);
+  transform: translate3d(6px, 0, 0) scale(0.97);
 }
 .animate-slideIn[data-side="top-right"][data-starting-style], .animate-slideIn[data-side="top-right"][data-ending-style] {
   opacity: 0;
-  transform: translateY(-8px) scale(0.95);
+  transform: translate3d(0, -6px, 0) scale(0.97);
 }
 .animate-slideIn[data-instant] {
   transition: none !important;
 }
 .ease-expo-out { transition-timing-function: var(--ease-expo-out); }
+
+/* Sidebar and right aux panel transitions only after prepaint settles */
+html[data-csg-prepaint="1"] #sidebar-pane-wrap,
+html[data-csg-prepaint="1"] #aux-side-panel-wrap {
+  transition: none !important;
+}
+html:not([data-csg-prepaint="1"]) #sidebar-pane-wrap,
+html:not([data-csg-prepaint="1"]) #aux-side-panel-wrap {
+  transition: width 200ms var(--ease-expo-out), opacity 200ms var(--ease-expo-out);
+}
 
 /* Component transitions & animations (live.css) */
 [data-agy-account-anchor="1"] { transition: background-color 140ms ease; }
@@ -978,8 +988,8 @@
 .agy-m3-refresh-btn.is-spinning svg, .agy-geminiweb-spinner { animation: agy-acct-spin 700ms linear infinite; }
 .agy-tab-status--working { animation: agy-tab-spin 0.9s linear infinite; }
 .agy-mm-mini-pane[data-running="1"] .agy-mm-mini-dot { animation: agy-pulse-dot 1.3s ease-in-out infinite; }
-#agy-add-account-backdrop, #agy-sidebar-usage-backdrop { animation: agy-fade-in 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)); }
-#agy-add-account-modal, #agy-sidebar-usage-modal { animation: agy-dialog-in 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)); }
+#agy-add-account-backdrop, #agy-sidebar-usage-backdrop { animation: agy-fade-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)); }
+#agy-add-account-modal, #agy-sidebar-usage-modal { animation: agy-dialog-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)); }
 html[data-agy-voice="recording"] button[aria-label*="dictate" i] { animation: agyVoicePulse 1.35s ease-in-out infinite; }
 .agy-voice-pill[data-state="recording"] .agy-voice-pill-dot { animation: agyVoicePulse 1.1s ease-in-out infinite; }
 
@@ -1048,7 +1058,7 @@ body .no-focus-ring:focus, body .no-focus-ring:focus-visible {
 [role="listbox"] [role="option"] {
   cursor: pointer;
   border-radius: 6px;
-  transition: background-color 100ms ease, color 100ms ease;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 [data-agy-provider-model]:hover,
 [data-agy-provider-model][data-highlighted],
@@ -1212,6 +1222,16 @@ body[data-agy-theme].dark .agy-send-button:not(:disabled) {
   }
   .agy-effort-flyout,
   .agy-effort-flyout-item,
+  .animate-slideIn,
+  .agy-modal-backdrop,
+  .agy-dialog,
+  .quick-input-widget,
+  #sidebar-pane-wrap,
+  #aux-side-panel-wrap,
+  .agy-tab,
+  .agy-tab-close,
+  .agy-tabstrip-new,
+  .agy-tabstrip-action,
   #agy-add-account-backdrop,
   #agy-add-account-modal,
   #agy-sidebar-usage-backdrop,

@@ -203,7 +203,7 @@ body[data-agy-theme] .agy-sheet[data-sheet-inset] {
   outline: none;
   -webkit-app-region: no-drag;
   app-region: no-drag;
-  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 [data-testid="app-logo-menu-trigger"]:hover,
@@ -229,7 +229,7 @@ body[data-agy-theme] .agy-sheet[data-sheet-inset] {
   border-radius: 8px;
   background: transparent;
   color: var(--secondary-foreground);
-  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 120ms ease, color 120ms ease;
   -webkit-app-region: no-drag;
   app-region: no-drag;
   -webkit-user-drag: none;
@@ -240,7 +240,7 @@ body[data-agy-theme] .agy-sheet[data-sheet-inset] {
   height: 28px;
   flex-shrink: 0;
   padding: 0;
-  border-radius: 8px;
+  border-radius: 9999px;
 }
 
 body[data-agy-theme] :is(
@@ -392,7 +392,7 @@ body[data-agy-theme] :is(
   outline: none;
   -webkit-app-region: no-drag;
   app-region: no-drag;
-  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 [data-testid="window-control-minimize"]:hover,
@@ -445,7 +445,7 @@ body[data-agy-theme] :is(
   color: var(--secondary-foreground);
   cursor: default;
   outline: none;
-  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 [data-testid="window-control-close"]:hover > span {
@@ -493,7 +493,7 @@ body[data-agy-theme] :is(
   cursor: pointer;
   user-select: none;
   outline: none;
-  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .agy-overlay .agy-overlay-item:hover,

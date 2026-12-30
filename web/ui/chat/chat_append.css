@@ -262,6 +262,26 @@ body {
   color: var(--foreground);
 }
 
+.csg-msg-body h5,
+.prose.markdown h5,
+[data-markdown-root].prose.markdown h5 {
+  margin: 12px 0 4px;
+  font-weight: 450;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--foreground);
+}
+
+.csg-msg-body h6,
+.prose.markdown h6,
+[data-markdown-root].prose.markdown h6 {
+  margin: 10px 0 4px;
+  font-weight: 450;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
 .csg-msg-body a,
 .prose.markdown a {
   color: var(--link);
@@ -1040,7 +1060,7 @@ body {
 }
 
 /* Multi-language syntax highlighter tokens (#1551, Antigravity dark/light palette) */
-.tok-kw { color: #c678dd; font-weight: 500; }
+.tok-kw { color: #c678dd; font-weight: 450; }
 .tok-str { color: #98c379; }
 .tok-num { color: #d19a66; }
 .tok-cm { color: #636d83; font-style: italic; }
@@ -1206,7 +1226,7 @@ img[data-agy-sticker="1"] {
   background: var(--primary, #2F71E3);
   color: #ffffff;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 650;
   letter-spacing: 0.04em;
 }
 
@@ -1400,7 +1420,7 @@ img[data-agy-sticker="1"] {
   font-size: 14px;
   font-weight: 350;
   line-height: 20px;
-  color: var(--agy-theme-fg, rgb(251, 243, 228));
+  color: var(--agy-theme-fg, var(--foreground, #FFFFFF));
 }
 
 #csg-slot-chat [data-testid="user-message"],
@@ -1418,7 +1438,7 @@ img[data-agy-sticker="1"] {
   font-size: 14px;
   font-weight: 350;
   line-height: 20px;
-  color: var(--agy-theme-fg, rgb(251, 243, 228));
+  color: var(--agy-theme-fg, var(--foreground, #FFFFFF));
 }
 
 #csg-slot-chat[data-testid="autoscroll-viewport"],
@@ -1466,7 +1486,7 @@ img[data-agy-sticker="1"] {
 
 #csg-slot-chat [data-testid="user-message-actions"] button:hover,
 .csg-live-chat-thread [data-testid="user-message-actions"] button:hover {
-  background-color: color-mix(in srgb, var(--foreground, #fbf3e4) 8%, transparent);
+  background-color: color-mix(in srgb, var(--foreground, #FFFFFF) 8%, transparent);
 }
 
 [data-testid="agent-response"] [data-step-list="true"] {
@@ -1481,7 +1501,7 @@ img[data-agy-sticker="1"] {
   font-size: 14px;
   font-weight: 350;
   line-height: 20px;
-  color: var(--agy-theme-fg, rgb(251, 243, 228));
+  color: var(--agy-theme-fg, var(--foreground, #FFFFFF));
   transition: opacity 150ms ease, background-color 150ms ease;
 }
 
@@ -1571,7 +1591,7 @@ svg.csg-wf-chevron.rotate-90,
   gap: 0;
   font-size: 14px;
   font-weight: 350;
-  color: var(--agy-theme-fg, rgb(251, 243, 228));
+  color: var(--agy-theme-fg, var(--foreground, #FFFFFF));
 }
 
 [data-markdown-root].prose.markdown > p,
@@ -1654,7 +1674,7 @@ svg.csg-wf-chevron.rotate-90,
   border-radius: 12px;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.06));
   background: transparent;
-  color: var(--agy-theme-fg, rgb(251, 243, 228));
+  color: var(--agy-theme-fg, var(--foreground, #FFFFFF));
   box-sizing: border-box;
 }
 
@@ -1829,7 +1849,7 @@ svg.csg-wf-chevron.rotate-90,
 
 #csg-slot-chat [data-testid="cascade-system-message-toolbar"] button:not([data-csg-idle-status="1"]),
 .csg-live-chat-thread [data-testid="cascade-system-message-toolbar"] button:not([data-csg-idle-status="1"]) {
-  color: var(--agy-theme-fg, rgb(251, 243, 228));
+  color: var(--agy-theme-fg, var(--foreground, #FFFFFF));
   font-weight: 450;
   padding: 0;
   border-radius: 6px;
@@ -1841,7 +1861,7 @@ svg.csg-wf-chevron.rotate-90,
 #csg-slot-chat [data-testid="cascade-system-message-toolbar"] button:not([data-csg-idle-status="1"]):focus-visible,
 .csg-live-chat-thread [data-testid="cascade-system-message-toolbar"] button:not([data-csg-idle-status="1"]):hover,
 .csg-live-chat-thread [data-testid="cascade-system-message-toolbar"] button:not([data-csg-idle-status="1"]):focus-visible {
-  background-color: color-mix(in srgb, var(--foreground, #fbf3e4) 8%, transparent);
+  background-color: color-mix(in srgb, var(--foreground, #FFFFFF) 8%, transparent);
   opacity: 1;
 }
 
@@ -1917,7 +1937,7 @@ svg.csg-wf-chevron.rotate-90,
 .csg-live-chat-thread [data-testid="cascade-system-message-toolbar"] [data-csg-idle-status="1"]:hover,
 #csg-slot-chat [data-csg-idle-status="1"]:hover,
 .csg-live-chat-thread [data-csg-idle-status="1"]:hover {
-  color: var(--agy-theme-fg, rgb(251, 243, 228));
+  color: var(--agy-theme-fg, var(--foreground, #FFFFFF));
 }
 
 #csg-slot-chat [data-csg-idle-status="1"] .animate-shimmer-text,
@@ -1958,9 +1978,29 @@ svg.csg-wf-chevron.rotate-90,
   text-underline-offset: 2px;
 }
 
+/* Load older messages pill fallback when body[data-agy-theme] is absent */
+[data-testid="load-older-messages-button"].not-sr-only {
+  min-height: 32px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.08));
+  background: var(--card, #131317);
+  color: var(--secondary-foreground, #BCBDC6);
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 18px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.28);
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+[data-testid="load-older-messages-button"].not-sr-only:hover:not(:disabled) {
+  background: var(--secondary, rgb(255 255 255 / 0.075));
+  color: var(--foreground, #FFFFFF);
+}
+
 /* Wave 46 + Wave 47 + Wave 49b: verbatim ref/dot_hover_preview.json opaque frosted conversation-navigator-card & narrow-mode auto-hide */
 [data-testid="conversation-navigator-card"] {
-  background: color-mix(in srgb, var(--agy-theme-card, #111f19) 92%, transparent);
+  background: color-mix(in srgb, var(--agy-theme-card, var(--card, #131317)) 92%, transparent);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--card-border, rgba(255, 255, 255, 0.08));
@@ -1983,7 +2023,7 @@ svg.csg-wf-chevron.rotate-90,
 }
 
 [data-testid="conversation-navigator-turn"]:hover {
-  background-color: rgb(55, 36, 30);
+  background-color: var(--secondary, rgb(255 255 255 / 0.075));
 }
 
 @media (max-width: 767px) {
@@ -2011,6 +2051,8 @@ svg.csg-wf-chevron.rotate-90,
 
 /* Subtle dark overlay scrollbars matching native Antigravity */
 .csg-chat-scroller,
+[data-testid="autoscroll-viewport"]:not(.scrollbar-hide),
+[data-testid="conversation-view"],
 .csg-diff-hunk,
 .csg-code-pre,
 .csg-command-line,
@@ -2021,6 +2063,8 @@ svg.csg-wf-chevron.rotate-90,
 }
 
 .csg-chat-scroller::-webkit-scrollbar,
+[data-testid="autoscroll-viewport"]:not(.scrollbar-hide)::-webkit-scrollbar,
+[data-testid="conversation-view"]::-webkit-scrollbar,
 .csg-diff-hunk::-webkit-scrollbar,
 .csg-code-pre::-webkit-scrollbar,
 .csg-command-line::-webkit-scrollbar,
@@ -2031,6 +2075,8 @@ svg.csg-wf-chevron.rotate-90,
 }
 
 .csg-chat-scroller::-webkit-scrollbar-track,
+[data-testid="autoscroll-viewport"]:not(.scrollbar-hide)::-webkit-scrollbar-track,
+[data-testid="conversation-view"]::-webkit-scrollbar-track,
 .csg-diff-hunk::-webkit-scrollbar-track,
 .csg-code-pre::-webkit-scrollbar-track,
 .csg-command-line::-webkit-scrollbar-track,
@@ -2040,6 +2086,8 @@ svg.csg-wf-chevron.rotate-90,
 }
 
 .csg-chat-scroller::-webkit-scrollbar-thumb,
+[data-testid="autoscroll-viewport"]:not(.scrollbar-hide)::-webkit-scrollbar-thumb,
+[data-testid="conversation-view"]::-webkit-scrollbar-thumb,
 .csg-diff-hunk::-webkit-scrollbar-thumb,
 .csg-code-pre::-webkit-scrollbar-thumb,
 .csg-command-line::-webkit-scrollbar-thumb,
@@ -2050,6 +2098,8 @@ svg.csg-wf-chevron.rotate-90,
 }
 
 .csg-chat-scroller::-webkit-scrollbar-thumb:hover,
+[data-testid="autoscroll-viewport"]:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover,
+[data-testid="conversation-view"]::-webkit-scrollbar-thumb:hover,
 .csg-diff-hunk::-webkit-scrollbar-thumb:hover,
 .csg-code-pre::-webkit-scrollbar-thumb:hover,
 .csg-command-line::-webkit-scrollbar-thumb:hover,
@@ -2059,12 +2109,16 @@ svg.csg-wf-chevron.rotate-90,
 }
 
 html.agy-theme-light .csg-chat-scroller,
+html.agy-theme-light [data-testid="autoscroll-viewport"]:not(.scrollbar-hide),
+html.agy-theme-light [data-testid="conversation-view"],
 html.agy-theme-light .csg-diff-hunk,
 html.agy-theme-light .csg-code-pre,
 html.agy-theme-light .csg-command-line,
 html.agy-theme-light .csg-command-output,
 html.agy-theme-light .md-table-bleed > .md-table-host > .md-table-scroll,
 [data-csg-theme="stock-light"] .csg-chat-scroller,
+[data-csg-theme="stock-light"] [data-testid="autoscroll-viewport"]:not(.scrollbar-hide),
+[data-csg-theme="stock-light"] [data-testid="conversation-view"],
 [data-csg-theme="stock-light"] .csg-diff-hunk,
 [data-csg-theme="stock-light"] .csg-code-pre,
 [data-csg-theme="stock-light"] .csg-command-line,
@@ -2074,12 +2128,16 @@ html.agy-theme-light .md-table-bleed > .md-table-host > .md-table-scroll,
 }
 
 html.agy-theme-light .csg-chat-scroller::-webkit-scrollbar-thumb,
+html.agy-theme-light [data-testid="autoscroll-viewport"]:not(.scrollbar-hide)::-webkit-scrollbar-thumb,
+html.agy-theme-light [data-testid="conversation-view"]::-webkit-scrollbar-thumb,
 html.agy-theme-light .csg-diff-hunk::-webkit-scrollbar-thumb,
 html.agy-theme-light .csg-code-pre::-webkit-scrollbar-thumb,
 html.agy-theme-light .csg-command-line::-webkit-scrollbar-thumb,
 html.agy-theme-light .csg-command-output::-webkit-scrollbar-thumb,
 html.agy-theme-light .md-table-bleed > .md-table-host > .md-table-scroll::-webkit-scrollbar-thumb,
 [data-csg-theme="stock-light"] .csg-chat-scroller::-webkit-scrollbar-thumb,
+[data-csg-theme="stock-light"] [data-testid="autoscroll-viewport"]:not(.scrollbar-hide)::-webkit-scrollbar-thumb,
+[data-csg-theme="stock-light"] [data-testid="conversation-view"]::-webkit-scrollbar-thumb,
 [data-csg-theme="stock-light"] .csg-diff-hunk::-webkit-scrollbar-thumb,
 [data-csg-theme="stock-light"] .csg-code-pre::-webkit-scrollbar-thumb,
 [data-csg-theme="stock-light"] .csg-command-line::-webkit-scrollbar-thumb,
@@ -2089,12 +2147,16 @@ html.agy-theme-light .md-table-bleed > .md-table-host > .md-table-scroll::-webki
 }
 
 html.agy-theme-light .csg-chat-scroller::-webkit-scrollbar-thumb:hover,
+html.agy-theme-light [data-testid="autoscroll-viewport"]:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover,
+html.agy-theme-light [data-testid="conversation-view"]::-webkit-scrollbar-thumb:hover,
 html.agy-theme-light .csg-diff-hunk::-webkit-scrollbar-thumb:hover,
 html.agy-theme-light .csg-code-pre::-webkit-scrollbar-thumb:hover,
 html.agy-theme-light .csg-command-line::-webkit-scrollbar-thumb:hover,
 html.agy-theme-light .csg-command-output::-webkit-scrollbar-thumb:hover,
 html.agy-theme-light .md-table-bleed > .md-table-host > .md-table-scroll::-webkit-scrollbar-thumb:hover,
 [data-csg-theme="stock-light"] .csg-chat-scroller::-webkit-scrollbar-thumb:hover,
+[data-csg-theme="stock-light"] [data-testid="autoscroll-viewport"]:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover,
+[data-csg-theme="stock-light"] [data-testid="conversation-view"]::-webkit-scrollbar-thumb:hover,
 [data-csg-theme="stock-light"] .csg-diff-hunk::-webkit-scrollbar-thumb:hover,
 [data-csg-theme="stock-light"] .csg-code-pre::-webkit-scrollbar-thumb:hover,
 [data-csg-theme="stock-light"] .csg-command-line::-webkit-scrollbar-thumb:hover,
