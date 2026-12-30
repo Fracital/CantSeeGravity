@@ -4513,10 +4513,20 @@ export function mountSettingsModal(rootEl, opts = {}) {
     return payload;
   }
 
+  function getSyncApiBase() {
+    const raw =
+      (opts && typeof opts.apiBase === "string" && opts.apiBase.trim()) ||
+      (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
+      (typeof window !== "undefined" && window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
+      "";
+    return raw ? raw.replace(/\/+$/, "") : "";
+  }
+
   async function postSyncSettingsToDaemon(payload) {
     if (typeof fetch !== "function" || opts.disableFetch) return false;
     try {
-      const resp = await fetch("/api/sync/settings", {
+      const apiBase = getSyncApiBase();
+      const resp = await fetch(`${apiBase}/api/sync/settings`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -4548,14 +4558,15 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
     if (typeof fetch === "function" && !opts.disableFetch) {
       try {
-        let resp = await fetch("/api/sync/qr-code", {
+        const apiBase = getSyncApiBase();
+        let resp = await fetch(`${apiBase}/v1/trust/qr-code`, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ttl_sec: 1800 }),
         });
         if (!resp.ok && (resp.status === 404 || resp.status === 405 || resp.status === 502 || resp.status === 503)) {
-          resp = await fetch("/v1/trust/qr-code", {
+          resp = await fetch(`${apiBase}/api/sync/qr-code`, {
             method: "POST",
             credentials: "include",
             headers: { "Content-Type": "application/json" },

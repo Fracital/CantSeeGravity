@@ -150,6 +150,7 @@ const html = `<!doctype html>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#05000a" />
+  <meta name="csg-api-base" content="https://api.kali.best" />
   <title>Darkmatter</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="mobile-web-app-capable" content="yes" />

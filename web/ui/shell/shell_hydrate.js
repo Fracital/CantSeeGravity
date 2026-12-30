@@ -5061,10 +5061,22 @@ function setupShellDropdownsAndProjects() {
       (window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
       (typeof window.CSG_ORCH_API_BASE === "string" && window.CSG_ORCH_API_BASE.trim()) ||
       (typeof window.CSG_ENV_API_BASE === "string" && window.CSG_ENV_API_BASE.trim()) ||
-      (typeof document !== "undefined" && document.querySelector('meta[name="csg-api-base"]')?.getAttribute("content")?.trim()) ||
       "";
-    return configured ? configured.replace(/\/+$/, "") : "";
+    if (configured) return configured.replace(/\/+$/, "");
+    const host = String((window.location && window.location.hostname) || "").toLowerCase();
+    const isLocal = host === "127.0.0.1" || host === "localhost" || host === "::1" || host === "";
+    if (!isLocal) {
+      const metaBase = typeof document !== "undefined" ? document.querySelector('meta[name="csg-api-base"]')?.getAttribute("content")?.trim() : "";
+      if (metaBase) return metaBase.replace(/\/+$/, "");
+      if (host === "kali.best" || host.endsWith(".kali.best") || host.endsWith(".pages.dev")) {
+        return "https://api.kali.best";
+      }
+    }
+    return "";
   })();
+  if (typeof window !== "undefined" && ENV_API_BASE && !window.__CSG_API_BASE__) {
+    window.__CSG_API_BASE__ = ENV_API_BASE;
+  }
   const escapeChatHtml = (s) =>
     String(s || "")
       .replace(/&/g, "&amp;")

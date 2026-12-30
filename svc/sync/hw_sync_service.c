@@ -27,6 +27,7 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <sqlite3.h>
 #include <stdbool.h>
@@ -35,16 +36,22 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
 
-#define AGY_SYNC_DEFAULT_DB    "/var/lib/holywisp/agy_sync.db"
-#define AGY_SYNC_DEFAULT_AUDIT "/var/log/holywisp/audit.jsonl"
-#define AGY_SYNC_MAX_PULL      128
-#define AGY_SYNC_MAX_BODY      (4u * 1024u * 1024u)
-#define AGY_SYNC_REPLAY_MS     (86400LL * 1000LL)
-#define AGY_SYNC_QR_SLOTS      32u
-#define AGY_SYNC_QR_DEFAULT_TTL 1800LL
-#define AGY_SYNC_QR_MAX_TTL    3600LL
+#define AGY_SYNC_DEFAULT_DB       "/var/lib/holywisp/agy_sync.db"
+#define AGY_SYNC_DEFAULT_AUDIT    "/var/log/holywisp/audit.jsonl"
+#define AGY_SYNC_DEFAULT_RELEASES "/var/lib/holywisp/darkmatter/releases"
+#define AGY_SYNC_API_VERSION      "1.0.0"
+#define AGY_SYNC_MAX_PULL         128
+#define AGY_SYNC_MAX_BODY         (4u * 1024u * 1024u)
+#define AGY_SYNC_REPLAY_MS        (86400LL * 1000LL)
+#define AGY_SYNC_QR_SLOTS         32u
+#define AGY_SYNC_QR_DEFAULT_TTL   1800LL
+#define AGY_SYNC_QR_MAX_TTL       3600LL
+#define AGY_SYNC_VAULT_ENTITY     "accounts.vault"
+#define AGY_SYNC_MAX_SMALL_FILE   (512u * 1024u)
 
 typedef struct agy_qr_challenge {
     bool active;
@@ -60,8 +67,11 @@ typedef struct agy_sync_state {
     pthread_mutex_t mu;
     char db_path[256];
     char audit_path[256];
+    char releases_dir[256];
     char trust_store_path[256];
     char owner_token[128];
+    char cors_extra[512];
+    int64_t started_sec;
     csg_device_trust_store_t trust_store;
     bool enforce_device_trust;
     agy_qr_challenge qr_challenges[AGY_SYNC_QR_SLOTS];
@@ -1069,6 +1079,535 @@ static int handle_revoke(
     return hw_app_http_resp_set_json(resp, 200, "{\"ok\":true,\"revoked\":true}");
 }
 
+static void add_resp_hdr(hw_app_http_resp *resp, const char *line) {
+    if (!resp || !line || resp->extra_header_count >= HW_APP_MAX_HEADERS) {
+        return;
+    }
+    snprintf(resp->extra_headers[resp->extra_header_count++], HW_APP_MAX_HDR_LINE, "%s", line);
+}
+
+static bool is_valid_port_str(const char *s) {
+    if (!s || !*s) return false;
+    for (const char *p = s; *p; ++p) {
+        if (!isdigit((unsigned char)*p)) return false;
+    }
+    long v = strtol(s, NULL, 10);
+    return v >= 1 && v <= 65535;
+}
+
+static bool is_allowed_origin(const agy_sync_state *st, const char *origin) {
+    if (!origin || !*origin) return false;
+    if (strcmp(origin, "https://kali.best") == 0 ||
+        strcmp(origin, "https://www.kali.best") == 0 ||
+        strcmp(origin, "https://darkmatter-8v9.pages.dev") == 0) {
+        return true;
+    }
+    /* Allow Cloudflare Pages preview subdomains for Darkmatter. */
+    static const char pages_suffix[] = ".darkmatter-8v9.pages.dev";
+    size_t olen = strlen(origin);
+    size_t slen = sizeof(pages_suffix) - 1u;
+    if (strncmp(origin, "https://", 8u) == 0 && olen > 8u + slen &&
+        strcmp(origin + olen - slen, pages_suffix) == 0) {
+        bool ok = true;
+        for (size_t i = 8u; i < olen - slen; ++i) {
+            unsigned char c = (unsigned char)origin[i];
+            if (!isalnum(c) && c != '-') { ok = false; break; }
+        }
+        if (ok) return true;
+    }
+    /* Allow loopback dev origins with optional port. */
+    static const char *const loop_prefixes[] = {
+        "http://127.0.0.1", "http://localhost",
+        "https://127.0.0.1", "https://localhost",
+    };
+    for (size_t i = 0; i < 4u; ++i) {
+        size_t plen = strlen(loop_prefixes[i]);
+        if (strncmp(origin, loop_prefixes[i], plen) == 0) {
+            if (origin[plen] == '\0') return true;
+            if (origin[plen] == ':' && is_valid_port_str(origin + plen + 1u)) return true;
+        }
+    }
+    /* Optional operator-configured comma-separated allowlist. */
+    if (st && st->cors_extra[0] != '\0') {
+        const char *p = st->cors_extra;
+        while (*p) {
+            while (*p == ' ' || *p == ',') p++;
+            const char *end = strchr(p, ',');
+            size_t len = end ? (size_t)(end - p) : strlen(p);
+            while (len > 0u && p[len - 1u] == ' ') len--;
+            if (len == olen && strncmp(p, origin, len) == 0) return true;
+            if (!end) break;
+            p = end + 1u;
+        }
+    }
+    return false;
+}
+
+static void apply_security_and_cors_headers(
+    const agy_sync_state *st,
+    const hw_app_http_req *req,
+    hw_app_http_resp *resp
+) {
+    add_resp_hdr(resp, "Strict-Transport-Security: max-age=31536000; includeSubDomains");
+    add_resp_hdr(resp, "X-Content-Type-Options: nosniff");
+    add_resp_hdr(resp, "Referrer-Policy: no-referrer");
+
+    const char *origin = find_header(req, "Origin");
+    if (origin && is_allowed_origin(st, origin)) {
+        char hdr[HW_APP_MAX_HDR_LINE];
+        snprintf(hdr, sizeof(hdr), "Access-Control-Allow-Origin: %s", origin);
+        add_resp_hdr(resp, hdr);
+        add_resp_hdr(resp, "Access-Control-Allow-Credentials: true");
+        add_resp_hdr(resp, "Vary: Origin");
+        add_resp_hdr(resp, "Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS, HEAD");
+        add_resp_hdr(resp, "Access-Control-Allow-Headers: Content-Type, Authorization, X-HW-Sync-Chain, X-HW-Sync-Device, X-HW-Sync-Auth, X-CSG-Device-Id, X-CSG-Chain-Token, X-CSG-Owner-Token");
+        add_resp_hdr(resp, "Access-Control-Expose-Headers: X-Content-SHA256, X-Darkmatter-Version, ETag");
+        add_resp_hdr(resp, "Access-Control-Max-Age: 86400");
+    }
+}
+
+static bool is_safe_asset_name(const char *name) {
+    if (!name || !*name || name[0] == '.') return false;
+    if (strstr(name, "..") != NULL) return false;
+    size_t len = 0u;
+    for (const char *p = name; *p; ++p) {
+        unsigned char c = (unsigned char)*p;
+        if (!isalnum(c) && c != '.' && c != '_' && c != '-') return false;
+        if (++len > 128u) return false;
+    }
+    return len > 0u;
+}
+
+static bool is_safe_json_token(const char *s, bool allow_b64) {
+    if (!s || !*s) return false;
+    for (const char *p = s; *p; ++p) {
+        unsigned char c = (unsigned char)*p;
+        if (allow_b64) {
+            if (!isalnum(c) && c != '+' && c != '/' && c != '=' && c != '_' && c != '-') return false;
+        } else {
+            if (!isalnum(c) && c != '.' && c != '_' && c != ':' && c != '/' && c != '-') return false;
+        }
+    }
+    return true;
+}
+
+static bool read_small_release_file(const agy_sync_state *st, const char *filename, char **out_buf, size_t *out_len) {
+    if (!st || st->releases_dir[0] == '\0' || !is_safe_asset_name(filename)) return false;
+    char path[512];
+    int n = snprintf(path, sizeof(path), "%s/%s", st->releases_dir, filename);
+    if (n <= 0 || (size_t)n >= sizeof(path)) return false;
+    int fd = open(path, O_RDONLY | O_NOFOLLOW);
+    if (fd < 0) return false;
+    struct stat sb;
+    if (fstat(fd, &sb) != 0 || !S_ISREG(sb.st_mode) || sb.st_size < 0 || (size_t)sb.st_size > AGY_SYNC_MAX_SMALL_FILE) {
+        (void)close(fd);
+        return false;
+    }
+    size_t sz = (size_t)sb.st_size;
+    char *buf = (char *)malloc(sz + 1u);
+    if (!buf) {
+        (void)close(fd);
+        return false;
+    }
+    size_t got = 0u;
+    while (got < sz) {
+        ssize_t r = read(fd, buf + got, sz - got);
+        if (r <= 0) {
+            if (r < 0 && errno == EINTR) continue;
+            free(buf);
+            (void)close(fd);
+            return false;
+        }
+        got += (size_t)r;
+    }
+    (void)close(fd);
+    buf[sz] = '\0';
+    *out_buf = buf;
+    *out_len = sz;
+    return true;
+}
+
+static void read_latest_version(const agy_sync_state *st, char *out, size_t out_cap) {
+    snprintf(out, out_cap, "none");
+    char *buf = NULL;
+    size_t len = 0u;
+    if (!read_small_release_file(st, "VERSION", &buf, &len) || !buf) return;
+    while (len > 0u && (buf[len - 1u] == '\n' || buf[len - 1u] == '\r' || buf[len - 1u] == ' ')) {
+        buf[--len] = '\0';
+    }
+    if (len > 0u && is_safe_json_token(buf, false)) {
+        snprintf(out, out_cap, "%s", buf);
+    }
+    free(buf);
+}
+
+static bool lookup_sha256_for_asset(const agy_sync_state *st, const char *asset, char out_hex[65]) {
+    out_hex[0] = '\0';
+    char *buf = NULL;
+    size_t len = 0u;
+    if (!read_small_release_file(st, "SHA256SUMS", &buf, &len) || !buf) return false;
+    bool found = false;
+    char *line = buf;
+    while (*line) {
+        char *nl = strchr(line, '\n');
+        if (nl) *nl = '\0';
+        size_t l = strlen(line);
+        if (l > 0u && line[l - 1u] == '\r') line[--l] = '\0';
+        if (l >= 66u) {
+            char hash[65];
+            memcpy(hash, line, 64u);
+            hash[64] = '\0';
+            if (is_valid_hex64(hash)) {
+                const char *fname = line + 64u;
+                while (*fname == ' ' || *fname == '\t' || *fname == '*') fname++;
+                if (strncmp(fname, "./", 2u) == 0) fname += 2u;
+                if (strcmp(fname, asset) == 0) {
+                    memcpy(out_hex, hash, 65u);
+                    found = true;
+                    break;
+                }
+            }
+        }
+        if (!nl) break;
+        line = nl + 1u;
+    }
+    free(buf);
+    return found;
+}
+
+static int handle_updates_route(const agy_sync_state *st, const hw_app_http_req *req, hw_app_http_resp *resp, const char *sub) {
+    bool is_head = (req->method && strcmp(req->method, "HEAD") == 0);
+    if (!req->method || (strcmp(req->method, "GET") != 0 && !is_head)) {
+        return hw_app_http_resp_set_json(resp, 405, "{\"ok\":false,\"error\":\"method not allowed\"}");
+    }
+    if (strcmp(sub, "manifest") == 0 || strcmp(sub, "VERSION") == 0 ||
+        strcmp(sub, "SHA256SUMS") == 0 || strcmp(sub, "SHA256SUMS.sig") == 0) {
+        const char *fname = (strcmp(sub, "manifest") == 0) ? "manifest.json" : sub;
+        const char *ctype = "text/plain; charset=utf-8";
+        if (strcmp(fname, "manifest.json") == 0) ctype = "application/json";
+        else if (strcmp(fname, "SHA256SUMS.sig") == 0) ctype = "application/octet-stream";
+
+        char *buf = NULL;
+        size_t len = 0u;
+        if (!read_small_release_file(st, fname, &buf, &len)) {
+            return hw_app_http_resp_set_json(resp, 404, "{\"ok\":false,\"error\":\"release metadata not published\"}");
+        }
+        resp->status = 200;
+        snprintf(resp->content_type, sizeof(resp->content_type), "%s", ctype);
+        add_resp_hdr(resp, "Cache-Control: no-cache");
+        char ver[64];
+        read_latest_version(st, ver, sizeof(ver));
+        if (strcmp(ver, "none") != 0) {
+            char vhdr[96];
+            snprintf(vhdr, sizeof(vhdr), "X-Darkmatter-Version: %s", ver);
+            add_resp_hdr(resp, vhdr);
+        }
+        if (is_head) {
+            resp->head_content_length = (uint64_t)len;
+            resp->has_head_len = 1;
+            free(buf);
+            return 0;
+        }
+        int rc = hw_app_http_resp_set_body(resp, buf, len);
+        free(buf);
+        return rc;
+    }
+
+    if (strncmp(sub, "download/", 9u) == 0) {
+        const char *asset = sub + 9u;
+        if (!is_safe_asset_name(asset)) {
+            return hw_app_http_resp_set_json(resp, 400, "{\"ok\":false,\"error\":\"invalid asset name\"}");
+        }
+        char path[512];
+        int n = snprintf(path, sizeof(path), "%s/%s", st->releases_dir, asset);
+        if (n <= 0 || (size_t)n >= sizeof(path)) {
+            return hw_app_http_resp_set_json(resp, 400, "{\"ok\":false,\"error\":\"asset path too long\"}");
+        }
+        int fd = open(path, O_RDONLY | O_NOFOLLOW);
+        if (fd < 0) {
+            return hw_app_http_resp_set_json(resp, 404, "{\"ok\":false,\"error\":\"asset not found\"}");
+        }
+        struct stat sb;
+        if (fstat(fd, &sb) != 0 || !S_ISREG(sb.st_mode) || sb.st_size < 0) {
+            (void)close(fd);
+            return hw_app_http_resp_set_json(resp, 404, "{\"ok\":false,\"error\":\"asset not found\"}");
+        }
+        resp->status = 200;
+        snprintf(resp->content_type, sizeof(resp->content_type), "application/octet-stream");
+        add_resp_hdr(resp, "Cache-Control: public, max-age=300");
+        char disp[256];
+        snprintf(disp, sizeof(disp), "Content-Disposition: attachment; filename=\"%s\"", asset);
+        add_resp_hdr(resp, disp);
+        char sha_hex[65];
+        if (lookup_sha256_for_asset(st, asset, sha_hex)) {
+            char shdr[96];
+            snprintf(shdr, sizeof(shdr), "X-Content-SHA256: %s", sha_hex);
+            add_resp_hdr(resp, shdr);
+        }
+        if (is_head) {
+            resp->head_content_length = (uint64_t)sb.st_size;
+            resp->has_head_len = 1;
+            (void)close(fd);
+            return 0;
+        }
+        resp->file_fd = fd;
+        resp->file_size = (uint64_t)sb.st_size;
+        return 0;
+    }
+
+    return hw_app_http_resp_set_json(resp, 404, "{\"ok\":false,\"error\":\"not found\"}");
+}
+
+static int handle_sessions(
+    agy_sync_state *st,
+    hw_app_http_resp *resp,
+    const char *chain_id
+) {
+    sqlite3_stmt *q = NULL;
+    if (sqlite3_prepare_v2(
+            st->db,
+            "SELECT device_id, last_cursor, revoked, updated_ms "
+            "FROM sync_devices WHERE chain_id=?1 ORDER BY updated_ms DESC LIMIT 128;",
+            -1, &q, NULL) != SQLITE_OK) {
+        return hw_app_http_resp_set_json(resp, 500, "{\"ok\":false,\"error\":\"db query\"}");
+    }
+    sqlite3_bind_text(q, 1, chain_id, -1, SQLITE_STATIC);
+
+    size_t cap = 16384u;
+    char *buf = (char *)malloc(cap);
+    if (!buf) {
+        sqlite3_finalize(q);
+        return hw_app_http_resp_set_json(resp, 500, "{\"ok\":false,\"error\":\"oom\"}");
+    }
+    size_t len = (size_t)snprintf(buf, cap, "{\"ok\":true,\"sessions\":[");
+    uint64_t count = 0u;
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        const char *did = (const char *)sqlite3_column_text(q, 0);
+        uint64_t lcur = (uint64_t)sqlite3_column_int64(q, 1);
+        int rev = sqlite3_column_int(q, 2);
+        int64_t ums = sqlite3_column_int64(q, 3);
+        if (len + 256u > cap) {
+            size_t nc = cap * 2u;
+            char *nb = (char *)realloc(buf, nc);
+            if (!nb) break;
+            buf = nb;
+            cap = nc;
+        }
+        len += (size_t)snprintf(
+            buf + len, cap - len,
+            "%s{\"device_id\":\"%s\",\"last_cursor\":%llu,\"revoked\":%s,\"updated_ms\":%lld}",
+            count > 0u ? "," : "",
+            did ? did : "",
+            (unsigned long long)lcur,
+            rev ? "true" : "false",
+            (long long)ums
+        );
+        count++;
+    }
+    sqlite3_finalize(q);
+    len += (size_t)snprintf(buf + len, cap - len, "],\"count\":%llu}", (unsigned long long)count);
+    int rc = hw_app_http_resp_set_json(resp, 200, buf);
+    free(buf);
+    return rc;
+}
+
+static int handle_snapshot(
+    agy_sync_state *st,
+    hw_app_http_resp *resp,
+    const char *chain_id
+) {
+    sqlite3_stmt *q = NULL;
+    if (sqlite3_prepare_v2(
+            st->db,
+            "SELECT l.seq, l.entity_id, l.version, l.op, l.ciphertext, l.updated_ms "
+            "FROM sync_log l "
+            "INNER JOIN ("
+            "  SELECT entity_id, MAX(seq) AS max_seq FROM sync_log WHERE chain_id=?1 GROUP BY entity_id"
+            ") m ON l.entity_id = m.entity_id AND l.seq = m.max_seq "
+            "WHERE l.chain_id=?1 ORDER BY l.seq ASC LIMIT 256;",
+            -1, &q, NULL) != SQLITE_OK) {
+        return hw_app_http_resp_set_json(resp, 500, "{\"ok\":false,\"error\":\"db query\"}");
+    }
+    sqlite3_bind_text(q, 1, chain_id, -1, SQLITE_STATIC);
+
+    size_t cap = 65536u;
+    char *buf = (char *)malloc(cap);
+    if (!buf) {
+        sqlite3_finalize(q);
+        return hw_app_http_resp_set_json(resp, 500, "{\"ok\":false,\"error\":\"oom\"}");
+    }
+    size_t len = (size_t)snprintf(buf, cap, "{\"ok\":true,\"e2ee\":true,\"records\":[");
+    uint64_t max_seq = 0u;
+    uint64_t count = 0u;
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        uint64_t seq = (uint64_t)sqlite3_column_int64(q, 0);
+        const char *eid = (const char *)sqlite3_column_text(q, 1);
+        uint64_t ver = (uint64_t)sqlite3_column_int64(q, 2);
+        int op = sqlite3_column_int(q, 3);
+        const char *ct = (const char *)sqlite3_column_text(q, 4);
+        int64_t ums = sqlite3_column_int64(q, 5);
+        if (!eid || !ct) continue;
+        size_t need = strlen(eid) + strlen(ct) + 160u;
+        if (len + need + 128u > cap) {
+            size_t nc = (cap + need + 128u) * 2u;
+            char *nb = (char *)realloc(buf, nc);
+            if (!nb) break;
+            buf = nb;
+            cap = nc;
+        }
+        len += (size_t)snprintf(
+            buf + len, cap - len,
+            "%s{\"seq\":%llu,\"entity_id\":\"%s\",\"version\":%llu,\"op\":%d,\"updated_ms\":%lld,\"ciphertext\":\"%s\"}",
+            count > 0u ? "," : "",
+            (unsigned long long)seq, eid, (unsigned long long)ver, op, (long long)ums, ct
+        );
+        if (seq > max_seq) max_seq = seq;
+        count++;
+    }
+    sqlite3_finalize(q);
+    len += (size_t)snprintf(buf + len, cap - len, "],\"cursor\":%llu,\"count\":%llu}",
+                            (unsigned long long)max_seq, (unsigned long long)count);
+    st->total_pulls++;
+    int rc = hw_app_http_resp_set_json(resp, 200, buf);
+    free(buf);
+    return rc;
+}
+
+static int handle_vault_get(
+    agy_sync_state *st,
+    hw_app_http_resp *resp,
+    const char *chain_id
+) {
+    sqlite3_stmt *q = NULL;
+    if (sqlite3_prepare_v2(
+            st->db,
+            "SELECT seq, version, ciphertext, updated_ms FROM sync_log "
+            "WHERE chain_id=?1 AND entity_id=?2 ORDER BY seq DESC LIMIT 1;",
+            -1, &q, NULL) != SQLITE_OK) {
+        return hw_app_http_resp_set_json(resp, 500, "{\"ok\":false,\"error\":\"db query\"}");
+    }
+    sqlite3_bind_text(q, 1, chain_id, -1, SQLITE_STATIC);
+    sqlite3_bind_text(q, 2, AGY_SYNC_VAULT_ENTITY, -1, SQLITE_STATIC);
+
+    if (sqlite3_step(q) != SQLITE_ROW) {
+        sqlite3_finalize(q);
+        return hw_app_http_resp_set_json(
+            resp, 200,
+            "{\"ok\":true,\"e2ee\":true,\"entity_id\":\"accounts.vault\",\"seq\":0,\"version\":0,\"updated_ms\":0,\"ciphertext\":\"\"}"
+        );
+    }
+    uint64_t seq = (uint64_t)sqlite3_column_int64(q, 0);
+    uint64_t ver = (uint64_t)sqlite3_column_int64(q, 1);
+    const char *ct = (const char *)sqlite3_column_text(q, 2);
+    int64_t ums = sqlite3_column_int64(q, 3);
+    size_t cap = (ct ? strlen(ct) : 0u) + 256u;
+    char *buf = (char *)malloc(cap);
+    if (!buf) {
+        sqlite3_finalize(q);
+        return hw_app_http_resp_set_json(resp, 500, "{\"ok\":false,\"error\":\"oom\"}");
+    }
+    snprintf(
+        buf, cap,
+        "{\"ok\":true,\"e2ee\":true,\"entity_id\":\"accounts.vault\",\"seq\":%llu,\"version\":%llu,\"updated_ms\":%lld,\"ciphertext\":\"%s\"}",
+        (unsigned long long)seq, (unsigned long long)ver, (long long)ums, ct ? ct : ""
+    );
+    sqlite3_finalize(q);
+    st->total_pulls++;
+    int rc = hw_app_http_resp_set_json(resp, 200, buf);
+    free(buf);
+    return rc;
+}
+
+static int handle_vault_put(
+    agy_sync_state *st,
+    const hw_app_http_req *req,
+    hw_app_http_resp *resp,
+    const char *chain_id,
+    const char *device_id
+) {
+    if (!req->body || req->body_len == 0u || req->body_len > AGY_SYNC_MAX_BODY) {
+        return hw_app_http_resp_set_json(resp, 400, "{\"ok\":false,\"error\":\"invalid body\"}");
+    }
+    char *body = (char *)malloc(req->body_len + 1u);
+    if (!body) {
+        return hw_app_http_resp_set_json(resp, 500, "{\"ok\":false,\"error\":\"oom\"}");
+    }
+    memcpy(body, req->body, req->body_len);
+    body[req->body_len] = '\0';
+
+    int64_t base_ver = 0;
+    size_t ct_cap = 131072u;
+    char *ct_b64 = (char *)malloc(ct_cap);
+    if (!ct_b64) {
+        free(body);
+        return hw_app_http_resp_set_json(resp, 500, "{\"ok\":false,\"error\":\"oom\"}");
+    }
+    if (!json_find_i64(body, body + req->body_len, "version", &base_ver) ||
+        !json_find_str(body, body + req->body_len, "ciphertext", ct_b64, ct_cap) ||
+        !is_safe_json_token(ct_b64, true)) {
+        free(ct_b64);
+        free(body);
+        return hw_app_http_resp_set_json(resp, 400, "{\"ok\":false,\"error\":\"invalid vault payload\"}");
+    }
+    int64_t now_ms = now_wall_ms();
+    int64_t updated_ms = now_ms;
+    (void)json_find_i64(body, body + req->body_len, "updated_ms", &updated_ms);
+    free(body);
+
+    sqlite3_exec(st->db, "BEGIN IMMEDIATE;", NULL, NULL, NULL);
+    int64_t cur_ver = 0;
+    sqlite3_stmt *vq = NULL;
+    if (sqlite3_prepare_v2(
+            st->db,
+            "SELECT COALESCE(MAX(version), 0) FROM sync_log WHERE chain_id=?1 AND entity_id=?2;",
+            -1, &vq, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(vq, 1, chain_id, -1, SQLITE_STATIC);
+        sqlite3_bind_text(vq, 2, AGY_SYNC_VAULT_ENTITY, -1, SQLITE_STATIC);
+        if (sqlite3_step(vq) == SQLITE_ROW) cur_ver = sqlite3_column_int64(vq, 0);
+        sqlite3_finalize(vq);
+    }
+    if (cur_ver != base_ver) {
+        sqlite3_exec(st->db, "ROLLBACK;", NULL, NULL, NULL);
+        free(ct_b64);
+        st->total_conflicts++;
+        char out[128];
+        snprintf(out, sizeof(out), "{\"ok\":false,\"error\":\"conflict\",\"conflict_version\":%lld}", (long long)cur_ver);
+        return hw_app_http_resp_set_json(resp, 409, out);
+    }
+    sqlite3_stmt *ins = NULL;
+    if (sqlite3_prepare_v2(
+            st->db,
+            "INSERT INTO sync_log(chain_id, entity_id, version, op, ciphertext, updated_ms) "
+            "VALUES(?1, ?2, ?3, 1, ?4, ?5);",
+            -1, &ins, NULL) != SQLITE_OK) {
+        sqlite3_exec(st->db, "ROLLBACK;", NULL, NULL, NULL);
+        free(ct_b64);
+        return hw_app_http_resp_set_json(resp, 500, "{\"ok\":false,\"error\":\"db insert\"}");
+    }
+    sqlite3_bind_text(ins, 1, chain_id, -1, SQLITE_STATIC);
+    sqlite3_bind_text(ins, 2, AGY_SYNC_VAULT_ENTITY, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(ins, 3, cur_ver + 1);
+    sqlite3_bind_text(ins, 4, ct_b64, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(ins, 5, updated_ms);
+    if (sqlite3_step(ins) != SQLITE_DONE) {
+        sqlite3_finalize(ins);
+        sqlite3_exec(st->db, "ROLLBACK;", NULL, NULL, NULL);
+        free(ct_b64);
+        return hw_app_http_resp_set_json(resp, 500, "{\"ok\":false,\"error\":\"db commit\"}");
+    }
+    sqlite3_finalize(ins);
+    free(ct_b64);
+    uint64_t seq = (uint64_t)sqlite3_last_insert_rowid(st->db);
+    sqlite3_exec(st->db, "COMMIT;", NULL, NULL, NULL);
+    st->total_pushes++;
+    audit_append(st, "vault_put", chain_id, device_id, req->client_ip, "ok");
+
+    char out[160];
+    snprintf(out, sizeof(out), "{\"ok\":true,\"e2ee\":true,\"cursor\":%llu,\"version\":%lld}",
+             (unsigned long long)seq, (long long)(cur_ver + 1));
+    return hw_app_http_resp_set_json(resp, 200, out);
+}
+
 /* ---- holyWisp hw_app_module v1 callbacks ---- */
 
 static void *agy_sync_init(const hw_app_host_ctx *host, char *err, size_t err_cap) {
@@ -1080,8 +1619,11 @@ static void *agy_sync_init(const hw_app_host_ctx *host, char *err, size_t err_ca
     pthread_mutex_init(&st->mu, NULL);
     const char *db_env = getenv("HW_AGY_SYNC_DB");
     const char *audit_env = getenv("HW_AGY_SYNC_AUDIT");
+    const char *rel_env = getenv("HW_AGY_SYNC_RELEASES_DIR");
+    const char *cors_env = getenv("HW_AGY_SYNC_CORS_ORIGINS");
     const char *trust_env = getenv("HW_AGY_SYNC_TRUST_STORE");
     const char *owner_env = getenv("HW_AGY_SYNC_OWNER_TOKEN");
+    st->started_sec = now_wall_ms() / 1000LL;
     if (host && host->arg && host->arg[0] != '\0') {
         snprintf(st->db_path, sizeof(st->db_path), "%s", host->arg);
     } else if (db_env && db_env[0] != '\0') {
@@ -1091,6 +1633,11 @@ static void *agy_sync_init(const hw_app_host_ctx *host, char *err, size_t err_ca
     }
     snprintf(st->audit_path, sizeof(st->audit_path), "%s",
              (audit_env && audit_env[0] != '\0') ? audit_env : AGY_SYNC_DEFAULT_AUDIT);
+    snprintf(st->releases_dir, sizeof(st->releases_dir), "%s",
+             (rel_env && rel_env[0] != '\0') ? rel_env : AGY_SYNC_DEFAULT_RELEASES);
+    if (cors_env && cors_env[0] != '\0') {
+        snprintf(st->cors_extra, sizeof(st->cors_extra), "%s", cors_env);
+    }
     if (owner_env && owner_env[0] != '\0') {
         snprintf(st->owner_token, sizeof(st->owner_token), "%s", owner_env);
     }
@@ -1167,12 +1714,34 @@ static int agy_sync_on_http(void *state, const hw_app_http_req *req, hw_app_http
         return 0;
     }
 
+    const char *p = req->path;
+    bool is_preflight = (req->method && strcmp(req->method, "OPTIONS") == 0);
+    bool is_sync = (strncmp(p, "/v1/sync/", 9u) == 0 || strncmp(p, "/api/sync/", 10u) == 0);
+    bool is_trust = (strncmp(p, "/v1/trust/", 10u) == 0 || strncmp(p, "/api/trust/", 11u) == 0);
+    bool is_vault = (strcmp(p, "/v1/accounts/vault") == 0 || strcmp(p, "/api/accounts/vault") == 0);
+    bool is_updates = (strncmp(p, "/v1/updates/", 12u) == 0 || strncmp(p, "/api/updates/", 13u) == 0);
+    bool is_health = (strcmp(p, "/v1/health") == 0 || strcmp(p, "/api/health") == 0 ||
+                      strcmp(p, "/v1/sync/health") == 0 || strcmp(p, "/api/sync/health") == 0 ||
+                      strcmp(p, "/_hw/health") == 0);
+    bool is_mcp_gate = (strncmp(p, "/api/mcp/holywisp/", 18u) == 0);
+
+    if (!is_sync && !is_trust && !is_vault && !is_updates && !is_health && !is_mcp_gate) {
+        return 0;
+    }
+
+    apply_security_and_cors_headers(st, req, resp);
+
+    if (is_preflight) {
+        resp->status = 204;
+        return 1;
+    }
+
     /*
      * Enforce __Host-csg_device trust gate on /api/mcp/holywisp/ routes before
      * proxy_pass forwards to devbox: return 401 if cookie is absent, forged,
      * expired, or revoked; return 0 (pass through to proxy_pass) when trusted.
      */
-    if (strncmp(req->path, "/api/mcp/holywisp/", 18u) == 0) {
+    if (is_mcp_gate) {
         pthread_mutex_lock(&st->mu);
         char dev_id[CSG_TRUST_ID_LEN] = {0};
         int code = verify_device_cookie_only(st, req, dev_id);
@@ -1186,43 +1755,62 @@ static int agy_sync_on_http(void *state, const hw_app_http_req *req, hw_app_http
         pthread_mutex_unlock(&st->mu);
         return 0; /* Pass through to cantseegravity.conf proxy_pass */
     }
-    if (strcmp(req->path, "/v1/sync/health") == 0 || strcmp(req->path, "/_hw/health") == 0) {
-        char out[256];
+
+    if (is_health) {
+        char ver[64];
+        char out[512];
+        int64_t up = (now_wall_ms() / 1000LL) - st->started_sec;
+        if (up < 0) up = 0;
         pthread_mutex_lock(&st->mu);
+        read_latest_version(st, ver, sizeof(ver));
         snprintf(
             out, sizeof(out),
-            "{\"ok\":true,\"service\":\"agy_sync\",\"e2ee\":true,\"pushes\":%llu,\"pulls\":%llu,\"conflicts\":%llu,\"revoked\":%llu}",
+            "{\"ok\":true,\"service\":\"darkmatter-api\",\"version\":\"%s\",\"e2ee\":true,"
+            "\"uptime_sec\":%lld,"
+            "\"pushes\":%llu,\"pulls\":%llu,\"conflicts\":%llu,\"revoked\":%llu,"
+            "\"sync\":{\"pushes\":%llu,\"pulls\":%llu,\"conflicts\":%llu,\"revoked\":%llu},"
+            "\"updates\":{\"channel\":\"stable\",\"latest_version\":\"%s\"}}",
+            AGY_SYNC_API_VERSION,
+            (long long)up,
             (unsigned long long)st->total_pushes,
             (unsigned long long)st->total_pulls,
             (unsigned long long)st->total_conflicts,
-            (unsigned long long)st->total_revoked
+            (unsigned long long)st->total_revoked,
+            (unsigned long long)st->total_pushes,
+            (unsigned long long)st->total_pulls,
+            (unsigned long long)st->total_conflicts,
+            (unsigned long long)st->total_revoked,
+            ver
         );
         pthread_mutex_unlock(&st->mu);
         (void)hw_app_http_resp_set_json(resp, 200, out);
         return 1;
     }
 
-    if (strncmp(req->path, "/v1/trust/", 10u) == 0) {
+    if (is_updates) {
+        const char *sub = (strncmp(p, "/v1/updates/", 12u) == 0) ? (p + 12u) : (p + 13u);
+        (void)handle_updates_route(st, req, resp, sub);
+        return 1;
+    }
+
+    if (is_trust) {
+        const char *sub = (strncmp(p, "/v1/trust/", 10u) == 0) ? (p + 10u) : (p + 11u);
         pthread_mutex_lock(&st->mu);
-        if (strcmp(req->path, "/v1/trust/enroll") == 0 && strcmp(req->method, "POST") == 0) {
+        if (strcmp(sub, "enroll") == 0 && strcmp(req->method, "POST") == 0) {
             (void)handle_trust_enroll(st, req, resp);
-        } else if (strcmp(req->path, "/v1/trust/approve") == 0 && strcmp(req->method, "POST") == 0) {
+        } else if (strcmp(sub, "approve") == 0 && strcmp(req->method, "POST") == 0) {
             (void)handle_trust_approve(st, req, resp);
-        } else if (strcmp(req->path, "/v1/trust/revoke") == 0 && strcmp(req->method, "POST") == 0) {
+        } else if (strcmp(sub, "revoke") == 0 && strcmp(req->method, "POST") == 0) {
             (void)handle_trust_revoke(st, req, resp);
-        } else if (strcmp(req->path, "/v1/trust/qr-code") == 0 && strcmp(req->method, "POST") == 0) {
+        } else if (strcmp(sub, "qr-code") == 0 && strcmp(req->method, "POST") == 0) {
             (void)handle_trust_qr_code(st, req, resp);
-        } else if (strcmp(req->path, "/v1/trust/qr-redeem") == 0 && strcmp(req->method, "POST") == 0) {
+        } else if (strcmp(sub, "qr-redeem") == 0 && strcmp(req->method, "POST") == 0) {
             (void)handle_trust_qr_redeem(st, req, resp);
         } else {
             (void)hw_app_http_resp_set_json(resp, 404, "{\"ok\":false,\"error\":\"not found\"}");
         }
         pthread_mutex_unlock(&st->mu);
         return 1;
-    }
-
-    if (strncmp(req->path, "/v1/sync/", 9u) != 0) {
-        return 0;
     }
 
     pthread_mutex_lock(&st->mu);
@@ -1240,12 +1828,29 @@ static int agy_sync_on_http(void *state, const hw_app_http_req *req, hw_app_http
         return 1;
     }
 
-    if (strcmp(req->path, "/v1/sync/push") == 0 && strcmp(req->method, "POST") == 0) {
+    if (is_vault) {
+        if (strcmp(req->method, "GET") == 0) {
+            (void)handle_vault_get(st, resp, chain_id);
+        } else if (strcmp(req->method, "POST") == 0) {
+            (void)handle_vault_put(st, req, resp, chain_id, device_id);
+        } else {
+            (void)hw_app_http_resp_set_json(resp, 405, "{\"ok\":false,\"error\":\"method not allowed\"}");
+        }
+        pthread_mutex_unlock(&st->mu);
+        return 1;
+    }
+
+    const char *sub = (strncmp(p, "/v1/sync/", 9u) == 0) ? (p + 9u) : (p + 10u);
+    if (strcmp(sub, "push") == 0 && strcmp(req->method, "POST") == 0) {
         (void)handle_push(st, req, resp, chain_id, device_id);
-    } else if (strcmp(req->path, "/v1/sync/pull") == 0 && strcmp(req->method, "GET") == 0) {
+    } else if (strcmp(sub, "pull") == 0 && strcmp(req->method, "GET") == 0) {
         (void)handle_pull(st, req, resp, chain_id, device_id);
-    } else if (strcmp(req->path, "/v1/sync/revoke") == 0 && strcmp(req->method, "POST") == 0) {
+    } else if (strcmp(sub, "revoke") == 0 && strcmp(req->method, "POST") == 0) {
         (void)handle_revoke(st, req, resp, chain_id, device_id);
+    } else if (strcmp(sub, "sessions") == 0 && strcmp(req->method, "GET") == 0) {
+        (void)handle_sessions(st, resp, chain_id);
+    } else if (strcmp(sub, "snapshot") == 0 && strcmp(req->method, "GET") == 0) {
+        (void)handle_snapshot(st, resp, chain_id);
     } else {
         (void)hw_app_http_resp_set_json(resp, 404, "{\"ok\":false,\"error\":\"not found\"}");
     }
@@ -1277,8 +1882,8 @@ int hw_app_health_v1(void *state, char *detail, size_t detail_cap) {
 static const hw_app_module g_agy_sync_mod = {
     .abi_version = HW_APP_ABI_VERSION,
     .name = "agy_sync",
-    .default_mounts = {"/v1/sync/", "/v1/trust/", "/api/mcp/holywisp/", "/_hw/health"},
-    .default_mount_count = 4,
+    .default_mounts = {"/v1/", "/api/", "/_hw/health"},
+    .default_mount_count = 3,
     .init = agy_sync_init,
     .on_http = agy_sync_on_http,
     .on_ws = NULL,

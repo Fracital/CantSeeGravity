@@ -7,7 +7,9 @@ set -eu
 
 PROG="darkmatter install"
 REPO_SLUG="${DARKMATTER_REPO_SLUG:-${CANTSEEGRAVITY_REPO_SLUG:-Fracital/Darkmatter}}"
-DEFAULT_RELEASE_URL="https://github.com/${REPO_SLUG}/releases/latest/download"
+DEFAULT_RELEASE_URL="https://api.kali.best/v1/updates"
+PINNED_PUBKEY_B64="MCowBQYDK2VwAyEAOlYogAcR2yeoosMY7pCvdhQpg205Eyps6lG9DGH1F58="
+PINNED_PUBKEY_HEX="3a5628800711db27a8a2c318ee90af761429836d39132a6cea51bd0c61f5179f"
 INSTALL_SCRIPT_URL="${DARKMATTER_INSTALL_SCRIPT_URL:-${CANTSEEGRAVITY_INSTALL_SCRIPT_URL:-https://raw.githubusercontent.com/Fracital/Darkmatter/main/install.sh}}"
 RELEASE_URL_EXPLICIT="${DARKMATTER_RELEASE_URL:-${CANTSEEGRAVITY_RELEASE_URL:-}}"
 RELEASE_BASE="${DARKMATTER_GITHUB_RELEASE_BASE:-${CANTSEEGRAVITY_GITHUB_RELEASE_BASE:-}}"
@@ -250,9 +252,36 @@ else
     REMOTE_VERSION="$(head -n 1 "$VER_FILE" | tr -d '\r\n')"
   fi
   SUMS_FILE="$TMP_DIR/SHA256SUMS"
+  SIG_FILE="$TMP_DIR/SHA256SUMS.sig"
+  MANIFEST_FILE="$TMP_DIR/manifest.json"
   echo "$PROG: fetching $RELEASE_URL/SHA256SUMS"
   fetch_file "$RELEASE_URL/SHA256SUMS" "$SUMS_FILE" ||
     die "could not download $RELEASE_URL/SHA256SUMS. Nothing was installed or changed."
+
+  # Fail-closed Ed25519 signature verification against pinned release key (MITM-proof).
+  if [ "${DARKMATTER_ALLOW_UNSIGNED:-0}" != "1" ]; then
+    command -v openssl >/dev/null 2>&1 ||
+      die "openssl is required to verify Ed25519 release signatures. Nothing was installed or changed."
+    echo "$PROG: fetching $RELEASE_URL/SHA256SUMS.sig"
+    fetch_file "$RELEASE_URL/SHA256SUMS.sig" "$SIG_FILE" ||
+      die "could not download $RELEASE_URL/SHA256SUMS.sig (fail-closed). Nothing was installed or changed."
+    PINNED_PUB_PEM="$TMP_DIR/release_ed25519.pub.pem"
+    printf '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$PINNED_PUBKEY_B64" > "$PINNED_PUB_PEM"
+    openssl pkeyutl -verify -pubin -inkey "$PINNED_PUB_PEM" -rawin -in "$SUMS_FILE" -sigfile "$SIG_FILE" >/dev/null 2>&1 ||
+      die "Ed25519 signature verification FAILED for SHA256SUMS (key $PINNED_PUBKEY_HEX). Possible MITM or tampered release. Nothing was installed or changed."
+    echo "$PROG: verified Ed25519 signature ($PINNED_PUBKEY_HEX)"
+
+    # Anti-downgrade sequence check when manifest.json is available.
+    if fetch_file "$RELEASE_URL/manifest" "$MANIFEST_FILE" 2>/dev/null || fetch_file "$RELEASE_URL/manifest.json" "$MANIFEST_FILE" 2>/dev/null; then
+      REMOTE_SEQ="$(sed -n 's/.*"seq":[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$MANIFEST_FILE" | head -n 1)"
+      LOCAL_SEQ=0
+      [ -f "$HOME_DIR/.release_seq" ] && LOCAL_SEQ="$(head -n 1 "$HOME_DIR/.release_seq" | tr -cd '0-9')"
+      LOCAL_SEQ="${LOCAL_SEQ:-0}"
+      if [ -n "$REMOTE_SEQ" ] && [ "$REMOTE_SEQ" -lt "$LOCAL_SEQ" ]; then
+        die "downgrade rejected (remote seq $REMOTE_SEQ < installed seq $LOCAL_SEQ). Nothing was installed or changed."
+      fi
+    fi
+  fi
 
   ASSET_NAME="cantseegravity-$TARGET.tar.gz"
   ASSET_LINE="$(awk -v name="$ASSET_NAME" '
@@ -275,8 +304,9 @@ else
 
   ARCHIVE_FILE="$TMP_DIR/$ASSET_NAME"
   echo "$PROG: downloading $ASSET_NAME ($TARGET)"
-  fetch_file "$RELEASE_URL/$ASSET_NAME" "$ARCHIVE_FILE" ||
-    die "could not download $RELEASE_URL/$ASSET_NAME. Nothing was installed or changed."
+  fetch_file "$RELEASE_URL/download/$ASSET_NAME" "$ARCHIVE_FILE" 2>/dev/null ||
+    fetch_file "$RELEASE_URL/$ASSET_NAME" "$ARCHIVE_FILE" ||
+    die "could not download $ASSET_NAME from $RELEASE_URL. Nothing was installed or changed."
 
   ACTUAL_SHA="$(sha256_file "$ARCHIVE_FILE")"
   [ "$ACTUAL_SHA" = "$EXPECTED_SHA" ] ||
@@ -311,6 +341,9 @@ if [ -n "${REMOTE_VERSION:-}" ]; then
   printf '%s\n' "$REMOTE_VERSION" > "$HOME_DIR/VERSION"
 elif [ ! -f "$HOME_DIR/VERSION" ]; then
   printf 'local\n' > "$HOME_DIR/VERSION"
+fi
+if [ -n "${REMOTE_SEQ:-}" ]; then
+  printf '%s\n' "$REMOTE_SEQ" > "$HOME_DIR/.release_seq"
 fi
 
 HOME_Q="$(sh_quote "$HOME_DIR")"

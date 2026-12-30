@@ -718,7 +718,7 @@
       (typeof window !== "undefined" && window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
       ""
     ).replace(/\/+$/, "");
-    const urls = apiBase ? Array.from(new Set(["/api/usage", apiBase + "/api/usage"])) : ["/api/usage"];
+    const urls = apiBase ? Array.from(new Set([apiBase + "/api/usage", "/api/usage"])) : ["/api/usage"];
     const run = (async () => {
       for (const u of urls) {
         let timer = null;

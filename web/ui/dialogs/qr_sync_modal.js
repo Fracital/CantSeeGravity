@@ -2131,7 +2131,12 @@ export function createEdgeQrHandlers({
   deviceId = "",
   fetchImpl = null,
 } = {}) {
-  const rawBase = String(baseUrl || apiBase || "").trim();
+  const rawBase = String(
+    baseUrl ||
+      apiBase ||
+      (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" ? window.__CSG_API_BASE__ : "") ||
+      ""
+  ).trim();
   let effectiveBase = "";
   if (rawBase) {
     const check = validateSyncHubUrl(rawBase);
