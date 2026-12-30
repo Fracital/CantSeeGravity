@@ -170,3 +170,11 @@ Entries are append-only, plain ASCII, and short. Record one entry per distinct m
 - Root cause: `scripts/stage_ui_modules.mjs` copies `web/astro/src/components/*.mjs` into `dist/web/ui/components/`, which does not exist under `web/ui/`.
 - Fix or rule: Re-ran `node scripts/stage_ui_modules.mjs` to restore all 10 modules, verified `#csg-settings-dialog` opens (`General`, `Conversations`, `JAILS` section all render cleanly with `consoleErrors: []`), and redeployed `dist/web` to Cloudflare Pages.
 - Prevention: Always run `node scripts/stage_ui_modules.mjs` after any `rsync` (or pass `--exclude='components/'`), and verify `dist/web/ui/components/settings_dialog.mjs` exists before deploying.
+
+## 2026-12-30: Empty-state Add Project button rendered on desktop instead of mobile-only
+
+- What went wrong: `renderProjects()` in `web/ui/shell/shell_hydrate.js:3169` rendered the `Add Project` button (`[data-action="empty-add-project"]`) on desktop sidebars instead of keeping it mobile-only, and `#projects-section-header button > span` was not included in the 50% muted resting color rule.
+- Symptom: Master's side-by-side screenshot showed an unrequested `Add Project` button beside `No projects yet` on desktop and a brighter/shorter `Projects` header bar compared to real Antigravity.
+- Root cause: Misinterpreted master's request for a mobile `Add Project` button by rendering `[data-action="empty-add-project"]` unconditionally with no desktop `display: none` rule; omitted `> span` child selector in `shell_append.css:1386-1400`.
+- Fix or rule: Added `#csg-projects-list [data-action="empty-add-project"] { display: none !important; }` in `web/ui/shell/shell_append.css`, restored `display: inline-flex !important` inside `@media (max-width: 767px)` in `web/ui/mobile/responsive_mobile.css`, tagged the button `csg-mobile-only-add-project`, set `Projects` header `min-height: 28px`, and added `> span` to the 50% muted color rule.
+- Prevention: Verify empty-state mobile helpers are hidden at `1440x900` (`0x0` rect) and visible at `390x844` before shipping.

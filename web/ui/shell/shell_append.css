@@ -255,9 +255,14 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
 
 #conversation-list-sidebar .group\/section-header {
   padding: 4px 4px 4px 8px !important;
-  min-height: 24px;
+  min-height: 28px;
   border-radius: 0;
   margin: 0 !important;
+}
+
+/* Mobile-only empty-state Add Project button (desktop uses the Projects header hover + button like real AG) */
+#csg-projects-list [data-action="empty-add-project"] {
+  display: none !important;
 }
 
 /* Verbatim Antigravity sticky section header surface (live.css:2274-2282) */
@@ -273,7 +278,7 @@ html.agy-bg-active.agy-bg-glass [data-testid="bottom-sticky-shelves"],
   background-color: var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  min-height: 24px;
+  min-height: 28px;
   border-radius: 0;
   margin: 0;
 }
@@ -1384,7 +1389,8 @@ html.agy-custom-theme-active [data-testid="sidebar-add-project-button"]:focus-vi
 }
 
 html.agy-custom-theme-active #projects-section-header,
-html.agy-custom-theme-active #projects-section-header button {
+html.agy-custom-theme-active #projects-section-header button,
+html.agy-custom-theme-active #projects-section-header button > span {
   color: color-mix(in srgb, var(--foreground) 50%, transparent) !important;
   font-size: 12px;
   font-weight: var(--font-weight-medium, 450);
@@ -1392,7 +1398,8 @@ html.agy-custom-theme-active #projects-section-header button {
 }
 
 html.agy-custom-theme-active #conversations-section-header,
-html.agy-custom-theme-active #conversations-section-header button {
+html.agy-custom-theme-active #conversations-section-header button,
+html.agy-custom-theme-active #conversations-section-header button > span {
   color: color-mix(in srgb, var(--foreground) 50%, transparent) !important;
   font-size: 12px;
   font-weight: 450;

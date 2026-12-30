@@ -690,6 +690,12 @@
     border-radius: 8px !important;
   }
 
+  #csg-projects-list [data-action="empty-add-project"] {
+    display: inline-flex !important;
+    align-items: center;
+    font-size: 12px !important;
+  }
+
   #csg-projects-list button:not(.agy-row-action-btn):not([data-row-action]),
   #csg-projects-list a:not(.absolute),
   #csg-conversations-list button:not(.agy-row-action-btn):not([data-row-action]),

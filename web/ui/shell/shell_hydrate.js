@@ -3166,7 +3166,7 @@ function setupShellDropdownsAndProjects() {
       listEl.innerHTML =
         '<div data-empty-section="projects" class="flex items-center justify-between gap-2 px-2 py-1.5 text-xs text-muted-foreground select-none">' +
         '<span>No projects yet</span>' +
-        '<button type="button" data-action="empty-add-project" class="px-1.5 py-0.5 rounded text-xs text-foreground hover:bg-sidebar-muted cursor-pointer border-0 bg-transparent">Add Project</button>' +
+        '<button type="button" data-action="empty-add-project" class="csg-mobile-only-add-project px-1.5 py-0.5 rounded text-xs text-foreground hover:bg-sidebar-muted cursor-pointer border-0 bg-transparent">Add Project</button>' +
         '</div>';
       const emptyAddBtn = listEl.querySelector('[data-action="empty-add-project"]');
       if (emptyAddBtn) {
