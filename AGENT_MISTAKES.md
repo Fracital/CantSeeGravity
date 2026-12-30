@@ -162,3 +162,11 @@ Entries are append-only, plain ASCII, and short. Record one entry per distinct m
 - Root cause: `web/ui/shell/shell_append.css:332` included `body[data-csg-destination="McpHub"] #toggle-aux-sidebar` inside the conversation-only `display: none !important;` rule block.
 - Fix or rule: Removed `body[data-csg-destination="McpHub"] #toggle-aux-sidebar` from `web/ui/shell/shell_append.css:330-335`.
 - Prevention: Verify top-right cluster rects (`usage`, `fullscreen`, `aux`) match with 0px shift across every sidebar route (NewRun, Plugins, MCP Hub, Automations, Conversation).
+
+## 2026-12-30: rsync --delete wiped dist/web/ui/components/ after stage_ui_modules.mjs
+
+- What went wrong: Running `rsync -a --delete --exclude='*.br' --exclude='*.gz' web/ui/ dist/web/ui/` after `node scripts/stage_ui_modules.mjs` deleted all 10 staged `.mjs` modules under `dist/web/ui/components/` (including `overview_aux_panel.mjs` and `settings_dialog.mjs`).
+- Symptom: Clicking `#settings-button` or pressing `Ctrl+,` against local `dist/web/` silently failed to open `#csg-settings-dialog` (`Failed to fetch dynamically imported module: /ui/components/overview_aux_panel.mjs`); live `https://kali.best/` only survived on stale edge cache (`age: 45271`).
+- Root cause: `scripts/stage_ui_modules.mjs` copies `web/astro/src/components/*.mjs` into `dist/web/ui/components/`, which does not exist under `web/ui/`.
+- Fix or rule: Re-ran `node scripts/stage_ui_modules.mjs` to restore all 10 modules, verified `#csg-settings-dialog` opens (`General`, `Conversations`, `JAILS` section all render cleanly with `consoleErrors: []`), and redeployed `dist/web` to Cloudflare Pages.
+- Prevention: Always run `node scripts/stage_ui_modules.mjs` after any `rsync` (or pass `--exclude='components/'`), and verify `dist/web/ui/components/settings_dialog.mjs` exists before deploying.
