@@ -202,7 +202,7 @@ html[data-agy-tabbar-enabled="0"] #agy-browser-tabstrip {
 
 /* Real Antigravity tabstrip: top-flow above workbench titlebar (live.css:4966-4994, #1338 SEV-1 fix) */
 #agy-browser-tabstrip.agy-tabstrip--top {
-  position: fixed !important;
+  position: absolute !important;
   top: 0 !important;
   left: 0 !important;
   right: auto !important;
@@ -1300,7 +1300,10 @@ body[data-csg-destination="McpHub"] #mcp-button > span.truncate,
 /* Verbatim Antigravity themed <a> links: --agy-theme-link at rest, --agy-theme-hover-fg + underline on hover (themePresets.js:1330-1384) */
 html.agy-custom-theme-active #plugins-button,
 html.agy-custom-theme-active #plugins-button > span.truncate,
-html.agy-custom-theme-active #plugins-button svg {
+html.agy-custom-theme-active #plugins-button svg,
+html.agy-custom-theme-active #mcp-button,
+html.agy-custom-theme-active #mcp-button > span.truncate,
+html.agy-custom-theme-active #mcp-button svg {
   color: var(--agy-theme-link, var(--link));
   font-size: var(--dm-text-base);
   font-weight: var(--font-weight-normal, 350);

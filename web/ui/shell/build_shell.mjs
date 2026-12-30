@@ -183,15 +183,6 @@ ${headTags}
   <div id="root">
     <div id="csg-viewport" class="relative w-full h-full flex flex-col">
 
-      <!-- 1. Top Browser Tab Strip using verbatim live.css:4669-5525 .agy-tab classes + @ui-chrome window controls -->
-      <div id="agy-browser-tabstrip" class="agy-tabstrip--top" role="tablist" aria-label="Open conversations">
-        <div class="agy-tabstrip-viewport" style="display:flex;align-items:center;flex:1 1 auto;min-width:0;gap:4px;">
-          <div class="agy-tabstrip-tabs">${tabsHtml}</div>
-          <button id="tabstrip-new-tab" type="button" class="agy-tabstrip-new" aria-label="New tab" data-csg-tooltip="New tab">${iconUse("csg-icon-00", 14)}</button>
-        </div>
-        ${winControlsHtml}
-      </div>
-
       <!-- Main IDE Workbench Body -->
       <div class="flex-1 min-h-0 w-full relative">
         <div id="csg-theme-root" class="h-full w-full dark">
@@ -459,6 +450,15 @@ ${headTags}
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- 1. Top Browser Tab Strip placed as a sibling after #csg-viewport inside #root so it does not match #root > div:first-child height:100% or clip the WebGL backdrop inside #csg-viewport -->
+    <div id="agy-browser-tabstrip" class="agy-tabstrip--top" role="tablist" aria-label="Open conversations">
+      <div class="agy-tabstrip-viewport" style="display:flex;align-items:center;flex:1 1 auto;min-width:0;gap:4px;">
+        <div class="agy-tabstrip-tabs">${tabsHtml}</div>
+        <button id="tabstrip-new-tab" type="button" class="agy-tabstrip-new" aria-label="New tab" data-csg-tooltip="New tab">${iconUse("csg-icon-00", 14)}</button>
+      </div>
+      ${winControlsHtml}
     </div>
   </div>
 
