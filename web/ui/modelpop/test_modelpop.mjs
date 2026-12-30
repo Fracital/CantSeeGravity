@@ -251,8 +251,13 @@ const usageHtml = api.renderUsageFlyoutHtml({
     { label: "Claude Sonnet 5.5", remainingFraction: 0.22, resetsIn: "1h 45m" }
   ]
 });
-assert.ok(usageHtml.includes("Gemini Neon") && usageHtml.includes("84%") && usageHtml.includes("Resets in 3h 12m"));
-assert.ok(usageHtml.includes("Claude Sonnet 5.5") && usageHtml.includes("22%") && usageHtml.includes("csg-usage-bar-amber"));
+assert.ok(usageHtml.includes("<span>Usage</span>") && !usageHtml.includes("Model Usage") && !usageHtml.includes("Live quota"),
+  "Usage flyout header must be plain Usage with no invented right-side label");
+assert.ok(usageHtml.includes("agy-usage-matrix") && usageHtml.includes("agy-usage-ring"),
+  "Usage flyout must render 1:1 AG agy-usage-matrix with circular SVG rings");
+assert.ok(usageHtml.includes("G 5h") && usageHtml.includes("G Wk") && usageHtml.includes("C 5h") && usageHtml.includes("C Wk"));
+assert.ok(usageHtml.includes("84%") && usageHtml.includes("resets in 3h 12m"));
+assert.ok(usageHtml.includes("22%") && usageHtml.includes("agy-usage-ring-yellow"));
 const fallbackUsageHtml = api.renderUsageFlyoutHtml(null);
 assert.ok(fallbackUsageHtml.includes("Quota unknown") && !fallbackUsageHtml.includes("100%") && !fallbackUsageHtml.includes("Loading usage"),
   "Usage flyout fallback must show Quota unknown (never fake 100% green bars or Loading usage)");
@@ -275,13 +280,13 @@ const dedupRows = api.extractUsageRows(multiAcctPayload);
 assert.equal(dedupRows.length, 7, "extractUsageRows must skip legacy quotas[] when antigravity[] is non-empty (5 agy + 2 provider = 7 rows)");
 assert.ok(!dedupRows.some((r) => r.group === "Model Quotas"), "Legacy Model Quotas duplicates must be skipped when antigravity[] is present");
 const multiAcctUsage = api.renderUsageFlyoutHtml(multiAcctPayload);
-assert.ok(multiAcctUsage.includes("Primary Account") && multiAcctUsage.includes("Secondary Account") && multiAcctUsage.includes("Providers"),
-  "Usage flyout must group repeated Gemini/Claude rows under clear account/provider headers");
-assert.ok(multiAcctUsage.includes("1%") && multiAcctUsage.includes("csg-usage-bar-red"), "remainingFraction 0.005 must render 1% red, not 50% green");
-assert.ok(multiAcctUsage.includes("Resets in 2d 4h") && multiAcctUsage.includes("Resets in 3h 10m"), "Sibling g_5h_reset/c_5h_reset must render with d/h/m support");
+assert.ok(multiAcctUsage.includes("Antigravity") && multiAcctUsage.includes("Providers") && multiAcctUsage.includes("agy-usage-cols-4") && multiAcctUsage.includes("agy-usage-cols-2"),
+  "Usage flyout must render Antigravity 4-col and Providers 2-col matrix sections");
+assert.ok(multiAcctUsage.includes("1%") && multiAcctUsage.includes("agy-usage-ring-red"), "remainingFraction 0.005 must render 1% red ring, not 50% green");
+assert.ok(multiAcctUsage.includes('data-reset="2d 4h"') && multiAcctUsage.includes('data-reset="3h 10m"'), "Sibling g_5h_reset/c_5h_reset must render in data-reset");
 assert.ok(multiAcctUsage.includes("88%") && multiAcctUsage.includes("62%"), "Provider five_hour and weekly fields must render");
-assert.ok(multiAcctUsage.includes("justify-between gap-3"), "Usage row header must separate label and percentage cleanly");
-assert.ok(multiAcctUsage.includes("max-h-[min(360px,calc(100vh-120px))]"), "Usage flyout must clamp height and scroll");
+assert.ok(multiAcctUsage.includes("5h") && multiAcctUsage.includes("Wk"));
+assert.ok(multiAcctUsage.includes("max-h-[min(72vh,520px)]"), "Usage flyout must clamp height and scroll");
 
 /* 12. Verify Wave 70 + 71: ONLY ONE divider, [New (i)] pill, REAL Kali webp icon, zero header in provider flyouts, effort flyout attrs, humanized labels */
 const sepCount = (liveHtml.match(/role="separator"/g) || []).length;

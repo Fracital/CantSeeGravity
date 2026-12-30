@@ -95,6 +95,9 @@
   const FREEBUFF_LOGO_SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="freebuff" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 select-none" style="display:block;width:14px;height:14px;"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>';
 
+  const PUTER_LOGO_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="puter" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" class="shrink-0 select-none" style="display:block;width:14px;height:14px;"><path d="M6.5 19a4.5 4.5 0 0 1-.42-8.98 6 6 0 0 1 11.73-1.4A4 4 0 0 1 18 19H6.5Z"/></svg>';
+
   function pickProviderIcon(key) {
     const k = String(key || "").toLowerCase();
     if (k.includes("minimax")) return MINIMAX_LOGO_SVG;
@@ -102,6 +105,7 @@
     if (k.includes("chatgpt") || k.includes("openai") || k.includes("gpt")) return OPENAI_LOGO_SVG;
     if (k.includes("deepseek")) return DEEPSEEK_LOGO_SVG;
     if (k.includes("opencode")) return OPENCODE_LOGO_SVG;
+    if (k.includes("puter")) return PUTER_LOGO_SVG;
     if (k.includes("freebuff")) return FREEBUFF_LOGO_SVG;
     return GEMINI_LOGO_SVG;
   }
@@ -458,6 +462,7 @@
         ["deepseek", "DeepSeek"],
         ["aistudio", "AI Studio"],
         ["opencode", "OpenCode"],
+        ["puter", "Puter"],
         ["freebuff", "Freebuff"]
       ];
       for (const [key, defaultBrand] of order) {
@@ -551,10 +556,10 @@
 
     if (norm.agyRows.length > 0) {
       const isRightSidebar = isDomHost && hostEl.getAttribute && hostEl.getAttribute("data-agy-usage-host") === "right-sidebar";
-      const show4Cols = norm.use4Cols && !isRightSidebar;
+      const show4Cols = !isRightSidebar;
       const cols = show4Cols ? ["G 5h", "G Wk", "C 5h", "C Wk"] : ["G 5h", "G Wk", "C 5h"];
       const colsClass = show4Cols ? "agy-usage-cols-4" : "agy-usage-cols-3";
-      matrix.appendChild(buildUsageSectionHead("Darkmatter", cols, colsClass));
+      matrix.appendChild(buildUsageSectionHead("Antigravity", cols, colsClass));
       for (const r of norm.agyRows) {
         const cells = [
           buildQuotaCell(r.g5h, "Gemini 5h", r.g5hReset),

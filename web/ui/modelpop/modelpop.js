@@ -1855,44 +1855,285 @@
     return out;
   }
 
+  function buildUsageRingSvg(pct) {
+    const clamped = pct === null ? 0 : Math.max(0, Math.min(100, pct));
+    const r = 13;
+    const c = 2 * Math.PI * r;
+    const offset = c * (1 - clamped / 100);
+    const strokeClass =
+      pct === null
+        ? "stroke-current agy-usage-ring-muted"
+        : pct < 10
+          ? "stroke-red-500 dark:stroke-red-600 agy-usage-ring-red"
+          : pct < 25
+            ? "stroke-yellow-500 dark:stroke-yellow-600 agy-usage-ring-yellow"
+            : "stroke-green-500 dark:stroke-green-600 agy-usage-ring-green";
+    return (
+      '<svg viewBox="0 0 32 32" width="14" height="14" class="w-3.5 h-3.5 shrink-0" shape-rendering="geometricPrecision" aria-hidden="true">' +
+      '<circle cx="16" cy="16" r="' + r + '" fill="none" stroke="currentColor" stroke-opacity="0.32" stroke-width="3.2" class="text-muted-foreground"/>' +
+      '<circle cx="16" cy="16" r="' + r + '" fill="none" class="' + strokeClass + '" stroke-width="4" stroke-linecap="butt" ' +
+      'stroke-dasharray="' + c.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" transform="rotate(-90 16 16)"/>' +
+      "</svg>"
+    );
+  }
+
+  function buildUsageCellHtml(win, titlePrefix, fallbackReset) {
+    const pct = normalizeQuotaPct(win);
+    const rawReset = win && typeof win === "object"
+      ? (win.resetTime || win.reset_at || win.resetsIn || win.reset_in || fallbackReset || "")
+      : (fallbackReset || "");
+    const resetLabel = formatResetLabel(rawReset);
+    const resetShort = resetLabel.replace(/^Resets in\s+/i, "").trim();
+    const resetAttr = resetShort ? ' data-reset="' + escapeHtml(resetShort) + '"' : "";
+    if (pct !== null) {
+      const pctCls = pct <= 20
+        ? "agy-usage-pct font-medium text-warning agy-usage-pct-warn"
+        : "agy-usage-pct text-muted-foreground agy-usage-pct-muted";
+      const tip = (titlePrefix ? titlePrefix + ": " : "") + pct + "% left" + (resetLabel ? ", " + resetLabel.toLowerCase() : "");
+      return (
+        '<span class="agy-usage-cell tabular-nums"' + resetAttr + ' title="' + escapeHtml(tip) + '">' +
+        '<span class="agy-usage-ring">' + buildUsageRingSvg(pct) + "</span>" +
+        '<span class="' + pctCls + '">' + pct + "%</span>" +
+        "</span>"
+      );
+    }
+    const label = win && typeof win === "object" && win.label ? String(win.label) : "--";
+    const tip = (titlePrefix ? titlePrefix + ": " : "") + (label !== "--" ? label : "quota unknown") + (resetLabel ? ", " + resetLabel.toLowerCase() : "");
+    return (
+      '<span class="agy-usage-cell tabular-nums"' + resetAttr + ' title="' + escapeHtml(tip) + '">' +
+      '<span class="agy-usage-pct agy-usage-pct--label agy-usage-pct-muted" style="opacity:0.55">' + escapeHtml(label) + "</span>" +
+      "</span>"
+    );
+  }
+
+  function buildUsageSectionHeadHtml(title, cols, colsClass) {
+    let out = '<div class="agy-usage-section-head ' + colsClass + '">';
+    out += '<span class="agy-usage-section-title">' + escapeHtml(title) + "</span>";
+    for (let i = 0; i < cols.length; i++) {
+      out += '<span class="agy-usage-col-label">' + escapeHtml(cols[i]) + "</span>";
+    }
+    out += "</div>";
+    return out;
+  }
+
+  function buildUsageAcctRowHtml(cfg) {
+    const attrs =
+      (cfg.active ? ' data-active="true"' : "") +
+      (cfg.paused ? ' data-excluded="true"' : "") +
+      (cfg.suspended ? ' data-suspended="true"' : "");
+    const title = cfg.plan ? cfg.brand + " - " + cfg.plan : cfg.brand;
+    let left =
+      '<div class="agy-usage-acct-left">' +
+      '<span class="agy-usage-acct-icon" aria-hidden="true">' + renderFamilyIconHtml(cfg.familyId) + "</span>" +
+      '<span class="agy-usage-acct-name" title="' + escapeHtml(title) + '">' + escapeHtml(cfg.brand) + "</span>";
+    if (cfg.plan) {
+      left += '<span class="agy-usage-acct-dot" aria-hidden="true">\u00b7</span>';
+      left += '<span class="agy-usage-acct-plan">' + escapeHtml(cfg.plan) + "</span>";
+    }
+    if (cfg.suspended) {
+      left += '<span class="agy-usage-cooldown-badge">Susp</span>';
+    } else if (cfg.paused) {
+      left += '<span class="agy-usage-acct-tag">' + escapeHtml(cfg.pausedLabel || "Paused") + "</span>";
+    } else if (cfg.statusTag) {
+      left += '<span class="agy-usage-acct-tag">' + escapeHtml(cfg.statusTag) + "</span>";
+    }
+    if (Number(cfg.cooldownUntilMs) > Date.now()) {
+      const cdLabel = formatResetLabel(Number(cfg.cooldownUntilMs)).replace(/^Resets in\s+/i, "").trim();
+      left += '<span class="agy-usage-cooldown-badge">' + escapeHtml(cdLabel || "CD") + "</span>";
+    }
+    left += "</div>";
+    return '<div class="agy-usage-acct-row ' + cfg.colsClass + '"' + attrs + ">" + left + cfg.cells.join("") + "</div>";
+  }
+
   function renderUsageFlyoutHtml(usageData, opts) {
-    const rows = extractUsageRows(usageData);
-    let body = "";
-    if (rows.length === 0) {
-      const msg = opts && opts.refreshing ? "Fetching live quota..." : "Quota unknown";
-      body = '<div class="csg-usage-empty">' + escapeHtml(msg) + "</div>";
-    } else {
-      let lastGroup = null;
-      for (let i = 0; i < rows.length; i++) {
-        const r = rows[i];
-        if (r.group && r.group !== lastGroup) {
-          if (lastGroup !== null) {
-            body += '<div class="csg-model-sep h-px bg-border my-1" role="separator" aria-orientation="horizontal"></div>';
-          }
-          body += '<div class="csg-usage-group-head">' + escapeHtml(r.group) + "</div>";
-          lastGroup = r.group;
+    let matrixHtml = "";
+    const agyRows = [];
+    const provRows = [];
+
+    if (usageData && typeof usageData === "object") {
+      const rawAgy = Array.isArray(usageData.antigravity)
+        ? usageData.antigravity
+        : (Array.isArray(usageData.profiles)
+          ? usageData.profiles
+          : (Array.isArray(usageData.agy_accounts) ? usageData.agy_accounts : []));
+      for (let i = 0; i < rawAgy.length; i++) {
+        const a = rawAgy[i];
+        if (!a || typeof a !== "object") continue;
+        const statusStr = String(a.status || "").toLowerCase();
+        const suspended = a.suspended === true || statusStr === "suspended";
+        const paused = a.disabled === true || a.paused === true || a.inPool === false || a.in_pool === false || statusStr === "paused" || statusStr === "off" || statusStr === "disabled";
+        const g5h = a.g_5h !== undefined ? a.g_5h : (a.g5h !== undefined ? a.g5h : a.gemini_5h);
+        const gWk = a.g_wk !== undefined ? a.g_wk : (a.gWk !== undefined ? a.gWk : a.gemini_wk);
+        const c5h = a.c_5h !== undefined ? a.c_5h : (a.c5h !== undefined ? a.c5h : a.claude_5h);
+        const cWk = a.c_wk !== undefined ? a.c_wk : (a.cWk !== undefined ? a.cWk : a.claude_wk);
+        agyRows.push({
+          brand: String(a.brand || "Gemini"),
+          plan: String(a.plan || a.tier || "").trim(),
+          familyId: classifyFamily(a.brand || "Gemini", a.label || a.name || "", "antigravity"),
+          active: Boolean(a.active && !paused && !suspended),
+          paused: paused,
+          pausedLabel: String(a.pausedLabel || "Paused"),
+          suspended: suspended,
+          cooldownUntilMs: Number(a.cooldownUntilMs || a.cooldown_until_ms || 0),
+          cells: [
+            buildUsageCellHtml(g5h, (a.label || a.brand || "Gemini") + " G 5h", a.g_5h_reset || a.g5hReset || ""),
+            buildUsageCellHtml(gWk, (a.label || a.brand || "Gemini") + " G Wk", a.g_wk_reset || a.gWkReset || ""),
+            buildUsageCellHtml(c5h, (a.label || a.brand || "Claude") + " C 5h", a.c_5h_reset || a.c5hReset || ""),
+            buildUsageCellHtml(cWk, (a.label || a.brand || "Claude") + " C Wk", a.c_wk_reset || a.cWkReset || "")
+          ]
+        });
+      }
+
+      if (agyRows.length === 0) {
+        const legacy = Array.isArray(usageData.quotas)
+          ? usageData.quotas
+          : (Array.isArray(usageData.models) ? usageData.models : []);
+        if (legacy.length > 0) {
+          const gemQ = legacy.find(function (q) { return q && /gemini/i.test(String(q.id || q.label || q.name || "")); }) || legacy[0];
+          const claudeQ = legacy.find(function (q) { return q && /claude/i.test(String(q.id || q.label || q.name || "")); });
+          agyRows.push({
+            brand: "Gemini",
+            plan: String(usageData.plan || usageData.tier || "").trim(),
+            familyId: "gemini",
+            active: true,
+            paused: false,
+            suspended: false,
+            cooldownUntilMs: 0,
+            cells: [
+              buildUsageCellHtml(gemQ, (gemQ && (gemQ.label || gemQ.name)) || "Gemini 5h", ""),
+              buildUsageCellHtml(null, "Gemini Weekly", ""),
+              buildUsageCellHtml(claudeQ || null, (claudeQ && (claudeQ.label || claudeQ.name)) || "Claude 5h", ""),
+              buildUsageCellHtml(null, "Claude Weekly", "")
+            ]
+          });
         }
-        const barCls = r.pct < 15 ? "csg-usage-bar-red" : (r.pct < 35 ? "csg-usage-bar-amber" : "csg-usage-bar-green");
-        body +=
-          '<div class="csg-usage-row">' +
-          '<div class="csg-usage-row-top flex items-center justify-between gap-3">' +
-          '<span class="csg-family-row flex items-center gap-1.5 min-w-0 flex-1">' + renderFamilyIconHtml(r.familyId) + '<span class="csg-usage-label truncate">' + escapeHtml(r.label) + "</span></span>" +
-          ' <span class="csg-usage-pct shrink-0">' + r.pct + "%</span>" +
-          "</div>" +
-          '<div class="csg-usage-track"><div class="csg-usage-fill ' + barCls + '" data-pct="' + r.pct + '"></div></div>' +
-          (r.reset ? '<div class="csg-usage-reset">' + escapeHtml(r.reset) + "</div>" : "") +
-          "</div>";
+      }
+
+      const rawProv = usageData.providers;
+      if (Array.isArray(rawProv)) {
+        for (let i = 0; i < rawProv.length; i++) {
+          const p = rawProv[i];
+          if (!p || typeof p !== "object") continue;
+          const statusStr = String(p.status || "").toLowerCase();
+          const suspended = p.suspended === true || statusStr === "suspended";
+          const paused = p.disabled === true || p.paused === true || p.inPool === false || p.in_pool === false || statusStr === "paused" || statusStr === "off" || statusStr === "disabled";
+          const brand = String(p.brand || p.label || p.name || p.id || "Provider");
+          const h5 = p.fiveHour !== undefined ? p.fiveHour : (p.five_hour !== undefined ? p.five_hour : (p.h5 !== undefined ? p.h5 : (p.daily !== undefined ? p.daily : (p.remaining_pct !== undefined || p.remainingFraction !== undefined ? p : null))));
+          const wk = p.weekly !== undefined ? p.weekly : (p.wk !== undefined ? p.wk : p.wallet);
+          provRows.push({
+            brand: brand,
+            plan: String(p.plan || p.tier || "").trim(),
+            familyId: classifyFamily(brand, brand, p.id || p.provider || ""),
+            active: Boolean(p.active && !paused && !suspended),
+            paused: paused,
+            pausedLabel: String(p.pausedLabel || "Paused"),
+            suspended: suspended,
+            statusTag: !paused && !suspended && p.tag ? String(p.tag) : "",
+            cooldownUntilMs: Number(p.cooldownUntilMs || p.cooldown_until_ms || 0),
+            cells: [
+              buildUsageCellHtml(h5, brand + " 5h", p.five_hour_reset || p.fiveHourReset || p.h5_reset || p.resetTime || p.reset_at || ""),
+              buildUsageCellHtml(wk, brand + " Weekly", p.weekly_reset || p.weeklyReset || p.wk_reset || "")
+            ]
+          });
+        }
+      } else if (rawProv && typeof rawProv === "object") {
+        const order = [
+          ["minimax", "MiniMax"],
+          ["claude", "Claude"],
+          ["chatgpt", "ChatGPT"],
+          ["deepseek", "DeepSeek"],
+          ["aistudio", "AI Studio"],
+          ["opencode", "OpenCode"],
+          ["puter", "Puter"],
+          ["freebuff", "Freebuff"]
+        ];
+        for (let oi = 0; oi < order.length; oi++) {
+          const key = order[oi][0];
+          const defaultBrand = order[oi][1];
+          const entry = rawProv[key];
+          if (!entry) continue;
+          const list = Array.isArray(entry) ? entry : (Array.isArray(entry.accounts) ? entry.accounts : [entry]);
+          for (let j = 0; j < list.length; j++) {
+            const p = list[j];
+            if (!p || typeof p !== "object") continue;
+            const statusStr = String(p.status || "").toLowerCase();
+            const suspended = p.suspended === true || statusStr === "suspended";
+            const paused = p.paused === true || p.inPool === false || p.in_pool === false || statusStr === "paused" || statusStr === "off";
+            const u = p.quota || p.usage || p;
+            const h5 = u.fiveHour !== undefined ? u.fiveHour : (u.five_hour !== undefined ? u.five_hour : (u.h5 !== undefined ? u.h5 : u.daily));
+            const wk = u.weekly !== undefined ? u.weekly : (u.wk !== undefined ? u.wk : u.wallet);
+            const brand = String(p.brand || defaultBrand);
+            provRows.push({
+              brand: brand,
+              plan: String(p.plan || p.planType || "").trim(),
+              familyId: classifyFamily(brand, brand, key),
+              active: Boolean(p.active && !paused && !suspended),
+              paused: paused,
+              pausedLabel: statusStr === "off" ? "Off" : "Paused",
+              suspended: suspended,
+              statusTag: !paused && !suspended && p.tag ? String(p.tag) : "",
+              cooldownUntilMs: Number(p.cooldownUntilMs || p.cooldown_until_ms || 0),
+              cells: [
+                buildUsageCellHtml(h5, brand + " 5h", ""),
+                buildUsageCellHtml(wk, brand + " Weekly", "")
+              ]
+            });
+          }
+        }
       }
     }
-    const statusText = opts && opts.refreshing ? "Refreshing..." : (rows.length > 0 ? "Live quota" : "Quota unknown");
+
+    if (agyRows.length > 0) {
+      matrixHtml += buildUsageSectionHeadHtml("Antigravity", ["G 5h", "G Wk", "C 5h", "C Wk"], "agy-usage-cols-4");
+      for (let i = 0; i < agyRows.length; i++) {
+        const r = agyRows[i];
+        matrixHtml += buildUsageAcctRowHtml({
+          familyId: r.familyId,
+          brand: r.brand,
+          plan: r.plan,
+          active: r.active,
+          paused: r.paused,
+          pausedLabel: r.pausedLabel,
+          suspended: r.suspended,
+          cooldownUntilMs: r.cooldownUntilMs,
+          cells: r.cells,
+          colsClass: "agy-usage-cols-4"
+        });
+      }
+    }
+
+    if (provRows.length > 0) {
+      matrixHtml += buildUsageSectionHeadHtml("Providers", ["5h", "Wk"], "agy-usage-cols-2");
+      for (let i = 0; i < provRows.length; i++) {
+        const r = provRows[i];
+        matrixHtml += buildUsageAcctRowHtml({
+          familyId: r.familyId,
+          brand: r.brand,
+          plan: r.plan,
+          active: r.active,
+          paused: r.paused,
+          pausedLabel: r.pausedLabel,
+          suspended: r.suspended,
+          statusTag: r.statusTag,
+          cooldownUntilMs: r.cooldownUntilMs,
+          cells: r.cells,
+          colsClass: "agy-usage-cols-2"
+        });
+      }
+    }
+
+    if (!matrixHtml) {
+      const msg = opts && opts.refreshing ? "Fetching live quota..." : "Quota unknown";
+      matrixHtml = '<div class="agy-menu-usage-loading">' + escapeHtml(msg) + "</div>";
+    }
+
     return (
-      '<div role="menu" data-agy-usage-flyout="1" data-side="right" data-align="start" data-open="" aria-label="Model Usage" ' +
-      'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-usage-flyout min-w-64 max-w-80 max-h-[min(360px,calc(100vh-120px))] overflow-y-auto">' +
+      '<div role="menu" data-agy-usage-flyout="1" data-side="right" data-align="start" data-open="" aria-label="Usage" ' +
+      'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-usage-flyout agy-menu-usage-submenu max-h-[min(72vh,520px)] overflow-y-auto">' +
       '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '">' +
-      "<span>Model Usage</span>" +
-      '<span class="csg-usage-status">' + escapeHtml(statusText) + "</span>" +
+      "<span>Usage</span>" +
       "</div>" +
-      '<div class="csg-usage-list">' + body + "</div>" +
+      '<div class="agy-usage-matrix">' + matrixHtml + "</div>" +
       "</div>"
     );
   }
@@ -2521,7 +2762,7 @@
     const margin = 8;
     const topMargin = (vw <= 767) ? Math.max(margin, 56) : (isProvider ? Math.max(margin, 44) : margin);
     const maxH = isUsage
-      ? Math.min(360, Math.max(180, vh - 120))
+      ? Math.min(520, Math.round(vh * 0.72), Math.max(200, vh - 24))
       : isProvider
         ? Math.min(420, Math.max(180, vh - topMargin - margin - 48))
         : Math.min(480, Math.max(180, vh - margin * 2));
@@ -2531,7 +2772,7 @@
     flyEl.style.overflowY = "auto";
     flyEl.style.overscrollBehavior = "contain";
     const flyRect = flyEl.getBoundingClientRect();
-    const flyW = Math.min(vw - margin * 2, Math.max(flyEl.offsetWidth || 0, flyRect.width || (isUsage ? 272 : 176)));
+    const flyW = Math.min(vw - margin * 2, Math.max(flyEl.offsetWidth || 0, flyRect.width || (isUsage ? 380 : 176)));
     const flyH = Math.min(maxH, Math.max(flyEl.offsetHeight || 0, flyRect.height || 124));
     const gapPx = 4;
     let left = popRect.right + gapPx;
