@@ -2637,6 +2637,46 @@ body:not([data-csg-destination="Conversation"]) #csg-slot-chat {
   word-break: break-word;
 }
 
+/* Verbatim Antigravity compact right-aligned user bubble & reply action buttons */
+[data-testid="user-message"] [data-testid="user-input-step"] {
+  align-items: flex-end;
+}
+
+[data-testid="user-message"] .agy-user-bubble-frame {
+  width: fit-content;
+  max-width: 100%;
+}
+
+[data-testid="user-message"] .agy-user-bubble {
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 12px;
+}
+
+[data-testid="user-message"]:hover [data-testid="user-message-actions"],
+[data-testid="user-message"]:focus-within [data-testid="user-message-actions"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+[data-testid="cascade-system-message-toolbar"] button {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+
+[data-testid="cascade-system-message-toolbar"] button:hover {
+  color: var(--foreground);
+  background: var(--secondary);
+}
+
+[data-testid="cascade-system-message-toolbar"] button[aria-pressed="true"] {
+  color: var(--agy-theme-accent, var(--primary));
+}
+
 .csg-live-chat-thread .csg-msg-assistant,
 .csg-msg.csg-msg-assistant {
   display: block !important;

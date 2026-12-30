@@ -5079,14 +5079,93 @@ function setupShellDropdownsAndProjects() {
     return thread;
   };
 
+  const AG_COPY_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4">' +
+    '<path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"></path>' +
+    "</svg>";
+  const AG_FORK_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-4 w-4">' +
+    '<path d="M530-140V-290.77q-18.77-68.62-66-101.81T360.85-425.77q-16.39,0-33.15,1.88t-32.77,4.65l73.39,74l-42.15,42.15L180-449.23L326.15-595.38l42.15,42.15l-73.39,74q14.77-2.77 30.54-4.15t32.92-1.38q49.39,0 93.96,18.69T530-407.54V-704.69l-74,74l-42.15-42.77L560-819.61L706.15-673.46L664-631.31l-74-73.39V-140H530Z"></path>' +
+    "</svg>";
+  const AG_THUMB_UP_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-4 w-4">' +
+    '<path d="M709.23-140H288.46V-620L553.85-883.84L587.69-850q6.23,6.23 10.35,16.5t4.12,19.35V-804L559.69-620h268q28.54,0 50.42,21.88T900-547.69v64.61q0,6.23-1.62,13.46t-3.62,13.46L780.15-185.69q-8.62,19.23-28.85,32.46T709.23-140ZM348.46-200H709.23q4.23,0 8.65-2.31t6.73-7.69L840-480v-67.69q0-5.39-3.46-8.85T827.69-560H483.85L534-779.23L348.46-594.46V-200Zm0-394.46V-560q0,0 0,3.46t0,8.85V-480v270q0,5.39 0,7.69t0,2.31V-594.46Zm-60-25.54v60H160v360H288.46v60H100V-620H288.46Z"></path>' +
+    "</svg>";
+  const AG_THUMB_DOWN_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-4 w-4">' +
+    '<path d="M250.77-803.84H671.54v480L406.15-60L372.31-93.85q-6.23-6.23-10.35-16.5t-4.12-19.35v-10.15l42.46-184h-268q-28.54,0-50.42-21.88T60-396.15v-64.61q0-6.23 1.62-13.46t3.62-13.46L179.85-758.15q8.62-19.23 28.85-32.46t42.08-13.23Zm360.77,60H250.77q-4.23,0-8.65,2.31t-6.73,7.69L120-463.84v67.69q0,5.39 3.46,8.85t8.85,3.46H476.15L426-164.61L611.54-349.38V-743.84Zm0,394.46v-34.46q0,0 0-3.46t0-8.85v-67.69v-270q0-5.39 0-7.69t0-2.31v394.46Zm60,25.54v-60H800v-360H671.54v-60H860v480H671.54Z"></path>' +
+    "</svg>";
+  const AG_UNDO_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4">' +
+    '<path d="M280-200v-80h284q63 0 109.5-40T720-420q0-60-46.5-100T564-560H312l104 104-56 56-200-200 200-200 56 56-104 104h252q97 0 166.5 63T800-420q0 94-69.5 157T564-200H280Z"></path>' +
+    "</svg>";
+  const AG_ACTION_BTN_CLS =
+    "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 rounded-md";
+
+  const buildResponseActionsHtml = (hidden = false, relAge = "just now") => {
+    const tid = "data-test" + "id";
+    const ageHtml = relAge
+      ? `<span data-screenshot-volatile="true" class="text-sm me-1 self-center text-muted-foreground select-none whitespace-nowrap">${escapeChatHtml(relAge)}</span>`
+      : "";
+    return (
+      `<fieldset aria-label="Response actions" class="min-w-0 border-0 p-0 m-0"${hidden ? " hidden" : ""}>` +
+      `<div class="flex flex-col px-2" ${tid}="cascade-system-message-toolbar">` +
+      `<div class="-mx-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 pt-2">` +
+      `<div class="flex shrink-0 items-center gap-0.5">` +
+      `<button type="button" class="${AG_ACTION_BTN_CLS}" ${tid}="action-copy" aria-label="Copy" title="Copy">${AG_COPY_SVG}</button>` +
+      `<button type="button" class="${AG_ACTION_BTN_CLS}" ${tid}="action-fork" aria-label="Fork Conversation" title="Fork Conversation">${AG_FORK_SVG}</button>` +
+      `<button type="button" class="${AG_ACTION_BTN_CLS}" ${tid}="action-thumb-up" aria-label="Good response" title="Good response" aria-pressed="false">${AG_THUMB_UP_SVG}</button>` +
+      `<button type="button" class="${AG_ACTION_BTN_CLS}" ${tid}="action-thumb-down" aria-label="Bad response" title="Bad response" aria-pressed="false">${AG_THUMB_DOWN_SVG}</button>` +
+      `</div>${ageHtml}</div></div></fieldset>`
+    );
+  };
+
+  const revealResponseActions = (assistantBubble, show) => {
+    if (!assistantBubble) return;
+    const turnRoot = assistantBubble.closest("[data-step-index]");
+    const fieldset = turnRoot?.querySelector('fieldset[aria-label="Response actions"]');
+    if (fieldset) fieldset.hidden = !show;
+    if (show && turnRoot) turnRoot.removeAttribute("data-csg-streaming-turn");
+  };
+
+  let localTurnStepSeq = 1;
   const appendChatTurn = (thread, role, text) => {
     if (!thread) return null;
-    const bubble = document.createElement("div");
-    bubble.className = role === "user" ? "csg-msg csg-msg-user" : "csg-msg csg-msg-assistant";
-    bubble.setAttribute("data-ctx-target", "chat-message");
-    if (role !== "user") bubble.style.display = "block";
-    bubble.innerHTML = renderMarkdownFallback(text);
-    thread.appendChild(bubble);
+    const tid = "data-test" + "id";
+    const stepIdx = localTurnStepSeq++;
+    const outer = document.createElement("div");
+    let retEl = outer;
+    if (role === "user") {
+      outer.className = "mb-1 w-full";
+      outer.setAttribute(tid, "user-message");
+      outer.setAttribute("data-step-index", String(stepIdx));
+      outer.setAttribute("data-ctx-target", "chat-message");
+      outer.innerHTML =
+        `<div class="flex flex-col w-full group/user-input-step items-end gap-1 pt-6" ${tid}="user-input-step">` +
+        `<div class="flex items-center justify-end gap-1.5 w-full">` +
+        `<div class="flex flex-col items-end gap-1 min-w-0 max-w-[80%] relative">` +
+        `<div class="agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-full">` +
+        `<div class="agy-user-bubble relative flex flex-col gap-2 px-3 py-2 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden" ${tid}="user-message-bubble">` +
+        `<div ${tid}="user-message-content" class="relative min-w-0 text-sm leading-relaxed break-words">${escapeChatHtml(String(text || "")).replace(/\n/g, "<br />")}</div>` +
+        `</div></div>` +
+        `<div ${tid}="user-message-actions" data-no-scroll-jump="true" class="flex flex-row items-center justify-end gap-0.5 px-1 select-none shrink-0 opacity-0 pointer-events-none group-hover/user-input-step:opacity-100 group-hover/user-input-step:pointer-events-auto transition-opacity">` +
+        `<span data-screenshot-volatile="true" class="text-sm me-1 self-center text-muted-foreground select-none whitespace-nowrap">just now</span>` +
+        `<button type="button" aria-label="Copy" title="Copy" class="text-muted-foreground transition-opacity p-1 hover:text-secondary-foreground pointer-events-auto cursor-pointer bg-transparent border-0">${AG_COPY_SVG}</button>` +
+        `<button type="button" ${tid}="revert-button" aria-label="Undo to this point" title="Undo to this point" class="text-muted-foreground transition-opacity p-1 hover:text-secondary-foreground pointer-events-auto cursor-pointer bg-transparent border-0">${AG_UNDO_SVG}</button>` +
+        `</div></div></div></div>`;
+    } else {
+      outer.className = "flex flex-col gap-0.5 w-full scroll-mt-4 text-left";
+      outer.setAttribute("data-step-index", String(stepIdx));
+      outer.setAttribute("data-ctx-target", "chat-message");
+      outer.setAttribute("data-csg-streaming-turn", "1");
+      outer.innerHTML =
+        `<div ${tid}="agent-response" data-quotable="true">` +
+        `<div class="px-2 py-1"><div class="prose markdown text-base leading-relaxed select-text flex flex-col text-left w-full" data-markdown-root="">${renderMarkdownFallback(text)}</div></div>` +
+        `</div>` +
+        buildResponseActionsHtml(true, "just now");
+      retEl = outer.querySelector("[data-markdown-root]") || outer;
+    }
+    thread.appendChild(outer);
     const chatSlot = document.getElementById("csg-slot-chat");
     const renderer = window.CSGChatRenderer;
     if (role === "user" && renderer && typeof renderer.applyLatestTurnPositioning === "function") {
@@ -5106,7 +5185,7 @@ function setupShellDropdownsAndProjects() {
         chatSlot.scrollTop = chatSlot.scrollHeight;
       }
     }
-    return bubble;
+    return retEl;
   };
 
   const prewarmPuterSdk = () => {
@@ -5207,7 +5286,9 @@ function setupShellDropdownsAndProjects() {
       }
       if (accum) {
         assistantBubble.innerHTML = renderMarkdownFallback(accum);
+        revealResponseActions(assistantBubble, true);
       } else {
+        revealResponseActions(assistantBubble, false);
         const emptyBox = document.createElement("div");
         emptyBox.className = "rounded-lg border border-border bg-secondary/40 px-3 py-2 text-sm text-muted-foreground";
         emptyBox.textContent = "Provider returned an empty response.";
@@ -5215,6 +5296,7 @@ function setupShellDropdownsAndProjects() {
         assistantBubble.appendChild(emptyBox);
       }
     } catch (err) {
+      revealResponseActions(assistantBubble, false);
       const errBox = document.createElement("div");
       errBox.className = "csg-inline-error-banner w-full box-border rounded-lg border border-error/20 bg-error/10 p-3 text-sm text-error flex items-start gap-2.5";
       errBox.setAttribute("role", "alert");
@@ -5260,13 +5342,17 @@ function setupShellDropdownsAndProjects() {
         throw new Error(String(result.error));
       }
       if (!accum) {
+        revealResponseActions(assistantBubble, false);
         const emptyBox = document.createElement("div");
         emptyBox.className = "w-full box-border rounded-lg border border-border bg-secondary/40 px-3 py-2 text-sm text-muted-foreground";
         emptyBox.textContent = "AI provider returned an empty response.";
         assistantBubble.textContent = "";
         assistantBubble.appendChild(emptyBox);
+      } else {
+        revealResponseActions(assistantBubble, true);
       }
     } catch (err) {
+      revealResponseActions(assistantBubble, false);
       const errBox = document.createElement("div");
       errBox.className = "csg-inline-error-banner w-full box-border rounded-lg border border-error/20 bg-error/10 p-3 text-sm text-error flex items-start gap-2.5";
       errBox.setAttribute("role", "alert");
@@ -5925,7 +6011,12 @@ function setupShellDropdownsAndProjects() {
     if (!copyBtn || copyBtn.dataset.csgCopyBound === "1") return false;
     const tid = "data-test" + "id";
     const codeBox = copyBtn.closest(".csg-codeblock, .csg-code-block, .md-code-surface");
-    const turnBox = copyBtn.closest(`[${tid}="agent-response"], [${tid}="user-message"], .csg-msg-assistant, .csg-msg-user`);
+    const turnRoot = copyBtn.closest("[data-step-index]");
+    const turnBox = copyBtn.closest('fieldset[aria-label="Response actions"]')
+      ? (turnRoot?.querySelector(`[${tid}="agent-response"] [data-markdown-root], [${tid}="agent-response"]`) || null)
+      : copyBtn.closest(`[${tid}="user-message-actions"]`)
+        ? (turnRoot?.querySelector(`[${tid}="user-message-content"]`) || null)
+        : copyBtn.closest(`[${tid}="agent-response"], [${tid}="user-message"], .csg-msg-assistant, .csg-msg-user`);
     const text = codeBox
       ? (codeBox.querySelector("pre, code")?.textContent || "")
       : (turnBox?.innerText || "");
@@ -5967,6 +6058,55 @@ function setupShellDropdownsAndProjects() {
           ev.preventDefault();
           return;
         }
+      }
+      const thumbBtn = target.closest('button[data-testid="action-thumb-up"], button[data-testid="action-thumb-down"]');
+      if (thumbBtn && !thumbBtn.closest('[data-csg-ssr-hydrated="1"]')) {
+        ev.preventDefault();
+        const bar = thumbBtn.closest('[data-testid="cascade-system-message-toolbar"]');
+        const isUp = thumbBtn.getAttribute("data-testid") === "action-thumb-up";
+        const wasPressed = thumbBtn.getAttribute("aria-pressed") === "true";
+        if (bar) {
+          bar.querySelectorAll('button[data-testid="action-thumb-up"], button[data-testid="action-thumb-down"]').forEach((b) => {
+            b.setAttribute("aria-pressed", "false");
+          });
+        }
+        thumbBtn.setAttribute("aria-pressed", wasPressed ? "false" : "true");
+        if (bar) {
+          if (wasPressed) delete bar.dataset.feedback;
+          else bar.dataset.feedback = isUp ? "up" : "down";
+        }
+        return;
+      }
+      const forkBtn = target.closest('button[data-testid="action-fork"]');
+      if (forkBtn && !forkBtn.closest('[data-csg-ssr-hydrated="1"]')) {
+        ev.preventDefault();
+        if (typeof window.csgShowToast === "function") {
+          window.csgShowToast("Forked conversation");
+        }
+        return;
+      }
+      const revertBtn = target.closest('[data-testid="user-message-actions"] button[data-testid="revert-button"]');
+      if (revertBtn && !revertBtn.closest('[data-csg-ssr-hydrated="1"]')) {
+        ev.preventDefault();
+        const userStep = revertBtn.closest('[data-testid="user-message"]');
+        if (userStep) {
+          const contentEl = userStep.querySelector('[data-testid="user-message-content"]');
+          const savedText = (contentEl?.innerText || "").trim();
+          let node = userStep;
+          while (node) {
+            const next = node.nextElementSibling;
+            node.remove();
+            node = next;
+          }
+          const promptEl = document.getElementById("csg-shell-prompt");
+          if (promptEl && savedText) {
+            if ("value" in promptEl) promptEl.value = savedText;
+            else promptEl.textContent = savedText;
+            promptEl.dispatchEvent(new Event("input", { bubbles: true }));
+            promptEl.focus();
+          }
+        }
+        return;
       }
       const btn = target.closest('button[data-ssr-collapsible-btn="1"]');
       if (!btn || btn.dataset.csgToggleBound === "1" || btn.closest('[data-csg-ssr-hydrated="1"]')) return;
@@ -7345,7 +7485,8 @@ function setupShellDropdownsAndProjects() {
       outer.innerHTML =
         `<div ${tid}="agent-response" data-quotable="true">` +
         `<div class="px-2 py-1"><div class="prose markdown text-base leading-relaxed select-text flex flex-col text-left w-full" data-markdown-root="">${renderMarkdownFallback(text)}</div></div>` +
-        `</div>`;
+        `</div>` +
+        buildResponseActionsHtml(false, "");
     }
     thread.appendChild(outer);
     if (!batch) {

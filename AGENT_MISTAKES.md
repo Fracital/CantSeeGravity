@@ -178,3 +178,11 @@ Entries are append-only, plain ASCII, and short. Record one entry per distinct m
 - Root cause: Misinterpreted master's request for a mobile `Add Project` button by rendering `[data-action="empty-add-project"]` unconditionally with no desktop `display: none` rule; omitted `> span` child selector in `shell_append.css:1386-1400`.
 - Fix or rule: Added `#csg-projects-list [data-action="empty-add-project"] { display: none !important; }` in `web/ui/shell/shell_append.css`, restored `display: inline-flex !important` inside `@media (max-width: 767px)` in `web/ui/mobile/responsive_mobile.css`, tagged the button `csg-mobile-only-add-project`, set `Projects` header `min-height: 28px`, and added `> span` to the 50% muted color rule.
 - Prevention: Verify empty-state mobile helpers are hidden at `1440x900` (`0x0` rect) and visible at `390x844` before shipping.
+
+## 2026-12-30: Live browser/Puter chat turns used legacy divs without reply actions
+
+- What went wrong: `appendChatTurn()` in `web/ui/shell/shell_hydrate.js` rendered raw `.csg-msg-user` / `.csg-msg-assistant` divs with no `<fieldset aria-label="Response actions">` toolbar, no hover user Copy/Undo buttons, and un-constrained bubble width.
+- Symptom: Master's screenshot of a live Puter reply (`asdsa` / `It looks like your message might be a typo...`) showed a wide stretched user bar and zero reply action buttons (Copy, Fork, Good/Bad response, timestamp).
+- Root cause: Only `chat_thread_turns.mjs` / `chat_renderer.js` emitted the verbatim Antigravity user-bubble and response-actions DOM; the browser/Puter/API-key path in `shell_hydrate.js` bypassed them.
+- Fix or rule: Upgraded `appendChatTurn()` and `appendStructuredTurn()` fallback in `web/ui/shell/shell_hydrate.js` to emit verbatim `.agy-user-bubble-frame` / `.agy-user-bubble` (compact `fit-content` right-aligned) and `<fieldset aria-label="Response actions">` (`action-copy`, `action-fork`, `action-thumb-up`, `action-thumb-down` + timestamp), revealed on non-empty stream completion, with delegated Copy/Feedback/Fork/Undo handlers and matching CSS in `web/ui/shell/shell_append.css`.
+- Prevention: Test a real browser-sent user+assistant turn visually at `1440x900` whenever touching chat rendering so both SSR/backend and Puter/API-key paths stay 1:1 with Antigravity.

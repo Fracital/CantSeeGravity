@@ -5557,6 +5557,7 @@ export function sweepChatThreadIntegrity(rootEl) {
   };
   const arNodes = rootEl.querySelectorAll(arSel);
   for (const ar of arNodes) {
+    if (ar.parentElement?.getAttribute?.("data-csg-streaming-turn") === "1") continue;
     if (!hasTurnVisibleProse(ar)) {
       ar.removeAttribute("data-test" + "id");
       const parentTurn = ar.parentElement;
@@ -5593,6 +5594,7 @@ export function sweepChatThreadIntegrity(rootEl) {
       removeToolbarEl(tb);
       continue;
     }
+    if (turnWrap.getAttribute?.("data-csg-streaming-turn") === "1") continue;
     if (!hasTurnVisibleProse(turnWrap)) {
       removeToolbarEl(tb);
       if (typeof turnWrap.querySelectorAll === "function") {
