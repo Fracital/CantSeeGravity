@@ -2138,10 +2138,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
           <div class="text-sm text-muted-foreground">No external provider accounts configured.</div>
         </div>`;
 
-    const liveActivityLine = stats
-      ? (stats.source === "local-ledger"
-        ? `Local ledger &middot; ${(Number(stats.requestsTotal) || 0).toLocaleString()} requests &middot; ${((Number(stats.tokensIn) || 0) + (Number(stats.tokensOut) || 0)).toLocaleString()} tokens &middot; Next reset in ${escHtml(stats.resetIn)}`
-        : `Active conversations: ${Number(stats.conversationsRunning) || 0} running / ${Number(stats.conversationsTotal) || 0} total &middot; ${(Number(stats.stepsTotal) || 0).toLocaleString()} steps &middot; Next reset in ${escHtml(stats.resetIn)}`)
+    const liveActivityLine = stats && stats.source !== "local-ledger"
+      ? `Active conversations: ${Number(stats.conversationsRunning) || 0} running / ${Number(stats.conversationsTotal) || 0} total &middot; ${(Number(stats.stepsTotal) || 0).toLocaleString()} steps &middot; Next reset in ${escHtml(stats.resetIn)}`
       : "Manage your plan, model quota, and credits.";
 
     return `

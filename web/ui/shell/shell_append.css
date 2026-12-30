@@ -744,8 +744,7 @@ body[data-csg-destination="NewRun"] #new-conversation-button > span.truncate,
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09), inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 1px 3px rgb(0 0 0 / 0.4);
   color: var(--agy-theme-accent, var(--primary));
   text-shadow: none;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration: none;
 }
 
 #new-conversation-button:hover svg,
@@ -976,8 +975,7 @@ html.agy-custom-theme-active #new-conversation-button:hover {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09), inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 1px 3px rgb(0 0 0 / 0.4) !important;
   color: var(--agy-theme-accent, var(--primary)) !important;
   font-size: var(--dm-text-base);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration: none;
 }
 
 html.agy-custom-theme-active #automations-button,
@@ -1236,7 +1234,7 @@ html.agy-bg-active.agy-bg-glass #csg-slot-aux,
   overflow: hidden;
   pointer-events: none;
   border-left: 0;
-  transition: width 500ms var(--ease-expo-out), opacity 200ms ease;
+  transition: width 200ms var(--ease-expo-out), opacity 180ms ease;
 }
 
 body:not([data-aux-open="true"]) #aux-side-panel {

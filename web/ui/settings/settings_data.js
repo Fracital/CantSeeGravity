@@ -523,7 +523,7 @@ export const SETTINGS_PANES = Object.freeze([
     slug: "keyboard_shortcuts",
     section: "preferences",
     label: "Keyboard Shortcuts",
-    title: "Shortcuts",
+    title: "Keyboard Shortcuts",
     subtitle: "Keyboard shortcuts for quick navigation and control.",
     icon: "keyboard_shortcuts",
     navRect: { x: 442, y: 271, w: 170, h: 20 },

@@ -344,6 +344,12 @@ function serveFile(res, filePath) {
 
 function createCombinedServer(renderedPages) {
   return startStaticServer((rel, _req, res) => {
+    // 0. Prevent bootstrapSsrSessionOnce() self-reload loop on static dist/web/ servers
+    if (rel === "/api/ssr/session") {
+      res.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end('{"ok":false,"authenticated":false}');
+      return true;
+    }
     // 1. Virtual Antigravity live_rip HTML wrapper pages
     if (rel.startsWith("/__ag_surface__/")) {
       const key = rel.slice("/__ag_surface__/".length);
@@ -619,7 +625,6 @@ const DOM_STATS_EXPR = (rootSelList) => `
       }
     } catch {}
   }
-  if (!root) root = document.body || document.documentElement;
   if (!root) {
     return {
       foundSelector: "none",
@@ -1077,24 +1082,25 @@ async function main() {
 
       // Load Darkmatter once per viewport and let it hydrate past any boot redirect
       await dmCdp.send("Page.bringToFront");
-      await dmCdp.send("Page.navigate", { url: `${server.url}/?new=1` });
+      await dmCdp.send("Page.navigate", { url: `${server.url}/?new=1&legacy=1` });
       await sleep(800);
       await waitForBody(dmCdp, `${server.url}/`, 8000);
-      // Wait for real shell nodes + hydration to settle
+      // Wait for real shell nodes + hydration + CSS to settle (avoid Times New Roman / 0px HTML shell)
       const hydStart = Date.now();
       while (Date.now() - hydStart < 10000) {
         const ready = await dmCdp.eval(`
           const sb = document.querySelector("#sidebar-pane");
           const ab = document.querySelector("#agent-input-box");
           const btn = document.querySelector('[data-testid="settings-button"]');
-          if (!sb || !ab || !btn) return false;
+          if (!sb || !ab || !btn || !document.body) return false;
           const r = ab.getBoundingClientRect();
-          return r.width > 200 && r.height > 40 && document.readyState !== "loading";
+          const ff = (getComputedStyle(document.body).fontFamily || "").toLowerCase();
+          return r.width > 200 && r.height > 40 && !ff.includes("times new roman") && document.readyState !== "loading";
         `).catch(() => false);
         if (ready) break;
         await sleep(220);
       }
-      await sleep(700);
+      await sleep(900);
 
       for (const surface of validSurfaces) {
         try {

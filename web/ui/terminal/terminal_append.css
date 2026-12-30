@@ -335,11 +335,15 @@
 /* --- Neutral focus rings (no jarring hot-pink or blue outlines) --- */
 #bottom-terminal-panel button:focus:not(:focus-visible),
 #terminal-output-card button:focus:not(:focus-visible),
-.csg-term-input:focus,
-.csg-term-input:focus-visible,
-.csg-term-input:focus:not(:focus-visible) {
-  outline: none !important;
+#bottom-terminal-panel .csg-term-input,
+#bottom-terminal-panel .csg-term-input:focus,
+#bottom-terminal-panel .csg-term-input:focus-visible,
+#bottom-terminal-panel .csg-term-input:focus:not(:focus-visible) {
+  border: 0 !important;
+  outline: 0 !important;
+  outline-offset: 0 !important;
   box-shadow: none !important;
+  background: transparent !important;
 }
 
 #bottom-terminal-panel button:focus-visible,
