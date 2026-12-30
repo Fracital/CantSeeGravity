@@ -21,7 +21,7 @@
     } while (0)
 
 static void test_arena_and_budget(void) {
-    uint8_t backing[4096];
+    _Alignas(16) uint8_t backing[4096];
     csg_arena_t a;
     CHECK(csg_arena_init_buffer(&a, backing, sizeof(backing)));
 

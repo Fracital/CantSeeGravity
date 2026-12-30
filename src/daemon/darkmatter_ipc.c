@@ -383,6 +383,25 @@ static int ipc_verify_peer_cred(const dm_ipc_server_t *srv, int fd,
     if (uid_out) *uid_out = (uint32_t)cred.uid;
     if (gid_out) *gid_out = (uint32_t)cred.gid;
     return 0;
+#elif defined(__APPLE__) && defined(LOCAL_PEERPID)
+    pid_t peer_pid = 0;
+    socklen_t plen = (socklen_t)sizeof(peer_pid);
+    uid_t euid = (uid_t)-1;
+    gid_t egid = (gid_t)-1;
+    (void)srv;
+    if (getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &peer_pid, &plen) != 0 || peer_pid <= 0) {
+        return -1;
+    }
+    if (getpeereid(fd, &euid, &egid) != 0) {
+        return -1;
+    }
+    if (euid != geteuid() || egid != getegid()) {
+        return -1;
+    }
+    if (pid_out) *pid_out = (int32_t)peer_pid;
+    if (uid_out) *uid_out = (uint32_t)euid;
+    if (gid_out) *gid_out = (uint32_t)egid;
+    return 0;
 #else
     (void)srv;
     (void)fd;
