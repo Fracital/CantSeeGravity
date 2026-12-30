@@ -22,5 +22,17 @@ add_library(csg_mobile SHARED
 )
 
 target_include_directories(csg_mobile PRIVATE "${CSG_ROOT}/src")
-target_compile_options(csg_mobile PRIVATE -Wall -Wextra -Werror -Wpedantic)
+target_compile_options(csg_mobile PRIVATE
+  -Wall -Wextra -Werror -Wpedantic
+  -O3 -flto=thin -ffunction-sections -fdata-sections -fvisibility=hidden -fomit-frame-pointer -DNDEBUG
+)
+target_link_options(csg_mobile PRIVATE
+  -flto=thin
+  -Wl,--no-undefined
+  -Wl,--gc-sections
+  -Wl,--icf=safe
+  -Wl,--strip-all
+  -Wl,-z,max-page-size=16384
+  -Wl,--build-id=none
+)
 target_link_libraries(csg_mobile PRIVATE m log)

@@ -32,6 +32,9 @@
 #include <string.h>
 
 #define CSG_APP_VERSION "0.1.0"
+#define CSG_API_BASE "https://api.kali.best"
+#define CSG_UPDATES_URL "https://api.kali.best/v1/updates"
+#define CSG_PINNED_ED25519_PUBKEY_HEX "3a5628800711db27a8a2c318ee90af761429836d39132a6cea51bd0c61f5179f"
 
 /* Static arena & snapshot buffers: zero heap allocations on startup or tick. */
 static unsigned char g_ide_arena[CSG_IDE_DEFAULT_ARENA_BYTES];
@@ -47,6 +50,7 @@ static void print_version(void) {
 int main(int argc, char **argv) {
     bool want_version = false;
     bool want_health = false;
+    bool want_api_info = false;
     const char *snapshot_override = NULL;
 
     for (int i = 1; i < argc; ++i) {
@@ -54,16 +58,28 @@ int main(int argc, char **argv) {
             want_version = true;
         } else if (strcmp(argv[i], "--health") == 0) {
             want_health = true;
+        } else if (strcmp(argv[i], "--api-info") == 0) {
+            want_api_info = true;
         } else if (strcmp(argv[i], "--snapshot") == 0 && i + 1 < argc) {
             snapshot_override = argv[++i];
         } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
-            printf("Usage: darkmatter [--version] [--health] [--snapshot <path>]\n");
+            printf("Usage: darkmatter [--version] [--health] [--api-info] [--snapshot <path>]\n");
             return 0;
         }
     }
 
     if (want_version) {
         print_version();
+        return 0;
+    }
+
+    if (want_api_info) {
+        printf("{\"ok\":true,\"version\":\"%s\",\"api_base\":\"%s\","
+               "\"updates_url\":\"%s\",\"ed25519_pubkey_hex\":\"%s\"}\n",
+               CSG_APP_VERSION,
+               CSG_API_BASE,
+               CSG_UPDATES_URL,
+               CSG_PINNED_ED25519_PUBKEY_HEX);
         return 0;
     }
 

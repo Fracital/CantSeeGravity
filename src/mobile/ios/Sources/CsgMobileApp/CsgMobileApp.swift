@@ -95,6 +95,7 @@ public final class MobileCoreController: NSObject, ObservableObject, WKScriptMes
 public struct MobileWebView: UIViewRepresentable {
     public static let appName = "Darkmatter"
     public static let defaultURL = URL(string: "https://kali.best/")!
+    public static let apiBaseURL = "https://api.kali.best"
 
     @ObservedObject var controller: MobileCoreController
     let htmlURL: URL
@@ -108,6 +109,12 @@ public struct MobileWebView: UIViewRepresentable {
         let cfg = WKWebViewConfiguration()
         cfg.applicationNameForUserAgent = Self.appName
         cfg.userContentController.add(controller, name: "csgMobile")
+        let apiScript = WKUserScript(
+            source: "window.__CSG_API_BASE__ = '\(Self.apiBaseURL)';",
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        )
+        cfg.userContentController.addUserScript(apiScript)
         let view = WKWebView(frame: .zero, configuration: cfg)
         view.isOpaque = false
         view.backgroundColor = UIColor(red: 0.067, green: 0.067, blue: 0.078, alpha: 1.0)

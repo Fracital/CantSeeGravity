@@ -266,7 +266,7 @@ else
     fetch_file "$RELEASE_URL/SHA256SUMS.sig" "$SIG_FILE" ||
       die "could not download $RELEASE_URL/SHA256SUMS.sig (fail-closed). Nothing was installed or changed."
     PINNED_PUB_PEM="$TMP_DIR/release_ed25519.pub.pem"
-    printf '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$PINNED_PUBKEY_B64" > "$PINNED_PUB_PEM"
+    printf '%s\n%s\n%s\n' "-----BEGIN PUBLIC KEY-----" "$PINNED_PUBKEY_B64" "-----END PUBLIC KEY-----" > "$PINNED_PUB_PEM"
     openssl pkeyutl -verify -pubin -inkey "$PINNED_PUB_PEM" -rawin -in "$SUMS_FILE" -sigfile "$SIG_FILE" >/dev/null 2>&1 ||
       die "Ed25519 signature verification FAILED for SHA256SUMS (key $PINNED_PUBKEY_HEX). Possible MITM or tampered release. Nothing was installed or changed."
     echo "$PROG: verified Ed25519 signature ($PINNED_PUBKEY_HEX)"

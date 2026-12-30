@@ -5077,6 +5077,15 @@ function setupShellDropdownsAndProjects() {
   if (typeof window !== "undefined" && ENV_API_BASE && !window.__CSG_API_BASE__) {
     window.__CSG_API_BASE__ = ENV_API_BASE;
   }
+  if (typeof window !== "undefined" && !window.darkmatterApi) {
+    import("/ui/sync/darkmatter_api_client.js")
+      .then((mod) => {
+        if (mod && typeof mod.createDarkmatterApiClient === "function" && !window.darkmatterApi) {
+          window.darkmatterApi = mod.createDarkmatterApiClient({ baseUrl: ENV_API_BASE || undefined });
+        }
+      })
+      .catch(() => {});
+  }
   const escapeChatHtml = (s) =>
     String(s || "")
       .replace(/&/g, "&amp;")
@@ -15922,6 +15931,7 @@ function setupShellDropdownsAndProjects() {
         `<code style="display:block;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;font-family:var(--font-mono,monospace);font-size:11px;line-height:1.45;color:var(--foreground,#fbf3e4);">${INSTALL_CMD}</code>` +
         `<button type="button" data-dl-copy="1" aria-label="Copy install command" title="Copy command" class="rounded-md border border-border bg-muted/60 hover:bg-secondary flex items-center justify-center cursor-pointer transition-colors" style="position:absolute;top:6px;right:6px;width:24px;height:24px;color:inherit;">${COPY_ICON_SVG}</button>` +
         `</div>` +
+        `<div data-dl-manifest="1" style="display:none;flex-direction:column;gap:4px;padding-top:2px;"></div>` +
         `</div>` +
         `<div style="height:1px;background:var(--border,rgba(255,255,255,0.08));margin:2px 0;"></div>` +
         `<button type="button" role="menuitem" data-dl-export="1" ${hasThread ? "" : 'disabled aria-disabled="true"'} class="agy-overlay-item w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 ${hasThread ? "hover:bg-secondary cursor-pointer" : "opacity-50 cursor-not-allowed"} transition-colors" style="border:0;background:transparent;color:inherit;">` +
@@ -15931,6 +15941,33 @@ function setupShellDropdownsAndProjects() {
         `<span style="font-size:11.5px;line-height:15px;color:var(--muted-foreground,#87888f);">${hasThread ? "Download current transcript as Markdown" : "Open a conversation to export Markdown"}</span>` +
         `</span>` +
         `</button>`;
+
+      const manifestEl = drop.querySelector('[data-dl-manifest="1"]');
+      if (manifestEl && ENV_API_BASE) {
+        const platLabels = {
+          "linux-x64": "Linux x64",
+          "linux-arm64": "Linux ARM64",
+          "macos-arm64": "macOS Apple Silicon",
+          "macos-x64": "macOS Intel",
+          "windows-x64": "Windows x64",
+        };
+        const fetcher = (window.darkmatterApi && typeof window.darkmatterApi.getUpdateManifest === "function")
+          ? window.darkmatterApi.getUpdateManifest()
+          : fetch(`${ENV_API_BASE}/v1/updates/manifest`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null));
+        Promise.resolve(fetcher)
+          .then((m) => {
+            if (!m || !m.platforms || !drop.isConnected) return;
+            const entries = Object.entries(m.platforms).filter(([, v]) => v && typeof v.url === "string" && v.url.startsWith("https://"));
+            if (!entries.length) return;
+            const verTag = m.version ? `<span style="font-size:11px;color:var(--muted-foreground,#87888f);">Signed release ${escapeChatHtml(m.version)} (Ed25519)</span>` : "";
+            const links = entries
+              .map(([k, v]) => `<a href="${escapeChatHtml(v.url)}" rel="noopener noreferrer" class="rounded-md border border-border px-2 py-1 text-[11px] hover:bg-secondary transition-colors" style="text-decoration:none;color:var(--foreground,#ececef);">${escapeChatHtml(platLabels[k] || k)}</a>`)
+              .join("");
+            manifestEl.innerHTML = `${verTag}<div style="display:flex;flex-wrap:wrap;gap:4px;">${links}</div>`;
+            manifestEl.style.display = "flex";
+          })
+          .catch(() => {});
+      }
 
       const pwaItem = drop.querySelector('[data-dl-pwa="1"]');
       const hintEl = drop.querySelector('[data-dl-pwa-hint="1"]');

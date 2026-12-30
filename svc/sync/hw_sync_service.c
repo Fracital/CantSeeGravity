@@ -52,6 +52,10 @@
 #define AGY_SYNC_QR_MAX_TTL       3600LL
 #define AGY_SYNC_VAULT_ENTITY     "accounts.vault"
 #define AGY_SYNC_MAX_SMALL_FILE   (512u * 1024u)
+#define AGY_SYNC_SSE_MAX          128u
+#define AGY_SYNC_RL_SLOTS         256u
+#define AGY_SYNC_RL_BURST         60.0
+#define AGY_SYNC_RL_REFILL_PER_S  10.0
 
 typedef struct agy_qr_challenge {
     bool active;
@@ -59,10 +63,26 @@ typedef struct agy_qr_challenge {
     int64_t expires_sec;
 } agy_qr_challenge;
 
+typedef struct agy_sync_state agy_sync_state;
+
+typedef struct agy_sse_sub {
+    bool active;
+    char chain_id[65];
+    char device_id[65];
+    hw_app_sse_stream *stream;
+    agy_sync_state *owner;
+} agy_sse_sub;
+
+typedef struct agy_rl_bucket {
+    char ip[64];
+    double tokens;
+    int64_t last_ms;
+} agy_rl_bucket;
+
 const hw_app_module *hw_app_module_v1(void);
 int hw_app_health_v1(void *state, char *detail, size_t detail_cap);
 
-typedef struct agy_sync_state {
+struct agy_sync_state {
     sqlite3 *db;
     pthread_mutex_t mu;
     char db_path[256];
@@ -75,11 +95,15 @@ typedef struct agy_sync_state {
     csg_device_trust_store_t trust_store;
     bool enforce_device_trust;
     agy_qr_challenge qr_challenges[AGY_SYNC_QR_SLOTS];
+    agy_sse_sub sse_subs[AGY_SYNC_SSE_MAX];
+    agy_rl_bucket rl_buckets[AGY_SYNC_RL_SLOTS];
     uint64_t total_pushes;
     uint64_t total_pulls;
     uint64_t total_conflicts;
     uint64_t total_revoked;
-} agy_sync_state;
+    uint64_t total_rate_limited;
+    uint64_t total_sse_events;
+};
 
 /* ---- Utilities ---- */
 
@@ -521,6 +545,115 @@ static int verify_request_auth(
 
 /* ---- HTTP Handlers ---- */
 
+static void sse_broadcast(
+    agy_sync_state *st,
+    const char *chain_id,
+    const char *sender_device_id,
+    uint64_t seq,
+    const char *entity_id,
+    int64_t version
+) {
+    if (!st || !chain_id || !entity_id) return;
+    char frame[512];
+    int flen = snprintf(
+        frame, sizeof(frame),
+        "event: sync\ndata: {\"seq\":%llu,\"entity_id\":\"%s\",\"version\":%lld}\n\n",
+        (unsigned long long)seq, entity_id, (long long)version
+    );
+    if (flen <= 0 || (size_t)flen >= sizeof(frame)) return;
+    for (size_t i = 0; i < AGY_SYNC_SSE_MAX; ++i) {
+        agy_sse_sub *sub = &st->sse_subs[i];
+        if (!sub->active || !sub->stream || !sub->stream->send) continue;
+        if (strcmp(sub->chain_id, chain_id) != 0) continue;
+        if (sender_device_id && strcmp(sub->device_id, sender_device_id) == 0) continue;
+        if (sub->stream->send(sub->stream, frame, (size_t)flen) < 0) {
+            sub->active = false;
+            sub->stream = NULL;
+        } else {
+            st->total_sse_events++;
+        }
+    }
+}
+
+static int agy_sse_on_open(void *app_ud, hw_app_sse_stream *stream) {
+    agy_sse_sub *pending = (agy_sse_sub *)app_ud;
+    if (!pending || !pending->owner || !stream) return -1;
+    agy_sync_state *st = pending->owner;
+    pthread_mutex_lock(&st->mu);
+    int slot = -1;
+    for (size_t i = 0; i < AGY_SYNC_SSE_MAX; ++i) {
+        if (!st->sse_subs[i].active) {
+            slot = (int)i;
+            break;
+        }
+    }
+    if (slot < 0) {
+        pthread_mutex_unlock(&st->mu);
+        free(pending);
+        return -1;
+    }
+    st->sse_subs[slot] = *pending;
+    st->sse_subs[slot].active = true;
+    st->sse_subs[slot].stream = stream;
+    stream->app_ud = &st->sse_subs[slot];
+    free(pending);
+    pthread_mutex_unlock(&st->mu);
+    return 0;
+}
+
+static void agy_sse_on_close(void *app_ud, hw_app_sse_stream *stream) {
+    (void)app_ud;
+    if (!stream || !stream->app_ud) return;
+    agy_sse_sub *sub = (agy_sse_sub *)stream->app_ud;
+    if (sub->owner) {
+        pthread_mutex_lock(&sub->owner->mu);
+        sub->active = false;
+        sub->stream = NULL;
+        stream->app_ud = NULL;
+        pthread_mutex_unlock(&sub->owner->mu);
+    }
+}
+
+static bool rl_allow_ip(agy_sync_state *st, const char *ip_in) {
+    if (!st) return true;
+    const char *ip = (ip_in && ip_in[0]) ? ip_in : "unknown";
+    int64_t now = now_wall_ms();
+    int empty_slot = -1;
+    int oldest_slot = 0;
+    int64_t oldest_ms = st->rl_buckets[0].last_ms;
+    for (size_t i = 0; i < AGY_SYNC_RL_SLOTS; ++i) {
+        agy_rl_bucket *b = &st->rl_buckets[i];
+        if (b->ip[0] == '\0') {
+            if (empty_slot < 0) empty_slot = (int)i;
+            continue;
+        }
+        if (strcmp(b->ip, ip) == 0) {
+            double dt = (double)(now - b->last_ms) / 1000.0;
+            if (dt > 0.0) {
+                b->tokens += dt * AGY_SYNC_RL_REFILL_PER_S;
+                if (b->tokens > AGY_SYNC_RL_BURST) b->tokens = AGY_SYNC_RL_BURST;
+                b->last_ms = now;
+            }
+            if (b->tokens < 1.0) {
+                st->total_rate_limited++;
+                return false;
+            }
+            b->tokens -= 1.0;
+            return true;
+        }
+        if (b->last_ms < oldest_ms) {
+            oldest_ms = b->last_ms;
+            oldest_slot = (int)i;
+        }
+    }
+    int idx = (empty_slot >= 0) ? empty_slot : oldest_slot;
+    agy_rl_bucket *b = &st->rl_buckets[idx];
+    snprintf(b->ip, sizeof(b->ip), "%s", ip);
+    b->tokens = AGY_SYNC_RL_BURST - 1.0;
+    b->last_ms = now;
+    return true;
+}
+
 static int handle_push(
     agy_sync_state *st,
     const hw_app_http_req *req,
@@ -659,6 +792,9 @@ static int handle_push(
     sqlite3_exec(st->db, "COMMIT;", NULL, NULL, NULL);
     st->total_pushes++;
     audit_append(st, "sync_push", chain_id, device_id, req->client_ip, "ok");
+    if (last_seq > 0u) {
+        sse_broadcast(st, chain_id, device_id, last_seq, "sync.batch", (int64_t)last_seq);
+    }
 
     char out[128];
     snprintf(out, sizeof(out), "{\"ok\":true,\"cursor\":%llu}", (unsigned long long)last_seq);
@@ -1280,12 +1416,17 @@ static int handle_updates_route(const agy_sync_state *st, const hw_app_http_req 
     if (!req->method || (strcmp(req->method, "GET") != 0 && !is_head)) {
         return hw_app_http_resp_set_json(resp, 405, "{\"ok\":false,\"error\":\"method not allowed\"}");
     }
-    if (strcmp(sub, "manifest") == 0 || strcmp(sub, "VERSION") == 0 ||
-        strcmp(sub, "SHA256SUMS") == 0 || strcmp(sub, "SHA256SUMS.sig") == 0) {
-        const char *fname = (strcmp(sub, "manifest") == 0) ? "manifest.json" : sub;
+    if (strcmp(sub, "manifest") == 0 || strcmp(sub, "manifest.sig") == 0 ||
+        strcmp(sub, "VERSION") == 0 || strcmp(sub, "SHA256SUMS") == 0 ||
+        strcmp(sub, "SHA256SUMS.sig") == 0) {
+        const char *fname = sub;
+        if (strcmp(sub, "manifest") == 0) fname = "manifest.json";
+        else if (strcmp(sub, "manifest.sig") == 0) fname = "manifest.json.sig";
         const char *ctype = "text/plain; charset=utf-8";
         if (strcmp(fname, "manifest.json") == 0) ctype = "application/json";
-        else if (strcmp(fname, "SHA256SUMS.sig") == 0) ctype = "application/octet-stream";
+        else if (strcmp(fname, "SHA256SUMS.sig") == 0 || strcmp(fname, "manifest.json.sig") == 0) {
+            ctype = "application/octet-stream";
+        }
 
         char *buf = NULL;
         size_t len = 0u;
@@ -1601,6 +1742,7 @@ static int handle_vault_put(
     sqlite3_exec(st->db, "COMMIT;", NULL, NULL, NULL);
     st->total_pushes++;
     audit_append(st, "vault_put", chain_id, device_id, req->client_ip, "ok");
+    sse_broadcast(st, chain_id, device_id, seq, AGY_SYNC_VAULT_ENTITY, cur_ver + 1);
 
     char out[160];
     snprintf(out, sizeof(out), "{\"ok\":true,\"e2ee\":true,\"cursor\":%llu,\"version\":%lld}",
@@ -1616,7 +1758,11 @@ static void *agy_sync_init(const hw_app_host_ctx *host, char *err, size_t err_ca
         if (err && err_cap > 0u) snprintf(err, err_cap, "oom");
         return NULL;
     }
-    pthread_mutex_init(&st->mu, NULL);
+    pthread_mutexattr_t mattr;
+    pthread_mutexattr_init(&mattr);
+    pthread_mutexattr_settype(&mattr, PTHREAD_MUTEX_RECURSIVE);
+    pthread_mutex_init(&st->mu, &mattr);
+    pthread_mutexattr_destroy(&mattr);
     const char *db_env = getenv("HW_AGY_SYNC_DB");
     const char *audit_env = getenv("HW_AGY_SYNC_AUDIT");
     const char *rel_env = getenv("HW_AGY_SYNC_RELEASES_DIR");
@@ -1716,6 +1862,7 @@ static int agy_sync_on_http(void *state, const hw_app_http_req *req, hw_app_http
 
     const char *p = req->path;
     bool is_preflight = (req->method && strcmp(req->method, "OPTIONS") == 0);
+    bool is_index = (strcmp(p, "/") == 0 || strcmp(p, "/v1") == 0 || strcmp(p, "/v1/") == 0);
     bool is_sync = (strncmp(p, "/v1/sync/", 9u) == 0 || strncmp(p, "/api/sync/", 10u) == 0);
     bool is_trust = (strncmp(p, "/v1/trust/", 10u) == 0 || strncmp(p, "/api/trust/", 11u) == 0);
     bool is_vault = (strcmp(p, "/v1/accounts/vault") == 0 || strcmp(p, "/api/accounts/vault") == 0);
@@ -1725,7 +1872,7 @@ static int agy_sync_on_http(void *state, const hw_app_http_req *req, hw_app_http
                       strcmp(p, "/_hw/health") == 0);
     bool is_mcp_gate = (strncmp(p, "/api/mcp/holywisp/", 18u) == 0);
 
-    if (!is_sync && !is_trust && !is_vault && !is_updates && !is_health && !is_mcp_gate) {
+    if (!is_index && !is_sync && !is_trust && !is_vault && !is_updates && !is_health && !is_mcp_gate) {
         return 0;
     }
 
@@ -1734,6 +1881,38 @@ static int agy_sync_on_http(void *state, const hw_app_http_req *req, hw_app_http
     if (is_preflight) {
         resp->status = 204;
         return 1;
+    }
+
+    if (is_index) {
+        char ver[64];
+        char out[640];
+        pthread_mutex_lock(&st->mu);
+        read_latest_version(st, ver, sizeof(ver));
+        pthread_mutex_unlock(&st->mu);
+        snprintf(
+            out, sizeof(out),
+            "{\"ok\":true,\"service\":\"darkmatter-api\",\"version\":\"%s\","
+            "\"e2ee\":true,\"ed25519_updates\":true,\"latest_release\":\"%s\","
+            "\"endpoints\":[\"/v1/health\",\"/v1/sync/push\",\"/v1/sync/pull\","
+            "\"/v1/sync/events\",\"/v1/sync/sessions\",\"/v1/sync/snapshot\","
+            "\"/v1/sync/revoke\",\"/v1/accounts/vault\",\"/v1/trust/qr-code\","
+            "\"/v1/trust/qr-redeem\",\"/v1/updates/manifest\",\"/v1/updates/manifest.sig\","
+            "\"/v1/updates/SHA256SUMS\",\"/v1/updates/SHA256SUMS.sig\",\"/v1/updates/download/<asset>\"]}",
+            AGY_SYNC_API_VERSION, ver
+        );
+        (void)hw_app_http_resp_set_json(resp, 200, out);
+        return 1;
+    }
+
+    if (is_sync || is_trust || is_vault) {
+        pthread_mutex_lock(&st->mu);
+        bool allowed = rl_allow_ip(st, req->client_ip);
+        pthread_mutex_unlock(&st->mu);
+        if (!allowed) {
+            add_resp_hdr(resp, "Retry-After: 5");
+            (void)hw_app_http_resp_set_json(resp, 429, "{\"ok\":false,\"error\":\"rate limited\"}");
+            return 1;
+        }
     }
 
     /*
@@ -1851,6 +2030,25 @@ static int agy_sync_on_http(void *state, const hw_app_http_req *req, hw_app_http
         (void)handle_sessions(st, resp, chain_id);
     } else if (strcmp(sub, "snapshot") == 0 && strcmp(req->method, "GET") == 0) {
         (void)handle_snapshot(st, resp, chain_id);
+    } else if (strcmp(sub, "events") == 0 && strcmp(req->method, "GET") == 0) {
+        agy_sse_sub *pending = (agy_sse_sub *)calloc(1u, sizeof(*pending));
+        if (!pending) {
+            (void)hw_app_http_resp_set_json(resp, 500, "{\"ok\":false,\"error\":\"oom\"}");
+        } else {
+            pending->owner = st;
+            snprintf(pending->chain_id, sizeof(pending->chain_id), "%s", chain_id);
+            snprintf(pending->device_id, sizeof(pending->device_id), "%s", device_id);
+            resp->status = 200;
+            snprintf(resp->content_type, sizeof(resp->content_type), "text/event-stream");
+            add_resp_hdr(resp, "Cache-Control: no-cache");
+            add_resp_hdr(resp, "X-Accel-Buffering: no");
+            const char *hello = "event: ready\ndata: {\"ok\":true,\"e2ee\":true}\n\n";
+            (void)hw_app_http_resp_set_body(resp, hello, strlen(hello));
+            resp->sse_open = agy_sse_on_open;
+            resp->sse_close = agy_sse_on_close;
+            resp->sse_ud = pending;
+            resp->sse_keepalive_ms = 15000u;
+        }
     } else {
         (void)hw_app_http_resp_set_json(resp, 404, "{\"ok\":false,\"error\":\"not found\"}");
     }
@@ -1882,8 +2080,8 @@ int hw_app_health_v1(void *state, char *detail, size_t detail_cap) {
 static const hw_app_module g_agy_sync_mod = {
     .abi_version = HW_APP_ABI_VERSION,
     .name = "agy_sync",
-    .default_mounts = {"/v1/", "/api/", "/_hw/health"},
-    .default_mount_count = 3,
+    .default_mounts = {"/", "/v1/", "/api/", "/_hw/health"},
+    .default_mount_count = 4,
     .init = agy_sync_init,
     .on_http = agy_sync_on_http,
     .on_ws = NULL,

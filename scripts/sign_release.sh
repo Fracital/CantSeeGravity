@@ -78,9 +78,12 @@ SIG_HEX="$(od -An -tx1 -v "$DIR/SHA256SUMS.sig" | tr -d ' \n')"
 PUBLISHED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 cat > "$DIR/manifest.json" <<EOF
-{"ok":true,"version":"$VERSION","seq":$SEQ,"channel":"$CHANNEL","published_at":"$PUBLISHED_AT","ed25519_pubkey_hex":"$PUB_HEX","sha256sums_sig_hex":"$SIG_HEX","sha256sums_url":"${BASE_URL%/download}/SHA256SUMS","sig_url":"${BASE_URL%/download}/SHA256SUMS.sig","platforms":{$PLATFORMS_JSON}}
+{"ok":true,"version":"$VERSION","seq":$SEQ,"channel":"$CHANNEL","published_at":"$PUBLISHED_AT","ed25519_pubkey_hex":"$PUB_HEX","sha256sums_sig_hex":"$SIG_HEX","sha256sums_url":"${BASE_URL%/download}/SHA256SUMS","sig_url":"${BASE_URL%/download}/SHA256SUMS.sig","manifest_sig_url":"${BASE_URL%/download}/manifest.sig","platforms":{$PLATFORMS_JSON}}
 EOF
 
-# Verify signature immediately before reporting success.
+openssl pkeyutl -sign -inkey "$KEY_PEM" -rawin -in "$DIR/manifest.json" -out "$DIR/manifest.json.sig"
+
+# Verify both signatures immediately before reporting success.
 openssl pkeyutl -verify -pubin -inkey "$PUB_PEM" -rawin -in "$DIR/SHA256SUMS" -sigfile "$DIR/SHA256SUMS.sig" >/dev/null
+openssl pkeyutl -verify -pubin -inkey "$PUB_PEM" -rawin -in "$DIR/manifest.json" -sigfile "$DIR/manifest.json.sig" >/dev/null
 echo "sign_release.sh: signed version=$VERSION seq=$SEQ channel=$CHANNEL pubkey=$PUB_HEX"

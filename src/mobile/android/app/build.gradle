@@ -9,18 +9,24 @@ android {
 
     defaultConfig {
         applicationId 'com.cantseegravity.mobile'
-        minSdk 34
+        minSdk 26
         targetSdk 35
         versionCode 1000000145
-        versionName '2026.12.18.1048586977'
+        versionName '2026.12.30.1'
 
-        ndk {
-            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
-        }
         externalNativeBuild {
             cmake {
-                cFlags '-std=c11 -Wall -Wextra -Werror -Wpedantic -O2'
+                cFlags '-std=c11 -Wall -Wextra -Werror -Wpedantic -O3 -flto=thin -ffunction-sections -fdata-sections -fvisibility=hidden -fomit-frame-pointer -DNDEBUG'
             }
+        }
+    }
+
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+            universalApk true
         }
     }
 
@@ -32,7 +38,9 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
         }
     }
 

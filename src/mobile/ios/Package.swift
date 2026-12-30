@@ -29,7 +29,14 @@ let package = Package(
             publicHeadersPath: "include",
             cSettings: [
                 .headerSearchPath("../../../.."),
-                .unsafeFlags(["-std=c11", "-Wall", "-Wextra", "-Werror", "-Wpedantic"])
+                .define("NDEBUG", .when(configuration: .release)),
+                .unsafeFlags([
+                    "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wpedantic",
+                    "-O3", "-ffunction-sections", "-fdata-sections", "-fvisibility=hidden", "-fomit-frame-pointer"
+                ], .when(configuration: .release)),
+                .unsafeFlags([
+                    "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wpedantic"
+                ], .when(configuration: .debug))
             ]
         ),
         .target(

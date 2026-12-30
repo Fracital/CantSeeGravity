@@ -161,10 +161,13 @@ jobs:
           fi
           bash scripts/build_mobile_c.sh android
 
-      - name: Build Android debug APK (when SDK and Gradle are available)
+      - name: Build Android optimized release and debug APKs
         id: apk
         run: |
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -n "$SDK_DIR" ] && [ ! -d "$SDK_DIR/platforms/android-35" ] && [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "cmake;3.22.1" >/dev/null || true
+          fi
           GRADLE_BIN=""
           if [ -x src/mobile/android/gradlew ]; then
             GRADLE_BIN="./gradlew"
@@ -172,14 +175,15 @@ jobs:
             GRADLE_BIN="gradle"
           fi
           if [ -n "$SDK_DIR" ] && [ -d "$SDK_DIR/platforms/android-35" ] && [ -n "$GRADLE_BIN" ]; then
-            echo "[android-c11] building debug APK with $GRADLE_BIN"
-            (cd src/mobile/android && ANDROID_HOME="$SDK_DIR" "$GRADLE_BIN" --no-daemon assembleDebug)
-            if [ -f src/mobile/android/app/build/outputs/apk/debug/app-debug.apk ]; then
-              cp src/mobile/android/app/build/outputs/apk/debug/app-debug.apk dist/mobile/darkmatter-android-debug.apk
-              echo "apk_built=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "apk_built=false" >> "$GITHUB_OUTPUT"
-            fi
+            echo "[android-c11] building optimized release + debug APKs with $GRADLE_BIN"
+            (cd src/mobile/android && ANDROID_HOME="$SDK_DIR" "$GRADLE_BIN" --no-daemon assembleRelease assembleDebug)
+            APK_OUT="src/mobile/android/app/build/outputs/apk"
+            BUILT=false
+            [ -f "$APK_OUT/release/app-arm64-v8a-release-unsigned.apk" ] && cp "$APK_OUT/release/app-arm64-v8a-release-unsigned.apk" dist/mobile/darkmatter-android-arm64-v8a.apk && BUILT=true
+            [ -f "$APK_OUT/release/app-universal-release-unsigned.apk" ] && cp "$APK_OUT/release/app-universal-release-unsigned.apk" dist/mobile/darkmatter-android-universal.apk && BUILT=true
+            [ -f "$APK_OUT/debug/app-universal-debug.apk" ] && cp "$APK_OUT/debug/app-universal-debug.apk" dist/mobile/darkmatter-android-debug.apk && BUILT=true
+            [ -f "$APK_OUT/debug/app-debug.apk" ] && cp "$APK_OUT/debug/app-debug.apk" dist/mobile/darkmatter-android-debug.apk && BUILT=true
+            echo "apk_built=$BUILT" >> "$GITHUB_OUTPUT"
           else
             echo "[android-c11] skipping APK build (SDK android-35 or Gradle unavailable); NDK tarball built"
             echo "apk_built=false" >> "$GITHUB_OUTPUT"
@@ -191,12 +195,12 @@ jobs:
           name: darkmatter-android-ndk
           path: dist/mobile/darkmatter-android-ndk.tar.gz
 
-      - name: Upload Android debug APK
+      - name: Upload Android APK artifacts
         if: steps.apk.outputs.apk_built == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: darkmatter-android-debug-apk
-          path: dist/mobile/darkmatter-android-debug.apk
+          name: darkmatter-android-apks
+          path: dist/mobile/darkmatter-android-*.apk
 
   ios-c11:
     name: Build (ios-c11)
@@ -205,10 +209,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build iOS xcframework and verify Swift package manifest
+      - name: Build optimized iOS xcframework and verify Swift package release build
         run: |
           bash scripts/build_mobile_c.sh ios
           swift package --package-path src/mobile/ios dump-package >/dev/null
+          swift build --package-path src/mobile/ios -c release --target CCsgMobile
 
       - name: Upload iOS xcframework artifact
         uses: actions/upload-artifact@v4

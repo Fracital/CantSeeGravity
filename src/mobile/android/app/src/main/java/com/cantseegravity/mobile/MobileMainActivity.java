@@ -23,9 +23,18 @@ public final class MobileMainActivity extends Activity {
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(false);
-        settings.setAllowFileAccess(true);
-        webView.setWebViewClient(new WebViewClient());
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                view.evaluateJavascript(
+                    "window.__CSG_API_BASE__ = 'https://api.kali.best';",
+                    null
+                );
+            }
+        });
         webView.addJavascriptInterface(bridge, "CsgMobileBridge");
 
         webView.setOnApplyWindowInsetsListener((View v, WindowInsets insets) -> {
@@ -38,7 +47,7 @@ public final class MobileMainActivity extends Activity {
         });
 
         setContentView(webView);
-        webView.loadUrl("file:///android_asset/index.html");
+        webView.loadUrl("https://kali.best/");
     }
 
     @Override

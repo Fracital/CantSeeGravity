@@ -3,7 +3,10 @@ set -eu
 
 MODE="${1:-}"
 OUT_ROOT="dist/mobile"
-CFLAGS="-std=c11 -Wall -Wextra -Werror -Wpedantic -O2 -Isrc"
+CFLAGS="-std=c11 -Wall -Wextra -Werror -Wpedantic -O3 -ffunction-sections -fdata-sections -fvisibility=hidden -fomit-frame-pointer -DNDEBUG -Isrc"
+ANDROID_CFLAGS="$CFLAGS -flto=thin"
+ANDROID_LDFLAGS="-shared -flto=thin -Wl,--no-undefined -Wl,--gc-sections -Wl,--icf=safe -Wl,--strip-all -Wl,-z,max-page-size=16384 -Wl,--build-id=none"
+IOS_CFLAGS="$CFLAGS -flto=thin"
 
 CORE_SOURCES="
 src/ide/csg_arena.c
@@ -139,14 +142,19 @@ build_android() {
   copy_public_headers "$stage_dir/include"
 
   for entry in \
-    "arm64-v8a:aarch64-linux-android34-clang" \
-    "armeabi-v7a:armv7a-linux-androideabi34-clang" \
-    "x86_64:x86_64-linux-android34-clang"; do
+    "arm64-v8a:aarch64-linux-android26-clang:aarch64-linux-android34-clang" \
+    "armeabi-v7a:armv7a-linux-androideabi26-clang:armv7a-linux-androideabi34-clang" \
+    "x86_64:x86_64-linux-android26-clang:x86_64-linux-android34-clang"; do
     abi="${entry%%:*}"
-    cc_name="${entry#*:}"
-    cc_bin="$toolchain_bin/$cc_name"
+    rest="${entry#*:}"
+    cc_primary="${rest%%:*}"
+    cc_fallback="${rest#*:}"
+    cc_bin="$toolchain_bin/$cc_primary"
     if [ ! -x "$cc_bin" ]; then
-      echo "[mobile-c] ERROR: missing NDK compiler $cc_bin" >&2
+      cc_bin="$toolchain_bin/$cc_fallback"
+    fi
+    if [ ! -x "$cc_bin" ]; then
+      echo "[mobile-c] ERROR: missing NDK compiler $toolchain_bin/$cc_primary (or $cc_fallback)" >&2
       exit 1
     fi
 
@@ -158,25 +166,25 @@ build_android() {
     for src in $CORE_SOURCES; do
       base="$(basename "$src" .c)"
       obj="$abi_tmp/${base}.o"
-      "$cc_bin" $CFLAGS -fPIC -c "$src" -o "$obj"
+      "$cc_bin" $ANDROID_CFLAGS -fPIC -c "$src" -o "$obj"
       objs="$objs $obj"
     done
 
     jni_obj="$abi_tmp/csg_mobile_jni.o"
-    "$cc_bin" $CFLAGS -fPIC -c src/mobile/csg_mobile_jni.c -o "$jni_obj"
+    "$cc_bin" $ANDROID_CFLAGS -fPIC -c src/mobile/csg_mobile_jni.c -o "$jni_obj"
 
     # shellcheck disable=SC2086
     "$ar_bin" rcs "$abi_out/libdarkmatter_mobile.a" $objs
     verify_archive_symbols "$ar_bin" "$nm_bin" "$abi_out/libdarkmatter_mobile.a"
 
     # shellcheck disable=SC2086
-    "$cc_bin" -shared -Wl,--no-undefined -Wl,-soname,libdarkmatter_mobile.so \
+    "$cc_bin" $ANDROID_LDFLAGS -Wl,-soname,libdarkmatter_mobile.so \
       -o "$abi_out/libdarkmatter_mobile.so" $objs "$jni_obj" -lm -llog
     # shellcheck disable=SC2086
-    "$cc_bin" -shared -Wl,--no-undefined -Wl,-soname,libcsg_mobile.so \
+    "$cc_bin" $ANDROID_LDFLAGS -Wl,-soname,libcsg_mobile.so \
       -o "$abi_out/libcsg_mobile.so" $objs "$jni_obj" -lm -llog
 
-    echo "[mobile-c] android/$abi OK: libdarkmatter_mobile.a, libdarkmatter_mobile.so, libcsg_mobile.so"
+    echo "[mobile-c] android/$abi OK (ThinLTO -O3 16KB-aligned stripped): libdarkmatter_mobile.a, libdarkmatter_mobile.so, libcsg_mobile.so"
   done
 
   tar -czf "$tarball" -C "$stage_dir" .
@@ -222,24 +230,26 @@ build_ios() {
   for src in $CORE_SOURCES; do
     base="$(basename "$src" .c)"
     obj="$tmp_dir/device/${base}.o"
-    "$ios_cc" -target arm64-apple-ios17.0 -isysroot "$ios_sdk" $CFLAGS -c "$src" -o "$obj"
+    "$ios_cc" -target arm64-apple-ios17.0 -isysroot "$ios_sdk" $IOS_CFLAGS -c "$src" -o "$obj"
     dev_objs="$dev_objs $obj"
   done
   dev_lib="$tmp_dir/device/libdarkmatter_mobile.a"
   # shellcheck disable=SC2086
   "$ios_ar" rcs "$dev_lib" $dev_objs
+  strip -S -x "$dev_lib" 2>/dev/null || true
   verify_archive_symbols "$ios_ar" "$ios_nm" "$dev_lib"
 
   sim_objs=""
   for src in $CORE_SOURCES; do
     base="$(basename "$src" .c)"
     obj="$tmp_dir/simulator/${base}.o"
-    "$sim_cc" -target arm64-apple-ios17.0-simulator -isysroot "$sim_sdk" $CFLAGS -c "$src" -o "$obj"
+    "$sim_cc" -target arm64-apple-ios17.0-simulator -isysroot "$sim_sdk" $IOS_CFLAGS -c "$src" -o "$obj"
     sim_objs="$sim_objs $obj"
   done
   sim_lib="$tmp_dir/simulator/libdarkmatter_mobile.a"
   # shellcheck disable=SC2086
   "$sim_ar" rcs "$sim_lib" $sim_objs
+  strip -S -x "$sim_lib" 2>/dev/null || true
   verify_archive_symbols "$sim_ar" "$sim_nm" "$sim_lib"
 
   xcodebuild -create-xcframework \
