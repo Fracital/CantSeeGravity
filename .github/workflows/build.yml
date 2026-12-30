@@ -45,7 +45,7 @@ jobs:
             archive: tar.gz
             native_test: true
           - target: macos-arm64
-            os: macos-14
+            os: macos-15
             zig_target: aarch64-macos
             ext: ""
             archive: tar.gz
@@ -204,7 +204,7 @@ jobs:
 
   ios-c11:
     name: Build (ios-c11)
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

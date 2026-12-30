@@ -55,15 +55,23 @@ printf '%s\n' "$VERSION" > "$DIR/VERSION"
 : > "$DIR/SHA256SUMS"
 PLATFORMS_JSON=""
 FIRST=1
-for f in "$DIR"/cantseegravity-*.tar.gz "$DIR"/cantseegravity-*.zip; do
+for f in "$DIR"/cantseegravity-*.tar.gz "$DIR"/cantseegravity-*.zip "$DIR"/darkmatter-android-*.apk "$DIR"/darkmatter-android-*.tar.gz "$DIR"/darkmatter-ios-*.tar.gz; do
   [ -f "$f" ] || continue
   name="$(basename "$f")"
   sha="$(sha256sum "$f" | awk '{print tolower($1)}')"
   sz="$(wc -c < "$f" | tr -d ' ')"
   printf '%s  %s\n' "$sha" "$name" >> "$DIR/SHA256SUMS"
-  plat="${name#cantseegravity-}"
-  plat="${plat%.tar.gz}"
-  plat="${plat%.zip}"
+  case "$name" in
+    darkmatter-android-arm64-v8a.apk) plat="android-arm64" ;;
+    darkmatter-android-universal.apk) plat="android-universal" ;;
+    darkmatter-android-ndk.tar.gz) plat="android-ndk" ;;
+    darkmatter-ios-xcframework.tar.gz) plat="ios-xcframework" ;;
+    *)
+      plat="${name#cantseegravity-}"
+      plat="${plat%.tar.gz}"
+      plat="${plat%.zip}"
+      ;;
+  esac
   entry="\"$plat\":{\"asset\":\"$name\",\"sha256\":\"$sha\",\"size\":$sz,\"url\":\"$BASE_URL/$name\"}"
   if [ "$FIRST" = "1" ]; then
     PLATFORMS_JSON="$entry"

@@ -87,6 +87,8 @@ detect_ndk() {
     "${ANDROID_NDK_HOME:-}" \
     "${ANDROID_NDK_ROOT:-}" \
     "${ANDROID_NDK_LATEST_HOME:-}" \
+    "$HOME/.local/opt/android-sdk/ndk/27.2.12479018" \
+    "$HOME/.local/opt/android-ndk-r27c" \
     "/home/dev/.local/opt/android-ndk-r27c"; do
     if [ -n "$candidate" ] && [ -d "$candidate/toolchains/llvm/prebuilt" ]; then
       printf '%s\n' "$candidate"

@@ -15950,6 +15950,10 @@ function setupShellDropdownsAndProjects() {
           "macos-arm64": "macOS Apple Silicon",
           "macos-x64": "macOS Intel",
           "windows-x64": "Windows x64",
+          "android-arm64": "Android APK (ARM64)",
+          "android-universal": "Android APK (Universal)",
+          "android-ndk": "Android NDK",
+          "ios-xcframework": "iOS XCFramework",
         };
         const fetcher = (window.darkmatterApi && typeof window.darkmatterApi.getUpdateManifest === "function")
           ? window.darkmatterApi.getUpdateManifest()
