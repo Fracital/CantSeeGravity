@@ -53,12 +53,22 @@ body[data-agy-theme="stock-dark"] {
   --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
   --font-sans: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-weight-light: 300;
-  --font-weight-normal: 400;
-  --font-weight-medium: 500;
-  --font-weight-semibold: 600;
-  --font-weight-bold: 700;
-  --font-weight-black: 900;
+  --font-weight-light: 250;
+  --font-weight-normal: 350;
+  --font-weight-medium: 450;
+  --font-weight-semibold: 550;
+  --font-weight-bold: 650;
+  --font-weight-black: 850;
+  /* Canonical UI typography scale matching bundle.css and live_rip */
+  --dm-text-xs: 11px;
+  --dm-text-sm: 12px;
+  --dm-text-base: 14px;
+  --text-xs: calc(var(--dm-text-xs) * var(--app-font-scale, 1) + var(--app-mobile-font-offset, 0rem));
+  --text-xs--line-height: 1.3333;
+  --text-sm: calc(var(--dm-text-sm) * var(--app-font-scale, 1) + var(--app-mobile-font-offset, 0rem));
+  --text-sm--line-height: 1.3846;
+  --text-base: calc(var(--dm-text-base) * var(--app-font-scale, 1) + var(--app-mobile-font-offset, 0rem));
+  --text-base--line-height: 1.4286;
   --max-conversation-width: 48rem;
   --max-artifact-width: 56rem;
   --sidebar-width: 0px;
@@ -124,21 +134,41 @@ body,
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--dm-text-base);
   font-weight: 350;
   line-height: 20px;
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
 }
 
-body[data-font-loaded="google-sans-flex"],
-body[data-font-loaded="google-sans-flex"] #root {
-  font-weight: 350;
+/* Zero-CLS prepaint: disable sidebar width/aux transitions until initial frame settles */
+html[data-csg-prepaint="1"] #sidebar-pane-wrap,
+html[data-csg-prepaint="1"] #aux-side-panel-wrap {
+  transition: none !important;
 }
 
+/* Match exact 4px gap across View Usage, Fullscreen, Side Panel, and tabstrip GitHub/Download */
 #agy-browser-tabstrip {
   font-family: var(--font-sans) !important;
-  font-weight: 350;
+  padding-right: 8px !important;
+}
+
+#agy-browser-tabstrip .agy-tabstrip-actions {
+  gap: 4px !important;
+  padding-right: 0 !important;
+}
+
+#tabstrip-github-btn,
+#tabstrip-downloads-btn {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 8px !important;
 }
 
 html[data-agy-tabbar-enabled="0"] #agy-browser-tabstrip {
@@ -216,9 +246,9 @@ body[data-csg-destination="Automations"] #toggle-aux-sidebar {
   display: none !important;
 }
 
-/* Right panel toggle stays pinned at top-right (0px shift) and swaps outline -> filled icon when open */
+/* Right panel toggle + fullscreen stay pinned at top-right (0px shift, exact 4px gap) */
 #agy-header {
-  padding-right: 40px;
+  padding-right: 64px;
 }
 
 #top-right-cluster {
@@ -282,18 +312,18 @@ body:not([data-csg-destination="Conversation"]) #csg-floating-overview-host {
 }
 
 #agy-browser-tabstrip .agy-tab .agy-tab-title {
-  font-size: 12px;
+  font-size: var(--dm-text-xs);
   font-weight: 400;
   line-height: 1.25;
 }
 
 #titlebar-service-announcement-slot {
-  font-size: 14px;
+  font-size: var(--dm-text-base);
   line-height: 20px;
 }
 
 #titlebar-service-announcement-slot [data-testid="breadcrumb-segment"] {
-  font-size: 14px;
+  font-size: var(--dm-text-base);
   line-height: 20px;
 }
 
@@ -523,8 +553,8 @@ body[data-aux-open="true"][data-csg-destination="NewRun"] #home-scroll {
 #csg-projects-list a:not(.absolute),
 #csg-conversations-list button:not(.agy-row-action-btn):not([data-row-action]),
 #csg-conversations-list a:not(.absolute) {
-  font-size: 14px !important;
-  line-height: 20px !important;
+  font-size: var(--dm-text-base);
+  line-height: 20px;
   height: 32px;
   padding: 0 10px;
   gap: 8px;
@@ -610,16 +640,27 @@ body[data-agy-theme="christmas"] .csg-composer-att-chip:has(.csg-composer-att-th
 }
 
 #sidebar-navigation-items a,
-#sidebar-navigation-items button {
-  font-size: 14px !important;
-  line-height: 20px !important;
+#sidebar-navigation-items button,
+[data-testid="sidebar-navigation-items"] a,
+[data-testid="sidebar-navigation-items"] button {
+  font-size: var(--dm-text-base);
+  line-height: 20px;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 #projects-section-header,
-#conversations-section-header {
-  font-size: 13px !important;
+#conversations-section-header,
+#pinned-section-header {
+  font-size: var(--dm-text-xs);
   font-weight: 500;
-  line-height: 18px;
+  line-height: 16px;
+}
+
+[data-empty-section],
+.agy-empty-state,
+.csg-empty-state {
+  font-size: var(--dm-text-xs);
+  line-height: 16px;
 }
 
 #plugins-button {
@@ -636,7 +677,7 @@ body[data-agy-theme="christmas"] .csg-composer-att-chip:has(.csg-composer-att-th
 }
 
 #new-conversation-button:hover {
-  background-color: var(--onyx-raised, #15151A);
+  background-color: var(--agy-theme-hover-bg, rgba(255, 255, 255, 0.06));
   color: var(--agy-theme-accent, var(--primary, #d6006c));
   text-shadow: none;
   text-decoration: underline;
@@ -646,6 +687,74 @@ body[data-agy-theme="christmas"] .csg-composer-att-chip:has(.csg-composer-att-th
 #new-conversation-button:hover svg,
 #new-conversation-button:focus-visible svg {
   color: var(--agy-theme-accent, var(--primary, #d6006c));
+}
+
+/* Smooth hover background for sidebar nav buttons and rows */
+#automations-button:hover,
+#plugins-button:hover,
+#mcp-button:hover,
+#csg-projects-list .agy-sidebar-row:hover,
+#csg-conversations-list .agy-sidebar-row:hover,
+#csg-pinned-list .agy-sidebar-row:hover,
+#sidebar-pane [data-testid="conversation-row-sidebar"]:hover {
+  background-color: var(--agy-theme-hover-bg, rgba(255, 255, 255, 0.06));
+  --row-bg: var(--agy-theme-hover-bg, rgba(255, 255, 255, 0.06));
+}
+
+/* Selected main sidebar tabs and active project/conversation rows: semibold + exact selected bg */
+body[data-csg-destination="NewRun"] #new-conversation-button,
+body[data-csg-destination="Automations"] #automations-button,
+body[data-csg-destination="Plugins"] #plugins-button,
+body[data-csg-destination="McpHub"] #mcp-button,
+#new-conversation-button[data-selected="true"],
+#new-conversation-button[data-active="true"],
+#new-conversation-button[aria-current="page"],
+#automations-button[data-selected="true"],
+#automations-button[data-active="true"],
+#automations-button[aria-current="page"],
+#plugins-button[data-selected="true"],
+#plugins-button[data-active="true"],
+#plugins-button[aria-current="page"],
+#mcp-button[data-selected="true"],
+#mcp-button[data-active="true"],
+#mcp-button[aria-current="page"],
+#csg-projects-list .agy-sidebar-row[data-selected="true"],
+#csg-projects-list .agy-sidebar-row[data-active="true"],
+#csg-conversations-list .agy-sidebar-row[data-selected="true"],
+#csg-conversations-list .agy-sidebar-row[data-active="true"],
+#csg-pinned-list .agy-sidebar-row[data-selected="true"],
+#csg-pinned-list .agy-sidebar-row[data-active="true"],
+#sidebar-pane [data-testid="conversation-row-sidebar"][data-selected="true"],
+#sidebar-pane [data-testid="conversation-row-sidebar"][data-active="true"] {
+  background-color: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));
+  --row-bg: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));
+  color: var(--agy-theme-selected-fg, var(--foreground, #ffffff));
+  font-weight: 600;
+}
+
+body[data-csg-destination="NewRun"] #new-conversation-button > span.truncate,
+body[data-csg-destination="Automations"] #automations-button > span.truncate,
+body[data-csg-destination="Plugins"] #plugins-button > span.truncate,
+body[data-csg-destination="McpHub"] #mcp-button > span.truncate,
+#new-conversation-button[data-selected="true"] > span.truncate,
+#new-conversation-button[aria-current="page"] > span.truncate,
+#automations-button[data-selected="true"] > span.truncate,
+#automations-button[aria-current="page"] > span.truncate,
+#plugins-button[data-selected="true"] > span.truncate,
+#plugins-button[aria-current="page"] > span.truncate,
+#mcp-button[data-selected="true"] > span.truncate,
+#mcp-button[aria-current="page"] > span.truncate,
+#csg-projects-list .agy-sidebar-row[data-selected="true"] .truncate,
+#csg-projects-list .agy-sidebar-row[data-active="true"] .truncate,
+#csg-conversations-list .agy-sidebar-row[data-selected="true"] .truncate,
+#csg-conversations-list .agy-sidebar-row[data-active="true"] .truncate,
+#csg-pinned-list .agy-sidebar-row[data-selected="true"] .truncate,
+#csg-pinned-list .agy-sidebar-row[data-active="true"] .truncate,
+#sidebar-pane [data-testid="conversation-row-sidebar"][data-selected="true"] .truncate,
+#sidebar-pane [data-testid="conversation-row-sidebar"][data-active="true"] .truncate,
+#sidebar-pane [data-testid="conversation-row-sidebar"][data-selected="true"] > div > div,
+#sidebar-pane [data-testid="conversation-row-sidebar"][data-active="true"] > div > div {
+  font-weight: 600;
 }
 
 #agy-browser-tabstrip .agy-tab:hover:not([data-active="1"]):not([aria-selected="true"]) {
@@ -678,7 +787,7 @@ body[data-agy-theme="christmas"] .csg-composer-att-chip:has(.csg-composer-att-th
   gap: 6px;
   line-height: 1.4;
   overflow: visible;
-  font-size: 13px;
+  font-size: var(--dm-text-sm);
   color: var(--secondary-foreground);
   transition: color 150ms ease, background-color 150ms ease;
 }
@@ -718,7 +827,7 @@ body[data-agy-theme="christmas"] .csg-composer-att-chip:has(.csg-composer-att-th
 }
 
 [data-testid="input-box-bottom-toolbar"] {
-  font-size: 12px;
+  font-size: var(--dm-text-xs);
   line-height: 16px;
 }
 
@@ -734,22 +843,29 @@ body[data-agy-theme="christmas"] .csg-composer-att-chip:has(.csg-composer-att-th
 /* Real Antigravity themed <a> links: #plugins-button and #new-conversation-button inherit theme accent */
 html.agy-custom-theme-active #plugins-button {
   color: var(--agy-theme-accent, var(--primary, #d6006c));
-  font-size: 14px;
+  font-size: var(--dm-text-base);
 }
 
 html.agy-custom-theme-active #new-conversation-button,
 html.agy-custom-theme-active #new-conversation-button:focus-visible {
   background-color: var(--onyx-raised, #15151A);
   color: var(--agy-theme-accent, var(--primary, #d6006c));
-  font-size: 14px;
+  font-size: var(--dm-text-base);
 }
 
 html.agy-custom-theme-active #new-conversation-button:hover {
-  background-color: var(--onyx-raised, #15151A);
+  background-color: var(--agy-theme-hover-bg, rgba(255, 255, 255, 0.06));
   color: var(--agy-theme-accent, var(--primary, #d6006c));
-  font-size: 14px;
+  font-size: var(--dm-text-base);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+html.agy-custom-theme-active body[data-csg-destination="NewRun"] #new-conversation-button,
+html.agy-custom-theme-active #new-conversation-button[data-selected="true"],
+html.agy-custom-theme-active #new-conversation-button[aria-current="page"] {
+  background-color: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));
+  font-weight: 600;
 }
 
 html.agy-custom-theme-active #automations-button,
@@ -761,7 +877,7 @@ html.agy-custom-theme-active #csg-projects-list .agy-sidebar-row {
 }
 
 html.agy-custom-theme-active #automations-button {
-  font-size: 14px !important;
+  font-size: var(--dm-text-base);
 }
 
 html.agy-custom-theme-active [data-testid="sidebar-add-project-button"] > svg {
@@ -879,12 +995,6 @@ body[data-agy-theme="christmas"] .csg-threads-wallpaper {
   font-size: 24px;
   font-weight: 400;
   line-height: 32px;
-  letter-spacing: -0.015em;
-}
-
-body[data-font-loaded="google-sans-flex"] .home-greeting-title {
-  font-weight: 350;
-  letter-spacing: -0.36px;
 }
 
 #agy-inset-shell {
@@ -1089,7 +1199,7 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
   gap: 8px;
   height: 32px;
   min-height: 32px;
-  font-size: 13px;
+  font-size: var(--dm-text-sm);
   line-height: 20px;
   border-radius: 8px;
 }
@@ -1254,7 +1364,7 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
 [data-testid="overview-panel"] [data-overview-subagents-toggle="true"] .agy-hover-label,
 [data-testid="overview-panel"] [data-overview-tasks-toggle="true"] .agy-hover-label,
 [data-testid="overview-panel"] [data-overview-goals-toggle="true"] .agy-hover-label {
-  font-size: 12px;
+  font-size: var(--dm-text-xs);
   line-height: 16px;
 }
 
@@ -1630,8 +1740,7 @@ html.agy-bg-active.agy-bg-glass .surface-composer:focus-within > .surface-compos
   background-color: color-mix(in srgb, var(--foreground) 9%, transparent);
   color: color-mix(in srgb, var(--secondary-foreground) 55%, var(--muted-foreground));
   font-size: calc(var(--text-xs, 0.75rem) - 0.0625rem);
-  font-weight: var(--font-weight-medium, 500);
-  letter-spacing: -0.02em;
+  font-weight: var(--font-weight-medium, 450);
   line-height: 1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1723,7 +1832,7 @@ body[data-agy-theme="christmas"] .csg-popover-menu {
   border-radius: 7px;
   background: transparent;
   color: var(--foreground, #fbf3e4);
-  font-size: 13px;
+  font-size: var(--dm-text-sm);
   font-weight: 350;
   line-height: 18.5714px;
   text-align: left;
@@ -1731,7 +1840,7 @@ body[data-agy-theme="christmas"] .csg-popover-menu {
 }
 
 .csg-popover-item:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--agy-theme-hover-bg, rgba(255, 255, 255, 0.06));
 }
 
 body[data-agy-theme] .csg-popover-item:focus-visible,
@@ -1747,7 +1856,7 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
 
 .csg-popover-item-desc {
   display: block;
-  font-size: 11px;
+  font-size: var(--dm-text-xs);
   line-height: 15px;
   color: var(--muted-foreground, #87888f);
 }
@@ -1760,7 +1869,7 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   border-radius: 7px;
   background: rgba(0, 0, 0, 0.28);
   color: var(--foreground, #fbf3e4);
-  font-size: 13px;
+  font-size: var(--dm-text-sm);
   outline: none;
 }
 
@@ -1775,7 +1884,7 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   padding: 0 10px;
   border-radius: 8px;
   color: var(--secondary-foreground);
-  font-size: calc(13px * var(--app-font-scale, 1));
+  font-size: calc(var(--dm-text-sm) * var(--app-font-scale, 1));
   cursor: pointer;
   user-select: none;
   gap: 8px;
@@ -1840,7 +1949,7 @@ body:not([data-csg-destination="Conversation"]) #csg-slot-chat {
   background: var(--card, rgba(255, 255, 255, 0.06));
   border: 1px solid var(--card-border, rgba(255, 255, 255, 0.08));
   color: var(--foreground, #fbf3e4);
-  font-size: 14px;
+  font-size: var(--dm-text-base);
   line-height: 22px;
   word-break: break-word;
 }
@@ -1854,7 +1963,7 @@ body:not([data-csg-destination="Conversation"]) #csg-slot-chat {
   text-align: left;
   background: transparent;
   color: var(--foreground, #fbf3e4);
-  font-size: 14px;
+  font-size: var(--dm-text-base);
   line-height: 1.6;
   word-break: break-word;
 }
@@ -1900,7 +2009,7 @@ body:not([data-csg-destination="Conversation"]) #csg-slot-chat {
   border: 1px solid rgba(255, 255, 255, 0.10);
   background: rgba(255, 255, 255, 0.05);
   color: var(--foreground, #fbf3e4);
-  font-size: 12px;
+  font-size: var(--dm-text-xs);
   line-height: 16px;
 }
 
@@ -1972,6 +2081,22 @@ textarea:focus:not(:focus-visible),
   box-shadow: none;
 }
 
+/* Prevent theme focus-visible ring on auto-focused Search Jails input so it matches Search Projects */
+body[data-agy-theme] [data-testid="jail-selector-search"] input,
+body[data-agy-theme] [data-testid="jail-selector-search"] input:focus,
+body[data-agy-theme] [data-testid="jail-selector-search"] input:focus-visible,
+[data-testid="jail-selector-search"] input,
+[data-testid="jail-selector-search"] input:focus,
+[data-testid="jail-selector-search"] input:focus-visible,
+.csg-popover-menu input[aria-label="Search Jails"],
+.csg-popover-menu input[aria-label="Search Jails"]:focus,
+.csg-popover-menu input[aria-label="Search Jails"]:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+}
+
 #sidebar-account-footer-button:focus:not(:focus-visible),
 #csg-ssh-footer-btn:focus:not(:focus-visible),
 #csg-jail-footer-btn:focus:not(:focus-visible) {
@@ -2040,7 +2165,6 @@ html.agy-bg-active body.dark[data-agy-theme] #csg-viewport,
 
 #new-conversation-button,
 #new-conversation-button > span.truncate {
-  font-weight: 350;
   line-height: 20px;
 }
 
@@ -2092,7 +2216,7 @@ button[aria-label^="Agent permissions"] > span {
   border: 0;
   background: transparent;
   color: var(--foreground);
-  font-size: 13px;
+  font-size: var(--dm-text-sm);
   cursor: pointer;
 }
 
@@ -2242,7 +2366,7 @@ button[aria-label^="Agent permissions"] > span {
 
 /* Wave 50e (#2766): Exact 14px/350/20px live status row & red circular Stop button */
 [data-csg-live-status="1"] {
-  font-size: 14px !important;
+  font-size: var(--dm-text-base);
   font-weight: 350 !important;
   line-height: 20px !important;
   padding: 4px 8px !important;

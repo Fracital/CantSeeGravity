@@ -965,6 +965,17 @@ export function mountSettingsModal(rootEl, opts = {}) {
     recordingShortcutId: "",
     recordingShortcutIdx: -1,
     permSubview: "",
+    firejailJails: [],
+    firejailLoaded: false,
+    firejailConfigPath: "",
+    firejailAvailable: false,
+    firejailActiveMode: "host",
+    firejailActiveJail: "",
+    firejailSource: "",
+    firejailError: "",
+    firejailStatus: "",
+    firejailLastShell: "",
+    firejailBusy: false,
     toolPermissions: Array.isArray(saved.toolPermissions) ? saved.toolPermissions : [
       { id: "file_read", label: "File Read", description: "Read files inside workspace directories", mode: "Allow" },
       { id: "file_write", label: "File Write & Edit", description: "Create or modify files in workspace", mode: "Ask" },
@@ -1663,6 +1674,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const sbOn = state.sidebarVisible !== false;
     const sbPos = state.sidebarPosition === "right" ? "right" : "left";
     const curFilter = state.themeFilter || "all";
+    const curPointer = state.pointer || CSG_DEFAULT_APPEARANCE.pointer || "subtle";
     const colorsOpen = Boolean(state.colorsExpanded);
 
     const themeCardsHtml = THEME_PRESETS.filter((preset) => {
@@ -3969,7 +3981,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const extraEntries = [
       ["appearance", "Appearance", "Sidebar & Tab Bar"],
       ["appearance", "Appearance", "Profile Identity"],
-      ["appearance", "Appearance", "Festive Effects / Holiday Snow / Christmas Hat"],
+      ["appearance", "Appearance", "Theme / Holiday Snow / Christmas Hat"],
       ["appearance", "Appearance", "Theme Presets & Colors"],
       ["appearance", "Appearance", "Background Shaders & Wallpapers"],
       ["browser", "Browser", "Browser Subagent / Actuation Rules"],
@@ -4413,6 +4425,215 @@ export function mountSettingsModal(rootEl, opts = {}) {
     `;
   }
 
+  let firejailLayerModPromise = null;
+  let firejailRefreshSeq = 0;
+
+  function isJailTab(slug) {
+    return typeof slug === "string" && slug.startsWith("jail:") && slug.length > 5;
+  }
+
+  function getJailNameFromTab(slug) {
+    if (!isJailTab(slug)) return "";
+    return slug.slice(5);
+  }
+
+  function loadFirejailLayerMod() {
+    if (typeof window !== "undefined" && window.CSGFirejailLayer) {
+      return Promise.resolve(window.CSGFirejailLayer);
+    }
+    if (!firejailLayerModPromise) {
+      firejailLayerModPromise = import("/ui/firejail/firejail_layer.js")
+        .then((mod) => (typeof window !== "undefined" && window.CSGFirejailLayer) || mod || null)
+        .catch(() => null);
+    }
+    return firejailLayerModPromise;
+  }
+
+  function readLocalFirejailJailsFallback() {
+    try {
+      if (typeof window === "undefined" || !window.localStorage) return [];
+      const raw = window.localStorage.getItem("csg.firejail.profiles.v1");
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.filter((j) => j && typeof j.name === "string" && j.name.trim())
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveLocalFirejailJailsFallback(jails) {
+    try {
+      if (typeof window === "undefined" || !window.localStorage) return;
+      window.localStorage.setItem("csg.firejail.profiles.v1", JSON.stringify(jails));
+    } catch {}
+  }
+
+  async function refreshFirejailJails(force = false) {
+    if (state.firejailLoaded && !force) return;
+    const seq = ++firejailRefreshSeq;
+    const layer = await loadFirejailLayerMod();
+    if (seq !== firejailRefreshSeq) return;
+    if (layer && typeof layer.fetchJailsState === "function" && !opts.disableFetch) {
+      try {
+        const res = await layer.fetchJailsState("", {});
+        if (seq !== firejailRefreshSeq) return;
+        if (res && res.ok) {
+          state.firejailLoaded = true;
+          state.firejailSource = res.source || "local";
+          state.firejailConfigPath = res.configPath || "";
+          state.firejailAvailable = Boolean(res.firejailAvailable);
+          state.firejailActiveMode = res.activeMode || "host";
+          state.firejailActiveJail = res.activeJail || "";
+          state.firejailJails = Array.isArray(res.jails)
+            ? res.jails.filter((j) => j && typeof j.name === "string" && j.name.trim())
+            : [];
+          if (state.open) render();
+          return;
+        }
+      } catch {}
+    }
+    if (!opts.disableFetch && typeof fetch === "function") {
+      try {
+        const r = await fetch("/api/firejail/jails", { credentials: "same-origin" });
+        if (seq !== firejailRefreshSeq) return;
+        if (r.ok) {
+          const data = await r.json();
+          if (seq !== firejailRefreshSeq) return;
+          state.firejailLoaded = true;
+          state.firejailSource = "daemon";
+          state.firejailConfigPath = typeof data?.configPath === "string" ? data.configPath : "";
+          state.firejailAvailable = Boolean(data?.firejailAvailable);
+          state.firejailActiveMode = typeof data?.activeMode === "string" ? data.activeMode : "host";
+          state.firejailActiveJail = typeof data?.activeJail === "string" ? data.activeJail : "";
+          state.firejailJails = Array.isArray(data?.jails)
+            ? data.jails.filter((j) => j && typeof j.name === "string" && j.name.trim())
+            : [];
+          if (state.open) render();
+          return;
+        }
+      } catch {}
+    }
+    state.firejailLoaded = true;
+    state.firejailSource = "local";
+    state.firejailConfigPath = "localStorage://csg.firejail.profiles.v1";
+    state.firejailAvailable = false;
+    state.firejailJails = readLocalFirejailJailsFallback();
+    if (state.open) render();
+  }
+
+  function renderJailDetailPane(jailName) {
+    const isNew = jailName === "__new__";
+    const jails = Array.isArray(state.firejailJails) ? state.firejailJails : [];
+    const existing = isNew ? null : jails.find((j) => j && j.name === jailName) || null;
+    const isRunning = Boolean(existing && existing.running);
+    const isActive = Boolean(existing && state.firejailActiveJail === existing.name);
+    const cfg = existing || {
+      name: "",
+      privateDir: "",
+      profile: "",
+      targetMode: "firejail-host",
+      remoteHost: "",
+      remoteUser: "",
+      remotePort: "",
+      net: "",
+      privateEtc: "",
+      privateTmp: true,
+      privateDev: false,
+      noprofile: true,
+      tab: true,
+      nonewprivs: true,
+      noroot: true,
+      seccomp: false,
+      capsDropAll: false,
+      extraArgs: [],
+    };
+    const isNetIsolated = Boolean(cfg.net === "none" || cfg.netNone);
+    const titleText = isNew ? "New Jail" : (existing ? existing.name : jailName);
+    const statusLabel = isNew
+      ? "New profile"
+      : (!existing ? "Not found" : (isRunning ? `Running${existing.pid ? ` (PID ${existing.pid})` : ""}` : (isActive ? "Active target" : "Stopped")));
+    const statusClass = isRunning ? "is-running" : (isActive ? "is-active" : "");
+    const subtitleText = isNew
+      ? "Create a Firejail sandbox profile."
+      : "Manage this sandbox profile and basic isolation toggles.";
+    const bannerHtml = state.firejailError
+      ? `<div class="csg-jail-banner is-error" role="alert">${escHtml(state.firejailError)}</div>`
+      : (state.firejailStatus
+        ? `<div class="csg-jail-banner is-status" role="status">${escHtml(state.firejailStatus)}</div>`
+        : "");
+    const shellHtml = state.firejailLastShell
+      ? `<div class="csg-jail-shell-preview"><code>${escHtml(state.firejailLastShell)}</code></div>`
+      : "";
+    const missingHtml = !isNew && !existing
+      ? `<div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden">
+          <div class="csg-settings-row">
+            <span class="text-sm text-muted-foreground">No Firejail profile named "${escHtml(jailName)}" was found. Create it with "+ New Jail" in the sidebar.</span>
+          </div>
+        </div>`
+      : "";
+    const formHtml = (isNew || existing)
+      ? `<form id="csg-jail-detail-form" data-jail-is-new="${isNew ? "1" : "0"}" data-jail-original-name="${escHtml(existing ? existing.name : "")}">
+          <div style="margin-bottom:20px;">
+            <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0 0 8px 0;">Jail</h3>
+            <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+              <div class="csg-settings-row">
+                <div class="min-w-0">
+                  <div style="font-size:13px;font-weight:500;">Name</div>
+                  <div style="font-size:12px;color:var(--muted-foreground);">Letters, numbers, dash, or underscore.</div>
+                </div>
+                <input type="text" name="name" value="${escHtml(cfg.name || "")}" placeholder="agent-1" required ${isNew ? "" : "readonly"} class="csg-settings-input csg-jail-input" />
+              </div>
+              <div class="csg-settings-row">
+                <div class="min-w-0">
+                  <div style="font-size:13px;font-weight:500;">Directory</div>
+                  <div style="font-size:12px;color:var(--muted-foreground);">Private home folder for this jail.</div>
+                </div>
+                <input type="text" name="privateDir" value="${escHtml(cfg.privateDir || "")}" placeholder="~/jails/agent-1" required class="csg-settings-input csg-jail-input" />
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-bottom:20px;">
+            <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0 0 8px 0;">Isolation</h3>
+            <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden">
+              <div class="csg-jail-flags-grid">
+                <label class="csg-jail-flag-row"><input type="checkbox" name="netNone"${isNetIsolated ? " checked" : ""} /><span>Block network</span></label>
+                <label class="csg-jail-flag-row"><input type="checkbox" name="privateTmp"${cfg.privateTmp !== false ? " checked" : ""} /><span>Private /tmp</span></label>
+                <label class="csg-jail-flag-row"><input type="checkbox" name="privateDev"${cfg.privateDev ? " checked" : ""} /><span>Private /dev</span></label>
+                <label class="csg-jail-flag-row"><input type="checkbox" name="seccomp"${cfg.seccomp ? " checked" : ""} /><span>Seccomp filter</span></label>
+                <label class="csg-jail-flag-row"><input type="checkbox" name="nonewprivs"${cfg.nonewprivs !== false ? " checked" : ""} /><span>No new privileges</span></label>
+                <label class="csg-jail-flag-row"><input type="checkbox" name="noroot"${cfg.noroot !== false ? " checked" : ""} /><span>No root</span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="csg-jail-actions-row">
+            <button type="submit" class="csg-select-pill" style="background:var(--primary);color:var(--primary-foreground);border-color:var(--primary);padding:4px 14px;" ${state.firejailBusy ? "disabled" : ""}>${isNew ? "Create Jail" : "Save"}</button>
+            ${!isNew ? `<button type="button" class="csg-select-pill" data-jail-action="start" data-jail-name="${escHtml(existing.name)}" ${state.firejailBusy ? "disabled" : ""}>${isActive ? "Selected" : "Select"}</button>` : ""}
+            ${!isNew && isRunning ? `<button type="button" class="csg-select-pill" data-jail-action="stop" data-jail-name="${escHtml(existing.name)}" ${state.firejailBusy ? "disabled" : ""}>Stop</button>` : ""}
+            ${!isNew ? `<button type="button" class="csg-select-pill csg-jail-delete-btn" data-jail-action="delete" data-jail-name="${escHtml(existing.name)}" ${state.firejailBusy ? "disabled" : ""}>Delete</button>` : ""}
+          </div>
+        </form>`
+      : "";
+    return `
+      <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / Jails / ${escHtml(titleText)}</div>
+      <div style="display:flex;align-items:center;gap:10px;margin:0 0 4px 0;">
+        <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;margin:0;">
+          ${escHtml(titleText)}
+        </h2>
+        <span class="csg-jail-status-badge ${statusClass}">${escHtml(statusLabel)}</span>
+      </div>
+      <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);margin-bottom:20px;">${escHtml(subtitleText)}</div>
+      ${bannerHtml}
+      ${shellHtml}
+      ${missingHtml}
+      ${formHtml}
+      <div aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">${escHtml(titleText)} jail settings loaded</div>
+    `;
+  }
+
   function renderFirejailPane(pane) {
     return `
       <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${escHtml(pane.title)}</div>
@@ -4655,7 +4876,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
   function renderSidebar() {
     const q = state.searchQuery.trim().toLowerCase();
     const secHtml = SETTINGS_SECTIONS.map((sec, secIdx) => {
-      const hdrPad = secIdx === 0 ? "padding:4px 16px 2px 16px;" : "padding:10px 16px 2px 16px;";
+      const hdrPad = secIdx === 0 ? "padding:4px 16px 2px 16px;" : "padding:6px 16px 2px 16px;";
       if (sec.id === "projects") {
         const projList = Array.isArray(state.projects) ? state.projects : [];
         const visibleProjects = state.projectsExpanded ? projList : projList.slice(0, 3);
@@ -4676,11 +4897,11 @@ export function mountSettingsModal(rootEl, opts = {}) {
           ).join("")
           : `<div style="padding:4px 16px;font-size:12px;color:var(--muted-foreground);">No projects found</div>`;
         const showToggleBtn = projList.length > 3
-          ? `<button type="button" id="csg-proj-show-all" class="text-muted-foreground hover:text-foreground cursor-pointer border-none text-left" style="background:transparent;font-size:12px;line-height:16px;height:24px;margin:0 16px;padding:4px 0;">${state.projectsExpanded ? "Show Less" : "Show All"}</button>`
+          ? `<button type="button" id="csg-proj-show-all" class="text-muted-foreground hover:text-foreground cursor-pointer border-none text-left" style="background:transparent;font-size:12px;line-height:16px;height:20px;margin:0 16px;padding:2px 0;">${state.projectsExpanded ? "Show Less" : "Show All"}</button>`
           : "";
         return `
           <div style="${hdrPad}"><h2 id="csg-sec-projects" class="m-0 uppercase text-muted-foreground select-none" style="font-size:11px;font-weight:550;line-height:16px;letter-spacing:-0.165px;">${sec.label}</h2></div>
-          <div class="flex flex-col" style="gap:2px;">${items}</div>
+          <div class="flex flex-col" style="gap:1px;">${items}</div>
           ${showToggleBtn}
         `;
       }
@@ -4708,8 +4929,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
             <div class="relative group/nav-item mx-2">
               <button type="button" ${tid ? `id="${tid}"` : ""} data-csg-action="settings.tab.${p.slug}" data-role="settings-nav-item-${p.label}" data-tab="${p.slug}" data-event-id="${p.eventId}"
                 aria-current="${active ? "page" : "false"}"
-                class="flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none ${active ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
-                style="background:${active ? "var(--secondary, #262629)" : "transparent"};color:${active ? "var(--foreground)" : "var(--secondary-foreground)"};font-size:14px;font-weight:350;">
+                aria-selected="${active ? "true" : "false"}"
+                class="csg-settings-nav-row flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none ${active ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
+                ${active ? 'style="background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;"' : ""}>
                 ${p.icon ? svgIcon(p.icon, 16) : ""}
                 <span class="truncate flex-1">${p.label}</span>
               </button>
@@ -4717,9 +4939,57 @@ export function mountSettingsModal(rootEl, opts = {}) {
         })
         .join("");
 
+      const jailsBlockHtml = sec.id === "not_in_project"
+        ? (() => {
+            const jails = Array.isArray(state.firejailJails) ? state.firejailJails : [];
+            const filteredJails = q
+              ? jails.filter((j) => String(j.name || "").toLowerCase().includes(q) || String(j.privateDir || "").toLowerCase().includes(q))
+              : jails;
+            const jailRows = filteredJails
+              .map((j) => {
+                const name = String(j.name || "").trim();
+                const tabKey = `jail:${name}`;
+                const active = state.activeTab === tabKey;
+                const runningDot = j.running
+                  ? `<span class="csg-jail-running-dot" title="Running" aria-label="Running"></span>`
+                  : "";
+                return `
+                  <div class="relative group/nav-item mx-2">
+                    <button type="button" data-csg-action="settings.tab.jail" data-role="settings-nav-item-jail-${escHtml(name)}" data-tab="${escHtml(tabKey)}" data-jail-name="${escHtml(name)}" data-event-id="${SETTINGS_EVENT_IDS.TAB_FIREJAIL}"
+                      aria-current="${active ? "page" : "false"}"
+                      aria-selected="${active ? "true" : "false"}"
+                      class="csg-settings-nav-row flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none ${active ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
+                      ${active ? 'style="background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;"' : ""}>
+                      ${svgIcon("permissions", 16, "shrink-0")}
+                      <span class="truncate flex-1">${escHtml(name)}</span>
+                      ${runningDot}
+                    </button>
+                  </div>`;
+              })
+              .join("");
+            const newActive = state.activeTab === "jail:__new__";
+            const newRow = `
+              <div class="relative group/nav-item mx-2">
+                <button type="button" data-csg-action="settings.tab.jail.new" data-role="settings-nav-item-new-jail" data-tab="jail:__new__" data-jail-new="1" data-event-id="${SETTINGS_EVENT_IDS.TAB_FIREJAIL}"
+                  aria-current="${newActive ? "page" : "false"}"
+                  aria-selected="${newActive ? "true" : "false"}"
+                  class="csg-settings-nav-row csg-settings-nav-row-new-jail flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none ${newActive ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
+                  ${newActive ? 'style="background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;"' : ""}>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>
+                  <span class="truncate flex-1">New Jail</span>
+                </button>
+              </div>`;
+            return `
+              <div style="padding:6px 16px 2px 16px;"><h2 id="csg-sec-jails" class="m-0 uppercase text-muted-foreground select-none" style="font-size:11px;font-weight:550;line-height:16px;letter-spacing:-0.165px;">Jails</h2></div>
+              <div class="flex flex-col" style="gap:1px;">${jailRows}${newRow}</div>
+            `;
+          })()
+        : "";
+
       return `
         <div style="${hdrPad}"><h2 ${secDomId ? `id="${secDomId}"` : ""} class="m-0 uppercase text-muted-foreground select-none" style="font-size:11px;font-weight:550;line-height:16px;letter-spacing:-0.165px;">${sec.label}</h2></div>
-        <div class="flex flex-col" style="gap:2px;">${items}</div>
+        <div class="flex flex-col" style="gap:1px;">${items}</div>
+        ${jailsBlockHtml}
       `;
     }).join("");
 
@@ -4773,33 +5043,35 @@ export function mountSettingsModal(rootEl, opts = {}) {
     return `
       <aside id="csg-settings-sidebar" class="csg-settings-sidebar-col settings-sidebar h-full flex flex-col bg-sidebar" data-role="settings-sidebar">
         <div class="csg-settings-sidebar-scroll flex-1 min-h-0 overflow-y-auto">
-          <div class="sticky top-0" style="padding:12px 8px 4px 8px;background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar, #0a0a0c)) 68%, transparent);z-index:6;box-sizing:border-box;">
-            <div class="agy-field csg-settings-search-field relative flex items-center rounded-lg border border-border" style="height:34px;box-sizing:border-box;">
+          <div class="sticky top-0" style="padding:8px 8px 4px 8px;background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar, #0a0a0c)) 68%, transparent);z-index:6;box-sizing:border-box;">
+            <div class="agy-field csg-settings-search-field relative flex items-center rounded-lg border border-border" style="height:30px;box-sizing:border-box;">
               ${svgIcon("search", 16, "absolute left-2 text-muted-foreground pointer-events-none")}
               <input type="text" id="csg-settings-search" data-csg-action="settings.search" role="combobox" aria-label="Search settings" aria-expanded="${hasSearchQuery ? "true" : "false"}" aria-controls="csg-settings-search-results" data-role="settings-search-input"
                 placeholder="Search settings" value="${escHtml(state.searchQuery)}"
                 class="w-full h-full !pl-7 pr-7 text-sm bg-transparent outline-none no-focus-ring text-foreground placeholder:text-placeholder"
-                style="height:32px;color:var(--foreground);box-sizing:border-box;" />
+                style="height:28px;color:var(--foreground);box-sizing:border-box;" />
             </div>
             <ul id="csg-settings-search-results" role="listbox" aria-label="Settings search results" class="m-0 p-0 list-none flex flex-col gap-0.5 csg-settings-search-results"${hasSearchQuery ? "" : " hidden"}>${searchResultsHtml}</ul>
           </div>
           ${secHtml}
         </div>
         <div class="shrink-0" style="flex-shrink:0;padding:0;position:relative;z-index:2;">
-          <div style="padding:8px 8px 12px 8px;">
+          <div style="padding:4px 8px 6px 8px;">
             <button type="button" id="csg-btn-feedback" data-csg-action="settings.feedback" data-btn-event="${SETTINGS_EVENT_IDS.FEEDBACK}"
               aria-current="${feedbackActive ? "page" : "false"}"
-              class="flex items-center w-full rounded-lg cursor-pointer border-none text-left gap-1.5 px-2 py-1 transition-all outline-none ${feedbackActive ? "bg-sidebar-secondary text-foreground" : "bg-transparent text-secondary-foreground hover:bg-sidebar-muted"}"
-              style="height:28px;font-size:14px;line-height:20px;box-sizing:border-box;">
+              aria-selected="${feedbackActive ? "true" : "false"}"
+              class="csg-settings-nav-row flex items-center w-full rounded-lg cursor-pointer border-none text-left gap-1.5 px-2 py-1 transition-all outline-none ${feedbackActive ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
+              style="height:26px;min-height:26px;line-height:20px;box-sizing:border-box;${feedbackActive ? "background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;" : ""}">
               ${svgIcon("conversations", 16)}
               <span>Give Feedback</span>
             </button>
           </div>
-          <div style="padding:8px;border-top:1px solid var(--border);">
+          <div style="padding:6px 8px;border-top:1px solid var(--border);">
             <button type="button" id="csg-btn-account" data-csg-action="settings.account_footer" data-role="settings-nav-item-Account" data-btn-event="${SETTINGS_EVENT_IDS.ACCOUNT_FOOTER}"
               aria-current="${accountActive ? "page" : "false"}"
-              class="flex items-center w-full rounded-lg cursor-pointer border-none text-left gap-2 group px-2 py-1.5 transition-all outline-none text-foreground ${accountActive ? "bg-sidebar-secondary" : "bg-transparent hover:bg-sidebar-muted"}"
-              style="height:48px;min-height:48px;box-sizing:border-box;">
+              aria-selected="${accountActive ? "true" : "false"}"
+              class="csg-settings-nav-row flex items-center w-full rounded-lg cursor-pointer border-none text-left gap-2 group px-2 py-1 transition-all outline-none ${accountActive ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
+              style="height:44px;min-height:44px;box-sizing:border-box;${accountActive ? "background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;" : ""}">
               ${footerAvatar
                 ? `<img src="${escHtml(footerAvatar)}" alt="${escHtml(footerName)}" class="csg-settings-avatar-img" width="28" height="28" />`
                 : `<span class="csg-settings-avatar-img inline-flex items-center justify-center rounded-full bg-secondary text-foreground" style="width:28px;height:28px;font-size:12px;font-weight:500;">${escHtml(footerInitial)}</span>`}
@@ -4872,10 +5144,14 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const projSlugs = Array.isArray(state.projects)
       ? state.projects.map((p) => (p && p.slug ? p.slug : "")).join(",")
       : "";
+    const jailSnap = Array.isArray(state.firejailJails)
+      ? state.firejailJails.map((j) => `${j.name || ""}:${j.running ? 1 : 0}`).join(",")
+      : "";
     return JSON.stringify([
       state.searchQuery,
       Boolean(state.projectsExpanded),
       projSlugs,
+      jailSnap,
       Boolean(state.hideNameAndEmail),
       Boolean(state.identityMaskNative),
       state.identityDisplayName || "",
@@ -4888,30 +5164,45 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
   function syncSidebarActiveStates(sidebarEl) {
     if (!sidebarEl) return;
+    const activeBg = "var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c))";
     sidebarEl.querySelectorAll("[data-tab]").forEach((btn) => {
       const active = btn.dataset.tab === state.activeTab;
       btn.setAttribute("aria-current", active ? "page" : "false");
+      btn.setAttribute("aria-selected", active ? "true" : "false");
       btn.classList.toggle("bg-sidebar-secondary", active);
       btn.classList.toggle("hover:bg-sidebar-muted", !active);
-      btn.style.background = active ? "var(--secondary, #262629)" : "transparent";
-      btn.style.color = active ? "var(--foreground)" : "var(--secondary-foreground)";
+      btn.style.background = active ? activeBg : "";
+      btn.style.color = active ? "var(--foreground)" : "";
+      btn.style.fontWeight = active ? "600" : "";
     });
     const feedbackBtn = sidebarEl.querySelector("#csg-btn-feedback");
     if (feedbackBtn) {
       const feedbackActive = state.activeTab === "feedback";
       feedbackBtn.setAttribute("aria-current", feedbackActive ? "page" : "false");
-      feedbackBtn.style.background = feedbackActive ? "var(--secondary, #262629)" : "transparent";
-      feedbackBtn.style.color = feedbackActive ? "var(--foreground)" : "var(--secondary-foreground)";
+      feedbackBtn.setAttribute("aria-selected", feedbackActive ? "true" : "false");
+      feedbackBtn.classList.toggle("bg-sidebar-secondary", feedbackActive);
+      feedbackBtn.classList.toggle("hover:bg-sidebar-muted", !feedbackActive);
+      feedbackBtn.style.background = feedbackActive ? activeBg : "";
+      feedbackBtn.style.color = feedbackActive ? "var(--foreground)" : "";
+      feedbackBtn.style.fontWeight = feedbackActive ? "600" : "";
     }
     const accountBtn = sidebarEl.querySelector("#csg-btn-account");
     if (accountBtn) {
       const accountActive = state.activeTab === "account";
       accountBtn.setAttribute("aria-current", accountActive ? "page" : "false");
-      accountBtn.style.background = accountActive ? "var(--secondary, #262629)" : "transparent";
+      accountBtn.setAttribute("aria-selected", accountActive ? "true" : "false");
+      accountBtn.classList.toggle("bg-sidebar-secondary", accountActive);
+      accountBtn.classList.toggle("hover:bg-sidebar-muted", !accountActive);
+      accountBtn.style.background = accountActive ? activeBg : "";
+      accountBtn.style.color = accountActive ? "var(--foreground)" : "";
+      accountBtn.style.fontWeight = accountActive ? "600" : "";
     }
     sidebarEl.querySelectorAll("[data-project-row]").forEach((btn) => {
       const sel = state.selectedProject === btn.dataset.projectRow;
       btn.setAttribute("aria-selected", sel ? "true" : "false");
+      btn.style.background = sel ? activeBg : "";
+      btn.style.color = sel ? "var(--foreground)" : "";
+      btn.style.fontWeight = sel ? "600" : "";
     });
   }
 
@@ -4984,7 +5275,11 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const prevThemeGridTop = prevThemeGrid ? prevThemeGrid.scrollTop : 0;
     const prevBgGrid = rootEl.querySelector("[data-ap-bg-grid]");
     const prevBgGridTop = prevBgGrid ? prevBgGrid.scrollTop : 0;
-    const activePane = SETTINGS_PANES.find((p) => p.slug === state.activeTab) || SETTINGS_PANES[0];
+    const activeJailName = isJailTab(state.activeTab) ? getJailNameFromTab(state.activeTab) : "";
+    const activePane = activeJailName
+      ? { slug: state.activeTab, title: activeJailName === "__new__" ? "New Jail" : activeJailName, subtitle: "" }
+      : (SETTINGS_PANES.find((p) => p.slug === state.activeTab) || SETTINGS_PANES[0]);
+    const renderActiveHtml = () => (activeJailName ? renderJailDetailPane(activeJailName) : renderPaneContent(activePane));
     const sidebarKey = computeSidebarKey();
     let freshlyMounted = false;
     if (existingSplit && rootEl.querySelector("#csg-settings-dialog")) {
@@ -4992,13 +5287,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
       const existingContent = existingSplit.querySelector("#csg-settings-content");
       if (existingSidebar && existingContent && sidebarKey === lastSidebarKey) {
         /* Keep .csg-settings-sidebar-scroll mounted so scrollTop never flashes to 0 on pane switches */
-        existingContent.innerHTML = `<div data-role="settings-content">${renderPaneContent(activePane)}</div>`;
+        existingContent.innerHTML = `<div data-role="settings-content">${renderActiveHtml()}</div>`;
         syncSidebarActiveStates(existingSidebar);
       } else {
         const splitHtml = `
           ${renderSidebar()}
           <section id="csg-settings-content" class="csg-settings-content-col" data-role="settings-main-scroller">
-            <div data-role="settings-content">${renderPaneContent(activePane)}</div>
+            <div data-role="settings-content">${renderActiveHtml()}</div>
           </section>
         `;
         existingSplit.innerHTML = splitHtml;
@@ -5020,7 +5315,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       const splitHtml = `
         ${renderSidebar()}
         <section id="csg-settings-content" class="csg-settings-content-col" data-role="settings-main-scroller">
-          <div data-role="settings-content">${renderPaneContent(activePane)}</div>
+          <div data-role="settings-content">${renderActiveHtml()}</div>
         </section>
       `;
       if (typeof document !== "undefined" && document.activeElement && !rootEl.contains(document.activeElement)) {
@@ -5230,20 +5525,33 @@ export function mountSettingsModal(rootEl, opts = {}) {
       });
     }
 
-    rootEl.querySelectorAll("[data-tab]").forEach((btn) => {
-      if (btn.dataset.csgTabBound) return;
-      btn.dataset.csgTabBound = "1";
-      btn.addEventListener("click", () => {
+    const sidebarEl = rootEl.querySelector("#csg-settings-sidebar");
+    if (sidebarEl && !sidebarEl.dataset.csgNavDelegated) {
+      sidebarEl.dataset.csgNavDelegated = "1";
+      sidebarEl.addEventListener("click", (ev) => {
+        const btn = ev.target && typeof ev.target.closest === "function"
+          ? ev.target.closest("button[data-tab]")
+          : null;
+        if (!btn || !sidebarEl.contains(btn)) return;
+        const nextTab = btn.getAttribute("data-tab") || "";
+        if (!nextTab) return;
         const scroller = rootEl.querySelector("#csg-settings-content");
         if (scroller) scrollByTab.set(state.activeTab, scroller.scrollTop);
-        state.activeTab = btn.dataset.tab;
+        const prevTab = state.activeTab;
+        state.activeTab = nextTab;
+        state.selectedProject = "";
         state.permSubview = "";
         state.browserSubview = "";
         state.recordingShortcutId = "";
         state.recordingShortcutIdx = -1;
+        if (prevTab !== nextTab) {
+          state.firejailError = "";
+          state.firejailStatus = "";
+          state.firejailLastShell = "";
+        }
         const onMobile = isMobileViewport();
         if (onMobile) state.mobileView = "detail";
-        emit(Number(btn.dataset.eventId));
+        emit(Number(btn.dataset.eventId || SETTINGS_EVENT_IDS.TAB_GENERAL));
         dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.paneSwitch, J2W_EV_CLICK, {
           pane: state.activeTab,
         });
@@ -5251,7 +5559,167 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const nextScroller = rootEl.querySelector("#csg-settings-content");
         if (nextScroller) nextScroller.scrollTop = onMobile ? 0 : (scrollByTab.get(state.activeTab) || 0);
       });
-    });
+    }
+
+    const jailForm = rootEl.querySelector("#csg-jail-detail-form");
+    if (jailForm && !jailForm.dataset.csgBound) {
+      jailForm.dataset.csgBound = "1";
+      const modeSel = jailForm.querySelector('[data-jail-target-mode="1"]');
+      if (modeSel) {
+        modeSel.addEventListener("change", () => {
+          const isRemote = modeSel.value === "firejail-remote";
+          jailForm.querySelectorAll(".csg-jail-remote-row").forEach((row) => {
+            row.hidden = !isRemote;
+          });
+        });
+      }
+      jailForm.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        if (state.firejailBusy) return;
+        const fd = new FormData(jailForm);
+        const origName = jailForm.dataset.jailOriginalName || "";
+        const prevJail = origName ? (state.firejailJails || []).find((j) => j && j.name === origName) || {} : {};
+        const name = String(fd.get("name") || "").trim();
+        const privateDir = String(fd.get("privateDir") || "").trim();
+        const profile = String(prevJail.profile || "").trim();
+        const targetMode = String(prevJail.targetMode || "firejail-host").trim();
+        const remoteHost = String(prevJail.remoteHost || "").trim();
+        const remoteUser = String(prevJail.remoteUser || "").trim();
+        const remotePortRaw = prevJail.remotePort ? String(prevJail.remotePort) : "";
+        const net = fd.get("netNone") !== null
+          ? "none"
+          : (prevJail.net && prevJail.net !== "none" ? String(prevJail.net).trim() : "");
+        const privateEtc = String(prevJail.privateEtc || "").trim();
+        const extraArgs = Array.isArray(prevJail.extraArgs) ? prevJail.extraArgs : [];
+        const cfg = {
+          name,
+          privateDir,
+          ...(profile ? { profile } : {}),
+          targetMode,
+          ...(remoteHost ? { remoteHost } : {}),
+          ...(remoteUser ? { remoteUser } : {}),
+          ...(remotePortRaw ? { remotePort: Number(remotePortRaw) } : {}),
+          ...(net ? { net } : {}),
+          ...(privateEtc ? { privateEtc } : {}),
+          seccomp: fd.get("seccomp") !== null,
+          nonewprivs: fd.get("nonewprivs") !== null,
+          noroot: fd.get("noroot") !== null,
+          noprofile: prevJail.noprofile !== undefined ? Boolean(prevJail.noprofile) : true,
+          privateTmp: fd.get("privateTmp") !== null,
+          privateDev: fd.get("privateDev") !== null,
+          capsDropAll: Boolean(prevJail.capsDropAll),
+          tab: prevJail.tab !== undefined ? Boolean(prevJail.tab) : true,
+          extraArgs,
+        };
+        state.firejailBusy = true;
+        state.firejailError = "";
+        state.firejailStatus = "";
+        render();
+        try {
+          const layer = await loadFirejailLayerMod();
+          if (layer && typeof layer.saveJailProfile === "function" && !opts.disableFetch) {
+            const res = await layer.saveJailProfile("", cfg, {});
+            if (!res || !res.ok) {
+              state.firejailError = (res && res.error) || "Failed to save Firejail profile.";
+              return;
+            }
+            state.firejailStatus = res.offline ? `Saved "${name}" locally.` : `Saved "${name}" to ${res.configPath || "jails.json"}.`;
+            await refreshFirejailJails(true);
+            state.activeTab = `jail:${name}`;
+            return;
+          }
+          const list = readLocalFirejailJailsFallback();
+          const idx = list.findIndex((j) => j.name === name);
+          if (idx >= 0) list[idx] = cfg;
+          else list.push(cfg);
+          saveLocalFirejailJailsFallback(list);
+          state.firejailJails = list;
+          state.firejailSource = "local";
+          state.firejailStatus = `Saved "${name}" locally.`;
+          state.activeTab = `jail:${name}`;
+        } catch (err) {
+          state.firejailError = (err && err.message) || "Failed to save Firejail profile.";
+        } finally {
+          state.firejailBusy = false;
+          if (state.open) render();
+        }
+      });
+
+      jailForm.querySelectorAll("[data-jail-action]").forEach((actionBtn) => {
+        actionBtn.addEventListener("click", async () => {
+          if (state.firejailBusy) return;
+          const action = actionBtn.dataset.jailAction || "";
+          const name = actionBtn.dataset.jailName || "";
+          const existing = (state.firejailJails || []).find((j) => j && j.name === name) || null;
+          if (!existing) return;
+          state.firejailBusy = true;
+          state.firejailError = "";
+          state.firejailStatus = "";
+          state.firejailLastShell = "";
+          render();
+          try {
+            const layer = await loadFirejailLayerMod();
+            if (action === "start") {
+              const mode = existing.targetMode === "firejail-remote" ? "firejail-remote" : "firejail-host";
+              const sel = {
+                mode,
+                jail: name,
+                remoteHost: existing.remoteHost || "",
+                remoteUser: existing.remoteUser || "",
+                remotePort: existing.remotePort || 0,
+              };
+              if (layer && typeof layer.selectExecutionTarget === "function" && !opts.disableFetch) {
+                const res = await layer.selectExecutionTarget("", sel, {});
+                if (!res || !res.ok) {
+                  state.firejailError = (res && res.error) || "Failed to select jail.";
+                  return;
+                }
+                state.firejailActiveJail = name;
+                state.firejailActiveMode = mode;
+                state.firejailStatus = `Active execution target set to "${name}".`;
+              }
+              if (layer && typeof layer.previewJailCommand === "function" && !opts.disableFetch) {
+                const cmd = await layer.previewJailCommand("", { action: "run", mode, jail: existing });
+                if (cmd && cmd.shell) state.firejailLastShell = cmd.shell;
+              }
+              await refreshFirejailJails(true);
+            } else if (action === "stop") {
+              if (layer && typeof layer.stopJailSandbox === "function" && !opts.disableFetch) {
+                const res = await layer.stopJailSandbox("", {
+                  jail: name,
+                  targetMode: existing.targetMode || "firejail-host",
+                  remoteHost: existing.remoteHost || "",
+                  remoteUser: existing.remoteUser || "",
+                  remotePort: existing.remotePort || 0,
+                });
+                if (res && res.shell) state.firejailLastShell = res.shell;
+                if (!res || !res.ok) {
+                  state.firejailError = (res && res.error) || "Failed to stop jail.";
+                  return;
+                }
+                state.firejailStatus = `Stopped "${name}".`;
+              }
+              await refreshFirejailJails(true);
+            } else if (action === "delete") {
+              if (state.firejailSource === "daemon") {
+                state.firejailError = "Daemon does not expose profile deletion yet. Use Export/Import jails.json in Firejail settings to remove a saved profile.";
+                return;
+              }
+              const nextList = readLocalFirejailJailsFallback().filter((j) => j.name !== name);
+              saveLocalFirejailJailsFallback(nextList);
+              state.firejailJails = nextList;
+              state.firejailStatus = `Removed "${name}" from local storage.`;
+              state.activeTab = "firejail";
+            }
+          } catch (err) {
+            state.firejailError = (err && err.message) || `Jail action "${action}" failed.`;
+          } finally {
+            state.firejailBusy = false;
+            if (state.open) render();
+          }
+        });
+      });
+    }
 
     const backdrop = rootEl.querySelector("#csg-settings-backdrop");
     if (backdrop && !backdrop.dataset.csgBound) {
@@ -6207,6 +6675,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
           }
         } else if (evId === SETTINGS_EVENT_IDS.ACCOUNT_FOOTER) {
           state.activeTab = "account";
+          state.selectedProject = "";
           const onMobile = isMobileViewport();
           if (onMobile) state.mobileView = "detail";
           dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.paneSwitch, J2W_EV_CLICK, { pane: "account" });
@@ -6217,6 +6686,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
           }
         } else if (evId === SETTINGS_EVENT_IDS.FEEDBACK) {
           state.activeTab = "feedback";
+          state.selectedProject = "";
           const onMobile = isMobileViewport();
           if (onMobile) state.mobileView = "detail";
           dispatchSettingsJs2Wasm(J2W_SETTINGS_NODE.paneSwitch, J2W_EV_CLICK, { pane: "feedback" });
@@ -7281,8 +7751,11 @@ export function mountSettingsModal(rootEl, opts = {}) {
   }
 
   const normalizeTabSlug = (raw) => {
-    const s = String(raw || "").trim().toLowerCase();
+    const trimmed = String(raw || "").trim();
+    const s = trimmed.toLowerCase();
     if (!s) return "";
+    if (s.startsWith("jail:") && trimmed.length > 5) return `jail:${trimmed.slice(5).trim()}`;
+    if (s === "new-jail" || s === "new_jail") return "jail:__new__";
     if (s === "shortcuts" || s === "keyboard shortcuts" || s === "keyboard_shortcuts") return "keyboard_shortcuts";
     if (s === "account") return "account";
     if (s === "accounts") return "accounts";
@@ -7301,8 +7774,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const normalized = rawSlug ? normalizeTabSlug(rawSlug) : "";
     if (normalized) {
       state.activeTab = normalized;
+      state.selectedProject = "";
       state.permSubview = "";
       state.browserSubview = "";
+      state.firejailError = "";
+      state.firejailStatus = "";
+      state.firejailLastShell = "";
     }
     if (isMobileViewport()) {
       if (openOpts && (openOpts.mobileView === "list" || openOpts.mobileView === "detail")) {
@@ -7315,6 +7792,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
     state.open = true;
     render();
+    refreshFirejailJails(true);
     if (isMobileViewport() && state.mobileView === "detail") {
       const nextScroller = rootEl.querySelector("#csg-settings-content");
       if (nextScroller) nextScroller.scrollTop = 0;
@@ -7333,13 +7811,22 @@ export function mountSettingsModal(rootEl, opts = {}) {
     syncMobileHeader(SETTINGS_PANES.find((p) => p.slug === state.activeTab) || SETTINGS_PANES[0]);
   };
 
+  const csgOpenSettings = (arg) => {
+    if (typeof arg === "string") {
+      openModal(arg || null);
+      return;
+    }
+    const det = (arg && typeof arg === "object") ? arg : {};
+    const targetTab = det.activeTab || det.targetScreen || det.tab || det.pane || "";
+    openModal(targetTab || null, det.mobileView ? { mobileView: det.mobileView } : undefined);
+  };
+
   let onOpenSettings = null;
   let onUsageUpdated = null;
   if (typeof window !== "undefined") {
     onOpenSettings = (ev) => {
       const det = (ev && ev.detail) || {};
-      const targetTab = det.targetScreen || det.tab || det.pane || "";
-      openModal(targetTab || null, det.mobileView ? { mobileView: det.mobileView } : undefined);
+      csgOpenSettings(det);
     };
     onUsageUpdated = (ev) => {
       const payload = (ev && ev.detail && (ev.detail.data || ev.detail))
@@ -7353,6 +7840,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
     window.addEventListener("csg:open-settings", onOpenSettings);
     window.addEventListener("csg:accounts:open-settings", onOpenSettings);
     window.addEventListener("csg:usage-updated", onUsageUpdated);
+    window.addEventListener("csg:execution-target-changed", (ev) => {
+      const d = (ev && ev.detail) || {};
+      if (typeof d.mode === "string") state.firejailActiveMode = d.mode;
+      if (typeof d.jail === "string") state.firejailActiveJail = d.jail;
+      refreshFirejailJails(true);
+    });
     window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("csg:appearance-layout-changed", (ev) => {
       const d = (ev && ev.detail) || {};
@@ -7370,6 +7863,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
   render();
   fetchLiveProjects();
   fetchLiveUsage(false);
+  refreshFirejailJails(false);
 
   const api = {
     getState: () => ({ ...state }),
@@ -7413,11 +7907,15 @@ export function mountSettingsModal(rootEl, opts = {}) {
       if (typeof window !== "undefined" && window.__csgSettingsCtrl === api) {
         window.__csgSettingsCtrl = null;
       }
+      if (typeof window !== "undefined" && window.csgOpenSettings === csgOpenSettings) {
+        delete window.csgOpenSettings;
+      }
       rootEl.innerHTML = "";
     },
   };
   if (typeof window !== "undefined") {
     window.__csgSettingsCtrl = api;
+    window.csgOpenSettings = csgOpenSettings;
   }
   return api;
 }

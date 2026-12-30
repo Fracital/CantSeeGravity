@@ -405,7 +405,7 @@ export function mountSidebar(container, initialData = {}) {
               <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" draggable="false"></a>
               <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
                 <span class="shrink-0 flex items-center text-muted-foreground opacity-72">${svgHtml("folder", 14)}</span>
-                <span class="truncate text-sm leading-5 font-[350] text-secondary-foreground group-hover:text-foreground flex-1 min-w-0" style="font-size:14px;line-height:20px;font-weight:350;">${escapeHtml(proj.name)}</span>
+                <span class="truncate text-sm leading-5 text-secondary-foreground group-hover:text-foreground flex-1 min-w-0">${escapeHtml(proj.name)}</span>
               </div>
               <div class="relative flex items-center shrink-0 ml-2 pointer-events-none">
                 <div class="relative flex items-center min-h-[1lh]">
@@ -461,7 +461,7 @@ export function mountSidebar(container, initialData = {}) {
             <div draggable="true" data-testid="conversation-row-sidebar" data-row-id="${escapeHtml(row.id)}" data-section="${sectionKey}" class="${AGY_SIDEBAR_ROW}" style="--row-bg: var(--sidebar);"${active}>
               <a href="${escapeHtml(row.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(row.title)}"></a>
               <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
-                <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-sm leading-5 font-[350] text-secondary-foreground group-hover:text-foreground" style="font-size:14px;line-height:20px;font-weight:350;">
+                <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-sm leading-5 text-secondary-foreground group-hover:text-foreground">
                   <div class="flex items-center gap-1.5 min-w-0 w-full">
                     <span class="truncate inline-block text-left w-full">${escapeHtml(row.title)}</span>
                   </div>
@@ -1699,6 +1699,27 @@ if (typeof document !== "undefined") {
         hostEl.innerHTML = html;
       };
 
+      const syncActiveNavButtons = () => {
+        const dest = (document.body && document.body.dataset && document.body.dataset.csgDestination) || "NewRun";
+        const pairs = [
+          ["new-conversation-button", dest === "NewRun"],
+          ["automations-button", dest === "Automations"],
+          ["plugins-button", dest === "Plugins"],
+          ["mcp-button", dest === "McpHub"],
+        ];
+        for (const [id, isSel] of pairs) {
+          const el = document.getElementById(id);
+          if (!el) continue;
+          el.dataset.selected = isSel ? "true" : "false";
+          if (isSel) {
+            el.setAttribute("aria-current", "page");
+          } else {
+            el.removeAttribute("aria-current");
+          }
+          el.style.fontWeight = isSel ? "600" : "";
+        }
+      };
+
       const syncActiveRowHighlight = (convId) => {
         activeConvId = String(convId || "");
         if (!cachedConvRowEls || (cachedConvRowEls.length > 0 && !cachedConvRowEls[0].isConnected)) {
@@ -1716,9 +1737,10 @@ if (typeof document !== "undefined") {
           const nextSel = isSel ? "true" : "false";
           if (el.dataset.selected === nextSel) continue;
           el.dataset.selected = nextSel;
-          el.style.setProperty("--row-bg", isSel ? "var(--sidebar-secondary)" : "var(--sidebar)");
-          el.style.backgroundColor = isSel ? "var(--sidebar-secondary)" : "";
+          el.style.setProperty("--row-bg", isSel ? "var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c))" : "var(--sidebar)");
+          el.style.backgroundColor = isSel ? "var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c))" : "";
           el.style.color = isSel ? "var(--foreground)" : "";
+          el.style.fontWeight = isSel ? "600" : "";
         }
       };
 
@@ -2091,29 +2113,38 @@ if (typeof document !== "undefined") {
         ["projects-section-header", "conversations-section-header"].forEach((hid) => {
           const h = document.getElementById(hid);
           if (!h) return;
-          h.style.fontSize = "12px";
+          h.style.fontSize = "var(--dm-text-xs, 12px)";
           h.style.fontWeight = "450";
           h.style.lineHeight = "16px";
           const btn = h.querySelector("button");
           if (btn) {
-            btn.style.fontSize = "12px";
+            btn.style.fontSize = "var(--dm-text-xs, 12px)";
             btn.style.fontWeight = "450";
             btn.style.lineHeight = "16px";
           }
         });
         scrollHost.querySelectorAll(".agy-sidebar-row").forEach((rowEl) => {
-          rowEl.style.fontSize = "14px";
+          rowEl.style.fontSize = "var(--dm-text-base, 14px)";
           rowEl.style.lineHeight = "20px";
-          rowEl.style.fontWeight = "350";
+          rowEl.style.fontWeight = rowEl.dataset.selected === "true" ? "600" : "";
         });
+        syncActiveNavButtons();
       };
       hydrateShellSidebarAnchors();
+
+      if (typeof MutationObserver === "function" && document.body) {
+        const destObs = new MutationObserver(() => syncActiveNavButtons());
+        destObs.observe(document.body, {
+          attributes: true,
+          attributeFilter: ["data-csg-destination"],
+        });
+      }
 
       const renderConversationRowHtml = (row) => {
         const isSel = Boolean(activeConvId && row.id === activeConvId);
         const selStyle = isSel
-          ? "--row-bg: var(--sidebar-secondary); background-color: var(--sidebar-secondary); color: var(--foreground); border-top-color: transparent; padding: 6px 8px; font-size: 14px; line-height: 20px; font-weight: 350;"
-          : "--row-bg: var(--sidebar); border-top-color: transparent; padding: 6px 8px; font-size: 14px; line-height: 20px; font-weight: 350;";
+          ? "--row-bg: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); background-color: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); color: var(--foreground); border-top-color: transparent; padding: 6px 8px; font-size: var(--dm-text-base, 14px); line-height: 20px; font-weight: 600;"
+          : "--row-bg: var(--sidebar); border-top-color: transparent; padding: 6px 8px; font-size: var(--dm-text-base, 14px); line-height: 20px;";
         const statusParts = [];
         if (row.taskRunning) statusParts.push(AGY_STATUS_TASK_RUNNING_SVG);
         if (row.loading) statusParts.push(AGY_STATUS_LOADING_SPINNER_HTML);
@@ -2133,7 +2164,7 @@ if (typeof document !== "undefined") {
             <div draggable="true" data-testid="conversation-row-sidebar" data-cascade-id="${escapeHtml(row.id)}" data-row-id="${escapeHtml(row.id)}" data-pinned="${row.pinned ? "true" : "false"}" data-subtext="" data-selected="${isSel ? "true" : "false"}" class="${AGY_SIDEBAR_ROW}" style="${selStyle}">
               <a href="${escapeHtml(row.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(row.title)}" draggable="false"></a>
               <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none" style="gap:8px;">
-                <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-sm leading-5 font-[350] text-secondary-foreground group-hover:text-foreground" style="font-size:14px;line-height:20px;font-weight:350;">
+                <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-sm leading-5 text-secondary-foreground group-hover:text-foreground">
                   <div class="flex items-center gap-1.5 min-w-0 w-full" style="gap:6px;">
                     <span class="truncate inline-block text-left w-full">${escapeHtml(row.title)}</span>
                   </div>
@@ -2284,8 +2315,8 @@ if (typeof document !== "undefined") {
             const isSel = activeProjId === proj.id;
             const isExpanded = expandedProjects.has(proj.id);
             const selStyle = isSel
-              ? "--row-bg: var(--sidebar-secondary); background-color: var(--sidebar-secondary); color: var(--foreground); font-size: 14px; line-height: 20px; font-weight: 350;"
-              : "--row-bg: var(--sidebar); font-size: 14px; line-height: 20px; font-weight: 350;";
+              ? "--row-bg: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); background-color: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); color: var(--foreground); font-size: var(--dm-text-base, 14px); line-height: 20px; font-weight: 600;"
+              : "--row-bg: var(--sidebar); font-size: var(--dm-text-base, 14px); line-height: 20px;";
             let childrenHtml = "";
             if (isExpanded) {
               const pnameLower = proj.name.toLowerCase();
@@ -2358,7 +2389,7 @@ if (typeof document !== "undefined") {
                   <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" aria-expanded="${isExpanded ? "true" : "false"}" draggable="false"></a>
                   <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
                     <span class="shrink-0 flex items-center text-muted-foreground opacity-72">${svgHtml(isExpanded ? "folderOpen" : "folder", 14)}</span>
-                    <span class="truncate text-sm leading-5 font-[350] text-secondary-foreground group-hover:text-foreground flex-1 min-w-0" style="font-size:14px;line-height:20px;font-weight:350;">${escapeHtml(proj.name)}</span>
+                    <span class="truncate text-sm leading-5 text-secondary-foreground group-hover:text-foreground flex-1 min-w-0">${escapeHtml(proj.name)}</span>
                   </div>
                   <div class="relative flex items-center shrink-0 ml-2 pointer-events-none">
                     <div class="relative flex items-center min-h-[1lh]">

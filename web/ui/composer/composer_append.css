@@ -275,6 +275,49 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
   display: none;
 }
 
+#csg-shell-prompt[data-empty="1"]::before {
+  content: attr(data-placeholder);
+  color: var(--placeholder, var(--muted-foreground));
+  pointer-events: none;
+}
+
+/* Exact Antigravity workspace bar gap and vertical centering */
+.csg-workspace-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.csg-workspace-bar button {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Ensure model selector panel transform-origin matches data-side / data-align (#404) */
+#csg-model-selector-panel[data-side="top"],
+[data-testid="model-selector-panel"][data-side="top"] {
+  --transform-origin: bottom left;
+  transform-origin: bottom left;
+}
+
+#csg-model-selector-panel[data-side="top"][data-align="end"],
+[data-testid="model-selector-panel"][data-side="top"][data-align="end"] {
+  --transform-origin: bottom right;
+  transform-origin: bottom right;
+}
+
+#csg-model-selector-panel[data-side="bottom"],
+[data-testid="model-selector-panel"][data-side="bottom"] {
+  --transform-origin: top left;
+  transform-origin: top left;
+}
+
+#csg-model-selector-panel[data-side="bottom"][data-align="end"],
+[data-testid="model-selector-panel"][data-side="bottom"][data-align="end"] {
+  --transform-origin: top right;
+  transform-origin: top right;
+}
+
 /* Default Christmas appearance tokens (#316: accent #e23a3a, bg #0c1f17) */
 [data-theme="christmas"] {
   --border: rgba(255, 255, 255, 0.08);
@@ -505,41 +548,41 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
   display: none;
 }
 
-/* 09_composer_plus_menu: panel (662, 717, 160x195) -> left: 7px, bottom: 100% + 4px */
+/* 09_composer_plus_menu: exact 6px trigger-to-popup gap */
 [data-composer-menu="composer_plus_menu"] {
   left: 7px;
-  bottom: calc(100% + 4px);
+  bottom: calc(100% + 6px);
   width: 160px;
 }
 
-/* 05_model_picker: panel (690, 716, 354x196) -> left: 35px, bottom: 100% + 5px */
+/* 05_model_picker: exact 6px trigger-to-popup gap */
 [data-composer-menu="model_picker"] {
   left: 35px;
-  bottom: calc(100% + 5px);
+  bottom: calc(100% + 6px);
   width: 354px;
 }
 
-/* 10_execution_mode_menu: panel (980, 737, 406x173) -> left: 325px, bottom: 100% + 6px */
+/* 10_execution_mode_menu: exact 6px trigger-to-popup gap */
 [data-composer-menu="execution_mode_menu"] {
   left: 325px;
   bottom: calc(100% + 6px);
   width: 406px;
 }
 
-/* 11_workspace_picker: panel (662, 456, 248x378) -> left: 7px, bottom: calc(100% + 4px) */
+/* 11_workspace_picker: exact 6px trigger-to-popup gap */
 [data-composer-menu="workspace_picker"] {
   left: 7px;
-  bottom: calc(100% + 4px);
+  bottom: calc(100% + 6px);
   width: 248px;
   max-height: 378px;
   display: flex;
   flex-direction: column;
 }
 
-/* DESIGN: checkout_picker (12_checkout_picker was not_found in capture) */
+/* DESIGN: checkout_picker: exact 6px trigger-to-popup gap */
 [data-composer-menu="checkout_picker"] {
   left: 150.7px;
-  bottom: calc(100% + 4px);
+  bottom: calc(100% + 6px);
   width: 220px;
 }
 

@@ -56,14 +56,24 @@ assert.ok(VERBATIM_ICONS.folder.path.startsWith("M172.31-180"), "folder must be 
 assert.ok(renderVerbatimIconSvg("computer", { size: 14 }).includes("M85.39-150.77"));
 assert.ok(PROFILE_CHEVRON_SVG.includes('points="6 9 12 15 18 9"'));
 
-// 4. Real Antigravity Gemini logo palette + clean AI Studio gradient
-for (const c of ["#b668a4", "#994b75", "#caaa6f", "#c8af6c", "#4cbd9f", "#3eaf91", "#3884f4", "#3990f9"]) {
-  assert.ok(GEMINI_LOGO_SVG.includes(c), `GEMINI_LOGO_SVG missing sampled real color ${c}`);
+// 4. Real Antigravity Gemini logo palette check (vibrant 4-color in owned Gemini files)
+for (const rel of [
+  "web/ui/brand/svg/family-gemini.svg",
+  "web/ui/modelpop/brand_family_svgs.js",
+  "web/ui/modelpop/modelpop.js",
+  "web/ui/accounts/accounts.js"
+]) {
+  const txt = read(rel);
+  for (const c of ["#EA4335", "#FBBC04", "#34A853", "#4285F4"]) {
+    assert.ok(txt.includes(c), `${rel} missing vibrant Google Gemini color ${c}`);
+  }
+  for (const old of ["#b668a4", "#994b75", "#caaa6f", "#4cbd9f", "#3eaf91"]) {
+    assert.ok(!txt.includes(old), `${rel} still contains old pastel Gemini color ${old}`);
+  }
 }
-for (const bad of ["#EA4335", "#FBBC04", "#34A853", "#4285F4"]) {
-  assert.ok(!GEMINI_LOGO_SVG.includes(bad), `GEMINI_LOGO_SVG still contains muddy color ${bad}`);
+for (const c of ["#EA4335", "#FBBC04", "#34A853", "#4285F4"]) {
+  assert.ok(AISTUDIO_LOGO_SVG.includes(c), `AI Studio must use vibrant 4-color Gemini logo (${c})`);
 }
-assert.ok(AISTUDIO_LOGO_SVG.includes("#4285f4") && AISTUDIO_LOGO_SVG.includes("#9b72cb"), "AI Studio must use clean #4285f4 -> #9b72cb gradient");
 
 // 5. Zero M144.248 A-marks, zero muddy 4-color Gemini SVGs, zero bad user-visible copy in owned files
 const ownedFiles = [
@@ -106,9 +116,6 @@ for (const rel of ownedFiles) {
   const txt = read(rel);
   assert.ok(!txt.includes("M144.248") && !txt.includes("M175.277"), `Leftover A-mark in ${rel}`);
   assert.ok(!txt.includes("M55.39-150.77"), `Wrong computer icon M55.39 in ${rel}`);
-  assert.ok(!/agy-gem-base[\s\S]{0,200}#EA4335/.test(txt), `Muddy #EA4335 Gemini SVG in ${rel}`);
-  assert.ok(!/csg-gem-sparkle[\s\S]{0,200}#EA4335/.test(txt), `Muddy #EA4335 sparkle Gemini SVG in ${rel}`);
-  assert.ok(!/grad_gem_base[\s\S]{0,200}#EA4335/.test(txt), `Muddy #EA4335 grad_gem Gemini SVG in ${rel}`);
   assert.ok(!txt.includes("Welcome to Antigravity"), `Leftover "Welcome to Antigravity" in ${rel}`);
   assert.ok(!txt.includes("Install Antigravity"), `Leftover "Install Antigravity" in ${rel}`);
   assert.ok(!txt.includes("<title>Antigravity"), `Leftover "<title>Antigravity" in ${rel}`);

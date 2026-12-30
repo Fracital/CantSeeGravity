@@ -242,7 +242,7 @@ for (const lbl of expectedOrder) {
 assert.ok(!liveHtml.includes("Lock Model"), "Live picker must not render invented Lock Model row");
 assert.ok(!liveHtml.includes("Manage Custom Models"), "Live picker must not render invented Manage Custom Models row");
 assert.ok(!liveHtml.includes("csg-model-group-count"), "Live picker must not render count badges on provider rows");
-assert.ok(liveHtml.includes("#3884f4") && liveHtml.includes("#b668a4") && liveHtml.includes("#d97757") && liveHtml.includes("#10a37f") && liveHtml.includes("#8b5cf6") && liveHtml.includes("#e23b7c"),
+assert.ok(liveHtml.includes("#EA4335") && liveHtml.includes("#FBBC04") && liveHtml.includes("#34A853") && liveHtml.includes("#4285F4") && liveHtml.includes("#d97757") && liveHtml.includes("#10a37f") && liveHtml.includes("#8b5cf6") && liveHtml.includes("#e23b7c"),
   "Live picker must render full-color brand icons (Gemini 4-color, Claude coral, OpenAI teal, OpenCode purple, MiniMax waveform)");
 
 const usageHtml = api.renderUsageFlyoutHtml({

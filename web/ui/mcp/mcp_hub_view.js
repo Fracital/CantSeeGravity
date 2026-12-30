@@ -53,6 +53,22 @@
     { id: "macos", label: "macOS", shell: "zsh" },
   ]);
 
+  /* Exact positions, rotations, and sway timings copied from plugins_marketplace.js */
+  const FEATURED_POSITIONS = Object.freeze([
+    { left: "12%", top: "35%", rotate: "0deg", swayDur: "7.2s", swayDelay: "-1.3s" },
+    { left: "27%", top: "66%", rotate: "3deg", swayDur: "8.6s", swayDelay: "-4.1s" },
+    { left: "42%", top: "32%", rotate: "-2deg", swayDur: "6.4s", swayDelay: "-2.6s" },
+    { left: "58%", top: "64%", rotate: "4deg", swayDur: "7.8s", swayDelay: "-0.8s" },
+    { left: "73%", top: "34%", rotate: "-3deg", swayDur: "8.2s", swayDelay: "-3.4s" },
+    { left: "88%", top: "63%", rotate: "2deg", swayDur: "6.9s", swayDelay: "-1.9s" },
+  ]);
+
+  const VIEW_TABS = Object.freeze([
+    { id: "all", label: "All" },
+    { id: "connected", label: "Connected" },
+    { id: "local", label: "Local" },
+  ]);
+
   const SECRET_KEY_RE = /(token|secret|password|passwd|api[_-]?key|auth|authorization|cookie|credential|dsn|private[_-]?key)/i;
 
   const FALLBACK_CONNECTORS = Object.freeze([
@@ -502,6 +518,118 @@
       return svg;
     }
 
+    if (base === "plus-16") {
+      const pSvg = svgEl(doc, "svg", {
+        xmlns: SVG_NS,
+        width: "16",
+        height: "16",
+        viewBox: "0 -960 960 960",
+        fill: "currentColor",
+        "aria-hidden": "true",
+        class: "-mr-1",
+      });
+      pSvg.appendChild(svgEl(doc, "path", {
+        d: "M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z",
+      }));
+      return pSvg;
+    }
+
+    if (base === "plus-22") {
+      const pSvg = svgEl(doc, "svg", {
+        xmlns: SVG_NS,
+        width: "22",
+        height: "22",
+        viewBox: "0 -960 960 960",
+        fill: "currentColor",
+        "aria-hidden": "true",
+      });
+      pSvg.appendChild(svgEl(doc, "path", {
+        d: "M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z",
+      }));
+      return pSvg;
+    }
+
+    if (base === "more-vert-22") {
+      const mSvg = svgEl(doc, "svg", {
+        xmlns: SVG_NS,
+        width: "22",
+        height: "22",
+        viewBox: "0 -960 960 960",
+        fill: "currentColor",
+        "aria-hidden": "true",
+      });
+      mSvg.appendChild(svgEl(doc, "path", {
+        d: "M480-189.23q-24.75,0-42.37-17.62T420-249.23t17.62-42.37T480-309.23t42.37,17.62T540-249.23t-17.62,42.37T480-189.23ZM480-420q-24.75,0-42.37-17.62T420-480t17.62-42.37T480-540t42.37,17.62T540-480t-17.62,42.37T480-420Zm0-230.77q-24.75,0-42.37-17.62T420-710.77t17.62-42.37T480-770.77t42.37,17.62T540-710.77t-17.62,42.37T480-650.77Z",
+      }));
+      return mSvg;
+    }
+
+    if (base === "search-16") {
+      const sSvg = svgEl(doc, "svg", {
+        xmlns: SVG_NS,
+        width: "16",
+        height: "16",
+        viewBox: "0 -960 960 960",
+        fill: "currentColor",
+        "aria-hidden": "true",
+        class: "absolute left-2 text-muted-foreground",
+      });
+      sSvg.appendChild(svgEl(doc, "path", {
+        d: "M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z",
+      }));
+      return sSvg;
+    }
+
+    if (base === "filter-16") {
+      const fSvg = svgEl(doc, "svg", {
+        xmlns: SVG_NS,
+        width: "16",
+        height: "16",
+        viewBox: "0 -960 960 960",
+        fill: "currentColor",
+        "aria-hidden": "true",
+      });
+      fSvg.appendChild(svgEl(doc, "path", {
+        d: "M441.15-260q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T441.15-320h77.31q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T518.46-260H441.15Zm-155-190q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T286.15-510H673.46q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T673.46-450H286.15ZM170-640q-12.75,0-21.37-8.63T140-670.01t8.62-21.37T170-700h620q12.75,0 21.37,8.63T820-669.99t-8.62,21.37T790-640H170Z",
+      }));
+      return fSvg;
+    }
+
+    if (base === "spotlight-ring") {
+      const rSvg = svgEl(doc, "svg", {
+        "aria-hidden": "true",
+        class: "agy-spotlight-ring-svg pointer-events-none overflow-visible",
+        style: "position:absolute;inset:0px;width:100%;height:100%;opacity:1;",
+      });
+      rSvg.appendChild(svgEl(doc, "rect", {
+        x: "0",
+        y: "0",
+        width: "100%",
+        height: "100%",
+        rx: "18",
+        ry: "18",
+        fill: "none",
+        "stroke-width": "2.5",
+        style: "stroke:var(--primary);stroke-opacity:0.24;",
+      }));
+      rSvg.appendChild(svgEl(doc, "rect", {
+        x: "0",
+        y: "0",
+        width: "100%",
+        height: "100%",
+        rx: "18",
+        ry: "18",
+        fill: "none",
+        "stroke-width": "2.5",
+        "stroke-linecap": "round",
+        pathLength: "100",
+        "stroke-dasharray": "100",
+        class: "agy-spotlight-progress-ring agy-spotlight-progress-running",
+        style: "stroke:var(--primary);",
+      }));
+      return rSvg;
+    }
+
     const svg = svgEl(doc, "svg", {
       xmlns: SVG_NS,
       width: String(s),
@@ -774,11 +902,15 @@
       modalOpen: false,
       modalTab: "http",
       modalError: "",
+      filterOpen: false,
+      activeFeaturedIdx: 0,
       toastMsg: "",
       toastTimer: null,
       refreshing: false,
       abMode: shouldUseCustom() ? "custom" : "js",
     };
+    let spotlightTimer = null;
+    let spotlightHovered = false;
 
     function getEngine() {
       return globalScope.CSGMcpHubEngine || null;
@@ -1179,47 +1311,65 @@
       const isConn = status === "connected";
       const lat = getLatency(c.id);
 
-      const card = el(doc, "article", {
-        className: c.flagship ? "csg-mh-card csg-mh-card-flagship" : "csg-mh-card",
+      const card = el(doc, "div", {
+        className: "agy-card csg-mkt-card relative isolate rounded-xl transition-colors",
         "data-connector-id": c.id,
         "data-connector-status": status,
+        "data-card-name": c.name,
         "data-testid": c.flagship ? "mcp-hub-flagship-card" : "mcp-hub-eco-card",
-        tabindex: "0",
-        role: "button",
-        "aria-label": c.name + " connector, " + statusLabel(status),
-      });
-      card.addEventListener("click", function () { openDrawer(c.id, "overview"); });
-      card.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter" || ev.key === " ") {
-          ev.preventDefault();
-          openDrawer(c.id, "overview");
-        }
       });
 
-      const iconBox = el(doc, "div", { className: "csg-mh-icon-box" });
+      const inner = el(doc, "div", { className: "flex items-center gap-3 p-3 min-h-[72px]" });
+
+      const iconBox = el(doc, "div", {
+        className: "csg-mkt-icon-box flex items-center justify-center flex-shrink-0 overflow-hidden w-12 h-12 rounded-xl",
+        style: "width:48px;height:48px;",
+      });
       iconBox.appendChild(buildSvgIcon(doc, c.id, 30));
 
-      const body = el(doc, "div", { className: "csg-mh-card-body" });
-      const titleRow = el(doc, "div", { className: "csg-mh-card-title-row" });
-      titleRow.appendChild(el(doc, "h3", { className: "csg-mh-card-name" }, c.name));
-      if (isConn || status === "connecting" || status === "probing" || status === "error" || status === "needs-daemon" || status === "auth-required") {
-        titleRow.appendChild(el(doc, "span", { className: "csg-mh-status-pill", "data-status": status }, statusLabel(status)));
+      const body = el(doc, "div", { className: "flex-1 min-w-0 flex flex-col gap-0.5 pr-2" });
+      const titleRow = el(doc, "div", { className: "flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0" });
+      const nameWrap = el(doc, "div", {
+        className: "font-medium text-foreground truncate min-w-0 max-w-full",
+        title: c.name,
+      });
+      const nameLink = el(doc, "a", {
+        href: "#mcp/" + c.id,
+        className: "rounded-sm after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary text-left text-foreground no-underline",
+      }, c.name);
+      nameLink.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        openDrawer(c.id, "overview");
+      });
+      nameWrap.appendChild(nameLink);
+      titleRow.appendChild(nameWrap);
+
+      if (isConn) {
+        titleRow.appendChild(el(doc, "span", { className: "csg-mkt-badge csg-mkt-badge-ok" }, "Connected"));
+      } else if (status === "error") {
+        titleRow.appendChild(el(doc, "span", { className: "csg-mkt-badge csg-mkt-badge-err" }, "Error"));
+      } else if (status === "connecting" || status === "probing" || status === "needs-daemon" || status === "auth-required") {
+        titleRow.appendChild(el(doc, "span", { className: "csg-mkt-badge csg-mkt-badge-warn" }, statusLabel(status)));
       }
       if (c.isCustom) {
-        titleRow.appendChild(el(doc, "span", { className: "csg-mh-meta-badge" }, "Custom"));
+        titleRow.appendChild(el(doc, "span", { className: "csg-mkt-badge csg-mkt-badge-muted" }, "Custom"));
       }
-      if (typeof lat === "number") {
-        titleRow.appendChild(el(doc, "span", { className: "csg-mh-meta-badge" }, Math.round(lat) + " ms"));
+      if (isConn && typeof lat === "number") {
+        titleRow.appendChild(el(doc, "span", { className: "csg-mkt-badge csg-mkt-badge-muted" }, Math.round(lat) + " ms"));
       }
       body.appendChild(titleRow);
-      body.appendChild(el(doc, "p", { className: "csg-mh-card-desc", title: c.description }, c.description));
+      body.appendChild(el(doc, "div", { className: "text-sm text-muted-foreground truncate", title: c.description }, c.description));
 
-      const actionWrap = el(doc, "div", { className: "csg-mh-card-action" });
+      const actionWrap = el(doc, "div", { className: "relative z-10 flex-shrink-0 flex items-center" });
+      const ctaLabel = (isConn ? "Manage " : "Connect ") + c.name;
       const cta = el(doc, "button", {
         type: "button",
-        className: isConn ? "csg-mh-btn csg-mh-btn-sm" : "csg-mh-btn csg-mh-btn-primary csg-mh-btn-sm",
+        className: "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-6 w-6 shrink-0 rounded-md disabled:opacity-100",
         "data-testid": "mcp-card-cta-" + c.id,
-      }, isConn ? "Manage" : "Connect");
+        "aria-label": ctaLabel,
+        title: ctaLabel,
+      });
+      cta.appendChild(buildSvgIcon(doc, isConn ? "more-vert-22" : "plus-22", 22));
       cta.addEventListener("click", function (ev) {
         ev.stopPropagation();
         if (isConn) openDrawer(c.id, "overview");
@@ -1227,10 +1377,192 @@
       });
       actionWrap.appendChild(cta);
 
-      card.appendChild(iconBox);
-      card.appendChild(body);
-      card.appendChild(actionWrap);
+      inner.appendChild(iconBox);
+      inner.appendChild(body);
+      inner.appendChild(actionWrap);
+      card.appendChild(inner);
       return card;
+    }
+
+    function scheduleSpotlightAdvance(count) {
+      if (spotlightTimer) {
+        clearTimeout(spotlightTimer);
+        spotlightTimer = null;
+      }
+      if (count < 2 || typeof setTimeout !== "function") return;
+      spotlightTimer = setTimeout(function () {
+        if (!containerEl || !containerEl.isConnected) return;
+        if (!spotlightHovered) {
+          state.activeFeaturedIdx = (state.activeFeaturedIdx + 1) % count;
+          render();
+        } else {
+          scheduleSpotlightAdvance(count);
+        }
+      }, 4000);
+    }
+
+    function buildFeaturedCarousel() {
+      const members = state.connectors.slice(0, 6);
+      if (!members.length) return null;
+      const activeIdx = Math.max(0, Math.min(members.length - 1, state.activeFeaturedIdx));
+
+      const host = el(doc, "section", {
+        className: "agy-spotlight-host",
+        "aria-label": "Featured",
+        "data-testid": "featured-carousel",
+        "data-picked": "false",
+        "data-active-index": String(activeIdx),
+      });
+      host.addEventListener("mouseenter", function () { spotlightHovered = true; });
+      host.addEventListener("mouseleave", function () { spotlightHovered = false; });
+
+      const card = el(doc, "div", { className: "agy-spotlight-card relative border border-border bg-card overflow-hidden" });
+
+      const stage = el(doc, "div", {
+        role: "tablist",
+        "aria-label": "MCP servers in Featured",
+        "data-testid": "featured-carousel-stage",
+        className: "agy-spotlight-stage",
+        "data-csg-hscroll": "1",
+      });
+      stage.appendChild(el(doc, "div", { "aria-hidden": "true", className: "agy-spotlight-bg-light absolute inset-0 -z-10 dark:hidden" }));
+      stage.appendChild(el(doc, "div", { "aria-hidden": "true", className: "agy-spotlight-bg-dark absolute inset-0 -z-10 hidden dark:block" }));
+
+      const panel = el(doc, "div", { className: "agy-spotlight-panel" });
+      const panelGrid = el(doc, "div", { className: "agy-spotlight-panel-grid grid" });
+
+      for (let i = 0; i < members.length; i++) {
+        const m = members[i];
+        const pos = FEATURED_POSITIONS[i % FEATURED_POSITIONS.length];
+        const active = i === activeIdx;
+        const isConn = getStatus(m.id) === "connected";
+
+        const tileCls = active
+          ? "agy-spotlight-tile no-focus-ring absolute rounded-[18px] cursor-pointer transition-[transform,opacity] duration-300 ease-out z-10 opacity-100"
+          : "agy-spotlight-tile no-focus-ring absolute rounded-[18px] cursor-pointer transition-[transform,opacity] duration-300 ease-out opacity-80 hover:opacity-100";
+        const shellCls = active
+          ? "agy-spotlight-sway-shell relative flex items-center justify-center w-full h-full rounded-[18px] bg-card shadow-[0_18px_40px_rgba(0,0,0,0.55)]"
+          : "agy-spotlight-sway-shell relative flex items-center justify-center w-full h-full rounded-[18px] bg-card ring-1 ring-border shadow-[0_12px_26px_rgba(0,0,0,0.40)]";
+
+        const tile = el(doc, "button", {
+          type: "button",
+          role: "tab",
+          id: "csg-mcp-spot-tab-" + i,
+          "aria-controls": "csg-mcp-spot-panel-" + i,
+          "data-testid": "featured-carousel-member-tile",
+          "data-member-index": String(i),
+          "data-member-id": m.id,
+          "aria-selected": active ? "true" : "false",
+          "aria-label": m.name,
+          title: m.name,
+          tabindex: active ? "0" : "-1",
+          className: tileCls,
+          style: "left:" + pos.left + ";top:" + pos.top + ";transform:translate(-50%,-50%) rotate(" + (active ? "0deg" : pos.rotate) + ") " + (active ? "scale(1.12)" : "scale(1)") + ";",
+        });
+        tile.addEventListener("click", (function (idx) {
+          return function () {
+            state.activeFeaturedIdx = idx;
+            render();
+          };
+        })(i));
+
+        const shell = el(doc, "span", {
+          className: shellCls,
+          style: "animation:" + pos.swayDur + " cubic-bezier(0.37, 0, 0.63, 1) " + pos.swayDelay + " infinite alternate none running agy-spotlight-sway;",
+        });
+        const iconFrame = el(doc, "div", {
+          className: "flex items-center justify-center flex-shrink-0 overflow-hidden w-[64%] h-[64%] rounded-[10px]",
+          style: "width:64%;height:64%;",
+        });
+        const ico = buildSvgIcon(doc, m.id, 38);
+        ico.setAttribute("style", "width:100%;height:100%;display:block;");
+        iconFrame.appendChild(ico);
+        shell.appendChild(iconFrame);
+        if (active) shell.appendChild(buildSvgIcon(doc, "spotlight-ring", 64));
+        tile.appendChild(shell);
+        stage.appendChild(tile);
+
+        const pItem = el(doc, "div", {
+          role: "tabpanel",
+          id: "csg-mcp-spot-panel-" + i,
+          "aria-labelledby": "csg-mcp-spot-tab-" + i,
+          "data-member-panel": String(i),
+          "aria-hidden": active ? "false" : "true",
+          className: "agy-spotlight-panel-item col-start-1 row-start-1 min-w-0 flex flex-col",
+        });
+        pItem.appendChild(el(doc, "span", {
+          "data-spot-role": "eyebrow",
+          "data-testid": active ? "featured-carousel-eyebrow" : null,
+          className: "text-sm font-medium text-muted-foreground truncate",
+        }, "Featured"));
+        pItem.appendChild(el(doc, "h3", {
+          "data-spot-role": "headline",
+          "data-testid": active ? "featured-carousel-headline" : null,
+          className: "mt-1 text-2xl leading-tight font-semibold tracking-tight text-foreground m-0 truncate",
+        }, m.name));
+        pItem.appendChild(el(doc, "p", {
+          "data-spot-role": "description",
+          "data-testid": active ? "featured-carousel-description" : null,
+          className: "mt-2.5 text-sm leading-relaxed text-muted-foreground m-0 line-clamp-3",
+          title: m.description,
+        }, m.description));
+
+        const actions = el(doc, "div", {
+          "data-spot-role": "actions",
+          "data-testid": active ? "featured-carousel-actions" : null,
+          className: "mt-4 flex items-center gap-2",
+        });
+        const primaryWrap = el(doc, "span", {
+          "data-spot-role": "primary-action",
+          "data-testid": active ? "featured-carousel-primary-action" : null,
+          className: "inline-flex items-center min-h-7",
+        });
+        const primaryBtn = el(doc, "button", {
+          type: "button",
+          className: isConn
+            ? "agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-foreground border-none h-7 text-base rounded-md gap-1.5 px-3"
+            : "agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-7 text-base rounded-md gap-1.5 pl-2 pr-3",
+          "aria-label": (isConn ? "Manage " : "Connect ") + m.name,
+          tabindex: active ? "0" : "-1",
+        });
+        if (!isConn) {
+          const pIconWrap = el(doc, "span", { className: "shrink-0 flex items-center" });
+          pIconWrap.appendChild(buildSvgIcon(doc, "plus-16", 16));
+          primaryBtn.appendChild(pIconWrap);
+        }
+        primaryBtn.appendChild(el(doc, "span", null, isConn ? "Manage" : "Connect"));
+        primaryBtn.addEventListener("click", (function (srv, conn) {
+          return function () {
+            if (conn) openDrawer(srv.id, "overview");
+            else connectServer(srv.id);
+          };
+        })(m, isConn));
+        primaryWrap.appendChild(primaryBtn);
+        actions.appendChild(primaryWrap);
+
+        const detailsLink = el(doc, "a", {
+          href: "#mcp/" + m.id,
+          "aria-label": "Details for " + m.name,
+          tabindex: active ? "0" : "-1",
+          className: "agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-base rounded-md gap-1.5 px-2.5 no-underline",
+        }, "Details");
+        detailsLink.addEventListener("click", (function (srvId) {
+          return function (ev) {
+            ev.preventDefault();
+            openDrawer(srvId, "overview");
+          };
+        })(m.id));
+        actions.appendChild(detailsLink);
+        pItem.appendChild(actions);
+        panelGrid.appendChild(pItem);
+      }
+
+      panel.appendChild(panelGrid);
+      card.appendChild(stage);
+      card.appendChild(panel);
+      host.appendChild(card);
+      scheduleSpotlightAdvance(members.length);
+      return host;
     }
 
     function buildDrawerBody(c) {
@@ -1876,6 +2208,10 @@
 
     function render() {
       if (!containerEl) return;
+      if (spotlightTimer) {
+        clearTimeout(spotlightTimer);
+        spotlightTimer = null;
+      }
       if (state.abMode === "custom") {
         const applier = globalScope.CSGVdomApplier;
         if (applier && typeof applier.mountSurface === "function") {
@@ -1886,176 +2222,206 @@
 
       while (containerEl.firstChild) containerEl.removeChild(containerEl.firstChild);
 
-      const root = el(doc, "section", {
-        className: "csg-mh-root",
+      let connectedCount = 0;
+      for (let i = 0; i < state.connectors.length; i++) {
+        if (getStatus(state.connectors[i].id) === "connected") connectedCount++;
+      }
+
+      const root = el(doc, "div", {
+        className: "flex-1 min-h-0 min-w-0 overflow-y-auto [scrollbar-gutter:stable] custom-scrollbar flex flex-col bg-background",
         "data-testid": "mcp-hub-root",
         "data-surface-id": String(MCP_HUB_SURFACE_ID),
       });
 
-      /* Sticky Header (aligned with Plugins Marketplace) */
-      const stickyHead = el(doc, "div", { className: "csg-mh-sticky-head" });
-      const hdr = el(doc, "header", { className: "csg-mh-header" });
-      const trow = el(doc, "div", { className: "csg-mh-title-row" });
-      trow.appendChild(el(doc, "h1", { className: "csg-mh-title" }, "MCP Hub"));
+      /* Sticky Header (copied 1:1 from plugins_marketplace.js) */
+      const stickyHead = el(doc, "div", { className: "sticky top-0 z-20 bg-background" });
+      const hdrInner = el(doc, "div", { className: "w-full max-w-4xl mx-auto px-4 sm:px-8 pt-8 pb-4 flex flex-col gap-4" });
 
-      const hact = el(doc, "div", { className: "csg-mh-header-actions" });
-      const bImp = el(doc, "button", { type: "button", className: "csg-mh-btn", "data-testid": "mcp-hub-import-btn" }, "Import Config");
-      bImp.addEventListener("click", function () { openModal("import"); });
-      const bAdd = el(doc, "button", { type: "button", className: "csg-mh-btn csg-mh-btn-primary", "data-testid": "mcp-hub-add-btn" }, "+ Add Custom");
+      const titleRow = el(doc, "div", { className: "flex flex-wrap items-center justify-between gap-2 sm:gap-4" });
+      titleRow.appendChild(el(doc, "h1", { className: "text-xl font-medium text-foreground select-none sm:px-3 m-0" }, "MCP Hub"));
+
+      const rightActions = el(doc, "div", { className: "flex flex-wrap items-center gap-2" });
+      rightActions.appendChild(el(doc, "span", {
+        className: "text-sm text-muted-foreground whitespace-nowrap px-1",
+        "data-testid": "mcp-metric-connected",
+      }, connectedCount + " connected"));
+
+      const bAdd = el(doc, "button", {
+        type: "button",
+        "data-testid": "mcp-hub-add-btn",
+        className: "agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-foreground hover:opacity-90 border border-border h-8 text-sm rounded-lg gap-1.5 px-2.5",
+      });
+      const addIconWrap = el(doc, "span", { className: "shrink-0 flex items-center" });
+      addIconWrap.appendChild(buildSvgIcon(doc, "plus-16", 16));
+      bAdd.appendChild(addIconWrap);
+      bAdd.appendChild(el(doc, "span", null, "Add Custom"));
       bAdd.addEventListener("click", function () { openModal("http"); });
-      hact.appendChild(bImp);
-      hact.appendChild(bAdd);
-      trow.appendChild(hact);
-      hdr.appendChild(trow);
+      rightActions.appendChild(bAdd);
 
-      /* Search + Filter Pills */
-      const ctrl = el(doc, "div", { className: "csg-mh-controls" });
-      const sw = el(doc, "div", { className: "csg-mh-search-wrap" });
-      const sIcon = el(doc, "span", { className: "csg-mh-search-icon" });
-      sIcon.appendChild(buildSvgIcon(doc, "search", 16));
+      const nav = el(doc, "nav", {
+        "aria-label": "MCP Hub views",
+        "data-testid": "mcp-hub-tabs",
+        className: "agy-pill inline-flex items-center h-8 rounded-lg border border-border bg-secondary/20 p-0.5 gap-0.5 select-none",
+      });
+      for (let i = 0; i < VIEW_TABS.length; i++) {
+        const vt = VIEW_TABS[i];
+        const active = state.filter === vt.id;
+        const baseCls = "agy-pill inline-flex items-center justify-center h-full px-2 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary text-sm gap-1.5";
+        const tabBtn = el(doc, "button", {
+          type: "button",
+          "aria-current": active ? "page" : null,
+          "data-status": active ? "active" : null,
+          "data-testid": "mcp-tab-" + vt.id,
+          className: active ? baseCls + " bg-secondary text-foreground active" : baseCls + " text-secondary-foreground hover:text-foreground",
+        }, vt.label);
+        tabBtn.addEventListener("click", (function (tid) {
+          return function () {
+            state.filter = tid;
+            state.filterOpen = false;
+            render();
+          };
+        })(vt.id));
+        nav.appendChild(tabBtn);
+      }
+      rightActions.appendChild(nav);
+      titleRow.appendChild(rightActions);
+      hdrInner.appendChild(titleRow);
+
+      /* Search + Filter Button + Dropdown Menu (copied 1:1 from plugins_marketplace.js) */
+      const searchRow = el(doc, "div", { className: "relative flex items-center gap-2" });
+      const searchCol = el(doc, "div", { className: "min-w-0 flex-1" });
+      const searchFlex = el(doc, "div", { className: "flex items-center" });
+      const searchWrap = el(doc, "div", { className: "agy-field csg-mkt-search-wrap focus-within-ring relative flex items-center h-8 grow rounded-lg bg-muted border border-border transition-colors" });
+      searchWrap.appendChild(buildSvgIcon(doc, "search-16", 16));
       const sInput = el(doc, "input", {
-        type: "search",
-        className: "csg-mh-search-input",
-        placeholder: "Search connectors...",
-        value: state.query,
+        type: "text",
+        placeholder: "Search MCP servers...",
         "data-testid": "mcp-hub-search-input",
-        "aria-label": "Search MCP connectors",
+        "aria-label": "Search MCP servers",
+        className: "csg-mkt-search-input w-full h-full !pl-7 pr-3 placeholder:text-placeholder bg-transparent outline-none no-focus-ring text-foreground select-text text-sm",
+        value: state.query,
       });
       sInput.addEventListener("input", function (ev) {
         state.query = ev.target.value;
         render();
       });
-      sw.appendChild(sIcon);
-      sw.appendChild(sInput);
-      ctrl.appendChild(sw);
+      searchWrap.appendChild(sInput);
+      searchFlex.appendChild(searchWrap);
+      searchCol.appendChild(searchFlex);
+      searchRow.appendChild(searchCol);
 
-      const pills = el(doc, "div", { className: "csg-mh-pills", role: "group", "aria-label": "Filter connectors", "data-csg-hscroll": "1" });
+      const filterBtn = el(doc, "button", {
+        type: "button",
+        className: "csg-mkt-filter-btn agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer bg-muted border border-border text-secondary-foreground hover:text-foreground agy-pill h-8 w-8 shrink-0 flex items-center justify-center rounded-lg",
+        "aria-label": "Filter MCP servers",
+        "aria-haspopup": "menu",
+        "aria-expanded": state.filterOpen ? "true" : "false",
+        "data-testid": "marketplace-filter-button",
+      });
+      filterBtn.appendChild(buildSvgIcon(doc, "filter-16", 16));
+      filterBtn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        state.filterOpen = !state.filterOpen;
+        render();
+      });
+      searchRow.appendChild(filterBtn);
+
+      const filterMenu = el(doc, "div", {
+        "data-testid": "marketplace-filter-menu",
+        role: "menu",
+        "data-open": state.filterOpen ? "true" : "false",
+        hidden: !state.filterOpen,
+        style: "display:" + (state.filterOpen ? "flex" : "none") + ";flex-direction:column;position:absolute;right:0;top:calc(100% + 6px);z-index:30;max-height:360px;overflow-y:auto;",
+        className: (state.filterOpen ? "" : "hidden ") + "absolute right-0 top-10 z-30 min-w-[230px] rounded-xl border border-border bg-card p-1.5 shadow-xl",
+      });
       for (let i = 0; i < FILTER_DEFS.length; i++) {
         const fd = FILTER_DEFS[i];
-        const active = state.filter === fd.id;
-        const pb = el(doc, "button", {
+        const sel = state.filter === fd.id;
+        const mi = el(doc, "button", {
           type: "button",
-          className: active ? "csg-mh-pill is-active" : "csg-mh-pill",
-          "aria-pressed": active ? "true" : "false",
+          role: "menuitemradio",
+          "aria-checked": sel ? "true" : "false",
           "data-testid": "mcp-filter-" + fd.id,
+          className: "w-full text-left px-2.5 py-1.5 rounded-lg text-sm border-none cursor-pointer transition-colors " +
+            (sel
+              ? "bg-secondary text-foreground font-medium"
+              : "bg-transparent text-secondary-foreground hover:bg-secondary/60 hover:text-foreground"),
         }, fd.label);
-        pb.addEventListener("click", function () {
-          state.filter = fd.id;
-          render();
-        });
-        pills.appendChild(pb);
+        mi.addEventListener("click", (function (fid) {
+          return function () {
+            state.filter = fid;
+            state.filterOpen = false;
+            render();
+          };
+        })(fd.id));
+        filterMenu.appendChild(mi);
       }
-      ctrl.appendChild(pills);
-      hdr.appendChild(ctrl);
-      stickyHead.appendChild(hdr);
+      searchRow.appendChild(filterMenu);
+
+      hdrInner.appendChild(searchRow);
+      stickyHead.appendChild(hdrInner);
       root.appendChild(stickyHead);
 
-      const cont = el(doc, "div", { className: "csg-mh-container" });
+      /* Main Body Container (copied 1:1 from plugins_marketplace.js) */
+      const mktWrap = el(doc, "div", {
+        className: "w-full max-w-4xl mx-auto px-4 sm:px-8 pt-2 pb-20 flex flex-col gap-4",
+        "data-testid": "customizations-marketplace",
+      });
+      const results = el(doc, "div", {
+        className: "flex flex-col gap-10",
+        "data-testid": "customizations-results",
+      });
 
-      /* Live Status Strip */
-      let connectedCount = 0;
-      let totalTools = 0;
-      const lats = [];
-      for (let i = 0; i < state.connectors.length; i++) {
-        const c = state.connectors[i];
-        totalTools += c.tools.length;
-        if (getStatus(c.id) === "connected") {
-          connectedCount++;
-          const l = getLatency(c.id);
-          if (typeof l === "number") lats.push(l);
-        }
+      const q = state.query.trim().toLowerCase();
+      if (!q && state.filter === "all") {
+        const spot = buildFeaturedCarousel();
+        if (spot) results.appendChild(spot);
       }
-      const avgLat = lats.length
-        ? Math.round(lats.reduce(function (a, b) { return a + b; }, 0) / lats.length) + " ms"
-        : "--";
 
-      const bar = el(doc, "div", { className: "csg-mh-status-bar", "data-testid": "mcp-hub-status-bar" });
-      const metrics = el(doc, "div", { className: "csg-mh-metrics" });
-      const mConn = el(doc, "span", { className: "csg-mh-metric" });
-      mConn.appendChild(el(doc, "span", { className: "csg-mh-metric-val", "data-testid": "mcp-metric-connected" }, connectedCount + " connected"));
-      metrics.appendChild(mConn);
-
-      const mTools = el(doc, "span", { className: "csg-mh-metric" });
-      mTools.appendChild(el(doc, "span", { className: "csg-mh-metric-val", "data-testid": "mcp-metric-tools" }, String(totalTools)));
-      mTools.appendChild(el(doc, "span", null, "tools"));
-      metrics.appendChild(mTools);
-
-      const mLat = el(doc, "span", { className: "csg-mh-metric" });
-      mLat.appendChild(el(doc, "span", { className: "csg-mh-metric-val", "data-testid": "mcp-metric-latency" }, avgLat));
-      mLat.appendChild(el(doc, "span", null, "latency"));
-      metrics.appendChild(mLat);
-
-      const sact = el(doc, "div", { className: "csg-mh-status-actions" });
-      sact.appendChild(
-        el(
-          doc,
-          "span",
-          { className: "csg-mh-daemon-chip", "data-online": state.daemonOnline ? "true" : "false" },
-          state.daemonOnline ? "Daemon linked" : "Daemon offline"
-        )
-      );
-      const bRef = el(doc, "button", {
-        type: "button",
-        className: "csg-mh-btn csg-mh-btn-sm",
-        disabled: state.refreshing,
-        "data-testid": "mcp-hub-refresh-all",
-      }, state.refreshing ? "Refreshing..." : "Refresh All");
-      bRef.addEventListener("click", refreshAll);
-      sact.appendChild(bRef);
-
-      bar.appendChild(metrics);
-      bar.appendChild(sact);
-      cont.appendChild(bar);
-
-      /* Flagship Grid */
       const matched = state.connectors.filter(matchesFilter);
       const flagship = matched.filter(function (c) { return c.flagship; });
       const eco = matched.filter(function (c) { return !c.flagship && !c.isCustom; });
       const custom = matched.filter(function (c) { return c.isCustom; });
 
-      const fSec = el(doc, "section", { className: "csg-mh-section" });
-      const fHead = el(doc, "div", { className: "csg-mh-section-head" });
-      fHead.appendChild(el(doc, "h2", { className: "csg-mh-section-title" }, "Flagship Connectors"));
-      fHead.appendChild(el(doc, "span", { className: "csg-mh-section-meta" }, flagship.length + " featured"));
-      fSec.appendChild(fHead);
-      if (flagship.length) {
-        const fGrid = el(doc, "div", { className: "csg-mh-featured-grid" });
-        for (let i = 0; i < flagship.length; i++) fGrid.appendChild(buildCard(flagship[i]));
-        fSec.appendChild(fGrid);
-      } else {
-        fSec.appendChild(el(doc, "div", { className: "csg-mh-empty" }, "No flagship connectors match this filter."));
-      }
-      cont.appendChild(fSec);
-
-      /* Ecosystem Grid */
-      const eSec = el(doc, "section", { className: "csg-mh-section" });
-      const eHead = el(doc, "div", { className: "csg-mh-section-head" });
-      eHead.appendChild(el(doc, "h2", { className: "csg-mh-section-title" }, "Ecosystem"));
-      eHead.appendChild(el(doc, "span", { className: "csg-mh-section-meta" }, eco.length + " connectors"));
-      eSec.appendChild(eHead);
-      if (eco.length) {
-        const eGrid = el(doc, "div", { className: "csg-mh-eco-grid" });
-        for (let i = 0; i < eco.length; i++) eGrid.appendChild(buildCard(eco[i]));
-        eSec.appendChild(eGrid);
-      } else {
-        eSec.appendChild(el(doc, "div", { className: "csg-mh-empty" }, "No ecosystem connectors match this filter."));
-      }
-      cont.appendChild(eSec);
-
-      /* Custom Grid (only if user added any) */
-      if (custom.length) {
-        const cSec = el(doc, "section", { className: "csg-mh-section" });
-        const cHead = el(doc, "div", { className: "csg-mh-section-head" });
-        cHead.appendChild(el(doc, "h2", { className: "csg-mh-section-title" }, "Custom Servers"));
-        cHead.appendChild(el(doc, "span", { className: "csg-mh-section-meta" }, custom.length + " custom"));
-        cSec.appendChild(cHead);
-        const cGrid = el(doc, "div", { className: "csg-mh-eco-grid" });
-        for (let i = 0; i < custom.length; i++) cGrid.appendChild(buildCard(custom[i]));
-        cSec.appendChild(cGrid);
-        cont.appendChild(cSec);
+      function appendShelf(title, desc, items) {
+        if (!items.length) return;
+        const sec = el(doc, "section", { "aria-label": title, className: "flex flex-col gap-3" });
+        const head = el(doc, "div", { className: "px-3 flex flex-col gap-1" });
+        head.appendChild(el(doc, "h2", { className: "m-0 text-lg font-medium text-foreground" }, title));
+        if (desc) head.appendChild(el(doc, "p", { className: "m-0 text-sm text-muted-foreground" }, desc));
+        sec.appendChild(head);
+        const grid = el(doc, "div", { className: "grid gap-2 grid-cols-1 sm:grid-cols-2" });
+        for (let i = 0; i < items.length; i++) grid.appendChild(buildCard(items[i]));
+        sec.appendChild(grid);
+        results.appendChild(sec);
       }
 
-      root.appendChild(cont);
+      appendShelf(
+        "Flagship Connectors",
+        "Core local and edge MCP bridges for reverse engineering, game dev, and deployments.",
+        flagship
+      );
+      appendShelf(
+        "Ecosystem",
+        "Cloud APIs, browser automation, and database connectors.",
+        eco
+      );
+      appendShelf(
+        "Custom Servers",
+        "MCP servers added from HTTPS URLs, local stdio commands, or imported JSON.",
+        custom
+      );
+
+      if (!flagship.length && !eco.length && !custom.length) {
+        const empty = el(doc, "div", { className: "px-3 py-12" });
+        empty.appendChild(el(doc, "p", { className: "m-0 text-base text-foreground" }, "No MCP servers found"));
+        empty.appendChild(el(doc, "p", { className: "m-0 mt-1 text-sm text-muted-foreground" }, "Try clearing your search or category filter."));
+        results.appendChild(empty);
+      }
+
+      mktWrap.appendChild(results);
+      root.appendChild(mktWrap);
+
       const drawerEl = buildDrawer();
       if (drawerEl) root.appendChild(drawerEl);
       const modalEl = buildModal();
@@ -2072,7 +2438,10 @@
 
     function onKeyDown(ev) {
       if (ev.key === "Escape") {
-        if (state.modalOpen) closeModal();
+        if (state.filterOpen) {
+          state.filterOpen = false;
+          render();
+        } else if (state.modalOpen) closeModal();
         else if (state.drawerOpen) closeDrawer();
       }
     }
@@ -2111,6 +2480,7 @@
       setOs: function (os) { state.os = os; render(); },
       getState: function () { return state; },
       destroy: function () {
+        if (spotlightTimer) clearTimeout(spotlightTimer);
         if (state.toastTimer) clearTimeout(state.toastTimer);
         if (doc && typeof doc.removeEventListener === "function") {
           doc.removeEventListener("keydown", onKeyDown);

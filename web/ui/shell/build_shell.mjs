@@ -136,7 +136,7 @@ ${headTags}
   <link rel="stylesheet" href="/ui/mobile/responsive_mobile.css" />
   <style id="agy-theme-style">${defaultThemeCss}</style>
   <style>${winControlsCss}</style>
-  <script>(function(){try{var r=document.documentElement;var raw=localStorage.getItem("csg.settings.state.v1");if(raw){var s=JSON.parse(raw);if(s&&typeof s.theme==="string"&&s.theme){r.setAttribute("data-csg-theme",s.theme);r.setAttribute("data-agy-theme",s.theme);}if(s&&typeof s.wallpaper==="string"&&s.wallpaper){r.setAttribute("data-agy-wallpaper",s.wallpaper);}if(s&&s.showBrowserTabBar===false){r.setAttribute("data-agy-tabbar-enabled","0");}}if(localStorage.getItem("csg.tabstrip.visible")==="0"){r.setAttribute("data-agy-tabbar-enabled","0");}}catch(_){}})();</script>
+  <script>(function(){try{var r=document.documentElement;r.setAttribute("data-csg-prepaint","1");var raw=localStorage.getItem("csg.settings.state.v1");if(raw){var s=JSON.parse(raw);if(s&&typeof s.theme==="string"&&s.theme){r.setAttribute("data-csg-theme",s.theme);r.setAttribute("data-agy-theme",s.theme);}if(s&&typeof s.wallpaper==="string"&&s.wallpaper){r.setAttribute("data-agy-wallpaper",s.wallpaper);}if(s&&s.showBrowserTabBar===false){r.setAttribute("data-agy-tabbar-enabled","0");}}if(localStorage.getItem("csg.tabstrip.visible")==="0"){r.setAttribute("data-agy-tabbar-enabled","0");}var sw=localStorage.getItem("csg.sidebar.width")||localStorage.getItem("agy.sidebar.width");if(sw){var swNum=parseInt(sw,10);if(swNum>=180&&swNum<=520){r.style.setProperty("--sidebar-width-user",swNum+"px");}}var sc=localStorage.getItem("csg.sidebar.collapsed");if(sc==="1"||sc==="true"){r.setAttribute("data-sidebar-collapsed","true");}requestAnimationFrame(function(){requestAnimationFrame(function(){r.removeAttribute("data-csg-prepaint");});});}catch(_){}})();</script>
 </head>
 <body class="dark overlay-scrollbars" data-agy-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-csg-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-agy-font="google-sans" data-csg-destination="NewRun">
   <script>(function(){try{var r=document.documentElement,b=document.body;var t=r.getAttribute("data-csg-theme");if(t&&b){b.setAttribute("data-csg-theme",t);b.setAttribute("data-agy-theme",t);}var w=window,ua=String((navigator&&navigator.userAgent)||""),isDesk=Boolean(w.__CSG_IS_DESKTOP__===true||w.csgDesktop===true||w.agyBridge||w.electronAPI||(w.chrome&&w.chrome.webview)||(w.webkit&&w.webkit.messageHandlers&&w.webkit.messageHandlers.csg)||(typeof process!=="undefined"&&process&&process.versions&&process.versions.electron)||/Electron|DarkmatterDesktop|CantSeeGravity/i.test(ua));if(b){b.dataset.csgDesktopApp=isDesk?"1":"0";b.dataset.csgBrowserMode=isDesk?"0":"1";}if(isDesk){var dl=document.getElementById("tabstrip-downloads-btn"),gh=document.getElementById("tabstrip-github-btn");if(dl)dl.hidden=true;if(gh)gh.hidden=true;}}catch(_){}})();</script>
@@ -184,9 +184,12 @@ ${tabsHtml}
                 </div>
               </div>
 
-              <!-- 2b. Pinned Top-right Cluster: Right Side Panel toggle (never shifts when aux panel slides open) -->
+              <!-- 2b. Pinned Top-right Cluster: Fullscreen + Right Side Panel toggle (never shifts when aux panel slides open) -->
               <div id="top-right-cluster" class="absolute right-0 top-0 flex items-center shrink-0 z-50" style="right: 8px; height: 40px; padding-top: 0px;">
                 <div class="flex items-center gap-1" data-no-drag="" style="app-region: no-drag;">
+                  <button id="toggle-fullscreen-btn" type="button" data-testid="toggle-fullscreen-btn" aria-label="Toggle Fullscreen" title="Toggle Fullscreen" onclick="try{if(document.fullscreenElement){document.exitFullscreen();}else{document.documentElement.requestFullscreen();}}catch(_){}" data-no-drag="" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary" style="app-region: no-drag;">
+                    <span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><path d="M140-140v-210h60v150h150v60H140Zm470 0v-60h150v-150h60v210H610ZM140-610v-210h210v60H200v150h-60Zm620 0v-150H610v-60h210v210h-60Z"/></svg></span>
+                  </button>
                   <button id="toggle-aux-sidebar" type="button" data-testid="toggle-aux-sidebar" aria-label="Toggle Side Panel" aria-expanded="false" aria-pressed="false" data-no-drag="" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary" style="app-region: no-drag;">
                     <span class="relative flex items-center justify-center" style="width: 18px; height: 18px;">
                       <span data-aux-icon="closed" class="absolute inset-0 flex items-center justify-center">${iconUse("csg-icon-87", 18, "pointer-events-none outline-none")}</span>
@@ -265,7 +268,7 @@ ${tabsHtml}
                             <button type="button" aria-label="New conversation in section" class="agy-button agy-button-icon-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-5 w-5 shrink-0 flex items-center justify-center rounded-md hover:bg-sidebar-secondary">${iconUse("csg-icon-00", 14)}</button>
                           </div>
                         </div>
-                        <div id="csg-conversations-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5"></div>
+                        <div id="csg-conversations-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5"><div data-empty-section="conversations" class="px-2 py-1 text-muted-foreground" style="font-size:13px;line-height:18px;">No conversations</div></div>
                       </div>
                     </div>
 
@@ -296,7 +299,7 @@ ${tabsHtml}
                 <!-- Main Sheet -->
                 <div id="main-sheet" class="agy-sheet browser-hole-ancestor relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip bg-transparent" style="margin-right: 8px; margin-bottom: 8px; margin-left: 0; height: calc(100% - 8px);">
                   <!-- 2b. Right Header Controls: breadcrumb/service announcement slot + toolbar -->
-                  <div id="agy-header" class="relative shrink-0 flex items-center justify-end gap-1 @container/titlebar" data-main-content-header="true" style="height: 40px; padding-right: 40px; app-region: drag;">
+                  <div id="agy-header" class="relative shrink-0 flex items-center justify-end gap-1 @container/titlebar" data-main-content-header="true" style="height: 40px; padding-right: 64px; app-region: drag;">
                     <div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5"><section aria-label="Announcements and tips" class="contents"></section></div>
                     <div id="pane-titlebar-toolbar" data-testid="pane-titlebar-toolbar" class="agy-layout-vars flex items-center justify-end shrink-0" style="transition: opacity 80ms ease-out; padding-right: 0;">
                       <div class="flex items-center gap-1" data-agy-usage-cluster="1" style="app-region: no-drag;">
@@ -441,6 +444,7 @@ ${tabsHtml}
 
   <!-- 1:1 holiday snow + frost engine, single @ui-accounts PFP dropdown, WASM runtime, and post-paint hydration bridge -->
   <script defer src="/ui/menus/overlay_coordinator.js"></script>
+  <script defer src="/ui/chrome/status_tray_state.js"></script>
   <script defer src="holiday_snow.js"></script>
   <script type="module" defer src="/ui/hot/csg_hot_bridge.js"></script>
   <script defer src="/profile_dropdown.js"></script>

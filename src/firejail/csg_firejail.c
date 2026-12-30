@@ -416,6 +416,25 @@ bool csg_firejail_validate_extra_flag(const char *flag) {
     return false;
 }
 
+static bool is_root_only_path(const char *path) {
+    const char *p = path;
+    if (!path || path[0] != '/') {
+        return false;
+    }
+    while (*p != '\0') {
+        if (*p == '/') {
+            p++;
+            continue;
+        }
+        if (p[0] == '.' && (p[1] == '\0' || p[1] == '/')) {
+            p++;
+            continue;
+        }
+        return false;
+    }
+    return true;
+}
+
 csg_fj_err_t csg_firejail_validate_config(const csg_firejail_config_t *cfg) {
     size_t i = 0u;
     if (!cfg) {
@@ -424,7 +443,7 @@ csg_fj_err_t csg_firejail_validate_config(const csg_firejail_config_t *cfg) {
     if (!csg_firejail_validate_name(cfg->name)) {
         return CSG_FJ_ERR_VALIDATION;
     }
-    if (!csg_firejail_validate_path(cfg->private_dir)) {
+    if (!csg_firejail_validate_path(cfg->private_dir) || is_root_only_path(cfg->private_dir)) {
         return CSG_FJ_ERR_VALIDATION;
     }
     if (cfg->profile[0] != '\0' && !csg_firejail_validate_path(cfg->profile)) {
@@ -739,6 +758,9 @@ static csg_fj_err_t json_parse_string(json_cursor_t *c, char *out, size_t out_ca
                 break;
             }
             default:
+                return CSG_FJ_ERR_PARSE;
+            }
+            if (cp == 0u) {
                 return CSG_FJ_ERR_PARSE;
             }
             if (out && out_cap > 0u) {
@@ -2384,4 +2406,433 @@ bool csg_firejail_is_running(const csg_firejail_entry_t *entries,
         }
     }
     return false;
+}
+
+/* ---- Firejail .profile parser ---- */
+
+void csg_firejail_profile_init(csg_firejail_profile_t *prof) {
+    if (!prof) {
+        return;
+    }
+    memset(prof, 0, sizeof(*prof));
+}
+
+static csg_fj_err_t prof_push_path(char dst[][CSG_FJ_PATH_MAX],
+                                   size_t *count,
+                                   size_t max_items,
+                                   const char *val) {
+    size_t i = 0u;
+    if (!val || val[0] == '\0') {
+        return CSG_FJ_ERR_PARSE;
+    }
+    if (!csg_firejail_validate_path(val)) {
+        return CSG_FJ_ERR_VALIDATION;
+    }
+    for (i = 0u; i < *count; i++) {
+        if (strcmp(dst[i], val) == 0) {
+            return CSG_FJ_OK;
+        }
+    }
+    if (*count >= max_items) {
+        return CSG_FJ_ERR_OVERFLOW;
+    }
+    {
+        csg_fj_err_t err = copy_str_bounded(dst[*count], CSG_FJ_PATH_MAX, val);
+        if (err != CSG_FJ_OK) {
+            return err;
+        }
+    }
+    (*count)++;
+    return CSG_FJ_OK;
+}
+
+static csg_fj_err_t prof_push_csv_tokens(char *dst_base,
+                                         size_t *count,
+                                         size_t max_items,
+                                         size_t item_stride,
+                                         const char *csv) {
+    const char *p = csv;
+    if (!csv || csv[0] == '\0') {
+        return CSG_FJ_ERR_PARSE;
+    }
+    while (*p != '\0') {
+        const char *tok_start = NULL;
+        const char *tok_end = NULL;
+        size_t tlen = 0u;
+        size_t i = 0u;
+        bool dup = false;
+
+        while (*p == ' ' || *p == '\t' || *p == ',') {
+            p++;
+        }
+        if (*p == '\0') {
+            break;
+        }
+        tok_start = p;
+        while (*p != '\0' && *p != ',' && *p != ' ' && *p != '\t') {
+            unsigned char c = (unsigned char)*p;
+            if (!(isalnum(c) || c == '_' || c == '-' || c == '.')) {
+                return CSG_FJ_ERR_VALIDATION;
+            }
+            p++;
+        }
+        tok_end = p;
+        tlen = (size_t)(tok_end - tok_start);
+        if (tlen == 0u || tlen >= item_stride) {
+            return CSG_FJ_ERR_OVERFLOW;
+        }
+        for (i = 0u; i < *count; i++) {
+            const char *existing = dst_base + i * item_stride;
+            if (strlen(existing) == tlen && strncmp(existing, tok_start, tlen) == 0) {
+                dup = true;
+                break;
+            }
+        }
+        if (!dup) {
+            char *slot = NULL;
+            if (*count >= max_items) {
+                return CSG_FJ_ERR_OVERFLOW;
+            }
+            slot = dst_base + (*count) * item_stride;
+            memcpy(slot, tok_start, tlen);
+            slot[tlen] = '\0';
+            (*count)++;
+        }
+    }
+    return CSG_FJ_OK;
+}
+
+static csg_fj_err_t prof_parse_u64_size(const char *s, bool allow_suffix, uint64_t *out) {
+    uint64_t val = 0u;
+    size_t digits = 0u;
+    uint64_t mult = 1u;
+    const char *p = s;
+
+    if (!s || !out || s[0] == '\0') {
+        return CSG_FJ_ERR_PARSE;
+    }
+    while (*p != '\0' && isdigit((unsigned char)*p)) {
+        uint64_t d = (uint64_t)(*p - '0');
+        if (val > (UINT64_MAX - d) / 10u) {
+            return CSG_FJ_ERR_OVERFLOW;
+        }
+        val = val * 10u + d;
+        digits++;
+        p++;
+    }
+    if (digits == 0u) {
+        return CSG_FJ_ERR_PARSE;
+    }
+    if (*p != '\0') {
+        if (!allow_suffix || p[1] != '\0') {
+            return CSG_FJ_ERR_PARSE;
+        }
+        switch (*p) {
+        case 'k':
+        case 'K':
+            mult = 1024u;
+            break;
+        case 'm':
+        case 'M':
+            mult = 1024u * 1024u;
+            break;
+        case 'g':
+        case 'G':
+            mult = 1024u * 1024u * 1024u;
+            break;
+        default:
+            return CSG_FJ_ERR_PARSE;
+        }
+        if (val > UINT64_MAX / mult) {
+            return CSG_FJ_ERR_OVERFLOW;
+        }
+        val *= mult;
+    }
+    *out = val;
+    return CSG_FJ_OK;
+}
+
+static csg_fj_err_t prof_parse_recursive(const char *text,
+                                         csg_firejail_profile_t *out,
+                                         csg_firejail_include_fn include_cb,
+                                         void *include_ctx,
+                                         unsigned depth) {
+    const char *p = text;
+    char line[CSG_FJ_PATH_MAX + 128u];
+
+    if (!text || !out) {
+        return CSG_FJ_ERR_INVALID_ARG;
+    }
+    if (depth > CSG_FJ_PROFILE_MAX_INCLUDE_DEPTH) {
+        return CSG_FJ_ERR_OVERFLOW;
+    }
+
+    while (*p != '\0') {
+        const char *line_start = p;
+        const char *line_end = p;
+        size_t raw_len = 0u;
+        size_t start = 0u;
+        size_t end = 0u;
+        char *cmd = NULL;
+        char *arg = NULL;
+        char *sp = NULL;
+        csg_fj_err_t err = CSG_FJ_OK;
+
+        while (*line_end != '\0' && *line_end != '\n' && *line_end != '\r') {
+            line_end++;
+        }
+        p = line_end;
+        while (*p == '\n' || *p == '\r') {
+            p++;
+        }
+
+        raw_len = (size_t)(line_end - line_start);
+        if (raw_len >= sizeof(line)) {
+            return CSG_FJ_ERR_OVERFLOW;
+        }
+        memcpy(line, line_start, raw_len);
+        line[raw_len] = '\0';
+
+        while (start < raw_len && (line[start] == ' ' || line[start] == '\t')) {
+            start++;
+        }
+        end = raw_len;
+        while (end > start && (line[end - 1u] == ' ' || line[end - 1u] == '\t')) {
+            end--;
+        }
+        line[end] = '\0';
+        cmd = line + start;
+
+        if (cmd[0] == '\0' || cmd[0] == '#') {
+            continue;
+        }
+
+        sp = cmd;
+        while (*sp != '\0' && *sp != ' ' && *sp != '\t') {
+            sp++;
+        }
+        if (*sp != '\0') {
+            *sp++ = '\0';
+            while (*sp == ' ' || *sp == '\t') {
+                sp++;
+            }
+            arg = (*sp != '\0') ? sp : NULL;
+        }
+
+        if (strcmp(cmd, "include") == 0) {
+            if (!arg) {
+                return CSG_FJ_ERR_PARSE;
+            }
+            err = prof_push_path(out->includes, &out->include_count, CSG_FJ_PROFILE_INCLUDE_MAX, arg);
+            if (err != CSG_FJ_OK) {
+                return err;
+            }
+            if (include_cb) {
+                char *inc_buf = (char *)malloc(CSG_FJ_PROFILE_MAX_BYTES);
+                if (!inc_buf) {
+                    return CSG_FJ_ERR_OVERFLOW;
+                }
+                inc_buf[0] = '\0';
+                err = include_cb(arg, inc_buf, CSG_FJ_PROFILE_MAX_BYTES, include_ctx);
+                if (err == CSG_FJ_OK) {
+                    inc_buf[CSG_FJ_PROFILE_MAX_BYTES - 1u] = '\0';
+                    err = prof_parse_recursive(inc_buf, out, include_cb, include_ctx, depth + 1u);
+                }
+                free(inc_buf);
+                if (err != CSG_FJ_OK) {
+                    return err;
+                }
+            }
+        } else if (strcmp(cmd, "noblacklist") == 0) {
+            if (arg && is_root_only_path(arg)) {
+                return CSG_FJ_ERR_VALIDATION;
+            }
+            err = prof_push_path(out->noblacklist, &out->noblacklist_count, CSG_FJ_PROFILE_LIST_MAX, arg);
+        } else if (strcmp(cmd, "blacklist") == 0) {
+            err = prof_push_path(out->blacklist, &out->blacklist_count, CSG_FJ_PROFILE_LIST_MAX, arg);
+        } else if (strcmp(cmd, "whitelist") == 0) {
+            err = prof_push_path(out->whitelist, &out->whitelist_count, CSG_FJ_PROFILE_LIST_MAX, arg);
+        } else if (strcmp(cmd, "read-only") == 0) {
+            err = prof_push_path(out->read_only, &out->read_only_count, CSG_FJ_PROFILE_LIST_MAX, arg);
+        } else if (strcmp(cmd, "tmpfs") == 0) {
+            err = prof_push_path(out->tmpfs, &out->tmpfs_count, CSG_FJ_PROFILE_LIST_MAX, arg);
+        } else if (strcmp(cmd, "caps.drop") == 0) {
+            if (!arg) {
+                return CSG_FJ_ERR_PARSE;
+            }
+            if (strcmp(arg, "all") == 0) {
+                out->caps_drop_all = true;
+            } else {
+                err = prof_push_csv_tokens(&out->caps_drop[0][0],
+                                           &out->caps_drop_count,
+                                           CSG_FJ_PROFILE_CAPS_MAX,
+                                           CSG_FJ_CAP_NAME_MAX,
+                                           arg);
+            }
+        } else if (strcmp(cmd, "net") == 0) {
+            if (!arg || !is_safe_value(arg, CSG_FJ_FIELD_MAX - 1u)) {
+                return arg ? CSG_FJ_ERR_VALIDATION : CSG_FJ_ERR_PARSE;
+            }
+            err = copy_str_bounded(out->net, sizeof(out->net), arg);
+            if (err == CSG_FJ_OK && strcmp(arg, "none") == 0) {
+                out->net_none = true;
+            }
+        } else if (strcmp(cmd, "seccomp") == 0) {
+            if (arg) {
+                return CSG_FJ_ERR_PARSE;
+            }
+            out->seccomp = true;
+        } else if (strcmp(cmd, "seccomp.drop") == 0) {
+            out->seccomp = true;
+            err = prof_push_csv_tokens(&out->seccomp_drop[0][0],
+                                       &out->seccomp_drop_count,
+                                       CSG_FJ_PROFILE_SYSCALL_MAX,
+                                       CSG_FJ_SYSCALL_NAME_MAX,
+                                       arg);
+        } else if (strcmp(cmd, "private") == 0) {
+            out->has_private = true;
+            if (arg) {
+                if (!csg_firejail_validate_path(arg) || is_root_only_path(arg)) {
+                    return CSG_FJ_ERR_VALIDATION;
+                }
+                err = copy_str_bounded(out->private_dir, sizeof(out->private_dir), arg);
+            }
+        } else if (strcmp(cmd, "private-tmp") == 0) {
+            out->private_tmp = true;
+        } else if (strcmp(cmd, "private-dev") == 0) {
+            out->private_dev = true;
+        } else if (strcmp(cmd, "private-etc") == 0) {
+            out->private_etc = true;
+        } else if (strcmp(cmd, "nonewprivs") == 0) {
+            out->nonewprivs = true;
+        } else if (strcmp(cmd, "nogroups") == 0) {
+            out->nogroups = true;
+        } else if (strcmp(cmd, "rlimit-as") == 0) {
+            err = prof_parse_u64_size(arg, true, &out->rlimit_as);
+            if (err == CSG_FJ_OK) {
+                out->has_rlimit_as = true;
+            }
+        } else if (strcmp(cmd, "rlimit-cpu") == 0) {
+            err = prof_parse_u64_size(arg, false, &out->rlimit_cpu);
+            if (err == CSG_FJ_OK) {
+                out->has_rlimit_cpu = true;
+            }
+        } else if (strcmp(cmd, "rlimit-nofile") == 0) {
+            err = prof_parse_u64_size(arg, false, &out->rlimit_nofile);
+            if (err == CSG_FJ_OK) {
+                out->has_rlimit_nofile = true;
+            }
+        } else if (strcmp(cmd, "rlimit-nproc") == 0) {
+            err = prof_parse_u64_size(arg, false, &out->rlimit_nproc);
+            if (err == CSG_FJ_OK) {
+                out->has_rlimit_nproc = true;
+            }
+        } else if (strcmp(cmd, "rlimit-fsize") == 0) {
+            err = prof_parse_u64_size(arg, true, &out->rlimit_fsize);
+            if (err == CSG_FJ_OK) {
+                out->has_rlimit_fsize = true;
+            }
+        } else {
+            return CSG_FJ_ERR_PARSE;
+        }
+
+        if (err != CSG_FJ_OK) {
+            return err;
+        }
+    }
+    return CSG_FJ_OK;
+}
+
+csg_fj_err_t csg_firejail_parse_profile(const char *text,
+                                        csg_firejail_profile_t *out,
+                                        csg_firejail_include_fn include_cb,
+                                        void *include_ctx) {
+    if (!text || !out) {
+        return CSG_FJ_ERR_INVALID_ARG;
+    }
+    return prof_parse_recursive(text, out, include_cb, include_ctx, 0u);
+}
+
+static csg_fj_err_t prof_file_include_cb(const char *path,
+                                         char *out,
+                                         size_t out_cap,
+                                         void *ctx) {
+    FILE *fp = NULL;
+    size_t n = 0u;
+    (void)ctx;
+
+    if (!path || !out || out_cap == 0u || !csg_firejail_validate_path(path)) {
+        return CSG_FJ_ERR_VALIDATION;
+    }
+    fp = fopen(path, "rb");
+    if (!fp) {
+        return CSG_FJ_ERR_IO;
+    }
+    n = fread(out, 1u, out_cap - 1u, fp);
+    if (ferror(fp)) {
+        fclose(fp);
+        return CSG_FJ_ERR_IO;
+    }
+    if (!feof(fp)) {
+        fclose(fp);
+        return CSG_FJ_ERR_OVERFLOW;
+    }
+    fclose(fp);
+    out[n] = '\0';
+    return CSG_FJ_OK;
+}
+
+csg_fj_err_t csg_firejail_parse_profile_file(const char *path,
+                                             csg_firejail_profile_t *out) {
+    char *buf = NULL;
+    csg_fj_err_t err = CSG_FJ_OK;
+
+    if (!path || !out || !csg_firejail_validate_path(path)) {
+        return CSG_FJ_ERR_INVALID_ARG;
+    }
+    buf = (char *)malloc(CSG_FJ_PROFILE_MAX_BYTES);
+    if (!buf) {
+        return CSG_FJ_ERR_OVERFLOW;
+    }
+    err = prof_file_include_cb(path, buf, CSG_FJ_PROFILE_MAX_BYTES, NULL);
+    if (err == CSG_FJ_OK) {
+        err = prof_parse_recursive(buf, out, prof_file_include_cb, NULL, 0u);
+    }
+    free(buf);
+    return err;
+}
+
+csg_fj_err_t csg_firejail_profile_apply_to_config(const csg_firejail_profile_t *prof,
+                                                  csg_firejail_config_t *cfg) {
+    if (!prof || !cfg) {
+        return CSG_FJ_ERR_INVALID_ARG;
+    }
+    if (prof->has_private && prof->private_dir[0] != '\0') {
+        csg_fj_err_t err = copy_str_bounded(cfg->private_dir, sizeof(cfg->private_dir), prof->private_dir);
+        if (err != CSG_FJ_OK) {
+            return err;
+        }
+    }
+    if (prof->private_tmp) {
+        cfg->private_tmp = true;
+    }
+    if (prof->private_dev) {
+        cfg->private_dev = true;
+    }
+    if (prof->nonewprivs) {
+        cfg->nonewprivs = true;
+    }
+    if (prof->seccomp) {
+        cfg->seccomp = true;
+    }
+    if (prof->caps_drop_all) {
+        cfg->caps_drop_all = true;
+    }
+    if (prof->net_none) {
+        cfg->net_none = true;
+        copy_str_bounded(cfg->net, sizeof(cfg->net), "none");
+    } else if (prof->net[0] != '\0') {
+        copy_str_bounded(cfg->net, sizeof(cfg->net), prof->net);
+    }
+    return CSG_FJ_OK;
 }

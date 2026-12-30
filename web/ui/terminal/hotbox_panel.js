@@ -2272,9 +2272,39 @@ function renderSeatsListHtml(book, tele, swarmBoard) {
     .join("");
 }
 
+function buildAllowedHotboxSeats(book) {
+  const allowed = new Set();
+  const seats = book && Array.isArray(book.seats) ? book.seats : [];
+  for (const s of seats) {
+    const name = String(s && typeof s === "object" ? s.name : s || "")
+      .trim()
+      .toLowerCase();
+    if (name) allowed.add(name);
+  }
+  return allowed;
+}
+
+function filterHotboxSwarmBoard(swarmBoard, book) {
+  if (!Array.isArray(swarmBoard) || !swarmBoard.length) return [];
+  const allowed = buildAllowedHotboxSeats(book);
+  if (!allowed.size) return [];
+  return swarmBoard.filter((m) => {
+    const author = String(m?.agent || m?.sender || m?.author || "")
+      .trim()
+      .toLowerCase();
+    if (!author || !allowed.has(author)) return false;
+    if (author === "coordinator") {
+      const text = String(m?.text || "").trim();
+      const mention = /^@([a-z0-9][a-z0-9_-]*)/i.exec(text);
+      if (mention && !allowed.has(mention[1].toLowerCase())) return false;
+    }
+    return true;
+  });
+}
+
 function renderFeedHtml(book, swarmBoard, swarmMembers, filter) {
   const entries = book.entries || [];
-  const board = Array.isArray(swarmBoard) ? swarmBoard : [];
+  const board = filterHotboxSwarmBoard(swarmBoard, book);
   const hasEntries = entries.length > 0;
   const usingSwarmFallback = !hasEntries && board.length > 0;
   const filtered = hasEntries ? entries.filter((e) => filter === "all" || e.kind === filter) : [];
@@ -2358,7 +2388,7 @@ function renderFeedHtml(book, swarmBoard, swarmMembers, filter) {
 export function renderHotboxHtml(options = {}) {
   const book = options.book || defaultBook(options.conversationId || "");
   const swarmMembers = options.swarmMembers || {};
-  const swarmBoard = Array.isArray(options.swarmBoard) ? options.swarmBoard : [];
+  const swarmBoard = filterHotboxSwarmBoard(options.swarmBoard, book);
   const tele = options.telemetry || computeTelemetry(book, swarmMembers, swarmBoard, null, Date.now());
   const activeTab = options.activeTab || "overview";
   const bar = book.targetBar || { label: "Target Bar", current: "", target: "", status: "grinding" };
@@ -2787,7 +2817,8 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
     const roundPill = q("round-pill");
     if (roundPill) roundPill.textContent = `R${book.round || 1}`;
 
-    const boardCount = Math.max(0, Number((book.entries || []).length || state.swarmBoard.length) || 0);
+    const filteredBoard = filterHotboxSwarmBoard(state.swarmBoard, book);
+    const boardCount = Math.max(0, Number((book.entries || []).length || filteredBoard.length) || 0);
     const notesCount = Math.max(0, Number(countNotesTabItems(book)) || 0);
     const tcBoard = q("tab-count-board");
     if (tcBoard) tcBoard.textContent = String(boardCount);
@@ -3113,7 +3144,10 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
       if (swarmRes && typeof swarmRes === "object" && swarmRes.active !== false) {
         const membersMap = extractSwarmMembersMap(swarmRes);
         state.swarmMembers = membersMap;
-        state.swarmBoard = Array.isArray(swarmRes.board) ? swarmRes.board : [];
+        state.swarmBoard = filterHotboxSwarmBoard(
+          Array.isArray(swarmRes.board) ? swarmRes.board : [],
+          state.book
+        );
         state.swarmHead = Number(swarmRes.board_total ?? state.swarmBoard.length) || 0;
 
         const goalTitle = String(swarmRes?.plan?.goal?.title || swarmRes?.members?.title || "").trim();
@@ -3125,20 +3159,6 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
             current: `${Object.values(membersMap).filter((m) => m.status === "working").length} working`,
             target: String(swarmRes?.plan?.goal?.line || "All swarm tasks complete")
           };
-        }
-
-        const liveWorkers = Object.entries(membersMap).filter(([, m]) => m.status === "working" || m.status === "waiting");
-        if (liveWorkers.length >= 2 && !state.userEditedSeats) {
-          const nextSeats = liveWorkers.slice(0, 8).map(([name, m]) => ({
-            name: name.toLowerCase(),
-            role: m.model ? `${m.role} (${m.model})` : m.role,
-            icon: name.slice(0, 2).toUpperCase()
-          }));
-          state.book.seats = nextSeats;
-          if (!nextSeats.some((s) => s.name === state.book.activeHolder)) {
-            const firstWorking = liveWorkers.find(([, m]) => m.status === "working");
-            state.book.activeHolder = (firstWorking ? firstWorking[0] : nextSeats[0].name).toLowerCase();
-          }
         }
 
         state.book.dispatchedBuilders = Object.entries(membersMap)

@@ -4,6 +4,48 @@ ZIG ?= zig
 WASM_OUT ?= dist/web/cantseegravity.wasm
 COMPOSER_WASM_OUT ?= web/ui/composer/csg_composer_snow.wasm
 HOT_WASM_OUT ?= dist/web/csg_hot.wasm
+DUSK_WASM_OUT ?= dist/web/csg_dusk.wasm
+
+DUSK_WASM_SOURCES := \
+	src/firejail/csg_firejail.c \
+	src/firejail/csg_sandbox_backend.c \
+	src/dusk/csg_dusk_vfs.c \
+	src/dusk/csg_bash_lex.c \
+	src/dusk/csg_bash_parse.c \
+	src/dusk/csg_bash_eval.c \
+	src/dusk/csg_coreutils.c \
+	src/dusk/csg_git_vfs.c \
+	src/dusk/csg_dusk_wasm.c
+
+DUSK_WASM_EXPORTS := \
+	-Wl,--export=csg_dusk_wasm_version \
+	-Wl,--export=csg_dusk_in_ptr \
+	-Wl,--export=csg_dusk_in_cap \
+	-Wl,--export=csg_dusk_out_ptr \
+	-Wl,--export=csg_dusk_out_cap \
+	-Wl,--export=csg_dusk_out_len \
+	-Wl,--export=csg_dusk_err_ptr \
+	-Wl,--export=csg_dusk_err_cap \
+	-Wl,--export=csg_dusk_err_len \
+	-Wl,--export=csg_dusk_last_exit_code \
+	-Wl,--export=csg_dusk_wasm_alloc \
+	-Wl,--export=csg_dusk_wasm_free \
+	-Wl,--export=csg_dusk_vfs_init \
+	-Wl,--export=csg_dusk_vfs_mkdir_p \
+	-Wl,--export=csg_dusk_vfs_write \
+	-Wl,--export=csg_dusk_vfs_read \
+	-Wl,--export=csg_dusk_vfs_stat \
+	-Wl,--export=csg_dusk_vfs_readdir \
+	-Wl,--export=csg_dusk_vfs_unlink \
+	-Wl,--export=csg_dusk_vfs_rm_rf \
+	-Wl,--export=csg_dusk_vfs_export \
+	-Wl,--export=csg_dusk_vfs_import \
+	-Wl,--export=csg_dusk_get_cwd \
+	-Wl,--export=csg_dusk_set_cwd \
+	-Wl,--export=csg_dusk_exec_line \
+	-Wl,--export=csg_dusk_sandbox_check_path \
+	-Wl,--export=csg_dusk_sandbox_reset_policy \
+	-Wl,--export=csg_dusk_sandbox_load_profile
 
 HOT_WASM_SOURCES := \
 	src/hot/csg_hot_diff.c \
@@ -143,7 +185,7 @@ WASM_EXPORTS := \
 	-Wl,--export=csg_wasm_qr_has_mark \
 	-Wl,--export=csg_wasm_qr_hole_size
 
-.PHONY: all build release wasm dev test test-wasm test-hmr lint clean parity mobile-host mobile-android mobile-ios
+.PHONY: all build release wasm wasm-dusk dev test test-wasm test-hmr lint clean parity mobile-host mobile-android mobile-ios
 
 all: build wasm
 
@@ -169,6 +211,15 @@ mobile-android:
 
 mobile-ios:
 	bash scripts/build_mobile_c.sh ios
+
+wasm-dusk:
+	mkdir -p dist/web $(BUILD_DIR)/zig-cache/local $(BUILD_DIR)/zig-cache/global
+	ZIG_LOCAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/local \
+	ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/global \
+	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -O3 -Wl,--strip-all -Wl,--strip-debug -Wall -Wextra -Werror -Wpedantic \
+		-DCSG_WASM=1 -Isrc $(DUSK_WASM_EXPORTS) \
+		-o $(DUSK_WASM_OUT) $(DUSK_WASM_SOURCES)
+	if command -v wasm-strip >/dev/null 2>&1; then wasm-strip $(DUSK_WASM_OUT); fi
 
 wasm:
 	mkdir -p dist/web web/ui/composer $(BUILD_DIR)/zig-cache/local $(BUILD_DIR)/zig-cache/global
@@ -337,7 +388,16 @@ dev:
 test-hmr: wasm
 	node tools/hmr/test_hmr_headless.mjs
 
-test-wasm: wasm
+test-wasm-dusk:
+	mkdir -p dist/web $(BUILD_DIR)/zig-cache/local $(BUILD_DIR)/zig-cache/global
+	ZIG_LOCAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/local \
+	ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/global \
+	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -O3 -Wl,--strip-all -Wl,--strip-debug -Wall -Wextra -Werror -Wpedantic \
+		-DCSG_WASM=1 -Isrc $(DUSK_WASM_EXPORTS) \
+		-o $(DUSK_WASM_OUT) $(DUSK_WASM_SOURCES)
+	if command -v wasm-strip >/dev/null 2>&1; then wasm-strip $(DUSK_WASM_OUT); fi
+
+wasm: wasm
 	node tests/test_wasm.mjs
 
 test: build test-wasm

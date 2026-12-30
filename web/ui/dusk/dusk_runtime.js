@@ -30,6 +30,15 @@ import {
   terminalPort,
 } from "./dusk_shell.js";
 import {
+  CSG_SB_ACCESS_EXEC,
+  CSG_SB_ACCESS_NET,
+  CSG_SB_ACCESS_READ,
+  CSG_SB_ACCESS_WRITE,
+  CSG_SB_DECISIONS,
+  createDuskWasmBridgeFromInstance,
+  loadDuskWasm,
+} from "./dusk_wasm_bridge.js";
+import {
   PRIMARY_RELAY,
   RELAY_ENDPOINTS,
   STOMP_DEFAULT_DIRECTORY,
@@ -485,6 +494,53 @@ export async function createDuskRuntime(options = {}) {
   const vfs = options.vfs || (await createGuestVfs(options.vfsOptions || {}));
   const stompClient = options.stomp || createStompClient(options.stompOptions || {});
   const git = options.git || createGitClient(vfs, stompClient);
+  if (options.useWasm !== false && !options.shell) {
+    const wasmSource = options.wasmSource || options.wasmBytes || options.wasmUrl || null;
+    if (wasmSource) {
+      try {
+        const wasmBridge = await loadDuskWasm(wasmSource);
+        if (options.cwd) wasmBridge.setCwd(options.cwd);
+        const wasmShell = {
+          isWasm: true,
+          wasm: wasmBridge,
+          exec: (cmd) => Promise.resolve(wasmBridge.execLine(cmd)),
+          getCwd: () => wasmBridge.getCwd(),
+          setCwd: (cwd) => wasmBridge.setCwd(cwd),
+          clear: () => {},
+          complete: null,
+        };
+        return {
+          defaultWorkspace: DEFAULT_BROWSER_WORKSPACE,
+          vfs,
+          git,
+          shell: wasmShell,
+          wasm: wasmBridge,
+          stomp: stompClient,
+          sandbox: wasmBridge.sandbox,
+          getWorkspaceDescriptor: () => ({
+            ...DEFAULT_BROWSER_WORKSPACE,
+            capabilities: [...DEFAULT_BROWSER_WORKSPACE.capabilities],
+            cwd: wasmBridge.getCwd(),
+            stompStatus: stompClient.status,
+            persistenceKind: vfs.persistenceKind,
+            engine: "wasm",
+          }),
+          discoverSyncSessions: (endpoints, opts) => discoverSyncSessions(endpoints, opts),
+          mergeSyncSessions,
+          getEnrolledBearerToken,
+          setEnrolledBearerToken,
+          loadCachedSyncSessions,
+          saveCachedSyncSessions,
+          validateNavigationUrl,
+          assertSafeNavigationUrl,
+          isBlockedScheme,
+        };
+      } catch {
+        // Fall through to JS runtime when WASM artifact is unavailable.
+      }
+    }
+  }
+
   const shell =
     options.shell ||
     createDuskShell({
@@ -541,6 +597,13 @@ export const CSGDusk = Object.freeze({
   createDuskShell,
   createStompClient,
   createDuskRuntime,
+  loadDuskWasm,
+  createDuskWasmBridgeFromInstance,
+  CSG_SB_ACCESS_READ,
+  CSG_SB_ACCESS_WRITE,
+  CSG_SB_ACCESS_EXEC,
+  CSG_SB_ACCESS_NET,
+  CSG_SB_DECISIONS,
   stomp,
   sha1Hex,
   fsError,

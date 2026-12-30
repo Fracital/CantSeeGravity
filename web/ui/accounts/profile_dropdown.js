@@ -207,8 +207,8 @@
       "color:var(--agy-theme-fg,var(--foreground,#f3f4f6));" +
       "border:1px solid var(--border,rgba(255,255,255,0.06));" +
       "box-shadow:0 12px 36px rgba(0,0,0,0.34),0 2px 8px rgba(0,0,0,0.2);" +
-      "font-family:'Google Sans','Roboto',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;" +
-      "font-size:var(--text-compact,13px);line-height:1.35;-webkit-font-smoothing:antialiased;" +
+      "font-family:'Google Sans',Roboto,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;" +
+      "font-size:var(--text-compact,13px);font-weight:400;line-height:1.35;-webkit-font-smoothing:antialiased;" +
       "user-select:none;contain:layout style;box-sizing:border-box;" +
       "}" +
       "#agy-account-menu[hidden]{display:none !important;}" +
@@ -233,7 +233,7 @@
       "#agy-account-menu .agy-menu-item-right{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;color:var(--agy-theme-fg-muted,rgba(243,244,246,0.7));font-size:11.5px;}" +
       "#agy-account-menu .agy-menu-item-chev{font-size:14px;line-height:1;opacity:0.75;}" +
       "#agy-account-menu .agy-menu-submenu{" +
-      "position:absolute;top:-6px;left:calc(100% + 6px);min-width:216px;max-width:calc(100vw - 24px);" +
+      "position:absolute;top:-6px;left:calc(100% + 4px);min-width:216px;max-width:calc(100vw - 24px);" +
       "overflow-y:auto;padding:6px;border-radius:12px;" +
       "background:var(--popover,var(--agy-theme-card,var(--card,#0e0e11)));" +
       "backdrop-filter:none;-webkit-backdrop-filter:none;" +
@@ -244,16 +244,39 @@
       "}" +
       "#agy-account-menu .agy-menu-item-wrap > .agy-menu-submenu:empty,#agy-account-menu .agy-menu-item-wrap:hover > .agy-menu-submenu:empty{display:none;}" +
       "#agy-account-menu .agy-menu-submenu::before{content:'';position:absolute;top:-12px;bottom:-12px;width:18px;left:-14px;}" +
-      "#agy-account-menu .agy-menu-submenu[data-side='left']{left:auto;right:calc(100% + 6px);}" +
+      "#agy-account-menu .agy-menu-submenu[data-side='left']{left:auto;right:calc(100% + 4px);}" +
       "#agy-account-menu .agy-menu-submenu[data-side='left']::before{left:auto;right:-14px;}" +
       "#agy-account-menu .agy-menu-item-wrap[data-open='1']>.agy-menu-submenu{display:flex;}" +
       "#agy-account-menu .agy-menu-submenu.agy-menu-usage-submenu{min-width:340px;width:max-content;max-width:min(560px,calc(100vw - 24px));max-height:min(72vh,520px);padding:8px;}" +
-      "#agy-account-menu .agy-menu-usage-loading,[data-agy-usage-popover='1'] .agy-menu-usage-loading{padding:8px 10px;font-size:12px;color:var(--agy-theme-fg-muted,#87888F);}" +
-      ".agy-usage-ledger-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:6px;border-top:1px solid var(--border,rgba(255,255,255,0.08));font-size:11px;color:var(--agy-theme-fg-muted,#87888F);}" +
-      ".agy-usage-ledger-meta{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}" +
-      ".agy-usage-ledger-refresh{display:inline-flex;align-items:center;justify-content:center;padding:2px 7px;border-radius:6px;border:1px solid var(--border,rgba(255,255,255,0.12));background:transparent;color:inherit;font:inherit;font-size:11px;cursor:pointer;flex-shrink:0;}" +
-      ".agy-usage-ledger-refresh:hover{background:color-mix(in srgb,var(--agy-theme-fg,#ffffff) 10%,transparent);color:var(--agy-theme-fg,#f3f4f6);}" +
-      "[data-agy-usage-popover='1']{position:fixed;z-index:2147482010;width:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 24px);overflow-y:auto;padding:10px 12px;border-radius:12px;background:var(--popover,var(--agy-theme-card,var(--card,#0e0e11)));backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--agy-theme-fg,var(--foreground,#f3f4f6));border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 16px 40px rgba(0,0,0,0.42),0 2px 10px rgba(0,0,0,0.24);font-family:'Google Sans','Roboto',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;box-sizing:border-box;}" +
+      "#agy-account-menu .agy-menu-usage-loading,[data-agy-usage-popover='1'] .agy-menu-usage-loading{padding:8px 10px;font-size:12px;color:var(--muted-foreground,var(--agy-theme-fg-muted,#87888F));}" +
+      ".agy-usage-matrix{display:flex;flex-direction:column;gap:2px;padding:4px 2px 2px;min-width:340px;max-width:min(560px,calc(100vw - 40px));}" +
+      ".agy-usage-section-head{display:grid;align-items:center;gap:4px;padding:4px 6px 2px;font-size:10px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:var(--muted-foreground);user-select:none;}" +
+      ".agy-usage-section-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}" +
+      ".agy-usage-col-label{min-width:52px;text-align:right;white-space:nowrap;}" +
+      ".agy-usage-cols-4{grid-template-columns:minmax(110px,1fr) repeat(4,minmax(52px,auto));}" +
+      ".agy-usage-cols-3{grid-template-columns:minmax(110px,1fr) repeat(3,minmax(52px,auto));}" +
+      ".agy-usage-cols-2{grid-template-columns:minmax(110px,1fr) repeat(2,minmax(52px,auto));}" +
+      ".agy-usage-acct-row{display:grid;align-items:center;gap:4px;min-height:26px;padding:3px 6px;border-radius:var(--radius-md,6px);font-size:var(--text-sm,12px);line-height:1.25;color:var(--foreground);transition:background-color 120ms ease;}" +
+      ".agy-usage-acct-row:hover{background:color-mix(in oklab,var(--foreground) 5%,transparent);}" +
+      ".agy-usage-acct-row[data-excluded='true']{opacity:0.58;}" +
+      ".agy-usage-acct-left{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;}" +
+      ".agy-usage-acct-icon{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex-shrink:0;}" +
+      ".agy-usage-acct-icon svg{width:14px;height:14px;}" +
+      ".agy-usage-acct-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;}" +
+      ".agy-usage-acct-dot{color:var(--muted-foreground);opacity:0.65;flex-shrink:0;user-select:none;}" +
+      ".agy-usage-acct-plan{font-size:var(--text-sm,12px);color:var(--muted-foreground);opacity:0.85;white-space:nowrap;flex-shrink:0;}" +
+      ".agy-usage-acct-tag{display:inline-flex;align-items:center;padding:1px 5px;border-radius:var(--radius-sm,4px);font-size:10px;font-weight:500;line-height:1.2;white-space:nowrap;flex-shrink:0;background:var(--secondary);color:var(--muted-foreground);}" +
+      ".agy-usage-acct-tag--plan{color:var(--foreground);opacity:0.85;}" +
+      ".agy-usage-cell{display:inline-flex;align-items:center;justify-content:flex-end;min-width:52px;max-width:100%;box-sizing:border-box;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums;}" +
+      ".agy-usage-ring{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex-shrink:0;}" +
+      ".agy-usage-pct{display:inline-block;width:28px;text-align:right;flex-shrink:0;font-size:11px;line-height:1;}" +
+      ".agy-usage-pct--label{width:auto;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:right;line-height:1.2;}" +
+      ".agy-usage-ring-green{stroke:var(--success,#7aae66);}" +
+      ".agy-usage-ring-yellow{stroke:var(--warning,#f3c949);}" +
+      ".agy-usage-ring-muted{stroke:rgba(255,255,255,0.28);}" +
+      ".agy-usage-pct-warn{color:var(--warning,#f3c949);font-weight:500;}" +
+      ".agy-usage-pct-muted{color:var(--muted-foreground);}" +
+      "[data-agy-usage-popover='1']{position:fixed;z-index:2147482010;width:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 24px);overflow-y:auto;padding:10px 12px;border-radius:12px;background:var(--popover,var(--agy-theme-card,var(--card,#0e0e11)));backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--agy-theme-fg,var(--foreground,#f3f4f6));border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 16px 40px rgba(0,0,0,0.42),0 2px 10px rgba(0,0,0,0.24);font-family:'Google Sans',Roboto,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;box-sizing:border-box;}" +
       "div[data-agy-usage-popover='1'][hidden]{display:none;}";
     document.head.appendChild(style);
   }
@@ -735,20 +758,20 @@
     const resetShort = formatFallbackReset(rawReset);
     if (resetShort) cell.setAttribute("data-reset", resetShort);
     if (pct !== null) {
-      const r = 13;
+      const r = 5.5;
       const c = 2 * Math.PI * r;
       const offset = c * (1 - pct / 100);
-      const cls = pct < 15 ? "agy-usage-ring-red" : (pct < 35 ? "agy-usage-ring-yellow" : "agy-usage-ring-green");
+      const cls = pct >= 50 ? "agy-usage-ring-green" : "agy-usage-ring-yellow";
       const ring = document.createElement("span");
       ring.className = "agy-usage-ring";
       ring.innerHTML =
-        '<svg viewBox="0 0 32 32" width="14" height="14" aria-hidden="true">' +
-        '<circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-opacity="0.32" stroke-width="3.2"/>' +
-        '<circle cx="16" cy="16" r="13" fill="none" class="' + cls + '" stroke-width="4" stroke-dasharray="' +
-        c.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" transform="rotate(-90 16 16)"/></svg>';
+        '<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">' +
+        '<circle cx="7" cy="7" r="5.5" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.6"/>' +
+        '<circle cx="7" cy="7" r="5.5" fill="none" class="' + cls + '" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="' +
+        c.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" transform="rotate(-90 7 7)"/></svg>';
       cell.appendChild(ring);
       const lbl = document.createElement("span");
-      lbl.className = pct < 35 ? "agy-usage-pct agy-usage-pct-warn" : "agy-usage-pct agy-usage-pct-muted";
+      lbl.className = pct < 50 ? "agy-usage-pct agy-usage-pct-warn" : "agy-usage-pct agy-usage-pct-muted";
       lbl.textContent = pct + "%";
       cell.appendChild(lbl);
       cell.title = (titlePrefix ? titlePrefix + ": " : "") + pct + "% left" + (resetShort ? ", resets in " + resetShort : "");
@@ -763,40 +786,25 @@
     return cell;
   }
 
-  function appendUsageLedgerFooter(hostEl, data) {
-    if (!hostEl || typeof hostEl.appendChild !== "function" || !data || typeof data !== "object") return;
-    if (hostEl.querySelector(".agy-usage-ledger-foot")) return;
-    const reqs = Number(data.requests_total != null ? data.requests_total : data.requests_5h) || 0;
-    const tokIn = Number(data.tokens_in) || 0;
-    const tokOut = Number(data.tokens_out) || 0;
-    const tokSum = Number(data.tokens_5h != null ? data.tokens_5h : (tokIn + tokOut)) || (tokIn + tokOut);
-    const resetSec = Number(data.reset_in_seconds) || 0;
-    const sourceLbl = data.source === "local-ledger" ? "Local ledger" : "Live";
-    const parts = [sourceLbl];
-    if (data.source === "local-ledger" || reqs > 0 || tokSum > 0) {
-      parts.push(reqs + " req");
-      parts.push(tokSum.toLocaleString() + " tok");
-    }
-    if (resetSec > 0) parts.push(formatResetTimer(resetSec));
-
-    const foot = document.createElement("div");
-    foot.className = "agy-usage-ledger-foot";
-    const meta = document.createElement("span");
-    meta.className = "agy-usage-ledger-meta";
-    meta.textContent = parts.join(" | ");
-    foot.appendChild(meta);
-
-    const refreshBtn = document.createElement("button");
-    refreshBtn.type = "button";
-    refreshBtn.className = "agy-usage-ledger-refresh";
-    refreshBtn.textContent = "Refresh";
-    refreshBtn.setAttribute("aria-label", "Refresh usage");
-    refreshBtn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      hydrateUsageHost(hostEl, true);
-    });
-    foot.appendChild(refreshBtn);
-    hostEl.appendChild(foot);
+  let _fallbackGeminiUid = 0;
+  function buildFallbackGeminiIconSvg() {
+    const p = "agy-fb-gem-" + (++_fallbackGeminiUid) + "-";
+    return (
+      '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo" style="display:block;width:14px;height:14px;">' +
+      "<defs>" +
+      '<linearGradient id="' + p + 'base" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient>' +
+      '<radialGradient id="' + p + 'r" cx="50%" cy="6%" r="46%"><stop offset="0%" stop-color="#EA4335"/><stop offset="45%" stop-color="#EA4335" stop-opacity="0.85"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="' + p + 'y" cx="6%" cy="50%" r="46%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="45%" stop-color="#FBBC04" stop-opacity="0.85"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="' + p + 'g" cx="50%" cy="94%" r="46%"><stop offset="0%" stop-color="#34A853"/><stop offset="45%" stop-color="#34A853" stop-opacity="0.85"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="' + p + 'b" cx="94%" cy="50%" r="46%"><stop offset="0%" stop-color="#4285F4"/><stop offset="45%" stop-color="#4285F4" stop-opacity="0.85"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient>' +
+      "</defs>" +
+      '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#' + p + 'base)"/>' +
+      '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#' + p + 'r)"/>' +
+      '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#' + p + 'y)"/>' +
+      '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#' + p + 'g)"/>' +
+      '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#' + p + 'b)"/>' +
+      "</svg>"
+    );
   }
 
   function renderUsageCard(hostElOrData, maybeData) {
@@ -804,9 +812,7 @@
     const rawData = isDomHost ? maybeData : hostElOrData;
     const data = (rawData && typeof rawData === "object") ? rawData : buildLocalUsagePayload();
     if (window.CSGUsagePanel && typeof window.CSGUsagePanel.renderMatrix === "function") {
-      const rendered = window.CSGUsagePanel.renderMatrix(hostElOrData, data);
-      if (isDomHost) appendUsageLedgerFooter(hostElOrData, data);
-      return rendered;
+      return window.CSGUsagePanel.renderMatrix(hostElOrData, data);
     }
     const hostEl = isDomHost ? hostElOrData : document.createElement("div");
     hostEl.textContent = "";
@@ -837,11 +843,21 @@
         if (isSuspended || isDisabled || isPaused) row.setAttribute("data-excluded", "true");
         const left = document.createElement("div");
         left.className = "agy-usage-acct-left";
+        const iconWrap = document.createElement("span");
+        iconWrap.className = "agy-usage-acct-icon";
+        iconWrap.setAttribute("aria-hidden", "true");
+        iconWrap.innerHTML = buildFallbackGeminiIconSvg();
+        left.appendChild(iconWrap);
         const name = document.createElement("span");
         name.className = "agy-usage-acct-name";
-        name.textContent = String(a.email || a.label || a.brand || "Gemini");
+        name.textContent = String(a.brand || a.email || a.label || "Gemini");
         left.appendChild(name);
         if (a.plan) {
+          const dot = document.createElement("span");
+          dot.className = "agy-usage-acct-dot";
+          dot.setAttribute("aria-hidden", "true");
+          dot.textContent = "\u00b7";
+          left.appendChild(dot);
           const pl = document.createElement("span");
           pl.className = "agy-usage-acct-plan";
           pl.textContent = String(a.plan);
@@ -884,11 +900,16 @@
         left.className = "agy-usage-acct-left";
         const name = document.createElement("span");
         name.className = "agy-usage-acct-name";
-        const displayName = String(p.email || p.label || p.brand || p.id || "Provider");
+        const displayName = String(p.brand || p.email || p.label || p.id || "Provider");
         name.textContent = displayName;
         left.appendChild(name);
-        const planText = p.plan || (p.brand && p.email && !displayName.toLowerCase().includes(String(p.brand).toLowerCase()) ? p.brand : "");
+        const planText = p.plan || "";
         if (planText) {
+          const dot = document.createElement("span");
+          dot.className = "agy-usage-acct-dot";
+          dot.setAttribute("aria-hidden", "true");
+          dot.textContent = "\u00b7";
+          left.appendChild(dot);
           const pl = document.createElement("span");
           pl.className = "agy-usage-acct-plan";
           pl.textContent = String(planText);
@@ -932,15 +953,12 @@
     } else {
       hostEl.appendChild(matrix);
     }
-    appendUsageLedgerFooter(hostEl, data);
 
-    /* Upgrade asynchronously with full SVG-icon CSGUsagePanel when loaded */
     try {
       import("/ui/accounts/usage_modal.js")
         .then(() => {
           if (isDomHost && hostEl.isConnected && window.CSGUsagePanel && typeof window.CSGUsagePanel.renderMatrix === "function") {
             window.CSGUsagePanel.renderMatrix(hostEl, data);
-            appendUsageLedgerFooter(hostEl, data);
           }
         })
         .catch(() => {});
@@ -1072,7 +1090,7 @@
       ovRect.height > 0
     );
     if (ovVisible) {
-      const belowTop = Math.max(margin, Math.round(ovRect.bottom + 8));
+      const belowTop = Math.max(margin, Math.round(ovRect.bottom + 6));
       const belowAvail = vh - belowTop - 12;
       if (belowAvail >= 180) {
         const rightPx = Math.max(margin, Math.round(vw - ovRect.right));
@@ -1083,7 +1101,7 @@
         pop.style.maxHeight = Math.round(belowAvail) + "px";
       } else {
         const sideTop = Math.max(margin, Math.round(ovRect.top));
-        const sideRight = Math.min(vw - 328, Math.max(margin, Math.round(vw - ovRect.left + 8)));
+        const sideRight = Math.min(vw - 328, Math.max(margin, Math.round(vw - ovRect.left + 6)));
         pop.style.top = sideTop + "px";
         pop.style.bottom = "auto";
         pop.style.right = Math.max(margin, sideRight) + "px";
@@ -1536,9 +1554,9 @@
       const flyRect = sub.getBoundingClientRect();
       const flyW = Math.max(216, Math.round(flyRect.width || 216));
       const flyH = Math.round(flyRect.height || 0);
-      const rightSpace = vw - rect.right - 6 - margin;
-      const leftSpace = rect.left - 6 - margin;
-      const side = (rect.right + 6 + flyW > vw - margin && leftSpace >= Math.min(flyW, rightSpace))
+      const rightSpace = vw - rect.right - 4 - margin;
+      const leftSpace = rect.left - 4 - margin;
+      const side = (rect.right + 4 + flyW > vw - margin && leftSpace >= Math.min(flyW, rightSpace))
         ? "left"
         : "right";
       sub.setAttribute("data-side", side);
@@ -2100,7 +2118,7 @@
       );
     }
 
-    function openMenu() {
+    function openMenu(openOpts) {
       dispatchProfileJs2Wasm(J2W_PROFILE_NODE.open, J2W_EV_CLICK, { action: "open" });
       try {
         if (window.CSGOverlayCoordinator && typeof window.CSGOverlayCoordinator.claim === "function") {
@@ -2123,9 +2141,11 @@
       trigger.setAttribute("aria-expanded", "true");
       const usageHost = menu.querySelector('[data-agy-usage-host="sidebar-menu"]');
       if (usageHost) hydrateUsageHost(usageHost, false);
-      const topItems = getTopLevelItems();
-      if (topItems.length > 0 && typeof topItems[0].focus === "function") {
-        topItems[0].focus();
+      if (openOpts && openOpts.focusFirst) {
+        const topItems = getTopLevelItems();
+        if (topItems.length > 0 && typeof topItems[0].focus === "function") {
+          topItems[0].focus();
+        }
       }
     }
 

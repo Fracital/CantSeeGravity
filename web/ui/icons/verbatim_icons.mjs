@@ -396,29 +396,29 @@ export const VERBATIM_ICONS = Object.freeze({
 export const PROFILE_CHEVRON_SVG =
   "<svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polyline points=\"6 9 12 15 18 9\"></polyline></svg>";
 
+let _geminiUid = 0;
+
 export const GEMINI_LOGO_COLORS = Object.freeze({
-  top: "#b668a4",
-  topDeep: "#994b75",
-  left: "#caaa6f",
-  leftDeep: "#c8af6c",
-  bottom: "#4cbd9f",
-  bottomDeep: "#3eaf91",
-  right: "#3990f9",
-  rightDeep: "#3884f4"
+  top: "#EA4335",
+  topDeep: "#EA4335",
+  left: "#FBBC04",
+  leftDeep: "#FBBC04",
+  bottom: "#34A853",
+  bottomDeep: "#34A853",
+  right: "#4285F4",
+  rightDeep: "#4285F4"
 });
 
 export function buildGeminiLogoSvg(opts = {}) {
   const size = Number(opts.size) || 14;
-  const p = typeof opts.idPrefix === "string" ? opts.idPrefix : "agy-gem-";
+  const p = typeof opts.idPrefix === "string" ? opts.idPrefix : `agy-gem-${++_geminiUid}-`;
   const cls = typeof opts.className === "string" ? opts.className : "shrink-0 select-none agy-gemini-logo agy-model-logo csg-family-icon";
   const logoAttr = typeof opts.logoAttr === "string" ? opts.logoAttr : "gemini";
-  return `<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="${logoAttr}" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" class="${cls}" style="display:block;width:${size}px;height:${size}px;"><defs><linearGradient id="${p}base" x1="15%" y1="15%" x2="85%" y2="85%"><stop offset="0%" stop-color="#b668a4"/><stop offset="48%" stop-color="#3884f4"/><stop offset="100%" stop-color="#4cbd9f"/></linearGradient><radialGradient id="${p}top" cx="50%" cy="6%" r="52%"><stop offset="0%" stop-color="#b668a4"/><stop offset="45%" stop-color="#994b75" stop-opacity="0.72"/><stop offset="100%" stop-color="#994b75" stop-opacity="0"/></radialGradient><radialGradient id="${p}left" cx="6%" cy="50%" r="50%"><stop offset="0%" stop-color="#caaa6f"/><stop offset="48%" stop-color="#c8af6c" stop-opacity="0.78"/><stop offset="100%" stop-color="#c8af6c" stop-opacity="0"/></radialGradient><radialGradient id="${p}bot" cx="50%" cy="94%" r="52%"><stop offset="0%" stop-color="#4cbd9f"/><stop offset="48%" stop-color="#3eaf91" stop-opacity="0.78"/><stop offset="100%" stop-color="#3eaf91" stop-opacity="0"/></radialGradient><radialGradient id="${p}right" cx="94%" cy="50%" r="54%"><stop offset="0%" stop-color="#3990f9"/><stop offset="52%" stop-color="#3884f4" stop-opacity="0.82"/><stop offset="100%" stop-color="#3884f4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${p}base)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${p}top)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${p}left)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${p}bot)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${p}right)"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="${logoAttr}" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" class="${cls}" style="display:block;width:${size}px;height:${size}px;"><defs><linearGradient id="${p}base" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient><radialGradient id="${p}r" cx="50%" cy="6%" r="46%"><stop offset="0%" stop-color="#EA4335"/><stop offset="45%" stop-color="#EA4335" stop-opacity="0.85"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient><radialGradient id="${p}y" cx="6%" cy="50%" r="46%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="45%" stop-color="#FBBC04" stop-opacity="0.85"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient><radialGradient id="${p}g" cx="50%" cy="94%" r="46%"><stop offset="0%" stop-color="#34A853"/><stop offset="45%" stop-color="#34A853" stop-opacity="0.85"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient><radialGradient id="${p}b" cx="94%" cy="50%" r="46%"><stop offset="0%" stop-color="#4285F4"/><stop offset="45%" stop-color="#4285F4" stop-opacity="0.85"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${p}base)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${p}r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${p}y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${p}g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${p}b)"/></svg>`;
 }
 
 export function buildAiStudioLogoSvg(opts = {}) {
-  const size = Number(opts.size) || 14;
-  const p = typeof opts.idPrefix === "string" ? opts.idPrefix : "agy-ais-";
-  return `<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo agy-model-logo csg-family-icon" style="display:block;width:${size}px;height:${size}px;"><defs><linearGradient id="${p}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4285f4"/><stop offset="100%" stop-color="#9b72cb"/></linearGradient></defs><path d="M12 2c.7 5.2 4.8 9.3 10 10-5.2.7-9.3 4.8-10 10-.7-5.2-4.8-9.3-10-10 5.2-.7 9.3-4.8 10-10Z" fill="url(#${p}g)"/></svg>`;
+  return buildGeminiLogoSvg(opts);
 }
 
 export const GEMINI_LOGO_SVG = buildGeminiLogoSvg();

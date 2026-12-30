@@ -48,7 +48,11 @@
   const GEMINI_LOGO_SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo" style="display:block;width:14px;height:14px;">' +
     "<defs>" +
-    '<linearGradient id="agy-gem-base" x1="15%" y1="15%" x2="85%" y2="85%"><stop offset="0%" stop-color="#b668a4"/><stop offset="48%" stop-color="#3884f4"/><stop offset="100%" stop-color="#4cbd9f"/></linearGradient><radialGradient id="agy-gem-r" cx="50%" cy="6%" r="52%"><stop offset="0%" stop-color="#b668a4"/><stop offset="45%" stop-color="#994b75" stop-opacity="0.72"/><stop offset="100%" stop-color="#994b75" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-y" cx="6%" cy="50%" r="50%"><stop offset="0%" stop-color="#caaa6f"/><stop offset="48%" stop-color="#c8af6c" stop-opacity="0.78"/><stop offset="100%" stop-color="#c8af6c" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-g" cx="50%" cy="94%" r="52%"><stop offset="0%" stop-color="#4cbd9f"/><stop offset="48%" stop-color="#3eaf91" stop-opacity="0.78"/><stop offset="100%" stop-color="#3eaf91" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-b" cx="94%" cy="50%" r="54%"><stop offset="0%" stop-color="#3990f9"/><stop offset="52%" stop-color="#3884f4" stop-opacity="0.82"/><stop offset="100%" stop-color="#3884f4" stop-opacity="0"/></radialGradient>' +
+    '<linearGradient id="agy-gem-base" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient>' +
+    '<radialGradient id="agy-gem-r" cx="50%" cy="6%" r="46%"><stop offset="0%" stop-color="#EA4335"/><stop offset="45%" stop-color="#EA4335" stop-opacity="0.85"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient>' +
+    '<radialGradient id="agy-gem-y" cx="6%" cy="50%" r="46%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="45%" stop-color="#FBBC04" stop-opacity="0.85"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient>' +
+    '<radialGradient id="agy-gem-g" cx="50%" cy="94%" r="46%"><stop offset="0%" stop-color="#34A853"/><stop offset="45%" stop-color="#34A853" stop-opacity="0.85"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient>' +
+    '<radialGradient id="agy-gem-b" cx="94%" cy="50%" r="46%"><stop offset="0%" stop-color="#4285F4"/><stop offset="45%" stop-color="#4285F4" stop-opacity="0.85"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient>' +
     "</defs>" +
     '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-base)"/>' +
     '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-r)"/>' +
@@ -107,17 +111,39 @@
     const style = document.createElement("style");
     style.dataset.csgRole = "usage-modal-style";
     style.textContent =
+      ".agy-menu-submenu.agy-menu-usage-submenu{min-width:340px;width:max-content;max-width:min(560px,calc(100vw - 24px));max-height:min(72vh,520px);padding:8px;}" +
+      ".agy-menu-usage-loading{padding:8px 10px;font-size:12px;color:var(--muted-foreground);}" +
+      ".agy-usage-matrix{display:flex;flex-direction:column;gap:2px;padding:4px 2px 2px;min-width:340px;max-width:min(560px,calc(100vw - 40px));}" +
+      ".agy-usage-section-head{display:grid;align-items:center;gap:4px;padding:4px 6px 2px;font-size:10px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:var(--muted-foreground);user-select:none;}" +
+      ".agy-usage-section-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}" +
+      ".agy-usage-col-label{min-width:52px;text-align:right;white-space:nowrap;}" +
+      ".agy-usage-cols-4{grid-template-columns:minmax(110px,1fr) repeat(4,minmax(52px,auto));}" +
       ".agy-usage-cols-3{grid-template-columns:minmax(110px,1fr) repeat(3,minmax(52px,auto));}" +
-      ".agy-usage-ring-green{stroke:#22c55e;}" +
-      ".agy-usage-ring-yellow{stroke:#eab308;}" +
-      ".agy-usage-ring-red{stroke:#ef4444;}" +
-      ".agy-usage-ring-muted{stroke:currentColor;}" +
-      ".agy-usage-pct-warn{color:#f3c949;font-weight:500;}" +
+      ".agy-usage-cols-2{grid-template-columns:minmax(110px,1fr) repeat(2,minmax(52px,auto));}" +
+      ".agy-usage-acct-row{display:grid;align-items:center;gap:4px;min-height:26px;padding:3px 6px;border-radius:var(--radius-md,6px);font-size:var(--text-sm,12px);line-height:1.25;color:var(--foreground);transition:background-color 120ms ease;}" +
+      ".agy-usage-acct-row:hover{background:color-mix(in oklab,var(--foreground) 5%,transparent);}" +
+      ".agy-usage-acct-row[data-excluded='true']{opacity:0.58;}" +
+      ".agy-usage-acct-left{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;}" +
+      ".agy-usage-acct-icon{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex-shrink:0;}" +
+      ".agy-usage-acct-icon svg{width:14px;height:14px;}" +
+      ".agy-usage-acct-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;}" +
+      ".agy-usage-acct-dot{color:var(--muted-foreground);opacity:0.65;flex-shrink:0;user-select:none;}" +
+      ".agy-usage-acct-plan{font-size:var(--text-sm,12px);color:var(--muted-foreground);opacity:0.85;white-space:nowrap;flex-shrink:0;}" +
+      ".agy-usage-acct-tag{display:inline-flex;align-items:center;padding:1px 5px;border-radius:var(--radius-sm,4px);font-size:10px;font-weight:500;line-height:1.2;white-space:nowrap;flex-shrink:0;background:var(--secondary);color:var(--muted-foreground);}" +
+      ".agy-usage-acct-tag--plan{color:var(--foreground);opacity:0.85;}" +
+      ".agy-usage-cell{display:inline-flex;align-items:center;justify-content:flex-end;min-width:52px;max-width:100%;box-sizing:border-box;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums;}" +
+      ".agy-usage-ring{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex-shrink:0;}" +
+      ".agy-usage-pct{display:inline-block;width:28px;text-align:right;flex-shrink:0;font-size:11px;line-height:1;}" +
+      ".agy-usage-pct--label{width:auto;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:right;line-height:1.2;}" +
+      ".agy-usage-ring-green{stroke:var(--success,#7aae66);}" +
+      ".agy-usage-ring-yellow{stroke:var(--warning,#f3c949);}" +
+      ".agy-usage-ring-red{stroke:var(--warning,#f3c949);}" +
+      ".agy-usage-ring-muted{stroke:rgba(255,255,255,0.28);}" +
+      ".agy-usage-pct-warn{color:var(--warning,#f3c949);font-weight:500;}" +
       ".agy-usage-pct-muted{color:var(--muted-foreground);}" +
-      ".agy-menu-usage-loading{padding:6px 4px;font-size:11px;color:var(--muted-foreground);}" +
       "[data-agy-usage-backdrop='1']{position:fixed;inset:0;z-index:2147482020;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,0.48);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);}" +
       "[data-agy-usage-backdrop='1'][hidden]{display:none;}" +
-      "[data-agy-usage-modal='1']{width:min(520px,calc(100vw - 32px));max-height:80vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;border-radius:14px;background:var(--popover,var(--agy-theme-card,var(--card,#0e0e11)));backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 20px 48px rgba(0,0,0,0.44);color:var(--agy-theme-fg,var(--foreground,#f3f4f6));font-family:'Google Sans Flex','Google Sans','Roboto',sans-serif;font-size:13px;box-sizing:border-box;}" +
+      "[data-agy-usage-modal='1']{width:min(520px,calc(100vw - 32px));max-height:80vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;border-radius:14px;background:var(--popover,var(--agy-theme-card,var(--card,#0e0e11)));backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 20px 48px rgba(0,0,0,0.44);color:var(--agy-theme-fg,var(--foreground,#f3f4f6));font-family:'Google Sans',Roboto,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;box-sizing:border-box;}" +
       ".agy-usage-modal-top{display:flex;align-items:center;justify-content:space-between;gap:10px;}" +
       ".agy-usage-modal-actions{display:inline-flex;align-items:center;gap:6px;}" +
       ".agy-usage-modal-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border-radius:6px;border:0;background:transparent;color:var(--muted-foreground);cursor:pointer;}" +
@@ -184,22 +210,20 @@
 
   function buildCircularRingSvg(pct) {
     const clamped = pct === null ? 0 : Math.max(0, Math.min(100, pct));
-    const r = 13;
+    const r = 5.5;
     const c = 2 * Math.PI * r;
     const offset = c * (1 - clamped / 100);
     const strokeClass =
       pct === null
         ? "agy-usage-ring-muted"
-        : pct < 15
-          ? "agy-usage-ring-red"
-          : pct < 35
-            ? "agy-usage-ring-yellow"
-            : "agy-usage-ring-green";
+        : pct >= 50
+          ? "agy-usage-ring-green"
+          : "agy-usage-ring-yellow";
     return (
-      '<svg viewBox="0 0 32 32" class="w-3.5 h-3.5 shrink-0" shape-rendering="geometricPrecision" aria-hidden="true">' +
-      '<circle cx="16" cy="16" r="' + r + '" fill="none" stroke="currentColor" stroke-opacity="0.32" stroke-width="3.2" class="text-muted-foreground"/>' +
-      '<circle cx="16" cy="16" r="' + r + '" fill="none" class="' + strokeClass + '" stroke-width="4" stroke-linecap="butt" ' +
-      'stroke-dasharray="' + c.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" transform="rotate(-90 16 16)"/>' +
+      '<svg viewBox="0 0 14 14" width="14" height="14" class="w-3.5 h-3.5 shrink-0" shape-rendering="geometricPrecision" aria-hidden="true">' +
+      '<circle cx="7" cy="7" r="' + r + '" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.6"/>' +
+      '<circle cx="7" cy="7" r="' + r + '" fill="none" class="' + strokeClass + '" stroke-width="1.6" stroke-linecap="round" ' +
+      'stroke-dasharray="' + c.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" transform="rotate(-90 7 7)"/>' +
       "</svg>"
     );
   }
@@ -220,7 +244,7 @@
       ringWrap.innerHTML = buildCircularRingSvg(pct);
       cell.appendChild(ringWrap);
       const pctEl = document.createElement("span");
-      pctEl.className = pct < 35 ? "agy-usage-pct agy-usage-pct-warn" : "agy-usage-pct agy-usage-pct-muted";
+      pctEl.className = pct < 50 ? "agy-usage-pct agy-usage-pct-warn" : "agy-usage-pct agy-usage-pct-muted";
       pctEl.textContent = pct + "%";
       cell.appendChild(pctEl);
       cell.title = (titlePrefix ? titlePrefix + ": " : "") + pct + "% left" + (resetShort ? ", resets in " + resetShort : "");

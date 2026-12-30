@@ -29,7 +29,7 @@ const M_ICONS = {
   automations: SVG_ICON_USE("csg-icon-01", 18),
   plugins: SVG_ICON_USE("csg-icon-02", 18),
   mcp: '<svg width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M440-120v-80h-40q-66 0-113-47t-47-113v-100q-33-14-56.5-41.5T160-564v-156h80v-120h80v120h320v-120h80v120h80v156q0 35-23.5 62.5T720-460v100q0 66-47 113t-113 47h-40v80h-80ZM240-564q0 25 17.5 42.5T300-504h360q25 0 42.5-17.5T720-564v-76H240v76Zm160 284h160q33 0 56.5-23.5T640-360v-64H320v64q0 33 23.5 56.5T400-280Z"/></svg>',
-  brand: '<svg width="20" height="20" viewBox="0 0 180 180" fill="currentColor" aria-hidden="true"><use href="#csg-icon-72" /></svg>',
+  brand: '<svg width="20" height="20" viewBox="0 0 400 400" fill="none" aria-hidden="true"><use href="#csg-icon-72" /></svg>',
   spark: '<svg width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-80q-2-158-112-268T100-460q158-2 268-112t112-268q2 158 112 268t268 112q-158 2-268 112T480-80Z"/></svg>',
   palette: '<svg width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 32.5-156t88-127Q256-817 330-848.5T488-880q80 0 151 27.5t124.5 76q53.5 48.5 85 115T880-518q0 115-70 176.5T640-280h-74q-9 0-12.5 5t-3.5 11q0 12 15 34.5t15 51.5q0 50-27.5 74T480-80Z"/></svg>',
   usage: '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2a6 6 0 1 1-4.24 1.76"/><path d="M8 5v3.5l2.2 1.3"/></svg>',
@@ -254,7 +254,7 @@ function initMobileResponsive() {
     `<span class="csg-m-title-text" data-m-title="1">Darkmatter</span>` +
     `</button>` +
     `<button type="button" class="csg-m-target-chip" data-m-target="1" data-mode="host" aria-label="Switch execution target">` +
-    `<span class="csg-m-target-chip-inner"><span class="csg-m-target-dot" aria-hidden="true"></span><span class="csg-m-target-label" data-m-target-label="1">Local</span></span>` +
+    `<span class="csg-m-target-chip-inner"><span class="csg-m-target-label" data-m-target-label="1">Local</span></span>` +
     `</button>` +
     `<button type="button" class="csg-m-icon-btn" data-m-new="1" aria-label="New conversation">${M_ICONS.plus}</button>`;
   body.appendChild(topbar);
@@ -660,7 +660,7 @@ function initMobileResponsive() {
       if (!dragging || !ev.touches?.length) return;
       const dy = Math.max(0, ev.touches[0].clientY - dragStartY);
       lastDelta = dy;
-      auxWrap.style.setProperty("transform", `translateY(${dy}px)`, "important");
+      auxWrap.style.setProperty("transform", `translate3d(0, ${dy}px, 0)`, "important");
     }, { passive: true });
 
     const endDrag = () => {
@@ -953,7 +953,7 @@ function initMobileResponsive() {
       { id: "plugins", label: "Plugins", sub: "Marketplace & skills", icon: M_ICONS.plugins, run: () => { hooks?.openAuxTab("Plugins", "Plugins"); syncAuxChrome("Plugins"); syncBackdrop(); } },
       { id: "automations", label: "Automations", sub: "Scheduled runs", icon: M_ICONS.automations, run: () => document.getElementById("automations-button")?.click() },
       { id: "model", label: "Model & Thinking", sub: "Switch active model", icon: M_ICONS.spark, run: () => hooks?.openModelPicker() },
-      { id: "theme", label: "Theme & Festivity", sub: currentTheme, icon: M_ICONS.palette, run: () => openThemeAndFestivitySheet() },
+      { id: "theme", label: "Theme", sub: currentTheme, icon: M_ICONS.palette, run: () => openThemeAndFestivitySheet() },
       { id: "usage", label: "Usage & Quota", sub: "Budgets & limits", icon: M_ICONS.usage, run: () => hooks?.openUsage() },
       { id: "qr", label: "QR Sync", sub: "Pair another device", icon: M_ICONS.qr, run: () => hooks?.openQrSync() },
       { id: "pwa", label: "Install PWA", sub: "Add to home screen", icon: M_ICONS.install, run: () => hooks?.openInstallPwa() },
@@ -997,7 +997,7 @@ function initMobileResponsive() {
     const { panel, close } = createSheetRoot({ id: "csg-mobile-theme-sheet" });
     panel.innerHTML =
       `<div class="csg-m-sheet-head">` +
-      `<div><div class="csg-m-sheet-title">Theme & Festivity</div><div class="csg-m-sheet-subtitle">Live shaders, colors & seasonal snow</div></div>` +
+      `<div><div class="csg-m-sheet-title">Theme</div><div class="csg-m-sheet-subtitle">Live shaders, colors & seasonal snow</div></div>` +
       `<button type="button" class="csg-m-icon-btn" data-m-close="1" aria-label="Close">${M_ICONS.close}</button>` +
       `</div>` +
       `<div class="csg-m-action-list" data-m-themes="1"></div>`;

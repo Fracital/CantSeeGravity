@@ -1368,6 +1368,96 @@ uint32_t csg_uikit_hotbox_emit_patch(
 	return w.overflow ? 0u : w.len;
 }
 
+static bool hb_is_ascii_space(unsigned char c) {
+	return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+}
+
+static unsigned char hb_ascii_lower(unsigned char c) {
+	if (c >= 'A' && c <= 'Z') return (unsigned char)(c + ('a' - 'A'));
+	return c;
+}
+
+static void hb_trim_bounds(const char *s, const char **out_start, size_t *out_len) {
+	size_t start = 0u;
+	size_t end;
+	if (!s) {
+		*out_start = "";
+		*out_len = 0u;
+		return;
+	}
+	end = strlen(s);
+	while (start < end && hb_is_ascii_space((unsigned char)s[start])) start++;
+	while (end > start && hb_is_ascii_space((unsigned char)s[end - 1u])) end--;
+	*out_start = s + start;
+	*out_len = end - start;
+}
+
+static bool hb_str_eq_ci_slice(const char *a, size_t a_len, const char *b, size_t b_len) {
+	size_t i;
+	if (a_len != b_len) return false;
+	for (i = 0u; i < a_len; ++i) {
+		if (hb_ascii_lower((unsigned char)a[i]) != hb_ascii_lower((unsigned char)b[i])) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool hb_is_seat_allowed_ci(
+	const csg_hotbox_seat_desc_t *seats,
+	size_t                        seat_count,
+	const char                   *name,
+	size_t                        name_len
+) {
+	size_t i;
+	if (!seats || seat_count == 0u || !name || name_len == 0u) return false;
+	for (i = 0u; i < seat_count; ++i) {
+		const char *s_start;
+		size_t s_len;
+		hb_trim_bounds(seats[i].name, &s_start, &s_len);
+		if (s_len > 0u && hb_str_eq_ci_slice(s_start, s_len, name, name_len)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool hb_is_mention_char(unsigned char c) {
+	return (c >= 'a' && c <= 'z') ||
+	       (c >= 'A' && c <= 'Z') ||
+	       (c >= '0' && c <= '9') ||
+	       c == '_' || c == '-';
+}
+
+bool csg_uikit_hotbox_message_allowed(
+	const csg_hotbox_seat_desc_t *seats,
+	size_t                        seat_count,
+	const char                   *author,
+	const char                   *text
+) {
+	const char *a_start;
+	size_t a_len;
+	if (!seats || seat_count == 0u) return false;
+	hb_trim_bounds(author, &a_start, &a_len);
+	if (a_len == 0u) return false;
+	if (!hb_is_seat_allowed_ci(seats, seat_count, a_start, a_len)) return false;
+	if (hb_str_eq_ci_slice(a_start, a_len, "coordinator", 11u)) {
+		const char *t_start;
+		size_t t_len;
+		hb_trim_bounds(text, &t_start, &t_len);
+		if (t_len > 1u && t_start[0] == '@' && hb_is_mention_char((unsigned char)t_start[1])) {
+			size_t m_len = 1u;
+			while (m_len < t_len && hb_is_mention_char((unsigned char)t_start[m_len])) {
+				m_len++;
+			}
+			if (!hb_is_seat_allowed_ci(seats, seat_count, t_start + 1u, m_len - 1u)) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 uint32_t csg_uikit_hotbox_emit_default_patch(uint8_t *out_buf, uint32_t out_cap) {
 	csg_hotbox_state_t st;
 	csg_uikit_hotbox_state_init(&st);

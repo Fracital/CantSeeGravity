@@ -21,6 +21,14 @@ extern "C" {
 #define CSG_FJ_CMD_MAX 512u
 #define CSG_FJ_MAX_ARGV 96u
 #define CSG_FJ_MAX_DISCOVER_PATHS 6u
+#define CSG_FJ_PROFILE_LIST_MAX 64u
+#define CSG_FJ_PROFILE_CAPS_MAX 32u
+#define CSG_FJ_PROFILE_SYSCALL_MAX 64u
+#define CSG_FJ_PROFILE_INCLUDE_MAX 16u
+#define CSG_FJ_CAP_NAME_MAX 48u
+#define CSG_FJ_SYSCALL_NAME_MAX 48u
+#define CSG_FJ_PROFILE_MAX_BYTES (128u * 1024u)
+#define CSG_FJ_PROFILE_MAX_INCLUDE_DEPTH 8u
 
 typedef enum {
     CSG_FJ_OK = 0,
@@ -210,6 +218,81 @@ csg_fj_err_t csg_firejail_parse_list(const char *output,
 bool csg_firejail_is_running(const csg_firejail_entry_t *entries,
                              size_t count,
                              const char *jail_name);
+
+/* Parsed representation of a firejail .profile file. */
+typedef struct {
+    bool has_private;
+    char private_dir[CSG_FJ_PATH_MAX];
+    bool private_tmp;
+    bool private_dev;
+    bool private_etc;
+    bool nonewprivs;
+    bool nogroups;
+    bool net_none;
+    char net[CSG_FJ_FIELD_MAX];
+    bool seccomp;
+    bool caps_drop_all;
+
+    char caps_drop[CSG_FJ_PROFILE_CAPS_MAX][CSG_FJ_CAP_NAME_MAX];
+    size_t caps_drop_count;
+
+    char seccomp_drop[CSG_FJ_PROFILE_SYSCALL_MAX][CSG_FJ_SYSCALL_NAME_MAX];
+    size_t seccomp_drop_count;
+
+    char blacklist[CSG_FJ_PROFILE_LIST_MAX][CSG_FJ_PATH_MAX];
+    size_t blacklist_count;
+
+    char noblacklist[CSG_FJ_PROFILE_LIST_MAX][CSG_FJ_PATH_MAX];
+    size_t noblacklist_count;
+
+    char whitelist[CSG_FJ_PROFILE_LIST_MAX][CSG_FJ_PATH_MAX];
+    size_t whitelist_count;
+
+    char read_only[CSG_FJ_PROFILE_LIST_MAX][CSG_FJ_PATH_MAX];
+    size_t read_only_count;
+
+    char tmpfs[CSG_FJ_PROFILE_LIST_MAX][CSG_FJ_PATH_MAX];
+    size_t tmpfs_count;
+
+    char includes[CSG_FJ_PROFILE_INCLUDE_MAX][CSG_FJ_PATH_MAX];
+    size_t include_count;
+
+    bool has_rlimit_as;
+    uint64_t rlimit_as;
+    bool has_rlimit_cpu;
+    uint64_t rlimit_cpu;
+    bool has_rlimit_nofile;
+    uint64_t rlimit_nofile;
+    bool has_rlimit_nproc;
+    uint64_t rlimit_nproc;
+    bool has_rlimit_fsize;
+    uint64_t rlimit_fsize;
+} csg_firejail_profile_t;
+
+/* Callback used to load `include <path>` targets from memory or custom VFS. */
+typedef csg_fj_err_t (*csg_firejail_include_fn)(const char *path,
+                                                char *out,
+                                                size_t out_cap,
+                                                void *ctx);
+
+void csg_firejail_profile_init(csg_firejail_profile_t *prof);
+
+/* Parses a firejail .profile body supporting include, noblacklist, blacklist,
+ * whitelist, read-only, tmpfs, caps.drop, net none, seccomp, seccomp.drop,
+ * private, private-tmp, private-dev, private-etc, nonewprivs, nogroups, and
+ * rlimit-{as,cpu,nofile,nproc,fsize}. */
+csg_fj_err_t csg_firejail_parse_profile(const char *text,
+                                        csg_firejail_profile_t *out,
+                                        csg_firejail_include_fn include_cb,
+                                        void *include_ctx);
+
+/* Loads and parses a firejail .profile file from the local filesystem. */
+csg_fj_err_t csg_firejail_parse_profile_file(const char *path,
+                                             csg_firejail_profile_t *out);
+
+/* Merges parsed profile directives into an existing jail config. */
+csg_fj_err_t csg_firejail_profile_apply_to_config(const csg_firejail_profile_t *prof,
+                                                  csg_firejail_config_t *cfg);
 
 #ifdef __cplusplus
 }

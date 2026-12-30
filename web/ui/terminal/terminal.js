@@ -416,8 +416,46 @@ export function mountTerminalSurfaceAB(containerEl, opts = {}) {
 /* --- Terminal surface state --- */
 let nextTermId = 0;
 
+let duskModulePromise = null;
+
 function getDuskApi() {
-  return typeof window !== "undefined" && window.CSGDusk ? window.CSGDusk : null;
+  if (typeof window !== "undefined") {
+    if (window.CSGDusk) return window.CSGDusk;
+    try {
+      if (window.parent && window.parent !== window && window.parent.CSGDusk) {
+        return window.parent.CSGDusk;
+      }
+    } catch {}
+  }
+  return null;
+}
+
+async function loadDuskApi() {
+  const existing = getDuskApi();
+  if (existing) return existing;
+  if (!duskModulePromise) {
+    duskModulePromise = import("../dusk/dusk_runtime.js")
+      .then((mod) => {
+        const api = (mod && (mod.CSGDusk || mod.default)) || null;
+        if (api && typeof window !== "undefined" && !window.CSGDusk) {
+          window.CSGDusk = api;
+        }
+        return api;
+      })
+      .catch(() => null);
+  }
+  return duskModulePromise;
+}
+
+function isHostExecPreferred(pane) {
+  if (pane && pane.remoteConnected === true) return true;
+  if (typeof window === "undefined") return false;
+  if (window.CSG_TERMINAL_HOST_EXEC === true || window.__csgRemoteConnected === true) return true;
+  try {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("mode") === "host" || q.get("remote") === "1") return true;
+  } catch {}
+  return false;
 }
 
 function getInitialTerminalCwd() {
@@ -427,7 +465,7 @@ function getInitialTerminalCwd() {
   } catch {}
   const dusk = getDuskApi();
   if (dusk && typeof dusk.HOME === "string" && dusk.HOME) return dusk.HOME;
-  return "/home/dev/src/cantseegravity";
+  return "/home/user";
 }
 
 function formatCwdDisplay(cwd) {
@@ -477,7 +515,7 @@ export async function resolveDuskShell(pane, opts = {}) {
   if (pane && pane.duskShellPromise) {
     return pane.duskShellPromise;
   }
-  const dusk = opts.dusk || getDuskApi();
+  const dusk = opts.dusk || getDuskApi() || (opts.noDynamicImport ? null : await loadDuskApi());
   if (!dusk) return null;
 
   /* 1. Direct pre-initialized shell instance on window.CSGDusk.shell */
@@ -488,19 +526,59 @@ export async function resolveDuskShell(pane, opts = {}) {
 
   /* 2. Lazy create via window.CSGDusk.createDuskRuntime or createDuskShell */
   const initPromise = (async () => {
-    const startCwd = expandCwdForDusk(pane ? pane.cwd : getInitialTerminalCwd());
+    const homeCwd = typeof dusk.HOME === "string" && dusk.HOME ? dusk.HOME : "/home/user";
+    const requestedCwd = expandCwdForDusk(pane ? pane.cwd : getInitialTerminalCwd());
+    if (opts.wasmSource || (typeof window !== "undefined" && window.CSG_DUSK_WASM_URL)) {
+      if (typeof dusk.loadDuskWasm === "function") {
+        try {
+          const wasmUrl = opts.wasmSource || window.CSG_DUSK_WASM_URL || "/csg_dusk.wasm";
+          const bridge = await dusk.loadDuskWasm(wasmUrl);
+          if (requestedCwd) bridge.setCwd(requestedCwd);
+          const sh = {
+            isWasm: true,
+            wasm: bridge,
+            exec: (cmd) => Promise.resolve(bridge.execLine(cmd)),
+            getCwd: () => bridge.getCwd(),
+            setCwd: (cwd) => bridge.setCwd(cwd),
+            clear: () => {},
+          };
+          if (pane) {
+            pane.duskShell = sh;
+            pane.cwd = formatCwdDisplay(sh.getCwd());
+          }
+          return sh;
+        } catch {}
+      }
+    }
+    const resolveExistingCwd = async (vfs, candidate) => {
+      if (!candidate || !vfs || typeof vfs.stat !== "function") return candidate || homeCwd;
+      try {
+        const st = await vfs.stat(candidate);
+        if (st && (typeof st.isDirectory !== "function" || st.isDirectory())) return candidate;
+      } catch {}
+      return homeCwd;
+    };
     if (typeof dusk.createDuskRuntime === "function") {
-      const rt = await dusk.createDuskRuntime({ cwd: startCwd });
+      const vfs = typeof dusk.createGuestVfs === "function" ? await dusk.createGuestVfs() : null;
+      const startCwd = await resolveExistingCwd(vfs, requestedCwd);
+      const rt = await dusk.createDuskRuntime(vfs ? { vfs, cwd: startCwd } : { cwd: startCwd });
       const sh = rt && rt.shell && typeof rt.shell.exec === "function" ? rt.shell : null;
-      if (pane && sh) pane.duskShell = sh;
+      if (pane && sh) {
+        pane.duskShell = sh;
+        if (typeof sh.getCwd === "function") pane.cwd = formatCwdDisplay(sh.getCwd());
+      }
       return sh;
     }
     if (typeof dusk.createDuskShell === "function" && typeof dusk.createGuestVfs === "function") {
       const vfs = await dusk.createGuestVfs();
+      const startCwd = await resolveExistingCwd(vfs, requestedCwd);
       const stomp = typeof dusk.createStompClient === "function" ? dusk.createStompClient() : null;
       const git = typeof dusk.createGitClient === "function" ? dusk.createGitClient(vfs, stomp) : null;
       const sh = dusk.createDuskShell({ vfs, git, stomp, cwd: startCwd });
-      if (pane && sh && typeof sh.exec === "function") pane.duskShell = sh;
+      if (pane && sh && typeof sh.exec === "function") {
+        pane.duskShell = sh;
+        if (typeof sh.getCwd === "function") pane.cwd = formatCwdDisplay(sh.getCwd());
+      }
       return sh;
     }
     return null;
@@ -744,47 +822,46 @@ function runCommand(pane, rawCmd) {
 
   pane.running = true;
   render();
-  if (getDuskApi() || pane.duskShell) {
-    executeDuskCommand(pane, rawCmd)
-      .then((res) => {
-        if (!res) {
-          runHostExecFallback();
-          return;
-        }
-        pane.running = false;
-        if (res.cwd) pane.cwd = res.cwd;
-        const outText = res.stdout.replace(/\n$/, "");
-        const errText = res.stderr.replace(/\n$/, "");
-        if (outText.length > 0) {
-          for (const ln of outText.split("\n")) {
-            appendLine(pane, ln);
-          }
-        }
-        if (errText.length > 0) {
-          for (const ln of errText.split("\n")) {
-            appendLine(pane, `\x1b[31m${ln}\x1b[0m`);
-          }
-        }
-        const combined = errText
-          ? (outText ? `${outText}\n${errText}` : errText)
-          : outText;
-        pane.exitCode = res.code;
-        updateOutputCard(pane, cmd, combined, res.code);
-        render();
-      })
-      .catch((err) => {
-        pane.running = false;
-        const msg = err && err.message ? err.message : "dusk_shell_error";
-        appendLine(pane, `\x1b[31merror: ${msg}\x1b[0m`);
-        pane.exitCode = 1;
-        updateOutputCard(pane, cmd, `error: ${msg}`, 1);
-        render();
-      });
+  if (isHostExecPreferred(pane)) {
+    runHostExecFallback();
     return;
   }
 
-  /* 4. Host PTY fallback when window.CSGDusk is unavailable */
-  runHostExecFallback();
+  executeDuskCommand(pane, rawCmd)
+    .then((res) => {
+      if (!res) {
+        runHostExecFallback();
+        return;
+      }
+      pane.running = false;
+      if (res.cwd) pane.cwd = res.cwd;
+      const outText = res.stdout.replace(/\n$/, "");
+      const errText = res.stderr.replace(/\n$/, "");
+      if (outText.length > 0) {
+        for (const ln of outText.split("\n")) {
+          appendLine(pane, ln);
+        }
+      }
+      if (errText.length > 0) {
+        for (const ln of errText.split("\n")) {
+          appendLine(pane, `\x1b[31m${ln}\x1b[0m`);
+        }
+      }
+      const combined = errText
+        ? (outText ? `${outText}\n${errText}` : errText)
+        : outText;
+      pane.exitCode = res.code;
+      updateOutputCard(pane, cmd, combined, res.code);
+      render();
+    })
+    .catch((err) => {
+      pane.running = false;
+      const msg = err && err.message ? err.message : "dusk_shell_error";
+      appendLine(pane, `\x1b[31merror: ${msg}\x1b[0m`);
+      pane.exitCode = 1;
+      updateOutputCard(pane, cmd, `error: ${msg}`, 1);
+      render();
+    });
 }
 
 function addNewGroup(opts = {}) {
@@ -1375,6 +1452,19 @@ if (els.panel && els.splitContainer) {
   }
   if (els.panel) mountTerminalSurfaceAB(els.panel);
   addNewGroup({ silent: true });
+  const initialPane = getActiveGroup()?.panes[0];
+  if (initialPane && !isHostExecPreferred(initialPane)) {
+    resolveDuskShell(initialPane)
+      .then((sh) => {
+        if (!sh || typeof sh.getCwd !== "function") return;
+        const resolvedCwd = formatCwdDisplay(sh.getCwd());
+        if (initialPane.cwd !== resolvedCwd) {
+          initialPane.cwd = resolvedCwd;
+          render();
+        }
+      })
+      .catch(() => {});
+  }
   els.splitContainer.addEventListener("click", (ev) => {
     const sel = window.getSelection?.()?.toString() || "";
     if (sel) return;

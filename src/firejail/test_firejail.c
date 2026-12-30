@@ -1,4 +1,5 @@
 #include "firejail/csg_firejail.h"
+#include "firejail/csg_sandbox_backend.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -376,6 +377,392 @@ static int test_injection_rejection(void) {
     return 0;
 }
 
+typedef struct {
+    int calls;
+    bool recurse;
+} test_inc_ctx_t;
+
+static csg_fj_err_t test_include_cb(const char *path, char *out, size_t out_cap, void *ctx) {
+    test_inc_ctx_t *tc = (test_inc_ctx_t *)ctx;
+    const char *body = NULL;
+    tc->calls++;
+    if (tc->recurse) {
+        body = "include /etc/firejail/loop.inc\n";
+    } else if (strcmp(path, "/etc/firejail/base.inc") == 0) {
+        body =
+            "# included base profile\n"
+            "blacklist /home/user/.ssh\n"
+            "noblacklist /home/user/.ssh/known_hosts\n"
+            "read-only /etc\n"
+            "rlimit-nofile 256\n";
+    } else {
+        return CSG_FJ_ERR_IO;
+    }
+    if (strlen(body) + 1u > out_cap) {
+        return CSG_FJ_ERR_OVERFLOW;
+    }
+    memcpy(out, body, strlen(body) + 1u);
+    return CSG_FJ_OK;
+}
+
+static int test_profile_parser(void) {
+    const char *profile_text =
+        "# Darkmatter sandbox profile\n"
+        "include /etc/firejail/base.inc\n"
+        "private /srv/jails/app1\n"
+        "private-tmp\n"
+        "private-dev\n"
+        "private-etc\n"
+        "nonewprivs\n"
+        "nogroups\n"
+        "net none\n"
+        "caps.drop all\n"
+        "caps.drop cap_net_admin,cap_sys_ptrace\n"
+        "seccomp\n"
+        "seccomp.drop ptrace,bpf\n"
+        "whitelist /srv/work\n"
+        "tmpfs /run/app1\n"
+        "rlimit-as 512M\n"
+        "rlimit-cpu 60\n"
+        "rlimit-nproc 32\n"
+        "rlimit-fsize 10M\n";
+    csg_firejail_profile_t prof;
+    csg_firejail_config_t cfg;
+    test_inc_ctx_t inc_ctx;
+
+    csg_firejail_profile_init(&prof);
+    inc_ctx.calls = 0;
+    inc_ctx.recurse = false;
+
+    CHECK(csg_firejail_parse_profile(profile_text, &prof, test_include_cb, &inc_ctx) == CSG_FJ_OK);
+    CHECK(inc_ctx.calls == 1);
+    CHECK(prof.include_count == 1u);
+    CHECK(strcmp(prof.includes[0], "/etc/firejail/base.inc") == 0);
+    CHECK(prof.has_private == true);
+    CHECK(strcmp(prof.private_dir, "/srv/jails/app1") == 0);
+    CHECK(prof.private_tmp == true);
+    CHECK(prof.private_dev == true);
+    CHECK(prof.private_etc == true);
+    CHECK(prof.nonewprivs == true);
+    CHECK(prof.nogroups == true);
+    CHECK(prof.net_none == true);
+    CHECK(strcmp(prof.net, "none") == 0);
+    CHECK(prof.caps_drop_all == true);
+    CHECK(prof.caps_drop_count == 2u);
+    CHECK(prof.seccomp == true);
+    CHECK(prof.seccomp_drop_count == 2u);
+    CHECK(prof.blacklist_count == 1u);
+    CHECK(strcmp(prof.blacklist[0], "/home/user/.ssh") == 0);
+    CHECK(prof.noblacklist_count == 1u);
+    CHECK(strcmp(prof.noblacklist[0], "/home/user/.ssh/known_hosts") == 0);
+    CHECK(prof.whitelist_count == 1u);
+    CHECK(strcmp(prof.whitelist[0], "/srv/work") == 0);
+    CHECK(prof.read_only_count == 1u);
+    CHECK(strcmp(prof.read_only[0], "/etc") == 0);
+    CHECK(prof.tmpfs_count == 1u);
+    CHECK(strcmp(prof.tmpfs[0], "/run/app1") == 0);
+    CHECK(prof.has_rlimit_as && prof.rlimit_as == 512ull * 1024ull * 1024ull);
+    CHECK(prof.has_rlimit_cpu && prof.rlimit_cpu == 60ull);
+    CHECK(prof.has_rlimit_nofile && prof.rlimit_nofile == 256ull);
+    CHECK(prof.has_rlimit_nproc && prof.rlimit_nproc == 32ull);
+    CHECK(prof.has_rlimit_fsize && prof.rlimit_fsize == 10ull * 1024ull * 1024ull);
+
+    csg_firejail_config_init(&cfg);
+    CHECK(csg_firejail_profile_apply_to_config(&prof, &cfg) == CSG_FJ_OK);
+    CHECK(cfg.net_none == true);
+    CHECK(cfg.seccomp == true);
+    CHECK(cfg.caps_drop_all == true);
+    CHECK(strcmp(cfg.private_dir, "/srv/jails/app1") == 0);
+
+    /* Reject traversal, bad rlimit numbers, and runaway include recursion. */
+    csg_firejail_profile_init(&prof);
+    CHECK(csg_firejail_parse_profile("blacklist /etc/../shadow\n", &prof, NULL, NULL) == CSG_FJ_ERR_VALIDATION);
+    csg_firejail_profile_init(&prof);
+    CHECK(csg_firejail_parse_profile("rlimit-cpu notanumber\n", &prof, NULL, NULL) == CSG_FJ_ERR_PARSE);
+    csg_firejail_profile_init(&prof);
+    CHECK(csg_firejail_parse_profile("unknown-directive foo\n", &prof, NULL, NULL) == CSG_FJ_ERR_PARSE);
+    csg_firejail_profile_init(&prof);
+    inc_ctx.calls = 0;
+    inc_ctx.recurse = true;
+    CHECK(csg_firejail_parse_profile("include /etc/firejail/loop.inc\n", &prof, test_include_cb, &inc_ctx) == CSG_FJ_ERR_OVERFLOW);
+
+    return 0;
+}
+
+static bool bpf_has_syscall_nr(const csg_bpf_insn_t *insns, size_t count, uint32_t nr) {
+    size_t i = 0u;
+    for (i = 0u; i < count; i++) {
+        if (insns[i].code == 0x15u && insns[i].k == nr) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static int test_linux_backend(void) {
+    const char *prof_text =
+        "private /srv/box\n"
+        "private-tmp\n"
+        "private-dev\n"
+        "private-etc\n"
+        "nonewprivs\n"
+        "nogroups\n"
+        "net none\n"
+        "caps.drop cap_net_admin,cap_sys_ptrace\n"
+        "seccomp\n"
+        "whitelist /srv/work\n"
+        "read-only /srv/work/ro\n"
+        "blacklist /srv/work/secret\n"
+        "blacklist /srv/work/allowed\n"
+        "noblacklist /srv/work/allowed\n"
+        "rlimit-as 256M\n"
+        "rlimit-cpu 30\n"
+        "rlimit-nofile 128\n";
+    csg_firejail_profile_t prof;
+    csg_sandbox_policy_t pol;
+    csg_linux_sandbox_spec_t spec;
+    csg_bpf_insn_t arm_insns[CSG_LINUX_MAX_BPF_INSNS];
+    size_t arm_count = 0u;
+    bool saw_pivot = false;
+    bool saw_ro_remount = false;
+    bool saw_secret_mask = false;
+    size_t i = 0u;
+
+    csg_firejail_profile_init(&prof);
+    CHECK(csg_firejail_parse_profile(prof_text, &prof, NULL, NULL) == CSG_FJ_OK);
+    CHECK(csg_sandbox_policy_from_config(NULL, &prof, &pol) == CSG_FJ_OK);
+    pol.noroot = true;
+
+    CHECK(csg_sandbox_build_linux_spec(&pol, CSG_AUDIT_ARCH_X86_64, &spec) == CSG_FJ_OK);
+    CHECK((spec.unshare_flags & CSG_LINUX_CLONE_NEWNS) != 0u);
+    CHECK((spec.unshare_flags & CSG_LINUX_CLONE_NEWPID) != 0u);
+    CHECK((spec.unshare_flags & CSG_LINUX_CLONE_NEWNET) != 0u);
+    CHECK((spec.unshare_flags & CSG_LINUX_CLONE_NEWUSER) != 0u);
+    CHECK(spec.no_new_privs == true);
+    CHECK(spec.drop_groups == true);
+    CHECK((spec.cap_drop_mask & (UINT64_C(1) << 12)) != 0u); /* CAP_NET_ADMIN */
+    CHECK((spec.cap_drop_mask & (UINT64_C(1) << 19)) != 0u); /* CAP_SYS_PTRACE */
+    CHECK(spec.rlimits.has_as && spec.rlimits.rlimit_as == 256ull * 1024ull * 1024ull);
+    CHECK(spec.landlock_rule_count >= 3u);
+
+    for (i = 0u; i < spec.mount_count; i++) {
+        if (spec.mounts[i].is_pivot_root && strcmp(spec.mounts[i].target, "/srv/box") == 0) {
+            saw_pivot = true;
+        }
+        if (spec.mounts[i].is_readonly && strcmp(spec.mounts[i].target, "/srv/work/ro") == 0) {
+            saw_ro_remount = true;
+        }
+        if (spec.mounts[i].is_tmpfs && strcmp(spec.mounts[i].target, "/srv/work/secret") == 0) {
+            saw_secret_mask = true;
+        }
+        CHECK(strcmp(spec.mounts[i].target, "/srv/work/allowed") != 0 || !spec.mounts[i].is_tmpfs);
+    }
+    CHECK(saw_pivot && saw_ro_remount && saw_secret_mask);
+
+    /* Check generated x86_64 BPF bytecode covers arch guard and critical syscalls. */
+    CHECK(spec.bpf_count >= 20u);
+    CHECK(spec.bpf_insns[1].k == CSG_AUDIT_ARCH_X86_64);
+    CHECK(spec.bpf_insns[2].k == CSG_SECCOMP_RET_KILL_PROCESS);
+    CHECK(bpf_has_syscall_nr(spec.bpf_insns, spec.bpf_count, 101u)); /* ptrace */
+    CHECK(bpf_has_syscall_nr(spec.bpf_insns, spec.bpf_count, 246u)); /* kexec_load */
+    CHECK(bpf_has_syscall_nr(spec.bpf_insns, spec.bpf_count, 165u)); /* mount */
+    CHECK(bpf_has_syscall_nr(spec.bpf_insns, spec.bpf_count, 321u)); /* bpf */
+    CHECK(bpf_has_syscall_nr(spec.bpf_insns, spec.bpf_count, 169u)); /* reboot */
+    CHECK(bpf_has_syscall_nr(spec.bpf_insns, spec.bpf_count, 175u)); /* init_module */
+    CHECK(spec.bpf_insns[spec.bpf_count - 2u].k == CSG_SECCOMP_RET_ALLOW);
+    CHECK(spec.bpf_insns[spec.bpf_count - 1u].k == (CSG_SECCOMP_RET_ERRNO | 1u));
+
+    /* Check aarch64 BPF bytecode generation. */
+    CHECK(csg_sandbox_build_seccomp_bpf(&pol, CSG_AUDIT_ARCH_AARCH64, arm_insns,
+                                        CSG_LINUX_MAX_BPF_INSNS, &arm_count) == CSG_FJ_OK);
+    CHECK(arm_insns[1].k == CSG_AUDIT_ARCH_AARCH64);
+    CHECK(bpf_has_syscall_nr(arm_insns, arm_count, 117u)); /* aarch64 ptrace */
+    CHECK(bpf_has_syscall_nr(arm_insns, arm_count, 280u)); /* aarch64 bpf */
+
+    /* caps.drop=all sets the full 41-bit mask. */
+    pol.caps_drop_all = true;
+    CHECK(csg_sandbox_linux_cap_mask(&pol) == ((UINT64_C(1) << 41) - 1u));
+
+    /* x32 guard instruction must be present on x86_64 (JGE 0x40000000). */
+    CHECK(spec.bpf_insns[4].code == 0x35u && spec.bpf_insns[4].k == 0x40000000u);
+
+    /* Unmapped seccomp.drop entry must fail closed with CSG_FJ_ERR_VALIDATION. */
+    strcpy(pol.seccomp_drop[pol.seccomp_drop_count++], "nonexistent_syscall");
+    CHECK(csg_sandbox_build_seccomp_bpf(&pol, CSG_AUDIT_ARCH_X86_64, arm_insns,
+                                        CSG_LINUX_MAX_BPF_INSNS, &arm_count) == CSG_FJ_ERR_VALIDATION);
+
+    return 0;
+}
+
+static int test_macos_backend(void) {
+    csg_sandbox_policy_t pol;
+    csg_macos_sandbox_spec_t spec;
+    csg_macos_exec_argv_t argv;
+    const char *cmd[] = { "/bin/ls", "-la" };
+
+    csg_sandbox_policy_init(&pol);
+    pol.has_private = true;
+    strcpy(pol.private_dir, "/Users/test/jail");
+    pol.private_tmp = true;
+    pol.net_none = true;
+    strcpy(pol.whitelist[pol.whitelist_count++], "/Users/test/work");
+    strcpy(pol.read_only[pol.read_only_count++], "/Users/test/work/ro");
+    strcpy(pol.blacklist[pol.blacklist_count++], "/Users/test/.ssh");
+
+    CHECK(csg_sandbox_build_macos_spec(&pol, &spec) == CSG_FJ_OK);
+    CHECK(spec.allow_network == false);
+    CHECK(spec.has_private_root == true);
+    CHECK(strstr(spec.sbpl, "(version 1)") != NULL);
+    CHECK(strstr(spec.sbpl, "(deny default)") != NULL);
+    CHECK(strstr(spec.sbpl, "(allow file-read* file-write* (subpath \"/Users/test/jail\"))") != NULL);
+    CHECK(strstr(spec.sbpl, "(allow file-read* file-write* (subpath \"/Users/test/work\"))") != NULL);
+    CHECK(strstr(spec.sbpl, "(deny file-write* (subpath \"/Users/test/work/ro\"))") != NULL);
+    CHECK(strstr(spec.sbpl, "(deny file-read* file-write* (subpath \"/Users/test/.ssh\"))") != NULL);
+    CHECK(strstr(spec.sbpl, "(deny network*)") != NULL);
+
+    CHECK(csg_sandbox_build_macos_exec_argv(&spec, cmd, 2u, &argv) == CSG_FJ_OK);
+    CHECK(strcmp(argv.argv[0], "sandbox-exec") == 0);
+    CHECK(strcmp(argv.argv[1], "-p") == 0);
+    CHECK(strcmp(argv.argv[3], "--") == 0);
+    CHECK(strcmp(argv.argv[4], "/bin/ls") == 0);
+
+    pol.net_none = false;
+    CHECK(csg_sandbox_build_macos_spec(&pol, &spec) == CSG_FJ_OK);
+    CHECK(spec.allow_network == true);
+    CHECK(strstr(spec.sbpl, "(allow network*)") != NULL);
+    return 0;
+}
+
+static int test_windows_backend(void) {
+    csg_sandbox_policy_t pol;
+    csg_windows_sandbox_spec_t spec;
+    size_t i = 0u;
+    bool saw_reg = false;
+    bool saw_denied = false;
+    bool saw_ro = false;
+
+    csg_sandbox_policy_init(&pol);
+    pol.has_private = true;
+    strcpy(pol.private_dir, "/srv/winjail");
+    pol.private_tmp = true;
+    pol.noroot = true;
+    pol.net_none = true;
+    pol.rlimits.has_as = true;
+    pol.rlimits.rlimit_as = 128ull * 1024ull * 1024ull;
+    pol.rlimits.has_cpu = true;
+    pol.rlimits.rlimit_cpu = 45ull;
+    pol.rlimits.has_nproc = true;
+    pol.rlimits.rlimit_nproc = 16ull;
+    strcpy(pol.read_only[pol.read_only_count++], "/srv/winjail/cfg");
+    strcpy(pol.blacklist[pol.blacklist_count++], "/srv/winjail/secret");
+
+    CHECK(csg_sandbox_build_windows_spec(&pol, "agent-win", &spec) == CSG_FJ_OK);
+    CHECK((spec.job.basic_limit_flags & CSG_WIN_JOB_LIMIT_KILL_ON_JOB_CLOSE) != 0u);
+    CHECK((spec.job.basic_limit_flags & CSG_WIN_JOB_LIMIT_JOB_MEMORY) != 0u);
+    CHECK(spec.job.job_memory_limit == 128ull * 1024ull * 1024ull);
+    CHECK(spec.job.per_process_user_time_100ns == 450000000ull);
+    CHECK(spec.job.active_process_limit == 16u);
+    CHECK((spec.job.ui_restriction_flags & CSG_WIN_UILIMIT_READCLIPBOARD) != 0u);
+    CHECK(spec.token.use_app_container == true);
+    CHECK(spec.token.drop_admin_sid == true);
+    CHECK(strcmp(spec.token.integrity_sid, "S-1-16-4096") == 0);
+    CHECK(spec.token.capability_sid_count == 0u); /* net_none omits network SIDs */
+
+    for (i = 0u; i < spec.redirects.count; i++) {
+        if (spec.redirects.entries[i].kind == CSG_WIN_REDIR_REGISTRY &&
+            strcmp(spec.redirects.entries[i].source, "HKCU\\Software") == 0) {
+            saw_reg = true;
+        }
+        if (spec.redirects.entries[i].denied &&
+            strcmp(spec.redirects.entries[i].source, "/srv/winjail/secret") == 0) {
+            saw_denied = true;
+        }
+        if (spec.redirects.entries[i].read_only && !spec.redirects.entries[i].denied &&
+            strcmp(spec.redirects.entries[i].source, "/srv/winjail/cfg") == 0) {
+            saw_ro = true;
+        }
+    }
+    CHECK(saw_reg && saw_denied && saw_ro);
+
+    /* With networking enabled, internetClient capability SID is added. */
+    pol.net_none = false;
+    CHECK(csg_sandbox_build_windows_spec(&pol, "agent-win", &spec) == CSG_FJ_OK);
+    CHECK(spec.token.capability_sid_count == 2u);
+    CHECK(strcmp(spec.token.capability_sids[0], "S-1-15-3-1") == 0);
+    return 0;
+}
+
+static int test_wasm_path_and_rlimit_evaluator(void) {
+    csg_sandbox_policy_t pol;
+    csg_sandbox_usage_t usage;
+    char canon[CSG_FJ_PATH_MAX];
+    char overlong[CSG_FJ_PATH_MAX + 32u];
+    const char embedded_null[] = "/tmp/ok\0/etc/shadow";
+
+    CHECK(csg_sandbox_canonicalize_path("/tmp//./sub/", canon, sizeof(canon)) == CSG_FJ_OK);
+    CHECK(strcmp(canon, "/tmp/sub") == 0);
+    CHECK(csg_sandbox_canonicalize_path("/tmp/../etc/passwd", canon, sizeof(canon)) == CSG_FJ_ERR_VALIDATION);
+    CHECK(csg_sandbox_canonicalize_path("relative/path", canon, sizeof(canon)) == CSG_FJ_ERR_VALIDATION);
+    CHECK(csg_sandbox_canonicalize_path("/tmp\\evil", canon, sizeof(canon)) == CSG_FJ_ERR_VALIDATION);
+
+    memset(overlong, 'a', sizeof(overlong));
+    overlong[0] = '/';
+    overlong[sizeof(overlong) - 1u] = '\0';
+    CHECK(csg_sandbox_canonicalize_path(overlong, canon, sizeof(canon)) == CSG_FJ_ERR_VALIDATION);
+
+    csg_sandbox_policy_init(&pol);
+    pol.has_private = true;
+    strcpy(pol.private_dir, "/sandbox");
+    pol.private_tmp = true;
+    pol.private_etc = true;
+    pol.net_none = true;
+    strcpy(pol.whitelist[pol.whitelist_count++], "/work");
+    strcpy(pol.read_only[pol.read_only_count++], "/work/ro");
+    strcpy(pol.blacklist[pol.blacklist_count++], "/work/secret");
+    strcpy(pol.noblacklist[pol.noblacklist_count++], "/work/secret/public.txt");
+    pol.rlimits.has_as = true;
+    pol.rlimits.rlimit_as = 1024u;
+    pol.rlimits.has_nofile = true;
+    pol.rlimits.rlimit_nofile = 4u;
+
+    /* Prefix spoofing: /tmp2 must NOT match /tmp, /work2 must NOT match /work. */
+    CHECK(csg_sandbox_check_path(&pol, "/tmp/file.txt", CSG_SB_ACCESS_READ | CSG_SB_ACCESS_WRITE) == CSG_SB_ALLOW);
+    CHECK(csg_sandbox_check_path(&pol, "/tmp2/file.txt", CSG_SB_ACCESS_READ) == CSG_SB_DENY_NOT_WHITELISTED);
+    CHECK(csg_sandbox_check_path(&pol, "/work/src/main.c", CSG_SB_ACCESS_WRITE) == CSG_SB_ALLOW);
+    CHECK(csg_sandbox_check_path(&pol, "/work2/src/main.c", CSG_SB_ACCESS_READ) == CSG_SB_DENY_NOT_WHITELISTED);
+    CHECK(csg_sandbox_check_path(&pol, "/sandbox/home", CSG_SB_ACCESS_WRITE) == CSG_SB_ALLOW);
+    CHECK(csg_sandbox_check_path(&pol, "/etc/hosts", CSG_SB_ACCESS_READ) == CSG_SB_ALLOW);
+    CHECK(csg_sandbox_check_path(&pol, "/etc/hosts", CSG_SB_ACCESS_WRITE) == CSG_SB_DENY_READ_ONLY);
+
+    /* Blacklist + noblacklist override + read-only enforcement. */
+    CHECK(csg_sandbox_check_path(&pol, "/work/ro/cfg.ini", CSG_SB_ACCESS_READ) == CSG_SB_ALLOW);
+    CHECK(csg_sandbox_check_path(&pol, "/work/ro/cfg.ini", CSG_SB_ACCESS_WRITE) == CSG_SB_DENY_READ_ONLY);
+    CHECK(csg_sandbox_check_path(&pol, "/work/secret/key.pem", CSG_SB_ACCESS_READ) == CSG_SB_DENY_BLACKLIST);
+    CHECK(csg_sandbox_check_path(&pol, "/work/secret/public.txt", CSG_SB_ACCESS_READ) == CSG_SB_ALLOW);
+
+    /* Embedded null byte and traversal rejection. */
+    CHECK(csg_sandbox_check_path_n(&pol, embedded_null, sizeof(embedded_null) - 1u, CSG_SB_ACCESS_READ) == CSG_SB_DENY_INVALID_PATH);
+    CHECK(csg_sandbox_check_path(&pol, "/work/../etc/shadow", CSG_SB_ACCESS_READ) == CSG_SB_DENY_INVALID_PATH);
+    CHECK(csg_sandbox_check_path(&pol, overlong, CSG_SB_ACCESS_READ) == CSG_SB_DENY_INVALID_PATH);
+
+    /* Network denial. */
+    CHECK(csg_sandbox_check_path(&pol, NULL, CSG_SB_ACCESS_NET) == CSG_SB_DENY_NET_NONE);
+    CHECK(csg_sandbox_check_path(&pol, "/work/a", CSG_SB_ACCESS_READ | CSG_SB_ACCESS_NET) == CSG_SB_DENY_NET_NONE);
+
+    /* Runtime rlimit check. */
+    memset(&usage, 0, sizeof(usage));
+    usage.mem_bytes = 512u;
+    usage.open_files = 4u;
+    CHECK(csg_sandbox_check_rlimits(&pol, &usage) == CSG_SB_ALLOW);
+    usage.mem_bytes = 2048u;
+    CHECK(csg_sandbox_check_rlimits(&pol, &usage) == CSG_SB_DENY_RLIMIT);
+    usage.mem_bytes = 512u;
+    usage.open_files = 5u;
+    CHECK(csg_sandbox_check_rlimits(&pol, &usage) == CSG_SB_DENY_RLIMIT);
+
+    return 0;
+}
+
 int main(void) {
     if (test_defaults_and_roundtrip() != 0) {
         return 1;
@@ -392,6 +779,22 @@ int main(void) {
     if (test_injection_rejection() != 0) {
         return 1;
     }
-    printf("[PASS] csg_test_firejail: all checks passed\n");
+    if (test_profile_parser() != 0) {
+        return 1;
+    }
+    if (test_linux_backend() != 0) {
+        return 1;
+    }
+    if (test_macos_backend() != 0) {
+        return 1;
+    }
+    if (test_windows_backend() != 0) {
+        return 1;
+    }
+    if (test_wasm_path_and_rlimit_evaluator() != 0) {
+        return 1;
+    }
+    printf("[PASS] csg_test_firejail: all checks passed (platform=%s)\n",
+           csg_sandbox_platform_name(csg_sandbox_detect_platform()));
     return 0;
 }
