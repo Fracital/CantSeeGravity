@@ -216,9 +216,9 @@ const AGY_NAV_BTN_GHOST =
 const AGY_ICON_BTN_LG =
   "agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary";
 const AGY_ICON_BTN_MD =
-  "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md";
+  "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-full";
 const AGY_ICON_BTN_SM =
-  "agy-button agy-button-icon-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-5 w-5 shrink-0 flex items-center justify-center rounded-md hover:bg-sidebar-secondary";
+  "agy-button agy-button-icon-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-5 w-5 shrink-0 flex items-center justify-center rounded-full hover:bg-sidebar-secondary";
 const AGY_SECTION_HEADER =
   "group/section-header flex items-center justify-between select-none pl-2 py-1 pr-1 bg-sidebar";
 const AGY_SECTION_TOGGLE =
@@ -439,7 +439,8 @@ export function mountSidebar(container, initialData = {}) {
     );
     const items = sortAndFilterRows(baseItems, state.sortMode, state.filterActivity, state.manualOrder);
     if (items.length === 0) {
-      return `<div class="px-2 py-2 text-xs text-muted-foreground select-none" data-empty-section="${sectionKey}">No ${sectionKey} conversations</div>`;
+      const emptyLabel = sectionKey === "conversations" ? "No conversations" : `No ${sectionKey} conversations`;
+      return `<div class="px-2 py-2 text-xs text-muted-foreground select-none" data-empty-section="${sectionKey}">${emptyLabel}</div>`;
     }
     return items
       .map((row) => {
@@ -568,7 +569,7 @@ export function mountSidebar(container, initialData = {}) {
                 <div data-testid="section-header">
                   <div data-testid="projects-section-header" class="${AGY_SECTION_HEADER}">
                     <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                      <h2 class="text-sm select-none m-0 min-w-0 flex items-center text-foreground/50 font-medium">
+                      <h2 class="text-xs select-none m-0 min-w-0 flex items-center text-foreground/50 font-[450] leading-4" style="font-size:12px;font-weight:450;line-height:16px;">
                         <button type="button" class="${AGY_SECTION_TOGGLE}" data-action="toggle-projects" aria-expanded="${state.projectsOpen ? "true" : "false"}">
                           <span class="truncate">Projects</span>
                         </button>
@@ -586,7 +587,7 @@ export function mountSidebar(container, initialData = {}) {
 
                 <div data-testid="conversations-section-header" class="${AGY_SECTION_HEADER} mt-3">
                   <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                    <h2 class="text-sm select-none m-0 min-w-0 flex items-center text-foreground/50 font-medium">
+                    <h2 class="text-xs select-none m-0 min-w-0 flex items-center text-foreground/50 font-[450] leading-4" style="font-size:12px;font-weight:450;line-height:16px;">
                       <button type="button" class="${AGY_SECTION_TOGGLE}" data-action="toggle-conversations" aria-expanded="${state.conversationsOpen ? "true" : "false"}">
                         <span class="truncate">Conversations</span>
                       </button>
@@ -601,7 +602,7 @@ export function mountSidebar(container, initialData = {}) {
                 <div class="${state.inboxMode ? "" : "csg-hidden"}">
                   <div data-testid="pinned-section-header" class="${AGY_SECTION_HEADER} mt-3">
                     <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                      <h2 class="text-sm select-none m-0 min-w-0 flex items-center text-foreground/50 font-medium">
+                      <h2 class="text-xs select-none m-0 min-w-0 flex items-center text-foreground/50 font-[450] leading-4" style="font-size:12px;font-weight:450;line-height:16px;">
                         <button type="button" id="pinned-toggle-btn" class="${AGY_SECTION_TOGGLE}" data-action="toggle-pinned" aria-expanded="${state.pinnedOpen ? "true" : "false"}">
                           <span class="truncate">Pinned</span>
                           ${svgHtml("chevronDown", 12)}
@@ -617,7 +618,7 @@ export function mountSidebar(container, initialData = {}) {
 
                   <div data-testid="unread-section-header" class="${AGY_SECTION_HEADER} mt-3">
                     <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                      <h2 class="text-sm select-none m-0 min-w-0 flex items-center text-foreground/50 font-medium">
+                      <h2 class="text-xs select-none m-0 min-w-0 flex items-center text-foreground/50 font-[450] leading-4" style="font-size:12px;font-weight:450;line-height:16px;">
                         <button type="button" id="unread-toggle-btn" class="${AGY_SECTION_TOGGLE}" data-action="toggle-unread" aria-expanded="${state.unreadOpen ? "true" : "false"}">
                           <span class="truncate">Unread</span>
                           ${svgHtml("chevronDown", 12)}
@@ -1253,6 +1254,7 @@ export function mountSidebar(container, initialData = {}) {
           const w = Math.max(200, Math.min(480, Math.round(moveEv.clientX)));
           state.sidebarWidth = w;
           document.documentElement.style.setProperty("--sidebar-width", `${w}px`);
+          document.documentElement.style.setProperty("--csg-sidebar-width", `${w}px`);
         };
         const onUp = () => {
           body.dataset.sidebarResizing = "false";
@@ -2126,7 +2128,7 @@ if (typeof document !== "undefined") {
         scrollHost.querySelectorAll(".agy-sidebar-row").forEach((rowEl) => {
           rowEl.style.fontSize = "var(--dm-text-base, 14px)";
           rowEl.style.lineHeight = "20px";
-          rowEl.style.fontWeight = rowEl.dataset.selected === "true" ? "600" : "";
+          rowEl.style.fontWeight = rowEl.dataset.selected === "true" ? "550" : "";
         });
         syncActiveNavButtons();
       };
@@ -2143,8 +2145,8 @@ if (typeof document !== "undefined") {
       const renderConversationRowHtml = (row) => {
         const isSel = Boolean(activeConvId && row.id === activeConvId);
         const selStyle = isSel
-          ? "--row-bg: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); background-color: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); color: var(--foreground); border-top-color: transparent; padding: 6px 8px; font-size: var(--dm-text-base, 14px); line-height: 20px; font-weight: 600;"
-          : "--row-bg: var(--sidebar); border-top-color: transparent; padding: 6px 8px; font-size: var(--dm-text-base, 14px); line-height: 20px;";
+          ? "--row-bg: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); background-color: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); color: var(--foreground); border-top-color: transparent; padding: 5px 8px 6px; font-size: var(--dm-text-base, 14px); line-height: 20px; font-weight: 550;"
+          : "--row-bg: var(--sidebar); border-top-color: transparent; padding: 5px 8px 6px; font-size: var(--dm-text-base, 14px); line-height: 20px;";
         const statusParts = [];
         if (row.taskRunning) statusParts.push(AGY_STATUS_TASK_RUNNING_SVG);
         if (row.loading) statusParts.push(AGY_STATUS_LOADING_SPINNER_HTML);
@@ -2315,7 +2317,7 @@ if (typeof document !== "undefined") {
             const isSel = activeProjId === proj.id;
             const isExpanded = expandedProjects.has(proj.id);
             const selStyle = isSel
-              ? "--row-bg: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); background-color: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); color: var(--foreground); font-size: var(--dm-text-base, 14px); line-height: 20px; font-weight: 600;"
+              ? "--row-bg: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); background-color: var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c)); color: var(--foreground); font-size: var(--dm-text-base, 14px); line-height: 20px; font-weight: 550;"
               : "--row-bg: var(--sidebar); font-size: var(--dm-text-base, 14px); line-height: 20px;";
             let childrenHtml = "";
             if (isExpanded) {

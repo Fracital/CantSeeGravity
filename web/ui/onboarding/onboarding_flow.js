@@ -1041,19 +1041,41 @@ export function createOnboardingController(mountEl, bridge = {}) {
     });
   }
 
+  function onOverlayKeyDown(ev) {
+    if (!state.open) return;
+    if (ev && (ev.key === "Escape" || ev.key === "Esc" || ev.code === "Escape")) {
+      if (mountEl && mountEl.classList && mountEl.classList.contains("dm-onb-overlay")) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof bridge.onClose === "function") bridge.onClose({ dismissed: true });
+        else closeSurface();
+      }
+    }
+  }
+
   function openSurface() {
     state.open = true;
     state.desktopRuntime =
       typeof bridge.isDesktop === "boolean" ? bridge.isDesktop : isDesktopRuntime();
     if (mountEl) {
       mountEl.hidden = false;
-      if (mountEl.style) mountEl.style.display = "block";
+      if (mountEl.style) {
+        const isOverlay = mountEl.classList && mountEl.classList.contains("dm-onb-overlay");
+        mountEl.style.display = isOverlay ? "flex" : "block";
+      }
+    }
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.removeEventListener("keydown", onOverlayKeyDown, true);
+      window.addEventListener("keydown", onOverlayKeyDown, true);
     }
     render();
   }
 
   function closeSurface() {
     state.open = false;
+    if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+      window.removeEventListener("keydown", onOverlayKeyDown, true);
+    }
     if (mountEl) {
       mountEl.hidden = true;
       if (mountEl.style) mountEl.style.display = "none";
@@ -1199,10 +1221,12 @@ export function createOnboardingController(mountEl, bridge = {}) {
     const linkedCount = state.linkedSessions.length;
     const savedKeysCount = state.savedApiKeyProviders.length;
 
-    mountEl.className = "dm-onb-root";
+    const isOverlayMode = Boolean(mountEl.classList && mountEl.classList.contains("dm-onb-overlay"));
+    mountEl.className = isOverlayMode ? "dm-onb-root dm-onb-overlay" : "dm-onb-root";
     mountEl.innerHTML = `
       <div class="dm-onb-shell" data-testid="onboarding-brand-shell" data-theme="${escapeHtml(themeSpec.id)}" data-desktop-runtime="${state.desktopRuntime ? "true" : "false"}">
         <div class="dm-onb-backdrop" aria-hidden="true"></div>
+        ${isOverlayMode ? `<button type="button" class="dm-onb-overlay-close" data-testid="onboarding-close-btn" data-action="onboarding.dismiss" aria-label="Close onboarding" title="Close"><svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"/></svg></button>` : ""}
         <div class="dm-onb-container">
 
           <header class="dm-onb-hero">
@@ -1420,6 +1444,11 @@ export function createOnboardingController(mountEl, bridge = {}) {
   });
 
   mountEl.addEventListener("click", (ev) => {
+    if (ev.target === mountEl && mountEl.classList && mountEl.classList.contains("dm-onb-overlay")) {
+      if (typeof bridge.onClose === "function") bridge.onClose({ dismissed: true });
+      else closeSurface();
+      return;
+    }
     const btn = ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
     if (!btn) return;
     const action = btn.getAttribute("data-action");
@@ -1537,6 +1566,11 @@ export function createOnboardingController(mountEl, bridge = {}) {
         setStatus("success", `API key saved locally for ${state.apiKeyProvider}.`);
         markComplete({ guest: false });
         render();
+        break;
+      }
+      case "onboarding.dismiss": {
+        if (typeof bridge.onClose === "function") bridge.onClose({ dismissed: true });
+        else closeSurface();
         break;
       }
       case "onboarding.guest": {

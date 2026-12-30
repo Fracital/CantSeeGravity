@@ -1974,7 +1974,7 @@ function setupPwaInstall() {
     backdrop.setAttribute("aria-modal", "true");
     backdrop.setAttribute("aria-label", "Install Darkmatter");
     backdrop.style.cssText =
-      "position:fixed;inset:0;z-index:2147482200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.55);padding:16px;";
+      "position:fixed;inset:0;z-index:2147482200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);padding:16px;";
 
     const card = document.createElement("div");
     card.className = "agy-overlay csg-modal rounded-2xl border border-border bg-card/95 backdrop-blur-xl shadow-2xl";
@@ -2369,7 +2369,7 @@ function setupShellDropdownsAndProjects() {
     }
   });
 
-  const POPOVER_CHECK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" style="margin-left:auto;flex-shrink:0;"><path d="M382-253.85L168.62-467.23q-8.31-8.31-8.5-20.88t8.5-21.27T189.69-518t21.08,8.69L382-338.15l367.23-367.23q8.31-8.31 20.88-8.5t21.27,8.5T800-684.31t-8.69,21.08L403.08-275q-9.62,9.62-21.08,9.62T360.92-275Z"></path></svg>';
+  const POPOVER_CHECK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" style="margin-left:auto;flex-shrink:0;"><path d="M382-339.38L727.54-684.92q8.92-8.92 20.88-9.12t21.27,9.12T779-663.54t-9.31,21.38l-362.38,363Q396.46-268.31 382-268.31t-25.31-10.85l-167-167q-8.92-8.92-8.81-21.19t9.42-21.58t21.38-9.31t21.38,9.31L382-339.38Z"></path></svg>';
 
   const openPopover = (trigger, menuId, items, opts = {}) => {
     if (activeTrigger === trigger && activePopover) {
@@ -3637,11 +3637,19 @@ function setupShellDropdownsAndProjects() {
 
   /* 5b. Settings modal & Sidebar search dialog */
   const openModalDialog = (id, title, bodyHtml) => {
+    const backdropId = `${id}-backdrop`;
+    const existingBackdrop = document.getElementById(backdropId);
     const existing = document.getElementById(id);
-    if (existing) {
-      existing.remove();
+    if (existingBackdrop || existing) {
+      if (existingBackdrop) existingBackdrop.remove();
+      if (existing) existing.remove();
       return;
     }
+    const backdrop = document.createElement("div");
+    backdrop.id = backdropId;
+    backdrop.className = "csg-modal-backdrop";
+    backdrop.style.cssText =
+      "position:fixed;inset:0;z-index:2147482099;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,0.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);";
     const dlg = document.createElement("div");
     dlg.id = id;
     dlg.setAttribute("role", "dialog");
@@ -3649,14 +3657,30 @@ function setupShellDropdownsAndProjects() {
     dlg.setAttribute("aria-label", title);
     dlg.className = "agy-overlay csg-modal";
     dlg.style.cssText =
-      "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147482100;width:min(520px,90vw);padding:12px;border-radius:12px;border:1px solid var(--card-border,rgba(255,255,255,0.086));background:var(--popover,var(--card,#131317));backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);";
+      "position:relative;z-index:2147482100;width:min(520px,90vw);max-height:85vh;overflow-y:auto;padding:12px;border-radius:12px;border:1px solid var(--card-border,rgba(255,255,255,0.086));background:var(--popover,var(--card,#131317));backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);";
     dlg.innerHTML =
       `<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 6px 10px;border-bottom:1px solid var(--border,rgba(255,255,255,0.08));">` +
       `<span style="font-size:14px;font-weight:500;">${title}</span>` +
       `<button type="button" data-close-modal="1" aria-label="Close ${title}" style="border:0;background:transparent;color:inherit;cursor:pointer;width:28px;height:28px;border-radius:9999px;">x</button>` +
       `</div><div style="padding:10px 6px;">${bodyHtml}</div>`;
-    dlg.querySelector('[data-close-modal="1"]')?.addEventListener("click", () => dlg.remove());
-    (document.getElementById("csg-slot-settings") || document.body).appendChild(dlg);
+    const closeDlg = () => {
+      document.removeEventListener("keydown", onEsc, true);
+      backdrop.remove();
+    };
+    const onEsc = (ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeDlg();
+      }
+    };
+    backdrop.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) closeDlg();
+    });
+    dlg.querySelector('[data-close-modal="1"]')?.addEventListener("click", closeDlg);
+    backdrop.appendChild(dlg);
+    (document.getElementById("csg-slot-settings") || document.body).appendChild(backdrop);
+    document.addEventListener("keydown", onEsc, true);
     const inp = dlg.querySelector("input");
     if (inp) inp.focus();
   };
@@ -3783,11 +3807,14 @@ function setupShellDropdownsAndProjects() {
     const openerRef = document.activeElement;
     const overlay = document.createElement("div");
     overlay.setAttribute("data-csg-search-backdrop", "1");
-    overlay.className = "fixed inset-0 z-[99994] flex items-start justify-center px-4 bg-black/40 backdrop-blur-sm";
+    overlay.className = "fixed inset-0 z-[99994] flex items-start justify-center px-4 bg-black/55 backdrop-blur-[2px]";
     overlay.style.position = "fixed";
     overlay.style.inset = "0";
     overlay.style.zIndex = "99994";
     overlay.style.paddingTop = "min(246px, 25vh)";
+    overlay.style.background = "rgba(0, 0, 0, 0.55)";
+    overlay.style.backdropFilter = "blur(2px)";
+    overlay.style.webkitBackdropFilter = "blur(2px)";
 
     const card = document.createElement("div");
     card.id = "csg-search-dialog";
@@ -3823,7 +3850,7 @@ function setupShellDropdownsAndProjects() {
     scopeBtn.type = "button";
     scopeBtn.className = "inline-flex items-center gap-1 h-7 px-2 rounded-md text-xs font-medium text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent shrink-0";
     const syncScopeBtn = () => {
-      scopeBtn.innerHTML = `<span>${escapeChatHtml(scope)}</span><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="opacity-60"><path d="M480-360 280-560h400L480-360Z"/></svg>`;
+      scopeBtn.innerHTML = `<span>${escapeChatHtml(scope)}</span><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="opacity-60"><path d="M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z"/></svg>`;
     };
     syncScopeBtn();
 
@@ -3844,7 +3871,7 @@ function setupShellDropdownsAndProjects() {
     listEl.className = "max-h-[460px] overflow-y-auto py-1.5 px-1.5 flex flex-col gap-0.5";
 
     const CHAT_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground"><path d="M240-400h320v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Z"/></svg>';
-    const FOLDER_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-60"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640v400q0 33-23.5 56.5T800-160H160Z"/></svg>';
+    const FOLDER_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-60"><path d="M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H362q14.46,0 27.81,5.62T413-758.92L471.92-700H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-76.54-76.54q-1.92-1.92-4.04-2.69T362.38-720H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM160-240q0,0 0-3.46t0-8.85V-707.69q0-5.39 0-8.85t0-3.46t0,0.77t0,2.69V-640q0,0 0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z"/></svg>';
     const PIN_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground/70"><path d="m640-480 80 80v80H520v240l-40 40-40-40v-240H240v-80l80-80v-280h-40v-80h400v80h-40v280Z"/></svg>';
 
     const COMMANDS = [
@@ -9203,8 +9230,15 @@ function setupShellDropdownsAndProjects() {
   const openFirejailManagerDialog = async () => {
     await loadFirejailModule();
     await fetchFirejailJails();
+    const existingBackdrop = document.getElementById("csg-firejail-backdrop");
+    if (existingBackdrop) existingBackdrop.remove();
     const existing = document.getElementById("csg-firejail-dialog");
     if (existing) existing.remove();
+    const backdrop = document.createElement("div");
+    backdrop.id = "csg-firejail-backdrop";
+    backdrop.className = "csg-modal-backdrop";
+    backdrop.style.cssText =
+      "position:fixed;inset:0;z-index:2147482119;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,0.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);";
     const dlg = document.createElement("div");
     dlg.id = "csg-firejail-dialog";
     dlg.setAttribute("role", "dialog");
@@ -9213,7 +9247,21 @@ function setupShellDropdownsAndProjects() {
     dlg.setAttribute("data-testid", "firejail-manager-dialog");
     dlg.className = "agy-overlay csg-modal";
     dlg.style.cssText =
-      "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147482120;width:min(620px,92vw);max-height:85vh;overflow-y:auto;padding:16px;border-radius:14px;border:1px solid var(--border,rgba(255,255,255,0.10));background:color-mix(in srgb,var(--card,#131317) 92%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.48);display:flex;flex-direction:column;gap:12px;";
+      "position:relative;z-index:2147482120;width:min(620px,92vw);max-height:85vh;overflow-y:auto;padding:16px;border-radius:14px;border:1px solid var(--border,rgba(255,255,255,0.10));background:color-mix(in srgb,var(--card,#131317) 92%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.48);display:flex;flex-direction:column;gap:12px;";
+    const closeFirejail = () => {
+      document.removeEventListener("keydown", onFirejailEsc, true);
+      backdrop.remove();
+    };
+    const onFirejailEsc = (ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeFirejail();
+      }
+    };
+    backdrop.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) closeFirejail();
+    });
 
     const renderList = () => {
       const listEl = dlg.querySelector('[data-fj-list="1"]');
@@ -9252,7 +9300,7 @@ function setupShellDropdownsAndProjects() {
           const mode = btn.getAttribute("data-fj-mode") || "firejail-host";
           const host = btn.getAttribute("data-fj-host") || "";
           selectExecutionTarget({ mode, jail, host });
-          dlg.remove();
+          closeFirejail();
         });
       }
     };
@@ -9273,7 +9321,7 @@ function setupShellDropdownsAndProjects() {
       `<button type="submit" style="height:36px;padding:0 14px;border-radius:8px;border:0;background:var(--primary,#d6006c);color:var(--primary-foreground,#fff);font-size:13px;font-weight:500;cursor:pointer;">Add</button>` +
       `</div></form>`;
 
-    dlg.querySelector('[data-close-fj="1"]')?.addEventListener("click", () => dlg.remove());
+    dlg.querySelector('[data-close-fj="1"]')?.addEventListener("click", closeFirejail);
     dlg.querySelector('[data-fj-form="1"]')?.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const fd = new FormData(ev.currentTarget);
@@ -9305,7 +9353,9 @@ function setupShellDropdownsAndProjects() {
       renderList();
     });
     renderList();
-    document.body.appendChild(dlg);
+    backdrop.appendChild(dlg);
+    document.body.appendChild(backdrop);
+    document.addEventListener("keydown", onFirejailEsc, true);
   };
 
   const connectSshHost = (hostId, label) => {
@@ -9499,17 +9549,40 @@ function setupShellDropdownsAndProjects() {
 
   const renderRemoteTrustDialog = () => {
     fetchLiveSshHostsAndEnvs();
+    const existingBackdrop = document.getElementById("csg-remote-trust-backdrop");
+    if (existingBackdrop) existingBackdrop.remove();
     const existing = document.getElementById("csg-remote-trust-dialog");
     if (existing) existing.remove();
+    const backdrop = document.createElement("div");
+    backdrop.id = "csg-remote-trust-backdrop";
+    backdrop.setAttribute("data-testid", "remote-trust-backdrop");
+    backdrop.className = "csg-modal-backdrop";
+    backdrop.style.cssText =
+      "position:fixed;inset:0;background:rgba(0,0,0,0.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);z-index:2147482099;display:flex;align-items:center;justify-content:center;padding:16px;";
     const dlg = document.createElement("div");
     dlg.id = "csg-remote-trust-dialog";
     dlg.setAttribute("role", "dialog");
     dlg.setAttribute("aria-modal", "true");
-    dlg.setAttribute("aria-label", "Remote Environments and Device Trust");
+    dlg.setAttribute("aria-label", "Remote Environments and SSH Hosts");
     dlg.setAttribute("data-testid", "remote-trust-dialog");
     dlg.className = "agy-overlay csg-modal";
     dlg.style.cssText =
-      "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147482100;width:min(640px,92vw);max-height:85vh;overflow-y:auto;padding:16px;border-radius:12px;border:1px solid rgba(255,255,255,0.08);background:var(--popover,var(--card,#131317));backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);display:flex;flex-direction:column;gap:12px;";
+      "position:relative;z-index:2147482100;width:min(640px,92vw);max-height:85vh;overflow-y:auto;padding:16px;border-radius:12px;border:1px solid rgba(255,255,255,0.08);background:var(--popover,var(--card,#131317));backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);display:flex;flex-direction:column;gap:12px;";
+
+    const closeRemote = () => {
+      document.removeEventListener("keydown", onRemoteEsc, true);
+      backdrop.remove();
+    };
+    const onRemoteEsc = (ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeRemote();
+      }
+    };
+    backdrop.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) closeRemote();
+    });
 
     const sshRows = remoteState.sshHosts
       .map((h) => {
@@ -9557,21 +9630,16 @@ function setupShellDropdownsAndProjects() {
       `<section data-testid="holywisp-env-submenu" style="display:flex;flex-direction:column;gap:4px;">` +
       `<div style="display:flex;align-items:center;justify-content:space-between;"><span style="font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted-foreground,#87888f);">holyWisp Environment</span>` +
       `<button type="button" data-create-env="1" class="csg-popover-item" style="width:auto;padding:2px 8px;min-height:24px;border:1px solid rgba(255,255,255,0.08);font-size:12px;">+ Create New Environment...</button></div>` +
-      `${envRows}</section>` +
-      `<div style="height:1px;background:var(--border,rgba(255,255,255,0.08));"></div>` +
-      `<section data-testid="device-trust-prompt" role="region" aria-label="Device and Trust" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);">` +
-      `<div style="display:flex;flex-direction:column;gap:2px;"><span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;">${TRUST_ICONS.shield_lock}<span>Device &amp; Trust</span><span data-testid="device-trust-badge" style="font-size:11px;padding:1px 6px;border-radius:9999px;border:1px solid rgba(255,255,255,0.12);">${remoteState.trustState}</span></span>` +
-      `<span style="font-size:11px;color:var(--muted-foreground,#87888f);">${remoteState.deviceId} (${remoteState.fingerprintHex})</span></div>` +
-      `<button type="button" data-testid="pair-device-qr-btn" class="csg-popover-item" style="width:auto;padding:5px 12px;border:1px solid rgba(255,255,255,0.14);font-weight:500;">Pair Device (QR)</button></section>`;
+      `${envRows}</section>`;
 
-    dlg.querySelector('[data-close-remote="1"]')?.addEventListener("click", () => dlg.remove());
+    dlg.querySelector('[data-close-remote="1"]')?.addEventListener("click", closeRemote);
     for (const hBtn of dlg.querySelectorAll("[data-remote-host]")) {
       hBtn.addEventListener("click", () => {
         const hid = hBtn.getAttribute("data-remote-host") || "browser";
         const hlbl = hBtn.getAttribute("data-host-label") || hid;
         remoteState.connected = isRealHostId(hid);
         connectSshHost(hid, hlbl);
-        dlg.remove();
+        closeRemote();
       });
     }
     dlg.querySelector('[data-create-env="1"]')?.addEventListener("click", () => {
@@ -9585,17 +9653,9 @@ function setupShellDropdownsAndProjects() {
         .then(() => fetchLiveSshHostsAndEnvs())
         .catch(() => null);
     });
-    dlg.querySelector('[data-testid="pair-device-qr-btn"]')?.addEventListener("click", () => {
-      dlg.remove();
-      if (typeof window.csgOpenQrSync === "function") {
-        window.csgOpenQrSync();
-      } else if (window.csgQrSyncModal && typeof window.csgQrSyncModal.open === "function") {
-        window.csgQrSyncModal.open();
-      } else {
-        window.dispatchEvent(new CustomEvent("csg:open-qr-sync"));
-      }
-    });
-    (document.getElementById("csg-slot-menus") || document.body).appendChild(dlg);
+    backdrop.appendChild(dlg);
+    (document.getElementById("csg-slot-menus") || document.body).appendChild(backdrop);
+    document.addEventListener("keydown", onRemoteEsc, true);
   };
 
   /* Mutually-exclusive main view router (#2018 item 1): "home" | "chat" | "plugins" | "mcp" | "automations" */
@@ -11487,11 +11547,11 @@ function setupShellDropdownsAndProjects() {
     syncAuxOpenAttr();
 
     const AUX_TAB_ICONS = {
-      Usage: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 opacity-80"><path d="M8 2a6 6 0 1 1-4.24 1.76"/><path d="M8 5v3.5l2.2 1.3"/></svg>',
+      Usage: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M479.23-140q-129.92,0-226.46-85.54T141.62-440h61.23Q218-336.38 296.12-268.19T479.23-200q117,0 198.5-81.5T759.23-480t-81.5-198.5T479.23-760q-65.54,0-122.85,29.12t-98.69,80.11H362.31v60H159.23V-793.85h60v94.77q48.69-57.46 116.61-89.19T479.23-820q70.77,0 132.61,26.77t107.85,72.77t72.77,107.85T819.23-480T792.46-347.39T719.69-239.54T611.85-166.77T479.23-140ZM599.31-318.92L450.39-467.85V-680h60v187.85L641.46-361.08l-42.15,42.15Z"/></svg>',
       Hotbox: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0"><defs><linearGradient id="tab-jb-cone" x1="5" y1="19" x2="18" y2="6" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#e5dac6"/><stop offset="100%" stop-color="#fbf7ee"/></linearGradient><linearGradient id="tab-jb-filter" x1="3" y1="21" x2="7.5" y2="16.5" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#b88146"/><stop offset="100%" stop-color="#dfb178"/></linearGradient><radialGradient id="tab-jb-ember" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#fff4b8"/><stop offset="50%" stop-color="#ff8a24"/><stop offset="100%" stop-color="#e0311d"/></radialGradient></defs><path d="M18.4 5.2 C18.1 3.7, 19.6 3.1, 19.2 1.7" stroke="#9ca3af" stroke-width="1.25" stroke-linecap="round" opacity="0.7"/><path d="M20.6 6.4 C21.4 5.2, 20.5 4.2, 21.3 3.1" stroke="#9ca3af" stroke-width="1.05" stroke-linecap="round" opacity="0.5"/><path d="M6.2 15.6 L15.9 5.5 L18.7 8.3 L8.6 18.0 Z" fill="url(#tab-jb-cone)" stroke="#a3947c" stroke-width="0.9" stroke-linejoin="round"/><path d="M9.6 12.1 L12.2 14.5 M12.8 8.8 L15.5 11.3" stroke="#cbbda5" stroke-width="0.7" stroke-linecap="round"/><path d="M3.2 18.7 L6.2 15.6 L8.6 18.0 L5.5 21.0 C4.9 21.5, 4.0 21.4, 3.5 20.8 C2.9 20.2, 2.8 19.3, 3.2 18.7 Z" fill="url(#tab-jb-filter)" stroke="#8c5e2d" stroke-width="0.9" stroke-linejoin="round"/><path d="M15.6 5.8 L18.4 8.6 L19.4 7.6 L16.6 4.8 Z" fill="#52525b"/><path d="M16.6 4.8 L19.4 7.6 C20.3 6.8, 20.2 5.4, 19.3 4.6 C18.5 3.8, 17.3 3.9, 16.6 4.8 Z" fill="url(#tab-jb-ember)"/><circle cx="18.3" cy="5.8" r="0.9" fill="#fff7cc" opacity="0.95"/></svg>',
       Swarm: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M480-360q-50 0-85-35t-35-85q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35Zm0-360q-33 0-56.5-23.5T400-800q0-33 23.5-56.5T480-880q33 0 56.5 23.5T560-800q0 33-23.5 56.5T480-720Zm0 640q-33 0-56.5-23.5T400-160q0-33 23.5-56.5T480-240q33 0 56.5 23.5T560-160q0 33-23.5 56.5T480-80Z"/></svg>',
-      Review: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M510-530h60v-80h80v-60H570v-80H510v80H430v60h80v80ZM430-370H650v-60H430v60ZM332.31-220Q302-220 281-241t-21-51.31V-827.69Q260-858 281-879t51.31-21H610L820-690v397.69Q820-262 799-241t-51.31,21H332.31Z"/></svg>',
-      Files: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31Z"/></svg>',
+      Review: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M510-530h60v-80h80v-60H570v-80H510v80H430v60h80v80ZM430-370H650v-60H430v60ZM332.31-220Q302-220 281-241t-21-51.31V-827.69Q260-858 281-879t51.31-21H610L820-690v397.69Q820-262 799-241t-51.31,21H332.31Zm0-60H747.69q4.62,0 8.46-3.85t3.85-8.46V-660L580-840H332.31q-4.62,0-8.46,3.85T320-827.69v535.38q0,4.62 3.85,8.46t8.46,3.85Zm-160,220Q142-60 121-81t-21-51.31V-660h60v527.69q0,4.62 3.85,8.46t8.46,3.85H580v60H172.31ZM320-280q0,0 0-3.85t0-8.46V-827.69q0-4.62 0-8.46t0-3.85v180v367.69q0,4.62 0,8.46t0,3.85Z"/></svg>',
+      Files: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM540-620V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-620H540ZM240-800v180V-800v180v447.69q0,4.62 0,8.46t0,3.85t0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85Z"/></svg>',
       Terminal: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm120-80 160-160-160-160-56 56 104 104-104 104 56 56Zm200 0h200v-80H480v80Z"/></svg>',
     };
 
@@ -12380,7 +12440,7 @@ function setupShellDropdownsAndProjects() {
           if (!parts.length) return '<div class="agy-menu-usage-loading">No usage data yet</div>';
           return `<div class="agy-usage-matrix">${parts.join("")}</div>`;
         };
-        const refreshSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-160q-134,0-227-93t-93-227t93-227t227-93q69,0 132,28.5T720-690v-110h60v230H550v-60h138q-34-54-90.5-82T480-740q-109,0-184.5,75.5T220-480t75.5,184.5T480-220q84,0 151.5-47.5T726-392h63q-29,105-115.5,168.5T480-160Z"></path></svg>';
+        const refreshSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M481.54-180q-125.62,0-212.81-87.17T181.54-479.94t87.19-212.83T481.54-780q70.15,0 132.77,31.19t104.15,88.04V-780h60v244.61H533.85v-60h158q-31.62-57.92-87.69-91.27T481.54-720q-100,0-170,70t-70,170t70,170t170,70q77,0 139-44t87-116h63.23Q743.54-302.08 663.5-241.04T481.54-180Z"></path></svg>';
         auxSlot.innerHTML =
           `<div data-testid="model-quota-panel" class="flex flex-col h-full w-full max-w-none overflow-y-auto p-3 gap-2 text-sm">` +
           `<div class="flex items-center justify-between gap-2 px-1 w-full">` +

@@ -2758,8 +2758,8 @@ export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
   box.setAttribute("dir", "ltr");
   if (bindPrimaryIds) box.id = "csg-codeblock-0";
   box.className = isMermaid
-    ? "csg-codeblock md-code-surface relative whitespace-pre-wrap word-break-all my-2 rounded-xl bg-muted border border-border csg-mermaid-card"
-    : "csg-codeblock md-code-surface relative whitespace-pre-wrap word-break-all my-2 rounded-xl bg-muted border border-border";
+    ? "csg-codeblock md-code-surface relative my-2 rounded-xl bg-muted border border-card-border csg-mermaid-card"
+    : "csg-codeblock md-code-surface relative my-2 rounded-xl bg-muted border border-card-border";
   if (isMermaid) box.setAttribute("data-mermaid-block", "true");
 
   const hdr = document.createElement("div");

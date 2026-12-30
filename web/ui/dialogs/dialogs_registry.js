@@ -1132,7 +1132,10 @@ export function installGlobalDialogBridge(controller) {
         const backdrop = document.createElement("div");
         backdrop.setAttribute("data-modal-shell", "");
         backdrop.setAttribute("data-testid", "modal-backdrop");
-        backdrop.className = "fixed inset-0 animate-backdropFadeIn bg-black/25 z-[5000]";
+        backdrop.className = "fixed inset-0 animate-backdropFadeIn bg-black/55 backdrop-blur-[2px] z-[5000]";
+        backdrop.style.background = "rgba(0, 0, 0, 0.55)";
+        backdrop.style.backdropFilter = "blur(2px)";
+        backdrop.style.webkitBackdropFilter = "blur(2px)";
         const pos = document.createElement("div");
         pos.className = "agy-modal-positioner flex items-center justify-center p-4 animate-modalFadeIn z-[5000] fixed inset-0";
         const dlg = document.createElement("div");

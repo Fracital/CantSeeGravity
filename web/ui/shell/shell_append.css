@@ -248,7 +248,7 @@ body[data-csg-destination="Automations"] #toggle-aux-sidebar {
 
 /* Right panel toggle + fullscreen stay pinned at top-right (0px shift, exact 4px gap) */
 #agy-header {
-  padding-right: 64px;
+  padding-right: 72px !important;
 }
 
 #top-right-cluster {
@@ -259,6 +259,10 @@ body[data-csg-destination="Automations"] #toggle-aux-sidebar {
   display: flex;
   align-items: center;
   z-index: 50;
+}
+
+#top-right-cluster > div {
+  gap: 4px !important;
 }
 
 #toggle-aux-sidebar [data-aux-icon="open"] {
@@ -912,7 +916,7 @@ html.agy-custom-theme-active #conversations-section-header {
 html.agy-bg-active.agy-bg-glass #agy-header,
 #agy-header {
   margin-right: -8px !important;
-  padding-right: 48px !important;
+  padding-right: 72px !important;
   background: color-mix(in srgb, var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) 60%, transparent) !important;
   backdrop-filter: blur(min(var(--agy-panel-blur, 8px), 12px)) !important;
   -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 8px), 12px)) !important;
@@ -2188,6 +2192,7 @@ button[aria-label^="Agent permissions"] > span {
 
 #titlebar-more-actions,
 #agy-sidebar-usage-toggle-btn,
+#toggle-fullscreen-btn,
 #titlebar-open-editor,
 #titlebar-edit-button,
 #toggle-aux-sidebar {

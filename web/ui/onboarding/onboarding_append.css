@@ -36,7 +36,7 @@ body[data-agy-theme].dark {
   --success: #4cbd9f;
   --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --nux-radius-md: 12px;
 }
 
@@ -90,9 +90,75 @@ body {
 .dm-onb-root.dm-onb-overlay {
   position: fixed;
   inset: 0;
-  z-index: 9500;
+  z-index: 2147482100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
   overflow-y: auto;
   overflow-x: hidden;
+}
+
+.dm-onb-root.dm-onb-overlay .dm-onb-shell {
+  width: 100%;
+  max-width: 820px;
+  min-height: auto;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  border-radius: 16px;
+  border: 1px solid var(--dm-border-strong);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  padding: 24px 20px 28px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.dm-onb-root.dm-onb-overlay .dm-onb-shell::-webkit-scrollbar {
+  width: 6px;
+}
+
+.dm-onb-root.dm-onb-overlay .dm-onb-shell::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.dm-onb-root.dm-onb-overlay .dm-onb-shell::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+}
+
+.dm-onb-root.dm-onb-overlay .dm-onb-shell::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.dm-onb-root.dm-onb-overlay .dm-onb-backdrop {
+  display: none;
+}
+
+.dm-onb-overlay-close {
+  position: sticky;
+  top: 0;
+  align-self: flex-end;
+  margin-bottom: -28px;
+  z-index: 10;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--dm-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.dm-onb-overlay-close:hover {
+  background: var(--dm-well-bg);
+  color: var(--dm-fg);
 }
 
 .dm-onb-root[hidden] {

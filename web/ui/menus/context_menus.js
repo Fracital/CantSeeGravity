@@ -1612,18 +1612,25 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       }
     } else {
       if (def.dropdownStyle) {
+        const left = document.createElement("span");
+        left.className = "flex items-center gap-1.5 min-w-0 flex-1 truncate";
         const iconHtml = resolveMenuIcon(item.iconId);
         if (iconHtml) {
-          row.insertAdjacentHTML("beforeend", iconHtml);
+          left.insertAdjacentHTML("beforeend", iconHtml);
         }
+        const lbl = document.createElement("span");
+        lbl.className = "truncate";
+        lbl.textContent = resolvedLabel;
+        left.appendChild(lbl);
+        row.appendChild(left);
       } else {
         const ic = makeVerbatimIconSpan(item.iconId);
         if (ic) row.appendChild(ic);
+        const lbl = document.createElement("span");
+        lbl.className = "truncate";
+        lbl.textContent = resolvedLabel;
+        row.appendChild(lbl);
       }
-      const lbl = document.createElement("span");
-      lbl.className = "truncate";
-      lbl.textContent = resolvedLabel;
-      row.appendChild(lbl);
       if (item.shortcut) {
         const sc = document.createElement("kbd");
         sc.className = "csg-ctx-shortcut ml-auto pl-4 text-xs text-muted-foreground";
@@ -1859,15 +1866,21 @@ export function renderContextMenu(def, opts = {}) {
   const h = def.panelRect?.h || 240;
   const rawX = typeof opts.x === "number" ? opts.x : (def.panelRect?.x || 22);
   const rawY = typeof opts.y === "number" ? opts.y : (def.panelRect?.y || 209);
+  const anchorEl = opts.anchorEl || opts.context?.anchorEl || null;
+  const anchorRect = anchorEl && anchorEl.isConnected && typeof anchorEl.getBoundingClientRect === "function"
+    ? anchorEl.getBoundingClientRect()
+    : (opts.anchorRect || opts.context?.anchorRect || null);
+  const triggerRect = anchorRect || { left: rawX, top: rawY, width: 0, height: 0, right: rawX, bottom: rawY };
+  const initialGap = anchorRect ? 6 : 0;
   const placed = computeRootMenuPlacement(
-    { left: rawX, top: rawY, width: 0, height: 0, right: rawX, bottom: rawY },
+    triggerRect,
     w,
     h,
     vw,
     vh,
     opts.side || "bottom",
     opts.align || "start",
-    0,
+    initialGap,
     8
   );
   const origin = resolveMenuTransformOrigin(placed.side, placed.align);

@@ -1146,8 +1146,10 @@ export function renderRunningItemsCardContent(cardEl, overviewData) {
         row.className = "flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring py-1.5 min-h-[calc(1lh+0.75rem)] group agy-hover-row relative px-2 select-none bg-transparent text-secondary-foreground hover:bg-secondary cursor-pointer";
         row.innerHTML =
           `${ICON_SUBAGENT_SPINNER_HTML}` +
-          `<span class="truncate flex-1 min-w-0 text-sm">${escapeHtml(name)}</span>` +
-          `<button type="button" ${TID_ATTR}="subagent-stop" aria-label="Stop subagent" class="opacity-0 group-hover:opacity-100 shrink-0 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground bg-transparent border-0 p-0.5 cursor-pointer">${ICON_STOP_CIRCLE_SVG}</button>`;
+          `<span class="agy-hover-label min-w-0 truncate flex-1">${escapeHtml(name)}</span>` +
+          `<div class="can-hover:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 has-[:focus-visible]:opacity-100 agy-hover-actions absolute top-0 bottom-0 right-0 flex items-center gap-0.5 pr-2 pl-4 rounded-r-lg z-10">` +
+          `<button type="button" ${TID_ATTR}="subagent-stop" aria-label="Stop subagent" class="flex items-center justify-center cursor-pointer transition-colors rounded-md text-muted-foreground hover:text-foreground hover:bg-border/50 p-1 bg-transparent border-0">${ICON_STOP_CIRCLE_SVG}</button>` +
+          `</div>`;
         const stopBtn = row.querySelector(`[${TID_ATTR}="subagent-stop"]`);
         if (stopBtn) {
           stopBtn.addEventListener("click", (ev) => {
@@ -1189,9 +1191,11 @@ export function renderRunningItemsCardContent(cardEl, overviewData) {
           : "";
         row.innerHTML =
           `${ICON_TASK_RUNNING_SVG}` +
-          `<span class="truncate flex-1 min-w-0 text-sm${hasSummary ? "" : " font-mono"}">${escapeHtml(lbl)}</span>` +
+          `<span class="agy-hover-label min-w-0 truncate flex-1${hasSummary ? "" : " font-mono"}">${escapeHtml(lbl)}</span>` +
           `${remSpan}` +
-          `<button type="button" aria-label="Stop task" class="opacity-0 group-hover:opacity-100 shrink-0 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground bg-transparent border-0 p-0.5 cursor-pointer">${ICON_STOP_CIRCLE_SVG}</button>`;
+          `<div class="can-hover:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 has-[:focus-visible]:opacity-100 agy-hover-actions absolute top-0 bottom-0 right-0 flex items-center gap-0.5 pr-2 pl-4 rounded-r-lg z-10">` +
+          `<button type="button" aria-label="Stop task" class="flex items-center justify-center cursor-pointer transition-colors rounded-md text-muted-foreground hover:text-foreground hover:bg-border/50 p-1 bg-transparent border-0">${ICON_STOP_CIRCLE_SVG}</button>` +
+          `</div>`;
         sec.appendChild(row);
       }
     });

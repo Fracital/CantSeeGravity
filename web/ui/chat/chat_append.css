@@ -105,7 +105,7 @@ body {
   border-radius: 8px;
   padding: 4px 10px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 450;
   cursor: pointer;
   transition: background 140ms var(--ease-cubic-out), color 140ms var(--ease-cubic-out);
 }
@@ -188,11 +188,11 @@ body {
 }
 
 .csg-user-bubble {
-  max-width: 78%;
+  max-width: 80%;
   background: var(--card);
   border: 1px solid var(--card-border, rgba(255, 255, 255, 0.08));
   border-radius: 12px;
-  padding: 10px 14px;
+  padding: 8px 10px;
   color: var(--foreground);
   font-size: calc(14px * var(--app-font-scale, 1));
   font-weight: 350;
@@ -217,29 +217,34 @@ body {
 }
 
 .csg-msg-body h1,
-.prose.markdown h1 {
+.prose.markdown h1,
+[data-markdown-root].prose.markdown h1 {
   margin: 20px 0 8px;
-  font-weight: 600;
+  font-weight: 550;
   font-size: 20px;
   line-height: 1.3;
   letter-spacing: -0.02em;
+  font-variation-settings: "ROND" 20, "slnt" 0, "wdth" 100;
   color: var(--foreground);
 }
 
 .csg-msg-body h2,
-.prose.markdown h2 {
+.prose.markdown h2,
+[data-markdown-root].prose.markdown h2 {
   margin: 18px 0 8px;
-  font-weight: 600;
+  font-weight: 550;
   font-size: 17px;
   line-height: 1.35;
   letter-spacing: -0.015em;
+  font-variation-settings: "ROND" 20, "slnt" 0, "wdth" 100;
   color: var(--foreground);
 }
 
 .csg-msg-body h3,
-.prose.markdown h3 {
+.prose.markdown h3,
+[data-markdown-root].prose.markdown h3 {
   margin: 16px 0 6px;
-  font-weight: 600;
+  font-weight: 550;
   font-size: 15px;
   line-height: 1.4;
   letter-spacing: -0.01em;
@@ -247,9 +252,10 @@ body {
 }
 
 .csg-msg-body h4,
-.prose.markdown h4 {
+.prose.markdown h4,
+[data-markdown-root].prose.markdown h4 {
   margin: 14px 0 6px;
-  font-weight: 500;
+  font-weight: 450;
   font-size: 14px;
   line-height: 1.4;
   letter-spacing: -0.01em;
@@ -348,6 +354,7 @@ body {
   background-color: var(--muted, #151515);
   overflow: hidden;
   margin: 0.5rem 0;
+  white-space: normal;
 }
 
 .md-code-surface > .p-3,
@@ -368,7 +375,7 @@ body {
   justify-content: space-between;
   gap: 0.5rem;
   min-height: 1.75rem;
-  padding: 0.25rem 0.625rem;
+  padding: 0.125rem 0.5rem;
   border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.06));
   background: transparent;
   box-sizing: border-box;
@@ -377,7 +384,7 @@ body {
 .csg-code-lang {
   font-family: var(--font-sans, "Google Sans Flex", "Google Sans", system-ui, sans-serif);
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 450;
   line-height: 1rem;
   letter-spacing: 0.01em;
   color: var(--muted-foreground);
@@ -905,7 +912,7 @@ body {
 .csg-msg-body th {
   background: var(--secondary, rgb(255 255 255 / 0.06));
   color: var(--foreground);
-  font-weight: 500;
+  font-weight: 450;
 }
 
 /* Empty state (captured geometry.json[788..791] + computed_styles.json[791]) */
@@ -952,7 +959,7 @@ body {
 
 .csg-mention-at {
   color: var(--link, #6a9fcb);
-  font-weight: 600;
+  font-weight: 550;
 }
 
 .csg-slash-badge {
@@ -977,7 +984,7 @@ body {
   background: rgb(243 201 73 / 0.12);
   color: var(--warning, #f3c949);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 450;
 }
 
 .csg-inline-error-banner {
@@ -1007,7 +1014,7 @@ body {
 }
 
 .csg-error-title {
-  font-weight: 500;
+  font-weight: 450;
 }
 
 .csg-error-detail {
@@ -1067,7 +1074,7 @@ body {
   align-items: center;
   margin: 0 0 8px 0;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 450;
   line-height: 1;
   color: #58a6ff;
 }
@@ -1102,7 +1109,7 @@ html:not(.dark) .markdown-alert-caution .markdown-alert-title { color: #d1242f; 
 .csg-task-item { list-style: none; display: flex; align-items: center; gap: 6px; }
 .csg-file-link { color: var(--agy-theme-link, #d8716c); text-decoration: none; }
 .csg-file-link:hover { text-decoration: none; background: var(--secondary, rgb(255 255 255 / 0.075)); }
-.csg-math-inline, .csg-math-block { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #e5c07b; }
+.csg-math-inline, .csg-math-block { font-family: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #e5c07b; }
 .csg-math-block {
   display: block;
   padding: 10px 14px;
@@ -1123,7 +1130,7 @@ html:not(.dark) .markdown-alert-caution .markdown-alert-title { color: #d1242f; 
 
 .csg-mermaid-badge {
   text-transform: none;
-  font-weight: 600;
+  font-weight: 550;
   color: var(--agy-theme-link, #d8716c);
   border-color: color-mix(in srgb, var(--agy-theme-link, #d8716c) 35%, var(--border, rgba(255, 255, 255, 0.08)));
 }
@@ -1186,7 +1193,7 @@ img[data-agy-sticker="1"] {
   background: var(--secondary, rgb(255 255 255 / 0.075));
   color: var(--foreground, #ffffff);
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: 450;
 }
 
 .csg-sticker-card[data-csg-sticker-error="1"] > .csg-sticker-pill {
@@ -1366,7 +1373,7 @@ img[data-agy-sticker="1"] {
 .csg-lightbox-zoom-pct {
   min-width: 46px;
   padding: 0 6px;
-  font-weight: 500;
+  font-weight: 450;
 }
 
 .csg-lightbox-zoom-btn:hover:not(:disabled),
@@ -1643,7 +1650,7 @@ svg.csg-wf-chevron.rotate-90,
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 8px 14px;
+  padding: 8px 8px 8px 12px;
   border-radius: 12px;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.06));
   background: transparent;
@@ -1668,14 +1675,14 @@ svg.csg-wf-chevron.rotate-90,
 .csg-changed-files-card .review-button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.08));
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--agy-theme-fg, rgb(251, 243, 228));
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.06));
+  background: var(--muted, rgba(255, 255, 255, 0.042));
+  color: var(--secondary-foreground, #BCBDC6);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 350;
   line-height: 18px;
 }
 
@@ -2049,4 +2056,49 @@ svg.csg-wf-chevron.rotate-90,
 .csg-command-output::-webkit-scrollbar-thumb:hover,
 .md-table-bleed > .md-table-host > .md-table-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.28);
+}
+
+html.agy-theme-light .csg-chat-scroller,
+html.agy-theme-light .csg-diff-hunk,
+html.agy-theme-light .csg-code-pre,
+html.agy-theme-light .csg-command-line,
+html.agy-theme-light .csg-command-output,
+html.agy-theme-light .md-table-bleed > .md-table-host > .md-table-scroll,
+[data-csg-theme="stock-light"] .csg-chat-scroller,
+[data-csg-theme="stock-light"] .csg-diff-hunk,
+[data-csg-theme="stock-light"] .csg-code-pre,
+[data-csg-theme="stock-light"] .csg-command-line,
+[data-csg-theme="stock-light"] .csg-command-output,
+[data-csg-theme="stock-light"] .md-table-bleed > .md-table-host > .md-table-scroll {
+  scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
+}
+
+html.agy-theme-light .csg-chat-scroller::-webkit-scrollbar-thumb,
+html.agy-theme-light .csg-diff-hunk::-webkit-scrollbar-thumb,
+html.agy-theme-light .csg-code-pre::-webkit-scrollbar-thumb,
+html.agy-theme-light .csg-command-line::-webkit-scrollbar-thumb,
+html.agy-theme-light .csg-command-output::-webkit-scrollbar-thumb,
+html.agy-theme-light .md-table-bleed > .md-table-host > .md-table-scroll::-webkit-scrollbar-thumb,
+[data-csg-theme="stock-light"] .csg-chat-scroller::-webkit-scrollbar-thumb,
+[data-csg-theme="stock-light"] .csg-diff-hunk::-webkit-scrollbar-thumb,
+[data-csg-theme="stock-light"] .csg-code-pre::-webkit-scrollbar-thumb,
+[data-csg-theme="stock-light"] .csg-command-line::-webkit-scrollbar-thumb,
+[data-csg-theme="stock-light"] .csg-command-output::-webkit-scrollbar-thumb,
+[data-csg-theme="stock-light"] .md-table-bleed > .md-table-host > .md-table-scroll::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+html.agy-theme-light .csg-chat-scroller::-webkit-scrollbar-thumb:hover,
+html.agy-theme-light .csg-diff-hunk::-webkit-scrollbar-thumb:hover,
+html.agy-theme-light .csg-code-pre::-webkit-scrollbar-thumb:hover,
+html.agy-theme-light .csg-command-line::-webkit-scrollbar-thumb:hover,
+html.agy-theme-light .csg-command-output::-webkit-scrollbar-thumb:hover,
+html.agy-theme-light .md-table-bleed > .md-table-host > .md-table-scroll::-webkit-scrollbar-thumb:hover,
+[data-csg-theme="stock-light"] .csg-chat-scroller::-webkit-scrollbar-thumb:hover,
+[data-csg-theme="stock-light"] .csg-diff-hunk::-webkit-scrollbar-thumb:hover,
+[data-csg-theme="stock-light"] .csg-code-pre::-webkit-scrollbar-thumb:hover,
+[data-csg-theme="stock-light"] .csg-command-line::-webkit-scrollbar-thumb:hover,
+[data-csg-theme="stock-light"] .csg-command-output::-webkit-scrollbar-thumb:hover,
+[data-csg-theme="stock-light"] .md-table-bleed > .md-table-host > .md-table-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.34);
 }

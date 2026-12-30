@@ -313,9 +313,29 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 }
 
 #csg-model-selector-panel[data-side="bottom"][data-align="end"],
-[data-testid="model-selector-panel"][data-side="bottom"][data-align="end"] {
+[data-testid="model-selector-panel"][data-side="bottom"][data-align="end"],
+#csg-exec-mode-menu[data-side="bottom"][data-align="end"],
+[data-testid="execution-mode-menu"][data-side="bottom"][data-align="end"] {
   --transform-origin: top right;
   transform-origin: top right;
+}
+
+#csg-exec-mode-menu[data-side="top"][data-align="start"],
+[data-testid="execution-mode-menu"][data-side="top"][data-align="start"] {
+  --transform-origin: bottom left;
+  transform-origin: bottom left;
+}
+
+#csg-exec-mode-menu[data-side="top"][data-align="end"],
+[data-testid="execution-mode-menu"][data-side="top"][data-align="end"] {
+  --transform-origin: bottom right;
+  transform-origin: bottom right;
+}
+
+#csg-exec-mode-menu[data-side="bottom"][data-align="start"],
+[data-testid="execution-mode-menu"][data-side="bottom"][data-align="start"] {
+  --transform-origin: top left;
+  transform-origin: top left;
 }
 
 /* Default Christmas appearance tokens (#316: accent #e23a3a, bg #0c1f17) */
@@ -535,10 +555,15 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 .csg-composer-menu {
   position: absolute;
   z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   background-color: var(--glass);
   border: 1px solid var(--glass-border);
   border-radius: 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.085)),
+    var(--glass-shadow, 0 20px 44px -12px rgba(0, 0, 0, 0.376), 0 3px 10px -2px rgba(0, 0, 0, 0.275));
   color: var(--foreground);
   padding: 4px;
   box-sizing: border-box;
@@ -625,10 +650,9 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 
 .csg-composer-menu .csg-menu-item[aria-checked="true"],
 .csg-composer-menu .csg-menu-item[aria-selected="true"] {
-  background-color: var(--secondary, rgba(255, 255, 255, 0.06));
-  box-shadow: inset 0 0 0 1px var(--border, rgb(255 255 255 / 0.08));
+  background-color: transparent;
+  box-shadow: none;
   color: var(--foreground, #ffffff);
-  font-weight: 500;
 }
 
 .csg-menu-item-desc {
@@ -816,9 +840,10 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
   display: none;
 }
 
-/* Keep composer effort flyout above shell chrome and popovers (2147482600), below account menu (2147483000) */
+/* Keep composer effort and provider flyouts above shell chrome and popovers (2147482600), below account menu (2147483000) */
 [data-agy-effort-flyout="1"],
-.agy-effort-flyout[data-agy-effort-flyout="1"] {
+.agy-effort-flyout[data-agy-effort-flyout="1"],
+[data-agy-provider-flyout] {
   z-index: 2147482700 !important;
 }
 

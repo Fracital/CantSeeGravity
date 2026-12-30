@@ -630,10 +630,13 @@ function buildQrModalDom(doc, rootId) {
     "data-closed": "",
     "data-testid": "modal-backdrop",
     hidden: true,
-    class: "fixed inset-0 animate-backdropFadeIn bg-black/50 z-[5000]",
+    class: "fixed inset-0 animate-backdropFadeIn bg-black/55 backdrop-blur-[2px] z-[5000]",
   });
   backdrop.style.userSelect = "none";
   backdrop.style.webkitUserSelect = "none";
+  backdrop.style.background = "rgba(0, 0, 0, 0.55)";
+  backdrop.style.backdropFilter = "blur(2px)";
+  backdrop.style.webkitBackdropFilter = "blur(2px)";
 
   const positioner = createEl(doc, "div", {
     id: "qr-sync-positioner",

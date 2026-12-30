@@ -310,7 +310,7 @@
     ".csg-switch-thumb { width: 18px; height: 18px; border-radius: 9999px; background: #ffffff; transform: translateX(0); transition: transform 150ms ease; display: block; } " +
     '.csg-switch[aria-checked="true"] .csg-switch-thumb { transform: translateX(20px); } ' +
     ".csg-switch:disabled { opacity: 0.5; cursor: not-allowed; } " +
-    ".csg-mkt-modal-backdrop { position: fixed; inset: 0; z-index: 99995; background: rgba(0, 0, 0, 0.62); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 16px; } " +
+    ".csg-mkt-modal-backdrop { position: fixed; inset: 0; z-index: 99995; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; padding: 16px; } " +
     ".csg-mkt-modal-sheet { width: 100%; max-width: 600px; max-height: 90dvh; display: flex; flex-direction: column; border-radius: 16px; border: 1px solid var(--border, rgba(255,255,255,0.08)); background: var(--card, #0f0011); color: var(--foreground, #ececef); overflow: hidden; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65); } " +
     ".csg-mkt-confirm-backdrop { z-index: 99997; } " +
     ".csg-mkt-perm-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--border, rgba(255,255,255,0.08)); background: var(--background, #05000a); } " +

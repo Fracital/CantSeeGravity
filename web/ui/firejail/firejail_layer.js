@@ -1490,11 +1490,11 @@ const INPUT_STYLE =
 const TEXTAREA_STYLE =
   "width:100%;min-height:72px;padding:8px 10px;border-radius:8px;border:1px solid var(--agy-theme-border,var(--border,rgba(255,255,255,0.08)));background:color-mix(in srgb,var(--agy-theme-input-bg,var(--sidebar-muted,var(--muted,rgba(255,255,255,0.05)))) 68%,transparent);color:var(--foreground,#ececef);font-family:'Google Sans Code',ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:18px;resize:vertical;box-sizing:border-box;outline:none;";
 const PILL_BTN_CLS =
-  "csg-select-pill agy-button agy-button-sm inline-flex items-center justify-center rounded-full px-3 text-xs font-medium bg-secondary text-secondary-foreground hover:text-foreground border-none cursor-pointer";
+  "csg-select-pill agy-button agy-button-sm inline-flex items-center justify-center rounded-md px-2.5 text-xs font-medium bg-secondary text-secondary-foreground hover:text-foreground border-none cursor-pointer";
 const PRIMARY_BTN_CLS =
-  "csg-select-pill agy-button agy-button-sm inline-flex items-center justify-center rounded-full px-3.5 text-xs font-medium bg-primary text-primary-foreground border-none cursor-pointer";
+  "csg-select-pill agy-button agy-button-sm inline-flex items-center justify-center rounded-md px-3 text-xs font-medium bg-primary text-primary-foreground border-none cursor-pointer";
 const DANGER_BTN_CLS =
-  "csg-select-pill agy-button agy-button-sm inline-flex items-center justify-center rounded-full px-3 text-xs font-medium bg-transparent cursor-pointer";
+  "csg-select-pill agy-button agy-button-sm inline-flex items-center justify-center rounded-md px-2.5 text-xs font-medium bg-transparent cursor-pointer";
 
 function ensureFirejailStyles() {
   if (typeof document === "undefined" || !document.head || typeof document.getElementById !== "function") {
@@ -1599,13 +1599,13 @@ function ensureFirejailStyles() {
   align-items: center;
   gap: 2px;
   padding: 2px;
-  border-radius: 9999px;
+  border-radius: 8px;
   background: color-mix(in srgb, var(--agy-theme-surface-2, var(--sidebar-secondary, rgb(255 255 255 / 0.09))) 58%, transparent);
   border: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.08)));
 }
 [data-testid="firejail-manager-panel"] .csg-fj-mode-btn {
   border: none;
-  border-radius: 9999px;
+  border-radius: 6px;
   height: 28px;
   padding: 0 10px;
   font-size: 12px;
@@ -1641,9 +1641,9 @@ function ensureFirejailStyles() {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  border-radius: 9999px;
+  border-radius: 6px;
   height: 28px;
-  padding: 0 12px;
+  padding: 0 10px;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -2064,11 +2064,11 @@ export function renderFirejailManagerPanel(container, opts = {}) {
     const modeButtonsHtml = MODE_OPTIONS.map(([mode, label]) => {
       const active = panelState.activeMode === mode;
       const cls = active
-        ? "csg-fj-mode-btn agy-button agy-button-sm inline-flex items-center justify-center rounded-full px-2.5 text-xs font-medium bg-primary text-primary-foreground border-none cursor-pointer"
-        : "csg-fj-mode-btn agy-button agy-button-sm inline-flex items-center justify-center rounded-full px-2.5 text-xs font-medium bg-transparent text-muted-foreground hover:text-foreground border-none cursor-pointer";
+        ? "csg-fj-mode-btn agy-button agy-button-sm inline-flex items-center justify-center rounded-md px-2.5 text-xs font-medium bg-primary text-primary-foreground border-none cursor-pointer"
+        : "csg-fj-mode-btn agy-button agy-button-sm inline-flex items-center justify-center rounded-md px-2.5 text-xs font-medium bg-transparent text-muted-foreground hover:text-foreground border-none cursor-pointer";
       const bgStyle = active
-        ? "background:var(--primary,#2F71E3);color:var(--primary-foreground,#fff);"
-        : "background:transparent;color:var(--muted-foreground,#87888f);";
+        ? "background:var(--primary,#2F71E3);color:var(--primary-foreground,#fff);border-radius:6px;"
+        : "background:transparent;color:var(--muted-foreground,#87888f);border-radius:6px;";
       return `<button type="button" data-fj-mode="${escapeHtml(mode)}" data-testid="firejail-mode-${escapeHtml(mode)}" aria-pressed="${active ? "true" : "false"}" class="${cls}" style="${bgStyle}">${escapeHtml(label)}</button>`;
     }).join("");
 
@@ -2112,8 +2112,8 @@ export function renderFirejailManagerPanel(container, opts = {}) {
 
     const actionBtnCls = (act) =>
       panelState.previewAction === act
-        ? "csg-fj-pill agy-button agy-button-xs rounded-full px-2.5 text-xs font-medium bg-primary text-primary-foreground border-none cursor-pointer"
-        : "csg-fj-pill agy-button agy-button-xs rounded-full px-2.5 text-xs font-medium bg-transparent text-muted-foreground hover:text-foreground border-none cursor-pointer";
+        ? "csg-fj-pill agy-button agy-button-xs rounded-md px-2.5 text-xs font-medium bg-primary text-primary-foreground border-none cursor-pointer"
+        : "csg-fj-pill agy-button agy-button-xs rounded-md px-2.5 text-xs font-medium bg-transparent text-muted-foreground hover:text-foreground border-none cursor-pointer";
     const actionBtnStyle = (act) =>
       panelState.previewAction === act
         ? "background:var(--primary,#2F71E3);color:var(--primary-foreground,#fff);border:none;height:26px;"

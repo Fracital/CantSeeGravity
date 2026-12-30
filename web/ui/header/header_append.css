@@ -43,12 +43,12 @@
   --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
   --font-sans: var(--vscode-font-family, "Google Sans Flex", "Google Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
-  --font-weight-light: 300;
-  --font-weight-normal: 400;
-  --font-weight-medium: 500;
-  --font-weight-semibold: 600;
-  --font-weight-bold: 700;
-  --font-weight-black: 900;
+  --font-weight-light: 250;
+  --font-weight-normal: 350;
+  --font-weight-medium: 450;
+  --font-weight-semibold: 550;
+  --font-weight-bold: 650;
+  --font-weight-black: 850;
   --sidebar-width: 0px;
   --aux-pane-width: 0px;
   --max-conversation-width: 48rem;
@@ -181,7 +181,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body {
   background: var(--agy-tabstrip-surface);
   color: var(--agy-tabstrip-muted);
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: 450;
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
@@ -194,7 +194,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body {
 #agy-browser-tabstrip.agy-tabstrip--top .agy-tab[data-running="1"],
 #agy-browser-tabstrip.agy-tabstrip--top .agy-tab[data-unread="1"] {
   color: var(--agy-tabstrip-fg);
-  font-weight: 600;
+  font-weight: 550;
 }
 
 #agy-browser-tabstrip.agy-tabstrip--top .agy-tab:hover {
@@ -238,7 +238,7 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-age {
   flex: 0 0 auto;
   margin-left: 5px;
   font-size: 10px;
-  font-weight: 500;
+  font-weight: 450;
   line-height: 1;
   color: var(--agy-tabstrip-muted);
   opacity: 0.72;
@@ -319,7 +319,7 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close svg {
   background: var(--agy-tabstrip-surface);
   color: var(--agy-tabstrip-fg);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 550;
   line-height: 1;
   cursor: pointer;
   flex: 0 0 auto;
@@ -352,9 +352,9 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close svg {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  margin-left: 6px;
-  padding-left: 6px;
-  border-left: 1px solid var(--agy-tabstrip-border);
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
 }
 
 #agy-browser-tabstrip .agy-tabstrip-winbtn {
@@ -554,7 +554,7 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close svg {
   height: 28px;
   flex-shrink: 0;
   border: none;
-  border-radius: 8px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--secondary-foreground, #bcbdc6);
   cursor: pointer;

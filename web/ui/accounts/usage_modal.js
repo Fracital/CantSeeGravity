@@ -141,7 +141,7 @@
       ".agy-usage-ring-muted{stroke:rgba(255,255,255,0.28);}" +
       ".agy-usage-pct-warn{color:var(--warning,#f3c949);font-weight:500;}" +
       ".agy-usage-pct-muted{color:var(--muted-foreground);}" +
-      "[data-agy-usage-backdrop='1']{position:fixed;inset:0;z-index:2147482020;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,0.48);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);}" +
+      "[data-agy-usage-backdrop='1']{position:fixed;inset:0;z-index:2147482020;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,0.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);}" +
       "[data-agy-usage-backdrop='1'][hidden]{display:none;}" +
       "[data-agy-usage-modal='1']{width:min(520px,calc(100vw - 32px));max-height:80vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;border-radius:14px;background:var(--popover,var(--agy-theme-card,var(--card,#0e0e11)));backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 20px 48px rgba(0,0,0,0.44);color:var(--agy-theme-fg,var(--foreground,#f3f4f6));font-family:'Google Sans',Roboto,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;box-sizing:border-box;}" +
       ".agy-usage-modal-top{display:flex;align-items:center;justify-content:space-between;gap:10px;}" +

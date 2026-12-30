@@ -2850,7 +2850,8 @@ export class CsgPermissionModeController {
     menu.dataset.permissionMenu = "true";
     menu.style.position = "fixed";
     menu.style.zIndex = "9999";
-    menu.style.width = "406px";
+    menu.style.minWidth = "406px";
+    menu.style.width = "max-content";
     menu.style.maxWidth = "calc(100vw - 16px)";
     applyGlassPanelStyles(menu);
 
@@ -2980,14 +2981,11 @@ export class CsgPermissionModeController {
 
     document.body.appendChild(menu);
     const rect = triggerEl.getBoundingClientRect();
-    const boxEl = triggerEl.closest("#agent-input-box") || document.getElementById("agent-input-box");
-    const boxRect = boxEl ? boxEl.getBoundingClientRect() : null;
-    const anchorTop = boxRect && boxRect.height > 0 ? Math.min(rect.top, boxRect.top) : rect.top;
     const menuRect = menu.getBoundingClientRect();
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 720;
     let leftPos = Math.max(8, Math.min(rect.right - menuRect.width, vw - menuRect.width - 8));
-    let topPos = anchorTop - menuRect.height - 6;
+    let topPos = rect.top - menuRect.height - 6;
     if (topPos < 8) {
       topPos = Math.min(vh - menuRect.height - 8, rect.bottom + 6);
     }
@@ -3855,15 +3853,6 @@ export class CsgChatBarSwitchersController {
     menu.style.bottom = "auto";
     const kind = (menu.dataset && menu.dataset.composerSwitcherMenu) || this.activeKind || "";
     const rect = triggerEl.getBoundingClientRect();
-    const isBottomBarTrigger = Boolean(
-      typeof triggerEl.closest === "function" &&
-      triggerEl.closest(`[${PERM_TESTID_ATTR}="input-box-bottom-toolbar"], #csg-composer-footer`)
-    );
-    const boxEl = typeof triggerEl.closest === "function"
-      ? triggerEl.closest("#agent-input-box")
-      : null;
-    const boxRect = boxEl ? boxEl.getBoundingClientRect() : null;
-    const anchorTop = boxRect && boxRect.height > 0 ? Math.min(rect.top, boxRect.top) : rect.top;
     const gap = 6;
     const menuRect = menu.getBoundingClientRect();
     const vw = window.visualViewport?.width || window.innerWidth || 1280;
@@ -3872,7 +3861,7 @@ export class CsgChatBarSwitchersController {
     const leftPos = Math.max(8, Math.min(rawLeft, vw - menuRect.width - 8));
     const align = rawLeft + menuRect.width > vw - 8 ? "end" : "start";
     let side = "top";
-    let topPos = Math.round(anchorTop - menuRect.height - gap);
+    let topPos = Math.round(rect.top - menuRect.height - gap);
     if (topPos < 8) {
       side = "bottom";
       topPos = Math.round(Math.min(vh - menuRect.height - 8, rect.bottom + gap));

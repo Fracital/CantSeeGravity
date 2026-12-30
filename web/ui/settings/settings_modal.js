@@ -4930,7 +4930,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
               <button type="button" ${tid ? `id="${tid}"` : ""} data-csg-action="settings.tab.${p.slug}" data-role="settings-nav-item-${p.label}" data-tab="${p.slug}" data-event-id="${p.eventId}"
                 aria-current="${active ? "page" : "false"}"
                 aria-selected="${active ? "true" : "false"}"
-                class="csg-settings-nav-row flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none ${active ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
+                class="csg-settings-nav-row flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left outline-none ${active ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
                 ${active ? 'style="background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;"' : ""}>
                 ${p.icon ? svgIcon(p.icon, 16) : ""}
                 <span class="truncate flex-1">${p.label}</span>
@@ -4958,7 +4958,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
                     <button type="button" data-csg-action="settings.tab.jail" data-role="settings-nav-item-jail-${escHtml(name)}" data-tab="${escHtml(tabKey)}" data-jail-name="${escHtml(name)}" data-event-id="${SETTINGS_EVENT_IDS.TAB_FIREJAIL}"
                       aria-current="${active ? "page" : "false"}"
                       aria-selected="${active ? "true" : "false"}"
-                      class="csg-settings-nav-row flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none ${active ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
+                      class="csg-settings-nav-row flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left outline-none ${active ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
                       ${active ? 'style="background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;"' : ""}>
                       ${svgIcon("permissions", 16, "shrink-0")}
                       <span class="truncate flex-1">${escHtml(name)}</span>
@@ -4973,7 +4973,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
                 <button type="button" data-csg-action="settings.tab.jail.new" data-role="settings-nav-item-new-jail" data-tab="jail:__new__" data-jail-new="1" data-event-id="${SETTINGS_EVENT_IDS.TAB_FIREJAIL}"
                   aria-current="${newActive ? "page" : "false"}"
                   aria-selected="${newActive ? "true" : "false"}"
-                  class="csg-settings-nav-row csg-settings-nav-row-new-jail flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none ${newActive ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
+                  class="csg-settings-nav-row csg-settings-nav-row-new-jail flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left outline-none ${newActive ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
                   ${newActive ? 'style="background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;"' : ""}>
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>
                   <span class="truncate flex-1">New Jail</span>
@@ -5060,8 +5060,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
             <button type="button" id="csg-btn-feedback" data-csg-action="settings.feedback" data-btn-event="${SETTINGS_EVENT_IDS.FEEDBACK}"
               aria-current="${feedbackActive ? "page" : "false"}"
               aria-selected="${feedbackActive ? "true" : "false"}"
-              class="csg-settings-nav-row flex items-center w-full rounded-lg cursor-pointer border-none text-left gap-1.5 px-2 py-1 transition-all outline-none ${feedbackActive ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
-              style="height:26px;min-height:26px;line-height:20px;box-sizing:border-box;${feedbackActive ? "background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;" : ""}">
+              class="csg-settings-nav-row flex items-center w-full rounded-lg cursor-pointer border-none text-left gap-1.5 px-2 py-1 outline-none ${feedbackActive ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
+              style="height:28px;min-height:28px;line-height:20px;box-sizing:border-box;${feedbackActive ? "background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;" : ""}">
               ${svgIcon("conversations", 16)}
               <span>Give Feedback</span>
             </button>
@@ -5070,8 +5070,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
             <button type="button" id="csg-btn-account" data-csg-action="settings.account_footer" data-role="settings-nav-item-Account" data-btn-event="${SETTINGS_EVENT_IDS.ACCOUNT_FOOTER}"
               aria-current="${accountActive ? "page" : "false"}"
               aria-selected="${accountActive ? "true" : "false"}"
-              class="csg-settings-nav-row flex items-center w-full rounded-lg cursor-pointer border-none text-left gap-2 group px-2 py-1 transition-all outline-none ${accountActive ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
-              style="height:44px;min-height:44px;box-sizing:border-box;${accountActive ? "background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;" : ""}">
+              class="csg-settings-nav-row flex items-center w-full rounded-lg cursor-pointer border-none text-left gap-2 group px-2 py-1 outline-none ${accountActive ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
+              style="height:48px;min-height:48px;padding:6px 8px;box-sizing:border-box;${accountActive ? "background:var(--sidebar-secondary, var(--agy-theme-selected-bg, #2b001c));color:var(--foreground);font-weight:600;" : ""}">
               ${footerAvatar
                 ? `<img src="${escHtml(footerAvatar)}" alt="${escHtml(footerName)}" class="csg-settings-avatar-img" width="28" height="28" />`
                 : `<span class="csg-settings-avatar-img inline-flex items-center justify-center rounded-full bg-secondary text-foreground" style="width:28px;height:28px;font-size:12px;font-weight:500;">${escHtml(footerInitial)}</span>`}
@@ -5171,7 +5171,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       btn.setAttribute("aria-selected", active ? "true" : "false");
       btn.classList.toggle("bg-sidebar-secondary", active);
       btn.classList.toggle("hover:bg-sidebar-muted", !active);
-      btn.style.background = active ? activeBg : "";
+      btn.style.background = active ? activeBg : "transparent";
       btn.style.color = active ? "var(--foreground)" : "";
       btn.style.fontWeight = active ? "600" : "";
     });
@@ -5182,7 +5182,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       feedbackBtn.setAttribute("aria-selected", feedbackActive ? "true" : "false");
       feedbackBtn.classList.toggle("bg-sidebar-secondary", feedbackActive);
       feedbackBtn.classList.toggle("hover:bg-sidebar-muted", !feedbackActive);
-      feedbackBtn.style.background = feedbackActive ? activeBg : "";
+      feedbackBtn.style.background = feedbackActive ? activeBg : "transparent";
       feedbackBtn.style.color = feedbackActive ? "var(--foreground)" : "";
       feedbackBtn.style.fontWeight = feedbackActive ? "600" : "";
     }
@@ -5193,14 +5193,14 @@ export function mountSettingsModal(rootEl, opts = {}) {
       accountBtn.setAttribute("aria-selected", accountActive ? "true" : "false");
       accountBtn.classList.toggle("bg-sidebar-secondary", accountActive);
       accountBtn.classList.toggle("hover:bg-sidebar-muted", !accountActive);
-      accountBtn.style.background = accountActive ? activeBg : "";
+      accountBtn.style.background = accountActive ? activeBg : "transparent";
       accountBtn.style.color = accountActive ? "var(--foreground)" : "";
       accountBtn.style.fontWeight = accountActive ? "600" : "";
     }
     sidebarEl.querySelectorAll("[data-project-row]").forEach((btn) => {
       const sel = state.selectedProject === btn.dataset.projectRow;
       btn.setAttribute("aria-selected", sel ? "true" : "false");
-      btn.style.background = sel ? activeBg : "";
+      btn.style.background = sel ? activeBg : "transparent";
       btn.style.color = sel ? "var(--foreground)" : "";
       btn.style.fontWeight = sel ? "600" : "";
     });
@@ -5327,7 +5327,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
             data-mobile-view="${state.mobileView === "detail" ? "detail" : "list"}"
             class="agy-dialog bg-background w-full h-full overflow-hidden flex flex-col relative settings-modal-container outline-none animate-modalScaleIn max-h-[80vh] rounded-2xl shadow-2xl border csg-settings-dialog-frame">
             <button type="button" id="csg-settings-close" data-csg-action="settings.close" aria-label="Close" data-action="close"
-              class="agy-button agy-button-icon-lg csg-settings-close-btn rounded-lg absolute z-30 top-4 right-4">
+              class="agy-button agy-button-icon-lg csg-settings-close-btn rounded-full absolute z-30 top-4 right-4">
               ${svgIcon("close", 20)}
             </button>
             <div id="csg-settings-mobile-bar" class="csg-settings-mobile-bar">

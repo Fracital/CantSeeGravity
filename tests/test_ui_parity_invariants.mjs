@@ -45,7 +45,7 @@ assert.ok(!/font-size\s*:\s*[^;]*!important/.test(shellAppend), "shell_append.cs
 assert.ok(buildShell.includes("data-csg-prepaint"), "build_shell.mjs must set data-csg-prepaint for zero-CLS reload");
 assert.ok(buildShell.includes("No conversations"), "build_shell.mjs must SSR No conversations on byte 1");
 assert.ok(buildShell.includes("toggle-fullscreen-btn"), "build_shell.mjs must include top-right Fullscreen button");
-assert.ok(buildShell.includes("padding-right: 64px"), "#agy-header must leave 64px for Fullscreen + Side Panel buttons");
+assert.ok(buildShell.includes("padding-right: 72px"), "#agy-header must leave 72px for Usage + Fullscreen + Side Panel buttons without overlap");
 assert.ok(shellAppend.includes("gap: 4px !important"), "tabstrip actions must share exact 4px gap");
 assert.ok(!shellAppend.includes('body[data-font-loaded="google-sans-flex"]'), "post-load font-weight shift must be removed");
 

@@ -2077,6 +2077,20 @@
     );
   }
 
+  const EXEC_MODE_ICON_PATHS = Object.freeze({
+    "request-review": "M252.31-100q-29.92,0-51.11-21.19T180-172.31V-547.69q0-29.92 21.19-51.11T252.31-620H300v-80q0-74.92 52.54-127.46T480-880t127.46,52.54T660-700v80h47.69q29.92,0 51.11,21.19T780-547.69v375.38q0,29.92-21.19,51.11T707.69-100H252.31Zm0-60H707.69q5.39,0 8.85-3.46t3.46-8.85V-547.69q0-5.39-3.46-8.85T707.69-560H252.31q-5.39,0-8.85,3.46T240-547.69v375.38q0,5.39 3.46,8.85t8.85,3.46ZM529.58-310.42Q550-330.85 550-360t-20.42-49.58T480-430t-49.58,20.42T410-360t20.42,49.58T480-290t49.58-20.42ZM360-620H600v-80q0-50-35-85t-85-35t-85,35t-35,85v80ZM240-160q0,0 0-3.46t0-8.85V-547.69q0-5.39 0-8.85t0-3.46t0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z",
+    "auto": "M480-100.77Q350.23-136.16 265.12-253.54T180-516V-746.15L480-858.46L780-746.15V-516q0,145.08-85.11,262.46T480-100.77ZM480-164q104-33 172-132t68-220V-705L480-794.62L240-705v189q0,121 68,220T480-164Zm0-315.62Z",
+    "turbo": "M502.92-344.77q9.38-9.38 9.38-22.92t-9.38-22.92T480-400t-22.92,9.38t-9.38,22.92t9.38,22.92T480-335.39t22.92-9.38ZM450-471.54h60V-664.61H450v193.08Zm30,370.77Q350.23-136.16 265.12-253.54T180-516V-746.15L480-858.46L780-746.15V-516q0,145.08-85.11,262.46T480-100.77ZM480-164q104-33 172-132t68-220V-705L480-794.62L240-705v189q0,121 68,220T480-164Zm0-315.62Z"
+  });
+
+  function renderExecModeIconSvg(modeId) {
+    const pathD = EXEC_MODE_ICON_PATHS[modeId] || EXEC_MODE_ICON_PATHS.auto;
+    return (
+      '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0">' +
+      '<path d="' + pathD + '"></path></svg>'
+    );
+  }
+
   function renderExecModeMenuHtml(snap) {
     const execDomMap = {
       "request-review": { domId: "csg-exec-request-review", action: "modelpop.exec.request_review" },
@@ -2091,19 +2105,30 @@
       rows +=
         '<button type="button" role="menuitemradio" aria-checked="' + (checked ? "true" : "false") + '" ' +
         (checked ? 'data-checked="" ' : 'data-unchecked="" ') +
-        'id="' + meta.domId + '" class="csg-exec-mode-row" ' +
+        'id="' + meta.domId + '" class="agy-overlay-item csg-exec-mode-row" ' +
         'data-exec-mode="' + escapeHtml(m.id) + '" data-action="' + meta.action + '" data-selected="' + (checked ? "true" : "false") + '">' +
-        "<div>" +
-        '<div class="csg-exec-mode-title"><span>' + escapeHtml(m.label) + "</span>" +
-        (m.badge ? '<span class="csg-model-row-badge">' + escapeHtml(m.badge) + "</span>" : "") +
-        "</div>" +
-        '<div class="csg-exec-mode-desc">' + escapeHtml(m.description) + "</div>" +
-        "</div>" +
-        '<span class="csg-model-row-right">' + (checked ? renderGlyphSvg("check", 14) : "") + "</span>" +
+        '<span data-icon="" class="csg-exec-mode-icon flex shrink-0 items-center justify-center">' +
+        renderExecModeIconSvg(m.id) +
+        "</span>" +
+        '<span class="csg-exec-mode-body flex min-w-0 flex-1 flex-col">' +
+        '<span class="csg-exec-mode-title"><span>' + escapeHtml(m.label) + "</span>" +
+        (m.badge
+          ? '<span class="csg-exec-mode-badge-wrap shrink-0 whitespace-nowrap" data-testid="permissions-default-tag">' +
+            '<span class="csg-model-row-badge bg-secondary opacity-70 flex items-center gap-1 rounded-full px-1.5">' +
+            '<span>' + escapeHtml(m.badge) + "</span>" +
+            renderGlyphSvg("info", 12) +
+            "</span></span>"
+          : "") +
+        "</span>" +
+        '<span class="csg-exec-mode-desc">' + escapeHtml(m.description) + "</span>" +
+        "</span>" +
+        '<span class="csg-model-row-right csg-exec-mode-check ml-auto flex shrink-0 items-center justify-center w-4 h-4" aria-hidden="true">' +
+        (checked ? renderGlyphSvg("check", 16) : "") +
+        "</span>" +
         "</button>";
     }
     return (
-      '<div role="menu" id="csg-exec-mode-menu" data-side="top" data-align="end" data-open="" aria-orientation="vertical" class="' + AGY_OVERLAY_PANEL_CLASS + ' csg-exec-mode-menu" data-testid="execution-mode-menu">' +
+      '<div role="menu" id="csg-exec-mode-menu" data-side="top" data-align="end" data-open="" aria-orientation="vertical" aria-label="Local Permissions" class="' + AGY_OVERLAY_PANEL_CLASS + ' csg-exec-mode-menu" data-testid="execution-mode-menu">' +
       '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '" role="presentation"><span>Local Permissions</span></div>' +
       rows +
       "</div>"
@@ -2372,62 +2397,81 @@
     return false;
   }
 
-  function positionPanelAboveTrigger(panelEl, anchorEl) {
+  function positionPanelAboveTrigger(panelEl, anchorEl, opts) {
     if (!panelEl || typeof window === "undefined") return;
-    const vw = window.innerWidth || 1280;
-    const vh = window.innerHeight || 800;
+    const vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth || 1280;
+    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 800;
+    const gap = (opts && typeof opts.gap === "number") ? opts.gap : 6;
+    const margin = (opts && typeof opts.margin === "number") ? opts.margin : 8;
+    const preferredSide = (opts && opts.side) || panelEl.getAttribute("data-side") || "top";
+    const preferredAlign = (opts && opts.align) || panelEl.getAttribute("data-align") || "start";
     const anchorRect = anchorEl && anchorEl.getBoundingClientRect
       ? anchorEl.getBoundingClientRect()
       : { left: 16, right: 240, top: vh - 48, bottom: vh - 20 };
-    panelEl.style.maxHeight = "calc(100vh - 96px)";
+    panelEl.style.maxHeight = "calc(100dvh - 16px)";
     const panelRect = panelEl.getBoundingClientRect();
-    const panelW = Math.min(vw - 24, Math.max(panelEl.offsetWidth || 0, panelRect.width || 340));
-    const panelH = Math.min(vh - 96, Math.max(panelEl.offsetHeight || 0, panelRect.height || 260));
-    const left = Math.max(12, Math.min(anchorRect.left, vw - panelW - 12));
-    let top;
-    let side;
-    if (anchorRect.bottom + 6 + panelH <= vh - 12) {
-      top = anchorRect.bottom + 6;
+    const panelW = Math.min(vw - margin * 2, Math.max(panelEl.offsetWidth || 0, panelRect.width || 340));
+    const panelH = Math.min(vh - margin * 2, Math.max(panelEl.offsetHeight || 0, panelRect.height || 260));
+    let align = preferredAlign === "end" ? "end" : "start";
+    let left = align === "end" ? (anchorRect.right - panelW) : anchorRect.left;
+    if (align === "start" && left + panelW > vw - margin && anchorRect.right - panelW >= margin) {
+      left = anchorRect.right - panelW;
+      align = "end";
+    } else if (align === "end" && left < margin && anchorRect.left + panelW <= vw - margin) {
+      left = anchorRect.left;
+      align = "start";
+    }
+    left = Math.max(margin, Math.min(left, Math.max(margin, vw - panelW - margin)));
+    const spaceAbove = anchorRect.top - gap - margin;
+    const spaceBelow = vh - (anchorRect.bottom + gap) - margin;
+    let side = preferredSide === "bottom" ? "bottom" : "top";
+    if (side === "top" && panelH > spaceAbove && spaceBelow > spaceAbove) {
       side = "bottom";
-    } else {
-      top = Math.max(12, anchorRect.top - panelH - 6);
+    } else if (side === "bottom" && panelH > spaceBelow && spaceAbove > spaceBelow) {
       side = "top";
     }
+    const rawTop = side === "bottom" ? (anchorRect.bottom + gap) : (anchorRect.top - panelH - gap);
+    const top = Math.max(margin, Math.min(rawTop, Math.max(margin, vh - panelH - margin)));
+    const origin = (side === "bottom" ? "top " : "bottom ") + (align === "end" ? "right" : "left");
     panelEl.setAttribute("data-side", side);
+    panelEl.setAttribute("data-align", align);
     panelEl.style.position = "fixed";
     panelEl.style.left = Math.round(left) + "px";
     panelEl.style.top = Math.round(top) + "px";
+    panelEl.style.setProperty("--transform-origin", origin);
+    panelEl.style.transformOrigin = origin;
   }
 
   function positionFlyout(flyEl, rowEl, popEl) {
     if (!flyEl || typeof window === "undefined") return;
-    const vw = window.innerWidth || 1280;
-    const vh = window.innerHeight || 800;
+    const vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth || 1280;
+    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 800;
     const isUsage = flyEl.hasAttribute("data-agy-usage-flyout");
     const rowRect = rowEl && rowEl.getBoundingClientRect
       ? rowEl.getBoundingClientRect()
       : { left: 0, right: 200, top: 80, bottom: 112 };
     const popRect = popEl && popEl.getBoundingClientRect ? popEl.getBoundingClientRect() : rowRect;
-    const maxH = isUsage ? Math.min(360, Math.max(180, vh - 120)) : Math.max(180, vh - 96);
-    flyEl.style.maxHeight = isUsage ? "min(360px, calc(100vh - 120px))" : "calc(100vh - 96px)";
+    const margin = 8;
+    const maxH = isUsage ? Math.min(360, Math.max(180, vh - 120)) : Math.max(180, vh - margin * 2);
+    flyEl.style.maxHeight = isUsage ? "min(360px, calc(100dvh - 120px))" : "calc(100dvh - 16px)";
     flyEl.style.overflowY = "auto";
     const flyRect = flyEl.getBoundingClientRect();
-    const flyW = Math.min(vw - 24, Math.max(flyEl.offsetWidth || 0, flyRect.width || (isUsage ? 272 : 176)));
+    const flyW = Math.min(vw - margin * 2, Math.max(flyEl.offsetWidth || 0, flyRect.width || (isUsage ? 272 : 176)));
     const flyH = Math.min(maxH, Math.max(flyEl.offsetHeight || 0, flyRect.height || 124));
     const gapPx = 4;
     let left = popRect.right + gapPx;
     let side = "right";
-    if (left + flyW > vw - 12) {
+    if (left + flyW > vw - margin) {
       const leftCandidate = popRect.left - flyW - gapPx;
-      if (leftCandidate >= 12) {
+      if (leftCandidate >= margin) {
         left = leftCandidate;
         side = "left";
       } else {
-        left = Math.max(12, vw - flyW - 12);
+        left = Math.max(margin, vw - flyW - margin);
       }
     }
-    left = Math.max(12, Math.min(left, Math.max(12, vw - flyW - 12)));
-    let maxBottom = vh - 12;
+    left = Math.max(margin, Math.min(left, Math.max(margin, vw - flyW - margin)));
+    let maxBottom = vh - margin;
     if (isUsage) {
       const composerBox = typeof document !== "undefined" ? document.getElementById("agent-input-box") : null;
       const snowRim = typeof document !== "undefined"
@@ -2445,14 +2489,16 @@
       }
     }
     const desiredTop = isUsage ? (popRect.bottom - flyH) : (rowRect.top - 5);
-    const clampedTop = Math.max(12, Math.min(desiredTop, Math.max(12, maxBottom - flyH)));
+    const clampedTop = Math.max(margin, Math.min(desiredTop, Math.max(margin, maxBottom - flyH)));
     const align = (!isUsage && clampedTop < desiredTop - 8) ? "end" : "start";
+    const origin = (side === "right" ? "left " : "right ") + (align === "end" ? "bottom" : "top");
     flyEl.setAttribute("data-side", side);
     flyEl.setAttribute("data-align", align);
     flyEl.style.position = "fixed";
     flyEl.style.left = Math.round(left) + "px";
     flyEl.style.top = Math.round(clampedTop) + "px";
-    flyEl.style.setProperty("--transform-origin", (side === "right" ? "left " : "right ") + (align === "end" ? "bottom" : "top"));
+    flyEl.style.setProperty("--transform-origin", origin);
+    flyEl.style.transformOrigin = origin;
   }
 
   let sharedStore = null;
@@ -2632,7 +2678,12 @@
     if (s.hostEl && s.hostEl.parentNode) s.hostEl.parentNode.removeChild(s.hostEl);
     if (s.onDocClick) document.removeEventListener("mousedown", s.onDocClick, true);
     if (s.onDocKey) document.removeEventListener("keydown", s.onDocKey, true);
-    if (s.onResize) window.removeEventListener("resize", s.onResize);
+    if (s.onResize) {
+      window.removeEventListener("resize", s.onResize);
+      if (window.visualViewport && typeof window.visualViewport.removeEventListener === "function") {
+        window.visualViewport.removeEventListener("resize", s.onResize);
+      }
+    }
     if (s.anchorEl) s.anchorEl.setAttribute("aria-expanded", "false");
     if (typeof window !== "undefined" && window.CSGOverlayCoordinator && typeof window.CSGOverlayCoordinator.release === "function") {
       window.CSGOverlayCoordinator.release("modelpop");
@@ -3136,12 +3187,22 @@
     };
     session.onResize = function () {
       const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
-      if (panelEl) positionPanelAboveTrigger(panelEl, anchorEl);
-      closeFlyout();
+      if (panelEl) {
+        positionPanelAboveTrigger(panelEl, anchorEl, { side: "top", align: "start", gap: 6, margin: 8 });
+      }
+      if (session.flyEl && session.flyEl.isConnected && panelEl) {
+        positionFlyout(session.flyEl, session.parentRowEl || panelEl, panelEl);
+      }
+      if (session.subFlyEl && session.subFlyEl.isConnected && session.flyEl && session.flyEl.isConnected) {
+        positionFlyout(session.subFlyEl, session.subParentRowEl || session.flyEl, session.flyEl);
+      }
     };
     document.addEventListener("mousedown", session.onDocClick, true);
     document.addEventListener("keydown", session.onDocKey, true);
     window.addEventListener("resize", session.onResize);
+    if (window.visualViewport && typeof window.visualViewport.addEventListener === "function") {
+      window.visualViewport.addEventListener("resize", session.onResize);
+    }
     return session;
   }
 
