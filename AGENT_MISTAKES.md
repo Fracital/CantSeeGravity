@@ -154,3 +154,11 @@ Entries are append-only, plain ASCII, and short. Record one entry per distinct m
 - Root cause: `#agy-browser-tabstrip` (`position: fixed; z-index: 99980; isolation: isolate`) was nested inside `#csg-viewport` (offset `y=36` by `#root`'s `padding-top: 36px`), causing the fixed layer to clip the backdrop compositing surface to `y=0..864`; moving it first inside `#root` hit `bundle.css:25250` `#root > div:first-child { height: 100% !important }`. Separately, `web/ui/shell/shell_append.css:1301-1307` omitted `#mcp-button`, `#mcp-button > span.truncate`, and `#mcp-button svg` from the `html.agy-custom-theme-active` `--agy-theme-link` rule block.
 - Fix or rule: Moved `#agy-browser-tabstrip` to sit after `#csg-viewport` as a direct child of `#root` in `web/ui/shell/build_shell.mjs`, changed `#agy-browser-tabstrip.agy-tabstrip--top` from `position: fixed !important` to `position: absolute !important` in `web/ui/shell/shell_append.css:204`, and added `#mcp-button`, `#mcp-button > span.truncate`, and `#mcp-button svg` to `web/ui/shell/shell_append.css:1301-1310`.
 - Prevention: Check bottom-row PNG mode (`RGB` vs `RGBA`) and pixel alpha at `y=height-1` in screenshot audits rather than dismissing `alpha=0` bands as headless Skia artifacts, and keep every sidebar `<a>` link in the same `html.agy-custom-theme-active` selector block.
+
+## 2026-12-30: Hidden #toggle-aux-sidebar on McpHub shifted top-right header buttons by 32px
+
+- What went wrong: Switching from Plugins to MCP Hub hid `#toggle-aux-sidebar`, causing `#agy-sidebar-usage-toggle-btn` and `#toggle-fullscreen-btn` to shift right by 32px.
+- Symptom: `mcp-1440.png` showed only 2 icons (Usage, Fullscreen) in the top-right cluster while `plugins-1440.png` showed 3 icons (Usage, Fullscreen, Side Panel).
+- Root cause: `web/ui/shell/shell_append.css:332` included `body[data-csg-destination="McpHub"] #toggle-aux-sidebar` inside the conversation-only `display: none !important;` rule block.
+- Fix or rule: Removed `body[data-csg-destination="McpHub"] #toggle-aux-sidebar` from `web/ui/shell/shell_append.css:330-335`.
+- Prevention: Verify top-right cluster rects (`usage`, `fullscreen`, `aux`) match with 0px shift across every sidebar route (NewRun, Plugins, MCP Hub, Automations, Conversation).
