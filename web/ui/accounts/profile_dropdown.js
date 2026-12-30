@@ -216,8 +216,8 @@
       "color:var(--agy-theme-fg,var(--foreground,#f3f4f6));" +
       "border:1px solid rgba(255,255,255,0.14);" +
       "box-shadow:0 12px 32px rgba(0,0,0,0.36);" +
-      "font-family:'Google Sans',Roboto,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;" +
-      "font-size:var(--text-compact,13px);font-weight:350;line-height:1.35;-webkit-font-smoothing:antialiased;" +
+      "font-family:var(--font-sans,'Google Sans Flex','Google Sans',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif);" +
+      "font-size:14px;font-weight:350;line-height:1.35;-webkit-font-smoothing:antialiased;" +
       "user-select:none;contain:layout style;box-sizing:border-box;" +
       "transform-origin:bottom center;" +
       "}" +
@@ -257,11 +257,11 @@
       "border:1px solid rgba(255,255,255,0.14);" +
       "box-shadow:0 12px 32px rgba(0,0,0,0.36);" +
       "display:none;flex-direction:column;gap:2px;z-index:2147483010;" +
-      "transform-origin:left top;" +
+      "transform-origin:left center;" +
       "}" +
       "#agy-account-menu .agy-menu-item-wrap > .agy-menu-submenu:empty,#agy-account-menu .agy-menu-item-wrap:hover > .agy-menu-submenu:empty{display:none;}" +
       "#agy-account-menu .agy-menu-submenu::before{content:'';position:absolute;top:-12px;bottom:-12px;width:22px;left:-18px;}" +
-      "#agy-account-menu .agy-menu-submenu[data-side='left']{left:auto;right:calc(100% + 11px);transform-origin:right top;}" +
+      "#agy-account-menu .agy-menu-submenu[data-side='left']{left:auto;right:calc(100% + 11px);transform-origin:right center;}" +
       "#agy-account-menu .agy-menu-submenu[data-side='left']::before{left:auto;right:-18px;}" +
       "#agy-account-menu .agy-menu-item-wrap[data-open='1']>.agy-menu-submenu{display:flex;animation:csg-acct-sub-in 160ms cubic-bezier(0.34,1.35,0.64,1) both;}" +
       "#agy-account-menu .agy-menu-item-wrap[data-open='1']>.agy-menu-submenu[data-side='left']{animation:csg-acct-sub-in-left 160ms cubic-bezier(0.34,1.35,0.64,1) both;}" +

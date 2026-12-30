@@ -3290,6 +3290,14 @@ button[aria-label^="Agent permissions"] > span {
   border-radius: 9999px !important;
 }
 
+#toggle-aux-sidebar:not([aria-expanded="true"]) {
+  color: var(--secondary-foreground);
+}
+
+#ssh-machine-switcher-menu {
+  border-radius: 12px;
+}
+
 /* Snow dismiss X button hover state (verbatim main.js:20767-20768) */
 .csg-snow-dismiss-btn[data-hovered="1"] {
   opacity: 1 !important;
