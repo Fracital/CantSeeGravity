@@ -348,46 +348,46 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
 /* Ensure model selector panel transform-origin matches data-side / data-align (#404) */
 #csg-model-selector-panel[data-side="top"],
 [data-testid="model-selector-panel"][data-side="top"] {
-  --transform-origin: bottom left;
-  transform-origin: bottom left;
+  --transform-origin: bottom center;
+  transform-origin: bottom center;
 }
 
 #csg-model-selector-panel[data-side="top"][data-align="end"],
 [data-testid="model-selector-panel"][data-side="top"][data-align="end"] {
-  --transform-origin: bottom right;
-  transform-origin: bottom right;
+  --transform-origin: bottom center;
+  transform-origin: bottom center;
 }
 
 #csg-model-selector-panel[data-side="bottom"],
 [data-testid="model-selector-panel"][data-side="bottom"] {
-  --transform-origin: top left;
-  transform-origin: top left;
+  --transform-origin: top center;
+  transform-origin: top center;
 }
 
 #csg-model-selector-panel[data-side="bottom"][data-align="end"],
 [data-testid="model-selector-panel"][data-side="bottom"][data-align="end"],
 #csg-exec-mode-menu[data-side="bottom"][data-align="end"],
 [data-testid="execution-mode-menu"][data-side="bottom"][data-align="end"] {
-  --transform-origin: top right;
-  transform-origin: top right;
+  --transform-origin: top center;
+  transform-origin: top center;
 }
 
 #csg-exec-mode-menu[data-side="top"][data-align="start"],
 [data-testid="execution-mode-menu"][data-side="top"][data-align="start"] {
-  --transform-origin: bottom left;
-  transform-origin: bottom left;
+  --transform-origin: bottom center;
+  transform-origin: bottom center;
 }
 
 #csg-exec-mode-menu[data-side="top"][data-align="end"],
 [data-testid="execution-mode-menu"][data-side="top"][data-align="end"] {
-  --transform-origin: bottom right;
-  transform-origin: bottom right;
+  --transform-origin: bottom center;
+  transform-origin: bottom center;
 }
 
 #csg-exec-mode-menu[data-side="bottom"][data-align="start"],
 [data-testid="execution-mode-menu"][data-side="bottom"][data-align="start"] {
-  --transform-origin: top left;
-  transform-origin: top left;
+  --transform-origin: top center;
+  transform-origin: top center;
 }
 
 /* Default Christmas appearance tokens (#316: accent #e23a3a, bg #0c1f17) */

@@ -272,14 +272,16 @@ ${tabsHtml}
                           <button type="button" aria-label="Customize Sidebar"></button>
                           <span class="text-xs leading-4 overflow-hidden">Unread</span>
                         </div>
-                        <div class="group/section-header flex items-center justify-between select-none pl-2 py-1 pr-1 z-10">
-                          <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                            <h2 id="projects-section-header" class="text-sm select-none m-0 min-w-0 flex items-center text-foreground/50 font-medium"><button type="button" aria-expanded="true" data-sidebar-section-toggle="projects" class="flex min-w-0 items-center border-none bg-transparent p-0 text-left cursor-pointer font-inherit text-inherit rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring gap-1.5"><span class="truncate">Projects</span>${iconUse("csg-icon-03", 12, "shrink-0 transition-[opacity,transform] duration-150 opacity-0 group-hover/section-header:opacity-100 group-focus-within/section-header:opacity-100")}</button></h2>
-                          </div>
-                          <div class="flex items-center justify-end shrink-0 gap-1 -my-1">
-                            <span class="flex items-center gap-1 transition-opacity duration-100 opacity-0 group-hover/section-header:opacity-100 group-focus-within/section-header:opacity-100">
-                              <button type="button" data-testid="sidebar-add-project-button" aria-label="Create New Project" data-csg-tooltip="Create New Project" class="agy-button agy-button-icon-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-5 w-5 shrink-0 flex items-center justify-center rounded-md hover:bg-sidebar-secondary">${iconUse("csg-icon-00", 14)}</button>
-                            </span>
+                        <div data-testid="section-header" data-title="Projects" data-collapsed="false" class="bg-sidebar">
+                          <div data-testid="projects-section-header" class="group/section-header flex items-center justify-between select-none pl-2 py-1 pr-1 bg-sidebar z-10">
+                            <div class="flex min-w-0 flex-1 items-center gap-1.5">
+                              <h2 id="projects-section-header" class="text-sm select-none m-0 min-w-0 flex items-center text-foreground/50 font-medium"><button type="button" aria-expanded="true" data-sidebar-section-toggle="projects" class="flex min-w-0 items-center border-none bg-transparent p-0 text-left cursor-pointer font-inherit text-inherit rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring gap-1.5"><span class="truncate">Projects</span>${iconUse("csg-icon-03", 12, "shrink-0 transition-[opacity,transform] duration-150 opacity-0 group-hover/section-header:opacity-100 group-focus-within/section-header:opacity-100")}</button></h2>
+                            </div>
+                            <div class="flex items-center justify-end shrink-0 gap-1 -my-1">
+                              <span class="flex items-center gap-1 transition-opacity duration-100 opacity-0 group-hover/section-header:opacity-100 group-focus-within/section-header:opacity-100">
+                                <button type="button" data-testid="sidebar-add-project-button" aria-label="Create New Project" data-csg-tooltip="Create New Project" class="agy-button agy-button-icon-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-5 w-5 shrink-0 flex items-center justify-center rounded-md hover:bg-sidebar-secondary">${iconUse("csg-icon-00", 14)}</button>
+                              </span>
+                            </div>
                           </div>
                         </div>
                         <div id="csg-projects-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5 mt-1.5 mb-3"></div>

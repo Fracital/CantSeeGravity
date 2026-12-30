@@ -2745,10 +2745,10 @@ function setupShellDropdownsAndProjects() {
       const animStyle = document.createElement("style");
       animStyle.id = "csg-popover-anim-style";
       animStyle.textContent =
-        "@keyframes csgPopoverInTop{from{opacity:0;transform:translate3d(0,4px,0) scale(0.97);}to{opacity:1;transform:none;}}" +
-        "@keyframes csgPopoverInBottom{from{opacity:0;transform:translate3d(0,-4px,0) scale(0.97);}to{opacity:1;transform:none;}}" +
-        ".csg-popover-menu[data-csg-side=\"top\"]{animation:csgPopoverInTop 150ms cubic-bezier(0.16,1,0.3,1);}" +
-        ".csg-popover-menu[data-csg-side=\"bottom\"]{animation:csgPopoverInBottom 150ms cubic-bezier(0.16,1,0.3,1);}" +
+        "@keyframes csgPopoverInTop{from{opacity:0;transform:translate3d(0,8px,0) scaleY(0.95);}to{opacity:1;transform:none;}}" +
+        "@keyframes csgPopoverInBottom{from{opacity:0;transform:translate3d(0,-8px,0) scaleY(0.95);}to{opacity:1;transform:none;}}" +
+        ".csg-popover-menu[data-csg-side=\"top\"]{transform-origin:bottom center;animation:csgPopoverInTop 150ms cubic-bezier(0.16,1,0.3,1);}" +
+        ".csg-popover-menu[data-csg-side=\"bottom\"]{transform-origin:top center;animation:csgPopoverInBottom 150ms cubic-bezier(0.16,1,0.3,1);}" +
         "@media (prefers-reduced-motion:reduce){.csg-popover-menu[data-csg-side]{animation:none !important;opacity:1;transform:none;}}";
       document.head.appendChild(animStyle);
     }

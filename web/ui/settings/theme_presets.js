@@ -452,14 +452,22 @@ export function buildThemeCss(presetOrName, customOpts) {
     : (t.light ? t.accent : `color-mix(in srgb, ${t.accent} 55%, #ffffff)`);
   const glassHighlight = t.light ? "rgba(255, 255, 255, 0.85)" : "rgba(255, 255, 255, 0.09)";
   const selBlue = t.native ? "#2f71e3" : t.accent;
+  const hoverBg = t.hoverBg || t.selectedBg;
+  const hoverFg = t.hoverFg || t.fg;
+  const selectedBg = t.selectedBg || t.sidebarActive;
+  const selectedFg = t.selectedFg || t.fg;
+  const accentHover = t.accentHover || hoverBg;
+  const linkColor = t.linkColor || t.accent;
+  const dividerBg = t.light ? "rgba(0, 0, 0, 0.08)" : "rgba(255, 255, 255, 0.08)";
+  const trackBg = t.light ? "rgba(0, 0, 0, 0.14)" : "rgba(255, 255, 255, 0.14)";
   return `:root, html.agy-custom-theme-active, html.agy-custom-theme-active body, html.agy-custom-theme-active body.dark, body[data-agy-theme], body[data-agy-theme].dark, body[data-csg-theme="${t.name}"], [data-csg-theme="${t.name}"] {
   --agy-theme-bg: ${t.bg};
   --agy-theme-sidebar: ${t.sidebar};
-  --agy-theme-sidebar-active: ${t.selectedBg};
-  --agy-theme-hover-bg: ${t.hoverBg};
-  --agy-theme-hover-fg: ${t.hoverFg};
-  --agy-theme-selected-bg: ${t.selectedBg};
-  --agy-theme-selected-fg: ${t.selectedFg};
+  --agy-theme-sidebar-active: ${selectedBg};
+  --agy-theme-hover-bg: ${hoverBg};
+  --agy-theme-hover-fg: ${hoverFg};
+  --agy-theme-selected-bg: ${selectedBg};
+  --agy-theme-selected-fg: ${selectedFg};
   --agy-theme-new-chat-bg: ${t.newChatBg};
   --agy-theme-new-chat-border: ${t.newChatBorder};
   --agy-theme-new-chat-fg: ${t.newChatFg};
@@ -482,12 +490,12 @@ export function buildThemeCss(presetOrName, customOpts) {
   --agy-theme-fg-muted: ${t.fgMuted};
   --agy-theme-accent: ${t.accent};
   --agy-theme-accent-fg: ${t.accentFg};
-  --agy-theme-link: ${t.linkColor};
+  --agy-theme-link: ${linkColor};
   --agy-theme-ribbon: ${t.ribbon};
   --agy-theme-code: ${codeFg};
   --code-foreground: ${codeFg};
-  --agy-hover-bg: ${t.hoverBg};
-  --agy-hover-fg: ${t.hoverFg};
+  --agy-hover-bg: ${hoverBg};
+  --agy-hover-fg: ${hoverFg};
   --agy-text: ${t.fg};
   --agy-accent: ${t.accent};
   --body-background: ${t.bg} !important;
@@ -495,21 +503,38 @@ export function buildThemeCss(presetOrName, customOpts) {
   --color-background: ${t.bg} !important;
   --shell: ${t.bg} !important;
   --shell-canvas: ${t.bg} !important;
+  --bg-primary: ${t.bg} !important;
+  --bg-secondary: ${t.card} !important;
+  --bg-tertiary: ${t.secondary} !important;
   --sidebar: ${t.sidebar} !important;
   --color-sidebar: ${t.sidebar} !important;
-  --sidebar-secondary: ${t.selectedBg} !important;
-  --sidebar-accent: ${t.hoverBg} !important;
-  --sidebar-muted: color-mix(in srgb, ${t.fg} 4.8%, transparent) !important;
-  --color-sidebar-muted: color-mix(in srgb, ${t.fg} 4.8%, transparent) !important;
+  --sidebar-secondary: ${selectedBg} !important;
+  --color-sidebar-secondary: ${selectedBg} !important;
+  --sidebar-accent: ${hoverBg} !important;
+  --sidebar-accent-foreground: ${hoverFg} !important;
+  --color-sidebar-accent: ${hoverBg} !important;
+  --color-sidebar-accent-foreground: ${hoverFg} !important;
+  --sidebar-muted: ${t.fgMuted} !important;
+  --color-sidebar-muted: ${t.fgMuted} !important;
+  --sidebar-foreground: ${t.fg} !important;
+  --sidebar-border: ${t.border} !important;
   --card: ${t.card} !important;
   --color-card: ${t.card} !important;
   --card-border: ${t.border} !important;
-  --glass: ${t.card} !important;
+  --color-card-border: ${t.border} !important;
+  --card-foreground: ${t.fg} !important;
+  --popover: ${t.card} !important;
+  --popover-foreground: ${t.fg} !important;
+  --glass: ${t.composerBg} !important;
   --glass-border: ${t.composerBorder} !important;
   --glass-highlight: ${glassHighlight} !important;
+  --onyx-raised: ${t.composerBg} !important;
+  --onyx-selected: ${selectedBg} !important;
+  --onyx-frame: ${t.bg} !important;
   --secondary: ${t.secondary} !important;
   --color-secondary: ${t.secondary} !important;
   --secondary-foreground: ${t.fg} !important;
+  --color-secondary-foreground: ${t.fg} !important;
   --muted: ${t.muted} !important;
   --color-muted: ${t.muted} !important;
   --muted-foreground: ${t.fgMuted} !important;
@@ -518,17 +543,32 @@ export function buildThemeCss(presetOrName, customOpts) {
   --color-placeholder: ${t.placeholder} !important;
   --foreground: ${t.fg} !important;
   --color-foreground: ${t.fg} !important;
+  --text-primary: ${t.fg} !important;
+  --text-secondary: ${t.fgMuted} !important;
+  --text-muted: ${t.fgMuted} !important;
   --border: ${t.border} !important;
   --color-border: ${t.border} !important;
+  --input: ${t.inputBg} !important;
+  --bg-input: ${t.inputBg} !important;
+  --bg-hover: ${hoverBg} !important;
+  --hover-bg: ${hoverBg} !important;
+  --hover-fg: ${hoverFg} !important;
+  --surface-hover: ${hoverBg} !important;
+  --focus-ring-color: ${t.accent} !important;
+  --ring: ${t.accent} !important;
   --primary: ${t.accent} !important;
   --color-primary: ${t.accent} !important;
   --primary-foreground: ${t.accentFg} !important;
-  --accent: ${t.hoverBg} !important;
-  --color-accent: ${t.hoverBg} !important;
-  --accent-foreground: ${t.hoverFg} !important;
-  --accent-hover: ${t.accentHover} !important;
-  --link: ${t.linkColor} !important;
-  --color-link: ${t.linkColor} !important;
+  --color-primary-foreground: ${t.accentFg} !important;
+  --cta: ${t.accent} !important;
+  --cta-foreground: ${t.accentFg} !important;
+  --accent: ${hoverBg} !important;
+  --color-accent: ${hoverBg} !important;
+  --accent-foreground: ${hoverFg} !important;
+  --color-accent-foreground: ${hoverFg} !important;
+  --accent-hover: ${accentHover} !important;
+  --link: ${linkColor} !important;
+  --color-link: ${linkColor} !important;
   --ribbon: ${t.ribbon};
   --agy-m3-accent: ${t.accent} !important;
   --agy-m3-accent-fg: ${t.accentFg} !important;
@@ -536,10 +576,12 @@ export function buildThemeCss(presetOrName, customOpts) {
   --agy-m3-text-muted: ${t.fgMuted} !important;
   --agy-m3-surface: ${t.card} !important;
   --agy-m3-surface-subtle: ${t.secondary} !important;
-  --agy-m3-surface-hover: ${t.hoverBg} !important;
-  --agy-m3-surface-active: ${t.selectedBg} !important;
+  --agy-m3-surface-hover: ${hoverBg} !important;
+  --agy-m3-surface-active: ${selectedBg} !important;
   --agy-m3-input-bg: ${t.inputBg} !important;
   --agy-m3-border: ${t.border} !important;
+  --agy-m3-divider: ${dividerBg} !important;
+  --agy-m3-track: ${trackBg} !important;
   --csg-selection-blue: ${selBlue} !important;
   --csg-selection-ring: color-mix(in srgb, ${selBlue} 35%, transparent) !important;
   --csg-selection-tint: color-mix(in srgb, ${selBlue} 10%, transparent) !important;
@@ -554,12 +596,16 @@ html.agy-custom-theme-active.agy-bg-active [data-theme] {
   --color-background: transparent !important;
   --shell: transparent !important;
   --shell-canvas: transparent !important;
+  --bg-primary: transparent !important;
 }
 html.agy-custom-theme-active.agy-bg-active.agy-bg-glass,
 html.agy-custom-theme-active.agy-bg-active.agy-bg-glass body,
 html.agy-custom-theme-active.agy-bg-active.agy-bg-glass body[data-agy-theme] {
   --sidebar: color-mix(in srgb, ${t.sidebar} 60%, transparent) !important;
   --color-sidebar: color-mix(in srgb, ${t.sidebar} 60%, transparent) !important;
+  --sidebar-secondary: color-mix(in srgb, ${selectedBg} 82%, transparent) !important;
+  --color-sidebar-secondary: color-mix(in srgb, ${selectedBg} 82%, transparent) !important;
+  --onyx-selected: color-mix(in srgb, ${selectedBg} 82%, transparent) !important;
   --card: color-mix(in srgb, ${t.card} 66%, transparent) !important;
   --color-card: color-mix(in srgb, ${t.card} 66%, transparent) !important;
   --secondary: color-mix(in srgb, ${t.secondary} 64%, transparent) !important;
@@ -569,39 +615,151 @@ html.agy-custom-theme-active [role="dialog"],
 html.agy-custom-theme-active [role="alertdialog"],
 html.agy-custom-theme-active [role="menu"],
 html.agy-custom-theme-active [role="listbox"] {
+  background-color: ${t.bg} !important;
+  color: ${t.fg} !important;
+  border-color: ${t.border} !important;
   --background: ${t.bg} !important;
   --color-background: ${t.bg} !important;
   --shell: ${t.bg} !important;
+  --bg-primary: ${t.bg} !important;
+  --bg-secondary: ${t.card} !important;
+  --bg-tertiary: ${t.secondary} !important;
   --sidebar: ${t.sidebar} !important;
   --color-sidebar: ${t.sidebar} !important;
   --card: ${t.card} !important;
   --color-card: ${t.card} !important;
+  --popover: ${t.card} !important;
   --secondary: ${t.secondary} !important;
   --muted: ${t.muted} !important;
   --border: ${t.border} !important;
   --foreground: ${t.fg} !important;
+  --text-primary: ${t.fg} !important;
   --muted-foreground: ${t.fgMuted} !important;
+  --text-muted: ${t.fgMuted} !important;
   --primary: ${t.accent} !important;
 }
+html.agy-custom-theme-active.agy-bg-active.agy-bg-glass [role="dialog"],
+html.agy-custom-theme-active.agy-bg-active.agy-bg-glass [role="alertdialog"] {
+  background-color: color-mix(in srgb, ${t.bg} 74%, transparent) !important;
+  backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px)) !important;
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px)) !important;
+  border: 1px solid ${t.border} !important;
+}
+html.agy-custom-theme-active.agy-bg-active.agy-bg-glass [role="menu"],
+html.agy-custom-theme-active.agy-bg-active.agy-bg-glass [role="listbox"],
+html.agy-custom-theme-active.agy-bg-active.agy-bg-glass #agy-account-menu {
+  background-color: color-mix(in srgb, ${t.card} 94%, transparent) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid ${t.border} !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32) !important;
+}
+html.agy-custom-theme-active [role="dialog"] button[aria-selected="true"],
+html.agy-custom-theme-active [role="dialog"] button[data-state="active"],
+html.agy-custom-theme-active [role="dialog"] button[aria-current="page"],
+html.agy-custom-theme-active [role="dialog"] .settings-nav button.is-active,
+html.agy-custom-theme-active [role="dialog"] [role="tab"][aria-selected="true"] {
+  background-color: ${selectedBg} !important;
+  color: ${selectedFg} !important;
+}
+html.agy-custom-theme-active [role="dialog"] button[aria-selected="true"] *,
+html.agy-custom-theme-active [role="dialog"] button[data-state="active"] *,
+html.agy-custom-theme-active [role="dialog"] button[aria-current="page"] *,
+html.agy-custom-theme-active [role="dialog"] .settings-nav button.is-active *,
+html.agy-custom-theme-active [role="dialog"] [role="tab"][aria-selected="true"] * {
+  color: ${selectedFg} !important;
+}
+html.agy-custom-theme-active [role="dialog"] [role="switch"][aria-checked="true"],
+html.agy-custom-theme-active [role="dialog"] [role="switch"][data-state="checked"] {
+  background-color: ${t.accent} !important;
+}
 html.agy-custom-theme-active a:not(.agy-tabstrip-action):not([role="tab"]) {
-  color: ${t.linkColor};
+  color: ${linkColor} !important;
 }
 html.agy-custom-theme-active a:not(.agy-tabstrip-action):not([role="tab"]):hover,
 html.agy-custom-theme-active a:not(.agy-tabstrip-action):not([role="tab"]):focus-visible {
-  color: ${t.hoverFg};
+  color: ${hoverFg} !important;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+html.agy-custom-theme-active aside button:not(.agy-btn-primary):not([role="switch"]):hover,
+html.agy-custom-theme-active aside a:hover,
+html.agy-custom-theme-active aside [role="button"]:hover,
+html.agy-custom-theme-active nav button:not(.agy-btn-primary):not([role="switch"]):hover,
+html.agy-custom-theme-active nav a:hover,
+html.agy-custom-theme-active nav [role="button"]:hover,
+html.agy-custom-theme-active .sidebar button:not(.agy-btn-primary):not([role="switch"]):hover,
+html.agy-custom-theme-active .agy-sidebar-row:hover,
+html.agy-custom-theme-active .agy-sidebar-row:focus-visible,
+html.agy-custom-theme-active [data-testid="conversation-row-history"]:hover,
+html.agy-custom-theme-active [data-testid="conversation-row-history"]:focus-visible,
+html.agy-custom-theme-active [role="dialog"] .settings-sidebar button:not([role="switch"]):hover,
+html.agy-custom-theme-active [role="dialog"] > aside button:not([role="switch"]):hover,
+html.agy-custom-theme-active [role="dialog"] > nav button:not([role="switch"]):hover,
+html.agy-custom-theme-active [role="dialog"] [role="tab"]:hover,
+html.agy-custom-theme-active [role="dialog"] [role="tab"]:focus-visible,
+html.agy-custom-theme-active [role="menu"] [role="menuitem"]:hover,
+html.agy-custom-theme-active [role="menu"] [role="menuitem"][data-highlighted],
+html.agy-custom-theme-active [role="menu"] [role="menuitem"]:focus-visible,
+html.agy-custom-theme-active [role="menu"] button:not(.agy-m3-remove-btn):not([class*="bg-red-"]):hover,
+html.agy-custom-theme-active [role="listbox"] [role="option"]:hover,
+html.agy-custom-theme-active [role="listbox"] [role="option"][data-highlighted],
+html.agy-custom-theme-active [role="listbox"] [role="option"]:focus-visible,
+html.agy-custom-theme-active [role="menuitem"]:hover,
+html.agy-custom-theme-active [role="menuitem"][data-highlighted],
+html.agy-custom-theme-active [role="option"]:hover,
+html.agy-custom-theme-active [role="option"][data-highlighted],
+html.agy-custom-theme-active li[role="option"]:hover,
+html.agy-custom-theme-active li[role="menuitem"]:hover {
+  background: ${hoverBg} !important;
+  background-color: ${hoverBg} !important;
+  color: ${hoverFg} !important;
+}
+html.agy-custom-theme-active aside button:not(.agy-btn-primary):not([role="switch"]):hover *,
+html.agy-custom-theme-active aside a:hover *,
+html.agy-custom-theme-active aside [role="button"]:hover *,
+html.agy-custom-theme-active nav button:not(.agy-btn-primary):not([role="switch"]):hover *,
+html.agy-custom-theme-active nav a:hover *,
+html.agy-custom-theme-active nav [role="button"]:hover *,
+html.agy-custom-theme-active .agy-sidebar-row:hover *,
+html.agy-custom-theme-active [data-testid="conversation-row-history"]:hover *,
+html.agy-custom-theme-active [role="dialog"] .settings-sidebar button:not([role="switch"]):hover *,
+html.agy-custom-theme-active [role="dialog"] [role="tab"]:hover *,
+html.agy-custom-theme-active [role="menu"] [role="menuitem"]:hover *,
+html.agy-custom-theme-active [role="menu"] [role="menuitem"][data-highlighted] *,
+html.agy-custom-theme-active [role="listbox"] [role="option"]:hover *,
+html.agy-custom-theme-active [role="listbox"] [role="option"][data-highlighted] * {
+  color: ${hoverFg} !important;
 }
 html.agy-custom-theme-active aside a:hover,
 html.agy-custom-theme-active aside a:focus-visible {
-  background-color: ${t.hoverBg};
-  color: ${t.hoverFg};
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-html.agy-custom-theme-active aside a:hover *,
-html.agy-custom-theme-active aside a:focus-visible * {
-  color: ${t.hoverFg};
+html.agy-custom-theme-active .agy-sidebar-row[data-selected="true"],
+html.agy-custom-theme-active .agy-sidebar-row[aria-selected="true"],
+html.agy-custom-theme-active [data-testid="conversation-row-history"][data-selected="true"],
+html.agy-custom-theme-active [data-testid="conversation-row-history"][aria-selected="true"],
+html.agy-custom-theme-active [role="option"][aria-selected="true"],
+html.agy-custom-theme-active [role="menuitem"][aria-selected="true"],
+html.agy-custom-theme-active [role="tab"][aria-selected="true"] {
+  background-color: ${selectedBg} !important;
+  color: ${selectedFg} !important;
+}
+html.agy-custom-theme-active .agy-sidebar-row[data-selected="true"] *,
+html.agy-custom-theme-active .agy-sidebar-row[aria-selected="true"] *,
+html.agy-custom-theme-active [data-testid="conversation-row-history"][data-selected="true"] *,
+html.agy-custom-theme-active [data-testid="conversation-row-history"][aria-selected="true"] *,
+html.agy-custom-theme-active [role="option"][aria-selected="true"] *,
+html.agy-custom-theme-active [role="menuitem"][aria-selected="true"] *,
+html.agy-custom-theme-active [role="tab"][aria-selected="true"] * {
+  color: ${selectedFg} !important;
+}
+html.agy-custom-theme-active .agy-btn-primary:hover,
+html.agy-custom-theme-active .agy-btn-primary:focus-visible {
+  background-color: ${t.accent} !important;
+  color: ${t.accentFg} !important;
+  filter: brightness(1.06);
 }`;
 }
 

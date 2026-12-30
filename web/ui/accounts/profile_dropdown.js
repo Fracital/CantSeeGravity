@@ -206,9 +206,9 @@
       "transform:rotate(180deg);opacity:1;" +
       "}" +
       /* Verbatim #agy-account-menu compact Material 3 popover (live.css:244-275,553-557,4275-4290,5873-5995) */
-      "@keyframes csg-acct-menu-in{from{opacity:0;transform:translate3d(0,4px,0) scale(0.96);}to{opacity:1;transform:translate3d(0,0,0) scale(1);}}" +
-      "@keyframes csg-acct-sub-in{from{opacity:0;transform:translate3d(-4px,0,0) scale(0.96);}to{opacity:1;transform:translate3d(0,0,0) scale(1);}}" +
-      "@keyframes csg-acct-sub-in-left{from{opacity:0;transform:translate3d(4px,0,0) scale(0.96);}to{opacity:1;transform:translate3d(0,0,0) scale(1);}}" +
+      "@keyframes csg-acct-menu-in{from{opacity:0;transform:translate3d(0,8px,0) scaleY(0.95);}to{opacity:1;transform:none;}}" +
+      "@keyframes csg-acct-sub-in{from{opacity:0;transform:translate3d(-8px,0,0) scaleX(0.95);}to{opacity:1;transform:none;}}" +
+      "@keyframes csg-acct-sub-in-left{from{opacity:0;transform:translate3d(8px,0,0) scaleX(0.95);}to{opacity:1;transform:none;}}" +
       "#agy-account-menu{" +
       "position:fixed;z-index:2147483000;min-width:248px;max-width:290px;width:max-content;" +
       "max-height:calc(100vh - 24px);overflow:visible;padding:6px;gap:normal;border-radius:10px;" +
@@ -219,7 +219,7 @@
       "font-family:'Google Sans',Roboto,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;" +
       "font-size:var(--text-compact,13px);font-weight:350;line-height:1.35;-webkit-font-smoothing:antialiased;" +
       "user-select:none;contain:layout style;box-sizing:border-box;" +
-      "transform-origin:bottom left;" +
+      "transform-origin:bottom center;" +
       "}" +
       "#agy-account-menu:not([hidden]){animation:csg-acct-menu-in 160ms cubic-bezier(0.34,1.35,0.64,1);}" +
       "#agy-account-menu[hidden]{display:none !important;}" +

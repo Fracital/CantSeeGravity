@@ -237,14 +237,34 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
 #conversation-list-sidebar .group\/section-header {
   padding: 4px 4px 4px 8px !important;
   min-height: 24px;
-  margin-bottom: 0 !important;
+  border-radius: 0;
+  margin: 0 !important;
 }
 
-/* Verbatim Antigravity sticky section header surface (live.css:2274-2282): opaque --sidebar, no invented tint box */
+/* Verbatim Antigravity sticky section header surface (live.css:2274-2282) */
+html.agy-bg-active.agy-bg-glass [data-testid="conversation-list-sidebar"] [data-index]:has(> [data-testid="section-header"]),
+html.agy-bg-active.agy-bg-glass [data-testid="conversation-list-sidebar"] [data-testid="section-header"],
+html.agy-bg-active.agy-bg-glass [data-testid="conversation-list-sidebar"] [data-testid="section-header"] .bg-sidebar,
+html.agy-bg-active.agy-bg-glass [data-testid="bottom-sticky-shelves"],
 #conversation-list-sidebar .group\/section-header:has(#projects-section-header),
 [data-testid="section-header"][data-title="Projects"] > .group\/section-header {
-  background-color: transparent;
+  --sidebar: var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) !important;
+  --color-sidebar: var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) !important;
+  background-color: var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   min-height: 24px;
+  border-radius: 0;
+  margin: 0;
+}
+
+html.agy-bg-active.agy-bg-glass:is(.agy-theme-light, .light) [data-testid="conversation-list-sidebar"] [data-index]:has(> [data-testid="section-header"]),
+html.agy-bg-active.agy-bg-glass:is(.agy-theme-light, .light) [data-testid="conversation-list-sidebar"] [data-testid="section-header"],
+html.agy-bg-active.agy-bg-glass:is(.agy-theme-light, .light) [data-testid="conversation-list-sidebar"] [data-testid="section-header"] .bg-sidebar,
+html.agy-bg-active.agy-bg-glass:is(.agy-theme-light, .light) [data-testid="bottom-sticky-shelves"] {
+  --sidebar: var(--agy-theme-sidebar, var(--agy-theme-bg, #f6f6f7)) !important;
+  --color-sidebar: var(--agy-theme-sidebar, var(--agy-theme-bg, #f6f6f7)) !important;
+  background-color: var(--agy-theme-sidebar, var(--agy-theme-bg, #f6f6f7)) !important;
 }
 
 #conversation-list-sidebar [data-testid="customize-sidebar-button"],
@@ -3442,47 +3462,47 @@ body[data-agy-theme="christmas"] button[data-testid="send-button"].is-running {
 @keyframes csgPopupInTop {
   0% {
     opacity: 0;
-    transform: translate3d(0, 6px, 0) scale(0.96);
+    transform: translate3d(0, 8px, 0) scaleY(0.95);
   }
   65% {
     opacity: 1;
-    transform: translate3d(0, -1.5px, 0) scale(1.005);
+    transform: translate3d(0, -1px, 0) scaleY(1.005);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: none;
   }
 }
 
 @keyframes csgPopupInBottom {
   0% {
     opacity: 0;
-    transform: translate3d(0, -6px, 0) scale(0.96);
+    transform: translate3d(0, -8px, 0) scaleY(0.95);
   }
   65% {
     opacity: 1;
-    transform: translate3d(0, 2px, 0) scale(1.005);
+    transform: translate3d(0, 1px, 0) scaleY(1.005);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: none;
   }
 }
 
 #agy-account-menu:not([hidden]) {
-  transform-origin: bottom left;
+  transform-origin: bottom center;
   animation: csgPopupInTop 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
   backface-visibility: hidden;
 }
 
 #agy-account-menu .agy-menu-item-wrap[data-open="1"] > .agy-menu-submenu {
-  transform-origin: left top;
+  transform-origin: left center;
   animation: csgSubmenuInRight 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
   backface-visibility: hidden;
 }
 
 #agy-account-menu .agy-menu-item-wrap[data-open="1"] > .agy-menu-submenu[data-side="left"] {
-  transform-origin: right top;
+  transform-origin: right center;
   animation: csgSubmenuInLeft 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
   backface-visibility: hidden;
 }
@@ -3492,7 +3512,7 @@ body[data-agy-theme="christmas"] button[data-testid="send-button"].is-running {
 .csg-popover-menu:not([hidden]),
 [role="listbox"][aria-label="Typeahead menu"]:not([hidden]),
 [data-composer-switcher-menu]:not([hidden]) {
-  transform-origin: var(--transform-origin, top left);
+  transform-origin: var(--transform-origin, top center);
   animation: csgPopupInBottom 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
@@ -3500,21 +3520,21 @@ body[data-agy-theme="christmas"] button[data-testid="send-button"].is-running {
 .agy-overlay[data-open][data-side="top"],
 .csg-popover-menu[data-side="top"]:not([hidden]),
 [data-composer-switcher-menu][data-side="top"]:not([hidden]) {
-  transform-origin: var(--transform-origin, bottom left);
+  transform-origin: var(--transform-origin, bottom center);
   animation: csgPopupInTop 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 [data-testid="context-menu-submenu-popup"][data-open],
 .csg-context-submenu[data-open],
 [data-nested][data-open] > [role="menu"] {
-  transform-origin: var(--transform-origin, left top);
+  transform-origin: var(--transform-origin, left center);
   animation: csgSubmenuInRight 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 [data-testid="context-menu-submenu-popup"][data-open][data-side="left"],
 .csg-context-submenu[data-open][data-side="left"],
 [data-nested][data-open][data-side="left"] > [role="menu"] {
-  transform-origin: var(--transform-origin, right top);
+  transform-origin: var(--transform-origin, right center);
   animation: csgSubmenuInLeft 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
@@ -3523,7 +3543,7 @@ body[data-agy-theme="christmas"] button[data-testid="send-button"].is-running {
 .csg-effort-submenu,
 .agy-effort-flyout,
 .csg-usage-flyout {
-  transform-origin: var(--transform-origin, left top);
+  transform-origin: var(--transform-origin, left center);
   animation: csgSubmenuInRight 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
@@ -3532,7 +3552,7 @@ body[data-agy-theme="christmas"] button[data-testid="send-button"].is-running {
 .csg-effort-submenu[data-side="left"],
 .agy-effort-flyout[data-side="left"],
 .csg-usage-flyout[data-side="left"] {
-  transform-origin: var(--transform-origin, right top);
+  transform-origin: var(--transform-origin, right center);
   animation: csgSubmenuInLeft 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
@@ -3542,7 +3562,7 @@ body[data-agy-theme="christmas"] button[data-testid="send-button"].is-running {
 [data-testid="permissions-menu"]:not([hidden]),
 .csg-popover-menu[data-csg-side="top"],
 [data-composer-menu]:not([hidden]) {
-  transform-origin: var(--transform-origin, bottom left);
+  transform-origin: var(--transform-origin, bottom center);
   animation: csgPopupInTop 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
@@ -3551,7 +3571,7 @@ body[data-agy-theme="christmas"] button[data-testid="send-button"].is-running {
 [data-testid="execution-mode-menu"][data-side="bottom"]:not([hidden]),
 [data-testid="permissions-menu"][data-side="bottom"]:not([hidden]),
 .csg-popover-menu[data-csg-side="bottom"] {
-  transform-origin: var(--transform-origin, top left);
+  transform-origin: var(--transform-origin, top center);
   animation: csgPopupInBottom 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
