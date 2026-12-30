@@ -1,0 +1,110 @@
+name: Deploy Cloudflare Pages
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-pages-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  deployments: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    name: Build and deploy Darkmatter to Cloudflare Pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CF_PAGES_PROJECT: darkmatter
+      CF_PAGES_BRANCH: main
+      SITE_URL: https://kali.best
+      ZIG_VER: "0.16.0"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Verify Cloudflare secrets are configured
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          set -euo pipefail
+          if [ "${HAS_TOKEN}" != "true" ] || [ "${HAS_ACCOUNT}" != "true" ]; then
+            echo "::error::Missing required secrets (CLOUDFLARE_API_TOKEN and/or CLOUDFLARE_ACCOUNT_ID)."
+            exit 1
+          fi
+
+      - name: Cache Zig toolchain
+        id: zig-cache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/zig-x86_64-linux-${{ env.ZIG_VER }}
+          key: zig-x86_64-linux-${{ env.ZIG_VER }}
+
+      - name: Install pinned Zig toolchain
+        if: steps.zig-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xz-utils
+          curl -fsSL "https://ziglang.org/download/${ZIG_VER}/zig-x86_64-linux-${ZIG_VER}.tar.xz" -o /tmp/zig.tar.xz
+          tar -xf /tmp/zig.tar.xz -C /tmp
+          rm -f /tmp/zig.tar.xz
+
+      - name: Add Zig to PATH
+        run: echo "/tmp/zig-x86_64-linux-${ZIG_VER}" >> "$GITHUB_PATH"
+
+      - name: Build web and WASM bundle
+        run: |
+          set -euo pipefail
+          zig version
+          make wasm
+          test -f dist/web/index.html
+          test -f dist/web/cantseegravity.wasm
+          test -f dist/web/csg_hot.wasm
+          if grep -qE '__hmr|data-csg-hmr-client|hmr_probe' dist/web/index.html; then
+            echo "::error::dev HMR client leaked into dist/web/index.html"
+            exit 1
+          fi
+
+      - name: Deploy dist/web to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          bunx wrangler pages deploy dist/web \
+            --project-name="${CF_PAGES_PROJECT}" \
+            --branch="${CF_PAGES_BRANCH}" \
+            --commit-hash="${{ github.sha }}" \
+            --commit-dirty=false
+
+      - name: Smoke check live site
+        run: |
+          set -euo pipefail
+          nonce=$(date +%s)
+          page_code=$(curl -sS -o /dev/null -w '%{http_code}' "${SITE_URL}/?ci=${nonce}")
+          echo "GET ${SITE_URL}/ -> HTTP ${page_code}"
+          test "${page_code}" = "200"
