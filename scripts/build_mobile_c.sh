@@ -6,7 +6,7 @@ OUT_ROOT="dist/mobile"
 CFLAGS="-std=c11 -Wall -Wextra -Werror -Wpedantic -O3 -ffunction-sections -fdata-sections -fvisibility=hidden -fomit-frame-pointer -DNDEBUG -Isrc"
 ANDROID_CFLAGS="$CFLAGS -flto=thin"
 ANDROID_LDFLAGS="-shared -flto=thin -Wl,--no-undefined -Wl,--gc-sections -Wl,--icf=safe -Wl,--strip-all -Wl,-z,max-page-size=16384 -Wl,--build-id=none"
-IOS_CFLAGS="$CFLAGS -flto=thin"
+IOS_CFLAGS="$CFLAGS"
 
 CORE_SOURCES="
 src/ide/csg_arena.c

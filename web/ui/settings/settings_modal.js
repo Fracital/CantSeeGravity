@@ -5264,7 +5264,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
               <div class="csg-settings-row">
                 <div class="min-w-0">
                   <div style="font-size:13px;font-weight:500;">Name</div>
-                  <div style="font-size:12px;color:var(--muted-foreground);">Letters, numbers, dash, or underscore.</div>
+                  <div style="font-size:12px;color:var(--muted-foreground);">Allowed characters: A-Z, a-z, 0-9, -, _.</div>
                 </div>
                 <input type="text" name="name" value="${escHtml(cfg.name || "")}" placeholder="agent-1" required ${isNew ? "" : "readonly"} class="csg-settings-input csg-jail-input" />
               </div>

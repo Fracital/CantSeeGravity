@@ -153,7 +153,7 @@ export function isSafeFilePath(raw) {
 }
 
 /*
- * Fuzzy filename matcher with character match indices for highlighting.
+ * Fuzzy filename matcher with character match indices for marking.
  * Scores exact basename match > basename prefix > basename substring >
  * boundary-weighted subsequence.
  */

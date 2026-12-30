@@ -56,7 +56,7 @@ assert.ok(VERBATIM_ICONS.folder.path.startsWith("M172.31-180"), "folder must be 
 assert.ok(renderVerbatimIconSvg("computer", { size: 14 }).includes("M85.39-150.77"));
 assert.ok(PROFILE_CHEVRON_SVG.includes('points="6 9 12 15 18 9"'));
 
-// 4. Real Antigravity Gemini logo palette check (vibrant 4-color in owned Gemini files)
+// 4. Real Antigravity Gemini logo palette check (4-color in owned Gemini files)
 for (const rel of [
   "web/ui/brand/svg/family-gemini.svg",
   "web/ui/modelpop/brand_family_svgs.js",
@@ -65,14 +65,14 @@ for (const rel of [
 ]) {
   const txt = read(rel);
   for (const c of ["#EA4335", "#FBBC04", "#34A853", "#4285F4"]) {
-    assert.ok(txt.includes(c), `${rel} missing vibrant Google Gemini color ${c}`);
+    assert.ok(txt.includes(c), `${rel} missing Google Gemini color ${c}`);
   }
   for (const old of ["#b668a4", "#994b75", "#caaa6f", "#4cbd9f", "#3eaf91"]) {
     assert.ok(!txt.includes(old), `${rel} still contains old pastel Gemini color ${old}`);
   }
 }
 for (const c of ["#EA4335", "#FBBC04", "#34A853", "#4285F4"]) {
-  assert.ok(AISTUDIO_LOGO_SVG.includes(c), `AI Studio must use vibrant 4-color Gemini logo (${c})`);
+  assert.ok(AISTUDIO_LOGO_SVG.includes(c), `AI Studio must use 4-color Gemini logo (${c})`);
 }
 
 // 5. Zero M144.248 A-marks, zero muddy 4-color Gemini SVGs, zero bad user-visible copy in owned files

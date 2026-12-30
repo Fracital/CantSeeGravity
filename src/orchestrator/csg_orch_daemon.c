@@ -1,5 +1,8 @@
 #define _XOPEN_SOURCE 700
 #define _POSIX_C_SOURCE 200809L
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+#define _DARWIN_C_SOURCE 1
+#endif
 
 /*
  * Standalone CantSeeGravity C11 Orchestrator + holyWisp MCP + Remote/Browser
@@ -10197,7 +10200,9 @@ static void handle_api_swarm(int cfd, const char *cid, int board_limit) {
 				size_t to_read = (diff > 0) ? (size_t)diff : 0u;
 				if (to_read >= sizeof(board_tail)) to_read = sizeof(board_tail) - 1u;
 				while (tail_got < to_read) {
-					ssize_t r = read(bfd, board_tail + tail_got, to_read - tail_got);
+					size_t rem = to_read - tail_got;
+					if (rem > sizeof(board_tail) - 1u) rem = sizeof(board_tail) - 1u;
+					ssize_t r = read(bfd, board_tail + tail_got, rem);
 					if (r <= 0) break;
 					tail_got += (size_t)r;
 				}
@@ -17078,7 +17083,9 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 							_exit(127);
 						}
 						if (chdir(eff_cwd) != 0) {
-							(void)chdir("/home/dev");
+							if (chdir("/home/dev") != 0) {
+								if (chdir("/") != 0) { _exit(127); }
+							}
 						}
 						setenv("CSG_CMD", cmd, 1);
 						setenv("TERM", "xterm-256color", 1);

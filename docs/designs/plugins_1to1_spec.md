@@ -431,7 +431,7 @@ No listener leaks: `CSGPluginRuntime` tracks one internal unsubscribe list per c
 - Exception: loopback `http://localhost` / `http://127.0.0.1` / `http://[::1]` allowed strictly for `localOnly: true` MCP servers running through local `darkmatter-daemon`.
 - Reject URLs containing `userinfo` (`user:pass@host`).
 - Custom manifest fetches enforce `redirect: "error"`, 10s timeout, `content-length` / streaming cap of 256 KiB, and block private/link-local/metadata IP ranges (`10.0.0.0/8`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.168.0.0/16`, `::1`, `fc00::/7`, `fe80::/10`).
-- Server-side fetching (if later added to `csg_orch_daemon.c`) must additionally resolve DNS before connect and reject private/loopback IPs to prevent DNS rebinding.
+- Server-side fetching (if later added to `csg_orch_daemon.c`) must also resolve DNS before connect and reject private/loopback IPs to prevent DNS rebinding.
 
 ### 5.4 Permission Scope Allowlist & Elevated-Scope Prompt
 

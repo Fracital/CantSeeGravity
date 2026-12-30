@@ -64,7 +64,7 @@ const INIT = {
   olR: 85, olG: 89, olB: 112,
   olW: 9.5,
 
-  // Plunger stem and thumb pad (local coords; drawn seamless fill-over-stroke)
+  // Plunger stem and thumb pad (local coords; drawn continuous fill-over-stroke)
   stemW: 31.0, stemY: 126.0, stemH: 58.0,
   plX: -56.0, plY: 171.0, plW: 112.0, plH: 52.0, plRx: 28.0, plRy: 24.0,
   plR1: 186, plG1: 194, plB1: 232,
@@ -391,7 +391,7 @@ function buildSvg(p, opts = {}) {
   const capLipD =
     `M${f1(p.brX + 2)},${f1(p.capY)}` +
     `A${f1(p.brW / 2 - 2)},${f1(p.capRy)} 0 0 0 ${f1(p.brX + p.brW - 2)},${f1(p.capY)}`;
-  // Seamless outer barrel silhouette: flat sides with rounded bottom and top cap arc matching capRy
+  // Continuous outer barrel silhouette: flat sides with rounded bottom and top cap arc matching capRy
   const brTopY = p.capY;
   const brBotY = p.brY + p.brH;
   const brOuterD =
@@ -447,12 +447,12 @@ function buildSvg(p, opts = {}) {
     `<ellipse cx="${f1(p.plshX)}" cy="${f1(p.plshY)}" rx="${f1(p.plshRx)}" ry="${f1(p.plshRy)}" fill="${shCol}" fill-opacity="${f2(p.plshOp)}"/>` +
     // 2. Syringe assembly
     `<g transform="translate(${f1(p.sx)},${f1(p.sy)}) rotate(${f2(p.sAng)})">` +
-      // Seamless T-joint plunger: outer slate strokes first, then clean lavender fills on top
+      // Continuous T-joint plunger: outer slate strokes first, then clean lavender fills on top
       `<rect x="${f1(p.plX)}" y="${f1(p.plY)}" width="${f1(p.plW)}" height="${f1(p.plH)}" rx="${f1(p.plRx)}" ry="${f1(p.plRy)}" fill="${olCol}" stroke="${olCol}" stroke-width="${f1(p.olW)}" stroke-linejoin="round"/>` +
       `<rect x="${f1(-p.stemW / 2)}" y="${f1(p.stemY)}" width="${f1(p.stemW)}" height="${f1(p.stemH)}" fill="${olCol}" stroke="${olCol}" stroke-width="${f1(p.olW)}" stroke-linejoin="round"/>` +
       `<rect x="${f1(p.plX)}" y="${f1(p.plY)}" width="${f1(p.plW)}" height="${f1(p.plH)}" rx="${f1(p.plRx)}" ry="${f1(p.plRy)}" fill="url(#plG)"/>` +
       `<rect x="${f1(-p.stemW / 2)}" y="${f1(p.stemY)}" width="${f1(p.stemW)}" height="${f1(p.stemH)}" fill="url(#plG)"/>` +
-      // Barrel translucent glass body (seamless capsule with top cap arc)
+      // Barrel translucent glass body (continuous capsule with top cap arc)
       `<path d="${brOuterD}" fill="${glassCol}" fill-opacity="${f2(p.glassOp)}"/>` +
       // Clipped interior layers
       `<g clip-path="url(#brClip)">` +

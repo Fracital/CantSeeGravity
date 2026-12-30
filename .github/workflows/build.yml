@@ -39,7 +39,7 @@ jobs:
             archive: zip
             native_test: false
           - target: macos-x64
-            os: macos-13
+            os: ubuntu-latest
             zig_target: x86_64-macos
             ext: ""
             archive: tar.gz

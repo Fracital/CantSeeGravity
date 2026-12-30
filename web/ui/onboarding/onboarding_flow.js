@@ -1614,7 +1614,7 @@ export function createOnboardingController(mountEl, bridge = {}) {
             <div class="dm-subheading">
               <div>
                 <h2 class="dm-onb-section-title">Desktop App Providers</h2>
-                <p class="dm-onb-section-desc">${state.desktopRuntime ? "Desktop runtime detected. Local CLI and Firejail agents are unlocked." : "Install the Darkmatter desktop app to unlock local CLI and Firejail agents."}</p>
+                <p class="dm-onb-section-desc">${state.desktopRuntime ? "Desktop runtime detected. Local CLI and Firejail agents are enabled." : "Install the Darkmatter desktop app to enable local CLI and Firejail agents."}</p>
               </div>
               <span class="dm-pill ${state.desktopRuntime ? "dm-pill--success" : "dm-pill--desktop"}">${state.desktopRuntime ? "Unlocked" : "Desktop required"}</span>
             </div>
