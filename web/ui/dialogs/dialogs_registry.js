@@ -1201,19 +1201,29 @@ export function installGlobalDialogBridge(controller) {
           settled = true;
           document.removeEventListener("keydown", onKey, true);
           try { window.CSGOverlayCoordinator?.release?.("csg-confirm"); } catch (_) {}
-          host.remove();
-          if (prevFocus && prevFocus.isConnected) {
-            prevFocus.focus({ preventScroll: true });
-          }
-          dispatchDialogsJs2Wasm(
-            val ? J2W_DIALOGS_NODE.modalConfirm : J2W_DIALOGS_NODE.modalDismiss,
-            J2W_EV_CLICK,
-            {
-              id: "csg-confirm",
-              confirmed: Boolean(val),
+          const reduceMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+          const cleanup = () => {
+            host.remove();
+            if (prevFocus && prevFocus.isConnected) {
+              prevFocus.focus({ preventScroll: true });
             }
-          );
-          resolve(val);
+            dispatchDialogsJs2Wasm(
+              val ? J2W_DIALOGS_NODE.modalConfirm : J2W_DIALOGS_NODE.modalDismiss,
+              J2W_EV_CLICK,
+              {
+                id: "csg-confirm",
+                confirmed: Boolean(val),
+              }
+            );
+            resolve(val);
+          };
+          if (!reduceMotion && host.isConnected) {
+            backdrop.classList.add("is-closing");
+            dlg.classList.add("is-closing");
+            setTimeout(cleanup, 140);
+          } else {
+            cleanup();
+          }
         };
         try { window.CSGOverlayCoordinator?.push?.("csg-confirm", () => finish(false)); } catch (_) {}
         const onKey = (ev) => {

@@ -957,7 +957,7 @@
 }
 .animate-slideIn[data-side="top-right"][data-starting-style], .animate-slideIn[data-side="top-right"][data-ending-style] {
   opacity: 0;
-  transform: translateY(-8px) scale(0.95);
+  transform: translateY(-8px) scaleY(0.95);
 }
 .animate-slideIn[data-instant] {
   transition: none !important;
@@ -966,12 +966,23 @@
 
 /* Sidebar and right aux panel transitions only after prepaint settles */
 html[data-csg-prepaint="1"] #sidebar-pane-wrap,
+html[data-csg-prepaint="1"] #sidebar-pane-wrap > #sidebar-pane,
+html[data-csg-prepaint="1"] #sidebar-sash,
+html[data-csg-prepaint="1"] #titlebar-service-announcement-slot,
 html[data-csg-prepaint="1"] #aux-side-panel-wrap {
   transition: none !important;
 }
-html:not([data-csg-prepaint="1"]) #sidebar-pane-wrap,
+html:not([data-csg-prepaint="1"]) #sidebar-pane-wrap {
+  transition: width 220ms var(--ease-expo-out), opacity 180ms var(--ease-expo-out), visibility 0s linear 220ms;
+}
+html:not([data-csg-prepaint="1"]):not([data-sidebar-collapsed="true"]) #sidebar-pane-wrap {
+  transition: width 220ms var(--ease-expo-out), opacity 180ms var(--ease-expo-out), visibility 0s linear 0s;
+}
 html:not([data-csg-prepaint="1"]) #aux-side-panel-wrap {
-  transition: width 200ms var(--ease-expo-out), opacity 200ms var(--ease-expo-out);
+  transition: width 220ms var(--ease-expo-out), opacity 180ms var(--ease-expo-out), border-left-color 180ms var(--ease-expo-out), background-color 180ms var(--ease-expo-out), visibility 0s linear 220ms;
+}
+html:not([data-csg-prepaint="1"]) body[data-aux-open="true"] #aux-side-panel-wrap {
+  transition: width 220ms var(--ease-expo-out), opacity 180ms var(--ease-expo-out), border-left-color 180ms var(--ease-expo-out), background-color 180ms var(--ease-expo-out), visibility 0s linear 0s;
 }
 
 /* Component transitions & animations (live.css) */
@@ -1235,6 +1246,9 @@ body[data-agy-theme].dark .agy-send-button:not(:disabled) {
   .agy-dialog,
   .quick-input-widget,
   #sidebar-pane-wrap,
+  #sidebar-pane-wrap > #sidebar-pane,
+  #sidebar-sash,
+  #titlebar-service-announcement-slot,
   #aux-side-panel-wrap,
   .agy-tab,
   .agy-tab-close,

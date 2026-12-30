@@ -965,9 +965,12 @@ body[data-agy-theme] .agy-toast {
   transition: opacity 120ms var(--ease-expo-out), transform 120ms var(--ease-expo-out);
 }
 
-.compact-tooltip[hidden],
-.compact-tooltip[data-closed] {
+.compact-tooltip[hidden] {
   display: none !important;
+}
+.compact-tooltip[data-closed]:not([hidden]) {
+  opacity: 0;
+  pointer-events: none;
 }
 
 body[data-agy-theme] .compact-tooltip {

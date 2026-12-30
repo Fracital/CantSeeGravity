@@ -652,7 +652,7 @@
       '<span class="shrink-0 flex items-center">' +
       PLUS_SVG_16 +
       "</span>Add Custom</button>" +
-      '<nav aria-label="Plugins views" class="agy-pill inline-flex items-center h-8 rounded-lg border border-border bg-secondary/20 p-0.5 gap-0.5 select-none" data-testid="plugins-tabs">' +
+      '<nav aria-label="Plugins views" class="agy-pill inline-flex items-center h-8 rounded-full border border-border bg-secondary/20 p-0.5 gap-0.5 select-none" data-testid="plugins-tabs">' +
       '<a ' +
       (activeTab === "browse" ? 'aria-current="page" data-status="active" ' : "") +
       'data-testid="plugins-tab-browse" data-mkt-action="switch-tab" data-tab="browse" href="/plugins" class="' +

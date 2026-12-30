@@ -26,7 +26,7 @@ html:not(.agy-custom-theme-active)[data-csg-theme="stock-dark"] {
   --error: #de5555;
   --color-background: #070708;
   --color-sidebar: #0e0e11;
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 html:not(.agy-custom-theme-active)[data-csg-theme="stock-light"] {
@@ -216,13 +216,12 @@ body:not([data-csg-destination]) {
   height: min(786px, 80vh);
   max-height: 80vh;
   padding: 0;
-  padding: 0;
   background-color: color-mix(in srgb, var(--agy-theme-bg, var(--card, #0a0a0c)) 74%, transparent);
   backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 10px));
   -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 10px));
   color: var(--foreground);
   font-weight: 350;
-  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14));
+  border: 1px solid var(--agy-theme-border, var(--card-border, rgb(255 255 255 / 0.08)));
   border-radius: 24px;
   box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
   overflow: hidden;
@@ -230,7 +229,7 @@ body:not([data-csg-destination]) {
   flex-direction: column;
   isolation: isolate;
   transform-origin: center center;
-  animation: csgSettingsDialogIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: csgSettingsDialogIn 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .csg-settings-dialog-frame.is-closing,

@@ -349,49 +349,68 @@ html.agy-bg-active.agy-bg-glass #agent-input-box:focus-within {
   border-radius: 9999px;
 }
 
-/* Ensure model selector panel transform-origin matches data-side / data-align (#404) */
+/* Ensure model selector & exec mode transform-origin matches JS anchor edge (#404) */
 #csg-model-selector-panel[data-side="top"],
 [data-testid="model-selector-panel"][data-side="top"] {
-  --transform-origin: bottom center;
-  transform-origin: bottom center;
+  --transform-origin: bottom left;
+  transform-origin: bottom left;
 }
 
 #csg-model-selector-panel[data-side="top"][data-align="end"],
 [data-testid="model-selector-panel"][data-side="top"][data-align="end"] {
-  --transform-origin: bottom center;
-  transform-origin: bottom center;
+  --transform-origin: bottom right;
+  transform-origin: bottom right;
 }
 
 #csg-model-selector-panel[data-side="bottom"],
 [data-testid="model-selector-panel"][data-side="bottom"] {
-  --transform-origin: top center;
-  transform-origin: top center;
+  --transform-origin: top left;
+  transform-origin: top left;
 }
 
 #csg-model-selector-panel[data-side="bottom"][data-align="end"],
 [data-testid="model-selector-panel"][data-side="bottom"][data-align="end"],
 #csg-exec-mode-menu[data-side="bottom"][data-align="end"],
 [data-testid="execution-mode-menu"][data-side="bottom"][data-align="end"] {
-  --transform-origin: top center;
-  transform-origin: top center;
+  --transform-origin: top right;
+  transform-origin: top right;
 }
 
 #csg-exec-mode-menu[data-side="top"][data-align="start"],
 [data-testid="execution-mode-menu"][data-side="top"][data-align="start"] {
-  --transform-origin: bottom center;
-  transform-origin: bottom center;
+  --transform-origin: bottom left;
+  transform-origin: bottom left;
 }
 
 #csg-exec-mode-menu[data-side="top"][data-align="end"],
 [data-testid="execution-mode-menu"][data-side="top"][data-align="end"] {
-  --transform-origin: bottom center;
-  transform-origin: bottom center;
+  --transform-origin: bottom right;
+  transform-origin: bottom right;
 }
 
 #csg-exec-mode-menu[data-side="bottom"][data-align="start"],
 [data-testid="execution-mode-menu"][data-side="bottom"][data-align="start"] {
-  --transform-origin: top center;
-  transform-origin: top center;
+  --transform-origin: top left;
+  transform-origin: top left;
+}
+
+/* Rotate chevrons on all composer selector triggers while expanded */
+#csg-remote-switcher > svg:last-of-type,
+#csg-jail-switcher > svg:last-of-type,
+#csg-workspace-picker > svg:last-of-type,
+#csg-branch-picker > svg:last-of-type,
+[data-testid="model-selector-trigger"] [data-csg-model-chevron="1"],
+[data-testid="permissions-selector-trigger"] > svg:last-of-type {
+  transition: transform 140ms ease;
+}
+
+#csg-remote-switcher[aria-expanded="true"] > svg:last-of-type,
+#csg-jail-switcher[aria-expanded="true"] > svg:last-of-type,
+#csg-workspace-picker[aria-expanded="true"] > svg:last-of-type,
+#csg-branch-picker[aria-expanded="true"] > svg:last-of-type,
+[data-testid="model-selector-trigger"][aria-expanded="true"] [data-csg-model-chevron="1"],
+[data-testid="permissions-selector-trigger"][aria-expanded="true"] > svg:last-of-type {
+  transform: rotate(180deg);
 }
 
 /* Default Christmas appearance tokens (#316: accent #e23a3a, bg #0c1f17) */

@@ -1246,8 +1246,21 @@ export function createOnboardingController(mountEl, bridge = {}) {
       }
     }
     if (mountEl) {
-      mountEl.hidden = true;
-      if (mountEl.style) mountEl.style.display = "none";
+      const reduceMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      if (!reduceMotion && mountEl.classList?.contains("dm-onb-overlay") && !mountEl.hidden) {
+        mountEl.classList.add("is-closing");
+        window.setTimeout(() => {
+          mountEl.classList.remove("is-closing");
+          if (!state.open) {
+            mountEl.hidden = true;
+            if (mountEl.style) mountEl.style.display = "none";
+          }
+        }, 140);
+      } else {
+        mountEl.classList?.remove("is-closing");
+        mountEl.hidden = true;
+        if (mountEl.style) mountEl.style.display = "none";
+      }
     }
     const target = prevFocusEl;
     prevFocusEl = null;

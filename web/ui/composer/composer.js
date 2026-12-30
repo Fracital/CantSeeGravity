@@ -1342,6 +1342,8 @@ export class CsgComposerPalette {
     this.popoverEl = document.createElement("div");
     this.popoverEl.className = AGY_TYPEAHEAD_MENU_CLASS;
     this.popoverEl.setAttribute("role", "listbox");
+    this.popoverEl.setAttribute("aria-label", "Typeahead menu");
+    this.popoverEl.setAttribute("data-side", "top");
     this.popoverEl.setAttribute("data-mention-menu", "");
     this.popoverEl.style.position = "absolute";
     this.popoverEl.style.bottom = "calc(100% + 6px)";
@@ -2622,7 +2624,7 @@ export const PERMISSION_MODES = Object.freeze([
 const PERM_TESTID_ATTR = "data-" + "testid";
 const PERM_TESTID_VALUE = "permissions-selector-trigger";
 const AGY_PERMISSION_MENU_CLASS =
-  "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col overflow-y-auto p-1 gap-px max-w-[calc(100vw-16px)]";
+  "agy-overlay surface-glass bg-card text-foreground rounded-[12px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col overflow-y-auto p-1 gap-px max-w-[calc(100vw-16px)]";
 const AGY_PERMISSION_ITEM_CLASS =
   "agy-overlay-item group w-full pr-2 pl-2 text-left text-compact cursor-pointer outline-none no-focus-ring transition-colors select-none flex items-center rounded-md py-1.5 gap-1.5 focus:bg-secondary focus:text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground";
 
@@ -2977,6 +2979,7 @@ export class CsgPermissionModeController {
     document.querySelectorAll(".csg-popover-menu, #csg-model-selector-panel, .csg-modelpop-live, .agy-effort-flyout").forEach((el) => el.remove());
 
     const menu = document.createElement("div");
+    menu.id = "csg-exec-mode-menu";
     menu.className = AGY_PERMISSION_MENU_CLASS;
     menu.setAttribute("role", "menu");
     menu.setAttribute("aria-orientation", "vertical");
@@ -3092,11 +3095,16 @@ export class CsgPermissionModeController {
           document.body.appendChild(tip);
           const br = badgeOuter.getBoundingClientRect();
           const tr = tip.getBoundingClientRect();
-          const vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth || 1280;
-          const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 720;
-          const tipTop = br.top - tr.height - 6 >= 8 ? br.top - tr.height - 6 : br.bottom + 6;
-          tip.style.left = `${Math.round(Math.max(8, Math.min(br.left + br.width / 2 - tr.width / 2, vw - tr.width - 8)))}px`;
-          tip.style.top = `${Math.round(Math.max(8, Math.min(tipTop, Math.max(8, vh - tr.height - 8))))}px`;
+          const vv = window.visualViewport;
+          const vw = (vv && vv.width) || window.innerWidth || 1280;
+          const vh = (vv && vv.height) || window.innerHeight || 720;
+          const vx = (vv && vv.offsetLeft) || 0;
+          const vy = (vv && vv.offsetTop) || 0;
+          const side = br.top - tr.height - 6 >= vy + 8 ? "top" : "bottom";
+          const tipTop = side === "top" ? br.top - tr.height - 6 : br.bottom + 6;
+          tip.setAttribute("data-side", side);
+          tip.style.left = `${Math.round(Math.max(vx + 8, Math.min(br.left + br.width / 2 - tr.width / 2, vx + vw - tr.width - 8)))}px`;
+          tip.style.top = `${Math.round(Math.max(vy + 8, Math.min(tipTop, Math.max(vy + 8, vy + vh - tr.height - 8))))}px`;
           this._tooltipEl = tip;
         };
         badgeOuter.addEventListener("mouseenter", showTagTooltip);
@@ -4369,6 +4377,7 @@ export class CsgChatBarSwitchersController {
     this.closePopover();
     document.querySelectorAll(".csg-popover-menu").forEach((el) => el.remove());
     const menu = document.createElement("div");
+    menu.id = "csg-exec-mode-menu";
     menu.className = AGY_PERMISSION_MENU_CLASS;
     menu.setAttribute("role", "menu");
     menu.setAttribute("aria-orientation", "vertical");

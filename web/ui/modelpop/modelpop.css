@@ -76,7 +76,7 @@
   flex-direction: column;
   gap: 1px;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid var(--border);
   background-color: var(--popover, var(--card));
   color: var(--foreground);
@@ -582,7 +582,18 @@ img.agy-model-logo {
 @keyframes csgModelPopEnter {
   from {
     opacity: 0;
-    transform: translate3d(var(--csg-mp-enter-x, 0px), var(--csg-mp-enter-y, 4px), 0) scale(0.98);
+    transform: translate3d(0, var(--csg-mp-enter-y, 8px), 0) scaleY(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes csgModelFlyoutEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--csg-mp-enter-x, -8px), 0, 0) scaleX(0.95);
   }
   to {
     opacity: 1;
@@ -609,7 +620,7 @@ img.agy-model-logo {
   max-width: min(384px, calc(100vw - 24px));
   max-height: calc(100vh - 96px);
   padding: 4px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.086)));
   background-color: var(--popover, var(--agy-theme-card, var(--card, #131317)));
   backdrop-filter: none;
@@ -620,13 +631,13 @@ img.agy-model-logo {
   overflow: hidden;
   pointer-events: auto;
   --csg-mp-enter-x: 0px;
-  --csg-mp-enter-y: 4px;
-  animation: csgModelPopEnter 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --csg-mp-enter-y: 8px;
+  animation: csgModelPopEnter 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
 }
 
 .csg-modelpop-live .csg-model-picker-panel[data-side="bottom"] {
   --csg-mp-enter-x: 0px;
-  --csg-mp-enter-y: -4px;
+  --csg-mp-enter-y: -8px;
 }
 
 .csg-modelpop-live .csg-model-picker-panel[data-no-enter-anim="1"],
@@ -698,7 +709,7 @@ img.agy-model-logo {
   max-width: min(260px, calc(100vw - 24px));
   max-height: calc(100vh - 96px);
   padding: 4px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.086));
   background-color: var(--popover, var(--card, #131317));
   backdrop-filter: none;
@@ -709,14 +720,14 @@ img.agy-model-logo {
   overflow-y: auto;
   scrollbar-width: none;
   pointer-events: auto;
-  --csg-mp-enter-x: -4px;
+  --csg-mp-enter-x: -8px;
   --csg-mp-enter-y: 0px;
-  animation: csgModelPopEnter 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: csgModelFlyoutEnter 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
   z-index: 2147482100;
 }
 
 .agy-effort-flyout[data-side="left"] {
-  --csg-mp-enter-x: 4px;
+  --csg-mp-enter-x: 8px;
   --csg-mp-enter-y: 0px;
 }
 

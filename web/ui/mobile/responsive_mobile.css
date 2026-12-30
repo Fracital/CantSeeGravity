@@ -221,16 +221,25 @@
     transition: none !important;
   }
 
-  #csg-mobile-backdrop[data-visible="1"] {
+  #csg-mobile-backdrop {
     display: block !important;
-    visibility: visible !important;
-    pointer-events: auto !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
     position: fixed;
     inset: 0;
     z-index: 58;
     background: rgba(0, 0, 0, 0.48);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
+    opacity: 0;
+    transition: opacity 200ms ease, visibility 0s linear 200ms;
+  }
+
+  #csg-mobile-backdrop[data-visible="1"] {
+    visibility: visible !important;
+    pointer-events: auto !important;
+    opacity: 1;
+    transition: opacity 200ms ease, visibility 0s linear 0s;
   }
 }
 
@@ -916,6 +925,11 @@
     background: transparent !important;
   }
 
+  /* Keep overview contents mounted during 280ms mobile sheet slide-down */
+  html body:not([data-aux-open="true"]) [data-testid="aux-pane-overview"] {
+    display: flex !important;
+  }
+
   #csg-mobile-aux-chrome {
     display: flex !important;
     visibility: visible !important;
@@ -1192,8 +1206,9 @@
     overflow-y: hidden !important;
     scrollbar-width: none !important;
     -webkit-overflow-scrolling: touch;
-    margin-bottom: 4px !important;
-    padding: 0 4px 2px !important;
+    margin-bottom: -2px !important;
+    margin-top: -8px !important;
+    padding: 8px 4px 8px !important;
     box-sizing: border-box !important;
   }
 
@@ -1244,7 +1259,9 @@
     gap: 5px;
     width: 100%;
     margin-inline: auto;
-    padding: 0 4px 6px 4px;
+    margin-top: -5px;
+    margin-bottom: -3px;
+    padding: 9px 4px 9px 4px;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
@@ -1656,27 +1673,42 @@
   }
 
   /* Reusable Frosted Mobile Bottom Sheets (More, Long-Press Context, Target Switcher) */
-  .csg-mobile-sheet-root {
+  html body .csg-mobile-sheet-root[role="dialog"] {
     display: flex !important;
     visibility: visible !important;
     pointer-events: auto !important;
     position: fixed;
     inset: 0;
-    z-index: 2147482150;
+    z-index: 2147482150 !important;
     flex-direction: column;
     justify-content: flex-end;
-    background: rgba(0, 0, 0, 0.62);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: rgba(0, 0, 0, 0.62) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
     animation: csg-m-fade-in 160ms ease-out;
   }
 
-  .csg-mobile-sheet-root.csg-m-sheet-modal {
+  html body .csg-mobile-sheet-root.csg-m-sheet-modal[role="dialog"] {
     justify-content: flex-start;
     padding: env(safe-area-inset-top, 0px) 0 0 0;
-    background: color-mix(in srgb, var(--background, #05000a) 90%, transparent);
-    backdrop-filter: blur(12px) saturate(1.25);
-    -webkit-backdrop-filter: blur(12px) saturate(1.25);
+    background: color-mix(in srgb, var(--background, #05000a) 90%, transparent) !important;
+    backdrop-filter: blur(12px) saturate(1.25) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(1.25) !important;
+  }
+
+  .csg-mobile-sheet-root.is-closing {
+    pointer-events: none !important;
+    animation: csg-m-fade-out 160ms ease-in forwards;
+  }
+
+  .csg-mobile-sheet-root.is-closing .csg-mobile-sheet-panel {
+    animation: csg-m-sheet-down 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .csg-mobile-sheet-root.is-closing .csg-mobile-sheet-panel.csg-m-full {
+    animation: none;
   }
 
   .csg-mobile-sheet-panel {
@@ -1714,7 +1746,6 @@
     -webkit-backdrop-filter: none;
     box-shadow: none;
     padding: 8px 12px calc(16px + env(safe-area-inset-bottom, 0px)) 12px;
-    animation: csg-m-fade-in 180ms ease-out;
   }
 
   .csg-m-sheet-head {
@@ -2191,7 +2222,11 @@
   #csg-mobile-quick-bar .csg-m-qchip::after {
     content: "";
     position: absolute;
-    inset: -9px 0;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
   }
 
   /* Composer bottom toolbar: 44px touch targets for all 5 controls without overflowing 360px/375px viewports */
@@ -2397,6 +2432,24 @@
     }
     to {
       transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes csg-m-fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes csg-m-sheet-down {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(0, 100%, 0);
     }
   }
 }

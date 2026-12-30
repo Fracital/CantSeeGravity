@@ -60,6 +60,14 @@
     return s;
   }
 
+  const REAL_PLAN_TIER_RE = /^(?:ai\s+)?(?:ultra|pro|max|plus|team(?:\s+standard|\s+premium)?|enterprise|business|hobby)$/i;
+
+  function extractRealPlanTier(rawTier) {
+    const s = String(rawTier || "").trim();
+    if (!s || !REAL_PLAN_TIER_RE.test(s)) return "";
+    return s;
+  }
+
   function readSavedProfile() {
     try {
       const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY);
@@ -68,8 +76,28 @@
       if (!parsed || typeof parsed !== "object") return null;
       return {
         displayName: cleanDisplayName(parsed.displayName || parsed.display_name || parsed.name || ""),
+        tierLabel: cleanDisplayName(parsed.tierLabel || parsed.badgeLabel || parsed.badge || ""),
         avatarSrc: sanitizeAvatarSrc(parsed.avatarSrc || parsed.avatarUrl || parsed.avatar_url || parsed.avatar || "")
       };
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function saveLocalProfilePatch(patch) {
+    try {
+      let cur = {};
+      const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") cur = parsed;
+      }
+      const next = Object.assign({}, cur, patch || {});
+      window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(next));
+      try {
+        window.dispatchEvent(new CustomEvent("csg:profile-changed", { detail: { profile: next } }));
+      } catch (_e) {}
+      return next;
     } catch (_e) {
       return null;
     }
@@ -82,14 +110,15 @@
       raw.displayName || raw.display_name || raw.username || raw.user_name || raw.name || (email ? email.split("@")[0] : "")
     );
     if (!rawName && !email) return null;
+    const realTier = extractRealPlanTier(raw.plan || raw.tier || raw.planTier || raw.shortTier);
     return {
       id: "puter:" + String(raw.uuid || raw.id || rawName || email),
       email,
       displayName: rawName || email,
       provider: "puter",
-      planTier: String(raw.plan || "Puter"),
-      shortTier: "Puter",
-      planKey: "puter",
+      planTier: realTier || "Puter",
+      shortTier: realTier,
+      planKey: realTier ? realTier.toLowerCase().replace(/\s+/g, "-") : "guest",
       role: "primary",
       quotaPct: 100,
       avatarSrc: sanitizeAvatarSrc(raw.avatarUrl || raw.avatar_url || raw.avatar || raw.picture || "")
@@ -211,7 +240,7 @@
       "@keyframes csg-acct-sub-in-left{from{opacity:0;transform:translate3d(8px,0,0) scaleX(0.95);}to{opacity:1;transform:none;}}" +
       "#agy-account-menu{" +
       "position:fixed;z-index:2147483000;min-width:248px;max-width:290px;width:max-content;" +
-      "max-height:calc(100vh - 24px);overflow:visible;padding:6px;gap:normal;border-radius:10px;" +
+      "max-height:calc(100vh - 24px);overflow:visible;padding:6px;gap:normal;border-radius:12px;" +
       "background:var(--card,var(--agy-theme-card,var(--agy-theme-surface,#0e0e11)));" +
       "color:var(--agy-theme-fg,var(--foreground,#f3f4f6));" +
       "border:1px solid rgba(255,255,255,0.14);" +
@@ -219,9 +248,9 @@
       "font-family:var(--font-sans,'Google Sans Flex','Google Sans',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif);" +
       "font-size:14px;font-weight:350;line-height:1.35;-webkit-font-smoothing:antialiased;" +
       "user-select:none;contain:layout style;box-sizing:border-box;" +
-      "transform-origin:bottom center;" +
+      "transform-origin:bottom left;" +
       "}" +
-      "#agy-account-menu:not([hidden]){animation:csg-acct-menu-in 160ms cubic-bezier(0.34,1.35,0.64,1);}" +
+      "#agy-account-menu:not([hidden]){animation:csg-acct-menu-in 160ms cubic-bezier(0.34,1.35,0.64,1) both;}" +
       "#agy-account-menu[hidden]{display:none !important;}" +
       "#agy-account-menu .agy-menu-compact-head{display:flex;align-items:baseline;gap:6px;padding:8px 10px 6px;}" +
       "#agy-account-menu .agy-menu-title{font-size:13px;font-weight:600;letter-spacing:0.01em;color:var(--agy-theme-fg,var(--foreground,#f3f4f6));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}" +
@@ -247,7 +276,7 @@
       "#agy-account-menu .agy-menu-item-left{display:inline-flex;align-items:center;gap:8px;min-width:0;}" +
       "#agy-account-menu .agy-menu-check{display:inline-flex;align-items:center;justify-content:center;width:14px;flex:0 0 14px;font-size:12px;font-weight:700;color:var(--agy-theme-accent,var(--primary,#8ab4f8));line-height:1;opacity:0.95;}" +
       "#agy-account-menu .agy-menu-item-right{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;color:var(--agy-theme-fg-muted,rgba(243,244,246,0.7));font-size:11.5px;}" +
-      "#agy-account-menu .agy-menu-item-chev{font-size:14px;line-height:1;opacity:0.7;}" +
+      "#agy-account-menu .agy-menu-item-chev{display:inline-flex;font-size:14px;line-height:1;opacity:0.7;transition:transform 140ms ease,opacity 120ms ease;}" +
       "#agy-account-menu .agy-menu-submenu{" +
       "position:absolute;top:-6px;left:calc(100% + 11px);min-width:216px;max-width:calc(100vw - 24px);" +
       "overflow-y:auto;padding:6px;border-radius:12px;box-sizing:border-box;" +
@@ -265,7 +294,7 @@
       "#agy-account-menu .agy-menu-submenu[data-side='left']::before{left:auto;right:-18px;}" +
       "#agy-account-menu .agy-menu-item-wrap[data-open='1']>.agy-menu-submenu{display:flex;animation:csg-acct-sub-in 160ms cubic-bezier(0.34,1.35,0.64,1) both;}" +
       "#agy-account-menu .agy-menu-item-wrap[data-open='1']>.agy-menu-submenu[data-side='left']{animation:csg-acct-sub-in-left 160ms cubic-bezier(0.34,1.35,0.64,1) both;}" +
-      "@media (prefers-reduced-motion:reduce){#agy-account-menu,#agy-account-menu .agy-menu-submenu,#agy-account-menu .agy-menu-item,button#sidebar-account-footer-button.agy-button,button#sidebar-account-footer-button .agy-sidebar-profile-chevron{animation:none !important;transition:none !important;}}" +
+      "@media (prefers-reduced-motion:reduce){#agy-account-menu,#agy-account-menu .agy-menu-submenu,#agy-account-menu .agy-menu-item,[data-agy-usage-popover='1'],button#sidebar-account-footer-button.agy-button,button#sidebar-account-footer-button .agy-sidebar-profile-chevron{animation:none !important;transition:none !important;}}" +
       "#agy-account-menu .agy-menu-submenu.agy-menu-usage-submenu{min-width:340px;width:max-content;max-width:min(560px,calc(100vw - 24px));max-height:min(72vh,520px);padding:8px;}" +
       "#agy-account-menu .agy-menu-usage-loading,[data-agy-usage-popover='1'] .agy-menu-usage-loading{padding:8px 10px;font-size:12px;color:var(--muted-foreground,var(--agy-theme-fg-muted,#87888F));}" +
       ".agy-usage-matrix{display:flex;flex-direction:column;gap:2px;padding:4px 2px 2px;min-width:340px;max-width:min(560px,calc(100vw - 40px));}" +
@@ -300,6 +329,7 @@
       ".agy-usage-pct-warn{color:var(--warning,#f3c949);font-weight:500;}" +
       ".agy-usage-pct-muted{color:var(--muted-foreground);}" +
       "[data-agy-usage-popover='1']{position:fixed;z-index:2147482600;width:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 24px);overflow-y:auto;padding:10px 12px;border-radius:12px;background:var(--popover,var(--agy-theme-card,var(--card,#0e0e11)));backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--agy-theme-fg,var(--foreground,#f3f4f6));border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 16px 40px rgba(0,0,0,0.42),0 2px 10px rgba(0,0,0,0.24);font-family:var(--font-sans,'Google Sans Flex','Google Sans',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif);font-size:14px;box-sizing:border-box;}" +
+      "div[data-agy-usage-popover='1']:not([hidden]){transform-origin:top right;animation:csgPopupInBottom 160ms cubic-bezier(0.34,1.35,0.64,1) both;}" +
       "div[data-agy-usage-popover='1'][hidden]{display:none;}";
     document.head.appendChild(style);
   }
@@ -1327,25 +1357,41 @@
 
     function getActive() {
       const profile = readSavedProfile();
+      const localDisplayName = (profile && cleanDisplayName(profile.displayName)) || DEFAULT_GUEST_NAME;
+      const localTierLabel = (profile && cleanDisplayName(profile.tierLabel)) || DEFAULT_GUEST_TIER;
+      const localAvatarSrc = (profile && sanitizeAvatarSrc(profile.avatarSrc)) || DEFAULT_AVATAR_SRC;
       const storePrimary = accounts.find((a) => a.role === "primary") || accounts[0] || null;
       if (storePrimary) {
-        const cleanName = cleanDisplayName(storePrimary.displayName) || (profile && profile.displayName) || DEFAULT_GUEST_NAME;
-        const avatarSrc = sanitizeAvatarSrc(storePrimary.avatarSrc) || (profile && profile.avatarSrc) || DEFAULT_AVATAR_SRC;
-        const shortTier = cleanDisplayName(storePrimary.shortTier) || DEFAULT_GUEST_TIER;
+        const realTier =
+          extractRealPlanTier(storePrimary.shortTier) ||
+          extractRealPlanTier(storePrimary.planTier) ||
+          extractRealPlanTier(storePrimary.planKey);
+        const resolvedTier = realTier || localTierLabel;
         return Object.assign({}, storePrimary, {
-          displayName: cleanName,
-          shortTier,
-          planKey: storePrimary.planKey || shortTier.toLowerCase(),
-          avatarSrc
+          displayName: localDisplayName,
+          shortTier: resolvedTier,
+          planKey: realTier ? realTier.toLowerCase().replace(/\s+/g, "-") : "guest",
+          avatarSrc: localAvatarSrc
         });
       }
       if (puterAccount) {
+        const realTier =
+          extractRealPlanTier(puterAccount.shortTier) ||
+          extractRealPlanTier(puterAccount.planTier);
+        const resolvedTier = realTier || localTierLabel;
         return Object.assign({}, puterAccount, {
-          displayName: puterAccount.displayName || (profile && profile.displayName) || DEFAULT_GUEST_NAME,
-          avatarSrc: puterAccount.avatarSrc || (profile && profile.avatarSrc) || DEFAULT_AVATAR_SRC
+          displayName: localDisplayName,
+          shortTier: resolvedTier,
+          planKey: realTier ? realTier.toLowerCase().replace(/\s+/g, "-") : "guest",
+          avatarSrc: localAvatarSrc
         });
       }
-      return makeGuestAccount(profile);
+      return Object.assign({}, makeGuestAccount(profile), {
+        displayName: localDisplayName,
+        shortTier: localTierLabel,
+        planKey: "guest",
+        avatarSrc: localAvatarSrc
+      });
     }
 
     let menu = document.getElementById("agy-account-menu");
@@ -1854,9 +1900,12 @@
 
       menu.textContent = "";
 
-      /* Verbatim compact header: .agy-menu-compact-head */
+      /* Verbatim compact header: .agy-menu-compact-head with inline edit toggle for Display Name & Badge */
       const head = document.createElement("div");
       head.className = "agy-menu-compact-head";
+      head.style.justifyContent = "space-between";
+      const headLeft = document.createElement("div");
+      headLeft.style.cssText = "display:flex;align-items:baseline;gap:6px;min-width:0;flex:1 1 auto;";
       const titleEl = document.createElement("span");
       titleEl.className = "agy-menu-title";
       titleEl.textContent = cleanDisplayName(active && active.displayName) || DEFAULT_GUEST_NAME;
@@ -1864,9 +1913,80 @@
       planEl.className = "agy-menu-plan";
       planEl.setAttribute("data-plan", planKey);
       planEl.textContent = "\u00b7 " + (cleanDisplayName(active && active.shortTier) || DEFAULT_GUEST_TIER);
-      head.appendChild(titleEl);
-      head.appendChild(planEl);
+      headLeft.appendChild(titleEl);
+      headLeft.appendChild(planEl);
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.setAttribute("aria-label", "Edit profile label");
+      editBtn.setAttribute("title", "Edit name and badge");
+      editBtn.dataset.testid = "profile-edit-toggle";
+      editBtn.style.cssText = "border:0;background:transparent;color:var(--muted-foreground);cursor:pointer;padding:2px 4px;border-radius:6px;display:inline-flex;align-items:center;flex-shrink:0;";
+      editBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-527q12-11 26.5-17t30.5-6q16 0 31 6t26 18l55 56q12 11 17.5 26t5.5 30q0 16-5.5 30.5T817-647L290-120H120Zm640-584-56-56 56 56Zm-141 85-28-29 57 57-29-28Z"/></svg>';
+      head.appendChild(headLeft);
+      head.appendChild(editBtn);
       menu.appendChild(head);
+
+      const editForm = document.createElement("form");
+      editForm.dataset.testid = "profile-inline-editor";
+      editForm.hidden = true;
+      editForm.style.cssText = "display:none;flex-direction:column;gap:6px;padding:4px 8px 8px;";
+      const nameInp = document.createElement("input");
+      nameInp.type = "text";
+      nameInp.setAttribute("aria-label", "Display Name");
+      nameInp.placeholder = DEFAULT_GUEST_NAME;
+      nameInp.value = cleanDisplayName(active && active.displayName) || DEFAULT_GUEST_NAME;
+      nameInp.style.cssText = "width:100%;height:28px;padding:0 8px;border-radius:6px;border:1px solid var(--border,rgba(255,255,255,0.14));background:var(--input,var(--agy-theme-input-bg,rgba(0,0,0,0.3)));color:var(--foreground);font-size:12px;box-sizing:border-box;outline:none;";
+      const tierInp = document.createElement("input");
+      tierInp.type = "text";
+      tierInp.setAttribute("aria-label", "Badge Label");
+      tierInp.placeholder = DEFAULT_GUEST_TIER;
+      const savedProfNow = readSavedProfile();
+      tierInp.value = (savedProfNow && savedProfNow.tierLabel) || DEFAULT_GUEST_TIER;
+      tierInp.style.cssText = nameInp.style.cssText;
+      const btnRow = document.createElement("div");
+      btnRow.style.cssText = "display:flex;justify-content:flex-end;gap:6px;";
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.textContent = "Cancel";
+      cancelBtn.style.cssText = "height:24px;padding:0 8px;border-radius:6px;border:1px solid var(--border,rgba(255,255,255,0.14));background:transparent;color:var(--muted-foreground);font-size:11px;cursor:pointer;";
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "submit";
+      saveBtn.textContent = "Save";
+      saveBtn.style.cssText = "height:24px;padding:0 10px;border-radius:6px;border:0;background:var(--primary,#d6006c);color:var(--primary-foreground,#fff);font-size:11px;font-weight:500;cursor:pointer;";
+      btnRow.appendChild(cancelBtn);
+      btnRow.appendChild(saveBtn);
+      editForm.appendChild(nameInp);
+      editForm.appendChild(tierInp);
+      editForm.appendChild(btnRow);
+      editBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const show = editForm.hidden;
+        editForm.hidden = !show;
+        editForm.style.display = show ? "flex" : "none";
+        if (show) {
+          nameInp.focus();
+          nameInp.select();
+        }
+      });
+      cancelBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        editForm.hidden = true;
+        editForm.style.display = "none";
+      });
+      editForm.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        saveLocalProfilePatch({
+          displayName: cleanDisplayName(nameInp.value) || DEFAULT_GUEST_NAME,
+          tierLabel: cleanDisplayName(tierInp.value) || DEFAULT_GUEST_TIER
+        });
+        editForm.hidden = true;
+        editForm.style.display = "none";
+        refreshAll();
+      });
+      menu.appendChild(editForm);
 
       const div1 = document.createElement("div");
       div1.className = "agy-m3-divider";

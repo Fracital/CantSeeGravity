@@ -105,7 +105,7 @@ function createIconSvg(iconId, size = 16, className = "text-secondary-foreground
 
 const selTestId = (v) => `[data-${"testid"}="${v}"]`;
 
-const POPUP_BASE_CLASS = "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]";
+const POPUP_BASE_CLASS = "agy-overlay bg-card text-foreground rounded-[12px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]";
 const ITEM_BASE_CLASS = "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md";
 
 export const CTX_FILES_MENUS = Object.freeze([
@@ -903,7 +903,9 @@ export function attachCtxFilesMenus(rootEl, state = createCtxFilesState()) {
     sub.setAttribute("data-side", "right");
     sub.setAttribute("data-align", "start");
     sub.setAttribute("data-nested", "");
+    sub.setAttribute("data-open", "");
     sub.setAttribute("data-testid", "context-menu-submenu-popup");
+    sub.style.setProperty("--transform-origin", "left top");
     sub.className = POPUP_BASE_CLASS;
     sub.addEventListener("contextmenu", (ev) => {
       ev.preventDefault();

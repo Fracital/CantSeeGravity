@@ -578,7 +578,11 @@ body {
   background: transparent;
   color: var(--secondary-foreground);
   cursor: pointer;
-  transition: color 150ms ease;
+  transition: color 120ms ease, background-color 120ms ease, transform 90ms ease;
+}
+
+.csg-command-copy:active {
+  transform: scale(0.94);
 }
 
 .csg-command-copy:hover {
@@ -586,10 +590,20 @@ body {
   background-color: var(--secondary, rgba(255, 255, 255, 0.075));
 }
 
+.csg-command-copy:focus-visible,
+.csg-action-btn:focus-visible,
+#csg-slot-chat [data-testid="user-message-actions"] button:focus-visible,
+.csg-live-chat-thread [data-testid="user-message-actions"] button:focus-visible {
+  outline: 1.5px solid var(--nux-focus-ring, color-mix(in srgb, var(--foreground) 26%, transparent));
+  outline-offset: 1px;
+}
+
 .csg-command-copy.is-copied,
 .csg-command-copy[data-copied="1"],
 [data-csg-action="chat.user.copy"].is-copied,
-[data-csg-action="chat.user.copy"][data-copied="1"] {
+[data-csg-action="chat.user.copy"][data-copied="1"],
+[data-csg-action="chat.message.copy"].is-copied,
+[data-csg-action="chat.message.copy"][data-copied="1"] {
   color: var(--success, #4ade80);
 }
 
@@ -2362,6 +2376,9 @@ body[data-agy-theme] .agy-scroll-bottom:active,
 }
 
 /* Wave 42b: verbatim compaction divider fallback */
+.csg-compaction-divider svg {
+  transition: transform 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
 .csg-compaction-divider svg.rotate-90 {
   transform: rotate(90deg);
 }

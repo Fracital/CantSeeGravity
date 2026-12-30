@@ -103,6 +103,26 @@ html[data-onboarding-standalone="1"] body {
   }
 }
 
+@keyframes dm-onb-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes dm-onb-shell-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.97); }
+}
+
+.dm-onb-root.dm-onb-overlay.is-closing {
+  animation: dm-onb-backdrop-out 140ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+  pointer-events: none;
+}
+
+.dm-onb-root.dm-onb-overlay.is-closing .dm-onb-shell {
+  animation: dm-onb-shell-out 140ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+  pointer-events: none;
+}
+
 .dm-onb-root.dm-onb-overlay {
   position: fixed;
   inset: 0;

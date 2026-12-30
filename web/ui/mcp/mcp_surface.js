@@ -691,8 +691,8 @@ export function mountMcpSurface(root, initialOptions = {}) {
       ${
         cfgServer
           ? `
-        <div class="csg-modal-backdrop" role="dialog" aria-modal="true">
-          <div class="csg-modal-box" data-testid="mcp-config-modal">
+        <div class="csg-modal-backdrop" data-modal-backdrop="close-config">
+          <div class="csg-modal-box" role="dialog" aria-modal="true" aria-label="Configure ${esc(cfgServer.displayName)}" data-testid="mcp-config-modal">
             <h3 class="m-0 text-base font-semibold">Configure ${esc(cfgServer.displayName)}</h3>
             <div class="flex flex-col gap-1" data-testid="mcp-config-variable" data-variable-name="${esc(cfgServer.configVar.name)}">
               <label class="text-xs text-secondary-foreground" >${esc(cfgServer.configVar.title)}</label>
@@ -711,8 +711,8 @@ export function mountMcpSurface(root, initialOptions = {}) {
       ${
         state.revokeAllModalOpen
           ? `
-        <div class="csg-modal-backdrop" role="dialog" aria-modal="true">
-          <div class="csg-modal-box" data-testid="plugin-permission-revoke-all-modal">
+        <div class="csg-modal-backdrop" data-modal-backdrop="close-revoke-all">
+          <div class="csg-modal-box" role="dialog" aria-modal="true" aria-label="Revoke all plugin permissions" data-testid="plugin-permission-revoke-all-modal">
             <h3 class="m-0 text-base font-semibold">Revoke all plugin permissions?</h3>
             <p class="m-0 text-xs text-secondary-foreground">Included default permissions remain active; all user-granted scopes will be revoked.</p>
             <div class="flex items-center justify-end gap-2">
@@ -873,7 +873,18 @@ export function mountMcpSurface(root, initialOptions = {}) {
   }
 
   const onClick = (e) => {
-    const el = e.target.closest("[data-action]");
+    const t = e.target;
+    if (t && t.dataset && t.dataset.modalBackdrop === "close-config") {
+      state.configServerId = null;
+      render();
+      return;
+    }
+    if (t && t.dataset && t.dataset.modalBackdrop === "close-revoke-all") {
+      state.revokeAllModalOpen = false;
+      render();
+      return;
+    }
+    const el = t && t.closest ? t.closest("[data-action]") : null;
     if (!el) return;
     const action = el.dataset.action;
 
@@ -1031,6 +1042,21 @@ export function mountMcpSurface(root, initialOptions = {}) {
     }
   };
   root.addEventListener("click", onClick);
+  const onMcpKeyDown = (ev) => {
+    if (ev.key !== "Escape") return;
+    if (state.configServerId !== null) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      state.configServerId = null;
+      render();
+    } else if (state.revokeAllModalOpen) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      state.revokeAllModalOpen = false;
+      render();
+    }
+  };
+  document.addEventListener("keydown", onMcpKeyDown);
 
   const STORAGE_KEY = "csg.mcp.pane.state.v1";
 

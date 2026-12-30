@@ -603,7 +603,7 @@ const ICON_SIDECAR_SWARM_HTML =
   `<img src="${SWARM_BOARD_ICON_URI}" alt="" class="w-full h-full rounded-sm object-contain" />` +
   `</span>`;
 const ICON_WORKED_FOR_CHEVRON_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="csg-wf-chevron h-3.5 w-3.5 shrink-0 transition-transform duration-200 text-muted-foreground group-hover:text-secondary-foreground">' +
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="csg-wf-chevron h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-secondary-foreground">' +
   '<path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"></path>' +
   "</svg>";
 const ICON_SCROLL_DOWN_SVG =
@@ -4488,6 +4488,7 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
         const isOpen = head.getAttribute("aria-expanded") !== "true";
         setCollapsiblePanelState(drawer, isOpen);
         head.setAttribute("aria-expanded", isOpen ? "true" : "false");
+        head.setAttribute("data-state", isOpen ? "open" : "closed");
         if (rowChev) {
           rowChev.classList.toggle("rotate-90", isOpen);
           rowChev.classList.toggle("text-secondary-foreground", isOpen);
@@ -5309,9 +5310,10 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     copyBtn.setAttribute("data-csg-action", "chat.message.copy");
     copyBtn.dataset.csgActionBound = "1";
     copyBtn.setAttribute("aria-label", "Copy");
-    copyBtn.title = "Copy";
+    copyBtn.setAttribute("data-csg-tooltip", "Copy");
     copyBtn.innerHTML = ICON_COPY_SVG;
     copyBtn.addEventListener("click", () => {
+      if (copyBtn.__csgCopyResetTimer) clearTimeout(copyBtn.__csgCopyResetTimer);
       if (typeof navigator !== "undefined" && navigator.clipboard) {
         navigator.clipboard.writeText(turn.content || "").catch(() => {});
       }
@@ -5323,10 +5325,17 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       });
       copyBtn.innerHTML = ICON_CHECK_SVG;
       copyBtn.setAttribute("aria-label", "Copied");
-      setTimeout(() => {
+      copyBtn.setAttribute("data-csg-tooltip", "Copied");
+      copyBtn.dataset.copied = "1";
+      copyBtn.classList.add("is-copied");
+      copyBtn.__csgCopyResetTimer = setTimeout(() => {
+        copyBtn.__csgCopyResetTimer = null;
         copyBtn.innerHTML = ICON_COPY_SVG;
         copyBtn.setAttribute("aria-label", "Copy");
-      }, 2000);
+        copyBtn.setAttribute("data-csg-tooltip", "Copy");
+        delete copyBtn.dataset.copied;
+        copyBtn.classList.remove("is-copied");
+      }, 1500);
     });
     btnGroup.appendChild(copyBtn);
 

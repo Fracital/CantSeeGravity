@@ -218,7 +218,7 @@ function closeActiveMobileSheet() {
     activeMobileSheetClose = null;
     try { fn("programmatic"); } catch (_) {}
   }
-  const leftovers = document.querySelectorAll(".csg-mobile-sheet-root");
+  const leftovers = document.querySelectorAll(".csg-mobile-sheet-root:not(.is-closing)");
   for (const el of leftovers) el.remove();
 }
 
@@ -239,7 +239,14 @@ function createSheetRoot({ full = false, id = "", ariaLabel = "Sheet", onClose =
     if (activeMobileSheetClose === close) activeMobileSheetClose = null;
     document.removeEventListener("keydown", onSheetKeyDown, true);
     window.CSGOverlayCoordinator?.release?.("mobile-sheet");
-    root.remove();
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const finishRemove = () => { if (root.isConnected) root.remove(); };
+    if (reason === "programmatic" || reduceMotion) {
+      finishRemove();
+    } else {
+      root.classList.add("is-closing");
+      window.setTimeout(finishRemove, full ? 165 : 210);
+    }
     if (typeof onClose === "function") {
       try { onClose(reason); } catch (_) {}
     }
@@ -1443,7 +1450,8 @@ function initMobileResponsive() {
     const hooks = getHooks();
     const { panel, close } = createSheetRoot({ full: true, id: "csg-mobile-quick-switcher", ariaLabel: "Quick Switcher" });
     if (activeDockTab === "more") {
-      setActiveDock(body.dataset.auxOpen === "true" ? (currentAuxKind || "chats").toLowerCase() : "chats");
+      const k = String(currentAuxKind || "").toLowerCase();
+      setActiveDock(body.dataset.auxOpen === "true" && (k === "swarm" || k === "terminal" || k === "files") ? k : "chats");
     }
     let activeCat = initialCat;
     let activeIdx = -1;
@@ -1933,12 +1941,19 @@ function initMobileResponsive() {
     syncSidebarNavCurrent();
     syncTitleAndTarget();
     if (getViewportMode() === "mobile" && body.dataset.auxOpen !== "true") {
-      delete body.dataset.mAuxKind;
+      if (body.dataset.mAuxCloseTimer) window.clearTimeout(Number(body.dataset.mAuxCloseTimer));
+      const closingTimer = window.setTimeout(() => {
+        if (body.dataset.auxOpen !== "true") delete body.dataset.mAuxKind;
+      }, 300);
+      body.dataset.mAuxCloseTimer = String(closingTimer);
       const activeBtn = dock.querySelector('[data-active="1"]');
       const activeId = activeBtn?.getAttribute("data-m-dock-tab") || "";
       if (activeId === "terminal" || activeId === "swarm" || activeId === "files") {
         setActiveDock("chats");
       }
+    } else if (body.dataset.mAuxCloseTimer) {
+      window.clearTimeout(Number(body.dataset.mAuxCloseTimer));
+      delete body.dataset.mAuxCloseTimer;
     }
   }).observe(body, {
     attributes: true,

@@ -2249,11 +2249,21 @@ function setupPwaInstall() {
     syncModalPwaAttr();
 
     const closeModal = () => {
-      backdrop.remove();
       document.removeEventListener("keydown", onEsc, true);
       window.removeEventListener("csg:pwa-installable", syncModalPwaAttr);
-      if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === "function") {
-        try { prevFocus.focus({ preventScroll: true }); } catch (_) { prevFocus.focus(); }
+      const reduceMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      const finish = () => {
+        backdrop.remove();
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === "function") {
+          try { prevFocus.focus({ preventScroll: true }); } catch (_) { prevFocus.focus(); }
+        }
+      };
+      if (!reduceMotion && backdrop.isConnected) {
+        backdrop.classList.add("is-closing");
+        card.classList.add("is-closing");
+        window.setTimeout(finish, 140);
+      } else {
+        finish();
       }
     };
     backdrop._csgCloseModal = closeModal;
@@ -2805,6 +2815,13 @@ function setupShellDropdownsAndProjects() {
       }
     }
     pop.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closePopover();
+        if (trigger && typeof trigger.focus === "function") trigger.focus();
+        return;
+      }
       const menuItems = Array.from(pop.querySelectorAll('[role="menuitem"]:not([disabled])'));
       if (!menuItems.length) return;
       const curIdx = menuItems.indexOf(document.activeElement);
@@ -2829,24 +2846,9 @@ function setupShellDropdownsAndProjects() {
         ev.stopPropagation();
         const delta = ev.shiftKey ? -1 : 1;
         menuItems[(curIdx + delta + menuItems.length) % menuItems.length].focus();
-      } else if (ev.key === "Escape") {
-        ev.preventDefault();
-        ev.stopPropagation();
-        closePopover();
-        if (trigger && typeof trigger.focus === "function") trigger.focus();
       }
     });
-    if (!document.getElementById("csg-popover-anim-style")) {
-      const animStyle = document.createElement("style");
-      animStyle.id = "csg-popover-anim-style";
-      animStyle.textContent =
-        "@keyframes csgPopoverInTop{from{opacity:0;transform:translate3d(0,8px,0) scaleY(0.95);}to{opacity:1;transform:none;}}" +
-        "@keyframes csgPopoverInBottom{from{opacity:0;transform:translate3d(0,-8px,0) scaleY(0.95);}to{opacity:1;transform:none;}}" +
-        ".csg-popover-menu[data-csg-side=\"top\"]{transform-origin:bottom center;animation:csgPopoverInTop 150ms cubic-bezier(0.16,1,0.3,1);}" +
-        ".csg-popover-menu[data-csg-side=\"bottom\"]{transform-origin:top center;animation:csgPopoverInBottom 150ms cubic-bezier(0.16,1,0.3,1);}" +
-        "@media (prefers-reduced-motion:reduce){.csg-popover-menu[data-csg-side]{animation:none !important;opacity:1;transform:none;}}";
-      document.head.appendChild(animStyle);
-    }
+    /* Animation handled by shell_append.css (.csg-popover-menu[data-csg-side]) */
     document.body.appendChild(pop);
     const positionPopover = () => {
       if (!pop.isConnected || !trigger || !trigger.isConnected) return;
@@ -3667,10 +3669,15 @@ function setupShellDropdownsAndProjects() {
       closePopover();
       const rect = logoBtn.getBoundingClientRect();
       const menu = document.createElement("div");
+      menu.id = "app-logo-menu";
       menu.setAttribute("role", "menu");
       menu.setAttribute("aria-label", "Application Menu");
-      menu.className = "bg-popover border border-border rounded-xl shadow-lg p-1 text-sm select-none";
-      menu.style.cssText = `position:fixed;left:${Math.round(rect.left)}px;top:${Math.round(rect.bottom + 6)}px;min-width:180px;z-index:2147483000;`;
+      menu.setAttribute("data-side", "bottom");
+      menu.setAttribute("data-align", "start");
+      menu.setAttribute("data-open", "");
+      menu.style.setProperty("--transform-origin", "top left");
+      menu.className = "agy-overlay surface-glass bg-popover border border-border rounded-xl shadow-lg p-1 text-sm select-none";
+      menu.style.cssText = `position:fixed;left:${Math.round(rect.left)}px;top:${Math.round(rect.bottom + 6)}px;min-width:180px;z-index:2147483000;--transform-origin:top left;overflow:visible !important;`;
       const chevronSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-60"><path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"/></svg>';
       const fileMenuIconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-75"><path d="M180-160q-24.75,0-42.37-17.63T120-220V-740q0-24.75 17.63-42.37T180-800H400l60,60H780q24.75,0 42.37,17.63T840-680v460q0,24.75-17.63,42.37T780-160H180Zm0-60H780V-680H435.38l-60-60H180v520Z"/></svg>';
       const zoomMenuIconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-75"><path d="M784-120L532-372q-30,24-69,38t-83,14q-109,0-184.5-75.5T120-580t75.5-184.5T380-840t184.5,75.5T640-580q0,44-14,83t-38,69L840-176l-56,56ZM380-400q75,0 127.5-52.5T560-580t-52.5-127.5T380-760t-127.5,52.5T200-580t52.5,127.5T380-400Zm-30-80v-70h-70v-60h70v-70h60v70h70v60h-70v70h-60Z"/></svg>';
@@ -3683,22 +3690,29 @@ function setupShellDropdownsAndProjects() {
         trigger.innerHTML = `<span class="flex items-center gap-2">${iconSvg}<span>${escapeChatHtml(title)}</span></span>${chevronSvg}`;
         const sub = document.createElement("div");
         sub.setAttribute("role", "menu");
-        sub.className = "hidden bg-popover border border-border rounded-xl shadow-lg p-1";
-        sub.style.cssText = "display:none;position:absolute;left:100%;top:-4px;margin-left:4px;min-width:204px;z-index:2147483010;";
+        sub.setAttribute("data-side", "right");
+        sub.setAttribute("data-logo-sub", "1");
+        sub.className = "agy-overlay surface-glass csg-menu-submenu-panel hidden bg-popover border border-border rounded-xl shadow-lg p-1";
+        sub.style.cssText = "display:none;position:absolute;left:100%;top:-4px;margin-left:4px;min-width:204px;z-index:2147483010;--transform-origin:left top;";
         for (const it of items) sub.appendChild(buildSubmenuRow(it.label, it.shortcut, it.onRun, closePopover));
         wrap.addEventListener("mouseenter", () => {
           menu.querySelectorAll('[data-logo-sub="1"]').forEach((s) => {
+            if (s === sub) return;
+            s.removeAttribute("data-open");
             s.classList.add("hidden");
             s.style.display = "none";
           });
-          sub.classList.remove("hidden");
-          sub.style.display = "block";
+          if (!sub.hasAttribute("data-open")) {
+            sub.classList.remove("hidden");
+            sub.style.display = "block";
+            sub.setAttribute("data-open", "");
+          }
         });
         wrap.addEventListener("mouseleave", () => {
+          sub.removeAttribute("data-open");
           sub.classList.add("hidden");
           sub.style.display = "none";
         });
-        sub.setAttribute("data-logo-sub", "1");
         wrap.appendChild(trigger);
         wrap.appendChild(sub);
         menu.appendChild(wrap);
@@ -3812,7 +3826,9 @@ function setupShellDropdownsAndProjects() {
       menu.setAttribute("aria-orientation", "vertical");
       menu.setAttribute("data-side", "bottom");
       menu.setAttribute("data-align", "end");
-      menu.className = "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[180px] scrollbar-none flex flex-col animate-slideIn origin-[var(--transform-origin)] p-1 gap-px";
+      menu.setAttribute("data-open", "");
+      menu.style.setProperty("--transform-origin", "top right");
+      menu.className = "agy-overlay surface-glass bg-card text-foreground rounded-[12px] border border-border shadow-md outline-none no-focus-ring min-w-[180px] scrollbar-none flex flex-col origin-[var(--transform-origin)] p-1 gap-px";
       const isPinned = Boolean(document.querySelector('#agy-browser-tabstrip .agy-tab[data-active="1"]'));
       menu.innerHTML =
         `<div role="group" class="flex flex-col gap-px">` +
@@ -4168,9 +4184,20 @@ function setupShellDropdownsAndProjects() {
       `</div><div style="padding:10px 2px 2px;">${bodyHtml}</div>`;
     const closeDlg = () => {
       document.removeEventListener("keydown", onEsc, true);
-      backdrop.remove();
-      if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === "function") {
-        try { prevFocus.focus({ preventScroll: true }); } catch (_) { prevFocus.focus(); }
+      const innerDlg = backdrop.querySelector('[role="dialog"]');
+      const reduceMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      const finish = () => {
+        backdrop.remove();
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === "function") {
+          try { prevFocus.focus({ preventScroll: true }); } catch (_) { prevFocus.focus(); }
+        }
+      };
+      if (!reduceMotion && backdrop.isConnected) {
+        backdrop.classList.add("is-closing");
+        if (innerDlg) innerDlg.classList.add("is-closing");
+        window.setTimeout(finish, 140);
+      } else {
+        finish();
       }
     };
     const onEsc = (ev) => {
@@ -4339,7 +4366,8 @@ function setupShellDropdownsAndProjects() {
     const openerRef = document.activeElement;
     const overlay = document.createElement("div");
     overlay.setAttribute("data-csg-search-backdrop", "1");
-    overlay.className = "fixed inset-0 z-[2147482400] flex items-start justify-center px-4 bg-black/55 backdrop-blur-[2px]";
+    overlay.setAttribute("data-modal-shell", "");
+    overlay.className = "csg-modal-backdrop fixed inset-0 z-[2147482400] flex items-start justify-center px-4 bg-black/55 backdrop-blur-[2px]";
     overlay.style.position = "fixed";
     overlay.style.inset = "0";
     overlay.style.zIndex = "2147482400";
@@ -4350,10 +4378,11 @@ function setupShellDropdownsAndProjects() {
 
     const card = document.createElement("div");
     card.id = "csg-search-dialog";
+    card.setAttribute("data-modal-shell", "");
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-modal", "true");
     card.setAttribute("aria-label", "Search Conversations");
-    card.className = "w-full max-w-[640px] rounded-2xl border border-border bg-card/95 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col";
+    card.className = "csg-modal w-full max-w-[640px] rounded-2xl border border-border bg-card/95 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col";
 
     const normScope = String(initialScope || "Conversations");
     let scope = (normScope === "Commands" || normScope === "Projects" || normScope === "Conversations") ? normScope : "Conversations";
@@ -4362,12 +4391,25 @@ function setupShellDropdownsAndProjects() {
     let allProjects = [];
     let highlightedIdx = 0;
 
+    let closing = false;
     const close = () => {
+      if (closing) return;
+      closing = true;
       document.removeEventListener("keydown", onSearchDocKeydown, true);
       try { window.CSGOverlayCoordinator?.release?.("search-palette"); } catch (_) {}
-      overlay.remove();
-      if (openerRef && typeof openerRef.focus === "function" && document.contains(openerRef)) {
-        try { openerRef.focus({ preventScroll: true }); } catch (_) { openerRef.focus(); }
+      const reduceMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      const finish = () => {
+        overlay.remove();
+        if (openerRef && typeof openerRef.focus === "function" && document.contains(openerRef)) {
+          try { openerRef.focus({ preventScroll: true }); } catch (_) { openerRef.focus(); }
+        }
+      };
+      if (!reduceMotion && overlay.isConnected) {
+        overlay.classList.add("is-closing");
+        card.classList.add("is-closing");
+        window.setTimeout(finish, 140);
+      } else {
+        finish();
       }
     };
     const onSearchDocKeydown = (e) => {
@@ -4713,14 +4755,6 @@ function setupShellDropdownsAndProjects() {
     });
     input.addEventListener("input", renderList);
     overlay.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        const topId = window.CSGOverlayCoordinator?.peek?.();
-        if (topId && topId !== "search-palette") return;
-        e.preventDefault();
-        e.stopPropagation();
-        close();
-        return;
-      }
       if (e.key === "Tab") {
         const focusables = [scopeBtn, input, filterBtn].filter((el) => el && el.offsetParent !== null);
         if (!focusables.length) return;
@@ -10108,7 +10142,7 @@ function setupShellDropdownsAndProjects() {
         item.className = "csg-popover-item csg-jail-picker-row";
         item.style.cssText =
           "display:flex;align-items:center;gap:6px;width:100%;height:26.5625px;min-height:26.5625px;" +
-          `padding:${isNone ? "4px 8px 4px 6px" : "4px 8px"};border:0;border-radius:7px;background:transparent;` +
+          "padding:4px 8px 4px 6px;border:0;border-radius:7px;background:transparent;" +
           `font-size:13px;font-weight:350;line-height:18.5714px;text-align:left;cursor:pointer;min-width:0;` +
           `color:${isActive ? "rgb(255,255,255)" : "rgb(188,189,198)"};`;
 
@@ -10283,9 +10317,19 @@ function setupShellDropdownsAndProjects() {
       "position:relative;z-index:2147482120;width:min(620px,92vw);max-height:85vh;overflow-y:auto;padding:16px;border-radius:16px;border:1px solid var(--card-border,rgba(255,255,255,0.08));background:color-mix(in srgb,var(--card,#131317) 96%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.48);display:flex;flex-direction:column;gap:12px;";
     const closeFirejail = () => {
       document.removeEventListener("keydown", onFirejailEsc, true);
-      backdrop.remove();
-      if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === "function") {
-        try { prevFocus.focus({ preventScroll: true }); } catch (_) { prevFocus.focus(); }
+      const reduceMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      const finish = () => {
+        backdrop.remove();
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === "function") {
+          try { prevFocus.focus({ preventScroll: true }); } catch (_) { prevFocus.focus(); }
+        }
+      };
+      if (!reduceMotion && backdrop.isConnected) {
+        backdrop.classList.add("is-closing");
+        dlg.classList.add("is-closing");
+        window.setTimeout(finish, 140);
+      } else {
+        finish();
       }
     };
     const onFirejailEsc = (ev) => {
@@ -10647,9 +10691,19 @@ function setupShellDropdownsAndProjects() {
 
     const closeRemote = () => {
       document.removeEventListener("keydown", onRemoteEsc, true);
-      backdrop.remove();
-      if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === "function") {
-        try { prevFocus.focus({ preventScroll: true }); } catch (_) { prevFocus.focus(); }
+      const reduceMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      const finish = () => {
+        backdrop.remove();
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === "function") {
+          try { prevFocus.focus({ preventScroll: true }); } catch (_) { prevFocus.focus(); }
+        }
+      };
+      if (!reduceMotion && backdrop.isConnected) {
+        backdrop.classList.add("is-closing");
+        dlg.classList.add("is-closing");
+        window.setTimeout(finish, 140);
+      } else {
+        finish();
       }
     };
     backdrop._csgCloseRemote = closeRemote;
@@ -11546,7 +11600,10 @@ function setupShellDropdownsAndProjects() {
           body: JSON.stringify({ id: cid, pinned: false }),
         }).catch(() => null);
       }
-      tabEl.remove();
+      tabEl.setAttribute("data-closing", "1");
+      window.setTimeout(() => {
+        if (tabEl.isConnected) tabEl.remove();
+      }, 140);
       if (wasActive) {
         if (nextTab) activateTabElement(nextTab, strip);
         else document.getElementById("new-conversation-button")?.click();
@@ -13672,8 +13729,8 @@ function setupShellDropdownsAndProjects() {
       st.id = "csg-aux-right-panel-parity";
       st.textContent =
         "#aux-side-panel{background:transparent!important;border:0!important;border-left:0!important;box-shadow:none!important;}" +
-        'body:not([data-aux-open="true"]) #aux-side-panel-wrap{background:transparent!important;border:0!important;border-left:0!important;box-shadow:none!important;}' +
-        'body[data-aux-open="true"] #aux-side-panel-wrap{border:0!important;border-left:1px solid var(--border)!important;box-shadow:none!important;background:color-mix(in srgb,var(--card) 28%,transparent)!important;}' +
+        'body:not([data-aux-open="true"]) #aux-side-panel-wrap{background:transparent;border:0;border-left:1px solid transparent;box-shadow:none!important;}' +
+        'body[data-aux-open="true"] #aux-side-panel-wrap{border:0;border-left:1px solid var(--border);box-shadow:none!important;background:color-mix(in srgb,var(--card) 28%,transparent);}' +
         "#side-panel-strip{height:36px!important;min-height:36px!important;flex-shrink:0!important;border-bottom:1px solid var(--border)!important;border-left:0!important;box-shadow:none!important;background:transparent!important;}" +
         'body[data-aux-open="true"] #csg-slot-aux{border:0!important;border-left:0!important;border-radius:0!important;margin:0!important;box-shadow:none!important;background:transparent!important;overflow:hidden!important;}' +
         '[data-testid="aux-pane-overview"]{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;}' +
@@ -15045,18 +15102,27 @@ function setupShellDropdownsAndProjects() {
     const auxSplit = document.getElementById("aux-pane-split");
     const auxWrap = document.getElementById("aux-side-panel-wrap");
 
+    const isSidebarRight = () => document.documentElement.getAttribute("data-agy-sidebar") === "right";
     const syncSidebarSashPos = (widthOverride) => {
       if (!sbSash || !sbWrap) return;
       if (document.body.dataset.sidebarCollapsed === "true") return;
       const w = typeof widthOverride === "number" ? widthOverride : sbWrap.getBoundingClientRect().width;
-      if (w > 0) sbSash.style.left = `${Math.round(w) - 4}px`;
+      if (w <= 0) return;
+      const offset = `${Math.round(w) - 4}px`;
+      if (isSidebarRight()) {
+        sbSash.style.left = "auto";
+        sbSash.style.right = offset;
+      } else {
+        sbSash.style.right = "auto";
+        sbSash.style.left = offset;
+      }
     };
     const applySidebarWidth = (px) => {
       const clamped = Math.max(200, Math.min(440, Math.round(px)));
       if (sbWrap) {
         sbWrap.style.setProperty("--sidebar-width-user", `${clamped}px`);
         sbWrap.style.setProperty("--sidebar-width", `${clamped}px`);
-        sbWrap.style.width = `${clamped}px`;
+        sbWrap.style.removeProperty("width");
       }
       if (document.documentElement) {
         document.documentElement.style.setProperty("--sidebar-width", `${clamped}px`);
@@ -15117,7 +15183,8 @@ function setupShellDropdownsAndProjects() {
         const onMove = (mev) => {
           if (cleaned) return;
           if (activePointerId !== null && typeof mev.pointerId === "number" && mev.pointerId !== activePointerId) return;
-          lastW = applySidebarWidth(startW + (mev.clientX - startX));
+          const dx = isSidebarRight() ? -(mev.clientX - startX) : (mev.clientX - startX);
+          lastW = applySidebarWidth(startW + dx);
         };
         const onUp = (uev) => {
           if (cleaned) return;
@@ -15594,6 +15661,9 @@ function setupShellDropdownsAndProjects() {
       drop.id = DROPDOWN_ID;
       drop.setAttribute("role", "menu");
       drop.setAttribute("aria-label", "Downloads and Install");
+      drop.setAttribute("data-side", "bottom");
+      drop.setAttribute("data-align", "end");
+      drop.setAttribute("data-open", "");
       drop.className = "agy-overlay surface-glass bg-card text-foreground rounded-xl border border-border shadow-2xl";
       drop.style.cssText =
         `position:fixed;top:${Math.round(rect.bottom + 6)}px;right:${Math.max(8, Math.round(window.innerWidth - rect.right))}px;` +
@@ -16624,15 +16694,18 @@ function setupWorkbenchZoom() {
       tip.removeAttribute("hidden");
       tip.removeAttribute("data-closed");
       tip.setAttribute("data-open", "");
-      const vw = window.innerWidth || 1440;
-      const vh = window.innerHeight || 900;
-      const tw = Math.ceil(tip.offsetWidth || tip.getBoundingClientRect().width || 100);
-      const th = Math.ceil(tip.offsetHeight || tip.getBoundingClientRect().height || 24);
+      const vv = window.visualViewport;
+      const vw = (vv && vv.width) || window.innerWidth || 1440;
+      const vh = (vv && vv.height) || window.innerHeight || 900;
+      const vx = (vv && vv.offsetLeft) || 0;
+      const vy = (vv && vv.offsetTop) || 0;
+      const tw = Math.ceil(tip.offsetWidth || 100);
+      const th = Math.ceil(tip.offsetHeight || 24);
       const preferTop = r.top - th - SIDE_OFFSET;
-      const side = preferTop >= 8 ? "top" : "bottom";
+      const side = preferTop >= vy + 8 ? "top" : "bottom";
       const rawTop = side === "top" ? preferTop : r.bottom + SIDE_OFFSET;
-      const clampedTop = Math.round(Math.max(8, Math.min(rawTop, vh - th - 8)));
-      const clampedLeft = Math.round(Math.max(8, Math.min(r.left + r.width / 2 - tw / 2, vw - tw - 8)));
+      const clampedTop = Math.round(Math.max(vy + 8, Math.min(rawTop, vy + vh - th - 8)));
+      const clampedLeft = Math.round(Math.max(vx + 8, Math.min(r.left + r.width / 2 - tw / 2, vx + vw - tw - 8)));
       tip.setAttribute("data-side", side);
       tip.style.left = `${clampedLeft}px`;
       tip.style.top = `${clampedTop}px`;

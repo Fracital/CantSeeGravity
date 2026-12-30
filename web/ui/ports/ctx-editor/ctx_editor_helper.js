@@ -365,7 +365,7 @@ export function dispatchCtxEditorAction(eventId, ctx = {}, hooks = {}, state = n
 }
 
 const MENU_POPUP_CLASS =
-  "agy-overlay bg-card text-foreground rounded-[10px] border border-border " +
+  "agy-overlay bg-card text-foreground rounded-[12px] border border-border " +
   "shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px " +
   "scrollbar-none animate-slideIn origin-[var(--transform-origin)]";
 
@@ -476,10 +476,18 @@ export function installCtxEditorMenus(rootEl = null, hooks = {}) {
     positioner.style.position = "fixed";
 
     const panel = document.createElement("div");
+    const side = isSubmenu ? "right" : "bottom";
+    const origin = isSubmenu ? "left top" : "top left";
     panel.className = MENU_POPUP_CLASS;
     panel.setAttribute("role", menu.role || "menu");
     panel.setAttribute("aria-orientation", "vertical");
+    panel.setAttribute("data-side", side);
+    panel.setAttribute("data-align", "start");
+    panel.setAttribute("data-open", "");
+    if (isSubmenu) panel.setAttribute("data-nested", "");
     panel.setAttribute("data-testid", isSubmenu ? "context-menu-submenu-popup" : "context-menu-popup");
+    panel.style.setProperty("--transform-origin", origin);
+    panel.style.transformOrigin = origin;
     panel.tabIndex = -1;
 
     for (const item of menu.items) {

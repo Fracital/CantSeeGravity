@@ -304,7 +304,7 @@ export const CTX_CHAT_MENUS = Object.freeze([
   }),
 ]);
 
-const MENU_PANEL_CLASSES = "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]";
+const MENU_PANEL_CLASSES = "agy-overlay bg-card text-foreground rounded-[12px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]";
 const MENU_ITEM_BASE_CLASSES = "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md";
 const MENU_ITEM_CLASSES = `${MENU_ITEM_BASE_CLASSES} focus:bg-secondary focus:text-foreground`;
 const MENU_ITEM_DESTRUCTIVE_CLASSES = `${MENU_ITEM_BASE_CLASSES} text-destructive focus:bg-destructive/10 focus:text-destructive`;

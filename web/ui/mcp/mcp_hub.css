@@ -221,12 +221,14 @@
 .csg-mkt-card {
   background: transparent;
   border: 1px solid transparent;
+  border-radius: 12px;
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 
-.csg-mkt-card:hover {
+.csg-mkt-card:hover,
+.csg-mkt-card:focus-visible {
   background: color-mix(in srgb, var(--muted, rgba(255, 255, 255, 0.06)) 70%, transparent);
-  border-color: var(--border, rgba(255, 255, 255, 0.07));
+  border-color: var(--border, rgba(255, 255, 255, 0.08));
 }
 
 .csg-mkt-icon-box {

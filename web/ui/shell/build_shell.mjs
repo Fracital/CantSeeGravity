@@ -429,7 +429,7 @@ ${headTags}
 
                   <!-- Aux Right Side Panel Sash + Panel inside the single outer chat frame -->
                   <div data-split-sash="true" class="flex-shrink-0 relative z-30 bg-transparent w-0 h-full"></div>
-                  <div id="aux-side-panel-wrap" class="flex" style="position: relative; flex-shrink: 0; overflow: hidden; transition: width 200ms var(--ease-expo-out), height 200ms var(--ease-expo-out), visibility 200ms step-end;">
+                  <div id="aux-side-panel-wrap" class="flex">
                     <div class="relative flex-1 flex min-w-0 h-full browser-hole-ancestor bg-transparent">
                       <div class="relative h-full w-full min-w-0 min-h-0 flex-1">
                         <div class="h-full w-full" data-aux-pane-open="false" data-side-panel-open="false">

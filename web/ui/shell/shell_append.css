@@ -143,7 +143,11 @@ body,
 
 /* Zero-CLS prepaint: disable sidebar width/aux transitions until initial frame settles */
 html[data-csg-prepaint="1"] #sidebar-pane-wrap,
-html[data-csg-prepaint="1"] #aux-side-panel-wrap {
+html[data-csg-prepaint="1"] #sidebar-pane,
+html[data-csg-prepaint="1"] #sidebar-sash,
+html[data-csg-prepaint="1"] #titlebar-service-announcement-slot,
+html[data-csg-prepaint="1"] #aux-side-panel-wrap,
+html[data-csg-prepaint="1"] #aux-side-panel {
   transition: none !important;
 }
 
@@ -449,6 +453,8 @@ html.agy-theme-light #agy-browser-tabstrip.agy-tabstrip--top .agy-tab {
 #titlebar-service-announcement-slot {
   font-size: var(--dm-text-base);
   line-height: 20px;
+  padding-left: 0;
+  transition: padding-left 220ms var(--ease-expo-out);
 }
 
 #titlebar-service-announcement-slot [data-testid="breadcrumb-segment"] {
@@ -456,8 +462,8 @@ html.agy-theme-light #agy-browser-tabstrip.agy-tabstrip--top .agy-tab {
   line-height: 20px;
 }
 
-/* Keep breadcrumb clear of fixed #top-left-cluster icons when sidebar is collapsed */
-body[data-sidebar-collapsed="true"] #titlebar-service-announcement-slot {
+/* Keep breadcrumb clear of fixed #top-left-cluster icons when left sidebar is collapsed */
+html:not([data-agy-sidebar="right"]) body[data-sidebar-collapsed="true"] #titlebar-service-announcement-slot {
   padding-left: 196px;
 }
 
@@ -1555,9 +1561,35 @@ html[data-agy-wallpaper="none"] #agy-bg-canvas {
   --sidebar-width: min(256px, max(0px, calc(100vw / var(--csg-zoom-factor, 1)) - 320px));
   width: var(--sidebar-width-user, var(--sidebar-width, 256px));
   min-width: 0;
-  flex-shrink: 0;
+  flex: 0 0 auto;
   overflow: hidden;
-  transition: width 200ms var(--ease-expo-out);
+  opacity: 1;
+  visibility: visible;
+  transition: width 220ms var(--ease-expo-out), opacity 180ms var(--ease-expo-out), visibility 0s linear 0s;
+}
+
+/* Keep inner sidebar at fixed width so content slides/clips cleanly instead of reflowing. */
+#sidebar-pane-wrap > #sidebar-pane {
+  width: var(--sidebar-width-user, var(--sidebar-width, 256px));
+  min-width: var(--sidebar-width-user, var(--sidebar-width, 256px));
+  flex-shrink: 0;
+  transform: translate3d(0, 0, 0);
+  transition: transform 220ms var(--ease-expo-out);
+}
+
+/* Beat upstream live.css display:none!important so collapse can animate out on desktop. */
+@media (min-width: 768px) {
+  html[data-agy-sidebar-visible="0"] #sidebar-pane-wrap > #sidebar-pane {
+    display: flex !important;
+    width: var(--sidebar-width-user, var(--sidebar-width, 256px)) !important;
+    min-width: var(--sidebar-width-user, var(--sidebar-width, 256px)) !important;
+  }
+
+  html[data-agy-sidebar-visible="0"] #sidebar-sash {
+    display: block !important;
+    width: 8px !important;
+    min-width: 8px !important;
+  }
 }
 
 body[data-sash-dragging="1"] {
@@ -1566,6 +1598,7 @@ body[data-sash-dragging="1"] {
 }
 
 body[data-sash-dragging="1"] #sidebar-pane-wrap,
+body[data-sash-dragging="1"] #sidebar-pane-wrap > #sidebar-pane,
 body[data-sash-dragging="1"] #aux-side-panel-wrap {
   transition: none !important;
 }
@@ -1579,14 +1612,28 @@ body[data-sidebar-collapsed="true"] #sidebar-pane-wrap,
 body[data-sidebar-collapsed="true"] #agy-sidebar {
   width: 0 !important;
   min-width: 0 !important;
-  flex-basis: 0 !important;
+  opacity: 0;
+  visibility: hidden;
   overflow: hidden !important;
   border-right: 0 !important;
   padding: 0 !important;
+  pointer-events: none;
+  transition: width 220ms var(--ease-expo-out), opacity 180ms var(--ease-expo-out), visibility 0s linear 220ms;
+}
+
+html[data-sidebar-collapsed="true"] #sidebar-pane-wrap > #sidebar-pane,
+body[data-sidebar-collapsed="true"] #sidebar-pane-wrap > #sidebar-pane {
+  transform: translate3d(-16px, 0, 0);
+}
+
+html[data-agy-sidebar="right"][data-sidebar-collapsed="true"] #sidebar-pane-wrap > #sidebar-pane,
+html[data-agy-sidebar="right"] body[data-sidebar-collapsed="true"] #sidebar-pane-wrap > #sidebar-pane {
+  transform: translate3d(16px, 0, 0);
 }
 
 html[data-sidebar-collapsed="true"] #sidebar-sash {
-  display: none;
+  opacity: 0;
+  visibility: hidden;
   pointer-events: none;
 }
 
@@ -1651,9 +1698,8 @@ body[data-aux-open="true"] [data-split-sash="aux"] {
 }
 
 html.agy-bg-active.agy-bg-glass #aux-side-panel,
-html.agy-bg-active.agy-bg-glass #aux-side-panel-wrap,
 html.agy-bg-active.agy-bg-glass #csg-slot-aux,
-#aux-side-panel-wrap,
+body:not([data-aux-open="true"]) #aux-side-panel-wrap,
 #aux-side-panel,
 #csg-slot-aux {
   background: transparent !important;
@@ -1668,17 +1714,18 @@ html.agy-bg-active.agy-bg-glass #csg-slot-aux,
   width: 0;
   min-width: 0;
   opacity: 0;
+  visibility: hidden;
   flex-shrink: 0;
   overflow: hidden;
   pointer-events: none;
-  border-left: 0;
-  transition: width 200ms var(--ease-expo-out), opacity 200ms var(--ease-expo-out);
+  border-left: 1px solid transparent;
+  background-color: transparent;
+  transition: width 220ms var(--ease-expo-out), opacity 180ms var(--ease-expo-out), border-left-color 180ms var(--ease-expo-out), background-color 180ms var(--ease-expo-out), visibility 0s linear 220ms;
 }
 
 body:not([data-aux-open="true"]) #aux-side-panel {
   border: 0;
-  width: 0;
-  min-width: 0;
+  min-width: 308px;
 }
 
 body:not([data-aux-open="true"]) [data-testid="aux-pane-overview"] {
@@ -1689,22 +1736,23 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   width: var(
     --aux-pane-width-user,
     clamp(
-      min(260px, calc(var(--csg-vw, 100vw) * 0.45)),
+      min(308px, max(200px, calc(var(--csg-vw, 100vw) - var(--sidebar-width, 256px) - 240px))),
       calc((var(--csg-vw, 100vw) - var(--sidebar-width, 256px)) * 0.5),
       860px
     )
   );
-  min-width: min(308px, max(200px, calc(var(--csg-vw, 100vw) - var(--sidebar-width, 256px) - 240px)));
+  min-width: 0;
   max-width: min(
     calc(var(--csg-vw, 100vw) * 0.65),
     max(200px, calc(var(--csg-vw, 100vw) - var(--sidebar-width, 256px) - 220px))
   );
   opacity: 1;
+  visibility: visible;
   overflow: hidden;
   pointer-events: auto;
-  border-left: 1px solid var(--border) !important;
-  background: color-mix(in srgb, var(--card) 28%, transparent) !important;
-  background-color: color-mix(in srgb, var(--card) 28%, transparent) !important;
+  border-left-color: var(--border);
+  background-color: color-mix(in srgb, var(--card) 28%, transparent);
+  transition: width 220ms var(--ease-expo-out), opacity 180ms var(--ease-expo-out), border-left-color 180ms var(--ease-expo-out), background-color 180ms var(--ease-expo-out), visibility 0s linear 0s;
 }
 
 /* Aux slot sits flush inside #aux-side-panel-wrap with zero separate card border or gap */
@@ -1935,6 +1983,29 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
   color: var(--agy-tabstrip-fg, #f3f4f6) !important;
 }
 
+@keyframes agyTabEnter {
+  from {
+    opacity: 0;
+    transform: scaleX(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+#agy-browser-tabstrip .agy-tab {
+  transform-origin: left center;
+  animation: agyTabEnter 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
+}
+
+#agy-browser-tabstrip .agy-tab[data-closing="1"] {
+  opacity: 0;
+  transform: scaleX(0.95);
+  pointer-events: none;
+  transition: opacity 140ms ease, transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
 /* Auto-hide floating Overview whenever viewport cannot fit 256px sidebar + 1480px main pane (1736px total) without overlap */
 @media (max-width: 1736px) {
   #csg-floating-overview-host {
@@ -2109,8 +2180,14 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
   transition: background-color 140ms ease, color 140ms ease;
 }
 
-[data-testid="plugins-tabs"] > a:hover {
+[data-testid="plugins-tabs"] > a:hover,
+[data-testid="plugins-tabs"] > a:focus-visible {
   color: var(--foreground);
+}
+
+[data-testid="plugins-tabs"] > a:focus-visible {
+  outline: 1.5px solid var(--nux-focus-ring, color-mix(in srgb, var(--foreground) 32%, transparent));
+  outline-offset: 1px;
 }
 
 [data-testid="plugins-tabs"] > a.active,
@@ -3409,6 +3486,13 @@ button[aria-label^="Agent permissions"] > span {
   border-radius: 12px;
 }
 
+#ssh-machine-switcher-menu:not([hidden]) {
+  padding: 4px;
+  gap: 1px;
+  transform-origin: bottom left;
+  animation: csgPopupInTop 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
+}
+
 /* Snow dismiss X button hover state (verbatim main.js:20767-20768) */
 .csg-snow-dismiss-btn[data-hovered="1"] {
   opacity: 1 !important;
@@ -3650,117 +3734,109 @@ body[data-agy-theme="christmas"] button[data-testid="send-button"].is-running {
  * menus_append.css is not linked by index.html, so defining these keyframes here
  * ensures every menu/popover animates with the Antigravity spring curve on open. */
 @keyframes csgSubmenuInRight {
-  0% {
+  from {
     opacity: 0;
     transform: translate3d(-8px, 0, 0) scaleX(0.95);
   }
-  65% {
-    opacity: 1;
-    transform: translate3d(1px, 0, 0) scaleX(1.005);
-  }
-  100% {
+  to {
     opacity: 1;
     transform: none;
   }
 }
 
 @keyframes csgSubmenuInLeft {
-  0% {
+  from {
     opacity: 0;
     transform: translate3d(8px, 0, 0) scaleX(0.95);
   }
-  65% {
-    opacity: 1;
-    transform: translate3d(-1px, 0, 0) scaleX(1.005);
-  }
-  100% {
+  to {
     opacity: 1;
     transform: none;
   }
 }
 
-html[data-agy-sidebar="right"]:not([data-agy-sidebar-visible="0"]) #sidebar-split,
-html[data-agy-sidebar-side="right"]:not([data-agy-sidebar-visible="0"]) #sidebar-split {
+html[data-agy-sidebar="right"] #sidebar-split,
+html[data-agy-sidebar-side="right"] #sidebar-split {
   flex-direction: row-reverse;
 }
 
 @keyframes csgPopupInTop {
-  0% {
+  from {
     opacity: 0;
     transform: translate3d(0, 8px, 0) scaleY(0.95);
   }
-  65% {
-    opacity: 1;
-    transform: translate3d(0, -1px, 0) scaleY(1.005);
-  }
-  100% {
+  to {
     opacity: 1;
     transform: none;
   }
 }
 
 @keyframes csgPopupInBottom {
-  0% {
+  from {
     opacity: 0;
     transform: translate3d(0, -8px, 0) scaleY(0.95);
   }
-  65% {
-    opacity: 1;
-    transform: translate3d(0, 1px, 0) scaleY(1.005);
-  }
-  100% {
+  to {
     opacity: 1;
     transform: none;
   }
 }
 
 #agy-account-menu:not([hidden]) {
-  transform-origin: bottom center;
-  animation: csgPopupInTop 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  transform-origin: bottom left;
+  animation: csgPopupInTop 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
   backface-visibility: hidden;
 }
 
 #agy-account-menu .agy-menu-item-wrap[data-open="1"] > .agy-menu-submenu {
   transform-origin: left center;
-  animation: csgSubmenuInRight 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: csgSubmenuInRight 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
   backface-visibility: hidden;
 }
 
 #agy-account-menu .agy-menu-item-wrap[data-open="1"] > .agy-menu-submenu[data-side="left"] {
   transform-origin: right center;
-  animation: csgSubmenuInLeft 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: csgSubmenuInLeft 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
   backface-visibility: hidden;
 }
 
+#app-logo-menu {
+  overflow: visible !important;
+}
+
+#app-logo-menu[data-open],
 [data-testid="context-menu-popup"][data-open],
 .agy-overlay[data-open],
 .csg-popover-menu:not([hidden]),
 [role="listbox"][aria-label="Typeahead menu"]:not([hidden]),
 [data-composer-switcher-menu]:not([hidden]) {
   transform-origin: var(--transform-origin, top center);
-  animation: csgPopupInBottom 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: csgPopupInBottom 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
 }
 
 [data-testid="context-menu-popup"][data-open][data-side="top"],
 .agy-overlay[data-open][data-side="top"],
 .csg-popover-menu[data-side="top"]:not([hidden]),
+[data-mention-menu]:not([hidden]),
 [data-composer-switcher-menu][data-side="top"]:not([hidden]) {
   transform-origin: var(--transform-origin, bottom center);
-  animation: csgPopupInTop 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: csgPopupInTop 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
 }
 
+[data-logo-sub="1"][data-open],
 [data-testid="context-menu-submenu-popup"][data-open],
 .csg-context-submenu[data-open],
 [data-nested][data-open] > [role="menu"] {
   transform-origin: var(--transform-origin, left center);
-  animation: csgSubmenuInRight 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: csgSubmenuInRight 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
 }
 
+[data-logo-sub="1"][data-open][data-side="left"],
 [data-testid="context-menu-submenu-popup"][data-open][data-side="left"],
 .csg-context-submenu[data-open][data-side="left"],
 [data-nested][data-open][data-side="left"] > [role="menu"] {
   transform-origin: var(--transform-origin, right center);
-  animation: csgSubmenuInLeft 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: csgSubmenuInLeft 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
 }
 
 [data-agy-provider-flyout],
@@ -3769,7 +3845,7 @@ html[data-agy-sidebar-side="right"]:not([data-agy-sidebar-visible="0"]) #sidebar
 .agy-effort-flyout,
 .csg-usage-flyout {
   transform-origin: var(--transform-origin, left center);
-  animation: csgSubmenuInRight 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: csgSubmenuInRight 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
 }
 
 [data-agy-provider-flyout][data-side="left"],
@@ -3778,7 +3854,7 @@ html[data-agy-sidebar-side="right"]:not([data-agy-sidebar-visible="0"]) #sidebar
 .agy-effort-flyout[data-side="left"],
 .csg-usage-flyout[data-side="left"] {
   transform-origin: var(--transform-origin, right center);
-  animation: csgSubmenuInLeft 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: csgSubmenuInLeft 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
 }
 
 #csg-exec-mode-menu:not([hidden]),
@@ -3788,7 +3864,7 @@ html[data-agy-sidebar-side="right"]:not([data-agy-sidebar-visible="0"]) #sidebar
 .csg-popover-menu[data-csg-side="top"],
 [data-composer-menu]:not([hidden]) {
   transform-origin: var(--transform-origin, bottom center);
-  animation: csgPopupInTop 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: csgPopupInTop 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
 }
 
 #csg-exec-mode-menu[data-side="bottom"]:not([hidden]),
@@ -3797,7 +3873,7 @@ html[data-agy-sidebar-side="right"]:not([data-agy-sidebar-visible="0"]) #sidebar
 [data-testid="permissions-menu"][data-side="bottom"]:not([hidden]),
 .csg-popover-menu[data-csg-side="bottom"] {
   transform-origin: var(--transform-origin, top center);
-  animation: csgPopupInBottom 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: csgPopupInBottom 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
 }
 
 @keyframes csgBackdropFadeIn {
@@ -3862,7 +3938,42 @@ html[data-agy-sidebar-side="right"]:not([data-agy-sidebar-visible="0"]) #sidebar
 
 #csg-downloads-dropdown {
   transform-origin: top right;
-  animation: csgPopupInBottom 190ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: csgPopupInBottom 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
+}
+
+/* Mobile modal fullscreen clamp (loaded early, before Settings opens) */
+@media (max-width: 767px) {
+  #csg-search-dialog {
+    position: fixed !important;
+    inset: 0 !important;
+    top: 0 !important;
+    left: 0 !important;
+    transform: none !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    border: none !important;
+    padding-top: calc(12px + env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+    box-sizing: border-box !important;
+  }
+
+  #csg-firejail-dialog,
+  .csg-modal {
+    position: relative !important;
+    inset: auto !important;
+    top: auto !important;
+    left: auto !important;
+    width: min(540px, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px) !important;
+    height: auto !important;
+    max-height: calc(100dvh - max(32px, env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px) + 24px)) !important;
+    border-radius: 16px !important;
+    overflow-y: auto !important;
+    box-sizing: border-box !important;
+  }
 }
 
 /* Keep SVG icons razor-sharp across the shell by avoiding unnecessary rasterization hints. */
@@ -3871,6 +3982,8 @@ svg {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  #app-logo-menu,
+  [data-logo-sub="1"],
   #agy-account-menu,
   #agy-account-menu .agy-menu-submenu,
   [data-testid="context-menu-popup"],
@@ -3894,8 +4007,12 @@ svg {
   .csg-modal-backdrop,
   .csg-modal,
   #csg-downloads-dropdown,
+  #ssh-machine-switcher-menu,
   .csg-compact-tooltip,
   #sidebar-pane-wrap,
+  #sidebar-pane-wrap > #sidebar-pane,
+  #sidebar-sash,
+  #titlebar-service-announcement-slot,
   #aux-side-panel-wrap,
   #sidebar-sash::after,
   [data-split-sash="aux"]::after,
