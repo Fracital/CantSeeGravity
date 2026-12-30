@@ -1715,27 +1715,27 @@
       const ms = raw > 1e12 ? raw : raw * 1000;
       const diffMs = Math.max(0, ms - Date.now());
       const mins = Math.round(diffMs / 60000);
-      if (mins < 60) return "Resets in " + mins + "m";
+      if (mins < 60) return mins + "m";
       const hrs = Math.floor(mins / 60);
       const remM = mins % 60;
-      if (hrs < 24) return "Resets in " + hrs + "h " + remM + "m";
+      if (hrs < 24) return hrs + "h " + remM + "m";
       const days = Math.floor(hrs / 24);
-      return "Resets in " + days + "d " + (hrs % 24) + "h";
+      return days + "d " + (hrs % 24) + "h";
     }
     if (typeof raw === "string") {
-      const s = raw.trim();
+      const s = raw.trim().replace(/^resets?\s+in\s+/i, "").trim();
       if (!s) return "";
-      if (/^\d+[dhm]/i.test(s)) return "Resets in " + s;
+      if (/^\d+[dhm]/i.test(s)) return s;
       const dt = Date.parse(s);
       if (Number.isFinite(dt)) {
         const diffMs = Math.max(0, dt - Date.now());
         const mins = Math.round(diffMs / 60000);
-        if (mins < 60) return "Resets in " + mins + "m";
+        if (mins < 60) return mins + "m";
         const hrs = Math.floor(mins / 60);
         const remM = mins % 60;
-        if (hrs < 24) return "Resets in " + hrs + "h " + remM + "m";
+        if (hrs < 24) return hrs + "h " + remM + "m";
         const days = Math.floor(hrs / 24);
-        return "Resets in " + days + "d " + (hrs % 24) + "h";
+        return days + "d " + (hrs % 24) + "h";
       }
       return s;
     }
@@ -1882,14 +1882,13 @@
     const rawReset = win && typeof win === "object"
       ? (win.resetTime || win.reset_at || win.resetsIn || win.reset_in || fallbackReset || "")
       : (fallbackReset || "");
-    const resetLabel = formatResetLabel(rawReset);
-    const resetShort = resetLabel.replace(/^Resets in\s+/i, "").trim();
+    const resetShort = formatResetLabel(rawReset);
     const resetAttr = resetShort ? ' data-reset="' + escapeHtml(resetShort) + '"' : "";
     if (pct !== null) {
       const pctCls = pct <= 20
         ? "agy-usage-pct font-medium text-warning agy-usage-pct-warn"
         : "agy-usage-pct text-muted-foreground agy-usage-pct-muted";
-      const tip = (titlePrefix ? titlePrefix + ": " : "") + pct + "% left" + (resetLabel ? ", " + resetLabel.toLowerCase() : "");
+      const tip = (titlePrefix ? titlePrefix + ": " : "") + pct + "% left" + (resetShort ? " (" + resetShort + ")" : "");
       return (
         '<span class="agy-usage-cell tabular-nums"' + resetAttr + ' title="' + escapeHtml(tip) + '">' +
         '<span class="agy-usage-ring">' + buildUsageRingSvg(pct) + "</span>" +
@@ -1898,7 +1897,7 @@
       );
     }
     const label = win && typeof win === "object" && win.label ? String(win.label) : "--";
-    const tip = (titlePrefix ? titlePrefix + ": " : "") + (label !== "--" ? label : "quota unknown") + (resetLabel ? ", " + resetLabel.toLowerCase() : "");
+    const tip = (titlePrefix ? titlePrefix + ": " : "") + (label !== "--" ? label : "quota unknown") + (resetShort ? " (" + resetShort + ")" : "");
     return (
       '<span class="agy-usage-cell tabular-nums"' + resetAttr + ' title="' + escapeHtml(tip) + '">' +
       '<span class="agy-usage-pct agy-usage-pct--label agy-usage-pct-muted" style="opacity:0.55">' + escapeHtml(label) + "</span>" +
@@ -1938,7 +1937,7 @@
       left += '<span class="agy-usage-acct-tag">' + escapeHtml(cfg.statusTag) + "</span>";
     }
     if (Number(cfg.cooldownUntilMs) > Date.now()) {
-      const cdLabel = formatResetLabel(Number(cfg.cooldownUntilMs)).replace(/^Resets in\s+/i, "").trim();
+      const cdLabel = formatResetLabel(Number(cfg.cooldownUntilMs));
       left += '<span class="agy-usage-cooldown-badge">' + escapeHtml(cdLabel || "CD") + "</span>";
     }
     left += "</div>";
@@ -2227,7 +2226,7 @@
       '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-50">' +
       (isLocked ? '<span class="csg-model-row-check" data-checked="" aria-label="Locked">' + renderGlyphSvg("check", 14) + "</span>" : "") +
       "</span></button>" +
-      '<button type="button" role="menuitem" id="csg-model-selector-view-usage" class="' + AGY_OVERLAY_ITEM_CLASS + '" data-testid="model-selector-view-usage" data-action="modelpop.usage.open">' +
+      '<button type="button" role="menuitem" id="csg-model-selector-view-usage" class="' + AGY_OVERLAY_ITEM_CLASS + '" data-testid="model-selector-view-usage" data-submenu-type="usage" aria-haspopup="menu" data-action="modelpop.usage.open">' +
       '<span class="csg-model-row-main flex items-center gap-1.5 min-w-0 flex-1 truncate">' + renderGlyphSvg("speed", 16) + '<span class="csg-model-row-label text-sm flex-1">View Usage</span></span>' +
       '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-50">' + renderGlyphSvg("chevronRight", 14) + "</span>" +
       "</button>" +
@@ -2703,21 +2702,42 @@
     panelEl.style.maxHeight = Math.round(availH) + "px";
     panelEl.style.overflowX = "hidden";
     const panelRect = panelEl.getBoundingClientRect();
-    const panelW = Math.min(vw - margin * 2, Math.max(panelEl.offsetWidth || 0, panelRect.width || 340));
-    const panelH = Math.min(availH, Math.max(panelEl.offsetHeight || 0, panelRect.height || 260));
+    const isNarrowMobile = vw <= 480;
     let align = preferredAlign === "end" ? "end" : "start";
-    let left = align === "end" ? (anchorRect.right - panelW) : anchorRect.left;
-    if (align === "start" && left + panelW > vw - margin && anchorRect.right - panelW >= margin) {
-      left = anchorRect.right - panelW;
-      align = "end";
-    } else if (align === "end" && left < margin && anchorRect.left + panelW <= vw - margin) {
-      left = anchorRect.left;
-      align = "start";
+    let left;
+    let panelH;
+    let origin;
+    if (isNarrowMobile) {
+      const mobileMargin = 12;
+      const mobileW = Math.max(200, Math.round(vw - mobileMargin * 2));
+      panelH = Math.min(availH, Math.max(panelEl.offsetHeight || 0, panelRect.height || 260));
+      left = mobileMargin;
+      align = "center";
+      origin = (side === "bottom" ? "top " : "bottom ") + "center";
+      panelEl.style.right = mobileMargin + "px";
+      panelEl.style.width = mobileW + "px";
+      panelEl.style.minWidth = mobileW + "px";
+      panelEl.style.maxWidth = mobileW + "px";
+    } else {
+      if (panelEl.style.right) panelEl.style.right = "";
+      if (panelEl.style.width) panelEl.style.width = "";
+      if (panelEl.style.minWidth) panelEl.style.minWidth = "";
+      if (panelEl.style.maxWidth) panelEl.style.maxWidth = "";
+      const panelW = Math.min(vw - margin * 2, Math.max(panelEl.offsetWidth || 0, panelRect.width || 340));
+      panelH = Math.min(availH, Math.max(panelEl.offsetHeight || 0, panelRect.height || 260));
+      left = align === "end" ? (anchorRect.right - panelW) : anchorRect.left;
+      if (align === "start" && left + panelW > vw - margin && anchorRect.right - panelW >= margin) {
+        left = anchorRect.right - panelW;
+        align = "end";
+      } else if (align === "end" && left < margin && anchorRect.left + panelW <= vw - margin) {
+        left = anchorRect.left;
+        align = "start";
+      }
+      left = Math.max(margin, Math.min(left, Math.max(margin, vw - panelW - margin)));
+      origin = (side === "bottom" ? "top " : "bottom ") + (align === "end" ? "right" : "left");
     }
-    left = Math.max(margin, Math.min(left, Math.max(margin, vw - panelW - margin)));
     const rawTop = side === "bottom" ? (anchorRect.bottom + gap) : (anchorRect.top - panelH - gap);
     const top = Math.max(margin, Math.min(rawTop, Math.max(margin, vh - panelH - margin)));
-    const origin = (side === "bottom" ? "top " : "bottom ") + (align === "end" ? "right" : "left");
     const nextLeft = Math.round(left) + "px";
     const nextTop = Math.round(top) + "px";
     if (panelEl.getAttribute("data-side") !== side) panelEl.setAttribute("data-side", side);
@@ -2773,42 +2793,72 @@
     flyEl.style.overscrollBehavior = "contain";
     const flyRect = flyEl.getBoundingClientRect();
     const flyW = Math.min(vw - margin * 2, Math.max(flyEl.offsetWidth || 0, flyRect.width || (isUsage ? 380 : 176)));
-    const flyH = Math.min(maxH, Math.max(flyEl.offsetHeight || 0, flyRect.height || 124));
+    let flyH = Math.min(maxH, Math.max(flyEl.offsetHeight || 0, flyRect.height || 124));
     const gapPx = 4;
     let left = popRect.right + gapPx;
     let side = "right";
+    let stackVertical = false;
     if (left + flyW > vw - margin) {
       const leftCandidate = popRect.left - flyW - gapPx;
       if (leftCandidate >= margin) {
         left = leftCandidate;
         side = "left";
       } else {
-        left = Math.max(margin, vw - flyW - margin);
+        stackVertical = true;
+        left = Math.max(margin, Math.min(popRect.left, vw - flyW - margin));
       }
     }
     left = Math.max(margin, Math.min(left, Math.max(margin, vw - flyW - margin)));
-    let maxBottom = vh - margin;
-    if (isUsage) {
-      const composerBox = typeof document !== "undefined" ? document.getElementById("agent-input-box") : null;
-      const snowRim = typeof document !== "undefined"
-        ? document.querySelector('[data-' + 'testid="holiday-snow-ridge-hit"]')
-        : null;
-      const composerTop = composerBox && composerBox.getBoundingClientRect ? composerBox.getBoundingClientRect().top : 0;
-      const rimTop = snowRim && snowRim.getBoundingClientRect ? snowRim.getBoundingClientRect().top : 0;
-      const effectiveTop = (composerTop > 160 && rimTop > 160)
-        ? Math.min(composerTop, rimTop)
-        : (composerTop > 160 ? composerTop : rimTop);
-      if (effectiveTop > 160) {
-        maxBottom = Math.min(maxBottom, effectiveTop - 16);
-      } else if (popRect.bottom > 160) {
-        maxBottom = Math.min(maxBottom, popRect.bottom);
+    let clampedTop;
+    let align;
+    let valign;
+    let origin;
+    if (stackVertical) {
+      const spaceAbove = Math.max(0, popRect.top - gapPx - topMargin);
+      const spaceBelow = Math.max(0, vh - margin - (popRect.bottom + gapPx));
+      if (spaceAbove >= flyH || (spaceAbove >= spaceBelow && spaceAbove >= 80)) {
+        const availH = Math.min(maxH, Math.max(60, spaceAbove));
+        flyEl.style.maxHeight = Math.round(availH) + "px";
+        flyH = Math.min(flyH, availH);
+        side = "top";
+        align = "start";
+        valign = "up";
+        clampedTop = Math.max(topMargin, popRect.top - gapPx - flyH);
+        origin = "bottom left";
+      } else {
+        const availH = Math.min(maxH, Math.max(60, spaceBelow));
+        flyEl.style.maxHeight = Math.round(availH) + "px";
+        flyH = Math.min(flyH, availH);
+        side = "bottom";
+        align = "start";
+        valign = "down";
+        clampedTop = Math.min(vh - margin - flyH, popRect.bottom + gapPx);
+        origin = "top left";
       }
+    } else {
+      let maxBottom = vh - margin;
+      if (isUsage) {
+        const composerBox = typeof document !== "undefined" ? document.getElementById("agent-input-box") : null;
+        const snowRim = typeof document !== "undefined"
+          ? document.querySelector('[data-' + 'testid="holiday-snow-ridge-hit"]')
+          : null;
+        const composerTop = composerBox && composerBox.getBoundingClientRect ? composerBox.getBoundingClientRect().top : 0;
+        const rimTop = snowRim && snowRim.getBoundingClientRect ? snowRim.getBoundingClientRect().top : 0;
+        const effectiveTop = (composerTop > 160 && rimTop > 160)
+          ? Math.min(composerTop, rimTop)
+          : (composerTop > 160 ? composerTop : rimTop);
+        if (effectiveTop > 160) {
+          maxBottom = Math.min(maxBottom, effectiveTop - 16);
+        } else if (popRect.bottom > 160) {
+          maxBottom = Math.min(maxBottom, popRect.bottom);
+        }
+      }
+      const desiredTop = isUsage ? (popRect.bottom - flyH) : (effRowRect.top - 5);
+      clampedTop = Math.max(topMargin, Math.min(desiredTop, Math.max(topMargin, maxBottom - flyH)));
+      align = (!isUsage && clampedTop < desiredTop - 8) ? "end" : "start";
+      valign = align === "end" ? "up" : "down";
+      origin = (side === "right" ? "left " : "right ") + (align === "end" ? "bottom" : "top");
     }
-    const desiredTop = isUsage ? (popRect.bottom - flyH) : (effRowRect.top - 5);
-    const clampedTop = Math.max(topMargin, Math.min(desiredTop, Math.max(topMargin, maxBottom - flyH)));
-    const align = (!isUsage && clampedTop < desiredTop - 8) ? "end" : "start";
-    const valign = align === "end" ? "up" : "down";
-    const origin = (side === "right" ? "left " : "right ") + (align === "end" ? "bottom" : "top");
     const nextLeft = Math.round(left) + "px";
     const nextTop = Math.round(clampedTop) + "px";
     if (flyEl.getAttribute("data-side") !== side) flyEl.setAttribute("data-side", side);
@@ -2817,7 +2867,7 @@
     if (flyEl.style.position !== "fixed") flyEl.style.position = "fixed";
     if (flyEl.style.left !== nextLeft) flyEl.style.left = nextLeft;
     if (flyEl.style.top !== nextTop) flyEl.style.top = nextTop;
-    const enterX = side === "left" ? "8px" : "-8px";
+    const enterX = side === "left" ? "8px" : (side === "right" ? "-8px" : "0px");
     if (flyEl.style.getPropertyValue("--csg-mp-enter-x") !== enterX) {
       flyEl.style.setProperty("--csg-mp-enter-x", enterX);
     }
@@ -3212,6 +3262,7 @@
     const session = {
       anchorEl: anchorEl || null,
       hostEl: hostEl,
+      openedAtMs: Date.now(),
       lastRenderedKey: "",
       flyEl: null,
       flyKey: null,
@@ -3556,11 +3607,33 @@
       hostEl.innerHTML = renderModelPickerHtml(snap, { live: true });
       const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
       if (panelEl) {
-        if (isRerender) panelEl.setAttribute("data-no-enter-anim", "1");
+        if (isRerender) {
+          const elapsedMs = Date.now() - (session.openedAtMs || 0);
+          if (elapsedMs > 200) {
+            panelEl.setAttribute("data-no-enter-anim", "1");
+          } else {
+            panelEl.style.animationDelay = "-" + Math.max(0, elapsedMs) + "ms";
+          }
+        }
         panelEl.style.position = "fixed";
         panelEl.style.visibility = "hidden";
         positionPanelAboveTrigger(panelEl, anchorEl);
         panelEl.style.visibility = "";
+        const handleRowHover = function (ev) {
+          const t = ev && ev.target;
+          const rowEl = t && t.closest ? t.closest("[data-submenu-type]") : null;
+          if (rowEl && panelEl.contains(rowEl)) {
+            scheduleFlyoutOpen(rowEl, panelEl);
+            return;
+          }
+          const plainBtn = t && t.closest ? t.closest("button:not([data-submenu-type])") : null;
+          if (plainBtn && panelEl.contains(plainBtn)) {
+            cancelFlyoutOpen();
+            scheduleFlyoutClose();
+          }
+        };
+        panelEl.addEventListener("pointerover", handleRowHover);
+        panelEl.addEventListener("pointerenter", handleRowHover, true);
         const rows = panelEl.querySelectorAll("[data-submenu-type]");
         for (let i = 0; i < rows.length; i++) {
           (function (rowEl) {
@@ -3642,18 +3715,11 @@
       }
       if (action === "modelpop.usage.open") {
         const usageAnchor = btn;
-        const hasGlobalPopover = typeof window !== "undefined" && (
-          typeof window.csgToggleUsagePopover === "function" ||
-          (window.CSGProfileDropdown && typeof window.CSGProfileDropdown.toggleUsage === "function") ||
-          (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.toggleUsageSection === "function")
-        );
-        if (hasGlobalPopover) {
-          const triggerRef = anchorEl || usageAnchor;
-          closeLivePicker();
-          openViewUsage({ anchorEl: triggerRef });
+        const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
+        if (session.flyKey && session.flyKey.indexOf("usage:") === 0 && session.flyEl && session.flyEl.isConnected) {
+          closeFlyout();
           return;
         }
-        const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
         openFlyoutForRow(btn, panelEl);
         if (!session.flyEl) {
           closeLivePicker();

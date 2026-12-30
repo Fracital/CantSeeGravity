@@ -256,7 +256,9 @@ assert.ok(usageHtml.includes("<span>Usage</span>") && !usageHtml.includes("Model
 assert.ok(usageHtml.includes("agy-usage-matrix") && usageHtml.includes("agy-usage-ring"),
   "Usage flyout must render 1:1 AG agy-usage-matrix with circular SVG rings");
 assert.ok(usageHtml.includes("G 5h") && usageHtml.includes("G Wk") && usageHtml.includes("C 5h") && usageHtml.includes("C Wk"));
-assert.ok(usageHtml.includes("84%") && usageHtml.includes("resets in 3h 12m"));
+assert.ok(usageHtml.includes("84%") && usageHtml.includes('data-reset="3h 12m"') && usageHtml.includes("(3h 12m)"),
+  "Usage flyout must expose compact reset duration in data-reset and title tooltip");
+assert.ok(!/resets?\s+in/i.test(usageHtml), "Usage flyout must not emit invented 'Resets in' text");
 assert.ok(usageHtml.includes("22%") && usageHtml.includes("agy-usage-ring-yellow"));
 const fallbackUsageHtml = api.renderUsageFlyoutHtml(null);
 assert.ok(fallbackUsageHtml.includes("Quota unknown") && !fallbackUsageHtml.includes("100%") && !fallbackUsageHtml.includes("Loading usage"),
@@ -326,5 +328,69 @@ assert.ok(sharedRead && Array.isArray(sharedRead.antigravity) && sharedRead.anti
   "readSharedUsageCache must read window.__CSG_USAGE_CACHE__ populated by profile_dropdown.js");
 api.writeSharedUsageCache({ antigravity: [{ label: "Updated", brand: "Gemini", g_5h: 0.77 }] });
 assert.equal(globalThis.window.__CSG_USAGE_CACHE__.data.antigravity[0].label, "Updated");
+
+/* 14. Verify narrow/mobile viewport positionFlyout never overlaps model picker */
+const prevInnerW = globalThis.window.innerWidth;
+const prevInnerH = globalThis.window.innerHeight;
+globalThis.window.innerWidth = 390;
+globalThis.window.innerHeight = 844;
+function makeMockEl(rect, attrs = {}) {
+  const styleMap = {};
+  const attrMap = Object.assign({}, attrs);
+  return {
+    isConnected: true,
+    offsetWidth: rect.width,
+    offsetHeight: rect.height,
+    style: {
+      position: "",
+      left: "",
+      top: "",
+      maxHeight: "",
+      maxWidth: "",
+      overflowX: "",
+      overflowY: "",
+      overscrollBehavior: "",
+      transformOrigin: "",
+      getPropertyValue(k) { return styleMap[k] || ""; },
+      setProperty(k, v) { styleMap[k] = v; }
+    },
+    hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrMap, k); },
+    getAttribute(k) { return attrMap[k] ?? null; },
+    setAttribute(k, v) { attrMap[k] = String(v); },
+    getBoundingClientRect() { return rect; }
+  };
+}
+const mobilePop = makeMockEl({ left: 8, right: 382, top: 460, bottom: 760, width: 374, height: 300 });
+const mobileFly = makeMockEl({ left: 0, right: 340, top: 0, bottom: 200, width: 340, height: 200 }, { "data-agy-usage-flyout": "1" });
+api.positionFlyout(mobileFly, mobilePop, mobilePop);
+const mobileTop = parseFloat(mobileFly.style.top);
+const mobileMaxH = parseFloat(mobileFly.style.maxHeight);
+const mobileBottom = mobileTop + Math.min(200, mobileMaxH);
+assert.equal(mobileFly.getAttribute("data-side"), "top", "Narrow viewport Usage flyout must stack above model picker when roomier");
+assert.ok(mobileBottom <= 460, `Usage flyout bottom (${mobileBottom}) must not overlap model picker top (460)`);
+assert.ok(mobileTop >= 56, `Usage flyout top (${mobileTop}) must stay below mobile top margin (56)`);
+
+/* 15. Verify narrow/mobile <=480px positionPanelAboveTrigger centers panel with equal 12px insets */
+const mobileAnchor = makeMockEl({ left: 33, right: 180, top: 760, bottom: 788, width: 147, height: 28 });
+const mobilePanel = makeMockEl({ left: 0, right: 349, top: 0, bottom: 300, width: 349, height: 300 });
+globalThis.window.innerWidth = 390;
+globalThis.window.innerHeight = 844;
+api.positionPanelAboveTrigger(mobilePanel, mobileAnchor, { side: "top", align: "start", gap: 6, margin: 8 });
+assert.equal(mobilePanel.style.left, "12px", "Mobile <=480px panel must have 12px left inset");
+assert.equal(mobilePanel.style.right, "12px", "Mobile <=480px panel must have 12px right inset");
+assert.equal(mobilePanel.style.width, "366px", "Mobile <=480px panel width must be vw - 24px");
+assert.equal(mobilePanel.getAttribute("data-align"), "center", "Mobile <=480px panel must set data-align=center");
+
+/* 16. Verify formatResetLabel returns compact durations without invented 'Resets in' */
+assert.equal(api.formatResetLabel("3h 12m"), "3h 12m");
+assert.equal(api.formatResetLabel("Resets in 2d 4h"), "2d 4h");
+assert.ok(!/resets?\s+in/i.test(api.renderUsageFlyoutHtml(multiAcctPayload)), "Multi-account usage flyout must contain zero 'Resets in' copy");
+
+/* 17. Verify non-live View Usage row carries data-submenu-type=usage for click/pointerenter */
+assert.ok(pickerHtml.includes('data-testid="model-selector-view-usage" data-submenu-type="usage"'),
+  "View Usage row must carry data-submenu-type=usage");
+
+globalThis.window.innerWidth = prevInnerW;
+globalThis.window.innerHeight = prevInnerH;
 
 console.log("[PASS] test_modelpop.mjs (11 providers, 16 families, 3 bundled personas, REAL Kali icon, 1 divider, [New (i)] pill, Wave 80 shared usage cache, all 26 checklist anchors verified)");

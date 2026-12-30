@@ -13,7 +13,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 const CAP_DIR = path.join(ROOT, "web/ui/menus/captures");
 const ICONS_FILE = path.join(ROOT, "web/ui/menus/menu_icons.js");
 const BRAND_FILE = path.join(ROOT, "web/ui/modelpop/brand_family_svgs.js");
-const LIVE_RIP_CTX = path.join(ROOT, "parity/dom/live_rip/context_menus.html");
+const LIVE_RIP_HTML_REFS = [
+  path.join(ROOT, "parity/dom/live_rip/context_menus.html"),
+  path.join(ROOT, "parity/dom/live_rip/aux_panel.html"),
+  path.join(ROOT, "parity/dom/live_rip/composer.html")
+];
 const MAIN_JS_GLYPHS = path.join(CAP_DIR, "main_js_glyphs.json");
 const MAIN_JS = path.join(ROOT, "parity/assets/fetched/main.js");
 
@@ -44,9 +48,10 @@ for (const entry of Object.values(mainJsGlyphs.glyphs || {})) {
   }
 }
 
-if (fs.existsSync(LIVE_RIP_CTX)) {
-  const ctxHtml = fs.readFileSync(LIVE_RIP_CTX, "utf8");
-  for (const m of ctxHtml.matchAll(/<svg[\s\S]*?<\/svg>/g)) {
+for (const refPath of LIVE_RIP_HTML_REFS) {
+  if (!fs.existsSync(refPath)) continue;
+  const refHtml = fs.readFileSync(refPath, "utf8");
+  for (const m of refHtml.matchAll(/<svg[\s\S]*?<\/svg>/g)) {
     refHashes.add(pathHash(m[0]));
   }
 }

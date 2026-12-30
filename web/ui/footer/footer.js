@@ -114,10 +114,49 @@
 		return document.querySelector('[data-testid="' + id + '"]');
 	}
 
-	function quotaToneClass(pct) {
-		if (pct >= 50) return "bg-success";
-		if (pct >= 15) return "bg-warning";
-		return "bg-error";
+	function ringStrokeClass(pct) {
+		if (pct === null) return "stroke-current agy-usage-ring-muted";
+		if (pct < 10) return "stroke-red-500 dark:stroke-red-600 agy-usage-ring-red";
+		if (pct < 25) return "stroke-yellow-500 dark:stroke-yellow-600 agy-usage-ring-yellow";
+		return "stroke-green-500 dark:stroke-green-600 agy-usage-ring-green";
+	}
+
+	function parseQuotaPct(val) {
+		if (typeof val === "number" && Number.isFinite(val)) {
+			return Math.max(0, Math.min(100, Math.round(val > 0 && val < 1 ? val * 100 : val)));
+		}
+		if (val && typeof val === "object") {
+			var raw = val.remainingFraction != null ? val.remainingFraction * 100
+				: (val.remaining_pct != null ? val.remaining_pct
+					: (val.remainingPct != null ? val.remainingPct : val.pct));
+			if (typeof raw === "number" && Number.isFinite(raw)) {
+				return Math.max(0, Math.min(100, Math.round(raw)));
+			}
+		}
+		return null;
+	}
+
+	function buildUsageRingCell(val, titlePrefix) {
+		var pct = parseQuotaPct(val);
+		if (pct === null) {
+			return '<span class="agy-usage-cell tabular-nums" title="' + escapeHtml((titlePrefix ? titlePrefix + ": " : "") + "quota unknown") + '">'
+				+ '<span class="agy-usage-pct agy-usage-pct-muted" style="opacity:0.55">--</span>'
+				+ '</span>';
+		}
+		var r = 13;
+		var c = 2 * Math.PI * r;
+		var offset = c * (1 - pct / 100);
+		var strokeCls = ringStrokeClass(pct);
+		var pctCls = pct <= 20 ? "agy-usage-pct font-medium text-warning agy-usage-pct-warn" : "agy-usage-pct text-muted-foreground agy-usage-pct-muted";
+		return '<span class="agy-usage-cell tabular-nums" title="' + escapeHtml((titlePrefix ? titlePrefix + ": " : "") + pct + "% left") + '">'
+			+ '<span class="agy-usage-ring">'
+			+ '<svg viewBox="0 0 32 32" width="14" height="14" class="w-3.5 h-3.5 shrink-0" shape-rendering="geometricPrecision" aria-hidden="true">'
+			+ '<circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-opacity="0.32" stroke-width="3.2" class="text-muted-foreground"></circle>'
+			+ '<circle cx="16" cy="16" r="13" fill="none" class="' + strokeCls + '" stroke-width="4" stroke-linecap="butt" stroke-dasharray="' + c.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" transform="rotate(-90 16 16)"></circle>'
+			+ '</svg>'
+			+ '</span>'
+			+ '<span class="' + pctCls + '">' + pct + '%</span>'
+			+ '</span>';
 	}
 
 	function escapeHtml(s) {
@@ -173,50 +212,82 @@
 
 	function updateUsageFromJson(payload) {
 		var data = typeof payload === "string" ? JSON.parse(payload) : payload;
-		if (!data || !data.primary) return;
+		if (!data || typeof data !== "object") return;
 
-		var primary = data.primary;
-		var models = Array.isArray(primary.models) ? primary.models : [];
+		var primary = data.primary || null;
+		var models = primary && Array.isArray(primary.models)
+			? primary.models
+			: (Array.isArray(data.models) ? data.models : []);
 		var active = models.find(function (m) {
 			return m.displayName === state.model || m.modelId === state.model;
 		}) || models[0];
 
 		if (active) {
 			var pct = Number(active.remainingPct || 0);
-			var tier = primary.planTier || "Ultra";
-			state.quotaSummary = "Quota " + Math.round(pct) + "% (" + active.used + "/" + active.limit + ") | " + tier;
+			var tier = (primary && primary.planTier) || data.plan || data.tier || "";
+			state.quotaSummary = "Quota " + Math.round(pct) + "%" + (active.limit ? " (" + active.used + "/" + active.limit + ")" : "") + (tier ? " | " + tier : "");
 		}
 
 		var host = getUsageHost();
 		if (host && !host.getAttribute("data-infra-html")) {
-			var rows = models.map(function (m) {
-				var pct = Math.max(0, Math.min(100, Number(m.remainingPct || 0)));
-				var tone = quotaToneClass(pct);
-				return '<div class="agy-usage-row">'
-					+ '<div class="agy-usage-row-head">'
-					+ '<span class="agy-usage-model">' + escapeHtml(m.displayName || m.modelId) + '</span>'
-					+ '<span class="agy-usage-pct">' + Math.round(pct) + '%</span>'
-					+ '</div>'
-					+ '<div class="agy-usage-bar">'
-					+ '<div class="agy-usage-bar-fill ' + tone + '" style="width:' + pct + '%"></div>'
-					+ '</div>'
-					+ '<div class="agy-usage-reset">' + escapeHtml(m.resetIn || "Ready") + '</div>'
-					+ '</div>';
-			}).join("");
+			if (window.CSGUsagePanel && typeof window.CSGUsagePanel.renderMatrix === "function") {
+				window.CSGUsagePanel.renderMatrix(host, data);
+				return;
+			}
+			var agyList = Array.isArray(data.antigravity) ? data.antigravity : [];
+			var provList = Array.isArray(data.providers) ? data.providers : [];
+			var parts = [];
+			if (agyList.length > 0) {
+				parts.push('<div class="agy-usage-section-head agy-usage-cols-4"><span class="agy-usage-section-title">Antigravity</span><span class="agy-usage-col-label">G 5h</span><span class="agy-usage-col-label">G Wk</span><span class="agy-usage-col-label">C 5h</span><span class="agy-usage-col-label">C Wk</span></div>');
+				for (var i = 0; i < agyList.length; i++) {
+					var a = agyList[i];
+					var aStatus = String(a.status || "").toLowerCase();
+					var aSusp = a.suspended === true || aStatus === "suspended";
+					var aPaused = a.paused === true || a.inPool === false || a.in_pool === false || aStatus === "paused" || aStatus === "off";
+					var aExcl = aSusp || aPaused ? ' data-excluded="true"' : "";
+					var aBadge = aSusp ? '<span class="agy-usage-cooldown-badge">Susp</span>' : (aPaused ? '<span class="agy-usage-acct-tag">Paused</span>' : "");
+					var aName = escapeHtml(a.brand || a.email || a.label || "Gemini");
+					parts.push('<div class="agy-usage-acct-row agy-usage-row agy-usage-cols-4"' + aExcl + '>'
+						+ '<div class="agy-usage-acct-left"><span class="agy-usage-acct-name">' + aName + '</span>' + aBadge + '</div>'
+						+ buildUsageRingCell(a.g_5h != null ? a.g_5h : a.g5h, "Gemini 5h")
+						+ buildUsageRingCell(a.g_wk != null ? a.g_wk : a.gWk, "Gemini Weekly")
+						+ buildUsageRingCell(a.c_5h != null ? a.c_5h : a.c5h, "Claude 5h")
+						+ buildUsageRingCell(a.c_wk != null ? a.c_wk : a.cWk, "Claude Weekly")
+						+ '</div>');
+				}
+			}
+			if (provList.length > 0) {
+				parts.push('<div class="agy-usage-section-head agy-usage-cols-2"><span class="agy-usage-section-title">Providers</span><span class="agy-usage-col-label">5h</span><span class="agy-usage-col-label">Wk</span></div>');
+				for (var j = 0; j < provList.length; j++) {
+					var p = provList[j];
+					var pStatus = String(p.status || "").toLowerCase();
+					var pSusp = p.suspended === true || pStatus === "suspended";
+					var pPaused = p.paused === true || p.inPool === false || p.in_pool === false || pStatus === "paused" || pStatus === "off";
+					var pExcl = pSusp || pPaused ? ' data-excluded="true"' : "";
+					var pBadge = pSusp ? '<span class="agy-usage-cooldown-badge">Susp</span>' : (pPaused ? '<span class="agy-usage-acct-tag">Paused</span>' : "");
+					var pName = escapeHtml(p.brand || p.label || p.id || "Provider");
+					parts.push('<div class="agy-usage-acct-row agy-usage-row agy-usage-cols-2"' + pExcl + '>'
+						+ '<div class="agy-usage-acct-left"><span class="agy-usage-acct-name">' + pName + '</span>' + pBadge + '</div>'
+						+ buildUsageRingCell(p.five_hour != null ? p.five_hour : p.fiveHour, pName + " 5h")
+						+ buildUsageRingCell(p.weekly != null ? p.weekly : p.wk, pName + " Weekly")
+						+ '</div>');
+				}
+			} else if (agyList.length === 0 && models.length > 0) {
+				parts.push('<div class="agy-usage-section-head agy-usage-cols-2"><span class="agy-usage-section-title">Providers</span><span class="agy-usage-col-label">5h</span><span class="agy-usage-col-label">Wk</span></div>');
+				for (var k = 0; k < models.length; k++) {
+					var m = models[k];
+					var mName = escapeHtml(m.displayName || m.label || m.modelId || "Model");
+					parts.push('<div class="agy-usage-acct-row agy-usage-row agy-usage-cols-2">'
+						+ '<div class="agy-usage-acct-left"><span class="agy-usage-acct-name">' + mName + '</span></div>'
+						+ buildUsageRingCell(m, mName + " 5h")
+						+ buildUsageRingCell(null, mName + " Weekly")
+						+ '</div>');
+				}
+			}
 
-			var plan = escapeHtml(primary.planTier || "Ultra");
-			var emailLine = primary.email
-				? '<div class="text-xs text-muted-foreground mb-2">' + escapeHtml(primary.email) + '</div>'
-				: "";
-
-			host.innerHTML = '<div class="agy-usage-card">'
-				+ '<div class="agy-usage-header">'
-				+ '<span class="agy-usage-title">Model Usage</span>'
-				+ '<span class="agy-usage-plan">' + plan + '</span>'
-				+ '</div>'
-				+ emailLine
-				+ rows
-				+ '</div>';
+			host.innerHTML = parts.length > 0
+				? '<div class="agy-usage-matrix">' + parts.join("") + '</div>'
+				: '<div class="agy-usage-matrix"><div class="agy-menu-usage-loading">No quota data</div></div>';
 		}
 	}
 

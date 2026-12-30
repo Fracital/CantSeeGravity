@@ -419,9 +419,14 @@ export async function discoverRemoteTargets(opts = {}) {
       }
     };
 
+    const isSyncOnlyBase = /^https?:\/\/api\.kali\.best(\/|$|:)/i.test(String(apiBase || "").trim());
     const [sshHostsRes, syncSessionsRes] = await Promise.all([
-      tryJson(`${apiBase}/api/ssh/hosts`).then((d) => d || tryJson(`${apiBase}/api/ssh`)),
-      tryJson(`${apiBase}/api/sync/sessions`).then((d) => d || tryJson(`${apiBase}/v1/sync/sessions`)),
+      isSyncOnlyBase
+        ? Promise.resolve(null)
+        : tryJson(`${apiBase}/api/ssh/hosts`).then((d) => d || tryJson(`${apiBase}/api/ssh`)),
+      isSyncOnlyBase
+        ? Promise.resolve(null)
+        : tryJson(`${apiBase}/api/sync/sessions`).then((d) => d || tryJson(`${apiBase}/v1/sync/sessions`)),
     ]);
 
     if (sshHostsRes) {

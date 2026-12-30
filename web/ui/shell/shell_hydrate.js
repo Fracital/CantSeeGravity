@@ -5023,6 +5023,7 @@ function setupShellDropdownsAndProjects() {
     window.setTimeout(() => input.focus(), 0);
 
     renderList();
+    if (!hasLocalDaemonApi()) return;
     const fetchPaletteJson = (path) =>
       fetch(path, { credentials: "include" })
         .then((r) => (r.ok ? r.json() : null))
@@ -5054,9 +5055,19 @@ function setupShellDropdownsAndProjects() {
   }
 
   /* 7. Send button + Enter submit + live SSE chat streaming (#1591 item 1) */
+  const isSyncOnlyApiUrl = (raw) => {
+    const s = String(raw || "").trim();
+    if (!s) return false;
+    try {
+      return new URL(s).hostname.toLowerCase() === "api.kali.best";
+    } catch (_) {
+      return /^https?:\/\/api\.kali\.best(\/|$|:)/i.test(s);
+    }
+  };
   const ENV_API_BASE = (() => {
     if (typeof window === "undefined") return "";
     const configured =
+      (typeof window.__CSG_SYNC_API_BASE__ === "string" && window.__CSG_SYNC_API_BASE__.trim()) ||
       (typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
       (window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
       (typeof window.CSG_ORCH_API_BASE === "string" && window.CSG_ORCH_API_BASE.trim()) ||
@@ -5074,8 +5085,28 @@ function setupShellDropdownsAndProjects() {
     }
     return "";
   })();
-  if (typeof window !== "undefined" && ENV_API_BASE && !window.__CSG_API_BASE__) {
-    window.__CSG_API_BASE__ = ENV_API_BASE;
+  const IS_SYNC_ONLY_API_BASE = isSyncOnlyApiUrl(ENV_API_BASE);
+  const hasLocalDaemonApi = () => {
+    if (typeof window === "undefined") return false;
+    if (window.__APP_CONFIG__) return true;
+    if (typeof remoteState !== "undefined" && remoteState && remoteState.connected) return true;
+    if (window.__CSG_SSR_STATE__ && window.__CSG_SSR_STATE__.authenticated === true) return true;
+    if (IS_SYNC_ONLY_API_BASE) return false;
+    const host = String((window.location && window.location.hostname) || "").toLowerCase();
+    if (host === "kali.best" || host.endsWith(".kali.best") || host.endsWith(".pages.dev")) {
+      return false;
+    }
+    if (typeof isStaticHostSession === "function" && isStaticHostSession()) {
+      return false;
+    }
+    return true;
+  };
+  if (typeof window !== "undefined" && ENV_API_BASE) {
+    if (!window.__CSG_SYNC_API_BASE__) window.__CSG_SYNC_API_BASE__ = ENV_API_BASE;
+    if (!window.__CSG_API_BASE__) window.__CSG_API_BASE__ = ENV_API_BASE;
+  }
+  if (typeof window !== "undefined") {
+    window.__CSG_HAS_LOCAL_DAEMON__ = !IS_SYNC_ONLY_API_BASE;
   }
   if (typeof window !== "undefined" && !window.darkmatterApi) {
     import("/ui/sync/darkmatter_api_client.js")
@@ -10064,7 +10095,8 @@ function setupShellDropdownsAndProjects() {
 
   const fetchFirejailJails = async () => {
     const fj = window.CSGFirejailLayer;
-    if (fj && typeof fj.fetchJailsState === "function") {
+    const localDaemonOk = hasLocalDaemonApi();
+    if (localDaemonOk && fj && typeof fj.fetchJailsState === "function") {
       try {
         const st = await fj.fetchJailsState(ENV_API_BASE);
         const list = Array.isArray(st?.jails) ? st.jails : [];
@@ -10087,7 +10119,7 @@ function setupShellDropdownsAndProjects() {
       !remoteState.connected &&
       !window.__APP_CONFIG__
     );
-    if (!isGuestNoRemote) {
+    if (localDaemonOk && !isGuestNoRemote) {
       try {
         const res = await fetch(`${ENV_API_BASE}/api/firejail/jails`, { credentials: "include" });
         if (res && res.ok) {
@@ -10687,12 +10719,14 @@ function setupShellDropdownsAndProjects() {
       const existingIdx = firejailState.jails.findIndex((x) => x.name === raw.name);
       if (existingIdx >= 0) firejailState.jails[existingIdx] = raw;
       else firejailState.jails.push(raw);
-      fetch(`${ENV_API_BASE}/api/firejail/jails`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(raw),
-      }).catch(() => null);
+      if (hasLocalDaemonApi()) {
+        fetch(`${ENV_API_BASE}/api/firejail/jails`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(raw),
+        }).catch(() => null);
+      }
       ev.currentTarget.reset();
       renderList();
     });
@@ -10723,21 +10757,25 @@ function setupShellDropdownsAndProjects() {
     const headers = {};
     let bearerToken = "";
     try { bearerToken = String(window.localStorage.getItem("csg.sync.token.v1") || "").trim(); } catch (_) {}
+    const hasSyncKeys = Boolean(window.darkmatterApi && typeof window.darkmatterApi.hasKeys === "function" && window.darkmatterApi.hasKeys());
     if (bearerToken) {
       headers.Authorization = `Bearer ${bearerToken}`;
     }
-    for (const ep of ["/v1/sync/sessions", "/api/sync/sessions"]) {
-      try {
-        const r = await fetch(`${ENV_API_BASE}${ep}`, { credentials: "include", headers });
-        if (r && r.ok) {
-          const ctype = String(r.headers?.get?.("content-type") || "");
-          if (!ctype || ctype.includes("json")) {
-            const data = await r.json();
-            const list = Array.isArray(data) ? data : (Array.isArray(data?.sessions) ? data.sessions : (data?.id ? [data] : []));
-            collected.push(list);
+    if (bearerToken || hasSyncKeys || hasLocalDaemonApi()) {
+      const eps = IS_SYNC_ONLY_API_BASE ? ["/v1/sync/sessions"] : ["/v1/sync/sessions", "/api/sync/sessions"];
+      for (const ep of eps) {
+        try {
+          const r = await fetch(`${ENV_API_BASE}${ep}`, { credentials: "include", headers });
+          if (r && r.ok) {
+            const ctype = String(r.headers?.get?.("content-type") || "");
+            if (!ctype || ctype.includes("json")) {
+              const data = await r.json();
+              const list = Array.isArray(data) ? data : (Array.isArray(data?.sessions) ? data.sessions : (data?.id ? [data] : []));
+              collected.push(list);
+            }
           }
-        }
-      } catch (_) {}
+        } catch (_) {}
+      }
     }
     remoteState.syncSessions = mergeUniqueSyncSessions(collected);
     return remoteState.syncSessions;
@@ -10766,7 +10804,7 @@ function setupShellDropdownsAndProjects() {
       !remoteState.connected &&
       !window.__APP_CONFIG__
     );
-    if (!isGuestDiscovery) {
+    if (!isGuestDiscovery && hasLocalDaemonApi()) {
       fetch(`${ENV_API_BASE}/api/ssh/hosts`, { credentials: "include" })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
@@ -12423,7 +12461,7 @@ function setupShellDropdownsAndProjects() {
   let statusRefreshInFlight = false;
   const pollLiveSessionStatus = () => {
     if (document.hidden || statusRefreshInFlight) return;
-    if (isExplicitGuestSession()) return;
+    if (isExplicitGuestSession() || !hasLocalDaemonApi()) return;
     statusRefreshInFlight = true;
     Promise.all([
       fetch(`${ENV_API_BASE}/api/pinned`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
@@ -12723,6 +12761,7 @@ function setupShellDropdownsAndProjects() {
 
   /* Instant one-shot /api/thread/snapshot hydration (#2247 item 2), never wiping SSR lists */
   const hydrateFromThreadSnapshot = (targetCid) => {
+    if (!hasLocalDaemonApi()) return Promise.resolve(null);
     const cid = String(targetCid || activeConversationId || ssrState?.activeConversationId || "").trim();
     const qs = cid ? `?id=${encodeURIComponent(cid)}&limit=60` : "?limit=60";
     return Promise.all([
@@ -12906,7 +12945,7 @@ function setupShellDropdownsAndProjects() {
   };
 
   const runBootHydrationAttempt = () => {
-    if (isExplicitGuestSession()) return;
+    if (isExplicitGuestSession() || !hasLocalDaemonApi()) return;
     const targetCid = activeConversationId || ssrState?.activeConversationId || getInitialConversationId() || "";
     const hadSidebarBefore = hasHydratedSidebarData();
     const scheduleNextBootRetry = () => {
@@ -14016,6 +14055,7 @@ function setupShellDropdownsAndProjects() {
         '[data-testid="model-quota-panel"]{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;}' +
         '[data-agy-usage-host="right-sidebar"] .agy-usage-matrix{display:flex;flex-direction:column;padding:0;gap:2px;min-width:0!important;width:100%!important;max-width:100%!important;overflow-x:hidden;box-sizing:border-box;}' +
         '[data-agy-usage-host="right-sidebar"] .agy-usage-acct-row,[data-agy-usage-host="right-sidebar"] .agy-usage-section-head{padding-left:2px;padding-right:2px;gap:3px;}' +
+        '[data-agy-usage-host="right-sidebar"] .agy-usage-cols-4{grid-template-columns:minmax(96px,1fr) repeat(4,minmax(38px,auto));}' +
         '[data-agy-usage-host="right-sidebar"] .agy-usage-cols-3{grid-template-columns:minmax(116px,1fr) repeat(3,minmax(44px,auto));}' +
         '[data-agy-usage-host="right-sidebar"] .agy-usage-cols-2{grid-template-columns:minmax(116px,1fr) repeat(2,minmax(44px,auto));}' +
         '[data-agy-usage-host="right-sidebar"] .agy-usage-col-label,[data-agy-usage-host="right-sidebar"] .agy-usage-cell{min-width:44px;}' +
@@ -14144,10 +14184,17 @@ function setupShellDropdownsAndProjects() {
       const legacyQuotas = Array.isArray(payload.quotas) ? payload.quotas : (Array.isArray(payload.models) ? payload.models : []);
       const parts = [];
       if (agyList.length > 0) {
-        parts.push('<div class="agy-usage-section-head agy-usage-cols-3"><span class="agy-usage-section-title">Antigravity</span><span class="agy-usage-col-label">G 5h</span><span class="agy-usage-col-label">G Wk</span><span class="agy-usage-col-label">C 5h</span></div>');
+        parts.push('<div class="agy-usage-section-head agy-usage-cols-4"><span class="agy-usage-section-title">Antigravity</span><span class="agy-usage-col-label">G 5h</span><span class="agy-usage-col-label">G Wk</span><span class="agy-usage-col-label">C 5h</span><span class="agy-usage-col-label">C Wk</span></div>');
         for (const a of agyList) {
+          const statusStr = String(a.status || "").toLowerCase();
+          const isSusp = a.suspended === true || statusStr === "suspended";
+          const isPaused = a.paused === true || a.inPool === false || a.in_pool === false || statusStr === "paused" || statusStr === "off";
+          const exclAttr = isSusp || isPaused ? ' data-excluded="true"' : "";
+          const badgeHtml = isSusp
+            ? '<span class="agy-usage-cooldown-badge">Susp</span>'
+            : (isPaused ? '<span class="agy-usage-acct-tag">Paused</span>' : "");
           const label = esc(a.brand || "Gemini");
-          parts.push(`<div class="agy-usage-acct-row agy-usage-row agy-usage-cols-3"><div class="agy-usage-acct-left"><span class="agy-usage-acct-icon">${buildAuxUsageGemSvg()}</span><span class="agy-usage-acct-name" title="${esc(a.email || label)}">${label}</span></div>${renderCell(a.g_5h != null ? a.g_5h : a.g5h)}${renderCell(a.g_wk != null ? a.g_wk : a.gWk)}${renderCell(a.c_5h != null ? a.c_5h : a.c5h)}</div>`);
+          parts.push(`<div class="agy-usage-acct-row agy-usage-row agy-usage-cols-4"${exclAttr}><div class="agy-usage-acct-left"><span class="agy-usage-acct-icon">${buildAuxUsageGemSvg()}</span><span class="agy-usage-acct-name" title="${esc(a.email || label)}">${label}</span>${badgeHtml}</div>${renderCell(a.g_5h != null ? a.g_5h : a.g5h)}${renderCell(a.g_wk != null ? a.g_wk : a.gWk)}${renderCell(a.c_5h != null ? a.c_5h : a.c5h)}${renderCell(a.c_wk != null ? a.c_wk : a.cWk)}</div>`);
         }
       }
       if (provList.length > 0) {
@@ -14516,7 +14563,7 @@ function setupShellDropdownsAndProjects() {
       };
       bindAuxLiveSectionHandlers();
       const cidParam = activeConversationId ? `?id=${encodeURIComponent(activeConversationId)}` : "";
-      if (isExplicitGuestSession()) return;
+      if (isExplicitGuestSession() || !hasLocalDaemonApi()) return;
       if (auxLauncherAbort) {
         try { auxLauncherAbort.abort(); } catch (_) {}
       }
@@ -15636,7 +15683,7 @@ function setupShellDropdownsAndProjects() {
         }
         applyIdleStatusSummary(thread, info);
       };
-      if (cid) {
+      if (cid && hasLocalDaemonApi()) {
         fetch(`${ENV_API_BASE}/api/conversations/${encodeURIComponent(cid)}/overview`, { credentials: "include" })
           .then((r) => (r.ok ? r.json() : fetch(`${ENV_API_BASE}/api/overview?id=${encodeURIComponent(cid)}`, { credentials: "include" }).then((r2) => (r2.ok ? r2.json() : null))))
           .then((data) => {
@@ -16131,8 +16178,43 @@ function setupShellDropdownsAndProjects() {
       const hydrateUsageSubmenu = () => {
         if (!usageHost || usageHost.dataset.csgUsageLoaded === "1" || usageInFlight) return;
         usageInFlight = true;
+        const renderSubmenuCell = (val) => {
+          let pct = null;
+          if (typeof val === "number" && Number.isFinite(val)) {
+            pct = Math.max(0, Math.min(100, Math.round(val > 0 && val <= 1 ? val * 100 : val)));
+          } else if (val && typeof val === "object") {
+            const raw = val.remainingFraction != null
+              ? val.remainingFraction * 100
+              : (val.remaining_pct !== undefined && val.remaining_pct !== null
+                ? Number(val.remaining_pct)
+                : (val.remainingPct !== undefined && val.remainingPct !== null
+                  ? Number(val.remainingPct)
+                  : (val.pct !== undefined && val.pct !== null ? Number(val.pct) : NaN)));
+            if (Number.isFinite(raw)) pct = Math.max(0, Math.min(100, Math.round(raw)));
+          }
+          if (pct === null) {
+            return '<span class="agy-usage-cell tabular-nums"><span class="agy-usage-pct agy-usage-pct-muted" style="opacity:0.55">--</span></span>';
+          }
+          const c = 2 * Math.PI * 13;
+          const offset = c * (1 - pct / 100);
+          const strokeClass = pct < 10
+            ? "stroke-red-500 dark:stroke-red-600 agy-usage-ring-red"
+            : (pct < 25 ? "stroke-yellow-500 dark:stroke-yellow-600 agy-usage-ring-yellow" : "stroke-green-500 dark:stroke-green-600 agy-usage-ring-green");
+          const pctCls = pct <= 20 ? "agy-usage-pct font-medium text-warning agy-usage-pct-warn" : "agy-usage-pct text-muted-foreground agy-usage-pct-muted";
+          return `<span class="agy-usage-cell tabular-nums"><span class="agy-usage-ring"><svg viewBox="0 0 32 32" width="14" height="14" class="w-3.5 h-3.5 shrink-0" shape-rendering="geometricPrecision" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-opacity="0.32" stroke-width="3.2" class="text-muted-foreground"></circle><circle cx="16" cy="16" r="13" fill="none" class="${strokeClass}" stroke-width="4" stroke-linecap="butt" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}" transform="rotate(-90 16 16)"></circle></svg></span><span class="${pctCls}">${pct}%</span></span>`;
+        };
         const renderData = (data) => {
           if (!data || typeof data !== "object") return false;
+          if (window.CSGUsagePanel && typeof window.CSGUsagePanel.renderMatrix === "function") {
+            window.CSGUsagePanel.renderMatrix(usageHost, data);
+            return true;
+          }
+          if (typeof window.csgRenderUsageCard === "function") {
+            usageHost.innerHTML = window.csgRenderUsageCard(data);
+            return true;
+          }
+          const agyList = Array.isArray(data.antigravity) ? data.antigravity : [];
+          const provList = Array.isArray(data.providers) ? data.providers : [];
           const quotas = Array.isArray(data.quotas)
             ? data.quotas
             : Array.isArray(data.models)
@@ -16142,32 +16224,49 @@ function setupShellDropdownsAndProjects() {
                 : Array.isArray(data.usage?.models)
                   ? data.usage.models
                   : [];
-          if (typeof window.csgRenderUsageCard === "function" && quotas.length > 0) {
-            usageHost.innerHTML = window.csgRenderUsageCard(data);
-            return true;
+          const parts = [];
+          if (agyList.length > 0) {
+            parts.push('<div class="agy-usage-section-head agy-usage-cols-4"><span class="agy-usage-section-title">Antigravity</span><span class="agy-usage-col-label">G 5h</span><span class="agy-usage-col-label">G Wk</span><span class="agy-usage-col-label">C 5h</span><span class="agy-usage-col-label">C Wk</span></div>');
+            for (const a of agyList) {
+              const statusStr = String(a.status || "").toLowerCase();
+              const isSusp = a.suspended === true || statusStr === "suspended";
+              const isPaused = a.paused === true || a.inPool === false || a.in_pool === false || statusStr === "paused" || statusStr === "off";
+              const exclAttr = isSusp || isPaused ? ' data-excluded="true"' : "";
+              const badgeHtml = isSusp
+                ? '<span class="agy-usage-cooldown-badge">Susp</span>'
+                : (isPaused ? '<span class="agy-usage-acct-tag">Paused</span>' : "");
+              parts.push(`<div class="agy-usage-acct-row agy-usage-row agy-usage-cols-4"${exclAttr}><div class="agy-usage-acct-left"><span class="agy-usage-acct-name">${escapeChatHtml(a.brand || a.email || a.label || "Gemini")}</span>${badgeHtml}</div>${renderSubmenuCell(a.g_5h != null ? a.g_5h : a.g5h)}${renderSubmenuCell(a.g_wk != null ? a.g_wk : a.gWk)}${renderSubmenuCell(a.c_5h != null ? a.c_5h : a.c5h)}${renderSubmenuCell(a.c_wk != null ? a.c_wk : a.cWk)}</div>`);
+            }
           }
-          const rows = quotas
-            .map((q) => {
-              const raw = q.remaining_pct !== undefined && q.remaining_pct !== null
-                ? Number(q.remaining_pct)
-                : q.remainingPct !== undefined && q.remainingPct !== null
-                  ? Number(q.remainingPct)
-                  : q.pct !== undefined && q.pct !== null
-                    ? Number(q.pct)
-                    : NaN;
-              const hasPct = Number.isFinite(raw);
-              const pct = hasPct ? Math.max(0, Math.min(100, Math.round(raw))) : 0;
-              const pctLabel = hasPct ? `${pct}%` : "--";
-              return `<div class="agy-usage-row"><div class="agy-usage-row-top"><span>${escapeChatHtml(q.label || q.model || q.name || "Model")}</span><span>${pctLabel}</span></div><div class="agy-usage-bar"><div class="agy-usage-bar-fill" style="width:${pct}%;"></div></div></div>`;
-            })
-            .join("");
-          usageHost.innerHTML = `<div class="agy-usage-card"><div class="agy-usage-header"><span>Model Usage</span><span>${escapeChatHtml(data.plan || data.tier || "Ultra")}</span></div>${rows || '<div class="agy-menu-usage-loading">No quota data</div>'}</div>`;
+          if (provList.length > 0) {
+            parts.push('<div class="agy-usage-section-head agy-usage-cols-2"><span class="agy-usage-section-title">Providers</span><span class="agy-usage-col-label">5h</span><span class="agy-usage-col-label">Wk</span></div>');
+            for (const p of provList) {
+              const statusStr = String(p.status || "").toLowerCase();
+              const isSusp = p.suspended === true || statusStr === "suspended";
+              const isPaused = p.paused === true || p.inPool === false || p.in_pool === false || statusStr === "paused" || statusStr === "off";
+              const exclAttr = isSusp || isPaused ? ' data-excluded="true"' : "";
+              const badgeHtml = isSusp
+                ? '<span class="agy-usage-cooldown-badge">Susp</span>'
+                : (isPaused ? '<span class="agy-usage-acct-tag">Paused</span>' : "");
+              parts.push(`<div class="agy-usage-acct-row agy-usage-row agy-usage-cols-2"${exclAttr}><div class="agy-usage-acct-left"><span class="agy-usage-acct-name">${escapeChatHtml(p.brand || p.provider || p.label || p.id || "Provider")}</span>${badgeHtml}</div>${renderSubmenuCell(p.five_hour != null ? p.five_hour : p.fiveHour)}${renderSubmenuCell(p.weekly != null ? p.weekly : p.wk)}</div>`);
+            }
+          } else if (agyList.length === 0 && quotas.length > 0) {
+            parts.push('<div class="agy-usage-section-head agy-usage-cols-2"><span class="agy-usage-section-title">Providers</span><span class="agy-usage-col-label">5h</span><span class="agy-usage-col-label">Wk</span></div>');
+            for (const q of quotas) {
+              parts.push(`<div class="agy-usage-acct-row agy-usage-row agy-usage-cols-2"><div class="agy-usage-acct-left"><span class="agy-usage-acct-name">${escapeChatHtml(q.label || q.model || q.name || "Model")}</span></div>${renderSubmenuCell(q)}${renderSubmenuCell(null)}</div>`);
+            }
+          }
+          usageHost.innerHTML = parts.length > 0
+            ? `<div class="agy-usage-matrix">${parts.join("")}</div>`
+            : '<div class="agy-usage-matrix"><div class="agy-menu-usage-loading">No quota data</div></div>';
           return true;
         };
         const directFetch = () =>
-          fetch(`${ENV_API_BASE}/api/usage`, { credentials: "include", cache: "no-store" })
-            .then((r) => (r.ok ? r.json() : null))
-            .catch(() => null);
+          hasLocalDaemonApi()
+            ? fetch(`${ENV_API_BASE}/api/usage`, { credentials: "include", cache: "no-store" })
+                .then((r) => (r.ok ? r.json() : null))
+                .catch(() => null)
+            : Promise.resolve(null);
         const fetchPromise = typeof window.csgFetchUsage === "function"
           ? Promise.resolve(window.csgFetchUsage()).then((d) => (d && typeof d === "object" ? d : directFetch())).catch(directFetch)
           : directFetch();
@@ -16176,11 +16275,11 @@ function setupShellDropdownsAndProjects() {
             if (renderData(d)) {
               usageHost.dataset.csgUsageLoaded = "1";
             } else {
-              usageHost.innerHTML = `<div class="agy-usage-card"><div class="agy-usage-header"><span>Model Usage</span><span>--</span></div><div class="agy-menu-usage-loading">Usage unavailable</div></div>`;
+              usageHost.innerHTML = '<div class="agy-usage-matrix"><div class="agy-menu-usage-loading">Usage unavailable</div></div>';
             }
           })
           .catch(() => {
-            usageHost.innerHTML = `<div class="agy-usage-card"><div class="agy-usage-header"><span>Model Usage</span><span>--</span></div><div class="agy-menu-usage-loading">Usage unavailable</div></div>`;
+            usageHost.innerHTML = '<div class="agy-usage-matrix"><div class="agy-menu-usage-loading">Usage unavailable</div></div>';
           })
           .finally(() => {
             usageInFlight = false;

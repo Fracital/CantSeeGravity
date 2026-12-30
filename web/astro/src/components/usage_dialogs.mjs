@@ -471,9 +471,8 @@ export function renderUsageMatrixHtml(input = {}) {
 
   let sectionsHtml = "";
   if (antigravity.length > 0) {
-    const use4Cols = antigravity.some((r) => r.cWk && (r.cWk.pct !== null || r.cWk.label !== ""));
-    const colsClass = use4Cols ? "agy-usage-cols-4" : "agy-usage-cols-3";
-    const cols = use4Cols ? ["G 5h", "G Wk", "C 5h", "C Wk"] : ["G 5h", "G Wk", "C 5h"];
+    const colsClass = "agy-usage-cols-4";
+    const cols = ["G 5h", "G Wk", "C 5h", "C Wk"];
     let headColsHtml = "";
     for (const c of cols) {
       headColsHtml += `<span class="agy-usage-col-label">${escapeHtml(c)}</span>`;
@@ -485,13 +484,11 @@ export function renderUsageMatrixHtml(input = {}) {
       "</div>";
 
     for (const r of antigravity) {
-      let cellsHtml =
+      const cellsHtml =
         renderQuotaCellHtml(r.g5h, "Gemini 5h") +
         renderQuotaCellHtml(r.gWk, "Gemini Weekly") +
-        renderQuotaCellHtml(r.c5h, "Claude 5h");
-      if (use4Cols) {
-        cellsHtml += renderQuotaCellHtml(r.cWk, "Claude Weekly");
-      }
+        renderQuotaCellHtml(r.c5h, "Claude 5h") +
+        renderQuotaCellHtml(r.cWk, "Claude Weekly");
       sectionsHtml += renderAccountRowHtml(r, colsClass, cellsHtml, GEMINI_LOGO_SVG);
     }
   }
@@ -542,66 +539,10 @@ export function renderUsageModalHtml(input = {}) {
   );
 }
 
-/* Verbatim Usage submenu card matching parity/dom/live_rip/usage.html agy_account_menu_usage_submenu */
+/* Usage submenu renders 1:1 Antigravity .agy-usage-matrix */
 export function renderUsageSubmenuCardHtml(input = {}) {
   const st = normalizeState(input);
-  if (!st.authenticated) {
-    return (
-      '<div data-agy-usage-host="sidebar-menu">' +
-      '<div class="agy-usage-card">' +
-      '<div class="agy-usage-header"><span class="agy-usage-title">Model Usage</span><span class="agy-usage-plan">Signed out</span></div>' +
-      "</div>" +
-      "</div>"
-    );
-  }
-
-  const planBadge = st.usage.planName || "Plan";
-  const rows = [];
-  for (const acct of st.usage.antigravity) {
-    const suffix = acct.disabled ? " (Disabled)" : acct.paused ? ` (${acct.pausedLabel || "Off"})` : "";
-    if (acct.g5h && acct.g5h.pct !== null) {
-      rows.push({
-        model: `${acct.label} Gemini${suffix}`,
-        pct: acct.g5h.pct,
-        reset: acct.g5h.reset,
-        excluded: acct.disabled || acct.paused,
-      });
-    }
-    if (acct.c5h && acct.c5h.pct !== null) {
-      rows.push({
-        model: `${acct.label} Claude${suffix}`,
-        pct: acct.c5h.pct,
-        reset: acct.c5h.reset,
-        excluded: acct.disabled || acct.paused,
-      });
-    }
-  }
-
-  let rowsHtml = "";
-  for (const r of rows) {
-    const exclAttr = r.excluded ? ' data-excluded="true"' : "";
-    const resetHtml = r.reset
-      ? `<div class="agy-usage-reset">Resets in ${escapeHtml(r.reset)}</div>`
-      : "";
-    rowsHtml +=
-      `<div class="agy-usage-row"${exclAttr}>` +
-      '<div class="agy-usage-row-head">' +
-      `<span class="agy-usage-model">${escapeHtml(r.model)}</span>` +
-      `<span class="agy-usage-pct">${r.pct}%</span>` +
-      "</div>" +
-      `<div class="agy-usage-bar"><div class="agy-usage-bar-fill" style="width:${r.pct}%"></div></div>` +
-      resetHtml +
-      "</div>";
-  }
-
-  return (
-    '<div data-agy-usage-host="sidebar-menu">' +
-    '<div class="agy-usage-card">' +
-    `<div class="agy-usage-header"><span class="agy-usage-title">Model Usage</span><span class="agy-usage-plan">${escapeHtml(planBadge)}</span></div>` +
-    rowsHtml +
-    "</div>" +
-    "</div>"
-  );
+  return `<div data-agy-usage-host="sidebar-menu">${renderUsageMatrixHtml(st)}</div>`;
 }
 
 /* Verbatim Settings -> Usage pane matching parity/dom/live_rip/usage.html */

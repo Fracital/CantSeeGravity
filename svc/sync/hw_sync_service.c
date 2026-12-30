@@ -1871,8 +1871,9 @@ static int agy_sync_on_http(void *state, const hw_app_http_req *req, hw_app_http
                       strcmp(p, "/v1/sync/health") == 0 || strcmp(p, "/api/sync/health") == 0 ||
                       strcmp(p, "/_hw/health") == 0);
     bool is_mcp_gate = (strncmp(p, "/api/mcp/holywisp/", 18u) == 0);
+    bool is_api_preflight = (is_preflight && (strncmp(p, "/api/", 5u) == 0 || strncmp(p, "/v1/", 4u) == 0));
 
-    if (!is_index && !is_sync && !is_trust && !is_vault && !is_updates && !is_health && !is_mcp_gate) {
+    if (!is_index && !is_sync && !is_trust && !is_vault && !is_updates && !is_health && !is_mcp_gate && !is_api_preflight) {
         return 0;
     }
 

@@ -1733,14 +1733,7 @@ body:not([data-aux-open="true"]) [data-testid="aux-pane-overview"] {
 }
 
 body[data-aux-open="true"] #aux-side-panel-wrap {
-  width: var(
-    --aux-pane-width-user,
-    clamp(
-      min(308px, max(200px, calc(var(--csg-vw, 100vw) - var(--sidebar-width, 256px) - 240px))),
-      calc((var(--csg-vw, 100vw) - var(--sidebar-width, 256px)) * 0.5),
-      860px
-    )
-  );
+  width: var(--aux-pane-width-user, clamp(320px, 32vw, 400px));
   min-width: 0;
   max-width: min(
     calc(var(--csg-vw, 100vw) * 0.65),

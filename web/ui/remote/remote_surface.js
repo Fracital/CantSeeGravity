@@ -302,15 +302,31 @@ export function createRemoteHubController(options = {}) {
     return models;
   }
 
+  function isNoLocalDaemonBase(base) {
+    if (typeof window === "undefined") return false;
+    const raw = String(base || "").trim();
+    if (raw) {
+      try {
+        if (new URL(raw).hostname.toLowerCase() === "api.kali.best") return true;
+      } catch (_) {
+        if (/^https?:\/\/api\.kali\.best(\/|$|:)/i.test(raw)) return true;
+      }
+    }
+    if (window.__CSG_SSR_STATE__ && window.__CSG_SSR_STATE__.authenticated === false && !window.__APP_CONFIG__) {
+      return true;
+    }
+    if (!window.__APP_CONFIG__ && !window.__CSG_SSR_STATE__) {
+      const host = String((window.location && window.location.hostname) || "").toLowerCase();
+      if (host === "kali.best" || host.endsWith(".kali.best") || host.endsWith(".pages.dev")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   async function fetchSshHosts(baseOverride) {
     const base = baseOverride || remoteEnvBase;
-    if (
-      !baseOverride &&
-      typeof window !== "undefined" &&
-      window.__CSG_SSR_STATE__ &&
-      window.__CSG_SSR_STATE__.authenticated === false &&
-      !window.__APP_CONFIG__
-    ) {
+    if (isNoLocalDaemonBase(base)) {
       return { ok: false, hosts: state.sshHosts };
     }
     const candidates = [`${base}/api/ssh/hosts`, `${base}/api/remote/hosts`, `${base}/api/ssh`];
@@ -337,13 +353,7 @@ export function createRemoteHubController(options = {}) {
 
   async function probeDevboxModels(baseOverride) {
     const base = baseOverride || remoteEnvBase;
-    if (
-      !baseOverride &&
-      typeof window !== "undefined" &&
-      window.__CSG_SSR_STATE__ &&
-      window.__CSG_SSR_STATE__.authenticated === false &&
-      !window.__APP_CONFIG__
-    ) {
+    if (isNoLocalDaemonBase(base)) {
       return { ok: false, count: state.hydrated.models.length, models: state.hydrated.models };
     }
     try {
@@ -368,6 +378,19 @@ export function createRemoteHubController(options = {}) {
         ? hostAliasOrBase
         : (state.activeHost || "");
     const base = baseOverride || (isUrl ? hostAliasOrBase : remoteEnvBase);
+    if (isNoLocalDaemonBase(base)) {
+      return {
+        info: null,
+        conversations: [],
+        pinned: [],
+        preferences: null,
+        models: [],
+        projects: [],
+        skills: [],
+        swarms: [],
+        envs: [],
+      };
+    }
     const endpoints = [
       ["info", "/api/remote/info"],
       ["conversations", "/api/conversations"],

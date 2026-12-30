@@ -335,14 +335,6 @@
     document.head.appendChild(style);
   }
 
-  function formatResetTimer(sec) {
-    const n = Math.max(0, Math.floor(Number(sec) || 0));
-    const h = Math.floor(n / 3600);
-    const m = Math.floor((n % 3600) / 60);
-    if (h > 0) return "Resets in " + h + "h " + m + "m";
-    return "Resets in " + Math.max(1, m) + "m";
-  }
-
   let cachedUsageData = null;
   let cachedUsageAt = 0;
   let inFlightUsagePromise = null;
@@ -879,9 +871,9 @@
     if (agyList.length > 0) {
       const head = document.createElement("div");
       head.className = "agy-usage-section-head agy-usage-cols-4";
-      for (const lbl of ["Darkmatter", "G 5h", "G Wk", "C 5h", "C Wk"]) {
+      for (const lbl of ["Antigravity", "G 5h", "G Wk", "C 5h", "C Wk"]) {
         const s = document.createElement("span");
-        s.className = lbl === "Darkmatter" ? "agy-usage-section-title" : "agy-usage-col-label";
+        s.className = lbl === "Antigravity" ? "agy-usage-section-title" : "agy-usage-col-label";
         s.textContent = lbl;
         head.appendChild(s);
       }
@@ -918,8 +910,8 @@
         }
         if (isSuspended || isDisabled || isPaused) {
           const badge = document.createElement("span");
-          badge.className = "agy-usage-acct-tag";
-          badge.textContent = isSuspended ? "Suspended" : (isDisabled ? "Disabled" : "Paused");
+          badge.className = isSuspended ? "agy-usage-cooldown-badge" : "agy-usage-acct-tag";
+          badge.textContent = isSuspended ? "Susp" : (isDisabled ? "Disabled" : "Paused");
           left.appendChild(badge);
         }
         row.appendChild(left);
@@ -968,10 +960,10 @@
           pl.textContent = String(planText);
           left.appendChild(pl);
         }
-        const badgeText = isSuspended ? "Suspended" : (isDisabled ? "Disabled" : (isPaused ? "Paused" : (p.tag ? String(p.tag) : "")));
+        const badgeText = isSuspended ? "Susp" : (isDisabled ? "Disabled" : (isPaused ? "Paused" : (p.tag ? String(p.tag) : "")));
         if (badgeText) {
           const tag = document.createElement("span");
-          tag.className = "agy-usage-acct-tag";
+          tag.className = isSuspended ? "agy-usage-cooldown-badge" : "agy-usage-acct-tag";
           tag.textContent = badgeText;
           left.appendChild(tag);
         }
@@ -1076,7 +1068,7 @@
       pop.className = "rounded-xl border border-border bg-card surface-glass shadow-md";
       pop.setAttribute("data-agy-usage-popover", "1");
       pop.setAttribute("role", "dialog");
-      pop.setAttribute("aria-label", "Model Usage");
+      pop.setAttribute("aria-label", "Usage");
       pop.hidden = true;
       const host = document.createElement("div");
       host.setAttribute("data-agy-usage-host", "titlebar-clock");

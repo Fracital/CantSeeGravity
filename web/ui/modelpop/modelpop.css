@@ -731,6 +731,24 @@ img.agy-model-logo {
   --csg-mp-enter-y: 0px;
 }
 
+@media (max-width: 480px) {
+  .csg-modelpop-live .csg-model-picker-panel,
+  [data-testid="model-selector-panel"] {
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: calc(100vw - 24px) !important;
+    box-sizing: border-box;
+    animation: csgModelPopEnter 160ms cubic-bezier(0.34, 1.35, 0.64, 1) both;
+  }
+
+  .csg-modelpop-live .csg-model-picker-panel[data-no-enter-anim="1"],
+  [data-testid="model-selector-panel"][data-no-enter-anim="1"] {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .csg-modelpop-live .csg-model-picker-panel,
   .agy-effort-flyout,

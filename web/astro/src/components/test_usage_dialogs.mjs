@@ -330,12 +330,21 @@ test("renderUsageSettingsPaneHtml and renderUsageSubmenuCardHtml match usage.htm
   const cardReport = assertParity("usage-submenu-card", cardHtml, {
     surface: "usage",
     expectedRootTag: "div",
-    referenceHtmlContains: ['class="agy-usage-card"', 'class="agy-usage-bar-fill"', 'class="agy-usage-reset"'],
-    requiredClasses: ["agy-usage-card", "agy-usage-header", "agy-usage-row", "agy-usage-bar", "agy-usage-bar-fill", "agy-usage-reset"],
+    requiredClasses: [
+      "agy-usage-matrix",
+      "agy-usage-cols-4",
+      "agy-usage-cols-2",
+      "agy-usage-acct-row",
+      "agy-usage-ring",
+    ],
+    allowedClasses: USAGE_MODAL_ALLOWED_CLASSES,
   });
-  assert.ok(cardReport.textContent.includes("Model Usage"));
-  assert.ok(cardReport.textContent.includes("Google AI Ultra"));
-  assert.ok(cardReport.textContent.includes("backup-disabled@example.com Gemini (Disabled)"));
+  assert.ok(!cardHtml.includes("Model Usage"), "submenu must not render invented Model Usage header");
+  assert.ok(!cardHtml.includes("agy-usage-bar"), "submenu must not render horizontal bar");
+  assert.ok(!cardHtml.includes("Resets in "), "submenu must not render invented Resets in text");
+  assert.ok(cardReport.textContent.includes("Antigravity"));
+  assert.ok(cardReport.textContent.includes("Providers"));
+  assert.ok(cardReport.textContent.includes("backup-disabled@example.com"));
 });
 
 /* 4. QR Sync modal: hidden/revealed toggle, top-right copy button, backdrop dismiss, zero leaked secrets in SSR */

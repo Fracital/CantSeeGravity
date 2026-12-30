@@ -826,8 +826,14 @@ function savePersistedSettings(state) {
         syncRemoteTargetsLoaded,
         accountsRefreshing,
         accountsAddOpen,
-        accountsAddEmail,
-        accountsAddNick,
+        accountsAddPanel,
+        accountsAddStatus,
+        accountsAddStatusError,
+        accountsAddBusy,
+        accountsAddMmRegion,
+        accountsAddGoogleSessionId,
+        accountsAddGoogleUrl,
+        accountsAddDeviceFlow,
         accountsEditingId,
         accountsRemovedIds,
         ...persist
@@ -913,15 +919,45 @@ export function mountSettingsModal(rootEl, opts = {}) {
       window.CSGOverlayCoordinator.pop("sync-ssh-menu");
     }
   }
+  let oauthPollTimer = null;
+  let oauthDevicePollTimer = null;
+  let oauthMessageHandler = null;
+  let oauthLogoSeq = 0;
+
+  function stopAccountsOAuthPolls() {
+    if (oauthPollTimer) {
+      clearInterval(oauthPollTimer);
+      oauthPollTimer = null;
+    }
+    if (oauthDevicePollTimer) {
+      clearInterval(oauthDevicePollTimer);
+      oauthDevicePollTimer = null;
+    }
+    if (oauthMessageHandler && typeof window !== "undefined") {
+      window.removeEventListener("message", oauthMessageHandler);
+      oauthMessageHandler = null;
+    }
+  }
+
+  function resetAccountsAddState() {
+    stopAccountsOAuthPolls();
+    state.accountsAddOpen = false;
+    state.accountsAddPanel = "";
+    state.accountsAddStatus = "";
+    state.accountsAddStatusError = false;
+    state.accountsAddBusy = false;
+    state.accountsAddGoogleSessionId = "";
+    state.accountsAddGoogleUrl = "";
+    state.accountsAddDeviceFlow = null;
+  }
+
   function syncAccountsAddOverlay() {
     if (typeof window === "undefined" || !window.CSGOverlayCoordinator) return;
     if (state.accountsAddOpen && state.open && state.activeTab === "accounts") {
       if (typeof window.CSGOverlayCoordinator.push === "function") {
         window.CSGOverlayCoordinator.push("accounts-add-form", () => {
           if (!state.accountsAddOpen) return;
-          state.accountsAddOpen = false;
-          state.accountsAddEmail = "";
-          state.accountsAddNick = "";
+          resetAccountsAddState();
           render();
         });
       }
@@ -3702,6 +3738,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
     if (p === "opencode") return "OpenCode";
     if (p === "freebuff") return "Freebuff";
     if (p === "chatgpt") return "ChatGPT";
+    if (p === "tokenmaxxing") return "Tokenmaxxing";
+    if (p === "puter") return "Puter";
     return String(providerRaw || "Provider");
   }
 
@@ -4009,14 +4047,293 @@ export function mountSettingsModal(rootEl, opts = {}) {
         }).join("")
       : '<div class="agy-m3-section-label agy-acct-empty">No accounts in pool yet. Click Add Account to connect one.</div>';
 
+    /* Verbatim Antigravity Add Account OAuth logos (agentic-patches live.js) */
+    const OAUTH_GEMINI_LOGO_SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo" style="display:block;width:14px;height:14px;">' +
+      '<defs>' +
+      '<linearGradient id="agy-gem-base" x1="0%" y1="0%" x2="100%" y2="100%">' +
+      '<stop offset="0%" stop-color="#EA4335"/>' +
+      '<stop offset="35%" stop-color="#FBBC04"/>' +
+      '<stop offset="68%" stop-color="#34A853"/>' +
+      '<stop offset="100%" stop-color="#4285F4"/>' +
+      '</linearGradient>' +
+      '<radialGradient id="agy-gem-r" cx="50%" cy="6%" r="46%"><stop offset="0%" stop-color="#EA4335"/><stop offset="45%" stop-color="#EA4335" stop-opacity="0.85"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="agy-gem-y" cx="6%" cy="50%" r="46%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="45%" stop-color="#FBBC04" stop-opacity="0.85"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="agy-gem-g" cx="50%" cy="94%" r="46%"><stop offset="0%" stop-color="#34A853"/><stop offset="45%" stop-color="#34A853" stop-opacity="0.85"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="agy-gem-b" cx="94%" cy="50%" r="46%"><stop offset="0%" stop-color="#4285F4"/><stop offset="45%" stop-color="#4285F4" stop-opacity="0.85"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient>' +
+      '</defs>' +
+      '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-base)"/>' +
+      '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-r)"/>' +
+      '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-y)"/>' +
+      '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-g)"/>' +
+      '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-b)"/>' +
+      '</svg>';
+
+    const OAUTH_CLAUDE_LOGO_SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="claude" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#d97757" class="shrink-0 select-none agy-claude-logo" style="display:block;width:14px;height:14px;color:#d97757;">' +
+      '<path d="M4.71 15.96l4.72-2.65.08-.23-.08-.13h-.23l-.79-.05-2.69-.07-2.34-.1-2.26-.12-.57-.12-.53-.71.05-.35.48-.32.69.06 1.52.1 2.28.16 1.65.1 2.45.25h.39l.05-.16-.13-.1-.1-.09L7.2 9.48 4.65 7.79l-1.33-.97-.72-.49-.36-.46-.16-1 .65-.72.88.06.22.06.89.68 1.9 1.47 2.48 1.83.36.3.15-.1-.02-.08-.16-.27-1.35-2.44-1.44-2.48-.64-1.03-.17-.62c-.06-.25-.1-.47-.1-.73l.75-1.01.41-.13.99.13.42.36.62 1.41 1 2.22 1.55 3.02.45.9.24.83.09.25h.16v-.15l.13-1.7.24-2.1.23-2.69.08-.76.37-.9.74-.49.58.28.48.68-.07.44-.28 1.85-.56 2.9-.36 1.94h.21l.24-.24.98-1.3 1.65-2.06.73-.82.85-.9.54-.43h1.03l.76 1.13-.34 1.16-1.06 1.35-.88 1.14-1.26 1.7-.79 1.36.07.11.19-.02 2.85-.61 1.54-.28 1.84-.31.83.39.09.4-.33.81-1.97.48-2.31.46-3.44.81-.04.03.05.06 1.55.15.66.03h1.62l3.02.22.79.52.47.64-.08.48-1.21.62-1.64-.39-3.82-.91-1.31-.33h-.18v.11l1.09 1.07 2 1.81 2.51 2.33.13.58-.32.45-.34-.05-2.2-1.66-.85-.74-1.93-1.62h-.13v.17l.44.65 2.35 3.53.12 1.08-.17.35-.61.21-.67-.12-1.37-1.93-1.42-2.17-1.14-1.95-.14.08-.68 7.26-.32.37-.73.28-.61-.46-.32-.75.32-1.48.39-1.93.32-1.53.28-1.9.17-.63-.01-.04-.14.02-1.44 1.98-2.19 2.96-1.73 1.85-.41.17-.72-.37.07-.66.4-.59 2.4-3.05 1.44-1.89.94-1.09-.01-.16h-.06L6.3 18.23l-1.14.15-.49-.46.06-.75.23-.24 1.92-1.32z"/>' +
+      '</svg>';
+
+    const OAUTH_OPENAI_LOGO_SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="chatgpt" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#10a37f" class="shrink-0 select-none agy-openai-logo" style="display:block;width:14px;height:14px;color:#10a37f;">' +
+      '<path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z" fill="#10a37f"/>' +
+      '</svg>';
+
+    const OAUTH_OPENCODE_LOGO_SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="opencode" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#8b5cf6" fill-rule="evenodd" class="shrink-0 select-none agy-opencode-logo" style="display:block;width:14px;height:14px;color:#8b5cf6;"><path d="M16 6H8v12h8V6zm4 16H4V2h16v20z"></path></svg>';
+
+    const OAUTH_FREEBUFF_LOGO_SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="freebuff" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 select-none" style="display:block;width:14px;height:14px;"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>';
+
+    const OAUTH_MINIMAX_LOGO_SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="minimax" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" class="shrink-0 select-none" style="display:block;width:14px;height:14px;">' +
+      '<defs><linearGradient id="agy-mm-g" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0%" stop-color="#ff6b6b"/><stop offset="50%" stop-color="#e23b7c"/><stop offset="100%" stop-color="#7c3aed"/>' +
+      '</linearGradient></defs>' +
+      '<rect x="0.5" y="0.5" width="23" height="23" rx="5" fill="#000000"/>' +
+      '<rect x="3.5" y="9" width="2.4" height="6" rx="1.2" fill="url(#agy-mm-g)"/>' +
+      '<rect x="7.1" y="6" width="2.4" height="12" rx="1.2" fill="url(#agy-mm-g)"/>' +
+      '<rect x="10.7" y="8" width="2.4" height="8" rx="1.2" fill="url(#agy-mm-g)"/>' +
+      '<rect x="14.3" y="4.5" width="2.4" height="15" rx="1.2" fill="url(#agy-mm-g)"/>' +
+      '<rect x="17.9" y="8.5" width="2.4" height="7" rx="1.2" fill="url(#agy-mm-g)"/>' +
+      '</svg>';
+
+    const OAUTH_TOKENMAXXING_LOGO_SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>';
+
+    const OAUTH_PUTER_CLOUD_SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>';
+
+    const OAUTH_RIGHT_CHEVRON_SVG =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" width="14" height="14" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-50"><path d="M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z"/></svg>';
+
+    const uniqueOAuthLogoSvg = (svg) => {
+      oauthLogoSeq += 1;
+      const suffix = String(oauthLogoSeq);
+      return String(svg || "")
+        .replace(/agy-mm-g/g, `agy-mm-g-${suffix}`)
+        .replace(/agy-gem-(base|[crygb])/g, `agy-gem-$1-${suffix}`);
+    };
+
+    const ensureOAuthAddStyles = () => {
+      if (typeof document === "undefined" || document.getElementById("csg-oauth-add-styles")) return;
+      const st = document.createElement("style");
+      st.id = "csg-oauth-add-styles";
+      st.textContent = [
+        ".agy-btn-primary{height:32px;padding:0 12px;border-radius:var(--radius-lg,8px);border:0;background:var(--primary);color:var(--primary-foreground);box-shadow:0 1px 2px rgba(0,0,0,0.05);font:inherit;font-size:var(--text-base,14px);font-weight:500;cursor:pointer;}",
+        ".agy-btn-primary:disabled{opacity:0.6;cursor:default;}",
+        ".agy-btn-secondary{height:28px;padding:0 10px;border-radius:var(--radius-md,6px);border:0;background:var(--secondary);color:var(--secondary-foreground);font:inherit;font-size:var(--text-base,14px);font-weight:500;cursor:pointer;}",
+        ".agy-btn-secondary:hover{color:var(--foreground);}",
+        ".agy-oauth-btn-col{display:flex;flex-direction:column;gap:8px;margin-top:14px;}",
+        ".agy-oauth-btn{display:flex !important;align-items:center !important;justify-content:flex-start !important;gap:10px !important;width:100% !important;min-height:40px !important;padding:8px 14px !important;text-align:left !important;border-radius:10px !important;box-sizing:border-box !important;}",
+        ".agy-oauth-btn-icon{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;flex-shrink:0;}",
+        ".agy-oauth-btn-icon svg{width:16px;height:16px;display:block;}",
+        ".agy-oauth-btn-label{flex:1 1 auto;min-width:0;font-size:var(--text-compact,13px);font-weight:500;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+        ".agy-oauth-btn-chev{display:inline-flex;align-items:center;justify-content:center;opacity:0.6;flex-shrink:0;}",
+        ".agy-add-acct-panel{max-width:440px;margin:12px 0 16px;padding:16px;border-radius:12px;border:1px solid var(--card-border,var(--border));background:var(--card,#131317);color:var(--foreground);}",
+        ".agy-add-modal-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}",
+        ".agy-add-modal-close{width:28px;height:28px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:rgba(255,255,255,0.08);color:var(--foreground);cursor:pointer;}",
+        ".agy-add-modal-close:hover{background:rgba(255,255,255,0.16);}",
+        ".agy-add-acct-panel .agy-card-title{font-size:15px;font-weight:600;color:var(--foreground);}",
+        ".agy-add-acct-panel .agy-card-sub{margin-top:2px;font-size:12px;color:var(--muted-foreground);}",
+        ".agy-oauth-subpanel{display:flex;flex-direction:column;gap:8px;margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:rgba(255,255,255,0.025);}",
+        ".agy-oauth-input-row{display:flex;gap:6px;align-items:center;}",
+        ".agy-oauth-hint{font-size:var(--text-xs,11px);color:var(--muted-foreground);line-height:1.4;}",
+        ".agy-oauth-device-box{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--agy-m3-border,rgba(128,128,140,0.28));}",
+        ".agy-oauth-device-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}",
+        ".agy-oauth-device-code{font-size:var(--text-lg,16px);font-weight:700;letter-spacing:0.08em;}",
+        ".agy-add-acct-status{margin-top:10px;font-size:12px;color:var(--muted-foreground);}",
+        ".agy-add-acct-status[data-error=\"1\"]{color:var(--error,#de5555);}",
+        ".agy-geminiweb-login-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;}",
+        ".agy-geminiweb-spinner{width:12px;height:12px;border-radius:999px;border:2px solid currentColor;border-top-color:transparent;display:inline-block;animation:agy-acct-spin 700ms linear infinite;}",
+      ].join("\n");
+      document.head.appendChild(st);
+    };
+    if (state.accountsAddOpen) ensureOAuthAddStyles();
+
+    const OAUTH_PROVIDERS = [
+      { id: "gemini", label: "Sign in with Gemini", logo: OAUTH_GEMINI_LOGO_SVG, primary: true },
+      { id: "claude", label: "Sign in with Claude", logo: OAUTH_CLAUDE_LOGO_SVG, primary: false },
+      { id: "aistudio", label: "Sign in with AI Studio", logo: OAUTH_GEMINI_LOGO_SVG, primary: false },
+      { id: "geminiweb", label: "Sign in with Gemini Web", logo: OAUTH_GEMINI_LOGO_SVG, primary: false },
+      { id: "chatgpt", label: "Sign in with ChatGPT Web", logo: OAUTH_OPENAI_LOGO_SVG, primary: false },
+      { id: "opencode", label: "Sign in with OpenCode", logo: OAUTH_OPENCODE_LOGO_SVG, primary: false },
+      { id: "freebuff", label: "Sign in with Freebuff", logo: OAUTH_FREEBUFF_LOGO_SVG, primary: false },
+      { id: "minimax", label: "Sign in with MiniMax", logo: OAUTH_MINIMAX_LOGO_SVG, primary: false },
+      { id: "tokenmaxxing", label: "Sign in with Tokenmaxxing", logo: OAUTH_TOKENMAXXING_LOGO_SVG, primary: false },
+      { id: "puter", label: "Sign in with Puter", logo: OAUTH_PUTER_CLOUD_SVG, primary: false },
+    ];
+
+    const renderOAuthBtn = (p) => `
+      <button type="button" class="${p.primary ? "agy-btn-primary" : "agy-btn-secondary"} agy-oauth-btn" data-oauth-provider="${escHtml(p.id)}"${state.accountsAddBusy ? " disabled" : ""}>
+        <span class="agy-oauth-btn-icon" aria-hidden="true">${uniqueOAuthLogoSvg(p.logo)}</span>
+        <span class="agy-oauth-btn-label">${escHtml(p.label)}</span>
+        <span class="agy-oauth-btn-chev" aria-hidden="true">${OAUTH_RIGHT_CHEVRON_SVG}</span>
+      </button>`;
+
+    const activePanel = String(state.accountsAddPanel || "");
+    const mmRegion = String(state.accountsAddMmRegion || "en");
+    const devFlow = state.accountsAddDeviceFlow && typeof state.accountsAddDeviceFlow === "object" ? state.accountsAddDeviceFlow : null;
+    const statusText = String(state.accountsAddStatus || "").trim();
+    const statusErr = Boolean(state.accountsAddStatusError);
+
+    let subPanelHtml = "";
+    if (activePanel === "gemini") {
+      const gUrl = String(state.accountsAddGoogleUrl || "");
+      subPanelHtml = `
+        <div class="agy-oauth-subpanel" data-oauth-panel="gemini">
+          ${gUrl ? `<a href="${escHtml(gUrl)}" target="_blank" rel="noopener noreferrer" class="agy-btn-secondary" style="text-align:center;text-decoration:none;padding:8px 12px;line-height:1.2;">Open Google Sign-In</a>` : ""}
+          <input type="text" class="csg-settings-input" placeholder="Paste callback URL (if redirect fails on remote host)" data-oauth-google-cb="1" />
+          <div class="agy-oauth-input-row">
+            <button type="button" class="agy-btn-primary" style="flex:1;" data-oauth-google-complete="1">Complete Sign-In</button>
+            <button type="button" class="agy-btn-secondary" data-oauth-sub-cancel="1">Cancel</button>
+          </div>
+        </div>`;
+    } else if (activePanel === "claude") {
+      subPanelHtml = `
+        <div class="agy-oauth-subpanel" data-oauth-panel="claude">
+          <button type="button" class="agy-btn-secondary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-import="claude">Import ~/.claude/.credentials.json</button>
+          <div class="agy-oauth-input-row">
+            <input type="text" class="csg-settings-input" placeholder="Label" style="width:100px;flex:0 0 100px;" data-oauth-key-label="claude" />
+            <input type="password" class="csg-settings-input" placeholder="sk-ant-..." style="flex:1;" data-oauth-key-value="claude" />
+            <button type="button" class="agy-btn-secondary" data-oauth-key-save="claude">Add</button>
+          </div>
+          <button type="button" class="agy-btn-secondary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-sub-cancel="1">Cancel</button>
+        </div>`;
+    } else if (activePanel === "aistudio") {
+      subPanelHtml = `
+        <div class="agy-oauth-subpanel" data-oauth-panel="aistudio">
+          <button type="button" class="agy-btn-primary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-browser-start="aistudio">Sign in with Google</button>
+          <div class="agy-oauth-hint">Signs in through aistudio.google.com in your browser and connects to alkalimakersuite-pa.clients6.google.com using your Google session cookies, or paste an AI Studio API key below.</div>
+          <div class="agy-oauth-input-row">
+            <input type="text" class="csg-settings-input" placeholder="Label" style="width:100px;flex:0 0 100px;" data-oauth-key-label="aistudio" />
+            <input type="password" class="csg-settings-input" placeholder="AIza... or session token" style="flex:1;" data-oauth-key-value="aistudio" />
+            <button type="button" class="agy-btn-secondary" data-oauth-key-save="aistudio">Add</button>
+          </div>
+          <button type="button" class="agy-btn-secondary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-sub-cancel="1">Cancel</button>
+        </div>`;
+    } else if (activePanel === "geminiweb") {
+      subPanelHtml = `
+        <div class="agy-oauth-subpanel" data-oauth-panel="geminiweb">
+          <button type="button" class="agy-btn-primary agy-geminiweb-login-btn" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-browser-start="geminiweb" data-headless="1">Sign in with Gemini Web</button>
+          <button type="button" class="agy-btn-secondary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-browser-start="geminiweb" data-headless="0">Open Visible Browser Window</button>
+          <button type="button" class="agy-btn-secondary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-import="geminiweb">Import from Browser Session</button>
+          <div class="agy-oauth-hint">Runs a persistent headless browser session for gemini.google.com by default. Click Open Visible Browser Window to sign in with Google interactively.</div>
+          <button type="button" class="agy-btn-secondary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-sub-cancel="1">Cancel</button>
+        </div>`;
+    } else if (activePanel === "chatgpt") {
+      subPanelHtml = `
+        <div class="agy-oauth-subpanel" data-oauth-panel="chatgpt">
+          <button type="button" class="agy-btn-primary agy-geminiweb-login-btn" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-browser-start="chatgpt" data-headless="1">Sign in with ChatGPT Web</button>
+          <button type="button" class="agy-btn-secondary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-browser-start="chatgpt" data-headless="0">Open Visible Browser Window</button>
+          <button type="button" class="agy-btn-secondary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-import="chatgpt">Import from Browser Session</button>
+          <div class="agy-oauth-hint">Runs a persistent headless browser session for chatgpt.com by default. Click Open Visible Browser Window to sign in interactively.</div>
+          <details style="font-size:var(--text-sm,12px);">
+            <summary style="cursor:pointer;">Fallback: Sync from Chat-on-Steroids or paste session</summary>
+            <button type="button" class="agy-btn-secondary" style="width:100%;margin-top:6px;font-size:var(--text-sm,12px);" data-oauth-import="chatgpt-cos">Sync from Chat-on-Steroids</button>
+            <div class="agy-oauth-input-row" style="margin-top:6px;">
+              <input type="text" class="csg-settings-input" placeholder="Label" style="width:90px;flex:0 0 90px;" data-oauth-key-label="chatgpt" />
+              <input type="password" class="csg-settings-input" placeholder="Access token or cookie" style="flex:1;" data-oauth-key-value="chatgpt" />
+              <button type="button" class="agy-btn-secondary" data-oauth-key-save="chatgpt">Add</button>
+            </div>
+          </details>
+          <button type="button" class="agy-btn-secondary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-sub-cancel="1">Cancel</button>
+        </div>`;
+    } else if (activePanel === "opencode") {
+      subPanelHtml = `
+        <div class="agy-oauth-subpanel" data-oauth-panel="opencode">
+          <button type="button" class="agy-btn-primary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-browser-start="opencode">Open OpenCode Sign-In</button>
+          <button type="button" class="agy-btn-secondary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-import="opencode">Import OpenCode auth</button>
+          <details style="font-size:var(--text-sm,12px);">
+            <summary style="cursor:pointer;">Or add OpenCode API Key</summary>
+            <div class="agy-oauth-input-row" style="margin-top:6px;">
+              <input type="text" class="csg-settings-input" placeholder="Label" style="width:100px;flex:0 0 100px;" data-oauth-key-label="opencode" />
+              <input type="password" class="csg-settings-input" placeholder="OpenCode API key" style="flex:1;" data-oauth-key-value="opencode" />
+              <button type="button" class="agy-btn-secondary" data-oauth-key-save="opencode">Add</button>
+            </div>
+          </details>
+          <button type="button" class="agy-btn-secondary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-sub-cancel="1">Cancel</button>
+        </div>`;
+    } else if (activePanel === "freebuff") {
+      subPanelHtml = `
+        <div class="agy-oauth-subpanel" data-oauth-panel="freebuff">
+          <button type="button" class="agy-btn-secondary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-import="freebuff">Import ~/.config/manicode/credentials.json</button>
+          <div class="agy-oauth-input-row">
+            <input type="text" class="csg-settings-input" placeholder="Label" style="width:100px;flex:0 0 100px;" data-oauth-key-label="freebuff" />
+            <input type="password" class="csg-settings-input" placeholder="Codebuff / Freebuff token" style="flex:1;" data-oauth-key-value="freebuff" />
+            <button type="button" class="agy-btn-secondary" data-oauth-key-save="freebuff">Save</button>
+          </div>
+          <a href="https://codebuff.com/profile?tab=api-keys" target="_blank" rel="noopener noreferrer" style="font-size:var(--text-xs,11px);text-decoration:underline;color:var(--link,#6a9fcb);">Get a Freebuff / Codebuff token</a>
+          <button type="button" class="agy-btn-secondary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-sub-cancel="1">Cancel</button>
+        </div>`;
+    } else if (activePanel === "minimax") {
+      subPanelHtml = `
+        <div class="agy-oauth-subpanel" data-oauth-panel="minimax">
+          <div class="agy-oauth-input-row">
+            <span style="font-size:var(--text-sm,12px);opacity:0.75;">MiniMax region:</span>
+            <select data-oauth-mm-region="1" style="font-size:var(--text-sm,12px);padding:5px 8px;border-radius:8px;border:1px solid var(--agy-m3-border,rgba(128,128,140,0.28));background:var(--agy-m3-input-bg,#28292d);color:var(--agy-m3-text,inherit);">
+              <option value="en"${mmRegion === "en" ? " selected" : ""}>Global</option>
+              <option value="cn"${mmRegion === "cn" ? " selected" : ""}>China</option>
+            </select>
+            <button type="button" class="agy-btn-primary" style="margin-left:auto;font-size:var(--text-sm,12px);" data-oauth-device-start="minimax">Start OAuth</button>
+          </div>
+          <details open style="font-size:var(--text-sm,12px);">
+            <summary style="cursor:pointer;">Or add MiniMax API Key</summary>
+            <div class="agy-oauth-input-row" style="margin-top:6px;">
+              <input type="text" class="csg-settings-input" placeholder="Label" style="width:100px;flex:0 0 100px;" data-oauth-key-label="minimax" />
+              <input type="password" class="csg-settings-input" placeholder="MiniMax API key" style="flex:1;" data-oauth-key-value="minimax" />
+              <button type="button" class="agy-btn-secondary" data-oauth-key-save="minimax">Add</button>
+            </div>
+          </details>
+          <button type="button" class="agy-btn-secondary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-sub-cancel="1">Cancel</button>
+        </div>`;
+    } else if (activePanel === "tokenmaxxing") {
+      subPanelHtml = `
+        <div class="agy-oauth-subpanel" data-oauth-panel="tokenmaxxing">
+          <button type="button" class="agy-btn-primary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-device-start="tokenmaxxing">Start Tokenmaxxing Sign-In</button>
+          <details open style="font-size:var(--text-sm,12px);">
+            <summary style="cursor:pointer;">Or add Tokenmaxxing API Key / Token</summary>
+            <div class="agy-oauth-input-row" style="margin-top:6px;">
+              <input type="text" class="csg-settings-input" placeholder="Label" style="width:100px;flex:0 0 100px;" data-oauth-key-label="tokenmaxxing" />
+              <input type="password" class="csg-settings-input" placeholder="Tokenmaxxing API key or token" style="flex:1;" data-oauth-key-value="tokenmaxxing" />
+              <button type="button" class="agy-btn-secondary" data-oauth-key-save="tokenmaxxing">Add</button>
+            </div>
+          </details>
+          <button type="button" class="agy-btn-secondary" style="width:100%;font-size:var(--text-sm,12px);" data-oauth-sub-cancel="1">Cancel</button>
+        </div>`;
+    }
+
+    const deviceBoxHtml = devFlow
+      ? `
+        <div class="agy-oauth-device-box" data-oauth-device-box="1">
+          <div class="agy-oauth-device-top">
+            ${devFlow.userCode ? `<code class="agy-oauth-device-code">${escHtml(devFlow.userCode)}</code>` : ""}
+            ${devFlow.userCode ? `<button type="button" class="agy-btn-secondary" style="font-size:var(--text-xs,11px);" data-oauth-device-copy="1">Copy Code</button>` : ""}
+            ${devFlow.verifyUrl ? `<a href="${escHtml(devFlow.verifyUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:var(--text-sm,12px);text-decoration:underline;color:var(--link,#6a9fcb);">Open Sign-In Page</a>` : ""}
+            <button type="button" class="agy-btn-secondary" style="font-size:var(--text-xs,11px);" data-oauth-device-cancel="1">Cancel</button>
+          </div>
+        </div>`
+      : "";
+
     const addInlineHtml = state.accountsAddOpen
       ? `
-        <form class="csg-acct-add-inline" data-acct-add-form="1">
-          <input type="email" class="csg-settings-input" placeholder="Account email (e.g. user@gmail.com)" value="${escHtml(state.accountsAddEmail || "")}" data-acct-add-email="1" required />
-          <input type="text" class="csg-settings-input" style="max-width:160px;" placeholder="Nickname (optional)" value="${escHtml(state.accountsAddNick || "")}" data-acct-add-nick="1" />
-          <button type="submit" class="csg-acct-hdr-btn csg-acct-hdr-btn--primary">Connect</button>
-          <button type="button" class="csg-acct-hdr-btn csg-acct-hdr-btn--secondary" data-acct-add-cancel="1">Cancel</button>
-        </form>`
+        <div class="agy-add-acct-panel" role="dialog" aria-label="Add Account" data-acct-add-panel="1">
+          <div class="agy-add-modal-top">
+            <div>
+              <div class="agy-card-title">Add Account</div>
+              <div class="agy-card-sub">Sign in to Gemini, Claude, AI Studio, Gemini Web, ChatGPT Web, OpenCode, Freebuff, MiniMax, Tokenmaxxing, or Puter.</div>
+            </div>
+            <button type="button" class="agy-add-modal-close" aria-label="Close Add Account dialog" data-acct-add-cancel="1">
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+            </button>
+          </div>
+          <div class="agy-oauth-btn-col">
+            ${OAUTH_PROVIDERS.map(renderOAuthBtn).join("")}
+          </div>
+          ${subPanelHtml}
+          ${deviceBoxHtml}
+          ${statusText ? `<div class="agy-status-msg agy-add-acct-status" data-error="${statusErr ? "1" : "0"}">${escHtml(statusText)}</div>` : ""}
+        </div>`
       : "";
 
     return `
@@ -8125,6 +8442,304 @@ export function mountSettingsModal(rootEl, opts = {}) {
         });
       });
     }
+    const resolveOAuthApiBase = () => {
+      const fromOpts = opts && typeof opts.apiBase === "string" ? opts.apiBase.trim() : "";
+      const fromWin = typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" ? window.__CSG_API_BASE__.trim() : "";
+      const fromCfg = typeof window !== "undefined" && window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" ? window.__APP_CONFIG__.apiBase.trim() : "";
+      const chosen = fromOpts || fromWin || fromCfg || "";
+      if (chosen) return chosen.replace(/\/+$/, "");
+      if (typeof window !== "undefined" && window.location && /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(window.location.hostname || "")) {
+        return "";
+      }
+      return "https://api.kali.best";
+    };
+
+    const resolveOAuthWispUrl = () => {
+      try {
+        if (typeof window !== "undefined" && typeof window.__CSG_WISP_URL__ === "string" && window.__CSG_WISP_URL__.trim()) {
+          return window.__CSG_WISP_URL__.trim();
+        }
+        if (typeof window !== "undefined" && window.localStorage) {
+          const ov = window.localStorage.getItem("csg.relay.override");
+          if (ov && ov.trim()) return ov.trim();
+        }
+      } catch {}
+      return "https://wisp.baby/wisp/";
+    };
+
+    const setAddStatus = (msg, isErr = false) => {
+      state.accountsAddStatus = String(msg || "")
+        .replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/i, "")
+        .replace(/^Error:\s*/i, "")
+        .trim();
+      state.accountsAddStatusError = Boolean(isErr);
+      render();
+    };
+
+    const addAccountProfileToState = (profile) => {
+      const id = String(profile.id || `${profile.provider || "acct"}-${Date.now()}`);
+      const email = String(profile.email || profile.label || id).trim();
+      const label = String(profile.label || email).trim();
+      const provider = String(profile.provider || "antigravity").trim().toLowerCase();
+      const existingIdx = state.accountsProfiles.findIndex((p) => p && (p.id === id || (p.provider === provider && p.email === email)));
+      const entry = {
+        id,
+        email,
+        nickname: String(profile.nickname || ""),
+        label,
+        provider,
+        plan: String(profile.plan || ""),
+        inPool: true,
+        active: false,
+        state: "ready",
+        avatarUrl: String(profile.avatarUrl || ""),
+      };
+      if (existingIdx >= 0) {
+        state.accountsProfiles[existingIdx] = { ...state.accountsProfiles[existingIdx], ...entry };
+      } else {
+        state.accountsProfiles.push(entry);
+      }
+      if (!opts.disablePersist) savePersistedSettings(state);
+    };
+
+    const generateOAuthPkcePair = async () => {
+      const bytes = new Uint8Array(32);
+      if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+        crypto.getRandomValues(bytes);
+      } else {
+        for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+      }
+      const b64url = (arr) =>
+        btoa(String.fromCharCode.apply(null, Array.from(arr)))
+          .replace(/\+/g, "-")
+          .replace(/\//g, "_")
+          .replace(/=+$/, "");
+      const codeVerifier = b64url(bytes);
+      let codeChallenge = codeVerifier;
+      let codeChallengeMethod = "plain";
+      if (typeof crypto !== "undefined" && crypto.subtle && typeof TextEncoder !== "undefined") {
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codeVerifier));
+        codeChallenge = b64url(new Uint8Array(digest));
+        codeChallengeMethod = "S256";
+      }
+      const stateBytes = new Uint8Array(16);
+      if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(stateBytes);
+      return { codeVerifier, codeChallenge, codeChallengeMethod, oauthState: b64url(stateBytes) };
+    };
+
+    const oauthTransportFetch = async (path, { method = "POST", body = undefined } = {}) => {
+      const apiBase = resolveOAuthApiBase();
+      const wispUrl = resolveOAuthWispUrl();
+      const headers = { "Content-Type": "application/json", "X-CSG-Wisp-Url": wispUrl };
+      const reqInit = {
+        method,
+        credentials: "include",
+        headers,
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      };
+      const stompFetch =
+        typeof window !== "undefined" && typeof window.__CSG_STOMP_FETCH__ === "function"
+          ? window.__CSG_STOMP_FETCH__
+          : typeof window !== "undefined" && window.CSGStomp && typeof window.CSGStomp.stompFetch === "function"
+            ? window.CSGStomp.stompFetch
+            : null;
+      const targets = [`${apiBase}${path}`];
+      if (apiBase !== "https://api.kali.best") targets.push(`https://api.kali.best${path}`);
+      let lastErr = null;
+      for (const url of targets) {
+        try {
+          const resp = await fetch(url, reqInit);
+          const data = await resp.json().catch(() => ({}));
+          if (resp.ok) return data;
+          lastErr = new Error(data?.error || data?.message || `HTTP ${resp.status}`);
+        } catch (err) {
+          lastErr = err;
+          if (stompFetch) {
+            try {
+              const sResp = await stompFetch(url, { ...reqInit, wispUrl });
+              const sData = await sResp.json().catch(() => ({}));
+              if (sResp.ok) return sData;
+              lastErr = new Error(sData?.error || sData?.message || `STOMP HTTP ${sResp.status}`);
+            } catch (sErr) {
+              lastErr = sErr;
+            }
+          }
+        }
+      }
+      throw lastErr || new Error("Unable to reach OAuth endpoint.");
+    };
+
+    const openOAuthPopup = (authUrl, name = "csg_oauth") => {
+      try {
+        const openExt =
+          typeof window !== "undefined" && window.agyAccountBridge && typeof window.agyAccountBridge.openExternal === "function"
+            ? window.agyAccountBridge.openExternal
+            : typeof window !== "undefined" && window.electronNative && typeof window.electronNative.openExternal === "function"
+              ? window.electronNative.openExternal
+              : null;
+        if (openExt) {
+          void Promise.resolve(openExt(authUrl)).catch(() => {
+            try { window.open(authUrl, name, "width=520,height=700"); } catch {}
+          });
+        } else if (typeof window !== "undefined" && typeof window.open === "function") {
+          window.open(authUrl, name, "width=520,height=700");
+        }
+      } catch {}
+    };
+
+    const startOAuthPkceFlow = async (provider, legacyStartPath, legacyPollPath, label) => {
+      stopAccountsOAuthPolls();
+      state.accountsAddBusy = true;
+      setAddStatus(`Opening ${label} sign-in...`);
+      try {
+        const pkce = await generateOAuthPkcePair();
+        const redirectUri = typeof window !== "undefined" && window.location ? `${window.location.origin}/oauth/callback` : "";
+        let started = null;
+        try {
+          started = await oauthTransportFetch("/api/accounts/oauth/start", {
+            method: "POST",
+            body: {
+              provider,
+              redirectUri,
+              state: pkce.oauthState,
+              codeChallenge: pkce.codeChallenge,
+              codeChallengeMethod: pkce.codeChallengeMethod,
+              wispUrl: resolveOAuthWispUrl(),
+            },
+          });
+        } catch {
+          if (legacyStartPath) {
+            started = await oauthTransportFetch(legacyStartPath, { method: "POST" });
+          } else {
+            throw new Error(`Could not start ${label} OAuth sign-in.`);
+          }
+        }
+        const authUrl = String(started?.authUrl || started?.url || started?.verificationUriComplete || started?.verificationUri || "");
+        if (!authUrl) throw new Error(started?.error || `Could not start ${label} OAuth sign-in.`);
+        state.accountsAddGoogleSessionId = String(started.sessionId || pkce.oauthState);
+        state.accountsAddGoogleUrl = authUrl;
+        state.accountsAddBusy = false;
+        setAddStatus(`Finish signing in with ${label} in your browser. If the redirect cannot reach this host, paste the callback URL below.`);
+        openOAuthPopup(authUrl, `csg_oauth_${provider}`);
+
+        if (typeof window !== "undefined") {
+          oauthMessageHandler = async (ev) => {
+            const msg = ev && ev.data && typeof ev.data === "object" ? ev.data : null;
+            if (!msg || (msg.type !== "csg:oauth-callback" && msg.type !== "oauth-callback")) return;
+            if (msg.state && msg.state !== pkce.oauthState && msg.state !== state.accountsAddGoogleSessionId) return;
+            try {
+              const done = await oauthTransportFetch("/_agy/providers/google/accounts/login-complete", {
+                method: "POST",
+                body: { sessionId: state.accountsAddGoogleSessionId, callbackUrl: msg.url || msg.callbackUrl || "", code: msg.code || "", codeVerifier: pkce.codeVerifier },
+              });
+              addAccountProfileToState({
+                id: done?.id || `${provider}-${Date.now()}`,
+                email: done?.email || label,
+                label: done?.label || done?.email || label,
+                provider,
+                plan: done?.plan || "",
+              });
+              resetAccountsAddState();
+              showSettingsToast(`Connected ${label}`, "success");
+              render();
+            } catch (cbErr) {
+              setAddStatus(String(cbErr?.message || cbErr), true);
+            }
+          };
+          window.addEventListener("message", oauthMessageHandler);
+        }
+
+        if (legacyPollPath) {
+          const startedAt = Date.now();
+          oauthPollTimer = setInterval(async () => {
+            if (!state.accountsAddGoogleSessionId || Date.now() - startedAt > 10 * 60_000) {
+              stopAccountsOAuthPolls();
+              return;
+            }
+            try {
+              const polled = await oauthTransportFetch(legacyPollPath, {
+                method: "POST",
+                body: { sessionId: state.accountsAddGoogleSessionId },
+              });
+              if (polled?.status === "complete") {
+                addAccountProfileToState({
+                  id: polled.id || `${provider}-${Date.now()}`,
+                  email: polled.email || label,
+                  label: polled.label || polled.email || label,
+                  provider,
+                  plan: polled.plan || "",
+                });
+                resetAccountsAddState();
+                showSettingsToast(`Connected ${label}`, "success");
+                void fetchLiveUsage(true);
+                render();
+              } else if (polled?.status === "error") {
+                stopAccountsOAuthPolls();
+                setAddStatus(polled.error || `${label} sign-in failed.`, true);
+              }
+            } catch {}
+          }, 1500);
+        }
+      } catch (err) {
+        state.accountsAddBusy = false;
+        setAddStatus(String(err?.message || err), true);
+      }
+    };
+
+    const startDeviceLoginFlow = async (kind, startPath, statusPath, cancelPath, body, label) => {
+      stopAccountsOAuthPolls();
+      state.accountsAddBusy = true;
+      setAddStatus(`Starting ${label} sign-in...`);
+      try {
+        let st = null;
+        try {
+          st = await oauthTransportFetch(startPath, { method: "POST", body });
+        } catch {
+          st = await oauthTransportFetch("/api/accounts/oauth/start", {
+            method: "POST",
+            body: { provider: kind, ...(body || {}), wispUrl: resolveOAuthWispUrl() },
+          });
+        }
+        const userCode = String(st?.userCode || "").trim();
+        const verifyUrl = String(st?.verificationUriComplete || st?.verificationUri || st?.authUrl || "").trim();
+        if (!userCode && !verifyUrl) throw new Error(st?.error || `Did not receive a sign-in URL or code for ${label}.`);
+        state.accountsAddDeviceFlow = { kind, label, userCode, verifyUrl, statusPath, cancelPath };
+        state.accountsAddBusy = false;
+        setAddStatus(userCode ? `Approve ${label} sign-in in the browser with the code above.` : `Complete ${label} sign-in in the browser.`);
+        if (verifyUrl) openOAuthPopup(verifyUrl, `csg_oauth_${kind}`);
+        const startedAt = Date.now();
+        oauthDevicePollTimer = setInterval(async () => {
+          if (!state.accountsAddDeviceFlow || Date.now() - startedAt > 10 * 60_000) {
+            stopAccountsOAuthPolls();
+            return;
+          }
+          try {
+            const polled = await oauthTransportFetch(statusPath, { method: "POST" });
+            if (polled?.status === "complete" || polled?.connected) {
+              addAccountProfileToState({
+                id: polled.id || `${kind}-${Date.now()}`,
+                email: polled.email || label,
+                label: polled.label || polled.email || label,
+                provider: kind,
+                plan: polled.plan || "",
+              });
+              resetAccountsAddState();
+              showSettingsToast(`Connected ${label}`, "success");
+              void fetchLiveUsage(true);
+              render();
+            } else if (polled?.status === "error" || polled?.status === "expired" || polled?.status === "cancelled") {
+              stopAccountsOAuthPolls();
+              state.accountsAddDeviceFlow = null;
+              setAddStatus(polled?.error || `${label} sign-in cancelled.`, polled?.status === "error");
+            }
+          } catch {}
+        }, 2000);
+      } catch (err) {
+        state.accountsAddBusy = false;
+        setAddStatus(`${label} sign-in failed: ${String(err?.message || err)}`, true);
+      }
+    };
+
     const acctAddBtn = rootEl.querySelector("[data-acct-add]");
     if (acctAddBtn) {
       acctAddBtn.addEventListener("click", () => {
@@ -8132,61 +8747,304 @@ export function mountSettingsModal(rootEl, opts = {}) {
           window.openAddAccountModal();
           return;
         }
-        state.accountsAddOpen = !state.accountsAddOpen;
+        if (state.accountsAddOpen) {
+          resetAccountsAddState();
+        } else {
+          state.accountsAddOpen = true;
+          state.accountsAddPanel = "";
+          state.accountsAddStatus = "";
+          state.accountsAddStatusError = false;
+        }
         emit(SETTINGS_EVENT_IDS.TAB_ACCOUNTS, "add");
         render();
-        if (state.accountsAddOpen) {
-          const emailInp = rootEl.querySelector("[data-acct-add-email]");
-          if (emailInp) emailInp.focus();
+      });
+    }
+    rootEl.querySelectorAll("[data-acct-add-cancel]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        resetAccountsAddState();
+        render();
+      });
+    });
+    rootEl.querySelectorAll("[data-oauth-sub-cancel]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        stopAccountsOAuthPolls();
+        state.accountsAddPanel = "";
+        state.accountsAddGoogleUrl = "";
+        state.accountsAddGoogleSessionId = "";
+        state.accountsAddDeviceFlow = null;
+        setAddStatus("");
+      });
+    });
+    rootEl.querySelectorAll("[data-oauth-provider]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const provider = String(btn.dataset.oauthProvider || "");
+        if (provider === "gemini") {
+          if (typeof window !== "undefined" && window.agyAccountBridge && typeof window.agyAccountBridge.signInAntigravityGoogle === "function") {
+            state.accountsAddBusy = true;
+            setAddStatus("Opening Gemini sign-in...");
+            try {
+              await window.agyAccountBridge.signInAntigravityGoogle();
+              resetAccountsAddState();
+              void fetchLiveUsage(true);
+              render();
+            } catch (err) {
+              state.accountsAddBusy = false;
+              setAddStatus(String(err?.message || err), true);
+            }
+            return;
+          }
+          state.accountsAddPanel = "gemini";
+          await startOAuthPkceFlow(
+            "gemini",
+            "/_agy/providers/google/accounts/login-start",
+            "/_agy/providers/google/accounts/login-poll",
+            "Gemini"
+          );
+          return;
+        }
+        if (provider === "puter") {
+          state.accountsAddBusy = true;
+          setAddStatus("Opening Puter sign-in...");
+          try {
+            const puterApi =
+              (typeof window !== "undefined" && window.CSGPuterProvider) ||
+              (typeof window !== "undefined" && typeof window.csgEnsurePuter === "function" ? await window.csgEnsurePuter() : null);
+            if (puterApi && typeof puterApi.signIn === "function") {
+              const user = await puterApi.signIn();
+              const rawName = String(user?.username || user?.name || user?.email || "Puter User").trim();
+              const email = String(user?.email || `${rawName}@puter`).trim();
+              const acct = {
+                id: `puter:${String(user?.uuid || user?.id || rawName)}`,
+                email,
+                label: rawName,
+                displayName: rawName,
+                provider: "puter",
+                plan: "Puter",
+                planTier: "Puter",
+                inPool: true,
+              };
+              try { window.localStorage.setItem("csg.puter.account.v1", JSON.stringify(user || acct)); } catch {}
+              try { window.dispatchEvent(new CustomEvent("csg:account-changed", { detail: { provider: "puter", account: user || acct } })); } catch {}
+              addAccountProfileToState(acct);
+              resetAccountsAddState();
+              showSettingsToast(`Connected Puter (${rawName})`, "success");
+              render();
+              return;
+            }
+            await startOAuthPkceFlow("puter", "", "", "Puter");
+          } catch (err) {
+            state.accountsAddBusy = false;
+            setAddStatus(`Puter sign-in failed: ${String(err?.message || err)}`, true);
+          }
+          return;
+        }
+        const nextPanel = state.accountsAddPanel === provider ? "" : provider;
+        stopAccountsOAuthPolls();
+        state.accountsAddPanel = nextPanel;
+        state.accountsAddDeviceFlow = null;
+        setAddStatus("");
+      });
+    });
+    const mmRegionSel = rootEl.querySelector("[data-oauth-mm-region]");
+    if (mmRegionSel) {
+      mmRegionSel.addEventListener("change", () => {
+        state.accountsAddMmRegion = mmRegionSel.value === "cn" ? "cn" : "en";
+      });
+    }
+    const gCompleteBtn = rootEl.querySelector("[data-oauth-google-complete]");
+    if (gCompleteBtn) {
+      gCompleteBtn.addEventListener("click", async () => {
+        const cbInp = rootEl.querySelector("[data-oauth-google-cb]");
+        const callbackUrl = cbInp ? String(cbInp.value || "").trim() : "";
+        if (!callbackUrl) return;
+        gCompleteBtn.disabled = true;
+        setAddStatus("Completing Google sign-in...");
+        try {
+          const res = await oauthTransportFetch("/_agy/providers/google/accounts/login-complete", {
+            method: "POST",
+            body: { sessionId: state.accountsAddGoogleSessionId, callbackUrl },
+          });
+          addAccountProfileToState({
+            id: res?.id || `gemini-${Date.now()}`,
+            email: res?.email || "Gemini Account",
+            label: res?.label || res?.email || "Gemini Account",
+            provider: "antigravity",
+            plan: res?.plan || "",
+          });
+          resetAccountsAddState();
+          showSettingsToast("Connected Gemini account", "success");
+          void fetchLiveUsage(true);
+          render();
+        } catch (err) {
+          gCompleteBtn.disabled = false;
+          setAddStatus(String(err?.message || err), true);
         }
       });
     }
-    const acctAddCancel = rootEl.querySelector("[data-acct-add-cancel]");
-    if (acctAddCancel) {
-      acctAddCancel.addEventListener("click", () => {
-        state.accountsAddOpen = false;
-        state.accountsAddEmail = "";
-        state.accountsAddNick = "";
-        render();
+    rootEl.querySelectorAll("[data-oauth-browser-start]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const kind = String(btn.dataset.oauthBrowserStart || "");
+        const headless = btn.dataset.headless === "1";
+        if (kind === "aistudio") {
+          await startOAuthPkceFlow(
+            "aistudio",
+            "/_agy/providers/aistudio/accounts/login-start",
+            "/_agy/providers/aistudio/accounts/login-poll",
+            "AI Studio"
+          );
+          return;
+        }
+        if (kind === "opencode") {
+          await startOAuthPkceFlow(
+            "opencode",
+            "/_agy/providers/opencode/accounts/login-start",
+            "/_agy/providers/opencode/accounts/login-poll",
+            "OpenCode"
+          );
+          return;
+        }
+        const label = kind === "chatgpt" ? "ChatGPT Web" : "Gemini Web";
+        state.accountsAddBusy = true;
+        setAddStatus(headless ? `Starting headless ${label} session...` : `Opening visible browser window for ${label}...`);
+        try {
+          const res = await oauthTransportFetch(`/_agy/providers/${kind}/accounts/login-start`, {
+            method: "POST",
+            body: { headless, wispUrl: resolveOAuthWispUrl() },
+          });
+          state.accountsAddBusy = false;
+          setAddStatus(String(res?.instructions || res?.message || `Sign in to ${label} in the browser window.`));
+          if (res?.authUrl) openOAuthPopup(res.authUrl, `csg_oauth_${kind}`);
+        } catch (err) {
+          state.accountsAddBusy = false;
+          setAddStatus(String(err?.message || err), true);
+        }
       });
-    }
-    const acctAddEmail = rootEl.querySelector("[data-acct-add-email]");
-    if (acctAddEmail) {
-      acctAddEmail.addEventListener("input", () => {
-        state.accountsAddEmail = acctAddEmail.value;
+    });
+    rootEl.querySelectorAll("[data-oauth-import]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const kind = String(btn.dataset.oauthImport || "");
+        const pathMap = {
+          claude: "/_agy/providers/claude/accounts/import",
+          geminiweb: "/_agy/providers/geminiweb/accounts/import-session",
+          chatgpt: "/_agy/providers/chatgpt/accounts/import-session",
+          "chatgpt-cos": "/_agy/providers/chatgpt/accounts/sync-cos",
+          opencode: "/_agy/providers/opencode/accounts/import",
+          freebuff: "/_agy/providers/freebuff/accounts/import",
+        };
+        const prov = kind === "chatgpt-cos" ? "chatgpt" : kind;
+        const label = acctProviderLabel(prov);
+        setAddStatus(`Importing ${label} credentials...`);
+        try {
+          const res = await oauthTransportFetch(pathMap[kind] || `/_agy/providers/${prov}/accounts/import`, { method: "POST" });
+          addAccountProfileToState({
+            id: res?.id || `${prov}-${Date.now()}`,
+            email: res?.email || label,
+            label: res?.label || res?.email || label,
+            provider: prov,
+            plan: res?.plan || "",
+          });
+          resetAccountsAddState();
+          showSettingsToast(`Imported ${label}`, "success");
+          void fetchLiveUsage(true);
+          render();
+        } catch (err) {
+          setAddStatus(`${label} import failed: ${String(err?.message || err)}`, true);
+        }
       });
-    }
-    const acctAddNick = rootEl.querySelector("[data-acct-add-nick]");
-    if (acctAddNick) {
-      acctAddNick.addEventListener("input", () => {
-        state.accountsAddNick = acctAddNick.value;
-      });
-    }
-    const acctAddForm = rootEl.querySelector("[data-acct-add-form]");
-    if (acctAddForm) {
-      acctAddForm.addEventListener("submit", (ev) => {
-        ev.preventDefault();
-        const email = String(state.accountsAddEmail || "").trim();
-        if (!email) return;
-        const nick = String(state.accountsAddNick || "").trim();
-        state.accountsProfiles.push({
-          id: `acct-${Date.now()}`,
-          email,
-          nickname: nick,
-          label: nick || email,
-          provider: "antigravity",
-          plan: "Pro",
-          inPool: true,
-          active: false,
-          state: "ready",
+    });
+    rootEl.querySelectorAll("[data-oauth-key-save]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const prov = String(btn.dataset.oauthKeySave || "");
+        const lblEl = rootEl.querySelector(`[data-oauth-key-label="${prov}"]`);
+        const valEl = rootEl.querySelector(`[data-oauth-key-value="${prov}"]`);
+        const label = (lblEl ? String(lblEl.value || "").trim() : "") || acctProviderLabel(prov);
+        const apiKey = valEl ? String(valEl.value || "").trim() : "";
+        if (!apiKey) {
+          setAddStatus(`Paste a ${acctProviderLabel(prov)} key or token first.`, true);
+          return;
+        }
+        const keyPathMap = {
+          claude: "/_agy/providers/claude/accounts/add-key",
+          aistudio: "/_agy/providers/aistudio/accounts/add-key",
+          chatgpt: "/_agy/providers/chatgpt/accounts/add-token",
+          opencode: "/_agy/providers/opencode/accounts/add-key",
+          freebuff: "/_agy/providers/freebuff/accounts/add-key",
+          minimax: "/_agy/persona/minimax/accounts/add-key",
+          tokenmaxxing: "/_agy/tokenmaxxing/accounts/add-key",
+        };
+        btn.disabled = true;
+        setAddStatus(`Saving ${acctProviderLabel(prov)} credentials...`);
+        let savedRemote = false;
+        try {
+          await oauthTransportFetch(keyPathMap[prov] || "/api/accounts/oauth/key", {
+            method: "POST",
+            body: { provider: prov, label, apiKey, token: apiKey, region: state.accountsAddMmRegion || "en" },
+          });
+          savedRemote = true;
+        } catch {}
+        addAccountProfileToState({
+          id: `${prov}-${Date.now()}`,
+          email: label,
+          nickname: label,
+          label,
+          provider: prov,
+          plan: savedRemote ? "API Key" : "Local Key",
         });
-        state.accountsAddOpen = false;
-        state.accountsAddEmail = "";
-        state.accountsAddNick = "";
-        if (!opts.disablePersist) savePersistedSettings(state);
-        showSettingsToast(`Added ${nick || email}`, "success");
-        emit(SETTINGS_EVENT_IDS.TAB_ACCOUNTS, "add:commit");
+        if (!savedRemote) {
+          try {
+            window.localStorage.setItem(`csg.provider.key.${prov}`, JSON.stringify({ label, token: apiKey, region: state.accountsAddMmRegion || "en", savedAt: Date.now() }));
+          } catch {}
+        }
+        resetAccountsAddState();
+        showSettingsToast(`Added ${label}`, "success");
+        emit(SETTINGS_EVENT_IDS.TAB_ACCOUNTS, `add:${prov}`);
         render();
+      });
+    });
+    rootEl.querySelectorAll("[data-oauth-device-start]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const kind = String(btn.dataset.oauthDeviceStart || "");
+        if (kind === "tokenmaxxing") {
+          await startDeviceLoginFlow(
+            "tokenmaxxing",
+            "/_agy/tokenmaxxing/login/start",
+            "/_agy/tokenmaxxing/login/status",
+            "/_agy/tokenmaxxing/login/cancel",
+            { wispUrl: resolveOAuthWispUrl() },
+            "Tokenmaxxing"
+          );
+        } else {
+          await startDeviceLoginFlow(
+            "minimax",
+            "/_agy/persona/minimax/login/start",
+            "/_agy/persona/minimax/login/status",
+            "/_agy/persona/minimax/login/cancel",
+            { region: state.accountsAddMmRegion || "en", wispUrl: resolveOAuthWispUrl() },
+            "MiniMax"
+          );
+        }
+      });
+    });
+    const devCopyBtn = rootEl.querySelector("[data-oauth-device-copy]");
+    if (devCopyBtn && state.accountsAddDeviceFlow && state.accountsAddDeviceFlow.userCode) {
+      devCopyBtn.addEventListener("click", () => {
+        try {
+          navigator.clipboard.writeText(state.accountsAddDeviceFlow.userCode);
+          devCopyBtn.textContent = "Copied";
+          setTimeout(() => { devCopyBtn.textContent = "Copy Code"; }, 1200);
+        } catch {}
+      });
+    }
+    const devCancelBtn = rootEl.querySelector("[data-oauth-device-cancel]");
+    if (devCancelBtn) {
+      devCancelBtn.addEventListener("click", async () => {
+        const flow = state.accountsAddDeviceFlow;
+        stopAccountsOAuthPolls();
+        state.accountsAddDeviceFlow = null;
+        if (flow && flow.cancelPath) {
+          oauthTransportFetch(flow.cancelPath, { method: "POST" }).catch(() => {});
+        }
+        setAddStatus("");
       });
     }
     const acctHidePii = rootEl.querySelector("[data-acct-hide-pii]");
@@ -8820,9 +9678,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         ev.preventDefault();
         ev.stopPropagation();
         if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
-        state.accountsAddOpen = false;
-        state.accountsAddEmail = "";
-        state.accountsAddNick = "";
+        resetAccountsAddState();
         render();
         return;
       }

@@ -1693,12 +1693,20 @@ export class CsgComposerPalette {
       seen.add(key);
       merged.push({ ...b });
     }
-    const isGuestNoRemote =
-      typeof window !== "undefined" &&
-      window.__CSG_SSR_STATE__ &&
-      window.__CSG_SSR_STATE__.authenticated === false &&
-      !window.__APP_CONFIG__;
-    if (!isGuestNoRemote) {
+    const hasLocalDaemon = () => {
+      if (typeof window === "undefined") return false;
+      if (window.__APP_CONFIG__) return true;
+      if (window.__CSG_SSR_STATE__ && window.__CSG_SSR_STATE__.authenticated === false) return false;
+      if (window.__CSG_HAS_LOCAL_DAEMON__ === false) return false;
+      const apiBase = String(window.__CSG_API_BASE__ || "").trim();
+      if (/^https?:\/\/api\.kali\.best(\/|$|:)/i.test(apiBase)) return false;
+      const host = String((window.location && window.location.hostname) || "").toLowerCase();
+      if (!window.__CSG_SSR_STATE__ && (host === "kali.best" || host.endsWith(".kali.best") || host.endsWith(".pages.dev"))) {
+        return false;
+      }
+      return true;
+    };
+    if (hasLocalDaemon()) {
       try {
         const candidates = this._buildApiCandidates("/api/slash-commands");
         let data = null;
@@ -1773,14 +1781,18 @@ export class CsgComposerPalette {
   }
 
   async fetchMentions(q = "") {
-    if (
-      typeof window !== "undefined" &&
-      window.__CSG_SSR_STATE__ &&
-      window.__CSG_SSR_STATE__.authenticated === false &&
-      !window.__APP_CONFIG__
-    ) {
-      this._mentionsLoading = false;
-      return this.mentionCache;
+    if (typeof window !== "undefined" && !window.__APP_CONFIG__) {
+      const apiBase = String(window.__CSG_API_BASE__ || "").trim();
+      const host = String((window.location && window.location.hostname) || "").toLowerCase();
+      const noLocalDaemon =
+        (window.__CSG_SSR_STATE__ && window.__CSG_SSR_STATE__.authenticated === false) ||
+        window.__CSG_HAS_LOCAL_DAEMON__ === false ||
+        /^https?:\/\/api\.kali\.best(\/|$|:)/i.test(apiBase) ||
+        (!window.__CSG_SSR_STATE__ && (host === "kali.best" || host.endsWith(".kali.best") || host.endsWith(".pages.dev")));
+      if (noLocalDaemon) {
+        this._mentionsLoading = false;
+        return this.mentionCache;
+      }
     }
     const reqSeq = ++this._mentionReqSeq;
     this._mentionsLoading = true;

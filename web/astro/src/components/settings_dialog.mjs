@@ -1117,7 +1117,7 @@ export function renderUsagePaneHtml(state) {
     `<div class="agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border" data-testid="usage-rotation-pool">${poolRowsHtml}</div></div>` +
     `<div class="space-y-2" id="models-quota" data-testid="models-quota-section"><h3 class="m-0 font-medium">Model Quota</h3>` +
     `<div class="agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">` +
-    `<div class="py-2 px-3 text-sm text-muted-foreground">Live quota windows refresh automatically for active pool accounts.</div>` +
+    `<div class="py-2 px-3 text-sm text-muted-foreground"></div>` +
     `</div></div></div></div>`
   );
 }

@@ -15,6 +15,34 @@ const dec = new TextDecoder();
 
 export const DM_BLOB_VERSION_AES_GCM = 0x02;
 
+export function isSyncOnlyApiBase(baseUrl) {
+  const s = String(baseUrl || "").trim();
+  if (!s) return false;
+  try {
+    const u = new URL(s);
+    return u.hostname.toLowerCase() === "api.kali.best";
+  } catch {
+    return /^https?:\/\/api\.kali\.best(\/|$|:)/i.test(s);
+  }
+}
+
+export function isCloudApiPath(path) {
+  const p = String(path || "").split("?")[0];
+  return (
+    p === "/" ||
+    p === "/v1" ||
+    p.startsWith("/v1/") ||
+    p === "/_hw/health" ||
+    p === "/api/health" ||
+    p === "/api/sync/health" ||
+    p.startsWith("/api/sync/") ||
+    p.startsWith("/api/trust/") ||
+    p === "/api/accounts/vault" ||
+    p.startsWith("/api/updates/") ||
+    p.startsWith("/api/mcp/holywisp/")
+  );
+}
+
 function toHex(bytes) {
   let out = "";
   for (let i = 0; i < bytes.length; i += 1) {
@@ -151,6 +179,7 @@ export function getOrCreateDeviceIdHex(storage = globalThis.localStorage) {
 export function createDarkmatterApiClient(opts = {}) {
   const baseUrl = String(
     opts.baseUrl ||
+      (typeof window !== "undefined" && typeof window.__CSG_SYNC_API_BASE__ === "string" && window.__CSG_SYNC_API_BASE__) ||
       (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__) ||
       "https://api.kali.best"
   ).replace(/\/+$/, "");

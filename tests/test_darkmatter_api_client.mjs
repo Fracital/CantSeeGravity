@@ -5,6 +5,8 @@ import {
   encryptBlob,
   decryptBlob,
   createDarkmatterApiClient,
+  isSyncOnlyApiBase,
+  isCloudApiPath,
 } from "../web/ui/sync/darkmatter_api_client.js";
 
 const seed = new Uint8Array(32);
@@ -87,4 +89,22 @@ assert.equal(vput.ok, true);
 const vget = await cli.getAccountVault();
 assert.deepEqual(vget.vault, { accounts: [{ email: "darcy@kali.best" }] });
 
-console.log("[PASS] test_darkmatter_api_client.mjs: HKDF + HMAC + AES-256-GCM + tamper/wrong-key reject + sync/vault round-trip");
+// Routing classification checks (prevent local-daemon /api/* floods against api.kali.best)
+assert.equal(isSyncOnlyApiBase("https://api.kali.best"), true);
+assert.equal(isSyncOnlyApiBase("https://api.kali.best/"), true);
+assert.equal(isSyncOnlyApiBase("http://127.0.0.1:8080"), false);
+assert.equal(isSyncOnlyApiBase(""), false);
+assert.equal(isCloudApiPath("/v1/health"), true);
+assert.equal(isCloudApiPath("/v1/updates/manifest"), true);
+assert.equal(isCloudApiPath("/v1/sync/sessions"), true);
+assert.equal(isCloudApiPath("/api/health"), true);
+assert.equal(isCloudApiPath("/api/sync/pull"), true);
+assert.equal(isCloudApiPath("/api/firejail/jails"), false);
+assert.equal(isCloudApiPath("/api/overview"), false);
+assert.equal(isCloudApiPath("/api/conversations?limit=40"), false);
+assert.equal(isCloudApiPath("/api/ssh/hosts"), false);
+assert.equal(isCloudApiPath("/api/models"), false);
+assert.equal(isCloudApiPath("/api/mentions"), false);
+assert.equal(isCloudApiPath("/api/slash-commands"), false);
+
+console.log("[PASS] test_darkmatter_api_client.mjs: HKDF + HMAC + AES-256-GCM + tamper/wrong-key reject + sync/vault round-trip + route guards");

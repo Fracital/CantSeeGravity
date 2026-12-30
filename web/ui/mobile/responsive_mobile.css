@@ -1271,12 +1271,14 @@
     margin-inline: auto;
     margin-top: -5px;
     margin-bottom: -3px;
-    padding: 9px 4px 9px 4px;
+    padding: 9px 20px 9px 4px;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
     box-sizing: border-box;
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
   }
 
   #csg-mobile-quick-bar::-webkit-scrollbar {
