@@ -2677,6 +2677,70 @@ body:not([data-csg-destination="Conversation"]) #csg-slot-chat {
   color: var(--agy-theme-accent, var(--primary));
 }
 
+/* Crisp Antigravity prose markdown blocks for code, tables, blockquotes, and rules */
+[data-markdown-root] pre {
+  margin: 8px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  background: var(--agy-theme-input-bg, color-mix(in srgb, var(--card, #0f0011) 86%, #000000));
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+[data-markdown-root] pre > code {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-family: var(--font-mono, "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+[data-markdown-root] table {
+  width: 100%;
+  margin: 10px 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+[data-markdown-root] thead th {
+  background: var(--secondary, rgba(255, 255, 255, 0.05));
+  color: var(--foreground);
+  font-weight: 500;
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+
+[data-markdown-root] tbody td {
+  padding: 8px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border, rgba(255, 255, 255, 0.08)) 65%, transparent);
+}
+
+[data-markdown-root] tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+[data-markdown-root] blockquote {
+  margin: 8px 0;
+  padding: 4px 12px;
+  border-left: 2px solid var(--agy-theme-accent, var(--primary));
+  color: var(--muted-foreground);
+}
+
+[data-markdown-root] hr {
+  margin: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+
 .csg-live-chat-thread .csg-msg-assistant,
 .csg-msg.csg-msg-assistant {
   display: block !important;

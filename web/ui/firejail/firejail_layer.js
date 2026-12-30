@@ -787,6 +787,14 @@ function safeNormalizeMode(mode) {
   }
 }
 
+function isBrowserWebRuntime() {
+  if (typeof window === "undefined") return false;
+  if (window.csgNative || window.__TAURI__) return false;
+  const ua = typeof navigator !== "undefined" ? String(navigator.userAgent || "") : "";
+  if (/\b(Electron|DarkmatterDesktop|CSGDesktop)\b/i.test(ua)) return false;
+  return true;
+}
+
 export function formatExecutionTargetLabel(selection = {}) {
   const mode = safeNormalizeMode(selection.mode || selection.targetMode || TARGET_MODES.HOST);
   const jail = typeof selection.jail === "string" ? selection.jail.trim() : "";
@@ -815,7 +823,7 @@ export function formatExecutionTargetLabel(selection = {}) {
   }
   return {
     authority: "",
-    label: "This Computer",
+    label: isBrowserWebRuntime() ? "Browser" : "This Computer",
   };
 }
 
@@ -1576,7 +1584,7 @@ function ensureFirejailStyles() {
   transition: background-color 200ms ease-in-out;
 }
 [data-testid="firejail-manager-panel"] .csg-switch[aria-checked="true"] {
-  background: var(--primary, #2F71E3);
+  background: var(--primary, #d6006c);
 }
 [data-testid="firejail-manager-panel"] .csg-switch-thumb {
   display: inline-block;
@@ -1725,7 +1733,7 @@ function ensureFirejailStyles() {
 function renderSwitchButton(field, title, checked) {
   const isOn = Boolean(checked);
   const trackBg = isOn
-    ? "var(--primary, #2F71E3)"
+    ? "var(--primary, #d6006c)"
     : "var(--sidebar-secondary, rgb(255 255 255 / 0.09))";
   const thumbTx = isOn ? "translateX(24px)" : "translateX(4px)";
   return (
@@ -1746,7 +1754,7 @@ function syncSwitchVisual(btn, checked) {
   btn.setAttribute("aria-checked", isOn ? "true" : "false");
   if (btn.style) {
     btn.style.background = isOn
-      ? "var(--primary, #2F71E3)"
+      ? "var(--primary, #d6006c)"
       : "var(--sidebar-secondary, rgb(255 255 255 / 0.09))";
   }
   const thumb = typeof btn.querySelector === "function"
@@ -2069,7 +2077,7 @@ export function renderFirejailManagerPanel(container, opts = {}) {
         ? "csg-fj-mode-btn agy-button agy-button-sm inline-flex items-center justify-center rounded-md px-2.5 text-xs font-medium bg-primary text-primary-foreground border-none cursor-pointer"
         : "csg-fj-mode-btn agy-button agy-button-sm inline-flex items-center justify-center rounded-md px-2.5 text-xs font-medium bg-transparent text-muted-foreground hover:text-foreground border-none cursor-pointer";
       const bgStyle = active
-        ? "background:var(--primary,#2F71E3);color:var(--primary-foreground,#fff);border-radius:6px;"
+        ? "background:var(--primary,#d6006c);color:var(--primary-foreground,#fff);border-radius:6px;"
         : "background:transparent;color:var(--muted-foreground,#87888f);border-radius:6px;";
       return `<button type="button" data-fj-mode="${escapeHtml(mode)}" data-testid="firejail-mode-${escapeHtml(mode)}" aria-pressed="${active ? "true" : "false"}" class="${cls}" style="${bgStyle}">${escapeHtml(label)}</button>`;
     }).join("");
@@ -2101,7 +2109,7 @@ export function renderFirejailManagerPanel(container, opts = {}) {
             `</div>` +
             `</div>` +
             `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0;">` +
-            `<button type="button" data-fj-select="${escapeHtml(j.name)}" class="${PRIMARY_BTN_CLS} csg-fj-pill" style="background:var(--primary,#2F71E3);color:var(--primary-foreground,#fff);border:none;">${isSelected ? "Selected" : "Use"}</button>` +
+            `<button type="button" data-fj-select="${escapeHtml(j.name)}" class="${PRIMARY_BTN_CLS} csg-fj-pill" style="background:var(--primary,#d6006c);color:var(--primary-foreground,#fff);border:none;">${isSelected ? "Selected" : "Use"}</button>` +
             `<button type="button" data-fj-edit="${escapeHtml(j.name)}" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">Edit</button>` +
             `<button type="button" data-fj-stop="${escapeHtml(j.name)}" data-testid="firejail-stop-${escapeHtml(j.name)}" class="${DANGER_BTN_CLS} csg-fj-pill" style="color:var(--error,#de5555);border:1px solid var(--border,rgba(255,255,255,0.08));">Stop</button>` +
             `</div>` +
@@ -2116,7 +2124,7 @@ export function renderFirejailManagerPanel(container, opts = {}) {
         : "csg-fj-pill agy-button agy-button-xs rounded-md px-2.5 text-xs font-medium bg-transparent text-muted-foreground hover:text-foreground border-none cursor-pointer";
     const actionBtnStyle = (act) =>
       panelState.previewAction === act
-        ? "background:var(--primary,#2F71E3);color:var(--primary-foreground,#fff);border:none;height:26px;"
+        ? "background:var(--primary,#d6006c);color:var(--primary-foreground,#fff);border:none;height:26px;"
         : "background:transparent;color:var(--muted-foreground,#87888f);border:none;height:26px;";
 
     const f = panelState.form;
@@ -2152,7 +2160,7 @@ export function renderFirejailManagerPanel(container, opts = {}) {
         `<div class="csg-fj-field-row">` +
         `<textarea data-fj-field="ioText" data-testid="firejail-io-textarea" rows="5" spellcheck="false" class="csg-settings-textarea" style="${TEXTAREA_STYLE}">${escapeHtml(panelState.ioText)}</textarea>` +
         `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:4px;">` +
-        `<button type="button" data-fj-io-import="1" data-testid="firejail-import-apply" class="${PRIMARY_BTN_CLS} csg-fj-pill" style="background:var(--primary,#2F71E3);color:var(--primary-foreground,#fff);border:none;">Import jails.json</button>` +
+        `<button type="button" data-fj-io-import="1" data-testid="firejail-import-apply" class="${PRIMARY_BTN_CLS} csg-fj-pill" style="background:var(--primary,#d6006c);color:var(--primary-foreground,#fff);border:none;">Import jails.json</button>` +
         `<button type="button" data-fj-io-copy="1" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">Copy JSON</button>` +
         `</div>` +
         `</div>` +
@@ -2166,9 +2174,10 @@ export function renderFirejailManagerPanel(container, opts = {}) {
       ? "display:flex;flex-direction:column;gap:16px;width:100%;min-width:0;box-sizing:border-box;"
       : "display:flex;flex-direction:column;gap:16px;width:100%;min-width:0;box-sizing:border-box;border-radius:14px;";
 
+    const isWeb = isBrowserWebRuntime();
     const backToHostBtn = panelState.activeMode !== TARGET_MODES.HOST
-      ? `<button type="button" data-fj-mode="host" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">Use This Computer</button>`
-      : `<span class="csg-settings-status-pill" data-status="connected" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;background:var(--secondary,rgba(255,255,255,0.075));color:var(--foreground,#fff);">Local</span>`;
+      ? `<button type="button" data-fj-mode="host" class="${PILL_BTN_CLS} csg-fj-pill" style="background:color-mix(in srgb,var(--sidebar-secondary,rgba(255,255,255,0.09)) 70%,transparent);color:var(--foreground,#fff);border:none;">${isWeb ? "Use Browser" : "Use This Computer"}</button>`
+      : `<span class="csg-settings-status-pill" data-status="connected" style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap;background:var(--secondary,rgba(255,255,255,0.075));color:var(--foreground,#fff);">${isWeb ? "Browser" : "Local"}</span>`;
 
     const FJ_SVG = {
       refresh: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M481.54-180q-125.62,0-212.81-87.17T181.54-479.94t87.19-212.83T481.54-780q70.15,0 132.77,31.19t104.15,88.04V-780h60v244.61H533.85v-60h158q-31.62-57.92-87.69-91.27T481.54-720q-100,0-170,70t-70,170t70,170t170,70q77,0 139-44t87-116h63.23Q743.54-302.08 663.5-241.04T481.54-180Z"/></svg>',
@@ -2200,7 +2209,7 @@ export function renderFirejailManagerPanel(container, opts = {}) {
       `<div class="${ROW_CLS} csg-fj-row">` +
       `<div style="min-width:0;flex:1 1 0%;display:flex;flex-direction:column;gap:2px;">` +
       `<span class="text-sm font-medium text-foreground">Active Target</span>` +
-      `<span class="text-xs text-muted-foreground" style="overflow-wrap:anywhere;">${escapeHtml(targetMeta.label)}${panelState.activeMode === TARGET_MODES.HOST ? " (running directly without a sandbox)" : ""}</span>` +
+      `<span class="text-xs text-muted-foreground" style="overflow-wrap:anywhere;">${escapeHtml(targetMeta.label)}${panelState.activeMode === TARGET_MODES.HOST ? (isWeb ? " (Dusk VFS + WASM browser sandbox)" : " (running directly without a sandbox)") : ""}</span>` +
       `</div>` +
       `<div class="shrink-0">${backToHostBtn}</div>` +
       `</div>` +
@@ -2262,7 +2271,7 @@ export function renderFirejailManagerPanel(container, opts = {}) {
       `</div>` +
       `</div>` +
       `<div class="${ROW_CLS} csg-fj-row" style="justify-content:flex-start;flex-wrap:wrap;gap:8px;">` +
-      `<button type="submit" data-testid="firejail-save-btn" class="${PRIMARY_BTN_CLS} csg-fj-pill" style="background:var(--primary,#2F71E3);color:var(--primary-foreground,#fff);border:none;">${FJ_SVG.save}<span>Save Profile</span></button>` +
+      `<button type="submit" data-testid="firejail-save-btn" class="${PRIMARY_BTN_CLS} csg-fj-pill" style="background:var(--primary,#d6006c);color:var(--primary-foreground,#fff);border:none;">${FJ_SVG.save}<span>Save Profile</span></button>` +
       `<button type="button" data-fj-stop-form="1" data-testid="firejail-stop-btn" class="${DANGER_BTN_CLS} csg-fj-pill" style="color:var(--error,#de5555);border:1px solid var(--border,rgba(255,255,255,0.08));">${FJ_SVG.stop}<span>Stop Sandbox</span></button>` +
       `${canDelete ? `<button type="button" data-fj-delete-form="1" data-testid="firejail-delete-btn" class="${DANGER_BTN_CLS} csg-fj-pill" style="color:var(--error,#de5555);border:1px solid color-mix(in srgb,var(--error,#de5555) 35%,transparent);margin-left:auto;">${FJ_SVG.trash}<span>Delete</span></button>` : ""}` +
       `</div>` +

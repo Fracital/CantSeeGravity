@@ -322,7 +322,7 @@ assert.equal(typeof globalThis.window.CSGRemoteSurface.renderRemoteTrustDialog, 
   assert.ok(fakeBadge.innerHTML.includes("JAIL: build-rem (build.example.org)"));
 
   // Check formatExecutionTargetLabel orthogonal two-layer output for all 4 modes.
-  assert.equal(fj.formatExecutionTargetLabel({ mode: "host" }).label, "This Computer");
+  assert.equal(fj.formatExecutionTargetLabel({ mode: "host" }).label, "Browser");
   assert.equal(fj.formatExecutionTargetLabel({ mode: "remote", remoteHost: "laptop" }).label, "SSH: laptop");
   assert.equal(fj.formatExecutionTargetLabel({ mode: "firejail-host", jail: "unblocker" }).label, "JAIL: unblocker");
   assert.equal(fj.formatExecutionTargetLabel({ mode: "firejail-remote", jail: "unblocker", remoteHost: "laptop" }).label, "JAIL: unblocker (laptop)");
