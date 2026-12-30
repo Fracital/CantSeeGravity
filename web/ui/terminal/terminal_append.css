@@ -332,11 +332,14 @@
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-/* --- Neutral focus rings (no jarring hot-pink outlines) --- */
+/* --- Neutral focus rings (no jarring hot-pink or blue outlines) --- */
 #bottom-terminal-panel button:focus:not(:focus-visible),
 #terminal-output-card button:focus:not(:focus-visible),
+.csg-term-input:focus,
+.csg-term-input:focus-visible,
 .csg-term-input:focus:not(:focus-visible) {
-  outline: none;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 #bottom-terminal-panel button:focus-visible,

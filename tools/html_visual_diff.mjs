@@ -97,10 +97,10 @@ const SURFACE_CONFIG = {
     agWrapperStyle: "display:inline-block;padding:16px;background:#0e1014;",
   },
   settings: {
-    openClick: '[data-testid="settings-button"]',
+    openClick: '[data-testid="settings-button"], #settings-button',
     closeEscape: true,
-    waitMs: 380,
-    dmSelectors: ["#csg-settings-dialog", '[role="dialog"]', ".csg-settings-modal"],
+    waitMs: 420,
+    dmSelectors: ["#csg-settings-dialog", "#csg-settings-modal", ".csg-settings-modal", '[data-testid="settings-dialog"]', '[role="dialog"]'],
     agClipWidth: 1100,
     agMaxHeight: 820,
     agWrapperStyle: "display:block;width:960px;padding:16px;background:#0e1014;",
@@ -564,12 +564,11 @@ function buildAgHtmlDocument(surface, rawHtml) {
     ? "/__ag_css__/live_patch.css"
     : "/__ag_css__/live.css";
 
-  // Keep only the first fragment root for multi-fragment captures when they are huge duplicates
+  // Keep only the single best fragment for multi-fragment captures to avoid duplicates
   let bodyHtml = rawHtml;
-  if (surface === "settings" || surface === "usage" || surface === "plugins") {
+  if (surface === "settings" || surface === "usage" || surface === "plugins" || surface === "composer") {
     const parts = rawHtml.split(/<!-- selector:/);
     if (parts.length > 2) {
-      // Pick the largest single fragment for visual clarity
       let best = "";
       for (let i = 1; i < parts.length; i++) {
         const candidate = "<!-- selector:" + parts[i];
@@ -616,7 +615,7 @@ const DOM_STATS_EXPR = (rootSelList) => `
       const el = document.querySelector(s);
       if (el) {
         const r = el.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) { root = el; break; }
+        if (r.width > 12 && r.height > 12) { root = el; break; }
       }
     } catch {}
   }
@@ -1076,23 +1075,26 @@ async function main() {
         mobile: false,
       });
 
-      // Load Darkmatter once per viewport and let it hydrate fully
+      // Load Darkmatter once per viewport and let it hydrate past any boot redirect
       await dmCdp.send("Page.bringToFront");
-      await dmCdp.send("Page.navigate", { url: `${server.url}/` });
-      await sleep(600);
+      await dmCdp.send("Page.navigate", { url: `${server.url}/?new=1` });
+      await sleep(800);
       await waitForBody(dmCdp, `${server.url}/`, 8000);
       // Wait for real shell nodes + hydration to settle
       const hydStart = Date.now();
-      while (Date.now() - hydStart < 8000) {
+      while (Date.now() - hydStart < 10000) {
         const ready = await dmCdp.eval(`
-          const hasCore = Boolean(document.querySelector("#sidebar-pane") && document.querySelector("#agent-input-box"));
-          const hasSettings = Boolean(document.querySelector('[data-testid="settings-button"]'));
-          return hasCore && hasSettings && document.readyState === "complete";
+          const sb = document.querySelector("#sidebar-pane");
+          const ab = document.querySelector("#agent-input-box");
+          const btn = document.querySelector('[data-testid="settings-button"]');
+          if (!sb || !ab || !btn) return false;
+          const r = ab.getBoundingClientRect();
+          return r.width > 200 && r.height > 40 && document.readyState !== "loading";
         `).catch(() => false);
         if (ready) break;
-        await sleep(180);
+        await sleep(220);
       }
-      await sleep(900);
+      await sleep(700);
 
       for (const surface of validSurfaces) {
         try {
@@ -1122,7 +1124,7 @@ async function main() {
         await dmCdp.send("Page.bringToFront");
         const dmSelectors = cfg.dmSelectors || ["body"];
         if (cfg.openClick) {
-          for (let attempt = 0; attempt < 2; attempt++) {
+          for (let attempt = 0; attempt < 3; attempt++) {
             await dmCdp.eval(`
               const sels = ${JSON.stringify(cfg.openClick)}.split(",").map(s => s.trim());
               for (const s of sels) {
@@ -1131,7 +1133,7 @@ async function main() {
               }
               return false;
             `);
-            await sleep(cfg.waitMs || 320);
+            await sleep(cfg.waitMs || 350);
             const opened = await dmCdp.eval(`
               const sels = ${JSON.stringify(dmSelectors)};
               return sels.some(s => {
@@ -1139,7 +1141,8 @@ async function main() {
                   const el = document.querySelector(s);
                   if (!el) return false;
                   const r = el.getBoundingClientRect();
-                  return r.width > 8 && r.height > 8;
+                  const cs = getComputedStyle(el);
+                  return r.width > 8 && r.height > 8 && cs.display !== "none" && cs.visibility !== "hidden";
                 } catch { return false; }
               });
             `).catch(() => false);
@@ -1147,10 +1150,28 @@ async function main() {
           }
         }
 
-        const dmDom = await dmCdp.eval(DOM_STATS_EXPR(dmSelectors));
+        // Wait up to 4s for the exact Darkmatter surface selector to mount with non-zero rect
+        let dmDom = await dmCdp.eval(DOM_STATS_EXPR(dmSelectors));
+        if (dmDom.foundSelector === "body" || dmDom.foundSelector === "none") {
+          const waitStart = Date.now();
+          while (Date.now() - waitStart < 4000) {
+            await sleep(180);
+            dmDom = await dmCdp.eval(DOM_STATS_EXPR(dmSelectors));
+            if (dmDom.foundSelector !== "body" && dmDom.foundSelector !== "none") break;
+          }
+        }
+        // Extra 8px margin around composer so snow ridge and card border are cleanly visible
+        const dmClipRect = surface === "composer" && dmDom.foundSelector !== "body"
+          ? {
+              x: Math.max(0, dmDom.rect.x - 8),
+              y: Math.max(0, dmDom.rect.y - 40),
+              w: dmDom.rect.w + 16,
+              h: dmDom.rect.h + 48,
+            }
+          : dmDom.rect;
         const dmShot = await captureClippedPng(
           dmCdp,
-          dmDom.rect,
+          dmClipRect,
           vp,
           cfg.agClipWidth || vp.width,
           cfg.agMaxHeight || vp.height
