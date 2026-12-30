@@ -36,6 +36,12 @@ static int http_req_local(
 		close(fd);
 		return -1;
 	}
+	{
+		struct timeval tv;
+		tv.tv_sec = 5;
+		tv.tv_usec = 0;
+		(void)setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+	}
 	char host_buf[128];
 	if (host_hdr && host_hdr[0]) {
 		snprintf(host_buf, sizeof(host_buf), "%s", host_hdr);

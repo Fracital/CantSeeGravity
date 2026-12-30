@@ -81,7 +81,7 @@ jobs:
           cmake --build build-release
           ./build-release/cantseegravity --version
           ./build-release/cantseegravity --health
-          ctest --test-dir build-release --output-on-failure
+          ctest --test-dir build-release --output-on-failure --timeout 45
 
       - name: Cross-compile C11 cantseegravity via Zig 0.16.0
         if: "!matrix.native_test"

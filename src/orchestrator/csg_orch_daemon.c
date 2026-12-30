@@ -18031,8 +18031,15 @@ int main(int argc, char **argv) {
 		}
 	}
 
-	signal(SIGINT, on_sig);
-	signal(SIGTERM, on_sig);
+	{
+		struct sigaction sa;
+		memset(&sa, 0, sizeof(sa));
+		sa.sa_handler = on_sig;
+		sigemptyset(&sa.sa_mask);
+		sa.sa_flags = 0; /* Keep accept/poll interruptible on macOS/BSD. */
+		sigaction(SIGINT, &sa, NULL);
+		sigaction(SIGTERM, &sa, NULL);
+	}
 	signal(SIGPIPE, SIG_IGN);
 
 	static csg_transport_t t_cli, t_srv;
@@ -18131,9 +18138,19 @@ int main(int argc, char **argv) {
 	pthread_attr_destroy(&w_attr);
 
 	while (!g_stop) {
+		struct pollfd pfd;
+		pfd.fd = lfd;
+		pfd.events = POLLIN;
+		pfd.revents = 0;
+		int pr = poll(&pfd, 1, 200);
+		if (pr < 0) {
+			if (errno == EINTR) continue;
+			break;
+		}
+		if (pr == 0) continue;
 		int cfd = accept(lfd, NULL, NULL);
 		if (cfd < 0) {
-			if (errno == EINTR) continue;
+			if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) continue;
 			break;
 		}
 		pool_push_fd(cfd);
