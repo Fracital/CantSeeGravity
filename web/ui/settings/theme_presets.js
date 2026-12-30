@@ -679,11 +679,11 @@ html.agy-custom-theme-active [role="dialog"] [role="switch"][aria-checked="true"
 html.agy-custom-theme-active [role="dialog"] [role="switch"][data-state="checked"] {
   background-color: ${t.accent} !important;
 }
-html.agy-custom-theme-active a:not(.agy-tabstrip-action):not([role="tab"]) {
+html.agy-custom-theme-active a:not(.agy-tabstrip-action):not([role="tab"]):not(.text-foreground):not([data-testid="plugins-tabs"] > a):not([data-testid="mcp-hub-tabs"] > a):not([data-testid="customization-card"] a) {
   color: ${linkColor} !important;
 }
-html.agy-custom-theme-active a:not(.agy-tabstrip-action):not([role="tab"]):hover,
-html.agy-custom-theme-active a:not(.agy-tabstrip-action):not([role="tab"]):focus-visible {
+html.agy-custom-theme-active a:not(.agy-tabstrip-action):not([role="tab"]):not(.text-foreground):not([data-testid="plugins-tabs"] > a):not([data-testid="mcp-hub-tabs"] > a):not([data-testid="customization-card"] a):hover,
+html.agy-custom-theme-active a:not(.agy-tabstrip-action):not([role="tab"]):not(.text-foreground):not([data-testid="plugins-tabs"] > a):not([data-testid="mcp-hub-tabs"] > a):not([data-testid="customization-card"] a):focus-visible {
   color: ${hoverFg} !important;
   text-decoration: underline;
   text-underline-offset: 2px;

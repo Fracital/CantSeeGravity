@@ -2175,7 +2175,7 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
   padding: 0 8px;
   border-radius: 9999px;
   text-decoration: none;
-  color: var(--secondary-foreground);
+  color: var(--muted-foreground, rgb(188 189 198));
   background: transparent;
   transition: background-color 140ms ease, color 140ms ease;
 }
@@ -2183,6 +2183,7 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
 [data-testid="plugins-tabs"] > a:hover,
 [data-testid="plugins-tabs"] > a:focus-visible {
   color: var(--foreground);
+  text-decoration: none;
 }
 
 [data-testid="plugins-tabs"] > a:focus-visible {
@@ -2195,6 +2196,16 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
 [data-testid="plugins-tabs"] > a[data-status="active"] {
   background: color-mix(in srgb, var(--foreground) 12%, var(--secondary, rgb(255 255 255 / 0.08)));
   color: var(--foreground);
+}
+
+[data-testid="customization-card"] a {
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+[data-testid="customization-card"] a:hover {
+  color: var(--foreground);
+  text-decoration: none;
 }
 
 body[data-aux-open="true"] #csg-floating-overview-host,

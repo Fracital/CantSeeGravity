@@ -197,14 +197,17 @@
   text-decoration: none;
   font-size: 14px;
   font-weight: 350;
-  color: var(--secondary-foreground);
+  color: var(--muted-foreground, rgb(188 189 198));
   background: transparent;
   transition: background-color 140ms ease, color 140ms ease;
 }
 
 [data-testid="mcp-hub-tabs"] > a:hover,
-[data-testid="mcp-hub-tabs"] > button:hover {
+[data-testid="mcp-hub-tabs"] > button:hover,
+[data-testid="mcp-hub-tabs"] > a:focus-visible,
+[data-testid="mcp-hub-tabs"] > button:focus-visible {
   color: var(--foreground);
+  text-decoration: none;
 }
 
 [data-testid="mcp-hub-tabs"] > a.active,
