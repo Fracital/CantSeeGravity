@@ -10,6 +10,10 @@ option(CSG_BUILD_TESTS "Build C11 unit tests" ON)
 
 add_compile_options(-Wall -Wextra -Werror -Wpedantic)
 
+if(APPLE)
+  add_compile_definitions(_DARWIN_C_SOURCE=1)
+endif()
+
 set(CSG_IDE_SOURCES
   src/ide/csg_arena.c
   src/ide/csg_family_icons.c
