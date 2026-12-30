@@ -239,3 +239,16 @@ img[data-agy-orch-family-icon="1"] {
 .agy-glm-logo { color: #3b82f6; }
 .agy-opencode-logo { color: var(--primary); }
 .agy-mistral-logo { color: #f57c20; }
+
+@media (prefers-reduced-motion: reduce) {
+  .logo {
+    animation: none !important;
+    opacity: 0.5;
+  }
+  .spinner {
+    animation: none !important;
+  }
+  [data-testid="app-logo-menu-trigger"] {
+    transition: none !important;
+  }
+}

@@ -145,6 +145,11 @@ function ensureSideQuestionStyles() {
   .csg-sq-history-pop {
     animation: none;
   }
+  .csg-sq-icon-btn,
+  .csg-sq-chip,
+  .csg-sq-send-btn {
+    transition: none;
+  }
 }
 .csg-sq-history-item {
   display: flex;

@@ -669,3 +669,18 @@ body[data-agy-theme] .agy-overlay .agy-overlay-item {
     display: none;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="app-logo-menu-trigger"],
+  .agy-button,
+  [data-testid="pane-title-bar"] > .agy-layout-vars:first-child,
+  [data-testid="pane-titlebar-toolbar"],
+  [data-testid="window-control-minimize"],
+  [data-testid="window-control-maximize"],
+  [data-testid="window-control-close"] > span,
+  .agy-overlay .agy-overlay-item,
+  .agy-tabstrip-winbtn {
+    animation: none !important;
+    transition: none !important;
+  }
+}

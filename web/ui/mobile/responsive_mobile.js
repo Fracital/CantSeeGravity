@@ -122,8 +122,9 @@ function syncAllHScrollFades() {
 
 function scrollTabIntoViewSafe(tabEl) {
   if (!tabEl || typeof tabEl.scrollIntoView !== "function") return;
+  const reducedMotion = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
   try {
-    tabEl.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    tabEl.scrollIntoView({ inline: "center", block: "nearest", behavior: reducedMotion ? "auto" : "smooth" });
   } catch (_) {
     try {
       tabEl.scrollIntoView(false);
@@ -295,6 +296,70 @@ function createSheetRoot({ full = false, id = "", ariaLabel = "Sheet", onClose =
   });
   const panel = document.createElement("div");
   panel.className = full ? "csg-mobile-sheet-panel csg-m-full" : "csg-mobile-sheet-panel";
+  if (!full) {
+    let sheetDragActive = false;
+    let sheetTouchId = null;
+    let sheetStartY = 0;
+    let sheetStartTime = 0;
+    let sheetLastDelta = 0;
+    let sheetRaf = 0;
+    const cancelSheetRaf = () => {
+      if (sheetRaf) {
+        window.cancelAnimationFrame(sheetRaf);
+        sheetRaf = 0;
+      }
+    };
+    const clearSheetDrag = () => {
+      cancelSheetRaf();
+      sheetDragActive = false;
+      sheetTouchId = null;
+      sheetLastDelta = 0;
+      panel.style.removeProperty("transition");
+      panel.style.removeProperty("transform");
+    };
+    panel.addEventListener("touchstart", (ev) => {
+      if (closed || !ev.touches?.length) return;
+      if (!panel.querySelector(".csg-m-aux-handle-bar")) return;
+      if (ev.target?.closest?.("button, a, input, select, textarea")) return;
+      if (!ev.target?.closest?.(".csg-m-aux-handle-bar, .csg-m-sheet-head")) return;
+      const touch = ev.touches[0];
+      sheetDragActive = true;
+      sheetTouchId = touch.identifier;
+      sheetStartY = touch.clientY;
+      sheetStartTime = Date.now();
+      sheetLastDelta = 0;
+      panel.style.setProperty("transition", "none", "important");
+    }, { passive: true });
+    panel.addEventListener("touchmove", (ev) => {
+      if (!sheetDragActive || !ev.touches?.length) return;
+      const touch = sheetTouchId === null
+        ? ev.touches[0]
+        : Array.from(ev.touches).find((t) => t.identifier === sheetTouchId);
+      if (!touch) return;
+      const dy = Math.max(0, touch.clientY - sheetStartY);
+      sheetLastDelta = dy;
+      if (!sheetRaf) {
+        sheetRaf = window.requestAnimationFrame(() => {
+          sheetRaf = 0;
+          if (!sheetDragActive) return;
+          panel.style.setProperty("transform", `translate3d(0, ${sheetLastDelta}px, 0)`, "important");
+        });
+      }
+    }, { passive: true });
+    const endSheetDrag = (ev) => {
+      if (!sheetDragActive) return;
+      const isCancel = Boolean(ev && ev.type === "touchcancel");
+      const delta = sheetLastDelta;
+      const elapsed = Math.max(1, Date.now() - sheetStartTime);
+      const velocity = delta / elapsed;
+      clearSheetDrag();
+      if (!isCancel && (delta > 100 || velocity > 0.55)) {
+        close("swipe");
+      }
+    };
+    panel.addEventListener("touchend", endSheetDrag, { passive: true });
+    panel.addEventListener("touchcancel", endSheetDrag, { passive: true });
+  }
   root.appendChild(panel);
   document.body.appendChild(root);
   queueMicrotask(() => {
@@ -1116,6 +1181,30 @@ function initMobileResponsive() {
   let edgeStartY = 0;
   let edgeTouchId = null;
   let edgeTracking = false;
+  let edgeOpening = false;
+  let edgeAxis = "";
+  let edgeLastDx = 0;
+  let edgeRaf = 0;
+  let edgeDrawerW = 0;
+
+  const getSidebarWrap = () => document.getElementById("sidebar-pane-wrap");
+  const clearEdgeDrag = () => {
+    if (edgeRaf) {
+      window.cancelAnimationFrame(edgeRaf);
+      edgeRaf = 0;
+    }
+    const sb = getSidebarWrap();
+    if (sb) {
+      sb.classList.remove("csg-dragging");
+      sb.style.removeProperty("transform");
+      sb.style.removeProperty("visibility");
+    }
+    edgeTracking = false;
+    edgeTouchId = null;
+    edgeAxis = "";
+    edgeLastDx = 0;
+    edgeDrawerW = 0;
+  };
 
   const hasBlockingOverlayForEdgeSwipe = () => {
     if (body.dataset.auxOpen === "true") return true;
@@ -1139,23 +1228,71 @@ function initMobileResponsive() {
     const sidebarOpen = body.dataset.sidebarOpen === "true";
     if (!sidebarOpen && t.clientX < EDGE_SWIPE_PX && !hasBlockingOverlayForEdgeSwipe()) {
       edgeTracking = true;
+      edgeOpening = true;
       edgeTouchId = t.identifier;
       edgeStartX = t.clientX;
       edgeStartY = t.clientY;
+      edgeAxis = "";
+      edgeLastDx = 0;
+      const sb = getSidebarWrap();
+      edgeDrawerW = Math.max(200, Math.round(sb?.getBoundingClientRect?.().width || Math.min(304, (window.innerWidth || 360) * 0.84)));
     } else if (sidebarOpen) {
       edgeTracking = true;
+      edgeOpening = false;
       edgeTouchId = t.identifier;
       edgeStartX = t.clientX;
       edgeStartY = t.clientY;
+      edgeAxis = "";
+      edgeLastDx = 0;
+      const sb = getSidebarWrap();
+      edgeDrawerW = Math.max(200, Math.round(sb?.getBoundingClientRect?.().width || Math.min(304, (window.innerWidth || 360) * 0.84)));
     } else {
-      edgeTracking = false;
-      edgeTouchId = null;
+      clearEdgeDrag();
+    }
+  }, { passive: true });
+
+  document.addEventListener("touchmove", (ev) => {
+    if (!edgeTracking || !ev.touches?.length) return;
+    const t = edgeTouchId === null
+      ? ev.touches[0]
+      : Array.from(ev.touches).find((c) => c.identifier === edgeTouchId);
+    if (!t) return;
+    const dx = t.clientX - edgeStartX;
+    const dy = t.clientY - edgeStartY;
+    if (!edgeAxis) {
+      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
+        clearEdgeDrag();
+        return;
+      }
+      if (Math.abs(dx) >= 6 && Math.abs(dx) >= Math.abs(dy)) {
+        edgeAxis = "h";
+      } else {
+        return;
+      }
+    }
+    edgeLastDx = dx;
+    if (!edgeRaf) {
+      edgeRaf = window.requestAnimationFrame(() => {
+        edgeRaf = 0;
+        if (!edgeTracking || edgeAxis !== "h") return;
+        const sb = getSidebarWrap();
+        if (!sb) return;
+        const w = edgeDrawerW || 304;
+        sb.classList.add("csg-dragging");
+        if (edgeOpening) {
+          const clamped = Math.max(0, Math.min(w, edgeLastDx));
+          sb.style.setProperty("visibility", "visible", "important");
+          sb.style.setProperty("transform", `translate3d(${Math.round(-w + clamped)}px, 0, 0)`, "important");
+        } else {
+          const clamped = Math.min(0, Math.max(-w, edgeLastDx));
+          sb.style.setProperty("transform", `translate3d(${Math.round(clamped)}px, 0, 0)`, "important");
+        }
+      });
     }
   }, { passive: true });
 
   document.addEventListener("touchcancel", () => {
-    edgeTracking = false;
-    edgeTouchId = null;
+    clearEdgeDrag();
   }, { passive: true });
 
   document.addEventListener("touchend", (ev) => {
@@ -1163,19 +1300,22 @@ function initMobileResponsive() {
     const t = edgeTouchId === null
       ? ev.changedTouches[0]
       : Array.from(ev.changedTouches).find((c) => c.identifier === edgeTouchId);
-    edgeTracking = false;
-    edgeTouchId = null;
-    if (!t) return;
-    const dx = t.clientX - edgeStartX;
-    const dy = Math.abs(t.clientY - edgeStartY);
+    const wasOpening = edgeOpening;
+    const axis = edgeAxis;
+    const startX = edgeStartX;
+    const startY = edgeStartY;
+    clearEdgeDrag();
+    if (!t || axis === "v") return;
+    const dx = t.clientX - startX;
+    const dy = Math.abs(t.clientY - startY);
     if (dy > Math.abs(dx)) return;
     const hooks = getHooks();
-    if (body.dataset.sidebarOpen !== "true" && dx > SWIPE_COMMIT_PX) {
+    if (wasOpening && body.dataset.sidebarOpen !== "true" && dx > SWIPE_COMMIT_PX) {
       if (hasBlockingOverlayForEdgeSwipe()) return;
       if (hooks) hooks.openSidebar();
       else body.dataset.sidebarOpen = "true";
       syncBackdrop();
-    } else if (body.dataset.sidebarOpen === "true" && dx < -SWIPE_COMMIT_PX) {
+    } else if (!wasOpening && body.dataset.sidebarOpen === "true" && dx < -SWIPE_COMMIT_PX) {
       if (hooks) hooks.closeSidebar();
       else body.dataset.sidebarOpen = "false";
       syncBackdrop();
@@ -1215,6 +1355,7 @@ function initMobileResponsive() {
     };
     const { root, panel, close } = createSheetRoot({ id: "csg-mobile-target-sheet" });
     panel.innerHTML =
+      `<div class="csg-m-aux-handle-bar"><span class="csg-m-aux-handle-pill"></span></div>` +
       `<div class="csg-m-sheet-head">` +
       `<div><div class="csg-m-sheet-title">Execution Target</div><div class="csg-m-sheet-subtitle">Independent Host and Firejail sandbox layers</div></div>` +
       `<button type="button" class="csg-m-icon-btn" data-m-close="1" aria-label="Close">${M_ICONS.close}</button>` +
@@ -1406,6 +1547,7 @@ function initMobileResponsive() {
       },
     });
     panel.innerHTML =
+      `<div class="csg-m-aux-handle-bar"><span class="csg-m-aux-handle-pill"></span></div>` +
       `<div class="csg-m-sheet-head">` +
       `<div><div class="csg-m-sheet-title">Theme</div><div class="csg-m-sheet-subtitle">Live shaders, colors & seasonal snow</div></div>` +
       `<button type="button" class="csg-m-icon-btn" data-m-close="1" aria-label="Close">${M_ICONS.close}</button>` +

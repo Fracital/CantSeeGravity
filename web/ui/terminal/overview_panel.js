@@ -979,6 +979,11 @@ html.light .agy-usage-ring-red,
 html.agy-theme-light .agy-usage-ring-red { stroke: var(--color-red-500, #de5555); }
 .agy-usage-pct-warn { color: var(--warning, #f3c949); font-weight: 500; }
 .agy-usage-pct-muted { color: var(--muted-foreground); }
+@media (prefers-reduced-motion: reduce) {
+  [data-overview-collapse] {
+    transition: none !important;
+  }
+}
 `;
 
 export function ensureAuxRightPanelParityStyle() {

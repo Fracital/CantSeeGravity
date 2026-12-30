@@ -658,6 +658,16 @@ export function installCtxEditorMenus(rootEl = null, hooks = {}) {
     const vh = window.innerHeight || (docEl && docEl.clientHeight) || 768;
     const clampedX = Math.max(8, Math.min(x, vw - Math.max(rect.width, 180) - 8));
     const clampedY = Math.max(8, Math.min(y, vh - Math.max(rect.height, 120) - 8));
+    const finalSide = isSubmenu
+      ? (clampedX < x - 8 ? "left" : "right")
+      : (clampedY < y - 8 ? "top" : "bottom");
+    const finalOrigin = isSubmenu
+      ? ((finalSide === "left" ? "right " : "left ") + (clampedY < y - 8 ? "bottom" : "top"))
+      : ((finalSide === "top" ? "bottom " : "top ") + (clampedX < x - 8 ? "right" : "left"));
+    panel.setAttribute("data-side", finalSide);
+    panel.setAttribute("data-align", isSubmenu ? (clampedY < y - 8 ? "end" : "start") : (clampedX < x - 8 ? "end" : "start"));
+    panel.style.setProperty("--transform-origin", finalOrigin);
+    panel.style.transformOrigin = finalOrigin;
     positioner.style.left = `${clampedX}px`;
     positioner.style.top = `${clampedY}px`;
     panel.focus({ preventScroll: true });

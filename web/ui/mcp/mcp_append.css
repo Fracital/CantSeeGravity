@@ -598,7 +598,14 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .csg-modal-backdrop,
-  .csg-modal-box {
+  .csg-modal-box,
+  .csg-mcp-nav-item,
+  .csg-mcp-tab-btn,
+  .csg-mcp-icon-btn,
+  .csg-btn-primary,
+  .csg-btn-secondary,
+  .csg-btn-destructive,
+  .csg-plugin-row {
     animation: none !important;
     transition: none !important;
   }

@@ -15,7 +15,7 @@
   <div id="csg-composer-dock" class="z-[1] shrink-0 w-full flex flex-col items-center px-4 pb-6">
     <div id="csg-composer-shell" class="flex flex-col gap-2 w-full">
       <div class="relative w-full">
-        <div class="relative z-10 flex flex-col gap-1 min-h-0 transition-opacity">
+        <div class="relative z-10 flex flex-col gap-1 min-h-0 transition-opacity motion-reduce:transition-none">
           <div class="flex flex-col w-full shrink-0">
 
             <!-- Outer Composer Surface (parity/dom/geometry.json idx 817: 655, 833, 768x118, radius 21px) -->
@@ -53,7 +53,7 @@
                   <div class="mt-3 flex flex-wrap items-center gap-2 ps-10">
                     <button data-role="csg-composer-holiday-got-it"
                             type="button"
-                            class="agy-button agy-button-xs inline-flex items-center font-medium transition-colors rounded-lg px-2.5 h-6 bg-secondary text-foreground hover:bg-secondary/80 cursor-pointer">Got it</button>
+                            class="agy-button agy-button-xs inline-flex items-center font-medium transition-colors motion-reduce:transition-none rounded-lg px-2.5 h-6 bg-secondary text-foreground hover:bg-secondary/80 cursor-pointer">Got it</button>
                   </div>
                 </div>
               </div>
@@ -80,7 +80,7 @@
                         data-testid="holiday-frost-dismiss-button"
                         type="button"
                         aria-label="Hide Seasonal Touches"
-                        class="absolute z-[3] flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-[opacity,background-color] duration-150 hover:bg-secondary hover:text-foreground focus:pointer-events-auto focus:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-events-auto can-hover:pointer-events-none can-hover:opacity-0">
+                        class="absolute z-[3] flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-[opacity,background-color] duration-150 motion-reduce:transition-none hover:bg-secondary hover:text-foreground focus:pointer-events-auto focus:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-events-auto can-hover:pointer-events-none can-hover:opacity-0">
                   <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg>
                 </button>
               </div>
@@ -107,7 +107,7 @@
                                       aria-expanded="false"
                                       aria-label="Select project, current: No Project"
                                       data-menu-target="workspace_picker"
-                                      class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary py-1 text-base rounded-full gap-1 pl-2 pr-1.5 max-w-[300px] w-fit min-w-0 select-none font-normal text-foreground hover:text-foreground">
+                                      class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors motion-reduce:transition-none select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary py-1 text-base rounded-full gap-1 pl-2 pr-1.5 max-w-[300px] w-fit min-w-0 select-none font-normal text-foreground hover:text-foreground">
                                 <span data-icon="project" class="relative inline-flex shrink-0">
                                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 w-4 h-4" data-project-icon="folder"><path d="M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H362q14.46,0 27.81,5.62T413-758.92L471.92-700H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-76.54-76.54q-1.92-1.92-4.04-2.69T362.38-720H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM160-240q0,0 0-3.46t0-8.85V-707.69q0-5.39 0-8.85t0-3.46t0,0.77t0,2.69V-640q0,0 0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z"></path></svg>
                                 </span>
@@ -127,7 +127,7 @@
                                         aria-label="Select branch, current: main"
                                         data-menu-target="checkout_picker"
                                         data-action="composer.environment.toggle"
-                                        class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary w-fit min-w-0 h-7 px-1 gap-0.5 font-normal hover:!bg-transparent rounded-full flex items-center text-base text-muted-foreground hover:text-foreground cursor-pointer popover-trigger-element">
+                                        class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors motion-reduce:transition-none select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary w-fit min-w-0 h-7 px-1 gap-0.5 font-normal hover:!bg-transparent rounded-full flex items-center text-base text-muted-foreground hover:text-foreground cursor-pointer popover-trigger-element">
                                   <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M450-180V-467.85l-210-210V-560H180V-780H400v60H282.15L510-492.15V-180H450ZM580.15-536.77l-43.38-43.38L677.85-720H560v-60H780v220H720V-677.85L580.15-536.77Z"></path></svg>
                                   <span id="csg-composer-env-label" class="select-none truncate min-w-0 max-w-36">main</span>
                                   <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="ml-auto shrink-0"><path d="M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z"></path></svg>
@@ -166,7 +166,7 @@
 
                 <!-- Message Input Area (geom[850..855], controls[77]: 660, 874, 758x40) -->
                 <div id="csg-composer-input-wrap" class="relative w-full">
-                  <div class="relative w-full rounded-lg transition-all duration-10">
+                  <div class="relative w-full rounded-lg transition-all duration-100 motion-reduce:transition-none">
                     <div class="relative w-full">
                       <div id="csg-composer-input"
                            role="combobox"
@@ -181,7 +181,7 @@
                            spellcheck="false"
                            data-lexical-editor="true"
                            data-action="composer.input.keydown"
-                           class="max-h-[300px] rounded-md cursor-text overflow-x-hidden overflow-y-auto leading-6 p-2 outline-none transition-all duration-100"></div>
+                           class="max-h-[300px] rounded-md cursor-text overflow-x-hidden overflow-y-auto leading-6 p-2 outline-none transition-all duration-100 motion-reduce:transition-none"></div>
                       <p id="csg-composer-placeholder"
                          data-lexical-placeholder="true"
                          class="pointer-events-none absolute left-2 right-2 top-2 z-0 select-none overflow-hidden text-ellipsis whitespace-nowrap leading-6 text-foreground opacity-60">Ask anything, @ to mention, / for actions</p>
@@ -231,7 +231,7 @@
                                     aria-label="Select model, current: Orchestrator Gemini Neon Medium"
                                     title="Select model (Ctrl+/)"
                                     data-menu-target="model_picker"
-                                    class="flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors min-w-0 max-w-full">
+                                    class="flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors motion-reduce:transition-none min-w-0 max-w-full">
                               <svg id="csg-composer-model-icon" data-role="model-selector-icon" data-agy-model-logo="gemini" data-model-family="gemini" class="csg-family-icon agy-model-logo agy-gemini-logo shrink-0 select-none" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="agy-gem-base" x1="15%" y1="15%" x2="85%" y2="85%"><stop offset="0%" stop-color="#b668a4"/><stop offset="48%" stop-color="#3884f4"/><stop offset="100%" stop-color="#4cbd9f"/></linearGradient><radialGradient id="agy-gem-r" cx="50%" cy="6%" r="52%"><stop offset="0%" stop-color="#b668a4"/><stop offset="45%" stop-color="#994b75" stop-opacity="0.72"/><stop offset="100%" stop-color="#994b75" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-y" cx="6%" cy="50%" r="50%"><stop offset="0%" stop-color="#caaa6f"/><stop offset="48%" stop-color="#c8af6c" stop-opacity="0.78"/><stop offset="100%" stop-color="#c8af6c" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-g" cx="50%" cy="94%" r="52%"><stop offset="0%" stop-color="#4cbd9f"/><stop offset="48%" stop-color="#3eaf91" stop-opacity="0.78"/><stop offset="100%" stop-color="#3eaf91" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-b" cx="94%" cy="50%" r="54%"><stop offset="0%" stop-color="#3990f9"/><stop offset="52%" stop-color="#3884f4" stop-opacity="0.82"/><stop offset="100%" stop-color="#3884f4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-base)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-b)"/></svg>
                               <span id="csg-composer-model-label" data-testid="model-selector-trigger-label" data-role="model-selector-trigger-label" class="min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap supports-[text-box:trim-both_cap_alphabetic]:[text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:my-[max(0px,calc((1lh-1cap)/2))]">Orchestrator <span id="csg-composer-model-sublabel" class="opacity-70">Gemini Neon Medium</span></span>
                               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z"></path></svg>
@@ -253,7 +253,7 @@
                             aria-label="Agent permissions preset selector, current: Turbo"
                             title="Execution mode"
                             data-menu-target="execution_mode_menu"
-                            class="flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors shrink-0 whitespace-nowrap @max-[400px]/input-footer:w-7 @max-[400px]/input-footer:pointer-coarse:w-9 @max-[400px]/input-footer:justify-center @max-[400px]/input-footer:!p-1.5">
+                            class="flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors motion-reduce:transition-none shrink-0 whitespace-nowrap @max-[400px]/input-footer:w-7 @max-[400px]/input-footer:pointer-coarse:w-9 @max-[400px]/input-footer:justify-center @max-[400px]/input-footer:!p-1.5">
                       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M502.92-344.77q9.38-9.38 9.38-22.92t-9.38-22.92T480-400t-22.92,9.38t-9.38,22.92t9.38,22.92T480-335.39t22.92-9.38ZM450-471.54h60V-664.61H450v193.08Zm30,370.77Q350.23-136.16 265.12-253.54T180-516V-746.15L480-858.46L780-746.15V-516q0,145.08-85.11,262.46T480-100.77ZM480-164q104-33 172-132t68-220V-705L480-794.62L240-705v189q0,121 68,220T480-164Zm0-315.62Z"></path></svg>
                       <span id="csg-composer-mode-label">Turbo</span>
                       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z"></path></svg>
@@ -267,7 +267,7 @@
                             aria-label="Voice input"
                             title="Voice input (Ctrl+M)"
                             aria-pressed="false"
-                            class="flex items-center justify-center w-7 h-7 p-1.5 rounded-full text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer transition-colors">
+                            class="flex items-center justify-center w-7 h-7 p-1.5 rounded-full text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer transition-colors motion-reduce:transition-none">
                       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4"><path d="M409.04-449.04Q380-478.08 380-520V-760q0-41.92 29.04-70.96T480-860t70.96,29.04T580-760v240q0,41.92-29.04,70.96T480-420t-70.96-29.04ZM480-640ZM450-130V-261.85q-99-11.31-164.5-84.92T220-520h60q0,83 58.5,141.5T480-320t141.5-58.5T680-520h60q0,99.61-65.5,173.23T510-261.85V-130H450Zm58.5-361.5Q520-503 520-520V-760q0-17-11.5-28.5T480-800t-28.5,11.5T440-760v240q0,17 11.5,28.5T480-480t28.5-11.5Z"></path></svg>
                     </button>
 
@@ -282,7 +282,7 @@
                                 data-ready="false"
                                 data-empty="1"
                                 data-mode="voice-live"
-                                class="agy-send-button flex items-center justify-center w-7 h-7 p-1.5 rounded-full transition-all duration-150">
+                                class="agy-send-button flex items-center justify-center w-7 h-7 p-1.5 rounded-full transition-all duration-150 motion-reduce:transition-none">
                           <svg data-csg-voice-live-icon="1" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="w-4 h-4"><rect x="4" y="9" width="2.2" height="6" rx="1.1"></rect><rect x="8.2" y="5" width="2.2" height="14" rx="1.1"></rect><rect x="12.4" y="8" width="2.2" height="8" rx="1.1"></rect><path d="M18.2 3.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"></path></svg>
                           <svg data-csg-send-arrow-icon="1" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4 hidden"><path d="M665.08-450H180v-60H665.08L437.23-737.85L480-780L780-480L480-180l-42.77-42.15L665.08-450Z"></path></svg>
                         </button>
@@ -332,7 +332,7 @@
               <div data-composer-menu="model_picker" class="csg-composer-menu agy-overlay surface-glass" role="menu" hidden>
                 <div class="csg-menu-header" role="presentation">
                   <span>Model</span>
-                  <button type="button" class="inline-flex items-center justify-center w-5 h-5 rounded-md cursor-pointer bg-transparent border-0 text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors" aria-label="Refresh plan and quota" title="Refresh plan and quota"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.5"/><path d="M13.5 2.5v3h-3"/></svg></button>
+                  <button type="button" class="inline-flex items-center justify-center w-5 h-5 rounded-md cursor-pointer bg-transparent border-0 text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors motion-reduce:transition-none" aria-label="Refresh plan and quota" title="Refresh plan and quota"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.5"/><path d="M13.5 2.5v3h-3"/></svg></button>
                 </div>
                 <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-model-family="gemini" data-model-name="Gemini Neon" data-model-sub="Medium">
                   <span class="csg-family-row"><svg data-agy-model-logo="gemini" class="csg-family-icon agy-model-logo agy-gemini-logo shrink-0 select-none" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-base)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-b)"/></svg><span>Gemini Neon <span class="opacity-70">Medium</span> <span class="csg-menu-badge">New</span></span></span>

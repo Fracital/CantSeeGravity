@@ -400,35 +400,59 @@ export function mountThreadsRibbon(opts = {}) {
     return null;
   }
 
-  const prog = gl.createProgram();
-  gl.attachShader(prog, vs);
-  gl.attachShader(prog, fs);
-  gl.linkProgram(prog);
-  gl.deleteShader(vs);
-  gl.deleteShader(fs);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    gl.deleteProgram(prog);
-    return null;
-  }
-  gl.useProgram(prog);
+  let uRes = null;
+  let uTime = null;
+  let uMouse = null;
+  let uPtr = null;
+  let uC1 = null;
+  let uC2 = null;
+  let uC3 = null;
+  let uBg = null;
+  let uRibbon = null;
+  let uParam = null;
 
-  const buf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  const aPos = gl.getAttribLocation(prog, "a_pos");
-  gl.enableVertexAttribArray(aPos);
-  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+  const initResources = () => {
+    const vs = compile(gl.VERTEX_SHADER, THREADS_VERT_SRC);
+    const fs = compile(gl.FRAGMENT_SHADER, THREADS_FRAG_SRC);
+    if (!vs || !fs) {
+      if (vs) gl.deleteShader(vs);
+      if (fs) gl.deleteShader(fs);
+      return false;
+    }
 
-  const uRes = gl.getUniformLocation(prog, "u_res");
-  const uTime = gl.getUniformLocation(prog, "u_time");
-  const uMouse = gl.getUniformLocation(prog, "u_mouse");
-  const uPtr = gl.getUniformLocation(prog, "u_pointer_strength");
-  const uC1 = gl.getUniformLocation(prog, "u_c1");
-  const uC2 = gl.getUniformLocation(prog, "u_c2");
-  const uC3 = gl.getUniformLocation(prog, "u_c3");
-  const uBg = gl.getUniformLocation(prog, "u_bg");
-  const uRibbon = gl.getUniformLocation(prog, "u_ribbon");
-  const uParam = gl.getUniformLocation(prog, "u_param");
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      gl.deleteProgram(prog);
+      return false;
+    }
+    gl.useProgram(prog);
+
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const aPos = gl.getAttribLocation(prog, "a_pos");
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    uRes = gl.getUniformLocation(prog, "u_res");
+    uTime = gl.getUniformLocation(prog, "u_time");
+    uMouse = gl.getUniformLocation(prog, "u_mouse");
+    uPtr = gl.getUniformLocation(prog, "u_pointer_strength");
+    uC1 = gl.getUniformLocation(prog, "u_c1");
+    uC2 = gl.getUniformLocation(prog, "u_c2");
+    uC3 = gl.getUniformLocation(prog, "u_c3");
+    uBg = gl.getUniformLocation(prog, "u_bg");
+    uRibbon = gl.getUniformLocation(prog, "u_ribbon");
+    uParam = gl.getUniformLocation(prog, "u_param");
+    return true;
+  };
+
+  if (!initResources()) return null;
 
   const cfg = { ...THREADS_DEFAULTS, ...opts };
   const palette = computePalette(
@@ -442,6 +466,13 @@ export function mountThreadsRibbon(opts = {}) {
   const c3 = opts.c3 ? hexToRgb01(opts.c3) : palette.cool;
   const bg = palette.bg;
   const ribbon = palette.ribbon;
+
+  const motionMq =
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)")
+      : null;
+  let reducedMotion = Boolean(motionMq && motionMq.matches);
+  let contextLost = false;
 
   let mouseX = 0.5;
   let mouseY = 0.5;
@@ -470,12 +501,7 @@ export function mountThreadsRibbon(opts = {}) {
   let alive = true;
   const t0 = performance.now();
 
-  const drawFrame = (now) => {
-    if (!alive) return;
-    if (document.hidden) {
-      rafId = 0;
-      return;
-    }
+  const renderOnce = (now) => {
     const elapsed = (now - t0) * 0.001;
     gl.uniform2f(uRes, canvas.width, canvas.height);
     gl.uniform1f(uTime, elapsed);
@@ -488,24 +514,101 @@ export function mountThreadsRibbon(opts = {}) {
     gl.uniform3fv(uRibbon, ribbon);
     gl.uniform3fv(uParam, cfg.param);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  };
+
+  const stopLoop = () => {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  };
+
+  const drawFrame = (now) => {
+    if (!alive || contextLost || reducedMotion || document.hidden) {
+      rafId = 0;
+      return;
+    }
+    renderOnce(now);
     rafId = requestAnimationFrame(drawFrame);
   };
 
   const onVis = () => {
-    if (!document.hidden && alive && !rafId) {
+    if (!alive) return;
+    if (document.hidden) {
+      stopLoop();
+      return;
+    }
+    if (!reducedMotion && !contextLost && !rafId) {
       rafId = requestAnimationFrame(drawFrame);
     }
   };
+
+  const onMotionChange = (e) => {
+    if (!alive) return;
+    reducedMotion = Boolean(e && e.matches);
+    if (reducedMotion) {
+      stopLoop();
+      if (!contextLost && !document.hidden) {
+        renderOnce(t0);
+      }
+    } else if (!document.hidden && !contextLost && !rafId) {
+      rafId = requestAnimationFrame(drawFrame);
+    }
+  };
+
+  const onContextLost = (e) => {
+    if (e && typeof e.preventDefault === "function") e.preventDefault();
+    contextLost = true;
+    stopLoop();
+  };
+
+  const onContextRestored = () => {
+    if (!alive) return;
+    contextLost = false;
+    if (!initResources()) return;
+    resize();
+    if (!document.hidden) {
+      renderOnce(reducedMotion ? t0 : performance.now());
+    }
+    if (!reducedMotion && !document.hidden && !rafId) {
+      rafId = requestAnimationFrame(drawFrame);
+    }
+  };
+
   document.addEventListener("visibilitychange", onVis);
-  rafId = requestAnimationFrame(drawFrame);
+  canvas.addEventListener("webglcontextlost", onContextLost);
+  canvas.addEventListener("webglcontextrestored", onContextRestored);
+  if (motionMq) {
+    if (typeof motionMq.addEventListener === "function") {
+      motionMq.addEventListener("change", onMotionChange);
+    } else if (typeof motionMq.addListener === "function") {
+      motionMq.addListener(onMotionChange);
+    }
+  }
+
+  if (!document.hidden) {
+    renderOnce(t0);
+    if (!reducedMotion) {
+      rafId = requestAnimationFrame(drawFrame);
+    }
+  }
 
   return {
     destroy() {
       alive = false;
-      if (rafId) cancelAnimationFrame(rafId);
+      stopLoop();
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVis);
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      canvas.removeEventListener("webglcontextrestored", onContextRestored);
+      if (motionMq) {
+        if (typeof motionMq.removeEventListener === "function") {
+          motionMq.removeEventListener("change", onMotionChange);
+        } else if (typeof motionMq.removeListener === "function") {
+          motionMq.removeListener(onMotionChange);
+        }
+      }
     },
   };
 }

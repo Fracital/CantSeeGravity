@@ -1994,6 +1994,7 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
   const pillHost = composerHost || viewportEl.parentElement;
   let scrollPill = opts.scrollToBottomBtn || null;
   let ownsScrollPill = false;
+  let scrollPillHideTimer = null;
   if (!scrollPill && typeof document !== "undefined") {
     const existingPill = (pillHost && typeof pillHost.querySelector === "function"
       ? pillHost.querySelector('[data-testid="scroll-to-bottom-button"], .agy-scroll-bottom')
@@ -2051,7 +2052,31 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
     scrollPill.style.transform = show ? "translate(-50%, 0)" : "translate(-50%, 16px)";
     scrollPill.style.removeProperty?.("display");
     scrollPill.style.removeProperty?.("opacity");
-    scrollPill.style.visibility = show ? "visible" : "hidden";
+    if (show) {
+      if (scrollPillHideTimer) {
+        clearTimeout(scrollPillHideTimer);
+        scrollPillHideTimer = null;
+      }
+      scrollPill.style.visibility = "visible";
+    } else {
+      const reducedMotion = typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reducedMotion) {
+        if (scrollPillHideTimer) {
+          clearTimeout(scrollPillHideTimer);
+          scrollPillHideTimer = null;
+        }
+        scrollPill.style.visibility = "hidden";
+      } else if (scrollPill.style.visibility !== "hidden" && !scrollPillHideTimer) {
+        scrollPillHideTimer = setTimeout(() => {
+          scrollPillHideTimer = null;
+          if (scrollPill && scrollPill.getAttribute("data-visible") !== "true") {
+            scrollPill.style.visibility = "hidden";
+          }
+        }, 300);
+      }
+    }
     scrollPill.setAttribute("data-at-bottom", show ? "0" : "1");
     scrollPill.setAttribute("data-visible", show ? "true" : "false");
     scrollPill.setAttribute("aria-hidden", show ? "false" : "true");
@@ -2250,6 +2275,10 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
     mutObs = null;
     viewportEl.removeEventListener("scroll", onScroll);
     if (loadOlderBtn) loadOlderBtn.removeEventListener("click", onLoadOlderClick);
+    if (scrollPillHideTimer) {
+      clearTimeout(scrollPillHideTimer);
+      scrollPillHideTimer = null;
+    }
     if (scrollPill) {
       scrollPill.removeEventListener("click", onScrollPillClick);
       if (ownsScrollPill && scrollPill.parentElement) {

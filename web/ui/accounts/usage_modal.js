@@ -151,11 +151,17 @@
       "[data-agy-usage-host='right-sidebar'] .agy-usage-col-label,[data-agy-usage-host='right-sidebar'] .agy-usage-cell{min-width:44px;}" +
       "[data-agy-usage-host='right-sidebar'] .agy-usage-pct{font-size:10px;width:26px;}" +
       "@keyframes csg-usage-fade-in{from{opacity:0;}to{opacity:1;}}" +
+      "@keyframes csg-usage-fade-out{from{opacity:1;}to{opacity:0;}}" +
       "@keyframes csg-usage-modal-in{from{opacity:0;transform:translate3d(0,4px,0) scale(0.97);}to{opacity:1;transform:translate3d(0,0,0) scale(1);}}" +
+      "@keyframes csg-usage-modal-out{from{opacity:1;transform:translate3d(0,0,0) scale(1);}to{opacity:0;transform:translate3d(0,4px,0) scale(0.97);}}" +
+      "@keyframes agy-acct-spin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}" +
       "[data-agy-usage-backdrop='1']{position:fixed;inset:0;z-index:2147482200;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,0.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);animation:csg-usage-fade-in 160ms ease;}" +
+      "[data-agy-usage-backdrop='1'].is-closing,[data-agy-usage-backdrop='1'][data-closing='true']{pointer-events:none;animation:csg-usage-fade-out 140ms ease both;}" +
       "[data-agy-usage-backdrop='1'][hidden]{display:none;}" +
       "[data-agy-usage-modal='1']{width:min(520px,calc(100vw - 32px));max-height:80vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;border-radius:14px;background:var(--popover,var(--agy-theme-card,var(--card,#0e0e11)));backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid rgba(255,255,255,0.14);box-shadow:0 12px 32px rgba(0,0,0,0.36);color:var(--agy-theme-fg,var(--foreground,#f3f4f6));font-family:var(--font-sans,'Google Sans Flex','Google Sans',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif);font-size:14px;box-sizing:border-box;will-change:transform,opacity;animation:csg-usage-modal-in 150ms cubic-bezier(0.16,1,0.3,1);}" +
-      "@media (prefers-reduced-motion:reduce){[data-agy-usage-backdrop='1'],[data-agy-usage-modal='1']{animation:none !important;transition:none !important;}}" +
+      "[data-agy-usage-backdrop='1'].is-closing [data-agy-usage-modal='1'],[data-agy-usage-backdrop='1'][data-closing='true'] [data-agy-usage-modal='1']{animation:csg-usage-modal-out 140ms ease both;}" +
+      ".agy-usage-modal-btn.is-spinning svg,.agy-sidebar-usage-refresh.is-spinning svg{animation:agy-acct-spin 700ms linear infinite;}" +
+      "@media (prefers-reduced-motion:reduce){[data-agy-usage-backdrop='1'],[data-agy-usage-modal='1'],.agy-usage-modal-btn,.agy-usage-modal-btn.is-spinning svg,.agy-sidebar-usage-refresh.is-spinning svg,.agy-usage-acct-row{animation:none !important;transition:none !important;}}" +
       ".agy-usage-modal-top{display:flex;align-items:center;justify-content:space-between;gap:10px;}" +
       ".agy-usage-modal-actions{display:inline-flex;align-items:center;gap:6px;}" +
       ".agy-usage-modal-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border-radius:6px;border:0;background:transparent;color:var(--muted-foreground);cursor:pointer;transition:background-color 140ms ease,color 140ms ease,transform 80ms ease;}" +
@@ -727,7 +733,10 @@
       refreshBtn.setAttribute("aria-label", "Refresh usage");
       refreshBtn.innerHTML = USAGE_REFRESH_SVG;
       refreshBtn.addEventListener("click", () => {
-        void refresh(true);
+        refreshBtn.classList.add("is-spinning");
+        refresh(true).finally(() => {
+          refreshBtn.classList.remove("is-spinning");
+        });
       });
 
       const onUsageKeyDown = (ev) => {
@@ -761,8 +770,13 @@
         }
       };
 
-      const closeUsageModal = () => {
-        if (backdrop.hidden) return;
+      const finishCloseUsageModal = () => {
+        if (backdrop._csgCloseTimer) {
+          clearTimeout(backdrop._csgCloseTimer);
+          backdrop._csgCloseTimer = null;
+        }
+        backdrop.classList.remove("is-closing");
+        backdrop.removeAttribute("data-closing");
         backdrop.hidden = true;
         document.removeEventListener("keydown", onUsageKeyDown);
         const opener = backdrop._csgOpener;
@@ -770,6 +784,22 @@
         if (opener && opener.isConnected && typeof opener.focus === "function") {
           try { opener.focus({ preventScroll: true }); } catch (_) { opener.focus(); }
         }
+      };
+
+      const closeUsageModal = () => {
+        if (backdrop.hidden || backdrop.classList.contains("is-closing")) return;
+        const reduced =
+          typeof window !== "undefined" &&
+          typeof window.matchMedia === "function" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reduced) {
+          finishCloseUsageModal();
+          return;
+        }
+        backdrop.classList.add("is-closing");
+        backdrop.setAttribute("data-closing", "true");
+        if (backdrop._csgCloseTimer) clearTimeout(backdrop._csgCloseTimer);
+        backdrop._csgCloseTimer = setTimeout(finishCloseUsageModal, 140);
       };
       backdrop._csgCloseUsageModal = closeUsageModal;
       backdrop._csgBindUsageKeyDown = () => {
@@ -804,6 +834,12 @@
       document.body.appendChild(backdrop);
     }
 
+    if (backdrop._csgCloseTimer) {
+      clearTimeout(backdrop._csgCloseTimer);
+      backdrop._csgCloseTimer = null;
+    }
+    backdrop.classList.remove("is-closing");
+    backdrop.removeAttribute("data-closing");
     if (backdrop.hidden) {
       backdrop._csgOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }

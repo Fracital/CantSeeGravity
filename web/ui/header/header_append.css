@@ -676,3 +676,18 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close svg {
   margin-left: auto;
   color: var(--muted-foreground, #87888f);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  #agy-browser-tabstrip.agy-tabstrip--top .agy-tab,
+  html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-age,
+  html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-status,
+  html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-status--working,
+  html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close,
+  #agy-browser-tabstrip .agy-tabstrip-new,
+  .csg-brand-dropdown-btn,
+  .csg-icon-btn,
+  .agy-tab-group {
+    animation: none !important;
+    transition: none !important;
+  }
+}

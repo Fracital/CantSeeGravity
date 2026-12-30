@@ -2018,6 +2018,10 @@
           closeDrawer();
         }
       });
+      handle.addEventListener("touchcancel", function () {
+        lastDelta = 0;
+        drawer.style.transform = "";
+      });
       drawer.appendChild(handle);
 
       const head = el(doc, "div", { className: "csg-mh-drawer-head" });

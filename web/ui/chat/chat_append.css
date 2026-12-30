@@ -846,7 +846,7 @@ body {
   position: fixed;
   bottom: 24px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, 8px);
   display: inline-flex;
   visibility: hidden;
   opacity: 0;
@@ -861,6 +861,7 @@ body {
   font-size: 12.5px;
   cursor: pointer;
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  transition: opacity 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), transform 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), visibility 0s linear 200ms;
   z-index: 20;
 }
 
@@ -868,6 +869,8 @@ body {
   visibility: visible;
   opacity: 1;
   pointer-events: auto;
+  transform: translate(-50%, 0);
+  transition: opacity 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), transform 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), visibility 0s linear 0s;
 }
 
 /* TurnDiff and ConversationFiles surfaces */
@@ -1604,6 +1607,11 @@ img[data-agy-sticker="1"] {
   text-decoration: none;
 }
 
+@keyframes csg-lightbox-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .csg-lightbox-overlay {
   position: fixed;
   inset: 0;
@@ -1613,6 +1621,7 @@ img[data-agy-sticker="1"] {
   justify-content: center;
   background: rgba(0, 0, 0, 0.72);
   backdrop-filter: blur(8px);
+  animation: csg-lightbox-fade-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
 .csg-lightbox-img {
@@ -2509,4 +2518,44 @@ html.agy-theme-light .md-table-bleed > .md-table-host > .md-table-scroll::-webki
 [data-csg-theme="stock-light"] .csg-command-output::-webkit-scrollbar-thumb:hover,
 [data-csg-theme="stock-light"] .md-table-bleed > .md-table-host > .md-table-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(0, 0, 0, 0.34);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .csg-chat-scroller {
+    scroll-behavior: auto;
+  }
+  .csg-chat-tab,
+  .csg-timeline-dot,
+  .csg-code-copy,
+  .csg-command-actions,
+  .csg-command-copy,
+  .csg-thinking-toggle,
+  .csg-thinking-toggle svg,
+  .csg-msg-actions,
+  .csg-action-btn,
+  .csg-status-banner button,
+  .csg-scroll-bottom-btn,
+  .csg-diff-file-hdr,
+  .csg-inline-error-banner button,
+  .csg-error-btn,
+  .csg-inline-auth-btn,
+  .csg-lightbox-overlay,
+  .csg-lightbox-img,
+  .csg-lightbox-zoom-btn,
+  .csg-lightbox-zoom-pct,
+  #csg-slot-chat [data-testid="user-message-actions"] button,
+  .csg-live-chat-thread [data-testid="user-message-actions"] button,
+  [data-testid="user-input-step"] [data-testid="user-message-actions"],
+  [data-testid="worked-for-collapsible"],
+  svg.csg-wf-chevron,
+  [data-testid="worked-for-collapsible"] svg.csg-wf-chevron,
+  [data-testid="tool-group-collapsible"] svg.csg-wf-chevron,
+  #csg-slot-chat [data-testid="cascade-system-message-toolbar"] button:not([data-csg-idle-status="1"]),
+  .csg-live-chat-thread [data-testid="cascade-system-message-toolbar"] button:not([data-csg-idle-status="1"]),
+  [data-testid="load-older-messages-button"].not-sr-only,
+  .csg-compaction-divider svg,
+  [data-testid="scroll-to-bottom-button"] {
+    transition: none !important;
+    animation: none !important;
+  }
 }

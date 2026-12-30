@@ -159,7 +159,9 @@ html:not(.agy-custom-theme-active) body[data-agy-theme].dark {
 
 .agy-modal-backdrop.is-closing,
 .agy-modal-backdrop[data-closing],
-.agy-modal-backdrop[data-ending-style] {
+.agy-modal-backdrop[data-ending-style],
+.animate-backdropFadeIn.is-closing,
+.animate-modalFadeIn.is-closing {
   animation: backdropFadeOut 140ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
   pointer-events: none;
 }
@@ -169,7 +171,8 @@ html:not(.agy-custom-theme-active) body[data-agy-theme].dark {
 .agy-dialog[data-ending-style],
 .quick-input-widget.is-closing,
 .quick-input-widget[data-closing],
-.quick-input-widget[data-ending-style] {
+.quick-input-widget[data-ending-style],
+.animate-modalScaleIn.is-closing {
   animation: modalScaleOut 140ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
   pointer-events: none;
 }
@@ -741,6 +744,9 @@ body[data-agy-theme] .agy-overlay .agy-overlay-item {
   .animate-backdropFadeOut,
   .animate-modalScaleIn,
   .animate-modalScaleOut,
+  .animate-backdropFadeIn.is-closing,
+  .animate-modalFadeIn.is-closing,
+  .animate-modalScaleIn.is-closing,
   .agy-modal-backdrop,
   .agy-dialog,
   .quick-input-widget {

@@ -733,7 +733,18 @@ img.agy-model-logo {
 
 @media (prefers-reduced-motion: reduce) {
   .csg-modelpop-live .csg-model-picker-panel,
-  .agy-effort-flyout {
+  .agy-effort-flyout,
+  .csg-modelpop-trigger,
+  [data-testid="model-selector-trigger"],
+  .csg-model-picker-icon-btn,
+  .csg-usage-fill,
+  .agy-opencode-filter-input,
+  .agy-opencode-model-row,
+  .agy-opencode-action-btn,
+  .csg-compact-tooltip,
+  .compact-tooltip[data-csg-tooltip-popup="1"],
+  .agy-overlay-item,
+  .csg-exec-mode-row {
     animation: none !important;
     transition: none !important;
   }

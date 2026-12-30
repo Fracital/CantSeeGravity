@@ -423,9 +423,17 @@ const QR_MODAL_SHELL_CSS = `
   from { opacity: 0; }
   to { opacity: 1; }
 }
+@keyframes backdropFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
 @keyframes modalScaleIn {
   from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.97); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes modalScaleOut {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.97); }
 }
 @keyframes qrSpinnerRotate {
   from { transform: rotate(0deg); }
@@ -439,6 +447,20 @@ const QR_MODAL_SHELL_CSS = `
 }
 .animate-modalScaleIn {
   animation: modalScaleIn 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+#qr-sync-backdrop.is-closing,
+#qr-sync-backdrop[data-closing] {
+  animation: backdropFadeOut 140ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  pointer-events: none;
+}
+#qr-sync-frame.is-closing,
+#qr-sync-frame[data-closing] {
+  animation: modalScaleOut 140ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  pointer-events: none;
+}
+#qr-sync-modal.is-closing,
+#qr-sync-modal[data-closing] {
+  pointer-events: none;
 }
 .csg-qr-spinner {
   width: 24px;
@@ -531,6 +553,10 @@ const QR_MODAL_SHELL_CSS = `
   .animate-modalFadeIn,
   .animate-backdropFadeIn,
   .animate-modalScaleIn,
+  #qr-sync-backdrop.is-closing,
+  #qr-sync-backdrop[data-closing],
+  #qr-sync-frame.is-closing,
+  #qr-sync-frame[data-closing],
   .csg-qr-spinner {
     animation: none !important;
   }
@@ -1070,6 +1096,7 @@ export class QrSyncModalController {
     this.wordsVisible = false;
     this.countdownTimer = 0;
     this.copiedTimer = 0;
+    this._closeTimer = 0;
     this.returnFocusEl = null;
     this._root = null;
     this._isOpen = false;
@@ -1171,9 +1198,15 @@ export class QrSyncModalController {
       }
     }
     this._isOpen = true;
+    if (this._closeTimer) {
+      clearTimeout(this._closeTimer);
+      this._closeTimer = 0;
+    }
     const backdrop = root.querySelector("#qr-sync-backdrop");
     const positioner = root.querySelector("#qr-sync-positioner");
     const dialog = root.querySelector("#qr-sync-frame");
+    root.classList.remove("is-closing");
+    root.removeAttribute("data-closing");
     root.hidden = false;
     root.removeAttribute("hidden");
     root.style.removeProperty("display");
@@ -1185,6 +1218,8 @@ export class QrSyncModalController {
     root.setAttribute("aria-hidden", "false");
     for (const el of [backdrop, positioner, dialog]) {
       if (!el) continue;
+      el.classList.remove("is-closing");
+      el.removeAttribute("data-closing");
       el.hidden = false;
       el.removeAttribute("hidden");
       el.style.removeProperty("display");
@@ -1229,42 +1264,71 @@ export class QrSyncModalController {
 
   close() {
     this._isOpen = false;
+    if (this._closeTimer) {
+      clearTimeout(this._closeTimer);
+      this._closeTimer = 0;
+    }
     if (typeof window !== "undefined" && window.CSGOverlayCoordinator && typeof window.CSGOverlayCoordinator.release === "function") {
       window.CSGOverlayCoordinator.release("qr-sync-modal");
     }
     const root = typeof document !== "undefined" ? (document.getElementById(this.rootId) || this._root) : this._root;
     this.stopScanner();
     this._clearTimers();
-    if (root) {
-      const backdrop = root.querySelector("#qr-sync-backdrop");
-      const positioner = root.querySelector("#qr-sync-positioner");
-      const dialog = root.querySelector("#qr-sync-frame");
-      for (const el of [backdrop, positioner, dialog]) {
-        if (!el) continue;
-        el.setAttribute("data-closed", "");
-        el.removeAttribute("data-open");
-        el.hidden = true;
-        el.setAttribute("hidden", "");
-        el.style.setProperty("display", "none", "important");
-      }
-      root.setAttribute("data-closed", "");
-      root.removeAttribute("data-open");
-      root.setAttribute("aria-hidden", "true");
-      root.hidden = true;
-      root.setAttribute("hidden", "");
-      root.style.setProperty("display", "none", "important");
-      backdrop?.removeEventListener("click", this._onBackdropClick);
-      positioner?.removeEventListener("click", this._onPositionerClick);
-      if (root.dataset && root.dataset.csgDynamicRoot === "1" && root.parentNode) {
-        this._root = root;
-        root.parentNode.removeChild(root);
-      }
-    }
     if (typeof window !== "undefined") {
       window.removeEventListener("keydown", this._onKeyDown, true);
     }
     if (typeof document !== "undefined") {
       document.removeEventListener("keydown", this._onKeyDown, true);
+    }
+    if (root) {
+      const backdrop = root.querySelector("#qr-sync-backdrop");
+      const positioner = root.querySelector("#qr-sync-positioner");
+      const dialog = root.querySelector("#qr-sync-frame");
+      backdrop?.removeEventListener("click", this._onBackdropClick);
+      positioner?.removeEventListener("click", this._onPositionerClick);
+      root.removeAttribute("data-open");
+      root.setAttribute("aria-hidden", "true");
+
+      const reduceMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      const isVisible = !root.hidden && root.style.display !== "none" && root.isConnected;
+
+      const finishHide = () => {
+        this._closeTimer = 0;
+        for (const el of [backdrop, positioner, dialog]) {
+          if (!el) continue;
+          el.classList.remove("is-closing");
+          el.removeAttribute("data-closing");
+          el.setAttribute("data-closed", "");
+          el.removeAttribute("data-open");
+          el.hidden = true;
+          el.setAttribute("hidden", "");
+          el.style.setProperty("display", "none", "important");
+        }
+        root.classList.remove("is-closing");
+        root.removeAttribute("data-closing");
+        root.setAttribute("data-closed", "");
+        root.hidden = true;
+        root.setAttribute("hidden", "");
+        root.style.setProperty("display", "none", "important");
+        if (root.dataset && root.dataset.csgDynamicRoot === "1" && root.parentNode) {
+          this._root = root;
+          root.parentNode.removeChild(root);
+        }
+      };
+
+      if (!reduceMotion && isVisible) {
+        for (const el of [backdrop, dialog, root]) {
+          if (!el) continue;
+          el.removeAttribute("data-open");
+          el.classList.add("is-closing");
+          el.setAttribute("data-closing", "");
+        }
+        this._closeTimer = setTimeout(finishHide, 140);
+      } else {
+        finishHide();
+      }
     }
     if (this.returnFocusEl && this.returnFocusEl.isConnected) {
       this.returnFocusEl.focus({ preventScroll: true });
@@ -1649,16 +1713,25 @@ export class QrSyncModalController {
         if (captureBtn) captureBtn.hidden = true;
         if (statusEl) statusEl.textContent = "Point camera at the Darkmatter enrollment QR code";
         const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
-        const loop = async () => {
+        let lastDetectMs = 0;
+        const loop = async (ts) => {
           if (this.state !== "scanning" || !this.mediaStream) return;
-          try {
-            const codes = videoEl ? await detector.detect(videoEl) : [];
-            if (codes && codes.length > 0 && codes[0].rawValue) {
-              this.stopScanner();
-              await this.submitScannedRaw(codes[0].rawValue);
-              return;
-            }
-          } catch {}
+          if (typeof document !== "undefined" && document.hidden) {
+            this.scanRaf = requestAnimationFrame(loop);
+            return;
+          }
+          const now = typeof ts === "number" ? ts : (typeof performance !== "undefined" ? performance.now() : Date.now());
+          if (!lastDetectMs || now - lastDetectMs >= 150) {
+            lastDetectMs = now;
+            try {
+              const codes = videoEl ? await detector.detect(videoEl) : [];
+              if (codes && codes.length > 0 && codes[0].rawValue) {
+                this.stopScanner();
+                await this.submitScannedRaw(codes[0].rawValue);
+                return;
+              }
+            } catch {}
+          }
           this.scanRaf = requestAnimationFrame(loop);
         };
         this.scanRaf = requestAnimationFrame(loop);

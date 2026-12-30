@@ -133,6 +133,11 @@
   }
 
   html body[data-sidebar-collapsed="false"] #sidebar-pane-wrap,
+  html body #sidebar-pane-wrap.csg-dragging,
+  html body[data-sidebar-open="true"] #sidebar-pane-wrap.csg-dragging {
+    transition: none !important;
+  }
+
   html body[data-sidebar-open="true"] #sidebar-pane-wrap {
     transform: translate3d(0, 0, 0) !important;
     visibility: visible !important;
@@ -595,6 +600,11 @@
     padding-top: 6px !important;
     padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
     background: transparent !important;
+  }
+
+  html body #sidebar-pane-wrap.csg-dragging,
+  html body[data-sidebar-open="true"] #sidebar-pane-wrap.csg-dragging {
+    transition: none !important;
   }
 
   html body[data-sidebar-open="true"] #sidebar-pane-wrap {
@@ -2462,12 +2472,20 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  #main-sheet,
   #sidebar-pane-wrap,
   #aux-side-panel-wrap,
   #csg-mobile-dock,
   #csg-mobile-backdrop,
   .csg-mobile-sheet-root,
-  .csg-mobile-sheet-panel {
+  .csg-mobile-sheet-panel,
+  .csg-m-icon-btn:active,
+  .csg-m-dock-btn:active,
+  .csg-m-more-card:active,
+  .agy-menu-item-chev,
+  .csg-m-aux-pill-btn,
+  .csg-m-qchip,
+  [class*="csg-m-qs-"] {
     transition: none !important;
     animation: none !important;
   }

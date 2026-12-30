@@ -340,7 +340,7 @@
     '.agy-spotlight-tile { position: relative !important; left: auto !important; top: auto !important; transform: none !important; flex: 0 0 48px; width: 48px; height: 48px; scroll-snap-align: center; } ' +
     '.agy-spotlight-sway-shell { animation: none !important; } ' +
     "} " +
-    "@media (prefers-reduced-motion: reduce) { .agy-spotlight-host .agy-spotlight-sway-shell, .agy-spotlight-host .agy-spotlight-ring-svg, .agy-spotlight-host .agy-spotlight-progress-ring, .csg-switch, .csg-switch-thumb, .agy-spotlight-panel-item { animation: none !important; transition: none !important; } .agy-spotlight-host .agy-spotlight-progress-ring { stroke-dashoffset: 0; } } " +
+    "@media (prefers-reduced-motion: reduce) { .agy-spotlight-host .agy-spotlight-sway-shell, .agy-spotlight-host .agy-spotlight-ring-svg, .agy-spotlight-host .agy-spotlight-progress-ring, .agy-spotlight-tile, .csg-mkt-card, .csg-mkt-modal-backdrop, .csg-mkt-modal-sheet, .csg-switch, .csg-switch-thumb, .agy-spotlight-panel-item { animation: none !important; transition: none !important; } .agy-spotlight-host .agy-spotlight-progress-ring { stroke-dashoffset: 0; } } " +
     "</style>";
 
   function cleanDisplayText(raw) {

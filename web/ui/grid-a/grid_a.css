@@ -455,7 +455,10 @@ html[data-agy-hide-secondary-sidebar="1"] .agy-layout-vars:has(nav[aria-label="B
     --peek-enter: 0s;
     --peek-exit: 0s;
   }
-  .agy-sheet[data-sheet-inset] [data-main-content-body] {
+  .agy-sheet[data-sheet-inset] [data-main-content-body],
+  [data-main-content-header="true"] .agy-layout-vars:first-child,
+  [data-testid="pane-titlebar-toolbar"],
+  [data-testid="modal-backdrop"] {
     transition: none;
   }
 }
@@ -659,12 +662,14 @@ html[data-agy-hide-secondary-sidebar="1"] .agy-layout-vars:has(nav[aria-label="B
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
+  transition: opacity 150ms ease, visibility 0s linear 150ms;
 }
 
 [data-testid="modal-backdrop"][data-open="true"] {
   visibility: visible;
   opacity: 1;
   pointer-events: auto;
+  transition: opacity 150ms ease, visibility 0s linear 0s;
 }
 
 [data-modal-shell][data-closed] {

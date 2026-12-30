@@ -363,6 +363,37 @@ body[data-has-browser-hole="true"] .agy-inset-shell > [data-split-root] > [data-
   flex-shrink: 0;
 }
 
+@keyframes csg-browser-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes csg-browser-card-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes csg-browser-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 [data-testid="browser-autocomplete-dropdown"] {
   max-height: min(16rem, var(--available-height));
   overflow-y: auto;
@@ -370,6 +401,7 @@ body[data-has-browser-hole="true"] .agy-inset-shell > [data-split-root] > [data-
 }
 [data-testid="browser-autocomplete-dropdown"][data-open="true"] {
   display: block;
+  animation: csg-browser-pop-in 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 [data-testid="browser-autocomplete-option"] {
@@ -451,6 +483,7 @@ body[data-has-browser-hole="true"] .agy-inset-shell > [data-split-root] > [data-
   color: var(--foreground);
   user-select: text;
   overflow-y: auto;
+  animation: csg-browser-fade-in 160ms ease-out;
 }
 
 /* Verbatim Oyc Agent Cursor Overlay (main.js L13337-13441) */
@@ -842,6 +875,7 @@ body[data-has-browser-hole="true"] .agy-inset-shell > [data-split-root] > [data-
   pointer-events: auto;
   user-select: none;
   z-index: 6000;
+  animation: csg-browser-pop-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 [data-testid="webview-prompt-card"] {
@@ -857,6 +891,7 @@ body[data-has-browser-hole="true"] .agy-inset-shell > [data-split-root] > [data-
   pointer-events: auto;
   user-select: text;
   z-index: 6000;
+  animation: csg-browser-card-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .selection-popup {
@@ -921,4 +956,22 @@ body[data-has-browser-hole="true"] .agy-inset-shell > [data-split-root] > [data-
 }
 .font-mono {
   font-family: var(--font-mono);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agc .agc-done,
+  .agc[data-state="done"] .agc-done,
+  .agc-disc,
+  .agc-ring,
+  .agy-fav-cursor-fill,
+  .agy-button,
+  [data-testid="browser-omnibox-pill"],
+  [data-testid="url-security-indicator"][data-security-level],
+  [data-testid="browser-autocomplete-dropdown"][data-open="true"],
+  [data-testid="webview-device-chooser-bubble"],
+  [data-testid="webview-prompt-card"],
+  [data-testid="browser-error-overlay"] {
+    animation: none;
+    transition: none;
+  }
 }

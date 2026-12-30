@@ -149,6 +149,14 @@ export function mountTabstripPort(container, opts = {}) {
   const onAction = typeof opts.onAction === 'function' ? opts.onAction : () => {};
   const createTab = typeof opts.createTab === 'function' ? opts.createTab : null;
 
+  function getScrollBehavior() {
+    return typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'auto'
+      : 'smooth';
+  }
+
   function emit(action, detail) {
     onAction(action, detail);
     if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
@@ -256,14 +264,14 @@ export function mountTabstripPort(container, opts = {}) {
 
     if (target.closest('.agy-tabstrip-scroll-btn--left')) {
       const scroller = container.querySelector('.agy-tabstrip-tabs');
-      if (scroller) scroller.scrollBy({ left: -180, behavior: 'smooth' });
+      if (scroller) scroller.scrollBy({ left: -180, behavior: getScrollBehavior() });
       emit('tabstrip:scroll-left', {});
       return;
     }
 
     if (target.closest('.agy-tabstrip-scroll-btn--right')) {
       const scroller = container.querySelector('.agy-tabstrip-tabs');
-      if (scroller) scroller.scrollBy({ left: 180, behavior: 'smooth' });
+      if (scroller) scroller.scrollBy({ left: 180, behavior: getScrollBehavior() });
       emit('tabstrip:scroll-right', {});
       return;
     }

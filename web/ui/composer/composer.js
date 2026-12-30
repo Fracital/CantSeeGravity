@@ -740,6 +740,11 @@ export class CsgComposerController {
         const next = this.micBtn.dataset.recording !== "true";
         this.micBtn.dataset.recording = String(next);
         this.micBtn.setAttribute("aria-pressed", String(next));
+        const html = document.documentElement;
+        if (html) {
+          if (next) html.setAttribute("data-agy-voice", "recording");
+          else if (html.getAttribute("data-agy-voice") === "recording") html.removeAttribute("data-agy-voice");
+        }
       });
     }
 
@@ -5040,13 +5045,14 @@ export class CsgChatBarSwitchersController {
     flyout.setAttribute("role", "menu");
     flyout.setAttribute("aria-label", `Reasoning Effort for ${model.label}`);
     flyout.dataset.agyEffortFlyout = "1";
-    flyout.setAttribute("data-starting-style", "");
     flyout.style.position = "fixed";
     flyout.style.setProperty("z-index", "2147482700", "important");
     flyout.style.minWidth = "150px";
     flyout.style.background = "var(--popover, var(--agy-theme-card, var(--card, #131317)))";
     flyout.style.backdropFilter = "none";
     flyout.style.webkitBackdropFilter = "none";
+    flyout.style.visibility = "hidden";
+    flyout.style.animation = "none";
     flyout.addEventListener("mouseenter", () => this._cancelEffortClose());
     flyout.addEventListener("mouseleave", () => this._scheduleEffortClose(180));
 
@@ -5072,15 +5078,8 @@ export class CsgChatBarSwitchersController {
 
     document.body.appendChild(flyout);
     this._positionEffortFlyout(flyout, rowEl);
-    if (typeof requestAnimationFrame === "function") {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (flyout.isConnected) flyout.removeAttribute("data-starting-style");
-        });
-      });
-    } else {
-      flyout.removeAttribute("data-starting-style");
-    }
+    flyout.style.animation = "";
+    flyout.style.visibility = "";
     this.effortFlyout = flyout;
     this._effortFlyoutRow = rowEl;
   }
@@ -5237,9 +5236,16 @@ export class CsgChatBarSwitchersController {
 
   toggleVoiceMic(micBtn) {
     const SR = typeof window !== "undefined" ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
+    const setVoiceRecordingAttr = (active) => {
+      const html = document.documentElement;
+      if (!html) return;
+      if (active) html.setAttribute("data-agy-voice", "recording");
+      else if (html.getAttribute("data-agy-voice") === "recording") html.removeAttribute("data-agy-voice");
+    };
     if (!SR) {
       micBtn.dataset.recording = "false";
       micBtn.setAttribute("aria-pressed", "false");
+      setVoiceRecordingAttr(false);
       this._showMicTooltip(micBtn, "Voice dictation is unavailable in this browser.");
       return false;
     }
@@ -5249,6 +5255,7 @@ export class CsgChatBarSwitchersController {
       micBtn.dataset.recording = "false";
       micBtn.setAttribute("aria-pressed", "false");
       micBtn.classList.remove("text-primary", "bg-secondary");
+      setVoiceRecordingAttr(false);
       return false;
     }
     const rec = new SR();
@@ -5275,6 +5282,7 @@ export class CsgChatBarSwitchersController {
       micBtn.dataset.recording = "false";
       micBtn.setAttribute("aria-pressed", "false");
       micBtn.classList.remove("text-primary", "bg-secondary");
+      setVoiceRecordingAttr(false);
     };
     rec.onend = reset;
     rec.onerror = () => {
@@ -5286,6 +5294,7 @@ export class CsgChatBarSwitchersController {
     micBtn.dataset.recording = "true";
     micBtn.setAttribute("aria-pressed", "true");
     micBtn.classList.add("text-primary", "bg-secondary");
+    setVoiceRecordingAttr(true);
     try {
       rec.start();
       return true;

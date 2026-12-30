@@ -487,7 +487,8 @@
 [data-testid="overview-panel-host-gutter"].animate-overview-panel {
   transition:
     opacity 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)),
-    transform 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
+    transform 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    visibility 0s linear 0s;
   transform-origin: top right;
   opacity: 1;
   transform: none;
@@ -502,6 +503,10 @@
   transform: translate3d(0, -8px, 0) scale(0.95);
   pointer-events: none;
   visibility: hidden;
+  transition:
+    opacity 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    transform 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    visibility 0s linear 200ms;
 }
 
 #agy-sidebar-usage-section {

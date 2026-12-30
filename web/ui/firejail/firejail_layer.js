@@ -1726,6 +1726,17 @@ function ensureFirejailStyles() {
     font-size: 16px;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="firejail-manager-panel"] .csg-switch,
+  [data-testid="firejail-manager-panel"] .csg-switch-thumb,
+  [data-testid="firejail-manager-panel"] .csg-fj-mode-btn,
+  [data-testid="firejail-manager-panel"] input[type="text"],
+  [data-testid="firejail-manager-panel"] textarea,
+  [data-testid="firejail-manager-panel"] .csg-fj-pill,
+  [data-testid="firejail-manager-panel"] [data-testid="firejail-jail-row"] {
+    transition: none !important;
+  }
+}
 `;
   document.head.appendChild(style);
 }

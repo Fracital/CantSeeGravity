@@ -1574,6 +1574,18 @@ export function mountNemotronVoicePill(hostEl, options = {}) {
     return { element: null, update() {}, destroy() {} };
   }
 
+  if (doc.head && typeof doc.querySelector === 'function' && !doc.querySelector('style[data-csg-role="voice-pill-style"]')) {
+    const st = doc.createElement('style');
+    if (st.dataset) st.dataset.csgRole = 'voice-pill-style';
+    else if (typeof st.setAttribute === 'function') st.setAttribute('data-csg-role', 'voice-pill-style');
+    st.textContent =
+      '@keyframes csgVoicePillPulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.45;transform:scale(0.82);}}' +
+      '.csg-voice-live-pill[data-voice-state="listening_wake"] .csg-voice-pill-dot{animation:csgVoicePillPulse 1.8s ease-in-out infinite;}' +
+      '.csg-voice-live-pill[data-voice-state="capturing_command"] .csg-voice-pill-dot{animation:csgVoicePillPulse 0.9s ease-in-out infinite;}' +
+      '@media (prefers-reduced-motion:reduce){.csg-voice-live-pill .csg-voice-pill-dot,.csg-voice-live-pill .csg-voice-rms-fill{animation:none !important;transition:none !important;}}';
+    if (typeof doc.head.appendChild === 'function') doc.head.appendChild(st);
+  }
+
   let pill = typeof hostEl.querySelector === 'function'
     ? hostEl.querySelector('[data-testid="voice-live-pill"]')
     : null;

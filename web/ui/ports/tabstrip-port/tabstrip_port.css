@@ -794,7 +794,20 @@ html[data-agy-sidebar-visible="1"] .agy-tabstrip-actions:not(:has(> .agy-tabstri
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .agy-tab-status--working {
+  .agy-tab-status--working,
+  .agy-tabstrip-sidebar-btn,
+  .agy-tabstrip-scroll-btn,
+  .agy-tab-group,
+  .agy-tab-group-pill,
+  .agy-tab,
+  .agy-tab-drop-indicator,
+  .agy-tab-status,
+  .agy-tab-age,
+  .agy-tab-close,
+  .agy-tabstrip-new,
+  .agy-tabstrip-action,
+  .agy-tabstrip-profile,
+  .agy-tabstrip-winbtn {
     animation: none !important;
     transition: none !important;
   }

@@ -1598,19 +1598,24 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
       const dlBtn = document.getElementById("tabstrip-downloads-btn");
       const existing = document.getElementById(INSTALL_MODAL_ID);
       if (existing) {
-        existing.remove();
-        if (dlBtn) dlBtn.setAttribute("aria-expanded", "false");
+        if (typeof existing.__csgClose === "function") {
+          existing.__csgClose();
+        } else {
+          existing.remove();
+          if (dlBtn) dlBtn.setAttribute("aria-expanded", "false");
+        }
         return;
       }
       const backdrop = document.createElement("div");
       backdrop.id = INSTALL_MODAL_ID;
+      backdrop.className = "animate-backdropFadeIn";
       backdrop.setAttribute("role", "dialog");
       backdrop.setAttribute("aria-modal", "true");
       backdrop.setAttribute("aria-label", "Install Darkmatter");
       backdrop.style.cssText =
         "position:fixed;inset:0;z-index:2147482200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.55);padding:16px;";
       const card = document.createElement("div");
-      card.className = "agy-overlay csg-modal rounded-2xl border border-border bg-card/95 backdrop-blur-xl shadow-2xl";
+      card.className = "agy-overlay csg-modal animate-modalScaleIn rounded-2xl border border-border bg-card/95 backdrop-blur-xl shadow-2xl";
       card.style.cssText =
         "position:relative;width:min(540px,92vw);color:var(--foreground,#f3f4f6);padding:22px;display:flex;flex-direction:column;gap:16px;background:var(--popover,var(--card,#131317));backdrop-filter:none;-webkit-backdrop-filter:none;";
       const COPY_ICON_SVG =
@@ -1650,11 +1655,27 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
         '<button type="button" data-install-copy="1" aria-label="Copy install command" title="Copy command" class="absolute top-2 right-2 h-7 w-7 rounded-md border border-border bg-muted/60 hover:bg-secondary flex items-center justify-center cursor-pointer transition-colors" style="color:inherit;">' + COPY_ICON_SVG + "</button>" +
         "</div>" +
         "</section>";
+      let closing = false;
       const closeModal = () => {
-        backdrop.remove();
+        if (closing) return;
+        closing = true;
         document.removeEventListener("keydown", onEsc, true);
         if (dlBtn) dlBtn.setAttribute("aria-expanded", "false");
+        const reduceMotion =
+          typeof window !== "undefined" &&
+          window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+        if (!reduceMotion && backdrop.isConnected) {
+          backdrop.classList.add("is-closing");
+          card.classList.add("is-closing");
+          backdrop.style.pointerEvents = "none";
+          window.setTimeout(() => {
+            backdrop.remove();
+          }, 140);
+        } else {
+          backdrop.remove();
+        }
       };
+      backdrop.__csgClose = closeModal;
       const onEsc = (ev) => {
         if (ev.key === "Escape") {
           ev.preventDefault();
@@ -1731,8 +1752,6 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
         if (it.id) row.setAttribute("data-testid", it.id);
         row.textContent = it.label;
         row.style.cssText = "width:100%;display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:" + (it.danger ? "#ff6b9d" : "#ececef") + ";cursor:pointer;text-align:left;font-size:12.5px;";
-        row.onmouseenter = () => { row.style.background = "rgba(255,255,255,0.08)"; };
-        row.onmouseleave = () => { row.style.background = "transparent"; };
         row.onclick = (e) => {
           e.stopPropagation();
           closeContextMenu();
@@ -2026,6 +2045,19 @@ function injectAgRealShell(rawHtml, token, preload, activeConvId) {
     '[data-csg-sidebar-shell="1"]{padding-left:10px;padding-right:10px;box-sizing:border-box;}' +
     '#csg-ssh-host-bar,#agy-sidebar-profile-bar{align-items:center;padding:7px 10px;box-sizing:border-box;}' +
     '#tabstrip-downloads-btn:hover{background:rgba(255,255,255,0.08) !important;color:#fff !important;}' +
+    '@keyframes csgBackdropFadeIn{from{opacity:0;}to{opacity:1;}}' +
+    '@keyframes csgBackdropFadeOut{from{opacity:1;}to{opacity:0;}}' +
+    '@keyframes csgModalScaleIn{from{opacity:0;transform:translate3d(0,6px,0) scale(0.97);}to{opacity:1;transform:none;}}' +
+    '@keyframes csgModalScaleOut{from{opacity:1;transform:none;}to{opacity:0;transform:translate3d(0,4px,0) scale(0.97);}}' +
+    '@keyframes csgCtxMenuIn{from{opacity:0;transform:translate3d(0,-4px,0) scale(0.97);}to{opacity:1;transform:none;}}' +
+    '#csg-install-modal.animate-backdropFadeIn{animation:csgBackdropFadeIn 160ms cubic-bezier(0.16,1,0.3,1) forwards;}' +
+    '#csg-install-modal.is-closing{animation:csgBackdropFadeOut 140ms cubic-bezier(0.16,1,0.3,1) forwards;pointer-events:none;}' +
+    '#csg-install-modal .animate-modalScaleIn{animation:csgModalScaleIn 160ms cubic-bezier(0.16,1,0.3,1) forwards;}' +
+    '#csg-install-modal .is-closing{animation:csgModalScaleOut 140ms cubic-bezier(0.16,1,0.3,1) forwards;pointer-events:none;}' +
+    '#csg-context-menu{transform-origin:top left;animation:csgCtxMenuIn 130ms cubic-bezier(0.16,1,0.3,1) forwards;}' +
+    '#csg-context-menu button[role="menuitem"]{transition:background-color 110ms ease,color 110ms ease;}' +
+    '#csg-context-menu button[role="menuitem"]:hover,#csg-context-menu button[role="menuitem"]:focus-visible{background:rgba(255,255,255,0.08) !important;outline:none;}' +
+    '@media (prefers-reduced-motion:reduce){#csg-install-modal,#csg-install-modal .csg-modal,#csg-context-menu{animation:none !important;}#csg-context-menu button[role="menuitem"]{transition:none !important;}}' +
     '</style>\n';
   const pwaHead =
     (!html.includes('rel="manifest"') ? '<link rel="manifest" href="/manifest.webmanifest" />\n' : "") +

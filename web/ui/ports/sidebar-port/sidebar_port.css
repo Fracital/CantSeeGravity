@@ -406,3 +406,27 @@ body[data-agy-theme].dark .agy-sidebar-row[data-selected="true"] {
   color: var(--foreground);
   background: var(--secondary);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-agent-state-dot] {
+    animation: none !important;
+    opacity: 0.8 !important;
+  }
+  [data-agent-state-caret] {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+  body[data-agy-theme] .agy-sidebar-raised {
+    transition: none !important;
+  }
+}
+
+.no-animations [data-agent-state-dot] {
+  animation: none !important;
+  opacity: 0.8 !important;
+}
+
+.no-animations [data-agent-state-caret] {
+  animation: none !important;
+  opacity: 1 !important;
+}

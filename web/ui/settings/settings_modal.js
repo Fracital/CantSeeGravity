@@ -2164,7 +2164,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
               </div>
               <span class="text-sm text-muted-foreground whitespace-pre-wrap">${descText}</span>
               <div class="w-full h-1 rounded-full overflow-hidden mt-1" style="background:var(--muted);">
-                <div style="height:100%;width:${pct}%;background:${barCol};transition:width 200ms ease;"></div>
+                <div class="csg-usage-bar-fill" style="height:100%;width:${pct}%;background:${barCol};"></div>
               </div>
             </div>
             <div class="shrink-0">

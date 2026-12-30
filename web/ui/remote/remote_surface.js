@@ -681,6 +681,46 @@ export function createRemoteHubController(options = {}) {
     if (!style) return;
     style.id = "csg-remote-surface-style";
     style.textContent = `
+@keyframes backdropFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes backdropFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes modalFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes modalScaleIn {
+  from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes modalScaleOut {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.97); }
+}
+.animate-backdropFadeIn {
+  animation: backdropFadeIn 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+}
+.animate-modalFadeIn {
+  animation: modalFadeIn 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+}
+.animate-modalScaleIn {
+  animation: modalScaleIn 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+}
+[data-testid="modal-backdrop"].is-closing,
+.animate-backdropFadeIn.is-closing,
+.animate-modalFadeIn.is-closing {
+  animation: backdropFadeOut 140ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+  pointer-events: none;
+}
+#csg-remote-trust-dialog.is-closing,
+.animate-modalScaleIn.is-closing {
+  animation: modalScaleOut 140ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+  pointer-events: none;
+}
 #csg-remote-trust-dialog {
   display: flex;
   flex-direction: column;
@@ -766,6 +806,7 @@ export function createRemoteHubController(options = {}) {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, transform 90ms ease;
 }
 #csg-remote-trust-dialog .csg-rh-close:hover {
   background: var(--sidebar-secondary, rgba(255, 255, 255, 0.09));
@@ -821,6 +862,7 @@ export function createRemoteHubController(options = {}) {
   text-align: left;
   cursor: pointer;
   box-sizing: border-box;
+  transition: background-color 120ms ease;
 }
 #csg-remote-trust-dialog .csg-rh-host-row:last-child {
   border-bottom: none;
@@ -926,6 +968,26 @@ export function createRemoteHubController(options = {}) {
     padding: 8px 14px;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .animate-backdropFadeIn,
+  .animate-modalFadeIn,
+  .animate-modalScaleIn,
+  [data-testid="modal-backdrop"].is-closing,
+  .animate-backdropFadeIn.is-closing,
+  .animate-modalFadeIn.is-closing,
+  #csg-remote-trust-dialog,
+  #csg-remote-trust-dialog.is-closing {
+    animation: none !important;
+  }
+  #csg-remote-trust-dialog [data-testid="ssh-connect-host-input"],
+  #csg-remote-trust-dialog .csg-rh-close,
+  #csg-remote-trust-dialog .csg-rh-tab,
+  #csg-remote-trust-dialog [data-testid="ssh-connect-button"],
+  #csg-remote-trust-dialog .csg-select-pill,
+  #csg-remote-trust-dialog .csg-rh-host-row {
+    transition: none !important;
+  }
+}
 `;
     document.head.appendChild(style);
   }
@@ -1016,6 +1078,7 @@ export function createRemoteHubController(options = {}) {
     };
 
     let portalClosed = false;
+    let portalCloseTimer = 0;
     const closePortal = () => {
       if (portalClosed) return;
       portalClosed = true;
@@ -1029,9 +1092,33 @@ export function createRemoteHubController(options = {}) {
       if (activeDialogCtx && activeDialogCtx.portal === portal) {
         activeDialogCtx = null;
       }
-      portal.remove();
       if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === "function") {
         try { prevFocus.focus({ preventScroll: true }); } catch (_) { prevFocus.focus(); }
+      }
+      const reduceMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      const removePortal = () => {
+        if (portalCloseTimer) {
+          clearTimeout(portalCloseTimer);
+          portalCloseTimer = 0;
+        }
+        portal.remove();
+      };
+      const canAnimate =
+        !reduceMotion &&
+        portal.isConnected &&
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        typeof backdrop?.classList?.add === "function";
+      if (canAnimate) {
+        backdrop.classList.add("is-closing");
+        centerWrap?.classList?.add?.("is-closing");
+        dlg?.classList?.add?.("is-closing");
+        if (portal.style) portal.style.pointerEvents = "none";
+        portalCloseTimer = setTimeout(removePortal, 140);
+      } else {
+        removePortal();
       }
     };
     if (typeof window !== "undefined" && window.CSGOverlayCoordinator) {

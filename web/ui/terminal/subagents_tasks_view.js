@@ -571,6 +571,14 @@ const SUBAGENTS_TASKS_CSS = `
 .csg-hub-customize-item:hover {
   background: var(--secondary);
 }
+@media (prefers-reduced-motion: reduce) {
+  .csg-st-spin {
+    animation: none;
+  }
+  .csg-hub-search-row {
+    transition: none;
+  }
+}
 `;
 
 export function ensureSubagentsTasksStyle() {

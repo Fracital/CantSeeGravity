@@ -897,6 +897,24 @@
  * 3. Wired Transition & Animation Rules for Captured Surfaces
  * -------------------------------------------------------------------------- */
 
+/* Verbatim quantized 33-step agent state dots (compiled_tailwind.css:13775-13788) */
+@media (prefers-reduced-motion: no-preference) {
+  [data-agent-state-dot] {
+    animation-name: agentStateDotTick !important;
+    animation-timing-function: step-end !important;
+    animation-delay: 0s !important;
+  }
+  [data-agent-state-dot]:where(:nth-child(2)) {
+    animation-name: agentStateDotTick-q3 !important;
+  }
+  [data-agent-state-dot]:where(:nth-child(3)) {
+    animation-name: agentStateDotTick-q1 !important;
+  }
+  [data-agent-state-dot]:where(:nth-child(4)) {
+    animation-name: agentStateDotTick-q2 !important;
+  }
+}
+
 /* Verbatim Exploring glimmer (compiled_tailwind.css:13316-13355; reduced-motion block 13356-13369 in Section 6) */
 .shimmer-text-mask, .shimmer-text-track, .shimmer-text-content { display: contents; }
 .animate-shimmer-text, .animate-shimmer-text.text-muted-foreground {
@@ -1267,10 +1285,87 @@ body[data-agy-theme].dark .agy-send-button:not(:disabled) {
   .agy-tab-status--working,
   .agy-mm-mini-dot,
   .agy-voice-pill[data-state="recording"] .agy-voice-pill-dot,
-  html[data-agy-voice="recording"] button[aria-label*="dictate" i] {
+  html[data-agy-voice="recording"] button[aria-label*="dictate" i],
+  .agy-m3-switch,
+  .agy-provider-switch-track,
+  .agy-m3-switch-thumb,
+  .agy-provider-switch-track::after,
+  .agy-native-chevron,
+  .agy-usage-bar-fill,
+  .agy-collab-typing-pill,
+  .agy-send-button,
+  body[data-agy-theme] .agy-send-button,
+  button,
+  input,
+  select,
+  textarea,
+  a,
+  [tabindex],
+  .focus-within-ring,
+  .agy-mods-search-row,
+  .agy-opencode-filter-input,
+  [data-agy-role="settings-search"]:not(.agy-card),
+  [data-agy-account-anchor="1"],
+  .agy-m3-account-item,
+  .agy-m3-pool-item,
+  .agy-mod-row,
+  .agy-provider-row,
+  .agy-chatgpt-model-option,
+  [data-agy-role="ssh-pill"],
+  .agy-m3-remove-btn,
+  .agy-m3-refresh-btn,
+  .agy-m3-action-row,
+  .agy-opencode-action-btn,
+  .agy-opencode-model-row,
+  [data-agy-provider-model],
+  [role="menu"] [role="menuitem"],
+  [role="listbox"] [role="option"],
+  .agy-tabstrip-winbtn,
+  .agy-tabstrip-sidebar-btn,
+  .agy-tabstrip-scroll-btn,
+  .agy-tab-group,
+  .agy-tab-group-pill,
+  .agy-tab-drop-indicator,
+  .agy-tab-status,
+  .agy-tab-age,
+  .agy-tabstrip-profile {
     animation: none !important;
     transition: none !important;
   }
+  /* Verbatim upstream reduced-motion overrides (compiled_tailwind.css:13238-13252) */
+  [data-agent-state-dot] {
+    animation: none !important;
+    opacity: 0.8 !important;
+  }
+  [data-agent-state-caret] {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+  [data-mention-self="true"] {
+    transition: none !important;
+  }
+  [data-mention-highlighted="true"] [data-mention-self="true"],
+  [data-mention-highlighted="true"]:not(:has([data-mention-self="true"])),
+  [data-session-message-id][data-quote-highlighted="true"] .agy-highlight-surface::after {
+    animation: none !important;
+  }
+}
+/* Verbatim upstream .no-animations overrides (compiled_tailwind.css:13253-13265) */
+.no-animations [data-agent-state-dot] {
+  animation: none !important;
+  opacity: 0.8 !important;
+}
+.no-animations [data-agent-state-caret] {
+  animation: none !important;
+  opacity: 1 !important;
+}
+.no-animations [data-mention-self="true"] {
+  transition: none !important;
+}
+.no-animations [data-mention-highlighted="true"] [data-mention-self="true"],
+.no-animations [data-mention-highlighted="true"]:not(:has([data-mention-self="true"])),
+.no-animations [data-session-message-id][data-quote-highlighted="true"] .agy-highlight-surface::after {
+  animation: none !important;
 }
 .onboarding-shell[data-intro] .no-animations :is(.entrance-title, .entrance-auth-panel, .entrance-body) {
   animation: none !important;

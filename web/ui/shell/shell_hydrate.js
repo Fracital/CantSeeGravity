@@ -1463,7 +1463,28 @@ function startThreads2DFallback(canvas) {
   }
 
   const startMs = performance.now();
+  let last2dFrameMs = startMs;
+  let shaderMod = null;
+  let shaderModPromise = null;
+  let engine2d = null;
   let rafId = 0;
+  const ensureShaderMod = () => {
+    if (shaderMod) return Promise.resolve(shaderMod);
+    if (!shaderModPromise) {
+      shaderModPromise = import("/ui/motion/wallpaper_shaders.js")
+        .then((mod) => {
+          shaderMod = mod || null;
+          if (shaderMod && typeof shaderMod.createCanvas2DEngine === "function") {
+            engine2d = shaderMod.createCanvas2DEngine();
+          }
+          drawFrame(performance.now());
+          schedule();
+          return shaderMod;
+        })
+        .catch(() => null);
+    }
+    return shaderModPromise;
+  };
   const stop = () => {
     if (rafId) {
       window.cancelAnimationFrame(rafId);
@@ -1487,6 +1508,26 @@ function startThreads2DFallback(canvas) {
     const shaderId = resolveActiveWallpaperId();
     const t = (now - startMs) * 0.00055;
     const pal = readThreadsPalette(shaderId);
+    if (shaderId === "none" || shaderId === "custom-wallpaper") {
+      ctx.clearRect(0, 0, w, h);
+      return;
+    }
+    if (shaderId !== "threads" && shaderId !== "tmobile-velvet") {
+      if (!shaderMod) {
+        ensureShaderMod();
+      } else {
+        const preset = shaderMod.resolveWallpaperPreset(shaderId);
+        if (shaderMod.is2DPhysicsShader(preset.shader) && engine2d) {
+          const dt = Math.min(0.05, Math.max(0.001, (now - last2dFrameMs) * 0.001));
+          last2dFrameMs = now;
+          const isLight = document.documentElement.classList.contains("agy-theme-light");
+          const fullPal = shaderMod.computeShaderPalette(pal.c2Hex, isLight, pal.bgHex, pal.ribHex);
+          engine2d.init(preset.id, preset.shader);
+          engine2d.render(ctx, w, h, dt, (now - startMs) * 0.001, preset.id, preset.shader, mx, my, 0.35, fullPal);
+          return;
+        }
+      }
+    }
     ctx.fillStyle = pal.bgHex;
     ctx.fillRect(0, 0, w, h);
 
@@ -1902,19 +1943,79 @@ function startThreadsWallpaper() {
       uTime: gl.getUniformLocation(p, "u_time"),
       uMouse: gl.getUniformLocation(p, "u_mouse"),
       uPtr: gl.getUniformLocation(p, "u_pointer_strength"),
+      uC1: gl.getUniformLocation(p, "u_c1"),
       uC2: gl.getUniformLocation(p, "u_c2"),
+      uC3: gl.getUniformLocation(p, "u_c3"),
       uBg: gl.getUniformLocation(p, "u_bg"),
       uRib: gl.getUniformLocation(p, "u_ribbon"),
       uParam: gl.getUniformLocation(p, "u_param"),
     };
   };
 
-  /* Compile only the active shader on boot; compile alternate shaders lazily on switch. */
+  /* Compile only the active shader on boot; load extra shaders & 2D physics lazily. */
   const shaderSources = {
     threads: threadsFragSrc,
     "tmobile-velvet": tmobileVelvetFragSrc,
   };
   const programs = Object.create(null);
+  let shaderMod = null;
+  let shaderModPromise = null;
+  let engine2d = null;
+  let canvas2d = document.getElementById("agy-bg-canvas-2d");
+  let ctx2d = canvas2d ? canvas2d.getContext("2d", { alpha: false }) : null;
+  let activeMode = "webgl";
+  let activePresetId = "";
+  let activeParam = [1.05, 0.6, 1.0];
+  let lastPalette = null;
+
+  const ensureCanvas2D = () => {
+    if (!canvas2d) {
+      canvas2d = document.createElement("canvas");
+      canvas2d.id = "agy-bg-canvas-2d";
+      canvas2d.setAttribute("aria-hidden", "true");
+      canvas2d.style.cssText =
+        "position:fixed;top:0;left:0;right:auto;bottom:auto;width:100vw;height:100vh;z-index:0;pointer-events:none;display:none;opacity:0;";
+      if (canvas.parentNode) {
+        canvas.parentNode.insertBefore(canvas2d, canvas.nextSibling);
+      } else {
+        document.body.appendChild(canvas2d);
+      }
+    }
+    if (!ctx2d) {
+      ctx2d = canvas2d.getContext("2d", { alpha: false });
+    }
+    return ctx2d;
+  };
+
+  const ensureShaderMod = () => {
+    if (shaderMod) return Promise.resolve(shaderMod);
+    if (!shaderModPromise) {
+      shaderModPromise = import("/ui/motion/wallpaper_shaders.js")
+        .then((mod) => {
+          shaderMod = mod || null;
+          if (shaderMod && shaderMod.WALLPAPER_SHADERS) {
+            for (const key of Object.keys(shaderMod.WALLPAPER_SHADERS)) {
+              if (!shaderSources[key]) shaderSources[key] = shaderMod.WALLPAPER_SHADERS[key];
+            }
+          }
+          if (shaderMod && typeof shaderMod.createCanvas2DEngine === "function") {
+            engine2d = shaderMod.createCanvas2DEngine();
+          }
+          const curId = resolveActiveWallpaperId();
+          if (curId && curId !== "threads" && curId !== "tmobile-velvet" && curId !== "none") {
+            activateShader(curId);
+            if (activeShaderId !== "none" && !gl.isContextLost()) {
+              drawFrame(performance.now());
+            }
+            schedule();
+          }
+          return shaderMod;
+        })
+        .catch(() => null);
+    }
+    return shaderModPromise;
+  };
+
   const getProgram = (id) => {
     const key = shaderSources[id] ? id : "threads";
     if (programs[key] === undefined) {
@@ -1923,9 +2024,18 @@ function startThreadsWallpaper() {
     return programs[key] || (key !== "threads" ? getProgram("threads") : null);
   };
 
+  const isCoreBuiltin = (id) =>
+    id === "none" || id === "custom-wallpaper" || id === "threads" || id === "tmobile-velvet";
+
   let activeShaderId = resolveActiveWallpaperId();
-  let activeProg = activeShaderId === "none" ? null : getProgram(activeShaderId);
-  if (activeShaderId !== "none" && !activeProg) {
+  if (!isCoreBuiltin(activeShaderId)) {
+    ensureShaderMod();
+  }
+  let activeProg =
+    activeShaderId === "none" || activeShaderId === "custom-wallpaper"
+      ? null
+      : getProgram(isCoreBuiltin(activeShaderId) ? activeShaderId : "threads");
+  if (activeShaderId !== "none" && activeShaderId !== "custom-wallpaper" && !activeProg) {
     startThreads2DFallback(canvas);
     return;
   }
@@ -1935,19 +2045,96 @@ function startThreadsWallpaper() {
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
 
+  const readFullPalette = (id) => {
+    const pal = readThreadsPalette(id);
+    if (shaderMod && typeof shaderMod.computeShaderPalette === "function") {
+      const isLight = document.documentElement.classList.contains("agy-theme-light");
+      return shaderMod.computeShaderPalette(pal.c2Hex, isLight, pal.bgHex, pal.ribHex);
+    }
+    return {
+      main: pal.rib,
+      warm: pal.c2,
+      cool: pal.rib,
+      bg: pal.bg,
+      ribbon: pal.rib,
+    };
+  };
+
+  const applyUniformPalette = (prog, pal) => {
+    if (!prog || !pal) return;
+    if (prog.uBg) gl.uniform3f(prog.uBg, pal.bg[0], pal.bg[1], pal.bg[2]);
+    if (prog.uRib) gl.uniform3f(prog.uRib, pal.ribbon[0], pal.ribbon[1], pal.ribbon[2]);
+    if (prog.uC1) gl.uniform3f(prog.uC1, pal.main[0], pal.main[1], pal.main[2]);
+    if (prog.uC2) gl.uniform3f(prog.uC2, pal.warm[0], pal.warm[1], pal.warm[2]);
+    if (prog.uC3) gl.uniform3f(prog.uC3, pal.cool[0], pal.cool[1], pal.cool[2]);
+  };
+
   let boundProg = null;
   const activateShader = (nextId) => {
     const id = String(nextId || resolveActiveWallpaperId()).trim().toLowerCase();
-    activeShaderId = id;
-    if (id === "none") {
+    activePresetId = id;
+    if (id === "none" || id === "custom-wallpaper") {
+      activeShaderId = id;
+      activeMode = "none";
       canvas.style.opacity = "0";
+      if (canvas2d) {
+        canvas2d.style.opacity = "0";
+        canvas2d.style.display = "none";
+      }
       return;
     }
-    const nextProg = getProgram(id);
+
+    if (!isCoreBuiltin(id) && !shaderMod) {
+      ensureShaderMod();
+      activeShaderId = id;
+      return;
+    }
+
+    const preset = shaderMod ? shaderMod.resolveWallpaperPreset(id) : { id, shader: id, p: id === "tmobile-velvet" ? [1.0, 0.42, 1.0] : [1.05, 0.6, 1.0] };
+    const resolvedShader = preset.shader;
+    activeParam = Array.isArray(preset.p) ? preset.p : [1.0, 0.24, 1.0];
+    activeShaderId = resolvedShader;
+    lastPalette = readFullPalette(id);
+
+    if (resolvedShader === "none" || resolvedShader === "wallpaper") {
+      activeMode = "none";
+      canvas.style.opacity = "0";
+      if (canvas2d) {
+        canvas2d.style.opacity = "0";
+        canvas2d.style.display = "none";
+      }
+      return;
+    }
+
+    if (shaderMod && shaderMod.is2DPhysicsShader(resolvedShader)) {
+      const c2 = ensureCanvas2D();
+      if (c2 && engine2d) {
+        activeMode = "2d";
+        engine2d.init(preset.id, resolvedShader);
+        canvas.style.opacity = "0";
+        canvas2d.style.display = "block";
+        canvas2d.style.opacity = "1";
+        canvas.dataset.csgThreadsMode = "2d-physics";
+        document.documentElement.classList.add("agy-bg-active", "agy-bg-glass");
+        if (canvas2d.width !== canvas.width || canvas2d.height !== canvas.height) {
+          canvas2d.width = canvas.width || 1;
+          canvas2d.height = canvas.height || 1;
+        }
+        return;
+      }
+    }
+
+    activeMode = "webgl";
+    if (canvas2d) {
+      canvas2d.style.opacity = "0";
+      canvas2d.style.display = "none";
+    }
+    const nextProg = getProgram(resolvedShader);
     if (!nextProg) {
       canvas.style.opacity = "0";
       return;
     }
+    canvas.dataset.csgThreadsMode = "webgl";
     canvas.style.opacity = "1";
     document.documentElement.classList.add("agy-bg-active", "agy-bg-glass");
     activeProg = nextProg;
@@ -1957,17 +2144,23 @@ function startThreadsWallpaper() {
     }
     gl.enableVertexAttribArray(activeProg.locPos);
     gl.vertexAttribPointer(activeProg.locPos, 2, gl.FLOAT, false, 0, 0);
-    const pal = readThreadsPalette(id);
-    gl.uniform3f(activeProg.uBg, pal.bg[0], pal.bg[1], pal.bg[2]);
-    gl.uniform3f(activeProg.uRib, pal.rib[0], pal.rib[1], pal.rib[2]);
-    gl.uniform3f(activeProg.uC2, pal.c2[0], pal.c2[1], pal.c2[2]);
-    if (id === "tmobile-velvet") {
-      gl.uniform3f(activeProg.uParam, 1.0, 0.42, 1.0);
+    if (resolvedShader === "threads" || resolvedShader === "tmobile-velvet") {
+      const pal = readThreadsPalette(resolvedShader);
+      gl.uniform3f(activeProg.uBg, pal.bg[0], pal.bg[1], pal.bg[2]);
+      gl.uniform3f(activeProg.uRib, pal.rib[0], pal.rib[1], pal.rib[2]);
+      gl.uniform3f(activeProg.uC2, pal.c2[0], pal.c2[1], pal.c2[2]);
     } else {
-      gl.uniform3f(activeProg.uParam, 1.05, 0.6, 1.0);
+      applyUniformPalette(activeProg, lastPalette);
     }
-    gl.uniform1f(activeProg.uPtr, 0.35);
-    gl.uniform2f(activeProg.uRes, canvas.width || 1, canvas.height || 1);
+    if (activeProg.uParam) {
+      gl.uniform3f(activeProg.uParam, activeParam[0], activeParam[1], activeParam[2]);
+    }
+    if (activeProg.uPtr) {
+      gl.uniform1f(activeProg.uPtr, 0.35);
+    }
+    if (activeProg.uRes) {
+      gl.uniform2f(activeProg.uRes, canvas.width || 1, canvas.height || 1);
+    }
   };
 
   let resizeRaf = 0;
@@ -1984,7 +2177,11 @@ function startThreadsWallpaper() {
       canvas.height = h;
       gl.viewport(0, 0, w, h);
     }
-    if (activeProg && activeProg.uRes) {
+    if (canvas2d && (canvas2d.width !== w || canvas2d.height !== h)) {
+      canvas2d.width = w;
+      canvas2d.height = h;
+    }
+    if (activeMode === "webgl" && activeProg && activeProg.uRes) {
       if (boundProg !== activeProg.prog) {
         gl.useProgram(activeProg.prog);
         boundProg = activeProg.prog;
@@ -1999,7 +2196,7 @@ function startThreadsWallpaper() {
     resizeRaf = window.requestAnimationFrame(() => {
       resizeRaf = 0;
       resize();
-      if (isPaused() && activeShaderId !== "none" && !gl.isContextLost()) {
+      if (isPaused() && activeMode !== "none" && !gl.isContextLost()) {
         drawFrame(performance.now());
       }
     });
@@ -2018,15 +2215,18 @@ function startThreadsWallpaper() {
   }
 
   const isPaused = () =>
+    activeMode === "none" ||
     activeShaderId === "none" ||
+    activeShaderId === "custom-wallpaper" ||
     !windowVisible ||
     document.hidden ||
     prefersAmbientReducedMotion() ||
     isAmbientDialogOpen() ||
     (pauseOnBlur && !windowFocused) ||
-    gl.isContextLost();
+    (activeMode === "webgl" && gl.isContextLost());
 
   const startMs = performance.now();
+  let lastDrawFrameMs = startMs;
   let rafId = 0;
   const stop = () => {
     if (rafId) {
@@ -2038,10 +2238,29 @@ function startThreadsWallpaper() {
     if (!isPaused() && !rafId) rafId = window.requestAnimationFrame(draw);
   };
   const drawFrame = (now) => {
-    if (!activeProg) return;
     mx += (targetMx - mx) * 0.14;
     my += (targetMy - my) * 0.14;
     updateCustomWallpaperParallax();
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastDrawFrameMs) * 0.001));
+    lastDrawFrameMs = now;
+    if (activeMode === "2d") {
+      if (!ctx2d || !engine2d || !canvas2d || !lastPalette) return;
+      engine2d.render(
+        ctx2d,
+        canvas2d.width,
+        canvas2d.height,
+        dt,
+        (now - startMs) * 0.001,
+        activePresetId,
+        activeShaderId,
+        mx,
+        1.0 - my,
+        0.35,
+        lastPalette
+      );
+      return;
+    }
+    if (activeMode !== "webgl" || !activeProg) return;
     if (boundProg !== activeProg.prog) {
       gl.useProgram(activeProg.prog);
       boundProg = activeProg.prog;
@@ -6505,7 +6724,7 @@ function setupShellDropdownsAndProjects() {
       timelinePulseAnim.cancel();
     }
     const pulseTarget = targetEl.querySelector?.(`[${tidNav}="user-input-step"], [${tidNav}="user-message-bubble"]`) || targetEl;
-    if (typeof pulseTarget.animate === "function") {
+    if (typeof pulseTarget.animate === "function" && !prefersAmbientReducedMotion()) {
       timelinePulseAnim = pulseTarget.animate(
         [{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }],
         { duration: 700, easing: "ease-in-out" }

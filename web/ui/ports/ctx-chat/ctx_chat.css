@@ -61,10 +61,70 @@
   z-index: 2147482000 !important;
 }
 
+@keyframes csgCtxChatEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--csg-ctx-enter-x, 0px), var(--csg-ctx-enter-y, -6px), 0) scaleY(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes csgCtxChatSubEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--csg-ctx-enter-x, -6px), 0, 0) scaleX(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+[data-testid="context-menu-popup"].agy-overlay[data-side="top"],
+[role="menu"].agy-overlay[data-side="top"] {
+  --csg-ctx-enter-x: 0px;
+  --csg-ctx-enter-y: 6px;
+  --transform-origin: bottom left;
+}
+
+[data-testid="context-menu-popup"].agy-overlay[data-side="bottom"],
+[role="menu"].agy-overlay[data-side="bottom"] {
+  --csg-ctx-enter-x: 0px;
+  --csg-ctx-enter-y: -6px;
+  --transform-origin: top left;
+}
+
+[data-testid="context-menu-submenu-popup"].agy-overlay[data-side="right"],
+[role="menu"].agy-overlay[data-side="right"] {
+  --csg-ctx-enter-x: -6px;
+  --csg-ctx-enter-y: 0px;
+  --transform-origin: left top;
+}
+
+[data-testid="context-menu-submenu-popup"].agy-overlay[data-side="left"],
+[role="menu"].agy-overlay[data-side="left"] {
+  --csg-ctx-enter-x: 6px;
+  --csg-ctx-enter-y: 0px;
+  --transform-origin: right top;
+}
+
 [data-testid="context-menu-popup"].agy-overlay.animate-slideIn,
 [data-testid="context-menu-submenu-popup"].agy-overlay.animate-slideIn,
 [role="menu"].agy-overlay.animate-slideIn {
   transition: opacity 150ms var(--ease-expo-out), transform 150ms var(--ease-expo-out);
+}
+
+[data-testid="context-menu-popup"].agy-overlay[data-open],
+[role="menu"].agy-overlay[data-open]:not([data-nested]) {
+  animation: csgCtxChatEnter 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+[data-testid="context-menu-submenu-popup"].agy-overlay[data-open],
+[role="menu"].agy-overlay[data-nested][data-open] {
+  animation: csgCtxChatSubEnter 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
 }
 
 .agy-overlay .agy-overlay-item {
@@ -177,4 +237,15 @@
   color: var(--muted-foreground, #87888f);
   pointer-events: none;
   user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agy-overlay,
+  [data-testid="context-menu-popup"].agy-overlay,
+  [data-testid="context-menu-submenu-popup"].agy-overlay,
+  [role="menu"].agy-overlay,
+  .agy-overlay .agy-overlay-item {
+    animation: none !important;
+    transition: none !important;
+  }
 }

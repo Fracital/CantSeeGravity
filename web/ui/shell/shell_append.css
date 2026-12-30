@@ -2023,8 +2023,9 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
 /* Verbatim floating Overview card open/close visibility & pointer-events (mirrored from terminal_append.css) */
 [data-testid="overview-panel-host-gutter"].animate-overview-panel {
   transition:
-    opacity 400ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)),
-    transform 400ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
+    opacity 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    transform 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    visibility 0s linear 0s;
   transform-origin: top right;
   opacity: 1;
   transform: none;
@@ -2036,9 +2037,13 @@ body[data-agy-theme="christmas"] [data-testid="aux-pane-overview"] div:has(> [da
 [data-testid="overview-panel-host-gutter"].animate-overview-panel[data-starting-style],
 [data-testid="overview-panel-host-gutter"].animate-overview-panel[data-ending-style] {
   opacity: 0;
-  transform: translateY(-8px) scale(0.95);
+  transform: translate3d(0, -8px, 0) scale(0.95);
   pointer-events: none;
   visibility: hidden;
+  transition:
+    opacity 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    transform 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    visibility 0s linear 200ms;
 }
 
 /* Overview floating card glass surface, section dividers, Review diff stats, and row alignment */
@@ -4027,6 +4032,24 @@ svg {
   #aux-side-panel-wrap,
   #sidebar-sash::after,
   [data-split-sash="aux"]::after,
+  #sidebar-sash:hover::after,
+  [data-split-sash="aux"]:hover::after,
+  #sidebar-sash[data-dragging="1"]::after,
+  [data-split-sash="aux"][data-dragging="1"]::after,
+  #agy-sidebar,
+  .agy-scroll-bottom,
+  .agy-scroll-bottom:not(.opacity-0):not([data-at-bottom="1"]),
+  .csg-collapsible-body,
+  [data-mention-menu],
+  [data-mention-menu]:not([hidden]),
+  #tabstrip-github-btn,
+  #tabstrip-downloads-btn,
+  #tabstrip-new-tab,
+  #agy-browser-tabstrip .agy-tabstrip-new,
+  #top-left-cluster button,
+  #top-right-cluster button,
+  #agy-header button,
+  #aux-side-panel button,
   #csg-floating-overview-host,
   [data-testid="overview-panel-host-gutter"],
   #side-panel-tab-strip-scroller .csg-aux-tab-pill,
@@ -4035,5 +4058,15 @@ svg {
   #agy-browser-tabstrip .agy-tab .agy-tab-close {
     animation: none !important;
     transition: none !important;
+  }
+  #tabstrip-github-btn:active,
+  #tabstrip-downloads-btn:active,
+  #tabstrip-new-tab:active,
+  #agy-browser-tabstrip .agy-tabstrip-new:active,
+  #top-left-cluster button:not(:disabled):active,
+  #top-right-cluster button:not(:disabled):active,
+  #agy-header button:not(:disabled):active,
+  #aux-side-panel button:not(:disabled):active {
+    transform: none !important;
   }
 }

@@ -888,11 +888,15 @@ export function attachCtxFilesMenus(rootEl, state = createCtxFilesState()) {
     state.openSubmenuId = submenuId;
 
     const r = anchorEl.getBoundingClientRect();
-    const left = Math.max(4, Math.min(r.right - 4, (window.innerWidth || 1280) - 216));
-    const top = Math.max(4, Math.min(r.top - 4, (window.innerHeight || 720) - 180));
+    const rawSubLeft = r.right - 4;
+    const rawSubTop = r.top - 4;
+    const left = Math.max(4, Math.min(rawSubLeft, (window.innerWidth || 1280) - 216));
+    const top = Math.max(4, Math.min(rawSubTop, (window.innerHeight || 720) - 180));
+    const subSide = left < rawSubLeft - 8 ? "left" : "right";
+    const subOrigin = (subSide === "left" ? "right " : "left ") + (top < rawSubTop - 8 ? "bottom" : "top");
     const portal = createPortalWrapper(left, top, {
-      "data-side": "right",
-      "data-align": "start",
+      "data-side": subSide,
+      "data-align": top < rawSubTop - 8 ? "end" : "start",
       "data-nested": ""
     });
 
@@ -900,12 +904,13 @@ export function attachCtxFilesMenus(rootEl, state = createCtxFilesState()) {
     sub.setAttribute("role", "menu");
     sub.setAttribute("aria-orientation", "vertical");
     sub.setAttribute("tabindex", "-1");
-    sub.setAttribute("data-side", "right");
-    sub.setAttribute("data-align", "start");
+    sub.setAttribute("data-side", subSide);
+    sub.setAttribute("data-align", top < rawSubTop - 8 ? "end" : "start");
     sub.setAttribute("data-nested", "");
     sub.setAttribute("data-open", "");
     sub.setAttribute("data-testid", "context-menu-submenu-popup");
-    sub.style.setProperty("--transform-origin", "left top");
+    sub.style.setProperty("--transform-origin", subOrigin);
+    sub.style.transformOrigin = subOrigin;
     sub.className = POPUP_BASE_CLASS;
     sub.addEventListener("contextmenu", (ev) => {
       ev.preventDefault();
@@ -930,16 +935,23 @@ export function attachCtxFilesMenus(rootEl, state = createCtxFilesState()) {
 
     const left = Math.max(4, Math.min(x, (window.innerWidth || 1280) - menuDef.panelRect.w - 8));
     const top = Math.max(4, Math.min(y, (window.innerHeight || 720) - menuDef.panelRect.h - 8));
-    const portal = createPortalWrapper(left, top);
+    const rootSide = top < y - 8 ? "top" : "bottom";
+    const rootOrigin = (rootSide === "top" ? "bottom " : "top ") + (left < x - 8 ? "right" : "left");
+    const portal = createPortalWrapper(left, top, {
+      "data-side": rootSide,
+      "data-align": left < x - 8 ? "end" : "start"
+    });
 
     const panel = document.createElement("div");
     panel.setAttribute("role", "menu");
     panel.setAttribute("aria-orientation", "vertical");
     panel.setAttribute("tabindex", "-1");
-    panel.setAttribute("data-side", "bottom");
-    panel.setAttribute("data-align", "start");
+    panel.setAttribute("data-side", rootSide);
+    panel.setAttribute("data-align", left < x - 8 ? "end" : "start");
     panel.setAttribute("data-open", "");
     panel.setAttribute("data-testid", menuDef.popupTestId || "context-menu-popup");
+    panel.style.setProperty("--transform-origin", rootOrigin);
+    panel.style.transformOrigin = rootOrigin;
     panel.className = menuDef.panelClass ? `${POPUP_BASE_CLASS} ${menuDef.panelClass}` : POPUP_BASE_CLASS;
     panel.addEventListener("contextmenu", (ev) => {
       ev.preventDefault();

@@ -1558,14 +1558,21 @@
 
     sync(true);
 
-    if (typeof window !== "undefined" && typeof window.setInterval === "function") {
+    function stopWatchdog() {
+      if (watchdogId !== null) {
+        window.clearInterval(watchdogId);
+        watchdogId = null;
+      }
+    }
+
+    function startWatchdog() {
+      if (destroyed || reducedMotion || document.hidden || watchdogId !== null) return;
+      if (typeof window === "undefined" || typeof window.setInterval !== "function") return;
       watchdogId = window.setInterval(function () {
-        if (destroyed) {
-          window.clearInterval(watchdogId);
-          watchdogId = null;
+        if (destroyed || reducedMotion || document.hidden) {
+          stopWatchdog();
           return;
         }
-        if (reducedMotion || document.hidden) return;
         dialogOpenCached = isMotionDialogOpen();
         if (dialogOpenCached) return;
         if (!canvas.isConnected) return;
@@ -1582,6 +1589,8 @@
         }
       }, 1200);
     }
+
+    startWatchdog();
 
     var syncResizeRaf = 0;
     var cachedOverlayRect = null;
@@ -1768,10 +1777,12 @@
       if (!document.hidden && !dialogOpenCached) {
         var r = overlay.getBoundingClientRect ? overlay.getBoundingClientRect() : null;
         if (!r || r.width > 0) ioVisible = true;
+        startWatchdog();
         sync(true);
         start();
       } else {
         stop();
+        stopWatchdog();
       }
     }
     function onSnowPauseEvent(ev) {
@@ -1780,6 +1791,7 @@
       else {
         var r = overlay.getBoundingClientRect ? overlay.getBoundingClientRect() : null;
         if (!r || r.width > 0) ioVisible = true;
+        startWatchdog();
         sync(false);
         start();
       }
@@ -1788,8 +1800,10 @@
       reducedMotion = Boolean(ev && ev.matches);
       if (reducedMotion) {
         stop();
+        stopWatchdog();
         drawStatic();
       } else if (isAnimActive()) {
+        startWatchdog();
         sync(false);
         start();
       }

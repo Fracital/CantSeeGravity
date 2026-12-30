@@ -709,3 +709,30 @@ body[data-aux-open="true"] .csg-aux-panel {
 .agy-account-menu-item[aria-checked="true"] {
   background: var(--sidebar-secondary);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .csg-sidebar-wrap,
+  #new-conversation-button [data-testid="new-conversation-shortcut"],
+  [data-testid="projects-section-header"] [data-testid="customize-sidebar-button"],
+  #conversation-list-sidebar .group\/section-header:has(#projects-section-header) [data-testid="customize-sidebar-button"],
+  [data-testid="projects-section-header"] h2 button,
+  [data-testid="conversations-section-header"] h2 button,
+  #projects-section-header button,
+  #conversations-section-header button,
+  .agy-sidebar-row .agy-row-actions,
+  .agy-sidebar-row:hover .agy-row-actions,
+  .agy-sidebar-row:focus-within .agy-row-actions,
+  .agy-row-actions .agy-row-action-btn,
+  .agy-sidebar-row .agy-row-status,
+  .csg-popover-card .csg-switch,
+  .csg-popover-card .csg-switch-thumb,
+  .group\/section-header h2 button svg,
+  [data-section-toggle] svg,
+  .csg-aux-panel,
+  #csg-ssh-footer-btn .agy-sidebar-profile-chevron,
+  #csg-jail-footer-btn .agy-sidebar-profile-chevron,
+  #sidebar-account-footer-button .agy-sidebar-profile-chevron {
+    animation: none !important;
+    transition: none !important;
+  }
+}

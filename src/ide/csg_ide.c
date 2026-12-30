@@ -342,11 +342,39 @@ bool csg_ide_tick(csg_ide_t *ide, float dt_sec) {
     }
 
     if (ide->snow.enabled) {
-        for (uint32_t i = 0; i < ide->snow.flake_count; ++i) {
+        float comp_w = ide->snow.composer_rect.w > 1.0f ? ide->snow.composer_rect.w : 768.0f;
+        float bin_w = comp_w / (float)CSG_SNOW_DRIFT_BINS;
+        uint32_t drift_col = (t->snow_color & 0xFFFFFF00u) | 0xE6u;
+        for (uint32_t i = 0; i < CSG_SNOW_DRIFT_BINS; ++i) {
+            float dh = ide->snow.drift_height[i];
+            if (dh > 0.05f) {
+                float dx = ide->snow.composer_rect.x + (float)i * bin_w;
+                float dy = ide->snow.composer_rect.y + ide->snow.corner_profile[i] - dh;
+                csg_render_rect(&ide->render, dx, dy, bin_w + 0.5f, dh, drift_col);
+            }
+        }
+
+        uint32_t active_flakes = ide->snow.active_flakes < CSG_SNOW_MAX_FLAKES
+            ? ide->snow.active_flakes
+            : CSG_SNOW_MAX_FLAKES;
+        for (uint32_t i = 0; i < active_flakes; ++i) {
             const csg_snow_flake_t *f = &ide->snow.flakes[i];
             uint32_t a = (uint32_t)(f->alpha * 255.0f) & 0xFFu;
             uint32_t col = (t->snow_color & 0xFFFFFF00u) | a;
             csg_render_circle(&ide->render, f->x, f->y, f->radius, col);
+        }
+
+        uint32_t puff_count = ide->snow.puff_count < CSG_SNOW_MAX_PUFFS
+            ? ide->snow.puff_count
+            : CSG_SNOW_MAX_PUFFS;
+        for (uint32_t i = 0; i < puff_count; ++i) {
+            const csg_snow_puff_t *p = &ide->snow.puffs[i];
+            float life_frac = p->max_life > 0.0f ? (1.0f - p->life / p->max_life) : 0.0f;
+            if (life_frac < 0.0f) life_frac = 0.0f;
+            if (life_frac > 1.0f) life_frac = 1.0f;
+            uint32_t a = (uint32_t)(0.85f * life_frac * 255.0f) & 0xFFu;
+            uint32_t col = (t->snow_color & 0xFFFFFF00u) | a;
+            csg_render_circle(&ide->render, p->x, p->y, p->radius, col);
         }
     }
 

@@ -177,33 +177,6 @@ export function mountThreadsRibbonCanvas(canvas, opts = {}) {
     return sh;
   };
 
-  const prog = gl.createProgram();
-  gl.attachShader(prog, compile(gl.VERTEX_SHADER, THREADS_VERT_GLSL));
-  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, THREADS_FRAG_GLSL));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    throw new Error(gl.getProgramInfoLog(prog) || 'program link error');
-  }
-  gl.useProgram(prog);
-
-  const buf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  const posLoc = gl.getAttribLocation(prog, 'a_pos');
-  gl.enableVertexAttribArray(posLoc);
-  gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
-
-  const uRes = gl.getUniformLocation(prog, 'u_res');
-  const uTime = gl.getUniformLocation(prog, 'u_time');
-  const uMouse = gl.getUniformLocation(prog, 'u_mouse');
-  const uPtr = gl.getUniformLocation(prog, 'u_pointer_strength');
-  const uC1 = gl.getUniformLocation(prog, 'u_c1');
-  const uC2 = gl.getUniformLocation(prog, 'u_c2');
-  const uC3 = gl.getUniformLocation(prog, 'u_c3');
-  const uBg = gl.getUniformLocation(prog, 'u_bg');
-  const uRibbon = gl.getUniformLocation(prog, 'u_ribbon');
-  const uParam = gl.getUniformLocation(prog, 'u_param');
-
   const bg = hexToRgb01(opts.bgHex || '#0c1f17');
   const ribbon = hexToRgb01(opts.ribbonHex || '#e23a3a');
   const warm = [Math.min(1, ribbon[0] * 1.15 + 0.08), Math.min(1, ribbon[1] * 0.9 + 0.06), Math.min(1, ribbon[2] * 0.8 + 0.04)];
@@ -211,18 +184,69 @@ export function mountThreadsRibbonCanvas(canvas, opts = {}) {
   const param = opts.param || THREADS_DEFAULT_PARAMS;
   const pointerStrength = opts.pointerStrength !== undefined ? opts.pointerStrength : 0.35;
 
-  gl.uniform3fv(uC1, ribbon);
-  gl.uniform3fv(uC2, warm);
-  gl.uniform3fv(uC3, cool);
-  gl.uniform3fv(uBg, bg);
-  gl.uniform3fv(uRibbon, ribbon);
-  gl.uniform3fv(uParam, param);
-  gl.uniform1f(uPtr, pointerStrength);
+  let uRes = null;
+  let uTime = null;
+  let uMouse = null;
 
+  const initResources = () => {
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, THREADS_VERT_GLSL));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, THREADS_FRAG_GLSL));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(prog) || 'program link error');
+    }
+    gl.useProgram(prog);
+
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const posLoc = gl.getAttribLocation(prog, 'a_pos');
+    gl.enableVertexAttribArray(posLoc);
+    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+    uRes = gl.getUniformLocation(prog, 'u_res');
+    uTime = gl.getUniformLocation(prog, 'u_time');
+    uMouse = gl.getUniformLocation(prog, 'u_mouse');
+    const uPtr = gl.getUniformLocation(prog, 'u_pointer_strength');
+    const uC1 = gl.getUniformLocation(prog, 'u_c1');
+    const uC2 = gl.getUniformLocation(prog, 'u_c2');
+    const uC3 = gl.getUniformLocation(prog, 'u_c3');
+    const uBg = gl.getUniformLocation(prog, 'u_bg');
+    const uRibbon = gl.getUniformLocation(prog, 'u_ribbon');
+    const uParam = gl.getUniformLocation(prog, 'u_param');
+
+    gl.uniform3fv(uC1, ribbon);
+    gl.uniform3fv(uC2, warm);
+    gl.uniform3fv(uC3, cool);
+    gl.uniform3fv(uBg, bg);
+    gl.uniform3fv(uRibbon, ribbon);
+    gl.uniform3fv(uParam, param);
+    gl.uniform1f(uPtr, pointerStrength);
+  };
+
+  initResources();
+
+  const motionMq =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
+  let reducedMotion = Boolean(motionMq && motionMq.matches);
+  let contextLost = false;
+  let alive = true;
   let mx = 0.5;
   let my = 0.5;
   let rafId = 0;
   const start = performance.now();
+
+  const isPaused = () => Boolean(opts.staticFrame || reducedMotion || contextLost || document.hidden);
+
+  const stopLoop = () => {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  };
 
   const onMove = (e) => {
     const r = canvas.getBoundingClientRect();
@@ -233,7 +257,7 @@ export function mountThreadsRibbonCanvas(canvas, opts = {}) {
   };
   window.addEventListener('pointermove', onMove, { passive: true });
 
-  const renderFrame = (now) => {
+  const renderOnce = (now) => {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
     const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
@@ -246,17 +270,96 @@ export function mountThreadsRibbonCanvas(canvas, opts = {}) {
     gl.uniform1f(uTime, (now - start) * 0.001);
     gl.uniform2f(uMouse, mx, my);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    if (!opts.staticFrame) {
+  };
+
+  const renderFrame = (now) => {
+    if (!alive || isPaused()) {
+      rafId = 0;
+      return;
+    }
+    renderOnce(now);
+    rafId = requestAnimationFrame(renderFrame);
+  };
+
+  const onVis = () => {
+    if (!alive) return;
+    if (document.hidden) {
+      stopLoop();
+      return;
+    }
+    if (!isPaused() && !rafId) {
       rafId = requestAnimationFrame(renderFrame);
     }
   };
 
-  renderFrame(start);
+  const onMotionChange = (e) => {
+    if (!alive) return;
+    reducedMotion = Boolean(e && e.matches);
+    if (reducedMotion) {
+      stopLoop();
+      if (!contextLost && !document.hidden) {
+        renderOnce(start);
+      }
+    } else if (!isPaused() && !rafId) {
+      rafId = requestAnimationFrame(renderFrame);
+    }
+  };
+
+  const onContextLost = (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    contextLost = true;
+    stopLoop();
+  };
+
+  const onContextRestored = () => {
+    if (!alive) return;
+    contextLost = false;
+    try {
+      initResources();
+    } catch (_) {
+      return;
+    }
+    if (!document.hidden) {
+      renderOnce(opts.staticFrame || reducedMotion ? start : performance.now());
+    }
+    if (!isPaused() && !rafId) {
+      rafId = requestAnimationFrame(renderFrame);
+    }
+  };
+
+  document.addEventListener('visibilitychange', onVis);
+  canvas.addEventListener('webglcontextlost', onContextLost);
+  canvas.addEventListener('webglcontextrestored', onContextRestored);
+  if (motionMq) {
+    if (typeof motionMq.addEventListener === 'function') {
+      motionMq.addEventListener('change', onMotionChange);
+    } else if (typeof motionMq.addListener === 'function') {
+      motionMq.addListener(onMotionChange);
+    }
+  }
+
+  if (!document.hidden) {
+    renderOnce(start);
+    if (!opts.staticFrame && !reducedMotion) {
+      rafId = requestAnimationFrame(renderFrame);
+    }
+  }
 
   return {
     destroy() {
-      if (rafId) cancelAnimationFrame(rafId);
+      alive = false;
+      stopLoop();
       window.removeEventListener('pointermove', onMove);
+      document.removeEventListener('visibilitychange', onVis);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      if (motionMq) {
+        if (typeof motionMq.removeEventListener === 'function') {
+          motionMq.removeEventListener('change', onMotionChange);
+        } else if (typeof motionMq.removeListener === 'function') {
+          motionMq.removeListener(onMotionChange);
+        }
+      }
     }
   };
 }

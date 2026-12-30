@@ -88,3 +88,19 @@ body[data-sidebar-collapsed="true"] #sidebar-sash {
   transition-duration: 120ms !important;
   transition-delay: 0ms !important;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  #sidebar-sash::after,
+  [data-split-sash="aux"]::after,
+  #sidebar-sash:hover::after,
+  #sidebar-sash:focus-visible::after,
+  [data-split-sash="aux"]:hover::after,
+  [data-split-sash="aux"]:focus-visible::after,
+  #sidebar-sash[data-dragging="1"]::after,
+  [data-split-sash="aux"][data-dragging="1"]::after {
+    animation: none !important;
+    transition: none !important;
+    transition-duration: 0ms !important;
+    transition-delay: 0ms !important;
+  }
+}

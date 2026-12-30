@@ -23,15 +23,6 @@
   }
 }
 
-@keyframes agy-spotlight-ring-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 /* Spotlight carousel (copied 1:1 from plugins_marketplace.js) */
 .agy-spotlight-host {
   container: agy-spotlight / inline-size;
@@ -404,6 +395,17 @@
   font-size: 14px;
 }
 
+@keyframes csg-mh-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
 .csg-mh-toast {
   position: fixed;
   bottom: 24px;
@@ -421,6 +423,8 @@
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   pointer-events: none;
+  transition: opacity 160ms ease, transform 160ms ease;
+  animation: csg-mh-toast-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
 @keyframes csg-mh-fade-in {
@@ -1065,11 +1069,19 @@
   .agy-spotlight-host .agy-spotlight-ring-svg,
   .agy-spotlight-host .agy-spotlight-progress-ring,
   .agy-spotlight-panel-item,
+  .agy-spotlight-tile,
+  [data-testid="mcp-hub-tabs"] > a,
+  [data-testid="mcp-hub-tabs"] > button,
   .csg-mkt-card,
   .csg-mh-btn,
+  .csg-mh-icon-btn,
+  .csg-mh-backdrop,
   .csg-mh-drawer,
+  .csg-mh-modal-backdrop,
+  .csg-mh-modal,
   .csg-mh-tab,
-  .csg-mh-seg-btn {
+  .csg-mh-seg-btn,
+  .csg-mh-toast {
     animation: none !important;
     transition: none !important;
   }

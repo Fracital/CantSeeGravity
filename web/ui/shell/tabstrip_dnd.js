@@ -632,10 +632,54 @@
     }
 
     if (dropTarget && dropTarget !== el && dropTarget.parentElement === strip) {
+      const reducedMotion = Boolean(
+        typeof window !== "undefined" &&
+          window.matchMedia &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      );
+      const siblings = Array.from(strip.querySelectorAll(":scope > .agy-tab")).filter((t) => t !== el);
+      const beforeLeftByEl = new Map();
+      if (!reducedMotion) {
+        for (const sibEl of siblings) {
+          beforeLeftByEl.set(sibEl, sibEl.getBoundingClientRect().left);
+        }
+      }
       if (dropPos === "before") {
         strip.insertBefore(el, dropTarget);
       } else {
         strip.insertBefore(el, dropTarget.nextSibling);
+      }
+      if (!reducedMotion && siblings.length > 0) {
+        const animated = [];
+        for (const sibEl of siblings) {
+          const prevLeft = beforeLeftByEl.get(sibEl);
+          const nextLeft = sibEl.getBoundingClientRect().left;
+          const delta = Number.isFinite(prevLeft) ? prevLeft - nextLeft : 0;
+          if (Math.abs(delta) > 0.5) {
+            sibEl.style.transition = "none";
+            sibEl.style.transform = `translate3d(${delta}px, 0, 0)`;
+            animated.push(sibEl);
+          }
+        }
+        if (animated.length > 0) {
+          void strip.offsetWidth;
+          const playFlip = () => {
+            for (const sibEl of animated) {
+              sibEl.style.transition = "transform 150ms cubic-bezier(0.22, 1, 0.36, 1)";
+              sibEl.style.transform = "";
+            }
+          };
+          if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+            window.requestAnimationFrame(playFlip);
+          } else {
+            playFlip();
+          }
+          window.setTimeout(() => {
+            for (const sibEl of animated) {
+              sibEl.style.transition = "";
+            }
+          }, 190);
+        }
       }
       const order = writeSavedOrder(strip);
       window.dispatchEvent(new CustomEvent("csg:tabstrip-reordered", { detail: { order, movedId: st.id } }));

@@ -253,12 +253,45 @@ body:not([data-csg-destination]) {
 
   .csg-settings-nav-row,
   .csg-settings-close-btn,
+  #csg-settings-close,
   .csg-radio-card,
   .csg-switch,
   .csg-switch-thumb,
   .csg-segmented button,
-  .csg-settings-search-field {
+  .csg-settings-search-field,
+  .csg-settings-section-add-btn,
+  .csg-settings-empty-action,
+  .csg-select-pill,
+  .agy-ap-identity-avatar-btn,
+  .agy-ap-identity-avatar-overlay,
+  .csg-device-unlink-btn,
+  #csg-settings-sidebar button[data-project-row],
+  .agy-bg-seg-btn,
+  .agy-theme-card,
+  .agy-color-swatch-btn,
+  .agy-color-swatch,
+  .agy-bg-card,
+  .csg-shortcut-icon-btn,
+  .csg-subview-back,
+  .csg-sync-btn-primary,
+  .csg-sync-word-chip,
+  .csg-ssh-picker-btn,
+  .csg-ssh-picker-item,
+  .csg-voice-input,
+  .csg-btn-sm,
+  .csg-acct-hdr-btn,
+  #agy-settings-accounts-view .agy-acct-row,
+  .csg-usage-bar-fill,
+  #csg-settings-content input[type="range"]::-webkit-slider-thumb,
+  .csg-voice-slider::-webkit-slider-thumb,
+  #csg-settings-content input[type="range"]::-moz-range-thumb,
+  .csg-voice-slider::-moz-range-thumb {
     transition: none !important;
+  }
+
+  .csg-ssh-picker-menu,
+  .csg-acct-hdr-btn.is-spinning svg {
+    animation: none !important;
   }
 }
 
@@ -664,6 +697,7 @@ html.agy-theme-light .csg-segmented button[data-pressed=""] {
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
 button.csg-select-pill {
@@ -3264,6 +3298,18 @@ html.agy-bg-active.agy-bg-glass [role="dialog"] .csg-ap-colors-collapse {
   border: 2px solid var(--foreground, #ffffff);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+#csg-settings-content input[type="range"]::-webkit-slider-thumb:hover,
+.csg-voice-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #d6006c) 24%, transparent), 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+#csg-settings-content input[type="range"]::-webkit-slider-thumb:active,
+.csg-voice-slider::-webkit-slider-thumb:active {
+  transform: scale(0.96);
 }
 
 #csg-settings-content input[type="range"]::-moz-range-thumb,
@@ -3275,6 +3321,22 @@ html.agy-bg-active.agy-bg-glass [role="dialog"] .csg-ap-colors-collapse {
   border: 2px solid var(--foreground, #ffffff);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+#csg-settings-content input[type="range"]::-moz-range-thumb:hover,
+.csg-voice-slider::-moz-range-thumb:hover {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #d6006c) 24%, transparent), 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+#csg-settings-content input[type="range"]::-moz-range-thumb:active,
+.csg-voice-slider::-moz-range-thumb:active {
+  transform: scale(0.96);
+}
+
+.csg-usage-bar-fill {
+  transition: width 200ms ease;
 }
 
 /* ---- Settings -> Accounts (1:1 agentic-patches, borderless list without outer container) ---- */

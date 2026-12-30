@@ -1717,3 +1717,26 @@ select.agy-select {
   }
 }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.csg-automations-root, #csg-automations-root) .agy-spinner,
+  :is(.csg-automations-root, #csg-automations-root) .agy-sidebar-btn,
+  :is(.csg-automations-root, #csg-automations-root) .agy-mode-chip,
+  :is(.csg-automations-root, #csg-automations-root) .agy-btn,
+  :is(.csg-automations-root, #csg-automations-root) .agy-row,
+  :is(.csg-automations-root, #csg-automations-root) .agy-row-hover-actions,
+  :is(.csg-automations-root, #csg-automations-root) .agy-switch,
+  :is(.csg-automations-root, #csg-automations-root) .agy-switch-thumb,
+  :is(.csg-automations-root, #csg-automations-root) .agy-detail-title-input,
+  :is(.csg-automations-root, #csg-automations-root) .agy-pipeline,
+  :is(.csg-automations-root, #csg-automations-root) .agy-select,
+  :is(.csg-automations-root, #csg-automations-root) .agy-input,
+  :is(.csg-automations-root, #csg-automations-root) .agy-day-pill,
+  :is(.csg-automations-root, #csg-automations-root) .agy-textarea,
+  :is(.csg-automations-root, #csg-automations-root) .agy-trigger-choice,
+  :is(.csg-automations-root, #csg-automations-root) .agy-goals-input,
+  :is(.csg-automations-root, #csg-automations-root) [data-role="toast"].agy-toast {
+    animation: none !important;
+    transition: none !important;
+  }
+}

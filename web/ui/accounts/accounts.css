@@ -67,6 +67,55 @@ body {
   background: var(--background);
 }
 
+@keyframes csg-accounts-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes csg-accounts-scrim-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes csg-accounts-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes csg-accounts-dialog-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.97);
+  }
+}
+
+@keyframes agy-acct-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .agy-accounts-scrim {
   position: fixed;
   inset: 0;
@@ -74,6 +123,13 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  animation: csg-accounts-scrim-in 150ms ease both;
+}
+
+.agy-accounts-scrim.is-closing,
+.agy-accounts-scrim[data-closing="true"] {
+  pointer-events: none;
+  animation: csg-accounts-scrim-out 140ms ease both;
 }
 
 /* Captured 08_settings_modal.json: 1024x786 centered in flex scrim */
@@ -88,6 +144,14 @@ body {
   border-radius: 16px;
   overflow: hidden;
   box-shadow: 0 24px 64px rgb(0 0 0 / 0.65);
+  animation: csg-accounts-dialog-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+.agy-accounts-scrim.is-closing .agy-accounts-dialog,
+.agy-accounts-scrim[data-closing="true"] .agy-accounts-dialog,
+.agy-accounts-dialog.is-closing,
+.agy-accounts-dialog[data-closing="true"] {
+  animation: csg-accounts-dialog-out 140ms ease both;
 }
 
 /* Captured 08_settings_modal.json: 28x28 at top-right (1382, 115) */
@@ -858,6 +922,11 @@ body {
   transform: scale(0.93);
 }
 
+.agy-sidebar-usage-refresh.is-spinning svg,
+.agy-usage-modal-btn.is-spinning svg {
+  animation: agy-acct-spin 700ms linear infinite;
+}
+
 .agy-usage-matrix {
   display: flex;
   flex-direction: column;
@@ -1138,5 +1207,29 @@ html.agy-theme-light .agy-usage-ring-red { stroke: var(--color-red-500, #de5555)
 
   .agy-providers-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agy-accounts-scrim,
+  .agy-accounts-dialog,
+  .agy-sidebar-usage-refresh.is-spinning svg,
+  .agy-usage-modal-btn.is-spinning svg {
+    animation: none !important;
+  }
+
+  .agy-accounts-scrim,
+  .agy-accounts-dialog,
+  .agy-close-btn,
+  .agy-nav-item,
+  .agy-btn,
+  .agy-switch,
+  .agy-switch-thumb,
+  .agy-usage-bar-fill,
+  .agy-sidebar-usage-collapse,
+  .agy-sidebar-usage-refresh,
+  .agy-usage-modal-btn,
+  .agy-usage-acct-row {
+    transition: none !important;
   }
 }

@@ -492,6 +492,8 @@ export class OverlayController {
     this.toasts = [];
     this.toastSeq = 0;
     this.toastExpanded = false;
+    this._closeTimers = new Map();
+    this._toastExitTimers = new Map();
     this.tooltipTimer = null;
     this.activeTooltipEl = null;
     this._activeTooltipAnchor = null;
@@ -608,6 +610,18 @@ export class OverlayController {
       el.setAttribute("data-csg-dialogs-mode", "custom");
     }
 
+    const pendingCloseTimer = this._closeTimers.get(id);
+    if (pendingCloseTimer) {
+      clearTimeout(pendingCloseTimer);
+      this._closeTimers.delete(id);
+    }
+    el.classList.remove("is-closing");
+    el.removeAttribute("data-closing");
+    for (const child of el.querySelectorAll(".agy-modal-backdrop, .agy-dialog, .quick-input-widget, .animate-backdropFadeIn, .animate-modalFadeIn, .animate-modalScaleIn")) {
+      child.classList.remove("is-closing");
+      child.removeAttribute("data-closing");
+    }
+
     el.hidden = false;
     el.removeAttribute("hidden");
     el.removeAttribute("data-closed");
@@ -643,9 +657,13 @@ export class OverlayController {
       return false;
     }
 
-    el.setAttribute("data-closed", "");
+    const prevCloseTimer = this._closeTimers.get(id);
+    if (prevCloseTimer) {
+      clearTimeout(prevCloseTimer);
+      this._closeTimers.delete(id);
+    }
+
     el.removeAttribute("data-open");
-    el.hidden = true;
     const dialogEl = el.querySelector('[role="dialog"], [role="alertdialog"], [data-popover-popup]');
     if (dialogEl) dialogEl.setAttribute("aria-hidden", "true");
 
@@ -660,6 +678,47 @@ export class OverlayController {
       kind: def.kind || "",
       reason,
     });
+
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const animTargets = Array.from(
+      el.querySelectorAll(".agy-modal-backdrop, .agy-dialog, .quick-input-widget, .animate-backdropFadeIn, .animate-modalFadeIn, .animate-modalScaleIn")
+    );
+    const isAnimatable =
+      !opts.immediate &&
+      !reduceMotion &&
+      !el.hidden &&
+      (def.kind === "dialog" ||
+        def.kind === "alertdialog" ||
+        id === "quick-input-widget" ||
+        animTargets.length > 0 ||
+        el.classList.contains("agy-dialog") ||
+        el.classList.contains("quick-input-widget"));
+
+    const finishHide = () => {
+      this._closeTimers.delete(id);
+      el.classList.remove("is-closing");
+      el.removeAttribute("data-closing");
+      for (const node of animTargets) {
+        node.classList.remove("is-closing");
+        node.removeAttribute("data-closing");
+      }
+      el.setAttribute("data-closed", "");
+      el.hidden = true;
+    };
+
+    if (isAnimatable) {
+      el.classList.add("is-closing");
+      el.setAttribute("data-closing", "");
+      for (const node of animTargets) {
+        node.classList.add("is-closing");
+        node.setAttribute("data-closing", "");
+      }
+      this._closeTimers.set(id, setTimeout(finishHide, 140));
+    } else {
+      finishHide();
+    }
     return true;
   }
 
@@ -856,14 +915,73 @@ export class OverlayController {
         if (!viewport.contains(ev.relatedTarget)) this._resumeToastTimers();
       });
     }
-    viewport.innerHTML = "";
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const activeIds = new Set(this.toasts.map((t) => t.id));
+    const existingById = new Map();
+    for (const child of Array.from(viewport.querySelectorAll("[data-toast-id]"))) {
+      const tid = child.getAttribute("data-toast-id");
+      if (!tid) continue;
+      if (activeIds.has(tid)) {
+        existingById.set(tid, child);
+      } else if (!child.hasAttribute("data-ending-style")) {
+        if (reduceMotion) {
+          const prevT = this._toastExitTimers.get(tid);
+          if (prevT) {
+            clearTimeout(prevT);
+            this._toastExitTimers.delete(tid);
+          }
+          child.remove();
+        } else {
+          child.setAttribute("data-ending-style", "");
+          const exitTimer = setTimeout(() => {
+            this._toastExitTimers.delete(tid);
+            child.remove();
+          }, 300);
+          this._toastExitTimers.set(tid, exitTimer);
+        }
+      }
+    }
+
+    const scheduleEnter = (node) => {
+      if (reduceMotion) {
+        node.removeAttribute("data-starting-style");
+        return;
+      }
+      const clearStart = () => {
+        if (node.isConnected) node.removeAttribute("data-starting-style");
+      };
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(() => requestAnimationFrame(clearStart));
+      } else {
+        setTimeout(clearStart, 0);
+      }
+    };
+
     this.toasts.forEach((t, idx) => {
+      const existing = existingById.get(t.id);
+      if (existing) {
+        const exitTimer = this._toastExitTimers.get(t.id);
+        if (exitTimer) {
+          clearTimeout(exitTimer);
+          this._toastExitTimers.delete(t.id);
+        }
+        existing.removeAttribute("data-ending-style");
+        existing.style.setProperty("--toast-index", String(idx));
+        existing.style.setProperty("--toast-offset-y", `${idx * 78}px`);
+        if (this.toastExpanded) existing.setAttribute("data-expanded", "");
+        else existing.removeAttribute("data-expanded");
+        return;
+      }
+
       const root = document.createElement("div");
       root.className =
         "toast-root agy-toast surface-glass bg-card text-foreground rounded-xl border border-border shadow-lg w-full box-border select-none touch-none pointer-events-auto data-[ending-style]:pointer-events-none focus:outline-none focus-visible:outline-[1.5px] focus-visible:outline-offset-[-1px] focus-visible:outline-[var(--focus-ring-color)]";
       root.style.setProperty("--toast-index", String(idx));
       root.style.setProperty("--toast-offset-y", `${idx * 78}px`);
       root.setAttribute("data-toast-id", t.id);
+      if (!reduceMotion) root.setAttribute("data-starting-style", "");
       if (this.toastExpanded) root.setAttribute("data-expanded", "");
 
       const content = document.createElement("div");
@@ -897,6 +1015,7 @@ export class OverlayController {
       }
       root.append(content);
       viewport.append(root);
+      if (!reduceMotion) scheduleEnter(root);
     });
   }
 

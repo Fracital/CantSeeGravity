@@ -1465,7 +1465,15 @@ const HOTBOX_CSS = `
 @media (prefers-reduced-motion: reduce) {
   .csg-hotbox-root .hb-smoke-canvas { display: none; }
   .csg-hotbox-root .svg-pulse,
-  .csg-hotbox-root .hdr-pill-activity.is-active .activity-dot { animation: none; }
+  .csg-hotbox-root .hdr-pill-activity.is-active .activity-dot {
+    animation: none !important;
+  }
+  .csg-hotbox-root .svg-arc-fill,
+  .csg-hotbox-root .tele-fill,
+  .csg-hotbox-root .svg-seat-ring,
+  .csg-hotbox-root .svg-seat circle {
+    transition: none !important;
+  }
 }
 `;
 

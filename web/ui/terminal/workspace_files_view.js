@@ -633,7 +633,8 @@ export function ensureWorkspaceFilesStyles() {
     ".csg-wf-action-btn{min-height:34px;height:34px;padding:0 10px;font-size:12px;touch-action:manipulation;}" +
     ".csg-wf-meta-bar{min-height:38px;padding:4px 10px;font-size:12px;}" +
     ".csg-wf-root [data-wf-close='1'],.csg-wf-root [data-testid='wf-reveal-btn']{display:none !important;}" +
-    "}";
+    "}" +
+    "@media (prefers-reduced-motion:reduce){.csg-wf-seg-btn,.csg-wf-icon-btn,.csg-wf-search-box,.csg-wf-source-btn,.csg-wf-row,.csg-wf-row-chev,.csg-wf-bc-seg,.csg-wf-action-btn{transition:none;}}";
   document.head.appendChild(st);
 }
 

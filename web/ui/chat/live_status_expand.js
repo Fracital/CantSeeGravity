@@ -576,8 +576,32 @@ export function getLiveStepsFromSnapshot(snapshot) {
   return filtered;
 }
 
+function prefersReducedMotion() {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function ensureLiveStatusMotionStyle() {
+  if (typeof document === "undefined" || !document.head || typeof document.getElementById !== "function") return;
+  if (document.getElementById("csg-live-status-motion-style")) return;
+  const st = document.createElement("style");
+  st.id = "csg-live-status-motion-style";
+  st.textContent =
+    "[data-hover-card-popup] { transition: opacity 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), transform 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)); } " +
+    "[data-hover-card-popup][data-starting-style], [data-hover-card-popup][data-ending-style] { opacity: 0; transform: translateY(4px) scale(0.98); } " +
+    "@media (prefers-reduced-motion: reduce) { " +
+    "[data-hover-card-popup], [data-csg-live-status-panel=\"1\"] { transition: none !important; animation: none !important; } " +
+    "[data-agent-state-dot], [data-agent-state-caret] { animation: none !important; } " +
+    "}";
+  document.head.appendChild(st);
+}
+
 export function setCollapsibleOpen(panel, open) {
   if (!panel) return;
+  ensureLiveStatusMotionStyle();
   if (panel._csgCloseTimer) {
     clearTimeout(panel._csgCloseTimer);
     panel._csgCloseTimer = null;
@@ -586,10 +610,20 @@ export function setCollapsibleOpen(panel, open) {
     panel.removeEventListener("transitionend", panel._csgCloseHandler);
     panel._csgCloseHandler = null;
   }
+  const reduced = prefersReducedMotion();
   if (open) {
     panel.hidden = false;
-    panel.setAttribute("data-open", "false");
     if (panel.classList) panel.classList.remove("hidden");
+    if (reduced) {
+      panel.setAttribute("data-open", "true");
+      if (panel.style) {
+        panel.style.transition = "none";
+        panel.style.opacity = "1";
+        panel.style.transform = "translateY(0)";
+      }
+      return;
+    }
+    panel.setAttribute("data-open", "false");
     if (panel.style) {
       panel.style.opacity = "0";
       panel.style.transform = "translateY(-6px)";
@@ -613,11 +647,6 @@ export function setCollapsibleOpen(panel, open) {
     return;
   }
   panel.setAttribute("data-open", "false");
-  if (panel.style) {
-    panel.style.opacity = "0";
-    panel.style.transform = "translateY(-6px)";
-    panel.style.transition = "opacity 150ms ease-out, transform 150ms ease-out";
-  }
   const finishClose = () => {
     if (panel._csgCloseTimer) {
       clearTimeout(panel._csgCloseTimer);
@@ -632,6 +661,20 @@ export function setCollapsibleOpen(panel, open) {
       if (panel.classList) panel.classList.add("hidden");
     }
   };
+  if (reduced) {
+    if (panel.style) {
+      panel.style.transition = "none";
+      panel.style.opacity = "0";
+      panel.style.transform = "translateY(-6px)";
+    }
+    finishClose();
+    return;
+  }
+  if (panel.style) {
+    panel.style.opacity = "0";
+    panel.style.transform = "translateY(-6px)";
+    panel.style.transition = "opacity 150ms ease-out, transform 150ms ease-out";
+  }
   if (typeof panel.addEventListener === "function") {
     panel._csgCloseHandler = (ev) => {
       if (!ev || (ev.target === panel && (!ev.propertyName || ev.propertyName === "opacity"))) {
@@ -1076,8 +1119,22 @@ export function closeRunningItemsPopover() {
     runningPopoverAbort = null;
   }
   if (activeRunningPopover) {
-    activeRunningPopover.remove();
+    const closingEl = activeRunningPopover;
     activeRunningPopover = null;
+    if (closingEl._csgCloseTimer) {
+      clearTimeout(closingEl._csgCloseTimer);
+      closingEl._csgCloseTimer = null;
+    }
+    if (prefersReducedMotion()) {
+      closingEl.remove();
+    } else {
+      closingEl.setAttribute("data-ending-style", "");
+      if (closingEl.style) closingEl.style.pointerEvents = "none";
+      closingEl._csgCloseTimer = setTimeout(() => {
+        closingEl._csgCloseTimer = null;
+        closingEl.remove();
+      }, 150);
+    }
   }
   if (activeRunningTrigger) {
     activeRunningTrigger.setAttribute("aria-expanded", "false");
@@ -1209,6 +1266,7 @@ export function renderRunningItemsCardContent(cardEl, overviewData) {
 
 export async function openRunningItemsPopover(triggerEl, cid = getActiveConversationId(), overrideData = null) {
   if (typeof document === "undefined" || !triggerEl) return null;
+  ensureLiveStatusMotionStyle();
   if (activeRunningTrigger === triggerEl && activeRunningPopover) {
     closeRunningItemsPopover();
     return null;
@@ -1217,6 +1275,7 @@ export async function openRunningItemsPopover(triggerEl, cid = getActiveConversa
 
   const popover = document.createElement("div");
   popover.setAttribute("data-hover-card-popup", "");
+  popover.setAttribute("data-starting-style", "");
   popover.setAttribute("role", "dialog");
   popover.setAttribute("aria-label", "Running items");
   popover.className = "agy-overlay surface-glass bg-card text-foreground border flex flex-col gap-1.5 w-72 outline-none animate-slideIn p-2.5 rounded-xl no-focus-ring !p-0 !gap-0 !w-80 max-w-[90vw] max-h-[min(15rem,calc(var(--available-height,15rem)-8px))] overflow-y-auto fixed z-[99990]";
@@ -1226,6 +1285,13 @@ export async function openRunningItemsPopover(triggerEl, cid = getActiveConversa
   popover.appendChild(card);
 
   (document.body || document.documentElement).appendChild(popover);
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => {
+      if (popover.isConnected) popover.removeAttribute("data-starting-style");
+    });
+  } else {
+    popover.removeAttribute("data-starting-style");
+  }
   activeRunningPopover = popover;
   activeRunningTrigger = triggerEl;
   triggerEl.setAttribute("aria-expanded", "true");
@@ -1329,6 +1395,7 @@ function reconcileLiveStatusDom() {
 
 export function installLiveStatusDelegation(rootEl = null) {
   if (typeof document === "undefined") return;
+  ensureLiveStatusMotionStyle();
   const target = rootEl || document;
   if (!delegationInstalled || rootEl) {
     if (!rootEl) delegationInstalled = true;

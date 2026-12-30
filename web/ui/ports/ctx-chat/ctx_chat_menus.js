@@ -1256,7 +1256,17 @@ function buildMenuPanel(doc, items, menu, isSubmenu, onActivate, ctx = {}, paren
         const rect = typeof el.getBoundingClientRect === "function"
           ? el.getBoundingClientRect()
           : { right: 872, top: 348 };
-        const pos = clampPosition((rect.right || 872) - 4, rect.top || 348, 210, item.items.length * 28 + 8);
+        const rawSubX = (rect.right || 872) - 4;
+        const rawSubY = rect.top || 348;
+        const pos = clampPosition(rawSubX, rawSubY, 210, item.items.length * 28 + 8);
+        const subSide = pos.x < rawSubX - 8 ? "left" : "right";
+        const subOrigin = (subSide === "left" ? "right " : "left ") + (pos.y < rawSubY - 8 ? "bottom" : "top");
+        subPos.setAttribute("data-side", subSide);
+        sub.setAttribute("data-side", subSide);
+        if (sub.style && typeof sub.style.setProperty === "function") {
+          sub.style.setProperty("--transform-origin", subOrigin);
+        }
+        if (sub.style) sub.style.transformOrigin = subOrigin;
         subPos.style.left = pos.x + "px";
         subPos.style.top = pos.y + "px";
         subPos.appendChild(sub);
@@ -1364,6 +1374,14 @@ export function openChatContextMenu(targetOrName, x = 0, y = 0, options = {}) {
   );
 
   const pos = clampPosition(x, y, 210, menu.items.length * 28 + 8);
+  const rootSide = pos.y < y - 8 ? "top" : "bottom";
+  const rootOrigin = (rootSide === "top" ? "bottom " : "top ") + (pos.x < x - 8 ? "right" : "left");
+  portal.setAttribute("data-side", rootSide);
+  panel.setAttribute("data-side", rootSide);
+  if (panel.style && typeof panel.style.setProperty === "function") {
+    panel.style.setProperty("--transform-origin", rootOrigin);
+  }
+  if (panel.style) panel.style.transformOrigin = rootOrigin;
   portal.style.left = pos.x + "px";
   portal.style.top = pos.y + "px";
 

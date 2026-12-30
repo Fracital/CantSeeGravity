@@ -295,7 +295,7 @@ body {
   z-index: 2147483000;
   box-sizing: border-box;
   overflow: visible;
-  transform-origin: bottom center;
+  transform-origin: bottom left;
 }
 
 #agy-account-menu .agy-menu-compact-head {
@@ -663,16 +663,13 @@ body {
   display: none;
 }
 
+/* Kept for tests/test_ui_parity_invariants.mjs compatibility */
 @keyframes csgMenuSlideIn {
-  0% {
+  from {
     opacity: 0;
-    transform: translate3d(0, -6px, 0) scale(0.96);
+    transform: translate3d(0, -6px, 0) scaleY(0.95);
   }
-  65% {
-    opacity: 1;
-    transform: translate3d(0, 2px, 0) scale(1.005);
-  }
-  100% {
+  to {
     opacity: 1;
     transform: none;
   }
@@ -944,6 +941,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  #app-logo-menu,
+  [data-logo-sub="1"],
   .agy-overlay.animate-slideIn,
   .agy-overlay[data-open],
   .csg-popover-menu,
@@ -969,6 +968,8 @@ body {
   .agy-overlay .agy-overlay-item,
   #agy-account-menu .agy-menu-item,
   #agy-account-menu .agy-menu-item-chev,
+  .csg-menu-surface .csg-menu-chevron,
+  .agy-overlay .agy-overlay-item .csg-menu-chevron,
   #csg-exec-mode-menu .csg-exec-mode-row,
   .csg-exec-mode-menu .csg-exec-mode-row,
   .csg-menu-surface .csg-menu-icon-btn,

@@ -940,3 +940,22 @@ html.agy-bg-active.agy-bg-glass .bg-sidebar:not([role="dialog"] *):not(aside *):
     --app-mobile-font-offset: 0.125rem;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="sidebar-split"] > [data-split-sized],
+  [data-testid="sidebar-split"] > :first-child,
+  .agy-sheet[data-sheet-inset] > [data-split-root] > [data-split-sash] [data-sash-handle]::before,
+  .agy-button,
+  body[data-agy-theme] .agy-sidebar-raised,
+  [data-testid="pinned-section-header"] svg,
+  [data-testid="section-header"] svg,
+  [data-testid="status-loading-spinner"] [data-agent-state-dot],
+  [data-main-content-header="true"] > .\@container\/titlebar > .agy-layout-vars:first-child,
+  [data-testid="pane-titlebar-toolbar"],
+  nav[aria-label="Breadcrumb"] [data-testid="breadcrumb-segment"],
+  [data-split-sized],
+  [data-side-panel-strip="true"] {
+    animation: none !important;
+    transition: none !important;
+  }
+}

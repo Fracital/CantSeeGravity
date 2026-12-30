@@ -502,10 +502,24 @@ export function renderSwarmPanelHtml({
   );
 }
 
+function ensureSwarmMotionStyle() {
+  if (typeof document === "undefined" || !document.head || typeof document.getElementById !== "function") return;
+  if (document.getElementById("csg-swarm-motion-style")) return;
+  const st = document.createElement("style");
+  st.id = "csg-swarm-motion-style";
+  st.textContent =
+    "@media (prefers-reduced-motion: reduce) { " +
+    "[data-swarm-panel] [data-agent-state-dot], [data-testid=\"status-loading-spinner\"] [data-agent-state-dot] { animation: none !important; } " +
+    "[data-swarm-panel] [data-swarm-tab], [data-swarm-panel] button, [data-swarm-panel] .transition-all { transition: none !important; } " +
+    "}";
+  document.head.appendChild(st);
+}
+
 const hostHandles = new WeakMap();
 
 export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
   if (!hostEl) return null;
+  ensureSwarmMotionStyle();
   const prev = hostHandles.get(hostEl);
   if (prev && typeof prev.destroy === "function") prev.destroy();
 
