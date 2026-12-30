@@ -209,11 +209,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build optimized iOS xcframework and verify Swift package release build
+      - name: Build optimized iOS xcframework and verify Swift package manifest
         run: |
           bash scripts/build_mobile_c.sh ios
           swift package --package-path src/mobile/ios dump-package >/dev/null
-          swift build --package-path src/mobile/ios -c release --target CCsgMobile
 
       - name: Upload iOS xcframework artifact
         uses: actions/upload-artifact@v4

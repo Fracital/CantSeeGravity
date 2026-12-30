@@ -1,4 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+#define _DARWIN_C_SOURCE 1
+#endif
 
 #include "csg_boot_snapshot.h"
 
@@ -113,7 +116,9 @@ bool csg_boot_load_snapshot_sync(
     pthread_mutex_lock(&g_load_mu);
     size_t total = 0;
     while (total + 1u < max_read) {
-        ssize_t n = read(fd, s_raw_load + total, max_read - 1u - total);
+        size_t rem = max_read - 1u - total;
+        if (rem > sizeof(s_raw_load) - 1u) rem = sizeof(s_raw_load) - 1u;
+        ssize_t n = read(fd, s_raw_load + total, rem);
         if (n < 0) {
             if (errno == EINTR) continue;
             total = 0;
