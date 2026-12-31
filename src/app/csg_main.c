@@ -27,7 +27,9 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <netinet/in.h>
+#include <pthread.h>
 #include <signal.h>
+#include <stdatomic.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -170,13 +172,8 @@ static void csg_stop_ssh_tunnel(pid_t pid) {
     }
 }
 
-static int csg_start_ssh_tunnel(const char *host, pid_t *out_pid, int *out_port) {
-    if (!csg_is_valid_ssh_host(host) || !out_pid || !out_port) {
-        return -1;
-    }
-    int port = csg_find_free_loopback_port();
-    if (port <= 0) {
-        fprintf(stderr, "darkmatter: failed to allocate loopback port for --ssh %s\n", host);
+static int csg_start_ssh_tunnel_on_port(const char *host, int port, pid_t *out_pid) {
+    if (!csg_is_valid_ssh_host(host) || port <= 0 || !out_pid) {
         return -1;
     }
 
@@ -255,8 +252,61 @@ static int csg_start_ssh_tunnel(const char *host, pid_t *out_pid, int *out_port)
     }
 
     *out_pid = pid;
+    return 0;
+}
+
+static int csg_start_ssh_tunnel(const char *host, pid_t *out_pid, int *out_port) {
+    if (!csg_is_valid_ssh_host(host) || !out_pid || !out_port) {
+        return -1;
+    }
+    int port = csg_find_free_loopback_port();
+    if (port <= 0) {
+        fprintf(stderr, "darkmatter: failed to allocate loopback port for --ssh %s\n", host);
+        return -1;
+    }
+    if (csg_start_ssh_tunnel_on_port(host, port, out_pid) != 0) {
+        return -1;
+    }
     *out_port = port;
     return 0;
+}
+
+static _Atomic int g_ssh_stopping = 0;
+static _Atomic pid_t g_ssh_child_pid = 0;
+static char g_ssh_host[256];
+static int g_ssh_port = 0;
+
+static void *csg_ssh_supervisor_main(void *arg) {
+    (void)arg;
+    while (!atomic_load_explicit(&g_ssh_stopping, memory_order_acquire)) {
+        pid_t cur = atomic_load_explicit(&g_ssh_child_pid, memory_order_acquire);
+        if (cur > 0) {
+            int status = 0;
+            pid_t r = waitpid(cur, &status, WNOHANG);
+            if (r == cur) {
+                atomic_store_explicit(&g_ssh_child_pid, 0, memory_order_release);
+                cur = 0;
+            } else {
+                csg_sleep_ms(250);
+                continue;
+            }
+        }
+        /* Back off 2s before respawning so sleep/wake or brief drops settle cleanly. */
+        for (int i = 0; i < 8; ++i) {
+            if (atomic_load_explicit(&g_ssh_stopping, memory_order_acquire)) {
+                return NULL;
+            }
+            csg_sleep_ms(250);
+        }
+        if (atomic_load_explicit(&g_ssh_stopping, memory_order_acquire)) {
+            return NULL;
+        }
+        pid_t new_pid = 0;
+        if (csg_start_ssh_tunnel_on_port(g_ssh_host, g_ssh_port, &new_pid) == 0) {
+            atomic_store_explicit(&g_ssh_child_pid, new_pid, memory_order_release);
+        }
+    }
+    return NULL;
 }
 #endif
 
@@ -482,9 +532,34 @@ int main(int argc, char **argv) {
     win_opts.width = win_width;
     win_opts.height = win_height;
 
-    int rc = csg_desktop_window_run(&win_opts);
+    int rc = 0;
 #if CSG_HAVE_POSIX_SSH
+    pthread_t ssh_sup_thr;
+    bool ssh_sup_started = false;
     if (ssh_pid > 0) {
+        snprintf(g_ssh_host, sizeof(g_ssh_host), "%s", ssh_host);
+        g_ssh_port = ssh_port;
+        atomic_store_explicit(&g_ssh_child_pid, ssh_pid, memory_order_release);
+        atomic_store_explicit(&g_ssh_stopping, 0, memory_order_release);
+        if (pthread_create(&ssh_sup_thr, NULL, csg_ssh_supervisor_main, NULL) == 0) {
+            ssh_sup_started = true;
+        }
+    }
+#endif
+    rc = csg_desktop_window_run(&win_opts);
+#if CSG_HAVE_POSIX_SSH
+    if (ssh_sup_started) {
+        atomic_store_explicit(&g_ssh_stopping, 1, memory_order_release);
+        pid_t live_pid = atomic_exchange_explicit(&g_ssh_child_pid, 0, memory_order_acq_rel);
+        if (live_pid > 0) {
+            csg_stop_ssh_tunnel(live_pid);
+        }
+        pthread_join(ssh_sup_thr, NULL);
+        live_pid = atomic_exchange_explicit(&g_ssh_child_pid, 0, memory_order_acq_rel);
+        if (live_pid > 0) {
+            csg_stop_ssh_tunnel(live_pid);
+        }
+    } else if (ssh_pid > 0) {
         csg_stop_ssh_tunnel(ssh_pid);
     }
 #endif
