@@ -16,6 +16,7 @@
 #endif
 
 #include "ide/csg_ide.h"
+#include "app/csg_desktop_window.h"
 
 #if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(CSG_WASM)
 #include "app/csg_boot_snapshot.h"
@@ -29,9 +30,14 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define CSG_APP_VERSION "0.1.0"
+#define CSG_DEFAULT_UI_URL "https://kali.best/"
+#define CSG_DEFAULT_WINDOW_TITLE "Darkmatter"
+#define CSG_DEFAULT_WINDOW_WIDTH 1440
+#define CSG_DEFAULT_WINDOW_HEIGHT 900
 #define CSG_API_BASE "https://api.kali.best"
 #define CSG_UPDATES_URL "https://api.kali.best/v1/updates"
 #define CSG_PINNED_ED25519_PUBKEY_HEX "3a5628800711db27a8a2c318ee90af761429836d39132a6cea51bd0c61f5179f"
@@ -51,7 +57,11 @@ int main(int argc, char **argv) {
     bool want_version = false;
     bool want_health = false;
     bool want_api_info = false;
+    bool want_headless = false;
     const char *snapshot_override = NULL;
+    const char *url_override = NULL;
+    int win_width = CSG_DEFAULT_WINDOW_WIDTH;
+    int win_height = CSG_DEFAULT_WINDOW_HEIGHT;
 
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--version") == 0 || strcmp(argv[i], "-V") == 0) {
@@ -60,10 +70,21 @@ int main(int argc, char **argv) {
             want_health = true;
         } else if (strcmp(argv[i], "--api-info") == 0) {
             want_api_info = true;
+        } else if (strcmp(argv[i], "--headless") == 0) {
+            want_headless = true;
+        } else if (strcmp(argv[i], "--url") == 0 && i + 1 < argc) {
+            url_override = argv[++i];
+        } else if (strcmp(argv[i], "--width") == 0 && i + 1 < argc) {
+            int v = atoi(argv[++i]);
+            if (v >= 320 && v <= 7680) win_width = v;
+        } else if (strcmp(argv[i], "--height") == 0 && i + 1 < argc) {
+            int v = atoi(argv[++i]);
+            if (v >= 240 && v <= 4320) win_height = v;
         } else if (strcmp(argv[i], "--snapshot") == 0 && i + 1 < argc) {
             snapshot_override = argv[++i];
         } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
-            printf("Usage: darkmatter [--version] [--health] [--api-info] [--snapshot <path>]\n");
+            printf("Usage: darkmatter [--version] [--health] [--api-info] [--headless] "
+                   "[--url <url>] [--width <px>] [--height <px>] [--snapshot <path>]\n");
             return 0;
         }
     }
@@ -132,12 +153,28 @@ int main(int argc, char **argv) {
         return health_ok ? 0 : 1;
     }
 
-    printf("darkmatter %s ready (dom_nodes=%u snapshot_hit=%d snapshot_bytes=%zu)\n",
-           CSG_APP_VERSION,
-           (unsigned)ide.dom_count,
-           snap_hit ? 1 : 0,
-           snap_len);
+    if (want_headless) {
+        printf("darkmatter %s ready (dom_nodes=%u snapshot_hit=%d snapshot_bytes=%zu)\n",
+               CSG_APP_VERSION,
+               (unsigned)ide.dom_count,
+               snap_hit ? 1 : 0,
+               snap_len);
+        csg_ide_destroy(&ide);
+        return 0;
+    }
 
+    const char *env_url = getenv("DARKMATTER_URL");
+    const char *ui_url = (url_override && url_override[0])
+        ? url_override
+        : ((env_url && env_url[0]) ? env_url : CSG_DEFAULT_UI_URL);
+
+    csg_window_opts_t win_opts;
+    win_opts.url = ui_url;
+    win_opts.title = CSG_DEFAULT_WINDOW_TITLE;
+    win_opts.width = win_width;
+    win_opts.height = win_height;
+
+    int rc = csg_desktop_window_run(&win_opts);
     csg_ide_destroy(&ide);
-    return 0;
+    return rc;
 }

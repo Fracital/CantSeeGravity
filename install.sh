@@ -425,9 +425,11 @@ SHIM_EOF
 } > "$TMP_SHIM"
 chmod 755 "$TMP_SHIM"
 mv "$TMP_SHIM" "$SHIM_PATH"
+ln -sf "$SHIM_PATH" "$BIN_DIR/darkmatter"
 
 echo "$PROG: installed native binary to $NATIVE_BIN"
 echo "$PROG: installed launcher shim to $SHIM_PATH"
+echo "$PROG: linked $BIN_DIR/darkmatter -> $SHIM_PATH"
 case ":${PATH:-}:" in
   *":$BIN_DIR:"*) ;;
   *)
