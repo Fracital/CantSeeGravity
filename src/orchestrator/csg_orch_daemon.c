@@ -13840,6 +13840,53 @@ static bool handle_ls_get_user_status(int cfd, bool req_is_json, const csg_ls_rp
 	return true;
 }
 
+static bool handle_ls_get_local_user_info(int cfd, bool req_is_json) {
+	const char *home = getenv("HOME");
+	if (!home || home[0] == '\0') home = "/home/dev";
+	const char *user = getenv("USER");
+	if (!user || user[0] == '\0') user = getenv("LOGNAME");
+	if (!user || user[0] == '\0') {
+		const char *slash = strrchr(home, '/');
+		user = (slash && slash[1] != '\0') ? (slash + 1) : "dev";
+	}
+	char home_uri[1024];
+	if (home[0] == '/') {
+		snprintf(home_uri, sizeof(home_uri), "file://%s", home);
+	} else {
+		snprintf(home_uri, sizeof(home_uri), "file:///%s", home);
+	}
+	if (req_is_json) {
+		csg_dyn_buf_t b = {0};
+		csg_dyn_append_str(&b, "{\"homeDirUri\":");
+		csg_dyn_append_json_str(&b, home_uri);
+		csg_dyn_append_str(&b, ",\"homeDir\":");
+		csg_dyn_append_json_str(&b, home);
+		csg_dyn_append_str(&b, ",\"username\":");
+		csg_dyn_append_json_str(&b, user);
+		csg_dyn_append_str(&b, "}");
+		send_http(cfd, 200, "OK", "application/json; charset=utf-8", b.data, b.len);
+		free(b.data);
+		return true;
+	}
+	uint8_t pb[1536];
+	csg_pb_writer_t w;
+	csg_pb_writer_init(&w, pb, sizeof(pb));
+	csg_pb_write_string(&w, 1u, home_uri);
+	csg_pb_write_string(&w, 2u, home);
+	csg_pb_write_string(&w, 3u, user);
+	send_http(cfd, 200, "OK", "application/proto", pb, w.overflow ? 0u : w.pos);
+	return true;
+}
+
+static bool handle_ls_get_server_configuration(int cfd, bool req_is_json) {
+	if (req_is_json) {
+		send_json(cfd, 200, "OK", "{}");
+	} else {
+		send_http(cfd, 200, "OK", "application/proto", NULL, 0u);
+	}
+	return true;
+}
+
 static bool handle_ls_get_all_trajectories(int cfd, bool req_is_json) {
 	char db_path[1024];
 	(void)csg_conv_db_path(db_path, sizeof(db_path));
@@ -21575,6 +21622,18 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					}
 				} else if (strcmp(raw_path + 46, "GetUserStatus") == 0) {
 					(void)handle_ls_get_user_status(cfd, req_is_json, (const csg_ls_rpc_ctx_t *)rpc_ctx.ls_batch_delegate_ctx);
+					memset(&hctx, 0, sizeof(hctx));
+					hctx.method = raw_path;
+					hctx.method_len = strlen(raw_path);
+					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
+				} else if (strcmp(raw_path + 46, "GetLocalUserInfo") == 0) {
+					(void)handle_ls_get_local_user_info(cfd, req_is_json);
+					memset(&hctx, 0, sizeof(hctx));
+					hctx.method = raw_path;
+					hctx.method_len = strlen(raw_path);
+					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
+				} else if (strcmp(raw_path + 46, "GetServerConfiguration") == 0) {
+					(void)handle_ls_get_server_configuration(cfd, req_is_json);
 					memset(&hctx, 0, sizeof(hctx));
 					hctx.method = raw_path;
 					hctx.method_len = strlen(raw_path);
