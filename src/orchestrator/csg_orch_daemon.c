@@ -14274,6 +14274,164 @@ static bool ws_json_get_str(const char *json, const char *key, char *out, size_t
 	return o > 0u;
 }
 
+static bool build_ws_project_ids_json(csg_dyn_buf_t *out) {
+	char db_path[1024];
+	(void)csg_conv_db_path(db_path, sizeof(db_path));
+	sqlite3 *db = NULL;
+	csg_dyn_append_str(out, "[");
+	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+		sqlite3_busy_timeout(db, 1500);
+		sqlite3_stmt *st = NULL;
+		const char *sql =
+			"SELECT DISTINCT project_id FROM conversation_summaries "
+			"WHERE project_id IS NOT NULL AND project_id <> '' "
+			"ORDER BY project_id;";
+		if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) == SQLITE_OK && st) {
+			bool first = true;
+			while (sqlite3_step(st) == SQLITE_ROW) {
+				const char *pid = (const char *)sqlite3_column_text(st, 0);
+				if (!pid || pid[0] == '\0') continue;
+				if (!first) csg_dyn_append(out, ",", 1u);
+				first = false;
+				csg_dyn_append_json_str(out, pid);
+			}
+			sqlite3_finalize(st);
+		}
+		sqlite3_close(db);
+	} else if (db) {
+		sqlite3_close(db);
+	}
+	csg_dyn_append_str(out, "]");
+	return true;
+}
+
+static bool build_ls_trajectories_json(csg_dyn_buf_t *b) {
+	char db_path[1024];
+	(void)csg_conv_db_path(db_path, sizeof(db_path));
+	sqlite3 *db = NULL;
+	csg_dyn_append_str(b, "{\"trajectorySummaries\":{");
+	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+		sqlite3_busy_timeout(db, 1500);
+		const char *sql =
+			"SELECT conversation_id, COALESCE(title,''), COALESCE(step_count,0), "
+			"COALESCE(last_modified_time,''), COALESCE(workspace_uris,''), "
+			"COALESCE(status,''), COALESCE(project_id,''), COALESCE(agent_name,''), "
+			"COALESCE(parent_conversation_id,''), COALESCE(nesting_depth,0) "
+			"FROM conversation_summaries "
+			"ORDER BY last_modified_time DESC "
+			"LIMIT 200;";
+		sqlite3_stmt *st = NULL;
+		if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) == SQLITE_OK && st) {
+			bool first = true;
+			while (sqlite3_step(st) == SQLITE_ROW) {
+				const char *cid = (const char *)sqlite3_column_text(st, 0);
+				if (!cid || cid[0] == '\0') continue;
+				const char *title = (const char *)sqlite3_column_text(st, 1);
+				int step_count = sqlite3_column_int(st, 2);
+				const char *mtime = (const char *)sqlite3_column_text(st, 3);
+				const char *ws_uris = (const char *)sqlite3_column_text(st, 4);
+				const char *status = (const char *)sqlite3_column_text(st, 5);
+				const char *proj_id = (const char *)sqlite3_column_text(st, 6);
+				const char *agent_name = (const char *)sqlite3_column_text(st, 7);
+				const char *parent_id = (const char *)sqlite3_column_text(st, 8);
+				int nesting_depth = sqlite3_column_int(st, 9);
+				if (!title) title = "";
+				if (!mtime) mtime = "";
+				if (!ws_uris) ws_uris = "";
+				if (!status) status = "CASCADE_RUN_STATUS_IDLE";
+				if (!proj_id) proj_id = "";
+				if (!agent_name) agent_name = "";
+				if (!parent_id) parent_id = "";
+				if (!first) csg_dyn_append(b, ",", 1u);
+				first = false;
+				csg_dyn_append_json_str(b, cid);
+				csg_dyn_append_str(b, ":{\"summary\":");
+				csg_dyn_append_json_str(b, title);
+				char num_buf[64];
+				snprintf(num_buf, sizeof(num_buf), ",\"stepCount\":%d,\"trajectoryId\":", step_count);
+				csg_dyn_append_str(b, num_buf);
+				csg_dyn_append_json_str(b, cid);
+				char ts_buf[64];
+				normalize_rfc3339_ts(mtime, ts_buf, sizeof(ts_buf));
+				if (ts_buf[0] != '\0') {
+					csg_dyn_append_str(b, ",\"lastModifiedTime\":");
+					csg_dyn_append_json_str(b, ts_buf);
+				}
+				csg_dyn_append_str(b, ",\"status\":");
+				csg_dyn_append_json_str(b, status);
+				if (ws_uris[0] == '[') {
+					csg_dyn_append_str(b, ",\"workspaces\":[");
+					bool wfirst = true;
+					const char *p = ws_uris;
+					while ((p = strchr(p, '"')) != NULL) {
+						p++;
+						const char *q = strchr(p, '"');
+						if (!q) break;
+						size_t ul = (size_t)(q - p);
+						if (ul > 0u && ul < 512u) {
+							char uri_buf[512];
+							memcpy(uri_buf, p, ul);
+							uri_buf[ul] = '\0';
+							if (!wfirst) csg_dyn_append(b, ",", 1u);
+							wfirst = false;
+							csg_dyn_append_str(b, "{\"workspaceFolderAbsoluteUri\":");
+							csg_dyn_append_json_str(b, uri_buf);
+							csg_dyn_append_str(b, "}");
+						}
+						p = q + 1;
+					}
+					csg_dyn_append_str(b, "]");
+				}
+				csg_dyn_append_str(b, ",\"trajectoryMetadata\":{");
+				bool mfirst = true;
+				if (proj_id[0] != '\0') {
+					csg_dyn_append_str(b, "\"projectId\":");
+					csg_dyn_append_json_str(b, proj_id);
+					mfirst = false;
+				}
+				if (parent_id[0] != '\0') {
+					if (!mfirst) csg_dyn_append(b, ",", 1u);
+					csg_dyn_append_str(b, "\"parentConversationId\":");
+					csg_dyn_append_json_str(b, parent_id);
+					mfirst = false;
+				}
+				if (agent_name[0] != '\0') {
+					if (!mfirst) csg_dyn_append(b, ",", 1u);
+					csg_dyn_append_str(b, "\"agentName\":");
+					csg_dyn_append_json_str(b, agent_name);
+					mfirst = false;
+				}
+				if (nesting_depth > 0) {
+					char dbuf[64];
+					snprintf(dbuf, sizeof(dbuf), "%s\"nestingDepth\":%d", mfirst ? "" : ",", nesting_depth);
+					csg_dyn_append_str(b, dbuf);
+				}
+				csg_dyn_append_str(b, "}}");
+			}
+			sqlite3_finalize(st);
+		}
+		sqlite3_close(db);
+	} else if (db) {
+		sqlite3_close(db);
+	}
+	csg_dyn_append_str(b, "}}");
+	return true;
+}
+
+static bool ws_is_streaming_rpc(const char *proc) {
+	const char *method = proc;
+	const char *ls_pfx = "/exa.language_server_pb.LanguageServerService/";
+	if (strncmp(proc, ls_pfx, strlen(ls_pfx)) == 0) {
+		method = proc + strlen(ls_pfx);
+	}
+	return strcmp(method, "ProjectUpdatesStream") == 0 ||
+	       strcmp(method, "JetboxSubscribeToSummaries") == 0 ||
+	       strcmp(method, "JetboxSubscribeToState") == 0 ||
+	       strcmp(method, "SubscribeToNuxes") == 0 ||
+	       strcmp(method, "SubscribeToPlugins") == 0 ||
+	       strcmp(method, "SubscribeToMcpServerStates") == 0;
+}
+
 static bool build_ws_ls_payload(const char *proc, csg_dyn_buf_t *out) {
 	const char *method = proc;
 	const char *ls_pfx = "/exa.language_server_pb.LanguageServerService/";
@@ -14303,6 +14461,30 @@ static bool build_ws_ls_payload(const char *proc, csg_dyn_buf_t *out) {
 		csg_dyn_append_json_str(out, user);
 		csg_dyn_append_str(out, "}");
 		return true;
+	}
+	if (strcmp(method, "HasAuthToken") == 0) {
+		csg_dyn_append_str(out, "{\"hasToken\":true}");
+		return true;
+	}
+	if (strcmp(method, "GetAuthStatus") == 0) {
+		csg_dyn_append_str(out, "{\"isAuthenticated\":true,\"signedIn\":true,\"name\":\"Darcy Reed\",\"planName\":\"Ultra\"}");
+		return true;
+	}
+	if (strcmp(method, "ListProjects") == 0) {
+		csg_dyn_append_str(out, "{\"projectIds\":");
+		(void)build_ws_project_ids_json(out);
+		csg_dyn_append_str(out, "}");
+		return true;
+	}
+	if (strcmp(method, "ProjectUpdatesStream") == 0) {
+		csg_dyn_append_str(out, "{\"projectList\":{\"projectIds\":");
+		(void)build_ws_project_ids_json(out);
+		csg_dyn_append_str(out, "}}");
+		return true;
+	}
+	if (strcmp(method, "JetboxSubscribeToSummaries") == 0 ||
+	    strcmp(method, "GetAllCascadeTrajectories") == 0) {
+		return build_ls_trajectories_json(out);
 	}
 	if (strcmp(method, "GetUserStatus") == 0) {
 		csg_dyn_append_str(out,
@@ -14449,7 +14631,9 @@ static bool try_handle_standalone_connect_ws(
 				bool ok = ws_send_text_frame(cfd, df.data, df.len);
 				free(df.data);
 				free(payload.data);
-				if (ok) {
+				/* Keep server-streaming RPCs open until client cancels or disconnects. */
+				bool is_stream = ws_is_streaming_rpc(proc) || (strstr(msg, "\"stream\":true") != NULL);
+				if (ok && !is_stream) {
 					csg_dyn_buf_t ef = {0};
 					csg_dyn_append_str(&ef, "{\"streamId\":");
 					csg_dyn_append_json_str(&ef, stream_id);
@@ -21769,6 +21953,32 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				           strcmp(raw_path + 46, "GetCascadeModelConfigData") == 0 ||
 				           strcmp(raw_path + 46, "GetExperimentConfig") == 0) {
 					(void)handle_ls_get_server_configuration(cfd, req_is_json);
+					memset(&hctx, 0, sizeof(hctx));
+					hctx.method = raw_path;
+					hctx.method_len = strlen(raw_path);
+					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
+				} else if (strcmp(raw_path + 46, "HasAuthToken") == 0) {
+					if (req_is_json) {
+						send_json(cfd, 200, "OK", "{\"hasToken\":true}");
+					} else {
+						uint8_t pb[2] = { 0x08u, 0x01u };
+						send_http(cfd, 200, "OK", "application/proto", pb, sizeof(pb));
+					}
+					memset(&hctx, 0, sizeof(hctx));
+					hctx.method = raw_path;
+					hctx.method_len = strlen(raw_path);
+					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
+				} else if (strcmp(raw_path + 46, "ListProjects") == 0) {
+					if (req_is_json) {
+						csg_dyn_buf_t b = {0};
+						csg_dyn_append_str(&b, "{\"projectIds\":");
+						(void)build_ws_project_ids_json(&b);
+						csg_dyn_append_str(&b, "}");
+						send_http(cfd, 200, "OK", "application/json; charset=utf-8", b.data, b.len);
+						free(b.data);
+					} else {
+						send_http(cfd, 200, "OK", "application/proto", NULL, 0u);
+					}
 					memset(&hctx, 0, sizeof(hctx));
 					hctx.method = raw_path;
 					hctx.method_len = strlen(raw_path);
