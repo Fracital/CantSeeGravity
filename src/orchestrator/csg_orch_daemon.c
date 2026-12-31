@@ -13917,22 +13917,134 @@ static void init_wire_fingerprint_json(void) {
 	atomic_store_explicit(&g_wire_fp_ready, true, memory_order_release);
 }
 
+/* Live auth/session state populated from csg_orch_accounts_wire_ctx() at startup. */
+static _Atomic bool      g_auth_logged_in           = false;
+static _Atomic bool      g_auth_logged_out          = false;
+static _Atomic uint32_t  g_auth_account_count       = 0u;
+static char              g_auth_active_plan[64]     = "";
+static char              g_auth_expired_reason[128] = "";
+
+/* Hot-reload and SSR telemetry atomics. */
+static _Atomic uint64_t  g_daemon_start_ms          = 0ULL;
+static _Atomic uint64_t  g_hot_reload_css_rev       = 1ULL;
+static _Atomic uint64_t  g_hot_reload_state_rev     = 1ULL;
+static _Atomic uint32_t  g_ssr_started_workers      = CSG_POOL_WORKERS;
+
+/* Bounded in-memory authorization table for POST /api/automations/authorize. */
+#define CSG_AUTO_AUTH_MAX 64u
+typedef struct csg_auto_auth_entry {
+	bool     used;
+	char     id[64];
+	char     action[64];
+	uint64_t authorized_at_ms;
+} csg_auto_auth_entry_t;
+
+static csg_auto_auth_entry_t g_auto_auths[CSG_AUTO_AUTH_MAX];
+static size_t                g_auto_auth_next = 0u;
+
+static size_t total_connectrpc_routes(void) {
+	size_t c_core = 0u, c_b1 = 0u, c_b2 = 0u;
+	(void)csg_orch_connectrpc_routes(&c_core);
+	(void)csg_ls_batch1_rpcs(&c_b1);
+	(void)csg_ls_batch2_rpcs(&c_b2);
+	return c_core + c_b1 + c_b2;
+}
+
+static void send_auth_session_json(int cfd) {
+	bool logged_out = atomic_load_explicit(&g_auth_logged_out, memory_order_acquire);
+	bool logged_in = atomic_load_explicit(&g_auth_logged_in, memory_order_acquire);
+	bool authenticated = logged_in && !logged_out;
+	uint32_t acct_cnt = atomic_load_explicit(&g_auth_account_count, memory_order_acquire);
+	char e_plan[96], e_reason[192], resp[512];
+	json_escape_into(g_auth_active_plan, e_plan, sizeof(e_plan));
+	if (logged_out) {
+		json_escape_into("logged_out", e_reason, sizeof(e_reason));
+	} else {
+		json_escape_into(g_auth_expired_reason, e_reason, sizeof(e_reason));
+	}
+	snprintf(resp, sizeof(resp),
+	         "{\"ok\":true,\"authenticated\":%s,\"account_count\":%u,"
+	         "\"active_plan\":\"%s\",\"auth_expired_reason\":\"%s\",\"standalone\":true}",
+	         authenticated ? "true" : "false",
+	         acct_cnt, e_plan, e_reason);
+	send_json(cfd, 200, "OK", resp);
+}
+
+static void send_voice_status_json(int cfd) {
+	const char *ep = getenv("CSG_VOICE_ENDPOINT");
+	bool has_ep = (ep && ep[0] != '\0');
+	bool has_dev_snd = false;
+	DIR *d = opendir("/dev/snd");
+	if (d) {
+		struct dirent *ent;
+		while ((ent = readdir(d)) != NULL) {
+			if (ent->d_name[0] != '.') {
+				has_dev_snd = true;
+				break;
+			}
+		}
+		closedir(d);
+	}
+	bool avail = has_ep || has_dev_snd;
+	const char *engine = has_ep ? "endpoint" : (has_dev_snd ? "alsa" : "none");
+	char resp[256];
+	snprintf(resp, sizeof(resp),
+	         "{\"ok\":true,\"available\":%s,\"engine\":\"%s\","
+	         "\"has_dev_snd\":%s,\"endpoint_configured\":%s}",
+	         avail ? "true" : "false", engine,
+	         has_dev_snd ? "true" : "false",
+	         has_ep ? "true" : "false");
+	send_json(cfd, 200, "OK", resp);
+}
+
+static void send_hot_reload_json(int cfd, bool bumped) {
+	uint64_t start_ms = atomic_load_explicit(&g_daemon_start_ms, memory_order_acquire);
+	uint64_t now_ms = now_epoch_ms();
+	uint64_t uptime_sec = (start_ms > 0ULL && now_ms >= start_ms) ? ((now_ms - start_ms) / 1000ULL) : 0ULL;
+	uint64_t css_rev = atomic_load_explicit(&g_hot_reload_css_rev, memory_order_acquire);
+	uint64_t state_rev = atomic_load_explicit(&g_hot_reload_state_rev, memory_order_acquire);
+	char resp[256];
+	if (bumped) {
+		snprintf(resp, sizeof(resp),
+		         "{\"ok\":true,\"hot_reload\":true,\"bumped\":true,"
+		         "\"pid\":%ld,\"uptime_sec\":%llu,\"css_rev\":%llu,\"state_rev\":%llu}",
+		         (long)getpid(),
+		         (unsigned long long)uptime_sec,
+		         (unsigned long long)css_rev,
+		         (unsigned long long)state_rev);
+	} else {
+		snprintf(resp, sizeof(resp),
+		         "{\"ok\":true,\"hot_reload\":true,"
+		         "\"pid\":%ld,\"uptime_sec\":%llu,\"css_rev\":%llu,\"state_rev\":%llu}",
+		         (long)getpid(),
+		         (unsigned long long)uptime_sec,
+		         (unsigned long long)css_rev,
+		         (unsigned long long)state_rev);
+	}
+	send_json(cfd, 200, "OK", resp);
+}
+
+static void send_ssr_session_json(int cfd) {
+	size_t routes = total_connectrpc_routes();
+	uint32_t workers = atomic_load_explicit(&g_ssr_started_workers, memory_order_acquire);
+	uint32_t accts = atomic_load_explicit(&g_auth_account_count, memory_order_acquire);
+	char resp[256];
+	snprintf(resp, sizeof(resp),
+	         "{\"ok\":true,\"standalone\":true,\"mode\":\"daemon\","
+	         "\"connectrpc_routes\":%zu,\"workers\":%u,\"accounts_loaded\":%u}",
+	         routes, workers, accts);
+	send_json(cfd, 200, "OK", resp);
+}
+
 static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char *raw_path, const char *query_str) {
 	if (strcmp(method, "POST") == 0) {
 		if (strcmp(raw_path, "/api/auth/logout") == 0) {
-			send_json(cfd, 200, "OK", "{\"ok\":true}");
-			return true;
-		}
-		if (strcmp(raw_path, "/api/feedback") == 0) {
-			send_json(cfd, 200, "OK", "{\"ok\":true}");
-			return true;
-		}
-		if (strcmp(raw_path, "/api/automations/authorize") == 0) {
-			send_json(cfd, 200, "OK", "{\"ok\":true,\"authorized\":true}");
+			atomic_store_explicit(&g_auth_logged_out, true, memory_order_release);
+			send_json(cfd, 200, "OK", "{\"ok\":true,\"authenticated\":false}");
 			return true;
 		}
 		if (strcmp(raw_path, "/api/ssr/session") == 0) {
-			send_json(cfd, 200, "OK", "{\"ok\":true,\"standalone\":true,\"mode\":\"daemon\"}");
+			send_ssr_session_json(cfd);
 			return true;
 		}
 		return false;
@@ -13945,17 +14057,17 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 	}
 
 	if (strcmp(raw_path, "/api/auth/session") == 0) {
-		send_json(cfd, 200, "OK", "{\"ok\":true,\"authenticated\":true,\"standalone\":true}");
+		send_auth_session_json(cfd);
 		return true;
 	}
 
 	if (strcmp(raw_path, "/api/voice/status") == 0) {
-		send_json(cfd, 200, "OK", "{\"ok\":true,\"available\":true,\"engine\":\"native\"}");
+		send_voice_status_json(cfd);
 		return true;
 	}
 
 	if (strcmp(raw_path, "/api/hot-reload/status") == 0) {
-		send_json(cfd, 200, "OK", "{\"ok\":true,\"hot_reload\":true}");
+		send_hot_reload_json(cfd, false);
 		return true;
 	}
 
@@ -19005,6 +19117,120 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				         eid, (unsigned long long)a->last_run_ms, a->run_count);
 				send_json(cfd, 200, "OK", out_buf);
 			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/automations/authorize") == 0) {
+			if (body_len == 0u || !is_valid_json_object(body, body_len)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_json\"}");
+			} else {
+				char aid[64] = "", act[64] = "";
+				(void)extract_json_str(body, "id", aid, sizeof(aid));
+				(void)extract_json_str(body, "action", act, sizeof(act));
+				if (aid[0] == '\0' && act[0] == '\0') {
+					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_id_or_action\"}");
+				} else {
+					const char *key = (aid[0] != '\0') ? aid : act;
+					csg_auto_auth_entry_t *slot = NULL;
+					for (size_t i = 0u; i < CSG_AUTO_AUTH_MAX; i++) {
+						if (g_auto_auths[i].used &&
+						    strcmp(g_auto_auths[i].id, key) == 0) {
+							slot = &g_auto_auths[i];
+							break;
+						}
+					}
+					if (!slot) {
+						slot = &g_auto_auths[g_auto_auth_next % CSG_AUTO_AUTH_MAX];
+						g_auto_auth_next = (g_auto_auth_next + 1u) % CSG_AUTO_AUTH_MAX;
+					}
+					slot->used = true;
+					snprintf(slot->id, sizeof(slot->id), "%s", key);
+					snprintf(slot->action, sizeof(slot->action), "%s", act);
+					slot->authorized_at_ms = now_ms;
+					char ekey[128];
+					json_escape_into(key, ekey, sizeof(ekey));
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"authorized\":true,\"id\":\"%s\"}", ekey);
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/feedback") == 0) {
+			if (body_len == 0u || !is_valid_json_object(body, body_len)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_json\"}");
+			} else {
+				char fid[96] = "", comment[1024] = "", rating_str[64] = "";
+				int rating_int = 0, turn_index = -1;
+				(void)extract_json_str(body, "id", fid, sizeof(fid));
+				(void)extract_json_str(body, "comment", comment, sizeof(comment));
+				(void)extract_json_int(body, "turn_index", &turn_index);
+				bool has_rating = false;
+				if (extract_json_int(body, "rating", &rating_int)) {
+					snprintf(rating_str, sizeof(rating_str), "%d", rating_int);
+					has_rating = true;
+				} else if (extract_json_str(body, "rating", rating_str, sizeof(rating_str)) &&
+				           rating_str[0] != '\0') {
+					has_rating = true;
+				}
+				if (!has_rating) {
+					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_rating\"}");
+				} else {
+					char db_path[512] = "";
+					sqlite3 *db = NULL;
+					if (!csg_conv_db_path(db_path, sizeof(db_path)) ||
+					    sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) != SQLITE_OK ||
+					    !db) {
+						if (db) sqlite3_close(db);
+						send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
+					} else {
+						sqlite3_busy_timeout(db, 500);
+						(void)sqlite3_exec(db, "PRAGMA journal_mode=WAL;", NULL, NULL, NULL);
+						const char *ddl =
+							"CREATE TABLE IF NOT EXISTS csg_feedback ("
+							"row_id INTEGER PRIMARY KEY AUTOINCREMENT,"
+							"id TEXT NOT NULL,"
+							"rating TEXT NOT NULL,"
+							"comment TEXT NOT NULL,"
+							"turn_index INTEGER NOT NULL,"
+							"created_at_ms INTEGER NOT NULL);";
+						int rc = sqlite3_exec(db, ddl, NULL, NULL, NULL);
+						if (rc == SQLITE_OK) {
+							const char *sql =
+								"INSERT INTO csg_feedback "
+								"(id, rating, comment, turn_index, created_at_ms) "
+								"VALUES (?, ?, ?, ?, ?);";
+							sqlite3_stmt *stmt = NULL;
+							if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
+								sqlite3_bind_text(stmt, 1, fid, -1, SQLITE_STATIC);
+								sqlite3_bind_text(stmt, 2, rating_str, -1, SQLITE_STATIC);
+								sqlite3_bind_text(stmt, 3, comment, -1, SQLITE_STATIC);
+								sqlite3_bind_int(stmt, 4, turn_index);
+								sqlite3_bind_int64(stmt, 5, (sqlite3_int64)now_ms);
+								rc = sqlite3_step(stmt);
+								sqlite3_finalize(stmt);
+							} else {
+								rc = SQLITE_ERROR;
+							}
+						}
+						sqlite3_close(db);
+						if (rc == SQLITE_DONE) {
+							send_json(cfd, 200, "OK", "{\"ok\":true,\"saved\":true}");
+						} else {
+							send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_insert_failed\"}");
+						}
+					}
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/hot-reload/bump") == 0) {
+			char target[32] = "";
+			if (body_len > 0u && is_valid_json_object(body, body_len)) {
+				(void)extract_json_str(body, "target", target, sizeof(target));
+			}
+			if (strcmp(target, "css") == 0) {
+				(void)atomic_fetch_add_explicit(&g_hot_reload_css_rev, 1ULL, memory_order_acq_rel);
+			} else if (strcmp(target, "state") == 0) {
+				(void)atomic_fetch_add_explicit(&g_hot_reload_state_rev, 1ULL, memory_order_acq_rel);
+			} else {
+				(void)atomic_fetch_add_explicit(&g_hot_reload_css_rev, 1ULL, memory_order_acq_rel);
+				(void)atomic_fetch_add_explicit(&g_hot_reload_state_rev, 1ULL, memory_order_acq_rel);
+			}
+			send_hot_reload_json(cfd, true);
 		} else if (strcmp(method, "DELETE") == 0 && strncmp(raw_path, "/api/automations/", 17u) == 0 &&
 		           raw_path[17] != '\0' && strchr(raw_path + 17u, '/') == NULL) {
 			load_automations();
@@ -20423,8 +20649,20 @@ int main(int argc, char **argv) {
 	csg_orch_rpc_ctx_init(&g_main_rpc_ctx, &g_main_orch_srv, &g_main_orch_cli);
 	csg_ls_rpc_ctx_init(&ls_ctx, NULL, 0);
 	{
+		atomic_store_explicit(&g_daemon_start_ms, now_epoch_ms(), memory_order_release);
 		csg_acct_wire_result_t acct_res;
 		csg_acct_wire_status_t ast = csg_orch_accounts_wire_ctx(&ls_ctx, &acct_store, NULL, &acct_res);
+		atomic_store_explicit(&g_auth_logged_in, ls_ctx.logged_in, memory_order_release);
+		atomic_store_explicit(&g_auth_logged_out, false, memory_order_release);
+		atomic_store_explicit(&g_auth_account_count, (uint32_t)acct_res.accounts_loaded, memory_order_release);
+		if (acct_store.primary_index >= 0 && (size_t)acct_store.primary_index < acct_store.count) {
+			snprintf(g_auth_active_plan, sizeof(g_auth_active_plan), "%s",
+			         acct_store.accounts[acct_store.primary_index].plan_tier);
+		} else {
+			g_auth_active_plan[0] = '\0';
+		}
+		snprintf(g_auth_expired_reason, sizeof(g_auth_expired_reason), "%s",
+		         acct_res.auth_expired_reason);
 		if (ast == CSG_ACCT_WIRE_OK) {
 			fprintf(stderr,
 			        "csg_orch_daemon: accounts loaded=%zu primary=%d logged_in=%d path=%s\n",
@@ -20516,6 +20754,7 @@ int main(int argc, char **argv) {
 		}
 	}
 	pthread_attr_destroy(&w_attr);
+	atomic_store_explicit(&g_ssr_started_workers, (uint32_t)started_workers, memory_order_release);
 
 	while (!g_stop) {
 		struct pollfd pfd;
