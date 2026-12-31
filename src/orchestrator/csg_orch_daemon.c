@@ -42,6 +42,7 @@
 
 #include "core/csg_hook_bus.h"
 #include "firejail/csg_firejail.h"
+#include "net/csg_tls_h2_dialer.h"
 #include "orchestrator/csg_json_validate.h"
 #include "orchestrator/csg_orch_adapter_bridge.h"
 #include "orchestrator/csg_orch_connectrpc.h"
@@ -168,6 +169,7 @@ static bool send_all(int fd, const uint8_t *buf, size_t len) {
 }
 
 static _Thread_local char g_cors_origin[128] = "https://cantseegravity.int.eli.gift";
+static _Thread_local char g_req_content_type[128] = "";
 
 static bool extract_http_header(const char *req_buf, const char *hdr_name, char *out, size_t cap) {
 	if (!out || cap == 0u) return false;
@@ -263,6 +265,98 @@ static bool csg_conv_db_path(char *out, size_t cap) {
 	}
 	snprintf(out, cap, "%s", "/home/dev/.gemini/antigravity/conversation_summaries.db");
 	return true;
+}
+
+static bool is_json_content_type(const char *ct) {
+	if (!ct || ct[0] == '\0') return false;
+	while (*ct == ' ' || *ct == '\t') ct++;
+	if (strncasecmp(ct, "application/json", 16u) == 0) {
+		char nxt = ct[16];
+		return (nxt == '\0' || nxt == ';' || nxt == ' ' || nxt == '\t');
+	}
+	if (strncasecmp(ct, "application/connect+json", 24u) == 0) {
+		char nxt = ct[24];
+		return (nxt == '\0' || nxt == ';' || nxt == ' ' || nxt == '\t');
+	}
+	return false;
+}
+
+static bool pb_skip_field(csg_pb_reader_t *r, csg_pb_wire_type_t wt) {
+	uint64_t tmp = 0u;
+	const uint8_t *ptr = NULL;
+	size_t len = 0u;
+	switch (wt) {
+	case CSG_PB_WIRE_VARINT:
+		return csg_pb_read_varint(r, &tmp);
+	case CSG_PB_WIRE_I64:
+		if (r->len - r->pos < 8u) return false;
+		r->pos += 8u;
+		return true;
+	case CSG_PB_WIRE_LEN:
+		return csg_pb_read_bytes(r, &ptr, &len);
+	case CSG_PB_WIRE_I32:
+		if (r->len - r->pos < 4u) return false;
+		r->pos += 4u;
+		return true;
+	default:
+		return false;
+	}
+}
+
+static bool pb_copy_str(const uint8_t *ptr, size_t len, char *out, size_t cap) {
+	if (!out || cap == 0u) return false;
+	if (!ptr) {
+		out[0] = '\0';
+		return false;
+	}
+	size_t n = len < (cap - 1u) ? len : (cap - 1u);
+	memcpy(out, ptr, n);
+	out[n] = '\0';
+	return n > 0u;
+}
+
+static int persist_conv_annotations_db(
+	const char *cid,
+	bool has_title,
+	const char *title,
+	bool has_status,
+	const char *status_norm
+) {
+	if (!cid || cid[0] == '\0') return -1;
+	char db_path[1024];
+	(void)csg_conv_db_path(db_path, sizeof(db_path));
+	time_t now_t = time(NULL);
+	struct tm now_tm;
+	char iso_ts[32] = "";
+	gmtime_r(&now_t, &now_tm);
+	strftime(iso_ts, sizeof(iso_ts), "%Y-%m-%dT%H:%M:%SZ", &now_tm);
+	sqlite3 *db = NULL;
+	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READWRITE, NULL) != SQLITE_OK || !db) {
+		if (db) sqlite3_close(db);
+		return 503;
+	}
+	sqlite3_busy_timeout(db, 500);
+	(void)sqlite3_exec(db, "PRAGMA journal_mode=WAL;", NULL, NULL, NULL);
+	const char *sql =
+		"UPDATE conversation_summaries SET "
+		"title = CASE WHEN ? THEN ? ELSE title END, "
+		"status = CASE WHEN ? THEN ? ELSE status END, "
+		"last_modified_time = ? "
+		"WHERE conversation_id = ?;";
+	sqlite3_stmt *stmt = NULL;
+	int rc = SQLITE_ERROR;
+	if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
+		sqlite3_bind_int(stmt, 1, has_title ? 1 : 0);
+		sqlite3_bind_text(stmt, 2, has_title && title ? title : "", -1, SQLITE_STATIC);
+		sqlite3_bind_int(stmt, 3, has_status ? 1 : 0);
+		sqlite3_bind_text(stmt, 4, has_status && status_norm ? status_norm : "", -1, SQLITE_STATIC);
+		sqlite3_bind_text(stmt, 5, iso_ts, -1, SQLITE_STATIC);
+		sqlite3_bind_text(stmt, 6, cid, -1, SQLITE_STATIC);
+		rc = sqlite3_step(stmt);
+		sqlite3_finalize(stmt);
+	}
+	sqlite3_close(db);
+	return (rc == SQLITE_DONE) ? 200 : 500;
 }
 
 static void write_ls_discovery_file(uint16_t port) {
@@ -407,11 +501,13 @@ static bool is_allowed_origin(const char *origin) {
 
 static void set_cors_origin_from_req(const char *req_buf) {
 	snprintf(g_cors_origin, sizeof(g_cors_origin), "https://cantseegravity.int.eli.gift");
+	g_req_content_type[0] = '\0';
 	if (!req_buf) return;
 	char cand[128] = "";
 	if (extract_http_header(req_buf, "Origin", cand, sizeof(cand)) && is_allowed_origin(cand)) {
 		snprintf(g_cors_origin, sizeof(g_cors_origin), "%s", cand);
 	}
+	(void)extract_http_header(req_buf, "Content-Type", g_req_content_type, sizeof(g_req_content_type));
 }
 
 static void send_http(
@@ -13174,11 +13270,79 @@ static void j2w_host_ensure_init(void) {
 }
 #endif
 
+static char g_wire_fp_json[2048] = "";
+static _Atomic bool g_wire_fp_ready = false;
+
+static void init_wire_fingerprint_json(void) {
+	static const char hex[] = "0123456789abcdef";
+	csg_tls_openssl_t ossl;
+	int ossl_rc = csg_tls_openssl_load(&ossl);
+	char soname[64] = "unavailable";
+	bool ossl_loaded = false;
+	if (ossl_rc == CSG_TLS_H2_OK) {
+		ossl_loaded = true;
+		if (ossl.loaded_soname && ossl.loaded_soname[0] != '\0') {
+			snprintf(soname, sizeof(soname), "%s", ossl.loaded_soname);
+		}
+		csg_tls_openssl_unload(&ossl);
+	}
+
+	const csg_provider_spec_t *spec = csg_provider_get(CSG_PROVIDER_ANTIGRAVITY);
+	uint8_t preface[128];
+	size_t preface_len = 0u;
+	char preface_hex[257];
+	preface_hex[0] = '\0';
+	if (spec && csg_h2_build_connection_preface(&spec->fingerprint, preface, sizeof(preface), &preface_len) == CSG_TLS_H2_OK) {
+		if (preface_len > 128u) preface_len = 128u;
+		for (size_t i = 0u; i < preface_len; i++) {
+			preface_hex[i * 2u] = hex[(preface[i] >> 4) & 0x0Fu];
+			preface_hex[i * 2u + 1u] = hex[preface[i] & 0x0Fu];
+		}
+		preface_hex[preface_len * 2u] = '\0';
+	}
+
+	char e_soname[96], e_alpn[64], e_min_tls[32], e_ciphers[256], e_curves[128];
+	char e_pseudo[96], e_settings[128], e_horder[160], e_runtime[64];
+	json_escape_into(soname, e_soname, sizeof(e_soname));
+	json_escape_into((spec && spec->fingerprint.alpn) ? spec->fingerprint.alpn : "", e_alpn, sizeof(e_alpn));
+	json_escape_into((spec && spec->fingerprint.min_tls) ? spec->fingerprint.min_tls : "", e_min_tls, sizeof(e_min_tls));
+	json_escape_into((spec && spec->fingerprint.tls_ciphers) ? spec->fingerprint.tls_ciphers : "", e_ciphers, sizeof(e_ciphers));
+	json_escape_into((spec && spec->fingerprint.tls_curves) ? spec->fingerprint.tls_curves : "", e_curves, sizeof(e_curves));
+	json_escape_into((spec && spec->fingerprint.h2_pseudo_order) ? spec->fingerprint.h2_pseudo_order : "", e_pseudo, sizeof(e_pseudo));
+	json_escape_into((spec && spec->fingerprint.h2_settings) ? spec->fingerprint.h2_settings : "", e_settings, sizeof(e_settings));
+	json_escape_into((spec && spec->fingerprint.header_order) ? spec->fingerprint.header_order : "", e_horder, sizeof(e_horder));
+	json_escape_into((spec && spec->fingerprint.client_runtime) ? spec->fingerprint.client_runtime : "", e_runtime, sizeof(e_runtime));
+
+	snprintf(g_wire_fp_json, sizeof(g_wire_fp_json),
+	         "{\"ok\":true,\"provider\":\"antigravity\",\"openssl_loaded\":%s,"
+	         "\"openssl_soname\":\"%s\",\"client_runtime\":\"%s\","
+	         "\"alpn\":\"%s\",\"min_tls\":\"%s\",\"tls_ciphers\":\"%s\","
+	         "\"tls_curves\":\"%s\",\"h2_pseudo_order\":\"%s\","
+	         "\"h2_settings\":\"%s\",\"h2_window_update\":%u,"
+	         "\"h2_preface_len\":%zu,\"h2_preface_hex\":\"%s\","
+	         "\"header_order\":\"%s\"}",
+	         ossl_loaded ? "true" : "false", e_soname, e_runtime,
+	         e_alpn, e_min_tls, e_ciphers, e_curves, e_pseudo, e_settings,
+	         spec ? spec->fingerprint.h2_window_update : 0u,
+	         preface_len, preface_hex, e_horder);
+	atomic_store_explicit(&g_wire_fp_ready, true, memory_order_release);
+}
+
 static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char *raw_path, const char *query_str) {
 	if (strcmp(method, "GET") != 0) return false;
 
 	if (strcmp(raw_path, "/healthz") == 0) {
 		send_json(cfd, 200, "OK", "{\"ok\":true}");
+		return true;
+	}
+
+	if (strcmp(raw_path, "/api/wire/fingerprint") == 0) {
+		if (atomic_load_explicit(&g_wire_fp_ready, memory_order_acquire)) {
+			send_json(cfd, 200, "OK", g_wire_fp_json);
+		} else {
+			send_json(cfd, 503, "Service Unavailable",
+			          "{\"ok\":false,\"error\":\"wire_fingerprint_uninitialized\"}");
+		}
 		return true;
 	}
 
@@ -18920,22 +19084,155 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			if (daemon_hook_dispatch(CSG_HOOK_RPC_IN, &hctx) == CSG_HOOK_BLOCK) {
 				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"blocked_by_hook\"}");
 			} else {
-				size_t rlen = 0u;
-				const csg_orch_rpc_route_t *rt = csg_orch_connectrpc_find(raw_path);
-				const char *ct = (rt && rt->is_server_stream)
-					? "application/connect+proto"
-					: "application/proto";
-				csg_connect_status_t st = csg_orch_connectrpc_dispatch(
-					&rpc_ctx, raw_path,
-					(const uint8_t *)body, body_len,
-					rpc_resp, sizeof(rpc_resp), &rlen
-				);
-				memset(&hctx, 0, sizeof(hctx));
-				hctx.method = raw_path;
-				hctx.method_len = strlen(raw_path);
-				(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
-				send_http(cfd, (int)st, st == CSG_CONNECT_OK ? "OK" : "Error",
-				          ct, rpc_resp, rlen);
+				bool req_is_json = is_json_content_type(g_req_content_type);
+				bool is_update_ann = (strcmp(raw_path + 46, "UpdateConversationAnnotations") == 0);
+				if (is_update_ann) {
+					char cid[128] = "";
+					char title[256] = "";
+					char status[64] = "";
+					bool has_title = false;
+					bool has_status = false;
+					if (req_is_json) {
+						char ann_json[512] = "";
+						if (!extract_json_str(body, "cascadeId", cid, sizeof(cid)) &&
+						    !extract_json_str(body, "conversationId", cid, sizeof(cid))) {
+							(void)extract_json_str(body, "id", cid, sizeof(cid));
+						}
+						has_title = extract_json_str(body, "title", title, sizeof(title));
+						has_status = extract_json_str(body, "status", status, sizeof(status));
+						if (strstr(body, "\"annotations\"") != NULL &&
+						    extract_json_obj(body, "annotations", ann_json, sizeof(ann_json))) {
+							if (!has_title && extract_json_str(ann_json, "title", title, sizeof(title))) {
+								has_title = true;
+							}
+							if (!has_status && extract_json_str(ann_json, "status", status, sizeof(status))) {
+								has_status = true;
+							}
+						}
+					} else {
+						csg_pb_reader_t pr;
+						csg_pb_reader_init(&pr, (const uint8_t *)body, body_len);
+						while (pr.pos < pr.len) {
+							uint32_t fnum = 0u;
+							csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+							if (!csg_pb_read_tag(&pr, &fnum, &wt)) break;
+							if (fnum == 1u && wt == CSG_PB_WIRE_LEN) {
+								const uint8_t *p = NULL;
+								size_t plen = 0u;
+								if (!csg_pb_read_bytes(&pr, &p, &plen)) break;
+								(void)pb_copy_str(p, plen, cid, sizeof(cid));
+							} else if (fnum == 2u && wt == CSG_PB_WIRE_LEN) {
+								const uint8_t *sub = NULL;
+								size_t sub_len = 0u;
+								if (!csg_pb_read_bytes(&pr, &sub, &sub_len)) break;
+								csg_pb_reader_t sr;
+								csg_pb_reader_init(&sr, sub, sub_len);
+								while (sr.pos < sr.len) {
+									uint32_t sf = 0u;
+									csg_pb_wire_type_t swt = CSG_PB_WIRE_VARINT;
+									if (!csg_pb_read_tag(&sr, &sf, &swt)) break;
+									if (sf == 1u && swt == CSG_PB_WIRE_LEN) {
+										const uint8_t *vp = NULL;
+										size_t vlen = 0u;
+										if (!csg_pb_read_bytes(&sr, &vp, &vlen)) break;
+										if (pb_copy_str(vp, vlen, title, sizeof(title))) has_title = true;
+									} else if (sf == 2u && swt == CSG_PB_WIRE_LEN) {
+										const uint8_t *vp = NULL;
+										size_t vlen = 0u;
+										if (!csg_pb_read_bytes(&sr, &vp, &vlen)) break;
+										if (pb_copy_str(vp, vlen, status, sizeof(status))) has_status = true;
+									} else {
+										if (!pb_skip_field(&sr, swt)) break;
+									}
+								}
+							} else {
+								if (!pb_skip_field(&pr, wt)) break;
+							}
+						}
+					}
+					char status_norm[96] = "";
+					if (has_status) {
+						normalize_cascade_status(status, status_norm, sizeof(status_norm));
+					}
+					if (cid[0] == '\0') {
+						if (req_is_json) {
+							send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_conversation_id\"}");
+						} else {
+							send_http(cfd, 400, "Bad Request", "application/proto", NULL, 0u);
+						}
+					} else {
+						int db_rc = persist_conv_annotations_db(cid, has_title, title, has_status, status_norm);
+						memset(&hctx, 0, sizeof(hctx));
+						hctx.method = raw_path;
+						hctx.method_len = strlen(raw_path);
+						(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
+						if (db_rc == 200) {
+							if (req_is_json) {
+								send_json(cfd, 200, "OK", "{}");
+							} else {
+								send_http(cfd, 200, "OK", "application/proto", NULL, 0u);
+							}
+						} else if (db_rc == 503) {
+							if (req_is_json) {
+								send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
+							} else {
+								send_http(cfd, 503, "Service Unavailable", "application/proto", NULL, 0u);
+							}
+						} else {
+							if (req_is_json) {
+								send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"db_update_failed\"}");
+							} else {
+								send_http(cfd, 500, "Internal Server Error", "application/proto", NULL, 0u);
+							}
+						}
+					}
+				} else if (req_is_json) {
+					size_t rlen = 0u;
+					const csg_orch_rpc_route_t *rt = csg_orch_connectrpc_find(raw_path);
+					if (rt && rt->is_server_stream) {
+						memset(&hctx, 0, sizeof(hctx));
+						hctx.method = raw_path;
+						hctx.method_len = strlen(raw_path);
+						(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
+						send_json(cfd, 200, "OK", "{}");
+					} else {
+						csg_connect_status_t st = csg_orch_connectrpc_dispatch(
+							&rpc_ctx, raw_path,
+							NULL, 0u,
+							rpc_resp, sizeof(rpc_resp), &rlen
+						);
+						memset(&hctx, 0, sizeof(hctx));
+						hctx.method = raw_path;
+						hctx.method_len = strlen(raw_path);
+						(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
+						if (st == CSG_CONNECT_OK) {
+							send_json(cfd, 200, "OK", "{}");
+						} else if (st == CSG_CONNECT_UNIMPLEMENTED) {
+							send_json(cfd, 501, "Not Implemented",
+							          "{\"code\":\"unimplemented\",\"message\":\"unimplemented rpc\"}");
+						} else {
+							send_json(cfd, (int)st, "Error",
+							          "{\"code\":\"invalid_argument\",\"message\":\"request failed\"}");
+						}
+					}
+				} else {
+					size_t rlen = 0u;
+					const csg_orch_rpc_route_t *rt = csg_orch_connectrpc_find(raw_path);
+					const char *ct = (rt && rt->is_server_stream)
+						? "application/connect+proto"
+						: "application/proto";
+					csg_connect_status_t st = csg_orch_connectrpc_dispatch(
+						&rpc_ctx, raw_path,
+						(const uint8_t *)body, body_len,
+						rpc_resp, sizeof(rpc_resp), &rlen
+					);
+					memset(&hctx, 0, sizeof(hctx));
+					hctx.method = raw_path;
+					hctx.method_len = strlen(raw_path);
+					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
+					send_http(cfd, (int)st, st == CSG_CONNECT_OK ? "OK" : "Error",
+					          ct, rpc_resp, rlen);
+				}
 			}
 		} else if (strcmp(method, "POST") == 0 &&
 		           strncmp(raw_path, "/product.v1.ConversationService/", 32) == 0) {
@@ -19338,6 +19635,7 @@ int main(int argc, char **argv) {
 	}
 	init_orch_api_token();
 	init_ls_discovery_tokens();
+	init_wire_fingerprint_json();
 	write_ls_discovery_file(g_listen_port);
 
 	fprintf(stderr,

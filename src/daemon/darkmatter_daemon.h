@@ -43,9 +43,11 @@ extern "C" {
 #define DM_MAX_PENDING_QR        8u
 #define DM_MAX_DEVICES           128u
 #define DM_MAX_REVOKED           32u
-#define DM_MAX_CONNS             32u
+#define DM_MAX_CONNS             64u
 #define DM_MAX_SSE_CONNS         8u
-#define DM_MAX_CONNS_PER_IP      8u
+#define DM_MAX_CONNS_PER_IP      32u
+#define DM_IPC_INLINE_BUF_BYTES  4096u
+#define DM_CSRF_TOKEN_CAP        128u
 #define DM_RATE_LIMIT_SLOTS      64u
 #define DM_RATE_LIMIT_MAX_FAILS  5u
 #define DM_RATE_LIMIT_LOCK_SEC   60
@@ -177,6 +179,9 @@ typedef struct dm_daemon {
     dm_ipc_server_t *ipc;
     dm_rt_state_t *rt;
     uint64_t qr_seq;
+    char csrf_token[DM_CSRF_TOKEN_CAP];
+    size_t csrf_token_len;
+    int allow_legacy_csrf;
 } dm_daemon_t;
 
 /* Cryptographic and safety helpers */

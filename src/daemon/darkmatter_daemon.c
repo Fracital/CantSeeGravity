@@ -988,6 +988,19 @@ static int dm_mint_device_token(dm_daemon_t *d, const char *device_id, int64_t n
     return 0;
 }
 
+static int dm_verify_csrf(const dm_daemon_t *d, const char *supplied) {
+    size_t slen;
+    if (!d || !supplied || !supplied[0]) return 0;
+    slen = strlen(supplied);
+    if (slen == 1u && supplied[0] == '1') {
+        return d->allow_legacy_csrf ? 1 : 0;
+    }
+    if (d->csrf_token_len == 0u || slen != d->csrf_token_len) {
+        return 0;
+    }
+    return dm_consttime_eq(supplied, d->csrf_token, d->csrf_token_len);
+}
+
 static int dm_verify_token(const dm_daemon_t *d, const char *token) {
     uint8_t tok_hash[DM_SHA256_LEN];
     size_t tlen;
@@ -1206,7 +1219,7 @@ typedef struct dm_http_req {
     char host[DM_HOST_CAP + 16u];
     char origin[256];
     char auth_token[DM_TOKEN_CAP];
-    char csrf[32];
+    char csrf[DM_CSRF_TOKEN_CAP];
     char sec_fetch_site[32];
     char last_event_id[32];
     char content_type[128];
@@ -1443,7 +1456,12 @@ static int dm_parse_http_request(const char *raw, size_t raw_len, dm_http_req_t 
                 dm_copy_str(req->auth_token, sizeof(req->auth_token), val);
             }
         } else if (strcmp(name, "x-csg-csrf") == 0) {
-            dm_copy_str(req->csrf, sizeof(req->csrf), val);
+            /* Avoid silent prefix truncation on oversized header values. */
+            if (strlen(val) < sizeof(req->csrf)) {
+                dm_copy_str(req->csrf, sizeof(req->csrf), val);
+            } else {
+                req->csrf[0] = '\0';
+            }
         } else if (strcmp(name, "sec-fetch-site") == 0) {
             dm_copy_str(req->sec_fetch_site, sizeof(req->sec_fetch_site), val);
         } else if (strcmp(name, "last-event-id") == 0) {
@@ -2830,7 +2848,7 @@ static void dm_handle_mcp_call(dm_daemon_t *d, dm_conn_t *c, const dm_http_req_t
     const char *nl;
 
     /* Strict CSRF gate in addition to bearer auth */
-    if (strcmp(req->csrf, "1") != 0 ||
+    if (!dm_verify_csrf(d, req->csrf) ||
         (req->sec_fetch_site[0] &&
          dm_strcasecmp(req->sec_fetch_site, "same-origin") != 0 &&
          dm_strcasecmp(req->sec_fetch_site, "none") != 0)) {
@@ -3272,7 +3290,7 @@ static void dm_handle_request(dm_daemon_t *d, dm_conn_t *c, const dm_http_req_t 
         int fetch_site_ok = (!req->sec_fetch_site[0] ||
                              dm_strcasecmp(req->sec_fetch_site, "same-origin") == 0 ||
                              dm_strcasecmp(req->sec_fetch_site, "none") == 0);
-        int local_csrf = (c->is_loopback && strcmp(req->csrf, "1") == 0 && fetch_site_ok);
+        int local_csrf = (c->is_loopback && dm_verify_csrf(d, req->csrf) && fetch_site_ok);
         int64_t ttl = DM_QR_TTL_DEFAULT_SEC;
         uint8_t seed_bytes[32];
         uint8_t code_bytes[16];
@@ -3460,8 +3478,10 @@ static void dm_handle_request(dm_daemon_t *d, dm_conn_t *c, const dm_http_req_t 
          strcmp(req->path, "/api/sync/ag/command") == 0)) {
         dm_ipc_peer_t *bridge = d->ipc ? dm_ipc_server_find_bridge(d->ipc) : NULL;
         uint64_t req_id;
+        uint8_t stack_payload[8u + DM_IPC_INLINE_BUF_BYTES];
         uint8_t *frame_payload;
         size_t total;
+        int used_heap = 0;
         if (!bridge || !d->rt) {
             dm_set_error(c, 503, allow_origin, NULL, "ag_ipc_disconnected");
             return;
@@ -3472,22 +3492,27 @@ static void dm_handle_request(dm_daemon_t *d, dm_conn_t *c, const dm_http_req_t 
         }
         req_id = ++d->rt->next_cmd_id;
         total = 8u + req->body_len;
-        frame_payload = (uint8_t *)malloc(total);
-        if (!frame_payload) {
-            dm_set_error(c, 500, allow_origin, NULL, "out_of_memory");
-            return;
+        if (total <= sizeof(stack_payload)) {
+            frame_payload = stack_payload;
+        } else {
+            frame_payload = (uint8_t *)malloc(total);
+            if (!frame_payload) {
+                dm_set_error(c, 500, allow_origin, NULL, "out_of_memory");
+                return;
+            }
+            used_heap = 1;
         }
         dm_write_u64_le(frame_payload, req_id);
         memcpy(frame_payload + 8u, req->body, req->body_len);
         if (dm_ipc_server_send_frame(bridge, DM_IPC_CMD_REQUEST,
                                      frame_payload, (uint32_t)total) != 0) {
             dm_secure_zero(frame_payload, total);
-            free(frame_payload);
+            if (used_heap) free(frame_payload);
             dm_set_error(c, 502, allow_origin, NULL, "ag_ipc_send_failed");
             return;
         }
         dm_secure_zero(frame_payload, total);
-        free(frame_payload);
+        if (used_heap) free(frame_payload);
         dm_copy_str(c->allow_origin, sizeof(c->allow_origin), allow_origin ? allow_origin : "");
         c->pending_req_id = req_id;
         c->started_at = now;
@@ -3660,6 +3685,37 @@ int dm_daemon_init(dm_daemon_t *d, const dm_config_t *cfg) {
     if (!d->rt) {
         dm_secure_zero(d->chain_key, sizeof(d->chain_key));
         return -1;
+    }
+
+    {
+        const char *legacy_env = getenv("DM_ALLOW_LEGACY_CSRF");
+        const char *csrf_env = getenv("DM_DAEMON_CSRF_TOKEN");
+        if (legacy_env && (strcmp(legacy_env, "0") == 0 ||
+                           dm_strcasecmp(legacy_env, "false") == 0 ||
+                           dm_strcasecmp(legacy_env, "no") == 0)) {
+            d->allow_legacy_csrf = 0;
+        } else {
+            d->allow_legacy_csrf = 1;
+        }
+        if (csrf_env && csrf_env[0]) {
+            size_t tlen = strlen(csrf_env);
+            if (tlen >= sizeof(d->csrf_token)) {
+                dm_daemon_close(d);
+                return -1;
+            }
+            memcpy(d->csrf_token, csrf_env, tlen);
+            d->csrf_token[tlen] = '\0';
+            d->csrf_token_len = tlen;
+        } else {
+            uint8_t csrf_raw[32];
+            if (dm_csprng_bytes(csrf_raw, sizeof(csrf_raw)) != 0) {
+                dm_daemon_close(d);
+                return -1;
+            }
+            dm_hex_encode(csrf_raw, sizeof(csrf_raw), d->csrf_token);
+            dm_secure_zero(csrf_raw, sizeof(csrf_raw));
+            d->csrf_token_len = 64u;
+        }
     }
 
     if (!d->cfg.disable_ipc) {
@@ -4039,6 +4095,8 @@ void dm_daemon_close(dm_daemon_t *d) {
     }
     dm_secure_zero(d->chain_key, sizeof(d->chain_key));
     dm_secure_zero(d->pending_qr, sizeof(d->pending_qr));
+    dm_secure_zero(d->csrf_token, sizeof(d->csrf_token));
+    d->csrf_token_len = 0u;
 }
 
 #ifndef DM_NO_MAIN

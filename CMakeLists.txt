@@ -7,11 +7,50 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 option(CSG_WASM "Build for WebAssembly (zig cc wasm32 / Emscripten)" OFF)
 option(CSG_BUILD_TESTS "Build C11 unit tests" ON)
+set(CSG_ELEKTRON_DIR "" CACHE PATH "Optional path to Elektron source tree or install prefix")
 
 add_compile_options(-Wall -Wextra -Werror -Wpedantic)
 
 if(APPLE)
   add_compile_definitions(_DARWIN_C_SOURCE=1)
+endif()
+
+# Optional Elektron integration. Supports an explicit CSG_ELEKTRON_DIR (source
+# tree or install prefix), a preinstalled package via find_package, or a
+# sibling ../Elektron checkout. Exposes CSG_HAVE_ELEKTRON without breaking
+# standalone builds when Elektron is absent.
+set(CSG_HAVE_ELEKTRON OFF)
+if(CSG_ELEKTRON_DIR)
+  find_package(Elektron QUIET HINTS "${CSG_ELEKTRON_DIR}")
+else()
+  find_package(Elektron QUIET)
+endif()
+
+if(NOT Elektron_FOUND)
+  set(_csg_elektron_src "")
+  if(CSG_ELEKTRON_DIR)
+    if(EXISTS "${CSG_ELEKTRON_DIR}/CMakeLists.txt")
+      set(_csg_elektron_src "${CSG_ELEKTRON_DIR}")
+    endif()
+  elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../Elektron/CMakeLists.txt")
+    set(_csg_elektron_src "${CMAKE_CURRENT_SOURCE_DIR}/../Elektron")
+  endif()
+
+  if(_csg_elektron_src AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.21)
+    set(EK_BUILD_TESTS OFF CACHE BOOL "Build Elektron CTest test suite" FORCE)
+    if(CSG_WASM OR EMSCRIPTEN)
+      set(EK_BUILD_WASM ON CACHE BOOL "Build core-only WebAssembly reactor target" FORCE)
+    endif()
+    add_subdirectory("${_csg_elektron_src}" "${CMAKE_CURRENT_BINARY_DIR}/elektron" EXCLUDE_FROM_ALL)
+  endif()
+endif()
+
+if(Elektron_FOUND OR TARGET Elektron::core)
+  set(CSG_HAVE_ELEKTRON ON)
+  add_compile_definitions(CSG_HAVE_ELEKTRON=1)
+  message(STATUS "Elektron integration enabled (CSG_HAVE_ELEKTRON=1)")
+else()
+  message(STATUS "Elektron not found; building standalone (CSG_HAVE_ELEKTRON=OFF)")
 endif()
 
 set(CSG_IDE_SOURCES
