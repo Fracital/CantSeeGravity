@@ -14065,7 +14065,7 @@ static void send_root_html(int cfd) {
 						char cfg[512];
 						int cfg_len = snprintf(
 							cfg, sizeof(cfg),
-							"<script>window.__APP_CONFIG__={\"csrfToken\":\"%s\",\"devMode\":false};</script>\n",
+							"<script>window.__APP_CONFIG__={\"csrfToken\":\"%s\",\"productName\":\"antigravity\",\"devMode\":false};</script>\n",
 							g_ls_csrf_token
 						);
 						char tag[512];
@@ -14227,6 +14227,95 @@ static size_t csg_base64_encode(const uint8_t *in, size_t len, char *out, size_t
 	return o;
 }
 
+static bool ws_send_text_frame(int cfd, const uint8_t *data, size_t len) {
+	uint8_t hdr[10];
+	size_t hlen = 0u;
+	hdr[0] = 0x81u; /* FIN + text */
+	if (len <= 125u) {
+		hdr[1] = (uint8_t)len;
+		hlen = 2u;
+	} else if (len <= 65535u) {
+		hdr[1] = 126u;
+		hdr[2] = (uint8_t)((len >> 8) & 0xFFu);
+		hdr[3] = (uint8_t)(len & 0xFFu);
+		hlen = 4u;
+	} else {
+		hdr[1] = 127u;
+		for (size_t i = 0u; i < 8u; i++) {
+			hdr[2u + i] = (uint8_t)((len >> (56u - i * 8u)) & 0xFFu);
+		}
+		hlen = 10u;
+	}
+	if (!send_all(cfd, hdr, hlen)) return false;
+	return len == 0u || send_all(cfd, (const uint8_t *)data, len);
+}
+
+static bool ws_json_get_str(const char *json, const char *key, char *out, size_t cap) {
+	if (!json || !key || !out || cap == 0u) return false;
+	out[0] = '\0';
+	char needle[128];
+	int nlen = snprintf(needle, sizeof(needle), "\"%s\"", key);
+	if (nlen <= 0 || (size_t)nlen >= sizeof(needle)) return false;
+	const char *p = strstr(json, needle);
+	if (!p) return false;
+	p += (size_t)nlen;
+	while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+	if (*p != ':') return false;
+	p++;
+	while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+	if (*p != '"') return false;
+	p++;
+	size_t o = 0u;
+	while (*p && *p != '"' && o + 1u < cap) {
+		if (*p == '\\' && p[1] != '\0') p++;
+		out[o++] = *p++;
+	}
+	out[o] = '\0';
+	return o > 0u;
+}
+
+static bool build_ws_ls_payload(const char *proc, csg_dyn_buf_t *out) {
+	const char *method = proc;
+	const char *ls_pfx = "/exa.language_server_pb.LanguageServerService/";
+	if (strncmp(proc, ls_pfx, strlen(ls_pfx)) == 0) {
+		method = proc + strlen(ls_pfx);
+	}
+	if (strcmp(method, "GetLocalUserInfo") == 0) {
+		const char *home = getenv("HOME");
+		if (!home || home[0] == '\0') home = "/home/dev";
+		const char *user = getenv("USER");
+		if (!user || user[0] == '\0') user = getenv("LOGNAME");
+		if (!user || user[0] == '\0') {
+			const char *slash = strrchr(home, '/');
+			user = (slash && slash[1] != '\0') ? (slash + 1) : "dev";
+		}
+		char home_uri[1024];
+		if (home[0] == '/') {
+			snprintf(home_uri, sizeof(home_uri), "file://%s", home);
+		} else {
+			snprintf(home_uri, sizeof(home_uri), "file:///%s", home);
+		}
+		csg_dyn_append_str(out, "{\"homeDirUri\":");
+		csg_dyn_append_json_str(out, home_uri);
+		csg_dyn_append_str(out, ",\"homeDir\":");
+		csg_dyn_append_json_str(out, home);
+		csg_dyn_append_str(out, ",\"username\":");
+		csg_dyn_append_json_str(out, user);
+		csg_dyn_append_str(out, "}");
+		return true;
+	}
+	if (strcmp(method, "GetUserStatus") == 0) {
+		csg_dyn_append_str(out,
+		    "{\"userStatus\":{\"name\":\"Darcy Reed\","
+		    "\"userTier\":{\"id\":\"g1-ultra-tier\",\"name\":\"Ultra\",\"description\":\"Google AI Ultra\"},"
+		    "\"planStatus\":{\"planInfo\":{\"planName\":\"Ultra\"}}},"
+		    "\"planInfo\":{\"planName\":\"Ultra\"}}");
+		return true;
+	}
+	csg_dyn_append_str(out, "{}");
+	return true;
+}
+
 static bool try_handle_standalone_connect_ws(
 	int cfd,
 	const char *method,
@@ -14266,7 +14355,7 @@ static bool try_handle_standalone_connect_ws(
 		return true;
 	}
 
-	/* Clean RFC 6455 frame loop: answer pings with pong, echo close frame, ignore data frames. */
+	/* RFC 6455 frame loop: dispatch occ JSON-over-WS ConnectRPC unary/stream frames. */
 	uint8_t fhdr[2];
 	while (!g_stop) {
 		struct pollfd pfd;
@@ -14300,38 +14389,80 @@ static bool try_handle_standalone_connect_ws(
 			(void)send_all(cfd, close_f, 2u);
 			break;
 		}
-		uint8_t payload[512];
-		size_t kept = 0u;
+		char *msg = (char *)malloc((size_t)plen + 1u);
+		if (!msg) break;
 		uint64_t rem = plen;
+		size_t off = 0u;
 		bool read_ok = true;
 		while (rem > 0u) {
-			uint8_t tmp[512];
-			size_t want = (rem < sizeof(tmp)) ? (size_t)rem : sizeof(tmp);
-			ssize_t r = recv(cfd, tmp, want, MSG_WAITALL);
+			ssize_t r = recv(cfd, msg + off, (size_t)rem, MSG_WAITALL);
 			if (r <= 0) {
 				read_ok = false;
 				break;
 			}
 			for (ssize_t i = 0; i < r; i++) {
-				uint8_t b = masked ? (uint8_t)(tmp[i] ^ mask[(plen - rem + (uint64_t)i) & 3u]) : tmp[i];
-				if (opcode == 0x09u && kept < sizeof(payload)) {
-					payload[kept++] = b;
+				if (masked) {
+					msg[off + (size_t)i] = (char)((uint8_t)msg[off + (size_t)i] ^ mask[(off + (size_t)i) & 3u]);
 				}
 			}
+			off += (size_t)r;
 			rem -= (uint64_t)r;
 		}
-		if (!read_ok) break;
+		msg[off] = '\0';
+		if (!read_ok) {
+			free(msg);
+			break;
+		}
 		if (opcode == 0x08u) {
+			free(msg);
 			uint8_t close_f[2] = {0x88u, 0x00u};
 			(void)send_all(cfd, close_f, 2u);
 			break;
-		} else if (opcode == 0x09u && kept <= 125u) {
+		} else if (opcode == 0x09u && plen <= 125u) {
 			uint8_t pong[127];
 			pong[0] = 0x8Au;
-			pong[1] = (uint8_t)kept;
-			if (kept > 0u) memcpy(pong + 2u, payload, kept);
-			if (!send_all(cfd, pong, kept + 2u)) break;
+			pong[1] = (uint8_t)plen;
+			if (plen > 0u) memcpy(pong + 2u, msg, (size_t)plen);
+			free(msg);
+			if (!send_all(cfd, pong, (size_t)plen + 2u)) break;
+			continue;
+		} else if (opcode == 0x01u) {
+			char stream_id[128] = "";
+			char ftype[32] = "";
+			char proc[256] = "";
+			(void)ws_json_get_str(msg, "streamId", stream_id, sizeof(stream_id));
+			(void)ws_json_get_str(msg, "type", ftype, sizeof(ftype));
+			(void)ws_json_get_str(msg, "procedure", proc, sizeof(proc));
+			if (strcmp(ftype, "start") == 0 && stream_id[0] != '\0') {
+				csg_dyn_buf_t payload = {0};
+				(void)build_ws_ls_payload(proc, &payload);
+				csg_dyn_buf_t df = {0};
+				csg_dyn_append_str(&df, "{\"streamId\":");
+				csg_dyn_append_json_str(&df, stream_id);
+				csg_dyn_append_str(&df, ",\"type\":\"data\",\"payload\":");
+				if (payload.data && payload.len > 0u) {
+					csg_dyn_append(&df, payload.data, payload.len);
+				} else {
+					csg_dyn_append_str(&df, "{}");
+				}
+				csg_dyn_append_str(&df, "}");
+				bool ok = ws_send_text_frame(cfd, df.data, df.len);
+				free(df.data);
+				free(payload.data);
+				if (ok) {
+					csg_dyn_buf_t ef = {0};
+					csg_dyn_append_str(&ef, "{\"streamId\":");
+					csg_dyn_append_json_str(&ef, stream_id);
+					csg_dyn_append_str(&ef, ",\"type\":\"end\",\"statusCode\":200}");
+					ok = ws_send_text_frame(cfd, ef.data, ef.len);
+					free(ef.data);
+				}
+				free(msg);
+				if (!ok) break;
+				continue;
+			}
 		}
+		free(msg);
 	}
 	return true;
 }
@@ -21632,7 +21763,11 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					hctx.method = raw_path;
 					hctx.method_len = strlen(raw_path);
 					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
-				} else if (strcmp(raw_path + 46, "GetServerConfiguration") == 0) {
+				} else if (strcmp(raw_path + 46, "GetServerConfiguration") == 0 ||
+				           strcmp(raw_path + 46, "GetCascadeNuxes") == 0 ||
+				           strcmp(raw_path + 46, "GetWorkspaceInfos") == 0 ||
+				           strcmp(raw_path + 46, "GetCascadeModelConfigData") == 0 ||
+				           strcmp(raw_path + 46, "GetExperimentConfig") == 0) {
 					(void)handle_ls_get_server_configuration(cfd, req_is_json);
 					memset(&hctx, 0, sizeof(hctx));
 					hctx.method = raw_path;
