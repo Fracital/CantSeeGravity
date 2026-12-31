@@ -37,6 +37,56 @@ static void copy_cstr(char *dst, size_t cap, const char *src) {
 	dst[n] = '\0';
 }
 
+static const char *trim_ascii_ws(char *s) {
+	if (!s) return "";
+	while (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') s++;
+	size_t n = strlen(s);
+	while (n > 0u) {
+		char ch = s[n - 1u];
+		if (ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n') {
+			s[--n] = '\0';
+		} else {
+			break;
+		}
+	}
+	return s;
+}
+
+static bool reason_list_contains(const char *joined, const char *item) {
+	if (!joined || !item || item[0] == '\0') return false;
+	size_t item_len = strlen(item);
+	const char *p = joined;
+	while (*p != '\0') {
+		const char *sep = strstr(p, "; ");
+		size_t seg_len = sep ? (size_t)(sep - p) : strlen(p);
+		if (seg_len == item_len && memcmp(p, item, item_len) == 0) {
+			return true;
+		}
+		if (!sep) break;
+		p = sep + 2;
+	}
+	return false;
+}
+
+static void append_expired_reason(char *dst, size_t cap, char *raw) {
+	if (!dst || cap == 0u || !raw) return;
+	const char *trimmed = trim_ascii_ws(raw);
+	if (trimmed[0] == '\0') return;
+	if (reason_list_contains(dst, trimmed)) return;
+	size_t cur = strlen(dst);
+	if (cur + 1u >= cap) return;
+	if (cur > 0u) {
+		if (cur + 3u >= cap) return;
+		dst[cur++] = ';';
+		dst[cur++] = ' ';
+	}
+	size_t n = strlen(trimmed);
+	size_t rem = cap - 1u - cur;
+	if (n > rem) n = rem;
+	memcpy(dst + cur, trimmed, n);
+	dst[cur + n] = '\0';
+}
+
 static void fail_at(json_cursor_t *c, const char *msg) {
 	if (c->err[0] == '\0') {
 		snprintf(c->err, sizeof(c->err), "%s at offset %zu", msg, c->pos);
@@ -429,7 +479,12 @@ static bool parse_quota_obj(json_cursor_t *c, csg_model_quota_t *q) {
 	}
 }
 
-static bool parse_account_obj(json_cursor_t *c, csg_account_store_t *store) {
+static bool parse_account_obj(
+	json_cursor_t *c,
+	csg_account_store_t *store,
+	char *expired_reasons,
+	size_t expired_reasons_cap
+) {
 	if (!match_char(c, '{')) {
 		fail_at(c, "expected account object");
 		return false;
@@ -439,6 +494,8 @@ static bool parse_account_obj(json_cursor_t *c, csg_account_store_t *store) {
 	tmp.role = CSG_ROLE_ROTATION;
 	tmp.state = CSG_ACCT_ACTIVE;
 	bool has_tier = false;
+	char acct_expired_reason[CSG_ACCT_WIRE_REASON_MAX];
+	acct_expired_reason[0] = '\0';
 
 	if (!match_char(c, '}')) {
 		for (;;) {
@@ -471,6 +528,8 @@ static bool parse_account_obj(json_cursor_t *c, csg_account_store_t *store) {
 				char sbuf[32];
 				if (!parse_string(c, sbuf, sizeof(sbuf))) return false;
 				tmp.state = parse_state_name(sbuf);
+			} else if (key_eq(key, "authExpiredReason", "auth_expired_reason")) {
+				if (!parse_string(c, acct_expired_reason, sizeof(acct_expired_reason))) return false;
 			} else if (key_eq(key, "isGcpTos", "is_gcp_tos")) {
 				if (!parse_bool(c, &tmp.is_gcp_tos)) return false;
 			} else if (key_eq(key, "flexCreditsRemaining", "flex_credits_remaining")) {
@@ -548,6 +607,9 @@ static bool parse_account_obj(json_cursor_t *c, csg_account_store_t *store) {
 	for (size_t i = 0u; i < tmp.quota_count; i++) {
 		(void)csg_account_upsert_quota(dst, &tmp.quotas[i]);
 	}
+	if (tmp.state == CSG_ACCT_AUTH_EXPIRED && expired_reasons && expired_reasons_cap > 0u) {
+		append_expired_reason(expired_reasons, expired_reasons_cap, acct_expired_reason);
+	}
 	return true;
 }
 
@@ -571,7 +633,8 @@ static void populate_result(
 	csg_acct_wire_status_t st,
 	const csg_account_store_t *store,
 	const char *path,
-	const char *err
+	const char *err,
+	const char *auth_expired_reason
 ) {
 	if (!res) return;
 	res->status = st;
@@ -581,6 +644,11 @@ static void populate_result(
 	res->has_active_primary = (pri != NULL && pri->state == CSG_ACCT_ACTIVE);
 	if (path) copy_cstr(res->resolved_path, sizeof(res->resolved_path), path);
 	if (err) set_err(res->error, sizeof(res->error), err);
+	if (auth_expired_reason && auth_expired_reason[0] != '\0' && !res->has_active_primary) {
+		copy_cstr(res->auth_expired_reason, sizeof(res->auth_expired_reason), auth_expired_reason);
+	} else {
+		res->auth_expired_reason[0] = '\0';
+	}
 }
 
 csg_acct_wire_status_t csg_orch_accounts_load_json_buf(
@@ -591,12 +659,12 @@ csg_acct_wire_status_t csg_orch_accounts_load_json_buf(
 ) {
 	if (res_out) memset(res_out, 0, sizeof(*res_out));
 	if (!store || (!json && len > 0u)) {
-		populate_result(res_out, CSG_ACCT_WIRE_ERR_ARG, store, NULL, "invalid argument");
+		populate_result(res_out, CSG_ACCT_WIRE_ERR_ARG, store, NULL, "invalid argument", NULL);
 		return CSG_ACCT_WIRE_ERR_ARG;
 	}
 	csg_accounts_init(store);
 	if (len == 0u) {
-		populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, "empty accounts.json");
+		populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, "empty accounts.json", NULL);
 		return CSG_ACCT_WIRE_ERR_PARSE;
 	}
 
@@ -607,39 +675,49 @@ csg_acct_wire_status_t csg_orch_accounts_load_json_buf(
 
 	if (!match_char(&c, '{')) {
 		fail_at(&c, "expected root object");
-		populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err);
+		populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err, NULL);
 		return CSG_ACCT_WIRE_ERR_PARSE;
 	}
 
 	bool has_primary_index = false;
 	int64_t primary_index_val = -1;
+	char expired_reasons[CSG_ACCT_WIRE_REASON_MAX];
+	char root_expired_reason[CSG_ACCT_WIRE_REASON_MAX];
+	expired_reasons[0] = '\0';
+	root_expired_reason[0] = '\0';
 
 	if (!match_char(&c, '}')) {
 		for (;;) {
 			char key[64];
 			if (!parse_string(&c, key, sizeof(key))) {
 				csg_accounts_init(store);
-				populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err);
+				populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err, NULL);
 				return CSG_ACCT_WIRE_ERR_PARSE;
 			}
 			if (!match_char(&c, ':')) {
 				fail_at(&c, "expected ':' after root key");
 				csg_accounts_init(store);
-				populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err);
+				populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err, NULL);
 				return CSG_ACCT_WIRE_ERR_PARSE;
 			}
 			if (key_eq(key, "primaryIndex", "primary_index")) {
 				if (!parse_i64(&c, &primary_index_val)) {
 					csg_accounts_init(store);
-					populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err);
+					populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err, NULL);
 					return CSG_ACCT_WIRE_ERR_PARSE;
 				}
 				has_primary_index = true;
+			} else if (key_eq(key, "authExpiredReason", "auth_expired_reason")) {
+				if (!parse_string(&c, root_expired_reason, sizeof(root_expired_reason))) {
+					csg_accounts_init(store);
+					populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err, NULL);
+					return CSG_ACCT_WIRE_ERR_PARSE;
+				}
 			} else if (key_eq(key, "quotaFloorPct", "quota_floor_pct")) {
 				double floor_pct = 5.0;
 				if (!parse_double(&c, &floor_pct)) {
 					csg_accounts_init(store);
-					populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err);
+					populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err, NULL);
 					return CSG_ACCT_WIRE_ERR_PARSE;
 				}
 				if (floor_pct >= 0.0 && floor_pct <= 100.0) {
@@ -649,21 +727,21 @@ csg_acct_wire_status_t csg_orch_accounts_load_json_buf(
 				if (!match_char(&c, '[')) {
 					fail_at(&c, "expected accounts array");
 					csg_accounts_init(store);
-					populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err);
+					populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err, NULL);
 					return CSG_ACCT_WIRE_ERR_PARSE;
 				}
 				if (!match_char(&c, ']')) {
 					for (;;) {
-						if (!parse_account_obj(&c, store)) {
+						if (!parse_account_obj(&c, store, expired_reasons, sizeof(expired_reasons))) {
 							csg_accounts_init(store);
-							populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err);
+							populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err, NULL);
 							return CSG_ACCT_WIRE_ERR_PARSE;
 						}
 						if (match_char(&c, ']')) break;
 						if (!match_char(&c, ',')) {
 							fail_at(&c, "expected ',' or ']' in accounts array");
 							csg_accounts_init(store);
-							populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err);
+							populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err, NULL);
 							return CSG_ACCT_WIRE_ERR_PARSE;
 						}
 					}
@@ -671,7 +749,7 @@ csg_acct_wire_status_t csg_orch_accounts_load_json_buf(
 			} else {
 				if (!skip_value(&c, 0)) {
 					csg_accounts_init(store);
-					populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err);
+					populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err, NULL);
 					return CSG_ACCT_WIRE_ERR_PARSE;
 				}
 			}
@@ -679,7 +757,7 @@ csg_acct_wire_status_t csg_orch_accounts_load_json_buf(
 			if (!match_char(&c, ',')) {
 				fail_at(&c, "expected ',' or '}' in root object");
 				csg_accounts_init(store);
-				populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err);
+				populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err, NULL);
 				return CSG_ACCT_WIRE_ERR_PARSE;
 			}
 		}
@@ -689,7 +767,7 @@ csg_acct_wire_status_t csg_orch_accounts_load_json_buf(
 	if (c.pos != c.len) {
 		fail_at(&c, "trailing characters after root object");
 		csg_accounts_init(store);
-		populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err);
+		populate_result(res_out, CSG_ACCT_WIRE_ERR_PARSE, store, NULL, c.err, NULL);
 		return CSG_ACCT_WIRE_ERR_PARSE;
 	}
 
@@ -697,7 +775,11 @@ csg_acct_wire_status_t csg_orch_accounts_load_json_buf(
 		(void)csg_accounts_set_primary(store, store->accounts[(size_t)primary_index_val].id);
 	}
 
-	populate_result(res_out, CSG_ACCT_WIRE_OK, store, NULL, NULL);
+	const char *reason_summary = expired_reasons;
+	if (reason_summary[0] == '\0' && root_expired_reason[0] != '\0') {
+		reason_summary = trim_ascii_ws(root_expired_reason);
+	}
+	populate_result(res_out, CSG_ACCT_WIRE_OK, store, NULL, NULL, reason_summary);
 	return CSG_ACCT_WIRE_OK;
 }
 
@@ -708,7 +790,7 @@ csg_acct_wire_status_t csg_orch_accounts_load_file(
 ) {
 	if (res_out) memset(res_out, 0, sizeof(*res_out));
 	if (!store) {
-		populate_result(res_out, CSG_ACCT_WIRE_ERR_ARG, NULL, NULL, "null account store");
+		populate_result(res_out, CSG_ACCT_WIRE_ERR_ARG, NULL, NULL, "null account store", NULL);
 		return CSG_ACCT_WIRE_ERR_ARG;
 	}
 	csg_accounts_init(store);
@@ -717,7 +799,7 @@ csg_acct_wire_status_t csg_orch_accounts_load_file(
 	if (path_or_null && path_or_null[0] != '\0') {
 		copy_cstr(resolved, sizeof(resolved), path_or_null);
 	} else if (!csg_orch_accounts_default_path(resolved, sizeof(resolved))) {
-		populate_result(res_out, CSG_ACCT_WIRE_ERR_NOT_FOUND, store, "", "HOME is not set");
+		populate_result(res_out, CSG_ACCT_WIRE_ERR_NOT_FOUND, store, "", "HOME is not set", NULL);
 		return CSG_ACCT_WIRE_ERR_NOT_FOUND;
 	}
 
@@ -726,7 +808,7 @@ csg_acct_wire_status_t csg_orch_accounts_load_file(
 		csg_acct_wire_status_t st = (errno == ENOENT) ? CSG_ACCT_WIRE_ERR_NOT_FOUND : CSG_ACCT_WIRE_ERR_IO;
 		char msg[CSG_ACCT_WIRE_ERR_MAX];
 		snprintf(msg, sizeof(msg), "cannot open accounts file (errno=%d)", errno);
-		populate_result(res_out, st, store, resolved, msg);
+		populate_result(res_out, st, store, resolved, msg, NULL);
 		return st;
 	}
 
@@ -740,7 +822,7 @@ csg_acct_wire_status_t csg_orch_accounts_load_file(
 			if (fread(&extra, 1u, 1u, fp) == 1u) {
 				fclose(fp);
 				populate_result(res_out, CSG_ACCT_WIRE_ERR_TOO_LARGE, store, resolved,
-				                "accounts file exceeds 256 KiB limit");
+				                "accounts file exceeds 256 KiB limit", NULL);
 				return CSG_ACCT_WIRE_ERR_TOO_LARGE;
 			}
 			break;
@@ -751,7 +833,7 @@ csg_acct_wire_status_t csg_orch_accounts_load_file(
 			if (ferror(fp)) {
 				fclose(fp);
 				populate_result(res_out, CSG_ACCT_WIRE_ERR_IO, store, resolved,
-				                "read error on accounts file");
+				                "read error on accounts file", NULL);
 				return CSG_ACCT_WIRE_ERR_IO;
 			}
 			break;
@@ -773,7 +855,7 @@ csg_acct_wire_status_t csg_orch_accounts_wire_ctx(
 ) {
 	if (res_out) memset(res_out, 0, sizeof(*res_out));
 	if (!ls_ctx || !store) {
-		populate_result(res_out, CSG_ACCT_WIRE_ERR_ARG, store, NULL, "null ctx or store");
+		populate_result(res_out, CSG_ACCT_WIRE_ERR_ARG, store, NULL, "null ctx or store", NULL);
 		return CSG_ACCT_WIRE_ERR_ARG;
 	}
 

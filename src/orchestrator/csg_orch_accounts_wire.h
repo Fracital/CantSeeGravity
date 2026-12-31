@@ -25,6 +25,7 @@ extern "C" {
 #define CSG_ACCT_WIRE_MAX_JSON_BYTES (256u * 1024u)
 #define CSG_ACCT_WIRE_PATH_MAX       512u
 #define CSG_ACCT_WIRE_ERR_MAX        128u
+#define CSG_ACCT_WIRE_REASON_MAX     128u
 
 typedef enum csg_acct_wire_status {
 	CSG_ACCT_WIRE_OK            = 0,
@@ -42,6 +43,7 @@ typedef struct csg_acct_wire_result {
 	bool                   has_active_primary;
 	char                   resolved_path[CSG_ACCT_WIRE_PATH_MAX];
 	char                   error[CSG_ACCT_WIRE_ERR_MAX];
+	char                   auth_expired_reason[CSG_ACCT_WIRE_REASON_MAX];
 } csg_acct_wire_result_t;
 
 /* Resolve $HOME/.config/darkmatter/accounts.json into out. */

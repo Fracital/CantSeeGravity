@@ -208,7 +208,7 @@ int main(void) {
 	assert(find_mendel_flag(sub, sub_len, "csg_authenticated", &v) && v == 1u);
 	assert(find_mendel_flag(sub, sub_len, "csg_account_store", &v) && v == 1u);
 
-	/* 3. Auth-expired primary marks logged_in=false and propagates to all 4 RPCs */
+	/* 3. Auth-expired primary marks logged_in=false, surfaces auth_expired_reason, and propagates to all 4 RPCs */
 	const char *expired_json =
 		"{\n"
 		"  \"primary_index\": 0,\n"
@@ -221,6 +221,7 @@ int main(void) {
 		"      \"plan_tier\": \"free\",\n"
 		"      \"role\": \"primary\",\n"
 		"      \"state\": \"auth_expired\",\n"
+		"      \"authExpiredReason\": \"  invalid_grant: refresh token revoked  \",\n"
 		"      \"is_gcp_tos\": false,\n"
 		"      \"ignoredSecretField\": {\"nested\": [1, true, null]}\n"
 		"    }\n"
@@ -235,6 +236,7 @@ int main(void) {
 	assert(res.accounts_loaded == 1u);
 	assert(!res.has_active_primary);
 	assert(!ls_ctx.logged_in);
+	assert(strcmp(res.auth_expired_reason, "invalid_grant: refresh token revoked") == 0);
 	assert(strcmp(loaded_store.accounts[0].display_name, "Expired \"User\"") == 0);
 
 	assert(csg_ls_batch1_dispatch(
@@ -260,6 +262,54 @@ int main(void) {
 		NULL, 0u, resp, sizeof(resp), &resp_len) == CSG_LS_RPC_OK);
 	assert(read_bytes_field(resp, resp_len, 1u, &sub, &sub_len));
 	assert(find_mendel_flag(sub, sub_len, "csg_authenticated", &v) && v == 0u);
+
+	/* 3b. Multiple expired accounts deduplicate and join reasons with '; ', root fallback works, active ignores stale reason */
+	const char *multi_expired_json =
+		"{"
+		"\"primary_index\": 0,"
+		"\"accounts\": ["
+		"{\"id\":\"e1\",\"email\":\"e1@example.com\",\"role\":\"primary\",\"state\":\"auth_expired\",\"auth_expired_reason\":\"token_revoked\"},"
+		"{\"id\":\"e2\",\"email\":\"e2@example.com\",\"role\":\"rotation\",\"state\":\"auth_expired\",\"authExpiredReason\":\"token_revoked\"},"
+		"{\"id\":\"e3\",\"email\":\"e3@example.com\",\"role\":\"rotation\",\"state\":\"auth_expired\",\"auth_expired_reason\":\"reauth_required\"}"
+		"]"
+		"}";
+	assert(csg_orch_accounts_load_json_buf(&loaded_store, multi_expired_json, strlen(multi_expired_json), &res) == CSG_ACCT_WIRE_OK);
+	assert(!res.has_active_primary);
+	assert(strcmp(res.auth_expired_reason, "token_revoked; reauth_required") == 0);
+
+	const char *root_fallback_json =
+		"{"
+		"\"primary_index\": 0,"
+		"\"auth_expired_reason\": \"oauth_client_disabled\","
+		"\"accounts\": ["
+		"{\"id\":\"e1\",\"email\":\"e1@example.com\",\"role\":\"primary\",\"state\":\"auth_expired\",\"auth_expired_reason\":\"\"}"
+		"]"
+		"}";
+	assert(csg_orch_accounts_load_json_buf(&loaded_store, root_fallback_json, strlen(root_fallback_json), &res) == CSG_ACCT_WIRE_OK);
+	assert(!res.has_active_primary);
+	assert(strcmp(res.auth_expired_reason, "oauth_client_disabled") == 0);
+
+	const char *empty_reason_json =
+		"{"
+		"\"primary_index\": 0,"
+		"\"accounts\": ["
+		"{\"id\":\"e1\",\"email\":\"e1@example.com\",\"role\":\"primary\",\"state\":\"auth_expired\",\"auth_expired_reason\":\"\"}"
+		"]"
+		"}";
+	assert(csg_orch_accounts_load_json_buf(&loaded_store, empty_reason_json, strlen(empty_reason_json), &res) == CSG_ACCT_WIRE_OK);
+	assert(!res.has_active_primary);
+	assert(res.auth_expired_reason[0] == '\0');
+
+	const char *active_ignores_reason_json =
+		"{"
+		"\"primary_index\": 0,"
+		"\"accounts\": ["
+		"{\"id\":\"a1\",\"email\":\"a1@example.com\",\"role\":\"primary\",\"state\":\"active\",\"auth_expired_reason\":\"stale_reason\"}"
+		"]"
+		"}";
+	assert(csg_orch_accounts_load_json_buf(&loaded_store, active_ignores_reason_json, strlen(active_ignores_reason_json), &res) == CSG_ACCT_WIRE_OK);
+	assert(res.has_active_primary);
+	assert(res.auth_expired_reason[0] == '\0');
 
 	/* 4. Missing file returns NOT_FOUND and sets logged_in=false */
 	assert(csg_orch_accounts_wire_ctx(

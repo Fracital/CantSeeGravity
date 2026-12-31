@@ -17440,6 +17440,99 @@ function setupWorkbenchZoom() {
     scheduleSweep();
     window.csgRunOverlaySafetySweep = runOverlaySafetySweep;
   }
+
+  /* Parity with agentic-patches 538b302: live CSS in-place swap and state hot-reload hooks. */
+  if (!window.__csgHotReloadBound && typeof window !== "undefined") {
+    window.__csgHotReloadBound = true;
+    window.__agyLiveGeneration = (Number(window.__agyLiveGeneration) || 0) + 1;
+
+    const LIVE_CSS_STYLE_ID = "agy-live-css";
+    const HOT_STATE_MIN_INTERVAL_MS = 15000;
+    let hotStateLastSyncAt = 0;
+    let hotStateInFlight = null;
+
+    const applyLiveCssInPlace = (cssText, meta) => {
+      if (typeof document === "undefined" || typeof cssText !== "string") return false;
+      const parent = document.head || document.documentElement;
+      if (!parent) return false;
+      let styleEl = document.getElementById(LIVE_CSS_STYLE_ID);
+      if (!styleEl) {
+        styleEl = document.createElement("style");
+        styleEl.id = LIVE_CSS_STYLE_ID;
+        styleEl.setAttribute("data-agy-own", "1");
+        parent.appendChild(styleEl);
+      }
+      const rev = meta && (meta.rev ?? meta.mtimeMs);
+      if (rev !== undefined && rev !== null && String(rev).length > 0) {
+        styleEl.setAttribute("data-agy-css-rev", String(rev));
+      }
+      if (styleEl.textContent === cssText) {
+        return false;
+      }
+      /* Mutate textContent in place so rules swap atomically without removing the style node. */
+      styleEl.textContent = cssText;
+      return true;
+    };
+
+    const hotReloadState = (opts = {}) => {
+      const force = Boolean(opts && opts.force);
+      const reason = opts && typeof opts.reason === "string" && opts.reason ? opts.reason : "manual";
+      const now = Date.now();
+      if (!force && now - hotStateLastSyncAt < HOT_STATE_MIN_INTERVAL_MS) {
+        return Promise.resolve({ skipped: true, changed: false, reason });
+      }
+      if (hotStateInFlight) return hotStateInFlight;
+      hotStateLastSyncAt = now;
+
+      const run = (async () => {
+        const generation = (Number(window.__agyLiveGeneration) || 0) + 1;
+        window.__agyLiveGeneration = generation;
+        if (typeof window.csgRefreshShellState === "function") {
+          try {
+            await window.csgRefreshShellState({ force, reason });
+          } catch (_) {}
+        }
+        if (typeof window.csgRunOverlaySafetySweep === "function") {
+          try {
+            window.csgRunOverlaySafetySweep();
+          } catch (_) {}
+        }
+        try {
+          window.dispatchEvent(
+            new CustomEvent("csg:hot-reload-state", { detail: { force, reason, generation } })
+          );
+        } catch (_) {}
+        return { skipped: false, changed: true, reason, generation };
+      })().finally(() => {
+        if (hotStateInFlight === run) hotStateInFlight = null;
+      });
+
+      hotStateInFlight = run;
+      return run;
+    };
+
+    const onLiveCssUpdate = (ev) => {
+      const detail = ev && ev.detail;
+      if (typeof detail === "string") {
+        applyLiveCssInPlace(detail);
+      } else if (detail && typeof detail.css === "string") {
+        applyLiveCssInPlace(detail.css, detail);
+      }
+    };
+
+    const onHotReloadEvent = (ev) => {
+      const detail = ev && ev.detail && typeof ev.detail === "object" ? ev.detail : {};
+      if (typeof detail.css === "string") {
+        applyLiveCssInPlace(detail.css, detail);
+      }
+      void hotReloadState({ force: true, reason: detail.reason || "event" });
+    };
+
+    window.__agyHotReloadCss = applyLiveCssInPlace;
+    window.__agyHotReloadState = hotReloadState;
+    window.addEventListener("agy:live-css-update", onLiveCssUpdate);
+    window.addEventListener("agy:hot-reload", onHotReloadEvent);
+  }
 }
 
 if (typeof document !== "undefined") {
