@@ -1122,6 +1122,13 @@ html.agy-bg-active.agy-bg-glass body.dark {
   color: #f87171;
 }
 
+/* Lift snow ridge cleanly above #agent-input-box's 1px top rounded border.
+   Because inset: 0 resolves to the padding box, ridge.y + 0.6px overlaps the border. */
+#agent-input-box > [data-testid="holiday-snow-overlay"] {
+  top: -2px !important;
+  bottom: 2px !important;
+}
+
 
 
 

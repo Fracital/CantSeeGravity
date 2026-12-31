@@ -18900,6 +18900,8 @@ button[data-agy-custom-model-icon="1"] > :first-child svg:not(.agy-model-logo) {
 [data-agy-nonblocking-auth="1"] {
   pointer-events: none !important;
   background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 [data-agy-nonblocking-auth="1"] [role="dialog"],
@@ -19004,11 +19006,24 @@ body[data-theme="dark"] .agy-collab-typing-pill {
 [data-testid="modal-backdrop"]:has(~ [data-modal-shell] [data-testid="post-onboarding-terms-body"]),
 [data-testid="modal-backdrop"]:has(~ [data-modal-shell] [data-testid="post-onboarding-welcome-modal"]),
 [data-testid="modal-backdrop"]:has(~ [data-modal-shell] [data-testid="nux-card"]),
+[data-testid="modal-backdrop"]:has(~ [data-agy-hidden-auth-overlay="1"]),
+[data-testid="modal-backdrop"]:has(~ * [data-agy-hidden-auth-overlay="1"]),
+[data-agy-hidden-auth-backdrop="1"],
+[data-agy-hidden-credit-block="1"],
 [data-testid="post-onboarding-terms-body"],
 [data-testid="post-onboarding-welcome-modal"] {
   opacity: 0 !important;
   pointer-events: none !important;
   visibility: hidden !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Never allow Settings modal or Accounts tab to become blurred or pointer-locked */
+[role="dialog"]:has(#agy-settings-accounts-view),
+[role="dialog"]:has(#agy-settings-tab-accounts) {
+  pointer-events: auto !important;
+  filter: none !important;
 }
 
 /* ---- Abstract v2 Custom Background Layer (zero layout/paint invalidation) ---- */
@@ -19066,17 +19081,14 @@ body[data-theme="dark"] .agy-collab-typing-pill {
   transform: translateZ(0) !important;
 }
 
-/* Keep native tooltips, permission alerts, Radix poppers, and floating portals
+/* Keep permission alerts, active Radix poppers, and open floating portals
    strictly above snow, frost, and custom background layers. */
-[role="tooltip"],
-[data-radix-popper-content-wrapper],
-[data-floating-ui-portal],
+[data-radix-popper-content-wrapper]:not([hidden]):not([data-state="closed"]),
+[data-floating-ui-portal]:not([hidden]):not([data-state="closed"]),
 .react-tooltip,
 [role="alert"]:not(#agy-setup-backdrop *),
-[role="dialog"],
-[role="alertdialog"],
-[role="menu"],
-[role="listbox"] {
+[role="dialog"]:not([hidden]):not([data-state="closed"]),
+[role="alertdialog"]:not([hidden]):not([data-state="closed"]) {
   z-index: 2147482000 !important;
 }
 
@@ -19188,10 +19200,32 @@ html.agy-bg-active.agy-bg-glass.agy-bg-glass [data-theme] {
    and forces per-card GPU readback + blur passes every animation frame) or to nested navs. */
 html.agy-bg-active.agy-bg-glass aside:not([role="dialog"] *),
 html.agy-bg-active.agy-bg-glass .sidebar:not([role="dialog"] *):not(aside *),
-html.agy-bg-active.agy-bg-glass .bg-sidebar:not([role="dialog"] *):not(aside *):not(.sidebar *) {
+html.agy-bg-active.agy-bg-glass .bg-sidebar:not([role="dialog"] *):not(aside *):not(.sidebar *):not([role="navigation"] *) {
   backdrop-filter: blur(min(var(--agy-panel-blur, 8px), 12px)) !important;
   -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 8px), 12px)) !important;
   isolation: isolate;
+}
+
+/* Sticky section headers inside the virtualized sidebar list must stay opaque in glass mode
+   so conversation rows scrolling behind them do not bleed through the header text. */
+html.agy-bg-active.agy-bg-glass [data-testid="conversation-list-sidebar"] [data-index]:has(> [data-testid="section-header"]),
+html.agy-bg-active.agy-bg-glass [data-testid="conversation-list-sidebar"] [data-testid="section-header"],
+html.agy-bg-active.agy-bg-glass [data-testid="conversation-list-sidebar"] [data-testid="section-header"] .bg-sidebar,
+html.agy-bg-active.agy-bg-glass [data-testid="bottom-sticky-shelves"] {
+  --sidebar: var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) !important;
+  --color-sidebar: var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) !important;
+  background-color: var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.agy-bg-active.agy-bg-glass:is(.agy-theme-light, .light) [data-testid="conversation-list-sidebar"] [data-index]:has(> [data-testid="section-header"]),
+html.agy-bg-active.agy-bg-glass:is(.agy-theme-light, .light) [data-testid="conversation-list-sidebar"] [data-testid="section-header"],
+html.agy-bg-active.agy-bg-glass:is(.agy-theme-light, .light) [data-testid="conversation-list-sidebar"] [data-testid="section-header"] .bg-sidebar,
+html.agy-bg-active.agy-bg-glass:is(.agy-theme-light, .light) [data-testid="bottom-sticky-shelves"] {
+  --sidebar: var(--agy-theme-sidebar, var(--agy-theme-bg, #f6f6f7)) !important;
+  --color-sidebar: var(--agy-theme-sidebar, var(--agy-theme-bg, #f6f6f7)) !important;
+  background-color: var(--agy-theme-sidebar, var(--agy-theme-bg, #f6f6f7)) !important;
 }
 
 /* Neutralize Antigravity's outer .surface-composer 4px/5px --onyx-frame collar and opaque background
@@ -19765,6 +19799,102 @@ html.agy-bg-active.agy-bg-glass.light .agy-effort-flyout {
   line-height: 1.35;
 }
 
+.agy-ap-identity-row {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+
+.agy-ap-identity-avatar-btn {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--agy-m3-text) 18%, transparent);
+  background: color-mix(in srgb, var(--agy-m3-text) 6%, transparent);
+  cursor: pointer;
+  overflow: hidden;
+  flex: none;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.agy-ap-identity-avatar-btn:hover,
+.agy-ap-identity-avatar-btn:focus-visible,
+.agy-ap-identity-avatar-btn.is-dragover {
+  border-color: var(--agy-theme-accent, var(--agy-m3-text));
+  transform: scale(1.04);
+  outline: none;
+}
+
+.agy-ap-identity-avatar {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.agy-ap-identity-avatar-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  background: rgba(8, 6, 12, 0.58);
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.agy-ap-identity-avatar-btn:hover .agy-ap-identity-avatar-overlay,
+.agy-ap-identity-avatar-btn:focus-visible .agy-ap-identity-avatar-overlay,
+.agy-ap-identity-avatar-btn.is-dragover .agy-ap-identity-avatar-overlay {
+  opacity: 1;
+}
+
+.agy-ap-identity-fields {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agy-ap-identity-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.agy-ap-identity-input {
+  flex: 1 1 140px;
+  min-width: 120px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--agy-m3-text) 16%, transparent);
+  background: color-mix(in srgb, var(--agy-m3-text) 5%, transparent);
+  color: var(--agy-m3-text);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.agy-ap-identity-badge-input {
+  flex: 0 1 92px;
+  min-width: 72px;
+  height: 26px;
+  font-size: 12px;
+}
+
+.agy-ap-identity-input:focus {
+  border-color: color-mix(in srgb, var(--agy-m3-text) 38%, transparent);
+}
+
 .agy-ap-head {
   display: flex;
   align-items: center;
@@ -19974,6 +20104,81 @@ html.agy-bg-active.agy-bg-glass.light .agy-effort-flyout {
   color: var(--agy-m3-text);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48);
   animation: agy-dialog-in 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+#agy-confirm-modal-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147482600 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  pointer-events: auto !important;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.62);
+  animation: agy-fade-in 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+#agy-confirm-modal {
+  width: min(400px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  border: 1px solid var(--agy-m3-border);
+  background: var(--agy-m3-surface);
+  color: var(--agy-m3-text);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48);
+  animation: agy-dialog-in 180ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.agy-confirm-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--agy-m3-text);
+  word-break: break-word;
+}
+
+.agy-confirm-body {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--agy-m3-text-muted);
+}
+
+.agy-confirm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.agy-confirm-btn {
+  appearance: none;
+  border: 1px solid var(--agy-m3-border);
+  border-radius: 8px;
+  padding: 6px 14px;
+  background: transparent;
+  color: var(--agy-m3-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.agy-confirm-btn:hover {
+  background: var(--agy-theme-hover-bg, var(--agy-m3-surface-hover));
+}
+
+.agy-confirm-danger {
+  border-color: rgba(217, 48, 37, 0.45);
+  background: #d93025;
+  color: #ffffff;
+}
+
+.agy-confirm-danger:hover {
+  background: #c5221f;
 }
 
 @keyframes agy-fade-in {
@@ -20897,7 +21102,7 @@ html.light .agy-add-acct-status[data-error="1"] {
 
 /* Main sidebar bottom-left Claude 1:1 profile bar (below Settings and SSH: devbox) */
 [data-agy-hidden-native-settings="1"],
-[data-agy-hidden-native-settings-wrap="1"],
+[data-agy-hidden-native-settings-wrap="1"]:not(:has([data-agy-role="ssh-pill"])),
 html[data-agy-sidebar-visible="1"] .agy-tabstrip-profile,
 html[data-agy-tabbar-enabled="1"] [data-agy-hidden-sidebar-pinned="1"],
 html[data-agy-tabbar-enabled="1"] [data-testid="conversation-row-sidebar"][data-pinned="true"] {
@@ -21614,8 +21819,7 @@ html.agy-theme-light {
   background: var(--agy-tabstrip-bg);
   color: var(--agy-tabstrip-fg);
   border: 0 solid var(--agy-tabstrip-border);
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  contain: layout style;
   font-family: "Google Sans", "Inter", system-ui, -apple-system, sans-serif;
   user-select: none;
 }
@@ -22002,9 +22206,7 @@ html[data-agy-hide-secondary-sidebar="1"] [data-testid="sidebar-peek-hot-zone"] 
   padding: 0;
   border: 1px solid var(--agy-tabstrip-border);
   border-radius: 7px;
-  background: color-mix(in srgb, var(--agy-tabstrip-bg) 82%, transparent);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--agy-tabstrip-bg) 94%, transparent);
   color: var(--agy-tabstrip-fg);
   cursor: pointer;
   flex: 0 0 auto;
@@ -22045,7 +22247,7 @@ html[data-agy-hide-secondary-sidebar="1"] [data-testid="sidebar-peek-hot-zone"] 
   min-height: 0;
   align-items: center;
   gap: 2px;
-  overflow-x: auto;
+  overflow-x: hidden;
   overflow-y: hidden;
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;
@@ -22167,7 +22369,7 @@ html[data-agy-hide-secondary-sidebar="1"] [data-testid="sidebar-peek-hot-zone"] 
 }
 
 .agy-tab-group-name {
-  max-width: 110px;
+  max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
   line-height: 1.2;
@@ -22209,7 +22411,7 @@ html[data-agy-hide-secondary-sidebar="1"] [data-testid="sidebar-peek-hot-zone"] 
   gap: 4px;
   height: 24px;
   min-width: 0;
-  max-width: 132px;
+  max-width: 260px;
   padding: 0 22px 0 8px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -22220,7 +22422,7 @@ html[data-agy-hide-secondary-sidebar="1"] [data-testid="sidebar-peek-hot-zone"] 
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   overflow: hidden;
   -webkit-user-drag: none;
   touch-action: none;
@@ -23117,7 +23319,7 @@ html:not([data-agy-sidebar-hidden="1"]) #agy-sidebar-restore-pill {
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
-  backdrop-filter: blur(18px);
+  contain: layout style;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 }
 
@@ -24340,12 +24542,28 @@ html.light [role="listbox"]:has([data-testid="model-selector-scroll-container"])
   z-index: 2147482200 !important;
 }
 
+/* Hide lingering inline native effort submenus while an injected Kali/provider flyout is open. */
+[data-agy-flyout-open="1"] [role="menu"]:has([data-testid="orchestrator-picker-effort"]):not(:has([data-testid="orchestrator-picker-row"])):not(:has([data-testid="orchestrator-picker-default"])),
+[data-agy-flyout-open="1"] [role="menu"]:has([data-testid="model-selector-effort-header"]):not(:has([data-testid="model-selector-scroll-container"])),
+[data-agy-flyout-open="1"] [role="menu"]:has([data-testid="model-selector-effort-option"]):not(:has([data-testid="model-selector-scroll-container"])) {
+  display: none !important;
+  pointer-events: none !important;
+}
+
 .agy-effort-flyout[data-side="right"] {
   --transform-origin: left top;
 }
 
 .agy-effort-flyout[data-side="left"] {
   --transform-origin: right top;
+}
+
+.agy-effort-flyout[data-side="right"][data-valign="up"] {
+  --transform-origin: left bottom;
+}
+
+.agy-effort-flyout[data-side="left"][data-valign="up"] {
+  --transform-origin: right bottom;
 }
 
 .agy-effort-flyout[data-starting-style] {
@@ -26420,6 +26638,45 @@ html.agy-custom-theme-active[data-agy-theme] .agy-rmcp-card {
   outline: none;
 }
 
+.agy-env-picker-error-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 4px 6px;
+}
+
+.agy-env-picker-error-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--agy-theme-fg-muted, var(--muted-foreground, rgba(255, 255, 255, 0.72)));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agy-env-picker-retry-btn {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border, var(--agy-theme-border, rgba(255, 255, 255, 0.18)));
+  background: transparent;
+  color: var(--agy-theme-fg, var(--foreground, #ffffff));
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.agy-env-picker-retry-btn:hover,
+.agy-env-picker-retry-btn:focus-visible {
+  background: color-mix(in srgb, var(--agy-theme-fg, #ffffff) 12%, transparent);
+  outline: none;
+}
+
 .agy-env-picker-chevron {
   flex: 0 0 14px;
   width: 14px;
@@ -26430,14 +26687,11 @@ html.agy-custom-theme-active[data-agy-theme] .agy-rmcp-card {
   opacity: 0.65;
 }
 
-/* SSH dropdown Dev Environments section */
+/* SSH dropdown Dev Environments section (unified with .agy-env-picker-* layout) */
 .agy-ssh-dev-envs-section {
-  border-top: 1px solid var(--border, var(--agy-theme-border, var(--agy-m3-border)));
-  margin-top: 4px;
-  padding-top: 6px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 1px;
 }
 
 .agy-ssh-dev-envs-header {
@@ -26926,6 +27180,249 @@ html.agy-custom-theme-active[data-agy-theme] .agy-rmcp-card {
   font-size: 11px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   color: var(--agy-theme-fg-muted, var(--muted-foreground, var(--agy-m3-text-muted)));
+}
+
+/* Seamless sidebar divider: remove resting vertical borders and shadows along the
+   sidebar edge, split shell, inset shell, and resize sash while keeping dialogs,
+   popovers, and the composer card untouched. */
+[role="navigation"][aria-label="Sidebar"]:not([role="dialog"] *):not([role="alertdialog"] *):not([role="menu"] *):not([role="listbox"] *),
+aside[aria-label="Sidebar"]:not([role="dialog"] *):not([role="alertdialog"] *):not([role="menu"] *):not([role="listbox"] *),
+[data-testid="sidebar"]:not([role="dialog"] *):not([role="alertdialog"] *):not([role="menu"] *):not([role="listbox"] *),
+[data-agy-native-sidebar-wrap="1"]:not([role="dialog"] *):not([role="alertdialog"] *):not([role="menu"] *):not([role="listbox"] *),
+.sidebar:not([role="dialog"] *):not([role="alertdialog"] *):not([role="menu"] *):not([role="listbox"] *) {
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-left-width: 0 !important;
+  border-right-width: 0 !important;
+  border-left-color: transparent !important;
+  border-right-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.agy-inset-shell:not([role="dialog"] *):not([role="alertdialog"] *):not([role="menu"] *):not([role="listbox"] *),
+[data-testid="sidebar-split"]:not([role="dialog"] *):not([role="alertdialog"] *):not([role="menu"] *):not([role="listbox"] *),
+[data-agy-native-shell="1"]:not([role="dialog"] *):not([role="alertdialog"] *):not([role="menu"] *):not([role="listbox"] *) {
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-left-width: 0 !important;
+  border-right-width: 0 !important;
+  border-left-color: transparent !important;
+  border-right-color: transparent !important;
+  box-shadow: none !important;
+}
+
+[data-testid="sidebar-sash"]:not([role="dialog"] *):not([role="alertdialog"] *),
+[data-agy-native-sidebar-resizer="1"]:not([role="dialog"] *):not([role="alertdialog"] *) {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  cursor: col-resize;
+  transition: background-color 140ms ease;
+}
+
+[data-testid="sidebar-sash"]:not([role="dialog"] *):not([role="alertdialog"] *)::before,
+[data-testid="sidebar-sash"]:not([role="dialog"] *):not([role="alertdialog"] *)::after,
+[data-agy-native-sidebar-resizer="1"]:not([role="dialog"] *):not([role="alertdialog"] *)::before,
+[data-agy-native-sidebar-resizer="1"]:not([role="dialog"] *):not([role="alertdialog"] *)::after {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  transition: background-color 140ms ease;
+}
+
+[data-testid="sidebar-sash"]:not([role="dialog"] *):not([role="alertdialog"] *):is(:hover, :active, :focus-visible, [data-dragging="true"], [data-active="true"]),
+[data-agy-native-sidebar-resizer="1"]:not([role="dialog"] *):not([role="alertdialog"] *):is(:hover, :active, :focus-visible, [data-dragging="true"], [data-active="true"]) {
+  background-color: color-mix(in srgb, var(--agy-theme-accent, var(--agy-m3-accent, #8ab4f8)) 24%, transparent) !important;
+  cursor: col-resize;
+}
+
+[data-testid="sidebar-sash"]:not([role="dialog"] *):not([role="alertdialog"] *):is(:hover, :active, :focus-visible, [data-dragging="true"], [data-active="true"])::before,
+[data-testid="sidebar-sash"]:not([role="dialog"] *):not([role="alertdialog"] *):is(:hover, :active, :focus-visible, [data-dragging="true"], [data-active="true"])::after,
+[data-agy-native-sidebar-resizer="1"]:not([role="dialog"] *):not([role="alertdialog"] *):is(:hover, :active, :focus-visible, [data-dragging="true"], [data-active="true"])::before,
+[data-agy-native-sidebar-resizer="1"]:not([role="dialog"] *):not([role="alertdialog"] *):is(:hover, :active, :focus-visible, [data-dragging="true"], [data-active="true"])::after {
+  background-color: color-mix(in srgb, var(--agy-theme-accent, var(--agy-m3-accent, #8ab4f8)) 28%, transparent) !important;
+}
+
+/* Per-surface customizable backgrounds (code blocks, markdown, bubbles, composer, sidebar, cards, top bar, dialogs) */
+.agy-surf-fx-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.agy-surf-fx-canvas,
+.agy-surf-fx-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.agy-ap-surfaces-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--agy-theme-border, var(--agy-m3-divider, rgba(255, 255, 255, 0.1)));
+}
+
+.agy-surf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.agy-surf-hint,
+.agy-surf-desc {
+  font-size: 11px;
+  color: var(--agy-theme-fg-muted, var(--agy-m3-text-muted, rgba(255, 255, 255, 0.6)));
+  line-height: 1.35;
+}
+
+.agy-surf-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.agy-surf-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  font-size: 11px;
+  border-radius: 999px;
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14));
+  background: var(--agy-theme-card, rgba(255, 255, 255, 0.04));
+  color: var(--agy-theme-fg, inherit);
+  cursor: pointer;
+}
+
+.agy-surf-tab.is-active {
+  border-color: var(--agy-theme-accent, #ff2e93);
+  background: color-mix(in srgb, var(--agy-theme-accent, #ff2e93) 20%, transparent);
+}
+
+.agy-surf-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.08));
+}
+
+.agy-surf-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.agy-surf-wp-row {
+  gap: 6px;
+}
+
+.agy-surf-wp-row .agy-bg-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.agy-surf-upload-btn {
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.agy-surf-color-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.agy-surf-hex {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.agy-surf-reset-btn {
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
+.agy-surf-shader-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.agy-surf-shader-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 6px;
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.12));
+  background: rgba(0, 0, 0, 0.2);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.agy-surf-shader-card.is-active {
+  border-color: var(--agy-theme-accent, #ff2e93);
+  box-shadow: 0 0 0 1px var(--agy-theme-accent, #ff2e93);
+}
+
+.agy-surf-shader-swatch {
+  display: block;
+  width: 100%;
+  height: 28px;
+  border-radius: 4px;
+}
+
+.agy-surf-shader-name {
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agy-voice-advanced {
+  margin-top: 10px;
+  border-top: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.1));
+  padding-top: 8px;
+}
+
+.agy-voice-advanced-summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--agy-theme-muted, rgba(255, 255, 255, 0.72));
+  user-select: none;
+  padding: 4px 0;
+}
+
+.agy-voice-advanced-summary:hover {
+  color: var(--agy-theme-fg, rgba(255, 255, 255, 0.95));
 }
 
 /*
@@ -27851,16 +28348,13 @@ svg.agy-model-logo:not(.agy-composer-model-icon) {
   --font-size: 14px;
 }
 
-/* Workbench zoom layer isolation: scale content pane; keep titlebar, traffic lights, and sidebar chrome in device pixels. */
+/* Workbench zoom layer: html owns the single authoritative zoom factor; keep inner panes at 1 so content never double-zooms (factor^2). */
 #agy-browser-tabstrip,
 .agy-tabstrip-wincontrols,
-#sidebar-pane {
-  zoom: 1;
-}
-
+#sidebar-pane,
 #main-sheet #agy-home,
 #page-container {
-  zoom: var(--csg-zoom-factor, 1);
+  zoom: 1;
 }
 
 /* Transparent parent chain (live.css:2197-2248): backdrop-filter is invisible over an opaque parent */
@@ -28647,10 +29141,10 @@ body.dark,
   --csg-selection-ring: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 35%, transparent);
   --csg-selection-tint: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 10%, transparent);
   --onyx-selected: #1F1F24;
-  --glass-border: rgba(255, 255, 255, 0.07);
-  --glass-highlight: rgba(255, 255, 255, 0.06);
-  --border: rgba(255, 255, 255, 0.06);
-  --card-border: rgba(255, 255, 255, 0.08);
+  --glass-border: rgb(255 255 255 / 0.085);
+  --glass-highlight: rgb(255 255 255 / 0.085);
+  --border: rgb(255 255 255 / 0.06);
+  --card-border: rgb(255 255 255 / 0.08);
 }
 
 html.agy-bg-active.agy-bg-glass,
@@ -28860,6 +29354,13 @@ html.agy-bg-active.agy-bg-glass body.dark {
 
 .csg-qr-status-failed {
   color: #f87171;
+}
+
+/* Lift snow ridge cleanly above #agent-input-box's 1px top rounded border.
+   Because inset: 0 resolves to the padding box, ridge.y + 0.6px overlaps the border. */
+#agent-input-box > [data-testid="holiday-snow-overlay"] {
+  top: -2px !important;
+  bottom: 2px !important;
 }
 
 

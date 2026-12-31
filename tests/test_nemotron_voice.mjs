@@ -161,8 +161,8 @@ assert.equal(DEFAULT_CONFIG.micGain, 100);
 assert.equal(DEFAULT_CONFIG.chimeVolume, 70);
 assert.equal(DEFAULT_CONFIG.masterMuted, false);
 assert.equal(DEFAULT_CONFIG.asrEngine, "auto");
-assert.equal(DEFAULT_CONFIG.computeUrl, "http://127.0.0.1:18765");
-assert.equal(DEFAULT_CONFIG.companionPort, 18764);
+assert.equal(DEFAULT_CONFIG.computeUrl, "");
+assert.equal(DEFAULT_CONFIG.companionPort, 0);
 assert.equal(DEFAULT_CONFIG.inputDeviceId, "");
 assert.equal(DEFAULT_CONFIG.outputDeviceId, "");
 

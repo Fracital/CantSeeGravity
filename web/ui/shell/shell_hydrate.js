@@ -16968,6 +16968,7 @@ function setupWorkbenchZoom() {
     const TOOLTIP_SEL = "[data-csg-tooltip], [data-tooltip-content], [data-tooltip-id]";
     let tipEl = null;
     let tipTimer = null;
+    let pendingAnchor = null;
     let activeAnchor = null;
 
     const stripNativeTitles = () => {
@@ -17020,6 +17021,7 @@ function setupWorkbenchZoom() {
         clearTimeout(tipTimer);
         tipTimer = null;
       }
+      pendingAnchor = null;
       if (activeAnchor && tipEl && tipEl.id) {
         const ids = (activeAnchor.getAttribute("aria-describedby") || "")
           .split(/\s+/)
@@ -17093,12 +17095,19 @@ function setupWorkbenchZoom() {
         positionTooltip(anchor);
         return;
       }
+      if (!immediate && pendingAnchor === anchor && tipTimer) {
+        return;
+      }
       if (tipTimer) clearTimeout(tipTimer);
       if (immediate) {
+        pendingAnchor = null;
+        tipTimer = null;
         positionTooltip(anchor);
       } else {
+        pendingAnchor = anchor;
         tipTimer = setTimeout(() => {
           tipTimer = null;
+          pendingAnchor = null;
           positionTooltip(anchor);
         }, HOVER_DELAY_MS);
       }
@@ -17115,13 +17124,17 @@ function setupWorkbenchZoom() {
       return null;
     };
 
-    document.addEventListener("pointerover", (ev) => {
+    const onPointerEnterLike = (ev) => {
       const el = ev.target instanceof Element ? ev.target.closest(TOOLTIP_SEL) : null;
       if (el) {
         if (el.hasAttribute("title")) el.removeAttribute("title");
         scheduleShow(el, false);
       }
-    }, true);
+    };
+    document.addEventListener("pointerover", onPointerEnterLike, true);
+    document.addEventListener("pointerenter", onPointerEnterLike, true);
+    document.addEventListener("mouseover", onPointerEnterLike, true);
+    document.addEventListener("mouseenter", onPointerEnterLike, true);
 
     document.addEventListener("pointermove", (ev) => {
       const el = ev.target instanceof Element ? ev.target.closest(TOOLTIP_SEL) : null;
@@ -17137,12 +17150,19 @@ function setupWorkbenchZoom() {
       }
     }, { capture: true, passive: true });
 
-    document.addEventListener("pointerout", (ev) => {
+    const onPointerLeaveLike = (ev) => {
       const el = ev.target instanceof Element ? ev.target.closest(TOOLTIP_SEL) : null;
       if (!el) return;
+      if ((ev.type === "pointerleave" || ev.type === "mouseleave") && ev.target !== el) {
+        return;
+      }
       const related = ev.relatedTarget instanceof Element ? ev.relatedTarget.closest(TOOLTIP_SEL) : null;
       if (related !== el) hideTooltip();
-    }, true);
+    };
+    document.addEventListener("pointerout", onPointerLeaveLike, true);
+    document.addEventListener("pointerleave", onPointerLeaveLike, true);
+    document.addEventListener("mouseout", onPointerLeaveLike, true);
+    document.addEventListener("mouseleave", onPointerLeaveLike, true);
 
     document.addEventListener("focusin", (ev) => {
       const el = ev.target instanceof Element ? ev.target.closest(TOOLTIP_SEL) : null;

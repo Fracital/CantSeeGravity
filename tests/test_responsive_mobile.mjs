@@ -9,7 +9,9 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const useDistFlag = args.includes("--dist");
 const outDirIdx = args.indexOf("--out-dir");
@@ -17,9 +19,9 @@ const OUT_DIR = outDirIdx >= 0 && args[outDirIdx + 1]
   ? path.resolve(args[outDirIdx + 1])
   : "/home/user/.gemini/antigravity/brain/700e0b21-3a73-45f2-af83-05d466b11d1e";
 
-const DIST_ROOT = path.resolve("dist/web");
-const SHELL_ROOT = path.resolve("web/ui/shell");
-const UI_ROOT = path.resolve("web/ui");
+const DIST_ROOT = path.join(REPO_ROOT, "dist/web");
+const SHELL_ROOT = path.join(REPO_ROOT, "web/ui/shell");
+const UI_ROOT = path.join(REPO_ROOT, "web/ui");
 const PREFER_DIST = useDistFlag || fs.existsSync(path.join(DIST_ROOT, "ui/mobile/responsive_mobile.js"));
 
 const MIME = {
