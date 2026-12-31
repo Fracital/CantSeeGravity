@@ -107,7 +107,7 @@
   overflow: visible;
   pointer-events: none;
   contain: layout style;
-  z-index: 2147482000;
+  z-index: 2147483000;
   font-family: var(--font-sans, "Google Sans Flex", "Google Sans", system-ui, -apple-system, sans-serif);
   font-size: 12px;
   font-weight: 450;
@@ -133,7 +133,7 @@
   max-height: calc(100vh - 96px);
   box-sizing: border-box;
   pointer-events: auto;
-  z-index: 2147482000;
+  z-index: 2147483001;
 }
 
 .csg-modelpop-live .csg-model-picker-panel {
@@ -173,9 +173,23 @@
 }
 
 @media (max-width: 767px) {
+  .csg-modelpop-live.csg-modelpop-layer {
+    width: 100vw !important;
+    height: 100dvh !important;
+    z-index: 2147483000 !important;
+    background: rgba(5, 0, 10, 0.72) !important;
+    backdrop-filter: blur(4px) !important;
+    -webkit-backdrop-filter: blur(4px) !important;
+  }
+
   .csg-modelpop-live .csg-model-picker-panel {
-    min-width: min(320px, calc(100vw - 16px));
-    max-width: calc(100vw - 16px);
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    background-color: var(--popover, var(--agy-theme-card, #0f0011)) !important;
+    z-index: 2147483001 !important;
   }
 
   .csg-modelpop-live .agy-overlay-item,

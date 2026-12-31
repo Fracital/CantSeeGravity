@@ -6,6 +6,9 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   OrchestratorChatBridge,
   encodeCsg1Packet,
@@ -13,6 +16,42 @@ import {
   encodeSendUserMessageFrame,
   CSG_ORCH_WIRE_MAGIC
 } from "./orchestrator_bridge.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, "../../..");
+
+function resolveOrBuildHeadlessBinary() {
+  const candidates = [
+    process.argv[2],
+    path.join(repoRoot, "build", "csg_orchestrator_headless"),
+    "/tmp/csg_orchestrator_headless"
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  const outPath = "/tmp/csg_orchestrator_headless";
+  const srcs = [
+    "src/orchestrator/csg_orchestrator_headless.c",
+    "src/orchestrator/csg_orchestrator.c",
+    "src/orchestrator/csg_orchestrator_proto.c",
+    "src/orchestrator/csg_orch_adapter_bridge.c",
+    "src/adapter/csg_tool_adapter.c",
+    "src/net/csg_socket.c",
+    "src/net/csg_transport.c",
+    "src/accounts/csg_accounts.c",
+    "src/providers/csg_provider_table.c",
+    "src/providers/csg_harness.c",
+    "src/providers/csg_request_builder.c",
+    "src/providers/csg_cred_store.c",
+    "src/infra/csg_device_trust.c",
+    "src/sync/csg_sync.c"
+  ];
+  execFileSync("cc", ["-std=c11", "-Isrc", "-Iinclude", ...srcs, "-o", outPath], {
+    cwd: repoRoot,
+    stdio: "pipe"
+  });
+  return outPath;
+}
 
 /* 1. Verify JS CSG1 + ORCH binary packet encoding & CRC32 round-trip */
 const orchBytes = encodeSendUserMessageFrame({
@@ -34,7 +73,7 @@ corrupted[corrupted.length - 1] ^= 0xff;
 assert.equal(decodeCsg1Packet(corrupted), null, "Corrupted CSG1 packet must fail CRC32");
 
 /* 2. Run the real C11 headless binary over CSG1 transport and pipe NDJSON into OrchestratorChatBridge */
-const bin = process.argv[2] || "/tmp/csg_orchestrator_headless";
+const bin = resolveOrBuildHeadlessBinary();
 const ndjson = execFileSync(bin, ["--udp"], { encoding: "utf8" });
 
 const sentPackets = [];

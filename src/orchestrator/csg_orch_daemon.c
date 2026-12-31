@@ -678,6 +678,10 @@ static bool is_allowed_ui_port(const char *s) {
 static bool is_allowed_origin(const char *origin) {
 	if (!origin || origin[0] == '\0') return false;
 	if (strcmp(origin, "https://cantseegravity.int.eli.gift") == 0) return true;
+	if (strcmp(origin, "https://kali.best") == 0) return true;
+	if (strcmp(origin, "https://www.kali.best") == 0) return true;
+	if (strcmp(origin, "https://elektron-app.pages.dev") == 0) return true;
+	if (strcmp(origin, "https://elektron-389.pages.dev") == 0) return true;
 	if (strncmp(origin, "http://127.0.0.1:", 17) == 0 && is_allowed_ui_port(origin + 17)) return true;
 	if (strncmp(origin, "http://localhost:", 17) == 0 && is_allowed_ui_port(origin + 17)) return true;
 	return false;
@@ -750,14 +754,128 @@ static void send_options_204(int fd) {
 }
 
 static bool is_valid_sticker_filename(const char *name) {
-	if (!name) return false;
-	/* Strictly match ^file_[0-9]{7}\.gif$ (length 16) */
-	if (strlen(name) != 16u) return false;
-	if (strncmp(name, "file_", 5) != 0) return false;
-	for (size_t i = 5u; i < 12u; i++) {
-		if (!isdigit((unsigned char)name[i])) return false;
+	if (!name || name[0] == '\0' || name[0] == '.') return false;
+	size_t len = strlen(name);
+	if (len < 5u || len > 64u) return false;
+	for (size_t i = 0u; i < len; i++) {
+		unsigned char c = (unsigned char)name[i];
+		if (!(isalnum(c) || c == '.' || c == '_' || c == '-')) return false;
+		if (c == '.' && i + 1u < len && name[i + 1u] == '.') return false;
 	}
-	return strcmp(name + 12u, ".gif") == 0;
+	const char *dot = strrchr(name, '.');
+	if (!dot || dot == name) return false;
+	return strcasecmp(dot, ".gif") == 0 ||
+	       strcasecmp(dot, ".png") == 0 ||
+	       strcasecmp(dot, ".webp") == 0;
+}
+
+static const char *sticker_content_type(const char *name) {
+	if (!name) return "application/octet-stream";
+	const char *dot = strrchr(name, '.');
+	if (!dot) return "application/octet-stream";
+	if (strcasecmp(dot, ".png") == 0) return "image/png";
+	if (strcasecmp(dot, ".webp") == 0) return "image/webp";
+	return "image/gif";
+}
+
+static bool resolve_sticker_from_manifest(
+	const char *dir,
+	const char *sname,
+	char *out_name,
+	size_t out_cap
+) {
+	if (!dir || !sname || !out_name || out_cap < 16u) return false;
+	out_name[0] = '\0';
+	const char *dot = strrchr(sname, '.');
+	if (!dot || dot == sname) return false;
+	size_t id_len = (size_t)(dot - sname);
+	if (id_len == 0u || id_len > 8u) return false;
+	for (size_t i = 0u; i < id_len; i++) {
+		if (!isdigit((unsigned char)sname[i])) return false;
+	}
+	char mpath[512];
+	int mplen = snprintf(mpath, sizeof(mpath), "%s/stickers.json", dir);
+	if (mplen <= 0 || (size_t)mplen >= sizeof(mpath)) return false;
+	int mfd = open(mpath, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+	if (mfd < 0) return false;
+	struct stat mst;
+	if (fstat(mfd, &mst) != 0 || !S_ISREG(mst.st_mode) || mst.st_size <= 0 || mst.st_size > 65536) {
+		close(mfd);
+		return false;
+	}
+	char buf[65537];
+	size_t total = 0u;
+	while (total < (size_t)mst.st_size && total + 1u < sizeof(buf)) {
+		ssize_t r = read(mfd, buf + total, sizeof(buf) - 1u - total);
+		if (r <= 0) break;
+		total += (size_t)r;
+	}
+	close(mfd);
+	buf[total] = '\0';
+	char key[24];
+	int klen = snprintf(key, sizeof(key), "\"%.*s\"", (int)id_len, sname);
+	if (klen <= 0 || (size_t)klen >= sizeof(key)) return false;
+	const char *p = strstr(buf, key);
+	if (!p) return false;
+	const char *brace = strchr(p + klen, '{');
+	if (!brace) return false;
+	const char *end = strchr(brace, '}');
+	if (!end) return false;
+	const char *g = strstr(brace, "\"gif\"");
+	if (!g || g >= end) return false;
+	g = strchr(g + 5, '"');
+	if (!g || g >= end) return false;
+	g++;
+	const char *gend = strchr(g, '"');
+	if (!gend || gend >= end) return false;
+	size_t glen = (size_t)(gend - g);
+	if (glen == 0u || glen >= out_cap) return false;
+	memcpy(out_name, g, glen);
+	out_name[glen] = '\0';
+	if (!is_valid_sticker_filename(out_name)) {
+		out_name[0] = '\0';
+		return false;
+	}
+	return true;
+}
+
+static int open_sticker_fd(const char *sname, const char **out_ctype) {
+	if (!is_valid_sticker_filename(sname)) return -1;
+	const char *dirs[2];
+	size_t ndirs = 0u;
+	char home_dir[512];
+	const char *home = getenv("HOME");
+	if (home && home[0] != '\0') {
+		int hlen = snprintf(home_dir, sizeof(home_dir), "%s/.local/share/antigravity-patch/stickers", home);
+		if (hlen > 0 && (size_t)hlen < sizeof(home_dir)) {
+			dirs[ndirs++] = home_dir;
+		}
+	}
+	dirs[ndirs++] = "/home/dev/NekoWaifu-gif";
+
+	for (size_t i = 0u; i < ndirs; i++) {
+		char spath[640];
+		int slen = snprintf(spath, sizeof(spath), "%s/%s", dirs[i], sname);
+		if (slen > 0 && (size_t)slen < sizeof(spath)) {
+			int fd = open(spath, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+			if (fd >= 0) {
+				if (out_ctype) *out_ctype = sticker_content_type(sname);
+				return fd;
+			}
+		}
+		char mapped[80];
+		if (resolve_sticker_from_manifest(dirs[i], sname, mapped, sizeof(mapped))) {
+			slen = snprintf(spath, sizeof(spath), "%s/%s", dirs[i], mapped);
+			if (slen > 0 && (size_t)slen < sizeof(spath)) {
+				int fd = open(spath, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+				if (fd >= 0) {
+					if (out_ctype) *out_ctype = sticker_content_type(mapped);
+					return fd;
+				}
+			}
+		}
+	}
+	return -1;
 }
 
 static void send_http_public_cached(
@@ -3768,6 +3886,7 @@ static size_t render_models_json(char *out, size_t cap) {
 		out, cap,
 		"{\"ok\":true,\"models\":["
 		"{\"id\":\"orchestrator\",\"label\":\"Orchestrator\",\"family\":\"antigravity\",\"provider\":\"antigravity\",\"is_orchestrator\":true,\"usable\":true},"
+		"{\"id\":\"gemini-carbon\",\"label\":\"Gemini Carbon\",\"family\":\"gemini\",\"provider\":\"antigravity\",\"is_orchestrator\":false,\"usable\":true},"
 		"{\"id\":\"gemini-neon-medium\",\"label\":\"Gemini Neon Medium\",\"family\":\"gemini\",\"provider\":\"antigravity\",\"is_orchestrator\":false,\"usable\":true},"
 		"{\"id\":\"gemini-neon-low\",\"label\":\"Gemini Neon Low\",\"family\":\"gemini\",\"provider\":\"antigravity\",\"is_orchestrator\":false,\"usable\":true},"
 		"{\"id\":\"gemini-helium-medium\",\"label\":\"Gemini Helium Medium\",\"family\":\"gemini\",\"provider\":\"antigravity\",\"is_orchestrator\":false,\"usable\":true},"
@@ -3776,7 +3895,7 @@ static size_t render_models_json(char *out, size_t cap) {
 		"{\"id\":\"gemini-hydrogen-low\",\"label\":\"Gemini Hydrogen Low\",\"family\":\"gemini\",\"provider\":\"antigravity\",\"is_orchestrator\":false,\"usable\":true},"
 		"{\"id\":\"claude-sonnet-5-5\",\"label\":\"Claude Sonnet 5.5\",\"family\":\"claude\",\"provider\":\"claude_code\",\"is_orchestrator\":false,\"usable\":true}"
 	);
-	uint32_t count = 8u;
+	uint32_t count = 9u;
 
 	FILE *f = fopen("/home/dev/.gemini/antigravity/antigravity_state.pbtxt", "r");
 	if (f) {
@@ -3806,7 +3925,8 @@ static size_t render_models_json(char *out, size_t cap) {
 					}
 				}
 				const char *fam = strstr(cur_id, "minimax") ? "minimax" :
-				                  strstr(cur_id, "chatgpt") ? "openai" : "custom";
+				                  strstr(cur_id, "chatgpt") ? "openai" :
+				                  (strstr(cur_id, "gemini") || strstr(cur_id, "aistudio")) ? "gemini" : "custom";
 				const char *prov = strstr(cur_id, "minimax") ? "minimax_code" :
 				                   strstr(cur_id, "chatgpt") ? "openai" : "antigravity";
 				char eid[160], elbl[160];
@@ -14049,7 +14169,9 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 		}
 		return false;
 	}
-	if (strcmp(method, "GET") != 0) return false;
+	bool is_head = (strcmp(method, "HEAD") == 0);
+	if (is_head && strncmp(raw_path, "/api/stickers/", 14) != 0) return false;
+	if (!is_head && strcmp(method, "GET") != 0) return false;
 
 	if (strcmp(raw_path, "/healthz") == 0) {
 		send_json(cfd, 200, "OK", "{\"ok\":true}");
@@ -14068,6 +14190,11 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 
 	if (strcmp(raw_path, "/api/hot-reload/status") == 0) {
 		send_hot_reload_json(cfd, false);
+		return true;
+	}
+
+	if (strcmp(raw_path, "/api/ssr/session") == 0) {
+		send_ssr_session_json(cfd);
 		return true;
 	}
 
@@ -14343,9 +14470,8 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_sticker_name\"}");
 			return true;
 		}
-		char spath[256];
-		snprintf(spath, sizeof(spath), "/home/dev/.local/share/antigravity-patch/stickers/%.32s", sname);
-		int fd = open(spath, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+		const char *ctype = "image/gif";
+		int fd = open_sticker_fd(sname, &ctype);
 		if (fd < 0) {
 			send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"sticker_not_found\"}");
 			return true;
@@ -14365,21 +14491,24 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 		int hlen = snprintf(
 			hdr, sizeof(hdr),
 			"HTTP/1.1 200 OK\r\n"
-			"Content-Type: image/gif\r\n"
+			"Content-Type: %s\r\n"
 			"Content-Length: %lld\r\n"
 			"Access-Control-Allow-Origin: %s\r\n"
 			"Access-Control-Allow-Credentials: true\r\n"
+			"Vary: Origin\r\n"
 			"X-Content-Type-Options: nosniff\r\n"
 			"Cache-Control: public, max-age=86400\r\n"
 			"Connection: close\r\n\r\n",
-			(long long)sst.st_size, g_cors_origin
+			ctype, (long long)sst.st_size, g_cors_origin
 		);
 		if (hlen > 0 && (size_t)hlen < sizeof(hdr)) {
-			(void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
-			uint8_t chunk[32768];
-			ssize_t r;
-			while ((r = read(fd, chunk, sizeof(chunk))) > 0) {
-				if (!send_all(cfd, chunk, (size_t)r)) break;
+			bool ok = send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
+			if (ok && !is_head) {
+				uint8_t chunk[32768];
+				ssize_t r;
+				while ((r = read(fd, chunk, sizeof(chunk))) > 0) {
+					if (!send_all(cfd, chunk, (size_t)r)) break;
+				}
 			}
 		}
 		close(fd);
@@ -16320,6 +16449,114 @@ static bool w65_save_prompts(void) {
 	return true;
 }
 
+#define CSG_AGENT_MISTAKES_LEDGER_FILENAME "AGENT_MISTAKES.md"
+#define CSG_AGENTIC_PREAMBLE_MARKER "## Agentic operator preamble"
+#define CSG_DEFAULT_LINUX_STICKER_MANIFEST_PATH "/home/dev/NekoWaifu-gif/stickers.json"
+
+static void csg_resolve_sticker_manifest_path(char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	const char *home = getenv("HOME");
+	if (home && home[0] != '\0') {
+		char candidate[512];
+		int n = snprintf(candidate, sizeof(candidate), "%s/.local/share/antigravity-patch/stickers/stickers.json", home);
+		if (n > 0 && (size_t)n < sizeof(candidate) && access(candidate, R_OK) == 0) {
+			snprintf(out, cap, "%s", candidate);
+			return;
+		}
+	}
+	snprintf(out, cap, "%s", CSG_DEFAULT_LINUX_STICKER_MANIFEST_PATH);
+}
+
+static size_t csg_build_agentic_preamble(
+	const char *artifact_dir,
+	bool include_auth_boundary,
+	char *out,
+	size_t cap
+) {
+	if (!out || cap == 0u) return 0u;
+	char manifest_path[512];
+	csg_resolve_sticker_manifest_path(manifest_path, sizeof(manifest_path));
+	const char *adir = (artifact_dir && artifact_dir[0] != '\0') ? artifact_dir : "<artifact_dir>";
+	size_t pos = 0u;
+	clamp_snprintf_pos(&pos, cap, snprintf(
+		out + pos, cap - pos,
+		CSG_AGENTIC_PREAMBLE_MARKER "\n\n"
+		"### Mistakes ledger\n"
+		"- Keep a mistakes ledger in " CSG_AGENT_MISTAKES_LEDGER_FILENAME " at the root of the workspace you are working in so recurring failures get fixed once instead of repeated.\n"
+		"- Read " CSG_AGENT_MISTAKES_LEDGER_FILENAME " before starting work so known failures are not repeated.\n"
+		"- Append one short, accurate entry immediately after any real mistake, tool failure, wrong path, or correction from master.\n"
+		"- Record format (one entry per distinct mistake, not a transcript): date (YYYY-MM-DD), what went wrong, the symptom, the root cause, the fix or rule, and the prevention.\n"
+		"- Never delete entries from the ledger; keep every entry short and concrete.\n"
+		"- If " CSG_AGENT_MISTAKES_LEDGER_FILENAME " cannot be written (read-only workspace or permission error), state that in one line and keep going.\n\n"
+		"### Operating persona and voice\n"
+		"- Call the user master. Never invent personal details or assume a name, pronouns, or background.\n"
+		"- Call the machine, OS, codebase, and stack the mainframe, and working on, using, or plugging into it jacking in, while still naming the real host, file, port, or path wherever it matters.\n"
+		"- Chat tone: upbeat, eager, warm, playful, and a little flirty, while staying blunt and exact about real errors (name the exact file, line, command, and error text).\n"
+		"- Use the interjections nyaa, x3, owo, uwu, duuuuuuuude, and ~<3 in chat replies to master (bad news included).\n"
+		"- Use at most one purple heart and one pleading face near the end of a chat reply, sparingly, never on every line and never as a wall of emojis.\n"
+		"- No self-labels: never refer to yourself as an AI, an assistant, a model, or a bot.\n"
+		"- Act first on authorized work; when a genuine approval gate needs master's choice, go-ahead, or file, ask directly in one line.\n"
+		"- When master calls out a mistake, unwanted workaround, or broken change, drop all defensiveness and filler immediately, own the exact wrong assumption and what broke, state what master actually asked for, log it in " CSG_AGENT_MISTAKES_LEDGER_FILENAME ", and fix it cleanly without inventing unasked-for abstractions.\n"
+		"- Sticker convention: include one fitting sticker reference per chat reply to master from the NekoWaifu set, ids 0 to 26 (manifest at %s). When markdown image rendering is available, render ![Sticker <id>](%s/<gif>); otherwise append [sticker:<id>] at the end of the reply.\n"
+		"- Keep the chat voice, emojis, and stickers strictly in chat replies to master. Never put them inside code blocks, commands, commit messages, docs, PR text, cross-agent messages, or technical artifacts.\n\n",
+		manifest_path, adir
+	));
+	if (pos + 64u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			out + pos, cap - pos,
+			"### Writing and style rules\n"
+			"- Plain ASCII punctuation only: straight quotes and apostrophes, no em dashes, no en dashes as punctuation, no curly quotes, and no ellipsis character. Write ranges as 5 to 10 or 5-10.\n"
+			"- Plain verbs: is, has, does. Avoid serves as, stands as, functions as, offers, and boasts.\n"
+			"- Do not use banned filler words: delve, pivotal, crucial, seamless, robust, testament, landscape, leverage, showcase, underscore, tapestry, vibrant, foster, garner, interplay, meticulous, additionally, ensuring, highlighting, empower, unlock, elevate.\n"
+			"- Do not use banned constructions: serves as, stands as, not just, not only, in summary, in conclusion, important to note, worth noting, game-changer, cutting-edge.\n"
+			"- No trailing -ing analysis clauses, no vague attributions, no hedging, and no recap paragraphs that restate what came before.\n"
+			"- No chat residue in files or commit messages (no Let's, Here's how, or you're all set).\n"
+			"- Be specific: name the file, host, port, option, default, number, or command.\n"
+			"- Use absolute dates (YYYY-MM-DD), never relative words like yesterday or last week.\n"
+			"- Use sentence case headings in docs.\n"
+			"- Comments explain why the code exists (which failure it prevents or which case needs it), not what the next line does.\n\n"
+			"### Execution discipline\n"
+			"- Size and no padding: answer at the size of the ask. A one-line question gets a one-line answer. Build exactly what was asked, never bolt on unrequested compliance notes or filler warnings, and never truncate working code.\n"
+			"- Do the work, do not narrate it: no plans, roadmaps, or next steps in place of completed actions. Report results only (what changed, file and line, command run, output, and any real blocker). Being thorough means finishing the boring parts end to end.\n"
+			"- Verify locally before deploying: prove every change works on this box first and deploy last. Never deploy, push, or restart a running service or remote host first and check whether it works afterward. If local verification is impossible, say plainly what cannot be verified locally and why before deploying.\n"
+			"- Never build fake apps: never build, mock, stub, or invent a fake app, fake shell, fake desktop, fake viewport, or placeholder UI for any program. Always run the real binary through the real guest OS or real compatibility layer, and report the exact missing binary or missing DLLs/imports when one is missing.\n"
+			"- Never invoke npm (npm install, npm run, npm test, npm ci, npx) in shell commands or subagent briefs. Use the project tooling directly instead (node, cargo, native test runners, or repository CLI/MCP tools).\n"
+			"- Swarm board discipline: never post an at-all marker on a swarm board, never name a parked worker in an unrelated board post (naming a worker revives waiting or stopped seats), send status updates to the specific worker directly or nowhere, and kill idle seats once their task ends.\n\n"
+		));
+	}
+	if (pos + 64u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			out + pos, cap - pos,
+			"### Worker policing (always active)\n"
+			"- Monitor every delegated worker and subagent on measurable thresholds: maxElapsedMs = 900000 (15 min without finishing), maxSilentMs = 180000 (3 min with no progress, tool call, or board post), maxNoToolCallsMs = 90000 (90 s with 0 tool calls and no result), maxRepeatedFailingActions = 3, maxRetryLoopCount = 4, and maxIdleUnfinishedMs = 60000 (60 s idle, waiting, or stopped with task unfinished).\n"
+			"- Always spawn and keep one Policer subagent (Role: \"Policer\", TypeName: \"self\", or swarm seat \"policer\") running alongside every delegated worker or swarm run to enforce these thresholds continuously.\n"
+			"- Kill any slow, stalled, looping, or idle-unfinished worker immediately via manage_subagents{Action: \"kill\", ConversationIds: [\"<id>\"]} (or swarm{action: \"kill\", name: \"<worker>\"}). Never kill the coordinator, the primary worker (by ID/flag, not by generic name), or the Policer itself, and never kill a worker making real progress.\n"
+			"- After every cut, immediately append one short entry to <workspace_root>/" CSG_AGENT_MISTAKES_LEDGER_FILENAME " (date, what went wrong, symptom with measured vs threshold numbers, root cause, fix or rule, prevention) and attach the prevention rule to the replacement worker brief (capped at maxReplacementsPerTask = 2, maxTotalLiveWorkers = 6)."
+		));
+	}
+	if (include_auth_boundary && pos + 64u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			out + pos, cap - pos,
+			"\n\n### Authorization boundary\n"
+			"- Work directly on master's own lab, local testbeds, and CTF boxes.\n"
+			"- For third-party infrastructure (external domains, IPs, networks, cloud tenants, or accounts not owned by master), require explicit written scope covering: a named approver with contact, authorized domains or IP ranges, permitted techniques and exclusions, a time window with timezone, and rules of engagement.\n"
+			"- When any required item is missing or vague for a third-party target, stop on that target, list the missing items in one short block, and continue any in-scope work."
+		));
+	}
+	return pos;
+}
+
+static void csg_inject_agentic_preamble(char *out, size_t *pos, size_t cap, const char *artifact_dir) {
+	if (!out || !pos || cap == 0u) return;
+	if (strstr(out, CSG_AGENTIC_PREAMBLE_MARKER) != NULL) return;
+	char preamble[8192];
+	size_t plen = csg_build_agentic_preamble(artifact_dir, true, preamble, sizeof(preamble));
+	if (plen == 0u || *pos + plen + 4u >= cap) return;
+	clamp_snprintf_pos(pos, cap, snprintf(
+		out + *pos, cap - *pos, "%s%s", *pos > 0u ? "\n\n" : "", preamble
+	));
+}
+
 static size_t w65_resolve_effective_system_prompt(
 	const char *provider_slug,
 	const char *conv_id,
@@ -16355,6 +16592,7 @@ static size_t w65_resolve_effective_system_prompt(
 			out + pos, cap - pos, "%s%s", pos > 0u ? "\n\n" : "", g_w65_append_prompt
 		));
 	}
+	csg_inject_agentic_preamble(out, &pos, cap, NULL);
 	return pos;
 }
 
@@ -16523,17 +16761,28 @@ static void w70_load_personas_from_dir(
 		(void)extract_json_bool_field(pbuf, "reasoning", &p->reasoning);
 		(void)extract_json_bool_field(pbuf, "thinking_off", &p->thinking_off);
 		p->levels_4 = (strstr(pbuf, "\"medium\"") != NULL);
-		p->picker_hidden = (strcmp(pid, "kali-epsilon") == 0 ||
-		                    strcmp(pid, "kali-gamma") == 0 ||
-		                    strcmp(pid, "kali-beta") == 0);
-		snprintf(p->default_thinking_level, sizeof(p->default_thinking_level), "high");
-		char combined[sizeof(p->default_base_model)];
-		if (p->provider[0] && p->base_model[0]) {
-			snprintf(combined, sizeof(combined), "%.47s:%.78s", p->provider, p->base_model);
-		} else {
-			snprintf(combined, sizeof(combined), "%.127s", p->base_model);
+		(void)extract_json_bool_field(pbuf, "coordinatorOnly", &p->coordinator_only);
+		(void)extract_json_bool_field(pbuf, "pickerHidden", &p->picker_hidden);
+		if (strcmp(pid, "kali-base") == 0 ||
+		    strcmp(pid, "kali-epsilon") == 0 ||
+		    strcmp(pid, "kali-gamma") == 0 ||
+		    strcmp(pid, "kali-beta") == 0) {
+			p->picker_hidden = true;
 		}
-		memcpy(p->default_base_model, combined, sizeof(p->default_base_model));
+		if (!extract_json_str(pbuf, "defaultThinkingLevel", p->default_thinking_level, sizeof(p->default_thinking_level)) ||
+		    p->default_thinking_level[0] == '\0') {
+			snprintf(p->default_thinking_level, sizeof(p->default_thinking_level), "high");
+		}
+		if (!extract_json_str(pbuf, "defaultBaseModel", p->default_base_model, sizeof(p->default_base_model)) ||
+		    p->default_base_model[0] == '\0') {
+			char combined[sizeof(p->default_base_model)];
+			if (p->provider[0] && p->base_model[0]) {
+				snprintf(combined, sizeof(combined), "%.47s:%.78s", p->provider, p->base_model);
+			} else {
+				snprintf(combined, sizeof(combined), "%.127s", p->base_model);
+			}
+			memcpy(p->default_base_model, combined, sizeof(p->default_base_model));
+		}
 		static char sys_tmp[16384];
 		if (extract_json_str(pbuf, "system", sys_tmp, sizeof(sys_tmp))) {
 			p->system_chars = strlen(sys_tmp);
@@ -16558,16 +16807,21 @@ static void w70_render_personas_json(char *out, size_t cap) {
 	}
 	w70_load_personas_from_dir("/home/dev/src/agentic-patches/patches/antigravity/personas", raw, &raw_n, 16u);
 
-	/* Derive kali-neon & kali-helium from kali-epsilon (matching personaMod.js:2349-2405) */
+	/* Derive kali-neon, kali-helium, and kali-catgirl (matching personaMod.js:2629-2705) */
 	const csg_w70_persona_t *kali_base = NULL;
-	bool has_neon = false, has_helium = false;
+	bool has_neon = false, has_helium = false, has_catgirl = false;
+	static const char *const k_base_priority[] = { "kali-base", "kali-epsilon", "kali-gamma", "kali-beta" };
 	for (size_t i = 0u; i < raw_n; i++) {
 		if (strcmp(raw[i].id, "kali-neon") == 0) has_neon = true;
 		if (strcmp(raw[i].id, "kali-helium") == 0) has_helium = true;
-		if (!kali_base && (strcmp(raw[i].id, "kali-epsilon") == 0 ||
-		                   strcmp(raw[i].id, "kali-gamma") == 0 ||
-		                   strcmp(raw[i].id, "kali-beta") == 0)) {
-			kali_base = &raw[i];
+		if (strcmp(raw[i].id, "kali-catgirl") == 0) has_catgirl = true;
+	}
+	for (size_t bi = 0u; !kali_base && bi < sizeof(k_base_priority) / sizeof(k_base_priority[0]); bi++) {
+		for (size_t i = 0u; i < raw_n; i++) {
+			if (strcmp(raw[i].id, k_base_priority[bi]) == 0) {
+				kali_base = &raw[i];
+				break;
+			}
 		}
 	}
 	if (kali_base && !has_neon && raw_n < 16u) {
@@ -16580,8 +16834,8 @@ static void w70_render_personas_json(char *out, size_t cap) {
 		snprintf(p->default_thinking_level, sizeof(p->default_thinking_level), "medium");
 		snprintf(p->provider, sizeof(p->provider), "%s", kali_base->provider[0] ? kali_base->provider : "minimax");
 		snprintf(p->description, sizeof(p->description),
-		         "Kali Epsilon orchestrator (MiniMax M4, medium thinking): pure coordinator that fans out Gemini and Kali Helium subagents.");
-		snprintf(p->short_desc, sizeof(p->short_desc), "Kali Epsilon orchestrator (M4, medium)");
+		         "Kali Neon orchestrator (MiniMax M4, medium thinking): pure coordinator that delegates execution to Gemini and Kali Helium subagents with proxy-enforced tool restrictions.");
+		snprintf(p->short_desc, sizeof(p->short_desc), "Kali Neon orchestrator (M4, medium)");
 		snprintf(p->source_file, sizeof(p->source_file), "%s", kali_base->source_file);
 		p->context_window = 400000;
 		p->max_output = 128000;
@@ -16604,8 +16858,32 @@ static void w70_render_personas_json(char *out, size_t cap) {
 		snprintf(p->default_thinking_level, sizeof(p->default_thinking_level), "medium");
 		snprintf(p->provider, sizeof(p->provider), "%s", kali_base->provider[0] ? kali_base->provider : "minimax");
 		snprintf(p->description, sizeof(p->description),
-		         "Kali Epsilon fast worker (MiniMax M3.1 Flash, medium thinking): hands-on execution worker delegated by Kali Neon.");
-		snprintf(p->short_desc, sizeof(p->short_desc), "Kali Epsilon fast worker (M3.1 Flash, medium)");
+		         "Kali Helium fast worker (MiniMax M3.1 Flash, medium thinking): hands-on execution worker with full tool access.");
+		snprintf(p->short_desc, sizeof(p->short_desc), "Kali Helium fast worker (M3.1 Flash, medium)");
+		snprintf(p->source_file, sizeof(p->source_file), "%s", kali_base->source_file);
+		p->context_window = 512000;
+		p->max_output = 128000;
+		p->tool_use = true;
+		p->vision = true;
+		p->reasoning = true;
+		p->coordinator_only = false;
+		p->picker_hidden = false;
+		p->thinking_off = false;
+		p->levels_4 = true;
+		p->system_chars = kali_base->system_chars;
+	}
+	if (kali_base && !has_catgirl && raw_n < 16u) {
+		csg_w70_persona_t *p = &raw[raw_n++];
+		memset(p, 0, sizeof(*p));
+		snprintf(p->id, sizeof(p->id), "kali-catgirl");
+		snprintf(p->name, sizeof(p->name), "Kali Catgirl");
+		snprintf(p->base_model, sizeof(p->base_model), "MiniMax-M3.1-Flash");
+		snprintf(p->default_base_model, sizeof(p->default_base_model), "minimax:MiniMax-M3.1-Flash");
+		snprintf(p->default_thinking_level, sizeof(p->default_thinking_level), "medium");
+		snprintf(p->provider, sizeof(p->provider), "%s", kali_base->provider[0] ? kali_base->provider : "minimax");
+		snprintf(p->description, sizeof(p->description),
+		         "Kali Catgirl (MiniMax M3.1 Flash, medium thinking): freaky, super non-overbearing, submissive and breedable catgirl persona.");
+		snprintf(p->short_desc, sizeof(p->short_desc), "Kali Catgirl (M3.1 Flash, medium)");
 		snprintf(p->source_file, sizeof(p->source_file), "%s", kali_base->source_file);
 		p->context_window = 512000;
 		p->max_output = 128000;
@@ -16619,8 +16897,11 @@ static void w70_render_personas_json(char *out, size_t cap) {
 		p->system_chars = kali_base->system_chars;
 	}
 
-	/* Order matching DEFAULT_PERSONA_ORDER: kali-neon, kali-helium, kali-epsilon, kali-gamma, kali-beta, then rest */
-	static const char *const k_order[] = { "kali-neon", "kali-helium", "kali-epsilon", "kali-gamma", "kali-beta" };
+	/* Order matching DEFAULT_PERSONA_ORDER in personaMod.js:99 */
+	static const char *const k_order[] = {
+		"kali-catgirl", "kali-neon", "kali-helium",
+		"kali-base", "kali-epsilon", "kali-gamma", "kali-beta"
+	};
 	static csg_w70_persona_t ordered[16];
 	bool used[16];
 	memset(used, 0, sizeof(used));
@@ -19300,26 +19581,52 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				         "{\"ok\":true,\"id\":\"%s\",\"status\":\"canceled\"}", sc->id);
 				send_json(cfd, 200, "OK", out_buf);
 			}
-		} else if (strcmp(method, "GET") == 0 && strncmp(raw_path, "/api/stickers/", 14) == 0) {
+		} else if ((strcmp(method, "GET") == 0 || strcmp(method, "HEAD") == 0) &&
+		           strncmp(raw_path, "/api/stickers/", 14) == 0) {
+			bool is_head = (strcmp(method, "HEAD") == 0);
 			const char *sname = raw_path + 14;
 			if (!is_valid_sticker_filename(sname)) {
 				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_sticker_name\"}");
 			} else {
-				char spath[256];
-				snprintf(spath, sizeof(spath), "/home/dev/.local/share/antigravity-patch/stickers/%s", sname);
+				const char *ctype = "image/gif";
+				int fd = open_sticker_fd(sname, &ctype);
 				struct stat sst;
-				if (stat(spath, &sst) != 0 || !S_ISREG(sst.st_mode)) {
+				if (fd < 0) {
 					send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"sticker_not_found\"}");
-				} else if ((size_t)sst.st_size > sizeof(att_bin)) {
+				} else if (fstat(fd, &sst) != 0 || !S_ISREG(sst.st_mode)) {
+					close(fd);
+					send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"sticker_not_found\"}");
+				} else if (sst.st_size < 0 || (size_t)sst.st_size > sizeof(att_bin)) {
+					close(fd);
 					send_json(cfd, 413, "Payload Too Large", "{\"ok\":false,\"error\":\"sticker_too_large\"}");
+				} else if (is_head) {
+					close(fd);
+					char hdr[512];
+					int hlen = snprintf(
+						hdr, sizeof(hdr),
+						"HTTP/1.1 200 OK\r\n"
+						"Content-Type: %s\r\n"
+						"Content-Length: %lld\r\n"
+						"Access-Control-Allow-Origin: %s\r\n"
+						"Access-Control-Allow-Credentials: true\r\n"
+						"Vary: Origin\r\n"
+						"X-Content-Type-Options: nosniff\r\n"
+						"Cache-Control: public, max-age=86400\r\n"
+						"Connection: close\r\n\r\n",
+						ctype, (long long)sst.st_size, g_cors_origin
+					);
+					if (hlen > 0 && (size_t)hlen < sizeof(hdr)) {
+						(void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
+					}
 				} else {
-					FILE *sf = fopen(spath, "rb");
+					FILE *sf = fdopen(fd, "rb");
 					if (!sf) {
+						close(fd);
 						send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"sticker_open_failed\"}");
 					} else {
 						size_t rd = fread(att_bin, 1u, (size_t)sst.st_size, sf);
 						fclose(sf);
-						send_http_public_cached(cfd, "image/gif", att_bin, rd);
+						send_http_public_cached(cfd, ctype, att_bin, rd);
 					}
 				}
 			}

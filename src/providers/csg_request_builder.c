@@ -95,6 +95,9 @@ int csg_build_request(
             append_header(&out->headers, "User-Agent", ua);
             if (has_nonempty(access_token)) {
                 out->is_oauth = true;
+                /* Unified consumer OAuth tokens on Antigravity 2.41+ require this header
+                   or daily-cloudcode-pa.googleapis.com returns HTTP 403 (accountProxy.js:16275). */
+                append_header(&out->headers, "X-Aicode-Account-Track", "consumer");
                 snprintf(val, sizeof(val), "Bearer %s", access_token);
                 append_header(&out->headers, "Authorization", val);
             }

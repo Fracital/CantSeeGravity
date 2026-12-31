@@ -2650,14 +2650,14 @@
       const eco = matched.filter(function (c) { return !c.flagship && !c.isCustom; });
       const custom = matched.filter(function (c) { return c.isCustom; });
 
-      function appendShelf(title, desc, items) {
+      function appendShelf(title, desc, items, gridClass) {
         if (!items.length) return;
         const sec = el(doc, "section", { "aria-label": title, className: "flex flex-col gap-3" });
         const head = el(doc, "div", { className: "px-3 flex flex-col gap-1" });
         head.appendChild(el(doc, "h2", { className: "m-0 text-lg font-medium text-foreground" }, title));
         if (desc) head.appendChild(el(doc, "p", { className: "m-0 text-sm text-muted-foreground" }, desc));
         sec.appendChild(head);
-        const grid = el(doc, "div", { className: "grid gap-2 grid-cols-1 sm:grid-cols-2" });
+        const grid = el(doc, "div", { className: gridClass || "grid gap-2 grid-cols-1 sm:grid-cols-2" });
         for (let i = 0; i < items.length; i++) grid.appendChild(buildCard(items[i]));
         sec.appendChild(grid);
         results.appendChild(sec);
@@ -2666,7 +2666,8 @@
       appendShelf(
         "Flagship Connectors",
         "Core local and edge MCP bridges for reverse engineering, game dev, and deployments.",
-        flagship
+        flagship,
+        "csg-mcp-flagship-grid grid gap-2 grid-cols-1 sm:grid-cols-3"
       );
       appendShelf(
         "Ecosystem",

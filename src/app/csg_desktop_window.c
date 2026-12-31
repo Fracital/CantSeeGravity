@@ -84,7 +84,6 @@ typedef void *(*fn_webkit_web_view_new)(void);
 typedef void *(*fn_webkit_web_view_get_settings)(void *web_view);
 typedef void (*fn_webkit_web_view_set_background_color)(void *web_view, const csg_gdk_rgba_t *rgba);
 typedef void (*fn_webkit_web_view_load_uri)(void *web_view, const char *uri);
-typedef void (*fn_webkit_settings_set_ua_app)(void *settings, const char *app_name, const char *app_version);
 
 typedef void *(*fn_webkit_ucm_new)(void);
 typedef int (*fn_webkit_ucm_register_handler)(void *ucm, const char *name);
@@ -260,7 +259,6 @@ static int run_linux_webkit(const csg_window_opts_t *opts) {
     fn_webkit_web_view_get_settings p_wk_get_settings = NULL;
     fn_webkit_web_view_set_background_color p_wk_set_bg = NULL;
     fn_webkit_web_view_load_uri p_wk_load_uri = NULL;
-    fn_webkit_settings_set_ua_app p_wk_set_ua = NULL;
     fn_webkit_ucm_new p_ucm_new = NULL;
     fn_webkit_ucm_register_handler p_ucm_reg = NULL;
     fn_webkit_ucm_add_script p_ucm_add_script = NULL;
@@ -310,7 +308,6 @@ static int run_linux_webkit(const csg_window_opts_t *opts) {
     CSG_LOAD_SYM(p_wk_get_settings, lib_wk, "webkit_web_view_get_settings");
     CSG_LOAD_SYM(p_wk_set_bg, lib_wk, "webkit_web_view_set_background_color");
     CSG_LOAD_SYM(p_wk_load_uri, lib_wk, "webkit_web_view_load_uri");
-    CSG_LOAD_SYM(p_wk_set_ua, lib_wk, "webkit_settings_set_user_agent_with_application_details");
     CSG_LOAD_SYM(p_ucm_new, lib_wk, "webkit_user_content_manager_new");
     CSG_LOAD_SYM(p_ucm_reg, lib_wk, "webkit_user_content_manager_register_script_message_handler");
     CSG_LOAD_SYM(p_ucm_add_script, lib_wk, "webkit_user_content_manager_add_script");
@@ -446,9 +443,6 @@ static int run_linux_webkit(const csg_window_opts_t *opts) {
                            "enable-developer-extras", 1,
                            "javascript-can-open-windows-automatically", 1,
                            (const char *)NULL);
-            if (p_wk_set_ua) {
-                p_wk_set_ua(settings, "DarkmatterDesktop", "0.1.0");
-            }
         }
     }
 

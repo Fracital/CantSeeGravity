@@ -8,6 +8,15 @@
  * subagent/approval controls.
  */
 
+import {
+  DEFAULT_POLICER_THRESHOLDS,
+  DEFAULT_POLICER_LIMITS,
+  evaluateWorker,
+  runPolicerSweep
+} from "./orchestrator_policer.js";
+
+export { DEFAULT_POLICER_THRESHOLDS, DEFAULT_POLICER_LIMITS, evaluateWorker, runPolicerSweep };
+
 export const CSG_ORCH_WIRE_MAGIC = 0x4f524348; /* "ORCH" */
 export const CSG_ORCH_WIRE_VERSION = 1;
 
@@ -462,19 +471,44 @@ export class OrchestratorChatBridge {
 
     if (ev.subagentId || isChild) {
       const sid = ev.subagentId || ev.conversationId;
+      const nowMs = Number.isFinite(Number(ev.timestampMs)) ? Number(ev.timestampMs) : Date.now();
       const prev = this.state.subagents.get(sid) || {
         cascadeId: sid,
+        conversationId: sid,
+        name: ev.subagentName || sid,
+        role: ev.subagentRole || "worker",
         parentCascadeId: ev.parentCascadeId || this.state.conversationId,
         status: ev.status,
         needsAttention: false,
         steps: 0,
-        summary: ""
+        summary: "",
+        startedAtMs: nowMs,
+        lastProgressAtMs: nowMs,
+        toolCallCount: 0,
+        retryCount: 0,
+        recentActions: [],
+        finished: false,
+        postedResult: false
       };
       prev.status = ev.status || prev.status;
       prev.needsAttention = Boolean(ev.needsAttention);
       prev.steps += 1;
+      prev.lastProgressAtMs = nowMs;
+      if (ev.toolName) {
+        prev.toolCallCount += 1;
+        prev.recentActions.push({
+          tool: ev.toolName,
+          target: ev.toolSummary || ev.toolArgs || "",
+          ok: ev.stepStatus !== CORTEX_STEP_STATUS.ERROR,
+          error: ev.errorMessage || ""
+        });
+        if (prev.recentActions.length > 16) prev.recentActions.shift();
+      }
       if (ev.toolSummary || ev.toolResult || ev.text) {
         prev.summary = ev.toolResult || ev.toolSummary || ev.text;
+      }
+      if (ev.status === CASCADE_RUN_STATUS.IDLE && ev.fullyIdle) {
+        prev.finished = true;
       }
       this.state.subagents.set(sid, prev);
     }
@@ -496,6 +530,44 @@ export class OrchestratorChatBridge {
     }
 
     this._syncChatSurface();
+  }
+
+  runPolicerSweep(opts = {}) {
+    const workers = [];
+    for (const sub of this.state.subagents.values()) {
+      const st = String(sub.status || "").toUpperCase();
+      const normalizedState =
+        st === CASCADE_RUN_STATUS.RUNNING || st === CASCADE_RUN_STATUS.BUSY
+          ? "working"
+          : st === CASCADE_RUN_STATUS.IDLE
+            ? "idle"
+            : "unknown";
+      workers.push({
+        conversationId: sub.conversationId || sub.cascadeId,
+        name: sub.name || sub.cascadeId,
+        role: sub.role || "worker",
+        state: normalizedState,
+        finished: Boolean(sub.finished),
+        postedResult: Boolean(sub.postedResult),
+        startedAtMs: sub.startedAtMs,
+        lastProgressAtMs: sub.lastProgressAtMs,
+        toolCallCount: sub.toolCallCount,
+        retryCount: sub.retryCount,
+        recentActions: sub.recentActions
+      });
+    }
+    return runPolicerSweep(
+      {
+        nowMs: opts.nowMs ?? Date.now(),
+        workers,
+        thresholds: opts.thresholds,
+        limits: opts.limits,
+        workspaceRoot: opts.workspaceRoot,
+        replacementCountsByTask: opts.replacementCountsByTask,
+        protectedIds: opts.protectedIds
+      },
+      opts
+    );
   }
 
   /* Consume NDJSON stream lines directly from csg_orchestrator_headless */

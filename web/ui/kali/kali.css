@@ -11,3 +11,15 @@
 
 @import url("../../../parity/css/stylesheets/compiled_tailwind.css");
 @import url("../../../parity/css/stylesheets/live.css");
+
+/* Resolved token declarations mirrored from parity/css/custom_properties.json. */
+:root {
+  --background: #070708;
+  --foreground: #FFFFFF;
+  --primary: #2F71E3;
+  --error: #de5555;
+  --warning: #f3c949;
+  --success: #7aae66;
+  --card: #131317;
+  --sidebar: #111114;
+}

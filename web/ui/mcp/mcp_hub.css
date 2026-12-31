@@ -103,6 +103,18 @@
   align-items: center;
 }
 
+.csg-mcp-flagship-grid {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 768px) {
+  .csg-mcp-flagship-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .agy-spotlight-panel-grid > .agy-spotlight-panel-item {
   grid-area: 1 / 1 / 2 / 2;
   min-width: 0;

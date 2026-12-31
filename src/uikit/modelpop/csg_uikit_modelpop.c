@@ -215,13 +215,20 @@ static const csg_modelpop_puter_model_t k_puter_default_models[CSG_MODELPOP_PUTE
 };
 
 /*
- * Captured built-in model rows from parity/dom/menus/05_model_picker.json
- * and web/ui/menus/captures/05_model_picker_submenu.json.
+ * Built-in model rows from parity/dom/menus/05_model_picker.json,
+ * web/ui/menus/captures/05_model_picker_submenu.json, and
+ * agentic-patches/patches/antigravity/ (Gemini Carbon, Kali Catgirl/Neon/Helium).
  */
-static const csg_modelpop_builtin_model_t k_builtin_models[5] = {
+static const csg_modelpop_builtin_model_t k_builtin_models[9] = {
 	{
 		"gemini-neon", "Gemini Neon", "Medium", "New",
 		CSG_FAMILY_GOOGLE, CSG_PROVIDER_ANTIGRAVITY, NULL,
+		false, true, false,
+		695.0f, 720.0f, 344.0f, 24.0f, 606u, EV_MODEL_GEMINI_NEON
+	},
+	{
+		"gemini-carbon", "Gemini Carbon", "Medium", "New",
+		CSG_FAMILY_GOOGLE, CSG_PROVIDER_AI_STUDIO, NULL,
 		false, true, false,
 		695.0f, 720.0f, 344.0f, 24.0f, 606u, EV_MODEL_GEMINI_NEON
 	},
@@ -248,6 +255,24 @@ static const csg_modelpop_builtin_model_t k_builtin_models[5] = {
 		CSG_FAMILY_GOOGLE, CSG_PROVIDER_ANTIGRAVITY, NULL,
 		false, true, false,
 		695.0f, 820.0f, 344.0f, 24.0f, 610u, EV_MODEL_GEMINI_HYDRO
+	},
+	{
+		"persona:kali-catgirl@minimax:MiniMax-M3.1-Flash", "Kali Catgirl", "MiniMax M3.1 Flash Medium", "New",
+		CSG_FAMILY_MINIMAX, CSG_PROVIDER_MINIMAX_CODE, NULL,
+		false, true, false,
+		695.0f, 845.0f, 344.0f, 24.0f, 610u, EV_MODEL_GEMINI_HYDRO
+	},
+	{
+		"persona:kali-neon@minimax:MiniMax-M4", "Kali Neon", "MiniMax M4 Medium", "New",
+		CSG_FAMILY_MINIMAX, CSG_PROVIDER_MINIMAX_CODE, NULL,
+		false, true, false,
+		695.0f, 870.0f, 344.0f, 24.0f, 610u, EV_MODEL_GEMINI_HYDRO
+	},
+	{
+		"persona:kali-helium@minimax:MiniMax-M3.1-Flash", "Kali Helium", "MiniMax M3.1 Flash Medium", "New",
+		CSG_FAMILY_MINIMAX, CSG_PROVIDER_MINIMAX_CODE, NULL,
+		false, true, false,
+		695.0f, 895.0f, 344.0f, 24.0f, 610u, EV_MODEL_GEMINI_HYDRO
 	}
 };
 
@@ -273,15 +298,21 @@ static const csg_modelpop_exec_mode_t k_exec_modes[CSG_EXEC_MODE_COUNT] = {
 };
 
 /*
- * Static const seed table reflecting the 16 imported custom models from
- * $HOME/.gemini/antigravity/antigravity_state.pbtxt as classified by @oauth's
- * csg_adapter_classify_provider() (11 minimax-code, 1 opencode, 4 antigravity).
+ * Static const seed table reflecting the 17 imported custom models including
+ * Kali Catgirl from agentic-patches DEFAULT_PERSONA_ORDER
+ * (12 minimax-code, 1 opencode, 4 antigravity).
  * Live runtime replaces/merges this via csg_modelpop_sync_from_adapter().
  */
-static const csg_modelpop_seed_model_t k_default_detected_models[16] = {
+static const csg_modelpop_seed_model_t k_default_detected_models[17] = {
 	{
 		"persona:kali-beta@minimax:MiniMax-M3.1-Flash",
 		"Kali Beta (MiniMax M3.1 Flash)",
+		"API_PROVIDER_GOOGLE_GEMINI",
+		CSG_FAMILY_MINIMAX, CSG_PROVIDER_MINIMAX_CODE, NULL, true
+	},
+	{
+		"persona:kali-catgirl@minimax:MiniMax-M3.1-Flash",
+		"Kali Catgirl (MiniMax M3.1 Flash)",
 		"API_PROVIDER_GOOGLE_GEMINI",
 		CSG_FAMILY_MINIMAX, CSG_PROVIDER_MINIMAX_CODE, NULL, true
 	},
@@ -304,8 +335,8 @@ static const csg_modelpop_seed_model_t k_default_detected_models[16] = {
 		CSG_FAMILY_MINIMAX, CSG_PROVIDER_MINIMAX_CODE, NULL, true
 	},
 	{
-		"persona:kali-neon@minimax:MiniMax-M3.1-Flash",
-		"Kali Neon (MiniMax M3.1 Flash)",
+		"persona:kali-neon@minimax:MiniMax-M4",
+		"Kali Neon (MiniMax M4)",
 		"API_PROVIDER_GOOGLE_GEMINI",
 		CSG_FAMILY_MINIMAX, CSG_PROVIDER_MINIMAX_CODE, NULL, true
 	},
@@ -979,6 +1010,19 @@ bool csg_modelpop_select_model(csg_modelpop_state_t *state, const char *model_id
 			snprintf(state->selected_model_id, sizeof(state->selected_model_id), "%s", model_id);
 			return true;
 		}
+	}
+	if (strncmp(model_id, "orchestrator:", 13) == 0 && model_id[13] != '\0') {
+		snprintf(state->selected_model_id, sizeof(state->selected_model_id), "%s", model_id);
+		return true;
+	}
+	if (strncmp(model_id, "persona:kali-", 13) == 0 && strchr(model_id + 13, '@') != NULL) {
+		snprintf(state->selected_model_id, sizeof(state->selected_model_id), "%s", model_id);
+		return true;
+	}
+	if (strcmp(model_id, "raw@aistudio:gemini-4-carbon") == 0 ||
+	    strcmp(model_id, "gemini-4-carbon") == 0) {
+		snprintf(state->selected_model_id, sizeof(state->selected_model_id), "%s", model_id);
+		return true;
 	}
 	const csg_modelpop_detected_model_t *det = csg_modelpop_find_detected(state, model_id);
 	if (det && det->enabled) {

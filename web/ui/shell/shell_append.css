@@ -3730,6 +3730,7 @@ body[data-agy-theme="christmas"] button[data-testid="send-button"].is-running {
   contain: layout style;
   content-visibility: auto;
   contain-intrinsic-size: auto 120px;
+  transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 [data-testid="sidecar-row"],
@@ -4058,7 +4059,8 @@ svg {
   #side-panel-tab-strip-scroller .csg-aux-tab-pill,
   #side-panel-tab-strip-scroller .csg-aux-tab-close,
   #agy-browser-tabstrip .agy-tab,
-  #agy-browser-tabstrip .agy-tab .agy-tab-close {
+  #agy-browser-tabstrip .agy-tab .agy-tab-close,
+  [data-testid="customization-card"] {
     animation: none !important;
     transition: none !important;
   }

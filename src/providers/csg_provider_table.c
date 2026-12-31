@@ -50,7 +50,7 @@ static const csg_provider_spec_t k_providers[CSG_PROVIDER_COUNT] = {
             .tls_curves = "X25519MLKEM768:X25519:P-256:P-384",
             .h2_settings = "1:4096;2:0;4:4194304;6:10485760",
             .h2_window_update = 1073741824u,
-            .header_order = "Content-Type,Accept,User-Agent,Authorization,Accept-Encoding",
+            .header_order = "Content-Type,Accept,User-Agent,X-Aicode-Account-Track,Authorization,Accept-Encoding",
         },
         .default_account_role = CSG_ROLE_PRIMARY,
         .ide_primary_only = true,

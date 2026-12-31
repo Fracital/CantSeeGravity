@@ -1676,7 +1676,7 @@ function startThreadsWallpaper() {
     cachedCustomMedia.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.04)`;
   };
 
-  const glOpts = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power" };
+  const glOpts = { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, powerPreference: "low-power" };
   const gl = canvas.getContext("webgl", glOpts) || canvas.getContext("experimental-webgl", glOpts);
   if (!gl) {
     startThreads2DFallback(canvas);
@@ -5066,6 +5066,14 @@ function setupShellDropdownsAndProjects() {
   };
   const ENV_API_BASE = (() => {
     if (typeof window === "undefined") return "";
+    let queryApi = "";
+    try {
+      const qs = new URLSearchParams(window.location ? window.location.search : "");
+      queryApi = String(qs.get("api") || "").trim();
+    } catch (_) {}
+    if (queryApi && /^https?:\/\//i.test(queryApi)) {
+      return queryApi.replace(/\/+$/, "");
+    }
     const configured =
       (typeof window.__CSG_SYNC_API_BASE__ === "string" && window.__CSG_SYNC_API_BASE__.trim()) ||
       (typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
@@ -9974,7 +9982,28 @@ function setupShellDropdownsAndProjects() {
 
     let restored = false;
     try {
-      const rawExec = window.localStorage.getItem("csg_execution_target");
+      const qs = new URLSearchParams(
+        typeof window !== "undefined" && window.location ? window.location.search : ""
+      );
+      const qHost = String(qs.get("remote") || "").trim();
+      if (isRealHostId(qHost)) {
+        remoteState.selectedHost = qHost;
+        firejailState.mode = "remote";
+        firejailState.jail = "";
+        remoteState.connected = true;
+        restored = true;
+        try {
+          window.localStorage.setItem("csg_active_remote", qHost);
+          window.localStorage.setItem(
+            "csg_execution_target",
+            JSON.stringify({ mode: "remote", host: qHost, remoteHost: qHost, jail: "", label: `SSH: ${qHost}` })
+          );
+        } catch (_) {}
+      }
+    } catch (_) {}
+    if (!restored) {
+      try {
+        const rawExec = window.localStorage.getItem("csg_execution_target");
       if (rawExec) {
         const parsed = JSON.parse(rawExec);
         if (parsed && typeof parsed === "object" && parsed.mode) {
@@ -9999,6 +10028,7 @@ function setupShellDropdownsAndProjects() {
         }
       }
     } catch (_) {}
+    }
     if (!restored) {
       try {
         const rawSel = window.localStorage.getItem("csg.firejail.selection.v1");
@@ -13712,7 +13742,19 @@ function setupShellDropdownsAndProjects() {
           : "/ui/terminal/index.html";
         auxSlot.innerHTML =
           `<div data-testid="aux-pane-terminal" class="flex flex-col h-full w-full bg-transparent">` +
+          `<div data-testid="aux-terminal-nav" class="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 border-b border-border/60 bg-transparent">` +
+          `<button type="button" data-aux-back-overview="1" aria-label="Back to Overview" title="Back to Overview" class="inline-flex items-center gap-1 h-6 px-2 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent transition-colors">` +
+          `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M560-240 320-480l240-240 56 56-184 184 184 184-56 56Z"/></svg>` +
+          `<span>Overview</span></button>` +
+          `</div>` +
           `<iframe src="${termSrc}" title="Integrated Terminal" allowtransparency="true" class="w-full h-full border-0 flex-1 min-h-0"></iframe></div>`;
+        auxSlot.querySelector('[data-aux-back-overview="1"]')?.addEventListener("click", () => {
+          activeAuxTabId = "newTab__empty";
+          renderAuxLauncher(false);
+        });
+        if (window.CSGWallpaper && typeof window.CSGWallpaper.syncPalette === "function") {
+          window.requestAnimationFrame(() => window.CSGWallpaper.syncPalette());
+        }
         return;
       }
       if (tab.kind === "Hotbox") {

@@ -579,6 +579,7 @@ export function mountModsSurface(rootEl, initialOpts = {}) {
     } else if (action === "toggle-master") {
       state.patchesEnabled = !state.patchesEnabled;
       persistState();
+      syncModRuntimes();
       render();
     } else if (action === "reset-stock") {
       state.patchesEnabled = false;
@@ -589,6 +590,7 @@ export function mountModsSurface(rootEl, initialOpts = {}) {
       state.holidayFrostDismissed = true;
       state.resetCount += 1;
       persistState();
+      syncModRuntimes();
       render();
     } else if (action === "set-filter") {
       state.filter = btn.dataset.filter;
@@ -609,6 +611,7 @@ export function mountModsSurface(rootEl, initialOpts = {}) {
       if (state.enabledSet.has(key)) state.enabledSet.delete(key);
       else state.enabledSet.add(key);
       persistState();
+      syncModRuntimes();
       render();
     } else if (action === "toggle-seasonal") {
       state.seasonalTouchesEnabled = !state.seasonalTouchesEnabled;
@@ -655,6 +658,39 @@ export function mountModsSurface(rootEl, initialOpts = {}) {
     }
   });
 
+  function syncModRuntimes() {
+    const modelFallbackActive = state.patchesEnabled && state.enabledSet.has("modelFallback");
+    const tabAutocompleteActive = state.patchesEnabled && state.enabledSet.has("tabAutocomplete");
+    const fallbackApi = typeof window !== "undefined" ? window.__csgModelFallback || null : null;
+    const tabApi = typeof window !== "undefined" ? window.__csgTabAutocomplete || null : null;
+    const snapshot = {
+      patchesEnabled: state.patchesEnabled,
+      modelFallback: {
+        enabled: modelFallbackActive,
+        runtimeLoaded: Boolean(fallbackApi),
+        config: fallbackApi
+          ? fallbackApi.normalizeFallbackConfig({ enabled: modelFallbackActive })
+          : { enabled: modelFallbackActive }
+      },
+      tabAutocomplete: {
+        enabled: tabAutocompleteActive,
+        runtimeLoaded: Boolean(tabApi)
+      }
+    };
+    if (typeof window !== "undefined") {
+      window.__csgModsRuntimeState = snapshot;
+      if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("csg:mods-runtime-change", { detail: snapshot }));
+      }
+    }
+    return snapshot;
+  }
+
   render();
-  return { getState: () => state, render };
+  syncModRuntimes();
+  return {
+    getState: () => state,
+    render,
+    getRuntimeHooks: syncModRuntimes
+  };
 }

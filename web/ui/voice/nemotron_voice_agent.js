@@ -11,9 +11,18 @@ export const VOICE_STATES = Object.freeze({
   CAPTURING_COMMAND: "capturing_command",
 });
 
+export const STREAM_STATES = Object.freeze({
+  DISABLED: "disabled",
+  OFFLINE: "offline",
+  DISCONNECTED: "disconnected",
+  CONNECTING: "connecting",
+  CONNECTED: "connected",
+  RECONNECTING: "reconnecting",
+});
+
 export const DEFAULT_CONFIG = Object.freeze({
-  enabled: true,
-  wakeEnabled: true,
+  enabled: false,
+  wakeEnabled: false,
   wakeAction: "send",
   wakePhrase: "hey agent",
   wakePhrases: Object.freeze(["hey agent"]),
@@ -180,6 +189,92 @@ export function normalizeVoiceAliases(rawAliases) {
 function isLoopbackHost(hostname) {
   const host = String(hostname || "").trim().toLowerCase();
   return host === "127.0.0.1" || host === "localhost" || host === "[::1]" || host === "::1";
+}
+
+export function normalizeApiBase(rawBase) {
+  if (typeof rawBase !== "string") return "";
+  const trimmed = rawBase.trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return "";
+  }
+  const proto = parsed.protocol.toLowerCase();
+  if (proto === "https:" || proto === "http:") {
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+  }
+  return "";
+}
+
+export function resolveApiBase(options = {}, win = undefined) {
+  const w = win !== undefined ? win : (typeof window !== "undefined" ? window : globalThis);
+  if (options && typeof options.apiBase === "string" && options.apiBase.trim()) {
+    return normalizeApiBase(options.apiBase);
+  }
+  try {
+    const search = w?.location?.search;
+    if (typeof search === "string" && search.length > 0) {
+      const apiParam = new URLSearchParams(search).get("api");
+      if (apiParam && apiParam.trim()) {
+        return normalizeApiBase(apiParam);
+      }
+    }
+  } catch {}
+  if (typeof w?.__CSG_API_BASE__ === "string" && w.__CSG_API_BASE__.trim()) {
+    return normalizeApiBase(w.__CSG_API_BASE__);
+  }
+  if (typeof w?.__APP_CONFIG__?.apiBase === "string" && w.__APP_CONFIG__.apiBase.trim()) {
+    return normalizeApiBase(w.__APP_CONFIG__.apiBase);
+  }
+  return "";
+}
+
+export function buildVoiceStreamUrl(endpoint, apiBase = "", win = undefined) {
+  const w = win !== undefined ? win : (typeof window !== "undefined" ? window : globalThis);
+  if (!endpoint) return "";
+  try {
+    if (endpoint.startsWith("/")) {
+      const normBase = normalizeApiBase(apiBase);
+      if (normBase) {
+        const u = new URL(normBase);
+        u.protocol = u.protocol.toLowerCase() === "https:" ? "wss:" : "ws:";
+        u.pathname = `${u.pathname.replace(/\/+$/, "")}/api/voice/stream`;
+        u.search = "";
+        u.hash = "";
+        return u.toString();
+      }
+      const proto = w?.location?.protocol === "https:" ? "wss:" : "ws:";
+      const host = w?.location?.host || "127.0.0.1";
+      return `${proto}//${host}/api/voice/stream`;
+    }
+    const u = new URL(endpoint);
+    const proto = u.protocol.toLowerCase();
+    const isStatusEndpoint = u.pathname.endsWith("/api/voice/status");
+    if (isStatusEndpoint) {
+      if (proto === "https:" || proto === "wss:") u.protocol = "wss:";
+      else if (proto === "http:" || proto === "ws:") u.protocol = "ws:";
+      else return "";
+      u.pathname = `${u.pathname.slice(0, -"/api/voice/status".length)}/api/voice/stream`;
+      u.search = "";
+      u.hash = "";
+      return u.toString();
+    }
+    if (proto === "https:" || proto === "wss:") {
+      u.protocol = "wss:";
+    } else if ((proto === "http:" || proto === "ws:") && isLoopbackHost(u.hostname)) {
+      u.protocol = "ws:";
+    } else {
+      return "";
+    }
+    u.pathname = "/v1/stream";
+    u.search = "";
+    u.hash = "";
+    return u.toString();
+  } catch {
+    return "";
+  }
 }
 
 export function normalizeComputeUrl(rawUrl) {
@@ -918,10 +1013,16 @@ export function createVoiceAgent(options = {}) {
   const getNow = typeof options.now === "function" ? options.now : () => Date.now();
   const silenceTimeoutMs = Number(options.silenceTimeoutMs) > 0 ? Number(options.silenceTimeoutMs) : 4500;
   const probeTimeoutMs = Number(options.probeTimeoutMs) > 0 ? Number(options.probeTimeoutMs) : 900;
+  const reconnectBaseMs = Number(options.reconnectBaseMs) > 0 ? Number(options.reconnectBaseMs) : 500;
+  const maxReconnectMs = Number(options.maxReconnectMs) > 0 ? Number(options.maxReconnectMs) : 15000;
+  const maxReconnectAttempts = Number.isInteger(options.maxReconnectAttempts) && options.maxReconnectAttempts >= 0
+    ? options.maxReconnectAttempts
+    : 5;
 
   let config = sanitizeConfig(options.initialConfig || loadConfig(storage), DEFAULT_CONFIG);
   let state = VOICE_STATES.IDLE;
   let activeEngine = "none";
+  let streamStatus = config.enabled ? STREAM_STATES.DISCONNECTED : STREAM_STATES.DISABLED;
   let nemotronHealthy = false;
   let nemotronEndpoint = "";
   let rmsLevel = 0;
@@ -932,6 +1033,9 @@ export function createVoiceAgent(options = {}) {
   let lastError = "";
   let running = false;
   let backoffMs = 400;
+  let wsBackoffMs = reconnectBaseMs;
+  let wsReconnectAttempts = 0;
+  let wsReconnectTimer = null;
   let restartTimer = null;
   let silenceTimer = null;
   let wsClient = null;
@@ -953,11 +1057,18 @@ export function createVoiceAgent(options = {}) {
   let onStopAgent = typeof options.onStopAgent === "function" ? options.onStopAgent : null;
   let onSummarizeChat = typeof options.onSummarizeChat === "function" ? options.onSummarizeChat : null;
 
+  function getApiBase() {
+    return resolveApiBase(options, win);
+  }
+
   function getSnapshot() {
     return {
       state,
       running,
       activeEngine,
+      streamStatus,
+      reconnectAttempts: wsReconnectAttempts,
+      apiBase: getApiBase(),
       nemotronHealthy,
       rmsLevel,
       interimTranscript,
@@ -1004,6 +1115,15 @@ export function createVoiceAgent(options = {}) {
     if (micGainNode && micGainNode.gain) {
       const g = config.masterMuted ? 0 : clampNum(config.micGain, 0, 200, 100, false) / 100;
       try { micGainNode.gain.value = g; } catch {}
+    }
+    if (!config.enabled) {
+      if (running) {
+        stop();
+        return getSnapshot().config;
+      }
+      streamStatus = STREAM_STATES.DISABLED;
+    } else if (streamStatus === STREAM_STATES.DISABLED) {
+      streamStatus = STREAM_STATES.DISCONNECTED;
     }
     emit();
     return getSnapshot().config;
@@ -1313,6 +1433,18 @@ export function createVoiceAgent(options = {}) {
         signal: ctrl ? ctrl.signal : undefined,
       });
       if (!res || !res.ok) return false;
+      if (typeof res.json === "function") {
+        let data = null;
+        try { data = await res.json(); } catch { data = null; }
+        if (data && typeof data === "object") {
+          if (data.ok === false || data.available === false || data.enabled === false) {
+            return false;
+          }
+          if (typeof data.engine === "string" && data.engine.trim().toLowerCase() === "none") {
+            return false;
+          }
+        }
+      }
       return true;
     } catch {
       return false;
@@ -1322,12 +1454,20 @@ export function createVoiceAgent(options = {}) {
   }
 
   async function probeNemotron() {
+    if (!config.enabled) {
+      nemotronHealthy = false;
+      nemotronEndpoint = "";
+      streamStatus = STREAM_STATES.DISABLED;
+      return false;
+    }
     if (config.asrEngine === "browser") {
       nemotronHealthy = false;
       nemotronEndpoint = "";
+      streamStatus = STREAM_STATES.DISCONNECTED;
       return false;
     }
-    const candidates = ["/api/voice/status"];
+    const apiBase = getApiBase();
+    const candidates = [apiBase ? `${apiBase}/api/voice/status` : "/api/voice/status"];
     if (config.computeUrl) {
       try {
         const u = new URL(config.computeUrl);
@@ -1349,46 +1489,96 @@ export function createVoiceAgent(options = {}) {
     }
     nemotronHealthy = false;
     nemotronEndpoint = "";
+    streamStatus = STREAM_STATES.OFFLINE;
+    lastError = "Voice backend is offline or disabled.";
     return false;
   }
 
-  function stopNemotronStream() {
-    if (wsClient) {
-      try { wsClient.close(); } catch {}
-      wsClient = null;
+  function clearStreamReconnect() {
+    if (wsReconnectTimer) {
+      clearTimeout(wsReconnectTimer);
+      wsReconnectTimer = null;
     }
   }
 
-  function startNemotronStream() {
-    const WsCtor = win?.WebSocket;
-    if (!WsCtor || !nemotronEndpoint) return false;
-    let wsUrl = "";
-    try {
-      if (nemotronEndpoint.startsWith("/")) {
-        const proto = win?.location?.protocol === "https:" ? "wss:" : "ws:";
-        const host = win?.location?.host || "127.0.0.1";
-        wsUrl = `${proto}//${host}/api/voice/stream`;
+  function stopNemotronStream() {
+    clearStreamReconnect();
+    if (wsClient) {
+      const old = wsClient;
+      wsClient = null;
+      try { old.onopen = null; } catch {}
+      try { old.onmessage = null; } catch {}
+      try { old.onerror = null; } catch {}
+      try { old.onclose = null; } catch {}
+      try { old.close(); } catch {}
+    }
+  }
+
+  function scheduleNemotronReconnect() {
+    if (!running || !config.enabled || wsReconnectTimer) return false;
+    if (config.asrEngine === "browser") return false;
+    if (wsReconnectAttempts >= maxReconnectAttempts) {
+      nemotronHealthy = false;
+      streamStatus = STREAM_STATES.OFFLINE;
+      lastError = "Voice stream disconnected after max reconnect attempts.";
+      if (config.asrEngine === "auto") {
+        startBrowserRecognition();
       } else {
-        const u = new URL(nemotronEndpoint);
-        const proto = u.protocol.toLowerCase();
-        if (proto === "https:" || proto === "wss:") {
-          u.protocol = "wss:";
-        } else if ((proto === "http:" || proto === "ws:") && isLoopbackHost(u.hostname)) {
-          u.protocol = "ws:";
-        } else {
-          return false;
-        }
-        u.pathname = "/v1/stream";
-        wsUrl = u.toString();
+        emit();
       }
-    } catch {
       return false;
     }
+    wsReconnectAttempts += 1;
+    const wait = Math.min(maxReconnectMs, wsBackoffMs);
+    wsBackoffMs = Math.min(maxReconnectMs, Math.round(wsBackoffMs * 1.8));
+    streamStatus = STREAM_STATES.RECONNECTING;
+    emit();
+    wsReconnectTimer = setTimeout(async () => {
+      wsReconnectTimer = null;
+      if (!running || !config.enabled) return;
+      const healthy = await probeNemotron();
+      if (!running || !config.enabled) return;
+      if (healthy && startNemotronStream()) return;
+      if (config.asrEngine === "auto") {
+        startBrowserRecognition();
+      } else {
+        scheduleNemotronReconnect();
+      }
+    }, wait);
+    return true;
+  }
+
+  function startNemotronStream() {
+    if (!config.enabled) {
+      streamStatus = STREAM_STATES.DISABLED;
+      emit();
+      return false;
+    }
+    const WsCtor = win?.WebSocket;
+    if (!WsCtor || !nemotronEndpoint) {
+      streamStatus = STREAM_STATES.OFFLINE;
+      emit();
+      return false;
+    }
+    const wsUrl = buildVoiceStreamUrl(nemotronEndpoint, getApiBase(), win);
+    if (!wsUrl) {
+      streamStatus = STREAM_STATES.OFFLINE;
+      lastError = "Invalid voice stream URL.";
+      emit();
+      return false;
+    }
+    stopNemotronStream();
     try {
+      streamStatus = wsReconnectAttempts > 0 ? STREAM_STATES.RECONNECTING : STREAM_STATES.CONNECTING;
       const ws = new WsCtor(wsUrl);
       ws.binaryType = "arraybuffer";
       ws.onopen = () => {
+        if (wsClient !== ws) return;
+        wsReconnectAttempts = 0;
+        wsBackoffMs = reconnectBaseMs;
         activeEngine = "nemotron";
+        streamStatus = STREAM_STATES.CONNECTED;
+        lastError = "";
         const pre = preRoll.drain();
         if (pre.length > 0) {
           try { ws.send(pre.buffer); } catch {}
@@ -1396,6 +1586,7 @@ export function createVoiceAgent(options = {}) {
         emit();
       };
       ws.onmessage = (ev) => {
+        if (wsClient !== ws) return;
         try {
           const msg = JSON.parse(String(ev.data || "{}"));
           if (msg.alternatives || msg.text || msg.transcript) {
@@ -1408,19 +1599,35 @@ export function createVoiceAgent(options = {}) {
         } catch {}
       };
       ws.onerror = () => {
-        if (config.asrEngine === "auto" && running) {
-          stopNemotronStream();
-          nemotronHealthy = false;
-          startBrowserRecognition();
-        }
+        if (wsClient !== ws) return;
+        lastError = "Voice stream connection failed.";
+        streamStatus = STREAM_STATES.OFFLINE;
+        emit();
       };
       ws.onclose = () => {
+        if (wsClient !== ws) return;
         wsClient = null;
+        if (activeEngine === "nemotron") activeEngine = "none";
+        if (!running || !config.enabled) {
+          streamStatus = config.enabled ? STREAM_STATES.DISCONNECTED : STREAM_STATES.DISABLED;
+          emit();
+          return;
+        }
+        if (config.asrEngine === "auto" && !nemotronHealthy) {
+          streamStatus = STREAM_STATES.OFFLINE;
+          startBrowserRecognition();
+          return;
+        }
+        scheduleNemotronReconnect();
       };
       wsClient = ws;
-      activeEngine = "nemotron";
+      emit();
       return true;
     } catch {
+      wsClient = null;
+      streamStatus = STREAM_STATES.OFFLINE;
+      lastError = "Voice stream unavailable.";
+      emit();
       return false;
     }
   }
@@ -1640,11 +1847,14 @@ export function createVoiceAgent(options = {}) {
 
   async function start(startOpts = {}) {
     if (!config.enabled && startOpts.force !== true) {
+      streamStatus = STREAM_STATES.DISABLED;
       lastError = "Voice agent is disabled in Settings.";
       emit();
       return false;
     }
     running = true;
+    wsReconnectAttempts = 0;
+    wsBackoffMs = reconnectBaseMs;
     lastError = "";
     setState(VOICE_STATES.LISTENING_WAKE);
     if (startOpts.withMic !== false) {
@@ -1656,6 +1866,7 @@ export function createVoiceAgent(options = {}) {
     }
     if (config.asrEngine === "nemotron") {
       lastError = "Nemotron ASR server is unreachable.";
+      streamStatus = STREAM_STATES.OFFLINE;
       activeEngine = "none";
       emit();
       return false;
@@ -1665,6 +1876,8 @@ export function createVoiceAgent(options = {}) {
 
   function stop() {
     running = false;
+    wsReconnectAttempts = 0;
+    wsBackoffMs = reconnectBaseMs;
     clearSilenceWatchdog();
     stopBrowserRecognition();
     stopNemotronStream();
@@ -1672,6 +1885,7 @@ export function createVoiceAgent(options = {}) {
     acc.resetAll();
     interimTranscript = "";
     activeEngine = "none";
+    streamStatus = config.enabled ? STREAM_STATES.DISCONNECTED : STREAM_STATES.DISABLED;
     setState(VOICE_STATES.IDLE);
   }
 
@@ -2124,6 +2338,7 @@ export function getDefaultAgent(opts) {
 const CSGNemotronVoice = {
   STORAGE_KEY,
   VOICE_STATES,
+  STREAM_STATES,
   DEFAULT_CONFIG,
   KOKORO_VOICES,
   ALIAS_ACTIONS,
@@ -2134,6 +2349,9 @@ const CSGNemotronVoice = {
   normalizeWakePhrases,
   normalizeVoiceAliases,
   normalizeComputeUrl,
+  normalizeApiBase,
+  resolveApiBase,
+  buildVoiceStreamUrl,
   sanitizeConfig,
   loadConfig,
   saveConfig,

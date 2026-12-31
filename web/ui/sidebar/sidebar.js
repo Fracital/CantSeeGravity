@@ -415,7 +415,7 @@ export function mountSidebar(container, initialData = {}) {
   function renderProjectList() {
     const visibleProjects = state.projects.filter((p) => p && isValidWorkspaceProjectName(p.name));
     if (visibleProjects.length === 0) {
-      return `<div class="flex items-center justify-between gap-2 px-2 py-1.5 text-xs text-muted-foreground select-none" data-empty-section="projects"><span>No projects yet</span><button type="button" data-action="open-project-modal" class="px-1.5 py-0.5 rounded text-xs text-foreground hover:bg-sidebar-muted cursor-pointer border-0 bg-transparent">Add Project</button></div>`;
+      return `<div class="flex items-center justify-between gap-2 px-2 py-1.5 text-xs text-muted-foreground select-none" data-empty-section="projects"><span>No projects yet</span><button type="button" data-action="open-project-modal" class="csg-mobile-only-add-project px-1.5 py-0.5 rounded text-xs text-foreground hover:bg-sidebar-muted cursor-pointer border-0 bg-transparent">Add Project</button></div>`;
     }
     return visibleProjects
       .map((proj) => {
@@ -638,18 +638,20 @@ export function mountSidebar(container, initialData = {}) {
                 </div>
                 <div data-testid="sidebar-conversations-rows" class="flex flex-col gap-px"${showConversationsSection ? "" : ' style="display:none;"'}>${conversationsHtml}</div>
 
-                <div class="${state.inboxMode ? "" : "csg-hidden"}">
-                  <div data-testid="pinned-section-header" class="${AGY_SECTION_HEADER} mt-3">
+                <div class="${state.inboxMode ? "" : "csg-hidden"}" data-sidebar-section-drop-id="pinned">
+                  <div data-testid="pinned-section-header" class="${AGY_SECTION_HEADER} mt-3 bg-sidebar">
                     <div class="flex min-w-0 flex-1 items-center gap-1.5">
                       <h2 class="text-xs select-none m-0 min-w-0 flex items-center text-foreground/50 font-[450] leading-4" style="font-size:12px;font-weight:450;line-height:16px;">
                         <button type="button" id="pinned-toggle-btn" class="${AGY_SECTION_TOGGLE}" data-action="toggle-pinned" aria-expanded="${state.pinnedOpen ? "true" : "false"}">
                           <span class="truncate">Pinned</span>
-                          ${svgHtml("chevronDown", 12)}
+                          <span class="inline-flex shrink-0 transition-[opacity,transform] duration-150 opacity-0 group-hover/section-header:opacity-100 group-focus-within/section-header:opacity-100">${svgHtml("chevronDown", 12)}</span>
                         </button>
                       </h2>
                     </div>
                     <div class="flex items-center justify-end shrink-0 gap-1 -my-1">
-                      <button type="button" id="pinned-actions-btn" class="${AGY_ICON_BTN_SM}" data-action="pinned-actions" aria-label="Pinned Actions" title="Pinned Actions">${svgHtml("moreVert", 14)}</button>
+                      <span class="flex items-center gap-1 opacity-0 group-hover/section-header:opacity-100 group-focus-within/section-header:opacity-100 transition-opacity duration-150">
+                        <button type="button" id="pinned-actions-btn" class="${AGY_ICON_BTN_SM}" data-action="pinned-actions" aria-label="Pinned Actions" title="Pinned Actions">${svgHtml("moreVert", 14)}</button>
+                      </span>
                     </div>
                   </div>
                   <div data-testid="sidebar-pinned-rows" class="flex flex-col gap-px">${pinnedHtml}</div>

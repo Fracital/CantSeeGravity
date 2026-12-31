@@ -408,6 +408,14 @@ export function resolveStickerTokenId(rawToken) {
   return null;
 }
 
+const STICKER_RELEASE_BASE = "https://github.com/Fracital/agentic-patches/releases/download/stickers-v1";
+
+export function resolveStickerCdnUrl(fileName) {
+  const cleanFile = String(fileName || "").replace(/^\/+/, "");
+  if (!cleanFile || !/^file_\d+\.gif$/i.test(cleanFile)) return "";
+  return `${STICKER_RELEASE_BASE}/${cleanFile}`;
+}
+
 export function resolveStickerSrc(fileName) {
   const cleanFile = String(fileName || "").replace(/^\/+/, "");
   if (!cleanFile) return "";
@@ -426,6 +434,14 @@ function ensureStickerErrorDelegation() {
     const img = ev && ev.target;
     if (!img || img.nodeType !== 1 || img.tagName !== "IMG") return;
     if (!img.classList || !img.classList.contains("csg-sticker-img") || img.getAttribute("data-agy-sticker") !== "1") return;
+    const step = img.dataset ? String(img.dataset.csgStickerErrStep || "") : "";
+    const fileName = img.getAttribute("data-sticker-file") || "";
+    const cdnUrl = fileName ? resolveStickerCdnUrl(fileName) : "";
+    if (!step && cdnUrl && img.getAttribute("src") !== cdnUrl) {
+      if (img.dataset) img.dataset.csgStickerErrStep = "cdn";
+      img.setAttribute("src", cdnUrl);
+      return;
+    }
     img.style.display = "none";
     if (img.parentElement) img.parentElement.setAttribute("data-csg-sticker-error", "1");
     if (img.nextElementSibling) img.nextElementSibling.style.display = "inline-flex";
@@ -443,7 +459,7 @@ export function renderStickerHtml(index) {
   const gifSrc = resolveStickerSrc(fileName);
   return (
     `<span class="csg-sticker-card" data-sticker-index="${n}" style="display:block;width:fit-content;max-width:104px;margin:4px 0;text-align:left;">` +
-    `<img class="csg-sticker-img" data-agy-sticker="1" src="${escapeHtml(gifSrc)}" alt="Sticker ${n}" decoding="async">` +
+    `<img class="csg-sticker-img" data-agy-sticker="1" data-sticker-file="${escapeHtml(fileName)}" src="${escapeHtml(gifSrc)}" alt="Sticker ${n}" loading="lazy" decoding="async">` +
     `<span class="csg-sticker-pill"><span class="csg-sticker-gif-tag">GIF</span><span>Sticker ${n}</span></span>` +
     `</span>`
   );
@@ -1215,8 +1231,12 @@ function renderInlineMarkdown(text, opts = null) {
     /!\[([^\]]*)\]\((?:file:\/\/)?\/home\/[^/\s)]+\/\.?gemini\/antigravity\/brain\/([^)\s]+)\)/gi,
     (_, alt, relPath) => {
       const altMatch = String(alt || "").match(/^Sticker\s+(\d{1,2})$/i);
-      const fileMatch = String(relPath || "").match(/(?:^|\/)(\d{1,2})\.gif$/i);
-      const stickerId = altMatch ? Number(altMatch[1]) : (fileMatch ? Number(fileMatch[1]) : null);
+      const numFileMatch = String(relPath || "").match(/(?:^|\/)(\d{1,2})\.gif$/i);
+      const namedFileMatch = String(relPath || "").match(/(?:^|\/)(file_44861\d+\.gif)$/i);
+      const namedIdx = namedFileMatch ? STICKER_FILES.indexOf(namedFileMatch[1].toLowerCase()) : -1;
+      const stickerId = altMatch
+        ? Number(altMatch[1])
+        : (numFileMatch ? Number(numFileMatch[1]) : (namedIdx >= 0 ? namedIdx : null));
       if (stickerId !== null && Number.isInteger(stickerId)) {
         return renderStickerHtml(stickerId);
       }
@@ -5374,6 +5394,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     forkBtn.setAttribute("data-csg-action", "chat.turn.fork");
     forkBtn.dataset.csgActionBound = "1";
     forkBtn.setAttribute("aria-label", "Fork Conversation");
+    forkBtn.setAttribute("data-csg-tooltip", "Fork Conversation");
     forkBtn.title = "Fork Conversation";
     forkBtn.innerHTML = ICON_FORK_SVG;
     forkBtn.addEventListener("click", () => {
@@ -5396,6 +5417,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     upBtn.setAttribute("data-csg-action", "chat.feedback.up");
     upBtn.dataset.csgActionBound = "1";
     upBtn.setAttribute("aria-label", "Good response");
+    upBtn.setAttribute("data-csg-tooltip", "Good response");
     upBtn.setAttribute("aria-pressed", "false");
     upBtn.title = "Good response";
     upBtn.innerHTML = ICON_THUMB_UP_SVG;
@@ -5432,6 +5454,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     downBtn.setAttribute("data-csg-action", "chat.feedback.down");
     downBtn.dataset.csgActionBound = "1";
     downBtn.setAttribute("aria-label", "Bad response");
+    downBtn.setAttribute("data-csg-tooltip", "Bad response");
     downBtn.setAttribute("aria-pressed", "false");
     downBtn.title = "Bad response";
     downBtn.innerHTML = ICON_THUMB_DOWN_SVG;

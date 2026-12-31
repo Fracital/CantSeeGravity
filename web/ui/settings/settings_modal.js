@@ -1075,9 +1075,28 @@ export function mountSettingsModal(rootEl, opts = {}) {
       return [detectThisDeviceEntry(), ...base.map((d) => ({ ...d }))];
     })(),
     syncChainActive: typeof savedSync.chainActive === "boolean" ? savedSync.chainActive : Boolean((savedSync.mode || saved.accountsMode || "server") === "server"),
-    syncServerUrl: typeof savedSync.serverUrl === "string"
-      ? savedSync.serverUrl
-      : (typeof window !== "undefined" && window.location && window.location.origin ? String(window.location.origin) : ""),
+    syncServerUrl: (() => {
+      let queryApi = "";
+      try {
+        if (typeof window !== "undefined" && window.location && window.location.search) {
+          const q = String(new URLSearchParams(window.location.search).get("api") || "").trim();
+          if (q && /^https?:\/\//i.test(q)) queryApi = q.replace(/\/+$/, "");
+        }
+      } catch {}
+      const configured =
+        queryApi ||
+        (opts && typeof opts.apiBase === "string" && opts.apiBase.trim().replace(/\/+$/, "")) ||
+        (typeof window !== "undefined" && typeof window.__CSG_SYNC_API_BASE__ === "string" && window.__CSG_SYNC_API_BASE__.trim().replace(/\/+$/, "")) ||
+        (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim().replace(/\/+$/, "")) ||
+        "";
+      if (typeof savedSync.serverUrl === "string" && savedSync.serverUrl.trim()) {
+        const savedTrim = savedSync.serverUrl.trim().replace(/\/+$/, "");
+        const locOrigin = (typeof window !== "undefined" && window.location && window.location.origin) ? String(window.location.origin).replace(/\/+$/, "") : "";
+        if (configured && savedTrim === locOrigin) return configured;
+        return savedTrim;
+      }
+      return configured || (typeof window !== "undefined" && window.location && window.location.origin ? String(window.location.origin) : "");
+    })(),
     syncLastSynced: typeof savedSync.lastSynced === "string" ? savedSync.lastSynced : (saved.accountsLastSynced || "Never"),
     syncLastError: "",
     syncEverything: typeof savedSync.syncEverything === "boolean" ? savedSync.syncEverything : true,
@@ -4831,7 +4850,15 @@ export function mountSettingsModal(rootEl, opts = {}) {
   }
 
   function getSyncApiBase() {
+    let queryApi = "";
+    try {
+      if (typeof window !== "undefined" && window.location && window.location.search) {
+        const q = String(new URLSearchParams(window.location.search).get("api") || "").trim();
+        if (q && /^https?:\/\//i.test(q)) queryApi = q;
+      }
+    } catch {}
     const raw =
+      queryApi ||
       (opts && typeof opts.apiBase === "string" && opts.apiBase.trim()) ||
       (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
       (typeof window !== "undefined" && window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
@@ -5477,7 +5504,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     if (seq !== firejailRefreshSeq) return;
     if (layer && typeof layer.fetchJailsState === "function" && !opts.disableFetch) {
       try {
-        const res = await layer.fetchJailsState("", {});
+        const res = await layer.fetchJailsState(getSyncApiBase(), {});
         if (seq !== firejailRefreshSeq) return;
         if (res && res.ok) {
           state.firejailLoaded = true;
@@ -6708,7 +6735,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         try {
           const layer = await loadFirejailLayerMod();
           if (layer && typeof layer.saveJailProfile === "function" && !opts.disableFetch) {
-            const res = await layer.saveJailProfile("", cfg, {});
+            const res = await layer.saveJailProfile(getSyncApiBase(), cfg, {});
             if (!res || !res.ok) {
               state.firejailError = (res && res.error) || "Failed to save Firejail profile.";
               return;
@@ -6759,7 +6786,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
                 remotePort: existing.remotePort || 0,
               };
               if (layer && typeof layer.selectExecutionTarget === "function" && !opts.disableFetch) {
-                const res = await layer.selectExecutionTarget("", sel, {});
+                const res = await layer.selectExecutionTarget(getSyncApiBase(), sel, {});
                 if (!res || !res.ok) {
                   state.firejailError = (res && res.error) || "Failed to select jail.";
                   return;
@@ -6769,13 +6796,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
                 state.firejailStatus = `Active execution target set to "${name}".`;
               }
               if (layer && typeof layer.previewJailCommand === "function" && !opts.disableFetch) {
-                const cmd = await layer.previewJailCommand("", { action: "run", mode, jail: existing });
+                const cmd = await layer.previewJailCommand(getSyncApiBase(), { action: "run", mode, jail: existing });
                 if (cmd && cmd.shell) state.firejailLastShell = cmd.shell;
               }
               await refreshFirejailJails(true);
             } else if (action === "stop") {
               if (layer && typeof layer.stopJailSandbox === "function" && !opts.disableFetch) {
-                const res = await layer.stopJailSandbox("", {
+                const res = await layer.stopJailSandbox(getSyncApiBase(), {
                   jail: name,
                   targetMode: existing.targetMode || "firejail-host",
                   remoteHost: existing.remoteHost || "",

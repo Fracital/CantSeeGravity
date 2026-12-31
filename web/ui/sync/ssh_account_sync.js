@@ -353,14 +353,23 @@ export async function discoverRemoteTargets(opts = {}) {
     /* ignore */
   }
 
-  /* 2. Persisted execution target, active remote, and saved SSH prefs */
+  /* 2. URL ?remote=<host>, persisted execution target, active remote, and saved SSH prefs */
   try {
+    const st = getStorage();
+    if (typeof window !== "undefined" && window.location && window.location.search) {
+      const qHost = String(new URLSearchParams(window.location.search).get("remote") || "").trim();
+      if (isRealHostId(qHost)) {
+        if (st) {
+          try { st.setItem("csg_active_remote", qHost); } catch { /* ignore */ }
+        }
+        addTarget({ id: qHost, kind: "ssh", host: qHost, label: `SSH: ${qHost}` });
+      }
+    }
     const execTarget = readJson("csg_execution_target", null);
     if (execTarget && isRealHostId(execTarget.host || execTarget.remoteHost)) {
       const h = String(execTarget.host || execTarget.remoteHost).trim();
       addTarget({ id: h, kind: "ssh", host: h, label: `SSH: ${h}` });
     }
-    const st = getStorage();
     const activeRem = st ? String(st.getItem("csg_active_remote") || "").trim() : "";
     if (isRealHostId(activeRem)) {
       addTarget({ id: activeRem, kind: "ssh", host: activeRem, label: `SSH: ${activeRem}` });

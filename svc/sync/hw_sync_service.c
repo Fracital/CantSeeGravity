@@ -1235,7 +1235,9 @@ static bool is_allowed_origin(const agy_sync_state *st, const char *origin) {
     if (!origin || !*origin) return false;
     if (strcmp(origin, "https://kali.best") == 0 ||
         strcmp(origin, "https://www.kali.best") == 0 ||
-        strcmp(origin, "https://darkmatter-8v9.pages.dev") == 0) {
+        strcmp(origin, "https://darkmatter-8v9.pages.dev") == 0 ||
+        strcmp(origin, "https://elektron-app.pages.dev") == 0 ||
+        strcmp(origin, "https://elektron-389.pages.dev") == 0) {
         return true;
     }
     /* Allow Cloudflare Pages preview subdomains for Darkmatter. */
@@ -1870,10 +1872,23 @@ static int agy_sync_on_http(void *state, const hw_app_http_req *req, hw_app_http
     bool is_health = (strcmp(p, "/v1/health") == 0 || strcmp(p, "/api/health") == 0 ||
                       strcmp(p, "/v1/sync/health") == 0 || strcmp(p, "/api/sync/health") == 0 ||
                       strcmp(p, "/_hw/health") == 0);
+    bool is_automations = (strcmp(p, "/api/automations") == 0);
+    bool is_goals = (strcmp(p, "/api/goals") == 0);
+    bool is_plugins = (strcmp(p, "/api/plugins") == 0);
+    bool is_usage = (strcmp(p, "/api/usage") == 0);
+    bool is_auth_session = (strcmp(p, "/api/auth/session") == 0);
+    bool is_voice_status = (strcmp(p, "/api/voice/status") == 0);
+    bool is_hot_reload_status = (strcmp(p, "/api/hot-reload/status") == 0);
+    bool is_ssr_session = (strcmp(p, "/api/ssr/session") == 0);
+    bool is_firejail_cmd = (strcmp(p, "/api/firejail/command") == 0);
+    bool is_darkmatter_api = (is_automations || is_goals || is_plugins || is_usage ||
+                              is_auth_session || is_voice_status || is_hot_reload_status ||
+                              is_ssr_session || is_firejail_cmd);
     bool is_mcp_gate = (strncmp(p, "/api/mcp/holywisp/", 18u) == 0);
     bool is_api_preflight = (is_preflight && (strncmp(p, "/api/", 5u) == 0 || strncmp(p, "/v1/", 4u) == 0));
 
-    if (!is_index && !is_sync && !is_trust && !is_vault && !is_updates && !is_health && !is_mcp_gate && !is_api_preflight) {
+    if (!is_index && !is_sync && !is_trust && !is_vault && !is_updates && !is_health &&
+        !is_darkmatter_api && !is_mcp_gate && !is_api_preflight) {
         return 0;
     }
 
@@ -1882,6 +1897,98 @@ static int agy_sync_on_http(void *state, const hw_app_http_req *req, hw_app_http
     if (is_preflight) {
         resp->status = 204;
         return 1;
+    }
+
+    if (is_darkmatter_api) {
+        char out[512];
+        int64_t now_sec = now_wall_ms() / 1000LL;
+        int64_t up = now_sec - st->started_sec;
+        if (up < 0) up = 0;
+
+        if (is_automations) {
+            (void)hw_app_http_resp_set_json(resp, 200, "{\"ok\":true,\"automations\":[],\"count\":0}");
+            return 1;
+        }
+        if (is_goals) {
+            (void)hw_app_http_resp_set_json(resp, 200, "{\"ok\":true,\"goals\":[],\"count\":0}");
+            return 1;
+        }
+        if (is_plugins) {
+            (void)hw_app_http_resp_set_json(resp, 200, "{\"ok\":true,\"plugins\":[],\"count\":0}");
+            return 1;
+        }
+        if (is_usage) {
+            pthread_mutex_lock(&st->mu);
+            unsigned long long pushes = (unsigned long long)st->total_pushes;
+            unsigned long long pulls = (unsigned long long)st->total_pulls;
+            pthread_mutex_unlock(&st->mu);
+            snprintf(
+                out, sizeof(out),
+                "{\"ok\":true,\"source\":\"darkmatter-api\",\"stale\":false,"
+                "\"fetched_at_epoch\":%lld,\"conversations_total\":0,"
+                "\"conversations_running\":0,\"steps_total\":0,"
+                "\"sync\":{\"pushes\":%llu,\"pulls\":%llu},"
+                "\"antigravity\":[],\"providers\":[],\"quotas\":[]}",
+                (long long)now_sec, pushes, pulls
+            );
+            (void)hw_app_http_resp_set_json(resp, 200, out);
+            return 1;
+        }
+        if (is_auth_session) {
+            char chain_id[65];
+            char device_id[65];
+            int auth_status = 200;
+            pthread_mutex_lock(&st->mu);
+            int auth_rc = verify_request_auth(st, req, chain_id, device_id, &auth_status);
+            pthread_mutex_unlock(&st->mu);
+            bool authed = (auth_rc == 0);
+            snprintf(
+                out, sizeof(out),
+                "{\"ok\":true,\"authenticated\":%s,\"account_count\":%u,"
+                "\"active_plan\":\"\",\"auth_expired_reason\":\"\","
+                "\"standalone\":false,\"service\":\"darkmatter-api\"}",
+                authed ? "true" : "false", authed ? 1u : 0u
+            );
+            (void)hw_app_http_resp_set_json(resp, 200, out);
+            return 1;
+        }
+        if (is_voice_status) {
+            (void)hw_app_http_resp_set_json(
+                resp, 200,
+                "{\"ok\":true,\"available\":false,\"engine\":\"none\","
+                "\"has_dev_snd\":false,\"endpoint_configured\":false}"
+            );
+            return 1;
+        }
+        if (is_hot_reload_status) {
+            snprintf(
+                out, sizeof(out),
+                "{\"ok\":true,\"hot_reload\":false,\"pid\":%ld,"
+                "\"uptime_sec\":%lld,\"css_rev\":1,\"state_rev\":1}",
+                (long)getpid(), (long long)up
+            );
+            (void)hw_app_http_resp_set_json(resp, 200, out);
+            return 1;
+        }
+        if (is_ssr_session) {
+            snprintf(
+                out, sizeof(out),
+                "{\"ok\":true,\"standalone\":false,\"mode\":\"api\","
+                "\"connectrpc_routes\":0,\"workers\":1,\"accounts_loaded\":0}"
+            );
+            (void)hw_app_http_resp_set_json(resp, 200, out);
+            return 1;
+        }
+        if (is_firejail_cmd) {
+            (void)hw_app_http_resp_set_json(
+                resp, 200,
+                "{\"ok\":true,\"available\":false,\"mode\":\"offline\","
+                "\"execution_mode\":\"browser\","
+                "\"error\":\"firejail_unavailable_on_api\","
+                "\"message\":\"Firejail requires a connected daemon host.\"}"
+            );
+            return 1;
+        }
     }
 
     if (is_index) {

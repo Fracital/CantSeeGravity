@@ -150,6 +150,7 @@
       ".agy-usage-pct-muted{color:var(--muted-foreground);}" +
       "[data-agy-usage-host='right-sidebar'] .agy-usage-matrix{padding:0;gap:2px;min-width:0;width:100%;max-width:100%;overflow-x:hidden;}" +
       "[data-agy-usage-host='right-sidebar'] .agy-usage-acct-row,[data-agy-usage-host='right-sidebar'] .agy-usage-section-head{padding-left:2px;padding-right:2px;gap:3px;}" +
+      "[data-agy-usage-host='right-sidebar'] .agy-usage-cols-4{grid-template-columns:minmax(66px,1fr) repeat(4,minmax(48px,auto));}" +
       "[data-agy-usage-host='right-sidebar'] .agy-usage-cols-3{grid-template-columns:minmax(116px,1fr) repeat(3,minmax(44px,auto));}" +
       "[data-agy-usage-host='right-sidebar'] .agy-usage-cols-2{grid-template-columns:minmax(116px,1fr) repeat(2,minmax(44px,auto));}" +
       "[data-agy-usage-host='right-sidebar'] .agy-usage-col-label,[data-agy-usage-host='right-sidebar'] .agy-usage-cell{min-width:44px;}" +
@@ -310,6 +311,7 @@
 
   function buildUsageAcctRow(cfg) {
     const row = document.createElement("div");
+    if (cfg.rowKey) row.setAttribute("data-agy-usage-key", String(cfg.rowKey));
     row.className = "agy-usage-acct-row agy-usage-row " + cfg.colsClass;
     if (cfg.active) row.setAttribute("data-active", "true");
     if (cfg.paused) row.setAttribute("data-excluded", "true");
@@ -328,7 +330,7 @@
     const nameEl = document.createElement("span");
     nameEl.className = "agy-usage-acct-name";
     nameEl.textContent = labelText;
-    nameEl.title = cfg.plan ? labelText + " - " + cfg.plan : labelText;
+    nameEl.title = cfg.plan ? labelText + " \u00b7 " + cfg.plan : labelText;
     left.appendChild(nameEl);
 
     if (cfg.plan) {
@@ -365,6 +367,7 @@
     if (Number(cfg.cooldownUntilMs) > nowMs) {
       const cdBadge = document.createElement("span");
       cdBadge.className = "agy-usage-cooldown-badge";
+      cdBadge.setAttribute("data-agy-usage-cooldown", "1");
       const cdShort = formatResetShort(Number(cfg.cooldownUntilMs));
       cdBadge.textContent = cdShort || "CD";
       left.appendChild(cdBadge);
@@ -403,9 +406,10 @@
       const isDisabled = p.disabled === true || statusStr === "disabled";
       const isPaused = p.paused === true || p.inPool === false || p.in_pool === false || statusStr === "off" || statusStr === "paused";
       const paused = isDisabled || isPaused;
-      const suspended = p.suspended === true || statusStr === "suspended";
+      const suspended = p.suspended === true || p.accountSuspended === true || statusStr === "suspended";
       const pausedLabel = isDisabled ? "Paused" : (statusStr === "paused" ? "Paused" : (p.pausedLabel || "Paused"));
       agyRows.push({
+        rowKey: "agy:" + String(p.id || p.name || p.email || p.brand || "Gemini"),
         brand: p.brand || "Gemini",
         plan: p.plan || p.tier || "",
         active: Boolean(p.active && !paused && !suspended),
@@ -432,13 +436,46 @@
         const isDisabled = pr.disabled === true || statusStr === "disabled";
         const isPaused = pr.paused === true || pr.inPool === false || pr.in_pool === false || statusStr === "paused" || statusStr === "off";
         const paused = isDisabled || isPaused;
-        const suspended = pr.suspended === true || statusStr === "suspended";
+        const u = pr.quota || pr.usage || null;
+        const provKey = String(pr.provider || pr.id || pr.brand || pr.name || "provider").toLowerCase();
+        const isFreebuff = provKey.includes("freebuff") || String(pr.brand || "").toLowerCase().includes("freebuff");
+        const suspended = pr.suspended === true || pr.accountSuspended === true || Boolean(u && u.accountSuspended) || statusStr === "suspended";
         const brand = pr.brand || pr.provider || pr.name || pr.label || "Provider";
-        const planText = pr.plan || pr.tier || "";
-        const h5 = pr.fiveHour !== undefined ? pr.fiveHour : (pr.five_hour !== undefined ? pr.five_hour : (pr.h5 !== undefined ? pr.h5 : pr.daily));
-        const wk = pr.weekly !== undefined ? pr.weekly : (pr.wk !== undefined ? pr.wk : pr.wallet);
+        let planText = pr.plan || pr.tier || "";
+        let h5 = pr.fiveHour !== undefined ? pr.fiveHour : (pr.five_hour !== undefined ? pr.five_hour : (pr.h5 !== undefined ? pr.h5 : pr.daily));
+        let wk = pr.weekly !== undefined ? pr.weekly : (pr.wk !== undefined ? pr.wk : pr.wallet);
+        if (isFreebuff && u) {
+          const fbLastKnownDaily = u.lastKnownUsage && u.lastKnownUsage.daily ? u.lastKnownUsage.daily : null;
+          if (u.accountSuspended) {
+            planText = "Suspended";
+            if (!h5) h5 = { remainingFraction: null, resetTime: null, label: "Suspended" };
+            if (!wk) {
+              wk = fbLastKnownDaily
+                ? { remainingFraction: null, resetTime: fbLastKnownDaily.resetTime || null, label: fbLastKnownDaily.remaining + "/" + fbLastKnownDaily.limit + " FB" }
+                : { remainingFraction: null, resetTime: null, label: "HTTP " + (u.statusCode || 403) };
+            }
+          } else if (u.authExpired) {
+            planText = "Re-sign in";
+            if (!h5) h5 = { remainingFraction: null, resetTime: null, label: "Re-sign in" };
+            if (!wk) {
+              wk = fbLastKnownDaily
+                ? { remainingFraction: null, resetTime: fbLastKnownDaily.resetTime || null, label: fbLastKnownDaily.remaining + "/" + fbLastKnownDaily.limit + " FB" }
+                : { remainingFraction: null, resetTime: null, label: "HTTP " + (u.statusCode || 401) };
+            }
+          } else {
+            if (u.daily && u.daily.remaining != null && u.daily.limit != null) {
+              const base = String(u.plan || planText || "Free").trim();
+              planText = base + " \u00b7 " + u.daily.remaining + "/" + u.daily.limit + " FB";
+            }
+            if (!h5 && u.daily) h5 = u.daily;
+            if ((!wk || wk === u.wallet) && u.wallet) {
+              wk = { remainingFraction: null, resetTime: u.wallet.nextBonusAt || null, label: (u.wallet.balance != null ? u.wallet.balance : 0) + " FB" };
+            }
+          }
+        }
         const pausedLabel = isDisabled ? "Paused" : (statusStr === "paused" ? "Paused" : (statusStr === "off" ? "Paused" : (pr.pausedLabel || "Paused")));
         providerRows.push({
+          rowKey: "prov:" + provKey + ":" + String(pr.id || pr.email || pr.name || brand),
           provider: pr.provider || pr.id || pr.brand || brand,
           brand,
           plan: planText,
@@ -472,31 +509,67 @@
         for (const pr of list) {
           if (!pr || typeof pr !== "object") continue;
           const statusStr = String(pr.status || "").toLowerCase();
-          const paused = pr.paused === true || pr.inPool === false || pr.in_pool === false || statusStr === "paused" || statusStr === "off";
-          const suspended = pr.suspended === true || statusStr === "suspended";
+          const isDisabled = pr.disabled === true || statusStr === "disabled";
+          const isPaused = pr.paused === true || pr.inPool === false || pr.in_pool === false || statusStr === "paused" || statusStr === "off";
+          const paused = isDisabled || isPaused;
           const u = pr.quota || pr.usage || pr;
+          const suspended = pr.suspended === true || pr.accountSuspended === true || Boolean(u && u.accountSuspended) || statusStr === "suspended";
+          let planText = pr.plan || pr.planType || "";
+          let h5 = u.fiveHour !== undefined && u.fiveHour !== null
+            ? u.fiveHour
+            : (u.five_hour !== undefined && u.five_hour !== null
+              ? u.five_hour
+              : (u.h5 !== undefined && u.h5 !== null
+                ? u.h5
+                : (u.daily !== undefined && u.daily !== null ? u.daily : null)));
+          let wk = u.weekly !== undefined && u.weekly !== null
+            ? u.weekly
+            : (u.wk !== undefined && u.wk !== null
+              ? u.wk
+              : (u.wallet !== undefined && u.wallet !== null ? u.wallet : null));
+          if (key === "freebuff" && u) {
+            const fbLastKnownDaily = u.lastKnownUsage && u.lastKnownUsage.daily ? u.lastKnownUsage.daily : null;
+            if (u.accountSuspended) {
+              planText = "Suspended";
+              if (!h5) h5 = { remainingFraction: null, resetTime: null, label: "Suspended" };
+              if (!wk) {
+                wk = fbLastKnownDaily
+                  ? { remainingFraction: null, resetTime: fbLastKnownDaily.resetTime || null, label: fbLastKnownDaily.remaining + "/" + fbLastKnownDaily.limit + " FB" }
+                  : { remainingFraction: null, resetTime: null, label: "HTTP " + (u.statusCode || 403) };
+              }
+            } else if (u.authExpired) {
+              planText = "Re-sign in";
+              if (!h5) h5 = { remainingFraction: null, resetTime: null, label: "Re-sign in" };
+              if (!wk) {
+                wk = fbLastKnownDaily
+                  ? { remainingFraction: null, resetTime: fbLastKnownDaily.resetTime || null, label: fbLastKnownDaily.remaining + "/" + fbLastKnownDaily.limit + " FB" }
+                  : { remainingFraction: null, resetTime: null, label: "HTTP " + (u.statusCode || 401) };
+              }
+            } else {
+              if (u.daily && u.daily.remaining != null && u.daily.limit != null) {
+                const base = String(u.plan || planText || "Free").trim();
+                planText = base + " \u00b7 " + u.daily.remaining + "/" + u.daily.limit + " FB";
+              }
+              if ((!wk || wk === u.wallet) && u.wallet) {
+                wk = { remainingFraction: null, resetTime: u.wallet.nextBonusAt || null, label: (u.wallet.balance != null ? u.wallet.balance : 0) + " FB" };
+              }
+            }
+          }
           providerRows.push({
+            rowKey: "prov:" + key + ":" + String(pr.id || pr.email || pr.name || defaultBrand),
             provider: key,
             brand: pr.brand || defaultBrand,
-            plan: pr.plan || pr.planType || "",
-            active: Boolean(pr.active && !paused),
+            plan: planText,
+            active: Boolean(pr.active && !paused && !suspended),
             paused,
-            pausedLabel: statusStr === "off" ? "Off" : "Paused",
+            pausedLabel: isDisabled ? "Paused" : (statusStr === "off" ? "Off" : "Paused"),
             suspended,
             statusTag: !paused && !suspended && pr.tag ? pr.tag : "",
             cooldownUntilMs: Number(pr.cooldownUntilMs || pr.cooldown_until_ms || 0),
-            h5: u.fiveHour !== undefined && u.fiveHour !== null
-              ? u.fiveHour
-              : (u.five_hour !== undefined && u.five_hour !== null
-                ? u.five_hour
-                : (u.h5 !== undefined && u.h5 !== null
-                  ? u.h5
-                  : (u.daily !== undefined && u.daily !== null ? u.daily : null))),
-            wk: u.weekly !== undefined && u.weekly !== null
-              ? u.weekly
-              : (u.wk !== undefined && u.wk !== null
-                ? u.wk
-                : (u.wallet !== undefined && u.wallet !== null ? u.wallet : null))
+            h5,
+            wk,
+            h5Reset: pr.five_hour_reset || pr.fiveHourReset || "",
+            wkReset: pr.weekly_reset || pr.weeklyReset || ""
           });
         }
       }
@@ -555,10 +628,9 @@
     matrix.className = "agy-usage-matrix";
 
     if (norm.agyRows.length > 0) {
-      const isRightSidebar = isDomHost && hostEl.getAttribute && hostEl.getAttribute("data-agy-usage-host") === "right-sidebar";
-      const show4Cols = !isRightSidebar;
-      const cols = show4Cols ? ["G 5h", "G Wk", "C 5h", "C Wk"] : ["G 5h", "G Wk", "C 5h"];
-      const colsClass = show4Cols ? "agy-usage-cols-4" : "agy-usage-cols-3";
+      const show4Cols = true;
+      const cols = ["G 5h", "G Wk", "C 5h", "C Wk"];
+      const colsClass = "agy-usage-cols-4";
       matrix.appendChild(buildUsageSectionHead("Antigravity", cols, colsClass));
       for (const r of norm.agyRows) {
         const cells = [
@@ -571,6 +643,7 @@
         }
         matrix.appendChild(
           buildUsageAcctRow({
+            rowKey: r.rowKey,
             iconSvg: GEMINI_LOGO_SVG,
             brand: r.brand,
             plan: r.plan,
@@ -591,6 +664,7 @@
       for (const r of norm.providerRows) {
         matrix.appendChild(
           buildUsageAcctRow({
+            rowKey: r.rowKey,
             iconSvg: pickProviderIcon(r.provider || r.brand),
             brand: r.brand,
             plan: r.plan,

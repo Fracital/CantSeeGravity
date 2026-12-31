@@ -523,7 +523,7 @@
     }
   ]);
 
-  /* 5 captured built-in model rows from 05_model_picker.json & 05_model_picker_submenu.json */
+  /* Built-in model rows matching 05_model_picker.json and agentic-patches/patches/antigravity/ */
   const BUILTIN_MODELS = Object.freeze([
     {
       id: "gemini-neon",
@@ -532,6 +532,16 @@
       badge: "New",
       familyId: "google",
       providerId: "antigravity",
+      isOrchestrator: false,
+      rect: { x: 695, y: 720, w: 344, h: 24 }
+    },
+    {
+      id: "gemini-carbon",
+      displayName: "Gemini Carbon",
+      effortLabel: "Medium",
+      badge: "New",
+      familyId: "google",
+      providerId: "ai-studio",
       isOrchestrator: false,
       rect: { x: 695, y: 720, w: 344, h: 24 }
     },
@@ -574,6 +584,39 @@
       providerId: "antigravity",
       isOrchestrator: false,
       rect: { x: 695, y: 820, w: 344, h: 24 }
+    },
+    {
+      id: "persona:kali-catgirl@minimax:MiniMax-M3.1-Flash",
+      displayName: "Kali Catgirl",
+      effortLabel: "MiniMax M3.1 Flash Medium",
+      badge: "New",
+      familyId: "kali",
+      providerId: "minimax-code",
+      isOrchestrator: false,
+      isKaliPersona: true,
+      rect: { x: 695, y: 845, w: 344, h: 24 }
+    },
+    {
+      id: "persona:kali-neon@minimax:MiniMax-M4",
+      displayName: "Kali Neon",
+      effortLabel: "MiniMax M4 Medium",
+      badge: "New",
+      familyId: "kali",
+      providerId: "minimax-code",
+      isOrchestrator: false,
+      isKaliPersona: true,
+      rect: { x: 695, y: 870, w: 344, h: 24 }
+    },
+    {
+      id: "persona:kali-helium@minimax:MiniMax-M3.1-Flash",
+      displayName: "Kali Helium",
+      effortLabel: "MiniMax M3.1 Flash Medium",
+      badge: "New",
+      familyId: "kali",
+      providerId: "minimax-code",
+      isOrchestrator: false,
+      isKaliPersona: true,
+      rect: { x: 695, y: 895, w: 344, h: 24 }
     }
   ]);
 
@@ -605,11 +648,13 @@
   ]);
 
   /*
-   * 16 imported custom models matching csg_adapter_register_imported_models():
-   * 11 minimax-code, 1 opencode, 4 antigravity primary entries.
+   * 17 imported custom models matching csg_adapter_register_imported_models()
+   * and agentic-patches DEFAULT_PERSONA_ORDER:
+   * 12 minimax-code, 1 opencode, 4 antigravity primary entries.
    */
   const ADAPTER_DETECTED_SEED = Object.freeze([
     { modelName: "persona:kali-beta@minimax:MiniMax-M3.1-Flash", displayName: "Kali Beta (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true, pickerHidden: true },
+    { modelName: "persona:kali-catgirl@minimax:MiniMax-M3.1-Flash", displayName: "Kali Catgirl (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true },
     { modelName: "persona:kali-epsilon@minimax:MiniMax-M3.1-Flash", displayName: "Kali Epsilon (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true, pickerHidden: true },
     { modelName: "persona:kali-gamma@minimax:MiniMax-M3.1-Flash", displayName: "Kali Gamma (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true, pickerHidden: true },
     { modelName: "persona:kali-helium@minimax:MiniMax-M3.1-Flash", displayName: "Kali Helium (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true },
@@ -734,6 +779,14 @@
     const seed = Array.isArray(initialAdapterModels) ? initialAdapterModels : ADAPTER_DETECTED_SEED;
     const state = {
       selectedModelId: "orchestrator-gemini-neon-medium",
+      orchestratorBaseModel: (function () {
+        try {
+          if (typeof window !== "undefined" && window.localStorage) {
+            return window.localStorage.getItem("csg_orchestrator_base_model") || "gemini-neon";
+          }
+        } catch (_) {}
+        return "gemini-neon";
+      })(),
       effort: "Medium",
       effortByScope: {
         direct: "Medium",
@@ -805,7 +858,7 @@
         listeners[i](snap, reason);
       }
       if (typeof window !== "undefined") {
-        if (typeof CustomEvent === "function") {
+        if (typeof CustomEvent === "function" && typeof window.dispatchEvent === "function") {
           const detail = Object.assign({ reason: reason, state: snap }, extra || null);
           window.dispatchEvent(new CustomEvent("csg:modelpop:change", {
             detail: detail
@@ -828,6 +881,7 @@
     function getState() {
       return {
         selectedModelId: state.selectedModelId,
+        orchestratorBaseModel: state.orchestratorBaseModel,
         effort: state.effort,
         effortByScope: {
           direct: state.effortByScope.direct,
@@ -1030,17 +1084,71 @@
       return setModelEnabled(modelName, false);
     }
 
+    function extractOrchestratorBase(modelId) {
+      const s = String(modelId || "");
+      if (s.indexOf("orchestrator:") === 0) return s.slice("orchestrator:".length);
+      if (s === "orchestrator-gemini-neon-medium") return "gemini-neon";
+      if (s.indexOf("orchestrator-") === 0) return s.slice("orchestrator-".length);
+      return "";
+    }
+
+    function setOrchestratorBaseModel(baseModelId, effort) {
+      const baseId = String(baseModelId || "").trim();
+      if (!baseId) return false;
+      state.orchestratorBaseModel = baseId;
+      state.selectedModelId = baseId === "gemini-neon"
+        ? "orchestrator-gemini-neon-medium"
+        : ("orchestrator:" + baseId);
+      if (effort && EFFORT_LEVELS.indexOf(effort) !== -1) {
+        state.effortByScope.orchestrator = effort;
+      }
+      state.effort = state.effortByScope.orchestrator || state.effort;
+      state.pickerOpen = false;
+      state.effortOpenFor = null;
+      try {
+        if (typeof window !== "undefined" && window.localStorage) {
+          window.localStorage.setItem("csg_orchestrator_base_model", baseId);
+          window.localStorage.setItem("csg_active_model_id", state.selectedModelId);
+        }
+      } catch (_) {}
+      notify("orchestrator-base-selected", {
+        modelId: state.selectedModelId,
+        orchestratorBaseModel: baseId,
+        providerId: "antigravity",
+        free: false
+      });
+      return true;
+    }
+
     function selectModel(modelId) {
-      const builtin = BUILTIN_MODELS.find(function (b) { return b.id === modelId; });
-      const custom = state.detectedModels.find(function (d) { return d.modelName === modelId && d.enabled; });
+      const rawId = String(modelId || "").trim();
+      if (!rawId) return false;
+      if (rawId.indexOf("orchestrator:") === 0) {
+        return setOrchestratorBaseModel(rawId.slice("orchestrator:".length));
+      }
+      const builtin = BUILTIN_MODELS.find(function (b) { return b.id === rawId; });
+      const custom = state.detectedModels.find(function (d) { return d.modelName === rawId && d.enabled; });
       const livePrimary = !builtin && !custom
-        ? LIVE_AG_PRIMARY_ROWS.find(function (r) { return r.id === modelId; })
+        ? LIVE_AG_PRIMARY_ROWS.find(function (r) { return r.id === rawId; })
         : null;
       const puter = !builtin && !custom && !livePrimary
-        ? state.puterModels.find(function (p) { return p.modelName === modelId || p.id === modelId; })
+        ? state.puterModels.find(function (p) { return p.modelName === rawId || p.id === rawId; })
         : null;
-      if (!builtin && !custom && !livePrimary && !puter) return false;
-      state.selectedModelId = puter ? puter.modelName : modelId;
+      const isKaliPersonaTarget = !builtin && !custom && !livePrimary && !puter &&
+        /^persona:kali-[a-z0-9-]+@.+:.+$/i.test(rawId);
+      const isAiStudioAlias = !builtin && !custom && !livePrimary && !puter && !isKaliPersonaTarget &&
+        (rawId === "raw@aistudio:gemini-4-carbon" || rawId === "gemini-4-carbon" || rawId === "gemini-carbon");
+      if (!builtin && !custom && !livePrimary && !puter && !isKaliPersonaTarget && !isAiStudioAlias) return false;
+      state.selectedModelId = puter ? puter.modelName : rawId;
+      if (/^orchestrator/i.test(String(state.selectedModelId || ""))) {
+        const parsedBase = extractOrchestratorBase(state.selectedModelId);
+        if (parsedBase) state.orchestratorBaseModel = parsedBase;
+        try {
+          if (typeof window !== "undefined" && window.localStorage) {
+            window.localStorage.setItem("csg_orchestrator_base_model", state.orchestratorBaseModel);
+          }
+        } catch (_) {}
+      }
       const nextScope = /^orchestrator/i.test(String(state.selectedModelId || "")) ? "orchestrator" : "direct";
       state.effort = state.effortByScope[nextScope] || state.effort;
       state.pickerOpen = false;
@@ -1055,7 +1163,8 @@
         }
         : {
           modelId: state.selectedModelId,
-          providerId: builtin ? builtin.providerId : (custom ? custom.providerId : "antigravity"),
+          orchestratorBaseModel: nextScope === "orchestrator" ? state.orchestratorBaseModel : undefined,
+          providerId: builtin ? builtin.providerId : (custom ? custom.providerId : (isAiStudioAlias ? "ai-studio" : "antigravity")),
           free: false
         };
       notify("model-selected", extra);
@@ -1177,6 +1286,7 @@
       addModel: addModel,
       removeModel: removeModel,
       selectModel: selectModel,
+      setOrchestratorBaseModel: setOrchestratorBaseModel,
       setEffort: setEffort,
       getEffortForScope: getEffortForScope,
       setExecMode: setExecMode,
@@ -1333,6 +1443,22 @@
   /* Verbatim bundled personas from agentic-patches/patches/antigravity/personaMod.js & personas/kali-epsilon.json */
   const BUNDLED_PERSONAS = Object.freeze([
     {
+      id: "kali-catgirl",
+      name: "Kali Catgirl",
+      modelId: "persona:kali-catgirl@minimax:MiniMax-M3.1-Flash",
+      baseModel: "MiniMax-M3.1-Flash",
+      defaultBaseModel: "minimax:MiniMax-M3.1-Flash",
+      defaultThinkingLevel: "medium",
+      coordinatorOnly: false,
+      pickerHidden: false,
+      description: "Kali Catgirl (MiniMax M3.1 Flash, medium thinking): freaky, super non-overbearing, submissive and breedable catgirl persona.",
+      short: "Kali Catgirl (M3.1 Flash, medium)",
+      contextWindow: 512000,
+      maxOutput: 128000,
+      levels: ["low", "medium", "high", "max"],
+      thinkingOff: false
+    },
+    {
       id: "kali-neon",
       name: "Kali Neon",
       modelId: "persona:kali-neon@minimax:MiniMax-M4",
@@ -1418,6 +1544,16 @@
       submenuType: "effort"
     },
     {
+      id: "raw@aistudio:gemini-4-carbon",
+      displayName: "Gemini Carbon",
+      effortText: null,
+      iconKey: "gemini",
+      hasNew: true,
+      hasInfo: true,
+      isOrchestrator: false,
+      submenuType: "effort"
+    },
+    {
       id: "orchestrator-gemini-neon-medium",
       displayName: "Orchestrator",
       effortText: "Gemini Neon Medium",
@@ -1456,6 +1592,16 @@
       hasInfo: true,
       isOrchestrator: false,
       submenuType: "effort"
+    },
+    {
+      id: "persona:kali-catgirl@minimax:MiniMax-M3.1-Flash",
+      displayName: "Kali Catgirl",
+      effortText: "MiniMax M3.1 Flash Medium",
+      iconKey: "kali",
+      hasNew: true,
+      hasInfo: true,
+      isOrchestrator: false,
+      submenuType: "kali"
     },
     {
       id: "persona:kali-neon@minimax:MiniMax-M4",
@@ -1502,6 +1648,7 @@
       { modelName: "persona:raw@chatgpt:gpt-6.3-astra", displayName: "GPT-6.3 Astra", familyId: "openai", providerId: "openai" }
     ],
     aistudio: [
+      { modelName: "raw@aistudio:gemini-4-carbon", displayName: "Gemini Carbon", familyId: "google", providerId: "ai-studio" },
       { modelName: "gemini-2.5-pro", displayName: "Gemini 2.5 Pro", familyId: "google", providerId: "ai-studio" },
       { modelName: "gemini-2.5-flash", displayName: "Gemini 2.5 Flash", familyId: "google", providerId: "ai-studio" }
     ],
@@ -1512,10 +1659,13 @@
 
   const MODEL_TOOLTIPS = Object.freeze({
     "gemini-neon": "Gemini Neon: fast reasoning model with 1M context window. Hover to adjust reasoning effort.",
+    "gemini-carbon": "Gemini Carbon: AI Studio reasoning model with 1M context window. Hover to adjust reasoning effort.",
+    "raw@aistudio:gemini-4-carbon": "Gemini Carbon: AI Studio reasoning model with 1M context window. Hover to adjust reasoning effort.",
     "orchestrator-gemini-neon-medium": "Orchestrator: coordinates specialized sub-agents using the selected base model and effort.",
     "claude-sonnet-5-5": "Claude Sonnet 5.5: strong coding and analysis model. Hover to adjust reasoning effort.",
     "gemini-helium": "Gemini Helium: high-throughput coding model with extended reasoning. Hover to adjust effort.",
     "gemini-hydrogen": "Gemini Hydrogen: balanced general-purpose Gemini model. Hover to adjust reasoning effort.",
+    "persona:kali-catgirl@minimax:MiniMax-M3.1-Flash": "Kali Catgirl: hands-on security operator powered by MiniMax M3.1 Flash. Hover to pick base model.",
     "persona:kali-neon@minimax:MiniMax-M4": "Kali Neon: security persona powered by MiniMax M4. Hover to adjust reasoning effort.",
     "persona:kali-helium@minimax:MiniMax-M3.1-Flash": "Kali Helium: fast security persona powered by MiniMax M3.1 Flash. Hover to adjust effort."
   });
@@ -1527,8 +1677,18 @@
     let primaryRows = "";
     for (let i = 0; i < LIVE_AG_PRIMARY_ROWS.length; i++) {
       const r = LIVE_AG_PRIMARY_ROWS[i];
-      const selected = curId === r.id;
-      const effText = r.effortText ? r.effortText : curEffort;
+      const kaliMatch = r.submenuType === "kali" && r.id.match(/^persona:(kali-[a-z0-9-]+)@/i);
+      const selected = r.isOrchestrator
+        ? /^orchestrator/i.test(String(curId || ""))
+        : (curId === r.id || (kaliMatch ? String(curId || "").indexOf("persona:" + kaliMatch[1] + "@") === 0 : false));
+      const effText = r.isOrchestrator
+        ? (function () {
+          const baseId = snap.orchestratorBaseModel || "gemini-neon";
+          const orchEff = (snap.effortByScope && snap.effortByScope.orchestrator) || curEffort;
+          const baseInfo = resolveModelDisplay(snap, baseId);
+          return (baseInfo && baseInfo.family ? baseInfo.family : "Gemini Neon") + " " + orchEff;
+        })()
+        : (r.effortText ? r.effortText : curEffort);
       const testid = r.isOrchestrator ? "model-selector-orchestrator" : "model-selector-effort-group-row";
       const showChevron = !(r.isOrchestrator && selected);
       const showInfo = r.hasInfo && !(r.isOrchestrator && selected);
@@ -2172,23 +2332,30 @@
 
     const builtinDomMap = {
       "gemini-neon": { domId: "csg-model-row-gemini-neon", action: "modelpop.select.gemini-neon" },
+      "gemini-carbon": { domId: "csg-model-row-gemini-carbon", action: "modelpop.select.gemini-carbon" },
       "orchestrator-gemini-neon-medium": { domId: "csg-model-row-orchestrator", action: "modelpop.select.orchestrator" },
       "claude-sonnet-5-5": { domId: "csg-model-row-claude-sonnet", action: "modelpop.select.claude-sonnet-5-5" },
       "gemini-helium": { domId: "csg-model-row-gemini-helium", action: "modelpop.select.gemini-helium" },
-      "gemini-hydrogen": { domId: "csg-model-row-gemini-hydrogen", action: "modelpop.select.gemini-hydrogen" }
+      "gemini-hydrogen": { domId: "csg-model-row-gemini-hydrogen", action: "modelpop.select.gemini-hydrogen" },
+      "persona:kali-catgirl@minimax:MiniMax-M3.1-Flash": { domId: "csg-model-row-kali-catgirl", action: "modelpop.select.kali-catgirl" },
+      "persona:kali-neon@minimax:MiniMax-M4": { domId: "csg-model-row-kali-neon", action: "modelpop.select.kali-neon" },
+      "persona:kali-helium@minimax:MiniMax-M3.1-Flash": { domId: "csg-model-row-kali-helium", action: "modelpop.select.kali-helium" }
     };
 
     let builtinRows = "";
     for (let i = 0; i < BUILTIN_MODELS.length; i++) {
       const b = BUILTIN_MODELS[i];
-      const selected = snap.selectedModelId === b.id;
+      const selected = b.isOrchestrator
+        ? /^orchestrator/i.test(String(snap.selectedModelId || ""))
+        : snap.selectedModelId === b.id;
       const testid = b.isOrchestrator ? "model-selector-orchestrator" : "model-selector-effort-group-row";
       const meta = builtinDomMap[b.id] || { domId: "csg-model-row-" + b.id, action: "modelpop.select." + b.id };
-      const submenuType = b.isOrchestrator ? "orchestrator" : "effort";
+      const submenuType = b.isOrchestrator ? "orchestrator" : (b.isKaliPersona ? "kali" : "effort");
+      const kaliAttr = b.isKaliPersona ? ' data-agy-kali-persona-row="1"' : "";
       builtinRows +=
         '<button type="button" role="menuitem" id="' + meta.domId + '" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
         'data-testid="' + testid + '" data-model-id="' + escapeHtml(b.id) + '" ' +
-        'data-submenu-type="' + submenuType + '" aria-haspopup="menu" ' +
+        'data-submenu-type="' + submenuType + '"' + kaliAttr + ' aria-haspopup="menu" ' +
         'data-action="' + meta.action + '" ' +
         (selected ? 'data-checked="" aria-checked="true" ' : 'data-unchecked="" aria-checked="false" ') +
         'data-selected="' + (selected ? "true" : "false") + '">' +
@@ -2265,14 +2432,42 @@
   }
 
   function renderOrchestratorSubmenuHtml(snap) {
-    const baseModels = BUILTIN_MODELS.filter(function (b) { return !b.isOrchestrator; });
-    const orchModelId = "orchestrator-gemini-neon-medium";
-    const orchEffort = (snap.effortByScope && snap.effortByScope.orchestrator) || snap.effort;
+    const seen = new Set();
+    const baseModels = [];
+    for (let i = 0; i < BUILTIN_MODELS.length; i++) {
+      const b = BUILTIN_MODELS[i];
+      if (!b || b.isOrchestrator) continue;
+      if (seen.has(b.id)) continue;
+      seen.add(b.id);
+      baseModels.push({
+        id: b.id,
+        displayName: b.displayName,
+        familyId: b.familyId || "antigravity"
+      });
+    }
+    const detected = Array.isArray(snap && snap.detectedModels) ? snap.detectedModels : [];
+    for (let i = 0; i < detected.length; i++) {
+      const m = detected[i];
+      if (!m || m.enabled === false || m.pickerHidden === true) continue;
+      const mid = String(m.modelName || m.id || "").trim();
+      if (!mid || seen.has(mid)) continue;
+      seen.add(mid);
+      baseModels.push({
+        id: mid,
+        displayName: humanizeModelLabel(mid, m.displayName),
+        familyId: m.familyId || "antigravity"
+      });
+    }
+    const activeBase = String((snap && snap.orchestratorBaseModel) || "gemini-neon");
+    const isOrchSelected = /^orchestrator/i.test(String((snap && snap.selectedModelId) || ""));
+    const orchEffort = (snap && snap.effortByScope && snap.effortByScope.orchestrator) || (snap && snap.effort) || "Medium";
     let rows = "";
     for (let i = 0; i < baseModels.length; i++) {
       const b = baseModels[i];
-      const isDefault = i === 0;
-      const selected = snap.selectedModelId === orchModelId && isDefault;
+      const orchModelId = b.id === "gemini-neon"
+        ? "orchestrator-gemini-neon-medium"
+        : ("orchestrator:" + b.id);
+      const selected = isOrchSelected && activeBase === b.id;
       rows +=
         '<button type="button" role="menuitem" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
         'data-role="orchestrator-submenu-item" data-model-id="' + escapeHtml(orchModelId) + '" ' +
@@ -2291,7 +2486,7 @@
     }
     return (
       '<div role="menu" data-agy-provider-flyout="orchestrator" data-side="right" data-align="start" data-open="" aria-orientation="vertical" ' +
-      'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-family-flyout min-w-52 max-w-72">' +
+      'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-family-flyout min-w-52 max-w-72 max-h-[min(70vh,480px)] overflow-y-auto">' +
       '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '"><span>Orchestrator Model</span></div>' +
       rows +
       "</div>"
@@ -2300,10 +2495,16 @@
 
   function renderKaliBaseModelSubmenuHtml(snap, personaModelId) {
     const rawId = String(personaModelId || "persona:kali-neon@minimax:MiniMax-M4");
-    const personaId = rawId.indexOf("kali-helium") !== -1 ? "kali-helium" : "kali-neon";
+    const personaMatch = rawId.match(/persona:(kali-[a-z0-9-]+)@/i);
+    let personaId = personaMatch ? personaMatch[1].toLowerCase() : "";
+    if (!personaId) {
+      const bareMatch = rawId.match(/\b(kali-(?:catgirl|neon|helium|base|epsilon|gamma|beta|[a-z0-9-]+))\b/i);
+      personaId = bareMatch ? bareMatch[1].toLowerCase() : "kali-neon";
+    }
     const curId = (snap && snap.selectedModelId) || "";
     const nativeModels = [
       { id: "gemini-4-neon-medium", label: "Gemini Neon", iconKey: "gemini" },
+      { id: "gemini-4-carbon", label: "Gemini Carbon", iconKey: "gemini" },
       { id: "gemini-4-helium-medium", label: "Gemini Helium", iconKey: "gemini" },
       { id: "gemini-4-hydrogen-medium", label: "Gemini Hydrogen", iconKey: "gemini" },
       { id: "claude-sonnet-5-5-medium", label: "Claude Sonnet 5.5", iconKey: "claude" }
@@ -2355,13 +2556,13 @@
       for (let mIdx = 0; mIdx < pModels.length; mIdx++) {
         const cm = pModels[mIdx];
         const rawName = String(cm.modelName || cm.id || "");
-        const baseSlug = rawName.replace(/^persona:[^@]+@/i, "");
+        const baseSlug = rawName.replace(/^persona:[^@]+@/i, "").replace(/^raw@/i, "");
         const targetId = "persona:" + personaId + "@" + baseSlug;
         const selected = curId === targetId || curId === rawName;
         const label = humanizeModelLabel(cm.modelName, cm.displayName);
         rows +=
           '<button type="button" role="menuitemradio" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
-          'data-testid="model-selector-custom-item" data-model-id="' + escapeHtml(rawName) + '" ' +
+          'data-testid="model-selector-custom-item" data-model-id="' + escapeHtml(targetId) + '" ' +
           'data-provider-id="' + escapeHtml(cm.providerId || spec.key) + '" ' +
           (selected ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
           '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
@@ -3109,15 +3310,49 @@
   }
 
   function resolveModelDisplay(snap, modelId) {
+    if (modelId && /^orchestrator/i.test(String(modelId))) {
+      const parsedBase = String(modelId).indexOf("orchestrator:") === 0
+        ? String(modelId).slice("orchestrator:".length)
+        : ((snap && snap.orchestratorBaseModel) || "gemini-neon");
+      const orchEff = (snap && snap.effortByScope && snap.effortByScope.orchestrator) || (snap && snap.effort) || "Medium";
+      const baseInfo = parsedBase && !/^orchestrator/i.test(parsedBase)
+        ? resolveModelDisplay(snap, parsedBase)
+        : null;
+      const baseName = baseInfo && baseInfo.family ? baseInfo.family : "Gemini Neon";
+      const sub = baseName + (orchEff ? " " + orchEff : "");
+      return {
+        family: "Orchestrator",
+        variant: sub,
+        full: "Orchestrator " + sub,
+        familyId: "antigravity",
+        id: modelId,
+        orchestratorBaseModel: parsedBase
+      };
+    }
     const builtin = BUILTIN_MODELS.find(function (b) { return b.id === modelId; });
     if (builtin) {
-      const sub = builtin.isOrchestrator ? builtin.effortLabel : snap.effort;
+      const sub = builtin.isOrchestrator ? builtin.effortLabel : (builtin.isKaliPersona ? builtin.effortLabel : snap.effort);
       return {
         family: builtin.displayName,
         variant: sub,
         full: builtin.displayName + (sub ? " " + sub : ""),
         familyId: builtin.familyId,
-        id: builtin.id
+        id: builtin.id,
+        providerId: builtin.providerId
+      };
+    }
+    const kaliMatch = String(modelId || "").match(/^persona:(kali-[a-z0-9-]+)@([^:]+):(.+)$/i);
+    if (kaliMatch) {
+      const pObj = BUNDLED_PERSONAS.find(function (p) { return p.id === kaliMatch[1].toLowerCase(); });
+      const pLabel = pObj ? pObj.name : kaliMatch[1].replace(/-/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+      const baseLabel = humanizeModelLabel(kaliMatch[3], "");
+      return {
+        family: pLabel,
+        variant: baseLabel,
+        full: pLabel + " " + baseLabel,
+        familyId: "kali",
+        id: modelId,
+        providerId: kaliMatch[2]
       };
     }
     const custom = snap.detectedModels.find(function (m) { return m.modelName === modelId; });
@@ -3374,7 +3609,7 @@
     hostEl.setAttribute("data-csg-modelpop-live", "1");
     /* Lock host to zero-size fixed layer before append so opening never causes body CLS */
     hostEl.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;overflow:visible;pointer-events:none;z-index:2147482000;";
-    hostEl.style.cssText = "position:fixed;inset:0;width:0;height:0;overflow:visible;pointer-events:none;contain:layout style;z-index:2147482000;";
+    hostEl.style.cssText = "position:fixed;inset:0;width:0;height:0;overflow:visible;pointer-events:none;contain:layout style;z-index:2147483000;";
 
     const session = {
       anchorEl: anchorEl || null,
@@ -3511,8 +3746,12 @@
         ev.stopPropagation();
         const eff = btn.getAttribute("data-effort");
         if (eff) {
-          store.setEffort(eff, "orchestrator");
-          if (targetModelId) store.selectModel(targetModelId);
+          if (targetModelId && /^orchestrator/i.test(targetModelId) && baseId) {
+            store.setOrchestratorBaseModel(baseId, eff);
+          } else {
+            store.setEffort(eff, "orchestrator");
+            if (targetModelId) store.selectModel(targetModelId);
+          }
           applySelectionToTrigger(anchorEl, store.getState(), store.getState().selectedModelId);
           closeLivePicker();
         }
@@ -3752,10 +3991,17 @@
         }
         const eff = btn.getAttribute("data-effort");
         const mid = btn.getAttribute("data-model-id");
+        const orchBase = btn.getAttribute("data-orch-base");
         if (eff) {
           store.setEffort(eff, stype === "orchestrator" ? "orchestrator" : "direct");
           const targetMid = rowEl.getAttribute("data-model-id");
           if (targetMid) store.selectModel(targetMid);
+          applySelectionToTrigger(anchorEl, store.getState(), store.getState().selectedModelId);
+          closeLivePicker();
+          return;
+        }
+        if (stype === "orchestrator" && orchBase) {
+          store.setOrchestratorBaseModel(orchBase);
           applySelectionToTrigger(anchorEl, store.getState(), store.getState().selectedModelId);
           closeLivePicker();
           return;

@@ -266,9 +266,18 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 /* Real Antigravity sidebar section header & project row density */
 [data-testid="projects-section-header"],
 [data-testid="conversations-section-header"],
+[data-testid="pinned-section-header"],
+[data-testid="unread-section-header"],
 #conversation-list-sidebar .group\/section-header {
   padding: 4px 4px 4px 8px;
   min-height: 24px;
+}
+
+[data-testid="pinned-section-header"] {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--agy-theme-sidebar, var(--sidebar, #111114));
 }
 
 [data-testid="projects-section-header"],
@@ -293,6 +302,8 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 }
 
 [data-testid="projects-section-header"] h2,
+[data-testid="pinned-section-header"] h2,
+[data-testid="unread-section-header"] h2,
 #projects-section-header {
   font-size: 12px;
   font-weight: var(--font-weight-medium, 450);
@@ -315,6 +326,8 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 
 [data-testid="projects-section-header"] h2 button,
 [data-testid="conversations-section-header"] h2 button,
+[data-testid="pinned-section-header"] h2 button,
+[data-testid="unread-section-header"] h2 button,
 #projects-section-header button,
 #conversations-section-header button {
   border-radius: 4px;
@@ -325,6 +338,8 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 
 [data-testid="projects-section-header"] h2 button:hover,
 [data-testid="conversations-section-header"] h2 button:hover,
+[data-testid="pinned-section-header"] h2 button:hover,
+[data-testid="unread-section-header"] h2 button:hover,
 #projects-section-header:hover button,
 #projects-section-header button:hover,
 #projects-section-header button[data-agy-hover="1"],
@@ -708,6 +723,16 @@ body[data-aux-open="true"] .csg-aux-panel {
 .agy-account-menu-item:hover,
 .agy-account-menu-item[aria-checked="true"] {
   background: var(--sidebar-secondary);
+}
+
+#agy-account-menu .agy-account-menu-item[aria-checked="true"] .text-foreground {
+  font-weight: 600;
+}
+
+@media (min-width: 768px) {
+  .csg-mobile-only-add-project {
+    display: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

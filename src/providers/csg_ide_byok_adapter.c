@@ -911,15 +911,8 @@ csg_byok_err_t csg_byok_build_request(
 		}
 	}
 
-	if (err == CSG_BYOK_OK) {
-		err = append_hdr(out_req, "x-csg-ide-client", csg_ide_client_name(p->client));
-	}
-	if (err == CSG_BYOK_OK) {
-		err = append_hdr(out_req, "x-csg-byok-wire", csg_byok_wire_name(p->wire));
-	}
-	if (err == CSG_BYOK_OK) {
-		err = append_hdr(out_req, "x-csg-byok-profile", p->profile_id);
-	}
+	/* Do not leak internal x-csg-* routing tags on outbound third-party/Google requests;
+	   callers read client, wire, and profile_id directly from out_req struct fields. */
 
 	if (err == CSG_BYOK_OK && is_nonempty(req_in->user_prompt)) {
 		err = csg_byok_build_body(

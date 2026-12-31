@@ -751,10 +751,23 @@ export const FIREJAIL_PROFILES_STORAGE_KEY = "csg.firejail.profiles.v1";
 export const FIREJAIL_SELECTION_STORAGE_KEY = "csg.firejail.selection.v1";
 
 function normalizeApiBase(apiBase) {
-  if (typeof apiBase !== "string") {
-    return "";
+  const explicit = typeof apiBase === "string" ? apiBase.trim().replace(/\/+$/, "") : "";
+  if (explicit) return explicit;
+  if (typeof window !== "undefined") {
+    try {
+      if (window.location && window.location.search) {
+        const q = String(new URLSearchParams(window.location.search).get("api") || "").trim();
+        if (q && /^https?:\/\//i.test(q)) return q.replace(/\/+$/, "");
+      }
+    } catch {}
+    const fromWin =
+      (typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) ||
+      (typeof window.__CSG_SYNC_API_BASE__ === "string" && window.__CSG_SYNC_API_BASE__.trim()) ||
+      (window.__APP_CONFIG__ && typeof window.__APP_CONFIG__.apiBase === "string" && window.__APP_CONFIG__.apiBase.trim()) ||
+      "";
+    if (fromWin) return fromWin.replace(/\/+$/, "");
   }
-  return apiBase.trim().replace(/\/+$/, "");
+  return "";
 }
 
 function getSafeStorage(storageOverride) {

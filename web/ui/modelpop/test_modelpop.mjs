@@ -38,7 +38,7 @@ for (const [k, v] of Object.entries(api.MODEL_FAMILIES)) {
 const gemSvg = api.renderFamilyIconHtml("google", "t1_");
 assert.ok(gemSvg.includes("linearGradient") && gemSvg.includes('id="t1_'), "Gemini icon must carry verbatim gradient with prefixed defs ID");
 
-/* 3. Verify 11 real providers & 16 imported custom models */
+/* 3. Verify 11 real providers & 17 imported custom models */
 assert.equal(api.PROVIDERS.length, 11);
 for (const slug of [
   "antigravity", "gemini-cli", "ai-studio", "claude-code", "minimax-code",
@@ -46,12 +46,12 @@ for (const slug of [
 ]) {
   assert.ok(api.PROVIDERS.some((p) => p.id === slug), `Missing provider ${slug}`);
 }
-assert.equal(api.ADAPTER_DETECTED_SEED.length, 16);
+assert.equal(api.ADAPTER_DETECTED_SEED.length, 17);
 
 const store = api.createStore();
 const init = store.getState();
-assert.equal(init.detectedModels.length, 16);
-assert.equal(init.detectedModels.filter((m) => m.providerId === "minimax-code").length, 11);
+assert.equal(init.detectedModels.length, 17);
+assert.equal(init.detectedModels.filter((m) => m.providerId === "minimax-code").length, 12);
 assert.equal(init.detectedModels.filter((m) => m.providerId === "opencode").length, 1);
 assert.equal(init.detectedModels.filter((m) => m.providerId === "antigravity").length, 4);
 
@@ -78,7 +78,7 @@ const countAfterSync = store.syncFromAdapter([
   { modelName: "persona:raw@chatgpt:gpt-6-luna", displayName: "GPT-6 Luna", providerId: "antigravity" },
   { modelName: "custom:qwen3-coder-32b", displayName: "Qwen 3 Coder 32B", providerId: "opencode" }
 ]);
-assert.equal(countAfterSync, 17);
+assert.equal(countAfterSync, 18);
 const snap = store.getState();
 assert.equal(snap.detectedModels.find((m) => m.modelName === "persona:raw@chatgpt:gpt-6-luna").enabled, false);
 const qwen = snap.detectedModels.find((m) => m.modelName === "custom:qwen3-coder-32b");
@@ -221,10 +221,12 @@ assert.equal(api.renderCustomPopupHtml(store).includes("Custom OpenAI-Compatible
 const liveHtml = api.renderLiveModelPickerHtml(hydratedSnap);
 const expectedOrder = [
   "Gemini Neon",
+  "Gemini Carbon",
   "Orchestrator",
   "Claude Sonnet 5.5",
   "Gemini Helium",
   "Gemini Hydrogen",
+  "Kali Catgirl",
   "Kali Neon",
   "Kali Helium",
   "MiniMax",
@@ -298,7 +300,8 @@ assert.ok(liveHtml.includes('data-agy-new-badge="1"') && liveHtml.includes('<spa
 assert.ok(liveHtml.includes('<img src="data:image/webp;base64,UklGRjQG') && liveHtml.includes('data-agy-model-logo="kali"'),
   "Kali rows must emit bare <img data-agy-model-logo=\"kali\" src=\"data:image/webp;base64,...\"> matching real AG live.js:11650");
 assert.ok(!liveHtml.includes("grad_kali_flame"), "Fake orange fire flame must be removed");
-assert.equal(api.BUNDLED_PERSONAS.length, 3);
+assert.equal(api.BUNDLED_PERSONAS.length, 4);
+assert.ok(api.BUNDLED_PERSONAS.some((p) => p.id === "kali-catgirl" && p.modelId === "persona:kali-catgirl@minimax:MiniMax-M3.1-Flash"));
 assert.ok(api.BUNDLED_PERSONAS.some((p) => p.id === "kali-neon" && p.modelId === "persona:kali-neon@minimax:MiniMax-M4"));
 assert.ok(api.BUNDLED_PERSONAS.some((p) => p.id === "kali-epsilon" && p.baseModel === "glm-5.3"));
 assert.ok(liveHtml.includes("MiniMax M4 Medium"), "Kali Neon live row must show MiniMax M4 Medium");
@@ -390,7 +393,30 @@ assert.ok(!/resets?\s+in/i.test(api.renderUsageFlyoutHtml(multiAcctPayload)), "M
 assert.ok(pickerHtml.includes('data-testid="model-selector-view-usage" data-submenu-type="usage"'),
   "View Usage row must carry data-submenu-type=usage");
 
+/* 18. Verify Orchestrator submenu lists ALL models including Kali Catgirl/Neon/Helium & Gemini Carbon, and selecting persists base model */
+const orchFull = api.renderOrchestratorSubmenuHtml(store.getState());
+for (const expectedName of [
+  "Gemini Neon", "Gemini Carbon", "Claude Sonnet 5.5", "Gemini Helium", "Gemini Hydrogen",
+  "Kali Catgirl", "Kali Neon", "Kali Helium"
+]) {
+  assert.ok(orchFull.includes(expectedName), `Orchestrator submenu missing ${expectedName}`);
+}
+assert.equal(store.setOrchestratorBaseModel("gemini-carbon", "High"), true);
+assert.equal(store.getState().orchestratorBaseModel, "gemini-carbon");
+assert.equal(store.getState().selectedModelId, "orchestrator:gemini-carbon");
+assert.equal(store.getState().effort, "High");
+assert.equal(api.resolveModelDisplay(store.getState(), "orchestrator:gemini-carbon").full, "Orchestrator Gemini Carbon High");
+
+/* 19. Verify Kali base model submenu supports ALL personas (including kali-catgirl) + Gemini Carbon + MiniMax targets */
+const catgirlSub = api.renderKaliBaseModelSubmenuHtml(store.getState(), "persona:kali-catgirl@minimax:MiniMax-M3.1-Flash");
+assert.ok(catgirlSub.includes('data-agy-kali-flyout="kali-catgirl"'), "Kali base submenu must keep kali-catgirl persona id");
+assert.ok(catgirlSub.includes('data-model-id="persona:kali-catgirl@native:gemini-4-carbon"'), "Kali submenu must include Gemini Carbon target");
+assert.ok(catgirlSub.includes('data-model-id="persona:kali-catgirl@minimax:MiniMax-M4"'), "Kali submenu must target kali-catgirl for MiniMax M4");
+assert.equal(store.selectModel("persona:kali-catgirl@native:gemini-4-carbon"), true);
+assert.equal(store.getState().selectedModelId, "persona:kali-catgirl@native:gemini-4-carbon");
+assert.equal(store.selectModel("persona:kali-catgirl@minimax:MiniMax-M4"), true);
+
 globalThis.window.innerWidth = prevInnerW;
 globalThis.window.innerHeight = prevInnerH;
 
-console.log("[PASS] test_modelpop.mjs (11 providers, 16 families, 3 bundled personas, REAL Kali icon, 1 divider, [New (i)] pill, Wave 80 shared usage cache, all 26 checklist anchors verified)");
+console.log("[PASS] test_modelpop.mjs (11 providers, 17 models, 4 bundled personas, Gemini Carbon, Kali Catgirl, Orchestrator base model selection & persistence, REAL Kali icon, 1 divider, [New (i)] pill, Wave 80 shared usage cache, all checklist anchors verified)");

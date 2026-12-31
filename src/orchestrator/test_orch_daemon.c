@@ -986,13 +986,37 @@ int main(void) {
 	assert(strstr(resp, "\"active_conversation_id\":\"") != NULL);
 	assert(http_get_local(port, "/api/remote/info", resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "\"active_conversation_id\":\"") != NULL);
+	assert(http_get_local(port, "/api/models", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"ok\":true") != NULL);
+	assert(strstr(resp, "\"id\":\"orchestrator\"") != NULL);
+	assert(strstr(resp, "\"id\":\"gemini-carbon\"") != NULL);
+	assert(strstr(resp, "\"label\":\"Gemini Carbon\"") != NULL);
+	assert(strstr(resp, "\"id\":\"gemini-neon-medium\"") != NULL);
+	assert(strstr(resp, "\"id\":\"gemini-helium-medium\"") != NULL);
 	assert(http_get_local(port, "/api/personas", resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "\"ok\":true") != NULL);
 	assert(strstr(resp, "\"personas\":[") != NULL);
 	if (strstr(resp, "\"count\":0") == NULL) {
-		assert(strstr(resp, "\"id\":\"kali-neon\"") != NULL);
-		assert(strstr(resp, "\"id\":\"kali-helium\"") != NULL);
-		assert(strstr(resp, "\"id\":\"kali-epsilon\"") != NULL);
+		const char *p_catgirl = strstr(resp, "\"id\":\"kali-catgirl\"");
+		const char *p_neon = strstr(resp, "\"id\":\"kali-neon\"");
+		const char *p_helium = strstr(resp, "\"id\":\"kali-helium\"");
+		const char *p_epsilon = strstr(resp, "\"id\":\"kali-epsilon\"");
+		assert(p_catgirl != NULL);
+		assert(p_neon != NULL);
+		assert(p_helium != NULL);
+		assert(p_epsilon != NULL);
+		assert(p_catgirl < p_neon);
+		assert(p_neon < p_helium);
+		assert(p_helium < p_epsilon);
+		assert(strstr(p_neon, "\"default_base_model\":\"minimax:MiniMax-M4\"") != NULL);
+		assert(strstr(p_neon, "\"default_thinking_level\":\"medium\"") != NULL);
+		assert(strstr(p_helium, "\"default_base_model\":\"minimax:MiniMax-M3.1-Flash\"") != NULL);
+		assert(strstr(p_helium, "\"default_thinking_level\":\"medium\"") != NULL);
+		const char *p_base = strstr(resp, "\"id\":\"kali-base\"");
+		if (p_base) {
+			assert(p_helium < p_base);
+			assert(p_base < p_epsilon);
+		}
 	}
 
 	/* Wave 75 regression: /api/usage SWR fastpath returns 200 JSON immediately */

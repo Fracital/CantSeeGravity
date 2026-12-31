@@ -14,7 +14,7 @@ typedef struct csg_harness_env {
     const char *node_version;     /* e.g. "v22.14.0" */
     const char *claude_version;   /* e.g. "2.1.333" */
     const char *gemini_version;   /* e.g. "0.74.1" */
-    const char *agy_version;      /* e.g. "2.42.0" */
+    const char *agy_version;      /* e.g. "2.43.1" */
 } csg_harness_env_t;
 
 void csg_harness_detect_defaults(csg_harness_env_t *out);

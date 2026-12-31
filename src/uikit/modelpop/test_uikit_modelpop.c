@@ -64,9 +64,9 @@ static void test_descriptor_and_rects(void) {
 	CHECK(feq(surf->nodes[21].x, 980.0f) && feq(surf->nodes[21].y, 737.0f) &&
 	      feq(surf->nodes[21].w, 406.0f) && feq(surf->nodes[21].h, 173.0f));
 
-	CHECK(desc->builtin_count == 5u);
+	CHECK(desc->builtin_count == 9u);
 	CHECK(desc->exec_mode_count == 3u);
-	CHECK(desc->default_detected_count == 16u);
+	CHECK(desc->default_detected_count == 17u);
 
 	/* Family icons: Antigravity is PARITY (csg-icon-72); all 15 families carry real inline SVG paths at 14x14 / 6px gap */
 	CHECK(desc->family_count == (size_t)CSG_FAMILY_COUNT);
@@ -116,7 +116,7 @@ static void test_vdom_mount_zero_alloc(void) {
 
 static void test_adapter_bridge_and_add_remove(void) {
 	const csg_uikit_modelpop_desc_t *desc = csg_uikit_modelpop_descriptor();
-	static csg_imported_model_t imported[16];
+	static csg_imported_model_t imported[17];
 	static csg_custom_model_registry_t reg;
 	static csg_modelpop_state_t state;
 
@@ -135,17 +135,17 @@ static void test_adapter_bridge_and_add_remove(void) {
 	}
 
 	csg_adapter_custom_registry_init(&reg);
-	size_t registered = csg_adapter_register_imported_models(&reg, imported, 16u);
-	CHECK(registered == 16u);
+	size_t registered = csg_adapter_register_imported_models(&reg, imported, 17u);
+	CHECK(registered == 17u);
 
 	csg_modelpop_state_init(&state);
 	size_t synced = csg_modelpop_sync_from_adapter(&state, &reg);
-	CHECK(synced == 16u);
-	CHECK(csg_modelpop_count_enabled(&state) == 16u);
+	CHECK(synced == 17u);
+	CHECK(csg_modelpop_count_enabled(&state) == 17u);
 
-	/* Verify exact provider distribution: 11 minimax-code, 1 opencode, 4 antigravity */
+	/* Verify exact provider distribution: 12 minimax-code, 1 opencode, 4 antigravity */
 	const csg_modelpop_detected_model_t *bucket[32];
-	CHECK(csg_modelpop_list_by_provider(&state, CSG_PROVIDER_MINIMAX_CODE, bucket, 32u) == 11u);
+	CHECK(csg_modelpop_list_by_provider(&state, CSG_PROVIDER_MINIMAX_CODE, bucket, 32u) == 12u);
 	CHECK(csg_modelpop_list_by_provider(&state, CSG_PROVIDER_OPENCODE, bucket, 32u) == 1u);
 	CHECK(csg_modelpop_list_by_provider(&state, CSG_PROVIDER_ANTIGRAVITY, bucket, 32u) == 4u);
 
@@ -169,18 +169,24 @@ static void test_adapter_bridge_and_add_remove(void) {
 	CHECK(strcmp(state.selected_model_id, "persona:raw@minimax:MiniMax-M4") == 0);
 
 	CHECK(csg_modelpop_remove_model(&state, "persona:raw@minimax:MiniMax-M4"));
-	CHECK(csg_modelpop_count_enabled(&state) == 15u);
+	CHECK(csg_modelpop_count_enabled(&state) == 16u);
 	CHECK(strcmp(state.selected_model_id, "orchestrator-gemini-neon-medium") == 0);
 	CHECK(!csg_modelpop_select_model(&state, "persona:raw@minimax:MiniMax-M4"));
 
 	/* Re-syncing from adapter preserves disabled state for removed model */
 	csg_modelpop_sync_from_adapter(&state, &reg);
-	CHECK(csg_modelpop_count_enabled(&state) == 15u);
+	CHECK(csg_modelpop_count_enabled(&state) == 16u);
 
 	/* Re-add model */
 	CHECK(csg_modelpop_add_model(&state, "persona:raw@minimax:MiniMax-M4"));
-	CHECK(csg_modelpop_count_enabled(&state) == 16u);
+	CHECK(csg_modelpop_count_enabled(&state) == 17u);
 	CHECK(csg_modelpop_select_model(&state, "persona:raw@minimax:MiniMax-M4"));
+
+	/* Dynamic orchestrator base model and kali persona target selection */
+	CHECK(csg_modelpop_select_model(&state, "orchestrator:gemini-carbon"));
+	CHECK(strcmp(state.selected_model_id, "orchestrator:gemini-carbon") == 0);
+	CHECK(csg_modelpop_select_model(&state, "persona:kali-catgirl@native:gemini-4-carbon"));
+	CHECK(strcmp(state.selected_model_id, "persona:kali-catgirl@native:gemini-4-carbon") == 0);
 
 	/* Effort and execution mode transitions */
 	csg_modelpop_set_effort(&state, CSG_EFFORT_HIGH);
@@ -188,7 +194,7 @@ static void test_adapter_bridge_and_add_remove(void) {
 	csg_modelpop_set_exec_mode(&state, CSG_EXEC_MODE_AUTO);
 	CHECK(strcmp(csg_modelpop_exec_mode_get(state.exec_mode)->label, "Auto") == 0);
 
-	printf("[PASS] test_adapter_bridge_and_add_remove (16 models: 11 minimax-code, 1 opencode, 4 antigravity)\n");
+	printf("[PASS] test_adapter_bridge_and_add_remove (17 models: 12 minimax-code, 1 opencode, 4 antigravity)\n");
 }
 
 int main(void) {
