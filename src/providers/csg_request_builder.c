@@ -98,6 +98,7 @@ int csg_build_request(
                 snprintf(val, sizeof(val), "Bearer %s", access_token);
                 append_header(&out->headers, "Authorization", val);
             }
+            append_header(&out->headers, "Accept-Encoding", "gzip");
             append_optional_http_cache_headers(&out->headers, spec, ctx);
             return 0;
         }
@@ -479,6 +480,32 @@ int csg_build_antigravity_connect_rpc_request(
     append_header(&out->headers, "Connect-Protocol-Version", "1");
     append_header(&out->headers, "x-codeium-csrf-token", csrf_token);
     return 0;
+}
+
+int csg_build_ag_envelope_json(
+    const char *project,
+    const char *request_id,
+    const char *model,
+    const char *request_body_json,
+    char *out_buf,
+    size_t out_cap
+) {
+    if (!has_nonempty(project) || !has_nonempty(request_id) ||
+        !has_nonempty(model) || !has_nonempty(request_body_json) ||
+        !out_buf || out_cap < 64u) {
+        return -1;
+    }
+    int n = snprintf(
+        out_buf,
+        out_cap,
+        "{\"project\":\"%s\",\"requestId\":\"%s\",\"model\":\"%s\","
+        "\"userAgent\":\"antigravity\",\"requestType\":\"agent\",\"request\":%s}",
+        project,
+        request_id,
+        model,
+        request_body_json
+    );
+    return (n > 0 && (size_t)n < out_cap) ? n : -1;
 }
 
 const char *csg_header_list_find_exact(const csg_header_list_t *list, const char *name) {

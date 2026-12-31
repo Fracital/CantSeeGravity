@@ -79,6 +79,20 @@ int csg_build_antigravity_connect_rpc_request(
     csg_built_request_t *out
 );
 
+/*
+ * Builds the exact 1:1 Antigravity v1internal wire JSON envelope with zero
+ * extra/invented fields:
+ * {"project":"...","requestId":"...","model":"...","userAgent":"antigravity","requestType":"agent","request":<request_body_json>}
+ */
+int csg_build_ag_envelope_json(
+    const char *project,
+    const char *request_id,
+    const char *model,
+    const char *request_body_json,
+    char *out_buf,
+    size_t out_cap
+);
+
 /* Convenience helper to find a header by exact case-sensitive name. */
 const char *csg_header_list_find_exact(const csg_header_list_t *list, const char *name);
 

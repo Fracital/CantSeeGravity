@@ -1,7 +1,106 @@
 #include "providers/csg_harness.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(CSG_WASM)
+#include <dirent.h>
+#define CSG_HAVE_AGY_DIR_SCAN 1
+#else
+#define CSG_HAVE_AGY_DIR_SCAN 0
+#endif
+
+static int extract_json_str_field(const char *json, const char *key, char *out, size_t cap) {
+    if (!json || !key || !out || cap < 2u) return 0;
+    char pat[64];
+    int pn = snprintf(pat, sizeof(pat), "\"%s\"", key);
+    if (pn <= 0 || (size_t)pn >= sizeof(pat)) return 0;
+    const char *p = strstr(json, pat);
+    if (!p) return 0;
+    p += (size_t)pn;
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') ++p;
+    if (*p != ':') return 0;
+    ++p;
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') ++p;
+    if (*p != '"') return 0;
+    ++p;
+    size_t i = 0;
+    while (*p && *p != '"' && i + 1u < cap) {
+        char c = *p++;
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              c == '.' || c == '-' || c == '_')) {
+            return 0;
+        }
+        out[i++] = c;
+    }
+    if (*p != '"' || i == 0u) return 0;
+    out[i] = '\0';
+    return 1;
+}
+
+static int read_file_ls_version(const char *path, char *out, size_t cap) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    char buf[4096];
+    size_t n = fread(buf, 1u, sizeof(buf) - 1u, f);
+    fclose(f);
+    buf[n] = '\0';
+    return extract_json_str_field(buf, "lsVersion", out, cap);
+}
+
+static const char *detect_live_agy_version(void) {
+    static int s_checked = 0;
+    static char s_ver[32];
+    if (s_checked) {
+        return s_ver[0] ? s_ver : "2.43.1";
+    }
+    s_checked = 1;
+    s_ver[0] = '\0';
+
+    const char *env_v = getenv("DARKMATTER_AGY_VERSION");
+    if (env_v && env_v[0] && strlen(env_v) < sizeof(s_ver)) {
+        snprintf(s_ver, sizeof(s_ver), "%s", env_v);
+        return s_ver;
+    }
+
+    const char *home = getenv("HOME");
+    if (home && home[0]) {
+        char cfg_path[1024];
+        int cn = snprintf(cfg_path, sizeof(cfg_path), "%s/.config/darkmatter/request_shape.json", home);
+        if (cn > 0 && (size_t)cn < sizeof(cfg_path)) {
+            if (read_file_ls_version(cfg_path, s_ver, sizeof(s_ver))) {
+                return s_ver;
+            }
+        }
+#if CSG_HAVE_AGY_DIR_SCAN
+        char dpath[1024];
+        int dn = snprintf(dpath, sizeof(dpath), "%s/.gemini/antigravity/daemon", home);
+        if (dn > 0 && (size_t)dn < sizeof(dpath)) {
+            DIR *d = opendir(dpath);
+            if (d) {
+                struct dirent *ent;
+                while ((ent = readdir(d)) != NULL) {
+                    if (strncmp(ent->d_name, "ls_", 3) == 0 && strstr(ent->d_name, ".json") != NULL) {
+                        char fpath[1400];
+                        int fn = snprintf(fpath, sizeof(fpath), "%s/%s", dpath, ent->d_name);
+                        if (fn > 0 && (size_t)fn < sizeof(fpath)) {
+                            if (read_file_ls_version(fpath, s_ver, sizeof(s_ver))) {
+                                closedir(d);
+                                return s_ver;
+                            }
+                        }
+                    }
+                }
+                closedir(d);
+            }
+        }
+#endif
+    }
+
+    snprintf(s_ver, sizeof(s_ver), "2.43.1");
+    return s_ver;
+}
 
 static uint32_t rotr32(uint32_t x, uint32_t n) {
     return (x >> n) | (x << (32u - n));
@@ -235,7 +334,7 @@ void csg_harness_detect_defaults(csg_harness_env_t *out) {
     out->node_version = "v22.14.0";
     out->claude_version = "2.1.333";
     out->gemini_version = "0.74.1";
-    out->agy_version = "2.42.0";
+    out->agy_version = detect_live_agy_version();
 }
 
 const char *csg_harness_map_stainless_os(const char *platform) {

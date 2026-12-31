@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "lsVersion": "2.43.1",
+  "baseUrl": "https://daily-cloudcode-pa.googleapis.com",
+  "streamPath": "/v1internal:streamGenerateContent?alt=sse",
+  "unaryPath": "/v1internal:generateContent",
+  "userAgentTemplate": "antigravity/hub/{version} (aidev_client; os_type={os}; arch={arch})",
+  "headerOrder": [
+    "Content-Type",
+    "Accept",
+    "User-Agent",
+    "Authorization",
+    "Accept-Encoding"
+  ],
+  "envelopeKeys": [
+    "project",
+    "requestId",
+    "model",
+    "userAgent",
+    "requestType",
+    "request"
+  ],
+  "fingerprint": {
+    "clientRuntime": "go-net-http",
+    "minTls": "TLSv1.3",
+    "alpn": [
+      "h2",
+      "http/1.1"
+    ],
+    "tlsCiphers": [
+      "TLS_AES_128_GCM_SHA256",
+      "TLS_CHACHA20_POLY1305_SHA256",
+      "TLS_AES_256_GCM_SHA384"
+    ],
+    "tlsCurves": [
+      "X25519MLKEM768",
+      "X25519",
+      "P-256",
+      "P-384"
+    ],
+    "h2PseudoOrder": [
+      ":method",
+      ":authority",
+      ":scheme",
+      ":path"
+    ],
+    "h2Settings": "1:4096;2:0;4:4194304;6:10485760",
+    "h2WindowUpdate": 1073741824
+  }
+}

@@ -5,5 +5,6 @@
 # Order and casing are exact.
 Content-Type: application/json
 Accept: text/event-stream
-User-Agent: antigravity/hub/2.42.0 (aidev_client; os_type=linux; arch=amd64)
+User-Agent: antigravity/hub/2.43.1 (aidev_client; os_type=linux; arch=amd64)
 Authorization: Bearer <access_token>
+Accept-Encoding: gzip

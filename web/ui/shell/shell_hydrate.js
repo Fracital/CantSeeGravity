@@ -15864,6 +15864,35 @@ function setupShellDropdownsAndProjects() {
     if (isDesktop) {
       if (downloadsBtn) downloadsBtn.hidden = true;
       if (githubBtn) githubBtn.hidden = true;
+      const winControls = document.querySelector("[data-window-controls]");
+      if (winControls && winControls.dataset.csgBound !== "1") {
+        winControls.dataset.csgBound = "1";
+        const sendWinAction = (action) => {
+          try {
+            if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.csg) {
+              window.webkit.messageHandlers.csg.postMessage(action);
+              return;
+            }
+          } catch (_) {}
+          try {
+            if (window.agyBridge && typeof window.agyBridge[action] === "function") {
+              window.agyBridge[action]();
+              return;
+            }
+          } catch (_) {}
+          try {
+            if (window.electronAPI && typeof window.electronAPI[action] === "function") {
+              window.electronAPI[action]();
+            }
+          } catch (_) {}
+        };
+        const minBtn = winControls.querySelector('[data-testid="window-control-minimize"]');
+        const maxBtn = winControls.querySelector('[data-testid="window-control-maximize"]');
+        const closeBtn = winControls.querySelector('[data-testid="window-control-close"]');
+        if (minBtn) minBtn.addEventListener("click", (ev) => { ev.preventDefault(); sendWinAction("minimize"); });
+        if (maxBtn) maxBtn.addEventListener("click", (ev) => { ev.preventDefault(); sendWinAction("maximize"); });
+        if (closeBtn) closeBtn.addEventListener("click", (ev) => { ev.preventDefault(); sendWinAction("close"); });
+      }
       return;
     }
     if (downloadsBtn) downloadsBtn.hidden = false;

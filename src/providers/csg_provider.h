@@ -79,6 +79,11 @@ typedef struct csg_tls_h2_fingerprint {
     const char *min_tls;
     const char *h2_pseudo_order;
     const char *client_runtime;
+    const char *tls_ciphers;
+    const char *tls_curves;
+    const char *h2_settings;
+    uint32_t h2_window_update;
+    const char *header_order;
 } csg_tls_h2_fingerprint_t;
 
 typedef struct csg_provider_spec {

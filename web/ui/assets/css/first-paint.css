@@ -28041,7 +28041,7 @@ aside[aria-label="Sidebar"]:not([role="dialog"] *):not([role="alertdialog"] *):n
 }
 @font-face {
   font-family: 'Google Sans Flex';
-  font-style: oblique 0deg 10deg;
+  font-style: normal;
   font-weight: 100 1000;
   font-display: block;
   src: url('/assets/fonts/woff2/google-sans-flex-76.8c85eb2f.woff2') format('woff2');
@@ -28049,7 +28049,7 @@ aside[aria-label="Sidebar"]:not([role="dialog"] *):not([role="alertdialog"] *):n
 }
 @font-face {
   font-family: 'Google Sans Flex';
-  font-style: oblique 0deg 10deg;
+  font-style: normal;
   font-weight: 100 1000;
   font-display: block;
   src: url('/assets/fonts/woff2/google-sans-flex-77.b103c84f.woff2') format('woff2');
@@ -28057,7 +28057,7 @@ aside[aria-label="Sidebar"]:not([role="dialog"] *):not([role="alertdialog"] *):n
 }
 @font-face {
   font-family: 'Google Sans Flex';
-  font-style: oblique 0deg 10deg;
+  font-style: normal;
   font-weight: 100 1000;
   font-display: block;
   src: url('/assets/fonts/woff2/google-sans-flex-78.4f166092.woff2') format('woff2');
@@ -28065,7 +28065,7 @@ aside[aria-label="Sidebar"]:not([role="dialog"] *):not([role="alertdialog"] *):n
 }
 @font-face {
   font-family: 'Google Sans Flex';
-  font-style: oblique 0deg 10deg;
+  font-style: normal;
   font-weight: 100 1000;
   font-display: block;
   src: url('/assets/fonts/woff2/google-sans-flex-79.ba293c13.woff2') format('woff2');
@@ -28073,7 +28073,7 @@ aside[aria-label="Sidebar"]:not([role="dialog"] *):not([role="alertdialog"] *):n
 }
 @font-face {
   font-family: 'Google Sans Flex';
-  font-style: oblique 0deg 10deg;
+  font-style: normal;
   font-weight: 100 1000;
   font-display: block;
   src: url('/assets/fonts/woff2/google-sans-flex-80.c1d3724a.woff2') format('woff2');
@@ -28081,7 +28081,7 @@ aside[aria-label="Sidebar"]:not([role="dialog"] *):not([role="alertdialog"] *):n
 }
 @font-face {
   font-family: 'Google Sans Flex';
-  font-style: oblique 0deg 10deg;
+  font-style: normal;
   font-weight: 100 1000;
   font-display: block;
   src: url('/assets/fonts/woff2/google-sans-flex-81.8ff50ee8.woff2') format('woff2');
@@ -28089,7 +28089,7 @@ aside[aria-label="Sidebar"]:not([role="dialog"] *):not([role="alertdialog"] *):n
 }
 @font-face {
   font-family: 'Google Sans Flex';
-  font-style: oblique 0deg 10deg;
+  font-style: normal;
   font-weight: 100 1000;
   font-display: block;
   src: url('/assets/fonts/woff2/google-sans-flex-82.de59e7a8.woff2') format('woff2');
@@ -28097,7 +28097,7 @@ aside[aria-label="Sidebar"]:not([role="dialog"] *):not([role="alertdialog"] *):n
 }
 @font-face {
   font-family: 'Google Sans Flex';
-  font-style: oblique 0deg 10deg;
+  font-style: normal;
   font-weight: 100 1000;
   font-display: block;
   src: url('/assets/fonts/woff2/google-sans-flex-83.faf7ad44.woff2') format('woff2');
@@ -28105,7 +28105,7 @@ aside[aria-label="Sidebar"]:not([role="dialog"] *):not([role="alertdialog"] *):n
 }
 @font-face {
   font-family: 'Google Sans Flex';
-  font-style: oblique 0deg 10deg;
+  font-style: normal;
   font-weight: 100 1000;
   font-display: block;
   src: url('/assets/fonts/woff2/google-sans-flex-84.fbc45150.woff2') format('woff2');
@@ -28113,7 +28113,7 @@ aside[aria-label="Sidebar"]:not([role="dialog"] *):not([role="alertdialog"] *):n
 }
 @font-face {
   font-family: 'Google Sans Flex';
-  font-style: oblique 0deg 10deg;
+  font-style: normal;
   font-weight: 100 1000;
   font-display: block;
   src: url('/assets/fonts/woff2/google-sans-flex-85.6d0e3e0d.woff2') format('woff2');
