@@ -2,6 +2,7 @@
 
 #include <math.h>
 #include <stddef.h>
+#include <string.h>
 
 #ifndef CSG_WASM
 #include <stdio.h>
@@ -134,26 +135,78 @@ static csg_clip_rect_t clip_intersect(csg_clip_rect_t a, csg_clip_rect_t b) {
     return r;
 }
 
-static void blend_pixel(
-    csg_surface_t *dst,
-    const csg_clip_rect_t *clip,
-    int x,
-    int y,
-    uint32_t rgba,
+/* Exact integer division by 255 for 0 <= x <= 65025 (255 * 255). */
+static uint32_t div255_u32(uint32_t x) {
+    return (x + 1u + (x >> 8u)) >> 8u;
+}
+
+static uint32_t pack_rgba_mem(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    uint32_t px;
+    uint8_t bytes[4] = { r, g, b, a };
+    memcpy(&px, bytes, sizeof(px));
+    return px;
+}
+
+static void fill_span_opaque(uint8_t *row, int x0, int x1, uint32_t px) {
+    int count = x1 - x0;
+    if (count <= 0) {
+        return;
+    }
+    uint8_t *p = row + (size_t)x0 * 4u;
+    uint64_t px2 = (uint64_t)px | ((uint64_t)px << 32u);
+    while (count >= 2) {
+        memcpy(p, &px2, sizeof(px2));
+        p += 8u;
+        count -= 2;
+    }
+    if (count > 0) {
+        memcpy(p, &px, sizeof(px));
+    }
+}
+
+static void blend_span_const_a(
+    uint8_t *row,
+    int x0,
+    int x1,
+    uint8_t sr,
+    uint8_t sg,
+    uint8_t sb,
+    uint32_t a
+) {
+    int count = x1 - x0;
+    if (count <= 0 || a == 0u) {
+        return;
+    }
+    if (a == 255u) {
+        fill_span_opaque(row, x0, x1, pack_rgba_mem(sr, sg, sb, 255u));
+        return;
+    }
+    uint32_t inv = 255u - a;
+    uint32_t sr_a = (uint32_t)sr * a;
+    uint32_t sg_a = (uint32_t)sg * a;
+    uint32_t sb_a = (uint32_t)sb * a;
+    uint8_t *p = row + (size_t)x0 * 4u;
+    for (int i = 0; i < count; ++i) {
+        p[0] = (uint8_t)div255_u32(sr_a + (uint32_t)p[0] * inv);
+        p[1] = (uint8_t)div255_u32(sg_a + (uint32_t)p[1] * inv);
+        p[2] = (uint8_t)div255_u32(sb_a + (uint32_t)p[2] * inv);
+        p[3] = 255u;
+        p += 4u;
+    }
+}
+
+static void blend_pixel_unchecked(
+    uint8_t *p,
+    uint8_t sr,
+    uint8_t sg,
+    uint8_t sb,
+    uint32_t sa,
     uint8_t cov
 ) {
-    if (x < clip->x0 || y < clip->y0 || x >= clip->x1 || y >= clip->y1 || cov == 0) {
+    uint32_t a = (cov == 255u) ? sa : div255_u32(sa * (uint32_t)cov);
+    if (a == 0u) {
         return;
     }
-    uint8_t sr = (uint8_t)((rgba >> 24) & 0xFFu);
-    uint8_t sg = (uint8_t)((rgba >> 16) & 0xFFu);
-    uint8_t sb = (uint8_t)((rgba >> 8) & 0xFFu);
-    uint8_t sa = (uint8_t)(rgba & 0xFFu);
-    uint32_t a = ((uint32_t)sa * (uint32_t)cov) / 255u;
-    if (a == 0) {
-        return;
-    }
-    uint8_t *p = dst->rgba + (size_t)y * dst->stride_bytes + (size_t)x * 4u;
     if (a == 255u) {
         p[0] = sr;
         p[1] = sg;
@@ -162,9 +215,9 @@ static void blend_pixel(
         return;
     }
     uint32_t inv = 255u - a;
-    p[0] = (uint8_t)((sr * a + p[0] * inv) / 255u);
-    p[1] = (uint8_t)((sg * a + p[1] * inv) / 255u);
-    p[2] = (uint8_t)((sb * a + p[2] * inv) / 255u);
+    p[0] = (uint8_t)div255_u32((uint32_t)sr * a + (uint32_t)p[0] * inv);
+    p[1] = (uint8_t)div255_u32((uint32_t)sg * a + (uint32_t)p[1] * inv);
+    p[2] = (uint8_t)div255_u32((uint32_t)sb * a + (uint32_t)p[2] * inv);
     p[3] = 255u;
 }
 
@@ -177,7 +230,8 @@ static void draw_rect(
     float fh,
     uint32_t col
 ) {
-    if (fw <= 0.0f || fh <= 0.0f) return;
+    uint8_t sa = (uint8_t)(col & 0xFFu);
+    if (fw <= 0.0f || fh <= 0.0f || sa == 0u) return;
     int x0 = (int)floorf(fx);
     int y0 = (int)floorf(fy);
     int x1 = (int)ceilf(fx + fw);
@@ -186,10 +240,25 @@ static void draw_rect(
     if (y0 < clip->y0) y0 = clip->y0;
     if (x1 > clip->x1) x1 = clip->x1;
     if (y1 > clip->y1) y1 = clip->y1;
-    for (int y = y0; y < y1; ++y) {
-        for (int x = x0; x < x1; ++x) {
-            blend_pixel(dst, clip, x, y, col, 255u);
+    if (x0 >= x1 || y0 >= y1) return;
+
+    uint8_t sr = (uint8_t)((col >> 24) & 0xFFu);
+    uint8_t sg = (uint8_t)((col >> 16) & 0xFFu);
+    uint8_t sb = (uint8_t)((col >> 8) & 0xFFu);
+    const uint32_t stride = dst->stride_bytes;
+    uint8_t *row = dst->rgba + (size_t)y0 * stride;
+
+    if (sa == 255u) {
+        uint32_t px = pack_rgba_mem(sr, sg, sb, 255u);
+        for (int y = y0; y < y1; ++y) {
+            fill_span_opaque(row, x0, x1, px);
+            row += stride;
         }
+        return;
+    }
+    for (int y = y0; y < y1; ++y) {
+        blend_span_const_a(row, x0, x1, sr, sg, sb, sa);
+        row += stride;
     }
 }
 
@@ -203,7 +272,8 @@ static void draw_round_rect(
     float radius,
     uint32_t col
 ) {
-    if (fw <= 0.0f || fh <= 0.0f) return;
+    uint8_t sa = (uint8_t)(col & 0xFFu);
+    if (fw <= 0.0f || fh <= 0.0f || sa == 0u) return;
     float r = radius < 0.0f ? 0.0f : radius;
     if (r > fw * 0.5f) r = fw * 0.5f;
     if (r > fh * 0.5f) r = fh * 0.5f;
@@ -215,34 +285,74 @@ static void draw_round_rect(
     if (y0 < clip->y0) y0 = clip->y0;
     if (x1 > clip->x1) x1 = clip->x1;
     if (y1 > clip->y1) y1 = clip->y1;
+    if (x0 >= x1 || y0 >= y1) return;
+
+    uint8_t sr = (uint8_t)((col >> 24) & 0xFFu);
+    uint8_t sg = (uint8_t)((col >> 16) & 0xFFu);
+    uint8_t sb = (uint8_t)((col >> 8) & 0xFFu);
+    uint32_t px = pack_rgba_mem(sr, sg, sb, 255u);
+    const uint32_t stride = dst->stride_bytes;
+    uint8_t *row = dst->rgba + (size_t)y0 * stride;
 
     float cx0 = fx + r;
     float cy0 = fy + r;
     float cx1 = fx + fw - r;
     float cy1 = fy + fh - r;
 
+    /* Integer bounds where dx == 0.0f (px >= cx0 && px <= cx1). */
+    int mid_x0 = (int)ceilf(cx0 - 0.5f);
+    int mid_x1 = (int)floorf(cx1 - 0.5f) + 1;
+    if (mid_x0 < x0) mid_x0 = x0;
+    if (mid_x1 > x1) mid_x1 = x1;
+    if (mid_x0 > mid_x1) mid_x0 = mid_x1;
+
     for (int y = y0; y < y1; ++y) {
         float py = (float)y + 0.5f;
-        for (int x = x0; x < x1; ++x) {
-            float px = (float)x + 0.5f;
-            float dx = 0.0f;
-            float dy = 0.0f;
-            if (px < cx0) dx = cx0 - px;
-            else if (px > cx1) dx = px - cx1;
-            if (py < cy0) dy = cy0 - py;
-            else if (py > cy1) dy = py - cy1;
-            if (dx == 0.0f || dy == 0.0f) {
-                blend_pixel(dst, clip, x, y, col, 255u);
+        float dy = 0.0f;
+        if (py < cy0) dy = cy0 - py;
+        else if (py > cy1) dy = py - cy1;
+
+        if (dy == 0.0f) {
+            if (sa == 255u) {
+                fill_span_opaque(row, x0, x1, px);
             } else {
-                float d = sqrtf(dx * dx + dy * dy);
+                blend_span_const_a(row, x0, x1, sr, sg, sb, sa);
+            }
+        } else {
+            float dy2 = dy * dy;
+            uint8_t *p = row + (size_t)x0 * 4u;
+            for (int x = x0; x < mid_x0; ++x) {
+                float dx = cx0 - ((float)x + 0.5f);
+                float d = sqrtf(dx * dx + dy2);
                 if (d <= r - 0.5f) {
-                    blend_pixel(dst, clip, x, y, col, 255u);
+                    blend_pixel_unchecked(p, sr, sg, sb, sa, 255u);
                 } else if (d < r + 0.5f) {
                     uint8_t cov = (uint8_t)((r + 0.5f - d) * 255.0f);
-                    blend_pixel(dst, clip, x, y, col, cov);
+                    blend_pixel_unchecked(p, sr, sg, sb, sa, cov);
+                }
+                p += 4u;
+            }
+            if (mid_x0 < mid_x1) {
+                if (sa == 255u) {
+                    fill_span_opaque(row, mid_x0, mid_x1, px);
+                } else {
+                    blend_span_const_a(row, mid_x0, mid_x1, sr, sg, sb, sa);
                 }
             }
+            p = row + (size_t)mid_x1 * 4u;
+            for (int x = mid_x1; x < x1; ++x) {
+                float dx = ((float)x + 0.5f) - cx1;
+                float d = sqrtf(dx * dx + dy2);
+                if (d <= r - 0.5f) {
+                    blend_pixel_unchecked(p, sr, sg, sb, sa, 255u);
+                } else if (d < r + 0.5f) {
+                    uint8_t cov = (uint8_t)((r + 0.5f - d) * 255.0f);
+                    blend_pixel_unchecked(p, sr, sg, sb, sa, cov);
+                }
+                p += 4u;
+            }
         }
+        row += stride;
     }
 }
 
@@ -254,7 +364,8 @@ static void draw_circle(
     float r,
     uint32_t col
 ) {
-    if (r <= 0.0f) return;
+    uint8_t sa = (uint8_t)(col & 0xFFu);
+    if (r <= 0.0f || sa == 0u) return;
     int x0 = (int)floorf(cx - r - 1.0f);
     int y0 = (int)floorf(cy - r - 1.0f);
     int x1 = (int)ceilf(cx + r + 1.0f);
@@ -263,18 +374,30 @@ static void draw_circle(
     if (y0 < clip->y0) y0 = clip->y0;
     if (x1 > clip->x1) x1 = clip->x1;
     if (y1 > clip->y1) y1 = clip->y1;
+    if (x0 >= x1 || y0 >= y1) return;
+
+    uint8_t sr = (uint8_t)((col >> 24) & 0xFFu);
+    uint8_t sg = (uint8_t)((col >> 16) & 0xFFu);
+    uint8_t sb = (uint8_t)((col >> 8) & 0xFFu);
+    const uint32_t stride = dst->stride_bytes;
+    uint8_t *row = dst->rgba + (size_t)y0 * stride;
+
     for (int y = y0; y < y1; ++y) {
         float dy = ((float)y + 0.5f) - cy;
+        float dy2 = dy * dy;
+        uint8_t *p = row + (size_t)x0 * 4u;
         for (int x = x0; x < x1; ++x) {
             float dx = ((float)x + 0.5f) - cx;
-            float d = sqrtf(dx * dx + dy * dy);
+            float d = sqrtf(dx * dx + dy2);
             if (d <= r - 0.5f) {
-                blend_pixel(dst, clip, x, y, col, 255u);
+                blend_pixel_unchecked(p, sr, sg, sb, sa, 255u);
             } else if (d < r + 0.5f) {
                 uint8_t cov = (uint8_t)((r + 0.5f - d) * 255.0f);
-                blend_pixel(dst, clip, x, y, col, cov);
+                blend_pixel_unchecked(p, sr, sg, sb, sa, cov);
             }
+            p += 4u;
         }
+        row += stride;
     }
 }
 
@@ -286,7 +409,12 @@ static void draw_text_5x7(
     uint32_t col,
     const char *text
 ) {
-    if (!text) return;
+    uint8_t sa = (uint8_t)(col & 0xFFu);
+    if (!text || sa == 0u || clip->x0 >= clip->x1 || clip->y0 >= clip->y1) return;
+    uint8_t sr = (uint8_t)((col >> 24) & 0xFFu);
+    uint8_t sg = (uint8_t)((col >> 16) & 0xFFu);
+    uint8_t sb = (uint8_t)((col >> 8) & 0xFFu);
+    const uint32_t stride = dst->stride_bytes;
     int pen_x = (int)floorf(fx);
     int base_y = (int)floorf(fy);
     int start_x = pen_x;
@@ -306,9 +434,13 @@ static void draw_text_5x7(
             if (bits == 0u) continue;
             int py = base_y + row;
             if (py < clip->y0 || py >= clip->y1) continue;
+            uint8_t *dst_row = dst->rgba + (size_t)py * stride;
             for (int col_i = 0; col_i < 5; ++col_i) {
                 if (bits & (uint8_t)(0x10u >> col_i)) {
-                    blend_pixel(dst, clip, pen_x + col_i, py, col, 255u);
+                    int px_x = pen_x + col_i;
+                    if (px_x >= clip->x0 && px_x < clip->x1) {
+                        blend_pixel_unchecked(dst_row + (size_t)px_x * 4u, sr, sg, sb, sa, 255u);
+                    }
                 }
             }
         }

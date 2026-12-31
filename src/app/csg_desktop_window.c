@@ -76,6 +76,8 @@ typedef void (*fn_g_free)(void *mem);
 typedef unsigned long (*fn_webkit_web_view_get_type)(void);
 typedef void *(*fn_webkit_website_data_manager_new)(const char *first_property_name, ...);
 typedef void *(*fn_webkit_web_context_new_with_data_mgr)(void *data_mgr);
+typedef void (*fn_webkit_web_context_set_cache_model)(void *context, int model);
+typedef void (*fn_webkit_web_context_set_process_model)(void *context, int model);
 typedef void *(*fn_webkit_web_view_new_with_context)(void *context);
 typedef void *(*fn_webkit_web_view_new_with_ucm)(void *ucm);
 typedef void *(*fn_webkit_web_view_new)(void);
@@ -117,7 +119,9 @@ static csg_wk_bridge_t g_wk_bridge;
 
 static const char *const CSG_DESKTOP_INIT_JS =
     "(function(){"
-    "try{window.__CSG_IS_DESKTOP__=true;window.csgDesktop=true;}catch(_){}"
+    "try{window.__CSG_IS_DESKTOP__=true;window.csgDesktop=true;"
+    "window.__CSG_WISP_URL__='wss://wisp.baby/wisp/';"
+    "window.__CSG_API_BASE__='https://api.kali.best';}catch(_){}"
     "var post=function(msg){try{if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.csg){window.webkit.messageHandlers.csg.postMessage(msg);}}catch(_){}};"
     "document.addEventListener('click',function(ev){"
     "var t=ev.target&&ev.target.closest?ev.target.closest('[data-testid=\"window-control-minimize\"],[data-testid=\"window-control-maximize\"],[data-testid=\"window-control-close\"]'):null;"
@@ -248,6 +252,8 @@ static int run_linux_webkit(const csg_window_opts_t *opts) {
     fn_webkit_web_view_get_type p_wk_get_type = NULL;
     fn_webkit_website_data_manager_new p_wk_dm_new = NULL;
     fn_webkit_web_context_new_with_data_mgr p_wk_ctx_new = NULL;
+    fn_webkit_web_context_set_cache_model p_wk_ctx_set_cache = NULL;
+    fn_webkit_web_context_set_process_model p_wk_ctx_set_proc = NULL;
     fn_webkit_web_view_new_with_context p_wk_new_ctx = NULL;
     fn_webkit_web_view_new_with_ucm p_wk_new_ucm = NULL;
     fn_webkit_web_view_new p_wk_new = NULL;
@@ -296,6 +302,8 @@ static int run_linux_webkit(const csg_window_opts_t *opts) {
     CSG_LOAD_SYM(p_wk_get_type, lib_wk, "webkit_web_view_get_type");
     CSG_LOAD_SYM(p_wk_dm_new, lib_wk, "webkit_website_data_manager_new");
     CSG_LOAD_SYM(p_wk_ctx_new, lib_wk, "webkit_web_context_new_with_website_data_manager");
+    CSG_LOAD_SYM(p_wk_ctx_set_cache, lib_wk, "webkit_web_context_set_cache_model");
+    CSG_LOAD_SYM(p_wk_ctx_set_proc, lib_wk, "webkit_web_context_set_process_model");
     CSG_LOAD_SYM(p_wk_new_ctx, lib_wk, "webkit_web_view_new_with_context");
     CSG_LOAD_SYM(p_wk_new_ucm, lib_wk, "webkit_web_view_new_with_user_content_manager");
     CSG_LOAD_SYM(p_wk_new, lib_wk, "webkit_web_view_new");
@@ -378,6 +386,12 @@ static int run_linux_webkit(const csg_window_opts_t *opts) {
                                    (const char *)NULL);
             if (dm) {
                 ctx = p_wk_ctx_new(dm);
+                if (ctx && p_wk_ctx_set_cache) {
+                    p_wk_ctx_set_cache(ctx, 2 /* WEBKIT_CACHE_MODEL_WEB_BROWSER */);
+                }
+                if (ctx && p_wk_ctx_set_proc) {
+                    p_wk_ctx_set_proc(ctx, 1 /* WEBKIT_PROCESS_MODEL_MULTIPLE_SECONDARY_PROCESSES */);
+                }
             }
         }
     }
@@ -409,9 +423,9 @@ static int run_linux_webkit(const csg_window_opts_t *opts) {
 
     if (p_wk_set_bg) {
         csg_gdk_rgba_t bg;
-        bg.red = 5.0 / 255.0;
+        bg.red = 0.0;
         bg.green = 0.0;
-        bg.blue = 10.0 / 255.0;
+        bg.blue = 0.0;
         bg.alpha = 1.0;
         p_wk_set_bg(webview, &bg);
     }
@@ -421,7 +435,14 @@ static int run_linux_webkit(const csg_window_opts_t *opts) {
         if (settings) {
             p_g_object_set(settings,
                            "enable-javascript", 1,
+                           "hardware-acceleration-policy", 1, /* WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS */
                            "enable-webgl", 1,
+                           "enable-accelerated-2d-canvas", 1,
+                           "enable-smooth-scrolling", 1,
+                           "enable-page-cache", 1,
+                           "enable-dns-prefetching", 1,
+                           "enable-html5-local-storage", 1,
+                           "enable-html5-database", 1,
                            "enable-developer-extras", 1,
                            "javascript-can-open-windows-automatically", 1,
                            (const char *)NULL);
@@ -471,12 +492,20 @@ static int run_linux_browser_fallback(const csg_window_opts_t *opts) {
     for (size_t i = 0; browsers[i] != NULL; ++i) {
         pid_t pid = fork();
         if (pid == 0) {
-            char *argv[6];
+            char *argv[16];
             int k = 0;
             argv[k++] = (char *)(uintptr_t)browsers[i];
             argv[k++] = app_arg;
             argv[k++] = size_arg;
             argv[k++] = (char *)(uintptr_t)"--class=Darkmatter";
+            argv[k++] = (char *)(uintptr_t)"--enable-gpu-rasterization";
+            argv[k++] = (char *)(uintptr_t)"--enable-zero-copy";
+            argv[k++] = (char *)(uintptr_t)"--ignore-gpu-blocklist";
+            argv[k++] = (char *)(uintptr_t)"--disable-background-timer-throttling";
+            argv[k++] = (char *)(uintptr_t)"--disable-renderer-backgrounding";
+            argv[k++] = (char *)(uintptr_t)"--disable-backgrounding-occluded-windows";
+            argv[k++] = (char *)(uintptr_t)"--no-first-run";
+            argv[k++] = (char *)(uintptr_t)"--no-default-browser-check";
             if (profile_arg[0]) {
                 argv[k++] = profile_arg;
             }
@@ -554,7 +583,19 @@ int csg_desktop_window_run(const csg_window_opts_t *opts) {
             }
             pid_t pid = fork();
             if (pid == 0) {
-                execl(mac_browsers[i], mac_browsers[i], app_arg, size_arg, (char *)NULL);
+                execl(mac_browsers[i],
+                      mac_browsers[i],
+                      app_arg,
+                      size_arg,
+                      "--enable-gpu-rasterization",
+                      "--enable-zero-copy",
+                      "--ignore-gpu-blocklist",
+                      "--disable-background-timer-throttling",
+                      "--disable-renderer-backgrounding",
+                      "--disable-backgrounding-occluded-windows",
+                      "--no-first-run",
+                      "--no-default-browser-check",
+                      (char *)NULL);
                 _exit(127);
             }
             if (pid > 0) {
@@ -602,8 +643,17 @@ int csg_desktop_window_run(const csg_window_opts_t *opts) {
         if (attr == INVALID_FILE_ATTRIBUTES) {
             continue;
         }
-        char cmd[1400];
-        int cn = snprintf(cmd, sizeof(cmd), "\"%s\" --app=%s --window-size=%d,%d",
+        char cmd[2048];
+        int cn = snprintf(cmd, sizeof(cmd),
+                          "\"%s\" --app=%s --window-size=%d,%d"
+                          " --enable-gpu-rasterization"
+                          " --enable-zero-copy"
+                          " --ignore-gpu-blocklist"
+                          " --disable-background-timer-throttling"
+                          " --disable-renderer-backgrounding"
+                          " --disable-backgrounding-occluded-windows"
+                          " --no-first-run"
+                          " --no-default-browser-check",
                           win_browsers[i], opts->url, opts->width, opts->height);
         if (cn <= 0 || (size_t)cn >= sizeof(cmd)) {
             continue;
