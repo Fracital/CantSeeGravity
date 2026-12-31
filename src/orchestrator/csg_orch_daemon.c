@@ -233,6 +233,83 @@ static void init_orch_api_token(void) {
 	}
 }
 
+static char g_ls_csrf_token[160] = "";
+static char g_ls_bootstrap_token[160] = "";
+static bool g_ls_write_discovery = false;
+static char g_ls_discovery_path[1024] = "";
+
+static void init_ls_discovery_tokens(void) {
+	const char *env_csrf = getenv("CSG_LS_CSRF_TOKEN");
+	if (env_csrf && env_csrf[0] != '\0') {
+		snprintf(g_ls_csrf_token, sizeof(g_ls_csrf_token), "%s", env_csrf);
+	} else {
+		gen_hex_token(g_ls_csrf_token, 16u);
+	}
+	gen_hex_token(g_ls_bootstrap_token, 24u);
+}
+
+static bool csg_conv_db_path(char *out, size_t cap) {
+	if (!out || cap == 0u) return false;
+	const char *env_db = getenv("CSG_CONV_DB");
+	if (env_db && env_db[0] == '/' && strlen(env_db) + 1u <= cap) {
+		snprintf(out, cap, "%s", env_db);
+		return true;
+	}
+	const char *home = getenv("HOME");
+	if (home && home[0] == '/') {
+		int n = snprintf(out, cap, "%s/.gemini/antigravity/conversation_summaries.db", home);
+		if (n > 0 && (size_t)n < cap) return true;
+	}
+	snprintf(out, cap, "%s", "/home/dev/.gemini/antigravity/conversation_summaries.db");
+	return true;
+}
+
+static void write_ls_discovery_file(uint16_t port) {
+	if (!g_ls_write_discovery || port == 0u) return;
+	const char *home = getenv("HOME");
+	if (!home || !home[0]) return;
+	char dir_gem[960];
+	char dir_daem[960];
+	char tmp_path[1200];
+	int ng = snprintf(dir_gem, sizeof(dir_gem), "%s/.gemini/antigravity", home);
+	if (ng <= 0 || (size_t)ng >= sizeof(dir_gem)) return;
+	int nd = snprintf(dir_daem, sizeof(dir_daem), "%s/daemon", dir_gem);
+	if (nd <= 0 || (size_t)nd >= sizeof(dir_daem)) return;
+	(void)mkdir(dir_gem, 0700);
+	(void)mkdir(dir_daem, 0700);
+	int np = snprintf(g_ls_discovery_path, sizeof(g_ls_discovery_path),
+	                  "%s/ls_14b5b8b4e06bc747.json", dir_daem);
+	if (np <= 0 || (size_t)np >= sizeof(g_ls_discovery_path)) {
+		g_ls_discovery_path[0] = '\0';
+		return;
+	}
+	int nt = snprintf(tmp_path, sizeof(tmp_path), "%s.tmp.%ld",
+	                  g_ls_discovery_path, (long)getpid());
+	if (nt <= 0 || (size_t)nt >= sizeof(tmp_path)) return;
+	char payload[512];
+	int pn = snprintf(payload, sizeof(payload),
+	                  "{\"pid\":%ld,\"httpsPort\":0,\"httpPort\":%u,"
+	                  "\"lspPort\":0,\"lsVersion\":\"2.43.1\",\"csrfToken\":\"%s\"}\n",
+	                  (long)getpid(), (unsigned)port, g_ls_csrf_token);
+	if (pn <= 0 || (size_t)pn >= sizeof(payload)) return;
+	(void)unlink(tmp_path);
+	int fd = open(tmp_path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+	if (fd < 0) return;
+	ssize_t w = write(fd, payload, (size_t)pn);
+	close(fd);
+	if (w == pn) {
+		(void)rename(tmp_path, g_ls_discovery_path);
+	} else {
+		(void)unlink(tmp_path);
+	}
+}
+
+static void remove_ls_discovery_file(void) {
+	if (!g_ls_write_discovery || g_ls_discovery_path[0] == '\0') return;
+	(void)unlink(g_ls_discovery_path);
+	g_ls_discovery_path[0] = '\0';
+}
+
 static bool has_valid_bearer_token(const char *req_buf) {
 	if (g_orch_api_token[0] == '\0') return false;
 	char auth_hdr[256] = "";
@@ -1467,9 +1544,10 @@ static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
 	int64_t db_mtime_ms = 0;
 
 	sqlite3 *db = NULL;
-	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
-	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 50);
+	char db_path_buf[1024];
+	if (csg_conv_db_path(db_path_buf, sizeof(db_path_buf)) &&
+	    sqlite3_open_v2(db_path_buf, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+		sqlite3_busy_timeout(db, 500);
 		sqlite3_stmt *stmt = NULL;
 		const char *sql =
 			"SELECT COALESCE(status,''), COALESCE(not_fully_idle,0), COALESCE(killed,0), "
@@ -1941,9 +2019,10 @@ static size_t render_conversations_json_filtered(char *out, size_t cap, int req_
 	if (req_limit > 180) req_limit = 180;
 	bool has_proj = (project_filter && project_filter[0] != '\0');
 	int64_t now_sec = (int64_t)time(NULL);
-	const char *db_path = "/home/dev/.gemini/antigravity/conversation_summaries.db";
+	char db_path[1024];
 	sqlite3 *db = NULL;
-	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+	if (csg_conv_db_path(db_path, sizeof(db_path)) &&
+	    sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
 		sqlite3_busy_timeout(db, 500);
 		const char *sql = has_proj ?
 			"SELECT conversation_id, title, workspace_uris, status, step_count, last_modified_time, project_id, "
@@ -3061,10 +3140,10 @@ static size_t render_pinned_json(char *out, size_t cap) {
 
 	/* Join with conversation_summaries.db for project_id, workspace_uris, last_modified_time, status */
 	sqlite3 *db = NULL;
-	if (n > 0u &&
-	    sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
-	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 100);
+	char db_path_buf[1024];
+	if (n > 0u && csg_conv_db_path(db_path_buf, sizeof(db_path_buf)) &&
+	    sqlite3_open_v2(db_path_buf, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+		sqlite3_busy_timeout(db, 500);
 		const char *sql =
 			"SELECT title, project_id, workspace_uris, status, last_modified_time, "
 			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER), "
@@ -9718,9 +9797,10 @@ static void swr_resolve_snapshot_conv_id(const char *conv_id_in, char *conv_id, 
 		return;
 	}
 	sqlite3 *db = NULL;
-	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
-	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 50);
+	char db_path_buf[1024];
+	if (csg_conv_db_path(db_path_buf, sizeof(db_path_buf)) &&
+	    sqlite3_open_v2(db_path_buf, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+		sqlite3_busy_timeout(db, 500);
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(
 			db,
@@ -12766,9 +12846,15 @@ static bool discover_live_ag_ls(uint16_t *out_port, char *out_csrf, size_t csrf_
 		fclose(f);
 		buf[rn] = '\0';
 		int hp = 0;
+		int entry_pid = 0;
 		char tk[160] = "";
+		(void)extract_json_int(buf, "pid", &entry_pid);
 		if (extract_json_int(buf, "httpPort", &hp) && hp > 0 && hp <= 65535 &&
 		    extract_json_str(buf, "csrfToken", tk, sizeof(tk)) && tk[0] != '\0') {
+			/* Never discover or proxy back to ourselves (causes recursive worker exhaustion). */
+			if (entry_pid == (int)getpid() || (g_listen_port != 0u && (uint16_t)hp == g_listen_port)) {
+				continue;
+			}
 			best_mt = st.st_mtime;
 			best_port = (uint16_t)hp;
 			snprintf(best_csrf, sizeof(best_csrf), "%s", tk);
@@ -12871,6 +12957,14 @@ static void *ag_ws_splice_thread(void *arg) {
 
 static bool try_handle_ag_mint(int cfd, const char *method, const char *raw_path) {
 	if (strcmp(method, "POST") != 0 || strcmp(raw_path, "/api/ag/mint") != 0) return false;
+	if (g_ls_write_discovery && g_ls_bootstrap_token[0] != '\0') {
+		char etok[512];
+		json_escape_into(g_ls_bootstrap_token, etok, sizeof(etok));
+		char out[640];
+		snprintf(out, sizeof(out), "{\"ok\":true,\"token\":\"%s\"}", etok);
+		send_json(cfd, 200, "OK", out);
+		return true;
+	}
 	uint16_t ls_port = 0u;
 	char csrf[160] = "";
 	if (!discover_live_ag_ls(&ls_port, csrf, sizeof(csrf))) {
@@ -13123,6 +13217,11 @@ static bool try_handle_ag_proxy(
 ) {
 	if (out_keep_open) *out_keep_open = false;
 	if (!is_ag_proxy_path(raw_path)) return false;
+	if (g_ls_write_discovery &&
+	    (strncmp(raw_path, "/exa.language_server_pb.LanguageServerService/", 46u) == 0 ||
+	     strncmp(raw_path, "/product.v1.ConversationService/", 32u) == 0)) {
+		return false;
+	}
 
 	uint16_t ls_port = 0u;
 	char csrf[160] = "";
@@ -13427,10 +13526,18 @@ static void *daemon_worker_thread(void *arg) {
 					continue;
 				}
 			} else if (!has_origin && !(has_csrf && strcmp(req_csrf, "1") == 0)) {
-				send_json(cfd, 403, "Forbidden",
-				          "{\"ok\":false,\"error\":\"csrf_proof_required\"}");
-				close(cfd);
-				continue;
+				char ls_csrf_hdr[256] = "";
+				bool is_auth_mint = (strcmp(method, "POST") == 0 && strcmp(raw_path, "/auth/mint") == 0);
+				bool has_valid_ls_csrf =
+					(extract_http_header(small_req, "x-codeium-csrf-token", ls_csrf_hdr, sizeof(ls_csrf_hdr)) ||
+					 extract_http_header(small_req, "x-antigravity-csrf-token", ls_csrf_hdr, sizeof(ls_csrf_hdr))) &&
+					g_ls_csrf_token[0] != '\0' && ct_str_eq(ls_csrf_hdr, g_ls_csrf_token);
+				if (!is_auth_mint && !has_valid_ls_csrf) {
+					send_json(cfd, 403, "Forbidden",
+					          "{\"ok\":false,\"error\":\"csrf_proof_required\"}");
+					close(cfd);
+					continue;
+				}
 			}
 		} else if (strcmp(method, "GET") == 0 && has_sfs && strcasecmp(req_sfs, "cross-site") == 0) {
 			if (!has_origin || !is_allowed_origin(req_origin)) {
@@ -13463,6 +13570,32 @@ static void *daemon_worker_thread(void *arg) {
 		bool ag_keep_open = false;
 		if (try_handle_ag_proxy(cfd, method, raw_path, query_str, small_req, (size_t)n, hdr_end, expected_body, &ag_keep_open)) {
 			if (!ag_keep_open) close(cfd);
+			continue;
+		}
+
+		/* Lock-free fast path for Antigravity Desktop /auth/mint bootstrap */
+		if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/auth/mint") == 0) {
+			char origin_hdr[256] = "";
+			if (extract_http_header(small_req, "Origin", origin_hdr, sizeof(origin_hdr)) &&
+			    origin_hdr[0] != '\0') {
+				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"origin_forbidden\"}");
+				close(cfd);
+				continue;
+			}
+			char csrf_hdr[256] = "";
+			if (!extract_http_header(small_req, "x-codeium-csrf-token", csrf_hdr, sizeof(csrf_hdr))) {
+				(void)extract_http_header(small_req, "x-antigravity-csrf-token", csrf_hdr, sizeof(csrf_hdr));
+			}
+			if (g_ls_csrf_token[0] == '\0' || !ct_str_eq(csrf_hdr, g_ls_csrf_token)) {
+				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_csrf_token\"}");
+				close(cfd);
+				continue;
+			}
+			char mint_json[320];
+			snprintf(mint_json, sizeof(mint_json),
+			         "{\"bootstrapToken\":\"%s\"}", g_ls_bootstrap_token);
+			send_json(cfd, 200, "OK", mint_json);
+			close(cfd);
 			continue;
 		}
 
@@ -18007,6 +18140,263 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			);
 			send_http(cfd, (int)st, st == CSG_CONNECT_OK ? "OK" : "Error",
 			          "application/proto", rpc_resp, rlen);
+		} else if (strcmp(method, "POST") == 0 &&
+		           strncmp(raw_path, "/product.v1.ConversationService/", 32) == 0) {
+			const char *rpc_name = raw_path + 32;
+			char db_path[1024];
+			(void)csg_conv_db_path(db_path, sizeof(db_path));
+			if (strcmp(rpc_name, "ListConversations") == 0) {
+				int limit = 60;
+				(void)extract_json_int(body, "limit", &limit);
+				if (limit <= 0) limit = 60;
+				if (limit > 200) limit = 200;
+				sqlite3 *db = NULL;
+				if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK || !db) {
+					if (db) sqlite3_close(db);
+					send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
+				} else {
+					sqlite3_busy_timeout(db, 500);
+					const char *sql =
+						"SELECT m.conversation_id, m.title, m.preview, m.step_count, "
+						"m.last_modified_time, m.workspace_uris, m.status, m.project_id, "
+						"COALESCE(m.not_fully_idle,0), COALESCE(m.killed,0), "
+						"COALESCE(k.active_children,0) "
+						"FROM conversation_summaries m "
+						"LEFT JOIN ("
+						"  SELECT parent_conversation_id, COUNT(*) AS active_children "
+						"  FROM conversation_summaries "
+						"  WHERE parent_conversation_id <> '' AND COALESCE(killed,0) = 0 "
+						"    AND (status LIKE '%RUNNING%' OR COALESCE(not_fully_idle,0) = 1) "
+						"  GROUP BY parent_conversation_id"
+						") k ON k.parent_conversation_id = m.conversation_id "
+						"WHERE m.parent_conversation_id IS NULL OR m.parent_conversation_id = '' "
+						"ORDER BY m.last_modified_time DESC LIMIT ?;";
+					sqlite3_stmt *stmt = NULL;
+					size_t pos = (size_t)snprintf(out_buf, sizeof(out_buf), "{\"conversations\":[");
+					int count = 0;
+					if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
+						sqlite3_bind_int(stmt, 1, limit);
+						while (sqlite3_step(stmt) == SQLITE_ROW && pos + 1024u < sizeof(out_buf)) {
+							const char *id = (const char *)sqlite3_column_text(stmt, 0);
+							const char *ti = (const char *)sqlite3_column_text(stmt, 1);
+							const char *pv = (const char *)sqlite3_column_text(stmt, 2);
+							int sc = sqlite3_column_int(stmt, 3);
+							const char *lm = (const char *)sqlite3_column_text(stmt, 4);
+							const char *ws = (const char *)sqlite3_column_text(stmt, 5);
+							const char *st = (const char *)sqlite3_column_text(stmt, 6);
+							const char *pi = (const char *)sqlite3_column_text(stmt, 7);
+							int nfi = sqlite3_column_int(stmt, 8);
+							int kil = sqlite3_column_int(stmt, 9);
+							int ac = sqlite3_column_int(stmt, 10);
+							char eid[128], eti[512], epv[512], elm[96], ews[512], est[96], epi[128];
+							json_escape_into(id ? id : "", eid, sizeof(eid));
+							json_escape_into(ti ? ti : "", eti, sizeof(eti));
+							json_escape_into(pv ? pv : "", epv, sizeof(epv));
+							json_escape_into(lm ? lm : "", elm, sizeof(elm));
+							json_escape_into(ws ? ws : "", ews, sizeof(ews));
+							json_escape_into(st ? st : "", est, sizeof(est));
+							json_escape_into(pi ? pi : "", epi, sizeof(epi));
+							int w = snprintf(out_buf + pos, sizeof(out_buf) - pos,
+								"%s{\"conversationId\":\"%s\",\"title\":\"%s\",\"preview\":\"%s\","
+								"\"stepCount\":%d,\"lastModifiedTime\":\"%s\",\"workspaceUris\":\"%s\","
+								"\"status\":\"%s\",\"projectId\":\"%s\",\"notFullyIdle\":%s,"
+								"\"killed\":%s,\"activeChildren\":%d}",
+								count ? "," : "", eid, eti, epv, sc, elm, ews, est, epi,
+								nfi ? "true" : "false", kil ? "true" : "false", ac);
+							if (w > 0 && pos + (size_t)w < sizeof(out_buf)) pos += (size_t)w;
+							count++;
+						}
+						sqlite3_finalize(stmt);
+					}
+					sqlite3_close(db);
+					snprintf(out_buf + pos, sizeof(out_buf) - pos, "]}");
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			} else if (strcmp(rpc_name, "GetConversation") == 0) {
+				char cid[128] = "";
+				if (!extract_json_str(body, "conversationId", cid, sizeof(cid)) &&
+				    !extract_json_str(body, "id", cid, sizeof(cid))) {
+					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_conversation_id\"}");
+				} else {
+					sqlite3 *db = NULL;
+					if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK || !db) {
+						if (db) sqlite3_close(db);
+						send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
+					} else {
+						sqlite3_busy_timeout(db, 500);
+						const char *sql =
+							"SELECT conversation_id, title, preview, step_count, last_modified_time, "
+							"workspace_uris, status, project_id, COALESCE(not_fully_idle,0), COALESCE(killed,0) "
+							"FROM conversation_summaries WHERE conversation_id = ? LIMIT 1;";
+						sqlite3_stmt *stmt = NULL;
+						bool found = false;
+						if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
+							sqlite3_bind_text(stmt, 1, cid, -1, SQLITE_STATIC);
+							if (sqlite3_step(stmt) == SQLITE_ROW) {
+								found = true;
+								const char *id = (const char *)sqlite3_column_text(stmt, 0);
+								const char *ti = (const char *)sqlite3_column_text(stmt, 1);
+								const char *pv = (const char *)sqlite3_column_text(stmt, 2);
+								int sc = sqlite3_column_int(stmt, 3);
+								const char *lm = (const char *)sqlite3_column_text(stmt, 4);
+								const char *ws = (const char *)sqlite3_column_text(stmt, 5);
+								const char *st = (const char *)sqlite3_column_text(stmt, 6);
+								const char *pi = (const char *)sqlite3_column_text(stmt, 7);
+								int nfi = sqlite3_column_int(stmt, 8);
+								int kil = sqlite3_column_int(stmt, 9);
+								char eid[128], eti[512], epv[512], elm[96], ews[512], est[96], epi[128];
+								json_escape_into(id ? id : "", eid, sizeof(eid));
+								json_escape_into(ti ? ti : "", eti, sizeof(eti));
+								json_escape_into(pv ? pv : "", epv, sizeof(epv));
+								json_escape_into(lm ? lm : "", elm, sizeof(elm));
+								json_escape_into(ws ? ws : "", ews, sizeof(ews));
+								json_escape_into(st ? st : "", est, sizeof(est));
+								json_escape_into(pi ? pi : "", epi, sizeof(epi));
+								snprintf(out_buf, sizeof(out_buf),
+									"{\"conversation\":{\"conversationId\":\"%s\",\"title\":\"%s\","
+									"\"preview\":\"%s\",\"stepCount\":%d,\"lastModifiedTime\":\"%s\","
+									"\"workspaceUris\":\"%s\",\"status\":\"%s\",\"projectId\":\"%s\","
+									"\"notFullyIdle\":%s,\"killed\":%s}}",
+									eid, eti, epv, sc, elm, ews, est, epi,
+									nfi ? "true" : "false", kil ? "true" : "false");
+							}
+							sqlite3_finalize(stmt);
+						}
+						sqlite3_close(db);
+						if (found) send_json(cfd, 200, "OK", out_buf);
+						else send_json(cfd, 404, "Not Found", "{\"conversation\":null}");
+					}
+				}
+			} else if (strcmp(rpc_name, "CreateConversation") == 0) {
+				char cid[128] = "";
+				char title[256] = "";
+				char ws_uris[512] = "";
+				char proj_id[128] = "";
+				if (!extract_json_str(body, "conversationId", cid, sizeof(cid)) &&
+				    !extract_json_str(body, "id", cid, sizeof(cid))) {
+					gen_hex_token(cid, 16u);
+				}
+				(void)extract_json_str(body, "title", title, sizeof(title));
+				(void)extract_json_str(body, "workspaceUris", ws_uris, sizeof(ws_uris));
+				(void)extract_json_str(body, "projectId", proj_id, sizeof(proj_id));
+				time_t now_t = time(NULL);
+				struct tm now_tm;
+				char iso_ts[32] = "";
+				gmtime_r(&now_t, &now_tm);
+				strftime(iso_ts, sizeof(iso_ts), "%Y-%m-%dT%H:%M:%SZ", &now_tm);
+				sqlite3 *db = NULL;
+				if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) != SQLITE_OK || !db) {
+					if (db) sqlite3_close(db);
+					send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
+				} else {
+					sqlite3_busy_timeout(db, 500);
+					(void)sqlite3_exec(db, "PRAGMA journal_mode=WAL;", NULL, NULL, NULL);
+					const char *sql =
+						"INSERT OR REPLACE INTO conversation_summaries "
+						"(conversation_id, title, preview, step_count, last_modified_time, "
+						"workspace_uris, status, project_id, last_user_input_time, last_user_input_step_index) "
+						"VALUES (?, ?, '', 0, ?, ?, 'IDLE', ?, ?, -1);";
+					sqlite3_stmt *stmt = NULL;
+					int rc = SQLITE_ERROR;
+					if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
+						sqlite3_bind_text(stmt, 1, cid, -1, SQLITE_STATIC);
+						sqlite3_bind_text(stmt, 2, title, -1, SQLITE_STATIC);
+						sqlite3_bind_text(stmt, 3, iso_ts, -1, SQLITE_STATIC);
+						sqlite3_bind_text(stmt, 4, ws_uris, -1, SQLITE_STATIC);
+						sqlite3_bind_text(stmt, 5, proj_id, -1, SQLITE_STATIC);
+						sqlite3_bind_text(stmt, 6, iso_ts, -1, SQLITE_STATIC);
+						rc = sqlite3_step(stmt);
+						sqlite3_finalize(stmt);
+					}
+					sqlite3_close(db);
+					if (rc == SQLITE_DONE) {
+						char eid[128], eti[512];
+						json_escape_into(cid, eid, sizeof(eid));
+						json_escape_into(title, eti, sizeof(eti));
+						snprintf(out_buf, sizeof(out_buf),
+							"{\"conversation\":{\"conversationId\":\"%s\",\"title\":\"%s\","
+							"\"lastModifiedTime\":\"%s\",\"status\":\"IDLE\"}}",
+							eid, eti, iso_ts);
+						send_json(cfd, 200, "OK", out_buf);
+					} else {
+						send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"db_insert_failed\"}");
+					}
+				}
+			} else if (strcmp(rpc_name, "UpdateConversation") == 0) {
+				char cid[128] = "";
+				char title[256] = "";
+				char status[64] = "";
+				if (!extract_json_str(body, "conversationId", cid, sizeof(cid)) &&
+				    !extract_json_str(body, "id", cid, sizeof(cid))) {
+					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_conversation_id\"}");
+				} else {
+					bool has_title = extract_json_str(body, "title", title, sizeof(title));
+					bool has_status = extract_json_str(body, "status", status, sizeof(status));
+					time_t now_t = time(NULL);
+					struct tm now_tm;
+					char iso_ts[32] = "";
+					gmtime_r(&now_t, &now_tm);
+					strftime(iso_ts, sizeof(iso_ts), "%Y-%m-%dT%H:%M:%SZ", &now_tm);
+					sqlite3 *db = NULL;
+					if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READWRITE, NULL) != SQLITE_OK || !db) {
+						if (db) sqlite3_close(db);
+						send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
+					} else {
+						sqlite3_busy_timeout(db, 500);
+						(void)sqlite3_exec(db, "PRAGMA journal_mode=WAL;", NULL, NULL, NULL);
+						const char *sql =
+							"UPDATE conversation_summaries SET "
+							"title = CASE WHEN ? THEN ? ELSE title END, "
+							"status = CASE WHEN ? THEN ? ELSE status END, "
+							"last_modified_time = ? "
+							"WHERE conversation_id = ?;";
+						sqlite3_stmt *stmt = NULL;
+						int rc = SQLITE_ERROR;
+						if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
+							sqlite3_bind_int(stmt, 1, has_title ? 1 : 0);
+							sqlite3_bind_text(stmt, 2, title, -1, SQLITE_STATIC);
+							sqlite3_bind_int(stmt, 3, has_status ? 1 : 0);
+							sqlite3_bind_text(stmt, 4, status, -1, SQLITE_STATIC);
+							sqlite3_bind_text(stmt, 5, iso_ts, -1, SQLITE_STATIC);
+							sqlite3_bind_text(stmt, 6, cid, -1, SQLITE_STATIC);
+							rc = sqlite3_step(stmt);
+							sqlite3_finalize(stmt);
+						}
+						sqlite3_close(db);
+						if (rc == SQLITE_DONE) send_json(cfd, 200, "OK", "{}");
+						else send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"db_update_failed\"}");
+					}
+				}
+			} else if (strcmp(rpc_name, "DeleteConversation") == 0) {
+				char cid[128] = "";
+				if (!extract_json_str(body, "conversationId", cid, sizeof(cid)) &&
+				    !extract_json_str(body, "id", cid, sizeof(cid))) {
+					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_conversation_id\"}");
+				} else {
+					sqlite3 *db = NULL;
+					if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READWRITE, NULL) != SQLITE_OK || !db) {
+						if (db) sqlite3_close(db);
+						send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
+					} else {
+						sqlite3_busy_timeout(db, 500);
+						(void)sqlite3_exec(db, "PRAGMA journal_mode=WAL;", NULL, NULL, NULL);
+						sqlite3_stmt *stmt = NULL;
+						int rc = SQLITE_ERROR;
+						if (sqlite3_prepare_v2(db,
+								"DELETE FROM conversation_summaries WHERE conversation_id = ?;",
+								-1, &stmt, NULL) == SQLITE_OK && stmt) {
+							sqlite3_bind_text(stmt, 1, cid, -1, SQLITE_STATIC);
+							rc = sqlite3_step(stmt);
+							sqlite3_finalize(stmt);
+						}
+						sqlite3_close(db);
+						if (rc == SQLITE_DONE) send_json(cfd, 200, "OK", "{}");
+						else send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"db_delete_failed\"}");
+					}
+				}
+			} else {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"unimplemented_rpc\"}");
+			}
 		} else {
 			send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"not_found\"}");
 		}
@@ -18028,6 +18418,8 @@ int main(int argc, char **argv) {
 			port = (uint16_t)atoi(argv[++i]);
 		} else if (strcmp(argv[i], "--mcp-bin") == 0 && i + 1 < argc) {
 			mcp_bin = argv[++i];
+		} else if (strcmp(argv[i], "--write-discovery") == 0) {
+			g_ls_write_discovery = true;
 		}
 	}
 
@@ -18105,6 +18497,8 @@ int main(int argc, char **argv) {
 		}
 	}
 	init_orch_api_token();
+	init_ls_discovery_tokens();
+	write_ls_discovery_file(g_listen_port);
 
 	fprintf(stderr,
 	        "csg_orch_daemon listening on %s:%u mcp=%s/%s tools=%u connectrpc=307 workers=%d\n",
@@ -18172,6 +18566,7 @@ int main(int argc, char **argv) {
 	}
 #endif
 
+	remove_ls_discovery_file();
 	close(lfd);
 	csg_mcp_client_disconnect(&g_main_mcp);
 	return 0;

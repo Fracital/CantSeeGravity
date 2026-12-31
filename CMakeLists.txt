@@ -629,6 +629,31 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
     add_test(NAME csg_test_boot_snapshot COMMAND csg_test_boot_snapshot WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
 
+  if(CSG_SQLITE3_LIB AND CSG_SQLITE3_INCLUDE_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/csg_orch_daemon.c" AND UNIX AND NOT EMSCRIPTEN AND NOT CSG_WASM)
+    add_executable(csg_orch_daemon
+      src/orchestrator/csg_orch_daemon.c
+      src/orchestrator/csg_orch_mcp.c
+      src/orchestrator/csg_orch_connectrpc.c
+      src/orchestrator/csg_orch_ls_batch1.c
+      src/orchestrator/csg_orchestrator.c
+      src/orchestrator/csg_orchestrator_proto.c
+      src/orchestrator/csg_orch_adapter_bridge.c
+      src/firejail/csg_firejail.c
+      src/net/csg_socket.c
+      src/net/csg_transport.c
+      src/accounts/csg_accounts.c
+      src/providers/csg_provider_table.c
+      src/providers/csg_harness.c
+      src/providers/csg_request_builder.c
+      src/providers/csg_cred_store.c
+      src/infra/csg_device_trust.c
+      src/adapter/csg_tool_adapter.c
+      src/sync/csg_sync.c
+    )
+    target_include_directories(csg_orch_daemon PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CSG_SQLITE3_INCLUDE_DIR})
+    target_link_libraries(csg_orch_daemon PRIVATE ${CSG_SQLITE3_LIB} m pthread)
+  endif()
+
   if(CSG_SQLITE3_LIB AND CSG_SQLITE3_INCLUDE_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/test_orch_daemon.c" AND UNIX AND NOT EMSCRIPTEN AND NOT CSG_WASM)
     add_executable(csg_test_orch_daemon
       src/orchestrator/test_orch_daemon.c
