@@ -735,6 +735,10 @@
     const state = {
       selectedModelId: "orchestrator-gemini-neon-medium",
       effort: "Medium",
+      effortByScope: {
+        direct: "Medium",
+        orchestrator: "Medium"
+      },
       execMode: "turbo",
       modelLocked: (function () {
         try {
@@ -825,6 +829,10 @@
       return {
         selectedModelId: state.selectedModelId,
         effort: state.effort,
+        effortByScope: {
+          direct: state.effortByScope.direct,
+          orchestrator: state.effortByScope.orchestrator
+        },
         execMode: state.execMode,
         modelLocked: state.modelLocked,
         pickerOpen: state.pickerOpen,
@@ -1033,6 +1041,8 @@
         : null;
       if (!builtin && !custom && !livePrimary && !puter) return false;
       state.selectedModelId = puter ? puter.modelName : modelId;
+      const nextScope = /^orchestrator/i.test(String(state.selectedModelId || "")) ? "orchestrator" : "direct";
+      state.effort = state.effortByScope[nextScope] || state.effort;
       state.pickerOpen = false;
       state.effortOpenFor = null;
       const extra = puter
@@ -1052,12 +1062,26 @@
       return true;
     }
 
-    function setEffort(effort) {
+    function setEffort(effort, scope) {
       if (EFFORT_LEVELS.indexOf(effort) === -1) return false;
-      state.effort = effort;
+      const targetScope = (scope === "orchestrator" || scope === "direct")
+        ? scope
+        : (/^orchestrator/i.test(String(state.selectedModelId || "")) ? "orchestrator" : "direct");
+      state.effortByScope[targetScope] = effort;
+      const activeScope = /^orchestrator/i.test(String(state.selectedModelId || "")) ? "orchestrator" : "direct";
+      if (targetScope === activeScope) {
+        state.effort = effort;
+      }
       state.effortOpenFor = null;
-      notify("effort-changed");
+      notify("effort-changed", { scope: targetScope, effort: effort });
       return true;
+    }
+
+    function getEffortForScope(scope) {
+      if (scope === "orchestrator" || scope === "direct") {
+        return state.effortByScope[scope] || state.effort;
+      }
+      return state.effort;
     }
 
     function setExecMode(modeId) {
@@ -1154,6 +1178,7 @@
       removeModel: removeModel,
       selectModel: selectModel,
       setEffort: setEffort,
+      getEffortForScope: getEffortForScope,
       setExecMode: setExecMode,
       setModelLocked: setModelLocked,
       toggleModelLock: toggleModelLock,
@@ -1440,7 +1465,7 @@
       hasNew: true,
       hasInfo: true,
       isOrchestrator: false,
-      submenuType: "effort"
+      submenuType: "kali"
     },
     {
       id: "persona:kali-helium@minimax:MiniMax-M3.1-Flash",
@@ -1450,7 +1475,7 @@
       hasNew: true,
       hasInfo: true,
       isOrchestrator: false,
-      submenuType: "effort"
+      submenuType: "kali"
     }
   ]);
 
@@ -1497,7 +1522,7 @@
 
   function renderLiveModelPickerHtml(snap) {
     const curId = snap.selectedModelId || "orchestrator-gemini-neon-medium";
-    const curEffort = snap.effort || "Medium";
+    const curEffort = (snap.effortByScope && snap.effortByScope.direct) || snap.effort || "Medium";
 
     let primaryRows = "";
     for (let i = 0; i < LIVE_AG_PRIMARY_ROWS.length; i++) {
@@ -1509,10 +1534,11 @@
       const showInfo = r.hasInfo && !(r.isOrchestrator && selected);
       const tipText = MODEL_TOOLTIPS[r.id] || (r.displayName + ": hover to adjust reasoning effort.");
       const tipAttr = ' data-csg-tooltip="' + escapeHtml(tipText) + '"';
+      const kaliAttr = r.submenuType === "kali" ? ' data-agy-kali-persona-row="1"' : "";
       primaryRows +=
         '<button type="button" role="menuitem" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
         'data-testid="' + testid + '" data-model-id="' + escapeHtml(r.id) + '" ' +
-        'data-submenu-type="' + r.submenuType + '" aria-haspopup="menu" ' +
+        'data-submenu-type="' + r.submenuType + '"' + kaliAttr + ' aria-haspopup="menu" ' +
         (selected ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
         '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
         renderFamilyIconHtml(r.iconKey) +
@@ -2241,6 +2267,7 @@
   function renderOrchestratorSubmenuHtml(snap) {
     const baseModels = BUILTIN_MODELS.filter(function (b) { return !b.isOrchestrator; });
     const orchModelId = "orchestrator-gemini-neon-medium";
+    const orchEffort = (snap.effortByScope && snap.effortByScope.orchestrator) || snap.effort;
     let rows = "";
     for (let i = 0; i < baseModels.length; i++) {
       const b = baseModels[i];
@@ -2255,7 +2282,7 @@
         '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
         renderFamilyIconHtml(b.familyId) +
         '<span class="csg-model-row-label min-w-0 truncate text-sm text-left">' + escapeHtml(b.displayName) + "</span>" +
-        '<span class="csg-model-row-effort shrink-0 opacity-70 text-sm">' + escapeHtml(snap.effort) + "</span>" +
+        '<span class="csg-model-row-effort shrink-0 opacity-70 text-sm">' + escapeHtml(orchEffort) + "</span>" +
         "</span>" +
         '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' +
         (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
@@ -2266,6 +2293,90 @@
       '<div role="menu" data-agy-provider-flyout="orchestrator" data-side="right" data-align="start" data-open="" aria-orientation="vertical" ' +
       'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-family-flyout min-w-52 max-w-72">' +
       '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '"><span>Orchestrator Model</span></div>' +
+      rows +
+      "</div>"
+    );
+  }
+
+  function renderKaliBaseModelSubmenuHtml(snap, personaModelId) {
+    const rawId = String(personaModelId || "persona:kali-neon@minimax:MiniMax-M4");
+    const personaId = rawId.indexOf("kali-helium") !== -1 ? "kali-helium" : "kali-neon";
+    const curId = (snap && snap.selectedModelId) || "";
+    const nativeModels = [
+      { id: "gemini-4-neon-medium", label: "Gemini Neon", iconKey: "gemini" },
+      { id: "gemini-4-helium-medium", label: "Gemini Helium", iconKey: "gemini" },
+      { id: "gemini-4-hydrogen-medium", label: "Gemini Hydrogen", iconKey: "gemini" },
+      { id: "claude-sonnet-5-5-medium", label: "Claude Sonnet 5.5", iconKey: "claude" }
+    ];
+    let rows = "";
+    for (let i = 0; i < nativeModels.length; i++) {
+      const nm = nativeModels[i];
+      const targetId = "persona:" + personaId + "@native:" + nm.id;
+      const selected = curId === targetId;
+      rows +=
+        '<button type="button" role="menuitemradio" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
+        'data-testid="model-selector-custom-item" data-model-id="' + escapeHtml(targetId) + '" ' +
+        'data-provider-id="antigravity" ' +
+        (selected ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
+        '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
+        renderFamilyIconHtml(nm.iconKey) +
+        '<span class="csg-model-row-label min-w-0 truncate text-sm text-left">' + escapeHtml(nm.label) + "</span>" +
+        "</span>" +
+        '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' +
+        (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
+        "</span></button>";
+    }
+    const providersList = Array.isArray(snap && snap.providers) ? snap.providers : [];
+    for (let pIdx = 0; pIdx < LIVE_AG_PROVIDER_SUBMENUS.length; pIdx++) {
+      const spec = LIVE_AG_PROVIDER_SUBMENUS[pIdx];
+      const pEntry = providersList.find(function (pr) {
+        return pr && spec.providerIds.indexOf(pr.id || pr.slug) !== -1;
+      });
+      const isConnected = spec.key === "aistudio" || spec.key === "minimax" || spec.key === "opencode" ||
+        Boolean(pEntry && (pEntry.connected || pEntry.hasCredentials));
+      if (!isConnected) continue;
+      const pModels = resolveLiveProviderModels(snap, spec.key);
+      if (!pModels.length) continue;
+      if (spec.key === "aistudio") {
+        rows +=
+          '<button type="button" role="menuitem" class="' + AGY_OVERLAY_ITEM_CLASS + ' csg-model-group-trigger" ' +
+          'data-testid="model-selector-custom-item" data-submenu-type="kali-provider" ' +
+          'data-family-group="aistudio" data-kali-persona="' + escapeHtml(personaId) + '" ' +
+          'data-agy-kali-nested-trigger="1" aria-haspopup="menu" aria-expanded="false">' +
+          '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
+          renderFamilyIconHtml(spec.iconKey) +
+          '<span class="csg-model-row-label min-w-0 truncate text-sm text-left">AI Studio</span>' +
+          "</span>" +
+          '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' +
+          renderGlyphSvg("chevronRight", 14) +
+          "</span></button>";
+        continue;
+      }
+      for (let mIdx = 0; mIdx < pModels.length; mIdx++) {
+        const cm = pModels[mIdx];
+        const rawName = String(cm.modelName || cm.id || "");
+        const baseSlug = rawName.replace(/^persona:[^@]+@/i, "");
+        const targetId = "persona:" + personaId + "@" + baseSlug;
+        const selected = curId === targetId || curId === rawName;
+        const label = humanizeModelLabel(cm.modelName, cm.displayName);
+        rows +=
+          '<button type="button" role="menuitemradio" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
+          'data-testid="model-selector-custom-item" data-model-id="' + escapeHtml(rawName) + '" ' +
+          'data-provider-id="' + escapeHtml(cm.providerId || spec.key) + '" ' +
+          (selected ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
+          '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
+          renderFamilyIconHtml(cm.familyId || spec.iconKey) +
+          '<span class="csg-model-row-label min-w-0 truncate text-sm text-left">' + escapeHtml(label) + "</span>" +
+          "</span>" +
+          '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' +
+          (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
+          "</span></button>";
+      }
+    }
+    return (
+      '<div role="menu" data-agy-kali-flyout="' + escapeHtml(personaId) + '" data-side="right" data-align="start" data-open="" aria-orientation="vertical" ' +
+      'aria-label="Kali base models" ' +
+      'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-family-flyout min-w-52 max-w-72">' +
       rows +
       "</div>"
     );
@@ -2324,10 +2435,16 @@
   function renderEffortSubmenuHtml(snap, opts) {
     const isLive = Boolean(opts && opts.live);
     const levels = isLive && opts.modelId ? getThinkingLevelsForModel(opts.modelId) : EFFORT_LEVELS;
+    const effortScope = (opts && (opts.scope === "orchestrator" || opts.scope === "direct"))
+      ? opts.scope
+      : ((opts && opts.modelId && /^orchestrator/i.test(String(opts.modelId))) ? "orchestrator" : "direct");
+    const activeEffort = (snap && snap.effortByScope && snap.effortByScope[effortScope])
+      ? snap.effortByScope[effortScope]
+      : snap.effort;
     let rows = "";
     for (let i = 0; i < levels.length; i++) {
       const lv = levels[i];
-      const active = snap.effort === lv;
+      const active = activeEffort === lv;
       const domId = EFFORT_DOM_IDS[lv];
       const actionName = EFFORT_ACTIONS[lv] || ("modelpop.effort." + lv.toLowerCase());
       rows +=
@@ -3363,7 +3480,7 @@
       const snap = store.getState();
       const wrap = document.createElement("div");
       wrap.className = "csg-modelpop-layer csg-modelpop-live";
-      wrap.innerHTML = renderEffortSubmenuHtml(snap, { live: true, modelId: baseId });
+      wrap.innerHTML = renderEffortSubmenuHtml(snap, { live: true, modelId: baseId, scope: "orchestrator" });
       const subFlyEl = wrap.firstElementChild;
       if (!subFlyEl) return;
       subFlyEl.classList.add("agy-effort-flyout", "csg-modelpop-live");
@@ -3394,7 +3511,7 @@
         ev.stopPropagation();
         const eff = btn.getAttribute("data-effort");
         if (eff) {
-          store.setEffort(eff);
+          store.setEffort(eff, "orchestrator");
           if (targetModelId) store.selectModel(targetModelId);
           applySelectionToTrigger(anchorEl, store.getState(), store.getState().selectedModelId);
           closeLivePicker();
@@ -3435,8 +3552,60 @@
       }, delay);
     }
 
+    function openKaliProviderSubFlyout(subRowEl, parentFlyEl) {
+      const pKey = subRowEl.getAttribute("data-family-group") || "aistudio";
+      const subKey = "kali-provider:" + pKey;
+      cancelFlyoutClose();
+      cancelSubFlyoutClose();
+      cancelSubFlyoutOpen();
+      if (session.subFlyKey === subKey && session.subFlyEl && session.subFlyEl.isConnected) return;
+      closeSubFlyout();
+
+      const snap = store.getState();
+      const wrap = document.createElement("div");
+      wrap.className = "csg-modelpop-layer csg-modelpop-live";
+      wrap.innerHTML = renderLiveProviderSubmenuHtml(snap, pKey);
+      const subFlyEl = wrap.firstElementChild;
+      if (!subFlyEl) return;
+      subFlyEl.classList.add("agy-effort-flyout", "csg-modelpop-live");
+      subFlyEl.setAttribute("data-level", "2");
+      subFlyEl.setAttribute("data-agy-kali-nested-flyout", "1");
+      subFlyEl.style.position = "fixed";
+      subFlyEl.style.visibility = "hidden";
+      subFlyEl.style.animation = "none";
+      document.body.appendChild(subFlyEl);
+      positionFlyout(subFlyEl, subRowEl, parentFlyEl);
+      subFlyEl.style.animation = "";
+      subFlyEl.style.visibility = "";
+      session.subFlyEl = subFlyEl;
+      session.subFlyKey = subKey;
+      session.subParentRowEl = subRowEl;
+
+      subFlyEl.addEventListener("mouseenter", function () {
+        cancelFlyoutClose();
+        cancelSubFlyoutClose();
+      });
+      subFlyEl.addEventListener("mouseleave", function () {
+        scheduleSubFlyoutClose();
+        scheduleFlyoutClose();
+      });
+      subFlyEl.addEventListener("click", function (ev) {
+        const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+        if (!btn) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const mid = btn.getAttribute("data-model-id");
+        if (mid) {
+          store.selectModel(mid);
+          applySelectionToTrigger(anchorEl, store.getState(), mid);
+          closeLivePicker();
+        }
+      });
+    }
+
     function openFlyoutForRow(rowEl, panelEl) {
       const stype = rowEl.getAttribute("data-submenu-type");
+      if (stype === "effort" && rowEl.hasAttribute("data-agy-kali-persona-row")) return;
       const gkey = rowEl.getAttribute("data-family-group") || rowEl.getAttribute("data-model-id") || "";
       const flyKey = stype + ":" + gkey;
       cancelFlyoutClose();
@@ -3449,8 +3618,10 @@
       let html = "";
       if (stype === "orchestrator") {
         html = renderOrchestratorSubmenuHtml(snap);
+      } else if (stype === "kali") {
+        html = renderKaliBaseModelSubmenuHtml(snap, gkey);
       } else if (stype === "effort") {
-        html = renderEffortSubmenuHtml(snap, { live: true, modelId: gkey });
+        html = renderEffortSubmenuHtml(snap, { live: true, modelId: gkey, scope: "direct" });
       } else if (stype === "provider") {
         const spec = LIVE_AG_PROVIDER_SUBMENUS.find(function (p) { return p.key === gkey; });
         const list = spec ? resolveLiveProviderModels(snap, gkey) : [];
@@ -3536,6 +3707,14 @@
             subRowEl.addEventListener("focus", function () { openSubEffortFlyout(subRowEl, flyEl); });
           })(subRows[i]);
         }
+      } else if (stype === "kali") {
+        const nestedRows = flyEl.querySelectorAll('[data-submenu-type="kali-provider"]');
+        for (let i = 0; i < nestedRows.length; i++) {
+          (function (subRowEl) {
+            subRowEl.addEventListener("mouseenter", function () { openKaliProviderSubFlyout(subRowEl, flyEl); });
+            subRowEl.addEventListener("focus", function () { openKaliProviderSubFlyout(subRowEl, flyEl); });
+          })(nestedRows[i]);
+        }
       }
 
       flyEl.addEventListener("mouseenter", function () {
@@ -3551,6 +3730,16 @@
         if (!btn) return;
         ev.preventDefault();
         ev.stopPropagation();
+        if (btn.getAttribute("data-submenu-type") === "kali-provider") {
+          const pKey = btn.getAttribute("data-family-group") || "aistudio";
+          const subKey = "kali-provider:" + pKey;
+          if (session.subFlyKey === subKey && session.subFlyEl && session.subFlyEl.isConnected) {
+            closeSubFlyout();
+          } else {
+            openKaliProviderSubFlyout(btn, flyEl);
+          }
+          return;
+        }
         if (btn.getAttribute("data-submenu-type") === "effort") {
           const baseId = btn.getAttribute("data-orch-base") || btn.getAttribute("data-model-id") || "";
           const subKey = "effort:" + baseId;
@@ -3564,7 +3753,7 @@
         const eff = btn.getAttribute("data-effort");
         const mid = btn.getAttribute("data-model-id");
         if (eff) {
-          store.setEffort(eff);
+          store.setEffort(eff, stype === "orchestrator" ? "orchestrator" : "direct");
           const targetMid = rowEl.getAttribute("data-model-id");
           if (targetMid) store.selectModel(targetMid);
           applySelectionToTrigger(anchorEl, store.getState(), store.getState().selectedModelId);
@@ -3758,7 +3947,7 @@
         closeLivePicker();
         return;
       }
-      if (stype === "family" || stype === "provider" || stype === "effort" || stype === "orchestrator") {
+      if (stype === "family" || stype === "provider" || stype === "effort" || stype === "orchestrator" || stype === "kali") {
         const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
         const gkey = btn.getAttribute("data-family-group") || mid || "";
         const flyKey = stype + ":" + gkey;
@@ -3960,6 +4149,7 @@
     renderLiveProviderSubmenuHtml: renderLiveProviderSubmenuHtml,
     renderUsageFlyoutHtml: renderUsageFlyoutHtml,
     renderOrchestratorSubmenuHtml: renderOrchestratorSubmenuHtml,
+    renderKaliBaseModelSubmenuHtml: renderKaliBaseModelSubmenuHtml,
     renderFamilySubmenuHtml: renderFamilySubmenuHtml,
     renderEffortSubmenuHtml: renderEffortSubmenuHtml,
     renderExecModeMenuHtml: renderExecModeMenuHtml,
