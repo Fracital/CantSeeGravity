@@ -202,7 +202,8 @@ export function mountMcpSurface(root, initialOptions = {}) {
             <button type="button" class="csg-mcp-nav-item" data-testid="plugins-nav-show-item" data-action="toggle-visibility">Show all installed plugins</button>
           </div>
 
-          <div data-testid="plugin-nav-items" class="${state.sidebarCollapsed ? "csg-hidden" : "flex flex-col gap-0.5"}">
+          <div data-testid="plugin-nav-items" class="csg-mcp-collapse" data-open="${state.sidebarCollapsed ? "false" : "true"}">
+            <div class="csg-mcp-collapse-inner flex flex-col gap-0.5">
             ${installedPlugins
               .map(
                 (p) => `
@@ -216,11 +217,13 @@ export function mountMcpSurface(root, initialOptions = {}) {
             `
               )
               .join("")}
+            </div>
           </div>
 
           <div class="${state.sidebarMoreOpen ? "" : "csg-hidden"} csg-panel-card p-1 text-xs" data-testid="plugin-sidebar-more-menu">
             <button type="button" class="csg-mcp-nav-item" data-testid="plugins-submenu-trigger" data-action="toggle-submenu">MCP Apps Submenu &rsaquo;</button>
-            <div class="${state.submenuOpen ? "flex flex-col gap-0.5 pl-2" : "csg-hidden"}">
+            <div class="csg-mcp-collapse" data-open="${state.submenuOpen ? "true" : "false"}" data-testid="plugins-submenu-collapse">
+              <div class="csg-mcp-collapse-inner flex flex-col gap-0.5 pl-2">
               ${installedPlugins
                 .filter((p) => p.hasMcpApp)
                 .map(
@@ -230,6 +233,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
                 )
                 .join("")}
               <button type="button" class="csg-mcp-nav-item" data-testid="plugins-submenu-item" data-action="tab" data-tab="servers">Manage MCP Servers</button>
+              </div>
             </div>
           </div>
         </div>
@@ -940,13 +944,25 @@ export function mountMcpSurface(root, initialOptions = {}) {
       state.autoUpdatesEnabled = !state.autoUpdatesEnabled;
     } else if (action === "sidebar-collapse") {
       state.sidebarCollapsed = !state.sidebarCollapsed;
-      render();
+      const navItems = root.querySelector('[data-testid="plugin-nav-items"]');
+      if (navItems) {
+        navItems.setAttribute("data-open", state.sidebarCollapsed ? "false" : "true");
+        el.setAttribute("aria-expanded", state.sidebarCollapsed ? "false" : "true");
+        el.innerHTML = `${state.sidebarCollapsed ? "&rsaquo;" : "&blacktriangledown;"} Installed (${state.plugins.filter((p) => p.installed).length})`;
+      } else {
+        render();
+      }
     } else if (action === "toggle-sidebar-more") {
       state.sidebarMoreOpen = !state.sidebarMoreOpen;
       render();
     } else if (action === "toggle-submenu") {
       state.submenuOpen = !state.submenuOpen;
-      render();
+      const sub = root.querySelector('[data-testid="plugins-submenu-collapse"]');
+      if (sub) {
+        sub.setAttribute("data-open", state.submenuOpen ? "true" : "false");
+      } else {
+        render();
+      }
     } else if (action === "toggle-visibility") {
       state.visibilityMenuOpen = !state.visibilityMenuOpen;
       render();

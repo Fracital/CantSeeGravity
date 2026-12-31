@@ -17220,6 +17220,226 @@ function setupWorkbenchZoom() {
     window.csgShowCompactTooltip = (el) => positionTooltip(el);
     window.csgHideCompactTooltip = hideTooltip;
   }
+
+  /* Parity with agentic-patches 075a046: block primary-selection paste on tab middle-click close */
+  if (!window.__csgTabMiddlePasteGuardBound) {
+    window.__csgTabMiddlePasteGuardBound = true;
+    const MIDDLE_CLICK_PASTE_GUARD_MS = 250;
+    let middleClickPasteBlockUntil = 0;
+    const onTabMiddleClickGuard = (ev) => {
+      if (!ev || ev.button !== 1) return;
+      const target = ev.target;
+      if (!target || typeof target.closest !== "function") return;
+      if (!target.closest("#agy-browser-tabstrip .agy-tab, #side-panel-tab-strip-scroller [data-aux-tab]")) {
+        return;
+      }
+      if (target.closest("input, textarea")) return;
+      middleClickPasteBlockUntil = Date.now() + MIDDLE_CLICK_PASTE_GUARD_MS;
+      ev.preventDefault();
+    };
+    const onMiddleClickPaste = (ev) => {
+      if (Date.now() >= middleClickPasteBlockUntil) return;
+      if (ev?.target?.closest?.(".agy-tab-rename-input")) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+    };
+    const onPasteShortcutReset = (ev) => {
+      if (!ev) return;
+      if (
+        ((ev.ctrlKey || ev.metaKey) && String(ev.key || "").toLowerCase() === "v") ||
+        (ev.shiftKey && ev.key === "Insert")
+      ) {
+        middleClickPasteBlockUntil = 0;
+      }
+    };
+    document.addEventListener("pointerdown", onTabMiddleClickGuard, true);
+    document.addEventListener("mousedown", onTabMiddleClickGuard, true);
+    document.addEventListener("pointerup", onTabMiddleClickGuard, true);
+    document.addEventListener("mouseup", onTabMiddleClickGuard, true);
+    document.addEventListener("paste", onMiddleClickPaste, true);
+    document.addEventListener("keydown", onPasteShortcutReset, true);
+  }
+
+  /* Parity with agentic-patches e9c9b64, ea7881e, and e73461d:
+   * sweep orphaned modal/full-viewport blur backdrops (avoiding self-match)
+   * and hide low-usage/credit send-blocking warning banners outside quota panels. */
+  if (!window.__csgOverlaySafetySweepBound && typeof document !== "undefined") {
+    window.__csgOverlaySafetySweepBound = true;
+    const PROTECTED_UI_SEL =
+      "#csg-settings-dialog, #csg-remote-trust-dialog, #agy-browser-tabstrip, #sidebar-pane, #csg-slot-composer";
+    const CONFLICT_COMPOSER_SEL =
+      '[contenteditable="true"], textarea, #csg-shell-prompt, [data-testid="composer-input"]';
+    const CREDIT_BLOCK_RE =
+      /you need (?:at least \d+|more) ai credits to send messages|your ai credits balance is too low to continue|baseline model quota reached|enable ai credit overages|enable overages to continue|(?:running )?low on (?:(?:ai|gemini|model) )?(?:usage|quota|credits)|\b(?:usage|quota|credits?) (?:is|are) (?:running )?low\b|approaching (?:your )?(?:weekly |5[- ]hour |daily |monthly )?(?:usage |model |quota )?limit|you(?:'ve| have) (?:used|reached) \d+% of your (?:weekly |5[- ]hour |daily |monthly )?(?:usage |model |quota )?limit|out of (?:ai )?credits/i;
+    const CREDIT_BTN_RE =
+      /^(?:enable overages|add ai credits|purchase ai credits|buy ai credits|get ai credits|manage credits|see plans|view plans|upgrade plan)$/i;
+
+    const isVisibleForModal = (el) => {
+      if (!el || el.nodeType !== 1 || !el.isConnected) return false;
+      if (el.hidden || el.getAttribute?.("data-agy-hidden-auth-backdrop") === "1") return false;
+      if (el.hasAttribute?.("data-closed") || el.hasAttribute?.("data-ending-style")) return false;
+      if (el.style?.display === "none" || el.style?.visibility === "hidden") return false;
+      try {
+        const cs = window.getComputedStyle(el);
+        if (!cs || cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) {
+          return false;
+        }
+      } catch (_) {}
+      return true;
+    };
+
+    const isBlurBackdrop = (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      try {
+        const cs = window.getComputedStyle(el);
+        if (!cs || (cs.position !== "fixed" && cs.position !== "absolute")) return false;
+        const bf = String(cs.backdropFilter || cs.webkitBackdropFilter || "");
+        return Boolean(bf && bf !== "none");
+      } catch (_) {
+        return false;
+      }
+    };
+
+    const hasVisibleModalDialog = (container, excludeNode = null) => {
+      if (!container || container.nodeType !== 1 || typeof container.querySelectorAll !== "function") {
+        return false;
+      }
+      const dialogs = container.querySelectorAll('[data-modal-shell], [role="dialog"], [role="alertdialog"]');
+      for (const dlg of dialogs) {
+        if (dlg === excludeNode) continue;
+        const tid = dlg.getAttribute?.("data-testid") || "";
+        if (tid === "modal-backdrop" || tid === "mobile-layer-jump-backdrop") continue;
+        if (dlg.getAttribute?.("data-agy-hidden-auth-backdrop") === "1") continue;
+        if (dlg.hasAttribute?.("data-closed") || dlg.hasAttribute?.("data-ending-style")) continue;
+        if (isVisibleForModal(dlg)) return true;
+      }
+      return false;
+    };
+
+    const hideOrphanBackdrop = (el) => {
+      el.style.setProperty("display", "none", "important");
+      el.setAttribute("data-agy-hidden-auth-backdrop", "1");
+    };
+
+    const runOverlaySafetySweep = () => {
+      if (document.hidden || !document.body) return;
+
+      for (const hiddenBd of document.querySelectorAll('[data-agy-hidden-auth-backdrop="1"]')) {
+        if (hasVisibleModalDialog(hiddenBd.parentElement, hiddenBd)) {
+          hiddenBd.style.removeProperty("display");
+          hiddenBd.removeAttribute("data-agy-hidden-auth-backdrop");
+        }
+      }
+
+      for (const modalBackdrop of document.querySelectorAll(
+        '[data-testid="modal-backdrop"], [data-slot$="-backdrop"], [data-slot$="-overlay"]'
+      )) {
+        if (modalBackdrop.classList?.contains("settings-modal-backdrop")) continue;
+        if (modalBackdrop.querySelector?.(PROTECTED_UI_SEL)) continue;
+        if (modalBackdrop.getAttribute?.("data-agy-hidden-auth-backdrop") === "1") continue;
+        if (!isVisibleForModal(modalBackdrop)) continue;
+        if (modalBackdrop.getAttribute?.("data-testid") !== "modal-backdrop" && !isBlurBackdrop(modalBackdrop)) {
+          continue;
+        }
+        if (!hasVisibleModalDialog(modalBackdrop.parentElement, modalBackdrop)) {
+          hideOrphanBackdrop(modalBackdrop);
+        }
+      }
+
+      const vw = window.innerWidth || 0;
+      const vh = window.innerHeight || 0;
+      for (const blurEl of document.querySelectorAll('[class*="backdrop-blur"]')) {
+        if (blurEl.getAttribute?.("data-agy-hidden-auth-backdrop") === "1") continue;
+        if (blurEl.classList?.contains("settings-modal-backdrop")) continue;
+        if (blurEl.querySelector?.(PROTECTED_UI_SEL)) continue;
+        if (!isVisibleForModal(blurEl) || !isBlurBackdrop(blurEl)) continue;
+        try {
+          const rect = blurEl.getBoundingClientRect();
+          if (!rect || rect.width < vw * 0.8 || rect.height < vh * 0.8) continue;
+        } catch (_) {
+          continue;
+        }
+        if (
+          (blurEl.textContent || "").trim() === "" &&
+          !hasVisibleModalDialog(blurEl, blurEl) &&
+          !hasVisibleModalDialog(blurEl.parentElement, blurEl)
+        ) {
+          hideOrphanBackdrop(blurEl);
+        }
+      }
+
+      for (const hiddenCred of document.querySelectorAll('[data-agy-hidden-credit-block="1"]')) {
+        if (
+          hiddenCred.closest?.('[data-testid="model-quota-panel"]') ||
+          hiddenCred.querySelector?.(CONFLICT_COMPOSER_SEL) ||
+          !CREDIT_BLOCK_RE.test(hiddenCred.textContent || "")
+        ) {
+          hiddenCred.style.removeProperty("display");
+          hiddenCred.removeAttribute("data-agy-hidden-credit-block");
+        }
+      }
+
+      for (const el of document.querySelectorAll(
+        '[role="alert"], [role="status"], [data-testid*="banner" i], [data-testid*="notification" i], [data-testid*="quota" i], [data-testid*="credit" i], [data-testid*="usage" i], [data-testid*="warning" i], [data-sonner-toast], [data-toast], .toast'
+      )) {
+        if (el.getAttribute?.("data-agy-hidden-credit-block") === "1") continue;
+        if (el.closest?.('[role="dialog"], [data-testid="model-quota-panel"], .prose, .markdown, pre, code')) {
+          continue;
+        }
+        if (el.querySelector?.(CONFLICT_COMPOSER_SEL)) continue;
+        const txt = String(el.textContent || "").replace(/\s+/g, " ").trim();
+        if (!txt || txt.length > 520 || !CREDIT_BLOCK_RE.test(txt)) continue;
+        el.style.setProperty("display", "none", "important");
+        el.setAttribute("data-agy-hidden-credit-block", "1");
+      }
+
+      for (const btn of document.querySelectorAll("button")) {
+        if (btn.closest?.('[role="dialog"], [data-testid="model-quota-panel"], .prose, .markdown, pre, code')) {
+          continue;
+        }
+        const btxt = String(btn.textContent || "").replace(/\s+/g, " ").trim();
+        if (!CREDIT_BTN_RE.test(btxt)) continue;
+        let cur = btn.parentElement;
+        for (let depth = 0; depth < 4 && cur; depth++, cur = cur.parentElement) {
+          if (cur.closest?.('[data-testid="model-quota-panel"]')) break;
+          if (cur.tagName !== "DIV" && cur.tagName !== "SECTION") continue;
+          if (cur.querySelector?.(CONFLICT_COMPOSER_SEL)) break;
+          const ctxt = String(cur.textContent || "").replace(/\s+/g, " ").trim();
+          if (ctxt && ctxt.length <= 520 && CREDIT_BLOCK_RE.test(ctxt)) {
+            cur.style.setProperty("display", "none", "important");
+            cur.setAttribute("data-agy-hidden-credit-block", "1");
+            break;
+          }
+        }
+      }
+    };
+
+    let sweepTimer = null;
+    const scheduleSweep = () => {
+      if (document.hidden || sweepTimer !== null) return;
+      sweepTimer = window.setTimeout(() => {
+        sweepTimer = null;
+        runOverlaySafetySweep();
+      }, 120);
+    };
+
+    window.addEventListener("csg:close-all-popovers", scheduleSweep);
+    document.addEventListener("keyup", (ev) => {
+      if (ev && ev.key === "Escape") scheduleSweep();
+    }, true);
+    if (typeof MutationObserver === "function" && document.body) {
+      const safetyObs = new MutationObserver(() => {
+        if (document.hidden) return;
+        scheduleSweep();
+      });
+      safetyObs.observe(document.body, {
+        childList: true,
+        subtree: false,
+      });
+    }
+    scheduleSweep();
+    window.csgRunOverlaySafetySweep = runOverlaySafetySweep;
+  }
 }
 
 if (typeof document !== "undefined") {

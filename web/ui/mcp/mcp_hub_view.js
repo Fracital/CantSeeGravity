@@ -923,6 +923,37 @@
     };
     let spotlightTimer = null;
     let spotlightHovered = false;
+    let spotlightHostEl = null;
+    let spotlightRingEl = null;
+    let drawerCloseTimer = null;
+    let modalCloseTimer = null;
+
+    function prefersReducedMotion() {
+      try {
+        return Boolean(
+          globalScope.matchMedia &&
+          globalScope.matchMedia("(prefers-reduced-motion: reduce)").matches
+        );
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function setFilterMenuOpen(open) {
+      state.filterOpen = Boolean(open);
+      const btn = containerEl && containerEl.querySelector
+        ? containerEl.querySelector('[data-testid="marketplace-filter-button"]')
+        : null;
+      const menu = containerEl && containerEl.querySelector
+        ? containerEl.querySelector('[data-testid="marketplace-filter-menu"]')
+        : null;
+      if (btn) btn.setAttribute("aria-expanded", state.filterOpen ? "true" : "false");
+      if (menu) {
+        menu.setAttribute("data-open", state.filterOpen ? "true" : "false");
+        menu.classList.toggle("hidden", !state.filterOpen);
+        menu.removeAttribute("hidden");
+      }
+    }
 
     function getEngine() {
       return globalScope.CSGMcpHubEngine || null;
@@ -1270,6 +1301,10 @@
 
     function openDrawer(id, tab) {
       if (!getConnector(id)) return;
+      if (drawerCloseTimer) {
+        clearTimeout(drawerCloseTimer);
+        drawerCloseTimer = null;
+      }
       state.selectedId = id;
       state.drawerOpen = true;
       if (tab) state.drawerTab = tab;
@@ -1278,11 +1313,29 @@
     }
 
     function closeDrawer() {
+      if (!state.drawerOpen) return;
+      const backdrop = containerEl && containerEl.querySelector
+        ? containerEl.querySelector('[data-testid="mcp-hub-drawer-backdrop"]')
+        : null;
+      if (backdrop && !prefersReducedMotion()) {
+        backdrop.setAttribute("data-open", "false");
+        if (drawerCloseTimer) clearTimeout(drawerCloseTimer);
+        drawerCloseTimer = setTimeout(function () {
+          drawerCloseTimer = null;
+          state.drawerOpen = false;
+          render();
+        }, 220);
+        return;
+      }
       state.drawerOpen = false;
       render();
     }
 
     function openModal(tab) {
+      if (modalCloseTimer) {
+        clearTimeout(modalCloseTimer);
+        modalCloseTimer = null;
+      }
       state.modalOpen = true;
       state.modalTab = tab || "http";
       state.modalError = "";
@@ -1290,6 +1343,22 @@
     }
 
     function closeModal() {
+      if (!state.modalOpen) return;
+      const backdrop = containerEl && containerEl.querySelector
+        ? containerEl.querySelector('[data-testid="mcp-hub-modal-backdrop"]')
+        : null;
+      if (backdrop && !prefersReducedMotion()) {
+        backdrop.setAttribute("data-open", "false");
+        if (modalCloseTimer) clearTimeout(modalCloseTimer);
+        modalCloseTimer = setTimeout(function () {
+          modalCloseTimer = null;
+          state.modalOpen = false;
+          state.modalError = "";
+          state.modalDraft = { name: "", target: "", json: "" };
+          render();
+        }, 200);
+        return;
+      }
       state.modalOpen = false;
       state.modalError = "";
       state.modalDraft = { name: "", target: "", json: "" };
@@ -1446,6 +1515,73 @@
       return typeof containerEl.contains === "function" ? containerEl.contains(ae) : false;
     }
 
+    function updateSpotlightInPlace(nextIdx, count) {
+      const members = state.connectors.slice(0, 6);
+      const total = count || members.length;
+      if (total < 1) return;
+      const clamped = Math.max(0, Math.min(total - 1, nextIdx));
+      state.activeFeaturedIdx = clamped;
+      if (!spotlightHostEl || !spotlightHostEl.isConnected) {
+        render();
+        return;
+      }
+      spotlightHostEl.setAttribute("data-active-index", String(clamped));
+      const tiles = spotlightHostEl.querySelectorAll('[data-testid="featured-carousel-member-tile"]');
+      for (let i = 0; i < tiles.length; i++) {
+        const tile = tiles[i];
+        const pos = FEATURED_POSITIONS[i % FEATURED_POSITIONS.length];
+        const active = i === clamped;
+        tile.setAttribute("aria-selected", active ? "true" : "false");
+        tile.setAttribute("tabindex", active ? "0" : "-1");
+        tile.setAttribute("data-active", active ? "true" : "false");
+        tile.style.transform =
+          "translate3d(-50%,-50%,0) rotate(" + (active ? "0deg" : pos.rotate) + ") " +
+          (active ? "scale(1.12)" : "scale(1)");
+        tile.className = active
+          ? "agy-spotlight-tile no-focus-ring absolute rounded-[18px] cursor-pointer z-10 opacity-100"
+          : "agy-spotlight-tile no-focus-ring absolute rounded-[18px] cursor-pointer opacity-80 hover:opacity-100";
+        const shell = tile.querySelector(".agy-spotlight-sway-shell");
+        if (shell) {
+          shell.className = active
+            ? "agy-spotlight-sway-shell relative flex items-center justify-center w-full h-full rounded-[18px] bg-card shadow-[0_18px_40px_rgba(0,0,0,0.55)]"
+            : "agy-spotlight-sway-shell relative flex items-center justify-center w-full h-full rounded-[18px] bg-card ring-1 ring-border shadow-[0_12px_26px_rgba(0,0,0,0.40)]";
+          if (active && spotlightRingEl) {
+            if (spotlightRingEl.parentNode !== shell) {
+              shell.appendChild(spotlightRingEl);
+            }
+            const ringRect = spotlightRingEl.querySelector(".agy-spotlight-progress-ring");
+            if (ringRect) {
+              ringRect.classList.remove("agy-spotlight-progress-running");
+              void ringRect.getBoundingClientRect();
+              ringRect.classList.add("agy-spotlight-progress-running");
+            }
+          }
+        }
+      }
+      const panels = spotlightHostEl.querySelectorAll(".agy-spotlight-panel-item");
+      for (let i = 0; i < panels.length; i++) {
+        const pItem = panels[i];
+        const active = i === clamped;
+        pItem.setAttribute("aria-hidden", active ? "false" : "true");
+        pItem.setAttribute("data-active", active ? "true" : "false");
+        const eyebrow = pItem.querySelector('[data-spot-role="eyebrow"]');
+        const headline = pItem.querySelector('[data-spot-role="headline"]');
+        const desc = pItem.querySelector('[data-spot-role="description"]');
+        const actions = pItem.querySelector('[data-spot-role="actions"]');
+        const primary = pItem.querySelector('[data-spot-role="primary-action"]');
+        if (eyebrow) active ? eyebrow.setAttribute("data-testid", "featured-carousel-eyebrow") : eyebrow.removeAttribute("data-testid");
+        if (headline) active ? headline.setAttribute("data-testid", "featured-carousel-headline") : headline.removeAttribute("data-testid");
+        if (desc) active ? desc.setAttribute("data-testid", "featured-carousel-description") : desc.removeAttribute("data-testid");
+        if (actions) active ? actions.setAttribute("data-testid", "featured-carousel-actions") : actions.removeAttribute("data-testid");
+        if (primary) active ? primary.setAttribute("data-testid", "featured-carousel-primary-action") : primary.removeAttribute("data-testid");
+        const focusables = pItem.querySelectorAll("button, a");
+        for (let f = 0; f < focusables.length; f++) {
+          focusables[f].setAttribute("tabindex", active ? "0" : "-1");
+        }
+      }
+      scheduleSpotlightAdvance(total);
+    }
+
     function scheduleSpotlightAdvance(count) {
       if (spotlightTimer) {
         clearTimeout(spotlightTimer);
@@ -1455,8 +1591,7 @@
       spotlightTimer = setTimeout(function () {
         if (!containerEl || !containerEl.isConnected) return;
         if (!spotlightHovered && !state.modalOpen && !state.drawerOpen && !isTextInputFocused()) {
-          state.activeFeaturedIdx = (state.activeFeaturedIdx + 1) % count;
-          render();
+          updateSpotlightInPlace((state.activeFeaturedIdx + 1) % count, count);
         } else {
           scheduleSpotlightAdvance(count);
         }
@@ -1502,8 +1637,8 @@
         const isBusy = mStatus === "connecting" || mStatus === "probing";
 
         const tileCls = active
-          ? "agy-spotlight-tile no-focus-ring absolute rounded-[18px] cursor-pointer transition-[transform,opacity] duration-300 ease-out z-10 opacity-100"
-          : "agy-spotlight-tile no-focus-ring absolute rounded-[18px] cursor-pointer transition-[transform,opacity] duration-300 ease-out opacity-80 hover:opacity-100";
+          ? "agy-spotlight-tile no-focus-ring absolute rounded-[18px] cursor-pointer z-10 opacity-100"
+          : "agy-spotlight-tile no-focus-ring absolute rounded-[18px] cursor-pointer opacity-80 hover:opacity-100";
         const shellCls = active
           ? "agy-spotlight-sway-shell relative flex items-center justify-center w-full h-full rounded-[18px] bg-card shadow-[0_18px_40px_rgba(0,0,0,0.55)]"
           : "agy-spotlight-sway-shell relative flex items-center justify-center w-full h-full rounded-[18px] bg-card ring-1 ring-border shadow-[0_12px_26px_rgba(0,0,0,0.40)]";
@@ -1516,17 +1651,17 @@
           "data-testid": "featured-carousel-member-tile",
           "data-member-index": String(i),
           "data-member-id": m.id,
+          "data-active": active ? "true" : "false",
           "aria-selected": active ? "true" : "false",
           "aria-label": m.name,
           title: m.name,
           tabindex: active ? "0" : "-1",
           className: tileCls,
-          style: "left:" + pos.left + ";top:" + pos.top + ";transform:translate(-50%,-50%) rotate(" + (active ? "0deg" : pos.rotate) + ") " + (active ? "scale(1.12)" : "scale(1)") + ";",
+          style: "left:" + pos.left + ";top:" + pos.top + ";transform:translate3d(-50%,-50%,0) rotate(" + (active ? "0deg" : pos.rotate) + ") " + (active ? "scale(1.12)" : "scale(1)") + ";",
         });
         tile.addEventListener("click", (function (idx) {
           return function () {
-            state.activeFeaturedIdx = idx;
-            render();
+            updateSpotlightInPlace(idx, members.length);
           };
         })(i));
 
@@ -1548,7 +1683,10 @@
         );
         iconFrame.appendChild(ico);
         shell.appendChild(iconFrame);
-        if (active) shell.appendChild(buildSvgIcon(doc, "spotlight-ring", 64));
+        if (active) {
+          spotlightRingEl = buildSvgIcon(doc, "spotlight-ring", 64);
+          shell.appendChild(spotlightRingEl);
+        }
         tile.appendChild(shell);
         stage.appendChild(tile);
 
@@ -1632,6 +1770,7 @@
       card.appendChild(stage);
       card.appendChild(panel);
       host.appendChild(card);
+      spotlightHostEl = host;
       scheduleSpotlightAdvance(members.length);
       return host;
     }
@@ -1724,51 +1863,71 @@
           return body;
         }
 
+        const toolItems = [];
         for (let i = 0; i < filtered.length; i++) {
           const tool = filtered[i];
           const key = c.id + ":" + tool.name;
-          const expanded = state.expandedTool === key || i === 0 && !state.expandedTool;
-          const item = el(doc, "div", { className: "csg-mh-tool-item" });
+          const expanded = state.expandedTool === key || (i === 0 && !state.expandedTool);
+          const item = el(doc, "div", {
+            className: "csg-mh-tool-item",
+            "data-open": expanded ? "true" : "false",
+            "data-tool-key": key,
+          });
 
           const head = el(doc, "div", { className: "csg-mh-tool-head" });
-          const nameBtn = el(doc, "button", { type: "button", className: "csg-mh-btn csg-mh-btn-ghost csg-mh-btn-sm" }, tool.name);
-          nameBtn.addEventListener("click", function () {
-            state.expandedTool = expanded ? "__none__" : key;
-            render();
-          });
+          const nameBtn = el(doc, "button", {
+            type: "button",
+            className: "csg-mh-btn csg-mh-btn-ghost csg-mh-btn-sm",
+            "aria-expanded": expanded ? "true" : "false",
+          }, tool.name);
+          nameBtn.addEventListener("click", (function (thisKey, thisBtn, thisItem) {
+            return function () {
+              const isOpen = thisItem.getAttribute("data-open") === "true";
+              state.expandedTool = isOpen ? "__none__" : thisKey;
+              for (let j = 0; j < toolItems.length; j++) {
+                const entry = toolItems[j];
+                const open = !isOpen && entry.key === thisKey;
+                entry.item.setAttribute("data-open", open ? "true" : "false");
+                entry.btn.setAttribute("aria-expanded", open ? "true" : "false");
+              }
+            };
+          })(key, nameBtn, item));
           head.appendChild(nameBtn);
           head.appendChild(el(doc, "span", { className: "csg-mh-meta-badge" }, getPerm(c.id, tool).toUpperCase()));
           item.appendChild(head);
           item.appendChild(el(doc, "p", { className: "csg-mh-tool-desc" }, tool.description));
 
-          if (expanded) {
-            const ta = el(doc, "textarea", {
-              className: "csg-mh-textarea",
-              "data-testid": "mcp-tool-args-" + tool.name,
-              value: state.toolArgs[key] !== undefined ? state.toolArgs[key] : safeJsonStringify(tool.defaultArgs || {}),
-            });
-            ta.addEventListener("input", function (ev) {
-              state.toolArgs[key] = ev.target.value;
-            });
-            item.appendChild(ta);
+          const collapse = el(doc, "div", { className: "csg-mh-collapse" });
+          const collapseInner = el(doc, "div", { className: "csg-mh-collapse-inner" });
+          const ta = el(doc, "textarea", {
+            className: "csg-mh-textarea",
+            "data-testid": "mcp-tool-args-" + tool.name,
+            value: state.toolArgs[key] !== undefined ? state.toolArgs[key] : safeJsonStringify(tool.defaultArgs || {}),
+          });
+          ta.addEventListener("input", function (ev) {
+            state.toolArgs[key] = ev.target.value;
+          });
+          collapseInner.appendChild(ta);
 
-            const row = el(doc, "div", { className: "csg-mh-action-row" });
-            const runBtn = el(doc, "button", {
-              type: "button",
-              className: "csg-mh-btn csg-mh-btn-primary csg-mh-btn-sm",
-              "data-testid": "mcp-tool-run-" + tool.name,
-            }, "Run Tool");
-            runBtn.addEventListener("click", function () { runTool(c.id, tool); });
-            row.appendChild(runBtn);
-            item.appendChild(row);
+          const row = el(doc, "div", { className: "csg-mh-action-row" });
+          const runBtn = el(doc, "button", {
+            type: "button",
+            className: "csg-mh-btn csg-mh-btn-primary csg-mh-btn-sm",
+            "data-testid": "mcp-tool-run-" + tool.name,
+          }, "Run Tool");
+          runBtn.addEventListener("click", function () { runTool(c.id, tool); });
+          row.appendChild(runBtn);
+          collapseInner.appendChild(row);
 
-            if (state.toolResults[key]) {
-              const res = state.toolResults[key];
-              const meta = el(doc, "div", { className: "csg-mh-hint" }, (res.ok ? "OK" : "Error") + " (" + res.latencyMs + " ms)");
-              item.appendChild(meta);
-              item.appendChild(el(doc, "pre", { className: "csg-mh-code", "data-testid": "mcp-tool-output-" + tool.name }, res.output));
-            }
+          if (state.toolResults[key]) {
+            const res = state.toolResults[key];
+            const meta = el(doc, "div", { className: "csg-mh-hint" }, (res.ok ? "OK" : "Error") + " (" + res.latencyMs + " ms)");
+            collapseInner.appendChild(meta);
+            collapseInner.appendChild(el(doc, "pre", { className: "csg-mh-code", "data-testid": "mcp-tool-output-" + tool.name }, res.output));
           }
+          collapse.appendChild(collapseInner);
+          item.appendChild(collapse);
+          toolItems.push({ key: key, item: item, btn: nameBtn });
           body.appendChild(item);
         }
         return body;
@@ -2432,8 +2591,7 @@
       filterBtn.appendChild(buildSvgIcon(doc, "filter-16", 16));
       filterBtn.addEventListener("click", function (ev) {
         ev.stopPropagation();
-        state.filterOpen = !state.filterOpen;
-        render();
+        setFilterMenuOpen(!state.filterOpen);
       });
       searchRow.appendChild(filterBtn);
 
@@ -2441,9 +2599,7 @@
         "data-testid": "marketplace-filter-menu",
         role: "menu",
         "data-open": state.filterOpen ? "true" : "false",
-        hidden: !state.filterOpen,
-        style: "display:" + (state.filterOpen ? "flex" : "none") + ";flex-direction:column;position:absolute;right:0;top:calc(100% + 6px);z-index:30;max-height:360px;overflow-y:auto;",
-        className: (state.filterOpen ? "" : "hidden ") + "absolute right-0 top-10 z-30 min-w-[230px] rounded-xl border border-border bg-card p-1.5 shadow-xl",
+        className: (state.filterOpen ? "" : "hidden ") + "min-w-[230px] rounded-xl border border-border bg-card p-1.5 shadow-xl",
       });
       for (let i = 0; i < FILTER_DEFS.length; i++) {
         const fd = FILTER_DEFS[i];
@@ -2580,15 +2736,13 @@
           return;
         }
       }
-      state.filterOpen = false;
-      render();
+      setFilterMenuOpen(false);
     }
 
     function onKeyDown(ev) {
       if (ev.key === "Escape") {
         if (state.filterOpen) {
-          state.filterOpen = false;
-          render();
+          setFilterMenuOpen(false);
         } else if (state.modalOpen) closeModal();
         else if (state.drawerOpen) closeDrawer();
       }
@@ -2633,6 +2787,16 @@
           clearTimeout(spotlightTimer);
           spotlightTimer = null;
         }
+        if (drawerCloseTimer) {
+          clearTimeout(drawerCloseTimer);
+          drawerCloseTimer = null;
+        }
+        if (modalCloseTimer) {
+          clearTimeout(modalCloseTimer);
+          modalCloseTimer = null;
+        }
+        spotlightHostEl = null;
+        spotlightRingEl = null;
         if (state.toastTimer) {
           clearTimeout(state.toastTimer);
           state.toastTimer = null;

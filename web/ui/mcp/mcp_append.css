@@ -276,6 +276,9 @@ body {
   justify-content: center;
   font-weight: 700;
   font-size: 20px;
+  will-change: transform;
+  backface-visibility: hidden;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .csg-featured-body {
@@ -566,6 +569,27 @@ body {
   to { opacity: 1; transform: none; }
 }
 
+.csg-mcp-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.csg-mcp-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.csg-mcp-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
 .csg-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -577,7 +601,14 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: csgMcpFadeIn 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: csgMcpFadeIn 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.csg-modal-backdrop[data-open="false"] {
+  opacity: 0;
+  pointer-events: none;
+  animation: none;
 }
 
 .csg-modal-box {
@@ -593,7 +624,17 @@ body {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  animation: csgMcpModalIn 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: csgMcpModalIn 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.csg-modal-backdrop[data-open="false"] .csg-modal-box {
+  opacity: 0;
+  transform: translate3d(0, 6px, 0) scale(0.97);
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -605,7 +646,11 @@ body {
   .csg-btn-primary,
   .csg-btn-secondary,
   .csg-btn-destructive,
-  .csg-plugin-row {
+  .csg-plugin-row,
+  .csg-floating-tile,
+  .csg-mcp-collapse,
+  .csg-mcp-collapse-inner,
+  .csg-popover {
     animation: none !important;
     transition: none !important;
   }

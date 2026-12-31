@@ -1457,6 +1457,7 @@ html.agy-bg-active.agy-bg-glass #agy-browser-tabstrip.agy-tabstrip--top,
   background: color-mix(in srgb, var(--agy-theme-bg, var(--background)) 92%, var(--agy-theme-card, #0b0d14)) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  contain: layout style;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
   box-shadow: none !important;
 }
@@ -3849,6 +3850,9 @@ html[data-agy-sidebar-side="right"] #sidebar-split {
 }
 
 [data-agy-provider-flyout],
+[data-agy-kali-flyout],
+[data-agy-kali-base-flyout],
+[data-agy-kali-nested-flyout],
 [data-agy-effort-flyout="1"],
 .csg-effort-submenu,
 .agy-effort-flyout,
@@ -3858,6 +3862,9 @@ html[data-agy-sidebar-side="right"] #sidebar-split {
 }
 
 [data-agy-provider-flyout][data-side="left"],
+[data-agy-kali-flyout][data-side="left"],
+[data-agy-kali-base-flyout][data-side="left"],
+[data-agy-kali-nested-flyout][data-side="left"],
 [data-agy-effort-flyout="1"][data-side="left"],
 .csg-effort-submenu[data-side="left"],
 .agy-effort-flyout[data-side="left"],
@@ -4000,6 +4007,9 @@ svg {
   .csg-context-submenu,
   [data-nested] > [role="menu"],
   [data-agy-provider-flyout],
+  [data-agy-kali-flyout],
+  [data-agy-kali-base-flyout],
+  [data-agy-kali-nested-flyout],
   [data-agy-effort-flyout="1"],
   .csg-effort-submenu,
   .agy-effort-flyout,
@@ -4098,4 +4108,24 @@ svg {
   border: 0 !important;
   box-shadow: none !important;
   background: transparent !important;
+}
+
+/* Parity with agentic-patches e9c9b64 + ea7881e: hide orphaned/suppressed modal backdrops */
+[data-agy-hidden-auth-backdrop="1"],
+[data-agy-hidden-credit-block="1"],
+[data-testid="modal-backdrop"]:has(~ [data-modal-shell] [data-testid="post-onboarding-terms-body"]),
+[data-testid="modal-backdrop"]:has(~ * [data-testid="post-onboarding-terms-body"]),
+[data-testid="modal-backdrop"]:has(~ [data-modal-shell] [data-testid="post-onboarding-welcome-modal"]),
+[data-testid="modal-backdrop"]:has(~ * [data-testid="post-onboarding-welcome-modal"]),
+[data-testid="modal-backdrop"]:has(~ [data-modal-shell] [data-testid="nux-card"]),
+[data-testid="modal-backdrop"]:has(~ * [data-testid="nux-card"]),
+[data-testid="modal-backdrop"]:has(~ [data-agy-hidden-auth-overlay="1"]),
+[data-testid="modal-backdrop"]:has(~ * [data-agy-hidden-auth-overlay="1"]) {
+  display: none !important;
+}
+
+html.agy-bg-active.agy-bg-glass [role="dialog"]:is([data-agy-hidden-auth-overlay="1"], [data-closed]),
+html.agy-bg-active.agy-bg-glass [role="alertdialog"]:is([data-agy-hidden-auth-overlay="1"], [data-closed]) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }

@@ -7,10 +7,10 @@
 
 @keyframes agy-spotlight-sway {
   from {
-    transform: translateY(-3px) rotate(-2deg);
+    transform: translate3d(0, -3px, 0) rotate(-2deg);
   }
   to {
-    transform: translateY(3px) rotate(2deg);
+    transform: translate3d(0, 3px, 0) rotate(2deg);
   }
 }
 
@@ -29,8 +29,18 @@
   width: 100%;
 }
 
+.agy-spotlight-sway-shell {
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
 .agy-spotlight-progress-ring {
   stroke-dashoffset: 100;
+  will-change: stroke-dashoffset;
+}
+
+.agy-spotlight-progress-running {
   animation: agy-spotlight-progress 4000ms linear forwards;
 }
 
@@ -98,21 +108,34 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  transition: opacity 140ms ease-in, visibility 140ms ease-in;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(0, 6px, 0);
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition:
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0ms linear 180ms;
 }
 
 .agy-spotlight-panel-grid > .agy-spotlight-panel-item[aria-hidden="false"] {
   opacity: 1;
   visibility: visible;
+  transform: translate3d(0, 0, 0);
   pointer-events: auto;
   position: relative;
   z-index: 2;
-  transition: opacity 200ms ease-out 140ms, visibility 0ms;
+  transition:
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1) 40ms,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1) 40ms,
+    visibility 0ms;
 }
 
 .agy-spotlight-panel-grid > .agy-spotlight-panel-item[aria-hidden="true"] {
   opacity: 0;
   visibility: hidden;
+  transform: translate3d(0, 6px, 0);
   pointer-events: none;
   position: relative;
   z-index: 1;
@@ -124,6 +147,11 @@
   border: 0;
   padding: 0;
   background: transparent;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .agy-spotlight-tile:focus-visible .agy-spotlight-progress-ring {
@@ -274,9 +302,35 @@
   color: var(--error, #de5555);
 }
 
-[data-testid="marketplace-filter-menu"][hidden],
-[data-testid="marketplace-filter-menu"].hidden {
-  display: none;
+[data-testid="marketplace-filter-menu"] {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  max-height: 360px;
+  overflow-y: auto;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(0, -4px, 0) scale(0.98);
+  transform-origin: top right;
+  transition:
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0ms linear 180ms;
+}
+
+[data-testid="marketplace-filter-menu"][data-open="true"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0ms;
 }
 
 /* MCP Hub Inspector Drawer, Modal, and Toast tokens */
@@ -465,7 +519,15 @@
   -webkit-backdrop-filter: blur(2px);
   display: flex;
   justify-content: flex-end;
-  animation: csg-mh-fade-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+  opacity: 1;
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: csg-mh-fade-in 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.csg-mh-backdrop[data-open="false"] {
+  opacity: 0;
+  pointer-events: none;
+  animation: none;
 }
 
 .csg-mh-backdrop[hidden] {
@@ -490,8 +552,17 @@
   -webkit-backdrop-filter: blur(24px) saturate(145%);
   color: var(--dm-mh-text);
   overflow: hidden;
-  transition: transform 180ms ease;
-  animation: csg-mh-drawer-in 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+  will-change: transform, opacity;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: csg-mh-drawer-in 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.csg-mh-backdrop[data-open="false"] .csg-mh-drawer {
+  transform: translate3d(24px, 0, 0);
+  opacity: 0;
+  animation: none;
 }
 
 .csg-mh-icon-box {
@@ -709,6 +780,31 @@
   border: 1px solid var(--dm-mh-border);
 }
 
+.csg-mh-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.csg-mh-tool-item[data-open="true"] > .csg-mh-collapse,
+.csg-mh-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.csg-mh-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .csg-mh-tool-head {
   display: flex;
   align-items: center;
@@ -876,7 +972,15 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  animation: csg-mh-fade-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+  opacity: 1;
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: csg-mh-fade-in 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.csg-mh-modal-backdrop[data-open="false"] {
+  opacity: 0;
+  pointer-events: none;
+  animation: none;
 }
 
 .csg-mh-modal-backdrop[hidden] {
@@ -895,7 +999,17 @@
   border: 1px solid var(--dm-mh-border-strong);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
   overflow: hidden;
-  animation: csg-mh-scale-in 160ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+  will-change: transform, opacity;
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: csg-mh-scale-in 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.csg-mh-modal-backdrop[data-open="false"] .csg-mh-modal {
+  transform: translate3d(0, 6px, 0) scale(0.97);
+  opacity: 0;
+  animation: none;
 }
 
 .csg-mh-modal-head {
@@ -1081,7 +1195,10 @@
   .csg-mh-modal,
   .csg-mh-tab,
   .csg-mh-seg-btn,
-  .csg-mh-toast {
+  .csg-mh-toast,
+  .csg-mh-collapse,
+  .csg-mh-collapse-inner,
+  [data-testid="marketplace-filter-menu"] {
     animation: none !important;
     transition: none !important;
   }
