@@ -639,8 +639,11 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       src/orchestrator/csg_orchestrator_proto.c
       src/orchestrator/csg_orch_adapter_bridge.c
       src/firejail/csg_firejail.c
+      src/core/csg_hook_bus.c
       src/net/csg_socket.c
       src/net/csg_transport.c
+      src/net/csg_tls_h2_dialer.c
+      src/net/csg_wisp_mux.c
       src/accounts/csg_accounts.c
       src/providers/csg_provider_table.c
       src/providers/csg_harness.c
@@ -651,7 +654,7 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       src/sync/csg_sync.c
     )
     target_include_directories(csg_orch_daemon PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CSG_SQLITE3_INCLUDE_DIR})
-    target_link_libraries(csg_orch_daemon PRIVATE ${CSG_SQLITE3_LIB} m pthread)
+    target_link_libraries(csg_orch_daemon PRIVATE ${CSG_SQLITE3_LIB} ${CMAKE_DL_LIBS} m pthread)
   endif()
 
   if(CSG_SQLITE3_LIB AND CSG_SQLITE3_INCLUDE_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/test_orch_daemon.c" AND UNIX AND NOT EMSCRIPTEN AND NOT CSG_WASM)
@@ -664,8 +667,11 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       src/orchestrator/csg_orchestrator_proto.c
       src/orchestrator/csg_orch_adapter_bridge.c
       src/firejail/csg_firejail.c
+      src/core/csg_hook_bus.c
       src/net/csg_socket.c
       src/net/csg_transport.c
+      src/net/csg_tls_h2_dialer.c
+      src/net/csg_wisp_mux.c
       src/accounts/csg_accounts.c
       src/providers/csg_provider_table.c
       src/providers/csg_harness.c
@@ -677,8 +683,64 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
     )
     target_include_directories(csg_test_orch_daemon PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CSG_SQLITE3_INCLUDE_DIR})
     target_compile_options(csg_test_orch_daemon PRIVATE -UNDEBUG)
-    target_link_libraries(csg_test_orch_daemon PRIVATE ${CSG_SQLITE3_LIB} m pthread)
+    target_link_libraries(csg_test_orch_daemon PRIVATE ${CSG_SQLITE3_LIB} ${CMAKE_DL_LIBS} m pthread)
     add_test(NAME csg_test_orch_daemon COMMAND csg_test_orch_daemon WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/core/csg_hook_bus.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/core/test_hook_bus.c")
+    add_executable(csg_test_hook_bus
+      src/core/test_hook_bus.c
+      src/core/csg_hook_bus.c
+    )
+    target_include_directories(csg_test_hook_bus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(csg_test_hook_bus PRIVATE -UNDEBUG)
+    add_test(NAME csg_test_hook_bus COMMAND csg_test_hook_bus WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/net/csg_wisp_mux.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/net/test_wisp_mux.c")
+    add_executable(csg_test_wisp_mux
+      src/net/test_wisp_mux.c
+      src/net/csg_wisp_mux.c
+    )
+    target_include_directories(csg_test_wisp_mux PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(csg_test_wisp_mux PRIVATE -UNDEBUG)
+    add_test(NAME csg_test_wisp_mux COMMAND csg_test_wisp_mux WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
+
+  if(UNIX AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/net/csg_tls_h2_dialer.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/net/test_tls_h2_dialer.c")
+    add_executable(csg_test_tls_h2_dialer
+      src/net/test_tls_h2_dialer.c
+      src/net/csg_tls_h2_dialer.c
+      src/providers/csg_provider_table.c
+    )
+    target_include_directories(csg_test_tls_h2_dialer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(csg_test_tls_h2_dialer PRIVATE -UNDEBUG)
+    target_link_libraries(csg_test_tls_h2_dialer PRIVATE ${CMAKE_DL_LIBS})
+    add_test(NAME csg_test_tls_h2_dialer COMMAND csg_test_tls_h2_dialer WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
+
+  if(TARGET csg_providers AND UNIX AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/test_orch_connectrpc.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/csg_orch_connectrpc.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/uikit/accounts/csg_uikit_accounts_rpc.c")
+    add_executable(csg_test_orch_connectrpc
+      src/orchestrator/test_orch_connectrpc.c
+      src/orchestrator/csg_orch_connectrpc.c
+      src/orchestrator/csg_orch_ls_batch1.c
+      src/orchestrator/csg_orchestrator.c
+      src/orchestrator/csg_orchestrator_proto.c
+      src/orchestrator/csg_orch_adapter_bridge.c
+      src/net/csg_socket.c
+      src/net/csg_transport.c
+      src/sync/csg_sync.c
+      src/uikit/accounts/csg_uikit_accounts_rpc.c
+    )
+    target_include_directories(csg_test_orch_connectrpc PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(csg_test_orch_connectrpc PRIVATE -UNDEBUG -Wno-format-truncation)
+    target_link_libraries(csg_test_orch_connectrpc PRIVATE csg_providers m pthread)
+    add_test(NAME csg_test_orch_connectrpc COMMAND csg_test_orch_connectrpc WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
 
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/web/csg_js2wasm_bridge.c" AND
