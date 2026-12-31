@@ -69,7 +69,11 @@ async function launchCdp() {
 
   const base = wsUrl.replace(/^ws:/, "http:").replace(/\/devtools\/.*$/, "");
   const tabs = await (await fetch(`${base}/json/list`)).json();
-  const ws = new WebSocket(tabs[0].webSocketDebuggerUrl);
+  const pageTab = tabs.find((t) => t.type === "page") || tabs[0];
+  if (!pageTab || !pageTab.webSocketDebuggerUrl) {
+    throw new Error(`No CDP page target found in /json/list: ${JSON.stringify(tabs.map((t) => ({ type: t.type, url: t.url })))}`);
+  }
+  const ws = new WebSocket(pageTab.webSocketDebuggerUrl);
   await new Promise((r) => { ws.onopen = r; });
 
   let cid = 1;
