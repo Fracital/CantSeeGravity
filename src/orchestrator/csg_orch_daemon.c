@@ -168,8 +168,137 @@ static bool send_all(int fd, const uint8_t *buf, size_t len) {
 	return true;
 }
 
+static bool send_all_pair(
+	int fd,
+	const uint8_t *a,
+	size_t alen,
+	const uint8_t *b,
+	size_t blen
+) {
+	if (!b || blen == 0u) return send_all(fd, a, alen);
+	size_t off_a = 0u;
+	size_t off_b = 0u;
+	while (off_a < alen || off_b < blen) {
+		struct iovec iov[2];
+		size_t iovcnt = 0u;
+		if (off_a < alen) {
+			iov[iovcnt].iov_base = (void *)(a + off_a);
+			iov[iovcnt].iov_len = alen - off_a;
+			iovcnt++;
+		}
+		if (off_b < blen) {
+			iov[iovcnt].iov_base = (void *)(b + off_b);
+			iov[iovcnt].iov_len = blen - off_b;
+			iovcnt++;
+		}
+		struct msghdr msg;
+		memset(&msg, 0, sizeof(msg));
+		msg.msg_iov = iov;
+		msg.msg_iovlen = iovcnt;
+		ssize_t w = sendmsg(fd, &msg, MSG_NOSIGNAL);
+		if (w < 0) {
+			if (errno == EINTR) continue;
+			return false;
+		}
+		size_t rem = (size_t)w;
+		if (off_a < alen) {
+			size_t left_a = alen - off_a;
+			if (rem < left_a) {
+				off_a += rem;
+				continue;
+			}
+			off_a = alen;
+			rem -= left_a;
+		}
+		off_b += rem;
+	}
+	return true;
+}
+
 static _Thread_local char g_cors_origin[128] = "https://cantseegravity.int.eli.gift";
 static _Thread_local char g_req_content_type[128] = "";
+static _Thread_local int g_worker_id = -1;
+
+#ifndef CSG_POOL_WORKERS
+#define CSG_POOL_WORKERS 16
+#endif
+
+typedef struct csg_worker_state {
+	bool keep_alive;
+	sqlite3 *ro_db;
+	char ro_db_path[1024];
+	sqlite3_stmt *stmt_list_convs;
+	sqlite3_stmt *stmt_get_conv;
+} csg_worker_state_t;
+
+static csg_worker_state_t *g_worker_states[CSG_POOL_WORKERS];
+
+static csg_worker_state_t *worker_state_current(bool create_if_missing) {
+	int wid = g_worker_id;
+	if (wid < 0 || wid >= CSG_POOL_WORKERS) return NULL;
+	csg_worker_state_t *ws = g_worker_states[wid];
+	if (!ws && create_if_missing) {
+		ws = (csg_worker_state_t *)calloc(1u, sizeof(*ws));
+		g_worker_states[wid] = ws;
+	}
+	return ws;
+}
+
+static bool worker_get_keep_alive(void) {
+	csg_worker_state_t *ws = worker_state_current(false);
+	return ws ? ws->keep_alive : false;
+}
+
+static void worker_set_keep_alive(bool ka) {
+	csg_worker_state_t *ws = worker_state_current(ka);
+	if (ws) ws->keep_alive = ka;
+}
+
+static const char *worker_conn_header(void) {
+	return worker_get_keep_alive()
+		? "Connection: keep-alive\r\nKeep-Alive: timeout=2, max=64\r\n"
+		: "Connection: close\r\n";
+}
+
+static void worker_state_close_db(csg_worker_state_t *ws) {
+	if (!ws) return;
+	if (ws->stmt_list_convs) {
+		sqlite3_finalize(ws->stmt_list_convs);
+		ws->stmt_list_convs = NULL;
+	}
+	if (ws->stmt_get_conv) {
+		sqlite3_finalize(ws->stmt_get_conv);
+		ws->stmt_get_conv = NULL;
+	}
+	if (ws->ro_db) {
+		sqlite3_close(ws->ro_db);
+		ws->ro_db = NULL;
+	}
+	ws->ro_db_path[0] = '\0';
+}
+
+static void worker_state_cleanup(int wid) {
+	if (wid < 0 || wid >= CSG_POOL_WORKERS) return;
+	csg_worker_state_t *ws = g_worker_states[wid];
+	if (!ws) return;
+	g_worker_states[wid] = NULL;
+	worker_state_close_db(ws);
+	free(ws);
+}
+
+static bool http_strcasestr_token(const char *hay, const char *needle) {
+	if (!hay || !needle || needle[0] == '\0') return false;
+	size_t nlen = strlen(needle);
+	for (const char *p = hay; *p != '\0'; p++) {
+		size_t i = 0u;
+		while (i < nlen && p[i] != '\0' &&
+		       tolower((unsigned char)p[i]) == tolower((unsigned char)needle[i])) {
+			i++;
+		}
+		if (i == nlen) return true;
+	}
+	return false;
+}
 
 static bool extract_http_header(const char *req_buf, const char *hdr_name, char *out, size_t cap) {
 	if (!out || cap == 0u) return false;
@@ -193,6 +322,24 @@ static bool extract_http_header(const char *req_buf, const char *hdr_name, char 
 		}
 		p++;
 	}
+	return false;
+}
+
+static bool http_req_wants_keep_alive(const char *req_buf, const char *hdr_end) {
+	if (!req_buf || !hdr_end || hdr_end <= req_buf) return false;
+	const char *line_end = strstr(req_buf, "\r\n");
+	if (!line_end || line_end > hdr_end) return false;
+	bool is_http_11 = false;
+	bool is_http_10 = false;
+	if (line_end - req_buf >= 8) {
+		if (strncmp(line_end - 8, "HTTP/1.1", 8) == 0) is_http_11 = true;
+		else if (strncmp(line_end - 8, "HTTP/1.0", 8) == 0) is_http_10 = true;
+	}
+	char conn_hdr[128] = "";
+	bool has_conn = extract_http_header(req_buf, "Connection", conn_hdr, sizeof(conn_hdr));
+	if (has_conn && http_strcasestr_token(conn_hdr, "close")) return false;
+	if (is_http_11) return true;
+	if (is_http_10 && has_conn && http_strcasestr_token(conn_hdr, "keep-alive")) return true;
 	return false;
 }
 
@@ -535,15 +682,12 @@ static void send_http(
 		"Surrogate-Control: no-store\r\n"
 		"CDN-Cache-Control: no-store\r\n"
 		"X-Content-Type-Options: nosniff\r\n"
-		"Connection: close\r\n"
+		"%s"
 		"\r\n",
-		code, status_text, content_type, body_len, g_cors_origin
+		code, status_text, content_type, body_len, g_cors_origin, worker_conn_header()
 	);
 	if (hlen > 0) {
-		send_all(fd, (const uint8_t *)hdr, (size_t)hlen);
-		if (body && body_len > 0u) {
-			send_all(fd, body, body_len);
-		}
+		send_all_pair(fd, (const uint8_t *)hdr, (size_t)hlen, body, body_len);
 	}
 }
 
@@ -596,15 +740,12 @@ static void send_http_public_cached(
 		"Vary: Origin\r\n"
 		"Cache-Control: public, max-age=86400\r\n"
 		"X-Content-Type-Options: nosniff\r\n"
-		"Connection: close\r\n"
+		"%s"
 		"\r\n",
-		content_type, body_len, g_cors_origin
+		content_type, body_len, g_cors_origin, worker_conn_header()
 	);
 	if (hlen > 0) {
-		send_all(fd, (const uint8_t *)hdr, (size_t)hlen);
-		if (body && body_len > 0u) {
-			send_all(fd, body, body_len);
-		}
+		send_all_pair(fd, (const uint8_t *)hdr, (size_t)hlen, body, body_len);
 	}
 }
 
@@ -4738,18 +4879,82 @@ static int run_agy_agents_send(
 		_exit(127);
 	}
 	close(pipefd[1]);
+	/* Non-blocking pipe read + poll + WNOHANG waitpid under a 10s deadline so a hung child cannot wedge a worker. */
+	int pflags = fcntl(pipefd[0], F_GETFL, 0);
+	if (pflags >= 0) {
+		(void)fcntl(pipefd[0], F_SETFL, pflags | O_NONBLOCK);
+	}
+	uint64_t deadline_ms = now_epoch_ms() + 10000ULL;
+	bool timed_out = false;
 	size_t total = 0u;
-	if (out_buf && out_cap > 1u) {
-		while (total + 1u < out_cap) {
-			ssize_t r = read(pipefd[0], out_buf + total, out_cap - 1u - total);
-			if (r <= 0) break;
-			total += (size_t)r;
+	if (out_buf && out_cap > 0u) out_buf[0] = '\0';
+	for (;;) {
+		uint64_t now_ms = now_epoch_ms();
+		if (now_ms >= deadline_ms) {
+			timed_out = true;
+			break;
 		}
-		out_buf[total] = '\0';
+		int wait_ms = (int)(deadline_ms - now_ms);
+		if (wait_ms > 250) wait_ms = 250;
+		struct pollfd pfd;
+		pfd.fd = pipefd[0];
+		pfd.events = POLLIN;
+		pfd.revents = 0;
+		int pr = poll(&pfd, 1, wait_ms);
+		if (pr < 0) {
+			if (errno == EINTR) continue;
+			break;
+		}
+		if (pr == 0) continue;
+		if (pfd.revents & (POLLIN | POLLHUP | POLLERR)) {
+			bool eof = false;
+			for (;;) {
+				char sink[512];
+				ssize_t r;
+				if (out_buf && out_cap > 1u && total + 1u < out_cap) {
+					r = read(pipefd[0], out_buf + total, out_cap - 1u - total);
+					if (r > 0) {
+						total += (size_t)r;
+						out_buf[total] = '\0';
+						continue;
+					}
+				} else {
+					r = read(pipefd[0], sink, sizeof(sink));
+					if (r > 0) continue;
+				}
+				if (r == 0) {
+					eof = true;
+					break;
+				}
+				if (errno == EINTR) continue;
+				if (errno == EAGAIN || errno == EWOULDBLOCK) break;
+				eof = true;
+				break;
+			}
+			if (eof) break;
+		}
 	}
 	close(pipefd[0]);
 	int status = 0;
-	waitpid(pid, &status, 0);
+	if (timed_out) {
+		kill(pid, SIGKILL);
+		(void)waitpid(pid, &status, 0);
+		return -1;
+	}
+	for (;;) {
+		pid_t w = waitpid(pid, &status, WNOHANG);
+		if (w == pid) break;
+		if (w < 0) {
+			if (errno == EINTR) continue;
+			return -1;
+		}
+		if (now_epoch_ms() >= deadline_ms) {
+			kill(pid, SIGKILL);
+			(void)waitpid(pid, &status, 0);
+			return -1;
+		}
+		(void)poll(NULL, 0, 20);
+	}
 	if (WIFEXITED(status)) return WEXITSTATUS(status);
 	return -1;
 }
@@ -13129,6 +13334,120 @@ static bool try_handle_standalone_connect_ws(
 	return true;
 }
 
+static bool worker_get_ro_db_and_stmt(
+	const char *db_path,
+	bool want_list_stmt,
+	sqlite3 **out_db,
+	sqlite3_stmt **out_stmt,
+	bool *out_owned
+) {
+	static const char *k_list_sql =
+		"SELECT m.conversation_id, m.title, m.preview, m.step_count, "
+		"m.last_modified_time, m.workspace_uris, m.status, m.project_id, "
+		"COALESCE(m.not_fully_idle,0), COALESCE(m.killed,0), "
+		"COALESCE(k.active_children,0) "
+		"FROM conversation_summaries m "
+		"LEFT JOIN ("
+		"  SELECT parent_conversation_id, COUNT(*) AS active_children "
+		"  FROM conversation_summaries "
+		"  WHERE parent_conversation_id <> '' AND COALESCE(killed,0) = 0 "
+		"    AND (status LIKE '%RUNNING%' OR COALESCE(not_fully_idle,0) = 1) "
+		"  GROUP BY parent_conversation_id"
+		") k ON k.parent_conversation_id = m.conversation_id "
+		"WHERE m.parent_conversation_id IS NULL OR m.parent_conversation_id = '' "
+		"ORDER BY m.last_modified_time DESC LIMIT ?;";
+	static const char *k_get_sql =
+		"SELECT conversation_id, title, preview, step_count, last_modified_time, "
+		"workspace_uris, status, project_id, COALESCE(not_fully_idle,0), COALESCE(killed,0) "
+		"FROM conversation_summaries WHERE conversation_id = ? LIMIT 1;";
+
+	*out_db = NULL;
+	*out_stmt = NULL;
+	*out_owned = false;
+
+	csg_worker_state_t *ws = worker_state_current(true);
+	if (ws) {
+		if (ws->ro_db && strcmp(ws->ro_db_path, db_path) != 0) {
+			worker_state_close_db(ws);
+		}
+		if (!ws->ro_db) {
+			if (sqlite3_open_v2(db_path, &ws->ro_db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK || !ws->ro_db) {
+				worker_state_close_db(ws);
+				return false;
+			}
+			sqlite3_busy_timeout(ws->ro_db, 500);
+			snprintf(ws->ro_db_path, sizeof(ws->ro_db_path), "%s", db_path);
+		}
+		sqlite3_stmt **slot = want_list_stmt ? &ws->stmt_list_convs : &ws->stmt_get_conv;
+		const char *sql = want_list_stmt ? k_list_sql : k_get_sql;
+		if (!*slot) {
+			if (sqlite3_prepare_v2(ws->ro_db, sql, -1, slot, NULL) != SQLITE_OK || !*slot) {
+				if (*slot) {
+					sqlite3_finalize(*slot);
+					*slot = NULL;
+				}
+				return false;
+			}
+		} else {
+			sqlite3_reset(*slot);
+			sqlite3_clear_bindings(*slot);
+		}
+		*out_db = ws->ro_db;
+		*out_stmt = *slot;
+		*out_owned = false;
+		return true;
+	}
+
+	sqlite3 *db = NULL;
+	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK || !db) {
+		if (db) sqlite3_close(db);
+		return false;
+	}
+	sqlite3_busy_timeout(db, 500);
+	sqlite3_stmt *stmt = NULL;
+	const char *sql = want_list_stmt ? k_list_sql : k_get_sql;
+	if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK || !stmt) {
+		if (stmt) sqlite3_finalize(stmt);
+		sqlite3_close(db);
+		return false;
+	}
+	*out_db = db;
+	*out_stmt = stmt;
+	*out_owned = true;
+	return true;
+}
+
+static void worker_release_ro_stmt(
+	sqlite3 *db,
+	sqlite3_stmt *stmt,
+	bool owned,
+	bool invalidate_stmt,
+	bool want_list_stmt
+) {
+	if (owned) {
+		if (stmt) sqlite3_finalize(stmt);
+		if (db) sqlite3_close(db);
+		return;
+	}
+	if (invalidate_stmt) {
+		csg_worker_state_t *ws = worker_state_current(false);
+		if (ws) {
+			sqlite3_stmt **slot = want_list_stmt ? &ws->stmt_list_convs : &ws->stmt_get_conv;
+			if (*slot == stmt) {
+				sqlite3_finalize(*slot);
+				*slot = NULL;
+				return;
+			}
+		}
+		if (stmt) sqlite3_finalize(stmt);
+		return;
+	}
+	if (stmt) {
+		sqlite3_reset(stmt);
+		sqlite3_clear_bindings(stmt);
+	}
+}
+
 static bool try_serve_list_conversations_fastpath(
 	int cfd,
 	const char *method,
@@ -13160,82 +13479,65 @@ static bool try_serve_list_conversations_fastpath(
 
 	char db_path[1024];
 	(void)csg_conv_db_path(db_path, sizeof(db_path));
-	sqlite3 *db = NULL;
-	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK || !db) {
-		if (db) sqlite3_close(db);
-		send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
-		return true;
-	}
 	const size_t out_cap = 131072u;
 	char *out_buf = (char *)malloc(out_cap);
 	if (!out_buf) {
-		sqlite3_close(db);
 		send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"oom\"}");
 		return true;
 	}
-	sqlite3_busy_timeout(db, 500);
-	const char *sql =
-		"SELECT m.conversation_id, m.title, m.preview, m.step_count, "
-		"m.last_modified_time, m.workspace_uris, m.status, m.project_id, "
-		"COALESCE(m.not_fully_idle,0), COALESCE(m.killed,0), "
-		"COALESCE(k.active_children,0) "
-		"FROM conversation_summaries m "
-		"LEFT JOIN ("
-		"  SELECT parent_conversation_id, COUNT(*) AS active_children "
-		"  FROM conversation_summaries "
-		"  WHERE parent_conversation_id <> '' AND COALESCE(killed,0) = 0 "
-		"    AND (status LIKE '%RUNNING%' OR COALESCE(not_fully_idle,0) = 1) "
-		"  GROUP BY parent_conversation_id"
-		") k ON k.parent_conversation_id = m.conversation_id "
-		"WHERE m.parent_conversation_id IS NULL OR m.parent_conversation_id = '' "
-		"ORDER BY m.last_modified_time DESC LIMIT ?;";
+	sqlite3 *db = NULL;
 	sqlite3_stmt *stmt = NULL;
+	bool stmt_owned = false;
+	if (!worker_get_ro_db_and_stmt(db_path, true, &db, &stmt, &stmt_owned)) {
+		free(out_buf);
+		send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
+		return true;
+	}
 	size_t pos = (size_t)snprintf(out_buf, out_cap, "{\"conversations\":[");
 	int count = 0;
-	if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
-		sqlite3_bind_int(stmt, 1, limit);
-		while (sqlite3_step(stmt) == SQLITE_ROW && pos + 1536u < out_cap) {
-			const char *id = (const char *)sqlite3_column_text(stmt, 0);
-			const char *ti = (const char *)sqlite3_column_text(stmt, 1);
-			const char *pv = (const char *)sqlite3_column_text(stmt, 2);
-			int sc = sqlite3_column_int(stmt, 3);
-			const char *lm = (const char *)sqlite3_column_text(stmt, 4);
-			const char *ws = (const char *)sqlite3_column_text(stmt, 5);
-			const char *st = (const char *)sqlite3_column_text(stmt, 6);
-			const char *pi = (const char *)sqlite3_column_text(stmt, 7);
-			int nfi = sqlite3_column_int(stmt, 8);
-			int kil = sqlite3_column_int(stmt, 9);
-			int ac = sqlite3_column_int(stmt, 10);
-			if (!include_archived && id && id[0] != '\0') {
-				csg_conv_override_t ov_c;
-				if (copy_conv_override_safe(id, &ov_c) && (ov_c.deleted || ov_c.archived == 1)) {
-					continue;
-				}
+	int step_rc = SQLITE_DONE;
+	sqlite3_bind_int(stmt, 1, limit);
+	while ((step_rc = sqlite3_step(stmt)) == SQLITE_ROW && pos + 1536u < out_cap) {
+		const char *id = (const char *)sqlite3_column_text(stmt, 0);
+		const char *ti = (const char *)sqlite3_column_text(stmt, 1);
+		const char *pv = (const char *)sqlite3_column_text(stmt, 2);
+		int sc = sqlite3_column_int(stmt, 3);
+		const char *lm = (const char *)sqlite3_column_text(stmt, 4);
+		const char *ws = (const char *)sqlite3_column_text(stmt, 5);
+		const char *st = (const char *)sqlite3_column_text(stmt, 6);
+		const char *pi = (const char *)sqlite3_column_text(stmt, 7);
+		int nfi = sqlite3_column_int(stmt, 8);
+		int kil = sqlite3_column_int(stmt, 9);
+		int ac = sqlite3_column_int(stmt, 10);
+		if (!include_archived && id && id[0] != '\0') {
+			csg_conv_override_t ov_c;
+			if (copy_conv_override_safe(id, &ov_c) && (ov_c.deleted || ov_c.archived == 1)) {
+				continue;
 			}
-			char lm_norm[96], st_norm[96], ws_json[768];
-			normalize_rfc3339(lm ? lm : "", lm_norm, sizeof(lm_norm));
-			normalize_cascade_status(st ? st : "", st_norm, sizeof(st_norm));
-			(void)format_workspace_uris_json(ws ? ws : "", ws_json, sizeof(ws_json));
-			char eid[128], eti[512], epv[512], elm[96], est[96], epi[128];
-			json_escape_into(id ? id : "", eid, sizeof(eid));
-			json_escape_into(ti ? ti : "", eti, sizeof(eti));
-			json_escape_into(pv ? pv : "", epv, sizeof(epv));
-			json_escape_into(lm_norm, elm, sizeof(elm));
-			json_escape_into(st_norm, est, sizeof(est));
-			json_escape_into(pi ? pi : "", epi, sizeof(epi));
-			int w = snprintf(out_buf + pos, out_cap - pos,
-				"%s{\"conversationId\":\"%s\",\"title\":\"%s\",\"preview\":\"%s\","
-				"\"stepCount\":%d,\"lastModifiedTime\":\"%s\",\"workspaceUris\":%s,"
-				"\"status\":\"%s\",\"projectId\":\"%s\",\"notFullyIdle\":%s,"
-				"\"killed\":%s,\"activeChildren\":%d}",
-				count ? "," : "", eid, eti, epv, sc, elm, ws_json, est, epi,
-				nfi ? "true" : "false", kil ? "true" : "false", ac);
-			if (w > 0 && pos + (size_t)w < out_cap) pos += (size_t)w;
-			count++;
 		}
-		sqlite3_finalize(stmt);
+		char lm_norm[96], st_norm[96], ws_json[768];
+		normalize_rfc3339(lm ? lm : "", lm_norm, sizeof(lm_norm));
+		normalize_cascade_status(st ? st : "", st_norm, sizeof(st_norm));
+		(void)format_workspace_uris_json(ws ? ws : "", ws_json, sizeof(ws_json));
+		char eid[128], eti[512], epv[512], elm[96], est[96], epi[128];
+		json_escape_into(id ? id : "", eid, sizeof(eid));
+		json_escape_into(ti ? ti : "", eti, sizeof(eti));
+		json_escape_into(pv ? pv : "", epv, sizeof(epv));
+		json_escape_into(lm_norm, elm, sizeof(elm));
+		json_escape_into(st_norm, est, sizeof(est));
+		json_escape_into(pi ? pi : "", epi, sizeof(epi));
+		int w = snprintf(out_buf + pos, out_cap - pos,
+			"%s{\"conversationId\":\"%s\",\"title\":\"%s\",\"preview\":\"%s\","
+			"\"stepCount\":%d,\"lastModifiedTime\":\"%s\",\"workspaceUris\":%s,"
+			"\"status\":\"%s\",\"projectId\":\"%s\",\"notFullyIdle\":%s,"
+			"\"killed\":%s,\"activeChildren\":%d}",
+			count ? "," : "", eid, eti, epv, sc, elm, ws_json, est, epi,
+			nfi ? "true" : "false", kil ? "true" : "false", ac);
+		if (w > 0 && pos + (size_t)w < out_cap) pos += (size_t)w;
+		count++;
 	}
-	sqlite3_close(db);
+	bool bad_stmt = (step_rc != SQLITE_ROW && step_rc != SQLITE_DONE && step_rc != SQLITE_BUSY);
+	worker_release_ro_stmt(db, stmt, stmt_owned, bad_stmt, true);
 	snprintf(out_buf + pos, out_cap - pos, "]}");
 	memset(&hctx, 0, sizeof(hctx));
 	hctx.method = raw_path;
@@ -13243,6 +13545,88 @@ static bool try_serve_list_conversations_fastpath(
 	(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
 	send_json(cfd, 200, "OK", out_buf);
 	free(out_buf);
+	return true;
+}
+
+static bool try_serve_get_conversation_fastpath(
+	int cfd,
+	const char *method,
+	const char *raw_path,
+	const char *body,
+	size_t body_len
+) {
+	if (strcmp(method, "POST") != 0 ||
+	    strcmp(raw_path, "/product.v1.ConversationService/GetConversation") != 0) {
+		return false;
+	}
+	csg_hook_ctx_t hctx;
+	memset(&hctx, 0, sizeof(hctx));
+	hctx.method = raw_path;
+	hctx.method_len = strlen(raw_path);
+	if (daemon_hook_dispatch(CSG_HOOK_RPC_IN, &hctx) == CSG_HOOK_BLOCK) {
+		send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"blocked_by_hook\"}");
+		return true;
+	}
+	(void)body_len;
+	char cid[128] = "";
+	if (!body ||
+	    (!extract_json_str(body, "conversationId", cid, sizeof(cid)) &&
+	     !extract_json_str(body, "id", cid, sizeof(cid)))) {
+		send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_conversation_id\"}");
+		return true;
+	}
+	char db_path[1024];
+	(void)csg_conv_db_path(db_path, sizeof(db_path));
+	sqlite3 *db = NULL;
+	sqlite3_stmt *stmt = NULL;
+	bool stmt_owned = false;
+	if (!worker_get_ro_db_and_stmt(db_path, false, &db, &stmt, &stmt_owned)) {
+		send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
+		return true;
+	}
+	sqlite3_bind_text(stmt, 1, cid, -1, SQLITE_STATIC);
+	int step_rc = sqlite3_step(stmt);
+	bool found = false;
+	char out_buf[4096];
+	if (step_rc == SQLITE_ROW) {
+		found = true;
+		const char *id = (const char *)sqlite3_column_text(stmt, 0);
+		const char *ti = (const char *)sqlite3_column_text(stmt, 1);
+		const char *pv = (const char *)sqlite3_column_text(stmt, 2);
+		int sc = sqlite3_column_int(stmt, 3);
+		const char *lm = (const char *)sqlite3_column_text(stmt, 4);
+		const char *ws = (const char *)sqlite3_column_text(stmt, 5);
+		const char *st = (const char *)sqlite3_column_text(stmt, 6);
+		const char *pi = (const char *)sqlite3_column_text(stmt, 7);
+		int nfi = sqlite3_column_int(stmt, 8);
+		int kil = sqlite3_column_int(stmt, 9);
+		char lm_norm[96], st_norm[96], ws_json[768];
+		normalize_rfc3339(lm ? lm : "", lm_norm, sizeof(lm_norm));
+		normalize_cascade_status(st ? st : "", st_norm, sizeof(st_norm));
+		(void)format_workspace_uris_json(ws ? ws : "", ws_json, sizeof(ws_json));
+		char eid[128], eti[512], epv[512], elm[96], est[96], epi[128];
+		json_escape_into(id ? id : "", eid, sizeof(eid));
+		json_escape_into(ti ? ti : "", eti, sizeof(eti));
+		json_escape_into(pv ? pv : "", epv, sizeof(epv));
+		json_escape_into(lm_norm, elm, sizeof(elm));
+		json_escape_into(st_norm, est, sizeof(est));
+		json_escape_into(pi ? pi : "", epi, sizeof(epi));
+		snprintf(out_buf, sizeof(out_buf),
+			"{\"conversation\":{\"conversationId\":\"%s\",\"title\":\"%s\","
+			"\"preview\":\"%s\",\"stepCount\":%d,\"lastModifiedTime\":\"%s\","
+			"\"workspaceUris\":%s,\"status\":\"%s\",\"projectId\":\"%s\","
+			"\"notFullyIdle\":%s,\"killed\":%s}}",
+			eid, eti, epv, sc, elm, ws_json, est, epi,
+			nfi ? "true" : "false", kil ? "true" : "false");
+	}
+	bool bad_stmt = (step_rc != SQLITE_ROW && step_rc != SQLITE_DONE && step_rc != SQLITE_BUSY);
+	worker_release_ro_stmt(db, stmt, stmt_owned, bad_stmt, false);
+	memset(&hctx, 0, sizeof(hctx));
+	hctx.method = raw_path;
+	hctx.method_len = strlen(raw_path);
+	(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
+	if (found) send_json(cfd, 200, "OK", out_buf);
+	else send_json(cfd, 404, "Not Found", "{\"conversation\":null}");
 	return true;
 }
 static csg_orch_client_t  g_main_orch_cli;
@@ -13452,6 +13836,7 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 	}
 
 	if (strcmp(raw_path, "/api/conversations/stream") == 0) {
+		worker_set_keep_alive(false);
 		char cid[80] = "", lim_s[16] = "", bef_s[32] = "", since_s[32] = "";
 		extract_query_param(query_str, "id", cid, sizeof(cid));
 		extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
@@ -13601,6 +13986,7 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 	}
 
 	if (strncmp(raw_path, "/api/stickers/", 14) == 0) {
+		worker_set_keep_alive(false);
 		const char *sname = raw_path + 14;
 		if (!is_valid_sticker_filename(sname)) {
 			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_sticker_name\"}");
@@ -13650,6 +14036,7 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 	}
 
 	if (strcmp(raw_path, "/api/attachments") == 0) {
+		worker_set_keep_alive(false);
 		char p_raw[512] = "", p_dec[512] = "";
 		extract_query_param(query_str, "path", p_raw, sizeof(p_raw));
 		url_decode_into(p_raw, p_dec, sizeof(p_dec));
@@ -14290,313 +14677,311 @@ static bool try_handle_ag_proxy(
 static void handle_client_fd_locked(int cfd, const char *method, const char *raw_path, const char *query_str, const char *body, size_t body_len, bool is_mutating);
 
 static void *daemon_worker_thread(void *arg) {
-	(void)arg;
+	int worker_id = (int)(intptr_t)arg;
+	g_worker_id = worker_id;
 	for (;;) {
 		int cfd = pool_pop_fd();
 		if (cfd < 0) break;
 
-		struct timeval sock_tv;
-		sock_tv.tv_sec = 5;
-		sock_tv.tv_usec = 0;
-		setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &sock_tv, sizeof(sock_tv));
-		setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &sock_tv, sizeof(sock_tv));
+		struct timeval rcv_tv;
+		rcv_tv.tv_sec = 2;
+		rcv_tv.tv_usec = 0;
+		struct timeval snd_tv;
+		snd_tv.tv_sec = 5;
+		snd_tv.tv_usec = 0;
+		setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &rcv_tv, sizeof(rcv_tv));
+		setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &snd_tv, sizeof(snd_tv));
+		int nodelay_one = 1;
+		(void)setsockopt(cfd, IPPROTO_TCP, TCP_NODELAY, &nodelay_one, sizeof(nodelay_one));
 
-		char small_req[16384];
-		ssize_t n = 0;
-		const char *hdr_end = NULL;
-		uint64_t hdr_deadline = now_epoch_ms() + 5000ULL;
-		bool hdr_overflow = false;
-		for (;;) {
-			if ((size_t)n >= sizeof(small_req) - 1u) {
-				hdr_overflow = true;
-				break;
-			}
-			if (now_epoch_ms() >= hdr_deadline) {
-				break;
-			}
-			ssize_t r = recv(cfd, small_req + n, (sizeof(small_req) - 1u) - (size_t)n, 0);
-			if (r < 0) {
-				if (errno == EINTR) continue;
-				break;
-			}
-			if (r == 0) break;
-			n += r;
-			small_req[n] = '\0';
-			hdr_end = strstr(small_req, "\r\n\r\n");
-			if (hdr_end) break;
-		}
-		if (n <= 0) {
-			close(cfd);
-			continue;
-		}
-		if (memchr(small_req, '\0', (size_t)n) != NULL) {
-			send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"null_byte_rejected\"}");
-			close(cfd);
-			continue;
-		}
-		if (hdr_overflow && !hdr_end) {
-			send_json(cfd, 431, "Request Header Fields Too Large",
-			          "{\"ok\":false,\"error\":\"headers_too_large\"}");
-			close(cfd);
-			continue;
-		}
-		if (!hdr_end) {
-			send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"incomplete_headers\"}");
-			close(cfd);
-			continue;
-		}
-		size_t hdr_bytes = (size_t)((hdr_end + 4) - small_req);
-		if (count_http_header(small_req, hdr_end, "Transfer-Encoding") > 0) {
-			send_json(cfd, 400, "Bad Request",
-			          "{\"ok\":false,\"error\":\"transfer_encoding_rejected\"}");
-			close(cfd);
-			continue;
-		}
-		const size_t max_body_limit = (12u * 1024u * 1024u) - 1u - hdr_bytes;
-		size_t expected_body = 0u;
-		const char *cl_err = NULL;
-		if (!parse_strict_content_length(small_req, hdr_end, max_body_limit, &expected_body, &cl_err)) {
-			char cl_resp[128];
-			snprintf(cl_resp, sizeof(cl_resp), "{\"ok\":false,\"error\":\"%s\"}",
-			         cl_err ? cl_err : "invalid_content_length");
-			send_json(cfd, 400, "Bad Request", cl_resp);
-			close(cfd);
-			continue;
-		}
+		bool close_cfd = true;
+		for (int ka_req = 0; ka_req < 64; ka_req++) {
+			worker_set_keep_alive(false);
+			g_req_content_type[0] = '\0';
 
-		char method[16] = "";
-		char raw_path[512] = "";
-		if (sscanf(small_req, "%15s %511s", method, raw_path) != 2) {
+			char small_req[16384];
+			ssize_t n = 0;
+			const char *hdr_end = NULL;
+			uint64_t hdr_deadline = now_epoch_ms() + 2000ULL;
+			bool hdr_overflow = false;
+			for (;;) {
+				if ((size_t)n >= sizeof(small_req) - 1u) {
+					hdr_overflow = true;
+					break;
+				}
+				if (now_epoch_ms() >= hdr_deadline) {
+					break;
+				}
+				ssize_t r = recv(cfd, small_req + n, (sizeof(small_req) - 1u) - (size_t)n, 0);
+				if (r < 0) {
+					if (errno == EINTR) continue;
+					break;
+				}
+				if (r == 0) break;
+				n += r;
+				small_req[n] = '\0';
+				hdr_end = strstr(small_req, "\r\n\r\n");
+				if (hdr_end) break;
+			}
+			if (n <= 0) {
+				break;
+			}
+			if (memchr(small_req, '\0', (size_t)n) != NULL) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"null_byte_rejected\"}");
+				break;
+			}
+			if (hdr_overflow && !hdr_end) {
+				send_json(cfd, 431, "Request Header Fields Too Large",
+				          "{\"ok\":false,\"error\":\"headers_too_large\"}");
+				break;
+			}
+			if (!hdr_end) {
+				if (ka_req == 0) {
+					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"incomplete_headers\"}");
+				}
+				break;
+			}
+			size_t hdr_bytes = (size_t)((hdr_end + 4) - small_req);
+			if (count_http_header(small_req, hdr_end, "Transfer-Encoding") > 0) {
+				send_json(cfd, 400, "Bad Request",
+				          "{\"ok\":false,\"error\":\"transfer_encoding_rejected\"}");
+				break;
+			}
+			const size_t max_body_limit = (12u * 1024u * 1024u) - 1u - hdr_bytes;
+			size_t expected_body = 0u;
+			const char *cl_err = NULL;
+			if (!parse_strict_content_length(small_req, hdr_end, max_body_limit, &expected_body, &cl_err)) {
+				char cl_resp[128];
+				snprintf(cl_resp, sizeof(cl_resp), "{\"ok\":false,\"error\":\"%s\"}",
+				         cl_err ? cl_err : "invalid_content_length");
+				send_json(cfd, 400, "Bad Request", cl_resp);
+				break;
+			}
+
+			char method[16] = "";
+			char raw_path[512] = "";
+			if (sscanf(small_req, "%15s %511s", method, raw_path) != 2) {
+				set_cors_origin_from_req(small_req);
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"bad_request\"}");
+				break;
+			}
+			if (count_http_header(small_req, hdr_end, "Host") != 1 ||
+			    count_http_header(small_req, hdr_end, "Origin") > 1 ||
+			    count_http_header(small_req, hdr_end, "Authorization") > 1 ||
+			    count_http_header(small_req, hdr_end, "Sec-Fetch-Site") > 1) {
+				send_json(cfd, 400, "Bad Request",
+				          "{\"ok\":false,\"error\":\"duplicate_or_missing_header\"}");
+				break;
+			}
 			set_cors_origin_from_req(small_req);
-			send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"bad_request\"}");
-			close(cfd);
-			continue;
-		}
-		if (count_http_header(small_req, hdr_end, "Host") != 1 ||
-		    count_http_header(small_req, hdr_end, "Origin") > 1 ||
-		    count_http_header(small_req, hdr_end, "Authorization") > 1 ||
-		    count_http_header(small_req, hdr_end, "Sec-Fetch-Site") > 1) {
-			send_json(cfd, 400, "Bad Request",
-			          "{\"ok\":false,\"error\":\"duplicate_or_missing_header\"}");
-			close(cfd);
-			continue;
-		}
-		set_cors_origin_from_req(small_req);
 
-		/* Security gate 1: Host allowlist (anti-DNS-rebinding) */
-		char req_host[160] = "";
-		if (!extract_http_header(small_req, "Host", req_host, sizeof(req_host)) ||
-		    !is_allowed_host(req_host)) {
-			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_host\"}");
-			close(cfd);
-			continue;
-		}
+			bool want_ka = (ka_req + 1 < 64) && http_req_wants_keep_alive(small_req, hdr_end);
 
-		/* Security gate 2: reject ?token= query parameters (case-insensitive) */
-		char query_str[512] = "";
-		char *q = strchr(raw_path, '?');
-		if (q) {
-			if (has_query_token_param(q)) {
-				send_json(cfd, 401, "Unauthorized",
-				          "{\"ok\":false,\"error\":\"query_token_rejected\"}");
-				close(cfd);
-				continue;
+			/* Security gate 1: Host allowlist (anti-DNS-rebinding) */
+			char req_host[160] = "";
+			if (!extract_http_header(small_req, "Host", req_host, sizeof(req_host)) ||
+			    !is_allowed_host(req_host)) {
+				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_host\"}");
+				break;
 			}
-			snprintf(query_str, sizeof(query_str), "%s", q + 1);
-			*q = '\0';
-		}
 
-		if (strcmp(method, "OPTIONS") == 0) {
-			send_options_204(cfd);
-			close(cfd);
-			continue;
-		}
-
-		/* Security gate 3: strict Origin, CSRF & bearer auth enforcement */
-		char req_origin[160] = "";
-		char req_sfs[64] = "";
-		char req_csrf[32] = "";
-		bool has_origin = extract_http_header(small_req, "Origin", req_origin, sizeof(req_origin));
-		bool has_sfs = extract_http_header(small_req, "Sec-Fetch-Site", req_sfs, sizeof(req_sfs));
-		bool has_csrf = extract_http_header(small_req, "X-CSG-CSRF", req_csrf, sizeof(req_csrf));
-		bool is_mutating = (strcmp(method, "POST") == 0 ||
-		                    strcmp(method, "PUT") == 0 ||
-		                    strcmp(method, "PATCH") == 0 ||
-		                    strcmp(method, "DELETE") == 0);
-		bool has_bearer = has_valid_bearer_token(small_req);
-		if (is_mutating) {
-			if (has_origin && !is_allowed_origin(req_origin)) {
-				send_json(cfd, 403, "Forbidden",
-				          "{\"ok\":false,\"error\":\"cross_origin_rejected\"}");
-				close(cfd);
-				continue;
-			}
-			if (has_sfs && strcasecmp(req_sfs, "cross-site") == 0) {
-				send_json(cfd, 403, "Forbidden",
-				          "{\"ok\":false,\"error\":\"cross_site_rejected\"}");
-				close(cfd);
-				continue;
-			}
-			if (g_orch_api_token[0] != '\0') {
-				if (!has_bearer) {
+			/* Security gate 2: reject ?token= query parameters (case-insensitive) */
+			char query_str[512] = "";
+			char *q = strchr(raw_path, '?');
+			if (q) {
+				if (has_query_token_param(q)) {
 					send_json(cfd, 401, "Unauthorized",
-					          "{\"ok\":false,\"error\":\"bearer_auth_required\"}");
-					close(cfd);
-					continue;
+					          "{\"ok\":false,\"error\":\"query_token_rejected\"}");
+					break;
 				}
-			} else if (!has_origin && !(has_csrf && strcmp(req_csrf, "1") == 0)) {
-				char ls_csrf_hdr[256] = "";
-				bool is_auth_mint = (strcmp(method, "POST") == 0 && strcmp(raw_path, "/auth/mint") == 0);
-				bool has_valid_ls_csrf =
-					(extract_http_header(small_req, "x-codeium-csrf-token", ls_csrf_hdr, sizeof(ls_csrf_hdr)) ||
-					 extract_http_header(small_req, "x-antigravity-csrf-token", ls_csrf_hdr, sizeof(ls_csrf_hdr))) &&
-					g_ls_csrf_token[0] != '\0' && ct_str_eq(ls_csrf_hdr, g_ls_csrf_token);
-				if (!is_auth_mint && !has_valid_ls_csrf) {
+				snprintf(query_str, sizeof(query_str), "%s", q + 1);
+				*q = '\0';
+			}
+
+			if (strcmp(method, "OPTIONS") == 0) {
+				send_options_204(cfd);
+				break;
+			}
+
+			/* Security gate 3: strict Origin, CSRF & bearer auth enforcement */
+			char req_origin[160] = "";
+			char req_sfs[64] = "";
+			char req_csrf[32] = "";
+			bool has_origin = extract_http_header(small_req, "Origin", req_origin, sizeof(req_origin));
+			bool has_sfs = extract_http_header(small_req, "Sec-Fetch-Site", req_sfs, sizeof(req_sfs));
+			bool has_csrf = extract_http_header(small_req, "X-CSG-CSRF", req_csrf, sizeof(req_csrf));
+			bool is_mutating = (strcmp(method, "POST") == 0 ||
+			                    strcmp(method, "PUT") == 0 ||
+			                    strcmp(method, "PATCH") == 0 ||
+			                    strcmp(method, "DELETE") == 0);
+			bool has_bearer = has_valid_bearer_token(small_req);
+			if (is_mutating) {
+				if (has_origin && !is_allowed_origin(req_origin)) {
 					send_json(cfd, 403, "Forbidden",
-					          "{\"ok\":false,\"error\":\"csrf_proof_required\"}");
-					close(cfd);
-					continue;
+					          "{\"ok\":false,\"error\":\"cross_origin_rejected\"}");
+					break;
+				}
+				if (has_sfs && strcasecmp(req_sfs, "cross-site") == 0) {
+					send_json(cfd, 403, "Forbidden",
+					          "{\"ok\":false,\"error\":\"cross_site_rejected\"}");
+					break;
+				}
+				if (g_orch_api_token[0] != '\0') {
+					if (!has_bearer) {
+						send_json(cfd, 401, "Unauthorized",
+						          "{\"ok\":false,\"error\":\"bearer_auth_required\"}");
+						break;
+					}
+				} else if (!has_origin && !(has_csrf && strcmp(req_csrf, "1") == 0)) {
+					char ls_csrf_hdr[256] = "";
+					bool is_auth_mint = (strcmp(method, "POST") == 0 && strcmp(raw_path, "/auth/mint") == 0);
+					bool has_valid_ls_csrf =
+						(extract_http_header(small_req, "x-codeium-csrf-token", ls_csrf_hdr, sizeof(ls_csrf_hdr)) ||
+						 extract_http_header(small_req, "x-antigravity-csrf-token", ls_csrf_hdr, sizeof(ls_csrf_hdr))) &&
+						g_ls_csrf_token[0] != '\0' && ct_str_eq(ls_csrf_hdr, g_ls_csrf_token);
+					if (!is_auth_mint && !has_valid_ls_csrf) {
+						send_json(cfd, 403, "Forbidden",
+						          "{\"ok\":false,\"error\":\"csrf_proof_required\"}");
+						break;
+					}
+				}
+			} else if (strcmp(method, "GET") == 0 && has_sfs && strcasecmp(req_sfs, "cross-site") == 0) {
+				if (!has_origin || !is_allowed_origin(req_origin)) {
+					send_json(cfd, 403, "Forbidden",
+					          "{\"ok\":false,\"error\":\"cross_site_rejected\"}");
+					break;
 				}
 			}
-		} else if (strcmp(method, "GET") == 0 && has_sfs && strcasecmp(req_sfs, "cross-site") == 0) {
-			if (!has_origin || !is_allowed_origin(req_origin)) {
-				send_json(cfd, 403, "Forbidden",
-				          "{\"ok\":false,\"error\":\"cross_site_rejected\"}");
-				close(cfd);
-				continue;
+			if (g_orch_api_token[0] != '\0' && is_ag_proxy_path(raw_path) && !has_bearer) {
+				send_json(cfd, 401, "Unauthorized",
+				          "{\"ok\":false,\"error\":\"bearer_auth_required\"}");
+				break;
 			}
-		}
-		if (g_orch_api_token[0] != '\0' && is_ag_proxy_path(raw_path) && !has_bearer) {
-			send_json(cfd, 401, "Unauthorized",
-			          "{\"ok\":false,\"error\":\"bearer_auth_required\"}");
-			close(cfd);
-			continue;
-		}
 
-		/* Wave 214: real Antigravity 2.43.1 mint/mods/HTTP+WS proxy (lock-free) */
-		if (try_handle_ag_mint(cfd, method, raw_path)) {
-			close(cfd);
-			continue;
-		}
-		if (try_serve_ag_mod(cfd, method, raw_path)) {
-			close(cfd);
-			continue;
-		}
-		if (try_handle_agy_29413_proxy(cfd, method, raw_path, query_str, small_req, (size_t)n, hdr_end, expected_body)) {
-			close(cfd);
-			continue;
-		}
-		if (try_handle_standalone_connect_ws(cfd, method, raw_path, small_req)) {
-			close(cfd);
-			continue;
-		}
-		bool ag_keep_open = false;
-		if (try_handle_ag_proxy(cfd, method, raw_path, query_str, small_req, (size_t)n, hdr_end, expected_body, &ag_keep_open)) {
-			if (!ag_keep_open) close(cfd);
-			continue;
-		}
-
-		/* Lock-free fast path for Antigravity Desktop /auth/mint bootstrap */
-		if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/auth/mint") == 0) {
-			char origin_hdr[256] = "";
-			if (extract_http_header(small_req, "Origin", origin_hdr, sizeof(origin_hdr)) &&
-			    origin_hdr[0] != '\0') {
-				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"origin_forbidden\"}");
-				close(cfd);
-				continue;
+			/* Wave 214: real Antigravity 2.43.1 mint/mods/HTTP+WS proxy (lock-free) */
+			if (try_handle_ag_mint(cfd, method, raw_path)) {
+				break;
 			}
-			char csrf_hdr[256] = "";
-			if (!extract_http_header(small_req, "x-codeium-csrf-token", csrf_hdr, sizeof(csrf_hdr))) {
-				(void)extract_http_header(small_req, "x-antigravity-csrf-token", csrf_hdr, sizeof(csrf_hdr));
+			if (try_serve_ag_mod(cfd, method, raw_path)) {
+				break;
 			}
-			if (g_ls_csrf_token[0] == '\0' || !ct_str_eq(csrf_hdr, g_ls_csrf_token)) {
-				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_csrf_token\"}");
-				close(cfd);
-				continue;
+			if (try_handle_agy_29413_proxy(cfd, method, raw_path, query_str, small_req, (size_t)n, hdr_end, expected_body)) {
+				break;
 			}
-			csg_hook_ctx_t hctx;
-			memset(&hctx, 0, sizeof(hctx));
-			hctx.method = raw_path;
-			hctx.method_len = strlen(raw_path);
-			if (daemon_hook_dispatch(CSG_HOOK_AUTH_MINT, &hctx) == CSG_HOOK_BLOCK) {
-				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"blocked_by_hook\"}");
-				close(cfd);
-				continue;
+			if (try_handle_standalone_connect_ws(cfd, method, raw_path, small_req)) {
+				break;
 			}
-			char mint_json[320];
-			snprintf(mint_json, sizeof(mint_json),
-			         "{\"bootstrapToken\":\"%s\"}", g_ls_bootstrap_token);
-			send_json(cfd, 200, "OK", mint_json);
-			close(cfd);
-			continue;
-		}
+			bool ag_keep_open = false;
+			if (try_handle_ag_proxy(cfd, method, raw_path, query_str, small_req, (size_t)n, hdr_end, expected_body, &ag_keep_open)) {
+				if (ag_keep_open) close_cfd = false;
+				break;
+			}
 
-		if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/") == 0 && accept_prefers_html(small_req)) {
-			send_root_html(cfd);
-			close(cfd);
-			continue;
-		}
-
-		/* Lock-free fast path for media/attachments/stickers so images NEVER wait on slow routes */
-		if (try_serve_lockfree_fastpath(cfd, method, raw_path, query_str)) {
-			close(cfd);
-			continue;
-		}
-
-		/* Read any remaining request body BEFORE acquiring g_daemon_mu so slow clients never stall locked routes. */
-		char *heap_req = NULL;
-		char *req_buf = small_req;
-		if (hdr_end && expected_body > 0u) {
-			size_t max_req = (12u * 1024u * 1024u) - 1u;
-			size_t target_total = hdr_bytes + expected_body;
-			if (target_total > max_req) target_total = max_req;
-			if (target_total > sizeof(small_req) - 1u) {
-				heap_req = (char *)malloc(target_total + 1u);
-				if (!heap_req) {
-					send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"oom\"}");
-					close(cfd);
-					continue;
+			/* Lock-free fast path for Antigravity Desktop /auth/mint bootstrap */
+			if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/auth/mint") == 0) {
+				char origin_hdr[256] = "";
+				if (extract_http_header(small_req, "Origin", origin_hdr, sizeof(origin_hdr)) &&
+				    origin_hdr[0] != '\0') {
+					send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"origin_forbidden\"}");
+					break;
 				}
-				memcpy(heap_req, small_req, (size_t)n);
-				req_buf = heap_req;
+				char csrf_hdr[256] = "";
+				if (!extract_http_header(small_req, "x-codeium-csrf-token", csrf_hdr, sizeof(csrf_hdr))) {
+					(void)extract_http_header(small_req, "x-antigravity-csrf-token", csrf_hdr, sizeof(csrf_hdr));
+				}
+				if (g_ls_csrf_token[0] == '\0' || !ct_str_eq(csrf_hdr, g_ls_csrf_token)) {
+					send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_csrf_token\"}");
+					break;
+				}
+				csg_hook_ctx_t hctx;
+				memset(&hctx, 0, sizeof(hctx));
+				hctx.method = raw_path;
+				hctx.method_len = strlen(raw_path);
+				if (daemon_hook_dispatch(CSG_HOOK_AUTH_MINT, &hctx) == CSG_HOOK_BLOCK) {
+					send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"blocked_by_hook\"}");
+					break;
+				}
+				char mint_json[320];
+				snprintf(mint_json, sizeof(mint_json),
+				         "{\"bootstrapToken\":\"%s\"}", g_ls_bootstrap_token);
+				send_json(cfd, 200, "OK", mint_json);
+				break;
 			}
-			while ((size_t)n < target_total) {
-				ssize_t more = recv(cfd, req_buf + n, target_total - (size_t)n, 0);
-				if (more <= 0) break;
-				n += more;
-			}
-			req_buf[n] = '\0';
-		}
 
-		const char *body = strstr(req_buf, "\r\n\r\n");
-		size_t body_len = 0u;
-		if (body) {
-			body += 4;
-			body_len = (size_t)((req_buf + n) - body);
-		} else {
-			body = "";
-		}
-		if (try_serve_list_conversations_fastpath(cfd, method, raw_path, body, body_len)) {
-			free(heap_req);
-			close(cfd);
-			continue;
-		}
-		/* Never allow slow locked routes to starve the 64-worker pool: cap waiters so lock-free fastpath always has workers. */
-		if (atomic_fetch_add_explicit(&g_locked_waiters, 1, memory_order_acq_rel) >= CSG_MAX_LOCKED_WAITERS) {
+			if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/") == 0 && accept_prefers_html(small_req)) {
+				send_root_html(cfd);
+				break;
+			}
+
+			/* Lock-free fast path for media/attachments/stickers so images NEVER wait on slow routes */
+			bool exact_req_bytes = ((size_t)n == hdr_bytes + expected_body);
+			worker_set_keep_alive(want_ka && exact_req_bytes);
+			if (try_serve_lockfree_fastpath(cfd, method, raw_path, query_str)) {
+				if (worker_get_keep_alive()) continue;
+				break;
+			}
+			worker_set_keep_alive(false);
+
+			/* Read any remaining request body BEFORE acquiring g_daemon_mu so slow clients never stall locked routes. */
+			char *heap_req = NULL;
+			char *req_buf = small_req;
+			if (hdr_end && expected_body > 0u) {
+				size_t max_req = (12u * 1024u * 1024u) - 1u;
+				size_t target_total = hdr_bytes + expected_body;
+				if (target_total > max_req) target_total = max_req;
+				if (target_total > sizeof(small_req) - 1u) {
+					heap_req = (char *)malloc(target_total + 1u);
+					if (!heap_req) {
+						send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"oom\"}");
+						break;
+					}
+					memcpy(heap_req, small_req, (size_t)n);
+					req_buf = heap_req;
+				}
+				while ((size_t)n < target_total) {
+					ssize_t more = recv(cfd, req_buf + n, target_total - (size_t)n, 0);
+					if (more <= 0) break;
+					n += more;
+				}
+				req_buf[n] = '\0';
+			}
+
+			const char *body = strstr(req_buf, "\r\n\r\n");
+			size_t body_len = 0u;
+			if (body) {
+				body += 4;
+				body_len = (size_t)((req_buf + n) - body);
+			} else {
+				body = "";
+			}
+			exact_req_bytes = ((size_t)n == hdr_bytes + expected_body);
+			worker_set_keep_alive(want_ka && exact_req_bytes);
+			if (try_serve_list_conversations_fastpath(cfd, method, raw_path, body, body_len) ||
+			    try_serve_get_conversation_fastpath(cfd, method, raw_path, body, body_len)) {
+				free(heap_req);
+				if (worker_get_keep_alive()) continue;
+				break;
+			}
+			worker_set_keep_alive(false);
+
+			/* Never allow slow locked routes to starve the worker pool: cap waiters so lock-free fastpath always has workers. */
+			if (atomic_fetch_add_explicit(&g_locked_waiters, 1, memory_order_acq_rel) >= CSG_MAX_LOCKED_WAITERS) {
+				atomic_fetch_sub_explicit(&g_locked_waiters, 1, memory_order_acq_rel);
+				free(heap_req);
+				send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"daemon_busy\"}");
+				break;
+			}
+			/* Acquire daemon mutex for routes using shared static buffers / mutable state */
+			pthread_mutex_lock(&g_daemon_mu);
 			atomic_fetch_sub_explicit(&g_locked_waiters, 1, memory_order_acq_rel);
+			handle_client_fd_locked(cfd, method, raw_path, query_str, body, body_len, is_mutating);
+			pthread_mutex_unlock(&g_daemon_mu);
 			free(heap_req);
-			send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"daemon_busy\"}");
-			close(cfd);
-			continue;
+			break;
 		}
-		/* Acquire daemon mutex for routes using shared static buffers / mutable state */
-		pthread_mutex_lock(&g_daemon_mu);
-		atomic_fetch_sub_explicit(&g_locked_waiters, 1, memory_order_acq_rel);
-		handle_client_fd_locked(cfd, method, raw_path, query_str, body, body_len, is_mutating);
-		pthread_mutex_unlock(&g_daemon_mu);
-		free(heap_req);
-		close(cfd);
+		if (close_cfd) close(cfd);
 	}
+	worker_state_cleanup(worker_id);
 	return NULL;
 }
 
@@ -19663,7 +20048,7 @@ int main(int argc, char **argv) {
 	pthread_t workers[CSG_POOL_WORKERS];
 	int started_workers = 0;
 	for (int i = 0; i < CSG_POOL_WORKERS; i++) {
-		int rc = pthread_create(&workers[i], &w_attr, daemon_worker_thread, NULL);
+		int rc = pthread_create(&workers[i], &w_attr, daemon_worker_thread, (void *)(intptr_t)i);
 		if (rc == 0) {
 			started_workers++;
 		} else {

@@ -225,3 +225,19 @@ Entries are append-only, plain ASCII, and short. Record one entry per distinct m
 - Root cause: `src/app/csg_main.c` only ran `csg_ide_init_buffer` + `csg_ide_tick` and printed readiness; no native desktop window backend was wired into `main()`.
 - Fix or rule: added `src/app/csg_desktop_window.{h,c}` (Linux GTK3+WebKit2GTK via `dlopen` with Chromium `--app=`/`xdg-open` fallback, macOS app-window/`open`, Windows Edge/Chrome `--app=`/`ShellExecuteA`), wired default launch in `csg_main.c` (`--headless` preserves CLI readiness mode), and updated `install.sh` to symlink `$BIN_DIR/darkmatter -> cantseegravity`.
 - Prevention: verify default no-flag execution of any desktop binary opens a real window (or fails loudly when no display is attached) before publishing a release.
+
+## 2026-12-30 - Policer killed dm-keepalive-sqlite for silent/idle-unfinished breach
+
+- What went wrong: `dm-keepalive-sqlite` edited `src/orchestrator/csg_orch_daemon.c` (mtime `2026-12-30 23:54:15`) and transitioned to `waiting` with zero board posts (`last_read_seq: 1026`, no `last_post_seq`).
+- Symptom: At `2026-12-31T04:56:05Z`, silent time was 199s vs `maxSilentMs = 180s`, and idle time since the last edit was 110s (observed `waiting` continuously from `04:55:17Z` to `04:56:05Z`) vs `maxIdleUnfinishedMs = 60s`.
+- Root cause: Worker parked in `waiting` after partial or unreported edits without posting `[done]` or a status update.
+- Fix or rule: Escalated `dm-keepalive-sqlite` to coordinator for immediate `swarm{action:"kill", name:"dm-keepalive-sqlite"}` (subagent Policer is not a swarm member and cannot call `swarm{action:"kill"}` directly) and asked coordinator to inspect/salvage `src/orchestrator/csg_orch_daemon.c` before replacing.
+- Prevention: Require replacement briefs to post `[done]` with exact diff/test output before entering `waiting` or ending the turn.
+
+## 2026-12-30 - Policer escalated dm-keepalive-fix for silent/idle-unfinished breach (2nd replacement)
+
+- What went wrong: Replacement worker `dm-keepalive-fix` (brief #1031 at `2026-12-30 23:56:30`) edited `src/orchestrator/csg_orch_daemon.c` (mtime `2026-12-30 23:58:12`) and entered `waiting` with zero board posts (`last_read_seq: 1031`, no `last_post_seq`).
+- Symptom: At `2026-12-31T04:59:41Z`, silent time was 191s vs `maxSilentMs = 180s`, and idle time since the last edit was 89s vs `maxIdleUnfinishedMs = 60s`. Same failure mode as `dm-keepalive-sqlite`.
+- Root cause: Two consecutive workers on `csg_orch_daemon.c` parked in `waiting` right after editing without calling the board post tool.
+- Fix or rule: Escalated `dm-keepalive-fix` to coordinator for immediate `swarm{action:"kill", name:"dm-keepalive-fix"}` and noted `maxReplacementsPerTask = 2` is reached; recommend coordinator inspect/verify `src/orchestrator/csg_orch_daemon.c` directly or hand it to `wave3-verifier`.
+- Prevention: Do not spawn a 3rd worker on the same brief without checking why workers park silently after editing `csg_orch_daemon.c`.

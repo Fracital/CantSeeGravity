@@ -96,6 +96,140 @@ const csg_ls_pb_field_t *csg_ls_rpc_resp_fields(const csg_ls_rpc_entry_t *e, siz
 	return &k_ls_resp_fields[e->resp_field_off];
 }
 
+static bool ls_write_varint_field(csg_pb_writer_t *w, uint32_t field_num, uint64_t v) {
+	return csg_pb_write_tag(w, field_num, CSG_PB_WIRE_VARINT) && csg_pb_write_varint(w, v);
+}
+
+static bool ls_write_bytes(csg_pb_writer_t *w, uint32_t field_num, const uint8_t *data, size_t len) {
+	if (!csg_pb_write_tag(w, field_num, CSG_PB_WIRE_LEN)) return false;
+	if (!csg_pb_write_varint(w, (uint64_t)len)) return false;
+	if (len > 0u) {
+		if (w->pos + len > w->cap) {
+			w->overflow = true;
+			return false;
+		}
+		memcpy(w->buf + w->pos, data, len);
+		w->pos += len;
+	}
+	return true;
+}
+
+static bool ls_has_active_auth(const csg_ls_rpc_ctx_t *ctx, const csg_account_t **out_pri) {
+	const csg_account_t *pri = ctx->accounts ? csg_accounts_select_for_ide(ctx->accounts) : NULL;
+	if (out_pri) *out_pri = pri;
+	if (!ctx->logged_in) return false;
+	if (ctx->accounts) return (pri != NULL && pri->state == CSG_ACCT_ACTIVE);
+	return true;
+}
+
+static bool ls_is_paid_tier(const char *plan_tier) {
+	if (!plan_tier || !plan_tier[0]) return false;
+	if (strcmp(plan_tier, "free") == 0 || strcmp(plan_tier, "Free") == 0) return false;
+	return true;
+}
+
+static bool ls_write_mendel_flag(csg_pb_writer_t *ew, const char *key, bool enabled) {
+	uint8_t entry_buf[128];
+	csg_pb_writer_t kw;
+	csg_pb_writer_init(&kw, entry_buf, sizeof(entry_buf));
+	if (!csg_pb_write_string(&kw, 1u, key)) return false;
+	if (!ls_write_varint_field(&kw, 2u, enabled ? 1u : 0u)) return false;
+	return !kw.overflow && ls_write_bytes(ew, 1u, entry_buf, kw.pos);
+}
+
+/*
+ * Real FDP-verified protobuf3 encoders for the 4 P0 auth/status/flags RPCs:
+ *   - GetAuthStatusResponse:  #1 AuthResult (LEN)
+ *   - HasAuthTokenResponse:   #1..#11 scalar flags and session_generation
+ *   - GetUserStatusResponse:  #1 UserStatus (LEN), #2 PlanInfo (LEN)
+ *   - GetMendelFlagsResponse: #1 ExperimentConfig (LEN), #2 webrtc_mesh_ready (VARINT)
+ */
+static bool encode_real_ls_response(
+	const csg_ls_rpc_entry_t *entry,
+	const csg_ls_rpc_ctx_t *ctx,
+	csg_pb_writer_t *w
+) {
+	const char *m = entry->method_name;
+	if (strcmp(m, "GetAuthStatus") == 0) {
+		const csg_account_t *pri = NULL;
+		bool valid = ls_has_active_auth(ctx, &pri);
+		uint8_t ar[384];
+		csg_pb_writer_t aw;
+		csg_pb_writer_init(&aw, ar, sizeof(ar));
+		ls_write_varint_field(&aw, 1u, valid ? 1u : 0u);
+		if (!valid) {
+			csg_pb_write_string(&aw, 2u, "Sign in required");
+		} else {
+			csg_pb_write_string(&aw, 8u, "https://www.googleapis.com/auth/cloud-platform");
+			csg_pb_write_string(&aw, 8u, "https://www.googleapis.com/auth/aicode");
+			ls_write_varint_field(&aw, 10u, (pri && pri->is_gcp_tos) ? 1u : 0u);
+			ls_write_varint_field(&aw, 18u, 1u);
+		}
+		ls_write_varint_field(&aw, 19u, valid ? 1u : 0u);
+		if (!aw.overflow) ls_write_bytes(w, 1u, ar, aw.pos);
+		return true;
+	}
+
+	if (strcmp(m, "HasAuthToken") == 0) {
+		const csg_account_t *pri = NULL;
+		bool has_tok = ls_has_active_auth(ctx, &pri);
+		ls_write_varint_field(w, 1u, has_tok ? 1u : 0u);
+		ls_write_varint_field(w, 2u, (pri && pri->is_gcp_tos) ? 1u : 0u);
+		ls_write_varint_field(w, 8u, 1u);
+		ls_write_varint_field(w, 9u, 1u);
+		ls_write_varint_field(w, 10u, 0u);
+		ls_write_varint_field(w, 11u, has_tok ? 1u : 0u);
+		return true;
+	}
+
+	if (strcmp(m, "GetUserStatus") == 0) {
+		const csg_account_t *pri = NULL;
+		bool valid = ls_has_active_auth(ctx, &pri);
+		const char *tier = (valid && pri && pri->plan_tier[0]) ? pri->plan_tier : "free";
+		bool is_paid = valid && pri && ls_is_paid_tier(tier);
+
+		uint8_t us[320];
+		csg_pb_writer_t uw;
+		csg_pb_writer_init(&uw, us, sizeof(us));
+		ls_write_varint_field(&uw, 1u, is_paid ? 1u : 0u);
+		ls_write_varint_field(&uw, 2u, 0u);
+		if (valid && pri) {
+			if (pri->display_name[0]) csg_pb_write_string(&uw, 3u, pri->display_name);
+			if (pri->email[0]) csg_pb_write_string(&uw, 7u, pri->email);
+		}
+		if (!uw.overflow) ls_write_bytes(w, 1u, us, uw.pos);
+
+		uint8_t pi[128];
+		csg_pb_writer_t pw;
+		csg_pb_writer_init(&pw, pi, sizeof(pi));
+		ls_write_varint_field(&pw, 1u, is_paid ? 1u : 0u);
+		csg_pb_write_string(&pw, 2u, tier);
+		if (!pw.overflow) ls_write_bytes(w, 2u, pi, pw.pos);
+		return true;
+	}
+
+	if (strcmp(m, "GetMendelFlags") == 0) {
+		const csg_account_t *pri = NULL;
+		bool has_auth = ls_has_active_auth(ctx, &pri);
+		uint8_t exp_buf[512];
+		csg_pb_writer_t ew;
+		csg_pb_writer_init(&ew, exp_buf, sizeof(exp_buf));
+		ls_write_mendel_flag(&ew, "csg_authenticated", has_auth);
+		ls_write_mendel_flag(&ew, "csg_account_store", ctx->accounts != NULL);
+		ls_write_mendel_flag(&ew, "csg_has_projects", ctx->projects_count > 0u);
+		ls_write_mendel_flag(&ew, "csg_has_worktrees", ctx->worktrees_count > 0u);
+		ls_write_mendel_flag(&ew, "csg_has_terminals", ctx->terminals_open > 0u);
+		ls_write_mendel_flag(&ew, "csg_has_triggers", ctx->triggers_count > 0u);
+		ls_write_mendel_flag(&ew, "csg_has_remote_sessions", ctx->remote_sessions_count > 0u);
+		ls_write_mendel_flag(&ew, "csg_streaming_enabled", true);
+		if (!ew.overflow) ls_write_bytes(w, 1u, exp_buf, ew.pos);
+		ls_write_varint_field(w, 2u, ctx->remote_sessions_count > 0u ? 1u : 0u);
+		return true;
+	}
+
+	return false;
+}
+
 /*
  * Schema-verified protobuf3 response encoder:
  * Only emits fields that actually exist in the decoded FileDescriptorProto
@@ -112,9 +246,14 @@ static size_t encode_schema_response(
 		return 0u;
 	}
 
-	const csg_ls_pb_field_t *rfields = &k_ls_resp_fields[entry->resp_field_off];
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, pb_out, pb_cap);
+
+	if (encode_real_ls_response(entry, ctx, &w)) {
+		return w.overflow ? 0u : w.pos;
+	}
+
+	const csg_ls_pb_field_t *rfields = &k_ls_resp_fields[entry->resp_field_off];
 
 	/* Populate the first scalar field (string or bool) if present in the real FDP */
 	for (uint16_t i = 0u; i < entry->resp_field_count; i++) {
@@ -231,7 +370,7 @@ csg_ls_rpc_status_t csg_ls_batch1_dispatch(
 		ctx->commits_count++;
 	}
 
-	uint8_t pb_resp[256];
+	uint8_t pb_resp[1024];
 	size_t pb_resp_len = encode_schema_response(entry, ctx, pb_resp, sizeof(pb_resp));
 
 	if (entry->is_server_stream) {

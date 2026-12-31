@@ -737,6 +737,19 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
     add_test(NAME csg_test_hook_bus COMMAND csg_test_hook_bus WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
 
+  if(UNIX AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/core/csg_hook_plugins.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/core/test_hook_plugins.c")
+    add_executable(csg_test_hook_plugins
+      src/core/test_hook_plugins.c
+      src/core/csg_hook_plugins.c
+      src/core/csg_hook_bus.c
+    )
+    target_include_directories(csg_test_hook_plugins PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(csg_test_hook_plugins PRIVATE -UNDEBUG)
+    target_link_libraries(csg_test_hook_plugins PRIVATE ${CMAKE_DL_LIBS})
+    add_test(NAME csg_test_hook_plugins COMMAND csg_test_hook_plugins WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
+
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/net/csg_wisp_mux.c" AND
      EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/net/test_wisp_mux.c")
     add_executable(csg_test_wisp_mux
