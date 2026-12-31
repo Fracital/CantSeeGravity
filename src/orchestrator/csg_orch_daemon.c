@@ -41,6 +41,7 @@
  */
 
 #include "core/csg_hook_bus.h"
+#include "core/csg_hook_plugins.h"
 #include "firejail/csg_firejail.h"
 #include "net/csg_tls_h2_dialer.h"
 #include "orchestrator/csg_json_validate.h"
@@ -13042,12 +13043,153 @@ static int resolve_attachment_path(const char *p_dec, char *resolved, size_t cap
 
 static csg_mcp_client_t   g_main_mcp;
 static csg_orch_rpc_ctx_t g_main_rpc_ctx;
-static csg_hook_bus_t     g_hook_bus;
-static pthread_mutex_t    g_hook_bus_mu = PTHREAD_MUTEX_INITIALIZER;
-static _Atomic uint32_t   g_hook_stat_counts[CSG_HOOK_SLOT_COUNT];
-static _Atomic uint64_t   g_hook_stat_dispatches[CSG_HOOK_SLOT_COUNT];
-static _Atomic uint64_t   g_hook_stat_invocations[CSG_HOOK_SLOT_COUNT];
-static _Atomic uint64_t   g_hook_stat_blocks[CSG_HOOK_SLOT_COUNT];
+static csg_hook_bus_t        g_hook_bus;
+static csg_hook_plugin_mgr_t g_hook_plugins;
+static pthread_mutex_t       g_hook_bus_mu = PTHREAD_MUTEX_INITIALIZER;
+static _Atomic uint32_t      g_hook_stat_counts[CSG_HOOK_SLOT_COUNT];
+static _Atomic uint64_t      g_hook_stat_dispatches[CSG_HOOK_SLOT_COUNT];
+static _Atomic uint64_t      g_hook_stat_invocations[CSG_HOOK_SLOT_COUNT];
+static _Atomic uint64_t      g_hook_stat_blocks[CSG_HOOK_SLOT_COUNT];
+
+static void sync_hook_slot_atomics_locked(void) {
+	for (unsigned int i = 0u; i < (unsigned int)CSG_HOOK_SLOT_COUNT; i++) {
+		csg_hook_slot_t slot = (csg_hook_slot_t)i;
+		uint64_t d = 0u, inv = 0u, blk = 0u;
+		(void)csg_hook_slot_stats(&g_hook_bus, slot, &d, &inv, &blk);
+		atomic_store_explicit(&g_hook_stat_dispatches[i], d, memory_order_relaxed);
+		atomic_store_explicit(&g_hook_stat_invocations[i], inv, memory_order_relaxed);
+		atomic_store_explicit(&g_hook_stat_blocks[i], blk, memory_order_relaxed);
+		atomic_store_explicit(&g_hook_stat_counts[i], csg_hook_slot_count(&g_hook_bus, slot), memory_order_relaxed);
+	}
+}
+
+static bool hook_slot_from_name(const char *s, csg_hook_slot_t *out_slot) {
+	if (!s || !out_slot || s[0] == '\0') return false;
+	for (unsigned int i = 0u; i < (unsigned int)CSG_HOOK_SLOT_COUNT; i++) {
+		csg_hook_slot_t slot = (csg_hook_slot_t)i;
+		const char *nm = csg_hook_slot_name(slot);
+		if (nm && strcasecmp(s, nm) == 0) {
+			*out_slot = slot;
+			return true;
+		}
+	}
+	if (s[1] == '\0' && s[0] >= '0' && s[0] < (char)('0' + CSG_HOOK_SLOT_COUNT)) {
+		*out_slot = (csg_hook_slot_t)(s[0] - '0');
+		return true;
+	}
+	return false;
+}
+
+static bool hook_verdict_from_name(const char *s, csg_hook_verdict_t *out_verdict) {
+	if (!s || !out_verdict || s[0] == '\0') return false;
+	if (strcasecmp(s, "pass") == 0) {
+		*out_verdict = CSG_HOOK_PASS;
+		return true;
+	}
+	if (strcasecmp(s, "stop") == 0) {
+		*out_verdict = CSG_HOOK_STOP;
+		return true;
+	}
+	if (strcasecmp(s, "block") == 0) {
+		*out_verdict = CSG_HOOK_BLOCK;
+		return true;
+	}
+	return false;
+}
+
+static bool hook_plugin_path_allowed(
+	const char *raw_path,
+	char *resolved_out,
+	size_t resolved_cap,
+	const char **err_out
+) {
+	if (!raw_path || raw_path[0] == '\0' || !resolved_out || resolved_cap == 0u) {
+		if (err_out) *err_out = "missing_plugin_path";
+		return false;
+	}
+	if (strstr(raw_path, "..") != NULL) {
+		if (err_out) *err_out = "path_traversal_rejected";
+		return false;
+	}
+
+	char allow_dir_buf[PATH_MAX];
+	const char *env_dir = getenv("CSG_HOOK_PLUGIN_DIR");
+	if (env_dir && env_dir[0] != '\0') {
+		if (env_dir[0] != '/') {
+			if (err_out) *err_out = "invalid_plugin_allowlist_dir";
+			return false;
+		}
+		int n = snprintf(allow_dir_buf, sizeof(allow_dir_buf), "%s", env_dir);
+		if (n <= 0 || (size_t)n >= sizeof(allow_dir_buf)) {
+			if (err_out) *err_out = "allowlist_dir_too_long";
+			return false;
+		}
+	} else {
+		const char *home = getenv("HOME");
+		if (!home || home[0] != '/') {
+			if (err_out) *err_out = "home_unset";
+			return false;
+		}
+		int n = snprintf(allow_dir_buf, sizeof(allow_dir_buf), "%s/.config/darkmatter/plugins", home);
+		if (n <= 0 || (size_t)n >= sizeof(allow_dir_buf)) {
+			if (err_out) *err_out = "allowlist_dir_too_long";
+			return false;
+		}
+	}
+
+	char allow_real[PATH_MAX];
+	if (realpath(allow_dir_buf, allow_real) == NULL) {
+		if (err_out) *err_out = "plugin_allowlist_dir_missing";
+		return false;
+	}
+
+	char cand[PATH_MAX];
+	if (raw_path[0] == '/') {
+		int n = snprintf(cand, sizeof(cand), "%s", raw_path);
+		if (n <= 0 || (size_t)n >= sizeof(cand)) {
+			if (err_out) *err_out = "plugin_path_too_long";
+			return false;
+		}
+	} else {
+		int n = snprintf(cand, sizeof(cand), "%s/%s", allow_real, raw_path);
+		if (n <= 0 || (size_t)n >= sizeof(cand)) {
+			if (err_out) *err_out = "plugin_path_too_long";
+			return false;
+		}
+	}
+
+	char file_real[PATH_MAX];
+	if (realpath(cand, file_real) == NULL) {
+		/* Reject absolute paths outside allowlist cleanly even if target does not exist. */
+		if (raw_path[0] == '/') {
+			size_t adir_len = strlen(allow_real);
+			if (strncmp(raw_path, allow_real, adir_len) != 0 || raw_path[adir_len] != '/') {
+				if (err_out) *err_out = "plugin_path_outside_allowlist";
+				return false;
+			}
+		}
+		if (err_out) *err_out = "plugin_file_not_found";
+		return false;
+	}
+
+	size_t dir_len = strlen(allow_real);
+	if (strncmp(file_real, allow_real, dir_len) != 0 || file_real[dir_len] != '/') {
+		if (err_out) *err_out = "plugin_path_outside_allowlist";
+		return false;
+	}
+
+	size_t flen = strlen(file_real);
+	if (flen < 4u || strcmp(file_real + flen - 3u, ".so") != 0) {
+		if (err_out) *err_out = "plugin_must_be_so";
+		return false;
+	}
+	if (flen >= resolved_cap) {
+		if (err_out) *err_out = "plugin_path_too_long";
+		return false;
+	}
+	memcpy(resolved_out, file_real, flen + 1u);
+	return true;
+}
 
 static csg_hook_verdict_t daemon_hook_dispatch(csg_hook_slot_t slot, csg_hook_ctx_t *ctx) {
 	if ((unsigned int)slot >= (unsigned int)CSG_HOOK_SLOT_COUNT || !ctx) {
@@ -13073,17 +13215,67 @@ static csg_hook_verdict_t daemon_hook_dispatch(csg_hook_slot_t slot, csg_hook_ct
 }
 
 static void send_hooks_json(int cfd) {
-	char out[2048];
+	char out[8192];
 	size_t pos = 0u;
 	uint64_t total_handlers = 0u;
 	uint64_t total_dispatches = 0u;
-	clamp_snprintf_pos(&pos, sizeof(out), snprintf(out + pos, sizeof(out) - pos, "{\"ok\":true,\"slots\":["));
+	uint32_t plugin_count = 0u;
+	uint32_t rule_count = 0u;
+	uint32_t emitted = 0u;
+
+	pthread_mutex_lock(&g_hook_bus_mu);
+	plugin_count = csg_hook_plugin_count(&g_hook_plugins);
+	rule_count = csg_hook_rule_count(&g_hook_plugins);
+	clamp_snprintf_pos(&pos, sizeof(out), snprintf(
+		out + pos, sizeof(out) - pos,
+		"{\"ok\":true,\"plugin_count\":%u,\"rule_count\":%u,\"plugins\":[",
+		plugin_count, rule_count
+	));
+	for (uint32_t i = 0u; i < CSG_HOOK_MAX_PLUGINS && pos + 512u < sizeof(out); i++) {
+		const csg_hook_plugin_record_t *rec = &g_hook_plugins.plugins[i];
+		if (!rec->active) continue;
+		char ename[128], ever[64], epath[512];
+		json_escape_into(rec->name, ename, sizeof(ename));
+		json_escape_into(rec->version, ever, sizeof(ever));
+		json_escape_into(rec->path, epath, sizeof(epath));
+		clamp_snprintf_pos(&pos, sizeof(out), snprintf(
+			out + pos, sizeof(out) - pos,
+			"%s{\"plugin_id\":%u,\"name\":\"%s\",\"version\":\"%s\",\"abi_version\":%u,"
+			"\"hook_count\":%u,\"rule_count\":%u,\"path\":\"%s\"}",
+			emitted ? "," : "", rec->plugin_id, ename, ever, rec->abi_version,
+			rec->hook_count, rec->rule_count, epath
+		));
+		emitted++;
+	}
+	clamp_snprintf_pos(&pos, sizeof(out), snprintf(out + pos, sizeof(out) - pos, "],\"rules\":["));
+	emitted = 0u;
+	for (uint32_t i = 0u; i < CSG_HOOK_MAX_RULES && pos + 512u < sizeof(out); i++) {
+		const csg_hook_rule_entry_t *r = &g_hook_plugins.rules[i];
+		if (!r->active) continue;
+		char ename[128], emeth[128], ekey[128], eval[512];
+		json_escape_into(r->name, ename, sizeof(ename));
+		json_escape_into(r->method, emeth, sizeof(emeth));
+		json_escape_into(r->key, ekey, sizeof(ekey));
+		json_escape_into(r->value, eval, sizeof(eval));
+		clamp_snprintf_pos(&pos, sizeof(out), snprintf(
+			out + pos, sizeof(out) - pos,
+			"%s{\"rule_id\":%u,\"slot\":\"%s\",\"kind\":\"%s\",\"name\":\"%s\","
+			"\"method\":\"%s\",\"key\":\"%s\",\"value\":\"%s\",\"priority\":%d,"
+			"\"owner_plugin_id\":%u,\"hits\":%llu}",
+			emitted ? "," : "", r->rule_id, csg_hook_slot_name(r->slot),
+			csg_hook_rule_kind_name(r->kind), ename, emeth, ekey, eval,
+			(int)r->priority, r->owner_plugin_id, (unsigned long long)r->hit_count
+		));
+		emitted++;
+	}
+	clamp_snprintf_pos(&pos, sizeof(out), snprintf(out + pos, sizeof(out) - pos, "],\"slots\":["));
 	for (unsigned int i = 0u; i < (unsigned int)CSG_HOOK_SLOT_COUNT; i++) {
 		csg_hook_slot_t slot = (csg_hook_slot_t)i;
-		uint32_t cnt = atomic_load_explicit(&g_hook_stat_counts[i], memory_order_relaxed);
-		uint64_t dis = atomic_load_explicit(&g_hook_stat_dispatches[i], memory_order_relaxed);
-		uint64_t inv = atomic_load_explicit(&g_hook_stat_invocations[i], memory_order_relaxed);
-		uint64_t blk = atomic_load_explicit(&g_hook_stat_blocks[i], memory_order_relaxed);
+		uint32_t cnt = csg_hook_slot_count(&g_hook_bus, slot);
+		uint64_t dis = 0u, inv = 0u, blk = 0u;
+		(void)csg_hook_slot_stats(&g_hook_bus, slot, &dis, &inv, &blk);
+		uint64_t adis = atomic_load_explicit(&g_hook_stat_dispatches[i], memory_order_relaxed);
+		if (adis > dis) dis = adis;
 		total_handlers += cnt;
 		total_dispatches += dis;
 		clamp_snprintf_pos(&pos, sizeof(out), snprintf(
@@ -13093,6 +13285,7 @@ static void send_hooks_json(int cfd) {
 			(unsigned long long)dis, (unsigned long long)inv, (unsigned long long)blk
 		));
 	}
+	pthread_mutex_unlock(&g_hook_bus_mu);
 	clamp_snprintf_pos(&pos, sizeof(out), snprintf(
 		out + pos, sizeof(out) - pos,
 		"],\"slot_count\":%u,\"total_handlers\":%llu,\"total_dispatches\":%llu}",
@@ -19427,6 +19620,204 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				w65_render_prompts_json("", "", out_buf, sizeof(out_buf));
 				send_json(cfd, 200, "OK", out_buf);
 			}
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/hooks") == 0) {
+			send_hooks_json(cfd);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/hooks/rules") == 0) {
+			char slot_s[32] = "";
+			char kind_s[48] = "";
+			char name_s[CSG_HOOK_RULE_NAME_CAP] = "";
+			char method_s[CSG_HOOK_RULE_METHOD_CAP] = "";
+			char key_s[CSG_HOOK_RULE_KEY_CAP] = "";
+			char val_s[CSG_HOOK_RULE_VAL_CAP] = "";
+			char verdict_s[16] = "";
+			int slot_int = -1;
+			int prio = 0;
+			csg_hook_slot_t slot = CSG_HOOK_RPC_IN;
+			csg_hook_rule_kind_t kind = CSG_HOOK_RULE_PROMPT_PREFIX;
+			csg_hook_verdict_t verdict = CSG_HOOK_PASS;
+			bool slot_ok = false;
+			if (extract_json_str(body, "slot", slot_s, sizeof(slot_s))) {
+				slot_ok = hook_slot_from_name(slot_s, &slot);
+			} else if (extract_json_int(body, "slot", &slot_int) &&
+			           slot_int >= 0 && slot_int < (int)CSG_HOOK_SLOT_COUNT) {
+				slot = (csg_hook_slot_t)slot_int;
+				slot_ok = true;
+			}
+			if (!slot_ok) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_slot\"}");
+			} else if (!extract_json_str(body, "kind", kind_s, sizeof(kind_s)) ||
+			           csg_hook_rule_kind_from_name(kind_s, &kind) != CSG_HOOK_PLUGIN_OK) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_kind\"}");
+			} else {
+				(void)extract_json_str(body, "name", name_s, sizeof(name_s));
+				(void)extract_json_str(body, "method", method_s, sizeof(method_s));
+				if (!extract_json_str(body, "key", key_s, sizeof(key_s))) {
+					(void)extract_json_str(body, "pattern", key_s, sizeof(key_s));
+				}
+				(void)extract_json_str(body, "value", val_s, sizeof(val_s));
+				(void)extract_json_int(body, "priority", &prio);
+				if (extract_json_str(body, "verdict", verdict_s, sizeof(verdict_s))) {
+					(void)hook_verdict_from_name(verdict_s, &verdict);
+				} else if (kind == CSG_HOOK_RULE_BLOCK_SUBSTRING) {
+					verdict = CSG_HOOK_BLOCK;
+				}
+				csg_hook_rule_spec_t spec;
+				memset(&spec, 0, sizeof(spec));
+				spec.slot = slot;
+				spec.kind = kind;
+				spec.priority = (int32_t)prio;
+				spec.name = name_s;
+				spec.method = method_s;
+				spec.key = key_s;
+				spec.value = val_s;
+				spec.on_match_verdict = verdict;
+
+				uint32_t rule_id = CSG_HOOK_RULE_ID_NONE;
+				uint32_t rcount = 0u;
+				char err_esc[320] = "";
+				pthread_mutex_lock(&g_hook_bus_mu);
+				int rc = csg_hook_rule_add(&g_hook_plugins, &spec, &rule_id);
+				if (rc == CSG_HOOK_PLUGIN_OK) {
+					sync_hook_slot_atomics_locked();
+					rcount = csg_hook_rule_count(&g_hook_plugins);
+				} else {
+					json_escape_into(csg_hook_plugin_last_error(&g_hook_plugins), err_esc, sizeof(err_esc));
+				}
+				pthread_mutex_unlock(&g_hook_bus_mu);
+				if (rc == CSG_HOOK_PLUGIN_OK) {
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"rule_id\":%u,\"rule_count\":%u,"
+					         "\"slot\":\"%s\",\"kind\":\"%s\"}",
+					         rule_id, rcount, csg_hook_slot_name(slot),
+					         csg_hook_rule_kind_name(kind));
+					send_json(cfd, 200, "OK", out_buf);
+				} else {
+					int http_code = (rc == CSG_HOOK_PLUGIN_ERR_FULL) ? 409 : 400;
+					const char *st = (http_code == 409) ? "Conflict" : "Bad Request";
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":false,\"error\":\"rule_add_failed\",\"detail\":\"%s\",\"code\":%d}",
+					         err_esc, rc);
+					send_json(cfd, http_code, st, out_buf);
+				}
+			}
+		} else if (strcmp(method, "DELETE") == 0 && strcmp(raw_path, "/api/hooks/rules") == 0) {
+			bool clear_all = false;
+			int rule_id_int = 0;
+			char qbuf[32] = "";
+			(void)extract_json_bool(body, "clear_all", &clear_all);
+			if (!clear_all && extract_query_param(query_str, "clear_all", qbuf, sizeof(qbuf))) {
+				if (strcmp(qbuf, "1") == 0 || strcasecmp(qbuf, "true") == 0) {
+					clear_all = true;
+				}
+			}
+			if (!clear_all) {
+				if (!extract_json_int(body, "rule_id", &rule_id_int)) {
+					qbuf[0] = '\0';
+					if (extract_query_param(query_str, "rule_id", qbuf, sizeof(qbuf))) {
+						rule_id_int = atoi(qbuf);
+					}
+				}
+			}
+			if (!clear_all && rule_id_int <= 0) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_rule_id\"}");
+			} else {
+				uint32_t rcount = 0u;
+				int rc = CSG_HOOK_PLUGIN_OK;
+				pthread_mutex_lock(&g_hook_bus_mu);
+				if (clear_all) {
+					rc = csg_hook_rule_clear(&g_hook_plugins);
+				} else {
+					rc = csg_hook_rule_remove(&g_hook_plugins, (uint32_t)rule_id_int);
+				}
+				sync_hook_slot_atomics_locked();
+				rcount = csg_hook_rule_count(&g_hook_plugins);
+				pthread_mutex_unlock(&g_hook_bus_mu);
+				if (rc == CSG_HOOK_PLUGIN_OK) {
+					if (clear_all) {
+						snprintf(out_buf, sizeof(out_buf),
+						         "{\"ok\":true,\"cleared\":true,\"rule_count\":%u}", rcount);
+					} else {
+						snprintf(out_buf, sizeof(out_buf),
+						         "{\"ok\":true,\"removed\":%d,\"rule_count\":%u}",
+						         rule_id_int, rcount);
+					}
+					send_json(cfd, 200, "OK", out_buf);
+				} else if (rc == CSG_HOOK_PLUGIN_ERR_NOT_FOUND) {
+					send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"rule_not_found\"}");
+				} else {
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":false,\"error\":\"rule_remove_failed\",\"code\":%d}", rc);
+					send_json(cfd, 400, "Bad Request", out_buf);
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/hooks/plugins/load") == 0) {
+			char raw_p[PATH_MAX] = "";
+			char resolved_p[PATH_MAX] = "";
+			const char *perr = NULL;
+			if (!extract_json_str(body, "path", raw_p, sizeof(raw_p)) &&
+			    !extract_json_str(body, "so_path", raw_p, sizeof(raw_p))) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_plugin_path\"}");
+			} else if (!hook_plugin_path_allowed(raw_p, resolved_p, sizeof(resolved_p), &perr)) {
+				int code = (perr && strcmp(perr, "plugin_file_not_found") == 0) ? 404 : 403;
+				const char *st = (code == 404) ? "Not Found" : "Forbidden";
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":false,\"error\":\"%s\"}", perr ? perr : "path_rejected");
+				send_json(cfd, code, st, out_buf);
+			} else {
+				uint32_t pid = CSG_HOOK_PLUGIN_ID_NONE;
+				uint32_t pcnt = 0u;
+				uint32_t rcnt = 0u;
+				char err_esc[320] = "";
+				pthread_mutex_lock(&g_hook_bus_mu);
+				int rc = csg_hook_plugin_load(&g_hook_plugins, resolved_p, &pid);
+				if (rc == CSG_HOOK_PLUGIN_OK) {
+					sync_hook_slot_atomics_locked();
+					pcnt = csg_hook_plugin_count(&g_hook_plugins);
+					rcnt = csg_hook_rule_count(&g_hook_plugins);
+				} else {
+					json_escape_into(csg_hook_plugin_last_error(&g_hook_plugins), err_esc, sizeof(err_esc));
+				}
+				pthread_mutex_unlock(&g_hook_bus_mu);
+				if (rc == CSG_HOOK_PLUGIN_OK) {
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"plugin_id\":%u,\"plugin_count\":%u,\"rule_count\":%u}",
+					         pid, pcnt, rcnt);
+					send_json(cfd, 200, "OK", out_buf);
+				} else {
+					int code = (rc == CSG_HOOK_PLUGIN_ERR_ALREADY || rc == CSG_HOOK_PLUGIN_ERR_FULL) ? 409 : 400;
+					const char *st = (code == 409) ? "Conflict" : "Bad Request";
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":false,\"error\":\"plugin_load_failed\",\"detail\":\"%s\",\"code\":%d}",
+					         err_esc, rc);
+					send_json(cfd, code, st, out_buf);
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/hooks/plugins/unload") == 0) {
+			int pid_int = 0;
+			if (!extract_json_int(body, "plugin_id", &pid_int) || pid_int <= 0) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_plugin_id\"}");
+			} else {
+				uint32_t pcnt = 0u;
+				uint32_t rcnt = 0u;
+				pthread_mutex_lock(&g_hook_bus_mu);
+				int rc = csg_hook_plugin_unload(&g_hook_plugins, (uint32_t)pid_int);
+				sync_hook_slot_atomics_locked();
+				pcnt = csg_hook_plugin_count(&g_hook_plugins);
+				rcnt = csg_hook_rule_count(&g_hook_plugins);
+				pthread_mutex_unlock(&g_hook_bus_mu);
+				if (rc == CSG_HOOK_PLUGIN_OK) {
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"plugin_id\":%d,\"plugin_count\":%u,\"rule_count\":%u}",
+					         pid_int, pcnt, rcnt);
+					send_json(cfd, 200, "OK", out_buf);
+				} else if (rc == CSG_HOOK_PLUGIN_ERR_NOT_FOUND) {
+					send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"plugin_not_found\"}");
+				} else {
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":false,\"error\":\"plugin_unload_failed\",\"code\":%d}", rc);
+					send_json(cfd, 400, "Bad Request", out_buf);
+				}
+			}
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/mcp/holywisp/tools") == 0) {
 			size_t pos = (size_t)snprintf(
 				out_buf, sizeof(out_buf),
@@ -19962,6 +20353,10 @@ int main(int argc, char **argv) {
 	static csg_ls_rpc_ctx_t ls_ctx;
 
 	csg_hook_bus_init(&g_hook_bus);
+	if (csg_hook_plugin_mgr_init(&g_hook_plugins, &g_hook_bus) != CSG_HOOK_PLUGIN_OK) {
+		fprintf(stderr, "csg_orch_daemon: fatal: hook plugin manager init failed\n");
+		return 1;
+	}
 	csg_mcp_client_init(&g_main_mcp);
 	bool mcp_ok = csg_mcp_client_connect(&g_main_mcp, mcp_bin);
 	if (mcp_ok) {
@@ -20093,6 +20488,7 @@ int main(int argc, char **argv) {
 #endif
 
 	remove_ls_discovery_file();
+	csg_hook_plugin_mgr_shutdown(&g_hook_plugins);
 	close(lfd);
 	csg_mcp_client_disconnect(&g_main_mcp);
 	return 0;

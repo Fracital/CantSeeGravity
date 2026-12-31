@@ -679,6 +679,7 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       src/orchestrator/csg_orch_adapter_bridge.c
       src/firejail/csg_firejail.c
       src/core/csg_hook_bus.c
+      src/core/csg_hook_plugins.c
       src/net/csg_socket.c
       src/net/csg_transport.c
       src/net/csg_tls_h2_dialer.c
@@ -707,6 +708,7 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       src/orchestrator/csg_orch_adapter_bridge.c
       src/firejail/csg_firejail.c
       src/core/csg_hook_bus.c
+      src/core/csg_hook_plugins.c
       src/net/csg_socket.c
       src/net/csg_transport.c
       src/net/csg_tls_h2_dialer.c
@@ -772,6 +774,32 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
     target_compile_options(csg_test_tls_h2_dialer PRIVATE -UNDEBUG)
     target_link_libraries(csg_test_tls_h2_dialer PRIVATE ${CMAKE_DL_LIBS})
     add_test(NAME csg_test_tls_h2_dialer COMMAND csg_test_tls_h2_dialer WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
+
+  if(UNIX AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/net/csg_http_client.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/net/test_http_client.c")
+    add_executable(csg_test_http_client
+      src/net/test_http_client.c
+      src/net/csg_http_client.c
+      src/net/csg_tls_h2_dialer.c
+    )
+    target_include_directories(csg_test_http_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(csg_test_http_client PRIVATE -UNDEBUG)
+    target_link_libraries(csg_test_http_client PRIVATE ${CMAKE_DL_LIBS} pthread)
+    add_test(NAME csg_test_http_client COMMAND csg_test_http_client WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/csg_orch_accounts_wire.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/test_orch_accounts_wire.c")
+    add_executable(csg_test_orch_accounts_wire
+      src/orchestrator/test_orch_accounts_wire.c
+      src/orchestrator/csg_orch_accounts_wire.c
+      src/orchestrator/csg_orch_ls_batch1.c
+      src/accounts/csg_accounts.c
+    )
+    target_include_directories(csg_test_orch_accounts_wire PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(csg_test_orch_accounts_wire PRIVATE -UNDEBUG)
+    add_test(NAME csg_test_orch_accounts_wire COMMAND csg_test_orch_accounts_wire WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
 
   if(TARGET csg_providers AND UNIX AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/test_orch_connectrpc.c" AND
