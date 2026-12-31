@@ -802,6 +802,30 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
     add_test(NAME csg_test_orch_accounts_wire COMMAND csg_test_orch_accounts_wire WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
 
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/sync/csg_ide_sync_hub.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/sync/test_ide_sync_hub.c")
+    add_executable(csg_test_ide_sync_hub
+      src/sync/test_ide_sync_hub.c
+      src/sync/csg_ide_sync_hub.c
+      src/sync/csg_sync.c
+    )
+    target_include_directories(csg_test_ide_sync_hub PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(csg_test_ide_sync_hub PRIVATE -UNDEBUG)
+    add_test(NAME csg_test_ide_sync_hub COMMAND csg_test_ide_sync_hub WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/providers/csg_ide_byok_adapter.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/providers/test_ide_byok_adapter.c")
+    add_executable(csg_test_ide_byok_adapter
+      src/providers/test_ide_byok_adapter.c
+      src/providers/csg_ide_byok_adapter.c
+      src/core/csg_hook_bus.c
+    )
+    target_include_directories(csg_test_ide_byok_adapter PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(csg_test_ide_byok_adapter PRIVATE -UNDEBUG)
+    add_test(NAME csg_test_ide_byok_adapter COMMAND csg_test_ide_byok_adapter WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
+
   if(TARGET csg_providers AND UNIX AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/test_orch_connectrpc.c" AND
      EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/csg_orch_connectrpc.c" AND
      EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/uikit/accounts/csg_uikit_accounts_rpc.c")
