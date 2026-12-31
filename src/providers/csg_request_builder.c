@@ -443,9 +443,10 @@ int csg_build_request_for_account(
     return 0;
 }
 
-int csg_build_antigravity_auth_mint_request(
+int csg_build_antigravity_auth_mint_request_ex(
     uint16_t ls_port,
     const char *csrf_token,
+    bool use_tls,
     csg_built_request_t *out
 ) {
     if (ls_port == 0u || !has_nonempty(csrf_token) || !out) {
@@ -453,11 +454,57 @@ int csg_build_antigravity_auth_mint_request(
     }
     memset(out, 0, sizeof(*out));
     out->provider = CSG_PROVIDER_ANTIGRAVITY;
-    snprintf(out->url, sizeof(out->url), "https://127.0.0.1:%u/auth/mint", (unsigned)ls_port);
+    snprintf(
+        out->url,
+        sizeof(out->url),
+        "%s://127.0.0.1:%u/auth/mint",
+        use_tls ? "https" : "http",
+        (unsigned)ls_port
+    );
     /* Exact header set and order from parity/reverse/asar/dist/authBootstrap.js:158-163.
        Origin is intentionally omitted because /auth/mint rejects unexpected Origin with 403. */
     append_header(&out->headers, "Content-Type", "application/json");
     append_header(&out->headers, "Content-Length", "2");
+    append_header(&out->headers, "x-codeium-csrf-token", csrf_token);
+    return 0;
+}
+
+int csg_build_antigravity_auth_mint_request(
+    uint16_t ls_port,
+    const char *csrf_token,
+    csg_built_request_t *out
+) {
+    return csg_build_antigravity_auth_mint_request_ex(ls_port, csrf_token, true, out);
+}
+
+int csg_build_antigravity_connect_rpc_request_ex(
+    uint16_t ls_port,
+    const char *rpc_path,
+    const char *csrf_token,
+    bool use_protobuf,
+    bool is_stream,
+    bool use_tls,
+    csg_built_request_t *out
+) {
+    if (ls_port == 0u || !has_nonempty(rpc_path) || rpc_path[0] != '/' ||
+        !has_nonempty(csrf_token) || !out) {
+        return -1;
+    }
+    const char *content_type = use_protobuf
+        ? (is_stream ? "application/connect+proto" : "application/proto")
+        : (is_stream ? "application/connect+json" : "application/json");
+    memset(out, 0, sizeof(*out));
+    out->provider = CSG_PROVIDER_ANTIGRAVITY;
+    snprintf(
+        out->url,
+        sizeof(out->url),
+        "%s://127.0.0.1:%u%s",
+        use_tls ? "https" : "http",
+        (unsigned)ls_port,
+        rpc_path
+    );
+    append_header(&out->headers, "Content-Type", content_type);
+    append_header(&out->headers, "Connect-Protocol-Version", "1");
     append_header(&out->headers, "x-codeium-csrf-token", csrf_token);
     return 0;
 }
@@ -469,17 +516,15 @@ int csg_build_antigravity_connect_rpc_request(
     bool use_protobuf,
     csg_built_request_t *out
 ) {
-    if (ls_port == 0u || !has_nonempty(rpc_path) || rpc_path[0] != '/' ||
-        !has_nonempty(csrf_token) || !out) {
-        return -1;
-    }
-    memset(out, 0, sizeof(*out));
-    out->provider = CSG_PROVIDER_ANTIGRAVITY;
-    snprintf(out->url, sizeof(out->url), "https://127.0.0.1:%u%s", (unsigned)ls_port, rpc_path);
-    append_header(&out->headers, "Content-Type", use_protobuf ? "application/proto" : "application/json");
-    append_header(&out->headers, "Connect-Protocol-Version", "1");
-    append_header(&out->headers, "x-codeium-csrf-token", csrf_token);
-    return 0;
+    return csg_build_antigravity_connect_rpc_request_ex(
+        ls_port,
+        rpc_path,
+        csrf_token,
+        use_protobuf,
+        false,
+        true,
+        out
+    );
 }
 
 int csg_build_ag_envelope_json(

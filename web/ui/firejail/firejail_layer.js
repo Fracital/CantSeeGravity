@@ -977,14 +977,17 @@ function normalizeJailInput(raw = {}, opts = {}) {
       ? base.privateDir.trim()
       : (base.name ? `~/jails/${String(base.name).trim()}` : ""),
     privateTmp: base.privateTmp === undefined ? true : Boolean(base.privateTmp),
+    privateDev: Boolean(base.privateDev),
     noprofile: base.noprofile === undefined ? true : Boolean(base.noprofile),
     tab: base.tab === undefined ? true : Boolean(base.tab),
     nonewprivs: base.nonewprivs === undefined ? true : Boolean(base.nonewprivs),
     noroot: base.noroot === undefined ? true : Boolean(base.noroot),
     capsDropAll: Boolean(base.capsDropAll),
     seccomp: Boolean(base.seccomp),
-    extraArgs: Array.isArray(base.extraArgs) ? base.extraArgs.map(String) : [],
-    proxychainsEnabled: base.proxychainsEnabled === true || (base.proxychainsEnabled === undefined && proxychains.length > 0),
+    extraArgs: Array.isArray(base.extraArgs)
+      ? base.extraArgs.map(String)
+      : (Array.isArray(base.extraFlags) ? base.extraFlags.map(String) : []),
+    proxychainsEnabled: base.proxychainsEnabled === true || (base.proxychainsEnabled === undefined && (base.proxychains === true || proxychains.length > 0)),
     proxychains,
     remoteHost: typeof base.remoteHost === "string" ? base.remoteHost.trim() : "",
     remoteUser: typeof base.remoteUser === "string" ? base.remoteUser.trim() : "",
@@ -1197,11 +1200,19 @@ export async function saveJailProfile(apiBase = "", cfg = {}, opts = {}) {
     };
   }
   const base = normalizeApiBase(apiBase);
+  const daemonPayload = {
+    ...normalized,
+    netNone: normalized.net === "none",
+    proxychains: Boolean(normalized.proxychainsEnabled && normalized.proxychains.length > 0),
+    proxies: normalized.proxychains,
+    extraFlags: normalized.extraArgs,
+    privateDev: Boolean(normalized.privateDev),
+  };
   const res = await fetchJsonSafe(
     `${base}/api/firejail/save`,
     {
       method: "POST",
-      body: JSON.stringify(normalized),
+      body: JSON.stringify(daemonPayload),
     },
     opts.fetchFn,
   );
@@ -1210,7 +1221,7 @@ export async function saveJailProfile(apiBase = "", cfg = {}, opts = {}) {
       ok: true,
       source: "daemon",
       offline: false,
-      jail: res.data.jail || normalized,
+      jail: (res.data.jail && typeof res.data.jail === "object") ? res.data.jail : normalized,
       configPath: typeof res.data.configPath === "string" ? res.data.configPath : "",
       jails: Array.isArray(res.data.jails) ? res.data.jails : undefined,
     };
@@ -1407,11 +1418,19 @@ export async function previewJailCommand(apiBase = "", opts = {}) {
         jail: cfg.name,
         privateDir: cfg.privateDir,
         profile: cfg.profile || "",
+        privateTmp: Boolean(cfg.privateTmp),
+        privateDev: Boolean(cfg.privateDev),
+        noprofile: Boolean(cfg.noprofile),
+        tab: Boolean(cfg.tab),
+        nonewprivs: Boolean(cfg.nonewprivs),
         netNone: cfg.net === "none",
+        net: cfg.net || "",
         noroot: Boolean(cfg.noroot),
         capsDropAll: Boolean(cfg.capsDropAll),
         seccomp: Boolean(cfg.seccomp),
-        proxychains: cfg.proxychains || [],
+        proxychains: Boolean(cfg.proxychainsEnabled && cfg.proxychains && cfg.proxychains.length > 0),
+        proxies: cfg.proxychains || [],
+        extraFlags: cfg.extraArgs || [],
         targetMode: mode,
         remoteHost: cfg.remoteHost || "",
         remoteUser: cfg.remoteUser || "",
@@ -1803,12 +1822,15 @@ function jailToForm(jail, fallbackMode = TARGET_MODES.FIREJAIL_HOST) {
   if (!jail || typeof jail !== "object") {
     return blankForm(fallbackMode);
   }
-  const pcList = Array.isArray(jail.proxychains) ? jail.proxychains : [];
+  const pcList = Array.isArray(jail.proxychains)
+    ? jail.proxychains
+    : (Array.isArray(jail.proxies) ? jail.proxies : []);
   return {
     name: String(jail.name || ""),
     privateDir: String(jail.privateDir || (jail.name ? `~/jails/${jail.name}` : "~/jails/sandbox")),
     profile: String(jail.profile || ""),
     privateTmp: jail.privateTmp === undefined ? true : Boolean(jail.privateTmp),
+    privateDev: Boolean(jail.privateDev),
     noprofile: jail.noprofile === undefined ? true : Boolean(jail.noprofile),
     tab: jail.tab === undefined ? true : Boolean(jail.tab),
     nonewprivs: jail.nonewprivs === undefined ? true : Boolean(jail.nonewprivs),
@@ -1816,8 +1838,10 @@ function jailToForm(jail, fallbackMode = TARGET_MODES.FIREJAIL_HOST) {
     noroot: jail.noroot === undefined ? true : Boolean(jail.noroot),
     capsDropAll: Boolean(jail.capsDropAll),
     seccomp: Boolean(jail.seccomp),
-    extraArgs: Array.isArray(jail.extraArgs) ? jail.extraArgs.slice() : [],
-    proxychainsEnabled: Boolean(jail.proxychainsEnabled || pcList.length > 0),
+    extraArgs: Array.isArray(jail.extraArgs)
+      ? jail.extraArgs.slice()
+      : (Array.isArray(jail.extraFlags) ? jail.extraFlags.slice() : []),
+    proxychainsEnabled: Boolean(jail.proxychainsEnabled || jail.proxychains === true || pcList.length > 0),
     proxychainsText: pcList.join("\n"),
     remoteHost: String(jail.remoteHost || ""),
     remoteUser: String(jail.remoteUser || ""),
@@ -1837,6 +1861,7 @@ function formToJailPayload(form, activeMode) {
     name: String(form.name || "").trim(),
     privateDir: String(form.privateDir || "").trim(),
     privateTmp: form.privateTmp === undefined ? true : Boolean(form.privateTmp),
+    privateDev: Boolean(form.privateDev),
     noprofile: form.noprofile === undefined ? true : Boolean(form.noprofile),
     tab: form.tab === undefined ? true : Boolean(form.tab),
     nonewprivs: form.nonewprivs === undefined ? true : Boolean(form.nonewprivs),

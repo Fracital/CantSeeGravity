@@ -2,7 +2,7 @@
 #define CSG_ORCH_CONNECTRPC_H
 
 /*
- * Server-side ConnectRPC + Protobuf3 handler dispatcher for the 20 core
+ * Server-side ConnectRPC + Protobuf3 handler dispatcher for the 21 core
  * /exa.language_server_pb.LanguageServerService/<Method> orchestrator RPCs.
  *
  * Pure ISO C11, zero heap allocations, zero idle timers.
@@ -23,13 +23,15 @@ extern "C" {
 #endif
 
 #define CSG_CONNECT_FLAG_DATA       0x00u
+#define CSG_CONNECT_FLAG_COMPRESSED 0x01u
 #define CSG_CONNECT_FLAG_END_STREAM 0x02u
 
 typedef enum csg_connect_status {
-	CSG_CONNECT_OK              = 200,
-	CSG_CONNECT_INVALID_ARG     = 400,
-	CSG_CONNECT_NOT_FOUND       = 404,
-	CSG_CONNECT_UNIMPLEMENTED   = 501
+	CSG_CONNECT_OK                = 200,
+	CSG_CONNECT_INVALID_ARG       = 400,
+	CSG_CONNECT_NOT_FOUND         = 404,
+	CSG_CONNECT_UNSUPPORTED_MEDIA = 415,
+	CSG_CONNECT_UNIMPLEMENTED     = 501
 } csg_connect_status_t;
 
 typedef csg_connect_status_t (*csg_orch_delegate_fn)(

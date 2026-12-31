@@ -50,6 +50,115 @@ static void pump_pair(csg_orch_rpc_ctx_t *ctx, int ticks) {
 	}
 }
 
+static const char *connect_error_code(csg_connect_status_t st) {
+	switch (st) {
+	case CSG_CONNECT_INVALID_ARG:       return "invalid_argument";
+	case CSG_CONNECT_NOT_FOUND:         return "not_found";
+	case CSG_CONNECT_UNSUPPORTED_MEDIA: return "unimplemented";
+	case CSG_CONNECT_UNIMPLEMENTED:     return "unimplemented";
+	default:                            return "internal";
+	}
+}
+
+static size_t format_json_error(
+	char *out,
+	size_t out_cap,
+	csg_connect_status_t st,
+	const char *msg,
+	bool wrap_stream_error
+) {
+	if (!out || out_cap == 0u) return 0u;
+	const char *code = connect_error_code(st);
+	const char *safe_msg = (msg && msg[0] != '\0') ? msg : "request failed";
+	char esc[192];
+	size_t ep = 0u;
+	for (size_t i = 0u; safe_msg[i] != '\0' && ep + 2u < sizeof(esc); i++) {
+		char ch = safe_msg[i];
+		if (ch == '"' || ch == '\\') {
+			esc[ep++] = '\\';
+			esc[ep++] = ch;
+		} else if ((unsigned char)ch >= 0x20u) {
+			esc[ep++] = ch;
+		} else {
+			esc[ep++] = ' ';
+		}
+	}
+	esc[ep] = '\0';
+	int n = wrap_stream_error
+		? snprintf(out, out_cap, "{\"error\":{\"code\":\"%s\",\"message\":\"%s\"}}", code, esc)
+		: snprintf(out, out_cap, "{\"code\":\"%s\",\"message\":\"%s\"}", code, esc);
+	if (n <= 0) {
+		out[0] = '\0';
+		return 0u;
+	}
+	return (size_t)n < out_cap ? (size_t)n : (out_cap - 1u);
+}
+
+static csg_connect_status_t write_unary_error(
+	csg_connect_status_t st,
+	const char *msg,
+	uint8_t *resp_buf,
+	size_t resp_cap,
+	size_t *resp_len_out
+) {
+	char json[320];
+	size_t jlen = format_json_error(json, sizeof(json), st, msg, false);
+	if (resp_buf && jlen > 0u && jlen <= resp_cap) {
+		memcpy(resp_buf, json, jlen);
+		if (resp_len_out) *resp_len_out = jlen;
+	} else if (resp_len_out) {
+		*resp_len_out = 0u;
+	}
+	return st;
+}
+
+static csg_connect_status_t write_stream_error(
+	csg_connect_status_t st,
+	const char *msg,
+	uint8_t *resp_buf,
+	size_t resp_cap,
+	size_t *resp_len_out
+) {
+	char json[352];
+	size_t jlen = format_json_error(json, sizeof(json), st, msg, true);
+	size_t n = 0u;
+	if (resp_buf && jlen > 0u && resp_cap >= CSG_CONNECT_ENVELOPE_SIZE + jlen) {
+		n = csg_connect_encode_envelope(
+			resp_buf, resp_cap, CSG_CONNECT_FLAG_END_STREAM, (const uint8_t *)json, jlen
+		);
+	}
+	if (resp_len_out) *resp_len_out = n;
+	return st;
+}
+
+static bool match_provider_slug(const char *slug, uint8_t *out_provider) {
+	if (!slug || slug[0] == '\0') return false;
+	for (uint8_t pid = 0u; pid <= CSG_ORCH_PROV_FREEBUFF; pid++) {
+		const char *known = csg_orch_provider_slug(pid);
+		if (known && strcmp(known, slug) == 0) {
+			if (out_provider) *out_provider = pid;
+			return true;
+		}
+	}
+	return false;
+}
+
+static const char *model_for_requested_enum(uint32_t v, uint8_t *provider_out) {
+	switch (v) {
+	case 1u:
+		if (provider_out) *provider_out = CSG_ORCH_PROV_ANTIGRAVITY;
+		return "gemini-2.5-pro";
+	case 2u:
+		if (provider_out) *provider_out = CSG_ORCH_PROV_GEMINI_CLI;
+		return "gemini-2.5-flash";
+	case 3u:
+		if (provider_out) *provider_out = CSG_ORCH_PROV_CLAUDE_CODE;
+		return "claude-sonnet-4-5";
+	default:
+		return NULL;
+	}
+}
+
 /* ConnectRPC unary response: raw protobuf3 bytes (no 5-byte envelope) */
 static csg_connect_status_t write_unary_raw(
 	const uint8_t *pb,
@@ -58,7 +167,11 @@ static csg_connect_status_t write_unary_raw(
 	size_t resp_cap,
 	size_t *resp_len_out
 ) {
-	if (pb_len > resp_cap) return CSG_CONNECT_INVALID_ARG;
+	if (pb_len > resp_cap) {
+		return write_unary_error(
+			CSG_CONNECT_INVALID_ARG, "response buffer too small", resp_buf, resp_cap, resp_len_out
+		);
+	}
 	if (pb_len > 0u && pb) memcpy(resp_buf, pb, pb_len);
 	if (resp_len_out) *resp_len_out = pb_len;
 	return CSG_CONNECT_OK;
@@ -86,30 +199,115 @@ static csg_connect_status_t rpc_start_cascade(
 ) {
 	char cascade_id[CSG_ORCH_ID_MAX] = "cascade-rpc-001";
 	char workspace_uri[CSG_ORCH_PATH_MAX] = "file:///workspace";
+	char model_id[CSG_ORCH_MODEL_MAX] = "gemini-2.5-pro";
+	uint8_t provider_id = CSG_ORCH_PROV_ANTIGRAVITY;
+	bool has_model = false;
+	bool has_provider = false;
+	uint32_t requested_model_enum = 0u;
+
+	if (ctx->server && ctx->server->model_id[0] != '\0') {
+		pb_copy_str(model_id, sizeof(model_id), (const uint8_t *)ctx->server->model_id,
+		            strlen(ctx->server->model_id));
+		provider_id = ctx->server->provider_id;
+	} else if (ctx->client && ctx->client->model_id[0] != '\0') {
+		pb_copy_str(model_id, sizeof(model_id), (const uint8_t *)ctx->client->model_id,
+		            strlen(ctx->client->model_id));
+		provider_id = ctx->client->provider_id;
+	} else if (ctx->server && ctx->server->roles.orchestrator_model[0] != '\0') {
+		pb_copy_str(model_id, sizeof(model_id),
+		            (const uint8_t *)ctx->server->roles.orchestrator_model,
+		            strlen(ctx->server->roles.orchestrator_model));
+		provider_id = ctx->server->roles.coordinator_provider;
+	}
 
 	csg_pb_reader_t r;
 	csg_pb_reader_init(&r, req, req_len);
 	while (r.pos < r.len) {
 		uint32_t fnum = 0u;
 		csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
-		if (!csg_pb_read_tag(&r, &fnum, &wt)) return CSG_CONNECT_INVALID_ARG;
+		if (!csg_pb_read_tag(&r, &fnum, &wt)) {
+			return write_unary_error(
+				CSG_CONNECT_INVALID_ARG, "malformed StartCascadeRequest tag", resp, cap, out_len
+			);
+		}
 		if (fnum == 7u && wt == CSG_PB_WIRE_LEN) {
 			const uint8_t *p = NULL; size_t l = 0u;
-			if (!csg_pb_read_bytes(&r, &p, &l)) return CSG_CONNECT_INVALID_ARG;
+			if (!csg_pb_read_bytes(&r, &p, &l)) {
+				return write_unary_error(
+					CSG_CONNECT_INVALID_ARG, "invalid cascade_id", resp, cap, out_len
+				);
+			}
 			pb_copy_str(cascade_id, sizeof(cascade_id), p, l);
 		} else if (fnum == 8u && wt == CSG_PB_WIRE_LEN) {
 			const uint8_t *p = NULL; size_t l = 0u;
-			if (!csg_pb_read_bytes(&r, &p, &l)) return CSG_CONNECT_INVALID_ARG;
+			if (!csg_pb_read_bytes(&r, &p, &l)) {
+				return write_unary_error(
+					CSG_CONNECT_INVALID_ARG, "invalid workspace_uri", resp, cap, out_len
+				);
+			}
 			pb_copy_str(workspace_uri, sizeof(workspace_uri), p, l);
+		} else if (fnum == 14u && wt == CSG_PB_WIRE_LEN) {
+			const uint8_t *p = NULL; size_t l = 0u;
+			if (!csg_pb_read_bytes(&r, &p, &l)) {
+				return write_unary_error(
+					CSG_CONNECT_INVALID_ARG, "invalid requested_model string", resp, cap, out_len
+				);
+			}
+			if (l > 0u) {
+				pb_copy_str(model_id, sizeof(model_id), p, l);
+				has_model = true;
+			}
+		} else if (fnum == 14u && wt == CSG_PB_WIRE_VARINT) {
+			uint64_t v = 0u;
+			if (!csg_pb_read_varint(&r, &v)) {
+				return write_unary_error(
+					CSG_CONNECT_INVALID_ARG, "invalid requested_model enum", resp, cap, out_len
+				);
+			}
+			requested_model_enum = (uint32_t)v;
+		} else if (fnum == 15u && wt == CSG_PB_WIRE_LEN) {
+			const uint8_t *p = NULL; size_t l = 0u;
+			if (!csg_pb_read_bytes(&r, &p, &l)) {
+				return write_unary_error(
+					CSG_CONNECT_INVALID_ARG, "invalid provider slug", resp, cap, out_len
+				);
+			}
+			char pslug[32];
+			pb_copy_str(pslug, sizeof(pslug), p, l);
+			if (match_provider_slug(pslug, &provider_id)) {
+				has_provider = true;
+			}
+		} else if (fnum == 15u && wt == CSG_PB_WIRE_VARINT) {
+			uint64_t v = 0u;
+			if (!csg_pb_read_varint(&r, &v)) {
+				return write_unary_error(
+					CSG_CONNECT_INVALID_ARG, "invalid provider id", resp, cap, out_len
+				);
+			}
+			if (v <= CSG_ORCH_PROV_FREEBUFF) {
+				provider_id = (uint8_t)v;
+				has_provider = true;
+			}
 		} else if (!pb_skip_field(&r, wt)) {
-			return CSG_CONNECT_INVALID_ARG;
+			return write_unary_error(
+				CSG_CONNECT_INVALID_ARG, "malformed StartCascadeRequest field", resp, cap, out_len
+			);
+		}
+	}
+
+	if (!has_model && requested_model_enum != 0u) {
+		uint8_t mapped_provider = provider_id;
+		const char *mapped_model = model_for_requested_enum(requested_model_enum, &mapped_provider);
+		if (mapped_model) {
+			pb_copy_str(model_id, sizeof(model_id), (const uint8_t *)mapped_model, strlen(mapped_model));
+			if (!has_provider) provider_id = mapped_provider;
 		}
 	}
 
 	if (ctx->client) {
 		csg_orch_client_start_cascade(
 			ctx->client, cascade_id, workspace_uri,
-			CSG_ORCH_PROV_ANTIGRAVITY, "gemini-2.5-pro", CSG_ORCH_PERM_AUTO
+			provider_id, model_id, CSG_ORCH_PERM_AUTO
 		);
 		pump_pair(ctx, 8);
 	}
@@ -163,10 +361,22 @@ static csg_connect_status_t rpc_send_user_message(
 			return CSG_CONNECT_INVALID_ARG;
 		}
 	}
-	if (text[0] == '\0') return CSG_CONNECT_INVALID_ARG;
-	(void)cascade_id;
+	if (text[0] == '\0') {
+		return write_unary_error(
+			CSG_CONNECT_INVALID_ARG, "message text is required", resp, cap, out_len
+		);
+	}
 
 	if (ctx->client) {
+		if (cascade_id[0] != '\0') {
+			pb_copy_str(ctx->client->conversation_id, sizeof(ctx->client->conversation_id),
+			            (const uint8_t *)cascade_id, strlen(cascade_id));
+		}
+		if (ctx->client->conversation_id[0] == '\0') {
+			return write_unary_error(
+				CSG_CONNECT_INVALID_ARG, "cascade_id is required", resp, cap, out_len
+			);
+		}
 		csg_orch_client_send_message(ctx->client, text);
 		pump_pair(ctx, 24);
 	}
@@ -206,7 +416,10 @@ static csg_connect_status_t rpc_stream_agent_state_updates(
 
 	static const uint8_t eos[2] = { '{', '}' };
 	if (!append_stream_frame(resp, cap, &pos, CSG_CONNECT_FLAG_END_STREAM, eos, sizeof(eos))) {
-		return CSG_CONNECT_INVALID_ARG;
+		return write_stream_error(
+			CSG_CONNECT_INVALID_ARG, "response buffer too small for end-of-stream frame",
+			resp, cap, out_len
+		);
 	}
 	if (out_len) *out_len = pos;
 	return CSG_CONNECT_OK;
@@ -550,7 +763,96 @@ static csg_connect_status_t rpc_request_page_update(
 	return write_unary_raw(NULL, 0u, resp, cap, out_len);
 }
 
-/* Exact 20 RPC paths from parity/reverse/language_server/rpc_paths.json */
+typedef struct model_cfg_entry {
+	char    model_id[CSG_ORCH_MODEL_MAX];
+	uint8_t provider_id;
+	bool    is_default;
+} model_cfg_entry_t;
+
+static void append_model_cfg(
+	model_cfg_entry_t *entries,
+	size_t max_entries,
+	size_t *count,
+	const char *model_id,
+	uint8_t provider_id,
+	bool is_default
+) {
+	if (!model_id || model_id[0] == '\0' || *count >= max_entries) return;
+	for (size_t i = 0u; i < *count; i++) {
+		if (entries[i].provider_id == provider_id && strcmp(entries[i].model_id, model_id) == 0) {
+			if (is_default) entries[i].is_default = true;
+			return;
+		}
+	}
+	pb_copy_str(entries[*count].model_id, sizeof(entries[*count].model_id),
+	            (const uint8_t *)model_id, strlen(model_id));
+	entries[*count].provider_id = provider_id;
+	entries[*count].is_default = is_default;
+	(*count)++;
+}
+
+/* --- 21. GetCascadeModelConfigData (#1 repeated ClientModelConfig, #2 string default_model_id) --- */
+static csg_connect_status_t rpc_get_cascade_model_config_data(
+	csg_orch_rpc_ctx_t *ctx, const uint8_t *req, size_t req_len,
+	uint8_t *resp, size_t cap, size_t *out_len
+) {
+	(void)req; (void)req_len;
+	model_cfg_entry_t entries[6];
+	size_t count = 0u;
+	const char *default_model = "gemini-2.5-pro";
+	uint8_t default_provider = CSG_ORCH_PROV_ANTIGRAVITY;
+
+	if (ctx->server && ctx->server->model_id[0] != '\0') {
+		default_model = ctx->server->model_id;
+		default_provider = ctx->server->provider_id;
+	} else if (ctx->client && ctx->client->model_id[0] != '\0') {
+		default_model = ctx->client->model_id;
+		default_provider = ctx->client->provider_id;
+	} else if (ctx->server && ctx->server->roles.orchestrator_model[0] != '\0') {
+		default_model = ctx->server->roles.orchestrator_model;
+		default_provider = ctx->server->roles.coordinator_provider;
+	}
+
+	append_model_cfg(entries, 6u, &count, default_model, default_provider, true);
+	if (ctx->client && ctx->client->model_id[0] != '\0') {
+		append_model_cfg(entries, 6u, &count, ctx->client->model_id, ctx->client->provider_id, false);
+	}
+	if (ctx->server) {
+		append_model_cfg(entries, 6u, &count, ctx->server->roles.orchestrator_model,
+		                 ctx->server->roles.coordinator_provider, false);
+		append_model_cfg(entries, 6u, &count, ctx->server->roles.executor_model,
+		                 ctx->server->roles.executor_provider, false);
+		append_model_cfg(entries, 6u, &count, ctx->server->roles.subagent_model,
+		                 ctx->server->roles.subagent_provider, false);
+	}
+	if (count < 2u) {
+		append_model_cfg(entries, 6u, &count, "gemini-2.5-flash", CSG_ORCH_PROV_ANTIGRAVITY, false);
+	}
+
+	uint8_t pb[1536];
+	csg_pb_writer_t w;
+	csg_pb_writer_init(&w, pb, sizeof(pb));
+	for (size_t i = 0u; i < count; i++) {
+		const char *pslug = csg_orch_provider_slug(entries[i].provider_id);
+		if (!pslug || pslug[0] == '\0') pslug = "antigravity";
+		char label[160];
+		snprintf(label, sizeof(label), "%.96s (%.32s)", entries[i].model_id, pslug);
+
+		uint8_t cfg_pb[320];
+		csg_pb_writer_t cw;
+		csg_pb_writer_init(&cw, cfg_pb, sizeof(cfg_pb));
+		csg_pb_write_string(&cw, 1u, label);
+		csg_pb_write_string(&cw, 2u, entries[i].model_id);
+		csg_pb_write_string(&cw, 3u, pslug);
+		csg_pb_write_uint32(&cw, 4u, (uint32_t)entries[i].provider_id);
+		if (entries[i].is_default) csg_pb_write_uint32(&cw, 5u, 1u);
+		if (!pb_write_submsg(&w, 1u, cfg_pb, cw.pos)) break;
+	}
+	csg_pb_write_string(&w, 2u, default_model);
+	return write_unary_raw(pb, w.pos, resp, cap, out_len);
+}
+
+/* Exact 21 core RPC paths */
 static const csg_orch_rpc_route_t k_routes[] = {
 	{ "/exa.language_server_pb.LanguageServerService/StartCascade",                 false, rpc_start_cascade },
 	{ "/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage",       false, rpc_send_user_message },
@@ -571,7 +873,8 @@ static const csg_orch_rpc_route_t k_routes[] = {
 	{ "/exa.language_server_pb.LanguageServerService/ConvertTrajectoryToMarkdown",  false, rpc_convert_to_markdown },
 	{ "/exa.language_server_pb.LanguageServerService/InitializeCascadePanelState",  false, rpc_init_panel_state },
 	{ "/exa.language_server_pb.LanguageServerService/Heartbeat",                    false, rpc_heartbeat },
-	{ "/exa.language_server_pb.LanguageServerService/RequestAgentStatePageUpdate",  false, rpc_request_page_update }
+	{ "/exa.language_server_pb.LanguageServerService/RequestAgentStatePageUpdate",  false, rpc_request_page_update },
+	{ "/exa.language_server_pb.LanguageServerService/GetCascadeModelConfigData",    false, rpc_get_cascade_model_config_data }
 };
 
 void csg_orch_rpc_ctx_init(
@@ -632,8 +935,10 @@ csg_connect_status_t csg_orch_connectrpc_dispatch(
 	size_t *resp_len_out
 ) {
 	if (!ctx || !rpc_path || !resp_buf) {
+		if (resp_len_out) *resp_len_out = 0u;
 		return CSG_CONNECT_INVALID_ARG;
 	}
+	if (resp_len_out) *resp_len_out = 0u;
 	const csg_orch_rpc_route_t *route = csg_orch_connectrpc_find(rpc_path);
 	if (!route) {
 		static const char k_seat_prefix[] = "/exa.seat_management_pb.SeatManagementService/";
@@ -655,7 +960,9 @@ csg_connect_status_t csg_orch_connectrpc_dispatch(
 				return st;
 			}
 		}
-		return CSG_CONNECT_UNIMPLEMENTED;
+		return write_unary_error(
+			CSG_CONNECT_UNIMPLEMENTED, "unimplemented rpc", resp_buf, resp_cap, resp_len_out
+		);
 	}
 
 	const uint8_t *pb_req = req_buf;
@@ -663,14 +970,31 @@ csg_connect_status_t csg_orch_connectrpc_dispatch(
 
 	/* Connect-Protocol-Version: 1 uses 5-byte envelopes ONLY for streaming RPCs */
 	if (route->is_server_stream) {
-		if (resp_cap < CSG_CONNECT_ENVELOPE_SIZE) return CSG_CONNECT_INVALID_ARG;
-		uint8_t flags = 0u;
-		if (!csg_connect_decode_envelope(req_buf, req_len, &flags, &pb_req, &pb_req_len)) {
+		if (resp_cap < CSG_CONNECT_ENVELOPE_SIZE) {
 			return CSG_CONNECT_INVALID_ARG;
 		}
-		(void)flags;
+		uint8_t flags = 0u;
+		if (!csg_connect_decode_envelope(req_buf, req_len, &flags, &pb_req, &pb_req_len)) {
+			return write_stream_error(
+				CSG_CONNECT_INVALID_ARG, "invalid connect streaming envelope",
+				resp_buf, resp_cap, resp_len_out
+			);
+		}
+		if ((flags & CSG_CONNECT_FLAG_COMPRESSED) != 0u) {
+			return write_stream_error(
+				CSG_CONNECT_UNSUPPORTED_MEDIA, "compressed stream frames are not supported",
+				resp_buf, resp_cap, resp_len_out
+			);
+		}
 	}
 
 	ctx->requests_handled++;
-	return route->handler(ctx, pb_req, pb_req_len, resp_buf, resp_cap, resp_len_out);
+	csg_connect_status_t st = route->handler(ctx, pb_req, pb_req_len, resp_buf, resp_cap, resp_len_out);
+	if (st != CSG_CONNECT_OK && (!resp_len_out || *resp_len_out == 0u)) {
+		if (route->is_server_stream) {
+			return write_stream_error(st, "stream error", resp_buf, resp_cap, resp_len_out);
+		}
+		return write_unary_error(st, "request failed", resp_buf, resp_cap, resp_len_out);
+	}
+	return st;
 }

@@ -55,11 +55,20 @@ int csg_build_request_for_account(
 
 /*
  * Builds the local Antigravity language_server UI bootstrap mint request
- * (POST https://127.0.0.1:<ls_port>/auth/mint) matching
+ * (POST http[s]://127.0.0.1:<ls_port>/auth/mint) matching
  * parity/reverse/asar/dist/authBootstrap.js:138-167:
  * exact headers Content-Type, Content-Length, x-codeium-csrf-token, and
  * explicitly omits Origin (unexpected Origin returns HTTP 403).
+ * Set use_tls=false when discovery reports httpsPort==0 and httpPort>0.
  */
+int csg_build_antigravity_auth_mint_request_ex(
+    uint16_t ls_port,
+    const char *csrf_token,
+    bool use_tls,
+    csg_built_request_t *out
+);
+
+/* Wrapper keeping existing callers on https://. */
 int csg_build_antigravity_auth_mint_request(
     uint16_t ls_port,
     const char *csrf_token,
@@ -70,7 +79,21 @@ int csg_build_antigravity_auth_mint_request(
  * Builds a ConnectRPC request against the local Antigravity language_server
  * (e.g. /exa.language_server_pb.LanguageServerService/<Method>) with exact
  * Connect-Protocol-Version: 1 and x-codeium-csrf-token headers.
+ * When is_stream is true, uses Connect streaming Content-Type
+ * ("application/connect+proto" or "application/connect+json").
+ * Set use_tls=false when discovery reports httpsPort==0 and httpPort>0.
  */
+int csg_build_antigravity_connect_rpc_request_ex(
+    uint16_t ls_port,
+    const char *rpc_path,
+    const char *csrf_token,
+    bool use_protobuf,
+    bool is_stream,
+    bool use_tls,
+    csg_built_request_t *out
+);
+
+/* Wrapper keeping existing callers on unary https://. */
 int csg_build_antigravity_connect_rpc_request(
     uint16_t ls_port,
     const char *rpc_path,

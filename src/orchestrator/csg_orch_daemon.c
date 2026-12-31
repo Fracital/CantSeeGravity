@@ -430,7 +430,7 @@ static void send_http(
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
 		"Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n"
-		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF\r\n"
+		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF, Connect-Protocol-Version, x-codeium-csrf-token\r\n"
 		"Vary: Origin, Cookie, Authorization\r\n"
 		"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
 		"Pragma: no-cache\r\n"
@@ -458,7 +458,7 @@ static void send_options_204(int fd) {
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
 		"Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n"
-		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF\r\n"
+		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF, Connect-Protocol-Version, x-codeium-csrf-token\r\n"
 		"Vary: Origin\r\n"
 		"X-Content-Type-Options: nosniff\r\n"
 		"Content-Length: 0\r\n"
@@ -641,6 +641,161 @@ static size_t json_escape_into(const char *src, char *dst, size_t cap) {
 	}
 	dst[w] = '\0';
 	return w;
+}
+
+static const char k_agy_feature_marker[] = "ANTIGRAVITY_SERVER_CSRF_TOKEN";
+
+static void normalize_rfc3339(const char *in, char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	out[0] = '\0';
+	if (!in || in[0] == '\0') return;
+	size_t n = snprintf(out, cap, "%s", in);
+	if (n >= cap) n = cap - 1u;
+	if (n >= 19u && out[10] == ' ') {
+		out[10] = 'T';
+	}
+	bool has_tz = false;
+	for (size_t i = 19u; i < n; i++) {
+		if (out[i] == 'Z' || out[i] == 'z' || out[i] == '+' || out[i] == '-') {
+			has_tz = true;
+			break;
+		}
+	}
+	if (!has_tz && n >= 19u && n + 1u < cap) {
+		out[n++] = 'Z';
+		out[n] = '\0';
+	}
+}
+
+static void normalize_cascade_status(const char *in, char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	if (!in || in[0] == '\0') {
+		snprintf(out, cap, "CASCADE_RUN_STATUS_IDLE");
+		return;
+	}
+	if (strncmp(in, "CASCADE_RUN_STATUS_", 19) == 0) {
+		snprintf(out, cap, "%s", in);
+		return;
+	}
+	if (strcasecmp(in, "IDLE") == 0) {
+		snprintf(out, cap, "CASCADE_RUN_STATUS_IDLE");
+	} else if (strcasecmp(in, "RUNNING") == 0) {
+		snprintf(out, cap, "CASCADE_RUN_STATUS_RUNNING");
+	} else if (strcasecmp(in, "CANCELING") == 0 || strcasecmp(in, "CANCELLING") == 0) {
+		snprintf(out, cap, "CASCADE_RUN_STATUS_CANCELING");
+	} else if (strcasecmp(in, "BUSY") == 0) {
+		snprintf(out, cap, "CASCADE_RUN_STATUS_BUSY");
+	} else if (strcasecmp(in, "UNSPECIFIED") == 0) {
+		snprintf(out, cap, "CASCADE_RUN_STATUS_UNSPECIFIED");
+	} else {
+		snprintf(out, cap, "%s", in);
+	}
+}
+
+static size_t format_workspace_uris_json(const char *ws, char *out, size_t cap) {
+	if (!out || cap < 3u) return 0u;
+	if (!ws) {
+		snprintf(out, cap, "[]");
+		return 2u;
+	}
+	while (*ws == ' ' || *ws == '\t' || *ws == '\r' || *ws == '\n') ws++;
+	if (*ws == '\0') {
+		snprintf(out, cap, "[]");
+		return 2u;
+	}
+	if (*ws == '[') {
+		size_t wlen = strlen(ws);
+		while (wlen > 0u && (ws[wlen - 1u] == ' ' || ws[wlen - 1u] == '\t' ||
+		                     ws[wlen - 1u] == '\r' || ws[wlen - 1u] == '\n')) {
+			wlen--;
+		}
+		if (wlen >= 2u && ws[wlen - 1u] == ']' && wlen < cap) {
+			memcpy(out, ws, wlen);
+			out[wlen] = '\0';
+			return wlen;
+		}
+	}
+	size_t pos = 0u;
+	out[pos++] = '[';
+	int items = 0;
+	const char *p = ws;
+	while (*p && pos + 8u < cap) {
+		while (*p == ' ' || *p == '\t' || *p == ',') p++;
+		if (*p == '\0') break;
+		const char *end = p;
+		while (*end && *end != ',') end++;
+		const char *trim = end;
+		while (trim > p && (trim[-1] == ' ' || trim[-1] == '\t')) trim--;
+		if (trim > p) {
+			char seg[512];
+			size_t slen = (size_t)(trim - p);
+			if (slen >= sizeof(seg)) slen = sizeof(seg) - 1u;
+			memcpy(seg, p, slen);
+			seg[slen] = '\0';
+			char eseg[640];
+			json_escape_into(seg, eseg, sizeof(eseg));
+			int w = snprintf(out + pos, cap - pos, "%s\"%s\"", items ? "," : "", eseg);
+			if (w > 0 && pos + (size_t)w < cap) {
+				pos += (size_t)w;
+				items++;
+			}
+		}
+		p = end;
+	}
+	if (pos + 2u <= cap) {
+		out[pos++] = ']';
+		out[pos] = '\0';
+	} else {
+		snprintf(out, cap, "[]");
+		return 2u;
+	}
+	return pos;
+}
+
+static bool extract_json_str_or_array(const char *json, const char *key, char *out, size_t cap) {
+	if (!json || !key || !out || cap == 0u) return false;
+	if (extract_json_str(json, key, out, cap)) return true;
+	out[0] = '\0';
+	char needle[64];
+	int nlen = snprintf(needle, sizeof(needle), "\"%s\"", key);
+	if (nlen <= 0) return false;
+	const char *p = json;
+	while ((p = strstr(p, needle)) != NULL) {
+		const char *q = p + (size_t)nlen;
+		while (*q == ' ' || *q == '\t') q++;
+		if (*q != ':') {
+			p += (size_t)nlen;
+			continue;
+		}
+		p = q + 1;
+		while (*p == ' ' || *p == '\t') p++;
+		if (*p != '[') return false;
+		int depth = 0;
+		bool in_str = false;
+		size_t w = 0u;
+		while (*p) {
+			char c = *p++;
+			if (w + 1u < cap) out[w++] = c;
+			if (in_str) {
+				if (c == '\\' && *p) {
+					if (w + 1u < cap) out[w++] = *p;
+					p++;
+				} else if (c == '"') {
+					in_str = false;
+				}
+				continue;
+			}
+			if (c == '"') in_str = true;
+			else if (c == '[') depth++;
+			else if (c == ']') {
+				depth--;
+				if (depth == 0) break;
+			}
+		}
+		out[w] = '\0';
+		return depth == 0;
+	}
+	return false;
 }
 
 static bool extract_query_param(const char *query, const char *key, char *out, size_t cap) {
@@ -2082,7 +2237,11 @@ static size_t render_conversations_json_filtered(char *out, size_t cap, int req_
 				bool has_unread;
 				int group_rank; /* 0=Pinned, 1=Unread, 2=Idle */
 			} conv_row_t;
-			static _Thread_local conv_row_t rows[200];
+			conv_row_t *rows = (conv_row_t *)malloc(sizeof(conv_row_t) * 200u);
+			if (!rows) {
+				sqlite3_close(db);
+				return (size_t)snprintf(out, cap, "{\"ok\":false,\"error\":\"oom\",\"conversations\":[],\"count\":0}");
+			}
 			size_t n = 0u;
 			size_t max_primary = (size_t)req_limit;
 			if (max_primary > 180u) max_primary = 180u;
@@ -2269,6 +2428,7 @@ static size_t render_conversations_json_filtered(char *out, size_t cap, int req_
 			if (pos + 24u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
 	}
+			free(rows);
 			return pos;
 		}
 		sqlite3_close(db);
@@ -3674,9 +3834,12 @@ static size_t render_mentions_json(
 	uint32_t count = 0u;
 
 	/* 1. Conversations from conversation_summaries.db */
+	char db_path_m[1024];
+	(void)csg_conv_db_path(db_path_m, sizeof(db_path_m));
 	sqlite3 *db = NULL;
-	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	if (sqlite3_open_v2(db_path_m,
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+		sqlite3_busy_timeout(db, 500);
 		const char *sql =
 			"SELECT conversation_id, COALESCE(title,''), COALESCE(workspace_uris,''), COALESCE(status,'') "
 			"FROM conversation_summaries "
@@ -4220,10 +4383,12 @@ static bool conversation_exists_any(const char *conv_id_in) {
 		return true;
 	}
 	bool found = false;
+	char db_path_e[1024];
+	(void)csg_conv_db_path(db_path_e, sizeof(db_path_e));
 	sqlite3 *db = NULL;
-	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	if (sqlite3_open_v2(db_path_e,
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 100);
+		sqlite3_busy_timeout(db, 500);
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(
 			db,
@@ -4248,10 +4413,12 @@ static size_t render_single_conversation_json(const char *conv_id_in, char *out,
 	int step_count = 0;
 	bool found = false;
 
+	char db_path_s[1024];
+	(void)csg_conv_db_path(db_path_s, sizeof(db_path_s));
 	sqlite3 *db = NULL;
-	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	if (sqlite3_open_v2(db_path_s,
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 100);
+		sqlite3_busy_timeout(db, 500);
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(
 			db,
@@ -4599,7 +4766,7 @@ static void send_sse_headers(int fd) {
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
 		"Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n"
-		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF\r\n"
+		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF, Connect-Protocol-Version, x-codeium-csrf-token\r\n"
 		"Vary: Origin, Cookie, Authorization\r\n"
 		"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
 		"Pragma: no-cache\r\n"
@@ -5223,9 +5390,12 @@ static void stream_conversation_sse(
 	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
 		snprintf(conv_id, sizeof(conv_id), "%.79s", conv_id_in);
 	} else {
+		char db_path_st[1024];
+		(void)csg_conv_db_path(db_path_st, sizeof(db_path_st));
 		sqlite3 *db = NULL;
-		if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+		if (sqlite3_open_v2(db_path_st,
 		                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+			sqlite3_busy_timeout(db, 500);
 			sqlite3_stmt *stmt = NULL;
 			if (sqlite3_prepare_v2(
 				db,
@@ -5618,21 +5788,35 @@ static bool http_local_proxy_req(
 		sent += (size_t)w;
 	}
 
-	static _Thread_local char raw_resp[262144];
+	const size_t raw_resp_cap = 262144u;
+	char *raw_resp = (char *)malloc(raw_resp_cap);
+	if (!raw_resp) {
+		close(fd);
+		return false;
+	}
 	size_t total = 0u;
-	while (total + 1u < sizeof(raw_resp)) {
-		ssize_t r = recv(fd, raw_resp + total, sizeof(raw_resp) - 1u - total, 0);
+	while (total + 1u < raw_resp_cap) {
+		ssize_t r = recv(fd, raw_resp + total, raw_resp_cap - 1u - total, 0);
 		if (r <= 0) break;
 		total += (size_t)r;
 	}
 	close(fd);
 	raw_resp[total] = '\0';
 
-	if (strncmp(raw_resp, "HTTP/1.", 7u) != 0) return false;
+	if (strncmp(raw_resp, "HTTP/1.", 7u) != 0) {
+		free(raw_resp);
+		return false;
+	}
 	const char *sp = strchr(raw_resp, ' ');
-	if (!sp || atoi(sp + 1) != 200) return false;
+	if (!sp || atoi(sp + 1) != 200) {
+		free(raw_resp);
+		return false;
+	}
 	const char *hdr_end = strstr(raw_resp, "\r\n\r\n");
-	if (!hdr_end) return false;
+	if (!hdr_end) {
+		free(raw_resp);
+		return false;
+	}
 
 	bool is_chunked = (strstr(raw_resp, "Transfer-Encoding: chunked") != NULL ||
 	                   strstr(raw_resp, "transfer-encoding: chunked") != NULL);
@@ -5666,6 +5850,7 @@ static bool http_local_proxy_req(
 		}
 		out_body[w] = '\0';
 	}
+	free(raw_resp);
 	if (out_len) *out_len = w;
 	return w > 0u;
 }
@@ -6423,10 +6608,12 @@ static void format_reset_iso(const char *reset_str, uint64_t now_s, char *out, s
 
 static size_t render_usage_json_uncached(char *out, size_t cap) {
 	int total_convs = 0, running_convs = 0, total_steps = 0;
+	char db_path_u[1024];
+	(void)csg_conv_db_path(db_path_u, sizeof(db_path_u));
 	sqlite3 *db = NULL;
-	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	if (sqlite3_open_v2(db_path_u,
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 100);
+		sqlite3_busy_timeout(db, 500);
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(
 			db,
@@ -6451,25 +6638,32 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 	}
 
 	static _Thread_local char qsum_buf[65536];
-	static _Thread_local char pstate_buf[196608];
-	static _Thread_local char persona_buf[196608];
+	const size_t pstate_cap = 196608u;
+	const size_t persona_cap = 196608u;
+	char *pstate_buf = (char *)malloc(pstate_cap);
+	char *persona_buf = (char *)malloc(persona_cap);
+	if (!pstate_buf || !persona_buf) {
+		free(pstate_buf);
+		free(persona_buf);
+		return 0u;
+	}
 	size_t qsum_len = 0u, pstate_len = 0u, persona_len = 0u;
 	bool live_ag = http_local_proxy_req(proxy_port, "POST", "/v1internal:retrieveUserQuotaSummary", "{}",
 	                                    qsum_buf, sizeof(qsum_buf), &qsum_len);
 	bool live_prov = http_local_proxy_req(proxy_port, "GET", "/_agy/providers/state", NULL,
-	                                      pstate_buf, sizeof(pstate_buf), &pstate_len);
+	                                      pstate_buf, pstate_cap, &pstate_len);
 	bool live_pers = http_local_proxy_req(proxy_port, "GET", "/_agy/persona/state", NULL,
-	                                      persona_buf, sizeof(persona_buf), &persona_len);
+	                                      persona_buf, persona_cap, &persona_len);
 
 	uint64_t lkg_now_ms = now_mono_ms();
 	bool used_lkg = false;
 	if (usage_proxy_lkg_sync(&g_usage_lkg_qsum, &live_ag, qsum_buf, sizeof(qsum_buf), &qsum_len, lkg_now_ms)) {
 		used_lkg = true;
 	}
-	if (usage_proxy_lkg_sync(&g_usage_lkg_pstate, &live_prov, pstate_buf, sizeof(pstate_buf), &pstate_len, lkg_now_ms)) {
+	if (usage_proxy_lkg_sync(&g_usage_lkg_pstate, &live_prov, pstate_buf, pstate_cap, &pstate_len, lkg_now_ms)) {
 		used_lkg = true;
 	}
-	if (usage_proxy_lkg_sync(&g_usage_lkg_persona, &live_pers, persona_buf, sizeof(persona_buf), &persona_len, lkg_now_ms)) {
+	if (usage_proxy_lkg_sync(&g_usage_lkg_persona, &live_pers, persona_buf, persona_cap, &persona_len, lkg_now_ms)) {
 		used_lkg = true;
 	}
 
@@ -6687,6 +6881,8 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 		out[pos++] = '}';
 		out[pos] = '\0';
 	}
+	free(pstate_buf);
+	free(persona_buf);
 	return pos;
 }
 
@@ -6756,10 +6952,12 @@ static void usage_swr_start(void) {
 	g_usage_swr_pending = true;
 	pthread_attr_t attr;
 	pthread_attr_init(&attr);
-	(void)pthread_attr_setstacksize(&attr, 8u * 1024u * 1024u);
-	if (pthread_create(&g_usage_swr_tid, &attr, usage_swr_refresh_worker, NULL) == 0) {
+	(void)pthread_attr_setstacksize(&attr, 2u * 1024u * 1024u);
+	int rc = pthread_create(&g_usage_swr_tid, &attr, usage_swr_refresh_worker, NULL);
+	if (rc == 0) {
 		g_usage_swr_started = true;
 	} else {
+		fprintf(stderr, "csg_orch_daemon: usage_swr_refresh_worker pthread_create failed: %s\n", strerror(rc));
 		g_usage_swr_started = false;
 		g_usage_swr_pending = false;
 		g_usage_swr_refreshing = false;
@@ -6959,10 +7157,12 @@ static void resolve_conv_workspace_dir(const char *conv_id, char *out_dir, size_
 		snprintf(out_dir, cap, ".");
 	}
 	if (!conv_id || conv_id[0] == '\0') return;
+	char db_path_w[1024];
+	(void)csg_conv_db_path(db_path_w, sizeof(db_path_w));
 	sqlite3 *db = NULL;
-	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	if (sqlite3_open_v2(db_path_w,
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 100);
+		sqlite3_busy_timeout(db, 500);
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(
 			db,
@@ -7188,13 +7388,17 @@ static size_t render_files_json(
 	char repo_dir[256] = "";
 	resolve_conv_workspace_dir(conv_id, repo_dir, sizeof(repo_dir));
 
-	static _Thread_local char ls_buf[262144];
+	const size_t ls_buf_cap = 262144u;
+	char *ls_buf = (char *)malloc(ls_buf_cap);
+	if (!ls_buf) {
+		return (size_t)snprintf(out, cap, "{\"ok\":false,\"error\":\"oom\",\"files\":[]}");
+	}
 	ls_buf[0] = '\0';
 	const char *argv_ls[6] = {"/usr/bin/git", "-C", repo_dir, "ls-files", NULL, NULL};
-	size_t ls_len = run_git_capture(argv_ls, ls_buf, sizeof(ls_buf));
+	size_t ls_len = run_git_capture(argv_ls, ls_buf, ls_buf_cap);
 	if (ls_len == 0u) {
 		size_t wpos = 0u;
-		walk_dir_files_rec(repo_dir, "", 0, ls_buf, sizeof(ls_buf), &wpos);
+		walk_dir_files_rec(repo_dir, "", 0, ls_buf, ls_buf_cap, &wpos);
 		ls_buf[wpos] = '\0';
 	}
 
@@ -7234,6 +7438,7 @@ static size_t render_files_json(
 		p = eol + 1;
 	}
 	clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "]}"));
+	free(ls_buf);
 	return pos;
 }
 
@@ -7866,17 +8071,23 @@ static uint32_t count_active_transcript_timers(
 	FILE *f = fopen(tpath, "rb");
 	if (!f) return 0u;
 
-	static _Thread_local char tail_buf[2097152];
+	const size_t tail_buf_cap = 2097152u;
+	char *tail_buf = (char *)malloc(tail_buf_cap);
+	if (!tail_buf) {
+		fclose(f);
+		return 0u;
+	}
 	long fsize = (long)tst.st_size;
-	long win = (long)(sizeof(tail_buf) - 1u);
+	long win = (long)(tail_buf_cap - 1u);
 	long start_off = (fsize > win) ? (fsize - win) : 0;
 	if (start_off > 0 && fseek(f, start_off, SEEK_SET) != 0) {
 		fclose(f);
+		free(tail_buf);
 		return 0u;
 	}
 	long diff = fsize - start_off;
 	size_t to_read = (diff > 0) ? (size_t)diff : 0u;
-	if (to_read >= sizeof(tail_buf)) to_read = sizeof(tail_buf) - 1u;
+	if (to_read >= tail_buf_cap) to_read = tail_buf_cap - 1u;
 	size_t got = (to_read > 0u) ? fread(tail_buf, 1u, to_read, f) : 0u;
 	tail_buf[got] = '\0';
 	fclose(f);
@@ -7896,7 +8107,10 @@ static uint32_t count_active_transcript_timers(
 	char *end_all = tail_buf + got;
 	if (start_off > 0) {
 		char *nl = memchr(cur, '\n', (size_t)(end_all - cur));
-		if (!nl) return 0u;
+		if (!nl) {
+			free(tail_buf);
+			return 0u;
+		}
 		cur = nl + 1;
 	}
 
@@ -8072,6 +8286,7 @@ static uint32_t count_active_transcript_timers(
 			snprintf(cron_label_out, cron_label_cap, "%s", chosen);
 		}
 	}
+	free(tail_buf);
 	return active_cnt;
 }
 
@@ -8359,21 +8574,22 @@ static size_t render_overview_json_ext(
 		extract_json_int(cached_diff, "total_deletions", &rev_deleted);
 	}
 
-	static _Thread_local char members_buf[524288];
-	members_buf[0] = '\0';
-	if (conv_id[0]) {
+	const size_t members_buf_cap = 524288u;
+	char *members_buf = (char *)malloc(members_buf_cap);
+	if (members_buf) members_buf[0] = '\0';
+	if (conv_id[0] && members_buf) {
 		char mpath[384];
 		snprintf(mpath, sizeof(mpath), "%.240s/%.80s/.system_generated/swarm/members.json",
 		         get_brain_root_dir(), conv_id);
 		FILE *mf = fopen(mpath, "rb");
 		if (mf) {
-			size_t mr = fread(members_buf, 1u, sizeof(members_buf) - 1u, mf);
+			size_t mr = fread(members_buf, 1u, members_buf_cap - 1u, mf);
 			members_buf[mr] = '\0';
 			fclose(mf);
 		}
 	}
 	uint32_t swarm_working = 0u, swarm_waiting = 0u;
-	count_swarm_members_states(members_buf, conv_id, &swarm_working, &swarm_waiting);
+	count_swarm_members_states(members_buf ? members_buf : "", conv_id, &swarm_working, &swarm_waiting);
 
 	char ecid[112];
 	json_escape_into(conv_id, ecid, sizeof(ecid));
@@ -8391,11 +8607,13 @@ static size_t render_overview_json_ext(
 
 	uint32_t sub_total = 0u, sub_running = 0u, sub_waiting = 0u;
 	uint32_t db_total_count = 0u, db_running_count = 0u, db_waiting_count = 0u;
+	char db_path_o[1024];
+	(void)csg_conv_db_path(db_path_o, sizeof(db_path_o));
 	sqlite3 *db = NULL;
 	if (conv_id[0] != '\0' &&
-	    sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	    sqlite3_open_v2(db_path_o,
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 100);
+		sqlite3_busy_timeout(db, 500);
 		const char *cnt_sql =
 			"SELECT COUNT(*), "
 			"SUM(CASE WHEN status LIKE '%RUNNING%' AND COALESCE(killed, 0) = 0 THEN 1 ELSE 0 END), "
@@ -8452,6 +8670,7 @@ static size_t render_overview_json_ext(
 		}
 		sqlite3_close(db);
 	}
+	free(members_buf);
 	/* Also include any in-memory daemon subagents */
 	uint32_t mem_added = 0u, mem_running = 0u, mem_waiting = 0u;
 	for (size_t i = 0u; i < g_subagent_len && pos + 512u < cap; i++) {
@@ -9318,7 +9537,7 @@ static size_t swr_render_diff_for_overview(const char *conv_id, char *out, size_
 static void *swr_snap_refresh_worker(void *arg) {
 	(void)arg;
 	static _Thread_local char scratch32[32768];
-	static _Thread_local char scratch128[131072];
+	static char scratch128[131072];
 	static _Thread_local char scratch_diff[65536];
 
 	for (;;) {
@@ -9534,10 +9753,12 @@ static void swr_snap_start(void) {
 
 	pthread_attr_t attr;
 	pthread_attr_init(&attr);
-	(void)pthread_attr_setstacksize(&attr, 4u * 1024u * 1024u);
-	if (pthread_create(&g_swr_snap_tid, &attr, swr_snap_refresh_worker, NULL) == 0) {
+	(void)pthread_attr_setstacksize(&attr, 2u * 1024u * 1024u);
+	int rc = pthread_create(&g_swr_snap_tid, &attr, swr_snap_refresh_worker, NULL);
+	if (rc == 0) {
 		g_swr_snap_started = true;
 	} else {
+		fprintf(stderr, "csg_orch_daemon: swr_snap_refresh_worker pthread_create failed: %s\n", strerror(rc));
 		g_swr_snap_started = false;
 	}
 	pthread_attr_destroy(&attr);
@@ -12362,7 +12583,7 @@ static pthread_mutex_t g_daemon_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t g_pool_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  g_pool_cv = PTHREAD_COND_INITIALIZER;
 
-#define CSG_POOL_WORKERS 64
+#define CSG_POOL_WORKERS 16
 #define CSG_POOL_QMAX    512
 #define CSG_MAX_LOCKED_WAITERS 32
 
@@ -12466,6 +12687,11 @@ static void j2w_host_ensure_init(void) {
 static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char *raw_path, const char *query_str) {
 	if (strcmp(method, "GET") != 0) return false;
 
+	if (strcmp(raw_path, "/healthz") == 0) {
+		send_json(cfd, 200, "OK", "{\"ok\":true}");
+		return true;
+	}
+
 	if (strcmp(raw_path, "/") == 0 || strcmp(raw_path, "/health") == 0) {
 		char health_out[512];
 		uint32_t bv_cnt = atomic_load_explicit(&g_bv_active_cnt, memory_order_relaxed);
@@ -12529,14 +12755,24 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 		extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
 		int lim = lim_s[0] ? atoi(lim_s) : 60;
 		if (proj_s[0] == '\0') {
-			static _Thread_local char conv_out[131072];
-			swr_get_conversations_json(lim, conv_out, sizeof(conv_out));
+			char *conv_out = (char *)malloc(131072u);
+			if (!conv_out) {
+				send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"oom\"}");
+				return true;
+			}
+			swr_get_conversations_json(lim, conv_out, 131072u);
 			send_json(cfd, 200, "OK", conv_out);
+			free(conv_out);
 			return true;
 		} else {
-			static _Thread_local char proj_out[262144];
-			render_conversations_json_filtered(proj_out, sizeof(proj_out), lim, proj_s);
+			char *proj_out = (char *)malloc(262144u);
+			if (!proj_out) {
+				send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"oom\"}");
+				return true;
+			}
+			render_conversations_json_filtered(proj_out, 262144u, lim, proj_s);
 			send_json(cfd, 200, "OK", proj_out);
+			free(proj_out);
 			return true;
 		}
 	}
@@ -12990,12 +13226,11 @@ static bool try_handle_ag_mint(int cfd, const char *method, const char *raw_path
 		req, sizeof(req),
 		"POST /auth/mint HTTP/1.1\r\n"
 		"Host: 127.0.0.1:%u\r\n"
-		"Origin: http://127.0.0.1:%u\r\n"
 		"Content-Type: application/json\r\n"
 		"x-codeium-csrf-token: %s\r\n"
 		"Content-Length: 2\r\n"
 		"Connection: close\r\n\r\n{}",
-		(unsigned)ls_port, (unsigned)ls_port, csrf);
+		(unsigned)ls_port, csrf);
 	if (rlen <= 0 || !send_all(ufd, (const uint8_t *)req, (size_t)rlen)) {
 		close(ufd);
 		send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"ag_ls_send_failed\"}");
@@ -14745,10 +14980,12 @@ static void resolve_ag_active_conversation_id(char *out, size_t cap) {
 	if (pinned_json && extract_json_str(pinned_json, "active_conversation_id", out, cap) && out[0] != '\0') {
 		return;
 	}
+	char db_path_a[1024];
+	(void)csg_conv_db_path(db_path_a, sizeof(db_path_a));
 	sqlite3 *db = NULL;
-	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	if (sqlite3_open_v2(db_path_a,
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 100);
+		sqlite3_busy_timeout(db, 500);
 		sqlite3_stmt *stmt = NULL;
 		const char *sql =
 			"SELECT conversation_id FROM conversation_summaries "
@@ -18133,13 +18370,17 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 		} else if (strcmp(method, "POST") == 0 &&
 		           strncmp(raw_path, "/exa.language_server_pb.LanguageServerService/", 46) == 0) {
 			size_t rlen = 0u;
+			const csg_orch_rpc_route_t *rt = csg_orch_connectrpc_find(raw_path);
+			const char *ct = (rt && rt->is_server_stream)
+				? "application/connect+proto"
+				: "application/proto";
 			csg_connect_status_t st = csg_orch_connectrpc_dispatch(
 				&rpc_ctx, raw_path,
 				(const uint8_t *)body, body_len,
 				rpc_resp, sizeof(rpc_resp), &rlen
 			);
 			send_http(cfd, (int)st, st == CSG_CONNECT_OK ? "OK" : "Error",
-			          "application/proto", rpc_resp, rlen);
+			          ct, rpc_resp, rlen);
 		} else if (strcmp(method, "POST") == 0 &&
 		           strncmp(raw_path, "/product.v1.ConversationService/", 32) == 0) {
 			const char *rpc_name = raw_path + 32;
@@ -18147,9 +18388,13 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			(void)csg_conv_db_path(db_path, sizeof(db_path));
 			if (strcmp(rpc_name, "ListConversations") == 0) {
 				int limit = 60;
-				(void)extract_json_int(body, "limit", &limit);
+				if (!extract_json_int(body, "pageSize", &limit)) {
+					(void)extract_json_int(body, "limit", &limit);
+				}
 				if (limit <= 0) limit = 60;
 				if (limit > 200) limit = 200;
+				bool include_archived = false;
+				(void)extract_json_bool_field(body, "includeArchived", &include_archived);
 				sqlite3 *db = NULL;
 				if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK || !db) {
 					if (db) sqlite3_close(db);
@@ -18176,7 +18421,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					int count = 0;
 					if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
 						sqlite3_bind_int(stmt, 1, limit);
-						while (sqlite3_step(stmt) == SQLITE_ROW && pos + 1024u < sizeof(out_buf)) {
+						while (sqlite3_step(stmt) == SQLITE_ROW && pos + 1536u < sizeof(out_buf)) {
 							const char *id = (const char *)sqlite3_column_text(stmt, 0);
 							const char *ti = (const char *)sqlite3_column_text(stmt, 1);
 							const char *pv = (const char *)sqlite3_column_text(stmt, 2);
@@ -18188,20 +18433,29 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 							int nfi = sqlite3_column_int(stmt, 8);
 							int kil = sqlite3_column_int(stmt, 9);
 							int ac = sqlite3_column_int(stmt, 10);
-							char eid[128], eti[512], epv[512], elm[96], ews[512], est[96], epi[128];
+							if (!include_archived && id && id[0] != '\0') {
+								csg_conv_override_t ov_c;
+								if (copy_conv_override_safe(id, &ov_c) && (ov_c.deleted || ov_c.archived == 1)) {
+									continue;
+								}
+							}
+							char lm_norm[96], st_norm[96], ws_json[768];
+							normalize_rfc3339(lm ? lm : "", lm_norm, sizeof(lm_norm));
+							normalize_cascade_status(st ? st : "", st_norm, sizeof(st_norm));
+							(void)format_workspace_uris_json(ws ? ws : "", ws_json, sizeof(ws_json));
+							char eid[128], eti[512], epv[512], elm[96], est[96], epi[128];
 							json_escape_into(id ? id : "", eid, sizeof(eid));
 							json_escape_into(ti ? ti : "", eti, sizeof(eti));
 							json_escape_into(pv ? pv : "", epv, sizeof(epv));
-							json_escape_into(lm ? lm : "", elm, sizeof(elm));
-							json_escape_into(ws ? ws : "", ews, sizeof(ews));
-							json_escape_into(st ? st : "", est, sizeof(est));
+							json_escape_into(lm_norm, elm, sizeof(elm));
+							json_escape_into(st_norm, est, sizeof(est));
 							json_escape_into(pi ? pi : "", epi, sizeof(epi));
 							int w = snprintf(out_buf + pos, sizeof(out_buf) - pos,
 								"%s{\"conversationId\":\"%s\",\"title\":\"%s\",\"preview\":\"%s\","
-								"\"stepCount\":%d,\"lastModifiedTime\":\"%s\",\"workspaceUris\":\"%s\","
+								"\"stepCount\":%d,\"lastModifiedTime\":\"%s\",\"workspaceUris\":%s,"
 								"\"status\":\"%s\",\"projectId\":\"%s\",\"notFullyIdle\":%s,"
 								"\"killed\":%s,\"activeChildren\":%d}",
-								count ? "," : "", eid, eti, epv, sc, elm, ews, est, epi,
+								count ? "," : "", eid, eti, epv, sc, elm, ws_json, est, epi,
 								nfi ? "true" : "false", kil ? "true" : "false", ac);
 							if (w > 0 && pos + (size_t)w < sizeof(out_buf)) pos += (size_t)w;
 							count++;
@@ -18244,20 +18498,23 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 								const char *pi = (const char *)sqlite3_column_text(stmt, 7);
 								int nfi = sqlite3_column_int(stmt, 8);
 								int kil = sqlite3_column_int(stmt, 9);
-								char eid[128], eti[512], epv[512], elm[96], ews[512], est[96], epi[128];
+								char lm_norm[96], st_norm[96], ws_json[768];
+								normalize_rfc3339(lm ? lm : "", lm_norm, sizeof(lm_norm));
+								normalize_cascade_status(st ? st : "", st_norm, sizeof(st_norm));
+								(void)format_workspace_uris_json(ws ? ws : "", ws_json, sizeof(ws_json));
+								char eid[128], eti[512], epv[512], elm[96], est[96], epi[128];
 								json_escape_into(id ? id : "", eid, sizeof(eid));
 								json_escape_into(ti ? ti : "", eti, sizeof(eti));
 								json_escape_into(pv ? pv : "", epv, sizeof(epv));
-								json_escape_into(lm ? lm : "", elm, sizeof(elm));
-								json_escape_into(ws ? ws : "", ews, sizeof(ews));
-								json_escape_into(st ? st : "", est, sizeof(est));
+								json_escape_into(lm_norm, elm, sizeof(elm));
+								json_escape_into(st_norm, est, sizeof(est));
 								json_escape_into(pi ? pi : "", epi, sizeof(epi));
 								snprintf(out_buf, sizeof(out_buf),
 									"{\"conversation\":{\"conversationId\":\"%s\",\"title\":\"%s\","
 									"\"preview\":\"%s\",\"stepCount\":%d,\"lastModifiedTime\":\"%s\","
-									"\"workspaceUris\":\"%s\",\"status\":\"%s\",\"projectId\":\"%s\","
+									"\"workspaceUris\":%s,\"status\":\"%s\",\"projectId\":\"%s\","
 									"\"notFullyIdle\":%s,\"killed\":%s}}",
-									eid, eti, epv, sc, elm, ews, est, epi,
+									eid, eti, epv, sc, elm, ws_json, est, epi,
 									nfi ? "true" : "false", kil ? "true" : "false");
 							}
 							sqlite3_finalize(stmt);
@@ -18277,7 +18534,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					gen_hex_token(cid, 16u);
 				}
 				(void)extract_json_str(body, "title", title, sizeof(title));
-				(void)extract_json_str(body, "workspaceUris", ws_uris, sizeof(ws_uris));
+				(void)extract_json_str_or_array(body, "workspaceUris", ws_uris, sizeof(ws_uris));
 				(void)extract_json_str(body, "projectId", proj_id, sizeof(proj_id));
 				time_t now_t = time(NULL);
 				struct tm now_tm;
@@ -18295,7 +18552,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						"INSERT OR REPLACE INTO conversation_summaries "
 						"(conversation_id, title, preview, step_count, last_modified_time, "
 						"workspace_uris, status, project_id, last_user_input_time, last_user_input_step_index) "
-						"VALUES (?, ?, '', 0, ?, ?, 'IDLE', ?, ?, -1);";
+						"VALUES (?, ?, '', 0, ?, ?, 'CASCADE_RUN_STATUS_IDLE', ?, ?, -1);";
 					sqlite3_stmt *stmt = NULL;
 					int rc = SQLITE_ERROR;
 					if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
@@ -18310,13 +18567,15 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					}
 					sqlite3_close(db);
 					if (rc == SQLITE_DONE) {
-						char eid[128], eti[512];
+						char eid[128], eti[512], ws_json[768];
 						json_escape_into(cid, eid, sizeof(eid));
 						json_escape_into(title, eti, sizeof(eti));
+						(void)format_workspace_uris_json(ws_uris, ws_json, sizeof(ws_json));
 						snprintf(out_buf, sizeof(out_buf),
 							"{\"conversation\":{\"conversationId\":\"%s\",\"title\":\"%s\","
-							"\"lastModifiedTime\":\"%s\",\"status\":\"IDLE\"}}",
-							eid, eti, iso_ts);
+							"\"lastModifiedTime\":\"%s\",\"workspaceUris\":%s,"
+							"\"status\":\"CASCADE_RUN_STATUS_IDLE\"}}",
+							eid, eti, iso_ts, ws_json);
 						send_json(cfd, 200, "OK", out_buf);
 					} else {
 						send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"db_insert_failed\"}");
@@ -18326,12 +18585,26 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				char cid[128] = "";
 				char title[256] = "";
 				char status[64] = "";
+				char ann_json[512] = "";
 				if (!extract_json_str(body, "conversationId", cid, sizeof(cid)) &&
 				    !extract_json_str(body, "id", cid, sizeof(cid))) {
 					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_conversation_id\"}");
 				} else {
 					bool has_title = extract_json_str(body, "title", title, sizeof(title));
 					bool has_status = extract_json_str(body, "status", status, sizeof(status));
+					if (strstr(body, "\"annotations\"") != NULL &&
+					    extract_json_obj(body, "annotations", ann_json, sizeof(ann_json))) {
+						if (!has_title && extract_json_str(ann_json, "title", title, sizeof(title))) {
+							has_title = true;
+						}
+						if (!has_status && extract_json_str(ann_json, "status", status, sizeof(status))) {
+							has_status = true;
+						}
+					}
+					char status_norm[96] = "";
+					if (has_status) {
+						normalize_cascade_status(status, status_norm, sizeof(status_norm));
+					}
 					time_t now_t = time(NULL);
 					struct tm now_tm;
 					char iso_ts[32] = "";
@@ -18356,7 +18629,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 							sqlite3_bind_int(stmt, 1, has_title ? 1 : 0);
 							sqlite3_bind_text(stmt, 2, title, -1, SQLITE_STATIC);
 							sqlite3_bind_int(stmt, 3, has_status ? 1 : 0);
-							sqlite3_bind_text(stmt, 4, status, -1, SQLITE_STATIC);
+							sqlite3_bind_text(stmt, 4, has_status ? status_norm : "", -1, SQLITE_STATIC);
 							sqlite3_bind_text(stmt, 5, iso_ts, -1, SQLITE_STATIC);
 							sqlite3_bind_text(stmt, 6, cid, -1, SQLITE_STATIC);
 							rc = sqlite3_step(stmt);
@@ -18407,9 +18680,13 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 }
 
 int main(int argc, char **argv) {
+	volatile const char *agy_feature_marker = k_agy_feature_marker;
+	if (!agy_feature_marker || agy_feature_marker[0] == '\0') return 1;
 	const char *bind_host = "127.0.0.1";
 	uint16_t port = 3000u;
 	const char *mcp_bin = "/home/dev/.local/bin/holywisp-mcp";
+	const char *workspace_id = NULL;
+	const char *app_data_dir = NULL;
 
 	for (int i = 1; i < argc; i++) {
 		if ((strcmp(argv[i], "--bind") == 0 || strcmp(argv[i], "--host") == 0) && i + 1 < argc) {
@@ -18418,10 +18695,16 @@ int main(int argc, char **argv) {
 			port = (uint16_t)atoi(argv[++i]);
 		} else if (strcmp(argv[i], "--mcp-bin") == 0 && i + 1 < argc) {
 			mcp_bin = argv[++i];
+		} else if (strcmp(argv[i], "--workspace_id") == 0 && i + 1 < argc) {
+			workspace_id = argv[++i];
+		} else if (strcmp(argv[i], "--app_data_dir") == 0 && i + 1 < argc) {
+			app_data_dir = argv[++i];
 		} else if (strcmp(argv[i], "--write-discovery") == 0) {
 			g_ls_write_discovery = true;
 		}
 	}
+	(void)workspace_id;
+	(void)app_data_dir;
 
 	{
 		struct sigaction sa;
@@ -18520,13 +18803,16 @@ int main(int argc, char **argv) {
 
 	pthread_attr_t w_attr;
 	pthread_attr_init(&w_attr);
-	(void)pthread_attr_setstacksize(&w_attr, 8u * 1024u * 1024u);
+	(void)pthread_attr_setstacksize(&w_attr, 2u * 1024u * 1024u);
 
 	pthread_t workers[CSG_POOL_WORKERS];
 	int started_workers = 0;
 	for (int i = 0; i < CSG_POOL_WORKERS; i++) {
-		if (pthread_create(&workers[i], &w_attr, daemon_worker_thread, NULL) == 0) {
+		int rc = pthread_create(&workers[i], &w_attr, daemon_worker_thread, NULL);
+		if (rc == 0) {
 			started_workers++;
+		} else {
+			fprintf(stderr, "csg_orch_daemon: worker %d pthread_create failed: %s\n", i, strerror(rc));
 		}
 	}
 	pthread_attr_destroy(&w_attr);

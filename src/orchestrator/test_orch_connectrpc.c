@@ -71,7 +71,7 @@ int main(void) {
 
 	size_t route_count = 0u;
 	const csg_orch_rpc_route_t *routes = csg_orch_connectrpc_routes(&route_count);
-	assert(routes != NULL && route_count == 20u);
+	assert(routes != NULL && route_count == 21u);
 
 	uint8_t pb_req[256], env_req[300], resp[4096];
 	size_t resp_len = 0u;
@@ -99,19 +99,99 @@ int main(void) {
 		assert(f1 == 1u && f3 == 1u);
 	}
 
+	/* 1b. StartCascade honors requested model string (#14 LEN) and provider slug (#15 LEN) */
+	{
+		csg_pb_writer_t sw;
+		csg_pb_writer_init(&sw, pb_req, sizeof(pb_req));
+		csg_pb_write_string(&sw, 7u, "rpc-cascade-claude");
+		csg_pb_write_string(&sw, 8u, "file:///claude-ws");
+		csg_pb_write_string(&sw, 14u, "claude-sonnet-4-5");
+		csg_pb_write_string(&sw, 15u, "claude-code");
+		assert(csg_orch_connectrpc_dispatch(&rctx,
+		       "/exa.language_server_pb.LanguageServerService/StartCascade",
+		       pb_req, sw.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+		assert(strcmp(cli.model_id, "claude-sonnet-4-5") == 0);
+		assert(cli.provider_id == CSG_ORCH_PROV_CLAUDE_CODE);
+		assert(strcmp(srv.model_id, "claude-sonnet-4-5") == 0);
+		assert(srv.provider_id == CSG_ORCH_PROV_CLAUDE_CODE);
+	}
+
+	/* 1c. GetCascadeModelConfigData returns real configured model metadata */
+	{
+		assert(csg_orch_connectrpc_dispatch(&rctx,
+		       "/exa.language_server_pb.LanguageServerService/GetCascadeModelConfigData",
+		       NULL, 0u, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK && resp_len > 0u);
+		csg_pb_reader_t r;
+		csg_pb_reader_init(&r, resp, resp_len);
+		uint32_t cfg_count = 0u;
+		bool saw_default = false;
+		bool saw_active_cfg = false;
+		while (r.pos < r.len) {
+			uint32_t fn = 0u; csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+			assert(csg_pb_read_tag(&r, &fn, &wt));
+			assert(wt == CSG_PB_WIRE_LEN);
+			const uint8_t *p = NULL; size_t l = 0u;
+			assert(csg_pb_read_bytes(&r, &p, &l));
+			if (fn == 1u) {
+				cfg_count++;
+				csg_pb_reader_t cr;
+				csg_pb_reader_init(&cr, p, l);
+				char mid[96] = "";
+				while (cr.pos < cr.len) {
+					uint32_t cfn = 0u; csg_pb_wire_type_t cwt = CSG_PB_WIRE_VARINT;
+					assert(csg_pb_read_tag(&cr, &cfn, &cwt));
+					if (cwt == CSG_PB_WIRE_LEN) {
+						const uint8_t *cp = NULL; size_t cl = 0u;
+						assert(csg_pb_read_bytes(&cr, &cp, &cl));
+						if (cfn == 2u && cl < sizeof(mid)) {
+							memcpy(mid, cp, cl);
+							mid[cl] = '\0';
+						}
+					} else {
+						uint64_t cv = 0u;
+						assert(csg_pb_read_varint(&cr, &cv));
+					}
+				}
+				if (strcmp(mid, "claude-sonnet-4-5") == 0) saw_active_cfg = true;
+			} else if (fn == 2u) {
+				assert(l == strlen("claude-sonnet-4-5"));
+				assert(memcmp(p, "claude-sonnet-4-5", l) == 0);
+				saw_default = true;
+			}
+		}
+		assert(cfg_count >= 2u && saw_default && saw_active_cfg);
+	}
+
+	/* Restore rpc-cascade-01 for subsequent assertions */
+	assert(csg_orch_connectrpc_dispatch(&rctx,
+	       "/exa.language_server_pb.LanguageServerService/StartCascade",
+	       pb_req, pb_len, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+
 	/* 2. SendUserCascadeMessage (#2 repeated TextOrScopeItem -> empty response) */
 	uint8_t item_pb[128];
 	csg_pb_writer_t iw, w;
 	csg_pb_writer_init(&iw, item_pb, sizeof(item_pb));
 	csg_pb_write_string(&iw, 1u, "Run ConnectRPC orchestrator verification");
 	csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
-	csg_pb_write_string(&w, 1u, "rpc-cascade-01");
+	csg_pb_write_string(&w, 1u, "rpc-cascade-02");
 	assert(write_sub(&w, 2u, item_pb, iw.pos));
 	assert(csg_orch_connectrpc_dispatch(&rctx,
 	       "/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage",
 	       pb_req, w.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
 	assert(resp_len == 0u); /* SendUserCascadeMessageResponse is empty */
+	assert(strcmp(cli.conversation_id, "rpc-cascade-02") == 0);
+	assert(strcmp(srv.cascade_id, "rpc-cascade-02") == 0);
 	assert(cli.step_count >= 3u);
+
+	/* 2b. SendUserCascadeMessage missing text -> 400 with ConnectRPC JSON error body */
+	csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
+	csg_pb_write_string(&w, 1u, "rpc-cascade-02");
+	assert(csg_orch_connectrpc_dispatch(&rctx,
+	       "/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage",
+	       pb_req, w.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_INVALID_ARG);
+	assert(resp_len > 0u && resp_len < sizeof(resp));
+	resp[resp_len] = '\0';
+	assert(strstr((const char *)resp, "\"code\":\"invalid_argument\"") != NULL);
 
 	/* 3. StreamAgentStateUpdates (5-byte ConnectRPC envelope -> multi-frame + 0x02 EOS) */
 	size_t env_len = csg_connect_encode_envelope(env_req, sizeof(env_req), CSG_CONNECT_FLAG_DATA, NULL, 0u);
@@ -128,6 +208,40 @@ int main(void) {
 		frame_cnt++;
 	}
 	assert(saw_eos && frame_cnt >= 4u);
+
+	/* 3b. Streaming compression flag (0x01) rejected with 415 + EOS error frame (flags=0x02) */
+	{
+		size_t gz_len = csg_connect_encode_envelope(
+			env_req, sizeof(env_req), CSG_CONNECT_FLAG_COMPRESSED, NULL, 0u
+		);
+		assert(csg_orch_connectrpc_dispatch(&rctx,
+		       "/exa.language_server_pb.LanguageServerService/StreamAgentStateUpdates",
+		       env_req, gz_len, resp, sizeof(resp), &resp_len) == CSG_CONNECT_UNSUPPORTED_MEDIA);
+		uint8_t ef = 0u; const uint8_t *ep = NULL; size_t epl = 0u;
+		assert(csg_connect_decode_envelope(resp, resp_len, &ef, &ep, &epl));
+		assert(ef == CSG_CONNECT_FLAG_END_STREAM && epl > 0u && epl < sizeof(resp));
+		char ejson[256];
+		assert(epl < sizeof(ejson));
+		memcpy(ejson, ep, epl);
+		ejson[epl] = '\0';
+		assert(strstr(ejson, "\"error\"") != NULL && strstr(ejson, "\"unimplemented\"") != NULL);
+	}
+
+	/* 3c. Truncated streaming envelope -> 400 + EOS error frame (flags=0x02) */
+	{
+		static const uint8_t trunc_env[2] = { 0x00u, 0x00u };
+		assert(csg_orch_connectrpc_dispatch(&rctx,
+		       "/exa.language_server_pb.LanguageServerService/StreamAgentStateUpdates",
+		       trunc_env, sizeof(trunc_env), resp, sizeof(resp), &resp_len) == CSG_CONNECT_INVALID_ARG);
+		uint8_t ef = 0u; const uint8_t *ep = NULL; size_t epl = 0u;
+		assert(csg_connect_decode_envelope(resp, resp_len, &ef, &ep, &epl));
+		assert(ef == CSG_CONNECT_FLAG_END_STREAM && epl > 0u);
+		char ejson[256];
+		assert(epl < sizeof(ejson));
+		memcpy(ejson, ep, epl);
+		ejson[epl] = '\0';
+		assert(strstr(ejson, "\"invalid_argument\"") != NULL);
+	}
 
 	/* 4. HandleCascadeUserInteraction (#1 cascade_id, #2 LEN interaction -> empty response) */
 	uint8_t inter_pb[64];
@@ -253,10 +367,13 @@ int main(void) {
 	assert(csg_orch_connectrpc_dispatch(&rctx, b1[0].rpc_path,
 	       bad_pb, sizeof(bad_pb), resp, sizeof(resp), &resp_len) == CSG_CONNECT_INVALID_ARG);
 
-	/* 10. Unknown RPC -> 501 UNIMPLEMENTED */
+	/* 10. Unknown RPC -> 501 UNIMPLEMENTED with ConnectRPC JSON error body */
 	assert(csg_orch_connectrpc_dispatch(&rctx,
 	       "/exa.language_server_pb.LanguageServerService/NonExistentRpc",
 	       NULL, 0u, resp, sizeof(resp), &resp_len) == CSG_CONNECT_UNIMPLEMENTED);
+	assert(resp_len > 0u && resp_len < sizeof(resp));
+	resp[resp_len] = '\0';
+	assert(strstr((const char *)resp, "\"code\":\"unimplemented\"") != NULL);
 
 	printf("PASS test_orch_connectrpc core=%zu seat_delegated=%u fdp_verified=%zu+%zu streams=%u empty_resps=%u proto_v1=ok allocs=0\n",
 	       route_count, rctx.seat_delegated_handled, b1_count, b2_count,

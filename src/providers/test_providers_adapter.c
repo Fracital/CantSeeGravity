@@ -270,6 +270,55 @@ static void test_oauth_and_pkce(void) {
     assert(strcmp(rpc_req.headers.items[1].value, "1") == 0);
     assert(strcmp(rpc_req.headers.items[2].name, "x-codeium-csrf-token") == 0);
 
+    /* Loopback http:// discovery mode (httpsPort == 0, httpPort > 0) for /auth/mint */
+    assert(csg_build_antigravity_auth_mint_request_ex(3000u, "csrf_http_tok", false, &mint_req) == 0);
+    assert(strcmp(mint_req.url, "http://127.0.0.1:3000/auth/mint") == 0);
+    assert(mint_req.headers.count == 3u);
+    assert(strcmp(mint_req.headers.items[2].value, "csrf_http_tok") == 0);
+    assert(csg_header_list_find_exact(&mint_req.headers, "Origin") == NULL);
+
+    /* Streaming ConnectRPC over http:// (proto) */
+    assert(csg_build_antigravity_connect_rpc_request_ex(
+               3000u,
+               "/exa.language_server_pb.LanguageServerService/StreamCascadeReactiveUpdates",
+               "csrf_http_tok",
+               true,
+               true,
+               false,
+               &rpc_req) == 0);
+    assert(strcmp(rpc_req.url, "http://127.0.0.1:3000/exa.language_server_pb.LanguageServerService/StreamCascadeReactiveUpdates") == 0);
+    assert(rpc_req.headers.count == 3u);
+    assert(strcmp(rpc_req.headers.items[0].name, "Content-Type") == 0);
+    assert(strcmp(rpc_req.headers.items[0].value, "application/connect+proto") == 0);
+    assert(strcmp(rpc_req.headers.items[1].name, "Connect-Protocol-Version") == 0);
+    assert(strcmp(rpc_req.headers.items[1].value, "1") == 0);
+    assert(strcmp(rpc_req.headers.items[2].name, "x-codeium-csrf-token") == 0);
+    assert(strcmp(rpc_req.headers.items[2].value, "csrf_http_tok") == 0);
+
+    /* Streaming ConnectRPC over https:// (json) */
+    assert(csg_build_antigravity_connect_rpc_request_ex(
+               54321u,
+               "/exa.language_server_pb.LanguageServerService/StreamCascadeReactiveUpdates",
+               "csrf_secret_tok",
+               false,
+               true,
+               true,
+               &rpc_req) == 0);
+    assert(strcmp(rpc_req.url, "https://127.0.0.1:54321/exa.language_server_pb.LanguageServerService/StreamCascadeReactiveUpdates") == 0);
+    assert(strcmp(rpc_req.headers.items[0].value, "application/connect+json") == 0);
+
+    /* Unary ConnectRPC over http:// (json) */
+    assert(csg_build_antigravity_connect_rpc_request_ex(
+               3000u,
+               "/exa.language_server_pb.LanguageServerService/GetUserStatus",
+               "csrf_http_tok",
+               false,
+               false,
+               false,
+               &rpc_req) == 0);
+    assert(strcmp(rpc_req.url, "http://127.0.0.1:3000/exa.language_server_pb.LanguageServerService/GetUserStatus") == 0);
+    assert(strcmp(rpc_req.headers.items[0].value, "application/json") == 0);
+
     assert(csg_oauth_build_auth_request(
                CSG_PROVIDER_CLAUDE_CODE,
                0u,
