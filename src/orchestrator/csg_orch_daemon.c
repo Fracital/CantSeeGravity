@@ -289,6 +289,40 @@ static void worker_state_cleanup(int wid) {
 	free(ws);
 }
 
+static sqlite3 *worker_acquire_ro_db(const char *db_path, bool *out_owned) {
+	if (out_owned) *out_owned = false;
+	if (!db_path || db_path[0] == '\0') return NULL;
+	csg_worker_state_t *ws = worker_state_current(true);
+	if (ws) {
+		if (ws->ro_db && strcmp(ws->ro_db_path, db_path) != 0) {
+			worker_state_close_db(ws);
+		}
+		if (!ws->ro_db) {
+			if (sqlite3_open_v2(db_path, &ws->ro_db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK || !ws->ro_db) {
+				worker_state_close_db(ws);
+				return NULL;
+			}
+			sqlite3_busy_timeout(ws->ro_db, 500);
+			snprintf(ws->ro_db_path, sizeof(ws->ro_db_path), "%s", db_path);
+		}
+		return ws->ro_db;
+	}
+	sqlite3 *db = NULL;
+	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK || !db) {
+		if (db) sqlite3_close(db);
+		return NULL;
+	}
+	sqlite3_busy_timeout(db, 500);
+	if (out_owned) *out_owned = true;
+	return db;
+}
+
+static void worker_release_ro_db(sqlite3 *db, bool owned) {
+	if (owned && db) {
+		sqlite3_close(db);
+	}
+}
+
 static bool http_strcasestr_token(const char *hay, const char *needle) {
 	if (!hay || !needle || needle[0] == '\0') return false;
 	size_t nlen = strlen(needle);
@@ -1959,10 +1993,10 @@ static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
 	int64_t db_mtime_ms = 0;
 
 	sqlite3 *db = NULL;
+	bool db_owned = false;
 	char db_path_buf[1024];
 	if (csg_conv_db_path(db_path_buf, sizeof(db_path_buf)) &&
-	    sqlite3_open_v2(db_path_buf, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 500);
+	    (db = worker_acquire_ro_db(db_path_buf, &db_owned)) != NULL) {
 		sqlite3_stmt *stmt = NULL;
 		const char *sql =
 			"SELECT COALESCE(status,''), COALESCE(not_fully_idle,0), COALESCE(killed,0), "
@@ -1991,7 +2025,7 @@ static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
 			}
 			sqlite3_finalize(stmt);
 		}
-		sqlite3_close(db);
+		worker_release_ro_db(db, db_owned);
 	}
 
 	bool recent_active = false;
@@ -2436,9 +2470,9 @@ static size_t render_conversations_json_filtered(char *out, size_t cap, int req_
 	int64_t now_sec = (int64_t)time(NULL);
 	char db_path[1024];
 	sqlite3 *db = NULL;
+	bool db_owned = false;
 	if (csg_conv_db_path(db_path, sizeof(db_path)) &&
-	    sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 500);
+	    (db = worker_acquire_ro_db(db_path, &db_owned)) != NULL) {
 		const char *sql = has_proj ?
 			"SELECT conversation_id, title, workspace_uris, status, step_count, last_modified_time, project_id, "
 			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER), "
@@ -2644,7 +2678,7 @@ static size_t render_conversations_json_filtered(char *out, size_t cap, int req_
 				}
 				sqlite3_finalize(np_stmt);
 			}
-			sqlite3_close(db);
+			worker_release_ro_db(db, db_owned);
 
 			/* Stable sort by group_rank asc (Pinned -> Unread -> Idle), then mod_sec desc */
 			for (size_t i = 1u; i < n; i++) {
@@ -2691,7 +2725,7 @@ static size_t render_conversations_json_filtered(char *out, size_t cap, int req_
 			free(rows);
 			return pos;
 		}
-		sqlite3_close(db);
+		worker_release_ro_db(db, db_owned);
 	}
 
 	const char *root = "/home/dev/.gemini/antigravity/brain";
@@ -3565,10 +3599,10 @@ static size_t render_pinned_json(char *out, size_t cap) {
 
 	/* Join with conversation_summaries.db for project_id, workspace_uris, last_modified_time, status */
 	sqlite3 *db = NULL;
+	bool db_owned = false;
 	char db_path_buf[1024];
 	if (n > 0u && csg_conv_db_path(db_path_buf, sizeof(db_path_buf)) &&
-	    sqlite3_open_v2(db_path_buf, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 500);
+	    (db = worker_acquire_ro_db(db_path_buf, &db_owned)) != NULL) {
 		const char *sql =
 			"SELECT title, project_id, workspace_uris, status, last_modified_time, "
 			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER), "
@@ -3610,7 +3644,7 @@ static size_t render_pinned_json(char *out, size_t cap) {
 			}
 			sqlite3_finalize(stmt);
 		}
-		sqlite3_close(db);
+		worker_release_ro_db(db, db_owned);
 	}
 
 	/* Stable sort: lil xan ALWAYS first (index 0), then stable alphabetical/id order
@@ -5702,9 +5736,8 @@ static void stream_conversation_sse(
 		char db_path_st[1024];
 		(void)csg_conv_db_path(db_path_st, sizeof(db_path_st));
 		sqlite3 *db = NULL;
-		if (sqlite3_open_v2(db_path_st,
-		                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-			sqlite3_busy_timeout(db, 500);
+		bool db_owned = false;
+		if ((db = worker_acquire_ro_db(db_path_st, &db_owned)) != NULL) {
 			sqlite3_stmt *stmt = NULL;
 			if (sqlite3_prepare_v2(
 				db,
@@ -5718,7 +5751,7 @@ static void stream_conversation_sse(
 				}
 				sqlite3_finalize(stmt);
 			}
-			sqlite3_close(db);
+			worker_release_ro_db(db, db_owned);
 		}
 		if (conv_id[0] == '\0') snprintf(conv_id, sizeof(conv_id), "active");
 	}
@@ -6923,9 +6956,8 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 	char db_path_u[1024];
 	(void)csg_conv_db_path(db_path_u, sizeof(db_path_u));
 	sqlite3 *db = NULL;
-	if (sqlite3_open_v2(db_path_u,
-	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 500);
+	bool db_owned = false;
+	if ((db = worker_acquire_ro_db(db_path_u, &db_owned)) != NULL) {
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(
 			db,
@@ -6939,7 +6971,7 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 			}
 			sqlite3_finalize(stmt);
 		}
-		sqlite3_close(db);
+		worker_release_ro_db(db, db_owned);
 	}
 
 	uint16_t proxy_port = 29413u;

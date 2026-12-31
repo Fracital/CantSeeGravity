@@ -5,6 +5,8 @@
 #include <errno.h>
 #include <limits.h>
 #include <netdb.h>
+#include <netinet/tcp.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -559,6 +561,8 @@ static int tcp_connect_timed(const char *host, uint16_t port, uint32_t send_ms, 
             continue;
         }
         if (connect(cand, it->ai_addr, it->ai_addrlen) == 0) {
+            int nodelay = 1;
+            (void)setsockopt(cand, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay));
             fd = cand;
             break;
         }
@@ -574,14 +578,69 @@ typedef struct http_stream {
     csg_tls_h2_conn_t tls;
     csg_tls_openssl_t owned_ossl;
     bool owns_ossl;
+    bool owns_ssl_ctx;
 } http_stream_t;
+
+static pthread_mutex_t g_http_tls_mu = PTHREAD_MUTEX_INITIALIZER;
+static csg_tls_openssl_t g_http_ossl;
+static bool g_http_ossl_loaded = false;
+static void *g_http_ssl_ctx_verified = NULL;
+static void *g_http_ssl_ctx_unverified = NULL;
+
+static int http_get_cached_tls_ctx(
+    bool verify_peer,
+    const csg_tls_openssl_t **out_ossl,
+    void **out_ctx
+) {
+    pthread_mutex_lock(&g_http_tls_mu);
+    if (!g_http_ossl_loaded) {
+        if (csg_tls_openssl_load(&g_http_ossl) != CSG_TLS_H2_OK) {
+            pthread_mutex_unlock(&g_http_tls_mu);
+            return CSG_HTTP_ERR_TLS;
+        }
+        g_http_ossl_loaded = true;
+    }
+
+    void **slot = verify_peer ? &g_http_ssl_ctx_verified : &g_http_ssl_ctx_unverified;
+    if (!*slot) {
+        const void *method = g_http_ossl.TLS_client_method();
+        if (!method) {
+            pthread_mutex_unlock(&g_http_tls_mu);
+            return CSG_HTTP_ERR_TLS;
+        }
+        void *ctx = g_http_ossl.SSL_CTX_new(method);
+        if (!ctx) {
+            pthread_mutex_unlock(&g_http_tls_mu);
+            return CSG_HTTP_ERR_TLS;
+        }
+        csg_tls_h2_fingerprint_t fp;
+        memset(&fp, 0, sizeof(fp));
+        fp.alpn = "http/1.1";
+        fp.min_tls = "TLSv1.3";
+        if (csg_tls_ctx_configure_fingerprint(&g_http_ossl, ctx, &fp, verify_peer) != CSG_TLS_H2_OK) {
+            g_http_ossl.SSL_CTX_free(ctx);
+            pthread_mutex_unlock(&g_http_tls_mu);
+            return CSG_HTTP_ERR_TLS;
+        }
+        *slot = ctx;
+    }
+
+    *out_ossl = &g_http_ossl;
+    *out_ctx = *slot;
+    pthread_mutex_unlock(&g_http_tls_mu);
+    return CSG_HTTP_OK;
+}
 
 static void http_stream_close(http_stream_t *s) {
     if (!s) {
         return;
     }
     if (s->use_tls) {
+        if (!s->owns_ssl_ctx) {
+            s->tls.ssl_ctx = NULL;
+        }
         csg_tls_h2_close(&s->tls);
+        s->owns_ssl_ctx = false;
         if (s->owns_ossl) {
             csg_tls_openssl_unload(&s->owned_ossl);
             s->owns_ossl = false;
@@ -670,40 +729,57 @@ static int http_stream_dial_tls(
     uint32_t send_ms,
     uint32_t recv_ms
 ) {
-    const csg_tls_openssl_t *ossl = req->ossl;
-    if (!ossl) {
-        if (csg_tls_openssl_load(&s->owned_ossl) != CSG_TLS_H2_OK) {
+    bool has_custom_fp = req->provider && (
+        (req->provider->fingerprint.tls_ciphers && req->provider->fingerprint.tls_ciphers[0] != '\0') ||
+        (req->provider->fingerprint.tls_curves && req->provider->fingerprint.tls_curves[0] != '\0')
+    );
+
+    const csg_tls_openssl_t *ossl = NULL;
+    void *ctx = NULL;
+    bool owns_ctx = false;
+
+    if (!has_custom_fp && !req->ossl) {
+        int rc = http_get_cached_tls_ctx(req->verify_peer, &ossl, &ctx);
+        if (rc != CSG_HTTP_OK) {
+            return rc;
+        }
+    } else {
+        ossl = req->ossl;
+        if (!ossl) {
+            if (csg_tls_openssl_load(&s->owned_ossl) != CSG_TLS_H2_OK) {
+                return CSG_HTTP_ERR_TLS;
+            }
+            s->owns_ossl = true;
+            ossl = &s->owned_ossl;
+        }
+        csg_tls_h2_fingerprint_t fp;
+        memset(&fp, 0, sizeof(fp));
+        if (req->provider) {
+            fp = req->provider->fingerprint;
+        }
+        fp.alpn = "http/1.1";
+        fp.min_tls = "TLSv1.3";
+
+        const void *method = ossl->TLS_client_method();
+        if (!method) {
             return CSG_HTTP_ERR_TLS;
         }
-        s->owns_ossl = true;
-        ossl = &s->owned_ossl;
+        ctx = ossl->SSL_CTX_new(method);
+        if (!ctx) {
+            return CSG_HTTP_ERR_TLS;
+        }
+        owns_ctx = true;
+        if (csg_tls_ctx_configure_fingerprint(ossl, ctx, &fp, req->verify_peer) != CSG_TLS_H2_OK) {
+            ossl->SSL_CTX_free(ctx);
+            return CSG_HTTP_ERR_TLS;
+        }
     }
-
-    csg_tls_h2_fingerprint_t fp;
-    memset(&fp, 0, sizeof(fp));
-    if (req->provider) {
-        fp = req->provider->fingerprint;
-    }
-    fp.alpn = "http/1.1";
-    fp.min_tls = "TLSv1.3";
 
     memset(&s->tls, 0, sizeof(s->tls));
     s->tls.ossl = ossl;
-    s->tls.fd = -1;
-
-    const void *method = ossl->TLS_client_method();
-    if (!method) {
-        return CSG_HTTP_ERR_TLS;
-    }
-    void *ctx = ossl->SSL_CTX_new(method);
-    if (!ctx) {
-        return CSG_HTTP_ERR_TLS;
-    }
     s->tls.ssl_ctx = ctx;
-
-    if (csg_tls_ctx_configure_fingerprint(ossl, ctx, &fp, req->verify_peer) != CSG_TLS_H2_OK) {
-        return CSG_HTTP_ERR_TLS;
-    }
+    s->tls.fd = -1;
+    s->owns_ssl_ctx = owns_ctx;
 
     /* Set SO_RCVTIMEO/SO_SNDTIMEO before SSL_connect so stalled handshakes also time out. */
     int fd = tcp_connect_timed(url->host, url->port, send_ms, recv_ms);
