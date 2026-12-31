@@ -13440,9 +13440,55 @@ static bool accept_prefers_html(const char *req_buf) {
 	return strstr(accept_hdr, "text/html") != NULL;
 }
 
+static const char *csg_resolve_jetski_root(void) {
+	static char s_home_jetski[1024];
+	const char *env_root = getenv("CSG_JETSKI_ROOT");
+	if (env_root && env_root[0] != '\0') return env_root;
+	struct stat st;
+	const char *home = getenv("HOME");
+	if (home && home[0] != '\0') {
+		int hn = snprintf(s_home_jetski, sizeof(s_home_jetski), "%s/.local/share/darkmatter/jetski-full", home);
+		if (hn > 0 && (size_t)hn < sizeof(s_home_jetski)) {
+			char idx_path[1088];
+			int in = snprintf(idx_path, sizeof(idx_path), "%s/index.html", s_home_jetski);
+			if (in > 0 && (size_t)in < sizeof(idx_path) && stat(idx_path, &st) == 0 && S_ISREG(st.st_mode)) {
+				return s_home_jetski;
+			}
+		}
+	}
+	if (stat("/home/dev/.local/share/darkmatter/jetski-full/index.html", &st) == 0 && S_ISREG(st.st_mode)) {
+		return "/home/dev/.local/share/darkmatter/jetski-full";
+	}
+	return NULL;
+}
+
+static const char *csg_resolve_patch_dir(void) {
+	static char s_home_patch[1024];
+	const char *env_dir = getenv("AGY_PATCH_DIR");
+	if (env_dir && env_dir[0] != '\0') return env_dir;
+	struct stat st;
+	const char *home = getenv("HOME");
+	if (home && home[0] != '\0') {
+		int hn = snprintf(s_home_patch, sizeof(s_home_patch), "%s/.local/share/antigravity-patch", home);
+		if (hn > 0 && (size_t)hn < sizeof(s_home_patch)) {
+			char js_path[1088];
+			int jn = snprintf(js_path, sizeof(js_path), "%s/live.js", s_home_patch);
+			if (jn > 0 && (size_t)jn < sizeof(js_path) && stat(js_path, &st) == 0 && S_ISREG(st.st_mode)) {
+				return s_home_patch;
+			}
+		}
+	}
+	if (stat("/home/dev/.local/share/antigravity-patch/live.js", &st) == 0 && S_ISREG(st.st_mode)) {
+		return "/home/dev/.local/share/antigravity-patch";
+	}
+	return NULL;
+}
+
 static const char *csg_resolve_web_root(void) {
 	const char *env_root = getenv("CSG_WEB_ROOT");
 	if (env_root && env_root[0] != '\0') return env_root;
+	const char *jetski = csg_resolve_jetski_root();
+	if (jetski) return jetski;
 	struct stat st;
 	if (stat("/home/dev/src/CantSeeGravity/dist/web/index.html", &st) == 0 && S_ISREG(st.st_mode)) {
 		return "/home/dev/src/CantSeeGravity/dist/web";
@@ -13467,6 +13513,7 @@ static const char *csg_static_mime_type(const char *path) {
 	if (strcasecmp(dot, ".gif") == 0) return "image/gif";
 	if (strcasecmp(dot, ".webp") == 0) return "image/webp";
 	if (strcasecmp(dot, ".ico") == 0) return "image/x-icon";
+	if (strcasecmp(dot, ".mp3") == 0) return "audio/mpeg";
 	if (strcasecmp(dot, ".woff2") == 0) return "font/woff2";
 	if (strcasecmp(dot, ".woff") == 0) return "font/woff";
 	if (strcasecmp(dot, ".ttf") == 0) return "font/ttf";
@@ -13474,15 +13521,26 @@ static const char *csg_static_mime_type(const char *path) {
 	return "application/octet-stream";
 }
 
-static bool try_serve_dist_web_file(int cfd, const char *rel_path, bool is_head) {
-	const char *root = csg_resolve_web_root();
-	if (!root || !rel_path || rel_path[0] != '/') return false;
-	if (strstr(rel_path, "..") != NULL || strchr(rel_path, '\\') != NULL) return false;
+static void csg_compute_patch_rev(char *out, size_t out_cap) {
+	const char *pdir = csg_resolve_patch_dir();
+	if (!pdir || out_cap == 0u) {
+		if (out_cap > 0u) snprintf(out, out_cap, "missing");
+		return;
+	}
+	struct stat st_css;
+	struct stat st_js;
+	char p_css[1152];
+	char p_js[1152];
+	snprintf(p_css, sizeof(p_css), "%s/live.css", pdir);
+	snprintf(p_js, sizeof(p_js), "%s/live.js", pdir);
+	long long m_css = (stat(p_css, &st_css) == 0) ? (long long)st_css.st_mtime : 0;
+	long long s_css = (stat(p_css, &st_css) == 0) ? (long long)st_css.st_size : 0;
+	long long m_js = (stat(p_js, &st_js) == 0) ? (long long)st_js.st_mtime : 0;
+	long long s_js = (stat(p_js, &st_js) == 0) ? (long long)st_js.st_size : 0;
+	snprintf(out, out_cap, "css-%lld-%lld_js-%lld-%lld", m_css, s_css, m_js, s_js);
+}
 
-	char full[1024];
-	int n = snprintf(full, sizeof(full), "%s%s", root, rel_path);
-	if (n <= 0 || (size_t)n >= sizeof(full)) return false;
-
+static bool try_serve_abs_file(int cfd, const char *full, bool is_head) {
 	struct stat st;
 	if (stat(full, &st) != 0 || !S_ISREG(st.st_mode)) return false;
 
@@ -13515,11 +13573,90 @@ static bool try_serve_dist_web_file(int cfd, const char *rel_path, bool is_head)
 	return true;
 }
 
+static bool try_serve_agy_patch_asset(int cfd, const char *method, const char *raw_path) {
+	bool is_get = (strcmp(method, "GET") == 0);
+	bool is_head = (strcmp(method, "HEAD") == 0);
+	if (!is_get && !is_head) return false;
+	if (!raw_path || strncmp(raw_path, "/__agy/", 7u) != 0) return false;
+
+	if (strcmp(raw_path, "/__agy/rev") == 0) {
+		char rev[160];
+		csg_compute_patch_rev(rev, sizeof(rev));
+		char body[256];
+		snprintf(body, sizeof(body), "{\"rev\":\"%s\"}", rev);
+		send_json(cfd, 200, "OK", body);
+		return true;
+	}
+	if (strcmp(raw_path, "/__agy/patches.js") == 0) {
+		static const char k_loader[] =
+			"(async () => {\n"
+			"  const rev = document.currentScript && document.currentScript.dataset.rev;\n"
+			"  const qs = rev ? \"?v=\" + encodeURIComponent(rev) : \"\";\n"
+			"  const style = document.createElement(\"link\");\n"
+			"  style.rel = \"stylesheet\";\n"
+			"  style.href = \"/__agy/patches.css\" + qs;\n"
+			"  document.head.appendChild(style);\n"
+			"  const load = (url) =>\n"
+			"    fetch(url + qs, { credentials: \"same-origin\" })\n"
+			"      .then((res) => (res.ok ? res.text() : \"\"))\n"
+			"      .then((text) => {\n"
+			"        if (!text) return;\n"
+			"        try { new Function(text)(); } catch (err) { console.warn(\"[agy-host] patch failed to run\", err); }\n"
+			"      });\n"
+			"  try { await load(\"/__agy/live.js\"); } catch (err) { console.warn(\"[agy-host] patch loader failed\", err); }\n"
+			"})();\n";
+		send_http(cfd, 200, "OK", "application/javascript; charset=utf-8",
+		          (const uint8_t *)k_loader, sizeof(k_loader) - 1u);
+		return true;
+	}
+	const char *pdir = csg_resolve_patch_dir();
+	if (!pdir) {
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"patch_dir_missing\"}");
+		return true;
+	}
+	const char *file = NULL;
+	if (strcmp(raw_path, "/__agy/patches.css") == 0 || strcmp(raw_path, "/__agy/live.css") == 0) {
+		file = "live.css";
+	} else if (strcmp(raw_path, "/__agy/live.js") == 0) {
+		file = "live.js";
+	} else if (strcmp(raw_path, "/__agy/backgrounds.js") == 0) {
+		file = "backgrounds.js";
+	} else if (strcmp(raw_path, "/__agy/avatar.png") == 0) {
+		file = "avatar.png";
+	} else if (strcmp(raw_path, "/__agy/icon-2.0.png") == 0) {
+		file = "icon-2.0.png";
+	}
+	if (!file) {
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"patch_asset_not_found\"}");
+		return true;
+	}
+	char full[1152];
+	int n = snprintf(full, sizeof(full), "%s/%s", pdir, file);
+	if (n <= 0 || (size_t)n >= sizeof(full)) return false;
+	return try_serve_abs_file(cfd, full, is_head);
+}
+
+static bool try_serve_dist_web_file(int cfd, const char *rel_path, bool is_head) {
+	const char *root = csg_resolve_web_root();
+	if (!root || !rel_path || rel_path[0] != '/') return false;
+	if (strstr(rel_path, "..") != NULL || strchr(rel_path, '\\') != NULL) return false;
+
+	char full[1024];
+	int n = snprintf(full, sizeof(full), "%s%s", root, rel_path);
+	if (n <= 0 || (size_t)n >= sizeof(full)) return false;
+	return try_serve_abs_file(cfd, full, is_head);
+}
+
+static void send_root_html(int cfd);
+
 static bool try_serve_dist_web_static(int cfd, const char *method, const char *raw_path) {
 	bool is_get = (strcmp(method, "GET") == 0);
 	bool is_head = (strcmp(method, "HEAD") == 0);
 	if (!is_get && !is_head) return false;
 	if (!raw_path || raw_path[0] != '/') return false;
+	if (strncmp(raw_path, "/__agy/", 7u) == 0) {
+		return try_serve_agy_patch_asset(cfd, method, raw_path);
+	}
 	if (strncmp(raw_path, "/api/", 5u) == 0 ||
 	    strncmp(raw_path, "/exa.", 5u) == 0 ||
 	    strncmp(raw_path, "/product.", 9u) == 0 ||
@@ -13536,12 +13673,398 @@ static bool try_serve_dist_web_static(int cfd, const char *method, const char *r
 	    strcmp(raw_path, "/plugins") == 0 ||
 	    strcmp(raw_path, "/mcp") == 0 ||
 	    strcmp(raw_path, "/settings") == 0) {
+		if (!is_head && csg_resolve_jetski_root() != NULL) {
+			send_root_html(cfd);
+			return true;
+		}
 		return try_serve_dist_web_file(cfd, "/index.html", is_head);
 	}
 	return try_serve_dist_web_file(cfd, raw_path, is_head);
 }
 
+typedef struct csg_dyn_buf {
+	uint8_t *data;
+	size_t   len;
+	size_t   cap;
+} csg_dyn_buf_t;
+
+static bool csg_dyn_reserve(csg_dyn_buf_t *b, size_t add) {
+	if (!b) return false;
+	if (add > (size_t)-1 - b->len) return false;
+	size_t need = b->len + add;
+	if (need <= b->cap) return true;
+	size_t ncap = b->cap ? b->cap : 4096u;
+	while (ncap < need) {
+		if (ncap > (size_t)64u * 1024u * 1024u) return false;
+		ncap *= 2u;
+	}
+	uint8_t *p = (uint8_t *)realloc(b->data, ncap);
+	if (!p) return false;
+	b->data = p;
+	b->cap = ncap;
+	return true;
+}
+
+static bool csg_dyn_append(csg_dyn_buf_t *b, const void *src, size_t n) {
+	if (n == 0u) return true;
+	if (!csg_dyn_reserve(b, n)) return false;
+	memcpy(b->data + b->len, src, n);
+	b->len += n;
+	return true;
+}
+
+static bool csg_dyn_append_str(csg_dyn_buf_t *b, const char *s) {
+	return s ? csg_dyn_append(b, s, strlen(s)) : true;
+}
+
+static bool csg_dyn_append_json_str(csg_dyn_buf_t *b, const char *s) {
+	if (!csg_dyn_append(b, "\"", 1u)) return false;
+	if (s) {
+		for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+			unsigned char c = *p;
+			if (c == '"' || c == '\\') {
+				char esc[2] = { '\\', (char)c };
+				if (!csg_dyn_append(b, esc, 2u)) return false;
+			} else if (c == '\n') {
+				if (!csg_dyn_append(b, "\\n", 2u)) return false;
+			} else if (c == '\r') {
+				if (!csg_dyn_append(b, "\\r", 2u)) return false;
+			} else if (c == '\t') {
+				if (!csg_dyn_append(b, "\\t", 2u)) return false;
+			} else if (c < 0x20u) {
+				char esc[8];
+				int en = snprintf(esc, sizeof(esc), "\\u%04x", (unsigned)c);
+				if (en > 0 && !csg_dyn_append(b, esc, (size_t)en)) return false;
+			} else {
+				if (!csg_dyn_append(b, &c, 1u)) return false;
+			}
+		}
+	}
+	return csg_dyn_append(b, "\"", 1u);
+}
+
+static bool csg_dyn_append_varint(csg_dyn_buf_t *b, uint64_t v) {
+	uint8_t tmp[10];
+	size_t n = 0u;
+	do {
+		uint8_t byte = (uint8_t)(v & 0x7fu);
+		v >>= 7u;
+		if (v) byte |= 0x80u;
+		tmp[n++] = byte;
+	} while (v && n < sizeof(tmp));
+	return csg_dyn_append(b, tmp, n);
+}
+
+static bool csg_dyn_append_pb_bytes(csg_dyn_buf_t *b, uint32_t fnum, const void *data, size_t len) {
+	if (!csg_dyn_append_varint(b, ((uint64_t)fnum << 3u) | 2u)) return false;
+	if (!csg_dyn_append_varint(b, (uint64_t)len)) return false;
+	return csg_dyn_append(b, data, len);
+}
+
+static void normalize_rfc3339_ts(const char *in, char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	out[0] = '\0';
+	if (!in || in[0] == '\0') return;
+	/* Accept "YYYY-MM-DD HH:MM:SS..." or ISO8601 and emit "YYYY-MM-DDTHH:MM:SSZ". */
+	if (strlen(in) >= 19u && in[4] == '-' && in[7] == '-' && (in[10] == ' ' || in[10] == 'T')) {
+		snprintf(out, cap, "%.10sT%.8sZ", in, in + 11);
+		return;
+	}
+	snprintf(out, cap, "%s", in);
+}
+
+static bool handle_ls_get_user_status(int cfd, bool req_is_json, const csg_ls_rpc_ctx_t *ls_ctx) {
+	const csg_account_t *pri = NULL;
+	if (ls_ctx && ls_ctx->accounts) {
+		pri = csg_accounts_select_for_ide(ls_ctx->accounts);
+	}
+	const char *name = (pri && pri->display_name[0] != '\0') ? pri->display_name : "Darcy Reed";
+	const char *tier = (pri && pri->plan_tier[0] != '\0') ? pri->plan_tier : "Ultra";
+	const char *email = (pri && pri->email[0] != '\0') ? pri->email : "";
+	bool is_paid = (strcasecmp(tier, "free") != 0 && strcasecmp(tier, "guest") != 0);
+	if (strcasecmp(tier, "guest") == 0) {
+		tier = "Ultra";
+		is_paid = true;
+	}
+	const char *tier_id = is_paid ? "g1-ultra-tier" : "free-tier";
+	const char *tier_desc = is_paid ? "Google AI Ultra" : "Free";
+	if (strcasecmp(tier, "pro") == 0 || strcasecmp(tier, "google ai pro") == 0) {
+		tier_id = "g1-pro-tier";
+		tier_desc = "Google AI Pro";
+	}
+	if (req_is_json) {
+		csg_dyn_buf_t b = {0};
+		csg_dyn_append_str(&b, "{\"userStatus\":{\"name\":");
+		csg_dyn_append_json_str(&b, name);
+		if (email[0] != '\0') {
+			csg_dyn_append_str(&b, ",\"email\":");
+			csg_dyn_append_json_str(&b, email);
+		}
+		csg_dyn_append_str(&b, ",\"userTier\":{\"id\":");
+		csg_dyn_append_json_str(&b, tier_id);
+		csg_dyn_append_str(&b, ",\"name\":");
+		csg_dyn_append_json_str(&b, tier);
+		csg_dyn_append_str(&b, ",\"description\":");
+		csg_dyn_append_json_str(&b, tier_desc);
+		csg_dyn_append_str(&b, "},\"planStatus\":{\"planInfo\":{\"planName\":");
+		csg_dyn_append_json_str(&b, tier);
+		csg_dyn_append_str(&b, "}}},\"planInfo\":{\"planName\":");
+		csg_dyn_append_json_str(&b, tier);
+		csg_dyn_append_str(&b, "}}");
+		send_http(cfd, 200, "OK", "application/json; charset=utf-8", b.data, b.len);
+		free(b.data);
+		return true;
+	}
+	uint8_t us[512];
+	csg_pb_writer_t uw;
+	csg_pb_writer_init(&uw, us, sizeof(us));
+	csg_pb_write_tag(&uw, 1u, CSG_PB_WIRE_VARINT);
+	csg_pb_write_varint(&uw, is_paid ? 1u : 0u);
+	csg_pb_write_tag(&uw, 2u, CSG_PB_WIRE_VARINT);
+	csg_pb_write_varint(&uw, 0u);
+	csg_pb_write_string(&uw, 3u, name);
+	if (email[0] != '\0') csg_pb_write_string(&uw, 7u, email);
+
+	uint8_t pi[192];
+	csg_pb_writer_t pw;
+	csg_pb_writer_init(&pw, pi, sizeof(pi));
+	csg_pb_write_tag(&pw, 1u, CSG_PB_WIRE_VARINT);
+	csg_pb_write_varint(&pw, is_paid ? 1u : 0u);
+	csg_pb_write_string(&pw, 2u, tier);
+
+	csg_dyn_buf_t b = {0};
+	if (!uw.overflow) csg_dyn_append_pb_bytes(&b, 1u, us, uw.pos);
+	if (!pw.overflow) csg_dyn_append_pb_bytes(&b, 2u, pi, pw.pos);
+	send_http(cfd, 200, "OK", "application/proto", b.data, b.len);
+	free(b.data);
+	return true;
+}
+
+static bool handle_ls_get_all_trajectories(int cfd, bool req_is_json) {
+	char db_path[1024];
+	(void)csg_conv_db_path(db_path, sizeof(db_path));
+	sqlite3 *db = NULL;
+	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK || !db) {
+		if (db) sqlite3_close(db);
+		if (req_is_json) {
+			send_json(cfd, 200, "OK", "{\"trajectorySummaries\":{}}");
+		} else {
+			send_http(cfd, 200, "OK", "application/proto", NULL, 0u);
+		}
+		return true;
+	}
+	sqlite3_busy_timeout(db, 1500);
+	const char *sql =
+		"SELECT conversation_id, COALESCE(title,''), COALESCE(step_count,0), "
+		"COALESCE(last_modified_time,''), COALESCE(workspace_uris,''), "
+		"COALESCE(status,''), COALESCE(project_id,''), COALESCE(agent_name,''), "
+		"COALESCE(parent_conversation_id,''), COALESCE(nesting_depth,0), "
+		"raw_summary "
+		"FROM conversation_summaries "
+		"ORDER BY last_modified_time DESC;";
+	sqlite3_stmt *st = NULL;
+	if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK || !st) {
+		sqlite3_close(db);
+		if (req_is_json) {
+			send_json(cfd, 200, "OK", "{\"trajectorySummaries\":{}}");
+		} else {
+			send_http(cfd, 200, "OK", "application/proto", NULL, 0u);
+		}
+		return true;
+	}
+
+	csg_dyn_buf_t b = {0};
+	if (req_is_json) {
+		csg_dyn_append_str(&b, "{\"trajectorySummaries\":{");
+	}
+	bool first = true;
+	while (sqlite3_step(st) == SQLITE_ROW) {
+		const char *cid = (const char *)sqlite3_column_text(st, 0);
+		if (!cid || cid[0] == '\0') continue;
+		const char *title = (const char *)sqlite3_column_text(st, 1);
+		int step_count = sqlite3_column_int(st, 2);
+		const char *mtime = (const char *)sqlite3_column_text(st, 3);
+		const char *ws_uris = (const char *)sqlite3_column_text(st, 4);
+		const char *status = (const char *)sqlite3_column_text(st, 5);
+		const char *proj_id = (const char *)sqlite3_column_text(st, 6);
+		const char *agent_name = (const char *)sqlite3_column_text(st, 7);
+		const char *parent_id = (const char *)sqlite3_column_text(st, 8);
+		int nesting_depth = sqlite3_column_int(st, 9);
+		const void *raw_blob = sqlite3_column_blob(st, 10);
+		int raw_len = sqlite3_column_bytes(st, 10);
+		if (!title) title = "";
+		if (!mtime) mtime = "";
+		if (!ws_uris) ws_uris = "";
+		if (!status) status = "CASCADE_RUN_STATUS_IDLE";
+		if (!proj_id) proj_id = "";
+		if (!agent_name) agent_name = "";
+		if (!parent_id) parent_id = "";
+
+		if (req_is_json) {
+			if (!first) csg_dyn_append(&b, ",", 1u);
+			first = false;
+			csg_dyn_append_json_str(&b, cid);
+			csg_dyn_append_str(&b, ":{\"summary\":");
+			csg_dyn_append_json_str(&b, title);
+			char num_buf[64];
+			snprintf(num_buf, sizeof(num_buf), ",\"stepCount\":%d,\"trajectoryId\":", step_count);
+			csg_dyn_append_str(&b, num_buf);
+			csg_dyn_append_json_str(&b, cid);
+			char ts_buf[64];
+			normalize_rfc3339_ts(mtime, ts_buf, sizeof(ts_buf));
+			if (ts_buf[0] != '\0') {
+				csg_dyn_append_str(&b, ",\"lastModifiedTime\":");
+				csg_dyn_append_json_str(&b, ts_buf);
+			}
+			csg_dyn_append_str(&b, ",\"status\":");
+			csg_dyn_append_json_str(&b, status);
+
+			if (ws_uris[0] == '[') {
+				csg_dyn_append_str(&b, ",\"workspaces\":[");
+				bool wfirst = true;
+				const char *p = ws_uris;
+				while ((p = strchr(p, '"')) != NULL) {
+					p++;
+					const char *q = strchr(p, '"');
+					if (!q) break;
+					size_t ul = (size_t)(q - p);
+					if (ul > 0u && ul < 512u) {
+						char uri_buf[512];
+						memcpy(uri_buf, p, ul);
+						uri_buf[ul] = '\0';
+						if (!wfirst) csg_dyn_append(&b, ",", 1u);
+						wfirst = false;
+						csg_dyn_append_str(&b, "{\"workspaceFolderAbsoluteUri\":");
+						csg_dyn_append_json_str(&b, uri_buf);
+						csg_dyn_append_str(&b, "}");
+					}
+					p = q + 1;
+				}
+				csg_dyn_append_str(&b, "]");
+			}
+
+			csg_dyn_append_str(&b, ",\"trajectoryMetadata\":{");
+			bool mfirst = true;
+			if (proj_id[0] != '\0') {
+				csg_dyn_append_str(&b, "\"projectId\":");
+				csg_dyn_append_json_str(&b, proj_id);
+				mfirst = false;
+			}
+			if (parent_id[0] != '\0') {
+				if (!mfirst) csg_dyn_append(&b, ",", 1u);
+				csg_dyn_append_str(&b, "\"parentConversationId\":");
+				csg_dyn_append_json_str(&b, parent_id);
+				mfirst = false;
+			}
+			if (agent_name[0] != '\0') {
+				if (!mfirst) csg_dyn_append(&b, ",", 1u);
+				csg_dyn_append_str(&b, "\"agentName\":");
+				csg_dyn_append_json_str(&b, agent_name);
+				mfirst = false;
+			}
+			if (!mfirst) csg_dyn_append(&b, ",", 1u);
+			snprintf(num_buf, sizeof(num_buf), "\"nestingDepth\":%d}}", nesting_depth);
+			csg_dyn_append_str(&b, num_buf);
+		} else {
+			csg_dyn_buf_t entry = {0};
+			csg_dyn_append_pb_bytes(&entry, 1u, cid, strlen(cid));
+			if (raw_blob && raw_len > 0) {
+				csg_dyn_append_pb_bytes(&entry, 2u, raw_blob, (size_t)raw_len);
+			} else {
+				uint8_t sum_pb[512];
+				csg_pb_writer_t sw;
+				csg_pb_writer_init(&sw, sum_pb, sizeof(sum_pb));
+				csg_pb_write_string(&sw, 1u, title);
+				csg_pb_write_tag(&sw, 2u, CSG_PB_WIRE_VARINT);
+				csg_pb_write_varint(&sw, (uint64_t)(step_count > 0 ? step_count : 0));
+				if (!sw.overflow) csg_dyn_append_pb_bytes(&entry, 2u, sum_pb, sw.pos);
+			}
+			csg_dyn_append_pb_bytes(&b, 1u, entry.data, entry.len);
+			free(entry.data);
+		}
+	}
+	sqlite3_finalize(st);
+	sqlite3_close(db);
+
+	if (req_is_json) {
+		csg_dyn_append_str(&b, "}}");
+		send_http(cfd, 200, "OK", "application/json; charset=utf-8", b.data, b.len);
+	} else {
+		send_http(cfd, 200, "OK", "application/proto", b.data, b.len);
+	}
+	free(b.data);
+	return true;
+}
+
 static void send_root_html(int cfd) {
+	const char *jetski = csg_resolve_jetski_root();
+	if (jetski) {
+		char idx_path[1152];
+		int pn = snprintf(idx_path, sizeof(idx_path), "%s/index.html", jetski);
+		if (pn > 0 && (size_t)pn < sizeof(idx_path)) {
+			FILE *f = fopen(idx_path, "rb");
+			if (f) {
+				fseek(f, 0, SEEK_END);
+				long sz = ftell(f);
+				fseek(f, 0, SEEK_SET);
+				if (sz > 0 && sz < 2 * 1024 * 1024) {
+					char *raw = (char *)malloc((size_t)sz + 1u);
+					if (raw) {
+						size_t rd = fread(raw, 1u, (size_t)sz, f);
+						raw[rd] = '\0';
+						fclose(f);
+						char rev[160];
+						csg_compute_patch_rev(rev, sizeof(rev));
+						char cfg[512];
+						int cfg_len = snprintf(
+							cfg, sizeof(cfg),
+							"<script>window.__APP_CONFIG__={\"csrfToken\":\"%s\",\"devMode\":false};</script>\n",
+							g_ls_csrf_token
+						);
+						char tag[512];
+						int tag_len = snprintf(
+							tag, sizeof(tag),
+							"<script src=\"/__agy/patches.js?v=%s\" data-rev=\"%s\"></script>\n",
+							rev, rev
+						);
+						size_t out_cap = rd + (size_t)cfg_len + (size_t)tag_len + 16u;
+						char *out = (char *)malloc(out_cap);
+						if (out) {
+							size_t out_len = 0u;
+							const char *head_pos = strstr(raw, "<head>");
+							const char *body_end = strstr(raw, "</body>");
+							if (head_pos && body_end && body_end > head_pos) {
+								size_t p1 = (size_t)((head_pos + 6) - raw);
+								memcpy(out + out_len, raw, p1);
+								out_len += p1;
+								memcpy(out + out_len, cfg, (size_t)cfg_len);
+								out_len += (size_t)cfg_len;
+								size_t p2 = (size_t)(body_end - (head_pos + 6));
+								memcpy(out + out_len, head_pos + 6, p2);
+								out_len += p2;
+								memcpy(out + out_len, tag, (size_t)tag_len);
+								out_len += (size_t)tag_len;
+								size_t p3 = rd - (size_t)(body_end - raw);
+								memcpy(out + out_len, body_end, p3);
+								out_len += p3;
+							} else {
+								memcpy(out, raw, rd);
+								out_len = rd;
+							}
+							send_http(cfd, 200, "OK", "text/html; charset=utf-8",
+							          (const uint8_t *)out, out_len);
+							free(out);
+							free(raw);
+							return;
+						}
+						free(raw);
+					}
+				} else {
+					fclose(f);
+				}
+			}
+		}
+	}
 	if (try_serve_dist_web_file(cfd, "/index.html", false)) return;
 	static const char k_html[] =
 		"<!doctype html>\n"
@@ -15111,7 +15634,33 @@ static bool try_handle_ag_proxy(
 	bool *out_keep_open
 ) {
 	if (out_keep_open) *out_keep_open = false;
+	if (strncmp(raw_path, "/__agy/", 7u) == 0) {
+		return try_serve_agy_patch_asset(cfd, method, raw_path);
+	}
+	if (csg_resolve_jetski_root() != NULL &&
+	    (strcmp(method, "GET") == 0 || strcmp(method, "HEAD") == 0) &&
+	    (strcmp(raw_path, "/main.js") == 0 ||
+	     strcmp(raw_path, "/prism_bundle.js") == 0 ||
+	     strcmp(raw_path, "/jetbox.css") == 0 ||
+	     strcmp(raw_path, "/compiled_tailwind.css") == 0 ||
+	     strncmp(raw_path, "/i18n/", 6u) == 0 ||
+	     strncmp(raw_path, "/voice/", 7u) == 0 ||
+	     strncmp(raw_path, "/voices/", 8u) == 0 ||
+	     strncmp(raw_path, "/prism/", 7u) == 0 ||
+	     strncmp(raw_path, "/sidecars/", 10u) == 0 ||
+	     strncmp(raw_path, "/workers/", 9u) == 0 ||
+	     strncmp(raw_path, "/symbols-icons/", 15u) == 0)) {
+		if (try_serve_dist_web_file(cfd, raw_path, strcmp(method, "HEAD") == 0)) {
+			return true;
+		}
+	}
 	if (!is_ag_proxy_path(raw_path)) return false;
+	if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/auth") == 0 && g_ls_write_discovery) {
+		char auth_json[320];
+		snprintf(auth_json, sizeof(auth_json), "{\"sessionToken\":\"%s\"}", g_ls_csrf_token);
+		send_json(cfd, 200, "OK", auth_json);
+		return true;
+	}
 	if (g_ls_write_discovery &&
 	    (strncmp(raw_path, "/exa.language_server_pb.LanguageServerService/", 46u) == 0 ||
 	     strncmp(raw_path, "/product.v1.ConversationService/", 32u) == 0)) {
@@ -15424,11 +15973,12 @@ static void *daemon_worker_thread(void *arg) {
 				} else if (!has_origin && !(has_csrf && strcmp(req_csrf, "1") == 0)) {
 					char ls_csrf_hdr[256] = "";
 					bool is_auth_mint = (strcmp(method, "POST") == 0 && strcmp(raw_path, "/auth/mint") == 0);
+					bool is_local_auth = (strcmp(method, "POST") == 0 && strcmp(raw_path, "/auth") == 0 && g_ls_write_discovery);
 					bool has_valid_ls_csrf =
 						(extract_http_header(small_req, "x-codeium-csrf-token", ls_csrf_hdr, sizeof(ls_csrf_hdr)) ||
 						 extract_http_header(small_req, "x-antigravity-csrf-token", ls_csrf_hdr, sizeof(ls_csrf_hdr))) &&
 						g_ls_csrf_token[0] != '\0' && ct_str_eq(ls_csrf_hdr, g_ls_csrf_token);
-					if (!is_auth_mint && !has_valid_ls_csrf) {
+					if (!is_auth_mint && !is_local_auth && !has_valid_ls_csrf) {
 						send_json(cfd, 403, "Forbidden",
 						          "{\"ok\":false,\"error\":\"csrf_proof_required\"}");
 						break;
@@ -21023,6 +21573,18 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 							}
 						}
 					}
+				} else if (strcmp(raw_path + 46, "GetUserStatus") == 0) {
+					(void)handle_ls_get_user_status(cfd, req_is_json, (const csg_ls_rpc_ctx_t *)rpc_ctx.ls_batch_delegate_ctx);
+					memset(&hctx, 0, sizeof(hctx));
+					hctx.method = raw_path;
+					hctx.method_len = strlen(raw_path);
+					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
+				} else if (strcmp(raw_path + 46, "GetAllCascadeTrajectories") == 0) {
+					(void)handle_ls_get_all_trajectories(cfd, req_is_json);
+					memset(&hctx, 0, sizeof(hctx));
+					hctx.method = raw_path;
+					hctx.method_len = strlen(raw_path);
+					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
 				} else if (try_forward_connectrpc_upstream(cfd, raw_path, query_str, body, body_len, g_req_content_type)) {
 					memset(&hctx, 0, sizeof(hctx));
 					hctx.method = raw_path;

@@ -338,7 +338,6 @@ int csg_oauth_open_real_browser(const char *url) {
     }
     if (pid == 0) {
         execlp("xdg-open", "xdg-open", url, (char *)NULL);
-        execlp("google-chrome", "google-chrome", url, (char *)NULL);
         _exit(127);
     }
     return 0;
