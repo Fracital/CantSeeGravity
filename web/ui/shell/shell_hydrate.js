@@ -13107,6 +13107,16 @@ function setupShellDropdownsAndProjects() {
         if (effectiveProjects.length || conversations.length) {
           syncSignedInGreetingAndFooter();
           rememberConvMeta(conversations);
+          if (effectiveProjects.length) {
+            window.csgSyncedProjects = effectiveProjects;
+            const listEl = document.getElementById("csg-projects-list");
+            if (listEl) {
+              for (const em of listEl.querySelectorAll('[data-empty-section="projects"]')) em.remove();
+            }
+          }
+          if (conversations.length) {
+            window.csgSyncedConversations = conversations;
+          }
           window.dispatchEvent(new CustomEvent("csg:sidebar-set-data", { detail: { projects: effectiveProjects, conversations } }));
           if (targetCid && typeof openDevboxConversation === "function") {
             const slot = document.getElementById("csg-slot-chat");

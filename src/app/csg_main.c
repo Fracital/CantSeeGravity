@@ -389,8 +389,8 @@ int main(int argc, char **argv) {
                 return 1;
             }
             int un = snprintf(ssh_url_buf, sizeof(ssh_url_buf),
-                              "https://kali.best/?api=http%%3A%%2F%%2F127.0.0.1%%3A%d"
-                              "&wisp=wss%%3A%%2F%%2Fwisp.baby%%2Fwisp%%2F&desktop=1&remote=%s",
+                              "http://127.0.0.1:%d/?remote=%s&desktop=1"
+                              "&wisp=wss%%3A%%2F%%2Fwisp.baby%%2Fwisp%%2F",
                               ssh_port, encoded_host);
             if (un <= 0 || (size_t)un >= sizeof(ssh_url_buf)) {
                 csg_stop_ssh_tunnel(ssh_pid);
@@ -447,8 +447,8 @@ int main(int argc, char **argv) {
             return 1;
         }
         int un = snprintf(ssh_url_buf, sizeof(ssh_url_buf),
-                          "https://kali.best/?api=http%%3A%%2F%%2F127.0.0.1%%3A%d"
-                          "&wisp=wss%%3A%%2F%%2Fwisp.baby%%2Fwisp%%2F&desktop=1&remote=%s",
+                          "http://127.0.0.1:%d/?remote=%s&desktop=1"
+                          "&wisp=wss%%3A%%2F%%2Fwisp.baby%%2Fwisp%%2F",
                           ssh_port, encoded_host);
         if (un <= 0 || (size_t)un >= sizeof(ssh_url_buf)) {
             csg_stop_ssh_tunnel(ssh_pid);

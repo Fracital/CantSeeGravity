@@ -2775,6 +2775,14 @@ if (typeof document !== "undefined") {
         if (hubState && hubState.hydrated) {
           applyPayload(hubState);
         }
+        const syncedProjs = Array.isArray(window.csgSyncedProjects) ? window.csgSyncedProjects : [];
+        const syncedConvs = Array.isArray(window.csgSyncedConversations) ? window.csgSyncedConversations : [];
+        if (syncedProjs.length || syncedConvs.length) {
+          applyPayload({
+            ...(syncedProjs.length ? { projects: syncedProjs } : {}),
+            ...(syncedConvs.length ? { conversations: syncedConvs } : {}),
+          });
+        }
       } catch (_) {}
 
       window.addEventListener("csg:project-created", () => {

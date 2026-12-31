@@ -13440,7 +13440,109 @@ static bool accept_prefers_html(const char *req_buf) {
 	return strstr(accept_hdr, "text/html") != NULL;
 }
 
+static const char *csg_resolve_web_root(void) {
+	const char *env_root = getenv("CSG_WEB_ROOT");
+	if (env_root && env_root[0] != '\0') return env_root;
+	struct stat st;
+	if (stat("/home/dev/src/CantSeeGravity/dist/web/index.html", &st) == 0 && S_ISREG(st.st_mode)) {
+		return "/home/dev/src/CantSeeGravity/dist/web";
+	}
+	if (stat("dist/web/index.html", &st) == 0 && S_ISREG(st.st_mode)) {
+		return "dist/web";
+	}
+	return NULL;
+}
+
+static const char *csg_static_mime_type(const char *path) {
+	const char *dot = strrchr(path, '.');
+	if (!dot) return "application/octet-stream";
+	if (strcasecmp(dot, ".html") == 0 || strcasecmp(dot, ".htm") == 0) return "text/html; charset=utf-8";
+	if (strcasecmp(dot, ".js") == 0 || strcasecmp(dot, ".mjs") == 0) return "application/javascript; charset=utf-8";
+	if (strcasecmp(dot, ".css") == 0) return "text/css; charset=utf-8";
+	if (strcasecmp(dot, ".wasm") == 0) return "application/wasm";
+	if (strcasecmp(dot, ".json") == 0) return "application/json; charset=utf-8";
+	if (strcasecmp(dot, ".svg") == 0) return "image/svg+xml";
+	if (strcasecmp(dot, ".png") == 0) return "image/png";
+	if (strcasecmp(dot, ".jpg") == 0 || strcasecmp(dot, ".jpeg") == 0) return "image/jpeg";
+	if (strcasecmp(dot, ".gif") == 0) return "image/gif";
+	if (strcasecmp(dot, ".webp") == 0) return "image/webp";
+	if (strcasecmp(dot, ".ico") == 0) return "image/x-icon";
+	if (strcasecmp(dot, ".woff2") == 0) return "font/woff2";
+	if (strcasecmp(dot, ".woff") == 0) return "font/woff";
+	if (strcasecmp(dot, ".ttf") == 0) return "font/ttf";
+	if (strcasecmp(dot, ".txt") == 0) return "text/plain; charset=utf-8";
+	return "application/octet-stream";
+}
+
+static bool try_serve_dist_web_file(int cfd, const char *rel_path, bool is_head) {
+	const char *root = csg_resolve_web_root();
+	if (!root || !rel_path || rel_path[0] != '/') return false;
+	if (strstr(rel_path, "..") != NULL || strchr(rel_path, '\\') != NULL) return false;
+
+	char full[1024];
+	int n = snprintf(full, sizeof(full), "%s%s", root, rel_path);
+	if (n <= 0 || (size_t)n >= sizeof(full)) return false;
+
+	struct stat st;
+	if (stat(full, &st) != 0 || !S_ISREG(st.st_mode)) return false;
+
+	int fd = open(full, O_RDONLY);
+	if (fd < 0) return false;
+
+	const char *mime = csg_static_mime_type(full);
+	char hdr[768];
+	int hlen = snprintf(
+		hdr, sizeof(hdr),
+		"HTTP/1.1 200 OK\r\n"
+		"Content-Type: %s\r\n"
+		"Content-Length: %lld\r\n"
+		"X-Content-Type-Options: nosniff\r\n"
+		"Cache-Control: no-cache\r\n"
+		"Connection: close\r\n\r\n",
+		mime, (long long)st.st_size
+	);
+	if (hlen > 0 && (size_t)hlen < sizeof(hdr)) {
+		(void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
+		if (!is_head) {
+			uint8_t chunk[32768];
+			ssize_t r;
+			while ((r = read(fd, chunk, sizeof(chunk))) > 0) {
+				if (!send_all(cfd, chunk, (size_t)r)) break;
+			}
+		}
+	}
+	close(fd);
+	return true;
+}
+
+static bool try_serve_dist_web_static(int cfd, const char *method, const char *raw_path) {
+	bool is_get = (strcmp(method, "GET") == 0);
+	bool is_head = (strcmp(method, "HEAD") == 0);
+	if (!is_get && !is_head) return false;
+	if (!raw_path || raw_path[0] != '/') return false;
+	if (strncmp(raw_path, "/api/", 5u) == 0 ||
+	    strncmp(raw_path, "/exa.", 5u) == 0 ||
+	    strncmp(raw_path, "/product.", 9u) == 0 ||
+	    strncmp(raw_path, "/v1internal:", 12u) == 0 ||
+	    strncmp(raw_path, "/_agy/", 6u) == 0 ||
+	    strncmp(raw_path, "/auth/", 6u) == 0 ||
+	    strncmp(raw_path, "/__ag", 5u) == 0 ||
+	    strcmp(raw_path, "/health") == 0 ||
+	    strcmp(raw_path, "/connect-websocket") == 0) {
+		return false;
+	}
+	if (strcmp(raw_path, "/") == 0 ||
+	    strcmp(raw_path, "/automations") == 0 ||
+	    strcmp(raw_path, "/plugins") == 0 ||
+	    strcmp(raw_path, "/mcp") == 0 ||
+	    strcmp(raw_path, "/settings") == 0) {
+		return try_serve_dist_web_file(cfd, "/index.html", is_head);
+	}
+	return try_serve_dist_web_file(cfd, raw_path, is_head);
+}
+
 static void send_root_html(int cfd) {
+	if (try_serve_dist_web_file(cfd, "/index.html", false)) return;
 	static const char k_html[] =
 		"<!doctype html>\n"
 		"<html lang=\"en\">\n"
@@ -15408,6 +15510,9 @@ static void *daemon_worker_thread(void *arg) {
 				break;
 			}
 			worker_set_keep_alive(false);
+			if (try_serve_dist_web_static(cfd, method, raw_path)) {
+				break;
+			}
 
 			/* Read any remaining request body BEFORE acquiring g_daemon_mu so slow clients never stall locked routes. */
 			char *heap_req = NULL;
