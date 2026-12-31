@@ -671,6 +671,7 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
   if(CSG_SQLITE3_LIB AND CSG_SQLITE3_INCLUDE_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/csg_orch_daemon.c" AND UNIX AND NOT EMSCRIPTEN AND NOT CSG_WASM)
     add_executable(csg_orch_daemon
       src/orchestrator/csg_orch_daemon.c
+      src/orchestrator/csg_orch_accounts_wire.c
       src/orchestrator/csg_orch_mcp.c
       src/orchestrator/csg_orch_connectrpc.c
       src/orchestrator/csg_orch_ls_batch1.c
@@ -682,6 +683,7 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       src/core/csg_hook_plugins.c
       src/net/csg_socket.c
       src/net/csg_transport.c
+      src/net/csg_http_client.c
       src/net/csg_tls_h2_dialer.c
       src/net/csg_wisp_mux.c
       src/accounts/csg_accounts.c
@@ -700,6 +702,7 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
   if(CSG_SQLITE3_LIB AND CSG_SQLITE3_INCLUDE_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/test_orch_daemon.c" AND UNIX AND NOT EMSCRIPTEN AND NOT CSG_WASM)
     add_executable(csg_test_orch_daemon
       src/orchestrator/test_orch_daemon.c
+      src/orchestrator/csg_orch_accounts_wire.c
       src/orchestrator/csg_orch_mcp.c
       src/orchestrator/csg_orch_connectrpc.c
       src/orchestrator/csg_orch_ls_batch1.c
@@ -711,6 +714,7 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       src/core/csg_hook_plugins.c
       src/net/csg_socket.c
       src/net/csg_transport.c
+      src/net/csg_http_client.c
       src/net/csg_tls_h2_dialer.c
       src/net/csg_wisp_mux.c
       src/accounts/csg_accounts.c

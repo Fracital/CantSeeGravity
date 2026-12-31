@@ -43,8 +43,10 @@
 #include "core/csg_hook_bus.h"
 #include "core/csg_hook_plugins.h"
 #include "firejail/csg_firejail.h"
+#include "net/csg_http_client.h"
 #include "net/csg_tls_h2_dialer.h"
 #include "orchestrator/csg_json_validate.h"
+#include "orchestrator/csg_orch_accounts_wire.h"
 #include "orchestrator/csg_orch_adapter_bridge.h"
 #include "orchestrator/csg_orch_connectrpc.h"
 #include "orchestrator/csg_orch_ls_batch1.h"
@@ -4969,108 +4971,86 @@ static int run_upstream_ai_completion(
 	size_t out_cap
 ) {
 	if (!provider || !api_key || !api_key[0] || !prompt || !prompt[0]) return -1;
-	int out_pipe[2];
-	int in_pipe[2];
-	if (pipe(out_pipe) != 0) return -1;
-	if (pipe(in_pipe) != 0) {
-		close(out_pipe[0]);
-		close(out_pipe[1]);
-		return -1;
-	}
+	if (strpbrk(api_key, "\r\n") != NULL) return -1;
+	if (model && model[0] != '\0' && !is_safe_model_id(model)) return -1;
 
 	char eprompt[768];
 	json_escape_into(prompt, eprompt, sizeof(eprompt));
-	char ekey[320];
-	json_escape_into(api_key, ekey, sizeof(ekey));
-	char url[320], hdr_auth[384], payload[1280], epayload[2048], cfg[3072];
-	if (model && model[0] != '\0' && !is_safe_model_id(model)) {
-		close(out_pipe[0]); close(out_pipe[1]);
-		close(in_pipe[0]); close(in_pipe[1]);
-		return -1;
-	}
+	char url[320];
+	char payload[1280];
+	char auth_val[CSG_MAX_HEADER_VALUE];
+	const char *auth_hdr_name = NULL;
+	int url_len = 0;
+	int auth_len = 0;
+	int payload_len = 0;
+
 	if (strcmp(provider, "gemini") == 0) {
 		const char *gmod = (model && strncmp(model, "gemini", 6) == 0 && is_safe_model_id(model)) ? model : "gemini-2.5-flash";
-		snprintf(url, sizeof(url),
-		         "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent",
-		         gmod);
-		snprintf(hdr_auth, sizeof(hdr_auth), "x-goog-api-key: %s", ekey);
-		snprintf(payload, sizeof(payload),
-		         "{\"contents\":[{\"parts\":[{\"text\":\"%s\"}]}]}", eprompt);
+		url_len = snprintf(url, sizeof(url),
+		                   "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent",
+		                   gmod);
+		auth_hdr_name = "x-goog-api-key";
+		auth_len = snprintf(auth_val, sizeof(auth_val), "%s", api_key);
+		payload_len = snprintf(payload, sizeof(payload),
+		                       "{\"contents\":[{\"parts\":[{\"text\":\"%s\"}]}]}", eprompt);
 	} else {
 		const char *omod = (model && strncmp(model, "gpt", 3) == 0 && is_safe_model_id(model)) ? model : "gpt-4o-mini";
-		snprintf(url, sizeof(url), "https://api.openai.com/v1/chat/completions");
-		snprintf(hdr_auth, sizeof(hdr_auth), "Authorization: Bearer %s", ekey);
-		snprintf(payload, sizeof(payload),
-		         "{\"model\":\"%s\",\"messages\":[{\"role\":\"user\",\"content\":\"%s\"}]}",
-		         omod, eprompt);
+		url_len = snprintf(url, sizeof(url), "https://api.openai.com/v1/chat/completions");
+		auth_hdr_name = "Authorization";
+		auth_len = snprintf(auth_val, sizeof(auth_val), "Bearer %s", api_key);
+		payload_len = snprintf(payload, sizeof(payload),
+		                       "{\"model\":\"%s\",\"messages\":[{\"role\":\"user\",\"content\":\"%s\"}]}",
+		                       omod, eprompt);
 	}
-	json_escape_into(payload, epayload, sizeof(epayload));
-	int cfg_len = snprintf(
-		cfg, sizeof(cfg),
-		"header = \"Content-Type: application/json\"\n"
-		"header = \"%s\"\n"
-		"data-raw = \"%s\"\n",
-		hdr_auth, epayload
-	);
-
-	pid_t pid = fork();
-	if (pid < 0) {
-		close(out_pipe[0]); close(out_pipe[1]);
-		close(in_pipe[0]); close(in_pipe[1]);
+	if (url_len <= 0 || (size_t)url_len >= sizeof(url) ||
+	    auth_len <= 0 || (size_t)auth_len >= sizeof(auth_val) ||
+	    payload_len <= 0 || (size_t)payload_len >= sizeof(payload)) {
+		memset(auth_val, 0, sizeof(auth_val));
 		return -1;
 	}
-	if (pid == 0) {
-		close(out_pipe[0]);
-		close(in_pipe[1]);
-		dup2(in_pipe[0], STDIN_FILENO);
-		dup2(out_pipe[1], STDOUT_FILENO);
-		int devnull = open("/dev/null", O_WRONLY);
-		if (devnull >= 0) {
-			dup2(devnull, STDERR_FILENO);
-			close(devnull);
-		}
-		close(in_pipe[0]);
-		close(out_pipe[1]);
 
-		/* Pass auth header and body via curl -K - stdin so ps aux never sees API keys */
-		const char *argv_list[] = {
-			"/usr/bin/curl", "-sS", "--max-time", "20",
-			"-K", "-",
-			url,
-			NULL
-		};
-		execv("/usr/bin/curl", (char *const *)argv_list);
-		_exit(127);
-	}
-	close(out_pipe[1]);
-	close(in_pipe[0]);
-	if (cfg_len > 0) {
-		size_t clen = (size_t)cfg_len < sizeof(cfg) ? (size_t)cfg_len : sizeof(cfg) - 1u;
-		size_t off = 0u;
-		while (off < clen) {
-			ssize_t w = write(in_pipe[1], cfg + off, clen - off);
-			if (w < 0) {
-				if (errno == EINTR) continue;
-				break;
-			}
-			off += (size_t)w;
-		}
-	}
-	close(in_pipe[1]);
+	csg_header_list_t hdrs;
+	memset(&hdrs, 0, sizeof(hdrs));
+	snprintf(hdrs.items[0].name, sizeof(hdrs.items[0].name), "Content-Type");
+	snprintf(hdrs.items[0].value, sizeof(hdrs.items[0].value), "application/json");
+	snprintf(hdrs.items[1].name, sizeof(hdrs.items[1].name), "%s", auth_hdr_name);
+	snprintf(hdrs.items[1].value, sizeof(hdrs.items[1].value), "%s", auth_val);
+	hdrs.count = 2u;
 
-	size_t total = 0u;
+	csg_http_request_t req;
+	memset(&req, 0, sizeof(req));
+	req.method = "POST";
+	req.url = url;
+	req.headers = &hdrs;
+	req.body = (const uint8_t *)payload;
+	req.body_len = (size_t)payload_len;
+	req.verify_peer = true;
+	req.connect_timeout_ms = 10000u;
+	req.recv_timeout_ms = 20000u;
+	req.max_response_bytes = (out_buf && out_cap > 1u) ? (out_cap - 1u) : 65536u;
+
+	csg_http_response_t resp;
+	memset(&resp, 0, sizeof(resp));
+	int rc = csg_http_client_request(&req, &resp);
+	memset(auth_val, 0, sizeof(auth_val));
+	memset(&hdrs, 0, sizeof(hdrs));
+
+	if (rc != CSG_HTTP_OK) {
+		csg_http_response_free(&resp);
+		return -1;
+	}
+
 	if (out_buf && out_cap > 1u) {
-		while (total + 1u < out_cap) {
-			ssize_t r = read(out_pipe[0], out_buf + total, out_cap - 1u - total);
-			if (r <= 0) break;
-			total += (size_t)r;
+		size_t copy_len = resp.body_len;
+		if (copy_len >= out_cap) copy_len = out_cap - 1u;
+		if (copy_len > 0u && resp.body) {
+			memcpy(out_buf, resp.body, copy_len);
 		}
-		out_buf[total] = '\0';
+		out_buf[copy_len] = '\0';
 	}
-	close(out_pipe[0]);
-	int status = 0;
-	waitpid(pid, &status, 0);
-	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+	int status = resp.status_code;
+	csg_http_response_free(&resp);
+	return (status >= 200 && status < 300) ? 0 : -1;
 }
 
 static bool extract_upstream_reply_text(const char *provider, const char *resp_json, char *out, size_t cap) {
@@ -20351,6 +20331,7 @@ int main(int argc, char **argv) {
 	static csg_mem_endpoint_t ep_cli, ep_srv;
 	static csg_mem_pipe_t pipe_mem;
 	static csg_ls_rpc_ctx_t ls_ctx;
+	static csg_account_store_t acct_store;
 
 	csg_hook_bus_init(&g_hook_bus);
 	if (csg_hook_plugin_mgr_init(&g_hook_plugins, &g_hook_bus) != CSG_HOOK_PLUGIN_OK) {
@@ -20375,6 +20356,24 @@ int main(int argc, char **argv) {
 	csg_orch_server_init(&g_main_orch_srv, &t_srv, NULL, NULL, csg_orch_mcp_tool_exec, &g_main_mcp);
 	csg_orch_rpc_ctx_init(&g_main_rpc_ctx, &g_main_orch_srv, &g_main_orch_cli);
 	csg_ls_rpc_ctx_init(&ls_ctx, NULL, 0);
+	{
+		csg_acct_wire_result_t acct_res;
+		csg_acct_wire_status_t ast = csg_orch_accounts_wire_ctx(&ls_ctx, &acct_store, NULL, &acct_res);
+		if (ast == CSG_ACCT_WIRE_OK) {
+			fprintf(stderr,
+			        "csg_orch_daemon: accounts loaded=%zu primary=%d logged_in=%d path=%s\n",
+			        acct_res.accounts_loaded,
+			        acct_res.primary_index,
+			        ls_ctx.logged_in ? 1 : 0,
+			        acct_res.resolved_path);
+		} else {
+			fprintf(stderr,
+			        "csg_orch_daemon: accounts unavailable (%s): %s (path=%s)\n",
+			        csg_acct_wire_status_name(ast),
+			        acct_res.error,
+			        acct_res.resolved_path);
+		}
+	}
 	csg_orch_rpc_set_ls_batch_delegate(&g_main_rpc_ctx, ls_batch_delegate_cb, &ls_ctx);
 
 	int lfd = socket(AF_INET, SOCK_STREAM, 0);
