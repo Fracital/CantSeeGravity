@@ -1,10 +1,12 @@
 #include "adapter/csg_tool_adapter.h"
+#include "providers/csg_cred_store.h"
 #include "providers/csg_harness.h"
 #include "providers/csg_oauth.h"
 #include "providers/csg_provider.h"
 #include "providers/csg_request_builder.h"
 
 #include <assert.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -569,6 +571,163 @@ static void test_caching_and_harness_drift(void) {
     printf("[PASS] test_caching_and_harness_drift (caching headers + negative order/version drift checks)\n");
 }
 
+static void test_freebuff_request_and_error_classification(void) {
+    csg_request_ctx_t ctx;
+    csg_built_request_t req;
+
+    /* Non-stream with access_token fallback sets is_oauth */
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.is_stream = false;
+    ctx.access_token = "fb_oauth_tok";
+    assert(csg_build_request(CSG_PROVIDER_FREEBUFF, &ctx, &req) == 0);
+    assert(req.is_oauth == true);
+    assert(strcmp(req.url, "https://api.codebuff.com/v1/chat/completions") == 0);
+    assert(strcmp(csg_header_list_find_exact(&req.headers, "Accept"), "application/json") == 0);
+    assert(strcmp(csg_header_list_find_exact(&req.headers, "User-Agent"), "freebuff/1.0") == 0);
+    assert(strcmp(csg_header_list_find_exact(&req.headers, "Authorization"), "Bearer fb_oauth_tok") == 0);
+
+    /* Explicit api_key takes precedence and is_oauth stays false */
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.is_stream = true;
+    ctx.api_key = "fb_api_key";
+    ctx.access_token = "fb_oauth_tok";
+    assert(csg_build_request(CSG_PROVIDER_FREEBUFF, &ctx, &req) == 0);
+    assert(req.is_oauth == false);
+    assert(strcmp(csg_header_list_find_exact(&req.headers, "Accept"), "text/event-stream") == 0);
+    assert(strcmp(csg_header_list_find_exact(&req.headers, "Authorization"), "Bearer fb_api_key") == 0);
+
+    /* Without credentials, Authorization header is omitted */
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.is_stream = true;
+    assert(csg_build_request(CSG_PROVIDER_FREEBUFF, &ctx, &req) == 0);
+    assert(req.is_oauth == false);
+    assert(csg_header_list_find_exact(&req.headers, "Authorization") == NULL);
+
+    /* HTTP status / quota / suspension classification */
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 200, "{}") == CSG_PROV_ERR_NONE);
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 200, "{\"content\":\"quota suspended\"}") == CSG_PROV_ERR_NONE);
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 401, "{\"error\":\"unauthorized\"}") == CSG_PROV_ERR_AUTH_EXPIRED);
+    assert(strcmp(csg_provider_error_kind_name(CSG_PROV_ERR_AUTH_EXPIRED), "authExpired") == 0);
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 402, "{\"error\":\"payment required\"}") == CSG_PROV_ERR_QUOTA_EXHAUSTED);
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 403, "{\"error\":\"account suspended\"}") == CSG_PROV_ERR_SUSPENDED);
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 403, "{\"status\":\"banned\"}") == CSG_PROV_ERR_SUSPENDED);
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 403, "{\"error\":\"account_suspended\"}") == CSG_PROV_ERR_SUSPENDED);
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 403, "{\"error\":\"forbidden\"}") == CSG_PROV_ERR_AUTH_EXPIRED);
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 403, "{}") == CSG_PROV_ERR_AUTH_EXPIRED);
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 403, NULL) == CSG_PROV_ERR_AUTH_EXPIRED);
+    assert(strcmp(csg_provider_error_kind_name(CSG_PROV_ERR_SUSPENDED), "suspended") == 0);
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 429, "{\"error\":\"too many requests\"}") == CSG_PROV_ERR_RATE_LIMITED);
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 429, NULL) == CSG_PROV_ERR_RATE_LIMITED);
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 429, "{\"error\":\"insufficient_quota\"}") == CSG_PROV_ERR_QUOTA_EXHAUSTED);
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 429, "{\"message\":\"usage_limit reached\"}") == CSG_PROV_ERR_QUOTA_EXHAUSTED);
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 429, "{\"message\":\"out of credit\"}") == CSG_PROV_ERR_QUOTA_EXHAUSTED);
+    assert(csg_classify_provider_http_error(CSG_PROVIDER_FREEBUFF, 500, "{}") == CSG_PROV_ERR_OTHER);
+    printf("[PASS] test_freebuff_request_and_error_classification\n");
+}
+
+static void test_freebuff_json_and_sse_parsing(void) {
+    char out[256];
+    csg_sse_parse_result_t res;
+
+    /* 1. Standard JSON completion with escapes + unrelated nested content */
+    const char *json_ok =
+        "{\"id\":\"cmpl-1\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\","
+        "\"tool_calls\":[{\"content\":\"ignored\"}],\"content\":\"Hi \\\"A\\\"\\n\\u0042\\\\!\"},"
+        "\"finish_reason\":\"stop\"}],\"usage\":{\"content\":\"also_ignored\"}}";
+    assert(csg_parse_freebuff_json_response(json_ok, strlen(json_ok), out, sizeof(out), &res) == 0);
+    assert(!res.has_error);
+    assert(!res.truncated);
+    assert(res.chunk_count == 1u);
+    assert(strcmp(out, "Hi \"A\"\nB\\!") == 0);
+    assert(strcmp(res.finish_reason, "stop") == 0);
+
+    /* 2. JSON error object and flat error string */
+    const char *json_quota = "{\"error\":{\"message\":\"No quota left\",\"code\":\"insufficient_quota\"}}";
+    assert(csg_parse_freebuff_json_response(json_quota, strlen(json_quota), out, sizeof(out), &res) == 0);
+    assert(res.has_error);
+    assert(res.error_kind == CSG_PROV_ERR_QUOTA_EXHAUSTED);
+    assert(strcmp(res.error_message, "No quota left") == 0);
+
+    const char *json_susp = "{\"error\":\"account_suspended\"}";
+    assert(csg_parse_freebuff_json_response(json_susp, strlen(json_susp), out, sizeof(out), &res) == 0);
+    assert(res.has_error);
+    assert(res.error_kind == CSG_PROV_ERR_SUSPENDED);
+    assert(strcmp(res.error_message, "account_suspended") == 0);
+
+    /* 3. Truncation and malformed JSON fail closed */
+    char tiny[5];
+    assert(csg_parse_freebuff_json_response(json_ok, strlen(json_ok), tiny, sizeof(tiny), &res) == 0);
+    assert(res.truncated);
+    assert(strcmp(tiny, "Hi \"") == 0);
+    const char *bad_json = "{\"choices\":[";
+    assert(csg_parse_freebuff_json_response(bad_json, strlen(bad_json), out, sizeof(out), &res) == -1);
+
+    /* 4. Multi-chunk SSE stream with comments, CRLF, no-space data:, and [DONE] */
+    const char *sse_ok =
+        ": keepalive\r\n"
+        "event: message\r\n"
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Hel\"},\"finish_reason\":null}]}\r\n"
+        "\r\n"
+        "data:{\"choices\":[{\"index\":0,\"delta\":{\"content\":\"lo!\"},\"finish_reason\":\"stop\"}]}\n"
+        "\n"
+        "data: [DONE]\n";
+    assert(csg_parse_freebuff_sse_response(sse_ok, strlen(sse_ok), out, sizeof(out), &res) == 0);
+    assert(!res.has_error);
+    assert(res.saw_done);
+    assert(res.chunk_count == 2u);
+    assert(strcmp(out, "Hello!") == 0);
+    assert(strcmp(res.finish_reason, "stop") == 0);
+
+    /* 5. Embedded error chunk inside SSE stream */
+    const char *sse_err =
+        "data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n"
+        "data: {\"error\":{\"message\":\"rate_limit exceeded\"}}\n"
+        "data: [DONE]\n";
+    assert(csg_parse_freebuff_sse_response(sse_err, strlen(sse_err), out, sizeof(out), &res) == 0);
+    assert(res.has_error);
+    assert(res.error_kind == CSG_PROV_ERR_RATE_LIMITED);
+    assert(!res.saw_done);
+    assert(strcmp(out, "partial") == 0);
+
+    /* 6. Corrupt SSE JSON chunk returns -1 */
+    const char *sse_bad = "data: {not-json}\n";
+    assert(csg_parse_freebuff_sse_response(sse_bad, strlen(sse_bad), out, sizeof(out), &res) == -1);
+
+    printf("[PASS] test_freebuff_json_and_sse_parsing\n");
+}
+
+static void test_freebuff_token_expiry_bounds(void) {
+    csg_cred_store_t store;
+    csg_cred_store_init(&store);
+    uint8_t pk[32];
+    memset(pk, 0x42, sizeof(pk));
+    assert(csg_cred_trust_device(&store, "dev-1", "laptop", pk, 1000) == CSG_CRED_OK);
+
+    /* Reject negative now_sec, TTL overflow, and control/space in refresh_token */
+    assert(csg_cred_put_token(&store, CSG_PROVIDER_FREEBUFF, "acct-1", "dev-1", "fb_tok", "fb_ref", "", -1, 60) == CSG_CRED_ERR_INVALID_ARG);
+    assert(csg_cred_put_token(&store, CSG_PROVIDER_FREEBUFF, "acct-1", "dev-1", "fb_tok", "fb_ref", "", 1000, INT64_MAX) == CSG_CRED_ERR_INVALID_ARG);
+    assert(csg_cred_put_token(&store, CSG_PROVIDER_FREEBUFF, "acct-1", "dev-1", "fb_tok", "bad ref", "", 1000, 60) == CSG_CRED_ERR_INVALID_ARG);
+
+    /* Valid put -> active before expiry -> expired at exact boundary */
+    char tok[128];
+    assert(csg_cred_put_token(&store, CSG_PROVIDER_FREEBUFF, "acct-1", "dev-1", "fb_tok_1", "fb_ref_1", "", 1000, 60) == CSG_CRED_OK);
+    assert(csg_cred_get_active_token(&store, CSG_PROVIDER_FREEBUFF, "acct-1", "dev-1", -1, tok, sizeof(tok)) == CSG_CRED_ERR_INVALID_ARG);
+    assert(csg_cred_get_active_token(&store, CSG_PROVIDER_FREEBUFF, "acct-1", "dev-1", 1059, tok, sizeof(tok)) == CSG_CRED_OK);
+    assert(strcmp(tok, "fb_tok_1") == 0);
+    assert(csg_cred_get_active_token(&store, CSG_PROVIDER_FREEBUFF, "acct-1", "dev-1", 1060, tok, sizeof(tok)) == CSG_CRED_ERR_TOKEN_EXPIRED);
+
+    /* Refresh guards overflow and invalid refresh_token, then restores active token */
+    assert(csg_cred_refresh_token(&store, CSG_PROVIDER_FREEBUFF, "acct-1", "dev-1", "fb_tok_2", "fb_ref_2", 1060, INT64_MAX) == CSG_CRED_ERR_INVALID_ARG);
+    assert(csg_cred_refresh_token(&store, CSG_PROVIDER_FREEBUFF, "acct-1", "dev-1", "fb_tok_2", "bad\nref", 1060, 120) == CSG_CRED_ERR_INVALID_ARG);
+    assert(csg_cred_refresh_token(&store, CSG_PROVIDER_FREEBUFF, "acct-1", "dev-1", "fb_tok_2", "fb_ref_2", 1060, 120) == CSG_CRED_OK);
+    assert(csg_cred_get_active_token(&store, CSG_PROVIDER_FREEBUFF, "acct-1", "dev-1", 1179, tok, sizeof(tok)) == CSG_CRED_OK);
+    assert(strcmp(tok, "fb_tok_2") == 0);
+    assert(csg_cred_get_active_token(&store, CSG_PROVIDER_FREEBUFF, "acct-1", "dev-1", 1180, tok, sizeof(tok)) == CSG_CRED_ERR_TOKEN_EXPIRED);
+
+    csg_cred_store_wipe(&store);
+    printf("[PASS] test_freebuff_token_expiry_bounds\n");
+}
+
 int main(void) {
     assert(csg_provider_count() == 11u);
     assert(csg_provider_count() == (size_t)CSG_PROVIDER_COUNT);
@@ -614,6 +773,9 @@ int main(void) {
     test_primary_account_and_rotation();
     test_custom_models_adapter_table();
     test_caching_and_harness_drift();
+    test_freebuff_request_and_error_classification();
+    test_freebuff_json_and_sse_parsing();
+    test_freebuff_token_expiry_bounds();
     printf("ALL PROVIDER & ADAPTER TESTS PASSED\n");
     return 0;
 }

@@ -2,6 +2,7 @@
 #include "providers/csg_harness.h"
 
 #include <ctype.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -165,8 +166,10 @@ csg_cred_err_t csg_cred_put_token(
 ) {
     if (!store || (int)provider < 0 || provider >= CSG_PROVIDER_COUNT ||
         !account_id || !account_id[0] || !device_id || !device_id[0] ||
-        !access_token || !access_token[0] || ttl_sec <= 0 ||
-        has_ctrl_or_space(access_token)) {
+        !access_token || !access_token[0] || now_sec < 0 || ttl_sec <= 0 ||
+        ttl_sec > INT64_MAX - now_sec ||
+        has_ctrl_or_space(access_token) ||
+        (refresh_token && refresh_token[0] && has_ctrl_or_space(refresh_token))) {
         return CSG_CRED_ERR_INVALID_ARG;
     }
     const csg_cred_device_rec_t *dev = find_device_const(store, device_id);
@@ -228,7 +231,7 @@ csg_cred_err_t csg_cred_get_active_token(
     size_t out_token_cap
 ) {
     if (!store || !account_id || !account_id[0] || !device_id || !device_id[0] ||
-        !out_token || out_token_cap == 0u) {
+        !out_token || out_token_cap == 0u || now_sec < 0) {
         return CSG_CRED_ERR_INVALID_ARG;
     }
     out_token[0] = '\0';
@@ -274,7 +277,9 @@ csg_cred_err_t csg_cred_refresh_token(
     int64_t ttl_sec
 ) {
     if (!store || !account_id || !device_id || !new_access_token || !new_access_token[0] ||
-        ttl_sec <= 0 || has_ctrl_or_space(new_access_token)) {
+        now_sec < 0 || ttl_sec <= 0 || ttl_sec > INT64_MAX - now_sec ||
+        has_ctrl_or_space(new_access_token) ||
+        (new_refresh_token && new_refresh_token[0] && has_ctrl_or_space(new_refresh_token))) {
         return CSG_CRED_ERR_INVALID_ARG;
     }
     if (!csg_cred_is_device_trusted(store, device_id)) {

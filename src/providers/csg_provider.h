@@ -137,8 +137,48 @@ typedef struct csg_request_ctx {
     const char *base_url_override;
 } csg_request_ctx_t;
 
+typedef enum csg_provider_error_kind {
+    CSG_PROV_ERR_NONE = 0,
+    CSG_PROV_ERR_AUTH_EXPIRED,
+    CSG_PROV_ERR_SUSPENDED,
+    CSG_PROV_ERR_RATE_LIMITED,
+    CSG_PROV_ERR_QUOTA_EXHAUSTED,
+    CSG_PROV_ERR_OTHER
+} csg_provider_error_kind_t;
+
+typedef struct csg_sse_parse_result {
+    size_t text_len;
+    size_t chunk_count;
+    bool saw_done;
+    bool truncated;
+    bool has_error;
+    csg_provider_error_kind_t error_kind;
+    char finish_reason[32];
+    char error_message[256];
+} csg_sse_parse_result_t;
+
 const csg_provider_spec_t *csg_provider_get(csg_provider_id_t id);
 const csg_provider_spec_t *csg_provider_find_by_slug(const char *slug);
 size_t csg_provider_count(void);
+csg_provider_error_kind_t csg_classify_provider_http_error(
+    csg_provider_id_t provider,
+    int http_status,
+    const char *body
+);
+const char *csg_provider_error_kind_name(csg_provider_error_kind_t kind);
+int csg_parse_freebuff_json_response(
+    const char *json,
+    size_t json_len,
+    char *out_text,
+    size_t out_text_cap,
+    csg_sse_parse_result_t *out_result
+);
+int csg_parse_freebuff_sse_response(
+    const char *sse,
+    size_t sse_len,
+    char *out_text,
+    size_t out_text_cap,
+    csg_sse_parse_result_t *out_result
+);
 
 #endif

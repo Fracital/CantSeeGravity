@@ -144,8 +144,8 @@ function createMockDocument() {
 
 /* 1. Default config exact parity & localStorage persistence */
 assert.equal(STORAGE_KEY, "csg.voice.agent.v1");
-assert.equal(DEFAULT_CONFIG.enabled, true);
-assert.equal(DEFAULT_CONFIG.wakeEnabled, true);
+assert.equal(DEFAULT_CONFIG.enabled, false);
+assert.equal(DEFAULT_CONFIG.wakeEnabled, false);
 assert.equal(DEFAULT_CONFIG.wakeAction, "send");
 assert.equal(DEFAULT_CONFIG.wakePhrase, "hey agent");
 assert.deepEqual(DEFAULT_CONFIG.wakePhrases, ["hey agent"]);
@@ -353,12 +353,13 @@ assert.ok(host.querySelector('[data-testid="voice-sim-stop-btn"]'));
 /* Toggle switch updates agent config */
 const enabledSwitch = switches.find((s) => s.getAttribute("data-voice-key") === "enabled");
 assert.ok(enabledSwitch);
+assert.equal(enabledSwitch.getAttribute("aria-checked"), "false");
+enabledSwitch.click();
 assert.equal(enabledSwitch.getAttribute("aria-checked"), "true");
+assert.equal(agent.getConfig().enabled, true);
 enabledSwitch.click();
 assert.equal(enabledSwitch.getAttribute("aria-checked"), "false");
 assert.equal(agent.getConfig().enabled, false);
-enabledSwitch.click();
-assert.equal(agent.getConfig().enabled, true);
 
 /* 7. Composer live pill integration */
 assert.equal(

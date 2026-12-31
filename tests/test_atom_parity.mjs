@@ -731,11 +731,15 @@ class CdpClient {
 
 function buildSelectorCandidates(item) {
   const candidates = [];
-  if (item.matchedSelector) candidates.push(item.matchedSelector);
   const root = item.root;
+  const ms = item.matchedSelector || "";
+  const isBroadAttr = ms.includes("*=") || ms.includes("^=") || ms.includes("$=");
   if (root) {
     if (root.id) candidates.push(`#${root.id}`);
     if (root.testid) candidates.push(`[data-testid='${root.testid}']`);
+  }
+  if (ms && !(isBroadAttr && root && (root.id || root.testid))) {
+    candidates.push(ms);
   }
   return [...new Set(candidates)];
 }

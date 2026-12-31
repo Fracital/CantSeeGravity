@@ -32,7 +32,7 @@ export const CONTENT_SECURITY_POLICY = [
   "font-src 'self' data:",
   "img-src 'self' data: blob: https:",
   "media-src 'self' data: blob: https:",
-  "connect-src 'self' data: blob: https: wss:",
+  "connect-src 'self' data: blob: https: wss: http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:*",
   "worker-src 'self' blob:",
   "frame-src 'self' blob: https:",
   "frame-ancestors 'self' https://elektron-389.pages.dev https://*.elektron-389.pages.dev https://elektron-app.pages.dev https://*.elektron-app.pages.dev",

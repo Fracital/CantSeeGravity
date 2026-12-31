@@ -81,6 +81,7 @@ body {
   color: var(--foreground, #ffffff);
   font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   font-size: 14px;
+  font-weight: var(--font-weight-normal, 350);
   line-height: 20px;
   -webkit-font-smoothing: antialiased;
 }
@@ -500,6 +501,9 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close svg {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
+}
+
+#pane-titlebar-toolbar-group {
   gap: 4px;
 }
 
@@ -519,7 +523,7 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close svg {
   position: relative;
   width: 0;
   height: 8px;
-  padding: 0;
+  padding: 4px 0px;
 }
 
 #side-panel-custom-trailing-tabs {

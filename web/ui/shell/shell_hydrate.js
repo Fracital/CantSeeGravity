@@ -715,7 +715,7 @@ function renderComposerFrost() {
   const canvas = document.getElementById("csg-frost-canvas");
   if (!canvas || !canvas.getContext) return;
   if (canvas.dataset && canvas.dataset.csgFrostOwner === "composer") return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
   const rect = canvas.getBoundingClientRect();
   const w = Math.max(1, Math.round(rect.width || 768));
   const h = Math.max(1, Math.round(rect.height || 118));
@@ -884,24 +884,41 @@ function startChristmasSnow() {
 
   const snowLib = typeof window !== "undefined" ? window.CSGHolidaySnow : null;
   if (snowLib && typeof snowLib.createSnowSim === "function") {
-    const dprLib = Math.min(2, window.devicePixelRatio || 1);
+    const dprLib = Math.min(1.5, window.devicePixelRatio || 1);
     const hostEl = canvas.parentElement;
-    const boxW = Math.max(320, Math.round((hostEl && hostEl.getBoundingClientRect().width) || 768));
     const ea = snowLib.getThemeOffsetPx ? snowLib.getThemeOffsetPx() : 0;
-    const cw = boxW + 32;
     const ch = 124;
-    canvas.style.left = "-16px";
-    canvas.style.top = `${-ea - 96}px`;
-    canvas.style.width = `${cw}px`;
-    canvas.style.height = `${ch}px`;
-    canvas.width = Math.round(cw * dprLib);
-    canvas.height = Math.round(ch * dprLib);
-    ctx.setTransform(dprLib, 0, 0, dprLib, 0, 0);
-
+    let cw = 800;
     const sim = snowLib.createSnowSim();
     sim.setContextFraction(0.25, { snap: true });
-    /* Keep snow ridge cleanly inside 21px rounded top corners (x: 22px..boxW-22px, #1616) */
-    sim.resize(cw, ch, { x: 16 + 22, y: 96, w: Math.max(60, boxW - 44), cornerRadiusPx: 0 });
+    const sizeLibCanvas = (observedW) => {
+      const boxW = Math.max(320, Math.round(observedW || (hostEl && hostEl.clientWidth) || 768));
+      const nextCw = boxW + 32;
+      if (nextCw === cw && canvas.width === Math.round(nextCw * dprLib)) return;
+      cw = nextCw;
+      canvas.style.left = "-16px";
+      canvas.style.top = `${-ea - 96}px`;
+      canvas.style.width = `${cw}px`;
+      canvas.style.height = `${ch}px`;
+      canvas.width = Math.round(cw * dprLib);
+      canvas.height = Math.round(ch * dprLib);
+      ctx.setTransform(dprLib, 0, 0, dprLib, 0, 0);
+      /* Keep snow ridge cleanly inside 21px rounded top corners (x: 22px..boxW-22px, #1616) */
+      sim.resize(cw, ch, { x: 16 + 22, y: 96, w: Math.max(60, boxW - 44), cornerRadiusPx: 0 });
+    };
+    cw = 0;
+    sizeLibCanvas(hostEl ? hostEl.clientWidth : 768);
+    let libResizeObs = null;
+    if (typeof ResizeObserver === "function" && hostEl) {
+      try {
+        libResizeObs = new ResizeObserver((entries) => {
+          const entry = entries && entries[0];
+          const nextW = entry ? Math.round(entry.contentRect.width) : hostEl.clientWidth;
+          if (nextW > 0) sizeLibCanvas(nextW);
+        });
+        libResizeObs.observe(hostEl);
+      } catch (_) {}
+    }
 
     const currentPal = () => {
       const isLight =
@@ -999,6 +1016,10 @@ function startChristmasSnow() {
     const stopSnowLib = () => {
       stoppedLib = true;
       cancelSnowLibFrames();
+      if (libResizeObs) {
+        try { libResizeObs.disconnect(); } catch (_) {}
+        libResizeObs = null;
+      }
       unsubPauseLib();
     };
     wireSnowDismissControl(stopSnowLib);
@@ -1016,7 +1037,7 @@ function startChristmasSnow() {
     driftStrokeRgba: null,
   };
 
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
   const host = canvas.parentElement;
   const boxW = Math.max(320, Math.round((host && host.getBoundingClientRect().width) || 768));
   const Ea =
@@ -1143,7 +1164,9 @@ function startChristmasSnow() {
         }
       }
       const activeCount = Math.min(flakes.length, Math.round(20 + 24 * Math.pow(clamp01(h), 1.5)));
-      ctx.fillStyle = `rgb(${palette.flakeRgb})`;
+      /* Batch flakes into 4 alpha buckets to avoid per-flake globalAlpha/beginPath/fill thrashing. */
+      const flakeBuckets = [[], [], [], []];
+      const bucketAlphas = [0.25, 0.5, 0.75, 1.0];
       for (let i = 0; i < activeCount; i++) {
         const fl = flakes[i];
         const prevY = fl.y;
@@ -1177,14 +1200,27 @@ function startChristmasSnow() {
           clamp01(fl.y / 22) *
           (fl.y > g.y + 4 ? clamp01(1 - (fl.y - (g.y + 4)) / 18) : 1);
         if (alpha > 0.01) {
-          ctx.globalAlpha = clamp01(alpha);
-          ctx.beginPath();
-          ctx.arc(fl.x, fl.y, fl.r, 0, Math.PI * 2);
-          ctx.fill();
+          const bi = alpha >= 0.8 ? 3 : alpha >= 0.55 ? 2 : alpha >= 0.3 ? 1 : 0;
+          flakeBuckets[bi].push(fl.x, fl.y, fl.r);
         }
       }
+      ctx.fillStyle = `rgb(${palette.flakeRgb})`;
+      for (let bi = 0; bi < 4; bi++) {
+        const pts = flakeBuckets[bi];
+        if (pts.length === 0) continue;
+        ctx.globalAlpha = bucketAlphas[bi];
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i += 3) {
+          const fx = pts[i];
+          const fy = pts[i + 1];
+          const fr = pts[i + 2];
+          ctx.moveTo(fx + fr, fy);
+          ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
       if (puffs.length > 0) {
-        ctx.fillStyle = `rgb(${palette.puffRgb})`;
+        const puffBuckets = [[], [], [], []];
         for (let i = puffs.length - 1; i >= 0; i--) {
           const pf = puffs[i];
           pf.life += dt;
@@ -1194,11 +1230,27 @@ function startChristmasSnow() {
             pf.vy += 70 * dt;
             pf.x += pf.vx * dt;
             pf.y += pf.vy * dt;
-            ctx.globalAlpha = clamp01(palette.puffAlphaScale * (1 - pf.life / pf.max));
-            ctx.beginPath();
-            ctx.arc(pf.x, pf.y, pf.r, 0, Math.PI * 2);
-            ctx.fill();
+            const pa = clamp01(palette.puffAlphaScale * (1 - pf.life / pf.max));
+            if (pa > 0.01) {
+              const bi = pa >= 0.8 ? 3 : pa >= 0.55 ? 2 : pa >= 0.3 ? 1 : 0;
+              puffBuckets[bi].push(pf.x, pf.y, pf.r);
+            }
           }
+        }
+        ctx.fillStyle = `rgb(${palette.puffRgb})`;
+        for (let bi = 0; bi < 4; bi++) {
+          const pts = puffBuckets[bi];
+          if (pts.length === 0) continue;
+          ctx.globalAlpha = bucketAlphas[bi];
+          ctx.beginPath();
+          for (let i = 0; i < pts.length; i += 3) {
+            const px = pts[i];
+            const py = pts[i + 1];
+            const pr = pts[i + 2];
+            ctx.moveTo(px + pr, py);
+            ctx.arc(px, py, pr, 0, Math.PI * 2);
+          }
+          ctx.fill();
         }
       }
     }
@@ -1408,10 +1460,30 @@ function setupFestiveToggles() {
   });
 }
 
+/* Render full-screen background shaders at 0.4x-0.45x scale, capped at 960x540
+ * physical px, and let the GPU bilinearly upscale via CSS width/height: 100%. */
+function computeBgRenderSize(cssW, cssH) {
+  const safeW = Math.max(1, Number(cssW) || 1);
+  const safeH = Math.max(1, Number(cssH) || 1);
+  const scale = _isMobileViewport() ? 0.4 : 0.45;
+  let w = Math.max(1, Math.round(safeW * scale));
+  let h = Math.max(1, Math.round(safeH * scale));
+  const maxW = 960;
+  const maxH = 540;
+  if (w > maxW || h > maxH) {
+    const clamp = Math.min(maxW / w, maxH / h);
+    w = Math.max(1, Math.round(w * clamp));
+    h = Math.max(1, Math.round(h * clamp));
+  }
+  return { w, h };
+}
+
 function startThreads2DFallback(canvas) {
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) return;
   canvas.dataset.csgThreadsMode = "2d";
+  canvas.style.width = "100%";
+  canvas.style.height = "100%";
   let mx = 0.5;
   let my = 0.5;
   let windowFocused = true;
@@ -1427,37 +1499,50 @@ function startThreads2DFallback(canvas) {
 
   let w = 1;
   let h = 1;
+  let cachedCssW = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 1);
+  let cachedCssH = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 1);
   let resizeRaf = 0;
-  const resize = () => {
-    const dpr = _isMobileViewport() ? 0.55 : Math.min(window.devicePixelRatio || 1, 1.5);
-    const rect = canvas.getBoundingClientRect();
-    const cssW = Math.max(1, rect.width || window.innerWidth || document.documentElement.clientWidth || 1);
-    const cssH = Math.max(1, rect.height || window.innerHeight || document.documentElement.clientHeight || 1);
-    w = Math.max(1, Math.round(cssW * dpr));
-    h = Math.max(1, Math.round(cssH * dpr));
+  const resize = (observedW, observedH) => {
+    const cssW = Math.max(1, observedW || window.innerWidth || document.documentElement.clientWidth || cachedCssW);
+    const cssH = Math.max(1, observedH || window.innerHeight || document.documentElement.clientHeight || cachedCssH);
+    cachedCssW = cssW;
+    cachedCssH = cssH;
+    const sz = computeBgRenderSize(cssW, cssH);
+    w = sz.w;
+    h = sz.h;
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
     }
   };
-  resize();
-  const scheduleCanvasResize = () => {
+  resize(cachedCssW, cachedCssH);
+  const scheduleCanvasResize = (observedW, observedH) => {
+    if (observedW > 0) cachedCssW = observedW;
+    if (observedH > 0) cachedCssH = observedH;
     if (resizeRaf) return;
     resizeRaf = window.requestAnimationFrame(() => {
       resizeRaf = 0;
-      resize();
+      resize(cachedCssW, cachedCssH);
       if (isPaused()) drawFrame(performance.now());
     });
   };
-  window.addEventListener("resize", scheduleCanvasResize, { passive: true });
-  window.addEventListener("csg:zoom-change", scheduleCanvasResize);
-  window.addEventListener("csg:zoom-viewport-synced", scheduleCanvasResize);
+  const onWinResize = () => scheduleCanvasResize(window.innerWidth || 0, window.innerHeight || 0);
+  window.addEventListener("resize", onWinResize, { passive: true });
+  window.addEventListener("csg:zoom-change", onWinResize);
+  window.addEventListener("csg:zoom-viewport-synced", onWinResize);
   if (window.visualViewport && typeof window.visualViewport.addEventListener === "function") {
-    window.visualViewport.addEventListener("resize", scheduleCanvasResize, { passive: true });
+    window.visualViewport.addEventListener("resize", onWinResize, { passive: true });
   }
   if (typeof ResizeObserver === "function") {
     try {
-      const ro = new ResizeObserver(scheduleCanvasResize);
+      const ro = new ResizeObserver((entries) => {
+        const entry = entries && entries[0];
+        if (entry && entry.contentRect) {
+          scheduleCanvasResize(entry.contentRect.width, entry.contentRect.height);
+        } else {
+          onWinResize();
+        }
+      });
       ro.observe(canvas);
     } catch (_) {}
   }
@@ -1676,7 +1761,10 @@ function startThreadsWallpaper() {
     cachedCustomMedia.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.04)`;
   };
 
-  const glOpts = { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, powerPreference: "low-power" };
+  canvas.style.width = "100%";
+  canvas.style.height = "100%";
+  /* Avoid preserveDrawingBuffer (stalls GPU swapchain); alpha:true keeps layered overlays clean. */
+  const glOpts = { alpha: true, antialias: false, depth: false, stencil: false, powerPreference: "default" };
   const gl = canvas.getContext("webgl", glOpts) || canvas.getContext("experimental-webgl", glOpts);
   if (!gl) {
     startThreads2DFallback(canvas);
@@ -1974,7 +2062,7 @@ function startThreadsWallpaper() {
       canvas2d.id = "agy-bg-canvas-2d";
       canvas2d.setAttribute("aria-hidden", "true");
       canvas2d.style.cssText =
-        "position:fixed;top:0;left:0;right:auto;bottom:auto;width:100vw;height:100vh;z-index:0;pointer-events:none;display:none;opacity:0;";
+        "position:fixed;top:0;left:0;right:auto;bottom:auto;width:100%;height:100%;z-index:0;pointer-events:none;display:none;opacity:0;";
       if (canvas.parentNode) {
         canvas.parentNode.insertBefore(canvas2d, canvas.nextSibling);
       } else {
@@ -2163,15 +2251,15 @@ function startThreadsWallpaper() {
     }
   };
 
+  let cachedCssW = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 1);
+  let cachedCssH = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 1);
   let resizeRaf = 0;
-  const resize = () => {
-    /* On mobile (<=767px), render soft velvet/ribbon shader at 0.55x CSS scale (7.4x fewer pixels). */
-    const dpr = _isMobileViewport() ? 0.55 : Math.min(window.devicePixelRatio || 1, 1.5);
-    const rect = canvas.getBoundingClientRect();
-    const cssW = Math.max(1, rect.width || window.innerWidth || document.documentElement.clientWidth || 1);
-    const cssH = Math.max(1, rect.height || window.innerHeight || document.documentElement.clientHeight || 1);
-    const w = Math.max(1, Math.round(cssW * dpr));
-    const h = Math.max(1, Math.round(cssH * dpr));
+  const resize = (observedW, observedH) => {
+    const cssW = Math.max(1, observedW || window.innerWidth || document.documentElement.clientWidth || cachedCssW);
+    const cssH = Math.max(1, observedH || window.innerHeight || document.documentElement.clientHeight || cachedCssH);
+    cachedCssW = cssW;
+    cachedCssH = cssH;
+    const { w, h } = computeBgRenderSize(cssW, cssH);
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -2189,27 +2277,37 @@ function startThreadsWallpaper() {
       gl.uniform2f(activeProg.uRes, w, h);
     }
   };
-  resize();
+  resize(cachedCssW, cachedCssH);
   activateShader(activeShaderId);
-  const scheduleCanvasResize = () => {
+  const scheduleCanvasResize = (observedW, observedH) => {
+    if (observedW > 0) cachedCssW = observedW;
+    if (observedH > 0) cachedCssH = observedH;
     if (resizeRaf) return;
     resizeRaf = window.requestAnimationFrame(() => {
       resizeRaf = 0;
-      resize();
+      resize(cachedCssW, cachedCssH);
       if (isPaused() && activeMode !== "none" && !gl.isContextLost()) {
         drawFrame(performance.now());
       }
     });
   };
-  window.addEventListener("resize", scheduleCanvasResize, { passive: true });
-  window.addEventListener("csg:zoom-change", scheduleCanvasResize);
-  window.addEventListener("csg:zoom-viewport-synced", scheduleCanvasResize);
+  const onWinResize = () => scheduleCanvasResize(window.innerWidth || 0, window.innerHeight || 0);
+  window.addEventListener("resize", onWinResize, { passive: true });
+  window.addEventListener("csg:zoom-change", onWinResize);
+  window.addEventListener("csg:zoom-viewport-synced", onWinResize);
   if (window.visualViewport && typeof window.visualViewport.addEventListener === "function") {
-    window.visualViewport.addEventListener("resize", scheduleCanvasResize, { passive: true });
+    window.visualViewport.addEventListener("resize", onWinResize, { passive: true });
   }
   if (typeof ResizeObserver === "function") {
     try {
-      const ro = new ResizeObserver(scheduleCanvasResize);
+      const ro = new ResizeObserver((entries) => {
+        const entry = entries && entries[0];
+        if (entry && entry.contentRect) {
+          scheduleCanvasResize(entry.contentRect.width, entry.contentRect.height);
+        } else {
+          onWinResize();
+        }
+      });
       ro.observe(canvas);
     } catch (_) {}
   }
@@ -13747,14 +13845,11 @@ function setupShellDropdownsAndProjects() {
           `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M560-240 320-480l240-240 56 56-184 184 184 184-56 56Z"/></svg>` +
           `<span>Overview</span></button>` +
           `</div>` +
-          `<iframe src="${termSrc}" title="Integrated Terminal" allowtransparency="true" class="w-full h-full border-0 flex-1 min-h-0"></iframe></div>`;
+          `<iframe src="${termSrc}" title="Integrated Terminal" allowtransparency="true" style="background:transparent;" class="w-full h-full border-0 flex-1 min-h-0 bg-transparent"></iframe></div>`;
         auxSlot.querySelector('[data-aux-back-overview="1"]')?.addEventListener("click", () => {
           activeAuxTabId = "newTab__empty";
           renderAuxLauncher(false);
         });
-        if (window.CSGWallpaper && typeof window.CSGWallpaper.syncPalette === "function") {
-          window.requestAnimationFrame(() => window.CSGWallpaper.syncPalette());
-        }
         return;
       }
       if (tab.kind === "Hotbox") {

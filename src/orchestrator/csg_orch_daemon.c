@@ -714,6 +714,7 @@ static void send_http(
 		"Content-Length: %zu\r\n"
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
+		"Access-Control-Allow-Private-Network: true\r\n"
 		"Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n"
 		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF, Connect-Protocol-Version, x-codeium-csrf-token\r\n"
 		"Vary: Origin, Cookie, Authorization\r\n"
@@ -739,6 +740,7 @@ static void send_options_204(int fd) {
 		"HTTP/1.1 204 No Content\r\n"
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
+		"Access-Control-Allow-Private-Network: true\r\n"
 		"Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n"
 		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF, Connect-Protocol-Version, x-codeium-csrf-token\r\n"
 		"Vary: Origin\r\n"
@@ -892,6 +894,7 @@ static void send_http_public_cached(
 		"Content-Length: %zu\r\n"
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
+		"Access-Control-Allow-Private-Network: true\r\n"
 		"Vary: Origin\r\n"
 		"Cache-Control: public, max-age=86400\r\n"
 		"X-Content-Type-Options: nosniff\r\n"
@@ -2583,7 +2586,7 @@ static bool save_conv_overrides(void) {
 
 static size_t render_conversations_json_filtered(char *out, size_t cap, int req_limit, const char *project_filter) {
 	if (req_limit <= 0) req_limit = 60;
-	if (req_limit > 180) req_limit = 180;
+	if (req_limit > 200) req_limit = 200;
 	bool has_proj = (project_filter && project_filter[0] != '\0');
 	int64_t now_sec = (int64_t)time(NULL);
 	char db_path[1024];
@@ -2602,7 +2605,7 @@ static size_t render_conversations_json_filtered(char *out, size_t cap, int req_
 			"FROM conversation_summaries "
 			"WHERE (parent_conversation_id IS NULL OR parent_conversation_id = '') "
 			"  AND LOWER(workspace_uris) LIKE LOWER(?) "
-			"ORDER BY last_modified_time DESC LIMIT 120"
+			"ORDER BY last_modified_time DESC LIMIT 200"
 		:
 			"SELECT conversation_id, title, workspace_uris, status, step_count, last_modified_time, project_id, "
 			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER), "
@@ -2656,7 +2659,7 @@ static size_t render_conversations_json_filtered(char *out, size_t cap, int req_
 			}
 			size_t n = 0u;
 			size_t max_primary = (size_t)req_limit;
-			if (max_primary > 180u) max_primary = 180u;
+			if (max_primary > 200u) max_primary = 200u;
 			while (sqlite3_step(stmt) == SQLITE_ROW && n < max_primary) {
 				const char *cid = (const char *)sqlite3_column_text(stmt, 0);
 				const char *db_title = (const char *)sqlite3_column_text(stmt, 1);
@@ -5228,6 +5231,7 @@ static void send_sse_headers(int fd) {
 		"Content-Type: text/event-stream; charset=utf-8\r\n"
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
+		"Access-Control-Allow-Private-Network: true\r\n"
 		"Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n"
 		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF, Connect-Protocol-Version, x-codeium-csrf-token\r\n"
 		"Vary: Origin, Cookie, Authorization\r\n"
@@ -7155,8 +7159,8 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 
 	/* Compute primary values for legacy quotas[] consumers from active/enabled account */
 	int primary_g5h = -1, primary_gwk = -1, primary_c5h = -1, primary_cwk = -1;
-	const char *primary_acct = "tickletickets@outlook.com";
-	const char *primary_plan = "Ultra";
+	const char *primary_acct = "";
+	const char *primary_plan = "";
 	int primary_idx = -1;
 	for (int i = 0; i < ag_count; i++) {
 		if (ag_accts[i].active && !ag_accts[i].disabled && !ag_accts[i].suspended) {
@@ -7226,13 +7230,14 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 	json_escape_into(primary_acct, epacct, sizeof(epacct));
 	json_escape_into(primary_plan, epplan, sizeof(epplan));
 	const char *usage_src = used_lkg ? "lkg_cache" : (live_ag ? "live_proxy" : "unavailable");
+	bool usage_authenticated = (primary_acct[0] != '\0');
 	int n = snprintf(
 		out + pos, cap - pos,
-		"{\"ok\":true,\"source\":\"%s\",\"stale\":%s,\"fetched_at_epoch\":%llu,"
+		"{\"ok\":true,\"source\":\"%s\",\"stale\":%s,\"authenticated\":%s,\"fetched_at_epoch\":%llu,"
 		"\"account\":\"%s\",\"plan\":\"%s\","
 		"\"conversations_total\":%d,\"conversations_running\":%d,\"steps_total\":%d,"
 		"\"antigravity\":[",
-		usage_src, used_lkg ? "true" : "false",
+		usage_src, used_lkg ? "true" : "false", usage_authenticated ? "true" : "false",
 		(unsigned long long)now_s, epacct, epplan,
 		total_convs, running_convs, total_steps
 	);
@@ -9669,7 +9674,7 @@ static size_t get_cached_pinned_json(const char **out_ptr) {
 
 static size_t get_cached_conversations_json(int req_limit, const char **out_ptr) {
 	if (req_limit <= 0) req_limit = 60;
-	if (req_limit > 180) req_limit = 180;
+	if (req_limit > 200) req_limit = 200;
 	uint64_t now = now_epoch_ms();
 	if (g_cache_conversations.ts_ms == 0u || g_cache_conversations.limit != req_limit ||
 	    now < g_cache_conversations.ts_ms ||
@@ -10403,7 +10408,7 @@ static void swr_get_active_cid(char *out, size_t cap) {
 
 static size_t swr_get_conversations_json(int req_limit, char *out, size_t cap) {
 	if (req_limit <= 0) req_limit = 60;
-	if (req_limit > 180) req_limit = 180;
+	if (req_limit > 200) req_limit = 200;
 	uint64_t now_ms = now_mono_ms();
 	pthread_mutex_lock(&g_swr_snap_mu);
 	csg_swr_conv_slot_t *slot = NULL;
@@ -14495,6 +14500,7 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 			"Content-Length: %lld\r\n"
 			"Access-Control-Allow-Origin: %s\r\n"
 			"Access-Control-Allow-Credentials: true\r\n"
+			"Access-Control-Allow-Private-Network: true\r\n"
 			"Vary: Origin\r\n"
 			"X-Content-Type-Options: nosniff\r\n"
 			"Cache-Control: public, max-age=86400\r\n"
@@ -14557,6 +14563,7 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 			"%s"
 			"Access-Control-Allow-Origin: %s\r\n"
 			"Access-Control-Allow-Credentials: true\r\n"
+			"Access-Control-Allow-Private-Network: true\r\n"
 			"X-Content-Type-Options: nosniff\r\n"
 			"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
 			"Pragma: no-cache\r\n"
@@ -15875,6 +15882,360 @@ static bool w65_provider_has_credentials(csg_provider_id_t id) {
 		}
 	}
 	return false;
+}
+
+static int ag_url_encode_form(const char *src, char *dst, size_t dst_cap) {
+	static const char hex[] = "0123456789ABCDEF";
+	if (!src || !dst || dst_cap == 0u) return -1;
+	size_t j = 0u;
+	for (size_t i = 0u; src[i] != '\0'; i++) {
+		unsigned char c = (unsigned char)src[i];
+		if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
+			if (j + 1u >= dst_cap) return -1;
+			dst[j++] = (char)c;
+		} else {
+			if (j + 3u >= dst_cap) return -1;
+			dst[j++] = '%';
+			dst[j++] = hex[(c >> 4) & 0x0fu];
+			dst[j++] = hex[c & 0x0fu];
+		}
+	}
+	dst[j] = '\0';
+	return (int)j;
+}
+
+static bool ag_refresh_oauth_token(
+	const char *refresh_token,
+	const char *client_secret,
+	char *out_access,
+	size_t out_cap
+) {
+	if (!refresh_token || !refresh_token[0] || !out_access || out_cap < 16u) return false;
+	out_access[0] = '\0';
+	const csg_provider_spec_t *spec = csg_provider_get(CSG_PROVIDER_ANTIGRAVITY);
+	if (!spec || !spec->oauth.token_url[0] || !spec->oauth.client_id[0]) return false;
+
+	char enc_client[256];
+	char enc_refresh[1024];
+	char enc_secret[512];
+	char form_body[2048];
+	int blen = -1;
+	if (ag_url_encode_form(spec->oauth.client_id, enc_client, sizeof(enc_client)) < 0 ||
+	    ag_url_encode_form(refresh_token, enc_refresh, sizeof(enc_refresh)) < 0) {
+		csg_secure_zero(enc_refresh, sizeof(enc_refresh));
+		return false;
+	}
+	if (client_secret && client_secret[0] != '\0') {
+		if (ag_url_encode_form(client_secret, enc_secret, sizeof(enc_secret)) < 0) {
+			csg_secure_zero(enc_refresh, sizeof(enc_refresh));
+			csg_secure_zero(enc_secret, sizeof(enc_secret));
+			return false;
+		}
+		blen = snprintf(form_body, sizeof(form_body),
+		                "grant_type=refresh_token&refresh_token=%s&client_id=%s&client_secret=%s",
+		                enc_refresh, enc_client, enc_secret);
+		csg_secure_zero(enc_secret, sizeof(enc_secret));
+	} else {
+		blen = snprintf(form_body, sizeof(form_body),
+		                "grant_type=refresh_token&refresh_token=%s&client_id=%s",
+		                enc_refresh, enc_client);
+	}
+	csg_secure_zero(enc_refresh, sizeof(enc_refresh));
+	if (blen <= 0 || (size_t)blen >= sizeof(form_body)) {
+		csg_secure_zero(form_body, sizeof(form_body));
+		return false;
+	}
+
+	csg_header_list_t hdrs;
+	memset(&hdrs, 0, sizeof(hdrs));
+	snprintf(hdrs.items[0].name, sizeof(hdrs.items[0].name), "Content-Type");
+	snprintf(hdrs.items[0].value, sizeof(hdrs.items[0].value), "application/x-www-form-urlencoded");
+	hdrs.count = 1u;
+
+	csg_http_request_t req;
+	memset(&req, 0, sizeof(req));
+	req.method = "POST";
+	req.url = spec->oauth.token_url;
+	req.headers = &hdrs;
+	req.body = (const uint8_t *)form_body;
+	req.body_len = (size_t)blen;
+	req.verify_peer = true;
+	req.connect_timeout_ms = 8000u;
+	req.recv_timeout_ms = 12000u;
+	req.max_response_bytes = 65536u;
+
+	csg_http_response_t resp;
+	memset(&resp, 0, sizeof(resp));
+	int rc = csg_http_client_request(&req, &resp);
+	csg_secure_zero(form_body, sizeof(form_body));
+	bool ok = false;
+	if (rc == CSG_HTTP_OK && resp.status_code >= 200 && resp.status_code < 300 && resp.body && resp.body_len > 0u) {
+		char *jbuf = (char *)malloc(resp.body_len + 1u);
+		if (jbuf) {
+			memcpy(jbuf, resp.body, resp.body_len);
+			jbuf[resp.body_len] = '\0';
+			ok = extract_json_str(jbuf, "access_token", out_access, out_cap) && out_access[0] != '\0';
+			csg_secure_zero(jbuf, resp.body_len);
+			free(jbuf);
+		}
+	}
+	csg_http_response_free(&resp);
+	return ok;
+}
+
+static bool resolve_ag_oauth_access_token(char *out_token, size_t out_cap) {
+	if (!out_token || out_cap < 16u) return false;
+	out_token[0] = '\0';
+
+	w65_ensure_cred_store();
+	int64_t now_s = (int64_t)(now_epoch_ms() / 1000ULL);
+	if (csg_cred_get_active_token(&g_w65_cred_store, CSG_PROVIDER_ANTIGRAVITY, "default",
+	                              "csg-local-daemon", now_s, out_token, out_cap) == CSG_CRED_OK &&
+	    out_token[0] != '\0') {
+		return true;
+	}
+
+	const char *env_tok = getenv("AGY_ACCESS_TOKEN");
+	if (!env_tok || !env_tok[0]) env_tok = getenv("ANTIGRAVITY_ACCESS_TOKEN");
+	if (!env_tok || !env_tok[0]) env_tok = getenv("GOOGLE_OAUTH_ACCESS_TOKEN");
+	if (env_tok && env_tok[0] != '\0' && strpbrk(env_tok, "\r\n") == NULL) {
+		snprintf(out_token, out_cap, "%s", env_tok);
+		return true;
+	}
+
+	const char *csec = getenv("AGY_OAUTH_CLIENT_SECRET");
+	if (!csec || !csec[0]) csec = getenv("ANTIGRAVITY_CLIENT_SECRET");
+
+	const char *env_ref = getenv("AGY_REFRESH_TOKEN");
+	if (!env_ref || !env_ref[0]) env_ref = getenv("ANTIGRAVITY_REFRESH_TOKEN");
+	if (env_ref && env_ref[0] != '\0' && strpbrk(env_ref, "\r\n") == NULL) {
+		if (ag_refresh_oauth_token(env_ref, csec, out_token, out_cap)) {
+			return true;
+		}
+	}
+
+	for (size_t i = 0u; i < CSG_CRED_MAX_SLOTS; i++) {
+		const csg_cred_slot_t *s = &g_w65_cred_store.slots[i];
+		if (!s->in_use || s->revoked || s->provider != CSG_PROVIDER_ANTIGRAVITY) continue;
+		if (s->refresh_token[0] == '\0') continue;
+		if (ag_refresh_oauth_token(s->refresh_token, csec, out_token, out_cap)) {
+			(void)csg_cred_refresh_token(&g_w65_cred_store, CSG_PROVIDER_ANTIGRAVITY,
+			                             s->account_id, s->device_id,
+			                             out_token, s->refresh_token, now_s, 3500);
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool stream_antigravity_cloud_sse(
+	int cfd,
+	const char *conv_id,
+	const char *ecid,
+	const char *model,
+	const char *prompt,
+	const char *access_token
+) {
+	if (!prompt || !prompt[0] || !access_token || !access_token[0]) return false;
+	if (strpbrk(access_token, "\r\n") != NULL) return false;
+	const char *ag_model = (model && model[0] != '\0' && is_safe_model_id(model)) ? model : "gemini-2.5-flash";
+
+	csg_request_ctx_t rctx;
+	memset(&rctx, 0, sizeof(rctx));
+	rctx.is_stream = true;
+	rctx.auth_mode = CSG_AUTH_OAUTH;
+	rctx.access_token = access_token;
+	rctx.model_id = ag_model;
+	rctx.conversation_id = conv_id;
+
+	csg_built_request_t built;
+	if (csg_build_request(CSG_PROVIDER_ANTIGRAVITY, &rctx, &built) != 0) {
+		return false;
+	}
+	/* Override gzip because csg_http_client_request passes body bytes verbatim without inflating gzip. */
+	for (size_t i = 0u; i < built.headers.count; i++) {
+		if (strcasecmp(built.headers.items[i].name, "Accept-Encoding") == 0) {
+			snprintf(built.headers.items[i].value, sizeof(built.headers.items[i].value), "identity");
+			break;
+		}
+	}
+
+	char eprompt[2048];
+	json_escape_into(prompt, eprompt, sizeof(eprompt));
+	char req_body[2560];
+	int rblen = snprintf(req_body, sizeof(req_body),
+	                     "{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"%s\"}]}]}",
+	                     eprompt);
+	if (rblen <= 0 || (size_t)rblen >= sizeof(req_body)) {
+		csg_secure_zero(&built, sizeof(built));
+		return false;
+	}
+
+	char req_id[48];
+	char req_tok[17];
+	gen_hex_token(req_tok, 8u);
+	snprintf(req_id, sizeof(req_id), "csg-%s", req_tok);
+
+	const char *project = getenv("AGY_CLOUD_PROJECT");
+	if (!project || !project[0]) project = getenv("GOOGLE_CLOUD_PROJECT");
+	if (!project || !project[0]) project = getenv("CLOUDSDK_CORE_PROJECT");
+
+	char payload[3584];
+	int plen = -1;
+	if (project && project[0] != '\0') {
+		plen = csg_build_ag_envelope_json(project, req_id, ag_model, req_body, payload, sizeof(payload));
+	} else {
+		plen = snprintf(payload, sizeof(payload),
+		                "{\"requestId\":\"%s\",\"model\":\"%s\",\"userAgent\":\"antigravity\",\"requestType\":\"agent\",\"request\":%s}",
+		                req_id, ag_model, req_body);
+		if (plen <= 0 || (size_t)plen >= sizeof(payload)) plen = -1;
+	}
+	if (plen <= 0) {
+		csg_secure_zero(&built, sizeof(built));
+		return false;
+	}
+
+	csg_http_request_t req;
+	memset(&req, 0, sizeof(req));
+	req.method = "POST";
+	req.url = built.url;
+	req.headers = &built.headers;
+	req.body = (const uint8_t *)payload;
+	req.body_len = (size_t)plen;
+	req.verify_peer = true;
+	req.connect_timeout_ms = 10000u;
+	req.recv_timeout_ms = 30000u;
+	req.max_response_bytes = 2u * 1024u * 1024u;
+
+	csg_http_response_t resp;
+	memset(&resp, 0, sizeof(resp));
+	int rc = csg_http_client_request(&req, &resp);
+	csg_secure_zero(&built, sizeof(built));
+	if (rc != CSG_HTTP_OK || resp.status_code < 200 || resp.status_code >= 300 || !resp.body || resp.body_len == 0u) {
+		csg_http_response_free(&resp);
+		return false;
+	}
+
+	char *body_str = (char *)malloc(resp.body_len + 1u);
+	if (!body_str) {
+		csg_http_response_free(&resp);
+		return false;
+	}
+	memcpy(body_str, resp.body, resp.body_len);
+	body_str[resp.body_len] = '\0';
+	csg_http_response_free(&resp);
+
+	int seq = 0;
+	char *line = body_str;
+	while (line && *line) {
+		char *nl = strchr(line, '\n');
+		if (nl) *nl = '\0';
+		size_t ll = strlen(line);
+		while (ll > 0u && line[ll - 1u] == '\r') line[--ll] = '\0';
+		if (strncmp(line, "data:", 5u) == 0) {
+			const char *dp = line + 5u;
+			while (*dp == ' ' || *dp == '\t') dp++;
+			if (*dp == '{') {
+				const char *cand = strstr(dp, "\"candidates\"");
+				char chunk_txt[2048] = "";
+				if (cand && extract_json_str(cand, "text", chunk_txt, sizeof(chunk_txt)) && chunk_txt[0] != '\0') {
+					char echunk[4096];
+					char ev_json[4352];
+					json_escape_into(chunk_txt, echunk, sizeof(echunk));
+					seq++;
+					snprintf(ev_json, sizeof(ev_json),
+					         "{\"conversation_id\":\"%s\",\"seq\":%d,\"provider\":\"antigravity\",\"delta\":\"%s\"}",
+					         ecid, seq, echunk);
+					send_sse_event(cfd, "delta", ev_json);
+				}
+			}
+		}
+		line = nl ? (nl + 1) : NULL;
+	}
+	free(body_str);
+	return seq > 0;
+}
+
+static bool try_forward_connectrpc_upstream(
+	int cfd,
+	const char *raw_path,
+	const char *query_str,
+	const char *body,
+	size_t body_len,
+	const char *content_type
+) {
+	uint16_t target_port = 0u;
+	char csrf[160] = "";
+	uint16_t proxy_port = 29413u;
+	const char *penv = getenv("AGY_PROXY_PORT");
+	if (penv && penv[0] != '\0') {
+		int pv = atoi(penv);
+		if (pv > 0 && pv <= 65535) proxy_port = (uint16_t)pv;
+	}
+	int ufd = -1;
+	if (proxy_port != 0u && proxy_port != g_listen_port) {
+		ufd = ag_connect_loopback(proxy_port);
+		if (ufd >= 0) target_port = proxy_port;
+	}
+	if (ufd < 0) {
+		uint16_t ls_port = 0u;
+		if (discover_live_ag_ls(&ls_port, csrf, sizeof(csrf)) &&
+		    ls_port != 0u && ls_port != g_listen_port) {
+			ufd = ag_connect_loopback(ls_port);
+			if (ufd >= 0) target_port = ls_port;
+		}
+	}
+	if (ufd < 0) return false;
+
+	char up_hdr[4096];
+	const char *ct = (content_type && content_type[0] != '\0') ? content_type : "application/json";
+	int hlen = 0;
+	if (query_str && query_str[0] != '\0') {
+		hlen = snprintf(up_hdr, sizeof(up_hdr),
+		                "POST %s?%s HTTP/1.1\r\n"
+		                "Host: 127.0.0.1:%u\r\n"
+		                "Content-Type: %s\r\n"
+		                "Connect-Protocol-Version: 1\r\n"
+		                "%s%s%s"
+		                "Content-Length: %zu\r\n"
+		                "Connection: close\r\n\r\n",
+		                raw_path, query_str, (unsigned)target_port, ct,
+		                csrf[0] ? "x-codeium-csrf-token: " : "",
+		                csrf[0] ? csrf : "",
+		                csrf[0] ? "\r\n" : "",
+		                body_len);
+	} else {
+		hlen = snprintf(up_hdr, sizeof(up_hdr),
+		                "POST %s HTTP/1.1\r\n"
+		                "Host: 127.0.0.1:%u\r\n"
+		                "Content-Type: %s\r\n"
+		                "Connect-Protocol-Version: 1\r\n"
+		                "%s%s%s"
+		                "Content-Length: %zu\r\n"
+		                "Connection: close\r\n\r\n",
+		                raw_path, (unsigned)target_port, ct,
+		                csrf[0] ? "x-codeium-csrf-token: " : "",
+		                csrf[0] ? csrf : "",
+		                csrf[0] ? "\r\n" : "",
+		                body_len);
+	}
+	if (hlen <= 0 || (size_t)hlen >= sizeof(up_hdr) ||
+	    !send_all(ufd, (const uint8_t *)up_hdr, (size_t)hlen) ||
+	    (body_len > 0u && body && !send_all(ufd, (const uint8_t *)body, body_len))) {
+		close(ufd);
+		return false;
+	}
+	uint8_t rbuf[32768];
+	size_t streamed = 0u;
+	size_t max_stream = 16u * 1024u * 1024u;
+	while (streamed < max_stream) {
+		ssize_t r = recv(ufd, rbuf, sizeof(rbuf), 0);
+		if (r <= 0) break;
+		if (!send_all(cfd, rbuf, (size_t)r)) break;
+		streamed += (size_t)r;
+	}
+	close(ufd);
+	return streamed > 0u;
 }
 
 static void w65_init_provider_defaults(void) {
@@ -17667,8 +18028,21 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					}
 				}
 
-				/* Never echo user input back: stream real upstream tokens if configured, else fallback to Puter.com */
+				/* First try real Antigravity first-party cloud SSE streaming with OAuth token + refresh */
 				bool streamed_real = injected_devbox;
+				bool streamed_antigravity = false;
+				if (!streamed_real) {
+					char ag_tok[CSG_CRED_TOKEN_LEN];
+					if (resolve_ag_oauth_access_token(ag_tok, sizeof(ag_tok))) {
+						streamed_antigravity = stream_antigravity_cloud_sse(
+							cfd, conv_id, ecid, model[0] ? model : "gemini-2.5-flash", text, ag_tok
+						);
+						csg_secure_zero(ag_tok, sizeof(ag_tok));
+						if (streamed_antigravity) streamed_real = true;
+					}
+				}
+
+				/* Never echo user input back: stream real upstream tokens if configured, else fallback to Puter.com */
 				if (!streamed_real) {
 					const char *gem_key = getenv("GEMINI_API_KEY");
 					const char *oai_key = getenv("OPENAI_API_KEY");
@@ -17708,7 +18082,9 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				         "\"rpc_status\":%d,\"streamed_upstream\":%s,\"transport\":\"%s\"}",
 				         ecid, emod, (int)st,
 				         streamed_real ? "true" : "false",
-				         injected_devbox ? "agy-agents" : (streamed_real ? "upstream-sse" : "puter-fallback"));
+				         injected_devbox ? "agy-agents" :
+				         (streamed_antigravity ? "antigravity-sse" :
+				         (streamed_real ? "upstream-sse" : "puter-fallback")));
 				send_sse_event(cfd, "done", ev_json);
 				send_sse_end(cfd);
 			}
@@ -19609,6 +19985,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						"Content-Length: %lld\r\n"
 						"Access-Control-Allow-Origin: %s\r\n"
 						"Access-Control-Allow-Credentials: true\r\n"
+						"Access-Control-Allow-Private-Network: true\r\n"
 						"Vary: Origin\r\n"
 						"X-Content-Type-Options: nosniff\r\n"
 						"Cache-Control: public, max-age=86400\r\n"
@@ -20541,34 +20918,39 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 							}
 						}
 					}
+				} else if (try_forward_connectrpc_upstream(cfd, raw_path, query_str, body, body_len, g_req_content_type)) {
+					memset(&hctx, 0, sizeof(hctx));
+					hctx.method = raw_path;
+					hctx.method_len = strlen(raw_path);
+					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
 				} else if (req_is_json) {
 					size_t rlen = 0u;
 					const csg_orch_rpc_route_t *rt = csg_orch_connectrpc_find(raw_path);
-					if (rt && rt->is_server_stream) {
-						memset(&hctx, 0, sizeof(hctx));
-						hctx.method = raw_path;
-						hctx.method_len = strlen(raw_path);
-						(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
-						send_json(cfd, 200, "OK", "{}");
-					} else {
-						csg_connect_status_t st = csg_orch_connectrpc_dispatch(
-							&rpc_ctx, raw_path,
-							NULL, 0u,
-							rpc_resp, sizeof(rpc_resp), &rlen
-						);
-						memset(&hctx, 0, sizeof(hctx));
-						hctx.method = raw_path;
-						hctx.method_len = strlen(raw_path);
-						(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
-						if (st == CSG_CONNECT_OK) {
-							send_json(cfd, 200, "OK", "{}");
-						} else if (st == CSG_CONNECT_UNIMPLEMENTED) {
-							send_json(cfd, 501, "Not Implemented",
-							          "{\"code\":\"unimplemented\",\"message\":\"unimplemented rpc\"}");
+					csg_connect_status_t st = csg_orch_connectrpc_dispatch(
+						&rpc_ctx, raw_path,
+						(const uint8_t *)body, body_len,
+						rpc_resp, sizeof(rpc_resp), &rlen
+					);
+					memset(&hctx, 0, sizeof(hctx));
+					hctx.method = raw_path;
+					hctx.method_len = strlen(raw_path);
+					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
+					if (st == CSG_CONNECT_OK) {
+						if (rt && rt->is_server_stream) {
+							send_http(cfd, 200, "OK", "application/connect+proto", rpc_resp, rlen);
+						} else if (rlen > 0u && rpc_resp[0] == '{') {
+							send_http(cfd, 200, "OK", "application/json; charset=utf-8", rpc_resp, rlen);
+						} else if (rlen > 0u) {
+							send_http(cfd, 200, "OK", "application/proto", rpc_resp, rlen);
 						} else {
-							send_json(cfd, (int)st, "Error",
-							          "{\"code\":\"invalid_argument\",\"message\":\"request failed\"}");
+							send_json(cfd, 200, "OK", "{}");
 						}
+					} else if (st == CSG_CONNECT_UNIMPLEMENTED) {
+						send_json(cfd, 501, "Not Implemented",
+						          "{\"code\":\"unimplemented\",\"message\":\"unimplemented rpc\"}");
+					} else {
+						send_json(cfd, (int)st, "Error",
+						          "{\"code\":\"invalid_argument\",\"message\":\"request failed\"}");
 					}
 				} else {
 					size_t rlen = 0u;

@@ -56,6 +56,7 @@ const shape = {
     "Content-Type",
     "Accept",
     "User-Agent",
+    "X-Aicode-Account-Track",
     "Authorization",
     "Accept-Encoding"
   ],

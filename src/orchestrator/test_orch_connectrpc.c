@@ -77,12 +77,17 @@ int main(void) {
 	size_t resp_len = 0u;
 
 	/* 1. StartCascade (raw unary protobuf -> #1 cascade_id, #3 workspace_uris, NO #2 string) */
+	cli.model_id[0] = '\0';
+	srv.model_id[0] = '\0';
+	srv.roles.orchestrator_model[0] = '\0';
 	csg_pb_start_cascade_req_t sreq = { 1u, "rpc-cascade-01", "file:///workspace", 7u };
 	size_t pb_len = csg_pb_encode_start_cascade_req(pb_req, sizeof(pb_req), &sreq);
 	assert(csg_orch_connectrpc_dispatch(&rctx,
 	       "/exa.language_server_pb.LanguageServerService/StartCascade",
 	       pb_req, pb_len, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
 	assert(cli.started && strcmp(cli.conversation_id, "rpc-cascade-01") == 0);
+	assert(strcmp(cli.model_id, "gemini-4-neon-medium") == 0);
+	assert(cli.provider_id == CSG_ORCH_PROV_ANTIGRAVITY);
 	{
 		csg_pb_reader_t r;
 		csg_pb_reader_init(&r, resp, resp_len);
@@ -105,19 +110,32 @@ int main(void) {
 		csg_pb_writer_init(&sw, pb_req, sizeof(pb_req));
 		csg_pb_write_string(&sw, 7u, "rpc-cascade-claude");
 		csg_pb_write_string(&sw, 8u, "file:///claude-ws");
-		csg_pb_write_string(&sw, 14u, "claude-sonnet-4-5");
+		csg_pb_write_string(&sw, 14u, "claude-sonnet-5-5");
 		csg_pb_write_string(&sw, 15u, "claude-code");
 		assert(csg_orch_connectrpc_dispatch(&rctx,
 		       "/exa.language_server_pb.LanguageServerService/StartCascade",
 		       pb_req, sw.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
-		assert(strcmp(cli.model_id, "claude-sonnet-4-5") == 0);
+		assert(strcmp(cli.model_id, "claude-sonnet-5-5") == 0);
 		assert(cli.provider_id == CSG_ORCH_PROV_CLAUDE_CODE);
-		assert(strcmp(srv.model_id, "claude-sonnet-4-5") == 0);
+		assert(strcmp(srv.model_id, "claude-sonnet-5-5") == 0);
 		assert(srv.provider_id == CSG_ORCH_PROV_CLAUDE_CODE);
 	}
 
-	/* 1c. GetCascadeModelConfigData returns real configured model metadata */
+	/* 1c. GetCascadeModelConfigData returns real configured model metadata and full catalog */
 	{
+		static const char *const k_expected_models[] = {
+			"gemini-4-neon-medium",
+			"gemini-4-carbon",
+			"gemini-4-helium-medium",
+			"gemini-4-hydrogen-medium",
+			"claude-sonnet-5-5",
+			"persona:kali-catgirl@minimax:MiniMax-M3.1-Flash",
+			"persona:kali-neon@minimax:MiniMax-M4",
+			"persona:kali-helium@minimax:MiniMax-M3.1-Flash"
+		};
+		const size_t expected_count = sizeof(k_expected_models) / sizeof(k_expected_models[0]);
+		bool seen_models[sizeof(k_expected_models) / sizeof(k_expected_models[0])] = { false };
+
 		assert(csg_orch_connectrpc_dispatch(&rctx,
 		       "/exa.language_server_pb.LanguageServerService/GetCascadeModelConfigData",
 		       NULL, 0u, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK && resp_len > 0u);
@@ -152,14 +170,54 @@ int main(void) {
 						assert(csg_pb_read_varint(&cr, &cv));
 					}
 				}
-				if (strcmp(mid, "claude-sonnet-4-5") == 0) saw_active_cfg = true;
+				if (strcmp(mid, "claude-sonnet-5-5") == 0) saw_active_cfg = true;
+				for (size_t mi = 0u; mi < expected_count; mi++) {
+					if (strcmp(mid, k_expected_models[mi]) == 0) seen_models[mi] = true;
+				}
 			} else if (fn == 2u) {
-				assert(l == strlen("claude-sonnet-4-5"));
-				assert(memcmp(p, "claude-sonnet-4-5", l) == 0);
+				assert(l == strlen("claude-sonnet-5-5"));
+				assert(memcmp(p, "claude-sonnet-5-5", l) == 0);
 				saw_default = true;
 			}
 		}
-		assert(cfg_count >= 2u && saw_default && saw_active_cfg);
+		assert(cfg_count >= expected_count && saw_default && saw_active_cfg);
+		for (size_t mi = 0u; mi < expected_count; mi++) {
+			assert(seen_models[mi]);
+		}
+	}
+
+	/* 1d. StartCascade requested_model enum (#14 VARINT) maps to current catalog */
+	{
+		csg_pb_writer_t sw;
+		csg_pb_writer_init(&sw, pb_req, sizeof(pb_req));
+		csg_pb_write_string(&sw, 7u, "rpc-cascade-enum-1");
+		csg_pb_write_string(&sw, 8u, "file:///enum-ws");
+		csg_pb_write_uint32(&sw, 14u, 1u);
+		assert(csg_orch_connectrpc_dispatch(&rctx,
+		       "/exa.language_server_pb.LanguageServerService/StartCascade",
+		       pb_req, sw.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+		assert(strcmp(cli.model_id, "gemini-4-neon-medium") == 0);
+		assert(cli.provider_id == CSG_ORCH_PROV_ANTIGRAVITY);
+
+		csg_pb_writer_init(&sw, pb_req, sizeof(pb_req));
+		csg_pb_write_string(&sw, 7u, "rpc-cascade-enum-2");
+		csg_pb_write_string(&sw, 8u, "file:///enum-ws");
+		csg_pb_write_uint32(&sw, 14u, 2u);
+		assert(csg_orch_connectrpc_dispatch(&rctx,
+		       "/exa.language_server_pb.LanguageServerService/StartCascade",
+		       pb_req, sw.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+		assert(strcmp(cli.model_id, "gemini-4-helium-medium") == 0);
+		assert(cli.provider_id == CSG_ORCH_PROV_GEMINI_CLI);
+
+		csg_pb_writer_init(&sw, pb_req, sizeof(pb_req));
+		csg_pb_write_string(&sw, 7u, "rpc-cascade-enum-3");
+		csg_pb_write_string(&sw, 8u, "file:///enum-ws");
+		csg_pb_write_uint32(&sw, 14u, 3u);
+		assert(csg_orch_connectrpc_dispatch(&rctx,
+		       "/exa.language_server_pb.LanguageServerService/StartCascade",
+		       pb_req, sw.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+		assert(strcmp(cli.model_id, "claude-sonnet-5-5") == 0);
+		assert(cli.provider_id == CSG_ORCH_PROV_CLAUDE_CODE);
 	}
 
 	/* Restore rpc-cascade-01 for subsequent assertions */

@@ -391,19 +391,441 @@ export function createChromeIpcBridge(onLog = () => {}) {
 }
 
 /*
- * Multi-monitor bridge matching parity/reverse/asar/dist/preload.js:2454-2486
- * and parity/reverse/asar/dist/customPatches.js:1751-1797 (shell-grid-0016..0028)
+ * Multi-monitor bridge matching parity/reverse/asar/dist/preload.js:2454-2486,
+ * parity/reverse/asar/dist/customPatches.js:1751-1797 (shell-grid-0016..0028),
+ * and /home/user/src/agentic-patches/patches/antigravity/multiMonitor.js.
  */
-export function createMultiMonitorBridge(onLog = () => {}) {
+const MM_STORAGE_KEY = "csg:multi-monitor:v1";
+const MM_CHANNEL_NAME = "csg-multi-monitor";
+const MM_VALID_WORKFLOW_MODES = new Set([
+  "active-vs-inactive",
+  "even-split",
+  "focused-primary",
+  "custom-ratio",
+]);
+const MM_VALID_MONITORS = new Set(["primary", "secondary"]);
+const MM_RESERVED_ROUTE_SEGMENTS = new Set([
+  "new",
+  "untitled",
+  "settings",
+  "home",
+  "login",
+  "onboarding",
+]);
+
+export const DEFAULT_MULTI_MONITOR_CONFIG = Object.freeze({
+  enabled: false,
+  workflowMode: "even-split",
+  primaryDisplayId: null,
+  secondaryDisplayId: null,
+  activeMonitor: "primary",
+  splitRatio: 0.5,
+  rearrangeOnChat: false,
+  rearrangeOnIdle: false,
+  idleDemoteDelaySec: 45,
+  pinFocusedToActive: true,
+  maxPanesPerMonitor: 0,
+  hideSecondarySidebar: true,
+  taskbarAware: true,
+  windowMarginPx: 0,
+  allowSingleMonitorSplit: true,
+  autoEnableOnStartup: false,
+  syncCloseMerge: true,
+  swapMonitors: false,
+  primaryMonitorId: "display-1",
+  secondaryMonitorId: "display-2",
+  autoRebalance: true,
+  maxPanesPerWindow: 2,
+});
+
+function mmClampNumber(value, min, max, fallback) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  if (num < min) return min;
+  if (num > max) return max;
+  return num;
+}
+
+function mmNormalizeDisplayId(value) {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed ? trimmed : null;
+  }
+  return null;
+}
+
+function mmOppositeMonitor(side) {
+  return side === "secondary" ? "primary" : "secondary";
+}
+
+function mmSafeDecode(str) {
+  try {
+    return decodeURIComponent(str);
+  } catch {
+    return str;
+  }
+}
+
+function mmDedupeIds(rawIds) {
+  if (!Array.isArray(rawIds)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of rawIds) {
+    if (typeof item !== "string" && typeof item !== "number") continue;
+    const id = String(item).trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+export function sanitizeMultiMonitorConfig(raw) {
+  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const bool = (key, alias) => {
+    if (typeof src[key] === "boolean") return src[key];
+    if (alias && typeof src[alias] === "boolean") return src[alias];
+    return DEFAULT_MULTI_MONITOR_CONFIG[key];
+  };
+  const numWithAlias = (key, alias) => {
+    if (src[key] !== undefined && src[key] !== null && Number.isFinite(Number(src[key]))) {
+      return Number(src[key]);
+    }
+    if (alias && src[alias] !== undefined && src[alias] !== null && Number.isFinite(Number(src[alias]))) {
+      return Number(src[alias]);
+    }
+    return undefined;
+  };
+  const workflowMode = MM_VALID_WORKFLOW_MODES.has(src.workflowMode)
+    ? src.workflowMode
+    : DEFAULT_MULTI_MONITOR_CONFIG.workflowMode;
+  const activeMonitor = MM_VALID_MONITORS.has(src.activeMonitor)
+    ? src.activeMonitor
+    : DEFAULT_MULTI_MONITOR_CONFIG.activeMonitor;
+  const maxPanesRaw = Number(src.maxPanesPerMonitor);
+  const maxPanesPerMonitor =
+    Number.isFinite(maxPanesRaw) && maxPanesRaw >= 0
+      ? Math.floor(maxPanesRaw)
+      : DEFAULT_MULTI_MONITOR_CONFIG.maxPanesPerMonitor;
+  let splitRatioRaw = numWithAlias("splitRatio");
+  if (splitRatioRaw !== undefined && splitRatioRaw > 1) {
+    splitRatioRaw = splitRatioRaw / 100;
+  }
+  const primaryMonitorId =
+    typeof src.primaryMonitorId === "string" && src.primaryMonitorId.trim()
+      ? src.primaryMonitorId.trim()
+      : DEFAULT_MULTI_MONITOR_CONFIG.primaryMonitorId;
+  const secondaryMonitorId =
+    typeof src.secondaryMonitorId === "string" && src.secondaryMonitorId.trim()
+      ? src.secondaryMonitorId.trim()
+      : DEFAULT_MULTI_MONITOR_CONFIG.secondaryMonitorId;
+  const maxPanesPerWindowRaw = Number(src.maxPanesPerWindow);
+  const maxPanesPerWindow =
+    Number.isFinite(maxPanesPerWindowRaw) && maxPanesPerWindowRaw >= 1
+      ? Math.floor(maxPanesPerWindowRaw)
+      : DEFAULT_MULTI_MONITOR_CONFIG.maxPanesPerWindow;
+
+  return {
+    enabled: bool("enabled"),
+    workflowMode,
+    primaryDisplayId: mmNormalizeDisplayId(src.primaryDisplayId),
+    secondaryDisplayId: mmNormalizeDisplayId(src.secondaryDisplayId),
+    activeMonitor,
+    splitRatio: mmClampNumber(splitRatioRaw, 0.25, 0.75, DEFAULT_MULTI_MONITOR_CONFIG.splitRatio),
+    rearrangeOnChat: bool("rearrangeOnChat", "promoteOnChat"),
+    rearrangeOnIdle: bool("rearrangeOnIdle", "demoteOnIdle"),
+    idleDemoteDelaySec: Math.round(
+      mmClampNumber(
+        numWithAlias("idleDemoteDelaySec", "idleGraceSeconds"),
+        0,
+        600,
+        DEFAULT_MULTI_MONITOR_CONFIG.idleDemoteDelaySec
+      )
+    ),
+    pinFocusedToActive: bool("pinFocusedToActive", "promoteOnFocus"),
+    maxPanesPerMonitor,
+    hideSecondarySidebar: bool("hideSecondarySidebar"),
+    taskbarAware: bool("taskbarAware"),
+    windowMarginPx: Math.round(
+      mmClampNumber(
+        numWithAlias("windowMarginPx", "edgeMarginPx"),
+        0,
+        32,
+        DEFAULT_MULTI_MONITOR_CONFIG.windowMarginPx
+      )
+    ),
+    allowSingleMonitorSplit: bool("allowSingleMonitorSplit"),
+    autoEnableOnStartup: bool("autoEnableOnStartup"),
+    syncCloseMerge: bool("syncCloseMerge", "mergeOnSecondaryClose"),
+    swapMonitors: bool("swapMonitors"),
+    primaryMonitorId,
+    secondaryMonitorId,
+    autoRebalance: bool("autoRebalance"),
+    maxPanesPerWindow,
+  };
+}
+
+export function parseHubUrlConversations(urlOrPath) {
+  if (typeof urlOrPath !== "string" || !urlOrPath.trim()) {
+    return { ids: [], focusedId: null };
+  }
+  let parsed;
+  try {
+    parsed = new URL(urlOrPath.trim(), "http://127.0.0.1");
+  } catch {
+    return { ids: [], focusedId: null };
+  }
+  const pathname = parsed.pathname || "/";
+  const match = /^\/c\/([^/?#]+)\/?$/.exec(pathname);
+  const rawIds = [];
+  if (match && match[1]) {
+    const decodedSegment = mmSafeDecode(match[1]);
+    for (const part of decodedSegment.split("+")) {
+      const id = mmSafeDecode(part).trim();
+      if (id && !MM_RESERVED_ROUTE_SEGMENTS.has(id.toLowerCase())) rawIds.push(id);
+    }
+  }
+  const ids = mmDedupeIds(rawIds);
+  const rawFocused = parsed.searchParams.get("focused");
+  const trimmedFocused = typeof rawFocused === "string" ? rawFocused.trim() : "";
+  const focusedId = trimmedFocused && ids.includes(trimmedFocused) ? trimmedFocused : null;
+  return { ids, focusedId };
+}
+
+/*
+ * Builds a clean pop-out URL for primary/secondary windows while preserving
+ * ?api= and ?remote= routing query parameters from the base URL.
+ */
+export function buildMultiMonitorPopoutUrl(baseUrl, options = {}) {
+  const opts = options && typeof options === "object" ? options : {};
+  const fallbackBase =
+    typeof window !== "undefined" && window.location && typeof window.location.href === "string"
+      ? window.location.href
+      : "http://127.0.0.1/";
+  const rawBase = typeof baseUrl === "string" && baseUrl.trim() ? baseUrl.trim() : fallbackBase;
+  let parsed;
+  try {
+    parsed = new URL(rawBase, fallbackBase);
+  } catch {
+    parsed = new URL("http://127.0.0.1/");
+  }
+
+  const out = new URL(parsed.origin + parsed.pathname);
+  const preservedApi =
+    opts.api !== undefined ? opts.api : parsed.searchParams.get("api");
+  const preservedRemote =
+    opts.remote !== undefined ? opts.remote : parsed.searchParams.get("remote");
+  if (typeof preservedApi === "string" && preservedApi.trim()) {
+    out.searchParams.set("api", preservedApi.trim());
+  }
+  if (typeof preservedRemote === "string" && preservedRemote.trim()) {
+    out.searchParams.set("remote", preservedRemote.trim());
+  }
+
+  if (Array.isArray(opts.ids)) {
+    const cleanIds = mmDedupeIds(opts.ids).filter(
+      (id) => !MM_RESERVED_ROUTE_SEGMENTS.has(id.toLowerCase())
+    );
+    if (cleanIds.length === 0) {
+      out.pathname = "/";
+    } else {
+      out.pathname = `/c/${cleanIds.map((id) => encodeURIComponent(id)).join("+")}`;
+      const focus = typeof opts.focusedId === "string" ? opts.focusedId.trim() : "";
+      if (focus && cleanIds.includes(focus)) {
+        out.searchParams.set("focused", focus);
+      }
+    }
+  } else if (typeof opts.focusedId === "string" && opts.focusedId.trim()) {
+    const existing = parseHubUrlConversations(parsed.href);
+    if (existing.ids.includes(opts.focusedId.trim())) {
+      out.searchParams.set("focused", opts.focusedId.trim());
+    }
+  }
+
+  if (MM_VALID_MONITORS.has(opts.role)) {
+    out.searchParams.set("mmRole", opts.role);
+  }
+  if (opts.hideSidebar === true) {
+    out.searchParams.set("hideSidebar", "1");
+  }
+
+  return out.toString();
+}
+
+function mmPartitionIds({ allIds, pinned, lastActivity, config, now } = {}) {
+  const cfg = sanitizeMultiMonitorConfig(config);
+  const ids = mmDedupeIds(allIds);
+  const ts = Number.isFinite(Number(now)) ? Number(now) : Date.now();
+  const pinnedMap = pinned && typeof pinned === "object" ? pinned : {};
+  const activityMap = lastActivity && typeof lastActivity === "object" ? lastActivity : {};
+  const idleWindowMs = Math.max(cfg.idleDemoteDelaySec, 15) * 1000;
+
+  const getTs = (id) => {
+    const entry = activityMap[id];
+    if (typeof entry === "number" && Number.isFinite(entry)) return entry;
+    if (entry && typeof entry === "object") {
+      return Math.max(Number(entry.lastFocusAt) || 0, Number(entry.lastChatAt) || 0);
+    }
+    return 0;
+  };
+
+  let mostRecentId = null;
+  let maxTs = -1;
+  for (const id of ids) {
+    const val = getTs(id);
+    if (val > maxTs) {
+      maxTs = val;
+      mostRecentId = id;
+    }
+  }
+
+  const explicitPrimary = [];
+  const explicitSecondary = [];
+  const unpinned = [];
+  for (const id of ids) {
+    const side = pinnedMap[id];
+    if (side === "primary") explicitPrimary.push(id);
+    else if (side === "secondary") explicitSecondary.push(id);
+    else unpinned.push(id);
+  }
+
+  let primary = [];
+  let secondary = [];
+
+  if (cfg.workflowMode === "custom-ratio") {
+    if (unpinned.length === 1) {
+      primary = [unpinned[0]];
+    } else if (unpinned.length > 1) {
+      let count = Math.max(1, Math.round(unpinned.length * cfg.splitRatio));
+      if (count >= unpinned.length) count = unpinned.length - 1;
+      primary = unpinned.slice(0, count);
+      secondary = unpinned.slice(count);
+    }
+  } else if (cfg.workflowMode === "focused-primary") {
+    const focusId =
+      mostRecentId && unpinned.includes(mostRecentId) ? mostRecentId : unpinned[0] || null;
+    const target = cfg.activeMonitor;
+    for (const id of unpinned) {
+      const side = id === focusId ? target : mmOppositeMonitor(target);
+      if (side === "primary") primary.push(id);
+      else secondary.push(id);
+    }
+  } else if (cfg.workflowMode === "active-vs-inactive") {
+    const activeSide = cfg.activeMonitor;
+    const inactiveSide = mmOppositeMonitor(activeSide);
+    for (const id of unpinned) {
+      const entry = activityMap[id];
+      const isRunning =
+        entry &&
+        typeof entry === "object" &&
+        (entry.runState === "RUN_STATE_RUNNING" || entry.runState === "RUN_STATE_CANCELLING");
+      const lastChatAt = entry && typeof entry === "object" ? Number(entry.lastChatAt) || 0 : 0;
+      const isRecentChat =
+        cfg.rearrangeOnChat && lastChatAt > 0 && ts - lastChatAt <= idleWindowMs;
+      const isFocusedActive = cfg.pinFocusedToActive && id === mostRecentId;
+      const side = isRunning || isRecentChat || isFocusedActive ? activeSide : inactiveSide;
+      if (side === "primary") primary.push(id);
+      else secondary.push(id);
+    }
+  } else {
+    const splitIdx = Math.ceil(unpinned.length / 2);
+    primary = unpinned.slice(0, splitIdx);
+    secondary = unpinned.slice(splitIdx);
+  }
+
+  if (explicitPrimary.length > 0 || explicitSecondary.length > 0) {
+    const pSet = new Set([...explicitPrimary, ...primary]);
+    const sSet = new Set([...explicitSecondary, ...secondary]);
+    primary = ids.filter((id) => pSet.has(id));
+    secondary = ids.filter((id) => sSet.has(id));
+  }
+
+  if (ids.length === 1) {
+    primary = [ids[0]];
+    secondary = [];
+  } else if (ids.length >= 2 && (primary.length === 0 || secondary.length === 0)) {
+    const hasExplicitPin = ids.some((id) => MM_VALID_MONITORS.has(pinnedMap[id]));
+    if (!hasExplicitPin || primary.length === 0) {
+      const ordered = [];
+      if (mostRecentId && ids.includes(mostRecentId)) ordered.push(mostRecentId);
+      for (const id of ids) {
+        if (!ordered.includes(id)) ordered.push(id);
+      }
+      const splitIdx = Math.ceil(ordered.length / 2);
+      primary = ordered.slice(0, splitIdx);
+      secondary = ordered.slice(splitIdx);
+    }
+  }
+
+  if (cfg.maxPanesPerMonitor > 0) {
+    const cap = cfg.maxPanesPerMonitor;
+    if (primary.length > cap) {
+      secondary.push(...primary.splice(cap));
+    } else if (secondary.length > cap && primary.length < cap) {
+      primary.push(...secondary.splice(cap, cap - primary.length));
+    }
+  }
+
+  return { primary, secondary };
+}
+
+function getDefaultStorage() {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) return window.localStorage;
+    if (typeof globalThis !== "undefined" && globalThis.localStorage) return globalThis.localStorage;
+  } catch {}
+  return null;
+}
+
+function getDefaultBroadcastChannelCtor() {
+  if (typeof window !== "undefined" && typeof window.BroadcastChannel === "function") {
+    return window.BroadcastChannel;
+  }
+  if (typeof globalThis !== "undefined" && typeof globalThis.BroadcastChannel === "function") {
+    return globalThis.BroadcastChannel;
+  }
+  return null;
+}
+
+function makeInstanceId() {
+  return `mm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function createMultiMonitorBridge(onLog = () => {}, options = {}) {
+  const opts = options && typeof options === "object" ? options : {};
+  const storageKey =
+    typeof opts.storageKey === "string" && opts.storageKey.trim()
+      ? opts.storageKey.trim()
+      : MM_STORAGE_KEY;
+  const channelName =
+    typeof opts.channelName === "string" && opts.channelName.trim()
+      ? opts.channelName.trim()
+      : MM_CHANNEL_NAME;
+  const storage = opts.storage !== undefined ? opts.storage : getDefaultStorage();
+  const BroadcastChannelCtor =
+    opts.BroadcastChannel !== undefined
+      ? opts.BroadcastChannel
+      : getDefaultBroadcastChannelCtor();
+  const instanceId = makeInstanceId();
+
+  const initialRole = (() => {
+    if (MM_VALID_MONITORS.has(opts.windowRole)) return opts.windowRole;
+    if (typeof window !== "undefined" && window.location && typeof window.location.search === "string") {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const r = sp.get("mmRole");
+        if (MM_VALID_MONITORS.has(r)) return r;
+      } catch {}
+    }
+    return "primary";
+  })();
+
   const state = {
     enabled: false,
-    windowRole: "primary",
-    config: {
-      primaryMonitorId: "display-1",
-      secondaryMonitorId: "display-2",
-      autoRebalance: true,
-      maxPanesPerWindow: 2,
-    },
+    windowRole: initialRole,
+    config: { ...DEFAULT_MULTI_MONITOR_CONFIG },
     panes: {
       primary: [],
       secondary: [],
@@ -412,7 +834,79 @@ export function createMultiMonitorBridge(onLog = () => {}) {
     lastActivity: {},
     resnapCount: 0,
     rebalanceCount: 0,
+    epoch: 0,
   };
+
+  function hydrateFromObject(raw) {
+    if (!raw || typeof raw !== "object") return false;
+    if (typeof raw.enabled === "boolean") state.enabled = raw.enabled;
+    if (raw.config && typeof raw.config === "object") {
+      state.config = sanitizeMultiMonitorConfig({
+        ...state.config,
+        ...raw.config,
+        enabled: state.enabled,
+      });
+    }
+    if (raw.panes && typeof raw.panes === "object") {
+      if (Array.isArray(raw.panes.primary)) state.panes.primary = mmDedupeIds(raw.panes.primary);
+      if (Array.isArray(raw.panes.secondary)) state.panes.secondary = mmDedupeIds(raw.panes.secondary);
+    }
+    if (raw.pinned && typeof raw.pinned === "object" && !Array.isArray(raw.pinned)) {
+      const nextPinned = {};
+      for (const [id, side] of Object.entries(raw.pinned)) {
+        if (MM_VALID_MONITORS.has(side)) nextPinned[id] = side;
+      }
+      state.pinned = nextPinned;
+    }
+    if (raw.lastActivity && typeof raw.lastActivity === "object" && !Array.isArray(raw.lastActivity)) {
+      state.lastActivity = { ...raw.lastActivity };
+    }
+    if (Number.isFinite(Number(raw.resnapCount)) && Number(raw.resnapCount) >= 0) {
+      state.resnapCount = Math.floor(Number(raw.resnapCount));
+    }
+    if (Number.isFinite(Number(raw.rebalanceCount)) && Number(raw.rebalanceCount) >= 0) {
+      state.rebalanceCount = Math.floor(Number(raw.rebalanceCount));
+    }
+    if (Number.isFinite(Number(raw.epoch)) && Number(raw.epoch) >= state.epoch) {
+      state.epoch = Math.floor(Number(raw.epoch));
+    }
+    return true;
+  }
+
+  function loadPersistedState() {
+    if (!storage || typeof storage.getItem !== "function") return false;
+    try {
+      const raw = storage.getItem(storageKey);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      return hydrateFromObject(parsed);
+    } catch {
+      return false;
+    }
+  }
+
+  function serializeForSync() {
+    return {
+      enabled: state.enabled,
+      config: { ...state.config, enabled: state.enabled },
+      panes: {
+        primary: [...state.panes.primary],
+        secondary: [...state.panes.secondary],
+      },
+      pinned: { ...state.pinned },
+      lastActivity: { ...state.lastActivity },
+      resnapCount: state.resnapCount,
+      rebalanceCount: state.rebalanceCount,
+      epoch: state.epoch,
+    };
+  }
+
+  function persistState() {
+    if (!storage || typeof storage.setItem !== "function") return;
+    try {
+      storage.setItem(storageKey, JSON.stringify(serializeForSync()));
+    } catch {}
+  }
 
   const stateListeners = new Set();
   const applyPanesListeners = new Set();
@@ -426,11 +920,13 @@ export function createMultiMonitorBridge(onLog = () => {}) {
     }
   }
 
-  function emitApplyPanes() {
+  function emitApplyPanes(extra = {}) {
     const payload = {
       primary: [...state.panes.primary],
       secondary: [...state.panes.secondary],
       pinned: { ...state.pinned },
+      epoch: state.epoch,
+      ...extra,
     };
     for (const cb of applyPanesListeners) {
       try {
@@ -439,11 +935,111 @@ export function createMultiMonitorBridge(onLog = () => {}) {
     }
   }
 
+  let channel = null;
+  function postSyncMessage(type, payload) {
+    if (!channel || typeof channel.postMessage !== "function") return;
+    try {
+      channel.postMessage({
+        type,
+        senderId: instanceId,
+        epoch: state.epoch,
+        payload,
+      });
+    } catch {}
+  }
+
+  function commitAndSync({ applyPanes = false, reason = "update" } = {}) {
+    state.epoch += 1;
+    state.config.enabled = state.enabled;
+    persistState();
+    const syncSnapshot = serializeForSync();
+    postSyncMessage("state", syncSnapshot);
+    if (applyPanes) {
+      const panePayload = {
+        primary: [...state.panes.primary],
+        secondary: [...state.panes.secondary],
+        pinned: { ...state.pinned },
+        epoch: state.epoch,
+        reason,
+      };
+      emitApplyPanes(panePayload);
+      postSyncMessage("apply-panes", panePayload);
+    }
+    emitState();
+  }
+
+  function handleIncomingMessage(msg) {
+    if (!msg || typeof msg !== "object") return;
+    if (msg.senderId === instanceId) return;
+    if (msg.type === "state" && msg.payload) {
+      const incomingEpoch = Number(msg.payload.epoch);
+      if (Number.isFinite(incomingEpoch) && incomingEpoch < state.epoch) return;
+      if (hydrateFromObject(msg.payload)) {
+        emitState();
+      }
+    } else if (msg.type === "apply-panes" && msg.payload) {
+      const incomingEpoch = Number(msg.payload.epoch);
+      if (Number.isFinite(incomingEpoch) && incomingEpoch < state.epoch) return;
+      if (Number.isFinite(incomingEpoch)) state.epoch = incomingEpoch;
+      if (Array.isArray(msg.payload.primary)) state.panes.primary = mmDedupeIds(msg.payload.primary);
+      if (Array.isArray(msg.payload.secondary)) state.panes.secondary = mmDedupeIds(msg.payload.secondary);
+      if (msg.payload.pinned && typeof msg.payload.pinned === "object") {
+        state.pinned = { ...msg.payload.pinned };
+      }
+      emitApplyPanes(msg.payload);
+      emitState();
+    }
+  }
+
+  loadPersistedState();
+
+  if (typeof BroadcastChannelCtor === "function") {
+    try {
+      channel = new BroadcastChannelCtor(channelName);
+      if (typeof channel.addEventListener === "function") {
+        channel.addEventListener("message", (ev) => handleIncomingMessage(ev?.data));
+      } else {
+        channel.onmessage = (ev) => handleIncomingMessage(ev?.data);
+      }
+    } catch {
+      channel = null;
+    }
+  }
+
+  const onStorageEvent = (ev) => {
+    if (!ev || ev.key !== storageKey || !ev.newValue) return;
+    try {
+      const parsed = JSON.parse(ev.newValue);
+      const incomingEpoch = Number(parsed?.epoch);
+      if (Number.isFinite(incomingEpoch) && incomingEpoch <= state.epoch) return;
+      if (hydrateFromObject(parsed)) {
+        emitState();
+      }
+    } catch {}
+  };
+  const hasWindowStorageEvents =
+    typeof window !== "undefined" && typeof window.addEventListener === "function";
+  if (hasWindowStorageEvents) {
+    window.addEventListener("storage", onStorageEvent);
+  }
+
+  function resolveBaseUrl(overrideUrl) {
+    if (typeof overrideUrl === "string" && overrideUrl.trim()) return overrideUrl.trim();
+    if (typeof opts.baseUrl === "string" && opts.baseUrl.trim()) return opts.baseUrl.trim();
+    if (typeof window !== "undefined" && window.location && typeof window.location.href === "string") {
+      return window.location.href;
+    }
+    return "http://127.0.0.1/";
+  }
+
   const bridge = {
+    get active() {
+      return state.enabled === true;
+    },
     getState: async () => structuredClone(state),
     setEnabled: async (enabled) => {
       state.enabled = Boolean(enabled);
-      emitState();
+      commitAndSync({ reason: "set-enabled" });
       notifyCore(CHROME_EVENTS.MM_TOGGLE_ENABLED, String(state.enabled));
       onLog(`agy-multimonitor:set-enabled -> ${state.enabled}`);
       return structuredClone(state);
@@ -452,16 +1048,32 @@ export function createMultiMonitorBridge(onLog = () => {}) {
       if (!partial || typeof partial !== "object") {
         throw new TypeError("updateConfig expects an object");
       }
-      state.config = { ...state.config, ...partial };
-      emitState();
+      const next = sanitizeMultiMonitorConfig({ ...state.config, ...partial });
+      state.config = next;
+      if (Object.prototype.hasOwnProperty.call(partial, "enabled")) {
+        state.enabled = next.enabled;
+      }
+      commitAndSync({ reason: "config-update" });
       onLog("agy-multimonitor:update-config");
       return structuredClone(state);
     },
     swapMonitors: async () => {
+      state.config.activeMonitor = mmOppositeMonitor(state.config.activeMonitor);
       const tmp = state.config.primaryMonitorId;
       state.config.primaryMonitorId = state.config.secondaryMonitorId;
       state.config.secondaryMonitorId = tmp;
-      emitState();
+      if (
+        state.config.primaryDisplayId !== null &&
+        state.config.secondaryDisplayId !== null &&
+        state.config.primaryDisplayId !== state.config.secondaryDisplayId
+      ) {
+        const tmpDisp = state.config.primaryDisplayId;
+        state.config.primaryDisplayId = state.config.secondaryDisplayId;
+        state.config.secondaryDisplayId = tmpDisp;
+      } else {
+        state.config.swapMonitors = !state.config.swapMonitors;
+      }
+      commitAndSync({ reason: "swap" });
       notifyCore(CHROME_EVENTS.MM_SWAP_MONITORS, state.config.primaryMonitorId);
       onLog(
         `agy-multimonitor:swap -> primary=${state.config.primaryMonitorId}, secondary=${state.config.secondaryMonitorId}`
@@ -470,25 +1082,79 @@ export function createMultiMonitorBridge(onLog = () => {}) {
     },
     resnapWindows: async () => {
       state.resnapCount += 1;
-      emitState();
+      commitAndSync({ reason: "resnap" });
       notifyCore(CHROME_EVENTS.MM_RESNAP, String(state.resnapCount));
       onLog(`agy-multimonitor:resnap (count=${state.resnapCount})`);
       return structuredClone(state);
     },
     reportActivity: async (payload) => {
-      if (payload && typeof payload === "object" && payload.conversationId) {
-        state.lastActivity[payload.conversationId] = payload.timestamp || Date.now();
+      if (payload && typeof payload === "object") {
+        if (payload.kind === "run-states" && payload.states && typeof payload.states === "object") {
+          for (const [rawId, runState] of Object.entries(payload.states)) {
+            const sid = String(rawId || "").trim();
+            if (!sid) continue;
+            const prev = state.lastActivity[sid];
+            const base = prev && typeof prev === "object" ? { ...prev } : {};
+            base.runState = typeof runState === "string" ? runState : null;
+            state.lastActivity[sid] = base;
+          }
+          persistState();
+          return { ok: true };
+        }
+        const convId =
+          typeof payload.conversationId === "string" && payload.conversationId.trim()
+            ? payload.conversationId.trim()
+            : typeof payload.id === "string" && payload.id.trim()
+              ? payload.id.trim()
+              : "";
+        if (convId) {
+          const ts = Number.isFinite(Number(payload.timestamp))
+            ? Number(payload.timestamp)
+            : Date.now();
+          if (
+            payload.runState !== undefined ||
+            payload.chatted ||
+            payload.focused ||
+            payload.kind === "chat-sent" ||
+            payload.kind === "focused"
+          ) {
+            const prev = state.lastActivity[convId];
+            const base = prev && typeof prev === "object" ? { ...prev } : {};
+            if (payload.runState !== undefined) {
+              base.runState = typeof payload.runState === "string" ? payload.runState : null;
+            }
+            if (payload.chatted || payload.kind === "chat-sent") base.lastChatAt = ts;
+            if (payload.focused || payload.kind === "focused") base.lastFocusAt = ts;
+            state.lastActivity[convId] = base;
+          } else {
+            state.lastActivity[convId] = ts;
+          }
+          persistState();
+        }
       }
       return { ok: true };
     },
     reportWindowPanes: async (payload) => {
       if (payload && typeof payload === "object") {
-        const side = payload.side === "secondary" ? "secondary" : "primary";
-        if (Array.isArray(payload.panes)) {
-          state.panes[side] = payload.panes.map(String);
+        const rawSide = payload.role || payload.side;
+        const side = rawSide === "secondary" ? "secondary" : "primary";
+        const rawIds = Array.isArray(payload.ids)
+          ? payload.ids
+          : Array.isArray(payload.panes)
+            ? payload.panes
+            : null;
+        if (rawIds) {
+          state.panes[side] = mmDedupeIds(rawIds);
+        }
+        if (typeof payload.focusedId === "string" && payload.focusedId.trim()) {
+          const fId = payload.focusedId.trim();
+          const prev = state.lastActivity[fId];
+          const base = prev && typeof prev === "object" ? { ...prev } : {};
+          base.lastFocusAt = Date.now();
+          state.lastActivity[fId] = base;
         }
       }
-      emitState();
+      commitAndSync({ reason: "report-window-panes" });
       return { ok: true };
     },
     pinConversation: async (conversationId, side) => {
@@ -501,7 +1167,7 @@ export function createMultiMonitorBridge(onLog = () => {}) {
         const target = side === "secondary" ? "secondary" : "primary";
         state.pinned[conversationId] = target;
       }
-      emitState();
+      commitAndSync({ reason: "pin" });
       onLog(`agy-multimonitor:pin ${conversationId} -> ${String(side)}`);
       return structuredClone(state);
     },
@@ -515,32 +1181,54 @@ export function createMultiMonitorBridge(onLog = () => {}) {
       if (!state.panes[dst].includes(conversationId)) {
         state.panes[dst].push(conversationId);
       }
-      emitApplyPanes();
-      emitState();
+      commitAndSync({ applyPanes: true, reason: "move" });
       onLog(`agy-multimonitor:move ${conversationId} -> ${dst}`);
       return structuredClone(state);
     },
     rebalanceNow: async () => {
-      const all = [...new Set([...state.panes.primary, ...state.panes.secondary])];
-      const primary = [];
-      const secondary = [];
-      for (const id of all) {
-        if (state.pinned[id] === "primary") primary.push(id);
-        else if (state.pinned[id] === "secondary") secondary.push(id);
-      }
-      for (const id of all) {
-        if (state.pinned[id]) continue;
-        if (primary.length <= secondary.length) primary.push(id);
-        else secondary.push(id);
-      }
-      state.panes.primary = primary;
-      state.panes.secondary = secondary;
+      const all = mmDedupeIds([...state.panes.primary, ...state.panes.secondary]);
+      const partitioned = mmPartitionIds({
+        allIds: all,
+        pinned: state.pinned,
+        lastActivity: state.lastActivity,
+        config: state.config,
+      });
+      state.panes.primary = partitioned.primary;
+      state.panes.secondary = partitioned.secondary;
       state.rebalanceCount += 1;
-      emitApplyPanes();
-      emitState();
-      notifyCore(CHROME_EVENTS.MM_REBALANCE, `${primary.length}:${secondary.length}`);
-      onLog(`agy-multimonitor:rebalance -> primary=${primary.length}, secondary=${secondary.length}`);
+      commitAndSync({ applyPanes: true, reason: "rebalance" });
+      notifyCore(
+        CHROME_EVENTS.MM_REBALANCE,
+        `${partitioned.primary.length}:${partitioned.secondary.length}`
+      );
+      onLog(
+        `agy-multimonitor:rebalance -> primary=${partitioned.primary.length}, secondary=${partitioned.secondary.length}`
+      );
       return structuredClone(state);
+    },
+    buildPopoutUrl: (popoutOpts = {}) => {
+      const role = MM_VALID_MONITORS.has(popoutOpts.role) ? popoutOpts.role : "secondary";
+      const ids = Array.isArray(popoutOpts.ids) ? popoutOpts.ids : state.panes[role];
+      return buildMultiMonitorPopoutUrl(resolveBaseUrl(popoutOpts.baseUrl), {
+        ...popoutOpts,
+        role,
+        ids,
+        hideSidebar:
+          popoutOpts.hideSidebar !== undefined
+            ? popoutOpts.hideSidebar
+            : role === "secondary" && state.config.hideSecondarySidebar,
+      });
+    },
+    openSecondaryWindow: (openOpts = {}) => {
+      const url = bridge.buildPopoutUrl({ ...openOpts, role: "secondary" });
+      const targetName = openOpts.target || "csg-mm-secondary";
+      const features =
+        openOpts.features || "noopener=no,noreferrer=no,width=1280,height=800";
+      if (typeof window !== "undefined" && typeof window.open === "function") {
+        const win = window.open(url, targetName, features);
+        return { url, opened: Boolean(win), window: win || null };
+      }
+      return { url, opened: false, window: null };
     },
     onStateChange: (callback) => {
       if (typeof callback !== "function") return () => {};
@@ -551,6 +1239,19 @@ export function createMultiMonitorBridge(onLog = () => {}) {
       if (typeof callback !== "function") return () => {};
       applyPanesListeners.add(callback);
       return () => applyPanesListeners.delete(callback);
+    },
+    dispose: () => {
+      stateListeners.clear();
+      applyPanesListeners.clear();
+      if (channel && typeof channel.close === "function") {
+        try {
+          channel.close();
+        } catch {}
+      }
+      channel = null;
+      if (hasWindowStorageEvents && typeof window.removeEventListener === "function") {
+        window.removeEventListener("storage", onStorageEvent);
+      }
     },
   };
 

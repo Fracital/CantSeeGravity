@@ -147,13 +147,13 @@ static const char *model_for_requested_enum(uint32_t v, uint8_t *provider_out) {
 	switch (v) {
 	case 1u:
 		if (provider_out) *provider_out = CSG_ORCH_PROV_ANTIGRAVITY;
-		return "gemini-2.5-pro";
+		return "gemini-4-neon-medium";
 	case 2u:
 		if (provider_out) *provider_out = CSG_ORCH_PROV_GEMINI_CLI;
-		return "gemini-2.5-flash";
+		return "gemini-4-helium-medium";
 	case 3u:
 		if (provider_out) *provider_out = CSG_ORCH_PROV_CLAUDE_CODE;
-		return "claude-sonnet-4-5";
+		return "claude-sonnet-5-5";
 	default:
 		return NULL;
 	}
@@ -199,7 +199,7 @@ static csg_connect_status_t rpc_start_cascade(
 ) {
 	char cascade_id[CSG_ORCH_ID_MAX] = "cascade-rpc-001";
 	char workspace_uri[CSG_ORCH_PATH_MAX] = "file:///workspace";
-	char model_id[CSG_ORCH_MODEL_MAX] = "gemini-2.5-pro";
+	char model_id[CSG_ORCH_MODEL_MAX] = "gemini-4-neon-medium";
 	uint8_t provider_id = CSG_ORCH_PROV_ANTIGRAVITY;
 	bool has_model = false;
 	bool has_provider = false;
@@ -797,9 +797,10 @@ static csg_connect_status_t rpc_get_cascade_model_config_data(
 	uint8_t *resp, size_t cap, size_t *out_len
 ) {
 	(void)req; (void)req_len;
-	model_cfg_entry_t entries[6];
+	model_cfg_entry_t entries[16];
+	const size_t max_entries = sizeof(entries) / sizeof(entries[0]);
 	size_t count = 0u;
-	const char *default_model = "gemini-2.5-pro";
+	const char *default_model = "gemini-4-neon-medium";
 	uint8_t default_provider = CSG_ORCH_PROV_ANTIGRAVITY;
 
 	if (ctx->server && ctx->server->model_id[0] != '\0') {
@@ -813,23 +814,28 @@ static csg_connect_status_t rpc_get_cascade_model_config_data(
 		default_provider = ctx->server->roles.coordinator_provider;
 	}
 
-	append_model_cfg(entries, 6u, &count, default_model, default_provider, true);
+	append_model_cfg(entries, max_entries, &count, default_model, default_provider, true);
 	if (ctx->client && ctx->client->model_id[0] != '\0') {
-		append_model_cfg(entries, 6u, &count, ctx->client->model_id, ctx->client->provider_id, false);
+		append_model_cfg(entries, max_entries, &count, ctx->client->model_id, ctx->client->provider_id, false);
 	}
 	if (ctx->server) {
-		append_model_cfg(entries, 6u, &count, ctx->server->roles.orchestrator_model,
+		append_model_cfg(entries, max_entries, &count, ctx->server->roles.orchestrator_model,
 		                 ctx->server->roles.coordinator_provider, false);
-		append_model_cfg(entries, 6u, &count, ctx->server->roles.executor_model,
+		append_model_cfg(entries, max_entries, &count, ctx->server->roles.executor_model,
 		                 ctx->server->roles.executor_provider, false);
-		append_model_cfg(entries, 6u, &count, ctx->server->roles.subagent_model,
+		append_model_cfg(entries, max_entries, &count, ctx->server->roles.subagent_model,
 		                 ctx->server->roles.subagent_provider, false);
 	}
-	if (count < 2u) {
-		append_model_cfg(entries, 6u, &count, "gemini-2.5-flash", CSG_ORCH_PROV_ANTIGRAVITY, false);
-	}
+	append_model_cfg(entries, max_entries, &count, "gemini-4-neon-medium", CSG_ORCH_PROV_ANTIGRAVITY, false);
+	append_model_cfg(entries, max_entries, &count, "gemini-4-carbon", CSG_ORCH_PROV_ANTIGRAVITY, false);
+	append_model_cfg(entries, max_entries, &count, "gemini-4-helium-medium", CSG_ORCH_PROV_ANTIGRAVITY, false);
+	append_model_cfg(entries, max_entries, &count, "gemini-4-hydrogen-medium", CSG_ORCH_PROV_ANTIGRAVITY, false);
+	append_model_cfg(entries, max_entries, &count, "claude-sonnet-5-5", CSG_ORCH_PROV_CLAUDE_CODE, false);
+	append_model_cfg(entries, max_entries, &count, "persona:kali-catgirl@minimax:MiniMax-M3.1-Flash", CSG_ORCH_PROV_MINIMAX_CODE, false);
+	append_model_cfg(entries, max_entries, &count, "persona:kali-neon@minimax:MiniMax-M4", CSG_ORCH_PROV_MINIMAX_CODE, false);
+	append_model_cfg(entries, max_entries, &count, "persona:kali-helium@minimax:MiniMax-M3.1-Flash", CSG_ORCH_PROV_MINIMAX_CODE, false);
 
-	uint8_t pb[1536];
+	uint8_t pb[4096];
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, pb, sizeof(pb));
 	for (size_t i = 0u; i < count; i++) {

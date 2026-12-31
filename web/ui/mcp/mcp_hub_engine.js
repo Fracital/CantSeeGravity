@@ -1315,12 +1315,13 @@ export function createMcpHubEngine(opts = {}) {
       toolsRes.ok && Array.isArray(toolsRes.result?.tools)
         ? normalizeToolsList(toolsRes.result.tools)
         : server.tools;
+    const toolsError = toolsRes.ok ? null : (toolsRes.error?.message || "tools/list failed");
 
     setServerState(serverId, "connected", {
       enabled: true,
       latencyMs: initRes.latencyMs || toolsRes.latencyMs || null,
       lastConnectedAt: nowMs(),
-      lastError: null,
+      lastError: toolsError,
       needsDaemon: false,
       authRequired: false,
       protocolVersion: initRes.result?.protocolVersion || MCP_PROTOCOL_VERSION,
@@ -1335,6 +1336,8 @@ export function createMcpHubEngine(opts = {}) {
       server: getServer(serverId),
       sessionId: initRes.sessionId || null,
       tools: updatedTools,
+      toolsOk: Boolean(toolsRes.ok),
+      toolsError,
     };
   }
 

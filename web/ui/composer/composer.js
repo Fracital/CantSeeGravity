@@ -143,12 +143,11 @@ function renderAdaptiveFrostCanvas(canvas, cssW, cssH, dpr, _timeSec, cacheState
   }
   const pxW = Math.max(1, Math.round(cssW * dpr));
   const pxH = Math.max(1, Math.round(cssH * dpr));
+  const resized = canvas.width !== pxW || canvas.height !== pxH;
   if (canvas.width !== pxW) canvas.width = pxW;
   if (canvas.height !== pxH) canvas.height = pxH;
   setStyleIfChanged(canvas, "width", `${cssW}px`);
   setStyleIfChanged(canvas, "height", `${cssH}px`);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, cssW, cssH);
 
   const isLight =
     typeof document !== "undefined" &&
@@ -157,18 +156,36 @@ function renderAdaptiveFrostCanvas(canvas, cssW, cssH, dpr, _timeSec, cacheState
   const snowLib = typeof window !== "undefined" ? window.CSGHolidaySnow : null;
   if (!snowLib || typeof snowLib.renderHolidayFrost !== "function") return;
 
-  const hostEl = canvas.parentElement?.parentElement || canvas.parentElement;
-  const cs = hostEl && typeof window !== "undefined" ? window.getComputedStyle(hostEl) : null;
-  const parseRad = (prop) => {
-    const v = cs ? parseFloat(cs[prop]) : NaN;
-    return Number.isFinite(v) && v > 0 ? v : 20;
-  };
-  const trRadius = parseRad("borderTopRightRadius");
-  const blRadius = parseRad("borderBottomLeftRadius");
+  /* Reuse cached corner radii and skip redraws when size/theme are unchanged (zero getComputedStyle per frame). */
+  const dimThemeKey = `${pxW}x${pxH}:${isLight ? "L" : "D"}`;
+  if (cacheState && cacheState.drawnKey === dimThemeKey && !resized && cacheState.canvas) {
+    return;
+  }
+
+  let trRadius = cacheState && cacheState.dimThemeKey === dimThemeKey ? cacheState.trRadius : 20;
+  let blRadius = cacheState && cacheState.dimThemeKey === dimThemeKey ? cacheState.blRadius : 20;
+  if (!cacheState || cacheState.dimThemeKey !== dimThemeKey) {
+    const hostEl = canvas.parentElement?.parentElement || canvas.parentElement;
+    const cs = hostEl && typeof window !== "undefined" ? window.getComputedStyle(hostEl) : null;
+    const parseRad = (prop) => {
+      const v = cs ? parseFloat(cs[prop]) : NaN;
+      return Number.isFinite(v) && v > 0 ? v : 20;
+    };
+    trRadius = parseRad("borderTopRightRadius");
+    blRadius = parseRad("borderBottomLeftRadius");
+    if (cacheState) {
+      cacheState.dimThemeKey = dimThemeKey;
+      cacheState.trRadius = trRadius;
+      cacheState.blRadius = blRadius;
+    }
+  }
   const pal = isLight ? snowLib.FROST_LIGHT_PALETTE : snowLib.FROST_DARK_PALETTE;
 
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
+
   if (cacheState && typeof document !== "undefined") {
-    const key = `${pxW}x${pxH}:${isLight ? "L" : "D"}:${trRadius.toFixed(1)}:${blRadius.toFixed(1)}`;
+    const key = `${dimThemeKey}:${trRadius.toFixed(1)}:${blRadius.toFixed(1)}`;
     if (cacheState.key !== key || !cacheState.canvas) {
       const off = cacheState.canvas || document.createElement("canvas");
       off.width = pxW;
@@ -194,6 +211,7 @@ function renderAdaptiveFrostCanvas(canvas, cssW, cssH, dpr, _timeSec, cacheState
     if (cacheState.canvas) {
       ctx.globalAlpha = 1;
       ctx.drawImage(cacheState.canvas, 0, 0, cssW, cssH);
+      cacheState.drawnKey = dimThemeKey;
     }
   } else {
     snowLib.renderHolidayFrost({
@@ -417,11 +435,11 @@ export class CsgComposerController {
     }
   }
 
-  _syncSnowCanvasDpr() {
+  _syncSnowCanvasDpr(observedW = 0, observedH = 0) {
     if (!this.snowCanvas || !this.snowOverlay) return;
-    const hostW = this.snowOverlay.clientWidth;
+    const hostW = observedW > 0 ? observedW : this.snowOverlay.clientWidth;
     if (!hostW || hostW <= 0) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const ea = document.body.hasAttribute("data-agy-theme") ? 5 : 0;
     const cssW = hostW + 32;
     const cssH = 124;
@@ -449,22 +467,26 @@ export class CsgComposerController {
         this._cardEl = this.rootEl?.querySelector("#csg-composer-card") || this.frostCanvas.parentElement;
       }
       const cardEl = this._cardEl;
-      this._cardCssW = cardEl ? (cardEl.offsetWidth || cardEl.clientWidth || 766) : 766;
-      this._cardCssH = cardEl ? (cardEl.offsetHeight || cardEl.clientHeight || 80) : 80;
+      this._cardCssW = observedW > 0 ? observedW : (cardEl ? (cardEl.clientWidth || 766) : 766);
+      this._cardCssH = observedH > 0 ? observedH : (cardEl ? (cardEl.clientHeight || 80) : 80);
     }
+    const parentEl = this.snowOverlay?.parentElement || this.rootEl;
+    const rawRad = parentEl ? parseFloat(window.getComputedStyle(parentEl).borderTopLeftRadius) : NaN;
+    this._ridgeCornerRadius = Number.isFinite(rawRad) && rawRad > 0 ? rawRad : (ea > 0 ? 21 : 16);
+    this._snowCtx = this.snowCanvas.getContext("2d");
     this._snowSized = true;
   }
 
   _renderSnowFromC(timeSec = 0) {
     if (!this.wasm || !this.snowCanvas) return;
-    const curDpr = Math.min(window.devicePixelRatio || 1, 2);
+    const curDpr = Math.min(window.devicePixelRatio || 1, 1.5);
     if (!this._snowSized || curDpr !== this.snowDpr) {
-      this._syncSnowCanvasDpr();
+      this._syncSnowCanvasDpr(this._lastObservedW || 0, this._lastObservedH || 0);
     }
     if (this.frostCanvas) {
       renderAdaptiveFrostCanvas(this.frostCanvas, this._cardCssW, this._cardCssH, this.snowDpr, timeSec, this._frostCache);
     }
-    const ctx = this.snowCanvas.getContext("2d");
+    const ctx = this._snowCtx || (this._snowCtx = this.snowCanvas.getContext("2d"));
     if (!ctx) return;
 
     const dpr = this.snowDpr;
@@ -495,51 +517,79 @@ export class CsgComposerController {
           driftStrokeRgba: null
         };
 
-    /* 1. Falling flakes packed by C engine csg_snow_pack_vertices() */
+    /* 1. Falling flakes packed by C engine csg_snow_pack_vertices(), batched into 4 alpha buckets */
+    const bucketAlphas = [0.25, 0.5, 0.75, 1.0];
     const count = this.wasm.csg_composer_snow_pack_vertices();
-    const ptr = this.wasm.csg_composer_snow_vertices_ptr();
-    const xyra = new Float32Array(this.wasm.memory.buffer, ptr, count * 4);
-
-    ctx.fillStyle = `rgb(${pal.flakeRgb})`;
-    for (let i = 0; i < count; i++) {
-      const x = xyra[i * 4 + 0] - SNOW_CANVAS_X;
-      const y = xyra[i * 4 + 1] - SNOW_CANVAS_Y;
-      const r = xyra[i * 4 + 2];
-      const baseA = xyra[i * 4 + 3];
-      const topFade = Math.max(0, Math.min(1, y / 22));
-      const botFade = y > ridgeY + 4 ? Math.max(0, Math.min(1, 1 - (y - (ridgeY + 4)) / 18)) : 1;
-      const a = baseA * pal.flakeAlphaScale * topFade * botFade;
-      if (a > 0.01) {
-        ctx.globalAlpha = Math.max(0, Math.min(1, a));
+    if (count > 0) {
+      const ptr = this.wasm.csg_composer_snow_vertices_ptr();
+      const xyra = new Float32Array(this.wasm.memory.buffer, ptr, count * 4);
+      const flakeBuckets = [[], [], [], []];
+      for (let i = 0; i < count; i++) {
+        const x = xyra[i * 4 + 0] - SNOW_CANVAS_X;
+        const y = xyra[i * 4 + 1] - SNOW_CANVAS_Y;
+        const r = xyra[i * 4 + 2];
+        const baseA = xyra[i * 4 + 3];
+        const topFade = Math.max(0, Math.min(1, y / 22));
+        const botFade = y > ridgeY + 4 ? Math.max(0, Math.min(1, 1 - (y - (ridgeY + 4)) / 18)) : 1;
+        const a = baseA * pal.flakeAlphaScale * topFade * botFade;
+        if (a > 0.01) {
+          const bi = a >= 0.8 ? 3 : a >= 0.55 ? 2 : a >= 0.3 ? 1 : 0;
+          flakeBuckets[bi].push(x, y, r);
+        }
+      }
+      ctx.fillStyle = `rgb(${pal.flakeRgb})`;
+      for (let bi = 0; bi < 4; bi++) {
+        const pts = flakeBuckets[bi];
+        if (pts.length === 0) continue;
+        ctx.globalAlpha = bucketAlphas[bi];
         ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
+        for (let i = 0; i < pts.length; i += 3) {
+          const fx = pts[i];
+          const fy = pts[i + 1];
+          const fr = pts[i + 2];
+          ctx.moveTo(fx + fr, fy);
+          ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+        }
         ctx.fill();
       }
     }
 
-    /* 2. Typing/clear puff particles from C engine csg_snow_pack_puffs() */
+    /* 2. Typing/clear puff particles from C engine csg_snow_pack_puffs(), batched into 4 alpha buckets */
     if (typeof this.wasm.csg_composer_snow_pack_puffs === "function") {
       const pCount = this.wasm.csg_composer_snow_pack_puffs();
       if (pCount > 0) {
         const pPtr = this.wasm.csg_composer_snow_puffs_ptr();
         const pXyra = new Float32Array(this.wasm.memory.buffer, pPtr, pCount * 4);
-        ctx.fillStyle = `rgb(${pal.puffRgb})`;
+        const puffBuckets = [[], [], [], []];
         for (let i = 0; i < pCount; i++) {
           const px = pXyra[i * 4 + 0] - SNOW_CANVAS_X;
           const py = pXyra[i * 4 + 1] - SNOW_CANVAS_Y;
           const pr = pXyra[i * 4 + 2];
           const pa = pXyra[i * 4 + 3];
           if (pa > 0.01) {
-            ctx.globalAlpha = Math.max(0, Math.min(1, pa));
-            ctx.beginPath();
-            ctx.arc(px, py, pr, 0, Math.PI * 2);
-            ctx.fill();
+            const bi = pa >= 0.8 ? 3 : pa >= 0.55 ? 2 : pa >= 0.3 ? 1 : 0;
+            puffBuckets[bi].push(px, py, pr);
           }
+        }
+        ctx.fillStyle = `rgb(${pal.puffRgb})`;
+        for (let bi = 0; bi < 4; bi++) {
+          const pts = puffBuckets[bi];
+          if (pts.length === 0) continue;
+          ctx.globalAlpha = bucketAlphas[bi];
+          ctx.beginPath();
+          for (let i = 0; i < pts.length; i += 3) {
+            const px = pts[i];
+            const py = pts[i + 1];
+            const pr = pts[i + 2];
+            ctx.moveTo(px + pr, py);
+            ctx.arc(px, py, pr, 0, Math.PI * 2);
+          }
+          ctx.fill();
         }
       }
     }
 
-    /* 3. Snowdrift ridge verbatim from main.js:20748-20752 (cornerRadiusPx, edgeMargin taper, fde/gde gradient) */
+    /* 3. Snowdrift ridge verbatim from main.js:20748-20752 (cached radius & gradient) */
     ctx.globalAlpha = 1;
     const bins = this.wasm.csg_composer_snow_drift_bins();
     const driftPtr = this.wasm.csg_composer_snow_drift_ptr();
@@ -548,9 +598,7 @@ export class CsgComposerController {
     const hasTheme = document.body.hasAttribute("data-agy-theme");
     const ea = hasTheme ? 5 : 0;
     const hostW = Math.max(2, this.snowCssW - 32);
-    const parentEl = this.snowOverlay?.parentElement || this.rootEl;
-    const rawRad = parentEl ? parseFloat(window.getComputedStyle(parentEl).borderTopLeftRadius) : NaN;
-    const cr = (Number.isFinite(rawRad) && rawRad > 0 ? rawRad : (hasTheme ? 21 : 16)) + ea;
+    const cr = (this._ridgeCornerRadius || (hasTheme ? 21 : 16)) + ea;
     const edgeMargin = Math.min(16, Math.max(8, Math.round(cr * 0.62)));
     const ridgeX = 16 - ea;
     const ridgeW = Math.max(2, Math.round(hostW + ea * 2));
@@ -573,9 +621,15 @@ export class CsgComposerController {
       return raw * taper;
     };
 
-    const grad = ctx.createLinearGradient(0, ridgeY - 12 - 2.4, 0, ridgeY + 3);
-    grad.addColorStop(0, pal.driftTopRgba);
-    grad.addColorStop(1, pal.driftBottomRgba);
+    if (!this._driftGrad || this._driftGradIsLight !== isLight || this._driftGradCtx !== ctx) {
+      const g = ctx.createLinearGradient(0, ridgeY - 12 - 2.4, 0, ridgeY + 3);
+      g.addColorStop(0, pal.driftTopRgba);
+      g.addColorStop(1, pal.driftBottomRgba);
+      this._driftGrad = g;
+      this._driftGradIsLight = isLight;
+      this._driftGradCtx = ctx;
+    }
+    const grad = this._driftGrad;
 
     ctx.beginPath();
     ctx.moveTo(ridgeX + edgeMargin, ridgeY + cornerDropAt(edgeMargin) + 0.6);
@@ -645,7 +699,7 @@ export class CsgComposerController {
           if (nextW <= 0 || (nextW === this._lastObservedW && nextH === this._lastObservedH)) return;
           this._lastObservedW = nextW;
           this._lastObservedH = nextH;
-          this._syncSnowCanvasDpr();
+          this._syncSnowCanvasDpr(nextW, nextH);
           if (this.snowEnabled && this.wasm) this._renderSnowFromC(performance.now() * 0.001);
         });
         this._resizeObserver.observe(target);

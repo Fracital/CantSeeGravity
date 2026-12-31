@@ -921,6 +921,7 @@
       refreshing: false,
       abMode: shouldUseCustom() ? "custom" : "js",
     };
+    const runtimeSecrets = {};
     let spotlightTimer = null;
     let spotlightHovered = false;
     let spotlightHostEl = null;
@@ -1115,6 +1116,102 @@
       return "streamable-http";
     }
 
+    function inferToolRisk(name) {
+      return /(rename|set_|create|destroy|delete|write|deploy|exec|run|purge|reload|playtest)/i.test(String(name || ""))
+        ? "write"
+        : "read";
+    }
+
+    function defaultArgsFromSchema(schema) {
+      if (!schema || typeof schema !== "object" || !schema.properties || typeof schema.properties !== "object") {
+        return {};
+      }
+      const out = {};
+      const keys = Object.keys(schema.properties);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const prop = schema.properties[k];
+        if (!prop || typeof prop !== "object") continue;
+        if (prop.default !== undefined) out[k] = prop.default;
+        else if (prop.type === "boolean") out[k] = false;
+        else if (prop.type === "number" || prop.type === "integer") out[k] = 0;
+        else if (prop.type === "array") out[k] = [];
+        else if (prop.type === "object") out[k] = {};
+        else out[k] = "";
+      }
+      return out;
+    }
+
+    function mergeDiscoveredTools(c, rawTools) {
+      if (!Array.isArray(rawTools)) return c ? c.tools : [];
+      const prevByName = {};
+      const prev = c && Array.isArray(c.tools) ? c.tools : [];
+      for (let i = 0; i < prev.length; i++) {
+        if (prev[i] && prev[i].name) prevByName[prev[i].name] = prev[i];
+      }
+      const out = [];
+      for (let i = 0; i < rawTools.length; i++) {
+        const t = rawTools[i];
+        if (typeof t === "string") {
+          const existing = prevByName[t];
+          out.push(existing || { name: t, description: "MCP tool", risk: inferToolRisk(t), defaultArgs: {}, inputSchema: null });
+        } else if (t && typeof t === "object" && t.name) {
+          const name = String(t.name);
+          const existing = prevByName[name];
+          const schema = t.inputSchema || (existing ? existing.inputSchema : null);
+          out.push({
+            name: name,
+            description: String(t.description || (existing ? existing.description : "") || "MCP tool"),
+            risk: String(t.risk || (existing ? existing.risk : inferToolRisk(name))),
+            defaultArgs: t.defaultArgs || t.exampleArgs || (existing && existing.defaultArgs) || defaultArgsFromSchema(schema),
+            inputSchema: schema,
+          });
+        }
+      }
+      return out;
+    }
+
+    function getTools(c) {
+      if (!c) return [];
+      const engine = getEngine();
+      if (engine && typeof engine.getServer === "function") {
+        const srv = engine.getServer(c.id);
+        if (srv && Array.isArray(srv.tools) && srv.tools.length) {
+          return mergeDiscoveredTools(c, srv.tools);
+        }
+      }
+      return Array.isArray(c.tools) ? c.tools : [];
+    }
+
+    function applyRuntimeAuthToEngine(serverId) {
+      const engine = getEngine();
+      if (!engine || typeof engine.setRuntimeAuthHeaders !== "function") return;
+      const secretMap = runtimeSecrets[serverId];
+      if (!secretMap) {
+        try { engine.setRuntimeAuthHeaders(serverId, null); } catch (_) {}
+        return;
+      }
+      const headers = {};
+      const keys = Object.keys(secretMap);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const v = String(secretMap[k] || "").trim();
+        if (!v) continue;
+        if (/^authorization$/i.test(k)) {
+          headers.Authorization = /^bearer\s+/i.test(v) ? v : ("Bearer " + v);
+        } else if (/^x-[a-z0-9-]+$/i.test(k)) {
+          headers[k] = v;
+        } else if (/token|api[_-]?key|secret|auth/i.test(k)) {
+          headers.Authorization = /^bearer\s+/i.test(v) ? v : ("Bearer " + v);
+        } else {
+          headers["X-" + k.replace(/[^a-zA-Z0-9-]/g, "-")] = v;
+        }
+      }
+      try {
+        engine.setRuntimeAuthHeaders(serverId, Object.keys(headers).length ? headers : null);
+      } catch (_) {}
+    }
+
     function syncCustomToEngine(norm) {
       const engine = getEngine();
       if (!engine || typeof engine.addCustomServer !== "function" || !norm) return;
@@ -1128,12 +1225,14 @@
           command: norm.command || "",
         });
       } catch (_) {}
+      applyRuntimeAuthToEngine(norm.id);
     }
 
     async function connectServer(id) {
       const c = getConnector(id);
       if (!c) return;
       if (c.isCustom) syncCustomToEngine(c);
+      else applyRuntimeAuthToEngine(c.id);
       state.statuses[id] = "connecting";
       const t0 = Date.now();
       pushLog(id, "TX", "initialize", 1, null, { client: "darkmatter", protocolVersion: "2025-03-26" });
@@ -1146,13 +1245,27 @@
           const ms = Date.now() - t0;
           state.latencies[id] = ms;
           if (res && res.ok === false) {
-            state.statuses[id] = res.needsDaemon ? "needs-daemon" : "error";
+            state.statuses[id] = res.authRequired
+              ? "auth-required"
+              : res.needsDaemon
+                ? "needs-daemon"
+                : "error";
             pushLog(id, "ERR", "initialize", 1, ms, { error: res.error || "Connection failed" });
             showToast(c.name + ": " + (res.error || "failed to connect"));
           } else {
             state.statuses[id] = "connected";
-            pushLog(id, "RX", "initialize", 1, ms, { ok: true, tools: c.tools.length });
-            showToast(c.name + " connected (" + ms + " ms)");
+            if (res && Array.isArray(res.tools) && res.tools.length) {
+              c.tools = mergeDiscoveredTools(c, res.tools);
+            }
+            const liveTools = getTools(c);
+            pushLog(id, "RX", "initialize", 1, ms, { ok: true, tools: liveTools.length });
+            if (res && res.toolsOk === false && res.toolsError) {
+              pushLog(id, "ERR", "tools/list", 2, ms, { error: res.toolsError });
+              showToast(c.name + " connected (tools/list failed)");
+            } else {
+              pushLog(id, "RX", "tools/list", 2, ms, { count: liveTools.length, tools: liveTools.map(function (t) { return t.name; }) });
+              showToast(c.name + " connected (" + liveTools.length + " tools, " + ms + " ms)");
+            }
           }
         } catch (err) {
           const ms = Date.now() - t0;
@@ -1175,6 +1288,37 @@
       render();
     }
 
+    async function refreshServerTools(id) {
+      const c = getConnector(id);
+      if (!c) return;
+      if (c.isCustom) syncCustomToEngine(c);
+      else applyRuntimeAuthToEngine(c.id);
+      const t0 = Date.now();
+      pushLog(id, "TX", "tools/list", 2, null, {});
+      const engine = getEngine();
+      if (engine && typeof engine.refreshTools === "function") {
+        try {
+          const res = await engine.refreshTools(id);
+          const ms = (res && typeof res.latencyMs === "number") ? res.latencyMs : (Date.now() - t0);
+          if (res && res.ok !== false && Array.isArray(res.tools)) {
+            c.tools = mergeDiscoveredTools(c, res.tools);
+            pushLog(id, "RX", "tools/list", 2, ms, { count: c.tools.length, tools: c.tools.map(function (t) { return t.name; }) });
+            showToast(c.name + ": discovered " + c.tools.length + " tools");
+          } else {
+            pushLog(id, "ERR", "tools/list", 2, ms, { error: (res && res.error && res.error.message) || (res && res.error) || "tools/list failed" });
+            showToast(c.name + ": tools/list failed");
+          }
+        } catch (err) {
+          pushLog(id, "ERR", "tools/list", 2, Date.now() - t0, { error: err && err.message ? err.message : "Error" });
+          showToast(c.name + ": tools/list error");
+        }
+      } else {
+        pushLog(id, "ERR", "tools/list", 2, Date.now() - t0, { error: "MCP hub engine not loaded yet" });
+        showToast("Engine loading; retry shortly");
+      }
+      render();
+    }
+
     async function disconnectServer(id) {
       const c = getConnector(id);
       if (!c) return;
@@ -1192,6 +1336,8 @@
     async function pingServer(id) {
       const c = getConnector(id);
       if (!c) return;
+      if (c.isCustom) syncCustomToEngine(c);
+      else applyRuntimeAuthToEngine(c.id);
       const t0 = Date.now();
       pushLog(id, "TX", "ping", 2, null, {});
       const engine = getEngine();
@@ -1266,6 +1412,9 @@
         return;
       }
 
+      const c = getConnector(serverId);
+      if (c && c.isCustom) syncCustomToEngine(c);
+      else if (c) applyRuntimeAuthToEngine(c.id);
       const t0 = Date.now();
       pushLog(serverId, "TX", "tools/call", 3, null, { name: tool.name, arguments: parsedArgs });
       const engine = getEngine();
@@ -1409,8 +1558,9 @@
       ) {
         return true;
       }
-      for (let i = 0; i < c.tools.length; i++) {
-        if (c.tools[i].name.toLowerCase().includes(q)) return true;
+      const tools = getTools(c);
+      for (let i = 0; i < tools.length; i++) {
+        if (tools[i].name.toLowerCase().includes(q)) return true;
       }
       return false;
     }
@@ -1789,7 +1939,7 @@
           ["Transport", c.transport],
           ["Endpoint", c.endpoint || c.command || "Local stdio"],
           ["Latency", typeof lat === "number" ? Math.round(lat) + " ms" : "--"],
-          ["Tools", String(c.tools.length)],
+          ["Tools", String(getTools(c).length)],
         ];
         for (let i = 0; i < kvRows.length; i++) {
           const row = el(doc, "div", { className: "csg-mh-kv-row" });
@@ -1840,6 +1990,7 @@
       }
 
       if (state.drawerTab === "tools") {
+        const bar = el(doc, "div", { className: "csg-mh-action-row" });
         const search = el(doc, "input", {
           type: "search",
           className: "csg-mh-input",
@@ -1851,15 +2002,33 @@
           state.toolSearch = ev.target.value;
           render();
         });
-        body.appendChild(search);
+        const bRefresh = el(doc, "button", {
+          type: "button",
+          className: "csg-mh-btn csg-mh-btn-sm",
+          "data-testid": "mcp-action-refresh-tools",
+        }, "Refresh Tools");
+        bRefresh.addEventListener("click", function () { refreshServerTools(c.id); });
+        bar.appendChild(search);
+        bar.appendChild(bRefresh);
+        body.appendChild(bar);
 
         const q = state.toolSearch.trim().toLowerCase();
-        const filtered = c.tools.filter(function (t) {
+        const allTools = getTools(c);
+        const filtered = allTools.filter(function (t) {
           return !q || t.name.toLowerCase().includes(q) || t.description.toLowerCase().includes(q);
         });
 
         if (!filtered.length) {
-          body.appendChild(el(doc, "div", { className: "csg-mh-empty" }, "No tools match your search."));
+          body.appendChild(
+            el(
+              doc,
+              "div",
+              { className: "csg-mh-empty" },
+              q
+                ? "No tools match your search."
+                : "No tools discovered yet. Click Connect or Refresh Tools to run tools/list."
+            )
+          );
           return body;
         }
 
@@ -1964,7 +2133,16 @@
           });
           input.addEventListener("change", function (ev) {
             if (!state.authDrafts[c.id]) state.authDrafts[c.id] = {};
-            state.authDrafts[c.id][k] = Boolean(ev.target.value);
+            if (!runtimeSecrets[c.id]) runtimeSecrets[c.id] = {};
+            const val = String(ev.target.value || "").trim();
+            if (val && val !== "************") {
+              runtimeSecrets[c.id][k] = val;
+              state.authDrafts[c.id][k] = true;
+            } else if (!val) {
+              delete runtimeSecrets[c.id][k];
+              state.authDrafts[c.id][k] = false;
+            }
+            applyRuntimeAuthToEngine(c.id);
           });
           f.appendChild(input);
           envPanel.appendChild(f);
@@ -2100,8 +2278,9 @@
       const panel = el(doc, "div", { className: "csg-mh-panel" });
       panel.appendChild(el(doc, "h3", { className: "csg-mh-panel-title" }, "Per-Tool Permissions"));
       panel.appendChild(el(doc, "p", { className: "csg-mh-hint" }, "Read tools default to Allow. Write, exec, and destructive tools default to Ask."));
-      for (let i = 0; i < c.tools.length; i++) {
-        const tool = c.tools[i];
+      const permTools = getTools(c);
+      for (let i = 0; i < permTools.length; i++) {
+        const tool = permTools[i];
         const current = getPerm(c.id, tool);
         const row = el(doc, "div", { className: "csg-mh-perm-row" });
         const left = el(doc, "div", null);

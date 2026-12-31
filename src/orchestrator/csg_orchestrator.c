@@ -88,7 +88,7 @@ csg_err_t csg_orch_client_start_cascade(
 	copy_str(c->conversation_id, sizeof(c->conversation_id), cascade_id);
 	c->provider_id = provider_id;
 	c->perm_preset = perm_preset;
-	copy_str(c->model_id, sizeof(c->model_id), model_id ? model_id : "gemini-2.5-pro");
+	copy_str(c->model_id, sizeof(c->model_id), model_id ? model_id : "gemini-4-neon-medium");
 
 	csg_orch_frame_t f;
 	memset(&f, 0, sizeof(f));
@@ -914,7 +914,7 @@ void csg_orch_server_init(
 void csg_orch_roles_init_default(csg_orch_model_roles_t *roles) {
 	if (!roles) return;
 	memset(roles, 0, sizeof(*roles));
-	copy_str(roles->orchestrator_model, sizeof(roles->orchestrator_model), "gemini-2.5-pro");
+	copy_str(roles->orchestrator_model, sizeof(roles->orchestrator_model), "gemini-4-neon-medium");
 	copy_str(roles->executor_model, sizeof(roles->executor_model), "gemini-2.5-flash");
 	copy_str(roles->subagent_model, sizeof(roles->subagent_model), "gemini-2.5-flash");
 	roles->coordinator_provider = CSG_ORCH_PROV_ANTIGRAVITY;
