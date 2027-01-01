@@ -18,8 +18,8 @@
   const PROFILE_STORAGE_KEY = "csg.profile.v1";
   const PUTER_STORAGE_KEY = "csg.puter.account.v1";
   const USAGE_LEDGER_KEY = "csg.usage.ledger.v1";
-  const DEFAULT_AVATAR_SRC = "/ui/accounts/avatar.png";
-  const DEFAULT_GUEST_NAME = "Darcy Reed";
+  const DEFAULT_AVATAR_SRC = "/brand/svg/favicon.svg";
+  const DEFAULT_GUEST_NAME = "Guest";
   const DEFAULT_GUEST_TIER = "Guest";
   const USAGE_WINDOW_5H_MS = 5 * 60 * 60 * 1000;
   const USAGE_WINDOW_WK_MS = 7 * 24 * 60 * 60 * 1000;

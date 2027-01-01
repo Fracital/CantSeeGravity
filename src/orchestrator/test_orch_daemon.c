@@ -1794,6 +1794,201 @@ int main(void) {
 		assert(c_ext == 404);
 	}
 
+	/* Wave 63: firejail validation (dotfile jail, empty jail on /exec, bad projectPath) + workspaceProjects cap */
+	{
+		assert(http_req_local(port, "POST", "/api/firejail/create", NULL, post_hdrs,
+		                      "{\"name\":\".hidden\"}", resp, sizeof(resp)) == 400);
+		assert(http_req_local(port, "POST", "/api/firejail/exec", NULL, post_hdrs,
+		                      "{\"jail\":\".hidden\",\"cmd\":[\"pwd\"]}", resp, sizeof(resp)) == 400);
+		assert(http_req_local(port, "POST", "/api/firejail/exec", NULL, post_hdrs,
+		                      "{\"jail\":\"\",\"cmd\":[\"pwd\"]}", resp, sizeof(resp)) == 400);
+		assert(http_req_local(port, "POST", "/api/firejail/create", NULL, post_hdrs,
+		                      "{\"name\":\"badproj\",\"projectPath\":\"/etc/../etc\"}", resp, sizeof(resp)) == 400);
+		assert(http_req_local(port, "POST", "/api/firejail/create", NULL, post_hdrs,
+		                      "{\"name\":\"badproj2\",\"projectPath\":\"/nonexistent/path/csg-w63\"}", resp, sizeof(resp)) == 400);
+		assert(http_req_local(port, "POST", "/api/firejail/save", NULL, post_hdrs,
+		                      "{\"name\":\"badproj3\",\"projectPath\":\"/etc/../etc\"}", resp, sizeof(resp)) == 400);
+
+		/* Non-WS /connect-websocket returns 426 Upgrade Required */
+		int c_ws426 = http_req_local(port, "GET", "/connect-websocket", NULL,
+		                             "Accept: text/html\r\n", NULL, resp, sizeof(resp));
+		assert(c_ws426 == 426);
+		assert(strstr(resp, "Upgrade: websocket") != NULL);
+		assert(strstr(resp, "websocket_upgrade_required") != NULL);
+
+		/* workspaceProjects returns > 32 entries when > 32 dirs exist in $HOME/src */
+		char src_dir[160];
+		snprintf(src_dir, sizeof(src_dir), "%s/src", getenv("HOME") ? getenv("HOME") : "/home/dev");
+		if (http_get_local(port, "/api/firejail/jails", resp, sizeof(resp)) == 200) {
+			const char *wp = strstr(resp, "\"workspaceProjects\":[");
+			assert(wp != NULL);
+			size_t wp_count = 0u;
+			const char *p = wp;
+			const char *end = strchr(wp, ']');
+			while (p && end && p < end) {
+				const char *hit = strstr(p, "{\"name\":\"");
+				if (!hit || hit >= end) break;
+				wp_count++;
+				p = hit + 9;
+			}
+			DIR *sd = opendir(src_dir);
+			size_t fs_dirs = 0u;
+			if (sd) {
+				struct dirent *sent;
+				while ((sent = readdir(sd)) != NULL) {
+					if (sent->d_name[0] == '.') continue;
+					fs_dirs++;
+				}
+				closedir(sd);
+			}
+			if (fs_dirs > 32u) {
+				assert(wp_count > 32u);
+			}
+		}
+	}
+
+	/* P0 owner auth zero-leak gate verification on a dedicated child daemon */
+	{
+		static const char k_test_secret[] = "csg-w63-test-owner-secret-value-9f8e7d";
+		uint16_t aport = pick_free_port();
+		pid_t achild = fork();
+		assert(achild >= 0);
+		if (achild == 0) {
+			char pbuf[16];
+			snprintf(pbuf, sizeof(pbuf), "%u", (unsigned)aport);
+			setenv("CSG_OWNER_AUTH_SECRET", k_test_secret, 1);
+			char *aargv[] = {
+				"csg_orch_daemon", "--bind", "127.0.0.1", "--port", pbuf,
+				"--mcp-bin", "/nonexistent/holywisp-mcp", NULL
+			};
+			_exit(csg_orch_daemon_main(7, aargv));
+		}
+		int aready = 0;
+		for (int i = 0; i < 60; i++) {
+			if (http_get_local(aport, "/healthz", resp, sizeof(resp)) == 200) {
+				aready = 1;
+				break;
+			}
+			struct timespec ts = { 0, 50000000L };
+			nanosleep(&ts, NULL);
+		}
+		assert(aready == 1);
+
+		const char *ext_hdrs = "X-Real-IP: 203.0.113.42\r\nX-Forwarded-For: 203.0.113.42\r\n";
+		const char *ext_html_hdrs = "X-Real-IP: 203.0.113.42\r\nX-Forwarded-For: 203.0.113.42\r\nAccept: text/html\r\n";
+
+		/* Unauthenticated external requests fail closed */
+		assert(http_req_local(aport, "GET", "/api/auth/owner-status", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"authenticated\":false") != NULL);
+		assert(strstr(resp, "no-store") != NULL);
+
+		assert(http_req_local(aport, "GET", "/api/firejail/jails", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 401);
+		assert(http_req_local(aport, "POST", "/exa.language_server_pb.LanguageServerService/GetUserStatus", "kali.best",
+		                      "X-Real-IP: 203.0.113.42\r\nContent-Type: application/json\r\n", "{}", resp, sizeof(resp)) == 401);
+		assert(http_req_local(aport, "GET", "/_agy/status", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 401);
+		assert(http_req_local(aport, "GET", "/connect-websocket", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 401);
+		assert(http_req_local(aport, "GET", "/main.js", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 401);
+
+		/* GET / JSON vs HTML zero-leak check */
+		assert(http_req_local(aport, "GET", "/", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "{\"ok\":true,\"service\":\"darkmatter\"}") != NULL);
+		assert(strstr(resp, "csg_orch_daemon") == NULL);
+		assert(strstr(resp, "upstream_antigravity_deps") == NULL);
+
+		assert(http_req_local(aport, "GET", "/health", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "mcp_server") == NULL);
+
+		static char html_resp[262144];
+		assert(http_req_local(aport, "GET", "/", "kali.best", ext_html_hdrs, NULL, html_resp, sizeof(html_resp)) == 200);
+		assert(strstr(html_resp, "no-store") != NULL);
+		assert(strstr(html_resp, "Darcy") == NULL);
+		assert(strstr(html_resp, "darcy") == NULL);
+		assert(strstr(html_resp, "jetski") == NULL);
+		assert(strstr(html_resp, "Jetski") == NULL);
+		assert(strstr(html_resp, "productName") == NULL);
+		assert(strstr(html_resp, "/owner-login") != NULL);
+
+		/* Owner login page reachable */
+		assert(http_req_local(aport, "GET", "/owner-login", "kali.best", ext_html_hdrs, NULL, resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "Owner key") != NULL);
+		assert(strstr(resp, "no-store") != NULL);
+
+		/* Public static guest assets (including root JS/WASM) remain reachable */
+		assert(http_req_local(aport, "GET", "/manifest.webmanifest", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 200);
+		assert(http_req_local(aport, "GET", "/brand/svg/darkmatter-logo.svg", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 200);
+		assert(http_req_local(aport, "GET", "/holiday_snow.js", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "application/javascript") != NULL);
+		assert(http_req_local(aport, "GET", "/csg_runtime.js", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 200);
+		assert(http_req_local(aport, "GET", "/profile_dropdown.js", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 200);
+		assert(http_req_local(aport, "GET", "/shell_hydrate.js", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 200);
+		assert(http_req_local(aport, "GET", "/cantseegravity.wasm", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "application/wasm") != NULL);
+		assert(http_req_local(aport, "GET", "/csg_hot.wasm", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 200);
+		assert(http_req_local(aport, "GET", "/csg_dusk.wasm", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 200);
+		assert(http_req_local(aport, "GET", "/dist_manifest.json", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 200);
+		assert(http_req_local(aport, "GET", "/css_integrity.json", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 200);
+
+		/* Bad secret -> 401 and no Set-Cookie */
+		const char *login_hdrs = "X-Real-IP: 203.0.113.42\r\nOrigin: https://kali.best\r\nContent-Type: application/json\r\n";
+		assert(http_req_local(aport, "POST", "/api/auth/owner-login", "kali.best", login_hdrs,
+		                      "{\"secret\":\"wrong-secret\"}", resp, sizeof(resp)) == 401);
+		assert(strstr(resp, "Set-Cookie:") == NULL);
+
+		/* Cross-origin login rejected with 403 */
+		assert(http_req_local(aport, "POST", "/api/auth/owner-login", "kali.best",
+		                      "X-Real-IP: 203.0.113.42\r\nOrigin: https://evil.example\r\nContent-Type: application/json\r\n",
+		                      "{\"secret\":\"wrong-secret\"}", resp, sizeof(resp)) == 403);
+
+		/* Right secret -> 200 + __Host-csg_session cookie */
+		char ok_body[160];
+		snprintf(ok_body, sizeof(ok_body), "{\"secret\":\"%s\"}", k_test_secret);
+		assert(http_req_local(aport, "POST", "/api/auth/owner-login", "kali.best", login_hdrs,
+		                      ok_body, resp, sizeof(resp)) == 200);
+		const char *sc = strstr(resp, "Set-Cookie: __Host-csg_session=");
+		assert(sc != NULL);
+		assert(strstr(sc, "HttpOnly") != NULL);
+		assert(strstr(sc, "Secure") != NULL);
+		assert(strstr(sc, "SameSite=Strict") != NULL);
+		char cookie_hdr[320] = "";
+		const char *val_start = sc + strlen("Set-Cookie: ");
+		const char *val_end = strchr(val_start, ';');
+		assert(val_end != NULL);
+		snprintf(cookie_hdr, sizeof(cookie_hdr),
+		         "X-Real-IP: 203.0.113.42\r\nCookie: %.*s\r\n",
+		         (int)(val_end - val_start), val_start);
+
+		/* Authenticated external requests succeed */
+		assert(http_req_local(aport, "GET", "/api/auth/owner-status", "kali.best", cookie_hdr, NULL, resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"authenticated\":true") != NULL);
+		assert(http_req_local(aport, "GET", "/api/firejail/jails", "kali.best", cookie_hdr, NULL, resp, sizeof(resp)) == 200);
+		assert(http_req_local(aport, "GET", "/connect-websocket", "kali.best", cookie_hdr, NULL, resp, sizeof(resp)) == 426);
+
+		/* Bearer token auth works on external requests */
+		char bearer_hdr[320];
+		snprintf(bearer_hdr, sizeof(bearer_hdr),
+		         "X-Real-IP: 203.0.113.42\r\nAuthorization: Bearer %s\r\n", k_test_secret);
+		assert(http_req_local(aport, "GET", "/api/firejail/jails", "kali.best", bearer_hdr, NULL, resp, sizeof(resp)) == 200);
+
+		/* Logout clears cookies */
+		assert(http_req_local(aport, "POST", "/api/auth/owner-logout", "kali.best", login_hdrs,
+		                      "{}", resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "Set-Cookie: __Host-csg_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0") != NULL);
+		assert(strstr(resp, "Set-Cookie: csg_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0") != NULL);
+
+		/* Rate limit: 5 failed logins -> 6th returns 429 */
+		const char *rl_hdrs = "X-Real-IP: 198.51.100.9\r\nOrigin: https://kali.best\r\nContent-Type: application/json\r\n";
+		for (int i = 0; i < 5; i++) {
+			assert(http_req_local(aport, "POST", "/api/auth/owner-login", "kali.best", rl_hdrs,
+			                      "{\"secret\":\"bad\"}", resp, sizeof(resp)) == 401);
+		}
+		assert(http_req_local(aport, "POST", "/api/auth/owner-login", "kali.best", rl_hdrs,
+		                      "{\"secret\":\"bad\"}", resp, sizeof(resp)) == 429);
+
+		kill(achild, SIGTERM);
+		int ast = 0;
+		waitpid(achild, &ast, 0);
+	}
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);
@@ -1803,6 +1998,6 @@ int main(void) {
 	unlink(prompt_test_path);
 	unlink(jails_test_path);
 
-	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok plugin_assets=ok\n");
+	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok plugin_assets=ok wave63_owner_auth=ok\n");
 	return 0;
 }
