@@ -13843,45 +13843,73 @@ static bool try_serve_brand_logo(int cfd, const char *method, const char *raw_pa
 	bool is_get = (strcmp(method, "GET") == 0);
 	bool is_head = (strcmp(method, "HEAD") == 0);
 	if (!is_get && !is_head) return false;
-	if (!raw_path || strcmp(raw_path, "/brand/svg/darkmatter-logo.svg") != 0) return false;
+	if (!raw_path) return false;
 
-	static const char *const k_candidates[] = {
-		"/home/dev/src/CantSeeGravity/web/ui/brand/svg/darkmatter-logo.svg",
-		"/home/dev/src/CantSeeGravity/dist/web/brand/svg/darkmatter-logo.svg",
-		"/home/dev/src/CantSeeGravity/dist/web/ui/brand/svg/darkmatter-logo.svg",
-		"web/ui/brand/svg/darkmatter-logo.svg",
-		"dist/web/brand/svg/darkmatter-logo.svg",
+	const char *rel = NULL;
+	const char *mime = NULL;
+	if (strcmp(raw_path, "/brand/svg/darkmatter-logo.svg") == 0) {
+		rel = "brand/svg/darkmatter-logo.svg";
+		mime = "image/svg+xml; charset=utf-8";
+	} else if (strcmp(raw_path, "/brand/svg/favicon.svg") == 0) {
+		rel = "brand/svg/favicon.svg";
+		mime = "image/svg+xml; charset=utf-8";
+	} else if (strcmp(raw_path, "/favicon.ico") == 0) {
+		rel = "favicon.ico";
+		mime = "image/x-icon";
+	} else if (strcmp(raw_path, "/apple-touch-icon.png") == 0) {
+		rel = "apple-touch-icon.png";
+		mime = "image/png";
+	} else if (strcmp(raw_path, "/manifest.webmanifest") == 0) {
+		rel = "manifest.webmanifest";
+		mime = "application/manifest+json; charset=utf-8";
+	} else if (strncmp(raw_path, "/pwa/icons/", 11u) == 0 &&
+	           strstr(raw_path, "..") == NULL && strchr(raw_path + 11u, '/') == NULL) {
+		rel = raw_path + 1u;
+		const char *dot = strrchr(raw_path, '.');
+		if (dot && strcasecmp(dot, ".png") == 0) mime = "image/png";
+		else if (dot && strcasecmp(dot, ".svg") == 0) mime = "image/svg+xml; charset=utf-8";
+		else if (dot && strcasecmp(dot, ".ico") == 0) mime = "image/x-icon";
+		else return false;
+	} else {
+		return false;
+	}
+
+	static const char *const k_roots[] = {
+		"/home/dev/src/CantSeeGravity/dist/web",
+		"/home/dev/src/CantSeeGravity/web/ui",
+		"dist/web",
+		"web/ui",
 		NULL
 	};
 
-	const char *chosen = NULL;
-	char web_buf[1024];
+	char chosen[1024] = "";
 	struct stat st;
 	const char *web_root = csg_resolve_web_root();
 	if (web_root) {
-		int wn = snprintf(web_buf, sizeof(web_buf), "%s/brand/svg/darkmatter-logo.svg", web_root);
-		if (wn > 0 && (size_t)wn < sizeof(web_buf) && stat(web_buf, &st) == 0 && S_ISREG(st.st_mode)) {
-			chosen = web_buf;
+		int wn = snprintf(chosen, sizeof(chosen), "%s/%s", web_root, rel);
+		if (wn <= 0 || (size_t)wn >= sizeof(chosen) || stat(chosen, &st) != 0 || !S_ISREG(st.st_mode)) {
+			chosen[0] = '\0';
 		}
 	}
-	for (size_t i = 0u; !chosen && k_candidates[i] != NULL; ++i) {
-		if (stat(k_candidates[i], &st) == 0 && S_ISREG(st.st_mode)) {
-			chosen = k_candidates[i];
+	for (size_t i = 0u; chosen[0] == '\0' && k_roots[i] != NULL; ++i) {
+		int wn = snprintf(chosen, sizeof(chosen), "%s/%s", k_roots[i], rel);
+		if (wn <= 0 || (size_t)wn >= sizeof(chosen) || stat(chosen, &st) != 0 || !S_ISREG(st.st_mode)) {
+			chosen[0] = '\0';
 		}
 	}
-	if (!chosen) {
-		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"brand_logo_not_found\"}");
+	if (chosen[0] == '\0') {
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"brand_asset_not_found\"}");
 		return true;
 	}
 
 	int fd = open(chosen, O_RDONLY);
 	if (fd < 0) {
-		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"brand_logo_unreadable\"}");
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"brand_asset_unreadable\"}");
 		return true;
 	}
 	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
 		close(fd);
-		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"brand_logo_invalid\"}");
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"brand_asset_invalid\"}");
 		return true;
 	}
 
@@ -13889,12 +13917,12 @@ static bool try_serve_brand_logo(int cfd, const char *method, const char *raw_pa
 	int hlen = snprintf(
 		hdr, sizeof(hdr),
 		"HTTP/1.1 200 OK\r\n"
-		"Content-Type: image/svg+xml; charset=utf-8\r\n"
+		"Content-Type: %s\r\n"
 		"Content-Length: %lld\r\n"
 		"X-Content-Type-Options: nosniff\r\n"
-		"Cache-Control: public, max-age=3600\r\n"
+		"Cache-Control: public, max-age=86400\r\n"
 		"Connection: close\r\n\r\n",
-		(long long)st.st_size
+		mime, (long long)st.st_size
 	);
 	if (hlen > 0 && (size_t)hlen < sizeof(hdr)) {
 		(void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
@@ -14468,20 +14496,54 @@ static void send_root_html(int cfd) {
 								}
 							}
 						}
+						/* Strip upstream <link rel="icon" ...> tag (respecting quotes around inline SVG data URI). */
+						for (;;) {
+							char *icon_hit = strstr(raw, "rel=\"icon\"");
+							if (!icon_hit) break;
+							char *tag_start = icon_hit;
+							while (tag_start > raw && *tag_start != '<') --tag_start;
+							if (*tag_start != '<') break;
+							char *tag_end = NULL;
+							char quote = '\0';
+							for (char *p = tag_start; *p != '\0'; ++p) {
+								if (quote != '\0') {
+									if (*p == quote) quote = '\0';
+								} else if (*p == '"' || *p == '\'') {
+									quote = *p;
+								} else if (*p == '>') {
+									tag_end = p;
+									break;
+								}
+							}
+							if (!tag_end) break;
+							size_t drop = (size_t)(tag_end - tag_start) + 1u;
+							size_t tail_len = strlen(tag_end + 1u);
+							memmove(tag_start, tag_end + 1u, tail_len + 1u);
+							rd -= drop;
+						}
 						char rev[160];
 						csg_compute_patch_rev(rev, sizeof(rev));
 						char cfg[4096];
 						int cfg_len = snprintf(
 							cfg, sizeof(cfg),
-							"<link rel=\"icon\" type=\"image/svg+xml\" href=\"/brand/svg/darkmatter-logo.svg\">\n"
+							"<meta name=\"theme-color\" content=\"#05000a\">\n"
+							"<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">\n"
+							"<meta name=\"apple-mobile-web-app-title\" content=\"Darkmatter\">\n"
+							"<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">\n"
+							"<link rel=\"manifest\" href=\"/manifest.webmanifest\">\n"
+							"<link rel=\"icon\" type=\"image/svg+xml\" href=\"/brand/svg/favicon.svg\">\n"
+							"<link rel=\"icon\" href=\"/favicon.ico\" sizes=\"any\">\n"
+							"<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/apple-touch-icon.png\">\n"
 							"<style id=\"dm-first-paint\">"
-							":root,html,body{color-scheme:dark;background-color:#05000a;"
+							":root,html,body{color-scheme:dark;"
 							"--agy-theme-bg:#05000a;--agy-theme-sidebar:#09000c;"
 							"--agy-theme-accent:#d6006c;--agy-theme-ribbon:#7a003f;"
 							"--background:#05000a;--sidebar:#09000c;--primary:#d6006c;}"
-							"html,body{background-image:radial-gradient(85%% 75%% at 88%% 12%%,"
+							"html:not(.agy-bg-active),html:not(.agy-bg-active) body{"
+							"background-color:#05000a !important;"
+							"background-image:radial-gradient(85%% 75%% at 88%% 12%%,"
 							"rgba(164,0,84,0.42) 0%%,rgba(72,0,42,0.24) 38%%,"
-							"rgba(18,0,16,0.92) 72%%,#05000a 100%%);}"
+							"rgba(18,0,16,0.92) 72%%,#05000a 100%%) !important;}"
 							"</style>\n"
 							"<script>(function(){var dm=function(v){var s=String(v||'');"
 							"return /jetski\\s*web|antigravity/i.test(s)||!s.trim()?'Darkmatter':s;};"
@@ -14494,6 +14556,7 @@ static void send_root_html(int cfd) {
 							"var t=document.querySelector('title');if(t)mo.observe(t,{childList:true,characterData:true,subtree:true});}catch(_){}"
 							"})();</script>\n"
 							"<script>window.__APP_CONFIG__={\"csrfToken\":\"%s\",\"productName\":\"antigravity\",\"devMode\":false};</script>\n"
+							"<link rel=\"preload\" as=\"script\" href=\"/main.js?v=ab5ba791\">\n"
 							"<link rel=\"preload\" as=\"script\" href=\"/ag-mods/backgrounds.js?v=%s\">\n"
 							"<link rel=\"preload\" as=\"script\" href=\"/ag-mods/tabStrip.js?v=%s\">\n"
 							"<link rel=\"preload\" as=\"script\" href=\"/ag-mods/live.js?v=%s\">\n"
