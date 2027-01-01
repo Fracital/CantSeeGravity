@@ -1265,23 +1265,27 @@
     visibility: visible !important;
     pointer-events: auto !important;
     align-items: center !important;
-    justify-content: safe center !important;
-    flex-wrap: nowrap !important;
+    justify-content: center !important;
+    flex-wrap: wrap !important;
     gap: 5px;
     width: 100%;
     position: relative;
     z-index: 1;
     margin-inline: auto;
-    margin-top: -5px;
-    margin-bottom: -3px;
-    padding: 9px 32px 9px 4px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+    margin-top: 0;
+    margin-bottom: 2px;
+    padding: 4px 4px;
+    overflow: visible;
     box-sizing: border-box;
-    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 52px), transparent 100%);
-    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 52px), transparent 100%);
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+
+  #csg-mobile-quick-bar[data-scroll-right="1"]:not([data-scroll-left="1"]),
+  #csg-mobile-quick-bar[data-scroll-left="1"]:not([data-scroll-right="1"]),
+  #csg-mobile-quick-bar[data-scroll-left="1"][data-scroll-right="1"] {
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
   }
 
   #csg-mobile-quick-bar::-webkit-scrollbar {
@@ -2227,9 +2231,9 @@
     position: relative;
     min-height: 26px !important;
     height: 26px !important;
-    min-width: 44px !important;
-    padding: 0 10px !important;
-    font-size: 12px !important;
+    min-width: 0 !important;
+    padding: 0 8px !important;
+    font-size: 11px !important;
     line-height: 1 !important;
   }
 

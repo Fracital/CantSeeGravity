@@ -40,9 +40,11 @@
  *   POST /exa.language_server_pb.LanguageServerService/<Method> -> ConnectRPC protobuf3
  */
 
+#include "app/csg_ag_attach.h"
 #include "core/csg_hook_bus.h"
 #include "core/csg_hook_plugins.h"
 #include "firejail/csg_firejail.h"
+#include "firejail/csg_sandbox_backend.h"
 #include "net/csg_http_client.h"
 #include "net/csg_tls_h2_dialer.h"
 #include "orchestrator/csg_json_validate.h"
@@ -302,7 +304,7 @@ static sqlite3 *worker_acquire_ro_db(const char *db_path, bool *out_owned) {
 				worker_state_close_db(ws);
 				return NULL;
 			}
-			sqlite3_busy_timeout(ws->ro_db, 500);
+			sqlite3_busy_timeout(ws->ro_db, 5000);
 			snprintf(ws->ro_db_path, sizeof(ws->ro_db_path), "%s", db_path);
 		}
 		return ws->ro_db;
@@ -312,7 +314,7 @@ static sqlite3 *worker_acquire_ro_db(const char *db_path, bool *out_owned) {
 		if (db) sqlite3_close(db);
 		return NULL;
 	}
-	sqlite3_busy_timeout(db, 500);
+	sqlite3_busy_timeout(db, 5000);
 	if (out_owned) *out_owned = true;
 	return db;
 }
@@ -402,6 +404,9 @@ static bool is_allowed_host(const char *host) {
 	if (colon && !is_digits_port(colon + 1)) return false;
 	return strcasecmp(name, "cantseegravity.env.int.eli.gift") == 0 ||
 	       strcasecmp(name, "cantseegravity.int.eli.gift") == 0 ||
+	       strcasecmp(name, "kali.best") == 0 ||
+	       strcasecmp(name, "www.kali.best") == 0 ||
+	       strcmp(name, "172.16.5.217") == 0 ||
 	       strcmp(name, "127.0.0.1") == 0 ||
 	       strcasecmp(name, "localhost") == 0;
 }
@@ -465,6 +470,28 @@ static bool is_json_content_type(const char *ct) {
 	return false;
 }
 
+static bool is_binary_connectrpc_content_type(const char *ct) {
+	if (!ct || ct[0] == '\0') return false;
+	while (*ct == ' ' || *ct == '\t') ct++;
+	if (strncasecmp(ct, "application/connect+json", 24u) == 0) {
+		char nxt = ct[24];
+		return (nxt == '\0' || nxt == ';' || nxt == ' ' || nxt == '\t');
+	}
+	if (strncasecmp(ct, "application/connect+proto", 25u) == 0) {
+		char nxt = ct[25];
+		return (nxt == '\0' || nxt == ';' || nxt == ' ' || nxt == '\t');
+	}
+	if (strncasecmp(ct, "application/proto", 17u) == 0) {
+		char nxt = ct[17];
+		return (nxt == '\0' || nxt == ';' || nxt == ' ' || nxt == '\t');
+	}
+	if (strncasecmp(ct, "application/grpc", 16u) == 0) {
+		char nxt = ct[16];
+		return (nxt == '\0' || nxt == '+' || nxt == '-' || nxt == ';' || nxt == ' ' || nxt == '\t');
+	}
+	return false;
+}
+
 static bool pb_skip_field(csg_pb_reader_t *r, csg_pb_wire_type_t wt) {
 	uint64_t tmp = 0u;
 	const uint8_t *ptr = NULL;
@@ -519,7 +546,7 @@ static int persist_conv_annotations_db(
 		if (db) sqlite3_close(db);
 		return 503;
 	}
-	sqlite3_busy_timeout(db, 500);
+	sqlite3_busy_timeout(db, 5000);
 	(void)sqlite3_exec(db, "PRAGMA journal_mode=WAL;", NULL, NULL, NULL);
 	const char *sql =
 		"UPDATE conversation_summaries SET "
@@ -3144,6 +3171,108 @@ static bool fj_mkdir_p_parent(const char *file_path) {
 	return true;
 }
 
+static bool fj_resolve_jails_root(char *out, size_t out_cap) {
+	if (!out || out_cap == 0u) return false;
+	out[0] = '\0';
+	const char *env_root = getenv("CSG_JAILS_ROOT");
+	if (env_root && env_root[0] != '\0') {
+		if (csg_firejail_expand_tilde(env_root, out, out_cap) == CSG_FJ_OK && out[0] == '/') {
+			return true;
+		}
+		out[0] = '\0';
+	}
+	const char *home = getenv("HOME");
+	if (!home || home[0] != '/') home = "/home/dev";
+	int n = snprintf(out, out_cap, "%s/jails", home);
+	if (n <= 0 || (size_t)n >= out_cap) {
+		out[0] = '\0';
+		return false;
+	}
+	return true;
+}
+
+static bool fj_mkdir_p_dir(const char *dir_path) {
+	if (!dir_path || dir_path[0] != '/') return false;
+	if (!csg_firejail_validate_path(dir_path)) return false;
+	char buf[CSG_FJ_PATH_MAX];
+	size_t len = strlen(dir_path);
+	if (len >= sizeof(buf)) return false;
+	memcpy(buf, dir_path, len + 1u);
+	while (len > 1u && buf[len - 1u] == '/') {
+		buf[--len] = '\0';
+	}
+	for (char *p = buf + 1; *p != '\0'; p++) {
+		if (*p == '/') {
+			*p = '\0';
+			if (mkdir(buf, 0755) != 0 && errno != EEXIST) {
+				*p = '/';
+				return false;
+			}
+			*p = '/';
+		}
+	}
+	if (mkdir(buf, 0755) != 0 && errno != EEXIST) {
+		return false;
+	}
+	return true;
+}
+
+static void fj_jail_meta_read(const char *private_dir, char *project_out, size_t project_cap) {
+	if (!project_out || project_cap == 0u) return;
+	project_out[0] = '\0';
+	if (!private_dir || private_dir[0] != '/') return;
+	char meta_path[CSG_FJ_PATH_MAX];
+	int n = snprintf(meta_path, sizeof(meta_path), "%s/.csg-jail.json", private_dir);
+	if (n <= 0 || (size_t)n >= sizeof(meta_path)) return;
+	FILE *fp = fopen(meta_path, "rb");
+	if (!fp) return;
+	char buf[2048];
+	size_t nr = fread(buf, 1u, sizeof(buf) - 1u, fp);
+	fclose(fp);
+	buf[nr] = '\0';
+	extract_json_str(buf, "projectPath", project_out, project_cap);
+}
+
+static void fj_jail_meta_write(const char *private_dir, const char *name, const char *project_path) {
+	if (!private_dir || private_dir[0] != '/' || !name || !name[0]) return;
+	char meta_path[CSG_FJ_PATH_MAX];
+	int n = snprintf(meta_path, sizeof(meta_path), "%s/.csg-jail.json", private_dir);
+	if (n <= 0 || (size_t)n >= sizeof(meta_path)) return;
+	FILE *fp = fopen(meta_path, "wb");
+	if (!fp) return;
+	char ename[CSG_FJ_NAME_MAX * 2u], eproj[CSG_FJ_PATH_MAX * 2u];
+	json_escape_into(name, ename, sizeof(ename));
+	json_escape_into(project_path ? project_path : "", eproj, sizeof(eproj));
+	fprintf(fp, "{\"name\":\"%s\",\"projectPath\":\"%s\"}\n", ename, eproj);
+	fclose(fp);
+}
+
+static bool fj_remove_tree_no_follow(const char *path, int depth) {
+	if (!path || path[0] != '/' || depth > 8) return false;
+	struct stat st;
+	if (lstat(path, &st) != 0) return errno == ENOENT;
+	if (S_ISLNK(st.st_mode) || !S_ISDIR(st.st_mode)) {
+		return unlink(path) == 0 || errno == ENOENT;
+	}
+	DIR *d = opendir(path);
+	if (!d) return false;
+	struct dirent *ent;
+	bool ok = true;
+	while ((ent = readdir(d)) != NULL) {
+		if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) continue;
+		char child[CSG_FJ_PATH_MAX];
+		int n = snprintf(child, sizeof(child), "%s/%s", path, ent->d_name);
+		if (n <= 0 || (size_t)n >= sizeof(child)) {
+			ok = false;
+			continue;
+		}
+		if (!fj_remove_tree_no_follow(child, depth + 1)) ok = false;
+	}
+	closedir(d);
+	if (rmdir(path) != 0 && errno != ENOENT) ok = false;
+	return ok;
+}
+
 static bool fj_has_json_key(const char *json, const char *key) {
 	if (!json || !key || !key[0]) return false;
 	char needle[80];
@@ -3562,6 +3691,41 @@ static size_t render_firejail_jails_json(char *out, size_t cap) {
 		}
 	}
 
+	char jails_root[CSG_FJ_PATH_MAX] = "";
+	if (fj_resolve_jails_root(jails_root, sizeof(jails_root))) {
+		DIR *jd = opendir(jails_root);
+		if (jd) {
+			struct dirent *ent;
+			while ((ent = readdir(jd)) != NULL && cfg_count < CSG_FJ_MAX_JAILS) {
+				if (ent->d_name[0] == '.') continue;
+				if (!csg_firejail_validate_name(ent->d_name)) continue;
+				char full_dir[CSG_FJ_PATH_MAX];
+				int dn = snprintf(full_dir, sizeof(full_dir), "%s/%s", jails_root, ent->d_name);
+				if (dn <= 0 || (size_t)dn >= sizeof(full_dir)) continue;
+				struct stat st;
+				if (stat(full_dir, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+				bool found = false;
+				for (size_t k = 0u; k < cfg_count; k++) {
+					if (strcmp(cfgs[k].name, ent->d_name) == 0) {
+						if (cfgs[k].private_dir[0] == '\0') {
+							snprintf(cfgs[k].private_dir, sizeof(cfgs[k].private_dir), "%s", full_dir);
+						}
+						found = true;
+						break;
+					}
+				}
+				if (!found) {
+					csg_firejail_config_init(&cfgs[cfg_count]);
+					int nn = snprintf(cfgs[cfg_count].name, sizeof(cfgs[cfg_count].name), "%s", ent->d_name);
+					if (nn <= 0 || (size_t)nn >= sizeof(cfgs[cfg_count].name)) continue;
+					snprintf(cfgs[cfg_count].private_dir, sizeof(cfgs[cfg_count].private_dir), "%s", full_dir);
+					cfg_count++;
+				}
+			}
+			closedir(jd);
+		}
+	}
+
 	bool fj_available = false;
 	int exit_code = -1;
 	size_t run_count = 0u;
@@ -3581,19 +3745,28 @@ static size_t render_firejail_jails_json(char *out, size_t cap) {
 	snprintf(active_jail, sizeof(active_jail), "%s", g_fj_active_jail);
 	snprintf(active_rhost, sizeof(active_rhost), "%s", g_fj_active_remote_host);
 	pthread_mutex_unlock(&g_fj_mu);
+	if (active_rhost[0] == '\0') {
+		get_active_ssh_host(active_rhost, sizeof(active_rhost));
+	}
 
-	char epath[CSG_FJ_PATH_MAX * 2u], emode[48], ejail[CSG_FJ_NAME_MAX * 2u], erhost[CSG_FJ_HOST_MAX * 2u];
+	char epath[CSG_FJ_PATH_MAX * 2u], eroot[CSG_FJ_PATH_MAX * 2u];
+	char emode[48], ejail[CSG_FJ_NAME_MAX * 2u], erhost[CSG_FJ_HOST_MAX * 2u];
 	json_escape_into(cfg_path, epath, sizeof(epath));
+	json_escape_into(jails_root, eroot, sizeof(eroot));
 	json_escape_into(active_mode, emode, sizeof(emode));
 	json_escape_into(active_jail, ejail, sizeof(ejail));
 	json_escape_into(active_rhost, erhost, sizeof(erhost));
 
+	const char *plat_name = csg_sandbox_platform_name(csg_sandbox_detect_platform());
+	int landlock_abi = csg_sandbox_linux_landlock_abi();
 	size_t pos = 0u;
 	clamp_snprintf_pos(&pos, cap, snprintf(
 		out + pos, cap - pos,
-		"{\"ok\":true,\"configPath\":\"%s\",\"firejailAvailable\":%s,"
+		"{\"ok\":true,\"configPath\":\"%s\",\"jailsRoot\":\"%s\",\"firejailAvailable\":%s,"
+		"\"platform\":\"%s\",\"nativeSandboxAvailable\":true,\"landlockAbi\":%d,"
+		"\"backends\":[\"linux\",\"macos\",\"windows\",\"wasm\"],"
 		"\"activeMode\":\"%s\",\"activeJail\":\"%s\",\"activeRemoteHost\":\"%s\",\"jails\":[",
-		epath, fj_available ? "true" : "false", emode, ejail, erhost
+		epath, eroot, fj_available ? "true" : "false", plat_name, landlock_abi, emode, ejail, erhost
 	));
 	for (size_t i = 0u; i < cfg_count && pos + 2048u < cap; i++) {
 		const csg_firejail_config_t *c = &cfgs[i];
@@ -3606,23 +3779,26 @@ static size_t render_firejail_jails_json(char *out, size_t cap) {
 				break;
 			}
 		}
+		char proj_path[CSG_FJ_PATH_MAX] = "";
+		fj_jail_meta_read(c->private_dir, proj_path, sizeof(proj_path));
 		char ename[CSG_FJ_NAME_MAX * 2u], epdir[CSG_FJ_PATH_MAX * 2u], eprof[CSG_FJ_PATH_MAX * 2u];
-		char eh[CSG_FJ_HOST_MAX * 2u], eu[CSG_FJ_USER_MAX * 2u];
+		char eproj[CSG_FJ_PATH_MAX * 2u], eh[CSG_FJ_HOST_MAX * 2u], eu[CSG_FJ_USER_MAX * 2u];
 		json_escape_into(c->name, ename, sizeof(ename));
 		json_escape_into(c->private_dir, epdir, sizeof(epdir));
 		json_escape_into(c->profile, eprof, sizeof(eprof));
+		json_escape_into(proj_path, eproj, sizeof(eproj));
 		json_escape_into(c->remote_host, eh, sizeof(eh));
 		json_escape_into(c->remote_user, eu, sizeof(eu));
 		const char *tmode = (c->target_mode == CSG_FJ_TARGET_REMOTE) ? "remote" : "host";
 		clamp_snprintf_pos(&pos, cap, snprintf(
 			out + pos, cap - pos,
-			"%s{\"name\":\"%s\",\"privateDir\":\"%s\",\"profile\":\"%s\","
+			"%s{\"name\":\"%s\",\"privateDir\":\"%s\",\"projectPath\":\"%s\",\"profile\":\"%s\","
 			"\"running\":%s,\"pid\":%u,\"targetMode\":\"%s\","
 			"\"remoteHost\":\"%s\",\"remoteUser\":\"%s\",\"remotePort\":%u,"
 			"\"netNone\":%s,\"noroot\":%s,\"capsDropAll\":%s,"
 			"\"seccomp\":%s,\"proxychains\":%s,\"privateTmp\":%s,"
 			"\"noprofile\":%s,\"tab\":%s,\"nonewprivs\":%s}",
-			i > 0u ? "," : "", ename, epdir, eprof,
+			i > 0u ? "," : "", ename, epdir, eproj, eprof,
 			running ? "true" : "false", (unsigned)pid, tmode,
 			eh, eu, (unsigned)c->remote_port,
 			c->net_none ? "true" : "false",
@@ -3635,6 +3811,39 @@ static size_t render_firejail_jails_json(char *out, size_t cap) {
 			c->tab ? "true" : "false",
 			c->nonewprivs ? "true" : "false"
 		));
+	}
+	clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"workspaceProjects\":["));
+	{
+		const char *home = getenv("HOME");
+		if (!home || home[0] != '/') home = "/home/dev";
+		char src_root[CSG_FJ_PATH_MAX];
+		int sn = snprintf(src_root, sizeof(src_root), "%s/src", home);
+		size_t pcount = 0u;
+		if (sn > 0 && (size_t)sn < sizeof(src_root)) {
+			DIR *sd = opendir(src_root);
+			if (sd) {
+				struct dirent *sent;
+				while ((sent = readdir(sd)) != NULL && pcount < 32u && pos + 1024u < cap) {
+					if (sent->d_name[0] == '.') continue;
+					if (!csg_firejail_validate_name(sent->d_name)) continue;
+					char pdir[CSG_FJ_PATH_MAX];
+					int pn = snprintf(pdir, sizeof(pdir), "%s/%s", src_root, sent->d_name);
+					if (pn <= 0 || (size_t)pn >= sizeof(pdir)) continue;
+					struct stat pst;
+					if (stat(pdir, &pst) != 0 || !S_ISDIR(pst.st_mode)) continue;
+					char ename[CSG_FJ_NAME_MAX * 2u], epdir[CSG_FJ_PATH_MAX * 2u];
+					json_escape_into(sent->d_name, ename, sizeof(ename));
+					json_escape_into(pdir, epdir, sizeof(epdir));
+					clamp_snprintf_pos(&pos, cap, snprintf(
+						out + pos, cap - pos,
+						"%s{\"name\":\"%s\",\"path\":\"%s\"}",
+						pcount > 0u ? "," : "", ename, epdir
+					));
+					pcount++;
+				}
+				closedir(sd);
+			}
+		}
 	}
 	clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "]}"));
 	return pos;
@@ -3876,8 +4085,8 @@ static size_t render_preferences_json(char *out, size_t cap) {
 	json_escape_into(last_model, emodel, sizeof(emodel));
 	return (size_t)snprintf(
 		out, cap,
-		"{\"ok\":true,\"source\":\"antigravity_state.pbtxt\",\"theme\":\"christmas\","
-		"\"wallpaper\":\"threads\",\"snow\":true,\"browser_tabs\":\"top\",\"sidebar\":\"left\","
+		"{\"ok\":true,\"source\":\"antigravity_state.pbtxt\",\"theme\":\"tmobile-card\","
+		"\"wallpaper\":\"tmobile-velvet\",\"snow\":true,\"browser_tabs\":\"top\",\"sidebar\":\"left\","
 		"\"zoom_level\":0,\"default_model\":\"%s\",\"onboarding_completed\":%s}",
 		emodel, onboarding_done ? "true" : "false"
 	);
@@ -4263,7 +4472,7 @@ static size_t render_mentions_json(
 	sqlite3 *db = NULL;
 	if (sqlite3_open_v2(db_path_m,
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 500);
+		sqlite3_busy_timeout(db, 5000);
 		const char *sql =
 			"SELECT conversation_id, COALESCE(title,''), COALESCE(workspace_uris,''), COALESCE(status,'') "
 			"FROM conversation_summaries "
@@ -4812,7 +5021,7 @@ static bool conversation_exists_any(const char *conv_id_in) {
 	sqlite3 *db = NULL;
 	if (sqlite3_open_v2(db_path_e,
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 500);
+		sqlite3_busy_timeout(db, 5000);
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(
 			db,
@@ -4842,7 +5051,7 @@ static size_t render_single_conversation_json(const char *conv_id_in, char *out,
 	sqlite3 *db = NULL;
 	if (sqlite3_open_v2(db_path_s,
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 500);
+		sqlite3_busy_timeout(db, 5000);
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(
 			db,
@@ -7637,7 +7846,7 @@ static void resolve_conv_workspace_dir(const char *conv_id, char *out_dir, size_
 	sqlite3 *db = NULL;
 	if (sqlite3_open_v2(db_path_w,
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 500);
+		sqlite3_busy_timeout(db, 5000);
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(
 			db,
@@ -9114,7 +9323,7 @@ static size_t render_overview_json_ext(
 	if (conv_id[0] != '\0' &&
 	    sqlite3_open_v2(db_path_o,
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 500);
+		sqlite3_busy_timeout(db, 5000);
 		const char *cnt_sql =
 			"SELECT COUNT(*), "
 			"SUM(CASE WHEN status LIKE '%RUNNING%' AND COALESCE(killed, 0) = 0 THEN 1 ELSE 0 END), "
@@ -10529,7 +10738,7 @@ static void swr_resolve_snapshot_conv_id(const char *conv_id_in, char *conv_id, 
 	char db_path_buf[1024];
 	if (csg_conv_db_path(db_path_buf, sizeof(db_path_buf)) &&
 	    sqlite3_open_v2(db_path_buf, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 500);
+		sqlite3_busy_timeout(db, 5000);
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(
 			db,
@@ -13573,67 +13782,48 @@ static bool try_serve_abs_file(int cfd, const char *full, bool is_head) {
 	return true;
 }
 
+static bool try_serve_ag_mod(int cfd, const char *method, const char *raw_path);
+
 static bool try_serve_agy_patch_asset(int cfd, const char *method, const char *raw_path) {
 	bool is_get = (strcmp(method, "GET") == 0);
 	bool is_head = (strcmp(method, "HEAD") == 0);
 	if (!is_get && !is_head) return false;
 	if (!raw_path || strncmp(raw_path, "/__agy/", 7u) != 0) return false;
 
-	if (strcmp(raw_path, "/__agy/rev") == 0) {
-		char rev[160];
-		csg_compute_patch_rev(rev, sizeof(rev));
-		char body[256];
-		snprintf(body, sizeof(body), "{\"rev\":\"%s\"}", rev);
-		send_json(cfd, 200, "OK", body);
-		return true;
-	}
-	if (strcmp(raw_path, "/__agy/patches.js") == 0) {
+	const char *name = raw_path + 7u;
+	if (strcmp(name, "patches.js") == 0) {
+		/* Backwards-compat shim: append real <link> + <script defer> tags (no fetch/new Function). */
 		static const char k_loader[] =
-			"(async () => {\n"
+			"(() => {\n"
 			"  const rev = document.currentScript && document.currentScript.dataset.rev;\n"
 			"  const qs = rev ? \"?v=\" + encodeURIComponent(rev) : \"\";\n"
 			"  const style = document.createElement(\"link\");\n"
 			"  style.rel = \"stylesheet\";\n"
-			"  style.href = \"/__agy/patches.css\" + qs;\n"
-			"  document.head.appendChild(style);\n"
-			"  const load = (url) =>\n"
-			"    fetch(url + qs, { credentials: \"same-origin\" })\n"
-			"      .then((res) => (res.ok ? res.text() : \"\"))\n"
-			"      .then((text) => {\n"
-			"        if (!text) return;\n"
-			"        try { new Function(text)(); } catch (err) { console.warn(\"[agy-host] patch failed to run\", err); }\n"
-			"      });\n"
-			"  try { await load(\"/__agy/live.js\"); } catch (err) { console.warn(\"[agy-host] patch loader failed\", err); }\n"
+			"  style.href = \"/ag-mods/live.css\" + qs;\n"
+			"  (document.head || document.documentElement).appendChild(style);\n"
+			"  const scripts = [\"domBus.js\", \"themePresets.js\", \"tabStrip.js\", \"backgrounds.js\", \"live.js\"];\n"
+			"  for (const name of scripts) {\n"
+			"    const el = document.createElement(\"script\");\n"
+			"    el.defer = true;\n"
+			"    el.async = false;\n"
+			"    el.src = \"/ag-mods/\" + name + qs;\n"
+			"    (document.body || document.head || document.documentElement).appendChild(el);\n"
+			"  }\n"
 			"})();\n";
 		send_http(cfd, 200, "OK", "application/javascript; charset=utf-8",
 		          (const uint8_t *)k_loader, sizeof(k_loader) - 1u);
 		return true;
 	}
-	const char *pdir = csg_resolve_patch_dir();
-	if (!pdir) {
-		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"patch_dir_missing\"}");
-		return true;
+	if (strcmp(name, "patches.css") == 0) {
+		return try_serve_ag_mod(cfd, method, "/ag-mods/live.css");
 	}
-	const char *file = NULL;
-	if (strcmp(raw_path, "/__agy/patches.css") == 0 || strcmp(raw_path, "/__agy/live.css") == 0) {
-		file = "live.css";
-	} else if (strcmp(raw_path, "/__agy/live.js") == 0) {
-		file = "live.js";
-	} else if (strcmp(raw_path, "/__agy/backgrounds.js") == 0) {
-		file = "backgrounds.js";
-	} else if (strcmp(raw_path, "/__agy/avatar.png") == 0) {
-		file = "avatar.png";
-	} else if (strcmp(raw_path, "/__agy/icon-2.0.png") == 0) {
-		file = "icon-2.0.png";
-	}
-	if (!file) {
+	char mod_path[256];
+	int mn = snprintf(mod_path, sizeof(mod_path), "/ag-mods/%s", name);
+	if (mn <= 0 || (size_t)mn >= sizeof(mod_path)) {
 		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"patch_asset_not_found\"}");
 		return true;
 	}
-	char full[1152];
-	int n = snprintf(full, sizeof(full), "%s/%s", pdir, file);
-	if (n <= 0 || (size_t)n >= sizeof(full)) return false;
-	return try_serve_abs_file(cfd, full, is_head);
+	return try_serve_ag_mod(cfd, method, mod_path);
 }
 
 static bool try_serve_dist_web_file(int cfd, const char *rel_path, bool is_head) {
@@ -13649,11 +13839,182 @@ static bool try_serve_dist_web_file(int cfd, const char *rel_path, bool is_head)
 
 static void send_root_html(int cfd);
 
+static bool try_serve_brand_logo(int cfd, const char *method, const char *raw_path) {
+	bool is_get = (strcmp(method, "GET") == 0);
+	bool is_head = (strcmp(method, "HEAD") == 0);
+	if (!is_get && !is_head) return false;
+	if (!raw_path || strcmp(raw_path, "/brand/svg/darkmatter-logo.svg") != 0) return false;
+
+	static const char *const k_candidates[] = {
+		"/home/dev/src/CantSeeGravity/web/ui/brand/svg/darkmatter-logo.svg",
+		"/home/dev/src/CantSeeGravity/dist/web/brand/svg/darkmatter-logo.svg",
+		"/home/dev/src/CantSeeGravity/dist/web/ui/brand/svg/darkmatter-logo.svg",
+		"web/ui/brand/svg/darkmatter-logo.svg",
+		"dist/web/brand/svg/darkmatter-logo.svg",
+		NULL
+	};
+
+	const char *chosen = NULL;
+	char web_buf[1024];
+	struct stat st;
+	const char *web_root = csg_resolve_web_root();
+	if (web_root) {
+		int wn = snprintf(web_buf, sizeof(web_buf), "%s/brand/svg/darkmatter-logo.svg", web_root);
+		if (wn > 0 && (size_t)wn < sizeof(web_buf) && stat(web_buf, &st) == 0 && S_ISREG(st.st_mode)) {
+			chosen = web_buf;
+		}
+	}
+	for (size_t i = 0u; !chosen && k_candidates[i] != NULL; ++i) {
+		if (stat(k_candidates[i], &st) == 0 && S_ISREG(st.st_mode)) {
+			chosen = k_candidates[i];
+		}
+	}
+	if (!chosen) {
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"brand_logo_not_found\"}");
+		return true;
+	}
+
+	int fd = open(chosen, O_RDONLY);
+	if (fd < 0) {
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"brand_logo_unreadable\"}");
+		return true;
+	}
+	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+		close(fd);
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"brand_logo_invalid\"}");
+		return true;
+	}
+
+	char hdr[512];
+	int hlen = snprintf(
+		hdr, sizeof(hdr),
+		"HTTP/1.1 200 OK\r\n"
+		"Content-Type: image/svg+xml; charset=utf-8\r\n"
+		"Content-Length: %lld\r\n"
+		"X-Content-Type-Options: nosniff\r\n"
+		"Cache-Control: public, max-age=3600\r\n"
+		"Connection: close\r\n\r\n",
+		(long long)st.st_size
+	);
+	if (hlen > 0 && (size_t)hlen < sizeof(hdr)) {
+		(void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
+		if (!is_head) {
+			uint8_t chunk[32768];
+			ssize_t r;
+			while ((r = read(fd, chunk, sizeof(chunk))) > 0) {
+				if (!send_all(cfd, chunk, (size_t)r)) break;
+			}
+		}
+	}
+	close(fd);
+	return true;
+}
+
+static bool csg_is_safe_plugin_asset_name(const char *name) {
+	if (!name || name[0] == '\0' || name[0] == '.') return false;
+	if (strstr(name, "..") != NULL) return false;
+	size_t len = 0u;
+	for (const unsigned char *p = (const unsigned char *)name; *p != '\0'; ++p) {
+		unsigned char c = *p;
+		bool ok = ((c >= 'A' && c <= 'Z') ||
+		           (c >= 'a' && c <= 'z') ||
+		           (c >= '0' && c <= '9') ||
+		           c == '.' || c == '_' || c == '-');
+		if (!ok) return false;
+		if (++len >= 128u) return false;
+	}
+	return len > 0u;
+}
+
+static const char *csg_plugin_asset_mime(const char *name) {
+	const char *dot = strrchr(name, '.');
+	if (!dot || dot == name) return NULL;
+	if (strcasecmp(dot, ".json") == 0) return "application/json";
+	if (strcasecmp(dot, ".svg") == 0) return "image/svg+xml";
+	if (strcasecmp(dot, ".png") == 0) return "image/png";
+	if (strcasecmp(dot, ".jpg") == 0 || strcasecmp(dot, ".jpeg") == 0) return "image/jpeg";
+	if (strcasecmp(dot, ".webp") == 0) return "image/webp";
+	return NULL;
+}
+
+static bool try_serve_plugin_asset(int cfd, const char *method, const char *raw_path) {
+	bool is_get = (strcmp(method, "GET") == 0);
+	bool is_head = (strcmp(method, "HEAD") == 0);
+	if (!is_get && !is_head) return false;
+	if (!raw_path || strncmp(raw_path, "/assets/plugins/", 16u) != 0) return false;
+
+	const char *name = raw_path + 16u;
+	if (!csg_is_safe_plugin_asset_name(name)) {
+		send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_plugin_asset\"}");
+		return true;
+	}
+	const char *mime = csg_plugin_asset_mime(name);
+	if (!mime) {
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"plugin_asset_not_found\"}");
+		return true;
+	}
+
+	/* Serve directly from dist/web/assets/plugins because jetski web root lacks plugin assets. */
+	static const char *const k_dirs[] = {
+		"/home/dev/src/CantSeeGravity/dist/web/assets/plugins",
+		"dist/web/assets/plugins",
+		NULL
+	};
+	int fd = -1;
+	struct stat st;
+	for (size_t i = 0u; k_dirs[i] != NULL; ++i) {
+		int dfd = open(k_dirs[i], O_RDONLY | O_DIRECTORY);
+		if (dfd < 0) continue;
+		int cand = openat(dfd, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+		close(dfd);
+		if (cand < 0) continue;
+		if (fstat(cand, &st) == 0 && S_ISREG(st.st_mode)) {
+			fd = cand;
+			break;
+		}
+		close(cand);
+	}
+	if (fd < 0) {
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"plugin_asset_not_found\"}");
+		return true;
+	}
+
+	char hdr[512];
+	int hlen = snprintf(
+		hdr, sizeof(hdr),
+		"HTTP/1.1 200 OK\r\n"
+		"Content-Type: %s\r\n"
+		"Content-Length: %lld\r\n"
+		"X-Content-Type-Options: nosniff\r\n"
+		"Cache-Control: public, max-age=3600\r\n"
+		"Connection: close\r\n\r\n",
+		mime, (long long)st.st_size
+	);
+	if (hlen > 0 && (size_t)hlen < sizeof(hdr)) {
+		(void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
+		if (!is_head) {
+			uint8_t chunk[32768];
+			ssize_t r;
+			while ((r = read(fd, chunk, sizeof(chunk))) > 0) {
+				if (!send_all(cfd, chunk, (size_t)r)) break;
+			}
+		}
+	}
+	close(fd);
+	return true;
+}
+
 static bool try_serve_dist_web_static(int cfd, const char *method, const char *raw_path) {
 	bool is_get = (strcmp(method, "GET") == 0);
 	bool is_head = (strcmp(method, "HEAD") == 0);
 	if (!is_get && !is_head) return false;
 	if (!raw_path || raw_path[0] != '/') return false;
+	if (try_serve_brand_logo(cfd, method, raw_path)) {
+		return true;
+	}
+	if (try_serve_plugin_asset(cfd, method, raw_path)) {
+		return true;
+	}
 	if (strncmp(raw_path, "/__agy/", 7u) == 0) {
 		return try_serve_agy_patch_asset(cfd, method, raw_path);
 	}
@@ -13900,7 +14261,7 @@ static bool handle_ls_get_all_trajectories(int cfd, bool req_is_json) {
 		}
 		return true;
 	}
-	sqlite3_busy_timeout(db, 1500);
+	sqlite3_busy_timeout(db, 5000);
 	const char *sql =
 		"SELECT conversation_id, COALESCE(title,''), COALESCE(step_count,0), "
 		"COALESCE(last_modified_time,''), COALESCE(workspace_uris,''), "
@@ -14043,6 +14404,28 @@ static bool handle_ls_get_all_trajectories(int cfd, bool req_is_json) {
 	return true;
 }
 
+static const char *csg_strcasestr_ascii(const char *hay, const char *needle) {
+	if (!hay || !needle || needle[0] == '\0') return hay;
+	size_t nlen = strlen(needle);
+	for (const char *p = hay; *p != '\0'; p++) {
+		if (strncasecmp(p, needle, nlen) == 0) return p;
+	}
+	return NULL;
+}
+
+static const char *csg_find_head_insert_pos(const char *html) {
+	const char *p = html;
+	while ((p = csg_strcasestr_ascii(p, "<head")) != NULL) {
+		char next = p[5];
+		if (next == '>' || isspace((unsigned char)next)) {
+			const char *gt = strchr(p + 5, '>');
+			if (gt) return gt + 1;
+		}
+		p += 5;
+	}
+	return NULL;
+}
+
 static void send_root_html(int cfd) {
 	const char *jetski = csg_resolve_jetski_root();
 	if (jetski) {
@@ -14062,41 +14445,76 @@ static void send_root_html(int cfd) {
 						fclose(f);
 						char rev[160];
 						csg_compute_patch_rev(rev, sizeof(rev));
-						char cfg[512];
+						char cfg[1024];
 						int cfg_len = snprintf(
 							cfg, sizeof(cfg),
-							"<script>window.__APP_CONFIG__={\"csrfToken\":\"%s\",\"productName\":\"antigravity\",\"devMode\":false};</script>\n",
-							g_ls_csrf_token
+							"<script>window.__APP_CONFIG__={\"csrfToken\":\"%s\",\"productName\":\"antigravity\",\"devMode\":false};</script>\n"
+							"<link rel=\"stylesheet\" href=\"/ag-mods/live.css?v=%s\">\n",
+							g_ls_csrf_token, rev
 						);
-						char tag[512];
+						char tag[1536];
 						int tag_len = snprintf(
 							tag, sizeof(tag),
-							"<script src=\"/__agy/patches.js?v=%s\" data-rev=\"%s\"></script>\n",
-							rev, rev
+							"<script defer src=\"/ag-mods/domBus.js?v=%s\"></script>\n"
+							"<script defer src=\"/ag-mods/themePresets.js?v=%s\"></script>\n"
+							"<script defer src=\"/ag-mods/tabStrip.js?v=%s\"></script>\n"
+							"<script defer src=\"/ag-mods/backgrounds.js?v=%s\"></script>\n"
+							"<script defer src=\"/ag-mods/live.js?v=%s\"></script>\n",
+							rev, rev, rev, rev, rev
 						);
-						size_t out_cap = rd + (size_t)cfg_len + (size_t)tag_len + 16u;
+						if (cfg_len < 0) cfg_len = 0;
+						if ((size_t)cfg_len >= sizeof(cfg)) cfg_len = (int)(sizeof(cfg) - 1u);
+						if (tag_len < 0) tag_len = 0;
+						if ((size_t)tag_len >= sizeof(tag)) tag_len = (int)(sizeof(tag) - 1u);
+						size_t out_cap = rd + (size_t)cfg_len + (size_t)tag_len + 32u;
 						char *out = (char *)malloc(out_cap);
 						if (out) {
 							size_t out_len = 0u;
-							const char *head_pos = strstr(raw, "<head>");
-							const char *body_end = strstr(raw, "</body>");
-							if (head_pos && body_end && body_end > head_pos) {
-								size_t p1 = (size_t)((head_pos + 6) - raw);
+							const char *head_ins = csg_find_head_insert_pos(raw);
+							const char *body_end = csg_strcasestr_ascii(raw, "</body>");
+							if (head_ins && body_end && body_end >= head_ins) {
+								size_t p1 = (size_t)(head_ins - raw);
 								memcpy(out + out_len, raw, p1);
 								out_len += p1;
 								memcpy(out + out_len, cfg, (size_t)cfg_len);
 								out_len += (size_t)cfg_len;
-								size_t p2 = (size_t)(body_end - (head_pos + 6));
-								memcpy(out + out_len, head_pos + 6, p2);
+								size_t p2 = (size_t)(body_end - head_ins);
+								memcpy(out + out_len, head_ins, p2);
 								out_len += p2;
 								memcpy(out + out_len, tag, (size_t)tag_len);
 								out_len += (size_t)tag_len;
 								size_t p3 = rd - (size_t)(body_end - raw);
 								memcpy(out + out_len, body_end, p3);
 								out_len += p3;
+							} else if (head_ins) {
+								size_t p1 = (size_t)(head_ins - raw);
+								memcpy(out + out_len, raw, p1);
+								out_len += p1;
+								memcpy(out + out_len, cfg, (size_t)cfg_len);
+								out_len += (size_t)cfg_len;
+								size_t p2 = rd - p1;
+								memcpy(out + out_len, head_ins, p2);
+								out_len += p2;
+								memcpy(out + out_len, tag, (size_t)tag_len);
+								out_len += (size_t)tag_len;
+							} else if (body_end) {
+								memcpy(out + out_len, cfg, (size_t)cfg_len);
+								out_len += (size_t)cfg_len;
+								size_t p1 = (size_t)(body_end - raw);
+								memcpy(out + out_len, raw, p1);
+								out_len += p1;
+								memcpy(out + out_len, tag, (size_t)tag_len);
+								out_len += (size_t)tag_len;
+								size_t p2 = rd - p1;
+								memcpy(out + out_len, body_end, p2);
+								out_len += p2;
 							} else {
-								memcpy(out, raw, rd);
-								out_len = rd;
+								memcpy(out + out_len, cfg, (size_t)cfg_len);
+								out_len += (size_t)cfg_len;
+								memcpy(out + out_len, raw, rd);
+								out_len += rd;
+								memcpy(out + out_len, tag, (size_t)tag_len);
+								out_len += (size_t)tag_len;
 							}
 							send_http(cfd, 200, "OK", "text/html; charset=utf-8",
 							          (const uint8_t *)out, out_len);
@@ -14280,7 +14698,7 @@ static bool build_ws_project_ids_json(csg_dyn_buf_t *out) {
 	sqlite3 *db = NULL;
 	csg_dyn_append_str(out, "[");
 	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 1500);
+		sqlite3_busy_timeout(db, 5000);
 		sqlite3_stmt *st = NULL;
 		const char *sql =
 			"SELECT DISTINCT project_id FROM conversation_summaries "
@@ -14311,7 +14729,7 @@ static bool build_ls_trajectories_json(csg_dyn_buf_t *b) {
 	sqlite3 *db = NULL;
 	csg_dyn_append_str(b, "{\"trajectorySummaries\":{");
 	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 1500);
+		sqlite3_busy_timeout(db, 5000);
 		const char *sql =
 			"SELECT conversation_id, COALESCE(title,''), COALESCE(step_count,0), "
 			"COALESCE(last_modified_time,''), COALESCE(workspace_uris,''), "
@@ -14692,7 +15110,7 @@ static bool worker_get_ro_db_and_stmt(
 				worker_state_close_db(ws);
 				return false;
 			}
-			sqlite3_busy_timeout(ws->ro_db, 500);
+			sqlite3_busy_timeout(ws->ro_db, 5000);
 			snprintf(ws->ro_db_path, sizeof(ws->ro_db_path), "%s", db_path);
 		}
 		sqlite3_stmt **slot = want_list_stmt ? &ws->stmt_list_convs : &ws->stmt_get_conv;
@@ -14720,7 +15138,7 @@ static bool worker_get_ro_db_and_stmt(
 		if (db) sqlite3_close(db);
 		return false;
 	}
-	sqlite3_busy_timeout(db, 500);
+	sqlite3_busy_timeout(db, 5000);
 	sqlite3_stmt *stmt = NULL;
 	const char *sql = want_list_stmt ? k_list_sql : k_get_sql;
 	if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK || !stmt) {
@@ -15200,7 +15618,8 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 		return true;
 	}
 
-	if (strcmp(raw_path, "/") == 0 || strcmp(raw_path, "/health") == 0) {
+	if (strcmp(raw_path, "/") == 0 || strcmp(raw_path, "/health") == 0 ||
+	    strcmp(raw_path, "/api/health") == 0) {
 		char health_out[512];
 		uint32_t bv_cnt = atomic_load_explicit(&g_bv_active_cnt, memory_order_relaxed);
 		snprintf(health_out, sizeof(health_out),
@@ -15678,6 +16097,8 @@ static int ag_connect_loopback(uint16_t port) {
 typedef struct {
 	int cfd;
 	int ufd;
+	bool rewrite_ws_csrf;
+	char upstream_csrf[160];
 } ag_ws_pair_t;
 
 static void ag_tune_socket_keepalive(int fd) {
@@ -15687,10 +16108,201 @@ static void ag_tune_socket_keepalive(int fd) {
 	(void)setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
 }
 
+static bool recv_exact_all(int fd, uint8_t *buf, size_t len) {
+	size_t got = 0u;
+	while (got < len) {
+		ssize_t r = recv(fd, buf + got, len - got, 0);
+		if (r < 0) {
+			if (errno == EINTR) continue;
+			return false;
+		}
+		if (r == 0) return false;
+		got += (size_t)r;
+	}
+	return true;
+}
+
+static bool csg_rewrite_ws_json_csrf(
+	const char *in,
+	size_t in_len,
+	const char *new_csrf,
+	char **out_buf,
+	size_t *out_len
+) {
+	if (!in || !new_csrf || new_csrf[0] == '\0' || !out_buf || !out_len) return false;
+	*out_buf = NULL;
+	*out_len = 0u;
+
+	static const char *const k_keys[2] = {
+		"\"x-codeium-csrf-token\"",
+		"\"x-antigravity-csrf-token\""
+	};
+	static const size_t k_key_lens[2] = { 22u, 26u };
+
+	char esc_csrf[512];
+	json_escape_into(new_csrf, esc_csrf, sizeof(esc_csrf));
+	size_t esc_len = strlen(esc_csrf);
+
+	size_t val_start = 0u;
+	size_t val_end = 0u;
+	bool found = false;
+
+	for (size_t i = 0u; i < in_len && !found; i++) {
+		if (in[i] != '"') continue;
+		for (size_t k = 0u; k < 2u; k++) {
+			size_t kl = k_key_lens[k];
+			if (i + kl > in_len) continue;
+			if (strncasecmp(in + i, k_keys[k], kl) != 0) continue;
+			size_t p = i + kl;
+			while (p < in_len && (in[p] == ' ' || in[p] == '\t' || in[p] == '\r' || in[p] == '\n')) p++;
+			if (p >= in_len || in[p] != ':') continue;
+			p++;
+			while (p < in_len && (in[p] == ' ' || in[p] == '\t' || in[p] == '\r' || in[p] == '\n')) p++;
+			if (p < in_len && in[p] == '[') {
+				p++;
+				while (p < in_len && (in[p] == ' ' || in[p] == '\t' || in[p] == '\r' || in[p] == '\n')) p++;
+			}
+			if (p >= in_len || in[p] != '"') continue;
+			p++;
+			size_t vs = p;
+			while (p < in_len && in[p] != '"') {
+				if (in[p] == '\\' && p + 1u < in_len) p += 2u;
+				else p++;
+			}
+			if (p >= in_len || in[p] != '"') continue;
+			val_start = vs;
+			val_end = p;
+			found = true;
+			break;
+		}
+	}
+
+	if (!found) return false;
+	size_t old_len = val_end - val_start;
+	if (old_len == esc_len && memcmp(in + val_start, esc_csrf, esc_len) == 0) {
+		return false;
+	}
+	if (in_len - old_len > (size_t)(32u * 1024u * 1024u) - esc_len) return false;
+	size_t new_len = in_len - old_len + esc_len;
+	char *buf = (char *)malloc(new_len + 1u);
+	if (!buf) return false;
+	memcpy(buf, in, val_start);
+	memcpy(buf + val_start, esc_csrf, esc_len);
+	memcpy(buf + val_start + esc_len, in + val_end, in_len - val_end);
+	buf[new_len] = '\0';
+	*out_buf = buf;
+	*out_len = new_len;
+	return true;
+}
+
+static bool ag_ws_send_frame_hdr(int ufd, uint8_t b0, bool masked, const uint8_t mask[4], uint64_t plen) {
+	uint8_t hdr[14];
+	size_t hlen = 0u;
+	hdr[hlen++] = b0;
+	uint8_t mbit = masked ? 0x80u : 0x00u;
+	if (plen < 126u) {
+		hdr[hlen++] = (uint8_t)(mbit | (uint8_t)plen);
+	} else if (plen <= 65535u) {
+		hdr[hlen++] = (uint8_t)(mbit | 126u);
+		hdr[hlen++] = (uint8_t)((plen >> 8) & 0xFFu);
+		hdr[hlen++] = (uint8_t)(plen & 0xFFu);
+	} else {
+		hdr[hlen++] = (uint8_t)(mbit | 127u);
+		for (int s = 56; s >= 0; s -= 8) {
+			hdr[hlen++] = (uint8_t)((plen >> s) & 0xFFu);
+		}
+	}
+	if (masked) {
+		memcpy(hdr + hlen, mask, 4u);
+		hlen += 4u;
+	}
+	return send_all(ufd, hdr, hlen);
+}
+
+static bool ag_ws_relay_client_frame(int cfd, int ufd, const char *upstream_csrf) {
+	uint8_t fhdr[2];
+	if (!recv_exact_all(cfd, fhdr, 2u)) return false;
+	uint8_t b0 = fhdr[0];
+	bool fin = (b0 & 0x80u) != 0u;
+	uint8_t rsv = (uint8_t)(b0 & 0x70u);
+	uint8_t opcode = (uint8_t)(b0 & 0x0Fu);
+	bool masked = (fhdr[1] & 0x80u) != 0u;
+	uint64_t plen = (uint64_t)(fhdr[1] & 0x7Fu);
+
+	if (plen == 126u) {
+		uint8_t ext[2];
+		if (!recv_exact_all(cfd, ext, 2u)) return false;
+		plen = ((uint64_t)ext[0] << 8) | (uint64_t)ext[1];
+	} else if (plen == 127u) {
+		uint8_t ext[8];
+		if (!recv_exact_all(cfd, ext, 8u)) return false;
+		plen = 0u;
+		for (size_t i = 0u; i < 8u; i++) plen = (plen << 8) | (uint64_t)ext[i];
+	}
+	uint8_t mask[4] = {0, 0, 0, 0};
+	if (masked && !recv_exact_all(cfd, mask, 4u)) return false;
+
+	const uint64_t k_max_rewrite = 16ULL * 1024ULL * 1024ULL;
+	if (!(fin && rsv == 0u && opcode == 0x1u && plen <= k_max_rewrite && upstream_csrf && upstream_csrf[0] != '\0')) {
+		if (!ag_ws_send_frame_hdr(ufd, b0, masked, mask, plen)) return false;
+		uint8_t chunk[32768];
+		uint64_t rem = plen;
+		while (rem > 0u) {
+			size_t want = rem < sizeof(chunk) ? (size_t)rem : sizeof(chunk);
+			if (!recv_exact_all(cfd, chunk, want)) return false;
+			if (!send_all(ufd, chunk, want)) return false;
+			rem -= want;
+		}
+		return true;
+	}
+
+	uint8_t *payload = (uint8_t *)malloc((size_t)plen + 1u);
+	if (!payload) return false;
+	if (plen > 0u && !recv_exact_all(cfd, payload, (size_t)plen)) {
+		free(payload);
+		return false;
+	}
+	payload[plen] = '\0';
+
+	if (masked) {
+		for (size_t i = 0u; i < (size_t)plen; i++) {
+			payload[i] ^= mask[i & 3u];
+		}
+	}
+
+	char *rewritten = NULL;
+	size_t rewritten_len = 0u;
+	if (csg_rewrite_ws_json_csrf((const char *)payload, (size_t)plen, upstream_csrf, &rewritten, &rewritten_len)) {
+		if (masked) {
+			for (size_t i = 0u; i < rewritten_len; i++) {
+				rewritten[i] ^= (char)mask[i & 3u];
+			}
+		}
+		bool ok = ag_ws_send_frame_hdr(ufd, b0, masked, mask, (uint64_t)rewritten_len) &&
+		          (rewritten_len == 0u || send_all(ufd, (const uint8_t *)rewritten, rewritten_len));
+		free(rewritten);
+		free(payload);
+		return ok;
+	}
+
+	if (masked) {
+		for (size_t i = 0u; i < (size_t)plen; i++) {
+			payload[i] ^= mask[i & 3u];
+		}
+	}
+	bool ok = ag_ws_send_frame_hdr(ufd, b0, masked, mask, plen) &&
+	          (plen == 0u || send_all(ufd, payload, (size_t)plen));
+	free(payload);
+	return ok;
+}
+
 static void *ag_ws_splice_thread(void *arg) {
 	ag_ws_pair_t *pair = (ag_ws_pair_t *)arg;
 	int cfd = pair->cfd;
 	int ufd = pair->ufd;
+	bool rewrite_ws_csrf = pair->rewrite_ws_csrf;
+	char upstream_csrf[160];
+	snprintf(upstream_csrf, sizeof(upstream_csrf), "%s", pair->upstream_csrf);
 	free(pair);
 
 	struct timeval zero_tv;
@@ -15718,12 +16330,19 @@ static void *ag_ws_splice_thread(void *arg) {
 		}
 		if (pr == 0) continue;
 		if (fds[0].fd >= 0 && (fds[0].revents & (POLLIN | POLLHUP | POLLERR))) {
-			ssize_t r = recv(cfd, buf, sizeof(buf), 0);
-			if (r <= 0) {
-				shutdown(ufd, SHUT_WR);
-				fds[0].fd = -1;
-			} else if (!send_all(ufd, buf, (size_t)r)) {
-				break;
+			if (rewrite_ws_csrf) {
+				if (!ag_ws_relay_client_frame(cfd, ufd, upstream_csrf)) {
+					shutdown(ufd, SHUT_WR);
+					fds[0].fd = -1;
+				}
+			} else {
+				ssize_t r = recv(cfd, buf, sizeof(buf), 0);
+				if (r <= 0) {
+					shutdown(ufd, SHUT_WR);
+					fds[0].fd = -1;
+				} else if (!send_all(ufd, buf, (size_t)r)) {
+					break;
+				}
 			}
 		}
 		if (fds[1].fd >= 0 && (fds[1].revents & (POLLIN | POLLHUP | POLLERR))) {
@@ -15819,6 +16438,14 @@ static bool try_serve_ag_mod(int cfd, const char *method, const char *raw_path) 
 		send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_mod_name\"}");
 		return true;
 	}
+	if (strcmp(name, "rev") == 0) {
+		char rev[160];
+		csg_compute_patch_rev(rev, sizeof(rev));
+		char body[256];
+		snprintf(body, sizeof(body), "{\"rev\":\"%s\"}", rev);
+		send_json(cfd, 200, "OK", body);
+		return true;
+	}
 	const char *ctype = NULL;
 	if (strcmp(name, "live.css") == 0) ctype = "text/css; charset=utf-8";
 	else if (strcmp(name, "live.js") == 0 ||
@@ -15831,10 +16458,17 @@ static bool try_serve_ag_mod(int cfd, const char *method, const char *raw_path) 
 		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"mod_not_found\"}");
 		return true;
 	}
-	const char *home = getenv("HOME");
-	if (!home || home[0] == '\0') home = "/home/dev";
-	char fp[512];
-	snprintf(fp, sizeof(fp), "%.200s/.local/share/antigravity-patch/%.64s", home, name);
+	const char *pdir = csg_resolve_patch_dir();
+	if (!pdir) {
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"patch_dir_missing\"}");
+		return true;
+	}
+	char fp[1152];
+	int pn = snprintf(fp, sizeof(fp), "%s/%.64s", pdir, name);
+	if (pn <= 0 || (size_t)pn >= sizeof(fp)) {
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"mod_invalid\"}");
+		return true;
+	}
 	int fd = open(fp, O_RDONLY);
 	if (fd < 0) {
 		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"mod_missing\"}");
@@ -15878,6 +16512,7 @@ static bool is_ag_proxy_path(const char *raw_path) {
 	if (strncmp(raw_path, "/i18n/", 6u) == 0) return true;
 	if (strncmp(raw_path, "/voice/", 7u) == 0) return true;
 	if (strncmp(raw_path, "/sidecars/", 10u) == 0) return true;
+	if (strncmp(raw_path, "/exa.seat_management_pb.SeatManagementService/", 46u) == 0) return false;
 	if (strncmp(raw_path, "/exa.", 5u) == 0) return true;
 	if (strncmp(raw_path, "/product.", 9u) == 0) return true;
 	return false;
@@ -16077,10 +16712,16 @@ static bool try_handle_ag_proxy(
 			const char *eol = strstr(line, "\r\n");
 			if (!eol || eol == line) break;
 			size_t ll = (size_t)(eol - line);
-			if (ll >= 21u && strncasecmp(line, "x-codeium-csrf-token:", 21u) == 0) has_csrf_hdr = true;
+			bool is_csrf_hdr = (ll >= 21u && strncasecmp(line, "x-codeium-csrf-token:", 21u) == 0) ||
+			                   (ll >= 25u && strncasecmp(line, "x-antigravity-csrf-token:", 25u) == 0);
+			if (is_csrf_hdr) has_csrf_hdr = true;
+			/* Strip client CSRF header when upstream token is known so daemon-issued tokens never hit real AG LS. */
+			/* Strip Sec-WebSocket-Extensions on WS upgrades so client JSON text frames stay uncompressed for rewriting. */
 			bool skip = (ll >= 5u && strncasecmp(line, "Host:", 5u) == 0) ||
 			            (ll >= 7u && strncasecmp(line, "Origin:", 7u) == 0) ||
-			            (!is_ws && ll >= 11u && strncasecmp(line, "Connection:", 11u) == 0);
+			            (!is_ws && ll >= 11u && strncasecmp(line, "Connection:", 11u) == 0) ||
+			            (is_csrf_hdr && csrf[0] != '\0') ||
+			            (is_ws && csrf[0] != '\0' && ll >= 25u && strncasecmp(line, "Sec-WebSocket-Extensions:", 25u) == 0);
 			if (!skip && ll < (sizeof(up_hdr) - up_len - 4u)) {
 				memcpy(up_hdr + up_len, line, ll);
 				up_len += ll;
@@ -16090,7 +16731,7 @@ static bool try_handle_ag_proxy(
 			line = eol + 2;
 		}
 	}
-	if (is_exa && !has_csrf_hdr && csrf[0] != '\0' && up_len < sizeof(up_hdr) - 200u) {
+	if ((is_exa || has_csrf_hdr) && csrf[0] != '\0' && up_len < sizeof(up_hdr) - 200u) {
 		up_len += (size_t)snprintf(up_hdr + up_len, sizeof(up_hdr) - up_len,
 		                           "x-codeium-csrf-token: %s\r\n", csrf);
 	}
@@ -16142,6 +16783,8 @@ static bool try_handle_ag_proxy(
 		}
 		pair->cfd = cfd;
 		pair->ufd = ufd;
+		pair->rewrite_ws_csrf = (is_ws && csrf[0] != '\0');
+		snprintf(pair->upstream_csrf, sizeof(pair->upstream_csrf), "%s", csrf);
 		pthread_t tid;
 		pthread_attr_t attr;
 		pthread_attr_init(&attr);
@@ -16226,7 +16869,13 @@ static void *daemon_worker_thread(void *arg) {
 			if (n <= 0) {
 				break;
 			}
-			if (memchr(small_req, '\0', (size_t)n) != NULL) {
+			if (hdr_end) {
+				size_t chk_hdr = (size_t)((hdr_end + 4) - small_req);
+				if (memchr(small_req, '\0', chk_hdr) != NULL) {
+					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"null_byte_rejected\"}");
+					break;
+				}
+			} else if (memchr(small_req, '\0', (size_t)n) != NULL) {
 				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"null_byte_rejected\"}");
 				break;
 			}
@@ -16242,6 +16891,13 @@ static void *daemon_worker_thread(void *arg) {
 				break;
 			}
 			size_t hdr_bytes = (size_t)((hdr_end + 4) - small_req);
+			char req_ct[128] = "";
+			(void)extract_http_header(small_req, "Content-Type", req_ct, sizeof(req_ct));
+			if ((size_t)n > hdr_bytes && !is_binary_connectrpc_content_type(req_ct) &&
+			    memchr(small_req + hdr_bytes, '\0', (size_t)n - hdr_bytes) != NULL) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"null_byte_rejected\"}");
+				break;
+			}
 			if (count_http_header(small_req, hdr_end, "Transfer-Encoding") > 0) {
 				send_json(cfd, 400, "Bad Request",
 				          "{\"ok\":false,\"error\":\"transfer_encoding_rejected\"}");
@@ -17173,6 +17829,34 @@ static bool stream_antigravity_cloud_sse(
 	return seq > 0;
 }
 
+static pthread_mutex_t g_ag_coord_mu = PTHREAD_MUTEX_INITIALIZER;
+static csg_ag_coord_t g_ag_coord;
+static bool g_ag_coord_inited = false;
+
+static bool csg_ag_coord_resolve_upstream(uint16_t *out_port, char *out_csrf, size_t csrf_cap) {
+	if (!out_port || !out_csrf || csrf_cap == 0u) return false;
+	pthread_mutex_lock(&g_ag_coord_mu);
+	if (!g_ag_coord_inited) {
+		const char *home = getenv("HOME");
+		if (!home || home[0] == '\0') home = "/home/dev";
+		char ddir[1024];
+		snprintf(ddir, sizeof(ddir), "%.960s/.gemini/antigravity/daemon", home);
+		csg_ag_coord_init(&g_ag_coord, ddir, getpid(), g_listen_port ? g_listen_port : 3000u);
+		g_ag_coord_inited = true;
+	}
+	csg_ag_mode_t mode = csg_ag_coord_step(&g_ag_coord, 500);
+	bool ok = false;
+	if (mode == CSG_AG_MODE_ATTACHED_AG &&
+	    g_ag_coord.attached.http_port != 0u &&
+	    g_ag_coord.attached.http_port != g_listen_port) {
+		*out_port = g_ag_coord.attached.http_port;
+		snprintf(out_csrf, csrf_cap, "%s", g_ag_coord.attached.csrf_token);
+		ok = true;
+	}
+	pthread_mutex_unlock(&g_ag_coord_mu);
+	return ok;
+}
+
 static bool try_forward_connectrpc_upstream(
 	int cfd,
 	const char *raw_path,
@@ -17182,7 +17866,18 @@ static bool try_forward_connectrpc_upstream(
 	const char *content_type
 ) {
 	uint16_t target_port = 0u;
+	uint16_t coord_port = 0u;
 	char csrf[160] = "";
+	bool has_coord = csg_ag_coord_resolve_upstream(&coord_port, csrf, sizeof(csrf));
+	if (!has_coord) {
+		uint16_t disc_port = 0u;
+		(void)discover_live_ag_ls(&disc_port, csrf, sizeof(csrf));
+		if (disc_port != 0u && disc_port != g_listen_port) {
+			coord_port = disc_port;
+			has_coord = true;
+		}
+	}
+
 	uint16_t proxy_port = 29413u;
 	const char *penv = getenv("AGY_PROXY_PORT");
 	if (penv && penv[0] != '\0') {
@@ -17194,15 +17889,16 @@ static bool try_forward_connectrpc_upstream(
 		ufd = ag_connect_loopback(proxy_port);
 		if (ufd >= 0) target_port = proxy_port;
 	}
-	if (ufd < 0) {
-		uint16_t ls_port = 0u;
-		if (discover_live_ag_ls(&ls_port, csrf, sizeof(csrf)) &&
-		    ls_port != 0u && ls_port != g_listen_port) {
-			ufd = ag_connect_loopback(ls_port);
-			if (ufd >= 0) target_port = ls_port;
-		}
+	if (ufd < 0 && has_coord && coord_port != 0u && coord_port != g_listen_port) {
+		ufd = ag_connect_loopback(coord_port);
+		if (ufd >= 0) target_port = coord_port;
 	}
 	if (ufd < 0) return false;
+
+	const csg_orch_rpc_route_t *rt = csg_orch_connectrpc_find(raw_path);
+	bool is_stream_rpc = (rt && rt->is_server_stream) ||
+	                     (content_type && strstr(content_type, "application/connect+") != NULL) ||
+	                     (raw_path && strstr(raw_path, "Stream") != NULL);
 
 	char up_hdr[4096];
 	const char *ct = (content_type && content_type[0] != '\0') ? content_type : "application/json";
@@ -17215,12 +17911,13 @@ static bool try_forward_connectrpc_upstream(
 		                "Connect-Protocol-Version: 1\r\n"
 		                "%s%s%s"
 		                "Content-Length: %zu\r\n"
-		                "Connection: close\r\n\r\n",
+		                "%s\r\n",
 		                raw_path, query_str, (unsigned)target_port, ct,
 		                csrf[0] ? "x-codeium-csrf-token: " : "",
 		                csrf[0] ? csrf : "",
 		                csrf[0] ? "\r\n" : "",
-		                body_len);
+		                body_len,
+		                is_stream_rpc ? "" : "Connection: close\r\n");
 	} else {
 		hlen = snprintf(up_hdr, sizeof(up_hdr),
 		                "POST %s HTTP/1.1\r\n"
@@ -17229,12 +17926,13 @@ static bool try_forward_connectrpc_upstream(
 		                "Connect-Protocol-Version: 1\r\n"
 		                "%s%s%s"
 		                "Content-Length: %zu\r\n"
-		                "Connection: close\r\n\r\n",
+		                "%s\r\n",
 		                raw_path, (unsigned)target_port, ct,
 		                csrf[0] ? "x-codeium-csrf-token: " : "",
 		                csrf[0] ? csrf : "",
 		                csrf[0] ? "\r\n" : "",
-		                body_len);
+		                body_len,
+		                is_stream_rpc ? "" : "Connection: close\r\n");
 	}
 	if (hlen <= 0 || (size_t)hlen >= sizeof(up_hdr) ||
 	    !send_all(ufd, (const uint8_t *)up_hdr, (size_t)hlen) ||
@@ -18045,7 +18743,7 @@ static void resolve_ag_active_conversation_id(char *out, size_t cap) {
 	sqlite3 *db = NULL;
 	if (sqlite3_open_v2(db_path_a,
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 500);
+		sqlite3_busy_timeout(db, 5000);
 		sqlite3_stmt *stmt = NULL;
 		const char *sql =
 			"SELECT conversation_id FROM conversation_summaries "
@@ -18361,7 +19059,8 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 		}
 
 		if (strcmp(method, "GET") == 0 &&
-		    (strcmp(raw_path, "/") == 0 || strcmp(raw_path, "/health") == 0)) {
+		    (strcmp(raw_path, "/") == 0 || strcmp(raw_path, "/health") == 0 ||
+		     strcmp(raw_path, "/api/health") == 0)) {
 			snprintf(out_buf, sizeof(out_buf),
 			         "{\"ok\":true,\"service\":\"csg_orch_daemon\",\"standalone\":true,"
 			         "\"upstream_antigravity_deps\":0,\"mcp_connected\":%s,"
@@ -18688,6 +19387,9 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"unknown_ssh_host\"}");
 			} else {
 				set_active_ssh_host(req_host);
+				pthread_mutex_lock(&g_fj_mu);
+				snprintf(g_fj_active_remote_host, sizeof(g_fj_active_remote_host), "%s", req_host);
+				pthread_mutex_unlock(&g_fj_mu);
 				char eh[96];
 				json_escape_into(req_host, eh, sizeof(eh));
 				snprintf(out_buf, sizeof(out_buf),
@@ -18704,10 +19406,17 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			char rhost[CSG_FJ_HOST_MAX] = "", ruser[CSG_FJ_USER_MAX] = "";
 			uint16_t rport = 0u;
 			bool has_port = false;
-			extract_json_str(body, "mode", mode, sizeof(mode));
+			bool has_mode = extract_json_str(body, "mode", mode, sizeof(mode));
 			extract_json_str(body, "jail", jail, sizeof(jail));
-			extract_json_str(body, "remoteHost", rhost, sizeof(rhost));
+			bool has_rhost = extract_json_str(body, "remoteHost", rhost, sizeof(rhost));
 			extract_json_str(body, "remoteUser", ruser, sizeof(ruser));
+			if (!has_mode || mode[0] == '\0') {
+				if (jail[0] != '\0') {
+					snprintf(mode, sizeof(mode), "%s", (has_rhost && rhost[0] != '\0') ? "firejail-remote" : "firejail-host");
+				} else {
+					snprintf(mode, sizeof(mode), "%s", (has_rhost && rhost[0] != '\0') ? "remote" : "host");
+				}
+			}
 			if (!fj_is_valid_mode(mode)) {
 				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_mode\"}");
 			} else if (!fj_extract_port(body, &rport, &has_port)) {
@@ -18737,9 +19446,15 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					pthread_mutex_lock(&g_fj_mu);
 					snprintf(g_fj_active_mode, sizeof(g_fj_active_mode), "%s", mode);
 					snprintf(g_fj_active_jail, sizeof(g_fj_active_jail), "%s", jail);
-					snprintf(g_fj_active_remote_host, sizeof(g_fj_active_remote_host), "%s", rhost);
-					snprintf(g_fj_active_remote_user, sizeof(g_fj_active_remote_user), "%s", ruser);
-					g_fj_active_remote_port = rport;
+					if (has_rhost || rhost[0] != '\0') {
+						snprintf(g_fj_active_remote_host, sizeof(g_fj_active_remote_host), "%s", rhost);
+					}
+					if (ruser[0] != '\0') {
+						snprintf(g_fj_active_remote_user, sizeof(g_fj_active_remote_user), "%s", ruser);
+					}
+					if (has_port) {
+						g_fj_active_remote_port = rport;
+					}
 					pthread_mutex_unlock(&g_fj_mu);
 
 					char auth[256] = "", label[256] = "";
@@ -18855,6 +19570,83 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 								}
 							}
 						}
+						char plat_s[24] = "";
+						extract_json_str(body, "targetPlatform", plat_s, sizeof(plat_s));
+						csg_sandbox_platform_t target_plat = csg_sandbox_detect_platform();
+						if (strcmp(plat_s, "linux") == 0) target_plat = CSG_SANDBOX_LINUX;
+						else if (strcmp(plat_s, "macos") == 0) target_plat = CSG_SANDBOX_MACOS;
+						else if (strcmp(plat_s, "windows") == 0) target_plat = CSG_SANDBOX_WINDOWS;
+						else if (strcmp(plat_s, "wasm") == 0) target_plat = CSG_SANDBOX_WASM;
+
+						if (cfg.target_mode != CSG_FJ_TARGET_REMOTE && target_plat == CSG_SANDBOX_MACOS) {
+							static csg_sandbox_policy_t pol;
+							static csg_macos_sandbox_spec_t mspec;
+							static csg_macos_exec_argv_t margv;
+							static char msbpl_esc[CSG_MACOS_SBPL_MAX * 2u];
+							csg_sandbox_policy_init(&pol);
+							if (csg_sandbox_policy_from_config(&cfg, NULL, &pol) != CSG_FJ_OK ||
+							    csg_sandbox_build_macos_spec(&pol, &mspec) != CSG_FJ_OK ||
+							    csg_sandbox_build_macos_exec_argv(&mspec, cmd_argc ? cmd_ptrs : NULL, cmd_argc, &margv) != CSG_FJ_OK) {
+								send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"macos_sandbox_build_failed\"}");
+							} else {
+								const char *mode_s = "host";
+								size_t pos = 0u;
+								clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(
+									out_buf + pos, sizeof(out_buf) - pos,
+									"{\"ok\":true,\"action\":\"%s\",\"mode\":\"%s\",\"platform\":\"macos\",\"argv\":[",
+									action, mode_s
+								));
+								for (size_t i = 0u; i < margv.argc && pos + 1024u < sizeof(out_buf); i++) {
+									char earg[CSG_FJ_ARG_MAX * 2u];
+									json_escape_into(margv.argv[i], earg, sizeof(earg));
+									clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(
+										out_buf + pos, sizeof(out_buf) - pos,
+										"%s\"%s\"", i > 0u ? "," : "", earg
+									));
+								}
+								json_escape_into(mspec.sbpl, msbpl_esc, sizeof(msbpl_esc));
+								clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(
+									out_buf + pos, sizeof(out_buf) - pos,
+									"],\"sbpl\":\"%s\"}", msbpl_esc
+								));
+								send_json(cfd, 200, "OK", out_buf);
+							}
+						} else if (cfg.target_mode != CSG_FJ_TARGET_REMOTE && target_plat == CSG_SANDBOX_WINDOWS) {
+							static csg_sandbox_policy_t pol;
+							static csg_windows_sandbox_spec_t wspec;
+							const char *jname = cfg.name[0] ? cfg.name : "sandbox";
+							csg_sandbox_policy_init(&pol);
+							if (csg_sandbox_policy_from_config(&cfg, NULL, &pol) != CSG_FJ_OK ||
+							    csg_sandbox_build_windows_spec(&pol, jname, &wspec) != CSG_FJ_OK) {
+								send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"windows_sandbox_build_failed\"}");
+							} else {
+								char ejname[CSG_FJ_NAME_MAX * 2u];
+								json_escape_into(jname, ejname, sizeof(ejname));
+								size_t pos = 0u;
+								clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(
+									out_buf + pos, sizeof(out_buf) - pos,
+									"{\"ok\":true,\"action\":\"%s\",\"mode\":\"host\",\"platform\":\"windows\","
+									"\"jobName\":\"%s\",\"appContainer\":%s,\"restrictedToken\":%s,"
+									"\"redirectCount\":%zu,\"argv\":[",
+									action, ejname,
+									wspec.token.use_app_container ? "true" : "false",
+									wspec.token.restricted_token ? "true" : "false",
+									wspec.redirects.count
+								));
+								for (size_t i = 0u; i < cmd_argc && pos + 512u < sizeof(out_buf); i++) {
+									char earg[CSG_FJ_ARG_MAX * 2u];
+									json_escape_into(cmd_ptrs[i], earg, sizeof(earg));
+									clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(
+										out_buf + pos, sizeof(out_buf) - pos,
+										"%s\"%s\"", i > 0u ? "," : "", earg
+									));
+								}
+								clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(
+									out_buf + pos, sizeof(out_buf) - pos, "]}"
+								));
+								send_json(cfd, 200, "OK", out_buf);
+							}
+						} else {
 						csg_fj_err_t berr = CSG_FJ_OK;
 						if (strcmp(action, "run") == 0) {
 							berr = csg_firejail_build_argv(&cfg, pc_conf, cmd_argc ? cmd_ptrs : NULL, cmd_argc, &fj_argv);
@@ -18875,7 +19667,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 							size_t pos = 0u;
 							clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(
 								out_buf + pos, sizeof(out_buf) - pos,
-								"{\"ok\":true,\"action\":\"%s\",\"mode\":\"%s\",\"argv\":[",
+								"{\"ok\":true,\"action\":\"%s\",\"mode\":\"%s\",\"platform\":\"linux\",\"argv\":[",
 								action, mode_s
 							));
 							for (size_t i = 0u; i < fj_argv.argc && pos + 512u < sizeof(out_buf); i++) {
@@ -18893,10 +19685,245 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 							));
 							send_json(cfd, 200, "OK", out_buf);
 						}
+						}
 					}
 				}
 			}
-		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/firejail/save") == 0) {
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/firejail/sandbox-plan") == 0) {
+			static csg_firejail_config_t cfg;
+			static csg_firejail_config_t stored[CSG_FJ_MAX_JAILS];
+			static csg_sandbox_policy_t pol;
+			static csg_linux_sandbox_spec_t lspec;
+			static csg_macos_sandbox_spec_t mspec;
+			static csg_windows_sandbox_spec_t wspec;
+			static char sbpl_esc[CSG_MACOS_SBPL_MAX * 2u];
+
+			csg_firejail_config_init(&cfg);
+			char want_jail[CSG_FJ_NAME_MAX] = "";
+			if (!extract_json_str(body, "jail", want_jail, sizeof(want_jail)) || want_jail[0] == '\0') {
+				extract_json_str(body, "name", want_jail, sizeof(want_jail));
+			}
+			if (want_jail[0] != '\0') {
+				char cfg_path[CSG_FJ_PATH_MAX];
+				if (fj_resolve_config_path(cfg_path, sizeof(cfg_path))) {
+					size_t scnt = 0u;
+					if (csg_firejail_load_file(cfg_path, stored, CSG_FJ_MAX_JAILS, &scnt) == CSG_FJ_OK) {
+						for (size_t i = 0u; i < scnt; i++) {
+							if (strcmp(stored[i].name, want_jail) == 0) {
+								cfg = stored[i];
+								break;
+							}
+						}
+					}
+				}
+			}
+			char err_msg[64] = "";
+			if (!fj_apply_json_fields(body, &cfg, err_msg, sizeof(err_msg))) {
+				char eerr[128];
+				json_escape_into(err_msg, eerr, sizeof(eerr));
+				snprintf(out_buf, sizeof(out_buf), "{\"ok\":false,\"error\":\"%s\"}", eerr);
+				send_json(cfd, 400, "Bad Request", out_buf);
+			} else {
+				if (cfg.name[0] == '\0') snprintf(cfg.name, sizeof(cfg.name), "sandbox");
+				if (cfg.private_dir[0] == '\0') snprintf(cfg.private_dir, sizeof(cfg.private_dir), "/tmp");
+				csg_fj_err_t verr = csg_firejail_validate_config(&cfg);
+				if (verr != CSG_FJ_OK) {
+					char eerr[128];
+					json_escape_into(csg_firejail_strerror(verr), eerr, sizeof(eerr));
+					snprintf(out_buf, sizeof(out_buf), "{\"ok\":false,\"error\":\"%s\"}", eerr);
+					send_json(cfd, 400, "Bad Request", out_buf);
+				} else {
+					csg_sandbox_policy_init(&pol);
+					memset(&lspec, 0, sizeof(lspec));
+					memset(&mspec, 0, sizeof(mspec));
+					memset(&wspec, 0, sizeof(wspec));
+					if (csg_sandbox_policy_from_config(&cfg, NULL, &pol) != CSG_FJ_OK ||
+					    csg_sandbox_build_linux_spec(&pol, 0xC000003Eu, &lspec) != CSG_FJ_OK ||
+					    csg_sandbox_build_macos_spec(&pol, &mspec) != CSG_FJ_OK ||
+					    csg_sandbox_build_windows_spec(&pol, cfg.name, &wspec) != CSG_FJ_OK) {
+						send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"sandbox_plan_failed\"}");
+					} else {
+						char check_path[CSG_FJ_PATH_MAX] = "";
+						bool has_check = extract_json_str(body, "checkPath", check_path, sizeof(check_path)) && check_path[0] != '\0';
+						const char *plat_name = csg_sandbox_platform_name(csg_sandbox_detect_platform());
+						char ejname[CSG_FJ_NAME_MAX * 2u];
+						json_escape_into(cfg.name, ejname, sizeof(ejname));
+						json_escape_into(mspec.sbpl, sbpl_esc, sizeof(sbpl_esc));
+						size_t pos = 0u;
+						clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(
+							out_buf + pos, sizeof(out_buf) - pos,
+							"{\"ok\":true,\"platform\":\"%s\","
+							"\"linux\":{\"unshareFlags\":%u,\"capDropMask\":%llu,\"seccompInsns\":%zu,\"landlockAbi\":%d,\"noNewPrivs\":%s},"
+							"\"macos\":{\"allowNetwork\":%s,\"sbpl\":\"%s\"},"
+							"\"windows\":{\"jobName\":\"%s\",\"appContainer\":%s,\"restrictedToken\":%s,\"redirectCount\":%zu}",
+							plat_name,
+							(unsigned)lspec.unshare_flags,
+							(unsigned long long)lspec.cap_drop_mask,
+							lspec.bpf_count,
+							lspec.landlock_abi_version,
+							lspec.no_new_privs ? "true" : "false",
+							mspec.allow_network ? "true" : "false",
+							sbpl_esc,
+							ejname,
+							wspec.token.use_app_container ? "true" : "false",
+							wspec.token.restricted_token ? "true" : "false",
+							wspec.redirects.count
+						));
+						if (has_check) {
+							csg_sandbox_decision_t dec = csg_sandbox_check_path(
+								&pol, check_path, CSG_SB_ACCESS_READ | CSG_SB_ACCESS_WRITE
+							);
+							char ecpath[CSG_FJ_PATH_MAX * 2u];
+							json_escape_into(check_path, ecpath, sizeof(ecpath));
+							clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(
+								out_buf + pos, sizeof(out_buf) - pos,
+								",\"pathCheck\":{\"path\":\"%s\",\"allow\":%s,\"decision\":\"%s\"}",
+								ecpath, (dec == CSG_SB_ALLOW) ? "true" : "false",
+								csg_sandbox_decision_str(dec)
+							));
+						}
+						clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(
+							out_buf + pos, sizeof(out_buf) - pos, "}"
+						));
+						send_json(cfd, 200, "OK", out_buf);
+					}
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/firejail/exec") == 0) {
+			static csg_firejail_config_t cfg;
+			static csg_firejail_config_t stored[CSG_FJ_MAX_JAILS];
+			static csg_sandbox_policy_t pol;
+			static char cmd_items[16][CSG_FJ_ARG_MAX];
+			static char exec_out[16384];
+			static char eout[32768];
+
+			csg_firejail_config_init(&cfg);
+			char want_jail[CSG_FJ_NAME_MAX] = "";
+			if (!extract_json_str(body, "jail", want_jail, sizeof(want_jail)) || want_jail[0] == '\0') {
+				if (!extract_json_str(body, "name", want_jail, sizeof(want_jail)) || want_jail[0] == '\0') {
+					pthread_mutex_lock(&g_fj_mu);
+					snprintf(want_jail, sizeof(want_jail), "%s", g_fj_active_jail);
+					pthread_mutex_unlock(&g_fj_mu);
+				}
+			}
+			if (want_jail[0] != '\0') {
+				snprintf(cfg.name, sizeof(cfg.name), "%s", want_jail);
+				char cfg_path[CSG_FJ_PATH_MAX];
+				if (fj_resolve_config_path(cfg_path, sizeof(cfg_path))) {
+					size_t scnt = 0u;
+					if (csg_firejail_load_file(cfg_path, stored, CSG_FJ_MAX_JAILS, &scnt) == CSG_FJ_OK) {
+						for (size_t i = 0u; i < scnt; i++) {
+							if (strcmp(stored[i].name, want_jail) == 0) {
+								cfg = stored[i];
+								break;
+							}
+						}
+					}
+				}
+			}
+			char err_msg[64] = "";
+			if (!fj_apply_json_fields(body, &cfg, err_msg, sizeof(err_msg))) {
+				char eerr[128];
+				json_escape_into(err_msg, eerr, sizeof(eerr));
+				snprintf(out_buf, sizeof(out_buf), "{\"ok\":false,\"error\":\"%s\"}", eerr);
+				send_json(cfd, 400, "Bad Request", out_buf);
+			} else {
+				if (cfg.name[0] == '\0') snprintf(cfg.name, sizeof(cfg.name), "sandbox");
+				if (cfg.private_dir[0] == '\0') {
+					char jroot[CSG_FJ_PATH_MAX] = "";
+					if (csg_firejail_validate_name(cfg.name) && strcmp(cfg.name, "sandbox") != 0 &&
+					    fj_resolve_jails_root(jroot, sizeof(jroot))) {
+						int pn = snprintf(cfg.private_dir, sizeof(cfg.private_dir), "%s/%s", jroot, cfg.name);
+						if (pn > 0 && (size_t)pn < sizeof(cfg.private_dir)) {
+							(void)fj_mkdir_p_dir(cfg.private_dir);
+						} else {
+							snprintf(cfg.private_dir, sizeof(cfg.private_dir), "/tmp");
+						}
+					} else {
+						snprintf(cfg.private_dir, sizeof(cfg.private_dir), "/tmp");
+					}
+				}
+				char proj_path[CSG_FJ_PATH_MAX] = "";
+				char raw_proj[CSG_FJ_PATH_MAX] = "";
+				if (extract_json_str(body, "projectPath", raw_proj, sizeof(raw_proj)) && raw_proj[0] != '\0') {
+					(void)csg_firejail_expand_tilde(raw_proj, proj_path, sizeof(proj_path));
+				} else {
+					fj_jail_meta_read(cfg.private_dir, proj_path, sizeof(proj_path));
+				}
+				size_t cmd_argc = 0u;
+				const char *cmd_ptrs[16];
+				if (fj_has_json_key(body, "cmd")) {
+					if (!fj_extract_str_array(body, "cmd", cmd_items, 16u, &cmd_argc)) {
+						char cmd_str[CSG_FJ_CMD_MAX] = "";
+						if (extract_json_str(body, "cmd", cmd_str, sizeof(cmd_str))) {
+							cmd_argc = fj_split_cmd_string(cmd_str, cmd_items, 16u);
+						}
+					}
+				}
+				for (size_t i = 0u; i < cmd_argc; i++) {
+					cmd_ptrs[i] = cmd_items[i];
+				}
+				csg_fj_err_t verr = csg_firejail_validate_config(&cfg);
+				if (verr != CSG_FJ_OK) {
+					char eerr[128];
+					json_escape_into(csg_firejail_strerror(verr), eerr, sizeof(eerr));
+					snprintf(out_buf, sizeof(out_buf), "{\"ok\":false,\"error\":\"%s\"}", eerr);
+					send_json(cfd, 400, "Bad Request", out_buf);
+				} else if (cmd_argc == 0u) {
+					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_cmd\"}");
+				} else {
+					int exit_code = -1;
+					csg_sandbox_policy_init(&pol);
+					if (csg_sandbox_policy_from_config(&cfg, NULL, &pol) != CSG_FJ_OK) {
+						send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"policy_build_failed\"}");
+					} else {
+						if (proj_path[0] == '/' && csg_firejail_validate_path(proj_path) &&
+						    pol.whitelist_count < CSG_FJ_PROFILE_LIST_MAX) {
+							snprintf(pol.whitelist[pol.whitelist_count], CSG_FJ_PATH_MAX, "%s", proj_path);
+							pol.whitelist_count++;
+						}
+						bool in_project = false;
+						(void)extract_json_bool(body, "inProject", &in_project);
+						if (in_project && proj_path[0] == '/' && csg_firejail_validate_path(proj_path)) {
+							struct stat pst;
+							if (stat(proj_path, &pst) == 0 && S_ISDIR(pst.st_mode)) {
+								char link_path[CSG_FJ_PATH_MAX];
+								int ln = snprintf(link_path, sizeof(link_path), "%s/project", cfg.private_dir);
+								if (ln > 0 && (size_t)ln < sizeof(link_path)) {
+									struct stat lst;
+									if (stat(link_path, &lst) == 0 && S_ISDIR(lst.st_mode)) {
+										snprintf(pol.private_dir, sizeof(pol.private_dir), "%s", link_path);
+										pol.has_private = true;
+									}
+								}
+							}
+						}
+						if (csg_sandbox_spawn(&pol, cfg.name, cmd_ptrs, cmd_argc, 5000u,
+						                      exec_out, sizeof(exec_out), &exit_code) != CSG_FJ_OK) {
+							send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"sandbox_exec_failed\"}");
+						} else {
+							const char *plat_name = csg_sandbox_platform_name(csg_sandbox_detect_platform());
+							int landlock_abi = csg_sandbox_linux_landlock_abi();
+							char rhost[CSG_FJ_HOST_MAX] = "";
+							get_active_ssh_host(rhost, sizeof(rhost));
+							char ejail[CSG_FJ_NAME_MAX * 2u], epdir[CSG_FJ_PATH_MAX * 2u], erhost[CSG_FJ_HOST_MAX * 2u];
+							json_escape_into(cfg.name, ejail, sizeof(ejail));
+							json_escape_into(cfg.private_dir, epdir, sizeof(epdir));
+							json_escape_into(rhost, erhost, sizeof(erhost));
+							json_escape_into(exec_out, eout, sizeof(eout));
+							snprintf(
+								out_buf, sizeof(out_buf),
+								"{\"ok\":true,\"jail\":\"%s\",\"privateDir\":\"%s\",\"remoteHost\":\"%s\","
+								"\"platform\":\"%s\",\"landlockAbi\":%d,\"exitCode\":%d,\"output\":\"%s\"}",
+								ejail, epdir, erhost, plat_name, landlock_abi, exit_code, eout
+							);
+							send_json(cfd, 200, "OK", out_buf);
+						}
+					}
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 &&
+		           (strcmp(raw_path, "/api/firejail/save") == 0 || strcmp(raw_path, "/api/firejail/create") == 0)) {
 			static csg_firejail_config_t cfg;
 			static csg_firejail_config_t list[CSG_FJ_MAX_JAILS];
 			csg_firejail_config_init(&cfg);
@@ -18907,6 +19934,22 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				snprintf(out_buf, sizeof(out_buf), "{\"ok\":false,\"error\":\"%s\"}", eerr);
 				send_json(cfd, 400, "Bad Request", out_buf);
 			} else {
+				if (cfg.private_dir[0] == '\0' && csg_firejail_validate_name(cfg.name)) {
+					char jroot[CSG_FJ_PATH_MAX] = "";
+					if (fj_resolve_jails_root(jroot, sizeof(jroot))) {
+						int pn = snprintf(cfg.private_dir, sizeof(cfg.private_dir), "%s/%s", jroot, cfg.name);
+						if (pn <= 0 || (size_t)pn >= sizeof(cfg.private_dir)) {
+							cfg.private_dir[0] = '\0';
+						}
+					}
+				}
+				char raw_proj[CSG_FJ_PATH_MAX] = "", proj_path[CSG_FJ_PATH_MAX] = "";
+				if (extract_json_str(body, "projectPath", raw_proj, sizeof(raw_proj)) && raw_proj[0] != '\0') {
+					if (csg_firejail_expand_tilde(raw_proj, proj_path, sizeof(proj_path)) != CSG_FJ_OK ||
+					    !csg_firejail_validate_path(proj_path)) {
+						proj_path[0] = '\0';
+					}
+				}
 				csg_fj_err_t verr = csg_firejail_validate_config(&cfg);
 				if (verr != CSG_FJ_OK) {
 					char eerr[128];
@@ -18914,6 +19957,23 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					snprintf(out_buf, sizeof(out_buf), "{\"ok\":false,\"error\":\"%s\"}", eerr);
 					send_json(cfd, 400, "Bad Request", out_buf);
 				} else {
+					if (cfg.private_dir[0] == '/') {
+						(void)fj_mkdir_p_dir(cfg.private_dir);
+						if (proj_path[0] != '\0') {
+							fj_jail_meta_write(cfg.private_dir, cfg.name, proj_path);
+							struct stat pst;
+							if (stat(proj_path, &pst) == 0 && S_ISDIR(pst.st_mode)) {
+								char link_path[CSG_FJ_PATH_MAX];
+								int ln = snprintf(link_path, sizeof(link_path), "%s/project", cfg.private_dir);
+								if (ln > 0 && (size_t)ln < sizeof(link_path)) {
+									struct stat lst;
+									if (lstat(link_path, &lst) != 0) {
+										(void)symlink(proj_path, link_path);
+									}
+								}
+							}
+						}
+					}
 					char cfg_path[CSG_FJ_PATH_MAX];
 					bool exists = fj_resolve_config_path(cfg_path, sizeof(cfg_path));
 					if (cfg_path[0] == '\0') {
@@ -18945,16 +20005,76 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 							send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"save_failed\"}");
 						} else {
 							char epath[CSG_FJ_PATH_MAX * 2u], ename[CSG_FJ_NAME_MAX * 2u];
+							char epdir[CSG_FJ_PATH_MAX * 2u], eproj[CSG_FJ_PATH_MAX * 2u];
 							json_escape_into(cfg_path, epath, sizeof(epath));
 							json_escape_into(cfg.name, ename, sizeof(ename));
+							json_escape_into(cfg.private_dir, epdir, sizeof(epdir));
+							json_escape_into(proj_path, eproj, sizeof(eproj));
 							snprintf(out_buf, sizeof(out_buf),
 							         "{\"ok\":true,\"configPath\":\"%s\",\"jail\":\"%s\","
+							         "\"privateDir\":\"%s\",\"projectPath\":\"%s\","
 							         "\"updated\":%s,\"count\":%zu}",
-							         epath, ename, updated ? "true" : "false", count);
+							         epath, ename, epdir, eproj, updated ? "true" : "false", count);
 							send_json(cfd, 200, "OK", out_buf);
 						}
 					}
 				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/firejail/delete") == 0) {
+			static csg_firejail_config_t list[CSG_FJ_MAX_JAILS];
+			char del_name[CSG_FJ_NAME_MAX] = "";
+			if (!extract_json_str(body, "name", del_name, sizeof(del_name)) || del_name[0] == '\0') {
+				extract_json_str(body, "jail", del_name, sizeof(del_name));
+			}
+			bool remove_dir = false;
+			(void)extract_json_bool(body, "removeDir", &remove_dir);
+			if (!csg_firejail_validate_name(del_name)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_jail_name\"}");
+			} else {
+				char cfg_path[CSG_FJ_PATH_MAX];
+				bool exists = fj_resolve_config_path(cfg_path, sizeof(cfg_path));
+				size_t count = 0u;
+				bool removed_cfg = false;
+				if (exists && csg_firejail_load_file(cfg_path, list, CSG_FJ_MAX_JAILS, &count) == CSG_FJ_OK) {
+					size_t out_n = 0u;
+					for (size_t i = 0u; i < count; i++) {
+						if (strcmp(list[i].name, del_name) == 0) {
+							removed_cfg = true;
+							continue;
+						}
+						list[out_n++] = list[i];
+					}
+					if (removed_cfg) {
+						(void)csg_firejail_save_file(cfg_path, list, out_n);
+					}
+				}
+				bool removed_dir = false;
+				if (remove_dir) {
+					char jroot[CSG_FJ_PATH_MAX] = "";
+					if (fj_resolve_jails_root(jroot, sizeof(jroot))) {
+						char target_dir[CSG_FJ_PATH_MAX];
+						int tn = snprintf(target_dir, sizeof(target_dir), "%s/%s", jroot, del_name);
+						if (tn > 0 && (size_t)tn < sizeof(target_dir)) {
+							removed_dir = fj_remove_tree_no_follow(target_dir, 0);
+						}
+					}
+				}
+				pthread_mutex_lock(&g_fj_mu);
+				if (strcmp(g_fj_active_jail, del_name) == 0) {
+					g_fj_active_jail[0] = '\0';
+					if (strcmp(g_fj_active_mode, "firejail-host") == 0) {
+						snprintf(g_fj_active_mode, sizeof(g_fj_active_mode), "host");
+					} else if (strcmp(g_fj_active_mode, "firejail-remote") == 0) {
+						snprintf(g_fj_active_mode, sizeof(g_fj_active_mode), "remote");
+					}
+				}
+				pthread_mutex_unlock(&g_fj_mu);
+				char ename[CSG_FJ_NAME_MAX * 2u];
+				json_escape_into(del_name, ename, sizeof(ename));
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"jail\":\"%s\",\"removedConfig\":%s,\"removedDir\":%s}",
+				         ename, removed_cfg ? "true" : "false", removed_dir ? "true" : "false");
+				send_json(cfd, 200, "OK", out_buf);
 			}
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/firejail/stop") == 0) {
 			static csg_firejail_config_t cfg;
@@ -20853,7 +21973,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						if (db) sqlite3_close(db);
 						send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
 					} else {
-						sqlite3_busy_timeout(db, 500);
+						sqlite3_busy_timeout(db, 5000);
 						(void)sqlite3_exec(db, "PRAGMA journal_mode=WAL;", NULL, NULL, NULL);
 						const char *ddl =
 							"CREATE TABLE IF NOT EXISTS csg_feedback ("
@@ -21950,7 +23070,6 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				} else if (strcmp(raw_path + 46, "GetServerConfiguration") == 0 ||
 				           strcmp(raw_path + 46, "GetCascadeNuxes") == 0 ||
 				           strcmp(raw_path + 46, "GetWorkspaceInfos") == 0 ||
-				           strcmp(raw_path + 46, "GetCascadeModelConfigData") == 0 ||
 				           strcmp(raw_path + 46, "GetExperimentConfig") == 0) {
 					(void)handle_ls_get_server_configuration(cfd, req_is_json);
 					memset(&hctx, 0, sizeof(hctx));
@@ -21997,18 +23116,25 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				} else if (req_is_json) {
 					size_t rlen = 0u;
 					const csg_orch_rpc_route_t *rt = csg_orch_connectrpc_find(raw_path);
-					csg_connect_status_t st = csg_orch_connectrpc_dispatch(
-						&rpc_ctx, raw_path,
-						(const uint8_t *)body, body_len,
-						rpc_resp, sizeof(rpc_resp), &rlen
-					);
+					bool is_stream = (rt && rt->is_server_stream);
+					csg_connect_status_t st = is_stream
+						? csg_orch_connectrpc_dispatch_json_stream(
+							&rpc_ctx, raw_path,
+							(const uint8_t *)body, body_len,
+							rpc_resp, sizeof(rpc_resp), &rlen
+						)
+						: csg_orch_connectrpc_dispatch(
+							&rpc_ctx, raw_path,
+							(const uint8_t *)body, body_len,
+							rpc_resp, sizeof(rpc_resp), &rlen
+						);
 					memset(&hctx, 0, sizeof(hctx));
 					hctx.method = raw_path;
 					hctx.method_len = strlen(raw_path);
 					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
 					if (st == CSG_CONNECT_OK) {
-						if (rt && rt->is_server_stream) {
-							send_http(cfd, 200, "OK", "application/connect+proto", rpc_resp, rlen);
+						if (is_stream) {
+							send_http(cfd, 200, "OK", "application/connect+json", rpc_resp, rlen);
 						} else if (rlen > 0u && rpc_resp[0] == '{') {
 							send_http(cfd, 200, "OK", "application/json; charset=utf-8", rpc_resp, rlen);
 						} else if (rlen > 0u) {
@@ -22016,9 +23142,13 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						} else {
 							send_json(cfd, 200, "OK", "{}");
 						}
+					} else if (is_stream && rlen > 0u) {
+						send_http(cfd, (int)st, "Error", "application/connect+json", rpc_resp, rlen);
 					} else if (st == CSG_CONNECT_UNIMPLEMENTED) {
 						send_json(cfd, 501, "Not Implemented",
 						          "{\"code\":\"unimplemented\",\"message\":\"unimplemented rpc\"}");
+					} else if (rlen > 0u && rpc_resp[0] == '{') {
+						send_http(cfd, (int)st, "Error", "application/json; charset=utf-8", rpc_resp, rlen);
 					} else {
 						send_json(cfd, (int)st, "Error",
 						          "{\"code\":\"invalid_argument\",\"message\":\"request failed\"}");
@@ -22043,6 +23173,39 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				}
 			}
 		} else if (strcmp(method, "POST") == 0 &&
+		           strncmp(raw_path, "/exa.seat_management_pb.SeatManagementService/", 46) == 0) {
+			/* AG LS does not serve SeatManagementService (returns 200 HTML); return ConnectRPC status. */
+			bool req_is_json = is_json_content_type(g_req_content_type);
+			size_t rlen = 0u;
+			csg_connect_status_t st = csg_orch_connectrpc_dispatch(
+				&rpc_ctx, raw_path,
+				(const uint8_t *)body, body_len,
+				rpc_resp, sizeof(rpc_resp), &rlen
+			);
+			if (st == CSG_CONNECT_OK) {
+				if (req_is_json && rlen > 0u && rpc_resp[0] == '{') {
+					send_http(cfd, 200, "OK", "application/json; charset=utf-8", rpc_resp, rlen);
+				} else if (req_is_json && rlen == 0u) {
+					send_json(cfd, 200, "OK", "{}");
+				} else {
+					send_http(cfd, 200, "OK", "application/proto", rpc_resp, rlen);
+				}
+			} else if (req_is_json) {
+				if (rlen > 0u && rpc_resp[0] == '{') {
+					send_http(cfd, (int)st,
+					          st == CSG_CONNECT_UNIMPLEMENTED ? "Not Implemented" : "Error",
+					          "application/json; charset=utf-8", rpc_resp, rlen);
+				} else {
+					send_json(cfd, (int)st,
+					          st == CSG_CONNECT_UNIMPLEMENTED ? "Not Implemented" : "Error",
+					          "{\"code\":\"unimplemented\",\"message\":\"unimplemented rpc\"}");
+				}
+			} else {
+				send_http(cfd, (int)st,
+				          st == CSG_CONNECT_UNIMPLEMENTED ? "Not Implemented" : "Error",
+				          "application/proto", rpc_resp, rlen);
+			}
+		} else if (strcmp(method, "POST") == 0 &&
 		           strncmp(raw_path, "/product.v1.ConversationService/", 32) == 0) {
 			const char *rpc_name = raw_path + 32;
 			char db_path[1024];
@@ -22061,7 +23224,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					if (db) sqlite3_close(db);
 					send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
 				} else {
-					sqlite3_busy_timeout(db, 500);
+					sqlite3_busy_timeout(db, 5000);
 					const char *sql =
 						"SELECT m.conversation_id, m.title, m.preview, m.step_count, "
 						"m.last_modified_time, m.workspace_uris, m.status, m.project_id, "
@@ -22138,7 +23301,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						if (db) sqlite3_close(db);
 						send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
 					} else {
-						sqlite3_busy_timeout(db, 500);
+						sqlite3_busy_timeout(db, 5000);
 						const char *sql =
 							"SELECT conversation_id, title, preview, step_count, last_modified_time, "
 							"workspace_uris, status, project_id, COALESCE(not_fully_idle,0), COALESCE(killed,0) "
@@ -22207,7 +23370,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					if (db) sqlite3_close(db);
 					send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
 				} else {
-					sqlite3_busy_timeout(db, 500);
+					sqlite3_busy_timeout(db, 5000);
 					(void)sqlite3_exec(db, "PRAGMA journal_mode=WAL;", NULL, NULL, NULL);
 					const char *sql =
 						"INSERT OR REPLACE INTO conversation_summaries "
@@ -22276,7 +23439,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						if (db) sqlite3_close(db);
 						send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
 					} else {
-						sqlite3_busy_timeout(db, 500);
+						sqlite3_busy_timeout(db, 5000);
 						(void)sqlite3_exec(db, "PRAGMA journal_mode=WAL;", NULL, NULL, NULL);
 						const char *sql =
 							"UPDATE conversation_summaries SET "
@@ -22312,7 +23475,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						if (db) sqlite3_close(db);
 						send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"db_open_failed\"}");
 					} else {
-						sqlite3_busy_timeout(db, 500);
+						sqlite3_busy_timeout(db, 5000);
 						(void)sqlite3_exec(db, "PRAGMA journal_mode=WAL;", NULL, NULL, NULL);
 						sqlite3_stmt *stmt = NULL;
 						int rc = SQLITE_ERROR;

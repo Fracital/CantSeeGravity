@@ -11,11 +11,16 @@
 #include <string.h>
 
 #if defined(__linux__)
+#include <fcntl.h>
 #include <linux/filter.h>
 #include <linux/seccomp.h>
+#include <poll.h>
+#include <signal.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
 #include <sys/syscall.h>
+#include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 #if defined(__has_include)
 #if __has_include(<linux/landlock.h>)
@@ -23,6 +28,16 @@
 #define CSG_HAVE_LINUX_LANDLOCK_H 1
 #endif
 #endif
+#elif defined(__APPLE__)
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+#elif defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #endif
 
 /* Classic BPF instruction encodings (ABI-identical to linux/bpf_common.h). */
@@ -972,6 +987,99 @@ csg_fj_err_t csg_sandbox_build_linux_spec(const csg_sandbox_policy_t *policy,
     return CSG_FJ_OK;
 }
 
+#if defined(__linux__) && defined(CSG_HAVE_LINUX_LANDLOCK_H) && \
+    defined(__NR_landlock_create_ruleset) && defined(__NR_landlock_add_rule) && \
+    defined(__NR_landlock_restrict_self)
+static void linux_ll_add_path(int ruleset_fd, const char *path, uint64_t access) {
+    struct landlock_path_beneath_attr pb;
+    int fd;
+    if (!path || path[0] != '/') {
+        return;
+    }
+    fd = open(path, O_PATH | O_CLOEXEC);
+    if (fd < 0) {
+        return;
+    }
+    memset(&pb, 0, sizeof(pb));
+    pb.allowed_access = access;
+    pb.parent_fd = fd;
+    (void)syscall(__NR_landlock_add_rule, ruleset_fd, LANDLOCK_RULE_PATH_BENEATH, &pb, 0);
+    (void)close(fd);
+}
+
+static csg_fj_err_t linux_apply_landlock(const csg_sandbox_policy_t *policy) {
+    static const char *const sys_rx_dirs[] = {
+        "/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc", "/dev", "/proc"
+    };
+    const uint64_t ll_abi1_all =
+        LANDLOCK_ACCESS_FS_EXECUTE |
+        LANDLOCK_ACCESS_FS_WRITE_FILE |
+        LANDLOCK_ACCESS_FS_READ_FILE |
+        LANDLOCK_ACCESS_FS_READ_DIR |
+        LANDLOCK_ACCESS_FS_REMOVE_DIR |
+        LANDLOCK_ACCESS_FS_REMOVE_FILE |
+        LANDLOCK_ACCESS_FS_MAKE_CHAR |
+        LANDLOCK_ACCESS_FS_MAKE_DIR |
+        LANDLOCK_ACCESS_FS_MAKE_REG |
+        LANDLOCK_ACCESS_FS_MAKE_SOCK |
+        LANDLOCK_ACCESS_FS_MAKE_FIFO |
+        LANDLOCK_ACCESS_FS_MAKE_BLOCK |
+        LANDLOCK_ACCESS_FS_MAKE_SYM;
+    const uint64_t ll_rx =
+        LANDLOCK_ACCESS_FS_EXECUTE |
+        LANDLOCK_ACCESS_FS_READ_FILE |
+        LANDLOCK_ACCESS_FS_READ_DIR;
+    const uint64_t ll_ro =
+        LANDLOCK_ACCESS_FS_READ_FILE |
+        LANDLOCK_ACCESS_FS_READ_DIR;
+    struct landlock_ruleset_attr attr;
+    int abi;
+    int ruleset_fd;
+    size_t i;
+
+    if (!policy->has_private && policy->whitelist_count == 0u) {
+        return CSG_FJ_OK;
+    }
+    abi = csg_sandbox_linux_landlock_abi();
+    if (abi < 1) {
+        return CSG_FJ_OK;
+    }
+    memset(&attr, 0, sizeof(attr));
+    attr.handled_access_fs = ll_abi1_all;
+    ruleset_fd = (int)syscall(__NR_landlock_create_ruleset, &attr, sizeof(attr), 0);
+    if (ruleset_fd < 0) {
+        return CSG_FJ_ERR_IO;
+    }
+    for (i = 0u; i < sizeof(sys_rx_dirs) / sizeof(sys_rx_dirs[0]); i++) {
+        if (!path_in_list(sys_rx_dirs[i], policy->blacklist, policy->blacklist_count) ||
+            path_in_list(sys_rx_dirs[i], policy->noblacklist, policy->noblacklist_count)) {
+            linux_ll_add_path(ruleset_fd, sys_rx_dirs[i], ll_rx);
+        }
+    }
+    if (policy->has_private && policy->private_dir[0] == '/') {
+        linux_ll_add_path(ruleset_fd, policy->private_dir, ll_abi1_all);
+    }
+    for (i = 0u; i < policy->whitelist_count; i++) {
+        linux_ll_add_path(ruleset_fd, policy->whitelist[i], ll_abi1_all);
+    }
+    for (i = 0u; i < policy->tmpfs_count; i++) {
+        linux_ll_add_path(ruleset_fd, policy->tmpfs[i], ll_abi1_all);
+    }
+    if (policy->private_tmp && !policy->has_private) {
+        linux_ll_add_path(ruleset_fd, "/tmp", ll_abi1_all);
+    }
+    for (i = 0u; i < policy->read_only_count; i++) {
+        linux_ll_add_path(ruleset_fd, policy->read_only[i], ll_ro);
+    }
+    if (syscall(__NR_landlock_restrict_self, ruleset_fd, 0) != 0) {
+        (void)close(ruleset_fd);
+        return CSG_FJ_ERR_IO;
+    }
+    (void)close(ruleset_fd);
+    return CSG_FJ_OK;
+}
+#endif
+
 csg_fj_err_t csg_sandbox_linux_apply(const csg_sandbox_policy_t *policy) {
 #if defined(__linux__)
     uint64_t cap_mask = 0u;
@@ -1018,11 +1126,23 @@ csg_fj_err_t csg_sandbox_linux_apply(const csg_sandbox_policy_t *policy) {
         }
     }
 
-    if (policy->nonewprivs || policy->seccomp) {
+    if (policy->nonewprivs || policy->seccomp || policy->has_private || policy->whitelist_count > 0u) {
         if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) {
             return CSG_FJ_ERR_IO;
         }
     }
+
+    /* Apply Landlock before capability drops and seccomp-BPF so Landlock syscalls succeed. */
+#if defined(__linux__) && defined(CSG_HAVE_LINUX_LANDLOCK_H) && \
+    defined(__NR_landlock_create_ruleset) && defined(__NR_landlock_add_rule) && \
+    defined(__NR_landlock_restrict_self)
+    {
+        csg_fj_err_t ll_err = linux_apply_landlock(policy);
+        if (ll_err != CSG_FJ_OK) {
+            return ll_err;
+        }
+    }
+#endif
 
     cap_mask = csg_sandbox_linux_cap_mask(policy);
     for (bit = 0u; bit < 41u; bit++) {
@@ -1511,4 +1631,350 @@ csg_sandbox_decision_t csg_sandbox_check_rlimits(const csg_sandbox_policy_t *pol
         return CSG_SB_DENY_RLIMIT;
     }
     return CSG_SB_ALLOW;
+}
+
+#if defined(__linux__) || defined(__APPLE__)
+static uint64_t sb_now_ms(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
+        return 0u;
+    }
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)(ts.tv_nsec / 1000000L);
+}
+#endif
+
+csg_fj_err_t csg_sandbox_spawn(const csg_sandbox_policy_t *policy,
+                               const char *jail_name,
+                               const char *const *cmd_argv,
+                               size_t cmd_argc,
+                               uint32_t timeout_ms,
+                               char *out_buf,
+                               size_t out_cap,
+                               int *out_exit_code) {
+    uint32_t eff_timeout = (timeout_ms == 0u) ? 5000u : ((timeout_ms > 15000u) ? 15000u : timeout_ms);
+    (void)jail_name;
+
+    if (!policy || !cmd_argv || cmd_argc == 0u || cmd_argc >= CSG_FJ_MAX_ARGV ||
+        !cmd_argv[0] || cmd_argv[0][0] == '\0' || !out_exit_code) {
+        return CSG_FJ_ERR_INVALID_ARG;
+    }
+    *out_exit_code = -1;
+    if (out_buf && out_cap > 0u) {
+        out_buf[0] = '\0';
+    }
+
+#if defined(__linux__)
+    {
+        int pfd[2];
+        pid_t pid;
+        size_t pos = 0u;
+        uint64_t deadline = sb_now_ms() + (uint64_t)eff_timeout;
+        bool timed_out = false;
+        int status = 0;
+        int flags;
+
+        if (pipe(pfd) != 0) {
+            return CSG_FJ_ERR_IO;
+        }
+        pid = fork();
+        if (pid < 0) {
+            (void)close(pfd[0]);
+            (void)close(pfd[1]);
+            return CSG_FJ_ERR_IO;
+        }
+        if (pid == 0) {
+            char *exec_argv[CSG_FJ_MAX_ARGV + 1u];
+            size_t i;
+            (void)close(pfd[0]);
+            if (dup2(pfd[1], STDOUT_FILENO) < 0 || dup2(pfd[1], STDERR_FILENO) < 0) {
+                _exit(126);
+            }
+            (void)close(pfd[1]);
+            if (policy->has_private && policy->private_dir[0] != '\0') {
+                (void)chdir(policy->private_dir);
+            }
+            if (csg_sandbox_linux_apply(policy) != CSG_FJ_OK) {
+                _exit(126);
+            }
+            for (i = 0u; i < cmd_argc; i++) {
+                exec_argv[i] = (char *)(uintptr_t)cmd_argv[i];
+            }
+            exec_argv[cmd_argc] = NULL;
+            execvp(exec_argv[0], exec_argv);
+            _exit(127);
+        }
+        (void)close(pfd[1]);
+        flags = fcntl(pfd[0], F_GETFL, 0);
+        if (flags >= 0) {
+            (void)fcntl(pfd[0], F_SETFL, flags | O_NONBLOCK);
+        }
+        for (;;) {
+            uint64_t now = sb_now_ms();
+            int wait_ms;
+            struct pollfd pf;
+            int pr;
+            if (now >= deadline) {
+                timed_out = true;
+                (void)kill(pid, SIGKILL);
+                break;
+            }
+            wait_ms = (int)(deadline - now);
+            pf.fd = pfd[0];
+            pf.events = POLLIN | POLLHUP;
+            pf.revents = 0;
+            pr = poll(&pf, 1u, wait_ms);
+            if (pr < 0) {
+                if (errno == EINTR) continue;
+                break;
+            }
+            if (pr == 0) {
+                timed_out = true;
+                (void)kill(pid, SIGKILL);
+                break;
+            }
+            for (;;) {
+                char chunk[512];
+                ssize_t nr = read(pfd[0], chunk, sizeof(chunk));
+                if (nr > 0) {
+                    if (out_buf && out_cap > 1u && pos + 1u < out_cap) {
+                        size_t avail = (out_cap - 1u) - pos;
+                        size_t take = ((size_t)nr < avail) ? (size_t)nr : avail;
+                        memcpy(out_buf + pos, chunk, take);
+                        pos += take;
+                        out_buf[pos] = '\0';
+                    }
+                    continue;
+                }
+                if (nr == 0) {
+                    goto linux_done;
+                }
+                if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                    break;
+                }
+                if (errno == EINTR) {
+                    continue;
+                }
+                goto linux_done;
+            }
+        }
+    linux_done:
+        (void)close(pfd[0]);
+        while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+        }
+        if (timed_out) {
+            return CSG_FJ_ERR_IO;
+        }
+        *out_exit_code = WIFEXITED(status) ? WEXITSTATUS(status) : (128 + WTERMSIG(status));
+        return CSG_FJ_OK;
+    }
+#elif defined(__APPLE__)
+    {
+        csg_macos_sandbox_spec_t *mspec = (csg_macos_sandbox_spec_t *)calloc(1u, sizeof(*mspec));
+        csg_macos_exec_argv_t *margv = (csg_macos_exec_argv_t *)calloc(1u, sizeof(*margv));
+        int pfd[2];
+        pid_t pid;
+        size_t pos = 0u;
+        uint64_t deadline = sb_now_ms() + (uint64_t)eff_timeout;
+        bool timed_out = false;
+        int status = 0;
+        int flags;
+
+        if (!mspec || !margv) {
+            free(mspec);
+            free(margv);
+            return CSG_FJ_ERR_OVERFLOW;
+        }
+        if (csg_sandbox_build_macos_spec(policy, mspec) != CSG_FJ_OK ||
+            csg_sandbox_build_macos_exec_argv(mspec, cmd_argv, cmd_argc, margv) != CSG_FJ_OK) {
+            free(mspec);
+            free(margv);
+            return CSG_FJ_ERR_OVERFLOW;
+        }
+        if (pipe(pfd) != 0) {
+            free(mspec);
+            free(margv);
+            return CSG_FJ_ERR_IO;
+        }
+        pid = fork();
+        if (pid < 0) {
+            (void)close(pfd[0]);
+            (void)close(pfd[1]);
+            free(mspec);
+            free(margv);
+            return CSG_FJ_ERR_IO;
+        }
+        if (pid == 0) {
+            char *exec_argv[CSG_FJ_MAX_ARGV + 1u];
+            size_t i;
+            (void)close(pfd[0]);
+            if (dup2(pfd[1], STDOUT_FILENO) < 0 || dup2(pfd[1], STDERR_FILENO) < 0) {
+                _exit(126);
+            }
+            (void)close(pfd[1]);
+            for (i = 0u; i < margv->argc; i++) {
+                exec_argv[i] = (char *)(uintptr_t)margv->argv[i];
+            }
+            exec_argv[margv->argc] = NULL;
+            execvp(exec_argv[0], exec_argv);
+            _exit(127);
+        }
+        free(mspec);
+        free(margv);
+        (void)close(pfd[1]);
+        flags = fcntl(pfd[0], F_GETFL, 0);
+        if (flags >= 0) {
+            (void)fcntl(pfd[0], F_SETFL, flags | O_NONBLOCK);
+        }
+        for (;;) {
+            uint64_t now = sb_now_ms();
+            struct pollfd pf;
+            int pr;
+            if (now >= deadline) {
+                timed_out = true;
+                (void)kill(pid, SIGKILL);
+                break;
+            }
+            pf.fd = pfd[0];
+            pf.events = POLLIN | POLLHUP;
+            pf.revents = 0;
+            pr = poll(&pf, 1u, (int)(deadline - now));
+            if (pr < 0) {
+                if (errno == EINTR) continue;
+                break;
+            }
+            if (pr == 0) {
+                timed_out = true;
+                (void)kill(pid, SIGKILL);
+                break;
+            }
+            for (;;) {
+                char chunk[512];
+                ssize_t nr = read(pfd[0], chunk, sizeof(chunk));
+                if (nr > 0) {
+                    if (out_buf && out_cap > 1u && pos + 1u < out_cap) {
+                        size_t avail = (out_cap - 1u) - pos;
+                        size_t take = ((size_t)nr < avail) ? (size_t)nr : avail;
+                        memcpy(out_buf + pos, chunk, take);
+                        pos += take;
+                        out_buf[pos] = '\0';
+                    }
+                    continue;
+                }
+                if (nr == 0) goto mac_done;
+                if (errno == EAGAIN || errno == EWOULDBLOCK) break;
+                if (errno == EINTR) continue;
+                goto mac_done;
+            }
+        }
+    mac_done:
+        (void)close(pfd[0]);
+        while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+        }
+        if (timed_out) {
+            return CSG_FJ_ERR_IO;
+        }
+        *out_exit_code = WIFEXITED(status) ? WEXITSTATUS(status) : (128 + WTERMSIG(status));
+        return CSG_FJ_OK;
+    }
+#elif defined(_WIN32)
+    {
+        csg_windows_sandbox_spec_t *wspec = (csg_windows_sandbox_spec_t *)calloc(1u, sizeof(*wspec));
+        HANDLE hRead = NULL, hWrite = NULL, hJob = NULL, hTok = NULL, hNewTok = NULL;
+        SECURITY_ATTRIBUTES sa;
+        STARTUPINFOW si;
+        PROCESS_INFORMATION pi;
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION jeli;
+        JOBOBJECT_BASIC_UI_RESTRICTIONS jbur;
+        char cmdline_a[4096];
+        wchar_t cmdline_w[4096];
+        size_t clen = 0u, i;
+        DWORD ec = 0u, wr;
+        csg_fj_err_t err = CSG_FJ_ERR_IO;
+
+        if (!wspec) return CSG_FJ_ERR_OVERFLOW;
+        if (csg_sandbox_build_windows_spec(policy, jail_name ? jail_name : "sandbox", wspec) != CSG_FJ_OK) {
+            free(wspec);
+            return CSG_FJ_ERR_VALIDATION;
+        }
+        cmdline_a[0] = '\0';
+        for (i = 0u; i < cmd_argc; i++) {
+            int n = snprintf(cmdline_a + clen, sizeof(cmdline_a) - clen, "%s\"%s\"", i > 0u ? " " : "", cmd_argv[i]);
+            if (n < 0 || (size_t)n >= sizeof(cmdline_a) - clen) {
+                free(wspec);
+                return CSG_FJ_ERR_OVERFLOW;
+            }
+            clen += (size_t)n;
+        }
+        if (MultiByteToWideChar(CP_UTF8, 0, cmdline_a, -1, cmdline_w, 4096) <= 0) {
+            free(wspec);
+            return CSG_FJ_ERR_VALIDATION;
+        }
+        memset(&sa, 0, sizeof(sa));
+        sa.nLength = sizeof(sa);
+        sa.bInheritHandle = TRUE;
+        if (!CreatePipe(&hRead, &hWrite, &sa, 0)) {
+            free(wspec);
+            return CSG_FJ_ERR_IO;
+        }
+        (void)SetHandleInformation(hRead, HANDLE_FLAG_INHERIT, 0);
+        hJob = CreateJobObjectW(NULL, NULL);
+        if (hJob) {
+            memset(&jeli, 0, sizeof(jeli));
+            jeli.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            if (wspec->job.active_process_limit > 0u) {
+                jeli.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
+                jeli.BasicLimitInformation.ActiveProcessLimit = wspec->job.active_process_limit;
+            }
+            (void)SetInformationJobObject(hJob, JobObjectExtendedLimitInformation, &jeli, sizeof(jeli));
+            memset(&jbur, 0, sizeof(jbur));
+            jbur.UIRestrictionsClass = wspec->job.ui_restriction_flags;
+            (void)SetInformationJobObject(hJob, JobObjectBasicUIRestrictions, &jbur, sizeof(jbur));
+        }
+        if (OpenProcessToken(GetCurrentProcess(), TOKEN_DUPLICATE | TOKEN_ASSIGN_PRIMARY | TOKEN_QUERY, &hTok)) {
+            (void)CreateRestrictedToken(hTok, DISABLE_MAX_PRIVILEGE, 0, NULL, 0, NULL, 0, NULL, &hNewTok);
+            CloseHandle(hTok);
+        }
+        memset(&si, 0, sizeof(si));
+        si.cb = sizeof(si);
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdOutput = hWrite;
+        si.hStdError = hWrite;
+        memset(&pi, 0, sizeof(pi));
+        if ((hNewTok ? CreateProcessAsUserW(hNewTok, NULL, cmdline_w, NULL, NULL, TRUE, CREATE_SUSPENDED | CREATE_NO_WINDOW, NULL, NULL, &si, &pi)
+                     : CreateProcessW(NULL, cmdline_w, NULL, NULL, TRUE, CREATE_SUSPENDED | CREATE_NO_WINDOW, NULL, NULL, &si, &pi))) {
+            size_t pos = 0u;
+            CloseHandle(hWrite);
+            hWrite = NULL;
+            if (hJob) (void)AssignProcessToJobObject(hJob, pi.hProcess);
+            (void)ResumeThread(pi.hThread);
+            wr = WaitForSingleObject(pi.hProcess, eff_timeout);
+            if (wr == WAIT_TIMEOUT) {
+                (void)TerminateProcess(pi.hProcess, 137u);
+            } else {
+                while (out_buf && out_cap > 1u && pos + 1u < out_cap) {
+                    DWORD avail = 0u, got = 0u;
+                    if (!PeekNamedPipe(hRead, NULL, 0, NULL, &avail, NULL) || avail == 0u) break;
+                    if (!ReadFile(hRead, out_buf + pos, (DWORD)((out_cap - 1u) - pos), &got, NULL) || got == 0u) break;
+                    pos += (size_t)got;
+                    out_buf[pos] = '\0';
+                }
+                if (GetExitCodeProcess(pi.hProcess, &ec)) {
+                    *out_exit_code = (int)ec;
+                    err = CSG_FJ_OK;
+                }
+            }
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+        }
+        if (hNewTok) CloseHandle(hNewTok);
+        if (hJob) CloseHandle(hJob);
+        if (hWrite) CloseHandle(hWrite);
+        CloseHandle(hRead);
+        free(wspec);
+        return err;
+    }
+#else
+    (void)eff_timeout;
+    return CSG_FJ_ERR_IO;
+#endif
 }

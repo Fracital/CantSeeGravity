@@ -824,7 +824,7 @@ window.__CSG_SSR_PRELOAD__ = ${safePreload};
   } catch {}
   try {
     const isDecember = new Date().getMonth() === 11;
-    let festiveState = { snow: isDecember, frost: isDecember, christmasHat: isDecember };
+    let festiveState = { snow: true, frost: true, christmasHat: isDecember };
     try {
       const rawFestive = localStorage.getItem("agy.festive.v1");
       if (rawFestive) {

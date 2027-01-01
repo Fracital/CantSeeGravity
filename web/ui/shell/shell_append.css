@@ -227,6 +227,13 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
   display: none !important;
 }
 
+#csg-composer-workspace-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
 /* Cap Projects list height in live shell without nested visible scrollbar (#1919, #2084 item 1) */
 #csg-projects-list {
   max-height: 46vh;
@@ -269,7 +276,7 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
   display: none !important;
 }
 
-/* Verbatim Antigravity sticky section header surface (live.css:2274-2282) */
+/* Verbatim Antigravity sticky section header surface kept transparent so glass sidebar shows through */
 html.agy-bg-active.agy-bg-glass [data-testid="conversation-list-sidebar"] [data-index]:has(> [data-testid="section-header"]),
 html.agy-bg-active.agy-bg-glass [data-testid="conversation-list-sidebar"] [data-testid="section-header"],
 html.agy-bg-active.agy-bg-glass [data-testid="conversation-list-sidebar"] [data-testid="section-header"] .bg-sidebar,
@@ -277,9 +284,9 @@ html.agy-bg-active.agy-bg-glass [data-testid="bottom-sticky-shelves"],
 #conversation-list-sidebar .group\/section-header:has(#projects-section-header),
 [data-testid="section-header"][data-title="Projects"],
 [data-testid="section-header"][data-title="Projects"] > .group\/section-header {
-  --sidebar: var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) !important;
-  --color-sidebar: var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) !important;
-  background-color: var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) !important;
+  --sidebar: transparent !important;
+  --color-sidebar: transparent !important;
+  background-color: transparent !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   min-height: 28px;
@@ -297,9 +304,9 @@ html.agy-bg-active.agy-bg-glass:is(.agy-theme-light, .light) [data-testid="conve
 html.agy-bg-active.agy-bg-glass:is(.agy-theme-light, .light) [data-testid="conversation-list-sidebar"] [data-testid="section-header"],
 html.agy-bg-active.agy-bg-glass:is(.agy-theme-light, .light) [data-testid="conversation-list-sidebar"] [data-testid="section-header"] .bg-sidebar,
 html.agy-bg-active.agy-bg-glass:is(.agy-theme-light, .light) [data-testid="bottom-sticky-shelves"] {
-  --sidebar: var(--agy-theme-sidebar, var(--agy-theme-bg, #f6f6f7)) !important;
-  --color-sidebar: var(--agy-theme-sidebar, var(--agy-theme-bg, #f6f6f7)) !important;
-  background-color: var(--agy-theme-sidebar, var(--agy-theme-bg, #f6f6f7)) !important;
+  --sidebar: transparent !important;
+  --color-sidebar: transparent !important;
+  background-color: transparent !important;
 }
 
 #conversation-list-sidebar [data-testid="customize-sidebar-button"],

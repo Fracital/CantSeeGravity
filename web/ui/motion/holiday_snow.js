@@ -548,7 +548,7 @@
   function isSnowDismissed() {
     try {
       if (typeof localStorage === "undefined") {
-        return new Date().getMonth() !== 11;
+        return false;
       }
       if (
         localStorage.getItem(SEASONAL_TOUCHES_KEY) === "false" ||
@@ -562,20 +562,12 @@
         rawFestive = JSON.parse(localStorage.getItem(FESTIVE_STORAGE_KEY) || "null");
       } catch (_) {}
       var hasFestiveObj = Boolean(rawFestive && typeof rawFestive === "object");
-      var userConfigured = hasFestiveObj && rawFestive.userConfigured === true;
       if (hasFestiveObj && rawFestive.snow === false && rawFestive.frost === false) {
         return true;
       }
-      if (new Date().getMonth() !== 11) {
-        var explicitFestiveOn = userConfigured && (rawFestive.snow !== false || rawFestive.frost !== false);
-        var explicitSeasonalOn = localStorage.getItem(SEASONAL_TOUCHES_KEY) === "true" && userConfigured;
-        if (!explicitFestiveOn && !explicitSeasonalOn) {
-          return true;
-        }
-      }
       return false;
     } catch (_) {
-      return new Date().getMonth() !== 11;
+      return false;
     }
   }
 

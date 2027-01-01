@@ -1395,8 +1395,8 @@ function readThreadsPalette(shaderId) {
 
 function applyFestiveModState() {
   const KEY = "agy.festive.v1";
-  const seasonalOn = new Date().getMonth() === 11;
-  let state = { snow: seasonalOn, frost: seasonalOn, christmasHat: seasonalOn };
+  const hatSeasonalOn = new Date().getMonth() === 11;
+  let state = { snow: true, frost: true, christmasHat: hatSeasonalOn };
   try {
     const raw = window.localStorage.getItem(KEY);
     if (raw) {
@@ -1617,26 +1617,78 @@ function startThreads2DFallback(canvas) {
     ctx.fillRect(0, 0, w, h);
 
     if (shaderId === "tmobile-velvet") {
-      /* Sweeping magenta velvet ribbons on brushed obsidian with platinum sheen */
+      /* Soft multi-stop radial/elliptical gradients matching the WebGL tmobile-velvet shader */
+      const shiftX = (mx - 0.5) * 0.08;
+      const shiftY = (my - 0.5) * 0.06;
+      const breathe = 0.88 + 0.12 * Math.sin(t * 0.75);
+
+      /* Deep plum top-right and top-left ambient glows */
+      const trX = w * (0.96 - shiftX);
+      const trY = h * (0.04 + shiftY);
+      const trGlow = ctx.createRadialGradient(trX, trY, 0, trX, trY, Math.hypot(w, h) * 0.65);
+      trGlow.addColorStop(0, `rgba(110, 0, 68, ${(0.34 * breathe).toFixed(3)})`);
+      trGlow.addColorStop(0.45, `rgba(52, 0, 34, ${(0.18 * breathe).toFixed(3)})`);
+      trGlow.addColorStop(1, "rgba(5, 0, 10, 0)");
+      ctx.fillStyle = trGlow;
+      ctx.fillRect(0, 0, w, h);
+
+      const tlX = w * (0.06 + shiftX * 0.75);
+      const tlY = h * (0.08 + shiftY * 0.85);
+      const tlGlow = ctx.createRadialGradient(tlX, tlY, 0, tlX, tlY, Math.hypot(w, h) * 0.55);
+      tlGlow.addColorStop(0, `rgba(88, 0, 56, ${(0.24 * breathe).toFixed(3)})`);
+      tlGlow.addColorStop(0.5, `rgba(42, 0, 28, ${(0.11 * breathe).toFixed(3)})`);
+      tlGlow.addColorStop(1, "rgba(5, 0, 10, 0)");
+      ctx.fillStyle = tlGlow;
+      ctx.fillRect(0, 0, w, h);
+
+      /* Soft Gaussian-falloff magenta velvet ribbon bands (0 -> peak -> 0 stops, no hard stroke edges) */
       const cx = w * (0.95 - (mx - 0.5) * 0.06);
       const cy = h * (0.06 + (my - 0.5) * 0.05);
       const baseR = Math.hypot(w, h) * 0.62;
-      for (let k = 0; k < 3; k++) {
-        const rad = baseR * (k === 0 ? 0.88 : k === 1 ? 1.07 : 0.43);
-        ctx.save();
-        ctx.strokeStyle = k === 0 ? "rgba(182, 0, 92, 0.42)" : k === 1 ? "rgba(140, 0, 72, 0.30)" : "rgba(110, 0, 56, 0.24)";
-        ctx.lineWidth = Math.max(12, h * (k === 0 ? 0.14 : k === 1 ? 0.07 : 0.16));
-        ctx.beginPath();
-        ctx.arc(cx, cy, rad + Math.sin(t * 1.1 + k) * h * 0.015, Math.PI * 0.45, Math.PI * 1.12);
-        ctx.stroke();
-        ctx.restore();
+      const bands = [
+        { scale: 0.43, width: 0.24, rgb: "126, 0, 66", peak: 0.26 * breathe, phase: 0.0 },
+        { scale: 0.88, width: 0.17, rgb: "184, 0, 94", peak: 0.44 + 0.10 * Math.sin(t * 1.15), phase: 1.2 },
+        { scale: 1.07, width: 0.09, rgb: "152, 0, 78", peak: 0.28 + 0.07 * Math.cos(t * 1.05), phase: 2.5 },
+      ];
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1.0, 0.80);
+      for (let k = 0; k < bands.length; k++) {
+        const b = bands[k];
+        const centerR = baseR * b.scale + Math.sin(t * 1.1 + b.phase) * h * 0.015;
+        const halfW = baseR * b.width;
+        const rIn = Math.max(0, centerR - halfW);
+        const rOut = Math.max(rIn + 1, centerR + halfW);
+        const rg = ctx.createRadialGradient(0, 0, rIn, 0, 0, rOut);
+        rg.addColorStop(0.0, `rgba(${b.rgb}, 0)`);
+        rg.addColorStop(0.24, `rgba(${b.rgb}, ${(b.peak * 0.28).toFixed(3)})`);
+        rg.addColorStop(0.46, `rgba(${b.rgb}, ${(b.peak * 0.90).toFixed(3)})`);
+        rg.addColorStop(0.50, `rgba(${b.rgb}, ${b.peak.toFixed(3)})`);
+        rg.addColorStop(0.54, `rgba(${b.rgb}, ${(b.peak * 0.90).toFixed(3)})`);
+        rg.addColorStop(0.76, `rgba(${b.rgb}, ${(b.peak * 0.28).toFixed(3)})`);
+        rg.addColorStop(1.0, `rgba(${b.rgb}, 0)`);
+        ctx.fillStyle = rg;
+        ctx.fillRect(-rOut, -rOut, rOut * 2, rOut * 2);
       }
-      const sheenX = w * (0.5 + 0.42 * Math.sin(t * 0.55) + (mx - 0.5) * 0.25);
-      const grad = ctx.createLinearGradient(sheenX - w * 0.18, 0, sheenX + w * 0.18, h);
-      grad.addColorStop(0, "rgba(230,214,227,0)");
-      grad.addColorStop(0.5, "rgba(230,214,227,0.08)");
-      grad.addColorStop(1, "rgba(230,214,227,0)");
-      ctx.fillStyle = grad;
+      ctx.restore();
+
+      /* Subtle diagonal platinum sheen */
+      const sheenPos = 0.5 + 0.42 * Math.sin(t * 0.55) + (mx - 0.5) * 0.25;
+      const sx0 = w * (sheenPos - 0.22);
+      const sx1 = w * (sheenPos + 0.22);
+      const sheen = ctx.createLinearGradient(sx0, 0, sx1, h);
+      sheen.addColorStop(0, "rgba(230, 214, 227, 0)");
+      sheen.addColorStop(0.5, "rgba(230, 214, 227, 0.065)");
+      sheen.addColorStop(1, "rgba(230, 214, 227, 0)");
+      ctx.fillStyle = sheen;
+      ctx.fillRect(0, 0, w, h);
+
+      /* Soft vignette */
+      const vigR = Math.hypot(w, h) * 0.62;
+      const vig = ctx.createRadialGradient(w * 0.5, h * 0.45, vigR * 0.28, w * 0.5, h * 0.45, vigR);
+      vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+      vig.addColorStop(1, "rgba(3, 0, 6, 0.42)");
+      ctx.fillStyle = vig;
       ctx.fillRect(0, 0, w, h);
       return;
     }

@@ -78,6 +78,78 @@ static int http_req_local(
 	return code;
 }
 
+static int http_req_local_bin(
+	uint16_t port,
+	const char *method,
+	const char *path,
+	const char *host_hdr,
+	const char *extra_hdrs,
+	const char *body,
+	size_t blen,
+	char *resp,
+	size_t cap,
+	size_t *resp_len_out
+) {
+	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	if (fd < 0) return -1;
+	struct sockaddr_in sa;
+	memset(&sa, 0, sizeof(sa));
+	sa.sin_family = AF_INET;
+	sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	sa.sin_port = htons(port);
+	if (connect(fd, (struct sockaddr *)&sa, sizeof(sa)) != 0) {
+		close(fd);
+		return -1;
+	}
+	{
+		struct timeval tv;
+		tv.tv_sec = 5;
+		tv.tv_usec = 0;
+		(void)setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+	}
+	char host_buf[128];
+	if (host_hdr && host_hdr[0]) {
+		snprintf(host_buf, sizeof(host_buf), "%s", host_hdr);
+	} else {
+		snprintf(host_buf, sizeof(host_buf), "127.0.0.1:%u", (unsigned)port);
+	}
+	char req[4096];
+	int hlen = snprintf(
+		req, sizeof(req),
+		"%s %s HTTP/1.1\r\n"
+		"Host: %s\r\n"
+		"%s"
+		"Content-Length: %zu\r\n"
+		"Connection: close\r\n\r\n",
+		method, path, host_buf, extra_hdrs ? extra_hdrs : "", blen
+	);
+	if (hlen <= 0 || (size_t)hlen + blen > sizeof(req)) {
+		close(fd);
+		return -1;
+	}
+	if (body && blen > 0u) {
+		memcpy(req + hlen, body, blen);
+	}
+	size_t total = (size_t)hlen + blen;
+	ssize_t wr = write(fd, req, total);
+	if (wr != (ssize_t)total) {
+		close(fd);
+		return -1;
+	}
+	size_t tot = 0u;
+	while (tot + 1u < cap) {
+		ssize_t rd = read(fd, resp + tot, cap - 1u - tot);
+		if (rd <= 0) break;
+		tot += (size_t)rd;
+	}
+	resp[tot] = '\0';
+	if (resp_len_out) *resp_len_out = tot;
+	close(fd);
+	int code = 0;
+	if (sscanf(resp, "HTTP/1.%*d %d", &code) != 1) return -1;
+	return code;
+}
+
 static int http_get_local(uint16_t port, const char *path, char *resp, size_t cap) {
 	return http_req_local(port, "GET", path, NULL, NULL, NULL, resp, cap);
 }
@@ -296,6 +368,10 @@ int main(void) {
 	setenv("CSG_CREDENTIALS_PATH", cred_test_path, 1);
 	setenv("CSG_PROMPTS_PATH", prompt_test_path, 1);
 	setenv("CSG_JAILS_JSON", jails_test_path, 1);
+	char jroot_test_path[128];
+	snprintf(jroot_test_path, sizeof(jroot_test_path), "/tmp/csg_jroot_%ld", (long)getpid());
+	(void)mkdir(jroot_test_path, 0755);
+	setenv("CSG_JAILS_ROOT", jroot_test_path, 1);
 
 	uint16_t port = pick_free_port();
 	char port_str[16];
@@ -1344,6 +1420,137 @@ int main(void) {
 	                      resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "\"--shutdown=testbox\"") != NULL);
 
+	/* Cross-platform firejail: macOS sandbox-exec + Windows spec + sandbox-plan */
+	assert(http_get_local(port, "/api/firejail/jails", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"nativeSandboxAvailable\":true") != NULL);
+	assert(strstr(resp, "\"backends\":[\"linux\",\"macos\",\"windows\",\"wasm\"]") != NULL);
+	assert(strstr(resp, "\"platform\":") != NULL);
+
+	assert(http_req_local(port, "POST", "/api/firejail/command", NULL, post_hdrs,
+	                      "{\"action\":\"run\",\"jail\":\"macbox\",\"privateDir\":\"/tmp/macbox\","
+	                      "\"netNone\":true,\"targetPlatform\":\"macos\",\"cmd\":[\"echo\",\"ok\"]}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"platform\":\"macos\"") != NULL);
+	assert(strstr(resp, "\"sandbox-exec\"") != NULL);
+	assert(strstr(resp, "(version 1)") != NULL);
+
+	assert(http_req_local(port, "POST", "/api/firejail/command", NULL, post_hdrs,
+	                      "{\"action\":\"run\",\"jail\":\"winbox\",\"privateDir\":\"/tmp/winbox\","
+	                      "\"netNone\":true,\"targetPlatform\":\"windows\",\"cmd\":[\"echo\",\"ok\"]}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"platform\":\"windows\"") != NULL);
+	assert(strstr(resp, "\"jobName\":\"winbox\"") != NULL);
+	assert(strstr(resp, "\"redirectCount\":") != NULL);
+
+	assert(http_req_local(port, "POST", "/api/firejail/sandbox-plan", NULL, post_hdrs,
+	                      "{\"jail\":\"planbox\",\"privateDir\":\"/tmp/planbox\",\"netNone\":true,"
+	                      "\"seccomp\":true,\"capsDropAll\":true,\"checkPath\":\"/etc/shadow\"}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"ok\":true") != NULL);
+	assert(strstr(resp, "\"linux\":{") != NULL);
+	assert(strstr(resp, "\"macos\":{") != NULL);
+	assert(strstr(resp, "\"windows\":{") != NULL);
+	assert(strstr(resp, "\"allow\":false") != NULL);
+
+	assert(http_req_local(port, "POST", "/api/firejail/sandbox-plan", NULL, post_hdrs,
+	                      "{\"jail\":\"planbox\",\"privateDir\":\"/tmp/planbox\",\"netNone\":true,"
+	                      "\"checkPath\":\"/tmp/planbox/file.c\"}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"allow\":true") != NULL);
+
+	/* Live POST /api/firejail/exec kernel Landlock enforcement check */
+	{
+		char allow_dir[128], deny_dir[128], allow_file[160], deny_file[160], req_body[512];
+		snprintf(allow_dir, sizeof(allow_dir), "/tmp/csg_ll_allow_%ld", (long)getpid());
+		snprintf(deny_dir, sizeof(deny_dir), "/tmp/csg_ll_deny_%ld", (long)getpid());
+		snprintf(allow_file, sizeof(allow_file), "%s/ok.txt", allow_dir);
+		snprintf(deny_file, sizeof(deny_file), "%s/secret.txt", deny_dir);
+		(void)mkdir(allow_dir, 0700);
+		(void)mkdir(deny_dir, 0700);
+		FILE *fa = fopen(allow_file, "w");
+		if (fa) { fputs("sandbox-ok", fa); fclose(fa); }
+		FILE *fd = fopen(deny_file, "w");
+		if (fd) { fputs("top-secret", fd); fclose(fd); }
+
+		snprintf(req_body, sizeof(req_body),
+		         "{\"jail\":\"execbox\",\"privateDir\":\"%s\",\"nonewprivs\":true,\"seccomp\":true,"
+		         "\"cmd\":[\"/bin/cat\",\"%s\"]}",
+		         allow_dir, allow_file);
+		assert(http_req_local(port, "POST", "/api/firejail/exec", NULL, post_hdrs,
+		                      req_body, resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"ok\":true") != NULL);
+		assert(strstr(resp, "\"exitCode\":0") != NULL);
+		assert(strstr(resp, "sandbox-ok") != NULL);
+
+		snprintf(req_body, sizeof(req_body),
+		         "{\"jail\":\"execbox\",\"privateDir\":\"%s\",\"nonewprivs\":true,\"seccomp\":true,"
+		         "\"cmd\":[\"/bin/cat\",\"%s\"]}",
+		         allow_dir, deny_file);
+		assert(http_req_local(port, "POST", "/api/firejail/exec", NULL, post_hdrs,
+		                      req_body, resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"ok\":true") != NULL);
+		assert(strstr(resp, "top-secret") == NULL);
+
+		(void)unlink(allow_file);
+		(void)unlink(deny_file);
+		(void)rmdir(allow_dir);
+		(void)rmdir(deny_dir);
+	}
+
+	/* Decoupled ~/jails/ lifecycle: create with projectPath symlink, list, select, exec (root & inProject), delete no-follow */
+	{
+		char jroot[128], proj_dir[128], proj_file[160], jdir[192], req_body[512];
+		snprintf(jroot, sizeof(jroot), "/tmp/csg_jroot_%ld", (long)getpid());
+		snprintf(proj_dir, sizeof(proj_dir), "/tmp/csg_jproj_%ld", (long)getpid());
+		snprintf(proj_file, sizeof(proj_file), "%s/keep.txt", proj_dir);
+		snprintf(jdir, sizeof(jdir), "%s/projjail", jroot);
+		(void)mkdir(proj_dir, 0755);
+		FILE *fp = fopen(proj_file, "w");
+		if (fp) { fputs("keep-me", fp); fclose(fp); }
+
+		snprintf(req_body, sizeof(req_body),
+		         "{\"name\":\"projjail\",\"projectPath\":\"%s\",\"netNone\":true}", proj_dir);
+		assert(http_req_local(port, "POST", "/api/firejail/create", NULL, post_hdrs,
+		                      req_body, resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"ok\":true") != NULL);
+		assert(strstr(resp, jdir) != NULL);
+
+		assert(http_get_local(port, "/api/firejail/jails", resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"jailsRoot\":") != NULL);
+		assert(strstr(resp, "\"workspaceProjects\":[") != NULL);
+		assert(strstr(resp, "\"name\":\"projjail\"") != NULL);
+		assert(strstr(resp, proj_dir) != NULL);
+
+		assert(http_req_local(port, "POST", "/api/firejail/select", NULL, post_hdrs,
+		                      "{\"jail\":\"projjail\"}", resp, sizeof(resp)) == 200);
+		assert(http_req_local(port, "POST", "/api/ssh/select", NULL, post_hdrs,
+		                      "{\"host\":\"devbox\"}", resp, sizeof(resp)) == 200);
+		assert(http_get_local(port, "/api/firejail/jails", resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"activeJail\":\"projjail\"") != NULL);
+		assert(strstr(resp, "\"activeRemoteHost\":\"devbox\"") != NULL);
+
+		assert(http_req_local(port, "POST", "/api/firejail/exec", NULL, post_hdrs,
+		                      "{\"cmd\":[\"pwd\"]}", resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"exitCode\":0") != NULL);
+		assert(strstr(resp, jdir) != NULL);
+
+		assert(http_req_local(port, "POST", "/api/firejail/exec", NULL, post_hdrs,
+		                      "{\"inProject\":true,\"cmd\":[\"/bin/cat\",\"keep.txt\"]}", resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"exitCode\":0") != NULL);
+		assert(strstr(resp, "keep-me") != NULL);
+
+		assert(http_req_local(port, "POST", "/api/firejail/delete", NULL, post_hdrs,
+		                      "{\"name\":\"projjail\",\"removeDir\":true}", resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"removedDir\":true") != NULL);
+		struct stat st_check;
+		assert(stat(jdir, &st_check) != 0);
+		assert(stat(proj_file, &st_check) == 0);
+
+		(void)unlink(proj_file);
+		(void)rmdir(proj_dir);
+		(void)rmdir(jroot);
+	}
+
 	/* Command 400 injection rejection */
 	assert(http_req_local(port, "POST", "/api/firejail/command", NULL, post_hdrs,
 	                      "{\"action\":\"exec\",\"jail\":\"sandbox1\",\"privateDir\":\"/tmp/sb1\"}",
@@ -1371,6 +1578,222 @@ int main(void) {
 	assert(http_req_local(port, "POST", "/api/firejail/stop", NULL, post_hdrs,
 	                      "{\"jail\":\"bad;id\"}", resp, sizeof(resp)) == 400);
 
+	/* ConnectRPC 5-byte binary envelope (\x00\x00\x00\x00\x02{}) must NOT hit null_byte_rejected */
+	{
+		static const char rpc_env[7] = { '\x00', '\x00', '\x00', '\x00', '\x02', '{', '}' };
+		const char *rpc_hdrs =
+			"Origin: http://127.0.0.1:3000\r\n"
+			"Content-Type: application/connect+json\r\n";
+		size_t rlen = 0u;
+		int rcode = http_req_local_bin(
+			port, "POST",
+			"/exa.language_server_pb.LanguageServerService/StreamAgentStateUpdates",
+			NULL, rpc_hdrs, rpc_env, sizeof(rpc_env), resp, sizeof(resp), &rlen
+		);
+		assert(rcode == 200);
+		assert(strstr(resp, "null_byte_rejected") == NULL);
+		assert(strstr(resp, "Content-Type: application/connect+json") != NULL ||
+		       strstr(resp, "content-type: application/connect+json") != NULL);
+		/* Non-ConnectRPC text route with NUL byte in body must still return 400 null_byte_rejected */
+		static const char bad_json[4] = { '{', '\x00', '}', '\n' };
+		int bcode = http_req_local_bin(
+			port, "POST", "/api/firejail/stop",
+			NULL, post_hdrs, bad_json, sizeof(bad_json), resp, sizeof(resp), &rlen
+		);
+		assert(bcode == 400);
+		assert(strstr(resp, "null_byte_rejected") != NULL);
+	}
+
+	/* CSRF rewriting regression tests (WS JSON frames + HTTP ConnectRPC proxy headers) */
+	{
+		char *rw = NULL;
+		size_t rw_len = 0u;
+		const char *ws_in =
+			"{\"streamId\":7,\"type\":\"start\",\"headers\":{\"Content-Type\":[\"application/json\"],"
+			"\"x-codeium-csrf-token\":[\"stale-daemon-tok\"]}}";
+		assert(csg_rewrite_ws_json_csrf(ws_in, strlen(ws_in), "real-ls-uuid-0001", &rw, &rw_len));
+		assert(rw != NULL);
+		assert(strstr(rw, "\"real-ls-uuid-0001\"") != NULL);
+		assert(strstr(rw, "stale-daemon-tok") == NULL);
+		assert(rw_len == strlen(rw));
+		free(rw);
+
+		const char *ws_same = "{\"headers\":{\"x-codeium-csrf-token\":[\"real-ls-uuid-0001\"]}}";
+		assert(!csg_rewrite_ws_json_csrf(ws_same, strlen(ws_same), "real-ls-uuid-0001", &rw, &rw_len));
+
+		const char *ws_none = "{\"streamId\":1,\"type\":\"cancel\"}";
+		assert(!csg_rewrite_ws_json_csrf(ws_none, strlen(ws_none), "real-ls-uuid-0001", &rw, &rw_len));
+
+		const char *ws_alt = "{\"headers\":{\"x-antigravity-csrf-token\":\"old-tok\"}}";
+		assert(csg_rewrite_ws_json_csrf(ws_alt, strlen(ws_alt), "new-tok-xyz", &rw, &rw_len));
+		assert(rw != NULL && strstr(rw, "\"new-tok-xyz\"") != NULL);
+		free(rw);
+
+		/* Masked RFC 6455 text frame crossing 125 -> 126 byte boundary */
+		int cpair[2];
+		int upair[2];
+		assert(socketpair(AF_UNIX, SOCK_STREAM, 0, cpair) == 0);
+		assert(socketpair(AF_UNIX, SOCK_STREAM, 0, upair) == 0);
+		char big_json[256];
+		int bl = snprintf(
+			big_json, sizeof(big_json),
+			"{\"streamId\":9,\"pad\":\"12345678901234567890123456789012345678901234567890\","
+			"\"headers\":{\"x-codeium-csrf-token\":[\"short\"]}}"
+		);
+		assert(bl > 0 && bl < 126);
+		uint8_t mask[4] = { 0x37u, 0xFAu, 0x21u, 0x3Du };
+		uint8_t fhdr[6] = { 0x81u, (uint8_t)(0x80u | (uint8_t)bl), mask[0], mask[1], mask[2], mask[3] };
+		uint8_t masked_in[256];
+		for (int i = 0; i < bl; i++) masked_in[i] = (uint8_t)big_json[i] ^ mask[i & 3];
+		assert(send_all(cpair[0], fhdr, sizeof(fhdr)));
+		assert(send_all(cpair[0], masked_in, (size_t)bl));
+		assert(ag_ws_relay_client_frame(cpair[1], upair[0], "00000000-1111-2222-3333-444444444444"));
+		uint8_t out_hdr[8];
+		assert(recv_exact_all(upair[1], out_hdr, 2u));
+		assert(out_hdr[0] == 0x81u);
+		assert((out_hdr[1] & 0x80u) != 0u);
+		uint64_t out_plen = (uint64_t)(out_hdr[1] & 0x7Fu);
+		if (out_plen == 126u) {
+			uint8_t ext[2];
+			assert(recv_exact_all(upair[1], ext, 2u));
+			out_plen = ((uint64_t)ext[0] << 8) | (uint64_t)ext[1];
+		}
+		assert(out_plen > 125u && out_plen < 256u);
+		uint8_t out_mask[4];
+		assert(recv_exact_all(upair[1], out_mask, 4u));
+		uint8_t out_pay[256];
+		assert(recv_exact_all(upair[1], out_pay, (size_t)out_plen));
+		for (size_t i = 0u; i < (size_t)out_plen; i++) out_pay[i] ^= out_mask[i & 3u];
+		out_pay[out_plen] = '\0';
+		assert(strstr((const char *)out_pay, "00000000-1111-2222-3333-444444444444") != NULL);
+		assert(strstr((const char *)out_pay, "\"short\"") == NULL);
+		close(cpair[0]);
+		close(cpair[1]);
+		close(upair[0]);
+		close(upair[1]);
+
+		/* try_handle_ag_proxy strips stale client x-codeium-csrf-token and injects real LS token */
+		int srv = socket(AF_INET, SOCK_STREAM, 0);
+		assert(srv >= 0);
+		struct sockaddr_in sa;
+		memset(&sa, 0, sizeof(sa));
+		sa.sin_family = AF_INET;
+		sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+		sa.sin_port = 0;
+		assert(bind(srv, (struct sockaddr *)&sa, sizeof(sa)) == 0);
+		socklen_t slen = sizeof(sa);
+		assert(getsockname(srv, (struct sockaddr *)&sa, &slen) == 0);
+		uint16_t fake_port = ntohs(sa.sin_port);
+		assert(listen(srv, 1) == 0);
+
+		bool saved_wd = g_ls_write_discovery;
+		uint16_t saved_port = g_ag_ls_port;
+		uint64_t saved_ms = g_ag_ls_cached_ms;
+		char saved_csrf[160];
+		snprintf(saved_csrf, sizeof(saved_csrf), "%s", g_ag_ls_csrf);
+		g_ls_write_discovery = false;
+		pthread_mutex_lock(&g_ag_ls_mu);
+		g_ag_ls_port = fake_port;
+		snprintf(g_ag_ls_csrf, sizeof(g_ag_ls_csrf), "real-upstream-csrf-tok");
+		g_ag_ls_cached_ms = now_epoch_ms();
+		pthread_mutex_unlock(&g_ag_ls_mu);
+
+		int pc[2];
+		assert(socketpair(AF_UNIX, SOCK_STREAM, 0, pc) == 0);
+		const char *proxy_req =
+			"POST /exa.language_server_pb.LanguageServerService/GetServerConfiguration HTTP/1.1\r\n"
+			"Host: 127.0.0.1:3000\r\n"
+			"Content-Type: application/json\r\n"
+			"x-codeium-csrf-token: stale-daemon-csrf-tok\r\n"
+			"Content-Length: 2\r\n\r\n{}";
+		const char *hdr_end = strstr(proxy_req, "\r\n\r\n");
+		bool keep_open = false;
+		assert(try_handle_ag_proxy(
+			pc[0], "POST",
+			"/exa.language_server_pb.LanguageServerService/GetServerConfiguration",
+			NULL, proxy_req, strlen(proxy_req), hdr_end, 2u, &keep_open
+		));
+		assert(keep_open);
+		int uconn = accept(srv, NULL, NULL);
+		assert(uconn >= 0);
+		char captured[2048];
+		ssize_t cr = recv(uconn, captured, sizeof(captured) - 1u, 0);
+		assert(cr > 0);
+		captured[cr] = '\0';
+		assert(strstr(captured, "x-codeium-csrf-token: real-upstream-csrf-tok\r\n") != NULL);
+		assert(strstr(captured, "stale-daemon-csrf-tok") == NULL);
+		close(uconn);
+		close(pc[1]);
+		close(srv);
+
+		g_ls_write_discovery = saved_wd;
+		pthread_mutex_lock(&g_ag_ls_mu);
+		g_ag_ls_port = saved_port;
+		snprintf(g_ag_ls_csrf, sizeof(g_ag_ls_csrf), "%s", saved_csrf);
+		g_ag_ls_cached_ms = saved_ms;
+		pthread_mutex_unlock(&g_ag_ls_mu);
+	}
+
+	/* Verify /api/health alias and SeatManagementService ConnectRPC status (no HTML fallback). */
+	{
+		int c_ah = http_get_local(port, "/api/health", resp, sizeof(resp));
+		assert(c_ah == 200);
+		assert(strstr(resp, "\"ok\":true") != NULL);
+		assert(!is_ag_proxy_path("/exa.seat_management_pb.SeatManagementService/GetUserStatus"));
+		int c_seat = http_req_local(
+			port,
+			"POST",
+			"/exa.seat_management_pb.SeatManagementService/GetUserStatus",
+			NULL,
+			"Content-Type: application/json\r\nX-CSG-CSRF: 1\r\n",
+			"{}",
+			resp, sizeof(resp)
+		);
+		assert(c_seat == 501);
+		assert(strstr(resp, "\"code\":\"unimplemented\"") != NULL);
+		assert(strstr(resp, "<!doctype") == NULL);
+	}
+
+	/* Verify /assets/plugins/ static serving and strict path validation. */
+	{
+		int c_cat = http_get_local(port, "/assets/plugins/catalog.json", resp, sizeof(resp));
+		assert(c_cat == 200);
+		assert(strstr(resp, "Content-Type: application/json\r\n") != NULL);
+		const char *cat_body = strstr(resp, "\r\n\r\n");
+		assert(cat_body != NULL && cat_body[4] != '\0');
+
+		int c_svg = http_get_local(port, "/assets/plugins/google-drive-54781dd911.svg", resp, sizeof(resp));
+		assert(c_svg == 200);
+		assert(strstr(resp, "Content-Type: image/svg+xml\r\n") != NULL);
+		assert(strstr(resp, "<svg") != NULL);
+
+		int c_head = http_req_local(
+			port, "HEAD", "/assets/plugins/google-drive-54781dd911.svg",
+			NULL, NULL, NULL, resp, sizeof(resp)
+		);
+		assert(c_head == 200);
+		assert(strstr(resp, "Content-Type: image/svg+xml\r\n") != NULL);
+		const char *head_body = strstr(resp, "\r\n\r\n");
+		assert(head_body != NULL && head_body[4] == '\0');
+
+		int c_trav = http_get_local(port, "/assets/plugins/../index.html", resp, sizeof(resp));
+		assert(c_trav == 400 || c_trav == 404);
+		int c_pct = http_get_local(port, "/assets/plugins/%2e%2e/index.html", resp, sizeof(resp));
+		assert(c_pct == 400);
+		int c_dot = http_get_local(port, "/assets/plugins/.hidden.json", resp, sizeof(resp));
+		assert(c_dot == 400);
+		int c_dbl = http_get_local(port, "/assets/plugins/a..b.svg", resp, sizeof(resp));
+		assert(c_dbl == 400);
+		int c_sub = http_get_local(port, "/assets/plugins/sub/file.svg", resp, sizeof(resp));
+		assert(c_sub == 400);
+		int c_bs = http_get_local(port, "/assets/plugins/foo\\bar.svg", resp, sizeof(resp));
+		assert(c_bs == 400);
+		int c_miss = http_get_local(port, "/assets/plugins/does-not-exist.svg", resp, sizeof(resp));
+		assert(c_miss == 404);
+		int c_ext = http_get_local(port, "/assets/plugins/not-allowed.txt", resp, sizeof(resp));
+		assert(c_ext == 404);
+	}
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);
@@ -1380,6 +1803,6 @@ int main(void) {
 	unlink(prompt_test_path);
 	unlink(jails_test_path);
 
-	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok\n");
+	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok plugin_assets=ok\n");
 	return 0;
 }

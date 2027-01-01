@@ -119,8 +119,8 @@ export function isFestiveSeason(now = new Date()) {
 }
 
 export function resolveDefaultFestiveState(now = new Date()) {
-  const on = isFestiveSeason(now);
-  return { snow: on, frost: on, christmasHat: on };
+  const hatOn = isFestiveSeason(now);
+  return { snow: true, frost: true, christmasHat: hatOn };
 }
 
 export function resolveFestivePrefs(storage, now = new Date()) {
