@@ -14443,14 +14443,62 @@ static void send_root_html(int cfd) {
 						size_t rd = fread(raw, 1u, (size_t)sz, f);
 						raw[rd] = '\0';
 						fclose(f);
+						/* Rewrite upstream <title>Jetski Web</title> or <title>Antigravity</title> to Darkmatter. */
+						static const char *const k_old_titles[] = {
+							"<title>Jetski Web</title>",
+							"<title>Antigravity</title>",
+							NULL
+						};
+						static const char k_new_title[] = "<title>Darkmatter</title>";
+						for (size_t ti = 0u; k_old_titles[ti] != NULL; ++ti) {
+							char *hit = strstr(raw, k_old_titles[ti]);
+							if (hit) {
+								size_t old_len = strlen(k_old_titles[ti]);
+								size_t new_len = sizeof(k_new_title) - 1u;
+								size_t tail_len = strlen(hit + old_len);
+								char *rew = (char *)malloc(rd - old_len + new_len + 1u);
+								if (rew) {
+									size_t head_len = (size_t)(hit - raw);
+									memcpy(rew, raw, head_len);
+									memcpy(rew + head_len, k_new_title, new_len);
+									memcpy(rew + head_len + new_len, hit + old_len, tail_len + 1u);
+									free(raw);
+									raw = rew;
+									rd = head_len + new_len + tail_len;
+								}
+							}
+						}
 						char rev[160];
 						csg_compute_patch_rev(rev, sizeof(rev));
-						char cfg[1024];
+						char cfg[4096];
 						int cfg_len = snprintf(
 							cfg, sizeof(cfg),
+							"<link rel=\"icon\" type=\"image/svg+xml\" href=\"/brand/svg/darkmatter-logo.svg\">\n"
+							"<style id=\"dm-first-paint\">"
+							":root,html,body{color-scheme:dark;background-color:#05000a;"
+							"--agy-theme-bg:#05000a;--agy-theme-sidebar:#09000c;"
+							"--agy-theme-accent:#d6006c;--agy-theme-ribbon:#7a003f;"
+							"--background:#05000a;--sidebar:#09000c;--primary:#d6006c;}"
+							"html,body{background-image:radial-gradient(85%% 75%% at 88%% 12%%,"
+							"rgba(164,0,84,0.42) 0%%,rgba(72,0,42,0.24) 38%%,"
+							"rgba(18,0,16,0.92) 72%%,#05000a 100%%);}"
+							"</style>\n"
+							"<script>(function(){var dm=function(v){var s=String(v||'');"
+							"return /jetski\\s*web|antigravity/i.test(s)||!s.trim()?'Darkmatter':s;};"
+							"document.title='Darkmatter';"
+							"var d=Object.getOwnPropertyDescriptor(Document.prototype,'title');"
+							"if(d&&d.set&&d.get){Object.defineProperty(document,'title',{configurable:true,"
+							"get:function(){return dm(d.get.call(this));},"
+							"set:function(v){d.set.call(this,dm(v));}});}"
+							"try{var mo=new MutationObserver(function(){if(/jetski\\s*web|antigravity/i.test(document.title||'')){document.title='Darkmatter';}});"
+							"var t=document.querySelector('title');if(t)mo.observe(t,{childList:true,characterData:true,subtree:true});}catch(_){}"
+							"})();</script>\n"
 							"<script>window.__APP_CONFIG__={\"csrfToken\":\"%s\",\"productName\":\"antigravity\",\"devMode\":false};</script>\n"
+							"<link rel=\"preload\" as=\"script\" href=\"/ag-mods/backgrounds.js?v=%s\">\n"
+							"<link rel=\"preload\" as=\"script\" href=\"/ag-mods/tabStrip.js?v=%s\">\n"
+							"<link rel=\"preload\" as=\"script\" href=\"/ag-mods/live.js?v=%s\">\n"
 							"<link rel=\"stylesheet\" href=\"/ag-mods/live.css?v=%s\">\n",
-							g_ls_csrf_token, rev
+							g_ls_csrf_token, rev, rev, rev, rev
 						);
 						char tag[1536];
 						int tag_len = snprintf(
@@ -16486,7 +16534,7 @@ static bool try_serve_ag_mod(int cfd, const char *method, const char *raw_path) 
 		"HTTP/1.1 200 OK\r\n"
 		"Content-Type: %s\r\n"
 		"Content-Length: %lld\r\n"
-		"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
+		"Cache-Control: public, max-age=31536000, immutable\r\n"
 		"Connection: close\r\n\r\n",
 		ctype, (long long)st.st_size);
 	if (hlen > 0) (void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
