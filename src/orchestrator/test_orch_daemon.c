@@ -2695,6 +2695,312 @@ int main(void) {
 		assert(lock_removed);
 	}
 
+	/* Wave 86: SQLite-backed trajectory/steps loaders, K2B1 decompression, Accept-Encoding: knwp2, and prune API */
+	{
+		char tmp_home[512] = "/tmp/csg-traj-test-XXXXXX";
+		assert(mkdtemp(tmp_home) != NULL);
+		char dir_g[544], dir_a[576], dir_c[608], db_path[672];
+		snprintf(dir_g, sizeof(dir_g), "%s/.gemini", tmp_home);
+		snprintf(dir_a, sizeof(dir_a), "%s/antigravity", dir_g);
+		snprintf(dir_c, sizeof(dir_c), "%s/conversations", dir_a);
+		assert(mkdir(dir_g, 0700) == 0);
+		assert(mkdir(dir_a, 0700) == 0);
+		assert(mkdir(dir_c, 0700) == 0);
+		const char *cid = "w86-test-conv-01";
+		snprintf(db_path, sizeof(db_path), "%s/%s.db", dir_c, cid);
+
+		sqlite3 *db = NULL;
+		assert(sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) == SQLITE_OK && db != NULL);
+		const char *schema_sql =
+			"CREATE TABLE trajectory_meta(trajectory_id text, cascade_id text, trajectory_type integer, source integer);"
+			"CREATE TABLE steps(idx integer PRIMARY KEY, step_type integer, status integer, has_subtrajectory numeric, "
+			"metadata blob, error_details blob, permissions blob, task_details blob, render_info blob, step_payload blob, step_format integer);"
+			"CREATE TABLE gen_metadata(idx integer PRIMARY KEY, data blob, size integer);"
+			"CREATE TABLE executor_metadata(idx integer PRIMARY KEY, data blob);";
+		assert(sqlite3_exec(db, schema_sql, NULL, NULL, NULL) == SQLITE_OK);
+
+		assert(sqlite3_exec(db,
+			"INSERT INTO trajectory_meta(trajectory_id, cascade_id, trajectory_type, source) "
+			"VALUES('traj-w86-real-id', 'w86-test-conv-01', 2, 1);",
+			NULL, NULL, NULL) == SQLITE_OK);
+
+		for (int i = 1; i <= 12; i++) {
+			char sql[128];
+			snprintf(sql, sizeof(sql),
+			         "INSERT INTO gen_metadata(idx, data, size) VALUES(%d, X'67656E%02X6161', 5);",
+			         i, (unsigned)i);
+			assert(sqlite3_exec(db, sql, NULL, NULL, NULL) == SQLITE_OK);
+		}
+		for (int i = 1; i <= 9; i++) {
+			char sql[128];
+			snprintf(sql, sizeof(sql),
+			         "INSERT INTO executor_metadata(idx, data) VALUES(%d, X'657865%02X6262');",
+			         i, (unsigned)i);
+			assert(sqlite3_exec(db, sql, NULL, NULL, NULL) == SQLITE_OK);
+		}
+
+		const char *k_json_step =
+			"{\"type\":\"planner_response\",\"text\":\"wave86 trajectory payload wave86 trajectory payload "
+			"wave86 trajectory payload wave86 trajectory payload wave86 trajectory payload "
+			"wave86 trajectory payload wave86 trajectory payload wave86 trajectory payload\"}";
+		size_t k_json_len = strlen(k_json_step);
+		uint8_t k_comp[1024];
+		size_t k_comp_len = 0u;
+		assert(csg_knwp2_blob_compress((const uint8_t *)k_json_step, k_json_len,
+		                               k_comp, sizeof(k_comp), &k_comp_len) == 0);
+		assert(csg_knwp2_blob_is_compressed(k_comp, k_comp_len));
+
+		for (int s = 0; s < 4; s++) {
+			sqlite3_stmt *stmt = NULL;
+			assert(sqlite3_prepare_v2(
+				db,
+				"INSERT INTO steps(idx, step_type, status, has_subtrajectory, step_payload, step_format) "
+				"VALUES(?1, ?2, ?3, 0, ?4, 1);",
+				-1, &stmt, NULL) == SQLITE_OK);
+			assert(sqlite3_bind_int(stmt, 1, s) == SQLITE_OK);
+			assert(sqlite3_bind_int(stmt, 2, 10 + s) == SQLITE_OK);
+			assert(sqlite3_bind_int(stmt, 3, 2) == SQLITE_OK);
+			if (s == 2) {
+				assert(sqlite3_bind_blob(stmt, 4, k_comp, (int)k_comp_len, SQLITE_STATIC) == SQLITE_OK);
+			} else {
+				char plain[32];
+				int plen = snprintf(plain, sizeof(plain), "step-plain-%d", s);
+				assert(sqlite3_bind_blob(stmt, 4, plain, plen, SQLITE_TRANSIENT) == SQLITE_OK);
+			}
+			assert(sqlite3_step(stmt) == SQLITE_DONE);
+			sqlite3_finalize(stmt);
+		}
+		sqlite3_close(db);
+
+		uint16_t port86 = pick_free_port();
+		char port86_str[16];
+		snprintf(port86_str, sizeof(port86_str), "%u", (unsigned)port86);
+		pid_t pid86 = fork();
+		assert(pid86 >= 0);
+		if (pid86 == 0) {
+			setenv("HOME", tmp_home, 1);
+			unsetenv("CSG_CONV_DIR");
+			int dn = open("/dev/null", O_WRONLY);
+			if (dn >= 0) {
+				dup2(dn, STDOUT_FILENO);
+				dup2(dn, STDERR_FILENO);
+				close(dn);
+			}
+			char *argv86[6] = {"csg_orch_daemon", "--bind", "127.0.0.1", "--port", port86_str, NULL};
+			_exit(csg_orch_daemon_main(5, argv86));
+		}
+
+		int ready86 = 0;
+		for (int i = 0; i < 120; i++) {
+			if (http_get_local(port86, "/health", resp, sizeof(resp)) == 200) {
+				ready86 = 1;
+				break;
+			}
+			struct timespec ts = {0, 50000000};
+			nanosleep(&ts, NULL);
+		}
+		assert(ready86 == 1);
+
+		/* Build protobuf3 GetCascadeTrajectoryRequest { #1 cascade_id } */
+		uint8_t traj_req[128];
+		csg_pb_writer_t rw;
+		csg_pb_writer_init(&rw, traj_req, sizeof(traj_req));
+		assert(csg_pb_write_string(&rw, 1u, cid));
+
+		static char raw_resp86[65536];
+		size_t raw_rlen86 = 0u;
+		assert(http_req_local_bin(
+			port86, "POST",
+			"/exa.language_server_pb.LanguageServerService/GetCascadeTrajectory",
+			NULL,
+			"Origin: https://cantseegravity.int.eli.gift\r\nContent-Type: application/proto\r\nConnect-Protocol-Version: 1\r\n",
+			(const char *)traj_req, rw.pos,
+			raw_resp86, sizeof(raw_resp86), &raw_rlen86
+		) == 200);
+		assert(strstr(raw_resp86, "Content-Encoding: knwp2") == NULL);
+		const char *hdr_end1 = strstr(raw_resp86, "\r\n\r\n");
+		assert(hdr_end1 != NULL);
+		const uint8_t *pb_body1 = (const uint8_t *)(hdr_end1 + 4);
+		size_t pb_len1 = raw_rlen86 - (size_t)(pb_body1 - (const uint8_t *)raw_resp86);
+		assert(pb_len1 > 0u);
+
+		/* Verify real trajectory_id, num_total_steps == 4, and capped metadata <= 5 */
+		uint32_t num_total_steps = 0u;
+		uint32_t gen_meta_cnt = 0u;
+		uint32_t exec_meta_cnt = 0u;
+		char got_tid[128] = "";
+		{
+			csg_pb_reader_t r;
+			csg_pb_reader_init(&r, pb_body1, pb_len1);
+			while (r.pos < r.len) {
+				uint32_t f = 0u;
+				csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+				assert(csg_pb_read_tag(&r, &f, &wt));
+				if (f == 1u && wt == CSG_PB_WIRE_LEN) {
+					const uint8_t *sub = NULL;
+					size_t slen = 0u;
+					assert(csg_pb_read_bytes(&r, &sub, &slen));
+					csg_pb_reader_t tr;
+					csg_pb_reader_init(&tr, sub, slen);
+					while (tr.pos < tr.len) {
+						uint32_t tf = 0u;
+						csg_pb_wire_type_t twt = CSG_PB_WIRE_VARINT;
+						assert(csg_pb_read_tag(&tr, &tf, &twt));
+						if (twt == CSG_PB_WIRE_LEN) {
+							const uint8_t *b = NULL;
+							size_t bl = 0u;
+							assert(csg_pb_read_bytes(&tr, &b, &bl));
+							if (tf == 1u && bl < sizeof(got_tid)) {
+								memcpy(got_tid, b, bl);
+								got_tid[bl] = '\0';
+							} else if (tf == 5u) {
+								gen_meta_cnt++;
+							} else if (tf == 6u) {
+								exec_meta_cnt++;
+							}
+						} else if (twt == CSG_PB_WIRE_VARINT) {
+							uint64_t v = 0u;
+							assert(csg_pb_read_varint(&tr, &v));
+						} else {
+							assert(0);
+						}
+					}
+				} else if (f == 3u && wt == CSG_PB_WIRE_VARINT) {
+					uint64_t v = 0u;
+					assert(csg_pb_read_varint(&r, &v));
+					num_total_steps = (uint32_t)v;
+				} else if (wt == CSG_PB_WIRE_VARINT) {
+					uint64_t v = 0u;
+					assert(csg_pb_read_varint(&r, &v));
+				} else {
+					assert(0);
+				}
+			}
+		}
+		assert(strcmp(got_tid, "traj-w86-real-id") == 0);
+		assert(num_total_steps == 4u);
+		assert(gen_meta_cnt == 5u);
+		assert(exec_meta_cnt == 5u);
+
+		/* Verify Accept-Encoding: knwp2 -> Content-Encoding: knwp2 and byte-exact decompress */
+		static char comp_resp86[65536];
+		size_t comp_rlen86 = 0u;
+		assert(http_req_local_bin(
+			port86, "POST",
+			"/exa.language_server_pb.LanguageServerService/GetCascadeTrajectory",
+			NULL,
+			"Origin: https://cantseegravity.int.eli.gift\r\nContent-Type: application/proto\r\nConnect-Protocol-Version: 1\r\nAccept-Encoding: knwp2\r\n",
+			(const char *)traj_req, rw.pos,
+			comp_resp86, sizeof(comp_resp86), &comp_rlen86
+		) == 200);
+		assert(strstr(comp_resp86, "Content-Encoding: knwp2") != NULL);
+		const char *hdr_end2 = strstr(comp_resp86, "\r\n\r\n");
+		assert(hdr_end2 != NULL);
+		const uint8_t *comp_body2 = (const uint8_t *)(hdr_end2 + 4);
+		size_t comp_len2 = comp_rlen86 - (size_t)(comp_body2 - (const uint8_t *)comp_resp86);
+		assert(csg_knwp2_blob_is_compressed(comp_body2, comp_len2));
+		uint8_t dec_body2[65536];
+		size_t dec_len2 = 0u;
+		assert(csg_knwp2_blob_decompress(comp_body2, comp_len2, dec_body2, sizeof(dec_body2), &dec_len2) == 0);
+		assert(dec_len2 == pb_len1);
+		assert(memcmp(dec_body2, pb_body1, pb_len1) == 0);
+
+		/* Verify GetCascadeTrajectorySteps transparently decompresses K2B1 step_payload */
+		uint8_t steps_req[128];
+		csg_pb_writer_t srw;
+		csg_pb_writer_init(&srw, steps_req, sizeof(steps_req));
+		assert(csg_pb_write_string(&srw, 1u, cid));
+		assert(csg_pb_write_uint32(&srw, 3u, 10u));
+		size_t steps_rlen = 0u;
+		assert(http_req_local_bin(
+			port86, "POST",
+			"/exa.language_server_pb.LanguageServerService/GetCascadeTrajectorySteps",
+			NULL,
+			"Origin: https://cantseegravity.int.eli.gift\r\nContent-Type: application/proto\r\nConnect-Protocol-Version: 1\r\nAccept-Encoding: knwp2\r\n",
+			(const char *)steps_req, srw.pos,
+			comp_resp86, sizeof(comp_resp86), &steps_rlen
+		) == 200);
+		assert(strstr(comp_resp86, "Content-Encoding: knwp2") != NULL);
+		const char *hdr_end3 = strstr(comp_resp86, "\r\n\r\n");
+		assert(hdr_end3 != NULL);
+		const uint8_t *comp_body3 = (const uint8_t *)(hdr_end3 + 4);
+		size_t comp_len3 = steps_rlen - (size_t)(comp_body3 - (const uint8_t *)comp_resp86);
+		uint8_t dec_steps[65536];
+		size_t dec_steps_len = 0u;
+		assert(csg_knwp2_blob_decompress(comp_body3, comp_len3, dec_steps, sizeof(dec_steps), &dec_steps_len) == 0);
+		uint32_t seen_steps = 0u;
+		bool matched_decompressed_step = false;
+		{
+			csg_pb_reader_t r;
+			csg_pb_reader_init(&r, dec_steps, dec_steps_len);
+			while (r.pos < r.len) {
+				uint32_t f = 0u;
+				csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+				assert(csg_pb_read_tag(&r, &f, &wt));
+				assert(f == 1u && wt == CSG_PB_WIRE_LEN);
+				const uint8_t *sub = NULL;
+				size_t slen = 0u;
+				assert(csg_pb_read_bytes(&r, &sub, &slen));
+				seen_steps++;
+				csg_pb_reader_t sr;
+				csg_pb_reader_init(&sr, sub, slen);
+				while (sr.pos < sr.len) {
+					uint32_t sf = 0u;
+					csg_pb_wire_type_t swt = CSG_PB_WIRE_VARINT;
+					assert(csg_pb_read_tag(&sr, &sf, &swt));
+					if (swt == CSG_PB_WIRE_LEN) {
+						const uint8_t *b = NULL;
+						size_t bl = 0u;
+						assert(csg_pb_read_bytes(&sr, &b, &bl));
+						if (sf == 4u && bl == k_json_len && memcmp(b, k_json_step, k_json_len) == 0) {
+							matched_decompressed_step = true;
+						}
+					} else if (swt == CSG_PB_WIRE_VARINT) {
+						uint64_t v = 0u;
+						assert(csg_pb_read_varint(&sr, &v));
+					} else {
+						assert(0);
+					}
+				}
+			}
+		}
+		assert(seen_steps == 4u);
+		assert(matched_decompressed_step);
+
+		/* Verify POST /api/conversations/prune traversal rejection, dry-run, and apply */
+		assert(http_req_local(port86, "POST", "/api/conversations/prune", NULL, post_hdrs,
+		                      "{\"conversationId\":\"../bad\",\"keep\":5,\"apply\":false}",
+		                      resp, sizeof(resp)) == 400);
+		assert(http_req_local(port86, "POST", "/api/conversations/prune", NULL, post_hdrs,
+		                      "{\"conversationId\":\"w86-test-conv-01\",\"keep\":5,\"apply\":false}",
+		                      resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"gen_metadata_count\":12") != NULL);
+		assert(strstr(resp, "\"executor_metadata_count\":9") != NULL);
+		assert(strstr(resp, "\"deleted\":0") != NULL);
+
+		assert(http_req_local(port86, "POST", "/api/conversations/prune", NULL, post_hdrs,
+		                      "{\"conversationId\":\"w86-test-conv-01\",\"keep\":5,\"apply\":true}",
+		                      resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"gen_metadata_count\":5") != NULL);
+		assert(strstr(resp, "\"executor_metadata_count\":5") != NULL);
+		assert(strstr(resp, "\"deleted\":11") != NULL);
+
+		assert(http_req_local(port86, "POST", "/api/conversations/prune", NULL, post_hdrs,
+		                      "{\"conversationId\":\"w86-test-conv-01\",\"keep\":5,\"apply\":false}",
+		                      resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"gen_metadata_count\":5") != NULL);
+		assert(strstr(resp, "\"executor_metadata_count\":5") != NULL);
+
+		kill(pid86, SIGTERM);
+		int st86 = 0;
+		assert(waitpid_bounded(pid86, &st86, 3000));
+		(void)unlink(db_path);
+		(void)rmdir(dir_c);
+		(void)rmdir(dir_a);
+		(void)rmdir(dir_g);
+		(void)rmdir(tmp_home);
+	}
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);
@@ -2704,6 +3010,6 @@ int main(void) {
 	unlink(prompt_test_path);
 	unlink(jails_test_path);
 
-	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok plugin_assets=ok wave63_owner_auth=ok wave67_qr_bridge=ok wave82_ls_cli_lock=ok wave85_cli_https_sidecars=ok\n");
+	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok plugin_assets=ok wave63_owner_auth=ok wave67_qr_bridge=ok wave82_ls_cli_lock=ok wave85_cli_https_sidecars=ok wave86_sqlite_knwp2_prune=ok\n");
 	return 0;
 }

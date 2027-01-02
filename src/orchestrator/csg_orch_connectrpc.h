@@ -61,13 +61,34 @@ typedef csg_connect_status_t (*csg_orch_delegate_fn)(
 	size_t *resp_len_out
 );
 
+typedef bool (*csg_orch_trajectory_loader_fn)(
+	void *user,
+	const char *cascade_id,
+	uint8_t *resp,
+	size_t cap,
+	size_t *out_len
+);
+
+typedef bool (*csg_orch_steps_loader_fn)(
+	void *user,
+	const char *cascade_id,
+	uint32_t offset,
+	uint32_t limit,
+	uint8_t *resp,
+	size_t cap,
+	size_t *out_len
+);
+
 typedef struct csg_orch_rpc_ctx {
-	csg_orch_server_t   *server;
-	csg_orch_client_t   *client;
-	csg_orch_delegate_fn seat_delegate;
-	void                *seat_delegate_ctx;
-	csg_orch_delegate_fn ls_batch_delegate;
-	void                *ls_batch_delegate_ctx;
+	csg_orch_server_t            *server;
+	csg_orch_client_t            *client;
+	csg_orch_delegate_fn          seat_delegate;
+	void                         *seat_delegate_ctx;
+	csg_orch_delegate_fn          ls_batch_delegate;
+	void                         *ls_batch_delegate_ctx;
+	csg_orch_trajectory_loader_fn trajectory_loader;
+	csg_orch_steps_loader_fn      steps_loader;
+	void                         *loader_user;
 	uint64_t             now_ms;
 	uint32_t             requests_handled;
 	uint32_t             seat_delegated_handled;
@@ -121,6 +142,14 @@ void csg_orch_rpc_set_ls_batch_delegate(
 	csg_orch_rpc_ctx_t *ctx,
 	csg_orch_delegate_fn fn,
 	void *delegate_ctx
+);
+
+/* Optional: register SQLite-backed trajectory and steps loaders */
+void csg_orch_rpc_set_trajectory_loaders(
+	csg_orch_rpc_ctx_t *ctx,
+	csg_orch_trajectory_loader_fn traj_fn,
+	csg_orch_steps_loader_fn steps_fn,
+	void *user
 );
 
 /* Returns the static table of registered server-side ConnectRPC handlers */

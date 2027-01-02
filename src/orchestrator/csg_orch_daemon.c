@@ -50,6 +50,7 @@
 #include "firejail/csg_firejail.h"
 #include "firejail/csg_sandbox_backend.h"
 #include "net/csg_http_client.h"
+#include "net/csg_knwp2_blob.h"
 #include "net/csg_tls_h2_dialer.h"
 #include "orchestrator/csg_json_validate.h"
 #include "orchestrator/csg_orch_accounts_wire.h"
@@ -237,6 +238,7 @@ static bool send_all_pair(
 
 static _Thread_local char g_cors_origin[128] = "https://cantseegravity.int.eli.gift";
 static _Thread_local char g_req_content_type[128] = "";
+static _Thread_local char g_req_accept_encoding[128] = "";
 static _Thread_local int g_worker_id = -1;
 
 #ifndef CSG_POOL_WORKERS
@@ -2644,6 +2646,369 @@ static bool csg_conv_db_path(char *out, size_t cap) {
 	return true;
 }
 
+static bool csg_conv_db_dir_path(char *out, size_t cap) {
+	if (!out || cap == 0u) return false;
+	const char *env_dir = getenv("CSG_CONV_DIR");
+	if (env_dir && env_dir[0] == '/' && strlen(env_dir) + 1u <= cap) {
+		snprintf(out, cap, "%s", env_dir);
+		return true;
+	}
+	const char *home = getenv("HOME");
+	if (home && home[0] == '/') {
+		int n = snprintf(out, cap, "%s/.gemini/antigravity/conversations", home);
+		if (n > 0 && (size_t)n < cap) return true;
+	}
+	int n = snprintf(out, cap, "%s", "/home/dev/.gemini/antigravity/conversations");
+	return (n > 0 && (size_t)n < cap);
+}
+
+static bool csg_conv_db_file_path(const char *cascade_id, char *out, size_t cap) {
+	if (!out || cap == 0u) return false;
+	out[0] = '\0';
+	if (!cascade_id || cascade_id[0] == '\0') return false;
+	size_t id_len = strlen(cascade_id);
+	if (id_len > 128u) return false;
+	for (size_t i = 0u; i < id_len; i++) {
+		unsigned char c = (unsigned char)cascade_id[i];
+		if (!isalnum(c) && c != '-' && c != '_') return false;
+	}
+	char dir[1024];
+	if (!csg_conv_db_dir_path(dir, sizeof(dir))) return false;
+	int n = snprintf(out, cap, "%s/%s.db", dir, cascade_id);
+	return (n > 0 && (size_t)n < cap);
+}
+
+static int csg_conv_db_prune_metadata(sqlite3 *db, int keep_latest) {
+	if (!db) return -1;
+	if (keep_latest <= 0) keep_latest = 5;
+	int total_deleted = 0;
+	static const char *const k_sqls[2] = {
+		"DELETE FROM gen_metadata WHERE idx NOT IN (SELECT idx FROM gen_metadata ORDER BY idx DESC LIMIT ?1);",
+		"DELETE FROM executor_metadata WHERE idx NOT IN (SELECT idx FROM executor_metadata ORDER BY idx DESC LIMIT ?1);"
+	};
+	for (size_t i = 0u; i < 2u; i++) {
+		sqlite3_stmt *stmt = NULL;
+		if (sqlite3_prepare_v2(db, k_sqls[i], -1, &stmt, NULL) != SQLITE_OK || !stmt) {
+			if (stmt) sqlite3_finalize(stmt);
+			return -1;
+		}
+		if (sqlite3_bind_int(stmt, 1, keep_latest) != SQLITE_OK) {
+			sqlite3_finalize(stmt);
+			return -1;
+		}
+		int rc = sqlite3_step(stmt);
+		sqlite3_finalize(stmt);
+		if (rc != SQLITE_DONE) return -1;
+		total_deleted += sqlite3_changes(db);
+	}
+	return total_deleted;
+}
+
+static bool csg_conv_db_table_stats(
+	sqlite3 *db,
+	const char *table_name,
+	int64_t *out_count,
+	int64_t *out_bytes
+) {
+	if (out_count) *out_count = 0;
+	if (out_bytes) *out_bytes = 0;
+	if (!db || !table_name) return false;
+	const char *sql = NULL;
+	if (strcmp(table_name, "gen_metadata") == 0) {
+		sql = "SELECT COUNT(*), COALESCE(SUM(LENGTH(data)), 0) FROM gen_metadata;";
+	} else if (strcmp(table_name, "executor_metadata") == 0) {
+		sql = "SELECT COUNT(*), COALESCE(SUM(LENGTH(data)), 0) FROM executor_metadata;";
+	} else {
+		return false;
+	}
+	sqlite3_stmt *stmt = NULL;
+	if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK || !stmt) {
+		if (stmt) sqlite3_finalize(stmt);
+		return false;
+	}
+	int rc = sqlite3_step(stmt);
+	if (rc == SQLITE_ROW) {
+		if (out_count) *out_count = (int64_t)sqlite3_column_int64(stmt, 0);
+		if (out_bytes) *out_bytes = (int64_t)sqlite3_column_int64(stmt, 1);
+	}
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_ROW;
+}
+
+static bool csg_pb_write_len_bytes(
+	csg_pb_writer_t *w,
+	uint32_t field_num,
+	const uint8_t *data,
+	size_t len
+) {
+	if (!data || len == 0u) return true;
+	if (!csg_pb_write_tag(w, field_num, CSG_PB_WIRE_LEN)) return false;
+	if (!csg_pb_write_varint(w, (uint64_t)len)) return false;
+	if (w->pos + len > w->cap) {
+		w->overflow = true;
+		return false;
+	}
+	memcpy(w->buf + w->pos, data, len);
+	w->pos += len;
+	return true;
+}
+
+static bool csg_sqlite_parse_req_cascade_id(
+	const uint8_t *req,
+	size_t req_len,
+	char *out,
+	size_t cap
+) {
+	if (!out || cap == 0u) return false;
+	out[0] = '\0';
+	if (!req || req_len == 0u) return false;
+	csg_pb_reader_t r;
+	csg_pb_reader_init(&r, req, req_len);
+	while (r.pos < r.len) {
+		uint32_t fnum = 0u;
+		csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+		if (!csg_pb_read_tag(&r, &fnum, &wt)) break;
+		if (fnum == 1u && wt == CSG_PB_WIRE_LEN) {
+			const uint8_t *ptr = NULL;
+			size_t len = 0u;
+			if (!csg_pb_read_bytes(&r, &ptr, &len)) return false;
+			if (len >= cap) len = cap - 1u;
+			memcpy(out, ptr, len);
+			out[len] = '\0';
+			return out[0] != '\0';
+		} else if (wt == CSG_PB_WIRE_VARINT) {
+			uint64_t v = 0u;
+			if (!csg_pb_read_varint(&r, &v)) break;
+		} else if (wt == CSG_PB_WIRE_I64) {
+			if (r.len - r.pos < 8u) break;
+			r.pos += 8u;
+		} else if (wt == CSG_PB_WIRE_I32) {
+			if (r.len - r.pos < 4u) break;
+			r.pos += 4u;
+		} else if (wt == CSG_PB_WIRE_LEN) {
+			const uint8_t *ptr = NULL;
+			size_t len = 0u;
+			if (!csg_pb_read_bytes(&r, &ptr, &len)) break;
+		} else {
+			break;
+		}
+	}
+	return false;
+}
+
+static bool csg_sqlite_load_trajectory_pb(
+	void *user,
+	const char *cascade_id,
+	uint8_t *resp,
+	size_t cap,
+	size_t *out_len
+) {
+	(void)user;
+	if (!cascade_id || !resp || cap == 0u || !out_len) return false;
+	*out_len = 0u;
+	char db_path[1280];
+	if (!csg_conv_db_file_path(cascade_id, db_path, sizeof(db_path))) return false;
+	sqlite3 *db = NULL;
+	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK || !db) {
+		if (db) sqlite3_close(db);
+		return false;
+	}
+	sqlite3_busy_timeout(db, 3000);
+
+	char traj_id[160] = "";
+	char db_cid[160] = "";
+	uint32_t traj_type = 0u;
+	uint32_t source = 0u;
+	{
+		sqlite3_stmt *stmt = NULL;
+		if (sqlite3_prepare_v2(
+			db,
+			"SELECT trajectory_id, cascade_id, trajectory_type, source FROM trajectory_meta LIMIT 1;",
+			-1, &stmt, NULL
+		) == SQLITE_OK && stmt) {
+			if (sqlite3_step(stmt) == SQLITE_ROW) {
+				const unsigned char *tid = sqlite3_column_text(stmt, 0);
+				const unsigned char *cid = sqlite3_column_text(stmt, 1);
+				if (tid) snprintf(traj_id, sizeof(traj_id), "%s", (const char *)tid);
+				if (cid) snprintf(db_cid, sizeof(db_cid), "%s", (const char *)cid);
+				traj_type = (uint32_t)sqlite3_column_int(stmt, 2);
+				source = (uint32_t)sqlite3_column_int(stmt, 3);
+			}
+			sqlite3_finalize(stmt);
+		}
+	}
+	if (db_cid[0] == '\0') {
+		snprintf(db_cid, sizeof(db_cid), "%s", cascade_id);
+	}
+
+	uint32_t total_steps = 0u;
+	{
+		sqlite3_stmt *stmt = NULL;
+		if (sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM steps;", -1, &stmt, NULL) == SQLITE_OK && stmt) {
+			if (sqlite3_step(stmt) == SQLITE_ROW) {
+				int64_t cnt = sqlite3_column_int64(stmt, 0);
+				if (cnt > 0) total_steps = (uint32_t)cnt;
+			}
+			sqlite3_finalize(stmt);
+		}
+	}
+
+	uint8_t *traj_buf = (uint8_t *)malloc(cap);
+	if (!traj_buf) {
+		sqlite3_close(db);
+		return false;
+	}
+	csg_pb_writer_t tw;
+	csg_pb_writer_init(&tw, traj_buf, cap);
+	(void)csg_pb_write_string(&tw, 1u, traj_id);
+	(void)csg_pb_write_string(&tw, 2u, db_cid);
+	(void)csg_pb_write_uint32(&tw, 3u, traj_type);
+	(void)csg_pb_write_uint32(&tw, 4u, source);
+
+	/* Cap gen_metadata and executor_metadata to the 5 latest rows each. */
+	static const struct {
+		const char *sql;
+		uint32_t field_num;
+	} k_meta_q[2] = {
+		{ "SELECT data FROM gen_metadata ORDER BY idx DESC LIMIT 5;", 5u },
+		{ "SELECT data FROM executor_metadata ORDER BY idx DESC LIMIT 5;", 6u }
+	};
+	for (size_t qi = 0u; qi < 2u; qi++) {
+		sqlite3_stmt *stmt = NULL;
+		if (sqlite3_prepare_v2(db, k_meta_q[qi].sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
+			while (sqlite3_step(stmt) == SQLITE_ROW) {
+				const void *blob = sqlite3_column_blob(stmt, 0);
+				int blen = sqlite3_column_bytes(stmt, 0);
+				if (blob && blen > 0) {
+					if (!csg_pb_write_len_bytes(&tw, k_meta_q[qi].field_num,
+					                            (const uint8_t *)blob, (size_t)blen)) {
+						tw.overflow = false;
+						break;
+					}
+				}
+			}
+			sqlite3_finalize(stmt);
+		}
+	}
+
+	sqlite3_close(db);
+
+	csg_pb_writer_t w;
+	csg_pb_writer_init(&w, resp, cap);
+	bool ok = true;
+	if (tw.pos > 0u) {
+		ok = csg_pb_write_len_bytes(&w, 1u, traj_buf, tw.pos);
+	}
+	free(traj_buf);
+	if (ok) ok = csg_pb_write_uint32(&w, 2u, 1u);
+	if (ok) ok = csg_pb_write_uint32(&w, 3u, total_steps);
+	if (!ok || w.overflow) return false;
+	*out_len = w.pos;
+	return true;
+}
+
+static bool csg_sqlite_load_steps_pb(
+	void *user,
+	const char *cascade_id,
+	uint32_t offset,
+	uint32_t limit,
+	uint8_t *resp,
+	size_t cap,
+	size_t *out_len
+) {
+	(void)user;
+	if (!cascade_id || !resp || cap == 0u || !out_len) return false;
+	*out_len = 0u;
+	if (limit == 0u) limit = 64u;
+	if (limit > 256u) limit = 256u;
+
+	char db_path[1280];
+	if (!csg_conv_db_file_path(cascade_id, db_path, sizeof(db_path))) return false;
+	sqlite3 *db = NULL;
+	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK || !db) {
+		if (db) sqlite3_close(db);
+		return false;
+	}
+	sqlite3_busy_timeout(db, 3000);
+
+	sqlite3_stmt *stmt = NULL;
+	if (sqlite3_prepare_v2(
+		db,
+		"SELECT idx, step_type, status, step_payload, step_format "
+		"FROM steps ORDER BY idx ASC LIMIT ?1 OFFSET ?2;",
+		-1, &stmt, NULL
+	) != SQLITE_OK || !stmt) {
+		if (stmt) sqlite3_finalize(stmt);
+		sqlite3_close(db);
+		return false;
+	}
+	(void)sqlite3_bind_int(stmt, 1, (int)limit);
+	(void)sqlite3_bind_int(stmt, 2, (int)offset);
+
+	csg_pb_writer_t w;
+	csg_pb_writer_init(&w, resp, cap);
+	while (sqlite3_step(stmt) == SQLITE_ROW) {
+		int64_t idx = sqlite3_column_int64(stmt, 0);
+		uint32_t step_type = (uint32_t)sqlite3_column_int(stmt, 1);
+		uint32_t status = (uint32_t)sqlite3_column_int(stmt, 2);
+		const uint8_t *raw_blob = (const uint8_t *)sqlite3_column_blob(stmt, 3);
+		int raw_blen = sqlite3_column_bytes(stmt, 3);
+
+		const uint8_t *payload_ptr = raw_blob;
+		size_t payload_len = (raw_blob && raw_blen > 0) ? (size_t)raw_blen : 0u;
+		uint8_t *decomp_buf = NULL;
+		if (payload_ptr && payload_len >= CSG_KNWP2_BLOB_HDR_SIZE &&
+		    csg_knwp2_blob_is_compressed(payload_ptr, payload_len)) {
+			size_t expected_len = 0u;
+			if (csg_knwp2_blob_peek_raw_len(payload_ptr, payload_len, &expected_len) == 0 &&
+			    expected_len <= cap) {
+				decomp_buf = (uint8_t *)malloc(expected_len > 0u ? expected_len : 1u);
+				if (decomp_buf) {
+					size_t dec_out = 0u;
+					if (csg_knwp2_blob_decompress(payload_ptr, payload_len,
+					                              decomp_buf, expected_len, &dec_out) == 0) {
+						payload_ptr = decomp_buf;
+						payload_len = dec_out;
+					} else {
+						free(decomp_buf);
+						decomp_buf = NULL;
+					}
+				}
+			}
+		}
+
+		size_t step_cap = 64u + payload_len;
+		uint8_t *step_buf = (uint8_t *)malloc(step_cap);
+		if (step_buf) {
+			csg_pb_writer_t sw;
+			csg_pb_writer_init(&sw, step_buf, step_cap);
+			(void)csg_pb_write_uint32(&sw, 1u, step_type);
+			(void)csg_pb_write_uint32(&sw, 2u, status);
+			if (payload_ptr && payload_len > 0u) {
+				(void)csg_pb_write_len_bytes(&sw, 4u, payload_ptr, payload_len);
+			}
+			if (idx > 0) {
+				(void)csg_pb_write_uint32(&sw, 5u, (uint32_t)idx);
+			}
+			if (!sw.overflow && sw.pos > 0u) {
+				if (!csg_pb_write_len_bytes(&w, 1u, step_buf, sw.pos)) {
+					free(step_buf);
+					free(decomp_buf);
+					break;
+				}
+			}
+			free(step_buf);
+		}
+		free(decomp_buf);
+	}
+
+	sqlite3_finalize(stmt);
+	sqlite3_close(db);
+	if (w.overflow) return false;
+	*out_len = w.pos;
+	return true;
+}
+
 static bool is_json_content_type(const char *ct) {
 	if (!ct || ct[0] == '\0') return false;
 	while (*ct == ' ' || *ct == '\t') ct++;
@@ -3026,12 +3391,55 @@ static bool is_allowed_origin(const char *origin) {
 static void set_cors_origin_from_req(const char *req_buf) {
 	snprintf(g_cors_origin, sizeof(g_cors_origin), "https://cantseegravity.int.eli.gift");
 	g_req_content_type[0] = '\0';
+	g_req_accept_encoding[0] = '\0';
 	if (!req_buf) return;
 	char cand[128] = "";
 	if (extract_http_header(req_buf, "Origin", cand, sizeof(cand)) && is_allowed_origin(cand)) {
 		snprintf(g_cors_origin, sizeof(g_cors_origin), "%s", cand);
 	}
 	(void)extract_http_header(req_buf, "Content-Type", g_req_content_type, sizeof(g_req_content_type));
+	(void)extract_http_header(req_buf, "Accept-Encoding", g_req_accept_encoding, sizeof(g_req_accept_encoding));
+}
+
+static void send_http_with_encoding(
+	int fd,
+	int code,
+	const char *status_text,
+	const char *content_type,
+	const char *content_encoding,
+	const uint8_t *body,
+	size_t body_len
+) {
+	char hdr[1408];
+	int hlen = snprintf(
+		hdr, sizeof(hdr),
+		"HTTP/1.1 %d %s\r\n"
+		"Content-Type: %s\r\n"
+		"%s%s%s"
+		"Content-Length: %zu\r\n"
+		"Access-Control-Allow-Origin: %s\r\n"
+		"Access-Control-Allow-Credentials: true\r\n"
+		"Access-Control-Allow-Private-Network: true\r\n"
+		"Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n"
+		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF, Connect-Protocol-Version, x-codeium-csrf-token\r\n"
+		"Vary: Origin, Cookie, Authorization, Accept-Encoding\r\n"
+		"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
+		"Pragma: no-cache\r\n"
+		"Expires: 0\r\n"
+		"Surrogate-Control: no-store\r\n"
+		"CDN-Cache-Control: no-store\r\n"
+		"X-Content-Type-Options: nosniff\r\n"
+		"%s"
+		"\r\n",
+		code, status_text, content_type,
+		(content_encoding && content_encoding[0] != '\0') ? "Content-Encoding: " : "",
+		(content_encoding && content_encoding[0] != '\0') ? content_encoding : "",
+		(content_encoding && content_encoding[0] != '\0') ? "\r\n" : "",
+		body_len, g_cors_origin, worker_conn_header()
+	);
+	if (hlen > 0) {
+		send_all_pair(fd, (const uint8_t *)hdr, (size_t)hlen, body, body_len);
+	}
 }
 
 static void send_http(
@@ -3042,31 +3450,7 @@ static void send_http(
 	const uint8_t *body,
 	size_t body_len
 ) {
-	char hdr[1280];
-	int hlen = snprintf(
-		hdr, sizeof(hdr),
-		"HTTP/1.1 %d %s\r\n"
-		"Content-Type: %s\r\n"
-		"Content-Length: %zu\r\n"
-		"Access-Control-Allow-Origin: %s\r\n"
-		"Access-Control-Allow-Credentials: true\r\n"
-		"Access-Control-Allow-Private-Network: true\r\n"
-		"Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n"
-		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF, Connect-Protocol-Version, x-codeium-csrf-token\r\n"
-		"Vary: Origin, Cookie, Authorization\r\n"
-		"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
-		"Pragma: no-cache\r\n"
-		"Expires: 0\r\n"
-		"Surrogate-Control: no-store\r\n"
-		"CDN-Cache-Control: no-store\r\n"
-		"X-Content-Type-Options: nosniff\r\n"
-		"%s"
-		"\r\n",
-		code, status_text, content_type, body_len, g_cors_origin, worker_conn_header()
-	);
-	if (hlen > 0) {
-		send_all_pair(fd, (const uint8_t *)hdr, (size_t)hlen, body, body_len);
-	}
+	send_http_with_encoding(fd, code, status_text, content_type, NULL, body, body_len);
 }
 
 static void send_options_204(int fd) {
@@ -21075,6 +21459,21 @@ static bool try_handle_ag_proxy(
 	     strncmp(raw_path, "/product.v1.ConversationService/", 32u) == 0)) {
 		return false;
 	}
+	if (strcmp(method, "POST") == 0 &&
+	    (strcmp(raw_path, "/exa.language_server_pb.LanguageServerService/GetCascadeTrajectory") == 0 ||
+	     strcmp(raw_path, "/exa.language_server_pb.LanguageServerService/GetCascadeTrajectorySteps") == 0) &&
+	    hdr_end != NULL && n_read >= (size_t)(hdr_end + 4 - small_req) + expected_body &&
+	    expected_body > 0u) {
+		const char *req_body = hdr_end + 4;
+		char req_cid[160] = "";
+		char local_db[1280];
+		if (csg_sqlite_parse_req_cascade_id((const uint8_t *)req_body, expected_body,
+		                                    req_cid, sizeof(req_cid)) &&
+		    csg_conv_db_file_path(req_cid, local_db, sizeof(local_db)) &&
+		    access(local_db, R_OK) == 0) {
+			return false;
+		}
+	}
 
 	uint16_t ls_port = 0u;
 	char csrf[160] = "";
@@ -21271,6 +21670,7 @@ static void *daemon_worker_thread(void *arg) {
 		for (int ka_req = 0; ka_req < 64; ka_req++) {
 			worker_set_keep_alive(false);
 			g_req_content_type[0] = '\0';
+			g_req_accept_encoding[0] = '\0';
 
 			char small_req[16384];
 			ssize_t n = 0;
@@ -22471,18 +22871,11 @@ static bool try_forward_connectrpc_upstream(
 		}
 	}
 
-	uint16_t proxy_port = 29413u;
-	const char *penv = getenv("AGY_PROXY_PORT");
-	if (penv && penv[0] != '\0') {
-		int pv = atoi(penv);
-		if (pv > 0 && pv <= 65535) proxy_port = (uint16_t)pv;
-	}
+	/* Port 29413 (agy-accountd) proxies Google Cloud Code v1internal:*, not
+	 * LanguageServerService ConnectRPC routes. Forward ConnectRPC only to a
+	 * real discovered Antigravity language_server (coord_port). */
 	int ufd = -1;
-	if (proxy_port != 0u && proxy_port != g_listen_port) {
-		ufd = ag_connect_loopback(proxy_port);
-		if (ufd >= 0) target_port = proxy_port;
-	}
-	if (ufd < 0 && has_coord && coord_port != 0u && coord_port != g_listen_port) {
+	if (has_coord && coord_port != 0u && coord_port != g_listen_port) {
 		ufd = ag_connect_loopback(coord_port);
 		if (ufd >= 0) target_port = coord_port;
 	}
@@ -23642,7 +24035,7 @@ static void handle_client_fd_locked_impl(int cfd, const char *method, const char
 	const size_t k_att_bin_max = 8u * 1024u * 1024u;
 	static _Thread_local char tool_res[4096];
 	static _Thread_local char escaped_res[8192];
-	static _Thread_local uint8_t rpc_resp[8192];
+	static _Thread_local uint8_t rpc_resp[65536];
 
 		uint64_t now_ms = now_epoch_ms();
 		bv_reap_expired(now_ms);
@@ -23682,6 +24075,60 @@ static void handle_client_fd_locked_impl(int cfd, const char *method, const char
 			const char *cached = NULL;
 			get_cached_projects_json(&cached);
 			send_json(cfd, 200, "OK", cached);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/conversations/prune") == 0) {
+			char cid[160] = "";
+			int keep = 5;
+			bool apply = false;
+			if (!extract_json_str(body, "conversationId", cid, sizeof(cid))) {
+				(void)extract_json_str(body, "id", cid, sizeof(cid));
+			}
+			(void)extract_json_int(body, "keep", &keep);
+			(void)extract_json_bool(body, "apply", &apply);
+			if (keep <= 0) keep = 5;
+			char db_path[1280];
+			if (!csg_conv_db_file_path(cid, db_path, sizeof(db_path))) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_conversation_id\"}");
+			} else {
+				sqlite3 *db = NULL;
+				int flags = apply ? SQLITE_OPEN_READWRITE : SQLITE_OPEN_READONLY;
+				if (sqlite3_open_v2(db_path, &db, flags, NULL) != SQLITE_OK || !db) {
+					if (db) sqlite3_close(db);
+					send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"conversation_db_not_found\"}");
+				} else {
+					sqlite3_busy_timeout(db, 3000);
+					int64_t gen_cnt = 0, gen_bytes = 0, exec_cnt = 0, exec_bytes = 0;
+					(void)csg_conv_db_table_stats(db, "gen_metadata", &gen_cnt, &gen_bytes);
+					(void)csg_conv_db_table_stats(db, "executor_metadata", &exec_cnt, &exec_bytes);
+					int deleted = 0;
+					bool prune_ok = true;
+					if (apply) {
+						deleted = csg_conv_db_prune_metadata(db, keep);
+						if (deleted < 0) {
+							prune_ok = false;
+						} else {
+							(void)csg_conv_db_table_stats(db, "gen_metadata", &gen_cnt, &gen_bytes);
+							(void)csg_conv_db_table_stats(db, "executor_metadata", &exec_cnt, &exec_bytes);
+						}
+					}
+					sqlite3_close(db);
+					if (!prune_ok) {
+						send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"prune_failed\"}");
+					} else {
+						char ecid[192];
+						json_escape_into(cid, ecid, sizeof(ecid));
+						snprintf(out_buf, out_buf_cap,
+						         "{\"ok\":true,\"conversationId\":\"%s\",\"keep\":%d,\"apply\":%s,"
+						         "\"gen_metadata_count\":%lld,\"gen_metadata_bytes\":%lld,"
+						         "\"executor_metadata_count\":%lld,\"executor_metadata_bytes\":%lld,"
+						         "\"deleted\":%d}",
+						         ecid, keep, apply ? "true" : "false",
+						         (long long)gen_cnt, (long long)gen_bytes,
+						         (long long)exec_cnt, (long long)exec_bytes,
+						         deleted);
+						send_json(cfd, 200, "OK", out_buf);
+					}
+				}
+			}
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/conversations/pin") == 0) {
 			char cid[80] = "";
 			bool pinned_val = true;
@@ -27855,12 +28302,27 @@ static void handle_client_fd_locked_impl(int cfd, const char *method, const char
 					hctx.method = raw_path;
 					hctx.method_len = strlen(raw_path);
 					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
-				} else if (try_forward_connectrpc_upstream(cfd, raw_path, query_str, body, body_len, g_req_content_type)) {
-					memset(&hctx, 0, sizeof(hctx));
-					hctx.method = raw_path;
-					hctx.method_len = strlen(raw_path);
-					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
-				} else if (req_is_json) {
+				} else {
+					bool is_traj_rpc = (strcmp(raw_path + 46, "GetCascadeTrajectory") == 0 ||
+					                    strcmp(raw_path + 46, "GetCascadeTrajectorySteps") == 0);
+					bool has_local_traj_db = false;
+					if (is_traj_rpc && !req_is_json && body && body_len > 0u) {
+						char req_cid[160] = "";
+						char local_db[1280];
+						if (csg_sqlite_parse_req_cascade_id((const uint8_t *)body, body_len,
+						                                    req_cid, sizeof(req_cid)) &&
+						    csg_conv_db_file_path(req_cid, local_db, sizeof(local_db)) &&
+						    access(local_db, R_OK) == 0) {
+							has_local_traj_db = true;
+						}
+					}
+					if (!has_local_traj_db &&
+					    try_forward_connectrpc_upstream(cfd, raw_path, query_str, body, body_len, g_req_content_type)) {
+						memset(&hctx, 0, sizeof(hctx));
+						hctx.method = raw_path;
+						hctx.method_len = strlen(raw_path);
+						(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
+					} else if (req_is_json) {
 					size_t rlen = 0u;
 					const csg_orch_rpc_route_t *rt = csg_orch_connectrpc_find(raw_path);
 					bool is_stream = (rt && rt->is_server_stream);
@@ -27944,8 +28406,24 @@ static void handle_client_fd_locked_impl(int cfd, const char *method, const char
 					hctx.method = raw_path;
 					hctx.method_len = strlen(raw_path);
 					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
-					send_http(cfd, (int)st, st == CSG_CONNECT_OK ? "OK" : "Error",
-					          ct, rpc_resp, rlen);
+					if (is_traj_rpc && st == CSG_CONNECT_OK && rlen > 0u &&
+					    http_strcasestr_token(g_req_accept_encoding, "knwp2")) {
+						size_t comp_cap = csg_knwp2_blob_max_encoded(rlen);
+						uint8_t *comp_buf = (uint8_t *)malloc(comp_cap);
+						size_t comp_len = 0u;
+						if (comp_buf &&
+						    csg_knwp2_blob_compress(rpc_resp, rlen, comp_buf, comp_cap, &comp_len) == 0) {
+							send_http_with_encoding(cfd, 200, "OK", ct, "knwp2", comp_buf, comp_len);
+							free(comp_buf);
+						} else {
+							free(comp_buf);
+							send_http(cfd, (int)st, "OK", ct, rpc_resp, rlen);
+						}
+					} else {
+						send_http(cfd, (int)st, st == CSG_CONNECT_OK ? "OK" : "Error",
+						          ct, rpc_resp, rlen);
+					}
+				}
 				}
 			}
 		} else if (strcmp(method, "POST") == 0 &&
@@ -29172,6 +29650,12 @@ int main(int argc, char **argv) {
 		}
 	}
 	csg_orch_rpc_set_ls_batch_delegate(&g_main_rpc_ctx, ls_batch_delegate_cb, &ls_ctx);
+	csg_orch_rpc_set_trajectory_loaders(
+		&g_main_rpc_ctx,
+		csg_sqlite_load_trajectory_pb,
+		csg_sqlite_load_steps_pb,
+		NULL
+	);
 
 	int lfd = socket(AF_INET, SOCK_STREAM, 0);
 	if (lfd < 0) {

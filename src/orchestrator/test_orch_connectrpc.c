@@ -343,6 +343,150 @@ static void test_cursor_streaming_and_ring_wrap(void) {
 	assert(tail_cnt == 3u);
 }
 
+typedef struct test_loader_state {
+	uint32_t traj_calls;
+	uint32_t steps_calls;
+	char     last_cascade_id[CSG_ORCH_ID_MAX];
+	uint32_t last_offset;
+	uint32_t last_limit;
+	bool     return_ok;
+} test_loader_state_t;
+
+static bool test_traj_loader(
+	void *user, const char *cascade_id, uint8_t *resp, size_t cap, size_t *out_len
+) {
+	test_loader_state_t *st = (test_loader_state_t *)user;
+	st->traj_calls++;
+	snprintf(st->last_cascade_id, sizeof(st->last_cascade_id), "%s", cascade_id ? cascade_id : "");
+	if (!st->return_ok) return false;
+	csg_pb_writer_t w;
+	csg_pb_writer_init(&w, resp, cap);
+	csg_pb_write_string(&w, 1u, "sqlite-traj-sentinel");
+	csg_pb_write_uint32(&w, 3u, 42u);
+	if (w.overflow) return false;
+	*out_len = w.pos;
+	return true;
+}
+
+static bool test_steps_loader(
+	void *user, const char *cascade_id, uint32_t offset, uint32_t limit,
+	uint8_t *resp, size_t cap, size_t *out_len
+) {
+	test_loader_state_t *st = (test_loader_state_t *)user;
+	st->steps_calls++;
+	snprintf(st->last_cascade_id, sizeof(st->last_cascade_id), "%s", cascade_id ? cascade_id : "");
+	st->last_offset = offset;
+	st->last_limit = limit;
+	if (!st->return_ok) return false;
+	csg_pb_writer_t w;
+	csg_pb_writer_init(&w, resp, cap);
+	csg_pb_write_string(&w, 1u, "sqlite-steps-sentinel");
+	if (w.overflow) return false;
+	*out_len = w.pos;
+	return true;
+}
+
+static void test_trajectory_and_steps_loaders(csg_orch_rpc_ctx_t *rctx) {
+	uint8_t pb_req[256], resp[4096];
+	size_t resp_len = 0u;
+	test_loader_state_t ls;
+	memset(&ls, 0, sizeof(ls));
+	ls.return_ok = true;
+
+	csg_orch_rpc_set_trajectory_loaders(rctx, test_traj_loader, test_steps_loader, &ls);
+
+	/* GetCascadeTrajectory: loader dispatch with unknown field skipped */
+	csg_pb_writer_t w;
+	csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
+	csg_pb_write_string(&w, 1u, "sqlite-cid-01");
+	csg_pb_write_uint32(&w, 9u, 12345u);
+	assert(csg_orch_connectrpc_dispatch(rctx,
+	       "/exa.language_server_pb.LanguageServerService/GetCascadeTrajectory",
+	       pb_req, w.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+	assert(ls.traj_calls == 1u && strcmp(ls.last_cascade_id, "sqlite-cid-01") == 0);
+	{
+		csg_pb_reader_t r;
+		csg_pb_reader_init(&r, resp, resp_len);
+		uint32_t fn = 0u; csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+		assert(csg_pb_read_tag(&r, &fn, &wt) && fn == 1u && wt == CSG_PB_WIRE_LEN);
+		const uint8_t *p = NULL; size_t l = 0u;
+		assert(csg_pb_read_bytes(&r, &p, &l));
+		assert(l == strlen("sqlite-traj-sentinel") &&
+		       memcmp(p, "sqlite-traj-sentinel", l) == 0);
+		assert(csg_pb_read_tag(&r, &fn, &wt) && fn == 3u && wt == CSG_PB_WIRE_VARINT);
+		uint64_t total_steps = 0u;
+		assert(csg_pb_read_varint(&r, &total_steps) && total_steps == 42u);
+	}
+
+	/* GetCascadeTrajectorySteps: cascade_id + offset + limit + unknown field */
+	csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
+	csg_pb_write_string(&w, 1u, "sqlite-cid-02");
+	csg_pb_write_uint32(&w, 2u, 10u);
+	csg_pb_write_uint32(&w, 3u, 25u);
+	csg_pb_write_string(&w, 8u, "ignored-unknown");
+	assert(csg_orch_connectrpc_dispatch(rctx,
+	       "/exa.language_server_pb.LanguageServerService/GetCascadeTrajectorySteps",
+	       pb_req, w.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+	assert(ls.steps_calls == 1u && strcmp(ls.last_cascade_id, "sqlite-cid-02") == 0);
+	assert(ls.last_offset == 10u && ls.last_limit == 25u);
+	{
+		csg_pb_reader_t r;
+		csg_pb_reader_init(&r, resp, resp_len);
+		uint32_t fn = 0u; csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+		assert(csg_pb_read_tag(&r, &fn, &wt) && fn == 1u && wt == CSG_PB_WIRE_LEN);
+		const uint8_t *p = NULL; size_t l = 0u;
+		assert(csg_pb_read_bytes(&r, &p, &l));
+		assert(l == strlen("sqlite-steps-sentinel") &&
+		       memcmp(p, "sqlite-steps-sentinel", l) == 0);
+	}
+
+	/* Fallback when loader returns false -> in-memory client encoding */
+	ls.return_ok = false;
+	csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
+	csg_pb_write_string(&w, 1u, "missing-cid");
+	assert(csg_orch_connectrpc_dispatch(rctx,
+	       "/exa.language_server_pb.LanguageServerService/GetCascadeTrajectory",
+	       pb_req, w.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+	assert(ls.traj_calls == 2u && resp_len > 0u);
+	{
+		csg_pb_reader_t r;
+		csg_pb_reader_init(&r, resp, resp_len);
+		uint32_t fn = 0u; csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+		assert(csg_pb_read_tag(&r, &fn, &wt) && fn == 1u && wt == CSG_PB_WIRE_LEN);
+		const uint8_t *sub = NULL; size_t sub_len = 0u;
+		assert(csg_pb_read_bytes(&r, &sub, &sub_len) && sub_len > 0u);
+		csg_pb_reader_t sr;
+		csg_pb_reader_init(&sr, sub, sub_len);
+		uint32_t sfn = 0u; csg_pb_wire_type_t swt = CSG_PB_WIRE_VARINT;
+		assert(csg_pb_read_tag(&sr, &sfn, &swt) && sfn == 1u && swt == CSG_PB_WIRE_LEN);
+		const uint8_t *tid = NULL; size_t tid_len = 0u;
+		assert(csg_pb_read_bytes(&sr, &tid, &tid_len));
+		assert(!(tid_len == strlen("sqlite-traj-sentinel") &&
+		         memcmp(tid, "sqlite-traj-sentinel", tid_len) == 0));
+	}
+
+	csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
+	csg_pb_write_string(&w, 1u, "missing-cid");
+	csg_pb_write_uint32(&w, 2u, 3u);
+	csg_pb_write_uint32(&w, 3u, 5u);
+	assert(csg_orch_connectrpc_dispatch(rctx,
+	       "/exa.language_server_pb.LanguageServerService/GetCascadeTrajectorySteps",
+	       pb_req, w.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+	assert(ls.steps_calls == 2u && resp_len > 0u);
+
+	/* Empty cascade_id skips loader cleanly */
+	assert(csg_orch_connectrpc_dispatch(rctx,
+	       "/exa.language_server_pb.LanguageServerService/GetCascadeTrajectory",
+	       NULL, 0u, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+	assert(ls.traj_calls == 2u);
+	assert(csg_orch_connectrpc_dispatch(rctx,
+	       "/exa.language_server_pb.LanguageServerService/GetCascadeTrajectorySteps",
+	       NULL, 0u, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+	assert(ls.steps_calls == 2u);
+
+	csg_orch_rpc_set_trajectory_loaders(rctx, NULL, NULL, NULL);
+}
+
 int main(void) {
 	static csg_transport_t t_cli, t_srv;
 	static csg_socket_t s_cli, s_srv;
@@ -730,9 +874,10 @@ int main(void) {
 	resp[resp_len] = '\0';
 	assert(strstr((const char *)resp, "\"code\":\"unimplemented\"") != NULL);
 
+	test_trajectory_and_steps_loaders(&rctx);
 	test_cursor_streaming_and_ring_wrap();
 
-	printf("PASS test_orch_connectrpc core=%zu seat_delegated=%u fdp_verified=%zu+%zu streams=%u empty_resps=%u proto_v1=ok cursor_ring=ok allocs=0\n",
+	printf("PASS test_orch_connectrpc core=%zu seat_delegated=%u fdp_verified=%zu+%zu streams=%u empty_resps=%u proto_v1=ok cursor_ring=ok loaders=ok allocs=0\n",
 	       route_count, rctx.seat_delegated_handled, b1_count, b2_count,
 	       stream_verified, empty_resp_verified);
 	return 0;

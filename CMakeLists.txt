@@ -91,6 +91,7 @@ set(CSG_NET_SOURCES
   src/net/csg_socket.c
   src/net/csg_transport.c
   src/net/csg_knwp2.c
+  src/net/csg_knwp2_blob.c
 )
 
 add_library(csg_net STATIC ${CSG_NET_SOURCES})
@@ -375,6 +376,13 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
     target_compile_options(csg_test_knwp2_net PRIVATE -UNDEBUG)
     target_link_libraries(csg_test_knwp2_net PRIVATE csg_net)
     add_test(NAME csg_test_knwp2_net COMMAND csg_test_knwp2_net WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/net/test_knwp2_blob.c")
+    add_executable(csg_test_knwp2_blob src/net/test_knwp2_blob.c)
+    target_compile_options(csg_test_knwp2_blob PRIVATE -UNDEBUG)
+    target_link_libraries(csg_test_knwp2_blob PRIVATE csg_net)
+    add_test(NAME csg_test_knwp2_blob COMMAND csg_test_knwp2_blob WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
 
   add_executable(csg_test_web tests/test_web.c)
@@ -698,6 +706,8 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       src/core/csg_hook_plugins.c
       src/net/csg_socket.c
       src/net/csg_transport.c
+      src/net/csg_knwp2.c
+      src/net/csg_knwp2_blob.c
       src/net/csg_http_client.c
       src/net/csg_tls_h2_dialer.c
       src/net/csg_wisp_mux.c
@@ -732,6 +742,8 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       src/core/csg_hook_plugins.c
       src/net/csg_socket.c
       src/net/csg_transport.c
+      src/net/csg_knwp2.c
+      src/net/csg_knwp2_blob.c
       src/net/csg_http_client.c
       src/net/csg_tls_h2_dialer.c
       src/net/csg_wisp_mux.c

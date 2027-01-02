@@ -897,9 +897,34 @@ static csg_connect_status_t rpc_get_cascade_trajectory(
 	csg_orch_rpc_ctx_t *ctx, const uint8_t *req, size_t req_len,
 	uint8_t *resp, size_t cap, size_t *out_len
 ) {
-	(void)req; (void)req_len;
+	char cascade_id[CSG_ORCH_ID_MAX];
+	cascade_id[0] = '\0';
+	if (req && req_len > 0u) {
+		csg_pb_reader_t r;
+		csg_pb_reader_init(&r, req, req_len);
+		while (r.pos < r.len) {
+			uint32_t fnum = 0u;
+			csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+			if (!csg_pb_read_tag(&r, &fnum, &wt)) return CSG_CONNECT_INVALID_ARG;
+			if (fnum == 1u && wt == CSG_PB_WIRE_LEN) {
+				const uint8_t *p = NULL;
+				size_t l = 0u;
+				if (!csg_pb_read_bytes(&r, &p, &l)) return CSG_CONNECT_INVALID_ARG;
+				pb_copy_str(cascade_id, sizeof(cascade_id), p, l);
+			} else if (!pb_skip_field(&r, wt)) {
+				return CSG_CONNECT_INVALID_ARG;
+			}
+		}
+	}
+	if (ctx->trajectory_loader && cascade_id[0] != '\0') {
+		size_t loaded_len = 0u;
+		if (ctx->trajectory_loader(ctx->loader_user, cascade_id, resp, cap, &loaded_len)) {
+			if (out_len) *out_len = loaded_len;
+			return CSG_CONNECT_OK;
+		}
+	}
 	const csg_orch_client_t *c = ctx->client;
-	uint8_t pb[512];
+	uint8_t pb[4096];
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, pb, sizeof(pb));
 	if (c) {
@@ -920,9 +945,44 @@ static csg_connect_status_t rpc_get_cascade_steps(
 	csg_orch_rpc_ctx_t *ctx, const uint8_t *req, size_t req_len,
 	uint8_t *resp, size_t cap, size_t *out_len
 ) {
-	(void)req; (void)req_len;
+	char cascade_id[CSG_ORCH_ID_MAX];
+	uint32_t step_offset = 0u;
+	uint32_t limit = 0u;
+	cascade_id[0] = '\0';
+	if (req && req_len > 0u) {
+		csg_pb_reader_t r;
+		csg_pb_reader_init(&r, req, req_len);
+		while (r.pos < r.len) {
+			uint32_t fnum = 0u;
+			csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+			if (!csg_pb_read_tag(&r, &fnum, &wt)) return CSG_CONNECT_INVALID_ARG;
+			if (fnum == 1u && wt == CSG_PB_WIRE_LEN) {
+				const uint8_t *p = NULL;
+				size_t l = 0u;
+				if (!csg_pb_read_bytes(&r, &p, &l)) return CSG_CONNECT_INVALID_ARG;
+				pb_copy_str(cascade_id, sizeof(cascade_id), p, l);
+			} else if (fnum == 2u && wt == CSG_PB_WIRE_VARINT) {
+				uint64_t v = 0u;
+				if (!csg_pb_read_varint(&r, &v)) return CSG_CONNECT_INVALID_ARG;
+				step_offset = (uint32_t)v;
+			} else if (fnum == 3u && wt == CSG_PB_WIRE_VARINT) {
+				uint64_t v = 0u;
+				if (!csg_pb_read_varint(&r, &v)) return CSG_CONNECT_INVALID_ARG;
+				limit = (uint32_t)v;
+			} else if (!pb_skip_field(&r, wt)) {
+				return CSG_CONNECT_INVALID_ARG;
+			}
+		}
+	}
+	if (ctx->steps_loader && cascade_id[0] != '\0') {
+		size_t loaded_len = 0u;
+		if (ctx->steps_loader(ctx->loader_user, cascade_id, step_offset, limit, resp, cap, &loaded_len)) {
+			if (out_len) *out_len = loaded_len;
+			return CSG_CONNECT_OK;
+		}
+	}
 	const csg_orch_client_t *c = ctx->client;
-	uint8_t pb[2048];
+	uint8_t pb[8192];
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, pb, sizeof(pb));
 	if (c) {
@@ -1226,6 +1286,18 @@ void csg_orch_rpc_set_ls_batch_delegate(
 	if (!ctx) return;
 	ctx->ls_batch_delegate = fn;
 	ctx->ls_batch_delegate_ctx = delegate_ctx;
+}
+
+void csg_orch_rpc_set_trajectory_loaders(
+	csg_orch_rpc_ctx_t *ctx,
+	csg_orch_trajectory_loader_fn traj_fn,
+	csg_orch_steps_loader_fn steps_fn,
+	void *user
+) {
+	if (!ctx) return;
+	ctx->trajectory_loader = traj_fn;
+	ctx->steps_loader = steps_fn;
+	ctx->loader_user = user;
 }
 
 const csg_orch_rpc_route_t *csg_orch_connectrpc_routes(size_t *count_out) {
