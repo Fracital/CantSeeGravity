@@ -1011,6 +1011,9 @@ static csg_fj_err_t linux_apply_landlock(const csg_sandbox_policy_t *policy) {
     static const char *const sys_rx_dirs[] = {
         "/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc", "/dev", "/proc"
     };
+    static const char *const dev_rw_files[] = {
+        "/dev/null", "/dev/zero", "/dev/full", "/dev/urandom", "/dev/random"
+    };
     const uint64_t ll_abi1_all =
         LANDLOCK_ACCESS_FS_EXECUTE |
         LANDLOCK_ACCESS_FS_WRITE_FILE |
@@ -1032,6 +1035,9 @@ static csg_fj_err_t linux_apply_landlock(const csg_sandbox_policy_t *policy) {
     const uint64_t ll_ro =
         LANDLOCK_ACCESS_FS_READ_FILE |
         LANDLOCK_ACCESS_FS_READ_DIR;
+    const uint64_t ll_dev_rw =
+        LANDLOCK_ACCESS_FS_READ_FILE |
+        LANDLOCK_ACCESS_FS_WRITE_FILE;
     struct landlock_ruleset_attr attr;
     int abi;
     int ruleset_fd;
@@ -1045,6 +1051,7 @@ static csg_fj_err_t linux_apply_landlock(const csg_sandbox_policy_t *policy) {
         return CSG_FJ_OK;
     }
     memset(&attr, 0, sizeof(attr));
+    /* Only ABI v1 flags are handled, so LANDLOCK_ACCESS_FS_TRUNCATE (ABI v3+) is unrestricted. */
     attr.handled_access_fs = ll_abi1_all;
     ruleset_fd = (int)syscall(__NR_landlock_create_ruleset, &attr, sizeof(attr), 0);
     if (ruleset_fd < 0) {
@@ -1054,6 +1061,16 @@ static csg_fj_err_t linux_apply_landlock(const csg_sandbox_policy_t *policy) {
         if (!path_in_list(sys_rx_dirs[i], policy->blacklist, policy->blacklist_count) ||
             path_in_list(sys_rx_dirs[i], policy->noblacklist, policy->noblacklist_count)) {
             linux_ll_add_path(ruleset_fd, sys_rx_dirs[i], ll_rx);
+        }
+    }
+    /* File-only RW on safe pseudo-devices; never grant MAKE_*, REMOVE_*, or EXECUTE on /dev. */
+    for (i = 0u; i < sizeof(dev_rw_files) / sizeof(dev_rw_files[0]); i++) {
+        bool dev_blocked = path_in_list("/dev", policy->blacklist, policy->blacklist_count) &&
+                           !path_in_list("/dev", policy->noblacklist, policy->noblacklist_count);
+        bool item_blocked = path_in_list(dev_rw_files[i], policy->blacklist, policy->blacklist_count);
+        bool item_allowed = path_in_list(dev_rw_files[i], policy->noblacklist, policy->noblacklist_count);
+        if ((!dev_blocked && !item_blocked) || item_allowed) {
+            linux_ll_add_path(ruleset_fd, dev_rw_files[i], ll_dev_rw);
         }
     }
     if (policy->has_private && policy->private_dir[0] == '/') {
@@ -1695,6 +1712,10 @@ csg_fj_err_t csg_sandbox_spawn(const csg_sandbox_policy_t *policy,
             }
             if (csg_sandbox_linux_apply(policy) != CSG_FJ_OK) {
                 _exit(126);
+            }
+            /* Prevent git from failing on unreadable host $HOME/.gitconfig inside Landlock. */
+            if (policy->has_private || policy->whitelist_count > 0u) {
+                (void)setenv("GIT_CONFIG_GLOBAL", "/dev/null", 0);
             }
             for (i = 0u; i < cmd_argc; i++) {
                 exec_argv[i] = (char *)(uintptr_t)cmd_argv[i];

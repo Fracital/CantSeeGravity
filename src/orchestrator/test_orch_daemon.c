@@ -1539,6 +1539,29 @@ int main(void) {
 		assert(strstr(resp, "\"exitCode\":0") != NULL);
 		assert(strstr(resp, "keep-me") != NULL);
 
+		/* Verify /dev/null RW works while /etc/shadow and /tmp (privateTmp=true) stay denied */
+		assert(http_req_local(port, "POST", "/api/firejail/exec", NULL, post_hdrs,
+		                      "{\"inProject\":true,\"cmd\":[\"/bin/sh\",\"-c\",\"echo ok > /dev/null && cat /dev/null\"]}",
+		                      resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"exitCode\":0") != NULL);
+		{
+			char deny_tmp[160], deny_body[320];
+			struct stat st_deny;
+			snprintf(deny_tmp, sizeof(deny_tmp), "/tmp/csg_orch_ll_deny_%ld", (long)getpid());
+			(void)unlink(deny_tmp);
+			snprintf(deny_body, sizeof(deny_body),
+			         "{\"inProject\":true,\"cmd\":[\"touch\",\"%s\"]}", deny_tmp);
+			assert(http_req_local(port, "POST", "/api/firejail/exec", NULL, post_hdrs,
+			                      deny_body, resp, sizeof(resp)) == 200);
+			assert(strstr(resp, "\"exitCode\":0") == NULL);
+			assert(stat(deny_tmp, &st_deny) != 0);
+			(void)unlink(deny_tmp);
+		}
+		assert(http_req_local(port, "POST", "/api/firejail/exec", NULL, post_hdrs,
+		                      "{\"inProject\":true,\"cmd\":[\"/bin/cat\",\"/etc/shadow\"]}",
+		                      resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"exitCode\":0") == NULL);
+
 		assert(http_req_local(port, "POST", "/api/firejail/delete", NULL, post_hdrs,
 		                      "{\"name\":\"projjail\",\"removeDir\":true}", resp, sizeof(resp)) == 200);
 		assert(strstr(resp, "\"removedDir\":true") != NULL);

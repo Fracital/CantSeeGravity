@@ -1,9 +1,19 @@
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "firejail/csg_firejail.h"
 #include "firejail/csg_sandbox_backend.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#if defined(__linux__)
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #define CHECK(cond) do { \
     if (!(cond)) { \
@@ -763,6 +773,139 @@ static int test_wasm_path_and_rlimit_evaluator(void) {
     return 0;
 }
 
+#if defined(__linux__)
+static void rm_tree_local(const char *path) {
+    struct stat st;
+    DIR *d;
+    struct dirent *ent;
+    char child[CSG_FJ_PATH_MAX];
+    int n;
+
+    if (lstat(path, &st) != 0) {
+        return;
+    }
+    if (!S_ISDIR(st.st_mode)) {
+        (void)unlink(path);
+        return;
+    }
+    d = opendir(path);
+    if (d) {
+        while ((ent = readdir(d)) != NULL) {
+            if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) {
+                continue;
+            }
+            n = snprintf(child, sizeof(child), "%s/%s", path, ent->d_name);
+            if (n > 0 && (size_t)n < sizeof(child)) {
+                rm_tree_local(child);
+            }
+        }
+        (void)closedir(d);
+    }
+    (void)rmdir(path);
+}
+
+static int test_linux_landlock_enforcement(void) {
+    char jail_dir[128];
+    char unlinked_dir[128];
+    char unlinked_file[160];
+    char tmp_deny_file[160];
+    char out[4096];
+    char cmd_buf[512];
+    struct stat st;
+    csg_sandbox_policy_t pol;
+    int ec = -1;
+    FILE *fp;
+
+    if (csg_sandbox_linux_landlock_abi() < 1) {
+        return 0;
+    }
+
+    snprintf(jail_dir, sizeof(jail_dir), "/tmp/csg_fj_ll_jail_%ld", (long)getpid());
+    snprintf(unlinked_dir, sizeof(unlinked_dir), "/tmp/csg_fj_ll_unlinked_%ld", (long)getpid());
+    snprintf(unlinked_file, sizeof(unlinked_file), "%s/secret.txt", unlinked_dir);
+    snprintf(tmp_deny_file, sizeof(tmp_deny_file), "/tmp/csg_fj_ll_tmpdeny_%ld", (long)getpid());
+
+    rm_tree_local(jail_dir);
+    rm_tree_local(unlinked_dir);
+    (void)unlink(tmp_deny_file);
+
+    CHECK(mkdir(jail_dir, 0755) == 0);
+    CHECK(mkdir(unlinked_dir, 0755) == 0);
+    fp = fopen(unlinked_file, "w");
+    CHECK(fp != NULL);
+    fputs("top-secret-unlinked", fp);
+    fclose(fp);
+
+    csg_sandbox_policy_init(&pol);
+    pol.has_private = true;
+    strcpy(pol.private_dir, jail_dir);
+    pol.private_tmp = true;
+
+    /* Safe pseudo-devices must be readable/writable inside a Landlock jail. */
+    {
+        const char *cmd[] = { "/bin/sh", "-c", "echo ok > /dev/null && cat /dev/null" };
+        CHECK(csg_sandbox_spawn(&pol, "ll-devnull", cmd, 3u, 5000u, out, sizeof(out), &ec) == CSG_FJ_OK);
+        CHECK(ec == 0);
+    }
+    {
+        const char *cmd[] = {
+            "/bin/sh", "-c",
+            "head -c 4 /dev/zero > /dev/null && head -c 4 /dev/urandom > /dev/null && head -c 4 /dev/random > /dev/null"
+        };
+        CHECK(csg_sandbox_spawn(&pol, "ll-devs", cmd, 3u, 5000u, out, sizeof(out), &ec) == CSG_FJ_OK);
+        CHECK(ec == 0);
+    }
+    {
+        const char *cmd[] = { "/bin/sh", "-c", "echo x > /dev/full" };
+        CHECK(csg_sandbox_spawn(&pol, "ll-devfull", cmd, 3u, 5000u, out, sizeof(out), &ec) == CSG_FJ_OK);
+        CHECK(ec != 0);
+        CHECK(strstr(out, "Permission denied") == NULL);
+    }
+
+    /* Writable jail dir supports O_TRUNC redirection and git status. */
+    {
+        const char *cmd[] = {
+            "/bin/sh", "-c",
+            "echo first > f.txt && echo second > f.txt && cat f.txt"
+        };
+        CHECK(csg_sandbox_spawn(&pol, "ll-trunc", cmd, 3u, 5000u, out, sizeof(out), &ec) == CSG_FJ_OK);
+        CHECK(ec == 0);
+        CHECK(strstr(out, "second") != NULL);
+        CHECK(strstr(out, "first") == NULL);
+    }
+    {
+        const char *cmd[] = { "/bin/sh", "-c", "git init -q && git status --short" };
+        CHECK(csg_sandbox_spawn(&pol, "ll-git", cmd, 3u, 5000u, out, sizeof(out), &ec) == CSG_FJ_OK);
+        CHECK(ec == 0);
+    }
+
+    /* /etc/shadow, /tmp (privateTmp=true), and unlinked dirs remain strictly denied. */
+    {
+        const char *cmd[] = { "/bin/cat", "/etc/shadow" };
+        CHECK(csg_sandbox_spawn(&pol, "ll-shadow", cmd, 2u, 5000u, out, sizeof(out), &ec) == CSG_FJ_OK);
+        CHECK(ec != 0);
+    }
+    {
+        const char *cmd[] = { "/bin/sh", "-c", cmd_buf };
+        snprintf(cmd_buf, sizeof(cmd_buf), "touch %s", tmp_deny_file);
+        CHECK(csg_sandbox_spawn(&pol, "ll-tmpdeny", cmd, 3u, 5000u, out, sizeof(out), &ec) == CSG_FJ_OK);
+        CHECK(ec != 0);
+        CHECK(stat(tmp_deny_file, &st) != 0);
+    }
+    {
+        const char *cmd[] = { "/bin/cat", unlinked_file };
+        CHECK(csg_sandbox_spawn(&pol, "ll-unlinked", cmd, 2u, 5000u, out, sizeof(out), &ec) == CSG_FJ_OK);
+        CHECK(ec != 0);
+        CHECK(strstr(out, "top-secret-unlinked") == NULL);
+    }
+
+    (void)unlink(tmp_deny_file);
+    rm_tree_local(unlinked_dir);
+    rm_tree_local(jail_dir);
+    return 0;
+}
+#endif
+
 int main(void) {
     if (test_defaults_and_roundtrip() != 0) {
         return 1;
@@ -785,6 +928,11 @@ int main(void) {
     if (test_linux_backend() != 0) {
         return 1;
     }
+#if defined(__linux__)
+    if (test_linux_landlock_enforcement() != 0) {
+        return 1;
+    }
+#endif
     if (test_macos_backend() != 0) {
         return 1;
     }
