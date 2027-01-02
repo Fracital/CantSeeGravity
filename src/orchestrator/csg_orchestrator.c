@@ -26,6 +26,59 @@ static void append_str(char *dst, size_t cap, const char *src) {
 	dst[cur + n] = '\0';
 }
 
+static size_t json_escape_into(char *dst, size_t cap, size_t pos, const char *src) {
+	for (const char *p = src ? src : ""; *p; p++) {
+		unsigned char c = (unsigned char)*p;
+		const char *esc = NULL;
+		char ubuf[8];
+		size_t elen = 0u;
+		if (c == '"') { esc = "\\\""; elen = 2u; }
+		else if (c == '\\') { esc = "\\\\"; elen = 2u; }
+		else if (c == '\b') { esc = "\\b"; elen = 2u; }
+		else if (c == '\f') { esc = "\\f"; elen = 2u; }
+		else if (c == '\n') { esc = "\\n"; elen = 2u; }
+		else if (c == '\r') { esc = "\\r"; elen = 2u; }
+		else if (c == '\t') { esc = "\\t"; elen = 2u; }
+		else if (c < 0x20u) {
+			snprintf(ubuf, sizeof(ubuf), "\\u%04x", (unsigned int)c);
+			esc = ubuf;
+			elen = 6u;
+		} else {
+			if (pos + 1u >= cap) break;
+			dst[pos++] = (char)c;
+			continue;
+		}
+		if (pos + elen >= cap) break;
+		memcpy(dst + pos, esc, elen);
+		pos += elen;
+	}
+	return pos;
+}
+
+static void format_tool_args_json(char *out, size_t cap, const char *key, const char *val) {
+	size_t pos = 0u;
+	if (!out || cap < 8u) return;
+	out[0] = '\0';
+	/* Reserve space for closing quote and brace ("\"}", 2 bytes + NUL). */
+	size_t inner_cap = cap - 2u;
+	out[pos++] = '{';
+	out[pos++] = '"';
+	pos = json_escape_into(out, inner_cap, pos, key);
+	if (pos + 3u < inner_cap) {
+		out[pos++] = '"';
+		out[pos++] = ':';
+		out[pos++] = '"';
+		pos = json_escape_into(out, inner_cap, pos, val);
+	}
+	if (pos + 2u < cap) {
+		out[pos++] = '"';
+		out[pos++] = '}';
+		out[pos] = '\0';
+	} else {
+		out[0] = '\0';
+	}
+}
+
 static csg_orch_step_type_t generic_tool_to_step_type(uint8_t tool) {
 	switch (tool) {
 	case CSG_ORCH_GTOOL_READ_FILE:          return CSG_ORCH_STYPE_VIEW_FILE;
@@ -533,6 +586,8 @@ static void server_execute_tool_action(
 	);
 
 	csg_orch_step_type_t stype = generic_tool_to_step_type(act->tool_id);
+	char call_id[CSG_ORCH_ID_MAX];
+	snprintf(call_id, sizeof(call_id), "call-%u-%u", s->active_turn_id, step_idx);
 
 	/* Emit RUNNING */
 	s->phase = CSG_ORCH_PHASE_WORKING;
@@ -540,10 +595,11 @@ static void server_execute_tool_action(
 	server_init_update(s, &f_run, stype, CSG_ORCH_STEP_RUNNING, step_idx);
 	f_run.u.update.generic_tool_id = act->tool_id;
 	copy_str(f_run.u.update.tool_name, sizeof(f_run.u.update.tool_name), native_call.name);
+	copy_str(f_run.u.update.tool_call_id, sizeof(f_run.u.update.tool_call_id), call_id);
 	copy_str(f_run.u.update.tool_summary, sizeof(f_run.u.update.tool_summary), act->summary);
 	if (native_call.has_param) {
-		snprintf(f_run.u.update.tool_args, sizeof(f_run.u.update.tool_args),
-		         "{\"%s\":\"%.180s\"}", native_call.first_param_key, native_call.first_param_val);
+		format_tool_args_json(f_run.u.update.tool_args, sizeof(f_run.u.update.tool_args),
+		                      native_call.first_param_key, native_call.first_param_val);
 	}
 	server_enqueue(s, &f_run);
 
@@ -563,6 +619,7 @@ static void server_execute_tool_action(
 	server_init_update(s, &f_done, stype, ok ? CSG_ORCH_STEP_DONE : CSG_ORCH_STEP_ERROR, step_idx);
 	f_done.u.update.generic_tool_id = act->tool_id;
 	copy_str(f_done.u.update.tool_name, sizeof(f_done.u.update.tool_name), native_call.name);
+	copy_str(f_done.u.update.tool_call_id, sizeof(f_done.u.update.tool_call_id), call_id);
 	copy_str(f_done.u.update.tool_summary, sizeof(f_done.u.update.tool_summary), act->summary);
 	copy_str(f_done.u.update.tool_result, sizeof(f_done.u.update.tool_result), result_buf);
 	if (!ok) {
@@ -652,6 +709,8 @@ static void server_handle_rpc(csg_orch_server_t *s, const csg_orch_frame_t *f, u
 			f_deny.u.update.generic_tool_id = act->tool_id;
 			copy_str(f_deny.u.update.tool_name, sizeof(f_deny.u.update.tool_name),
 			         csg_orch_native_tool_name(s->provider_id, act->tool_id));
+			snprintf(f_deny.u.update.tool_call_id, sizeof(f_deny.u.update.tool_call_id),
+			         "call-%u-%u", s->active_turn_id, s->waiting_step_index);
 			copy_str(f_deny.u.update.tool_result, sizeof(f_deny.u.update.tool_result),
 			         f->u.interaction.reason[0] != '\0' ? f->u.interaction.reason : "User denied tool call");
 			server_enqueue(s, &f_deny);
@@ -758,10 +817,12 @@ static void server_advance_turn(csg_orch_server_t *s, uint64_t now_ms) {
 			f_wait.u.update.generic_tool_id = act->tool_id;
 			copy_str(f_wait.u.update.tool_name, sizeof(f_wait.u.update.tool_name),
 			         csg_orch_native_tool_name(s->provider_id, act->tool_id));
+			snprintf(f_wait.u.update.tool_call_id, sizeof(f_wait.u.update.tool_call_id),
+			         "call-%u-%u", s->active_turn_id, idx);
 			copy_str(f_wait.u.update.tool_summary, sizeof(f_wait.u.update.tool_summary), act->summary);
 			if (act->arg_key[0] != '\0') {
-				snprintf(f_wait.u.update.tool_args, sizeof(f_wait.u.update.tool_args),
-				         "{\"%s\":\"%.180s\"}", act->arg_key, act->arg_val);
+				format_tool_args_json(f_wait.u.update.tool_args, sizeof(f_wait.u.update.tool_args),
+				                      act->arg_key, act->arg_val);
 			}
 			server_enqueue(s, &f_wait);
 			/* Pause until CSG_ORCH_MSG_USER_INTERACTION arrives */

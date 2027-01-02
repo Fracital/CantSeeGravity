@@ -27,6 +27,9 @@ const MODULES = [
   "dm_md_simd",
   "dm_url_simd",
   "dm_diff_simd",
+  "dm_chacha20_simd",
+  "dm_varint_simd",
+  "dm_lz4_simd",
 ];
 
 const enc = new TextEncoder();
@@ -1245,6 +1248,372 @@ async function testDiff(wasmBytes) {
   };
 }
 
+function hexToBytes(hex) {
+  const clean = hex.replace(/\s+/g, "");
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function bytesToHex(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i++) {
+    s += bytes[i].toString(16).padStart(2, "0");
+  }
+  return s;
+}
+
+function refVarintEncode(val) {
+  let v = BigInt.asUintN(64, val);
+  const out = [];
+  while (true) {
+    let b = Number(v & 0x7fn);
+    v >>= 7n;
+    if (v !== 0n) {
+      out.push(b | 0x80);
+    } else {
+      out.push(b);
+      break;
+    }
+  }
+  return new Uint8Array(out);
+}
+
+async function testChacha20(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, chacha20_xor } = instance.exports;
+  ensureMem(memory, 524288);
+
+  // RFC 8439 section 2.4.2 exact test vector.
+  const key = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) key[i] = i;
+  const nonce = hexToBytes("000000000000004a00000000");
+  const plaintext = enc.encode(
+    "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.",
+  );
+  const expectedCt = hexToBytes(
+    "6e2e359a2568f98041ba0728dd0d6981" +
+      "e97e7aec1d4360c20a27afccfd9fae0b" +
+      "f91b65c5524733ab8f593dabcd62b357" +
+      "1639d624e65152ab8f530c359f0861d8" +
+      "07ca0dbf500d6a6156a38e088a22b65e" +
+      "52bc514d16ccf806818ce91ab7793736" +
+      "5af90bbf74a35be6b40b8eedf2785e42" +
+      "874d",
+  );
+  assert.equal(plaintext.length, expectedCt.length);
+
+  for (let align = 0; align < 16; align++) {
+    const kp = 1024 + align;
+    const np = 2048 + align;
+    const ip = 4096 + align;
+    const op = 16384 + align;
+    writeBytes(memory, kp, key);
+    writeBytes(memory, np, nonce);
+    writeBytes(memory, ip, plaintext);
+    const n = chacha20_xor(kp, np, 1, ip, plaintext.length, op);
+    assert.equal(n, plaintext.length);
+    const got = new Uint8Array(memory.buffer, op, n);
+    assert.equal(bytesToHex(got), bytesToHex(expectedCt), `RFC8439 encrypt align=${align}`);
+    // Decrypt round-trip (in-place).
+    const n2 = chacha20_xor(kp, np, 1, op, n, op);
+    assert.equal(n2, plaintext.length);
+    assert.deepEqual(new Uint8Array(memory.buffer, op, n2), plaintext, `RFC8439 decrypt align=${align}`);
+    tests += 2;
+  }
+
+  // Length edge cases (0, 1, 15, 16, 17, 31, 32, 48, 63, 64, 65, 127, 128, 129, 513).
+  const lengths = [0, 1, 15, 16, 17, 31, 32, 48, 63, 64, 65, 127, 128, 129, 513];
+  writeBytes(memory, 1024, key);
+  writeBytes(memory, 2048, nonce);
+  for (const len of lengths) {
+    const src = new Uint8Array(len);
+    for (let i = 0; i < len; i++) src[i] = (i * 37 + 13) & 0xff;
+    writeBytes(memory, 4096, src);
+    const encLen = chacha20_xor(1024, 2048, 1, 4096, len, 16384);
+    assert.equal(encLen, len);
+    const ct = new Uint8Array(memory.buffer, 16384, len).slice();
+    if (len > 0 && len <= expectedCt.length) {
+      // Compare against Node's OpenSSL chacha20 stream for exactness.
+      const iv = new Uint8Array(16);
+      new DataView(iv.buffer).setUint32(0, 1, true);
+      iv.set(nonce, 4);
+      const cipher = crypto.createCipheriv("chacha20", key, iv);
+      const nodeCt = Buffer.concat([cipher.update(src), cipher.final()]);
+      assert.equal(bytesToHex(ct), bytesToHex(nodeCt), `chacha20 len=${len} vs node`);
+    }
+    const decLen = chacha20_xor(1024, 2048, 1, 16384, len, 32768);
+    assert.equal(decLen, len);
+    assert.deepEqual(new Uint8Array(memory.buffer, 32768, len), src);
+    tests++;
+  }
+
+  // Benchmark (MB/s).
+  const benchLen = 131072;
+  const benchIn = new Uint8Array(benchLen);
+  for (let i = 0; i < benchLen; i++) benchIn[i] = i & 0xff;
+  writeBytes(memory, 4096, benchIn);
+  const iters = 100;
+  const t0 = performance.now();
+  let last = 0;
+  for (let r = 0; r < iters; r++) {
+    last = chacha20_xor(1024, 2048, 1, 4096, benchLen, 140000);
+  }
+  const dt = (performance.now() - t0) / 1000;
+  assert.equal(last, benchLen);
+  const mbs = (benchLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: { chacha20_xor_mbs: mbs.toFixed(1) },
+  };
+}
+
+async function testVarint(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, varint_decode, varint_encode, connect_frame_peek } = instance.exports;
+  ensureMem(memory, 262144);
+
+  const values = [
+    0n,
+    1n,
+    127n,
+    128n,
+    255n,
+    300n,
+    16383n,
+    16384n,
+    0x7fffffffn,
+    0xffffffffn,
+    0x123456789abcdef0n,
+    0xffffffffffffffffn,
+  ];
+  // Encode/decode round-trip across both scalar (len < 16) and SIMD (len >= 16) paths.
+  for (const val of values) {
+    const exp = refVarintEncode(val);
+    const encLen = varint_encode(val, 4096, 16);
+    assert.equal(encLen, exp.length, `varint_encode len val=${val}`);
+    assert.deepEqual(new Uint8Array(memory.buffer, 4096, encLen), exp, `varint_encode bytes val=${val}`);
+
+    // Overflow cap check.
+    assert.equal(varint_encode(val, 4096, encLen - 1), -1, `varint_encode cap-1 val=${val}`);
+
+    // Decode exact length (scalar path).
+    const dec1 = varint_decode(4096, encLen, 8192);
+    assert.equal(dec1, encLen, `varint_decode scalar val=${val}`);
+    assert.equal(new DataView(memory.buffer).getBigUint64(8192, true), val);
+
+    // Decode padded to 24 bytes (SIMD128 path).
+    new Uint8Array(memory.buffer, 4096 + encLen, 24 - encLen).fill(0xff);
+    for (let align = 0; align < 16; align++) {
+      const p = 12288 + align;
+      writeBytes(memory, p, new Uint8Array(memory.buffer, 4096, 24));
+      const dec2 = varint_decode(p, 24, 8192);
+      assert.equal(dec2, encLen, `varint_decode simd align=${align} val=${val}`);
+      assert.equal(new DataView(memory.buffer).getBigUint64(8192, true), val);
+    }
+    tests += 4 + 16;
+  }
+
+  // Truncated and overflow cases.
+  {
+    assert.equal(varint_decode(4096, 0, 8192), 0);
+    writeBytes(memory, 4096, new Uint8Array([0x80]));
+    assert.equal(varint_decode(4096, 1, 8192), 0);
+    writeBytes(memory, 4096, new Uint8Array([0x80, 0x80, 0x80]));
+    assert.equal(varint_decode(4096, 3, 8192), 0);
+    // 10-byte overflow (10th byte = 0x02).
+    const ov10 = new Uint8Array(16).fill(0x80);
+    ov10[9] = 0x02;
+    writeBytes(memory, 4096, ov10);
+    assert.equal(varint_decode(4096, 10, 8192), -1);
+    assert.equal(varint_decode(4096, 16, 8192), -1);
+    // 11-byte overflow (all continuation bits).
+    const ov11 = new Uint8Array(16).fill(0x80);
+    ov11[10] = 0x01;
+    writeBytes(memory, 4096, ov11);
+    assert.equal(varint_decode(4096, 16, 8192), -1);
+    tests += 6;
+  }
+
+  // connect_frame_peek tests.
+  const frameCases = [
+    { flags: 0, len: 0, bufLen: 5, expComplete: 1 },
+    { flags: 0, len: 12, bufLen: 16, expComplete: 0 },
+    { flags: 1, len: 12, bufLen: 17, expComplete: 1 },
+    { flags: 2, len: 1024, bufLen: 2048, expComplete: 1 },
+    { flags: 3, len: 0x01020304, bufLen: 64, expComplete: 0 },
+  ];
+  for (const tc of frameCases) {
+    const hdr = new Uint8Array(5);
+    hdr[0] = tc.flags;
+    new DataView(hdr.buffer).setUint32(1, tc.len, false);
+    writeBytes(memory, 4096, hdr);
+    const total = connect_frame_peek(4096, tc.bufLen, 8192);
+    assert.equal(total, 5 + tc.len);
+    const dv = new DataView(memory.buffer, 8192, 12);
+    assert.equal(dv.getInt32(0, true), tc.flags);
+    assert.equal(dv.getUint32(4, true), tc.len);
+    assert.equal(dv.getInt32(8, true), tc.expComplete);
+    tests++;
+  }
+  // ConnectRPC error/need-more cases.
+  {
+    assert.equal(connect_frame_peek(4096, 0, 8192), 0);
+    assert.equal(connect_frame_peek(4096, 4, 8192), 0);
+    // Reserved flags bit set.
+    writeBytes(memory, 4096, new Uint8Array([0x04, 0, 0, 0, 1]));
+    assert.equal(connect_frame_peek(4096, 5, 8192), -1);
+    writeBytes(memory, 4096, new Uint8Array([0x80, 0, 0, 0, 1]));
+    assert.equal(connect_frame_peek(4096, 5, 8192), -1);
+    // Length overflow (> 0x7ffffffa).
+    writeBytes(memory, 4096, new Uint8Array([0x00, 0x7f, 0xff, 0xff, 0xfb]));
+    assert.equal(connect_frame_peek(4096, 5, 8192), -1);
+    tests += 5;
+  }
+
+  // Benchmark varint_decode SIMD path.
+  const benchBuf = new Uint8Array(32);
+  benchBuf.set(refVarintEncode(0x123456789abcdef0n), 0);
+  writeBytes(memory, 4096, benchBuf);
+  const iters = 200000;
+  const t0 = performance.now();
+  let c = 0;
+  for (let r = 0; r < iters; r++) c = varint_decode(4096, 32, 8192);
+  const dt = (performance.now() - t0) / 1000;
+  assert.equal(c, 9);
+  const mops = iters / 1e6 / dt;
+
+  return {
+    tests,
+    bench: { varint_decode_mops: mops.toFixed(1) },
+  };
+}
+
+async function testLz4(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, lz4_decompress, lz4_compress_fast } = instance.exports;
+  ensureMem(memory, 1048576); // 1 MiB (hash table is at 0x40000..0x44000)
+
+  const srcPtr = 4096;
+  const cmpPtr = 135168; // 0x21000
+  const outPtr = 327680; // 0x50000 (safely past 0x44000 hash table)
+
+  const roundTrip = (data, label) => {
+    const src = data instanceof Uint8Array ? data : enc.encode(data);
+    writeBytes(memory, srcPtr, src);
+    const cmpCap = src.length + Math.ceil(src.length / 255) + 64;
+    const cmpLen = lz4_compress_fast(srcPtr, src.length, cmpPtr, cmpCap);
+    assert.ok(cmpLen >= 0, `lz4_compress_fast failed for ${label}`);
+    const decLen = lz4_decompress(cmpPtr, cmpLen, outPtr, src.length + 64);
+    assert.equal(decLen, src.length, `lz4_decompress len mismatch for ${label}`);
+    if (src.length > 0) {
+      assert.deepEqual(new Uint8Array(memory.buffer, outPtr, decLen), src, `lz4 round-trip mismatch for ${label}`);
+    }
+    tests++;
+    return cmpLen;
+  };
+
+  // Empty, tiny, and boundary inputs.
+  roundTrip("", "empty");
+  roundTrip("a", "1-byte");
+  roundTrip("ab", "2-byte");
+  roundTrip("abcdefghijkl", "12-byte");
+  roundTrip("abcdefghijklm", "13-byte");
+  roundTrip("abcdefghijklmnop", "16-byte");
+  roundTrip("abcdefghijklmnopq", "17-byte");
+  roundTrip("x".repeat(254), "254-rep");
+  roundTrip("x".repeat(255), "255-rep");
+  roundTrip("x".repeat(256), "256-rep");
+  roundTrip("x".repeat(600), "600-rep");
+  roundTrip("hello world! ".repeat(500), "phrase-rep");
+  roundTrip("0123456789abcdef".repeat(256), "16B-pattern");
+  roundTrip("0123456789abcde".repeat(256), "15B-pattern");
+  roundTrip("0123456789abcdefg".repeat(256), "17B-pattern");
+
+  // Confirm compression actually shrinks repetitive input.
+  const repCmpLen = roundTrip("A".repeat(4096), "4k-rep");
+  assert.ok(repCmpLen < 128, `expected high compression for 4k-rep, got ${repCmpLen}`);
+  tests++;
+
+  // Deterministic pseudo-random (incompressible) inputs across sizes.
+  let seed = 0x12345678;
+  const nextRand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed >>> 24) & 0xff;
+  };
+  for (const sz of [1, 12, 13, 15, 16, 17, 63, 64, 255, 256, 1024, 4096, 16384]) {
+    const rnd = new Uint8Array(sz);
+    for (let i = 0; i < sz; i++) rnd[i] = nextRand();
+    roundTrip(rnd, `rand-${sz}`);
+  }
+
+  // Malformed / truncated / overflow checks for lz4_decompress.
+  {
+    // Offset 0 invalid.
+    writeBytes(memory, cmpPtr, new Uint8Array([0x10, 0x41, 0x00, 0x00]));
+    assert.equal(lz4_decompress(cmpPtr, 4, outPtr, 64), -1);
+    // Offset > dst_pos invalid.
+    writeBytes(memory, cmpPtr, new Uint8Array([0x10, 0x41, 0x05, 0x00]));
+    assert.equal(lz4_decompress(cmpPtr, 4, outPtr, 64), -1);
+    // Truncated literal.
+    writeBytes(memory, cmpPtr, new Uint8Array([0x50, 0x41, 0x42]));
+    assert.equal(lz4_decompress(cmpPtr, 3, outPtr, 64), -1);
+    // Output cap too small.
+    writeBytes(memory, cmpPtr, new Uint8Array([0x40, 1, 2, 3, 4]));
+    assert.equal(lz4_decompress(cmpPtr, 5, outPtr, 3), -1);
+    // Valid overlapping RLE match (offset = 1, match_len = 20).
+    writeBytes(memory, cmpPtr, new Uint8Array([0x1f, 0x5a, 0x01, 0x00, 0x01]));
+    const rleLen = lz4_decompress(cmpPtr, 5, outPtr, 64);
+    assert.equal(rleLen, 21);
+    assert.deepEqual(new Uint8Array(memory.buffer, outPtr, rleLen), new Uint8Array(21).fill(0x5a));
+    // dst_cap too small for lz4_compress_fast.
+    writeBytes(memory, srcPtr, enc.encode("hello world"));
+    assert.equal(lz4_compress_fast(srcPtr, 11, cmpPtr, 4), -1);
+    tests += 6;
+  }
+
+  // Benchmarks (MB/s) on 64 KiB structured text.
+  const benchChunk = enc.encode('{"event":"delta","seq":42,"text":"hello world streaming response payload"}\n');
+  const benchData = new Uint8Array(65536);
+  for (let off = 0; off + benchChunk.length <= benchData.length; off += benchChunk.length) {
+    benchData.set(benchChunk, off);
+  }
+  writeBytes(memory, srcPtr, benchData);
+  const iters = 100;
+  let t0 = performance.now();
+  let clen = 0;
+  for (let r = 0; r < iters; r++) {
+    clen = lz4_compress_fast(srcPtr, benchData.length, cmpPtr, 131072);
+  }
+  let dt = (performance.now() - t0) / 1000;
+  assert.ok(clen > 0 && clen < benchData.length);
+  const cmpMbps = (benchData.length * iters) / (1024 * 1024) / dt;
+
+  t0 = performance.now();
+  let dlen = 0;
+  for (let r = 0; r < iters; r++) {
+    dlen = lz4_decompress(cmpPtr, clen, outPtr, 131072);
+  }
+  dt = (performance.now() - t0) / 1000;
+  assert.equal(dlen, benchData.length);
+  const decMbps = (benchData.length * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      lz4_compress_mbs: cmpMbps.toFixed(1),
+      lz4_decompress_mbs: decMbps.toFixed(1),
+      ratio: (benchData.length / clen).toFixed(2) + "x",
+    },
+  };
+}
+
 async function main() {
   const runTests = process.argv.includes("--test");
   const built = buildAll();
@@ -1260,36 +1629,59 @@ async function main() {
   const md = await testMd(byName.get("dm_md_simd"));
   const url = await testUrl(byName.get("dm_url_simd"));
   const diff = await testDiff(byName.get("dm_diff_simd"));
+  const chacha = await testChacha20(byName.get("dm_chacha20_simd"));
+  const varint = await testVarint(byName.get("dm_varint_simd"));
+  const lz4 = await testLz4(byName.get("dm_lz4_simd"));
 
   const totalTests =
-    sse.tests + fuzzy.tests + ws.tests + sha.tests + b64.tests + ansi.tests + md.tests + url.tests + diff.tests;
+    sse.tests +
+    fuzzy.tests +
+    ws.tests +
+    sha.tests +
+    b64.tests +
+    ansi.tests +
+    md.tests +
+    url.tests +
+    diff.tests +
+    chacha.tests +
+    varint.tests +
+    lz4.tests;
   process.stdout.write("\n--- Test & Benchmark Summary ---\n");
   process.stdout.write(
-    `dm_sse_simd.wasm    ${String(byName.get("dm_sse_simd").length).padStart(5)} B | tests: ${String(sse.tests).padStart(3)} | scan_sse_events: ${sse.bench.scan_sse_events_mbs} MB/s | escape_json_str: ${sse.bench.escape_json_str_mbs} MB/s\n`,
+    `dm_sse_simd.wasm      ${String(byName.get("dm_sse_simd").length).padStart(5)} B | tests: ${String(sse.tests).padStart(3)} | scan_sse_events: ${sse.bench.scan_sse_events_mbs} MB/s | escape_json_str: ${sse.bench.escape_json_str_mbs} MB/s\n`,
   );
   process.stdout.write(
-    `dm_fuzzy_simd.wasm  ${String(byName.get("dm_fuzzy_simd").length).padStart(5)} B | tests: ${String(fuzzy.tests).padStart(3)} | ci_index_of: ${fuzzy.bench.ci_index_of_mbs} MB/s | fuzzy_score: ${fuzzy.bench.fuzzy_score_mbs} MB/s\n`,
+    `dm_fuzzy_simd.wasm    ${String(byName.get("dm_fuzzy_simd").length).padStart(5)} B | tests: ${String(fuzzy.tests).padStart(3)} | ci_index_of: ${fuzzy.bench.ci_index_of_mbs} MB/s | fuzzy_score: ${fuzzy.bench.fuzzy_score_mbs} MB/s\n`,
   );
   process.stdout.write(
-    `dm_ws_simd.wasm     ${String(byName.get("dm_ws_simd").length).padStart(5)} B | tests: ${String(ws.tests).padStart(3)} | ws_unmask: ${ws.bench.ws_unmask_mbs} MB/s\n`,
+    `dm_ws_simd.wasm       ${String(byName.get("dm_ws_simd").length).padStart(5)} B | tests: ${String(ws.tests).padStart(3)} | ws_unmask: ${ws.bench.ws_unmask_mbs} MB/s\n`,
   );
   process.stdout.write(
-    `dm_sha256_simd.wasm ${String(byName.get("dm_sha256_simd").length).padStart(5)} B | tests: ${String(sha.tests).padStart(3)} | sha256: ${sha.bench.sha256_mbs} MB/s | hex_encode: ${sha.bench.hex_encode_mbs} MB/s\n`,
+    `dm_sha256_simd.wasm   ${String(byName.get("dm_sha256_simd").length).padStart(5)} B | tests: ${String(sha.tests).padStart(3)} | sha256: ${sha.bench.sha256_mbs} MB/s | hex_encode: ${sha.bench.hex_encode_mbs} MB/s\n`,
   );
   process.stdout.write(
-    `dm_b64_simd.wasm    ${String(byName.get("dm_b64_simd").length).padStart(5)} B | tests: ${String(b64.tests).padStart(3)} | b64_encode: ${b64.bench.b64_encode_mbs} MB/s | b64_decode: ${b64.bench.b64_decode_mbs} MB/s\n`,
+    `dm_b64_simd.wasm      ${String(byName.get("dm_b64_simd").length).padStart(5)} B | tests: ${String(b64.tests).padStart(3)} | b64_encode: ${b64.bench.b64_encode_mbs} MB/s | b64_decode: ${b64.bench.b64_decode_mbs} MB/s\n`,
   );
   process.stdout.write(
-    `dm_ansi_simd.wasm   ${String(byName.get("dm_ansi_simd").length).padStart(5)} B | tests: ${String(ansi.tests).padStart(3)} | ansi_strip: ${ansi.bench.ansi_strip_mbs} MB/s | utf8_valid: ${ansi.bench.utf8_valid_mbs} MB/s\n`,
+    `dm_ansi_simd.wasm     ${String(byName.get("dm_ansi_simd").length).padStart(5)} B | tests: ${String(ansi.tests).padStart(3)} | ansi_strip: ${ansi.bench.ansi_strip_mbs} MB/s | utf8_valid: ${ansi.bench.utf8_valid_mbs} MB/s\n`,
   );
   process.stdout.write(
-    `dm_md_simd.wasm     ${String(byName.get("dm_md_simd").length).padStart(5)} B | tests: ${String(md.tests).padStart(3)} | md_scan_blocks: ${md.bench.md_scan_blocks_mbs} MB/s | md_find_fence: ${md.bench.md_find_fence_mbs} MB/s\n`,
+    `dm_md_simd.wasm       ${String(byName.get("dm_md_simd").length).padStart(5)} B | tests: ${String(md.tests).padStart(3)} | md_scan_blocks: ${md.bench.md_scan_blocks_mbs} MB/s | md_find_fence: ${md.bench.md_find_fence_mbs} MB/s\n`,
   );
   process.stdout.write(
-    `dm_url_simd.wasm    ${String(byName.get("dm_url_simd").length).padStart(5)} B | tests: ${String(url.tests).padStart(3)} | url_find_query: ${url.bench.url_find_query_mbs} MB/s | path_is_safe: ${url.bench.path_is_safe_mbs} MB/s\n`,
+    `dm_url_simd.wasm      ${String(byName.get("dm_url_simd").length).padStart(5)} B | tests: ${String(url.tests).padStart(3)} | url_find_query: ${url.bench.url_find_query_mbs} MB/s | path_is_safe: ${url.bench.path_is_safe_mbs} MB/s\n`,
   );
   process.stdout.write(
-    `dm_diff_simd.wasm   ${String(byName.get("dm_diff_simd").length).padStart(5)} B | tests: ${String(diff.tests).padStart(3)} | common_prefix: ${diff.bench.common_prefix_mbs} MB/s | common_suffix: ${diff.bench.common_suffix_mbs} MB/s | hash_lines: ${diff.bench.hash_lines_mbs} MB/s\n`,
+    `dm_diff_simd.wasm     ${String(byName.get("dm_diff_simd").length).padStart(5)} B | tests: ${String(diff.tests).padStart(3)} | common_prefix: ${diff.bench.common_prefix_mbs} MB/s | common_suffix: ${diff.bench.common_suffix_mbs} MB/s | hash_lines: ${diff.bench.hash_lines_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_chacha20_simd.wasm ${String(byName.get("dm_chacha20_simd").length).padStart(5)} B | tests: ${String(chacha.tests).padStart(3)} | chacha20_xor: ${chacha.bench.chacha20_xor_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_varint_simd.wasm   ${String(byName.get("dm_varint_simd").length).padStart(5)} B | tests: ${String(varint.tests).padStart(3)} | varint_decode: ${varint.bench.varint_decode_mops} M/s\n`,
+  );
+  process.stdout.write(
+    `dm_lz4_simd.wasm      ${String(byName.get("dm_lz4_simd").length).padStart(5)} B | tests: ${String(lz4.tests).padStart(3)} | compress: ${lz4.bench.lz4_compress_mbs} MB/s (${lz4.bench.ratio}) | decompress: ${lz4.bench.lz4_decompress_mbs} MB/s\n`,
   );
   process.stdout.write(`total passed: ${totalTests}\n`);
 }

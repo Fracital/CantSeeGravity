@@ -8,6 +8,7 @@
 .equ CSG_ASM_CAP_AVX2,  1
 .equ CSG_ASM_CAP_SHANI, 2
 .equ CSG_ASM_CAP_SSE42, 4
+.equ CSG_ASM_CAP_AESNI, 8
 .equ CSG_CAPS_INIT_BIT, 0x80000000
 
 .section .bss
@@ -64,6 +65,60 @@ csg_hex_dec_lut:
   .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
   .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
 
+.p2align 4
+csg_b64_enc_lut:
+  .ascii "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+.p2align 4
+csg_b64_dec_lut:
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x3e, 0xff, 0xff, 0xff, 0x3f
+  .byte 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a, 0x3b, 0x3c, 0x3d, 0xff, 0xff, 0xff, 0xfe, 0xff, 0xff
+  .byte 0xff, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e
+  .byte 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28
+  .byte 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x2e, 0x2f, 0x30, 0x31, 0x32, 0x33, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+
+.p2align 4
+csg_chacha_sigma:
+  .long 0x61707865, 0x3320646e, 0x79622d32, 0x6b206574
+
+.p2align 4
+csg_chacha_one:
+  .long 1, 0, 0, 0
+
+.p2align 4
+csg_aes_sbox:
+  .byte 0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76
+  .byte 0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0
+  .byte 0xb7,0xfd,0x93,0x26,0x36,0x3f,0xf7,0xcc,0x34,0xa5,0xe5,0xf1,0x71,0xd8,0x31,0x15
+  .byte 0x04,0xc7,0x23,0xc3,0x18,0x96,0x05,0x9a,0x07,0x12,0x80,0xe2,0xeb,0x27,0xb2,0x75
+  .byte 0x09,0x83,0x2c,0x1a,0x1b,0x6e,0x5a,0xa0,0x52,0x3b,0xd6,0xb3,0x29,0xe3,0x2f,0x84
+  .byte 0x53,0xd1,0x00,0xed,0x20,0xfc,0xb1,0x5b,0x6a,0xcb,0xbe,0x39,0x4a,0x4c,0x58,0xcf
+  .byte 0xd0,0xef,0xaa,0xfb,0x43,0x4d,0x33,0x85,0x45,0xf9,0x02,0x7f,0x50,0x3c,0x9f,0xa8
+  .byte 0x51,0xa3,0x40,0x8f,0x92,0x9d,0x38,0xf5,0xbc,0xb6,0xda,0x21,0x10,0xff,0xf3,0xd2
+  .byte 0xcd,0x0c,0x13,0xec,0x5f,0x97,0x44,0x17,0xc4,0xa7,0x7e,0x3d,0x64,0x5d,0x19,0x73
+  .byte 0x60,0x81,0x4f,0xdc,0x22,0x2a,0x90,0x88,0x46,0xee,0xb8,0x14,0xde,0x5e,0x0b,0xdb
+  .byte 0xe0,0x32,0x3a,0x0a,0x49,0x06,0x24,0x5c,0xc2,0xd3,0xac,0x62,0x91,0x95,0xe4,0x79
+  .byte 0xe7,0xc8,0x37,0x6d,0x8d,0xd5,0x4e,0xa9,0x6c,0x56,0xf4,0xea,0x65,0x7a,0xae,0x08
+  .byte 0xba,0x78,0x25,0x2e,0x1c,0xa6,0xb4,0xc6,0xe8,0xdd,0x74,0x1f,0x4b,0xbd,0x8b,0x8a
+  .byte 0x70,0x3e,0xb5,0x66,0x48,0x03,0xf6,0x0e,0x61,0x35,0x57,0xb9,0x86,0xc1,0x1d,0x9e
+  .byte 0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf
+  .byte 0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16
+
+.p2align 4
+csg_aes_rcon:
+  .byte 0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,0x1b,0x36
+
 .text
 
 /* --------------------------------------------------------------------------
@@ -102,6 +157,12 @@ csg_asm_caps:
   jnc .Lcaps_no_sse42
   orl $CSG_ASM_CAP_SSE42, %r12d
 .Lcaps_no_sse42:
+
+  /* AES-NI: leaf 1 ECX bit 25 */
+  btl $25, %r8d
+  jnc .Lcaps_no_aesni
+  orl $CSG_ASM_CAP_AESNI, %r12d
+.Lcaps_no_aesni:
 
   /* Check OSXSAVE (bit 27) and AVX (bit 28) + XCR0 bits 1:2 (XMM/YMM) */
   xorl %r9d, %r9d             /* r9d = 1 if OS AVX enabled */
@@ -1247,6 +1308,1183 @@ csg_asm_crc32c:
   notl %eax
   ret
 .size csg_asm_crc32c, .-csg_asm_crc32c
+
+/* --------------------------------------------------------------------------
+ * size_t csg_asm_base64_encode(char *dst, const uint8_t *src, size_t len)
+ * rdi = dst, rsi = src, rdx = len
+ * Standard RFC 4648 Base64 with '=' padding. Returns exact output length.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_base64_encode
+.type csg_asm_base64_encode, @function
+csg_asm_base64_encode:
+  testq %rdx, %rdx
+  jz .Lb64e_zero
+
+  movq %rdi, %r11                   /* save dst start */
+  leaq csg_b64_enc_lut(%rip), %r8
+
+  cmpq $3, %rdx
+  jb .Lb64e_tail
+.p2align 4
+.Lb64e_loop:
+  movzbl 0(%rsi), %eax
+  movzbl 1(%rsi), %ecx
+  movzbl 2(%rsi), %r9d
+  shll $16, %eax
+  shll $8, %ecx
+  orl %ecx, %eax
+  orl %r9d, %eax
+
+  movl %eax, %ecx
+  shrl $18, %ecx
+  movb (%r8,%rcx), %r10b
+  movb %r10b, 0(%rdi)
+
+  movl %eax, %ecx
+  shrl $12, %ecx
+  andl $0x3f, %ecx
+  movb (%r8,%rcx), %r10b
+  movb %r10b, 1(%rdi)
+
+  movl %eax, %ecx
+  shrl $6, %ecx
+  andl $0x3f, %ecx
+  movb (%r8,%rcx), %r10b
+  movb %r10b, 2(%rdi)
+
+  andl $0x3f, %eax
+  movb (%r8,%rax), %r10b
+  movb %r10b, 3(%rdi)
+
+  addq $3, %rsi
+  addq $4, %rdi
+  subq $3, %rdx
+  cmpq $3, %rdx
+  jae .Lb64e_loop
+
+.Lb64e_tail:
+  testq %rdx, %rdx
+  jz .Lb64e_done
+  cmpq $1, %rdx
+  je .Lb64e_rem1
+
+  /* rem == 2 */
+  movzbl 0(%rsi), %eax
+  movzbl 1(%rsi), %ecx
+  shll $16, %eax
+  shll $8, %ecx
+  orl %ecx, %eax
+
+  movl %eax, %ecx
+  shrl $18, %ecx
+  movb (%r8,%rcx), %r10b
+  movb %r10b, 0(%rdi)
+
+  movl %eax, %ecx
+  shrl $12, %ecx
+  andl $0x3f, %ecx
+  movb (%r8,%rcx), %r10b
+  movb %r10b, 1(%rdi)
+
+  shrl $6, %eax
+  andl $0x3f, %eax
+  movb (%r8,%rax), %r10b
+  movb %r10b, 2(%rdi)
+  movb $0x3d, 3(%rdi)               /* '=' */
+  addq $4, %rdi
+  jmp .Lb64e_done
+
+.Lb64e_rem1:
+  movzbl 0(%rsi), %eax
+  shll $16, %eax
+
+  movl %eax, %ecx
+  shrl $18, %ecx
+  movb (%r8,%rcx), %r10b
+  movb %r10b, 0(%rdi)
+
+  shrl $12, %eax
+  andl $0x3f, %eax
+  movb (%r8,%rax), %r10b
+  movb %r10b, 1(%rdi)
+  movb $0x3d, 2(%rdi)               /* '=' */
+  movb $0x3d, 3(%rdi)               /* '=' */
+  addq $4, %rdi
+
+.Lb64e_done:
+  movq %rdi, %rax
+  subq %r11, %rax
+  ret
+
+.Lb64e_zero:
+  xorl %eax, %eax
+  ret
+.size csg_asm_base64_encode, .-csg_asm_base64_encode
+
+/* --------------------------------------------------------------------------
+ * ptrdiff_t csg_asm_base64_decode(uint8_t *dst, const char *src, size_t b64_len)
+ * rdi = dst, rsi = src, rdx = b64_len
+ * Strict RFC 4648 decoder. Rejects invalid chars, bad padding, and non-zero
+ * unused padding bits. Returns decoded length or -1 on invalid input.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_base64_decode
+.type csg_asm_base64_decode, @function
+csg_asm_base64_decode:
+  testq %rdx, %rdx
+  jz .Lb64d_zero
+  testq $3, %rdx
+  jnz .Lb64d_err
+
+  pushq %rdi                        /* save dst start on stack */
+  leaq csg_b64_dec_lut(%rip), %r8
+
+  cmpq $4, %rdx
+  jbe .Lb64d_last
+.p2align 4
+.Lb64d_loop:
+  movzbl 0(%rsi), %eax
+  movzbl 1(%rsi), %ecx
+  movzbl 2(%rsi), %r9d
+  movzbl 3(%rsi), %r10d
+  movzbl (%r8,%rax), %eax
+  movzbl (%r8,%rcx), %ecx
+  movzbl (%r8,%r9), %r9d
+  movzbl (%r8,%r10), %r10d
+
+  movl %eax, %r11d
+  orl %ecx, %r11d
+  orl %r9d, %r11d
+  orl %r10d, %r11d
+  testl $0xc0, %r11d
+  jnz .Lb64d_pop_err
+
+  shll $2, %eax
+  movl %ecx, %r11d
+  shrl $4, %r11d
+  orl %r11d, %eax
+  movb %al, 0(%rdi)
+
+  andl $0x0f, %ecx
+  shll $4, %ecx
+  movl %r9d, %r11d
+  shrl $2, %r11d
+  orl %r11d, %ecx
+  movb %cl, 1(%rdi)
+
+  andl $0x03, %r9d
+  shll $6, %r9d
+  orl %r10d, %r9d
+  movb %r9b, 2(%rdi)
+
+  addq $4, %rsi
+  addq $3, %rdi
+  subq $4, %rdx
+  cmpq $4, %rdx
+  ja .Lb64d_loop
+
+.Lb64d_last:
+  movzbl 0(%rsi), %eax
+  movzbl 1(%rsi), %ecx
+  movzbl 2(%rsi), %r9d
+  movzbl 3(%rsi), %r10d
+  movzbl (%r8,%rax), %eax
+  movzbl (%r8,%rcx), %ecx
+  movzbl (%r8,%r9), %r9d
+  movzbl (%r8,%r10), %r10d
+
+  movl %eax, %r11d
+  orl %ecx, %r11d
+  testl $0xc0, %r11d
+  jnz .Lb64d_pop_err
+
+  cmpl $0xfe, %r9d
+  je .Lb64d_pad2
+  cmpl $0xff, %r9d
+  je .Lb64d_pop_err
+  cmpl $0xfe, %r10d
+  je .Lb64d_pad1
+  cmpl $0xff, %r10d
+  je .Lb64d_pop_err
+
+  /* No padding: 3 output bytes */
+  shll $2, %eax
+  movl %ecx, %r11d
+  shrl $4, %r11d
+  orl %r11d, %eax
+  movb %al, 0(%rdi)
+
+  andl $0x0f, %ecx
+  shll $4, %ecx
+  movl %r9d, %r11d
+  shrl $2, %r11d
+  orl %r11d, %ecx
+  movb %cl, 1(%rdi)
+
+  andl $0x03, %r9d
+  shll $6, %r9d
+  orl %r10d, %r9d
+  movb %r9b, 2(%rdi)
+  addq $3, %rdi
+  jmp .Lb64d_ok
+
+.Lb64d_pad2:
+  cmpl $0xfe, %r10d
+  jne .Lb64d_pop_err
+  testl $0x0f, %ecx
+  jnz .Lb64d_pop_err
+  shll $2, %eax
+  shrl $4, %ecx
+  orl %ecx, %eax
+  movb %al, 0(%rdi)
+  incq %rdi
+  jmp .Lb64d_ok
+
+.Lb64d_pad1:
+  testl $0x03, %r9d
+  jnz .Lb64d_pop_err
+  shll $2, %eax
+  movl %ecx, %r11d
+  shrl $4, %r11d
+  orl %r11d, %eax
+  movb %al, 0(%rdi)
+
+  andl $0x0f, %ecx
+  shll $4, %ecx
+  shrl $2, %r9d
+  orl %r9d, %ecx
+  movb %cl, 1(%rdi)
+  addq $2, %rdi
+
+.Lb64d_ok:
+  popq %r8                          /* saved dst start */
+  movq %rdi, %rax
+  subq %r8, %rax
+  ret
+
+.Lb64d_pop_err:
+  popq %r8
+.Lb64d_err:
+  movq $-1, %rax
+  ret
+
+.Lb64d_zero:
+  xorl %eax, %eax
+  ret
+.size csg_asm_base64_decode, .-csg_asm_base64_decode
+
+/* --------------------------------------------------------------------------
+ * void csg_asm_chacha20_xor(uint8_t *out, const uint8_t *in, size_t len,
+ *                           const uint8_t key[32], uint32_t counter,
+ *                           const uint8_t nonce[12])
+ * rdi=out, rsi=in, rdx=len, rcx=key, r8d=counter, r9=nonce
+ * RFC 8439 section 2.4.2 exact ChaCha20 using baseline SSE2 XMM registers.
+ * -------------------------------------------------------------------------- */
+.macro CSG_CHACHA_QR a, b, c, d, t
+  paddd \b, \a
+  pxor \a, \d
+  pshuflw $0xb1, \d, \d
+  pshufhw $0xb1, \d, \d
+
+  paddd \d, \c
+  pxor \c, \b
+  movdqa \b, \t
+  pslld $12, \b
+  psrld $20, \t
+  por \t, \b
+
+  paddd \b, \a
+  pxor \a, \d
+  movdqa \d, \t
+  pslld $8, \d
+  psrld $24, \t
+  por \t, \d
+
+  paddd \d, \c
+  pxor \c, \b
+  movdqa \b, \t
+  pslld $7, \b
+  psrld $25, \t
+  por \t, \b
+.endm
+
+.globl csg_asm_chacha20_xor
+.type csg_asm_chacha20_xor, @function
+csg_asm_chacha20_xor:
+  testq %rdx, %rdx
+  jz .Lcc_done
+
+  subq $72, %rsp                    /* 64-byte keystream buf + 8 align */
+
+  /* Build initial state matrix in xmm8..xmm11 */
+  movdqa csg_chacha_sigma(%rip), %xmm8
+  movdqu 0(%rcx), %xmm9
+  movdqu 16(%rcx), %xmm10
+
+  /* xmm11 = {counter, nonce[0..3], nonce[4..7], nonce[8..11]} */
+  movd %r8d, %xmm11
+  movd 0(%r9), %xmm4
+  punpckldq %xmm4, %xmm11           /* {ctr, n0, ?, ?} */
+  movq 4(%r9), %xmm5                /* {n1, n2, 0, 0} */
+  punpcklqdq %xmm5, %xmm11          /* {ctr, n0, n1, n2} */
+
+  movdqa csg_chacha_one(%rip), %xmm12
+
+.p2align 4
+.Lcc_block_loop:
+  movdqa %xmm8, %xmm0
+  movdqa %xmm9, %xmm1
+  movdqa %xmm10, %xmm2
+  movdqa %xmm11, %xmm3
+
+  movl $10, %eax
+.p2align 4
+.Lcc_round_loop:
+  /* Column round */
+  CSG_CHACHA_QR %xmm0, %xmm1, %xmm2, %xmm3, %xmm4
+  /* Rotate rows left by 1, 2, 3 dwords for diagonal round */
+  pshufd $0x39, %xmm1, %xmm1
+  pshufd $0x4e, %xmm2, %xmm2
+  pshufd $0x93, %xmm3, %xmm3
+  /* Diagonal round */
+  CSG_CHACHA_QR %xmm0, %xmm1, %xmm2, %xmm3, %xmm4
+  /* Rotate rows back */
+  pshufd $0x93, %xmm1, %xmm1
+  pshufd $0x4e, %xmm2, %xmm2
+  pshufd $0x39, %xmm3, %xmm3
+  decl %eax
+  jnz .Lcc_round_loop
+
+  paddd %xmm8, %xmm0
+  paddd %xmm9, %xmm1
+  paddd %xmm10, %xmm2
+  paddd %xmm11, %xmm3
+
+  paddd %xmm12, %xmm11              /* counter += 1 */
+
+  cmpq $64, %rdx
+  jb .Lcc_tail
+
+  movdqu 0(%rsi), %xmm4
+  movdqu 16(%rsi), %xmm5
+  movdqu 32(%rsi), %xmm6
+  movdqu 48(%rsi), %xmm7
+  pxor %xmm4, %xmm0
+  pxor %xmm5, %xmm1
+  pxor %xmm6, %xmm2
+  pxor %xmm7, %xmm3
+  movdqu %xmm0, 0(%rdi)
+  movdqu %xmm1, 16(%rdi)
+  movdqu %xmm2, 32(%rdi)
+  movdqu %xmm3, 48(%rdi)
+
+  addq $64, %rsi
+  addq $64, %rdi
+  subq $64, %rdx
+  jnz .Lcc_block_loop
+  addq $72, %rsp
+.Lcc_done:
+  ret
+
+.Lcc_tail:
+  movdqa %xmm0, 0(%rsp)
+  movdqa %xmm1, 16(%rsp)
+  movdqa %xmm2, 32(%rsp)
+  movdqa %xmm3, 48(%rsp)
+  xorq %rcx, %rcx
+.Lcc_tail_loop:
+  movzbl (%rsi,%rcx), %eax
+  xorb (%rsp,%rcx), %al
+  movb %al, (%rdi,%rcx)
+  incq %rcx
+  cmpq %rdx, %rcx
+  jb .Lcc_tail_loop
+  addq $72, %rsp
+  ret
+.size csg_asm_chacha20_xor, .-csg_asm_chacha20_xor
+
+/* --------------------------------------------------------------------------
+ * void csg_asm_aes128_ctr_xor(uint8_t *out, const uint8_t *in, size_t len,
+ *                             const uint8_t key[16], const uint8_t nonce_ctr[16])
+ * rdi=out, rsi=in, rdx=len, rcx=key, r8=nonce_ctr
+ * NIST SP 800-38A F.5.1 exact AES-128-CTR with AES-NI dispatch + scalar fallback.
+ * -------------------------------------------------------------------------- */
+.macro CSG_AESNI_KEYGEN_STEP rcon, off
+  aeskeygenassist $\rcon, %xmm1, %xmm2
+  pshufd $0xff, %xmm2, %xmm2
+  movdqa %xmm1, %xmm3
+  pslldq $4, %xmm3
+  pxor %xmm3, %xmm1
+  pslldq $4, %xmm3
+  pxor %xmm3, %xmm1
+  pslldq $4, %xmm3
+  pxor %xmm3, %xmm1
+  pxor %xmm2, %xmm1
+  movdqa %xmm1, \off(%rsp)
+.endm
+
+.globl csg_asm_aes128_ctr_xor
+.type csg_asm_aes128_ctr_xor, @function
+csg_asm_aes128_ctr_xor:
+  testq %rdx, %rdx
+  jz .Laes_done
+
+  movl csg_asm_caps_cached(%rip), %eax
+  testl $CSG_CAPS_INIT_BIT, %eax
+  jnz .Laes_dispatch
+  pushq %rdi
+  pushq %rsi
+  pushq %rdx
+  pushq %rcx
+  pushq %r8
+  call csg_asm_caps
+  popq %r8
+  popq %rcx
+  popq %rdx
+  popq %rsi
+  popq %rdi
+
+.Laes_dispatch:
+  testl $CSG_ASM_CAP_AESNI, %eax
+  jnz .Laes_ctr_aesni
+  jmp .Laes_ctr_scalar
+
+.Laes_done:
+  ret
+
+.Laes_ctr_aesni:
+  subq $200, %rsp                   /* 11*16=176 round keys + 16 tail + 8 align */
+  movdqu (%rcx), %xmm1
+  movdqa %xmm1, 0(%rsp)
+  CSG_AESNI_KEYGEN_STEP 0x01, 16
+  CSG_AESNI_KEYGEN_STEP 0x02, 32
+  CSG_AESNI_KEYGEN_STEP 0x04, 48
+  CSG_AESNI_KEYGEN_STEP 0x08, 64
+  CSG_AESNI_KEYGEN_STEP 0x10, 80
+  CSG_AESNI_KEYGEN_STEP 0x20, 96
+  CSG_AESNI_KEYGEN_STEP 0x40, 112
+  CSG_AESNI_KEYGEN_STEP 0x80, 128
+  CSG_AESNI_KEYGEN_STEP 0x1b, 144
+  CSG_AESNI_KEYGEN_STEP 0x36, 160
+
+  /* Load 128-bit big-endian counter into r9 (hi) : r10 (lo) */
+  movq 0(%r8), %r9
+  bswapq %r9
+  movq 8(%r8), %r10
+  bswapq %r10
+
+.p2align 4
+.Laesni_loop:
+  movq %r9, %rax
+  bswapq %rax
+  movq %rax, %xmm0
+  movq %r10, %rax
+  bswapq %rax
+  movq %rax, %xmm1
+  punpcklqdq %xmm1, %xmm0
+
+  addq $1, %r10
+  adcq $0, %r9
+
+  pxor 0(%rsp), %xmm0
+  aesenc 16(%rsp), %xmm0
+  aesenc 32(%rsp), %xmm0
+  aesenc 48(%rsp), %xmm0
+  aesenc 64(%rsp), %xmm0
+  aesenc 80(%rsp), %xmm0
+  aesenc 96(%rsp), %xmm0
+  aesenc 112(%rsp), %xmm0
+  aesenc 128(%rsp), %xmm0
+  aesenc 144(%rsp), %xmm0
+  aesenclast 160(%rsp), %xmm0
+
+  cmpq $16, %rdx
+  jb .Laesni_tail
+  movdqu (%rsi), %xmm1
+  pxor %xmm1, %xmm0
+  movdqu %xmm0, (%rdi)
+  addq $16, %rsi
+  addq $16, %rdi
+  subq $16, %rdx
+  jnz .Laesni_loop
+  addq $200, %rsp
+  ret
+
+.Laesni_tail:
+  movdqa %xmm0, 176(%rsp)
+  xorq %rcx, %rcx
+.Laesni_tail_loop:
+  movzbl (%rsi,%rcx), %eax
+  xorb 176(%rsp,%rcx), %al
+  movb %al, (%rdi,%rcx)
+  incq %rcx
+  cmpq %rdx, %rcx
+  jb .Laesni_tail_loop
+  addq $200, %rsp
+  ret
+
+/* Scalar x86_64 AES-128-CTR fallback */
+.Laes_ctr_scalar:
+  pushq %rbx
+  pushq %rbp
+  pushq %r12
+  pushq %r13
+  pushq %r14
+  pushq %r15
+  subq $216, %rsp                   /* 176 rk + 16 ctr + 16 state + 8 align */
+
+  movq %rdi, %r12                   /* out */
+  movq %rsi, %r13                   /* in */
+  movq %rdx, %r14                   /* len */
+  leaq csg_aes_sbox(%rip), %r15     /* sbox */
+
+  /* Copy initial key to rk[0..15] */
+  movq 0(%rcx), %rax
+  movq %rax, 0(%rsp)
+  movq 8(%rcx), %rax
+  movq %rax, 8(%rsp)
+
+  /* Copy nonce_ctr to ctr[0..15] at 176(%rsp) */
+  movq 0(%r8), %rax
+  movq %rax, 176(%rsp)
+  movq 8(%r8), %rax
+  movq %rax, 184(%rsp)
+
+  /* Key expansion: 10 rounds */
+  leaq csg_aes_rcon(%rip), %rbp
+  xorq %rbx, %rbx
+.Laes_sc_ks:
+  movq %rbx, %rcx
+  shlq $4, %rcx                     /* prev offset = r*16 */
+  leaq 16(%rsp,%rcx), %rdi          /* cur = rk + (r+1)*16 */
+  leaq 0(%rsp,%rcx), %rsi           /* prev = rk + r*16 */
+
+  movzbl 13(%rsi), %eax
+  movzbl (%r15,%rax), %eax
+  xorb (%rbp,%rbx), %al
+  xorb 0(%rsi), %al
+  movb %al, 0(%rdi)
+
+  movzbl 14(%rsi), %eax
+  movzbl (%r15,%rax), %eax
+  xorb 1(%rsi), %al
+  movb %al, 1(%rdi)
+
+  movzbl 15(%rsi), %eax
+  movzbl (%r15,%rax), %eax
+  xorb 2(%rsi), %al
+  movb %al, 2(%rdi)
+
+  movzbl 12(%rsi), %eax
+  movzbl (%r15,%rax), %eax
+  xorb 3(%rsi), %al
+  movb %al, 3(%rdi)
+
+  movl $4, %ecx
+.Laes_sc_ks_inner:
+  movzbl (%rsi,%rcx), %eax
+  xorb -4(%rdi,%rcx), %al
+  movb %al, (%rdi,%rcx)
+  incl %ecx
+  cmpl $16, %ecx
+  jl .Laes_sc_ks_inner
+
+  incq %rbx
+  cmpq $10, %rbx
+  jl .Laes_sc_ks
+
+.Laes_sc_block:
+  /* state[0..15] = ctr ^ rk[0] at 192(%rsp) */
+  movq 176(%rsp), %rax
+  xorq 0(%rsp), %rax
+  movq %rax, 192(%rsp)
+  movq 184(%rsp), %rax
+  xorq 8(%rsp), %rax
+  movq %rax, 200(%rsp)
+
+  movq $1, %rbx                     /* round 1..10 */
+.Laes_sc_round:
+  /* SubBytes + ShiftRows into 16 registers / tmp via GPRs */
+  leaq 192(%rsp), %rsi
+  /* Row 0: s[0], s[4], s[8], s[12] stay */
+  movzbl 0(%rsi), %eax
+  movzbl (%r15,%rax), %eax
+  movb %al, 0(%rsi)
+  movzbl 4(%rsi), %eax
+  movzbl (%r15,%rax), %eax
+  movb %al, 4(%rsi)
+  movzbl 8(%rsi), %eax
+  movzbl (%r15,%rax), %eax
+  movb %al, 8(%rsi)
+  movzbl 12(%rsi), %eax
+  movzbl (%r15,%rax), %eax
+  movb %al, 12(%rsi)
+
+  /* Row 1: 1,5,9,13 -> 13,1,5,9 */
+  movzbl 1(%rsi), %eax
+  movzbl (%r15,%rax), %r8d
+  movzbl 5(%rsi), %eax
+  movzbl (%r15,%rax), %r9d
+  movzbl 9(%rsi), %eax
+  movzbl (%r15,%rax), %r10d
+  movzbl 13(%rsi), %eax
+  movzbl (%r15,%rax), %r11d
+  movb %r9b, 1(%rsi)
+  movb %r10b, 5(%rsi)
+  movb %r11b, 9(%rsi)
+  movb %r8b, 13(%rsi)
+
+  /* Row 2: 2,6,10,14 -> 10,14,2,6 */
+  movzbl 2(%rsi), %eax
+  movzbl (%r15,%rax), %r8d
+  movzbl 6(%rsi), %eax
+  movzbl (%r15,%rax), %r9d
+  movzbl 10(%rsi), %eax
+  movzbl (%r15,%rax), %r10d
+  movzbl 14(%rsi), %eax
+  movzbl (%r15,%rax), %r11d
+  movb %r10b, 2(%rsi)
+  movb %r11b, 6(%rsi)
+  movb %r8b, 10(%rsi)
+  movb %r9b, 14(%rsi)
+
+  /* Row 3: 3,7,11,15 -> 7,11,15,3 */
+  movzbl 3(%rsi), %eax
+  movzbl (%r15,%rax), %r8d
+  movzbl 7(%rsi), %eax
+  movzbl (%r15,%rax), %r9d
+  movzbl 11(%rsi), %eax
+  movzbl (%r15,%rax), %r10d
+  movzbl 15(%rsi), %eax
+  movzbl (%r15,%rax), %r11d
+  movb %r11b, 3(%rsi)
+  movb %r8b, 7(%rsi)
+  movb %r9b, 11(%rsi)
+  movb %r10b, 15(%rsi)
+
+  cmpq $10, %rbx
+  je .Laes_sc_ark
+
+  /* MixColumns for each of 4 columns */
+  xorq %rcx, %rcx
+.Laes_sc_mc:
+  leaq 192(%rsp,%rcx), %rdi
+  movzbl 0(%rdi), %r8d              /* a */
+  movzbl 1(%rdi), %r9d              /* b */
+  movzbl 2(%rdi), %r10d             /* c */
+  movzbl 3(%rdi), %r11d             /* d */
+  movl %r8d, %ebp
+  xorl %r9d, %ebp
+  xorl %r10d, %ebp
+  xorl %r11d, %ebp                  /* u = a^b^c^d */
+
+  /* col[0] = a ^ u ^ xtime(a^b) */
+  movl %r8d, %eax
+  xorl %r9d, %eax
+  movl %eax, %edx
+  addl %eax, %eax
+  shrl $7, %edx
+  negl %edx
+  andl $0x1b, %edx
+  xorl %edx, %eax
+  xorl %ebp, %eax
+  xorl %r8d, %eax
+  movb %al, 0(%rdi)
+
+  /* col[1] = b ^ u ^ xtime(b^c) */
+  movl %r9d, %eax
+  xorl %r10d, %eax
+  movl %eax, %edx
+  addl %eax, %eax
+  shrl $7, %edx
+  negl %edx
+  andl $0x1b, %edx
+  xorl %edx, %eax
+  xorl %ebp, %eax
+  xorl %r9d, %eax
+  movb %al, 1(%rdi)
+
+  /* col[2] = c ^ u ^ xtime(c^d) */
+  movl %r10d, %eax
+  xorl %r11d, %eax
+  movl %eax, %edx
+  addl %eax, %eax
+  shrl $7, %edx
+  negl %edx
+  andl $0x1b, %edx
+  xorl %edx, %eax
+  xorl %ebp, %eax
+  xorl %r10d, %eax
+  movb %al, 2(%rdi)
+
+  /* col[3] = d ^ u ^ xtime(d^a) */
+  movl %r11d, %eax
+  xorl %r8d, %eax
+  movl %eax, %edx
+  addl %eax, %eax
+  shrl $7, %edx
+  negl %edx
+  andl $0x1b, %edx
+  xorl %edx, %eax
+  xorl %ebp, %eax
+  xorl %r11d, %eax
+  movb %al, 3(%rdi)
+
+  addq $4, %rcx
+  cmpq $16, %rcx
+  jl .Laes_sc_mc
+
+.Laes_sc_ark:
+  movq %rbx, %rcx
+  shlq $4, %rcx
+  movq 0(%rsp,%rcx), %rax
+  xorq %rax, 192(%rsp)
+  movq 8(%rsp,%rcx), %rax
+  xorq %rax, 200(%rsp)
+
+  incq %rbx
+  cmpq $10, %rbx
+  jle .Laes_sc_round
+
+  /* XOR keystream with input to output */
+  movq $16, %rcx
+  cmpq %rcx, %r14
+  cmovb %r14, %rcx
+  xorq %rax, %rax
+.Laes_sc_xor:
+  movzbl (%r13,%rax), %edx
+  xorb 192(%rsp,%rax), %dl
+  movb %dl, (%r12,%rax)
+  incq %rax
+  cmpq %rcx, %rax
+  jb .Laes_sc_xor
+
+  /* Increment 128-bit BE counter at 176(%rsp) */
+  movq $15, %rax
+.Laes_sc_inc:
+  addb $1, 176(%rsp,%rax)
+  jnc .Laes_sc_inc_done
+  subq $1, %rax
+  jns .Laes_sc_inc
+.Laes_sc_inc_done:
+
+  addq %rcx, %r12
+  addq %rcx, %r13
+  subq %rcx, %r14
+  jnz .Laes_sc_block
+
+  addq $216, %rsp
+  popq %r15
+  popq %r14
+  popq %r13
+  popq %r12
+  popq %rbp
+  popq %rbx
+  ret
+.size csg_asm_aes128_ctr_xor, .-csg_asm_aes128_ctr_xor
+
+/* --------------------------------------------------------------------------
+ * int csg_asm_utf8_validate(const uint8_t *buf, size_t len)
+ * rdi = buf, rsi = len
+ * AVX2 32-byte ASCII fast path + strict RFC 3629 validation.
+ * Rejects overlongs, UTF-16 surrogates (U+D800..U+DFFF), and > U+10FFFF.
+ * Returns 1 if valid UTF-8, 0 otherwise.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_utf8_validate
+.type csg_asm_utf8_validate, @function
+csg_asm_utf8_validate:
+  testq %rsi, %rsi
+  jz .Lutf8_ok
+
+  xorl %r9d, %r9d                   /* avx2 enabled flag */
+  cmpq $32, %rsi
+  jb .Lutf8_loop
+
+  movl csg_asm_caps_cached(%rip), %eax
+  testl $CSG_CAPS_INIT_BIT, %eax
+  jnz .Lutf8_check_avx2
+  pushq %rdi
+  pushq %rsi
+  call csg_asm_caps
+  popq %rsi
+  popq %rdi
+.Lutf8_check_avx2:
+  testl $CSG_ASM_CAP_AVX2, %eax
+  jz .Lutf8_loop
+  movl $1, %r9d
+
+.p2align 4
+.Lutf8_loop:
+  testq %rsi, %rsi
+  jz .Lutf8_ok
+
+  testl %r9d, %r9d
+  jz .Lutf8_scalar
+  cmpq $32, %rsi
+  jb .Lutf8_scalar
+.p2align 4
+.Lutf8_avx2_ascii:
+  vmovdqu (%rdi), %ymm0
+  vpmovmskb %ymm0, %eax
+  testl %eax, %eax
+  jnz .Lutf8_avx2_non_ascii
+  addq $32, %rdi
+  subq $32, %rsi
+  cmpq $32, %rsi
+  jae .Lutf8_avx2_ascii
+  vzeroupper
+  testq %rsi, %rsi
+  jz .Lutf8_ok
+  jmp .Lutf8_scalar
+
+.Lutf8_avx2_non_ascii:
+  tzcnt %eax, %eax
+  addq %rax, %rdi
+  subq %rax, %rsi
+  vzeroupper
+
+.Lutf8_scalar:
+  movzbl (%rdi), %eax
+  testb %al, %al
+  jns .Lutf8_1byte
+
+  /* 2-byte: 0xC2..0xDF */
+  cmpl $0xc2, %eax
+  jb .Lutf8_bad
+  cmpl $0xdf, %eax
+  jbe .Lutf8_2byte
+
+  /* 3-byte: 0xE0..0xEF */
+  cmpl $0xef, %eax
+  jbe .Lutf8_3byte
+
+  /* 4-byte: 0xF0..0xF4 */
+  cmpl $0xf4, %eax
+  jbe .Lutf8_4byte
+  jmp .Lutf8_bad
+
+.Lutf8_1byte:
+  incq %rdi
+  decq %rsi
+  jmp .Lutf8_loop
+
+.Lutf8_2byte:
+  cmpq $2, %rsi
+  jb .Lutf8_bad
+  movzbl 1(%rdi), %ecx
+  andl $0xc0, %ecx
+  cmpl $0x80, %ecx
+  jne .Lutf8_bad
+  addq $2, %rdi
+  subq $2, %rsi
+  jmp .Lutf8_loop
+
+.Lutf8_3byte:
+  cmpq $3, %rsi
+  jb .Lutf8_bad
+  movzbl 1(%rdi), %ecx
+  movzbl 2(%rdi), %edx
+  movl %edx, %r8d
+  andl $0xc0, %r8d
+  cmpl $0x80, %r8d
+  jne .Lutf8_bad
+  cmpl $0xe0, %eax
+  je .Lutf8_3byte_e0
+  cmpl $0xed, %eax
+  je .Lutf8_3byte_ed
+  andl $0xc0, %ecx
+  cmpl $0x80, %ecx
+  jne .Lutf8_bad
+  addq $3, %rdi
+  subq $3, %rsi
+  jmp .Lutf8_loop
+
+.Lutf8_3byte_e0:
+  cmpl $0xa0, %ecx
+  jb .Lutf8_bad
+  cmpl $0xbf, %ecx
+  ja .Lutf8_bad
+  addq $3, %rdi
+  subq $3, %rsi
+  jmp .Lutf8_loop
+
+.Lutf8_3byte_ed:
+  cmpl $0x80, %ecx
+  jb .Lutf8_bad
+  cmpl $0x9f, %ecx
+  ja .Lutf8_bad
+  addq $3, %rdi
+  subq $3, %rsi
+  jmp .Lutf8_loop
+
+.Lutf8_4byte:
+  cmpq $4, %rsi
+  jb .Lutf8_bad
+  movzbl 1(%rdi), %ecx
+  movzbl 2(%rdi), %edx
+  andl $0xc0, %edx
+  cmpl $0x80, %edx
+  jne .Lutf8_bad
+  movzbl 3(%rdi), %r8d
+  andl $0xc0, %r8d
+  cmpl $0x80, %r8d
+  jne .Lutf8_bad
+  cmpl $0xf0, %eax
+  je .Lutf8_4byte_f0
+  cmpl $0xf4, %eax
+  je .Lutf8_4byte_f4
+  andl $0xc0, %ecx
+  cmpl $0x80, %ecx
+  jne .Lutf8_bad
+  addq $4, %rdi
+  subq $4, %rsi
+  jmp .Lutf8_loop
+
+.Lutf8_4byte_f0:
+  cmpl $0x90, %ecx
+  jb .Lutf8_bad
+  cmpl $0xbf, %ecx
+  ja .Lutf8_bad
+  addq $4, %rdi
+  subq $4, %rsi
+  jmp .Lutf8_loop
+
+.Lutf8_4byte_f4:
+  cmpl $0x80, %ecx
+  jb .Lutf8_bad
+  cmpl $0x8f, %ecx
+  ja .Lutf8_bad
+  addq $4, %rdi
+  subq $4, %rsi
+  jmp .Lutf8_loop
+
+.Lutf8_ok:
+  movl $1, %eax
+  ret
+
+.Lutf8_bad:
+  xorl %eax, %eax
+  ret
+.size csg_asm_utf8_validate, .-csg_asm_utf8_validate
+
+/* --------------------------------------------------------------------------
+ * size_t csg_asm_varint_decode(uint64_t *out, const uint8_t *buf, size_t len)
+ * rdi = out, rsi = buf, rdx = len
+ * Protobuf3 unsigned varint decoder. Returns bytes consumed (1..10), or 0
+ * on empty, truncated, or > 64-bit overflow.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_varint_decode
+.type csg_asm_varint_decode, @function
+csg_asm_varint_decode:
+  testq %rdx, %rdx
+  jz .Lvi_fail
+
+  movl $10, %r8d
+  cmpq $10, %rdx
+  cmovb %rdx, %r8                   /* limit = min(len, 10) */
+
+  xorq %rax, %rax                   /* val = 0 */
+  xorl %ecx, %ecx                   /* shift = 0 */
+  xorq %r9, %r9                     /* i = 0 */
+
+.p2align 4
+.Lvi_loop:
+  movzbl (%rsi,%r9), %r10d
+  cmpq $9, %r9
+  jne .Lvi_acc
+  cmpl $1, %r10d
+  ja .Lvi_fail                      /* 10th byte > 0x01 overflows uint64 */
+.Lvi_acc:
+  movl %r10d, %r11d
+  andl $0x7f, %r11d
+  shlq %cl, %r11
+  orq %r11, %rax
+  testb $0x80, %r10b
+  jz .Lvi_ok
+  addl $7, %ecx
+  incq %r9
+  cmpq %r8, %r9
+  jb .Lvi_loop
+
+.Lvi_fail:
+  xorl %eax, %eax
+  ret
+
+.Lvi_ok:
+  movq %rax, (%rdi)
+  leaq 1(%r9), %rax
+  ret
+.size csg_asm_varint_decode, .-csg_asm_varint_decode
+
+/* --------------------------------------------------------------------------
+ * const uint8_t *csg_asm_strcasestr_ascii(const uint8_t *haystack, size_t hlen,
+ *                                         const uint8_t *needle, size_t nlen)
+ * rdi = haystack, rsi = hlen, rdx = needle, rcx = nlen
+ * AVX2 32-byte/iter case-insensitive ASCII substring search.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_strcasestr_ascii
+.type csg_asm_strcasestr_ascii, @function
+csg_asm_strcasestr_ascii:
+  testq %rcx, %rcx
+  jz .Lscs_match_start
+  cmpq %rsi, %rcx
+  ja .Lscs_null
+
+  /* last_start = hlen - nlen */
+  movq %rsi, %r8
+  subq %rcx, %r8                    /* r8 = max valid start index */
+  xorq %r9, %r9                     /* current start index i = 0 */
+
+  /* Lowercase needle[0] into r10b; r11d = 0x20 if letter else 0 */
+  movzbl (%rdx), %r10d
+  xorl %r11d, %r11d
+  leal -0x41(%r10), %eax
+  cmpl $26, %eax
+  jb .Lscs_n0_alpha
+  leal -0x61(%r10), %eax
+  cmpl $26, %eax
+  jb .Lscs_n0_alpha_lo
+  jmp .Lscs_n0_ready
+.Lscs_n0_alpha:
+  orl $0x20, %r10d
+.Lscs_n0_alpha_lo:
+  movl $0x20, %r11d
+.Lscs_n0_ready:
+
+  /* Check if we can use AVX2 (need at least 32 candidate positions) */
+  cmpq $31, %r8
+  jb .Lscs_scalar
+
+  movl csg_asm_caps_cached(%rip), %eax
+  testl $CSG_CAPS_INIT_BIT, %eax
+  jnz .Lscs_check_avx2
+  pushq %rdi
+  pushq %rsi
+  pushq %rdx
+  pushq %rcx
+  pushq %r8
+  pushq %r9
+  pushq %r10
+  pushq %r11
+  call csg_asm_caps
+  popq %r11
+  popq %r10
+  popq %r9
+  popq %r8
+  popq %rcx
+  popq %rdx
+  popq %rsi
+  popq %rdi
+.Lscs_check_avx2:
+  testl $CSG_ASM_CAP_AVX2, %eax
+  jz .Lscs_scalar
+
+  vmovd %r10d, %xmm1
+  vpbroadcastb %xmm1, %ymm1         /* lowered needle[0] */
+  vmovd %r11d, %xmm2
+  vpbroadcastb %xmm2, %ymm2         /* 0x20 if alpha else 0x00 */
+  leaq -31(%r8), %rsi               /* last valid AVX2 start offset (i <= rsi) */
+
+.p2align 4
+.Lscs_avx2_loop:
+  vmovdqu (%rdi,%r9), %ymm0
+  vpor %ymm2, %ymm0, %ymm0
+  vpcmpeqb %ymm1, %ymm0, %ymm0
+  vpmovmskb %ymm0, %eax
+  testl %eax, %eax
+  jz .Lscs_avx2_next
+
+.Lscs_avx2_bits:
+  pushq %rbx
+  pushq %r12
+  movl %eax, %ebx                   /* candidate bitmask */
+.Lscs_avx2_bit_loop:
+  tzcnt %ebx, %r10d
+  leaq (%r9,%r10), %r12             /* candidate start index */
+  movq $1, %rax                     /* j = 1 (byte 0 already matched) */
+  cmpq %rcx, %rax
+  jae .Lscs_avx2_found
+.Lscs_avx2_verify:
+  pushq %rsi
+  leaq (%r12,%rax), %rsi
+  movzbl (%rdi,%rsi), %r10d
+  movzbl (%rdx,%rax), %r11d
+  leal -0x41(%r10), %esi
+  cmpl $26, %esi
+  jae .Lscs_av_a_ok
+  orl $0x20, %r10d
+.Lscs_av_a_ok:
+  leal -0x41(%r11), %esi
+  cmpl $26, %esi
+  jae .Lscs_av_b_ok
+  orl $0x20, %r11d
+.Lscs_av_b_ok:
+  popq %rsi
+  cmpl %r11d, %r10d
+  jne .Lscs_avx2_bit_next
+  incq %rax
+  cmpq %rcx, %rax
+  jb .Lscs_avx2_verify
+.Lscs_avx2_found:
+  leaq (%rdi,%r12), %rax
+  popq %r12
+  popq %rbx
+  vzeroupper
+  ret
+
+.Lscs_avx2_bit_next:
+  leal -1(%rbx), %eax
+  andl %eax, %ebx                   /* clear lowest set bit (no BMI1 required) */
+  testl %ebx, %ebx
+  jnz .Lscs_avx2_bit_loop
+  popq %r12
+  popq %rbx
+
+.Lscs_avx2_next:
+  addq $32, %r9
+  cmpq %rsi, %r9
+  jbe .Lscs_avx2_loop
+  vzeroupper
+
+.Lscs_scalar:
+  cmpq %r8, %r9
+  ja .Lscs_null
+.p2align 4
+.Lscs_scalar_loop:
+  xorq %rax, %rax                   /* j = 0 */
+.Lscs_sc_inner:
+  leaq (%r9,%rax), %rsi
+  movzbl (%rdi,%rsi), %r10d
+  movzbl (%rdx,%rax), %r11d
+  leal -0x41(%r10), %esi
+  cmpl $26, %esi
+  jae .Lscs_sc_a_ok
+  orl $0x20, %r10d
+.Lscs_sc_a_ok:
+  leal -0x41(%r11), %esi
+  cmpl $26, %esi
+  jae .Lscs_sc_b_ok
+  orl $0x20, %r11d
+.Lscs_sc_b_ok:
+  cmpl %r11d, %r10d
+  jne .Lscs_sc_next
+  incq %rax
+  cmpq %rcx, %rax
+  jb .Lscs_sc_inner
+  leaq (%rdi,%r9), %rax
+  ret
+.Lscs_sc_next:
+  incq %r9
+  cmpq %r8, %r9
+  jbe .Lscs_scalar_loop
+
+.Lscs_null:
+  xorl %eax, %eax
+  ret
+
+.Lscs_match_start:
+  movq %rdi, %rax
+  ret
+.size csg_asm_strcasestr_ascii, .-csg_asm_strcasestr_ascii
 
 .section .note.GNU-stack,"",@progbits
 

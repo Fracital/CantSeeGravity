@@ -264,11 +264,13 @@ size_t csg_orch_frame_encode(uint8_t *out, size_t cap, const csg_orch_frame_t *f
 		w_str(&w, u->model_id);
 		w_str(&w, u->account_email);
 		w_str(&w, u->tool_name);
+		w_str(&w, u->tool_call_id);
 		w_str(&w, u->tool_summary);
 		w_str(&w, u->tool_args);
 		w_str(&w, u->tool_result);
 		w_str(&w, u->text);
 		w_str(&w, u->thinking);
+		w_str(&w, u->thought_signature);
 		w_str(&w, u->diff_path);
 		w_str(&w, u->diff_hunk);
 		w_str(&w, u->error_message);
@@ -365,11 +367,13 @@ bool csg_orch_frame_decode(const uint8_t *buf, size_t len, csg_orch_frame_t *out
 		r_str(&r, u->model_id, sizeof(u->model_id));
 		r_str(&r, u->account_email, sizeof(u->account_email));
 		r_str(&r, u->tool_name, sizeof(u->tool_name));
+		r_str(&r, u->tool_call_id, sizeof(u->tool_call_id));
 		r_str(&r, u->tool_summary, sizeof(u->tool_summary));
 		r_str(&r, u->tool_args, sizeof(u->tool_args));
 		r_str(&r, u->tool_result, sizeof(u->tool_result));
 		r_str(&r, u->text, sizeof(u->text));
 		r_str(&r, u->thinking, sizeof(u->thinking));
+		r_str(&r, u->thought_signature, sizeof(u->thought_signature));
 		r_str(&r, u->diff_path, sizeof(u->diff_path));
 		r_str(&r, u->diff_hunk, sizeof(u->diff_hunk));
 		r_str(&r, u->error_message, sizeof(u->error_message));
@@ -429,11 +433,20 @@ static void jb_esc(json_buf_t *j, const char *s) {
 		unsigned char c = (unsigned char)*p;
 		if (c == '"') jb_raw(j, "\\\"");
 		else if (c == '\\') jb_raw(j, "\\\\");
+		else if (c == '\b') jb_raw(j, "\\b");
+		else if (c == '\f') jb_raw(j, "\\f");
 		else if (c == '\n') jb_raw(j, "\\n");
 		else if (c == '\r') jb_raw(j, "\\r");
 		else if (c == '\t') jb_raw(j, "\\t");
-		else if (c < 0x20u) jb_ch(j, ' ');
-		else jb_ch(j, (char)c);
+		else if (c < 0x20u) {
+			char esc[8];
+			snprintf(esc, sizeof(esc), "\\u%04x", (unsigned int)c);
+			if (j->pos + 6u < j->cap) {
+				jb_raw(j, esc);
+			}
+		} else {
+			jb_ch(j, (char)c);
+		}
 	}
 	jb_ch(j, '"');
 }
@@ -479,6 +492,9 @@ size_t csg_orch_update_to_json(const csg_orch_state_update_t *u, char *out, size
 	if (u->tool_name[0] != '\0') {
 		jb_raw(&j, ",\"toolName\":"); jb_esc(&j, u->tool_name);
 	}
+	if (u->tool_call_id[0] != '\0') {
+		jb_raw(&j, ",\"toolCallId\":"); jb_esc(&j, u->tool_call_id);
+	}
 	if (u->tool_summary[0] != '\0') {
 		jb_raw(&j, ",\"toolSummary\":"); jb_esc(&j, u->tool_summary);
 	}
@@ -490,6 +506,9 @@ size_t csg_orch_update_to_json(const csg_orch_state_update_t *u, char *out, size
 	}
 	if (u->thinking[0] != '\0') {
 		jb_raw(&j, ",\"thinking\":"); jb_esc(&j, u->thinking);
+	}
+	if (u->thought_signature[0] != '\0') {
+		jb_raw(&j, ",\"thoughtSignature\":"); jb_esc(&j, u->thought_signature);
 	}
 	if (u->text[0] != '\0') {
 		jb_raw(&j, ",\"text\":"); jb_esc(&j, u->text);

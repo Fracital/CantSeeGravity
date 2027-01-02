@@ -15,6 +15,7 @@
 #include <linux/filter.h>
 #include <linux/seccomp.h>
 #include <poll.h>
+#include <sched.h>
 #include <signal.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
@@ -28,7 +29,14 @@
 #define CSG_HAVE_LINUX_LANDLOCK_H 1
 #endif
 #endif
+#ifndef LANDLOCK_ACCESS_FS_REFER
+#define LANDLOCK_ACCESS_FS_REFER (1ULL << 13)
+#endif
+#ifndef LANDLOCK_ACCESS_FS_TRUNCATE
+#define LANDLOCK_ACCESS_FS_TRUNCATE (1ULL << 14)
+#endif
 #elif defined(__APPLE__)
+#include <crt_externs.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -863,11 +871,10 @@ csg_fj_err_t csg_sandbox_build_linux_spec(const csg_sandbox_policy_t *policy,
                                           csg_linux_sandbox_spec_t *out) {
     size_t i = 0u;
     csg_fj_err_t err = CSG_FJ_OK;
-    const uint64_t rw_access = CSG_LANDLOCK_FS_READ_FILE | CSG_LANDLOCK_FS_READ_DIR |
-                               CSG_LANDLOCK_FS_WRITE_FILE | CSG_LANDLOCK_FS_MAKE_REG |
-                               CSG_LANDLOCK_FS_MAKE_DIR | CSG_LANDLOCK_FS_REMOVE_FILE |
-                               CSG_LANDLOCK_FS_REMOVE_DIR | CSG_LANDLOCK_FS_TRUNCATE |
-                               CSG_LANDLOCK_FS_EXECUTE;
+    uint64_t rw_access = CSG_LANDLOCK_FS_READ_FILE | CSG_LANDLOCK_FS_READ_DIR |
+                         CSG_LANDLOCK_FS_WRITE_FILE | CSG_LANDLOCK_FS_MAKE_REG |
+                         CSG_LANDLOCK_FS_MAKE_DIR | CSG_LANDLOCK_FS_REMOVE_FILE |
+                         CSG_LANDLOCK_FS_REMOVE_DIR | CSG_LANDLOCK_FS_EXECUTE;
     const uint64_t ro_access = CSG_LANDLOCK_FS_READ_FILE | CSG_LANDLOCK_FS_READ_DIR |
                                CSG_LANDLOCK_FS_EXECUTE;
 
@@ -881,7 +888,13 @@ csg_fj_err_t csg_sandbox_build_linux_spec(const csg_sandbox_policy_t *policy,
     out->cap_drop_mask = csg_sandbox_linux_cap_mask(policy);
     out->rlimits = policy->rlimits;
     out->landlock_abi_version = csg_sandbox_linux_landlock_abi();
-    out->landlock_handled_access_fs = rw_access | CSG_LANDLOCK_FS_REFER;
+    if (out->landlock_abi_version >= 2) {
+        rw_access |= CSG_LANDLOCK_FS_REFER;
+    }
+    if (out->landlock_abi_version >= 3) {
+        rw_access |= CSG_LANDLOCK_FS_TRUNCATE;
+    }
+    out->landlock_handled_access_fs = rw_access;
     out->seccomp_arch = arch;
 
     /* Make mount propagation private before binding/pivoting. */
@@ -1038,6 +1051,8 @@ static csg_fj_err_t linux_apply_landlock(const csg_sandbox_policy_t *policy) {
     const uint64_t ll_dev_rw =
         LANDLOCK_ACCESS_FS_READ_FILE |
         LANDLOCK_ACCESS_FS_WRITE_FILE;
+    uint64_t ll_all = ll_abi1_all;
+    uint64_t ll_dev_rw_eff = ll_dev_rw;
     struct landlock_ruleset_attr attr;
     int abi;
     int ruleset_fd;
@@ -1050,9 +1065,16 @@ static csg_fj_err_t linux_apply_landlock(const csg_sandbox_policy_t *policy) {
     if (abi < 1) {
         return CSG_FJ_OK;
     }
+    if (abi >= 2) {
+        ll_all |= LANDLOCK_ACCESS_FS_REFER;
+    }
+    if (abi >= 3) {
+        ll_all |= LANDLOCK_ACCESS_FS_TRUNCATE;
+        ll_dev_rw_eff |= LANDLOCK_ACCESS_FS_TRUNCATE;
+    }
     memset(&attr, 0, sizeof(attr));
-    /* Only ABI v1 flags are handled, so LANDLOCK_ACCESS_FS_TRUNCATE (ABI v3+) is unrestricted. */
-    attr.handled_access_fs = ll_abi1_all;
+    /* Only attach flags supported by the probed kernel ABI (v1/v2/v3). */
+    attr.handled_access_fs = ll_all;
     ruleset_fd = (int)syscall(__NR_landlock_create_ruleset, &attr, sizeof(attr), 0);
     if (ruleset_fd < 0) {
         return CSG_FJ_ERR_IO;
@@ -1070,20 +1092,20 @@ static csg_fj_err_t linux_apply_landlock(const csg_sandbox_policy_t *policy) {
         bool item_blocked = path_in_list(dev_rw_files[i], policy->blacklist, policy->blacklist_count);
         bool item_allowed = path_in_list(dev_rw_files[i], policy->noblacklist, policy->noblacklist_count);
         if ((!dev_blocked && !item_blocked) || item_allowed) {
-            linux_ll_add_path(ruleset_fd, dev_rw_files[i], ll_dev_rw);
+            linux_ll_add_path(ruleset_fd, dev_rw_files[i], ll_dev_rw_eff);
         }
     }
     if (policy->has_private && policy->private_dir[0] == '/') {
-        linux_ll_add_path(ruleset_fd, policy->private_dir, ll_abi1_all);
+        linux_ll_add_path(ruleset_fd, policy->private_dir, ll_all);
     }
     for (i = 0u; i < policy->whitelist_count; i++) {
-        linux_ll_add_path(ruleset_fd, policy->whitelist[i], ll_abi1_all);
+        linux_ll_add_path(ruleset_fd, policy->whitelist[i], ll_all);
     }
     for (i = 0u; i < policy->tmpfs_count; i++) {
-        linux_ll_add_path(ruleset_fd, policy->tmpfs[i], ll_abi1_all);
+        linux_ll_add_path(ruleset_fd, policy->tmpfs[i], ll_all);
     }
     if (policy->private_tmp && !policy->has_private) {
-        linux_ll_add_path(ruleset_fd, "/tmp", ll_abi1_all);
+        linux_ll_add_path(ruleset_fd, "/tmp", ll_all);
     }
     for (i = 0u; i < policy->read_only_count; i++) {
         linux_ll_add_path(ruleset_fd, policy->read_only[i], ll_ro);
@@ -1140,6 +1162,18 @@ csg_fj_err_t csg_sandbox_linux_apply(const csg_sandbox_policy_t *policy) {
         rl.rlim_max = (rlim_t)policy->rlimits.rlimit_fsize;
         if (setrlimit(RLIMIT_FSIZE, &rl) != 0) {
             return CSG_FJ_ERR_IO;
+        }
+    }
+
+    if (policy->net_none) {
+        if (unshare(CLONE_NEWNET) != 0) {
+            int err = errno;
+            if (err != EPERM && err != EACCES && err != ENOSYS && err != EINVAL) {
+                return CSG_FJ_ERR_IO;
+            }
+            /* Unprivileged callers without CAP_SYS_ADMIN cannot isolate the netns. */
+            fprintf(stderr, "csg_sandbox: unshare(CLONE_NEWNET) unavailable (%s)\n",
+                    strerror(err));
         }
     }
 
@@ -1651,6 +1685,47 @@ csg_sandbox_decision_t csg_sandbox_check_rlimits(const csg_sandbox_policy_t *pol
 }
 
 #if defined(__linux__) || defined(__APPLE__)
+static void sb_scrub_env(void) {
+    static const char *const allowlist[] = {
+        "PATH", "HOME", "TERM", "LANG", "LC_ALL", "USER", "TMPDIR"
+    };
+    const size_t n = sizeof(allowlist) / sizeof(allowlist[0]);
+    const char *saved[sizeof(allowlist) / sizeof(allowlist[0])];
+    char arena[8192];
+    size_t used = 0u;
+    size_t i;
+
+    for (i = 0u; i < n; i++) {
+        const char *val = getenv(allowlist[i]);
+        saved[i] = NULL;
+        if (val) {
+            size_t len = strlen(val) + 1u;
+            if (used + len <= sizeof(arena)) {
+                memcpy(arena + used, val, len);
+                saved[i] = arena + used;
+                used += len;
+            }
+        }
+    }
+#if defined(__linux__)
+    (void)clearenv();
+#elif defined(__APPLE__)
+    {
+        char ***envp = _NSGetEnviron();
+        if (envp && *envp) {
+            **envp = NULL;
+        }
+    }
+#endif
+    for (i = 0u; i < n; i++) {
+        if (saved[i]) {
+            (void)setenv(allowlist[i], saved[i], 1);
+        }
+    }
+    /* Prevent git from failing on unreadable host $HOME/.gitconfig inside a jail. */
+    (void)setenv("GIT_CONFIG_GLOBAL", "/dev/null", 1);
+}
+
 static uint64_t sb_now_ms(void) {
     struct timespec ts;
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
@@ -1713,10 +1788,7 @@ csg_fj_err_t csg_sandbox_spawn(const csg_sandbox_policy_t *policy,
             if (csg_sandbox_linux_apply(policy) != CSG_FJ_OK) {
                 _exit(126);
             }
-            /* Prevent git from failing on unreadable host $HOME/.gitconfig inside Landlock. */
-            if (policy->has_private || policy->whitelist_count > 0u) {
-                (void)setenv("GIT_CONFIG_GLOBAL", "/dev/null", 0);
-            }
+            sb_scrub_env();
             for (i = 0u; i < cmd_argc; i++) {
                 exec_argv[i] = (char *)(uintptr_t)cmd_argv[i];
             }
@@ -1832,6 +1904,7 @@ csg_fj_err_t csg_sandbox_spawn(const csg_sandbox_policy_t *policy,
                 _exit(126);
             }
             (void)close(pfd[1]);
+            sb_scrub_env();
             for (i = 0u; i < margv->argc; i++) {
                 exec_argv[i] = (char *)(uintptr_t)margv->argv[i];
             }

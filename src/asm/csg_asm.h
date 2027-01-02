@@ -11,6 +11,7 @@ extern "C" {
 #define CSG_ASM_CAP_AVX2  (1u << 0)
 #define CSG_ASM_CAP_SHANI (1u << 1)
 #define CSG_ASM_CAP_SSE42 (1u << 2)
+#define CSG_ASM_CAP_AESNI (1u << 3)
 
 #if defined(__x86_64__) || defined(_M_X64)
 
@@ -26,6 +27,17 @@ void csg_asm_hex_encode(char *dst, const uint8_t *src, size_t len);
 int csg_asm_hex_decode(uint8_t *dst, const char *src, size_t hex_len);
 size_t csg_asm_memchr2(const uint8_t *buf, size_t len, uint8_t c1, uint8_t c2);
 uint32_t csg_asm_crc32c(const uint8_t *buf, size_t len, uint32_t seed);
+size_t csg_asm_base64_encode(char *dst, const uint8_t *src, size_t len);
+ptrdiff_t csg_asm_base64_decode(uint8_t *dst, const char *src, size_t b64_len);
+void csg_asm_chacha20_xor(uint8_t *out, const uint8_t *in, size_t len,
+                          const uint8_t key[32], uint32_t counter,
+                          const uint8_t nonce[12]);
+void csg_asm_aes128_ctr_xor(uint8_t *out, const uint8_t *in, size_t len,
+                            const uint8_t key[16], const uint8_t nonce_ctr[16]);
+int csg_asm_utf8_validate(const uint8_t *buf, size_t len);
+size_t csg_asm_varint_decode(uint64_t *out, const uint8_t *buf, size_t len);
+const uint8_t *csg_asm_strcasestr_ascii(const uint8_t *haystack, size_t hlen,
+                                        const uint8_t *needle, size_t nlen);
 
 #else
 
@@ -209,6 +221,362 @@ static inline uint32_t csg_asm_crc32c(const uint8_t *buf, size_t len, uint32_t s
     }
   }
   return ~crc;
+}
+
+static inline size_t csg_asm_base64_encode(char *dst, const uint8_t *src, size_t len) {
+  static const char lut[64] =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  size_t out_len = 0u;
+  size_t i = 0u;
+  while (i + 3u <= len) {
+    uint32_t v = ((uint32_t)src[i] << 16) | ((uint32_t)src[i + 1u] << 8) | (uint32_t)src[i + 2u];
+    dst[out_len + 0u] = lut[(v >> 18) & 0x3fu];
+    dst[out_len + 1u] = lut[(v >> 12) & 0x3fu];
+    dst[out_len + 2u] = lut[(v >> 6) & 0x3fu];
+    dst[out_len + 3u] = lut[v & 0x3fu];
+    out_len += 4u;
+    i += 3u;
+  }
+  size_t rem = len - i;
+  if (rem == 1u) {
+    uint32_t v = (uint32_t)src[i] << 16;
+    dst[out_len + 0u] = lut[(v >> 18) & 0x3fu];
+    dst[out_len + 1u] = lut[(v >> 12) & 0x3fu];
+    dst[out_len + 2u] = '=';
+    dst[out_len + 3u] = '=';
+    out_len += 4u;
+  } else if (rem == 2u) {
+    uint32_t v = ((uint32_t)src[i] << 16) | ((uint32_t)src[i + 1u] << 8);
+    dst[out_len + 0u] = lut[(v >> 18) & 0x3fu];
+    dst[out_len + 1u] = lut[(v >> 12) & 0x3fu];
+    dst[out_len + 2u] = lut[(v >> 6) & 0x3fu];
+    dst[out_len + 3u] = '=';
+    out_len += 4u;
+  }
+  return out_len;
+}
+
+static inline int csg_asm__b64_val(unsigned char c) {
+  if (c >= 'A' && c <= 'Z') {
+    return (int)(c - 'A');
+  }
+  if (c >= 'a' && c <= 'z') {
+    return (int)(c - 'a' + 26);
+  }
+  if (c >= '0' && c <= '9') {
+    return (int)(c - '0' + 52);
+  }
+  if (c == '+') {
+    return 62;
+  }
+  if (c == '/') {
+    return 63;
+  }
+  if (c == '=') {
+    return 0xfe;
+  }
+  return 0xff;
+}
+
+static inline ptrdiff_t csg_asm_base64_decode(uint8_t *dst, const char *src, size_t b64_len) {
+  if (b64_len == 0u) {
+    return 0;
+  }
+  if ((b64_len & 3u) != 0u) {
+    return -1;
+  }
+  size_t out_len = 0u;
+  size_t i = 0u;
+  while (i + 4u < b64_len) {
+    int v0 = csg_asm__b64_val((unsigned char)src[i + 0u]);
+    int v1 = csg_asm__b64_val((unsigned char)src[i + 1u]);
+    int v2 = csg_asm__b64_val((unsigned char)src[i + 2u]);
+    int v3 = csg_asm__b64_val((unsigned char)src[i + 3u]);
+    if (((v0 | v1 | v2 | v3) & 0xc0) != 0) {
+      return -1;
+    }
+    dst[out_len + 0u] = (uint8_t)((v0 << 2) | (v1 >> 4));
+    dst[out_len + 1u] = (uint8_t)(((v1 & 0x0f) << 4) | (v2 >> 2));
+    dst[out_len + 2u] = (uint8_t)(((v2 & 0x03) << 6) | v3);
+    out_len += 3u;
+    i += 4u;
+  }
+  int v0 = csg_asm__b64_val((unsigned char)src[i + 0u]);
+  int v1 = csg_asm__b64_val((unsigned char)src[i + 1u]);
+  int v2 = csg_asm__b64_val((unsigned char)src[i + 2u]);
+  int v3 = csg_asm__b64_val((unsigned char)src[i + 3u]);
+  if (((v0 | v1) & 0xc0) != 0) {
+    return -1;
+  }
+  if (v2 == 0xfe) {
+    if (v3 != 0xfe || (v1 & 0x0f) != 0) {
+      return -1;
+    }
+    dst[out_len++] = (uint8_t)((v0 << 2) | (v1 >> 4));
+  } else if (v2 == 0xff) {
+    return -1;
+  } else if (v3 == 0xfe) {
+    if ((v2 & 0x03) != 0) {
+      return -1;
+    }
+    dst[out_len++] = (uint8_t)((v0 << 2) | (v1 >> 4));
+    dst[out_len++] = (uint8_t)(((v1 & 0x0f) << 4) | (v2 >> 2));
+  } else if (v3 == 0xff) {
+    return -1;
+  } else {
+    dst[out_len++] = (uint8_t)((v0 << 2) | (v1 >> 4));
+    dst[out_len++] = (uint8_t)(((v1 & 0x0f) << 4) | (v2 >> 2));
+    dst[out_len++] = (uint8_t)(((v2 & 0x03) << 6) | v3);
+  }
+  return (ptrdiff_t)out_len;
+}
+
+static inline uint32_t csg_asm__rotl32(uint32_t x, unsigned n) {
+  return (x << n) | (x >> (32u - n));
+}
+
+static inline uint32_t csg_asm__load_le32(const uint8_t *p) {
+  return ((uint32_t)p[0]) | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static inline void csg_asm__chacha_qr(uint32_t s[16], int a, int b, int c, int d) {
+  s[a] += s[b]; s[d] ^= s[a]; s[d] = csg_asm__rotl32(s[d], 16u);
+  s[c] += s[d]; s[b] ^= s[c]; s[b] = csg_asm__rotl32(s[b], 12u);
+  s[a] += s[b]; s[d] ^= s[a]; s[d] = csg_asm__rotl32(s[d], 8u);
+  s[c] += s[d]; s[b] ^= s[c]; s[b] = csg_asm__rotl32(s[b], 7u);
+}
+
+static inline void csg_asm_chacha20_xor(uint8_t *out, const uint8_t *in, size_t len,
+                                        const uint8_t key[32], uint32_t counter,
+                                        const uint8_t nonce[12]) {
+  uint32_t init[16];
+  init[0] = 0x61707865u;
+  init[1] = 0x3320646eu;
+  init[2] = 0x79622d32u;
+  init[3] = 0x6b206574u;
+  for (int i = 0; i < 8; ++i) {
+    init[4 + i] = csg_asm__load_le32(key + i * 4);
+  }
+  init[12] = counter;
+  init[13] = csg_asm__load_le32(nonce + 0);
+  init[14] = csg_asm__load_le32(nonce + 4);
+  init[15] = csg_asm__load_le32(nonce + 8);
+
+  size_t off = 0u;
+  while (off < len) {
+    uint32_t s[16];
+    for (int i = 0; i < 16; ++i) {
+      s[i] = init[i];
+    }
+    for (int r = 0; r < 10; ++r) {
+      csg_asm__chacha_qr(s, 0, 4, 8, 12);
+      csg_asm__chacha_qr(s, 1, 5, 9, 13);
+      csg_asm__chacha_qr(s, 2, 6, 10, 14);
+      csg_asm__chacha_qr(s, 3, 7, 11, 15);
+      csg_asm__chacha_qr(s, 0, 5, 10, 15);
+      csg_asm__chacha_qr(s, 1, 6, 11, 12);
+      csg_asm__chacha_qr(s, 2, 7, 8, 13);
+      csg_asm__chacha_qr(s, 3, 4, 9, 14);
+    }
+    uint8_t ks[64];
+    for (int i = 0; i < 16; ++i) {
+      uint32_t w = s[i] + init[i];
+      ks[i * 4 + 0] = (uint8_t)(w & 0xffu);
+      ks[i * 4 + 1] = (uint8_t)((w >> 8) & 0xffu);
+      ks[i * 4 + 2] = (uint8_t)((w >> 16) & 0xffu);
+      ks[i * 4 + 3] = (uint8_t)((w >> 24) & 0xffu);
+    }
+    size_t chunk = (len - off < 64u) ? (len - off) : 64u;
+    for (size_t i = 0u; i < chunk; ++i) {
+      out[off + i] = (uint8_t)(in[off + i] ^ ks[i]);
+    }
+    init[12] += 1u;
+    off += chunk;
+  }
+}
+
+static inline uint8_t csg_asm__aes_xtime(uint8_t x) {
+  return (uint8_t)((x << 1) ^ ((x & 0x80u) ? 0x1bu : 0x00u));
+}
+
+static inline void csg_asm_aes128_ctr_xor(uint8_t *out, const uint8_t *in, size_t len,
+                                          const uint8_t key[16], const uint8_t nonce_ctr[16]) {
+  static const uint8_t sbox[256] = {
+    0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
+    0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
+    0xb7,0xfd,0x93,0x26,0x36,0x3f,0xf7,0xcc,0x34,0xa5,0xe5,0xf1,0x71,0xd8,0x31,0x15,
+    0x04,0xc7,0x23,0xc3,0x18,0x96,0x05,0x9a,0x07,0x12,0x80,0xe2,0xeb,0x27,0xb2,0x75,
+    0x09,0x83,0x2c,0x1a,0x1b,0x6e,0x5a,0xa0,0x52,0x3b,0xd6,0xb3,0x29,0xe3,0x2f,0x84,
+    0x53,0xd1,0x00,0xed,0x20,0xfc,0xb1,0x5b,0x6a,0xcb,0xbe,0x39,0x4a,0x4c,0x58,0xcf,
+    0xd0,0xef,0xaa,0xfb,0x43,0x4d,0x33,0x85,0x45,0xf9,0x02,0x7f,0x50,0x3c,0x9f,0xa8,
+    0x51,0xa3,0x40,0x8f,0x92,0x9d,0x38,0xf5,0xbc,0xb6,0xda,0x21,0x10,0xff,0xf3,0xd2,
+    0xcd,0x0c,0x13,0xec,0x5f,0x97,0x44,0x17,0xc4,0xa7,0x7e,0x3d,0x64,0x5d,0x19,0x73,
+    0x60,0x81,0x4f,0xdc,0x22,0x2a,0x90,0x88,0x46,0xee,0xb8,0x14,0xde,0x5e,0x0b,0xdb,
+    0xe0,0x32,0x3a,0x0a,0x49,0x06,0x24,0x5c,0xc2,0xd3,0xac,0x62,0x91,0x95,0xe4,0x79,
+    0xe7,0xc8,0x37,0x6d,0x8d,0xd5,0x4e,0xa9,0x6c,0x56,0xf4,0xea,0x65,0x7a,0xae,0x08,
+    0xba,0x78,0x25,0x2e,0x1c,0xa6,0xb4,0xc6,0xe8,0xdd,0x74,0x1f,0x4b,0xbd,0x8b,0x8a,
+    0x70,0x3e,0xb5,0x66,0x48,0x03,0xf6,0x0e,0x61,0x35,0x57,0xb9,0x86,0xc1,0x1d,0x9e,
+    0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf,
+    0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16
+  };
+  static const uint8_t rcon[10] = {0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,0x1b,0x36};
+  uint8_t rk[176];
+  for (int i = 0; i < 16; ++i) {
+    rk[i] = key[i];
+  }
+  for (int r = 0; r < 10; ++r) {
+    uint8_t *prev = rk + r * 16;
+    uint8_t *cur = prev + 16;
+    cur[0] = (uint8_t)(prev[0] ^ sbox[prev[13]] ^ rcon[r]);
+    cur[1] = (uint8_t)(prev[1] ^ sbox[prev[14]]);
+    cur[2] = (uint8_t)(prev[2] ^ sbox[prev[15]]);
+    cur[3] = (uint8_t)(prev[3] ^ sbox[prev[12]]);
+    for (int i = 4; i < 16; ++i) {
+      cur[i] = (uint8_t)(prev[i] ^ cur[i - 4]);
+    }
+  }
+  uint8_t ctr[16];
+  for (int i = 0; i < 16; ++i) {
+    ctr[i] = nonce_ctr[i];
+  }
+  size_t off = 0u;
+  while (off < len) {
+    uint8_t s[16];
+    for (int i = 0; i < 16; ++i) {
+      s[i] = (uint8_t)(ctr[i] ^ rk[i]);
+    }
+    for (int r = 1; r <= 10; ++r) {
+      uint8_t t[16];
+      for (int i = 0; i < 16; ++i) {
+        t[i] = sbox[s[i]];
+      }
+      /* ShiftRows */
+      s[0] = t[0];  s[1] = t[5];  s[2] = t[10]; s[3] = t[15];
+      s[4] = t[4];  s[5] = t[9];  s[6] = t[14]; s[7] = t[3];
+      s[8] = t[8];  s[9] = t[13]; s[10] = t[2]; s[11] = t[7];
+      s[12] = t[12]; s[13] = t[1]; s[14] = t[6]; s[15] = t[11];
+      if (r < 10) {
+        for (int c = 0; c < 4; ++c) {
+          uint8_t *col = s + c * 4;
+          uint8_t a = col[0], b = col[1], cv = col[2], d = col[3];
+          uint8_t u = (uint8_t)(a ^ b ^ cv ^ d);
+          col[0] = (uint8_t)(a ^ u ^ csg_asm__aes_xtime((uint8_t)(a ^ b)));
+          col[1] = (uint8_t)(b ^ u ^ csg_asm__aes_xtime((uint8_t)(b ^ cv)));
+          col[2] = (uint8_t)(cv ^ u ^ csg_asm__aes_xtime((uint8_t)(cv ^ d)));
+          col[3] = (uint8_t)(d ^ u ^ csg_asm__aes_xtime((uint8_t)(d ^ a)));
+        }
+      }
+      for (int i = 0; i < 16; ++i) {
+        s[i] ^= rk[r * 16 + i];
+      }
+    }
+    size_t chunk = (len - off < 16u) ? (len - off) : 16u;
+    for (size_t i = 0u; i < chunk; ++i) {
+      out[off + i] = (uint8_t)(in[off + i] ^ s[i]);
+    }
+    for (int i = 15; i >= 0; --i) {
+      if (++ctr[i] != 0u) {
+        break;
+      }
+    }
+    off += chunk;
+  }
+}
+
+static inline int csg_asm_utf8_validate(const uint8_t *buf, size_t len) {
+  size_t i = 0u;
+  while (i < len) {
+    uint8_t b0 = buf[i];
+    if (b0 < 0x80u) {
+      ++i;
+    } else if (b0 >= 0xc2u && b0 <= 0xdfu) {
+      if (i + 1u >= len || (buf[i + 1u] & 0xc0u) != 0x80u) {
+        return 0;
+      }
+      i += 2u;
+    } else if (b0 >= 0xe0u && b0 <= 0xefu) {
+      if (i + 2u >= len) {
+        return 0;
+      }
+      uint8_t b1 = buf[i + 1u];
+      uint8_t b2 = buf[i + 2u];
+      if ((b2 & 0xc0u) != 0x80u) {
+        return 0;
+      }
+      if (b0 == 0xe0u) {
+        if (b1 < 0xa0u || b1 > 0xbfu) return 0;
+      } else if (b0 == 0xedu) {
+        if (b1 < 0x80u || b1 > 0x9fu) return 0;
+      } else {
+        if ((b1 & 0xc0u) != 0x80u) return 0;
+      }
+      i += 3u;
+    } else if (b0 >= 0xf0u && b0 <= 0xf4u) {
+      if (i + 3u >= len) {
+        return 0;
+      }
+      uint8_t b1 = buf[i + 1u];
+      uint8_t b2 = buf[i + 2u];
+      uint8_t b3 = buf[i + 3u];
+      if ((b2 & 0xc0u) != 0x80u || (b3 & 0xc0u) != 0x80u) {
+        return 0;
+      }
+      if (b0 == 0xf0u) {
+        if (b1 < 0x90u || b1 > 0xbfu) return 0;
+      } else if (b0 == 0xf4u) {
+        if (b1 < 0x80u || b1 > 0x8fu) return 0;
+      } else {
+        if ((b1 & 0xc0u) != 0x80u) return 0;
+      }
+      i += 4u;
+    } else {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static inline size_t csg_asm_varint_decode(uint64_t *out, const uint8_t *buf, size_t len) {
+  uint64_t val = 0u;
+  size_t limit = (len < 10u) ? len : 10u;
+  for (size_t i = 0u; i < limit; ++i) {
+    uint8_t b = buf[i];
+    if (i == 9u && b > 0x01u) {
+      return 0u;
+    }
+    val |= (uint64_t)(b & 0x7fu) << (i * 7u);
+    if ((b & 0x80u) == 0u) {
+      *out = val;
+      return i + 1u;
+    }
+  }
+  return 0u;
+}
+
+static inline const uint8_t *csg_asm_strcasestr_ascii(const uint8_t *haystack, size_t hlen,
+                                                      const uint8_t *needle, size_t nlen) {
+  if (nlen == 0u) {
+    return haystack;
+  }
+  if (nlen > hlen) {
+    return NULL;
+  }
+  size_t last = hlen - nlen;
+  for (size_t i = 0u; i <= last; ++i) {
+    size_t j = 0u;
+    while (j < nlen) {
+      uint8_t a = haystack[i + j];
+      uint8_t b = needle[j];
+      if (a >= (uint8_t)'A' && a <= (uint8_t)'Z') a = (uint8_t)(a | 0x20u);
+      if (b >= (uint8_t)'A' && b <= (uint8_t)'Z') b = (uint8_t)(b | 0x20u);
+      if (a != b) break;
+      ++j;
+    }
+    if (j == nlen) {
+      return haystack + i;
+    }
+  }
+  return NULL;
 }
 
 #endif /* defined(__x86_64__) || defined(_M_X64) */

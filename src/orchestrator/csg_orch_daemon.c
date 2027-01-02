@@ -340,6 +340,10 @@ static void worker_release_ro_db(sqlite3 *db, bool owned) {
 
 static bool http_strcasestr_token(const char *hay, const char *needle) {
 	if (!hay || !needle || needle[0] == '\0') return false;
+#ifdef CSG_HAVE_ASM
+	return csg_asm_strcasestr_ascii((const uint8_t *)hay, strlen(hay),
+	                                (const uint8_t *)needle, strlen(needle)) != NULL;
+#else
 	size_t nlen = strlen(needle);
 	for (const char *p = hay; *p != '\0'; p++) {
 		size_t i = 0u;
@@ -350,15 +354,15 @@ static bool http_strcasestr_token(const char *hay, const char *needle) {
 		if (i == nlen) return true;
 	}
 	return false;
+#endif
 }
 
-static bool extract_http_header(const char *req_buf, const char *hdr_name, char *out, size_t cap) {
+static bool extract_http_header_len(const char *req_buf, size_t req_len, const char *hdr_name, char *out, size_t cap) {
 	if (!out || cap == 0u) return false;
 	out[0] = '\0';
 	if (!req_buf || !hdr_name || hdr_name[0] == '\0') return false;
 	size_t nlen = strlen(hdr_name);
 #ifdef CSG_HAVE_ASM
-	size_t req_len = strlen(req_buf);
 	size_t pos = 0u;
 	while (pos < req_len) {
 		size_t rel = csg_asm_find_crlf((const uint8_t *)(req_buf + pos), req_len - pos);
@@ -390,14 +394,16 @@ static bool extract_http_header(const char *req_buf, const char *hdr_name, char 
 	return false;
 #else
 	const char *p = req_buf;
-	while (*p) {
-		if (p[0] == '\r' && p[1] == '\n' && p[2] == '\r' && p[3] == '\n') break;
+	const char *end = req_buf + req_len;
+	while (p < end && *p) {
+		if ((size_t)(end - p) >= 4u && p[0] == '\r' && p[1] == '\n' && p[2] == '\r' && p[3] == '\n') break;
 		if ((p == req_buf || p[-1] == '\n') &&
+		    (size_t)(end - p) > nlen &&
 		    strncasecmp(p, hdr_name, nlen) == 0 && p[nlen] == ':') {
 			p += nlen + 1u;
-			while (*p == ' ' || *p == '\t') p++;
+			while (p < end && (*p == ' ' || *p == '\t')) p++;
 			size_t w = 0u;
-			while (*p && *p != '\r' && *p != '\n' && w + 1u < cap) {
+			while (p < end && *p && *p != '\r' && *p != '\n' && w + 1u < cap) {
 				out[w++] = *p++;
 			}
 			while (w > 0u && (out[w - 1u] == ' ' || out[w - 1u] == '\t')) w--;
@@ -408,6 +414,13 @@ static bool extract_http_header(const char *req_buf, const char *hdr_name, char 
 	}
 	return false;
 #endif
+}
+
+static bool extract_http_header(const char *req_buf, const char *hdr_name, char *out, size_t cap) {
+	if (!out || cap == 0u) return false;
+	out[0] = '\0';
+	if (!req_buf || !hdr_name || hdr_name[0] == '\0') return false;
+	return extract_http_header_len(req_buf, strlen(req_buf), hdr_name, out, cap);
 }
 
 static bool http_req_wants_keep_alive(const char *req_buf, const char *hdr_end) {
@@ -963,36 +976,56 @@ typedef struct csg_owner_rl_entry {
 static pthread_mutex_t g_owner_rl_mu = PTHREAD_MUTEX_INITIALIZER;
 static csg_owner_rl_entry_t g_owner_rl[CSG_OWNER_RL_SLOTS];
 
+static bool is_trusted_proxy_peer(const char *peer_ip) {
+	if (!peer_ip || peer_ip[0] == '\0') return false;
+	if (strcmp(peer_ip, "127.0.0.1") == 0 ||
+	    strcmp(peer_ip, "::1") == 0 ||
+	    strcmp(peer_ip, "::ffff:127.0.0.1") == 0) {
+		return true;
+	}
+	/* divide/edge bridge subnet (172.16.5.0/24). */
+	if (strncmp(peer_ip, "172.16.5.", 9u) == 0 ||
+	    strncmp(peer_ip, "::ffff:172.16.5.", 16u) == 0) {
+		return true;
+	}
+	return false;
+}
+
 static void extract_client_ip(int cfd, const char *req_buf, char *out, size_t cap) {
 	if (!out || cap == 0u) return;
 	out[0] = '\0';
-	char hdr[160] = "";
-	if (extract_http_header(req_buf, "X-Real-IP", hdr, sizeof(hdr)) && hdr[0] != '\0') {
-		snprintf(out, cap, "%s", hdr);
-		return;
-	}
-	if (extract_http_header(req_buf, "X-Forwarded-For", hdr, sizeof(hdr)) && hdr[0] != '\0') {
-		const char *p = hdr;
-		while (*p == ' ' || *p == '\t') p++;
-		const char *comma = strchr(p, ',');
-		size_t n = comma ? (size_t)(comma - p) : strlen(p);
-		while (n > 0u && (p[n - 1u] == ' ' || p[n - 1u] == '\t')) n--;
-		if (n >= cap) n = cap - 1u;
-		memcpy(out, p, n);
-		out[n] = '\0';
-		if (out[0] != '\0') return;
-	}
+	char peer_ip[INET6_ADDRSTRLEN] = "";
 	struct sockaddr_storage ss;
 	socklen_t sslen = (socklen_t)sizeof(ss);
 	if (cfd >= 0 && getpeername(cfd, (struct sockaddr *)&ss, &sslen) == 0) {
 		if (ss.ss_family == AF_INET) {
-			inet_ntop(AF_INET, &((const struct sockaddr_in *)&ss)->sin_addr, out, (socklen_t)cap);
+			inet_ntop(AF_INET, &((const struct sockaddr_in *)&ss)->sin_addr, peer_ip, (socklen_t)sizeof(peer_ip));
+		} else if (ss.ss_family == AF_INET6) {
+			inet_ntop(AF_INET6, &((const struct sockaddr_in6 *)&ss)->sin6_addr, peer_ip, (socklen_t)sizeof(peer_ip));
+		}
+	}
+	/* Trust forwarding headers only when the direct socket peer is loopback or the divide/edge bridge. */
+	if (is_trusted_proxy_peer(peer_ip)) {
+		char hdr[160] = "";
+		if (extract_http_header(req_buf, "X-Real-IP", hdr, sizeof(hdr)) && hdr[0] != '\0') {
+			snprintf(out, cap, "%s", hdr);
 			return;
 		}
-		if (ss.ss_family == AF_INET6) {
-			inet_ntop(AF_INET6, &((const struct sockaddr_in6 *)&ss)->sin6_addr, out, (socklen_t)cap);
-			return;
+		if (extract_http_header(req_buf, "X-Forwarded-For", hdr, sizeof(hdr)) && hdr[0] != '\0') {
+			const char *p = hdr;
+			while (*p == ' ' || *p == '\t') p++;
+			const char *comma = strchr(p, ',');
+			size_t n = comma ? (size_t)(comma - p) : strlen(p);
+			while (n > 0u && (p[n - 1u] == ' ' || p[n - 1u] == '\t')) n--;
+			if (n >= cap) n = cap - 1u;
+			memcpy(out, p, n);
+			out[n] = '\0';
+			if (out[0] != '\0') return;
 		}
+	}
+	if (peer_ip[0] != '\0') {
+		snprintf(out, cap, "%s", peer_ip);
+		return;
 	}
 	snprintf(out, cap, "unknown");
 }
@@ -17189,9 +17222,17 @@ static void csg_sha1(const uint8_t *data, size_t len, uint8_t out[20]) {
 }
 
 static size_t csg_base64_encode(const uint8_t *in, size_t len, char *out, size_t cap) {
+	if (!out || cap == 0u) return 0u;
+#ifdef CSG_HAVE_ASM
+	size_t need = ((len + 2u) / 3u) * 4u;
+	if (need + 1u <= cap) {
+		size_t o = csg_asm_base64_encode(out, in, len);
+		out[o] = '\0';
+		return o;
+	}
+#endif
 	static const char k_b64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 	size_t i = 0u, o = 0u;
-	if (!out || cap == 0u) return 0u;
 	while (i < len && o + 4u < cap) {
 		uint32_t a = in[i++];
 		uint32_t b = (i < len) ? in[i++] : 0u;
@@ -17199,8 +17240,6 @@ static size_t csg_base64_encode(const uint8_t *in, size_t len, char *out, size_t
 		uint32_t triple = (a << 16) | (b << 8) | c;
 		out[o++] = k_b64[(triple >> 18) & 0x3Fu];
 		out[o++] = k_b64[(triple >> 12) & 0x3Fu];
-		size_t rem = len - (i - ((i > len) ? 0u : 0u));
-		(void)rem;
 		out[o++] = (i > len + 1u) ? '=' : k_b64[(triple >> 6) & 0x3Fu];
 		out[o++] = (i > len) ? '=' : k_b64[triple & 0x3Fu];
 	}
@@ -17558,6 +17597,12 @@ static bool try_handle_standalone_connect_ws(
 			if (recv(cfd, ext, 8u, MSG_WAITALL) != 8) break;
 			plen = 0u;
 			for (size_t i = 0u; i < 8u; i++) plen = (plen << 8) | ext[i];
+			/* RFC 6455: most significant bit of 64-bit payload length MUST be 0. */
+			if ((plen >> 63) != 0u) {
+				uint8_t close_f[2] = {0x88u, 0x00u};
+				(void)send_all(cfd, close_f, 2u);
+				break;
+			}
 		}
 		uint8_t mask[4] = {0, 0, 0, 0};
 		if (masked && recv(cfd, mask, 4u, MSG_WAITALL) != 4) break;
@@ -18952,6 +18997,61 @@ static void *ag_ws_splice_c2u_thread(void *arg) {
 	return NULL;
 }
 
+#define AG_WS_MAX_CONCURRENT_SESSIONS 64
+static _Atomic int g_ag_ws_active_sessions = 0;
+
+static bool ag_ws_try_acquire_session(void) {
+	int cur = atomic_load_explicit(&g_ag_ws_active_sessions, memory_order_relaxed);
+	while (cur < AG_WS_MAX_CONCURRENT_SESSIONS) {
+		if (atomic_compare_exchange_weak_explicit(
+			    &g_ag_ws_active_sessions, &cur, cur + 1,
+			    memory_order_acq_rel, memory_order_relaxed)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static void ag_ws_release_session(void) {
+	int prev = atomic_fetch_sub_explicit(&g_ag_ws_active_sessions, 1, memory_order_acq_rel);
+	if (prev <= 0) {
+		atomic_store_explicit(&g_ag_ws_active_sessions, 0, memory_order_relaxed);
+	}
+}
+
+static bool ag_ws_read_and_validate_101(int ufd, int cfd) {
+	uint8_t hdr_buf[8192];
+	size_t used = 0u;
+	size_t hdr_end_off = 0u;
+	while (used < sizeof(hdr_buf)) {
+		ssize_t r = recv(ufd, hdr_buf + used, sizeof(hdr_buf) - used, 0);
+		if (r < 0 && errno == EINTR) continue;
+		if (r <= 0) break;
+		used += (size_t)r;
+		for (size_t i = 0u; i + 3u < used; i++) {
+			if (hdr_buf[i] == '\r' && hdr_buf[i + 1u] == '\n' &&
+			    hdr_buf[i + 2u] == '\r' && hdr_buf[i + 3u] == '\n') {
+				hdr_end_off = i + 4u;
+				break;
+			}
+		}
+		if (hdr_end_off > 0u) break;
+	}
+	if (used == 0u) {
+		send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"ag_ls_ws_empty_response\"}");
+		return false;
+	}
+	bool is_101 = (used >= 12u &&
+	               (memcmp(hdr_buf, "HTTP/1.1 101", 12u) == 0 ||
+	                memcmp(hdr_buf, "HTTP/1.0 101", 12u) == 0) &&
+	               (used == 12u || hdr_buf[12] == ' ' || hdr_buf[12] == '\r' || hdr_buf[12] == '\n'));
+	if (!is_101 || hdr_end_off == 0u) {
+		(void)send_all(cfd, hdr_buf, used);
+		return false;
+	}
+	return send_all(cfd, hdr_buf, used);
+}
+
 static void *ag_ws_splice_thread(void *arg) {
 	ag_ws_pair_t *pair = (ag_ws_pair_t *)arg;
 	ag_ws_pair_t ctx = *pair;
@@ -18987,6 +19087,7 @@ static void *ag_ws_splice_thread(void *arg) {
 		(void)pthread_join(c2u_tid, NULL);
 		close(ufd);
 		close(cfd);
+		ag_ws_release_session();
 		return NULL;
 	}
 
@@ -19026,6 +19127,7 @@ static void *ag_ws_splice_thread(void *arg) {
 	}
 	close(ufd);
 	close(cfd);
+	ag_ws_release_session();
 	return NULL;
 }
 
@@ -19370,19 +19472,21 @@ static void send_asm_caps_json(int cfd, bool is_head) {
 	bool avx2 = (caps & CSG_ASM_CAP_AVX2) != 0u;
 	bool shani = (caps & CSG_ASM_CAP_SHANI) != 0u;
 	bool sse42 = (caps & CSG_ASM_CAP_SSE42) != 0u;
+	bool aesni = (caps & CSG_ASM_CAP_AESNI) != 0u;
 	char body[256];
 	int blen = snprintf(
 		body, sizeof(body),
-		"{\"ok\":true,\"asm\":true,\"caps\":%u,\"avx2\":%s,\"shani\":%s,\"sse42\":%s,"
-		"\"kernels\":11,\"wasmModules\":9}",
+		"{\"ok\":true,\"asm\":true,\"caps\":%u,\"avx2\":%s,\"shani\":%s,\"sse42\":%s,\"aesni\":%s,"
+		"\"kernels\":18,\"wasmModules\":12}",
 		(unsigned)caps,
 		avx2 ? "true" : "false",
 		shani ? "true" : "false",
-		sse42 ? "true" : "false");
+		sse42 ? "true" : "false",
+		aesni ? "true" : "false");
 #else
 	static const char body[] =
-		"{\"ok\":true,\"asm\":false,\"caps\":0,\"avx2\":false,\"shani\":false,\"sse42\":false,"
-		"\"kernels\":11,\"wasmModules\":9}";
+		"{\"ok\":true,\"asm\":false,\"caps\":0,\"avx2\":false,\"shani\":false,\"sse42\":false,\"aesni\":false,"
+		"\"kernels\":18,\"wasmModules\":12}";
 	int blen = (int)(sizeof(body) - 1u);
 #endif
 	if (blen < 0) blen = 0;
@@ -19594,7 +19698,7 @@ static bool try_handle_ag_proxy(
 	                           (unsigned)ls_port, (unsigned)ls_port);
 
 	char upgrade_val[64] = "";
-	(void)extract_http_header(small_req, "Upgrade", upgrade_val, sizeof(upgrade_val));
+	(void)extract_http_header_len(small_req, (size_t)n_read, "Upgrade", upgrade_val, sizeof(upgrade_val));
 	bool is_ws = (strcasecmp(upgrade_val, "websocket") == 0 || strcmp(raw_path, "/connect-websocket") == 0);
 	bool is_exa = (strncmp(raw_path, "/exa.", 5u) == 0 || strncmp(raw_path, "/product.", 9u) == 0);
 	bool has_csrf_hdr = false;
@@ -19669,10 +19773,22 @@ static bool try_handle_ag_proxy(
 	}
 
 	if (is_ws || is_exa) {
+		if (!ag_ws_try_acquire_session()) {
+			close(ufd);
+			send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"ws_session_limit\"}");
+			return true;
+		}
+		/* Validate upstream HTTP 101 Switching Protocols before spawning a splice thread. */
+		if (is_ws && !ag_ws_read_and_validate_101(ufd, cfd)) {
+			ag_ws_release_session();
+			close(ufd);
+			return true;
+		}
 		ag_tune_socket_keepalive(cfd);
 		ag_tune_socket_keepalive(ufd);
 		ag_ws_pair_t *pair = (ag_ws_pair_t *)malloc(sizeof(ag_ws_pair_t));
 		if (!pair) {
+			ag_ws_release_session();
 			close(ufd);
 			send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"oom\"}");
 			return true;
@@ -19691,6 +19807,7 @@ static bool try_handle_ag_proxy(
 			fflush(stderr);
 			pthread_attr_destroy(&attr);
 			free(pair);
+			ag_ws_release_session();
 			close(ufd);
 			send_json(cfd, 503, "Service Unavailable", "{\"ok\":false,\"error\":\"ws_thread_failed\"}");
 			return true;

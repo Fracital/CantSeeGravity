@@ -420,6 +420,410 @@ static void test_crc32c(void) {
   }
 }
 
+static size_t ref_base64_encode(char *dst, const uint8_t *src, size_t len) {
+  static const char lut[65] =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  size_t out_len = 0u;
+  size_t i = 0u;
+  while (i + 3u <= len) {
+    uint32_t v = ((uint32_t)src[i] << 16) | ((uint32_t)src[i + 1u] << 8) | (uint32_t)src[i + 2u];
+    dst[out_len + 0u] = lut[(v >> 18) & 0x3fu];
+    dst[out_len + 1u] = lut[(v >> 12) & 0x3fu];
+    dst[out_len + 2u] = lut[(v >> 6) & 0x3fu];
+    dst[out_len + 3u] = lut[v & 0x3fu];
+    out_len += 4u;
+    i += 3u;
+  }
+  size_t rem = len - i;
+  if (rem == 1u) {
+    uint32_t v = (uint32_t)src[i] << 16;
+    dst[out_len + 0u] = lut[(v >> 18) & 0x3fu];
+    dst[out_len + 1u] = lut[(v >> 12) & 0x3fu];
+    dst[out_len + 2u] = '=';
+    dst[out_len + 3u] = '=';
+    out_len += 4u;
+  } else if (rem == 2u) {
+    uint32_t v = ((uint32_t)src[i] << 16) | ((uint32_t)src[i + 1u] << 8);
+    dst[out_len + 0u] = lut[(v >> 18) & 0x3fu];
+    dst[out_len + 1u] = lut[(v >> 12) & 0x3fu];
+    dst[out_len + 2u] = lut[(v >> 6) & 0x3fu];
+    dst[out_len + 3u] = '=';
+    out_len += 4u;
+  }
+  return out_len;
+}
+
+static void test_base64_encode_decode(void) {
+  /* RFC 4648 section 10 test vectors */
+  static const struct {
+    const char *plain;
+    const char *b64;
+  } vecs[] = {
+    {"", ""},
+    {"f", "Zg=="},
+    {"fo", "Zm8="},
+    {"foo", "Zm9v"},
+    {"foob", "Zm9vYg=="},
+    {"fooba", "Zm9vYmE="},
+    {"foobar", "Zm9vYmFy"},
+  };
+  char enc[4096];
+  char ref[4096];
+  uint8_t dec[4096];
+  uint8_t raw[4096];
+
+  for (size_t i = 0; i < sizeof(vecs) / sizeof(vecs[0]); ++i) {
+    size_t plen = strlen(vecs[i].plain);
+    size_t blen = strlen(vecs[i].b64);
+    memset(enc, '#', sizeof(enc));
+    size_t n = csg_asm_base64_encode(enc, (const uint8_t *)vecs[i].plain, plen);
+    assert(n == blen);
+    assert(memcmp(enc, vecs[i].b64, blen) == 0);
+    assert(enc[blen] == '#');
+
+    memset(dec, 0xaa, sizeof(dec));
+    ptrdiff_t dn = csg_asm_base64_decode(dec, vecs[i].b64, blen);
+    assert(dn == (ptrdiff_t)plen);
+    assert(memcmp(dec, vecs[i].plain, plen) == 0);
+    assert(dec[plen] == 0xaau);
+  }
+
+  /* Sweep lengths 0..515 including unaligned offsets */
+  for (size_t len = 0; len <= 515u; ++len) {
+    for (size_t i = 0; i < len; ++i) {
+      raw[i] = (uint8_t)((i * 53u + 17u) & 0xffu);
+    }
+    size_t ref_n = ref_base64_encode(ref, raw, len);
+    memset(enc, '@', ref_n + 2u);
+    size_t enc_n = csg_asm_base64_encode(enc, raw, len);
+    assert(enc_n == ref_n);
+    assert(memcmp(enc, ref, ref_n) == 0);
+    assert(enc[ref_n] == '@');
+
+    memset(dec, 0x55, len + 2u);
+    ptrdiff_t dec_n = csg_asm_base64_decode(dec, enc, enc_n);
+    assert(dec_n == (ptrdiff_t)len);
+    assert(memcmp(dec, raw, len) == 0);
+    assert(dec[len] == 0x55u);
+  }
+
+  /* Invalid length (not multiple of 4) */
+  assert(csg_asm_base64_decode(dec, "Z", 1) == -1);
+  assert(csg_asm_base64_decode(dec, "Zg", 2) == -1);
+  assert(csg_asm_base64_decode(dec, "Zg=", 3) == -1);
+  assert(csg_asm_base64_decode(dec, "Zm9vZ", 5) == -1);
+
+  /* Invalid characters and malformed padding */
+  assert(csg_asm_base64_decode(dec, "Zg*=", 4) == -1);
+  assert(csg_asm_base64_decode(dec, "Zg!A", 4) == -1);
+  assert(csg_asm_base64_decode(dec, "AA=A", 4) == -1);
+  assert(csg_asm_base64_decode(dec, "=AAA", 4) == -1);
+  assert(csg_asm_base64_decode(dec, "A=AA", 4) == -1);
+  assert(csg_asm_base64_decode(dec, "Zm==Zm9v", 8) == -1);
+  assert(csg_asm_base64_decode(dec, "====", 4) == -1);
+  assert(csg_asm_base64_decode(dec, "A===", 4) == -1);
+  assert(csg_asm_base64_decode(dec, "AAAA====", 8) == -1);
+
+  /* Non-canonical trailing padding bits */
+  assert(csg_asm_base64_decode(dec, "Zh==", 4) == -1);
+  assert(csg_asm_base64_decode(dec, "Zm9=", 4) == -1);
+}
+
+static void test_chacha20_xor(void) {
+  /* RFC 8439 section 2.4.2 exact test vector */
+  static const uint8_t key[32] = {
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
+    0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
+    0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
+    0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f
+  };
+  static const uint8_t nonce[12] = {
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x4a,
+    0x00, 0x00, 0x00, 0x00
+  };
+  static const uint8_t plaintext[115] =
+      "Ladies and Gentlemen of the class of '99: If I could offer you "
+      "only one tip for the future, sunscreen would be it.";
+  static const uint8_t expected[114] = {
+    0x6e, 0x2e, 0x35, 0x9a, 0x25, 0x68, 0xf9, 0x80,
+    0x41, 0xba, 0x07, 0x28, 0xdd, 0x0d, 0x69, 0x81,
+    0xe9, 0x7e, 0x7a, 0xec, 0x1d, 0x43, 0x60, 0xc2,
+    0x0a, 0x27, 0xaf, 0xcc, 0xfd, 0x9f, 0xae, 0x0b,
+    0xf9, 0x1b, 0x65, 0xc5, 0x52, 0x47, 0x33, 0xab,
+    0x8f, 0x59, 0x3d, 0xab, 0xcd, 0x62, 0xb3, 0x57,
+    0x16, 0x39, 0xd6, 0x24, 0xe6, 0x51, 0x52, 0xab,
+    0x8f, 0x53, 0x0c, 0x35, 0x9f, 0x08, 0x61, 0xd8,
+    0x07, 0xca, 0x0d, 0xbf, 0x50, 0x0d, 0x6a, 0x61,
+    0x56, 0xa3, 0x8e, 0x08, 0x8a, 0x22, 0xb6, 0x5e,
+    0x52, 0xbc, 0x51, 0x4d, 0x16, 0xcc, 0xf8, 0x06,
+    0x81, 0x8c, 0xe9, 0x1a, 0xb7, 0x79, 0x37, 0x36,
+    0x5a, 0xf9, 0x0b, 0xbf, 0x74, 0xa3, 0x5b, 0xe6,
+    0xb4, 0x0b, 0x8e, 0xed, 0xf2, 0x78, 0x5e, 0x42,
+    0x87, 0x4d
+  };
+  uint8_t ct[128], rt[128];
+
+  memset(ct, 0xaa, sizeof(ct));
+  csg_asm_chacha20_xor(ct, plaintext, sizeof(expected), key, 1u, nonce);
+  assert(memcmp(ct, expected, sizeof(expected)) == 0);
+  assert(ct[sizeof(expected)] == 0xaau);
+
+  /* Decrypt round-trip */
+  csg_asm_chacha20_xor(rt, ct, sizeof(expected), key, 1u, nonce);
+  assert(memcmp(rt, plaintext, sizeof(expected)) == 0);
+
+  /* In-place round-trip and partial-block lengths */
+  uint8_t large[257], large_ref[257];
+  for (size_t i = 0; i < sizeof(large); ++i) {
+    large[i] = (uint8_t)(i * 19u + 7u);
+    large_ref[i] = large[i];
+  }
+  csg_asm_chacha20_xor(large, large, 0u, key, 1u, nonce);
+  assert(memcmp(large, large_ref, sizeof(large)) == 0);
+
+  static const size_t test_lens[] = {1, 31, 63, 64, 65, 128, 257};
+  for (size_t k = 0; k < sizeof(test_lens) / sizeof(test_lens[0]); ++k) {
+    size_t n = test_lens[k];
+    memcpy(large, large_ref, sizeof(large));
+    csg_asm_chacha20_xor(large, large, n, key, 42u, nonce);
+    csg_asm_chacha20_xor(large, large, n, key, 42u, nonce);
+    assert(memcmp(large, large_ref, sizeof(large)) == 0);
+  }
+}
+
+static void test_aes128_ctr_xor(void) {
+  /* NIST SP 800-38A F.5.1 CTR-AES128.Encrypt exact vector */
+  static const uint8_t key[16] = {
+    0x2b, 0x7e, 0x15, 0x16, 0x28, 0xae, 0xd2, 0xa6,
+    0xab, 0xf7, 0x15, 0x88, 0x09, 0xcf, 0x4f, 0x3c
+  };
+  static const uint8_t init_ctr[16] = {
+    0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7,
+    0xf8, 0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff
+  };
+  static const uint8_t pt[64] = {
+    0x6b, 0xc1, 0xbe, 0xe2, 0x2e, 0x40, 0x9f, 0x96,
+    0xe9, 0x3d, 0x7e, 0x11, 0x73, 0x93, 0x17, 0x2a,
+    0xae, 0x2d, 0x8a, 0x57, 0x1e, 0x03, 0xac, 0x9c,
+    0x9e, 0xb7, 0x6f, 0xac, 0x45, 0xaf, 0x8e, 0x51,
+    0x30, 0xc8, 0x1c, 0x46, 0xa3, 0x5c, 0xe4, 0x11,
+    0xe5, 0xfb, 0xc1, 0x19, 0x1a, 0x0a, 0x52, 0xef,
+    0xf6, 0x9f, 0x24, 0x45, 0xdf, 0x4f, 0x9b, 0x17,
+    0xad, 0x2b, 0x41, 0x7b, 0xe6, 0x6c, 0x37, 0x10
+  };
+  static const uint8_t expected[64] = {
+    0x87, 0x4d, 0x61, 0x91, 0xb6, 0x20, 0xe3, 0x26,
+    0x1b, 0xef, 0x68, 0x64, 0x99, 0x0d, 0xb6, 0xce,
+    0x98, 0x06, 0xf6, 0x6b, 0x79, 0x70, 0xfd, 0xff,
+    0x86, 0x17, 0x18, 0x7b, 0xb9, 0xff, 0xfd, 0xff,
+    0x5a, 0xe4, 0xdf, 0x3e, 0xdb, 0xd5, 0xd3, 0x5e,
+    0x5b, 0x4f, 0x09, 0x02, 0x0d, 0xb0, 0x3e, 0xab,
+    0x1e, 0x03, 0x1d, 0xda, 0x2f, 0xbe, 0x03, 0xd1,
+    0x79, 0x21, 0x70, 0xa0, 0xf3, 0x00, 0x9c, 0xee
+  };
+  uint8_t ct[80], rt[80];
+
+  memset(ct, 0xcc, sizeof(ct));
+  csg_asm_aes128_ctr_xor(ct, pt, sizeof(pt), key, init_ctr);
+  assert(memcmp(ct, expected, sizeof(expected)) == 0);
+  assert(ct[sizeof(pt)] == 0xccu);
+
+  /* Decrypt round-trip */
+  csg_asm_aes128_ctr_xor(rt, ct, sizeof(pt), key, init_ctr);
+  assert(memcmp(rt, pt, sizeof(pt)) == 0);
+
+  /* Counter wrap on last byte + partial tail lengths + in-place */
+  uint8_t buf[73], ref[73];
+  for (size_t i = 0; i < sizeof(buf); ++i) {
+    buf[i] = (uint8_t)(i * 11u + 3u);
+    ref[i] = buf[i];
+  }
+  csg_asm_aes128_ctr_xor(buf, buf, 0u, key, init_ctr);
+  assert(memcmp(buf, ref, sizeof(buf)) == 0);
+
+  static const size_t lens[] = {1, 15, 16, 17, 32, 47, 63, 73};
+  for (size_t k = 0; k < sizeof(lens) / sizeof(lens[0]); ++k) {
+    memcpy(buf, ref, sizeof(buf));
+    csg_asm_aes128_ctr_xor(buf, buf, lens[k], key, init_ctr);
+    csg_asm_aes128_ctr_xor(buf, buf, lens[k], key, init_ctr);
+    assert(memcmp(buf, ref, sizeof(buf)) == 0);
+  }
+}
+
+static void test_utf8_validate(void) {
+  /* Empty and short ASCII */
+  assert(csg_asm_utf8_validate((const uint8_t *)"", 0) == 1);
+  assert(csg_asm_utf8_validate((const uint8_t *)"Hello, World!", 13) == 1);
+
+  /* ASCII >32B fast path */
+  uint8_t ascii[256];
+  memset(ascii, 'a', sizeof(ascii));
+  assert(csg_asm_utf8_validate(ascii, sizeof(ascii)) == 1);
+  ascii[0] = 0x7fu;
+  assert(csg_asm_utf8_validate(ascii, sizeof(ascii)) == 1);
+  ascii[127] = 0x00u;
+  assert(csg_asm_utf8_validate(ascii, sizeof(ascii)) == 1);
+
+  /* Valid 2-, 3-, and 4-byte UTF-8 */
+  const uint8_t valid_mb[] =
+      "ASCII prefix >32 bytes long for AVX2 fast path! "
+      "\xc2\xa2 "         /* U+00A2 cent */
+      "\xe2\x82\xac "     /* U+20AC euro */
+      "\xed\x9f\xbf "     /* U+D7FF highest below surrogates */
+      "\xee\x80\x80 "     /* U+E000 lowest above surrogates */
+      "\xf0\x90\x80\x80 " /* U+10000 lowest 4-byte */
+      "\xf0\x9f\x98\x80 " /* U+1F600 emoji */
+      "\xf4\x8f\xbf\xbf"; /* U+10FFFF max valid codepoint */
+  assert(csg_asm_utf8_validate(valid_mb, sizeof(valid_mb) - 1u) == 1);
+
+  /* Invalid sequences */
+  static const struct {
+    const uint8_t bytes[4];
+    size_t len;
+  } invalid[] = {
+    /* Lone continuation */
+    {{0x80}, 1},
+    {{0xbf}, 1},
+    /* Overlong 2-byte */
+    {{0xc0, 0xaf}, 2},
+    {{0xc1, 0xbf}, 2},
+    /* Overlong 3-byte */
+    {{0xe0, 0x80, 0xaf}, 3},
+    {{0xe0, 0x9f, 0xbf}, 3},
+    /* Overlong 4-byte */
+    {{0xf0, 0x80, 0x80, 0xaf}, 4},
+    {{0xf0, 0x8f, 0xbf, 0xbf}, 4},
+    /* UTF-16 surrogates U+D800..U+DFFF */
+    {{0xed, 0xa0, 0x80}, 3},
+    {{0xed, 0xbf, 0xbf}, 3},
+    /* Above U+10FFFF */
+    {{0xf4, 0x90, 0x80, 0x80}, 4},
+    {{0xf5, 0x80, 0x80, 0x80}, 4},
+    {{0xfe}, 1},
+    {{0xff}, 1},
+    /* Truncated multibyte */
+    {{0xc2}, 1},
+    {{0xe2, 0x82}, 2},
+    {{0xf0, 0x9f, 0x98}, 3},
+    /* Bad continuation */
+    {{0xc2, 0x41}, 2},
+    {{0xe2, 0x82, 0x41}, 3},
+    {{0xe2, 0x41, 0xac}, 3},
+    {{0xf0, 0x9f, 0x98, 0x41}, 4},
+  };
+  for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); ++i) {
+    assert(csg_asm_utf8_validate(invalid[i].bytes, invalid[i].len) == 0);
+    /* Also after a >32B ASCII prefix to test fast-path fallback */
+    uint8_t prefixed[72];
+    memset(prefixed, 'x', 64);
+    memcpy(prefixed + 64, invalid[i].bytes, invalid[i].len);
+    assert(csg_asm_utf8_validate(prefixed, 64u + invalid[i].len) == 0);
+  }
+}
+
+static size_t ref_varint_encode(uint64_t val, uint8_t out[10]) {
+  size_t n = 0u;
+  do {
+    uint8_t b = (uint8_t)(val & 0x7fu);
+    val >>= 7;
+    if (val != 0u) {
+      b |= 0x80u;
+    }
+    out[n++] = b;
+  } while (val != 0u);
+  return n;
+}
+
+static void test_varint_decode(void) {
+  uint8_t buf[16] = {0};
+  uint64_t out = 0xdeadbeefULL;
+
+  /* Empty input */
+  assert(csg_asm_varint_decode(&out, buf, 0) == 0u);
+
+  /* Protobuf3 known vectors */
+  static const struct {
+    uint64_t val;
+    uint8_t bytes[10];
+    size_t nbytes;
+  } vecs[] = {
+    {0ULL, {0x00}, 1},
+    {1ULL, {0x01}, 1},
+    {127ULL, {0x7f}, 1},
+    {128ULL, {0x80, 0x01}, 2},
+    {150ULL, {0x96, 0x01}, 2},
+    {300ULL, {0xac, 0x02}, 2},
+    {16384ULL, {0x80, 0x80, 0x01}, 3},
+    {UINT64_MAX, {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01}, 10},
+  };
+  for (size_t i = 0; i < sizeof(vecs) / sizeof(vecs[0]); ++i) {
+    out = 0x12345678ULL;
+    size_t n = csg_asm_varint_decode(&out, vecs[i].bytes, vecs[i].nbytes);
+    assert(n == vecs[i].nbytes);
+    assert(out == vecs[i].val);
+  }
+
+  /* 1..10 byte exact boundary values */
+  for (unsigned nbytes = 1u; nbytes <= 10u; ++nbytes) {
+    uint64_t val = (nbytes == 10u) ? (1ULL << 63) : (1ULL << ((nbytes - 1u) * 7u));
+    size_t enc_n = ref_varint_encode(val, buf);
+    assert(enc_n == nbytes);
+    out = 0u;
+    assert(csg_asm_varint_decode(&out, buf, enc_n) == enc_n);
+    assert(out == val);
+    /* Truncated input returns 0 */
+    if (enc_n > 1u) {
+      assert(csg_asm_varint_decode(&out, buf, enc_n - 1u) == 0u);
+    }
+  }
+
+  /* Overflow >64-bit: 10th byte > 0x01 */
+  static const uint8_t ov1[10] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x02};
+  assert(csg_asm_varint_decode(&out, ov1, sizeof(ov1)) == 0u);
+  static const uint8_t ov2[11] = {0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00};
+  assert(csg_asm_varint_decode(&out, ov2, sizeof(ov2)) == 0u);
+}
+
+static void test_strcasestr_ascii(void) {
+  const uint8_t hay[] =
+      "Header-One: value1\r\n"
+      "Another-Long-Header: abcdefghijklmnopqrstuvwxyz0123456789\r\n"
+      "Content-Type: application/json\r\n"
+      "X-End-Marker: TAIL";
+  size_t hlen = sizeof(hay) - 1u;
+
+  /* Empty needle returns haystack */
+  assert(csg_asm_strcasestr_ascii(hay, hlen, (const uint8_t *)"", 0) == hay);
+  assert(csg_asm_strcasestr_ascii(hay, 0, (const uint8_t *)"", 0) == hay);
+
+  /* Needle longer than haystack */
+  assert(csg_asm_strcasestr_ascii((const uint8_t *)"abc", 3, (const uint8_t *)"abcd", 4) == NULL);
+
+  /* Start, mid (>32B AVX2 path), and end matches with mixed case */
+  assert(csg_asm_strcasestr_ascii(hay, hlen, (const uint8_t *)"header-one", 10) == hay);
+  assert(csg_asm_strcasestr_ascii(hay, hlen, (const uint8_t *)"HEADER-ONE", 10) == hay);
+  const uint8_t *p = csg_asm_strcasestr_ascii(hay, hlen, (const uint8_t *)"cOnTeNt-TyPe:", 13);
+  assert(p != NULL && memcmp(p, "Content-Type:", 13) == 0);
+  const uint8_t *endp = csg_asm_strcasestr_ascii(hay, hlen, (const uint8_t *)"x-end-marker: tail", 18);
+  assert(endp != NULL && endp + 18 == hay + hlen);
+
+  /* Single-byte needle */
+  assert(csg_asm_strcasestr_ascii(hay, hlen, (const uint8_t *)"t", 1) == hay + 23);
+
+  /* Miss */
+  assert(csg_asm_strcasestr_ascii(hay, hlen, (const uint8_t *)"Authorization:", 14) == NULL);
+  assert(csg_asm_strcasestr_ascii(hay, hlen, (const uint8_t *)"TAIL!", 5) == NULL);
+
+  /* Exact boundary sweep across 32-byte vector edges */
+  uint8_t big[128];
+  memset(big, 'x', sizeof(big));
+  for (size_t pos = 0; pos + 6u <= sizeof(big); ++pos) {
+    memset(big, 'x', sizeof(big));
+    memcpy(big + pos, "AbCdEf", 6);
+    assert(csg_asm_strcasestr_ascii(big, sizeof(big), (const uint8_t *)"aBcDeF", 6) == big + pos);
+  }
+}
+
 static void run_benchmarks(void) {
   const size_t sz = 1024u * 1024u; /* 1 MiB working buffer */
   uint8_t *buf = (uint8_t *)malloc(sz);
@@ -577,16 +981,117 @@ static void run_benchmarks(void) {
     printf("BENCH crc32c:         %.2f GB/s (%.3f s, crc=0x%08x)\n", gb / dt, dt, crc);
   }
 
+  /* base64_encode & base64_decode benchmarks */
+  {
+    size_t out_cap = ((sz + 2u) / 3u) * 4u;
+    char *b64 = (char *)malloc(out_cap);
+    assert(b64 != NULL);
+    memset(buf, 0x5a, sz);
+    const size_t iters = 256u;
+    size_t enc_len = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      enc_len = csg_asm_base64_encode(b64, buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH base64_encode:  %.2f GB/s (%.3f s, len=%zu)\n", gb / dt, dt, enc_len);
+
+    ptrdiff_t dec_sink = 0;
+    t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      dec_sink += csg_asm_base64_decode(buf, b64, enc_len);
+    }
+    dt = now_sec() - t0;
+    gb = ((double)iters * (double)enc_len) / 1e9;
+    printf("BENCH base64_decode:  %.2f GB/s (%.3f s, sink=%td)\n", gb / dt, dt, dec_sink);
+    free(b64);
+  }
+
+  /* chacha20_xor benchmark: 256 MiB */
+  {
+    static const uint8_t key[32] = {1, 2, 3, 4};
+    static const uint8_t nonce[12] = {5, 6, 7, 8};
+    const size_t iters = 256u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      csg_asm_chacha20_xor(buf, buf, sz, key, (uint32_t)i, nonce);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH chacha20_xor:   %.2f GB/s (%.3f s, byte0=0x%02x)\n", gb / dt, dt, buf[0]);
+  }
+
+  /* aes128_ctr_xor benchmark: 512 MiB */
+  {
+    static const uint8_t key[16] = {1, 2, 3, 4};
+    static const uint8_t ctr[16] = {0};
+    const size_t iters = 512u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      csg_asm_aes128_ctr_xor(buf, buf, sz, key, ctr);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH aes128_ctr_xor: %.2f GB/s (%.3f s, byte0=0x%02x)\n", gb / dt, dt, buf[0]);
+  }
+
+  /* utf8_validate benchmark: 1024 MiB ASCII */
+  {
+    memset(buf, 'A', sz);
+    const size_t iters = 1024u;
+    int sink = 0;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_utf8_validate(buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH utf8_validate:  %.2f GB/s (%.3f s, sink=%d)\n", gb / dt, dt, sink);
+  }
+
+  /* varint_decode benchmark: 100M 4-byte varints */
+  {
+    static const uint8_t vbuf[4] = {0x80, 0x80, 0x80, 0x01};
+    const size_t iters = 100000000u;
+    uint64_t sink = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      uint64_t v = 0u;
+      sink += csg_asm_varint_decode(&v, vbuf, sizeof(vbuf)) + (v & 1u);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * 4.0) / 1e9;
+    printf("BENCH varint_decode:  %.2f GB/s (%.3f s, sink=%llu)\n",
+           gb / dt, dt, (unsigned long long)sink);
+  }
+
+  /* strcasestr_ascii benchmark: 1024 MiB (miss, full scan) */
+  {
+    memset(buf, 'H', sz);
+    static const uint8_t needle[] = "Content-Length:";
+    const size_t iters = 1024u;
+    uintptr_t sink = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += (uintptr_t)csg_asm_strcasestr_ascii(buf, sz, needle, sizeof(needle) - 1u);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH strcasestr:     %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, (size_t)sink);
+  }
+
   free(buf);
 }
 
 int main(void) {
   uint32_t caps = csg_asm_caps();
-  printf("CSG ASM caps: 0x%x (AVX2=%u SHANI=%u SSE42=%u)\n",
+  printf("CSG ASM caps: 0x%x (AVX2=%u SHANI=%u SSE42=%u AESNI=%u)\n",
          caps,
          (caps & CSG_ASM_CAP_AVX2) ? 1u : 0u,
          (caps & CSG_ASM_CAP_SHANI) ? 1u : 0u,
-         (caps & CSG_ASM_CAP_SSE42) ? 1u : 0u);
+         (caps & CSG_ASM_CAP_SSE42) ? 1u : 0u,
+         (caps & CSG_ASM_CAP_AESNI) ? 1u : 0u);
 
   test_sha256_vectors();
   printf("PASS sha256_vectors\n");
@@ -617,6 +1122,24 @@ int main(void) {
 
   test_crc32c();
   printf("PASS crc32c\n");
+
+  test_base64_encode_decode();
+  printf("PASS base64_encode_decode\n");
+
+  test_chacha20_xor();
+  printf("PASS chacha20_xor\n");
+
+  test_aes128_ctr_xor();
+  printf("PASS aes128_ctr_xor\n");
+
+  test_utf8_validate();
+  printf("PASS utf8_validate\n");
+
+  test_varint_decode();
+  printf("PASS varint_decode\n");
+
+  test_strcasestr_ascii();
+  printf("PASS strcasestr_ascii\n");
 
   run_benchmarks();
   printf("ALL ASM KERNEL TESTS PASSED\n");

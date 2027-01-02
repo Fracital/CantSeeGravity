@@ -194,11 +194,13 @@ typedef struct csg_orch_state_update {
 	char     model_id[CSG_ORCH_MODEL_MAX];
 	char     account_email[CSG_ORCH_MODEL_MAX];
 	char     tool_name[CSG_ORCH_TOOL_NAME_MAX];
+	char     tool_call_id[CSG_ORCH_ID_MAX];
 	char     tool_summary[CSG_ORCH_SHORT_MAX];
 	char     tool_args[CSG_ORCH_SHORT_MAX];
 	char     tool_result[CSG_ORCH_SHORT_MAX];
 	char     text[CSG_ORCH_TEXT_MAX];
 	char     thinking[CSG_ORCH_SHORT_MAX];
+	char     thought_signature[CSG_ORCH_SHORT_MAX];
 	char     diff_path[CSG_ORCH_PATH_MAX];
 	char     diff_hunk[CSG_ORCH_HUNK_MAX];
 	char     error_message[CSG_ORCH_SHORT_MAX];
