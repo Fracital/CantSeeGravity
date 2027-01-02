@@ -23,6 +23,8 @@ const DEFAULT_PROFILE_PATHS = [
   path.join(REPO_ROOT, "config", "ag_request_shape.json"),
 ];
 
+const DEFAULT_C_BIN_PATH = path.join(REPO_ROOT, "build", "csg_orch_daemon");
+
 const FORBIDDEN_STRINGS = ["CantSeeGravity", "csg", "OpenSSL", "curl"];
 
 const TLS_VERSION_NAMES = new Map([
@@ -753,13 +755,9 @@ function createPreTlsDuplex(rawSocket, initialBuf) {
         return;
       }
       try {
-        rawSocket.write(chunk, encoding, (err) => {
-          if (err && (err.code === "EPIPE" || err.code === "ECONNRESET" || err.code === "ERR_STREAM_DESTROYED")) {
-            callback();
-          } else {
-            callback(err);
-          }
-        });
+        const ret = rawSocket.write(chunk, encoding);
+        void ret;
+        process.nextTick(callback);
       } catch {
         process.nextTick(callback);
       }
@@ -796,15 +794,15 @@ function createPreTlsDuplex(rawSocket, initialBuf) {
 
 const H2_PREFACE = Buffer.from("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n", "ascii");
 
-// Sniff HTTP/2 client frames passively while forwarding bytes to node:http2 server.
-function createH2SnifferDuplex(tlsSocket, record) {
+// Shared H2 client preface and frame parser (no node:http2 dependency).
+function createH2FrameSniffer(record, onEvent) {
   let buf = Buffer.alloc(0);
   let sawPreface = false;
   const dynamicTable = [];
   let headerBlockFragments = [];
   let pendingHeaderStreamId = 0;
 
-  function processH2Bytes(chunk) {
+  return function processH2Bytes(chunk) {
     buf = Buffer.concat([buf, chunk]);
     if (!sawPreface) {
       if (buf.length < H2_PREFACE.length) return;
@@ -826,7 +824,6 @@ function createH2SnifferDuplex(tlsSocket, record) {
       buf = buf.subarray(9 + length);
 
       if (type === 0x04 && (flags & 0x01) === 0) {
-        // SETTINGS frame (non-ACK)
         const pairs = [];
         for (let i = 0; i + 6 <= payload.length; i += 6) {
           const id = payload.readUInt16BE(i);
@@ -837,28 +834,27 @@ function createH2SnifferDuplex(tlsSocket, record) {
         if (record.h2.settingsPairs.length === 0) {
           record.h2.settingsPairs = pairs;
         }
+        if (onEvent) onEvent("settings", { streamId, pairs });
       } else if (type === 0x08 && payload.length >= 4) {
-        // WINDOW_UPDATE frame
         const inc = payload.readUInt32BE(0) & 0x7fffffff;
         record.h2.windowUpdates.push({ streamId, increment: inc });
         if (streamId === 0 && record.h2.connWindowUpdate === null) {
           record.h2.connWindowUpdate = inc;
         }
+        if (onEvent) onEvent("window_update", { streamId, increment: inc });
       } else if (type === 0x01) {
-        // HEADERS frame
         let off = 0;
         let padLen = 0;
         if ((flags & 0x08) !== 0 && off < payload.length) {
           padLen = payload[off++];
         }
         if ((flags & 0x20) !== 0) {
-          off += 5; // priority fields
+          off += 5;
         }
         const frag = payload.subarray(off, Math.max(off, payload.length - padLen));
         pendingHeaderStreamId = streamId;
         headerBlockFragments = [frag];
         if ((flags & 0x04) !== 0) {
-          // END_HEADERS
           const decoded = hpackDecodeBlock(
             Buffer.concat(headerBlockFragments),
             dynamicTable
@@ -868,9 +864,9 @@ function createH2SnifferDuplex(tlsSocket, record) {
             rawHeaders: decoded,
           });
           headerBlockFragments = [];
+          if (onEvent) onEvent("headers", { streamId: pendingHeaderStreamId, flags });
         }
       } else if (type === 0x09) {
-        // CONTINUATION frame
         headerBlockFragments.push(payload);
         if ((flags & 0x04) !== 0) {
           const decoded = hpackDecodeBlock(
@@ -882,10 +878,53 @@ function createH2SnifferDuplex(tlsSocket, record) {
             rawHeaders: decoded,
           });
           headerBlockFragments = [];
+          if (onEvent) onEvent("headers", { streamId: pendingHeaderStreamId, flags });
         }
       }
     }
-  }
+  };
+}
+
+function attachRawH2Handler(tlsSocket, record, finish) {
+  // Minimal HTTP/2 server connection preface: empty SETTINGS frame.
+  const serverSettings = Buffer.from([0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00]);
+  const settingsAck = Buffer.from([0x00, 0x00, 0x00, 0x04, 0x01, 0x00, 0x00, 0x00, 0x00]);
+  // Indexed :status 200 (0x88) with END_HEADERS | END_STREAM (0x05).
+  const writeStatus200 = (streamId) => {
+    const hdr = Buffer.alloc(10);
+    hdr[0] = 0x00;
+    hdr[1] = 0x00;
+    hdr[2] = 0x01;
+    hdr[3] = 0x01;
+    hdr[4] = 0x05;
+    hdr.writeUInt32BE(streamId & 0x7fffffff, 5);
+    hdr[9] = 0x88;
+    if (!tlsSocket.destroyed && tlsSocket.writable) tlsSocket.write(hdr);
+  };
+  if (!tlsSocket.destroyed && tlsSocket.writable) tlsSocket.write(serverSettings);
+
+  const processH2Bytes = createH2FrameSniffer(record, (evt, info) => {
+    if (evt === "settings") {
+      if (!tlsSocket.destroyed && tlsSocket.writable) tlsSocket.write(settingsAck);
+    } else if (evt === "headers" && (info.flags & 0x01) !== 0) {
+      writeStatus200(info.streamId);
+    }
+  });
+
+  tlsSocket.on("data", (chunk) => {
+    try {
+      processH2Bytes(chunk);
+    } catch {
+      // Keep reading even if a frame is partial or malformed.
+    }
+  });
+  tlsSocket.on("end", () => finish());
+  tlsSocket.on("error", () => finish());
+}
+
+// Sniff HTTP/2 client frames passively while forwarding bytes to node:http2 server.
+function createH2SnifferDuplex(tlsSocket, record) {
+  const processH2Bytes = createH2FrameSniffer(record, null);
 
   const duplex = new Duplex({
     read() {
@@ -963,7 +1002,8 @@ function handleHttp1Connection(tlsSocket, record, done) {
   tlsSocket.on("error", () => done());
 }
 
-async function createCaptureServer(certInfo) {
+async function createCaptureServer(certInfo, serverOpts = {}) {
+  const rawH2 = Boolean(serverOpts.rawH2);
   const captures = [];
   const waiters = [];
 
@@ -1033,9 +1073,13 @@ async function createCaptureServer(certInfo) {
         record.tlsCipher = cipherInfo ? cipherInfo.name : null;
 
         if (record.negotiatedProtocol === "h2") {
-          const sniffed = createH2SnifferDuplex(tlsSocket, record);
-          sniffed._record = record;
-          h2Server.emit("connection", sniffed);
+          if (rawH2) {
+            attachRawH2Handler(tlsSocket, record, finish);
+          } else {
+            const sniffed = createH2SnifferDuplex(tlsSocket, record);
+            sniffed._record = record;
+            h2Server.emit("connection", sniffed);
+          }
         } else {
           handleHttp1Connection(tlsSocket, record, finish);
         }
@@ -1179,12 +1223,10 @@ function evaluateParity(profile, capture, label) {
     ch.hasX25519MLKEM768 ? "present" : "missing"
   );
   addRow(
-    "Supported groups (head)",
-    compareArraysEqual(fp.tlsCurves, actualGroups.slice(0, fp.tlsCurves.length))
-      ? "PASS"
-      : "DIFF",
+    "Supported groups (exact)",
+    compareArraysEqual(fp.tlsCurves, actualGroups) ? "PASS" : "DIFF",
     fp.tlsCurves.join(","),
-    actualGroups.slice(0, 6).join(",") || "(none)"
+    actualGroups.join(",") || "(none)"
   );
 
   addRow("JA3 hash", "INFO", "go-net-http (varies by runtime)", ch.ja3Hash);
@@ -1324,6 +1366,14 @@ function printReport(report) {
           .map((w) => `s${w.streamId}+=${w.increment}`)
           .join(", ")}`
       );
+    }
+  }
+  if (report.probeSummary) {
+    console.log(`Probe JSON : ${report.probeSummary}`);
+  }
+  if (report.notes && report.notes.length > 0) {
+    for (const note of report.notes) {
+      console.log(`Note       : ${note}`);
     }
   }
   console.log("");
@@ -1477,9 +1527,66 @@ async function runCompareOpenSsl(server, profile) {
   );
 }
 
+async function runProbeCBin(server, profile, binPath) {
+  const startIdx = server.captures.length;
+  const result = await new Promise((resolve, reject) => {
+    const proc = spawn(
+      binPath,
+      [
+        "--wire-probe",
+        `127.0.0.1:${server.port}`,
+        "--wire-probe-host",
+        "daily-cloudcode-pa.googleapis.com",
+        "--wire-probe-insecure",
+      ],
+      { stdio: ["ignore", "pipe", "pipe"] }
+    );
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => {
+      try {
+        proc.kill("SIGKILL");
+      } catch {
+        // ignore
+      }
+      reject(new Error(`Timed out running ${binPath} --wire-probe`));
+    }, 10000);
+    proc.stdout.on("data", (d) => (stdout += d.toString("utf8")));
+    proc.stderr.on("data", (d) => (stderr += d.toString("utf8")));
+    proc.on("error", (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    proc.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, stdout: stdout.trim(), stderr: stderr.trim() });
+    });
+  });
+
+  if (result.code !== 0) {
+    throw new Error(
+      `${binPath} --wire-probe exited ${result.code}: ${result.stderr || result.stdout}`
+    );
+  }
+
+  const cap = await server.waitForCapture(startIdx + 1, 5000);
+  await new Promise((r) => setTimeout(r, 80));
+  const rep = evaluateParity(
+    profile,
+    cap,
+    `Probe: actual C binary (${path.basename(binPath)}) vs Go request_shape.json`
+  );
+  rep.probeSummary = result.stdout || null;
+  rep.notes = [
+    `OpenSSL runtime vs Go crypto/tls: GREASE cipher=${cap.clientHello?.hasGreaseCipher ?? false}, GREASE ext=${cap.clientHello?.hasGreaseExt ?? false} (Go crypto/tls does not emit BoringSSL/Chrome GREASE by default, but extension ordering and TLS record framing differ from Go net/http).`,
+  ];
+  return rep;
+}
+
 function parseArgs(argv) {
   const opts = {
     profile: null,
+    probeCBin: null,
     selfTest: false,
     compareOpenSsl: false,
     listen: false,
@@ -1491,6 +1598,9 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === "--profile" && i + 1 < argv.length) opts.profile = argv[++i];
     else if (a.startsWith("--profile=")) opts.profile = a.slice(10);
+    else if (a === "--probe-c-bin" && i + 1 < argv.length)
+      opts.probeCBin = argv[++i];
+    else if (a.startsWith("--probe-c-bin=")) opts.probeCBin = a.slice(14);
     else if (a === "--self-test") opts.selfTest = true;
     else if (a === "--compare-openssl") opts.compareOpenSsl = true;
     else if (a === "--listen") opts.listen = true;
@@ -1500,13 +1610,17 @@ function parseArgs(argv) {
     else if (a === "--json") opts.json = true;
     else if (a === "--help" || a === "-h") {
       console.log(
-        "Usage: node scripts/verify_ag_wire_parity.mjs [--profile PATH] [--self-test] [--compare-openssl] [--listen] [--max-conns N] [--strict] [--json]"
+        "Usage: node scripts/verify_ag_wire_parity.mjs [--profile PATH] [--probe-c-bin PATH] [--self-test] [--compare-openssl] [--listen] [--max-conns N] [--strict] [--json]"
       );
       process.exit(0);
     }
   }
-  if (!opts.selfTest && !opts.compareOpenSsl && !opts.listen) {
-    opts.selfTest = true;
+  if (!opts.probeCBin && !opts.selfTest && !opts.compareOpenSsl && !opts.listen) {
+    if (fs.existsSync(DEFAULT_C_BIN_PATH)) {
+      opts.probeCBin = DEFAULT_C_BIN_PATH;
+    } else {
+      opts.selfTest = true;
+    }
   }
   return opts;
 }
@@ -1520,11 +1634,30 @@ async function main() {
   );
 
   const certInfo = await generateTempCert();
-  const server = await createCaptureServer(certInfo);
+  const server = await createCaptureServer(certInfo, {
+    rawH2: Boolean(opts.probeCBin && !opts.selfTest),
+  });
   const reports = [];
   let exitCode = 0;
 
   try {
+    if (opts.probeCBin) {
+      const rep = await runProbeCBin(server, profile, opts.probeCBin);
+      reports.push(rep);
+      printReport(rep);
+      if (
+        !rep.capture?.clientHello ||
+        rep.capture.clientHello.error ||
+        !rep.capture?.h2?.sawPreface ||
+        rep.forbiddenHits.length > 0
+      ) {
+        exitCode = 1;
+      }
+      if (opts.strict && rep.rows.some((r) => r.status === "DIFF" || r.status === "FAIL")) {
+        exitCode = 1;
+      }
+    }
+
     if (opts.selfTest) {
       const rep = await runSelfTest(server, profile);
       reports.push(rep);

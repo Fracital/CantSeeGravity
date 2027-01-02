@@ -69,6 +69,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <netdb.h>
 #include <poll.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -27829,12 +27830,272 @@ static bool cli_flag_bool(const char *arg, const char *flag, bool *val_out) {
 	return false;
 }
 
+static bool wire_probe_parse_host_port(
+	const char *spec,
+	char *host_out,
+	size_t host_cap,
+	uint16_t *port_out
+) {
+	if (!spec || !host_out || host_cap == 0u || !port_out) return false;
+	host_out[0] = '\0';
+	*port_out = 0u;
+	const char *port_str = NULL;
+	if (spec[0] == '[') {
+		const char *rb = strchr(spec, ']');
+		if (!rb || rb[1] != ':') return false;
+		size_t hlen = (size_t)(rb - (spec + 1));
+		if (hlen == 0u || hlen >= host_cap) return false;
+		memcpy(host_out, spec + 1, hlen);
+		host_out[hlen] = '\0';
+		port_str = rb + 2;
+	} else {
+		const char *colon = strrchr(spec, ':');
+		if (!colon || colon == spec) return false;
+		size_t hlen = (size_t)(colon - spec);
+		if (hlen == 0u || hlen >= host_cap) return false;
+		memcpy(host_out, spec, hlen);
+		host_out[hlen] = '\0';
+		port_str = colon + 1;
+	}
+	if (!is_digits_port(port_str)) return false;
+	long p = strtol(port_str, NULL, 10);
+	if (p <= 0 || p > 65535) return false;
+	*port_out = (uint16_t)p;
+	return true;
+}
+
+static int wire_probe_tcp_connect(const char *host, uint16_t port) {
+	char port_str[16];
+	snprintf(port_str, sizeof(port_str), "%u", (unsigned int)port);
+	struct addrinfo hints;
+	memset(&hints, 0, sizeof(hints));
+	hints.ai_socktype = SOCK_STREAM;
+	hints.ai_family = AF_UNSPEC;
+	struct addrinfo *res = NULL;
+	if (getaddrinfo(host, port_str, &hints, &res) != 0) return -1;
+	int fd = -1;
+	for (struct addrinfo *it = res; it != NULL; it = it->ai_next) {
+		int cand = socket(it->ai_family, it->ai_socktype, it->ai_protocol);
+		if (cand < 0) continue;
+		if (connect(cand, it->ai_addr, it->ai_addrlen) == 0) {
+			fd = cand;
+			break;
+		}
+		close(cand);
+	}
+	freeaddrinfo(res);
+	return fd;
+}
+
+static int wire_probe_dial_with_sni(
+	csg_tls_h2_conn_t *conn,
+	const csg_tls_openssl_t *ossl,
+	const csg_provider_spec_t *spec,
+	const char *dial_host,
+	uint16_t dial_port,
+	const char *sni_host,
+	bool verify_peer
+) {
+	if (strcmp(dial_host, sni_host) == 0) {
+		return csg_tls_h2_dial(conn, ossl, spec, dial_host, dial_port, verify_peer);
+	}
+	memset(conn, 0, sizeof(*conn));
+	conn->ossl = ossl;
+	conn->fd = -1;
+	conn->next_stream_id = 1u;
+	const void *method = ossl->TLS_client_method();
+	if (!method) return CSG_TLS_H2_ERR_SSL_CTX;
+	void *ctx = ossl->SSL_CTX_new(method);
+	if (!ctx) return CSG_TLS_H2_ERR_SSL_CTX;
+	conn->ssl_ctx = ctx;
+	int rc = csg_tls_ctx_configure_fingerprint(ossl, ctx, &spec->fingerprint, verify_peer);
+	if (rc != CSG_TLS_H2_OK) {
+		csg_tls_h2_close(conn);
+		return rc;
+	}
+	int fd = wire_probe_tcp_connect(dial_host, dial_port);
+	if (fd < 0) {
+		csg_tls_h2_close(conn);
+		return CSG_TLS_H2_ERR_SOCKET;
+	}
+	conn->fd = fd;
+	void *ssl = ossl->SSL_new(ctx);
+	if (!ssl) {
+		csg_tls_h2_close(conn);
+		return CSG_TLS_H2_ERR_HANDSHAKE;
+	}
+	conn->ssl = ssl;
+	if (ossl->SSL_set_fd(ssl, fd) != 1) {
+		csg_tls_h2_close(conn);
+		return CSG_TLS_H2_ERR_HANDSHAKE;
+	}
+	char sni_buf[256];
+	size_t slen = strlen(sni_host);
+	if (slen == 0u || slen >= sizeof(sni_buf)) {
+		csg_tls_h2_close(conn);
+		return CSG_TLS_H2_ERR_ARG;
+	}
+	memcpy(sni_buf, sni_host, slen + 1u);
+	if (ossl->SSL_ctrl(ssl, CSG_SSL_CTRL_SET_TLSEXT_HOSTNAME, CSG_TLSEXT_NAMETYPE_host_name, sni_buf) != 1) {
+		csg_tls_h2_close(conn);
+		return CSG_TLS_H2_ERR_HANDSHAKE;
+	}
+	if (ossl->SSL_connect(ssl) != 1) {
+		csg_tls_h2_close(conn);
+		return CSG_TLS_H2_ERR_HANDSHAKE;
+	}
+	const unsigned char *alpn_data = NULL;
+	unsigned int alpn_len = 0u;
+	ossl->SSL_get0_alpn_selected(ssl, &alpn_data, &alpn_len);
+	if (alpn_data && alpn_len > 0u) {
+		size_t copy = alpn_len < sizeof(conn->negotiated_alpn) - 1u ? alpn_len : sizeof(conn->negotiated_alpn) - 1u;
+		memcpy(conn->negotiated_alpn, alpn_data, copy);
+		conn->negotiated_alpn[copy] = '\0';
+	}
+	const char *ver = ossl->SSL_get_version(ssl);
+	if (ver) snprintf(conn->tls_version, sizeof(conn->tls_version), "%s", ver);
+	const void *cipher = ossl->SSL_get_current_cipher(ssl);
+	if (cipher) {
+		const char *cname = ossl->SSL_CIPHER_get_name(cipher);
+		if (cname) snprintf(conn->tls_cipher, sizeof(conn->tls_cipher), "%s", cname);
+	}
+	return CSG_TLS_H2_OK;
+}
+
+static int run_wire_probe(const char *target, const char *sni_host, bool insecure) {
+	char dial_host[256];
+	uint16_t dial_port = 0u;
+	if (!wire_probe_parse_host_port(target, dial_host, sizeof(dial_host), &dial_port)) {
+		fprintf(stderr, "{\"ok\":false,\"error\":\"invalid --wire-probe target\"}\n");
+		return 1;
+	}
+	if (!sni_host || sni_host[0] == '\0') {
+		sni_host = "daily-cloudcode-pa.googleapis.com";
+	}
+	const csg_provider_spec_t *spec = csg_provider_get(CSG_PROVIDER_ANTIGRAVITY);
+	if (!spec) {
+		fprintf(stderr, "{\"ok\":false,\"error\":\"missing antigravity provider spec\"}\n");
+		return 1;
+	}
+	csg_tls_openssl_t ossl;
+	int rc = csg_tls_openssl_load(&ossl);
+	if (rc != CSG_TLS_H2_OK) {
+		fprintf(stderr, "{\"ok\":false,\"error\":\"%s\"}\n", csg_tls_h2_strerror(rc));
+		return 1;
+	}
+	csg_tls_h2_conn_t conn;
+	rc = wire_probe_dial_with_sni(&conn, &ossl, spec, dial_host, dial_port, sni_host, !insecure);
+	if (rc != CSG_TLS_H2_OK) {
+		fprintf(stderr, "{\"ok\":false,\"error\":\"%s\"}\n", csg_tls_h2_strerror(rc));
+		csg_tls_openssl_unload(&ossl);
+		return 1;
+	}
+	uint8_t preface[256];
+	size_t preface_len = 0u;
+	rc = csg_h2_build_connection_preface(&spec->fingerprint, preface, sizeof(preface), &preface_len);
+	if (rc != CSG_TLS_H2_OK) {
+		fprintf(stderr, "{\"ok\":false,\"error\":\"%s\"}\n", csg_tls_h2_strerror(rc));
+		csg_tls_h2_close(&conn);
+		csg_tls_openssl_unload(&ossl);
+		return 1;
+	}
+	rc = csg_tls_h2_send_all(&conn, preface, preface_len);
+	if (rc != CSG_TLS_H2_OK) {
+		fprintf(stderr, "{\"ok\":false,\"error\":\"%s\"}\n", csg_tls_h2_strerror(rc));
+		csg_tls_h2_close(&conn);
+		csg_tls_openssl_unload(&ossl);
+		return 1;
+	}
+	char ag_ua[256];
+	build_ag_user_agent(ag_ua, sizeof(ag_ua));
+	csg_h2_pseudo_headers_t pseudo = {
+		.method = "POST",
+		.authority = sni_host,
+		.scheme = "https",
+		.path = "/v1internal:streamGenerateContent?alt=sse"
+	};
+	csg_header_list_t hdrs;
+	memset(&hdrs, 0, sizeof(hdrs));
+	snprintf(hdrs.items[0].name, sizeof(hdrs.items[0].name), "Content-Type");
+	snprintf(hdrs.items[0].value, sizeof(hdrs.items[0].value), "application/json");
+	snprintf(hdrs.items[1].name, sizeof(hdrs.items[1].name), "Accept");
+	snprintf(hdrs.items[1].value, sizeof(hdrs.items[1].value), "text/event-stream");
+	snprintf(hdrs.items[2].name, sizeof(hdrs.items[2].name), "User-Agent");
+	snprintf(hdrs.items[2].value, sizeof(hdrs.items[2].value), "%s", ag_ua);
+	snprintf(hdrs.items[3].name, sizeof(hdrs.items[3].name), "Authorization");
+	snprintf(hdrs.items[3].value, sizeof(hdrs.items[3].value), "Bearer probe-redacted");
+	snprintf(hdrs.items[4].name, sizeof(hdrs.items[4].name), "Accept-Encoding");
+	snprintf(hdrs.items[4].value, sizeof(hdrs.items[4].value), "gzip");
+	hdrs.count = 5u;
+
+	uint8_t hpack_buf[1024];
+	size_t hpack_len = 0u;
+	rc = csg_h2_hpack_encode_headers(&spec->fingerprint, &pseudo, &hdrs, hpack_buf, sizeof(hpack_buf), &hpack_len);
+	if (rc != CSG_TLS_H2_OK) {
+		fprintf(stderr, "{\"ok\":false,\"error\":\"%s\"}\n", csg_tls_h2_strerror(rc));
+		csg_tls_h2_close(&conn);
+		csg_tls_openssl_unload(&ossl);
+		return 1;
+	}
+	uint8_t frame_buf[1152];
+	size_t frame_len = 0u;
+	rc = csg_h2_build_headers_frame(
+		1u,
+		(uint8_t)(CSG_H2_FLAG_END_HEADERS | CSG_H2_FLAG_END_STREAM),
+		hpack_buf,
+		hpack_len,
+		frame_buf,
+		sizeof(frame_buf),
+		&frame_len
+	);
+	if (rc != CSG_TLS_H2_OK) {
+		fprintf(stderr, "{\"ok\":false,\"error\":\"%s\"}\n", csg_tls_h2_strerror(rc));
+		csg_tls_h2_close(&conn);
+		csg_tls_openssl_unload(&ossl);
+		return 1;
+	}
+	rc = csg_tls_h2_send_all(&conn, frame_buf, frame_len);
+	if (rc != CSG_TLS_H2_OK) {
+		fprintf(stderr, "{\"ok\":false,\"error\":\"%s\"}\n", csg_tls_h2_strerror(rc));
+		csg_tls_h2_close(&conn);
+		csg_tls_openssl_unload(&ossl);
+		return 1;
+	}
+
+	struct pollfd pfd;
+	pfd.fd = conn.fd;
+	pfd.events = POLLIN;
+	pfd.revents = 0;
+	if (poll(&pfd, 1, 2000) > 0 && (pfd.revents & POLLIN) != 0) {
+		uint8_t rx[1024];
+		size_t nread = 0u;
+		(void)csg_tls_h2_recv(&conn, rx, sizeof(rx), &nread);
+	}
+
+	char alpn_esc[64];
+	char ver_esc[64];
+	char cipher_esc[192];
+	json_escape_into(conn.negotiated_alpn, alpn_esc, sizeof(alpn_esc));
+	json_escape_into(conn.tls_version, ver_esc, sizeof(ver_esc));
+	json_escape_into(conn.tls_cipher, cipher_esc, sizeof(cipher_esc));
+	printf("{\"ok\":true,\"alpn\":\"%s\",\"tlsVersion\":\"%s\",\"tlsCipher\":\"%s\",\"prefaceBytes\":%zu}\n",
+	       alpn_esc, ver_esc, cipher_esc, preface_len);
+	fflush(stdout);
+
+	csg_tls_h2_close(&conn);
+	csg_tls_openssl_unload(&ossl);
+	return 0;
+}
+
 int main(int argc, char **argv) {
 	volatile const char *agy_feature_marker = k_agy_feature_marker;
 	if (!agy_feature_marker || agy_feature_marker[0] == '\0') return 1;
 	const char *bind_host = "127.0.0.1";
 	uint16_t port = 3000u;
 	const char *mcp_bin = "/home/dev/.local/bin/holywisp-mcp";
+	const char *wire_probe_target = NULL;
+	const char *wire_probe_host = "daily-cloudcode-pa.googleapis.com";
+	bool wire_probe_insecure = false;
 
 	for (int i = 1; i < argc; i++) {
 		const char *val = NULL;
@@ -27846,6 +28107,12 @@ int main(int argc, char **argv) {
 			port = (uint16_t)atoi(val);
 		} else if (cli_flag_val(argc, argv, &i, "--mcp-bin", &val)) {
 			mcp_bin = val;
+		} else if (cli_flag_val(argc, argv, &i, "--wire-probe", &val)) {
+			wire_probe_target = val;
+		} else if (cli_flag_val(argc, argv, &i, "--wire-probe-host", &val)) {
+			wire_probe_host = val;
+		} else if (cli_flag_bool(argv[i], "--wire-probe-insecure", &bval)) {
+			wire_probe_insecure = bval;
 		} else if (cli_flag_val(argc, argv, &i, "--http_server_port", &val)) {
 			port = (uint16_t)atoi(val);
 		} else if (cli_flag_val(argc, argv, &i, "--https_server_port", &val)) {
@@ -27882,6 +28149,10 @@ int main(int argc, char **argv) {
 		} else if (strncmp(argv[i], "--", 2u) == 0) {
 			fprintf(stderr, "csg_orch_daemon: ignoring unknown flag: %s\n", argv[i]);
 		}
+	}
+	if (wire_probe_target && wire_probe_target[0] != '\0') {
+		signal(SIGPIPE, SIG_IGN);
+		return run_wire_probe(wire_probe_target, wire_probe_host, wire_probe_insecure);
 	}
 	if (g_ls_lockfile_mode) {
 		g_ls_write_discovery = true;
