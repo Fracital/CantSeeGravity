@@ -36,6 +36,9 @@ const MODULES = [
   "dm_fnv_simd",
   "dm_line_simd",
   "dm_grep_simd",
+  "dm_hmac_simd",
+  "dm_xxh64_simd",
+  "dm_utf16_simd",
 ];
 
 const enc = new TextEncoder();
@@ -2158,6 +2161,319 @@ async function testGrep(wasmBytes) {
   };
 }
 
+async function testHmac(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, hmac_sha256 } = instance.exports;
+  ensureMem(memory, 262144);
+
+  const hexOf = (ptr, len) => Buffer.from(new Uint8Array(memory.buffer, ptr, len)).toString("hex");
+  const cases = [
+    {
+      name: "rfc4231-tc1",
+      key: new Uint8Array(20).fill(0x0b),
+      msg: enc.encode("Hi There"),
+      exp: "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7",
+    },
+    {
+      name: "rfc4231-tc2",
+      key: enc.encode("Jefe"),
+      msg: enc.encode("what do ya want for nothing?"),
+      exp: "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
+    },
+    {
+      name: "rfc4231-tc3",
+      key: new Uint8Array(20).fill(0xaa),
+      msg: new Uint8Array(50).fill(0xdd),
+      exp: "773ea91e36800e46854db8ebd09181a72959098b3ef8c122d9635514ced565fe",
+    },
+    {
+      name: "rfc4231-tc6-longkey",
+      key: new Uint8Array(131).fill(0xaa),
+      msg: enc.encode("Test Using Larger Than Block-Size Key - Hash Key First"),
+      exp: "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54",
+    },
+    {
+      name: "key-64-exact",
+      key: new Uint8Array(64).fill(0x5a),
+      msg: enc.encode("exact block size key"),
+      exp: crypto.createHmac("sha256", new Uint8Array(64).fill(0x5a)).update("exact block size key").digest("hex"),
+    },
+    {
+      name: "empty-key-and-msg",
+      key: new Uint8Array(0),
+      msg: new Uint8Array(0),
+      exp: crypto.createHmac("sha256", new Uint8Array(0)).update(new Uint8Array(0)).digest("hex"),
+    },
+  ];
+
+  // Caller buffers strictly at offset >= 1024 (scratch occupies 0..1023).
+  for (let align = 0; align < 16; align++) {
+    for (const tc of cases) {
+      const kPtr = 1024 + align;
+      const mPtr = 2048 + align;
+      const oPtr = 4096 + align;
+      writeBytes(memory, kPtr, tc.key);
+      writeBytes(memory, mPtr, tc.msg);
+      const ret = hmac_sha256(kPtr, tc.key.length, mPtr, tc.msg.length, oPtr);
+      assert.equal(ret, 32, `${tc.name} return code align=${align}`);
+      assert.equal(hexOf(oPtr, 32), tc.exp, `${tc.name} digest align=${align}`);
+      tests++;
+    }
+  }
+
+  // Negative lengths return -1.
+  assert.equal(hmac_sha256(1024, -1, 2048, 0, 4096), -1);
+  assert.equal(hmac_sha256(1024, 0, 2048, -1, 4096), -1);
+  tests += 2;
+
+  // Verify caller buffer right at 1024 does not collide with scratch.
+  {
+    const key = new Uint8Array(16).fill(0x42);
+    const msg = new Uint8Array(1024);
+    for (let i = 0; i < msg.length; i++) msg[i] = (i * 31 + 7) & 0xff;
+    const exp = crypto.createHmac("sha256", key).update(msg).digest("hex");
+    writeBytes(memory, 1024, key);
+    writeBytes(memory, 1040, msg);
+    const ret = hmac_sha256(1024, key.length, 1040, msg.length, 2064);
+    assert.equal(ret, 32);
+    assert.equal(hexOf(2064, 32), exp);
+    tests++;
+  }
+
+  // Benchmark (MB/s) on 64 KiB message.
+  const benchLen = 65536;
+  const benchKey = new Uint8Array(32).fill(0x3c);
+  const benchMsg = new Uint8Array(benchLen);
+  for (let i = 0; i < benchLen; i++) benchMsg[i] = (i * 17 + 5) & 0xff;
+  writeBytes(memory, 1024, benchKey);
+  writeBytes(memory, 2048, benchMsg);
+  const benchExp = crypto.createHmac("sha256", benchKey).update(benchMsg).digest("hex");
+  const iters = 100;
+  const t0 = performance.now();
+  let lastRet = 0;
+  for (let r = 0; r < iters; r++) lastRet = hmac_sha256(1024, benchKey.length, 2048, benchLen, 1024 + 64);
+  const dt = (performance.now() - t0) / 1000;
+  assert.equal(lastRet, 32);
+  assert.equal(hexOf(1024 + 64, 32), benchExp);
+  const mbs = (benchLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: { hmac_sha256_mbs: mbs.toFixed(1) },
+  };
+}
+
+async function testXxh64(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, xxh64 } = instance.exports;
+  ensureMem(memory, 262144);
+
+  const P1 = 0x9e3779b185ebca87n;
+  const P2 = 0xc2b2ae3d27d4eb4fn;
+  const P3 = 0x165667b19e3779f9n;
+  const P4 = 0x85ebca77c2b2ae63n;
+  const P5 = 0x27d4eb2f165667c5n;
+  const U64 = (x) => BigInt.asUintN(64, x);
+  const rotl64 = (x, r) => U64((x << BigInt(r)) | (x >> BigInt(64 - r)));
+  const round = (acc, input) => U64(rotl64(U64(acc + U64(input * P2)), 31) * P1);
+  const mergeRound = (acc, val) => U64(U64((acc ^ round(0n, val)) * P1) + P4);
+  const readU64LE = (buf, off) => {
+    let v = 0n;
+    for (let k = 7; k >= 0; k--) v = (v << 8n) | BigInt(buf[off + k]);
+    return v;
+  };
+  const readU32LE = (buf, off) =>
+    BigInt((buf[off] | (buf[off + 1] << 8) | (buf[off + 2] << 16) | (buf[off + 3] << 24)) >>> 0);
+  const refXxh64 = (bytes, seed = 0n) => {
+    const s = U64(seed);
+    let h;
+    let i = 0;
+    if (bytes.length >= 32) {
+      let v1 = U64(s + P1 + P2);
+      let v2 = U64(s + P2);
+      let v3 = s;
+      let v4 = U64(s - P1);
+      while (i <= bytes.length - 32) {
+        v1 = round(v1, readU64LE(bytes, i));
+        v2 = round(v2, readU64LE(bytes, i + 8));
+        v3 = round(v3, readU64LE(bytes, i + 16));
+        v4 = round(v4, readU64LE(bytes, i + 24));
+        i += 32;
+      }
+      h = U64(rotl64(v1, 1) + rotl64(v2, 7) + rotl64(v3, 12) + rotl64(v4, 18));
+      h = mergeRound(h, v1);
+      h = mergeRound(h, v2);
+      h = mergeRound(h, v3);
+      h = mergeRound(h, v4);
+    } else {
+      h = U64(s + P5);
+    }
+    h = U64(h + BigInt(bytes.length));
+    while (i + 8 <= bytes.length) {
+      h = U64(U64(rotl64(U64(h ^ round(0n, readU64LE(bytes, i))), 27) * P1) + P4);
+      i += 8;
+    }
+    if (i + 4 <= bytes.length) {
+      h = U64(U64(rotl64(U64(h ^ U64(readU32LE(bytes, i) * P1)), 23) * P2) + P3);
+      i += 4;
+    }
+    while (i < bytes.length) {
+      h = U64(rotl64(U64(h ^ U64(BigInt(bytes[i]) * P5)), 11) * P1);
+      i++;
+    }
+    h = U64(h ^ (h >> 33n));
+    h = U64(h * P2);
+    h = U64(h ^ (h >> 29n));
+    h = U64(h * P3);
+    return U64(h ^ (h >> 32n));
+  };
+
+  // Canonical XXH64 vectors.
+  const vecs = [
+    ["", 0n, 0xef46db3751d8e999n],
+    ["abc", 0n, 0x44bc2cf5ad770999n],
+    ["", 0x9e3779b185ebca87n, refXxh64(new Uint8Array(0), 0x9e3779b185ebca87n)],
+    ["The quick brown fox jumps over the lazy dog", 0n, refXxh64(enc.encode("The quick brown fox jumps over the lazy dog"), 0n)],
+  ];
+  for (let align = 0; align < 16; align++) {
+    for (const [str, seed, exp] of vecs) {
+      const b = enc.encode(str);
+      const ptr = 1024 + align;
+      writeBytes(memory, ptr, b);
+      const got = U64(xxh64(BigInt.asIntN(64, seed), ptr, b.length));
+      assert.equal(got, exp, `xxh64 vec="${str}" seed=${seed.toString(16)} align=${align}`);
+      tests++;
+    }
+  }
+
+  // Boundary sweep 0..130 bytes (covers <32B, exact 32B, >32B stripes, 8B, 4B, 1B tails).
+  for (let len = 0; len <= 130; len++) {
+    const data = new Uint8Array(len);
+    for (let i = 0; i < len; i++) data[i] = (i * 73 + 19) & 0xff;
+    const ptr = 1024 + (len & 15);
+    writeBytes(memory, ptr, data);
+    assert.equal(U64(xxh64(0n, ptr, len)), refXxh64(data, 0n), `xxh64 len=${len} seed=0`);
+    assert.equal(
+      U64(xxh64(BigInt.asIntN(64, 0x123456789abcdef0n), ptr, len)),
+      refXxh64(data, 0x123456789abcdef0n),
+      `xxh64 len=${len} seed=0x123456789abcdef0`,
+    );
+    tests += 2;
+  }
+
+  // Benchmark (MB/s) on 128 KiB buffer.
+  const benchLen = 131072;
+  const benchBuf = new Uint8Array(benchLen);
+  for (let i = 0; i < benchLen; i++) benchBuf[i] = (i * 29 + 11) & 0xff;
+  writeBytes(memory, 1024, benchBuf);
+  const expBench = refXxh64(benchBuf, 0n);
+  const iters = 400;
+  const t0 = performance.now();
+  let gotBench = 0n;
+  for (let r = 0; r < iters; r++) gotBench = xxh64(0n, 1024, benchLen);
+  const dt = (performance.now() - t0) / 1000;
+  assert.equal(U64(gotBench), expBench);
+  const mbs = (benchLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: { xxh64_mbs: mbs.toFixed(1) },
+  };
+}
+
+async function testUtf16(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, utf8_to_utf16_len, count_codepoints } = instance.exports;
+  ensureMem(memory, 262144);
+
+  const validCases = [
+    "",
+    "a",
+    "hello world",
+    "a".repeat(16),
+    "a".repeat(17),
+    "a".repeat(15) + "é" + "b".repeat(16),
+    "café naïve",
+    "€100 中文",
+    "😀",
+    "🚀🎉🔥",
+    "a".repeat(16) + "😀" + "z".repeat(15) + "𝄞",
+    "mix: é € 😀 𝄞 end",
+  ];
+  for (let align = 0; align < 16; align++) {
+    for (const s of validCases) {
+      const b = enc.encode(s);
+      const ptr = 1024 + align;
+      writeBytes(memory, ptr, b);
+      assert.equal(utf8_to_utf16_len(ptr, b.length), s.length, `utf8_to_utf16_len align=${align} str=${s}`);
+      assert.equal(count_codepoints(ptr, b.length), [...s].length, `count_codepoints align=${align} str=${s}`);
+      tests += 2;
+    }
+  }
+
+  // Negative lengths.
+  assert.equal(utf8_to_utf16_len(1024, -1), -1);
+  assert.equal(count_codepoints(1024, -1), 0);
+  tests += 2;
+
+  // Invalid UTF-8 sequences must return -1 from utf8_to_utf16_len.
+  const invalidCases = [
+    [0x80], // stray continuation
+    [0xbf], // stray continuation
+    [0xc0, 0xaf], // overlong 2-byte
+    [0xc1, 0xbf], // overlong 2-byte
+    [0xc2], // truncated 2-byte
+    [0xe0, 0x80, 0xaf], // overlong 3-byte
+    [0xe0, 0x9f, 0xbf], // overlong 3-byte
+    [0xe2, 0x82], // truncated 3-byte
+    [0xed, 0xa0, 0x80], // UTF-16 high surrogate U+D800
+    [0xed, 0xbf, 0xbf], // UTF-16 low surrogate U+DFFF
+    [0xf0, 0x80, 0x80, 0xaf], // overlong 4-byte
+    [0xf0, 0x9f, 0x98], // truncated 4-byte
+    [0xf4, 0x90, 0x80, 0x80], // > U+10FFFF
+    [0xf5, 0x80, 0x80, 0x80], // invalid lead
+    [0xff], // invalid lead
+    [...new Array(16).fill(0x61), 0xed, 0xa0, 0x80], // invalid after SIMD ASCII chunk
+  ];
+  for (let i = 0; i < invalidCases.length; i++) {
+    const b = new Uint8Array(invalidCases[i]);
+    const ptr = 1024 + (i & 15);
+    writeBytes(memory, ptr, b);
+    assert.equal(utf8_to_utf16_len(ptr, b.length), -1, `invalid utf8 case ${i}`);
+    tests++;
+  }
+
+  // Benchmarks (MB/s) on 128 KiB buffer (pure ASCII + mixed UTF-8).
+  const benchLen = 131072;
+  const asciiBuf = new Uint8Array(benchLen).fill(0x61);
+  writeBytes(memory, 1024, asciiBuf);
+  const iters = 400;
+  let t0 = performance.now();
+  let gotLen = 0;
+  for (let r = 0; r < iters; r++) gotLen = utf8_to_utf16_len(1024, benchLen);
+  let dt = (performance.now() - t0) / 1000;
+  assert.equal(gotLen, benchLen);
+  const u16Mbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  t0 = performance.now();
+  let gotCp = 0;
+  for (let r = 0; r < iters; r++) gotCp = count_codepoints(1024, benchLen);
+  dt = (performance.now() - t0) / 1000;
+  assert.equal(gotCp, benchLen);
+  const cpMbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      utf8_to_utf16_len_mbs: u16Mbps.toFixed(1),
+      count_codepoints_mbs: cpMbps.toFixed(1),
+    },
+  };
+}
+
 async function main() {
   const runTests = process.argv.includes("--test");
   const built = buildAll();
@@ -2182,6 +2498,9 @@ async function main() {
   const fnv = await testFnv(byName.get("dm_fnv_simd"));
   const line = await testLine(byName.get("dm_line_simd"));
   const grep = await testGrep(byName.get("dm_grep_simd"));
+  const hmac = await testHmac(byName.get("dm_hmac_simd"));
+  const xxh = await testXxh64(byName.get("dm_xxh64_simd"));
+  const utf16 = await testUtf16(byName.get("dm_utf16_simd"));
 
   const totalTests =
     sse.tests +
@@ -2201,7 +2520,10 @@ async function main() {
     hex.tests +
     fnv.tests +
     line.tests +
-    grep.tests;
+    grep.tests +
+    hmac.tests +
+    xxh.tests +
+    utf16.tests;
   process.stdout.write("\n--- Test & Benchmark Summary ---\n");
   process.stdout.write(
     `dm_sse_simd.wasm      ${String(byName.get("dm_sse_simd").length).padStart(5)} B | tests: ${String(sse.tests).padStart(3)} | scan_sse_events: ${sse.bench.scan_sse_events_mbs} MB/s | escape_json_str: ${sse.bench.escape_json_str_mbs} MB/s\n`,
@@ -2256,6 +2578,15 @@ async function main() {
   );
   process.stdout.write(
     `dm_grep_simd.wasm     ${String(byName.get("dm_grep_simd").length).padStart(5)} B | tests: ${String(grep.tests).padStart(3)} | memmem_exact: ${grep.bench.memmem_exact_mbs} MB/s | count_matches: ${grep.bench.count_matches_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_hmac_simd.wasm     ${String(byName.get("dm_hmac_simd").length).padStart(5)} B | tests: ${String(hmac.tests).padStart(3)} | hmac_sha256: ${hmac.bench.hmac_sha256_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_xxh64_simd.wasm    ${String(byName.get("dm_xxh64_simd").length).padStart(5)} B | tests: ${String(xxh.tests).padStart(3)} | xxh64: ${xxh.bench.xxh64_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_utf16_simd.wasm    ${String(byName.get("dm_utf16_simd").length).padStart(5)} B | tests: ${String(utf16.tests).padStart(3)} | utf8_to_utf16_len: ${utf16.bench.utf8_to_utf16_len_mbs} MB/s | count_codepoints: ${utf16.bench.count_codepoints_mbs} MB/s\n`,
   );
   process.stdout.write(`total passed: ${totalTests}\n`);
 }

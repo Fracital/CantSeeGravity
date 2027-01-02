@@ -69,6 +69,9 @@ typedef struct csg_ls_rpc_entry {
 	uint16_t    resp_field_count;
 } csg_ls_rpc_entry_t;
 
+#define CSG_LS_MAX_DISABLED_AGENTS 16u
+#define CSG_LS_MAX_DISMISSED_NUX   16u
+
 typedef struct csg_ls_rpc_ctx {
 	csg_account_store_t *accounts;
 	int64_t              now_sec;
@@ -86,8 +89,19 @@ typedef struct csg_ls_rpc_ctx {
 	uint32_t             conversations_forked;
 	uint32_t             agent_turns_cancelled;
 	uint32_t             notification_count;
+	uint32_t             disabled_agent_count;
+	uint32_t             nux_events_dismissed;
+	uint32_t             skills_deleted;
+	uint32_t             env_names_generated;
+	uint32_t             commit_messages_generated;
+	uint32_t             code_action_diffs_served;
+	uint32_t             input_completions_served;
+	uint32_t             generator_metadata_queries;
 	bool                 logged_in;
 	char                 last_arg[128];
+	char                 last_dismissed_nux[64];
+	char                 disabled_agents[CSG_LS_MAX_DISABLED_AGENTS][64];
+	char                 dismissed_nux_ids[CSG_LS_MAX_DISMISSED_NUX][64];
 } csg_ls_rpc_ctx_t;
 
 void csg_ls_rpc_ctx_init(csg_ls_rpc_ctx_t *ctx, csg_account_store_t *accounts, int64_t now_sec);

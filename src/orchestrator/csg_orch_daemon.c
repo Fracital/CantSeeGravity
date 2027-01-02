@@ -1223,7 +1223,7 @@ static void handle_owner_login(
 		send_owner_json(cfd, 400, "Bad Request", NULL, "{\"ok\":false,\"error\":\"invalid_body\"}");
 		return;
 	}
-	char cand[256] = "";
+	char cand[512] = "";
 	bool got_cand = false;
 	char auth_hdr[512] = "";
 	if (extract_http_header(small_req, "Authorization", auth_hdr, sizeof(auth_hdr)) &&
@@ -5950,7 +5950,9 @@ static size_t render_firejail_jails_json(char *out, size_t cap) {
 			c->nonewprivs ? "true" : "false"
 		));
 	}
-	clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"workspaceProjects\":["));
+	if (pos + 24u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"workspaceProjects\":["));
+	}
 	{
 		const char *home = getenv("HOME");
 		if (!home || home[0] != '/') home = "/home/dev";
@@ -16746,6 +16748,109 @@ static bool handle_ls_get_server_configuration(int cfd, bool req_is_json) {
 	return true;
 }
 
+static void csg_resolve_active_workspace_root(char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	out[0] = '\0';
+	const char *env_ws = getenv("CSG_WORKSPACE_ROOT");
+	if (env_ws && env_ws[0] == '/' && strstr(env_ws, "..") == NULL) {
+		char real_buf[PATH_MAX];
+		if (realpath(env_ws, real_buf) != NULL) {
+			struct stat st;
+			if (stat(real_buf, &st) == 0 && S_ISDIR(st.st_mode)) {
+				snprintf(out, cap, "%s", real_buf);
+				return;
+			}
+		}
+	}
+	if (getcwd(out, cap) != NULL && out[0] == '/') {
+		size_t n = strlen(out);
+		while (n > 1u && out[n - 1u] == '/') out[--n] = '\0';
+		return;
+	}
+	const char *home = getenv("HOME");
+	if (home && home[0] == '/') {
+		snprintf(out, cap, "%s", home);
+	} else {
+		snprintf(out, cap, "/home/dev");
+	}
+}
+
+static void csg_read_git_branch_from_root(const char *root, char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	out[0] = '\0';
+	if (!root || root[0] != '/') return;
+	char head_path[PATH_MAX];
+	int hn = snprintf(head_path, sizeof(head_path), "%s/.git/HEAD", root);
+	if (hn <= 0 || (size_t)hn >= sizeof(head_path)) return;
+	FILE *fp = fopen(head_path, "r");
+	if (!fp) return;
+	char line[256] = "";
+	if (fgets(line, sizeof(line), fp) != NULL) {
+		size_t len = strlen(line);
+		while (len > 0u && (line[len - 1u] == '\n' || line[len - 1u] == '\r' || line[len - 1u] == ' ')) {
+			line[--len] = '\0';
+		}
+		if (strncmp(line, "ref: refs/heads/", 16u) == 0) {
+			snprintf(out, cap, "%s", line + 16u);
+		} else if (strncmp(line, "ref: ", 5u) == 0) {
+			snprintf(out, cap, "%s", line + 5u);
+		} else if (len >= 7u) {
+			snprintf(out, cap, "%.12s", line);
+		}
+	}
+	fclose(fp);
+}
+
+static bool handle_ls_get_workspace_infos(int cfd, bool req_is_json) {
+	char root[PATH_MAX] = "";
+	csg_resolve_active_workspace_root(root, sizeof(root));
+	char uri[PATH_MAX + 16u] = "";
+	if (root[0] == '/') {
+		snprintf(uri, sizeof(uri), "file://%s", root);
+	} else {
+		snprintf(uri, sizeof(uri), "file:///%s", root);
+	}
+	char branch[256] = "";
+	csg_read_git_branch_from_root(root, branch, sizeof(branch));
+
+	if (req_is_json) {
+		csg_dyn_buf_t b = {0};
+		csg_dyn_append_str(&b, "{\"workspaceInfos\":[{\"workspaceUri\":");
+		csg_dyn_append_json_str(&b, uri);
+		csg_dyn_append_str(&b, ",\"rootPath\":");
+		csg_dyn_append_json_str(&b, root);
+		csg_dyn_append_str(&b, ",\"gitBranch\":");
+		csg_dyn_append_json_str(&b, branch);
+		csg_dyn_append_str(&b, "}],\"workspaceUri\":");
+		csg_dyn_append_json_str(&b, uri);
+		csg_dyn_append_str(&b, ",\"rootPath\":");
+		csg_dyn_append_json_str(&b, root);
+		csg_dyn_append_str(&b, ",\"gitBranch\":");
+		csg_dyn_append_json_str(&b, branch);
+		csg_dyn_append_str(&b, "}");
+		send_http(cfd, 200, "OK", "application/json; charset=utf-8", b.data, b.len);
+		free(b.data);
+		return true;
+	}
+
+	uint8_t inner[PATH_MAX + 512u];
+	csg_pb_writer_t iw;
+	csg_pb_writer_init(&iw, inner, sizeof(inner));
+	csg_pb_write_string(&iw, 1u, uri);
+	csg_pb_write_string(&iw, 2u, root);
+	if (branch[0] != '\0') {
+		csg_pb_write_string(&iw, 3u, branch);
+	}
+
+	csg_dyn_buf_t b = {0};
+	if (!iw.overflow && iw.pos > 0u) {
+		csg_dyn_append_pb_bytes(&b, 1u, inner, iw.pos);
+	}
+	send_http(cfd, 200, "OK", "application/proto", b.data, b.len);
+	free(b.data);
+	return true;
+}
+
 static bool handle_ls_get_all_trajectories(int cfd, bool req_is_json) {
 	char db_path[1024];
 	(void)csg_conv_db_path(db_path, sizeof(db_path));
@@ -19808,6 +19913,125 @@ static int handle_workspace_grep_json(const char *body, char *out, size_t cap) {
 	return 200;
 }
 
+typedef struct csg_ws_files_ctx {
+	size_t root_len;
+	int max_depth;
+	int max_files;
+	int count;
+	bool truncated;
+	char *out;
+	size_t cap;
+	size_t pos;
+} csg_ws_files_ctx_t;
+
+static void csg_ws_files_walk_dir(csg_ws_files_ctx_t *ctx, const char *dir_path, int depth) {
+	if (!ctx || ctx->truncated || depth > ctx->max_depth) return;
+	DIR *d = opendir(dir_path);
+	if (!d) return;
+	struct dirent *ent;
+	while (!ctx->truncated && (ent = readdir(d)) != NULL) {
+		if (csg_grep_should_skip_dir(ent->d_name)) continue;
+		char child[PATH_MAX];
+		int wn = snprintf(child, sizeof(child), "%s/%s", dir_path, ent->d_name);
+		if (wn <= 0 || (size_t)wn >= sizeof(child)) continue;
+		struct stat st;
+		if (lstat(child, &st) != 0) continue;
+		if (S_ISDIR(st.st_mode)) {
+			if (depth < ctx->max_depth) {
+				csg_ws_files_walk_dir(ctx, child, depth + 1);
+			}
+		} else if (S_ISREG(st.st_mode)) {
+			const char *rel = child;
+			if (strlen(child) > ctx->root_len && child[ctx->root_len] == '/') {
+				rel = child + ctx->root_len + 1u;
+			}
+			char esc_rel[PATH_MAX + 64u];
+			json_escape_into(rel, esc_rel, sizeof(esc_rel));
+			size_t need = strlen(esc_rel) + 4u;
+			if (ctx->pos + need + 48u >= ctx->cap || ctx->count >= ctx->max_files) {
+				ctx->truncated = true;
+				break;
+			}
+			int n = snprintf(ctx->out + ctx->pos, ctx->cap - ctx->pos,
+			                 "%s\"%s\"", ctx->count > 0 ? "," : "", esc_rel);
+			if (n < 0 || (size_t)n >= ctx->cap - ctx->pos) {
+				ctx->truncated = true;
+				break;
+			}
+			ctx->pos += (size_t)n;
+			ctx->count++;
+		}
+	}
+	closedir(d);
+}
+
+static int handle_workspace_files_json(const char *query_str, char *out, size_t cap) {
+	if (!out || cap < 256u) return 500;
+	char root_in[PATH_MAX] = "";
+	int max_depth = 8;
+	int max_files = 1000;
+	char qtmp[32] = "";
+	if (query_str && query_str[0] != '\0') {
+		(void)extract_query_param(query_str, "root", root_in, sizeof(root_in));
+		if (extract_query_param(query_str, "maxDepth", qtmp, sizeof(qtmp)) && qtmp[0] != '\0') {
+			max_depth = atoi(qtmp);
+		}
+		qtmp[0] = '\0';
+		if (extract_query_param(query_str, "limit", qtmp, sizeof(qtmp)) && qtmp[0] != '\0') {
+			max_files = atoi(qtmp);
+		}
+	}
+	if (max_depth < 0) max_depth = 0;
+	if (max_depth > 8) max_depth = 8;
+	if (max_files < 1) max_files = 1;
+	if (max_files > 1000) max_files = 1000;
+
+	if (root_in[0] == '\0') {
+		csg_resolve_active_workspace_root(root_in, sizeof(root_in));
+	}
+	if (strstr(root_in, "..") != NULL) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"invalid_root_traversal\"}");
+		return 400;
+	}
+	char resolved[PATH_MAX];
+	if (realpath(root_in, resolved) == NULL) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"root_not_found\"}");
+		return 400;
+	}
+	struct stat rst;
+	if (stat(resolved, &rst) != 0 || !S_ISDIR(rst.st_mode)) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"root_not_directory\"}");
+		return 400;
+	}
+	if (!csg_grep_is_allowed_root(resolved)) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"root_forbidden\"}");
+		return 403;
+	}
+
+	char esc_root[PATH_MAX + 64u];
+	json_escape_into(resolved, esc_root, sizeof(esc_root));
+	int hlen = snprintf(out, cap, "{\"ok\":true,\"root\":\"%s\",\"files\":[", esc_root);
+	if (hlen < 0 || (size_t)hlen >= cap) return 500;
+
+	csg_ws_files_ctx_t ctx;
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.root_len = strlen(resolved);
+	ctx.max_depth = max_depth;
+	ctx.max_files = max_files;
+	ctx.out = out;
+	ctx.cap = cap;
+	ctx.pos = (size_t)hlen;
+
+	csg_ws_files_walk_dir(&ctx, resolved, 0);
+	if (ctx.pos + 32u >= cap) {
+		ctx.truncated = true;
+		if (cap > 32u) ctx.pos = cap - 32u;
+	}
+	snprintf(out + ctx.pos, cap - ctx.pos,
+	         "],\"truncated\":%s}", ctx.truncated ? "true" : "false");
+	return 200;
+}
+
 static void send_asm_caps_json(int cfd, bool is_head) {
 #ifdef CSG_HAVE_ASM
 	uint32_t caps = csg_asm_caps();
@@ -19819,7 +20043,7 @@ static void send_asm_caps_json(int cfd, bool is_head) {
 	int blen = snprintf(
 		body, sizeof(body),
 		"{\"ok\":true,\"asm\":true,\"caps\":%u,\"avx2\":%s,\"shani\":%s,\"sse42\":%s,\"aesni\":%s,"
-		"\"kernels\":30,\"wasmModules\":18}",
+		"\"kernels\":36,\"wasmModules\":21}",
 		(unsigned)caps,
 		avx2 ? "true" : "false",
 		shani ? "true" : "false",
@@ -19828,7 +20052,7 @@ static void send_asm_caps_json(int cfd, bool is_head) {
 #else
 	static const char body[] =
 		"{\"ok\":true,\"asm\":false,\"caps\":0,\"avx2\":false,\"shani\":false,\"sse42\":false,\"aesni\":false,"
-		"\"kernels\":30,\"wasmModules\":18}";
+		"\"kernels\":36,\"wasmModules\":21}";
 	int blen = (int)(sizeof(body) - 1u);
 #endif
 	if (blen < 0) blen = 0;
@@ -25434,6 +25658,11 @@ static void handle_client_fd_locked_impl(int cfd, const char *method, const char
 			send_json(cfd, gstatus,
 			          gstatus == 200 ? "OK" : (gstatus == 403 ? "Forbidden" : (gstatus == 400 ? "Bad Request" : "Internal Server Error")),
 			          out_buf);
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/workspace/files") == 0) {
+			int fstatus = handle_workspace_files_json(query_str, out_buf, out_buf_cap);
+			send_json(cfd, fstatus,
+			          fstatus == 200 ? "OK" : (fstatus == 403 ? "Forbidden" : (fstatus == 400 ? "Bad Request" : "Internal Server Error")),
+			          out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/schedules") == 0) {
 			render_schedules_json(out_buf, out_buf_cap);
 			send_json(cfd, 200, "OK", out_buf);
@@ -26710,9 +26939,14 @@ static void handle_client_fd_locked_impl(int cfd, const char *method, const char
 					hctx.method = raw_path;
 					hctx.method_len = strlen(raw_path);
 					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
+				} else if (strcmp(raw_path + 46, "GetWorkspaceInfos") == 0) {
+					(void)handle_ls_get_workspace_infos(cfd, req_is_json);
+					memset(&hctx, 0, sizeof(hctx));
+					hctx.method = raw_path;
+					hctx.method_len = strlen(raw_path);
+					(void)daemon_hook_dispatch(CSG_HOOK_RPC_OUT, &hctx);
 				} else if (strcmp(raw_path + 46, "GetServerConfiguration") == 0 ||
 				           strcmp(raw_path + 46, "GetCascadeNuxes") == 0 ||
-				           strcmp(raw_path + 46, "GetWorkspaceInfos") == 0 ||
 				           strcmp(raw_path + 46, "GetExperimentConfig") == 0) {
 					(void)handle_ls_get_server_configuration(cfd, req_is_json);
 					memset(&hctx, 0, sizeof(hctx));

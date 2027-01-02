@@ -259,6 +259,33 @@ csg_crc32_ieee_t3:
   .long 0x866616a7, 0x3eda71c2, 0x2c6fde2c, 0x94d3b949, 0x090481f0, 0xb1b8e695, 0xa30d497b, 0x1bb12e1e
   .long 0x43d23e48, 0xfb6e592d, 0xe9dbf6c3, 0x516791a6, 0xccb0a91f, 0x740cce7a, 0x66b96194, 0xde0506f1
 
+.p2align 4
+csg_url_unreserved_lut:
+  /* 0x00..0x1f */
+  .byte 2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2
+  .byte 2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2
+  /* 0x20..0x2f: '-' (0x2d) and '.' (0x2e) are unreserved */
+  .byte 2,2,2,2,2,2,2,2,2,2,2,2,2,0,0,2
+  /* 0x30..0x3f: '0'..'9' */
+  .byte 0,0,0,0,0,0,0,0,0,0,2,2,2,2,2,2
+  /* 0x40..0x4f: 'A'..'O' */
+  .byte 2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  /* 0x50..0x5f: 'P'..'Z' and '_' (0x5f) */
+  .byte 0,0,0,0,0,0,0,0,0,0,0,2,2,2,2,0
+  /* 0x60..0x6f: 'a'..'o' */
+  .byte 2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  /* 0x70..0x7f: 'p'..'z' and '~' (0x7e) */
+  .byte 0,0,0,0,0,0,0,0,0,0,0,2,2,2,0,2
+  /* 0x80..0xff */
+  .byte 2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2
+  .byte 2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2
+  .byte 2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2
+  .byte 2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2
+  .byte 2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2
+  .byte 2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2
+  .byte 2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2
+  .byte 2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2
+
 .text
 
 /* --------------------------------------------------------------------------
@@ -3512,6 +3539,740 @@ csg_asm_memmem_avx2:
   movq %rdi, %rax
   ret
 .size csg_asm_memmem_avx2, .-csg_asm_memmem_avx2
+
+/* --------------------------------------------------------------------------
+ * void csg_asm_sha256_oneshot(uint8_t out[32], const uint8_t *msg, size_t msg_len)
+ * rdi = out, rsi = msg, rdx = msg_len
+ * FIPS 180-4 SHA-256 calling csg_asm_sha256_block internally.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_sha256_oneshot
+.type csg_asm_sha256_oneshot, @function
+csg_asm_sha256_oneshot:
+  pushq %rbx
+  pushq %rbp
+  pushq %r12
+  pushq %r13
+  pushq %r14
+  subq $160, %rsp                   /* state[8] (32) + tail[128] (128), 16B aligned */
+
+  movq %rdi, %rbx                   /* out */
+  movq %rsi, %rbp                   /* msg */
+  movq %rdx, %r12                   /* msg_len */
+
+  /* Initialize SHA-256 IVs into state[0..7] at 0(%rsp) */
+  movl $0x6a09e667, 0(%rsp)
+  movl $0xbb67ae85, 4(%rsp)
+  movl $0x3c6ef372, 8(%rsp)
+  movl $0xa54ff53a, 12(%rsp)
+  movl $0x510e527f, 16(%rsp)
+  movl $0x9b05688c, 20(%rsp)
+  movl $0x1f83d9ab, 24(%rsp)
+  movl $0x5be0cd19, 28(%rsp)
+
+  movq %r12, %r13
+  shrq $6, %r13                     /* full_blocks = msg_len / 64 */
+  testq %r13, %r13
+  jz .Lso_tail
+
+  leaq 0(%rsp), %rdi
+  movq %rbp, %rsi
+  movq %r13, %rdx
+  call csg_asm_sha256_block
+
+.Lso_tail:
+  /* Zero tail[128] at 32(%rsp) */
+  xorl %eax, %eax
+  movq $16, %rcx
+  leaq 32(%rsp), %rdi
+  rep stosq
+
+  /* Copy rem = msg_len & 63 bytes to tail */
+  movq %r12, %r14
+  andq $63, %r14                    /* rem */
+  testq %r14, %r14
+  jz .Lso_pad
+
+  shlq $6, %r13
+  leaq (%rbp,%r13), %rsi
+  leaq 32(%rsp), %rdi
+  movq %r14, %rcx
+  rep movsb
+
+.Lso_pad:
+  movb $0x80, 32(%rsp,%r14)
+  movl $1, %edx                     /* ntail = 1 */
+  cmpq $56, %r14
+  jb .Lso_set_len
+  movl $2, %edx                     /* ntail = 2 */
+
+.Lso_set_len:
+  movq %r12, %rax
+  shlq $3, %rax                     /* bitlen = msg_len * 8 */
+  bswapq %rax
+  movq %rdx, %rcx
+  shlq $6, %rcx                     /* ntail * 64 */
+  movq %rax, 24(%rsp,%rcx)          /* tail[ntail*64 - 8] */
+
+  leaq 0(%rsp), %rdi
+  leaq 32(%rsp), %rsi
+  call csg_asm_sha256_block
+
+  /* Store state[0..7] big-endian to out[0..31] */
+  xorl %ecx, %ecx
+.Lso_store:
+  movl (%rsp,%rcx,4), %eax
+  bswapl %eax
+  movl %eax, (%rbx,%rcx,4)
+  incq %rcx
+  cmpq $8, %rcx
+  jb .Lso_store
+
+  addq $160, %rsp
+  popq %r14
+  popq %r13
+  popq %r12
+  popq %rbp
+  popq %rbx
+  ret
+.size csg_asm_sha256_oneshot, .-csg_asm_sha256_oneshot
+
+/* --------------------------------------------------------------------------
+ * void csg_asm_hmac_sha256(uint8_t out[32], const uint8_t *key, size_t key_len,
+ *                          const uint8_t *msg, size_t msg_len)
+ * rdi = out, rsi = key, rdx = key_len, rcx = msg, r8 = msg_len
+ * RFC 2104 / RFC 4231 HMAC-SHA256 using csg_asm_sha256_oneshot & sha256_block.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_hmac_sha256
+.type csg_asm_hmac_sha256, @function
+csg_asm_hmac_sha256:
+  pushq %rbx
+  pushq %rbp
+  pushq %r12
+  pushq %r13
+  pushq %r14
+  pushq %r15
+  subq $392, %rsp                   /* kblock(64) state(32) ipad(64) opad(64) inner(32) tail(128) pad(8) */
+
+  movq %rdi, %rbx                   /* out */
+  movq %rsi, %rbp                   /* key */
+  movq %rdx, %r12                   /* key_len */
+  movq %rcx, %r13                   /* msg */
+  movq %r8, %r14                    /* msg_len */
+
+  /* Zero kblock[64] at 0(%rsp) */
+  xorl %eax, %eax
+  movq $8, %rcx
+  leaq 0(%rsp), %rdi
+  rep stosq
+
+  cmpq $64, %r12
+  jbe .Lhmac_copy_key
+
+  /* key_len > 64: kblock = SHA256(key) */
+  leaq 0(%rsp), %rdi
+  movq %rbp, %rsi
+  movq %r12, %rdx
+  call csg_asm_sha256_oneshot
+  jmp .Lhmac_build_pads
+
+.Lhmac_copy_key:
+  testq %r12, %r12
+  jz .Lhmac_build_pads
+  leaq 0(%rsp), %rdi
+  movq %rbp, %rsi
+  movq %r12, %rcx
+  rep movsb
+
+.Lhmac_build_pads:
+  movabsq $0x3636363636363636, %r8
+  movabsq $0x5c5c5c5c5c5c5c5c, %r9
+  xorl %ecx, %ecx
+.Lhmac_pad_loop:
+  movq 0(%rsp,%rcx,8), %rax
+  movq %rax, %rdx
+  xorq %r8, %rax
+  xorq %r9, %rdx
+  movq %rax, 96(%rsp,%rcx,8)        /* ipad */
+  movq %rdx, 160(%rsp,%rcx,8)       /* opad */
+  incq %rcx
+  cmpq $8, %rcx
+  jb .Lhmac_pad_loop
+
+  /* Inner hash: SHA256(ipad || msg) */
+  movl $0x6a09e667, 64(%rsp)
+  movl $0xbb67ae85, 68(%rsp)
+  movl $0x3c6ef372, 72(%rsp)
+  movl $0xa54ff53a, 76(%rsp)
+  movl $0x510e527f, 80(%rsp)
+  movl $0x9b05688c, 84(%rsp)
+  movl $0x1f83d9ab, 88(%rsp)
+  movl $0x5be0cd19, 92(%rsp)
+
+  leaq 64(%rsp), %rdi
+  leaq 96(%rsp), %rsi
+  movl $1, %edx
+  call csg_asm_sha256_block
+
+  movq %r14, %r15
+  shrq $6, %r15                     /* full = msg_len / 64 */
+  testq %r15, %r15
+  jz .Lhmac_inner_tail
+
+  leaq 64(%rsp), %rdi
+  movq %r13, %rsi
+  movq %r15, %rdx
+  call csg_asm_sha256_block
+
+.Lhmac_inner_tail:
+  xorl %eax, %eax
+  movq $16, %rcx
+  leaq 256(%rsp), %rdi
+  rep stosq
+
+  movq %r14, %r12                   /* reuse r12 = rem */
+  andq $63, %r12
+  testq %r12, %r12
+  jz .Lhmac_inner_pad
+
+  shlq $6, %r15
+  leaq (%r13,%r15), %rsi
+  leaq 256(%rsp), %rdi
+  movq %r12, %rcx
+  rep movsb
+
+.Lhmac_inner_pad:
+  movb $0x80, 256(%rsp,%r12)
+  movl $1, %edx
+  cmpq $56, %r12
+  jb .Lhmac_inner_len
+  movl $2, %edx
+
+.Lhmac_inner_len:
+  leaq 64(%r14), %rax
+  shlq $3, %rax                     /* (64 + msg_len) * 8 */
+  bswapq %rax
+  movq %rdx, %rcx
+  shlq $6, %rcx
+  movq %rax, 248(%rsp,%rcx)         /* tail[ntail*64 - 8] */
+
+  leaq 64(%rsp), %rdi
+  leaq 256(%rsp), %rsi
+  call csg_asm_sha256_block
+
+  /* Store inner_hash[32] big-endian at 224(%rsp) */
+  xorl %ecx, %ecx
+.Lhmac_inner_store:
+  movl 64(%rsp,%rcx,4), %eax
+  bswapl %eax
+  movl %eax, 224(%rsp,%rcx,4)
+  incq %rcx
+  cmpq $8, %rcx
+  jb .Lhmac_inner_store
+
+  /* Outer hash: SHA256(opad || inner_hash) */
+  movl $0x6a09e667, 64(%rsp)
+  movl $0xbb67ae85, 68(%rsp)
+  movl $0x3c6ef372, 72(%rsp)
+  movl $0xa54ff53a, 76(%rsp)
+  movl $0x510e527f, 80(%rsp)
+  movl $0x9b05688c, 84(%rsp)
+  movl $0x1f83d9ab, 88(%rsp)
+  movl $0x5be0cd19, 92(%rsp)
+
+  leaq 64(%rsp), %rdi
+  leaq 160(%rsp), %rsi
+  movl $1, %edx
+  call csg_asm_sha256_block
+
+  /* Build 64-byte outer tail: inner_hash(32) || 0x80 || zeros || bitlen(768 = 0x300) */
+  xorl %eax, %eax
+  movq $8, %rcx
+  leaq 256(%rsp), %rdi
+  rep stosq
+
+  movq 224(%rsp), %rax
+  movq %rax, 256(%rsp)
+  movq 232(%rsp), %rax
+  movq %rax, 264(%rsp)
+  movq 240(%rsp), %rax
+  movq %rax, 272(%rsp)
+  movq 248(%rsp), %rax
+  movq %rax, 280(%rsp)
+  movb $0x80, 288(%rsp)
+  movw $0x0003, 318(%rsp)           /* big-endian 0x0300 (768 bits) at bytes 62..63 */
+
+  leaq 64(%rsp), %rdi
+  leaq 256(%rsp), %rsi
+  movl $1, %edx
+  call csg_asm_sha256_block
+
+  /* Store final digest big-endian to out[0..31] */
+  xorl %ecx, %ecx
+.Lhmac_out_store:
+  movl 64(%rsp,%rcx,4), %eax
+  bswapl %eax
+  movl %eax, (%rbx,%rcx,4)
+  incq %rcx
+  cmpq $8, %rcx
+  jb .Lhmac_out_store
+
+  addq $392, %rsp
+  popq %r15
+  popq %r14
+  popq %r13
+  popq %r12
+  popq %rbp
+  popq %rbx
+  ret
+.size csg_asm_hmac_sha256, .-csg_asm_hmac_sha256
+
+/* --------------------------------------------------------------------------
+ * size_t csg_asm_url_encode_len(const uint8_t *src, size_t len)
+ * rdi = src, rsi = len
+ * RFC 3986 unreserved [A-Za-z0-9-_.~] = 1B, all others = 3B.
+ * AVX2 32B/iter fast path returning len + 2 * count(non-unreserved).
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_url_encode_len
+.type csg_asm_url_encode_len, @function
+csg_asm_url_encode_len:
+  movq %rsi, %r10                   /* save original len */
+  xorq %r8, %r8                     /* count of bytes needing encoding */
+  testq %rsi, %rsi
+  jz .Lue_done
+
+  cmpq $32, %rsi
+  jb .Lue_scalar
+
+  movl csg_asm_caps_cached(%rip), %eax
+  testl $CSG_CAPS_INIT_BIT, %eax
+  jnz .Lue_check_avx2
+  pushq %rdi
+  pushq %rsi
+  pushq %r10
+  call csg_asm_caps
+  popq %r10
+  popq %rsi
+  popq %rdi
+  xorq %r8, %r8
+
+.Lue_check_avx2:
+  movl %eax, %ecx
+  andl $(CSG_ASM_CAP_AVX2 | CSG_ASM_CAP_SSE42), %ecx
+  cmpl $(CSG_ASM_CAP_AVX2 | CSG_ASM_CAP_SSE42), %ecx
+  jne .Lue_scalar
+
+  /* Constants for branchless RFC 3986 unreserved classification:
+   * alpha: (c | 0x20) + 0x1f in [-128, -103]  <=>  0x9a > shifted
+   * digit: c + 0x50 in [-128, -119]           <=>  0x8a > shifted
+   * dash/dot: c + 0x53 in [-128, -127]        <=>  0x82 > shifted
+   * underscore: c == 0x5f, tilde: c == 0x7e
+   */
+  movl $0x20, %eax
+  vmovd %eax, %xmm1
+  vpbroadcastb %xmm1, %ymm1
+  movl $0x1f, %eax
+  vmovd %eax, %xmm2
+  vpbroadcastb %xmm2, %ymm2
+  movl $0x9a, %eax
+  vmovd %eax, %xmm3
+  vpbroadcastb %xmm3, %ymm3
+  movl $0x50, %eax
+  vmovd %eax, %xmm4
+  vpbroadcastb %xmm4, %ymm4
+  movl $0x8a, %eax
+  vmovd %eax, %xmm5
+  vpbroadcastb %xmm5, %ymm5
+  movl $0x53, %eax
+  vmovd %eax, %xmm6
+  vpbroadcastb %xmm6, %ymm6
+  movl $0x82, %eax
+  vmovd %eax, %xmm7
+  vpbroadcastb %xmm7, %ymm7
+  movl $0x5f, %eax
+  vmovd %eax, %xmm8
+  vpbroadcastb %xmm8, %ymm8
+  movl $0x7e, %eax
+  vmovd %eax, %xmm9
+  vpbroadcastb %xmm9, %ymm9
+
+.p2align 4
+.Lue_avx2_loop:
+  vmovdqu (%rdi), %ymm0
+  vpor %ymm1, %ymm0, %ymm10         /* c | 0x20 */
+  vpaddb %ymm2, %ymm10, %ymm10
+  vpcmpgtb %ymm10, %ymm3, %ymm10    /* alpha mask */
+
+  vpaddb %ymm4, %ymm0, %ymm11
+  vpcmpgtb %ymm11, %ymm5, %ymm11    /* digit mask */
+  vpor %ymm11, %ymm10, %ymm10
+
+  vpaddb %ymm6, %ymm0, %ymm11
+  vpcmpgtb %ymm11, %ymm7, %ymm11    /* '-' or '.' */
+  vpor %ymm11, %ymm10, %ymm10
+
+  vpcmpeqb %ymm8, %ymm0, %ymm11     /* '_' */
+  vpor %ymm11, %ymm10, %ymm10
+
+  vpcmpeqb %ymm9, %ymm0, %ymm11     /* '~' */
+  vpor %ymm11, %ymm10, %ymm10
+
+  vpmovmskb %ymm10, %eax
+  notl %eax                         /* 1 for bytes needing %XX encoding */
+  popcntl %eax, %eax
+  addq %rax, %r8
+
+  addq $32, %rdi
+  subq $32, %rsi
+  cmpq $32, %rsi
+  jae .Lue_avx2_loop
+  vzeroupper
+
+.Lue_scalar:
+  testq %rsi, %rsi
+  jz .Lue_done
+  leaq csg_url_unreserved_lut(%rip), %r9
+  leaq (%r10,%r8,2), %rax           /* len + 2 * encoded_count */
+.p2align 4
+.Lue_sc_loop:
+  movzbl (%rdi), %ecx
+  movzbl (%r9,%rcx), %ecx
+  addq %rcx, %rax
+  incq %rdi
+  decq %rsi
+  jnz .Lue_sc_loop
+  ret
+
+.Lue_done:
+  leaq (%r10,%r8,2), %rax
+  ret
+.size csg_asm_url_encode_len, .-csg_asm_url_encode_len
+
+/* --------------------------------------------------------------------------
+ * ptrdiff_t csg_asm_url_decode(uint8_t *dst, const uint8_t *src, size_t len)
+ * rdi = dst, rsi = src, rdx = len
+ * RFC 3986 percent-decoding. Supports in-place dst == src.
+ * Returns decoded length or -1 on invalid '%' escape.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_url_decode
+.type csg_asm_url_decode, @function
+csg_asm_url_decode:
+  leaq csg_hex_dec_lut(%rip), %r8
+  xorq %r9, %r9                     /* src index */
+  xorq %r10, %r10                   /* dst index */
+
+.p2align 4
+.Lud_loop:
+  cmpq %rdx, %r9
+  jae .Lud_done
+  movzbl (%rsi,%r9), %eax
+  cmpb $0x25, %al                   /* '%' */
+  je .Lud_pct
+  movb %al, (%rdi,%r10)
+  incq %r9
+  incq %r10
+  jmp .Lud_loop
+
+.Lud_pct:
+  leaq 2(%r9), %rcx
+  cmpq %rdx, %rcx
+  jae .Lud_err
+  movzbl 1(%rsi,%r9), %eax
+  movzbl (%r8,%rax), %eax
+  movzbl 2(%rsi,%r9), %ecx
+  movzbl (%r8,%rcx), %ecx
+  movl %eax, %r11d
+  orl %ecx, %r11d
+  testl $0xf0, %r11d
+  jnz .Lud_err
+  shll $4, %eax
+  orl %ecx, %eax
+  movb %al, (%rdi,%r10)
+  addq $3, %r9
+  incq %r10
+  jmp .Lud_loop
+
+.Lud_done:
+  movq %r10, %rax
+  ret
+
+.Lud_err:
+  movq $-1, %rax
+  ret
+.size csg_asm_url_decode, .-csg_asm_url_decode
+
+/* --------------------------------------------------------------------------
+ * size_t csg_asm_popcnt_u64_array(const uint64_t *buf, size_t count)
+ * rdi = buf, rsi = count
+ * Hardware popcntq 4x unrolled loop with SSE4.2 runtime check.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_popcnt_u64_array
+.type csg_asm_popcnt_u64_array, @function
+csg_asm_popcnt_u64_array:
+  xorq %rax, %rax
+  testq %rsi, %rsi
+  jz .Lpc_done
+
+  movl csg_asm_caps_cached(%rip), %ecx
+  testl $CSG_CAPS_INIT_BIT, %ecx
+  jnz .Lpc_check
+  pushq %rdi
+  pushq %rsi
+  call csg_asm_caps
+  movl %eax, %ecx
+  popq %rsi
+  popq %rdi
+  xorq %rax, %rax
+
+.Lpc_check:
+  testl $CSG_ASM_CAP_SSE42, %ecx
+  jz .Lpc_scalar
+
+  xorq %rcx, %rcx
+  xorq %r8, %r8
+  xorq %r9, %r9
+
+  cmpq $4, %rsi
+  jb .Lpc_tail
+
+.p2align 4
+.Lpc_unroll4:
+  popcntq 0(%rdi), %r10
+  popcntq 8(%rdi), %r11
+  addq %r10, %rax
+  addq %r11, %rcx
+  popcntq 16(%rdi), %r10
+  popcntq 24(%rdi), %r11
+  addq %r10, %r8
+  addq %r11, %r9
+  addq $32, %rdi
+  subq $4, %rsi
+  cmpq $4, %rsi
+  jae .Lpc_unroll4
+
+  addq %rcx, %rax
+  addq %r8, %rax
+  addq %r9, %rax
+
+.Lpc_tail:
+  testq %rsi, %rsi
+  jz .Lpc_done
+.p2align 4
+.Lpc_tail_loop:
+  popcntq (%rdi), %r10
+  addq %r10, %rax
+  addq $8, %rdi
+  decq %rsi
+  jnz .Lpc_tail_loop
+
+.Lpc_done:
+  ret
+
+.Lpc_scalar:
+  movabsq $0x5555555555555555, %r8
+  movabsq $0x3333333333333333, %r9
+  movabsq $0x0f0f0f0f0f0f0f0f, %r10
+  movabsq $0x0101010101010101, %r11
+.p2align 4
+.Lpc_sc_loop:
+  movq (%rdi), %rcx
+  movq %rcx, %rdx
+  shrq $1, %rdx
+  andq %r8, %rdx
+  subq %rdx, %rcx
+  movq %rcx, %rdx
+  shrq $2, %rdx
+  andq %r9, %rcx
+  andq %r9, %rdx
+  addq %rdx, %rcx
+  movq %rcx, %rdx
+  shrq $4, %rdx
+  addq %rdx, %rcx
+  andq %r10, %rcx
+  imulq %r11, %rcx
+  shrq $56, %rcx
+  addq %rcx, %rax
+  addq $8, %rdi
+  decq %rsi
+  jnz .Lpc_sc_loop
+  ret
+.size csg_asm_popcnt_u64_array, .-csg_asm_popcnt_u64_array
+
+/* --------------------------------------------------------------------------
+ * uint64_t csg_asm_xxhash64(uint64_t seed, const uint8_t *buf, size_t len)
+ * rdi = seed, rsi = buf, rdx = len
+ * Canonical XXH64 with 4-lane stripe loop for len >= 32.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_xxhash64
+.type csg_asm_xxhash64, @function
+csg_asm_xxhash64:
+  pushq %rbx
+  pushq %r12
+  pushq %r13
+  pushq %r14
+  pushq %r15
+
+  movabsq $0x9E3779B185EBCA87, %r12 /* PRIME64_1 */
+  movabsq $0xC2B2AE3D27D4EB4F, %r13 /* PRIME64_2 */
+  movabsq $0x165667B19E3779F9, %r14 /* PRIME64_3 */
+  movabsq $0x85EBCA77C2B2AE63, %r15 /* PRIME64_4 */
+
+  movq %rdx, %rbx                   /* save original len */
+  cmpq $32, %rdx
+  jb .Lxxh_small
+
+  /* v1 = seed + P1 + P2, v2 = seed + P2, v3 = seed, v4 = seed - P1 */
+  leaq (%rdi,%r12), %r8
+  addq %r13, %r8                    /* v1 */
+  leaq (%rdi,%r13), %r9             /* v2 */
+  movq %rdi, %r10                   /* v3 */
+  movq %rdi, %r11
+  subq %r12, %r11                   /* v4 */
+
+.p2align 4
+.Lxxh_stripe:
+  movq 0(%rsi), %rax
+  imulq %r13, %rax
+  addq %rax, %r8
+  rolq $31, %r8
+  imulq %r12, %r8
+
+  movq 8(%rsi), %rax
+  imulq %r13, %rax
+  addq %rax, %r9
+  rolq $31, %r9
+  imulq %r12, %r9
+
+  movq 16(%rsi), %rax
+  imulq %r13, %rax
+  addq %rax, %r10
+  rolq $31, %r10
+  imulq %r12, %r10
+
+  movq 24(%rsi), %rax
+  imulq %r13, %rax
+  addq %rax, %r11
+  rolq $31, %r11
+  imulq %r12, %r11
+
+  addq $32, %rsi
+  subq $32, %rdx
+  cmpq $32, %rdx
+  jae .Lxxh_stripe
+
+  /* h64 = rotl(v1,1) + rotl(v2,7) + rotl(v3,12) + rotl(v4,18) */
+  movq %r8, %rax
+  rolq $1, %rax
+  movq %r9, %rcx
+  rolq $7, %rcx
+  addq %rcx, %rax
+  movq %r10, %rcx
+  rolq $12, %rcx
+  addq %rcx, %rax
+  movq %r11, %rcx
+  rolq $18, %rcx
+  addq %rcx, %rax
+
+  /* merge_round(h64, v1..v4) */
+  imulq %r13, %r8
+  rolq $31, %r8
+  imulq %r12, %r8
+  xorq %r8, %rax
+  imulq %r12, %rax
+  addq %r15, %rax
+
+  imulq %r13, %r9
+  rolq $31, %r9
+  imulq %r12, %r9
+  xorq %r9, %rax
+  imulq %r12, %rax
+  addq %r15, %rax
+
+  imulq %r13, %r10
+  rolq $31, %r10
+  imulq %r12, %r10
+  xorq %r10, %rax
+  imulq %r12, %rax
+  addq %r15, %rax
+
+  imulq %r13, %r11
+  rolq $31, %r11
+  imulq %r12, %r11
+  xorq %r11, %rax
+  imulq %r12, %rax
+  addq %r15, %rax
+  jmp .Lxxh_add_len
+
+.Lxxh_small:
+  movabsq $0x27D4EB2F165667C5, %rax /* PRIME64_5 */
+  addq %rdi, %rax
+
+.Lxxh_add_len:
+  addq %rbx, %rax                   /* h64 += len */
+
+  cmpq $8, %rdx
+  jb .Lxxh_rem4
+.p2align 4
+.Lxxh_loop8:
+  movq (%rsi), %rcx
+  imulq %r13, %rcx
+  rolq $31, %rcx
+  imulq %r12, %rcx
+  xorq %rcx, %rax
+  rolq $27, %rax
+  imulq %r12, %rax
+  addq %r15, %rax
+  addq $8, %rsi
+  subq $8, %rdx
+  cmpq $8, %rdx
+  jae .Lxxh_loop8
+
+.Lxxh_rem4:
+  cmpq $4, %rdx
+  jb .Lxxh_rem1
+  movl (%rsi), %ecx                 /* zero-extends to 64-bit */
+  imulq %r12, %rcx
+  xorq %rcx, %rax
+  rolq $23, %rax
+  imulq %r13, %rax
+  addq %r14, %rax
+  addq $4, %rsi
+  subq $4, %rdx
+
+.Lxxh_rem1:
+  testq %rdx, %rdx
+  jz .Lxxh_avalanche
+  movabsq $0x27D4EB2F165667C5, %r8  /* PRIME64_5 */
+.p2align 4
+.Lxxh_loop1:
+  movzbl (%rsi), %ecx
+  imulq %r8, %rcx
+  xorq %rcx, %rax
+  rolq $11, %rax
+  imulq %r12, %rax
+  incq %rsi
+  decq %rdx
+  jnz .Lxxh_loop1
+
+.Lxxh_avalanche:
+  movq %rax, %rcx
+  shrq $33, %rcx
+  xorq %rcx, %rax
+  imulq %r13, %rax
+  movq %rax, %rcx
+  shrq $29, %rcx
+  xorq %rcx, %rax
+  imulq %r14, %rax
+  movq %rax, %rcx
+  shrq $32, %rcx
+  xorq %rcx, %rax
+
+  popq %r15
+  popq %r14
+  popq %r13
+  popq %r12
+  popq %rbx
+  ret
+.size csg_asm_xxhash64, .-csg_asm_xxhash64
 
 .section .note.GNU-stack,"",@progbits
 

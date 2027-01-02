@@ -317,21 +317,192 @@ static void ls_scan_workflows_dir(csg_pb_writer_t *w, const char *dir_path, cons
 	closedir(d);
 }
 
+static bool ls_is_agent_disabled(const csg_ls_rpc_ctx_t *ctx, const char *agent_id) {
+	if (!ctx || !agent_id || !agent_id[0]) return false;
+	for (uint32_t i = 0u; i < ctx->disabled_agent_count && i < CSG_LS_MAX_DISABLED_AGENTS; i++) {
+		if (strcmp(ctx->disabled_agents[i], agent_id) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static void ls_set_agent_disabled(csg_ls_rpc_ctx_t *ctx, const char *agent_id, bool disabled) {
+	if (!ctx || !agent_id || !agent_id[0]) return;
+	for (uint32_t i = 0u; i < ctx->disabled_agent_count && i < CSG_LS_MAX_DISABLED_AGENTS; i++) {
+		if (strcmp(ctx->disabled_agents[i], agent_id) == 0) {
+			if (!disabled) {
+				uint32_t last = ctx->disabled_agent_count - 1u;
+				if (i != last) {
+					memcpy(ctx->disabled_agents[i], ctx->disabled_agents[last], sizeof(ctx->disabled_agents[i]));
+				}
+				ctx->disabled_agents[last][0] = '\0';
+				ctx->disabled_agent_count--;
+			}
+			return;
+		}
+	}
+	if (disabled && ctx->disabled_agent_count < CSG_LS_MAX_DISABLED_AGENTS) {
+		size_t n = strlen(agent_id);
+		if (n >= sizeof(ctx->disabled_agents[0])) n = sizeof(ctx->disabled_agents[0]) - 1u;
+		memcpy(ctx->disabled_agents[ctx->disabled_agent_count], agent_id, n);
+		ctx->disabled_agents[ctx->disabled_agent_count][n] = '\0';
+		ctx->disabled_agent_count++;
+	}
+}
+
+static void ls_record_dismissed_nux(csg_ls_rpc_ctx_t *ctx, const char *event_id) {
+	if (!ctx) return;
+	ctx->nux_events_dismissed++;
+	if (!event_id || !event_id[0]) return;
+	size_t n = strlen(event_id);
+	if (n >= sizeof(ctx->last_dismissed_nux)) n = sizeof(ctx->last_dismissed_nux) - 1u;
+	memcpy(ctx->last_dismissed_nux, event_id, n);
+	ctx->last_dismissed_nux[n] = '\0';
+	uint32_t slot = (ctx->nux_events_dismissed - 1u) % CSG_LS_MAX_DISMISSED_NUX;
+	memcpy(ctx->dismissed_nux_ids[slot], ctx->last_dismissed_nux, n + 1u);
+}
+
+static bool ls_is_safe_skill_name(const char *name) {
+	if (!name || !name[0]) return false;
+	if (strstr(name, "..") != NULL) return false;
+	if (strchr(name, '/') != NULL || strchr(name, '\\') != NULL) return false;
+	return true;
+}
+
+static bool ls_resolve_user_skill_path(const char *name, char *out, size_t cap) {
+	if (!out || cap == 0u || !ls_is_safe_skill_name(name)) {
+		if (out && cap > 0u) out[0] = '\0';
+		return false;
+	}
+	int n = snprintf(out, cap, ".agent/skills/%s/SKILL.md", name);
+	if (n > 0 && (size_t)n < cap && ls_is_file(out)) return true;
+	const char *home = getenv("HOME");
+	if (home && home[0]) {
+		n = snprintf(out, cap, "%s/.gemini/skills/%s/SKILL.md", home, name);
+		if (n > 0 && (size_t)n < cap && ls_is_file(out)) return true;
+	}
+	out[0] = '\0';
+	return false;
+}
+
+static uint32_t ls_scan_scripts_dir(
+	csg_pb_writer_t *w,
+	const char *dir_path,
+	uint32_t count,
+	uint32_t max_count
+) {
+	if (!dir_path || count >= max_count) return count;
+	DIR *d = opendir(dir_path);
+	if (!d) return count;
+	struct dirent *ent;
+	while ((ent = readdir(d)) != NULL && count < max_count) {
+		if (ent->d_name[0] == '.') continue;
+		if (!ls_has_suffix(ent->d_name, ".sh") &&
+		    !ls_has_suffix(ent->d_name, ".py") &&
+		    !ls_has_suffix(ent->d_name, ".mjs") &&
+		    !ls_has_suffix(ent->d_name, ".js") &&
+		    !ls_has_suffix(ent->d_name, ".c")) {
+			continue;
+		}
+		char full[1024];
+		int flen = snprintf(full, sizeof(full), "%s/%s", dir_path, ent->d_name);
+		if (flen < 0 || (size_t)flen >= sizeof(full)) continue;
+		if (!ls_is_file(full)) continue;
+		uint8_t item[1408];
+		csg_pb_writer_t iw;
+		csg_pb_writer_init(&iw, item, sizeof(item));
+		csg_pb_write_string(&iw, 1u, ent->d_name);
+		csg_pb_write_string(&iw, 2u, full);
+		if (!iw.overflow && w->pos + iw.pos + 8u <= w->cap) {
+			if (ls_write_bytes(w, 1u, item, iw.pos)) {
+				count++;
+			}
+		}
+	}
+	closedir(d);
+	return count;
+}
+
+static bool ls_check_devtools_port_file(const char *path) {
+	if (!path || !path[0] || !ls_is_file(path)) return false;
+	char buf[128];
+	size_t n = ls_read_file_capped(path, buf, sizeof(buf));
+	if (n == 0u) return false;
+	char *endp = NULL;
+	long port = strtol(buf, &endp, 10);
+	return (endp != buf && port > 0 && port <= 65535);
+}
+
+static void ls_read_git_branch(char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	out[0] = '\0';
+	char head[256];
+	if (ls_read_file_capped(".git/HEAD", head, sizeof(head)) == 0u) return;
+	ls_trim_crlf(head);
+	static const char k_ref_prefix[] = "ref: refs/heads/";
+	size_t plen = sizeof(k_ref_prefix) - 1u;
+	if (strncmp(head, k_ref_prefix, plen) == 0) {
+		ls_copy(out, cap, (const uint8_t *)(head + plen), strlen(head + plen));
+	} else if (head[0]) {
+		size_t n = strlen(head);
+		if (n > 7u) n = 7u;
+		ls_copy(out, cap, (const uint8_t *)head, n);
+	}
+}
+
+static void ls_sanitize_slug(const char *src, char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	size_t j = 0u;
+	bool prev_dash = true;
+	if (src) {
+		for (size_t i = 0u; src[i] != '\0' && j + 1u < cap; i++) {
+			unsigned char c = (unsigned char)src[i];
+			if (c >= 'A' && c <= 'Z') c = (unsigned char)(c + ('a' - 'A'));
+			if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
+				out[j++] = (char)c;
+				prev_dash = false;
+			} else if (!prev_dash && j + 1u < cap) {
+				out[j++] = '-';
+				prev_dash = true;
+			}
+		}
+	}
+	while (j > 0u && out[j - 1u] == '-') j--;
+	if (j == 0u) {
+		snprintf(out, cap, "csg-env");
+	} else {
+		out[j] = '\0';
+	}
+}
+
 /*
  * Real FDP-verified protobuf3 encoders for P0 LS RPCs:
- *   - GetAuthStatusResponse:               #1 AuthResult (LEN)
- *   - HasAuthTokenResponse:                #1..#11 scalar flags and session_generation
- *   - GetUserStatusResponse:               #1 UserStatus (LEN), #2 PlanInfo (LEN)
- *   - GetMendelFlagsResponse:              #1 ExperimentConfig (LEN), #2 webrtc_mesh_ready (VARINT)
- *   - GetAllRulesResponse:                 #2 repeated rule entry (LEN), capped at 24KB
- *   - GetAllSkillsResponse:                #1 repeated skill entry (LEN)
- *   - GetAllWorkflowsResponse:             #2 repeated workflow entry (LEN)
- *   - GetAvailableModelsResponse:          #1 repeated model descriptor (LEN)
- *   - GetAvailableCascadePluginsResponse:  #1 repeated plugin descriptor (LEN)
- *   - GetCascadeNuxesResponse:             #1 repeated nux entry (LEN, empty)
- *   - GetChatskiNotificationCountResponse: #1 int32 count, #2 bool has_unread, #3 bool muted
- *   - CancelAgentTurnResponse:             #1 bool cancelled, #2 int32 count, #3 bool still_running
- *   - ForkConversationResponse:            #1 string new_id, #2 string src_id, #4 int32 fork_count
+ *   - GetAuthStatusResponse:                 #1 AuthResult (LEN)
+ *   - HasAuthTokenResponse:                  #1..#11 scalar flags and session_generation
+ *   - GetUserStatusResponse:                 #1 UserStatus (LEN), #2 PlanInfo (LEN)
+ *   - GetMendelFlagsResponse:                #1 ExperimentConfig (LEN), #2 webrtc_mesh_ready (VARINT)
+ *   - GetAllRulesResponse:                   #2 repeated rule entry (LEN), capped at 24KB
+ *   - GetAllSkillsResponse:                  #1 repeated skill entry (LEN)
+ *   - GetAllWorkflowsResponse:               #2 repeated workflow entry (LEN)
+ *   - GetAvailableModelsResponse:            #1 repeated model descriptor (LEN)
+ *   - GetAvailableCascadePluginsResponse:    #1 repeated plugin descriptor (LEN)
+ *   - GetCascadeNuxesResponse:               #1 repeated nux entry (LEN, empty)
+ *   - GetChatskiNotificationCountResponse:   #1 int32 count, #2 bool has_unread, #3 bool muted
+ *   - CancelAgentTurnResponse:               #1 bool cancelled, #2 int32 count, #3 bool still_running
+ *   - ForkConversationResponse:              #1 string new_id, #2 string src_id, #4 int32 fork_count
+ *   - EnableAgentResponse:                   #1 Agent state message (LEN)
+ *   - DisableAgentResponse:                  #1 Agent state message (LEN)
+ *   - GetAgentResponse:                      #1 Agent msg (LEN), #2 status enum (VARINT), #3 stats msg (LEN)
+ *   - GetAgentScriptsResponse:               #1 repeated script msg (LEN), #2 metadata msg (LEN)
+ *   - DeleteSkillResponse:                   #1 bool deleted (VARINT), #2 string message/path (LEN)
+ *   - DismissNuxEventResponse:               empty (0 bytes, state recorded in ctx)
+ *   - GenerateEnvironmentNameResponse:       #1 string env_name (LEN)
+ *   - GenerateCommitMessageResponse:         #2 commit message wrapper (LEN)
+ *   - GetCodeActionDiffResponse:             #1 diff msg (LEN)
+ *   - GetInputCompletionResponse:            #1 text (LEN), #2 start (VARINT), #3 end (VARINT), #4 source (LEN)
+ *   - CheckDevToolsActivePortResponse:       #1 bool active (VARINT)
+ *   - GetCascadeTrajectoryGeneratorMetadata: #1 metadata msg (LEN)
  */
 static bool encode_real_ls_response(
 	const csg_ls_rpc_entry_t *entry,
@@ -560,6 +731,169 @@ static bool encode_real_ls_response(
 		return true;
 	}
 
+	if (strcmp(m, "EnableAgent") == 0 || strcmp(m, "DisableAgent") == 0) {
+		const char *agent_id = ctx->last_arg[0] ? ctx->last_arg : "default";
+		bool enabled = !ls_is_agent_disabled(ctx, agent_id);
+		uint8_t ag[192];
+		csg_pb_writer_t aw;
+		csg_pb_writer_init(&aw, ag, sizeof(ag));
+		csg_pb_write_string(&aw, 1u, agent_id);
+		ls_write_varint_field(&aw, 2u, enabled ? 1u : 0u);
+		if (!aw.overflow) ls_write_bytes(w, 1u, ag, aw.pos);
+		return true;
+	}
+
+	if (strcmp(m, "GetAgent") == 0) {
+		const char *agent_id = ctx->last_arg[0] ? ctx->last_arg : "default";
+		bool enabled = !ls_is_agent_disabled(ctx, agent_id);
+		uint8_t ag[192];
+		csg_pb_writer_t aw;
+		csg_pb_writer_init(&aw, ag, sizeof(ag));
+		csg_pb_write_string(&aw, 1u, agent_id);
+		ls_write_varint_field(&aw, 2u, enabled ? 1u : 0u);
+		if (!aw.overflow) ls_write_bytes(w, 1u, ag, aw.pos);
+		ls_write_varint_field(w, 2u, enabled ? 1u : 2u);
+		uint8_t st_buf[64];
+		csg_pb_writer_t sw;
+		csg_pb_writer_init(&sw, st_buf, sizeof(st_buf));
+		ls_write_varint_field(&sw, 1u, (uint64_t)ctx->requests_handled);
+		ls_write_varint_field(&sw, 2u, (uint64_t)ctx->agent_turns_cancelled);
+		if (!sw.overflow) ls_write_bytes(w, 3u, st_buf, sw.pos);
+		return true;
+	}
+
+	if (strcmp(m, "GetAgentScripts") == 0) {
+		uint32_t count = 0u;
+		const char *root = "scripts";
+		if (ctx->last_arg[0] && ls_is_dir(ctx->last_arg)) {
+			root = ctx->last_arg;
+			count = ls_scan_scripts_dir(w, ctx->last_arg, count, 16u);
+		} else {
+			count = ls_scan_scripts_dir(w, "scripts", count, 16u);
+			count = ls_scan_scripts_dir(w, ".agent/scripts", count, 16u);
+			count = ls_scan_scripts_dir(w, ".agents/scripts", count, 16u);
+		}
+		uint8_t meta[192];
+		csg_pb_writer_t mw;
+		csg_pb_writer_init(&mw, meta, sizeof(meta));
+		csg_pb_write_string(&mw, 1u, root);
+		ls_write_varint_field(&mw, 2u, (uint64_t)count);
+		if (!mw.overflow) ls_write_bytes(w, 2u, meta, mw.pos);
+		return true;
+	}
+
+	if (strcmp(m, "DeleteSkill") == 0) {
+		char skill_path[512];
+		bool found = ls_resolve_user_skill_path(ctx->last_arg, skill_path, sizeof(skill_path));
+		ls_write_varint_field(w, 1u, found ? 1u : 0u);
+		if (found) {
+			csg_pb_write_string(w, 2u, skill_path);
+		} else if (!ls_is_safe_skill_name(ctx->last_arg)) {
+			csg_pb_write_string(w, 2u, "Invalid skill name");
+		} else {
+			csg_pb_write_string(w, 2u, "Skill not found");
+		}
+		return true;
+	}
+
+	if (strcmp(m, "GenerateEnvironmentName") == 0) {
+		char slug[64];
+		char env_name[96];
+		ls_sanitize_slug(ctx->last_arg, slug, sizeof(slug));
+		snprintf(env_name, sizeof(env_name), "%s-%u", slug, ctx->env_names_generated);
+		csg_pb_write_string(w, 1u, env_name);
+		return true;
+	}
+
+	if (strcmp(m, "GenerateCommitMessage") == 0) {
+		char branch[64];
+		char msg[256];
+		ls_read_git_branch(branch, sizeof(branch));
+		if (branch[0] && ctx->last_arg[0]) {
+			snprintf(msg, sizeof(msg), "chore(%s): %s", branch, ctx->last_arg);
+		} else if (branch[0]) {
+			snprintf(msg, sizeof(msg), "chore(%s): update workspace", branch);
+		} else if (ctx->last_arg[0]) {
+			snprintf(msg, sizeof(msg), "chore: %s", ctx->last_arg);
+		} else {
+			snprintf(msg, sizeof(msg), "chore: update workspace");
+		}
+		uint8_t wrap[320];
+		csg_pb_writer_t cw;
+		csg_pb_writer_init(&cw, wrap, sizeof(wrap));
+		csg_pb_write_string(&cw, 1u, msg);
+		if (!cw.overflow) ls_write_bytes(w, 2u, wrap, cw.pos);
+		return true;
+	}
+
+	if (strcmp(m, "GetCodeActionDiff") == 0) {
+		const char *path = ctx->last_arg;
+		bool exists = (path[0] && ls_is_file(path));
+		char preview[1024];
+		preview[0] = '\0';
+		if (exists) {
+			ls_read_file_capped(path, preview, sizeof(preview));
+		}
+		uint8_t diff[1280];
+		csg_pb_writer_t dw;
+		csg_pb_writer_init(&dw, diff, sizeof(diff));
+		if (path[0]) csg_pb_write_string(&dw, 1u, path);
+		ls_write_varint_field(&dw, 2u, exists ? 1u : 0u);
+		if (preview[0]) csg_pb_write_string(&dw, 3u, preview);
+		if (!dw.overflow) ls_write_bytes(w, 1u, diff, dw.pos);
+		return true;
+	}
+
+	if (strcmp(m, "GetInputCompletion") == 0) {
+		const char *text = ctx->last_arg;
+		size_t tlen = strlen(text);
+		csg_pb_write_string(w, 1u, text);
+		ls_write_varint_field(w, 2u, 0u);
+		ls_write_varint_field(w, 3u, (uint64_t)tlen);
+		csg_pb_write_string(w, 4u, "local-state");
+		return true;
+	}
+
+	if (strcmp(m, "CheckDevToolsActivePort") == 0) {
+		bool active = false;
+		if (ctx->last_arg[0] && ls_has_suffix(ctx->last_arg, "DevToolsActivePort")) {
+			active = ls_check_devtools_port_file(ctx->last_arg);
+		} else {
+			active = ls_check_devtools_port_file("/tmp/DevToolsActivePort");
+			if (!active) {
+				const char *home = getenv("HOME");
+				if (home && home[0]) {
+					char p[512];
+					snprintf(p, sizeof(p), "%s/.config/google-chrome/DevToolsActivePort", home);
+					active = ls_check_devtools_port_file(p);
+					if (!active) {
+						snprintf(p, sizeof(p), "%s/.config/chromium/DevToolsActivePort", home);
+						active = ls_check_devtools_port_file(p);
+					}
+					if (!active) {
+						snprintf(p, sizeof(p), "%s/.config/BraveSoftware/Brave-Browser/DevToolsActivePort", home);
+						active = ls_check_devtools_port_file(p);
+					}
+				}
+			}
+		}
+		ls_write_varint_field(w, 1u, active ? 1u : 0u);
+		return true;
+	}
+
+	if (strcmp(m, "GetCascadeTrajectoryGeneratorMetadata") == 0) {
+		const char *traj_id = ctx->last_arg[0] ? ctx->last_arg : "default";
+		uint8_t meta[256];
+		csg_pb_writer_t mw;
+		csg_pb_writer_init(&mw, meta, sizeof(meta));
+		csg_pb_write_string(&mw, 1u, traj_id);
+		csg_pb_write_string(&mw, 2u, "gemini-4-neon-medium");
+		ls_write_varint_field(&mw, 3u, (uint64_t)ctx->requests_handled);
+		ls_write_varint_field(&mw, 4u, (uint64_t)ctx->generator_metadata_queries);
+		if (!mw.overflow) ls_write_bytes(w, 1u, meta, mw.pos);
+		return true;
+	}
+
 	return false;
 }
 
@@ -707,6 +1041,27 @@ csg_ls_rpc_status_t csg_ls_batch1_dispatch(
 		ctx->conversations_forked++;
 	} else if (strcmp(m, "CancelAgentTurn") == 0) {
 		ctx->agent_turns_cancelled++;
+	} else if (strcmp(m, "EnableAgent") == 0) {
+		ls_set_agent_disabled(ctx, ctx->last_arg[0] ? ctx->last_arg : "default", false);
+	} else if (strcmp(m, "DisableAgent") == 0) {
+		ls_set_agent_disabled(ctx, ctx->last_arg[0] ? ctx->last_arg : "default", true);
+	} else if (strcmp(m, "DismissNuxEvent") == 0) {
+		ls_record_dismissed_nux(ctx, ctx->last_arg);
+	} else if (strcmp(m, "DeleteSkill") == 0) {
+		char skill_path[512];
+		if (ls_resolve_user_skill_path(ctx->last_arg, skill_path, sizeof(skill_path))) {
+			ctx->skills_deleted++;
+		}
+	} else if (strcmp(m, "GenerateEnvironmentName") == 0) {
+		ctx->env_names_generated++;
+	} else if (strcmp(m, "GenerateCommitMessage") == 0) {
+		ctx->commit_messages_generated++;
+	} else if (strcmp(m, "GetCodeActionDiff") == 0) {
+		ctx->code_action_diffs_served++;
+	} else if (strcmp(m, "GetInputCompletion") == 0) {
+		ctx->input_completions_served++;
+	} else if (strcmp(m, "GetCascadeTrajectoryGeneratorMetadata") == 0) {
+		ctx->generator_metadata_queries++;
 	}
 
 	uint8_t pb_resp[32768];

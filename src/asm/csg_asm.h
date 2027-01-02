@@ -53,6 +53,13 @@ size_t csg_asm_trim_ascii_ws(const uint8_t *buf, size_t len, size_t *out_start);
 size_t csg_asm_common_prefix(const uint8_t *a, size_t alen, const uint8_t *b, size_t blen);
 const uint8_t *csg_asm_memmem_avx2(const uint8_t *haystack, size_t hlen,
                                   const uint8_t *needle, size_t nlen);
+void csg_asm_sha256_oneshot(uint8_t out[32], const uint8_t *msg, size_t msg_len);
+void csg_asm_hmac_sha256(uint8_t out[32], const uint8_t *key, size_t key_len,
+                         const uint8_t *msg, size_t msg_len);
+size_t csg_asm_url_encode_len(const uint8_t *src, size_t len);
+ptrdiff_t csg_asm_url_decode(uint8_t *dst, const uint8_t *src, size_t len);
+size_t csg_asm_popcnt_u64_array(const uint64_t *buf, size_t count);
+uint64_t csg_asm_xxhash64(uint64_t seed, const uint8_t *buf, size_t len);
 
 #else
 
@@ -768,6 +775,270 @@ static inline const uint8_t *csg_asm_memmem_avx2(const uint8_t *haystack, size_t
     }
   }
   return NULL;
+}
+
+static inline void csg_asm_sha256_oneshot(uint8_t out[32], const uint8_t *msg, size_t msg_len) {
+  uint32_t state[8] = {
+    0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
+    0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u
+  };
+  size_t full_blocks = msg_len / 64u;
+  if (full_blocks > 0u) {
+    csg_asm_sha256_block(state, msg, full_blocks);
+  }
+  uint8_t tail[128];
+  for (size_t i = 0u; i < 128u; ++i) {
+    tail[i] = 0u;
+  }
+  size_t rem = msg_len % 64u;
+  for (size_t i = 0u; i < rem; ++i) {
+    tail[i] = msg[full_blocks * 64u + i];
+  }
+  tail[rem] = 0x80u;
+  size_t ntail = (rem + 9u <= 64u) ? 1u : 2u;
+  uint64_t bitlen = (uint64_t)msg_len * 8u;
+  size_t len_off = ntail * 64u - 8u;
+  for (int i = 0; i < 8; ++i) {
+    tail[len_off + (size_t)i] = (uint8_t)((bitlen >> (56 - 8 * i)) & 0xffu);
+  }
+  csg_asm_sha256_block(state, tail, ntail);
+  for (int i = 0; i < 8; ++i) {
+    out[i * 4 + 0] = (uint8_t)((state[i] >> 24) & 0xffu);
+    out[i * 4 + 1] = (uint8_t)((state[i] >> 16) & 0xffu);
+    out[i * 4 + 2] = (uint8_t)((state[i] >> 8) & 0xffu);
+    out[i * 4 + 3] = (uint8_t)(state[i] & 0xffu);
+  }
+}
+
+static inline void csg_asm_hmac_sha256(uint8_t out[32], const uint8_t *key, size_t key_len,
+                                       const uint8_t *msg, size_t msg_len) {
+  uint8_t kblock[64];
+  for (size_t i = 0u; i < 64u; ++i) {
+    kblock[i] = 0u;
+  }
+  if (key_len > 64u) {
+    csg_asm_sha256_oneshot(kblock, key, key_len);
+  } else {
+    for (size_t i = 0u; i < key_len; ++i) {
+      kblock[i] = key[i];
+    }
+  }
+  uint8_t ipad[64];
+  uint8_t opad[64];
+  for (size_t i = 0u; i < 64u; ++i) {
+    ipad[i] = (uint8_t)(kblock[i] ^ 0x36u);
+    opad[i] = (uint8_t)(kblock[i] ^ 0x5cu);
+  }
+
+  uint32_t state[8] = {
+    0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au,
+    0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u
+  };
+  csg_asm_sha256_block(state, ipad, 1u);
+  size_t full = msg_len / 64u;
+  if (full > 0u) {
+    csg_asm_sha256_block(state, msg, full);
+  }
+  uint8_t tail[128];
+  for (size_t i = 0u; i < 128u; ++i) {
+    tail[i] = 0u;
+  }
+  size_t rem = msg_len % 64u;
+  for (size_t i = 0u; i < rem; ++i) {
+    tail[i] = msg[full * 64u + i];
+  }
+  tail[rem] = 0x80u;
+  size_t ntail = (rem + 9u <= 64u) ? 1u : 2u;
+  uint64_t bitlen = ((uint64_t)msg_len + 64u) * 8u;
+  size_t len_off = ntail * 64u - 8u;
+  for (int i = 0; i < 8; ++i) {
+    tail[len_off + (size_t)i] = (uint8_t)((bitlen >> (56 - 8 * i)) & 0xffu);
+  }
+  csg_asm_sha256_block(state, tail, ntail);
+  uint8_t inner_hash[32];
+  for (int i = 0; i < 8; ++i) {
+    inner_hash[i * 4 + 0] = (uint8_t)((state[i] >> 24) & 0xffu);
+    inner_hash[i * 4 + 1] = (uint8_t)((state[i] >> 16) & 0xffu);
+    inner_hash[i * 4 + 2] = (uint8_t)((state[i] >> 8) & 0xffu);
+    inner_hash[i * 4 + 3] = (uint8_t)(state[i] & 0xffu);
+  }
+
+  state[0] = 0x6a09e667u;
+  state[1] = 0xbb67ae85u;
+  state[2] = 0x3c6ef372u;
+  state[3] = 0xa54ff53au;
+  state[4] = 0x510e527fu;
+  state[5] = 0x9b05688cu;
+  state[6] = 0x1f83d9abu;
+  state[7] = 0x5be0cd19u;
+  csg_asm_sha256_block(state, opad, 1u);
+  for (size_t i = 0u; i < 64u; ++i) {
+    tail[i] = 0u;
+  }
+  for (size_t i = 0u; i < 32u; ++i) {
+    tail[i] = inner_hash[i];
+  }
+  tail[32] = 0x80u;
+  tail[62] = 0x03u;
+  tail[63] = 0x00u;
+  csg_asm_sha256_block(state, tail, 1u);
+  for (int i = 0; i < 8; ++i) {
+    out[i * 4 + 0] = (uint8_t)((state[i] >> 24) & 0xffu);
+    out[i * 4 + 1] = (uint8_t)((state[i] >> 16) & 0xffu);
+    out[i * 4 + 2] = (uint8_t)((state[i] >> 8) & 0xffu);
+    out[i * 4 + 3] = (uint8_t)(state[i] & 0xffu);
+  }
+}
+
+static inline size_t csg_asm_url_encode_len(const uint8_t *src, size_t len) {
+  size_t total = 0u;
+  for (size_t i = 0u; i < len; ++i) {
+    uint8_t c = src[i];
+    if ((c >= (uint8_t)'A' && c <= (uint8_t)'Z') ||
+        (c >= (uint8_t)'a' && c <= (uint8_t)'z') ||
+        (c >= (uint8_t)'0' && c <= (uint8_t)'9') ||
+        c == (uint8_t)'-' || c == (uint8_t)'_' ||
+        c == (uint8_t)'.' || c == (uint8_t)'~') {
+      total += 1u;
+    } else {
+      total += 3u;
+    }
+  }
+  return total;
+}
+
+static inline ptrdiff_t csg_asm_url_decode(uint8_t *dst, const uint8_t *src, size_t len) {
+  size_t i = 0u;
+  size_t o = 0u;
+  while (i < len) {
+    uint8_t c = src[i];
+    if (c == (uint8_t)'%') {
+      if (i + 2u >= len) {
+        return -1;
+      }
+      int hi = csg_asm__hex_val(src[i + 1u]);
+      int lo = csg_asm__hex_val(src[i + 2u]);
+      if (hi < 0 || lo < 0) {
+        return -1;
+      }
+      dst[o++] = (uint8_t)((hi << 4) | lo);
+      i += 3u;
+    } else {
+      dst[o++] = c;
+      i += 1u;
+    }
+  }
+  return (ptrdiff_t)o;
+}
+
+static inline size_t csg_asm_popcnt_u64_array(const uint64_t *buf, size_t count) {
+  size_t total = 0u;
+  for (size_t i = 0u; i < count; ++i) {
+    uint64_t x = buf[i];
+    x -= (x >> 1) & 0x5555555555555555ULL;
+    x = (x & 0x3333333333333333ULL) + ((x >> 2) & 0x3333333333333333ULL);
+    x = (x + (x >> 4)) & 0x0f0f0f0f0f0f0f0fULL;
+    total += (size_t)((x * 0x0101010101010101ULL) >> 56);
+  }
+  return total;
+}
+
+static inline uint64_t csg_asm__rotl64(uint64_t x, unsigned n) {
+  return (x << n) | (x >> (64u - n));
+}
+
+static inline uint64_t csg_asm__load_le64(const uint8_t *p) {
+  return ((uint64_t)p[0]) |
+         ((uint64_t)p[1] << 8) |
+         ((uint64_t)p[2] << 16) |
+         ((uint64_t)p[3] << 24) |
+         ((uint64_t)p[4] << 32) |
+         ((uint64_t)p[5] << 40) |
+         ((uint64_t)p[6] << 48) |
+         ((uint64_t)p[7] << 56);
+}
+
+static inline uint64_t csg_asm__xxh64_round(uint64_t acc, uint64_t input) {
+  acc += input * 0xC2B2AE3D27D4EB4FULL;
+  acc = csg_asm__rotl64(acc, 31u);
+  acc *= 0x9E3779B185EBCA87ULL;
+  return acc;
+}
+
+static inline uint64_t csg_asm__xxh64_merge_round(uint64_t acc, uint64_t val) {
+  val = csg_asm__xxh64_round(0ULL, val);
+  acc ^= val;
+  acc = acc * 0x9E3779B185EBCA87ULL + 0x85EBCA77C2B2AE63ULL;
+  return acc;
+}
+
+static inline uint64_t csg_asm_xxhash64(uint64_t seed, const uint8_t *buf, size_t len) {
+  const uint64_t p1 = 0x9E3779B185EBCA87ULL;
+  const uint64_t p2 = 0xC2B2AE3D27D4EB4FULL;
+  const uint64_t p3 = 0x165667B19E3779F9ULL;
+  const uint64_t p4 = 0x85EBCA77C2B2AE63ULL;
+  const uint64_t p5 = 0x27D4EB2F165667C5ULL;
+
+  const uint8_t *p = buf;
+  size_t rem = len;
+  uint64_t h64;
+
+  if (len >= 32u) {
+    uint64_t v1 = seed + p1 + p2;
+    uint64_t v2 = seed + p2;
+    uint64_t v3 = seed;
+    uint64_t v4 = seed - p1;
+    do {
+      v1 = csg_asm__xxh64_round(v1, csg_asm__load_le64(p + 0u));
+      v2 = csg_asm__xxh64_round(v2, csg_asm__load_le64(p + 8u));
+      v3 = csg_asm__xxh64_round(v3, csg_asm__load_le64(p + 16u));
+      v4 = csg_asm__xxh64_round(v4, csg_asm__load_le64(p + 24u));
+      p += 32u;
+      rem -= 32u;
+    } while (rem >= 32u);
+
+    h64 = csg_asm__rotl64(v1, 1u) +
+          csg_asm__rotl64(v2, 7u) +
+          csg_asm__rotl64(v3, 12u) +
+          csg_asm__rotl64(v4, 18u);
+    h64 = csg_asm__xxh64_merge_round(h64, v1);
+    h64 = csg_asm__xxh64_merge_round(h64, v2);
+    h64 = csg_asm__xxh64_merge_round(h64, v3);
+    h64 = csg_asm__xxh64_merge_round(h64, v4);
+  } else {
+    h64 = seed + p5;
+  }
+
+  h64 += (uint64_t)len;
+
+  while (rem >= 8u) {
+    uint64_t k1 = csg_asm__xxh64_round(0ULL, csg_asm__load_le64(p));
+    h64 ^= k1;
+    h64 = csg_asm__rotl64(h64, 27u) * p1 + p4;
+    p += 8u;
+    rem -= 8u;
+  }
+
+  if (rem >= 4u) {
+    h64 ^= (uint64_t)csg_asm__load_le32(p) * p1;
+    h64 = csg_asm__rotl64(h64, 23u) * p2 + p3;
+    p += 4u;
+    rem -= 4u;
+  }
+
+  while (rem > 0u) {
+    h64 ^= (uint64_t)(*p) * p5;
+    h64 = csg_asm__rotl64(h64, 11u) * p1;
+    p += 1u;
+    rem -= 1u;
+  }
+
+  h64 ^= h64 >> 33;
+  h64 *= p2;
+  h64 ^= h64 >> 29;
+  h64 *= p3;
+  h64 ^= h64 >> 32;
+  return h64;
 }
 
 #endif /* defined(__x86_64__) || defined(_M_X64) */
