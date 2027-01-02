@@ -4,6 +4,7 @@
 // Uses Node built-ins only (plus openssl CLI for ephemeral self-signed certs).
 
 import http2 from "node:http2";
+import net from "node:net";
 import tls from "node:tls";
 import zlib from "node:zlib";
 import crypto from "node:crypto";
@@ -300,11 +301,47 @@ function checkForbiddenHeaders(headers) {
   return hits;
 }
 
+const TLS_CIPHER_NAMES = new Map([
+  [0x1301, "TLS_AES_128_GCM_SHA256"],
+  [0x1302, "TLS_AES_256_GCM_SHA384"],
+  [0x1303, "TLS_CHACHA20_POLY1305_SHA256"],
+]);
+
+function parseClientHelloCiphers(buf) {
+  if (buf.length < 5 || buf[0] !== 0x16) return null;
+  const recordLen = buf.readUInt16BE(3);
+  if (buf.length < 5 + recordLen) return undefined; // need more bytes
+  let off = 5;
+  const end = 5 + recordLen;
+  if (off + 4 > end || buf[off] !== 0x01) return null; // not ClientHello
+  const hsLen = (buf[off + 1] << 16) | (buf[off + 2] << 8) | buf[off + 3];
+  off += 4;
+  const hsEnd = Math.min(end, off + hsLen);
+  if (off + 34 > hsEnd) return null; // legacy_version (2) + random (32)
+  off += 34;
+  if (off + 1 > hsEnd) return null;
+  const sidLen = buf[off];
+  off += 1 + sidLen;
+  if (off + 2 > hsEnd) return null;
+  const csLen = buf.readUInt16BE(off);
+  off += 2;
+  if (csLen % 2 !== 0 || off + csLen > hsEnd) return null;
+  const suites = [];
+  for (let i = 0; i < csLen; i += 2) {
+    const id = buf.readUInt16BE(off + i);
+    suites.push(
+      TLS_CIPHER_NAMES.get(id) || `0x${id.toString(16).padStart(4, "0")}`
+    );
+  }
+  return suites;
+}
+
 function startH2GzipServer(certInfo, payload) {
   const stats = {
     tlsVersion: null,
     alpn: null,
     cipher: null,
+    clientHelloCiphers: [],
     sawPreface: false,
     clientSettings: [],
     stream0WindowUpdates: [],
@@ -317,6 +354,7 @@ function startH2GzipServer(certInfo, payload) {
     cert: certInfo.cert,
     minVersion: "TLSv1.3",
     ALPNProtocols: ["h2"],
+    honorCipherOrder: false,
   });
 
   h2Server.on("stream", (stream, headers) => {
@@ -353,6 +391,7 @@ function startH2GzipServer(certInfo, payload) {
       cert: certInfo.cert,
       minVersion: "TLSv1.3",
       ALPNProtocols: ["h2"],
+      honorCipherOrder: false,
     },
     (tlsSock) => {
       stats.tlsVersion = tlsSock.getProtocol();
@@ -363,10 +402,38 @@ function startH2GzipServer(certInfo, payload) {
     }
   );
 
+  const tcpServer = net.createServer((rawSock) => {
+    let peekBuf = Buffer.alloc(0);
+    let handedOff = false;
+    const handoff = () => {
+      if (handedOff) return;
+      handedOff = true;
+      rawSock.removeListener("data", onData);
+      rawSock.pause();
+      if (peekBuf.length > 0) {
+        rawSock.unshift(peekBuf);
+      }
+      tlsServer.emit("connection", rawSock);
+    };
+    const onData = (chunk) => {
+      peekBuf = Buffer.concat([peekBuf, chunk]);
+      const parsed = parseClientHelloCiphers(peekBuf);
+      if (parsed === undefined && peekBuf.length < 16384) {
+        return;
+      }
+      if (Array.isArray(parsed)) {
+        stats.clientHelloCiphers = parsed;
+      }
+      handoff();
+    };
+    rawSock.on("data", onData);
+    rawSock.once("error", () => {});
+  });
+
   return new Promise((resolve, reject) => {
-    tlsServer.once("error", reject);
-    tlsServer.listen(0, "127.0.0.1", () => {
-      const addr = tlsServer.address();
+    tcpServer.once("error", reject);
+    tcpServer.listen(0, "127.0.0.1", () => {
+      const addr = tcpServer.address();
       resolve({
         port: addr.port,
         url: `https://127.0.0.1:${addr.port}/v1internal:h2GzipProbe`,
@@ -376,7 +443,10 @@ function startH2GzipServer(certInfo, payload) {
             try {
               h2Server.close(() => {});
             } catch {}
-            tlsServer.close(() => done());
+            try {
+              tlsServer.close(() => {});
+            } catch {}
+            tcpServer.close(() => done());
           }),
       });
     });
@@ -519,6 +589,19 @@ function verifyServerStats(stats, opts) {
   if (stats.alpn !== "h2") {
     failures.push(`ALPN ${stats.alpn} != h2`);
   }
+  if (!opts.selfTest) {
+    const firstCipher = stats.clientHelloCiphers[0] || null;
+    if (firstCipher !== "TLS_AES_128_GCM_SHA256") {
+      failures.push(
+        `ClientHello first cipher ${firstCipher} != TLS_AES_128_GCM_SHA256 (offered: [${stats.clientHelloCiphers.join(",")}])`
+      );
+    }
+    if (stats.cipher !== "TLS_AES_128_GCM_SHA256") {
+      failures.push(
+        `Negotiated cipher ${stats.cipher} != TLS_AES_128_GCM_SHA256`
+      );
+    }
+  }
   if (!stats.sawPreface) {
     failures.push("Did not observe HTTP/2 client connection preface");
   }
@@ -577,6 +660,7 @@ async function main() {
             result: "PASS",
             tls: server.stats.tlsVersion,
             cipher: server.stats.cipher,
+            clientHelloCiphers: server.stats.clientHelloCiphers,
             alpn: server.stats.alpn,
             preface: server.stats.sawPreface,
             clientSettings: server.stats.clientSettings,
@@ -636,6 +720,7 @@ async function main() {
       result: failures.length === 0 ? "PASS" : "FAIL",
       tls: server.stats.tlsVersion,
       cipher: server.stats.cipher,
+      clientHelloCiphers: server.stats.clientHelloCiphers,
       alpn: server.stats.alpn,
       preface: server.stats.sawPreface,
       clientSettings: server.stats.clientSettings,

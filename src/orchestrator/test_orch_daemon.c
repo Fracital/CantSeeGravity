@@ -372,9 +372,297 @@ static void test_swr_snapshot_w153_unit(void) {
 	pthread_mutex_unlock(&g_swr_snap_mu);
 }
 
+typedef struct w87_sse_srv_ctx {
+	int listen_fd;
+	uint16_t port;
+	char target_file[512];
+	volatile int round;
+	volatile int round2_saw_tool_output;
+	volatile int failed;
+} w87_sse_srv_ctx_t;
+
+static void *w87_sse_server_thread(void *arg) {
+	w87_sse_srv_ctx_t *sc = (w87_sse_srv_ctx_t *)arg;
+	for (int req_i = 0; req_i < 2; req_i++) {
+		struct sockaddr_in cli;
+		socklen_t clen = sizeof(cli);
+		int cfd = accept(sc->listen_fd, (struct sockaddr *)&cli, &clen);
+		if (cfd < 0) {
+			sc->failed = 1;
+			break;
+		}
+		struct timeval tv = { 5, 0 };
+		(void)setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+		char req[16384];
+		size_t tot = 0u;
+		while (tot + 1u < sizeof(req)) {
+			ssize_t n = read(cfd, req + tot, sizeof(req) - 1u - tot);
+			if (n <= 0) break;
+			tot += (size_t)n;
+			req[tot] = '\0';
+			const char *hdr_end = strstr(req, "\r\n\r\n");
+			if (hdr_end) {
+				size_t cl = 0u;
+				for (const char *p = req; p + 17 < hdr_end; p++) {
+					if (strncasecmp(p, "\r\nContent-Length:", 17u) == 0) {
+						cl = (size_t)strtoul(p + 17, NULL, 10);
+						break;
+					}
+				}
+				size_t body_got = tot - (size_t)((hdr_end + 4) - req);
+				if (body_got >= cl) break;
+			}
+		}
+		sc->round = req_i + 1;
+		char body[2048];
+		int blen = 0;
+		if (req_i == 0) {
+			blen = snprintf(
+				body, sizeof(body),
+				"data: {\"thoughtSignature\":\"sig-round-1\"}\n\n"
+				"data: {\"functionCall\":{\"name\":\"read_file\",\"args\":{\"path\":\"%s\"}}}\n\n"
+				"data: [DONE]\n\n",
+				sc->target_file
+			);
+		} else {
+			if (strstr(req, "DARKMATTER_SSE_TOOL_OK") != NULL) {
+				sc->round2_saw_tool_output = 1;
+			}
+			blen = snprintf(
+				body, sizeof(body),
+				"data: {\"text\":\"Verified tool output\"}\n\n"
+				"data: [DONE]\n\n"
+			);
+		}
+		if (blen < 0) blen = 0;
+		char resp[4096];
+		int rlen = snprintf(
+			resp, sizeof(resp),
+			"HTTP/1.1 200 OK\r\n"
+			"Content-Type: text/event-stream\r\n"
+			"Content-Length: %d\r\n"
+			"Connection: close\r\n\r\n%s",
+			blen, body
+		);
+		if (rlen > 0) {
+			size_t off = 0u;
+			while (off < (size_t)rlen) {
+				ssize_t w = write(cfd, resp + off, (size_t)rlen - off);
+				if (w <= 0) break;
+				off += (size_t)w;
+			}
+		}
+		close(cfd);
+	}
+	return NULL;
+}
+
+static void test_w87_sse_tool_loop_e2e(void) {
+	char tmp_dir[] = "/tmp/csg-sse-e2e-XXXXXX";
+	assert(mkdtemp(tmp_dir) != NULL);
+
+	char ag_dir[512];
+	char daemon_dir[512];
+	char hello_path[512];
+	snprintf(ag_dir, sizeof(ag_dir), "%s/ag", tmp_dir);
+	snprintf(daemon_dir, sizeof(daemon_dir), "%s/ag/daemon", tmp_dir);
+	snprintf(hello_path, sizeof(hello_path), "%s/hello.txt", tmp_dir);
+	assert(mkdir(ag_dir, 0700) == 0);
+	assert(mkdir(daemon_dir, 0700) == 0);
+
+	FILE *hf = fopen(hello_path, "wb");
+	assert(hf != NULL);
+	fputs("DARKMATTER_SSE_TOOL_OK", hf);
+	fclose(hf);
+
+	w87_sse_srv_ctx_t sc;
+	memset(&sc, 0, sizeof(sc));
+	snprintf(sc.target_file, sizeof(sc.target_file), "%s", hello_path);
+	sc.listen_fd = socket(AF_INET, SOCK_STREAM, 0);
+	assert(sc.listen_fd >= 0);
+	int one = 1;
+	(void)setsockopt(sc.listen_fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+	struct sockaddr_in sa;
+	memset(&sa, 0, sizeof(sa));
+	sa.sin_family = AF_INET;
+	sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	sa.sin_port = 0;
+	assert(bind(sc.listen_fd, (struct sockaddr *)&sa, sizeof(sa)) == 0);
+	assert(listen(sc.listen_fd, 4) == 0);
+	socklen_t slen = sizeof(sa);
+	assert(getsockname(sc.listen_fd, (struct sockaddr *)&sa, &slen) == 0);
+	sc.port = ntohs(sa.sin_port);
+
+	pthread_t srv_th;
+	assert(pthread_create(&srv_th, NULL, w87_sse_server_thread, &sc) == 0);
+
+	char ep_url[128];
+	snprintf(ep_url, sizeof(ep_url), "http://127.0.0.1:%u", (unsigned)sc.port);
+
+	int err_pipe[2] = { -1, -1 };
+	assert(pipe(err_pipe) == 0);
+
+	pid_t child = fork();
+	assert(child >= 0);
+	if (child == 0) {
+		close(err_pipe[0]);
+		int dn = open("/dev/null", O_WRONLY);
+		if (dn >= 0) {
+			dup2(dn, STDOUT_FILENO);
+			close(dn);
+		}
+		dup2(err_pipe[1], STDERR_FILENO);
+		close(err_pipe[1]);
+		char *argv_d[9];
+		argv_d[0] = "csg_orch_daemon";
+		argv_d[1] = "--standalone";
+		argv_d[2] = "--app_data_dir";
+		argv_d[3] = ag_dir;
+		argv_d[4] = "--http_server_port";
+		argv_d[5] = "0";
+		argv_d[6] = "--cloud_code_endpoint";
+		argv_d[7] = ep_url;
+		argv_d[8] = NULL;
+		_exit(csg_orch_daemon_main(8, argv_d));
+	}
+	close(err_pipe[1]);
+
+	/* Read daemon ephemeral port from stderr startup line */
+	uint16_t dport = 0u;
+	char err_buf[2048];
+	size_t err_tot = 0u;
+	struct timeval ptv;
+	(void)ptv;
+	int fl = fcntl(err_pipe[0], F_GETFL, 0);
+	if (fl >= 0) (void)fcntl(err_pipe[0], F_SETFL, fl | O_NONBLOCK);
+	for (int i = 0; i < 150 && dport == 0u; i++) {
+		ssize_t n = read(err_pipe[0], err_buf + err_tot, sizeof(err_buf) - 1u - err_tot);
+		if (n > 0) {
+			err_tot += (size_t)n;
+			err_buf[err_tot] = '\0';
+			const char *p = strstr(err_buf, "listening on 127.0.0.1:");
+			if (p) {
+				dport = (uint16_t)strtoul(p + 23, NULL, 10);
+				break;
+			}
+		}
+		struct timespec ts = { 0, 20 * 1000 * 1000 };
+		nanosleep(&ts, NULL);
+	}
+	close(err_pipe[0]);
+	assert(dport > 0u);
+
+	static char resp[65536];
+	int ready = 0;
+	for (int i = 0; i < 100; i++) {
+		if (http_get_local(dport, "/health", resp, sizeof(resp)) == 200) {
+			ready = 1;
+			break;
+		}
+		struct timespec ts = { 0, 20 * 1000 * 1000 };
+		nanosleep(&ts, NULL);
+	}
+	assert(ready == 1);
+
+	/* Encode SendUserCascadeMessageRequest protobuf3 */
+	uint8_t item_pb[128];
+	csg_pb_writer_t iw;
+	csg_pb_writer_init(&iw, item_pb, sizeof(item_pb));
+	csg_pb_write_string(&iw, 1u, "Read hello.txt and verify");
+
+	uint8_t req_pb[256];
+	csg_pb_writer_t rw;
+	csg_pb_writer_init(&rw, req_pb, sizeof(req_pb));
+	csg_pb_write_string(&rw, 1u, "w87-sse-cascade");
+	assert(csg_pb_write_tag(&rw, 2u, CSG_PB_WIRE_LEN));
+	assert(csg_pb_write_varint(&rw, (uint64_t)iw.pos));
+	memcpy(rw.buf + rw.pos, item_pb, iw.pos);
+	rw.pos += iw.pos;
+
+	size_t send_rlen = 0u;
+	int c_send = http_req_local_bin(
+		dport, "POST",
+		"/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage",
+		NULL,
+		"Origin: https://cantseegravity.int.eli.gift\r\nContent-Type: application/proto\r\nConnect-Protocol-Version: 1\r\n",
+		(const char *)req_pb, rw.pos,
+		resp, sizeof(resp), &send_rlen
+	);
+	assert(c_send == 200);
+
+	/* StreamAgentStateUpdates cursor 0 as connect+json */
+	const char *stream_req = "{\"afterSeq\":0}";
+	size_t stream_rlen = 0u;
+	int c_stream = http_req_local_bin(
+		dport, "POST",
+		"/exa.language_server_pb.LanguageServerService/StreamAgentStateUpdates",
+		NULL,
+		"Origin: https://cantseegravity.int.eli.gift\r\nContent-Type: application/connect+json\r\nConnect-Protocol-Version: 1\r\n",
+		stream_req, strlen(stream_req),
+		resp, sizeof(resp), &stream_rlen
+	);
+	assert(c_stream == 200);
+	assert(sc.failed == 0);
+	assert(sc.round == 2);
+	assert(sc.round2_saw_tool_output == 1);
+	const char *hdr_end = strstr(resp, "\r\n\r\n");
+	assert(hdr_end != NULL);
+	const uint8_t *cur = (const uint8_t *)(hdr_end + 4);
+	size_t rem = stream_rlen - (size_t)(cur - (const uint8_t *)resp);
+	bool saw_sig = false;
+	bool saw_call_id = false;
+	bool saw_final_text = false;
+	while (rem >= CSG_CONNECT_ENVELOPE_SIZE) {
+		uint8_t flags = 0u;
+		const uint8_t *payload = NULL;
+		size_t plen = 0u;
+		if (!csg_connect_decode_envelope(cur, rem, &flags, &payload, &plen)) break;
+		char jframe[4096];
+		size_t copy_n = plen < sizeof(jframe) - 1u ? plen : sizeof(jframe) - 1u;
+		memcpy(jframe, payload, copy_n);
+		jframe[copy_n] = '\0';
+		if (strstr(jframe, "\"thoughtSignature\":\"sig-round-1\"") != NULL) saw_sig = true;
+		if (strstr(jframe, "\"toolCallId\":\"call-1\"") != NULL) saw_call_id = true;
+		if (strstr(jframe, "Verified tool output") != NULL) saw_final_text = true;
+		size_t adv = CSG_CONNECT_ENVELOPE_SIZE + plen;
+		if (adv > rem) break;
+		cur += adv;
+		rem -= adv;
+		if ((flags & CSG_CONNECT_FLAG_END_STREAM) != 0u) break;
+	}
+	assert(saw_sig);
+	assert(saw_call_id);
+	assert(saw_final_text);
+
+	pthread_join(srv_th, NULL);
+	close(sc.listen_fd);
+
+	kill(child, SIGTERM);
+	int st = 0;
+	assert(waitpid_bounded(child, &st, 3000));
+
+	/* Clean up temp directory tree */
+	(void)unlink(hello_path);
+	DIR *dd = opendir(daemon_dir);
+	if (dd) {
+		struct dirent *de;
+		while ((de = readdir(dd)) != NULL) {
+			if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0) continue;
+			char fp[768];
+			snprintf(fp, sizeof(fp), "%s/%s", daemon_dir, de->d_name);
+			(void)unlink(fp);
+		}
+		closedir(dd);
+	}
+	(void)rmdir(daemon_dir);
+	(void)rmdir(ag_dir);
+	(void)rmdir(tmp_dir);
+}
+
 int main(void) {
 	test_json_validator_unit();
 	test_swr_snapshot_w153_unit();
+	test_w87_sse_tool_loop_e2e();
 	const char *ov_test_path = "/tmp/csg_test_conv_overrides.json";
 	const char *prov_test_path = "/tmp/csg_test_w65_providers.json";
 	const char *cred_test_path = "/tmp/csg_test_w65_credentials.vault";
@@ -3010,6 +3298,6 @@ int main(void) {
 	unlink(prompt_test_path);
 	unlink(jails_test_path);
 
-	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok plugin_assets=ok wave63_owner_auth=ok wave67_qr_bridge=ok wave82_ls_cli_lock=ok wave85_cli_https_sidecars=ok wave86_sqlite_knwp2_prune=ok\n");
+	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok plugin_assets=ok wave63_owner_auth=ok wave67_qr_bridge=ok wave82_ls_cli_lock=ok wave85_cli_https_sidecars=ok wave86_sqlite_knwp2_prune=ok wave87_real_sse_loop=ok\n");
 	return 0;
 }

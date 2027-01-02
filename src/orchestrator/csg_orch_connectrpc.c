@@ -438,8 +438,17 @@ static csg_connect_status_t rpc_send_user_message(
 				CSG_CONNECT_INVALID_ARG, "cascade_id is required", resp, cap, out_len
 			);
 		}
-		csg_orch_client_send_message(ctx->client, text);
-		pump_pair(ctx, 24);
+		const char *eff_cid = cascade_id[0] != '\0' ? cascade_id : ctx->client->conversation_id;
+		bool handled_upstream = false;
+		if (ctx->upstream_turn) {
+			handled_upstream = ctx->upstream_turn(ctx->upstream_turn_user, ctx, eff_cid, text);
+		}
+		if (!handled_upstream) {
+			csg_orch_client_send_message(ctx->client, text);
+			pump_pair(ctx, 24);
+		}
+	} else if (ctx->upstream_turn && cascade_id[0] != '\0') {
+		(void)ctx->upstream_turn(ctx->upstream_turn_user, ctx, cascade_id, text);
 	}
 
 	/* SendUserCascadeMessageResponse is empty (0 fields) */
@@ -1298,6 +1307,16 @@ void csg_orch_rpc_set_trajectory_loaders(
 	ctx->trajectory_loader = traj_fn;
 	ctx->steps_loader = steps_fn;
 	ctx->loader_user = user;
+}
+
+void csg_orch_rpc_set_upstream_turn(
+	csg_orch_rpc_ctx_t *ctx,
+	csg_orch_upstream_turn_fn fn,
+	void *user
+) {
+	if (!ctx) return;
+	ctx->upstream_turn = fn;
+	ctx->upstream_turn_user = user;
 }
 
 const csg_orch_rpc_route_t *csg_orch_connectrpc_routes(size_t *count_out) {

@@ -79,7 +79,16 @@ typedef bool (*csg_orch_steps_loader_fn)(
 	size_t *out_len
 );
 
-typedef struct csg_orch_rpc_ctx {
+typedef struct csg_orch_rpc_ctx csg_orch_rpc_ctx_t;
+
+typedef bool (*csg_orch_upstream_turn_fn)(
+	void *user,
+	csg_orch_rpc_ctx_t *ctx,
+	const char *cascade_id,
+	const char *user_text
+);
+
+struct csg_orch_rpc_ctx {
 	csg_orch_server_t            *server;
 	csg_orch_client_t            *client;
 	csg_orch_delegate_fn          seat_delegate;
@@ -89,6 +98,8 @@ typedef struct csg_orch_rpc_ctx {
 	csg_orch_trajectory_loader_fn trajectory_loader;
 	csg_orch_steps_loader_fn      steps_loader;
 	void                         *loader_user;
+	csg_orch_upstream_turn_fn     upstream_turn;
+	void                         *upstream_turn_user;
 	uint64_t             now_ms;
 	uint32_t             requests_handled;
 	uint32_t             seat_delegated_handled;
@@ -101,7 +112,7 @@ typedef struct csg_orch_rpc_ctx {
 	uint32_t                stream_ring_head;
 	uint32_t                stream_ring_count;
 	uint64_t                stream_next_seq;
-} csg_orch_rpc_ctx_t;
+};
 
 typedef csg_connect_status_t (*csg_orch_rpc_handler_fn)(
 	csg_orch_rpc_ctx_t *ctx,
@@ -149,6 +160,13 @@ void csg_orch_rpc_set_trajectory_loaders(
 	csg_orch_rpc_ctx_t *ctx,
 	csg_orch_trajectory_loader_fn traj_fn,
 	csg_orch_steps_loader_fn steps_fn,
+	void *user
+);
+
+/* Optional: register real upstream SSE turn handler for SendUserCascadeMessage */
+void csg_orch_rpc_set_upstream_turn(
+	csg_orch_rpc_ctx_t *ctx,
+	csg_orch_upstream_turn_fn fn,
 	void *user
 );
 

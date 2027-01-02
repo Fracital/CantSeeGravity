@@ -621,6 +621,13 @@ static void http_resolve_fingerprint(
     if (!out->min_tls || out->min_tls[0] == '\0') {
         out->min_tls = "TLSv1.3";
     }
+    if (!out->tls_ciphers || out->tls_ciphers[0] == '\0') {
+        out->tls_ciphers =
+            "TLS_AES_128_GCM_SHA256:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_256_GCM_SHA384";
+    }
+    if (!out->tls_curves || out->tls_curves[0] == '\0') {
+        out->tls_curves = "X25519MLKEM768:X25519:P-256:P-384";
+    }
 }
 
 static bool http_copy_key_str(char *dst, size_t cap, const char *src) {

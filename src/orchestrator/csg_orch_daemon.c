@@ -29437,6 +29437,412 @@ static void ls_tls_server_stop(ls_tls_server_t *srv) {
 	srv->active = false;
 }
 
+typedef struct csg_sse_turn_state {
+	csg_orch_rpc_ctx_t *rpc_ctx;
+	const char         *cascade_id;
+	const char         *trajectory_id;
+	uint32_t            step_index;
+	char                last_sig[CSG_ORCH_SHORT_MAX];
+	bool                has_call;
+	char                call_name[CSG_ORCH_TOOL_NAME_MAX];
+	char                call_args[CSG_ORCH_SSE_CALL_MAX];
+	bool                saw_done;
+	uint32_t            events_emitted;
+} csg_sse_turn_state_t;
+
+static void csg_sse_push_ev(
+	csg_sse_turn_state_t *st,
+	uint8_t status,
+	uint16_t step_type,
+	uint8_t step_status,
+	const char *tool_name,
+	const char *tool_call_id,
+	const char *sig,
+	const char *text,
+	bool is_terminal
+) {
+	if (!st || !st->rpc_ctx) return;
+	csg_orch_stream_event_t ev;
+	memset(&ev, 0, sizeof(ev));
+	if (st->cascade_id && st->cascade_id[0] != '\0') {
+		snprintf(ev.conversation_id, sizeof(ev.conversation_id), "%s", st->cascade_id);
+	}
+	if (st->trajectory_id && st->trajectory_id[0] != '\0') {
+		snprintf(ev.trajectory_id, sizeof(ev.trajectory_id), "%s", st->trajectory_id);
+	}
+	ev.status = status;
+	ev.step_index = st->step_index++;
+	ev.step_type = step_type;
+	ev.step_status = step_status;
+	if (tool_name && tool_name[0] != '\0') {
+		snprintf(ev.tool_name, sizeof(ev.tool_name), "%s", tool_name);
+	}
+	if (tool_call_id && tool_call_id[0] != '\0') {
+		snprintf(ev.tool_call_id, sizeof(ev.tool_call_id), "%s", tool_call_id);
+	}
+	if (sig && sig[0] != '\0') {
+		snprintf(ev.thought_signature, sizeof(ev.thought_signature), "%s", sig);
+	}
+	if (text && text[0] != '\0') {
+		snprintf(ev.text, sizeof(ev.text), "%s", text);
+	}
+	ev.is_terminal = is_terminal;
+	if (csg_orch_rpc_stream_push(st->rpc_ctx, &ev)) {
+		st->events_emitted++;
+	}
+}
+
+static void csg_sse_turn_on_delta(const csg_orch_sse_delta_t *delta, void *user_data) {
+	csg_sse_turn_state_t *st = (csg_sse_turn_state_t *)user_data;
+	if (!st || !delta) return;
+	if (delta->has_thought_signature && delta->thought_signature[0] != '\0') {
+		snprintf(st->last_sig, sizeof(st->last_sig), "%s", delta->thought_signature);
+		csg_sse_push_ev(
+			st,
+			CSG_ORCH_RUN_RUNNING,
+			CSG_ORCH_STYPE_PLANNER_RESPONSE,
+			CSG_ORCH_STEP_GENERATING,
+			NULL,
+			NULL,
+			st->last_sig,
+			NULL,
+			false
+		);
+	}
+	if (delta->has_text && delta->text[0] != '\0') {
+		csg_sse_push_ev(
+			st,
+			CSG_ORCH_RUN_RUNNING,
+			CSG_ORCH_STYPE_PLANNER_RESPONSE,
+			CSG_ORCH_STEP_GENERATING,
+			NULL,
+			NULL,
+			st->last_sig,
+			delta->text,
+			false
+		);
+	}
+	if (delta->has_function_call && delta->function_call_name[0] != '\0') {
+		st->has_call = true;
+		snprintf(st->call_name, sizeof(st->call_name), "%s", delta->function_call_name);
+		snprintf(st->call_args, sizeof(st->call_args), "%s", delta->function_call_args);
+	}
+	if (delta->is_done) {
+		st->saw_done = true;
+	}
+}
+
+static bool csg_sse_exec_read_file(const char *args_json, char *out, size_t out_cap) {
+	if (!out || out_cap == 0u) return false;
+	out[0] = '\0';
+	char path_arg[1024] = "";
+	if (!args_json || !extract_json_str(args_json, "path", path_arg, sizeof(path_arg))) {
+		snprintf(out, out_cap, "error: missing path argument");
+		return false;
+	}
+	if (path_arg[0] != '/' || strstr(path_arg, "..") != NULL) {
+		snprintf(out, out_cap, "error: path rejected");
+		return false;
+	}
+	char resolved[PATH_MAX];
+	if (!realpath(path_arg, resolved)) {
+		snprintf(out, out_cap, "error: cannot resolve path");
+		return false;
+	}
+	bool allowed = csg_grep_is_allowed_root(resolved) ||
+		(strncmp(resolved, "/tmp/csg-", 9u) == 0);
+	if (!allowed) {
+		snprintf(out, out_cap, "error: path outside allowed root");
+		return false;
+	}
+	int fd = open(resolved, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+	if (fd < 0) {
+		snprintf(out, out_cap, "error: cannot open file");
+		return false;
+	}
+	struct stat sb;
+	if (fstat(fd, &sb) != 0 || !S_ISREG(sb.st_mode)) {
+		close(fd);
+		snprintf(out, out_cap, "error: not a regular file");
+		return false;
+	}
+	size_t max_read = out_cap - 1u;
+	size_t total = 0u;
+	while (total < max_read) {
+		ssize_t n = read(fd, out + total, max_read - total);
+		if (n < 0) {
+			if (errno == EINTR) continue;
+			close(fd);
+			out[total] = '\0';
+			return total > 0u;
+		}
+		if (n == 0) break;
+		total += (size_t)n;
+	}
+	close(fd);
+	out[total] = '\0';
+	return true;
+}
+
+static bool csg_sse_exec_tool(
+	const char *tool_name,
+	const char *args_json,
+	char *out,
+	size_t out_cap
+) {
+	if (!tool_name || !out || out_cap == 0u) return false;
+	out[0] = '\0';
+	if (strcmp(tool_name, "read_file") == 0) {
+		return csg_sse_exec_read_file(args_json, out, out_cap);
+	}
+	if (strcmp(tool_name, "workspace_grep") == 0) {
+		char query[256] = "";
+		char dir_arg[1024] = "";
+		if (!args_json || !extract_json_str(args_json, "query", query, sizeof(query)) || query[0] == '\0') {
+			snprintf(out, out_cap, "error: missing query argument");
+			return false;
+		}
+		if (!extract_json_str(args_json, "path", dir_arg, sizeof(dir_arg)) || dir_arg[0] == '\0') {
+			if (!getcwd(dir_arg, sizeof(dir_arg))) {
+				snprintf(out, out_cap, "error: cannot determine workspace root");
+				return false;
+			}
+		}
+		char resolved[PATH_MAX];
+		if (!realpath(dir_arg, resolved) || !csg_grep_is_allowed_root(resolved)) {
+			snprintf(out, out_cap, "error: grep path outside allowed root");
+			return false;
+		}
+		csg_grep_ctx_t gctx;
+		memset(&gctx, 0, sizeof(gctx));
+		gctx.needle = (const uint8_t *)query;
+		gctx.nlen = strlen(query);
+		gctx.case_sensitive = true;
+		gctx.max_matches = 8;
+		gctx.out = out;
+		gctx.cap = out_cap;
+		struct stat sb;
+		if (stat(resolved, &sb) == 0 && S_ISREG(sb.st_mode)) {
+			csg_grep_scan_file(&gctx, resolved);
+		} else {
+			DIR *dp = opendir(resolved);
+			if (!dp) {
+				snprintf(out, out_cap, "error: cannot open directory");
+				return false;
+			}
+			struct dirent *de;
+			while ((de = readdir(dp)) != NULL && gctx.match_count < gctx.max_matches && !gctx.truncated) {
+				if (csg_grep_should_skip_dir(de->d_name)) continue;
+				char child[PATH_MAX];
+				int cn = snprintf(child, sizeof(child), "%s/%s", resolved, de->d_name);
+				if (cn > 0 && (size_t)cn < sizeof(child)) {
+					csg_grep_scan_file(&gctx, child);
+				}
+			}
+			closedir(dp);
+		}
+		if (gctx.pos == 0u) {
+			snprintf(out, out_cap, "no matches");
+		}
+		return true;
+	}
+	csg_orch_native_tool_t nc;
+	memset(&nc, 0, sizeof(nc));
+	snprintf(nc.name, sizeof(nc.name), "%s", tool_name);
+	snprintf(nc.first_param_key, sizeof(nc.first_param_key), "%s", tool_name);
+	if (args_json && args_json[0] != '\0') {
+		snprintf(nc.first_param_val, sizeof(nc.first_param_val), "%s", args_json);
+	} else {
+		snprintf(nc.first_param_val, sizeof(nc.first_param_val), "{}");
+	}
+	nc.has_param = true;
+	return csg_orch_mcp_tool_exec(CSG_ORCH_PROV_ANTIGRAVITY, &nc, out, out_cap, &g_main_mcp);
+}
+
+static bool csg_daemon_run_upstream_sse_turn(
+	void *user,
+	csg_orch_rpc_ctx_t *ctx,
+	const char *cascade_id,
+	const char *user_text
+) {
+	(void)user;
+	if (!ctx || !user_text) return false;
+	const char *base = NULL;
+	if (g_ls_cloud_code_endpoint[0] != '\0' && is_valid_http_base_url(g_ls_cloud_code_endpoint)) {
+		base = g_ls_cloud_code_endpoint;
+	} else {
+		const char *env_ep = getenv("CSG_TEST_SSE_UPSTREAM");
+		if (env_ep && env_ep[0] != '\0' && is_valid_http_base_url(env_ep)) {
+			base = env_ep;
+		}
+	}
+	if (!base) return false;
+
+	size_t blen = strlen(base);
+	while (blen > 0u && base[blen - 1u] == '/') blen--;
+	char url[512];
+	int un = snprintf(url, sizeof(url), "%.*s/v1internal:streamGenerateContent?alt=sse",
+	                  (int)blen, base);
+	if (un <= 0 || (size_t)un >= sizeof(url)) return false;
+
+	const csg_provider_spec_t *ag_spec = csg_provider_get(CSG_PROVIDER_ANTIGRAVITY);
+	char ag_ua[256];
+	build_ag_user_agent(ag_ua, sizeof(ag_ua));
+
+	csg_header_list_t hdrs;
+	memset(&hdrs, 0, sizeof(hdrs));
+	snprintf(hdrs.items[0].name, sizeof(hdrs.items[0].name), "Content-Type");
+	snprintf(hdrs.items[0].value, sizeof(hdrs.items[0].value), "application/json");
+	snprintf(hdrs.items[1].name, sizeof(hdrs.items[1].name), "Accept");
+	snprintf(hdrs.items[1].value, sizeof(hdrs.items[1].value), "text/event-stream");
+	snprintf(hdrs.items[2].name, sizeof(hdrs.items[2].name), "Accept-Encoding");
+	snprintf(hdrs.items[2].value, sizeof(hdrs.items[2].value), "gzip");
+	snprintf(hdrs.items[3].name, sizeof(hdrs.items[3].name), "User-Agent");
+	snprintf(hdrs.items[3].value, sizeof(hdrs.items[3].value), "%s", ag_ua);
+	snprintf(hdrs.items[4].name, sizeof(hdrs.items[4].name), "X-Aicode-Account-Track");
+	snprintf(hdrs.items[4].value, sizeof(hdrs.items[4].value), "antigravity");
+	hdrs.count = 5u;
+
+	csg_sse_turn_state_t st;
+	memset(&st, 0, sizeof(st));
+	st.rpc_ctx = ctx;
+	st.cascade_id = cascade_id;
+	st.trajectory_id = (ctx->client && ctx->client->trajectory_id[0] != '\0')
+		? ctx->client->trajectory_id
+		: cascade_id;
+
+	char last_tool_name[CSG_ORCH_TOOL_NAME_MAX] = "";
+	char last_tool_id[CSG_ORCH_ID_MAX] = "";
+	char last_tool_out[CSG_ORCH_TEXT_MAX] = "";
+	char esc_user[CSG_ORCH_TEXT_MAX * 2u];
+	(void)json_escape_into(user_text, esc_user, sizeof(esc_user));
+
+	const int max_tool_iters = 4;
+	for (int iter = 0; iter <= max_tool_iters; iter++) {
+		char body[8192];
+		int bn = 0;
+		if (iter == 0) {
+			bn = snprintf(
+				body, sizeof(body),
+				"{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"%s\"}]}]}",
+				esc_user
+			);
+		} else {
+			char esc_tool[CSG_ORCH_TOOL_NAME_MAX * 2u];
+			char esc_id[CSG_ORCH_ID_MAX * 2u];
+			char esc_out[CSG_ORCH_TEXT_MAX * 2u];
+			(void)json_escape_into(last_tool_name, esc_tool, sizeof(esc_tool));
+			(void)json_escape_into(last_tool_id, esc_id, sizeof(esc_id));
+			(void)json_escape_into(last_tool_out, esc_out, sizeof(esc_out));
+			bn = snprintf(
+				body, sizeof(body),
+				"{\"contents\":["
+				"{\"role\":\"user\",\"parts\":[{\"text\":\"%s\"}]},"
+				"{\"role\":\"function\",\"parts\":[{\"functionResponse\":{"
+				"\"name\":\"%s\",\"id\":\"%s\",\"response\":{\"result\":\"%s\"}}}]}"
+				"]}",
+				esc_user, esc_tool, esc_id, esc_out
+			);
+		}
+		if (bn <= 0 || (size_t)bn >= sizeof(body)) {
+			break;
+		}
+
+		csg_http_request_t req;
+		memset(&req, 0, sizeof(req));
+		req.method = "POST";
+		req.url = url;
+		req.headers = &hdrs;
+		req.body = (const uint8_t *)body;
+		req.body_len = (size_t)bn;
+		req.provider = ag_spec;
+		req.fingerprint = ag_spec ? &ag_spec->fingerprint : NULL;
+		req.prefer_h2 = true;
+		req.verify_peer = true;
+		req.close_after_request = true;
+		req.connect_timeout_ms = 5000u;
+		req.recv_timeout_ms = 15000u;
+		req.max_response_bytes = 4u * 1024u * 1024u;
+
+		csg_http_response_t resp;
+		memset(&resp, 0, sizeof(resp));
+		int rc = csg_http_client_request(&req, &resp);
+		if (rc != CSG_HTTP_OK || resp.status_code < 200 || resp.status_code >= 300) {
+			csg_http_response_free(&resp);
+			if (iter == 0 && st.events_emitted == 0u) {
+				return false;
+			}
+			break;
+		}
+
+		st.has_call = false;
+		st.call_name[0] = '\0';
+		st.call_args[0] = '\0';
+		st.saw_done = false;
+
+		csg_orch_sse_parser_t parser;
+		csg_orch_sse_parser_init(&parser, csg_sse_turn_on_delta, &st);
+		size_t off = 0u;
+		while (off < resp.body_len) {
+			size_t chunk = resp.body_len - off;
+			if (chunk > 4096u) chunk = 4096u;
+			(void)csg_orch_sse_feed_chunk(&parser, (const char *)(resp.body + off), chunk);
+			off += chunk;
+		}
+		csg_http_response_free(&resp);
+
+		if (st.has_call && iter < max_tool_iters) {
+			snprintf(last_tool_name, sizeof(last_tool_name), "%s", st.call_name);
+			snprintf(last_tool_id, sizeof(last_tool_id), "call-%d", iter + 1);
+			uint16_t stype = CSG_ORCH_STYPE_MCP_TOOL;
+			if (strcmp(last_tool_name, "read_file") == 0) {
+				stype = CSG_ORCH_STYPE_VIEW_FILE;
+			} else if (strcmp(last_tool_name, "workspace_grep") == 0) {
+				stype = CSG_ORCH_STYPE_GREP_SEARCH;
+			}
+			csg_sse_push_ev(
+				&st,
+				CSG_ORCH_RUN_RUNNING,
+				stype,
+				CSG_ORCH_STEP_RUNNING,
+				last_tool_name,
+				last_tool_id,
+				st.last_sig,
+				NULL,
+				false
+			);
+			bool tool_ok = csg_sse_exec_tool(last_tool_name, st.call_args, last_tool_out, sizeof(last_tool_out));
+			csg_sse_push_ev(
+				&st,
+				CSG_ORCH_RUN_RUNNING,
+				stype,
+				tool_ok ? CSG_ORCH_STEP_DONE : CSG_ORCH_STEP_ERROR,
+				last_tool_name,
+				last_tool_id,
+				st.last_sig,
+				last_tool_out,
+				false
+			);
+			continue;
+		}
+
+		break;
+	}
+
+	csg_sse_push_ev(
+		&st,
+		CSG_ORCH_RUN_IDLE,
+		CSG_ORCH_STYPE_FINISH,
+		CSG_ORCH_STEP_DONE,
+		NULL,
+		NULL,
+		st.last_sig,
+		NULL,
+		true
+	);
+	return true;
+}
+
 int main(int argc, char **argv) {
 	volatile const char *agy_feature_marker = k_agy_feature_marker;
 	if (!agy_feature_marker || agy_feature_marker[0] == '\0') return 1;
@@ -29618,6 +30024,7 @@ int main(int argc, char **argv) {
 	csg_orch_client_init(&g_main_orch_cli, &t_cli, NULL, NULL);
 	csg_orch_server_init(&g_main_orch_srv, &t_srv, NULL, NULL, csg_orch_mcp_tool_exec, &g_main_mcp);
 	csg_orch_rpc_ctx_init(&g_main_rpc_ctx, &g_main_orch_srv, &g_main_orch_cli);
+	csg_orch_rpc_set_upstream_turn(&g_main_rpc_ctx, csg_daemon_run_upstream_sse_turn, NULL);
 	csg_ls_rpc_ctx_init(&ls_ctx, NULL, 0);
 	{
 		atomic_store_explicit(&g_daemon_start_ms, now_epoch_ms(), memory_order_release);
