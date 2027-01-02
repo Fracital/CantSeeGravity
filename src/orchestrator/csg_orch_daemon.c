@@ -2808,7 +2808,15 @@ static void write_ls_discovery_file(uint16_t port) {
 	char base_dir[960];
 	char dir_daem[1024];
 	if (g_ls_lockfile_mode && g_ls_app_data_dir[0] != '\0') {
-		int nb = snprintf(base_dir, sizeof(base_dir), "%s", g_ls_app_data_dir);
+		int nb = -1;
+		if (g_ls_app_data_dir[0] == '/') {
+			nb = snprintf(base_dir, sizeof(base_dir), "%s", g_ls_app_data_dir);
+		} else {
+			if (strstr(g_ls_app_data_dir, "..") != NULL) return;
+			const char *home = getenv("HOME");
+			if (!home || !home[0]) return;
+			nb = snprintf(base_dir, sizeof(base_dir), "%s/.gemini/%s", home, g_ls_app_data_dir);
+		}
 		if (nb <= 0 || (size_t)nb >= sizeof(base_dir)) return;
 	} else {
 		const char *home = getenv("HOME");
