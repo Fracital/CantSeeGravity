@@ -53,6 +53,14 @@ else()
   message(STATUS "Elektron not found; building standalone (CSG_HAVE_ELEKTRON=OFF)")
 endif()
 
+if(NOT CSG_WASM AND NOT EMSCRIPTEN AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$" AND
+   EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/asm/csg_asm_x86_64.S")
+  enable_language(ASM)
+  add_library(csg_asm STATIC src/asm/csg_asm_x86_64.S)
+  target_include_directories(csg_asm PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_compile_definitions(csg_asm PUBLIC CSG_HAVE_ASM=1)
+endif()
+
 set(CSG_IDE_SOURCES
   src/ide/csg_arena.c
   src/ide/csg_family_icons.c
@@ -166,6 +174,9 @@ if(NOT CSG_WASM AND NOT EMSCRIPTEN)
       src/daemon/darkmatter_ipc.c
     )
     target_include_directories(darkmatter-daemon PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    if(TARGET csg_asm)
+      target_link_libraries(darkmatter-daemon PRIVATE csg_asm)
+    endif()
   endif()
 
   find_library(CSG_SQLITE3_LIB sqlite3)
@@ -701,6 +712,9 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
     )
     target_include_directories(csg_orch_daemon PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CSG_SQLITE3_INCLUDE_DIR})
     target_link_libraries(csg_orch_daemon PRIVATE ${CSG_SQLITE3_LIB} ${CMAKE_DL_LIBS} m pthread)
+    if(TARGET csg_asm)
+      target_link_libraries(csg_orch_daemon PRIVATE csg_asm)
+    endif()
   endif()
 
   if(CSG_SQLITE3_LIB AND CSG_SQLITE3_INCLUDE_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/test_orch_daemon.c" AND UNIX AND NOT EMSCRIPTEN AND NOT CSG_WASM)
@@ -970,6 +984,13 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       target_link_libraries(csg_test_hot PRIVATE csg_hot)
       add_test(NAME csg_test_hot COMMAND csg_test_hot WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     endif()
+  endif()
+
+  if(TARGET csg_asm AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/asm/test_asm_kernels.c")
+    add_executable(csg_test_asm_kernels src/asm/test_asm_kernels.c)
+    target_compile_options(csg_test_asm_kernels PRIVATE -UNDEBUG)
+    target_link_libraries(csg_test_asm_kernels PRIVATE csg_asm)
+    add_test(NAME csg_test_asm_kernels COMMAND csg_test_asm_kernels WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
 
   if(UNIX AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/daemon/darkmatter_daemon.c" AND

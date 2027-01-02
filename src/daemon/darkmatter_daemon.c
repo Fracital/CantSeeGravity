@@ -3610,16 +3610,17 @@ static void dm_handle_request(dm_daemon_t *d, dm_conn_t *c, const dm_http_req_t 
                     }
                 }
             } else if (d->rt->snapshot_len > 0u) {
-                char *sbuf = (char *)malloc(d->rt->snapshot_len + 160u);
+                size_t scap = d->rt->snapshot_len + 160u;
+                char *sbuf = (char *)malloc(scap);
                 if (sbuf) {
-                    int sl = snprintf(sbuf, d->rt->snapshot_len + 160u,
+                    int sl = snprintf(sbuf, scap,
                                       "id: %llu\nevent: ag_snapshot\n"
                                       "data: {\"ok\":true,\"rev\":%llu,\"ts\":%lld,\"snapshot\":%s}\n\n",
                                       (unsigned long long)d->rt->sync_rev,
                                       (unsigned long long)d->rt->sync_rev,
                                       (long long)d->rt->snapshot_ts,
                                       d->rt->snapshot);
-                    if (sl > 0) {
+                    if (sl > 0 && (size_t)sl < scap) {
                         dm_sse_queue_to_conn(c, sbuf, (size_t)sl);
                     }
                     free(sbuf);
