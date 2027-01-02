@@ -28500,7 +28500,33 @@ int main(int argc, char **argv) {
 	for (int i = 1; i < argc; i++) {
 		const char *val = NULL;
 		bool bval = false;
-		if (cli_flag_val(argc, argv, &i, "--bind", &val) ||
+		if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
+			printf(
+			    "Usage: %s [options]\n"
+			    "  --bind, --host <addr>           Bind address (default 127.0.0.1)\n"
+			    "  --port, --http_server_port <p>  HTTP listen port (0 for ephemeral, default 3000)\n"
+			    "  --https_server_port <p>         HTTPS port recorded in lockfile (default 0)\n"
+			    "  --standalone                    Run in standalone language-server mode\n"
+			    "  --app_data_dir <dir>            App data directory for daemon/ls_*.json lockfile\n"
+			    "  --workspace_id <id>             Workspace ID hashed for daemon/ls_<hash>.json\n"
+			    "  --csrf_token <tok>              Explicit CSRF token for standalone lockfile\n"
+			    "  --override_ide_name <name>      Override IDE name metadata\n"
+			    "  --override_ide_version <ver>    Override IDE version (default 2.43.1)\n"
+			    "  --override_user_agent_name <n>  Override User-Agent product name\n"
+			    "  --subclient_type <type>         Subclient type metadata\n"
+			    "  --api_server_url <url>          Upstream API server URL\n"
+			    "  --cloud_code_endpoint <url>     Cloud Code endpoint override\n"
+			    "  --persistent_mode[=bool]        Enable persistent mode flag\n"
+			    "  --enable_sidecars[=bool]        Enable sidecars flag\n"
+			    "  --write-discovery[=bool]        Write daemon/ls_*.json discovery lockfile\n"
+			    "  --mcp-bin <path>                MCP stdio binary path\n"
+			    "  --wire-probe <host:port>        Run single TLS+H2 wire parity probe and exit\n"
+			    "  --wire-probe-host <sni>         SNI/authority host for --wire-probe\n"
+			    "  --wire-probe-insecure[=bool]    Skip cert verify for local --wire-probe only\n"
+			    "  --help, -h                      Print this help and exit 0\n",
+			    argv[0] && argv[0][0] ? argv[0] : "csg_orch_daemon");
+			return 0;
+		} else if (cli_flag_val(argc, argv, &i, "--bind", &val) ||
 		    cli_flag_val(argc, argv, &i, "--host", &val)) {
 			bind_host = val;
 		} else if (cli_flag_val(argc, argv, &i, "--port", &val)) {
