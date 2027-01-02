@@ -2651,7 +2651,7 @@ static void test_adler32(void) {
 }
 
 static void test_xor_bytes(void) {
-  uint8_t a[160], b[160], dst[160], ref[160];
+  uint8_t a[160] = {0}, b[160] = {0}, dst[160] = {0}, ref[160] = {0};
   for (size_t len = 0; len <= 128u; ++len) {
     for (size_t i = 0; i < len; ++i) {
       a[i] = (uint8_t)((i * 29u + 3u) & 0xffu);

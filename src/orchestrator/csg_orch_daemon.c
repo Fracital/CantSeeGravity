@@ -17534,6 +17534,33 @@ static bool handle_ls_get_workspace_infos(int cfd, bool req_is_json) {
 	return true;
 }
 
+static bool csg_sqlite_is_dead_subagent(void *user, const char *conversation_id) {
+	(void)user;
+	if (!conversation_id || conversation_id[0] == '\0') return false;
+	char db_path[1024];
+	if (!csg_conv_db_path(db_path, sizeof(db_path))) return false;
+	sqlite3 *db = NULL;
+	bool db_owned = false;
+	if ((db = worker_acquire_ro_db(db_path, &db_owned)) == NULL) return false;
+	bool is_dead = false;
+	sqlite3_stmt *st = NULL;
+	static const char *k_sql =
+		"SELECT 1 FROM conversation_summaries "
+		"WHERE conversation_id = ? "
+		"  AND COALESCE(parent_conversation_id,'') <> '' "
+		"  AND (COALESCE(killed,0) = 1 OR COALESCE(not_fully_idle,0) = 0) "
+		"LIMIT 1;";
+	if (sqlite3_prepare_v2(db, k_sql, -1, &st, NULL) == SQLITE_OK && st) {
+		sqlite3_bind_text(st, 1, conversation_id, -1, SQLITE_STATIC);
+		if (sqlite3_step(st) == SQLITE_ROW) {
+			is_dead = true;
+		}
+		sqlite3_finalize(st);
+	}
+	worker_release_ro_db(db, db_owned);
+	return is_dead;
+}
+
 static bool handle_ls_get_all_trajectories(int cfd, bool req_is_json) {
 	char db_path[1024];
 	(void)csg_conv_db_path(db_path, sizeof(db_path));
@@ -17555,6 +17582,8 @@ static bool handle_ls_get_all_trajectories(int cfd, bool req_is_json) {
 		"COALESCE(parent_conversation_id,''), COALESCE(nesting_depth,0), "
 		"raw_summary "
 		"FROM conversation_summaries "
+		"WHERE (COALESCE(parent_conversation_id,'') = '' "
+		"       OR (COALESCE(killed,0) = 0 AND COALESCE(not_fully_idle,0) = 1)) "
 		"ORDER BY last_modified_time DESC;";
 	sqlite3_stmt *st = NULL;
 	if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK || !st) {
@@ -18128,6 +18157,8 @@ static bool build_ls_trajectories_json(csg_dyn_buf_t *b) {
 			"COALESCE(status,''), COALESCE(project_id,''), COALESCE(agent_name,''), "
 			"COALESCE(parent_conversation_id,''), COALESCE(nesting_depth,0) "
 			"FROM conversation_summaries "
+			"WHERE (COALESCE(parent_conversation_id,'') = '' "
+			"       OR (COALESCE(killed,0) = 0 AND COALESCE(not_fully_idle,0) = 1)) "
 			"ORDER BY last_modified_time DESC "
 			"LIMIT 200;";
 		sqlite3_stmt *st = NULL;
@@ -21458,6 +21489,13 @@ static bool try_handle_ag_proxy(
 	    (strncmp(raw_path, "/exa.language_server_pb.LanguageServerService/", 46u) == 0 ||
 	     strncmp(raw_path, "/product.v1.ConversationService/", 32u) == 0)) {
 		return false;
+	}
+	if (strcmp(method, "POST") == 0 &&
+	    strcmp(raw_path, "/exa.language_server_pb.LanguageServerService/GetAllCascadeTrajectories") == 0) {
+		char sum_db[1024];
+		if (csg_conv_db_path(sum_db, sizeof(sum_db)) && access(sum_db, R_OK) == 0) {
+			return false;
+		}
 	}
 	if (strcmp(method, "POST") == 0 &&
 	    (strcmp(raw_path, "/exa.language_server_pb.LanguageServerService/GetCascadeTrajectory") == 0 ||
@@ -30061,6 +30099,11 @@ int main(int argc, char **argv) {
 		&g_main_rpc_ctx,
 		csg_sqlite_load_trajectory_pb,
 		csg_sqlite_load_steps_pb,
+		NULL
+	);
+	csg_orch_rpc_set_dead_subagent_filter(
+		&g_main_rpc_ctx,
+		csg_sqlite_is_dead_subagent,
 		NULL
 	);
 

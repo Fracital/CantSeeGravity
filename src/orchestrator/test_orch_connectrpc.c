@@ -343,6 +343,208 @@ static void test_cursor_streaming_and_ring_wrap(void) {
 	assert(tail_cnt == 3u);
 }
 
+static bool test_is_dead_subagent_cb(void *user, const char *conversation_id) {
+	const char *dead_id = (const char *)user;
+	return dead_id && conversation_id && strcmp(dead_id, conversation_id) == 0;
+}
+
+static void test_dead_subagent_wire_filter(void) {
+	csg_orch_rpc_ctx_t rctx;
+	csg_orch_client_t cli;
+	memset(&cli, 0, sizeof(cli));
+	snprintf(cli.conversation_id, sizeof(cli.conversation_id), "dead-cb-sub");
+	csg_orch_rpc_ctx_init(&rctx, NULL, &cli);
+
+	/* 1. Push parent, killed subagent, finished subagent, and live subagent events */
+	csg_orch_stream_event_t ev;
+
+	memset(&ev, 0, sizeof(ev));
+	snprintf(ev.conversation_id, sizeof(ev.conversation_id), "parent-conv-1");
+	snprintf(ev.text, sizeof(ev.text), "parent-msg");
+	ev.step_type = CSG_ORCH_STYPE_PLANNER_RESPONSE;
+	ev.step_status = CSG_ORCH_STEP_DONE;
+	assert(csg_orch_rpc_stream_push(&rctx, &ev));
+
+	memset(&ev, 0, sizeof(ev));
+	snprintf(ev.conversation_id, sizeof(ev.conversation_id), "sub-killed-1");
+	snprintf(ev.parent_conversation_id, sizeof(ev.parent_conversation_id), "parent-conv-1");
+	ev.killed = true;
+	ev.not_fully_idle = true;
+	snprintf(ev.text, sizeof(ev.text), "killed-msg");
+	ev.step_type = CSG_ORCH_STYPE_PLANNER_RESPONSE;
+	ev.step_status = CSG_ORCH_STEP_DONE;
+	assert(csg_orch_rpc_stream_push(&rctx, &ev));
+
+	memset(&ev, 0, sizeof(ev));
+	snprintf(ev.conversation_id, sizeof(ev.conversation_id), "sub-finished-1");
+	snprintf(ev.parent_conversation_id, sizeof(ev.parent_conversation_id), "parent-conv-1");
+	ev.killed = false;
+	ev.not_fully_idle = false;
+	snprintf(ev.text, sizeof(ev.text), "finished-msg");
+	ev.step_type = CSG_ORCH_STYPE_PLANNER_RESPONSE;
+	ev.step_status = CSG_ORCH_STEP_DONE;
+	assert(csg_orch_rpc_stream_push(&rctx, &ev));
+
+	memset(&ev, 0, sizeof(ev));
+	snprintf(ev.conversation_id, sizeof(ev.conversation_id), "sub-live-1");
+	snprintf(ev.parent_conversation_id, sizeof(ev.parent_conversation_id), "parent-conv-1");
+	ev.killed = false;
+	ev.not_fully_idle = true;
+	snprintf(ev.text, sizeof(ev.text), "live-msg");
+	ev.step_type = CSG_ORCH_STYPE_PLANNER_RESPONSE;
+	ev.step_status = CSG_ORCH_STEP_DONE;
+	assert(csg_orch_rpc_stream_push(&rctx, &ev));
+
+	/* 2. Broadcast JSON on both StreamAgentStateUpdates and StreamCascadeReactiveUpdates */
+	uint8_t env_req[256];
+	uint8_t resp[16384];
+	size_t resp_len = 0u;
+	static const char j_bcast[] = "{}";
+	size_t env_len = csg_connect_encode_envelope(
+		env_req, sizeof(env_req), CSG_CONNECT_FLAG_DATA,
+		(const uint8_t *)j_bcast, sizeof(j_bcast) - 1u
+	);
+	const char *stream_paths[2] = {
+		"/exa.language_server_pb.LanguageServerService/StreamAgentStateUpdates",
+		"/exa.language_server_pb.LanguageServerService/StreamCascadeReactiveUpdates"
+	};
+	for (int pi = 0; pi < 2; pi++) {
+		assert(csg_orch_connectrpc_dispatch_json_stream(&rctx, stream_paths[pi],
+		       env_req, env_len, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+		size_t off = 0u;
+		uint32_t seen_cnt = 0u;
+		bool saw_parent = false, saw_live = false, saw_killed = false, saw_fin = false;
+		while (off < resp_len) {
+			uint8_t f = 0u; const uint8_t *p = NULL; size_t pl = 0u;
+			assert(csg_connect_decode_envelope(resp + off, resp_len - off, &f, &p, &pl));
+			if (f != CSG_CONNECT_FLAG_END_STREAM) {
+				char jbuf[4096];
+				assert(pl < sizeof(jbuf));
+				memcpy(jbuf, p, pl);
+				jbuf[pl] = '\0';
+				if (strstr(jbuf, "\"parent-conv-1\"")) saw_parent = true;
+				if (strstr(jbuf, "\"sub-live-1\"")) saw_live = true;
+				if (strstr(jbuf, "\"sub-killed-1\"")) saw_killed = true;
+				if (strstr(jbuf, "\"sub-finished-1\"")) saw_fin = true;
+				seen_cnt++;
+			}
+			off += CSG_CONNECT_ENVELOPE_SIZE + pl;
+		}
+		assert(seen_cnt == 2u && saw_parent && saw_live && !saw_killed && !saw_fin);
+	}
+
+	/* 3. Broadcast PB omits killed/finished subagents */
+	env_len = csg_connect_encode_envelope(env_req, sizeof(env_req), CSG_CONNECT_FLAG_DATA, NULL, 0u);
+	assert(csg_orch_connectrpc_dispatch(&rctx, stream_paths[0],
+	       env_req, env_len, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+	{
+		size_t off = 0u;
+		uint32_t pb_cnt = 0u;
+		bool saw_parent = false, saw_live = false, saw_killed = false, saw_fin = false;
+		while (off < resp_len) {
+			uint8_t f = 0u; const uint8_t *p = NULL; size_t pl = 0u;
+			assert(csg_connect_decode_envelope(resp + off, resp_len - off, &f, &p, &pl));
+			if (f != CSG_CONNECT_FLAG_END_STREAM) {
+				csg_pb_reader_t r;
+				csg_pb_reader_init(&r, p, pl);
+				while (r.pos < r.len) {
+					uint32_t fn = 0u; csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+					assert(csg_pb_read_tag(&r, &fn, &wt));
+					if (wt == CSG_PB_WIRE_VARINT) {
+						uint64_t v = 0u;
+						assert(csg_pb_read_varint(&r, &v));
+					} else if (wt == CSG_PB_WIRE_LEN) {
+						const uint8_t *sp = NULL; size_t sl = 0u;
+						assert(csg_pb_read_bytes(&r, &sp, &sl));
+						if (fn == 1u) {
+							if (sl == 13u && memcmp(sp, "parent-conv-1", 13u) == 0) saw_parent = true;
+							if (sl == 10u && memcmp(sp, "sub-live-1", 10u) == 0) saw_live = true;
+							if (sl == 12u && memcmp(sp, "sub-killed-1", 12u) == 0) saw_killed = true;
+							if (sl == 14u && memcmp(sp, "sub-finished-1", 14u) == 0) saw_fin = true;
+						}
+					} else {
+						assert(false);
+					}
+				}
+				pb_cnt++;
+			}
+			off += CSG_CONNECT_ENVELOPE_SIZE + pl;
+		}
+		assert(pb_cnt == 2u && saw_parent && saw_live && !saw_killed && !saw_fin);
+	}
+
+	/* 4. Explicit conversationId fetch (JSON and PB field #1) returns dead subagent */
+	static const char j_explicit[] = "{\"conversationId\":\"sub-killed-1\"}";
+	env_len = csg_connect_encode_envelope(
+		env_req, sizeof(env_req), CSG_CONNECT_FLAG_DATA,
+		(const uint8_t *)j_explicit, sizeof(j_explicit) - 1u
+	);
+	assert(csg_orch_connectrpc_dispatch_json_stream(&rctx, stream_paths[0],
+	       env_req, env_len, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+	{
+		size_t off = 0u;
+		bool saw_killed = false;
+		while (off < resp_len) {
+			uint8_t f = 0u; const uint8_t *p = NULL; size_t pl = 0u;
+			assert(csg_connect_decode_envelope(resp + off, resp_len - off, &f, &p, &pl));
+			if (f != CSG_CONNECT_FLAG_END_STREAM) {
+				char jbuf[4096];
+				assert(pl < sizeof(jbuf));
+				memcpy(jbuf, p, pl);
+				jbuf[pl] = '\0';
+				if (strstr(jbuf, "\"sub-killed-1\"")) saw_killed = true;
+			}
+			off += CSG_CONNECT_ENVELOPE_SIZE + pl;
+		}
+		assert(saw_killed);
+	}
+
+	uint8_t pb_cid[64];
+	csg_pb_writer_t cw;
+	csg_pb_writer_init(&cw, pb_cid, sizeof(pb_cid));
+	assert(csg_pb_write_string(&cw, 1u, "sub-finished-1"));
+	env_len = csg_connect_encode_envelope(env_req, sizeof(env_req), CSG_CONNECT_FLAG_DATA, pb_cid, cw.pos);
+	assert(csg_orch_connectrpc_dispatch(&rctx, stream_paths[1],
+	       env_req, env_len, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+	{
+		size_t off = 0u;
+		bool saw_fin = false;
+		while (off < resp_len) {
+			uint8_t f = 0u; const uint8_t *p = NULL; size_t pl = 0u;
+			assert(csg_connect_decode_envelope(resp + off, resp_len - off, &f, &p, &pl));
+			if (f != CSG_CONNECT_FLAG_END_STREAM) {
+				csg_pb_reader_t r;
+				csg_pb_reader_init(&r, p, pl);
+				while (r.pos < r.len) {
+					uint32_t fn = 0u; csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+					assert(csg_pb_read_tag(&r, &fn, &wt));
+					if (wt == CSG_PB_WIRE_VARINT) {
+						uint64_t v = 0u;
+						assert(csg_pb_read_varint(&r, &v));
+					} else if (wt == CSG_PB_WIRE_LEN) {
+						const uint8_t *sp = NULL; size_t sl = 0u;
+						assert(csg_pb_read_bytes(&r, &sp, &sl));
+						if (fn == 1u && sl == 14u && memcmp(sp, "sub-finished-1", 14u) == 0) {
+							saw_fin = true;
+						}
+					} else {
+						assert(false);
+					}
+				}
+			}
+			off += CSG_CONNECT_ENVELOPE_SIZE + pl;
+		}
+		assert(saw_fin);
+	}
+
+	/* 5. GetAllCascadeTrajectories omits client when is_dead_subagent callback returns true */
+	csg_orch_rpc_set_dead_subagent_filter(&rctx, test_is_dead_subagent_cb, (void *)"dead-cb-sub");
+	assert(csg_orch_connectrpc_dispatch(&rctx,
+	       "/exa.language_server_pb.LanguageServerService/GetAllCascadeTrajectories",
+	       NULL, 0u, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+	assert(resp_len == 0u);
+}
+
 typedef struct test_loader_state {
 	uint32_t traj_calls;
 	uint32_t steps_calls;
@@ -876,8 +1078,9 @@ int main(void) {
 
 	test_trajectory_and_steps_loaders(&rctx);
 	test_cursor_streaming_and_ring_wrap();
+	test_dead_subagent_wire_filter();
 
-	printf("PASS test_orch_connectrpc core=%zu seat_delegated=%u fdp_verified=%zu+%zu streams=%u empty_resps=%u proto_v1=ok cursor_ring=ok loaders=ok allocs=0\n",
+	printf("PASS test_orch_connectrpc core=%zu seat_delegated=%u fdp_verified=%zu+%zu streams=%u empty_resps=%u proto_v1=ok cursor_ring=ok loaders=ok dead_subagent_filter=ok allocs=0\n",
 	       route_count, rctx.seat_delegated_handled, b1_count, b2_count,
 	       stream_verified, empty_resp_verified);
 	return 0;

@@ -519,35 +519,121 @@ static bool parse_json_u64_key(const char *json, size_t len, const char *key, ui
 	return false;
 }
 
-static uint64_t parse_stream_after_seq_pb(const uint8_t *req, size_t req_len) {
-	if (!req || req_len == 0u) return 0u;
-	uint64_t after_seq = 0u;
+static bool parse_json_str_key(
+	const char *json, size_t len, const char *key,
+	char *out, size_t out_cap
+) {
+	if (!json || len == 0u || !key || !out || out_cap == 0u) return false;
+	out[0] = '\0';
+	size_t klen = strlen(key);
+	if (klen == 0u) return false;
+	for (size_t i = 0u; i + klen + 2u < len; i++) {
+		if (json[i] == '"' && memcmp(json + i + 1u, key, klen) == 0 && json[i + 1u + klen] == '"') {
+			size_t p = i + 2u + klen;
+			while (p < len && (json[p] == ' ' || json[p] == '\t' || json[p] == '\r' || json[p] == '\n')) p++;
+			if (p >= len || json[p] != ':') continue;
+			p++;
+			while (p < len && (json[p] == ' ' || json[p] == '\t' || json[p] == '\r' || json[p] == '\n')) p++;
+			if (p >= len || json[p] != '"') return false;
+			p++;
+			size_t o = 0u;
+			while (p < len && json[p] != '"') {
+				char ch = json[p++];
+				if (ch == '\\' && p < len) {
+					ch = json[p++];
+				}
+				if (o + 1u < out_cap) out[o++] = ch;
+			}
+			if (p >= len || json[p] != '"') return false;
+			out[o] = '\0';
+			return o > 0u;
+		}
+	}
+	return false;
+}
+
+static void parse_stream_filter_pb(
+	const uint8_t *req, size_t req_len,
+	char *cid_out, size_t cid_cap,
+	uint64_t *after_seq_out
+) {
+	if (cid_out && cid_cap > 0u) cid_out[0] = '\0';
+	if (after_seq_out) *after_seq_out = 0u;
+	if (!req || req_len == 0u) return;
 	csg_pb_reader_t r;
 	csg_pb_reader_init(&r, req, req_len);
 	while (r.pos < r.len) {
 		uint32_t fnum = 0u;
 		csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
 		if (!csg_pb_read_tag(&r, &fnum, &wt)) break;
-		if (fnum == 2u && wt == CSG_PB_WIRE_VARINT) {
+		if (fnum == 1u && wt == CSG_PB_WIRE_LEN && cid_out && cid_cap > 0u) {
+			const uint8_t *p = NULL;
+			size_t l = 0u;
+			if (!csg_pb_read_bytes(&r, &p, &l)) break;
+			pb_copy_str(cid_out, cid_cap, p, l);
+		} else if (fnum == 2u && wt == CSG_PB_WIRE_VARINT && after_seq_out) {
 			uint64_t v = 0u;
 			if (!csg_pb_read_varint(&r, &v)) break;
-			after_seq = v;
+			*after_seq_out = v;
 		} else if (!pb_skip_field(&r, wt)) {
 			break;
 		}
 	}
-	return after_seq;
 }
 
-static uint64_t parse_stream_after_seq_json(const uint8_t *req, size_t req_len) {
-	if (!req || req_len == 0u) return 0u;
+static void parse_stream_filter_json(
+	const uint8_t *req, size_t req_len,
+	char *cid_out, size_t cid_cap,
+	uint64_t *after_seq_out
+) {
+	if (cid_out && cid_cap > 0u) cid_out[0] = '\0';
+	if (after_seq_out) *after_seq_out = 0u;
+	if (!req || req_len == 0u) return;
 	if (req[0] == '{') {
 		uint64_t v = 0u;
-		if (parse_json_u64_key((const char *)req, req_len, "afterSeq", &v)) return v;
-		if (parse_json_u64_key((const char *)req, req_len, "cursor", &v)) return v;
-		return 0u;
+		if (after_seq_out) {
+			if (parse_json_u64_key((const char *)req, req_len, "afterSeq", &v)) {
+				*after_seq_out = v;
+			} else if (parse_json_u64_key((const char *)req, req_len, "cursor", &v)) {
+				*after_seq_out = v;
+			}
+		}
+		if (cid_out && cid_cap > 0u) {
+			if (!parse_json_str_key((const char *)req, req_len, "conversationId", cid_out, cid_cap)) {
+				(void)parse_json_str_key((const char *)req, req_len, "cascadeId", cid_out, cid_cap);
+			}
+		}
+		return;
 	}
-	return parse_stream_after_seq_pb(req, req_len);
+	parse_stream_filter_pb(req, req_len, cid_out, cid_cap, after_seq_out);
+}
+
+static bool stream_event_skip_for_req(
+	const csg_orch_rpc_ctx_t *ctx,
+	const csg_orch_stream_event_t *ev,
+	const char *req_cid
+) {
+	if (!ev) return true;
+	/* Explicit fetch by conversation_id always stays readable. */
+	if (req_cid && req_cid[0] != '\0' && strcmp(req_cid, ev->conversation_id) == 0) {
+		return false;
+	}
+	if (ev->parent_conversation_id[0] != '\0' && (ev->killed || !ev->not_fully_idle)) {
+		return true;
+	}
+	if (ctx && ctx->is_dead_subagent && ev->conversation_id[0] != '\0' &&
+	    ctx->is_dead_subagent(ctx->is_dead_subagent_user, ev->conversation_id)) {
+		return true;
+	}
+	return false;
+}
+
+static bool conv_is_dead_subagent_for_list(
+	const csg_orch_rpc_ctx_t *ctx,
+	const char *conv_id
+) {
+	if (!ctx || !ctx->is_dead_subagent || !conv_id || conv_id[0] == '\0') return false;
+	return ctx->is_dead_subagent(ctx->is_dead_subagent_user, conv_id);
 }
 
 /* --- 3 & 4. StreamAgentStateUpdates / StreamCascadeReactiveUpdates --- */
@@ -556,7 +642,9 @@ static csg_connect_status_t rpc_stream_agent_state_updates_json(
 	uint8_t *resp, size_t cap, size_t *out_len
 ) {
 	size_t pos = 0u;
-	const uint64_t after_seq = parse_stream_after_seq_json(req, req_len);
+	char req_cid[CSG_ORCH_ID_MAX];
+	uint64_t after_seq = 0u;
+	parse_stream_filter_json(req, req_len, req_cid, sizeof(req_cid), &after_seq);
 	uint64_t next_seq = ctx->stream_next_seq;
 
 	if (ctx->stream_ring_count > 0u) {
@@ -564,6 +652,7 @@ static csg_connect_status_t rpc_stream_agent_state_updates_json(
 			uint32_t idx = (ctx->stream_ring_head + i) % CSG_ORCH_STREAM_RING_CAP;
 			const csg_orch_stream_event_t *ev = &ctx->stream_ring[idx];
 			if (ev->seq <= after_seq) continue;
+			if (stream_event_skip_for_req(ctx, ev, req_cid)) continue;
 			char esc_cid[256];
 			char esc_tid[256];
 			char esc_tool[256];
@@ -598,7 +687,10 @@ static csg_connect_status_t rpc_stream_agent_state_updates_json(
 		}
 	} else {
 		const csg_orch_client_t *c = ctx->client;
-		uint32_t nsteps = c ? c->step_count : 0u;
+		bool skip_client = (c && c->conversation_id[0] != '\0' &&
+		                    !(req_cid[0] != '\0' && strcmp(req_cid, c->conversation_id) == 0) &&
+		                    conv_is_dead_subagent_for_list(ctx, c->conversation_id));
+		uint32_t nsteps = (c && !skip_client) ? c->step_count : 0u;
 		for (uint32_t i = 0u; i < nsteps; i++) {
 			uint64_t synthetic_seq = (uint64_t)i + 1u;
 			if (synthetic_seq <= after_seq) continue;
@@ -656,7 +748,9 @@ static csg_connect_status_t rpc_stream_agent_state_updates(
 	uint8_t *resp, size_t cap, size_t *out_len
 ) {
 	size_t pos = 0u;
-	const uint64_t after_seq = parse_stream_after_seq_pb(req, req_len);
+	char req_cid[CSG_ORCH_ID_MAX];
+	uint64_t after_seq = 0u;
+	parse_stream_filter_pb(req, req_len, req_cid, sizeof(req_cid), &after_seq);
 	uint64_t next_seq = ctx->stream_next_seq;
 
 	if (ctx->stream_ring_count > 0u) {
@@ -664,6 +758,7 @@ static csg_connect_status_t rpc_stream_agent_state_updates(
 			uint32_t idx = (ctx->stream_ring_head + i) % CSG_ORCH_STREAM_RING_CAP;
 			const csg_orch_stream_event_t *ev = &ctx->stream_ring[idx];
 			if (ev->seq <= after_seq) continue;
+			if (stream_event_skip_for_req(ctx, ev, req_cid)) continue;
 			uint8_t pb[1536];
 			csg_pb_writer_t w;
 			csg_pb_writer_init(&w, pb, sizeof(pb));
@@ -687,7 +782,10 @@ static csg_connect_status_t rpc_stream_agent_state_updates(
 		}
 	} else {
 		const csg_orch_client_t *c = ctx->client;
-		uint32_t nsteps = c ? c->step_count : 0u;
+		bool skip_client = (c && c->conversation_id[0] != '\0' &&
+		                    !(req_cid[0] != '\0' && strcmp(req_cid, c->conversation_id) == 0) &&
+		                    conv_is_dead_subagent_for_list(ctx, c->conversation_id));
+		uint32_t nsteps = (c && !skip_client) ? c->step_count : 0u;
 		for (uint32_t i = 0u; i < nsteps; i++) {
 			uint64_t synthetic_seq = (uint64_t)i + 1u;
 			if (synthetic_seq <= after_seq) continue;
@@ -882,7 +980,8 @@ static csg_connect_status_t rpc_get_all_trajectories(
 	uint8_t pb[512];
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, pb, sizeof(pb));
-	if (c && c->conversation_id[0] != '\0') {
+	if (c && c->conversation_id[0] != '\0' &&
+	    !conv_is_dead_subagent_for_list(ctx, c->conversation_id)) {
 		uint8_t sum_pb[192];
 		csg_pb_writer_t sw;
 		csg_pb_writer_init(&sw, sum_pb, sizeof(sum_pb));
@@ -1317,6 +1416,16 @@ void csg_orch_rpc_set_upstream_turn(
 	if (!ctx) return;
 	ctx->upstream_turn = fn;
 	ctx->upstream_turn_user = user;
+}
+
+void csg_orch_rpc_set_dead_subagent_filter(
+	csg_orch_rpc_ctx_t *ctx,
+	csg_orch_is_dead_subagent_fn fn,
+	void *user
+) {
+	if (!ctx) return;
+	ctx->is_dead_subagent = fn;
+	ctx->is_dead_subagent_user = user;
 }
 
 const csg_orch_rpc_route_t *csg_orch_connectrpc_routes(size_t *count_out) {

@@ -2997,6 +2997,34 @@ int main(void) {
 		const char *cid = "w86-test-conv-01";
 		snprintf(db_path, sizeof(db_path), "%s/%s.db", dir_c, cid);
 
+		/* Seed conversation_summaries.db with parent, killed, finished, and live subagents */
+		char sum_db_path[672];
+		snprintf(sum_db_path, sizeof(sum_db_path), "%s/conversation_summaries.db", dir_a);
+		{
+			sqlite3 *sdb = NULL;
+			assert(sqlite3_open_v2(sum_db_path, &sdb, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) == SQLITE_OK && sdb != NULL);
+			const char *sum_schema =
+				"CREATE TABLE conversation_summaries ("
+				"conversation_id text PRIMARY KEY, title text NOT NULL DEFAULT '', preview text NOT NULL DEFAULT '', "
+				"step_count integer NOT NULL DEFAULT 0, last_modified_time datetime NOT NULL, "
+				"workspace_uris text NOT NULL, status text NOT NULL DEFAULT '', source text NOT NULL DEFAULT '', "
+				"project_id text NOT NULL DEFAULT '', agent_name text NOT NULL DEFAULT '', "
+				"parent_conversation_id text NOT NULL DEFAULT '', nesting_depth integer NOT NULL DEFAULT 0, "
+				"battle_id text NOT NULL DEFAULT '', winning_conversation_id text NOT NULL DEFAULT '', "
+				"not_fully_idle numeric NOT NULL DEFAULT false, killed numeric NOT NULL DEFAULT false, "
+				"last_user_input_time datetime NOT NULL, last_user_input_step_index integer NOT NULL DEFAULT -1, "
+				"app_data_dir text NOT NULL DEFAULT '', raw_summary blob, group_id text NOT NULL DEFAULT '');";
+			assert(sqlite3_exec(sdb, sum_schema, NULL, NULL, NULL) == SQLITE_OK);
+			const char *sum_rows =
+				"INSERT INTO conversation_summaries(conversation_id,title,preview,step_count,last_modified_time,workspace_uris,status,parent_conversation_id,not_fully_idle,killed,last_user_input_time) VALUES"
+				"('w88-parent-01','Parent Conv','hi',5,'2027-01-02T09:00:00Z','[\"file:///home/dev/src/infra\"]','CASCADE_RUN_STATUS_IDLE','',0,0,'2027-01-02T09:00:00Z'),"
+				"('w88-sub-killed','Killed Sub','dead',3,'2027-01-02T09:01:00Z','[\"file:///home/dev/src/infra\"]','CASCADE_RUN_STATUS_IDLE','w88-parent-01',1,1,'2027-01-02T09:01:00Z'),"
+				"('w88-sub-finished','Finished Sub','done',4,'2027-01-02T09:02:00Z','[\"file:///home/dev/src/infra\"]','CASCADE_RUN_STATUS_IDLE','w88-parent-01',0,0,'2027-01-02T09:02:00Z'),"
+				"('w88-sub-live','Live Sub','working',2,'2027-01-02T09:03:00Z','[\"file:///home/dev/src/infra\"]','CASCADE_RUN_STATUS_RUNNING','w88-parent-01',1,0,'2027-01-02T09:03:00Z');";
+			assert(sqlite3_exec(sdb, sum_rows, NULL, NULL, NULL) == SQLITE_OK);
+			sqlite3_close(sdb);
+		}
+
 		sqlite3 *db = NULL;
 		assert(sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) == SQLITE_OK && db != NULL);
 		const char *schema_sql =
@@ -3279,9 +3307,73 @@ int main(void) {
 		assert(strstr(resp, "\"gen_metadata_count\":5") != NULL);
 		assert(strstr(resp, "\"executor_metadata_count\":5") != NULL);
 
+		/* Verify dead/killed/finished subagents excluded from GetAllCascadeTrajectories and /api/conversations,
+		 * while explicit GET /api/conversations/<id> remains readable (200). */
+		assert(http_req_local(port86, "POST",
+		                      "/exa.language_server_pb.LanguageServerService/GetAllCascadeTrajectories",
+		                      NULL,
+		                      "Origin: https://cantseegravity.int.eli.gift\r\nContent-Type: application/json\r\nConnect-Protocol-Version: 1\r\n",
+		                      "{}", resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"w88-parent-01\"") != NULL);
+		assert(strstr(resp, "\"w88-sub-live\"") != NULL);
+		assert(strstr(resp, "\"w88-sub-killed\"") == NULL);
+		assert(strstr(resp, "\"w88-sub-finished\"") == NULL);
+
+		assert(http_req_local_bin(
+			port86, "POST",
+			"/exa.language_server_pb.LanguageServerService/GetAllCascadeTrajectories",
+			NULL,
+			"Origin: https://cantseegravity.int.eli.gift\r\nContent-Type: application/proto\r\nConnect-Protocol-Version: 1\r\n",
+			NULL, 0u, raw_resp86, sizeof(raw_resp86), &raw_rlen86
+		) == 200);
+		{
+			const char *hdr_p = strstr(raw_resp86, "\r\n\r\n");
+			assert(hdr_p != NULL);
+			const uint8_t *pb_p = (const uint8_t *)(hdr_p + 4);
+			size_t pb_l = raw_rlen86 - (size_t)(pb_p - (const uint8_t *)raw_resp86);
+			bool saw_parent = false, saw_live = false, saw_killed = false, saw_fin = false;
+			csg_pb_reader_t r;
+			csg_pb_reader_init(&r, pb_p, pb_l);
+			while (r.pos < r.len) {
+				uint32_t f = 0u; csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+				assert(csg_pb_read_tag(&r, &f, &wt));
+				assert(f == 1u && wt == CSG_PB_WIRE_LEN);
+				const uint8_t *ep = NULL; size_t el = 0u;
+				assert(csg_pb_read_bytes(&r, &ep, &el));
+				csg_pb_reader_t er;
+				csg_pb_reader_init(&er, ep, el);
+				while (er.pos < er.len) {
+					uint32_t ef = 0u; csg_pb_wire_type_t ewt = CSG_PB_WIRE_VARINT;
+					assert(csg_pb_read_tag(&er, &ef, &ewt));
+					assert(ewt == CSG_PB_WIRE_LEN);
+					const uint8_t *bp = NULL; size_t bl = 0u;
+					assert(csg_pb_read_bytes(&er, &bp, &bl));
+					if (ef == 1u) {
+						if (bl == 13u && memcmp(bp, "w88-parent-01", 13u) == 0) saw_parent = true;
+						if (bl == 12u && memcmp(bp, "w88-sub-live", 12u) == 0) saw_live = true;
+						if (bl == 14u && memcmp(bp, "w88-sub-killed", 14u) == 0) saw_killed = true;
+						if (bl == 16u && memcmp(bp, "w88-sub-finished", 16u) == 0) saw_fin = true;
+					}
+				}
+			}
+			assert(saw_parent && saw_live && !saw_killed && !saw_fin);
+		}
+
+		assert(http_get_local(port86, "/api/conversations?limit=60", resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"w88-parent-01\"") != NULL);
+		assert(strstr(resp, "\"w88-sub-killed\"") == NULL);
+		assert(strstr(resp, "\"w88-sub-finished\"") == NULL);
+		assert(strstr(resp, "\"w88-sub-live\"") == NULL);
+
+		assert(http_get_local(port86, "/api/conversations/w88-sub-killed", resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"w88-sub-killed\"") != NULL);
+		assert(http_get_local(port86, "/api/conversations/w88-sub-finished", resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"w88-sub-finished\"") != NULL);
+
 		kill(pid86, SIGTERM);
 		int st86 = 0;
 		assert(waitpid_bounded(pid86, &st86, 3000));
+		(void)unlink(sum_db_path);
 		(void)unlink(db_path);
 		(void)rmdir(dir_c);
 		(void)rmdir(dir_a);

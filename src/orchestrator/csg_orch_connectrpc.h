@@ -40,6 +40,9 @@ typedef struct csg_orch_stream_event {
 	char     tool_call_id[CSG_ORCH_ID_MAX];
 	char     thought_signature[CSG_ORCH_SHORT_MAX];
 	char     text[CSG_ORCH_TEXT_MAX];
+	char     parent_conversation_id[CSG_ORCH_ID_MAX];
+	bool     killed;
+	bool     not_fully_idle;
 	bool     is_terminal;
 } csg_orch_stream_event_t;
 
@@ -88,6 +91,11 @@ typedef bool (*csg_orch_upstream_turn_fn)(
 	const char *user_text
 );
 
+typedef bool (*csg_orch_is_dead_subagent_fn)(
+	void *user,
+	const char *conversation_id
+);
+
 struct csg_orch_rpc_ctx {
 	csg_orch_server_t            *server;
 	csg_orch_client_t            *client;
@@ -100,6 +108,8 @@ struct csg_orch_rpc_ctx {
 	void                         *loader_user;
 	csg_orch_upstream_turn_fn     upstream_turn;
 	void                         *upstream_turn_user;
+	csg_orch_is_dead_subagent_fn  is_dead_subagent;
+	void                         *is_dead_subagent_user;
 	uint64_t             now_ms;
 	uint32_t             requests_handled;
 	uint32_t             seat_delegated_handled;
@@ -167,6 +177,13 @@ void csg_orch_rpc_set_trajectory_loaders(
 void csg_orch_rpc_set_upstream_turn(
 	csg_orch_rpc_ctx_t *ctx,
 	csg_orch_upstream_turn_fn fn,
+	void *user
+);
+
+/* Optional: filter dead/killed/finished subagents from list and stream broadcasts */
+void csg_orch_rpc_set_dead_subagent_filter(
+	csg_orch_rpc_ctx_t *ctx,
+	csg_orch_is_dead_subagent_fn fn,
 	void *user
 );
 
