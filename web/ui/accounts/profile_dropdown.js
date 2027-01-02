@@ -332,6 +332,12 @@
       "#csg-bridge-device-modal .csg-bridge-submit:disabled{opacity:0.6;cursor:default;}" +
       "#csg-bridge-device-modal .csg-bridge-err{margin-top:10px;min-height:18px;font-size:12px;line-height:1.4;color:#ff6b9d;}" +
       "#csg-bridge-device-modal .csg-bridge-ok{color:#6ee7b7;}" +
+      "#csg-bridge-device-modal .csg-bridge-scan-toggle{width:100%;margin:0 0 14px;padding:9px 12px;border-radius:8px;border:1px solid rgba(214,0,108,0.45);background:rgba(214,0,108,0.12);color:#ececef;font-size:13px;font-weight:500;font-family:inherit;cursor:pointer;transition:background-color 120ms ease,border-color 120ms ease;}" +
+      "#csg-bridge-device-modal .csg-bridge-scan-toggle:hover{background:rgba(214,0,108,0.22);border-color:rgba(255,26,136,0.7);}" +
+      "#csg-bridge-device-modal .csg-bridge-scan-toggle[aria-pressed='true']{background:rgba(214,0,108,0.28);border-color:#ff1a88;}" +
+      "#csg-bridge-device-modal .csg-bridge-scan-box{margin:0 0 14px;border-radius:10px;overflow:hidden;border:1px solid rgba(214,0,108,0.34);background:#05000a;position:relative;}" +
+      "#csg-bridge-device-modal .csg-bridge-scan-video{display:block;width:100%;max-height:220px;object-fit:cover;background:#05000a;}" +
+      "#csg-bridge-device-modal .csg-bridge-scan-hint{padding:6px 10px;font-size:11px;color:#a8a4b0;text-align:center;background:rgba(18,0,16,0.92);border-top:1px solid rgba(255,255,255,0.08);}" +
       "#agy-account-menu .agy-menu-submenu.agy-menu-usage-submenu{min-width:340px;width:max-content;max-width:min(560px,calc(100vw - 24px));max-height:min(72vh,520px);padding:8px;}" +
       "#agy-account-menu .agy-menu-usage-loading,[data-agy-usage-popover='1'] .agy-menu-usage-loading{padding:8px 10px;font-size:12px;color:var(--muted-foreground,var(--agy-theme-fg-muted,#87888F));}" +
       ".agy-usage-matrix{display:flex;flex-direction:column;gap:2px;padding:4px 2px 2px;min-width:340px;max-width:min(560px,calc(100vw - 40px));}" +
@@ -2824,7 +2830,15 @@
     return !active || active.provider === "guest" || active.provider === "puter";
   }
 
+  function stopBridgeQrScanner() {
+    if (typeof window._csgBridgeStopScanner === "function") {
+      try { window._csgBridgeStopScanner(); } catch (_e) {}
+      window._csgBridgeStopScanner = null;
+    }
+  }
+
   function closeBridgeDeviceModal() {
+    stopBridgeQrScanner();
     const existing = document.getElementById("csg-bridge-device-backdrop");
     if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
     if (typeof window._csgBridgeEscHandler === "function") {
@@ -2905,15 +2919,64 @@
     errBox.setAttribute("role", "alert");
     errBox.setAttribute("data-testid", "bridge-error");
 
-    form.appendChild(codeLabel);
-    form.appendChild(codeInput);
-    form.appendChild(labelLabel);
-    form.appendChild(labelInput);
-    form.appendChild(submitBtn);
-    form.appendChild(errBox);
+    const canScanQr = Boolean(
+      typeof window !== "undefined" &&
+      typeof window.BarcodeDetector === "function" &&
+      typeof navigator !== "undefined" &&
+      navigator.mediaDevices &&
+      typeof navigator.mediaDevices.getUserMedia === "function"
+    );
 
-    form.addEventListener("submit", async (ev) => {
-      ev.preventDefault();
+    let scanBtn = null;
+    let scanBox = null;
+    let scanVideo = null;
+    let scanStream = null;
+    let scanTimer = null;
+    let scanRaf = 0;
+    let scanActive = false;
+    let scanGen = 0;
+    let submitting = false;
+
+    function stopCameraTracks(stream) {
+      if (!stream || typeof stream.getTracks !== "function") return;
+      const tracks = stream.getTracks();
+      for (let i = 0; i < tracks.length; i++) {
+        try { tracks[i].stop(); } catch (_e) {}
+      }
+    }
+
+    function teardownScanner() {
+      scanGen += 1;
+      scanActive = false;
+      if (scanTimer) {
+        clearTimeout(scanTimer);
+        scanTimer = null;
+      }
+      if (scanRaf && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(scanRaf);
+        scanRaf = 0;
+      }
+      if (scanStream) {
+        stopCameraTracks(scanStream);
+        scanStream = null;
+      }
+      if (scanVideo) {
+        try { scanVideo.pause(); } catch (_e) {}
+        try { scanVideo.srcObject = null; } catch (_e) {}
+      }
+      if (scanBox) {
+        scanBox.hidden = true;
+      }
+      if (scanBtn) {
+        scanBtn.setAttribute("aria-pressed", "false");
+        scanBtn.textContent = "Scan QR";
+      }
+    }
+
+    window._csgBridgeStopScanner = teardownScanner;
+
+    async function submitBridgeCode() {
+      if (submitting) return;
       const rawCode = String(codeInput.value || "").trim();
       const rawLabel = String(labelInput.value || "").trim() || defaultLabel;
       errBox.className = "csg-bridge-err";
@@ -2927,6 +2990,7 @@
       const bodyPayload = isLinkOrHex
         ? { enroll_code: rawCode, label: rawLabel }
         : { pair_code: rawCode, label: rawLabel };
+      submitting = true;
       submitBtn.disabled = true;
       try {
         const res = await fetch("/api/sync/qr-redeem", {
@@ -2950,9 +3014,156 @@
       } catch (_e) {
         errBox.textContent = "Network error while bridging this device.";
       } finally {
+        submitting = false;
         submitBtn.disabled = false;
-        codeInput.focus();
+        try { codeInput.focus(); } catch (_e) {}
       }
+    }
+
+    if (canScanQr) {
+      scanBtn = document.createElement("button");
+      scanBtn.type = "button";
+      scanBtn.className = "csg-bridge-scan-toggle";
+      scanBtn.setAttribute("aria-pressed", "false");
+      scanBtn.setAttribute("data-testid", "bridge-scan-qr-button");
+      scanBtn.textContent = "Scan QR";
+
+      scanBox = document.createElement("div");
+      scanBox.className = "csg-bridge-scan-box";
+      scanBox.hidden = true;
+      scanBox.setAttribute("data-testid", "bridge-scan-viewfinder");
+
+      scanVideo = document.createElement("video");
+      scanVideo.className = "csg-bridge-scan-video";
+      scanVideo.setAttribute("playsinline", "");
+      scanVideo.setAttribute("autoplay", "");
+      scanVideo.muted = true;
+
+      const scanHint = document.createElement("div");
+      scanHint.className = "csg-bridge-scan-hint";
+      scanHint.textContent = "Point camera at the QR code on your trusted device.";
+
+      scanBox.appendChild(scanVideo);
+      scanBox.appendChild(scanHint);
+
+      const startScanner = async () => {
+        const myGen = ++scanGen;
+        errBox.className = "csg-bridge-err";
+        errBox.textContent = "";
+        let detector = null;
+        try {
+          detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+        } catch (_e) {
+          errBox.textContent = "QR camera scanning is not supported on this browser. Enter the code below.";
+          return;
+        }
+        let stream = null;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment" },
+            audio: false
+          });
+        } catch (err) {
+          if (myGen !== scanGen || !modal.isConnected) return;
+          const ename = err && err.name ? String(err.name) : "";
+          if (ename === "NotAllowedError" || ename === "PermissionDeniedError") {
+            errBox.textContent = "Camera permission denied. Allow camera access or enter the pairing code below.";
+          } else {
+            errBox.textContent = "Unable to open camera. Enter the pairing code below.";
+          }
+          teardownScanner();
+          return;
+        }
+        if (myGen !== scanGen || !modal.isConnected) {
+          stopCameraTracks(stream);
+          return;
+        }
+        scanStream = stream;
+        scanActive = true;
+        scanBox.hidden = false;
+        scanBtn.setAttribute("aria-pressed", "true");
+        scanBtn.textContent = "Stop Camera";
+        scanVideo.srcObject = stream;
+        try {
+          await scanVideo.play();
+        } catch (_e) {}
+
+        let detectBusy = false;
+        const scheduleNext = () => {
+          if (!scanActive || myGen !== scanGen || !modal.isConnected) return;
+          scanTimer = setTimeout(() => {
+            scanTimer = null;
+            if (!scanActive || myGen !== scanGen || !modal.isConnected) return;
+            if (typeof requestAnimationFrame === "function") {
+              scanRaf = requestAnimationFrame(scanTick);
+            } else {
+              scanTick();
+            }
+          }, 150);
+        };
+
+        const scanTick = async () => {
+          scanRaf = 0;
+          if (!scanActive || myGen !== scanGen || !modal.isConnected) return;
+          if (detectBusy || !scanVideo || scanVideo.readyState < 2) {
+            scheduleNext();
+            return;
+          }
+          detectBusy = true;
+          try {
+            const codes = await detector.detect(scanVideo);
+            if (!scanActive || myGen !== scanGen || !modal.isConnected) return;
+            if (Array.isArray(codes) && codes.length > 0) {
+              for (let i = 0; i < codes.length; i++) {
+                const rawVal = codes[i] && typeof codes[i].rawValue === "string"
+                  ? codes[i].rawValue.trim()
+                  : "";
+                if (rawVal) {
+                  teardownScanner();
+                  codeInput.value = rawVal;
+                  submitBridgeCode();
+                  return;
+                }
+              }
+            }
+          } catch (_e) {
+            if (!scanActive || myGen !== scanGen || !modal.isConnected) return;
+            teardownScanner();
+            errBox.textContent = "QR camera scanning failed. Enter the pairing code below.";
+            return;
+          } finally {
+            detectBusy = false;
+          }
+          scheduleNext();
+        };
+
+        scheduleNext();
+      };
+
+      scanBtn.addEventListener("click", () => {
+        if (scanActive || scanStream) {
+          teardownScanner();
+        } else {
+          startScanner();
+        }
+      });
+    }
+
+    if (scanBtn && scanBox) {
+      form.appendChild(scanBtn);
+      form.appendChild(scanBox);
+    }
+    form.appendChild(codeLabel);
+    form.appendChild(codeInput);
+    form.appendChild(labelLabel);
+    form.appendChild(labelInput);
+    form.appendChild(submitBtn);
+    form.appendChild(errBox);
+
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      teardownScanner();
+      submitBridgeCode();
     });
 
     modal.appendChild(head);

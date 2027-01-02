@@ -2008,6 +2008,7 @@ int main(void) {
 		/* Unauthenticated external requests fail closed */
 		assert(http_req_local(aport, "GET", "/api/auth/owner-status", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 200);
 		assert(strstr(resp, "\"authenticated\":false") != NULL);
+		assert(strstr(resp, "current_device_id") == NULL);
 		assert(strstr(resp, "no-store") != NULL);
 
 		assert(http_req_local(aport, "GET", "/api/firejail/jails", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 401);
@@ -2091,9 +2092,10 @@ int main(void) {
 		         "X-Real-IP: 203.0.113.42\r\nCookie: %.*s\r\n",
 		         (int)(val_end - val_start), val_start);
 
-		/* Authenticated external requests succeed */
+		/* Authenticated external requests succeed (2-part owner-login cookie has empty current_device_id) */
 		assert(http_req_local(aport, "GET", "/api/auth/owner-status", "kali.best", cookie_hdr, NULL, resp, sizeof(resp)) == 200);
 		assert(strstr(resp, "\"authenticated\":true") != NULL);
+		assert(strstr(resp, "\"current_device_id\":\"\"") != NULL);
 		assert(http_req_local(aport, "GET", "/api/firejail/jails", "kali.best", cookie_hdr, NULL, resp, sizeof(resp)) == 200);
 		assert(http_req_local(aport, "GET", "/connect-websocket", "kali.best", cookie_hdr, NULL, resp, sizeof(resp)) == 426);
 		assert(strstr(resp, "\r\nUpgrade:") == NULL && strstr(resp, "\r\nupgrade:") == NULL);
@@ -2211,13 +2213,28 @@ int main(void) {
 			char dev_id[64] = "";
 			assert(extract_json_str(resp, "device_id", dev_id, sizeof(dev_id)));
 			assert(dev_id[0] != '\0');
-			char bridge_cookie_hdr[320];
+			char bridge_cookie_val[256] = "";
 			const char *bvs = bsc + strlen("Set-Cookie: ");
 			const char *bve = strchr(bvs, ';');
 			assert(bve != NULL);
+			assert((size_t)(bve - bvs) < sizeof(bridge_cookie_val));
+			memcpy(bridge_cookie_val, bvs, (size_t)(bve - bvs));
+			bridge_cookie_val[bve - bvs] = '\0';
+			/* Verify 3-part <ts>.<device_id>.<64-hex-hmac> cookie format */
+			const char *eq = strchr(bridge_cookie_val, '=');
+			assert(eq != NULL);
+			const char *tok_val = eq + 1;
+			const char *td1 = strchr(tok_val, '.');
+			const char *td2 = strrchr(tok_val, '.');
+			assert(td1 != NULL && td2 != NULL && td1 < td2);
+			assert((size_t)(td2 - (td1 + 1)) == strlen(dev_id));
+			assert(strncmp(td1 + 1, dev_id, strlen(dev_id)) == 0);
+			assert(strlen(td2 + 1) == 64u);
+
+			char bridge_cookie_hdr[384];
 			snprintf(bridge_cookie_hdr, sizeof(bridge_cookie_hdr),
-			         "X-Real-IP: 198.51.100.77\r\nCookie: %.*s\r\n",
-			         (int)(bve - bvs), bvs);
+			         "X-Real-IP: 198.51.100.77\r\nCookie: %s\r\n",
+			         bridge_cookie_val);
 
 			/* Reusing same pair_code OR enroll_code -> 400 (single-use) */
 			assert(http_req_local(aport, "POST", "/api/sync/qr-redeem", "kali.best", redeem_hdrs,
@@ -2227,17 +2244,53 @@ int main(void) {
 			assert(http_req_local(aport, "POST", "/api/sync/qr-redeem", "kali.best", redeem_hdrs,
 			                      reuse_enroll, resp, sizeof(resp)) == 400);
 
-			/* Minted cookie unlocks GET /api/firejail/jails -> 200 */
+			/* Minted 3-part cookie unlocks GET /api/firejail/jails and reports current_device_id */
 			assert(http_req_local(aport, "GET", "/api/firejail/jails", "kali.best", bridge_cookie_hdr,
 			                      NULL, resp, sizeof(resp)) == 200);
+			char expect_cur_dev[128];
+			snprintf(expect_cur_dev, sizeof(expect_cur_dev), "\"current_device_id\":\"%s\"", dev_id);
+			assert(http_req_local(aport, "GET", "/api/sync/devices", "kali.best", bridge_cookie_hdr,
+			                      NULL, resp, sizeof(resp)) == 200);
+			assert(strstr(resp, dev_id) != NULL);
+			assert(strstr(resp, "Test Phone") != NULL);
+			assert(strstr(resp, expect_cur_dev) != NULL);
+			assert(http_req_local(aport, "GET", "/api/auth/owner-status", "kali.best", bridge_cookie_hdr,
+			                      NULL, resp, sizeof(resp)) == 200);
+			assert(strstr(resp, "\"authenticated\":true") != NULL);
+			assert(strstr(resp, expect_cur_dev) != NULL);
 
-			/* GET /api/sync/devices returns bridged device */
+			/* Tampering with device_id in cookie -> 401 and unauth owner-status */
+			char tamper_val[256];
+			snprintf(tamper_val, sizeof(tamper_val), "%s", bridge_cookie_val);
+			char *tamper_pos = strchr(tamper_val, '.');
+			assert(tamper_pos != NULL && tamper_pos[1] != '\0');
+			tamper_pos[1] = (tamper_pos[1] == 'a') ? 'b' : 'a';
+			char tamper_hdr[384];
+			snprintf(tamper_hdr, sizeof(tamper_hdr),
+			         "X-Real-IP: 198.51.100.77\r\nCookie: %s\r\n", tamper_val);
+			assert(http_req_local(aport, "GET", "/api/firejail/jails", "kali.best", tamper_hdr,
+			                      NULL, resp, sizeof(resp)) == 401);
+			assert(http_req_local(aport, "GET", "/api/auth/owner-status", "kali.best", tamper_hdr,
+			                      NULL, resp, sizeof(resp)) == 200);
+			assert(strstr(resp, "\"authenticated\":false") != NULL);
+			assert(strstr(resp, "current_device_id") == NULL);
+
+			/* Stripping device_id to form a 2-part cookie with the same signature -> 401 */
+			char strip_hdr[384];
+			snprintf(strip_hdr, sizeof(strip_hdr),
+			         "X-Real-IP: 198.51.100.77\r\nCookie: __Host-csg_session=%.*s.%s\r\n",
+			         (int)(td1 - tok_val), tok_val, td2 + 1);
+			assert(http_req_local(aport, "GET", "/api/firejail/jails", "kali.best", strip_hdr,
+			                      NULL, resp, sizeof(resp)) == 401);
+
+			/* Bearer token GET /api/sync/devices returns bridged device with empty current_device_id */
 			assert(http_req_local(aport, "GET", "/api/sync/devices", "kali.best", bearer_hdr,
 			                      NULL, resp, sizeof(resp)) == 200);
 			assert(strstr(resp, dev_id) != NULL);
 			assert(strstr(resp, "Test Phone") != NULL);
+			assert(strstr(resp, "\"current_device_id\":\"\"") != NULL);
 
-			/* Revoke device cleanly */
+			/* Revoke device cleanly and verify instant session invalidation */
 			char rev_body[128];
 			snprintf(rev_body, sizeof(rev_body), "{\"id\":\"%s\"}", dev_id);
 			assert(http_req_local(aport, "POST", "/api/sync/devices/revoke", "kali.best", auth_json_hdr,
@@ -2247,7 +2300,25 @@ int main(void) {
 			                      NULL, resp, sizeof(resp)) == 200);
 			assert(strstr(resp, dev_id) == NULL);
 
-			/* Redeem via full pair_url works too, then revoke all */
+			/* Previously valid bridged cookie MUST fail immediately */
+			assert(http_req_local(aport, "GET", "/api/firejail/jails", "kali.best", bridge_cookie_hdr,
+			                      NULL, resp, sizeof(resp)) == 401);
+			assert(http_req_local(aport, "GET", "/api/auth/owner-status", "kali.best", bridge_cookie_hdr,
+			                      NULL, resp, sizeof(resp)) == 200);
+			assert(strstr(resp, "\"authenticated\":false") != NULL);
+			assert(strstr(resp, "current_device_id") == NULL);
+			char revoked_html_hdr[448];
+			snprintf(revoked_html_hdr, sizeof(revoked_html_hdr), "%sAccept: text/html\r\n", bridge_cookie_hdr);
+			assert(http_req_local(aport, "GET", "/", "kali.best", revoked_html_hdr,
+			                      NULL, html_resp, sizeof(html_resp)) == 200);
+			assert(strstr(html_resp, "no-store") != NULL);
+			assert(strstr(html_resp, "Darcy") == NULL);
+			assert(strstr(html_resp, "darcy") == NULL);
+			assert(strstr(html_resp, "jetski") == NULL);
+			assert(strstr(html_resp, "Jetski") == NULL);
+			assert(strstr(html_resp, "productName") == NULL);
+
+			/* Redeem via full pair_url works too, then revoke all invalidates it immediately */
 			assert(http_req_local(aport, "POST", "/api/sync/qr-code", "kali.best", auth_json_hdr,
 			                      "{}", resp, sizeof(resp)) == 200);
 			char pair_url2[160] = "";
@@ -2256,9 +2327,25 @@ int main(void) {
 			snprintf(url_redeem, sizeof(url_redeem), "{\"enroll_code\":\"%s\",\"label\":\"Laptop\"}", pair_url2);
 			assert(http_req_local(aport, "POST", "/api/sync/qr-redeem", "kali.best", redeem_hdrs,
 			                      url_redeem, resp, sizeof(resp)) == 200);
+			const char *bsc2 = strstr(resp, "Set-Cookie: __Host-csg_session=");
+			assert(bsc2 != NULL);
+			const char *bvs2 = bsc2 + strlen("Set-Cookie: ");
+			const char *bve2 = strchr(bvs2, ';');
+			assert(bve2 != NULL);
+			char bridge_cookie_hdr2[384];
+			snprintf(bridge_cookie_hdr2, sizeof(bridge_cookie_hdr2),
+			         "X-Real-IP: 198.51.100.77\r\nCookie: %.*s\r\n",
+			         (int)(bve2 - bvs2), bvs2);
+			assert(http_req_local(aport, "GET", "/api/firejail/jails", "kali.best", bridge_cookie_hdr2,
+			                      NULL, resp, sizeof(resp)) == 200);
 			assert(http_req_local(aport, "POST", "/api/sync/devices/revoke", "kali.best", auth_json_hdr,
 			                      "{\"all\":true}", resp, sizeof(resp)) == 200);
 			assert(strstr(resp, "\"devices\":[]") != NULL);
+			assert(http_req_local(aport, "GET", "/api/firejail/jails", "kali.best", bridge_cookie_hdr2,
+			                      NULL, resp, sizeof(resp)) == 401);
+			/* 2-part owner-login cookie remains valid after revoking all bridged devices */
+			assert(http_req_local(aport, "GET", "/api/firejail/jails", "kali.best", cookie_hdr,
+			                      NULL, resp, sizeof(resp)) == 200);
 
 			/* Rate limit on qr-redeem: 5 fails -> 6th returns 429 */
 			const char *qrl_hdrs = "X-Real-IP: 198.51.100.88\r\nOrigin: https://kali.best\r\nContent-Type: application/json\r\n";

@@ -683,31 +683,59 @@ static bool extract_cookie_value(const char *req_buf, const char *name, char *ou
 	return false;
 }
 
-static bool sign_owner_session_token(int64_t ts, char *out, size_t cap) {
+static bool sync_device_id_valid(const char *s, size_t len);
+static bool sync_device_is_active(const char *device_id);
+
+static bool sign_owner_session_token_for_device(
+	int64_t ts,
+	const char *device_id,
+	char *out,
+	size_t cap
+) {
 	if (!out || cap < 96u || g_owner_auth_secret[0] == '\0') return false;
 	char ts_str[32];
 	int tn = snprintf(ts_str, sizeof(ts_str), "%lld", (long long)ts);
 	if (tn <= 0 || (size_t)tn >= sizeof(ts_str)) return false;
+	char payload[128];
+	int plen = 0;
+	if (device_id && device_id[0] != '\0') {
+		size_t dlen = strlen(device_id);
+		if (!sync_device_id_valid(device_id, dlen)) return false;
+		plen = snprintf(payload, sizeof(payload), "%s.%s", ts_str, device_id);
+	} else {
+		plen = snprintf(payload, sizeof(payload), "%s", ts_str);
+	}
+	if (plen <= 0 || (size_t)plen >= sizeof(payload)) return false;
 	uint8_t mac[32];
 	char hex[65];
 	csg_hmac_sha256(g_owner_session_key, sizeof(g_owner_session_key),
-	                (const uint8_t *)ts_str, (size_t)tn, mac);
+	                (const uint8_t *)payload, (size_t)plen, mac);
 	csg_hex_encode_lower(mac, sizeof(mac), hex);
 	csg_secure_zero(mac, sizeof(mac));
-	int on = snprintf(out, cap, "%s.%s", ts_str, hex);
+	int on = snprintf(out, cap, "%s.%s", payload, hex);
 	return on > 0 && (size_t)on < cap;
 }
 
-static bool verify_owner_session_token(const char *val) {
+static bool sign_owner_session_token(int64_t ts, char *out, size_t cap) {
+	return sign_owner_session_token_for_device(ts, NULL, out, cap);
+}
+
+static bool verify_owner_session_token_dev(
+	const char *val,
+	char *dev_id_out,
+	size_t dev_id_cap
+) {
+	if (dev_id_out && dev_id_cap > 0u) dev_id_out[0] = '\0';
 	if (!val || g_owner_auth_secret[0] == '\0') return false;
-	const char *dot = strchr(val, '.');
-	if (!dot || dot == val || strchr(dot + 1, '.') != NULL) return false;
-	size_t ts_len = (size_t)(dot - val);
+	const char *dot1 = strchr(val, '.');
+	const char *dot2 = strrchr(val, '.');
+	if (!dot1 || !dot2 || dot1 == val) return false;
+	size_t ts_len = (size_t)(dot1 - val);
 	if (ts_len == 0u || ts_len > 20u) return false;
 	for (size_t i = 0u; i < ts_len; i++) {
 		if (!isdigit((unsigned char)val[i])) return false;
 	}
-	const char *sig = dot + 1;
+	const char *sig = dot2 + 1;
 	if (strlen(sig) != 64u) return false;
 	for (size_t i = 0u; i < 64u; i++) {
 		unsigned char c = (unsigned char)sig[i];
@@ -724,13 +752,39 @@ static bool verify_owner_session_token(const char *val) {
 	if (ts < now - CSG_OWNER_SESSION_TTL_SEC || ts > now + CSG_OWNER_SESSION_SKEW_SEC) {
 		return false;
 	}
+	bool has_dev = (dot1 != dot2);
+	char dev_id[65] = "";
+	if (has_dev) {
+		const char *dev_ptr = dot1 + 1;
+		size_t dev_len = (size_t)(dot2 - dev_ptr);
+		if (!sync_device_id_valid(dev_ptr, dev_len)) return false;
+		memcpy(dev_id, dev_ptr, dev_len);
+		dev_id[dev_len] = '\0';
+	}
+	size_t payload_len = (size_t)(dot2 - val);
 	uint8_t mac[32];
 	char expected_hex[65];
 	csg_hmac_sha256(g_owner_session_key, sizeof(g_owner_session_key),
-	                (const uint8_t *)ts_str, ts_len, mac);
+	                (const uint8_t *)val, payload_len, mac);
 	csg_hex_encode_lower(mac, sizeof(mac), expected_hex);
 	csg_secure_zero(mac, sizeof(mac));
-	return ct_bytes_eq((const uint8_t *)sig, (const uint8_t *)expected_hex, 64u);
+	if (!ct_bytes_eq((const uint8_t *)sig, (const uint8_t *)expected_hex, 64u)) {
+		return false;
+	}
+	if (has_dev) {
+		if (!sync_device_is_active(dev_id)) return false;
+		if (dev_id_out && dev_id_cap > 0u) {
+			size_t dlen = strlen(dev_id);
+			if (dlen + 1u > dev_id_cap) return false;
+			memcpy(dev_id_out, dev_id, dlen + 1u);
+		}
+	}
+	return true;
+}
+
+static bool verify_owner_session_token(const char *val) __attribute__((unused));
+static bool verify_owner_session_token(const char *val) {
+	return verify_owner_session_token_dev(val, NULL, 0u);
 }
 
 static bool host_is_loopback_name(const char *host) {
@@ -784,14 +838,25 @@ static bool has_valid_owner_bearer(const char *req_buf) {
 	return owner_secret_matches(tok);
 }
 
-static bool is_owner_authenticated_external(const char *req_buf) {
+static bool is_owner_authenticated_external_dev(
+	const char *req_buf,
+	char *dev_id_out,
+	size_t dev_id_cap
+) {
+	if (dev_id_out && dev_id_cap > 0u) dev_id_out[0] = '\0';
 	if (g_owner_auth_secret[0] == '\0' || !req_buf) return false;
-	char cookie_val[160] = "";
+	char cookie_val[256] = "";
 	if (extract_cookie_value(req_buf, "__Host-csg_session", cookie_val, sizeof(cookie_val)) &&
-	    verify_owner_session_token(cookie_val)) {
+	    verify_owner_session_token_dev(cookie_val, dev_id_out, dev_id_cap)) {
 		return true;
 	}
+	if (dev_id_out && dev_id_cap > 0u) dev_id_out[0] = '\0';
 	return has_valid_owner_bearer(req_buf);
+}
+
+static bool is_owner_authenticated_external(const char *req_buf) __attribute__((unused));
+static bool is_owner_authenticated_external(const char *req_buf) {
+	return is_owner_authenticated_external_dev(req_buf, NULL, 0u);
 }
 
 static bool is_owner_authenticated(int cfd, const char *req_buf) __attribute__((unused));
@@ -1155,7 +1220,7 @@ typedef struct csg_sync_pending {
 } csg_sync_pending_t;
 
 typedef struct csg_bridged_device {
-	char id[33];
+	char id[65];
 	char label[64];
 	int64_t paired_at;
 	char ip_hint[64];
@@ -1163,6 +1228,38 @@ typedef struct csg_bridged_device {
 
 static pthread_mutex_t g_sync_mu = PTHREAD_MUTEX_INITIALIZER;
 static csg_sync_pending_t g_sync_pending[CSG_SYNC_MAX_PENDING];
+static bool g_sync_cache_loaded = false;
+static char g_sync_cache_path[1024] = "";
+static int64_t g_sync_cache_mtime_sec = 0;
+static int64_t g_sync_cache_mtime_nsec = 0;
+static off_t g_sync_cache_size = -1;
+static dev_t g_sync_cache_dev = 0;
+static ino_t g_sync_cache_ino = 0;
+static csg_bridged_device_t g_sync_cache_devs[CSG_SYNC_MAX_DEVICES];
+static size_t g_sync_cache_count = 0u;
+
+static bool sync_device_id_valid(const char *s, size_t len) {
+	if (!s || len == 0u || len > 64u) return false;
+	for (size_t i = 0u; i < len; i++) {
+		unsigned char c = (unsigned char)s[i];
+		bool ok = (c >= 'A' && c <= 'Z') ||
+		          (c >= 'a' && c <= 'z') ||
+		          (c >= '0' && c <= '9') ||
+		          c == '.' || c == '_' || c == '-';
+		if (!ok) return false;
+	}
+	return true;
+}
+
+static void sync_stat_mtime(const struct stat *st, int64_t *sec_out, int64_t *nsec_out) {
+#if defined(__APPLE__)
+	*sec_out = (int64_t)st->st_mtimespec.tv_sec;
+	*nsec_out = (int64_t)st->st_mtimespec.tv_nsec;
+#else
+	*sec_out = (int64_t)st->st_mtim.tv_sec;
+	*nsec_out = (int64_t)st->st_mtim.tv_nsec;
+#endif
+}
 
 static bool sync_is_valid_32hex(const char *s) {
 	if (!s) return false;
@@ -1386,13 +1483,14 @@ static size_t sync_load_devices(csg_bridged_device_t *out, size_t max_items) {
 		}
 		if (!obj_e) break;
 		size_t olen = (size_t)(obj_e - obj_s) + 1u;
-		char item[512];
+		char item[640];
 		if (olen < sizeof(item)) {
 			memcpy(item, obj_s, olen);
 			item[olen] = '\0';
 			csg_bridged_device_t d;
 			memset(&d, 0, sizeof(d));
-			if (extract_json_str(item, "id", d.id, sizeof(d.id)) && d.id[0] != '\0') {
+			if (extract_json_str(item, "id", d.id, sizeof(d.id)) &&
+			    sync_device_id_valid(d.id, strlen(d.id))) {
 				char raw_label[128] = "";
 				char raw_ip[64] = "";
 				(void)extract_json_str(item, "label", raw_label, sizeof(raw_label));
@@ -1408,6 +1506,74 @@ static size_t sync_load_devices(csg_bridged_device_t *out, size_t max_items) {
 	return count;
 }
 
+static void sync_cache_refresh_locked(void) {
+	char path[1024] = "";
+	if (!sync_devices_path(path, sizeof(path))) {
+		g_sync_cache_count = 0u;
+		g_sync_cache_loaded = false;
+		g_sync_cache_path[0] = '\0';
+		return;
+	}
+	struct stat st;
+	if (stat(path, &st) != 0) {
+		if (errno == ENOENT) {
+			if (g_sync_cache_loaded &&
+			    strcmp(g_sync_cache_path, path) == 0 &&
+			    g_sync_cache_count == 0u &&
+			    g_sync_cache_size == -1) {
+				return;
+			}
+			g_sync_cache_count = 0u;
+			g_sync_cache_size = -1;
+			g_sync_cache_mtime_sec = 0;
+			g_sync_cache_mtime_nsec = 0;
+			g_sync_cache_dev = 0;
+			g_sync_cache_ino = 0;
+			snprintf(g_sync_cache_path, sizeof(g_sync_cache_path), "%s", path);
+			g_sync_cache_loaded = true;
+		} else {
+			g_sync_cache_count = 0u;
+			g_sync_cache_loaded = false;
+		}
+		return;
+	}
+	int64_t msec = 0;
+	int64_t mnsec = 0;
+	sync_stat_mtime(&st, &msec, &mnsec);
+	if (g_sync_cache_loaded &&
+	    strcmp(g_sync_cache_path, path) == 0 &&
+	    g_sync_cache_size == st.st_size &&
+	    g_sync_cache_mtime_sec == msec &&
+	    g_sync_cache_mtime_nsec == mnsec &&
+	    g_sync_cache_dev == st.st_dev &&
+	    g_sync_cache_ino == st.st_ino) {
+		return;
+	}
+	g_sync_cache_count = sync_load_devices(g_sync_cache_devs, CSG_SYNC_MAX_DEVICES);
+	snprintf(g_sync_cache_path, sizeof(g_sync_cache_path), "%s", path);
+	g_sync_cache_size = st.st_size;
+	g_sync_cache_mtime_sec = msec;
+	g_sync_cache_mtime_nsec = mnsec;
+	g_sync_cache_dev = st.st_dev;
+	g_sync_cache_ino = st.st_ino;
+	g_sync_cache_loaded = true;
+}
+
+static bool sync_device_is_active(const char *device_id) {
+	if (!device_id || !sync_device_id_valid(device_id, strlen(device_id))) return false;
+	bool active = false;
+	pthread_mutex_lock(&g_sync_mu);
+	sync_cache_refresh_locked();
+	for (size_t i = 0u; i < g_sync_cache_count; i++) {
+		if (strcmp(g_sync_cache_devs[i].id, device_id) == 0) {
+			active = true;
+			break;
+		}
+	}
+	pthread_mutex_unlock(&g_sync_mu);
+	return active;
+}
+
 static size_t sync_format_devices_array(
 	const csg_bridged_device_t *devs,
 	size_t count,
@@ -1418,7 +1584,7 @@ static size_t sync_format_devices_array(
 	size_t pos = 0u;
 	out[pos++] = '[';
 	for (size_t i = 0u; i < count; i++) {
-		char eid[80], elabel[160], eip[128];
+		char eid[140], elabel[160], eip[128];
 		json_escape_into(devs[i].id, eid, sizeof(eid));
 		json_escape_into(devs[i].label, elabel, sizeof(elabel));
 		json_escape_into(devs[i].ip_hint, eip, sizeof(eip));
@@ -1483,6 +1649,23 @@ static bool sync_save_devices(const csg_bridged_device_t *devs, size_t count) {
 	if (dfd >= 0) {
 		(void)fsync(dfd);
 		close(dfd);
+	}
+	/* Update the in-memory cache immediately under g_sync_mu so revokes take effect at once. */
+	size_t copy_n = count <= CSG_SYNC_MAX_DEVICES ? count : CSG_SYNC_MAX_DEVICES;
+	if (copy_n > 0u) {
+		memcpy(g_sync_cache_devs, devs, copy_n * sizeof(g_sync_cache_devs[0]));
+	}
+	g_sync_cache_count = copy_n;
+	snprintf(g_sync_cache_path, sizeof(g_sync_cache_path), "%s", path);
+	struct stat post_st;
+	if (stat(path, &post_st) == 0) {
+		g_sync_cache_size = post_st.st_size;
+		sync_stat_mtime(&post_st, &g_sync_cache_mtime_sec, &g_sync_cache_mtime_nsec);
+		g_sync_cache_dev = post_st.st_dev;
+		g_sync_cache_ino = post_st.st_ino;
+		g_sync_cache_loaded = true;
+	} else {
+		g_sync_cache_loaded = false;
 	}
 	return true;
 }
@@ -1739,7 +1922,11 @@ static void handle_sync_qr_redeem(
 		csg_secure_zero(&g_sync_pending[match_idx], sizeof(g_sync_pending[match_idx]));
 		if (gen_hex_token_checked(device_id, 12u)) {
 			csg_bridged_device_t devs[CSG_SYNC_MAX_DEVICES];
-			size_t count = sync_load_devices(devs, CSG_SYNC_MAX_DEVICES);
+			sync_cache_refresh_locked();
+			size_t count = g_sync_cache_count;
+			if (count > 0u) {
+				memcpy(devs, g_sync_cache_devs, count * sizeof(devs[0]));
+			}
 			if (count >= CSG_SYNC_MAX_DEVICES) {
 				size_t oldest = 0u;
 				for (size_t i = 1u; i < count; i++) {
@@ -1778,13 +1965,13 @@ static void handle_sync_qr_redeem(
 		return;
 	}
 	owner_rl_reset(ip);
-	char tok[128] = "";
-	if (!sign_owner_session_token(now, tok, sizeof(tok))) {
+	char tok[192] = "";
+	if (!sign_owner_session_token_for_device(now, device_id, tok, sizeof(tok))) {
 		send_owner_json(cfd, 500, "Internal Server Error", NULL,
 		                "{\"ok\":false,\"error\":\"session_error\"}");
 		return;
 	}
-	char set_cookie[320];
+	char set_cookie[384];
 	if (is_direct_lo) {
 		snprintf(set_cookie, sizeof(set_cookie),
 		         "Set-Cookie: csg_session=%s; Path=/; HttpOnly; SameSite=Strict; Max-Age=%lld\r\n",
@@ -1795,22 +1982,25 @@ static void handle_sync_qr_redeem(
 		         tok, (long long)CSG_OWNER_SESSION_TTL_SEC);
 	}
 	csg_secure_zero(tok, sizeof(tok));
-	char resp_json[192];
+	char resp_json[256];
 	snprintf(resp_json, sizeof(resp_json),
 	         "{\"ok\":true,\"state\":\"trusted\",\"authenticated\":true,\"device_id\":\"%s\"}",
 	         device_id);
 	send_owner_json(cfd, 200, "OK", set_cookie, resp_json);
 }
 
-static void handle_sync_devices_get(int cfd, bool is_head) {
-	csg_bridged_device_t devs[CSG_SYNC_MAX_DEVICES];
+static void handle_sync_devices_get(int cfd, bool is_head, const char *current_device_id) {
 	char arr[16384];
 	pthread_mutex_lock(&g_sync_mu);
-	size_t count = sync_load_devices(devs, CSG_SYNC_MAX_DEVICES);
-	sync_format_devices_array(devs, count, arr, sizeof(arr));
+	sync_cache_refresh_locked();
+	sync_format_devices_array(g_sync_cache_devs, g_sync_cache_count, arr, sizeof(arr));
 	pthread_mutex_unlock(&g_sync_mu);
-	char resp[16512];
-	int rlen = snprintf(resp, sizeof(resp), "{\"ok\":true,\"devices\":%s}", arr);
+	char edev[140];
+	json_escape_into(current_device_id ? current_device_id : "", edev, sizeof(edev));
+	char resp[16768];
+	int rlen = snprintf(resp, sizeof(resp),
+	                    "{\"ok\":true,\"devices\":%s,\"current_device_id\":\"%s\"}",
+	                    arr, edev);
 	if (rlen <= 0 || (size_t)rlen >= sizeof(resp)) {
 		send_owner_json(cfd, 500, "Internal Server Error", NULL, "{\"ok\":false,\"error\":\"format_error\"}");
 		return;
@@ -1837,7 +2027,7 @@ static void handle_sync_devices_revoke(
 		return;
 	}
 	bool revoke_all = false;
-	char target_id[64] = "";
+	char target_id[65] = "";
 	if (blen > 0u) {
 		(void)extract_json_bool(body, "all", &revoke_all);
 		(void)extract_json_str(body, "id", target_id, sizeof(target_id));
@@ -1850,7 +2040,11 @@ static void handle_sync_devices_revoke(
 	char arr[16384];
 	bool save_ok = true;
 	pthread_mutex_lock(&g_sync_mu);
-	size_t count = sync_load_devices(devs, CSG_SYNC_MAX_DEVICES);
+	sync_cache_refresh_locked();
+	size_t count = g_sync_cache_count;
+	if (count > 0u) {
+		memcpy(devs, g_sync_cache_devs, count * sizeof(devs[0]));
+	}
 	size_t out_count = 0u;
 	if (revoke_all) {
 		out_count = 0u;
@@ -18945,7 +19139,10 @@ static void *daemon_worker_thread(void *arg) {
 			                    strcmp(method, "DELETE") == 0);
 			bool has_bearer = has_valid_bearer_token(small_req);
 			bool is_direct_lo = is_direct_loopback_peer(cfd, small_req);
-			bool is_owner_auth = is_direct_lo ? true : is_owner_authenticated_external(small_req);
+			char current_device_id[65] = "";
+			bool is_owner_auth = is_direct_lo
+				? true
+				: is_owner_authenticated_external_dev(small_req, current_device_id, sizeof(current_device_id));
 			if (is_mutating) {
 				if (has_origin && !is_allowed_origin(req_origin)) {
 					send_json(cfd, 403, "Forbidden",
@@ -18968,12 +19165,23 @@ static void *daemon_worker_thread(void *arg) {
 			/* Public owner auth endpoints (always reachable, Cache-Control: no-store) */
 			if ((strcmp(method, "GET") == 0 || strcmp(method, "HEAD") == 0) &&
 			    strcmp(raw_path, "/api/auth/owner-status") == 0) {
-				const char *st_json = is_owner_auth
-					? "{\"ok\":true,\"authenticated\":true}"
-					: "{\"ok\":true,\"authenticated\":false}";
-				send_owner_resp(cfd, 200, "OK", "application/json; charset=utf-8", NULL,
-				                (const uint8_t *)st_json, strlen(st_json),
-				                strcmp(method, "HEAD") == 0);
+				char st_json[256];
+				int st_len = 0;
+				if (is_owner_auth) {
+					char edev[140];
+					json_escape_into(current_device_id, edev, sizeof(edev));
+					st_len = snprintf(st_json, sizeof(st_json),
+					                  "{\"ok\":true,\"authenticated\":true,\"current_device_id\":\"%s\"}",
+					                  edev);
+				} else {
+					st_len = snprintf(st_json, sizeof(st_json),
+					                  "{\"ok\":true,\"authenticated\":false}");
+				}
+				if (st_len > 0 && (size_t)st_len < sizeof(st_json)) {
+					send_owner_resp(cfd, 200, "OK", "application/json; charset=utf-8", NULL,
+					                (const uint8_t *)st_json, (size_t)st_len,
+					                strcmp(method, "HEAD") == 0);
+				}
 				break;
 			}
 			if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/auth/owner-login") == 0) {
@@ -19089,7 +19297,7 @@ static void *daemon_worker_thread(void *arg) {
 			}
 			if ((strcmp(method, "GET") == 0 || strcmp(method, "HEAD") == 0) &&
 			    strcmp(raw_path, "/api/sync/devices") == 0) {
-				handle_sync_devices_get(cfd, strcmp(method, "HEAD") == 0);
+				handle_sync_devices_get(cfd, strcmp(method, "HEAD") == 0, current_device_id);
 				break;
 			}
 			if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/sync/devices/revoke") == 0) {
