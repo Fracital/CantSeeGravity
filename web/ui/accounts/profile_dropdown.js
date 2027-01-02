@@ -60,6 +60,25 @@
     return s;
   }
 
+  function formatTierSuffix(displayName, shortTier) {
+    const d = cleanDisplayName(displayName);
+    const t = cleanDisplayName(shortTier);
+    if (!t) return "";
+    if (d && d.toLowerCase() === t.toLowerCase()) return "";
+    return " \u00b7 " + t;
+  }
+
+  function isNonLoopbackHost() {
+    try {
+      if (typeof window === "undefined" || !window.location) return false;
+      const host = String(window.location.hostname || "").toLowerCase();
+      if (!host) return false;
+      return host !== "localhost" && host !== "127.0.0.1" && host !== "::1" && host !== "[::1]";
+    } catch (_e) {
+      return false;
+    }
+  }
+
   const REAL_PLAN_TIER_RE = /^(?:ai\s+)?(?:ultra|pro|max|plus|team(?:\s+standard|\s+premium)?|enterprise|business|hobby)$/i;
 
   function extractRealPlanTier(rawTier) {
@@ -1440,7 +1459,7 @@
       const resolved = active || getActive();
       const displayName = cleanDisplayName(resolved.displayName) || DEFAULT_GUEST_NAME;
       const shortTier = cleanDisplayName(resolved.shortTier) || DEFAULT_GUEST_TIER;
-      const tierText = " \u00b7 " + shortTier;
+      const tierText = formatTierSuffix(displayName, shortTier);
       trigger.setAttribute("aria-label", displayName + tierText + " account menu");
       trigger.setAttribute("title", resolved.email ? (displayName + " (" + resolved.email + ")") : (displayName + tierText));
       trigger.dataset.activeAccount = resolved.id || "";
@@ -1450,7 +1469,11 @@
       const nameEl = trigger.querySelector("#sidebar-account-name, .agy-sidebar-profile-name");
       if (nameEl) nameEl.textContent = displayName;
       const tierEl = trigger.querySelector("#sidebar-account-tier, .agy-sidebar-profile-plan");
-      if (tierEl) tierEl.textContent = "\u00b7 " + shortTier;
+      if (tierEl) {
+        tierEl.textContent = tierText;
+        tierEl.hidden = !tierText;
+        tierEl.style.display = tierText ? "" : "none";
+      }
       syncAvatarElement(displayName, resolved.avatarSrc);
     }
 
@@ -1899,15 +1922,19 @@
       head.style.justifyContent = "space-between";
       const headLeft = document.createElement("div");
       headLeft.style.cssText = "display:flex;align-items:baseline;gap:6px;min-width:0;flex:1 1 auto;";
+      const headName = cleanDisplayName(active && active.displayName) || DEFAULT_GUEST_NAME;
+      const headTier = cleanDisplayName(active && active.shortTier) || DEFAULT_GUEST_TIER;
+      const headTierSuffix = formatTierSuffix(headName, headTier);
       const titleEl = document.createElement("span");
       titleEl.className = "agy-menu-title";
-      titleEl.textContent = cleanDisplayName(active && active.displayName) || DEFAULT_GUEST_NAME;
+      titleEl.textContent = headName;
       const planEl = document.createElement("span");
       planEl.className = "agy-menu-plan";
       planEl.setAttribute("data-plan", planKey);
-      planEl.textContent = "\u00b7 " + (cleanDisplayName(active && active.shortTier) || DEFAULT_GUEST_TIER);
+      planEl.textContent = headTierSuffix;
+      planEl.hidden = !headTierSuffix;
       headLeft.appendChild(titleEl);
-      headLeft.appendChild(planEl);
+      if (headTierSuffix) headLeft.appendChild(planEl);
       const editBtn = document.createElement("button");
       editBtn.type = "button";
       editBtn.setAttribute("aria-label", "Edit profile label");
@@ -2253,6 +2280,16 @@
       }, "account-menu-sync-button");
       syncBtn.setAttribute("data-testid", "account-menu-sync-button");
       list2.appendChild(syncBtn);
+
+      if (isNonLoopbackHost() && (!active || active.provider === "guest" || active.provider === "puter")) {
+        const ownerLoginBtn = makeSimpleRow("Owner Sign In", () => {
+          closeMenu();
+          closeMobileDrawerIfOpen();
+          window.location.assign("/owner-login");
+        }, "account-menu-owner-login-button");
+        ownerLoginBtn.setAttribute("data-testid", "account-menu-owner-login-button");
+        list2.appendChild(ownerLoginBtn);
+      }
 
       menu.appendChild(list2);
 

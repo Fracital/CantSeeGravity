@@ -1233,7 +1233,8 @@ static void send_guest_html(int cfd, bool is_head) {
 	(void)buf_replace_all(&raw, &rd, "/ui/accounts/avatar.png", "/brand/svg/darkmatter-logo.svg");
 
 	static const char k_owner_link[] =
-		"<a href=\"/owner-login\" rel=\"nofollow\" style=\""
+		"<style>@media (max-width:767px){#csg-guest-owner-link{display:none !important;}}</style>"
+		"<a id=\"csg-guest-owner-link\" href=\"/owner-login\" rel=\"nofollow\" style=\""
 		"position:fixed;right:14px;bottom:14px;z-index:99999;"
 		"padding:6px 11px;border-radius:999px;"
 		"background:rgba(18,0,16,.86);border:1px solid rgba(214,0,108,.45);"
@@ -16004,8 +16005,9 @@ static bool try_handle_standalone_connect_ws(
 	if (!g_ls_write_discovery) return false;
 	if (strcmp(raw_path, "/connect-websocket") != 0) return false;
 	if (!is_valid_ws_upgrade_req(method, small_req)) {
+		/* Omit Upgrade header on 426 so HTTP/2 proxies do not reject it per RFC 9113 */
 		send_owner_json(cfd, 426, "Upgrade Required",
-		                "Upgrade: websocket\r\n",
+		                NULL,
 		                "{\"ok\":false,\"error\":\"websocket_upgrade_required\"}");
 		return true;
 	}
@@ -18185,8 +18187,9 @@ static void *daemon_worker_thread(void *arg) {
 
 			/* Reject non-WS /connect-websocket requests with 426 instead of proxying HTML */
 			if (strcmp(raw_path, "/connect-websocket") == 0 && !is_valid_ws_upgrade_req(method, small_req)) {
+				/* Omit Upgrade header on 426 so HTTP/2 proxies do not reject it per RFC 9113 */
 				send_owner_json(cfd, 426, "Upgrade Required",
-				                "Upgrade: websocket\r\n",
+				                NULL,
 				                "{\"ok\":false,\"error\":\"websocket_upgrade_required\"}");
 				break;
 			}
@@ -21215,15 +21218,29 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					}
 				}
 			}
-		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/firejail/delete") == 0) {
+		} else if ((strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/firejail/delete") == 0) ||
+		           (strcmp(method, "DELETE") == 0 && strncmp(raw_path, "/api/firejail/jails/", 20u) == 0)) {
 			static csg_firejail_config_t list[CSG_FJ_MAX_JAILS];
+			bool is_rest_delete = (strcmp(method, "DELETE") == 0 &&
+			                       strncmp(raw_path, "/api/firejail/jails/", 20u) == 0);
 			char del_name[CSG_FJ_NAME_MAX] = "";
-			if (!extract_json_str(body, "name", del_name, sizeof(del_name)) || del_name[0] == '\0') {
-				extract_json_str(body, "jail", del_name, sizeof(del_name));
-			}
 			bool remove_dir = false;
-			(void)extract_json_bool(body, "removeDir", &remove_dir);
-			if (!fj_is_valid_api_jail_name(del_name)) {
+			bool del_name_overflow = false;
+			if (is_rest_delete) {
+				const char *seg = raw_path + 20u;
+				if (strlen(seg) >= sizeof(del_name)) {
+					del_name_overflow = true;
+				} else {
+					snprintf(del_name, sizeof(del_name), "%s", seg);
+				}
+				remove_dir = true;
+			} else {
+				if (!extract_json_str(body, "name", del_name, sizeof(del_name)) || del_name[0] == '\0') {
+					extract_json_str(body, "jail", del_name, sizeof(del_name));
+				}
+				(void)extract_json_bool(body, "removeDir", &remove_dir);
+			}
+			if (del_name_overflow || !fj_is_valid_api_jail_name(del_name)) {
 				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_jail_name\"}");
 			} else {
 				char cfg_path[CSG_FJ_PATH_MAX];

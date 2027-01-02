@@ -1551,6 +1551,49 @@ int main(void) {
 		(void)rmdir(jroot);
 	}
 
+	/* RESTful DELETE /api/firejail/jails/<name> removes config + dir and rejects traversal/dotfiles */
+	{
+		char jroot[128], proj_dir[128], proj_file[160], jdir[192], req_body[512];
+		snprintf(jroot, sizeof(jroot), "/tmp/csg_jroot_%ld", (long)getpid());
+		snprintf(proj_dir, sizeof(proj_dir), "/tmp/csg_jproj_del_%ld", (long)getpid());
+		snprintf(proj_file, sizeof(proj_file), "%s/keep.txt", proj_dir);
+		snprintf(jdir, sizeof(jdir), "%s/restjail", jroot);
+		(void)mkdir(proj_dir, 0755);
+		FILE *pf = fopen(proj_file, "wb");
+		assert(pf != NULL);
+		fputs("keep-rest", pf);
+		fclose(pf);
+
+		snprintf(req_body, sizeof(req_body),
+		         "{\"name\":\"restjail\",\"projectPath\":\"%s\",\"netNone\":true}", proj_dir);
+		assert(http_req_local(port, "POST", "/api/firejail/create", NULL, post_hdrs,
+		                      req_body, resp, sizeof(resp)) == 200);
+		struct stat st_check;
+		assert(stat(jdir, &st_check) == 0);
+
+		/* Reject traversal, dotfile, empty name, and nested path with 400 */
+		assert(http_req_local(port, "DELETE", "/api/firejail/jails/../escape", NULL, post_hdrs,
+		                      NULL, resp, sizeof(resp)) == 400);
+		assert(http_req_local(port, "DELETE", "/api/firejail/jails/.hidden", NULL, post_hdrs,
+		                      NULL, resp, sizeof(resp)) == 400);
+		assert(http_req_local(port, "DELETE", "/api/firejail/jails/", NULL, post_hdrs,
+		                      NULL, resp, sizeof(resp)) == 400);
+		assert(http_req_local(port, "DELETE", "/api/firejail/jails/a/b", NULL, post_hdrs,
+		                      NULL, resp, sizeof(resp)) == 400);
+
+		assert(http_req_local(port, "DELETE", "/api/firejail/jails/restjail", NULL, post_hdrs,
+		                      NULL, resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"ok\":true") != NULL);
+		assert(strstr(resp, "\"removedConfig\":true") != NULL);
+		assert(strstr(resp, "\"removedDir\":true") != NULL);
+		assert(stat(jdir, &st_check) != 0);
+		assert(stat(proj_file, &st_check) == 0);
+
+		(void)unlink(proj_file);
+		(void)rmdir(proj_dir);
+		(void)rmdir(jroot);
+	}
+
 	/* Command 400 injection rejection */
 	assert(http_req_local(port, "POST", "/api/firejail/command", NULL, post_hdrs,
 	                      "{\"action\":\"exec\",\"jail\":\"sandbox1\",\"privateDir\":\"/tmp/sb1\"}",
@@ -1809,11 +1852,11 @@ int main(void) {
 		assert(http_req_local(port, "POST", "/api/firejail/save", NULL, post_hdrs,
 		                      "{\"name\":\"badproj3\",\"projectPath\":\"/etc/../etc\"}", resp, sizeof(resp)) == 400);
 
-		/* Non-WS /connect-websocket returns 426 Upgrade Required */
+		/* Non-WS /connect-websocket returns 426 Upgrade Required without forbidden H2 Upgrade header */
 		int c_ws426 = http_req_local(port, "GET", "/connect-websocket", NULL,
 		                             "Accept: text/html\r\n", NULL, resp, sizeof(resp));
 		assert(c_ws426 == 426);
-		assert(strstr(resp, "Upgrade: websocket") != NULL);
+		assert(strstr(resp, "\r\nUpgrade:") == NULL && strstr(resp, "\r\nupgrade:") == NULL);
 		assert(strstr(resp, "websocket_upgrade_required") != NULL);
 
 		/* workspaceProjects returns > 32 entries when > 32 dirs exist in $HOME/src */
@@ -1962,6 +2005,8 @@ int main(void) {
 		assert(strstr(resp, "\"authenticated\":true") != NULL);
 		assert(http_req_local(aport, "GET", "/api/firejail/jails", "kali.best", cookie_hdr, NULL, resp, sizeof(resp)) == 200);
 		assert(http_req_local(aport, "GET", "/connect-websocket", "kali.best", cookie_hdr, NULL, resp, sizeof(resp)) == 426);
+		assert(strstr(resp, "\r\nUpgrade:") == NULL && strstr(resp, "\r\nupgrade:") == NULL);
+		assert(strstr(resp, "websocket_upgrade_required") != NULL);
 
 		/* Bearer token auth works on external requests */
 		char bearer_hdr[320];
