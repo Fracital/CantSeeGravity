@@ -711,7 +711,7 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       src/sync/csg_sync.c
     )
     target_include_directories(csg_orch_daemon PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CSG_SQLITE3_INCLUDE_DIR})
-    target_link_libraries(csg_orch_daemon PRIVATE ${CSG_SQLITE3_LIB} ${CMAKE_DL_LIBS} m pthread)
+    target_link_libraries(csg_orch_daemon PRIVATE ${CSG_SQLITE3_LIB} ${CMAKE_DL_LIBS} pthread)
     if(TARGET csg_asm)
       target_link_libraries(csg_orch_daemon PRIVATE csg_asm)
     endif()

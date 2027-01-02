@@ -201,6 +201,225 @@ static void test_ct_eq(void) {
   assert(csg_asm_ct_eq(a, b, 12) == 1);
 }
 
+static void test_json_scan_safe(void) {
+  uint8_t storage[4160];
+  memset(storage, 'A', sizeof(storage));
+
+  assert(csg_asm_json_scan_safe(storage, 0) == 0);
+
+  for (size_t off = 0; off < 8u; ++off) {
+    for (size_t len = 0; len <= 4099u; ++len) {
+      if (off > 0u && len > 128u && len < 4060u && (len % 97u) != 0u) {
+        continue;
+      }
+      memset(storage + off, 'x', len);
+      storage[off + len] = '"'; /* canary after end must not be read */
+      assert(csg_asm_json_scan_safe(storage + off, len) == len);
+    }
+  }
+
+  /* Boundary chars: 0x00, 0x1f, 0x20 (safe), '"', '\\', 0x7f (safe), 0x80 (safe), 0xff (safe) */
+  uint8_t buf[256];
+  for (size_t len = 1; len <= 128; ++len) {
+    memset(buf, 'M', len);
+    buf[len - 1u] = 0x20u;
+    assert(csg_asm_json_scan_safe(buf, len) == len);
+    buf[len - 1u] = 0x7fu;
+    assert(csg_asm_json_scan_safe(buf, len) == len);
+    buf[len - 1u] = 0x80u;
+    assert(csg_asm_json_scan_safe(buf, len) == len);
+    buf[len - 1u] = 0xffu;
+    assert(csg_asm_json_scan_safe(buf, len) == len);
+
+    static const uint8_t unsafe[] = {0x00u, 0x0au, 0x0du, 0x1fu, (uint8_t)'"', (uint8_t)'\\'};
+    for (size_t u = 0; u < sizeof(unsafe); ++u) {
+      memset(buf, 'M', len);
+      buf[len - 1u] = unsafe[u];
+      assert(csg_asm_json_scan_safe(buf, len) == len - 1u);
+      buf[0] = unsafe[u];
+      assert(csg_asm_json_scan_safe(buf, len) == 0u);
+    }
+  }
+
+  /* Check every position 0..127 including 31/32/63/64/95/96 boundaries */
+  for (size_t pos = 0; pos < 128; ++pos) {
+    memset(buf, 'Z', 128);
+    buf[pos] = 0x1fu;
+    assert(csg_asm_json_scan_safe(buf, 128) == pos);
+    buf[pos] = '"';
+    assert(csg_asm_json_scan_safe(buf, 128) == pos);
+    buf[pos] = '\\';
+    assert(csg_asm_json_scan_safe(buf, 128) == pos);
+  }
+}
+
+static void test_ascii_lower(void) {
+  uint8_t src[4160], dst[4160], ref[4160];
+
+  /* All 256 byte values exact match */
+  for (size_t i = 0; i < 256; ++i) {
+    src[i] = (uint8_t)i;
+    ref[i] = (i >= 'A' && i <= 'Z') ? (uint8_t)(i | 0x20u) : (uint8_t)i;
+  }
+  memset(dst, 0xa5, 256);
+  csg_asm_ascii_lower(dst, src, 256);
+  assert(memcmp(dst, ref, 256) == 0);
+
+  /* Explicit boundary bytes around 'A' and 'Z' */
+  uint8_t bnd[6] = {'@', 'A', 'M', 'Z', '[', 0xc1};
+  uint8_t bnd_ref[6] = {'@', 'a', 'm', 'z', '[', 0xc1};
+  csg_asm_ascii_lower(bnd, bnd, sizeof(bnd));
+  assert(memcmp(bnd, bnd_ref, sizeof(bnd)) == 0);
+
+  for (size_t off = 0; off < 8u; ++off) {
+    for (size_t len = 0; len <= 4099u; ++len) {
+      if (off > 0u && len > 128u && len < 4060u && (len % 97u) != 0u) {
+        continue;
+      }
+      for (size_t i = 0; i < len; ++i) {
+        uint8_t v = (uint8_t)((i * 29u + off * 7u) & 0xffu);
+        src[off + i] = v;
+        ref[i] = (v >= 'A' && v <= 'Z') ? (uint8_t)(v | 0x20u) : v;
+      }
+      dst[off + len] = 0x5au;
+      csg_asm_ascii_lower(dst + off, src + off, len);
+      assert(memcmp(dst + off, ref, len) == 0);
+      assert(dst[off + len] == 0x5au);
+
+      /* In-place */
+      src[off + len] = 0x3cu;
+      csg_asm_ascii_lower(src + off, src + off, len);
+      assert(memcmp(src + off, ref, len) == 0);
+      assert(src[off + len] == 0x3cu);
+    }
+  }
+}
+
+static void test_hex_encode_decode(void) {
+  static const char hex[] = "0123456789abcdef";
+  uint8_t raw[4160], dec[4160];
+  char enc[8320], ref[8320];
+
+  for (size_t off = 0; off < 8u; ++off) {
+    for (size_t len = 0; len <= 4099u; ++len) {
+      if (off > 0u && len > 128u && len < 4060u && (len % 97u) != 0u) {
+        continue;
+      }
+      for (size_t i = 0; i < len; ++i) {
+        uint8_t v = (uint8_t)((i * 73u + off * 19u + 3u) & 0xffu);
+        raw[off + i] = v;
+        ref[i * 2u] = hex[(v >> 4) & 0x0fu];
+        ref[i * 2u + 1u] = hex[v & 0x0fu];
+      }
+      enc[off + len * 2u] = '#'; /* canary */
+      csg_asm_hex_encode(enc + off, raw + off, len);
+      assert(memcmp(enc + off, ref, len * 2u) == 0);
+      assert(enc[off + len * 2u] == '#');
+
+      memset(dec, 0xaa, len + 1u);
+      assert(csg_asm_hex_decode(dec, enc + off, len * 2u) == 1);
+      assert(memcmp(dec, raw + off, len) == 0);
+      assert(dec[len] == 0xaau);
+    }
+  }
+
+  /* Uppercase + mixed case decode */
+  const char *mixed = "0123456789aAbBcCdDeEfF";
+  uint8_t expected[11] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff};
+  assert(csg_asm_hex_decode(dec, mixed, strlen(mixed)) == 1);
+  assert(memcmp(dec, expected, sizeof(expected)) == 0);
+
+  /* Odd length rejected */
+  assert(csg_asm_hex_decode(dec, "a", 1) == 0);
+  assert(csg_asm_hex_decode(dec, "abc", 3) == 0);
+
+  /* Invalid chars rejected */
+  assert(csg_asm_hex_decode(dec, "0g", 2) == 0);
+  assert(csg_asm_hex_decode(dec, "g0", 2) == 0);
+  assert(csg_asm_hex_decode(dec, "0G", 2) == 0);
+  assert(csg_asm_hex_decode(dec, "/0", 2) == 0);
+  assert(csg_asm_hex_decode(dec, ":0", 2) == 0);
+  assert(csg_asm_hex_decode(dec, "@0", 2) == 0);
+  assert(csg_asm_hex_decode(dec, "`0", 2) == 0);
+  assert(csg_asm_hex_decode(dec, "\x80\x80", 2) == 0);
+  assert(csg_asm_hex_decode(dec, "0011zz", 6) == 0);
+}
+
+static void test_memchr2(void) {
+  uint8_t storage[4160];
+  memset(storage, 'A', sizeof(storage));
+
+  assert(csg_asm_memchr2(storage, 0, 'X', 'Y') == SIZE_MAX);
+
+  for (size_t off = 0; off < 8u; ++off) {
+    for (size_t len = 0; len <= 4099u; ++len) {
+      if (off > 0u && len > 128u && len < 4060u && (len % 97u) != 0u) {
+        continue;
+      }
+      memset(storage + off, 'A', len);
+      storage[off + len] = 'X';
+      assert(csg_asm_memchr2(storage + off, len, 'X', 'Y') == SIZE_MAX);
+    }
+  }
+
+  uint8_t buf[256];
+  for (size_t pos = 0; pos < 128; ++pos) {
+    memset(buf, 'A', 128);
+    buf[pos] = 'X';
+    assert(csg_asm_memchr2(buf, 128, 'X', 'Y') == pos);
+    buf[pos] = 'Y';
+    assert(csg_asm_memchr2(buf, 128, 'X', 'Y') == pos);
+    if (pos + 1u < 128u) {
+      buf[pos] = 'Y';
+      buf[pos + 1u] = 'X';
+      assert(csg_asm_memchr2(buf, 128, 'X', 'Y') == pos);
+    }
+  }
+
+  /* High bytes */
+  memset(buf, 0x00, 128);
+  buf[67] = 0xffu;
+  assert(csg_asm_memchr2(buf, 128, 0xfeu, 0xffu) == 67u);
+}
+
+static uint32_t ref_crc32c(const uint8_t *buf, size_t len, uint32_t seed) {
+  uint32_t crc = ~seed;
+  for (size_t i = 0; i < len; ++i) {
+    crc ^= (uint32_t)buf[i];
+    for (unsigned k = 0; k < 8u; ++k) {
+      uint32_t mask = (uint32_t)-(int32_t)(crc & 1u);
+      crc = (crc >> 1) ^ (0x82f63b78u & mask);
+    }
+  }
+  return ~crc;
+}
+
+static void test_crc32c(void) {
+  /* RFC 3720 Castagnoli standard check vector */
+  assert(csg_asm_crc32c((const uint8_t *)"", 0, 0u) == 0u);
+  assert(csg_asm_crc32c((const uint8_t *)"123456789", 9, 0u) == 0xe3069283u);
+
+  /* Incremental chaining */
+  uint32_t c = csg_asm_crc32c((const uint8_t *)"1234", 4, 0u);
+  c = csg_asm_crc32c((const uint8_t *)"56789", 5, c);
+  assert(c == 0xe3069283u);
+
+  /* Unaligned and 0..4099 byte sweep against bit-by-bit reference */
+  uint8_t storage[4160];
+  for (size_t off = 0; off < 8u; ++off) {
+    for (size_t len = 0; len <= 4099u; ++len) {
+      if (len > 128u && len < 4060u && (len % 131u) != 0u) {
+        continue;
+      }
+      for (size_t i = 0; i < len; ++i) {
+        storage[off + i] = (uint8_t)((i * 41u + off * 17u + 9u) & 0xffu);
+      }
+      uint32_t seed = (uint32_t)(off * 0x12345678u);
+      assert(csg_asm_crc32c(storage + off, len, seed) == ref_crc32c(storage + off, len, seed));
+    }
+  }
+}
+
 static void run_benchmarks(void) {
   const size_t sz = 1024u * 1024u; /* 1 MiB working buffer */
   uint8_t *buf = (uint8_t *)malloc(sz);
@@ -258,7 +477,104 @@ static void run_benchmarks(void) {
     }
     double dt = now_sec() - t0;
     double gb = ((double)iters * (double)sz) / 1e9;
-    printf("BENCH fnv1a32:      %.2f GB/s (%.3f s, hash=0x%08x)\n", gb / dt, dt, h);
+    printf("BENCH fnv1a32:        %.2f GB/s (%.3f s, hash=0x%08x)\n", gb / dt, dt, h);
+  }
+
+  /* ct_eq benchmark: 1024 MiB */
+  {
+    uint8_t *other = (uint8_t *)malloc(sz);
+    assert(other != NULL);
+    memcpy(other, buf, sz);
+    const size_t iters = 1024u;
+    int sink = 0;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_ct_eq(buf, other, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH ct_eq:          %.2f GB/s (%.3f s, sink=%d)\n", gb / dt, dt, sink);
+    free(other);
+  }
+
+  /* json_scan_safe benchmark: 1024 MiB */
+  {
+    memset(buf, 'A', sz);
+    const size_t iters = 1024u;
+    size_t sink = 0;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_json_scan_safe(buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH json_scan_safe: %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, sink);
+  }
+
+  /* ascii_lower benchmark: 1024 MiB (in-place) */
+  {
+    memset(buf, 'A', sz);
+    const size_t iters = 1024u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      csg_asm_ascii_lower(buf, buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH ascii_lower:    %.2f GB/s (%.3f s, byte0=0x%02x)\n", gb / dt, dt, buf[0]);
+  }
+
+  /* hex_encode benchmark: 512 MiB input */
+  {
+    char *hexbuf = (char *)malloc(sz * 2u);
+    assert(hexbuf != NULL);
+    const size_t iters = 512u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      csg_asm_hex_encode(hexbuf, buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH hex_encode:     %.2f GB/s (%.3f s, ch0=%c)\n", gb / dt, dt, hexbuf[0]);
+
+    /* hex_decode benchmark: 256 MiB hex input */
+    const size_t diters = 256u;
+    int sink = 0;
+    t0 = now_sec();
+    for (size_t i = 0; i < diters; ++i) {
+      sink += csg_asm_hex_decode(buf, hexbuf, sz);
+    }
+    dt = now_sec() - t0;
+    gb = ((double)diters * (double)sz) / 1e9;
+    printf("BENCH hex_decode:     %.2f GB/s (%.3f s, sink=%d)\n", gb / dt, dt, sink);
+    free(hexbuf);
+  }
+
+  /* memchr2 benchmark: 1024 MiB (absent, full scan) */
+  {
+    memset(buf, 'M', sz);
+    const size_t iters = 1024u;
+    size_t sink = 0;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_memchr2(buf, sz, 'X', 'Y');
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH memchr2:        %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, sink);
+  }
+
+  /* crc32c benchmark: 1024 MiB */
+  {
+    const size_t iters = 1024u;
+    uint32_t crc = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      crc = csg_asm_crc32c(buf, sz, crc);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH crc32c:         %.2f GB/s (%.3f s, crc=0x%08x)\n", gb / dt, dt, crc);
   }
 
   free(buf);
@@ -286,6 +602,21 @@ int main(void) {
 
   test_ct_eq();
   printf("PASS ct_eq\n");
+
+  test_json_scan_safe();
+  printf("PASS json_scan_safe\n");
+
+  test_ascii_lower();
+  printf("PASS ascii_lower\n");
+
+  test_hex_encode_decode();
+  printf("PASS hex_encode_decode\n");
+
+  test_memchr2();
+  printf("PASS memchr2\n");
+
+  test_crc32c();
+  printf("PASS crc32c\n");
 
   run_benchmarks();
   printf("ALL ASM KERNEL TESTS PASSED\n");

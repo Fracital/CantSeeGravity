@@ -121,7 +121,9 @@ static bool ct_str_eq(const char *a, const char *b) {
 }
 
 static bool gen_hex_token_checked(char *out, size_t nbytes) {
+#ifndef CSG_HAVE_ASM
 	static const char hex[] = "0123456789abcdef";
+#endif
 	uint8_t raw[32];
 	if (!out || nbytes == 0u || nbytes > sizeof(raw)) {
 		if (out) out[0] = '\0';
@@ -151,10 +153,14 @@ static bool gen_hex_token_checked(char *out, size_t nbytes) {
 		got += (size_t)r;
 	}
 	close(fd);
+#ifdef CSG_HAVE_ASM
+	csg_asm_hex_encode(out, raw, nbytes);
+#else
 	for (size_t i = 0u; i < nbytes; i++) {
 		out[i * 2u] = hex[(raw[i] >> 4) & 0x0Fu];
 		out[i * 2u + 1u] = hex[raw[i] & 0x0Fu];
 	}
+#endif
 	out[nbytes * 2u] = '\0';
 	memset(raw, 0, sizeof(raw));
 	return true;
@@ -351,6 +357,38 @@ static bool extract_http_header(const char *req_buf, const char *hdr_name, char 
 	out[0] = '\0';
 	if (!req_buf || !hdr_name || hdr_name[0] == '\0') return false;
 	size_t nlen = strlen(hdr_name);
+#ifdef CSG_HAVE_ASM
+	size_t req_len = strlen(req_buf);
+	size_t pos = 0u;
+	while (pos < req_len) {
+		size_t rel = csg_asm_find_crlf((const uint8_t *)(req_buf + pos), req_len - pos);
+		size_t line_len = (rel == SIZE_MAX) ? (req_len - pos) : rel;
+		const char *line = req_buf + pos;
+		/* Stop at the blank line separating headers from body. */
+		if (line_len == 0u) break;
+		const char *nl = (const char *)memchr(line, '\n', line_len);
+		size_t adv = (rel == SIZE_MAX) ? line_len : (rel + 2u);
+		if (nl) {
+			line_len = (size_t)(nl - line);
+			adv = line_len + 1u;
+		}
+		if (line_len > nlen && strncasecmp(line, hdr_name, nlen) == 0 && line[nlen] == ':') {
+			const char *v = line + nlen + 1u;
+			const char *line_end = line + line_len;
+			while (v < line_end && (*v == ' ' || *v == '\t')) v++;
+			size_t w = 0u;
+			while (v < line_end && w + 1u < cap) {
+				out[w++] = *v++;
+			}
+			while (w > 0u && (out[w - 1u] == ' ' || out[w - 1u] == '\t')) w--;
+			out[w] = '\0';
+			return true;
+		}
+		if (adv == 0u) break;
+		pos += adv;
+	}
+	return false;
+#else
 	const char *p = req_buf;
 	while (*p) {
 		if (p[0] == '\r' && p[1] == '\n' && p[2] == '\r' && p[3] == '\n') break;
@@ -369,6 +407,7 @@ static bool extract_http_header(const char *req_buf, const char *hdr_name, char 
 		p++;
 	}
 	return false;
+#endif
 }
 
 static bool http_req_wants_keep_alive(const char *req_buf, const char *hdr_end) {
@@ -454,22 +493,31 @@ static bool extract_query_param(const char *query, const char *key, char *out, s
 
 static bool ct_bytes_eq(const uint8_t *a, const uint8_t *b, size_t len) {
 	if (!a || !b || len == 0u) return false;
+#ifdef CSG_HAVE_ASM
+	return csg_asm_ct_eq(a, b, len) != 0;
+#else
 	uint8_t diff = 0u;
 	for (size_t i = 0u; i < len; i++) {
 		diff |= (uint8_t)(a[i] ^ b[i]);
 	}
 	return diff == 0u;
+#endif
 }
 
 static void csg_hex_encode_lower(const uint8_t *in, size_t len, char *out) {
+#ifdef CSG_HAVE_ASM
+	csg_asm_hex_encode(out, in, len);
+#else
 	static const char k_hex[] = "0123456789abcdef";
 	for (size_t i = 0u; i < len; i++) {
 		out[i * 2u] = k_hex[(in[i] >> 4) & 0x0Fu];
 		out[i * 2u + 1u] = k_hex[in[i] & 0x0Fu];
 	}
+#endif
 	out[len * 2u] = '\0';
 }
 
+#ifndef CSG_HAVE_ASM
 static const uint32_t csg_sha256_k[64] = {
 	0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u,
 	0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
@@ -488,6 +536,7 @@ static const uint32_t csg_sha256_k[64] = {
 	0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u,
 	0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u
 };
+#endif
 
 typedef struct csg_sha256_ctx {
 	uint32_t h[8];
@@ -496,11 +545,16 @@ typedef struct csg_sha256_ctx {
 	size_t buf_len;
 } csg_sha256_ctx_t;
 
+#ifndef CSG_HAVE_ASM
 static uint32_t csg_rotr32(uint32_t x, uint32_t n) {
 	return (x >> n) | (x << (32u - n));
 }
+#endif
 
 static void csg_sha256_compress(uint32_t h[8], const uint8_t blk[64]) {
+#ifdef CSG_HAVE_ASM
+	csg_asm_sha256_block(h, blk, 1u);
+#else
 	uint32_t w[64];
 	for (size_t i = 0u; i < 16u; i++) {
 		w[i] = ((uint32_t)blk[i * 4u] << 24) |
@@ -527,6 +581,7 @@ static void csg_sha256_compress(uint32_t h[8], const uint8_t blk[64]) {
 	}
 	h[0] += a; h[1] += b; h[2] += c; h[3] += d;
 	h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+#endif
 }
 
 static void csg_sha256_init(csg_sha256_ctx_t *ctx) {
@@ -540,6 +595,31 @@ static void csg_sha256_init(csg_sha256_ctx_t *ctx) {
 
 static void csg_sha256_update(csg_sha256_ctx_t *ctx, const uint8_t *data, size_t len) {
 	ctx->total_len += (uint64_t)len;
+#ifdef CSG_HAVE_ASM
+	if (ctx->buf_len > 0u && len > 0u) {
+		size_t take = 64u - ctx->buf_len;
+		if (take > len) take = len;
+		memcpy(ctx->buf + ctx->buf_len, data, take);
+		ctx->buf_len += take;
+		data += take;
+		len -= take;
+		if (ctx->buf_len == 64u) {
+			csg_asm_sha256_block(ctx->h, ctx->buf, 1u);
+			ctx->buf_len = 0u;
+		}
+	}
+	if (len >= 64u) {
+		size_t nblocks = len / 64u;
+		csg_asm_sha256_block(ctx->h, data, nblocks);
+		size_t consumed = nblocks * 64u;
+		data += consumed;
+		len -= consumed;
+	}
+	if (len > 0u) {
+		memcpy(ctx->buf + ctx->buf_len, data, len);
+		ctx->buf_len += len;
+	}
+#else
 	while (len > 0u) {
 		size_t take = 64u - ctx->buf_len;
 		if (take > len) take = len;
@@ -552,6 +632,7 @@ static void csg_sha256_update(csg_sha256_ctx_t *ctx, const uint8_t *data, size_t
 			ctx->buf_len = 0u;
 		}
 	}
+#endif
 }
 
 static void csg_sha256_final(csg_sha256_ctx_t *ctx, uint8_t out[32]) {
@@ -2973,6 +3054,61 @@ static size_t json_escape_into(const char *src, char *dst, size_t cap) {
 	static const char hex[] = "0123456789abcdef";
 	size_t w = 0u;
 	if (!dst || cap == 0u) return 0u;
+#ifdef CSG_HAVE_ASM
+	if (!src) {
+		dst[0] = '\0';
+		return 0u;
+	}
+	size_t slen = strlen(src);
+	size_t pos = 0u;
+	while (pos < slen) {
+		size_t safe = csg_asm_json_scan_safe((const uint8_t *)(src + pos), slen - pos);
+		if (safe > 0u) {
+			size_t avail = (w + 1u < cap) ? (cap - 1u - w) : 0u;
+			size_t copy = (safe < avail) ? safe : avail;
+			if (copy > 0u) {
+				memcpy(dst + w, src + pos, copy);
+				w += copy;
+				pos += copy;
+			}
+			if (copy < safe || pos >= slen) break;
+		}
+		unsigned char c = (unsigned char)src[pos++];
+		if (c == '"' || c == '\\') {
+			if (w + 3u > cap) break;
+			dst[w++] = '\\';
+			dst[w++] = (char)c;
+		} else if (c == '\n') {
+			if (w + 3u > cap) break;
+			dst[w++] = '\\';
+			dst[w++] = 'n';
+		} else if (c == '\r') {
+			if (w + 3u > cap) break;
+			dst[w++] = '\\';
+			dst[w++] = 'r';
+		} else if (c == '\t') {
+			if (w + 3u > cap) break;
+			dst[w++] = '\\';
+			dst[w++] = 't';
+		} else if (c == '\b') {
+			if (w + 3u > cap) break;
+			dst[w++] = '\\';
+			dst[w++] = 'b';
+		} else if (c == '\f') {
+			if (w + 3u > cap) break;
+			dst[w++] = '\\';
+			dst[w++] = 'f';
+		} else {
+			if (w + 7u > cap) break;
+			dst[w++] = '\\';
+			dst[w++] = 'u';
+			dst[w++] = '0';
+			dst[w++] = '0';
+			dst[w++] = hex[(c >> 4) & 0x0fu];
+			dst[w++] = hex[c & 0x0fu];
+		}
+	}
+#else
 	for (const char *p = src ? src : ""; *p; p++) {
 		unsigned char c = (unsigned char)*p;
 		if (c == '"' || c == '\\') {
@@ -3012,6 +3148,7 @@ static size_t json_escape_into(const char *src, char *dst, size_t cap) {
 			dst[w++] = (char)c;
 		}
 	}
+#endif
 	dst[w] = '\0';
 	return w;
 }
@@ -10084,6 +10221,36 @@ static size_t render_files_json(
 static size_t json_escape_bytes_into(const uint8_t *src, size_t slen, char *dst, size_t cap) {
 	if (!dst || cap == 0u) return 0u;
 	size_t w = 0u;
+#ifdef CSG_HAVE_ASM
+	size_t i = 0u;
+	while (i < slen && w + 7u < cap) {
+		size_t safe = csg_asm_json_scan_safe(src + i, slen - i);
+		if (safe > 0u) {
+			size_t avail = cap - 7u - w;
+			size_t copy = (safe < avail) ? safe : avail;
+			memcpy(dst + w, src + i, copy);
+			w += copy;
+			i += copy;
+			if (copy < safe || i >= slen || w + 7u >= cap) break;
+		}
+		unsigned char c = src[i++];
+		if (c == '"' || c == '\\') {
+			dst[w++] = '\\';
+			dst[w++] = (char)c;
+		} else if (c == '\n') {
+			dst[w++] = '\\';
+			dst[w++] = 'n';
+		} else if (c == '\r') {
+			dst[w++] = '\\';
+			dst[w++] = 'r';
+		} else if (c == '\t') {
+			dst[w++] = '\\';
+			dst[w++] = 't';
+		} else {
+			w += (size_t)snprintf(dst + w, cap - w, "\\u%04x", (unsigned)c);
+		}
+	}
+#else
 	for (size_t i = 0u; i < slen && w + 7u < cap; i++) {
 		unsigned char c = src[i];
 		if (c == '"' || c == '\\') {
@@ -10104,6 +10271,7 @@ static size_t json_escape_bytes_into(const uint8_t *src, size_t slen, char *dst,
 			dst[w++] = (char)c;
 		}
 	}
+#endif
 	dst[w] = '\0';
 	return w;
 }
@@ -17778,7 +17946,9 @@ static char g_wire_fp_json[2048] = "";
 static _Atomic bool g_wire_fp_ready = false;
 
 static void init_wire_fingerprint_json(void) {
+#ifndef CSG_HAVE_ASM
 	static const char hex[] = "0123456789abcdef";
+#endif
 	csg_tls_openssl_t ossl;
 	int ossl_rc = csg_tls_openssl_load(&ossl);
 	char soname[64] = "unavailable";
@@ -17798,10 +17968,14 @@ static void init_wire_fingerprint_json(void) {
 	preface_hex[0] = '\0';
 	if (spec && csg_h2_build_connection_preface(&spec->fingerprint, preface, sizeof(preface), &preface_len) == CSG_TLS_H2_OK) {
 		if (preface_len > 128u) preface_len = 128u;
+#ifdef CSG_HAVE_ASM
+		csg_asm_hex_encode(preface_hex, preface, preface_len);
+#else
 		for (size_t i = 0u; i < preface_len; i++) {
 			preface_hex[i * 2u] = hex[(preface[i] >> 4) & 0x0Fu];
 			preface_hex[i * 2u + 1u] = hex[preface[i] & 0x0Fu];
 		}
+#endif
 		preface_hex[preface_len * 2u] = '\0';
 	}
 

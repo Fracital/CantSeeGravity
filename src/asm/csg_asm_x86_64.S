@@ -40,6 +40,30 @@ csg_sha256_k:
   .long 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208
   .long 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
 
+.p2align 5
+csg_hex_lut:
+  .ascii "0123456789abcdef"
+  .ascii "0123456789abcdef"
+
+.p2align 4
+csg_hex_dec_lut:
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+  .byte 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+
 .text
 
 /* --------------------------------------------------------------------------
@@ -773,6 +797,456 @@ csg_asm_ct_eq:
   movzbl %al, %eax
   ret
 .size csg_asm_ct_eq, .-csg_asm_ct_eq
+
+/* --------------------------------------------------------------------------
+ * size_t csg_asm_json_scan_safe(const uint8_t *buf, size_t len)
+ * rdi = buf, rsi = len
+ * Returns index of first byte needing JSON escape ('"', '\\', or < 0x20),
+ * or len if clean.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_json_scan_safe
+.type csg_asm_json_scan_safe, @function
+csg_asm_json_scan_safe:
+  xorq %rcx, %rcx
+  testq %rsi, %rsi
+  jz .Ljson_clean
+
+  cmpq $32, %rsi
+  jb .Ljson_scalar
+
+  movl csg_asm_caps_cached(%rip), %eax
+  testl $CSG_CAPS_INIT_BIT, %eax
+  jnz .Ljson_check_avx2
+  pushq %rdi
+  pushq %rsi
+  call csg_asm_caps
+  popq %rsi
+  popq %rdi
+  xorq %rcx, %rcx
+
+.Ljson_check_avx2:
+  testl $CSG_ASM_CAP_AVX2, %eax
+  jz .Ljson_scalar
+
+  movl $0x1f, %eax
+  vmovd %eax, %xmm1
+  vpbroadcastb %xmm1, %ymm1         /* 0x1f threshold for ctrl (< 0x20) */
+  movl $0x22, %eax
+  vmovd %eax, %xmm2
+  vpbroadcastb %xmm2, %ymm2         /* '"' */
+  movl $0x5c, %eax
+  vmovd %eax, %xmm3
+  vpbroadcastb %xmm3, %ymm3         /* '\\' */
+  leaq -32(%rsi), %r8               /* last valid AVX2 start index */
+
+.p2align 4
+.Ljson_avx2_loop:
+  vmovdqu (%rdi,%rcx), %ymm0
+  vpminub %ymm1, %ymm0, %ymm4
+  vpcmpeqb %ymm0, %ymm4, %ymm4      /* 0xff where byte <= 0x1f */
+  vpcmpeqb %ymm2, %ymm0, %ymm5      /* 0xff where byte == '"' */
+  vpcmpeqb %ymm3, %ymm0, %ymm6      /* 0xff where byte == '\\' */
+  vpor %ymm5, %ymm4, %ymm4
+  vpor %ymm6, %ymm4, %ymm4
+  vpmovmskb %ymm4, %eax
+  testl %eax, %eax
+  jnz .Ljson_avx2_hit
+  addq $32, %rcx
+  cmpq %r8, %rcx
+  jbe .Ljson_avx2_loop
+  vzeroupper
+  jmp .Ljson_scalar
+
+.Ljson_avx2_hit:
+  tzcnt %eax, %eax
+  addq %rcx, %rax
+  vzeroupper
+  ret
+
+.Ljson_scalar:
+  cmpq %rsi, %rcx
+  jae .Ljson_clean
+.p2align 4
+.Ljson_scalar_loop:
+  movzbl (%rdi,%rcx), %eax
+  cmpl $0x20, %eax
+  jb .Ljson_scalar_hit
+  cmpl $0x22, %eax
+  je .Ljson_scalar_hit
+  cmpl $0x5c, %eax
+  je .Ljson_scalar_hit
+  incq %rcx
+  cmpq %rsi, %rcx
+  jb .Ljson_scalar_loop
+
+.Ljson_clean:
+  movq %rsi, %rax
+  ret
+
+.Ljson_scalar_hit:
+  movq %rcx, %rax
+  ret
+.size csg_asm_json_scan_safe, .-csg_asm_json_scan_safe
+
+/* --------------------------------------------------------------------------
+ * void csg_asm_ascii_lower(uint8_t *dst, const uint8_t *src, size_t len)
+ * rdi = dst, rsi = src, rdx = len
+ * Branchless ASCII lowercase; supports in-place dst == src.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_ascii_lower
+.type csg_asm_ascii_lower, @function
+csg_asm_ascii_lower:
+  testq %rdx, %rdx
+  jz .Llower_done
+
+  cmpq $32, %rdx
+  jb .Llower_scalar
+
+  movl csg_asm_caps_cached(%rip), %eax
+  testl $CSG_CAPS_INIT_BIT, %eax
+  jnz .Llower_check_avx2
+  pushq %rdi
+  pushq %rsi
+  pushq %rdx
+  call csg_asm_caps
+  popq %rdx
+  popq %rsi
+  popq %rdi
+
+.Llower_check_avx2:
+  testl $CSG_ASM_CAP_AVX2, %eax
+  jz .Llower_scalar
+
+  movl $0x3f, %eax                  /* 128 - 'A' */
+  vmovd %eax, %xmm1
+  vpbroadcastb %xmm1, %ymm1
+  movl $0x9a, %eax                  /* -102 signed: ('Z' + 0x3f + 1) */
+  vmovd %eax, %xmm2
+  vpbroadcastb %xmm2, %ymm2
+  movl $0x20, %eax
+  vmovd %eax, %xmm3
+  vpbroadcastb %xmm3, %ymm3
+
+.p2align 4
+.Llower_avx2_loop:
+  vmovdqu (%rsi), %ymm0
+  vpaddb %ymm1, %ymm0, %ymm4        /* maps 'A'..'Z' to -128..-103 */
+  vpcmpgtb %ymm4, %ymm2, %ymm4      /* 0xff where -102 > shifted */
+  vpand %ymm3, %ymm4, %ymm4         /* 0x20 where 'A'..'Z' */
+  vpor %ymm4, %ymm0, %ymm0
+  vmovdqu %ymm0, (%rdi)
+  addq $32, %rsi
+  addq $32, %rdi
+  subq $32, %rdx
+  cmpq $32, %rdx
+  jae .Llower_avx2_loop
+  vzeroupper
+
+.Llower_scalar:
+  testq %rdx, %rdx
+  jz .Llower_done
+.p2align 4
+.Llower_scalar_loop:
+  movzbl (%rsi), %eax
+  leal -0x41(%rax), %ecx
+  cmpb $26, %cl
+  sbbl %ecx, %ecx
+  andl $0x20, %ecx
+  orl %ecx, %eax
+  movb %al, (%rdi)
+  incq %rsi
+  incq %rdi
+  decq %rdx
+  jnz .Llower_scalar_loop
+
+.Llower_done:
+  ret
+.size csg_asm_ascii_lower, .-csg_asm_ascii_lower
+
+/* --------------------------------------------------------------------------
+ * void csg_asm_hex_encode(char *dst, const uint8_t *src, size_t len)
+ * rdi = dst, rsi = src, rdx = len
+ * Lowercase hex encoder writing 2*len bytes (no NUL terminator).
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_hex_encode
+.type csg_asm_hex_encode, @function
+csg_asm_hex_encode:
+  testq %rdx, %rdx
+  jz .Lhexe_done
+
+  cmpq $32, %rdx
+  jb .Lhexe_scalar
+
+  movl csg_asm_caps_cached(%rip), %eax
+  testl $CSG_CAPS_INIT_BIT, %eax
+  jnz .Lhexe_check_avx2
+  pushq %rdi
+  pushq %rsi
+  pushq %rdx
+  call csg_asm_caps
+  popq %rdx
+  popq %rsi
+  popq %rdi
+
+.Lhexe_check_avx2:
+  testl $CSG_ASM_CAP_AVX2, %eax
+  jz .Lhexe_scalar
+
+  vmovdqa csg_hex_lut(%rip), %ymm6
+  movl $0x0f, %eax
+  vmovd %eax, %xmm7
+  vpbroadcastb %xmm7, %ymm7
+
+.p2align 4
+.Lhexe_avx2_loop:
+  vmovdqu (%rsi), %ymm0
+  vpsrld $4, %ymm0, %ymm1
+  vpand %ymm7, %ymm1, %ymm1         /* high nibbles */
+  vpand %ymm7, %ymm0, %ymm0         /* low nibbles */
+  vpshufb %ymm1, %ymm6, %ymm1       /* high hex chars */
+  vpshufb %ymm0, %ymm6, %ymm0       /* low hex chars */
+  vpunpcklbw %ymm0, %ymm1, %ymm2    /* lanes: [0..7] | [16..23] */
+  vpunpckhbw %ymm0, %ymm1, %ymm3    /* lanes: [8..15] | [24..31] */
+  vperm2i128 $0x20, %ymm3, %ymm2, %ymm4
+  vperm2i128 $0x31, %ymm3, %ymm2, %ymm5
+  vmovdqu %ymm4, 0(%rdi)
+  vmovdqu %ymm5, 32(%rdi)
+  addq $32, %rsi
+  addq $64, %rdi
+  subq $32, %rdx
+  cmpq $32, %rdx
+  jae .Lhexe_avx2_loop
+  vzeroupper
+
+.Lhexe_scalar:
+  testq %rdx, %rdx
+  jz .Lhexe_done
+  leaq csg_hex_lut(%rip), %r8
+.p2align 4
+.Lhexe_scalar_loop:
+  movzbl (%rsi), %eax
+  movl %eax, %ecx
+  shrl $4, %ecx
+  andl $0x0f, %eax
+  movb (%r8,%rcx), %cl
+  movb (%r8,%rax), %al
+  movb %cl, 0(%rdi)
+  movb %al, 1(%rdi)
+  incq %rsi
+  addq $2, %rdi
+  decq %rdx
+  jnz .Lhexe_scalar_loop
+
+.Lhexe_done:
+  ret
+.size csg_asm_hex_encode, .-csg_asm_hex_encode
+
+/* --------------------------------------------------------------------------
+ * int csg_asm_hex_decode(uint8_t *dst, const char *src, size_t hex_len)
+ * rdi = dst, rsi = src, rdx = hex_len
+ * Returns 1 on valid even-length hex input, 0 on odd length or invalid byte.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_hex_decode
+.type csg_asm_hex_decode, @function
+csg_asm_hex_decode:
+  testq $1, %rdx
+  jnz .Lhexd_invalid
+  testq %rdx, %rdx
+  jz .Lhexd_ok
+
+  leaq csg_hex_dec_lut(%rip), %r8
+.p2align 4
+.Lhexd_loop:
+  movzbl 0(%rsi), %eax
+  movzbl 1(%rsi), %ecx
+  movzbl (%r8,%rax), %eax
+  movzbl (%r8,%rcx), %ecx
+  movl %eax, %r9d
+  orl %ecx, %r9d
+  testb $0xf0, %r9b
+  jnz .Lhexd_invalid
+  shll $4, %eax
+  orl %ecx, %eax
+  movb %al, (%rdi)
+  addq $2, %rsi
+  incq %rdi
+  subq $2, %rdx
+  jnz .Lhexd_loop
+
+.Lhexd_ok:
+  movl $1, %eax
+  ret
+
+.Lhexd_invalid:
+  xorl %eax, %eax
+  ret
+.size csg_asm_hex_decode, .-csg_asm_hex_decode
+
+/* --------------------------------------------------------------------------
+ * size_t csg_asm_memchr2(const uint8_t *buf, size_t len, uint8_t c1, uint8_t c2)
+ * rdi = buf, rsi = len, dl = c1, cl = c2
+ * Returns index of first byte matching c1 or c2, or SIZE_MAX if not found.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_memchr2
+.type csg_asm_memchr2, @function
+csg_asm_memchr2:
+  xorq %r8, %r8
+  testq %rsi, %rsi
+  jz .Lmc2_not_found
+
+  cmpq $32, %rsi
+  jb .Lmc2_scalar
+
+  movl csg_asm_caps_cached(%rip), %eax
+  testl $CSG_CAPS_INIT_BIT, %eax
+  jnz .Lmc2_check_avx2
+  pushq %rdi
+  pushq %rsi
+  pushq %rdx
+  pushq %rcx
+  call csg_asm_caps
+  popq %rcx
+  popq %rdx
+  popq %rsi
+  popq %rdi
+  xorq %r8, %r8
+
+.Lmc2_check_avx2:
+  testl $CSG_ASM_CAP_AVX2, %eax
+  jz .Lmc2_scalar
+
+  movzbl %dl, %eax
+  vmovd %eax, %xmm1
+  vpbroadcastb %xmm1, %ymm1         /* all c1 */
+  movzbl %cl, %eax
+  vmovd %eax, %xmm2
+  vpbroadcastb %xmm2, %ymm2         /* all c2 */
+  leaq -32(%rsi), %r9               /* last valid AVX2 start index */
+
+.p2align 4
+.Lmc2_avx2_loop:
+  vmovdqu (%rdi,%r8), %ymm0
+  vpcmpeqb %ymm1, %ymm0, %ymm3
+  vpcmpeqb %ymm2, %ymm0, %ymm4
+  vpor %ymm4, %ymm3, %ymm3
+  vpmovmskb %ymm3, %eax
+  testl %eax, %eax
+  jnz .Lmc2_avx2_hit
+  addq $32, %r8
+  cmpq %r9, %r8
+  jbe .Lmc2_avx2_loop
+  vzeroupper
+  jmp .Lmc2_scalar
+
+.Lmc2_avx2_hit:
+  tzcnt %eax, %eax
+  addq %r8, %rax
+  vzeroupper
+  ret
+
+.Lmc2_scalar:
+  cmpq %rsi, %r8
+  jae .Lmc2_not_found
+.p2align 4
+.Lmc2_scalar_loop:
+  movzbl (%rdi,%r8), %eax
+  cmpb %dl, %al
+  je .Lmc2_scalar_hit
+  cmpb %cl, %al
+  je .Lmc2_scalar_hit
+  incq %r8
+  cmpq %rsi, %r8
+  jb .Lmc2_scalar_loop
+
+.Lmc2_not_found:
+  movq $-1, %rax
+  ret
+
+.Lmc2_scalar_hit:
+  movq %r8, %rax
+  ret
+.size csg_asm_memchr2, .-csg_asm_memchr2
+
+/* --------------------------------------------------------------------------
+ * uint32_t csg_asm_crc32c(const uint8_t *buf, size_t len, uint32_t seed)
+ * rdi = buf, rsi = len, edx = seed
+ * Hardware SSE4.2 Castagnoli CRC32C with scalar fallback.
+ * Inverts seed on entry and exit so crc32c("123456789", 9, 0) == 0xe3069283.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_crc32c
+.type csg_asm_crc32c, @function
+csg_asm_crc32c:
+  notl %edx
+  testq %rsi, %rsi
+  jz .Lcrc_done_rdx
+
+  movl csg_asm_caps_cached(%rip), %eax
+  testl $CSG_CAPS_INIT_BIT, %eax
+  jnz .Lcrc_check_sse42
+  pushq %rdi
+  pushq %rsi
+  pushq %rdx
+  call csg_asm_caps
+  popq %rdx
+  popq %rsi
+  popq %rdi
+
+.Lcrc_check_sse42:
+  testl $CSG_ASM_CAP_SSE42, %eax
+  jz .Lcrc_scalar
+
+  movl %edx, %eax
+  cmpq $8, %rsi
+  jb .Lcrc_hw_tail
+.p2align 4
+.Lcrc_hw_qword:
+  crc32q (%rdi), %rax
+  addq $8, %rdi
+  subq $8, %rsi
+  cmpq $8, %rsi
+  jae .Lcrc_hw_qword
+
+.Lcrc_hw_tail:
+  testq %rsi, %rsi
+  jz .Lcrc_finish
+.Lcrc_hw_byte:
+  crc32b (%rdi), %eax
+  incq %rdi
+  decq %rsi
+  jnz .Lcrc_hw_byte
+
+.Lcrc_finish:
+  notl %eax
+  ret
+
+.Lcrc_done_rdx:
+  movl %edx, %eax
+  notl %eax
+  ret
+
+.Lcrc_scalar:
+  movl %edx, %eax
+  movl $0x82f63b78, %r9d
+.p2align 4
+.Lcrc_sc_byte:
+  movzbl (%rdi), %ecx
+  xorl %ecx, %eax
+  movl $8, %ecx
+.Lcrc_sc_bit:
+  movl %eax, %r8d
+  shrl $1, %eax
+  andl $1, %r8d
+  negl %r8d
+  andl %r9d, %r8d
+  xorl %r8d, %eax
+  decl %ecx
+  jnz .Lcrc_sc_bit
+  incq %rdi
+  decq %rsi
+  jnz .Lcrc_sc_byte
+  notl %eax
+  ret
+.size csg_asm_crc32c, .-csg_asm_crc32c
 
 .section .note.GNU-stack,"",@progbits
 

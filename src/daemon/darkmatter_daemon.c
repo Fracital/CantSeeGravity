@@ -5,6 +5,9 @@
 
 #include "darkmatter_daemon.h"
 #include "darkmatter_ipc.h"
+#ifdef CSG_HAVE_ASM
+#include "asm/csg_asm.h"
+#endif
 
 #include <arpa/inet.h>
 #include <ctype.h>
@@ -70,6 +73,10 @@ void dm_secure_zero(void *ptr, size_t n) {
 }
 
 int dm_consttime_eq(const void *a, const void *b, size_t n) {
+#ifdef CSG_HAVE_ASM
+    if (n == 0u) return 1;
+    return csg_asm_ct_eq((const uint8_t *)a, (const uint8_t *)b, n) ? 1 : 0;
+#else
     volatile const uint8_t *pa = (volatile const uint8_t *)a;
     volatile const uint8_t *pb = (volatile const uint8_t *)b;
     uint8_t diff = 0u;
@@ -78,10 +85,12 @@ int dm_consttime_eq(const void *a, const void *b, size_t n) {
         diff |= (uint8_t)(pa[i] ^ pb[i]);
     }
     return diff == 0u ? 1 : 0;
+#endif
 }
 
 /* --- Compact FIPS 180-4 SHA-256 + RFC 2104 HMAC-SHA256 --- */
 
+#ifndef CSG_HAVE_ASM
 static const uint32_t dm_sha256_k[64] = {
     0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u,
     0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,
@@ -100,6 +109,7 @@ static const uint32_t dm_sha256_k[64] = {
     0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u,
     0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u
 };
+#endif
 
 typedef struct dm_sha256_ctx {
     uint32_t h[8];
@@ -108,11 +118,16 @@ typedef struct dm_sha256_ctx {
     size_t buf_len;
 } dm_sha256_ctx_t;
 
+#ifndef CSG_HAVE_ASM
 static uint32_t dm_rotr32(uint32_t x, uint32_t n) {
     return (x >> n) | (x << (32u - n));
 }
+#endif
 
 static void dm_sha256_compress(uint32_t h[8], const uint8_t blk[64]) {
+#ifdef CSG_HAVE_ASM
+    csg_asm_sha256_block(h, blk, 1u);
+#else
     uint32_t w[64];
     uint32_t a, b, c, d, e, f, g, hh;
     size_t i;
@@ -146,6 +161,7 @@ static void dm_sha256_compress(uint32_t h[8], const uint8_t blk[64]) {
 
     h[0] += a; h[1] += b; h[2] += c; h[3] += d;
     h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+#endif
 }
 
 static void dm_sha256_init(dm_sha256_ctx_t *ctx) {
@@ -159,6 +175,31 @@ static void dm_sha256_init(dm_sha256_ctx_t *ctx) {
 
 static void dm_sha256_update(dm_sha256_ctx_t *ctx, const uint8_t *data, size_t len) {
     ctx->total_len += (uint64_t)len;
+#ifdef CSG_HAVE_ASM
+    if (ctx->buf_len > 0u && len > 0u) {
+        size_t take = 64u - ctx->buf_len;
+        if (take > len) take = len;
+        memcpy(ctx->buf + ctx->buf_len, data, take);
+        ctx->buf_len += take;
+        data += take;
+        len -= take;
+        if (ctx->buf_len == 64u) {
+            csg_asm_sha256_block(ctx->h, ctx->buf, 1u);
+            ctx->buf_len = 0u;
+        }
+    }
+    if (len >= 64u) {
+        size_t nblocks = len / 64u;
+        csg_asm_sha256_block(ctx->h, data, nblocks);
+        size_t consumed = nblocks * 64u;
+        data += consumed;
+        len -= consumed;
+    }
+    if (len > 0u) {
+        memcpy(ctx->buf + ctx->buf_len, data, len);
+        ctx->buf_len += len;
+    }
+#else
     while (len > 0u) {
         size_t take = 64u - ctx->buf_len;
         if (take > len) take = len;
@@ -171,6 +212,7 @@ static void dm_sha256_update(dm_sha256_ctx_t *ctx, const uint8_t *data, size_t l
             ctx->buf_len = 0u;
         }
     }
+#endif
 }
 
 static void dm_sha256_final(dm_sha256_ctx_t *ctx, uint8_t out[DM_SHA256_LEN]) {
@@ -265,12 +307,16 @@ int dm_csprng_bytes(uint8_t *out, size_t len) {
 }
 
 void dm_hex_encode(const uint8_t *in, size_t len, char *out) {
+#ifdef CSG_HAVE_ASM
+    csg_asm_hex_encode(out, in, len);
+#else
     static const char hex[] = "0123456789abcdef";
     size_t i;
     for (i = 0u; i < len; i++) {
         out[i * 2u] = hex[(in[i] >> 4) & 0x0fu];
         out[i * 2u + 1u] = hex[in[i] & 0x0fu];
     }
+#endif
     out[len * 2u] = '\0';
 }
 

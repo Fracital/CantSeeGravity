@@ -5,6 +5,7 @@
 // and prints MB/s throughput benchmarks and .wasm byte sizes.
 
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
@@ -20,6 +21,10 @@ const MODULES = [
   "dm_sse_simd",
   "dm_fuzzy_simd",
   "dm_ws_simd",
+  "dm_sha256_simd",
+  "dm_b64_simd",
+  "dm_ansi_simd",
+  "dm_md_simd",
 ];
 
 const enc = new TextEncoder();
@@ -44,6 +49,7 @@ function buildAll() {
       validate: true,
       opt: true,
     });
+    assert.ok(WebAssembly.validate(bytes), `WebAssembly.validate failed for ${name}.wasm`);
     fs.writeFileSync(outPath, bytes);
     results.push({ name, outPath, bytes });
     process.stdout.write(`built ${name}.wasm: ${bytes.length} bytes\n`);
@@ -476,6 +482,481 @@ async function testWs(wasmBytes) {
   };
 }
 
+async function testSha256(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, sha256, hmac_sha256, hex_encode } = instance.exports;
+  ensureMem(memory, 262144);
+
+  const runHashHex = (data, align = 0) => {
+    const inPtr = 4096 + align;
+    const digestPtr = 200000;
+    const hexPtr = 200064;
+    writeBytes(memory, inPtr, data);
+    sha256(inPtr, data.length, digestPtr);
+    hex_encode(digestPtr, 32, hexPtr);
+    return readStr(memory, hexPtr, 64);
+  };
+
+  // NIST FIPS 180-4 SHA-256 test vectors.
+  const nistVectors = [
+    ["", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"],
+    ["abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"],
+    [
+      "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+      "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+    ],
+    [
+      "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu",
+      "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1",
+    ],
+  ];
+  for (let align = 0; align < 8; align++) {
+    for (const [msg, expected] of nistVectors) {
+      const got = runHashHex(enc.encode(msg), align);
+      assert.equal(got, expected, `sha256 NIST mismatch align=${align} len=${msg.length}`);
+      tests++;
+    }
+  }
+
+  // Block-boundary sweep (0..192 bytes) against node:crypto.
+  for (let len = 0; len <= 192; len++) {
+    const data = new Uint8Array(len);
+    for (let i = 0; i < len; i++) data[i] = (i * 31 + 7) & 0xff;
+    const expected = crypto.createHash("sha256").update(data).digest("hex");
+    assert.equal(runHashHex(data, len & 7), expected, `sha256 sweep len=${len}`);
+    tests++;
+  }
+
+  // RFC 4231 HMAC-SHA256 test vectors (cases 1, 2, 3, 6).
+  const hmacVectors = [
+    {
+      key: new Uint8Array(20).fill(0x0b),
+      msg: enc.encode("Hi There"),
+      exp: "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7",
+    },
+    {
+      key: enc.encode("Jefe"),
+      msg: enc.encode("what do ya want for nothing?"),
+      exp: "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
+    },
+    {
+      key: new Uint8Array(20).fill(0xaa),
+      msg: new Uint8Array(50).fill(0xdd),
+      exp: "773ea91e36800e46854db8ebd09181a72959098b3ef8c122d9635514ced565fe",
+    },
+    {
+      key: new Uint8Array(131).fill(0xaa),
+      msg: enc.encode("Test Using Larger Than Block-Size Key - Hash Key First"),
+      exp: "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54",
+    },
+  ];
+  for (const tc of hmacVectors) {
+    const kPtr = 4096;
+    const mPtr = 8192;
+    const dPtr = 200000;
+    const hPtr = 200064;
+    writeBytes(memory, kPtr, tc.key);
+    writeBytes(memory, mPtr, tc.msg);
+    hmac_sha256(kPtr, tc.key.length, mPtr, tc.msg.length, dPtr);
+    hex_encode(dPtr, 32, hPtr);
+    assert.equal(readStr(memory, hPtr, 64), tc.exp);
+    tests++;
+  }
+
+  // hex_encode SIMD + tail sweep (0..67 bytes).
+  for (let len = 0; len <= 67; len++) {
+    const data = new Uint8Array(len);
+    for (let i = 0; i < len; i++) data[i] = (i * 53 + 11) & 0xff;
+    const src = 4096 + (len & 7);
+    const dst = 65536;
+    writeBytes(memory, src, data);
+    hex_encode(src, len, dst);
+    const expected = Buffer.from(data).toString("hex");
+    assert.equal(readStr(memory, dst, len * 2), expected, `hex_encode len=${len}`);
+    tests++;
+  }
+
+  // Benchmarks (MB/s).
+  const benchLen = 131072;
+  const benchBuf = new Uint8Array(benchLen);
+  for (let i = 0; i < benchLen; i++) benchBuf[i] = i & 0xff;
+  writeBytes(memory, 4096, benchBuf);
+  const iters = 100;
+  let t0 = performance.now();
+  for (let r = 0; r < iters; r++) sha256(4096, benchLen, 200000);
+  let dt = (performance.now() - t0) / 1000;
+  const shaMbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  ensureMem(memory, 524288);
+  t0 = performance.now();
+  for (let r = 0; r < iters; r++) hex_encode(4096, benchLen, 200000);
+  dt = (performance.now() - t0) / 1000;
+  const hexMbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      sha256_mbs: shaMbps.toFixed(1),
+      hex_encode_mbs: hexMbps.toFixed(1),
+    },
+  };
+}
+
+async function testB64(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, b64_encode, b64_decode } = instance.exports;
+  ensureMem(memory, 524288);
+
+  // RFC 4648 test vectors (standard + url-safe).
+  const rfcVectors = [
+    ["", ""],
+    ["f", "Zg=="],
+    ["fo", "Zm8="],
+    ["foo", "Zm9v"],
+    ["foob", "Zm9vYg=="],
+    ["fooba", "Zm9vYmE="],
+    ["foobar", "Zm9vYmFy"],
+  ];
+  for (let align = 0; align < 16; align++) {
+    for (const [plain, exp] of rfcVectors) {
+      const pb = enc.encode(plain);
+      const src = 4096 + align;
+      const dst = 32768 + align;
+      const decDst = 65536 + align;
+      writeBytes(memory, src, pb);
+      const elen = b64_encode(src, pb.length, dst, 0);
+      assert.equal(readStr(memory, dst, elen), exp, `b64_encode RFC align=${align}`);
+      const dlen = b64_decode(dst, elen, decDst);
+      assert.equal(dlen, pb.length);
+      assert.equal(readStr(memory, decDst, dlen), plain);
+      tests++;
+    }
+  }
+
+  // Standard vs URL-safe alphabet (+/ vs -_) and roundtrip lengths 0..300.
+  for (let len = 0; len <= 300; len++) {
+    const data = new Uint8Array(len);
+    for (let i = 0; i < len; i++) data[i] = (i * 97 + 0xc3) & 0xff;
+    const src = 4096 + (len & 7);
+    const encPtr = 32768;
+    const decPtr = 65536;
+    writeBytes(memory, src, data);
+
+    const stdExp = Buffer.from(data).toString("base64");
+    const stdLen = b64_encode(src, len, encPtr, 0);
+    assert.equal(readStr(memory, encPtr, stdLen), stdExp, `b64 std encode len=${len}`);
+    const stdDecLen = b64_decode(encPtr, stdLen, decPtr);
+    assert.equal(stdDecLen, len);
+    assert.deepEqual(new Uint8Array(memory.buffer, decPtr, len), data);
+
+    const urlExp = stdExp.replace(/\+/g, "-").replace(/\//g, "_");
+    const urlLen = b64_encode(src, len, encPtr, 1);
+    assert.equal(readStr(memory, encPtr, urlLen), urlExp, `b64 url encode len=${len}`);
+    const urlDecLen = b64_decode(encPtr, urlLen, decPtr);
+    assert.equal(urlDecLen, len);
+    assert.deepEqual(new Uint8Array(memory.buffer, decPtr, len), data);
+
+    // Unpadded decode support.
+    const unpadded = urlExp.replace(/=+$/, "");
+    const ub = enc.encode(unpadded);
+    writeBytes(memory, encPtr, ub);
+    const unpadDecLen = b64_decode(encPtr, ub.length, decPtr);
+    assert.equal(unpadDecLen, len, `b64 unpadded decode len=${len}`);
+    assert.deepEqual(new Uint8Array(memory.buffer, decPtr, len), data);
+    tests++;
+  }
+
+  // Invalid inputs must return -1.
+  const badInputs = ["a", "abcde", "Z===", "a=bc", "a===", "Zm!v", "!!!!", "ab=c", "Zm9vZm9vZm9vZm!v"];
+  for (const bad of badInputs) {
+    const bb = enc.encode(bad);
+    writeBytes(memory, 4096, bb);
+    assert.equal(b64_decode(4096, bb.length, 32768), -1, `b64_decode should reject ${bad}`);
+    tests++;
+  }
+
+  // Benchmarks (MB/s).
+  const benchLen = 131072;
+  const benchBuf = new Uint8Array(benchLen);
+  for (let i = 0; i < benchLen; i++) benchBuf[i] = (i * 13) & 0xff;
+  writeBytes(memory, 4096, benchBuf);
+  const iters = 200;
+  let t0 = performance.now();
+  let encLen = 0;
+  for (let r = 0; r < iters; r++) encLen = b64_encode(4096, benchLen, 160000, 0);
+  let dt = (performance.now() - t0) / 1000;
+  const encMbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  t0 = performance.now();
+  let decLen = 0;
+  for (let r = 0; r < iters; r++) decLen = b64_decode(160000, encLen, 4096);
+  dt = (performance.now() - t0) / 1000;
+  assert.equal(decLen, benchLen);
+  const decMbps = (encLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      b64_encode_mbs: encMbps.toFixed(1),
+      b64_decode_mbs: decMbps.toFixed(1),
+    },
+  };
+}
+
+async function testAnsi(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, ansi_strip, utf8_valid } = instance.exports;
+  ensureMem(memory, 524288);
+
+  const ansiCases = [
+    ["", ""],
+    ["plain text without escapes", "plain text without escapes"],
+    ["\x1b[31mred\x1b[0m", "red"],
+    ["prefix \x1b[1;38;2;255;0;128mbold\x1b[22;39m suffix", "prefix bold suffix"],
+    ["\x1b]0;Window Title\x07hello", "hello"],
+    ["\x1b]8;;https://example.com\x1b\\link\x1b]8;;\x1b\\", "link"],
+    ["a\x1b(B\x1b[2J\x1b[H\x1b[?25lclean\x1b[?25h", "aclean"],
+    ["x".repeat(40) + "\x1b[32m" + "y".repeat(40) + "\x1b[0m", "x".repeat(40) + "y".repeat(40)],
+    ["trailing trunc \x1b[31", "trailing trunc "],
+    ["trailing osc \x1b]0;unterminated", "trailing osc "],
+    ["bare esc \x1b", "bare esc "],
+    ["dcs \x1bP1$r0m\x1b\\ok", "dcs ok"],
+  ];
+  for (let align = 0; align < 16; align++) {
+    for (const [inp, exp] of ansiCases) {
+      const ib = enc.encode(inp);
+      const src = 4096 + align;
+      const dst = 32768 + align;
+      writeBytes(memory, src, ib);
+      const n = ansi_strip(src, ib.length, dst);
+      assert.equal(readStr(memory, dst, n), exp, `ansi_strip align=${align}`);
+      tests++;
+    }
+  }
+
+  // Valid UTF-8 cases (ASCII, 2/3/4-byte, boundary code points).
+  const validUtf8 = [
+    enc.encode(""),
+    enc.encode("Hello, pure ASCII! " + "a".repeat(128)),
+    enc.encode("cafe\u0301 \u00e9 \u00df \u00ff"),
+    enc.encode("\u0800 \u4e2d\u6587 \ud7ff \ue000 \ufffd"),
+    enc.encode("\u{10000} \u{1f600} \u{10ffff}"),
+    enc.encode("a".repeat(31) + "\u00e9" + "b".repeat(64) + "\u{1f680}"),
+  ];
+  for (let align = 0; align < 8; align++) {
+    for (const b of validUtf8) {
+      const ptr = 4096 + align;
+      writeBytes(memory, ptr, b);
+      assert.equal(utf8_valid(ptr, b.length), 1, `utf8_valid should accept len=${b.length} align=${align}`);
+      tests++;
+    }
+  }
+
+  // Invalid UTF-8 cases (overlong, surrogates, > U+10FFFF, truncated, lone cont).
+  const invalidUtf8 = [
+    [0x80],
+    [0xbf],
+    [0xc0, 0xaf], // overlong 2-byte '/'
+    [0xc1, 0xbf], // overlong 2-byte
+    [0xc2], // truncated 2-byte
+    [0xc2, 0x20], // bad continuation
+    [0xe0, 0x80, 0xaf], // overlong 3-byte
+    [0xe0, 0x9f, 0xbf], // overlong 3-byte
+    [0xed, 0xa0, 0x80], // UTF-16 surrogate U+D800
+    [0xed, 0xbf, 0xbf], // UTF-16 surrogate U+DFFF
+    [0xe1, 0x80], // truncated 3-byte
+    [0xf0, 0x80, 0x80, 0xaf], // overlong 4-byte
+    [0xf0, 0x8f, 0xbf, 0xbf], // overlong 4-byte
+    [0xf4, 0x90, 0x80, 0x80], // U+110000 (> max)
+    [0xf5, 0x80, 0x80, 0x80], // invalid lead
+    [0xf0, 0x90, 0x80], // truncated 4-byte
+    [...new Array(40).fill(0x61), 0xff], // invalid after SIMD ASCII prefix
+  ];
+  for (let align = 0; align < 8; align++) {
+    for (const arr of invalidUtf8) {
+      const b = new Uint8Array(arr);
+      const ptr = 4096 + align;
+      writeBytes(memory, ptr, b);
+      assert.equal(utf8_valid(ptr, b.length), 0, `utf8_valid should reject ${arr.map((x) => x.toString(16)).join(" ")}`);
+      tests++;
+    }
+  }
+
+  // Benchmarks (MB/s).
+  const benchLen = 131072;
+  const cleanBuf = enc.encode("plain log line without escape sequences 0123456789abcdef\n".repeat(2299));
+  writeBytes(memory, 4096, cleanBuf);
+  const iters = 300;
+  let t0 = performance.now();
+  let stripped = 0;
+  for (let r = 0; r < iters; r++) stripped = ansi_strip(4096, cleanBuf.length, 160000);
+  let dt = (performance.now() - t0) / 1000;
+  assert.equal(stripped, cleanBuf.length);
+  const ansiMbps = (cleanBuf.length * iters) / (1024 * 1024) / dt;
+
+  t0 = performance.now();
+  let ok = 0;
+  for (let r = 0; r < iters; r++) ok = utf8_valid(4096, cleanBuf.length);
+  dt = (performance.now() - t0) / 1000;
+  assert.equal(ok, 1);
+  const utf8Mbps = (cleanBuf.length * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      ansi_strip_mbs: ansiMbps.toFixed(1),
+      utf8_valid_mbs: utf8Mbps.toFixed(1),
+    },
+  };
+}
+
+async function testMd(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, md_scan_blocks, md_find_fence } = instance.exports;
+  ensureMem(memory, 524288);
+
+  const readBlocks = (srcStr, maxBlocks = 64, align = 0) => {
+    const b = enc.encode(srcStr);
+    const ptr = 4096 + align;
+    const outPtr = 200000;
+    writeBytes(memory, ptr, b);
+    const n = md_scan_blocks(ptr, b.length, outPtr, maxBlocks);
+    const dv = new DataView(memory.buffer, outPtr, n * 16);
+    const blocks = [];
+    for (let i = 0; i < n; i++) {
+      const start = dv.getInt32(i * 16, true);
+      const end = dv.getInt32(i * 16 + 4, true);
+      const kind = dv.getInt32(i * 16 + 8, true);
+      const level = dv.getInt32(i * 16 + 12, true);
+      blocks.push({ start, end, kind, level, text: srcStr.slice(start, end) });
+    }
+    return blocks;
+  };
+
+  // Full Markdown document block scan.
+  const doc = [
+    "# Title One",
+    "",
+    "Paragraph line one",
+    "Paragraph line two",
+    "",
+    "## Subheading",
+    "",
+    "```js",
+    "const x = 1;",
+    "```",
+    "",
+    "> quote line 1",
+    "> quote line 2",
+    "",
+    "- item a",
+    "* item b",
+    "1. ordered",
+    "",
+    "---",
+  ].join("\n");
+
+  for (let align = 0; align < 8; align++) {
+    const blocks = readBlocks(doc, 32, align);
+    assert.equal(blocks.length, 9, `md_scan_blocks count align=${align}`);
+    assert.deepEqual(
+      blocks.map((b) => [b.kind, b.level]),
+      [
+        [1, 1], // # Title One
+        [0, 0], // Paragraph
+        [1, 2], // ## Subheading
+        [2, 3], // ```js ... ```
+        [3, 1], // > quote
+        [4, 1], // - item a
+        [4, 1], // * item b
+        [4, 1], // 1. ordered
+        [5, 0], // ---
+      ],
+    );
+    tests++;
+  }
+
+  // CRLF and max_blocks cap.
+  const crlfDoc = "### H3\r\n\r\n~~~\r\ncode\r\n~~~\r\n";
+  const crlfBlocks = readBlocks(crlfDoc, 16);
+  assert.equal(crlfBlocks.length, 2);
+  assert.equal(crlfBlocks[0].kind, 1);
+  assert.equal(crlfBlocks[0].level, 3);
+  assert.equal(crlfBlocks[0].text, "### H3");
+  assert.equal(crlfBlocks[1].kind, 2);
+  assert.equal(crlfBlocks[1].level, 3);
+  assert.equal(readBlocks(crlfDoc, 1).length, 1);
+  assert.equal(readBlocks("", 10).length, 0);
+  tests += 4;
+
+  // md_find_fence tests.
+  const fenceDoc = "intro text here\nno fence yet `inline`\n   ```rust\nfn main() {}\n```\n~~~py\npass\n~~~\n";
+  const fb = enc.encode(fenceDoc);
+  for (let align = 0; align < 8; align++) {
+    const ptr = 4096 + align;
+    writeBytes(memory, ptr, fb);
+    const f1 = md_find_fence(ptr, fb.length, 0);
+    assert.equal(f1, fenceDoc.indexOf("```rust"), `md_find_fence f1 align=${align}`);
+    const f2 = md_find_fence(ptr, fb.length, f1 + 3);
+    assert.equal(f2, fenceDoc.indexOf("```\n~~~"), `md_find_fence f2 align=${align}`);
+    const f3 = md_find_fence(ptr, fb.length, f2 + 3);
+    assert.equal(f3, fenceDoc.indexOf("~~~py"), `md_find_fence f3 align=${align}`);
+    const f4 = md_find_fence(ptr, fb.length, f3 + 3);
+    assert.equal(f4, fenceDoc.lastIndexOf("~~~"), `md_find_fence f4 align=${align}`);
+    assert.equal(md_find_fence(ptr, fb.length, f4 + 3), -1);
+    tests++;
+  }
+  // 4 leading spaces is NOT a fenced code block (indented code).
+  const indentDoc = "    ```not a fence\n";
+  writeBytes(memory, 4096, enc.encode(indentDoc));
+  assert.equal(md_find_fence(4096, indentDoc.length, 0), -1);
+  tests++;
+
+  // Benchmark md_scan_blocks and md_find_fence (MB/s).
+  const chunk = enc.encode("# Heading\n\nSome markdown paragraph line with words.\n\n- bullet item\n\n```c\nint x = 0;\n```\n\n");
+  const benchBuf = new Uint8Array(131072);
+  let pos = 0;
+  while (pos + chunk.length <= benchBuf.length) {
+    benchBuf.set(chunk, pos);
+    pos += chunk.length;
+  }
+  writeBytes(memory, 4096, benchBuf);
+  const iters = 200;
+  let t0 = performance.now();
+  let blkCount = 0;
+  for (let r = 0; r < iters; r++) blkCount = md_scan_blocks(4096, pos, 200000, 16384);
+  let dt = (performance.now() - t0) / 1000;
+  assert.ok(blkCount > 1000);
+  const scanMbps = (pos * iters) / (1024 * 1024) / dt;
+
+  const fenceBenchBuf = new Uint8Array(pos);
+  fenceBenchBuf.fill(0x61); // 'a'
+  fenceBenchBuf[pos - 10] = 0x0a;
+  fenceBenchBuf[pos - 9] = 0x60;
+  fenceBenchBuf[pos - 8] = 0x60;
+  fenceBenchBuf[pos - 7] = 0x60;
+  fenceBenchBuf[pos - 6] = 0x0a;
+  writeBytes(memory, 4096, fenceBenchBuf);
+  t0 = performance.now();
+  let foff = -1;
+  for (let r = 0; r < iters; r++) foff = md_find_fence(4096, pos, 0);
+  dt = (performance.now() - t0) / 1000;
+  assert.equal(foff, pos - 9);
+  const fenceMbps = (pos * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      md_scan_blocks_mbs: scanMbps.toFixed(1),
+      md_find_fence_mbs: fenceMbps.toFixed(1),
+    },
+  };
+}
+
 async function main() {
   const runTests = process.argv.includes("--test");
   const built = buildAll();
@@ -485,17 +966,33 @@ async function main() {
   const sse = await testSse(byName.get("dm_sse_simd"));
   const fuzzy = await testFuzzy(byName.get("dm_fuzzy_simd"));
   const ws = await testWs(byName.get("dm_ws_simd"));
+  const sha = await testSha256(byName.get("dm_sha256_simd"));
+  const b64 = await testB64(byName.get("dm_b64_simd"));
+  const ansi = await testAnsi(byName.get("dm_ansi_simd"));
+  const md = await testMd(byName.get("dm_md_simd"));
 
-  const totalTests = sse.tests + fuzzy.tests + ws.tests;
+  const totalTests = sse.tests + fuzzy.tests + ws.tests + sha.tests + b64.tests + ansi.tests + md.tests;
   process.stdout.write("\n--- Test & Benchmark Summary ---\n");
   process.stdout.write(
-    `dm_sse_simd.wasm   ${String(byName.get("dm_sse_simd").length).padStart(5)} B | tests: ${sse.tests} | scan_sse_events: ${sse.bench.scan_sse_events_mbs} MB/s | escape_json_str: ${sse.bench.escape_json_str_mbs} MB/s\n`,
+    `dm_sse_simd.wasm    ${String(byName.get("dm_sse_simd").length).padStart(5)} B | tests: ${String(sse.tests).padStart(3)} | scan_sse_events: ${sse.bench.scan_sse_events_mbs} MB/s | escape_json_str: ${sse.bench.escape_json_str_mbs} MB/s\n`,
   );
   process.stdout.write(
-    `dm_fuzzy_simd.wasm ${String(byName.get("dm_fuzzy_simd").length).padStart(5)} B | tests: ${fuzzy.tests} | ci_index_of: ${fuzzy.bench.ci_index_of_mbs} MB/s | fuzzy_score: ${fuzzy.bench.fuzzy_score_mbs} MB/s\n`,
+    `dm_fuzzy_simd.wasm  ${String(byName.get("dm_fuzzy_simd").length).padStart(5)} B | tests: ${String(fuzzy.tests).padStart(3)} | ci_index_of: ${fuzzy.bench.ci_index_of_mbs} MB/s | fuzzy_score: ${fuzzy.bench.fuzzy_score_mbs} MB/s\n`,
   );
   process.stdout.write(
-    `dm_ws_simd.wasm    ${String(byName.get("dm_ws_simd").length).padStart(5)} B | tests: ${ws.tests} | ws_unmask: ${ws.bench.ws_unmask_mbs} MB/s\n`,
+    `dm_ws_simd.wasm     ${String(byName.get("dm_ws_simd").length).padStart(5)} B | tests: ${String(ws.tests).padStart(3)} | ws_unmask: ${ws.bench.ws_unmask_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_sha256_simd.wasm ${String(byName.get("dm_sha256_simd").length).padStart(5)} B | tests: ${String(sha.tests).padStart(3)} | sha256: ${sha.bench.sha256_mbs} MB/s | hex_encode: ${sha.bench.hex_encode_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_b64_simd.wasm    ${String(byName.get("dm_b64_simd").length).padStart(5)} B | tests: ${String(b64.tests).padStart(3)} | b64_encode: ${b64.bench.b64_encode_mbs} MB/s | b64_decode: ${b64.bench.b64_decode_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_ansi_simd.wasm   ${String(byName.get("dm_ansi_simd").length).padStart(5)} B | tests: ${String(ansi.tests).padStart(3)} | ansi_strip: ${ansi.bench.ansi_strip_mbs} MB/s | utf8_valid: ${ansi.bench.utf8_valid_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_md_simd.wasm     ${String(byName.get("dm_md_simd").length).padStart(5)} B | tests: ${String(md.tests).padStart(3)} | md_scan_blocks: ${md.bench.md_scan_blocks_mbs} MB/s | md_find_fence: ${md.bench.md_find_fence_mbs} MB/s\n`,
   );
   process.stdout.write(`total passed: ${totalTests}\n`);
 }
