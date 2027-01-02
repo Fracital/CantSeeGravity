@@ -68,6 +68,12 @@ size_t csg_asm_find_char_any4(const uint8_t *buf, size_t len,
                               uint8_t c0, uint8_t c1, uint8_t c2, uint8_t c3);
 ptrdiff_t csg_asm_lz4_decompress(const uint8_t *src, size_t src_len,
                                  uint8_t *dst, size_t dst_cap);
+int csg_asm_is_binary_buf(const uint8_t *buf, size_t len);
+size_t csg_asm_find_line_end(const uint8_t *buf, size_t len);
+size_t csg_asm_find_line_start(const uint8_t *buf, size_t pos);
+uint32_t csg_asm_adler32(uint32_t init, const uint8_t *buf, size_t len);
+void csg_asm_xor_bytes(uint8_t *dst, const uint8_t *a, const uint8_t *b, size_t len);
+uint64_t csg_asm_siphash24(const uint8_t key[16], const uint8_t *msg, size_t len);
 
 #else
 
@@ -1410,6 +1416,117 @@ static inline ptrdiff_t csg_asm_lz4_decompress(const uint8_t *src, size_t src_le
     }
   }
   return (ptrdiff_t)op;
+}
+
+static inline int csg_asm_is_binary_buf(const uint8_t *buf, size_t len) {
+  for (size_t i = 0u; i < len; ++i) {
+    if (buf[i] == 0x00u) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+static inline size_t csg_asm_find_line_end(const uint8_t *buf, size_t len) {
+  for (size_t i = 0u; i < len; ++i) {
+    uint8_t c = buf[i];
+    if (c == (uint8_t)'\n' || c == (uint8_t)'\r') {
+      return i;
+    }
+  }
+  return len;
+}
+
+static inline size_t csg_asm_find_line_start(const uint8_t *buf, size_t pos) {
+  size_t i = pos;
+  while (i > 0u) {
+    if (buf[i - 1u] == (uint8_t)'\n') {
+      return i;
+    }
+    --i;
+  }
+  return 0u;
+}
+
+static inline uint32_t csg_asm_adler32(uint32_t init, const uint8_t *buf, size_t len) {
+  const uint32_t mod_adler = 65521u;
+  const size_t nmax = 5552u;
+  uint32_t a = init & 0xffffu;
+  uint32_t b = (init >> 16) & 0xffffu;
+  size_t off = 0u;
+  while (off < len) {
+    size_t chunk = (len - off < nmax) ? (len - off) : nmax;
+    for (size_t i = 0u; i < chunk; ++i) {
+      a += (uint32_t)buf[off + i];
+      b += a;
+    }
+    a %= mod_adler;
+    b %= mod_adler;
+    off += chunk;
+  }
+  return (b << 16) | a;
+}
+
+static inline void csg_asm_xor_bytes(uint8_t *dst, const uint8_t *a, const uint8_t *b, size_t len) {
+  for (size_t i = 0u; i < len; ++i) {
+    dst[i] = (uint8_t)(a[i] ^ b[i]);
+  }
+}
+
+static inline uint64_t csg_asm_siphash24(const uint8_t key[16], const uint8_t *msg, size_t len) {
+  uint64_t k0 = csg_asm__load_le64(key);
+  uint64_t k1 = csg_asm__load_le64(key + 8u);
+  uint64_t v0 = 0x736f6d6570736575ULL ^ k0;
+  uint64_t v1 = 0x646f72616e646f6dULL ^ k1;
+  uint64_t v2 = 0x6c7967656e657261ULL ^ k0;
+  uint64_t v3 = 0x7465646279746573ULL ^ k1;
+
+#define CSG_SIPROUND()                                         \
+  do {                                                         \
+    v0 += v1; v1 = csg_asm__rotl64(v1, 13u); v1 ^= v0;         \
+    v0 = csg_asm__rotl64(v0, 32u);                             \
+    v2 += v3; v3 = csg_asm__rotl64(v3, 16u); v3 ^= v2;         \
+    v0 += v3; v3 = csg_asm__rotl64(v3, 21u); v3 ^= v0;         \
+    v2 += v1; v1 = csg_asm__rotl64(v1, 17u); v1 ^= v2;         \
+    v2 = csg_asm__rotl64(v2, 32u);                             \
+  } while (0)
+
+  size_t full_blocks = len / 8u;
+  for (size_t i = 0u; i < full_blocks; ++i) {
+    uint64_t m = csg_asm__load_le64(msg + i * 8u);
+    v3 ^= m;
+    CSG_SIPROUND();
+    CSG_SIPROUND();
+    v0 ^= m;
+  }
+
+  uint64_t b = (uint64_t)len << 56;
+  const uint8_t *tail = msg + full_blocks * 8u;
+  size_t rem = len & 7u;
+  switch (rem) {
+    case 7: b |= (uint64_t)tail[6] << 48; /* fall through */
+    case 6: b |= (uint64_t)tail[5] << 40; /* fall through */
+    case 5: b |= (uint64_t)tail[4] << 32; /* fall through */
+    case 4: b |= (uint64_t)tail[3] << 24; /* fall through */
+    case 3: b |= (uint64_t)tail[2] << 16; /* fall through */
+    case 2: b |= (uint64_t)tail[1] << 8;  /* fall through */
+    case 1: b |= (uint64_t)tail[0];       /* fall through */
+    case 0: break;
+  }
+
+  v3 ^= b;
+  CSG_SIPROUND();
+  CSG_SIPROUND();
+  v0 ^= b;
+
+  v2 ^= 0xffULL;
+  CSG_SIPROUND();
+  CSG_SIPROUND();
+  CSG_SIPROUND();
+  CSG_SIPROUND();
+
+#undef CSG_SIPROUND
+  return v0 ^ v1 ^ v2 ^ v3;
 }
 
 #endif /* defined(__x86_64__) || defined(_M_X64) */

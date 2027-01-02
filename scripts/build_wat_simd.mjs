@@ -42,6 +42,9 @@ const MODULES = [
   "dm_poly1305_simd",
   "dm_token_simd",
   "dm_rle_simd",
+  "dm_adler32_simd",
+  "dm_siphash_simd",
+  "dm_binary_simd",
 ];
 
 const enc = new TextEncoder();
@@ -2831,6 +2834,300 @@ async function testRle(wasmBytes) {
   };
 }
 
+function refAdler32(init, data) {
+  let s1 = init & 0xffff;
+  let s2 = (init >>> 16) & 0xffff;
+  for (let i = 0; i < data.length; i++) {
+    s1 = (s1 + data[i]) % 65521;
+    s2 = (s2 + s1) % 65521;
+  }
+  return ((s2 << 16) | s1) >>> 0;
+}
+
+async function testAdler32(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, adler32 } = instance.exports;
+  ensureMem(memory, 262144);
+
+  // RFC 1950 known vector: "Wikipedia" with init=1 -> 0x11e60398.
+  const wiki = enc.encode("Wikipedia");
+  for (let align = 0; align < 16; align++) {
+    const ptr = 1024 + align;
+    writeBytes(memory, ptr, wiki);
+    assert.equal(adler32(1, ptr, wiki.length) >>> 0, 0x11e60398, `adler32 Wikipedia align=${align}`);
+    assert.equal(adler32(1, ptr, 0) >>> 0, 1, `adler32 empty init=1 align=${align}`);
+    assert.equal(adler32(0x12345678, ptr, 0) >>> 0, 0x12345678, `adler32 empty custom init align=${align}`);
+    assert.equal(adler32(0x11e60398, ptr, -5) >>> 0, 0x11e60398, `adler32 neg len align=${align}`);
+    tests += 4;
+  }
+
+  // Offset 0 preservation check (internal scratch slot at 0..15 must restore caller bytes).
+  {
+    const buf = new Uint8Array(32);
+    for (let i = 0; i < buf.length; i++) buf[i] = (i * 19 + 0x55) & 0xff;
+    writeBytes(memory, 0, buf);
+    const got = adler32(1, 0, buf.length) >>> 0;
+    assert.equal(got, refAdler32(1, buf));
+    assert.deepEqual(new Uint8Array(memory.buffer, 0, buf.length), buf, "adler32 must preserve bytes at offset 0");
+    tests += 2;
+  }
+
+  // Length & multi-chunk boundary sweep (including around 5552-byte NMAX).
+  const lens = [0, 1, 7, 15, 16, 17, 31, 32, 63, 64, 255, 1024, 5551, 5552, 5553, 5568, 11104, 16384];
+  for (let align = 0; align < 8; align++) {
+    for (const len of lens) {
+      const data = new Uint8Array(len);
+      for (let i = 0; i < len; i++) data[i] = (i * 37 + align * 13 + 3) & 0xff;
+      const ptr = 1024 + align;
+      writeBytes(memory, ptr, data);
+      assert.equal(adler32(1, ptr, len) >>> 0, refAdler32(1, data), `adler32 len=${len} align=${align}`);
+      tests++;
+    }
+  }
+
+  // Streaming check (split into two chunks).
+  {
+    const data = new Uint8Array(7000);
+    for (let i = 0; i < data.length; i++) data[i] = 0xff;
+    writeBytes(memory, 1024, data);
+    const whole = adler32(1, 1024, data.length) >>> 0;
+    const part1 = adler32(1, 1024, 3333) >>> 0;
+    const part2 = adler32(part1, 1024 + 3333, data.length - 3333) >>> 0;
+    assert.equal(part2, whole);
+    assert.equal(whole, refAdler32(1, data));
+    tests += 2;
+  }
+
+  // Benchmark on 128 KiB buffer.
+  const benchLen = 131072;
+  const benchBuf = new Uint8Array(benchLen);
+  for (let i = 0; i < benchLen; i++) benchBuf[i] = (i * 29 + 7) & 0xff;
+  writeBytes(memory, 1024, benchBuf);
+  const iters = 300;
+  const t0 = performance.now();
+  let sum = 0;
+  for (let r = 0; r < iters; r++) sum = adler32(1, 1024, benchLen) >>> 0;
+  const dt = (performance.now() - t0) / 1000;
+  assert.equal(sum, refAdler32(1, benchBuf));
+  const adlerMbs = (benchLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      adler32_mbs: adlerMbs.toFixed(1),
+    },
+  };
+}
+
+function refSipHash24(key, msg) {
+  const M = 0xffffffffffffffffn;
+  const rotl = (x, b) => ((x << b) | (x >> (64n - b))) & M;
+  const readLe64 = (buf, off) => {
+    let v = 0n;
+    for (let i = 0; i < 8; i++) v |= BigInt(buf[off + i]) << BigInt(i * 8);
+    return v;
+  };
+  const k0 = readLe64(key, 0);
+  const k1 = readLe64(key, 8);
+  let v0 = k0 ^ 0x736f6d6570736575n;
+  let v1 = k1 ^ 0x646f72616e646f6dn;
+  let v2 = k0 ^ 0x6c7967656e657261n;
+  let v3 = k1 ^ 0x7465646279746573n;
+  const sipRound = () => {
+    v0 = (v0 + v1) & M;
+    v1 = rotl(v1, 13n);
+    v1 ^= v0;
+    v0 = rotl(v0, 32n);
+    v2 = (v2 + v3) & M;
+    v3 = rotl(v3, 16n);
+    v3 ^= v2;
+    v0 = (v0 + v3) & M;
+    v3 = rotl(v3, 21n);
+    v3 ^= v0;
+    v2 = (v2 + v1) & M;
+    v1 = rotl(v1, 17n);
+    v1 ^= v2;
+    v2 = rotl(v2, 32n);
+  };
+  const blocks = msg.length >> 3;
+  for (let i = 0; i < blocks; i++) {
+    const m = readLe64(msg, i * 8);
+    v3 ^= m;
+    sipRound();
+    sipRound();
+    v0 ^= m;
+  }
+  let b = BigInt(msg.length & 0xff) << 56n;
+  const off = blocks * 8;
+  const left = msg.length & 7;
+  for (let i = 0; i < left; i++) {
+    b |= BigInt(msg[off + i]) << BigInt(i * 8);
+  }
+  v3 ^= b;
+  sipRound();
+  sipRound();
+  v0 ^= b;
+  v2 ^= 0xffn;
+  for (let i = 0; i < 4; i++) sipRound();
+  return (v0 ^ v1 ^ v2 ^ v3) & M;
+}
+
+async function testSiphash(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, siphash24 } = instance.exports;
+  ensureMem(memory, 262144);
+
+  // Official SipHash-2-4 test vectors (key = 0x00..0x0f, msg = 0..len-1, len = 0..63).
+  const officialVectors = [
+    0x726fdb47dd0e0e31n, 0x74f839c593dc67fdn, 0x0d6c8009d9a94f5an, 0x85676696d7fb7e2dn,
+    0xcf2794e0277187b7n, 0x18765564cd99a68dn, 0xcbc9466e58fee3cen, 0xab0200f58b01d137n,
+    0x93f5f5799a932462n, 0x9e0082df0ba9e4b0n, 0x7a5dbbc594ddb9f3n, 0xf4b32f46226bada7n,
+    0x751e8fbc860ee5fbn, 0x14ea5627c0843d90n, 0xf723ca908e7af2een, 0xa129ca6149be45e5n,
+    0x3f2acc7f57c29bdbn, 0x699ae9f52cbe4794n, 0x4bc1b3f0968dd39cn, 0xbb6dc91da77961bdn,
+    0xbed65cf21aa2ee98n, 0xd0f2cbb02e3b67c7n, 0x93536795e3a33e88n, 0xa80c038ccd5ccec8n,
+    0xb8ad50c6f649af94n, 0xbce192de8a85b8ean, 0x17d835b85bbb15f3n, 0x2f2e6163076bcfadn,
+    0xde4daaaca71dc9a5n, 0xa6a2506687956571n, 0xad87a3535c49ef28n, 0x32d892fad841c342n,
+    0x7127512f72f27ccen, 0xa7f32346f95978e3n, 0x12e0b01abb051238n, 0x15e034d40fa197aen,
+    0x314dffbe0815a3b4n, 0x027990f029623981n, 0xcadcd4e59ef40c4dn, 0x9abfd8766a33735cn,
+    0x0e3ea96b5304a7d0n, 0xad0c42d6fc585992n, 0x187306c89bc215a9n, 0xd4a60abcf3792b95n,
+    0xf935451de4f21df2n, 0xa9538f0419755787n, 0xdb9acddff56ca510n, 0xd06c98cd5c0975ebn,
+    0xe612a3cb9ecba951n, 0xc766e62cfcadaf96n, 0xee64435a9752fe72n, 0xa192d576b245165an,
+    0x0a8787bf8ecb74b2n, 0x81b3e73d20b49b6fn, 0x7fa8220ba3b2ecean, 0x245731c13ca42499n,
+    0xb78dbfaf3a8d83bdn, 0xea1ad565322a1a0bn, 0x60e61c23a3795013n, 0x6606d7e446282b93n,
+    0x6ca4ecb15c5f91e1n, 0x9f626da15c9625f3n, 0xe51b38608ef25f57n, 0x958a324ceb064572n,
+  ];
+  const key = Uint8Array.from({ length: 16 }, (_, i) => i);
+  const msgFull = Uint8Array.from({ length: 64 }, (_, i) => i);
+  for (let len = 0; len < 64; len++) {
+    const msg = msgFull.subarray(0, len);
+    const exp = officialVectors[len];
+    assert.equal(refSipHash24(key, msg), exp, `refSipHash24 sanity len=${len}`);
+    for (let align = 0; align < 8; align++) {
+      const kPtr = 1024 + align;
+      const mPtr = 2048 + align;
+      writeBytes(memory, kPtr, key);
+      writeBytes(memory, mPtr, msg);
+      const got = BigInt.asUintN(64, siphash24(kPtr, mPtr, len));
+      assert.equal(got, exp, `siphash24 mismatch len=${len} align=${align}`);
+      tests++;
+    }
+  }
+
+  // Negative length treated as 0.
+  {
+    writeBytes(memory, 1024, key);
+    const got = BigInt.asUintN(64, siphash24(1024, 2048, -3));
+    assert.equal(got, 0x726fdb47dd0e0e31n);
+    tests++;
+  }
+
+  // Benchmark on 64 KiB message.
+  const benchLen = 65536;
+  const benchBuf = new Uint8Array(benchLen);
+  for (let i = 0; i < benchLen; i++) benchBuf[i] = (i * 43 + 11) & 0xff;
+  writeBytes(memory, 1024, key);
+  writeBytes(memory, 4096, benchBuf);
+  const expBench = refSipHash24(key, benchBuf);
+  const iters = 200;
+  const t0 = performance.now();
+  let gotBench = 0n;
+  for (let r = 0; r < iters; r++) gotBench = BigInt.asUintN(64, siphash24(1024, 4096, benchLen));
+  const dt = (performance.now() - t0) / 1000;
+  assert.equal(gotBench, expBench);
+  const sipMbs = (benchLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      siphash24_mbs: sipMbs.toFixed(1),
+    },
+  };
+}
+
+async function testBinary(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, is_binary, find_line_end } = instance.exports;
+  ensureMem(memory, 262144);
+
+  // is_binary across alignments 0..15 and NUL positions spanning SIMD/tail boundaries.
+  const testLens = [0, 1, 15, 16, 17, 63, 64, 65, 129, 4096];
+  for (let align = 0; align < 16; align++) {
+    const ptr = 1024 + align;
+    for (const len of testLens) {
+      const buf = new Uint8Array(len).fill(0x61);
+      writeBytes(memory, ptr, buf);
+      assert.equal(is_binary(ptr, len), 0, `is_binary text len=${len} align=${align}`);
+      if (len > 0) {
+        for (const pos of new Set([0, Math.min(15, len - 1), Math.min(16, len - 1), len - 1])) {
+          buf[pos] = 0;
+          writeBytes(memory, ptr, buf);
+          assert.equal(is_binary(ptr, len), 1, `is_binary nul pos=${pos} len=${len} align=${align}`);
+          buf[pos] = 0x61;
+        }
+      }
+      tests++;
+    }
+    assert.equal(is_binary(ptr, -1), 0);
+    tests++;
+  }
+
+  // find_line_end across alignments 0..15 for '\n', '\r', '\r\n', and no-match.
+  for (let align = 0; align < 16; align++) {
+    const ptr = 1024 + align;
+    assert.equal(find_line_end(ptr, 0), 0);
+    assert.equal(find_line_end(ptr, -4), 0);
+    for (const len of [1, 15, 16, 17, 32, 65]) {
+      const buf = new Uint8Array(len).fill(0x41);
+      writeBytes(memory, ptr, buf);
+      assert.equal(find_line_end(ptr, len), len, `find_line_end none len=${len} align=${align}`);
+
+      for (const pos of new Set([0, Math.min(15, len - 1), Math.min(16, len - 1), len - 1])) {
+        buf[pos] = 10; // '\n'
+        writeBytes(memory, ptr, buf);
+        assert.equal(find_line_end(ptr, len), pos, `find_line_end LF pos=${pos} len=${len} align=${align}`);
+
+        buf[pos] = 13; // '\r'
+        writeBytes(memory, ptr, buf);
+        assert.equal(find_line_end(ptr, len), pos, `find_line_end CR pos=${pos} len=${len} align=${align}`);
+        buf[pos] = 0x41;
+      }
+      tests++;
+    }
+  }
+
+  // Benchmarks on 128 KiB buffer.
+  const benchLen = 131072;
+  const benchBuf = new Uint8Array(benchLen).fill(0x61);
+  writeBytes(memory, 1024, benchBuf);
+  const iters = 400;
+  let t0 = performance.now();
+  let binRes = 0;
+  for (let r = 0; r < iters; r++) binRes |= is_binary(1024, benchLen);
+  let dt = (performance.now() - t0) / 1000;
+  assert.equal(binRes, 0);
+  const isBinMbs = (benchLen * iters) / (1024 * 1024) / dt;
+
+  benchBuf[benchLen - 1] = 10;
+  writeBytes(memory, 1024, benchBuf);
+  t0 = performance.now();
+  let eolRes = 0;
+  for (let r = 0; r < iters; r++) eolRes = find_line_end(1024, benchLen);
+  dt = (performance.now() - t0) / 1000;
+  assert.equal(eolRes, benchLen - 1);
+  const eolMbs = (benchLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      is_binary_mbs: isBinMbs.toFixed(1),
+      find_line_end_mbs: eolMbs.toFixed(1),
+    },
+  };
+}
+
 async function main() {
   const runTests = process.argv.includes("--test");
   const built = buildAll();
@@ -2861,6 +3158,9 @@ async function main() {
   const poly = await testPoly1305(byName.get("dm_poly1305_simd"));
   const tok = await testToken(byName.get("dm_token_simd"));
   const rle = await testRle(byName.get("dm_rle_simd"));
+  const adler = await testAdler32(byName.get("dm_adler32_simd"));
+  const sip = await testSiphash(byName.get("dm_siphash_simd"));
+  const bin = await testBinary(byName.get("dm_binary_simd"));
 
   const totalTests =
     sse.tests +
@@ -2886,7 +3186,10 @@ async function main() {
     utf16.tests +
     poly.tests +
     tok.tests +
-    rle.tests;
+    rle.tests +
+    adler.tests +
+    sip.tests +
+    bin.tests;
   process.stdout.write("\n--- Test & Benchmark Summary ---\n");
   process.stdout.write(
     `dm_sse_simd.wasm      ${String(byName.get("dm_sse_simd").length).padStart(5)} B | tests: ${String(sse.tests).padStart(3)} | scan_sse_events: ${sse.bench.scan_sse_events_mbs} MB/s | escape_json_str: ${sse.bench.escape_json_str_mbs} MB/s\n`,
@@ -2959,6 +3262,15 @@ async function main() {
   );
   process.stdout.write(
     `dm_rle_simd.wasm      ${String(byName.get("dm_rle_simd").length).padStart(5)} B | tests: ${String(rle.tests).padStart(3)} | rle_encode: ${rle.bench.rle_encode_mbs} MB/s (${rle.bench.ratio}) | rle_decode: ${rle.bench.rle_decode_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_adler32_simd.wasm  ${String(byName.get("dm_adler32_simd").length).padStart(5)} B | tests: ${String(adler.tests).padStart(3)} | adler32: ${adler.bench.adler32_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_siphash_simd.wasm  ${String(byName.get("dm_siphash_simd").length).padStart(5)} B | tests: ${String(sip.tests).padStart(3)} | siphash24: ${sip.bench.siphash24_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_binary_simd.wasm   ${String(byName.get("dm_binary_simd").length).padStart(5)} B | tests: ${String(bin.tests).padStart(3)} | is_binary: ${bin.bench.is_binary_mbs} MB/s | find_line_end: ${bin.bench.find_line_end_mbs} MB/s\n`,
   );
   process.stdout.write(`total passed: ${totalTests}\n`);
 }

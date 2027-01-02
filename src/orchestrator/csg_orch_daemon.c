@@ -19911,6 +19911,32 @@ static size_t csg_grep_count_byte(const uint8_t *buf, size_t len, uint8_t byte) 
 #endif
 }
 
+static bool csg_ws_is_binary_buf(const uint8_t *buf, size_t len) {
+	if (!buf || len == 0u) return false;
+#ifdef CSG_HAVE_ASM
+	return csg_asm_is_binary_buf(buf, len) != 0;
+#else
+	return memchr(buf, '\0', len) != NULL;
+#endif
+}
+
+static size_t csg_ws_trim_ascii(const uint8_t *buf, size_t len, size_t *out_start) {
+	if (!buf || len == 0u) {
+		if (out_start) *out_start = 0u;
+		return 0u;
+	}
+#ifdef CSG_HAVE_ASM
+	return csg_asm_trim_ascii_ws(buf, len, out_start);
+#else
+	size_t s = 0u;
+	while (s < len && (buf[s] == ' ' || buf[s] == '\t' || buf[s] == '\r' || buf[s] == '\n')) s++;
+	size_t e = len;
+	while (e > s && (buf[e - 1u] == ' ' || buf[e - 1u] == '\t' || buf[e - 1u] == '\r' || buf[e - 1u] == '\n')) e--;
+	if (out_start) *out_start = s;
+	return e - s;
+#endif
+}
+
 typedef struct csg_grep_ctx {
 	const uint8_t *needle;
 	size_t nlen;
@@ -19990,9 +20016,9 @@ static void csg_grep_scan_file(csg_grep_ctx_t *ctx, const char *path) {
 	}
 	buf[got] = '\0';
 
-	/* Skip binary files containing a NUL byte in the first 512 bytes. */
+	/* Skip binary files detected in the first 512 bytes. */
 	size_t probe = got < 512u ? got : 512u;
-	if (memchr(buf, '\0', probe) != NULL) {
+	if (csg_ws_is_binary_buf(buf, probe)) {
 		free(buf);
 		return;
 	}
@@ -20325,7 +20351,7 @@ static int handle_workspace_read_json(const char *body, char *out, size_t cap) {
 		size_t n = (size_t)r;
 		if (!probed_binary) {
 			size_t probe = n < 512u ? n : 512u;
-			if (memchr(chunk, '\0', probe) != NULL) {
+			if (csg_ws_is_binary_buf(chunk, probe)) {
 				free(content);
 				close(fd);
 				snprintf(out, cap, "{\"ok\":false,\"error\":\"binary_file\"}");
@@ -20408,6 +20434,370 @@ static int handle_workspace_read_json(const char *body, char *out, size_t cap) {
 	return 200;
 }
 
+static bool csg_ws_is_symbol_file(const char *name) {
+	if (!name) return false;
+	const char *dot = strrchr(name, '.');
+	if (!dot || dot[1] == '\0') return false;
+	return strcmp(dot, ".c") == 0 ||
+	       strcmp(dot, ".h") == 0 ||
+	       strcmp(dot, ".S") == 0 ||
+	       strcmp(dot, ".js") == 0 ||
+	       strcmp(dot, ".mjs") == 0 ||
+	       strcmp(dot, ".ts") == 0 ||
+	       strcmp(dot, ".wat") == 0 ||
+	       strcmp(dot, ".py") == 0 ||
+	       strcmp(dot, ".rs") == 0 ||
+	       strcmp(dot, ".go") == 0;
+}
+
+static bool csg_ws_is_ident_char(uint8_t c) {
+	return (c >= 'a' && c <= 'z') ||
+	       (c >= 'A' && c <= 'Z') ||
+	       (c >= '0' && c <= '9') ||
+	       c == '_' || c == '$';
+}
+
+static bool csg_ws_parse_symbol_line(
+	const uint8_t *line,
+	size_t len,
+	const char **out_kind,
+	char *out_name,
+	size_t name_cap
+) {
+	static const struct {
+		const char *prefix;
+		size_t plen;
+		const char *kind;
+		bool last_ident;
+	} k_rules[] = {
+		{ "def ", 4u, "def", false },
+		{ "fn ", 3u, "fn", false },
+		{ "func ", 5u, "func", false },
+		{ "function ", 9u, "function", false },
+		{ "class ", 6u, "class", false },
+		{ "struct ", 7u, "struct", false },
+		{ "typedef ", 8u, "typedef", true },
+		{ ".globl ", 7u, "globl", false },
+	};
+	size_t start = 0u;
+	size_t tlen = csg_ws_trim_ascii(line, len, &start);
+	if (tlen < 4u) return false;
+	const uint8_t *t = line + start;
+	for (size_t i = 0u; i < sizeof(k_rules) / sizeof(k_rules[0]); i++) {
+		if (tlen > k_rules[i].plen && memcmp(t, k_rules[i].prefix, k_rules[i].plen) == 0) {
+			const uint8_t *p = t + k_rules[i].plen;
+			size_t rem = tlen - k_rules[i].plen;
+			if (k_rules[i].last_ident) {
+				size_t end = rem;
+				while (end > 0u && (p[end - 1u] == ';' || p[end - 1u] == ' ' || p[end - 1u] == '\t')) end--;
+				size_t id_end = end;
+				while (end > 0u && csg_ws_is_ident_char(p[end - 1u])) end--;
+				size_t nlen = id_end - end;
+				if (nlen == 0u || nlen >= name_cap) return false;
+				if (isdigit(p[end])) return false;
+				memcpy(out_name, p + end, nlen);
+				out_name[nlen] = '\0';
+				*out_kind = k_rules[i].kind;
+				return true;
+			}
+			size_t j = 0u;
+			while (j < rem && (p[j] == ' ' || p[j] == '\t' || p[j] == '*')) j++;
+			if (j >= rem || !csg_ws_is_ident_char(p[j]) || isdigit(p[j])) return false;
+			size_t id_start = j;
+			while (j < rem && csg_ws_is_ident_char(p[j])) j++;
+			size_t nlen = j - id_start;
+			if (nlen == 0u || nlen >= name_cap) return false;
+			memcpy(out_name, p + id_start, nlen);
+			out_name[nlen] = '\0';
+			*out_kind = k_rules[i].kind;
+			return true;
+		}
+	}
+	return false;
+}
+
+typedef struct csg_ws_symbols_ctx {
+	const uint8_t *query;
+	size_t qlen;
+	int max_symbols;
+	int symbol_count;
+	int scanned_files;
+	bool truncated;
+	char *out;
+	size_t cap;
+	size_t pos;
+} csg_ws_symbols_ctx_t;
+
+static void csg_ws_symbols_scan_file(csg_ws_symbols_ctx_t *ctx, const char *path) {
+	if (!ctx || ctx->truncated || ctx->symbol_count >= ctx->max_symbols) return;
+	struct stat st;
+	if (lstat(path, &st) != 0 || !S_ISREG(st.st_mode)) return;
+	if (st.st_size <= 0 || (uint64_t)st.st_size > (512u * 1024u)) return;
+
+	int fd = open(path, O_RDONLY);
+	if (fd < 0) return;
+	size_t fsz = (size_t)st.st_size;
+	uint8_t *buf = (uint8_t *)malloc(fsz + 1u);
+	if (!buf) {
+		close(fd);
+		return;
+	}
+	size_t got = 0u;
+	while (got < fsz) {
+		ssize_t r = read(fd, buf + got, fsz - got);
+		if (r <= 0) break;
+		got += (size_t)r;
+	}
+	close(fd);
+	if (got == 0u) {
+		free(buf);
+		return;
+	}
+	buf[got] = '\0';
+
+	size_t probe = got < 512u ? got : 512u;
+	if (csg_ws_is_binary_buf(buf, probe)) {
+		free(buf);
+		return;
+	}
+	ctx->scanned_files++;
+
+	if (ctx->qlen > 0u && csg_grep_find_mem(buf, got, ctx->query, ctx->qlen, false) == NULL) {
+		free(buf);
+		return;
+	}
+
+	size_t off = 0u;
+	while (off < got && !ctx->truncated) {
+		const uint8_t *nl = (const uint8_t *)memchr(buf + off, '\n', got - off);
+		size_t line_end = nl ? (size_t)(nl - buf) : got;
+		size_t line_len = line_end - off;
+		const char *kind = NULL;
+		char sym_name[128];
+		if (csg_ws_parse_symbol_line(buf + off, line_len, &kind, sym_name, sizeof(sym_name))) {
+			size_t name_len = strlen(sym_name);
+			if (ctx->qlen == 0u ||
+			    csg_grep_find_mem((const uint8_t *)sym_name, name_len, ctx->query, ctx->qlen, false) != NULL) {
+				size_t line_no = csg_grep_count_byte(buf, off, (uint8_t)'\n') + 1u;
+				char esc_file[PATH_MAX + 64u];
+				char esc_name[256];
+				json_escape_into(path, esc_file, sizeof(esc_file));
+				json_escape_into(sym_name, esc_name, sizeof(esc_name));
+				if (ctx->pos + strlen(esc_file) + strlen(esc_name) + 128u >= ctx->cap) {
+					ctx->truncated = true;
+					break;
+				}
+				int n = snprintf(
+					ctx->out + ctx->pos, ctx->cap - ctx->pos,
+					"%s{\"file\":\"%s\",\"line\":%zu,\"kind\":\"%s\",\"name\":\"%s\"}",
+					ctx->symbol_count > 0 ? "," : "",
+					esc_file, line_no, kind, esc_name);
+				if (n < 0 || (size_t)n >= ctx->cap - ctx->pos) {
+					ctx->truncated = true;
+					break;
+				}
+				ctx->pos += (size_t)n;
+				ctx->symbol_count++;
+				if (ctx->symbol_count >= ctx->max_symbols) {
+					ctx->truncated = true;
+					break;
+				}
+			}
+		}
+		off = nl ? (line_end + 1u) : got;
+	}
+	free(buf);
+}
+
+static void csg_ws_symbols_walk_dir(csg_ws_symbols_ctx_t *ctx, const char *dir_path, int depth) {
+	if (!ctx || ctx->truncated || depth > 8) return;
+	DIR *d = opendir(dir_path);
+	if (!d) return;
+	struct dirent *ent;
+	while (!ctx->truncated && (ent = readdir(d)) != NULL) {
+		if (csg_grep_should_skip_dir(ent->d_name)) continue;
+		char child[PATH_MAX];
+		int wn = snprintf(child, sizeof(child), "%s/%s", dir_path, ent->d_name);
+		if (wn <= 0 || (size_t)wn >= sizeof(child)) continue;
+		struct stat st;
+		if (lstat(child, &st) != 0) continue;
+		if (S_ISDIR(st.st_mode)) {
+			if (depth < 8) {
+				csg_ws_symbols_walk_dir(ctx, child, depth + 1);
+			}
+		} else if (S_ISREG(st.st_mode) && csg_ws_is_symbol_file(ent->d_name)) {
+			csg_ws_symbols_scan_file(ctx, child);
+		}
+	}
+	closedir(d);
+}
+
+static int handle_workspace_symbols_json(const char *body, char *out, size_t cap) {
+	if (!out || cap < 256u) return 500;
+	char root_in[PATH_MAX] = "";
+	char query[256] = "";
+	int max_symbols = 200;
+	if (body) {
+		extract_json_str(body, "root", root_in, sizeof(root_in));
+		extract_json_str(body, "query", query, sizeof(query));
+		extract_json_int(body, "maxSymbols", &max_symbols);
+	}
+	if (max_symbols < 1) max_symbols = 1;
+	if (max_symbols > 200) max_symbols = 200;
+
+	if (root_in[0] == '\0') {
+		csg_resolve_active_workspace_root(root_in, sizeof(root_in));
+	}
+	if (strstr(root_in, "..") != NULL) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"invalid_root_traversal\"}");
+		return 400;
+	}
+	char resolved[PATH_MAX];
+	if (realpath(root_in, resolved) == NULL) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"root_not_found\"}");
+		return 400;
+	}
+	struct stat rst;
+	if (stat(resolved, &rst) != 0 || !S_ISDIR(rst.st_mode)) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"root_not_directory\"}");
+		return 400;
+	}
+	if (!csg_grep_is_allowed_root(resolved)) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"root_forbidden\"}");
+		return 403;
+	}
+
+	csg_ws_symbols_ctx_t ctx;
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.query = (const uint8_t *)query;
+	ctx.qlen = strlen(query);
+	ctx.max_symbols = max_symbols;
+	ctx.out = out;
+	ctx.cap = cap;
+
+	int hlen = snprintf(out, cap, "{\"ok\":true,\"symbols\":[");
+	if (hlen < 0 || (size_t)hlen >= cap) return 500;
+	ctx.pos = (size_t)hlen;
+
+	csg_ws_symbols_walk_dir(&ctx, resolved, 0);
+
+	if (ctx.pos + 96u >= cap) {
+		ctx.truncated = true;
+		if (cap > 96u) ctx.pos = cap - 96u;
+	}
+	snprintf(out + ctx.pos, cap - ctx.pos,
+	         "],\"scannedFiles\":%d,\"truncated\":%s}",
+	         ctx.scanned_files, ctx.truncated ? "true" : "false");
+	return 200;
+}
+
+static uint64_t csg_ws_xxhash64_file_buf(const uint8_t *buf, size_t len) {
+#ifdef CSG_HAVE_ASM
+	return csg_asm_xxhash64(0u, buf, len);
+#else
+	/* Portable FNV-1a 64-bit fallback when ASM is disabled. */
+	uint64_t h = 0xcbf29ce484222325ULL;
+	for (size_t i = 0u; i < len; i++) {
+		h ^= (uint64_t)buf[i];
+		h *= 0x100000001b3ULL;
+	}
+	return h;
+#endif
+}
+
+static int handle_workspace_stat_json(const char *body, char *out, size_t cap) {
+	if (!out || cap < 256u) return 500;
+	char path_in[PATH_MAX] = "";
+	if (!body || !extract_json_str(body, "path", path_in, sizeof(path_in)) || path_in[0] == '\0') {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"missing_path\"}");
+		return 400;
+	}
+	if (strstr(path_in, "..") != NULL) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"invalid_path_traversal\"}");
+		return 400;
+	}
+	char resolved[PATH_MAX];
+	if (realpath(path_in, resolved) == NULL) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"file_not_found\"}");
+		return 404;
+	}
+	if (!csg_grep_is_allowed_root(resolved)) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"path_forbidden\"}");
+		return 403;
+	}
+	struct stat st;
+	if (stat(resolved, &st) != 0 || !S_ISREG(st.st_mode)) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"not_regular_file\"}");
+		return 400;
+	}
+
+	int fd = open(resolved, O_RDONLY);
+	if (fd < 0) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"open_failed\"}");
+		return 500;
+	}
+
+	enum { CSG_WS_STAT_HASH_CAP = 8u * 1024u * 1024u };
+	size_t total_newlines = 0u;
+	size_t total_bytes = 0u;
+	uint8_t last_byte = 0u;
+	bool probed_binary = false;
+	bool is_binary = false;
+	size_t hash_cap = (st.st_size > 0 && (uint64_t)st.st_size <= (uint64_t)CSG_WS_STAT_HASH_CAP)
+	                  ? (size_t)st.st_size
+	                  : (size_t)CSG_WS_STAT_HASH_CAP;
+	uint8_t *hash_buf = (st.st_size > 0) ? (uint8_t *)malloc(hash_cap) : NULL;
+	size_t hash_len = 0u;
+
+	uint8_t chunk[16384];
+	for (;;) {
+		ssize_t r = read(fd, chunk, sizeof(chunk));
+		if (r <= 0) break;
+		size_t n = (size_t)r;
+		if (!probed_binary) {
+			size_t probe = n < 512u ? n : 512u;
+			if (csg_ws_is_binary_buf(chunk, probe)) {
+				is_binary = true;
+			}
+			probed_binary = true;
+		}
+		if (hash_buf && hash_len < hash_cap) {
+			size_t take = hash_cap - hash_len;
+			if (take > n) take = n;
+			memcpy(hash_buf + hash_len, chunk, take);
+			hash_len += take;
+		}
+		total_newlines += csg_grep_count_byte(chunk, n, (uint8_t)'\n');
+		last_byte = chunk[n - 1u];
+		total_bytes += n;
+	}
+	close(fd);
+
+	uint64_t digest = csg_ws_xxhash64_file_buf(hash_buf ? hash_buf : (const uint8_t *)"", hash_len);
+	free(hash_buf);
+
+	size_t total_lines = total_newlines;
+	if (total_bytes > 0u && last_byte != (uint8_t)'\n') {
+		total_lines++;
+	}
+
+	char esc_path[PATH_MAX + 64u];
+	json_escape_into(resolved, esc_path, sizeof(esc_path));
+	char hex[17];
+	snprintf(hex, sizeof(hex), "%016llx", (unsigned long long)digest);
+
+	snprintf(out, cap,
+	         "{\"ok\":true,\"path\":\"%s\",\"size\":%llu,\"mtime\":%lld,"
+	         "\"totalLines\":%zu,\"isBinary\":%s,\"xxh64\":\"%s\"}",
+	         esc_path,
+	         (unsigned long long)st.st_size,
+	         (long long)st.st_mtime,
+	         total_lines,
+	         is_binary ? "true" : "false",
+	         hex);
+	return 200;
+}
+
 static void send_asm_caps_json(int cfd, bool is_head) {
 #ifdef CSG_HAVE_ASM
 	uint32_t caps = csg_asm_caps();
@@ -20419,7 +20809,7 @@ static void send_asm_caps_json(int cfd, bool is_head) {
 	int blen = snprintf(
 		body, sizeof(body),
 		"{\"ok\":true,\"asm\":true,\"caps\":%u,\"avx2\":%s,\"shani\":%s,\"sse42\":%s,\"aesni\":%s,"
-		"\"kernels\":42,\"wasmModules\":24}",
+		"\"kernels\":48,\"wasmModules\":27}",
 		(unsigned)caps,
 		avx2 ? "true" : "false",
 		shani ? "true" : "false",
@@ -20428,7 +20818,7 @@ static void send_asm_caps_json(int cfd, bool is_head) {
 #else
 	static const char body[] =
 		"{\"ok\":true,\"asm\":false,\"caps\":0,\"avx2\":false,\"shani\":false,\"sse42\":false,\"aesni\":false,"
-		"\"kernels\":42,\"wasmModules\":24}";
+		"\"kernels\":48,\"wasmModules\":27}";
 	int blen = (int)(sizeof(body) - 1u);
 #endif
 	if (blen < 0) blen = 0;
@@ -26044,6 +26434,16 @@ static void handle_client_fd_locked_impl(int cfd, const char *method, const char
 			int rstatus = handle_workspace_read_json(body, out_buf, out_buf_cap);
 			send_json(cfd, rstatus,
 			          rstatus == 200 ? "OK" : (rstatus == 403 ? "Forbidden" : (rstatus == 404 ? "Not Found" : (rstatus == 400 ? "Bad Request" : "Internal Server Error"))),
+			          out_buf);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/workspace/symbols") == 0) {
+			int sstatus = handle_workspace_symbols_json(body, out_buf, out_buf_cap);
+			send_json(cfd, sstatus,
+			          sstatus == 200 ? "OK" : (sstatus == 403 ? "Forbidden" : (sstatus == 400 ? "Bad Request" : "Internal Server Error")),
+			          out_buf);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/workspace/stat") == 0) {
+			int tstatus = handle_workspace_stat_json(body, out_buf, out_buf_cap);
+			send_json(cfd, tstatus,
+			          tstatus == 200 ? "OK" : (tstatus == 403 ? "Forbidden" : (tstatus == 404 ? "Not Found" : (tstatus == 400 ? "Bad Request" : "Internal Server Error"))),
 			          out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/schedules") == 0) {
 			render_schedules_json(out_buf, out_buf_cap);

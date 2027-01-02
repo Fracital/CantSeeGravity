@@ -74,6 +74,30 @@ typedef struct csg_ls_rpc_entry {
 #define CSG_LS_MAX_REMOTE_SESSIONS  16u
 #define CSG_LS_MAX_REMOTE_AGENTS    16u
 #define CSG_LS_MAX_MCP_OAUTH        16u
+#define CSG_LS_MAX_WORKTREES        16u
+#define CSG_LS_MAX_TERMINALS        16u
+#define CSG_LS_MAX_TRIGGERS         16u
+
+typedef struct csg_ls_worktree {
+	char    id[64];
+	char    path[128];
+	int64_t created_sec;
+	bool    active;
+} csg_ls_worktree_t;
+
+typedef struct csg_ls_terminal {
+	char    id[64];
+	char    label[96];
+	int64_t created_sec;
+	bool    open;
+} csg_ls_terminal_t;
+
+typedef struct csg_ls_trigger {
+	char    id[64];
+	char    label[96];
+	int64_t created_sec;
+	bool    active;
+} csg_ls_trigger_t;
 
 typedef struct csg_ls_remote_session {
 	char     id[64];
@@ -134,18 +158,50 @@ typedef struct csg_ls_rpc_ctx {
 	uint32_t                generator_metadata_queries;
 	uint32_t                remote_session_slots;
 	uint32_t                remote_agent_slots;
+	uint32_t                projects_deleted;
+	uint32_t                project_envs_added;
+	uint32_t                scratch_folders_created;
+	uint32_t                directories_created;
+	uint32_t                worktree_slots;
+	uint32_t                worktrees_deleted;
+	uint32_t                terminal_slots;
+	uint32_t                terminals_closed;
+	uint32_t                trigger_slots;
+	uint32_t                triggers_deleted;
+	uint32_t                plugins_deleted;
+	uint32_t                remote_skills_deleted;
+	uint32_t                remote_creds_deleted;
+	uint32_t                login_cancels;
+	uint32_t                file_changes_discarded;
+	uint32_t                battle_auto_trigger_checks;
+	uint32_t                commit_checkouts;
+	uint32_t                console_log_captures;
+	uint32_t                screenshot_captures;
 	bool                    logged_in;
 	bool                    last_quota_reset_ok;
+	bool                    last_worktree_deleted;
+	bool                    last_plugin_deleted;
 	char                    last_arg[128];
 	char                    last_dismissed_nux[64];
 	char                    last_mcp_tool[64];
 	char                    last_share_id[96];
 	char                    last_quota_reset_model[64];
+	char                    last_scratch_folder[96];
+	char                    last_created_dir[128];
+	char                    last_deleted_worktree[96];
+	char                    last_deleted_plugin[96];
+	char                    last_deleted_remote_skill[64];
+	char                    last_deleted_remote_cred[64];
+	char                    last_discarded_file[128];
+	char                    last_checkout_commit[64];
 	char                    disabled_agents[CSG_LS_MAX_DISABLED_AGENTS][64];
 	char                    dismissed_nux_ids[CSG_LS_MAX_DISMISSED_NUX][64];
 	char                    mcp_oauth_connected[CSG_LS_MAX_MCP_OAUTH][64];
 	csg_ls_remote_session_t remote_sessions[CSG_LS_MAX_REMOTE_SESSIONS];
 	csg_ls_remote_agent_t   remote_agents[CSG_LS_MAX_REMOTE_AGENTS];
+	csg_ls_worktree_t       worktrees[CSG_LS_MAX_WORKTREES];
+	csg_ls_terminal_t       terminals[CSG_LS_MAX_TERMINALS];
+	csg_ls_trigger_t        triggers[CSG_LS_MAX_TRIGGERS];
 } csg_ls_rpc_ctx_t;
 
 void csg_ls_rpc_ctx_init(csg_ls_rpc_ctx_t *ctx, csg_account_store_t *accounts, int64_t now_sec);

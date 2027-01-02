@@ -2217,6 +2217,99 @@ static void run_benchmarks(void) {
     free(comp);
   }
 
+  /* is_binary_buf benchmark: 1024 MiB (clean text, full scan) */
+  {
+    memset(buf, 'A', sz);
+    const size_t iters = 1024u;
+    int sink = 0;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_is_binary_buf(buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH is_binary_buf:  %.2f GB/s (%.3f s, sink=%d)\n", gb / dt, dt, sink);
+  }
+
+  /* find_line_end benchmark: 1024 MiB (miss, full scan) */
+  {
+    memset(buf, 'L', sz);
+    const size_t iters = 1024u;
+    size_t sink = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_find_line_end(buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH find_line_end:  %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, sink);
+  }
+
+  /* find_line_start benchmark: 1024 MiB (miss, full reverse scan) */
+  {
+    memset(buf, 'S', sz);
+    const size_t iters = 1024u;
+    size_t sink = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_find_line_start(buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH find_line_st:   %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, sink);
+  }
+
+  /* adler32 benchmark: 1024 MiB */
+  {
+    memset(buf, 'W', sz);
+    const size_t iters = 1024u;
+    uint32_t sum = 1u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sum = csg_asm_adler32(sum, buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH adler32:        %.2f GB/s (%.3f s, sum=0x%08x)\n", gb / dt, dt, sum);
+  }
+
+  /* xor_bytes benchmark: 1024 MiB */
+  {
+    uint8_t *other = (uint8_t *)malloc(sz);
+    uint8_t *dst = (uint8_t *)malloc(sz);
+    assert(other != NULL && dst != NULL);
+    memset(buf, 0x5a, sz);
+    memset(other, 0xa5, sz);
+    const size_t iters = 1024u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      csg_asm_xor_bytes(dst, buf, other, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH xor_bytes:      %.2f GB/s (%.3f s, b0=0x%02x)\n", gb / dt, dt, dst[0]);
+    free(dst);
+    free(other);
+  }
+
+  /* siphash24 benchmark: 512 MiB */
+  {
+    static const uint8_t key[16] = {
+      0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
+      0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f
+    };
+    const size_t iters = 512u;
+    uint64_t h = 0ULL;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      h ^= csg_asm_siphash24(key, buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH siphash24:      %.2f GB/s (%.3f s, hash=0x%016llx)\n",
+           gb / dt, dt, (unsigned long long)h);
+  }
+
   free(buf);
 }
 
@@ -2434,6 +2527,198 @@ static void test_lz4_decompress(void) {
   assert(csg_asm_lz4_decompress(rle, sizeof(rle), out, 10u) == -1);
 }
 
+static void test_is_binary_buf(void) {
+  uint8_t buf[160];
+  memset(buf, 'A', sizeof(buf));
+
+  /* Empty and clean buffers */
+  assert(csg_asm_is_binary_buf(buf, 0u) == 0);
+  for (size_t len = 1; len <= sizeof(buf); ++len) {
+    assert(csg_asm_is_binary_buf(buf, len) == 0);
+  }
+
+  /* Canary NUL just past len must not trigger */
+  buf[32] = 0x00u;
+  assert(csg_asm_is_binary_buf(buf, 32u) == 0);
+  assert(csg_asm_is_binary_buf(buf, 33u) == 1);
+
+  /* Sweep NUL byte across every position 0..127 including 32B boundaries */
+  for (size_t pos = 0; pos < 128u; ++pos) {
+    memset(buf, 'Z', sizeof(buf));
+    buf[pos] = 0x00u;
+    assert(csg_asm_is_binary_buf(buf, 128u) == 1);
+    assert(csg_asm_is_binary_buf(buf, pos) == 0);
+    assert(csg_asm_is_binary_buf(buf, pos + 1u) == 1);
+  }
+}
+
+static void test_find_line_end(void) {
+  uint8_t buf[160];
+  memset(buf, 'X', sizeof(buf));
+
+  assert(csg_asm_find_line_end(buf, 0u) == 0u);
+  assert(csg_asm_find_line_end(buf, sizeof(buf)) == sizeof(buf));
+
+  for (size_t pos = 0; pos < 128u; ++pos) {
+    memset(buf, 'X', sizeof(buf));
+    buf[pos] = '\n';
+    assert(csg_asm_find_line_end(buf, 128u) == pos);
+    assert(csg_asm_find_line_end(buf, pos) == pos);
+
+    buf[pos] = '\r';
+    assert(csg_asm_find_line_end(buf, 128u) == pos);
+    assert(csg_asm_find_line_end(buf, pos) == pos);
+
+    if (pos + 1u < 128u) {
+      buf[pos] = '\r';
+      buf[pos + 1u] = '\n';
+      assert(csg_asm_find_line_end(buf, 128u) == pos);
+    }
+  }
+}
+
+static void test_find_line_start(void) {
+  uint8_t buf[160];
+  memset(buf, 'A', sizeof(buf));
+
+  /* Empty / pos == 0 and no newline */
+  assert(csg_asm_find_line_start(buf, 0u) == 0u);
+  for (size_t pos = 1; pos <= sizeof(buf); ++pos) {
+    assert(csg_asm_find_line_start(buf, pos) == 0u);
+  }
+
+  /* Sweep single newline at every index across AVX2 32B boundaries */
+  for (size_t nl = 0; nl < 128u; ++nl) {
+    memset(buf, 'A', sizeof(buf));
+    buf[nl] = '\n';
+    assert(csg_asm_find_line_start(buf, 128u) == nl + 1u);
+    assert(csg_asm_find_line_start(buf, nl + 1u) == nl + 1u);
+    assert(csg_asm_find_line_start(buf, nl) == 0u);
+  }
+
+  /* Multiple newlines: must return immediately after the closest preceding '\n' */
+  memset(buf, 'B', sizeof(buf));
+  buf[10] = '\n';
+  buf[31] = '\n';
+  buf[32] = '\n';
+  buf[95] = '\n';
+  assert(csg_asm_find_line_start(buf, 128u) == 96u);
+  assert(csg_asm_find_line_start(buf, 96u) == 96u);
+  assert(csg_asm_find_line_start(buf, 95u) == 33u);
+  assert(csg_asm_find_line_start(buf, 33u) == 33u);
+  assert(csg_asm_find_line_start(buf, 32u) == 32u);
+  assert(csg_asm_find_line_start(buf, 31u) == 11u);
+  assert(csg_asm_find_line_start(buf, 10u) == 0u);
+}
+
+static uint32_t ref_adler32(uint32_t init, const uint8_t *buf, size_t len) {
+  uint32_t a = init & 0xffffu;
+  uint32_t b = (init >> 16) & 0xffffu;
+  for (size_t i = 0; i < len; ++i) {
+    a = (a + buf[i]) % 65521u;
+    b = (b + a) % 65521u;
+  }
+  return (b << 16) | a;
+}
+
+static void test_adler32(void) {
+  /* RFC 1950 standard test vector */
+  assert(csg_asm_adler32(1u, (const uint8_t *)"", 0u) == 1u);
+  assert(csg_asm_adler32(1u, (const uint8_t *)"Wikipedia", 9u) == 0x11e60398u);
+
+  /* Incremental chaining */
+  uint32_t s = csg_asm_adler32(1u, (const uint8_t *)"Wiki", 4u);
+  s = csg_asm_adler32(s, (const uint8_t *)"pedia", 5u);
+  assert(s == 0x11e60398u);
+
+  /* Multi-chunk past NMAX = 5552 bytes */
+  size_t big_len = 16000u;
+  uint8_t *big = (uint8_t *)malloc(big_len);
+  assert(big != NULL);
+  for (size_t i = 0; i < big_len; ++i) {
+    big[i] = (uint8_t)((i * 37u + 11u) & 0xffu);
+  }
+  static const size_t lens[] = {1, 3, 4, 5, 5551, 5552, 5553, 11104, 16000};
+  for (size_t k = 0; k < sizeof(lens) / sizeof(lens[0]); ++k) {
+    size_t n = lens[k];
+    assert(csg_asm_adler32(1u, big, n) == ref_adler32(1u, big, n));
+  }
+  /* All-0xff worst case for NMAX overflow */
+  memset(big, 0xff, big_len);
+  assert(csg_asm_adler32(1u, big, 5552u) == ref_adler32(1u, big, 5552u));
+  assert(csg_asm_adler32(1u, big, big_len) == ref_adler32(1u, big, big_len));
+  free(big);
+}
+
+static void test_xor_bytes(void) {
+  uint8_t a[160], b[160], dst[160], ref[160];
+  for (size_t len = 0; len <= 128u; ++len) {
+    for (size_t i = 0; i < len; ++i) {
+      a[i] = (uint8_t)((i * 29u + 3u) & 0xffu);
+      b[i] = (uint8_t)((i * 53u + 17u) & 0xffu);
+      ref[i] = (uint8_t)(a[i] ^ b[i]);
+    }
+    dst[len] = 0xeeu; /* canary */
+    csg_asm_xor_bytes(dst, a, b, len);
+    assert(memcmp(dst, ref, len) == 0);
+    assert(dst[len] == 0xeeu);
+
+    /* In-place dst == a */
+    memcpy(dst, a, len);
+    csg_asm_xor_bytes(dst, dst, b, len);
+    assert(memcmp(dst, ref, len) == 0);
+
+    /* In-place dst == b */
+    memcpy(dst, b, len);
+    csg_asm_xor_bytes(dst, a, dst, len);
+    assert(memcmp(dst, ref, len) == 0);
+
+    /* Self-XOR dst == a == b -> all zeros */
+    memcpy(dst, a, len);
+    csg_asm_xor_bytes(dst, dst, dst, len);
+    for (size_t i = 0; i < len; ++i) {
+      assert(dst[i] == 0u);
+    }
+  }
+}
+
+static void test_siphash24(void) {
+  /* Official SipHash-2-4 Appendix A test vectors:
+   * key = 0x00, 0x01, ..., 0x0f; msg[i] = i for i in 0..63
+   */
+  static const uint8_t key[16] = {
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
+    0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f
+  };
+  uint8_t msg[64];
+  for (size_t i = 0; i < sizeof(msg); ++i) {
+    msg[i] = (uint8_t)i;
+  }
+
+  static const struct {
+    size_t len;
+    uint64_t expected;
+  } vecs[] = {
+    {0u, 0x726fdb47dd0e0e31ULL},
+    {1u, 0x74f839c593dc67fdULL},
+    {7u, 0xab0200f58b01d137ULL},
+    {8u, 0x93f5f5799a932462ULL},
+    {15u, 0xa129ca6149be45e5ULL},
+    {16u, 0x3f2acc7f57c29bdbULL},
+    {63u, 0x958a324ceb064572ULL},
+  };
+  for (size_t i = 0; i < sizeof(vecs) / sizeof(vecs[0]); ++i) {
+    uint64_t got = csg_asm_siphash24(key, msg, vecs[i].len);
+    if (got != vecs[i].expected) {
+      fprintf(stderr, "siphash24 len=%zu got=0x%016llx expected=0x%016llx\n",
+              vecs[i].len,
+              (unsigned long long)got,
+              (unsigned long long)vecs[i].expected);
+      abort();
+    }
+  }
+}
+
 int main(void) {
   uint32_t caps = csg_asm_caps();
   printf("CSG ASM caps: 0x%x (AVX2=%u SHANI=%u SSE42=%u AESNI=%u)\n",
@@ -2563,7 +2848,25 @@ int main(void) {
   test_lz4_decompress();
   printf("PASS lz4_decompress\n");
 
+  test_is_binary_buf();
+  printf("PASS is_binary_buf\n");
+
+  test_find_line_end();
+  printf("PASS find_line_end\n");
+
+  test_find_line_start();
+  printf("PASS find_line_start\n");
+
+  test_adler32();
+  printf("PASS adler32\n");
+
+  test_xor_bytes();
+  printf("PASS xor_bytes\n");
+
+  test_siphash24();
+  printf("PASS siphash24\n");
+
   run_benchmarks();
-  printf("ALL 42 ASM KERNEL TESTS PASSED\n");
+  printf("ALL 48 ASM KERNEL TESTS PASSED\n");
   return 0;
 }

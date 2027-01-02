@@ -5240,6 +5240,493 @@ csg_asm_lz4_decompress:
   ret
 .size csg_asm_lz4_decompress, .-csg_asm_lz4_decompress
 
+/* --------------------------------------------------------------------------
+ * int csg_asm_is_binary_buf(const uint8_t *buf, size_t len)
+ * rdi = buf, rsi = len
+ * AVX2 32B/iter scan for NUL byte 0x00. Returns 1 if binary else 0.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_is_binary_buf
+.type csg_asm_is_binary_buf, @function
+csg_asm_is_binary_buf:
+  testq %rsi, %rsi
+  jz .Lib_no
+
+  cmpq $32, %rsi
+  jb .Lib_scalar
+
+  movl csg_asm_caps_cached(%rip), %ecx
+  testl $CSG_CAPS_INIT_BIT, %ecx
+  jnz .Lib_check_avx2
+  pushq %rdi
+  pushq %rsi
+  call csg_asm_caps
+  movl %eax, %ecx
+  popq %rsi
+  popq %rdi
+
+.Lib_check_avx2:
+  testl $CSG_ASM_CAP_AVX2, %ecx
+  jz .Lib_scalar
+
+  vpxor %ymm1, %ymm1, %ymm1         /* zero vector */
+.p2align 4
+.Lib_avx2_loop:
+  vmovdqu (%rdi), %ymm0
+  vpcmpeqb %ymm1, %ymm0, %ymm0
+  vpmovmskb %ymm0, %ecx
+  testl %ecx, %ecx
+  jnz .Lib_yes_avx2
+  addq $32, %rdi
+  subq $32, %rsi
+  cmpq $32, %rsi
+  jae .Lib_avx2_loop
+
+  vzeroupper
+  testq %rsi, %rsi
+  jz .Lib_no
+
+.Lib_scalar:
+.p2align 4
+.Lib_sc_loop:
+  cmpb $0, (%rdi)
+  je .Lib_yes
+  incq %rdi
+  decq %rsi
+  jnz .Lib_sc_loop
+
+.Lib_no:
+  xorl %eax, %eax
+  ret
+
+.Lib_yes_avx2:
+  vzeroupper
+.Lib_yes:
+  movl $1, %eax
+  ret
+.size csg_asm_is_binary_buf, .-csg_asm_is_binary_buf
+
+/* --------------------------------------------------------------------------
+ * size_t csg_asm_find_line_end(const uint8_t *buf, size_t len)
+ * rdi = buf, rsi = len
+ * AVX2 32B/iter scan for '\n' (0x0a) or '\r' (0x0d).
+ * Returns byte offset or len if not found.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_find_line_end
+.type csg_asm_find_line_end, @function
+csg_asm_find_line_end:
+  xorq %rax, %rax
+  testq %rsi, %rsi
+  jz .Lfle_done
+
+  cmpq $32, %rsi
+  jb .Lfle_scalar
+
+  movl csg_asm_caps_cached(%rip), %ecx
+  testl $CSG_CAPS_INIT_BIT, %ecx
+  jnz .Lfle_check_avx2
+  pushq %rdi
+  pushq %rsi
+  call csg_asm_caps
+  movl %eax, %ecx
+  popq %rsi
+  popq %rdi
+  xorq %rax, %rax
+
+.Lfle_check_avx2:
+  testl $CSG_ASM_CAP_AVX2, %ecx
+  jz .Lfle_scalar
+
+  movl $0x0a, %ecx
+  vmovd %ecx, %xmm1
+  vpbroadcastb %xmm1, %ymm1         /* '\n' */
+  movl $0x0d, %ecx
+  vmovd %ecx, %xmm2
+  vpbroadcastb %xmm2, %ymm2         /* '\r' */
+
+  movq %rsi, %r8
+  subq $32, %r8                     /* last valid 32B start */
+
+.p2align 4
+.Lfle_avx2_loop:
+  vmovdqu (%rdi,%rax), %ymm0
+  vpcmpeqb %ymm1, %ymm0, %ymm3
+  vpcmpeqb %ymm2, %ymm0, %ymm4
+  vpor %ymm4, %ymm3, %ymm3
+  vpmovmskb %ymm3, %ecx
+  testl %ecx, %ecx
+  jnz .Lfle_avx2_hit
+  addq $32, %rax
+  cmpq %r8, %rax
+  jbe .Lfle_avx2_loop
+
+  vzeroupper
+  cmpq %rsi, %rax
+  jae .Lfle_not_found
+  jmp .Lfle_scalar
+
+.Lfle_avx2_hit:
+  tzcntl %ecx, %ecx
+  addq %rcx, %rax
+  vzeroupper
+  ret
+
+.Lfle_scalar:
+.p2align 4
+.Lfle_sc_loop:
+  movzbl (%rdi,%rax), %ecx
+  cmpb $0x0a, %cl
+  je .Lfle_done
+  cmpb $0x0d, %cl
+  je .Lfle_done
+  incq %rax
+  cmpq %rsi, %rax
+  jb .Lfle_sc_loop
+
+.Lfle_not_found:
+  movq %rsi, %rax
+.Lfle_done:
+  ret
+.size csg_asm_find_line_end, .-csg_asm_find_line_end
+
+/* --------------------------------------------------------------------------
+ * size_t csg_asm_find_line_start(const uint8_t *buf, size_t pos)
+ * rdi = buf, rsi = pos
+ * Reverse scan backward from pos to byte immediately after '\n' or 0.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_find_line_start
+.type csg_asm_find_line_start, @function
+csg_asm_find_line_start:
+  movq %rsi, %rax                   /* i = pos */
+  testq %rax, %rax
+  jz .Lfls_done
+
+  cmpq $32, %rax
+  jb .Lfls_scalar
+
+  movl csg_asm_caps_cached(%rip), %ecx
+  testl $CSG_CAPS_INIT_BIT, %ecx
+  jnz .Lfls_check_avx2
+  pushq %rdi
+  pushq %rsi
+  call csg_asm_caps
+  movl %eax, %ecx
+  popq %rsi
+  popq %rdi
+  movq %rsi, %rax
+
+.Lfls_check_avx2:
+  testl $CSG_ASM_CAP_AVX2, %ecx
+  jz .Lfls_scalar
+
+  movl $0x0a, %ecx
+  vmovd %ecx, %xmm1
+  vpbroadcastb %xmm1, %ymm1         /* '\n' */
+
+.p2align 4
+.Lfls_avx2_loop:
+  vmovdqu -32(%rdi,%rax), %ymm0
+  vpcmpeqb %ymm1, %ymm0, %ymm0
+  vpmovmskb %ymm0, %ecx
+  testl %ecx, %ecx
+  jnz .Lfls_avx2_hit
+  subq $32, %rax
+  cmpq $32, %rax
+  jae .Lfls_avx2_loop
+
+  vzeroupper
+  testq %rax, %rax
+  jz .Lfls_done
+  jmp .Lfls_scalar
+
+.Lfls_avx2_hit:
+  bsrl %ecx, %ecx                   /* highest index in [0..31] */
+  subq $31, %rax
+  addq %rcx, %rax                   /* (rax - 32) + idx + 1 */
+  vzeroupper
+  ret
+
+.Lfls_scalar:
+.p2align 4
+.Lfls_sc_loop:
+  cmpb $0x0a, -1(%rdi,%rax)
+  je .Lfls_done
+  decq %rax
+  jnz .Lfls_sc_loop
+
+.Lfls_done:
+  ret
+.size csg_asm_find_line_start, .-csg_asm_find_line_start
+
+/* --------------------------------------------------------------------------
+ * uint32_t csg_asm_adler32(uint32_t init, const uint8_t *buf, size_t len)
+ * edi = init, rsi = buf, rdx = len
+ * RFC 1950 Adler-32 mod 65521 with chunked delay-mod (NMAX = 5552).
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_adler32
+.type csg_asm_adler32, @function
+csg_asm_adler32:
+  movl %edi, %r8d
+  andl $0xffff, %r8d                /* a = init & 0xffff */
+  movl %edi, %r9d
+  shrl $16, %r9d                    /* b = (init >> 16) & 0xffff */
+  testq %rdx, %rdx
+  jz .La32_done
+
+  movl $65521, %r10d
+
+.p2align 4
+.La32_chunk:
+  movq %rdx, %rcx
+  cmpq $5552, %rcx
+  jbe .La32_chunk_ok
+  movq $5552, %rcx
+.La32_chunk_ok:
+  subq %rcx, %rdx
+
+  /* Unroll 4 bytes per iteration */
+  movq %rcx, %r11
+  shrq $2, %r11
+  jz .La32_rem
+.p2align 4
+.La32_loop4:
+  movzbl 0(%rsi), %eax
+  addl %eax, %r8d
+  addl %r8d, %r9d
+  movzbl 1(%rsi), %eax
+  addl %eax, %r8d
+  addl %r8d, %r9d
+  movzbl 2(%rsi), %eax
+  addl %eax, %r8d
+  addl %r8d, %r9d
+  movzbl 3(%rsi), %eax
+  addl %eax, %r8d
+  addl %r8d, %r9d
+  addq $4, %rsi
+  decq %r11
+  jnz .La32_loop4
+
+.La32_rem:
+  andq $3, %rcx
+  jz .La32_mod
+.p2align 4
+.La32_loop1:
+  movzbl (%rsi), %eax
+  addl %eax, %r8d
+  addl %r8d, %r9d
+  incq %rsi
+  decq %rcx
+  jnz .La32_loop1
+
+.La32_mod:
+  /* Save remaining len (%rdx) across divl */
+  movq %rdx, %r11
+  movl %r8d, %eax
+  xorl %edx, %edx
+  divl %r10d
+  movl %edx, %r8d
+
+  movl %r9d, %eax
+  xorl %edx, %edx
+  divl %r10d
+  movl %edx, %r9d
+
+  movq %r11, %rdx
+  testq %rdx, %rdx
+  jnz .La32_chunk
+
+.La32_done:
+  movl %r9d, %eax
+  shll $16, %eax
+  orl %r8d, %eax
+  ret
+.size csg_asm_adler32, .-csg_asm_adler32
+
+/* --------------------------------------------------------------------------
+ * void csg_asm_xor_bytes(uint8_t *dst, const uint8_t *a, const uint8_t *b, size_t len)
+ * rdi = dst, rsi = a, rdx = b, rcx = len
+ * AVX2 32B/iter XOR, in-place safe (dst == a, dst == b, or dst == a == b).
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_xor_bytes
+.type csg_asm_xor_bytes, @function
+csg_asm_xor_bytes:
+  testq %rcx, %rcx
+  jz .Lxb_done
+
+  cmpq $32, %rcx
+  jb .Lxb_scalar
+
+  movl csg_asm_caps_cached(%rip), %eax
+  testl $CSG_CAPS_INIT_BIT, %eax
+  jnz .Lxb_check_avx2
+  pushq %rdi
+  pushq %rsi
+  pushq %rdx
+  pushq %rcx
+  call csg_asm_caps
+  popq %rcx
+  popq %rdx
+  popq %rsi
+  popq %rdi
+
+.Lxb_check_avx2:
+  testl $CSG_ASM_CAP_AVX2, %eax
+  jz .Lxb_scalar
+
+  xorq %rax, %rax
+.p2align 4
+.Lxb_avx2_loop:
+  vmovdqu (%rsi,%rax), %ymm0
+  vmovdqu (%rdx,%rax), %ymm1
+  vpxor %ymm1, %ymm0, %ymm0
+  vmovdqu %ymm0, (%rdi,%rax)
+  addq $32, %rax
+  subq $32, %rcx
+  cmpq $32, %rcx
+  jae .Lxb_avx2_loop
+
+  vzeroupper
+  addq %rax, %rdi
+  addq %rax, %rsi
+  addq %rax, %rdx
+  testq %rcx, %rcx
+  jz .Lxb_done
+
+.Lxb_scalar:
+.p2align 4
+.Lxb_sc_loop:
+  movzbl (%rsi), %eax
+  xorb (%rdx), %al
+  movb %al, (%rdi)
+  incq %rdi
+  incq %rsi
+  incq %rdx
+  decq %rcx
+  jnz .Lxb_sc_loop
+
+.Lxb_done:
+  ret
+.size csg_asm_xor_bytes, .-csg_asm_xor_bytes
+
+/* --------------------------------------------------------------------------
+ * uint64_t csg_asm_siphash24(const uint8_t key[16], const uint8_t *msg, size_t len)
+ * rdi = key, rsi = msg, rdx = len
+ * Canonical SipHash-2-4.
+ * -------------------------------------------------------------------------- */
+.macro CSG_SIPROUND
+  addq %r9, %r8                     /* v0 += v1 */
+  rolq $13, %r9                     /* v1 = rotl(v1, 13) */
+  xorq %r8, %r9                     /* v1 ^= v0 */
+  rolq $32, %r8                     /* v0 = rotl(v0, 32) */
+  addq %r11, %r10                   /* v2 += v3 */
+  rolq $16, %r11                    /* v3 = rotl(v3, 16) */
+  xorq %r10, %r11                   /* v3 ^= v2 */
+  addq %r11, %r8                    /* v0 += v3 */
+  rolq $21, %r11                    /* v3 = rotl(v3, 21) */
+  xorq %r8, %r11                    /* v3 ^= v0 */
+  addq %r9, %r10                    /* v2 += v1 */
+  rolq $17, %r9                     /* v1 = rotl(v1, 17) */
+  xorq %r10, %r9                    /* v1 ^= v2 */
+  rolq $32, %r10                    /* v2 = rotl(v2, 32) */
+.endm
+
+.globl csg_asm_siphash24
+.type csg_asm_siphash24, @function
+csg_asm_siphash24:
+  movq 0(%rdi), %rax                /* k0 */
+  movq 8(%rdi), %rcx                /* k1 */
+
+  movabsq $0x736f6d6570736575, %r8
+  xorq %rax, %r8                    /* v0 */
+  movabsq $0x646f72616e646f6d, %r9
+  xorq %rcx, %r9                    /* v1 */
+  movabsq $0x6c7967656e657261, %r10
+  xorq %rax, %r10                   /* v2 */
+  movabsq $0x7465646279746573, %r11
+  xorq %rcx, %r11                   /* v3 */
+
+  movq %rdx, %rdi                   /* save original len for tail byte */
+  shlq $56, %rdi                    /* b = len << 56 */
+
+  movq %rdx, %rcx
+  shrq $3, %rcx                     /* full 8B blocks */
+  jz .Lsip_tail
+
+.p2align 4
+.Lsip_block_loop:
+  movq (%rsi), %rax
+  xorq %rax, %r11
+  CSG_SIPROUND
+  CSG_SIPROUND
+  xorq %rax, %r8
+  addq $8, %rsi
+  decq %rcx
+  jnz .Lsip_block_loop
+
+.Lsip_tail:
+  andq $7, %rdx
+  jz .Lsip_final_block
+
+  cmpq $7, %rdx
+  je .Lsip_t7
+  cmpq $6, %rdx
+  je .Lsip_t6
+  cmpq $5, %rdx
+  je .Lsip_t5
+  cmpq $4, %rdx
+  je .Lsip_t4
+  cmpq $3, %rdx
+  je .Lsip_t3
+  cmpq $2, %rdx
+  je .Lsip_t2
+  jmp .Lsip_t1
+
+.Lsip_t7:
+  movzbl 6(%rsi), %eax
+  shlq $48, %rax
+  orq %rax, %rdi
+.Lsip_t6:
+  movzbl 5(%rsi), %eax
+  shlq $40, %rax
+  orq %rax, %rdi
+.Lsip_t5:
+  movzbl 4(%rsi), %eax
+  shlq $32, %rax
+  orq %rax, %rdi
+.Lsip_t4:
+  movl 0(%rsi), %eax
+  orq %rax, %rdi
+  jmp .Lsip_final_block
+.Lsip_t3:
+  movzbl 2(%rsi), %eax
+  shlq $16, %rax
+  orq %rax, %rdi
+.Lsip_t2:
+  movzwl 0(%rsi), %eax
+  orq %rax, %rdi
+  jmp .Lsip_final_block
+.Lsip_t1:
+  movzbl 0(%rsi), %eax
+  orq %rax, %rdi
+
+.Lsip_final_block:
+  xorq %rdi, %r11
+  CSG_SIPROUND
+  CSG_SIPROUND
+  xorq %rdi, %r8
+
+  xorq $0xff, %r10
+  CSG_SIPROUND
+  CSG_SIPROUND
+  CSG_SIPROUND
+  CSG_SIPROUND
+
+  movq %r8, %rax
+  xorq %r9, %rax
+  xorq %r10, %rax
+  xorq %r11, %rax
+  ret
+.size csg_asm_siphash24, .-csg_asm_siphash24
+
 .section .note.GNU-stack,"",@progbits
 
 #endif /* defined(__x86_64__) */

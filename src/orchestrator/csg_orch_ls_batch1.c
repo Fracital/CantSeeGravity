@@ -569,6 +569,50 @@ static void ls_set_mcp_oauth_connected(csg_ls_rpc_ctx_t *ctx, const char *provid
 	}
 }
 
+static bool ls_resolve_plugin_dir(const char *name, char *out, size_t cap) {
+	if (!out || cap == 0u || !ls_is_safe_skill_name(name)) {
+		if (out && cap > 0u) out[0] = '\0';
+		return false;
+	}
+	const char *home = getenv("HOME");
+	if (home && home[0]) {
+		int n = snprintf(out, cap, "%s/.gemini/config/plugins/%s", home, name);
+		if (n > 0 && (size_t)n < cap && ls_is_dir(out)) return true;
+	}
+	out[0] = '\0';
+	return false;
+}
+
+static bool ls_delete_worktree_in_memory(csg_ls_rpc_ctx_t *ctx, const char *key, char *out_name, size_t out_cap) {
+	if (!ctx) return false;
+	if (key && key[0]) {
+		for (uint32_t i = 0u; i < ctx->worktree_slots && i < CSG_LS_MAX_WORKTREES; i++) {
+			csg_ls_worktree_t *wt = &ctx->worktrees[i];
+			if (!wt->active) continue;
+			if (strcmp(wt->id, key) == 0 || strcmp(wt->path, key) == 0) {
+				wt->active = false;
+				if (ctx->worktrees_count > 0u) ctx->worktrees_count--;
+				if (out_name && out_cap > 0u) {
+					ls_copy(out_name, out_cap, (const uint8_t *)wt->id, strlen(wt->id));
+				}
+				return true;
+			}
+		}
+	}
+	if (ctx->worktrees_count > 0u) {
+		ctx->worktrees_count--;
+		if (out_name && out_cap > 0u) {
+			const char *label = (key && key[0]) ? key : "worktree";
+			ls_copy(out_name, out_cap, (const uint8_t *)label, strlen(label));
+		}
+		return true;
+	}
+	if (out_name && out_cap > 0u) {
+		ls_copy(out_name, out_cap, (const uint8_t *)"Worktree not found", 18u);
+	}
+	return false;
+}
+
 static uint32_t ls_encode_migration_probe(
 	csg_pb_writer_t *w,
 	uint32_t field_num,
@@ -1210,6 +1254,118 @@ static bool encode_real_ls_response(
 		return true;
 	}
 
+	if (strcmp(m, "CreateScratchProjectFolder") == 0) {
+		const char *name = ctx->last_scratch_folder[0] ? ctx->last_scratch_folder : "scratch-0";
+		char path[160];
+		snprintf(path, sizeof(path), "local://scratch/%s", name);
+		csg_pb_write_string(w, 1u, path);
+		ls_write_varint_field(w, 2u, 1u);
+		csg_pb_write_string(w, 3u, name);
+		return true;
+	}
+
+	if (strcmp(m, "CreateWorktree") == 0) {
+		uint32_t idx = ctx->worktree_slots > 0u
+			? ((ctx->worktree_slots - 1u) % CSG_LS_MAX_WORKTREES)
+			: 0u;
+		const csg_ls_worktree_t *wt = (ctx->worktree_slots > 0u) ? &ctx->worktrees[idx] : NULL;
+		const char *wid = (wt && wt->id[0]) ? wt->id : "wt-0";
+		const char *wpath = (wt && wt->path[0]) ? wt->path : "local://worktree/wt-0";
+		csg_pb_write_string(w, 1u, wpath);
+		csg_pb_write_string(w, 2u, wid);
+		return true;
+	}
+
+	if (strcmp(m, "DeleteWorktree") == 0) {
+		ls_write_varint_field(w, 1u, ctx->last_worktree_deleted ? 1u : 0u);
+		csg_pb_write_string(w, 2u, ctx->last_deleted_worktree[0] ? ctx->last_deleted_worktree : "Worktree not found");
+		return true;
+	}
+
+	if (strcmp(m, "CreateTerminal") == 0) {
+		uint32_t idx = ctx->terminal_slots > 0u
+			? ((ctx->terminal_slots - 1u) % CSG_LS_MAX_TERMINALS)
+			: 0u;
+		const csg_ls_terminal_t *tm = (ctx->terminal_slots > 0u) ? &ctx->terminals[idx] : NULL;
+		const char *tid = (tm && tm->id[0]) ? tm->id : "term-0";
+		const char *label = (tm && tm->label[0]) ? tm->label : tid;
+		uint8_t tbuf[256];
+		csg_pb_writer_t tw;
+		csg_pb_writer_init(&tw, tbuf, sizeof(tbuf));
+		csg_pb_write_string(&tw, 1u, tid);
+		csg_pb_write_string(&tw, 2u, label);
+		ls_write_varint_field(&tw, 3u, (uint64_t)((tm && tm->open) ? 1u : 0u));
+		ls_write_varint_field(&tw, 4u, (uint64_t)(tm ? tm->created_sec : ctx->now_sec));
+		if (!tw.overflow) ls_write_bytes(w, 1u, tbuf, tw.pos);
+		return true;
+	}
+
+	if (strcmp(m, "CreateTrigger") == 0) {
+		uint32_t idx = ctx->trigger_slots > 0u
+			? ((ctx->trigger_slots - 1u) % CSG_LS_MAX_TRIGGERS)
+			: 0u;
+		const csg_ls_trigger_t *tr = (ctx->trigger_slots > 0u) ? &ctx->triggers[idx] : NULL;
+		const char *trid = (tr && tr->id[0]) ? tr->id : "trigger-0";
+		const char *label = (tr && tr->label[0]) ? tr->label : trid;
+		uint8_t tbuf[256];
+		csg_pb_writer_t tw;
+		csg_pb_writer_init(&tw, tbuf, sizeof(tbuf));
+		csg_pb_write_string(&tw, 1u, trid);
+		csg_pb_write_string(&tw, 2u, label);
+		ls_write_varint_field(&tw, 3u, (uint64_t)((tr && tr->active) ? 1u : 0u));
+		ls_write_varint_field(&tw, 4u, (uint64_t)(tr ? tr->created_sec : ctx->now_sec));
+		if (!tw.overflow) ls_write_bytes(w, 1u, tbuf, tw.pos);
+		return true;
+	}
+
+	if (strcmp(m, "DeletePlugin") == 0) {
+		ls_write_varint_field(w, 1u, ctx->last_plugin_deleted ? 1u : 0u);
+		csg_pb_write_string(w, 2u, ctx->last_deleted_plugin[0] ? ctx->last_deleted_plugin : "Plugin not found");
+		return true;
+	}
+
+	if (strcmp(m, "DetectBattleModeAutoTrigger") == 0) {
+		bool triggered = (ctx->worktrees_count >= 2u);
+		ls_write_varint_field(w, 2u, triggered ? 1u : 0u);
+		csg_pb_write_string(w, 3u, triggered ? "multi_worktree_active" : "insufficient_worktrees");
+		csg_pb_write_string(w, 4u, triggered ? "offer_battle_mode" : "none");
+		return true;
+	}
+
+	if (strcmp(m, "CaptureConsoleLogs") == 0) {
+		const char *target = ctx->last_arg[0] ? ctx->last_arg : "default";
+		uint8_t cbuf[256];
+		csg_pb_writer_t cw;
+		csg_pb_writer_init(&cw, cbuf, sizeof(cbuf));
+		csg_pb_write_string(&cw, 1u, target);
+		ls_write_varint_field(&cw, 2u, 0u);
+		ls_write_varint_field(&cw, 3u, (uint64_t)ctx->now_sec);
+		csg_pb_write_string(&cw, 4u, "ok");
+		if (!cw.overflow) ls_write_bytes(w, 1u, cbuf, cw.pos);
+		return true;
+	}
+
+	if (strcmp(m, "CaptureScreenshot") == 0) {
+		const char *target = ctx->last_arg[0] ? ctx->last_arg : "default";
+		uint8_t mbuf[256];
+		csg_pb_writer_t mw;
+		csg_pb_writer_init(&mw, mbuf, sizeof(mw));
+		csg_pb_write_string(&mw, 1u, target);
+		ls_write_varint_field(&mw, 2u, (uint64_t)ctx->now_sec);
+		csg_pb_write_string(&mw, 3u, "image/png");
+		ls_write_varint_field(&mw, 4u, 0u);
+		ls_write_varint_field(&mw, 5u, 0u);
+		if (!mw.overflow) ls_write_bytes(w, 2u, mbuf, mw.pos);
+
+		uint8_t sbuf[128];
+		csg_pb_writer_t sw;
+		csg_pb_writer_init(&sw, sbuf, sizeof(sbuf));
+		ls_write_varint_field(&sw, 1u, 0u);
+		csg_pb_write_string(&sw, 2u, "no_active_browser");
+		if (!sw.overflow) ls_write_bytes(w, 3u, sbuf, sw.pos);
+		return true;
+	}
+
 	return false;
 }
 
@@ -1319,20 +1475,68 @@ csg_ls_rpc_status_t csg_ls_batch1_dispatch(
 	const char *m = entry->method_name;
 	if (strcmp(m, "CreateProject") == 0 || strcmp(m, "CreateMagicProject") == 0) {
 		ctx->projects_count++;
-	} else if (strcmp(m, "DeleteProject") == 0 && ctx->projects_count > 0u) {
-		ctx->projects_count--;
+	} else if (strcmp(m, "DeleteProject") == 0) {
+		if (ctx->projects_count > 0u) ctx->projects_count--;
+		ctx->projects_deleted++;
+	} else if (strcmp(m, "AddEnvironmentToProject") == 0) {
+		ctx->project_envs_added++;
+	} else if (strcmp(m, "CreateScratchProjectFolder") == 0) {
+		ctx->scratch_folders_created++;
+		char slug[48];
+		ls_sanitize_slug(ctx->last_arg, slug, sizeof(slug));
+		snprintf(ctx->last_scratch_folder, sizeof(ctx->last_scratch_folder),
+		         "scratch-%s-%u", slug, ctx->scratch_folders_created);
+	} else if (strcmp(m, "CreateDirectory") == 0) {
+		ctx->directories_created++;
+		ls_copy(ctx->last_created_dir, sizeof(ctx->last_created_dir),
+		        (const uint8_t *)ctx->last_arg, strlen(ctx->last_arg));
 	} else if (strcmp(m, "CreateWorktree") == 0 || strcmp(m, "CreateCitcWorkspace") == 0) {
 		ctx->worktrees_count++;
-	} else if (strcmp(m, "DeleteWorktree") == 0 && ctx->worktrees_count > 0u) {
-		ctx->worktrees_count--;
+		uint32_t slot = ctx->worktree_slots % CSG_LS_MAX_WORKTREES;
+		ctx->worktree_slots++;
+		csg_ls_worktree_t *wt = &ctx->worktrees[slot];
+		memset(wt, 0, sizeof(*wt));
+		snprintf(wt->id, sizeof(wt->id), "wt-%u", ctx->worktree_slots);
+		char slug[48];
+		ls_sanitize_slug(ctx->last_arg, slug, sizeof(slug));
+		snprintf(wt->path, sizeof(wt->path), "local://worktree/%s-%u", slug, ctx->worktree_slots);
+		wt->created_sec = ctx->now_sec;
+		wt->active = true;
+	} else if (strcmp(m, "DeleteWorktree") == 0) {
+		ctx->last_worktree_deleted = ls_delete_worktree_in_memory(
+			ctx, ctx->last_arg, ctx->last_deleted_worktree, sizeof(ctx->last_deleted_worktree)
+		);
+		if (ctx->last_worktree_deleted) ctx->worktrees_deleted++;
 	} else if (strcmp(m, "CreateTerminal") == 0) {
 		ctx->terminals_open++;
-	} else if (strcmp(m, "CloseTerminal") == 0 && ctx->terminals_open > 0u) {
-		ctx->terminals_open--;
+		uint32_t slot = ctx->terminal_slots % CSG_LS_MAX_TERMINALS;
+		ctx->terminal_slots++;
+		csg_ls_terminal_t *tm = &ctx->terminals[slot];
+		memset(tm, 0, sizeof(*tm));
+		snprintf(tm->id, sizeof(tm->id), "term-%u", ctx->terminal_slots);
+		if (ctx->last_arg[0]) {
+			ls_copy(tm->label, sizeof(tm->label), (const uint8_t *)ctx->last_arg, strlen(ctx->last_arg));
+		} else {
+			snprintf(tm->label, sizeof(tm->label), "term-%u", ctx->terminal_slots);
+		}
+		tm->created_sec = ctx->now_sec;
+		tm->open = true;
+	} else if (strcmp(m, "CloseTerminal") == 0) {
+		if (ctx->terminals_open > 0u) ctx->terminals_open--;
+		ctx->terminals_closed++;
+		for (uint32_t i = 0u; i < ctx->terminal_slots && i < CSG_LS_MAX_TERMINALS; i++) {
+			if (ctx->terminals[i].open &&
+			    (ctx->last_arg[0] == '\0' || strcmp(ctx->terminals[i].id, ctx->last_arg) == 0)) {
+				ctx->terminals[i].open = false;
+				break;
+			}
+		}
 	} else if (strcmp(m, "AuthLogout") == 0 || strcmp(m, "CancelLogin") == 0) {
 		ctx->logged_in = false;
 		if (strcmp(m, "AuthLogout") == 0) {
 			ctx->auth_logouts++;
+		} else {
+			ctx->login_cancels++;
 		}
 	} else if (strcmp(m, "ClaimBankedQuotaReset") == 0) {
 		const char *model = ctx->last_arg[0] ? ctx->last_arg : "gemini-2.5-pro";
@@ -1350,8 +1554,71 @@ csg_ls_rpc_status_t csg_ls_batch1_dispatch(
 		}
 	} else if (strcmp(m, "CreateTrigger") == 0) {
 		ctx->triggers_count++;
-	} else if (strcmp(m, "DeleteTrigger") == 0 && ctx->triggers_count > 0u) {
-		ctx->triggers_count--;
+		uint32_t slot = ctx->trigger_slots % CSG_LS_MAX_TRIGGERS;
+		ctx->trigger_slots++;
+		csg_ls_trigger_t *tr = &ctx->triggers[slot];
+		memset(tr, 0, sizeof(*tr));
+		snprintf(tr->id, sizeof(tr->id), "trigger-%u", ctx->trigger_slots);
+		if (ctx->last_arg[0]) {
+			ls_copy(tr->label, sizeof(tr->label), (const uint8_t *)ctx->last_arg, strlen(ctx->last_arg));
+		} else {
+			snprintf(tr->label, sizeof(tr->label), "trigger-%u", ctx->trigger_slots);
+		}
+		tr->created_sec = ctx->now_sec;
+		tr->active = true;
+	} else if (strcmp(m, "DeleteTrigger") == 0) {
+		if (ctx->triggers_count > 0u) ctx->triggers_count--;
+		ctx->triggers_deleted++;
+		for (uint32_t i = 0u; i < ctx->trigger_slots && i < CSG_LS_MAX_TRIGGERS; i++) {
+			if (ctx->triggers[i].active &&
+			    (ctx->last_arg[0] == '\0' || strcmp(ctx->triggers[i].id, ctx->last_arg) == 0)) {
+				ctx->triggers[i].active = false;
+				break;
+			}
+		}
+	} else if (strcmp(m, "DeletePlugin") == 0) {
+		char pdir[512];
+		bool safe = ls_is_safe_skill_name(ctx->last_arg);
+		bool found = safe && ls_resolve_plugin_dir(ctx->last_arg, pdir, sizeof(pdir));
+		if (!found && safe && ctx->plugins_count > 0u) {
+			ctx->plugins_count--;
+			found = true;
+			ls_copy(ctx->last_deleted_plugin, sizeof(ctx->last_deleted_plugin),
+			        (const uint8_t *)ctx->last_arg, strlen(ctx->last_arg));
+		} else if (found) {
+			ls_copy(ctx->last_deleted_plugin, sizeof(ctx->last_deleted_plugin),
+			        (const uint8_t *)pdir, strlen(pdir));
+		} else if (!safe) {
+			ls_copy(ctx->last_deleted_plugin, sizeof(ctx->last_deleted_plugin),
+			        (const uint8_t *)"Invalid plugin name", 19u);
+		} else {
+			ls_copy(ctx->last_deleted_plugin, sizeof(ctx->last_deleted_plugin),
+			        (const uint8_t *)"Plugin not found", 16u);
+		}
+		ctx->last_plugin_deleted = found;
+		if (found) ctx->plugins_deleted++;
+	} else if (strcmp(m, "DeleteRemoteSkill") == 0) {
+		ctx->remote_skills_deleted++;
+		ls_copy(ctx->last_deleted_remote_skill, sizeof(ctx->last_deleted_remote_skill),
+		        (const uint8_t *)ctx->last_arg, strlen(ctx->last_arg));
+	} else if (strcmp(m, "DeleteRemoteUserCredential") == 0) {
+		ctx->remote_creds_deleted++;
+		ls_copy(ctx->last_deleted_remote_cred, sizeof(ctx->last_deleted_remote_cred),
+		        (const uint8_t *)ctx->last_arg, strlen(ctx->last_arg));
+	} else if (strcmp(m, "DiscardFileChanges") == 0) {
+		ctx->file_changes_discarded++;
+		ls_copy(ctx->last_discarded_file, sizeof(ctx->last_discarded_file),
+		        (const uint8_t *)ctx->last_arg, strlen(ctx->last_arg));
+	} else if (strcmp(m, "DetectBattleModeAutoTrigger") == 0) {
+		ctx->battle_auto_trigger_checks++;
+	} else if (strcmp(m, "CheckoutCommit") == 0) {
+		ctx->commit_checkouts++;
+		ls_copy(ctx->last_checkout_commit, sizeof(ctx->last_checkout_commit),
+		        (const uint8_t *)ctx->last_arg, strlen(ctx->last_arg));
+	} else if (strcmp(m, "CaptureConsoleLogs") == 0) {
+		ctx->console_log_captures++;
+	} else if (strcmp(m, "CaptureScreenshot") == 0) {
+		ctx->screenshot_captures++;
 	} else if (strcmp(m, "CreateAgentRemoteSession") == 0) {
 		ctx->remote_sessions_count++;
 		uint32_t slot = ctx->remote_session_slots % CSG_LS_MAX_REMOTE_SESSIONS;
