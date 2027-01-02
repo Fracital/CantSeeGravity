@@ -1973,6 +1973,10 @@ int main(void) {
 	/* P0 owner auth zero-leak gate verification on a dedicated child daemon */
 	{
 		static const char k_test_secret[] = "csg-w63-test-owner-secret-value-9f8e7d";
+		char bridged_test_path[160];
+		snprintf(bridged_test_path, sizeof(bridged_test_path),
+		         "/tmp/csg-test-bridged-devices-%ld.json", (long)getpid());
+		unlink(bridged_test_path);
 		uint16_t aport = pick_free_port();
 		pid_t achild = fork();
 		assert(achild >= 0);
@@ -1980,6 +1984,7 @@ int main(void) {
 			char pbuf[16];
 			snprintf(pbuf, sizeof(pbuf), "%u", (unsigned)aport);
 			setenv("CSG_OWNER_AUTH_SECRET", k_test_secret, 1);
+			setenv("CSG_BRIDGED_DEVICES_PATH", bridged_test_path, 1);
 			char *aargv[] = {
 				"csg_orch_daemon", "--bind", "127.0.0.1", "--port", pbuf,
 				"--mcp-bin", "/nonexistent/holywisp-mcp", NULL
@@ -2034,7 +2039,8 @@ int main(void) {
 		assert(strstr(html_resp, "jetski") == NULL);
 		assert(strstr(html_resp, "Jetski") == NULL);
 		assert(strstr(html_resp, "productName") == NULL);
-		assert(strstr(html_resp, "/owner-login") != NULL);
+		assert(strstr(html_resp, "csg-guest-owner-link") == NULL);
+		assert(strstr(html_resp, "Owner Sign In") == NULL);
 
 		/* Owner login page reachable */
 		assert(http_req_local(aport, "GET", "/owner-login", "kali.best", ext_html_hdrs, NULL, resp, sizeof(resp)) == 200);
@@ -2123,9 +2129,151 @@ int main(void) {
 		assert(http_req_local(aport, "POST", "/api/auth/owner-login", "kali.best", rl_hdrs,
 		                      "{\"secret\":\"bad\"}", resp, sizeof(resp)) == 429);
 
+		/* Wave 67: QR / Sync-Chain Device Bridging */
+		{
+			/* Unauth external rejected on owner-only sync endpoints */
+			assert(http_req_local(aport, "POST", "/api/sync/qr-code", "kali.best", login_hdrs,
+			                      "{}", resp, sizeof(resp)) == 401);
+			assert(http_req_local(aport, "GET", "/api/sync/devices", "kali.best", ext_hdrs,
+			                      NULL, resp, sizeof(resp)) == 401);
+			assert(http_req_local(aport, "POST", "/api/sync/devices/revoke", "kali.best", login_hdrs,
+			                      "{\"all\":true}", resp, sizeof(resp)) == 401);
+
+			/* Cross-origin and cross-site redeem rejected with 403 */
+			assert(http_req_local(aport, "POST", "/api/sync/qr-redeem", "kali.best",
+			                      "X-Real-IP: 203.0.113.77\r\nOrigin: https://evil.example\r\nContent-Type: application/json\r\n",
+			                      "{\"pair_code\":\"AAAA-BBBB\"}", resp, sizeof(resp)) == 403);
+			assert(http_req_local(aport, "POST", "/api/sync/qr-redeem", "kali.best",
+			                      "X-Real-IP: 203.0.113.77\r\nSec-Fetch-Site: cross-site\r\nContent-Type: application/json\r\n",
+			                      "{\"pair_code\":\"AAAA-BBBB\"}", resp, sizeof(resp)) == 403);
+
+			/* Authenticated owner generates enrollment QR + pair_code */
+			char auth_json_hdr[384];
+			snprintf(auth_json_hdr, sizeof(auth_json_hdr),
+			         "X-Real-IP: 203.0.113.42\r\nOrigin: https://kali.best\r\n"
+			         "Content-Type: application/json\r\nAuthorization: Bearer %s\r\n",
+			         k_test_secret);
+			assert(http_req_local(aport, "POST", "/api/sync/qr-code", "kali.best", auth_json_hdr,
+			                      "{\"ttl_sec\":600}", resp, sizeof(resp)) == 200);
+			assert(strstr(resp, "no-store") != NULL);
+			assert(strstr(resp, "\"ok\":true") != NULL);
+			assert(strstr(resp, "\"pair_url\":\"https://kali.best/?pair=") != NULL);
+			assert(strstr(resp, "\"ttl_sec\":600") != NULL);
+			assert(strstr(resp, "\"v\":2") != NULL);
+			char enroll_code[64] = "";
+			char pair_code[32] = "";
+			assert(extract_json_str(resp, "enroll_code", enroll_code, sizeof(enroll_code)));
+			assert(strlen(enroll_code) == 32u);
+			assert(extract_json_str(resp, "pair_code", pair_code, sizeof(pair_code)));
+			assert(strlen(pair_code) == 9u && pair_code[4] == '-');
+
+			/* GET /?pair=<32-hex> serves auto-bridge HTML without leaking or consuming token */
+			char pair_get_path[96];
+			snprintf(pair_get_path, sizeof(pair_get_path), "/?pair=%s", enroll_code);
+			assert(http_req_local(aport, "GET", pair_get_path, "kali.best", ext_html_hdrs,
+			                      NULL, resp, sizeof(resp)) == 200);
+			assert(strstr(resp, "Bridging device...") != NULL);
+			assert(strstr(resp, "/api/sync/qr-redeem") != NULL);
+			assert(strstr(resp, "history.replaceState") != NULL);
+			assert(strstr(resp, "Darcy") == NULL);
+			assert(strstr(resp, "darcy") == NULL);
+			assert(strstr(resp, "Jetski") == NULL);
+			assert(strstr(resp, "jetski") == NULL);
+			assert(strstr(resp, "productName") == NULL);
+
+			/* Bad pair code -> 400 and no Set-Cookie */
+			const char *redeem_hdrs = "X-Real-IP: 198.51.100.77\r\nOrigin: https://kali.best\r\nContent-Type: application/json\r\n";
+			assert(http_req_local(aport, "POST", "/api/sync/qr-redeem", "kali.best", redeem_hdrs,
+			                      "{\"pair_code\":\"ZZZZ-2222\",\"label\":\"Bad\"}", resp, sizeof(resp)) == 400);
+			assert(strstr(resp, "Set-Cookie:") == NULL);
+
+			/* Valid pair_code (lowercase, no dash) -> 200 + 30-day __Host-csg_session cookie */
+			char pc_lower[16] = "";
+			size_t pw = 0u;
+			for (size_t i = 0u; pair_code[i] && pw + 1u < sizeof(pc_lower); i++) {
+				if (pair_code[i] == '-') continue;
+				pc_lower[pw++] = (char)tolower((unsigned char)pair_code[i]);
+			}
+			pc_lower[pw] = '\0';
+			char redeem_body[160];
+			snprintf(redeem_body, sizeof(redeem_body),
+			         "{\"pair_code\":\"%s\",\"label\":\"Test Phone\"}", pc_lower);
+			assert(http_req_local(aport, "POST", "/api/sync/qr-redeem", "kali.best", redeem_hdrs,
+			                      redeem_body, resp, sizeof(resp)) == 200);
+			assert(strstr(resp, "\"state\":\"trusted\"") != NULL);
+			assert(strstr(resp, "\"authenticated\":true") != NULL);
+			const char *bsc = strstr(resp, "Set-Cookie: __Host-csg_session=");
+			assert(bsc != NULL);
+			assert(strstr(bsc, "HttpOnly") != NULL);
+			assert(strstr(bsc, "Secure") != NULL);
+			assert(strstr(bsc, "SameSite=Strict") != NULL);
+			assert(strstr(bsc, "Max-Age=2592000") != NULL);
+			char dev_id[64] = "";
+			assert(extract_json_str(resp, "device_id", dev_id, sizeof(dev_id)));
+			assert(dev_id[0] != '\0');
+			char bridge_cookie_hdr[320];
+			const char *bvs = bsc + strlen("Set-Cookie: ");
+			const char *bve = strchr(bvs, ';');
+			assert(bve != NULL);
+			snprintf(bridge_cookie_hdr, sizeof(bridge_cookie_hdr),
+			         "X-Real-IP: 198.51.100.77\r\nCookie: %.*s\r\n",
+			         (int)(bve - bvs), bvs);
+
+			/* Reusing same pair_code OR enroll_code -> 400 (single-use) */
+			assert(http_req_local(aport, "POST", "/api/sync/qr-redeem", "kali.best", redeem_hdrs,
+			                      redeem_body, resp, sizeof(resp)) == 400);
+			char reuse_enroll[160];
+			snprintf(reuse_enroll, sizeof(reuse_enroll), "{\"enroll_code\":\"%s\"}", enroll_code);
+			assert(http_req_local(aport, "POST", "/api/sync/qr-redeem", "kali.best", redeem_hdrs,
+			                      reuse_enroll, resp, sizeof(resp)) == 400);
+
+			/* Minted cookie unlocks GET /api/firejail/jails -> 200 */
+			assert(http_req_local(aport, "GET", "/api/firejail/jails", "kali.best", bridge_cookie_hdr,
+			                      NULL, resp, sizeof(resp)) == 200);
+
+			/* GET /api/sync/devices returns bridged device */
+			assert(http_req_local(aport, "GET", "/api/sync/devices", "kali.best", bearer_hdr,
+			                      NULL, resp, sizeof(resp)) == 200);
+			assert(strstr(resp, dev_id) != NULL);
+			assert(strstr(resp, "Test Phone") != NULL);
+
+			/* Revoke device cleanly */
+			char rev_body[128];
+			snprintf(rev_body, sizeof(rev_body), "{\"id\":\"%s\"}", dev_id);
+			assert(http_req_local(aport, "POST", "/api/sync/devices/revoke", "kali.best", auth_json_hdr,
+			                      rev_body, resp, sizeof(resp)) == 200);
+			assert(strstr(resp, dev_id) == NULL);
+			assert(http_req_local(aport, "GET", "/api/sync/devices", "kali.best", bearer_hdr,
+			                      NULL, resp, sizeof(resp)) == 200);
+			assert(strstr(resp, dev_id) == NULL);
+
+			/* Redeem via full pair_url works too, then revoke all */
+			assert(http_req_local(aport, "POST", "/api/sync/qr-code", "kali.best", auth_json_hdr,
+			                      "{}", resp, sizeof(resp)) == 200);
+			char pair_url2[160] = "";
+			assert(extract_json_str(resp, "pair_url", pair_url2, sizeof(pair_url2)));
+			char url_redeem[256];
+			snprintf(url_redeem, sizeof(url_redeem), "{\"enroll_code\":\"%s\",\"label\":\"Laptop\"}", pair_url2);
+			assert(http_req_local(aport, "POST", "/api/sync/qr-redeem", "kali.best", redeem_hdrs,
+			                      url_redeem, resp, sizeof(resp)) == 200);
+			assert(http_req_local(aport, "POST", "/api/sync/devices/revoke", "kali.best", auth_json_hdr,
+			                      "{\"all\":true}", resp, sizeof(resp)) == 200);
+			assert(strstr(resp, "\"devices\":[]") != NULL);
+
+			/* Rate limit on qr-redeem: 5 fails -> 6th returns 429 */
+			const char *qrl_hdrs = "X-Real-IP: 198.51.100.88\r\nOrigin: https://kali.best\r\nContent-Type: application/json\r\n";
+			for (int i = 0; i < 5; i++) {
+				assert(http_req_local(aport, "POST", "/api/sync/qr-redeem", "kali.best", qrl_hdrs,
+				                      "{\"pair_code\":\"AAAA-2222\"}", resp, sizeof(resp)) == 400);
+			}
+			assert(http_req_local(aport, "POST", "/api/sync/qr-redeem", "kali.best", qrl_hdrs,
+			                      "{\"pair_code\":\"AAAA-2222\"}", resp, sizeof(resp)) == 429);
+		}
+
 		kill(achild, SIGTERM);
 		int ast = 0;
 		waitpid(achild, &ast, 0);
+		unlink(bridged_test_path);
 	}
 
 	kill(child, SIGTERM);
@@ -2137,6 +2285,6 @@ int main(void) {
 	unlink(prompt_test_path);
 	unlink(jails_test_path);
 
-	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok plugin_assets=ok wave63_owner_auth=ok\n");
+	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok plugin_assets=ok wave63_owner_auth=ok wave67_qr_bridge=ok\n");
 	return 0;
 }

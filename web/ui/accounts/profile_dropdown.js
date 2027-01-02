@@ -313,7 +313,25 @@
       "#agy-account-menu .agy-menu-submenu[data-side='left']::before{left:auto;right:-18px;}" +
       "#agy-account-menu .agy-menu-item-wrap[data-open='1']>.agy-menu-submenu{display:flex;animation:csg-acct-sub-in 160ms cubic-bezier(0.34,1.35,0.64,1) both;}" +
       "#agy-account-menu .agy-menu-item-wrap[data-open='1']>.agy-menu-submenu[data-side='left']{animation:csg-acct-sub-in-left 160ms cubic-bezier(0.34,1.35,0.64,1) both;}" +
-      "@media (prefers-reduced-motion:reduce){#agy-account-menu,#agy-account-menu .agy-menu-submenu,#agy-account-menu .agy-menu-item,#agy-account-menu .agy-menu-item-chev,.agy-usage-acct-row,[data-agy-usage-popover='1'],button#sidebar-account-footer-button.agy-button,button#sidebar-account-footer-button .agy-sidebar-profile-chevron{animation:none !important;transition:none !important;}}" +
+      "@media (prefers-reduced-motion:reduce){#agy-account-menu,#agy-account-menu .agy-menu-submenu,#agy-account-menu .agy-menu-item,#agy-account-menu .agy-menu-item-chev,.agy-usage-acct-row,[data-agy-usage-popover='1'],button#sidebar-account-footer-button.agy-button,button#sidebar-account-footer-button .agy-sidebar-profile-chevron,#csg-bridge-device-backdrop,#csg-bridge-device-modal{animation:none !important;transition:none !important;}}" +
+      "@keyframes csg-bridge-fade-in{from{opacity:0;}to{opacity:1;}}" +
+      "@keyframes csg-bridge-pop-in{from{opacity:0;transform:translate3d(0,10px,0) scale(0.97);}to{opacity:1;transform:none;}}" +
+      "#csg-bridge-device-backdrop{position:fixed;inset:0;z-index:2147483500;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,0,10,0.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:csg-bridge-fade-in 140ms ease both;}" +
+      "#csg-bridge-device-modal{width:100%;max-width:400px;background:rgba(18,0,16,0.90);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(214,0,108,0.34);border-radius:14px;padding:24px;color:#ececef;box-shadow:0 24px 64px rgba(0,0,0,0.65),inset 0 1px 0 rgba(255,255,255,0.06);font-family:var(--font-sans,'Google Sans Flex','Google Sans',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif);box-sizing:border-box;animation:csg-bridge-pop-in 160ms cubic-bezier(0.34,1.35,0.64,1) both;}" +
+      "#csg-bridge-device-modal .csg-bridge-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;}" +
+      "#csg-bridge-device-modal .csg-bridge-title{margin:0;font-size:17px;font-weight:600;letter-spacing:-0.01em;color:#ececef;}" +
+      "#csg-bridge-device-modal .csg-bridge-close{width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:#a8a4b0;font-size:18px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}" +
+      "#csg-bridge-device-modal .csg-bridge-close:hover{background:rgba(255,255,255,0.09);color:#ececef;}" +
+      "#csg-bridge-device-modal .csg-bridge-sub{margin:0 0 18px;font-size:13px;line-height:1.45;color:#a8a4b0;}" +
+      "#csg-bridge-device-modal label{display:block;font-size:12px;font-weight:500;color:#c9c5d2;margin:0 0 6px;}" +
+      "#csg-bridge-device-modal input{width:100%;padding:10px 12px;margin:0 0 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:#05000a;color:#ececef;font-size:14px;font-family:inherit;outline:none;box-sizing:border-box;}" +
+      "#csg-bridge-device-modal input[data-testid='bridge-code-input']{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;letter-spacing:0.06em;}" +
+      "#csg-bridge-device-modal input:focus{border-color:#d6006c;box-shadow:0 0 0 2px rgba(214,0,108,0.28);}" +
+      "#csg-bridge-device-modal .csg-bridge-submit{width:100%;padding:10px 14px;border:0;border-radius:8px;background:#d6006c;color:#ffffff;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;transition:background-color 120ms ease,opacity 120ms ease;}" +
+      "#csg-bridge-device-modal .csg-bridge-submit:hover{background:#ff1a88;}" +
+      "#csg-bridge-device-modal .csg-bridge-submit:disabled{opacity:0.6;cursor:default;}" +
+      "#csg-bridge-device-modal .csg-bridge-err{margin-top:10px;min-height:18px;font-size:12px;line-height:1.4;color:#ff6b9d;}" +
+      "#csg-bridge-device-modal .csg-bridge-ok{color:#6ee7b7;}" +
       "#agy-account-menu .agy-menu-submenu.agy-menu-usage-submenu{min-width:340px;width:max-content;max-width:min(560px,calc(100vw - 24px));max-height:min(72vh,520px);padding:8px;}" +
       "#agy-account-menu .agy-menu-usage-loading,[data-agy-usage-popover='1'] .agy-menu-usage-loading{padding:8px 10px;font-size:12px;color:var(--muted-foreground,var(--agy-theme-fg-muted,#87888F));}" +
       ".agy-usage-matrix{display:flex;flex-direction:column;gap:2px;padding:4px 2px 2px;min-width:340px;max-width:min(560px,calc(100vw - 40px));}" +
@@ -2276,19 +2294,23 @@
       const syncBtn = makeSimpleRow("Sync", () => {
         closeMenu();
         closeMobileDrawerIfOpen();
+        if (isNonLoopbackUnauth(active)) {
+          openBridgeDeviceModal();
+          return;
+        }
         openQrSyncSafe("account-menu");
       }, "account-menu-sync-button");
       syncBtn.setAttribute("data-testid", "account-menu-sync-button");
       list2.appendChild(syncBtn);
 
-      if (isNonLoopbackHost() && (!active || active.provider === "guest" || active.provider === "puter")) {
-        const ownerLoginBtn = makeSimpleRow("Owner Sign In", () => {
+      if (isNonLoopbackUnauth(active)) {
+        const bridgeBtn = makeSimpleRow("Bridge Device (QR / Code)", () => {
           closeMenu();
           closeMobileDrawerIfOpen();
-          window.location.assign("/owner-login");
-        }, "account-menu-owner-login-button");
-        ownerLoginBtn.setAttribute("data-testid", "account-menu-owner-login-button");
-        list2.appendChild(ownerLoginBtn);
+          openBridgeDeviceModal();
+        }, "account-menu-bridge-device-button");
+        bridgeBtn.setAttribute("data-testid", "account-menu-bridge-device-button");
+        list2.appendChild(bridgeBtn);
       }
 
       menu.appendChild(list2);
@@ -2775,6 +2797,185 @@
     return api;
   }
 
+  let ownerAuthKnown = null;
+  let ownerAuthProbeStarted = false;
+
+  function probeOwnerAuthStatus() {
+    if (!isNonLoopbackHost() || ownerAuthProbeStarted) return;
+    ownerAuthProbeStarted = true;
+    try {
+      fetch("/api/auth/owner-status", { credentials: "include", cache: "no-store" })
+        .then((res) => (res && res.ok ? res.json().catch(() => null) : null))
+        .then((data) => {
+          if (data && typeof data.authenticated === "boolean") {
+            ownerAuthKnown = data.authenticated;
+          }
+        })
+        .catch(() => {});
+    } catch (_e) {}
+  }
+
+  function isNonLoopbackUnauth(active) {
+    if (!isNonLoopbackHost()) return false;
+    if (ownerAuthKnown === true) return false;
+    if (ownerAuthKnown === false) return true;
+    const ssr = typeof window !== "undefined" ? window.__CSG_SSR_STATE__ : null;
+    if (ssr && ssr.authenticated === true) return false;
+    return !active || active.provider === "guest" || active.provider === "puter";
+  }
+
+  function closeBridgeDeviceModal() {
+    const existing = document.getElementById("csg-bridge-device-backdrop");
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+    if (typeof window._csgBridgeEscHandler === "function") {
+      document.removeEventListener("keydown", window._csgBridgeEscHandler, true);
+      window._csgBridgeEscHandler = null;
+    }
+  }
+
+  function openBridgeDeviceModal() {
+    ensureStyles();
+    closeBridgeDeviceModal();
+
+    const backdrop = document.createElement("div");
+    backdrop.id = "csg-bridge-device-backdrop";
+    backdrop.setAttribute("role", "presentation");
+
+    const modal = document.createElement("div");
+    modal.id = "csg-bridge-device-modal";
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-labelledby", "csg-bridge-device-title");
+    modal.setAttribute("data-testid", "bridge-device-modal");
+
+    const head = document.createElement("div");
+    head.className = "csg-bridge-head";
+    const title = document.createElement("h2");
+    title.id = "csg-bridge-device-title";
+    title.className = "csg-bridge-title";
+    title.textContent = "Bridge Device";
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "csg-bridge-close";
+    closeBtn.setAttribute("aria-label", "Close");
+    closeBtn.textContent = "x";
+    closeBtn.addEventListener("click", closeBridgeDeviceModal);
+    head.appendChild(title);
+    head.appendChild(closeBtn);
+
+    const sub = document.createElement("p");
+    sub.className = "csg-bridge-sub";
+    sub.textContent = "Enter an 8-character pairing code or paste a QR link from a trusted device.";
+
+    const form = document.createElement("form");
+    form.setAttribute("autocomplete", "off");
+
+    const codeLabel = document.createElement("label");
+    codeLabel.setAttribute("for", "csg-bridge-code-input");
+    codeLabel.textContent = "Pairing code or link";
+    const codeInput = document.createElement("input");
+    codeInput.id = "csg-bridge-code-input";
+    codeInput.type = "text";
+    codeInput.required = true;
+    codeInput.placeholder = "XXXX-XXXX or https://kali.best/?pair=...";
+    codeInput.setAttribute("spellcheck", "false");
+    codeInput.setAttribute("autocomplete", "off");
+    codeInput.setAttribute("data-testid", "bridge-code-input");
+
+    const labelLabel = document.createElement("label");
+    labelLabel.setAttribute("for", "csg-bridge-label-input");
+    labelLabel.textContent = "Device label (optional)";
+    const labelInput = document.createElement("input");
+    labelInput.id = "csg-bridge-label-input";
+    labelInput.type = "text";
+    labelInput.maxLength = 63;
+    const defaultLabel = (typeof navigator !== "undefined" && navigator.platform) ? String(navigator.platform) : "Browser";
+    labelInput.placeholder = defaultLabel;
+    labelInput.setAttribute("autocomplete", "off");
+    labelInput.setAttribute("data-testid", "bridge-label-input");
+
+    const submitBtn = document.createElement("button");
+    submitBtn.type = "submit";
+    submitBtn.className = "csg-bridge-submit";
+    submitBtn.textContent = "Bridge Device";
+    submitBtn.setAttribute("data-testid", "bridge-submit-button");
+
+    const errBox = document.createElement("div");
+    errBox.className = "csg-bridge-err";
+    errBox.setAttribute("role", "alert");
+    errBox.setAttribute("data-testid", "bridge-error");
+
+    form.appendChild(codeLabel);
+    form.appendChild(codeInput);
+    form.appendChild(labelLabel);
+    form.appendChild(labelInput);
+    form.appendChild(submitBtn);
+    form.appendChild(errBox);
+
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const rawCode = String(codeInput.value || "").trim();
+      const rawLabel = String(labelInput.value || "").trim() || defaultLabel;
+      errBox.className = "csg-bridge-err";
+      errBox.textContent = "";
+      if (!rawCode) {
+        errBox.textContent = "Enter a pairing code or QR link.";
+        codeInput.focus();
+        return;
+      }
+      const isLinkOrHex = rawCode.indexOf("pair=") !== -1 || /^[0-9a-fA-F]{32}$/.test(rawCode);
+      const bodyPayload = isLinkOrHex
+        ? { enroll_code: rawCode, label: rawLabel }
+        : { pair_code: rawCode, label: rawLabel };
+      submitBtn.disabled = true;
+      try {
+        const res = await fetch("/api/sync/qr-redeem", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(bodyPayload)
+        });
+        if (res && res.ok) {
+          ownerAuthKnown = true;
+          errBox.className = "csg-bridge-err csg-bridge-ok";
+          errBox.textContent = "Device bridged. Loading workspace...";
+          window.location.assign("/");
+          return;
+        }
+        if (res && res.status === 429) {
+          errBox.textContent = "Too many attempts. Try again in 60 seconds.";
+        } else {
+          errBox.textContent = "Invalid, expired, or already used pairing code.";
+        }
+      } catch (_e) {
+        errBox.textContent = "Network error while bridging this device.";
+      } finally {
+        submitBtn.disabled = false;
+        codeInput.focus();
+      }
+    });
+
+    modal.appendChild(head);
+    modal.appendChild(sub);
+    modal.appendChild(form);
+    backdrop.appendChild(modal);
+
+    backdrop.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) closeBridgeDeviceModal();
+    });
+    const onEsc = (ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        closeBridgeDeviceModal();
+      }
+    };
+    window._csgBridgeEscHandler = onEsc;
+    document.addEventListener("keydown", onEsc, true);
+
+    document.body.appendChild(backdrop);
+    try { codeInput.focus(); } catch (_e) {}
+  }
+
   let qrSyncOpening = false;
   function openQrSyncSafe(source) {
     if (typeof window.csgOpenQrSync === "function" && !window.csgOpenQrSync._csgLazyShim) {
@@ -2809,6 +3010,7 @@
   }
 
   window.csgMountProfileDropdown = mountProfileDropdown;
+  window.csgOpenBridgeDeviceModal = openBridgeDeviceModal;
   window.CSGProfileDropdown = window.CSGProfileDropdown || {
     open: () => {
       const api = mountProfileDropdown();
@@ -2851,11 +3053,13 @@
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
+      probeOwnerAuthStatus();
       bootSavedAppearance();
       mountProfileDropdown();
       bindTitlebarUsageClock();
     });
   } else {
+    probeOwnerAuthStatus();
     bootSavedAppearance();
     mountProfileDropdown();
     bindTitlebarUsageClock();
