@@ -23,12 +23,23 @@ extern "C" {
 #define CSG_MCP_MAX_TOOLS        160u
 #define CSG_MCP_TOOL_NAME_MAX    64u
 #define CSG_MCP_SERVER_NAME_MAX  64u
+#define CSG_MCP_MAX_SERVERS      16u
+#define CSG_MCP_MAX_RESOURCES    64u
+#define CSG_MCP_URI_MAX          256u
+#define CSG_MCP_ARGS_MAX         65536u
+#define CSG_MCP_REQ_BUF_MAX      66560u
 #define CSG_MCP_RESULT_MAX       4096u
 #define CSG_MCP_LINE_BUF_MAX     131072u
 
 typedef struct csg_mcp_tool_info {
 	char name[CSG_MCP_TOOL_NAME_MAX];
 } csg_mcp_tool_info_t;
+
+typedef struct csg_mcp_resource_info {
+	char uri[CSG_MCP_URI_MAX];
+	char name[CSG_MCP_TOOL_NAME_MAX];
+	char mime_type[64];
+} csg_mcp_resource_info_t;
 
 typedef struct csg_mcp_client {
 	int                  pid;
@@ -42,9 +53,22 @@ typedef struct csg_mcp_client {
 	uint32_t             tool_count;
 	uint32_t             calls_completed;
 	uint32_t             calls_failed;
-	/* Reusable line buffer (zero per-call malloc) */
+	/* Reusable buffers (zero per-call malloc) */
+	char                 args_buf[CSG_MCP_ARGS_MAX];
+	char                 req_buf[CSG_MCP_REQ_BUF_MAX];
 	char                 line_buf[CSG_MCP_LINE_BUF_MAX];
 } csg_mcp_client_t;
+
+typedef struct csg_mcp_server_entry {
+	bool              in_use;
+	char              name[CSG_MCP_SERVER_NAME_MAX];
+	csg_mcp_client_t *client;
+} csg_mcp_server_entry_t;
+
+typedef struct csg_mcp_registry {
+	csg_mcp_server_entry_t entries[CSG_MCP_MAX_SERVERS];
+	uint32_t               count;
+} csg_mcp_registry_t;
 
 void csg_mcp_client_init(csg_mcp_client_t *m);
 
@@ -78,6 +102,43 @@ bool csg_mcp_client_call_tool(
 );
 
 void csg_mcp_client_disconnect(csg_mcp_client_t *m);
+
+/* Multi-server stdio registry (<= CSG_MCP_MAX_SERVERS named entries) */
+void csg_mcp_registry_init(csg_mcp_registry_t *reg);
+bool csg_mcp_registry_register(csg_mcp_registry_t *reg, const char *name, csg_mcp_client_t *client);
+bool csg_mcp_registry_unregister(csg_mcp_registry_t *reg, const char *name);
+csg_mcp_client_t *csg_mcp_registry_find(const csg_mcp_registry_t *reg, const char *name);
+uint32_t csg_mcp_registry_count(const csg_mcp_registry_t *reg);
+
+/* JSON-RPC 2.0 resources/list and resources/read formatting, parsing, and stdio helpers */
+size_t csg_mcp_format_resources_list_req(uint32_t id, char *out, size_t cap);
+uint32_t csg_mcp_parse_resources_list_resp(
+	const char *json,
+	csg_mcp_resource_info_t *out,
+	uint32_t max_out
+);
+size_t csg_mcp_format_resources_read_req(uint32_t id, const char *uri, char *out, size_t cap);
+bool csg_mcp_parse_resources_read_resp(
+	const char *json,
+	char *text_out,
+	size_t text_cap,
+	char *mime_out,
+	size_t mime_cap
+);
+bool csg_mcp_client_list_resources(
+	csg_mcp_client_t *m,
+	csg_mcp_resource_info_t *out,
+	uint32_t max_out,
+	uint32_t *count_out
+);
+bool csg_mcp_client_read_resource(
+	csg_mcp_client_t *m,
+	const char *uri,
+	char *text_out,
+	size_t text_cap,
+	char *mime_out,
+	size_t mime_cap
+);
 
 /*
  * Orchestrator tool executor callback adapter: wire directly into

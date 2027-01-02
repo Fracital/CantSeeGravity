@@ -3758,16 +3758,16 @@ int dm_daemon_init(dm_daemon_t *d, const dm_config_t *cfg) {
     }
 
     {
-        /* Keep default 1 for compatibility with legacy callers and test_darkmatter_daemon.c
-         * (which send X-CSG-CSRF: 1). Set DM_ALLOW_LEGACY_CSRF=0 to require the random token. */
+        /* Secure by default: require the per-session CSRF token unless DM_ALLOW_LEGACY_CSRF=1
+         * is explicitly set to opt into legacy static "X-CSG-CSRF: 1" compatibility. */
         const char *legacy_env = getenv("DM_ALLOW_LEGACY_CSRF");
         const char *csrf_env = getenv("DM_DAEMON_CSRF_TOKEN");
-        if (legacy_env && (strcmp(legacy_env, "0") == 0 ||
-                           dm_strcasecmp(legacy_env, "false") == 0 ||
-                           dm_strcasecmp(legacy_env, "no") == 0)) {
-            d->allow_legacy_csrf = 0;
-        } else {
+        if (legacy_env && (strcmp(legacy_env, "1") == 0 ||
+                           dm_strcasecmp(legacy_env, "true") == 0 ||
+                           dm_strcasecmp(legacy_env, "yes") == 0)) {
             d->allow_legacy_csrf = 1;
+        } else {
+            d->allow_legacy_csrf = 0;
         }
         if (csrf_env && csrf_env[0]) {
             size_t tlen = strlen(csrf_env);

@@ -384,12 +384,112 @@ static void test_all_24_antigravity_tools(void) {
 	assert(!csg_orch_agy_tool_exists("nonexistent_tool"));
 }
 
+static void test_delete_agent_message(void) {
+	csg_orch_client_t cli;
+	csg_orch_client_init(&cli, NULL, NULL, NULL);
+
+	assert(csg_orch_delete_agent_message(NULL, 0u) == CSG_ERR_INVALID);
+	assert(csg_orch_delete_agent_message(&cli, 0u) == CSG_ERR_STATE);
+
+	cli.step_count = 3u;
+	cli.steps[0].step_index = 10u;
+	snprintf(cli.steps[0].text, sizeof(cli.steps[0].text), "first");
+	cli.steps[1].step_index = 20u;
+	snprintf(cli.steps[1].text, sizeof(cli.steps[1].text), "second");
+	cli.steps[2].step_index = 30u;
+	snprintf(cli.steps[2].text, sizeof(cli.steps[2].text), "third");
+	cli.has_pending_approval = true;
+	cli.pending_approval_step = 20u;
+
+	assert(csg_orch_delete_agent_message(&cli, 99u) == CSG_ERR_STATE);
+	assert(cli.step_count == 3u);
+
+	assert(csg_orch_delete_agent_message(&cli, 20u) == CSG_OK);
+	assert(cli.step_count == 2u);
+	assert(!cli.has_pending_approval);
+	assert(cli.steps[0].step_index == 10u && strcmp(cli.steps[0].text, "first") == 0);
+	assert(cli.steps[1].step_index == 30u && strcmp(cli.steps[1].text, "third") == 0);
+	assert(cli.steps[2].step_index == 0u && cli.steps[2].text[0] == '\0');
+
+	assert(csg_orch_delete_agent_message(&cli, 10u) == CSG_OK);
+	assert(csg_orch_delete_agent_message(&cli, 30u) == CSG_OK);
+	assert(cli.step_count == 0u);
+}
+
+typedef struct {
+	uint32_t count;
+	bool     saw_text;
+	bool     saw_sig;
+	bool     saw_fc;
+	bool     saw_done;
+	char     text[CSG_ORCH_TEXT_MAX];
+	char     sig[CSG_ORCH_SSE_SIG_MAX];
+	char     fc_name[CSG_ORCH_TOOL_NAME_MAX];
+	char     fc_args[CSG_ORCH_SSE_CALL_MAX];
+} sse_obs_t;
+
+static void on_sse_delta(const csg_orch_sse_delta_t *d, void *ud) {
+	sse_obs_t *o = (sse_obs_t *)ud;
+	o->count++;
+	if (d->has_text) {
+		o->saw_text = true;
+		size_t cur = strlen(o->text);
+		snprintf(o->text + cur, sizeof(o->text) - cur, "%s", d->text);
+	}
+	if (d->has_thought_signature) {
+		o->saw_sig = true;
+		snprintf(o->sig, sizeof(o->sig), "%s", d->thought_signature);
+	}
+	if (d->has_function_call) {
+		o->saw_fc = true;
+		snprintf(o->fc_name, sizeof(o->fc_name), "%s", d->function_call_name);
+		snprintf(o->fc_args, sizeof(o->fc_args), "%s", d->function_call_args);
+	}
+	if (d->is_done) {
+		o->saw_done = true;
+	}
+}
+
+static void test_sse_incremental_parser(void) {
+	static csg_orch_sse_parser_t p;
+	sse_obs_t obs;
+	memset(&obs, 0, sizeof(obs));
+	csg_orch_sse_parser_init(&p, on_sse_delta, &obs);
+
+	/* Split JSON + \n\n boundary across two feeds */
+	static const char c1[] = "data: {\"text\":\"Hello, ";
+	static const char c2[] = "world!\"}\n";
+	static const char c3[] = "\ndata: {\"thoughtSignature\":\"sig-abc-123\"}\r\n\r\n";
+	/* Split \r\n\r\n boundary and functionCall payload */
+	static const char c4[] = "data: {\"functionCall\":{\"name\":\"read_file\",\"args\":{\"path\":\"a.c\"}}}\r\n\r";
+	static const char c5[] = "\ndata: [DONE]\n\n";
+
+	assert(csg_orch_sse_feed_chunk(&p, c1, sizeof(c1) - 1u) == 0);
+	assert(csg_orch_sse_feed_chunk(&p, c2, sizeof(c2) - 1u) == 0);
+	assert(csg_orch_sse_feed_chunk(&p, c3, sizeof(c3) - 1u) == 2);
+	assert(csg_orch_sse_feed_chunk(&p, c4, sizeof(c4) - 1u) == 0);
+	assert(csg_orch_sse_feed_chunk(&p, c5, sizeof(c5) - 1u) == 2);
+
+	assert(p.done && obs.saw_done);
+	assert(obs.saw_text && strcmp(obs.text, "Hello, world!") == 0);
+	assert(obs.saw_sig && strcmp(obs.sig, "sig-abc-123") == 0);
+	assert(obs.saw_fc && strcmp(obs.fc_name, "read_file") == 0);
+	assert(strcmp(obs.fc_args, "{\"path\":\"a.c\"}") == 0);
+	assert(p.events_parsed == 4u && obs.count == 4u);
+
+	/* Bounds check: oversized chunk returns -1 */
+	assert(csg_orch_sse_feed_chunk(&p, "x", CSG_ORCH_SSE_BUF_MAX) == -1);
+	assert(csg_orch_sse_feed_chunk(NULL, "x", 1u) == -1);
+}
+
 int main(void) {
 	test_wire_codec();
 	test_lifecycle_mem_and_rotation();
 	test_udp_transport_and_cancel();
 	test_roles_bindings_and_harness_dispatch();
 	test_all_24_antigravity_tools();
-	printf("PASS test_orchestrator wire=ok mem_lifecycle=ok rotation=ok udp_cancel=ok roles_bind_harness=ok agy_tools=24 allocs=0\n");
+	test_delete_agent_message();
+	test_sse_incremental_parser();
+	printf("PASS test_orchestrator wire=ok mem_lifecycle=ok rotation=ok udp_cancel=ok roles_bind_harness=ok agy_tools=24 delete_msg=ok sse=ok allocs=0\n");
 	return 0;
 }

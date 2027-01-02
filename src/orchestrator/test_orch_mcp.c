@@ -31,7 +31,92 @@ static void on_mcp_update(const csg_orch_state_update_t *u, void *ud) {
 	}
 }
 
+static void test_registry_and_resources_and_caps(void) {
+	assert(CSG_MCP_ARGS_MAX == 65536u);
+	assert(CSG_MCP_MAX_SERVERS == 16u);
+
+	static csg_mcp_client_t clients[CSG_MCP_MAX_SERVERS + 1u];
+	for (uint32_t i = 0u; i <= CSG_MCP_MAX_SERVERS; i++) {
+		csg_mcp_client_init(&clients[i]);
+	}
+	assert(sizeof(clients[0].args_buf) == 65536u);
+
+	csg_mcp_registry_t reg;
+	csg_mcp_registry_init(&reg);
+	assert(csg_mcp_registry_count(&reg) == 0u);
+	assert(!csg_mcp_registry_register(&reg, "", &clients[0]));
+	assert(!csg_mcp_registry_register(&reg, "bad", NULL));
+
+	for (uint32_t i = 0u; i < CSG_MCP_MAX_SERVERS; i++) {
+		char name[32];
+		snprintf(name, sizeof(name), "srv-%u", i);
+		assert(csg_mcp_registry_register(&reg, name, &clients[i]));
+	}
+	assert(csg_mcp_registry_count(&reg) == CSG_MCP_MAX_SERVERS);
+	assert(!csg_mcp_registry_register(&reg, "overflow", &clients[CSG_MCP_MAX_SERVERS]));
+
+	/* Updating existing name succeeds without changing count */
+	assert(csg_mcp_registry_register(&reg, "srv-0", &clients[CSG_MCP_MAX_SERVERS]));
+	assert(csg_mcp_registry_count(&reg) == CSG_MCP_MAX_SERVERS);
+	assert(csg_mcp_registry_find(&reg, "srv-0") == &clients[CSG_MCP_MAX_SERVERS]);
+	assert(csg_mcp_registry_find(&reg, "srv-7") == &clients[7]);
+	assert(csg_mcp_registry_find(&reg, "missing") == NULL);
+
+	assert(csg_mcp_registry_unregister(&reg, "srv-0"));
+	assert(csg_mcp_registry_count(&reg) == CSG_MCP_MAX_SERVERS - 1u);
+	assert(!csg_mcp_registry_unregister(&reg, "srv-0"));
+	assert(csg_mcp_registry_find(&reg, "srv-0") == NULL);
+
+	/* resources/list JSON-RPC 2.0 format & parse */
+	char req_buf[512];
+	size_t rlen = csg_mcp_format_resources_list_req(42u, req_buf, sizeof(req_buf));
+	assert(rlen > 0u);
+	assert(strstr(req_buf, "\"id\":42") != NULL);
+	assert(strstr(req_buf, "\"method\":\"resources/list\"") != NULL);
+
+	static const char k_list_resp[] =
+		"{\"jsonrpc\":\"2.0\",\"id\":42,\"result\":{\"resources\":["
+		"{\"uri\":\"file:///tmp/a.txt\",\"name\":\"a.txt\",\"mimeType\":\"text/plain\"},"
+		"{\"uri\":\"csg://docs/spec\",\"name\":\"spec\",\"mimeType\":\"application/json\"}"
+		"]}}";
+	csg_mcp_resource_info_t res[4];
+	uint32_t nres = csg_mcp_parse_resources_list_resp(k_list_resp, res, 4u);
+	assert(nres == 2u);
+	assert(strcmp(res[0].uri, "file:///tmp/a.txt") == 0);
+	assert(strcmp(res[0].name, "a.txt") == 0);
+	assert(strcmp(res[0].mime_type, "text/plain") == 0);
+	assert(strcmp(res[1].uri, "csg://docs/spec") == 0);
+	assert(strcmp(res[1].mime_type, "application/json") == 0);
+
+	/* Error response must yield 0 resources */
+	assert(csg_mcp_parse_resources_list_resp(
+		"{\"jsonrpc\":\"2.0\",\"id\":42,\"error\":{\"code\":-32601,\"message\":\"no\"}}",
+		res, 4u) == 0u);
+
+	/* resources/read JSON-RPC 2.0 format & parse */
+	rlen = csg_mcp_format_resources_read_req(43u, "file:///tmp/a.txt", req_buf, sizeof(req_buf));
+	assert(rlen > 0u);
+	assert(strstr(req_buf, "\"id\":43") != NULL);
+	assert(strstr(req_buf, "\"method\":\"resources/read\"") != NULL);
+	assert(strstr(req_buf, "\"uri\":\"file:///tmp/a.txt\"") != NULL);
+
+	static const char k_read_resp[] =
+		"{\"jsonrpc\":\"2.0\",\"id\":43,\"result\":{\"contents\":["
+		"{\"uri\":\"file:///tmp/a.txt\",\"mimeType\":\"text/plain\",\"text\":\"hello\\nworld\"}"
+		"]}}";
+	char rtext[128];
+	char rmime[64];
+	assert(csg_mcp_parse_resources_read_resp(k_read_resp, rtext, sizeof(rtext), rmime, sizeof(rmime)));
+	assert(strcmp(rtext, "hello\nworld") == 0);
+	assert(strcmp(rmime, "text/plain") == 0);
+	assert(!csg_mcp_parse_resources_read_resp(
+		"{\"jsonrpc\":\"2.0\",\"id\":43,\"error\":{\"code\":-32002,\"message\":\"missing\"}}",
+		rtext, sizeof(rtext), rmime, sizeof(rmime)));
+}
+
 int main(int argc, char **argv) {
+	test_registry_and_resources_and_caps();
+
 	bool emit_ndjson = false;
 	const char *mcp_bin = "/home/dev/.local/bin/holywisp-mcp";
 	for (int i = 1; i < argc; i++) {

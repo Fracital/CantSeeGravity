@@ -38,6 +38,13 @@ int csg_asm_utf8_validate(const uint8_t *buf, size_t len);
 size_t csg_asm_varint_decode(uint64_t *out, const uint8_t *buf, size_t len);
 const uint8_t *csg_asm_strcasestr_ascii(const uint8_t *haystack, size_t hlen,
                                         const uint8_t *needle, size_t nlen);
+size_t csg_asm_varint_encode(uint8_t *dst, uint64_t val);
+ptrdiff_t csg_asm_connect_frame_peek(const uint8_t *buf, size_t len,
+                                     uint8_t *out_flags, uint32_t *out_payload_len);
+size_t csg_asm_sse_find_event_end(const uint8_t *buf, size_t len);
+int csg_asm_memeq_avx2(const uint8_t *a, const uint8_t *b, size_t len);
+size_t csg_asm_json_escape_len(const uint8_t *src, size_t len);
+uint32_t csg_asm_crc32_ieee(uint32_t init, const uint8_t *buf, size_t len);
 
 #else
 
@@ -577,6 +584,91 @@ static inline const uint8_t *csg_asm_strcasestr_ascii(const uint8_t *haystack, s
     }
   }
   return NULL;
+}
+
+static inline size_t csg_asm_varint_encode(uint8_t *dst, uint64_t val) {
+  size_t n = 0u;
+  while (val >= 0x80u) {
+    dst[n++] = (uint8_t)((val & 0x7fu) | 0x80u);
+    val >>= 7;
+  }
+  dst[n++] = (uint8_t)val;
+  return n;
+}
+
+static inline ptrdiff_t csg_asm_connect_frame_peek(const uint8_t *buf, size_t len,
+                                                   uint8_t *out_flags,
+                                                   uint32_t *out_payload_len) {
+  if (len < 5u) {
+    return 0;
+  }
+  uint8_t flags = buf[0];
+  uint32_t payload_len = ((uint32_t)buf[1] << 24) |
+                         ((uint32_t)buf[2] << 16) |
+                         ((uint32_t)buf[3] << 8) |
+                         (uint32_t)buf[4];
+  if ((flags & 0xfcu) != 0u || payload_len > 0x7ffffffau) {
+    return -1;
+  }
+  if (out_flags != NULL) {
+    *out_flags = flags;
+  }
+  if (out_payload_len != NULL) {
+    *out_payload_len = payload_len;
+  }
+  return (ptrdiff_t)(5u + payload_len);
+}
+
+static inline size_t csg_asm_sse_find_event_end(const uint8_t *buf, size_t len) {
+  for (size_t i = 0u; i + 1u < len; ++i) {
+    if (buf[i] == (uint8_t)'\n' && buf[i + 1u] == (uint8_t)'\n') {
+      return i + 2u;
+    }
+    if (i + 3u < len &&
+        buf[i] == (uint8_t)'\r' && buf[i + 1u] == (uint8_t)'\n' &&
+        buf[i + 2u] == (uint8_t)'\r' && buf[i + 3u] == (uint8_t)'\n') {
+      return i + 4u;
+    }
+  }
+  return SIZE_MAX;
+}
+
+static inline int csg_asm_memeq_avx2(const uint8_t *a, const uint8_t *b, size_t len) {
+  for (size_t i = 0u; i < len; ++i) {
+    if (a[i] != b[i]) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static inline size_t csg_asm_json_escape_len(const uint8_t *src, size_t len) {
+  size_t total = 0u;
+  for (size_t i = 0u; i < len; ++i) {
+    uint8_t c = src[i];
+    if (c == (uint8_t)'"' || c == (uint8_t)'\\' ||
+        c == (uint8_t)'\b' || c == (uint8_t)'\f' ||
+        c == (uint8_t)'\n' || c == (uint8_t)'\r' || c == (uint8_t)'\t') {
+      total += 2u;
+    } else if (c < 0x20u) {
+      total += 6u;
+    } else {
+      total += 1u;
+    }
+  }
+  return total;
+}
+
+static inline uint32_t csg_asm_crc32_ieee(uint32_t init, const uint8_t *buf, size_t len) {
+  uint32_t crc = ~init;
+  for (size_t i = 0u; i < len; ++i) {
+    crc ^= (uint32_t)buf[i];
+    for (unsigned k = 0u; k < 8u; ++k) {
+      uint32_t mask = (uint32_t)-(int32_t)(crc & 1u);
+      crc = (crc >> 1) ^ (0xedb88320u & mask);
+    }
+  }
+  return ~crc;
 }
 
 #endif /* defined(__x86_64__) || defined(_M_X64) */

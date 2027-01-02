@@ -17573,6 +17573,11 @@ static bool try_handle_standalone_connect_ws(
 
 	/* RFC 6455 frame loop: dispatch occ JSON-over-WS ConnectRPC unary/stream frames. */
 	uint8_t fhdr[2];
+	char *frag_buf = NULL;
+	size_t frag_len = 0u;
+	uint8_t frag_opcode = 0u;
+	bool frag_active = false;
+	const size_t max_ws_msg = 65536u;
 	while (!g_stop) {
 		struct pollfd pfd;
 		pfd.fd = cfd;
@@ -17585,8 +17590,21 @@ static bool try_handle_standalone_connect_ws(
 			break;
 		}
 		if (recv(cfd, fhdr, 2u, MSG_WAITALL) != 2) break;
+		/* RFC 6455: RSV1..3 MUST be 0 when no extension is negotiated. */
+		if ((fhdr[0] & 0x70u) != 0u) {
+			uint8_t close_f[4] = {0x88u, 0x02u, 0x03u, 0xEAu};
+			(void)send_all(cfd, close_f, sizeof(close_f));
+			break;
+		}
+		bool fin = (fhdr[0] & 0x80u) != 0u;
 		uint8_t opcode = (uint8_t)(fhdr[0] & 0x0Fu);
 		bool masked = (fhdr[1] & 0x80u) != 0u;
+		/* RFC 6455: all client-to-server frames MUST be masked. */
+		if (!masked) {
+			uint8_t close_f[4] = {0x88u, 0x02u, 0x03u, 0xEAu};
+			(void)send_all(cfd, close_f, sizeof(close_f));
+			break;
+		}
 		uint64_t plen = (uint64_t)(fhdr[1] & 0x7Fu);
 		if (plen == 126u) {
 			uint8_t ext[2];
@@ -17599,16 +17617,22 @@ static bool try_handle_standalone_connect_ws(
 			for (size_t i = 0u; i < 8u; i++) plen = (plen << 8) | ext[i];
 			/* RFC 6455: most significant bit of 64-bit payload length MUST be 0. */
 			if ((plen >> 63) != 0u) {
-				uint8_t close_f[2] = {0x88u, 0x00u};
-				(void)send_all(cfd, close_f, 2u);
+				uint8_t close_f[4] = {0x88u, 0x02u, 0x03u, 0xEAu};
+				(void)send_all(cfd, close_f, sizeof(close_f));
 				break;
 			}
 		}
 		uint8_t mask[4] = {0, 0, 0, 0};
-		if (masked && recv(cfd, mask, 4u, MSG_WAITALL) != 4) break;
-		if (plen > 65536u) {
-			uint8_t close_f[2] = {0x88u, 0x00u};
-			(void)send_all(cfd, close_f, 2u);
+		if (recv(cfd, mask, 4u, MSG_WAITALL) != 4) break;
+		/* RFC 6455: control frames MUST NOT be fragmented and payload MUST be <= 125 bytes. */
+		if (opcode >= 0x08u && (!fin || plen > 125u)) {
+			uint8_t close_f[4] = {0x88u, 0x02u, 0x03u, 0xEAu};
+			(void)send_all(cfd, close_f, sizeof(close_f));
+			break;
+		}
+		if (plen > max_ws_msg) {
+			uint8_t close_f[4] = {0x88u, 0x02u, 0x03u, 0xF1u};
+			(void)send_all(cfd, close_f, sizeof(close_f));
 			break;
 		}
 		char *msg = (char *)malloc((size_t)plen + 1u);
@@ -17622,19 +17646,17 @@ static bool try_handle_standalone_connect_ws(
 				read_ok = false;
 				break;
 			}
-			if (masked) {
 #ifdef CSG_HAVE_ASM
-				uint32_t rot_mask = (uint32_t)mask[off & 3u] |
-				                    ((uint32_t)mask[(off + 1u) & 3u] << 8) |
-				                    ((uint32_t)mask[(off + 2u) & 3u] << 16) |
-				                    ((uint32_t)mask[(off + 3u) & 3u] << 24);
-				csg_asm_ws_unmask((uint8_t *)(msg + off), (size_t)r, rot_mask);
+			uint32_t rot_mask = (uint32_t)mask[off & 3u] |
+			                    ((uint32_t)mask[(off + 1u) & 3u] << 8) |
+			                    ((uint32_t)mask[(off + 2u) & 3u] << 16) |
+			                    ((uint32_t)mask[(off + 3u) & 3u] << 24);
+			csg_asm_ws_unmask((uint8_t *)(msg + off), (size_t)r, rot_mask);
 #else
-				for (ssize_t i = 0; i < r; i++) {
-					msg[off + (size_t)i] = (char)((uint8_t)msg[off + (size_t)i] ^ mask[(off + (size_t)i) & 3u]);
-				}
-#endif
+			for (ssize_t i = 0; i < r; i++) {
+				msg[off + (size_t)i] = (char)((uint8_t)msg[off + (size_t)i] ^ mask[(off + (size_t)i) & 3u]);
 			}
+#endif
 			off += (size_t)r;
 			rem -= (uint64_t)r;
 		}
@@ -17648,7 +17670,7 @@ static bool try_handle_standalone_connect_ws(
 			uint8_t close_f[2] = {0x88u, 0x00u};
 			(void)send_all(cfd, close_f, 2u);
 			break;
-		} else if (opcode == 0x09u && plen <= 125u) {
+		} else if (opcode == 0x09u) {
 			uint8_t pong[127];
 			pong[0] = 0x8Au;
 			pong[1] = (uint8_t)plen;
@@ -17656,7 +17678,63 @@ static bool try_handle_standalone_connect_ws(
 			free(msg);
 			if (!send_all(cfd, pong, (size_t)plen + 2u)) break;
 			continue;
-		} else if (opcode == 0x01u) {
+		} else if (opcode == 0x0Au) {
+			free(msg);
+			continue;
+		}
+		/* Handle fragmented data frames with bounded reassembly buffer. */
+		uint8_t eff_opcode = opcode;
+		if (opcode == 0x00u) {
+			if (!frag_active) {
+				free(msg);
+				uint8_t close_f[4] = {0x88u, 0x02u, 0x03u, 0xEAu};
+				(void)send_all(cfd, close_f, sizeof(close_f));
+				break;
+			}
+			if (frag_len + (size_t)plen > max_ws_msg) {
+				free(msg);
+				uint8_t close_f[4] = {0x88u, 0x02u, 0x03u, 0xF1u};
+				(void)send_all(cfd, close_f, sizeof(close_f));
+				break;
+			}
+			if (plen > 0u) {
+				char *nb = (char *)realloc(frag_buf, frag_len + (size_t)plen + 1u);
+				if (!nb) {
+					free(msg);
+					break;
+				}
+				frag_buf = nb;
+				memcpy(frag_buf + frag_len, msg, (size_t)plen);
+				frag_len += (size_t)plen;
+				frag_buf[frag_len] = '\0';
+			}
+			free(msg);
+			if (!fin) continue;
+			msg = frag_buf;
+			frag_buf = NULL;
+			frag_len = 0u;
+			eff_opcode = frag_opcode;
+			frag_active = false;
+			if (!msg) {
+				msg = (char *)calloc(1u, 1u);
+				if (!msg) break;
+			}
+		} else if (opcode == 0x01u || opcode == 0x02u) {
+			if (frag_active) {
+				free(msg);
+				uint8_t close_f[4] = {0x88u, 0x02u, 0x03u, 0xEAu};
+				(void)send_all(cfd, close_f, sizeof(close_f));
+				break;
+			}
+			if (!fin) {
+				frag_buf = msg;
+				frag_len = (size_t)plen;
+				frag_opcode = opcode;
+				frag_active = true;
+				continue;
+			}
+		}
+		if (eff_opcode == 0x01u) {
 			char stream_id[128] = "";
 			char ftype[32] = "";
 			char proc[256] = "";
@@ -17707,6 +17785,7 @@ static bool try_handle_standalone_connect_ws(
 		}
 		free(msg);
 	}
+	free(frag_buf);
 	return true;
 }
 
@@ -19477,7 +19556,7 @@ static void send_asm_caps_json(int cfd, bool is_head) {
 	int blen = snprintf(
 		body, sizeof(body),
 		"{\"ok\":true,\"asm\":true,\"caps\":%u,\"avx2\":%s,\"shani\":%s,\"sse42\":%s,\"aesni\":%s,"
-		"\"kernels\":18,\"wasmModules\":12}",
+		"\"kernels\":24,\"wasmModules\":15}",
 		(unsigned)caps,
 		avx2 ? "true" : "false",
 		shani ? "true" : "false",
@@ -19486,7 +19565,7 @@ static void send_asm_caps_json(int cfd, bool is_head) {
 #else
 	static const char body[] =
 		"{\"ok\":true,\"asm\":false,\"caps\":0,\"avx2\":false,\"shani\":false,\"sse42\":false,\"aesni\":false,"
-		"\"kernels\":18,\"wasmModules\":12}";
+		"\"kernels\":24,\"wasmModules\":15}";
 	int blen = (int)(sizeof(body) - 1u);
 #endif
 	if (blen < 0) blen = 0;
@@ -24958,6 +25037,13 @@ static void handle_client_fd_locked_impl(int cfd, const char *method, const char
 							dup2(devnull, STDIN_FILENO);
 							close(devnull);
 						}
+						unsetenv("CSG_OWNER_AUTH_SECRET");
+						unsetenv("ANTHROPIC_API_KEY");
+						unsetenv("OPENAI_API_KEY");
+						unsetenv("GEMINI_API_KEY");
+						unsetenv("CF_API_TOKEN");
+						unsetenv("CLOUDFLARE_API_TOKEN");
+						unsetenv("GH_TOKEN");
 						if (is_remote_ssh) {
 							execlp("ssh", "ssh",
 							       "-o", "BatchMode=yes",
@@ -24986,7 +25072,11 @@ static void handle_client_fd_locked_impl(int cfd, const char *method, const char
 						char *raw = (char *)malloc(cap + 1u);
 						size_t used = 0u;
 						bool timed_out = false;
-						uint64_t deadline = now_epoch_ms() + 10000ULL;
+						int timeout_ms = 10000;
+						(void)extract_json_int(body, "timeout_ms", &timeout_ms);
+						if (timeout_ms < 1000) timeout_ms = 1000;
+						if (timeout_ms > 30000) timeout_ms = 30000;
+						uint64_t deadline = now_epoch_ms() + (uint64_t)timeout_ms;
 						if (raw) {
 							raw[0] = '\0';
 							for (;;) {
@@ -26441,7 +26531,8 @@ static void handle_client_fd_locked_impl(int cfd, const char *method, const char
 				} else {
 					size_t rlen = 0u;
 					const csg_orch_rpc_route_t *rt = csg_orch_connectrpc_find(raw_path);
-					const char *ct = (rt && rt->is_server_stream)
+					bool is_stream = (rt && rt->is_server_stream);
+					const char *ct = is_stream
 						? "application/connect+proto"
 						: "application/proto";
 					csg_connect_status_t st = csg_orch_connectrpc_dispatch(
@@ -26449,6 +26540,34 @@ static void handle_client_fd_locked_impl(int cfd, const char *method, const char
 						(const uint8_t *)body, body_len,
 						rpc_resp, sizeof(rpc_resp), &rlen
 					);
+					if (is_stream && rlen > 0u) {
+#ifdef CSG_HAVE_ASM
+						uint8_t eflags = 0u;
+						uint32_t flen = 0u;
+						ptrdiff_t peek = csg_asm_connect_frame_peek(rpc_resp, rlen, &eflags, &flen);
+						bool has_env = (peek > 0 && (size_t)peek <= rlen && (eflags == 0x00u || eflags == 0x02u));
+#else
+						bool has_env = (rlen >= 5u && (rpc_resp[0] == 0x00u || rpc_resp[0] == 0x02u));
+						if (has_env) {
+							uint32_t flen = ((uint32_t)rpc_resp[1] << 24) |
+							                ((uint32_t)rpc_resp[2] << 16) |
+							                ((uint32_t)rpc_resp[3] << 8) |
+							                (uint32_t)rpc_resp[4];
+							if (5u + (size_t)flen > rlen) has_env = false;
+						}
+#endif
+						if (!has_env && rlen + 5u <= sizeof(rpc_resp)) {
+							memmove(rpc_resp + 5u, rpc_resp, rlen);
+							rpc_resp[0] = 0x00u;
+							rpc_resp[1] = (uint8_t)((rlen >> 24) & 0xFFu);
+							rpc_resp[2] = (uint8_t)((rlen >> 16) & 0xFFu);
+							rpc_resp[3] = (uint8_t)((rlen >> 8) & 0xFFu);
+							rpc_resp[4] = (uint8_t)(rlen & 0xFFu);
+							rlen += 5u;
+						}
+					} else if (!is_stream && rlen > 0u && rpc_resp[0] == '{') {
+						ct = "application/json; charset=utf-8";
+					}
 					memset(&hctx, 0, sizeof(hctx));
 					hctx.method = raw_path;
 					hctx.method_len = strlen(raw_path);

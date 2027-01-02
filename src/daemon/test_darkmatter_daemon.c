@@ -238,6 +238,9 @@ static void run_mock_ag_hub(int port_write_fd) {
     _exit(0);
 }
 
+static const char k_test_csrf_token[] =
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
 static dm_daemon_t g_child_daemon;
 
 static void run_daemon_child_opts(int port_write_fd, uint16_t hub_port, const char *state_dir,
@@ -247,6 +250,9 @@ static void run_daemon_child_opts(int port_write_fd, uint16_t hub_port, const ch
     (void)signal(SIGTERM, child_on_sig);
     (void)signal(SIGINT, child_on_sig);
     (void)signal(SIGPIPE, SIG_IGN);
+
+    (void)setenv("DM_DAEMON_CSRF_TOKEN", k_test_csrf_token, 1);
+    (void)unsetenv("DM_ALLOW_LEGACY_CSRF");
 
     dm_config_defaults(&cfg);
     cfg.listen_port = 0u; /* ephemeral */
@@ -476,6 +482,8 @@ static void test_local_mcp_bridge(void) {
         (void)signal(SIGTERM, child_on_sig);
         (void)signal(SIGINT, child_on_sig);
         (void)signal(SIGPIPE, SIG_IGN);
+        (void)setenv("DM_DAEMON_CSRF_TOKEN", k_test_csrf_token, 1);
+        (void)unsetenv("DM_ALLOW_LEGACY_CSRF");
         dm_config_defaults(&cfg);
         cfg.listen_port = 0u;
         cfg.disable_ipc = 1;
@@ -516,7 +524,7 @@ static void test_local_mcp_bridge(void) {
     /* Enroll a device token */
     (void)snprintf(req, sizeof(req),
                    "POST /api/sync/qr-code HTTP/1.1\r\nHost: 127.0.0.1:%u\r\n"
-                   "X-CSG-CSRF: 1\r\nContent-Length: 0\r\n\r\n", port);
+                   "X-CSG-CSRF: %s\r\nContent-Length: 0\r\n\r\n", port, k_test_csrf_token);
     check(http_req(port, req, resp, sizeof(resp)) > 0 &&
           extract_json_str(resp, "enroll_code", code, sizeof(code)) == 0,
           "mcp test qr-code mint");
@@ -562,18 +570,18 @@ static void test_local_mcp_bridge(void) {
 
         (void)snprintf(req, sizeof(req),
                        "POST /api/mcp/local/call HTTP/1.1\r\nHost: 127.0.0.1:%u\r\n"
-                       "Authorization: Bearer %s\r\nX-CSG-CSRF: 1\r\nSec-Fetch-Site: cross-site\r\n"
+                       "Authorization: Bearer %s\r\nX-CSG-CSRF: %s\r\nSec-Fetch-Site: cross-site\r\n"
                        "Content-Type: application/json\r\nContent-Length: %zu\r\n\r\n%s",
-                       port, token, sizeof(call_body) - 1u, call_body);
+                       port, token, k_test_csrf_token, sizeof(call_body) - 1u, call_body);
         check(http_req(port, req, resp, sizeof(resp)) > 0 && parse_status(resp) == 403,
               "mcp call cross-site -> 403");
 
         /* 4. Valid allowlisted stdio JSON-RPC call executes via execve and redacts secret env */
         (void)snprintf(req, sizeof(req),
                        "POST /api/mcp/local/call HTTP/1.1\r\nHost: 127.0.0.1:%u\r\n"
-                       "Authorization: Bearer %s\r\nX-CSG-CSRF: 1\r\n"
+                       "Authorization: Bearer %s\r\nX-CSG-CSRF: %s\r\n"
                        "Content-Type: application/json\r\nContent-Length: %zu\r\n\r\n%s",
-                       port, token, sizeof(call_body) - 1u, call_body);
+                       port, token, k_test_csrf_token, sizeof(call_body) - 1u, call_body);
         check(http_req(port, req, resp, sizeof(resp)) > 0 && parse_status(resp) == 200 &&
               strstr(resp, "\"jsonrpc\": \"2.0\"") != NULL &&
               strstr(resp, "\"ping\"") != NULL &&
@@ -589,25 +597,25 @@ static void test_local_mcp_bridge(void) {
         static const char bad3[] = "{\"server\":\"http-srv\",\"method\":\"tools/list\"}";
         (void)snprintf(req, sizeof(req),
                        "POST /api/mcp/local/call HTTP/1.1\r\nHost: 127.0.0.1:%u\r\n"
-                       "Authorization: Bearer %s\r\nX-CSG-CSRF: 1\r\n"
+                       "Authorization: Bearer %s\r\nX-CSG-CSRF: %s\r\n"
                        "Content-Type: application/json\r\nContent-Length: %zu\r\n\r\n%s",
-                       port, token, sizeof(bad1) - 1u, bad1);
+                       port, token, k_test_csrf_token, sizeof(bad1) - 1u, bad1);
         check(http_req(port, req, resp, sizeof(resp)) > 0 && parse_status(resp) == 404,
               "mcp call unlisted server -> 404");
 
         (void)snprintf(req, sizeof(req),
                        "POST /api/mcp/local/call HTTP/1.1\r\nHost: 127.0.0.1:%u\r\n"
-                       "Authorization: Bearer %s\r\nX-CSG-CSRF: 1\r\n"
+                       "Authorization: Bearer %s\r\nX-CSG-CSRF: %s\r\n"
                        "Content-Type: application/json\r\nContent-Length: %zu\r\n\r\n%s",
-                       port, token, sizeof(bad2) - 1u, bad2);
+                       port, token, k_test_csrf_token, sizeof(bad2) - 1u, bad2);
         check(http_req(port, req, resp, sizeof(resp)) > 0 && parse_status(resp) == 403,
               "mcp call disabled server -> 403");
 
         (void)snprintf(req, sizeof(req),
                        "POST /api/mcp/local/call HTTP/1.1\r\nHost: 127.0.0.1:%u\r\n"
-                       "Authorization: Bearer %s\r\nX-CSG-CSRF: 1\r\n"
+                       "Authorization: Bearer %s\r\nX-CSG-CSRF: %s\r\n"
                        "Content-Type: application/json\r\nContent-Length: %zu\r\n\r\n%s",
-                       port, token, sizeof(bad3) - 1u, bad3);
+                       port, token, k_test_csrf_token, sizeof(bad3) - 1u, bad3);
         check(http_req(port, req, resp, sizeof(resp)) > 0 && parse_status(resp) == 400,
               "mcp call http server -> 400");
     }
@@ -754,17 +762,26 @@ int main(void) {
     check(http_req(dm_port, req, resp, sizeof(resp)) > 0 && parse_status(resp) == 401,
           "qr-code without auth or CSRF -> 401");
 
+    /* Default mode (DM_ALLOW_LEGACY_CSRF unset) must reject static X-CSG-CSRF: 1 */
+    (void)snprintf(req, sizeof(req),
+                   "POST /api/sync/qr-code HTTP/1.1\r\nHost: 127.0.0.1:%u\r\n"
+                   "X-CSG-CSRF: 1\r\nContent-Length: 0\r\n\r\n", dm_port);
+    check(http_req(dm_port, req, resp, sizeof(resp)) > 0 && parse_status(resp) == 401,
+          "default mode rejects static X-CSG-CSRF: 1 -> 401");
+
     /* Cross-origin loopback and preview origins cannot mint QR unauthenticated */
     (void)snprintf(req, sizeof(req),
                    "POST /api/sync/qr-code HTTP/1.1\r\nHost: 127.0.0.1:%u\r\n"
-                   "Origin: http://127.0.0.1:9999\r\nX-CSG-CSRF: 1\r\nContent-Length: 0\r\n\r\n", dm_port);
+                   "Origin: http://127.0.0.1:9999\r\nX-CSG-CSRF: %s\r\nContent-Length: 0\r\n\r\n",
+                   dm_port, k_test_csrf_token);
     check(http_req(dm_port, req, resp, sizeof(resp)) > 0 && parse_status(resp) == 403 &&
           strstr(resp, "Access-Control-Allow-Origin") == NULL,
           "cross-origin loopback qr-code mint -> 403");
 
     (void)snprintf(req, sizeof(req),
                    "POST /api/sync/qr-code HTTP/1.1\r\nHost: 127.0.0.1:%u\r\n"
-                   "Origin: https://feat.darkmatter-8v9.pages.dev\r\nX-CSG-CSRF: 1\r\nContent-Length: 0\r\n\r\n", dm_port);
+                   "Origin: https://feat.darkmatter-8v9.pages.dev\r\nX-CSG-CSRF: %s\r\nContent-Length: 0\r\n\r\n",
+                   dm_port, k_test_csrf_token);
     check(http_req(dm_port, req, resp, sizeof(resp)) > 0 && parse_status(resp) == 403,
           "unauth pages.dev qr-code mint -> 403");
 
@@ -863,9 +880,9 @@ int main(void) {
         static const char mint_body[] = "{\"ttl_sec\":99999}";
         (void)snprintf(req, sizeof(req),
                        "POST /api/sync/qr-code HTTP/1.1\r\nHost: 127.0.0.1:%u\r\n"
-                       "X-CSG-CSRF: 1\r\nContent-Type: application/json\r\n"
+                       "X-CSG-CSRF: %s\r\nContent-Type: application/json\r\n"
                        "Content-Length: %zu\r\n\r\n%s",
-                       dm_port, sizeof(mint_body) - 1u, mint_body);
+                       dm_port, k_test_csrf_token, sizeof(mint_body) - 1u, mint_body);
         check(http_req(dm_port, req, resp, sizeof(resp)) > 0 && parse_status(resp) == 200,
               "qr-code mint 200");
         check(extract_json_int(resp, "ttl_sec", &ttl_val) == 0 && ttl_val == 300,
@@ -1015,8 +1032,8 @@ int main(void) {
     /* Same-origin loopback qr-code mint still works */
     (void)snprintf(req, sizeof(req),
                    "POST /api/sync/qr-code HTTP/1.1\r\nHost: 127.0.0.1:%u\r\n"
-                   "Origin: http://127.0.0.1:%u\r\nX-CSG-CSRF: 1\r\nContent-Length: 0\r\n\r\n",
-                   dm_port, dm_port);
+                   "Origin: http://127.0.0.1:%u\r\nX-CSG-CSRF: %s\r\nContent-Length: 0\r\n\r\n",
+                   dm_port, dm_port, k_test_csrf_token);
     check(http_req(dm_port, req, resp, sizeof(resp)) > 0 && parse_status(resp) == 200,
           "same-origin loopback qr-code mint -> 200");
 
@@ -1250,7 +1267,7 @@ int main(void) {
 
                 (void)snprintf(req, sizeof(req),
                                "POST /api/sync/qr-code HTTP/1.1\r\nHost: 127.0.0.1:%u\r\n"
-                               "X-CSG-CSRF: 1\r\nContent-Length: 0\r\n\r\n", ipc_port);
+                               "X-CSG-CSRF: %s\r\nContent-Length: 0\r\n\r\n", ipc_port, k_test_csrf_token);
                 check(http_req(ipc_port, req, resp, sizeof(resp)) > 0 && parse_status(resp) == 200 &&
                       extract_json_str(resp, "enroll_code", mcode, sizeof(mcode)) == 0,
                       "ipc test mint qr");
@@ -1455,6 +1472,48 @@ int main(void) {
     }
 
     test_local_mcp_bridge();
+
+    /* Explicit opt-in DM_ALLOW_LEGACY_CSRF=1 still accepts static X-CSG-CSRF: 1 */
+    {
+        int lpfd[2];
+        pid_t lpid;
+        uint16_t lport = 0u;
+        if (pipe(lpfd) == 0) {
+            lpid = fork();
+            if (lpid == 0) {
+                dm_config_t lcfg;
+                uint16_t lbound;
+                close(lpfd[0]);
+                (void)signal(SIGTERM, child_on_sig);
+                (void)signal(SIGPIPE, SIG_IGN);
+                (void)setenv("DM_ALLOW_LEGACY_CSRF", "1", 1);
+                dm_config_defaults(&lcfg);
+                lcfg.listen_port = 0u;
+                lcfg.disable_ipc = 1;
+                if (dm_daemon_init(&g_child_daemon, &lcfg) != 0 || dm_daemon_bind(&g_child_daemon) != 0) {
+                    _exit(1);
+                }
+                lbound = g_child_daemon.bound_port;
+                if (write(lpfd[1], &lbound, sizeof(lbound)) != (ssize_t)sizeof(lbound)) _exit(1);
+                close(lpfd[1]);
+                while (!g_child_stop) {
+                    if (dm_daemon_step(&g_child_daemon, 100) != 0) break;
+                }
+                dm_daemon_close(&g_child_daemon);
+                _exit(0);
+            }
+            close(lpfd[1]);
+            if (read(lpfd[0], &lport, sizeof(lport)) == (ssize_t)sizeof(lport)) {
+                (void)snprintf(req, sizeof(req),
+                               "POST /api/sync/qr-code HTTP/1.1\r\nHost: 127.0.0.1:%u\r\n"
+                               "X-CSG-CSRF: 1\r\nContent-Length: 0\r\n\r\n", lport);
+                check(http_req(lport, req, resp, sizeof(resp)) > 0 && parse_status(resp) == 200,
+                      "explicit DM_ALLOW_LEGACY_CSRF=1 accepts X-CSG-CSRF: 1 -> 200");
+            }
+            close(lpfd[0]);
+            stop_child(lpid);
+        }
+    }
 
     stop_child(hub_pid);
     (void)unlink(state_file);

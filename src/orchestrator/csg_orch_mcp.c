@@ -327,26 +327,24 @@ bool csg_mcp_client_call_tool(
 	if (!m || !m->connected || !tool_name || tool_name[0] == '\0') return false;
 	char etool[256];
 	mcp_json_escape_str(tool_name, etool, sizeof(etool));
-	char safe_args[768];
-	if (!mcp_sanitize_json_object(arguments_json, safe_args, sizeof(safe_args))) {
+	if (!mcp_sanitize_json_object(arguments_json, m->args_buf, sizeof(m->args_buf))) {
 		m->calls_failed++;
 		return false;
 	}
 
-	char req[1280];
 	uint32_t id = m->next_id++;
 	int len = snprintf(
-		req, sizeof(req),
+		m->req_buf, sizeof(m->req_buf),
 		"{\"jsonrpc\":\"2.0\",\"id\":%u,\"method\":\"tools/call\","
 		"\"params\":{\"name\":\"%s\",\"arguments\":%s}}\n",
-		id, etool, safe_args
+		id, etool, m->args_buf
 	);
-	if (len <= 0 || (size_t)len >= sizeof(req)) {
+	if (len <= 0 || (size_t)len >= sizeof(m->req_buf)) {
 		m->calls_failed++;
 		return false;
 	}
 
-	if (!write_all(m->fd_to_child, req, (size_t)len)) {
+	if (!write_all(m->fd_to_child, m->req_buf, (size_t)len)) {
 		m->calls_failed++;
 		return false;
 	}
@@ -397,6 +395,207 @@ void csg_mcp_client_disconnect(csg_mcp_client_t *m) {
 		m->pid = -1;
 	}
 	m->connected = false;
+}
+
+void csg_mcp_registry_init(csg_mcp_registry_t *reg) {
+	if (!reg) return;
+	memset(reg, 0, sizeof(*reg));
+}
+
+bool csg_mcp_registry_register(csg_mcp_registry_t *reg, const char *name, csg_mcp_client_t *client) {
+	if (!reg || !name || name[0] == '\0' || !client) return false;
+	for (uint32_t i = 0u; i < CSG_MCP_MAX_SERVERS; i++) {
+		if (reg->entries[i].in_use && strcmp(reg->entries[i].name, name) == 0) {
+			reg->entries[i].client = client;
+			return true;
+		}
+	}
+	for (uint32_t i = 0u; i < CSG_MCP_MAX_SERVERS; i++) {
+		if (!reg->entries[i].in_use) {
+			reg->entries[i].in_use = true;
+			mcp_copy_str(reg->entries[i].name, sizeof(reg->entries[i].name), name);
+			reg->entries[i].client = client;
+			reg->count++;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool csg_mcp_registry_unregister(csg_mcp_registry_t *reg, const char *name) {
+	if (!reg || !name || name[0] == '\0') return false;
+	for (uint32_t i = 0u; i < CSG_MCP_MAX_SERVERS; i++) {
+		if (reg->entries[i].in_use && strcmp(reg->entries[i].name, name) == 0) {
+			memset(&reg->entries[i], 0, sizeof(reg->entries[i]));
+			if (reg->count > 0u) reg->count--;
+			return true;
+		}
+	}
+	return false;
+}
+
+csg_mcp_client_t *csg_mcp_registry_find(const csg_mcp_registry_t *reg, const char *name) {
+	if (!reg || !name || name[0] == '\0') return NULL;
+	for (uint32_t i = 0u; i < CSG_MCP_MAX_SERVERS; i++) {
+		if (reg->entries[i].in_use && strcmp(reg->entries[i].name, name) == 0) {
+			return reg->entries[i].client;
+		}
+	}
+	return NULL;
+}
+
+uint32_t csg_mcp_registry_count(const csg_mcp_registry_t *reg) {
+	return reg ? reg->count : 0u;
+}
+
+size_t csg_mcp_format_resources_list_req(uint32_t id, char *out, size_t cap) {
+	if (!out || cap == 0u) return 0u;
+	int n = snprintf(out, cap,
+	                 "{\"jsonrpc\":\"2.0\",\"id\":%u,\"method\":\"resources/list\",\"params\":{}}\n",
+	                 id);
+	if (n <= 0 || (size_t)n >= cap) {
+		out[0] = '\0';
+		return 0u;
+	}
+	return (size_t)n;
+}
+
+uint32_t csg_mcp_parse_resources_list_resp(
+	const char *json,
+	csg_mcp_resource_info_t *out,
+	uint32_t max_out
+) {
+	if (!json || !out || max_out == 0u) return 0u;
+	if (strstr(json, "\"error\"") != NULL && strstr(json, "\"result\"") == NULL) {
+		return 0u;
+	}
+	const char *p = strstr(json, "\"resources\"");
+	if (!p) return 0u;
+	p = strchr(p, '[');
+	if (!p) return 0u;
+	p++;
+
+	uint32_t count = 0u;
+	int depth = 0;
+	bool in_str = false;
+	const char *obj_start = NULL;
+
+	while (*p && count < max_out) {
+		char ch = *p;
+		if (in_str) {
+			if (ch == '\\' && p[1]) { p += 2; continue; }
+			if (ch == '"') in_str = false;
+			p++;
+			continue;
+		}
+		if (ch == '"') {
+			in_str = true;
+			p++;
+			continue;
+		}
+		if (ch == '{') {
+			if (depth == 0) obj_start = p;
+			depth++;
+		} else if (ch == '}') {
+			depth--;
+			if (depth == 0 && obj_start) {
+				size_t olen = (size_t)(p - obj_start + 1);
+				char obj[1024];
+				if (olen >= sizeof(obj)) olen = sizeof(obj) - 1u;
+				memcpy(obj, obj_start, olen);
+				obj[olen] = '\0';
+
+				csg_mcp_resource_info_t *info = &out[count];
+				memset(info, 0, sizeof(*info));
+				if (json_extract_string(obj, "uri", info->uri, sizeof(info->uri)) &&
+				    info->uri[0] != '\0') {
+					json_extract_string(obj, "name", info->name, sizeof(info->name));
+					json_extract_string(obj, "mimeType", info->mime_type, sizeof(info->mime_type));
+					count++;
+				}
+				obj_start = NULL;
+			}
+		} else if (ch == ']' && depth == 0) {
+			break;
+		}
+		p++;
+	}
+	return count;
+}
+
+size_t csg_mcp_format_resources_read_req(uint32_t id, const char *uri, char *out, size_t cap) {
+	if (!uri || uri[0] == '\0' || !out || cap == 0u) return 0u;
+	char euri[CSG_MCP_URI_MAX * 2u];
+	mcp_json_escape_str(uri, euri, sizeof(euri));
+	int n = snprintf(out, cap,
+	                 "{\"jsonrpc\":\"2.0\",\"id\":%u,\"method\":\"resources/read\","
+	                 "\"params\":{\"uri\":\"%s\"}}\n",
+	                 id, euri);
+	if (n <= 0 || (size_t)n >= cap) {
+		out[0] = '\0';
+		return 0u;
+	}
+	return (size_t)n;
+}
+
+bool csg_mcp_parse_resources_read_resp(
+	const char *json,
+	char *text_out,
+	size_t text_cap,
+	char *mime_out,
+	size_t mime_cap
+) {
+	if (!json) return false;
+	if (text_out && text_cap > 0u) text_out[0] = '\0';
+	if (mime_out && mime_cap > 0u) mime_out[0] = '\0';
+	if (strstr(json, "\"error\"") != NULL && strstr(json, "\"result\"") == NULL) {
+		return false;
+	}
+	const char *contents = strstr(json, "\"contents\"");
+	if (!contents) return false;
+	const char *arr = strchr(contents, '[');
+	if (!arr) return false;
+	if (mime_out && mime_cap > 0u) {
+		json_extract_string(arr, "mimeType", mime_out, mime_cap);
+	}
+	if (text_out && text_cap > 0u) {
+		return json_extract_string(arr, "text", text_out, text_cap);
+	}
+	return true;
+}
+
+bool csg_mcp_client_list_resources(
+	csg_mcp_client_t *m,
+	csg_mcp_resource_info_t *out,
+	uint32_t max_out,
+	uint32_t *count_out
+) {
+	if (count_out) *count_out = 0u;
+	if (!m || !m->connected || !out || max_out == 0u) return false;
+	size_t len = csg_mcp_format_resources_list_req(m->next_id++, m->req_buf, sizeof(m->req_buf));
+	if (len == 0u || !write_all(m->fd_to_child, m->req_buf, len)) return false;
+	if (!read_line_timeout(m->fd_from_child, m->line_buf, sizeof(m->line_buf), 5000)) return false;
+	if (strstr(m->line_buf, "\"error\"") != NULL && strstr(m->line_buf, "\"result\"") == NULL) {
+		return false;
+	}
+	uint32_t count = csg_mcp_parse_resources_list_resp(m->line_buf, out, max_out);
+	if (count_out) *count_out = count;
+	return strstr(m->line_buf, "\"resources\"") != NULL;
+}
+
+bool csg_mcp_client_read_resource(
+	csg_mcp_client_t *m,
+	const char *uri,
+	char *text_out,
+	size_t text_cap,
+	char *mime_out,
+	size_t mime_cap
+) {
+	if (!m || !m->connected || !uri || uri[0] == '\0') return false;
+	size_t len = csg_mcp_format_resources_read_req(m->next_id++, uri, m->req_buf, sizeof(m->req_buf));
+	if (len == 0u || !write_all(m->fd_to_child, m->req_buf, len)) return false;
+	if (!read_line_timeout(m->fd_from_child, m->line_buf, sizeof(m->line_buf), 10000)) return false;
+	return csg_mcp_parse_resources_read_resp(m->line_buf, text_out, text_cap, mime_out, mime_cap);
 }
 
 bool csg_orch_mcp_tool_exec(

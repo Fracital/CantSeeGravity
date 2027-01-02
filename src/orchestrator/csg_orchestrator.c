@@ -227,6 +227,249 @@ csg_err_t csg_orch_client_revert_step(csg_orch_client_t *c, uint32_t step_index)
 	return send_frame(c->transport, CSG_CHAN_RELIABLE_ORDERED, &f);
 }
 
+csg_err_t csg_orch_delete_agent_message(csg_orch_client_t *c, uint32_t step_index) {
+	if (!c) return CSG_ERR_INVALID;
+	if (c->step_count > CSG_ORCH_MAX_STEPS) return CSG_ERR_INVALID;
+	for (uint32_t i = 0u; i < c->step_count; i++) {
+		if (c->steps[i].step_index == step_index) {
+			uint32_t tail = c->step_count - i - 1u;
+			if (tail > 0u) {
+				memmove(&c->steps[i], &c->steps[i + 1u], sizeof(csg_orch_step_t) * tail);
+			}
+			memset(&c->steps[c->step_count - 1u], 0, sizeof(csg_orch_step_t));
+			c->step_count--;
+			if (c->has_pending_approval && c->pending_approval_step == step_index) {
+				c->has_pending_approval = false;
+				c->pending_approval_step = 0u;
+				c->pending_approval_cascade[0] = '\0';
+			}
+			return CSG_OK;
+		}
+	}
+	return CSG_ERR_STATE;
+}
+
+static bool sse_extract_json_string(const char *json, const char *key, char *out, size_t cap) {
+	if (!json || !key || !out || cap == 0u) return false;
+	out[0] = '\0';
+	char needle[96];
+	int nlen = snprintf(needle, sizeof(needle), "\"%s\"", key);
+	if (nlen <= 0 || (size_t)nlen >= sizeof(needle)) return false;
+
+	const char *p = json;
+	while ((p = strstr(p, needle)) != NULL) {
+		const char *q = p + (size_t)nlen;
+		while (*q == ' ' || *q == '\t') q++;
+		if (*q == ':') {
+			q++;
+			while (*q == ' ' || *q == '\t') q++;
+			if (*q != '"') return false;
+			q++;
+			size_t w = 0u;
+			while (*q && *q != '"') {
+				char ch = *q++;
+				if (ch == '\\' && *q) {
+					char esc = *q++;
+					if (esc == 'n') ch = '\n';
+					else if (esc == 'r') ch = '\r';
+					else if (esc == 't') ch = '\t';
+					else ch = esc;
+				}
+				if (w + 1u < cap) out[w++] = ch;
+			}
+			out[w] = '\0';
+			return *q == '"';
+		}
+		p += (size_t)nlen;
+	}
+	return false;
+}
+
+static bool sse_extract_json_object(const char *json, const char *key, char *out, size_t cap) {
+	if (!json || !key || !out || cap < 3u) return false;
+	out[0] = '\0';
+	char needle[96];
+	int nlen = snprintf(needle, sizeof(needle), "\"%s\"", key);
+	if (nlen <= 0 || (size_t)nlen >= sizeof(needle)) return false;
+
+	const char *p = json;
+	while ((p = strstr(p, needle)) != NULL) {
+		const char *q = p + (size_t)nlen;
+		while (*q == ' ' || *q == '\t') q++;
+		if (*q == ':') {
+			q++;
+			while (*q == ' ' || *q == '\t') q++;
+			if (*q != '{') return false;
+			const char *start = q;
+			int depth = 0;
+			bool in_str = false;
+			for (; *q; q++) {
+				char ch = *q;
+				if (in_str) {
+					if (ch == '\\' && q[1]) { q++; continue; }
+					if (ch == '"') in_str = false;
+					continue;
+				}
+				if (ch == '"') { in_str = true; continue; }
+				if (ch == '{') depth++;
+				else if (ch == '}') {
+					depth--;
+					if (depth == 0) {
+						size_t olen = (size_t)(q - start + 1);
+						if (olen >= cap) olen = cap - 1u;
+						memcpy(out, start, olen);
+						out[olen] = '\0';
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+		p += (size_t)nlen;
+	}
+	return false;
+}
+
+void csg_orch_sse_parser_init(
+	csg_orch_sse_parser_t *p,
+	csg_orch_sse_delta_cb_t on_delta,
+	void *user_data
+) {
+	if (!p) return;
+	memset(p, 0, sizeof(*p));
+	p->on_delta = on_delta;
+	p->user_data = user_data;
+}
+
+static bool sse_process_event(csg_orch_sse_parser_t *p, const char *ev, size_t ev_len) {
+	bool emitted = false;
+	const char *line = ev;
+	const char *end = ev + ev_len;
+
+	while (line < end) {
+		const char *nl = (const char *)memchr(line, '\n', (size_t)(end - line));
+		size_t line_len = nl ? (size_t)(nl - line) : (size_t)(end - line);
+		if (line_len > 0u && line[line_len - 1u] == '\r') {
+			line_len--;
+		}
+		if (line_len >= 5u && strncmp(line, "data:", 5u) == 0) {
+			const char *payload = line + 5u;
+			size_t plen = line_len - 5u;
+			while (plen > 0u && (*payload == ' ' || *payload == '\t')) {
+				payload++;
+				plen--;
+			}
+			if (plen == 6u && strncmp(payload, "[DONE]", 6u) == 0) {
+				p->done = true;
+				p->events_parsed++;
+				if (p->on_delta) {
+					csg_orch_sse_delta_t d;
+					memset(&d, 0, sizeof(d));
+					d.is_done = true;
+					p->on_delta(&d, p->user_data);
+				}
+				emitted = true;
+			} else if (plen > 0u) {
+				char data_copy[CSG_ORCH_SSE_BUF_MAX];
+				if (plen >= sizeof(data_copy)) plen = sizeof(data_copy) - 1u;
+				memcpy(data_copy, payload, plen);
+				data_copy[plen] = '\0';
+
+				csg_orch_sse_delta_t d;
+				memset(&d, 0, sizeof(d));
+				if (sse_extract_json_string(data_copy, "text", d.text, sizeof(d.text))) {
+					d.has_text = true;
+				}
+				if (sse_extract_json_string(data_copy, "thoughtSignature",
+				                            d.thought_signature, sizeof(d.thought_signature))) {
+					d.has_thought_signature = true;
+				}
+				char fc_obj[CSG_ORCH_SSE_CALL_MAX];
+				if (sse_extract_json_object(data_copy, "functionCall", fc_obj, sizeof(fc_obj))) {
+					d.has_function_call = true;
+					sse_extract_json_string(fc_obj, "name",
+					                        d.function_call_name, sizeof(d.function_call_name));
+					if (!sse_extract_json_object(fc_obj, "args",
+					                             d.function_call_args, sizeof(d.function_call_args))) {
+						copy_str(d.function_call_args, sizeof(d.function_call_args), fc_obj);
+					}
+				}
+				if (d.has_text || d.has_thought_signature || d.has_function_call) {
+					p->events_parsed++;
+					if (p->on_delta) {
+						p->on_delta(&d, p->user_data);
+					}
+					emitted = true;
+				}
+			}
+		}
+		if (!nl) break;
+		line = nl + 1;
+	}
+	return emitted;
+}
+
+int csg_orch_sse_feed_chunk(csg_orch_sse_parser_t *p, const char *chunk, size_t chunk_len) {
+	if (!p || (chunk_len > 0u && !chunk)) return -1;
+	if (chunk_len == 0u) return 0;
+	if (p->len + chunk_len >= sizeof(p->buf)) return -1;
+
+	memcpy(p->buf + p->len, chunk, chunk_len);
+	p->len += chunk_len;
+	p->buf[p->len] = '\0';
+
+	int emitted = 0;
+	size_t consumed = 0u;
+	for (;;) {
+		const char *cur = p->buf + consumed;
+		size_t avail = p->len - consumed;
+		const char *lf2 = NULL;
+		const char *crlf2 = NULL;
+
+		for (size_t i = 0u; i + 1u < avail; i++) {
+			if (cur[i] == '\n' && cur[i + 1u] == '\n') {
+				lf2 = cur + i;
+				break;
+			}
+		}
+		for (size_t i = 0u; i + 3u < avail; i++) {
+			if (cur[i] == '\r' && cur[i + 1u] == '\n' &&
+			    cur[i + 2u] == '\r' && cur[i + 3u] == '\n') {
+				crlf2 = cur + i;
+				break;
+			}
+		}
+
+		const char *sep = NULL;
+		size_t sep_len = 0u;
+		if (lf2 && (!crlf2 || lf2 < crlf2)) {
+			sep = lf2;
+			sep_len = 2u;
+		} else if (crlf2) {
+			sep = crlf2;
+			sep_len = 4u;
+		} else {
+			break;
+		}
+
+		size_t ev_len = (size_t)(sep - cur);
+		if (sse_process_event(p, cur, ev_len)) {
+			emitted++;
+		}
+		consumed += ev_len + sep_len;
+	}
+
+	if (consumed > 0u) {
+		size_t rem = p->len - consumed;
+		if (rem > 0u) {
+			memmove(p->buf, p->buf + consumed, rem);
+		}
+		p->len = rem;
+		p->buf[p->len] = '\0';
+	}
+	return emitted;
+}
+
 static csg_orch_step_t *client_upsert_step(csg_orch_client_t *c, uint32_t step_index) {
 	for (uint32_t i = 0u; i < c->step_count; i++) {
 		if (c->steps[i].step_index == step_index) {

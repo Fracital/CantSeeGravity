@@ -325,6 +325,52 @@ csg_err_t csg_orch_client_revert_step(
 	uint32_t step_index
 );
 
+/* DeleteAgentMessage parity: removes step_index from client step slice with bounds checks */
+csg_err_t csg_orch_delete_agent_message(
+	csg_orch_client_t *c,
+	uint32_t step_index
+);
+
+/* Incremental SSE delta parser (handles split \n\n and \r\n\r\n frames and [DONE]) */
+#define CSG_ORCH_SSE_BUF_MAX   16384u
+#define CSG_ORCH_SSE_SIG_MAX   256u
+#define CSG_ORCH_SSE_CALL_MAX  1024u
+
+typedef struct csg_orch_sse_delta {
+	bool has_text;
+	bool has_thought_signature;
+	bool has_function_call;
+	bool is_done;
+	char text[CSG_ORCH_TEXT_MAX];
+	char thought_signature[CSG_ORCH_SSE_SIG_MAX];
+	char function_call_name[CSG_ORCH_TOOL_NAME_MAX];
+	char function_call_args[CSG_ORCH_SSE_CALL_MAX];
+} csg_orch_sse_delta_t;
+
+typedef void (*csg_orch_sse_delta_cb_t)(const csg_orch_sse_delta_t *delta, void *user_data);
+
+typedef struct csg_orch_sse_parser {
+	char                    buf[CSG_ORCH_SSE_BUF_MAX];
+	size_t                  len;
+	bool                    done;
+	uint32_t                events_parsed;
+	csg_orch_sse_delta_cb_t on_delta;
+	void                   *user_data;
+} csg_orch_sse_parser_t;
+
+void csg_orch_sse_parser_init(
+	csg_orch_sse_parser_t *p,
+	csg_orch_sse_delta_cb_t on_delta,
+	void *user_data
+);
+
+/* Returns number of complete SSE events emitted in this call, or -1 on error/overflow. */
+int csg_orch_sse_feed_chunk(
+	csg_orch_sse_parser_t *p,
+	const char *chunk,
+	size_t chunk_len
+);
+
 /* Page navigation & folder/branch prompt visibility (ONLY on new_conversation) */
 void csg_orch_client_set_page(csg_orch_client_t *c, csg_orch_page_kind_t page);
 bool csg_orch_client_show_folder_branch_prompt(const csg_orch_client_t *c);

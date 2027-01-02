@@ -30,6 +30,9 @@ const MODULES = [
   "dm_chacha20_simd",
   "dm_varint_simd",
   "dm_lz4_simd",
+  "dm_json_simd",
+  "dm_crc32_simd",
+  "dm_hex_simd",
 ];
 
 const enc = new TextEncoder();
@@ -1614,6 +1617,270 @@ async function testLz4(wasmBytes) {
   };
 }
 
+function refCrc32(bytes, poly, init = 0) {
+  let crc = (init ^ 0xffffffff) >>> 0;
+  for (let i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i];
+    for (let j = 0; j < 8; j++) {
+      crc = crc & 1 ? ((crc >>> 1) ^ poly) >>> 0 : crc >>> 1;
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+async function testJson(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, json_scan_safe, json_escape_len } = instance.exports;
+  ensureMem(memory, 262144);
+
+  const cases = [
+    ["", 1],
+    ["hello world", 1],
+    ["a".repeat(15), 1],
+    ["a".repeat(16), 1],
+    ["a".repeat(17), 1],
+    ["a".repeat(64) + "0123456789", 1],
+    ['quote"here', 0],
+    ["back\\slash", 0],
+    ["\b", 0],
+    ["\f", 0],
+    ["\n", 0],
+    ["\r", 0],
+    ["\t", 0],
+    ["\x00", 0],
+    ["\x07", 0],
+    ["\x1f", 0],
+    [" ", 1],
+    ["~", 1],
+    ['a"b\\c\n\r\t\b\f\x00\x01\x1f', 0],
+    ["a".repeat(15) + '"', 0],
+    ["a".repeat(16) + "\\", 0],
+    ["a".repeat(31) + "\x0b" + "b".repeat(100), 0],
+    ["plain ".repeat(1300), 1],
+    ["plain ".repeat(1300) + "\x19", 0],
+  ];
+  for (let align = 0; align < 16; align++) {
+    for (const [s, expSafe] of cases) {
+      const b = enc.encode(s);
+      const ptr = 1024 + align;
+      writeBytes(memory, ptr, b);
+      assert.equal(json_scan_safe(ptr, b.length), expSafe, `json_scan_safe align=${align} len=${b.length}`);
+      const expLen = refEscapeJson(s).length;
+      assert.equal(json_escape_len(ptr, b.length), expLen, `json_escape_len align=${align} len=${b.length}`);
+      tests += 2;
+    }
+  }
+
+  // Every single byte value 0x00..0xFF checked individually.
+  for (let byte = 0; byte < 256; byte++) {
+    const ptr = 1024 + (byte & 15);
+    new Uint8Array(memory.buffer, ptr, 1)[0] = byte;
+    const isUnsafe = byte < 0x20 || byte === 0x22 || byte === 0x5c;
+    assert.equal(json_scan_safe(ptr, 1), isUnsafe ? 0 : 1, `json_scan_safe byte=0x${byte.toString(16)}`);
+    let expEscLen = 1;
+    if (byte === 0x22 || byte === 0x5c || byte === 8 || byte === 9 || byte === 10 || byte === 12 || byte === 13) {
+      expEscLen = 2;
+    } else if (byte < 0x20) {
+      expEscLen = 6;
+    }
+    assert.equal(json_escape_len(ptr, 1), expEscLen, `json_escape_len byte=0x${byte.toString(16)}`);
+    tests += 2;
+  }
+
+  // Edge lengths <= 0.
+  assert.equal(json_scan_safe(1024, 0), 1);
+  assert.equal(json_escape_len(1024, 0), 0);
+  tests += 2;
+
+  // Benchmarks (MB/s) on 128 KiB clean payload.
+  const benchLen = 131072;
+  const benchSrc = enc.encode("safe_ascii_payload_text_".repeat(5461) + "01234567");
+  writeBytes(memory, 1024, benchSrc);
+  const iters = 400;
+  let t0 = performance.now();
+  let ok = 0;
+  for (let r = 0; r < iters; r++) ok = json_scan_safe(1024, benchSrc.length);
+  let dt = (performance.now() - t0) / 1000;
+  assert.equal(ok, 1);
+  const scanMbps = (benchSrc.length * iters) / (1024 * 1024) / dt;
+
+  t0 = performance.now();
+  let elen = 0;
+  for (let r = 0; r < iters; r++) elen = json_escape_len(1024, benchSrc.length);
+  dt = (performance.now() - t0) / 1000;
+  assert.equal(elen, benchSrc.length);
+  const lenMbps = (benchSrc.length * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      json_scan_safe_mbs: scanMbps.toFixed(1),
+      json_escape_len_mbs: lenMbps.toFixed(1),
+    },
+  };
+}
+
+async function testCrc32(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, crc32_ieee, crc32c } = instance.exports;
+  ensureMem(memory, 262144);
+
+  const checkVec = enc.encode("123456789");
+  for (let align = 0; align < 16; align++) {
+    const ptr = 16384 + align;
+    writeBytes(memory, ptr, checkVec);
+    assert.equal(crc32_ieee(0, ptr, checkVec.length) >>> 0, 0xcbf43926, `crc32_ieee check vec align=${align}`);
+    assert.equal(crc32c(0, ptr, checkVec.length) >>> 0, 0xe3069283, `crc32c check vec align=${align}`);
+    tests += 2;
+  }
+
+  // Empty and boundary length sweep (0..128 bytes) against reference.
+  for (let len = 0; len <= 128; len++) {
+    const data = new Uint8Array(len);
+    for (let i = 0; i < len; i++) data[i] = (i * 41 + 19) & 0xff;
+    const ptr = 16384 + (len & 15);
+    writeBytes(memory, ptr, data);
+    assert.equal(crc32_ieee(0, ptr, len) >>> 0, refCrc32(data, 0xedb88320, 0), `crc32_ieee len=${len}`);
+    assert.equal(crc32c(0, ptr, len) >>> 0, refCrc32(data, 0x82f63b78, 0), `crc32c len=${len}`);
+    tests += 2;
+  }
+
+  // Streaming equivalence check (split into 3 chunks across odd boundaries).
+  {
+    const full = new Uint8Array(503);
+    for (let i = 0; i < full.length; i++) full[i] = (i * 73 + 5) & 0xff;
+    const ptr = 16384;
+    writeBytes(memory, ptr, full);
+    const fullIeee = crc32_ieee(0, ptr, full.length) >>> 0;
+    const fullC = crc32c(0, ptr, full.length) >>> 0;
+    let sIeee = 0;
+    let sC = 0;
+    for (const [off, ln] of [
+      [0, 17],
+      [17, 199],
+      [216, 287],
+    ]) {
+      sIeee = crc32_ieee(sIeee, ptr + off, ln) >>> 0;
+      sC = crc32c(sC, ptr + off, ln) >>> 0;
+    }
+    assert.equal(sIeee, fullIeee, "crc32_ieee streaming mismatch");
+    assert.equal(sC, fullC, "crc32c streaming mismatch");
+    tests += 2;
+  }
+
+  // Benchmarks (MB/s) on 128 KiB buffer.
+  const benchLen = 131072;
+  const benchBuf = new Uint8Array(benchLen);
+  for (let i = 0; i < benchLen; i++) benchBuf[i] = (i * 29 + 3) & 0xff;
+  writeBytes(memory, 16384, benchBuf);
+  const expIeee = refCrc32(benchBuf, 0xedb88320, 0);
+  const expC = refCrc32(benchBuf, 0x82f63b78, 0);
+  const iters = 200;
+  let t0 = performance.now();
+  let gotIeee = 0;
+  for (let r = 0; r < iters; r++) gotIeee = crc32_ieee(0, 16384, benchLen) >>> 0;
+  let dt = (performance.now() - t0) / 1000;
+  assert.equal(gotIeee, expIeee);
+  const ieeeMbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  t0 = performance.now();
+  let gotC = 0;
+  for (let r = 0; r < iters; r++) gotC = crc32c(0, 16384, benchLen) >>> 0;
+  dt = (performance.now() - t0) / 1000;
+  assert.equal(gotC, expC);
+  const cMbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      crc32_ieee_mbs: ieeeMbps.toFixed(1),
+      crc32c_mbs: cMbps.toFixed(1),
+    },
+  };
+}
+
+async function testHex(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, hex_encode, hex_decode } = instance.exports;
+  ensureMem(memory, 524288);
+
+  // Round-trip lengths 0..130 across alignments, plus uppercase decode.
+  for (let len = 0; len <= 130; len++) {
+    const data = new Uint8Array(len);
+    for (let i = 0; i < len; i++) data[i] = (i * 89 + 0x5a) & 0xff;
+    const align = len & 15;
+    const src = 1024 + align;
+    const hexPtr = 4096 + align;
+    const outPtr = 8192 + align;
+    writeBytes(memory, src, data);
+
+    const encLen = hex_encode(src, len, hexPtr);
+    assert.equal(encLen, len * 2, `hex_encode return len=${len}`);
+    const expHex = Buffer.from(data).toString("hex");
+    assert.equal(readStr(memory, hexPtr, encLen), expHex, `hex_encode content len=${len}`);
+
+    const decLen = hex_decode(hexPtr, encLen, outPtr);
+    assert.equal(decLen, len, `hex_decode len=${len}`);
+    if (len > 0) {
+      assert.deepEqual(new Uint8Array(memory.buffer, outPtr, decLen), data, `hex_decode content len=${len}`);
+    }
+
+    // Uppercase / mixed-case decode.
+    if (len > 0) {
+      const upper = enc.encode(expHex.toUpperCase());
+      writeBytes(memory, hexPtr, upper);
+      const uLen = hex_decode(hexPtr, upper.length, outPtr);
+      assert.equal(uLen, len, `hex_decode uppercase len=${len}`);
+      assert.deepEqual(new Uint8Array(memory.buffer, outPtr, uLen), data);
+    }
+    tests += 3;
+  }
+
+  // Invalid / odd-length inputs must return -1.
+  const badHex = ["a", "0", "012", "zz", "0g", "g0", "01 2", "0".repeat(31) + "!", "0".repeat(32) + "x", "0".repeat(33)];
+  for (const s of badHex) {
+    const b = enc.encode(s);
+    writeBytes(memory, 1024, b);
+    assert.equal(hex_decode(1024, b.length, 4096), -1, `hex_decode should reject ${JSON.stringify(s)}`);
+    tests++;
+  }
+  assert.equal(hex_decode(1024, -2, 4096), -1);
+  assert.equal(hex_encode(1024, 0, 4096), 0);
+  assert.equal(hex_decode(1024, 0, 4096), 0);
+  tests += 3;
+
+  // Benchmarks (MB/s) on 64 KiB raw -> 128 KiB hex.
+  const benchLen = 65536;
+  const benchBuf = new Uint8Array(benchLen);
+  for (let i = 0; i < benchLen; i++) benchBuf[i] = (i * 17 + 3) & 0xff;
+  writeBytes(memory, 1024, benchBuf);
+  const iters = 300;
+  let t0 = performance.now();
+  let elen = 0;
+  for (let r = 0; r < iters; r++) elen = hex_encode(1024, benchLen, 70000);
+  let dt = (performance.now() - t0) / 1000;
+  assert.equal(elen, benchLen * 2);
+  const encMbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  t0 = performance.now();
+  let dlen = 0;
+  for (let r = 0; r < iters; r++) dlen = hex_decode(70000, elen, 210000);
+  dt = (performance.now() - t0) / 1000;
+  assert.equal(dlen, benchLen);
+  const decMbps = (elen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      hex_encode_mbs: encMbps.toFixed(1),
+      hex_decode_mbs: decMbps.toFixed(1),
+    },
+  };
+}
+
 async function main() {
   const runTests = process.argv.includes("--test");
   const built = buildAll();
@@ -1632,6 +1899,9 @@ async function main() {
   const chacha = await testChacha20(byName.get("dm_chacha20_simd"));
   const varint = await testVarint(byName.get("dm_varint_simd"));
   const lz4 = await testLz4(byName.get("dm_lz4_simd"));
+  const json = await testJson(byName.get("dm_json_simd"));
+  const crc = await testCrc32(byName.get("dm_crc32_simd"));
+  const hex = await testHex(byName.get("dm_hex_simd"));
 
   const totalTests =
     sse.tests +
@@ -1645,7 +1915,10 @@ async function main() {
     diff.tests +
     chacha.tests +
     varint.tests +
-    lz4.tests;
+    lz4.tests +
+    json.tests +
+    crc.tests +
+    hex.tests;
   process.stdout.write("\n--- Test & Benchmark Summary ---\n");
   process.stdout.write(
     `dm_sse_simd.wasm      ${String(byName.get("dm_sse_simd").length).padStart(5)} B | tests: ${String(sse.tests).padStart(3)} | scan_sse_events: ${sse.bench.scan_sse_events_mbs} MB/s | escape_json_str: ${sse.bench.escape_json_str_mbs} MB/s\n`,
@@ -1682,6 +1955,15 @@ async function main() {
   );
   process.stdout.write(
     `dm_lz4_simd.wasm      ${String(byName.get("dm_lz4_simd").length).padStart(5)} B | tests: ${String(lz4.tests).padStart(3)} | compress: ${lz4.bench.lz4_compress_mbs} MB/s (${lz4.bench.ratio}) | decompress: ${lz4.bench.lz4_decompress_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_json_simd.wasm     ${String(byName.get("dm_json_simd").length).padStart(5)} B | tests: ${String(json.tests).padStart(3)} | json_scan_safe: ${json.bench.json_scan_safe_mbs} MB/s | json_escape_len: ${json.bench.json_escape_len_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_crc32_simd.wasm    ${String(byName.get("dm_crc32_simd").length).padStart(5)} B | tests: ${String(crc.tests).padStart(3)} | crc32_ieee: ${crc.bench.crc32_ieee_mbs} MB/s | crc32c: ${crc.bench.crc32c_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_hex_simd.wasm      ${String(byName.get("dm_hex_simd").length).padStart(5)} B | tests: ${String(hex.tests).padStart(3)} | hex_encode: ${hex.bench.hex_encode_mbs} MB/s | hex_decode: ${hex.bench.hex_decode_mbs} MB/s\n`,
   );
   process.stdout.write(`total passed: ${totalTests}\n`);
 }

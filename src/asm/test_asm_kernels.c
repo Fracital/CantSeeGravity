@@ -824,6 +824,310 @@ static void test_strcasestr_ascii(void) {
   }
 }
 
+static void test_varint_encode(void) {
+  uint8_t out[16];
+  uint8_t ref[10];
+  uint64_t decoded = 0u;
+
+  static const struct {
+    uint64_t val;
+    uint8_t bytes[10];
+    size_t nbytes;
+  } vecs[] = {
+    {0ULL, {0x00}, 1},
+    {1ULL, {0x01}, 1},
+    {127ULL, {0x7f}, 1},
+    {128ULL, {0x80, 0x01}, 2},
+    {150ULL, {0x96, 0x01}, 2},
+    {300ULL, {0xac, 0x02}, 2},
+    {16383ULL, {0xff, 0x7f}, 2},
+    {16384ULL, {0x80, 0x80, 0x01}, 3},
+    {UINT64_MAX, {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01}, 10},
+  };
+  for (size_t i = 0; i < sizeof(vecs) / sizeof(vecs[0]); ++i) {
+    memset(out, 0xa5, sizeof(out));
+    size_t n = csg_asm_varint_encode(out, vecs[i].val);
+    assert(n == vecs[i].nbytes);
+    assert(memcmp(out, vecs[i].bytes, n) == 0);
+    assert(out[n] == 0xa5u);
+    decoded = 0u;
+    assert(csg_asm_varint_decode(&decoded, out, n) == n);
+    assert(decoded == vecs[i].val);
+  }
+
+  /* 1..10 byte exact boundary values */
+  for (unsigned nbytes = 1u; nbytes <= 10u; ++nbytes) {
+    uint64_t val = (nbytes == 10u) ? (1ULL << 63) : (1ULL << ((nbytes - 1u) * 7u));
+    size_t ref_n = ref_varint_encode(val, ref);
+    memset(out, 0x5a, sizeof(out));
+    size_t n = csg_asm_varint_encode(out, val);
+    assert(n == ref_n && n == nbytes);
+    assert(memcmp(out, ref, n) == 0);
+    assert(out[n] == 0x5au);
+    decoded = 0u;
+    assert(csg_asm_varint_decode(&decoded, out, n) == n);
+    assert(decoded == val);
+
+    /* Maximum value fitting in nbytes */
+    uint64_t maxv = (nbytes == 10u) ? UINT64_MAX : ((1ULL << (nbytes * 7u)) - 1ULL);
+    ref_n = ref_varint_encode(maxv, ref);
+    n = csg_asm_varint_encode(out, maxv);
+    assert(n == ref_n && n == nbytes);
+    assert(memcmp(out, ref, n) == 0);
+  }
+}
+
+static void test_connect_frame_peek(void) {
+  uint8_t flags = 0xffu;
+  uint32_t plen = 0xffffffffu;
+  uint8_t buf[16];
+
+  /* Short frames len 0..4 return 0 */
+  memset(buf, 0x00, sizeof(buf));
+  for (size_t len = 0; len < 5u; ++len) {
+    assert(csg_asm_connect_frame_peek(buf, len, &flags, &plen) == 0);
+  }
+
+  /* Valid flags 0x00..0x03 and payload lengths */
+  static const struct {
+    uint8_t flags;
+    uint32_t len;
+  } valid[] = {
+    {0x00u, 0u},
+    {0x01u, 1u},
+    {0x02u, 256u},
+    {0x03u, 0x01020304u},
+    {0x00u, 0x7ffffffau},
+  };
+  for (size_t i = 0; i < sizeof(valid) / sizeof(valid[0]); ++i) {
+    buf[0] = valid[i].flags;
+    buf[1] = (uint8_t)((valid[i].len >> 24) & 0xffu);
+    buf[2] = (uint8_t)((valid[i].len >> 16) & 0xffu);
+    buf[3] = (uint8_t)((valid[i].len >> 8) & 0xffu);
+    buf[4] = (uint8_t)(valid[i].len & 0xffu);
+    flags = 0xeeu;
+    plen = 0xdeadbeefu;
+    ptrdiff_t r = csg_asm_connect_frame_peek(buf, 5u, &flags, &plen);
+    assert(r == (ptrdiff_t)(5u + (size_t)valid[i].len));
+    assert(flags == valid[i].flags);
+    assert(plen == valid[i].len);
+    /* NULL out pointers allowed */
+    assert(csg_asm_connect_frame_peek(buf, 16u, NULL, NULL) ==
+           (ptrdiff_t)(5u + (size_t)valid[i].len));
+  }
+
+  /* Invalid flags (any bit in 0xfc set) */
+  for (unsigned bit = 2u; bit < 8u; ++bit) {
+    buf[0] = (uint8_t)(1u << bit);
+    buf[1] = 0; buf[2] = 0; buf[3] = 0; buf[4] = 10;
+    assert(csg_asm_connect_frame_peek(buf, 5u, &flags, &plen) == -1);
+  }
+
+  /* Payload length > 0x7ffffffa */
+  static const uint32_t bad_lens[] = {0x7ffffffbu, 0x80000000u, 0xffffffffu};
+  for (size_t i = 0; i < sizeof(bad_lens) / sizeof(bad_lens[0]); ++i) {
+    buf[0] = 0x00u;
+    buf[1] = (uint8_t)((bad_lens[i] >> 24) & 0xffu);
+    buf[2] = (uint8_t)((bad_lens[i] >> 16) & 0xffu);
+    buf[3] = (uint8_t)((bad_lens[i] >> 8) & 0xffu);
+    buf[4] = (uint8_t)(bad_lens[i] & 0xffu);
+    assert(csg_asm_connect_frame_peek(buf, 5u, &flags, &plen) == -1);
+  }
+}
+
+static void test_sse_find_event_end(void) {
+  uint8_t buf[256];
+  memset(buf, 'd', sizeof(buf));
+
+  /* Short and absent */
+  assert(csg_asm_sse_find_event_end(buf, 0) == SIZE_MAX);
+  assert(csg_asm_sse_find_event_end(buf, 1) == SIZE_MAX);
+  assert(csg_asm_sse_find_event_end(buf, 2) == SIZE_MAX);
+  assert(csg_asm_sse_find_event_end(buf, 256) == SIZE_MAX);
+
+  /* Single CRLF or single LF is not an event end */
+  buf[10] = '\n';
+  buf[40] = '\r';
+  buf[41] = '\n';
+  buf[80] = '\r';
+  buf[81] = '\n';
+  buf[82] = '\r';
+  assert(csg_asm_sse_find_event_end(buf, 256) == SIZE_MAX);
+
+  /* Exact "\n\n" sweep across 32-byte boundaries */
+  for (size_t len = 2; len <= 128; ++len) {
+    for (size_t pos = 0; pos + 2u <= len; ++pos) {
+      memset(buf, 'A', len);
+      buf[pos] = '\n';
+      buf[pos + 1u] = '\n';
+      assert(csg_asm_sse_find_event_end(buf, len) == pos + 2u);
+    }
+  }
+
+  /* Exact "\r\n\r\n" sweep across 32-byte boundaries */
+  for (size_t len = 4; len <= 128; ++len) {
+    for (size_t pos = 0; pos + 4u <= len; ++pos) {
+      memset(buf, 'A', len);
+      buf[pos] = '\r';
+      buf[pos + 1u] = '\n';
+      buf[pos + 2u] = '\r';
+      buf[pos + 3u] = '\n';
+      assert(csg_asm_sse_find_event_end(buf, len) == pos + 4u);
+    }
+  }
+
+  /* Earlier ending wins when both appear in the same 32B window */
+  memset(buf, 'A', 64);
+  memcpy(buf + 10, "\r\n\r\n", 4); /* ends at 14 */
+  memcpy(buf + 20, "\n\n", 2);     /* ends at 22 */
+  assert(csg_asm_sse_find_event_end(buf, 64) == 14u);
+
+  memset(buf, 'A', 64);
+  memcpy(buf + 10, "\n\n", 2);     /* ends at 12 */
+  memcpy(buf + 12, "\r\n\r\n", 4); /* ends at 16 */
+  assert(csg_asm_sse_find_event_end(buf, 64) == 12u);
+
+  /* "\r\n\n" ends at 3 via "\n\n" at offset 1 */
+  assert(csg_asm_sse_find_event_end((const uint8_t *)"\r\n\n", 3) == 3u);
+}
+
+static void test_memeq_avx2(void) {
+  uint8_t a[4160], b[4160];
+  for (size_t i = 0; i < sizeof(a); ++i) {
+    a[i] = (uint8_t)((i * 31u + 7u) & 0xffu);
+    b[i] = a[i];
+  }
+
+  for (size_t off = 0; off < 8u; ++off) {
+    for (size_t len = 0; len <= 4099u; ++len) {
+      if (off > 0u && len > 128u && len < 4060u && (len % 97u) != 0u) {
+        continue;
+      }
+      assert(csg_asm_memeq_avx2(a + off, b + off, len) == 1);
+      if (len > 0u) {
+        b[off] ^= 0x01u;
+        assert(csg_asm_memeq_avx2(a + off, b + off, len) == 0);
+        b[off] = a[off];
+
+        b[off + len - 1u] ^= 0x80u;
+        assert(csg_asm_memeq_avx2(a + off, b + off, len) == 0);
+        b[off + len - 1u] = a[off + len - 1u];
+
+        if (len > 2u) {
+          size_t mid = len / 2u;
+          b[off + mid] ^= 0x04u;
+          assert(csg_asm_memeq_avx2(a + off, b + off, len) == 0);
+          b[off + mid] = a[off + mid];
+        }
+      }
+    }
+  }
+}
+
+static size_t ref_json_escape_len(const uint8_t *src, size_t len) {
+  size_t total = 0u;
+  for (size_t i = 0u; i < len; ++i) {
+    uint8_t c = src[i];
+    if (c == (uint8_t)'"' || c == (uint8_t)'\\' ||
+        c == (uint8_t)'\b' || c == (uint8_t)'\f' ||
+        c == (uint8_t)'\n' || c == (uint8_t)'\r' || c == (uint8_t)'\t') {
+      total += 2u;
+    } else if (c < 0x20u) {
+      total += 6u;
+    } else {
+      total += 1u;
+    }
+  }
+  return total;
+}
+
+static void test_json_escape_len(void) {
+  /* Empty */
+  assert(csg_asm_json_escape_len((const uint8_t *)"", 0) == 0u);
+
+  /* Every single byte value 0..255 */
+  for (unsigned c = 0u; c < 256u; ++c) {
+    uint8_t b = (uint8_t)c;
+    assert(csg_asm_json_escape_len(&b, 1u) == ref_json_escape_len(&b, 1u));
+  }
+
+  /* All 256 bytes in one buffer (hits AVX2 + mixed escapes) */
+  uint8_t all[256];
+  for (size_t i = 0; i < 256u; ++i) {
+    all[i] = (uint8_t)i;
+  }
+  assert(csg_asm_json_escape_len(all, 256u) == ref_json_escape_len(all, 256u));
+
+  /* Clean printable ASCII sweep */
+  uint8_t buf[512];
+  memset(buf, 'a', sizeof(buf));
+  for (size_t len = 0; len <= 260u; ++len) {
+    assert(csg_asm_json_escape_len(buf, len) == len);
+  }
+
+  /* Mixed escapes at 32-byte boundaries */
+  for (size_t pos = 0; pos < 128u; ++pos) {
+    memset(buf, 'Z', 128u);
+    buf[pos] = (uint8_t)'"';
+    assert(csg_asm_json_escape_len(buf, 128u) == 129u);
+    buf[pos] = (uint8_t)'\\';
+    assert(csg_asm_json_escape_len(buf, 128u) == 129u);
+    buf[pos] = (uint8_t)'\b';
+    assert(csg_asm_json_escape_len(buf, 128u) == 129u);
+    buf[pos] = (uint8_t)'\f';
+    assert(csg_asm_json_escape_len(buf, 128u) == 129u);
+    buf[pos] = (uint8_t)'\n';
+    assert(csg_asm_json_escape_len(buf, 128u) == 129u);
+    buf[pos] = (uint8_t)'\r';
+    assert(csg_asm_json_escape_len(buf, 128u) == 129u);
+    buf[pos] = (uint8_t)'\t';
+    assert(csg_asm_json_escape_len(buf, 128u) == 129u);
+    buf[pos] = 0x00u;
+    assert(csg_asm_json_escape_len(buf, 128u) == 133u);
+    buf[pos] = 0x1fu;
+    assert(csg_asm_json_escape_len(buf, 128u) == 133u);
+  }
+}
+
+static uint32_t ref_crc32_ieee(uint32_t init, const uint8_t *buf, size_t len) {
+  uint32_t crc = ~init;
+  for (size_t i = 0u; i < len; ++i) {
+    crc ^= (uint32_t)buf[i];
+    for (unsigned k = 0u; k < 8u; ++k) {
+      uint32_t mask = (uint32_t)-(int32_t)(crc & 1u);
+      crc = (crc >> 1) ^ (0xedb88320u & mask);
+    }
+  }
+  return ~crc;
+}
+
+static void test_crc32_ieee(void) {
+  /* Standard IEEE 802.3 check vector */
+  assert(csg_asm_crc32_ieee(0u, (const uint8_t *)"", 0) == 0u);
+  assert(csg_asm_crc32_ieee(0u, (const uint8_t *)"123456789", 9) == 0xcbf43926u);
+
+  /* Incremental chaining */
+  uint32_t c = csg_asm_crc32_ieee(0u, (const uint8_t *)"1234", 4);
+  c = csg_asm_crc32_ieee(c, (const uint8_t *)"56789", 5);
+  assert(c == 0xcbf43926u);
+
+  /* Unaligned and 0..4099 byte sweep against bit-by-bit reference */
+  uint8_t storage[4160];
+  for (size_t off = 0; off < 8u; ++off) {
+    for (size_t len = 0; len <= 4099u; ++len) {
+      if (len > 128u && len < 4060u && (len % 131u) != 0u) {
+        continue;
+      }
+      for (size_t i = 0; i < len; ++i) {
+        storage[off + i] = (uint8_t)((i * 43u + off * 19u + 5u) & 0xffu);
+      }
+      uint32_t seed = (uint32_t)(off * 0x10203040u);
+      assert(csg_asm_crc32_ieee(seed, storage + off, len) ==
+             ref_crc32_ieee(seed, storage + off, len));
+    }
+  }
+}
+
 static void run_benchmarks(void) {
   const size_t sz = 1024u * 1024u; /* 1 MiB working buffer */
   uint8_t *buf = (uint8_t *)malloc(sz);
@@ -1081,6 +1385,94 @@ static void run_benchmarks(void) {
     printf("BENCH strcasestr:     %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, (size_t)sink);
   }
 
+  /* varint_encode benchmark: 100M 4-byte varints */
+  {
+    uint8_t vout[16];
+    const size_t iters = 100000000u;
+    size_t sink = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_varint_encode(vout, 0x00200000ULL + (i & 0x7fu));
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * 4.0) / 1e9;
+    printf("BENCH varint_encode:  %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, sink);
+  }
+
+  /* connect_frame_peek benchmark: 100M 5-byte headers */
+  {
+    static const uint8_t hdr[5] = {0x01, 0x00, 0x00, 0x04, 0x00};
+    const size_t iters = 100000000u;
+    ptrdiff_t sink = 0;
+    uint8_t f = 0;
+    uint32_t pl = 0;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_connect_frame_peek(hdr, sizeof(hdr), &f, &pl);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * 5.0) / 1e9;
+    printf("BENCH frame_peek:     %.2f GB/s (%.3f s, sink=%td)\n", gb / dt, dt, sink);
+  }
+
+  /* sse_find_event_end benchmark: 1024 MiB (absent, full scan) */
+  {
+    memset(buf, 'd', sz);
+    const size_t iters = 1024u;
+    size_t sink = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_sse_find_event_end(buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH sse_event_end:  %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, sink);
+  }
+
+  /* memeq_avx2 benchmark: 1024 MiB */
+  {
+    uint8_t *other = (uint8_t *)malloc(sz);
+    assert(other != NULL);
+    memcpy(other, buf, sz);
+    const size_t iters = 1024u;
+    int sink = 0;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_memeq_avx2(buf, other, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH memeq_avx2:     %.2f GB/s (%.3f s, sink=%d)\n", gb / dt, dt, sink);
+    free(other);
+  }
+
+  /* json_escape_len benchmark: 1024 MiB clean ASCII */
+  {
+    memset(buf, 'A', sz);
+    const size_t iters = 1024u;
+    size_t sink = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_json_escape_len(buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH json_esc_len:   %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, sink);
+  }
+
+  /* crc32_ieee benchmark: 512 MiB */
+  {
+    const size_t iters = 512u;
+    uint32_t crc = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      crc = csg_asm_crc32_ieee(crc, buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH crc32_ieee:     %.2f GB/s (%.3f s, crc=0x%08x)\n", gb / dt, dt, crc);
+  }
+
   free(buf);
 }
 
@@ -1141,7 +1533,25 @@ int main(void) {
   test_strcasestr_ascii();
   printf("PASS strcasestr_ascii\n");
 
+  test_varint_encode();
+  printf("PASS varint_encode\n");
+
+  test_connect_frame_peek();
+  printf("PASS connect_frame_peek\n");
+
+  test_sse_find_event_end();
+  printf("PASS sse_find_event_end\n");
+
+  test_memeq_avx2();
+  printf("PASS memeq_avx2\n");
+
+  test_json_escape_len();
+  printf("PASS json_escape_len\n");
+
+  test_crc32_ieee();
+  printf("PASS crc32_ieee\n");
+
   run_benchmarks();
-  printf("ALL ASM KERNEL TESTS PASSED\n");
+  printf("ALL 24 ASM KERNEL TESTS PASSED\n");
   return 0;
 }
