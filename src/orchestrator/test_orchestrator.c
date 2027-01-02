@@ -150,6 +150,7 @@ static void test_lifecycle_mem_and_rotation(void) {
 	memset(script, 0, sizeof(script));
 	script[0].kind = CSG_ORCH_ACT_THINK;
 	snprintf(script[0].text, sizeof(script[0].text), "Checking code");
+	snprintf(script[0].thought_signature, sizeof(script[0].thought_signature), "sig-orch-turn-1");
 	script[1].kind = CSG_ORCH_ACT_TOOL;
 	script[1].tool_id = CSG_ORCH_GTOOL_RUN_COMMAND;
 	script[1].require_approval = true;
@@ -201,12 +202,16 @@ static void test_lifecycle_mem_and_rotation(void) {
 	assert(srv.turns_completed == 1u);
 	assert(sync_state.count == 1u);
 
-	/* Verify streamed text chunks were concatenated byte-for-byte in the reducer */
+	/* Verify streamed text chunks, tool_call_id, and thought_signature propagation */
 	bool found_concat = false;
+	bool found_call_id = false;
+	bool found_sig = false;
 	for (uint32_t i = 0u; i < cli.step_count; i++) {
 		if (strcmp(cli.steps[i].text, "Hello world!") == 0) found_concat = true;
+		if (strncmp(cli.steps[i].tool_call_id, "call-", 5u) == 0) found_call_id = true;
+		if (strcmp(cli.steps[i].thought_signature, "sig-orch-turn-1") == 0) found_sig = true;
 	}
-	assert(found_concat);
+	assert(found_concat && found_call_id && found_sig);
 
 	/* Verify verbatim phase/thinking labels against i18n/en.json templates */
 	char lbl[64];

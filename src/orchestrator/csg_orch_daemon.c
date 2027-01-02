@@ -41,6 +41,7 @@
  */
 
 #include "app/csg_ag_attach.h"
+#include <dlfcn.h>
 #ifdef CSG_HAVE_ASM
 #include "asm/csg_asm.h"
 #endif
@@ -2529,10 +2530,53 @@ static char g_ls_override_ua_name[128] = "";
 static char g_ls_app_data_dir[768] = "";
 static char g_ls_api_server_url[256] = "";
 static char g_ls_cloud_code_endpoint[256] = "";
+static char g_ls_host_bridge_url[256] = "";
+static bool g_ls_read_host_bridge_token_stdin = false;
+static char g_ls_host_bridge_token[512] = "";
 static char g_ls_workspace_id[256] = "";
 static char g_ls_cli_csrf_token[160] = "";
 static uint16_t g_ls_https_port = 0u;
+static bool g_ls_https_port_requested = false;
 static char g_ls_discovery_path[1024] = "";
+static pthread_mutex_t g_ls_lease_mu = PTHREAD_MUTEX_INITIALIZER;
+static uint64_t g_ls_lease_seq = 1u;
+static char g_ls_hostname[128] = "";
+
+static bool is_valid_http_base_url(const char *url) {
+	if (!url || url[0] == '\0') return false;
+	if (strpbrk(url, "\r\n \t") != NULL) return false;
+	const char *host = NULL;
+	if (strncmp(url, "https://", 8u) == 0) {
+		host = url + 8u;
+	} else if (strncmp(url, "http://", 7u) == 0) {
+		host = url + 7u;
+	} else {
+		return false;
+	}
+	return (host[0] != '\0' && host[0] != '/');
+}
+
+static const char *resolve_ag_upstream_base_url(void) {
+	if (is_valid_http_base_url(g_ls_cloud_code_endpoint)) {
+		return g_ls_cloud_code_endpoint;
+	}
+	if (is_valid_http_base_url(g_ls_api_server_url)) {
+		return g_ls_api_server_url;
+	}
+	return NULL;
+}
+
+static bool rewrite_url_base(const char *orig_url, const char *base_url, char *out, size_t cap) {
+	if (!orig_url || !base_url || !out || cap == 0u) return false;
+	const char *scheme_end = strstr(orig_url, "://");
+	if (!scheme_end) return false;
+	const char *path_start = strchr(scheme_end + 3u, '/');
+	if (!path_start) path_start = "";
+	size_t blen = strlen(base_url);
+	while (blen > 0u && base_url[blen - 1u] == '/') blen--;
+	int n = snprintf(out, cap, "%.*s%s", (int)blen, base_url, path_start);
+	return (n > 0 && (size_t)n < cap);
+}
 
 static bool gen_uuid_v4(char *out, size_t cap) {
 	if (!out || cap < 37u) return false;
@@ -2808,7 +2852,14 @@ static void write_ls_discovery_file(uint16_t port) {
 			snprintf(hostname, sizeof(hostname), "localhost");
 		}
 		hostname[sizeof(hostname) - 1u] = '\0';
+		pthread_mutex_lock(&g_ls_lease_mu);
+		snprintf(g_ls_hostname, sizeof(g_ls_hostname), "%s", hostname);
+		g_ls_lease_seq = 1u;
+		uint64_t seq = g_ls_lease_seq;
+		pthread_mutex_unlock(&g_ls_lease_mu);
 		long pid = (long)getpid();
+		long ppid = (long)getppid();
+		long long epoch = (long long)time(NULL);
 		char side_path[1100];
 		char side_buf[256];
 		int sn;
@@ -2818,17 +2869,34 @@ static void write_ls_discovery_file(uint16_t port) {
 		    snprintf(side_path, sizeof(side_path), "%s.host", g_ls_discovery_path) < (int)sizeof(side_path)) {
 			(void)write_file_atomic_0600(side_path, side_buf, (size_t)sn);
 		}
-		sn = snprintf(side_buf, sizeof(side_buf), "%s %ld 0 %ld\n", hostname, pid, pid);
+		sn = snprintf(side_buf, sizeof(side_buf), "%s %ld %lld %ld\n", hostname, ppid, epoch, pid);
 		if (sn > 0 && (size_t)sn < sizeof(side_buf) &&
 		    snprintf(side_path, sizeof(side_path), "%s.keeper", g_ls_discovery_path) < (int)sizeof(side_path)) {
 			(void)write_file_atomic_0600(side_path, side_buf, (size_t)sn);
 		}
-		sn = snprintf(side_buf, sizeof(side_buf), "%s %ld 1 v1\n", hostname, pid);
+		sn = snprintf(side_buf, sizeof(side_buf), "%s %ld %llu v1\n", hostname, pid, (unsigned long long)seq);
 		if (sn > 0 && (size_t)sn < sizeof(side_buf) &&
 		    snprintf(side_path, sizeof(side_path), "%s.lease", g_ls_discovery_path) < (int)sizeof(side_path)) {
 			(void)write_file_atomic_0600(side_path, side_buf, (size_t)sn);
 		}
 	}
+}
+
+static void bump_ls_lease_sidecar(void) {
+	if (!g_ls_lockfile_mode || g_ls_discovery_path[0] == '\0') return;
+	pthread_mutex_lock(&g_ls_lease_mu);
+	g_ls_lease_seq++;
+	uint64_t seq = g_ls_lease_seq;
+	const char *hn = (g_ls_hostname[0] != '\0') ? g_ls_hostname : "localhost";
+	char side_path[1100];
+	char side_buf[256];
+	int sn = snprintf(side_buf, sizeof(side_buf), "%s %ld %llu v1\n",
+	                  hn, (long)getpid(), (unsigned long long)seq);
+	if (sn > 0 && (size_t)sn < sizeof(side_buf) &&
+	    snprintf(side_path, sizeof(side_path), "%s.lease", g_ls_discovery_path) < (int)sizeof(side_path)) {
+		(void)write_file_atomic_0600(side_path, side_buf, (size_t)sn);
+	}
+	pthread_mutex_unlock(&g_ls_lease_mu);
 }
 
 static void remove_ls_discovery_file(void) {
@@ -7729,7 +7797,7 @@ static int run_upstream_ai_completion(
 	snprintf(hdrs.items[4].name, sizeof(hdrs.items[4].name), "%s", auth_hdr_name);
 	snprintf(hdrs.items[4].value, sizeof(hdrs.items[4].value), "%s", auth_val);
 	snprintf(hdrs.items[5].name, sizeof(hdrs.items[5].name), "Accept-Encoding");
-	snprintf(hdrs.items[5].value, sizeof(hdrs.items[5].value), "identity");
+	snprintf(hdrs.items[5].value, sizeof(hdrs.items[5].value), "gzip");
 	hdrs.count = 6u;
 
 	csg_http_request_t req;
@@ -7739,6 +7807,7 @@ static int run_upstream_ai_completion(
 	req.headers = &hdrs;
 	req.provider = ag_spec;
 	req.fingerprint = ag_spec ? &ag_spec->fingerprint : NULL;
+	req.prefer_h2 = true;
 	req.header_order = (ag_spec && ag_spec->fingerprint.header_order && ag_spec->fingerprint.header_order[0])
 		? ag_spec->fingerprint.header_order
 		: "Content-Type,Accept,User-Agent,X-Aicode-Account-Track,Authorization,Accept-Encoding";
@@ -18668,17 +18737,22 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 
 	if (strcmp(raw_path, "/") == 0 || strcmp(raw_path, "/health") == 0 ||
 	    strcmp(raw_path, "/api/health") == 0) {
-		char health_out[512];
+		char health_out[640];
 		uint32_t bv_cnt = atomic_load_explicit(&g_bv_active_cnt, memory_order_relaxed);
 		snprintf(health_out, sizeof(health_out),
 		         "{\"ok\":true,\"service\":\"csg_orch_daemon\",\"standalone\":true,"
 		         "\"upstream_antigravity_deps\":0,\"mcp_connected\":%s,"
 		         "\"mcp_server\":\"%.63s\",\"mcp_version\":\"%.31s\","
 		         "\"mcp_tools\":%u,\"mcp_calls\":%u,\"connectrpc_routes\":307,"
-		         "\"browser_sessions\":%u}",
+		         "\"browser_sessions\":%u,\"sidecarsEnabled\":%s,"
+		         "\"persistentMode\":%s,\"httpsPort\":%u,\"hostBridgeConfigured\":%s}",
 		         g_main_mcp.connected ? "true" : "false",
 		         g_main_mcp.server_name, g_main_mcp.server_version,
-		         g_main_mcp.tool_count, g_main_mcp.calls_completed, bv_cnt);
+		         g_main_mcp.tool_count, g_main_mcp.calls_completed, bv_cnt,
+		         g_ls_enable_sidecars ? "true" : "false",
+		         g_ls_persistent_mode ? "true" : "false",
+		         (unsigned)g_ls_https_port,
+		         (g_ls_host_bridge_url[0] != '\0') ? "true" : "false");
 		send_json(cfd, 200, "OK", health_out);
 		return true;
 	}
@@ -22232,12 +22306,12 @@ static bool stream_antigravity_cloud_sse(
 	if (csg_build_request(CSG_PROVIDER_ANTIGRAVITY, &rctx, &built) != 0) {
 		return false;
 	}
-	/* Override gzip because csg_http_client_request passes body bytes verbatim without inflating gzip. */
-	for (size_t i = 0u; i < built.headers.count; i++) {
-		if (strcasecmp(built.headers.items[i].name, "Accept-Encoding") == 0) {
-			snprintf(built.headers.items[i].value, sizeof(built.headers.items[i].value), "identity");
-			break;
-		}
+	const csg_provider_spec_t *ag_spec = csg_provider_get(CSG_PROVIDER_ANTIGRAVITY);
+	char req_url_buf[1024];
+	const char *target_url = built.url;
+	const char *base_override = resolve_ag_upstream_base_url();
+	if (base_override && rewrite_url_base(built.url, base_override, req_url_buf, sizeof(req_url_buf))) {
+		target_url = req_url_buf;
 	}
 
 	char eprompt[2048];
@@ -22278,8 +22352,11 @@ static bool stream_antigravity_cloud_sse(
 	csg_http_request_t req;
 	memset(&req, 0, sizeof(req));
 	req.method = "POST";
-	req.url = built.url;
+	req.url = target_url;
 	req.headers = &built.headers;
+	req.provider = ag_spec;
+	req.fingerprint = ag_spec ? &ag_spec->fingerprint : NULL;
+	req.prefer_h2 = true;
 	req.body = (const uint8_t *)payload;
 	req.body_len = (size_t)plen;
 	req.verify_peer = true;
@@ -27608,6 +27685,9 @@ static void handle_client_fd_locked_impl(int cfd, const char *method, const char
 				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"blocked_by_hook\"}");
 			} else {
 				bool req_is_json = is_json_content_type(g_req_content_type);
+				if (strcmp(raw_path + 46, "Heartbeat") == 0) {
+					bump_ls_lease_sidecar();
+				}
 				bool is_update_ann = (strcmp(raw_path + 46, "UpdateConversationAnnotations") == 0);
 				if (is_update_ann) {
 					char cid[128] = "";
@@ -28487,6 +28567,390 @@ static int run_wire_probe(const char *target, const char *sni_host, bool insecur
 	return 0;
 }
 
+static int run_wire_probe_url(const char *url, const char *host_override, bool insecure) {
+	if (!is_valid_http_base_url(url)) {
+		fprintf(stderr, "{\"ok\":false,\"error\":\"invalid --wire-probe-url\"}\n");
+		return 1;
+	}
+	const csg_provider_spec_t *spec = csg_provider_get(CSG_PROVIDER_ANTIGRAVITY);
+	if (!spec) {
+		fprintf(stderr, "{\"ok\":false,\"error\":\"missing antigravity provider spec\"}\n");
+		return 1;
+	}
+	char ag_ua[256];
+	build_ag_user_agent(ag_ua, sizeof(ag_ua));
+
+	csg_header_list_t hdrs;
+	memset(&hdrs, 0, sizeof(hdrs));
+	snprintf(hdrs.items[0].name, sizeof(hdrs.items[0].name), "User-Agent");
+	snprintf(hdrs.items[0].value, sizeof(hdrs.items[0].value), "%s", ag_ua);
+	snprintf(hdrs.items[1].name, sizeof(hdrs.items[1].name), "Accept");
+	snprintf(hdrs.items[1].value, sizeof(hdrs.items[1].value), "*/*");
+	snprintf(hdrs.items[2].name, sizeof(hdrs.items[2].name), "Accept-Encoding");
+	snprintf(hdrs.items[2].value, sizeof(hdrs.items[2].value), "gzip");
+	hdrs.count = 3u;
+	if (host_override && host_override[0] != '\0' && strpbrk(host_override, "\r\n") == NULL) {
+		snprintf(hdrs.items[3].name, sizeof(hdrs.items[3].name), "Host");
+		snprintf(hdrs.items[3].value, sizeof(hdrs.items[3].value), "%s", host_override);
+		hdrs.count = 4u;
+	}
+
+	csg_http_request_t req;
+	memset(&req, 0, sizeof(req));
+	req.method = "GET";
+	req.url = url;
+	req.headers = &hdrs;
+	req.provider = spec;
+	req.fingerprint = &spec->fingerprint;
+	req.prefer_h2 = true;
+	req.verify_peer = !insecure;
+	req.connect_timeout_ms = 5000u;
+	req.recv_timeout_ms = 10000u;
+	req.max_response_bytes = 4u * 1024u * 1024u;
+
+	csg_http_response_t resp;
+	memset(&resp, 0, sizeof(resp));
+	int rc = csg_http_client_request(&req, &resp);
+	if (rc != CSG_HTTP_OK) {
+		fprintf(stderr, "{\"ok\":false,\"error\":\"%s\",\"rc\":%d}\n",
+		        csg_http_client_strerror(rc), rc);
+		csg_http_response_free(&resp);
+		return 1;
+	}
+
+	const char *ce = csg_http_response_get_header(&resp, "content-encoding");
+	char ver_esc[64], alpn_esc[64], tver_esc[64], tcip_esc[192], ce_esc[64];
+	json_escape_into(resp.http_version, ver_esc, sizeof(ver_esc));
+	json_escape_into(resp.negotiated_alpn, alpn_esc, sizeof(alpn_esc));
+	json_escape_into(resp.tls_version, tver_esc, sizeof(tver_esc));
+	json_escape_into(resp.tls_cipher, tcip_esc, sizeof(tcip_esc));
+	json_escape_into(ce ? ce : "", ce_esc, sizeof(ce_esc));
+
+	char *body_cstr = NULL;
+	if (resp.body && resp.body_len > 0u) {
+		body_cstr = (char *)malloc(resp.body_len + 1u);
+		if (body_cstr) {
+			memcpy(body_cstr, resp.body, resp.body_len);
+			body_cstr[resp.body_len] = '\0';
+		}
+	}
+
+	csg_dyn_buf_t out = {0};
+	char head[640];
+	int hn = snprintf(head, sizeof(head),
+	                  "{\"ok\":true,\"status\":%d,\"httpVersion\":\"%s\",\"alpn\":\"%s\","
+	                  "\"tlsVersion\":\"%s\",\"tlsCipher\":\"%s\","
+	                  "\"contentEncoding\":\"%s\",\"bodyLen\":%zu,\"body\":",
+	                  resp.status_code, ver_esc, alpn_esc, tver_esc, tcip_esc,
+	                  ce_esc, resp.body_len);
+	if (hn > 0 && (size_t)hn < sizeof(head)) {
+		(void)csg_dyn_append_str(&out, head);
+	}
+	(void)csg_dyn_append_json_str(&out, body_cstr ? body_cstr : "");
+	(void)csg_dyn_append_str(&out, "}\n");
+	if (out.data && out.len > 0u) {
+		(void)fwrite(out.data, 1u, out.len, stdout);
+		fflush(stdout);
+	}
+	free(out.data);
+	free(body_cstr);
+	csg_http_response_free(&resp);
+	return 0;
+}
+
+typedef struct ls_tls_server {
+	bool active;
+	int listen_fd;
+	uint16_t bound_port;
+	pthread_t thread;
+	bool thread_started;
+	csg_tls_openssl_t ossl;
+	void *ssl_ctx;
+	char tls_dir[64];
+	char cert_path[128];
+	char key_path[128];
+	const void *(*TLS_server_method)(void);
+	int (*SSL_CTX_use_certificate_file)(void *ctx, const char *file, int type);
+	int (*SSL_CTX_use_PrivateKey_file)(void *ctx, const char *file, int type);
+	int (*SSL_CTX_check_private_key)(const void *ctx);
+	int (*SSL_accept)(void *ssl);
+} ls_tls_server_t;
+
+static ls_tls_server_t g_ls_tls;
+
+static bool ls_tls_load_sym(void *handle, const char *name, void *fn_ptr_out) {
+	void *sym = dlsym(handle, name);
+	if (!sym) return false;
+	memcpy(fn_ptr_out, &sym, sizeof(sym));
+	return true;
+}
+
+static bool ls_tls_gen_ephemeral_cert(ls_tls_server_t *srv) {
+	snprintf(srv->tls_dir, sizeof(srv->tls_dir), "/tmp/csg-ls-tls-XXXXXX");
+	if (!mkdtemp(srv->tls_dir)) {
+		srv->tls_dir[0] = '\0';
+		return false;
+	}
+	snprintf(srv->cert_path, sizeof(srv->cert_path), "%s/cert.pem", srv->tls_dir);
+	snprintf(srv->key_path, sizeof(srv->key_path), "%s/key.pem", srv->tls_dir);
+
+	pid_t pid = fork();
+	if (pid < 0) return false;
+	if (pid == 0) {
+		int devnull = open("/dev/null", O_WRONLY);
+		if (devnull >= 0) {
+			(void)dup2(devnull, STDOUT_FILENO);
+			(void)dup2(devnull, STDERR_FILENO);
+			close(devnull);
+		}
+		char *args[] = {
+			"openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+			"-keyout", srv->key_path, "-out", srv->cert_path,
+			"-days", "1", "-subj", "/CN=127.0.0.1", NULL
+		};
+		execvp("openssl", args);
+		_exit(127);
+	}
+	int st = 0;
+	if (waitpid(pid, &st, 0) != pid) return false;
+	return (WIFEXITED(st) && WEXITSTATUS(st) == 0);
+}
+
+static void ls_tls_cleanup_files(ls_tls_server_t *srv) {
+	if (srv->cert_path[0] != '\0') {
+		(void)unlink(srv->cert_path);
+		srv->cert_path[0] = '\0';
+	}
+	if (srv->key_path[0] != '\0') {
+		(void)unlink(srv->key_path);
+		srv->key_path[0] = '\0';
+	}
+	if (srv->tls_dir[0] != '\0') {
+		(void)rmdir(srv->tls_dir);
+		srv->tls_dir[0] = '\0';
+	}
+}
+
+static void ls_tls_proxy_conn(ls_tls_server_t *srv, int cfd) {
+	void *ssl = srv->ossl.SSL_new(srv->ssl_ctx);
+	if (!ssl) {
+		close(cfd);
+		return;
+	}
+	if (srv->ossl.SSL_set_fd(ssl, cfd) != 1 || srv->SSL_accept(ssl) != 1) {
+		srv->ossl.SSL_free(ssl);
+		close(cfd);
+		return;
+	}
+	int bfd = socket(AF_INET, SOCK_STREAM, 0);
+	if (bfd < 0) {
+		(void)srv->ossl.SSL_shutdown(ssl);
+		srv->ossl.SSL_free(ssl);
+		close(cfd);
+		return;
+	}
+	struct sockaddr_in dst;
+	memset(&dst, 0, sizeof(dst));
+	dst.sin_family = AF_INET;
+	dst.sin_port = htons(g_listen_port);
+	dst.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	if (connect(bfd, (struct sockaddr *)&dst, sizeof(dst)) != 0) {
+		close(bfd);
+		(void)srv->ossl.SSL_shutdown(ssl);
+		srv->ossl.SSL_free(ssl);
+		close(cfd);
+		return;
+	}
+
+	uint8_t buf[8192];
+	bool client_open = true;
+	bool backend_open = true;
+	while ((client_open || backend_open) && !g_stop) {
+		struct pollfd pfds[2];
+		int nfds = 0;
+		int cidx = -1, bidx = -1;
+		if (client_open) {
+			cidx = nfds;
+			pfds[nfds].fd = cfd;
+			pfds[nfds].events = POLLIN;
+			pfds[nfds].revents = 0;
+			nfds++;
+		}
+		if (backend_open) {
+			bidx = nfds;
+			pfds[nfds].fd = bfd;
+			pfds[nfds].events = POLLIN;
+			pfds[nfds].revents = 0;
+			nfds++;
+		}
+		int pr = poll(pfds, (nfds_t)nfds, 5000);
+		if (pr < 0) {
+			if (errno == EINTR) continue;
+			break;
+		}
+		if (pr == 0) break;
+
+		if (cidx >= 0 && (pfds[cidx].revents & (POLLIN | POLLHUP | POLLERR)) != 0) {
+			int nr = srv->ossl.SSL_read(ssl, buf, (int)sizeof(buf));
+			if (nr > 0) {
+				int off = 0;
+				while (off < nr) {
+					ssize_t nw = write(bfd, buf + off, (size_t)(nr - off));
+					if (nw <= 0) {
+						if (nw < 0 && errno == EINTR) continue;
+						backend_open = false;
+						break;
+					}
+					off += (int)nw;
+				}
+			} else {
+				client_open = false;
+				(void)shutdown(bfd, SHUT_WR);
+			}
+		}
+		if (bidx >= 0 && (pfds[bidx].revents & (POLLIN | POLLHUP | POLLERR)) != 0) {
+			ssize_t nr = read(bfd, buf, sizeof(buf));
+			if (nr > 0) {
+				ssize_t off = 0;
+				while (off < nr) {
+					int nw = srv->ossl.SSL_write(ssl, buf + off, (int)(nr - off));
+					if (nw <= 0) {
+						client_open = false;
+						break;
+					}
+					off += (ssize_t)nw;
+				}
+			} else {
+				backend_open = false;
+				break;
+			}
+		}
+	}
+
+	close(bfd);
+	(void)srv->ossl.SSL_shutdown(ssl);
+	srv->ossl.SSL_free(ssl);
+	close(cfd);
+}
+
+static void *ls_tls_accept_thread(void *arg) {
+	ls_tls_server_t *srv = (ls_tls_server_t *)arg;
+	while (!g_stop) {
+		struct pollfd pfd;
+		pfd.fd = srv->listen_fd;
+		pfd.events = POLLIN;
+		pfd.revents = 0;
+		int pr = poll(&pfd, 1, 200);
+		if (pr < 0) {
+			if (errno == EINTR) continue;
+			break;
+		}
+		if (pr == 0) continue;
+		int cfd = accept(srv->listen_fd, NULL, NULL);
+		if (cfd < 0) {
+			if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) continue;
+			break;
+		}
+		ls_tls_proxy_conn(srv, cfd);
+	}
+	return NULL;
+}
+
+static bool ls_tls_server_start(ls_tls_server_t *srv, const char *bind_host, uint16_t req_port) {
+	memset(srv, 0, sizeof(*srv));
+	srv->listen_fd = -1;
+	if (csg_tls_openssl_load(&srv->ossl) != CSG_TLS_H2_OK) return false;
+	if (!ls_tls_load_sym(srv->ossl.dl_handle, "TLS_server_method", &srv->TLS_server_method) ||
+	    !ls_tls_load_sym(srv->ossl.dl_handle, "SSL_CTX_use_certificate_file", &srv->SSL_CTX_use_certificate_file) ||
+	    !ls_tls_load_sym(srv->ossl.dl_handle, "SSL_CTX_use_PrivateKey_file", &srv->SSL_CTX_use_PrivateKey_file) ||
+	    !ls_tls_load_sym(srv->ossl.dl_handle, "SSL_CTX_check_private_key", &srv->SSL_CTX_check_private_key) ||
+	    !ls_tls_load_sym(srv->ossl.dl_handle, "SSL_accept", &srv->SSL_accept)) {
+		csg_tls_openssl_unload(&srv->ossl);
+		return false;
+	}
+	if (!ls_tls_gen_ephemeral_cert(srv)) {
+		ls_tls_cleanup_files(srv);
+		csg_tls_openssl_unload(&srv->ossl);
+		return false;
+	}
+	srv->ssl_ctx = srv->ossl.SSL_CTX_new(srv->TLS_server_method());
+	if (!srv->ssl_ctx ||
+	    srv->SSL_CTX_use_certificate_file(srv->ssl_ctx, srv->cert_path, 1) != 1 ||
+	    srv->SSL_CTX_use_PrivateKey_file(srv->ssl_ctx, srv->key_path, 1) != 1 ||
+	    srv->SSL_CTX_check_private_key(srv->ssl_ctx) != 1) {
+		if (srv->ssl_ctx) srv->ossl.SSL_CTX_free(srv->ssl_ctx);
+		srv->ssl_ctx = NULL;
+		ls_tls_cleanup_files(srv);
+		csg_tls_openssl_unload(&srv->ossl);
+		return false;
+	}
+	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	if (fd < 0) {
+		srv->ossl.SSL_CTX_free(srv->ssl_ctx);
+		srv->ssl_ctx = NULL;
+		ls_tls_cleanup_files(srv);
+		csg_tls_openssl_unload(&srv->ossl);
+		return false;
+	}
+	int one = 1;
+	(void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+	struct sockaddr_in addr;
+	memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons(req_port);
+	if (inet_pton(AF_INET, bind_host, &addr.sin_addr) != 1 ||
+	    bind(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0 ||
+	    listen(fd, 64) != 0) {
+		close(fd);
+		srv->ossl.SSL_CTX_free(srv->ssl_ctx);
+		srv->ssl_ctx = NULL;
+		ls_tls_cleanup_files(srv);
+		csg_tls_openssl_unload(&srv->ossl);
+		return false;
+	}
+	struct sockaddr_in baddr;
+	socklen_t blen = (socklen_t)sizeof(baddr);
+	if (getsockname(fd, (struct sockaddr *)&baddr, &blen) == 0) {
+		srv->bound_port = ntohs(baddr.sin_port);
+	} else {
+		srv->bound_port = req_port;
+	}
+	srv->listen_fd = fd;
+	srv->active = true;
+	if (pthread_create(&srv->thread, NULL, ls_tls_accept_thread, srv) == 0) {
+		srv->thread_started = true;
+	} else {
+		close(srv->listen_fd);
+		srv->listen_fd = -1;
+		srv->active = false;
+		srv->ossl.SSL_CTX_free(srv->ssl_ctx);
+		srv->ssl_ctx = NULL;
+		ls_tls_cleanup_files(srv);
+		csg_tls_openssl_unload(&srv->ossl);
+		return false;
+	}
+	return true;
+}
+
+static void ls_tls_server_stop(ls_tls_server_t *srv) {
+	if (!srv->active) return;
+	if (srv->thread_started) {
+		pthread_join(srv->thread, NULL);
+		srv->thread_started = false;
+	}
+	if (srv->listen_fd >= 0) {
+		close(srv->listen_fd);
+		srv->listen_fd = -1;
+	}
+	if (srv->ssl_ctx) {
+		srv->ossl.SSL_CTX_free(srv->ssl_ctx);
+		srv->ssl_ctx = NULL;
+	}
+	ls_tls_cleanup_files(srv);
+	csg_tls_openssl_unload(&srv->ossl);
+	srv->active = false;
+}
+
 int main(int argc, char **argv) {
 	volatile const char *agy_feature_marker = k_agy_feature_marker;
 	if (!agy_feature_marker || agy_feature_marker[0] == '\0') return 1;
@@ -28494,6 +28958,7 @@ int main(int argc, char **argv) {
 	uint16_t port = 3000u;
 	const char *mcp_bin = "/home/dev/.local/bin/holywisp-mcp";
 	const char *wire_probe_target = NULL;
+	const char *wire_probe_url = NULL;
 	const char *wire_probe_host = "daily-cloudcode-pa.googleapis.com";
 	bool wire_probe_insecure = false;
 
@@ -28516,11 +28981,15 @@ int main(int argc, char **argv) {
 			    "  --subclient_type <type>         Subclient type metadata\n"
 			    "  --api_server_url <url>          Upstream API server URL\n"
 			    "  --cloud_code_endpoint <url>     Cloud Code endpoint override\n"
+			    "  --host_bridge_url <url>         Host bridge base URL\n"
+			    "  --read_host_bridge_token_from_stdin  Read single-line host bridge token from stdin\n"
 			    "  --persistent_mode[=bool]        Enable persistent mode flag\n"
 			    "  --enable_sidecars[=bool]        Enable sidecars flag\n"
 			    "  --write-discovery[=bool]        Write daemon/ls_*.json discovery lockfile\n"
 			    "  --mcp-bin <path>                MCP stdio binary path\n"
 			    "  --wire-probe <host:port>        Run single TLS+H2 wire parity probe and exit\n"
+			    "  --wire-probe-url <url>          Run single H2+gzip GET via csg_http_client_request\n"
+			    "  --wire-probe-h2-get <url>       Alias for --wire-probe-url\n"
 			    "  --wire-probe-host <sni>         SNI/authority host for --wire-probe\n"
 			    "  --wire-probe-insecure[=bool]    Skip cert verify for local --wire-probe only\n"
 			    "  --help, -h                      Print this help and exit 0\n",
@@ -28535,6 +29004,9 @@ int main(int argc, char **argv) {
 			mcp_bin = val;
 		} else if (cli_flag_val(argc, argv, &i, "--wire-probe", &val)) {
 			wire_probe_target = val;
+		} else if (cli_flag_val(argc, argv, &i, "--wire-probe-url", &val) ||
+		           cli_flag_val(argc, argv, &i, "--wire-probe-h2-get", &val)) {
+			wire_probe_url = val;
 		} else if (cli_flag_val(argc, argv, &i, "--wire-probe-host", &val)) {
 			wire_probe_host = val;
 		} else if (cli_flag_bool(argv[i], "--wire-probe-insecure", &bval)) {
@@ -28543,6 +29015,7 @@ int main(int argc, char **argv) {
 			port = (uint16_t)atoi(val);
 		} else if (cli_flag_val(argc, argv, &i, "--https_server_port", &val)) {
 			g_ls_https_port = (uint16_t)atoi(val);
+			g_ls_https_port_requested = true;
 		} else if (cli_flag_val(argc, argv, &i, "--override_ide_name", &val)) {
 			snprintf(g_ls_override_ide_name, sizeof(g_ls_override_ide_name), "%s", val);
 		} else if (cli_flag_val(argc, argv, &i, "--subclient_type", &val)) {
@@ -28555,9 +29028,25 @@ int main(int argc, char **argv) {
 			snprintf(g_ls_app_data_dir, sizeof(g_ls_app_data_dir), "%s", val);
 			g_ls_lockfile_mode = true;
 		} else if (cli_flag_val(argc, argv, &i, "--api_server_url", &val)) {
-			snprintf(g_ls_api_server_url, sizeof(g_ls_api_server_url), "%s", val);
+			if (is_valid_http_base_url(val)) {
+				snprintf(g_ls_api_server_url, sizeof(g_ls_api_server_url), "%s", val);
+			} else {
+				fprintf(stderr, "csg_orch_daemon: ignoring invalid --api_server_url\n");
+			}
 		} else if (cli_flag_val(argc, argv, &i, "--cloud_code_endpoint", &val)) {
-			snprintf(g_ls_cloud_code_endpoint, sizeof(g_ls_cloud_code_endpoint), "%s", val);
+			if (is_valid_http_base_url(val)) {
+				snprintf(g_ls_cloud_code_endpoint, sizeof(g_ls_cloud_code_endpoint), "%s", val);
+			} else {
+				fprintf(stderr, "csg_orch_daemon: ignoring invalid --cloud_code_endpoint\n");
+			}
+		} else if (cli_flag_val(argc, argv, &i, "--host_bridge_url", &val)) {
+			if (is_valid_http_base_url(val)) {
+				snprintf(g_ls_host_bridge_url, sizeof(g_ls_host_bridge_url), "%s", val);
+			} else {
+				fprintf(stderr, "csg_orch_daemon: ignoring invalid --host_bridge_url\n");
+			}
+		} else if (cli_flag_bool(argv[i], "--read_host_bridge_token_from_stdin", &bval)) {
+			g_ls_read_host_bridge_token_stdin = bval;
 		} else if (cli_flag_val(argc, argv, &i, "--workspace_id", &val)) {
 			snprintf(g_ls_workspace_id, sizeof(g_ls_workspace_id), "%s", val);
 			g_ls_lockfile_mode = true;
@@ -28576,9 +29065,27 @@ int main(int argc, char **argv) {
 			fprintf(stderr, "csg_orch_daemon: ignoring unknown flag: %s\n", argv[i]);
 		}
 	}
+	if (wire_probe_url && wire_probe_url[0] != '\0') {
+		signal(SIGPIPE, SIG_IGN);
+		return run_wire_probe_url(wire_probe_url, wire_probe_host, wire_probe_insecure);
+	}
 	if (wire_probe_target && wire_probe_target[0] != '\0') {
 		signal(SIGPIPE, SIG_IGN);
 		return run_wire_probe(wire_probe_target, wire_probe_host, wire_probe_insecure);
+	}
+	if (g_ls_read_host_bridge_token_stdin) {
+		char tok_line[sizeof(g_ls_host_bridge_token)];
+		if (fgets(tok_line, sizeof(tok_line), stdin) != NULL) {
+			size_t tlen = strlen(tok_line);
+			while (tlen > 0u && (tok_line[tlen - 1u] == '\n' || tok_line[tlen - 1u] == '\r' ||
+			                     tok_line[tlen - 1u] == ' ' || tok_line[tlen - 1u] == '\t')) {
+				tok_line[--tlen] = '\0';
+			}
+			char *start = tok_line;
+			while (*start == ' ' || *start == '\t') start++;
+			snprintf(g_ls_host_bridge_token, sizeof(g_ls_host_bridge_token), "%s", start);
+		}
+		csg_secure_zero(tok_line, sizeof(tok_line));
 	}
 	if (g_ls_lockfile_mode) {
 		g_ls_write_discovery = true;
@@ -28698,6 +29205,15 @@ int main(int argc, char **argv) {
 	init_owner_auth();
 	init_ls_discovery_tokens();
 	init_wire_fingerprint_json();
+	if (g_ls_https_port_requested) {
+		if (ls_tls_server_start(&g_ls_tls, bind_host, g_ls_https_port)) {
+			g_ls_https_port = g_ls_tls.bound_port;
+		} else {
+			fprintf(stderr, "csg_orch_daemon: warning: failed to start TLS listener on %s:%u\n",
+			        bind_host, (unsigned)g_ls_https_port);
+			g_ls_https_port = 0u;
+		}
+	}
 	write_ls_discovery_file(g_listen_port);
 
 	fprintf(stderr,
@@ -28770,6 +29286,7 @@ int main(int argc, char **argv) {
 	}
 #endif
 
+	ls_tls_server_stop(&g_ls_tls);
 	remove_ls_discovery_file();
 	csg_hook_plugin_mgr_shutdown(&g_hook_plugins);
 	close(lfd);

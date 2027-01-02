@@ -30,7 +30,9 @@ enum {
     CSG_HTTP_ERR_HEADER_TOO_LARGE = -9,
     CSG_HTTP_ERR_BODY_TOO_LARGE = -10,
     CSG_HTTP_ERR_CHUNKED = -11,
-    CSG_HTTP_ERR_MEM = -12
+    CSG_HTTP_ERR_MEM = -12,
+    CSG_HTTP_ERR_GZIP = -13,
+    CSG_HTTP_ERR_H2 = -14
 };
 
 typedef struct csg_http_url {
@@ -90,6 +92,21 @@ int csg_http_decode_chunked(
     uint8_t **out_buf,
     size_t *out_len,
     size_t max_bytes
+);
+
+int csg_http_gzip_inflate(
+    const uint8_t *in,
+    size_t in_len,
+    uint8_t **out_buf,
+    size_t *out_len,
+    size_t max_bytes
+);
+
+int csg_http_h2_hpack_decode(
+    const uint8_t *in,
+    size_t in_len,
+    int *status_out,
+    csg_header_list_t *headers_out
 );
 
 int csg_http_client_request(

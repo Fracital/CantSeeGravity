@@ -46,6 +46,303 @@ static csg_connect_status_t ls_batch1_adapter(
 	return (csg_connect_status_t)st;
 }
 
+static bool extract_json_u64(const char *json, const char *key, uint64_t *out) {
+	char needle[64];
+	int nlen = snprintf(needle, sizeof(needle), "\"%s\":", key);
+	if (nlen <= 0 || (size_t)nlen >= sizeof(needle)) return false;
+	const char *p = strstr(json, needle);
+	if (!p) return false;
+	p += (size_t)nlen;
+	while (*p == ' ' || *p == '\t') p++;
+	uint64_t v = 0u;
+	size_t digits = 0u;
+	while (*p >= '0' && *p <= '9') {
+		v = v * 10u + (uint64_t)(*p - '0');
+		p++;
+		digits++;
+	}
+	if (digits == 0u) return false;
+	*out = v;
+	return true;
+}
+
+static void test_cursor_streaming_and_ring_wrap(void) {
+	static csg_transport_t t_cli, t_srv;
+	static csg_socket_t s_cli, s_srv;
+	static csg_mem_endpoint_t ep_cli, ep_srv;
+	static csg_mem_pipe_t pipe;
+	static csg_orch_client_t cli;
+	static csg_orch_server_t srv;
+	static csg_orch_rpc_ctx_t rctx;
+	static uint8_t big_resp[131072];
+	uint8_t pb_req[256], item_pb[128], env_req[300];
+	size_t resp_len = 0u;
+
+	csg_transport_pair_single_process(&t_cli, &t_srv, &s_cli, &s_srv, &ep_cli, &ep_srv, &pipe);
+	assert(csg_transport_connect(&t_cli, &pipe.addr_b) == CSG_OK);
+	uint64_t ms = 3000u;
+	for (int i = 0; i < 16 && t_cli.state != CSG_STATE_CONNECTED; i++) {
+		ms += 10u;
+		csg_transport_poll(&t_srv, ms);
+		csg_transport_poll(&t_cli, ms);
+	}
+	assert(t_cli.state == CSG_STATE_CONNECTED);
+
+	csg_orch_client_init(&cli, &t_cli, NULL, NULL);
+	csg_orch_server_init(&srv, &t_srv, NULL, NULL, NULL, NULL);
+	csg_orch_rpc_ctx_init(&rctx, &srv, &cli);
+
+	csg_pb_start_cascade_req_t sreq = { 1u, "cursor-c1", "file:///workspace", 7u };
+	size_t pb_len = csg_pb_encode_start_cascade_req(pb_req, sizeof(pb_req), &sreq);
+	assert(csg_orch_connectrpc_dispatch(&rctx,
+	       "/exa.language_server_pb.LanguageServerService/StartCascade",
+	       pb_req, pb_len, big_resp, sizeof(big_resp), &resp_len) == CSG_CONNECT_OK);
+
+	/* Message 1: thinking (with thought_signature) + tool call (with tool_call_id) + text */
+	csg_orch_action_t m1[3];
+	memset(m1, 0, sizeof(m1));
+	m1[0].kind = CSG_ORCH_ACT_THINK;
+	snprintf(m1[0].text, sizeof(m1[0].text), "Planning msg1");
+	snprintf(m1[0].thought_signature, sizeof(m1[0].thought_signature), "sig-msg-1-alpha");
+	m1[1].kind = CSG_ORCH_ACT_TOOL;
+	m1[1].tool_id = CSG_ORCH_GTOOL_RUN_COMMAND;
+	snprintf(m1[1].arg_key, sizeof(m1[1].arg_key), "command");
+	snprintf(m1[1].arg_val, sizeof(m1[1].arg_val), "echo m1");
+	snprintf(m1[1].summary, sizeof(m1[1].summary), "msg1 tool");
+	snprintf(m1[1].result, sizeof(m1[1].result), "m1 ok");
+	m1[2].kind = CSG_ORCH_ACT_TEXT_CHUNK;
+	snprintf(m1[2].text, sizeof(m1[2].text), "msg1-body");
+	csg_orch_server_set_turn_script(&srv, m1, 3u);
+
+	csg_pb_writer_t iw, w;
+	csg_pb_writer_init(&iw, item_pb, sizeof(item_pb));
+	csg_pb_write_string(&iw, 1u, "first message");
+	csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
+	csg_pb_write_string(&w, 1u, "cursor-c1");
+	assert(write_sub(&w, 2u, item_pb, iw.pos));
+	assert(csg_orch_connectrpc_dispatch(&rctx,
+	       "/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage",
+	       pb_req, w.pos, big_resp, sizeof(big_resp), &resp_len) == CSG_CONNECT_OK);
+
+	/* Stream JSON from cursor 0: must get monotonic msg1 events with sig, call_id, terminal */
+	static const char j_req0[] = "{\"afterSeq\":0}";
+	size_t env_len = csg_connect_encode_envelope(
+		env_req, sizeof(env_req), CSG_CONNECT_FLAG_DATA, (const uint8_t *)j_req0, sizeof(j_req0) - 1u
+	);
+	assert(csg_orch_connectrpc_dispatch_json_stream(&rctx,
+	       "/exa.language_server_pb.LanguageServerService/StreamAgentStateUpdates",
+	       env_req, env_len, big_resp, sizeof(big_resp), &resp_len) == CSG_CONNECT_OK);
+
+	size_t off = 0u, m1_frames = 0u;
+	uint64_t prev_seq = 0u, last_seq = 0u, eos_next_seq = 0u;
+	bool saw_sig1 = false, saw_call_id1 = false, saw_m1_body = false, saw_term1 = false, saw_eos1 = false;
+	while (off < resp_len) {
+		uint8_t f = 0u; const uint8_t *p = NULL; size_t pl = 0u;
+		assert(csg_connect_decode_envelope(big_resp + off, resp_len - off, &f, &p, &pl));
+		char jbuf[4096];
+		assert(pl < sizeof(jbuf));
+		memcpy(jbuf, p, pl);
+		jbuf[pl] = '\0';
+		if (f == CSG_CONNECT_FLAG_END_STREAM) {
+			saw_eos1 = true;
+			assert(extract_json_u64(jbuf, "nextSeq", &eos_next_seq));
+			assert(strstr(jbuf, "\"hasMore\":false") != NULL);
+		} else {
+			uint64_t seq = 0u;
+			assert(extract_json_u64(jbuf, "seq", &seq));
+			assert(seq > prev_seq);
+			prev_seq = seq;
+			last_seq = seq;
+			if (strstr(jbuf, "\"thoughtSignature\":\"sig-msg-1-alpha\"") != NULL) saw_sig1 = true;
+			if (strstr(jbuf, "\"toolCallId\":\"call-") != NULL) saw_call_id1 = true;
+			if (strstr(jbuf, "msg1-body") != NULL) saw_m1_body = true;
+			if (strstr(jbuf, "\"isTerminal\":true") != NULL) saw_term1 = true;
+			m1_frames++;
+		}
+		off += CSG_CONNECT_ENVELOPE_SIZE + pl;
+	}
+	assert(saw_eos1 && m1_frames >= 4u && eos_next_seq == last_seq);
+	assert(saw_sig1 && saw_call_id1 && saw_m1_body && saw_term1);
+
+	/* Protobuf reactive stream at cursor == last_seq returns 0 data frames + EOS */
+	csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
+	csg_pb_write_tag(&w, 2u, CSG_PB_WIRE_VARINT);
+	csg_pb_write_varint(&w, last_seq);
+	env_len = csg_connect_encode_envelope(env_req, sizeof(env_req), CSG_CONNECT_FLAG_DATA, pb_req, w.pos);
+	assert(csg_orch_connectrpc_dispatch(&rctx,
+	       "/exa.language_server_pb.LanguageServerService/StreamCascadeReactiveUpdates",
+	       env_req, env_len, big_resp, sizeof(big_resp), &resp_len) == CSG_CONNECT_OK);
+	{
+		uint8_t f = 0u; const uint8_t *p = NULL; size_t pl = 0u;
+		assert(csg_connect_decode_envelope(big_resp, resp_len, &f, &p, &pl));
+		assert(f == CSG_CONNECT_FLAG_END_STREAM);
+		assert(CSG_CONNECT_ENVELOPE_SIZE + pl == resp_len);
+	}
+
+	/* Message 2: stream from saved cursor must return ONLY msg2 events (zero duplicates) */
+	const uint64_t saved_cursor = last_seq;
+	csg_orch_action_t m2[2];
+	memset(m2, 0, sizeof(m2));
+	m2[0].kind = CSG_ORCH_ACT_THINK;
+	snprintf(m2[0].text, sizeof(m2[0].text), "Planning msg2");
+	snprintf(m2[0].thought_signature, sizeof(m2[0].thought_signature), "sig-msg-2-beta");
+	m2[1].kind = CSG_ORCH_ACT_TEXT_CHUNK;
+	snprintf(m2[1].text, sizeof(m2[1].text), "msg2-only-text");
+	csg_orch_server_set_turn_script(&srv, m2, 2u);
+
+	csg_pb_writer_init(&iw, item_pb, sizeof(item_pb));
+	csg_pb_write_string(&iw, 1u, "second message");
+	csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
+	csg_pb_write_string(&w, 1u, "cursor-c1");
+	assert(write_sub(&w, 2u, item_pb, iw.pos));
+	assert(csg_orch_connectrpc_dispatch(&rctx,
+	       "/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage",
+	       pb_req, w.pos, big_resp, sizeof(big_resp), &resp_len) == CSG_CONNECT_OK);
+
+	char j_req_cur[64];
+	int jrn = snprintf(j_req_cur, sizeof(j_req_cur), "{\"afterSeq\":%llu}", (unsigned long long)saved_cursor);
+	assert(jrn > 0);
+	env_len = csg_connect_encode_envelope(
+		env_req, sizeof(env_req), CSG_CONNECT_FLAG_DATA, (const uint8_t *)j_req_cur, (size_t)jrn
+	);
+	assert(csg_orch_connectrpc_dispatch_json_stream(&rctx,
+	       "/exa.language_server_pb.LanguageServerService/StreamAgentStateUpdates",
+	       env_req, env_len, big_resp, sizeof(big_resp), &resp_len) == CSG_CONNECT_OK);
+
+	off = 0u;
+	size_t m2_frames = 0u;
+	prev_seq = saved_cursor;
+	bool saw_sig2 = false, saw_m2_body = false;
+	while (off < resp_len) {
+		uint8_t f = 0u; const uint8_t *p = NULL; size_t pl = 0u;
+		assert(csg_connect_decode_envelope(big_resp + off, resp_len - off, &f, &p, &pl));
+		char jbuf[4096];
+		assert(pl < sizeof(jbuf));
+		memcpy(jbuf, p, pl);
+		jbuf[pl] = '\0';
+		if (f != CSG_CONNECT_FLAG_END_STREAM) {
+			uint64_t seq = 0u;
+			assert(extract_json_u64(jbuf, "seq", &seq));
+			assert(seq > prev_seq);
+			prev_seq = seq;
+			assert(strstr(jbuf, "msg1-body") == NULL);
+			assert(strstr(jbuf, "sig-msg-1-alpha") == NULL);
+			if (strstr(jbuf, "\"thoughtSignature\":\"sig-msg-2-beta\"") != NULL) saw_sig2 = true;
+			if (strstr(jbuf, "msg2-only-text") != NULL) saw_m2_body = true;
+			m2_frames++;
+		}
+		off += CSG_CONNECT_ENVELOPE_SIZE + pl;
+	}
+	assert(m2_frames >= 3u && saw_sig2 && saw_m2_body);
+
+	/* Protobuf incremental stream from saved_cursor carries seq (#9), thought_signature (#11), is_terminal (#12) */
+	csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
+	csg_pb_write_tag(&w, 2u, CSG_PB_WIRE_VARINT);
+	csg_pb_write_varint(&w, saved_cursor);
+	env_len = csg_connect_encode_envelope(env_req, sizeof(env_req), CSG_CONNECT_FLAG_DATA, pb_req, w.pos);
+	assert(csg_orch_connectrpc_dispatch(&rctx,
+	       "/exa.language_server_pb.LanguageServerService/StreamAgentStateUpdates",
+	       env_req, env_len, big_resp, sizeof(big_resp), &resp_len) == CSG_CONNECT_OK);
+	off = 0u;
+	bool pb_saw_sig2 = false, pb_saw_term2 = false;
+	while (off < resp_len) {
+		uint8_t f = 0u; const uint8_t *p = NULL; size_t pl = 0u;
+		assert(csg_connect_decode_envelope(big_resp + off, resp_len - off, &f, &p, &pl));
+		if (f != CSG_CONNECT_FLAG_END_STREAM) {
+			csg_pb_reader_t r;
+			csg_pb_reader_init(&r, p, pl);
+			uint64_t ev_seq = 0u;
+			while (r.pos < r.len) {
+				uint32_t fn = 0u; csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+				assert(csg_pb_read_tag(&r, &fn, &wt));
+				if (wt == CSG_PB_WIRE_VARINT) {
+					uint64_t v = 0u;
+					assert(csg_pb_read_varint(&r, &v));
+					if (fn == 9u) ev_seq = v;
+					if (fn == 12u && v == 1u) pb_saw_term2 = true;
+				} else if (wt == CSG_PB_WIRE_LEN) {
+					const uint8_t *sp = NULL; size_t sl = 0u;
+					assert(csg_pb_read_bytes(&r, &sp, &sl));
+					if (fn == 11u && sl == strlen("sig-msg-2-beta") &&
+					    memcmp(sp, "sig-msg-2-beta", sl) == 0) {
+						pb_saw_sig2 = true;
+					}
+				} else {
+					assert(false);
+				}
+			}
+			assert(ev_seq > saved_cursor);
+		}
+		off += CSG_CONNECT_ENVELOPE_SIZE + pl;
+	}
+	assert(pb_saw_sig2 && pb_saw_term2);
+
+	/* Ring wrap-around safety: push CSG_ORCH_STREAM_RING_CAP + 17 events */
+	const uint32_t extra = 17u;
+	for (uint32_t i = 0u; i < CSG_ORCH_STREAM_RING_CAP + extra; i++) {
+		csg_orch_stream_event_t ev;
+		memset(&ev, 0, sizeof(ev));
+		snprintf(ev.conversation_id, sizeof(ev.conversation_id), "cursor-c1");
+		snprintf(ev.trajectory_id, sizeof(ev.trajectory_id), "traj-cursor-c1");
+		ev.step_index = i;
+		ev.step_type = CSG_ORCH_STYPE_PLANNER_RESPONSE;
+		ev.step_status = CSG_ORCH_STEP_DONE;
+		snprintf(ev.text, sizeof(ev.text), "wrap-%u", i);
+		assert(csg_orch_rpc_stream_push(&rctx, &ev));
+	}
+	assert(rctx.stream_ring_count == CSG_ORCH_STREAM_RING_CAP);
+	const uint64_t expected_first = rctx.stream_next_seq - CSG_ORCH_STREAM_RING_CAP + 1u;
+	env_len = csg_connect_encode_envelope(
+		env_req, sizeof(env_req), CSG_CONNECT_FLAG_DATA, (const uint8_t *)j_req0, sizeof(j_req0) - 1u
+	);
+	assert(csg_orch_connectrpc_dispatch_json_stream(&rctx,
+	       "/exa.language_server_pb.LanguageServerService/StreamAgentStateUpdates",
+	       env_req, env_len, big_resp, sizeof(big_resp), &resp_len) == CSG_CONNECT_OK);
+	off = 0u;
+	uint32_t wrap_cnt = 0u;
+	uint64_t first_seq = 0u;
+	prev_seq = 0u;
+	while (off < resp_len) {
+		uint8_t f = 0u; const uint8_t *p = NULL; size_t pl = 0u;
+		assert(csg_connect_decode_envelope(big_resp + off, resp_len - off, &f, &p, &pl));
+		if (f != CSG_CONNECT_FLAG_END_STREAM) {
+			char jbuf[4096];
+			assert(pl < sizeof(jbuf));
+			memcpy(jbuf, p, pl);
+			jbuf[pl] = '\0';
+			uint64_t seq = 0u;
+			assert(extract_json_u64(jbuf, "seq", &seq));
+			if (wrap_cnt == 0u) first_seq = seq;
+			assert(seq > prev_seq);
+			prev_seq = seq;
+			wrap_cnt++;
+		}
+		off += CSG_CONNECT_ENVELOPE_SIZE + pl;
+	}
+	assert(wrap_cnt == CSG_ORCH_STREAM_RING_CAP && first_seq == expected_first);
+
+	/* Verify "cursor" JSON key alias returns exact tail slice (last 3 events) */
+	char j_tail[64];
+	int jtn = snprintf(j_tail, sizeof(j_tail), "{\"cursor\":%llu}",
+	                   (unsigned long long)(rctx.stream_next_seq - 3u));
+	assert(jtn > 0);
+	env_len = csg_connect_encode_envelope(
+		env_req, sizeof(env_req), CSG_CONNECT_FLAG_DATA, (const uint8_t *)j_tail, (size_t)jtn
+	);
+	assert(csg_orch_connectrpc_dispatch_json_stream(&rctx,
+	       "/exa.language_server_pb.LanguageServerService/StreamAgentStateUpdates",
+	       env_req, env_len, big_resp, sizeof(big_resp), &resp_len) == CSG_CONNECT_OK);
+	off = 0u;
+	uint32_t tail_cnt = 0u;
+	while (off < resp_len) {
+		uint8_t f = 0u; const uint8_t *p = NULL; size_t pl = 0u;
+		assert(csg_connect_decode_envelope(big_resp + off, resp_len - off, &f, &p, &pl));
+		if (f != CSG_CONNECT_FLAG_END_STREAM) tail_cnt++;
+		off += CSG_CONNECT_ENVELOPE_SIZE + pl;
+	}
+	assert(tail_cnt == 3u);
+}
+
 int main(void) {
 	static csg_transport_t t_cli, t_srv;
 	static csg_socket_t s_cli, s_srv;
@@ -433,7 +730,9 @@ int main(void) {
 	resp[resp_len] = '\0';
 	assert(strstr((const char *)resp, "\"code\":\"unimplemented\"") != NULL);
 
-	printf("PASS test_orch_connectrpc core=%zu seat_delegated=%u fdp_verified=%zu+%zu streams=%u empty_resps=%u proto_v1=ok allocs=0\n",
+	test_cursor_streaming_and_ring_wrap();
+
+	printf("PASS test_orch_connectrpc core=%zu seat_delegated=%u fdp_verified=%zu+%zu streams=%u empty_resps=%u proto_v1=ok cursor_ring=ok allocs=0\n",
 	       route_count, rctx.seat_delegated_handled, b1_count, b2_count,
 	       stream_verified, empty_resp_verified);
 	return 0;

@@ -42,12 +42,73 @@ static bool pb_write_submsg(csg_pb_writer_t *w, uint32_t field_num, const uint8_
 	return true;
 }
 
-static void pump_pair(csg_orch_rpc_ctx_t *ctx, int ticks) {
+static bool push_state_update_event(csg_orch_rpc_ctx_t *ctx, const csg_orch_state_update_t *u) {
+	if (!ctx || !u) return false;
+	csg_orch_stream_event_t ev;
+	memset(&ev, 0, sizeof(ev));
+	pb_copy_str(ev.conversation_id, sizeof(ev.conversation_id),
+	            (const uint8_t *)u->conversation_id, strlen(u->conversation_id));
+	pb_copy_str(ev.trajectory_id, sizeof(ev.trajectory_id),
+	            (const uint8_t *)u->trajectory_id, strlen(u->trajectory_id));
+	ev.status = u->status;
+	ev.step_index = u->step_index;
+	ev.step_type = u->step_type;
+	ev.step_status = u->step_status;
+	pb_copy_str(ev.tool_name, sizeof(ev.tool_name),
+	            (const uint8_t *)u->tool_name, strlen(u->tool_name));
+	pb_copy_str(ev.tool_call_id, sizeof(ev.tool_call_id),
+	            (const uint8_t *)u->tool_call_id, strlen(u->tool_call_id));
+	pb_copy_str(ev.thought_signature, sizeof(ev.thought_signature),
+	            (const uint8_t *)u->thought_signature, strlen(u->thought_signature));
+	if (u->text[0] != '\0') {
+		pb_copy_str(ev.text, sizeof(ev.text), (const uint8_t *)u->text, strlen(u->text));
+	} else if (u->thinking[0] != '\0') {
+		pb_copy_str(ev.text, sizeof(ev.text), (const uint8_t *)u->thinking, strlen(u->thinking));
+	}
+	ev.is_terminal = (u->step_type == CSG_ORCH_STYPE_FINISH ||
+	                  (u->status == CSG_ORCH_RUN_IDLE && u->fully_idle != 0u));
+	return csg_orch_rpc_stream_push(ctx, &ev);
+}
+
+typedef struct stream_hook_ctx {
+	csg_orch_rpc_ctx_t   *rpc;
+	csg_orch_update_cb_t  prev_cb;
+	void                 *prev_ud;
+	uint32_t              pushed;
+} stream_hook_ctx_t;
+
+static void stream_hook_on_update(const csg_orch_state_update_t *u, void *ud) {
+	stream_hook_ctx_t *h = (stream_hook_ctx_t *)ud;
+	if (h->rpc && u) {
+		if (push_state_update_event(h->rpc, u)) {
+			h->pushed++;
+		}
+	}
+	if (h->prev_cb) {
+		h->prev_cb(u, h->prev_ud);
+	}
+}
+
+static uint32_t pump_pair(csg_orch_rpc_ctx_t *ctx, int ticks) {
+	stream_hook_ctx_t hook;
+	memset(&hook, 0, sizeof(hook));
+	hook.rpc = ctx;
+	if (ctx->client) {
+		hook.prev_cb = ctx->client->on_update;
+		hook.prev_ud = ctx->client->on_update_ud;
+		ctx->client->on_update = stream_hook_on_update;
+		ctx->client->on_update_ud = &hook;
+	}
 	for (int i = 0; i < ticks; i++) {
 		ctx->now_ms += 10u;
 		if (ctx->server) csg_orch_server_step(ctx->server, ctx->now_ms);
 		if (ctx->client) csg_orch_client_poll(ctx->client, ctx->now_ms);
 	}
+	if (ctx->client) {
+		ctx->client->on_update = hook.prev_cb;
+		ctx->client->on_update_ud = hook.prev_ud;
+	}
+	return hook.pushed;
 }
 
 static const char *connect_error_code(csg_connect_status_t st) {
@@ -385,37 +446,270 @@ static csg_connect_status_t rpc_send_user_message(
 	return write_unary_raw(NULL, 0u, resp, cap, out_len);
 }
 
+static size_t json_escape_cstr(char *dst, size_t dst_cap, const char *src) {
+	if (!dst || dst_cap == 0u) return 0u;
+	if (!src) {
+		dst[0] = '\0';
+		return 0u;
+	}
+	size_t p = 0u;
+	for (size_t i = 0u; src[i] != '\0' && p + 2u < dst_cap; i++) {
+		unsigned char ch = (unsigned char)src[i];
+		if (ch == '"' || ch == '\\') {
+			dst[p++] = '\\';
+			dst[p++] = (char)ch;
+		} else if (ch == '\n') {
+			dst[p++] = '\\';
+			dst[p++] = 'n';
+		} else if (ch == '\r') {
+			dst[p++] = '\\';
+			dst[p++] = 'r';
+		} else if (ch == '\t') {
+			dst[p++] = '\\';
+			dst[p++] = 't';
+		} else if (ch >= 0x20u) {
+			dst[p++] = (char)ch;
+		} else {
+			dst[p++] = ' ';
+		}
+	}
+	dst[p] = '\0';
+	return p;
+}
+
+static bool parse_json_u64_key(const char *json, size_t len, const char *key, uint64_t *out) {
+	if (!json || len == 0u || !key || !out) return false;
+	size_t klen = strlen(key);
+	if (klen == 0u) return false;
+	for (size_t i = 0u; i + klen + 2u < len; i++) {
+		if (json[i] == '"' && memcmp(json + i + 1u, key, klen) == 0 && json[i + 1u + klen] == '"') {
+			size_t p = i + 2u + klen;
+			while (p < len && (json[p] == ' ' || json[p] == '\t' || json[p] == '\r' || json[p] == '\n')) p++;
+			if (p >= len || json[p] != ':') continue;
+			p++;
+			while (p < len && (json[p] == ' ' || json[p] == '\t' || json[p] == '\r' || json[p] == '\n')) p++;
+			if (p >= len) return false;
+			bool quoted = false;
+			if (json[p] == '"') {
+				quoted = true;
+				p++;
+			}
+			uint64_t val = 0u;
+			size_t digits = 0u;
+			while (p < len && json[p] >= '0' && json[p] <= '9') {
+				val = val * 10u + (uint64_t)(json[p] - '0');
+				p++;
+				digits++;
+			}
+			if (digits == 0u) return false;
+			if (quoted && (p >= len || json[p] != '"')) return false;
+			*out = val;
+			return true;
+		}
+	}
+	return false;
+}
+
+static uint64_t parse_stream_after_seq_pb(const uint8_t *req, size_t req_len) {
+	if (!req || req_len == 0u) return 0u;
+	uint64_t after_seq = 0u;
+	csg_pb_reader_t r;
+	csg_pb_reader_init(&r, req, req_len);
+	while (r.pos < r.len) {
+		uint32_t fnum = 0u;
+		csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+		if (!csg_pb_read_tag(&r, &fnum, &wt)) break;
+		if (fnum == 2u && wt == CSG_PB_WIRE_VARINT) {
+			uint64_t v = 0u;
+			if (!csg_pb_read_varint(&r, &v)) break;
+			after_seq = v;
+		} else if (!pb_skip_field(&r, wt)) {
+			break;
+		}
+	}
+	return after_seq;
+}
+
+static uint64_t parse_stream_after_seq_json(const uint8_t *req, size_t req_len) {
+	if (!req || req_len == 0u) return 0u;
+	if (req[0] == '{') {
+		uint64_t v = 0u;
+		if (parse_json_u64_key((const char *)req, req_len, "afterSeq", &v)) return v;
+		if (parse_json_u64_key((const char *)req, req_len, "cursor", &v)) return v;
+		return 0u;
+	}
+	return parse_stream_after_seq_pb(req, req_len);
+}
+
 /* --- 3 & 4. StreamAgentStateUpdates / StreamCascadeReactiveUpdates --- */
+static csg_connect_status_t rpc_stream_agent_state_updates_json(
+	csg_orch_rpc_ctx_t *ctx, const uint8_t *req, size_t req_len,
+	uint8_t *resp, size_t cap, size_t *out_len
+) {
+	size_t pos = 0u;
+	const uint64_t after_seq = parse_stream_after_seq_json(req, req_len);
+	uint64_t next_seq = ctx->stream_next_seq;
+
+	if (ctx->stream_ring_count > 0u) {
+		for (uint32_t i = 0u; i < ctx->stream_ring_count; i++) {
+			uint32_t idx = (ctx->stream_ring_head + i) % CSG_ORCH_STREAM_RING_CAP;
+			const csg_orch_stream_event_t *ev = &ctx->stream_ring[idx];
+			if (ev->seq <= after_seq) continue;
+			char esc_cid[256];
+			char esc_tid[256];
+			char esc_tool[256];
+			char esc_call_id[256];
+			char esc_sig[512];
+			char esc_text[1024];
+			json_escape_cstr(esc_cid, sizeof(esc_cid), ev->conversation_id);
+			json_escape_cstr(esc_tid, sizeof(esc_tid), ev->trajectory_id);
+			json_escape_cstr(esc_tool, sizeof(esc_tool), ev->tool_name);
+			json_escape_cstr(esc_call_id, sizeof(esc_call_id), ev->tool_call_id);
+			json_escape_cstr(esc_sig, sizeof(esc_sig), ev->thought_signature);
+			json_escape_cstr(esc_text, sizeof(esc_text), ev->text);
+			char jbuf[3072];
+			int jn = snprintf(
+				jbuf, sizeof(jbuf),
+				"{\"seq\":%llu,\"conversationId\":\"%s\",\"trajectoryId\":\"%s\","
+				"\"status\":%u,\"stepIndex\":%u,\"stepType\":%u,"
+				"\"stepStatus\":%u,\"toolName\":\"%s\",\"toolCallId\":\"%s\","
+				"\"thoughtSignature\":\"%s\",\"text\":\"%s\",\"isTerminal\":%s}",
+				(unsigned long long)ev->seq,
+				esc_cid, esc_tid,
+				(unsigned)ev->status, (unsigned)ev->step_index,
+				(unsigned)ev->step_type, (unsigned)ev->step_status,
+				esc_tool, esc_call_id, esc_sig, esc_text,
+				ev->is_terminal ? "true" : "false"
+			);
+			if (jn <= 0 || (size_t)jn >= sizeof(jbuf)) break;
+			if (!append_stream_frame(resp, cap, &pos, CSG_CONNECT_FLAG_DATA, (const uint8_t *)jbuf, (size_t)jn)) {
+				break;
+			}
+			ctx->streaming_frames_emitted++;
+		}
+	} else {
+		const csg_orch_client_t *c = ctx->client;
+		uint32_t nsteps = c ? c->step_count : 0u;
+		for (uint32_t i = 0u; i < nsteps; i++) {
+			uint64_t synthetic_seq = (uint64_t)i + 1u;
+			if (synthetic_seq <= after_seq) continue;
+			char esc_cid[256];
+			char esc_tid[256];
+			char esc_tool[256];
+			char esc_call_id[256];
+			char esc_sig[512];
+			char esc_text[1024];
+			json_escape_cstr(esc_cid, sizeof(esc_cid), c->conversation_id);
+			json_escape_cstr(esc_tid, sizeof(esc_tid), c->trajectory_id);
+			json_escape_cstr(esc_tool, sizeof(esc_tool), c->steps[i].tool_name);
+			json_escape_cstr(esc_call_id, sizeof(esc_call_id), c->steps[i].tool_call_id);
+			json_escape_cstr(esc_sig, sizeof(esc_sig), c->steps[i].thought_signature);
+			json_escape_cstr(esc_text, sizeof(esc_text), c->steps[i].text);
+			bool is_term = (c->steps[i].step_type == CSG_ORCH_STYPE_FINISH);
+			char jbuf[3072];
+			int jn = snprintf(
+				jbuf, sizeof(jbuf),
+				"{\"seq\":%llu,\"conversationId\":\"%s\",\"trajectoryId\":\"%s\","
+				"\"status\":%u,\"stepIndex\":%u,\"stepType\":%u,"
+				"\"stepStatus\":%u,\"toolName\":\"%s\",\"toolCallId\":\"%s\","
+				"\"thoughtSignature\":\"%s\",\"text\":\"%s\",\"isTerminal\":%s}",
+				(unsigned long long)synthetic_seq,
+				esc_cid, esc_tid,
+				(unsigned)c->status, (unsigned)c->steps[i].step_index,
+				(unsigned)c->steps[i].step_type, (unsigned)c->steps[i].step_status,
+				esc_tool, esc_call_id, esc_sig, esc_text,
+				is_term ? "true" : "false"
+			);
+			if (jn <= 0 || (size_t)jn >= sizeof(jbuf)) break;
+			if (!append_stream_frame(resp, cap, &pos, CSG_CONNECT_FLAG_DATA, (const uint8_t *)jbuf, (size_t)jn)) {
+				break;
+			}
+			ctx->streaming_frames_emitted++;
+		}
+		if (next_seq < (uint64_t)nsteps) next_seq = (uint64_t)nsteps;
+	}
+
+	char eos[96];
+	int eos_n = snprintf(eos, sizeof(eos), "{\"nextSeq\":%llu,\"hasMore\":false}", (unsigned long long)next_seq);
+	if (eos_n <= 0 || (size_t)eos_n >= sizeof(eos) ||
+	    !append_stream_frame(resp, cap, &pos, CSG_CONNECT_FLAG_END_STREAM, (const uint8_t *)eos, (size_t)eos_n)) {
+		return write_stream_error(
+			CSG_CONNECT_INVALID_ARG, "response buffer too small for end-of-stream frame",
+			resp, cap, out_len
+		);
+	}
+	if (out_len) *out_len = pos;
+	return CSG_CONNECT_OK;
+}
+
 static csg_connect_status_t rpc_stream_agent_state_updates(
 	csg_orch_rpc_ctx_t *ctx, const uint8_t *req, size_t req_len,
 	uint8_t *resp, size_t cap, size_t *out_len
 ) {
-	(void)req;
-	(void)req_len;
 	size_t pos = 0u;
-	const csg_orch_client_t *c = ctx->client;
-	uint32_t nsteps = c ? c->step_count : 0u;
+	const uint64_t after_seq = parse_stream_after_seq_pb(req, req_len);
+	uint64_t next_seq = ctx->stream_next_seq;
 
-	for (uint32_t i = 0u; i < nsteps; i++) {
-		uint8_t pb[512];
-		csg_pb_writer_t w;
-		csg_pb_writer_init(&w, pb, sizeof(pb));
-		csg_pb_write_string(&w, 1u, c->conversation_id);
-		csg_pb_write_string(&w, 2u, c->trajectory_id);
-		csg_pb_write_uint32(&w, 3u, (uint32_t)c->status);
-		csg_pb_write_uint32(&w, 4u, c->steps[i].step_index);
-		csg_pb_write_uint32(&w, 5u, (uint32_t)c->steps[i].step_type);
-		csg_pb_write_uint32(&w, 6u, (uint32_t)c->steps[i].step_status);
-		csg_pb_write_string(&w, 7u, c->steps[i].tool_name);
-		csg_pb_write_string(&w, 8u, c->steps[i].text);
-		if (!append_stream_frame(resp, cap, &pos, CSG_CONNECT_FLAG_DATA, pb, w.pos)) {
-			break;
+	if (ctx->stream_ring_count > 0u) {
+		for (uint32_t i = 0u; i < ctx->stream_ring_count; i++) {
+			uint32_t idx = (ctx->stream_ring_head + i) % CSG_ORCH_STREAM_RING_CAP;
+			const csg_orch_stream_event_t *ev = &ctx->stream_ring[idx];
+			if (ev->seq <= after_seq) continue;
+			uint8_t pb[1536];
+			csg_pb_writer_t w;
+			csg_pb_writer_init(&w, pb, sizeof(pb));
+			csg_pb_write_string(&w, 1u, ev->conversation_id);
+			csg_pb_write_string(&w, 2u, ev->trajectory_id);
+			csg_pb_write_uint32(&w, 3u, (uint32_t)ev->status);
+			csg_pb_write_uint32(&w, 4u, ev->step_index);
+			csg_pb_write_uint32(&w, 5u, (uint32_t)ev->step_type);
+			csg_pb_write_uint32(&w, 6u, (uint32_t)ev->step_status);
+			csg_pb_write_string(&w, 7u, ev->tool_name);
+			csg_pb_write_string(&w, 8u, ev->text);
+			csg_pb_write_tag(&w, 9u, CSG_PB_WIRE_VARINT);
+			csg_pb_write_varint(&w, ev->seq);
+			if (ev->tool_call_id[0] != '\0') csg_pb_write_string(&w, 10u, ev->tool_call_id);
+			if (ev->thought_signature[0] != '\0') csg_pb_write_string(&w, 11u, ev->thought_signature);
+			if (ev->is_terminal) csg_pb_write_uint32(&w, 12u, 1u);
+			if (!append_stream_frame(resp, cap, &pos, CSG_CONNECT_FLAG_DATA, pb, w.pos)) {
+				break;
+			}
+			ctx->streaming_frames_emitted++;
 		}
-		ctx->streaming_frames_emitted++;
+	} else {
+		const csg_orch_client_t *c = ctx->client;
+		uint32_t nsteps = c ? c->step_count : 0u;
+		for (uint32_t i = 0u; i < nsteps; i++) {
+			uint64_t synthetic_seq = (uint64_t)i + 1u;
+			if (synthetic_seq <= after_seq) continue;
+			uint8_t pb[1536];
+			csg_pb_writer_t w;
+			csg_pb_writer_init(&w, pb, sizeof(pb));
+			csg_pb_write_string(&w, 1u, c->conversation_id);
+			csg_pb_write_string(&w, 2u, c->trajectory_id);
+			csg_pb_write_uint32(&w, 3u, (uint32_t)c->status);
+			csg_pb_write_uint32(&w, 4u, c->steps[i].step_index);
+			csg_pb_write_uint32(&w, 5u, (uint32_t)c->steps[i].step_type);
+			csg_pb_write_uint32(&w, 6u, (uint32_t)c->steps[i].step_status);
+			csg_pb_write_string(&w, 7u, c->steps[i].tool_name);
+			csg_pb_write_string(&w, 8u, c->steps[i].text);
+			csg_pb_write_tag(&w, 9u, CSG_PB_WIRE_VARINT);
+			csg_pb_write_varint(&w, synthetic_seq);
+			if (c->steps[i].tool_call_id[0] != '\0') csg_pb_write_string(&w, 10u, c->steps[i].tool_call_id);
+			if (c->steps[i].thought_signature[0] != '\0') csg_pb_write_string(&w, 11u, c->steps[i].thought_signature);
+			if (c->steps[i].step_type == CSG_ORCH_STYPE_FINISH) csg_pb_write_uint32(&w, 12u, 1u);
+			if (!append_stream_frame(resp, cap, &pos, CSG_CONNECT_FLAG_DATA, pb, w.pos)) {
+				break;
+			}
+			ctx->streaming_frames_emitted++;
+		}
+		if (next_seq < (uint64_t)nsteps) next_seq = (uint64_t)nsteps;
 	}
 
-	static const uint8_t eos[2] = { '{', '}' };
-	if (!append_stream_frame(resp, cap, &pos, CSG_CONNECT_FLAG_END_STREAM, eos, sizeof(eos))) {
+	char eos[96];
+	int eos_n = snprintf(eos, sizeof(eos), "{\"nextSeq\":%llu,\"hasMore\":false}", (unsigned long long)next_seq);
+	if (eos_n <= 0 || (size_t)eos_n >= sizeof(eos) ||
+	    !append_stream_frame(resp, cap, &pos, CSG_CONNECT_FLAG_END_STREAM, (const uint8_t *)eos, (size_t)eos_n)) {
 		return write_stream_error(
 			CSG_CONNECT_INVALID_ARG, "response buffer too small for end-of-stream frame",
 			resp, cap, out_len
@@ -895,6 +1189,25 @@ void csg_orch_rpc_ctx_init(
 	ctx->now_ms = 2000000u;
 }
 
+bool csg_orch_rpc_stream_push(
+	csg_orch_rpc_ctx_t *ctx,
+	const csg_orch_stream_event_t *ev
+) {
+	if (!ctx || !ev) return false;
+	uint64_t seq = ++ctx->stream_next_seq;
+	uint32_t write_idx = 0u;
+	if (ctx->stream_ring_count < CSG_ORCH_STREAM_RING_CAP) {
+		write_idx = (ctx->stream_ring_head + ctx->stream_ring_count) % CSG_ORCH_STREAM_RING_CAP;
+		ctx->stream_ring_count++;
+	} else {
+		write_idx = ctx->stream_ring_head;
+		ctx->stream_ring_head = (ctx->stream_ring_head + 1u) % CSG_ORCH_STREAM_RING_CAP;
+	}
+	ctx->stream_ring[write_idx] = *ev;
+	ctx->stream_ring[write_idx].seq = seq;
+	return true;
+}
+
 void csg_orch_rpc_set_seat_delegate(
 	csg_orch_rpc_ctx_t *ctx,
 	csg_orch_delegate_fn fn,
@@ -1003,4 +1316,49 @@ csg_connect_status_t csg_orch_connectrpc_dispatch(
 		return write_unary_error(st, "request failed", resp_buf, resp_cap, resp_len_out);
 	}
 	return st;
+}
+
+csg_connect_status_t csg_orch_connectrpc_dispatch_json_stream(
+	csg_orch_rpc_ctx_t *ctx,
+	const char *rpc_path,
+	const uint8_t *req_buf,
+	size_t req_len,
+	uint8_t *resp_buf,
+	size_t resp_cap,
+	size_t *resp_len_out
+) {
+	if (!ctx || !rpc_path || !resp_buf) {
+		if (resp_len_out) *resp_len_out = 0u;
+		return CSG_CONNECT_INVALID_ARG;
+	}
+	if (resp_len_out) *resp_len_out = 0u;
+	const csg_orch_rpc_route_t *route = csg_orch_connectrpc_find(rpc_path);
+	if (!route || !route->is_server_stream) {
+		return write_stream_error(
+			CSG_CONNECT_UNIMPLEMENTED, "unimplemented streaming rpc",
+			resp_buf, resp_cap, resp_len_out
+		);
+	}
+	if (resp_cap < CSG_CONNECT_ENVELOPE_SIZE) {
+		return CSG_CONNECT_INVALID_ARG;
+	}
+	const uint8_t *payload = req_buf;
+	size_t payload_len = req_len;
+	if (req_buf && req_len > 0u && req_buf[0] != '{') {
+		uint8_t flags = 0u;
+		if (!csg_connect_decode_envelope(req_buf, req_len, &flags, &payload, &payload_len)) {
+			return write_stream_error(
+				CSG_CONNECT_INVALID_ARG, "invalid connect streaming envelope",
+				resp_buf, resp_cap, resp_len_out
+			);
+		}
+		if ((flags & CSG_CONNECT_FLAG_COMPRESSED) != 0u) {
+			return write_stream_error(
+				CSG_CONNECT_UNSUPPORTED_MEDIA, "compressed stream frames are not supported",
+				resp_buf, resp_cap, resp_len_out
+			);
+		}
+	}
+	ctx->requests_handled++;
+	return rpc_stream_agent_state_updates_json(ctx, payload, payload_len, resp_buf, resp_cap, resp_len_out);
 }

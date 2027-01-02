@@ -571,6 +571,9 @@ static void client_apply_update(csg_orch_client_t *c, const csg_orch_state_updat
 				if (u->tool_name[0] != '\0') {
 					copy_str(st->tool_name, sizeof(st->tool_name), u->tool_name);
 				}
+				if (u->tool_call_id[0] != '\0') {
+					copy_str(st->tool_call_id, sizeof(st->tool_call_id), u->tool_call_id);
+				}
 				if (u->tool_summary[0] != '\0') {
 					copy_str(st->tool_summary, sizeof(st->tool_summary), u->tool_summary);
 				}
@@ -583,6 +586,9 @@ static void client_apply_update(csg_orch_client_t *c, const csg_orch_state_updat
 				if (u->thinking[0] != '\0') {
 					if (u->is_delta) append_str(st->thinking, sizeof(st->thinking), u->thinking);
 					else copy_str(st->thinking, sizeof(st->thinking), u->thinking);
+				}
+				if (u->thought_signature[0] != '\0') {
+					copy_str(st->thought_signature, sizeof(st->thought_signature), u->thought_signature);
 				}
 				if (u->text[0] != '\0') {
 					if (u->is_delta) append_str(st->text, sizeof(st->text), u->text);
@@ -1034,6 +1040,10 @@ static void server_advance_turn(csg_orch_server_t *s, uint64_t now_ms) {
 		csg_orch_frame_t f;
 		server_init_update(s, &f, CSG_ORCH_STYPE_PLANNER_RESPONSE, CSG_ORCH_STEP_GENERATING, idx);
 		copy_str(f.u.update.thinking, sizeof(f.u.update.thinking), act->text);
+		if (act->thought_signature[0] != '\0') {
+			copy_str(f.u.update.thought_signature, sizeof(f.u.update.thought_signature),
+			         act->thought_signature);
+		}
 		server_enqueue(s, &f);
 
 		s->phase = CSG_ORCH_PHASE_THINKING_ELLIPSIS;

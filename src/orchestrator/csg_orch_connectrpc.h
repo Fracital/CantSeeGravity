@@ -26,6 +26,23 @@ extern "C" {
 #define CSG_CONNECT_FLAG_COMPRESSED 0x01u
 #define CSG_CONNECT_FLAG_END_STREAM 0x02u
 
+#define CSG_ORCH_STREAM_RING_CAP    64u
+
+typedef struct csg_orch_stream_event {
+	uint64_t seq;
+	char     conversation_id[CSG_ORCH_ID_MAX];
+	char     trajectory_id[CSG_ORCH_ID_MAX];
+	uint8_t  status;
+	uint32_t step_index;
+	uint16_t step_type;
+	uint8_t  step_status;
+	char     tool_name[CSG_ORCH_TOOL_NAME_MAX];
+	char     tool_call_id[CSG_ORCH_ID_MAX];
+	char     thought_signature[CSG_ORCH_SHORT_MAX];
+	char     text[CSG_ORCH_TEXT_MAX];
+	bool     is_terminal;
+} csg_orch_stream_event_t;
+
 typedef enum csg_connect_status {
 	CSG_CONNECT_OK                = 200,
 	CSG_CONNECT_INVALID_ARG       = 400,
@@ -56,9 +73,13 @@ typedef struct csg_orch_rpc_ctx {
 	uint32_t             seat_delegated_handled;
 	uint32_t             ls_batch_delegated_handled;
 	uint32_t             streaming_frames_emitted;
-	uint32_t             heartbeats_acked;
-	uint32_t             code_edits_acked;
-	uint32_t             trajectories_deleted;
+	uint32_t                heartbeats_acked;
+	uint32_t                code_edits_acked;
+	uint32_t                trajectories_deleted;
+	csg_orch_stream_event_t stream_ring[CSG_ORCH_STREAM_RING_CAP];
+	uint32_t                stream_ring_head;
+	uint32_t                stream_ring_count;
+	uint64_t                stream_next_seq;
 } csg_orch_rpc_ctx_t;
 
 typedef csg_connect_status_t (*csg_orch_rpc_handler_fn)(
@@ -80,6 +101,12 @@ void csg_orch_rpc_ctx_init(
 	csg_orch_rpc_ctx_t *ctx,
 	csg_orch_server_t *server,
 	csg_orch_client_t *client
+);
+
+/* Push an incremental event into the fixed-size cursor ring (assigns monotonic seq). */
+bool csg_orch_rpc_stream_push(
+	csg_orch_rpc_ctx_t *ctx,
+	const csg_orch_stream_event_t *ev
 );
 
 /* Optional: register /exa.seat_management_pb.SeatManagementService/ delegate */
@@ -110,6 +137,21 @@ const csg_orch_rpc_route_t *csg_orch_connectrpc_find(const char *rpc_path);
  *     -> N data envelopes (flags=0x00) + end-of-stream envelope (flags=0x02).
  */
 csg_connect_status_t csg_orch_connectrpc_dispatch(
+	csg_orch_rpc_ctx_t *ctx,
+	const char *rpc_path,
+	const uint8_t *req_buf,
+	size_t req_len,
+	uint8_t *resp_buf,
+	size_t resp_cap,
+	size_t *resp_len_out
+);
+
+/*
+ * Dispatch a server-streaming ConnectRPC request with application/connect+json
+ * framing: 5-byte ConnectRPC envelope in req_buf -> N JSON data envelopes
+ * (flags=0x00) + JSON end-of-stream envelope (flags=0x02).
+ */
+csg_connect_status_t csg_orch_connectrpc_dispatch_json_stream(
 	csg_orch_rpc_ctx_t *ctx,
 	const char *rpc_path,
 	const uint8_t *req_buf,

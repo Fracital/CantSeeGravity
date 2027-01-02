@@ -2532,6 +2532,169 @@ int main(void) {
 		assert(lock_removed);
 	}
 
+	/* Wave 85: CLI overrides, stdin bridge token, exact sidecar formats, lease bump, and ephemeral TLS listener */
+	{
+		char daemon_bin[512] = "./csg_orch_daemon";
+		if (access(daemon_bin, X_OK) != 0) {
+			snprintf(daemon_bin, sizeof(daemon_bin), "./build/csg_orch_daemon");
+		}
+		assert(access(daemon_bin, X_OK) == 0);
+
+		char tmp_dir[] = "/tmp/csg-ls-w85-test-XXXXXX";
+		assert(mkdtemp(tmp_dir) != NULL);
+
+		int tok_pipe[2];
+		assert(pipe(tok_pipe) == 0);
+		const char dummy_tok[] = "w85-test-bridge-token-line\n";
+		assert(write(tok_pipe[1], dummy_tok, strlen(dummy_tok)) == (ssize_t)strlen(dummy_tok));
+		close(tok_pipe[1]);
+
+		pid_t ls_pid = fork();
+		assert(ls_pid >= 0);
+		if (ls_pid == 0) {
+			unsetenv("CSG_ORCH_API_TOKEN");
+			unsetenv("CSG_LS_CSRF_TOKEN");
+			(void)dup2(tok_pipe[0], STDIN_FILENO);
+			close(tok_pipe[0]);
+			char *args[] = {
+				daemon_bin,
+				"--standalone",
+				"--app_data_dir", tmp_dir,
+				"--http_server_port", "0",
+				"--https_server_port", "0",
+				"--workspace_id", "w85_ws",
+				"--override_ide_name", "antigravity",
+				"--override_ide_version", "2.43.1",
+				"--cloud_code_endpoint", "https://127.0.0.1:19999",
+				"--api_server_url", "https://127.0.0.1:19998",
+				"--host_bridge_url", "http://127.0.0.1:19997",
+				"--read_host_bridge_token_from_stdin",
+				"--persistent_mode",
+				"--enable_sidecars",
+				NULL
+			};
+			execv(daemon_bin, args);
+			_exit(127);
+		}
+		close(tok_pipe[0]);
+
+		uint64_t ws_h = ls_ws_fnv1a64("w85_ws", 6u);
+		char lock_path[768], host_path[800], keeper_path[800], lease_path[800];
+		snprintf(lock_path, sizeof(lock_path), "%s/daemon/ls_%016llx.json",
+		         tmp_dir, (unsigned long long)ws_h);
+		snprintf(host_path, sizeof(host_path), "%s.host", lock_path);
+		snprintf(keeper_path, sizeof(keeper_path), "%s.keeper", lock_path);
+		snprintf(lease_path, sizeof(lease_path), "%s.lease", lock_path);
+
+		bool found = false;
+		for (int i = 0; i < 120; i++) {
+			if (access(lock_path, R_OK) == 0 &&
+			    access(host_path, R_OK) == 0 &&
+			    access(keeper_path, R_OK) == 0 &&
+			    access(lease_path, R_OK) == 0) {
+				found = true;
+				break;
+			}
+			struct timespec ts = { 0, 50 * 1000 * 1000 };
+			nanosleep(&ts, NULL);
+		}
+		assert(found);
+
+		FILE *lfp = fopen(lock_path, "r");
+		assert(lfp != NULL);
+		char lbuf[1024];
+		size_t ln = fread(lbuf, 1, sizeof(lbuf) - 1u, lfp);
+		fclose(lfp);
+		lbuf[ln] = '\0';
+
+		unsigned parsed_http = 0u, parsed_https = 0u;
+		char ls_csrf[160] = "";
+		assert(sscanf(strstr(lbuf, "\"httpPort\":"), "\"httpPort\":%u", &parsed_http) == 1);
+		assert(sscanf(strstr(lbuf, "\"httpsPort\":"), "\"httpsPort\":%u", &parsed_https) == 1);
+		assert(parsed_http > 0u && parsed_http <= 65535u);
+		assert(parsed_https > 0u && parsed_https <= 65535u);
+		assert(extract_json_str(lbuf, "csrfToken", ls_csrf, sizeof(ls_csrf)));
+
+		/* Verify .host format: "<hostname> <pid>\n" */
+		char sbuf[256];
+		FILE *sfp = fopen(host_path, "r");
+		assert(sfp != NULL);
+		size_t sn = fread(sbuf, 1, sizeof(sbuf) - 1u, sfp);
+		fclose(sfp);
+		sbuf[sn] = '\0';
+		char hname[128] = "";
+		long spid = 0, sppid = 0;
+		long long sepoch = 0;
+		unsigned long long sseq = 0u;
+		char sver[32] = "";
+		assert(sscanf(sbuf, "%127s %ld", hname, &spid) == 2);
+		assert(spid == (long)ls_pid);
+
+		/* Verify .keeper format: "<hostname> <ppid> <epoch> <pid>\n" */
+		sfp = fopen(keeper_path, "r");
+		assert(sfp != NULL);
+		sn = fread(sbuf, 1, sizeof(sbuf) - 1u, sfp);
+		fclose(sfp);
+		sbuf[sn] = '\0';
+		assert(sscanf(sbuf, "%127s %ld %lld %ld", hname, &sppid, &sepoch, &spid) == 4);
+		assert(sppid == (long)getpid());
+		assert(sepoch > 1700000000LL);
+		assert(spid == (long)ls_pid);
+
+		/* Verify .lease initial format: "<hostname> <pid> 1 v1\n" */
+		sfp = fopen(lease_path, "r");
+		assert(sfp != NULL);
+		sn = fread(sbuf, 1, sizeof(sbuf) - 1u, sfp);
+		fclose(sfp);
+		sbuf[sn] = '\0';
+		assert(sscanf(sbuf, "%127s %ld %llu %31s", hname, &spid, &sseq, sver) == 4);
+		assert(spid == (long)ls_pid && sseq == 1u && strcmp(sver, "v1") == 0);
+
+		/* Verify /api/health exposes sidecarsEnabled, persistentMode, httpsPort, hostBridgeConfigured (and never the token) */
+		assert(http_req_local((uint16_t)parsed_http, "GET", "/api/health", NULL, NULL,
+		                      NULL, resp, sizeof(resp)) == 200);
+		assert(strstr(resp, "\"sidecarsEnabled\":true") != NULL);
+		assert(strstr(resp, "\"persistentMode\":true") != NULL);
+		assert(strstr(resp, "\"hostBridgeConfigured\":true") != NULL);
+		assert(strstr(resp, "w85-test-bridge-token-line") == NULL);
+
+		/* Verify Heartbeat bumps .lease seq to 2 */
+		char hb_hdrs[256];
+		snprintf(hb_hdrs, sizeof(hb_hdrs),
+		         "Content-Type: application/json\r\nx-codeium-csrf-token: %s\r\n", ls_csrf);
+		assert(http_req_local((uint16_t)parsed_http, "POST",
+		                      "/exa.language_server_pb.LanguageServerService/Heartbeat",
+		                      NULL, hb_hdrs, "{}", resp, sizeof(resp)) == 200);
+		sfp = fopen(lease_path, "r");
+		assert(sfp != NULL);
+		sn = fread(sbuf, 1, sizeof(sbuf) - 1u, sfp);
+		fclose(sfp);
+		sbuf[sn] = '\0';
+		sseq = 0u;
+		assert(sscanf(sbuf, "%127s %ld %llu %31s", hname, &spid, &sseq, sver) == 4);
+		assert(spid == (long)ls_pid && sseq == 2u && strcmp(sver, "v1") == 0);
+
+		kill(ls_pid, SIGTERM);
+		int ls_st = 0;
+		bool exited_clean = waitpid_bounded(ls_pid, &ls_st, 3000);
+		bool lock_removed = (access(lock_path, F_OK) != 0 &&
+		                     access(host_path, F_OK) != 0 &&
+		                     access(keeper_path, F_OK) != 0 &&
+		                     access(lease_path, F_OK) != 0);
+		char daem_dir[640];
+		snprintf(daem_dir, sizeof(daem_dir), "%s/daemon", tmp_dir);
+		(void)unlink(lock_path);
+		(void)unlink(host_path);
+		(void)unlink(keeper_path);
+		(void)unlink(lease_path);
+		(void)rmdir(daem_dir);
+		(void)rmdir(tmp_dir);
+
+		assert(exited_clean);
+		assert(WIFEXITED(ls_st) && WEXITSTATUS(ls_st) == 0);
+		assert(lock_removed);
+	}
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);
@@ -2541,6 +2704,6 @@ int main(void) {
 	unlink(prompt_test_path);
 	unlink(jails_test_path);
 
-	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok plugin_assets=ok wave63_owner_auth=ok wave67_qr_bridge=ok wave82_ls_cli_lock=ok\n");
+	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok plugin_assets=ok wave63_owner_auth=ok wave67_qr_bridge=ok wave82_ls_cli_lock=ok wave85_cli_https_sidecars=ok\n");
 	return 0;
 }
