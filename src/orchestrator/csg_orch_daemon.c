@@ -225,7 +225,7 @@ static _Thread_local char g_req_content_type[128] = "";
 static _Thread_local int g_worker_id = -1;
 
 #ifndef CSG_POOL_WORKERS
-#define CSG_POOL_WORKERS 16
+#define CSG_POOL_WORKERS 32
 #endif
 
 typedef struct csg_worker_state {
@@ -952,6 +952,18 @@ static void send_owner_json(
 	                extra_hdrs, (const uint8_t *)json, strlen(json), false);
 }
 
+static void send_owner_no_content(int fd) {
+	static const char k_resp[] =
+		"HTTP/1.1 204 No Content\r\n"
+		"Cache-Control: no-store, private\r\n"
+		"Pragma: no-cache\r\n"
+		"Vary: Cookie, Authorization, Origin\r\n"
+		"X-Content-Type-Options: nosniff\r\n"
+		"Connection: close\r\n"
+		"\r\n";
+	(void)send_all(fd, (const uint8_t *)k_resp, sizeof(k_resp) - 1u);
+}
+
 static bool read_req_body_bounded(
 	int cfd,
 	const char *small_req,
@@ -1332,6 +1344,27 @@ static bool is_valid_ws_upgrade_req(const char *method, const char *req_buf) {
 	}
 	if (!extract_http_header(req_buf, "Sec-WebSocket-Key", ws_key, sizeof(ws_key)) ||
 	    ws_key[0] == '\0') {
+		return false;
+	}
+	return true;
+}
+
+/* main.js occ issues fetch(wss->https, {credentials:"include", mode:"no-cors"}) before dialing WebSocket. */
+static bool is_browser_ws_priming_fetch(const char *method, const char *req_buf) {
+	if (!method || strcmp(method, "GET") != 0 || !req_buf) return false;
+	char sfm[32] = "";
+	char sfd[32] = "";
+	char sfs[32] = "";
+	if (!extract_http_header(req_buf, "Sec-Fetch-Mode", sfm, sizeof(sfm)) ||
+	    strcasecmp(sfm, "no-cors") != 0) {
+		return false;
+	}
+	if (!extract_http_header(req_buf, "Sec-Fetch-Dest", sfd, sizeof(sfd)) ||
+	    strcasecmp(sfd, "empty") != 0) {
+		return false;
+	}
+	if (!extract_http_header(req_buf, "Sec-Fetch-Site", sfs, sizeof(sfs)) ||
+	    strcasecmp(sfs, "same-origin") != 0) {
 		return false;
 	}
 	return true;
@@ -14246,9 +14279,9 @@ static pthread_mutex_t g_daemon_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t g_pool_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  g_pool_cv = PTHREAD_COND_INITIALIZER;
 
-#define CSG_POOL_WORKERS 16
+#define CSG_POOL_WORKERS 32
 #define CSG_POOL_QMAX    512
-#define CSG_MAX_LOCKED_WAITERS 32
+#define CSG_MAX_LOCKED_WAITERS 24
 
 static _Atomic int g_locked_waiters = 0;
 
@@ -17676,6 +17709,7 @@ static bool try_handle_agy_29413_proxy(
 		size_t already = (n_read > hdr_bytes) ? (n_read - hdr_bytes) : 0u;
 		if (already > 0u && !send_all(ufd, (const uint8_t *)body_start, already)) {
 			close(ufd);
+			send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"agy_proxy_body_send_failed\"}");
 			return true;
 		}
 		if (expected_body > already) {
@@ -17687,6 +17721,7 @@ static bool try_handle_agy_29413_proxy(
 				if (r <= 0) break;
 				if (!send_all(ufd, bbuf, (size_t)r)) {
 					close(ufd);
+					send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"agy_proxy_body_send_failed\"}");
 					return true;
 				}
 				rem -= (size_t)r;
@@ -17703,6 +17738,9 @@ static bool try_handle_agy_29413_proxy(
 		streamed += (size_t)r;
 	}
 	close(ufd);
+	if (streamed == 0u) {
+		send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"agy_proxy_empty_response\"}");
+	}
 	return true;
 }
 
@@ -17841,6 +17879,7 @@ static bool try_handle_ag_proxy(
 		size_t already = (n_read > hdr_bytes) ? (n_read - hdr_bytes) : 0u;
 		if (already > 0u && !send_all(ufd, (const uint8_t *)body_start, already)) {
 			close(ufd);
+			send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"ag_ls_body_send_failed\"}");
 			return true;
 		}
 		if (!is_ws && expected_body > already) {
@@ -17852,6 +17891,7 @@ static bool try_handle_ag_proxy(
 				if (r <= 0) break;
 				if (!send_all(ufd, bbuf, (size_t)r)) {
 					close(ufd);
+					send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"ag_ls_body_send_failed\"}");
 					return true;
 				}
 				rem -= (size_t)r;
@@ -17901,6 +17941,9 @@ static bool try_handle_ag_proxy(
 		streamed += (size_t)r;
 	}
 	close(ufd);
+	if (streamed == 0u) {
+		send_json(cfd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"ag_ls_empty_response\"}");
+	}
 	return true;
 }
 
@@ -18185,12 +18228,16 @@ static void *daemon_worker_thread(void *arg) {
 				break;
 			}
 
-			/* Reject non-WS /connect-websocket requests with 426 instead of proxying HTML */
+			/* Answer main.js occ priming fetch (GET no-cors same-origin empty) with 204 so console has no 426. */
+			/* Reject other non-WS /connect-websocket requests with 426 and no Upgrade header per RFC 9113. */
 			if (strcmp(raw_path, "/connect-websocket") == 0 && !is_valid_ws_upgrade_req(method, small_req)) {
-				/* Omit Upgrade header on 426 so HTTP/2 proxies do not reject it per RFC 9113 */
-				send_owner_json(cfd, 426, "Upgrade Required",
-				                NULL,
-				                "{\"ok\":false,\"error\":\"websocket_upgrade_required\"}");
+				if (is_browser_ws_priming_fetch(method, small_req)) {
+					send_owner_no_content(cfd);
+				} else {
+					send_owner_json(cfd, 426, "Upgrade Required",
+					                NULL,
+					                "{\"ok\":false,\"error\":\"websocket_upgrade_required\"}");
+				}
 				break;
 			}
 
@@ -24837,7 +24884,7 @@ int main(int argc, char **argv) {
 		close(lfd);
 		return 1;
 	}
-	if (listen(lfd, 256) != 0) {
+	if (listen(lfd, 512) != 0) {
 		perror("listen");
 		close(lfd);
 		return 1;

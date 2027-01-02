@@ -1859,6 +1859,17 @@ int main(void) {
 		assert(strstr(resp, "\r\nUpgrade:") == NULL && strstr(resp, "\r\nupgrade:") == NULL);
 		assert(strstr(resp, "websocket_upgrade_required") != NULL);
 
+		/* Authenticated browser priming fetch from main.js occ returns 204 without Upgrade or body */
+		int c_ws204 = http_req_local(port, "GET", "/connect-websocket", NULL,
+		                             "Sec-Fetch-Mode: no-cors\r\n"
+		                             "Sec-Fetch-Dest: empty\r\n"
+		                             "Sec-Fetch-Site: same-origin\r\n", NULL, resp, sizeof(resp));
+		assert(c_ws204 == 204);
+		assert(strstr(resp, "\r\nUpgrade:") == NULL && strstr(resp, "\r\nupgrade:") == NULL);
+		assert(strstr(resp, "Content-Length:") == NULL);
+		assert(CSG_POOL_WORKERS >= 32);
+		assert(CSG_MAX_LOCKED_WAITERS < CSG_POOL_WORKERS);
+
 		/* workspaceProjects returns > 32 entries when > 32 dirs exist in $HOME/src */
 		char src_dir[160];
 		snprintf(src_dir, sizeof(src_dir), "%s/src", getenv("HOME") ? getenv("HOME") : "/home/dev");
@@ -1930,6 +1941,11 @@ int main(void) {
 		                      "X-Real-IP: 203.0.113.42\r\nContent-Type: application/json\r\n", "{}", resp, sizeof(resp)) == 401);
 		assert(http_req_local(aport, "GET", "/_agy/status", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 401);
 		assert(http_req_local(aport, "GET", "/connect-websocket", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 401);
+		assert(http_req_local(aport, "GET", "/connect-websocket", "kali.best",
+		                      "X-Real-IP: 203.0.113.42\r\n"
+		                      "Sec-Fetch-Mode: no-cors\r\n"
+		                      "Sec-Fetch-Dest: empty\r\n"
+		                      "Sec-Fetch-Site: same-origin\r\n", NULL, resp, sizeof(resp)) == 401);
 		assert(http_req_local(aport, "GET", "/main.js", "kali.best", ext_hdrs, NULL, resp, sizeof(resp)) == 401);
 
 		/* GET / JSON vs HTML zero-leak check */
@@ -2007,6 +2023,15 @@ int main(void) {
 		assert(http_req_local(aport, "GET", "/connect-websocket", "kali.best", cookie_hdr, NULL, resp, sizeof(resp)) == 426);
 		assert(strstr(resp, "\r\nUpgrade:") == NULL && strstr(resp, "\r\nupgrade:") == NULL);
 		assert(strstr(resp, "websocket_upgrade_required") != NULL);
+		{
+			char priming_hdr[448];
+			snprintf(priming_hdr, sizeof(priming_hdr),
+			         "%sSec-Fetch-Mode: no-cors\r\n"
+			         "Sec-Fetch-Dest: empty\r\n"
+			         "Sec-Fetch-Site: same-origin\r\n", cookie_hdr);
+			assert(http_req_local(aport, "GET", "/connect-websocket", "kali.best", priming_hdr, NULL, resp, sizeof(resp)) == 204);
+			assert(strstr(resp, "\r\nUpgrade:") == NULL && strstr(resp, "\r\nupgrade:") == NULL);
+		}
 
 		/* Bearer token auth works on external requests */
 		char bearer_hdr[320];
