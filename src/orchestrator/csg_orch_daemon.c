@@ -2517,14 +2517,68 @@ static bool fj_validate_existing_project_dir(const char *raw_proj, char *out, si
 static char g_ls_csrf_token[160] = "";
 static char g_ls_bootstrap_token[160] = "";
 static bool g_ls_write_discovery = false;
+static bool g_ls_lockfile_mode = false;
+static bool g_ls_standalone = false;
+static bool g_ls_persistent_mode = false;
+static bool g_ls_enable_sidecars = false;
+static char g_ls_override_ide_name[64] = "";
+static char g_ls_subclient_type[64] = "";
+static char g_ls_override_ide_version[64] = "2.43.1";
+static char g_ls_override_ua_name[128] = "";
+static char g_ls_app_data_dir[768] = "";
+static char g_ls_api_server_url[256] = "";
+static char g_ls_cloud_code_endpoint[256] = "";
+static char g_ls_workspace_id[256] = "";
+static char g_ls_cli_csrf_token[160] = "";
+static uint16_t g_ls_https_port = 0u;
 static char g_ls_discovery_path[1024] = "";
 
+static bool gen_uuid_v4(char *out, size_t cap) {
+	if (!out || cap < 37u) return false;
+	uint8_t b[16];
+	int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+	if (fd < 0) return false;
+	size_t got = 0u;
+	while (got < sizeof(b)) {
+		ssize_t r = read(fd, b + got, sizeof(b) - got);
+		if (r < 0) {
+			if (errno == EINTR) continue;
+			close(fd);
+			return false;
+		}
+		if (r == 0) {
+			close(fd);
+			return false;
+		}
+		got += (size_t)r;
+	}
+	close(fd);
+	b[6] = (uint8_t)((b[6] & 0x0Fu) | 0x40u);
+	b[8] = (uint8_t)((b[8] & 0x3Fu) | 0x80u);
+	int n = snprintf(
+		out, cap,
+		"%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
+		b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+		b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]
+	);
+	memset(b, 0, sizeof(b));
+	return (n == 36);
+}
+
 static void init_ls_discovery_tokens(void) {
-	const char *env_csrf = getenv("CSG_LS_CSRF_TOKEN");
-	if (env_csrf && env_csrf[0] != '\0') {
-		snprintf(g_ls_csrf_token, sizeof(g_ls_csrf_token), "%s", env_csrf);
+	if (g_ls_cli_csrf_token[0] != '\0') {
+		snprintf(g_ls_csrf_token, sizeof(g_ls_csrf_token), "%s", g_ls_cli_csrf_token);
 	} else {
-		gen_hex_token(g_ls_csrf_token, 16u);
+		const char *env_csrf = getenv("CSG_LS_CSRF_TOKEN");
+		if (env_csrf && env_csrf[0] != '\0') {
+			snprintf(g_ls_csrf_token, sizeof(g_ls_csrf_token), "%s", env_csrf);
+		} else if (g_ls_lockfile_mode) {
+			if (!gen_uuid_v4(g_ls_csrf_token, sizeof(g_ls_csrf_token))) {
+				gen_hex_token(g_ls_csrf_token, 16u);
+			}
+		} else {
+			gen_hex_token(g_ls_csrf_token, 16u);
+		}
 	}
 	gen_hex_token(g_ls_bootstrap_token, 24u);
 }
@@ -2659,48 +2713,137 @@ static int persist_conv_annotations_db(
 	return (rc == SQLITE_DONE) ? 200 : 500;
 }
 
-static void write_ls_discovery_file(uint16_t port) {
-	if (!g_ls_write_discovery || port == 0u) return;
-	const char *home = getenv("HOME");
-	if (!home || !home[0]) return;
-	char dir_gem[960];
-	char dir_daem[960];
+static bool write_file_atomic_0600(const char *path, const char *data, size_t len) {
+	if (!path || !path[0] || !data) return false;
 	char tmp_path[1200];
-	int ng = snprintf(dir_gem, sizeof(dir_gem), "%s/.gemini/antigravity", home);
-	if (ng <= 0 || (size_t)ng >= sizeof(dir_gem)) return;
-	int nd = snprintf(dir_daem, sizeof(dir_daem), "%s/daemon", dir_gem);
+	int nt = snprintf(tmp_path, sizeof(tmp_path), "%s.tmp.%ld", path, (long)getpid());
+	if (nt <= 0 || (size_t)nt >= sizeof(tmp_path)) return false;
+	(void)unlink(tmp_path);
+	int fd = open(tmp_path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+	if (fd < 0) return false;
+	ssize_t w = write(fd, data, len);
+	close(fd);
+	if (w == (ssize_t)len) {
+		if (rename(tmp_path, path) == 0) return true;
+	}
+	(void)unlink(tmp_path);
+	return false;
+}
+
+static void mkdir_p_0700(const char *path) {
+	if (!path || !path[0]) return;
+	char buf[1024];
+	int n = snprintf(buf, sizeof(buf), "%s", path);
+	if (n <= 0 || (size_t)n >= sizeof(buf)) return;
+	for (char *p = buf + 1; *p != '\0'; p++) {
+		if (*p == '/') {
+			*p = '\0';
+			(void)mkdir(buf, 0700);
+			*p = '/';
+		}
+	}
+	(void)mkdir(buf, 0700);
+}
+
+static uint64_t ls_ws_fnv1a64(const char *s, size_t len) {
+#ifdef CSG_HAVE_ASM
+	return csg_asm_fnv1a64(14695981039346656037ULL, (const uint8_t *)s, len);
+#else
+	uint64_t h = 14695981039346656037ULL;
+	for (size_t i = 0u; i < len; i++) {
+		h ^= (uint64_t)(uint8_t)s[i];
+		h *= 1099511628211ULL;
+	}
+	return h;
+#endif
+}
+
+static void write_ls_discovery_file(uint16_t port) {
+	if ((!g_ls_write_discovery && !g_ls_lockfile_mode) || port == 0u) return;
+	char base_dir[960];
+	char dir_daem[1024];
+	if (g_ls_lockfile_mode && g_ls_app_data_dir[0] != '\0') {
+		int nb = snprintf(base_dir, sizeof(base_dir), "%s", g_ls_app_data_dir);
+		if (nb <= 0 || (size_t)nb >= sizeof(base_dir)) return;
+	} else {
+		const char *home = getenv("HOME");
+		if (!home || !home[0]) return;
+		int nb = snprintf(base_dir, sizeof(base_dir), "%s/.gemini/antigravity", home);
+		if (nb <= 0 || (size_t)nb >= sizeof(base_dir)) return;
+	}
+	int nd = snprintf(dir_daem, sizeof(dir_daem), "%s/daemon", base_dir);
 	if (nd <= 0 || (size_t)nd >= sizeof(dir_daem)) return;
-	(void)mkdir(dir_gem, 0700);
+	mkdir_p_0700(base_dir);
 	(void)mkdir(dir_daem, 0700);
+
+	char ws_hash_hex[17];
+	if (g_ls_lockfile_mode) {
+		const char *ws_key = (g_ls_workspace_id[0] != '\0') ? g_ls_workspace_id : "default";
+		uint64_t h = ls_ws_fnv1a64(ws_key, strlen(ws_key));
+		snprintf(ws_hash_hex, sizeof(ws_hash_hex), "%016llx", (unsigned long long)h);
+	} else {
+		snprintf(ws_hash_hex, sizeof(ws_hash_hex), "14b5b8b4e06bc747");
+	}
+
 	int np = snprintf(g_ls_discovery_path, sizeof(g_ls_discovery_path),
-	                  "%s/ls_14b5b8b4e06bc747.json", dir_daem);
+	                  "%s/ls_%s.json", dir_daem, ws_hash_hex);
 	if (np <= 0 || (size_t)np >= sizeof(g_ls_discovery_path)) {
 		g_ls_discovery_path[0] = '\0';
 		return;
 	}
-	int nt = snprintf(tmp_path, sizeof(tmp_path), "%s.tmp.%ld",
-	                  g_ls_discovery_path, (long)getpid());
-	if (nt <= 0 || (size_t)nt >= sizeof(tmp_path)) return;
+	const char *ls_ver = (g_ls_override_ide_version[0] != '\0') ? g_ls_override_ide_version : "2.43.1";
 	char payload[512];
 	int pn = snprintf(payload, sizeof(payload),
-	                  "{\"pid\":%ld,\"httpsPort\":0,\"httpPort\":%u,"
-	                  "\"lspPort\":0,\"lsVersion\":\"2.43.1\",\"csrfToken\":\"%s\"}\n",
-	                  (long)getpid(), (unsigned)port, g_ls_csrf_token);
+	                  "{\"pid\":%ld,\"httpsPort\":%u,\"httpPort\":%u,"
+	                  "\"lspPort\":0,\"lsVersion\":\"%s\",\"csrfToken\":\"%s\"}\n",
+	                  (long)getpid(), (unsigned)g_ls_https_port, (unsigned)port,
+	                  ls_ver, g_ls_csrf_token);
 	if (pn <= 0 || (size_t)pn >= sizeof(payload)) return;
-	(void)unlink(tmp_path);
-	int fd = open(tmp_path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
-	if (fd < 0) return;
-	ssize_t w = write(fd, payload, (size_t)pn);
-	close(fd);
-	if (w == pn) {
-		(void)rename(tmp_path, g_ls_discovery_path);
-	} else {
-		(void)unlink(tmp_path);
+	(void)write_file_atomic_0600(g_ls_discovery_path, payload, (size_t)pn);
+
+	if (g_ls_lockfile_mode) {
+		char hostname[128] = "localhost";
+		if (gethostname(hostname, sizeof(hostname) - 1u) != 0 || hostname[0] == '\0') {
+			snprintf(hostname, sizeof(hostname), "localhost");
+		}
+		hostname[sizeof(hostname) - 1u] = '\0';
+		long pid = (long)getpid();
+		char side_path[1100];
+		char side_buf[256];
+		int sn;
+
+		sn = snprintf(side_buf, sizeof(side_buf), "%s %ld\n", hostname, pid);
+		if (sn > 0 && (size_t)sn < sizeof(side_buf) &&
+		    snprintf(side_path, sizeof(side_path), "%s.host", g_ls_discovery_path) < (int)sizeof(side_path)) {
+			(void)write_file_atomic_0600(side_path, side_buf, (size_t)sn);
+		}
+		sn = snprintf(side_buf, sizeof(side_buf), "%s %ld 0 %ld\n", hostname, pid, pid);
+		if (sn > 0 && (size_t)sn < sizeof(side_buf) &&
+		    snprintf(side_path, sizeof(side_path), "%s.keeper", g_ls_discovery_path) < (int)sizeof(side_path)) {
+			(void)write_file_atomic_0600(side_path, side_buf, (size_t)sn);
+		}
+		sn = snprintf(side_buf, sizeof(side_buf), "%s %ld 1 v1\n", hostname, pid);
+		if (sn > 0 && (size_t)sn < sizeof(side_buf) &&
+		    snprintf(side_path, sizeof(side_path), "%s.lease", g_ls_discovery_path) < (int)sizeof(side_path)) {
+			(void)write_file_atomic_0600(side_path, side_buf, (size_t)sn);
+		}
 	}
 }
 
 static void remove_ls_discovery_file(void) {
-	if (!g_ls_write_discovery || g_ls_discovery_path[0] == '\0') return;
+	if ((!g_ls_write_discovery && !g_ls_lockfile_mode) || g_ls_discovery_path[0] == '\0') return;
+	if (g_ls_lockfile_mode) {
+		char side_path[1100];
+		if (snprintf(side_path, sizeof(side_path), "%s.host", g_ls_discovery_path) < (int)sizeof(side_path)) {
+			(void)unlink(side_path);
+		}
+		if (snprintf(side_path, sizeof(side_path), "%s.keeper", g_ls_discovery_path) < (int)sizeof(side_path)) {
+			(void)unlink(side_path);
+		}
+		if (snprintf(side_path, sizeof(side_path), "%s.lease", g_ls_discovery_path) < (int)sizeof(side_path)) {
+			(void)unlink(side_path);
+		}
+	}
 	(void)unlink(g_ls_discovery_path);
 	g_ls_discovery_path[0] = '\0';
 }
@@ -7468,6 +7611,59 @@ static int run_agy_agents_send(
 	return -1;
 }
 
+static void build_ag_user_agent(char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	char ver[64] = "";
+	char tmpl[256] = "";
+	if (g_ls_override_ide_version[0] != '\0') {
+		snprintf(ver, sizeof(ver), "%s", g_ls_override_ide_version);
+	}
+	FILE *fp = fopen("/home/dev/.config/darkmatter/request_shape.json", "r");
+	if (fp) {
+		char buf[2048];
+		size_t n = fread(buf, 1, sizeof(buf) - 1u, fp);
+		fclose(fp);
+		buf[n] = '\0';
+		if (ver[0] == '\0') {
+			(void)extract_json_str(buf, "lsVersion", ver, sizeof(ver));
+		}
+		(void)extract_json_str(buf, "userAgentTemplate", tmpl, sizeof(tmpl));
+	}
+	if (ver[0] == '\0') {
+		snprintf(ver, sizeof(ver), "2.43.1");
+	}
+	if (tmpl[0] == '\0') {
+		snprintf(out, cap, "antigravity/hub/%s (aidev_client; os_type=linux; arch=x86_64)", ver);
+		return;
+	}
+	size_t pos = 0u;
+	const char *p = tmpl;
+	while (*p != '\0' && pos + 1u < cap) {
+		const char *rep = NULL;
+		size_t skip = 0u;
+		if (strncmp(p, "{version}", 9u) == 0) {
+			rep = ver;
+			skip = 9u;
+		} else if (strncmp(p, "{os}", 4u) == 0) {
+			rep = "linux";
+			skip = 4u;
+		} else if (strncmp(p, "{arch}", 6u) == 0) {
+			rep = "x86_64";
+			skip = 6u;
+		}
+		if (rep) {
+			size_t rlen = strlen(rep);
+			if (pos + rlen >= cap) rlen = cap - 1u - pos;
+			memcpy(out + pos, rep, rlen);
+			pos += rlen;
+			p += skip;
+		} else {
+			out[pos++] = *p++;
+		}
+	}
+	out[pos] = '\0';
+}
+
 static int run_upstream_ai_completion(
 	const char *provider,
 	const char *api_key,
@@ -7515,19 +7711,36 @@ static int run_upstream_ai_completion(
 		return -1;
 	}
 
+	const csg_provider_spec_t *ag_spec = csg_provider_get(CSG_PROVIDER_ANTIGRAVITY);
+	char ag_ua[256];
+	build_ag_user_agent(ag_ua, sizeof(ag_ua));
+
 	csg_header_list_t hdrs;
 	memset(&hdrs, 0, sizeof(hdrs));
 	snprintf(hdrs.items[0].name, sizeof(hdrs.items[0].name), "Content-Type");
 	snprintf(hdrs.items[0].value, sizeof(hdrs.items[0].value), "application/json");
-	snprintf(hdrs.items[1].name, sizeof(hdrs.items[1].name), "%s", auth_hdr_name);
-	snprintf(hdrs.items[1].value, sizeof(hdrs.items[1].value), "%s", auth_val);
-	hdrs.count = 2u;
+	snprintf(hdrs.items[1].name, sizeof(hdrs.items[1].name), "Accept");
+	snprintf(hdrs.items[1].value, sizeof(hdrs.items[1].value), "application/json");
+	snprintf(hdrs.items[2].name, sizeof(hdrs.items[2].name), "User-Agent");
+	snprintf(hdrs.items[2].value, sizeof(hdrs.items[2].value), "%s", ag_ua);
+	snprintf(hdrs.items[3].name, sizeof(hdrs.items[3].name), "X-Aicode-Account-Track");
+	snprintf(hdrs.items[3].value, sizeof(hdrs.items[3].value), "antigravity");
+	snprintf(hdrs.items[4].name, sizeof(hdrs.items[4].name), "%s", auth_hdr_name);
+	snprintf(hdrs.items[4].value, sizeof(hdrs.items[4].value), "%s", auth_val);
+	snprintf(hdrs.items[5].name, sizeof(hdrs.items[5].name), "Accept-Encoding");
+	snprintf(hdrs.items[5].value, sizeof(hdrs.items[5].value), "identity");
+	hdrs.count = 6u;
 
 	csg_http_request_t req;
 	memset(&req, 0, sizeof(req));
 	req.method = "POST";
 	req.url = url;
 	req.headers = &hdrs;
+	req.provider = ag_spec;
+	req.fingerprint = ag_spec ? &ag_spec->fingerprint : NULL;
+	req.header_order = (ag_spec && ag_spec->fingerprint.header_order && ag_spec->fingerprint.header_order[0])
+		? ag_spec->fingerprint.header_order
+		: "Content-Type,Accept,User-Agent,X-Aicode-Account-Track,Authorization,Accept-Encoding";
 	req.body = (const uint8_t *)payload;
 	req.body_len = (size_t)payload_len;
 	req.verify_peer = true;
@@ -21768,6 +21981,7 @@ static bool try_forward_connectrpc_upstream(
 	size_t body_len,
 	const char *content_type
 ) {
+	if (g_ls_standalone) return false;
 	uint16_t target_port = 0u;
 	uint16_t coord_port = 0u;
 	char csrf[160] = "";
@@ -27587,32 +27801,91 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 	free(out_buf);
 }
 
+static bool cli_flag_val(int argc, char **argv, int *idx, const char *flag, const char **val_out) {
+	const char *arg = argv[*idx];
+	size_t flen = strlen(flag);
+	if (strcmp(arg, flag) == 0 && *idx + 1 < argc) {
+		*val_out = argv[++(*idx)];
+		return true;
+	}
+	if (strncmp(arg, flag, flen) == 0 && arg[flen] == '=') {
+		*val_out = arg + flen + 1u;
+		return true;
+	}
+	return false;
+}
+
+static bool cli_flag_bool(const char *arg, const char *flag, bool *val_out) {
+	size_t flen = strlen(flag);
+	if (strcmp(arg, flag) == 0) {
+		*val_out = true;
+		return true;
+	}
+	if (strncmp(arg, flag, flen) == 0 && arg[flen] == '=') {
+		const char *v = arg + flen + 1u;
+		*val_out = (strcmp(v, "true") == 0 || strcmp(v, "1") == 0 || strcmp(v, "yes") == 0);
+		return true;
+	}
+	return false;
+}
+
 int main(int argc, char **argv) {
 	volatile const char *agy_feature_marker = k_agy_feature_marker;
 	if (!agy_feature_marker || agy_feature_marker[0] == '\0') return 1;
 	const char *bind_host = "127.0.0.1";
 	uint16_t port = 3000u;
 	const char *mcp_bin = "/home/dev/.local/bin/holywisp-mcp";
-	const char *workspace_id = NULL;
-	const char *app_data_dir = NULL;
 
 	for (int i = 1; i < argc; i++) {
-		if ((strcmp(argv[i], "--bind") == 0 || strcmp(argv[i], "--host") == 0) && i + 1 < argc) {
-			bind_host = argv[++i];
-		} else if (strcmp(argv[i], "--port") == 0 && i + 1 < argc) {
-			port = (uint16_t)atoi(argv[++i]);
-		} else if (strcmp(argv[i], "--mcp-bin") == 0 && i + 1 < argc) {
-			mcp_bin = argv[++i];
-		} else if (strcmp(argv[i], "--workspace_id") == 0 && i + 1 < argc) {
-			workspace_id = argv[++i];
-		} else if (strcmp(argv[i], "--app_data_dir") == 0 && i + 1 < argc) {
-			app_data_dir = argv[++i];
-		} else if (strcmp(argv[i], "--write-discovery") == 0) {
-			g_ls_write_discovery = true;
+		const char *val = NULL;
+		bool bval = false;
+		if (cli_flag_val(argc, argv, &i, "--bind", &val) ||
+		    cli_flag_val(argc, argv, &i, "--host", &val)) {
+			bind_host = val;
+		} else if (cli_flag_val(argc, argv, &i, "--port", &val)) {
+			port = (uint16_t)atoi(val);
+		} else if (cli_flag_val(argc, argv, &i, "--mcp-bin", &val)) {
+			mcp_bin = val;
+		} else if (cli_flag_val(argc, argv, &i, "--http_server_port", &val)) {
+			port = (uint16_t)atoi(val);
+		} else if (cli_flag_val(argc, argv, &i, "--https_server_port", &val)) {
+			g_ls_https_port = (uint16_t)atoi(val);
+		} else if (cli_flag_val(argc, argv, &i, "--override_ide_name", &val)) {
+			snprintf(g_ls_override_ide_name, sizeof(g_ls_override_ide_name), "%s", val);
+		} else if (cli_flag_val(argc, argv, &i, "--subclient_type", &val)) {
+			snprintf(g_ls_subclient_type, sizeof(g_ls_subclient_type), "%s", val);
+		} else if (cli_flag_val(argc, argv, &i, "--override_ide_version", &val)) {
+			snprintf(g_ls_override_ide_version, sizeof(g_ls_override_ide_version), "%s", val);
+		} else if (cli_flag_val(argc, argv, &i, "--override_user_agent_name", &val)) {
+			snprintf(g_ls_override_ua_name, sizeof(g_ls_override_ua_name), "%s", val);
+		} else if (cli_flag_val(argc, argv, &i, "--app_data_dir", &val)) {
+			snprintf(g_ls_app_data_dir, sizeof(g_ls_app_data_dir), "%s", val);
+			g_ls_lockfile_mode = true;
+		} else if (cli_flag_val(argc, argv, &i, "--api_server_url", &val)) {
+			snprintf(g_ls_api_server_url, sizeof(g_ls_api_server_url), "%s", val);
+		} else if (cli_flag_val(argc, argv, &i, "--cloud_code_endpoint", &val)) {
+			snprintf(g_ls_cloud_code_endpoint, sizeof(g_ls_cloud_code_endpoint), "%s", val);
+		} else if (cli_flag_val(argc, argv, &i, "--workspace_id", &val)) {
+			snprintf(g_ls_workspace_id, sizeof(g_ls_workspace_id), "%s", val);
+			g_ls_lockfile_mode = true;
+		} else if (cli_flag_val(argc, argv, &i, "--csrf_token", &val)) {
+			snprintf(g_ls_cli_csrf_token, sizeof(g_ls_cli_csrf_token), "%s", val);
+		} else if (cli_flag_bool(argv[i], "--standalone", &bval)) {
+			g_ls_standalone = bval;
+			if (bval) g_ls_lockfile_mode = true;
+		} else if (cli_flag_bool(argv[i], "--persistent_mode", &bval)) {
+			g_ls_persistent_mode = bval;
+		} else if (cli_flag_bool(argv[i], "--enable_sidecars", &bval)) {
+			g_ls_enable_sidecars = bval;
+		} else if (cli_flag_bool(argv[i], "--write-discovery", &bval)) {
+			g_ls_write_discovery = bval;
+		} else if (strncmp(argv[i], "--", 2u) == 0) {
+			fprintf(stderr, "csg_orch_daemon: ignoring unknown flag: %s\n", argv[i]);
 		}
 	}
-	(void)workspace_id;
-	(void)app_data_dir;
+	if (g_ls_lockfile_mode) {
+		g_ls_write_discovery = true;
+	}
 
 	{
 		struct sigaction sa;
@@ -27732,7 +28005,7 @@ int main(int argc, char **argv) {
 
 	fprintf(stderr,
 	        "csg_orch_daemon listening on %s:%u mcp=%s/%s tools=%u connectrpc=307 workers=%d\n",
-	        bind_host, (unsigned)port,
+	        bind_host, (unsigned)g_listen_port,
 	        mcp_ok ? g_main_mcp.server_name : "offline",
 	        mcp_ok ? g_main_mcp.server_version : "0",
 	        g_main_mcp.tool_count,

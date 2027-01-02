@@ -54,6 +54,9 @@ typedef struct csg_http_request {
     uint32_t connect_timeout_ms;
     uint32_t recv_timeout_ms;
     size_t max_response_bytes;
+    const csg_tls_h2_fingerprint_t *fingerprint;
+    bool close_after_request;
+    bool prefer_h2;
 } csg_http_request_t;
 
 typedef struct csg_http_response {

@@ -41,6 +41,7 @@ static int http_req_local(
 		tv.tv_sec = 5;
 		tv.tv_usec = 0;
 		(void)setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+		(void)setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 	}
 	char host_buf[128];
 	if (host_hdr && host_hdr[0]) {
@@ -152,6 +153,27 @@ static int http_req_local_bin(
 
 static int http_get_local(uint16_t port, const char *path, char *resp, size_t cap) {
 	return http_req_local(port, "GET", path, NULL, NULL, NULL, resp, cap);
+}
+
+static bool waitpid_bounded(pid_t pid, int *status_out, int timeout_ms) {
+	int elapsed = 0;
+	while (elapsed < timeout_ms) {
+		int st = 0;
+		pid_t r = waitpid(pid, &st, WNOHANG);
+		if (r == pid) {
+			if (status_out) *status_out = st;
+			return true;
+		}
+		if (r < 0) return false;
+		struct timespec ts = { 0, 20 * 1000 * 1000 };
+		nanosleep(&ts, NULL);
+		elapsed += 20;
+	}
+	(void)kill(pid, SIGKILL);
+	int st = 0;
+	(void)waitpid(pid, &st, 0);
+	if (status_out) *status_out = st;
+	return false;
 }
 
 static uint16_t pick_free_port(void) {
@@ -2386,6 +2408,130 @@ int main(void) {
 		unlink(bridged_test_path);
 	}
 
+	/* Wave 82: Drop-in Antigravity language_server CLI flags & lockfile handshake */
+	{
+		char daemon_bin[512] = "./csg_orch_daemon";
+		if (access(daemon_bin, X_OK) != 0) {
+			snprintf(daemon_bin, sizeof(daemon_bin), "./build/csg_orch_daemon");
+		}
+		assert(access(daemon_bin, X_OK) == 0);
+
+		char tmp_dir[] = "/tmp/csg-ls-cli-test-XXXXXX";
+		assert(mkdtemp(tmp_dir) != NULL);
+
+		pid_t ls_pid = fork();
+		assert(ls_pid >= 0);
+		if (ls_pid == 0) {
+			unsetenv("CSG_ORCH_API_TOKEN");
+			unsetenv("CSG_LS_CSRF_TOKEN");
+			char *args[] = {
+				daemon_bin,
+				"--standalone",
+				"--app_data_dir", tmp_dir,
+				"--http_server_port", "0",
+				"--workspace_id", "test_ws",
+				"--override_ide_name", "antigravity",
+				"--override_ide_version", "2.43.1",
+				"--persistent_mode",
+				"--enable_sidecars",
+				NULL
+			};
+			execv(daemon_bin, args);
+			_exit(127);
+		}
+
+		uint64_t ws_h = ls_ws_fnv1a64("test_ws", 7u);
+		char lock_path[768];
+		char host_path[800];
+		char keeper_path[800];
+		char lease_path[800];
+		snprintf(lock_path, sizeof(lock_path), "%s/daemon/ls_%016llx.json",
+		         tmp_dir, (unsigned long long)ws_h);
+		snprintf(host_path, sizeof(host_path), "%s.host", lock_path);
+		snprintf(keeper_path, sizeof(keeper_path), "%s.keeper", lock_path);
+		snprintf(lease_path, sizeof(lease_path), "%s.lease", lock_path);
+
+		bool found_lock = false;
+		for (int i = 0; i < 100; i++) {
+			if (access(lock_path, R_OK) == 0 &&
+			    access(host_path, R_OK) == 0 &&
+			    access(keeper_path, R_OK) == 0 &&
+			    access(lease_path, R_OK) == 0) {
+				found_lock = true;
+				break;
+			}
+			struct timespec ts = { 0, 50 * 1000 * 1000 };
+			nanosleep(&ts, NULL);
+		}
+		assert(found_lock);
+
+		struct stat lst;
+		assert(stat(lock_path, &lst) == 0);
+		assert((lst.st_mode & 0777) == 0600);
+
+		FILE *lfp = fopen(lock_path, "r");
+		assert(lfp != NULL);
+		char lbuf[1024];
+		size_t ln = fread(lbuf, 1, sizeof(lbuf) - 1u, lfp);
+		fclose(lfp);
+		lbuf[ln] = '\0';
+
+		long parsed_pid = 0;
+		unsigned parsed_http = 0u;
+		unsigned parsed_https = 999u;
+		unsigned parsed_lsp = 999u;
+		const char *pp = strstr(lbuf, "\"pid\":");
+		const char *hp = strstr(lbuf, "\"httpPort\":");
+		const char *hsp = strstr(lbuf, "\"httpsPort\":");
+		const char *lp = strstr(lbuf, "\"lspPort\":");
+		assert(pp != NULL && hp != NULL && hsp != NULL && lp != NULL);
+		assert(sscanf(pp, "\"pid\":%ld", &parsed_pid) == 1);
+		assert(sscanf(hp, "\"httpPort\":%u", &parsed_http) == 1);
+		assert(sscanf(hsp, "\"httpsPort\":%u", &parsed_https) == 1);
+		assert(sscanf(lp, "\"lspPort\":%u", &parsed_lsp) == 1);
+		assert(parsed_pid == (long)ls_pid);
+		assert(parsed_http > 0u && parsed_http <= 65535u);
+		assert(parsed_https == 0u);
+		assert(parsed_lsp == 0u);
+
+		char ls_ver[64] = "";
+		char ls_csrf[160] = "";
+		assert(extract_json_str(lbuf, "lsVersion", ls_ver, sizeof(ls_ver)));
+		assert(strcmp(ls_ver, "2.43.1") == 0);
+		assert(extract_json_str(lbuf, "csrfToken", ls_csrf, sizeof(ls_csrf)));
+		assert(strlen(ls_csrf) == 36u);
+		assert(ls_csrf[8] == '-' && ls_csrf[13] == '-' && ls_csrf[18] == '-' && ls_csrf[23] == '-');
+
+		char hb_hdrs[256];
+		snprintf(hb_hdrs, sizeof(hb_hdrs),
+		         "Content-Type: application/json\r\nx-codeium-csrf-token: %s\r\n", ls_csrf);
+		int hb_code = http_req_local((uint16_t)parsed_http, "POST",
+		                             "/exa.language_server_pb.LanguageServerService/Heartbeat",
+		                             NULL, hb_hdrs, "{}", resp, sizeof(resp));
+
+		kill(ls_pid, SIGTERM);
+		int ls_st = 0;
+		bool exited_clean = waitpid_bounded(ls_pid, &ls_st, 2000);
+		bool lock_removed = (access(lock_path, F_OK) != 0 &&
+		                     access(host_path, F_OK) != 0 &&
+		                     access(keeper_path, F_OK) != 0 &&
+		                     access(lease_path, F_OK) != 0);
+
+		char daem_dir[640];
+		snprintf(daem_dir, sizeof(daem_dir), "%s/daemon", tmp_dir);
+		(void)unlink(lock_path);
+		(void)unlink(host_path);
+		(void)unlink(keeper_path);
+		(void)unlink(lease_path);
+		(void)rmdir(daem_dir);
+		(void)rmdir(tmp_dir);
+
+		assert(hb_code == 200);
+		assert(exited_clean);
+		assert(WIFEXITED(ls_st) && WEXITSTATUS(ls_st) == 0);
+		assert(lock_removed);
+	}
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);
@@ -2395,6 +2541,6 @@ int main(void) {
 	unlink(prompt_test_path);
 	unlink(jails_test_path);
 
-	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok plugin_assets=ok wave63_owner_auth=ok wave67_qr_bridge=ok\n");
+	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok plugin_assets=ok wave63_owner_auth=ok wave67_qr_bridge=ok wave82_ls_cli_lock=ok\n");
 	return 0;
 }

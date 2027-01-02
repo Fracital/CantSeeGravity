@@ -43,6 +43,7 @@ const char *csg_tls_h2_strerror(int err) {
         case CSG_TLS_H2_ERR_SOCKET: return "TCP connect failed";
         case CSG_TLS_H2_ERR_HANDSHAKE: return "TLS handshake failed";
         case CSG_TLS_H2_ERR_IO: return "TLS I/O error";
+        case CSG_TLS_H2_ERR_SIGALGS: return "SSL_CTX_set1_sigalgs_list failed";
         default: return "unknown error";
     }
 }
@@ -657,6 +658,7 @@ int csg_tls_openssl_load(csg_tls_openssl_t *ossl) {
     memset(ossl, 0, sizeof(*ossl));
 
     static const char *const k_candidates[] = {
+        "libssl.so.4",
         "libssl.so.3",
         "libssl.so"
     };
@@ -673,6 +675,14 @@ int csg_tls_openssl_load(csg_tls_openssl_t *ossl) {
     }
 
     void *h = ossl->dl_handle;
+    void *ver_sym = csg_dlsym_raw(h, "OpenSSL_version");
+    if (ver_sym) {
+        memcpy(&ossl->OpenSSL_version, &ver_sym, sizeof(ossl->OpenSSL_version));
+        const char *ver = ossl->OpenSSL_version(CSG_OPENSSL_VERSION);
+        if (ver) {
+            snprintf(ossl->loaded_version, sizeof(ossl->loaded_version), "%s", ver);
+        }
+    }
     CSG_LOAD_SYM(ossl->TLS_client_method, h, "TLS_client_method");
     CSG_LOAD_SYM(ossl->SSL_CTX_new, h, "SSL_CTX_new");
     CSG_LOAD_SYM(ossl->SSL_CTX_free, h, "SSL_CTX_free");
@@ -709,6 +719,13 @@ void csg_tls_openssl_unload(csg_tls_openssl_t *ossl) {
     memset(ossl, 0, sizeof(*ossl));
 }
 
+const char *csg_tls_openssl_version_string(const csg_tls_openssl_t *ossl) {
+    if (!ossl || ossl->loaded_version[0] == '\0') {
+        return "";
+    }
+    return ossl->loaded_version;
+}
+
 static long parse_min_tls_version(const char *min_tls) {
     if (!min_tls || min_tls[0] == '\0') {
         return CSG_TLS1_3_VERSION;
@@ -720,31 +737,64 @@ static long parse_min_tls_version(const char *min_tls) {
 }
 
 /* SSL_CTX_set1_groups_list is a macro expanding to SSL_CTX_ctrl(ctx, SSL_CTRL_SET_GROUPS_LIST, 0, (char *)groups). */
-static int csg_ssl_ctx_set_groups_list(const csg_tls_openssl_t *ossl, void *ssl_ctx, const char *groups) {
+int csg_tls_ctx_set_groups_list(
+    const csg_tls_openssl_t *ossl,
+    void *ssl_ctx,
+    const char *groups,
+    bool allow_pq_fallback
+) {
+    if (!ossl || !ossl->dl_handle || !ssl_ctx || !groups || groups[0] == '\0') {
+        return CSG_TLS_H2_ERR_ARG;
+    }
     char buf[256];
     size_t len = strlen(groups);
     if (len >= sizeof(buf)) {
-        return 0;
+        return CSG_TLS_H2_ERR_ARG;
     }
     memcpy(buf, groups, len + 1u);
     if (ossl->SSL_CTX_ctrl(ssl_ctx, CSG_SSL_CTRL_SET_GROUPS_LIST, 0, buf) == 1) {
-        return 1;
+        return CSG_TLS_H2_OK;
     }
-    /* Older OpenSSL 3.0-3.4 builds lack X25519MLKEM768; fall back to remaining groups if present. */
-    const char *colon = strchr(buf, ':');
-    if (colon && strncmp(buf, "X25519MLKEM768:", 15) == 0 && colon[1] != '\0') {
-        return (int)ossl->SSL_CTX_ctrl(ssl_ctx, CSG_SSL_CTRL_SET_GROUPS_LIST, 0, (void *)(colon + 1));
+    /* Do not silently drop X25519MLKEM768 unless the caller opted in to fallback. */
+    if (allow_pq_fallback) {
+        const char *colon = strchr(buf, ':');
+        if (colon && strncmp(buf, "X25519MLKEM768:", 15) == 0 && colon[1] != '\0') {
+            if (ossl->SSL_CTX_ctrl(ssl_ctx, CSG_SSL_CTRL_SET_GROUPS_LIST, 0, (void *)(colon + 1)) == 1) {
+                return CSG_TLS_H2_OK;
+            }
+        }
     }
-    return 0;
+    return CSG_TLS_H2_ERR_GROUPS;
 }
 
-int csg_tls_ctx_configure_fingerprint(
+/* SSL_CTX_set1_sigalgs_list is a macro expanding to SSL_CTX_ctrl(ctx, SSL_CTRL_SET_SIGALGS_LIST, 0, (char *)s). */
+int csg_tls_ctx_set_sigalgs_list(
+    const csg_tls_openssl_t *ossl,
+    void *ssl_ctx,
+    const char *sigalgs_list
+) {
+    if (!ossl || !ossl->dl_handle || !ssl_ctx || !sigalgs_list || sigalgs_list[0] == '\0') {
+        return CSG_TLS_H2_ERR_ARG;
+    }
+    char buf[512];
+    size_t len = strlen(sigalgs_list);
+    if (len >= sizeof(buf)) {
+        return CSG_TLS_H2_ERR_ARG;
+    }
+    memcpy(buf, sigalgs_list, len + 1u);
+    if (ossl->SSL_CTX_ctrl(ssl_ctx, CSG_SSL_CTRL_SET_SIGALGS_LIST, 0, buf) == 1) {
+        return CSG_TLS_H2_OK;
+    }
+    return CSG_TLS_H2_ERR_SIGALGS;
+}
+
+int csg_tls_ctx_configure_fingerprint_ex(
     const csg_tls_openssl_t *ossl,
     void *ssl_ctx,
     const csg_tls_h2_fingerprint_t *fp,
-    bool verify_peer
+    const csg_tls_h2_ctx_opts_t *opts
 ) {
-    if (!ossl || !ossl->dl_handle || !ssl_ctx || !fp) {
+    if (!ossl || !ossl->dl_handle || !ssl_ctx || !fp || !opts) {
         return CSG_TLS_H2_ERR_ARG;
     }
 
@@ -760,8 +810,16 @@ int csg_tls_ctx_configure_fingerprint(
     }
 
     if (fp->tls_curves && fp->tls_curves[0] != '\0') {
-        if (csg_ssl_ctx_set_groups_list(ossl, ssl_ctx, fp->tls_curves) != 1) {
-            return CSG_TLS_H2_ERR_GROUPS;
+        int grp_rc = csg_tls_ctx_set_groups_list(ossl, ssl_ctx, fp->tls_curves, opts->allow_pq_fallback);
+        if (grp_rc != CSG_TLS_H2_OK) {
+            return grp_rc;
+        }
+    }
+
+    if (opts->sigalgs_list && opts->sigalgs_list[0] != '\0') {
+        int sig_rc = csg_tls_ctx_set_sigalgs_list(ossl, ssl_ctx, opts->sigalgs_list);
+        if (sig_rc != CSG_TLS_H2_OK) {
+            return sig_rc;
         }
     }
 
@@ -777,7 +835,7 @@ int csg_tls_ctx_configure_fingerprint(
         return CSG_TLS_H2_ERR_ALPN;
     }
 
-    if (verify_peer) {
+    if (opts->verify_peer) {
         ossl->SSL_CTX_set_default_verify_paths(ssl_ctx);
         ossl->SSL_CTX_set_verify(ssl_ctx, CSG_SSL_VERIFY_PEER, NULL);
     } else {
@@ -785,6 +843,27 @@ int csg_tls_ctx_configure_fingerprint(
     }
 
     return CSG_TLS_H2_OK;
+}
+
+int csg_tls_ctx_configure_fingerprint(
+    const csg_tls_openssl_t *ossl,
+    void *ssl_ctx,
+    const csg_tls_h2_fingerprint_t *fp,
+    bool verify_peer
+) {
+    if (!fp) {
+        return CSG_TLS_H2_ERR_ARG;
+    }
+    const char *sigalgs = NULL;
+    if (fp->client_runtime && strcmp(fp->client_runtime, "go-net-http") == 0) {
+        sigalgs = CSG_TLS_DEFAULT_GO_SIGALGS;
+    }
+    csg_tls_h2_ctx_opts_t opts = {
+        .verify_peer = verify_peer,
+        .allow_pq_fallback = false,
+        .sigalgs_list = sigalgs
+    };
+    return csg_tls_ctx_configure_fingerprint_ex(ossl, ssl_ctx, fp, &opts);
 }
 
 static int tcp_connect_host(const char *host, uint16_t port) {

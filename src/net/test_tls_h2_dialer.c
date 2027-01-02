@@ -117,6 +117,48 @@ static int decode_hpack_names(const uint8_t *buf, size_t len, char names[16][64]
     return 0;
 }
 
+static char test_ascii_lower(char c) {
+    if (c >= 'A' && c <= 'Z') {
+        return (char)(c + ('a' - 'A'));
+    }
+    return c;
+}
+
+static bool buf_contains_ci(const uint8_t *buf, size_t len, const char *needle) {
+    size_t nlen = strlen(needle);
+    if (nlen == 0 || nlen > len) {
+        return false;
+    }
+    for (size_t i = 0; i + nlen <= len; ++i) {
+        bool match = true;
+        for (size_t j = 0; j < nlen; ++j) {
+            if (test_ascii_lower((char)buf[i + j]) != test_ascii_lower(needle[j])) {
+                match = false;
+                break;
+            }
+        }
+        if (match) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void check_no_forbidden_wire_strings(const uint8_t *buf, size_t len, const char *label) {
+    static const char *const k_forbidden[] = {
+        "CantSeeGravity",
+        "csg",
+        "OpenSSL",
+        "curl"
+    };
+    for (size_t i = 0; i < sizeof(k_forbidden) / sizeof(k_forbidden[0]); ++i) {
+        if (buf_contains_ci(buf, len, k_forbidden[i])) {
+            fprintf(stderr, "FAIL: forbidden string '%s' found in %s\n", k_forbidden[i], label);
+            ++g_failures;
+        }
+    }
+}
+
 static void test_preface_and_frames(const csg_provider_spec_t *ag) {
     uint8_t preface[64];
     size_t n = 0;
@@ -168,6 +210,7 @@ static void test_preface_and_frames(const csg_provider_spec_t *ag) {
     CHECK(csg_h2_decode_frame_header(combined + 57u, 13u, &hdr) == CSG_TLS_H2_OK, "decode WINDOW_UPDATE header");
     CHECK(hdr.length == 4u && hdr.type == CSG_H2_FRAME_WINDOW_UPDATE && hdr.flags == 0u && hdr.stream_id == 0u,
           "decoded WINDOW_UPDATE header fields");
+    check_no_forbidden_wire_strings(combined, n, "H2 connection preface");
 }
 
 static void test_hpack_order(const csg_provider_spec_t *ag) {
@@ -184,6 +227,7 @@ static void test_hpack_order(const csg_provider_spec_t *ag) {
     add_header(&headers, "X-Extra-Custom", "1");
     add_header(&headers, "Authorization", "Bearer test-token");
     add_header(&headers, "User-Agent", "antigravity/test");
+    add_header(&headers, "X-Aicode-Account-Track", "primary");
     add_header(&headers, "Accept", "text/event-stream");
     add_header(&headers, "Content-Type", "application/json");
 
@@ -196,9 +240,9 @@ static void test_hpack_order(const csg_provider_spec_t *ag) {
     char names[16][64];
     size_t ncount = 0;
     CHECK(decode_hpack_names(block, blen, names, &ncount) == 0, "HPACK decode emitted names");
-    CHECK(ncount == 10u, "emitted header count == 10 (4 pseudo + 5 ordered + 1 extra)");
+    CHECK(ncount == 11u, "emitted header count == 11 (4 pseudo + 6 ordered + 1 extra)");
 
-    static const char *const k_expected_order[10] = {
+    static const char *const k_expected_order[11] = {
         ":method",
         ":authority",
         ":scheme",
@@ -206,11 +250,12 @@ static void test_hpack_order(const csg_provider_spec_t *ag) {
         "content-type",
         "accept",
         "user-agent",
+        "x-aicode-account-track",
         "authorization",
         "accept-encoding",
         "x-extra-custom"
     };
-    for (size_t i = 0; i < 10u && i < ncount; ++i) {
+    for (size_t i = 0; i < 11u && i < ncount; ++i) {
         CHECK(strcmp(names[i], k_expected_order[i]) == 0, k_expected_order[i]);
     }
 
@@ -219,6 +264,7 @@ static void test_hpack_order(const csg_provider_spec_t *ag) {
     CHECK(csg_h2_build_headers_frame(1u, CSG_H2_FLAG_END_HEADERS, block, blen, frame, sizeof(frame), &flen) == CSG_TLS_H2_OK,
           "build HEADERS frame");
     CHECK(flen == CSG_H2_FRAME_HEADER_LEN + blen, "HEADERS frame total length");
+    check_no_forbidden_wire_strings(frame, flen, "H2 HEADERS frame");
 }
 
 static void test_alpn_and_openssl_dlopen(const csg_provider_spec_t *ag) {
@@ -231,22 +277,34 @@ static void test_alpn_and_openssl_dlopen(const csg_provider_spec_t *ag) {
     };
     CHECK(alpn_len == sizeof(k_expected_alpn), "ALPN wire length == 12");
     CHECK(memcmp(alpn_wire, k_expected_alpn, sizeof(k_expected_alpn)) == 0, "ALPN wire exact bytes");
+    check_no_forbidden_wire_strings(alpn_wire, alpn_len, "ALPN wire");
 
     csg_tls_openssl_t ossl;
     int rc = csg_tls_openssl_load(&ossl);
-    CHECK(rc == CSG_TLS_H2_OK, "dlopen libssl.so.3 and bind symbols");
+    CHECK(rc == CSG_TLS_H2_OK, "dlopen libssl.so.4 and bind symbols");
     if (rc == CSG_TLS_H2_OK) {
-        printf("loaded soname: %s\n", ossl.loaded_soname);
+        const char *ver = csg_tls_openssl_version_string(&ossl);
+        printf("loaded soname: %s (%s)\n", ossl.loaded_soname, ver);
+        CHECK(strcmp(ossl.loaded_soname, "libssl.so.4") == 0, "loaded libssl.so.4");
+        CHECK(strstr(ver, "OpenSSL 4.") != NULL, "OpenSSL version string starts with OpenSSL 4.");
         const void *method = ossl.TLS_client_method();
         CHECK(method != NULL, "TLS_client_method() non-NULL");
         void *ctx = ossl.SSL_CTX_new(method);
         CHECK(ctx != NULL, "SSL_CTX_new() non-NULL");
         if (ctx) {
             int cfg_rc = csg_tls_ctx_configure_fingerprint(&ossl, ctx, &ag->fingerprint, true);
-            CHECK(cfg_rc == CSG_TLS_H2_OK, "configure SSL_CTX from antigravity fingerprint");
+            CHECK(cfg_rc == CSG_TLS_H2_OK, "configure SSL_CTX from antigravity fingerprint (strict PQ + Go sigalgs)");
             if (cfg_rc != CSG_TLS_H2_OK) {
                 fprintf(stderr, "configure error: %s\n", csg_tls_h2_strerror(cfg_rc));
             }
+            int pq_rc = csg_tls_ctx_set_groups_list(&ossl, ctx, "X25519MLKEM768", false);
+            CHECK(pq_rc == CSG_TLS_H2_OK, "strict X25519MLKEM768 group accepted by OpenSSL 4.0.4");
+            int bad_pq_rc = csg_tls_ctx_set_groups_list(&ossl, ctx, "NONEXISTENT_PQ_GROUP:X25519", false);
+            CHECK(bad_pq_rc == CSG_TLS_H2_ERR_GROUPS, "strict group list rejects unknown group without fallback");
+            int sig_rc = csg_tls_ctx_set_sigalgs_list(&ossl, ctx, CSG_TLS_DEFAULT_GO_SIGALGS);
+            CHECK(sig_rc == CSG_TLS_H2_OK, "Go crypto/tls sigalgs accepted by OpenSSL 4.0.4");
+            int bad_sig_rc = csg_tls_ctx_set_sigalgs_list(&ossl, ctx, "NOT_A_REAL_SIGALG");
+            CHECK(bad_sig_rc == CSG_TLS_H2_ERR_SIGALGS, "invalid sigalgs rejected");
             ossl.SSL_CTX_free(ctx);
         }
         csg_tls_openssl_unload(&ossl);

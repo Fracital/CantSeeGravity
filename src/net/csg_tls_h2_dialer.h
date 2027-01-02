@@ -47,10 +47,19 @@ extern "C" {
 #define CSG_SSL_VERIFY_PEER 0x01
 #define CSG_SSL_CTRL_SET_TLSEXT_HOSTNAME 55
 #define CSG_SSL_CTRL_SET_GROUPS_LIST 92
+#define CSG_SSL_CTRL_SET_SIGALGS_LIST 98
 #define CSG_SSL_CTRL_SET_MIN_PROTO_VERSION 123
+#define CSG_OPENSSL_VERSION 0
 #define CSG_TLSEXT_NAMETYPE_host_name 0
 #define CSG_TLS1_2_VERSION 0x0303
 #define CSG_TLS1_3_VERSION 0x0304
+
+/* Go crypto/tls default signature algorithms order in OpenSSL name syntax. */
+#define CSG_TLS_DEFAULT_GO_SIGALGS \
+    "rsa_pss_rsae_sha256:ecdsa_secp256r1_sha256:ed25519:" \
+    "rsa_pss_rsae_sha384:rsa_pss_rsae_sha512:" \
+    "rsa_pkcs1_sha256:rsa_pkcs1_sha384:rsa_pkcs1_sha512:" \
+    "ecdsa_secp384r1_sha384:ecdsa_secp521r1_sha512"
 
 enum {
     CSG_TLS_H2_OK = 0,
@@ -65,7 +74,8 @@ enum {
     CSG_TLS_H2_ERR_ALPN = -9,
     CSG_TLS_H2_ERR_SOCKET = -10,
     CSG_TLS_H2_ERR_HANDSHAKE = -11,
-    CSG_TLS_H2_ERR_IO = -12
+    CSG_TLS_H2_ERR_IO = -12,
+    CSG_TLS_H2_ERR_SIGALGS = -13
 };
 
 typedef struct csg_h2_setting {
@@ -90,7 +100,9 @@ typedef struct csg_h2_pseudo_headers {
 typedef struct csg_tls_openssl {
     void *dl_handle;
     const char *loaded_soname;
+    char loaded_version[128];
 
+    const char *(*OpenSSL_version)(int type);
     const void *(*TLS_client_method)(void);
     void *(*SSL_CTX_new)(const void *method);
     void (*SSL_CTX_free)(void *ctx);
@@ -172,9 +184,36 @@ int csg_h2_build_data_frame(
     size_t *len_out
 );
 
-/* Runtime OpenSSL 3 loader (dlopen libssl.so.3, fallback libssl.so) */
+typedef struct csg_tls_h2_ctx_opts {
+    bool verify_peer;
+    bool allow_pq_fallback;
+    const char *sigalgs_list;
+} csg_tls_h2_ctx_opts_t;
+
+/* Runtime OpenSSL loader (dlopen libssl.so.4, fallback libssl.so.3, libssl.so) */
 int csg_tls_openssl_load(csg_tls_openssl_t *ossl);
 void csg_tls_openssl_unload(csg_tls_openssl_t *ossl);
+const char *csg_tls_openssl_version_string(const csg_tls_openssl_t *ossl);
+
+int csg_tls_ctx_set_groups_list(
+    const csg_tls_openssl_t *ossl,
+    void *ssl_ctx,
+    const char *groups,
+    bool allow_pq_fallback
+);
+
+int csg_tls_ctx_set_sigalgs_list(
+    const csg_tls_openssl_t *ossl,
+    void *ssl_ctx,
+    const char *sigalgs_list
+);
+
+int csg_tls_ctx_configure_fingerprint_ex(
+    const csg_tls_openssl_t *ossl,
+    void *ssl_ctx,
+    const csg_tls_h2_fingerprint_t *fp,
+    const csg_tls_h2_ctx_opts_t *opts
+);
 
 int csg_tls_ctx_configure_fingerprint(
     const csg_tls_openssl_t *ossl,

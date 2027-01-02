@@ -216,7 +216,7 @@ static void test_post_json_and_header_order(void) {
     add_header(&hdrs, "X-Custom", "alpha");
     add_header(&hdrs, "Authorization", "Bearer tok-123");
     add_header(&hdrs, "Content-Type", "application/json");
-    add_header(&hdrs, "User-Agent", "csg-test/1.0");
+    add_header(&hdrs, "User-Agent", "test-client/1.0");
 
     const char *json_body = "{\"hello\":\"world\"}";
     csg_http_request_t req;
@@ -252,21 +252,112 @@ static void test_post_json_and_header_order(void) {
         "Host: 127.0.0.1:%u\r\n"
         "Content-Type: application/json\r\n"
         "Accept: application/json\r\n"
-        "User-Agent: csg-test/1.0\r\n"
+        "User-Agent: test-client/1.0\r\n"
         "Authorization: Bearer tok-123\r\n"
         "X-Custom: alpha\r\n"
         "Content-Length: %zu\r\n"
-        "Connection: close\r\n"
         "\r\n"
         "%s",
         (unsigned int)srv.port,
         strlen(json_body),
         json_body
     );
-    CHECK(strcmp(srv.captured_req, expected_head) == 0, "exact wire request headers, order, and JSON body");
+    CHECK(strcmp(srv.captured_req, expected_head) == 0, "exact wire request headers, order, no unsolicited Connection: close, and JSON body");
     if (strcmp(srv.captured_req, expected_head) != 0) {
         fprintf(stderr, "--- expected ---\n%s\n--- got ---\n%s\n", expected_head, srv.captured_req);
     }
+}
+
+static bool ascii_icontains_test(const char *haystack, const char *needle) {
+    size_t hlen = strlen(haystack);
+    size_t nlen = strlen(needle);
+    if (nlen == 0u || nlen > hlen) {
+        return false;
+    }
+    for (size_t i = 0; i + nlen <= hlen; ++i) {
+        size_t j = 0;
+        for (; j < nlen; ++j) {
+            char a = haystack[i + j];
+            char b = needle[j];
+            if (a >= 'A' && a <= 'Z') a = (char)(a + ('a' - 'A'));
+            if (b >= 'A' && b <= 'Z') b = (char)(b + ('a' - 'A'));
+            if (a != b) break;
+        }
+        if (j == nlen) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void test_connection_close_and_fingerprint_fields(void) {
+    csg_http_url_t u;
+    CHECK(csg_http_parse_url("https://api.example.com/v1/models", &u) == CSG_HTTP_OK, "parse https url");
+
+    csg_header_list_t hdrs;
+    memset(&hdrs, 0, sizeof(hdrs));
+    add_header(&hdrs, "X-Two", "2");
+    add_header(&hdrs, "X-One", "1");
+
+    csg_tls_h2_fingerprint_t fp;
+    memset(&fp, 0, sizeof(fp));
+    fp.alpn = "h2,http/1.1";
+    fp.min_tls = "TLSv1.3";
+    fp.tls_ciphers = "TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256";
+    fp.tls_curves = "X25519:P-256:P-384";
+    fp.h2_settings = "1:65536;2:0;4:6291456;6:262144";
+    fp.h2_window_update = 15663105u;
+    fp.header_order = "x-one,x-two";
+
+    csg_http_request_t req;
+    memset(&req, 0, sizeof(req));
+    req.method = "GET";
+    req.url = "https://api.example.com/v1/models";
+    req.headers = &hdrs;
+    req.fingerprint = &fp;
+    req.prefer_h2 = true;
+
+    char head[1024];
+    size_t head_len = 0u;
+    CHECK(csg_http_client_build_request_head(&req, &u, head, sizeof(head), &head_len) == CSG_HTTP_OK,
+          "build default head with fingerprint");
+    CHECK(!ascii_icontains_test(head, "Connection: close"), "no unsolicited Connection: close by default");
+    CHECK(strcmp(head,
+                 "GET /v1/models HTTP/1.1\r\n"
+                 "Host: api.example.com\r\n"
+                 "X-One: 1\r\n"
+                 "X-Two: 2\r\n"
+                 "\r\n") == 0,
+          "fingerprint header_order honored without Connection: close");
+
+    req.close_after_request = true;
+    CHECK(csg_http_client_build_request_head(&req, &u, head, sizeof(head), &head_len) == CSG_HTTP_OK,
+          "build head with close_after_request=true");
+    CHECK(strcmp(head,
+                 "GET /v1/models HTTP/1.1\r\n"
+                 "Host: api.example.com\r\n"
+                 "X-One: 1\r\n"
+                 "X-Two: 2\r\n"
+                 "Connection: close\r\n"
+                 "\r\n") == 0,
+          "explicit close_after_request emits Connection: close");
+
+    const char *forbidden[] = { "CantSeeGravity", "csg", "OpenSSL", "curl" };
+    csg_http_request_t bare;
+    memset(&bare, 0, sizeof(bare));
+    bare.method = "GET";
+    bare.url = "https://api.example.com/v1/models";
+    CHECK(csg_http_client_build_request_head(&bare, &u, head, sizeof(head), &head_len) == CSG_HTTP_OK,
+          "build bare default request head");
+    for (size_t i = 0; i < sizeof(forbidden) / sizeof(forbidden[0]); ++i) {
+        CHECK(!ascii_icontains_test(head, forbidden[i]), "no forbidden wire string in default request");
+    }
+    CHECK(!ascii_icontains_test(head, "Connection: close"), "bare default request has no Connection: close");
+
+    CHECK(req.fingerprint == &fp &&
+          strcmp(req.fingerprint->alpn, "h2,http/1.1") == 0 &&
+          req.fingerprint->h2_window_update == 15663105u,
+          "csg_http_request_t carries fingerprint fields");
 }
 
 static void test_status_codes(void) {
@@ -344,6 +435,7 @@ int main(void) {
     test_url_parser();
     test_chunked_decoder_unit();
     test_post_json_and_header_order();
+    test_connection_close_and_fingerprint_fields();
     test_status_codes();
     test_recv_timeout();
 
