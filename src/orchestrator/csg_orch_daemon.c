@@ -15673,23 +15673,168 @@ static const char *csg_static_mime_type(const char *path) {
 	return "application/octet-stream";
 }
 
-static void csg_compute_patch_rev(char *out, size_t out_cap) {
+typedef struct {
+	char path[1152];
+	long long mtime;
+	long long size;
+	char tag[16];
+	bool used;
+} csg_asset_ver_entry_t;
+
+static pthread_mutex_t g_ag_mod_ver_mu = PTHREAD_MUTEX_INITIALIZER;
+static csg_asset_ver_entry_t g_ag_mod_ver_cache[16];
+static size_t g_ag_mod_ver_next = 0u;
+
+typedef struct {
+	char combined[32];
+	char dom_bus[16];
+	char theme_presets[16];
+	char tab_strip[16];
+	char backgrounds[16];
+	char live_js[16];
+	char live_css[16];
+} csg_ag_mod_revs_t;
+
+static uint32_t csg_fnv1a32_update(uint32_t h, const uint8_t *data, size_t len) {
+	for (size_t i = 0u; i < len; ++i) {
+		h ^= (uint32_t)data[i];
+		h *= 16777619u;
+	}
+	return h;
+}
+
+static bool csg_compute_file_ver(const char *path, char *out, size_t out_cap) {
+	if (!out || out_cap == 0u) return false;
+	out[0] = '\0';
+	if (!path || path[0] == '\0') {
+		snprintf(out, out_cap, "00000000");
+		return false;
+	}
+	struct stat st;
+	if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
+		snprintf(out, out_cap, "00000000");
+		return false;
+	}
+	long long mt = (long long)st.st_mtime;
+	long long sz = (long long)st.st_size;
+
+	pthread_mutex_lock(&g_ag_mod_ver_mu);
+	for (size_t i = 0u; i < (sizeof(g_ag_mod_ver_cache) / sizeof(g_ag_mod_ver_cache[0])); ++i) {
+		if (g_ag_mod_ver_cache[i].used &&
+		    g_ag_mod_ver_cache[i].mtime == mt &&
+		    g_ag_mod_ver_cache[i].size == sz &&
+		    strcmp(g_ag_mod_ver_cache[i].path, path) == 0) {
+			snprintf(out, out_cap, "%s", g_ag_mod_ver_cache[i].tag);
+			pthread_mutex_unlock(&g_ag_mod_ver_mu);
+			return true;
+		}
+	}
+	pthread_mutex_unlock(&g_ag_mod_ver_mu);
+
+	int fd = open(path, O_RDONLY);
+	if (fd < 0) {
+		snprintf(out, out_cap, "%08x", (unsigned)((uint32_t)mt ^ (uint32_t)sz));
+		return false;
+	}
+	uint32_t h = 2166136261u;
+	uint8_t buf[32768];
+	ssize_t r;
+	while ((r = read(fd, buf, sizeof(buf))) > 0) {
+		h = csg_fnv1a32_update(h, buf, (size_t)r);
+	}
+	close(fd);
+	char tag[16];
+	snprintf(tag, sizeof(tag), "%08x", (unsigned)h);
+
+	pthread_mutex_lock(&g_ag_mod_ver_mu);
+	size_t slot = (sizeof(g_ag_mod_ver_cache) / sizeof(g_ag_mod_ver_cache[0]));
+	for (size_t i = 0u; i < slot; ++i) {
+		if (g_ag_mod_ver_cache[i].used && strcmp(g_ag_mod_ver_cache[i].path, path) == 0) {
+			slot = i;
+			break;
+		}
+	}
+	if (slot == (sizeof(g_ag_mod_ver_cache) / sizeof(g_ag_mod_ver_cache[0]))) {
+		slot = g_ag_mod_ver_next % (sizeof(g_ag_mod_ver_cache) / sizeof(g_ag_mod_ver_cache[0]));
+		g_ag_mod_ver_next = (slot + 1u) % (sizeof(g_ag_mod_ver_cache) / sizeof(g_ag_mod_ver_cache[0]));
+	}
+	snprintf(g_ag_mod_ver_cache[slot].path, sizeof(g_ag_mod_ver_cache[slot].path), "%s", path);
+	g_ag_mod_ver_cache[slot].mtime = mt;
+	g_ag_mod_ver_cache[slot].size = sz;
+	snprintf(g_ag_mod_ver_cache[slot].tag, sizeof(g_ag_mod_ver_cache[slot].tag), "%s", tag);
+	g_ag_mod_ver_cache[slot].used = true;
+	pthread_mutex_unlock(&g_ag_mod_ver_mu);
+
+	snprintf(out, out_cap, "%s", tag);
+	return true;
+}
+
+static bool csg_etag_matches(const char *if_none_match, const char *tag) {
+	if (!if_none_match || !tag || tag[0] == '\0') return false;
+	const char *p = if_none_match;
+	while (*p) {
+		while (*p == ' ' || *p == '\t' || *p == ',') ++p;
+		if (*p == '\0') break;
+		const char *end = strchr(p, ',');
+		size_t tok_len = end ? (size_t)(end - p) : strlen(p);
+		while (tok_len > 0u && (p[tok_len - 1u] == ' ' || p[tok_len - 1u] == '\t')) --tok_len;
+		if (tok_len == 1u && p[0] == '*') return true;
+		const char *s = p;
+		size_t sl = tok_len;
+		if (sl >= 2u && s[0] == 'W' && s[1] == '/') {
+			s += 2u;
+			sl -= 2u;
+		}
+		if (sl >= 2u && s[0] == '"' && s[sl - 1u] == '"') {
+			s += 1u;
+			sl -= 2u;
+		}
+		if (sl >= 2u && s[0] == 'W' && s[1] == '/') {
+			s += 2u;
+			sl -= 2u;
+		}
+		if (sl == strlen(tag) && strncmp(s, tag, sl) == 0) return true;
+		p = end ? (end + 1u) : (p + tok_len);
+	}
+	return false;
+}
+
+static void csg_compute_ag_mod_revs(csg_ag_mod_revs_t *revs) {
+	if (!revs) return;
+	memset(revs, 0, sizeof(*revs));
 	const char *pdir = csg_resolve_patch_dir();
-	if (!pdir || out_cap == 0u) {
-		if (out_cap > 0u) snprintf(out, out_cap, "missing");
+	if (!pdir) {
+		snprintf(revs->combined, sizeof(revs->combined), "missing");
+		snprintf(revs->dom_bus, sizeof(revs->dom_bus), "00000000");
+		snprintf(revs->theme_presets, sizeof(revs->theme_presets), "00000000");
+		snprintf(revs->tab_strip, sizeof(revs->tab_strip), "00000000");
+		snprintf(revs->backgrounds, sizeof(revs->backgrounds), "00000000");
+		snprintf(revs->live_js, sizeof(revs->live_js), "00000000");
+		snprintf(revs->live_css, sizeof(revs->live_css), "00000000");
 		return;
 	}
-	struct stat st_css;
-	struct stat st_js;
-	char p_css[1152];
-	char p_js[1152];
-	snprintf(p_css, sizeof(p_css), "%s/live.css", pdir);
-	snprintf(p_js, sizeof(p_js), "%s/live.js", pdir);
-	long long m_css = (stat(p_css, &st_css) == 0) ? (long long)st_css.st_mtime : 0;
-	long long s_css = (stat(p_css, &st_css) == 0) ? (long long)st_css.st_size : 0;
-	long long m_js = (stat(p_js, &st_js) == 0) ? (long long)st_js.st_mtime : 0;
-	long long s_js = (stat(p_js, &st_js) == 0) ? (long long)st_js.st_size : 0;
-	snprintf(out, out_cap, "css-%lld-%lld_js-%lld-%lld", m_css, s_css, m_js, s_js);
+	struct {
+		const char *name;
+		char *dst;
+		size_t cap;
+	} items[] = {
+		{ "domBus.js", revs->dom_bus, sizeof(revs->dom_bus) },
+		{ "themePresets.js", revs->theme_presets, sizeof(revs->theme_presets) },
+		{ "tabStrip.js", revs->tab_strip, sizeof(revs->tab_strip) },
+		{ "backgrounds.js", revs->backgrounds, sizeof(revs->backgrounds) },
+		{ "live.js", revs->live_js, sizeof(revs->live_js) },
+		{ "live.css", revs->live_css, sizeof(revs->live_css) },
+	};
+	uint32_t comb = 2166136261u;
+	char fp[1152];
+	char seg[96];
+	for (size_t i = 0u; i < (sizeof(items) / sizeof(items[0])); ++i) {
+		snprintf(fp, sizeof(fp), "%s/%s", pdir, items[i].name);
+		(void)csg_compute_file_ver(fp, items[i].dst, items[i].cap);
+		int sn = snprintf(seg, sizeof(seg), "%s=%s;", items[i].name, items[i].dst);
+		if (sn > 0) comb = csg_fnv1a32_update(comb, (const uint8_t *)seg, (size_t)sn);
+	}
+	snprintf(revs->combined, sizeof(revs->combined), "%08x", (unsigned)comb);
 }
 
 static bool try_serve_abs_file(int cfd, const char *full, bool is_head) {
@@ -15725,7 +15870,13 @@ static bool try_serve_abs_file(int cfd, const char *full, bool is_head) {
 	return true;
 }
 
-static bool try_serve_ag_mod(int cfd, const char *method, const char *raw_path);
+static bool try_serve_ag_mod(
+	int cfd,
+	const char *method,
+	const char *raw_path,
+	bool has_version_query,
+	const char *if_none_match
+);
 
 static bool try_serve_agy_patch_asset(int cfd, const char *method, const char *raw_path) {
 	bool is_get = (strcmp(method, "GET") == 0);
@@ -15758,7 +15909,7 @@ static bool try_serve_agy_patch_asset(int cfd, const char *method, const char *r
 		return true;
 	}
 	if (strcmp(name, "patches.css") == 0) {
-		return try_serve_ag_mod(cfd, method, "/ag-mods/live.css");
+		return try_serve_ag_mod(cfd, method, "/ag-mods/live.css", false, NULL);
 	}
 	char mod_path[256];
 	int mn = snprintf(mod_path, sizeof(mod_path), "/ag-mods/%s", name);
@@ -15766,7 +15917,7 @@ static bool try_serve_agy_patch_asset(int cfd, const char *method, const char *r
 		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"patch_asset_not_found\"}");
 		return true;
 	}
-	return try_serve_ag_mod(cfd, method, mod_path);
+	return try_serve_ag_mod(cfd, method, mod_path, false, NULL);
 }
 
 static bool try_serve_dist_web_file(int cfd, const char *rel_path, bool is_head) {
@@ -16501,8 +16652,17 @@ static void send_root_html(int cfd) {
 							memmove(tag_start, tag_end + 1u, tail_len + 1u);
 							rd -= drop;
 						}
-						char rev[160];
-						csg_compute_patch_rev(rev, sizeof(rev));
+						csg_ag_mod_revs_t revs;
+						csg_compute_ag_mod_revs(&revs);
+						char main_ver[32] = "ab5ba791";
+						char main_path[1152];
+						int mn = snprintf(main_path, sizeof(main_path), "%s/main.js", jetski);
+						if (mn > 0 && (size_t)mn < sizeof(main_path)) {
+							char tmp_ver[32];
+							if (csg_compute_file_ver(main_path, tmp_ver, sizeof(tmp_ver))) {
+								snprintf(main_ver, sizeof(main_ver), "%s", tmp_ver);
+							}
+						}
 						char cfg[4096];
 						int cfg_len = snprintf(
 							cfg, sizeof(cfg),
@@ -16535,13 +16695,14 @@ static void send_root_html(int cfd) {
 							"try{var mo=new MutationObserver(function(){if(/jetski\\s*web|antigravity/i.test(document.title||'')){document.title='Darkmatter';}});"
 							"var t=document.querySelector('title');if(t)mo.observe(t,{childList:true,characterData:true,subtree:true});}catch(_){}"
 							"})();</script>\n"
-							"<script>window.__APP_CONFIG__={\"csrfToken\":\"%s\",\"productName\":\"antigravity\",\"devMode\":false};</script>\n"
-							"<link rel=\"preload\" as=\"script\" href=\"/main.js?v=ab5ba791\">\n"
+							"<script>window.__APP_CONFIG__={\"csrfToken\":\"%s\",\"productName\":\"antigravity\",\"devMode\":false,\"assetRev\":\"%s\"};</script>\n"
+							"<link rel=\"preload\" as=\"script\" href=\"/main.js?v=%s\">\n"
 							"<link rel=\"preload\" as=\"script\" href=\"/ag-mods/backgrounds.js?v=%s\">\n"
 							"<link rel=\"preload\" as=\"script\" href=\"/ag-mods/tabStrip.js?v=%s\">\n"
 							"<link rel=\"preload\" as=\"script\" href=\"/ag-mods/live.js?v=%s\">\n"
 							"<link rel=\"stylesheet\" href=\"/ag-mods/live.css?v=%s\">\n",
-							g_ls_csrf_token, rev, rev, rev, rev
+							g_ls_csrf_token, revs.combined, main_ver,
+							revs.backgrounds, revs.tab_strip, revs.live_js, revs.live_css
 						);
 						char tag[1536];
 						int tag_len = snprintf(
@@ -16551,7 +16712,7 @@ static void send_root_html(int cfd) {
 							"<script defer src=\"/ag-mods/tabStrip.js?v=%s\"></script>\n"
 							"<script defer src=\"/ag-mods/backgrounds.js?v=%s\"></script>\n"
 							"<script defer src=\"/ag-mods/live.js?v=%s\"></script>\n",
-							rev, rev, rev, rev, rev
+							revs.dom_bus, revs.theme_presets, revs.tab_strip, revs.backgrounds, revs.live_js
 						);
 						if (cfg_len < 0) cfg_len = 0;
 						if ((size_t)cfg_len >= sizeof(cfg)) cfg_len = (int)(sizeof(cfg) - 1u);
@@ -18587,7 +18748,13 @@ static bool try_handle_ag_mint(int cfd, const char *method, const char *raw_path
 	return true;
 }
 
-static bool try_serve_ag_mod(int cfd, const char *method, const char *raw_path) {
+static bool try_serve_ag_mod(
+	int cfd,
+	const char *method,
+	const char *raw_path,
+	bool has_version_query,
+	const char *if_none_match
+) {
 	if (strcmp(method, "GET") != 0 && strcmp(method, "HEAD") != 0) return false;
 	if (strncmp(raw_path, "/ag-mods/", 9u) != 0) return false;
 	const char *name = raw_path + 9u;
@@ -18596,11 +18763,40 @@ static bool try_serve_ag_mod(int cfd, const char *method, const char *raw_path) 
 		return true;
 	}
 	if (strcmp(name, "rev") == 0) {
-		char rev[160];
-		csg_compute_patch_rev(rev, sizeof(rev));
-		char body[256];
-		snprintf(body, sizeof(body), "{\"rev\":\"%s\"}", rev);
-		send_json(cfd, 200, "OK", body);
+		csg_ag_mod_revs_t revs;
+		csg_compute_ag_mod_revs(&revs);
+		char body[512];
+		int blen = snprintf(
+			body, sizeof(body),
+			"{\"rev\":\"%s\",\"assetRev\":\"%s\",\"assets\":{"
+			"\"domBus.js\":\"%s\","
+			"\"themePresets.js\":\"%s\","
+			"\"tabStrip.js\":\"%s\","
+			"\"backgrounds.js\":\"%s\","
+			"\"live.js\":\"%s\","
+			"\"live.css\":\"%s\""
+			"}}",
+			revs.combined, revs.combined,
+			revs.dom_bus, revs.theme_presets, revs.tab_strip,
+			revs.backgrounds, revs.live_js, revs.live_css
+		);
+		if (blen < 0) blen = 0;
+		if ((size_t)blen >= sizeof(body)) blen = (int)(sizeof(body) - 1u);
+		char hdr[512];
+		int hlen = snprintf(
+			hdr, sizeof(hdr),
+			"HTTP/1.1 200 OK\r\n"
+			"Content-Type: application/json; charset=utf-8\r\n"
+			"Content-Length: %d\r\n"
+			"Cache-Control: no-store\r\n"
+			"X-Content-Type-Options: nosniff\r\n"
+			"Connection: close\r\n\r\n",
+			blen
+		);
+		if (hlen > 0) (void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
+		if (strcmp(method, "GET") == 0 && blen > 0) {
+			(void)send_all(cfd, (const uint8_t *)body, (size_t)blen);
+		}
 		return true;
 	}
 	const char *ctype = NULL;
@@ -18637,15 +18833,44 @@ static bool try_serve_ag_mod(int cfd, const char *method, const char *raw_path) 
 		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"mod_invalid\"}");
 		return true;
 	}
-	char hdr[512];
-	int hlen = snprintf(
-		hdr, sizeof(hdr),
-		"HTTP/1.1 200 OK\r\n"
-		"Content-Type: %s\r\n"
-		"Content-Length: %lld\r\n"
-		"Cache-Control: public, max-age=31536000, immutable\r\n"
-		"Connection: close\r\n\r\n",
-		ctype, (long long)st.st_size);
+	char hdr[640];
+	int hlen = 0;
+	if (has_version_query) {
+		hlen = snprintf(
+			hdr, sizeof(hdr),
+			"HTTP/1.1 200 OK\r\n"
+			"Content-Type: %s\r\n"
+			"Content-Length: %lld\r\n"
+			"Cache-Control: public, max-age=31536000, immutable\r\n"
+			"X-Content-Type-Options: nosniff\r\n"
+			"Connection: close\r\n\r\n",
+			ctype, (long long)st.st_size);
+	} else {
+		char ver[32];
+		(void)csg_compute_file_ver(fp, ver, sizeof(ver));
+		if (csg_etag_matches(if_none_match, ver)) {
+			hlen = snprintf(
+				hdr, sizeof(hdr),
+				"HTTP/1.1 304 Not Modified\r\n"
+				"Cache-Control: no-cache, must-revalidate\r\n"
+				"ETag: W/\"%s\"\r\n"
+				"Connection: close\r\n\r\n",
+				ver);
+			if (hlen > 0) (void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
+			close(fd);
+			return true;
+		}
+		hlen = snprintf(
+			hdr, sizeof(hdr),
+			"HTTP/1.1 200 OK\r\n"
+			"Content-Type: %s\r\n"
+			"Content-Length: %lld\r\n"
+			"Cache-Control: no-cache, must-revalidate\r\n"
+			"ETag: W/\"%s\"\r\n"
+			"X-Content-Type-Options: nosniff\r\n"
+			"Connection: close\r\n\r\n",
+			ctype, (long long)st.st_size, ver);
+	}
 	if (hlen > 0) (void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
 	if (strcmp(method, "GET") == 0) {
 		uint8_t chunk[32768];
@@ -19322,8 +19547,14 @@ static void *daemon_worker_thread(void *arg) {
 			if (try_handle_ag_mint(cfd, method, raw_path)) {
 				break;
 			}
-			if (try_serve_ag_mod(cfd, method, raw_path)) {
-				break;
+			{
+				char v_param[64] = "";
+				bool has_v = extract_query_param(query_str, "v", v_param, sizeof(v_param)) && v_param[0] != '\0';
+				char inm_hdr[256] = "";
+				const char *inm = extract_http_header(small_req, "If-None-Match", inm_hdr, sizeof(inm_hdr)) ? inm_hdr : NULL;
+				if (try_serve_ag_mod(cfd, method, raw_path, has_v, inm)) {
+					break;
+				}
 			}
 			if (try_handle_agy_29413_proxy(cfd, method, raw_path, query_str, small_req, (size_t)n, hdr_end, expected_body)) {
 				break;
