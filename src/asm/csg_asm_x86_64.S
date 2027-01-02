@@ -4274,6 +4274,972 @@ csg_asm_xxhash64:
   ret
 .size csg_asm_xxhash64, .-csg_asm_xxhash64
 
+/* --------------------------------------------------------------------------
+ * SHA-512 round constants (FIPS 180-4 section 4.2.3)
+ * -------------------------------------------------------------------------- */
+.section .rodata
+.p2align 5
+csg_sha512_k:
+  .quad 0x428a2f98d728ae22, 0x7137449123ef65cd, 0xb5c0fbcfec4d3b2f, 0xe9b5dba58189dbbc
+  .quad 0x3956c25bf348b538, 0x59f111f1b605d019, 0x923f82a4af194f9b, 0xab1c5ed5da6d8118
+  .quad 0xd807aa98a3030242, 0x12835b0145706fbe, 0x243185be4ee4b28c, 0x550c7dc3d5ffb4e2
+  .quad 0x72be5d74f27b896f, 0x80deb1fe3b1696b1, 0x9bdc06a725c71235, 0xc19bf174cf692694
+  .quad 0xe49b69c19ef14ad2, 0xefbe4786384f25e3, 0x0fc19dc68b8cd5b5, 0x240ca1cc77ac9c65
+  .quad 0x2de92c6f592b0275, 0x4a7484aa6ea6e483, 0x5cb0a9dcbd41fbd4, 0x76f988da831153b5
+  .quad 0x983e5152ee66dfab, 0xa831c66d2db43210, 0xb00327c898fb213f, 0xbf597fc7beef0ee4
+  .quad 0xc6e00bf33da88fc2, 0xd5a79147930aa725, 0x06ca6351e003826f, 0x142929670a0e6e70
+  .quad 0x27b70a8546d22ffc, 0x2e1b21385c26c926, 0x4d2c6dfc5ac42aed, 0x53380d139d95b3df
+  .quad 0x650a73548baf63de, 0x766a0abb3c77b2a8, 0x81c2c92e47edaee6, 0x92722c851482353b
+  .quad 0xa2bfe8a14cf10364, 0xa81a664bbc423001, 0xc24b8b70d0f89791, 0xc76c51a30654be30
+  .quad 0xd192e819d6ef5218, 0xd69906245565a910, 0xf40e35855771202a, 0x106aa07032bbd1b8
+  .quad 0x19a4c116b8d2d0c8, 0x1e376c085141ab53, 0x2748774cdf8eeb99, 0x34b0bcb5e19b48a8
+  .quad 0x391c0cb3c5c95a63, 0x4ed8aa4ae3418acb, 0x5b9cca4f7763e373, 0x682e6ff3d6b2b8a3
+  .quad 0x748f82ee5defb2fc, 0x78a5636f43172f60, 0x84c87814a1f0ab72, 0x8cc702081a6439ec
+  .quad 0x90befffa23631e28, 0xa4506cebde82bde9, 0xbef9a3f7b2c67915, 0xc67178f2e372532b
+  .quad 0xca273eceea26619c, 0xd186b8c721c0c207, 0xeada7dd6cde0eb1e, 0xf57d4f7fee6ed178
+  .quad 0x06f067aa72176fba, 0x0a637dc5a2c898a6, 0x113f9804bef90dae, 0x1b710b35131c471b
+  .quad 0x28db77f523047d84, 0x32caab7b40c72493, 0x3c9ebe0a15c9bebc, 0x431d67c49c100d4c
+  .quad 0x4cc5d4becb3e42b6, 0x597f299cfc657e2a, 0x5fcb6fab3ad6faec, 0x6c44198c4a475817
+
+.text
+
+/* --------------------------------------------------------------------------
+ * Internal helper: SHA-512 single/multi-block compression
+ * rdi = uint64_t state[8], rsi = const uint8_t *blocks, rdx = size_t nblocks
+ * -------------------------------------------------------------------------- */
+.type csg_sha512_compress, @function
+csg_sha512_compress:
+  testq %rdx, %rdx
+  jz .Ls512c_done
+  pushq %rbx
+  pushq %rbp
+  pushq %r12
+  pushq %r13
+  pushq %r14
+  pushq %r15
+  subq $648, %rsp                   /* w[80] (640B) + 8B align */
+
+  movq %rdi, %r14                   /* state ptr */
+  movq %rsi, %r15                   /* block ptr */
+  movq %rdx, %r13                   /* remaining blocks */
+  leaq csg_sha512_k(%rip), %r12
+
+.p2align 4
+.Ls512c_block:
+  /* Load 16 big-endian 64-bit words into w[0..15] */
+  xorq %rcx, %rcx
+.Ls512c_load:
+  movq (%r15,%rcx,8), %rax
+  bswapq %rax
+  movq %rax, (%rsp,%rcx,8)
+  incq %rcx
+  cmpq $16, %rcx
+  jl .Ls512c_load
+
+  /* Expand message schedule w[16..79] */
+.Ls512c_sched:
+  movq -120(%rsp,%rcx,8), %rax      /* w[i-15] */
+  movq %rax, %rdx
+  movq %rax, %rbx
+  rorq $1, %rax
+  rorq $8, %rdx
+  shrq $7, %rbx
+  xorq %rdx, %rax
+  xorq %rbx, %rax                   /* s0 */
+
+  movq -16(%rsp,%rcx,8), %rdx       /* w[i-2] */
+  movq %rdx, %rbx
+  movq %rdx, %rbp
+  rorq $19, %rdx
+  rorq $61, %rbx
+  shrq $6, %rbp
+  xorq %rbx, %rdx
+  xorq %rbp, %rdx                   /* s1 */
+
+  addq -128(%rsp,%rcx,8), %rax      /* + w[i-16] */
+  addq -56(%rsp,%rcx,8), %rax       /* + w[i-7] */
+  addq %rdx, %rax                   /* + s1 */
+  movq %rax, (%rsp,%rcx,8)
+  incq %rcx
+  cmpq $80, %rcx
+  jl .Ls512c_sched
+
+  /* Save outer loop state across 80 rounds */
+  pushq %r14
+  pushq %r15
+  pushq %r13
+  leaq 24(%rsp), %r10               /* w[0] base after 3 pushes */
+
+  movq 0(%r14), %rax                /* a */
+  movq 8(%r14), %rbx                /* b */
+  movq 16(%r14), %rcx               /* c */
+  movq 24(%r14), %rdx               /* d */
+  movq 32(%r14), %rsi               /* e */
+  movq 40(%r14), %rdi               /* f */
+  movq 48(%r14), %rbp               /* g */
+  movq 56(%r14), %r8                /* h */
+  xorq %r9, %r9
+
+.p2align 4
+.Ls512c_round:
+  /* S1(e) = rotr(e,14) ^ rotr(e,18) ^ rotr(e,41) */
+  movq %rsi, %r11
+  rorq $14, %r11
+  movq %rsi, %r13
+  rorq $18, %r13
+  xorq %r13, %r11
+  movq %rsi, %r13
+  rorq $41, %r13
+  xorq %r13, %r11
+
+  /* ch = (e & f) ^ (~e & g) */
+  movq %rsi, %r13
+  andq %rdi, %r13
+  movq %rsi, %r14
+  notq %r14
+  andq %rbp, %r14
+  xorq %r14, %r13
+
+  /* t1 = h + S1 + ch + k[i] + w[i] */
+  addq %r8, %r11
+  addq %r13, %r11
+  addq (%r12,%r9,8), %r11
+  addq (%r10,%r9,8), %r11
+
+  /* S0(a) = rotr(a,28) ^ rotr(a,34) ^ rotr(a,39) */
+  movq %rax, %r13
+  rorq $28, %r13
+  movq %rax, %r14
+  rorq $34, %r14
+  xorq %r14, %r13
+  movq %rax, %r14
+  rorq $39, %r14
+  xorq %r14, %r13
+
+  /* maj = (a & b) ^ (a & c) ^ (b & c) */
+  movq %rax, %r14
+  andq %rbx, %r14
+  movq %rax, %r15
+  andq %rcx, %r15
+  xorq %r15, %r14
+  movq %rbx, %r15
+  andq %rcx, %r15
+  xorq %r15, %r14
+
+  /* t2 = S0 + maj */
+  addq %r14, %r13
+
+  /* Rotate working vars */
+  movq %rbp, %r8                    /* h = g */
+  movq %rdi, %rbp                   /* g = f */
+  movq %rsi, %rdi                   /* f = e */
+  addq %r11, %rdx                   /* e = d + t1 */
+  movq %rdx, %rsi
+  movq %rcx, %rdx                   /* d = c */
+  movq %rbx, %rcx                   /* c = b */
+  movq %rax, %rbx                   /* b = a */
+  addq %r13, %r11                   /* a = t1 + t2 */
+  movq %r11, %rax
+
+  incq %r9
+  cmpq $80, %r9
+  jl .Ls512c_round
+
+  popq %r13
+  popq %r15
+  popq %r14
+
+  addq %rax, 0(%r14)
+  addq %rbx, 8(%r14)
+  addq %rcx, 16(%r14)
+  addq %rdx, 24(%r14)
+  addq %rsi, 32(%r14)
+  addq %rdi, 40(%r14)
+  addq %rbp, 48(%r14)
+  addq %r8, 56(%r14)
+
+  addq $128, %r15
+  decq %r13
+  jnz .Ls512c_block
+
+  addq $648, %rsp
+  popq %r15
+  popq %r14
+  popq %r13
+  popq %r12
+  popq %rbp
+  popq %rbx
+.Ls512c_done:
+  ret
+.size csg_sha512_compress, .-csg_sha512_compress
+
+/* --------------------------------------------------------------------------
+ * void csg_asm_sha512_oneshot(uint8_t out[64], const uint8_t *msg, size_t msg_len)
+ * rdi = out, rsi = msg, rdx = msg_len
+ * FIPS 180-4 SHA-512 oneshot digest.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_sha512_oneshot
+.type csg_asm_sha512_oneshot, @function
+csg_asm_sha512_oneshot:
+  pushq %rbx
+  pushq %r12
+  pushq %r13
+  pushq %r14
+  subq $328, %rsp                   /* state[8] (64B) + tail[256] (256B) + 8B align */
+
+  movq %rdi, %r12                   /* out */
+  movq %rsi, %r13                   /* msg */
+  movq %rdx, %r14                   /* msg_len */
+
+  /* Initialize SHA-512 IV in rsp[0..63] */
+  movabsq $0x6a09e667f3bcc908, %rax
+  movq %rax, 0(%rsp)
+  movabsq $0xbb67ae8584caa73b, %rax
+  movq %rax, 8(%rsp)
+  movabsq $0x3c6ef372fe94f82b, %rax
+  movq %rax, 16(%rsp)
+  movabsq $0xa54ff53a5f1d36f1, %rax
+  movq %rax, 24(%rsp)
+  movabsq $0x510e527fade682d1, %rax
+  movq %rax, 32(%rsp)
+  movabsq $0x9b05688c2b3e6c1f, %rax
+  movq %rax, 40(%rsp)
+  movabsq $0x1f83d9abfb41bd6b, %rax
+  movq %rax, 48(%rsp)
+  movabsq $0x5be0cd19137e2179, %rax
+  movq %rax, 56(%rsp)
+
+  /* Compress full 128-byte blocks */
+  movq %r14, %rdx
+  shrq $7, %rdx                     /* msg_len / 128 */
+  movq %rdx, %rbx                   /* save full_blocks */
+  testq %rdx, %rdx
+  jz .Ls512_tail
+  movq %rsp, %rdi
+  movq %r13, %rsi
+  call csg_sha512_compress
+
+.Ls512_tail:
+  /* Zero tail[256] at rsp+64 */
+  leaq 64(%rsp), %rdi
+  xorl %eax, %eax
+  movl $32, %ecx
+  rep stosq
+
+  /* Copy remainder bytes (msg_len & 127) */
+  movq %r14, %rcx
+  andq $127, %rcx                   /* rem */
+  movq %rcx, %r8                    /* save rem */
+  shlq $7, %rbx                     /* full_blocks * 128 */
+  leaq (%r13,%rbx), %rsi
+  leaq 64(%rsp), %rdi
+  rep movsb
+
+  /* Append 0x80 terminator */
+  movb $0x80, 64(%rsp,%r8)
+
+  /* Determine 1 or 2 tail blocks: rem + 17 <= 128 -> rem <= 111 */
+  movl $1, %edx
+  movl $112, %ecx                   /* bitlen offset in tail (128 - 16) */
+  cmpq $111, %r8
+  jbe .Ls512_write_len
+  movl $2, %edx
+  movl $240, %ecx                   /* 256 - 16 */
+
+.Ls512_write_len:
+  movq %r14, %rax
+  shrq $61, %rax                    /* bitlen_hi */
+  bswapq %rax
+  movq %rax, 64(%rsp,%rcx)
+  movq %r14, %rax
+  shlq $3, %rax                     /* bitlen_lo */
+  bswapq %rax
+  movq %rax, 72(%rsp,%rcx)
+
+  movq %rsp, %rdi
+  leaq 64(%rsp), %rsi
+  call csg_sha512_compress
+
+  /* Emit 8 big-endian 64-bit words to out[0..63] */
+  xorq %rcx, %rcx
+.Ls512_emit:
+  movq (%rsp,%rcx,8), %rax
+  bswapq %rax
+  movq %rax, (%r12,%rcx,8)
+  incq %rcx
+  cmpq $8, %rcx
+  jl .Ls512_emit
+
+  addq $328, %rsp
+  popq %r14
+  popq %r13
+  popq %r12
+  popq %rbx
+  ret
+.size csg_asm_sha512_oneshot, .-csg_asm_sha512_oneshot
+
+/* --------------------------------------------------------------------------
+ * void csg_asm_poly1305_mac(uint8_t tag[16], const uint8_t *msg, size_t len, const uint8_t key[32])
+ * rdi = tag, rsi = msg, rdx = len, rcx = key
+ * RFC 8439 Poly1305 using 64-bit radix-2^64 mulq and constant-time reduction.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_poly1305_mac
+.type csg_asm_poly1305_mac, @function
+csg_asm_poly1305_mac:
+  pushq %rbx
+  pushq %rbp
+  pushq %r12
+  pushq %r13
+  pushq %r14
+  pushq %r15
+  subq $40, %rsp                    /* tag (0), s0 (8), s1 (16), tmp[16] (24) */
+
+  movq %rdi, 0(%rsp)                /* save tag */
+  movq 16(%rcx), %rax
+  movq %rax, 8(%rsp)                /* save s0 */
+  movq 24(%rcx), %rax
+  movq %rax, 16(%rsp)               /* save s1 */
+
+  /* Clamp r per RFC 8439 section 2.5 */
+  movabsq $0x0ffffffc0fffffff, %rax
+  andq 0(%rcx), %rax
+  movq %rax, %r12                   /* r0 */
+  movabsq $0x0ffffffc0ffffffc, %rax
+  andq 8(%rcx), %rax
+  movq %rax, %r13                   /* r1 */
+  /* s1 = (r1 >> 2) * 5 */
+  shrq $2, %rax
+  leaq (%rax,%rax,4), %r14          /* s1 = r1_5 */
+
+  xorq %r8, %r8                     /* h0 = 0 */
+  xorq %r9, %r9                     /* h1 = 0 */
+  xorq %r10, %r10                   /* h2 = 0 */
+  movq %rsi, %r15                   /* msg ptr */
+  movq %rdx, %rbx                   /* remaining len */
+
+  testq %rbx, %rbx
+  jz .Lpoly_final
+
+.p2align 4
+.Lpoly_loop:
+  cmpq $16, %rbx
+  jb .Lpoly_partial
+  addq 0(%r15), %r8
+  adcq 8(%r15), %r9
+  adcq $1, %r10
+  addq $16, %r15
+  subq $16, %rbx
+  jmp .Lpoly_mul
+
+.Lpoly_partial:
+  /* Zero tmp[16], copy remaining bytes, set sentinel byte 1 */
+  movq $0, 24(%rsp)
+  movq $0, 32(%rsp)
+  movq %rbx, %rcx
+  movq %r15, %rsi
+  leaq 24(%rsp), %rdi
+  rep movsb
+  movb $1, 24(%rsp,%rbx)
+  addq 24(%rsp), %r8
+  adcq 32(%rsp), %r9
+  adcq $0, %r10
+  xorq %rbx, %rbx
+
+.Lpoly_mul:
+  /* d0 = h0*r0 + h1*s1 in rcx:rsi (lo:hi) */
+  movq %r12, %rax
+  mulq %r8                          /* rdx:rax = h0*r0 */
+  movq %rax, %rcx                   /* d0lo */
+  movq %rdx, %rsi                   /* d0hi */
+  movq %r14, %rax
+  mulq %r9                          /* rdx:rax = h1*s1 */
+  addq %rax, %rcx
+  adcq %rdx, %rsi
+
+  /* d1 = h0*r1 + h1*r0 + h2*s1 in rdi:rbp (lo:hi) */
+  movq %r13, %rax
+  mulq %r8                          /* rdx:rax = h0*r1 */
+  movq %rax, %rdi                   /* d1lo */
+  movq %rdx, %rbp                   /* d1hi */
+  movq %r12, %rax
+  mulq %r9                          /* rdx:rax = h1*r0 */
+  addq %rax, %rdi
+  adcq %rdx, %rbp
+  movq %r14, %rax
+  mulq %r10                         /* rdx:rax = h2*s1 (rdx=0) */
+  addq %rax, %rdi
+  adcq %rdx, %rbp
+
+  /* d2 = h2*r0 */
+  movq %r12, %rax
+  mulq %r10                         /* rax = h2*r0 (rdx=0) */
+
+  /* Combine: h0 = d0lo, h1 = d0hi + d1lo, h2 = d2 + d1hi + cf */
+  movq %rcx, %r8
+  addq %rdi, %rsi
+  adcq %rbp, %rax
+  movq %rsi, %r9
+  movq %rax, %r10
+
+  /* Partial reduction mod 2^130 - 5 */
+  movq %r10, %rax
+  shrq $2, %rax
+  leaq (%rax,%rax,4), %rax          /* (h2 >> 2) * 5 */
+  andq $3, %r10
+  addq %rax, %r8
+  adcq $0, %r9
+  adcq $0, %r10
+
+  testq %rbx, %rbx
+  jnz .Lpoly_loop
+
+.Lpoly_final:
+  /* Constant-time final reduction: g = h + 5 - 2^130 */
+  movq %r8, %rax
+  addq $5, %rax
+  movq %r9, %rcx
+  adcq $0, %rcx
+  movq %r10, %rdx
+  adcq $0, %rdx
+  subq $4, %rdx                     /* CF=0 iff h >= 2^130 - 5 */
+  cmovncq %rax, %r8
+  cmovncq %rcx, %r9
+
+  /* Add pad s mod 2^128 */
+  addq 8(%rsp), %r8
+  adcq 16(%rsp), %r9
+
+  movq 0(%rsp), %rdi
+  movq %r8, 0(%rdi)
+  movq %r9, 8(%rdi)
+
+  addq $40, %rsp
+  popq %r15
+  popq %r14
+  popq %r13
+  popq %r12
+  popq %rbp
+  popq %rbx
+  ret
+.size csg_asm_poly1305_mac, .-csg_asm_poly1305_mac
+
+/* --------------------------------------------------------------------------
+ * size_t csg_asm_utf8_to_utf16_len(const uint8_t *buf, size_t len)
+ * rdi = buf, rsi = len
+ * AVX2 32B ASCII fast path + strict UTF-8 validation and surrogate pair count.
+ * Returns SIZE_MAX on invalid UTF-8.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_utf8_to_utf16_len
+.type csg_asm_utf8_to_utf16_len, @function
+csg_asm_utf8_to_utf16_len:
+  xorq %rax, %rax                   /* utf16_len = 0 */
+  testq %rsi, %rsi
+  jz .Lu16_done
+
+  cmpq $32, %rsi
+  jb .Lu16_scalar
+
+  movl csg_asm_caps_cached(%rip), %ecx
+  testl $CSG_CAPS_INIT_BIT, %ecx
+  jnz .Lu16_check_avx2
+  pushq %rdi
+  pushq %rsi
+  call csg_asm_caps
+  movl %eax, %ecx
+  popq %rsi
+  popq %rdi
+  xorq %rax, %rax
+
+.Lu16_check_avx2:
+  testl $CSG_ASM_CAP_AVX2, %ecx
+  jz .Lu16_scalar
+
+.p2align 4
+.Lu16_avx2_loop:
+  cmpq $32, %rsi
+  jb .Lu16_avx2_exit
+  vmovdqu (%rdi), %ymm0
+  vpmovmskb %ymm0, %ecx
+  testl %ecx, %ecx
+  jnz .Lu16_avx2_exit
+  addq $32, %rdi
+  subq $32, %rsi
+  addq $32, %rax
+  jmp .Lu16_avx2_loop
+
+.Lu16_avx2_exit:
+  vzeroupper
+  testq %rsi, %rsi
+  jz .Lu16_done
+
+.Lu16_scalar:
+  lea (%rdi,%rsi), %r8              /* end ptr */
+.p2align 4
+.Lu16_sc_loop:
+  cmpq %r8, %rdi
+  jae .Lu16_done
+  movzbl (%rdi), %ecx               /* b0 */
+  cmpb $0x80, %cl
+  jae .Lu16_multibyte
+  incq %rdi
+  incq %rax
+  jmp .Lu16_sc_loop
+
+.Lu16_multibyte:
+  /* 2-byte: 0xc2..0xdf */
+  cmpb $0xc2, %cl
+  jb .Lu16_invalid
+  cmpb $0xdf, %cl
+  ja .Lu16_3byte
+  lea 2(%rdi), %r9
+  cmpq %r8, %r9
+  ja .Lu16_invalid
+  movzbl 1(%rdi), %edx
+  andb $0xc0, %dl
+  cmpb $0x80, %dl
+  jne .Lu16_invalid
+  movq %r9, %rdi
+  incq %rax
+  jmp .Lu16_sc_loop
+
+.Lu16_3byte:
+  /* 3-byte: 0xe0..0xef */
+  cmpb $0xef, %cl
+  ja .Lu16_4byte
+  lea 3(%rdi), %r9
+  cmpq %r8, %r9
+  ja .Lu16_invalid
+  movzbl 1(%rdi), %edx              /* b1 */
+  movzbl 2(%rdi), %r10d             /* b2 */
+  andb $0xc0, %r10b
+  cmpb $0x80, %r10b
+  jne .Lu16_invalid
+  cmpb $0xe0, %cl
+  je .Lu16_e0
+  cmpb $0xed, %cl
+  je .Lu16_ed
+  andb $0xc0, %dl
+  cmpb $0x80, %dl
+  jne .Lu16_invalid
+  movq %r9, %rdi
+  incq %rax
+  jmp .Lu16_sc_loop
+.Lu16_e0:
+  cmpb $0xa0, %dl
+  jb .Lu16_invalid
+  cmpb $0xbf, %dl
+  ja .Lu16_invalid
+  movq %r9, %rdi
+  incq %rax
+  jmp .Lu16_sc_loop
+.Lu16_ed:
+  cmpb $0x80, %dl
+  jb .Lu16_invalid
+  cmpb $0x9f, %dl
+  ja .Lu16_invalid
+  movq %r9, %rdi
+  incq %rax
+  jmp .Lu16_sc_loop
+
+.Lu16_4byte:
+  /* 4-byte: 0xf0..0xf4 (adds 2 UTF-16 code units = surrogate pair) */
+  cmpb $0xf4, %cl
+  ja .Lu16_invalid
+  lea 4(%rdi), %r9
+  cmpq %r8, %r9
+  ja .Lu16_invalid
+  movzbl 1(%rdi), %edx              /* b1 */
+  movzbl 2(%rdi), %r10d             /* b2 */
+  movzbl 3(%rdi), %r11d             /* b3 */
+  andb $0xc0, %r10b
+  cmpb $0x80, %r10b
+  jne .Lu16_invalid
+  andb $0xc0, %r11b
+  cmpb $0x80, %r11b
+  jne .Lu16_invalid
+  cmpb $0xf0, %cl
+  je .Lu16_f0
+  cmpb $0xf4, %cl
+  je .Lu16_f4
+  andb $0xc0, %dl
+  cmpb $0x80, %dl
+  jne .Lu16_invalid
+  movq %r9, %rdi
+  addq $2, %rax
+  jmp .Lu16_sc_loop
+.Lu16_f0:
+  cmpb $0x90, %dl
+  jb .Lu16_invalid
+  cmpb $0xbf, %dl
+  ja .Lu16_invalid
+  movq %r9, %rdi
+  addq $2, %rax
+  jmp .Lu16_sc_loop
+.Lu16_f4:
+  cmpb $0x80, %dl
+  jb .Lu16_invalid
+  cmpb $0x8f, %dl
+  ja .Lu16_invalid
+  movq %r9, %rdi
+  addq $2, %rax
+  jmp .Lu16_sc_loop
+
+.Lu16_invalid:
+  movq $-1, %rax
+.Lu16_done:
+  ret
+.size csg_asm_utf8_to_utf16_len, .-csg_asm_utf8_to_utf16_len
+
+/* --------------------------------------------------------------------------
+ * size_t csg_asm_count_codepoints(const uint8_t *buf, size_t len)
+ * rdi = buf, rsi = len
+ * AVX2 32B (b & 0xc0) != 0x80 + popcntl.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_count_codepoints
+.type csg_asm_count_codepoints, @function
+csg_asm_count_codepoints:
+  xorq %rax, %rax
+  testq %rsi, %rsi
+  jz .Lccp_done
+
+  cmpq $32, %rsi
+  jb .Lccp_scalar
+
+  movl csg_asm_caps_cached(%rip), %ecx
+  testl $CSG_CAPS_INIT_BIT, %ecx
+  jnz .Lccp_check
+  pushq %rdi
+  pushq %rsi
+  call csg_asm_caps
+  movl %eax, %ecx
+  popq %rsi
+  popq %rdi
+  xorq %rax, %rax
+
+.Lccp_check:
+  movl %ecx, %r8d
+  andl $(CSG_ASM_CAP_AVX2 | CSG_ASM_CAP_SSE42), %r8d
+  cmpl $(CSG_ASM_CAP_AVX2 | CSG_ASM_CAP_SSE42), %r8d
+  jne .Lccp_scalar
+
+  movl $0xc0, %ecx
+  vmovd %ecx, %xmm1
+  vpbroadcastb %xmm1, %ymm1         /* 0xc0 */
+  movl $0x80, %ecx
+  vmovd %ecx, %xmm2
+  vpbroadcastb %xmm2, %ymm2         /* 0x80 */
+
+.p2align 4
+.Lccp_avx2_loop:
+  vmovdqu (%rdi), %ymm0
+  vpand %ymm1, %ymm0, %ymm0
+  vpcmpeqb %ymm2, %ymm0, %ymm0
+  vpmovmskb %ymm0, %ecx
+  notl %ecx
+  popcntl %ecx, %ecx
+  addq %rcx, %rax
+  addq $32, %rdi
+  subq $32, %rsi
+  cmpq $32, %rsi
+  jae .Lccp_avx2_loop
+
+  vzeroupper
+  testq %rsi, %rsi
+  jz .Lccp_done
+
+.Lccp_scalar:
+.p2align 4
+.Lccp_sc_loop:
+  movzbl (%rdi), %ecx
+  andl $0xc0, %ecx
+  cmpl $0x80, %ecx
+  setne %dl
+  movzbl %dl, %edx
+  addq %rdx, %rax
+  incq %rdi
+  decq %rsi
+  jnz .Lccp_sc_loop
+
+.Lccp_done:
+  ret
+.size csg_asm_count_codepoints, .-csg_asm_count_codepoints
+
+/* --------------------------------------------------------------------------
+ * size_t csg_asm_find_char_any4(const uint8_t *buf, size_t len,
+ *                               uint8_t c0, uint8_t c1, uint8_t c2, uint8_t c3)
+ * rdi = buf, rsi = len, edx = c0, ecx = c1, r8d = c2, r9d = c3
+ * AVX2 32B 4-way vpcmpeqb + vpor + vpmovmskb + tzcntl.
+ * Returns byte offset or len if not found.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_find_char_any4
+.type csg_asm_find_char_any4, @function
+csg_asm_find_char_any4:
+  testq %rsi, %rsi
+  jz .Lf4_not_found
+
+  xorq %rax, %rax                   /* i = 0 */
+  cmpq $32, %rsi
+  jb .Lf4_scalar
+
+  movl csg_asm_caps_cached(%rip), %r10d
+  testl $CSG_CAPS_INIT_BIT, %r10d
+  jnz .Lf4_check_avx2
+  pushq %rdi
+  pushq %rsi
+  pushq %rdx
+  pushq %rcx
+  pushq %r8
+  pushq %r9
+  call csg_asm_caps
+  movl %eax, %r10d
+  popq %r9
+  popq %r8
+  popq %rcx
+  popq %rdx
+  popq %rsi
+  popq %rdi
+  xorq %rax, %rax
+
+.Lf4_check_avx2:
+  testl $CSG_ASM_CAP_AVX2, %r10d
+  jz .Lf4_scalar
+
+  vmovd %edx, %xmm1
+  vpbroadcastb %xmm1, %ymm1         /* c0 */
+  vmovd %ecx, %xmm2
+  vpbroadcastb %xmm2, %ymm2         /* c1 */
+  vmovd %r8d, %xmm3
+  vpbroadcastb %xmm3, %ymm3         /* c2 */
+  vmovd %r9d, %xmm4
+  vpbroadcastb %xmm4, %ymm4         /* c3 */
+
+  movq %rsi, %r10
+  subq $32, %r10                    /* last valid 32B start */
+
+.p2align 4
+.Lf4_avx2_loop:
+  vmovdqu (%rdi,%rax), %ymm0
+  vpcmpeqb %ymm1, %ymm0, %ymm5
+  vpcmpeqb %ymm2, %ymm0, %ymm6
+  vpor %ymm6, %ymm5, %ymm5
+  vpcmpeqb %ymm3, %ymm0, %ymm6
+  vpcmpeqb %ymm4, %ymm0, %ymm7
+  vpor %ymm7, %ymm6, %ymm6
+  vpor %ymm6, %ymm5, %ymm5
+  vpmovmskb %ymm5, %r11d
+  testl %r11d, %r11d
+  jnz .Lf4_avx2_hit
+  addq $32, %rax
+  cmpq %r10, %rax
+  jbe .Lf4_avx2_loop
+
+  vzeroupper
+  cmpq %rsi, %rax
+  jae .Lf4_not_found
+  jmp .Lf4_scalar
+
+.Lf4_avx2_hit:
+  tzcntl %r11d, %r11d
+  addq %r11, %rax
+  vzeroupper
+  ret
+
+.Lf4_scalar:
+.p2align 4
+.Lf4_sc_loop:
+  movzbl (%rdi,%rax), %r10d
+  cmpb %dl, %r10b
+  je .Lf4_ret
+  cmpb %cl, %r10b
+  je .Lf4_ret
+  cmpb %r8b, %r10b
+  je .Lf4_ret
+  cmpb %r9b, %r10b
+  je .Lf4_ret
+  incq %rax
+  cmpq %rsi, %rax
+  jb .Lf4_sc_loop
+
+.Lf4_not_found:
+  movq %rsi, %rax
+.Lf4_ret:
+  ret
+.size csg_asm_find_char_any4, .-csg_asm_find_char_any4
+
+/* --------------------------------------------------------------------------
+ * ptrdiff_t csg_asm_lz4_decompress(const uint8_t *src, size_t src_len,
+ *                                  uint8_t *dst, size_t dst_cap)
+ * rdi = src, rsi = src_len, rdx = dst, rcx = dst_cap
+ * Standard LZ4 block decompressor. Returns decompressed length or -1.
+ * -------------------------------------------------------------------------- */
+.globl csg_asm_lz4_decompress
+.type csg_asm_lz4_decompress, @function
+csg_asm_lz4_decompress:
+  testq %rsi, %rsi
+  jz .Llz4_empty
+
+  pushq %rbx
+  pushq %r12
+  pushq %r13
+  pushq %r14
+  pushq %r15
+
+  movq %rdi, %r12                   /* src start */
+  leaq (%rdi,%rsi), %r13            /* src end */
+  movq %rdx, %r14                   /* dst start */
+  leaq (%rdx,%rcx), %r15            /* dst end */
+  movq %rdi, %rsi                   /* ip = src */
+  movq %rdx, %rdi                   /* op = dst */
+
+.p2align 4
+.Llz4_seq:
+  cmpq %r13, %rsi
+  jae .Llz4_err
+
+  movzbl (%rsi), %ebx               /* token */
+  incq %rsi
+
+  /* Literal length */
+  movq %rbx, %rcx
+  shrq $4, %rcx
+  cmpq $15, %rcx
+  jne .Llz4_lit_copy
+
+.Llz4_lit_ext:
+  cmpq %r13, %rsi
+  jae .Llz4_err
+  movzbl (%rsi), %eax
+  incq %rsi
+  addq %rax, %rcx
+  jc .Llz4_err
+  cmpq $255, %rax
+  je .Llz4_lit_ext
+
+.Llz4_lit_copy:
+  /* Check src_end - ip >= lit_len and dst_end - op >= lit_len */
+  movq %r13, %rax
+  subq %rsi, %rax
+  cmpq %rcx, %rax
+  jb .Llz4_err
+  movq %r15, %rax
+  subq %rdi, %rax
+  cmpq %rcx, %rax
+  jb .Llz4_err
+
+  /* Copy lit_len bytes */
+  rep movsb
+
+  /* End of block after literals? */
+  cmpq %r13, %rsi
+  je .Llz4_ok
+
+  /* Need 2-byte little-endian offset */
+  movq %r13, %rax
+  subq %rsi, %rax
+  cmpq $2, %rax
+  jb .Llz4_err
+  movzwl (%rsi), %r8d               /* offset */
+  addq $2, %rsi
+  testq %r8, %r8
+  jz .Llz4_err
+  movq %rdi, %rax
+  subq %r14, %rax                   /* current out len */
+  cmpq %r8, %rax
+  jb .Llz4_err
+
+  /* Match length = (token & 15) + 4 */
+  movq %rbx, %rcx
+  andq $15, %rcx
+  cmpq $15, %rcx
+  jne .Llz4_ml_done
+
+.Llz4_ml_ext:
+  cmpq %r13, %rsi
+  jae .Llz4_err
+  movzbl (%rsi), %eax
+  incq %rsi
+  addq %rax, %rcx
+  jc .Llz4_err
+  cmpq $255, %rax
+  je .Llz4_ml_ext
+
+.Llz4_ml_done:
+  addq $4, %rcx
+  jc .Llz4_err
+
+  /* Check dst_end - op >= match_len */
+  movq %r15, %rax
+  subq %rdi, %rax
+  cmpq %rcx, %rax
+  jb .Llz4_err
+
+  /* Match source = op - offset */
+  movq %rdi, %r9
+  subq %r8, %r9
+
+  /* Non-overlapping 8-byte fast path when offset >= 8 */
+  cmpq $8, %r8
+  jb .Llz4_match_overlap
+.p2align 4
+.Llz4_match_qword:
+  cmpq $8, %rcx
+  jb .Llz4_match_byte
+  movq (%r9), %rax
+  movq %rax, (%rdi)
+  addq $8, %r9
+  addq $8, %rdi
+  subq $8, %rcx
+  jmp .Llz4_match_qword
+
+.Llz4_match_overlap:
+  /* Special RLE fast path when offset == 1 */
+  cmpq $1, %r8
+  jne .Llz4_match_byte
+  movzbl (%r9), %eax
+  rep stosb
+  cmpq %r13, %rsi
+  je .Llz4_ok
+  jmp .Llz4_seq
+
+.p2align 4
+.Llz4_match_byte:
+  testq %rcx, %rcx
+  jz .Llz4_after_match
+  movzbl (%r9), %eax
+  movb %al, (%rdi)
+  incq %r9
+  incq %rdi
+  decq %rcx
+  jnz .Llz4_match_byte
+.Llz4_after_match:
+  cmpq %r13, %rsi
+  je .Llz4_ok
+  jmp .Llz4_seq
+
+.Llz4_ok:
+  movq %rdi, %rax
+  subq %r14, %rax
+  popq %r15
+  popq %r14
+  popq %r13
+  popq %r12
+  popq %rbx
+  ret
+
+.Llz4_err:
+  movq $-1, %rax
+  popq %r15
+  popq %r14
+  popq %r13
+  popq %r12
+  popq %rbx
+  ret
+
+.Llz4_empty:
+  xorq %rax, %rax
+  ret
+.size csg_asm_lz4_decompress, .-csg_asm_lz4_decompress
+
 .section .note.GNU-stack,"",@progbits
 
 #endif /* defined(__x86_64__) */

@@ -69,39 +69,83 @@ typedef struct csg_ls_rpc_entry {
 	uint16_t    resp_field_count;
 } csg_ls_rpc_entry_t;
 
-#define CSG_LS_MAX_DISABLED_AGENTS 16u
-#define CSG_LS_MAX_DISMISSED_NUX   16u
+#define CSG_LS_MAX_DISABLED_AGENTS  16u
+#define CSG_LS_MAX_DISMISSED_NUX    16u
+#define CSG_LS_MAX_REMOTE_SESSIONS  16u
+#define CSG_LS_MAX_REMOTE_AGENTS    16u
+#define CSG_LS_MAX_MCP_OAUTH        16u
+
+typedef struct csg_ls_remote_session {
+	char     id[64];
+	char     label[96];
+	char     last_message[128];
+	char     last_message_id[64];
+	char     last_cancelled_msg_id[64];
+	int64_t  created_sec;
+	uint32_t message_count;
+	uint32_t cancelled_count;
+	uint8_t  status;
+} csg_ls_remote_session_t;
+
+typedef struct csg_ls_remote_agent {
+	char    id[64];
+	char    name[96];
+	int64_t created_sec;
+	bool    enabled;
+} csg_ls_remote_agent_t;
 
 typedef struct csg_ls_rpc_ctx {
-	csg_account_store_t *accounts;
-	int64_t              now_sec;
-	uint32_t             requests_handled;
-	uint32_t             streaming_handled;
-	uint32_t             projects_count;
-	uint32_t             worktrees_count;
-	uint32_t             terminals_open;
-	uint32_t             plugins_count;
-	uint32_t             triggers_count;
-	uint32_t             remote_sessions_count;
-	uint32_t             commits_count;
-	uint32_t             quota_resets_claimed;
-	uint32_t             agent_messages_deleted;
-	uint32_t             conversations_forked;
-	uint32_t             agent_turns_cancelled;
-	uint32_t             notification_count;
-	uint32_t             disabled_agent_count;
-	uint32_t             nux_events_dismissed;
-	uint32_t             skills_deleted;
-	uint32_t             env_names_generated;
-	uint32_t             commit_messages_generated;
-	uint32_t             code_action_diffs_served;
-	uint32_t             input_completions_served;
-	uint32_t             generator_metadata_queries;
-	bool                 logged_in;
-	char                 last_arg[128];
-	char                 last_dismissed_nux[64];
-	char                 disabled_agents[CSG_LS_MAX_DISABLED_AGENTS][64];
-	char                 dismissed_nux_ids[CSG_LS_MAX_DISMISSED_NUX][64];
+	csg_account_store_t    *accounts;
+	int64_t                 now_sec;
+	uint32_t                requests_handled;
+	uint32_t                streaming_handled;
+	uint32_t                projects_count;
+	uint32_t                worktrees_count;
+	uint32_t                terminals_open;
+	uint32_t                plugins_count;
+	uint32_t                triggers_count;
+	uint32_t                remote_sessions_count;
+	uint32_t                remote_session_messages_appended;
+	uint32_t                remote_session_messages_cancelled;
+	uint32_t                remote_agents_count;
+	uint32_t                mcp_app_tool_calls;
+	uint32_t                mcp_oauth_completions;
+	uint32_t                mcp_oauth_disconnects;
+	uint32_t                mcp_oauth_connected_count;
+	uint32_t                trajectory_shares_count;
+	uint32_t                media_artifacts_deleted;
+	uint32_t                battle_worktree_diffs_served;
+	uint32_t                external_migration_scans;
+	uint32_t                update_apply_attempts;
+	uint32_t                auth_logouts;
+	uint32_t                commits_count;
+	uint32_t                quota_resets_claimed;
+	uint32_t                agent_messages_deleted;
+	uint32_t                conversations_forked;
+	uint32_t                agent_turns_cancelled;
+	uint32_t                notification_count;
+	uint32_t                disabled_agent_count;
+	uint32_t                nux_events_dismissed;
+	uint32_t                skills_deleted;
+	uint32_t                env_names_generated;
+	uint32_t                commit_messages_generated;
+	uint32_t                code_action_diffs_served;
+	uint32_t                input_completions_served;
+	uint32_t                generator_metadata_queries;
+	uint32_t                remote_session_slots;
+	uint32_t                remote_agent_slots;
+	bool                    logged_in;
+	bool                    last_quota_reset_ok;
+	char                    last_arg[128];
+	char                    last_dismissed_nux[64];
+	char                    last_mcp_tool[64];
+	char                    last_share_id[96];
+	char                    last_quota_reset_model[64];
+	char                    disabled_agents[CSG_LS_MAX_DISABLED_AGENTS][64];
+	char                    dismissed_nux_ids[CSG_LS_MAX_DISMISSED_NUX][64];
+	char                    mcp_oauth_connected[CSG_LS_MAX_MCP_OAUTH][64];
+	csg_ls_remote_session_t remote_sessions[CSG_LS_MAX_REMOTE_SESSIONS];
+	csg_ls_remote_agent_t   remote_agents[CSG_LS_MAX_REMOTE_AGENTS];
 } csg_ls_rpc_ctx_t;
 
 void csg_ls_rpc_ctx_init(csg_ls_rpc_ctx_t *ctx, csg_account_store_t *accounts, int64_t now_sec);

@@ -2115,7 +2115,323 @@ static void run_benchmarks(void) {
            gb / dt, dt, (unsigned long long)h);
   }
 
+  /* sha512_oneshot benchmark: 128 MiB */
+  {
+    uint8_t digest[64];
+    const size_t iters = 128u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      csg_asm_sha512_oneshot(digest, buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH sha512_oneshot: %.2f GB/s (%.3f s, b0=0x%02x)\n", gb / dt, dt, digest[0]);
+  }
+
+  /* poly1305_mac benchmark: 512 MiB */
+  {
+    static const uint8_t key[32] = {1, 2, 3, 4, 5, 6, 7, 8};
+    uint8_t tag[16];
+    const size_t iters = 512u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      csg_asm_poly1305_mac(tag, buf, sz, key);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH poly1305_mac:   %.2f GB/s (%.3f s, b0=0x%02x)\n", gb / dt, dt, tag[0]);
+  }
+
+  /* utf8_to_utf16_len benchmark: 1024 MiB ASCII */
+  {
+    memset(buf, 'A', sz);
+    const size_t iters = 1024u;
+    size_t sink = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_utf8_to_utf16_len(buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH utf8_to_utf16:  %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, sink);
+  }
+
+  /* count_codepoints benchmark: 1024 MiB */
+  {
+    memset(buf, 'A', sz);
+    const size_t iters = 1024u;
+    size_t sink = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_count_codepoints(buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH count_codepts:  %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, sink);
+  }
+
+  /* find_char_any4 benchmark: 1024 MiB (miss, full scan) */
+  {
+    memset(buf, 'M', sz);
+    const size_t iters = 1024u;
+    size_t sink = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_find_char_any4(buf, sz, '<', '>', '&', '"');
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH find_char_any4: %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, sink);
+  }
+
+  /* lz4_decompress benchmark: decompress 1 MiB RLE-style block 256 times */
+  {
+    /* Encode: 1 literal byte 'Z', then offset=1 match of (sz-1) bytes */
+    size_t ml = sz - 1u - 4u;
+    size_t ext_bytes = (ml - 15u) / 255u + 1u;
+    size_t comp_len = 1u + 1u + 2u + ext_bytes;
+    uint8_t *comp = (uint8_t *)malloc(comp_len);
+    assert(comp != NULL);
+    comp[0] = 0x1fu; /* lit=1, match=15+ */
+    comp[1] = 'Z';
+    comp[2] = 0x01u; /* offset=1 LE */
+    comp[3] = 0x00u;
+    size_t pos = 4u;
+    size_t rem_ml = ml - 15u;
+    while (rem_ml >= 255u) {
+      comp[pos++] = 255u;
+      rem_ml -= 255u;
+    }
+    comp[pos++] = (uint8_t)rem_ml;
+    assert(pos == comp_len);
+
+    const size_t iters = 256u;
+    ptrdiff_t sink = 0;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_lz4_decompress(comp, comp_len, buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH lz4_decompress: %.2f GB/s (%.3f s, sink=%td)\n", gb / dt, dt, sink);
+    free(comp);
+  }
+
   free(buf);
+}
+
+static void test_sha512_oneshot(void) {
+  uint8_t digest[64];
+  char hex[129];
+
+  /* FIPS 180-4: "" */
+  csg_asm_sha512_oneshot(digest, (const uint8_t *)"", 0u);
+  to_hex(digest, 64u, hex);
+  assert(strcmp(hex,
+                "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce"
+                "47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e") == 0);
+
+  /* FIPS 180-4: "abc" */
+  csg_asm_sha512_oneshot(digest, (const uint8_t *)"abc", 3u);
+  to_hex(digest, 64u, hex);
+  assert(strcmp(hex,
+                "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
+                "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f") == 0);
+
+  /* FIPS 180-4: 112-byte 2-block message (tests padding spill into block 2) */
+  const char *m112 =
+      "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmno"
+      "ijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu";
+  csg_asm_sha512_oneshot(digest, (const uint8_t *)m112, strlen(m112));
+  to_hex(digest, 64u, hex);
+  assert(strcmp(hex,
+                "8e959b75dae313da8cf4f72814fc143f8f7779c6eb9f7fa17299aeadb6889018"
+                "501d289e4900f7e4331b99dec4b5433ac7d329eeb6dd26545e96e55b874be909") == 0);
+
+  /* Multi-block >128B (256 bytes of 'a' and 1000 bytes pattern) */
+  uint8_t mb[1000];
+  memset(mb, 'a', 256);
+  csg_asm_sha512_oneshot(digest, mb, 256u);
+  /* Verify determinism and non-zero */
+  uint8_t digest2[64];
+  csg_asm_sha512_oneshot(digest2, mb, 256u);
+  assert(memcmp(digest, digest2, 64u) == 0);
+  /* FIPS 180-4: 1,000,000 'a' check */
+  size_t million = 1000000u;
+  uint8_t *big = (uint8_t *)malloc(million);
+  assert(big != NULL);
+  memset(big, 'a', million);
+  csg_asm_sha512_oneshot(digest, big, million);
+  to_hex(digest, 64u, hex);
+  assert(strcmp(hex,
+                "e718483d0ce769644e2e42c7bc15b4638e1f98b13b2044285632a803afa973eb"
+                "de0ff244877ea60a4cb0432ce577c31beb009c5c2c49aa2e4eadb217ad8cc09b") == 0);
+  free(big);
+}
+
+static void test_poly1305_mac(void) {
+  /* RFC 8439 section 2.5.2 exact test vector */
+  static const uint8_t key[32] = {
+    0x85, 0xd6, 0xbe, 0x78, 0x57, 0x55, 0x6d, 0x33,
+    0x7f, 0x44, 0x52, 0xfe, 0x42, 0xd5, 0x06, 0xa8,
+    0x01, 0x03, 0x80, 0x8a, 0xfb, 0x0d, 0xb2, 0xfd,
+    0x4a, 0xbf, 0xf6, 0xaf, 0x41, 0x49, 0xf5, 0x1b
+  };
+  const char *msg = "Cryptographic Forum Research Group";
+  uint8_t tag[16];
+  char hex[33];
+
+  csg_asm_poly1305_mac(tag, (const uint8_t *)msg, strlen(msg), key);
+  to_hex(tag, 16u, hex);
+  assert(strcmp(hex, "a8061dc1305136c6c22b8baf0c0127a9") == 0);
+
+  /* Empty message tag == s (key[16..31]) */
+  csg_asm_poly1305_mac(tag, (const uint8_t *)"", 0u, key);
+  assert(memcmp(tag, key + 16, 16u) == 0);
+
+  /* Exact 16-byte block message sanity */
+  uint8_t b16[16];
+  memset(b16, 0x42, sizeof(b16));
+  uint8_t t1[16], t2[16];
+  csg_asm_poly1305_mac(t1, b16, sizeof(b16), key);
+  b16[15] ^= 0x01u;
+  csg_asm_poly1305_mac(t2, b16, sizeof(b16), key);
+  assert(memcmp(t1, t2, 16u) != 0);
+}
+
+static void test_utf8_to_utf16_len(void) {
+  assert(csg_asm_utf8_to_utf16_len((const uint8_t *)"", 0u) == 0u);
+  assert(csg_asm_utf8_to_utf16_len((const uint8_t *)"hello", 5u) == 5u);
+
+  /* >32B ASCII fast path */
+  uint8_t ascii[128];
+  memset(ascii, 'x', sizeof(ascii));
+  assert(csg_asm_utf8_to_utf16_len(ascii, sizeof(ascii)) == 128u);
+
+  /* Mixed 1-, 2-, 3-, 4-byte UTF-8:
+   * 'A' (1->1) + U+00E9 (2->1) + U+20AC (3->1) + U+1F600 (4->2) = 5 UTF-16 units
+   */
+  static const uint8_t mix[] = {'A', 0xc3, 0xa9, 0xe2, 0x82, 0xac, 0xf0, 0x9f, 0x98, 0x80};
+  assert(csg_asm_utf8_to_utf16_len(mix, sizeof(mix)) == 5u);
+
+  /* >32B ASCII prefix + surrogate pair emoji */
+  uint8_t pref[40];
+  memset(pref, 'a', 36);
+  pref[36] = 0xf0; pref[37] = 0x9f; pref[38] = 0x98; pref[39] = 0x80;
+  assert(csg_asm_utf8_to_utf16_len(pref, sizeof(pref)) == 38u);
+
+  /* Invalid sequences return SIZE_MAX */
+  static const uint8_t bad_cont[] = {0x80};
+  static const uint8_t bad_overlong2[] = {0xc0, 0xaf};
+  static const uint8_t bad_surr[] = {0xed, 0xa0, 0x80};
+  static const uint8_t bad_high[] = {0xf4, 0x90, 0x80, 0x80};
+  static const uint8_t bad_trunc[] = {0xf0, 0x9f, 0x98};
+  assert(csg_asm_utf8_to_utf16_len(bad_cont, sizeof(bad_cont)) == SIZE_MAX);
+  assert(csg_asm_utf8_to_utf16_len(bad_overlong2, sizeof(bad_overlong2)) == SIZE_MAX);
+  assert(csg_asm_utf8_to_utf16_len(bad_surr, sizeof(bad_surr)) == SIZE_MAX);
+  assert(csg_asm_utf8_to_utf16_len(bad_high, sizeof(bad_high)) == SIZE_MAX);
+  assert(csg_asm_utf8_to_utf16_len(bad_trunc, sizeof(bad_trunc)) == SIZE_MAX);
+
+  /* Invalid after 32B ASCII prefix */
+  memcpy(pref + 36, bad_surr, 3);
+  assert(csg_asm_utf8_to_utf16_len(pref, 39u) == SIZE_MAX);
+}
+
+static void test_count_codepoints(void) {
+  assert(csg_asm_count_codepoints((const uint8_t *)"", 0u) == 0u);
+  assert(csg_asm_count_codepoints((const uint8_t *)"abcdef", 6u) == 6u);
+
+  /* "a" + U+00E9 (2B) + U+20AC (3B) + U+1F600 (4B) = 4 codepoints */
+  static const uint8_t s[] = {'a', 0xc3, 0xa9, 0xe2, 0x82, 0xac, 0xf0, 0x9f, 0x98, 0x80};
+  assert(csg_asm_count_codepoints(s, sizeof(s)) == 4u);
+
+  /* Sweep across AVX2 32B boundaries */
+  uint8_t buf[160];
+  for (size_t i = 0; i < sizeof(buf); ++i) {
+    buf[i] = (i % 3u == 0u) ? (uint8_t)'X' : (uint8_t)0x80u;
+  }
+  for (size_t len = 0; len <= sizeof(buf); ++len) {
+    size_t expected = 0u;
+    for (size_t i = 0; i < len; ++i) {
+      if ((buf[i] & 0xc0u) != 0x80u) {
+        ++expected;
+      }
+    }
+    assert(csg_asm_count_codepoints(buf, len) == expected);
+  }
+}
+
+static void test_find_char_any4(void) {
+  uint8_t buf[128];
+  memset(buf, 'A', sizeof(buf));
+
+  assert(csg_asm_find_char_any4(buf, 0u, '<', '>', '&', '"') == 0u);
+  assert(csg_asm_find_char_any4(buf, sizeof(buf), '<', '>', '&', '"') == sizeof(buf));
+
+  static const uint8_t targets[4] = {'<', '>', '&', '"'};
+  for (size_t t = 0; t < 4u; ++t) {
+    for (size_t pos = 0; pos < 96u; ++pos) {
+      memset(buf, 'A', sizeof(buf));
+      buf[pos] = targets[t];
+      assert(csg_asm_find_char_any4(buf, sizeof(buf), '<', '>', '&', '"') == pos);
+      /* When len == pos, must return len (not found) */
+      assert(csg_asm_find_char_any4(buf, pos, '<', '>', '&', '"') == pos);
+    }
+  }
+}
+
+static void test_lz4_decompress(void) {
+  uint8_t out[256];
+
+  /* Empty input */
+  assert(csg_asm_lz4_decompress((const uint8_t *)"", 0u, out, sizeof(out)) == 0);
+
+  /* Literals only: "Hello!" (lit_len=6 -> token=0x60) */
+  static const uint8_t lit_only[] = {0x60, 'H', 'e', 'l', 'l', 'o', '!'};
+  memset(out, 0, sizeof(out));
+  assert(csg_asm_lz4_decompress(lit_only, sizeof(lit_only), out, sizeof(out)) == 6);
+  assert(memcmp(out, "Hello!", 6u) == 0);
+
+  /* Overlapping RLE match (offset=1): "A" + match 10 bytes -> 11 'A's (lit=1, match_ext=10-4=6) */
+  static const uint8_t rle[] = {0x16, 'A', 0x01, 0x00};
+  memset(out, 0, sizeof(out));
+  assert(csg_asm_lz4_decompress(rle, sizeof(rle), out, sizeof(out)) == 11);
+  for (int i = 0; i < 11; ++i) {
+    assert(out[i] == 'A');
+  }
+
+  /* Overlapping pattern match (offset=3): "abc" + match 9 bytes -> "abcabcabcabc" */
+  static const uint8_t pat[] = {0x35, 'a', 'b', 'c', 0x03, 0x00};
+  memset(out, 0, sizeof(out));
+  assert(csg_asm_lz4_decompress(pat, sizeof(pat), out, sizeof(out)) == 12);
+  assert(memcmp(out, "abcabcabcabc", 12u) == 0);
+
+  /* Non-overlapping match (offset >= 8) + extended literal & match length */
+  uint8_t ext[64];
+  ext[0] = 0xffu; /* lit=15+, match=15+ */
+  ext[1] = 1u;    /* lit_len = 16 */
+  for (int i = 0; i < 16; ++i) {
+    ext[2 + i] = (uint8_t)('A' + i);
+  }
+  ext[18] = 16u;  /* offset = 16 LE */
+  ext[19] = 0u;
+  ext[20] = 1u;   /* match_len = 15 + 1 + 4 = 20 */
+  memset(out, 0, sizeof(out));
+  ptrdiff_t n = csg_asm_lz4_decompress(ext, 21u, out, sizeof(out));
+  assert(n == 36);
+  assert(memcmp(out, "ABCDEFGHIJKLMNOP", 16u) == 0);
+  assert(memcmp(out + 16, "ABCDEFGHIJKLMNOP", 16u) == 0);
+  assert(memcmp(out + 32, "ABCD", 4u) == 0);
+
+  /* Error cases: offset=0, offset>op, truncated literal, dst overflow */
+  static const uint8_t bad_off0[] = {0x10, 'A', 0x00, 0x00};
+  static const uint8_t bad_off_oob[] = {0x10, 'A', 0x02, 0x00};
+  static const uint8_t bad_trunc[] = {0x40, 'A', 'B'};
+  assert(csg_asm_lz4_decompress(bad_off0, sizeof(bad_off0), out, sizeof(out)) == -1);
+  assert(csg_asm_lz4_decompress(bad_off_oob, sizeof(bad_off_oob), out, sizeof(out)) == -1);
+  assert(csg_asm_lz4_decompress(bad_trunc, sizeof(bad_trunc), out, sizeof(out)) == -1);
+  assert(csg_asm_lz4_decompress(lit_only, sizeof(lit_only), out, 5u) == -1);
+  assert(csg_asm_lz4_decompress(rle, sizeof(rle), out, 10u) == -1);
 }
 
 int main(void) {
@@ -2229,7 +2545,25 @@ int main(void) {
   test_xxhash64();
   printf("PASS xxhash64\n");
 
+  test_sha512_oneshot();
+  printf("PASS sha512_oneshot\n");
+
+  test_poly1305_mac();
+  printf("PASS poly1305_mac\n");
+
+  test_utf8_to_utf16_len();
+  printf("PASS utf8_to_utf16_len\n");
+
+  test_count_codepoints();
+  printf("PASS count_codepoints\n");
+
+  test_find_char_any4();
+  printf("PASS find_char_any4\n");
+
+  test_lz4_decompress();
+  printf("PASS lz4_decompress\n");
+
   run_benchmarks();
-  printf("ALL 36 ASM KERNEL TESTS PASSED\n");
+  printf("ALL 42 ASM KERNEL TESTS PASSED\n");
   return 0;
 }

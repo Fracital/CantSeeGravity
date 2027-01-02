@@ -39,6 +39,9 @@ const MODULES = [
   "dm_hmac_simd",
   "dm_xxh64_simd",
   "dm_utf16_simd",
+  "dm_poly1305_simd",
+  "dm_token_simd",
+  "dm_rle_simd",
 ];
 
 const enc = new TextEncoder();
@@ -2474,6 +2477,360 @@ async function testUtf16(wasmBytes) {
   };
 }
 
+function refPoly1305(msg, key) {
+  const P = (1n << 130n) - 5n;
+  const rBytes = new Uint8Array(key.subarray(0, 16));
+  rBytes[3] &= 15;
+  rBytes[7] &= 15;
+  rBytes[11] &= 15;
+  rBytes[15] &= 15;
+  rBytes[4] &= 252;
+  rBytes[8] &= 252;
+  rBytes[12] &= 252;
+  let r = 0n;
+  for (let i = 15; i >= 0; i--) r = (r << 8n) | BigInt(rBytes[i]);
+  let s = 0n;
+  for (let i = 31; i >= 16; i--) s = (s << 8n) | BigInt(key[i]);
+  let a = 0n;
+  for (let off = 0; off < msg.length; off += 16) {
+    const end = Math.min(off + 16, msg.length);
+    let n = 1n;
+    for (let i = end - 1; i >= off; i--) n = (n << 8n) | BigInt(msg[i]);
+    a = ((a + n) * r) % P;
+  }
+  a = (a + s) & ((1n << 128n) - 1n);
+  const out = new Uint8Array(16);
+  for (let i = 0; i < 16; i++) {
+    out[i] = Number((a >> BigInt(i * 8)) & 0xffn);
+  }
+  return out;
+}
+
+async function testPoly1305(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, poly1305_mac } = instance.exports;
+  ensureMem(memory, 327680);
+
+  // RFC 8439 section 2.5.2 exact test vector.
+  const rfcKey = Buffer.from(
+    "85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b",
+    "hex",
+  );
+  const rfcMsg = enc.encode("Cryptographic Forum Research Group");
+  const rfcExp = "a8061dc1305136c6c22b8baf0c0127a9";
+
+  for (let align = 0; align < 16; align++) {
+    const mPtr = 1024 + align;
+    const kPtr = 8192 + align;
+    const oPtr = 16384 + align;
+    writeBytes(memory, mPtr, rfcMsg);
+    writeBytes(memory, kPtr, rfcKey);
+    const ret = poly1305_mac(mPtr, rfcMsg.length, kPtr, oPtr);
+    assert.equal(ret, 16, `poly1305_mac return value align=${align}`);
+    const got = Buffer.from(new Uint8Array(memory.buffer, oPtr, 16)).toString("hex");
+    assert.equal(got, rfcExp, `poly1305 RFC 8439 2.5.2 mismatch align=${align}`);
+    tests++;
+  }
+
+  // Negative length returns -1.
+  assert.equal(poly1305_mac(1024, -1, 8192, 16384), -1);
+  tests++;
+
+  // Boundary sweep 0..192 bytes against BigInt RFC reference.
+  for (let len = 0; len <= 192; len++) {
+    const msg = new Uint8Array(len);
+    for (let i = 0; i < len; i++) msg[i] = (i * 37 + 13) & 0xff;
+    const key = new Uint8Array(32);
+    for (let i = 0; i < 32; i++) key[i] = (i * 53 + len + 7) & 0xff;
+    const exp = Buffer.from(refPoly1305(msg, key)).toString("hex");
+    const mPtr = 1024 + (len & 15);
+    const kPtr = 8192 + (len & 7);
+    const oPtr = 16384 + (len & 7);
+    writeBytes(memory, mPtr, msg);
+    writeBytes(memory, kPtr, key);
+    assert.equal(poly1305_mac(mPtr, len, kPtr, oPtr), 16);
+    const got = Buffer.from(new Uint8Array(memory.buffer, oPtr, 16)).toString("hex");
+    assert.equal(got, exp, `poly1305 sweep len=${len}`);
+    tests++;
+  }
+
+  // Throughput benchmark on 128 KiB buffer.
+  const benchLen = 131072;
+  const benchBuf = new Uint8Array(benchLen);
+  for (let i = 0; i < benchLen; i++) benchBuf[i] = (i * 19 + 5) & 0xff;
+  writeBytes(memory, 1024, benchBuf);
+  writeBytes(memory, 140000, rfcKey);
+  const iters = 200;
+  const t0 = performance.now();
+  let lastRet = 0;
+  for (let r = 0; r < iters; r++) {
+    lastRet = poly1305_mac(1024, benchLen, 140000, 140100);
+  }
+  const dt = (performance.now() - t0) / 1000;
+  assert.equal(lastRet, 16);
+  const mbs = (benchLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: { poly1305_mac_mbs: mbs.toFixed(1) },
+  };
+}
+
+function refCountTokensFast(bytes) {
+  let count = 0;
+  let prevWord = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes[i];
+    if (b <= 0x20) {
+      prevWord = 0;
+      continue;
+    }
+    const lc = b | 0x20;
+    const isWord =
+      (lc >= 97 && lc <= 122) || (b >= 48 && b <= 57) || b === 95 || b > 0x7f;
+    if (isWord) {
+      if (!prevWord) count++;
+      prevWord = 1;
+    } else {
+      count++;
+      prevWord = 0;
+    }
+  }
+  return count;
+}
+
+function refFindDelim4(bytes, c0, c1, c2, c3) {
+  const b0 = c0 & 0xff;
+  const b1 = c1 & 0xff;
+  const b2 = c2 & 0xff;
+  const b3 = c3 & 0xff;
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes[i];
+    if (b === b0 || b === b1 || b === b2 || b === b3) return i;
+  }
+  return -1;
+}
+
+async function testToken(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, count_tokens_fast, find_delim4 } = instance.exports;
+  ensureMem(memory, 262144);
+
+  const samples = [
+    "",
+    "   \t\r\n  ",
+    "hello",
+    "hello world",
+    "foo(a, b);",
+    "a+b=c-d*e/f",
+    "const x_1 = [1, 2, 3];\n",
+    "a".repeat(15) + " " + "b".repeat(16) + "!" + "c".repeat(17),
+    "word16characters" + "continued_same_word",
+    "café naïve 🚀 end",
+    "a".repeat(31) + "," + "z".repeat(64) + ";",
+  ];
+  for (let align = 0; align < 16; align++) {
+    for (const s of samples) {
+      const b = enc.encode(s);
+      const ptr = 1024 + align;
+      writeBytes(memory, ptr, b);
+      assert.equal(count_tokens_fast(ptr, b.length), refCountTokensFast(b), `count_tokens_fast align=${align} s=${JSON.stringify(s)}`);
+      tests++;
+    }
+  }
+
+  // Negative/zero length.
+  assert.equal(count_tokens_fast(1024, -1), 0);
+  assert.equal(count_tokens_fast(1024, 0), 0);
+  assert.equal(find_delim4(1024, -1, 10, 13, 34, 92), -1);
+  assert.equal(find_delim4(1024, 0, 10, 13, 34, 92), -1);
+  tests += 4;
+
+  // find_delim4 sweep across alignments and delimiter positions.
+  const delimCases = [
+    { s: "no delimiters here at all", d: [10, 13, 34, 92] },
+    { s: "first\nsecond", d: [10, 13, 34, 92] },
+    { s: "a".repeat(15) + "\r" + "b".repeat(16), d: [10, 13, 34, 92] },
+    { s: "a".repeat(16) + '"' + "b".repeat(16), d: [10, 13, 34, 92] },
+    { s: "a".repeat(33) + "\\" + "z".repeat(10), d: [10, 13, 34, 92] },
+    { s: "x".repeat(50) + ":", d: [44, 59, 58, 61] },
+    { s: "x".repeat(50) + ";", d: [44, 59, 58, 61] },
+    { s: "x".repeat(50) + ",", d: [44, 59, 58, 61] },
+    { s: "x".repeat(50) + "=", d: [44, 59, 58, 61] },
+  ];
+  for (let align = 0; align < 16; align++) {
+    for (const tc of delimCases) {
+      const b = enc.encode(tc.s);
+      const ptr = 1024 + align;
+      writeBytes(memory, ptr, b);
+      const got = find_delim4(ptr, b.length, tc.d[0], tc.d[1], tc.d[2], tc.d[3]);
+      const exp = refFindDelim4(b, tc.d[0], tc.d[1], tc.d[2], tc.d[3]);
+      assert.equal(got, exp, `find_delim4 align=${align}`);
+      tests++;
+    }
+  }
+
+  // Benchmarks on 128 KiB buffer.
+  const benchLen = 131072;
+  const benchStr = "fn compute(alpha, beta) { return alpha + beta * 2; }\n";
+  const benchBuf = new Uint8Array(benchLen);
+  const chunk = enc.encode(benchStr);
+  for (let off = 0; off + chunk.length <= benchLen; off += chunk.length) {
+    benchBuf.set(chunk, off);
+  }
+  writeBytes(memory, 1024, benchBuf);
+  const iters = 400;
+  let t0 = performance.now();
+  let tokSum = 0;
+  for (let r = 0; r < iters; r++) tokSum += count_tokens_fast(1024, benchLen);
+  let dt = (performance.now() - t0) / 1000;
+  assert.ok(tokSum > 0);
+  const tokMbs = (benchLen * iters) / (1024 * 1024) / dt;
+
+  // Put delimiter at the very end for full-buffer scan throughput.
+  const scanBuf = new Uint8Array(benchLen).fill(0x61);
+  scanBuf[benchLen - 1] = 0x0a;
+  writeBytes(memory, 1024, scanBuf);
+  t0 = performance.now();
+  let pos = -1;
+  for (let r = 0; r < iters; r++) pos = find_delim4(1024, benchLen, 10, 13, 34, 92);
+  dt = (performance.now() - t0) / 1000;
+  assert.equal(pos, benchLen - 1);
+  const delimMbs = (benchLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      count_tokens_fast_mbs: tokMbs.toFixed(1),
+      find_delim4_mbs: delimMbs.toFixed(1),
+    },
+  };
+}
+
+async function testRle(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, rle_encode, rle_decode } = instance.exports;
+  ensureMem(memory, 262144);
+
+  const roundTrip = (data, align = 0, label = "") => {
+    const src = 1024 + align;
+    const encPtr = 65536 + align;
+    const decPtr = 163840 + align;
+    writeBytes(memory, src, data);
+    const encCap = data.length + Math.ceil(data.length / 128) + 16;
+    const encLen = rle_encode(src, data.length, encPtr, encCap);
+    assert.ok(encLen >= 0, `rle_encode failed ${label} align=${align} len=${data.length}`);
+    const decLen = rle_decode(encPtr, encLen, decPtr, data.length);
+    assert.equal(decLen, data.length, `rle_decode len mismatch ${label} align=${align}`);
+    if (data.length > 0) {
+      assert.deepEqual(new Uint8Array(memory.buffer, decPtr, data.length), data, `rle roundtrip mismatch ${label} align=${align}`);
+    }
+    return encLen;
+  };
+
+  // Empty, repetitive, mixed, random, and run-boundary inputs.
+  const cases = [
+    ["empty", new Uint8Array(0)],
+    ["1byte", new Uint8Array([0x41])],
+    ["2same", new Uint8Array([0x41, 0x41])],
+    ["3same", new Uint8Array([0x41, 0x41, 0x41])],
+    ["16same", new Uint8Array(16).fill(0x5a)],
+    ["128same", new Uint8Array(128).fill(0x7e)],
+    ["130same", new Uint8Array(130).fill(0x33)],
+    ["131same", new Uint8Array(131).fill(0x33)],
+    ["500same", new Uint8Array(500).fill(0xaa)],
+    ["128lit", Uint8Array.from({ length: 128 }, (_, i) => i)],
+    ["129lit", Uint8Array.from({ length: 129 }, (_, i) => i)],
+    ["300lit", Uint8Array.from({ length: 300 }, (_, i) => (i * 7 + 3) & 0xff)],
+    [
+      "mixed_runs",
+      new Uint8Array([
+        ...new Array(40).fill(0x00),
+        1, 2, 3, 4, 5,
+        ...new Array(17).fill(0xff),
+        9, 8,
+        ...new Array(133).fill(0x42),
+        10, 11, 12,
+      ]),
+    ],
+    [
+      "pseudo_random_4k",
+      (() => {
+        const b = new Uint8Array(4096);
+        let x = 0x12345678;
+        for (let i = 0; i < b.length; i++) {
+          x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
+          b[i] = (x >>> 24) & 0xff;
+        }
+        return b;
+      })(),
+    ],
+  ];
+
+  for (let align = 0; align < 16; align++) {
+    for (const [label, data] of cases) {
+      const encLen = roundTrip(data, align, label);
+      if (label === "500same") assert.ok(encLen <= 10, `expected high compression on 500same, got ${encLen}`);
+      tests++;
+    }
+  }
+
+  // Error and boundary checks.
+  assert.equal(rle_encode(1024, -1, 65536, 100), -1);
+  assert.equal(rle_encode(1024, 10, 65536, -1), -1);
+  assert.equal(rle_decode(1024, -1, 65536, 100), -1);
+  assert.equal(rle_decode(1024, 10, 65536, -1), -1);
+  assert.equal(rle_encode(1024, 0, 65536, 0), 0);
+  assert.equal(rle_decode(1024, 0, 65536, 0), 0);
+  // Output cap too small on encode and decode.
+  writeBytes(memory, 1024, new Uint8Array(16).fill(0x41));
+  assert.equal(rle_encode(1024, 16, 65536, 1), -1);
+  assert.equal(rle_encode(1024, 16, 65536, 2), 2);
+  writeBytes(memory, 65536, new Uint8Array([0x80 | 13, 0x41]));
+  assert.equal(rle_decode(65536, 2, 163840, 15), -1);
+  assert.equal(rle_decode(65536, 2, 163840, 16), 16);
+  // Truncated run header and truncated literal header.
+  writeBytes(memory, 65536, new Uint8Array([0x85]));
+  assert.equal(rle_decode(65536, 1, 163840, 64), -1);
+  writeBytes(memory, 65536, new Uint8Array([0x05, 1, 2, 3]));
+  assert.equal(rle_decode(65536, 4, 163840, 64), -1);
+  tests += 12;
+
+  // Benchmark on 64 KiB repetitive/mixed payload.
+  const benchLen = 65536;
+  const benchBuf = new Uint8Array(benchLen);
+  for (let i = 0; i < benchLen; i++) {
+    benchBuf[i] = (i & 63) < 48 ? 0x41 + ((i >> 6) & 15) : (i * 13) & 0xff;
+  }
+  writeBytes(memory, 1024, benchBuf);
+  const iters = 300;
+  let t0 = performance.now();
+  let encLen = 0;
+  for (let r = 0; r < iters; r++) encLen = rle_encode(1024, benchLen, 70000, 75000);
+  let dt = (performance.now() - t0) / 1000;
+  assert.ok(encLen > 0 && encLen < benchLen);
+  const encMbs = (benchLen * iters) / (1024 * 1024) / dt;
+
+  t0 = performance.now();
+  let decLen = 0;
+  for (let r = 0; r < iters; r++) decLen = rle_decode(70000, encLen, 140000, 70000);
+  dt = (performance.now() - t0) / 1000;
+  assert.equal(decLen, benchLen);
+  const decMbs = (benchLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      rle_encode_mbs: encMbs.toFixed(1),
+      rle_decode_mbs: decMbs.toFixed(1),
+      ratio: `${(benchLen / encLen).toFixed(2)}x`,
+    },
+  };
+}
+
 async function main() {
   const runTests = process.argv.includes("--test");
   const built = buildAll();
@@ -2501,6 +2858,9 @@ async function main() {
   const hmac = await testHmac(byName.get("dm_hmac_simd"));
   const xxh = await testXxh64(byName.get("dm_xxh64_simd"));
   const utf16 = await testUtf16(byName.get("dm_utf16_simd"));
+  const poly = await testPoly1305(byName.get("dm_poly1305_simd"));
+  const tok = await testToken(byName.get("dm_token_simd"));
+  const rle = await testRle(byName.get("dm_rle_simd"));
 
   const totalTests =
     sse.tests +
@@ -2523,7 +2883,10 @@ async function main() {
     grep.tests +
     hmac.tests +
     xxh.tests +
-    utf16.tests;
+    utf16.tests +
+    poly.tests +
+    tok.tests +
+    rle.tests;
   process.stdout.write("\n--- Test & Benchmark Summary ---\n");
   process.stdout.write(
     `dm_sse_simd.wasm      ${String(byName.get("dm_sse_simd").length).padStart(5)} B | tests: ${String(sse.tests).padStart(3)} | scan_sse_events: ${sse.bench.scan_sse_events_mbs} MB/s | escape_json_str: ${sse.bench.escape_json_str_mbs} MB/s\n`,
@@ -2587,6 +2950,15 @@ async function main() {
   );
   process.stdout.write(
     `dm_utf16_simd.wasm    ${String(byName.get("dm_utf16_simd").length).padStart(5)} B | tests: ${String(utf16.tests).padStart(3)} | utf8_to_utf16_len: ${utf16.bench.utf8_to_utf16_len_mbs} MB/s | count_codepoints: ${utf16.bench.count_codepoints_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_poly1305_simd.wasm ${String(byName.get("dm_poly1305_simd").length).padStart(5)} B | tests: ${String(poly.tests).padStart(3)} | poly1305_mac: ${poly.bench.poly1305_mac_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_token_simd.wasm    ${String(byName.get("dm_token_simd").length).padStart(5)} B | tests: ${String(tok.tests).padStart(3)} | count_tokens_fast: ${tok.bench.count_tokens_fast_mbs} MB/s | find_delim4: ${tok.bench.find_delim4_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_rle_simd.wasm      ${String(byName.get("dm_rle_simd").length).padStart(5)} B | tests: ${String(rle.tests).padStart(3)} | rle_encode: ${rle.bench.rle_encode_mbs} MB/s (${rle.bench.ratio}) | rle_decode: ${rle.bench.rle_decode_mbs} MB/s\n`,
   );
   process.stdout.write(`total passed: ${totalTests}\n`);
 }

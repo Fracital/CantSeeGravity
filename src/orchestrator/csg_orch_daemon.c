@@ -684,10 +684,14 @@ static void csg_sha256_final(csg_sha256_ctx_t *ctx, uint8_t out[32]) {
 }
 
 static void csg_sha256(const uint8_t *data, size_t len, uint8_t out[32]) {
+#ifdef CSG_HAVE_ASM
+	csg_asm_sha256_oneshot(out, data, len);
+#else
 	csg_sha256_ctx_t ctx;
 	csg_sha256_init(&ctx);
 	if (len > 0u) csg_sha256_update(&ctx, data, len);
 	csg_sha256_final(&ctx, out);
+#endif
 }
 
 static void csg_hmac_sha256(
@@ -695,6 +699,9 @@ static void csg_hmac_sha256(
 	const uint8_t *data, size_t data_len,
 	uint8_t out[32]
 ) {
+#ifdef CSG_HAVE_ASM
+	csg_asm_hmac_sha256(out, key, key_len, data, data_len);
+#else
 	uint8_t k_pad[64];
 	uint8_t ipad[64];
 	uint8_t opad[64];
@@ -722,6 +729,7 @@ static void csg_hmac_sha256(
 	csg_secure_zero(ipad, sizeof(ipad));
 	csg_secure_zero(opad, sizeof(opad));
 	csg_secure_zero(inner, sizeof(inner));
+#endif
 }
 
 static char g_owner_auth_secret[256] = "";
@@ -20032,6 +20040,160 @@ static int handle_workspace_files_json(const char *query_str, char *out, size_t 
 	return 200;
 }
 
+static int handle_workspace_read_json(const char *body, char *out, size_t cap) {
+	if (!out || cap < 512u) return 500;
+	char path_in[PATH_MAX] = "";
+	if (!body || !extract_json_str(body, "path", path_in, sizeof(path_in)) || path_in[0] == '\0') {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"missing_path\"}");
+		return 400;
+	}
+	if (strstr(path_in, "..") != NULL) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"invalid_path_traversal\"}");
+		return 400;
+	}
+	char resolved[PATH_MAX];
+	if (realpath(path_in, resolved) == NULL) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"file_not_found\"}");
+		return 404;
+	}
+	if (!csg_grep_is_allowed_root(resolved)) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"path_forbidden\"}");
+		return 403;
+	}
+	struct stat st;
+	if (stat(resolved, &st) != 0 || !S_ISREG(st.st_mode)) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"not_regular_file\"}");
+		return 400;
+	}
+
+	int start_line = 1;
+	int end_line = 200;
+	(void)extract_json_int(body, "startLine", &start_line);
+	if (start_line < 1) start_line = 1;
+	if (!extract_json_int(body, "endLine", &end_line) || end_line < 1) {
+		end_line = start_line + 199;
+	}
+	if (end_line < start_line) {
+		end_line = start_line;
+	}
+	bool truncated = false;
+	if (end_line - start_line + 1 > 500) {
+		end_line = start_line + 499;
+		truncated = true;
+	}
+
+	int fd = open(resolved, O_RDONLY);
+	if (fd < 0) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"open_failed\"}");
+		return 500;
+	}
+
+	enum { CSG_WS_READ_MAX_BYTES = 65536u };
+	char *content = (char *)malloc((size_t)CSG_WS_READ_MAX_BYTES + 1u);
+	if (!content) {
+		close(fd);
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"oom\"}");
+		return 500;
+	}
+	size_t content_len = 0u;
+	size_t line_no = 1u;
+	size_t total_newlines = 0u;
+	size_t total_bytes = 0u;
+	uint8_t last_byte = 0u;
+	bool probed_binary = false;
+	bool capture_done = false;
+	size_t last_captured_line = 0u;
+
+	uint8_t chunk[16384];
+	for (;;) {
+		ssize_t r = read(fd, chunk, sizeof(chunk));
+		if (r <= 0) break;
+		size_t n = (size_t)r;
+		if (!probed_binary) {
+			size_t probe = n < 512u ? n : 512u;
+			if (memchr(chunk, '\0', probe) != NULL) {
+				free(content);
+				close(fd);
+				snprintf(out, cap, "{\"ok\":false,\"error\":\"binary_file\"}");
+				return 400;
+			}
+			if (total_bytes + probe >= 512u) probed_binary = true;
+		}
+		total_newlines += csg_grep_count_byte(chunk, n, (uint8_t)'\n');
+		last_byte = chunk[n - 1u];
+		total_bytes += n;
+
+		if (capture_done) continue;
+		size_t i = 0u;
+		while (i < n) {
+			if (line_no >= (size_t)start_line && line_no <= (size_t)end_line) {
+				size_t seg_start = i;
+				while (i < n && chunk[i] != (uint8_t)'\n') i++;
+				bool saw_nl = (i < n && chunk[i] == (uint8_t)'\n');
+				size_t seg_end = saw_nl ? (i + 1u) : i;
+				size_t seg_len = seg_end - seg_start;
+				if (content_len + seg_len <= (size_t)CSG_WS_READ_MAX_BYTES) {
+					memcpy(content + content_len, chunk + seg_start, seg_len);
+					content_len += seg_len;
+					last_captured_line = line_no;
+				} else {
+					size_t avail = (size_t)CSG_WS_READ_MAX_BYTES - content_len;
+					if (avail > 0u) {
+						memcpy(content + content_len, chunk + seg_start, avail);
+						content_len += avail;
+						last_captured_line = line_no;
+					}
+					truncated = true;
+					capture_done = true;
+					break;
+				}
+				if (saw_nl) {
+					line_no++;
+					i++;
+				}
+			} else {
+				const uint8_t *nl = (const uint8_t *)memchr(chunk + i, '\n', n - i);
+				if (!nl) break;
+				line_no++;
+				i = (size_t)(nl - chunk) + 1u;
+			}
+		}
+	}
+	close(fd);
+	content[content_len] = '\0';
+
+	size_t total_lines = total_newlines;
+	if (total_bytes > 0u && last_byte != (uint8_t)'\n') {
+		total_lines++;
+	}
+	size_t out_end = last_captured_line > 0u ? last_captured_line : (size_t)start_line - 1u;
+	if (out_end > total_lines) out_end = total_lines;
+	if (total_lines == 0u) out_end = 0u;
+
+	char esc_path[PATH_MAX + 64u];
+	json_escape_into(resolved, esc_path, sizeof(esc_path));
+
+	int hlen = snprintf(out, cap,
+	                    "{\"ok\":true,\"path\":\"%s\",\"startLine\":%d,\"endLine\":%zu,"
+	                    "\"totalLines\":%zu,\"content\":\"",
+	                    esc_path, start_line, out_end, total_lines);
+	if (hlen < 0 || (size_t)hlen + 64u >= cap) {
+		free(content);
+		return 500;
+	}
+	size_t pos = (size_t)hlen;
+	size_t esc_avail = cap - pos - 64u;
+	size_t wrote = json_escape_into(content, out + pos, esc_avail);
+	free(content);
+	if (wrote + 1u >= esc_avail) {
+		truncated = true;
+	}
+	pos += wrote;
+	snprintf(out + pos, cap - pos,
+	         "\",\"truncated\":%s}", truncated ? "true" : "false");
+	return 200;
+}
+
 static void send_asm_caps_json(int cfd, bool is_head) {
 #ifdef CSG_HAVE_ASM
 	uint32_t caps = csg_asm_caps();
@@ -20043,7 +20205,7 @@ static void send_asm_caps_json(int cfd, bool is_head) {
 	int blen = snprintf(
 		body, sizeof(body),
 		"{\"ok\":true,\"asm\":true,\"caps\":%u,\"avx2\":%s,\"shani\":%s,\"sse42\":%s,\"aesni\":%s,"
-		"\"kernels\":36,\"wasmModules\":21}",
+		"\"kernels\":42,\"wasmModules\":24}",
 		(unsigned)caps,
 		avx2 ? "true" : "false",
 		shani ? "true" : "false",
@@ -20052,7 +20214,7 @@ static void send_asm_caps_json(int cfd, bool is_head) {
 #else
 	static const char body[] =
 		"{\"ok\":true,\"asm\":false,\"caps\":0,\"avx2\":false,\"shani\":false,\"sse42\":false,\"aesni\":false,"
-		"\"kernels\":36,\"wasmModules\":21}";
+		"\"kernels\":42,\"wasmModules\":24}";
 	int blen = (int)(sizeof(body) - 1u);
 #endif
 	if (blen < 0) blen = 0;
@@ -25662,6 +25824,11 @@ static void handle_client_fd_locked_impl(int cfd, const char *method, const char
 			int fstatus = handle_workspace_files_json(query_str, out_buf, out_buf_cap);
 			send_json(cfd, fstatus,
 			          fstatus == 200 ? "OK" : (fstatus == 403 ? "Forbidden" : (fstatus == 400 ? "Bad Request" : "Internal Server Error")),
+			          out_buf);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/workspace/read") == 0) {
+			int rstatus = handle_workspace_read_json(body, out_buf, out_buf_cap);
+			send_json(cfd, rstatus,
+			          rstatus == 200 ? "OK" : (rstatus == 403 ? "Forbidden" : (rstatus == 404 ? "Not Found" : (rstatus == 400 ? "Bad Request" : "Internal Server Error"))),
 			          out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/schedules") == 0) {
 			render_schedules_json(out_buf, out_buf_cap);

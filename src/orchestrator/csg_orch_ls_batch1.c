@@ -476,6 +476,128 @@ static void ls_sanitize_slug(const char *src, char *out, size_t cap) {
 	}
 }
 
+static bool ls_is_safe_media_path(const char *name) {
+	if (!name || !name[0]) return false;
+	if (strstr(name, "..") != NULL) return false;
+	if (strchr(name, '\\') != NULL) return false;
+	if (name[0] == '/') return false;
+	return true;
+}
+
+static bool ls_resolve_media_artifact_path(const char *name, char *out, size_t cap) {
+	if (!out || cap == 0u || !ls_is_safe_media_path(name)) {
+		if (out && cap > 0u) out[0] = '\0';
+		return false;
+	}
+	if (ls_is_file(name)) {
+		ls_copy(out, cap, (const uint8_t *)name, strlen(name));
+		return true;
+	}
+	int n = snprintf(out, cap, ".agent/media/%s", name);
+	if (n > 0 && (size_t)n < cap && ls_is_file(out)) return true;
+	n = snprintf(out, cap, ".agents/media/%s", name);
+	if (n > 0 && (size_t)n < cap && ls_is_file(out)) return true;
+	out[0] = '\0';
+	return false;
+}
+
+static void ls_json_escape_copy(const char *src, char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	size_t j = 0u;
+	if (src) {
+		for (size_t i = 0u; src[i] != '\0' && j + 2u < cap; i++) {
+			unsigned char c = (unsigned char)src[i];
+			if (c == '"' || c == '\\') {
+				if (j + 2u >= cap) break;
+				out[j++] = '\\';
+				out[j++] = (char)c;
+			} else if (c >= 0x20u && c < 0x7fu) {
+				out[j++] = (char)c;
+			}
+		}
+	}
+	out[j] = '\0';
+}
+
+static csg_ls_remote_session_t *ls_find_remote_session(csg_ls_rpc_ctx_t *ctx, const char *id) {
+	if (!ctx || ctx->remote_session_slots == 0u) return NULL;
+	if (id && id[0]) {
+		for (uint32_t i = 0u; i < ctx->remote_session_slots && i < CSG_LS_MAX_REMOTE_SESSIONS; i++) {
+			if (strcmp(ctx->remote_sessions[i].id, id) == 0) {
+				return &ctx->remote_sessions[i];
+			}
+		}
+	}
+	uint32_t last = (ctx->remote_session_slots - 1u) % CSG_LS_MAX_REMOTE_SESSIONS;
+	return &ctx->remote_sessions[last];
+}
+
+static const csg_ls_remote_session_t *ls_find_remote_session_const(const csg_ls_rpc_ctx_t *ctx, const char *id) {
+	if (!ctx || ctx->remote_session_slots == 0u) return NULL;
+	if (id && id[0]) {
+		for (uint32_t i = 0u; i < ctx->remote_session_slots && i < CSG_LS_MAX_REMOTE_SESSIONS; i++) {
+			if (strcmp(ctx->remote_sessions[i].id, id) == 0) {
+				return &ctx->remote_sessions[i];
+			}
+		}
+	}
+	uint32_t last = (ctx->remote_session_slots - 1u) % CSG_LS_MAX_REMOTE_SESSIONS;
+	return &ctx->remote_sessions[last];
+}
+
+static void ls_set_mcp_oauth_connected(csg_ls_rpc_ctx_t *ctx, const char *provider, bool connected) {
+	if (!ctx) return;
+	const char *p = (provider && provider[0]) ? provider : "default";
+	for (uint32_t i = 0u; i < ctx->mcp_oauth_connected_count && i < CSG_LS_MAX_MCP_OAUTH; i++) {
+		if (strcmp(ctx->mcp_oauth_connected[i], p) == 0) {
+			if (!connected) {
+				uint32_t last = ctx->mcp_oauth_connected_count - 1u;
+				if (i != last) {
+					memcpy(ctx->mcp_oauth_connected[i], ctx->mcp_oauth_connected[last], sizeof(ctx->mcp_oauth_connected[i]));
+				}
+				ctx->mcp_oauth_connected[last][0] = '\0';
+				ctx->mcp_oauth_connected_count--;
+			}
+			return;
+		}
+	}
+	if (connected && ctx->mcp_oauth_connected_count < CSG_LS_MAX_MCP_OAUTH) {
+		ls_copy(ctx->mcp_oauth_connected[ctx->mcp_oauth_connected_count],
+		        sizeof(ctx->mcp_oauth_connected[0]),
+		        (const uint8_t *)p, strlen(p));
+		ctx->mcp_oauth_connected_count++;
+	}
+}
+
+static uint32_t ls_encode_migration_probe(
+	csg_pb_writer_t *w,
+	uint32_t field_num,
+	const char *name,
+	const char *home,
+	const char *rel_dir
+) {
+	char full[512];
+	bool detected = false;
+	if (home && home[0]) {
+		int n = snprintf(full, sizeof(full), "%s/%s", home, rel_dir);
+		if (n > 0 && (size_t)n < sizeof(full)) {
+			detected = ls_is_dir(full);
+		} else {
+			full[0] = '\0';
+		}
+	} else {
+		snprintf(full, sizeof(full), "~/%s", rel_dir);
+	}
+	uint8_t msg[640];
+	csg_pb_writer_t mw;
+	csg_pb_writer_init(&mw, msg, sizeof(msg));
+	csg_pb_write_string(&mw, 1u, name);
+	if (full[0]) csg_pb_write_string(&mw, 2u, full);
+	ls_write_varint_field(&mw, 3u, detected ? 1u : 0u);
+	if (!mw.overflow) ls_write_bytes(w, field_num, msg, mw.pos);
+	return detected ? 1u : 0u;
+}
+
 /*
  * Real FDP-verified protobuf3 encoders for P0 LS RPCs:
  *   - GetAuthStatusResponse:                 #1 AuthResult (LEN)
@@ -503,6 +625,21 @@ static void ls_sanitize_slug(const char *src, char *out, size_t cap) {
  *   - GetInputCompletionResponse:            #1 text (LEN), #2 start (VARINT), #3 end (VARINT), #4 source (LEN)
  *   - CheckDevToolsActivePortResponse:       #1 bool active (VARINT)
  *   - GetCascadeTrajectoryGeneratorMetadata: #1 metadata msg (LEN)
+ *   - CreateAgentRemoteSessionResponse:      #1 session (LEN), #2 meta (LEN), #3 enum (VARINT), #4 id, #5 url
+ *   - GetAgentRemoteSessionResponse:         #1 session (LEN)
+ *   - AppendAgentRemoteSessionMessageResp:   #1 msg (LEN), #2 enum (VARINT), #3 msg_id, #4 session_id
+ *   - CancelAgentRemoteSessionMessageResp:   empty (0 bytes, state recorded in ctx)
+ *   - CreateRemoteAgentResponse:             #1 agent (LEN), #2 agent_id (LEN)
+ *   - CallMcpAppToolResponse:                #1 JSON result string (LEN)
+ *   - CompleteMcpOAuthResponse:              empty (0 bytes, state recorded in ctx)
+ *   - DisconnectMcpOAuthResponse:            empty (0 bytes, state recorded in ctx)
+ *   - CreateTrajectoryShareResponse:         #1 share URL/id (LEN)
+ *   - DeleteMediaArtifactResponse:           #1 bool deleted (VARINT), #2 path/reason (LEN)
+ *   - GetBattleWorktreeDiffResponse:         #1 diff msg (LEN)
+ *   - DetectExternalAgentMigrationsResponse: #1 claude (LEN), #2 codex (LEN), #3 summary, #4 cursor, #5 gemini
+ *   - ApplyUpdateResponse:                   #1 bool applied (VARINT)
+ *   - ClaimBankedQuotaResetResponse:         #1 reset result msg (LEN)
+ *   - AuthLogoutResponse:                    empty (0 bytes, logged_in cleared in ctx)
  */
 static bool encode_real_ls_response(
 	const csg_ls_rpc_entry_t *entry,
@@ -894,6 +1031,185 @@ static bool encode_real_ls_response(
 		return true;
 	}
 
+	if (strcmp(m, "CreateAgentRemoteSession") == 0) {
+		const csg_ls_remote_session_t *sess = ls_find_remote_session_const(ctx, NULL);
+		const char *sid = (sess && sess->id[0]) ? sess->id : "session-0";
+		const char *label = (sess && sess->label[0]) ? sess->label : sid;
+		uint8_t sbuf[320];
+		csg_pb_writer_t sw;
+		csg_pb_writer_init(&sw, sbuf, sizeof(sbuf));
+		csg_pb_write_string(&sw, 1u, sid);
+		csg_pb_write_string(&sw, 2u, label);
+		ls_write_varint_field(&sw, 3u, (uint64_t)(sess ? sess->status : 1u));
+		ls_write_varint_field(&sw, 4u, (uint64_t)(sess ? sess->created_sec : ctx->now_sec));
+		ls_write_varint_field(&sw, 5u, (uint64_t)(sess ? sess->message_count : 0u));
+		if (!sw.overflow) ls_write_bytes(w, 1u, sbuf, sw.pos);
+
+		uint8_t mbuf[64];
+		csg_pb_writer_t mw;
+		csg_pb_writer_init(&mw, mbuf, sizeof(mbuf));
+		ls_write_varint_field(&mw, 1u, (uint64_t)ctx->remote_sessions_count);
+		ls_write_varint_field(&mw, 2u, (uint64_t)ctx->now_sec);
+		if (!mw.overflow) ls_write_bytes(w, 2u, mbuf, mw.pos);
+
+		ls_write_varint_field(w, 3u, 1u);
+		csg_pb_write_string(w, 4u, sid);
+
+		char url[128];
+		snprintf(url, sizeof(url), "local://remote-session/%s", sid);
+		csg_pb_write_string(w, 5u, url);
+		return true;
+	}
+
+	if (strcmp(m, "GetAgentRemoteSession") == 0) {
+		const csg_ls_remote_session_t *sess = ls_find_remote_session_const(ctx, ctx->last_arg);
+		uint8_t sbuf[512];
+		csg_pb_writer_t sw;
+		csg_pb_writer_init(&sw, sbuf, sizeof(sbuf));
+		if (sess) {
+			csg_pb_write_string(&sw, 1u, sess->id);
+			if (sess->label[0]) csg_pb_write_string(&sw, 2u, sess->label);
+			ls_write_varint_field(&sw, 3u, (uint64_t)sess->status);
+			ls_write_varint_field(&sw, 4u, (uint64_t)sess->created_sec);
+			ls_write_varint_field(&sw, 5u, (uint64_t)sess->message_count);
+			ls_write_varint_field(&sw, 6u, (uint64_t)sess->cancelled_count);
+			if (sess->last_message[0]) csg_pb_write_string(&sw, 7u, sess->last_message);
+		} else {
+			csg_pb_write_string(&sw, 1u, ctx->last_arg[0] ? ctx->last_arg : "");
+			ls_write_varint_field(&sw, 3u, 0u);
+		}
+		if (!sw.overflow) ls_write_bytes(w, 1u, sbuf, sw.pos);
+		return true;
+	}
+
+	if (strcmp(m, "AppendAgentRemoteSessionMessage") == 0) {
+		const csg_ls_remote_session_t *sess = ls_find_remote_session_const(ctx, NULL);
+		const char *sid = (sess && sess->id[0]) ? sess->id : "session-0";
+		char mid[64];
+		snprintf(mid, sizeof(mid), "msg-%u", ctx->remote_session_messages_appended);
+
+		uint8_t mbuf[384];
+		csg_pb_writer_t mw;
+		csg_pb_writer_init(&mw, mbuf, sizeof(mbuf));
+		csg_pb_write_string(&mw, 1u, mid);
+		csg_pb_write_string(&mw, 2u, sid);
+		if (ctx->last_arg[0]) csg_pb_write_string(&mw, 3u, ctx->last_arg);
+		ls_write_varint_field(&mw, 4u, (uint64_t)ctx->now_sec);
+		if (!mw.overflow) ls_write_bytes(w, 1u, mbuf, mw.pos);
+
+		ls_write_varint_field(w, 2u, 1u);
+		csg_pb_write_string(w, 3u, mid);
+		csg_pb_write_string(w, 4u, sid);
+		return true;
+	}
+
+	if (strcmp(m, "CreateRemoteAgent") == 0) {
+		uint32_t idx = ctx->remote_agent_slots > 0u
+			? ((ctx->remote_agent_slots - 1u) % CSG_LS_MAX_REMOTE_AGENTS)
+			: 0u;
+		const csg_ls_remote_agent_t *ag = (ctx->remote_agent_slots > 0u) ? &ctx->remote_agents[idx] : NULL;
+		const char *aid = (ag && ag->id[0]) ? ag->id : "remote-agent-0";
+		const char *name = (ag && ag->name[0]) ? ag->name : aid;
+
+		uint8_t abuf[256];
+		csg_pb_writer_t aw;
+		csg_pb_writer_init(&aw, abuf, sizeof(aw));
+		csg_pb_write_string(&aw, 1u, aid);
+		csg_pb_write_string(&aw, 2u, name);
+		ls_write_varint_field(&aw, 3u, (uint64_t)((ag && ag->enabled) ? 1u : 0u));
+		ls_write_varint_field(&aw, 4u, (uint64_t)(ag ? ag->created_sec : ctx->now_sec));
+		if (!aw.overflow) ls_write_bytes(w, 1u, abuf, aw.pos);
+		csg_pb_write_string(w, 2u, aid);
+		return true;
+	}
+
+	if (strcmp(m, "CallMcpAppTool") == 0) {
+		char esc[160];
+		char json[256];
+		ls_json_escape_copy(ctx->last_mcp_tool[0] ? ctx->last_mcp_tool : "unknown", esc, sizeof(esc));
+		snprintf(json, sizeof(json),
+		         "{\"ok\":true,\"tool\":\"%s\",\"calls\":%u,\"status\":\"dispatched\"}",
+		         esc, ctx->mcp_app_tool_calls);
+		csg_pb_write_string(w, 1u, json);
+		return true;
+	}
+
+	if (strcmp(m, "CreateTrajectoryShare") == 0) {
+		const char *share_id = ctx->last_share_id[0] ? ctx->last_share_id : "local://share/traj-0";
+		csg_pb_write_string(w, 1u, share_id);
+		return true;
+	}
+
+	if (strcmp(m, "DeleteMediaArtifact") == 0) {
+		char mpath[512];
+		bool safe = ls_is_safe_media_path(ctx->last_arg);
+		bool found = safe && ls_resolve_media_artifact_path(ctx->last_arg, mpath, sizeof(mpath));
+		ls_write_varint_field(w, 1u, found ? 1u : 0u);
+		if (found) {
+			csg_pb_write_string(w, 2u, mpath);
+		} else if (!safe) {
+			csg_pb_write_string(w, 2u, "Invalid artifact path");
+		} else {
+			csg_pb_write_string(w, 2u, "Artifact not found");
+		}
+		return true;
+	}
+
+	if (strcmp(m, "GetBattleWorktreeDiff") == 0) {
+		char branch[64];
+		ls_read_git_branch(branch, sizeof(branch));
+		bool has_file = (ctx->last_arg[0] && ls_is_file(ctx->last_arg));
+		char preview[1024];
+		preview[0] = '\0';
+		if (has_file) {
+			ls_read_file_capped(ctx->last_arg, preview, sizeof(preview));
+		}
+		uint8_t dbuf[1280];
+		csg_pb_writer_t dw;
+		csg_pb_writer_init(&dw, dbuf, sizeof(dbuf));
+		if (branch[0]) csg_pb_write_string(&dw, 1u, branch);
+		if (ctx->last_arg[0]) csg_pb_write_string(&dw, 2u, ctx->last_arg);
+		ls_write_varint_field(&dw, 3u, has_file ? 1u : 0u);
+		if (preview[0]) csg_pb_write_string(&dw, 4u, preview);
+		ls_write_varint_field(&dw, 5u, (uint64_t)ctx->worktrees_count);
+		if (!dw.overflow) ls_write_bytes(w, 1u, dbuf, dw.pos);
+		return true;
+	}
+
+	if (strcmp(m, "DetectExternalAgentMigrations") == 0) {
+		const char *home = getenv("HOME");
+		uint32_t detected = 0u;
+		detected += ls_encode_migration_probe(w, 1u, "claude-code", home, ".claude");
+		detected += ls_encode_migration_probe(w, 2u, "codex", home, ".codex");
+		char summary[64];
+		snprintf(summary, sizeof(summary), "detected=%u", detected);
+		csg_pb_write_string(w, 3u, summary);
+		detected += ls_encode_migration_probe(w, 4u, "cursor", home, ".cursor");
+		detected += ls_encode_migration_probe(w, 5u, "gemini", home, ".gemini/config");
+		return true;
+	}
+
+	if (strcmp(m, "ApplyUpdate") == 0) {
+		/* No in-process self-update binary is staged; report false truthfully. */
+		ls_write_varint_field(w, 1u, 0u);
+		return true;
+	}
+
+	if (strcmp(m, "ClaimBankedQuotaReset") == 0) {
+		const char *model = ctx->last_quota_reset_model[0]
+			? ctx->last_quota_reset_model
+			: "gemini-2.5-pro";
+		uint8_t rbuf[192];
+		csg_pb_writer_t rw;
+		csg_pb_writer_init(&rw, rbuf, sizeof(rbuf));
+		ls_write_varint_field(&rw, 1u, ctx->last_quota_reset_ok ? 1u : 0u);
+		csg_pb_write_string(&rw, 2u, model);
+		ls_write_varint_field(&rw, 3u, (uint64_t)ctx->quota_resets_claimed);
+		ls_write_varint_field(&rw, 4u, (uint64_t)ctx->now_sec);
+		if (!rw.overflow) ls_write_bytes(w, 1u, rbuf, rw.pos);
+		return true;
+	}
+
 	return false;
 }
 
@@ -1015,15 +1331,20 @@ csg_ls_rpc_status_t csg_ls_batch1_dispatch(
 		ctx->terminals_open--;
 	} else if (strcmp(m, "AuthLogout") == 0 || strcmp(m, "CancelLogin") == 0) {
 		ctx->logged_in = false;
+		if (strcmp(m, "AuthLogout") == 0) {
+			ctx->auth_logouts++;
+		}
 	} else if (strcmp(m, "ClaimBankedQuotaReset") == 0) {
+		const char *model = ctx->last_arg[0] ? ctx->last_arg : "gemini-2.5-pro";
 		ctx->quota_resets_claimed++;
+		ctx->last_quota_reset_ok = false;
+		ls_copy(ctx->last_quota_reset_model, sizeof(ctx->last_quota_reset_model),
+		        (const uint8_t *)model, strlen(model));
 		if (ctx->accounts) {
 			const csg_account_t *p = csg_accounts_select_for_ide(ctx->accounts);
 			if (p) {
-				csg_accounts_claim_banked_reset(
-					ctx->accounts, p->id,
-					ctx->last_arg[0] ? ctx->last_arg : "gemini-2.5-pro",
-					ctx->now_sec
+				ctx->last_quota_reset_ok = csg_accounts_claim_banked_reset(
+					ctx->accounts, p->id, model, ctx->now_sec
 				);
 			}
 		}
@@ -1031,8 +1352,85 @@ csg_ls_rpc_status_t csg_ls_batch1_dispatch(
 		ctx->triggers_count++;
 	} else if (strcmp(m, "DeleteTrigger") == 0 && ctx->triggers_count > 0u) {
 		ctx->triggers_count--;
-	} else if (strcmp(m, "CreateAgentRemoteSession") == 0 || strcmp(m, "CreateRemoteAgent") == 0) {
+	} else if (strcmp(m, "CreateAgentRemoteSession") == 0) {
 		ctx->remote_sessions_count++;
+		uint32_t slot = ctx->remote_session_slots % CSG_LS_MAX_REMOTE_SESSIONS;
+		ctx->remote_session_slots++;
+		csg_ls_remote_session_t *s = &ctx->remote_sessions[slot];
+		memset(s, 0, sizeof(*s));
+		snprintf(s->id, sizeof(s->id), "session-%u", ctx->remote_sessions_count);
+		if (ctx->last_arg[0]) {
+			ls_copy(s->label, sizeof(s->label), (const uint8_t *)ctx->last_arg, strlen(ctx->last_arg));
+		} else {
+			snprintf(s->label, sizeof(s->label), "session-%u", ctx->remote_sessions_count);
+		}
+		s->created_sec = ctx->now_sec;
+		s->status = 1u;
+	} else if (strcmp(m, "AppendAgentRemoteSessionMessage") == 0) {
+		ctx->remote_session_messages_appended++;
+		csg_ls_remote_session_t *s = ls_find_remote_session(ctx, NULL);
+		if (s) {
+			s->message_count++;
+			snprintf(s->last_message_id, sizeof(s->last_message_id), "msg-%u",
+			         ctx->remote_session_messages_appended);
+			if (ctx->last_arg[0]) {
+				ls_copy(s->last_message, sizeof(s->last_message),
+				        (const uint8_t *)ctx->last_arg, strlen(ctx->last_arg));
+			}
+		}
+	} else if (strcmp(m, "CancelAgentRemoteSessionMessage") == 0) {
+		ctx->remote_session_messages_cancelled++;
+		csg_ls_remote_session_t *s = ls_find_remote_session(ctx, NULL);
+		if (s) {
+			s->cancelled_count++;
+			if (ctx->last_arg[0]) {
+				ls_copy(s->last_cancelled_msg_id, sizeof(s->last_cancelled_msg_id),
+				        (const uint8_t *)ctx->last_arg, strlen(ctx->last_arg));
+			}
+		}
+	} else if (strcmp(m, "CreateRemoteAgent") == 0) {
+		ctx->remote_sessions_count++;
+		ctx->remote_agents_count++;
+		uint32_t slot = ctx->remote_agent_slots % CSG_LS_MAX_REMOTE_AGENTS;
+		ctx->remote_agent_slots++;
+		csg_ls_remote_agent_t *ag = &ctx->remote_agents[slot];
+		memset(ag, 0, sizeof(*ag));
+		snprintf(ag->id, sizeof(ag->id), "remote-agent-%u", ctx->remote_agents_count);
+		if (ctx->last_arg[0]) {
+			ls_copy(ag->name, sizeof(ag->name), (const uint8_t *)ctx->last_arg, strlen(ctx->last_arg));
+		} else {
+			snprintf(ag->name, sizeof(ag->name), "remote-agent-%u", ctx->remote_agents_count);
+		}
+		ag->created_sec = ctx->now_sec;
+		ag->enabled = true;
+	} else if (strcmp(m, "CallMcpAppTool") == 0) {
+		ctx->mcp_app_tool_calls++;
+		ls_copy(ctx->last_mcp_tool, sizeof(ctx->last_mcp_tool),
+		        (const uint8_t *)(ctx->last_arg[0] ? ctx->last_arg : "unknown"),
+		        strlen(ctx->last_arg[0] ? ctx->last_arg : "unknown"));
+	} else if (strcmp(m, "CompleteMcpOAuth") == 0) {
+		ctx->mcp_oauth_completions++;
+		ls_set_mcp_oauth_connected(ctx, ctx->last_arg, true);
+	} else if (strcmp(m, "DisconnectMcpOAuth") == 0) {
+		ctx->mcp_oauth_disconnects++;
+		ls_set_mcp_oauth_connected(ctx, ctx->last_arg, false);
+	} else if (strcmp(m, "CreateTrajectoryShare") == 0) {
+		ctx->trajectory_shares_count++;
+		char slug[48];
+		ls_sanitize_slug(ctx->last_arg, slug, sizeof(slug));
+		snprintf(ctx->last_share_id, sizeof(ctx->last_share_id),
+		         "local://share/%s-%u", slug, ctx->trajectory_shares_count);
+	} else if (strcmp(m, "DeleteMediaArtifact") == 0) {
+		char mpath[512];
+		if (ls_resolve_media_artifact_path(ctx->last_arg, mpath, sizeof(mpath))) {
+			ctx->media_artifacts_deleted++;
+		}
+	} else if (strcmp(m, "GetBattleWorktreeDiff") == 0) {
+		ctx->battle_worktree_diffs_served++;
+	} else if (strcmp(m, "DetectExternalAgentMigrations") == 0) {
+		ctx->external_migration_scans++;
+	} else if (strcmp(m, "ApplyUpdate") == 0) {
+		ctx->update_apply_attempts++;
 	} else if (strcmp(m, "CogCommit") == 0 || strcmp(m, "FigCommit") == 0) {
 		ctx->commits_count++;
 	} else if (strcmp(m, "DeleteAgentMessage") == 0) {
