@@ -1363,9 +1363,13 @@ static bool sync_is_valid_32hex(const char *s) {
 }
 
 static void sync_lowercase_32hex(const char *in, char out[33]) {
+#ifdef CSG_HAVE_ASM
+	csg_asm_ascii_lower((uint8_t *)out, (const uint8_t *)in, 32u);
+#else
 	for (size_t i = 0u; i < 32u; i++) {
 		out[i] = (char)tolower((unsigned char)in[i]);
 	}
+#endif
 	out[32] = '\0';
 }
 
@@ -15971,6 +15975,45 @@ static uint32_t csg_fnv1a32_update(uint32_t h, const uint8_t *data, size_t len) 
 #endif
 }
 
+static uint32_t csg_crc32c_update(uint32_t seed, const uint8_t *data, size_t len) {
+#ifdef CSG_HAVE_ASM
+	return csg_asm_crc32c(data, len, seed);
+#else
+	uint32_t crc = ~seed;
+	for (size_t i = 0u; i < len; ++i) {
+		crc ^= (uint32_t)data[i];
+		for (unsigned k = 0u; k < 8u; ++k) {
+			uint32_t mask = (uint32_t)-(int32_t)(crc & 1u);
+			crc = (crc >> 1) ^ (0x82f63b78u & mask);
+		}
+	}
+	return ~crc;
+#endif
+}
+
+static bool csg_compute_file_crc32c(const char *path, char *out, size_t out_cap) {
+	if (!out || out_cap == 0u) return false;
+	out[0] = '\0';
+	if (!path || path[0] == '\0') {
+		snprintf(out, out_cap, "00000000");
+		return false;
+	}
+	int fd = open(path, O_RDONLY);
+	if (fd < 0) {
+		snprintf(out, out_cap, "00000000");
+		return false;
+	}
+	uint32_t crc = 0u;
+	uint8_t buf[32768];
+	ssize_t r;
+	while ((r = read(fd, buf, sizeof(buf))) > 0) {
+		crc = csg_crc32c_update(crc, buf, (size_t)r);
+	}
+	close(fd);
+	snprintf(out, out_cap, "%08x", (unsigned)crc);
+	return true;
+}
+
 static bool csg_compute_file_ver(const char *path, char *out, size_t out_cap) {
 	if (!out || out_cap == 0u) return false;
 	out[0] = '\0';
@@ -19196,6 +19239,157 @@ static bool try_serve_ag_mod(
 	return true;
 }
 
+static bool is_valid_dm_wasm_name(const char *name) {
+	if (!name) return false;
+	size_t nlen = strlen(name);
+	/* "dm_" (3) + at least 1 char of [a-z0-9_] + "_simd.wasm" (10) */
+	if (nlen < 14u || nlen > 64u) return false;
+	if (strncmp(name, "dm_", 3u) != 0) return false;
+	if (strcmp(name + (nlen - 10u), "_simd.wasm") != 0) return false;
+	size_t mid_len = nlen - 13u;
+	for (size_t i = 0u; i < mid_len; ++i) {
+		unsigned char c = (unsigned char)name[3u + i];
+		if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool try_serve_wasm_module(
+	int cfd,
+	const char *method,
+	const char *raw_path,
+	bool has_version_query,
+	const char *if_none_match
+) {
+	if (!raw_path || strncmp(raw_path, "/wasm/", 6u) != 0) return false;
+	const char *name = raw_path + 6u;
+	if (!is_valid_dm_wasm_name(name)) {
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"wasm_not_found\"}");
+		return true;
+	}
+	static const char *const k_wasm_roots[] = {
+		"/home/dev/src/CantSeeGravity/dist/web/wasm",
+		"dist/web/wasm",
+		NULL
+	};
+	char fp[PATH_MAX];
+	int fd = -1;
+	struct stat st;
+	for (size_t i = 0u; k_wasm_roots[i] != NULL; ++i) {
+		int pn = snprintf(fp, sizeof(fp), "%s/%s", k_wasm_roots[i], name);
+		if (pn <= 0 || (size_t)pn >= sizeof(fp)) continue;
+		int cand = open(fp, O_RDONLY);
+		if (cand < 0) continue;
+		if (fstat(cand, &st) == 0 && S_ISREG(st.st_mode)) {
+			fd = cand;
+			break;
+		}
+		close(cand);
+	}
+	if (fd < 0) {
+		char exe_path[PATH_MAX];
+		ssize_t el = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1u);
+		if (el > 0) {
+			exe_path[el] = '\0';
+			char *slash = strrchr(exe_path, '/');
+			if (slash) {
+				*slash = '\0';
+				int pn = snprintf(fp, sizeof(fp), "%s/../dist/web/wasm/%s", exe_path, name);
+				if (pn > 0 && (size_t)pn < sizeof(fp)) {
+					int cand = open(fp, O_RDONLY);
+					if (cand >= 0) {
+						if (fstat(cand, &st) == 0 && S_ISREG(st.st_mode)) {
+							fd = cand;
+						} else {
+							close(cand);
+						}
+					}
+				}
+			}
+		}
+	}
+	if (fd < 0) {
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"wasm_missing\"}");
+		return true;
+	}
+	char hdr[640];
+	int hlen = 0;
+	if (has_version_query) {
+		hlen = snprintf(
+			hdr, sizeof(hdr),
+			"HTTP/1.1 200 OK\r\n"
+			"Content-Type: application/wasm\r\n"
+			"Content-Length: %lld\r\n"
+			"Cache-Control: public, max-age=31536000, immutable\r\n"
+			"X-Content-Type-Options: nosniff\r\n"
+			"Connection: close\r\n\r\n",
+			(long long)st.st_size);
+	} else {
+		char ver[32];
+		(void)csg_compute_file_crc32c(fp, ver, sizeof(ver));
+		if (csg_etag_matches(if_none_match, ver)) {
+			hlen = snprintf(
+				hdr, sizeof(hdr),
+				"HTTP/1.1 304 Not Modified\r\n"
+				"Cache-Control: no-cache, must-revalidate\r\n"
+				"ETag: W/\"%s\"\r\n"
+				"Connection: close\r\n\r\n",
+				ver);
+			if (hlen > 0) (void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
+			close(fd);
+			return true;
+		}
+		hlen = snprintf(
+			hdr, sizeof(hdr),
+			"HTTP/1.1 200 OK\r\n"
+			"Content-Type: application/wasm\r\n"
+			"Content-Length: %lld\r\n"
+			"Cache-Control: no-cache, must-revalidate\r\n"
+			"ETag: W/\"%s\"\r\n"
+			"X-Content-Type-Options: nosniff\r\n"
+			"Connection: close\r\n\r\n",
+			(long long)st.st_size, ver);
+	}
+	if (hlen > 0) (void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
+	if (strcmp(method, "GET") == 0) {
+		uint8_t chunk[32768];
+		ssize_t r;
+		while ((r = read(fd, chunk, sizeof(chunk))) > 0) {
+			if (!send_all(cfd, chunk, (size_t)r)) break;
+		}
+	}
+	close(fd);
+	return true;
+}
+
+static void send_asm_caps_json(int cfd, bool is_head) {
+#ifdef CSG_HAVE_ASM
+	uint32_t caps = csg_asm_caps();
+	bool avx2 = (caps & CSG_ASM_CAP_AVX2) != 0u;
+	bool shani = (caps & CSG_ASM_CAP_SHANI) != 0u;
+	bool sse42 = (caps & CSG_ASM_CAP_SSE42) != 0u;
+	char body[256];
+	int blen = snprintf(
+		body, sizeof(body),
+		"{\"ok\":true,\"asm\":true,\"caps\":%u,\"avx2\":%s,\"shani\":%s,\"sse42\":%s,"
+		"\"kernels\":11,\"wasmModules\":9}",
+		(unsigned)caps,
+		avx2 ? "true" : "false",
+		shani ? "true" : "false",
+		sse42 ? "true" : "false");
+#else
+	static const char body[] =
+		"{\"ok\":true,\"asm\":false,\"caps\":0,\"avx2\":false,\"shani\":false,\"sse42\":false,"
+		"\"kernels\":11,\"wasmModules\":9}";
+	int blen = (int)(sizeof(body) - 1u);
+#endif
+	if (blen < 0) blen = 0;
+	send_owner_resp(cfd, 200, "OK", "application/json; charset=utf-8", NULL,
+	                (const uint8_t *)body, (size_t)blen, is_head);
+}
+
 static bool is_ag_proxy_path(const char *raw_path) {
 	if (strcmp(raw_path, "/__ag/") == 0 || strcmp(raw_path, "/__ag") == 0) return true;
 	if (strcmp(raw_path, "/main.js") == 0) return true;
@@ -19753,6 +19947,23 @@ static void *daemon_worker_thread(void *arg) {
 				bool has_secret_key = (strstr(bpeek, "\"secret\"") != NULL);
 				if (has_auth_hdr || has_secret_key || !is_owner_auth) {
 					handle_owner_login(cfd, is_direct_lo, small_req, n, hdr_end, expected_body);
+					break;
+				}
+			}
+
+			/* Public read-only ASM capabilities and SIMD WASM modules (guest-accessible) */
+			if ((strcmp(method, "GET") == 0 || strcmp(method, "HEAD") == 0) &&
+			    strcmp(raw_path, "/api/asm/caps") == 0) {
+				send_asm_caps_json(cfd, strcmp(method, "HEAD") == 0);
+				break;
+			}
+			if ((strcmp(method, "GET") == 0 || strcmp(method, "HEAD") == 0) &&
+			    strncmp(raw_path, "/wasm/", 6u) == 0) {
+				char wv_param[64] = "";
+				bool has_wv = extract_query_param(query_str, "v", wv_param, sizeof(wv_param)) && wv_param[0] != '\0';
+				char winm_hdr[256] = "";
+				const char *winm = extract_http_header(small_req, "If-None-Match", winm_hdr, sizeof(winm_hdr)) ? winm_hdr : NULL;
+				if (try_serve_wasm_module(cfd, method, raw_path, has_wv, winm)) {
 					break;
 				}
 			}

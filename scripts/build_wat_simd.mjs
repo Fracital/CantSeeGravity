@@ -25,6 +25,8 @@ const MODULES = [
   "dm_b64_simd",
   "dm_ansi_simd",
   "dm_md_simd",
+  "dm_url_simd",
+  "dm_diff_simd",
 ];
 
 const enc = new TextEncoder();
@@ -957,6 +959,292 @@ async function testMd(wasmBytes) {
   };
 }
 
+async function testUrl(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, url_find_query, path_is_safe } = instance.exports;
+  ensureMem(memory, 262144);
+
+  const refFindQuery = (s) => {
+    const q = s.indexOf("?");
+    const h = s.indexOf("#");
+    if (q === -1) return -1;
+    if (h !== -1 && h < q) return -1;
+    return q;
+  };
+
+  const urlCases = [
+    "",
+    "/",
+    "https://example.com/path",
+    "https://example.com/path?a=1",
+    "https://example.com/path?a=1#frag",
+    "https://example.com/path#frag?notquery",
+    "?",
+    "#",
+    "?#",
+    "#?",
+    "a".repeat(15) + "?x=1",
+    "a".repeat(16) + "?x=1",
+    "a".repeat(15) + "#h?x=1",
+    "a".repeat(16) + "#h?x=1",
+    "https://example.com/" + "seg/".repeat(200) + "?k=v#end",
+    "https://example.com/" + "seg/".repeat(200) + "#end?k=v",
+    "https://example.com/" + "x".repeat(4096),
+  ];
+  for (let align = 0; align < 16; align++) {
+    for (const s of urlCases) {
+      const b = enc.encode(s);
+      const ptr = 4096 + align;
+      writeBytes(memory, ptr, b);
+      assert.equal(url_find_query(ptr, b.length), refFindQuery(s), `url_find_query align=${align} len=${b.length}`);
+      tests++;
+    }
+  }
+  assert.equal(url_find_query(4096, -5), -1);
+  tests++;
+
+  const pathCases = [
+    ["", 0],
+    ["/", 1],
+    ["index.html", 1],
+    ["/api/v1/chat", 1],
+    ["dir/sub/.hidden", 1],
+    ["dir/./file", 1],
+    ["dir/a..b/file", 1],
+    ["dir/b../file", 1],
+    ["dir/.../file", 1],
+    ["..", 0],
+    ["../secret", 0],
+    ["a/..", 0],
+    ["a/../b", 0],
+    ["a\\b", 0],
+    ["\\", 0],
+    ["a\x00b", 0],
+    ["a\nb", 0],
+    ["a\rb", 0],
+    ["a\tb", 0],
+    ["a\x1fb", 0],
+    ["a".repeat(15) + "/../x", 0],
+    ["a".repeat(14) + "/../x", 0],
+    ["a".repeat(16) + "/../x", 0],
+    ["a".repeat(14) + "/..", 0],
+    ["a".repeat(15) + "/..", 0],
+    ["a".repeat(15) + "/ok.txt", 1],
+    ["a".repeat(15) + "\\bad", 0],
+    ["a".repeat(15) + "\x01bad", 0],
+    ["/safe/" + "segment/".repeat(250) + "file.wasm", 1],
+  ];
+  for (let align = 0; align < 16; align++) {
+    for (const [p, exp] of pathCases) {
+      const b = enc.encode(p);
+      const ptr = 4096 + align;
+      writeBytes(memory, ptr, b);
+      assert.equal(path_is_safe(ptr, b.length), exp, `path_is_safe align=${align} path=${JSON.stringify(p)}`);
+      tests++;
+    }
+  }
+  assert.equal(path_is_safe(4096, -1), 0);
+  tests++;
+
+  // Benchmarks (MB/s).
+  const benchLen = 131072;
+  const urlBench = new Uint8Array(benchLen);
+  urlBench.fill(0x61); // 'a'
+  urlBench[benchLen - 8] = 0x3f; // '?'
+  writeBytes(memory, 4096, urlBench);
+  const iters = 400;
+  let t0 = performance.now();
+  let qoff = -1;
+  for (let r = 0; r < iters; r++) qoff = url_find_query(4096, benchLen);
+  let dt = (performance.now() - t0) / 1000;
+  assert.equal(qoff, benchLen - 8);
+  const urlMbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  const pathBench = enc.encode("/assets/ui/components/file.js/".repeat(4369));
+  writeBytes(memory, 4096, pathBench);
+  t0 = performance.now();
+  let safe = 0;
+  for (let r = 0; r < iters; r++) safe = path_is_safe(4096, pathBench.length);
+  dt = (performance.now() - t0) / 1000;
+  assert.equal(safe, 1);
+  const pathMbps = (pathBench.length * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      url_find_query_mbs: urlMbps.toFixed(1),
+      path_is_safe_mbs: pathMbps.toFixed(1),
+    },
+  };
+}
+
+function refFnv1a32(bytes, start, end) {
+  let h = 0x811c9dc5;
+  for (let i = start; i < end; i++) {
+    h ^= bytes[i];
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function refHashLines(bytes) {
+  const out = [];
+  let start = 0;
+  while (start < bytes.length) {
+    let end = bytes.indexOf(10, start);
+    if (end === -1) end = bytes.length;
+    out.push(refFnv1a32(bytes, start, end));
+    start = end < bytes.length ? end + 1 : bytes.length;
+  }
+  return out;
+}
+
+async function testDiff(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, common_prefix, common_suffix, hash_lines } = instance.exports;
+  ensureMem(memory, 524288);
+
+  const pairCases = [
+    ["", ""],
+    ["", "abc"],
+    ["abc", ""],
+    ["a", "a"],
+    ["a", "b"],
+    ["abcdef", "abcxyz"],
+    ["xyzabc", "123abc"],
+    ["same", "same"],
+    ["short", "shorter"],
+    ["prefix_match_" + "x".repeat(120) + "_A", "prefix_match_" + "x".repeat(120) + "_B"],
+    ["A_" + "y".repeat(120) + "_suffix_match", "B_" + "y".repeat(120) + "_suffix_match"],
+  ];
+  for (let align = 0; align < 16; align++) {
+    for (const [sa, sb] of pairCases) {
+      const ba = enc.encode(sa);
+      const bb = enc.encode(sb);
+      const pa = 4096 + align;
+      const pb = 16384 + (align & 7);
+      writeBytes(memory, pa, ba);
+      writeBytes(memory, pb, bb);
+      let expPre = 0;
+      while (expPre < ba.length && expPre < bb.length && ba[expPre] === bb[expPre]) expPre++;
+      let expSuf = 0;
+      while (
+        expSuf < ba.length &&
+        expSuf < bb.length &&
+        ba[ba.length - 1 - expSuf] === bb[bb.length - 1 - expSuf]
+      ) {
+        expSuf++;
+      }
+      assert.equal(common_prefix(pa, ba.length, pb, bb.length), expPre, `common_prefix align=${align}`);
+      assert.equal(common_suffix(pa, ba.length, pb, bb.length), expSuf, `common_suffix align=${align}`);
+      tests++;
+    }
+  }
+
+  // Exact mismatch position sweep inside and across 16-byte SIMD lanes.
+  for (const len of [1, 15, 16, 17, 31, 32, 33, 64]) {
+    const ba = new Uint8Array(len).fill(0x5a);
+    const bb = new Uint8Array(len).fill(0x5a);
+    for (const pos of [0, Math.min(len - 1, 7), Math.min(len - 1, 15), Math.min(len - 1, 16), len - 1]) {
+      bb.set(ba);
+      bb[pos] ^= 1;
+      writeBytes(memory, 4096, ba);
+      writeBytes(memory, 8192, bb);
+      assert.equal(common_prefix(4096, len, 8192, len), pos, `prefix sweep len=${len} pos=${pos}`);
+      assert.equal(common_suffix(4096, len, 8192, len), len - 1 - pos, `suffix sweep len=${len} pos=${pos}`);
+      tests++;
+    }
+  }
+
+  // hash_lines correctness tests.
+  const lineDocs = [
+    "",
+    "\n",
+    "single",
+    "single\n",
+    "a\nb\nc",
+    "a\nb\nc\n",
+    "a\n\nb\n",
+    "line_15_bytes__\nline_16_bytes___\nline_17_bytes____\n",
+    "alpha\nbeta\ngamma\n".repeat(40),
+  ];
+  for (let align = 0; align < 16; align++) {
+    for (const doc of lineDocs) {
+      const b = enc.encode(doc);
+      const ptr = 4096 + align;
+      const outPtr = 200000;
+      writeBytes(memory, ptr, b);
+      const exp = refHashLines(b);
+      const n = hash_lines(ptr, b.length, outPtr, 512);
+      assert.equal(n, exp.length, `hash_lines count align=${align} len=${b.length}`);
+      const dv = new DataView(memory.buffer, outPtr, n * 4);
+      for (let i = 0; i < n; i++) {
+        assert.equal(dv.getUint32(i * 4, true), exp[i], `hash_lines[${i}] align=${align}`);
+      }
+      tests++;
+    }
+  }
+  // max_lines cap.
+  {
+    const b = enc.encode("one\ntwo\nthree\nfour\n");
+    writeBytes(memory, 4096, b);
+    assert.equal(hash_lines(4096, b.length, 200000, 2), 2);
+    assert.equal(hash_lines(4096, b.length, 200000, 0), 0);
+    tests += 2;
+  }
+
+  // Benchmarks (MB/s).
+  const benchLen = 131072;
+  const ba = new Uint8Array(benchLen).fill(0x41);
+  const bb = new Uint8Array(benchLen).fill(0x41);
+  bb[benchLen - 1] = 0x42;
+  writeBytes(memory, 4096, ba);
+  writeBytes(memory, 140000, bb);
+  const iters = 400;
+  let t0 = performance.now();
+  let cp = 0;
+  for (let r = 0; r < iters; r++) cp = common_prefix(4096, benchLen, 140000, benchLen);
+  let dt = (performance.now() - t0) / 1000;
+  assert.equal(cp, benchLen - 1);
+  const preMbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  bb[benchLen - 1] = 0x41;
+  bb[0] = 0x42;
+  writeBytes(memory, 140000, bb);
+  t0 = performance.now();
+  let cs = 0;
+  for (let r = 0; r < iters; r++) cs = common_suffix(4096, benchLen, 140000, benchLen);
+  dt = (performance.now() - t0) / 1000;
+  assert.equal(cs, benchLen - 1);
+  const sufMbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  const lineChunk = enc.encode("const line = 'sample diff payload for line hashing';\n");
+  const lineBuf = new Uint8Array(benchLen);
+  let lpos = 0;
+  while (lpos + lineChunk.length <= benchLen) {
+    lineBuf.set(lineChunk, lpos);
+    lpos += lineChunk.length;
+  }
+  writeBytes(memory, 4096, lineBuf);
+  t0 = performance.now();
+  let lc = 0;
+  for (let r = 0; r < 200; r++) lc = hash_lines(4096, lpos, 300000, 16384);
+  dt = (performance.now() - t0) / 1000;
+  assert.ok(lc > 2000);
+  const hashMbps = (lpos * 200) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      common_prefix_mbs: preMbps.toFixed(1),
+      common_suffix_mbs: sufMbps.toFixed(1),
+      hash_lines_mbs: hashMbps.toFixed(1),
+    },
+  };
+}
+
 async function main() {
   const runTests = process.argv.includes("--test");
   const built = buildAll();
@@ -970,8 +1258,11 @@ async function main() {
   const b64 = await testB64(byName.get("dm_b64_simd"));
   const ansi = await testAnsi(byName.get("dm_ansi_simd"));
   const md = await testMd(byName.get("dm_md_simd"));
+  const url = await testUrl(byName.get("dm_url_simd"));
+  const diff = await testDiff(byName.get("dm_diff_simd"));
 
-  const totalTests = sse.tests + fuzzy.tests + ws.tests + sha.tests + b64.tests + ansi.tests + md.tests;
+  const totalTests =
+    sse.tests + fuzzy.tests + ws.tests + sha.tests + b64.tests + ansi.tests + md.tests + url.tests + diff.tests;
   process.stdout.write("\n--- Test & Benchmark Summary ---\n");
   process.stdout.write(
     `dm_sse_simd.wasm    ${String(byName.get("dm_sse_simd").length).padStart(5)} B | tests: ${String(sse.tests).padStart(3)} | scan_sse_events: ${sse.bench.scan_sse_events_mbs} MB/s | escape_json_str: ${sse.bench.escape_json_str_mbs} MB/s\n`,
@@ -993,6 +1284,12 @@ async function main() {
   );
   process.stdout.write(
     `dm_md_simd.wasm     ${String(byName.get("dm_md_simd").length).padStart(5)} B | tests: ${String(md.tests).padStart(3)} | md_scan_blocks: ${md.bench.md_scan_blocks_mbs} MB/s | md_find_fence: ${md.bench.md_find_fence_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_url_simd.wasm    ${String(byName.get("dm_url_simd").length).padStart(5)} B | tests: ${String(url.tests).padStart(3)} | url_find_query: ${url.bench.url_find_query_mbs} MB/s | path_is_safe: ${url.bench.path_is_safe_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_diff_simd.wasm   ${String(byName.get("dm_diff_simd").length).padStart(5)} B | tests: ${String(diff.tests).padStart(3)} | common_prefix: ${diff.bench.common_prefix_mbs} MB/s | common_suffix: ${diff.bench.common_suffix_mbs} MB/s | hash_lines: ${diff.bench.hash_lines_mbs} MB/s\n`,
   );
   process.stdout.write(`total passed: ${totalTests}\n`);
 }

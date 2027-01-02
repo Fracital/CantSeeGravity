@@ -328,6 +328,9 @@ static int dm_hex_val(char c) {
 }
 
 static int dm_hex_decode(const char *hex, uint8_t *out, size_t out_len) {
+#ifdef CSG_HAVE_ASM
+    return csg_asm_hex_decode(out, hex, out_len * 2u) ? 0 : -1;
+#else
     size_t i;
     for (i = 0u; i < out_len; i++) {
         int hi = dm_hex_val(hex[i * 2u]);
@@ -336,6 +339,7 @@ static int dm_hex_decode(const char *hex, uint8_t *out, size_t out_len) {
         out[i] = (uint8_t)((hi << 4) | lo);
     }
     return 0;
+#endif
 }
 
 static int dm_is_lower_hex_str(const char *s, size_t exact_len) {
@@ -352,6 +356,25 @@ static int dm_is_lower_hex_str(const char *s, size_t exact_len) {
 static int dm_tolower_ascii(int c) {
     if (c >= 'A' && c <= 'Z') return c + ('a' - 'A');
     return c;
+}
+
+static void dm_ascii_lower_buf(char *dst, const char *src, size_t len) {
+#ifdef CSG_HAVE_ASM
+    csg_asm_ascii_lower((uint8_t *)dst, (const uint8_t *)src, len);
+#else
+    size_t i;
+    for (i = 0u; i < len; i++) {
+        dst[i] = (char)dm_tolower_ascii((unsigned char)src[i]);
+    }
+#endif
+}
+
+static int dm_has_crlf(const char *p, size_t len) {
+#ifdef CSG_HAVE_ASM
+    return csg_asm_memchr2((const uint8_t *)p, len, (uint8_t)'\r', (uint8_t)'\n') != SIZE_MAX;
+#else
+    return memchr(p, '\n', len) != NULL || memchr(p, '\r', len) != NULL;
+#endif
 }
 
 static int dm_strcasecmp(const char *a, const char *b) {
@@ -1328,7 +1351,7 @@ static int dm_parse_http_request(const char *raw, size_t raw_len, dm_http_req_t 
     line_end = strstr(p, "\r\n");
     if (!line_end) return -1;
     rline_len = (size_t)(line_end - p);
-    if (rline_len == 0u || memchr(p, '\n', rline_len) != NULL || memchr(p, '\r', rline_len) != NULL) return -1;
+    if (rline_len == 0u || dm_has_crlf(p, rline_len)) return -1;
 
     sp1 = memchr(p, ' ', rline_len);
     if (!sp1) return -1;
@@ -1399,7 +1422,7 @@ static int dm_parse_http_request(const char *raw, size_t raw_len, dm_http_req_t 
         line_end = strstr(p, "\r\n");
         if (!line_end) return -1;
         llen = (size_t)(line_end - p);
-        if (llen == 0u || memchr(p, '\n', llen) != NULL || memchr(p, '\r', llen) != NULL) return -1;
+        if (llen == 0u || dm_has_crlf(p, llen)) return -1;
         if (p[0] == ' ' || p[0] == '\t') {
             *err_msg = "obs_fold_rejected";
             return -1;
@@ -1414,8 +1437,8 @@ static int dm_parse_http_request(const char *raw, size_t raw_len, dm_http_req_t 
         }
         for (k = 0u; k < nlen; k++) {
             if (!dm_is_token_char((unsigned char)p[k])) return -1;
-            name[k] = (char)dm_tolower_ascii((unsigned char)p[k]);
         }
+        dm_ascii_lower_buf(name, p, nlen);
         name[nlen] = '\0';
 
         vstart = colon + 1;
@@ -3252,7 +3275,7 @@ static void dm_handle_request(dm_daemon_t *d, dm_conn_t *c, const dm_http_req_t 
         if (dm_json_get_string(body_str, "enroll_code", code_str, sizeof(code_str)) == 0 ||
             dm_json_get_string(body_str, "code", code_str, sizeof(code_str)) == 0) {
             size_t clen = strlen(code_str);
-            for (i = 0u; i < clen; i++) code_str[i] = (char)dm_tolower_ascii((unsigned char)code_str[i]);
+            dm_ascii_lower_buf(code_str, code_str, clen);
             if (clen == 32u && dm_is_lower_hex_str(code_str, 32u)) {
                 has_code = 1;
                 dm_sha256((const uint8_t *)code_str, clen, input_hash);
