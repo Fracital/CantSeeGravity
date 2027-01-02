@@ -16153,6 +16153,17 @@ static bool try_handle_standalone_connect_ws(
 			(void)ws_json_get_str(msg, "streamId", stream_id, sizeof(stream_id));
 			(void)ws_json_get_str(msg, "type", ftype, sizeof(ftype));
 			(void)ws_json_get_str(msg, "procedure", proc, sizeof(proc));
+			if (strcmp(ftype, "ping") == 0 && stream_id[0] != '\0') {
+				csg_dyn_buf_t pf = {0};
+				csg_dyn_append_str(&pf, "{\"streamId\":");
+				csg_dyn_append_json_str(&pf, stream_id);
+				csg_dyn_append_str(&pf, ",\"type\":\"pong\"}\n");
+				bool ok = ws_send_text_frame(cfd, pf.data, pf.len);
+				free(pf.data);
+				free(msg);
+				if (!ok) break;
+				continue;
+			}
 			if (strcmp(ftype, "start") == 0 && stream_id[0] != '\0') {
 				csg_dyn_buf_t payload = {0};
 				(void)build_ws_ls_payload(proc, &payload);
@@ -17211,6 +17222,8 @@ static int ag_connect_loopback(uint16_t port) {
 		close(ufd);
 		return -1;
 	}
+	int one = 1;
+	(void)setsockopt(ufd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
 	return ufd;
 }
 
@@ -17358,6 +17371,8 @@ static bool ag_ws_relay_client_frame(int cfd, int ufd, const char *upstream_csrf
 		if (!recv_exact_all(cfd, ext, 8u)) return false;
 		plen = 0u;
 		for (size_t i = 0u; i < 8u; i++) plen = (plen << 8) | (uint64_t)ext[i];
+		/* RFC 6455 requires the most significant bit of a 64-bit length to be zero. */
+		if ((plen & (1ULL << 63)) != 0u) return false;
 	}
 	uint8_t mask[4] = {0, 0, 0, 0};
 	if (masked && !recv_exact_all(cfd, mask, 4u)) return false;
@@ -17416,13 +17431,41 @@ static bool ag_ws_relay_client_frame(int cfd, int ufd, const char *upstream_csrf
 	return ok;
 }
 
+static void *ag_ws_splice_c2u_thread(void *arg) {
+	const ag_ws_pair_t *ctx = (const ag_ws_pair_t *)arg;
+	int cfd = ctx->cfd;
+	int ufd = ctx->ufd;
+	bool rewrite_ws_csrf = ctx->rewrite_ws_csrf;
+	const char *upstream_csrf = ctx->upstream_csrf;
+	uint8_t buf[32768];
+
+	for (;;) {
+		if (rewrite_ws_csrf) {
+			if (!ag_ws_relay_client_frame(cfd, ufd, upstream_csrf)) {
+				shutdown(ufd, SHUT_WR);
+				break;
+			}
+		} else {
+			ssize_t r = recv(cfd, buf, sizeof(buf), 0);
+			if (r < 0 && errno == EINTR) continue;
+			if (r <= 0 || !send_all(ufd, buf, (size_t)r)) {
+				shutdown(ufd, SHUT_WR);
+				break;
+			}
+		}
+	}
+	return NULL;
+}
+
 static void *ag_ws_splice_thread(void *arg) {
 	ag_ws_pair_t *pair = (ag_ws_pair_t *)arg;
-	int cfd = pair->cfd;
-	int ufd = pair->ufd;
-	bool rewrite_ws_csrf = pair->rewrite_ws_csrf;
+	ag_ws_pair_t ctx = *pair;
+	int cfd = ctx.cfd;
+	int ufd = ctx.ufd;
+	bool rewrite_ws_csrf = ctx.rewrite_ws_csrf;
 	char upstream_csrf[160];
-	snprintf(upstream_csrf, sizeof(upstream_csrf), "%s", pair->upstream_csrf);
+	snprintf(upstream_csrf, sizeof(upstream_csrf), "%s", ctx.upstream_csrf);
+	snprintf(ctx.upstream_csrf, sizeof(ctx.upstream_csrf), "%s", upstream_csrf);
 	free(pair);
 
 	struct timeval zero_tv;
@@ -17436,6 +17479,22 @@ static void *ag_ws_splice_thread(void *arg) {
 	ag_tune_socket_keepalive(ufd);
 
 	uint8_t buf[32768];
+	pthread_t c2u_tid;
+	/* Run cfd->ufd on its own thread so a partial client frame cannot block ufd->cfd pongs. */
+	if (pthread_create(&c2u_tid, NULL, ag_ws_splice_c2u_thread, &ctx) == 0) {
+		for (;;) {
+			ssize_t r = recv(ufd, buf, sizeof(buf), 0);
+			if (r < 0 && errno == EINTR) continue;
+			if (r <= 0 || !send_all(cfd, buf, (size_t)r)) break;
+		}
+		shutdown(cfd, SHUT_RDWR);
+		shutdown(ufd, SHUT_RDWR);
+		(void)pthread_join(c2u_tid, NULL);
+		close(ufd);
+		close(cfd);
+		return NULL;
+	}
+
 	struct pollfd fds[2];
 	fds[0].fd = cfd;
 	fds[0].events = POLLIN;

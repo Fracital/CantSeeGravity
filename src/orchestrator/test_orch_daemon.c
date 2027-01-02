@@ -1710,10 +1710,79 @@ int main(void) {
 		out_pay[out_plen] = '\0';
 		assert(strstr((const char *)out_pay, "00000000-1111-2222-3333-444444444444") != NULL);
 		assert(strstr((const char *)out_pay, "\"short\"") == NULL);
+
+		/* Control ping frame (0x9) and fragmented frame (FIN=0) pass through unchanged */
+		uint8_t ping_hdr[6] = { 0x89u, 0x82u, 0x11u, 0x22u, 0x33u, 0x44u };
+		uint8_t ping_pay[2] = { (uint8_t)('h' ^ 0x11u), (uint8_t)('i' ^ 0x22u) };
+		assert(send_all(cpair[0], ping_hdr, sizeof(ping_hdr)));
+		assert(send_all(cpair[0], ping_pay, sizeof(ping_pay)));
+		assert(ag_ws_relay_client_frame(cpair[1], upair[0], "00000000-1111-2222-3333-444444444444"));
+		uint8_t ctl_out[8];
+		assert(recv_exact_all(upair[1], ctl_out, 8u));
+		assert(ctl_out[0] == 0x89u && ctl_out[1] == 0x82u);
+		assert((ctl_out[6] ^ ctl_out[2]) == 'h' && (ctl_out[7] ^ ctl_out[3]) == 'i');
+
+		/* Invalid 64-bit payload length with MSB set is rejected */
+		uint8_t bad_len[10] = { 0x81u, 0xFFu, 0x80u, 0, 0, 0, 0, 0, 0, 1 };
+		assert(send_all(cpair[0], bad_len, sizeof(bad_len)));
+		assert(!ag_ws_relay_client_frame(cpair[1], upair[0], "00000000-1111-2222-3333-444444444444"));
+
 		close(cpair[0]);
 		close(cpair[1]);
 		close(upair[0]);
 		close(upair[1]);
+
+		/* Full-duplex splice: a partial client frame must not block upstream->client pong delivery,
+		 * and client SHUT_WR must let upstream drain its final frame. */
+		assert(socketpair(AF_UNIX, SOCK_STREAM, 0, cpair) == 0);
+		assert(socketpair(AF_UNIX, SOCK_STREAM, 0, upair) == 0);
+		ag_ws_pair_t *sp = (ag_ws_pair_t *)malloc(sizeof(ag_ws_pair_t));
+		assert(sp != NULL);
+		sp->cfd = cpair[1];
+		sp->ufd = upair[0];
+		sp->rewrite_ws_csrf = true;
+		snprintf(sp->upstream_csrf, sizeof(sp->upstream_csrf), "real-ls-uuid-9999");
+		pthread_t sp_tid;
+		assert(pthread_create(&sp_tid, NULL, ag_ws_splice_thread, sp) == 0);
+
+		const char *ping_json = "{\"streamId\":\"p1\",\"type\":\"ping\"}";
+		size_t pj_len = strlen(ping_json);
+		uint8_t pj_mask[4] = { 0x12u, 0x34u, 0x56u, 0x78u };
+		uint8_t pj_hdr[2] = { 0x81u, (uint8_t)(0x80u | pj_len) };
+		/* Send only the first 2 bytes of the client frame so c2u blocks mid-frame. */
+		assert(send_all(cpair[0], pj_hdr, 2u));
+
+		const uint8_t pong_frame[] = { 0x81u, 0x06u, 'p', 'o', 'n', 'g', '-', '1' };
+		assert(send_all(upair[1], pong_frame, sizeof(pong_frame)));
+		struct pollfd cpfd = { .fd = cpair[0], .events = POLLIN, .revents = 0 };
+		assert(poll(&cpfd, 1, 500) == 1 && (cpfd.revents & POLLIN) != 0);
+		uint8_t got_pong[8];
+		assert(recv_exact_all(cpair[0], got_pong, sizeof(got_pong)));
+		assert(memcmp(got_pong, pong_frame, sizeof(pong_frame)) == 0);
+
+		/* Finish the partial client frame and verify it arrives intact upstream. */
+		uint8_t pj_rest[128];
+		memcpy(pj_rest, pj_mask, 4u);
+		for (size_t i = 0u; i < pj_len; i++) pj_rest[4u + i] = (uint8_t)ping_json[i] ^ pj_mask[i & 3u];
+		assert(send_all(cpair[0], pj_rest, 4u + pj_len));
+		uint8_t got_cli_hdr[6];
+		assert(recv_exact_all(upair[1], got_cli_hdr, 6u));
+		assert(got_cli_hdr[0] == 0x81u && got_cli_hdr[1] == (uint8_t)(0x80u | pj_len));
+		uint8_t got_cli_pay[128];
+		assert(recv_exact_all(upair[1], got_cli_pay, pj_len));
+		for (size_t i = 0u; i < pj_len; i++) got_cli_pay[i] ^= got_cli_hdr[2u + (i & 3u)];
+		assert(memcmp(got_cli_pay, ping_json, pj_len) == 0);
+
+		/* Client half-close must propagate SHUT_WR upstream while still delivering final server frame. */
+		assert(shutdown(cpair[0], SHUT_WR) == 0);
+		const uint8_t final_pong[] = { 0x81u, 0x05u, 'f', 'i', 'n', 'a', 'l' };
+		assert(send_all(upair[1], final_pong, sizeof(final_pong)));
+		uint8_t got_final[7];
+		assert(recv_exact_all(cpair[0], got_final, sizeof(got_final)));
+		assert(memcmp(got_final, final_pong, sizeof(final_pong)) == 0);
+		close(upair[1]);
+		assert(pthread_join(sp_tid, NULL) == 0);
+		close(cpair[0]);
 
 		/* try_handle_ag_proxy strips stale client x-codeium-csrf-token and injects real LS token */
 		int srv = socket(AF_INET, SOCK_STREAM, 0);
