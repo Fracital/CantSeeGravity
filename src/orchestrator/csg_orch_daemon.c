@@ -22281,18 +22281,26 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				} else {
 					if (cfg.private_dir[0] == '/') {
 						(void)fj_mkdir_p_dir(cfg.private_dir);
-						if (proj_path[0] != '\0') {
-							fj_jail_meta_write(cfg.private_dir, cfg.name, proj_path);
-							struct stat pst;
-							if (stat(proj_path, &pst) == 0 && S_ISDIR(pst.st_mode)) {
-								char link_path[CSG_FJ_PATH_MAX];
-								int ln = snprintf(link_path, sizeof(link_path), "%s/project", cfg.private_dir);
-								if (ln > 0 && (size_t)ln < sizeof(link_path)) {
-									struct stat lst;
-									if (lstat(link_path, &lst) != 0) {
+						/* Always rewrite metadata so clearing projectPath updates .csg-jail.json. */
+						fj_jail_meta_write(cfg.private_dir, cfg.name, proj_path);
+						char link_path[CSG_FJ_PATH_MAX];
+						int ln = snprintf(link_path, sizeof(link_path), "%s/project", cfg.private_dir);
+						if (ln > 0 && (size_t)ln < sizeof(link_path)) {
+							struct stat lst;
+							bool link_exists = (lstat(link_path, &lst) == 0);
+							if (proj_path[0] != '\0') {
+								struct stat pst;
+								if (stat(proj_path, &pst) == 0 && S_ISDIR(pst.st_mode)) {
+									if (link_exists && S_ISLNK(lst.st_mode)) {
+										(void)unlink(link_path);
+										link_exists = false;
+									}
+									if (!link_exists) {
 										(void)symlink(proj_path, link_path);
 									}
 								}
+							} else if (link_exists && S_ISLNK(lst.st_mode)) {
+								(void)unlink(link_path);
 							}
 						}
 					}
