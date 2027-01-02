@@ -1128,6 +1128,184 @@ static void test_crc32_ieee(void) {
   }
 }
 
+static void test_fnv1a64(void) {
+  const uint64_t basis = 0xcbf29ce484222325ULL;
+  assert(csg_asm_fnv1a64(basis, (const uint8_t *)"", 0) == basis);
+  assert(csg_asm_fnv1a64(basis, (const uint8_t *)"a", 1) == 0xaf63dc4c8601ec8cULL);
+  assert(csg_asm_fnv1a64(basis, (const uint8_t *)"foobar", 6) == 0x85944171f73967e8ULL);
+
+  /* Incremental chaining */
+  uint64_t h = csg_asm_fnv1a64(basis, (const uint8_t *)"foo", 3);
+  h = csg_asm_fnv1a64(h, (const uint8_t *)"bar", 3);
+  assert(h == 0x85944171f73967e8ULL);
+}
+
+static void test_ascii_upper(void) {
+  uint8_t src[4160], dst[4160], ref[4160];
+
+  /* All 256 byte values exact match */
+  for (size_t i = 0; i < 256u; ++i) {
+    src[i] = (uint8_t)i;
+    ref[i] = (i >= 'a' && i <= 'z') ? (uint8_t)(i ^ 0x20u) : (uint8_t)i;
+  }
+  memset(dst, 0xa5, 256u);
+  csg_asm_ascii_upper(dst, src, 256u);
+  assert(memcmp(dst, ref, 256u) == 0);
+
+  /* Explicit boundary bytes around 'a' and 'z' */
+  uint8_t bnd[6] = {'`', 'a', 'm', 'z', '{', 0xe1};
+  uint8_t bnd_ref[6] = {'`', 'A', 'M', 'Z', '{', 0xe1};
+  csg_asm_ascii_upper(bnd, bnd, sizeof(bnd));
+  assert(memcmp(bnd, bnd_ref, sizeof(bnd)) == 0);
+
+  for (size_t off = 0; off < 8u; ++off) {
+    for (size_t len = 0; len <= 4099u; ++len) {
+      if (off > 0u && len > 128u && len < 4060u && (len % 97u) != 0u) {
+        continue;
+      }
+      for (size_t i = 0; i < len; ++i) {
+        uint8_t v = (uint8_t)((i * 29u + off * 7u) & 0xffu);
+        src[off + i] = v;
+        ref[i] = (v >= 'a' && v <= 'z') ? (uint8_t)(v ^ 0x20u) : v;
+      }
+      dst[off + len] = 0x5au;
+      csg_asm_ascii_upper(dst + off, src + off, len);
+      assert(memcmp(dst + off, ref, len) == 0);
+      assert(dst[off + len] == 0x5au);
+
+      /* In-place */
+      src[off + len] = 0x3cu;
+      csg_asm_ascii_upper(src + off, src + off, len);
+      assert(memcmp(src + off, ref, len) == 0);
+      assert(src[off + len] == 0x3cu);
+    }
+  }
+}
+
+static void test_count_byte(void) {
+  uint8_t buf[4160];
+  buf[0] = 0u;
+  assert(csg_asm_count_byte(buf, 0, 'a') == 0u);
+
+  for (size_t off = 0; off < 8u; ++off) {
+    for (size_t len = 0; len <= 4099u; ++len) {
+      if (off > 0u && len > 128u && len < 4060u && (len % 97u) != 0u) {
+        continue;
+      }
+      size_t expect = 0u;
+      for (size_t i = 0; i < len; ++i) {
+        uint8_t v = (uint8_t)((i * 13u + off * 5u) & 0xffu);
+        buf[off + i] = v;
+        if (v == 0x42u) {
+          ++expect;
+        }
+      }
+      buf[off + len] = 0x42u; /* canary after end must not be counted */
+      assert(csg_asm_count_byte(buf + off, len, 0x42u) == expect);
+    }
+  }
+
+  /* All matching and none matching */
+  memset(buf, 0xff, 256u);
+  assert(csg_asm_count_byte(buf, 256u, 0xffu) == 256u);
+  assert(csg_asm_count_byte(buf, 256u, 0x00u) == 0u);
+}
+
+static void test_trim_ascii_ws(void) {
+  size_t start = 999u;
+
+  /* Empty */
+  assert(csg_asm_trim_ascii_ws((const uint8_t *)"", 0u, &start) == 0u);
+  assert(start == 0u);
+
+  /* All whitespace */
+  start = 999u;
+  assert(csg_asm_trim_ascii_ws((const uint8_t *)" \t\r\n   \n", 8u, &start) == 0u);
+  assert(start == 0u);
+
+  /* No whitespace */
+  start = 999u;
+  assert(csg_asm_trim_ascii_ws((const uint8_t *)"hello", 5u, &start) == 5u);
+  assert(start == 0u);
+
+  /* Leading and trailing */
+  static const uint8_t s1[] = " \t\r\n  hello world \n\r\t ";
+  start = 999u;
+  size_t n1 = csg_asm_trim_ascii_ws(s1, sizeof(s1) - 1u, &start);
+  assert(start == 6u && n1 == 11u);
+  assert(memcmp(s1 + start, "hello world", 11u) == 0);
+
+  /* Non-trimmed control chars (e.g. \v = 0x0b, \f = 0x0c) stay intact */
+  static const uint8_t s2[] = " \vabc\f ";
+  start = 999u;
+  size_t n2 = csg_asm_trim_ascii_ws(s2, sizeof(s2) - 1u, &start);
+  assert(start == 1u && n2 == 5u);
+
+  /* NULL out_start allowed */
+  assert(csg_asm_trim_ascii_ws(s1, sizeof(s1) - 1u, NULL) == 11u);
+}
+
+static void test_common_prefix(void) {
+  uint8_t a[4160], b[4160];
+  memset(a, 'X', sizeof(a));
+  memset(b, 'X', sizeof(b));
+
+  assert(csg_asm_common_prefix(a, 0u, b, 0u) == 0u);
+  assert(csg_asm_common_prefix(a, 0u, b, 100u) == 0u);
+  assert(csg_asm_common_prefix(a, 100u, b, 0u) == 0u);
+  assert(csg_asm_common_prefix(a, 37u, b, 99u) == 37u);
+  assert(csg_asm_common_prefix(a, 99u, b, 37u) == 37u);
+
+  /* Differ at every position 0..199 across 32-byte AVX2 boundaries */
+  for (size_t pos = 0; pos < 200u; ++pos) {
+    b[pos] = 'Y';
+    assert(csg_asm_common_prefix(a, 200u, b, 200u) == pos);
+    assert(csg_asm_common_prefix(a, pos, b, 200u) == pos);
+    assert(csg_asm_common_prefix(a, 200u, b, pos + 1u) == pos);
+    b[pos] = 'X';
+  }
+  assert(csg_asm_common_prefix(a, 4099u, b, 4099u) == 4099u);
+  b[4098u] = 'Z';
+  assert(csg_asm_common_prefix(a, 4099u, b, 4099u) == 4098u);
+}
+
+static void test_memmem_avx2(void) {
+  const uint8_t hay[] =
+      "Header-One: value1\r\n"
+      "Another-Long-Header: abcdefghijklmnopqrstuvwxyz0123456789\r\n"
+      "Content-Type: application/json\r\n"
+      "X-End-Marker: TAIL";
+  size_t hlen = sizeof(hay) - 1u;
+
+  /* Empty needle returns haystack */
+  assert(csg_asm_memmem_avx2(hay, hlen, (const uint8_t *)"", 0) == hay);
+  assert(csg_asm_memmem_avx2(hay, 0, (const uint8_t *)"", 0) == hay);
+
+  /* Needle longer than haystack */
+  assert(csg_asm_memmem_avx2((const uint8_t *)"abc", 3, (const uint8_t *)"abcd", 4) == NULL);
+
+  /* Start, mid (>32B AVX2 path), and end exact matches */
+  assert(csg_asm_memmem_avx2(hay, hlen, (const uint8_t *)"Header-One:", 11) == hay);
+  assert(csg_asm_memmem_avx2(hay, hlen, (const uint8_t *)"header-one:", 11) == NULL);
+  const uint8_t *p = csg_asm_memmem_avx2(hay, hlen, (const uint8_t *)"Content-Type:", 13);
+  assert(p != NULL && memcmp(p, "Content-Type:", 13) == 0);
+  const uint8_t *endp = csg_asm_memmem_avx2(hay, hlen, (const uint8_t *)"X-End-Marker: TAIL", 18);
+  assert(endp != NULL && endp + 18 == hay + hlen);
+
+  /* Single-byte needle */
+  assert(csg_asm_memmem_avx2(hay, hlen, (const uint8_t *)"C", 1) == p);
+  assert(csg_asm_memmem_avx2(hay, hlen, (const uint8_t *)"~", 1) == NULL);
+
+  /* Boundary sweep across 32-byte vector edges */
+  uint8_t big[128];
+  for (size_t pos = 0; pos + 6u <= sizeof(big); ++pos) {
+    memset(big, 'x', sizeof(big));
+    memcpy(big + pos, "AbCdEf", 6);
+    assert(csg_asm_memmem_avx2(big, sizeof(big), (const uint8_t *)"AbCdEf", 6) == big + pos);
+    assert(csg_asm_memmem_avx2(big, sizeof(big), (const uint8_t *)"abcdef", 6) == NULL);
+  }
+}
+
 static void run_benchmarks(void) {
   const size_t sz = 1024u * 1024u; /* 1 MiB working buffer */
   uint8_t *buf = (uint8_t *)malloc(sz);
@@ -1473,6 +1651,95 @@ static void run_benchmarks(void) {
     printf("BENCH crc32_ieee:     %.2f GB/s (%.3f s, crc=0x%08x)\n", gb / dt, dt, crc);
   }
 
+  /* fnv1a64 benchmark: 256 MiB */
+  {
+    const size_t iters = 256u;
+    uint64_t h = 0xcbf29ce484222325ULL;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      h = csg_asm_fnv1a64(h, buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH fnv1a64:        %.2f GB/s (%.3f s, hash=0x%016llx)\n",
+           gb / dt, dt, (unsigned long long)h);
+  }
+
+  /* ascii_upper benchmark: 1024 MiB (in-place) */
+  {
+    memset(buf, 'a', sz);
+    const size_t iters = 1024u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      csg_asm_ascii_upper(buf, buf, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH ascii_upper:    %.2f GB/s (%.3f s, byte0=0x%02x)\n", gb / dt, dt, buf[0]);
+  }
+
+  /* count_byte benchmark: 1024 MiB */
+  {
+    memset(buf, 'A', sz);
+    const size_t iters = 1024u;
+    size_t sink = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_count_byte(buf, sz, 'A');
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH count_byte:     %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, sink);
+  }
+
+  /* trim_ascii_ws benchmark: 1024 MiB (all whitespace) */
+  {
+    memset(buf, ' ', sz);
+    const size_t iters = 1024u;
+    size_t sink = 0u;
+    size_t st = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_trim_ascii_ws(buf, sz, &st);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH trim_ascii_ws:  %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, sink);
+  }
+
+  /* common_prefix benchmark: 1024 MiB (equal buffers) */
+  {
+    uint8_t *other = (uint8_t *)malloc(sz);
+    assert(other != NULL);
+    memset(buf, 'P', sz);
+    memset(other, 'P', sz);
+    const size_t iters = 1024u;
+    size_t sink = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += csg_asm_common_prefix(buf, sz, other, sz);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH common_prefix:  %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, sink);
+    free(other);
+  }
+
+  /* memmem_avx2 benchmark: 1024 MiB (miss, full scan) */
+  {
+    memset(buf, 'H', sz);
+    static const uint8_t needle[] = "Content-Length:";
+    const size_t iters = 1024u;
+    uintptr_t sink = 0u;
+    double t0 = now_sec();
+    for (size_t i = 0; i < iters; ++i) {
+      sink += (uintptr_t)csg_asm_memmem_avx2(buf, sz, needle, sizeof(needle) - 1u);
+    }
+    double dt = now_sec() - t0;
+    double gb = ((double)iters * (double)sz) / 1e9;
+    printf("BENCH memmem_avx2:    %.2f GB/s (%.3f s, sink=%zu)\n", gb / dt, dt, (size_t)sink);
+  }
+
   free(buf);
 }
 
@@ -1551,7 +1818,25 @@ int main(void) {
   test_crc32_ieee();
   printf("PASS crc32_ieee\n");
 
+  test_fnv1a64();
+  printf("PASS fnv1a64\n");
+
+  test_ascii_upper();
+  printf("PASS ascii_upper\n");
+
+  test_count_byte();
+  printf("PASS count_byte\n");
+
+  test_trim_ascii_ws();
+  printf("PASS trim_ascii_ws\n");
+
+  test_common_prefix();
+  printf("PASS common_prefix\n");
+
+  test_memmem_avx2();
+  printf("PASS memmem_avx2\n");
+
   run_benchmarks();
-  printf("ALL 24 ASM KERNEL TESTS PASSED\n");
+  printf("ALL 30 ASM KERNEL TESTS PASSED\n");
   return 0;
 }

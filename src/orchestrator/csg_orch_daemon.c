@@ -317,7 +317,8 @@ static sqlite3 *worker_acquire_ro_db(const char *db_path, bool *out_owned) {
 				worker_state_close_db(ws);
 				return NULL;
 			}
-			sqlite3_busy_timeout(ws->ro_db, 5000);
+			sqlite3_busy_timeout(ws->ro_db, 3000);
+			(void)sqlite3_exec(ws->ro_db, "PRAGMA busy_timeout=3000;", NULL, NULL, NULL);
 			snprintf(ws->ro_db_path, sizeof(ws->ro_db_path), "%s", db_path);
 		}
 		return ws->ro_db;
@@ -327,7 +328,8 @@ static sqlite3 *worker_acquire_ro_db(const char *db_path, bool *out_owned) {
 		if (db) sqlite3_close(db);
 		return NULL;
 	}
-	sqlite3_busy_timeout(db, 5000);
+	sqlite3_busy_timeout(db, 3000);
+	(void)sqlite3_exec(db, "PRAGMA busy_timeout=3000;", NULL, NULL, NULL);
 	if (out_owned) *out_owned = true;
 	return db;
 }
@@ -336,6 +338,17 @@ static void worker_release_ro_db(sqlite3 *db, bool owned) {
 	if (owned && db) {
 		sqlite3_close(db);
 	}
+}
+
+static bool csg_conv_db_path(char *out, size_t cap);
+
+static sqlite3 *csg_get_ro_summaries_db(bool *out_owned) {
+	char db_path[1024];
+	if (!csg_conv_db_path(db_path, sizeof(db_path))) {
+		if (out_owned) *out_owned = false;
+		return NULL;
+	}
+	return worker_acquire_ro_db(db_path, out_owned);
 }
 
 static bool http_strcasestr_token(const char *hay, const char *needle) {
@@ -6593,12 +6606,9 @@ static size_t render_mentions_json(
 	uint32_t count = 0u;
 
 	/* 1. Conversations from conversation_summaries.db */
-	char db_path_m[1024];
-	(void)csg_conv_db_path(db_path_m, sizeof(db_path_m));
-	sqlite3 *db = NULL;
-	if (sqlite3_open_v2(db_path_m,
-	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 5000);
+	bool db_owned = false;
+	sqlite3 *db = csg_get_ro_summaries_db(&db_owned);
+	if (db) {
 		const char *sql =
 			"SELECT conversation_id, COALESCE(title,''), COALESCE(workspace_uris,''), COALESCE(status,'') "
 			"FROM conversation_summaries "
@@ -6617,7 +6627,7 @@ static size_t render_mentions_json(
 			}
 			sqlite3_finalize(stmt);
 		}
-		sqlite3_close(db);
+		worker_release_ro_db(db, db_owned);
 	}
 
 	/* 2. Projects under /home/dev/src/ */
@@ -7142,12 +7152,9 @@ static bool conversation_exists_any(const char *conv_id_in) {
 		return true;
 	}
 	bool found = false;
-	char db_path_e[1024];
-	(void)csg_conv_db_path(db_path_e, sizeof(db_path_e));
-	sqlite3 *db = NULL;
-	if (sqlite3_open_v2(db_path_e,
-	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 5000);
+	bool db_owned = false;
+	sqlite3 *db = csg_get_ro_summaries_db(&db_owned);
+	if (db) {
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(
 			db,
@@ -7157,7 +7164,7 @@ static bool conversation_exists_any(const char *conv_id_in) {
 			if (sqlite3_step(stmt) == SQLITE_ROW) found = true;
 			sqlite3_finalize(stmt);
 		}
-		sqlite3_close(db);
+		worker_release_ro_db(db, db_owned);
 	}
 	return found;
 }
@@ -7172,12 +7179,9 @@ static size_t render_single_conversation_json(const char *conv_id_in, char *out,
 	int step_count = 0;
 	bool found = false;
 
-	char db_path_s[1024];
-	(void)csg_conv_db_path(db_path_s, sizeof(db_path_s));
-	sqlite3 *db = NULL;
-	if (sqlite3_open_v2(db_path_s,
-	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 5000);
+	bool db_owned = false;
+	sqlite3 *db = csg_get_ro_summaries_db(&db_owned);
+	if (db) {
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(
 			db,
@@ -7202,7 +7206,7 @@ static size_t render_single_conversation_json(const char *conv_id_in, char *out,
 			}
 			sqlite3_finalize(stmt);
 		}
-		sqlite3_close(db);
+		worker_release_ro_db(db, db_owned);
 	}
 	if (!found) {
 		char bdir[384];
@@ -9970,12 +9974,9 @@ static void resolve_conv_workspace_dir(const char *conv_id, char *out_dir, size_
 		snprintf(out_dir, cap, ".");
 	}
 	if (!conv_id || conv_id[0] == '\0') return;
-	char db_path_w[1024];
-	(void)csg_conv_db_path(db_path_w, sizeof(db_path_w));
-	sqlite3 *db = NULL;
-	if (sqlite3_open_v2(db_path_w,
-	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 5000);
+	bool db_owned = false;
+	sqlite3 *db = csg_get_ro_summaries_db(&db_owned);
+	if (db) {
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(
 			db,
@@ -10006,7 +10007,7 @@ static void resolve_conv_workspace_dir(const char *conv_id, char *out_dir, size_
 			}
 			sqlite3_finalize(stmt);
 		}
-		sqlite3_close(db);
+		worker_release_ro_db(db, db_owned);
 	}
 }
 
@@ -11518,13 +11519,9 @@ static size_t render_overview_json_ext(
 
 	uint32_t sub_total = 0u, sub_running = 0u, sub_waiting = 0u;
 	uint32_t db_total_count = 0u, db_running_count = 0u, db_waiting_count = 0u;
-	char db_path_o[1024];
-	(void)csg_conv_db_path(db_path_o, sizeof(db_path_o));
-	sqlite3 *db = NULL;
-	if (conv_id[0] != '\0' &&
-	    sqlite3_open_v2(db_path_o,
-	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 5000);
+	bool db_owned = false;
+	sqlite3 *db = (conv_id[0] != '\0') ? csg_get_ro_summaries_db(&db_owned) : NULL;
+	if (db) {
 		const char *cnt_sql =
 			"SELECT COUNT(*), "
 			"SUM(CASE WHEN status LIKE '%RUNNING%' AND COALESCE(killed, 0) = 0 THEN 1 ELSE 0 END), "
@@ -11579,7 +11576,7 @@ static size_t render_overview_json_ext(
 			}
 			sqlite3_finalize(stmt);
 		}
-		sqlite3_close(db);
+		worker_release_ro_db(db, db_owned);
 	}
 	free(members_buf);
 	/* Also include any in-memory daemon subagents */
@@ -12938,11 +12935,9 @@ static void swr_resolve_snapshot_conv_id(const char *conv_id_in, char *conv_id, 
 		snprintf(conv_id, cap, "%.79s", conv_id_in);
 		return;
 	}
-	sqlite3 *db = NULL;
-	char db_path_buf[1024];
-	if (csg_conv_db_path(db_path_buf, sizeof(db_path_buf)) &&
-	    sqlite3_open_v2(db_path_buf, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 5000);
+	bool db_owned = false;
+	sqlite3 *db = csg_get_ro_summaries_db(&db_owned);
+	if (db) {
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(
 			db,
@@ -12956,7 +12951,7 @@ static void swr_resolve_snapshot_conv_id(const char *conv_id_in, char *conv_id, 
 			}
 			sqlite3_finalize(stmt);
 		}
-		sqlite3_close(db);
+		worker_release_ro_db(db, db_owned);
 	}
 	if (conv_id[0] == '\0') snprintf(conv_id, cap, "active");
 }
@@ -19545,6 +19540,274 @@ static bool try_serve_wasm_module(
 	return true;
 }
 
+static const uint8_t *csg_grep_find_mem(const uint8_t *hay, size_t hlen,
+                                        const uint8_t *needle, size_t nlen,
+                                        bool case_sensitive) {
+	if (!hay || !needle || nlen == 0u || hlen < nlen) return NULL;
+	if (!case_sensitive) {
+#ifdef CSG_HAVE_ASM
+		return csg_asm_strcasestr_ascii(hay, hlen, needle, nlen);
+#else
+		for (size_t i = 0u; i + nlen <= hlen; i++) {
+			size_t j = 0u;
+			while (j < nlen &&
+			       tolower((unsigned char)hay[i + j]) == tolower((unsigned char)needle[j])) {
+				j++;
+			}
+			if (j == nlen) return hay + i;
+		}
+		return NULL;
+#endif
+	}
+#ifdef CSG_HAVE_ASM
+	return csg_asm_memmem_avx2(hay, hlen, needle, nlen);
+#else
+	for (size_t i = 0u; i + nlen <= hlen; i++) {
+		if (hay[i] == needle[0] && memcmp(hay + i, needle, nlen) == 0) {
+			return hay + i;
+		}
+	}
+	return NULL;
+#endif
+}
+
+static size_t csg_grep_count_byte(const uint8_t *buf, size_t len, uint8_t byte) {
+	if (!buf || len == 0u) return 0u;
+#ifdef CSG_HAVE_ASM
+	return csg_asm_count_byte(buf, len, byte);
+#else
+	size_t n = 0u;
+	for (size_t i = 0u; i < len; i++) {
+		if (buf[i] == byte) n++;
+	}
+	return n;
+#endif
+}
+
+typedef struct csg_grep_ctx {
+	const uint8_t *needle;
+	size_t nlen;
+	bool case_sensitive;
+	int max_matches;
+	int match_count;
+	int scanned_files;
+	bool truncated;
+	char *out;
+	size_t cap;
+	size_t pos;
+} csg_grep_ctx_t;
+
+static bool csg_grep_should_skip_dir(const char *name) {
+	if (!name || name[0] == '\0') return true;
+	if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0) return true;
+	if (strcmp(name, ".git") == 0) return true;
+	if (strcmp(name, "node_modules") == 0) return true;
+	if (strcmp(name, "build") == 0) return true;
+	if (strcmp(name, "target") == 0) return true;
+	return false;
+}
+
+static bool csg_grep_is_allowed_root(const char *resolved) {
+	if (!resolved || resolved[0] != '/') return false;
+	if (strncmp(resolved, "/home/dev/", 10u) == 0 || strcmp(resolved, "/home/dev") == 0) {
+		return true;
+	}
+	char active_ws[1024] = "";
+	const char *env_ws = getenv("CSG_WORKSPACE_ROOT");
+	if (env_ws && env_ws[0] == '/' && strstr(env_ws, "..") == NULL) {
+		char ws_real[PATH_MAX];
+		if (realpath(env_ws, ws_real) != NULL) {
+			size_t wlen = strlen(ws_real);
+			if (wlen > 0u && strncmp(resolved, ws_real, wlen) == 0 &&
+			    (resolved[wlen] == '\0' || resolved[wlen] == '/')) {
+				return true;
+			}
+		}
+	}
+	if (getcwd(active_ws, sizeof(active_ws)) != NULL && active_ws[0] == '/') {
+		size_t wlen = strlen(active_ws);
+		if (wlen > 1u && strncmp(resolved, active_ws, wlen) == 0 &&
+		    (resolved[wlen] == '\0' || resolved[wlen] == '/')) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static void csg_grep_scan_file(csg_grep_ctx_t *ctx, const char *path) {
+	if (!ctx || ctx->truncated || ctx->match_count >= ctx->max_matches) return;
+	struct stat st;
+	if (lstat(path, &st) != 0 || !S_ISREG(st.st_mode)) return;
+	if (st.st_size <= 0 || (uint64_t)st.st_size > (2u * 1024u * 1024u)) return;
+
+	int fd = open(path, O_RDONLY);
+	if (fd < 0) return;
+
+	size_t fsz = (size_t)st.st_size;
+	uint8_t *buf = (uint8_t *)malloc(fsz + 1u);
+	if (!buf) {
+		close(fd);
+		return;
+	}
+
+	size_t got = 0u;
+	while (got < fsz) {
+		ssize_t r = read(fd, buf + got, fsz - got);
+		if (r <= 0) break;
+		got += (size_t)r;
+	}
+	close(fd);
+	if (got == 0u) {
+		free(buf);
+		return;
+	}
+	buf[got] = '\0';
+
+	/* Skip binary files containing a NUL byte in the first 512 bytes. */
+	size_t probe = got < 512u ? got : 512u;
+	if (memchr(buf, '\0', probe) != NULL) {
+		free(buf);
+		return;
+	}
+
+	ctx->scanned_files++;
+
+	size_t off = 0u;
+	while (off + ctx->nlen <= got) {
+		const uint8_t *hit = csg_grep_find_mem(buf + off, got - off,
+		                                       ctx->needle, ctx->nlen,
+		                                       ctx->case_sensitive);
+		if (!hit) break;
+		size_t match_off = (size_t)(hit - buf);
+		size_t line_no = csg_grep_count_byte(buf, match_off, (uint8_t)'\n') + 1u;
+
+		/* Find start and end of the matched line for col and preview. */
+		size_t line_start = match_off;
+		while (line_start > 0u && buf[line_start - 1u] != '\n') line_start--;
+		size_t line_end = match_off + ctx->nlen;
+		while (line_end < got && buf[line_end] != '\n' && buf[line_end] != '\r') line_end++;
+		size_t col_no = (match_off - line_start) + 1u;
+
+		char raw_preview[240];
+		size_t plen = line_end - line_start;
+		if (plen >= sizeof(raw_preview)) plen = sizeof(raw_preview) - 1u;
+		memcpy(raw_preview, buf + line_start, plen);
+		raw_preview[plen] = '\0';
+
+		char esc_file[1024];
+		char esc_preview[512];
+		json_escape_into(path, esc_file, sizeof(esc_file));
+		json_escape_into(raw_preview, esc_preview, sizeof(esc_preview));
+
+		if (ctx->pos + strlen(esc_file) + strlen(esc_preview) + 128u >= ctx->cap) {
+			ctx->truncated = true;
+			break;
+		}
+		int n = snprintf(
+			ctx->out + ctx->pos, ctx->cap - ctx->pos,
+			"%s{\"file\":\"%s\",\"line\":%zu,\"col\":%zu,\"preview\":\"%s\"}",
+			ctx->match_count > 0 ? "," : "",
+			esc_file, line_no, col_no, esc_preview);
+		if (n < 0 || (size_t)n >= ctx->cap - ctx->pos) {
+			ctx->truncated = true;
+			break;
+		}
+		ctx->pos += (size_t)n;
+		ctx->match_count++;
+		if (ctx->match_count >= ctx->max_matches) {
+			ctx->truncated = true;
+			break;
+		}
+		/* Advance past the end of this line to avoid duplicate hits on one line. */
+		off = (line_end < got) ? (line_end + 1u) : got;
+	}
+
+	free(buf);
+}
+
+static void csg_grep_walk_dir(csg_grep_ctx_t *ctx, const char *dir_path, int depth) {
+	if (!ctx || ctx->truncated || depth > 8) return;
+	DIR *d = opendir(dir_path);
+	if (!d) return;
+	struct dirent *ent;
+	while (!ctx->truncated && (ent = readdir(d)) != NULL) {
+		if (csg_grep_should_skip_dir(ent->d_name)) continue;
+		char child[PATH_MAX];
+		int wn = snprintf(child, sizeof(child), "%s/%s", dir_path, ent->d_name);
+		if (wn <= 0 || (size_t)wn >= sizeof(child)) continue;
+		struct stat st;
+		if (lstat(child, &st) != 0) continue;
+		if (S_ISDIR(st.st_mode)) {
+			if (depth < 8) {
+				csg_grep_walk_dir(ctx, child, depth + 1);
+			}
+		} else if (S_ISREG(st.st_mode)) {
+			csg_grep_scan_file(ctx, child);
+		}
+	}
+	closedir(d);
+}
+
+static int handle_workspace_grep_json(const char *body, char *out, size_t cap) {
+	if (!out || cap < 128u) return 500;
+	char root_in[PATH_MAX] = "";
+	char pattern[512] = "";
+	bool case_sensitive = false;
+	int max_matches = 200;
+	extract_json_str(body ? body : "", "root", root_in, sizeof(root_in));
+	extract_json_str(body ? body : "", "pattern", pattern, sizeof(pattern));
+	extract_json_bool(body ? body : "", "caseSensitive", &case_sensitive);
+	extract_json_int(body ? body : "", "maxMatches", &max_matches);
+	if (max_matches < 1) max_matches = 1;
+	if (max_matches > 200) max_matches = 200;
+
+	if (root_in[0] == '\0' || pattern[0] == '\0') {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"missing_root_or_pattern\"}");
+		return 400;
+	}
+	if (strstr(root_in, "..") != NULL) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"invalid_root_traversal\"}");
+		return 400;
+	}
+	char resolved[PATH_MAX];
+	if (realpath(root_in, resolved) == NULL) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"root_not_found\"}");
+		return 400;
+	}
+	struct stat rst;
+	if (stat(resolved, &rst) != 0 || !S_ISDIR(rst.st_mode)) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"root_not_directory\"}");
+		return 400;
+	}
+	if (!csg_grep_is_allowed_root(resolved)) {
+		snprintf(out, cap, "{\"ok\":false,\"error\":\"root_forbidden\"}");
+		return 403;
+	}
+
+	csg_grep_ctx_t ctx;
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.needle = (const uint8_t *)pattern;
+	ctx.nlen = strlen(pattern);
+	ctx.case_sensitive = case_sensitive;
+	ctx.max_matches = max_matches;
+	ctx.out = out;
+	ctx.cap = cap;
+	int hlen = snprintf(out, cap, "{\"ok\":true,\"matches\":[");
+	if (hlen < 0 || (size_t)hlen >= cap) return 500;
+	ctx.pos = (size_t)hlen;
+
+	csg_grep_walk_dir(&ctx, resolved, 0);
+
+	if (ctx.pos + 96u >= cap) {
+		ctx.truncated = true;
+		if (cap > 96u) ctx.pos = cap - 96u;
+	}
+	snprintf(out + ctx.pos, cap - ctx.pos,
+	         "],\"scannedFiles\":%d,\"truncated\":%s}",
+	         ctx.scanned_files, ctx.truncated ? "true" : "false");
+	return 200;
+}
+
 static void send_asm_caps_json(int cfd, bool is_head) {
 #ifdef CSG_HAVE_ASM
 	uint32_t caps = csg_asm_caps();
@@ -19556,7 +19819,7 @@ static void send_asm_caps_json(int cfd, bool is_head) {
 	int blen = snprintf(
 		body, sizeof(body),
 		"{\"ok\":true,\"asm\":true,\"caps\":%u,\"avx2\":%s,\"shani\":%s,\"sse42\":%s,\"aesni\":%s,"
-		"\"kernels\":24,\"wasmModules\":15}",
+		"\"kernels\":30,\"wasmModules\":18}",
 		(unsigned)caps,
 		avx2 ? "true" : "false",
 		shani ? "true" : "false",
@@ -19565,7 +19828,7 @@ static void send_asm_caps_json(int cfd, bool is_head) {
 #else
 	static const char body[] =
 		"{\"ok\":true,\"asm\":false,\"caps\":0,\"avx2\":false,\"shani\":false,\"sse42\":false,\"aesni\":false,"
-		"\"kernels\":24,\"wasmModules\":15}";
+		"\"kernels\":30,\"wasmModules\":18}";
 	int blen = (int)(sizeof(body) - 1u);
 #endif
 	if (blen < 0) blen = 0;
@@ -25166,6 +25429,11 @@ static void handle_client_fd_locked_impl(int cfd, const char *method, const char
 					}
 				}
 			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/workspace/grep") == 0) {
+			int gstatus = handle_workspace_grep_json(body, out_buf, out_buf_cap);
+			send_json(cfd, gstatus,
+			          gstatus == 200 ? "OK" : (gstatus == 403 ? "Forbidden" : (gstatus == 400 ? "Bad Request" : "Internal Server Error")),
+			          out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/schedules") == 0) {
 			render_schedules_json(out_buf, out_buf_cap);
 			send_json(cfd, 200, "OK", out_buf);

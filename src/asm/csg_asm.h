@@ -45,6 +45,14 @@ size_t csg_asm_sse_find_event_end(const uint8_t *buf, size_t len);
 int csg_asm_memeq_avx2(const uint8_t *a, const uint8_t *b, size_t len);
 size_t csg_asm_json_escape_len(const uint8_t *src, size_t len);
 uint32_t csg_asm_crc32_ieee(uint32_t init, const uint8_t *buf, size_t len);
+/* Standard FNV-1a 64-bit offset basis: 0xcbf29ce484222325ULL */
+uint64_t csg_asm_fnv1a64(uint64_t init, const uint8_t *buf, size_t len);
+void csg_asm_ascii_upper(uint8_t *dst, const uint8_t *src, size_t len);
+size_t csg_asm_count_byte(const uint8_t *buf, size_t len, uint8_t byte);
+size_t csg_asm_trim_ascii_ws(const uint8_t *buf, size_t len, size_t *out_start);
+size_t csg_asm_common_prefix(const uint8_t *a, size_t alen, const uint8_t *b, size_t blen);
+const uint8_t *csg_asm_memmem_avx2(const uint8_t *haystack, size_t hlen,
+                                  const uint8_t *needle, size_t nlen);
 
 #else
 
@@ -669,6 +677,97 @@ static inline uint32_t csg_asm_crc32_ieee(uint32_t init, const uint8_t *buf, siz
     }
   }
   return ~crc;
+}
+
+/* Standard FNV-1a 64-bit offset basis: 0xcbf29ce484222325ULL */
+static inline uint64_t csg_asm_fnv1a64(uint64_t init, const uint8_t *buf, size_t len) {
+  uint64_t h = init;
+  for (size_t i = 0u; i < len; ++i) {
+    h ^= (uint64_t)buf[i];
+    h *= 0x100000001b3ULL;
+  }
+  return h;
+}
+
+static inline void csg_asm_ascii_upper(uint8_t *dst, const uint8_t *src, size_t len) {
+  for (size_t i = 0u; i < len; ++i) {
+    uint8_t c = src[i];
+    if (c >= (uint8_t)'a' && c <= (uint8_t)'z') {
+      c = (uint8_t)(c ^ 0x20u);
+    }
+    dst[i] = c;
+  }
+}
+
+static inline size_t csg_asm_count_byte(const uint8_t *buf, size_t len, uint8_t byte) {
+  size_t count = 0u;
+  for (size_t i = 0u; i < len; ++i) {
+    if (buf[i] == byte) {
+      ++count;
+    }
+  }
+  return count;
+}
+
+static inline int csg_asm__is_ascii_ws(uint8_t c) {
+  return c == (uint8_t)' ' || c == (uint8_t)'\t' ||
+         c == (uint8_t)'\r' || c == (uint8_t)'\n';
+}
+
+static inline size_t csg_asm_trim_ascii_ws(const uint8_t *buf, size_t len, size_t *out_start) {
+  size_t start = 0u;
+  while (start < len && csg_asm__is_ascii_ws(buf[start])) {
+    ++start;
+  }
+  if (start == len) {
+    if (out_start != NULL) {
+      *out_start = 0u;
+    }
+    return 0u;
+  }
+  size_t end = len;
+  while (end > start && csg_asm__is_ascii_ws(buf[end - 1u])) {
+    --end;
+  }
+  if (out_start != NULL) {
+    *out_start = start;
+  }
+  return end - start;
+}
+
+static inline size_t csg_asm_common_prefix(const uint8_t *a, size_t alen,
+                                           const uint8_t *b, size_t blen) {
+  size_t n = (alen < blen) ? alen : blen;
+  for (size_t i = 0u; i < n; ++i) {
+    if (a[i] != b[i]) {
+      return i;
+    }
+  }
+  return n;
+}
+
+static inline const uint8_t *csg_asm_memmem_avx2(const uint8_t *haystack, size_t hlen,
+                                                 const uint8_t *needle, size_t nlen) {
+  if (nlen == 0u) {
+    return haystack;
+  }
+  if (nlen > hlen) {
+    return NULL;
+  }
+  size_t last = hlen - nlen;
+  uint8_t first = needle[0];
+  for (size_t i = 0u; i <= last; ++i) {
+    if (haystack[i] == first) {
+      size_t j = 1u;
+      while (j < nlen && haystack[i + j] == needle[j]) {
+        ++j;
+      }
+      if (j == nlen) {
+        return haystack + i;
+      }
+    }
+  }
+  return NULL;
 }
 
 #endif /* defined(__x86_64__) || defined(_M_X64) */

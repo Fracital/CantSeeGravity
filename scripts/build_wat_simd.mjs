@@ -33,6 +33,9 @@ const MODULES = [
   "dm_json_simd",
   "dm_crc32_simd",
   "dm_hex_simd",
+  "dm_fnv_simd",
+  "dm_line_simd",
+  "dm_grep_simd",
 ];
 
 const enc = new TextEncoder();
@@ -1881,6 +1884,280 @@ async function testHex(wasmBytes) {
   };
 }
 
+async function testFnv(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, fnv1a32, fnv1a64 } = instance.exports;
+  ensureMem(memory, 262144);
+
+  const refFnv32 = (bytes, init = 0x811c9dc5) => {
+    let h = init >>> 0;
+    for (let i = 0; i < bytes.length; i++) {
+      h = Math.imul(h ^ bytes[i], 0x01000193) >>> 0;
+    }
+    return h;
+  };
+  const refFnv64 = (bytes, init = 0xcbf29ce484222325n) => {
+    let h = BigInt.asUintN(64, init);
+    const prime = 0x00000100000001b3n;
+    for (let i = 0; i < bytes.length; i++) {
+      h = BigInt.asUintN(64, (h ^ BigInt(bytes[i])) * prime);
+    }
+    return h;
+  };
+
+  // Canonical FNV-1a vectors.
+  const foobar = enc.encode("foobar");
+  const foobarVecs = [
+    ["", 0x811c9dc5, 0xcbf29ce484222325n],
+    ["a", 0xe40c292c, 0xaf63dc4c8601ec8cn],
+    ["foobar", 0xbf9cf968, 0x85944171f73967e8n],
+  ];
+  for (let align = 0; align < 16; align++) {
+    for (const [str, exp32, exp64] of foobarVecs) {
+      const b = enc.encode(str);
+      const ptr = 1024 + align;
+      writeBytes(memory, ptr, b);
+      assert.equal(fnv1a32(0x811c9dc5, ptr, b.length) >>> 0, exp32, `fnv1a32 vec=${str} align=${align}`);
+      assert.equal(
+        BigInt.asUintN(64, fnv1a64(BigInt.asIntN(64, 0xcbf29ce484222325n), ptr, b.length)),
+        exp64,
+        `fnv1a64 vec=${str} align=${align}`,
+      );
+      tests += 2;
+    }
+  }
+
+  // Boundary sweep 0..128 bytes across alignments.
+  for (let len = 0; len <= 128; len++) {
+    const data = new Uint8Array(len);
+    for (let i = 0; i < len; i++) data[i] = (i * 67 + 13) & 0xff;
+    const ptr = 1024 + (len & 15);
+    writeBytes(memory, ptr, data);
+    assert.equal(fnv1a32(0x811c9dc5, ptr, len) >>> 0, refFnv32(data), `fnv1a32 len=${len}`);
+    assert.equal(
+      BigInt.asUintN(64, fnv1a64(BigInt.asIntN(64, 0xcbf29ce484222325n), ptr, len)),
+      refFnv64(data),
+      `fnv1a64 len=${len}`,
+    );
+    tests += 2;
+  }
+
+  // Streaming chunk equivalence.
+  {
+    const full = new Uint8Array(503);
+    for (let i = 0; i < full.length; i++) full[i] = (i * 43 + 9) & 0xff;
+    const ptr = 1024;
+    writeBytes(memory, ptr, full);
+    const full32 = fnv1a32(0x811c9dc5, ptr, full.length) >>> 0;
+    const full64 = BigInt.asUintN(64, fnv1a64(BigInt.asIntN(64, 0xcbf29ce484222325n), ptr, full.length));
+    let s32 = 0x811c9dc5;
+    let s64 = BigInt.asIntN(64, 0xcbf29ce484222325n);
+    for (const [off, ln] of [
+      [0, 17],
+      [17, 199],
+      [216, 287],
+    ]) {
+      s32 = fnv1a32(s32, ptr + off, ln) >>> 0;
+      s64 = fnv1a64(s64, ptr + off, ln);
+    }
+    assert.equal(s32, full32, "fnv1a32 streaming mismatch");
+    assert.equal(BigInt.asUintN(64, s64), full64, "fnv1a64 streaming mismatch");
+    tests += 2;
+  }
+
+  // Benchmarks (MB/s) on 128 KiB buffer.
+  const benchLen = 131072;
+  const benchBuf = new Uint8Array(benchLen);
+  for (let i = 0; i < benchLen; i++) benchBuf[i] = (i * 37 + 1) & 0xff;
+  writeBytes(memory, 1024, benchBuf);
+  const exp32 = refFnv32(benchBuf);
+  const exp64 = refFnv64(benchBuf);
+  const iters = 200;
+  let t0 = performance.now();
+  let got32 = 0;
+  for (let r = 0; r < iters; r++) got32 = fnv1a32(0x811c9dc5, 1024, benchLen) >>> 0;
+  let dt = (performance.now() - t0) / 1000;
+  assert.equal(got32, exp32);
+  const fnv32Mbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  t0 = performance.now();
+  let got64 = 0n;
+  const init64 = BigInt.asIntN(64, 0xcbf29ce484222325n);
+  for (let r = 0; r < iters; r++) got64 = fnv1a64(init64, 1024, benchLen);
+  dt = (performance.now() - t0) / 1000;
+  assert.equal(BigInt.asUintN(64, got64), exp64);
+  const fnv64Mbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      fnv1a32_mbs: fnv32Mbps.toFixed(1),
+      fnv1a64_mbs: fnv64Mbps.toFixed(1),
+    },
+  };
+}
+
+async function testLine(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, count_byte, find_nth_line } = instance.exports;
+  ensureMem(memory, 262144);
+
+  // count_byte across lengths 0..130 and alignments.
+  for (let len = 0; len <= 130; len++) {
+    const data = new Uint8Array(len);
+    for (let i = 0; i < len; i++) data[i] = i % 7 === 0 ? 10 : (i * 19 + 33) & 0xff;
+    const align = len & 15;
+    const ptr = 1024 + align;
+    writeBytes(memory, ptr, data);
+    let expNl = 0;
+    for (let i = 0; i < len; i++) if (data[i] === 10) expNl++;
+    assert.equal(count_byte(ptr, len, 10), expNl, `count_byte '\\n' len=${len}`);
+    assert.equal(count_byte(ptr, len, 0x10a), expNl, `count_byte masked len=${len}`);
+    tests += 2;
+  }
+  assert.equal(count_byte(1024, -5, 10), 0);
+  tests += 1;
+
+  // find_nth_line edge cases across alignments.
+  const lineCases = [
+    ["", [0, -1, -1]],
+    ["hello", [0, -1]],
+    ["\n", [0, -1, -1]],
+    ["\n\n", [0, 1, -1]],
+    ["a\nb\nc", [0, 2, 4, -1]],
+    ["a\nb\n", [0, 2, -1]],
+    ["x".repeat(31) + "\n" + "y".repeat(16) + "\n" + "z".repeat(40), [0, 32, 49, -1]],
+  ];
+  for (let align = 0; align < 16; align++) {
+    for (const [text, expected] of lineCases) {
+      const b = enc.encode(text);
+      const ptr = 1024 + align;
+      writeBytes(memory, ptr, b);
+      assert.equal(find_nth_line(ptr, b.length, -1), -1);
+      for (let n = 0; n < expected.length; n++) {
+        assert.equal(
+          find_nth_line(ptr, b.length, n),
+          expected[n],
+          `find_nth_line align=${align} textLen=${b.length} n=${n}`,
+        );
+      }
+      tests += expected.length + 1;
+    }
+  }
+  assert.equal(find_nth_line(1024, -1, 0), -1);
+  tests += 1;
+
+  // Benchmarks (MB/s) on 128 KiB buffer.
+  const benchLen = 131072;
+  const lineChunk = enc.encode("2027-01-02T05:00:00Z INFO daemon: processed frame 1234567890 ok\n");
+  const benchBuf = new Uint8Array(benchLen);
+  for (let off = 0; off + lineChunk.length <= benchLen; off += lineChunk.length) {
+    benchBuf.set(lineChunk, off);
+  }
+  writeBytes(memory, 1024, benchBuf);
+  const expCount = count_byte(1024, benchLen, 10);
+  const iters = 400;
+  let t0 = performance.now();
+  let c = 0;
+  for (let r = 0; r < iters; r++) c = count_byte(1024, benchLen, 10);
+  let dt = (performance.now() - t0) / 1000;
+  assert.equal(c, expCount);
+  const countMbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  t0 = performance.now();
+  let off = 0;
+  for (let r = 0; r < iters; r++) off = find_nth_line(1024, benchLen, expCount - 1);
+  dt = (performance.now() - t0) / 1000;
+  assert.ok(off > 100000 && off < benchLen);
+  const nthMbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      count_byte_mbs: countMbps.toFixed(1),
+      find_nth_line_mbs: nthMbps.toFixed(1),
+    },
+  };
+}
+
+async function testGrep(wasmBytes) {
+  let tests = 0;
+  const { instance } = await WebAssembly.instantiate(wasmBytes);
+  const { memory, memmem_exact, count_matches } = instance.exports;
+  ensureMem(memory, 262144);
+
+  const cases = [
+    ["", "", 0, 0],
+    ["hello", "", 0, 0],
+    ["", "a", -1, 0],
+    ["hello world", "h", 0, 1],
+    ["hello world", "d", 10, 1],
+    ["hello world", "l", 2, 3],
+    ["hello world", "world", 6, 1],
+    ["hello world", "World", -1, 0],
+    ["hello world", "lo", 3, 1],
+    ["hello world", "hello world!", -1, 0],
+    ["aaaaaa", "aa", 0, 3], // non-overlapping
+    ["abababa", "aba", 0, 2], // non-overlapping
+    ["a".repeat(31) + "MATCH_1234567890_END" + "b".repeat(40), "MATCH_1234567890_END", 31, 1],
+    ["xyz ".repeat(100) + "NEEDLE" + " xyz ".repeat(100) + "NEEDLE", "NEEDLE", 400, 2],
+    ["a".repeat(16) + "ab" + "a".repeat(16) + "ab", "ab", 16, 2],
+  ];
+  for (let align = 0; align < 16; align++) {
+    for (const [hay, needle, expOff, expCnt] of cases) {
+      const hb = enc.encode(hay);
+      const nb = enc.encode(needle);
+      const hp = 1024 + align;
+      const np = 32768 + align;
+      writeBytes(memory, hp, hb);
+      writeBytes(memory, np, nb);
+      assert.equal(memmem_exact(hp, hb.length, np, nb.length), expOff, `memmem_exact align=${align} needle=${needle}`);
+      assert.equal(count_matches(hp, hb.length, np, nb.length), expCnt, `count_matches align=${align} needle=${needle}`);
+      tests += 2;
+    }
+  }
+  // Negative lengths.
+  assert.equal(memmem_exact(1024, -1, 32768, 1), -1);
+  assert.equal(count_matches(1024, -1, 32768, 1), 0);
+  tests += 2;
+
+  // Benchmarks (MB/s) on 128 KiB buffer.
+  const benchLen = 131072;
+  const hayChunk = enc.encode("abcdefghij0123456789klmnopqrstuv");
+  const benchBuf = new Uint8Array(benchLen);
+  for (let off = 0; off + hayChunk.length <= benchLen; off += hayChunk.length) {
+    benchBuf.set(hayChunk, off);
+  }
+  const needle = enc.encode("TARGET_PATTERN_XYZ");
+  benchBuf.set(needle, benchLen - needle.length - 17);
+  writeBytes(memory, 1024, benchBuf);
+  writeBytes(memory, 140000, needle);
+  const iters = 400;
+  let t0 = performance.now();
+  let found = -1;
+  for (let r = 0; r < iters; r++) found = memmem_exact(1024, benchLen, 140000, needle.length);
+  let dt = (performance.now() - t0) / 1000;
+  assert.equal(found, benchLen - needle.length - 17);
+  const memmemMbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  t0 = performance.now();
+  let cnt = 0;
+  for (let r = 0; r < iters; r++) cnt = count_matches(1024, benchLen, 140000, needle.length);
+  dt = (performance.now() - t0) / 1000;
+  assert.equal(cnt, 1);
+  const countMbps = (benchLen * iters) / (1024 * 1024) / dt;
+
+  return {
+    tests,
+    bench: {
+      memmem_exact_mbs: memmemMbps.toFixed(1),
+      count_matches_mbs: countMbps.toFixed(1),
+    },
+  };
+}
+
 async function main() {
   const runTests = process.argv.includes("--test");
   const built = buildAll();
@@ -1902,6 +2179,9 @@ async function main() {
   const json = await testJson(byName.get("dm_json_simd"));
   const crc = await testCrc32(byName.get("dm_crc32_simd"));
   const hex = await testHex(byName.get("dm_hex_simd"));
+  const fnv = await testFnv(byName.get("dm_fnv_simd"));
+  const line = await testLine(byName.get("dm_line_simd"));
+  const grep = await testGrep(byName.get("dm_grep_simd"));
 
   const totalTests =
     sse.tests +
@@ -1918,7 +2198,10 @@ async function main() {
     lz4.tests +
     json.tests +
     crc.tests +
-    hex.tests;
+    hex.tests +
+    fnv.tests +
+    line.tests +
+    grep.tests;
   process.stdout.write("\n--- Test & Benchmark Summary ---\n");
   process.stdout.write(
     `dm_sse_simd.wasm      ${String(byName.get("dm_sse_simd").length).padStart(5)} B | tests: ${String(sse.tests).padStart(3)} | scan_sse_events: ${sse.bench.scan_sse_events_mbs} MB/s | escape_json_str: ${sse.bench.escape_json_str_mbs} MB/s\n`,
@@ -1964,6 +2247,15 @@ async function main() {
   );
   process.stdout.write(
     `dm_hex_simd.wasm      ${String(byName.get("dm_hex_simd").length).padStart(5)} B | tests: ${String(hex.tests).padStart(3)} | hex_encode: ${hex.bench.hex_encode_mbs} MB/s | hex_decode: ${hex.bench.hex_decode_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_fnv_simd.wasm      ${String(byName.get("dm_fnv_simd").length).padStart(5)} B | tests: ${String(fnv.tests).padStart(3)} | fnv1a32: ${fnv.bench.fnv1a32_mbs} MB/s | fnv1a64: ${fnv.bench.fnv1a64_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_line_simd.wasm     ${String(byName.get("dm_line_simd").length).padStart(5)} B | tests: ${String(line.tests).padStart(3)} | count_byte: ${line.bench.count_byte_mbs} MB/s | find_nth_line: ${line.bench.find_nth_line_mbs} MB/s\n`,
+  );
+  process.stdout.write(
+    `dm_grep_simd.wasm     ${String(byName.get("dm_grep_simd").length).padStart(5)} B | tests: ${String(grep.tests).padStart(3)} | memmem_exact: ${grep.bench.memmem_exact_mbs} MB/s | count_matches: ${grep.bench.count_matches_mbs} MB/s\n`,
   );
   process.stdout.write(`total passed: ${totalTests}\n`);
 }

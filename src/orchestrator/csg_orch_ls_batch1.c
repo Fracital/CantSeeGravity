@@ -1,7 +1,10 @@
 #include "orchestrator/csg_orch_ls_batch1.h"
 
+#include <dirent.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "orchestrator/csg_orch_ls_batch1_data.inc"
 
@@ -137,12 +140,198 @@ static bool ls_write_mendel_flag(csg_pb_writer_t *ew, const char *key, bool enab
 	return !kw.overflow && ls_write_bytes(ew, 1u, entry_buf, kw.pos);
 }
 
+static size_t ls_read_file_capped(const char *path, char *out, size_t cap) {
+	if (!path || !out || cap == 0u) return 0u;
+	FILE *f = fopen(path, "rb");
+	if (!f) {
+		out[0] = '\0';
+		return 0u;
+	}
+	size_t n = fread(out, 1u, cap - 1u, f);
+	fclose(f);
+	out[n] = '\0';
+	return n;
+}
+
+static void ls_trim_crlf(char *s) {
+	if (!s) return;
+	size_t n = strlen(s);
+	while (n > 0u && (s[n - 1u] == '\n' || s[n - 1u] == '\r' || s[n - 1u] == ' ' || s[n - 1u] == '\t')) {
+		s[--n] = '\0';
+	}
+}
+
+static void ls_extract_frontmatter_field(
+	const char *text,
+	const char *key,
+	char *out,
+	size_t cap
+) {
+	if (!out || cap == 0u) return;
+	out[0] = '\0';
+	if (!text || !key) return;
+	size_t klen = strlen(key);
+	const char *p = text;
+	if (strncmp(p, "---", 3u) == 0) {
+		p = strchr(p, '\n');
+		if (!p) return;
+		p++;
+		while (*p && strncmp(p, "---", 3u) != 0) {
+			const char *nl = strchr(p, '\n');
+			size_t llen = nl ? (size_t)(nl - p) : strlen(p);
+			if (llen > klen && strncmp(p, key, klen) == 0 && p[klen] == ':') {
+				const char *v = p + klen + 1u;
+				while (v < p + llen && (*v == ' ' || *v == '\t' || *v == '"' || *v == '\'')) v++;
+				size_t vl = (size_t)((p + llen) - v);
+				if (vl >= cap) vl = cap - 1u;
+				memcpy(out, v, vl);
+				out[vl] = '\0';
+				ls_trim_crlf(out);
+				size_t ol = strlen(out);
+				if (ol > 0u && (out[ol - 1u] == '"' || out[ol - 1u] == '\'')) out[ol - 1u] = '\0';
+				return;
+			}
+			if (!nl) break;
+			p = nl + 1u;
+		}
+	}
+}
+
+static bool ls_is_dir(const char *path) {
+	struct stat st;
+	return path && stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+static bool ls_is_file(const char *path) {
+	struct stat st;
+	return path && stat(path, &st) == 0 && S_ISREG(st.st_mode);
+}
+
+static bool ls_has_suffix(const char *name, const char *suffix) {
+	if (!name || !suffix) return false;
+	size_t nl = strlen(name);
+	size_t sl = strlen(suffix);
+	return nl >= sl && strcmp(name + (nl - sl), suffix) == 0;
+}
+
+static void ls_encode_rule_file(csg_pb_writer_t *w, const char *path, const char *scope, size_t *budget) {
+	if (!path || !budget || *budget < 128u) return;
+	if (!ls_is_file(path)) return;
+	char raw[2048];
+	size_t max_read = *budget < sizeof(raw) ? *budget : sizeof(raw);
+	size_t n = ls_read_file_capped(path, raw, max_read);
+	uint8_t item[2560];
+	csg_pb_writer_t iw;
+	csg_pb_writer_init(&iw, item, sizeof(item));
+	csg_pb_write_string(&iw, 1u, path);
+	if (n > 0u) csg_pb_write_string(&iw, 2u, raw);
+	if (scope) csg_pb_write_string(&iw, 3u, scope);
+	if (!iw.overflow && w->pos + iw.pos + 8u <= w->cap) {
+		if (ls_write_bytes(w, 2u, item, iw.pos)) {
+			*budget = (*budget > iw.pos) ? (*budget - iw.pos) : 0u;
+		}
+	}
+}
+
+static void ls_scan_rules_dir(csg_pb_writer_t *w, const char *dir_path, const char *scope, size_t *budget) {
+	DIR *d = opendir(dir_path);
+	if (!d) return;
+	struct dirent *ent;
+	while ((ent = readdir(d)) != NULL && *budget >= 256u) {
+		if (ent->d_name[0] == '.') continue;
+		if (!ls_has_suffix(ent->d_name, ".md")) continue;
+		char full[1024];
+		int flen = snprintf(full, sizeof(full), "%s/%s", dir_path, ent->d_name);
+		if (flen < 0 || (size_t)flen >= sizeof(full)) continue;
+		ls_encode_rule_file(w, full, scope, budget);
+	}
+	closedir(d);
+}
+
+static void ls_scan_skills_dir(csg_pb_writer_t *w, const char *dir_path, const char *scope) {
+	DIR *d = opendir(dir_path);
+	if (!d) return;
+	struct dirent *ent;
+	while ((ent = readdir(d)) != NULL) {
+		if (ent->d_name[0] == '.') continue;
+		char skill_md[1024];
+		int slen = snprintf(skill_md, sizeof(skill_md), "%s/%s/SKILL.md", dir_path, ent->d_name);
+		if (slen < 0 || (size_t)slen >= sizeof(skill_md)) continue;
+		if (!ls_is_file(skill_md)) continue;
+		char fm[1024];
+		ls_read_file_capped(skill_md, fm, sizeof(fm));
+		char name[260];
+		char desc[256];
+		ls_extract_frontmatter_field(fm, "name", name, sizeof(name));
+		ls_extract_frontmatter_field(fm, "description", desc, sizeof(desc));
+		if (!name[0]) snprintf(name, sizeof(name), "%s", ent->d_name);
+
+		uint8_t item[1536];
+		csg_pb_writer_t iw;
+		csg_pb_writer_init(&iw, item, sizeof(item));
+		csg_pb_write_string(&iw, 1u, name);
+		if (desc[0]) csg_pb_write_string(&iw, 2u, desc);
+		csg_pb_write_string(&iw, 3u, skill_md);
+		if (scope) csg_pb_write_string(&iw, 4u, scope);
+		if (!iw.overflow && w->pos + iw.pos + 8u <= w->cap) {
+			ls_write_bytes(w, 1u, item, iw.pos);
+		}
+	}
+	closedir(d);
+}
+
+static void ls_scan_workflows_dir(csg_pb_writer_t *w, const char *dir_path, const char *scope) {
+	DIR *d = opendir(dir_path);
+	if (!d) return;
+	struct dirent *ent;
+	while ((ent = readdir(d)) != NULL) {
+		if (ent->d_name[0] == '.') continue;
+		if (!ls_has_suffix(ent->d_name, ".md")) continue;
+		char full[1024];
+		int flen = snprintf(full, sizeof(full), "%s/%s", dir_path, ent->d_name);
+		if (flen < 0 || (size_t)flen >= sizeof(full)) continue;
+		if (!ls_is_file(full)) continue;
+		char stem[260];
+		size_t sl = strlen(ent->d_name);
+		if (sl > 3u) sl -= 3u;
+		if (sl >= sizeof(stem)) sl = sizeof(stem) - 1u;
+		memcpy(stem, ent->d_name, sl);
+		stem[sl] = '\0';
+
+		char preview[512];
+		ls_read_file_capped(full, preview, sizeof(preview));
+		char desc[256];
+		ls_extract_frontmatter_field(preview, "description", desc, sizeof(desc));
+
+		uint8_t item[1536];
+		csg_pb_writer_t iw;
+		csg_pb_writer_init(&iw, item, sizeof(item));
+		csg_pb_write_string(&iw, 1u, stem);
+		if (desc[0]) csg_pb_write_string(&iw, 2u, desc);
+		csg_pb_write_string(&iw, 3u, full);
+		if (scope) csg_pb_write_string(&iw, 4u, scope);
+		if (!iw.overflow && w->pos + iw.pos + 8u <= w->cap) {
+			ls_write_bytes(w, 2u, item, iw.pos);
+		}
+	}
+	closedir(d);
+}
+
 /*
- * Real FDP-verified protobuf3 encoders for the 4 P0 auth/status/flags RPCs:
- *   - GetAuthStatusResponse:  #1 AuthResult (LEN)
- *   - HasAuthTokenResponse:   #1..#11 scalar flags and session_generation
- *   - GetUserStatusResponse:  #1 UserStatus (LEN), #2 PlanInfo (LEN)
- *   - GetMendelFlagsResponse: #1 ExperimentConfig (LEN), #2 webrtc_mesh_ready (VARINT)
+ * Real FDP-verified protobuf3 encoders for P0 LS RPCs:
+ *   - GetAuthStatusResponse:               #1 AuthResult (LEN)
+ *   - HasAuthTokenResponse:                #1..#11 scalar flags and session_generation
+ *   - GetUserStatusResponse:               #1 UserStatus (LEN), #2 PlanInfo (LEN)
+ *   - GetMendelFlagsResponse:              #1 ExperimentConfig (LEN), #2 webrtc_mesh_ready (VARINT)
+ *   - GetAllRulesResponse:                 #2 repeated rule entry (LEN), capped at 24KB
+ *   - GetAllSkillsResponse:                #1 repeated skill entry (LEN)
+ *   - GetAllWorkflowsResponse:             #2 repeated workflow entry (LEN)
+ *   - GetAvailableModelsResponse:          #1 repeated model descriptor (LEN)
+ *   - GetAvailableCascadePluginsResponse:  #1 repeated plugin descriptor (LEN)
+ *   - GetCascadeNuxesResponse:             #1 repeated nux entry (LEN, empty)
+ *   - GetChatskiNotificationCountResponse: #1 int32 count, #2 bool has_unread, #3 bool muted
+ *   - CancelAgentTurnResponse:             #1 bool cancelled, #2 int32 count, #3 bool still_running
+ *   - ForkConversationResponse:            #1 string new_id, #2 string src_id, #4 int32 fork_count
  */
 static bool encode_real_ls_response(
 	const csg_ls_rpc_entry_t *entry,
@@ -224,6 +413,150 @@ static bool encode_real_ls_response(
 		ls_write_mendel_flag(&ew, "csg_streaming_enabled", true);
 		if (!ew.overflow) ls_write_bytes(w, 1u, exp_buf, ew.pos);
 		ls_write_varint_field(w, 2u, ctx->remote_sessions_count > 0u ? 1u : 0u);
+		return true;
+	}
+
+	if (strcmp(m, "GetAllRules") == 0) {
+		/* Cap total encoded rules payload cleanly at 24KB */
+		size_t budget = 24576u;
+		ls_encode_rule_file(w, "AGENTS.md", "workspace", &budget);
+		ls_scan_rules_dir(w, ".agent/rules", "workspace", &budget);
+		ls_scan_rules_dir(w, ".agents/rules", "workspace", &budget);
+		const char *home = getenv("HOME");
+		if (home && home[0]) {
+			char gdir[512];
+			snprintf(gdir, sizeof(gdir), "%s/.gemini/rules", home);
+			ls_scan_rules_dir(w, gdir, "global", &budget);
+		}
+		return true;
+	}
+
+	if (strcmp(m, "GetAllSkills") == 0) {
+		const char *home = getenv("HOME");
+		if (home && home[0]) {
+			char sdir[512];
+			snprintf(sdir, sizeof(sdir), "%s/.gemini/antigravity/builtin/skills", home);
+			ls_scan_skills_dir(w, sdir, "builtin");
+
+			char pdir[512];
+			snprintf(pdir, sizeof(pdir), "%s/.gemini/config/plugins", home);
+			DIR *pd = opendir(pdir);
+			if (pd) {
+				struct dirent *ent;
+				while ((ent = readdir(pd)) != NULL) {
+					if (ent->d_name[0] == '.') continue;
+					char psdir[1024];
+					int plen = snprintf(psdir, sizeof(psdir), "%s/%s/skills", pdir, ent->d_name);
+					if (plen > 0 && (size_t)plen < sizeof(psdir) && ls_is_dir(psdir)) {
+						ls_scan_skills_dir(w, psdir, ent->d_name);
+					}
+				}
+				closedir(pd);
+			}
+		}
+		return true;
+	}
+
+	if (strcmp(m, "GetAllWorkflows") == 0) {
+		ls_scan_workflows_dir(w, ".agent/workflows", "workspace");
+		const char *home = getenv("HOME");
+		if (home && home[0]) {
+			char wdir[512];
+			snprintf(wdir, sizeof(wdir), "%s/.gemini/workflows", home);
+			ls_scan_workflows_dir(w, wdir, "global");
+		}
+		return true;
+	}
+
+	if (strcmp(m, "GetAvailableModels") == 0) {
+		static const struct {
+			const char *id;
+			const char *label;
+			const char *provider;
+		} k_models[] = {
+			{ "gemini-4-neon-medium", "Gemini 4 Neon Medium", "antigravity" },
+			{ "gemini-4-carbon", "Gemini 4 Carbon", "antigravity" },
+			{ "gemini-4-helium-medium", "Gemini 4 Helium Medium", "gemini-cli" },
+			{ "gemini-4-hydrogen-medium", "Gemini 4 Hydrogen Medium", "gemini-cli" },
+			{ "claude-sonnet-5-5", "Claude Sonnet 5.5", "claude-code" },
+			{ "persona:kali-catgirl@minimax:MiniMax-M3.1-Flash", "Kali Catgirl (MiniMax M3.1 Flash)", "minimax" },
+			{ "persona:kali-neon@minimax:MiniMax-M4", "Kali Neon (MiniMax M4)", "minimax" },
+			{ "persona:kali-helium@minimax:MiniMax-M3.1-Flash", "Kali Helium (MiniMax M3.1 Flash)", "minimax" }
+		};
+		for (size_t i = 0u; i < sizeof(k_models) / sizeof(k_models[0]); i++) {
+			uint8_t item[256];
+			csg_pb_writer_t iw;
+			csg_pb_writer_init(&iw, item, sizeof(item));
+			csg_pb_write_string(&iw, 1u, k_models[i].id);
+			csg_pb_write_string(&iw, 2u, k_models[i].label);
+			csg_pb_write_string(&iw, 3u, k_models[i].provider);
+			if (!iw.overflow && w->pos + iw.pos + 8u <= w->cap) {
+				ls_write_bytes(w, 1u, item, iw.pos);
+			}
+		}
+		return true;
+	}
+
+	if (strcmp(m, "GetAvailableCascadePlugins") == 0) {
+		const char *home = getenv("HOME");
+		if (home && home[0]) {
+			char pdir[512];
+			snprintf(pdir, sizeof(pdir), "%s/.gemini/config/plugins", home);
+			DIR *pd = opendir(pdir);
+			if (pd) {
+				struct dirent *ent;
+				while ((ent = readdir(pd)) != NULL) {
+					if (ent->d_name[0] == '.') continue;
+					char full[1024];
+					int flen = snprintf(full, sizeof(full), "%s/%s", pdir, ent->d_name);
+					if (flen < 0 || (size_t)flen >= sizeof(full)) continue;
+					if (!ls_is_dir(full)) continue;
+					uint8_t item[1536];
+					csg_pb_writer_t iw;
+					csg_pb_writer_init(&iw, item, sizeof(item));
+					csg_pb_write_string(&iw, 1u, ent->d_name);
+					csg_pb_write_string(&iw, 2u, ent->d_name);
+					csg_pb_write_string(&iw, 3u, full);
+					if (!iw.overflow && w->pos + iw.pos + 8u <= w->cap) {
+						ls_write_bytes(w, 1u, item, iw.pos);
+					}
+				}
+				closedir(pd);
+			}
+		}
+		return true;
+	}
+
+	if (strcmp(m, "GetCascadeNuxes") == 0) {
+		return true;
+	}
+
+	if (strcmp(m, "GetChatskiNotificationCount") == 0) {
+		ls_write_varint_field(w, 1u, (uint64_t)ctx->notification_count);
+		ls_write_varint_field(w, 2u, ctx->notification_count > 0u ? 1u : 0u);
+		ls_write_varint_field(w, 3u, 0u);
+		return true;
+	}
+
+	if (strcmp(m, "CancelAgentTurn") == 0) {
+		ls_write_varint_field(w, 1u, 1u);
+		ls_write_varint_field(w, 2u, (uint64_t)ctx->agent_turns_cancelled);
+		ls_write_varint_field(w, 3u, 0u);
+		return true;
+	}
+
+	if (strcmp(m, "ForkConversation") == 0) {
+		char fork_id[160];
+		if (ctx->last_arg[0]) {
+			snprintf(fork_id, sizeof(fork_id), "%s-fork-%u", ctx->last_arg, ctx->conversations_forked);
+		} else {
+			snprintf(fork_id, sizeof(fork_id), "fork-%u", ctx->conversations_forked);
+		}
+		csg_pb_write_string(w, 1u, fork_id);
+		if (ctx->last_arg[0]) {
+			csg_pb_write_string(w, 2u, ctx->last_arg);
+		}
+		ls_write_varint_field(w, 4u, (uint64_t)ctx->conversations_forked);
 		return true;
 	}
 
@@ -368,10 +701,24 @@ csg_ls_rpc_status_t csg_ls_batch1_dispatch(
 		ctx->remote_sessions_count++;
 	} else if (strcmp(m, "CogCommit") == 0 || strcmp(m, "FigCommit") == 0) {
 		ctx->commits_count++;
+	} else if (strcmp(m, "DeleteAgentMessage") == 0) {
+		ctx->agent_messages_deleted++;
+	} else if (strcmp(m, "ForkConversation") == 0) {
+		ctx->conversations_forked++;
+	} else if (strcmp(m, "CancelAgentTurn") == 0) {
+		ctx->agent_turns_cancelled++;
 	}
 
-	uint8_t pb_resp[1024];
-	size_t pb_resp_len = encode_schema_response(entry, ctx, pb_resp, sizeof(pb_resp));
+	uint8_t pb_resp[32768];
+	size_t pb_cap = sizeof(pb_resp);
+	if (entry->is_server_stream) {
+		if (resp_cap <= 2u * CSG_CONNECT_ENVELOPE_SIZE + 2u) return CSG_LS_RPC_INVALID_ARG;
+		size_t avail = resp_cap - (2u * CSG_CONNECT_ENVELOPE_SIZE + 2u);
+		if (avail < pb_cap) pb_cap = avail;
+	} else if (resp_cap < pb_cap) {
+		pb_cap = resp_cap;
+	}
+	size_t pb_resp_len = encode_schema_response(entry, ctx, pb_resp, pb_cap);
 
 	if (entry->is_server_stream) {
 		ctx->streaming_handled++;

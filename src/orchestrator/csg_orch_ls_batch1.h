@@ -82,6 +82,10 @@ typedef struct csg_ls_rpc_ctx {
 	uint32_t             remote_sessions_count;
 	uint32_t             commits_count;
 	uint32_t             quota_resets_claimed;
+	uint32_t             agent_messages_deleted;
+	uint32_t             conversations_forked;
+	uint32_t             agent_turns_cancelled;
+	uint32_t             notification_count;
 	bool                 logged_in;
 	char                 last_arg[128];
 } csg_ls_rpc_ctx_t;
